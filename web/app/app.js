@@ -343,6 +343,14 @@
       ${last ? `<div class="sec">آخر مكالمة</div><div class="card">${recRow(last)}</div>` : ""}`;
   }
 
+  const TOPIC_ICON = { decision: "✋", alert: "🚨", report: "📋", info: "🔔", dial: "🏠" };
+  // old log entries were saved before calls carried a topic: guess it from what the call looked like
+  function recTopic(h) {
+    if (h.topic === "dial" || TOPICS[h.topic]) return h.topic;
+    if (/^h-alr-/.test(h.id || "")) return "alert";
+    if (/^h-rep-/.test(h.id || "") || h.kind === "report" || /تقرير/.test(h.title || "")) return "report";
+    return "decision";
+  }
   function recSource(h) { return h.source || (h.project ? "claude:" + h.project.toLowerCase() : ""); }
   function recRow(h, i) {
     const ok = /^approve/.test(h.decision || ""), no = h.decision === "deny" || h.answer === "__declined__" || h.missed;
@@ -352,15 +360,17 @@
     const isClaude = h.app === "claude" || /^Claude|^claude:/.test(who + recSource(h));
     const av = h.topic === "dial" ? `<div class="ic" style="background:var(--green)">${I.home}</div>`
       : avatarHTML(isClaude ? recSource(h) + "|" + (h.title || "") : recSource(h) || who, h.icon, "ic av-s", isClaude, (h.title || "") + " " + who);
-    const cat = TOPICS[h.topic] ? `<span class="cat">${TOPICS[h.topic]}</span>` : "";
+    const t = recTopic(h);
+    const cat = `<span class="cat t-${t}">${TOPIC_ICON[t]} ${t === "dial" ? "أمر للبيت" : TOPICS[t]}</span>`;
     return `<div class="rec" data-i="${i == null ? "" : i}">${av}
-      <div class="ri" style="flex:1;min-width:0"><div class="who">${esc(who)} ${cat}</div><div class="q">${esc(h.question)}</div>
+      <div class="ri" style="flex:1;min-width:0"><div class="who"><b>${esc(who)}</b>${cat}</div>
+        <div class="q"><span class="why">السبب:</span> ${esc(shortReason(h.question))}</div>
         <div class="a"><span class="dot2" style="background:${color}"></span><b>${ans}</b></div></div>
       <div class="tm">${timeAgo(h.ts)}</div></div>`;
   }
   function recSheet(h) {   // from the log: stop this caller, or just this kind of call from it
     const id = recSource(h); if (!id || h.topic === "dial") return;
-    const name = h.caller || (h.project ? "Claude Code · " + h.project : h.title || id), t = h.topic || "decision";
+    const name = h.caller || (h.project ? "Claude Code · " + h.project : h.title || id), t = recTopic(h);
     const sheet = document.createElement("div");
     sheet.innerHTML = `<div class="sheet-bg show" id="rsbg"></div><div class="sheet show"><div>
       <h3>${esc(name)}</h3><p>${esc(h.question)}</p>
@@ -380,10 +390,16 @@
     });
   }
 
+  let recFilter = "all";
   function recentsTab() {
     const h = History.all();
+    const kinds = [["all", "الكل"], ...Object.entries(TOPICS), ["dial", "أوامري"]];
+    const shown = h.map((x, i) => [x, i]).filter(([x]) => recFilter === "all" || recTopic(x) === recFilter);
     return `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>السجل</h1></div>
-      ${h.length ? `<div class="card" id="recs">${h.map((x, i) => recRow(x, i)).join("")}</div>` : `<div class="empty">لسه مفيش مكالمات</div>`}`;
+      ${h.length ? `<div class="chips recf" id="recf">${kinds.map(([k, v]) => `<button class="chip ${recFilter === k ? "on" : ""}" data-f="${k}">${k === "all" ? "" : TOPIC_ICON[k] + " "}${v}</button>`).join("")}</div>
+        <div class="card" id="recs">${shown.length ? shown.map(([x, i]) => recRow(x, i)).join("") : `<div class="empty">مفيش مكالمات من النوع ده</div>`}</div>
+        <small class="rhint">دوس على أي مكالمة عشان توقف المتصل ده، أو توقف النوع ده بس من مكالماته</small>`
+        : `<div class="empty">لسه مفيش مكالمات</div>`}`;
   }
 
   // Everyone who ever called (phone's list) + past calls in the log + the programs we know about,
@@ -646,6 +662,7 @@
       } catch (e) { out.className = "warn"; out.textContent = "مفيش اتصال بالسيرفر: " + (e.message || e); }
     });
     on("dial", "onclick", () => { location.hash = "call-dial"; });
+    on("recf", "onclick", (e) => { const b = e.target.closest("[data-f]"); if (b) { recFilter = b.dataset.f; renderHome(); } });
     on("recs", "onclick", (e) => { const r = e.target.closest(".rec"); if (r && r.dataset.i !== "") recSheet(History.all()[+r.dataset.i]); });
     checkApk(s);
     on("airrow", "onclick", (e) => {
@@ -860,7 +877,7 @@
 
     // ----- flow -----
     function record(extra) {
-      History.add(Object.assign({ ts: Date.now(), question: q.question, project, source: q.source, title: q.title, icon: q.icon,
+      History.add(Object.assign({ ts: Date.now(), id: q.id, kind: q.kind, question: q.question, project, source: q.source, title: q.title, icon: q.icon,
         caller: q.caller || (isDial ? "" : q.title), topic: isDial ? "dial" : (q.topic || "decision"), app: q.app, answer: finalAnswer, decision: finalDecision }, extra || {}));
     }
     function send(answer, decision, via) {

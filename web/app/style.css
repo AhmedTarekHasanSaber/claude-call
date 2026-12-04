@@ -220,8 +220,19 @@ input[type=time]{background:var(--card2,#2c2c2e);color:#fff;border:0;border-radi
 small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
 .sheet .chip{background:rgba(255,255,255,.12)!important}
 .sheet small.wrap{white-space:normal!important}
-.rec .who{font-size:13px;opacity:.75;margin-bottom:2px;display:flex;align-items:center;gap:6px}
-.rec .cat{font-size:11px;padding:1px 8px;border-radius:10px;background:rgba(255,255,255,.12)}
+.rec .who{font-size:15px;margin-bottom:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rec .who b{font-weight:600}
+.rec .cat{font-size:12px;padding:2px 9px;border-radius:10px;background:rgba(255,255,255,.12);white-space:nowrap}
+.cat.t-decision{background:rgba(62,145,255,.22);color:#9cc4ff}
+.cat.t-alert{background:rgba(242,68,58,.22);color:#ff9a93}
+.cat.t-report{background:rgba(52,199,89,.2);color:#8be3a3}
+.cat.t-info{background:rgba(255,159,10,.2);color:#ffc56b}
+.cat.t-dial{background:rgba(255,255,255,.14)}
+.rec .q{opacity:.8;font-size:14px}
+.rec .why{opacity:.6}
+.recf{margin:0 12px 10px;overflow-x:auto;flex-wrap:nowrap}
+.recf .chip{white-space:nowrap}
+.rhint{display:block;text-align:center;opacity:.5;margin:8px 20px 20px;font-size:13px}
 .rec .dot2{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
 .rec{cursor:pointer}
 .card.upd{box-shadow:0 0 0 1.5px #3e91ff inset}
