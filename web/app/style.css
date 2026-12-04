@@ -193,3 +193,9 @@ input{font-family:inherit}
 .topics .chip{padding:7px 13px;font-size:13px}
 .hint-p{color:var(--sub,#9aa);font-size:14px;margin:0 22px 12px;line-height:1.6}
 .call-name.long{font-size:34px;line-height:1.2;padding:0 6px}
+.call-av,.av-s{position:relative;overflow:visible}
+.call-av img,.av-s img{border-radius:50%}
+.av-s{border-radius:50%}
+.av-s span{font-size:20px}
+.badge{position:absolute;inset-inline-start:-3px;bottom:-3px;width:38%;height:38%;border-radius:50%;background:linear-gradient(135deg,#e8865a,#c2563a);display:flex;align-items:center;justify-content:center;border:2px solid #16161a}
+.badge svg{width:62%;height:62%;fill:#fff}

@@ -35,7 +35,30 @@
     /** opts: {key, models[], voice, system, tools, onText(role,text), onLevel(who,v), onTool(call)->result, onTurnDone(), onError(msg), onReady()} */
     constructor(opts) { this.o = opts; this.muted = false; this.sources = []; this.closed = false; }
 
-    async start() {
+    /** Opens the Gemini session without touching mic/speaker (can run while the phone is still ringing). */
+    async connect() {
+      const saved = localStorage.getItem("liveModel");
+      const order = saved && this.o.models.includes(saved) ? [saved, ...this.o.models.filter((m) => m !== saved)] : this.o.models;
+      for (const m of order) {
+        if (this.closed) return false;
+        if (await this._connect(m)) { try { localStorage.setItem("liveModel", m); } catch (e) {} return true; }
+        if (this.quotaHit) break;
+      }
+      return false;
+    }
+    /** Starts mic + speaker on an open session and lets the model speak first. */
+    async begin() {
+      await this._audio();
+      if (this.closed || !this.ws || this.ws.readyState !== 1) return false;
+      this.o.onReady && this.o.onReady(this.model);
+      this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
+      return true;
+    }
+    async start() { return (await this.connect()) && (await this.begin()); }
+    /** ms of model audio still queued to play. */
+    get remainingMs() { return this.outCtx ? Math.max(0, (this.nextTime - this.outCtx.currentTime) * 1000) : 0; }
+
+    async _audio() {
       this.inCtx = new AudioContext({ sampleRate: 16000 });
       this.outCtx = new AudioContext({ sampleRate: 24000 });
       this.outGain = this.outCtx.createGain(); this.outGain.gain.value = 1.0;
@@ -54,16 +77,10 @@
           this.micMax = Math.max(this.micMax || 0, e.data.rms);
           this.o.onLevel && this.o.onLevel("me", this.muted ? 0 : e.data.rms); return; }
         this.micChunks = (this.micChunks || 0) + 1;
-        if (this.muted || !this.ready || this.ws.readyState !== 1) return;
+        if (this.muted || !this.ready || !this.ws || this.ws.readyState !== 1) return;
         this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data.pcm), mimeType: "audio/pcm;rate=16000" } } }));
       };
       this._levelLoop();
-      for (const m of this.o.models) {
-        if (this.closed) return false;
-        if (await this._connect(m)) return true;
-        if (this.quotaHit) break;
-      }
-      return false;
     }
 
     _connect(model) {
@@ -89,8 +106,6 @@
           let m; try { m = JSON.parse(txt); } catch (e) { return; }
           if (m.setupComplete) {
             clearTimeout(timer); this.ready = true; this.model = model; done(true);
-            this.o.onReady && this.o.onReady(model);
-            ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
             return;
           }
           this._handle(m);
@@ -116,7 +131,7 @@
         if (sc.inputTranscription && sc.inputTranscription.text) { this.heard = (this.heard || 0) + 1; this.o.onText("me", sc.inputTranscription.text); }
         if (sc.outputTranscription && sc.outputTranscription.text) this.o.onText("ai", sc.outputTranscription.text);
         if (sc.turnComplete) {
-          const wait = Math.max(0, (this.nextTime - this.outCtx.currentTime) * 1000);
+          const wait = this.remainingMs;
           setTimeout(() => this.o.onTurnDone && this.o.onTurnDone(), wait + 200);
         }
       }
@@ -128,6 +143,7 @@
     }
 
     _play(data) {
+      if (this.silenced || !this.outCtx) return;
       const pcm = new Int16Array(unb64(data));
       const f = new Float32Array(pcm.length);
       for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;

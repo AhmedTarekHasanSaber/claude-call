@@ -73,14 +73,30 @@
   const meshHTML = '<div class="mesh"><i class="m1"></i><i class="m2"></i><i class="m3"></i><i class="m4"></i></div>';
   const hasNative = (k) => !window.Native || typeof window.Native[k] === "function";
   const TOPICS = { decision: "قرارات", alert: "أعطال", report: "تقارير", info: "تنبيهات" };
-  function avatarHTML(name, icon, cls) {
-    const n = String(name || "?").replace(/^Claude\s*·\s*/, "");
-    let h = 0; for (const ch of n) h = (h * 31 + ch.codePointAt(0)) % 360;
-    if (icon === "claude" || /^Claude/.test(name || "")) return `<div class="${cls} cl" style="background:linear-gradient(135deg,hsl(${h} 62% 55%),hsl(${(h + 40) % 360} 55% 38%))">${I.spark}</div>`;
-    if (/^https?:\/\//.test(icon || "")) return `<div class="${cls}" style="background:#333"><img src="${esc(icon)}" alt=""></div>`;
-    if (icon) return `<div class="${cls}" style="background:hsl(${h} 45% 32%)"><span>${esc(icon)}</span></div>`;
-    return `<div class="${cls}" style="background:hsl(${h} 55% 42%)"><span>${esc([...n.trim()][0] || "?")}</span></div>`;
+  // Every caller (program, or Claude chat) gets its own invented picture: a character on a colour.
+  // It is chosen once and pinned, so the same caller always looks the same.
+  const FACES = ["🦊","🐙","🦉","🐢","🦁","🐼","🐧","🦄","🐝","🦋","🐳","🐲","🌵","🍉","🚀","🎈","🍩","🎸","🪐","⚡","🌋","🧠","🛰️","🎯","🧩","🦖","🐸","🐨","🦜","🍄","🌻","🐬","🦒","🐞","🦩","🐺","🍕","🎲","🔮","🧁"];
+  function pinnedFace(key) {
+    let m = {}; try { m = JSON.parse(localStorage.getItem("faces") || "{}"); } catch (e) {}
+    if (!m[key]) {
+      let h = 0; for (const ch of key) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+      const used = new Set(Object.values(m).map((v) => v.e));
+      let e = FACES[h % FACES.length];
+      for (let i = 0; i < FACES.length && used.has(e); i++) e = FACES[(h + i * 7) % FACES.length];
+      m[key] = { e, hue: h % 360 };
+      try { localStorage.setItem("faces", JSON.stringify(m)); } catch (x) {}
+    }
+    return m[key];
   }
+  /** key: who to pin the picture to; icon: a URL or emoji the caller sent (wins); claude: add the Claude badge */
+  function avatarHTML(key, icon, cls, claude) {
+    const badge = claude ? `<i class="badge">${I.spark}</i>` : "";
+    if (/^https?:\/\//.test(icon || "")) return `<div class="${cls}" style="background:#333"><img src="${esc(icon)}" alt="">${badge}</div>`;
+    const f = pinnedFace(String(key || "?"));
+    const bg = `background:linear-gradient(135deg,hsl(${f.hue} 60% 52%),hsl(${(f.hue + 45) % 360} 55% 34%))`;
+    return `<div class="${cls}" style="${bg}"><span>${esc(icon && icon !== "claude" ? icon : f.e)}</span>${badge}</div>`;
+  }
+
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   function toast(msg) {
@@ -319,7 +335,7 @@
     return `<div class="card" id="callers">` + ids.map((id) => {
       const c = callers[id], r = rules[id] || {}, on = r.on !== false, tp = r.topics || Object.keys(TOPICS);
       return `<div class="caller" data-id="${esc(id)}">
-        <div class="row">${avatarHTML(c.name, c.icon, "ic av-s")}
+        <div class="row">${avatarHTML(id, c.icon, "ic av-s", c.app === "claude" || /^Claude/.test(c.name || ""))}
           <div class="ri"><b>${esc(c.name)}</b><small>${timeAgo(c.last)} · ${c.count || 0} مكالمة${c.blocked ? ` · اتمنع ${c.blocked}` : ""}</small></div>
           <button class="sw ${on ? "on" : ""}" data-act="on"></button></div>
         <div class="topics ${on ? "" : "off"}">${Object.entries(TOPICS).map(([k, v]) => `<button class="chip ${tp.includes(k) ? "on" : ""}" data-act="t" data-t="${k}">${v}</button>`).join("")}</div>
@@ -545,7 +561,7 @@
     <div class="screen" id="call">${meshHTML}<div class="halo" id="halo"></div>
       <div class="call-top">
         <div class="call-state"><span class="hd">HD+</span><span id="sub">${isDial ? "بيتصل…" : "مكالمة واردة"}</span></div>
-        ${avatarHTML(q.title, q.icon || (q.app === "claude" ? "claude" : ""), "call-av")}
+        ${avatarHTML(q.app === "claude" || /^Claude/.test(q.title || "") ? (q.source || "") + "|" + q.title : (q.source || q.title), q.icon, "call-av", q.app === "claude" || /^Claude/.test(q.title || ""))}
         <div dir="auto" class="call-name${[...title].length > 12 ? " long" : ""}">${esc(title)}</div>
         <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : q.caller ? esc(q.caller) : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
       </div>
@@ -670,6 +686,7 @@
       state = "ended";
       clearInterval(timerH); clearTimeout(ringH); clearTimeout(maxH); clearTimeout(endH);
       if (live) { const l2 = live; live = null; l2.stop(); }
+      if (pre) { pre.live.stop(); pre = null; }
       closeSegment();
       native.stopSpeaking(); native.stopListening();
       sub.textContent = "انتهت المكالمة";
@@ -721,15 +738,19 @@
       try { localStorage.setItem("lastGeminiError", JSON.stringify(Object.assign({ ts: Date.now() }, info))); } catch (e) {}
     }
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
-    async function startLive(key, resume) {
+    let pre = null, aiSinceUser = "";
+    const BYE = /سلام|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله/i;
+    function makeLive(key, resume) {
       let sys = isDial ? dialPrompt() : isReport ? reportPrompt(q) : systemPrompt(q);
       if (resume) sys += `\n\nملحوظة: الاتصال اتقطع ثانية ورجع. ده اللي اتقال لحد دلوقتي:\n${transcriptSoFar()}\nكمّل من حيث وقفت، ومن غير ما تعيد التحية. لو كان المطلوب إنك تستنى رده، قول بس «معلش الخط قطع، كنت بتقول إيه؟».`;
-      try {
-        live = new GeminiLive({
+        return new GeminiLive({
           key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
           system: sys, tools: isDial ? DIAL_TOOLS : TOOLS,
           onReady: () => { state = "live"; liveStart = Date.now(); if (resume) toast("الاتصال رجع ✓"); },
-          onText: (role, t) => { if (answered && role === "ai") spokeAfter = true; addText(role, t); },
+          onText: (role, t) => {
+            if (role === "ai") { aiSinceUser += t; if (answered) spokeAfter = true; } else aiSinceUser = "";
+            addText(role, t);
+          },
           onLevel: (who, v) => { if (who === "ai" || !live || !live.speaking) setLevel(v); },
           onTool: (fc) => {
             if (fc.name === "send_command") {
@@ -739,13 +760,19 @@
             if (fc.name === "submit_answer") {
               const a2 = fc.args || {};
               submit(a2.answer || "", a2.decision || "", "voice");
-              return "اتسجل. لو لسه ماودّعتش، قول جملة وداع واحدة قصيرة. لو ودّعت خلاص، ماتقولش أي حاجة تانية.";
+              if (BYE.test(aiSinceUser) && live) {   // it already said goodbye: don't let it say it again
+                const l = live; setTimeout(() => { l.silenced = true; }, l.remainingMs + 50);
+                clearTimeout(endH); endH = setTimeout(() => finish(true), l.remainingMs + 600);
+                return "المكالمة خلصت وإنت ودّعته خلاص. ماتقولش أي حاجة.";
+              }
+              return "اتسجل. ودّعه بجملة واحدة قصيرة بس.";
             }
             if (fc.name === "end_call") { setTimeout(hangup, 1500); return "ok"; }
             return "unknown";
           },
           onTurnDone: () => { if (answered && spokeAfter) setTimeout(() => finish(true), 400); },
           onError: async (info) => {
+            if (state === "ringing") { if (pre) { pre.live.stop(); pre = null; } return; }  // pre-opened session dropped before answer
             logGeminiError(Object.assign({ where: "mid-call", seconds: liveStart ? Math.round((Date.now() - liveStart) / 1000) : 0 }, info));
             closeSegment();
             const old = live; live = null; if (old) old.stop();
@@ -759,7 +786,20 @@
             fallbackAsk(false);
           }
         });
-        const ok = await live.start();
+    }
+    function prepareLive(key) {   // open Gemini while it rings, so it talks the moment you answer
+      try { const l = makeLive(key, false); pre = { live: l, ready: l.connect() }; } catch (e) { pre = null; }
+    }
+    async function startLive(key, resume) {
+      try {
+        let ok;
+        if (!resume && pre) {
+          live = pre.live; const ready = pre.ready; pre = null;
+          ok = (await ready) && (await live.begin());
+        } else {
+          live = makeLive(key, resume);
+          ok = await live.start();
+        }
         if (ok) return true;
         const err = live.lastError || "";
         logGeminiError({ where: resume ? "reconnect" : "connect", reason: err, quota: !!live.quotaHit });
@@ -802,6 +842,7 @@
     }
 
     ringingControls();
+    if (!autoAnswer && !isDial) cfgReady.then(() => { const k = native.getGeminiKey(); if (k && state === "ringing") prepareLive(k); });
     if (autoAnswer) accept();
     else ringH = setTimeout(() => { if (state === "ringing") finish(false); }, config.ringSeconds * 1000);
   }
@@ -828,17 +869,35 @@
 بس الهزار ميطوّلش المكالمة ولا يلخبط القرار، ولو الموضوع جد أو فيه عطل خليك هادي ومطمّن.
 مهم جدًا: كل اللي بتكتبه بيتقال بصوت. فممنوع تكتب أي وصف بين قوسين أو نجوم زي «(ضحكة)» أو «*بيضحك*»، وممنوع الإيموجي. الضحك والمرح يبانوا من الكلام نفسه ونبرة صوتك بس.
 الوداع مرة واحدة بس في آخر المكالمة. ماتقولش «سلام» مرتين.`;
+  // a different opening and goodbye every call
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  function vibe() {
+    const h = new Date().getHours();
+    const time = h < 12 ? "الصبح" : h < 17 ? "الضهر" : h < 21 ? "بالليل بدري" : "بالليل متأخر";
+    const hello = pick([
+      "ادخل بقفشة صغيرة على الوقت (الساعة دلوقتي " + time + ")",
+      "ادخل بـ«ألو» وبعدها على الموضوع على طول",
+      "اسأله على حاله في كلمتين وبعدين ادخل في الموضوع",
+      "ادخل كأنك صاحبه وبقالكم كتير ماتكلمتوش",
+      "ادخل بحماس كأن عندك خبر لازم يعرفه",
+      "ادخل هادي ومختصر جدًا",
+      "ادخل بجملة فيها تريقة خفيفة على نفسك إنك بتزعجه"]);
+    const bye = pick([
+      "ودّعه بدعوة حلوة", "ودّعه بقفشة صغيرة", "ودّعه بجملة إنك رايح تخلّص الشغل حالًا",
+      "ودّعه بشكر بسيط على وقته", "ودّعه على طريقة الصحاب في كلمتين", "ودّعه بجملة تحفيز صغيرة"]);
+    return `\nالمرة دي: ${hello}. وفي الآخر ${bye}. اخترع جملك إنت، ماتكررش جمل جاهزة، وكل مكالمة لازم تبقى مختلفة عن اللي قبلها.`;
+  }
   function dialPrompt() {
     return `إنت السكرتير الصوتي لمساعد البيت. صاحب التليفون اتصل بيك عشان يطلب حاجة تتعمل في البيت:
 الراوتر، الـ NAS، الماك بوك، اللابتوب الـ Dynabook، السماعة، أو لوحة التحكم.
 ${EGY}
 
 إزاي تمشي:
-1. رد بـ «أيوه، عايز إيه؟» أو حاجة قصيرة زيها.
+1. رد بجملة قصيرة تسأله فيها عايز إيه، وكل مرة بشكل مختلف.
 2. اسمع طلبه. لو مش واضح، اسأل سؤال توضيح واحد بس.
 3. أول ما الطلب يبقى واضح، نادِ send_command وحط فيه الطلب بالتفصيل. ماتحاولش تنفذه إنت وماتألفش نتايج.
 4. بعدها قول «تمام، بعته. هكلمك لما يخلص» واسكت.
-لو قال إنه مش عايز حاجة، نادِ end_call.`;
+لو قال إنه مش عايز حاجة، نادِ end_call.${vibe()}`;
   }
   function reportPrompt(q) {
     const who = /^h-/.test(q.id || "") ? "مساعد البيت" : (q.title || "البرنامج");
@@ -852,7 +911,7 @@ ${EGY}
 1. قول النتيجة بشكل طبيعي ومختصر. لو فيها أرقام أو أسماء أجهزة قولها بوضوح، ولو فيها أوامر تقنية قول معناها بس.
 2. اسأله: «عايز حاجة تانية؟»
 3. لو طلب حاجة جديدة أو متابعة، نادِ submit_answer بـ decision = instructions وحط طلبه بالتفصيل في answer، وقول «تمام، هشوفها وأكلمك».
-4. لو قال لأ أو شكرًا، نادِ submit_answer بـ decision = approve و answer = «خلاص»، وقول سلام قصير.`;
+4. لو قال لأ أو شكرًا، نادِ submit_answer بـ decision = approve و answer = «خلاص»، وقول سلام قصير.${vibe()}`;
   }
 
   function systemPrompt(q) {
@@ -874,8 +933,8 @@ ${q.options && q.options.length ? "الاختيارات المقترحة: " + q.
 1. ابدأ بتحية خفيفة جدًا واشرح المطلوب في جملة أو اتنين بلغة بسيطة. لو فيه أمر تقني، قول معناه وماتقراش الرموز حرف حرف.
 2. اسمعه. لو سأل استفسار، جاوب من المعلومات اللي فوق بس، ولو مش عارف قول إنك مش متأكد.
 3. أول ما يبان قراره، نادِ submit_answer فورًا: approve لو وافق، deny لو رفض، instructions لو عايز حاجة مختلفة. وحط كلامه أو تعليماته بدقة في answer.
-4. نادِ submit_answer الأول من غير ما تودّع. بعد ما الأداة ترد، قول جملة وداع واحدة قصيرة فيها خفة دم، زي «تمام يا معلم، هبلغه. سلام» وخلاص.
-لو كلامه مش واضح، اسأله سؤال توضيح واحد بس. لو طلب يقفل من غير قرار، نادِ end_call.`;
+4. نادِ submit_answer الأول من غير ما تودّع. بعد ما الأداة ترد، قول جملة وداع واحدة قصيرة فيها خفة دم وخلاص.
+لو كلامه مش واضح، اسأله سؤال توضيح واحد بس. لو طلب يقفل من غير قرار، نادِ end_call.${vibe()}`;
   }
 
   function classify(a) {
