@@ -1,0 +1,4 @@
+data/
+.env
+build.log
+*.log
