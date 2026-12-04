@@ -132,6 +132,7 @@ public class ListenService extends Service {
 
     private void onQuestion(Question q) {
         for (Question x : queue) if (x.id.equals(q.id)) return;
+        if (!CallRules.allow(this, q)) return;
         queue.add(q);
         if (!callActive) ring(this);
     }
@@ -153,7 +154,7 @@ public class ListenService extends Service {
         Notification n = new Notification.Builder(c, CH_CALL)
                 .setSmallIcon(android.R.drawable.sym_action_call)
                 .setContentTitle("📞 " + q.title + " بيتصل بيك")
-                .setContentText("محتاج قرار منك")
+                .setContentText("report".equals(q.topic) ? "عنده تقرير ليك" : "alert".equals(q.topic) ? "فيه مشكلة محتاجاك" : "info".equals(q.topic) ? "عايز يقولك حاجة" : "محتاج قرار منك")
                 .setCategory(Notification.CATEGORY_CALL)
                 .setFullScreenIntent(fullPi, true)
                 .setContentIntent(fullPi)

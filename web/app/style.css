@@ -178,3 +178,16 @@ input{font-family:inherit}
 .chip.loading .eq i:nth-child(2){animation-delay:.2s}.chip.loading .eq i:nth-child(3){animation-delay:.4s}
 @keyframes eq{0%,100%{height:4px}50%{height:14px}}
 @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+/* callers & avatars */
+.call-av{width:96px;height:96px;border-radius:50%;margin:34px auto 0;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;color:#fff;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.call-av img{width:100%;height:100%;object-fit:cover}
+.call-av.cl{background:linear-gradient(135deg,#e8865a,#c2563a)}
+.call-av.cl svg{width:48px;height:48px;fill:#fff}
+.call-av+.call-name{margin-top:14px}
+.av-s{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px;overflow:hidden}
+.av-s img{width:100%;height:100%;object-fit:cover}
+.av-s.cl{background:linear-gradient(135deg,#e8865a,#c2563a)}
+.caller+.caller{border-top:1px solid rgba(255,255,255,.06)}
+.topics{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px 16px;transition:opacity .2s}
+.topics.off{opacity:.3;pointer-events:none}
+.topics .chip{padding:7px 13px;font-size:13px}

@@ -94,6 +94,9 @@ public class JsBridge {
         Question q = ListenService.queue.peek();
         return q == null ? "" : q.toJson().toString();
     }
+    @JavascriptInterface public String getCallers() { return CallRules.callers(a); }
+    @JavascriptInterface public String getRules() { return CallRules.rules(a); }
+    @JavascriptInterface public void setRules(String json) { CallRules.setRules(a, json); }
     @JavascriptInterface public void stopRinging() { ListenService.cancelRing(a); }
     @JavascriptInterface public void sendAnswer(String id, String answer, String decision, String via) {
         Net.sendAnswer(a, id, answer, decision, via);

@@ -11,7 +11,8 @@ import json, os, subprocess, threading, time, uuid
 import ntfy, signing
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
-TITLE = "Claude (البيت)"
+TITLE = "الـ NAS"
+WHO = {"source": "nas", "icon": "🗄️"}
 MAX_TURNS = os.environ.get("AGENT_MAX_TURNS", "40")
 sessions = {}  # report id -> claude session id
 lock = threading.Lock()
@@ -39,7 +40,7 @@ def report(text: str, session_id: str):
     rid = "h-rep-" + uuid.uuid4().hex[:12]
     with lock:
         sessions[rid] = session_id
-    ntfy.publish("q", {"id": rid, "title": TITLE, "question": text[:1500], "options": [], "kind": "report"})
+    ntfy.publish("q", {"id": rid, "title": TITLE, "question": text[:1500], "options": [], "kind": "report", "topic": "report", **WHO})
     return rid
 
 def handle(prompt: str, resume: str = None):

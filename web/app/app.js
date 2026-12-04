@@ -18,7 +18,12 @@
         question: "عايز يشغّل الأمر: git push origin main. والغرض: رفع تعديلات الواجهة الجديدة. توافق؟", options: ["أيوه", "لأ"] }),
       stopRinging: () => {}, sendAnswer: (...a) => console.log("answer", a), endCall: () => { location.hash = "home"; },
       vibrate: () => {}, setSpeaker: () => {}, boostVolume: () => {}, speak: (t) => setTimeout(() => window.onNative("tts-done", "ok"), 1500),
-      stopSpeaking: () => {}, listen: () => {}, stopListening: () => {}
+      stopSpeaking: () => {}, listen: () => {}, stopListening: () => {},
+      getCallers: () => localStorage.getItem("mockCallers") || JSON.stringify({
+        "claude:tarekdesk": { name: "Claude · tarekdesk", last: Date.now() - 3600e3, count: 4 },
+        "farewell-video": { name: "Farewell Video", icon: "🎬", last: Date.now() - 86400e3, count: 2 },
+        "nas": { name: "الـ NAS", icon: "🗄️", last: Date.now() - 600e3, count: 7, blocked: 1 } }),
+      getRules: () => localStorage.getItem("mockRules") || "{}", setRules: (j) => localStorage.setItem("mockRules", j)
     };
   })();
   const native = window.Native ? new Proxy({}, { get: (_, k) => (...a) => window.Native[k](...a) }) : N;
@@ -65,6 +70,16 @@
   I.x = '<svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>';
   const sparkAv = '<div class="av">' + I.spark + "</div>";
   const meshHTML = '<div class="mesh"><i class="m1"></i><i class="m2"></i><i class="m3"></i><i class="m4"></i></div>';
+  const hasNative = (k) => !window.Native || typeof window.Native[k] === "function";
+  const TOPICS = { decision: "قرارات", alert: "أعطال", report: "تقارير", info: "تنبيهات" };
+  function avatarHTML(name, icon, cls) {
+    const n = String(name || "?").replace(/^Claude\s*·\s*/, "");
+    let h = 0; for (const ch of n) h = (h * 31 + ch.codePointAt(0)) % 360;
+    if (/^https?:\/\//.test(icon || "")) return `<div class="${cls}" style="background:#333"><img src="${esc(icon)}" alt=""></div>`;
+    if (icon) return `<div class="${cls}" style="background:hsl(${h} 45% 32%)"><span>${esc(icon)}</span></div>`;
+    if (/^Claude/.test(name || "")) return `<div class="${cls} cl">${I.spark}</div>`;
+    return `<div class="${cls}" style="background:hsl(${h} 55% 42%)"><span>${esc([...n.trim()][0] || "?")}</span></div>`;
+  }
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   function toast(msg) {
@@ -292,6 +307,22 @@
       ${h.length ? `<div class="card">${h.map(recRow).join("")}</div>` : `<div class="empty">لسه مفيش مكالمات</div>`}`;
   }
 
+  function callersCard() {
+    if (!hasNative("getCallers")) return `<div class="card"><div class="row"><div class="ri"><b>محتاج تحديث للتطبيق</b><small>نزّل آخر نسخة من الإشعار عشان تتحكم مين يكلمك</small></div></div></div>`;
+    const callers = JSON.parse(native.getCallers() || "{}"), rules = JSON.parse(native.getRules() || "{}");
+    const ids = Object.keys(callers).sort((x, y) => (callers[y].last || 0) - (callers[x].last || 0));
+    if (!ids.length) return `<div class="card"><div class="row"><div class="ri"><b>لسه محدش كلمك</b><small>أي برنامج يتصل بيك هيظهر هنا وتقدر تمنعه أو تختار يكلمك في إيه</small></div></div></div>`;
+    return `<div class="card" id="callers">` + ids.map((id) => {
+      const c = callers[id], r = rules[id] || {}, on = r.on !== false, tp = r.topics || Object.keys(TOPICS);
+      return `<div class="caller" data-id="${esc(id)}">
+        <div class="row">${avatarHTML(c.name, c.icon, "ic av-s")}
+          <div class="ri"><b>${esc(c.name)}</b><small>${timeAgo(c.last)} · ${c.count || 0} مكالمة${c.blocked ? ` · اتمنع ${c.blocked}` : ""}</small></div>
+          <button class="sw ${on ? "on" : ""}" data-act="on"></button></div>
+        <div class="topics ${on ? "" : "off"}">${Object.entries(TOPICS).map(([k, v]) => `<button class="chip ${tp.includes(k) ? "on" : ""}" data-act="t" data-t="${k}">${v}</button>`).join("")}</div>
+      </div>`;
+    }).join("") + `</div>`;
+  }
+
   function settingsTab(s) {
     const voice = localStorage.getItem("voice") || config.voice;
     return `
@@ -309,6 +340,8 @@
         <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
           `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}"><span class="eq"><i></i><i></i><i></i></span>${v}</button>`).join("")}</div>
       </div>
+      <div class="sec">مين يكلمني</div>
+      ${callersCard()}
       <div class="sec">الاتصال</div>
       <div class="card">
         <div class="row"><div class="ic" style="background:#5a5a60">${I.server}</div>
@@ -434,6 +467,20 @@
       native.copy(`CLAUDE_CALL_SERVER=${$("#srv").value}\nCLAUDE_CALL_CHANNEL=${$("#ch").value}\nCLAUDE_CALL_HOME_SECRET=${Home.secret()}`);
       toast("اتنسخ ✓ ابعته للـ NAS بس");
     });
+    on("callers", "onclick", (e) => {
+      const b = e.target.closest("[data-act]"); if (!b) return;
+      const box = b.closest(".caller"), id = box.dataset.id;
+      const rules = JSON.parse(native.getRules() || "{}"), r = rules[id] || { on: true, topics: Object.keys(TOPICS) };
+      if (b.dataset.act === "on") {
+        r.on = r.on === false; b.classList.toggle("on", r.on); box.querySelector(".topics").classList.toggle("off", !r.on);
+        toast(r.on ? "هيكلمك تاني" : "مش هيكلمك خالص");
+      } else {
+        const t = b.dataset.t, set = new Set(r.topics || Object.keys(TOPICS));
+        set.has(t) ? set.delete(t) : set.add(t); r.topics = Object.keys(TOPICS).filter((k) => set.has(k));
+        b.classList.toggle("on", set.has(t));
+      }
+      rules[id] = r; native.setRules(JSON.stringify(rules)); native.vibrate(15);
+    });
     on("hsec", "onchange", () => {
       const v = $("#hsec").value.trim();
       if (!/^[0-9a-f]{32,128}$/i.test(v)) { toast("المفتاح لازم يكون hex"); return; }
@@ -483,7 +530,7 @@
     const isDial = !!dialQ;
     const title = (q.title || "Claude").replace(/\s*\(.*\)\s*/, "");
     const project = ((q.title || "").match(/\((.*)\)/) || [])[1];
-    const isHome = /^h-/.test(q.id || ""), isReport = /^h-rep-/.test(q.id || "");
+    const isHome = /^h-/.test(q.id || ""), isReport = /^h-rep-/.test(q.id || "") || ((q.topic === "report" || q.topic === "info") && !(q.options || []).length);
     let state = "ringing", answered = false, live = null, muted = false, speaker = true, captionsOn = true;
     let liveStart = 0, spokeAfter = false, t0 = 0, timerH, ringH, maxH, endH, finalAnswer = null, finalDecision = "";
 
@@ -491,8 +538,9 @@
     <div class="screen" id="call">${meshHTML}<div class="halo" id="halo"></div>
       <div class="call-top">
         <div class="call-state"><span class="hd">HD+</span><span id="sub">${isDial ? "بيتصل…" : "مكالمة واردة"}</span></div>
+        ${avatarHTML(q.title, q.icon, "call-av")}
         <div class="call-name">${esc(title)}</div>
-        <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : project ? "مشروع " + esc(project) : "مساعدك"}</div>
+        <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
       </div>
       <div class="caption" id="cap"></div>
       <div class="spacer"></div>
@@ -594,7 +642,7 @@
 
     // ----- flow -----
     function record(extra) {
-      History.add(Object.assign({ ts: Date.now(), question: q.question, project, answer: finalAnswer, decision: finalDecision }, extra || {}));
+      History.add(Object.assign({ ts: Date.now(), question: q.question, project, source: q.source, title: q.title, icon: q.icon, answer: finalAnswer, decision: finalDecision }, extra || {}));
     }
     function send(answer, decision, via) {
       if (isDial) return Home.command(answer).then(() => toast("✓ الأمر وصل للبيت")).catch((e) => toast("مقدرتش أبعت للبيت: " + e.message));
@@ -782,7 +830,8 @@ ${EGY}
 لو قال إنه مش عايز حاجة، نادِ end_call.`;
   }
   function reportPrompt(q) {
-    return `إنت مساعد البيت، وبتكلم صاحب التليفون عشان تبلغه نتيجة طلب عمله.
+    const who = /^h-/.test(q.id || "") ? "مساعد البيت" : (q.title || "البرنامج");
+    return `إنت ${who}، وبتكلم صاحب التليفون عشان تبلغه بحاجة.
 ${EGY}
 
 النتيجة اللي لازم تقولها:

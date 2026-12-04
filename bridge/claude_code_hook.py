@@ -30,7 +30,8 @@ def main():
     project = os.path.basename(data.get("cwd", "") or os.getcwd())
     timeout = int(os.environ.get("CLAUDE_CALL_TIMEOUT", "240"))
     try:
-        reply = ask_full(describe(tool, inp), ["أيوه", "لأ"], f"Claude ({project})", timeout)
+        reply = ask_full(describe(tool, inp), ["أيوه", "لأ"], f"Claude ({project})", timeout,
+                         source=f"claude:{project.lower()}", topic="decision")
     except Exception as e:
         print(f"claude-call: {e}", file=sys.stderr)
         return  # fall back to the normal prompt

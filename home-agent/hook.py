@@ -51,7 +51,7 @@ def main():
     if not needs_phone(tool, inp):
         return out("allow", "read-only")
     qid = "h-ask-" + uuid.uuid4().hex[:12]
-    ntfy.publish("q", {"id": qid, "title": "Claude (البيت)", "question": describe(tool, inp),
+    ntfy.publish("q", {"id": qid, "title": "الـ NAS", "source": "nas", "icon": "🗄️", "topic": "decision", "question": describe(tool, inp),
                        "options": ["أيوه", "لأ"], "kind": "confirm"})
     a = ntfy.wait_answer(qid, int(os.environ.get("AGENT_ASK_TIMEOUT", "180")))
     if not a or a.get("answer") in (None, "", "__declined__"):

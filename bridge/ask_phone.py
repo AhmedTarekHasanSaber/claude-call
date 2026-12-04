@@ -2,9 +2,13 @@
 """Call your phone (Claude Call app), ask a question by voice, print the answer.
 
 Usage:
-    ask_phone.py "السؤال" [اختيار1 اختيار2 ...] [--timeout 300] [--title Claude]
+    ask_phone.py "السؤال" [اختيار1 اختيار2 ...] [--timeout 300] [--title "Farewell Video"]
+                 [--source farewell-video] [--icon 🎬 | --icon https://.../logo.png]
+                 [--topic decision|alert|report|info] [--no-wait]
+    --topic   what the call is about; you pick per program in the app which topics may ring.
+    --no-wait just tell me (a report / heads-up), don't wait for an answer.
 Env:
-    CLAUDE_CALL_CHANNEL  (required)  same channel shown in the app
+    CLAUDE_CALL_CHANNEL  (required)  same channel shown in the app (PHONE_CALL_CHANNEL also works)
     CLAUDE_CALL_SERVER   (optional)  default https://ntfy.sh
 Exit codes: 0 answered, 2 declined, 3 timeout.
 Only the Python standard library is used.
@@ -15,25 +19,37 @@ def _server():
     return os.environ.get("CLAUDE_CALL_SERVER", "https://ntfy.sh").rstrip("/")
 
 def _channel():
-    ch = os.environ.get("CLAUDE_CALL_CHANNEL")
+    ch = os.environ.get("CLAUDE_CALL_CHANNEL") or os.environ.get("PHONE_CALL_CHANNEL")
     if not ch:
         sys.exit("CLAUDE_CALL_CHANNEL is not set (copy it from the app)")
     return ch
 
-def ask(question, options=None, title="Claude", timeout=300):
+def ask(question, options=None, title="Claude", timeout=300, **who):
     """Returns the answer text, '__declined__', or None on timeout."""
-    r = ask_full(question, options, title, timeout)
+    r = ask_full(question, options, title, timeout, **who)
     return None if r is None else r.get("answer", "")
 
-def ask_full(question, options=None, title="Claude", timeout=300):
+def _post(qid, question, options, title, source=None, icon=None, topic="decision"):
+    env = {"id": qid, "title": title, "question": question, "options": options or [], "topic": topic}
+    if source: env["source"] = source
+    if icon: env["icon"] = icon
+    req = urllib.request.Request(f"{_server()}/{_channel()}-q",
+                                 data=json.dumps(env, ensure_ascii=False).encode(), method="POST")
+    urllib.request.urlopen(req, timeout=20).read()
+
+def notify(message, title="Claude", source=None, icon=None, topic="report"):
+    """Call just to tell something (a report, a heads-up). Doesn't wait for an answer."""
+    qid = uuid.uuid4().hex
+    _post(qid, message, [], title, source, icon, topic)
+    return qid
+
+def ask_full(question, options=None, title="Claude", timeout=300, source=None, icon=None, topic="decision"):
     """Like ask() but returns the whole reply dict: {answer, decision, via} or None.
-    decision (when the voice assistant understood it) is approve / deny / instructions."""
+    decision (when the voice assistant understood it) is approve / deny / instructions.
+    source/icon/topic say who is calling and about what (the app filters on them)."""
     qid = uuid.uuid4().hex
     since = int(time.time()) - 1
-    body = json.dumps({"id": qid, "title": title, "question": question,
-                       "options": options or []}, ensure_ascii=False).encode()
-    req = urllib.request.Request(f"{_server()}/{_channel()}-q", data=body, method="POST")
-    urllib.request.urlopen(req, timeout=20).read()
+    _post(qid, question, options, title, source, icon, topic)
     deadline = time.time() + timeout
     url = f"{_server()}/{_channel()}-a/json?poll=1&since={since}"
     while time.time() < deadline:
@@ -71,15 +87,20 @@ def classify(answer):
     return "other"
 
 if __name__ == "__main__":
-    args, timeout, title = [], 300, "Claude"
+    args, timeout, title, who, wait = [], 300, "Claude", {}, True
     it = iter(sys.argv[1:])
     for x in it:
         if x == "--timeout": timeout = int(next(it))
         elif x == "--title": title = next(it)
+        elif x in ("--source", "--icon", "--topic"): who[x[2:]] = next(it)
+        elif x == "--no-wait": wait = False
         else: args.append(x)
     if not args:
         sys.exit(__doc__)
-    ans = ask(args[0], args[1:], title, timeout)
+    if not wait:
+        notify(args[0], title, who.get("source"), who.get("icon"), who.get("topic", "report"))
+        print("SENT"); sys.exit(0)
+    ans = ask(args[0], args[1:], title, timeout, **who)
     if ans is None:
         print("TIMEOUT"); sys.exit(3)
     if ans == "__declined__":
