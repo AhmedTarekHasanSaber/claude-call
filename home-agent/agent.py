@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import json, os, subprocess, threading, time, uuid
+import json, os, subprocess, threading, time, urllib.request, uuid
 import ntfy, signing
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -22,14 +22,15 @@ VOICE_RULES = (
     "بالعامية المصرية، من غير أكواد ولا جداول ولا رموز. لو مقدرتش تعمل الطلب، قول ليه بوضوح وإيه المطلوب منه."
 )
 
-def run_claude(prompt: str, resume: str = None):
+def run_claude(prompt: str, resume: str = None, mode: str = "command"):
     cmd = ["claude", "-p", prompt + VOICE_RULES, "--output-format", "json", "--max-turns", MAX_TURNS]
     if resume:
         cmd += ["--resume", resume]
     print("claude:", prompt[:120], "resume" if resume else "", flush=True)
     try:
         # the request came from you (signed), so it counts as approval for what it takes to do it
-        env = dict(os.environ, HOME_AGENT_MODE="command")
+        # "report" = scheduled check: only reading runs by itself, anything else rings you
+        env = dict(os.environ, HOME_AGENT_MODE=mode)
         p = subprocess.run(cmd, cwd=WORKDIR, capture_output=True, text=True, timeout=15 * 60, env=env)
         out = json.loads(p.stdout or "{}")
         return out.get("result") or (p.stderr[-400:] or "مفيش رد"), out.get("session_id")
@@ -38,12 +39,57 @@ def run_claude(prompt: str, resume: str = None):
     except Exception as e:
         return f"حصلت مشكلة وأنا بشغّل Claude: {e}", None
 
-def report(text: str, session_id: str):
+def report(text: str, session_id: str, title: str = TITLE):
     rid = "h-rep-" + uuid.uuid4().hex[:12]
     with lock:
         sessions[rid] = session_id
-    ntfy.publish("q", {"id": rid, "title": TITLE, "question": text[:1500], "options": [], "kind": "report", "topic": "report", **WHO})
+    ntfy.publish("q", {"id": rid, "title": title, "question": text[:1500], "options": [], "kind": "report", "topic": "report", **WHO})
     return rid
+
+# ---------- the NAS calls you by itself ----------
+DASH = os.environ.get("HOME_DASHBOARD", "http://192.168.3.123:8090")
+DAILY_AT = os.environ.get("DAILY_REPORT_AT", "10:15")      # after the watchdog's 10:00 check
+DOWN_CHECKS = int(os.environ.get("ALERT_AFTER_CHECKS", "3"))  # 3 x 5 min down = call you
+alerts = {}  # alert id -> (service name, container)
+
+def daily_report():
+    """Every day at DAILY_AT: read the watchdog's daily report and call you with a short summary."""
+    last = None
+    while True:
+        now = time.localtime()
+        today = time.strftime("%Y-%m-%d", now)
+        if time.strftime("%H:%M", now) >= DAILY_AT and last != today:
+            last = today
+            result, sid = run_claude(
+                f"هات تقرير الـ NAS اليومي من {DASH}/api/report/nas-daily وحالة الخدمات من {DASH}/api/status، "
+                "ومساحة الهاردات. قولّي الخلاصة: كله تمام ولا فيه حاجة محتاجة انتباه. لو فيه مشكلة قول هي إيه وتقترح إيه.",
+                mode="report")
+            report(result, sid, "تقرير الـ NAS اليومي")
+        time.sleep(60)
+
+def watch_services():
+    """Calls you (topic «أعطال») when a service stays down after the watchdog had its chance."""
+    down, called = {}, {}
+    while True:
+        try:
+            st = json.loads(urllib.request.urlopen(f"{DASH}/api/status", timeout=20).read().decode())
+            cfg = {s["id"]: s for s in json.loads(urllib.request.urlopen(f"{DASH}/api/config", timeout=20).read().decode())["services"]}
+            for sid, r in (st.get("results") or {}).items():
+                if not r or r.get("level") != "down":
+                    down.pop(sid, None); continue
+                down[sid] = down.get(sid, 0) + 1
+                if down[sid] == DOWN_CHECKS and time.time() - called.get(sid, 0) > 6 * 3600:
+                    called[sid] = time.time()
+                    name = cfg.get(sid, {}).get("name", sid)
+                    aid = "h-alr-" + uuid.uuid4().hex[:12]
+                    with lock:
+                        alerts[aid] = (name, r.get("container") or cfg.get(sid, {}).get("container", ""))
+                    ntfy.publish("q", {"id": aid, "title": TITLE, "topic": "alert", **WHO,
+                        "question": f"{name} واقع بقاله ربع ساعة، والـ watchdog ماعرفش يرجّعه ({r.get('text', '')}). أحاول أرجّعه؟",
+                        "options": ["أيوه رجّعه", "سيبه"], "decisions": ["approve", "deny"]})
+        except Exception as e:
+            print("watch:", e, flush=True)
+        time.sleep(300)
 
 def handle(prompt: str, resume: str = None):
     result, sid = run_claude(prompt, resume)
@@ -59,6 +105,15 @@ def commands():
 def followups():
     for msg in ntfy.stream("a"):
         rid = msg.get("id", "")
+        if rid.startswith("h-alr-"):
+            with lock:
+                info = alerts.pop(rid, None)
+            if info and signing.verify(msg, "answer") and msg.get("decision") in ("approve", "approve_always", "instructions"):
+                name, container = info
+                threading.Thread(target=handle, args=(
+                    f"خدمة «{name}» (الحاوية {container}) واقعة. صاحب البيت قال على التليفون: «{msg.get('answer', '')}». "
+                    "اعمل اللي قاله، أو رجّعها لو قال أيوه، واتأكد إنها رجعت تشتغل، وقوله النتيجة.",), daemon=True).start()
+            continue
         if not rid.startswith("h-rep-"):
             continue
         with lock:
@@ -75,4 +130,6 @@ if __name__ == "__main__":
             raise SystemExit(f"{v} is not set")
     print("home agent listening on", ntfy.CHANNEL + "-cmd", flush=True)
     threading.Thread(target=followups, daemon=True).start()
+    threading.Thread(target=daily_report, daemon=True).start()
+    threading.Thread(target=watch_services, daemon=True).start()
     commands()

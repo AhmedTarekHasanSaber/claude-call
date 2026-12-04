@@ -7,5 +7,7 @@ services:
     restart: unless-stopped
     network_mode: host
     env_file: .env
+    environment:
+      TZ: Africa/Cairo
     volumes:
       - ./data:/data

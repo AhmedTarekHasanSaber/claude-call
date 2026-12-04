@@ -12,10 +12,10 @@ Host nas
   HostName 192.168.3.123
   User Tarek
 Host mac
-  HostName 100.75.187.115
+  HostName 192.168.3.7
   User t
 Host dynabook
-  HostName 100.116.237.121
+  HostName 192.168.3.184
   User Ahmed
 Host *
   IdentityFile /root/.ssh/id_ed25519
