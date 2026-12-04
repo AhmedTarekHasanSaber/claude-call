@@ -10,13 +10,13 @@ Host router
   User admin
 Host nas
   HostName 192.168.3.123
-  User root
+  User Tarek
 Host mac
-  HostName mac.local
-  User CHANGE_ME
+  HostName 100.75.187.115
+  User t
 Host dynabook
-  HostName dynabook.local
-  User CHANGE_ME
+  HostName 100.116.237.121
+  User Ahmed
 Host *
   IdentityFile /root/.ssh/id_ed25519
   StrictHostKeyChecking accept-new

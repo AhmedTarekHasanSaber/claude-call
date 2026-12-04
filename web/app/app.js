@@ -322,6 +322,8 @@
       <div class="card">
         <button class="row" id="hcopy"><div class="ic" style="background:var(--green)">${I.home}</div>
           <div class="ri"><b>انسخ إعدادات الـ NAS</b><small>فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
+        <div class="row"><div class="ic" style="background:#f39b26">${I.lock}</div>
+          <div class="ri"><b>مفتاح البيت</b><input id="hsec" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
         <button class="row" id="hnew"><div class="ic" style="background:#f2443a">${I.key}</div>
           <div class="ri"><b>غيّر مفتاح البيت</b><small>لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button>
       </div>
@@ -431,6 +433,11 @@
       saveConn();
       native.copy(`CLAUDE_CALL_SERVER=${$("#srv").value}\nCLAUDE_CALL_CHANNEL=${$("#ch").value}\nCLAUDE_CALL_HOME_SECRET=${Home.secret()}`);
       toast("اتنسخ ✓ ابعته للـ NAS بس");
+    });
+    on("hsec", "onchange", () => {
+      const v = $("#hsec").value.trim();
+      if (!/^[0-9a-f]{32,128}$/i.test(v)) { toast("المفتاح لازم يكون hex"); return; }
+      localStorage.setItem("homeSecret", v.toLowerCase()); toast("اتحفظ ✓");
     });
     on("hnew", "onclick", () => {
       if (!confirm("أغيّر مفتاح البيت؟ الـ NAS هيبطل يسمع لحد ما تحط المفتاح الجديد.")) return;

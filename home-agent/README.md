@@ -22,10 +22,10 @@
    ```
 4. **إدّي المساعد صلاحية على الأجهزة.** حط المفتاح العام ده (سطر واحد) في:
    - **الراوتر ASUS RT-AC68U:** من Administration، ثم System، خلّي Enable SSH = LAN only، والصق المفتاح في Authorized Keys.
-   - **الـ NAS نفسه:** في `/root/.ssh/authorized_keys`.
+   - **الـ NAS نفسه:** في `~Tarek/.ssh/authorized_keys` (اتعملت أوتوماتيك).
    - **الماك:** System Settings، ثم General، ثم Sharing، وشغّل Remote Login. بعدين ضيف المفتاح في `~/.ssh/authorized_keys`.
    - **الـ Dynabook (ويندوز):** من Settings، ثم Optional features، سطّب OpenSSH Server وشغّل الخدمة. بعدين ضيف المفتاح في `C:\ProgramData\ssh\administrators_authorized_keys`.
-5. عدّل أسماء المستخدمين والعناوين في `data/ssh/config` (فيها `CHANGE_ME`)، وبعدين `docker restart claude-home`.
+5. لو حاجة اتغيرت، العناوين في `data/ssh/config`، وبعدين `docker restart claude-home`.
 6. **الاستهلاك اليومي:** فعّل Traffic Analyzer في الراوتر (Traffic Analyzer، ثم Statistic، ثم Enable).
 
 ## الأمان
