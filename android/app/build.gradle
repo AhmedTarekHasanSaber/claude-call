@@ -1,0 +1,41 @@
+plugins { id 'com.android.application' }
+
+def vc = (project.findProperty('versionCode') ?: '1') as Integer
+def ks = System.getenv('CC_KEYSTORE')
+
+android {
+    namespace 'com.claudecall'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.claudecall'
+        minSdk 26
+        targetSdk 34
+        versionCode vc
+        versionName "2.${vc}"
+    }
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('CC_KEYSTORE_PASS')
+                keyAlias 'claudecall'
+                keyPassword System.getenv('CC_KEYSTORE_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets { main { assets.srcDirs = ['build/generated/webassets'] } }
+}
+
+// Bundle the web UI as offline fallback.
+tasks.register('copyWeb', Copy) {
+    from "${rootDir}/../web"
+    into "build/generated/webassets/web"
+}
+preBuild.dependsOn copyWeb

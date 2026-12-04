@@ -1,0 +1,37 @@
+package com.claudecall;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import java.security.SecureRandom;
+
+public class Prefs {
+    private static SharedPreferences sp(Context c) {
+        return c.getSharedPreferences("cc", Context.MODE_PRIVATE);
+    }
+    public static String server(Context c) {
+        return sp(c).getString("server", "https://ntfy.sh").replaceAll("/+$", "");
+    }
+    public static String channel(Context c) {
+        String ch = sp(c).getString("channel", null);
+        if (ch == null) {
+            String abc = "abcdefghijkmnpqrstuvwxyz23456789";
+            SecureRandom r = new SecureRandom();
+            StringBuilder b = new StringBuilder("cc-");
+            for (int i = 0; i < 20; i++) b.append(abc.charAt(r.nextInt(abc.length())));
+            ch = b.toString();
+            sp(c).edit().putString("channel", ch).apply();
+        }
+        return ch;
+    }
+    public static void save(Context c, String server, String channel) {
+        sp(c).edit().putString("server", server.trim()).putString("channel", channel.trim()).apply();
+    }
+    public static String geminiKey(Context c) { return sp(c).getString("gemini_key", ""); }
+    public static void setGeminiKey(Context c, String k) { sp(c).edit().putString("gemini_key", k.trim()).apply(); }
+    public static long lastUpdateCheck(Context c) { return sp(c).getLong("upd", 0); }
+    public static void setLastUpdateCheck(Context c, long t) { sp(c).edit().putLong("upd", t).apply(); }
+    public static boolean enabled(Context c) { return sp(c).getBoolean("enabled", false); }
+    public static void setEnabled(Context c, boolean v) { sp(c).edit().putBoolean("enabled", v).apply(); }
+    public static String since(Context c) { return sp(c).getString("since", "10m"); }
+    public static void setSince(Context c, String id) { sp(c).edit().putString("since", id).apply(); }
+}

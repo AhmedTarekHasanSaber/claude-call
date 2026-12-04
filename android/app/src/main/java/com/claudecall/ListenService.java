@@ -1,0 +1,167 @@
+package com.claudecall;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ConcurrentLinkedDeque;
+
+public class ListenService extends Service {
+    public static final String CH_SERVICE = "service";
+    public static final String CH_CALL = "calls_v1";
+    public static final int NOTIF_SERVICE = 1;
+    public static final int NOTIF_CALL = 2;
+    /** Questions waiting to be answered, oldest first. */
+    public static final ConcurrentLinkedDeque<Question> queue = new ConcurrentLinkedDeque<>();
+    public static volatile boolean callActive = false;
+    public static volatile String status = "متوقف";
+
+    private volatile boolean running;
+    private Thread worker;
+    private HttpURLConnection current;
+
+    public static void start(Context c) {
+        Intent i = new Intent(c, ListenService.class);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+    }
+    public static void stop(Context c) { c.stopService(new Intent(c, ListenService.class)); }
+
+    public static void createChannels(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        NotificationChannel s = new NotificationChannel(CH_SERVICE, "الاتصال بـ Claude شغال", NotificationManager.IMPORTANCE_MIN);
+        nm.createNotificationChannel(s);
+        NotificationChannel call = new NotificationChannel(CH_CALL, "مكالمات Claude", NotificationManager.IMPORTANCE_HIGH);
+        call.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        call.enableVibration(true);
+        call.setVibrationPattern(new long[]{0, 1000, 800, 1000, 800, 1000});
+        call.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        call.setBypassDnd(true);
+        nm.createNotificationChannel(call);
+    }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        createChannels(this);
+        Notification n = new Notification.Builder(this, CH_SERVICE)
+                .setSmallIcon(android.R.drawable.sym_action_call)
+                .setContentTitle("Claude Call شغال")
+                .setContentText("مستني أسئلة على القناة " + Prefs.channel(this))
+                .setOngoing(true)
+                .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
+                .build();
+        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_SERVICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        else startForeground(NOTIF_SERVICE, n);
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (worker == null || !worker.isAlive()) {
+            running = true;
+            worker = new Thread(this::loop, "ntfy-listener");
+            worker.start();
+        }
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        running = false;
+        status = "متوقف";
+        try { if (current != null) current.disconnect(); } catch (Exception ignored) { }
+        if (worker != null) worker.interrupt();
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    private void loop() {
+        int backoff = 2;
+        while (running) {
+            try {
+                String url = Prefs.server(this) + "/" + Prefs.channel(this) + "-q/json?since=" + Prefs.since(this);
+                status = "بيتصل بالسيرفر…";
+                HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+                current = h;
+                h.setConnectTimeout(20000);
+                h.setReadTimeout(90000); // ntfy sends keepalive every ~45s
+                if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
+                status = "متصل ومستني أسئلة ✅";
+                backoff = 2;
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while (running && (line = r.readLine()) != null) {
+                        if (line.trim().isEmpty()) continue;
+                        Updater.checkAsync(this, false); // throttled to every 3h
+                        JSONObject ev = new JSONObject(line);
+                        if (!"message".equals(ev.optString("event"))) continue;
+                        Prefs.setSince(this, ev.optString("id"));
+                        long ageSec = System.currentTimeMillis() / 1000 - ev.optLong("time", 0);
+                        if (ageSec > 600) continue; // too old, the asker has given up
+                        onQuestion(Question.fromNtfy(ev));
+                    }
+                }
+            } catch (Exception e) {
+                if (!running) break;
+                status = "مفيش اتصال، هحاول تاني… (" + e.getMessage() + ")";
+                try { Thread.sleep(backoff * 1000L); } catch (InterruptedException ie) { break; }
+                backoff = Math.min(backoff * 2, 60);
+            }
+        }
+    }
+
+    private void onQuestion(Question q) {
+        for (Question x : queue) if (x.id.equals(q.id)) return;
+        queue.add(q);
+        if (!callActive) ring(this);
+    }
+
+    /** Shows the incoming-call notification (full screen when locked) for the head of the queue. */
+    public static void ring(Context c) {
+        long now = System.currentTimeMillis();
+        queue.removeIf(x -> now - x.receivedAt > 10 * 60 * 1000L);
+        Question q = queue.peek();
+        if (q == null) return;
+        PowerManager pm = c.getSystemService(PowerManager.class);
+        PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "claudecall:ring");
+        wl.acquire(10000);
+
+        Intent full = new Intent(c, CallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent fullPi = PendingIntent.getActivity(c, 1, full, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent ans = new Intent(c, CallActivity.class).putExtra("autoAnswer", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent ansPi = PendingIntent.getActivity(c, 2, ans, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        Notification n = new Notification.Builder(c, CH_CALL)
+                .setSmallIcon(android.R.drawable.sym_action_call)
+                .setContentTitle("📞 " + q.title + " بيتصل بيك")
+                .setContentText("محتاج قرار منك")
+                .setCategory(Notification.CATEGORY_CALL)
+                .setFullScreenIntent(fullPi, true)
+                .setContentIntent(fullPi)
+                .addAction(new Notification.Action.Builder(null, "ردّ", ansPi).build())
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setTimeoutAfter(60000)
+                .build();
+        n.flags |= Notification.FLAG_INSISTENT;
+        c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n);
+    }
+
+    public static void cancelRing(Context c) {
+        c.getSystemService(NotificationManager.class).cancel(NOTIF_CALL);
+    }
+}

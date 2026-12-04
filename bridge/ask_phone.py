@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Call your phone (Claude Call app), ask a question by voice, print the answer.
+
+Usage:
+    ask_phone.py "السؤال" [اختيار1 اختيار2 ...] [--timeout 300] [--title Claude]
+Env:
+    CLAUDE_CALL_CHANNEL  (required)  same channel shown in the app
+    CLAUDE_CALL_SERVER   (optional)  default https://ntfy.sh
+Exit codes: 0 answered, 2 declined, 3 timeout.
+Only the Python standard library is used.
+"""
+import json, os, sys, time, uuid, urllib.request, urllib.parse
+
+def _server():
+    return os.environ.get("CLAUDE_CALL_SERVER", "https://ntfy.sh").rstrip("/")
+
+def _channel():
+    ch = os.environ.get("CLAUDE_CALL_CHANNEL")
+    if not ch:
+        sys.exit("CLAUDE_CALL_CHANNEL is not set (copy it from the app)")
+    return ch
+
+def ask(question, options=None, title="Claude", timeout=300):
+    """Returns the answer text, '__declined__', or None on timeout."""
+    r = ask_full(question, options, title, timeout)
+    return None if r is None else r.get("answer", "")
+
+def ask_full(question, options=None, title="Claude", timeout=300):
+    """Like ask() but returns the whole reply dict: {answer, decision, via} or None.
+    decision (when the voice assistant understood it) is approve / deny / instructions."""
+    qid = uuid.uuid4().hex
+    since = int(time.time()) - 1
+    body = json.dumps({"id": qid, "title": title, "question": question,
+                       "options": options or []}, ensure_ascii=False).encode()
+    req = urllib.request.Request(f"{_server()}/{_channel()}-q", data=body, method="POST")
+    urllib.request.urlopen(req, timeout=20).read()
+    deadline = time.time() + timeout
+    url = f"{_server()}/{_channel()}-a/json?poll=1&since={since}"
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=20) as r:
+                for line in r.read().decode().splitlines():
+                    ev = json.loads(line)
+                    if ev.get("event") != "message":
+                        continue
+                    try:
+                        a = json.loads(ev.get("message", ""))
+                    except ValueError:
+                        continue
+                    if a.get("id") == qid:
+                        return a
+        except Exception:
+            pass
+        time.sleep(2)
+    return None
+
+YES = ["نعم", "ايوه", "أيوه", "ايوا", "أيوا", "اه", "آه", "اه", "تمام", "ماشي", "موافق", "اوك", "أوك",
+       "اعمل", "نفذ", "كمل", "يلا", "طبعا", "اكيد", "أكيد", "ok", "okay", "yes", "yep", "sure", "go", "approve"]
+NO = ["لا", "لأ", "لاء", "مش موافق", "ارفض", "رفض", "متعملش", "ماتعملش", "بلاش", "استنى", "وقف",
+      "no", "nope", "stop", "deny", "don't", "dont", "cancel"]
+
+def classify(answer):
+    """'yes', 'no', or 'other' for a free-form spoken answer."""
+    a = answer.strip().lower().replace("إ", "ا").replace("أ", "ا").replace("آ", "ا")
+    words = a.replace("،", " ").replace(",", " ").replace(".", " ").split()
+    norm = lambda w: w.replace("إ", "ا").replace("أ", "ا").replace("آ", "ا").lower()
+    if any(norm(n) in a for n in NO if " " in n) or (words and norm(words[0]) in {norm(n) for n in NO}):
+        return "no"
+    if words and (norm(words[0]) in {norm(y) for y in YES} or a in {norm(y) for y in YES}):
+        return "yes"
+    return "other"
+
+if __name__ == "__main__":
+    args, timeout, title = [], 300, "Claude"
+    it = iter(sys.argv[1:])
+    for x in it:
+        if x == "--timeout": timeout = int(next(it))
+        elif x == "--title": title = next(it)
+        else: args.append(x)
+    if not args:
+        sys.exit(__doc__)
+    ans = ask(args[0], args[1:], title, timeout)
+    if ans is None:
+        print("TIMEOUT"); sys.exit(3)
+    if ans == "__declined__":
+        print("DECLINED"); sys.exit(2)
+    print(ans)

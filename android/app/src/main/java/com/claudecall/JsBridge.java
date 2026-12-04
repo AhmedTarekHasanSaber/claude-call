@@ -1,0 +1,198 @@
+package com.claudecall;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.webkit.JavascriptInterface;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/** The API the web UI calls as window.Native.* */
+public class JsBridge {
+    private final WebActivity a;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private TextToSpeech tts;
+    private boolean ttsReady;
+    private SpeechRecognizer rec;
+
+    JsBridge(WebActivity a) { this.a = a; }
+
+    // ----- info & settings -----
+    @JavascriptInterface public String getState() {
+        JSONObject j = new JSONObject();
+        try {
+            j.put("server", Prefs.server(a));
+            j.put("channel", Prefs.channel(a));
+            j.put("enabled", Prefs.enabled(a));
+            j.put("status", Prefs.enabled(a) ? ListenService.status : "متوقف");
+            j.put("hasGeminiKey", !Prefs.geminiKey(a).isEmpty());
+            j.put("versionCode", Updater.currentVersion(a));
+            j.put("batteryOk", a.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(a.getPackageName()));
+            boolean fs = true;
+            if (Build.VERSION.SDK_INT >= 34) fs = a.getSystemService(android.app.NotificationManager.class).canUseFullScreenIntent();
+            j.put("fullScreenOk", fs);
+            j.put("queue", ListenService.queue.size());
+        } catch (Exception ignored) { }
+        return j.toString();
+    }
+    @JavascriptInterface public void saveSettings(String server, String channel) { Prefs.save(a, server, channel); }
+    @JavascriptInterface public String getGeminiKey() { return Prefs.geminiKey(a); }
+    @JavascriptInterface public void setGeminiKey(String k) { Prefs.setGeminiKey(a, k); }
+    @JavascriptInterface public void start() { Prefs.setEnabled(a, true); ListenService.stop(a); ListenService.start(a); }
+    @JavascriptInterface public void stop() { Prefs.setEnabled(a, false); ListenService.stop(a); }
+    @JavascriptInterface public void copy(String t) {
+        a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("cc", t));
+    }
+    @JavascriptInterface public void openBattery() {
+        a.startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + a.getPackageName())));
+    }
+    @JavascriptInterface public void openFullScreen() {
+        if (Build.VERSION.SDK_INT >= 34)
+            a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + a.getPackageName())));
+    }
+    @JavascriptInterface public void openUrl(String u) { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); }
+    @JavascriptInterface public void checkUpdate() { Updater.checkAsync(a, true); }
+    @JavascriptInterface public void testCall(int delayMs) {
+        Question q = new Question();
+        q.id = "test-" + System.currentTimeMillis();
+        q.title = "Claude";
+        q.text = "دي مكالمة تجربة. Claude خلّص تعديل الواجهة وعايز يرفعها على GitHub. أرفعها؟";
+        q.options = new ArrayList<>(Arrays.asList("أيوه", "لأ"));
+        ListenService.queue.add(q);
+        ui.postDelayed(() -> ListenService.ring(a.getApplicationContext()), delayMs);
+    }
+
+    // ----- call -----
+    @JavascriptInterface public String getQuestion() {
+        Question q = ListenService.queue.peek();
+        return q == null ? "" : q.toJson().toString();
+    }
+    @JavascriptInterface public void stopRinging() { ListenService.cancelRing(a); }
+    @JavascriptInterface public void sendAnswer(String id, String answer, String decision, String via) {
+        Net.sendAnswer(a, id, answer, decision, via);
+    }
+    /** Ends the call screen. remove=false keeps the question queued (missed call). */
+    @JavascriptInterface public void endCall(boolean remove) {
+        ui.post(() -> {
+            Question q = ListenService.queue.peek();
+            if (remove && q != null) ListenService.queue.remove(q);
+            ListenService.cancelRing(a);
+            ListenService.callActive = false;
+            setSpeaker(false);
+            if (!ListenService.queue.isEmpty())
+                ui.postDelayed(() -> ListenService.ring(a.getApplicationContext()), 1500);
+            a.finish();
+        });
+    }
+    @JavascriptInterface public void vibrate(int ms) {
+        Vibrator v = a.getSystemService(Vibrator.class);
+        if (v != null) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+    }
+    @JavascriptInterface public void setSpeaker(boolean on) {
+        AudioManager am = a.getSystemService(AudioManager.class);
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                if (on) {
+                    am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                    List<AudioDeviceInfo> ds = am.getAvailableCommunicationDevices();
+                    for (AudioDeviceInfo d : ds) if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) { am.setCommunicationDevice(d); break; }
+                } else {
+                    am.clearCommunicationDevice();
+                    am.setMode(AudioManager.MODE_NORMAL);
+                }
+            } else {
+                am.setMode(on ? AudioManager.MODE_IN_COMMUNICATION : AudioManager.MODE_NORMAL);
+                am.setSpeakerphoneOn(on);
+            }
+        } catch (Exception ignored) { }
+    }
+    @JavascriptInterface public void boostVolume() {
+        AudioManager am = a.getSystemService(AudioManager.class);
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        if (am.getStreamVolume(AudioManager.STREAM_MUSIC) < max * 2 / 3)
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, max * 2 / 3, 0);
+    }
+
+    // ----- fallback voice (on-device) -----
+    @JavascriptInterface public void speak(String text) {
+        ui.post(() -> {
+            if (tts == null) {
+                tts = new TextToSpeech(a, s -> {
+                    if (s == TextToSpeech.SUCCESS) {
+                        if (tts.setLanguage(new Locale("ar", "EG")) < 0) tts.setLanguage(new Locale("ar"));
+                        ttsReady = true;
+                        doSpeak(text);
+                    } else a.emit("tts-done", "error");
+                });
+            } else if (ttsReady) doSpeak(text);
+        });
+    }
+    private void doSpeak(String text) {
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String u) { }
+            @Override public void onDone(String u) { a.emit("tts-done", "ok"); }
+            @Override public void onError(String u) { a.emit("tts-done", "error"); }
+        });
+        Bundle p = new Bundle();
+        p.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC);
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, p, "u");
+    }
+    @JavascriptInterface public void stopSpeaking() { ui.post(() -> { if (tts != null) tts.stop(); }); }
+
+    @JavascriptInterface public void listen() {
+        ui.post(() -> {
+            if (!SpeechRecognizer.isRecognitionAvailable(a)) { a.emit("listen-error", "unavailable"); return; }
+            if (rec != null) rec.destroy();
+            rec = SpeechRecognizer.createSpeechRecognizer(a);
+            rec.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle p) { a.emit("listening", ""); }
+                @Override public void onBeginningOfSpeech() { }
+                @Override public void onRmsChanged(float v) { a.emit("rms", String.valueOf(v)); }
+                @Override public void onBufferReceived(byte[] b) { }
+                @Override public void onEndOfSpeech() { }
+                @Override public void onEvent(int t, Bundle p) { }
+                @Override public void onPartialResults(Bundle p) {
+                    ArrayList<String> r = p.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (r != null && !r.isEmpty()) a.emit("partial", r.get(0));
+                }
+                @Override public void onResults(Bundle p) {
+                    ArrayList<String> r = p.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (r == null || r.isEmpty() || r.get(0).trim().isEmpty()) a.emit("listen-error", "nomatch");
+                    else a.emit("heard", r.get(0).trim());
+                }
+                @Override public void onError(int e) { a.emit("listen-error", String.valueOf(e)); }
+            });
+            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG");
+            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            rec.startListening(i);
+        });
+    }
+    @JavascriptInterface public void stopListening() { ui.post(() -> { if (rec != null) rec.cancel(); }); }
+
+    void release() {
+        if (rec != null) rec.destroy();
+        if (tts != null) tts.shutdown();
+    }
+}

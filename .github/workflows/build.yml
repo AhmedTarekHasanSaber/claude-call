@@ -1,0 +1,59 @@
+name: Build & publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Build signed APK
+        working-directory: android
+        env:
+          CC_KEYSTORE_B64: ${{ secrets.CC_KEYSTORE_B64 }}
+          CC_KEYSTORE_PASS: ${{ secrets.CC_KEYSTORE_PASS }}
+        run: |
+          VC=$(( ${{ github.run_number }} + 1 ))
+          if [ -n "$CC_KEYSTORE_B64" ]; then
+            echo "$CC_KEYSTORE_B64" | base64 -d > $RUNNER_TEMP/cc.jks
+            export CC_KEYSTORE=$RUNNER_TEMP/cc.jks
+          else
+            echo "::warning::No signing key secret; building with a debug key"
+          fi
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          chmod +x gradlew
+          ./gradlew assembleRelease -PversionCode=$VC --no-daemon -q
+          echo "VC=$VC" >> $GITHUB_ENV
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp -r web/* _site/
+          cp android/app/build/outputs/apk/release/app-release.apk _site/claude-call.apk
+          cat > _site/version.json <<JSON
+          {"versionCode": $VC, "apk": "https://ahmedtarekhasansaber.github.io/claude-call/claude-call.apk?v=$VC", "commit": "${GITHUB_SHA::7}"}
+          JSON
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
