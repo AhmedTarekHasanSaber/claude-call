@@ -213,3 +213,10 @@ input{font-family:inherit}
 .incall .caption{flex:1 1 auto;margin:16px 14px 8px;display:flex;flex-direction:column;text-align:start;mask-image:linear-gradient(180deg,transparent 0,#000 24px,#000 100%)}
 .incall .caption>.b:first-child{margin-top:auto}
 .incall .spacer{display:none}
+.card.air.on{box-shadow:0 0 0 1.5px #ff9f0a inset}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 4px}
+input[type=time]{background:var(--card2,#2c2c2e);color:#fff;border:0;border-radius:10px;padding:4px 8px;font:inherit;margin:0 4px}
+.times{display:flex;align-items:center;gap:4px;margin-top:6px;color:#bbb;font-size:14px}
+small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
+.sheet .chip{background:rgba(255,255,255,.12)!important}
+.sheet small.wrap{white-space:normal!important}

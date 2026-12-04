@@ -40,6 +40,7 @@
 
   // ---------- icons ----------
   const I = {
+    plane: '<svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>',
     people: '<svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4zm8 0c-.3 0-.7 0-1.1.1 1.3.9 2.1 2.2 2.1 3.9v2h7v-2c0-2.7-5.3-4-8-4z"/></svg>',
     phone: '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>',
     hang: '<svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.2.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1A1 1 0 0 1 0 12.4c0-.3.1-.5.3-.7A16.9 16.9 0 0 1 12 7c4.6 0 8.7 1.8 11.7 4.7.2.2.3.4.3.7s-.1.5-.3.7l-2.5 2.4c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8a1 1 0 0 1-.6-.9V9.7C15.2 9.3 13.6 9 12 9z"/></svg>',
@@ -76,23 +77,51 @@
   // Every caller (program, or Claude chat) gets its own invented picture: a character on a colour.
   // It is chosen once and pinned, so the same caller always looks the same.
   const FACES = ["🦊","🐙","🦉","🐢","🦁","🐼","🐧","🦄","🐝","🦋","🐳","🐲","🌵","🍉","🚀","🎈","🍩","🎸","🪐","⚡","🌋","🧠","🛰️","🎯","🧩","🦖","🐸","🐨","🦜","🍄","🌻","🐬","🦒","🐞","🦩","🐺","🍕","🎲","🔮","🧁"];
-  function pinnedFace(key) {
+  // icons that match what the chat or program is about (first match wins)
+  const TOPIC_ICONS = [
+    [/apk|android|mobile|phone|موبايل|تليفون|تطبيق|app\b|call|مكالم/i, "📱"],
+    [/video|فيديو|farewell|film|movie|render|رندر|مونتاج/i, "🎬"],
+    [/plex|media|tdarr|sonarr|radarr|مسلسل|فيلم/i, "🍿"],
+    [/router|راوتر|wifi|واي ?فاي|network|شبكة|نت\b|internet|انترنت/i, "📡"],
+    [/nas|server|سيرفر|docker|backup|باك ?اب|storage|تخزين/i, "🗄️"],
+    [/speaker|سماعة|ياسمينا|yasmina|voice|صوت/i, "🔊"],
+    [/desk|مكتب|esp32|arduino|linak/i, "🪑"],
+    [/home|البيت|بيت|smart|ذكي|light|نور|lamp/i, "🏠"],
+    [/music|song|أغاني|اغاني|موسيقى|spotify/i, "🎵"],
+    [/money|فلوس|bank|بنك|invoice|فاتورة|budget|ميزانية|price|سعر/i, "💰"],
+    [/mail|email|ايميل|إيميل|gmail/i, "✉️"],
+    [/photo|image|صور|camera|كاميرا|poster/i, "📷"],
+    [/game|لعبة|العاب|ألعاب/i, "🎮"],
+    [/design|تصميم|ui|ux|واجهة|logo|لوجو/i, "🎨"],
+    [/data|database|sql|excel|sheet|dashboard|داشبورد|تقرير|report|chart/i, "📊"],
+    [/secur|password|باسورد|أمان|امان|key|مفتاح|login/i, "🔒"],
+    [/web|site|موقع|landing|html|seo/i, "🌐"],
+    [/doc|pdf|word|مستند|ملف|كتاب|book|write|كتابة|مقال/i, "📄"],
+    [/travel|سفر|trip|flight|طيران|booking|فندق/i, "🧳"],
+    [/bot|agent|ai\b|claude|gpt|gemini|ذكاء/i, "🤖"],
+    [/bug|error|fix|crash|عطل|مشكلة|إصلاح/i, "🛠️"],
+    [/code|git|repo|python|script|كود|برمجة|deploy/i, "💻"]
+  ];
+  function pinnedFace(key, hint) {
     let m = {}; try { m = JSON.parse(localStorage.getItem("faces") || "{}"); } catch (e) {}
-    if (!m[key]) {
+    if (!m[key] || (m[key].auto && hint)) {
       let h = 0; for (const ch of key) h = (h * 31 + ch.codePointAt(0)) >>> 0;
       const used = new Set(Object.values(m).map((v) => v.e));
+      const topic = hint ? TOPIC_ICONS.find(([re]) => re.test(hint)) : null;
+      if (topic) { m[key] = { e: topic[1], hue: h % 360 }; try { localStorage.setItem("faces", JSON.stringify(m)); } catch (x) {} return m[key]; }
+      if (m[key]) return m[key];
       let e = FACES[h % FACES.length];
       for (let i = 0; i < FACES.length && used.has(e); i++) e = FACES[(h + i * 7) % FACES.length];
-      m[key] = { e, hue: h % 360 };
+      m[key] = { e, hue: h % 360, auto: true };
       try { localStorage.setItem("faces", JSON.stringify(m)); } catch (x) {}
     }
     return m[key];
   }
   /** key: who to pin the picture to; icon: a URL or emoji the caller sent (wins); claude: add the Claude badge */
-  function avatarHTML(key, icon, cls, claude) {
+  function avatarHTML(key, icon, cls, claude, hint) {
     const badge = claude ? `<i class="badge">${I.spark}</i>` : "";
     if (/^https?:\/\//.test(icon || "")) return `<div class="${cls}" style="background:#333"><img src="${esc(icon)}" alt="">${badge}</div>`;
-    const f = pinnedFace(String(key || "?"));
+    const f = pinnedFace(String(key || "?"), hint);
     const bg = `background:linear-gradient(135deg,hsl(${f.hue} 60% 52%),hsl(${(f.hue + 45) % 360} 55% 34%))`;
     return `<div class="${cls}" style="${bg}"><span>${esc(icon && icon !== "claude" ? icon : f.e)}</span>${badge}</div>`;
   }
@@ -295,6 +324,7 @@
         <button class="callfab" id="dial">${I.phone}</button>
         <div class="cap2">اتصل</div>
       </div>
+      ${airRow()}
       <div class="card">
         <button class="row" id="test"><div class="ic" style="background:var(--green)">${I.phone}</div>
           <div class="ri"><b>جرّب مكالمة واردة</b><small>يرن عليك كأن Claude محتاج قرار</small></div></button>
@@ -345,6 +375,72 @@
     return all;
   }
 
+  // ---------- Airplane mode (rules["*"], applied by the phone before ringing) ----------
+  const Air = {
+    get() { try { return JSON.parse(native.getRules() || "{}")["*"] || {}; } catch (e) { return {}; } },
+    set(a) { const r = JSON.parse(native.getRules() || "{}"); r["*"] = a; native.setRules(JSON.stringify(r)); },
+    mins(s) { const [h, m] = String(s || "0:0").split(":").map(Number); return h * 60 + (m || 0); },
+    active(a) {
+      a = a || this.get();
+      if (a.on && (!a.until || Date.now() < a.until)) return "on";
+      if (a.quiet && a.quiet.on) {
+        const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), f = this.mins(a.quiet.from || "00:00"), t = this.mins(a.quiet.to || "08:00");
+        if (f <= t ? (m >= f && m < t) : (m >= f || m < t)) return "quiet";
+      }
+      return "";
+    },
+    label(a) {
+      a = a || this.get();
+      const st = this.active(a), alerts = (a.allow || []).includes("alert") ? " · الأعطال بس بترن" : "";
+      if (st === "on") return (a.until ? "شغال لحد " + new Date(a.until).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "شغال لحد ما تقفله") + alerts;
+      if (st === "quiet") return "مواعيد النوم شغالة لحد " + a.quiet.to + alerts;
+      return a.quiet && a.quiet.on ? `مقفول · بيشتغل لوحده من ${a.quiet.from} لـ ${a.quiet.to}` : "مقفول · كل المكالمات بترن";
+    }
+  };
+  window.__Air = Air;
+  function airRow() {
+    const st = Air.active();
+    return `<div class="card air ${st ? "on" : ""}">
+      <div class="row" id="airrow"><div class="ic" style="background:${st ? "#ff9f0a" : "#636366"}">${I.plane}</div>
+        <div class="ri"><b>وضع الطيران</b><small id="airl">${esc(Air.label())}</small></div>
+        <button class="sw ${Air.get().on && st === "on" ? "on" : ""}" id="airsw"></button></div>
+      ${hasNative("isAirplane") ? "" : `<div class="row"><div class="ri"><small class="warn">محتاج الإصدار 9 من التطبيق عشان يشتغل</small></div></div>`}
+    </div>`;
+  }
+  function airSheet() {
+    const a = Air.get(), q = a.quiet || { on: false, from: "00:00", to: "08:00" }, alerts = (a.allow || []).includes("alert");
+    const sheet = document.createElement("div");
+    sheet.innerHTML = `<div class="sheet-bg show" id="asbg"></div><div class="sheet show"><div>
+      <h3>وضع الطيران ✈️</h3><p>محدش هيرن عليك. أي طلب هيرجع للكمبيوتر على طول.</p>
+      <div class="sec" style="margin:8px 4px">شغّله دلوقتي</div>
+      <div class="chips">
+        <button class="chip" data-u="0">لحد ما أقفله</button><button class="chip" data-u="60">ساعة</button>
+        <button class="chip" data-u="180">3 ساعات</button><button class="chip" data-u="morning">لحد 8 الصبح</button>
+        ${a.on ? `<button class="chip" data-u="off" style="background:#f2443a;color:#fff">اقفله</button>` : ""}
+      </div>
+      <div class="sec" style="margin:14px 4px 8px">مواعيد النوم كل يوم</div>
+      <div class="row" style="padding:6px 4px"><div class="ri"><b>شغّله لوحده</b><div class="times">من <input type="time" id="qf" value="${esc(q.from)}"> لـ <input type="time" id="qt" value="${esc(q.to)}"></div></div>
+        <button class="sw ${q.on ? "on" : ""}" id="qsw"></button></div>
+      <div class="row" style="padding:6px 4px"><div class="ri"><b>سيب الأعطال ترن</b><small class="wrap">لو حاجة وقعت، زي سيرفر أو برنامج، يكلمك برضه</small></div>
+        <button class="sw ${alerts ? "on" : ""}" id="alsw"></button></div>
+    </div></div>`;
+    document.body.appendChild(sheet);
+    const close = () => { sheet.remove(); renderHome(); };
+    const save = (patch) => { Air.set(Object.assign(Air.get(), patch)); native.vibrate(20); };
+    sheet.querySelector("#asbg").onclick = close;
+    sheet.querySelectorAll("[data-u]").forEach((b) => b.onclick = () => {
+      const u = b.dataset.u;
+      if (u === "off") save({ on: false, until: 0 });
+      else if (u === "morning") { const d = new Date(); d.setHours(8, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); save({ on: true, until: d.getTime() }); }
+      else save({ on: true, until: +u ? Date.now() + +u * 60000 : 0 });
+      toast(u === "off" ? "المكالمات رجعت ✓" : "✈️ وضع الطيران شغال"); close();
+    });
+    const saveQuiet = () => save({ quiet: { on: sheet.querySelector("#qsw").classList.contains("on"), from: sheet.querySelector("#qf").value || "00:00", to: sheet.querySelector("#qt").value || "08:00" } });
+    sheet.querySelector("#qsw").onclick = (e) => { e.currentTarget.classList.toggle("on"); saveQuiet(); };
+    sheet.querySelector("#qf").onchange = saveQuiet; sheet.querySelector("#qt").onchange = saveQuiet;
+    sheet.querySelector("#alsw").onclick = (e) => { const on = e.currentTarget.classList.toggle("on"); save({ allow: on ? ["alert"] : [] }); };
+  }
+
   function callersCard() {
     if (!hasNative("getCallers")) return `<div class="card"><div class="row"><div class="ri"><b>محتاج تحديث للتطبيق</b><small>نزّل آخر نسخة من الإشعار عشان تتحكم مين يكلمك</small></div></div></div>`;
     const callers = knownCallers(), rules = JSON.parse(native.getRules() || "{}");
@@ -353,7 +449,7 @@
     return `<div class="card" id="callers">` + ids.map((id) => {
       const c = callers[id], r = rules[id] || {}, on = r.on !== false, tp = r.topics || Object.keys(TOPICS);
       return `<div class="caller" data-id="${esc(id)}">
-        <div class="row">${avatarHTML(id, c.icon, "ic av-s", c.app === "claude" || /^Claude/.test(c.name || ""))}
+        <div class="row">${avatarHTML(id, c.icon, "ic av-s", c.app === "claude" || /^Claude/.test(c.name || ""), (c.name || "").replace(/^Claude Code ·?\s*/, "") + " " + id.replace(/^claude:/, ""))}
           <div class="ri"><b>${esc(c.name)}</b><small>${c.last ? timeAgo(c.last) + " · " + (c.count || 0) + " مكالمة" : "لسه ماتصلش"}${c.blocked ? ` · اتمنع ${c.blocked}` : ""}</small></div>
           <button class="sw ${on ? "on" : ""}" data-act="on"></button></div>
         <div class="topics ${on ? "" : "off"}">${Object.entries(TOPICS).map(([k, v]) => `<button class="chip ${tp.includes(k) ? "on" : ""}" data-act="t" data-t="${k}">${v}</button>`).join("")}</div>
@@ -503,6 +599,14 @@
       } catch (e) { out.className = "warn"; out.textContent = "مفيش اتصال بالسيرفر: " + (e.message || e); }
     });
     on("dial", "onclick", () => { location.hash = "call-dial"; });
+    on("airrow", "onclick", (e) => {
+      if (e.target.closest("#airsw")) {   // quick toggle
+        const a = Air.get(), was = Air.active(a) === "on";
+        Air.set(Object.assign(a, { on: !was, until: 0 })); native.vibrate(20);
+        toast(was ? "المكالمات رجعت ✓" : "✈️ وضع الطيران شغال"); renderHome(); return;
+      }
+      airSheet();
+    });
     on("hcopy", "onclick", () => {
       saveConn();
       native.copy(`CLAUDE_CALL_SERVER=${$("#srv").value}\nCLAUDE_CALL_CHANNEL=${$("#ch").value}\nCLAUDE_CALL_HOME_SECRET=${Home.secret()}`);
@@ -579,7 +683,7 @@
     <div class="screen" id="call">${meshHTML}<div class="halo" id="halo"></div>
       <div class="call-top">
         <div class="call-state"><span class="hd">HD+</span><span id="sub">${isDial ? "بيتصل…" : "مكالمة واردة"}</span></div>
-        ${avatarHTML(q.app === "claude" || /^Claude/.test(q.title || "") ? (q.source || "") + "|" + q.title : (q.source || q.title), q.icon, "call-av", q.app === "claude" || /^Claude/.test(q.title || ""))}
+        ${avatarHTML(q.app === "claude" || /^Claude/.test(q.title || "") ? (q.source || "") + "|" + q.title : (q.source || q.title), q.icon, "call-av", q.app === "claude" || /^Claude/.test(q.title || ""), (q.title || "") + " " + (q.caller || "").replace(/^Claude Code ·?\s*/, ""))}
         <div dir="auto" class="call-name${[...title].length > 12 ? " long" : ""}">${esc(title)}</div>
         <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : q.caller ? esc(q.caller) : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
       </div>

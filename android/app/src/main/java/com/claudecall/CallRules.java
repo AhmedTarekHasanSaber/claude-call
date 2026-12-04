@@ -22,10 +22,38 @@ public class CallRules {
     }
 
     /** Records the caller and says whether the phone may ring for this call. */
+    /**
+     * Airplane mode lives in rules["*"]: {on, until (ms, 0 = until turned off), quiet: {on, from: "00:00", to: "08:00"},
+     * allow: ["alert"]}. While it is active only the listed topics may ring.
+     */
+    static boolean airplaneActive(JSONObject a) {
+        if (a == null) return false;
+        long now = System.currentTimeMillis();
+        if (a.optBoolean("on") && (a.optLong("until") == 0 || now < a.optLong("until"))) return true;
+        JSONObject qh = a.optJSONObject("quiet");
+        if (qh != null && qh.optBoolean("on")) {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            int m = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
+            int from = mins(qh.optString("from", "00:00")), to = mins(qh.optString("to", "08:00"));
+            return from <= to ? (m >= from && m < to) : (m >= from || m < to);
+        }
+        return false;
+    }
+    private static int mins(String hhmm) {
+        try { String[] p = hhmm.split(":"); return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]); } catch (Exception e) { return 0; }
+    }
+    public static synchronized boolean airplane(Context c) { return airplaneActive(read(c, "rules").optJSONObject("*")); }
+
     public static synchronized boolean allow(Context c, Question q) {
         boolean ok = true;
+        JSONObject star = read(c, "rules").optJSONObject("*");
+        if (airplaneActive(star)) {
+            ok = false;
+            JSONArray al = star.optJSONArray("allow");
+            if (al != null) for (int i = 0; i < al.length(); i++) if (q.topic.equals(al.optString(i))) ok = true;
+        }
         JSONObject r = read(c, "rules").optJSONObject(q.source);
-        if (r != null) {
+        if (ok && r != null) {
             if (!r.optBoolean("on", true)) ok = false;
             JSONArray t = r.optJSONArray("topics");
             if (ok && t != null) {

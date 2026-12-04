@@ -87,6 +87,8 @@ def main():
     ntfy.publish("q", {"id": qid, "title": "الـ NAS", "source": "nas", "icon": "🗄️", "topic": "decision", "question": describe(tool, inp),
                        "options": ["أيوه", "لأ"], "kind": "confirm"})
     a = ntfy.wait_answer(qid, int(os.environ.get("AGENT_ASK_TIMEOUT", "180")))
+    if a and a.get("answer") == "__blocked__":
+        return out("deny", "صاحب البيت مش عايز مكالمات دلوقتي (وضع الطيران أو قفل الـ NAS). ماتعملش أي حاجة بتغيّر، وقوله في الآخر إن الخطوة دي مستنياه.")
     if not a or a.get("answer") in (None, "", "__declined__"):
         return out("deny", "المستخدم ما ردّش على التليفون، فالخطوة دي اتلغت.")
     if not signing.verify(a, "answer"):

@@ -94,6 +94,7 @@ public class JsBridge {
         Question q = ListenService.queue.peek();
         return q == null ? "" : q.toJson().toString();
     }
+    @JavascriptInterface public boolean isAirplane() { return CallRules.airplane(a); }
     @JavascriptInterface public String getCallers() { return CallRules.callers(a); }
     @JavascriptInterface public String getRules() { return CallRules.rules(a); }
     @JavascriptInterface public void setRules(String json) { CallRules.setRules(a, json); }
