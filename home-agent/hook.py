@@ -14,10 +14,11 @@ SAFE_TOOLS = {"Read", "Glob", "Grep", "WebSearch", "TodoWrite", "Task"}
 SAFE_BASH = re.compile(r"""^\s*(
     (ping|nslookup|dig|host|traceroute|arp|ip\s+(a|addr|r|route|neigh)|ifconfig|uptime|df|du|free|date|whoami|hostname|uname|
      cat|head|tail|ls|grep|wc|sort|uniq|jq|echo|which|ps|top\s+-bn1|nproc|lsblk|sensors|ss|netstat|sqlite3\s+-readonly)\b[^;&|`$<>]*
-  | curl\s+(-[sSkLm]+\s+|--max-time\s+\d+\s+|-H\s+'[^']*'\s+)*'?https?://[^\s'";&|`$]+'?\s*
+  | curl\s+(-[sSkL]+\s+|(-m|--max-time|--connect-timeout)\s+\d+\s+|-H\s+'[^']*'\s+)*'?https?://[^\s'";&|`$]+'?\s*
 )$""", re.X)
 READ_ONLY_SSH = re.compile(r"""^\s*ssh\s+(-[^\s]+\s+)*[\w.@-]+\s+['"]?(
-    (cat|head|tail|ls|df|du|free|uptime|nvram\s+get|ps|grep|wc|date|uname|sqlite3\s+-readonly)\b[^;&|`$<>]*
+    (cat|head|tail|ls|df|du|free|uptime|nvram\s+get|ps|grep|wc|date|uname|sqlite3\s+-readonly|
+     docker\s+(ps|logs|inspect|images|stats\s+--no-stream|compose\s+ls))\b[^;&|`$<>]*
 )['"]?\s*$""", re.X)
 
 def needs_phone(tool, inp):
@@ -26,11 +27,43 @@ def needs_phone(tool, inp):
     if tool == "WebFetch":
         return False
     if tool == "Bash":
-        c = inp.get("command", "")
-        if "\n" in c:
-            return True
-        return not (SAFE_BASH.match(c) or READ_ONLY_SSH.match(c))
+        return not all(safe_part(p) for p in split_command(inp.get("command", "")))
     return True
+
+# A chain of read-only commands is still read-only: "cat notes.md 2>/dev/null; echo ---; curl -s http://x"
+HARMLESS_REDIRECT = re.compile(r"\s*(2>\s*/dev/null|2>&1|>\s*/dev/null|&>\s*/dev/null)")
+EXTRA_FILE = "/data/safe_actions.txt"   # one regex per line: actions you allowed without asking (e.g. the speaker)
+
+def split_command(c):
+    parts, cur, q = [], "", None
+    i = 0
+    while i < len(c):
+        ch = c[i]
+        if q:
+            cur += ch
+            if ch == q: q = None
+        elif ch in "'\"":
+            q = ch; cur += ch
+        elif c.startswith("&&", i) or c.startswith("||", i):
+            parts.append(cur); cur = ""; i += 1
+        elif ch in ";|\n":
+            parts.append(cur); cur = ""
+        else:
+            cur += ch
+        i += 1
+    parts.append(cur)
+    return [p for p in (HARMLESS_REDIRECT.sub("", p).strip() for p in parts) if p]
+
+def extra_patterns():
+    try:
+        return [re.compile(l.strip()) for l in open(EXTRA_FILE, encoding="utf-8") if l.strip() and not l.startswith("#")]
+    except OSError:
+        return []
+
+def safe_part(p):
+    if SAFE_BASH.match(p) or READ_ONLY_SSH.match(p):
+        return True
+    return any(r.fullmatch(p) for r in extra_patterns())
 
 def describe(tool, inp):
     if tool == "Bash":

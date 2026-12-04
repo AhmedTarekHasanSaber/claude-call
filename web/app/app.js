@@ -625,6 +625,7 @@
     }
 
     function inCallControls() {
+      $("#call").classList.add("incall");
       controls.innerHTML = `
         <div class="ai-row"><button class="ai-btn on" id="b-cap" aria-label="النص">${I.spark}</button></div>
         <div class="grid">
@@ -670,14 +671,30 @@
     }
 
     // ----- captions -----
-    let lastRole = null, lastEl = null;
+    let lastRole = null, lastEl = null, partialEl = null;
+    function bubble(role) {
+      const d = document.createElement("div");
+      d.className = "b " + (role === "me" ? "you" : "ai");
+      d.dataset.who = role === "me" ? "إنت" : title;
+      cap.appendChild(d); return d;
+    }
     function addText(role, text) {
-      if (role !== lastRole || !lastEl) {
-        lastEl = document.createElement("div"); if (role === "me") lastEl.className = "you";
-        cap.appendChild(lastEl); lastRole = role;
-      }
+      if (role === "me" && partialEl) { lastEl = partialEl; partialEl = null; lastEl.classList.remove("typing"); lastEl.textContent = ""; lastRole = "me"; }
+      if (role !== lastRole || !lastEl) { lastEl = bubble(role); lastRole = role; }
       lastEl.textContent += text;
       cap.scrollTop = cap.scrollHeight;
+    }
+    // while you talk and before the words arrive: a "…" bubble, so you see it is hearing you
+    let quietH;
+    function hearing(v) {
+      if (v < 0.035 || (live && live.speaking)) return;
+      if (!partialEl && lastRole !== "me") { partialEl = bubble("me"); partialEl.classList.add("typing"); cap.scrollTop = cap.scrollHeight; }
+      clearTimeout(quietH);
+      quietH = setTimeout(() => { if (partialEl && partialEl.classList.contains("typing")) { partialEl.remove(); partialEl = null; } }, 2500);
+    }
+    function setPartial(t) {   // phone speech recognition gives words as you speak
+      if (!partialEl) { partialEl = bubble("me"); }
+      partialEl.classList.remove("typing"); partialEl.textContent = t; cap.scrollTop = cap.scrollHeight;
     }
     function setLevel(v) { halo.style.setProperty("--s", .6 + Math.min(v * 5, .8)); halo.style.setProperty("--o", Math.min(v * 9, .9)); }
 
@@ -769,7 +786,7 @@
             if (role === "ai") { aiSinceUser += t; if (answered) spokeAfter = true; } else aiSinceUser = "";
             addText(role, t);
           },
-          onLevel: (who, v) => { if (who === "ai" || !live || !live.speaking) setLevel(v); },
+          onLevel: (who, v) => { if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
           onTool: (fc) => {
             if (fc.name === "send_command") {
               submit((fc.args || {}).command || "", "instructions", "voice");
@@ -844,8 +861,9 @@
       onN("tts-done", () => { if (!answered && state !== "ended") native.listen(); });
       onN("listening", () => { $("#meta").textContent = "🎤 سامعك…"; });
       onN("rms", (v) => setLevel(Math.max(0, (+v + 2) / 60)));
-      onN("partial", (t) => { $("#meta").textContent = t; });
+      onN("partial", (t) => setPartial(t));
       onN("heard", (t) => {
+        if (partialEl) { partialEl.remove(); partialEl = null; }
         addText("me", t);
         clearN();
         submit(t, classify(t), "voice");
