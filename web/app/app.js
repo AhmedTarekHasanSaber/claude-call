@@ -80,17 +80,55 @@
     add(item) { const h = this.all(); h.unshift(item); localStorage.setItem("history", JSON.stringify(h.slice(0, 100))); }
   };
   // ---------- Gemini usage (estimated on the phone; Google has no balance API for free keys) ----------
+  // The daily budget learns itself: when Gemini reports the quota is exhausted, the minutes
+  // used so far become the limit (averaged over the last 3 observations); if a day goes past
+  // the current budget without hitting the limit, the budget is raised to what was used.
   const Usage = {
     today() { return new Date().toDateString(); },
+    learn() { try { return JSON.parse(localStorage.getItem("learn") || "{}"); } catch (e) { return {}; } },
+    saveLearn(l) { localStorage.setItem("learn", JSON.stringify(l)); },
     get() {
       let u; try { u = JSON.parse(localStorage.getItem("usage") || "{}"); } catch (e) { u = {}; }
-      if (u.day !== this.today()) u = { day: this.today(), seconds: 0, calls: 0, exhausted: false };
+      if (u.day !== this.today()) {
+        if (u.day && !u.exhausted && u.seconds / 60 > this.budgetMin()) this.setLearned(u.seconds / 60, "raised");
+        u = { day: this.today(), seconds: 0, calls: 0, exhausted: false };
+        this.save(u);
+      }
       return u;
     },
     save(u) { localStorage.setItem("usage", JSON.stringify(u)); },
-    addCall(seconds) { const u = this.get(); u.seconds += Math.max(0, seconds); u.calls += 1; this.save(u); },
-    markExhausted() { const u = this.get(); u.exhausted = true; this.save(u); },
-    budgetMin() { return +(localStorage.getItem("budgetMin") || config.dailyBudgetMinutes || 30); },
+    addCall(seconds) {
+      const u = this.get(); u.seconds += Math.max(0, seconds); u.calls += 1; this.save(u);
+      if (!u.exhausted && u.seconds / 60 > this.budgetMin()) this.setLearned(u.seconds / 60, "raised");
+    },
+    markExhausted() {
+      const u = this.get();
+      if (u.exhausted) return;
+      u.exhausted = true; this.save(u);
+      const used = u.seconds / 60;
+      if (used >= 0.5) {
+        const l = this.learn();
+        l.samples = (l.samples || []).concat([+used.toFixed(1)]).slice(-3);
+        this.saveLearn(l);
+        this.setLearned(l.samples.reduce((x, y) => x + y, 0) / l.samples.length, "limit");
+      }
+    },
+    setLearned(min, why) {
+      const l = this.learn();
+      l.budget = Math.max(1, Math.round(min * 10) / 10); l.when = Date.now(); l.why = why;
+      this.saveLearn(l);
+    },
+    budgetMin() {
+      const l = this.learn();
+      if (l.budget) return l.budget;
+      return +(localStorage.getItem("budgetMin") || config.dailyBudgetMinutes || 30);
+    },
+    learnedNote() {
+      const l = this.learn();
+      if (!l.budget) return "لسه بيتعلّم: الحد هيتظبط لوحده أول ما يخلص مرة";
+      const d = new Date(l.when).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+      return (l.why === "limit" ? "اتحسب لوحده من آخر مرة الحد خلص" : "اتعلّى لوحده بعد ما عدّيته") + " · " + d;
+    },
     percentLeft() {
       const u = this.get();
       if (u.exhausted) return 0;
@@ -144,7 +182,8 @@
           <div><b>${u.calls}</b><span>مكالمة</span></div>
           <div><b>${b}</b><span>الحد اليومي (دقيقة)</span></div>
         </div>
-        <div class="foot" style="margin:12px 0 0">${s.hasGeminiKey ? "" : "⚠️ مفيش مفتاح Gemini، المكالمات بتستخدم صوت الموبايل المجاني. "}تقدير محسوب على الموبايل، لأن Google مش بتوفّر طريقة تعرّف بيها الرصيد. لو Google قالت إن الحد خلص، المؤشر بينزل 0% لحد بكره. تقدر تغيّر الحد اليومي من الإعدادات.</div>
+        <div class="learn">⚙︎ ${Usage.learnedNote()}</div>
+        <div class="foot" style="margin:12px 0 0">${s.hasGeminiKey ? "" : "⚠️ مفيش مفتاح Gemini، المكالمات بتستخدم صوت الموبايل المجاني. "}تقدير محسوب على الموبايل، لأن Google مش بتوفّر طريقة تعرّف بيها الرصيد. كل مرة الحد بيخلص، التطبيق بيسجّل اتصرف قد إيه ويعدّل الحد لوحده.</div>
       </div>`;
   }
 
@@ -229,7 +268,8 @@
         <button class="row" id="getkey"><div class="ic" style="background:var(--blue)">${I.spark}</div>
           <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button>
         <div class="row"><div class="ic" style="background:#1fbf62">${I.bolt}</div>
-          <div class="ri"><b>الحد اليومي لـ Gemini (دقايق)</b><input id="budget" type="number" min="1" inputmode="numeric" value="${Usage.budgetMin()}"></div></div>
+          <div class="ri"><b>الحد اليومي لـ Gemini: ${Usage.budgetMin()} دقيقة</b><small>${Usage.learnedNote()}</small></div>
+          <button class="chip" id="relearn">من الأول</button></div>
         <div class="row" style="padding-bottom:0"><div class="ic" style="background:var(--accent)">${I.wave}</div><div class="ri"><b>صوت المساعد</b></div></div>
         <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
           `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}">${v}</button>`).join("")}</div>
@@ -269,7 +309,7 @@
     const saveConn = () => native.saveSettings($("#srv").value, $("#ch").value);
     on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
     on("gk", "onchange", () => { native.setGeminiKey($("#gk").value); toast("اتحفظ ✓"); });
-    on("budget", "onchange", () => { const v = Math.max(1, +$("#budget").value || 30); localStorage.setItem("budgetMin", v); toast("اتحفظ ✓"); });
+    on("relearn", "onclick", () => { localStorage.removeItem("learn"); toast("هيتعلّم الحد من جديد"); renderHome(); });
     on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
     on("voices", "onclick", (e) => {
       const v = e.target.dataset.v; if (!v) return;
