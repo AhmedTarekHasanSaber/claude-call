@@ -31,6 +31,7 @@ public class WebSync {
     private static byte[] get(String url, int timeout) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setUseCaches(false);
+        h.setRequestProperty("Cache-Control", "no-cache");
         h.setConnectTimeout(timeout);
         h.setReadTimeout(timeout);
         if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode() + " " + url);

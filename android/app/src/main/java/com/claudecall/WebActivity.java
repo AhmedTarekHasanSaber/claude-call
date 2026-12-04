@@ -63,11 +63,41 @@ public abstract class WebActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl("https://" + HOST + "/app/index.html#" + route());
-        // Fetch a newer UI in the background; it is used from the next screen opening.
+        loadedVersion = WebSync.localVersion(this);
+    }
+
+    private int loadedVersion = -2;
+    private volatile boolean syncing;
+
+    /** Every time the screen comes to the front: fetch a newer UI and reload into it. */
+    @Override protected void onResume() {
+        super.onResume();
+        refreshUi(false);
+    }
+
+    /** Checks GitHub for a newer UI; reloads the page when one is installed (never during a call). */
+    public void refreshUi(boolean manual) {
+        if (syncing) return;
+        syncing = true;
         new Thread(() -> {
-            if (WebSync.sync(getApplicationContext(), 8000)) emit("ui-updated", String.valueOf(WebSync.localVersion(this)));
+            boolean got = WebSync.sync(getApplicationContext(), 8000);
+            int v = WebSync.localVersion(this);
+            syncing = false;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if ((got || v != loadedVersion) && allowReload()) {
+                    loadedVersion = v;
+                    web.loadUrl("https://" + HOST + "/app/index.html?v=" + v + "#" + route());
+                    if (manual || got) android.widget.Toast.makeText(this, "اتحدّثت الواجهة ✓ (نسخة " + v + ")", android.widget.Toast.LENGTH_SHORT).show();
+                } else if (manual) {
+                    android.widget.Toast.makeText(this, "الواجهة محدّثة ✓ (نسخة " + v + ")", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
         }).start();
     }
+
+    /** Call screens must not reload mid-call. */
+    protected boolean allowReload() { return true; }
 
     private WebResourceResponse serve(String path) {
         if (path == null || path.equals("/")) path = "/app/index.html";

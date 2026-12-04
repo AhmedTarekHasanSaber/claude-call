@@ -77,7 +77,8 @@ public class JsBridge {
             a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + a.getPackageName())));
     }
     @JavascriptInterface public void openUrl(String u) { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); }
-    @JavascriptInterface public void checkUpdate() { Updater.checkAsync(a, true); }
+    @JavascriptInterface public void checkUpdate() { Updater.checkAsync(a, true); a.refreshUi(true); }
+    @JavascriptInterface public void refreshUi() { a.refreshUi(true); }
     @JavascriptInterface public void testCall(int delayMs) {
         Question q = new Question();
         q.id = "test-" + System.currentTimeMillis();

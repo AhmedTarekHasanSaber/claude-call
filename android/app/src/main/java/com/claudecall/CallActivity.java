@@ -17,6 +17,8 @@ public class CallActivity extends WebActivity {
         super.onCreate(b);
     }
 
+    @Override protected boolean allowReload() { return false; }
+
     @Override protected void onDestroy() {
         ListenService.callActive = false;
         super.onDestroy();
