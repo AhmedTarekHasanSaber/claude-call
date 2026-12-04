@@ -132,7 +132,10 @@ public class ListenService extends Service {
 
     private void onQuestion(Question q) {
         for (Question x : queue) if (x.id.equals(q.id)) return;
-        if (!CallRules.allow(this, q)) return;
+        if (!CallRules.allow(this, q)) {   // blocked: tell the caller right away so it falls back (e.g. the laptop prompt)
+            new Thread(() -> { try { Net.sendAnswer(this, q.id, "__blocked__", "", "blocked"); } catch (Exception ignored) { } }).start();
+            return;
+        }
         queue.add(q);
         if (!callActive) ring(this);
     }

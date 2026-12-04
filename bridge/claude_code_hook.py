@@ -7,7 +7,7 @@
                                 instruction to follow instead (e.g. "لا، شغلها على فولدر test بس").
 - Decline the call / no answer -> nothing is decided; the normal prompt shows on screen.
 """
-import json, os, sys
+import json, os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ask_phone import ask_full, classify
 
@@ -24,18 +24,51 @@ def describe(tool, inp):
     if len(what) > 400: what = what[:400] + "…"
     return what + ". توافق؟"
 
+def chat_title(data):
+    """The chat's name as the Claude app shows it: custom title, else the auto title, else the first request."""
+    try:
+        txt = open(data.get("transcript_path") or "", encoding="utf-8", errors="ignore").read()
+    except OSError:
+        return ""
+    for key in ("customTitle", "aiTitle"):
+        found = re.findall(r'"%s":"((?:[^"\\]|\\.){1,120})"' % key, txt)
+        if found:
+            return json.loads('"%s"' % found[-1]).strip()
+    for line in txt.splitlines():
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        if j.get("type") == "user" and isinstance(j.get("message", {}).get("content"), str):
+            return " ".join(j["message"]["content"].split())[:40]
+    return ""
+
+def project_name(cwd):
+    try:
+        top = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=3).stdout.strip()
+    except Exception:
+        top = ""
+    path = top or cwd
+    path = os.path.abspath(path) if path else ""
+    if not path or path == os.path.expanduser("~") or os.path.dirname(path) in ("/home", "/Users", "/"):
+        return ""
+    return os.path.basename(path.rstrip("/"))
+
 def main():
     data = json.load(sys.stdin)
     tool, inp = data.get("tool_name", ""), data.get("tool_input", {}) or {}
-    project = os.path.basename(data.get("cwd", "") or os.getcwd())
+    cwd = data.get("cwd", "") or os.getcwd()
+    project = project_name(cwd)
+    task = os.environ.get("CLAUDE_CALL_NAME") or chat_title(data) or project or "Claude Code"
     timeout = int(os.environ.get("CLAUDE_CALL_TIMEOUT", "240"))
     try:
-        reply = ask_full(describe(tool, inp), ["أيوه", "لأ"], f"Claude ({project})", timeout,
-                         source=f"claude:{project.lower()}", topic="decision")
+        reply = ask_full(describe(tool, inp), ["أيوه", "لأ"], task, timeout,
+                         source="claude:" + (project.lower() or "code"), topic="decision",
+                         caller="Claude Code" + (f" · {project}" if project else ""), app="claude")
     except Exception as e:
         print(f"claude-call: {e}", file=sys.stderr)
         return  # fall back to the normal prompt
-    if reply is None or reply.get("answer") in (None, "", "__declined__"):
+    if reply is None or reply.get("answer") in (None, "", "__declined__", "__blocked__"):
         return
     ans = reply["answer"]
     kind = {"approve": "yes", "deny": "no", "instructions": "other"}.get(reply.get("decision")) or classify(ans)

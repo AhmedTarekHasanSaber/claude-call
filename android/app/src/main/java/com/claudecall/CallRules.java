@@ -37,7 +37,9 @@ public class CallRules {
             JSONObject all = read(c, "callers");
             JSONObject me = all.optJSONObject(q.source);
             if (me == null) me = new JSONObject();
-            me.put("name", q.title.replaceAll("^\\s*Claude\\s*\\((.+)\\)\\s*$", "Claude · $1"));
+            String caller = q.raw.optString("caller", "");
+            me.put("name", !caller.isEmpty() ? caller : q.title.replaceAll("^\\s*Claude\\s*\\((.+)\\)\\s*$", "Claude · $1"));
+            if (!q.raw.optString("app", "").isEmpty()) me.put("app", q.raw.optString("app"));
             if (!q.icon.isEmpty()) me.put("icon", q.icon);
             me.put("last", System.currentTimeMillis());
             me.put("count", me.optInt("count") + 1);

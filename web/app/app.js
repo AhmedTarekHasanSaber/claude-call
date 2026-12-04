@@ -14,13 +14,13 @@
       saveSettings: (s, c) => { st.server = s; st.channel = c; }, getGeminiKey: () => key, setGeminiKey: (k) => { key = k; },
       start: () => { st.enabled = true; }, stop: () => { st.enabled = false; }, copy: () => {}, openBattery: () => {},
       openFullScreen: () => {}, openUrl: (u) => window.open(u), checkUpdate: () => {}, testCall: () => { location.hash = "call"; },
-      getQuestion: () => JSON.stringify({ id: "demo", title: "Claude (tarekdesk)",
+      getQuestion: () => localStorage.getItem("mockQ") || JSON.stringify({ id: "demo", title: "Claude (tarekdesk)",
         question: "عايز يشغّل الأمر: git push origin main. والغرض: رفع تعديلات الواجهة الجديدة. توافق؟", options: ["أيوه", "لأ"] }),
       stopRinging: () => {}, sendAnswer: (...a) => console.log("answer", a), endCall: () => { location.hash = "home"; },
       vibrate: () => {}, setSpeaker: () => {}, boostVolume: () => {}, speak: (t) => setTimeout(() => window.onNative("tts-done", "ok"), 1500),
       stopSpeaking: () => {}, listen: () => {}, stopListening: () => {},
       getCallers: () => localStorage.getItem("mockCallers") || JSON.stringify({
-        "claude:tarekdesk": { name: "Claude · tarekdesk", last: Date.now() - 3600e3, count: 4 },
+        "claude:tarekdesk": { name: "Claude Code · tarekdesk", app: "claude", last: Date.now() - 3600e3, count: 4 },
         "farewell-video": { name: "Farewell Video", icon: "🎬", last: Date.now() - 86400e3, count: 2 },
         "nas": { name: "الـ NAS", icon: "🗄️", last: Date.now() - 600e3, count: 7, blocked: 1 } }),
       getRules: () => localStorage.getItem("mockRules") || "{}", setRules: (j) => localStorage.setItem("mockRules", j)
@@ -40,6 +40,7 @@
 
   // ---------- icons ----------
   const I = {
+    people: '<svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4zm8 0c-.3 0-.7 0-1.1.1 1.3.9 2.1 2.2 2.1 3.9v2h7v-2c0-2.7-5.3-4-8-4z"/></svg>',
     phone: '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>',
     hang: '<svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.2.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1A1 1 0 0 1 0 12.4c0-.3.1-.5.3-.7A16.9 16.9 0 0 1 12 7c4.6 0 8.7 1.8 11.7 4.7.2.2.3.4.3.7s-.1.5-.3.7l-2.5 2.4c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8a1 1 0 0 1-.6-.9V9.7C15.2 9.3 13.6 9 12 9z"/></svg>',
     mic: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3a5.3 5.3 0 0 1-10.6 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9h-1.7z"/><path d="M3 3l18 18" stroke="#fff" stroke-width="0"/></svg>',
@@ -75,9 +76,9 @@
   function avatarHTML(name, icon, cls) {
     const n = String(name || "?").replace(/^Claude\s*·\s*/, "");
     let h = 0; for (const ch of n) h = (h * 31 + ch.codePointAt(0)) % 360;
+    if (icon === "claude" || /^Claude/.test(name || "")) return `<div class="${cls} cl" style="background:linear-gradient(135deg,hsl(${h} 62% 55%),hsl(${(h + 40) % 360} 55% 38%))">${I.spark}</div>`;
     if (/^https?:\/\//.test(icon || "")) return `<div class="${cls}" style="background:#333"><img src="${esc(icon)}" alt=""></div>`;
     if (icon) return `<div class="${cls}" style="background:hsl(${h} 45% 32%)"><span>${esc(icon)}</span></div>`;
-    if (/^Claude/.test(name || "")) return `<div class="${cls} cl">${I.spark}</div>`;
     return `<div class="${cls}" style="background:hsl(${h} 55% 42%)"><span>${esc([...n.trim()][0] || "?")}</span></div>`;
   }
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -248,11 +249,14 @@
     let body = "";
     if (tab === "home") body = homeTab(s);
     else if (tab === "recents") body = recentsTab();
+    else if (tab === "callers") body = `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>مين يكلمني</h1></div>
+      <p class="hint-p">لكل برنامج اختار يكلمك في إيه، أو اقفله خالص. لو قفلته، طلباته هتفضل على الكمبيوتر بس.</p>${callersCard()}`;
     else body = settingsTab(s);
     app.innerHTML = `<div class="home">${body}</div>
       <nav class="nav">
         <button data-t="home" class="${tab === "home" ? "on" : ""}">${I.home}الرئيسية</button>
         <button data-t="recents" class="${tab === "recents" ? "on" : ""}">${I.recents}السجل</button>
+        <button data-t="callers" class="${tab === "callers" ? "on" : ""}">${I.people}المتصلين</button>
         <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}الإعدادات</button>
       </nav>`;
     app.querySelectorAll(".nav button").forEach((b) => b.onclick = () => { tab = b.dataset.t; sessionStorage.setItem("tab", tab); renderHome(); });
@@ -340,8 +344,6 @@
         <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
           `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}"><span class="eq"><i></i><i></i><i></i></span>${v}</button>`).join("")}</div>
       </div>
-      <div class="sec">مين يكلمني</div>
-      ${callersCard()}
       <div class="sec">الاتصال</div>
       <div class="card">
         <div class="row"><div class="ic" style="background:#5a5a60">${I.server}</div>
@@ -533,8 +535,8 @@
     if (!dialQ && !raw) { native.endCall(false); return; }
     const q = dialQ || JSON.parse(raw);
     const isDial = !!dialQ;
-    const title = (q.title || "Claude").replace(/\s*\(.*\)\s*/, "");
-    const project = ((q.title || "").match(/\((.*)\)/) || [])[1];
+    const title = q.caller ? (q.title || "Claude") : (q.title || "Claude").replace(/\s*\(.*\)\s*/, "");
+    const project = q.caller ? "" : ((q.title || "").match(/\((.*)\)/) || [])[1];
     const isHome = /^h-/.test(q.id || ""), isReport = /^h-rep-/.test(q.id || "") || ((q.topic === "report" || q.topic === "info") && !(q.options || []).length);
     let state = "ringing", answered = false, live = null, muted = false, speaker = true, captionsOn = true;
     let liveStart = 0, spokeAfter = false, t0 = 0, timerH, ringH, maxH, endH, finalAnswer = null, finalDecision = "";
@@ -543,9 +545,9 @@
     <div class="screen" id="call">${meshHTML}<div class="halo" id="halo"></div>
       <div class="call-top">
         <div class="call-state"><span class="hd">HD+</span><span id="sub">${isDial ? "بيتصل…" : "مكالمة واردة"}</span></div>
-        ${avatarHTML(q.title, q.icon, "call-av")}
-        <div class="call-name">${esc(title)}</div>
-        <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
+        ${avatarHTML(q.title, q.icon || (q.app === "claude" ? "claude" : ""), "call-av")}
+        <div dir="auto" class="call-name${[...title].length > 12 ? " long" : ""}">${esc(title)}</div>
+        <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : q.caller ? esc(q.caller) : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
       </div>
       <div class="caption" id="cap"></div>
       <div class="spacer"></div>

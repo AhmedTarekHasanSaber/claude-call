@@ -29,8 +29,9 @@ def ask(question, options=None, title="Claude", timeout=300, **who):
     r = ask_full(question, options, title, timeout, **who)
     return None if r is None else r.get("answer", "")
 
-def _post(qid, question, options, title, source=None, icon=None, topic="decision"):
+def _post(qid, question, options, title, source=None, icon=None, topic="decision", **extra):
     env = {"id": qid, "title": title, "question": question, "options": options or [], "topic": topic}
+    env.update({k: v for k, v in extra.items() if v})
     if source: env["source"] = source
     if icon: env["icon"] = icon
     req = urllib.request.Request(f"{_server()}/{_channel()}-q",
@@ -43,13 +44,13 @@ def notify(message, title="Claude", source=None, icon=None, topic="report"):
     _post(qid, message, [], title, source, icon, topic)
     return qid
 
-def ask_full(question, options=None, title="Claude", timeout=300, source=None, icon=None, topic="decision"):
+def ask_full(question, options=None, title="Claude", timeout=300, source=None, icon=None, topic="decision", **extra):
     """Like ask() but returns the whole reply dict: {answer, decision, via} or None.
     decision (when the voice assistant understood it) is approve / deny / instructions.
     source/icon/topic say who is calling and about what (the app filters on them)."""
     qid = uuid.uuid4().hex
     since = int(time.time()) - 1
-    _post(qid, question, options, title, source, icon, topic)
+    _post(qid, question, options, title, source, icon, topic, **extra)
     deadline = time.time() + timeout
     url = f"{_server()}/{_channel()}-a/json?poll=1&since={since}"
     while time.time() < deadline:
