@@ -111,7 +111,8 @@ public class ListenService extends Service {
                     String line;
                     while (running && (line = r.readLine()) != null) {
                         if (line.trim().isEmpty()) continue;
-                        Updater.checkAsync(this, false); // throttled to every 3h
+                        Updater.checkAsync(this, false); // throttled
+                        WebSync.syncThrottled(this);
                         JSONObject ev = new JSONObject(line);
                         if (!"message".equals(ev.optString("event"))) continue;
                         Prefs.setSince(this, ev.optString("id"));

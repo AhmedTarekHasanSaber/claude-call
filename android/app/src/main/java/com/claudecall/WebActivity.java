@@ -4,26 +4,31 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.net.ConnectivityManager;
-import android.net.NetworkCapabilities;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
+import android.webkit.MimeTypeMap;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 
-/** Hosts the remotely-updated web UI (GitHub Pages) with a bundled offline copy as fallback. */
+/**
+ * Hosts the web UI. Pages are served from https://app.claudecall/ (a virtual origin, so the
+ * page is a secure context with working localStorage and microphone), backed by the synced copy
+ * in files/web/ or, if none yet, the copy bundled in the APK.
+ */
 public abstract class WebActivity extends Activity {
-    public static final String REMOTE = "https://ahmedtarekhasansaber.github.io/claude-call/app/index.html";
-    public static final String LOCAL = "file:///android_asset/web/app/index.html";
+    public static final String HOST = "app.claudecall";
     protected WebView web;
     protected JsBridge bridge;
-    private boolean fellBack;
 
     protected abstract String route();
 
@@ -31,16 +36,16 @@ public abstract class WebActivity extends Activity {
         super.onCreate(b);
         Window w = getWindow();
         w.setStatusBarColor(Color.TRANSPARENT);
-        w.setNavigationBarColor(Color.BLACK);
-        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setAllowFileAccess(true);
-        s.setCacheMode(online() ? WebSettings.LOAD_NO_CACHE : WebSettings.LOAD_CACHE_ELSE_NETWORK);
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         bridge = new JsBridge(this);
         web.addJavascriptInterface(bridge, "Native");
         web.setWebChromeClient(new WebChromeClient() {
@@ -50,32 +55,45 @@ public abstract class WebActivity extends Activity {
             }
         });
         web.setWebViewClient(new WebViewClient() {
-            @Override public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError e) {
-                if (req.isForMainFrame() && !fellBack) { fellBack = true; v.loadUrl(LOCAL + "#" + route()); }
-            }
-            @Override public void onReceivedHttpError(WebView v, WebResourceRequest req, android.webkit.WebResourceResponse r) {
-                if (req.isForMainFrame() && !fellBack) { fellBack = true; v.loadUrl(LOCAL + "#" + route()); }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (!HOST.equals(u.getHost())) return null;
+                return serve(u.getPath());
             }
         });
         setContentView(web);
-        web.loadUrl(REMOTE + "?t=" + (System.currentTimeMillis() / 60000) + "#" + route());
+        web.loadUrl("https://" + HOST + "/app/index.html#" + route());
+        // Fetch a newer UI in the background; it is used from the next screen opening.
+        new Thread(() -> {
+            if (WebSync.sync(getApplicationContext(), 8000)) emit("ui-updated", String.valueOf(WebSync.localVersion(this)));
+        }).start();
     }
 
-    private boolean online() {
+    private WebResourceResponse serve(String path) {
+        if (path == null || path.equals("/")) path = "/app/index.html";
+        if (path.contains("..")) return null;
+        String ext = MimeTypeMap.getFileExtensionFromUrl(path);
+        String mime = "js".equals(ext) ? "application/javascript" : "json".equals(ext) ? "application/json"
+                : "css".equals(ext) ? "text/css" : "html".equals(ext) ? "text/html"
+                : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
         try {
-            ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-            android.net.Network n = cm.getActiveNetwork();
-            if (n == null) return false;
-            NetworkCapabilities nc = cm.getNetworkCapabilities(n);
-            return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
-        } catch (Exception e) { return true; }
+            InputStream in;
+            File f = new File(WebSync.dir(this), path.substring(1));
+            if (WebSync.localVersion(this) >= 0 && f.exists()) in = new FileInputStream(f);
+            else in = getAssets().open("web" + path);
+            WebResourceResponse r = new WebResourceResponse(mime == null ? "application/octet-stream" : mime, "UTF-8", in);
+            r.setResponseHeaders(java.util.Collections.singletonMap("Cache-Control", "no-store"));
+            return r;
+        } catch (Exception e) {
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
+        }
     }
 
     /** Sends an event to the page: window.onNative(type, data). */
     public void emit(String type, String data) {
         if (isDestroyed()) return;
-        runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript("window.onNative&&window.onNative(" + org.json.JSONObject.quote(type)
-                + "," + org.json.JSONObject.quote(data == null ? "" : data) + ")", null); });
+        runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript("window.onNative&&window.onNative("
+                + org.json.JSONObject.quote(type) + "," + org.json.JSONObject.quote(data == null ? "" : data) + ")", null); });
     }
 
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }

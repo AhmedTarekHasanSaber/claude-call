@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "files": [
+    "app/app.js",
+    "app/config.json",
+    "app/index.html",
+    "app/live.js",
+    "app/style.css",
+    "index.html"
+  ]
+}

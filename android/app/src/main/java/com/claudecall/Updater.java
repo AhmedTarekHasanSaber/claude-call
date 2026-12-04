@@ -18,7 +18,7 @@ import java.net.URL;
  * (The UI and voice logic update on their own because they load from the web.)
  */
 public class Updater {
-    public static final String VERSION_URL = "https://ahmedtarekhasansaber.github.io/claude-call/version.json";
+    public static final String VERSION_URL = WebSync.RAW + "dist/version.json";
     private static volatile boolean busy;
 
     public static long currentVersion(Context c) {

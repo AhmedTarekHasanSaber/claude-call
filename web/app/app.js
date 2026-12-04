@@ -7,7 +7,7 @@
   // ---------- Native bridge (with a mock for desktop preview) ----------
   const N = window.Native || (function mock() {
     const st = { server: "https://ntfy.sh", channel: "cc-preview1234567890ab", enabled: true, status: "متصل ومستني أسئلة ✅",
-      hasGeminiKey: false, versionCode: 2, batteryOk: false, fullScreenOk: true, queue: 0 };
+      hasGeminiKey: false, versionCode: 5, uiVersion: 1, batteryOk: false, fullScreenOk: true, queue: 0 };
     let key = "";
     return {
       getState: () => JSON.stringify(Object.assign(st, { hasGeminiKey: !!key })),
@@ -27,8 +27,10 @@
   const cfgReady = fetch("config.json?t=" + Date.now()).then((r) => r.json()).then((c) => { config = Object.assign(config, c); }).catch(() => {});
 
   const nativeHandlers = {};
-  window.onNative = (type, data) => { (nativeHandlers[type] || []).forEach((f) => f(data)); };
+  window.onNative = (type, data) => { (nativeHandlers[type] || []).concat(globalHandlers[type] || []).forEach((f) => f(data)); };
   const onN = (t, f) => { (nativeHandlers[t] = nativeHandlers[t] || []).push(f); };
+  const globalHandlers = {};
+  const onNGlobal = (t, f) => { (globalHandlers[t] = globalHandlers[t] || []).push(f); };
   const clearN = () => { for (const k in nativeHandlers) delete nativeHandlers[k]; };
 
   // ---------- icons ----------
@@ -55,110 +57,160 @@
     screen: '<svg viewBox="0 0 24 24"><path d="M17 1H7a2 2 0 0 0-2 2v18c0 1.1.9 2 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm0 18H7V5h10v14z"/></svg>',
     update: '<svg viewBox="0 0 24 24"><path d="M21 10.1h-6.8l2.7-2.8a7 7 0 0 0-9.8-.1 6.8 6.8 0 0 0 0 9.7 7 7 0 0 0 9.8 0c.9-.8 1.3-1.8 1.4-3h2a9 9 0 0 1-15.4 5.6 8.8 8.8 0 0 1 0-12.5 8.9 8.9 0 0 1 12.5 0L21 3v7.1z"/></svg>'
   };
-  const avatarHTML = '<div class="avatar">' + I.spark + "</div>";
-  const posterHTML = '<div class="poster"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>';
+  I.recents = '<svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.9 3.9.1.1L9 12H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8z"/></svg>';
+  I.gear = '<svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.9c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>';
+  I.home = '<svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>';
+  I.bt = '<svg viewBox="0 0 24 24"><path d="M17.7 7.7 12 2h-1v7.6L6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l4.6-4.6V22h1l5.7-5.7-4.3-4.3 4.3-4.3zM13 5.8l1.9 1.9L13 9.6V5.8zm1.9 10.5L13 18.2v-3.8l1.9 1.9z"/></svg>';
+  I.check = '<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
+  I.x = '<svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>';
+  const sparkAv = '<div class="av">' + I.spark + "</div>";
+  const meshHTML = '<div class="mesh"><i class="m1"></i><i class="m2"></i><i class="m3"></i><i class="m4"></i></div>';
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   function toast(msg) {
     let t = $(".toast");
     if (!t) { t = document.createElement("div"); t.className = "toast"; document.body.appendChild(t); }
     t.textContent = msg; t.classList.add("show");
-    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200);
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2300);
+  }
+
+  // ---------- call history (kept on the phone) ----------
+  const History = {
+    all() { try { return JSON.parse(localStorage.getItem("history") || "[]"); } catch (e) { return []; } },
+    add(item) { const h = this.all(); h.unshift(item); localStorage.setItem("history", JSON.stringify(h.slice(0, 100))); }
+  };
+  function timeAgo(ts) {
+    const d = new Date(ts), now = new Date();
+    const hm = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    if (d.toDateString() === now.toDateString()) return hm;
+    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) + " " + hm;
   }
 
   // =====================================================================
-  // HOME
+  // HOME (tabs: home / recents / settings)
   // =====================================================================
-  let homeTimer;
+  let homeTimer, tab = sessionStorage.getItem("tab") || "home";
   function renderHome() {
+    clearInterval(homeTimer);
     const s = JSON.parse(native.getState());
-    const voice = localStorage.getItem("voice") || config.voice;
-    app.innerHTML = `
-    <div class="home">
-      <div class="large-title">Claude Call</div>
-      <div class="hero">${posterHTML}
-        <div class="hero-in">${avatarHTML}
-          <div><h2>Claude</h2><p id="st"><span class="dot"></span>…</p></div>
-        </div>
-        <button class="big" id="test">${I.phone.replace("<svg", '<svg fill="#000"')} جرّب مكالمة</button>
-      </div>
-
-      <div class="sec-title">الخدمة</div>
-      <div class="group">
-        <div class="row"><div class="ico" style="background:#34c759">${I.phone}</div><div class="lbl">استقبال المكالمات</div>
-          <button class="switch ${s.enabled ? "on" : ""}" id="sw"></button></div>
-      </div>
-      <div class="foot">لما تكون شغالة، أي حاجة محتاجة قرارك هترن عليك زي المكالمة.</div>
-
-      <div class="sec-title">الصوت</div>
-      <div class="group">
-        <div class="row"><div class="ico" style="background:#5e5ce6">${I.key}</div><div class="lbl">مفتاح Gemini</div>
-          <input id="gk" type="password" placeholder="الصق المفتاح" value="${esc(native.getGeminiKey())}"></div>
-        <button class="row" id="getkey"><div class="ico" style="background:#0a84ff">${I.spark}</div><div class="lbl">هات مفتاح مجاني</div><span class="chev">›</span></button>
-      </div>
-      <div class="sec-title" style="margin-top:14px">صوت المساعد</div>
-      <div class="seg" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus"].map((v) =>
-        `<button data-v="${v}" class="${v === voice ? "on" : ""}">${v}</button>`).join("")}</div>
-      <div class="foot">بالمفتاح، المكالمة بتبقى محادثة طبيعية زي ChatGPT. من غيره، التطبيق بيستخدم صوت الموبايل العادي.</div>
-
-      <div class="sec-title">الاتصال</div>
-      <div class="group">
-        <div class="row"><div class="ico" style="background:#8e8e93">${I.server}</div><div class="lbl">السيرفر</div>
-          <input id="srv" value="${esc(s.server)}"></div>
-        <div class="row"><div class="ico" style="background:#ff9f0a">${I.lock}</div><div class="lbl">القناة</div>
-          <input id="ch" value="${esc(s.channel)}"></div>
-        <button class="row" id="copy"><div class="ico" style="background:#30b0c7">${I.copy}</div><div class="lbl">انسخ إعدادات الكمبيوتر</div><span class="chev">›</span></button>
-      </div>
-      <div class="foot">اسم القناة هو الباسورد بتاعك، متشاركوش مع حد.</div>
-
-      <div class="sec-title">الصلاحيات</div>
-      <div class="group">
-        <button class="row" id="bat"><div class="ico" style="background:#34c759">${I.battery}</div><div class="lbl">تشغيل في الخلفية</div>
-          <span id="batv" class="${s.batteryOk ? "ok-badge" : "warn-badge"}">${s.batteryOk ? "✓ تمام" : "اظبطها"}</span></button>
-        <button class="row" id="fs"><div class="ico" style="background:#ff375f">${I.screen}</div><div class="lbl">الرن على الشاشة المقفولة</div>
-          <span id="fsv" class="${s.fullScreenOk ? "ok-badge" : "warn-badge"}">${s.fullScreenOk ? "✓ تمام" : "اظبطها"}</span></button>
-      </div>
-
-      <div class="sec-title" style="margin-top:22px">عن التطبيق</div>
-      <div class="group">
-        <div class="row"><div class="ico" style="background:#636366">${I.bolt}</div><div class="lbl">الإصدار</div><span class="val">${s.versionCode}</span></div>
-        <button class="row" id="upd"><div class="ico" style="background:#0a84ff">${I.update}</div><div class="lbl">تشيك على تحديث</div><span class="chev">›</span></button>
-      </div>
-      <div class="foot">الواجهة بتتحدث لوحدها، والتطبيق نفسه بيحدّث نفسه في الخلفية.</div>
-    </div>`;
-
-    const saveConn = () => { native.saveSettings($("#srv").value, $("#ch").value); };
-    $("#srv").onchange = saveConn; $("#ch").onchange = saveConn;
-    $("#gk").onchange = () => { native.setGeminiKey($("#gk").value); toast("اتحفظ ✓"); };
-    $("#getkey").onclick = () => native.openUrl("https://aistudio.google.com/app/apikey");
-    $("#voices").onclick = (e) => {
-      const v = e.target.dataset.v; if (!v) return;
-      localStorage.setItem("voice", v);
-      [...$("#voices").children].forEach((b) => b.classList.toggle("on", b.dataset.v === v));
-    };
-    $("#sw").onclick = () => {
-      const on = !$("#sw").classList.contains("on");
-      saveConn(); on ? native.start() : native.stop();
-      $("#sw").classList.toggle("on", on);
-    };
-    $("#test").onclick = () => { native.testCall(2500); toast("هيرن كمان ثانيتين…"); };
-    $("#copy").onclick = () => {
-      saveConn();
-      native.copy(`export CLAUDE_CALL_SERVER=${$("#srv").value}\nexport CLAUDE_CALL_CHANNEL=${$("#ch").value}`);
-      toast("اتنسخ ✓");
-    };
-    $("#bat").onclick = () => native.openBattery();
-    $("#fs").onclick = () => native.openFullScreen();
-    $("#upd").onclick = () => native.checkUpdate();
-
+    let body = "";
+    if (tab === "home") body = homeTab(s);
+    else if (tab === "recents") body = recentsTab();
+    else body = settingsTab(s);
+    app.innerHTML = `<div class="home">${body}</div>
+      <nav class="nav">
+        <button data-t="home" class="${tab === "home" ? "on" : ""}">${I.home}الرئيسية</button>
+        <button data-t="recents" class="${tab === "recents" ? "on" : ""}">${I.recents}السجل</button>
+        <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}الإعدادات</button>
+      </nav>`;
+    app.querySelectorAll(".nav button").forEach((b) => b.onclick = () => { tab = b.dataset.t; sessionStorage.setItem("tab", tab); renderHome(); });
+    bindHome(s);
     const refresh = () => {
       const st = JSON.parse(native.getState());
       const ok = st.enabled && st.status.indexOf("✅") >= 0;
-      $("#st").innerHTML = `<span class="dot ${ok ? "ok" : st.enabled ? "warn" : ""}"></span>${esc(st.status.replace(" ✅", ""))}`;
-      $("#batv").className = st.batteryOk ? "ok-badge" : "warn-badge"; $("#batv").textContent = st.batteryOk ? "✓ تمام" : "اظبطها";
-      $("#fsv").className = st.fullScreenOk ? "ok-badge" : "warn-badge"; $("#fsv").textContent = st.fullScreenOk ? "✓ تمام" : "اظبطها";
+      const el = $("#st");
+      if (el) el.innerHTML = `<span class="dot ${ok ? "ok" : st.enabled ? "warn" : ""}"></span>${esc(st.enabled ? st.status.replace(" ✅", "") : "الاستقبال مقفول")}`;
     };
-    refresh(); clearInterval(homeTimer); homeTimer = setInterval(refresh, 1500);
+    refresh(); homeTimer = setInterval(refresh, 1500);
+  }
+
+  function homeTab(s) {
+    const last = History.all()[0];
+    return `
+      <div class="oneui-head"><h1>Claude Call</h1><div class="st" id="st"></div></div>
+      <div class="hero">${meshHTML}
+        <div class="hero-in">${sparkAv}<div><h2>Claude</h2><small>هيتصل بيك لما يحتاج قرار</small></div></div>
+        <button class="callfab" id="test">${I.phone}</button>
+        <div class="cap2">جرّب مكالمة</div>
+      </div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:var(--green)">${I.phone}</div>
+          <div class="ri"><b>استقبال المكالمات</b><small>${s.enabled ? "شغال" : "مقفول"}</small></div>
+          <button class="sw ${s.enabled ? "on" : ""}" id="sw"></button></div>
+        <div class="row"><div class="ic" style="background:#6d5ce8">${I.spark}</div>
+          <div class="ri"><b>الصوت الذكي (Gemini)</b><small class="${s.hasGeminiKey ? "ok" : "warn"}">${s.hasGeminiKey ? "شغال: محادثة طبيعية" : "ضيف المفتاح من الإعدادات"}</small></div></div>
+      </div>
+      ${last ? `<div class="sec">آخر مكالمة</div><div class="card">${recRow(last)}</div>` : ""}`;
+  }
+
+  function recRow(h) {
+    const ok = h.decision === "approve", no = h.decision === "deny" || h.answer === "__declined__" || h.missed;
+    const color = h.missed ? "#f2443a" : ok ? "var(--green)" : no ? "#f2443a" : "#3e91ff";
+    const ans = h.missed ? "فائتة" : h.answer === "__declined__" ? "رفضت المكالمة" : esc(h.answer);
+    return `<div class="rec"><div class="ic" style="background:${color}">${ok ? I.check : no ? I.x : I.msg}</div>
+      <div class="ri" style="flex:1;min-width:0"><div class="q">${esc(h.question)}</div><div class="a">${h.project ? esc(h.project) + " · " : ""}<b>${ans}</b></div></div>
+      <div class="tm">${timeAgo(h.ts)}</div></div>`;
+  }
+
+  function recentsTab() {
+    const h = History.all();
+    return `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>السجل</h1></div>
+      ${h.length ? `<div class="card">${h.map(recRow).join("")}</div>` : `<div class="empty">لسه مفيش مكالمات</div>`}`;
+  }
+
+  function settingsTab(s) {
+    const voice = localStorage.getItem("voice") || config.voice;
+    return `
+      <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الإعدادات</h1></div>
+      <div class="sec">الصوت</div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:#6d5ce8">${I.key}</div>
+          <div class="ri"><b>مفتاح Gemini</b><input id="gk" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"></div></div>
+        <button class="row" id="getkey"><div class="ic" style="background:var(--blue)">${I.spark}</div>
+          <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button>
+        <div class="row" style="padding-bottom:0"><div class="ic" style="background:var(--accent)">${I.wave}</div><div class="ri"><b>صوت المساعد</b></div></div>
+        <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
+          `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}">${v}</button>`).join("")}</div>
+      </div>
+      <div class="sec">الاتصال</div>
+      <div class="card">
+        <div class="row"><div class="ic" style="background:#5a5a60">${I.server}</div>
+          <div class="ri"><b>السيرفر</b><input id="srv" value="${esc(s.server)}"></div></div>
+        <div class="row"><div class="ic" style="background:#f39b26">${I.lock}</div>
+          <div class="ri"><b>القناة (سرية)</b><input id="ch" value="${esc(s.channel)}"></div></div>
+        <button class="row" id="copy"><div class="ic" style="background:#2fb3c6">${I.copy}</div>
+          <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button>
+      </div>
+      <div class="sec">الصلاحيات</div>
+      <div class="card">
+        <button class="row" id="bat"><div class="ic" style="background:var(--green)">${I.battery}</div>
+          <div class="ri"><b>تشغيل في الخلفية</b><small class="${s.batteryOk ? "ok" : "warn"}">${s.batteryOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
+        <button class="row" id="fs"><div class="ic" style="background:#ef4b6b">${I.screen}</div>
+          <div class="ri"><b>الرن على الشاشة المقفولة</b><small class="${s.fullScreenOk ? "ok" : "warn"}">${s.fullScreenOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
+      </div>
+      <div class="sec">عن التطبيق</div>
+      <div class="card">
+        <button class="row" id="upd"><div class="ic" style="background:#5a5a60">${I.update}</div>
+          <div class="ri"><b>الإصدار ${s.versionCode} · الواجهة ${s.uiVersion >= 0 ? s.uiVersion : "المدمجة"}</b><small>الواجهة بتتحدث لوحدها. دوس عشان تشيك على تحديث التطبيق</small></div></button>
+      </div>`;
+  }
+
+  function bindHome(s) {
+    const on = (id, ev, f) => { const e = $("#" + id); if (e) e[ev] = f; };
+    on("test", "onclick", () => { native.testCall(2500); toast("هيرن كمان ثانيتين… اقفل الشاشة لو تحب"); });
+    on("sw", "onclick", () => {
+      const v = !$("#sw").classList.contains("on");
+      v ? native.start() : native.stop();
+      $("#sw").classList.toggle("on", v);
+      $("#sw").previousElementSibling.querySelector("small").textContent = v ? "شغال" : "مقفول";
+    });
+    const saveConn = () => native.saveSettings($("#srv").value, $("#ch").value);
+    on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
+    on("gk", "onchange", () => { native.setGeminiKey($("#gk").value); toast("اتحفظ ✓"); });
+    on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
+    on("voices", "onclick", (e) => {
+      const v = e.target.dataset.v; if (!v) return;
+      localStorage.setItem("voice", v);
+      $("#voices").querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+    });
+    on("copy", "onclick", () => {
+      saveConn();
+      native.copy(`export CLAUDE_CALL_SERVER=${$("#srv").value}\nexport CLAUDE_CALL_CHANNEL=${$("#ch").value}`);
+      toast("اتنسخ ✓");
+    });
+    on("bat", "onclick", () => native.openBattery());
+    on("fs", "onclick", () => native.openFullScreen());
+    on("upd", "onclick", () => native.checkUpdate());
   }
 
   // =====================================================================
@@ -172,60 +224,75 @@
     const title = (q.title || "Claude").replace(/\s*\(.*\)\s*/, "");
     const project = ((q.title || "").match(/\((.*)\)/) || [])[1];
     let state = "ringing", answered = false, live = null, muted = false, speaker = true, captionsOn = true;
-    let spokeAfter = false, t0 = 0, timerH, ringH, maxH, endH;
+    let spokeAfter = false, t0 = 0, timerH, ringH, maxH, endH, finalAnswer = null, finalDecision = "";
 
     app.innerHTML = `
-    <div class="screen" id="call">${posterHTML}
+    <div class="screen" id="call">${meshHTML}<div class="halo" id="halo"></div>
       <div class="call-top">
-        <div class="call-sub" id="sub">${project ? esc(project) + " · " : ""}مكالمة صوتية…</div>
+        <div class="call-state"><span class="hd">HD+</span><span id="sub">مكالمة واردة</span></div>
         <div class="call-name">${esc(title)}</div>
-        <div class="call-timer" id="timer"></div>
+        <div class="call-meta" id="meta">${project ? "مشروع " + esc(project) : "مساعدك"}</div>
       </div>
-      <div class="avatar-wrap ringing" id="av"><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div>${avatarHTML}</div>
       <div class="caption" id="cap"></div>
       <div class="spacer"></div>
       <div id="controls"></div>
     </div>
     <div class="sheet-bg" id="sbg"></div>
-    <div class="sheet" id="sheet"><div class="grab"></div><div id="sheetc"></div></div>`;
+    <div class="sheet" id="sheet"><div id="sheetc"></div></div>`;
 
-    const controls = $("#controls"), cap = $("#cap"), sub = $("#sub"), av = $("#av");
+    const controls = $("#controls"), cap = $("#cap"), sub = $("#sub"), halo = $("#halo");
 
     function ringingControls() {
       controls.innerHTML = `
-        <div class="ring-extras">
-          <button class="mini" id="opts"><span class="ic">${I.list.replace("<svg", '<svg fill="#fff" width="26"')}</span>الاختيارات</button>
-          <button class="mini" id="msg"><span class="ic">${I.msg.replace("<svg", '<svg fill="#fff" width="26"')}</span>رسالة</button>
-        </div>
-        <div class="ring-btns">
-          <button class="cbtn" id="dec"><span class="c red">${I.hang}</span>رفض</button>
-          <button class="cbtn accept" id="acc"><span class="c green">${I.phone}</span>ردّ</button>
+        <button class="decline-msg" id="msg">${I.msg} رد بالكتابة أو اختار</button>
+        <div class="swipe">
+          <span class="hint l"><span>›</span><span>›</span><span>›</span></span>
+          <span class="hint r"><span>‹</span><span>‹</span><span>‹</span></span>
+          <div class="knob acc" id="acc">${I.phone}<span class="lbl">اسحب للرد</span></div>
+          <div class="knob dec" id="dec">${I.hang}<span class="lbl">اسحب للرفض</span></div>
         </div>`;
-      $("#dec").onclick = decline; $("#acc").onclick = accept;
-      $("#opts").onclick = () => { native.stopRinging(); showOptions(); };
-      $("#msg").onclick = () => { native.stopRinging(); showType(); };
+      swipeKnob($("#acc"), +1, accept);
+      swipeKnob($("#dec"), -1, decline);
+      $("#msg").onclick = () => { native.stopRinging(); showQuick(); };
+    }
+
+    // One UI-style: drag the circle sideways (a tap also works)
+    function swipeKnob(el, dir, action) {
+      let x0 = null, moved = 0;
+      el.addEventListener("pointerdown", (e) => { x0 = e.clientX; moved = 0; el.classList.add("drag"); el.setPointerCapture(e.pointerId); });
+      el.addEventListener("pointermove", (e) => {
+        if (x0 === null) return;
+        moved = Math.max(0, (e.clientX - x0) * dir);
+        el.style.transform = `translateX(${Math.min(moved, 200) * dir}px) scale(${1 + Math.min(moved, 200) / 900})`;
+      });
+      const up = () => {
+        if (x0 === null) return;
+        el.classList.remove("drag"); el.style.transform = "";
+        if (moved > 90 || moved < 6) { native.vibrate(30); action(); }
+        x0 = null;
+      };
+      el.addEventListener("pointerup", up); el.addEventListener("pointercancel", () => { x0 = null; el.classList.remove("drag"); el.style.transform = ""; });
     }
 
     function inCallControls() {
       controls.innerHTML = `
+        <div class="ai-row"><button class="ai-btn on" id="b-cap" aria-label="النص">${I.spark}</button></div>
         <div class="grid">
-          <button class="gbtn" id="b-mute"><span class="c">${I.micOff}</span>كتم</button>
-          <button class="gbtn" id="b-key"><span class="c">${I.keypad}</span>اكتب</button>
-          <button class="gbtn on" id="b-spk"><span class="c">${I.speaker}</span>السماعة</button>
-          <button class="gbtn" id="b-opt"><span class="c">${I.list}</span>الاختيارات</button>
-          <button class="gbtn" id="b-rep"><span class="c">${I.repeat}</span>كرّر</button>
-          <button class="gbtn on" id="b-cap"><span class="c">${I.text}</span>النص</button>
+          <button class="tile" id="b-opt"><span class="t">${I.list}</span>الاختيارات</button>
+          <button class="tile" id="b-mute"><span class="t">${I.micOff}</span>كتم</button>
+          <button class="tile" id="b-rep"><span class="t">${I.repeat}</span>كرّر</button>
+          <button class="tile on" id="b-spk"><span class="t">${I.speaker}</span>السماعة</button>
+          <button class="tile" id="b-key"><span class="t">${I.keypad}</span>اكتب</button>
+          <button class="tile" id="b-more"><span class="t"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></span>المزيد</button>
         </div>
-        <div class="end-row"><button class="cbtn" id="end"><span class="c red">${I.hang}</span></button></div>`;
+        <div class="end-row"><button class="endbtn" id="end">${I.hang}</button></div>`;
       $("#b-mute").onclick = (e) => { muted = !muted; e.currentTarget.classList.toggle("on", muted); live && live.setMuted(muted); };
       $("#b-key").onclick = showType;
       $("#b-opt").onclick = showOptions;
+      $("#b-more").onclick = showQuick;
       $("#b-spk").onclick = (e) => { speaker = !speaker; e.currentTarget.classList.toggle("on", speaker); native.setSpeaker(speaker); };
-      $("#b-rep").onclick = () => {
-        if (live) live.say("(المستخدم طلب تكرر السؤال. كرره باختصار.)");
-        else fallbackAsk(true);
-      };
-      $("#b-cap").onclick = (e) => { captionsOn = !captionsOn; e.currentTarget.classList.toggle("on", captionsOn); cap.style.visibility = captionsOn ? "" : "hidden"; };
+      $("#b-rep").onclick = () => { if (live) live.say("(المستخدم طلب تكرر السؤال. كرره باختصار.)"); else fallbackAsk(true); };
+      $("#b-cap").onclick = (e) => { captionsOn = !captionsOn; e.currentTarget.classList.toggle("on", captionsOn); cap.classList.toggle("off", !captionsOn); };
       $("#end").onclick = hangup;
     }
 
@@ -233,16 +300,23 @@
     function openSheet(html) { $("#sheetc").innerHTML = html; $("#sbg").classList.add("show"); $("#sheet").classList.add("show"); }
     function closeSheet() { $("#sbg").classList.remove("show"); $("#sheet").classList.remove("show"); }
     $("#sbg").onclick = closeSheet;
+    const opts = () => (q.options && q.options.length) ? q.options : ["أيوه", "لأ"];
     function showOptions() {
-      const opts = (q.options && q.options.length) ? q.options : ["أيوه", "لأ"];
-      openSheet(`<h3>${esc(q.question)}</h3>` + opts.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join(""));
-      $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts[+b.dataset.i], null, "tap"); });
+      openSheet(`<h3>اختار ردّك</h3><p>${esc(q.question)}</p>` + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join(""));
+      $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], null, "tap"); });
     }
     function showType() {
-      openSheet(`<h3>اكتب ردّك</h3><div class="typerow"><input id="ti" placeholder="مثلاً: أيوه بس على فولدر test"><button class="send" id="ts">${I.send}</button></div>`);
+      openSheet(`<h3>اكتب ردّك</h3><p>${esc(q.question)}</p><div class="typerow"><input id="ti" placeholder="مثلاً: أيوه بس على فولدر test"><button class="send" id="ts">${I.send}</button></div>`);
       const go = () => { const v = $("#ti").value.trim(); if (v) { closeSheet(); submit(v, null, "text"); } };
       $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
-      setTimeout(() => $("#ti").focus(), 300);
+      setTimeout(() => $("#ti").focus(), 320);
+    }
+    function showQuick() {
+      openSheet(`<h3>${esc(title)}</h3><p>${esc(q.question)}</p>` + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("") +
+        `<div class="typerow" style="margin-top:6px"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>`);
+      $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], null, "tap"); });
+      const go = () => { const v = $("#ti").value.trim(); if (v) { closeSheet(); submit(v, null, "text"); } };
+      $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
     }
 
     // ----- captions -----
@@ -255,36 +329,43 @@
       lastEl.textContent += text;
       cap.scrollTop = cap.scrollHeight;
     }
-    function setLevel(v) { av.querySelectorAll(".ring").forEach((r, i) => { r.style.setProperty("--s", 1 + Math.min(v * 6, .9) * (1 + i * .25)); r.style.setProperty("--o", Math.min(v * 8, .7)); }); }
+    function setLevel(v) { halo.style.setProperty("--s", .6 + Math.min(v * 5, .8)); halo.style.setProperty("--o", Math.min(v * 9, .9)); }
 
     // ----- flow -----
+    function record(extra) {
+      History.add(Object.assign({ ts: Date.now(), question: q.question, project, answer: finalAnswer, decision: finalDecision }, extra || {}));
+    }
     function decline() {
-      if (!answered) { answered = true; native.sendAnswer(q.id, "__declined__", "", "declined"); }
+      if (!answered) { answered = true; native.sendAnswer(q.id, "__declined__", "", "declined"); record({ answer: "__declined__" }); }
       finish(true);
     }
     function hangup() {
-      if (!answered && state !== "ringing") { answered = true; native.sendAnswer(q.id, "__declined__", "", "hangup"); }
+      if (!answered && state !== "ringing") { answered = true; native.sendAnswer(q.id, "__declined__", "", "hangup"); record({ answer: "__declined__" }); }
       finish(true);
     }
     function finish(remove) {
+      if (state === "ended") return;
+      if (!remove && !answered) record({ missed: true });
       state = "ended";
       clearInterval(timerH); clearTimeout(ringH); clearTimeout(maxH); clearTimeout(endH);
       if (live) live.stop();
       native.stopSpeaking(); native.stopListening();
       sub.textContent = "انتهت المكالمة";
-      setTimeout(() => native.endCall(remove), 600);
+      setTimeout(() => native.endCall(remove), 700);
     }
 
     function submit(answer, decision, via) {
       if (answered) return;
       answered = true;
+      finalAnswer = answer; finalDecision = decision || classify(answer);
       native.sendAnswer(q.id, answer, decision || "", via);
+      record();
       native.vibrate(40);
       toast("✓ اتبعت: " + answer);
       if (state === "ringing") { finish(true); return; }
       if (live && via !== "voice") live.say(`(المستخدم رد بالكتابة/الاختيار: «${answer}». اتسجل خلاص. قول جملة وداع قصيرة جدًا.)`);
       if (!live && via !== "voice") { native.speak("تمام، وصلت. مع السلامة."); onN("tts-done", () => finish(true)); }
-      endH = setTimeout(() => finish(true), 9000); // safety
+      endH = setTimeout(() => finish(true), 9000);
     }
 
     async function accept() {
@@ -292,13 +373,12 @@
       state = "connecting";
       native.stopRinging(); native.boostVolume(); native.setSpeaker(true);
       clearTimeout(ringH);
-      av.classList.remove("ringing"); $("#call").classList.add("incall");
       inCallControls();
       sub.textContent = "بيتصل…";
       t0 = Date.now();
       timerH = setInterval(() => {
         const s = Math.floor((Date.now() - t0) / 1000);
-        $("#timer").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+        sub.innerHTML = `<span class="call-timer">${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}</span>`;
       }, 500);
       maxH = setTimeout(hangup, config.maxCallSeconds * 1000);
       await cfgReady;
@@ -308,7 +388,7 @@
           live = new GeminiLive({
             key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
             system: systemPrompt(q), tools: TOOLS,
-            onReady: () => { sub.textContent = project || "Claude"; state = "live"; },
+            onReady: () => { state = "live"; },
             onText: (role, t) => { if (answered && role === "ai") spokeAfter = true; addText(role, t); },
             onLevel: (who, v) => { if (who === "ai" || !live.speaking) setLevel(v); },
             onTool: (fc) => {
@@ -321,7 +401,7 @@
               return "unknown";
             },
             onTurnDone: () => { if (answered && spokeAfter) setTimeout(() => finish(true), 400); },
-            onError: (m) => { if (state !== "ended") { toast("انقطع الاتصال، هكمل بصوت الموبايل"); live.stop(); live = null; fallbackAsk(false); } }
+            onError: () => { if (state !== "ended") { toast("انقطع الاتصال، هكمل بصوت الموبايل"); live.stop(); live = null; fallbackAsk(false); } }
           });
           const ok = await live.start();
           if (ok) return;
@@ -340,16 +420,15 @@
     let tries = 0;
     function fallbackAsk(repeat) {
       state = "fallback";
-      sub.textContent = project || "Claude";
       clearN();
       let txt = repeat ? q.question : "أهلاً، معاك " + title + ". " + q.question;
       if (q.options && q.options.length) txt += ". تقدر تقول: " + q.options.join("، أو ");
       if (!repeat) addText("ai", txt);
       native.speak(txt);
       onN("tts-done", () => { if (!answered && state !== "ended") native.listen(); });
-      onN("listening", () => { sub.textContent = "🎤 سامعك…"; });
+      onN("listening", () => { $("#meta").textContent = "🎤 سامعك…"; });
       onN("rms", (v) => setLevel(Math.max(0, (+v + 2) / 60)));
-      onN("partial", (t) => { sub.textContent = t; });
+      onN("partial", (t) => { $("#meta").textContent = t; });
       onN("heard", (t) => {
         addText("me", t);
         clearN();
@@ -360,7 +439,7 @@
       onN("listen-error", () => {
         if (answered) return;
         if (++tries <= 2) native.speak("مسمعتكش كويس، قول تاني.");
-        else { sub.textContent = "اختار أو اكتب ردّك"; showOptions(); }
+        else { $("#meta").textContent = "اختار أو اكتب ردّك"; showQuick(); }
       });
     }
 
@@ -412,5 +491,6 @@ ${q.options && q.options.length ? "الاختيارات المقترحة: " + q.
     else renderHome();
   }
   window.addEventListener("hashchange", route);
+  onNGlobal("ui-updated", () => { if (!location.hash.startsWith("#call")) location.reload(); });
   cfgReady.then(route);
 })();

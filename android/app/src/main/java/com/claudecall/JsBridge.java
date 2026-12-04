@@ -52,6 +52,7 @@ public class JsBridge {
             j.put("status", Prefs.enabled(a) ? ListenService.status : "متوقف");
             j.put("hasGeminiKey", !Prefs.geminiKey(a).isEmpty());
             j.put("versionCode", Updater.currentVersion(a));
+            j.put("uiVersion", WebSync.localVersion(a));
             j.put("batteryOk", a.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(a.getPackageName()));
             boolean fs = true;
             if (Build.VERSION.SDK_INT >= 34) fs = a.getSystemService(android.app.NotificationManager.class).canUseFullScreenIntent();

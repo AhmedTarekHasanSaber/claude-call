@@ -1,8 +1,7 @@
 name: Build & publish
 
+# Manual only: APKs are built and committed to dist/ for now (no Pages needed).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
