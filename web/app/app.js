@@ -327,16 +327,34 @@
       ${h.length ? `<div class="card">${h.map(recRow).join("")}</div>` : `<div class="empty">لسه مفيش مكالمات</div>`}`;
   }
 
+  // Everyone who ever called (phone's list) + past calls in the log + the programs we know about,
+  // so you can set the rules before they call.
+  function knownCallers() {
+    const all = {
+      "nas": { name: "الـ NAS", icon: "🗄️", last: 0, count: 0 },
+      "claude:code": { name: "Claude Code · محادثات عامة", app: "claude", last: 0, count: 0 }
+    };
+    for (const h of History.all()) {
+      const id = h.source || (h.project ? "claude:" + h.project.toLowerCase() : "");
+      if (!id) continue;
+      const c = all[id] || (all[id] = { name: h.project ? "Claude Code · " + h.project : (h.title || id), app: /^claude:/.test(id) ? "claude" : "", icon: h.icon, last: 0, count: 0 });
+      c.count++; c.last = Math.max(c.last, h.ts || 0);
+    }
+    let real = {}; try { real = JSON.parse(native.getCallers() || "{}"); } catch (e) {}
+    for (const [id, c] of Object.entries(real)) all[id] = Object.assign(all[id] || {}, c);
+    return all;
+  }
+
   function callersCard() {
     if (!hasNative("getCallers")) return `<div class="card"><div class="row"><div class="ri"><b>محتاج تحديث للتطبيق</b><small>نزّل آخر نسخة من الإشعار عشان تتحكم مين يكلمك</small></div></div></div>`;
-    const callers = JSON.parse(native.getCallers() || "{}"), rules = JSON.parse(native.getRules() || "{}");
+    const callers = knownCallers(), rules = JSON.parse(native.getRules() || "{}");
     const ids = Object.keys(callers).sort((x, y) => (callers[y].last || 0) - (callers[x].last || 0));
     if (!ids.length) return `<div class="card"><div class="row"><div class="ri"><b>لسه محدش كلمك</b><small>أي برنامج يتصل بيك هيظهر هنا وتقدر تمنعه أو تختار يكلمك في إيه</small></div></div></div>`;
     return `<div class="card" id="callers">` + ids.map((id) => {
       const c = callers[id], r = rules[id] || {}, on = r.on !== false, tp = r.topics || Object.keys(TOPICS);
       return `<div class="caller" data-id="${esc(id)}">
         <div class="row">${avatarHTML(id, c.icon, "ic av-s", c.app === "claude" || /^Claude/.test(c.name || ""))}
-          <div class="ri"><b>${esc(c.name)}</b><small>${timeAgo(c.last)} · ${c.count || 0} مكالمة${c.blocked ? ` · اتمنع ${c.blocked}` : ""}</small></div>
+          <div class="ri"><b>${esc(c.name)}</b><small>${c.last ? timeAgo(c.last) + " · " + (c.count || 0) + " مكالمة" : "لسه ماتصلش"}${c.blocked ? ` · اتمنع ${c.blocked}` : ""}</small></div>
           <button class="sw ${on ? "on" : ""}" data-act="on"></button></div>
         <div class="topics ${on ? "" : "off"}">${Object.entries(TOPICS).map(([k, v]) => `<button class="chip ${tp.includes(k) ? "on" : ""}" data-act="t" data-t="${k}">${v}</button>`).join("")}</div>
       </div>`;
