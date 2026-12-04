@@ -298,10 +298,33 @@
   }
 
   // ---------- voice samples (cached on the phone after the first play) ----------
-  let sampleBusy = null;
+  // Order: phone cache -> shared samples in the GitHub repo (web/samples) -> generate with Gemini.
+  // A freshly generated sample is also sent to <channel>-samples so it can be added to the repo.
+  let sampleBusy = null, repoSamples;
+  function getRepoSamples() {
+    if (!repoSamples) repoSamples = fetch("../samples/index.json?t=" + Date.now()).then((r) => r.ok ? r.json() : null).catch(() => null);
+    return repoSamples;
+  }
+  async function fromRepo(voice) {
+    const idx = await getRepoSamples();
+    if (!idx || idx.text !== config.sampleText || !(idx.voices || []).includes(voice)) return null;
+    const r = await fetch("../samples/" + voice + ".wav");
+    if (!r.ok) return null;
+    const buf = new Uint8Array(await r.arrayBuffer());
+    // WAV (PCM16 mono 24k) -> strip 44-byte header -> base64 PCM
+    let s = ""; for (let i = 44; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, Math.min(i + 0x8000, buf.length)));
+    return btoa(s);
+  }
+  function shareSample(voice, data) {
+    try {
+      const st = JSON.parse(native.getState());
+      const bin = atob(data), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      fetch(`${st.server}/${st.channel}-samples`, { method: "PUT", body: u,
+        headers: { "Filename": `${voice}.pcm`, "Title": `sample ${voice}`, "Message": config.sampleText } }).catch(() => {});
+    } catch (e) {}
+  }
   async function playSample(voice, btn) {
-    const key = native.getGeminiKey();
-    if (!key) { toast("حط مفتاح Gemini الأول عشان تسمع الأصوات"); return; }
     if (sampleBusy === voice) { window.VoiceSample.stop(); sampleBusy = null; btn.classList.remove("playing", "loading"); return; }
     window.VoiceSample.stop();
     document.querySelectorAll(".chip.playing,.chip.loading").forEach((c) => c.classList.remove("playing", "loading"));
@@ -311,7 +334,13 @@
     try {
       if (!data) {
         btn.classList.add("loading");
-        data = await window.VoiceSample.get({ key, voice, text: config.sampleText, ttsModels: config.ttsModels, liveModels: config.models });
+        data = await fromRepo(voice);
+        if (!data) {
+          const key = native.getGeminiKey();
+          if (!key) { btn.classList.remove("loading"); sampleBusy = null; toast("حط مفتاح Gemini الأول عشان تسمع الصوت ده"); return; }
+          data = await window.VoiceSample.get({ key, voice, text: config.sampleText, ttsModels: config.ttsModels, liveModels: config.models });
+          shareSample(voice, data);
+        }
         try { localStorage.setItem(ck, data); } catch (e) {}
       }
       if (sampleBusy !== voice) return;

@@ -1,11 +1,12 @@
 {
-  "version": 5,
+  "version": 6,
   "files": [
     "app/app.js",
     "app/config.json",
     "app/index.html",
     "app/live.js",
     "app/style.css",
-    "index.html"
+    "index.html",
+    "samples/index.json"
   ]
 }
