@@ -220,3 +220,8 @@ input[type=time]{background:var(--card2,#2c2c2e);color:#fff;border:0;border-radi
 small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
 .sheet .chip{background:rgba(255,255,255,.12)!important}
 .sheet small.wrap{white-space:normal!important}
+.rec .who{font-size:13px;opacity:.75;margin-bottom:2px;display:flex;align-items:center;gap:6px}
+.rec .cat{font-size:11px;padding:1px 8px;border-radius:10px;background:rgba(255,255,255,.12)}
+.rec .dot2{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+.rec{cursor:pointer}
+.card.upd{box-shadow:0 0 0 1.5px #3e91ff inset}

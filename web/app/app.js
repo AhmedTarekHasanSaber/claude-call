@@ -324,6 +324,7 @@
         <button class="callfab" id="dial">${I.phone}</button>
         <div class="cap2">اتصل</div>
       </div>
+      <div id="updbanner"></div>
       ${airRow()}
       <div class="card">
         <button class="row" id="test"><div class="ic" style="background:var(--green)">${I.phone}</div>
@@ -342,19 +343,47 @@
       ${last ? `<div class="sec">آخر مكالمة</div><div class="card">${recRow(last)}</div>` : ""}`;
   }
 
-  function recRow(h) {
-    const ok = h.decision === "approve", no = h.decision === "deny" || h.answer === "__declined__" || h.missed;
+  function recSource(h) { return h.source || (h.project ? "claude:" + h.project.toLowerCase() : ""); }
+  function recRow(h, i) {
+    const ok = /^approve/.test(h.decision || ""), no = h.decision === "deny" || h.answer === "__declined__" || h.missed;
     const color = h.missed ? "#f2443a" : ok ? "var(--green)" : no ? "#f2443a" : "#3e91ff";
     const ans = h.missed ? "فائتة" : h.answer === "__declined__" ? "رفضت المكالمة" : esc(h.answer);
-    return `<div class="rec"><div class="ic" style="background:${color}">${ok ? I.check : no ? I.x : I.msg}</div>
-      <div class="ri" style="flex:1;min-width:0"><div class="q">${esc(h.question)}</div><div class="a">${h.project ? esc(h.project) + " · " : ""}<b>${ans}</b></div></div>
+    const who = h.topic === "dial" ? "إنت اتصلت بالبيت" : (h.caller || (h.project ? "Claude Code · " + h.project : h.title || "Claude"));
+    const isClaude = h.app === "claude" || /^Claude|^claude:/.test(who + recSource(h));
+    const av = h.topic === "dial" ? `<div class="ic" style="background:var(--green)">${I.home}</div>`
+      : avatarHTML(isClaude ? recSource(h) + "|" + (h.title || "") : recSource(h) || who, h.icon, "ic av-s", isClaude, (h.title || "") + " " + who);
+    const cat = TOPICS[h.topic] ? `<span class="cat">${TOPICS[h.topic]}</span>` : "";
+    return `<div class="rec" data-i="${i == null ? "" : i}">${av}
+      <div class="ri" style="flex:1;min-width:0"><div class="who">${esc(who)} ${cat}</div><div class="q">${esc(h.question)}</div>
+        <div class="a"><span class="dot2" style="background:${color}"></span><b>${ans}</b></div></div>
       <div class="tm">${timeAgo(h.ts)}</div></div>`;
+  }
+  function recSheet(h) {   // from the log: stop this caller, or just this kind of call from it
+    const id = recSource(h); if (!id || h.topic === "dial") return;
+    const name = h.caller || (h.project ? "Claude Code · " + h.project : h.title || id), t = h.topic || "decision";
+    const sheet = document.createElement("div");
+    sheet.innerHTML = `<div class="sheet-bg show" id="rsbg"></div><div class="sheet show"><div>
+      <h3>${esc(name)}</h3><p>${esc(h.question)}</p>
+      <button class="opt" data-a="topic">ماتكلمنيش في «${TOPICS[t] || t}» من ${esc(name)}</button>
+      <button class="opt" data-a="all">اقفل ${esc(name)} خالص</button>
+      <button class="opt" data-a="go">افتح صفحة المتصلين</button></div></div>`;
+    document.body.appendChild(sheet);
+    const close = () => sheet.remove();
+    sheet.querySelector("#rsbg").onclick = close;
+    sheet.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => {
+      const rules = JSON.parse(native.getRules() || "{}"), r = rules[id] || { on: true, topics: Object.keys(TOPICS) };
+      if (b.dataset.a === "all") { r.on = false; toast("مش هيكلمك تاني ✓"); }
+      else if (b.dataset.a === "topic") { r.topics = (r.topics || Object.keys(TOPICS)).filter((x) => x !== t); toast("تمام، مش هيكلمك في " + (TOPICS[t] || t)); }
+      if (b.dataset.a !== "go") { rules[id] = r; native.setRules(JSON.stringify(rules)); }
+      else { tab = "callers"; sessionStorage.setItem("tab", tab); }
+      close(); renderHome();
+    });
   }
 
   function recentsTab() {
     const h = History.all();
     return `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>السجل</h1></div>
-      ${h.length ? `<div class="card">${h.map(recRow).join("")}</div>` : `<div class="empty">لسه مفيش مكالمات</div>`}`;
+      ${h.length ? `<div class="card" id="recs">${h.map((x, i) => recRow(x, i)).join("")}</div>` : `<div class="empty">لسه مفيش مكالمات</div>`}`;
   }
 
   // Everyone who ever called (phone's list) + past calls in the log + the programs we know about,
@@ -439,6 +468,19 @@
     sheet.querySelector("#qsw").onclick = (e) => { e.currentTarget.classList.toggle("on"); saveQuiet(); };
     sheet.querySelector("#qf").onchange = saveQuiet; sheet.querySelector("#qt").onchange = saveQuiet;
     sheet.querySelector("#alsw").onclick = (e) => { const on = e.currentTarget.classList.toggle("on"); save({ allow: on ? ["alert"] : [] }); };
+  }
+
+  // A new APK can't install itself (Android asks you), so show it as soon as the app opens.
+  let apkInfo = null;
+  async function checkApk(s) {
+    try {
+      if (!apkInfo) apkInfo = await (await fetch("https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/version.json?t=" + Date.now(), { cache: "no-store" })).json();
+      const el = $("#updbanner");
+      if (!el || !apkInfo || !(apkInfo.versionCode > (s.versionCode || 0))) return;
+      el.innerHTML = `<div class="card upd"><button class="row" id="getapk"><div class="ic" style="background:#3e91ff">${I.down || I.phone}</div>
+        <div class="ri"><b>فيه إصدار جديد (${apkInfo.versionCode})</b><small class="wrap">${esc(apkInfo.notes || "")} · دوس تنزّله وبعدين «تثبيت»</small></div></button></div>`;
+      $("#getapk").onclick = () => native.openUrl(apkInfo.apk);
+    } catch (e) {}
   }
 
   function callersCard() {
@@ -599,6 +641,8 @@
       } catch (e) { out.className = "warn"; out.textContent = "مفيش اتصال بالسيرفر: " + (e.message || e); }
     });
     on("dial", "onclick", () => { location.hash = "call-dial"; });
+    on("recs", "onclick", (e) => { const r = e.target.closest(".rec"); if (r && r.dataset.i !== "") recSheet(History.all()[+r.dataset.i]); });
+    checkApk(s);
     on("airrow", "onclick", (e) => {
       if (e.target.closest("#airsw")) {   // quick toggle
         const a = Air.get(), was = Air.active(a) === "on";
@@ -758,7 +802,7 @@
     const opts = () => (q.options && q.options.length) ? q.options : isDial ? [] : ["أيوه", "لأ"];
     function showOptions() {
       openSheet(`<h3>اختار ردّك</h3><p>${esc(q.question)}</p>` + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join(""));
-      $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], null, "tap"); });
+      $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], (q.decisions || [])[+b.dataset.i] || null, "tap"); });
     }
     function showType() {
       openSheet(`<h3>اكتب ردّك</h3><p>${esc(q.question)}</p><div class="typerow"><input id="ti" placeholder="مثلاً: أيوه بس على فولدر test"><button class="send" id="ts">${I.send}</button></div>`);
@@ -769,7 +813,7 @@
     function showQuick() {
       openSheet(`<h3>${esc(title)}</h3><p>${esc(q.question)}</p>` + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("") +
         `<div class="typerow" style="margin-top:6px"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>`);
-      $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], null, "tap"); });
+      $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], (q.decisions || [])[+b.dataset.i] || null, "tap"); });
       const go = () => { const v = $("#ti").value.trim(); if (v) { closeSheet(); submit(v, null, "text"); } };
       $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
     }
@@ -804,7 +848,8 @@
 
     // ----- flow -----
     function record(extra) {
-      History.add(Object.assign({ ts: Date.now(), question: q.question, project, source: q.source, title: q.title, icon: q.icon, answer: finalAnswer, decision: finalDecision }, extra || {}));
+      History.add(Object.assign({ ts: Date.now(), question: q.question, project, source: q.source, title: q.title, icon: q.icon,
+        caller: q.caller || (isDial ? "" : q.title), topic: isDial ? "dial" : (q.topic || "decision"), app: q.app, answer: finalAnswer, decision: finalDecision }, extra || {}));
     }
     function send(answer, decision, via) {
       if (isDial) return Home.command(answer).then(() => toast("✓ الأمر وصل للبيت")).catch((e) => toast("مقدرتش أبعت للبيت: " + e.message));
@@ -836,6 +881,7 @@
     function submit(answer, decision, via) {
       if (answered) return;
       answered = true;
+      if (!decision && q.decisions) { const i = (q.options || []).indexOf(answer); if (i >= 0) decision = q.decisions[i]; }
       finalAnswer = answer; finalDecision = decision || classify(answer);
       send(answer, isHome ? (decision || classify(answer)) : (decision || ""), via);
       record();
@@ -990,7 +1036,7 @@
   const TOOLS = [{ functionDeclarations: [
     { name: "submit_answer", description: "سجّل قرار المستخدم النهائي. نادِها أول ما يبقى قراره واضح.",
       parameters: { type: "OBJECT", properties: {
-        decision: { type: "STRING", enum: ["approve", "deny", "instructions"], description: "approve = وافق، deny = رفض، instructions = عايز حاجة مختلفة أو شروط" },
+        decision: { type: "STRING", enum: ["approve", "approve_always", "deny", "instructions"], description: "approve = وافق المرة دي، approve_always = وافق وقال متسألنيش تاني على ده (بس لو الاختيار ده موجود)، deny = رفض، instructions = عايز حاجة مختلفة أو شروط" },
         answer: { type: "STRING", description: "رد المستخدم: كلامه أو ملخص دقيق لتعليماته" } },
         required: ["decision", "answer"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم طلب يقفل من غير قرار.", parameters: { type: "OBJECT", properties: {} } }
@@ -1067,7 +1113,8 @@ ${EGY}
 
 الموقف: ${q.title || "Claude"} محتاج قرار في الآتي:
 «${q.question}»
-${q.options && q.options.length ? "الاختيارات المقترحة: " + q.options.join(" / ") : ""}
+${q.options && q.options.length ? "الاختيارات اللي قدامه، زي اللي على الكمبيوتر بالظبط: " + q.options.join(" / ") : ""}
+${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه ومتسألنيش تاني» أو «دايمًا» أو «على طول»، سجّلها approve_always. لو قال أيوه بس، يبقى approve." : ""}
 
 إزاي تمشي:
 1. ابدأ بتحية خفيفة جدًا واشرح المطلوب في جملة أو اتنين بلغة بسيطة. لو فيه أمر تقني، قول معناه وماتقراش الرموز حرف حرف.

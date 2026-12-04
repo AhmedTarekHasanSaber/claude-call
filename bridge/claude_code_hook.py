@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Claude Code PermissionRequest hook: rings your phone when Claude needs approval.
 
+Options are the same as on the computer:
+- "أيوه"                      -> allowed once
+- "أيوه، ومتسألنيش تاني على …" -> allowed and the rule Claude suggested is saved (only when Claude offers one)
+- "لأ"                        -> denied
 - Say "أيوه / تمام / اعمل"  -> allowed
 - Say "لأ / بلاش"           -> denied
 - Say anything else          -> denied, and your words are passed to Claude as the
@@ -54,6 +58,20 @@ def project_name(cwd):
         return ""
     return os.path.basename(path.rstrip("/"))
 
+def always_label(sugg):
+    """Short words for the rule Claude offers to remember, e.g. «curl» or «تعديل الملفات»."""
+    names = []
+    for s in sugg or []:
+        if s.get("type") == "setMode":
+            names.append("تعديل الملفات في الجلسة دي" if s.get("mode") == "acceptEdits" else s.get("mode", ""))
+        for r in s.get("rules") or []:
+            content = r.get("ruleContent") or ""
+            names.append((content.split(":")[0].split()[0] if content else r.get("toolName", "")) or r.get("toolName", ""))
+        for d in s.get("directories") or []:
+            names.append("الفولدر " + os.path.basename(d.rstrip("/")))
+    names = [n for n in dict.fromkeys(names) if n]
+    return "، ".join(names)[:60]
+
 def main():
     data = json.load(sys.stdin)
     tool, inp = data.get("tool_name", ""), data.get("tool_input", {}) or {}
@@ -62,7 +80,14 @@ def main():
     task = os.environ.get("CLAUDE_CALL_NAME") or chat_title(data) or project or "Claude Code"
     timeout = int(os.environ.get("CLAUDE_CALL_TIMEOUT", "240"))
     try:
-        reply = ask_full(describe(tool, inp), ["أيوه", "لأ"], task, timeout,
+        sugg = data.get("permission_suggestions") or []
+        options, decisions = ["أيوه"], ["approve"]
+        if sugg:
+            label = always_label(sugg)
+            options.append("أيوه، ومتسألنيش تاني" + (f" على {label}" if label else ""))
+            decisions.append("approve_always")
+        options.append("لأ"); decisions.append("deny")
+        reply = ask_full(describe(tool, inp), options, task, timeout, decisions=decisions,
                          source="claude:" + (project.lower() or "code"), topic="decision",
                          caller="Claude Code" + (f" · {project}" if project else ""), app="claude")
     except Exception as e:
@@ -71,8 +96,10 @@ def main():
     if reply is None or reply.get("answer") in (None, "", "__declined__", "__blocked__"):
         return
     ans = reply["answer"]
-    kind = {"approve": "yes", "deny": "no", "instructions": "other"}.get(reply.get("decision")) or classify(ans)
-    if kind == "yes":
+    kind = {"approve": "yes", "approve_always": "always", "deny": "no", "instructions": "other"}.get(reply.get("decision")) or classify(ans)
+    if kind == "always" and sugg:
+        decision = {"behavior": "allow", "updatedPermissions": sugg}
+    elif kind in ("yes", "always"):
         decision = {"behavior": "allow"}
     elif kind == "no":
         decision = {"behavior": "deny", "message": f"المستخدم رفض بالتليفون وقال: {ans}"}
