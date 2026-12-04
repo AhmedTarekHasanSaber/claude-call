@@ -58,6 +58,22 @@ def project_name(cwd):
         return ""
     return os.path.basename(path.rstrip("/"))
 
+EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
+
+def own_rule(tool, inp):
+    """When Claude offers no 'don't ask again', make one: the command's program, the edit mode, or the tool."""
+    if tool == "Bash":
+        words = [w for w in (inp.get("command") or "").split() if "=" not in w.split("/")[0]]
+        while words and words[0] in ("sudo", "env", "time", "nohup"):
+            words = words[1:]
+        if not words:
+            return []
+        return [{"type": "addRules", "rules": [{"toolName": "Bash", "ruleContent": f"{os.path.basename(words[0])}:*"}],
+                 "behavior": "allow", "destination": "localSettings"}]
+    if tool in EDIT_TOOLS:
+        return [{"type": "setMode", "mode": "acceptEdits", "destination": "session"}]
+    return [{"type": "addRules", "rules": [{"toolName": tool}], "behavior": "allow", "destination": "localSettings"}]
+
 def always_label(sugg):
     """Short words for the rule Claude offers to remember, e.g. «curl» or «تعديل الملفات»."""
     names = []
@@ -80,12 +96,10 @@ def main():
     task = os.environ.get("CLAUDE_CALL_NAME") or chat_title(data) or project or "Claude Code"
     timeout = int(os.environ.get("CLAUDE_CALL_TIMEOUT", "240"))
     try:
-        sugg = data.get("permission_suggestions") or []
-        options, decisions = ["أيوه"], ["approve"]
-        if sugg:
-            label = always_label(sugg)
-            options.append("أيوه، ومتسألنيش تاني" + (f" على {label}" if label else ""))
-            decisions.append("approve_always")
+        sugg = data.get("permission_suggestions") or own_rule(tool, inp)
+        label = always_label(sugg)
+        options = ["أيوه", "أيوه، ومتسألنيش تاني" + (f" على {label}" if label else "")]
+        decisions = ["approve", "approve_always"]
         options.append("لأ"); decisions.append("deny")
         reply = ask_full(describe(tool, inp), options, task, timeout, decisions=decisions,
                          source="claude:" + (project.lower() or "code"), topic="decision",

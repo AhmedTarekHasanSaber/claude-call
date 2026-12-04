@@ -94,7 +94,8 @@ def main():
         return out("allow", "read-only")
     qid = "h-ask-" + uuid.uuid4().hex[:12]
     ntfy.publish("q", {"id": qid, "title": "الـ NAS", "source": "nas", "icon": "🗄️", "topic": "decision", "question": describe(tool, inp),
-                       "options": ["أيوه", "لأ"], "kind": "confirm"})
+                       "options": ["أيوه", "أيوه، ومتسألنيش تاني على الأمر ده", "لأ"],
+                       "decisions": ["approve", "approve_always", "deny"], "kind": "confirm"})
     a = ntfy.wait_answer(qid, int(os.environ.get("AGENT_ASK_TIMEOUT", "180")))
     if a and a.get("answer") == "__blocked__":
         return out("deny", "صاحب البيت مش عايز مكالمات دلوقتي (وضع الطيران أو قفل الـ NAS). ماتعملش أي حاجة بتغيّر، وقوله في الآخر إن الخطوة دي مستنياه.")
@@ -103,6 +104,14 @@ def main():
     if not signing.verify(a, "answer"):
         return out("deny", "الرد ماكانش موقّع من التطبيق، فاترفض.")
     d = a.get("decision") or ""
+    if d == "approve_always":
+        if tool == "Bash" and not DANGER.search(inp.get("command", "")):
+            try:
+                with open(EXTRA_FILE, "a", encoding="utf-8") as f:
+                    f.write(re.escape(inp.get("command", "").strip()) + "\n")
+            except OSError:
+                pass
+        return out("allow", "وافق على التليفون وقال متسألنيش تاني")
     if d == "approve":
         return out("allow", "وافق على التليفون")
     if d == "deny":
