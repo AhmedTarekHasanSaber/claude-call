@@ -232,6 +232,8 @@
         <div class="cap2">جرّب مكالمة</div>
       </div>
       <div class="card">
+        <button class="row" id="e2e"><div class="ic" style="background:#3e91ff">${I.server}</div>
+          <div class="ri"><b>اختبار كامل عن طريق السيرفر</b><small id="e2es">يبعت سؤال للسيرفر ويستنى الموبايل يرن</small></div></button>
         <div class="row"><div class="ic" style="background:var(--green)">${I.phone}</div>
           <div class="ri"><b>استقبال المكالمات</b><small>${s.enabled ? "شغال" : "مقفول"}</small></div>
           <button class="sw ${s.enabled ? "on" : ""}" id="sw"></button></div>
@@ -355,6 +357,30 @@
 
   function bindHome(s) {
     const on = (id, ev, f) => { const e = $("#" + id); if (e) e[ev] = f; };
+    on("e2e", "onclick", async () => {
+      const st = JSON.parse(native.getState()), out = $("#e2es");
+      if (!st.enabled) { out.textContent = "شغّل «استقبال المكالمات» الأول"; out.className = "warn"; return; }
+      const id = "e2e-" + Date.now();
+      out.className = ""; out.textContent = "بيبعت للسيرفر…";
+      try {
+        const r = await fetch(`${st.server}/${st.channel}-q`, { method: "POST", body: JSON.stringify({
+          id, title: "Claude (اختبار السيرفر)", question: "ده اختبار كامل: السؤال راح للسيرفر ورجعلك. لو سامعني قول أيوه.", options: ["أيوه", "لأ"] }) });
+        if (!r.ok) { out.className = "warn"; out.textContent = "السيرفر رفض: " + r.status + (r.status === 429 ? " (رسايل النهارده خلصت)" : ""); return; }
+        out.textContent = "اتبعت ✓ مستني الموبايل يرن… (اقفل الشاشة لو تحب)";
+        const t0 = Date.now();
+        const chk = setInterval(() => {
+          const s2 = JSON.parse(native.getState());
+          if (location.hash.startsWith("#call") || s2.queue > 0 || Date.now() - t0 > 25000) {
+            clearInterval(chk);
+            const el = $("#e2es"); if (!el) return;
+            if (Date.now() - t0 > 25000 && s2.queue === 0) {
+              el.className = "warn";
+              el.textContent = "السؤال وصل للسيرفر بس الموبايل ما استلموش. الحالة: " + s2.status;
+            } else { el.className = "ok"; el.textContent = "اشتغل ✓ الموبايل استلم السؤال"; }
+          }
+        }, 1000);
+      } catch (e) { out.className = "warn"; out.textContent = "مفيش اتصال بالسيرفر: " + (e.message || e); }
+    });
     on("test", "onclick", () => { native.testCall(2500); toast("هيرن كمان ثانيتين… اقفل الشاشة لو تحب"); });
     on("sw", "onclick", () => {
       const v = !$("#sw").classList.contains("on");
