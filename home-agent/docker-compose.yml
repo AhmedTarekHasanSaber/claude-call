@@ -1,0 +1,11 @@
+# Run on the UGREEN NAS:  docker compose up -d --build
+# Secrets live in .env next to this file (copy .env.example → .env). Never commit .env.
+services:
+  claude-home:
+    build: .
+    container_name: claude-home
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    volumes:
+      - ./data:/data

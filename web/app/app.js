@@ -187,6 +187,35 @@
       </div>`;
   }
 
+  // ---------- Home agent: shared secret + HMAC signing (must match home-agent/signing.py) ----------
+  const Home = {
+    secret() {
+      let s = localStorage.getItem("homeSecret");
+      if (!s) {
+        const b = new Uint8Array(24); crypto.getRandomValues(b);
+        s = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+        localStorage.setItem("homeSecret", s);
+      }
+      return s;
+    },
+    async sign(id, ts, text) {
+      const enc = new TextEncoder();
+      const k = await crypto.subtle.importKey("raw", enc.encode(this.secret()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const sig = await crypto.subtle.sign("HMAC", k, enc.encode(`${id}|${ts}|${text}`));
+      return [...new Uint8Array(sig)].map((x) => x.toString(16).padStart(2, "0")).join("");
+    },
+    async publish(suffix, obj, field) {
+      const st = JSON.parse(native.getState());
+      obj.ts = Date.now();
+      obj.sig = await this.sign(obj.id, obj.ts, obj[field]);
+      const r = await fetch(`${st.server}/${st.channel}-${suffix}`, { method: "POST", body: JSON.stringify(obj) });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+    },
+    command(text) { return this.publish("cmd", { id: "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), command: text }, "command"); },
+    answer(id, answer, decision, via) { return this.publish("a", { id, answer, decision: decision || "", via }, "answer"); }
+  };
+  window.__Home = Home;
+
   function timeAgo(ts) {
     const d = new Date(ts), now = new Date();
     const hm = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -230,6 +259,10 @@
         <div class="hero-in">${sparkAv}<div><h2>Claude</h2><small>هيتصل بيك لما يحتاج قرار</small></div></div>
         <button class="callfab" id="test">${I.phone}</button>
         <div class="cap2">جرّب مكالمة</div>
+      </div>
+      <div class="card">
+        <button class="row" id="dial"><div class="ic" style="background:var(--green)">${I.home}</div>
+          <div class="ri"><b>كلّم البيت</b><small>قول اللي عايزه: الراوتر، الـ NAS، الماك، السماعة…</small></div></button>
       </div>
       <div class="card">
         <button class="row" id="e2e"><div class="ic" style="background:#3e91ff">${I.server}</div>
@@ -284,6 +317,13 @@
           <div class="ri"><b>القناة (سرية)</b><input id="ch" value="${esc(s.channel)}"></div></div>
         <button class="row" id="copy"><div class="ic" style="background:#2fb3c6">${I.copy}</div>
           <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button>
+      </div>
+      <div class="sec">مساعد البيت</div>
+      <div class="card">
+        <button class="row" id="hcopy"><div class="ic" style="background:var(--green)">${I.home}</div>
+          <div class="ri"><b>انسخ إعدادات الـ NAS</b><small>فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
+        <button class="row" id="hnew"><div class="ic" style="background:#f2443a">${I.key}</div>
+          <div class="ri"><b>غيّر مفتاح البيت</b><small>لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button>
       </div>
       <div class="sec">الصلاحيات</div>
       <div class="card">
@@ -386,6 +426,16 @@
         }, 1000);
       } catch (e) { out.className = "warn"; out.textContent = "مفيش اتصال بالسيرفر: " + (e.message || e); }
     });
+    on("dial", "onclick", () => { location.hash = "call-dial"; });
+    on("hcopy", "onclick", () => {
+      saveConn();
+      native.copy(`CLAUDE_CALL_SERVER=${$("#srv").value}\nCLAUDE_CALL_CHANNEL=${$("#ch").value}\nCLAUDE_CALL_HOME_SECRET=${Home.secret()}`);
+      toast("اتنسخ ✓ ابعته للـ NAS بس");
+    });
+    on("hnew", "onclick", () => {
+      if (!confirm("أغيّر مفتاح البيت؟ الـ NAS هيبطل يسمع لحد ما تحط المفتاح الجديد.")) return;
+      localStorage.removeItem("homeSecret"); Home.secret(); toast("اتغيّر ✓ انسخ الإعدادات للـ NAS");
+    });
     on("test", "onclick", () => { native.testCall(2500); toast("هيرن كمان ثانيتين… اقفل الشاشة لو تحب"); });
     on("sw", "onclick", () => {
       const v = !$("#sw").classList.contains("on");
@@ -418,22 +468,24 @@
   // =====================================================================
   // CALL
   // =====================================================================
-  function renderCall(autoAnswer) {
+  function renderCall(autoAnswer, dialQ) {
     clearInterval(homeTimer);
-    const raw = native.getQuestion();
-    if (!raw) { native.endCall(false); return; }
-    const q = JSON.parse(raw);
+    const raw = dialQ ? null : native.getQuestion();
+    if (!dialQ && !raw) { native.endCall(false); return; }
+    const q = dialQ || JSON.parse(raw);
+    const isDial = !!dialQ;
     const title = (q.title || "Claude").replace(/\s*\(.*\)\s*/, "");
     const project = ((q.title || "").match(/\((.*)\)/) || [])[1];
+    const isHome = /^h-/.test(q.id || ""), isReport = /^h-rep-/.test(q.id || "");
     let state = "ringing", answered = false, live = null, muted = false, speaker = true, captionsOn = true;
     let liveStart = 0, spokeAfter = false, t0 = 0, timerH, ringH, maxH, endH, finalAnswer = null, finalDecision = "";
 
     app.innerHTML = `
     <div class="screen" id="call">${meshHTML}<div class="halo" id="halo"></div>
       <div class="call-top">
-        <div class="call-state"><span class="hd">HD+</span><span id="sub">مكالمة واردة</span></div>
+        <div class="call-state"><span class="hd">HD+</span><span id="sub">${isDial ? "بيتصل…" : "مكالمة واردة"}</span></div>
         <div class="call-name">${esc(title)}</div>
-        <div class="call-meta" id="meta">${project ? "مشروع " + esc(project) : "مساعدك"}</div>
+        <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : project ? "مشروع " + esc(project) : "مساعدك"}</div>
       </div>
       <div class="caption" id="cap"></div>
       <div class="spacer"></div>
@@ -502,7 +554,7 @@
     function openSheet(html) { $("#sheetc").innerHTML = html; $("#sbg").classList.add("show"); $("#sheet").classList.add("show"); }
     function closeSheet() { $("#sbg").classList.remove("show"); $("#sheet").classList.remove("show"); }
     $("#sbg").onclick = closeSheet;
-    const opts = () => (q.options && q.options.length) ? q.options : ["أيوه", "لأ"];
+    const opts = () => (q.options && q.options.length) ? q.options : isDial ? [] : ["أيوه", "لأ"];
     function showOptions() {
       openSheet(`<h3>اختار ردّك</h3><p>${esc(q.question)}</p>` + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join(""));
       $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], null, "tap"); });
@@ -537,37 +589,43 @@
     function record(extra) {
       History.add(Object.assign({ ts: Date.now(), question: q.question, project, answer: finalAnswer, decision: finalDecision }, extra || {}));
     }
+    function send(answer, decision, via) {
+      if (isDial) return Home.command(answer).then(() => toast("✓ الأمر وصل للبيت")).catch((e) => toast("مقدرتش أبعت للبيت: " + e.message));
+      if (isHome) return Home.answer(q.id, answer, decision, via).catch((e) => toast("مقدرتش أبعت للبيت: " + e.message));
+      native.sendAnswer(q.id, answer, decision || "", via);
+    }
     function decline() {
-      if (!answered) { answered = true; native.sendAnswer(q.id, "__declined__", "", "declined"); record({ answer: "__declined__" }); }
+      if (!answered) { answered = true; if (!isDial) { send("__declined__", "", "declined"); record({ answer: "__declined__" }); } }
       finish(true);
     }
     function hangup() {
-      if (!answered && state !== "ringing") { answered = true; native.sendAnswer(q.id, "__declined__", "", "hangup"); record({ answer: "__declined__" }); }
+      if (!answered && state !== "ringing") { answered = true; if (!isDial) { send("__declined__", "", "hangup"); record({ answer: "__declined__" }); } }
       finish(true);
     }
     function finish(remove) {
       if (state === "ended") return;
-      if (!remove && !answered) record({ missed: true });
+      if (!remove && !answered && !isDial) record({ missed: true });
       state = "ended";
       clearInterval(timerH); clearTimeout(ringH); clearTimeout(maxH); clearTimeout(endH);
       if (live) { const l2 = live; live = null; l2.stop(); }
       closeSegment();
       native.stopSpeaking(); native.stopListening();
       sub.textContent = "انتهت المكالمة";
-      setTimeout(() => native.endCall(remove), 700);
+      if (isDial) setTimeout(() => { native.setSpeaker(false); location.hash = "home"; }, 700);
+      else setTimeout(() => native.endCall(remove), 700);
     }
 
     function submit(answer, decision, via) {
       if (answered) return;
       answered = true;
       finalAnswer = answer; finalDecision = decision || classify(answer);
-      native.sendAnswer(q.id, answer, decision || "", via);
+      send(answer, isHome ? (decision || classify(answer)) : (decision || ""), via);
       record();
       native.vibrate(40);
-      toast("✓ اتبعت: " + answer);
+      if (!isDial) toast("✓ اتبعت: " + answer);
       if (state === "ringing") { finish(true); return; }
       if (live && via !== "voice") live.say(`(المستخدم رد بالكتابة/الاختيار: «${answer}». اتسجل خلاص. قول جملة وداع قصيرة جدًا.)`);
-      if (!live && via !== "voice") { native.speak("تمام، وصلت. مع السلامة."); onN("tts-done", () => finish(true)); }
+      if (!live && via !== "voice") { native.speak(isDial ? "تمام، بعته. هكلمك لما يخلص." : "تمام، وصلت. مع السلامة."); onN("tts-done", () => finish(true)); }
       endH = setTimeout(() => finish(true), 9000);
     }
 
@@ -602,16 +660,20 @@
     }
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
     async function startLive(key, resume) {
-      let sys = systemPrompt(q);
+      let sys = isDial ? dialPrompt() : isReport ? reportPrompt(q) : systemPrompt(q);
       if (resume) sys += `\n\nملحوظة: الاتصال اتقطع ثانية ورجع. ده اللي اتقال لحد دلوقتي:\n${transcriptSoFar()}\nكمّل من حيث وقفت، ومن غير ما تعيد التحية. لو كان المطلوب إنك تستنى رده، قول بس «معلش الخط قطع، كنت بتقول إيه؟».`;
       try {
         live = new GeminiLive({
           key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
-          system: sys, tools: TOOLS,
+          system: sys, tools: isDial ? DIAL_TOOLS : TOOLS,
           onReady: () => { state = "live"; liveStart = Date.now(); if (resume) toast("الاتصال رجع ✓"); },
           onText: (role, t) => { if (answered && role === "ai") spokeAfter = true; addText(role, t); },
           onLevel: (who, v) => { if (who === "ai" || !live || !live.speaking) setLevel(v); },
           onTool: (fc) => {
+            if (fc.name === "send_command") {
+              submit((fc.args || {}).command || "", "instructions", "voice");
+              return "الأمر اتبعت للبيت. قول له في جملة قصيرة إنك بعته وهتكلمه لما يخلص، وبعدين خلاص.";
+            }
             if (fc.name === "submit_answer") {
               const a2 = fc.args || {};
               submit(a2.answer || "", a2.decision || "", "voice");
@@ -655,7 +717,7 @@
     function fallbackAsk(repeat) {
       state = "fallback";
       clearN();
-      let txt = repeat ? q.question : "أهلاً، معاك " + title + ". " + q.question;
+      let txt = isDial ? "أيوه، عايز أعمل إيه في البيت؟" : repeat ? q.question : "أهلاً، معاك " + title + ". " + q.question;
       if (q.options && q.options.length) txt += ". تقدر تقول: " + q.options.join("، أو ");
       if (!repeat) addText("ai", txt);
       native.speak(txt);
@@ -667,7 +729,7 @@
         addText("me", t);
         clearN();
         submit(t, classify(t), "voice");
-        native.speak("تمام، هبلغه. مع السلامة.");
+        native.speak(isDial ? "تمام، بعته. هكلمك لما يخلص." : "تمام، هبلغه. مع السلامة.");
         onN("tts-done", () => finish(true));
       });
       onN("listen-error", () => {
@@ -690,6 +752,41 @@
         required: ["decision", "answer"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم طلب يقفل من غير قرار.", parameters: { type: "OBJECT", properties: {} } }
   ] }];
+
+  const DIAL_TOOLS = [{ functionDeclarations: [
+    { name: "send_command", description: "ابعت طلب المستخدم لمساعد البيت (Claude على الـ NAS) عشان ينفذه.",
+      parameters: { type: "OBJECT", properties: {
+        command: { type: "STRING", description: "الطلب بالظبط وبكل تفاصيله، زي ما المستخدم قاله" } }, required: ["command"] } },
+    { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }
+  ] }];
+  const EGY = `اتكلم باللهجة المصرية العامية بس، زي واحد قاهري بيكلم صاحبه في التليفون. ممنوع الفصحى خالص.
+قول مثلاً: «إزيك»، «عايز»، «دلوقتي»، «كده»، «تمام كده؟»، «ماشي»، «خلاص»، «بص». وماتقولش: «هل»، «لماذا»، «الآن»، «سوف»، «حسناً»، «أريد».
+خلي جملك قصيرة ونبرتك طبيعية.`;
+  function dialPrompt() {
+    return `إنت السكرتير الصوتي لمساعد البيت. صاحب التليفون اتصل بيك عشان يطلب حاجة تتعمل في البيت:
+الراوتر، الـ NAS، الماك بوك، اللابتوب الـ Dynabook، السماعة، أو لوحة التحكم.
+${EGY}
+
+إزاي تمشي:
+1. رد بـ «أيوه، عايز إيه؟» أو حاجة قصيرة زيها.
+2. اسمع طلبه. لو مش واضح، اسأل سؤال توضيح واحد بس.
+3. أول ما الطلب يبقى واضح، نادِ send_command وحط فيه الطلب بالتفصيل. ماتحاولش تنفذه إنت وماتألفش نتايج.
+4. بعدها قول «تمام، بعته. هكلمك لما يخلص» واسكت.
+لو قال إنه مش عايز حاجة، نادِ end_call.`;
+  }
+  function reportPrompt(q) {
+    return `إنت مساعد البيت، وبتكلم صاحب التليفون عشان تبلغه نتيجة طلب عمله.
+${EGY}
+
+النتيجة اللي لازم تقولها:
+«${q.question}»
+
+إزاي تمشي:
+1. قول النتيجة بشكل طبيعي ومختصر. لو فيها أرقام أو أسماء أجهزة قولها بوضوح، ولو فيها أوامر تقنية قول معناها بس.
+2. اسأله: «عايز حاجة تانية؟»
+3. لو طلب حاجة جديدة أو متابعة، نادِ submit_answer بـ decision = instructions وحط طلبه بالتفصيل في answer، وقول «تمام، هشوفها وأكلمك».
+4. لو قال لأ أو شكرًا، نادِ submit_answer بـ decision = approve و answer = «خلاص»، وقول سلام قصير.`;
+  }
 
   function systemPrompt(q) {
     return `إنت Claude، مساعد بيشتغل على مهام لصاحب التليفون، وبتكلمه دلوقتي في مكالمة صوتية عشان تاخد قراره.
@@ -725,6 +822,7 @@ ${q.options && q.options.length ? "الاختيارات المقترحة: " + q.
     clearN();
     if (h === "call") renderCall(false);
     else if (h === "call-answer") renderCall(true);
+    else if (h === "call-dial") renderCall(true, { id: "dial-" + Date.now(), title: "البيت", question: "طلب جديد للبيت", options: [] });
     else renderHome();
   }
   window.addEventListener("hashchange", route);
