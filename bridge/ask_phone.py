@@ -38,6 +38,15 @@ def _post(qid, question, options, title, source=None, icon=None, topic="decision
                                  data=json.dumps(env, ensure_ascii=False).encode(), method="POST")
     urllib.request.urlopen(req, timeout=20).read()
 
+def cancel(qid):
+    """The decision was made elsewhere (or we gave up): the phone stops ringing / closes the call."""
+    try:
+        req = urllib.request.Request(f"{_server()}/{_channel()}-q",
+                                     data=json.dumps({"id": qid, "cancel": True}).encode(), method="POST")
+        urllib.request.urlopen(req, timeout=10).read()
+    except Exception:
+        pass
+
 def notify(message, title="Claude", source=None, icon=None, topic="report"):
     """Call just to tell something (a report, a heads-up). Doesn't wait for an answer."""
     qid = uuid.uuid4().hex
@@ -51,6 +60,16 @@ def ask_full(question, options=None, title="Claude", timeout=300, source=None, i
     qid = uuid.uuid4().hex
     since = int(time.time()) - 1
     _post(qid, question, options, title, source, icon, topic, **extra)
+    answered = False
+    try:
+        a = _wait(qid, since, timeout)
+        answered = a is not None
+        return a
+    finally:
+        if not answered:   # timed out, or killed because you answered on the computer
+            cancel(qid)
+
+def _wait(qid, since, timeout):
     deadline = time.time() + timeout
     url = f"{_server()}/{_channel()}-a/json?poll=1&since={since}"
     while time.time() < deadline:

@@ -88,7 +88,15 @@ def always_label(sugg):
     names = [n for n in dict.fromkeys(names) if n]
     return "، ".join(names)[:60]
 
+def _stop(*_):
+    # Claude Code stops the hook when you answer on the computer: leave through `finally` so the phone hangs up
+    raise SystemExit(0)
+
 def main():
+    import signal
+    for s in (signal.SIGTERM, signal.SIGINT, getattr(signal, "SIGHUP", signal.SIGTERM)):
+        try: signal.signal(s, _stop)
+        except (ValueError, OSError): pass
     data = json.load(sys.stdin)
     tool, inp = data.get("tool_name", ""), data.get("tool_input", {}) or {}
     cwd = data.get("cwd", "") or os.getcwd()

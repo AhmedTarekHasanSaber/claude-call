@@ -131,6 +131,7 @@ public class ListenService extends Service {
     }
 
     private void onQuestion(Question q) {
+        if (q.cancel) { decidedElsewhere(q.id); return; }
         for (Question x : queue) if (x.id.equals(q.id)) return;
         if (!CallRules.allow(this, q)) {   // blocked: tell the caller right away so it falls back (e.g. the laptop prompt)
             new Thread(() -> { try { Net.sendAnswer(this, q.id, "__blocked__", "", "blocked"); } catch (Exception ignored) { } }).start();
@@ -138,6 +139,16 @@ public class ListenService extends Service {
         }
         queue.add(q);
         if (!callActive) ring(this);
+    }
+
+    /** The question was answered on the computer (or gave up): stop ringing, or close the open call. */
+    private void decidedElsewhere(String id) {
+        Question head = queue.peek();
+        boolean isHead = head != null && head.id.equals(id);
+        CallActivity call = CallActivity.current;
+        if (isHead && callActive && call != null) { call.emit("cancelled", id); return; }  // the page ends the call itself
+        queue.removeIf(x -> x.id.equals(id));
+        if (isHead) { cancelRing(this); if (!queue.isEmpty() && !callActive) ring(this); }
     }
 
     /** Shows the incoming-call notification (full screen when locked) for the head of the queue. */
@@ -157,7 +168,8 @@ public class ListenService extends Service {
         Notification n = new Notification.Builder(c, CH_CALL)
                 .setSmallIcon(android.R.drawable.sym_action_call)
                 .setContentTitle("📞 " + q.title + " بيتصل بيك")
-                .setContentText("report".equals(q.topic) ? "عنده تقرير ليك" : "alert".equals(q.topic) ? "فيه مشكلة محتاجاك" : "info".equals(q.topic) ? "عايز يقولك حاجة" : "محتاج قرار منك")
+                .setContentText(("report".equals(q.topic) ? "تقرير: " : "alert".equals(q.topic) ? "عطل: " : "info".equals(q.topic) ? "تنبيه: " : "قرار: ") + (q.text == null ? "" : q.text))
+                .setStyle(new Notification.BigTextStyle().bigText(q.text == null ? "" : q.text))
                 .setCategory(Notification.CATEGORY_CALL)
                 .setFullScreenIntent(fullPi, true)
                 .setContentIntent(fullPi)

@@ -225,3 +225,11 @@ small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
 .rec .dot2{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
 .rec{cursor:pointer}
 .card.upd{box-shadow:0 0 0 1.5px #3e91ff inset}
+/* why it is calling: under the name while ringing, pinned small during the call (tap to read it all) */
+.reason{position:relative;z-index:2;margin:18px 22px 0;padding:12px 16px;border-radius:18px;background:rgba(0,0,0,.28);
+  backdrop-filter:blur(10px);font-size:16px;line-height:1.55;text-align:start;display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.reason .cat{flex-shrink:0;font-size:12px;padding:2px 9px;border-radius:10px;background:rgba(255,255,255,.18);margin-top:2px}
+.reason .rt{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;unicode-bidi:plaintext}
+.incall .reason{margin:10px 14px 0;padding:8px 12px;font-size:14px}
+.incall .reason .rt{-webkit-line-clamp:1}
+.reason.open .rt{-webkit-line-clamp:unset}

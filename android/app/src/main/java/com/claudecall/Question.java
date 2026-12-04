@@ -13,6 +13,8 @@ public class Question {
     public long receivedAt = System.currentTimeMillis();
     /** Who is calling (a program id), what the call is about, and how it looks. */
     public String source = "", topic = "decision", icon = "";
+    /** true = the decision was made somewhere else (e.g. on the laptop): stop ringing / close this call. */
+    public boolean cancel = false;
     /** The whole envelope, so new fields reach the UI without a new APK. */
     public JSONObject raw = new JSONObject();
 
@@ -49,6 +51,7 @@ public class Question {
             q.text = j.optString("question", body);
             JSONArray o = j.optJSONArray("options");
             if (o != null) for (int i = 0; i < o.length(); i++) q.options.add(o.optString(i));
+            q.cancel = j.optBoolean("cancel", false);
             q.source = j.optString("source", "");
             q.icon = j.optString("icon", "");
             String kind = j.optString("kind", "");

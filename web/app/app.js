@@ -347,7 +347,7 @@
   function recRow(h, i) {
     const ok = /^approve/.test(h.decision || ""), no = h.decision === "deny" || h.answer === "__declined__" || h.missed;
     const color = h.missed ? "#f2443a" : ok ? "var(--green)" : no ? "#f2443a" : "#3e91ff";
-    const ans = h.missed ? "فائتة" : h.answer === "__declined__" ? "رفضت المكالمة" : esc(h.answer);
+    const ans = h.missed ? "فائتة" : h.answer === "__declined__" ? "رفضت المكالمة" : h.answer === "__elsewhere__" ? "اتقرر من الكمبيوتر" : esc(h.answer);
     const who = h.topic === "dial" ? "إنت اتصلت بالبيت" : (h.caller || (h.project ? "Claude Code · " + h.project : h.title || "Claude"));
     const isClaude = h.app === "claude" || /^Claude|^claude:/.test(who + recSource(h));
     const av = h.topic === "dial" ? `<div class="ic" style="background:var(--green)">${I.home}</div>`
@@ -711,6 +711,11 @@
   // =====================================================================
   // CALL
   // =====================================================================
+  // "عايز يشغّل الأمر: git push origin main. والغرض: …" -> one readable line for the call screen
+  function shortReason(t) {
+    t = String(t || "").replace(/\s+/g, " ").trim();
+    return t.length > 140 ? t.slice(0, 140) + "…" : t;
+  }
   function renderCall(autoAnswer, dialQ) {
     clearInterval(homeTimer);
     const raw = dialQ ? null : native.getQuestion();
@@ -731,6 +736,7 @@
         <div dir="auto" class="call-name${[...title].length > 12 ? " long" : ""}">${esc(title)}</div>
         <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : q.caller ? esc(q.caller) : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
       </div>
+      ${isDial ? "" : `<div class="reason" id="reason"><span class="cat">${esc(TOPICS[q.topic] || "قرار")}</span><span class="rt">${esc(shortReason(q.question))}</span></div>`}
       <div class="caption" id="cap"></div>
       <div class="spacer"></div>
       <div id="controls"></div>
@@ -739,6 +745,7 @@
     <div class="sheet" id="sheet"><div id="sheetc"></div></div>`;
 
     const controls = $("#controls"), cap = $("#cap"), sub = $("#sub"), halo = $("#halo");
+    if ($("#reason")) $("#reason").onclick = (e) => e.currentTarget.classList.toggle("open");
 
     function ringingControls() {
       controls.innerHTML = `
@@ -1027,6 +1034,13 @@
       });
     }
 
+    // decided on the computer (or the asker gave up): close this call, ringing or not
+    window.__onCancelled = (id) => {
+      if (id !== q.id || state === "ended") return;
+      if (!answered) { answered = true; record({ answer: "__elsewhere__" }); }
+      toast("القرار اتاخد من الكمبيوتر ✓");
+      finish(true);
+    };
     ringingControls();
     if (!autoAnswer && !isDial) cfgReady.then(() => { const k = native.getGeminiKey(); if (k && state === "ringing") prepareLive(k); });
     if (autoAnswer) accept();
@@ -1143,6 +1157,7 @@ ${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه وم�
     else renderHome();
   }
   window.addEventListener("hashchange", route);
+  onNGlobal("cancelled", (id) => { if (window.__onCancelled) window.__onCancelled(id); });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && !location.hash.startsWith("#call")) renderHome();
   });

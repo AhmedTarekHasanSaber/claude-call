@@ -4,6 +4,8 @@ import android.os.Bundle;
 import android.view.WindowManager;
 
 public class CallActivity extends WebActivity {
+    /** The call screen that is open right now, so a "decided elsewhere" message can close it. */
+    static volatile CallActivity current;
     @Override protected String route() {
         return getIntent().getBooleanExtra("autoAnswer", false) ? "call-answer" : "call";
     }
@@ -14,6 +16,7 @@ public class CallActivity extends WebActivity {
         setTurnScreenOn(true);
         if (ListenService.queue.peek() == null) { super.onCreate(b); finish(); return; }
         ListenService.callActive = true;
+        current = this;
         super.onCreate(b);
     }
 
@@ -21,6 +24,7 @@ public class CallActivity extends WebActivity {
 
     @Override protected void onDestroy() {
         ListenService.callActive = false;
+        if (current == this) current = null;
         super.onDestroy();
     }
 }
