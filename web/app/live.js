@@ -50,7 +50,10 @@
       this.node = new AudioWorkletNode(this.inCtx, "mic");
       src.connect(this.node);
       this.node.port.onmessage = (e) => {
-        if (e.data.rms !== undefined) { this.o.onLevel && this.o.onLevel("me", this.muted ? 0 : e.data.rms); return; }
+        if (e.data.rms !== undefined) {
+          this.micMax = Math.max(this.micMax || 0, e.data.rms);
+          this.o.onLevel && this.o.onLevel("me", this.muted ? 0 : e.data.rms); return; }
+        this.micChunks = (this.micChunks || 0) + 1;
         if (this.muted || !this.ready || this.ws.readyState !== 1) return;
         this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data.pcm), mimeType: "audio/pcm;rate=16000" } } }));
       };
@@ -76,7 +79,10 @@
             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: this.o.voice } } } },
           systemInstruction: { parts: [{ text: this.o.system }] },
           tools: this.o.tools,
-          inputAudioTranscription: {}, outputAudioTranscription: {}
+          inputAudioTranscription: {}, outputAudioTranscription: {},
+          realtimeInputConfig: { automaticActivityDetection: {
+            startOfSpeechSensitivity: "START_SENSITIVITY_HIGH", endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
+            prefixPaddingMs: 120, silenceDurationMs: 800 } }
         } }));
         ws.onmessage = async (ev) => {
           const txt = typeof ev.data === "string" ? ev.data : await ev.data.text();
@@ -107,7 +113,7 @@
         if (sc.interrupted) this._flush();
         const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
         for (const p of parts) if (p.inlineData && p.inlineData.data) this._play(p.inlineData.data);
-        if (sc.inputTranscription && sc.inputTranscription.text) this.o.onText("me", sc.inputTranscription.text);
+        if (sc.inputTranscription && sc.inputTranscription.text) { this.heard = (this.heard || 0) + 1; this.o.onText("me", sc.inputTranscription.text); }
         if (sc.outputTranscription && sc.outputTranscription.text) this.o.onText("ai", sc.outputTranscription.text);
         if (sc.turnComplete) {
           const wait = Math.max(0, (this.nextTime - this.outCtx.currentTime) * 1000);
@@ -129,7 +135,8 @@
       buf.copyToChannel(f, 0);
       const s = this.outCtx.createBufferSource();
       s.buffer = buf; s.connect(this.outGain);
-      const t = Math.max(this.outCtx.currentTime + 0.03, this.nextTime);
+      const now = this.outCtx.currentTime;
+      const t = this.nextTime > now + 0.02 ? this.nextTime : now + 0.18;
       s.start(t); this.nextTime = t + buf.duration;
       this.sources.push(s);
       s.onended = () => { this.sources = this.sources.filter((x) => x !== s); };
@@ -156,6 +163,8 @@
         this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: instruction }] }], turnComplete: true } }));
     }
     stop() {
+      try { localStorage.setItem("lastCallDiag", JSON.stringify({ ts: Date.now(), model: this.model, micMax: +(this.micMax || 0).toFixed(3),
+        micChunks: this.micChunks || 0, heard: this.heard || 0, inRate: this.inCtx && this.inCtx.sampleRate })); } catch (e) {}
       this.closed = true;
       try { this.ws && this.ws.close(); } catch (e) {}
       try { this.stream && this.stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
