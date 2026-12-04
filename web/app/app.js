@@ -581,8 +581,10 @@
       const st = JSON.parse(native.getState());
       const bin = atob(data), u = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      fetch(`${st.server}/${st.channel}-samples`, { method: "PUT", body: u,
-        headers: { "Filename": `${voice}.pcm`, "Title": `sample ${voice}`, "Message": config.sampleText } }).catch(() => {});
+      // Arabic can't go in HTTP headers (fetch throws), so everything goes in the query string
+      const qs = `filename=${encodeURIComponent(voice + ".pcm")}&title=${encodeURIComponent("sample " + voice)}&message=${encodeURIComponent(config.sampleText)}`;
+      return fetch(`${st.server}/${st.channel}-samples?${qs}`, { method: "PUT", body: u })
+        .then((r) => { if (r.ok) localStorage.setItem("shared:" + voice + ":" + (config.sampleText || "").length, "1"); }).catch(() => {});
     } catch (e) {}
   }
   async function playSample(voice, btn) {
@@ -603,6 +605,9 @@
           shareSample(voice, data);
         }
         try { localStorage.setItem(ck, data); } catch (e) {}
+      }
+      if (!localStorage.getItem("shared:" + voice + ":" + (config.sampleText || "").length)) {
+        fromRepo(voice).then((inRepo) => { if (!inRepo) shareSample(voice, data); }).catch(() => {});
       }
       if (sampleBusy !== voice) return;
       btn.classList.remove("loading"); btn.classList.add("playing");
