@@ -94,13 +94,14 @@
           const why = (e.reason || "") + " " + e.code;
           if (/quota|exhaust|rate|429|limit/i.test(why)) this.quotaHit = true;
           if (!this.ready) { console.warn("model failed", model, e.code, e.reason); this.lastError = e.reason || ("code " + e.code); done(false); return; }
-          if (!this.closed) this.o.onError && this.o.onError(e.reason || "انقطع الاتصال");
+          if (!this.closed) this.o.onError && this.o.onError({ code: e.code, reason: e.reason || "", quota: !!this.quotaHit });
         };
         ws.onerror = () => {};
       });
     }
 
     _handle(m) {
+      if (m.goAway) this.o.onGoAway && this.o.onGoAway(m.goAway);
       const sc = m.serverContent;
       if (sc) {
         if (sc.interrupted) this._flush();

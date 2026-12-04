@@ -292,6 +292,11 @@
         <button class="row" id="fs"><div class="ic" style="background:#ef4b6b">${I.screen}</div>
           <div class="ri"><b>الرن على الشاشة المقفولة</b><small class="${s.fullScreenOk ? "ok" : "warn"}">${s.fullScreenOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
       </div>
+      ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
+        const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+        return `<div class="sec">آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic" style="background:#f2443a">${I.x}</div>
+          <div class="ri"><b>${esc(e.reason || "اتقطع من غير سبب")}${e.code ? " · كود " + e.code : ""}</b>
+          <small>${when} · ${e.where === "mid-call" ? "في نص المكالمة بعد " + (e.seconds || 0) + " ثانية" : e.where === "connect" ? "وهو بيتصل" : esc(e.where)}${e.quota ? " · الحد خلص" : ""}</small></div></div></div>`; })()}
       <div class="sec">عن التطبيق</div>
       <div class="card">
         <button class="row" id="upd"><div class="ic" style="background:#5a5a60">${I.update}</div>
@@ -545,8 +550,8 @@
       if (!remove && !answered) record({ missed: true });
       state = "ended";
       clearInterval(timerH); clearTimeout(ringH); clearTimeout(maxH); clearTimeout(endH);
-      if (live) live.stop();
-      if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; }
+      if (live) { const l2 = live; live = null; l2.stop(); }
+      closeSegment();
       native.stopSpeaking(); native.stopListening();
       sub.textContent = "انتهت المكالمة";
       setTimeout(() => native.endCall(remove), 700);
@@ -582,37 +587,67 @@
       await cfgReady;
       const key = native.getGeminiKey();
       if (key) {
-        try {
-          live = new GeminiLive({
-            key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
-            system: systemPrompt(q), tools: TOOLS,
-            onReady: () => { state = "live"; liveStart = Date.now(); },
-            onText: (role, t) => { if (answered && role === "ai") spokeAfter = true; addText(role, t); },
-            onLevel: (who, v) => { if (who === "ai" || !live.speaking) setLevel(v); },
-            onTool: (fc) => {
-              if (fc.name === "submit_answer") {
-                const a = fc.args || {};
-                submit(a.answer || "", a.decision || "", "voice");
-                return "تم تسجيل القرار. قول وداع قصير جدًا وبس.";
-              }
-              if (fc.name === "end_call") { setTimeout(hangup, 1500); return "ok"; }
-              return "unknown";
-            },
-            onTurnDone: () => { if (answered && spokeAfter) setTimeout(() => finish(true), 400); },
-            onError: () => { if (live && live.quotaHit) Usage.markExhausted(); if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } if (state !== "ended") { toast("انقطع الاتصال، هكمل بصوت الموبايل"); live.stop(); live = null; fallbackAsk(false); } }
-          });
-          const ok = await live.start();
-          if (ok) return;
-          const err = live.lastError || "";
-          if (live.quotaHit) { Usage.markExhausted(); toast("حد Gemini النهارده خلص"); }
-          live.stop(); live = null;
-          toast("Gemini مش متاح" + (err ? ": " + err.slice(0, 40) : "") + "، هكمل بصوت الموبايل");
-        } catch (e) {
-          if (live) live.stop(); live = null;
-          toast("مشكلة في المايك/الصوت: " + (e.message || e));
-        }
+        if (await startLive(key, false)) return;
       }
       if (state !== "ended") fallbackAsk(false);
+    }
+
+    // ----- Gemini Live, with automatic reconnect if the session drops mid-call -----
+    let reconnects = 0;
+    function transcriptSoFar() {
+      return [...cap.children].map((d) => (d.className === "you" ? "هو: " : "إنت: ") + d.textContent).join("\n").slice(-1500);
+    }
+    function logGeminiError(info) {
+      try { localStorage.setItem("lastGeminiError", JSON.stringify(Object.assign({ ts: Date.now() }, info))); } catch (e) {}
+    }
+    function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
+    async function startLive(key, resume) {
+      let sys = systemPrompt(q);
+      if (resume) sys += `\n\nملحوظة: الاتصال اتقطع ثانية ورجع. ده اللي اتقال لحد دلوقتي:\n${transcriptSoFar()}\nكمّل من حيث وقفت، ومن غير ما تعيد التحية. لو كان المطلوب إنك تستنى رده، قول بس «معلش الخط قطع، كنت بتقول إيه؟».`;
+      try {
+        live = new GeminiLive({
+          key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
+          system: sys, tools: TOOLS,
+          onReady: () => { state = "live"; liveStart = Date.now(); if (resume) toast("الاتصال رجع ✓"); },
+          onText: (role, t) => { if (answered && role === "ai") spokeAfter = true; addText(role, t); },
+          onLevel: (who, v) => { if (who === "ai" || !live || !live.speaking) setLevel(v); },
+          onTool: (fc) => {
+            if (fc.name === "submit_answer") {
+              const a2 = fc.args || {};
+              submit(a2.answer || "", a2.decision || "", "voice");
+              return "تم تسجيل القرار. قول وداع قصير جدًا وبس.";
+            }
+            if (fc.name === "end_call") { setTimeout(hangup, 1500); return "ok"; }
+            return "unknown";
+          },
+          onTurnDone: () => { if (answered && spokeAfter) setTimeout(() => finish(true), 400); },
+          onError: async (info) => {
+            logGeminiError(Object.assign({ where: "mid-call", seconds: liveStart ? Math.round((Date.now() - liveStart) / 1000) : 0 }, info));
+            closeSegment();
+            const old = live; live = null; if (old) old.stop();
+            if (state === "ended" || answered) { if (answered) finish(true); return; }
+            if (info.quota) { Usage.markExhausted(); toast("حد Gemini النهارده خلص، هكمل بصوت الموبايل"); fallbackAsk(false); return; }
+            if (reconnects++ < 2) {
+              toast("الخط قطع، برجّع الاتصال…");
+              if (await startLive(key, true)) return;
+            }
+            toast("Gemini مش متاح دلوقتي، هكمل بصوت الموبايل");
+            fallbackAsk(false);
+          }
+        });
+        const ok = await live.start();
+        if (ok) return true;
+        const err = live.lastError || "";
+        logGeminiError({ where: resume ? "reconnect" : "connect", reason: err, quota: !!live.quotaHit });
+        if (live.quotaHit) { Usage.markExhausted(); toast("حد Gemini النهارده خلص"); }
+        else if (!resume) toast("Gemini مش متاح" + (err ? ": " + err.slice(0, 40) : "") + "، هكمل بصوت الموبايل");
+        live.stop(); live = null;
+      } catch (e) {
+        if (live) live.stop(); live = null;
+        logGeminiError({ where: "mic", reason: String(e.message || e) });
+        toast("مشكلة في المايك/الصوت: " + (e.message || e));
+      }
+      return false;
     }
 
     // ----- on-device fallback (no Gemini key) -----
@@ -658,7 +693,10 @@
 
   function systemPrompt(q) {
     return `إنت Claude، مساعد بيشتغل على مهام لصاحب التليفون، وبتكلمه دلوقتي في مكالمة صوتية عشان تاخد قراره.
-اتكلم عامية مصرية طبيعية ودافية وسريعة، زي واحد صاحبه بيكلمه، مش زي روبوت ولا مذيع. جمل قصيرة.
+اتكلم باللهجة المصرية العامية بس، زي واحد قاهري بيكلم صاحبه في التليفون. ممنوع الفصحى خالص.
+قول مثلاً: «إزيك»، «عايز»، «دلوقتي»، «كده»، «إيه رأيك؟»، «تمام كده؟»، «ماشي»، «خلاص»، «بص».
+وماتقولش: «هل»، «لماذا»، «الآن»، «سوف»، «حسناً»، «أريد»، «هذا».
+خلي نبرتك دافية وطبيعية وسريعة، وجملك قصيرة، ومن غير ما تتكلم زي روبوت أو مذيع.
 
 الموقف: ${q.title || "Claude"} محتاج قرار في الآتي:
 «${q.question}»
@@ -690,6 +728,9 @@ ${q.options && q.options.length ? "الاختيارات المقترحة: " + q.
     else renderHome();
   }
   window.addEventListener("hashchange", route);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !location.hash.startsWith("#call")) renderHome();
+  });
   onNGlobal("ui-updated", () => { if (!location.hash.startsWith("#call")) location.reload(); });
   cfgReady.then(route);
 })();
