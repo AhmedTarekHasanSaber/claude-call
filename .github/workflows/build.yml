@@ -24,16 +24,15 @@ jobs:
       - name: Build signed APK
         working-directory: android
         env:
-          CC_KEYSTORE_B64: ${{ secrets.CC_KEYSTORE_B64 }}
           CC_KEYSTORE_PASS: ${{ secrets.CC_KEYSTORE_PASS }}
         run: |
           VC=$(( ${{ github.run_number }} + 1 ))
-          if [ -n "$CC_KEYSTORE_B64" ]; then
-            echo "$CC_KEYSTORE_B64" | base64 -d > $RUNNER_TEMP/cc.jks
-            export CC_KEYSTORE=$RUNNER_TEMP/cc.jks
-          else
-            echo "::warning::No signing key secret; building with a debug key"
+          if [ -z "$CC_KEYSTORE_PASS" ]; then
+            echo "::error::Add the CC_KEYSTORE_PASS secret (Settings > Secrets and variables > Actions)"; exit 1
           fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/claudecall.jks.enc \
+            -out $RUNNER_TEMP/cc.jks -pass env:CC_KEYSTORE_PASS
+          export CC_KEYSTORE=$RUNNER_TEMP/cc.jks
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
           ./gradlew assembleRelease -PversionCode=$VC --no-daemon -q
