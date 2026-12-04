@@ -62,15 +62,20 @@ public abstract class WebActivity extends Activity {
     }
 
     private boolean online() {
-        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-        NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
-        return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        try {
+            ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+            android.net.Network n = cm.getActiveNetwork();
+            if (n == null) return false;
+            NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+            return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) { return true; }
     }
 
     /** Sends an event to the page: window.onNative(type, data). */
     public void emit(String type, String data) {
-        runOnUiThread(() -> web.evaluateJavascript("window.onNative&&window.onNative(" + org.json.JSONObject.quote(type)
-                + "," + org.json.JSONObject.quote(data == null ? "" : data) + ")", null));
+        if (isDestroyed()) return;
+        runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript("window.onNative&&window.onNative(" + org.json.JSONObject.quote(type)
+                + "," + org.json.JSONObject.quote(data == null ? "" : data) + ")", null); });
     }
 
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }

@@ -37,6 +37,11 @@ public class JsBridge {
 
     JsBridge(WebActivity a) { this.a = a; }
 
+    private Runnable safe(Runnable r) {
+        return () -> { try { r.run(); } catch (Throwable e) { a.emit("native-error", String.valueOf(e)); } };
+    }
+    private void post(Runnable r) { ui.post(safe(r)); }
+
     // ----- info & settings -----
     @JavascriptInterface public String getState() {
         JSONObject j = new JSONObject();
@@ -79,7 +84,7 @@ public class JsBridge {
         q.text = "دي مكالمة تجربة. Claude خلّص تعديل الواجهة وعايز يرفعها على GitHub. أرفعها؟";
         q.options = new ArrayList<>(Arrays.asList("أيوه", "لأ"));
         ListenService.queue.add(q);
-        ui.postDelayed(() -> ListenService.ring(a.getApplicationContext()), delayMs);
+        ui.postDelayed(safe(() -> ListenService.ring(a.getApplicationContext())), delayMs);
     }
 
     // ----- call -----
@@ -93,14 +98,14 @@ public class JsBridge {
     }
     /** Ends the call screen. remove=false keeps the question queued (missed call). */
     @JavascriptInterface public void endCall(boolean remove) {
-        ui.post(() -> {
+        post(() -> {
             Question q = ListenService.queue.peek();
             if (remove && q != null) ListenService.queue.remove(q);
             ListenService.cancelRing(a);
             ListenService.callActive = false;
             setSpeaker(false);
             if (!ListenService.queue.isEmpty())
-                ui.postDelayed(() -> ListenService.ring(a.getApplicationContext()), 1500);
+                ui.postDelayed(safe(() -> ListenService.ring(a.getApplicationContext())), 1500);
             a.finish();
         });
     }
@@ -135,7 +140,7 @@ public class JsBridge {
 
     // ----- fallback voice (on-device) -----
     @JavascriptInterface public void speak(String text) {
-        ui.post(() -> {
+        post(() -> {
             if (tts == null) {
                 tts = new TextToSpeech(a, s -> {
                     if (s == TextToSpeech.SUCCESS) {
@@ -157,10 +162,10 @@ public class JsBridge {
         p.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC);
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, p, "u");
     }
-    @JavascriptInterface public void stopSpeaking() { ui.post(() -> { if (tts != null) tts.stop(); }); }
+    @JavascriptInterface public void stopSpeaking() { post(() -> { if (tts != null) tts.stop(); }); }
 
     @JavascriptInterface public void listen() {
-        ui.post(() -> {
+        post(() -> {
             if (!SpeechRecognizer.isRecognitionAvailable(a)) { a.emit("listen-error", "unavailable"); return; }
             if (rec != null) rec.destroy();
             rec = SpeechRecognizer.createSpeechRecognizer(a);
@@ -189,7 +194,7 @@ public class JsBridge {
             rec.startListening(i);
         });
     }
-    @JavascriptInterface public void stopListening() { ui.post(() -> { if (rec != null) rec.cancel(); }); }
+    @JavascriptInterface public void stopListening() { post(() -> { if (rec != null) rec.cancel(); }); }
 
     void release() {
         if (rec != null) rec.destroy();

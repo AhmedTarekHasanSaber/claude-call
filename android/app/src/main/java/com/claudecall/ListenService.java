@@ -66,8 +66,13 @@ public class ListenService extends Service {
                 .setOngoing(true)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
                 .build();
-        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_SERVICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        else startForeground(NOTIF_SERVICE, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_SERVICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            else startForeground(NOTIF_SERVICE, n);
+        } catch (Exception e) {
+            status = "Android منع الخدمة: " + e.getClass().getSimpleName();
+            stopSelf();
+        }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -137,8 +142,7 @@ public class ListenService extends Service {
         Question q = queue.peek();
         if (q == null) return;
         PowerManager pm = c.getSystemService(PowerManager.class);
-        PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "claudecall:ring");
-        wl.acquire(10000);
+        try { pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "claudecall:ring").acquire(10000); } catch (Exception ignored) { }
 
         Intent full = new Intent(c, CallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent fullPi = PendingIntent.getActivity(c, 1, full, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -158,7 +162,10 @@ public class ListenService extends Service {
                 .setTimeoutAfter(60000)
                 .build();
         n.flags |= Notification.FLAG_INSISTENT;
-        c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n);
+        try { c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n); }
+        catch (Exception e) { // no notification permission: open the call screen directly
+            try { c.startActivity(full); } catch (Exception ignored) { }
+        }
     }
 
     public static void cancelRing(Context c) {

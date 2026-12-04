@@ -6,6 +6,6 @@ import android.content.Intent;
 
 public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
-        if (Prefs.enabled(c)) ListenService.start(c);
+        try { if (Prefs.enabled(c)) ListenService.start(c); } catch (Exception ignored) { }
     }
 }
