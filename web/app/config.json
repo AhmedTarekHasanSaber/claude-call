@@ -6,5 +6,6 @@
   ],
   "voice": "Puck",
   "ringSeconds": 45,
-  "maxCallSeconds": 240
+  "maxCallSeconds": 240,
+  "dailyBudgetMinutes": 30
 }

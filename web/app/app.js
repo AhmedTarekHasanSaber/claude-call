@@ -79,6 +79,75 @@
     all() { try { return JSON.parse(localStorage.getItem("history") || "[]"); } catch (e) { return []; } },
     add(item) { const h = this.all(); h.unshift(item); localStorage.setItem("history", JSON.stringify(h.slice(0, 100))); }
   };
+  // ---------- Gemini usage (estimated on the phone; Google has no balance API for free keys) ----------
+  const Usage = {
+    today() { return new Date().toDateString(); },
+    get() {
+      let u; try { u = JSON.parse(localStorage.getItem("usage") || "{}"); } catch (e) { u = {}; }
+      if (u.day !== this.today()) u = { day: this.today(), seconds: 0, calls: 0, exhausted: false };
+      return u;
+    },
+    save(u) { localStorage.setItem("usage", JSON.stringify(u)); },
+    addCall(seconds) { const u = this.get(); u.seconds += Math.max(0, seconds); u.calls += 1; this.save(u); },
+    markExhausted() { const u = this.get(); u.exhausted = true; this.save(u); },
+    budgetMin() { return +(localStorage.getItem("budgetMin") || config.dailyBudgetMinutes || 30); },
+    percentLeft() {
+      const u = this.get();
+      if (u.exhausted) return 0;
+      return Math.max(0, Math.round(100 - (u.seconds / 60) / this.budgetMin() * 100));
+    }
+  };
+
+  function ringGauge(p) {
+    const r = 52, c = 2 * Math.PI * r, col = p > 50 ? "#1fbf62" : p > 20 ? "#ffab2e" : "#f2443a";
+    return `<svg viewBox="0 0 130 130" class="g-ring">
+      <circle cx="65" cy="65" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="12"/>
+      <circle cx="65" cy="65" r="${r}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round"
+        stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p / 100)}" transform="rotate(-90 65 65)" class="g-arc"/>
+      <text x="65" y="66" text-anchor="middle" dominant-baseline="middle" class="g-num">${p}%</text>
+      <text x="65" y="92" text-anchor="middle" class="g-lbl">متبقي</text></svg>`;
+  }
+
+  function analogGauge(p) {
+    // semicircle dial 0..100 from left (-90deg) to right (+90deg), with ticks and a needle
+    let ticks = "";
+    for (let i = 0; i <= 100; i += 10) {
+      const a = (-90 + i * 1.8) * Math.PI / 180, big = i % 50 === 0;
+      const r1 = big ? 44 : 48, r2 = 56;
+      ticks += `<line x1="${65 + r1 * Math.sin(a)}" y1="${70 - r1 * Math.cos(a)}" x2="${65 + r2 * Math.sin(a)}" y2="${70 - r2 * Math.cos(a)}"
+        stroke="rgba(255,255,255,${big ? .9 : .45})" stroke-width="${big ? 2.4 : 1.4}" stroke-linecap="round"/>`;
+    }
+    const arc = (from, to, col) => {
+      const p1 = (-90 + from * 1.8) * Math.PI / 180, p2 = (-90 + to * 1.8) * Math.PI / 180, R = 60;
+      return `<path d="M ${65 + R * Math.sin(p1)} ${70 - R * Math.cos(p1)} A ${R} ${R} 0 0 1 ${65 + R * Math.sin(p2)} ${70 - R * Math.cos(p2)}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+    };
+    const deg = -90 + p * 1.8;
+    return `<svg viewBox="-8 0 146 100" class="g-dial">
+      ${arc(0, 20, "#f2443a")}${arc(20, 50, "#ffab2e")}${arc(50, 100, "#1fbf62")}
+      ${ticks}
+      <text x="14" y="92" class="g-tk">0</text><text x="116" y="92" text-anchor="end" class="g-tk">100</text>
+      <g class="needle" style="transform:rotate(${deg}deg)"><line x1="65" y1="70" x2="65" y2="22" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+      <circle cx="65" cy="70" r="7" fill="#d97757" stroke="#fff" stroke-width="2"/></svg>`;
+  }
+
+  function usageCard(s) {
+    const u = Usage.get(), p = Usage.percentLeft(), used = (u.seconds / 60), b = Usage.budgetMin();
+    const left = Math.max(0, b - used);
+    return `<div class="sec">رصيد Gemini النهارده</div>
+      <div class="card pad usage">
+        <div class="gauges">
+          <div class="gbox">${ringGauge(p)}</div>
+          <div class="gbox">${analogGauge(p)}<div class="g-cap">${u.exhausted ? "الحد خلص" : left.toFixed(1) + " دقيقة فاضلة"}</div></div>
+        </div>
+        <div class="ustats">
+          <div><b>${used.toFixed(1)}</b><span>دقيقة اتصرفت</span></div>
+          <div><b>${u.calls}</b><span>مكالمة</span></div>
+          <div><b>${b}</b><span>الحد اليومي (دقيقة)</span></div>
+        </div>
+        <div class="foot" style="margin:12px 0 0">${s.hasGeminiKey ? "" : "⚠️ مفيش مفتاح Gemini، المكالمات بتستخدم صوت الموبايل المجاني. "}تقدير محسوب على الموبايل، لأن Google مش بتوفّر طريقة تعرّف بيها الرصيد. لو Google قالت إن الحد خلص، المؤشر بينزل 0% لحد بكره. تقدر تغيّر الحد اليومي من الإعدادات.</div>
+      </div>`;
+  }
+
   function timeAgo(ts) {
     const d = new Date(ts), now = new Date();
     const hm = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -130,6 +199,7 @@
         <div class="row"><div class="ic" style="background:#6d5ce8">${I.spark}</div>
           <div class="ri"><b>الصوت الذكي (Gemini)</b><small class="${s.hasGeminiKey ? "ok" : "warn"}">${s.hasGeminiKey ? "شغال: محادثة طبيعية" : "ضيف المفتاح من الإعدادات"}</small></div></div>
       </div>
+      ${usageCard(s)}
       ${last ? `<div class="sec">آخر مكالمة</div><div class="card">${recRow(last)}</div>` : ""}`;
   }
 
@@ -158,6 +228,8 @@
           <div class="ri"><b>مفتاح Gemini</b><input id="gk" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"></div></div>
         <button class="row" id="getkey"><div class="ic" style="background:var(--blue)">${I.spark}</div>
           <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button>
+        <div class="row"><div class="ic" style="background:#1fbf62">${I.bolt}</div>
+          <div class="ri"><b>الحد اليومي لـ Gemini (دقايق)</b><input id="budget" type="number" min="1" inputmode="numeric" value="${Usage.budgetMin()}"></div></div>
         <div class="row" style="padding-bottom:0"><div class="ic" style="background:var(--accent)">${I.wave}</div><div class="ri"><b>صوت المساعد</b></div></div>
         <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
           `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}">${v}</button>`).join("")}</div>
@@ -197,6 +269,7 @@
     const saveConn = () => native.saveSettings($("#srv").value, $("#ch").value);
     on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
     on("gk", "onchange", () => { native.setGeminiKey($("#gk").value); toast("اتحفظ ✓"); });
+    on("budget", "onchange", () => { const v = Math.max(1, +$("#budget").value || 30); localStorage.setItem("budgetMin", v); toast("اتحفظ ✓"); });
     on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
     on("voices", "onclick", (e) => {
       const v = e.target.dataset.v; if (!v) return;
@@ -224,7 +297,7 @@
     const title = (q.title || "Claude").replace(/\s*\(.*\)\s*/, "");
     const project = ((q.title || "").match(/\((.*)\)/) || [])[1];
     let state = "ringing", answered = false, live = null, muted = false, speaker = true, captionsOn = true;
-    let spokeAfter = false, t0 = 0, timerH, ringH, maxH, endH, finalAnswer = null, finalDecision = "";
+    let liveStart = 0, spokeAfter = false, t0 = 0, timerH, ringH, maxH, endH, finalAnswer = null, finalDecision = "";
 
     app.innerHTML = `
     <div class="screen" id="call">${meshHTML}<div class="halo" id="halo"></div>
@@ -349,6 +422,7 @@
       state = "ended";
       clearInterval(timerH); clearTimeout(ringH); clearTimeout(maxH); clearTimeout(endH);
       if (live) live.stop();
+      if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; }
       native.stopSpeaking(); native.stopListening();
       sub.textContent = "انتهت المكالمة";
       setTimeout(() => native.endCall(remove), 700);
@@ -388,7 +462,7 @@
           live = new GeminiLive({
             key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
             system: systemPrompt(q), tools: TOOLS,
-            onReady: () => { state = "live"; },
+            onReady: () => { state = "live"; liveStart = Date.now(); },
             onText: (role, t) => { if (answered && role === "ai") spokeAfter = true; addText(role, t); },
             onLevel: (who, v) => { if (who === "ai" || !live.speaking) setLevel(v); },
             onTool: (fc) => {
@@ -401,11 +475,12 @@
               return "unknown";
             },
             onTurnDone: () => { if (answered && spokeAfter) setTimeout(() => finish(true), 400); },
-            onError: () => { if (state !== "ended") { toast("انقطع الاتصال، هكمل بصوت الموبايل"); live.stop(); live = null; fallbackAsk(false); } }
+            onError: () => { if (live && live.quotaHit) Usage.markExhausted(); if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } if (state !== "ended") { toast("انقطع الاتصال، هكمل بصوت الموبايل"); live.stop(); live = null; fallbackAsk(false); } }
           });
           const ok = await live.start();
           if (ok) return;
           const err = live.lastError || "";
+          if (live.quotaHit) { Usage.markExhausted(); toast("حد Gemini النهارده خلص"); }
           live.stop(); live = null;
           toast("Gemini مش متاح" + (err ? ": " + err.slice(0, 40) : "") + "، هكمل بصوت الموبايل");
         } catch (e) {

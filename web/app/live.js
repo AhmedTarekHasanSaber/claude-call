@@ -58,6 +58,7 @@
       for (const m of this.o.models) {
         if (this.closed) return false;
         if (await this._connect(m)) return true;
+        if (this.quotaHit) break;
       }
       return false;
     }
@@ -90,6 +91,8 @@
         };
         ws.onclose = (e) => {
           clearTimeout(timer);
+          const why = (e.reason || "") + " " + e.code;
+          if (/quota|exhaust|rate|429|limit/i.test(why)) this.quotaHit = true;
           if (!this.ready) { console.warn("model failed", model, e.code, e.reason); this.lastError = e.reason || ("code " + e.code); done(false); return; }
           if (!this.closed) this.o.onError && this.o.onError(e.reason || "انقطع الاتصال");
         };
