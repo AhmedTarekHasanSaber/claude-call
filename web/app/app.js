@@ -271,13 +271,13 @@
     return `
       <div class="oneui-head"><h1>Claude Call</h1><div class="st" id="st"></div></div>
       <div class="hero">${meshHTML}
-        <div class="hero-in">${sparkAv}<div><h2>Claude</h2><small>هيتصل بيك لما يحتاج قرار</small></div></div>
-        <button class="callfab" id="test">${I.phone}</button>
-        <div class="cap2">جرّب مكالمة</div>
+        <div class="hero-in">${sparkAv}<div><h2>كلّم Claude</h2><small>قول أمر يتعمل في البيت: الراوتر، الـ NAS، الماك، السماعة…</small></div></div>
+        <button class="callfab" id="dial">${I.phone}</button>
+        <div class="cap2">اتصل</div>
       </div>
       <div class="card">
-        <button class="row" id="dial"><div class="ic" style="background:var(--green)">${I.home}</div>
-          <div class="ri"><b>كلّم البيت</b><small>قول اللي عايزه: الراوتر، الـ NAS، الماك، السماعة…</small></div></button>
+        <button class="row" id="test"><div class="ic" style="background:var(--green)">${I.phone}</div>
+          <div class="ri"><b>جرّب مكالمة واردة</b><small>يرن عليك كأن Claude محتاج قرار</small></div></button>
       </div>
       <div class="card">
         <button class="row" id="e2e"><div class="ic" style="background:#3e91ff">${I.server}</div>
