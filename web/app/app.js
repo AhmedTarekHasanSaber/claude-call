@@ -270,9 +270,9 @@
         <div class="row"><div class="ic" style="background:#1fbf62">${I.bolt}</div>
           <div class="ri"><b>الحد اليومي لـ Gemini: ${Usage.budgetMin()} دقيقة</b><small>${Usage.learnedNote()}</small></div>
           <button class="chip" id="relearn">من الأول</button></div>
-        <div class="row" style="padding-bottom:0"><div class="ic" style="background:var(--accent)">${I.wave}</div><div class="ri"><b>صوت المساعد</b></div></div>
+        <div class="row" style="padding-bottom:0"><div class="ic" style="background:var(--accent)">${I.wave}</div><div class="ri"><b>صوت المساعد</b><small>دوس على أي صوت عشان تسمعه</small></div></div>
         <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
-          `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}">${v}</button>`).join("")}</div>
+          `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}"><span class="eq"><i></i><i></i><i></i></span>${v}</button>`).join("")}</div>
       </div>
       <div class="sec">الاتصال</div>
       <div class="card">
@@ -297,6 +297,33 @@
       </div>`;
   }
 
+  // ---------- voice samples (cached on the phone after the first play) ----------
+  let sampleBusy = null;
+  async function playSample(voice, btn) {
+    const key = native.getGeminiKey();
+    if (!key) { toast("حط مفتاح Gemini الأول عشان تسمع الأصوات"); return; }
+    if (sampleBusy === voice) { window.VoiceSample.stop(); sampleBusy = null; btn.classList.remove("playing", "loading"); return; }
+    window.VoiceSample.stop();
+    document.querySelectorAll(".chip.playing,.chip.loading").forEach((c) => c.classList.remove("playing", "loading"));
+    sampleBusy = voice;
+    const ck = "sample:" + voice + ":" + (config.sampleText || "").length;
+    let data = localStorage.getItem(ck);
+    try {
+      if (!data) {
+        btn.classList.add("loading");
+        data = await window.VoiceSample.get({ key, voice, text: config.sampleText, ttsModels: config.ttsModels, liveModels: config.models });
+        try { localStorage.setItem(ck, data); } catch (e) {}
+      }
+      if (sampleBusy !== voice) return;
+      btn.classList.remove("loading"); btn.classList.add("playing");
+      native.boostVolume();
+      window.VoiceSample.play(data, () => { btn.classList.remove("playing"); if (sampleBusy === voice) sampleBusy = null; });
+    } catch (e) {
+      btn.classList.remove("loading", "playing"); sampleBusy = null;
+      toast(e.quota ? "حد Gemini النهارده خلص" : "مقدرتش أجيب العيّنة: " + String(e.message || e).slice(0, 50));
+    }
+  }
+
   function bindHome(s) {
     const on = (id, ev, f) => { const e = $("#" + id); if (e) e[ev] = f; };
     on("test", "onclick", () => { native.testCall(2500); toast("هيرن كمان ثانيتين… اقفل الشاشة لو تحب"); });
@@ -312,9 +339,11 @@
     on("relearn", "onclick", () => { localStorage.removeItem("learn"); toast("هيتعلّم الحد من جديد"); renderHome(); });
     on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
     on("voices", "onclick", (e) => {
-      const v = e.target.dataset.v; if (!v) return;
+      const btn = e.target.closest(".chip"); if (!btn) return;
+      const v = btn.dataset.v;
       localStorage.setItem("voice", v);
       $("#voices").querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+      playSample(v, btn);
     });
     on("copy", "onclick", () => {
       saveConn();

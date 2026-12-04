@@ -162,4 +162,68 @@
     }
   }
   window.GeminiLive = GeminiLive;
+
+  /**
+   * Voice sample: returns base64 PCM16 @24kHz of `text` spoken by `voice`.
+   * Tries the TTS REST models first, then a short text-only Live session (no microphone).
+   */
+  async function voiceSample({ key, voice, text, ttsModels, liveModels }) {
+    let lastErr = "";
+    for (const m of ttsModels || []) {
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: "قول بالعامية المصرية وبنبرة دافية وطبيعية: " + text }] }],
+            generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } })
+        });
+        const j = await r.json();
+        const d = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts &&
+          j.candidates[0].content.parts.find((p) => p.inlineData);
+        if (d) return d.inlineData.data;
+        lastErr = (j.error && j.error.message) || "no audio";
+        if (j.error && /quota|exhaust/i.test(j.error.message || "")) { const e = new Error(lastErr); e.quota = true; throw e; }
+      } catch (e) { if (e.quota) throw e; lastErr = e.message || String(e); }
+    }
+    for (const m of liveModels || []) {
+      const pcm = await new Promise((resolve) => {
+        const chunks = [];
+        let ws;
+        try { ws = new WebSocket(WS + encodeURIComponent(key)); } catch (e) { return resolve(null); }
+        const t = setTimeout(() => { try { ws.close(); } catch (e) {} resolve(chunks.length ? chunks : null); }, 15000);
+        ws.onopen = () => ws.send(JSON.stringify({ setup: { model: "models/" + m,
+          generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+          systemInstruction: { parts: [{ text: "إنت بتقرا نص بصوت عالي بالعامية المصرية بنبرة دافية. اقرا النص اللي هيتبعتلك بالظبط من غير أي زيادة." }] } } }));
+        ws.onmessage = async (ev) => {
+          const txt = typeof ev.data === "string" ? ev.data : await ev.data.text();
+          let msg; try { msg = JSON.parse(txt); } catch (e) { return; }
+          if (msg.setupComplete) { ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete: true } })); return; }
+          const sc = msg.serverContent;
+          if (sc && sc.modelTurn) for (const p of sc.modelTurn.parts || []) if (p.inlineData) chunks.push(p.inlineData.data);
+          if (sc && sc.turnComplete) { clearTimeout(t); ws.close(); resolve(chunks); }
+        };
+        ws.onclose = (e) => { lastErr = e.reason || lastErr; clearTimeout(t); resolve(chunks.length ? chunks : null); };
+      });
+      if (pcm && pcm.length) {
+        // join base64 chunks into one PCM buffer
+        const parts = pcm.map(unb64), len = parts.reduce((a, b) => a + b.byteLength, 0), out = new Uint8Array(len);
+        let o = 0; for (const p of parts) { out.set(new Uint8Array(p), o); o += p.byteLength; }
+        return b64(out.buffer);
+      }
+    }
+    throw new Error(lastErr || "مفيش صوت");
+  }
+
+  let sampleCtx = null, sampleSrc = null;
+  function playPcm24(base64, onEnd) {
+    if (sampleSrc) { try { sampleSrc.stop(); } catch (e) {} }
+    sampleCtx = sampleCtx || new AudioContext({ sampleRate: 24000 });
+    const pcm = new Int16Array(unb64(base64)), f = new Float32Array(pcm.length);
+    for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
+    const buf = sampleCtx.createBuffer(1, f.length, 24000); buf.copyToChannel(f, 0);
+    const s = sampleCtx.createBufferSource(); s.buffer = buf; s.connect(sampleCtx.destination);
+    s.onended = () => { if (sampleSrc === s) sampleSrc = null; onEnd && onEnd(); };
+    sampleCtx.resume(); s.start(); sampleSrc = s;
+  }
+  function stopSample() { if (sampleSrc) { try { sampleSrc.stop(); } catch (e) {} sampleSrc = null; } }
+  window.VoiceSample = { get: voiceSample, play: playPcm24, stop: stopSample };
 })();
