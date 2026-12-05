@@ -1,5 +1,5 @@
 {
- "versionCode": 18,
+ "versionCode": 19,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "لو سبت المكالمة وفتحت برنامج تاني ورجعت، بترجع لشاشة المكالمة نفسها، وفيه إشعار «مكالمة شغالة» يرجّعك ليها"
+ "notes": "لما مكالمة «كلّم Claude» تخلص بترجع لشاشة الموبايل مش لواجهة البرنامج"
 }

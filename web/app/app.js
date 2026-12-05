@@ -977,7 +977,7 @@
       closeSegment();
       native.stopSpeaking(); native.stopListening();
       sub.textContent = "انتهت المكالمة";
-      if (isDial) setTimeout(() => { native.setSpeaker(false); location.hash = "home"; }, 700);
+      if (isDial) setTimeout(() => { native.setSpeaker(false); location.hash = "home"; if (window.Native && window.Native.leaveApp) window.Native.leaveApp(); }, 700);   // like a real call: back to the phone's screen
       else setTimeout(() => native.endCall(remove), 700);
     }
 

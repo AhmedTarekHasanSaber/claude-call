@@ -126,6 +126,8 @@ public class JsBridge {
             if (a instanceof CallActivity) a.finishAndRemoveTask(); else a.finish();
         });
     }
+    /** After a call you made from the app: back to the phone's own screen (or the app you came from). */
+    @JavascriptInterface public void leaveApp() { post(() -> a.moveTaskToBack(true)); }
     @JavascriptInterface public void vibrate(int ms) {
         Vibrator v = a.getSystemService(Vibrator.class);
         if (v != null) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
