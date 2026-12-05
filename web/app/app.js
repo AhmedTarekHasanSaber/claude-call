@@ -321,10 +321,40 @@
       const r = await fetch(`${st.server}/${st.channel}-${suffix}`, { method: "POST", body: JSON.stringify(obj) });
       if (!r.ok) throw new Error("HTTP " + r.status);
     },
-    command(text) { return this.publish("cmd", { id: "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), command: text }, "command"); },
+    // a command is kept in the outbox until ntfy took it: no request is lost to a bad connection or a closed call
+    command(text) {
+      const item = { id: "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), command: text, at: Date.now() };
+      Outbox.put(item);
+      return this.publish("cmd", { id: item.id, command: text }, "command").then(() => Outbox.drop(item.id));
+    },
     answer(id, answer, decision, via) { return this.publish("a", { id, answer, decision: decision || "", via }, "answer"); }
   };
   window.__Home = Home;
+  const Outbox = {
+    all() { try { return JSON.parse(localStorage.getItem("outbox") || "[]"); } catch (e) { return []; } },
+    save(a) { localStorage.setItem("outbox", JSON.stringify(a)); },
+    put(it) { this.save(this.all().concat(it)); },
+    drop(id) { this.save(this.all().filter((x) => x.id !== id)); },
+    busy: false,
+    async flush() {
+      if (this.busy || !window.Native) return;
+      this.busy = true;
+      try {
+        for (const it of this.all()) {
+          if (Date.now() - it.at > 3600_000) {   // an hour old: too late to do it now, say so in the log
+            this.drop(it.id);
+            History.add({ ts: Date.now(), id: it.id, topic: "dial", title: "البيت", question: it.command, answer: "ماتبعتش: النت كان واقع ساعة", blocked: "" });
+            continue;
+          }
+          try { await Home.publish("cmd", { id: it.id, command: it.command }, "command"); this.drop(it.id); toast("✓ أمر متأخر وصل للبيت: " + it.command.slice(0, 40)); }
+          catch (e) { break; }
+        }
+      } finally { this.busy = false; }
+    }
+  };
+  setTimeout(() => Outbox.flush(), 3000);
+  setInterval(() => Outbox.flush(), 20000);
+  addEventListener("online", () => Outbox.flush());
 
   function timeAgo(ts) {
     const d = new Date(ts), now = new Date();
@@ -982,7 +1012,9 @@
     }
 
     function submit(answer, decision, via) {
-      if (answered) return;
+      if (answered && !isDial) return;   // a call to the house can carry several requests: each one is sent
+      if (isDial && !String(answer || "").trim()) return;
+      const more = isDial && answered;
       answered = true;
       if (!decision && q.decisions) { const i = (q.options || []).indexOf(answer); if (i >= 0) decision = q.decisions[i]; }
       finalAnswer = answer; finalDecision = decision || classify(answer);
@@ -991,10 +1023,11 @@
       record();
       native.vibrate(40);
       if (!isDial) toast("✓ اتبعت: " + answer);
+      if (more) return;   // the call is already winding down from the first request
       if (state === "ringing") { finish(true); return; }
       if (live && via !== "voice") live.say(`(المستخدم رد بالكتابة/الاختيار: «${answer}». اتسجل خلاص. قول جملة وداع قصيرة جدًا.)`);
       if (!live && via !== "voice") { native.speak(isDial ? "تمام، بعته. هكلمك لما يخلص." : "تمام، وصلت. مع السلامة."); onN("tts-done", () => finish(true)); }
-      endH = setTimeout(() => finish(true), 9000);
+      if (!(isDial && live)) endH = setTimeout(() => finish(true), 9000);   // on a live call to the house you may ask for more
     }
 
     async function accept() {
@@ -1044,7 +1077,7 @@
           onTool: (fc) => {
             if (fc.name === "send_command") {
               submit((fc.args || {}).command || "", "instructions", "voice");
-              return "الأمر اتبعت للبيت. قول له في جملة قصيرة إنك بعته وهتكلمه لما يخلص، وبعدين خلاص.";
+              return "الأمر اتبعت للبيت. قول له في جملة قصيرة إنك بعته، واسأله لو عايز حاجة تانية. لو قال لأ نادِ end_call.";
             }
             if (fc.name === "submit_answer") {
               const a2 = fc.args || {};
@@ -1059,7 +1092,10 @@
             if (fc.name === "end_call") { setTimeout(hangup, 1500); return "ok"; }
             return "unknown";
           },
-          onTurnDone: () => { if (answered && spokeAfter) setTimeout(() => finish(true), 400); },
+          onTurnDone: () => {
+            if (isDial) { if (answered) { clearTimeout(endH); endH = setTimeout(() => finish(true), 25000); } return; }   // hang up after 25 s of quiet
+            if (answered && spokeAfter) setTimeout(() => finish(true), 400);
+          },
           onError: async (info) => {
             if (state === "ringing") { if (pre) { pre.live.stop(); pre = null; } return; }  // pre-opened session dropped before answer
             logGeminiError(Object.assign({ where: "mid-call", seconds: liveStart ? Math.round((Date.now() - liveStart) / 1000) : 0 }, info));
@@ -1195,8 +1231,11 @@ ${EGY}
 1. رد بجملة قصيرة تسأله فيها عايز إيه، وكل مرة بشكل مختلف.
 2. اسمع طلبه. لو مش واضح، اسأل سؤال توضيح واحد بس.
 3. أول ما الطلب يبقى واضح، نادِ send_command وحط فيه الطلب بالتفصيل. ماتحاولش تنفذه إنت وماتألفش نتايج.
-4. بعدها قول «تمام، بعته. هكلمك لما يخلص» واسكت.
-لو قال إنه مش عايز حاجة، نادِ end_call.${vibe()}`;
+   لو طلب أكتر من حاجة، نادِ send_command مرة لكل طلب لوحده، ومتنساش ولا طلب.
+   أسماء الملفات والفولدرات والأجهزة اكتبها زي ما قالها بالظبط، ولو مش متأكد من اسم اسأله يتهجاه.
+4. بعد كل طلب قول «تمام، بعته» واسأله لو عايز حاجة تانية.
+5. لو قال لأ أو خلاص أو مع السلامة، ودّعه بكلمة ونادِ end_call.
+ماتقولش أبداً إنك بعت حاجة من غير ما تنادي send_command.${vibe()}`;
   }
   function reportPrompt(q) {
     const who = /^h-/.test(q.id || "") ? "مساعد البيت" : (q.title || "البرنامج");
