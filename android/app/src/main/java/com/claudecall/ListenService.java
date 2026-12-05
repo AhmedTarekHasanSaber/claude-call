@@ -24,6 +24,9 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 public class ListenService extends Service {
     public static final String CH_SERVICE = "service";
     public static final String CH_CALL = "calls_v1";
+    public static final String CH_QUIET = "calls_quiet_v1";   // the call screen opens by itself: no pop-up bar
+    private static android.media.Ringtone tone;
+    private static final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     public static final int NOTIF_SERVICE = 1;
     public static final int NOTIF_CALL = 2;
     /** Questions waiting to be answered, oldest first. */
@@ -54,6 +57,35 @@ public class ListenService extends Service {
         call.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         call.setBypassDnd(true);
         nm.createNotificationChannel(call);
+        NotificationChannel quiet = new NotificationChannel(CH_QUIET, "مكالمة شغالة", NotificationManager.IMPORTANCE_LOW);
+        quiet.setSound(null, null);
+        quiet.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(quiet);
+    }
+
+    /** "Display over other apps" lets us open the full call screen ourselves, like the real dialer. */
+    static boolean canPopUp(Context c) { return android.provider.Settings.canDrawOverlays(c); }
+
+    private static void startTone(Context c) {
+        stopTone();
+        try {
+            tone = RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE));
+            tone.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            if (Build.VERSION.SDK_INT >= 28) tone.setLooping(true);
+            tone.play();
+        } catch (Exception ignored) { }
+        try {
+            android.os.Vibrator v = c.getSystemService(android.os.Vibrator.class);
+            if (v != null) v.vibrate(android.os.VibrationEffect.createWaveform(new long[]{0, 1000, 800}, 0));
+        } catch (Exception ignored) { }
+        Context app = c.getApplicationContext();
+        main.removeCallbacksAndMessages(null);
+        main.postDelayed(() -> cancelRing(app), 60000);
+    }
+    private static void stopTone() {
+        try { if (tone != null) tone.stop(); } catch (Exception ignored) { }
+        tone = null;
     }
 
     @Override public void onCreate() {
@@ -165,7 +197,8 @@ public class ListenService extends Service {
         Intent ans = new Intent(c, CallActivity.class).putExtra("autoAnswer", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent ansPi = PendingIntent.getActivity(c, 2, ans, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
-        Notification n = new Notification.Builder(c, CH_CALL)
+        boolean popUp = canPopUp(c);
+        Notification n = new Notification.Builder(c, popUp ? CH_QUIET : CH_CALL)
                 .setSmallIcon(android.R.drawable.sym_action_call)
                 .setContentTitle("📞 " + q.title + " بيتصل بيك")
                 .setContentText(("report".equals(q.topic) ? "تقرير: " : "alert".equals(q.topic) ? "عطل: " : "info".equals(q.topic) ? "تنبيه: " : "قرار: ") + (q.text == null ? "" : q.text))
@@ -179,6 +212,12 @@ public class ListenService extends Service {
                 .setTimeoutAfter(60000)
                 .build();
         n.flags |= Notification.FLAG_INSISTENT;
+        if (popUp) {   // ring ourselves and open the whole call screen, no bar at the top
+            startTone(c);
+            try { c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n); } catch (Exception ignored) { }
+            try { c.startActivity(full); } catch (Exception ignored) { }
+            return;
+        }
         try { c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n); }
         catch (Exception e) { // no notification permission: open the call screen directly
             try { c.startActivity(full); } catch (Exception ignored) { }
@@ -186,6 +225,9 @@ public class ListenService extends Service {
     }
 
     public static void cancelRing(Context c) {
+        stopTone();
+        main.removeCallbacksAndMessages(null);
+        try { android.os.Vibrator v = c.getSystemService(android.os.Vibrator.class); if (v != null) v.cancel(); } catch (Exception ignored) { }
         c.getSystemService(NotificationManager.class).cancel(NOTIF_CALL);
     }
 }

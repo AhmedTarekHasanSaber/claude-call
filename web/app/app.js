@@ -562,6 +562,8 @@
           <div class="ri"><b>تشغيل في الخلفية</b><small class="${s.batteryOk ? "ok" : "warn"}">${s.batteryOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
         <button class="row" id="fs"><div class="ic" style="background:#ef4b6b">${I.screen}</div>
           <div class="ri"><b>الرن على الشاشة المقفولة</b><small class="${s.fullScreenOk ? "ok" : "warn"}">${s.fullScreenOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
+        ${s.popUpOk === undefined ? "" : `<button class="row" id="pop"><div class="ic" style="background:#3e91ff">${I.screen}</div>
+          <div class="ri"><b>المكالمة تفتح على الشاشة كلها</b><small class="wrap ${s.popUpOk ? "ok" : "warn"}">${s.popUpOk ? "تمام: بتفتح زي المكالمة الحقيقية" : "دوس وفعّل «الظهور فوق التطبيقات»، وإلا هتجيلك شريط فوق بس"}</small></div></button>`}
       </div>
       ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
         const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -732,6 +734,7 @@
       toast("اتنسخ ✓");
     });
     on("bat", "onclick", () => native.openBattery());
+    on("pop", "onclick", () => native.openPopUp());
     on("fs", "onclick", () => native.openFullScreen());
     on("upd", "onclick", () => native.checkUpdate());
   }
