@@ -1,0 +1,96 @@
+#!/bin/sh
+# tv: control the Android TV (Haier) over adb.  Usage: tv <command> [args]
+#   on | off | status | now                 power, and what's on screen
+#   vol [up|down] [N] | vol N | mute        volume (vol 12 = set to 12)
+#   apps | open <app> | close <app>         installed apps / open by name or package / stop
+#   home | back | ok | up | down | left | right | play | pause | next | prev | key <KEYCODE>
+#   youtube <words> | url <link> | type <text>
+#   input <hdmi1|hdmi2|hdmi3|tv>            switch input (if the TV allows it)
+# The TV's address is in /data/tv_ip and its MAC in /data/tv_mac (found once from the router's leases).
+IP=$(cat /data/tv_ip 2>/dev/null); MAC=$(cat /data/tv_mac 2>/dev/null)
+[ -n "$IP" ] || { echo "no /data/tv_ip: find the TV in the router's dnsmasq.leases and write its IP there (and the MAC in /data/tv_mac)"; exit 2; }
+T="$IP:5555"
+a() { adb -s "$T" "$@"; }
+connect() {
+  for i in 1 2 3; do
+    adb connect "$T" 2>&1 | grep -q "connected to" && a get-state >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  return 1
+}
+wol() {
+  [ -n "$MAC" ] || return 1
+  python3 - "$MAC" <<'EOF'
+import socket, sys
+m = bytes.fromhex(sys.argv[1].replace(":", "").replace("-", ""))
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+for port in (9, 7):
+    for _ in range(3): s.sendto(b"\xff" * 6 + m * 16, ("255.255.255.255", port))
+EOF
+}
+awake() { a shell dumpsys power 2>/dev/null | grep -q "mWakefulness=Awake"; }
+key() { a shell input keyevent "$@"; }
+
+cmd=$1; [ $# -gt 0 ] && shift
+case "$cmd" in
+  on)
+    if ! connect; then
+      wol && echo "sent Wake-on-LAN to $MAC"
+      for i in 1 2 3 4 5 6 7 8 9 10; do sleep 3; connect && break; done
+    fi
+    connect || { echo "TV does not answer on the network (it is fully off, or Network standby is off on the TV)"; exit 1; }
+    awake || key KEYCODE_WAKEUP
+    sleep 2; awake || key KEYCODE_POWER
+    sleep 2; awake && echo "TV is on" || { echo "TV still asleep"; exit 1; } ;;
+  off) connect || { echo "TV not reachable (already off?)"; exit 0; }
+    awake && key KEYCODE_SLEEP; sleep 2; awake && key KEYCODE_POWER; sleep 1; awake && echo "still on" || echo "TV is off (sleep)" ;;
+  status) connect || { echo "off (not on the network)"; exit 0; }
+    awake && echo "on" || echo "asleep" ;;
+  now) connect || exit 1
+    a shell dumpsys window 2>/dev/null | grep -m1 -E "mCurrentFocus|mFocusedApp" ;;
+  vol)
+    connect || exit 1
+    case "$1" in
+      up|down) n=${2:-3}; i=0; U=$(echo "$1" | tr a-z A-Z); while [ $i -lt "$n" ]; do key KEYCODE_VOLUME_$U; i=$((i+1)); done ;;
+      ''|*[!0-9]*) ;;
+      *) a shell cmd media_session volume --stream 3 --set "$1" 2>/dev/null || a shell media volume --stream 3 --set "$1" ;;
+    esac
+    a shell cmd media_session volume --stream 3 --get 2>/dev/null | grep -i volume || true ;;
+  mute) connect && key KEYCODE_VOLUME_MUTE ;;
+  apps) connect && a shell pm list packages -3 | sed 's/package://' | sort ;;
+  open)
+    connect || exit 1
+    want=$(echo "$*" | tr 'A-Z' 'a-z')
+    case "$want" in
+      youtube|يوتيوب) pkg=com.google.android.youtube.tv ;;
+      netflix|نتفليكس) pkg=com.netflix.ninja ;;
+      shahid|شاهد) pkg=$(a shell pm list packages | sed 's/package://' | grep -i shahid | head -1) ;;
+      *.*) pkg=$want ;;
+      *) pkg=$(a shell pm list packages | sed 's/package://' | tr -d '\r' | grep -i "$want" | head -1) ;;
+    esac
+    [ -n "$pkg" ] || { echo "no app matching '$*' (try: tv apps)"; exit 1; }
+    awake || key KEYCODE_WAKEUP
+    a shell monkey -p "$pkg" -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1 \
+      || a shell monkey -p "$pkg" 1 >/dev/null 2>&1
+    echo "opened $pkg" ;;
+  close) connect && a shell am force-stop "$1" && echo "stopped $1" ;;
+  home) connect && key KEYCODE_HOME ;;
+  back) connect && key KEYCODE_BACK ;;
+  ok) connect && key KEYCODE_DPAD_CENTER ;;
+  up|down|left|right) connect && key KEYCODE_DPAD_$(echo "$cmd" | tr a-z A-Z) ;;
+  play|pause) connect && key KEYCODE_MEDIA_PLAY_PAUSE ;;
+  next) connect && key KEYCODE_MEDIA_NEXT ;;
+  prev) connect && key KEYCODE_MEDIA_PREVIOUS ;;
+  key) connect && key "$@" ;;
+  youtube) connect || exit 1; awake || key KEYCODE_WAKEUP
+    q=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(" ".join(sys.argv[1:])))' "$@")
+    a shell am start -a android.intent.action.VIEW -d "https://www.youtube.com/results?search_query=$q" com.google.android.youtube.tv >/dev/null && echo "youtube search: $*" ;;
+  url) connect && a shell am start -a android.intent.action.VIEW -d "$1" >/dev/null && echo "opened $1" ;;
+  type) connect && a shell input text "$(echo "$*" | sed 's/ /%s/g')" ;;
+  input) connect || exit 1
+    case "$1" in
+      hdmi1) n=1 ;; hdmi2) n=2 ;; hdmi3) n=3 ;; tv) key KEYCODE_TV; exit ;; *) key KEYCODE_TV_INPUT; exit ;;
+    esac
+    key KEYCODE_TV_INPUT_HDMI_$n ;;
+  *) sed -n '2,8p' "$0"; exit 2 ;;
+esac

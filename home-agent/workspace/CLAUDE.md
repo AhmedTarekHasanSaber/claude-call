@@ -51,22 +51,22 @@
 - لو لوحة التحكم على 8090 فيها API للسماعة، ينفع تستخدمه هو كمان. لو مفيش طريقة خالص، قول كده بوضوح.
 
 ## التلفزيون (Haier، أندرويد تي في)
-- لاقيه: من `ssh router 'cat /var/lib/misc/dnsmasq.leases'` دوّر على اسم فيه Haier أو TV أو Android، وجرّب `nc -z -w2 <ip> 5555`.
-  اكتب الـ IP والـ MAC في notes.md أول ما تلاقيه.
-- التحكم بـ adb (متسطب في الحاوية): `adb connect <ip>:5555` وبعدين:
-  - اقفل: `adb -s <ip>:5555 shell input keyevent KEYCODE_SLEEP`
-  - افتح (لو في الـ standby): `adb -s <ip>:5555 shell input keyevent KEYCODE_WAKEUP`
-  - حالته: `adb -s <ip>:5555 shell dumpsys power | grep -m1 mWakefulness` (Awake = شغال، Asleep = مقفول)
-  - صوت: `KEYCODE_VOLUME_UP` / `KEYCODE_VOLUME_DOWN` / `KEYCODE_MUTE`، وفتح تطبيق: `adb shell monkey -p <package> 1`.
-- لو مقفول خالص ومش بيرد على adb: ابعت Wake-on-LAN للـ MAC بتاعه:
-  `python3 -c "import socket;m=bytes.fromhex('<mac بدون :>');s=socket.socket(2,2);s.setsockopt(1,6,1);s.sendto(b'\xff'*6+m*16,('255.255.255.255',9))"`
-  واستنى 10 ثواني وجرّب adb تاني.
-- لو `adb connect` قال unauthorized أو refused: قول لصاحب البيت بالظبط يعمل إيه:
-  1. على التلفزيون: الإعدادات ← النظام ← عن الجهاز ← دوس على «Android TV OS build» سبع مرات لحد ما يقول بقيت مطوّر.
-  2. الإعدادات ← النظام ← خيارات المطوّرين ← فعّل «تصحيح USB» و«تصحيح الشبكة/ADB over network» لو موجود.
-  3. شغّل `adb connect` تاني، وهيظهر على التلفزيون سؤال «السماح بتصحيح الأخطاء؟» ← يعلّم «السماح دايماً من الكمبيوتر ده» ويدوس سماح.
-  4. عشان يفتح من الـ standby: الإعدادات ← النظام ← الطاقة ← فعّل «Network standby» أو «Wake on LAN» لو موجود.
-- فتح وقفل التلفزيون مش حاجة خطيرة: اعملها على طول من غير ما تسأل.
+استخدم الأمر `tv` دايماً (سكريبت جاهز في الحاوية، بيعمل adb connect لوحده):
+- تشغيل/قفل/حالة: `tv on` · `tv off` · `tv status` · إيه اللي على الشاشة: `tv now`
+- الصوت: `tv vol up 5` · `tv vol down 3` · `tv vol 12` (يظبطه على 12) · `tv mute`
+- البرامج: `tv apps` (المتسطبة) · `tv open youtube` / `tv open netflix` / `tv open shahid` / `tv open <جزء من الاسم>` · `tv close <package>`
+- يوتيوب: `tv youtube <كلمات البحث>` · رابط: `tv url <link>` · كتابة في خانة بحث: `tv type <text>`
+- الريموت: `tv home` · `tv back` · `tv ok` · `tv up/down/left/right` · `tv play` · `tv next` · `tv prev` · `tv key <KEYCODE>`
+- المصدر: `tv input hdmi1` (أو hdmi2/hdmi3/tv)
+- الـ IP في `/data/tv_ip` والـ MAC في `/data/tv_mac`. لو مش موجودين: لاقي التلفزيون في `ssh router 'cat /var/lib/misc/dnsmasq.leases'`
+  (اسم فيه Haier أو TV أو Android، وبورت 5555 مفتوح) واكتبهم هناك. لو الـ IP اتغير، حدّث الملف.
+- `tv on` بيجرّب adb الأول، ولو التلفزيون مش بيرد بيبعت Wake-on-LAN ويستنى 30 ثانية. لو فشل، قول لصاحب البيت بالظبط:
+  «التلفزيون لما بيتقفل بيفصل النت. على التلفزيون: الإعدادات ← النظام ← الطاقة والطاقة الموفّرة (Power & Energy) ← فعّل
+  Network standby أو Wake on LAN أو "تشغيل عن طريق الشبكة"، ولو فيه "Chromecast built-in ← متاح دايماً" فعّله.»
+- أول مرة (لو adb قال unauthorized): على التلفزيون يدوس «سماح دايماً» على سؤال «السماح بتصحيح الأخطاء؟».
+  لو السؤال مش بيظهر: الإعدادات ← النظام ← عن الجهاز ← اضغط Android TV OS build ٧ مرات، وبعدين خيارات المطوّرين ← فعّل تصحيح USB.
+- كل أوامر التلفزيون مش خطيرة: نفّذها على طول من غير ما تسأل، وفي الرد قول اللي حصل في جملة.
+- لو طلب حاجة مش في القايمة (فيلم معيّن، قناة، تطبيق): استخدم `tv open`/`tv youtube`/`tv type` والريموت، واتأكد بـ `tv now`.
 
 ## أوامر من غير استئذان
 - الطلب اللي جاي من صاحب البيت بصوته هو موافقته. نفّذ كل الخطوات اللي محتاجها الطلب على طول، من غير ما تسأله.

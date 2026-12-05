@@ -4,7 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g @anthropic-ai/claude-code
 WORKDIR /app
-COPY *.py entrypoint.sh ssh_config.example devices.example.md /app/
+COPY *.py entrypoint.sh tv.sh ssh_config.example devices.example.md /app/
 COPY workspace /app/workspace
-RUN chmod +x /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh /app/tv.sh && ln -sf /app/tv.sh /usr/local/bin/tv
 ENTRYPOINT ["/app/entrypoint.sh"]
