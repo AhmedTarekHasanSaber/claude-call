@@ -223,6 +223,70 @@ def watch_cameras():
             print("cameras:", e, flush=True)
         time.sleep(CAM_EVERY)
 
+# ---------- a face on a camera → its clip plays on the TV ----------
+# /data/face_events.sh (written once by Claude, it knows how Surveillance Camera stores events): each run prints the
+# file names of NEW face clips it copied into /data/clips (one per line) and remembers what it already printed.
+# The agent serves /data/clips on the LAN (port FACE_PORT) and opens the clip on the TV with `tv url`.
+FACE_SCRIPT, CLIPS = "/data/face_events.sh", "/data/clips"
+FACE_PORT = int(os.environ.get("FACE_CLIP_PORT", "8973"))
+FACE_ON_FILE = "/data/face_tv.on"   # present = feature on (the owner can turn it off by deleting it / asking)
+
+def lan_ip(toward):
+    import socket
+    s2 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try: s2.connect((toward, 80)); return s2.getsockname()[0]
+    finally: s2.close()
+
+def serve_clips():
+    import functools, http.server
+    os.makedirs(CLIPS, exist_ok=True)
+    class Q(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def list_directory(self, path): self.send_error(404); return None   # no index: only a name you were given
+    srv = http.server.ThreadingHTTPServer(("0.0.0.0", FACE_PORT), functools.partial(Q, directory=CLIPS))
+    srv.serve_forever()
+
+def face_setup():
+    result, sid = run_claude(
+        "مهمة إعداد طلبها صاحب البيت: لما كاميرا تلقط وش، الكليب بتاعه يشتغل على التلفزيون. "
+        f"اقرا {CAM_NOTES} (فيه إزاي Surveillance Camera بيحفظ أحداث الوش والكليبات). "
+        f"1) اكتب سكربت {FACE_SCRIPT} (sh، يتشغّل من الحاوية دي كل 10 ثواني): يدوّر على أحداث وش جديدة من آخر مرة "
+        f"(يحفظ حالته في /data/face_events.state)، ينسخ كليب كل حدث جديد (mp4) لـ {CLIPS}/ باسم عشوائي (ممكن بـ ssh nas 'cat ...')، "
+        "ويطبع اسم الملف بس، سطر لكل كليب. أول تشغيل مايطبعش أحداث قديمة. لازم يخلص في أقل من 8 ثواني. جرّبه. "
+        f"2) الكليبات بتتعرض على الـ LAN على http://<IP الـ NAS>:{FACE_PORT}/<اسم الملف>. جرّب إن التلفزيون يشغّلها: "
+        f"`tv url http://<ip>:{FACE_PORT}/<كليب>` (التلفزيون لازم يكون شغال). لو مفيش برنامج على التلفزيون بيشغّل الفيديو، "
+        "شوف `tv apps` ولو مفيش VLC أو مشغّل فيديو، قول لصاحب البيت ينزّل VLC من متجر التلفزيون. "
+        f"3) لو كله اشتغل، اعمل الملف {FACE_ON_FILE} (فاضي). ضيف اللي عملته في {CAM_NOTES}. في الآخر قول في جملتين اشتغل ولا ناقص إيه.",
+        mode="command")
+    cam_log("face setup: " + result[:300])
+    report(result, sid, "الكاميرات")
+
+def watch_faces():
+    """Every 10 s: new face clips → the TV (only when the TV is already on: no TV waking up at night)."""
+    threading.Thread(target=serve_clips, daemon=True).start()
+    asked, last_play = False, 0
+    while True:
+        try:
+            if os.path.exists(CAM_FILE) and not os.path.exists(FACE_SCRIPT) and not asked:
+                asked = True; face_setup()
+            if os.path.exists(FACE_SCRIPT) and os.path.exists(FACE_ON_FILE):
+                out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
+                names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
+                if names and time.time() - last_play > 45:
+                    st = subprocess.run(["/app/tv.sh", "status"], capture_output=True, text=True, timeout=40).stdout
+                    if st.strip().startswith("on"):
+                        tv_ip = open("/data/tv_ip").read().strip()
+                        url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{names[-1]}"
+                        subprocess.run(["/app/tv.sh", "url", url], capture_output=True, timeout=40)
+                        last_play = time.time(); cam_log("face clip on TV: " + names[-1])
+                # clips older than a day go away
+                for f in os.listdir(CLIPS):
+                    fp = os.path.join(CLIPS, f)
+                    if time.time() - os.path.getmtime(fp) > 86400: os.remove(fp)
+        except Exception as e:
+            print("faces:", e, flush=True)
+        time.sleep(10)
+
 def handle(prompt: str, resume: str = None):
     result, sid = run_claude(prompt, resume)
     report(result, sid or resume)
@@ -296,5 +360,6 @@ if __name__ == "__main__":
     threading.Thread(target=daily_report, daemon=True).start()
     threading.Thread(target=watch_services, daemon=True).start()
     threading.Thread(target=watch_cameras, daemon=True).start()
-    threading.Thread(target=mcp_server.serve, daemon=True).start()   # «Claude Call» connector for Claude chats
+    threading.Thread(target=mcp_server.serve, daemon=True).start()
+    threading.Thread(target=watch_faces, daemon=True).start()   # «Claude Call» connector for Claude chats
     commands()
