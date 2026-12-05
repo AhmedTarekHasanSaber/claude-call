@@ -33,7 +33,7 @@
 
   class GeminiLive {
     /** opts: {key, models[], voice, system, tools, onText(role,text), onLevel(who,v), onTool(call)->result, onTurnDone(), onError(msg), onReady()} */
-    constructor(opts) { this.o = opts; this.muted = false; this.sources = []; this.closed = false; }
+    constructor(opts) { this.o = opts; this.muted = !!opts.startMuted; this.sources = []; this.closed = false; }
 
     /** Opens the Gemini session without touching mic/speaker (can run while the phone is still ringing). */
     async connect() {

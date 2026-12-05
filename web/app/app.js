@@ -1091,6 +1091,8 @@
     async function accept() {
       if (state !== "ringing") return;
       state = "connecting";
+      // ring right away, before anything else: it rings until Claude has said hello
+      if (!rbStop) rbStop = ringback();
       native.stopRinging(); native.boostVolume(); native.setSpeaker(true);
       clearTimeout(ringH);
       inCallControls();
@@ -1105,7 +1107,6 @@
       const key = native.getGeminiKey();
       // like a real phone: it rings until the other side actually speaks (not just until the line is open:
       // the first words take a few more seconds)
-      rbStop = ringback();
       if (key && await startLive(key, false)) { clearTimeout(rbCap); rbCap = setTimeout(stopRingback, 25000); return; }
       stopRingback();
       if (state !== "ended") fallbackAsk(false);
@@ -1145,6 +1146,7 @@
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
     let pre = null, aiSinceUser = "";
     const sentCmds = [];
+    let greeted = false;
     const BYE = /سلام|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله/i;
     function makeLive(key, resume) {
       let sys = isDial ? dialPrompt() : isReport ? reportPrompt(q) : systemPrompt(q);
@@ -1155,7 +1157,11 @@
           key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
           system: sys, tools: isDial ? DIAL_TOOLS : TOOLS,
           kick: resume ? "(الخط رجع دلوقتي. كمّل من آخر حاجة اتقالت.)" : undefined,
-          onReady: () => { state = "live"; liveStart = Date.now(); if (resume) toast("الاتصال رجع ✓"); },
+          startMuted: !resume,   // the mic is ignored until Claude has finished saying hello
+          onReady: () => { state = "live"; liveStart = Date.now();
+            if (!resume) { const l = live; setTimeout(() => { if (!greeted && l === live && !muted) { greeted = true; l.setMuted(false); } }, 15000); }   // never stay deaf if the hello never comes
+            if (resume) toast("الاتصال رجع ✓");
+          },
           onText: (role, t) => {
             if (role === "ai") { stopRingback(); aiSinceUser += t; if (answered) spokeAfter = true; } else aiSinceUser = "";
             addText(role, t);
@@ -1183,6 +1189,7 @@
             return "unknown";
           },
           onTurnDone: () => {
+            if (live && !greeted) { greeted = true; const l = live; setTimeout(() => { if (!muted) l.setMuted(false); }, l.remainingMs + 150); }
             if (isDial) { if (answered) { clearTimeout(endH); endH = setTimeout(() => finish(true), 25000); } return; }   // hang up after 25 s of quiet
             if (answered && spokeAfter) setTimeout(() => finish(true), 400);
           },
