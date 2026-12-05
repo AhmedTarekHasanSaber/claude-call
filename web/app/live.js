@@ -66,12 +66,18 @@
       this.outGain.connect(this.analyser); this.analyser.connect(this.outCtx.destination);
       this.nextTime = 0;
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: {
-        echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+        echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, voiceIsolation: true } });
       const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
       await this.inCtx.audioWorklet.addModule(url);
       const src = this.inCtx.createMediaStreamSource(this.stream);
       this.node = new AudioWorkletNode(this.inCtx, "mic");
-      src.connect(this.node);
+      // clean + lift the voice before Gemini hears it: cut rumble, even out loud/quiet, then boost.
+      // Quiet or far-away speech (phone on the table, speaker on) was the main reason it missed words.
+      const hp = this.inCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 90;
+      const comp = this.inCtx.createDynamicsCompressor();
+      comp.threshold.value = -42; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
+      const lift = this.inCtx.createGain(); lift.gain.value = +(localStorage.getItem("micBoost") || 2.2);
+      src.connect(hp); hp.connect(comp); comp.connect(lift); lift.connect(this.node);
       this.node.port.onmessage = (e) => {
         if (e.data.rms !== undefined) {
           this.micMax = Math.max(this.micMax || 0, e.data.rms);
@@ -99,7 +105,7 @@
           inputAudioTranscription: {}, outputAudioTranscription: {},
           realtimeInputConfig: { automaticActivityDetection: {
             startOfSpeechSensitivity: "START_SENSITIVITY_HIGH", endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
-            prefixPaddingMs: 120, silenceDurationMs: 800 } }
+            prefixPaddingMs: 300, silenceDurationMs: 1100 } }
         } }));
         ws.onmessage = async (ev) => {
           const txt = typeof ev.data === "string" ? ev.data : await ev.data.text();
