@@ -52,7 +52,12 @@ def program(part):
     while words and ("=" in words[0].split("/")[0] or words[0] in ("sudo", "env", "time", "nohup")):
         words = words[1:]
     if words and words[0] == "ssh":   # ssh host 'cmd': remember the host + the remote program
-        rest = [w for w in words[1:] if not w.startswith("-")]
+        rest, skip = [], False
+        for w in words[1:]:   # drop ssh options, and the value of the ones that take one (-o X, -i X, -p X ...)
+            if skip: skip = False; continue
+            if w.startswith("-"):
+                skip = len(w) == 2 and w[1] in "bcDEeFIiJLlmOopQRSWw"; continue
+            rest.append(w)
         if len(rest) >= 2:
             remote = " ".join(rest[1:]).strip("'\"")
             if re.search(r"[;&|`$<>]", remote):   # several remote commands: only this exact one, never "ssh host <first>"

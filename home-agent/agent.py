@@ -54,12 +54,17 @@ alerts = {}  # alert id -> (service name, container)
 
 def daily_report():
     """Every day at DAILY_AT: read the watchdog's daily report and call you with a short summary."""
-    last = None
+    # remembered in /data so a container restart (rebuild) doesn't call you with the same report again
+    mark = "/data/daily_report.last"
+    try: last = open(mark).read().strip()
+    except OSError: last = None
     while True:
         now = time.localtime()
         today = time.strftime("%Y-%m-%d", now)
         if time.strftime("%H:%M", now) >= DAILY_AT and last != today:
             last = today
+            try: open(mark, "w").write(today)
+            except OSError as e: print("daily mark:", e, flush=True)
             result, sid = run_claude(
                 f"هات تقرير الـ NAS اليومي من {DASH}/api/report/nas-daily وحالة الخدمات من {DASH}/api/status، "
                 "ومساحة الهاردات. قولّي الخلاصة: كله تمام ولا فيه حاجة محتاجة انتباه. لو فيه مشكلة قول هي إيه وتقترح إيه.",
