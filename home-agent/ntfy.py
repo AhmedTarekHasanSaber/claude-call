@@ -38,9 +38,9 @@ def stream(suffix: str, since: str = "1m"):
             print("stream", suffix, "reconnecting:", e, flush=True)
             time.sleep(5)
 
-def wait_answer(qid: str, timeout: int):
+def wait_answer(qid: str, timeout: int, since=None):
     """Polls <channel>-a for the answer with this id. Returns the dict or None."""
-    since = int(time.time()) - 2
+    since = since or int(time.time()) - 2
     end = time.time() + timeout
     while time.time() < end:
         try:

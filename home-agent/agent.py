@@ -8,7 +8,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
 import json, os, re, subprocess, threading, time, urllib.request, uuid
-import ntfy, signing
+import ntfy, signing, mcp_server
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
 TITLE = "الـ NAS"
@@ -296,4 +296,5 @@ if __name__ == "__main__":
     threading.Thread(target=daily_report, daemon=True).start()
     threading.Thread(target=watch_services, daemon=True).start()
     threading.Thread(target=watch_cameras, daemon=True).start()
+    threading.Thread(target=mcp_server.serve, daemon=True).start()   # «Claude Call» connector for Claude chats
     commands()

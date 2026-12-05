@@ -1,0 +1,116 @@
+"""«Claude Call» as an MCP connector: lets any Claude chat (claude.ai, the apps, Cowork) ring the owner's phone.
+
+Streamable HTTP, JSON responses only, stdlib only. Listens on 127.0.0.1 (MCP_PORT, default 8972) at
+/mcp/<token>; the token comes from the home secret, so only someone with the full URL can ring the phone.
+Expose it like the Yasmina connector (e.g. tailscale funnel) and add the URL in claude.ai → Connectors.
+The full URL is written to /data/mcp_url.txt (the NAS only).
+"""
+import hashlib, hmac, json, os, threading, time, uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ntfy
+
+PORT = int(os.environ.get("MCP_PORT", "8972"))
+TOKEN = hmac.new(os.environ.get("CLAUDE_CALL_HOME_SECRET", "").encode(), b"mcp-connector", hashlib.sha256).hexdigest()[:32]
+PATH = "/mcp/" + TOKEN
+WAIT = int(os.environ.get("MCP_WAIT_SECONDS", "100"))   # a tool call can't hang forever: after this, use get_answer
+
+TOOLS = [
+    {"name": "call_phone",
+     "description": "Ring Tarek's phone (his Claude Call app) and talk to him: he hears it as a voice call in Egyptian Arabic "
+                    "and can answer by voice or by tapping an option. Use it for every question, decision, approval or "
+                    "important result: it is his rule that every Claude conversation reaches him on the phone. "
+                    "Write `message` as short spoken Egyptian Arabic (no markdown, links or emoji). "
+                    "kind=decision waits for his answer (up to ~100 s; if he hasn't answered yet, call get_answer later); "
+                    "kind=report only tells him and returns at once.",
+     "inputSchema": {"type": "object", "properties": {
+         "message": {"type": "string", "description": "What to tell or ask him, short, Egyptian Arabic."},
+         "options": {"type": "array", "items": {"type": "string"}, "description": "Optional answer choices (2-4), Egyptian Arabic."},
+         "kind": {"type": "string", "enum": ["decision", "report"], "description": "decision = needs his answer, report = just tell him."},
+         "title": {"type": "string", "description": "Who is calling, shown on his screen, e.g. the chat's topic («الـ CV»)."}},
+         "required": ["message"]}},
+    {"name": "get_answer",
+     "description": "Get Tarek's answer to an earlier call_phone decision by its call id (waits up to ~100 s).",
+     "inputSchema": {"type": "object", "properties": {"call_id": {"type": "string"}}, "required": ["call_id"]}},
+]
+
+def _text(s, error=False):
+    return {"content": [{"type": "text", "text": s}], "isError": error}
+
+def _answer_text(a):
+    ans = a.get("answer", "")
+    if ans == "__declined__": return "رفض المكالمة (مشغول دلوقتي). جرّب تاني بعدين أو كمّل من غير رده لو ينفع."
+    if ans == "__blocked__": return "التليفون مانع المكالمات من البرنامج ده دلوقتي (وضع الطيران أو قاعدة). ماتتصلش تاني دلوقتي."
+    return f"رده: «{ans}»" + (f" (decision: {a.get('decision')})" if a.get("decision") else "")
+
+def call(args):
+    msg = str(args.get("message", "")).strip()
+    if not msg: return _text("message is empty", True)
+    kind = args.get("kind") or ("decision" if args.get("options") else "report")
+    title = str(args.get("title") or "Claude").strip()[:60]
+    qid = "mcp-" + uuid.uuid4().hex[:16]
+    q = {"id": qid, "title": title, "caller": title, "source": "claude-chat:" + title.lower(), "app": "claude",
+         "question": msg[:1500], "options": [str(o) for o in (args.get("options") or [])][:4],
+         "topic": "decision" if kind == "decision" else "report", "kind": "ask" if kind == "decision" and not args.get("options") else ""}
+    if kind != "decision": q["kind"] = "report"
+    if not ntfy.publish("q", q): return _text("مقدرتش أوصل لسيرفر المكالمات. جرّب تاني بعد شوية.", True)
+    if kind != "decision": return _text(f"اتصلت بيه وبلّغته. (call_id {qid})")
+    a = ntfy.wait_answer(qid, WAIT)
+    if not a: return _text(f"لسه مارّدش. نادِ get_answer بـ call_id «{qid}» بعد شوية، وماترنّش تاني على نفس السؤال.")
+    return _text(_answer_text(a))
+
+def get_answer(args):
+    qid = str(args.get("call_id", ""))
+    if not qid.startswith("mcp-"): return _text("call_id غلط", True)
+    a = ntfy.wait_answer(qid, WAIT, since="2h")   # the answer may have come while nobody was asking
+    return _text(_answer_text(a) if a else "لسه مارّدش.")
+
+def rpc(req):
+    m, rid = req.get("method"), req.get("id")
+    if rid is None: return None   # notification
+    if m == "initialize":
+        res = {"protocolVersion": (req.get("params") or {}).get("protocolVersion", "2025-06-18"),
+               "capabilities": {"tools": {}}, "serverInfo": {"name": "claude-call", "version": "1.0"},
+               "instructions": "Use call_phone to reach Tarek on his phone for any question, decision or important result."}
+    elif m == "ping": res = {}
+    elif m == "tools/list": res = {"tools": TOOLS}
+    elif m == "tools/call":
+        p = req.get("params") or {}
+        f = {"call_phone": call, "get_answer": get_answer}.get(p.get("name"))
+        if not f: return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": "unknown tool"}}
+        try: res = f(p.get("arguments") or {})
+        except Exception as e: res = _text(f"error: {e}", True)
+    else:
+        return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found"}}
+    return {"jsonrpc": "2.0", "id": rid, "result": res}
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, code, body=None):
+        data = json.dumps(body, ensure_ascii=False).encode() if body is not None else b""
+        self.send_response(code)
+        if body is not None: self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+    def _ok(self):   # behind «tailscale funnel --set-path /claude-call» the prefix may or may not be stripped
+        p = self.path.split("?")[0].rstrip("/")
+        return p == PATH or p == "/claude-call" + PATH
+    def do_GET(self): self._send(405 if self._ok() else 404)
+    def do_DELETE(self): self._send(405 if self._ok() else 404)
+    def do_POST(self):
+        if not self._ok(): return self._send(404)
+        try: req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        except ValueError: return self._send(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
+        if isinstance(req, list):
+            out = [r for r in (rpc(x) for x in req) if r]
+            return self._send(200, out) if out else self._send(202)
+        r = rpc(req)
+        return self._send(200, r) if r else self._send(202)
+
+def serve():
+    if not os.environ.get("CLAUDE_CALL_HOME_SECRET"): return
+    try:
+        with open("/data/mcp_url.txt", "w") as f:
+            f.write(f"local: http://127.0.0.1:{PORT}{PATH}\npath for the public URL: {PATH}\n")
+    except OSError: pass
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    print("mcp connector on 127.0.0.1:%d" % PORT, flush=True)
+    srv.serve_forever()
