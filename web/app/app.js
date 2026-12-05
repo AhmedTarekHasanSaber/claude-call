@@ -1051,16 +1051,17 @@
     const waitSkip = new Set();
     function showWaiting() {
       const old = $("#waitcard"); if (old) old.remove();
-      if (isDial || state === "ended" || !(window.Native && window.Native.getWaiting)) return;
+      if (state === "ended" || !(window.Native && window.Native.getWaiting)) return;
       let list = []; try { list = JSON.parse(window.Native.getWaiting() || "[]").filter((w) => !waitSkip.has(w.id)); } catch (e) {}
       if (!list.length) return;
       const w = list[0];
       const wt = (w.title || "Claude").replace(/\s*\(.*\)\s*/, "");
-      const wo = (w.options && w.options.length) ? w.options : w.kind === "ask" ? [] : ["أيوه", "لأ"];
+      const wReport = (w.topic === "report" || w.topic === "info") && !(w.options || []).length;
+      const wo = (w.options && w.options.length) ? w.options : (w.kind === "ask" || wReport) ? [] : ["أيوه", "لأ"];
       const wd = (w.options && w.options.length) ? (w.decisions || []) : ["approve", "deny"];
       const card = document.createElement("div");
       card.className = "waitcard"; card.id = "waitcard";
-      card.innerHTML = `<div class="wt">${I.phone}<b dir="auto">${esc(wt)}</b> بيتصل كمان${list.length > 1 ? ` <span class="more">+${list.length - 1}</span>` : ""}</div>
+      card.innerHTML = `<div class="wt">${I.phone}<b dir="auto">${esc(wt)}</b> ${wReport ? "عايز يبلغك بحاجة" : "بيتصل كمان"}${list.length > 1 ? ` <span class="more">+${list.length - 1}</span>` : ""}</div>
         <div class="wq" dir="auto">${esc(shortReason(w.question))}</div>
         <div class="wo">${wo.map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join("")}<button data-msg="1">${I.msg} رسالة</button></div>
         <div class="wa"><button class="later" data-later="1">بعدين</button><button class="take" data-take="1">${I.phone} ردّ عليه</button></div>`;
@@ -1087,10 +1088,11 @@
     // like «hold & answer»: a call not answered yet comes back after; one already answered just ends
     function takeWaiting(w) {
       if (!window.Native.switchTo) return;
-      const keep = !answered;
+      const keep = !answered && !isDial;   // a call you made isn't queued: it just ends
       if (keep) answered = true;   // not declined: it is only on hold
       if (live && keep) live.say("(صاحب التليفون جاتله مكالمة تانية وهيرد عليها. هيرجعلك بعدها.)");
-      finish(true, () => window.Native.switchTo(w.id, keep));
+      if (isDial && window.Native.setDialing) window.Native.setDialing(false);
+      finish(true, () => { if (isDial) location.hash = "home"; window.Native.switchTo(w.id, keep); });
     }
     window.__onWaiting = showWaiting;
 
@@ -1166,8 +1168,10 @@
       closeSegment();
       native.stopSpeaking(); native.stopListening();
       sub.textContent = "انتهت المكالمة";
-      if (isDial) setTimeout(() => { native.setSpeaker(false); location.hash = "home"; if (window.Native && window.Native.leaveApp) window.Native.leaveApp(); }, 700);   // like a real call: back to the phone's screen
-      else setTimeout(() => after ? after() : native.endCall(remove), 700);
+      if (isDial && window.Native && window.Native.setDialing && !after) window.Native.setDialing(false);   // a call left waiting rings now
+      if (after) setTimeout(after, 500);
+      else if (isDial) setTimeout(() => { native.setSpeaker(false); location.hash = "home"; if (window.Native && window.Native.leaveApp) window.Native.leaveApp(); }, 700);   // like a real call: back to the phone's screen
+      else setTimeout(() => native.endCall(remove), 700);
     }
 
     function submit(answer, decision, via) {
@@ -1192,6 +1196,7 @@
     async function accept() {
       if (state !== "ringing") return;
       state = "connecting";
+      if (isDial && window.Native && window.Native.setDialing) window.Native.setDialing(true);
       // ring right away, before anything else: it rings until Claude has said hello
       if (!rbStop) rbStop = ringback();
       native.stopRinging(); native.boostVolume(); native.setSpeaker(true);

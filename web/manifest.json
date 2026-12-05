@@ -1,5 +1,5 @@
 {
-  "version": 49,
+  "version": 50,
   "files": [
     "app/app.js",
     "app/config.json",

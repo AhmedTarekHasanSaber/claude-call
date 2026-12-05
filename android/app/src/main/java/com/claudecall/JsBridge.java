@@ -130,14 +130,14 @@ public class JsBridge {
     /** The calls waiting behind the one on screen, oldest first. */
     @JavascriptInterface public String getWaiting() {
         org.json.JSONArray arr = new org.json.JSONArray();
-        Question head = ListenService.queue.peek();
+        Question head = a instanceof CallActivity ? ListenService.queue.peek() : null;   // a call you made isn't in the queue
         for (Question x : ListenService.queue) if (x != head) arr.put(x.toJson());
         return arr.toString();
     }
     /** Answer a waiting call from the card on the call screen, without leaving the call you're on. */
     @JavascriptInterface public void answerWaiting(String id, String answer, String decision, String via) {
         Net.sendAnswer(a, id, answer, decision, via);
-        Question head = ListenService.queue.peek();
+        Question head = a instanceof CallActivity ? ListenService.queue.peek() : null;
         ListenService.queue.removeIf(x -> x != head && x.id.equals(id));
     }
     /** Take the waiting call now. keepCurrent: the call on screen wasn't answered yet, so it rings again after. */
@@ -145,8 +145,9 @@ public class JsBridge {
         post(() -> {
             Question target = null;
             for (Question x : ListenService.queue) if (x.id.equals(id)) target = x;
-            if (target == null) { endCall(true); return; }
-            Question head = ListenService.queue.peek();
+            if (target == null) { if (a instanceof CallActivity) endCall(true); return; }
+            boolean inCall = a instanceof CallActivity;
+            Question head = inCall ? ListenService.queue.peek() : null;
             ListenService.queue.remove(target);
             if (head != null && head != target) {
                 ListenService.queue.remove(head);
@@ -157,9 +158,19 @@ public class JsBridge {
             setSpeaker(false);
             ListenService.lastRingAt = System.currentTimeMillis();   // the closing screen must not end the new call
             Context app = a.getApplicationContext();
-            if (a instanceof CallActivity) a.finishAndRemoveTask(); else a.finish();
+            if (ListenService.dialPage == a) ListenService.dialPage = null;
+            if (inCall) a.finishAndRemoveTask();   // a call you made lives in the app's own page: leave it, just open the new call
             ui.postDelayed(safe(() -> app.startActivity(new Intent(app, CallActivity.class).putExtra("autoAnswer", true)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))), 400);
+        });
+    }
+    /** The page is on a call you made: new calls show on it as «waiting». Off: any call left waiting rings now. */
+    @JavascriptInterface public void setDialing(boolean on) {
+        post(() -> {
+            if (on) { ListenService.dialPage = a; return; }
+            if (ListenService.dialPage == a) ListenService.dialPage = null;
+            if (!ListenService.queue.isEmpty() && !ListenService.callActive)
+                ui.postDelayed(safe(() -> ListenService.ring(a.getApplicationContext())), 1500);
         });
     }
     /** «بعدين» on a call that came while you were on another one: close the screen, ring again when you're free. */

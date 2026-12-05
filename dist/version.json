@@ -1,5 +1,5 @@
 {
- "versionCode": 21,
+ "versionCode": 22,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "مكالمة منتظرة: رد بلمسة وانت في مكالمة تانية"
+ "notes": "ردّ على المكالمة الجديدة وانت بتكلم البيت"
 }

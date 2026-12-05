@@ -37,6 +37,8 @@ public class ListenService extends Service {
     /** Questions waiting to be answered, oldest first. */
     public static final ConcurrentLinkedDeque<Question> queue = new ConcurrentLinkedDeque<>();
     public static volatile boolean callActive = false;
+    /** You called the house from the app: that page shows new calls as «waiting» instead of a screen over it. */
+    public static volatile WebActivity dialPage = null;
     public static volatile String status = "متوقف";
 
     private volatile boolean running;
@@ -221,6 +223,8 @@ public class ListenService extends Service {
             return;
         }
         queue.add(q);
+        WebActivity dial = dialPage;
+        if (!callActive && dial != null && !dial.isDestroyed()) { waitingBeep(this); dial.emit("waiting", q.id); return; }
         if (!callActive) { ring(this); return; }
         // already on a Claude call: call waiting. Beep and show it on the call screen, don't ring over the call.
         waitingBeep(this);
@@ -235,7 +239,9 @@ public class ListenService extends Service {
         CallActivity call = CallActivity.current;
         if (isHead && callActive && call != null) { call.emit("cancelled", id); return; }  // the page ends the call itself
         queue.removeIf(x -> x.id.equals(id));
-        if (!isHead && call != null) call.emit("waiting", id);   // a waiting call was decided elsewhere: take it off the screen
+        if (!isHead && call != null) call.emit("waiting", id);
+        WebActivity dial = dialPage;
+        if (dial != null && !dial.isDestroyed()) dial.emit("waiting", id);   // a waiting call was decided elsewhere: take it off the screen
         if (isHead) { cancelRing(this); if (!queue.isEmpty() && !callActive) ring(this); }
     }
 
