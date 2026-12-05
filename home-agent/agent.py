@@ -60,7 +60,7 @@ def report(text: str, session_id: str, title: str = TITLE):
 DASH = os.environ.get("HOME_DASHBOARD", "http://127.0.0.1:8090")  # same host: the container uses network_mode: host
 DAILY_AT = os.environ.get("DAILY_REPORT_AT", "10:15")      # after the watchdog's 10:00 check
 DOWN_CHECKS = int(os.environ.get("ALERT_AFTER_CHECKS", "3"))  # 3 x 5 min down = call you
-alerts = {}  # alert id -> (service name, container)
+alerts = {}  # alert id -> (service name, container, service id, container is gone)
 
 def daily_report():
     """Every day at DAILY_AT: read the watchdog's daily report and call you with a short summary."""
@@ -82,6 +82,20 @@ def daily_report():
             report(result, sid, "تقرير الـ NAS اليومي")
         time.sleep(60)
 
+MUTE_FILE = "/data/alert_mute.json"   # {service id: until (epoch s)}: «سيبه» / removed on purpose = no more calls about it
+MISSING = re.compile(r"مش موجود|not found|no such|doesn't exist|does not exist", re.I)
+
+def _mutes():
+    try:
+        with open(MUTE_FILE, encoding="utf-8") as f: return json.load(f)
+    except (OSError, ValueError): return {}
+
+def mute(sid, seconds):
+    m = _mutes(); m[sid] = time.time() + seconds
+    try:
+        with open(MUTE_FILE, "w", encoding="utf-8") as f: json.dump(m, f)
+    except OSError as e: print("mute:", e, flush=True)
+
 def watch_services():
     """Calls you (topic «أعطال») when a service stays down after the watchdog had its chance."""
     down, called = {}, {}
@@ -93,15 +107,22 @@ def watch_services():
                 if not r or r.get("level") != "down":
                     down.pop(sid, None); continue
                 down[sid] = down.get(sid, 0) + 1
-                if down[sid] == DOWN_CHECKS and time.time() - called.get(sid, 0) > 6 * 3600:
+                if down[sid] == DOWN_CHECKS and time.time() - called.get(sid, 0) > 6 * 3600 and time.time() > _mutes().get(sid, 0):
                     called[sid] = time.time()
                     name = cfg.get(sid, {}).get("name", sid)
+                    container = r.get("container") or cfg.get(sid, {}).get("container", "")
                     aid = "h-alr-" + uuid.uuid4().hex[:12]
+                    gone = bool(MISSING.search(r.get("text", "") or ""))
                     with lock:
-                        alerts[aid] = (name, r.get("container") or cfg.get(sid, {}).get("container", ""))
-                    ntfy.publish("q", {"id": aid, "title": TITLE, "topic": "alert", **WHO,
-                        "question": f"{name} واقع بقاله ربع ساعة، والـ watchdog ماعرفش يرجّعه ({r.get('text', '')}). أحاول أرجّعه؟",
-                        "options": ["أيوه رجّعه", "سيبه"], "decisions": ["approve", "deny"]})
+                        alerts[aid] = (name, container, sid, gone)
+                    if gone:   # the container isn't there at all: most likely removed on purpose, don't offer to "bring it back"
+                        ntfy.publish("q", {"id": aid, "title": TITLE, "topic": "alert", **WHO,
+                            "question": f"{name} مش موجود خالص على الـ NAS (الـ container اتمسح). لو انت اللي مسحته، أشيله من المراقبة عشان ماكلمكش عليه تاني؟",
+                            "options": ["أيوه شيله من المراقبة", "لأ، رجّعه"], "decisions": ["approve", "instructions"], "noAlways": True})
+                    else:
+                        ntfy.publish("q", {"id": aid, "title": TITLE, "topic": "alert", **WHO,
+                            "question": f"{name} واقع بقاله ربع ساعة، والـ watchdog ماعرفش يرجّعه ({r.get('text', '')}). أحاول أرجّعه؟",
+                            "options": ["أيوه رجّعه", "سيبه"], "decisions": ["approve", "deny"]})
         except Exception as e:
             print("watch:", e, flush=True)
         time.sleep(300)
@@ -143,11 +164,22 @@ def followups():
         if rid.startswith("h-alr-"):
             with lock:
                 info = alerts.pop(rid, None)
-            if info and signing.verify(msg, "answer") and msg.get("decision") in ("approve", "approve_always", "instructions"):
-                name, container = info
+            if not info or not signing.verify(msg, "answer"):
+                continue
+            name, container, sid, gone = info
+            dec, ans = msg.get("decision"), msg.get("answer", "")
+            if gone and dec in ("approve", "approve_always"):
+                mute(sid, 3650 * 86400)   # no more calls about it, even before the dashboard is changed
                 threading.Thread(target=handle, args=(
-                    f"خدمة «{name}» (الحاوية {container}) واقعة. صاحب البيت قال على التليفون: «{msg.get('answer', '')}». "
+                    f"صاحب البيت مسح «{name}» (الحاوية {container}) بنفسه وقال شيله من المراقبة. "
+                    f"شيل الخدمة «{sid}» من الخدمات اللي لوحة البيت ({DASH}) والـ watchdog بيراقبوها (في ملف الإعدادات بتاعهم)، "
+                    "واتأكد إنها مابقتش تظهر في /api/status. ماترجّعش الحاوية. قوله النتيجة في جملة.",), daemon=True).start()
+            elif dec in ("approve", "approve_always", "instructions"):
+                threading.Thread(target=handle, args=(
+                    f"خدمة «{name}» (الحاوية {container}) واقعة. صاحب البيت قال على التليفون: «{ans}». "
                     "اعمل اللي قاله، أو رجّعها لو قال أيوه، واتأكد إنها رجعت تشتغل، وقوله النتيجة.",), daemon=True).start()
+            else:   # «سيبه» / declined: don't call him about this one again today
+                mute(sid, 86400)
             continue
         if not rid.startswith("h-rep-"):
             continue
