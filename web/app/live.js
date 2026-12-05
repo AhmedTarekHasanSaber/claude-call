@@ -83,8 +83,11 @@
           this.micMax = Math.max(this.micMax || 0, e.data.rms);
           this.o.onLevel && this.o.onLevel("me", this.muted ? 0 : e.data.rms); return; }
         this.micChunks = (this.micChunks || 0) + 1;
-        if (this.muted || !this.ready || !this.ws || this.ws.readyState !== 1) return;
-        this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data.pcm), mimeType: "audio/pcm;rate=16000" } } }));
+        if (!this.ready || !this.ws || this.ws.readyState !== 1) return;
+        // muted = silence goes out, not nothing: with no audio at all Gemini keeps waiting for the end of your
+        // sentence and the whole call stops, like a hold. Silence lets it finish its turn and keep talking.
+        const pcm = this.muted ? new e.data.pcm.constructor(e.data.pcm.length || e.data.pcm.byteLength) : e.data.pcm;
+        this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(pcm), mimeType: "audio/pcm;rate=16000" } } }));
       };
       this._levelLoop();
     }
