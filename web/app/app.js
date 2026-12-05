@@ -1054,11 +1054,26 @@
       if (!answered && state !== "ringing") { answered = true; if (!isDial) { send("__declined__", "", "hangup"); record({ answer: "__declined__" }); } }
       finish(true);
     }
+    // what was said in the call goes to <channel>-log (only the owner's secret channel; ntfy keeps it ~12 h),
+    // so the twice-a-day review can see where the voice misheard, asked again or talked too much
+    function shareTranscript() {
+      try {
+        const lines = [...cap.children].filter((d) => d.textContent.trim() && !d.classList.contains("typing"))
+          .map((d) => ({ who: d.classList.contains("you") ? "owner" : "assistant", text: d.textContent.trim().slice(0, 600) }));
+        if (!lines.length) return;
+        const st = JSON.parse(native.getState());
+        fetch(`${st.server}/${st.channel}-log`, { method: "POST", body: JSON.stringify({
+          id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
+          seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, gemini: !!liveStart || reconnects > 0 || state === "live",
+          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, lines: lines.slice(-60) }) }).catch(() => {});
+      } catch (e) {}
+    }
     function finish(remove) {
       if (state === "ended") return;
       if (!remove && !answered && !isDial) record({ missed: true });
       state = "ended";
       stopRingback();
+      shareTranscript();
       clearInterval(timerH); clearTimeout(ringH); clearTimeout(maxH); clearTimeout(endH);
       if (live) { const l2 = live; live = null; l2.stop(); }
       if (pre) { pre.live.stop(); pre = null; }
