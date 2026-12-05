@@ -6,6 +6,7 @@
 #   home | back | ok | up | down | left | right | play | pause | next | prev | key <KEYCODE>
 #   youtube <words> | url <link> | type <text>
 #   input <hdmi1|hdmi2|hdmi3|tv>            switch input (if the TV allows it)
+#   timer <minutes> [off|on] | untimer      sleep timer in the background
 # The TV's address is in /data/tv_ip and its MAC in /data/tv_mac (found once from the router's leases).
 IP=$(cat /data/tv_ip 2>/dev/null); MAC=$(cat /data/tv_mac 2>/dev/null)
 [ -n "$IP" ] || { echo "no /data/tv_ip: find the TV in the router's dnsmasq.leases and write its IP there (and the MAC in /data/tv_mac)"; exit 2; }
@@ -92,5 +93,11 @@ case "$cmd" in
       hdmi1) n=1 ;; hdmi2) n=2 ;; hdmi3) n=3 ;; tv) key KEYCODE_TV; exit ;; *) key KEYCODE_TV_INPUT; exit ;;
     esac
     key KEYCODE_TV_INPUT_HDMI_$n ;;
-  *) sed -n '2,8p' "$0"; exit 2 ;;
+  timer)   # tv timer <minutes> [on|off]: runs in the background, the reply doesn't wait for it
+    n=${1:-30}; what=${2:-off}
+    pkill -f "tv-timer" 2>/dev/null
+    nohup sh -c "sleep $((n*60)); /app/tv.sh $what  # tv-timer" >/data/tv_timer.log 2>&1 &
+    echo "timer set: TV $what in $n minute(s), at $(date -d "+$n min" +%H:%M 2>/dev/null)" ;;
+  untimer) pkill -f "tv-timer" && echo "timer cancelled" || echo "no timer" ;;
+  *) sed -n '2,9p' "$0"; exit 2 ;;
 esac

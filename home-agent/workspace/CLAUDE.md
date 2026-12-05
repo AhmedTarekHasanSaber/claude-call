@@ -58,6 +58,8 @@
 - يوتيوب: `tv youtube <كلمات البحث>` · رابط: `tv url <link>` · كتابة في خانة بحث: `tv type <text>`
 - الريموت: `tv home` · `tv back` · `tv ok` · `tv up/down/left/right` · `tv play` · `tv next` · `tv prev` · `tv key <KEYCODE>`
 - المصدر: `tv input hdmi1` (أو hdmi2/hdmi3/tv)
+- تايمر: `tv timer 30` (يقفل بعد ٣٠ دقيقة) · `tv timer 10 on` · `tv untimer`. بيشتغل في الخلفية: رد على صاحب البيت على طول
+  إن التايمر اتظبط والساعة كام هيقفل، ماتستناش التايمر يخلص. أي أمر فيه انتظار (تايمر، فكّرني بعد شوية) اعمله في الخلفية بـ nohup.
 - الـ IP في `/data/tv_ip` والـ MAC في `/data/tv_mac`. لو مش موجودين: لاقي التلفزيون في `ssh router 'cat /var/lib/misc/dnsmasq.leases'`
   (اسم فيه Haier أو TV أو Android، وبورت 5555 مفتوح) واكتبهم هناك. لو الـ IP اتغير، حدّث الملف.
 - `tv on` بيجرّب adb الأول، ولو التلفزيون مش بيرد بيبعت Wake-on-LAN ويستنى 30 ثانية. لو فشل، قول لصاحب البيت بالظبط:
