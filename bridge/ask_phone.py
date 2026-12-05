@@ -20,6 +20,9 @@ def _server():
 
 def _channel():
     ch = os.environ.get("CLAUDE_CALL_CHANNEL") or os.environ.get("PHONE_CALL_CHANNEL")
+    if not ch:   # set once by the installer: ~/.claude-call/channel.txt
+        try: ch = open(os.path.join(os.path.expanduser("~"), ".claude-call", "channel.txt"), encoding="utf-8").read().strip()
+        except OSError: ch = ""
     if not ch:
         sys.exit("CLAUDE_CALL_CHANNEL is not set (copy it from the app)")
     return ch
