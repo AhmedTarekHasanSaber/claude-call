@@ -1323,7 +1323,12 @@
             // nobody talks for 45 s after it finished speaking: the call is over
             clearTimeout(idleH); const l2 = live;
             idleH = setTimeout(() => { if (state !== "ended" && l2 === live && Date.now() - lastVoice > 40000) (answered || isReport) ? finish(true) : hangup(); }, (l2 ? l2.remainingMs : 0) + 45000);
-            if (isDial) { if (answered) { clearTimeout(endH); endH = setTimeout(() => finish(true), 25000); } return; }   // hang up after 25 s of quiet
+            // asked «حاجة تانية؟» and he's quiet: after 10 s say a short bye and hang up (it waited 25-45 s in silence before)
+            if (isDial) { if (answered) { clearTimeout(endH); const l3 = live; endH = setTimeout(() => {
+              if (state === "ended") return;
+              if (l3 && l3 === live && Date.now() - lastVoice > 9000) { l3.say("(مفيش رد منه. قول «تمام، سلام» بس.)"); endH = setTimeout(() => finish(true), 6000); }
+              else endH = setTimeout(() => finish(true), 20000);
+            }, 10000); } return; }
             if (answered && spokeAfter) setTimeout(() => finish(true), 400);
           },
           onError: async (info) => {
