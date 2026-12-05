@@ -58,6 +58,7 @@ public class JsBridge {
             if (Build.VERSION.SDK_INT >= 34) fs = a.getSystemService(android.app.NotificationManager.class).canUseFullScreenIntent();
             j.put("fullScreenOk", fs);
             j.put("popUpOk", ListenService.canPopUp(a));
+            j.put("installOk", a.getPackageManager().canRequestPackageInstalls());
             j.put("queue", ListenService.queue.size());
         } catch (Exception ignored) { }
         return j.toString();
@@ -76,6 +77,9 @@ public class JsBridge {
     @JavascriptInterface public void openFullScreen() {
         if (Build.VERSION.SDK_INT >= 34)
             a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + a.getPackageName())));
+    }
+    @JavascriptInterface public void openInstall() {
+        a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
     }
     @JavascriptInterface public void openPopUp() {
         a.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + a.getPackageName())));

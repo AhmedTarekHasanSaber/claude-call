@@ -3,19 +3,28 @@ package com.claudecall;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
+import android.content.pm.PackageInstaller;
+import android.os.Build;
 import android.widget.Toast;
 import org.json.JSONObject;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Checks version.json on GitHub Pages. The app never installs code itself:
- * when a newer APK exists it only shows a notification that opens the download page.
- * (The UI and voice logic update on their own because they load from the web.)
+ * Updates the app by itself, like an OTA: checks dist/version.json, downloads the new APK and
+ * installs it through PackageInstaller. Android only lets an app update itself silently
+ * (Android 12+) once it is the app's own "installer of record": the first update asks once,
+ * every update after that goes in on its own. Android still checks the APK is signed with the
+ * same key, so only our own builds can replace the app.
+ * A call that is ringing or open is never cut by an update: it waits for the next check.
  */
 public class Updater {
     public static final String VERSION_URL = WebSync.RAW + "dist/version.json";
@@ -26,10 +35,12 @@ public class Updater {
         catch (Exception e) { return 0; }
     }
 
-    public static void checkAsync(Context ctx, boolean manual) {
+    /** manual: from the settings button (toasts the result). force: skip the time throttle. */
+    public static void checkAsync(Context ctx, boolean manual) { checkAsync(ctx, manual, manual); }
+    public static void checkAsync(Context ctx, boolean manual, boolean force) {
         Context c = ctx.getApplicationContext();
         if (busy) return;
-        if (!manual && System.currentTimeMillis() - Prefs.lastUpdateCheck(c) < 6 * 3600_000L) return;
+        if (!force && System.currentTimeMillis() - Prefs.lastUpdateCheck(c) < 3600_000L) return;
         busy = true;
         new Thread(() -> {
             try {
@@ -39,25 +50,70 @@ public class Updater {
                 JSONObject v;
                 try (InputStream in = h.getInputStream()) { v = new JSONObject(new String(in.readAllBytes(), "UTF-8")); }
                 if (v.getLong("versionCode") <= currentVersion(c)) { if (manual) toast(ctx, "عندك آخر نسخة ✅"); return; }
-                notifyUpdate(c, v.getString("apk"));
-                if (manual) toast(ctx, "فيه نسخة جديدة، شوف الإشعار");
+                if (ListenService.callActive || !ListenService.queue.isEmpty()) return;   // never during a call
+                if (manual) toast(ctx, "بنزّل النسخة الجديدة…");
+                File apk = download(c, WebSync.RAW + "dist/claude-call.apk?t=" + System.currentTimeMillis());
+                install(c, apk, v.optLong("versionCode"));
             } catch (Exception e) {
-                if (manual) toast(ctx, "مقدرتش أتشيك على التحديث");
+                if (manual) toast(ctx, "مقدرتش أحدّث: " + e.getMessage());
             } finally { busy = false; }
         }).start();
     }
 
-    private static void notifyUpdate(Context c, String apkUrl) {
-        ListenService.createChannels(c);
-        PendingIntent pi = PendingIntent.getActivity(c, 9,
-                new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(c, ListenService.CH_SERVICE)
-                .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("نسخة جديدة من Claude Call")
-                .setContentText("دوس عشان تنزّلها")
-                .setContentIntent(pi).setAutoCancel(true).build();
-        c.getSystemService(NotificationManager.class).notify(3, n);
+    private static File download(Context c, String url) throws Exception {
+        File f = new File(c.getCacheDir(), "update.apk");
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setUseCaches(false);
+        h.setConnectTimeout(20000); h.setReadTimeout(60000);
+        try (InputStream in = h.getInputStream(); OutputStream out = new FileOutputStream(f)) {
+            byte[] b = new byte[64 * 1024]; int n;
+            while ((n = in.read(b)) > 0) out.write(b, 0, n);
+        }
+        if (f.length() < 10_000) throw new Exception("الملف ناقص");
+        return f;
+    }
+
+    private static void install(Context c, File apk, long code) throws Exception {
+        PackageInstaller pi = c.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        p.setAppPackageName(c.getPackageName());
+        if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        int id = pi.createSession(p);
+        try (PackageInstaller.Session s = pi.openSession(id)) {
+            try (InputStream in = new FileInputStream(apk); OutputStream out = s.openWrite("app.apk", 0, apk.length())) {
+                byte[] b = new byte[64 * 1024]; int n;
+                while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                s.fsync(out);
+            }
+            Intent done = new Intent(c, Result.class).putExtra("code", code);
+            PendingIntent cb = PendingIntent.getBroadcast(c, id, done, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            s.commit(cb.getIntentSender());
+        }
+    }
+
+    /** Where Android tells us how the install went. */
+    public static class Result extends BroadcastReceiver {
+        @Override public void onReceive(Context c, Intent i) {
+            int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                // first time only (or Android older than 12): Android wants one tap to confirm
+                Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm == null) return;
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (ListenService.canPopUp(c)) { try { c.startActivity(confirm); return; } catch (Exception ignored) { } }
+                ListenService.createChannels(c);
+                PendingIntent pi = PendingIntent.getActivity(c, 9, confirm, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                Notification n = new Notification.Builder(c, ListenService.CH_SERVICE)
+                        .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                        .setContentTitle("نسخة جديدة من Claude Call جاهزة")
+                        .setContentText("دوس «تحديث» مرة واحدة، والجاي هيتحدّث لوحده")
+                        .setContentIntent(pi).setAutoCancel(true).build();
+                c.getSystemService(NotificationManager.class).notify(3, n);
+            } else if (st != PackageInstaller.STATUS_SUCCESS) {
+                Prefs.setLastUpdateCheck(c, 0);   // try again on the next check
+                android.util.Log.w("Updater", "install failed: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            }
+        }
     }
 
     private static void toast(Context ctx, String s) {

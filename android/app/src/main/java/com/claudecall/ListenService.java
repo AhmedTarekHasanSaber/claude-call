@@ -164,6 +164,7 @@ public class ListenService extends Service {
 
     private void onQuestion(Question q) {
         if (q.cancel) { decidedElsewhere(q.id); return; }
+        if (q.raw.optBoolean("update")) { Updater.checkAsync(this, false, true); return; }   // a new APK was just published
         for (Question x : queue) if (x.id.equals(q.id)) return;
         if (!CallRules.allow(this, q)) {   // blocked: tell the caller right away so it falls back (e.g. the laptop prompt)
             new Thread(() -> { try { Net.sendAnswer(this, q.id, "__blocked__", "", "blocked"); } catch (Exception ignored) { } }).start();

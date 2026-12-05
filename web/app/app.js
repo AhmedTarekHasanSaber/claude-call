@@ -562,6 +562,8 @@
           <div class="ri"><b>تشغيل في الخلفية</b><small class="${s.batteryOk ? "ok" : "warn"}">${s.batteryOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
         <button class="row" id="fs"><div class="ic" style="background:#ef4b6b">${I.screen}</div>
           <div class="ri"><b>الرن على الشاشة المقفولة</b><small class="${s.fullScreenOk ? "ok" : "warn"}">${s.fullScreenOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
+        ${s.installOk === undefined ? "" : `<button class="row" id="inst"><div class="ic" style="background:#8e5cf7">${I.battery}</div>
+          <div class="ri"><b>التحديث لوحده</b><small class="wrap ${s.installOk ? "ok" : "warn"}">${s.installOk ? "تمام: النسخ الجديدة بتتسطب لوحدها" : "دوس وفعّل «السماح من المصدر ده» عشان يتحدّث لوحده"}</small></div></button>`}
         ${s.popUpOk === undefined ? "" : `<button class="row" id="pop"><div class="ic" style="background:#3e91ff">${I.screen}</div>
           <div class="ri"><b>المكالمة تفتح على الشاشة كلها</b><small class="wrap ${s.popUpOk ? "ok" : "warn"}">${s.popUpOk ? "تمام: بتفتح زي المكالمة الحقيقية" : "دوس وفعّل «الظهور فوق التطبيقات»، وإلا هتجيلك شريط فوق بس"}</small></div></button>`}
       </div>
@@ -735,6 +737,7 @@
     });
     on("bat", "onclick", () => native.openBattery());
     on("pop", "onclick", () => native.openPopUp());
+    on("inst", "onclick", () => native.openInstall());
     on("fs", "onclick", () => native.openFullScreen());
     on("upd", "onclick", () => native.checkUpdate());
   }
