@@ -23,9 +23,9 @@ READ_ONLY_SSH = re.compile(r"""^\s*ssh\s+(-[^\s]+\s+)*[\w.@-]+\s+['"]?(
 )['"]?\s*$""", re.X)
 
 # Even inside a request you gave, these still ring you first: they can lose data or take a device down for good.
-DANGER = re.compile(r"""(\brm\s+-[a-zA-Z]*[rR]|\bmkfs|\bdd\s+[^\n]*of=/dev|\bnvram\s+(erase|reset)|factory|
+DANGER = re.compile(r"""(\brm\s+-[a-zA-Z]*[rR]|\bmkfs|\bdd\s+[^\n]*of=/dev|\bnvram\s+(erase|reset)|factory[\s_-]*(reset|default)|
     \bdocker\s+(rm|rmi|volume\s+rm|system\s+prune|compose\s+down)|\bshutdown\b|\bpoweroff\b|\bhalt\b|
-    \bformat\b|\bdel\s+/[sq]|Remove-Item[^\n]*-Recurse|\bchmod\s+-R|\bchown\s+-R|>\s*/dev/sd|\bwipe|\btruncate\b|
+    \bformat(\.com)?\s+[a-z]:|\bFormat-Volume\b|\bdel\s+/[sq]|Remove-Item[^\n]*-Recurse|\bchmod\s+-R|\bchown\s+-R|>\s*/dev/sd|\bwipe|\btruncate\b|
     \bDROP\s+(TABLE|DATABASE)|\bgit\s+push\s+[^\n]*--force)""", re.X | re.I)
 
 TMP_RM = re.compile(r"\brm\s+-[a-zA-Z]+\s+(/tmp/[\w.\-/]+\s*)+(?=$|[;&|\n])")
