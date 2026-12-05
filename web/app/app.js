@@ -1074,7 +1074,7 @@
       state = "ended";
       stopRingback();
       shareTranscript();
-      clearInterval(timerH); clearTimeout(ringH); clearTimeout(maxH); clearTimeout(endH);
+      clearInterval(timerH); clearTimeout(ringH); clearTimeout(maxH); clearTimeout(endH); clearTimeout(idleH);
       if (live) { const l2 = live; live = null; l2.stop(); }
       if (pre) { pre.live.stop(); pre = null; }
       closeSegment();
@@ -1161,8 +1161,8 @@
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
     let pre = null, aiSinceUser = "";
     const sentCmds = [];
-    let greeted = false;
-    const BYE = /سلام|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله/i;
+    let greeted = false, turnText = "", idleH, lastVoice = Date.now();
+    const BYE = /(?<!ال)سلام(?! عليكم)|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله/i;
     function makeLive(key, resume) {
       let sys = isDial ? dialPrompt() : isReport ? reportPrompt(q) : systemPrompt(q);
       if (resume) sys += `\n\nملحوظة مهمة: الخط قطع ثانية ورجع. ده كل اللي اتقال لحد دلوقتي («هو» = صاحب التليفون، «إنت» = إنت):\n${transcriptSoFar()}\n`
@@ -1178,10 +1178,10 @@
             if (resume) toast("الاتصال رجع ✓");
           },
           onText: (role, t) => {
-            if (role === "ai") { stopRingback(); aiSinceUser += t; if (answered) spokeAfter = true; } else aiSinceUser = "";
+            if (role === "ai") { turnText += t; stopRingback(); aiSinceUser += t; if (answered) spokeAfter = true; } else aiSinceUser = "";
             addText(role, t);
           },
-          onLevel: (who, v) => { if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
+          onLevel: (who, v) => { if (who === "me" && v > 0.035 && !muted) lastVoice = Date.now(); if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
           onTool: (fc) => {
             if (fc.name === "send_command") {
               const c = (fc.args || {}).command || "";
@@ -1204,7 +1204,17 @@
             return "unknown";
           },
           onTurnDone: () => {
+            const said = turnText; turnText = "";
+            const first = !greeted;
             if (live && !greeted) { greeted = true; const l = live; setTimeout(() => { if (!muted) l.setMuted(false); }, l.remainingMs + 150); }
+            // it said goodbye: hang up once the words have played, whatever else is going on
+            // (it used to stay open when the goodbye came without the matching tool call, e.g. with the mic muted)
+            if (!first && live && BYE.test(said.slice(-80)) && !/[؟?]\s*$/.test(said.trim())) {
+              const l = live; clearTimeout(endH); endH = setTimeout(() => (answered || isReport) ? finish(true) : hangup(), l.remainingMs + 900); return;
+            }
+            // nobody talks for 45 s after it finished speaking: the call is over
+            clearTimeout(idleH); const l2 = live;
+            idleH = setTimeout(() => { if (state !== "ended" && l2 === live && Date.now() - lastVoice > 40000) (answered || isReport) ? finish(true) : hangup(); }, (l2 ? l2.remainingMs : 0) + 45000);
             if (isDial) { if (answered) { clearTimeout(endH); endH = setTimeout(() => finish(true), 25000); } return; }   // hang up after 25 s of quiet
             if (answered && spokeAfter) setTimeout(() => finish(true), 400);
           },
