@@ -54,7 +54,10 @@ def report(text: str, session_id: str, title: str = TITLE):
     rid = "h-rep-" + uuid.uuid4().hex[:12]
     with lock:
         sessions[rid] = session_id
-    ntfy.publish("q", {"id": rid, "title": title, "question": text[:1500], "options": [], "kind": "report", "topic": "report", **WHO})
+    # the report ends with an offer («لو عايزني أمسحهم قولّي»): a tapped «أيوه» must do it, not just close the call
+    offer = re.search(r"(لو عايزني|لو تحب|تحب أ|أعملها|أمسحه|أكمّل|قولّي|قولي)[^.؟?]*[.؟?]?\s*$", text.strip()[-200:])
+    opts = {"options": ["أيوه اعملها", "لأ خلاص"], "decisions": ["instructions", "approve"]} if offer else {"options": []}
+    ntfy.publish("q", {"id": rid, "title": title, "question": text[:1500], "kind": "report", "topic": "report", **opts, **WHO})
     return rid
 
 # ---------- the NAS calls you by itself ----------
