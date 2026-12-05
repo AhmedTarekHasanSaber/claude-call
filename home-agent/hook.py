@@ -13,7 +13,8 @@ SAFE_TOOLS = {"Read", "Glob", "Grep", "WebSearch", "TodoWrite", "Task"}
 # Commands that only look at things. Anything with a write/side effect is asked on the phone.
 SAFE_BASH = re.compile(r"""^\s*(
     (ping|nslookup|dig|host|traceroute|arp|ip\s+(a|addr|r|route|neigh)|ifconfig|uptime|df|du|free|date|whoami|hostname|uname|
-     cat|head|tail|ls|grep|wc|sort|uniq|jq|echo|which|ps|top\s+-bn1|nproc|lsblk|sensors|ss|netstat|sqlite3\s+-readonly)\b[^;&|`$<>]*
+     cat|head|tail|ls|grep|wc|sort|uniq|jq|echo|which|ps|top\s+-bn1|nproc|lsblk|sensors|ss|netstat|sqlite3\s+-readonly|
+     pgrep|pidof|journalctl|systemctl\s+(status|is-active)|docker\s+(ps|logs|inspect|images|stats\s+--no-stream|compose\s+ls))\b[^;&|`$<>]*
   | curl\s+(-[sSkL]+\s+|(-m|--max-time|--connect-timeout)\s+\d+\s+|-H\s+'[^']*'\s+)*'?https?://[^\s'";&|`$]+'?\s*
 )$""", re.X)
 READ_ONLY_SSH = re.compile(r"""^\s*ssh\s+(-[^\s]+\s+)*[\w.@-]+\s+['"]?(
@@ -35,35 +36,76 @@ def needs_phone(tool, inp):
         return False
     if tool == "WebFetch":
         return False
-    known = always()
     if tool == "Bash":
         if DANGER.search(inp.get("command", "")):
             return True
-        return not all(safe_part(p) or program(p) in known for p in split_command(inp.get("command", "")))
-    return tool not in known
+        return bool(keys_for(tool, inp))
+    return tool not in always()
 
 # A chain of read-only commands is still read-only: "cat notes.md 2>/dev/null; echo ---; curl -s http://x"
 HARMLESS_REDIRECT = re.compile(r"\s*(2>\s*/dev/null|2>&1|>\s*/dev/null|&>\s*/dev/null)")
 EXTRA_FILE = "/data/safe_actions.txt"   # one regex per line: actions you allowed without asking (e.g. the speaker)
 ALWAYS_FILE = "/data/always.json"       # «متسألنيش تاني» on the phone: programs / tools you allowed for good
 
+import shlex
+# its own notes file: writing there is always fine ("cat >> notes.md <<EOF", "tee -a notes.md", "echo x >> notes.md")
+NOTES = re.compile(r"^\s*((cat|echo|printf)\b.*>>?\s*|tee\s+(-a\s+)?)(/app/workspace/)?notes\.md\s*(<<-?\s*['\"]?\w+['\"]?\s*)?$")
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
+
+def strip_heredocs(c):
+    """Drop here-doc bodies (they are text, not commands): "cat >> f <<'EOF'\n...\nEOF" -> "cat >> f <<'EOF'"."""
+    out, lines, i = [], c.split("\n"), 0
+    while i < len(lines):
+        out.append(lines[i])
+        m = HEREDOC.search(lines[i]); i += 1
+        if m:
+            while i < len(lines) and lines[i].strip() != m.group(1):
+                i += 1
+            i += 1
+    return "\n".join(out)
+
 def program(part):
     words = part.split()
     while words and ("=" in words[0].split("/")[0] or words[0] in ("sudo", "env", "time", "nohup")):
         words = words[1:]
-    if words and words[0] == "ssh":   # ssh host 'cmd': remember the host + the remote program
-        rest, skip = [], False
-        for w in words[1:]:   # drop ssh options, and the value of the ones that take one (-o X, -i X, -p X ...)
-            if skip: skip = False; continue
-            if w.startswith("-"):
-                skip = len(w) == 2 and w[1] in "bcDEeFIiJLlmOopQRSWw"; continue
-            rest.append(w)
-        if len(rest) >= 2:
-            remote = " ".join(rest[1:]).strip("'\"")
-            if re.search(r"[;&|`$<>]", remote):   # several remote commands: only this exact one, never "ssh host <first>"
-                return "ssh " + rest[0] + " = " + remote
-            return "ssh " + rest[0] + " " + os.path.basename(rest[1].strip("'\""))
     return os.path.basename(words[0]) if words else ""
+
+def ssh_target(part):
+    """ssh [options] host 'remote command' -> (host, remote) ; not ssh -> None."""
+    try:
+        w = shlex.split(part)
+    except ValueError:
+        return None
+    if not w or w[0] != "ssh":
+        return None
+    rest, skip = [], False
+    for x in w[1:]:   # drop ssh options, and the value of the ones that take one (-o X, -i X, -p X ...)
+        if skip: skip = False; continue
+        if not rest and x.startswith("-"):
+            skip = len(x) == 2 and x[1] in "bcDEeFIiJLlmOopQRSWw"; continue
+        rest.append(x)
+    return (rest[0], " ".join(rest[1:])) if rest else None
+
+def unknown_keys(command, known, host=None):
+    """What in this command still needs your OK: read-only parts and things you allowed for good are left out.
+    Remote commands over ssh are checked part by part, each as "ssh <host> <program>"."""
+    keys = []
+    for p in split_command(strip_heredocs(command)):
+        prog = program(p)
+        if prog in ("cd", "true", ":") or NOTES.match(p) or safe_part(p):
+            continue
+        t = None if host else ssh_target(p)
+        if t:
+            host2, remote = t
+            keys += unknown_keys(remote, known, host2) if remote else ([f"ssh {host2}"] if f"ssh {host2}" not in known else [])
+            continue
+        key = f"ssh {host} {prog}" if host else prog
+        w = re.search(r"(?<![0-9&])>>?\s*([^\s;&|<>]+)", p)   # writes to a file: remember the file too, not just the program
+        if w:
+            key += " > " + w.group(1)
+        if key and key not in known:
+            keys.append(key)
+    return sorted(set(keys))
 
 def always():
     try:
@@ -72,9 +114,10 @@ def always():
         return set()
 
 def keys_for(tool, inp):
+    """What «متسألنيش تاني» would remember now (empty = nothing left to ask)."""
     if tool == "Bash":
-        return sorted({program(p) for p in split_command(inp.get("command", "")) if program(p)})
-    return [tool]
+        return unknown_keys(inp.get("command", ""), always())
+    return [] if tool in always() else [tool]
 
 def split_command(c):
     parts, cur, q = [], "", None
