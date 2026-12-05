@@ -24,10 +24,41 @@ public class CallActivity extends WebActivity {
 
     @Override protected boolean allowReload() { return false; }
 
+    // Left the call for another app: keep a "call in progress" notification that brings you back,
+    // like the phone's own dialer. It goes away when you are back on the call or it ends.
+    static final int NOTIF_ONGOING = 4;
+    @Override protected void onPause() {
+        super.onPause();
+        if (isFinishing() || current != this) return;
+        try {
+            ListenService.createChannels(this);
+            android.app.PendingIntent back = android.app.PendingIntent.getActivity(this, 4,
+                    new android.content.Intent(this, CallActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                            | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                    android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            Question q = ListenService.queue.peek();
+            android.app.Notification n = new android.app.Notification.Builder(this, ListenService.CH_QUIET)
+                    .setSmallIcon(android.R.drawable.sym_action_call)
+                    .setContentTitle("📞 مكالمة شغالة" + (q != null && q.title != null ? " مع " + q.title : ""))
+                    .setContentText("دوس عشان ترجع للمكالمة")
+                    .setCategory(android.app.Notification.CATEGORY_CALL)
+                    .setContentIntent(back).setOngoing(true).setUsesChronometer(true).build();
+            getSystemService(android.app.NotificationManager.class).notify(NOTIF_ONGOING, n);
+        } catch (Exception ignored) { }
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        cancelOngoing(this);
+    }
+    static void cancelOngoing(android.content.Context c) {
+        try { c.getSystemService(android.app.NotificationManager.class).cancel(NOTIF_ONGOING); } catch (Exception ignored) { }
+    }
+
     @Override protected void onDestroy() {
         boolean newer = current != this || ListenService.lastRingAt > openedAt;   // the next call is already ringing
         if (!newer) ListenService.callActive = false;
         if (current == this) current = null;
+        cancelOngoing(getApplicationContext());
         if (!newer) ListenService.cancelRing(getApplicationContext());   // the call screen is gone: no ring, no buzz left behind
         super.onDestroy();
     }

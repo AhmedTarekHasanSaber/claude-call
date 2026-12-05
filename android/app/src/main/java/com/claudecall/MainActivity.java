@@ -8,6 +8,16 @@ import java.util.ArrayList;
 public class MainActivity extends WebActivity {
     @Override protected String route() { return "home"; }
 
+    /** Opening the app while a call is going on takes you back to the call screen, not the app's home. */
+    @Override protected void onResume() {
+        super.onResume();
+        CallActivity call = CallActivity.current;
+        if (call != null && !call.isFinishing() && !call.isDestroyed()) {
+            startActivity(new android.content.Intent(this, CallActivity.class)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        }
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         ListenService.createChannels(this);

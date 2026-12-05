@@ -97,7 +97,10 @@ public abstract class WebActivity extends Activity {
     }
 
     /** Call screens must not reload mid-call. */
-    protected boolean allowReload() { return true; }
+    protected boolean allowReload() {   // never in the middle of a call («كلّم Claude» runs inside the app's own page)
+        String u = web == null ? null : web.getUrl();
+        return u == null || !u.contains("#call");
+    }
 
     private WebResourceResponse serve(String path) {
         if (path == null || path.equals("/")) path = "/app/index.html";
