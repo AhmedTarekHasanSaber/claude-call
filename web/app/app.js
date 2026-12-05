@@ -891,7 +891,7 @@
     const isDial = !!dialQ;
     const title = q.caller ? (q.title || "Claude") : (q.title || "Claude").replace(/\s*\(.*\)\s*/, "");
     const project = q.caller ? "" : ((q.title || "").match(/\((.*)\)/) || [])[1];
-    const isHome = /^h-/.test(q.id || ""), isReport = /^h-rep-/.test(q.id || "") || ((q.topic === "report" || q.topic === "info") && !(q.options || []).length);
+    const isHome = /^h-/.test(q.id || ""), isReport = /^h-rep-/.test(q.id || "") || q.kind === "report" || ((q.topic === "report" || q.topic === "info") && !(q.options || []).length);
     // «أيوه، ومتسألنيش تاني» is always offered on a decision. When the caller doesn't know that choice,
     // the phone remembers it itself and answers the same question by itself next time.
     let phoneRemembers = false;
