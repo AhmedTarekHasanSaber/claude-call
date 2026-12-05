@@ -1152,7 +1152,7 @@
         const st = JSON.parse(native.getState());
         fetch(`${st.server}/${st.channel}-log`, { method: "POST", body: JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
-          seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemini: !!liveStart || reconnects > 0 || state === "live",
+          seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && Date.now() - g.ts < 10 * 60000 ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
           answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, lines: lines.slice(-60) }) }).catch(() => {});
       } catch (e) {}
     }
