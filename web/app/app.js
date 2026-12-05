@@ -1058,6 +1058,7 @@
       if (state === "ended") return;
       if (!remove && !answered && !isDial) record({ missed: true });
       state = "ended";
+      stopRingback();
       clearInterval(timerH); clearTimeout(ringH); clearTimeout(maxH); clearTimeout(endH);
       if (live) { const l2 = live; live = null; l2.stop(); }
       if (pre) { pre.live.stop(); pre = null; }
@@ -1102,26 +1103,30 @@
       maxH = setTimeout(hangup, config.maxCallSeconds * 1000);
       await cfgReady;
       const key = native.getGeminiKey();
-      const stopRb = ringback();   // like a real phone: you hear it ring until the other side is ready to talk
-      try {
-        if (key && await startLive(key, false)) return;
-      } finally { stopRb(); }
+      // like a real phone: it rings until the other side actually speaks (not just until the line is open:
+      // the first words take a few more seconds)
+      rbStop = ringback();
+      if (key && await startLive(key, false)) { clearTimeout(rbCap); rbCap = setTimeout(stopRingback, 25000); return; }
+      stopRingback();
       if (state !== "ended") fallbackAsk(false);
     }
+    let rbStop = null, rbCap;
+    function stopRingback() { if (rbStop) { const f = rbStop; rbStop = null; f(); } clearTimeout(rbCap); }
     function ringback() {
-      let ctx, timer, stopped = false;
+      let ctx;
       try {
-        ctx = new AudioContext();
-        const beep = () => {   // 425 Hz, ring 1 s, quiet 2 s (the Egyptian ring-back)
-          if (stopped) return;
-          const o = ctx.createOscillator(), g = ctx.createGain();
-          o.frequency.value = 425; g.gain.value = 0;
-          g.gain.setTargetAtTime(0.18, ctx.currentTime, 0.02); g.gain.setTargetAtTime(0, ctx.currentTime + 1, 0.02);
-          o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 1.2);
-        };
-        beep(); timer = setInterval(beep, 3000);
+        ctx = new AudioContext(); ctx.resume();
+        // all rings scheduled up front on the audio clock (timers get slowed while the mic starts):
+        // 425 Hz, ring 1 s, quiet 2 s, for up to 30 s
+        const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + 0.05;
+        o.frequency.value = 425; g.gain.setValueAtTime(0, t);
+        for (let i = 0; i < 10; i++) {
+          g.gain.setTargetAtTime(0.18, t + i * 3, 0.02);
+          g.gain.setTargetAtTime(0, t + i * 3 + 1, 0.02);
+        }
+        o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 30);
       } catch (e) {}
-      return () => { stopped = true; clearInterval(timer); try { ctx && ctx.close(); } catch (e) {} };
+      return () => { try { ctx && ctx.close(); } catch (e) {} };
     }
 
     // ----- Gemini Live, with automatic reconnect if the session drops mid-call -----
@@ -1148,10 +1153,10 @@
           kick: resume ? "(الخط رجع دلوقتي. كمّل من آخر حاجة اتقالت.)" : undefined,
           onReady: () => { state = "live"; liveStart = Date.now(); if (resume) toast("الاتصال رجع ✓"); },
           onText: (role, t) => {
-            if (role === "ai") { aiSinceUser += t; if (answered) spokeAfter = true; } else aiSinceUser = "";
+            if (role === "ai") { stopRingback(); aiSinceUser += t; if (answered) spokeAfter = true; } else aiSinceUser = "";
             addText(role, t);
           },
-          onLevel: (who, v) => { if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
+          onLevel: (who, v) => { if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
           onTool: (fc) => {
             if (fc.name === "send_command") {
               const c = (fc.args || {}).command || "";
@@ -1223,6 +1228,7 @@
     // ----- on-device fallback (no Gemini key) -----
     let tries = 0;
     function fallbackAsk(repeat) {
+      stopRingback();
       state = "fallback";
       clearN();
       let txt = isDial ? "أيوه، عايز أعمل إيه في البيت؟" : repeat ? q.question : "أهلاً، معاك " + title + ". " + q.question;
