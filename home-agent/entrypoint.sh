@@ -31,6 +31,8 @@ fi
 # keep Claude's notes and sessions between restarts
 [ -f /data/notes.md ] && cp /data/notes.md /app/workspace/notes.md
 ln -sfn /data/claude /root/.claude
+# the TV remembers the NAS by its adb key: keep it between rebuilds
+mkdir -p /data/android && ln -sfn /data/android /root/.android
 echo "=== SSH public key (add it to router / NAS / Mac / Dynabook) ==="
 cat /data/ssh/id_ed25519.pub
 echo "================================================================"
