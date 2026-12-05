@@ -894,7 +894,7 @@
     // the phone remembers it itself and answers the same question by itself next time.
     let phoneRemembers = false;
     if (!isDial && !isReport) {   // noAlways: the caller says this one must always ask (it can lose data)
-      if (!(q.options || []).length) { q.options = ["أيوه", "لأ"]; q.decisions = ["approve", "deny"]; }
+      if (!(q.options || []).length && q.kind !== "ask") { q.options = ["أيوه", "لأ"]; q.decisions = ["approve", "deny"]; }   // "ask": Claude's own question, answered in words
       if (!q.noAlways && !(q.decisions || []).includes("approve_always")) {
         const yes = Math.max(0, (q.decisions || []).indexOf("approve"));
         const opts = q.options.slice(), decs = (q.decisions && q.decisions.length === opts.length) ? q.decisions.slice() : opts.map((o, i) => i === 0 ? "approve" : "");

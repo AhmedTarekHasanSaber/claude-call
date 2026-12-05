@@ -167,6 +167,29 @@ def always_label(sugg):
     names = [n for n in dict.fromkeys(names) if n]
     return "، ".join(names)[:60]
 
+def ask_question(inp, task, project, timeout):
+    """Claude asks you something: the question goes to the phone, your answer goes back to Claude."""
+    qs = [q for q in (inp.get("questions") or []) if q]
+    if not qs:
+        return
+    labels = lambda q: [o.get("label", "") for o in (q.get("options") or []) if o.get("label")]
+    if len(qs) == 1:
+        question, opts = qs[0].get("question", ""), labels(qs[0])
+    else:
+        question = " ".join(f"{i}) {q.get('question', '')} ({' / '.join(labels(q))})" for i, q in enumerate(qs, 1))
+        opts = []
+    try:
+        reply = ask_full(question, opts, task, timeout, source="claude:" + (project.lower() or "code"), topic="decision",
+                         caller="Claude Code" + (f" · {project}" if project else ""), app="claude", noAlways=True, kind="ask")
+    except Exception as e:
+        print(f"claude-call: {e}", file=sys.stderr); return
+    ans = (reply or {}).get("answer")
+    if ans in (None, "", "__declined__", "__blocked__", "__elsewhere__"):
+        return   # no answer: the question shows on screen as usual
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "deny",
+        "message": f"المستخدم جاوب على سؤالك بالتليفون: «{ans}». اعتبر دي إجابته وكمّل على أساسها، ومتسألهوش السؤال ده تاني."}}},
+        ensure_ascii=False))
+
 def _stop(*_):
     # Claude Code stops the hook when you answer on the computer: leave through `finally` so the phone hangs up
     raise SystemExit(0)
@@ -182,6 +205,8 @@ def main():
     project = project_name(cwd)
     task = os.environ.get("CLAUDE_CALL_NAME") or chat_title(data) or project or "Claude Code"
     timeout = int(os.environ.get("CLAUDE_CALL_TIMEOUT", "240"))
+    if tool == "AskUserQuestion":
+        return ask_question(inp, task, project, timeout)
     keys = keys_for(tool, inp, project)
     if allowed_before(tool, inp, keys):
         return allow_out()   # you already said «متسألنيش تاني» on this

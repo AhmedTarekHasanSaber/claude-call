@@ -55,6 +55,14 @@ try {
   else { $j = ($inp | ConvertTo-Json -Compress -Depth 4); $what = "عايز يستخدم الأداة ${tool}: " + $j.Substring(0, [Math]::Min(200, $j.Length)) }
   if ($what.Length -gt 400) { $what = $what.Substring(0, 400) + "…" }
   $question = $what + ". توافق؟"
+  # Claude asking you something (AskUserQuestion): the question itself goes to the phone, your answer comes back to Claude
+  $isAsk = $tool -eq "AskUserQuestion"
+  $askOpts = @()
+  if ($isAsk) {
+    $qs = @($inp.questions | Where-Object { $_ })
+    if ($qs.Count -eq 1) { $question = [string]$qs[0].question; $askOpts = @($qs[0].options | ForEach-Object { [string]$_.label } | Where-Object { $_ }) }
+    else { $i = 0; $question = (@($qs | ForEach-Object { $i++; "$i) " + $_.question + " (" + ((@($_.options | ForEach-Object { $_.label })) -join " / ") + ")" }) -join " ") }
+  }
 
   # chat name: custom title, else the auto title, from the transcript
   $title = ""
@@ -74,7 +82,7 @@ try {
   $keys = @(Get-Keys $tool $inp $project)
   $known = @(Get-Always)
   $isDanger = ($tool -eq "Bash" -or $tool -eq "PowerShell") -and ([string]$inp.command -match $danger)
-  if (-not $isDanger -and $keys.Count -and -not @($keys | Where-Object { $_ -notin $known }).Count) {
+  if (-not $isAsk -and -not $isDanger -and $keys.Count -and -not @($keys | Where-Object { $_ -notin $known }).Count) {
     [Console]::Out.Write('{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}')
     exit 0
   }
@@ -102,10 +110,15 @@ try {
   $qid = [guid]::NewGuid().ToString("N")
   $since = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 1
   $src = "claude:" + $(if ($project) { $project.ToLower() } else { "code" })
-  Post @{ id = $qid; title = $task; question = $question; topic = "decision"; source = $src; app = "claude"
-          caller = "Claude Code" + $(if ($project) { " · $project" } else { "" })
+  $caller = "Claude Code" + $(if ($project) { " · $project" } else { "" })
+  if ($isAsk) {
+    Post @{ id = $qid; title = $task; question = $question; topic = "decision"; source = $src; app = "claude"; caller = $caller
+            options = $askOpts; noAlways = $true; kind = "ask" }
+  } else {
+  Post @{ id = $qid; title = $task; question = $question; topic = "decision"; source = $src; app = "claude"; caller = $caller
           options = @("أيوه", ("أيوه، ومتسألنيش تاني" + $(if ($label) { " على $label" } else { "" })), "لأ")
           decisions = @("approve", "approve_always", "deny") }
+  }
 
   # if Claude Code stops us (you answered on the computer), a small watcher hangs the phone up
   $done = Join-Path $env:TEMP "claude-call-$qid.done"
@@ -131,6 +144,11 @@ try {
   New-Item -ItemType File -Path $done -Force | Out-Null
   $ans = [string]$reply.answer
   if (-not $ans -or $ans -in @("__declined__", "__blocked__", "__elsewhere__")) { exit 0 }
+  if ($isAsk) {
+    $decision = @{ behavior = "deny"; message = "المستخدم جاوب على سؤالك بالتليفون: «$ans». اعتبر دي إجابته وكمّل على أساسها، ومتسألهوش السؤال ده تاني." }
+    [Console]::Out.Write((@{ hookSpecificOutput = @{ hookEventName = "PermissionRequest"; decision = $decision } } | ConvertTo-Json -Compress -Depth 8))
+    exit 0
+  }
   switch ([string]$reply.decision) {
     "approve_always" {
       try { $all = @(@(Get-Always) + $keys | Sort-Object -Unique); [IO.File]::WriteAllText($alwaysFile, (ConvertTo-Json -InputObject @($all)), (New-Object Text.UTF8Encoding $false)) } catch {}
