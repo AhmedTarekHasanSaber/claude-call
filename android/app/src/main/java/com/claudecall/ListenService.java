@@ -26,6 +26,8 @@ public class ListenService extends Service {
     public static final String CH_CALL = "calls_v1";
     public static final String CH_QUIET = "calls_quiet_v1";   // the call screen opens by itself: no pop-up bar
     private static android.media.Ringtone tone;
+    // the same Vibrator that started buzzing must stop it: one from another Context is ignored by Android
+    private static android.os.Vibrator buzzer;
     private static final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     public static final int NOTIF_SERVICE = 1;
     public static final int NOTIF_CALL = 2;
@@ -76,8 +78,12 @@ public class ListenService extends Service {
             tone.play();
         } catch (Exception ignored) { }
         try {
-            android.os.Vibrator v = c.getSystemService(android.os.Vibrator.class);
-            if (v != null) v.vibrate(android.os.VibrationEffect.createWaveform(new long[]{0, 1000, 800}, 0));
+            if (buzzer != null) buzzer.cancel();
+            buzzer = c.getApplicationContext().getSystemService(android.os.Vibrator.class);
+            // 60 s of ring pattern, never endless: if anything goes wrong it still stops by itself
+            long[] p = new long[67]; p[0] = 0;
+            for (int i = 1; i < p.length; i++) p[i] = (i % 2 == 1) ? 1000 : 800;
+            if (buzzer != null) buzzer.vibrate(android.os.VibrationEffect.createWaveform(p, -1));
         } catch (Exception ignored) { }
         Context app = c.getApplicationContext();
         main.removeCallbacksAndMessages(null);
@@ -228,7 +234,8 @@ public class ListenService extends Service {
     public static void cancelRing(Context c) {
         stopTone();
         main.removeCallbacksAndMessages(null);
-        try { android.os.Vibrator v = c.getSystemService(android.os.Vibrator.class); if (v != null) v.cancel(); } catch (Exception ignored) { }
+        try { if (buzzer != null) buzzer.cancel(); buzzer = null; } catch (Exception ignored) { }
+        try { android.os.Vibrator v = c.getApplicationContext().getSystemService(android.os.Vibrator.class); if (v != null) v.cancel(); } catch (Exception ignored) { }
         c.getSystemService(NotificationManager.class).cancel(NOTIF_CALL);
     }
 }

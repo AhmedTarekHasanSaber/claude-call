@@ -25,6 +25,7 @@ public class CallActivity extends WebActivity {
     @Override protected void onDestroy() {
         ListenService.callActive = false;
         if (current == this) current = null;
+        ListenService.cancelRing(getApplicationContext());   // the call screen is gone: no ring, no buzz left behind
         super.onDestroy();
     }
 }
