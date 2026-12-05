@@ -15,7 +15,7 @@ public class CallActivity extends WebActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setShowWhenLocked(true);
         setTurnScreenOn(true);
-        if (ListenService.queue.peek() == null) { super.onCreate(b); finish(); return; }
+        if (ListenService.queue.peek() == null) { super.onCreate(b); finishAndRemoveTask(); return; }
         ListenService.callActive = true;
         current = this;
         openedAt = System.currentTimeMillis();

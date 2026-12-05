@@ -122,7 +122,8 @@ public class JsBridge {
             setSpeaker(false);
             if (!ListenService.queue.isEmpty())
                 ui.postDelayed(safe(() -> ListenService.ring(a.getApplicationContext())), 1500);
-            a.finish();
+            // the call lives in its own task: closing it goes back to whatever you had open, not to the app
+            if (a instanceof CallActivity) a.finishAndRemoveTask(); else a.finish();
         });
     }
     @JavascriptInterface public void vibrate(int ms) {

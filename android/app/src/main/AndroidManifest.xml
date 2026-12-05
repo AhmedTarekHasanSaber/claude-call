@@ -38,6 +38,7 @@
 
         <activity android:name=".CallActivity"
             android:exported="false"
+            android:taskAffinity="com.claudecall.call"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:launchMode="singleTask"
