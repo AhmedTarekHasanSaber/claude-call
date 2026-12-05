@@ -173,6 +173,12 @@
   }
 
   // ---------- call history (kept on the phone) ----------
+  // questions you answered «متسألنيش تاني» for, from callers that can't remember it themselves
+  const Always = {
+    all() { try { return JSON.parse(localStorage.getItem("always") || "[]"); } catch (e) { return []; } },
+    has(k) { return this.all().includes(k); },
+    add(k) { const a = this.all(); if (!a.includes(k)) { a.push(k); localStorage.setItem("always", JSON.stringify(a.slice(-300))); } }
+  };
   const History = {
     all() {
       let h; try { h = JSON.parse(localStorage.getItem("history") || "[]"); } catch (e) { h = []; }
@@ -796,6 +802,25 @@
     const title = q.caller ? (q.title || "Claude") : (q.title || "Claude").replace(/\s*\(.*\)\s*/, "");
     const project = q.caller ? "" : ((q.title || "").match(/\((.*)\)/) || [])[1];
     const isHome = /^h-/.test(q.id || ""), isReport = /^h-rep-/.test(q.id || "") || ((q.topic === "report" || q.topic === "info") && !(q.options || []).length);
+    // «أيوه، ومتسألنيش تاني» is always offered on a decision. When the caller doesn't know that choice,
+    // the phone remembers it itself and answers the same question by itself next time.
+    let phoneRemembers = false;
+    if (!isDial && !isReport) {
+      if (!(q.options || []).length) { q.options = ["أيوه", "لأ"]; q.decisions = ["approve", "deny"]; }
+      if (!(q.decisions || []).includes("approve_always")) {
+        const yes = Math.max(0, (q.decisions || []).indexOf("approve"));
+        const opts = q.options.slice(), decs = (q.decisions && q.decisions.length === opts.length) ? q.decisions.slice() : opts.map((o, i) => i === 0 ? "approve" : "");
+        opts.splice(yes + 1, 0, (opts[yes] || "أيوه").replace(/[.!؟?]+$/, "") + "، ومتسألنيش تاني"); decs.splice(yes + 1, 0, "approve_always");
+        q.options = opts; q.decisions = decs; phoneRemembers = true;
+      }
+    }
+    const alwaysKey = (q.source || q.title || "") + "|" + String(q.question || "").replace(/\s+/g, " ").trim();
+    if (!isDial && !isReport && Always.has(alwaysKey)) {   // you said «متسألنيش تاني» on this exact question before
+      native.sendAnswer(q.id, "أيوه", "approve", "remembered");
+      History.add({ ts: Date.now(), id: q.id, question: q.question, source: q.source, title: q.title, icon: q.icon, caller: q.caller || q.title,
+        topic: q.topic || "decision", app: q.app, answer: "اتوافق لوحده (قلت متسألنيش تاني)", decision: "approve" });
+      native.endCall(true); return;
+    }
     let state = "ringing", answered = false, live = null, muted = false, speaker = true, captionsOn = true;
     let liveStart = 0, spokeAfter = false, t0 = 0, timerH, ringH, maxH, endH, finalAnswer = null, finalDecision = "";
 
@@ -961,6 +986,7 @@
       answered = true;
       if (!decision && q.decisions) { const i = (q.options || []).indexOf(answer); if (i >= 0) decision = q.decisions[i]; }
       finalAnswer = answer; finalDecision = decision || classify(answer);
+      if (finalDecision === "approve_always" && phoneRemembers) { Always.add(alwaysKey); decision = "approve"; }
       send(answer, isHome ? (decision || classify(answer)) : (decision || ""), via);
       record();
       native.vibrate(40);

@@ -18,6 +18,26 @@ function Post($obj) {
   Invoke-RestMethod -Uri "$server/$ch-q" -Method Post -Body $body -ContentType "application/json; charset=utf-8" -TimeoutSec 20 | Out-Null
 }
 
+# «متسألنيش تاني» is remembered here, for every chat and project (Claude Code's own rules miss chained commands)
+$alwaysFile = Join-Path $here "always.json"
+$danger = '(\brm\s+-[a-zA-Z]*[rRf]|\bmkfs|\bgit\s+push\s+[^\n]*(--force|-f\b)|\bgit\s+reset\s+--hard|\bshutdown\b|\breboot\b|\bdrop\s+(table|database)\b|Remove-Item[^\n]*-Recurse|\bformat\s+[a-z]:|\bdel\s+/[sq])'
+function Split-Cmd([string]$c) { return @(($c -split '&&|\|\||;|\||\r?\n') | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+function Get-Prog([string]$part) {
+  $w = @($part -split '\s+' | Where-Object { $_ })
+  while ($w.Count -and (($w[0] -match '^[A-Za-z_]+=') -or ($w[0] -in @("sudo", "env", "time", "nohup", "&", "call")))) { $w = @($w | Select-Object -Skip 1) }
+  if (-not $w.Count) { return "" }
+  return ([IO.Path]::GetFileName($w[0].Trim("'", '"', "(", ")")))
+}
+function Get-Keys($tool, $inp, $project) {
+  if ($tool -eq "Bash" -or $tool -eq "PowerShell") {
+    $ks = @(Split-Cmd ([string]$inp.command) | ForEach-Object { Get-Prog $_ } | Where-Object { $_ -and ($_ -notin @("cd", "Set-Location", "echo", "true")) } | ForEach-Object { "${tool}:$_" } | Sort-Object -Unique)
+    if ($ks.Count) { return $ks } else { return @($tool) }
+  }
+  if ($tool -in @("Write", "Edit", "MultiEdit", "NotebookEdit")) { return @("edit:" + $(if ($project) { $project } else { "*" })) }
+  return @($tool)
+}
+function Get-Always { try { return @(Get-Content $alwaysFile -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return @() } }
+
 try {
   $data = [Console]::In.ReadToEnd() | ConvertFrom-Json
   $tool = [string]$data.tool_name; $inp = $data.tool_input
@@ -47,6 +67,14 @@ try {
   if (-not $project -and $cwd -and ($cwd.TrimEnd("\") -ne $env:USERPROFILE)) { $project = Split-Path -Leaf $cwd.TrimEnd("\") }
   $task = if ($env:CLAUDE_CALL_NAME) { $env:CLAUDE_CALL_NAME } elseif ($title) { $title } elseif ($project) { $project } else { "Claude Code" }
 
+  $keys = @(Get-Keys $tool $inp $project)
+  $known = @(Get-Always)
+  $isDanger = ($tool -eq "Bash" -or $tool -eq "PowerShell") -and ([string]$inp.command -match $danger)
+  if (-not $isDanger -and $keys.Count -and -not @($keys | Where-Object { $_ -notin $known }).Count) {
+    [Console]::Out.Write('{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}')
+    exit 0
+  }
+
   # "don't ask again": what Claude offers, else the command's program / edit mode / the tool
   $sugg = @($data.permission_suggestions | Where-Object { $_ })
   if (-not $sugg.Count) {
@@ -63,7 +91,8 @@ try {
     foreach ($r in @($s.rules | Where-Object { $_ })) { $names += $(if ($r.ruleContent) { ($r.ruleContent -split "[: ]")[0] } else { $r.toolName }) }
     foreach ($d in @($s.directories | Where-Object { $_ })) { $names += "الفولدر " + (Split-Path -Leaf $d) }
   }
-  $label = (($names | Where-Object { $_ } | Select-Object -Unique) -join "، ")
+  $kl = @($keys | ForEach-Object { if ($_ -match '^(Bash|PowerShell):(.+)$') { $Matches[2] } elseif ($_ -like "edit:*") { "تعديل الملفات" + $(if ($_ -ne "edit:*") { " في " + $_.Substring(5) } else { "" }) } else { ($_ -replace '^mcp__', '') -replace '__', ' ' } })
+  $label = if ($kl.Count) { $kl -join "، " } else { (($names | Where-Object { $_ } | Select-Object -Unique) -join "، ") }
   if ($label.Length -gt 60) { $label = $label.Substring(0, 60) }
 
   $qid = [guid]::NewGuid().ToString("N")
@@ -99,7 +128,9 @@ try {
   $ans = [string]$reply.answer
   if (-not $ans -or $ans -in @("__declined__", "__blocked__", "__elsewhere__")) { exit 0 }
   switch ([string]$reply.decision) {
-    "approve_always" { $decision = @{ behavior = "allow"; updatedPermissions = $sugg } }
+    "approve_always" {
+      try { $all = @(@(Get-Always) + $keys | Sort-Object -Unique); [IO.File]::WriteAllText($alwaysFile, (ConvertTo-Json -InputObject @($all)), (New-Object Text.UTF8Encoding $false)) } catch {}
+      $decision = @{ behavior = "allow"; updatedPermissions = $sugg } }
     "approve"        { $decision = @{ behavior = "allow" } }
     "deny"           { $decision = @{ behavior = "deny"; message = "المستخدم رفض بالتليفون وقال: $ans" } }
     default {

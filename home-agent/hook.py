@@ -35,13 +35,38 @@ def needs_phone(tool, inp):
         return False
     if tool == "WebFetch":
         return False
+    known = always()
     if tool == "Bash":
-        return not all(safe_part(p) for p in split_command(inp.get("command", "")))
-    return True
+        if DANGER.search(inp.get("command", "")):
+            return True
+        return not all(safe_part(p) or program(p) in known for p in split_command(inp.get("command", "")))
+    return tool not in known
 
 # A chain of read-only commands is still read-only: "cat notes.md 2>/dev/null; echo ---; curl -s http://x"
 HARMLESS_REDIRECT = re.compile(r"\s*(2>\s*/dev/null|2>&1|>\s*/dev/null|&>\s*/dev/null)")
 EXTRA_FILE = "/data/safe_actions.txt"   # one regex per line: actions you allowed without asking (e.g. the speaker)
+ALWAYS_FILE = "/data/always.json"       # «متسألنيش تاني» on the phone: programs / tools you allowed for good
+
+def program(part):
+    words = part.split()
+    while words and ("=" in words[0].split("/")[0] or words[0] in ("sudo", "env", "time", "nohup")):
+        words = words[1:]
+    if words and words[0] == "ssh":   # ssh host 'cmd': remember the host + the remote program
+        rest = [w for w in words[1:] if not w.startswith("-")]
+        if len(rest) >= 2:
+            return "ssh " + rest[0] + " " + os.path.basename(rest[1].strip("'\""))
+    return os.path.basename(words[0]) if words else ""
+
+def always():
+    try:
+        return set(json.load(open(ALWAYS_FILE, encoding="utf-8")))
+    except Exception:
+        return set()
+
+def keys_for(tool, inp):
+    if tool == "Bash":
+        return sorted({program(p) for p in split_command(inp.get("command", "")) if program(p)})
+    return [tool]
 
 def split_command(c):
     parts, cur, q = [], "", None
@@ -94,7 +119,7 @@ def main():
         return out("allow", "read-only")
     qid = "h-ask-" + uuid.uuid4().hex[:12]
     ntfy.publish("q", {"id": qid, "title": "الـ NAS", "source": "nas", "icon": "🗄️", "topic": "decision", "question": describe(tool, inp),
-                       "options": ["أيوه", "أيوه، ومتسألنيش تاني على الأمر ده", "لأ"],
+                       "options": ["أيوه", "أيوه، ومتسألنيش تاني على " + ("، ".join(keys_for(tool, inp))[:60] or "ده"), "لأ"],
                        "decisions": ["approve", "approve_always", "deny"], "kind": "confirm"})
     a = ntfy.wait_answer(qid, int(os.environ.get("AGENT_ASK_TIMEOUT", "180")))
     if a and a.get("answer") == "__blocked__":
@@ -105,10 +130,9 @@ def main():
         return out("deny", "الرد ماكانش موقّع من التطبيق، فاترفض.")
     d = a.get("decision") or ""
     if d == "approve_always":
-        if tool == "Bash" and not DANGER.search(inp.get("command", "")):
+        if not (tool == "Bash" and DANGER.search(inp.get("command", ""))):
             try:
-                with open(EXTRA_FILE, "a", encoding="utf-8") as f:
-                    f.write(re.escape(inp.get("command", "").strip()) + "\n")
+                json.dump(sorted(always() | set(keys_for(tool, inp))), open(ALWAYS_FILE, "w", encoding="utf-8"), ensure_ascii=False)
             except OSError:
                 pass
         return out("allow", "وافق على التليفون وقال متسألنيش تاني")

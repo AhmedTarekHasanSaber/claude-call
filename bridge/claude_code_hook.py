@@ -60,6 +60,82 @@ def project_name(cwd):
 
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 
+# ---------- «متسألنيش تاني»: remembered here, so it holds in every chat and every project ----------
+# Claude Code's own "always allow" rules miss a lot (chained commands, session-only rules), so the hook
+# keeps its own list in ~/.claude-call/always.json and answers by itself before it would ring you.
+ALWAYS_FILE = os.path.join(os.path.expanduser("~"), ".claude-call", "always.json")
+# never auto-approved even after «متسألنيش تاني»: these can lose data for good
+DANGER = re.compile(r"(\brm\s+-[a-zA-Z]*[rRf]|\bmkfs|\bdd\s+[^\n]*of=|\bgit\s+push\s+[^\n]*(--force|-f\b)|\bgit\s+reset\s+--hard|"
+                    r"\bshutdown\b|\breboot\b|\bdrop\s+(table|database)\b|Remove-Item[^\n]*-Recurse|\bformat\s+[a-z]:)", re.I)
+
+def split_command(c):
+    parts, cur, q, i = [], "", None, 0
+    while i < len(c):
+        ch = c[i]
+        if q:
+            cur += ch
+            if ch == q: q = None
+        elif ch in "'\"":
+            q = ch; cur += ch
+        elif c.startswith("&&", i) or c.startswith("||", i):
+            parts.append(cur); cur = ""; i += 1
+        elif ch in ";|\n":
+            parts.append(cur); cur = ""
+        else:
+            cur += ch
+        i += 1
+    parts.append(cur)
+    return [p.strip() for p in parts if p.strip()]
+
+def program(part):
+    words = part.split()
+    while words and ("=" in words[0].split("/")[0] or words[0] in ("sudo", "env", "time", "nohup", "command", "exec")):
+        words = words[1:]
+    return os.path.basename(words[0]).strip("'\"()") if words else ""
+
+def keys_for(tool, inp, project):
+    """What «متسألنيش تاني» covers: each program in the command, editing files in this project, or the tool."""
+    if tool in ("Bash", "PowerShell"):
+        progs = [program(p) for p in split_command(inp.get("command") or "")]
+        progs = [p for p in progs if p and p not in ("cd", "true", "echo", "set")]
+        return sorted({f"{tool}:{p}" for p in progs}) or [tool]
+    if tool in EDIT_TOOLS:
+        return [f"edit:{project or '*'}"]
+    return [tool]
+
+def key_label(keys):
+    out = []
+    for k in keys:
+        if k.startswith(("Bash:", "PowerShell:")): out.append(k.split(":", 1)[1])
+        elif k.startswith("edit:"): out.append("تعديل الملفات" + ("" if k == "edit:*" else " في " + k[5:]))
+        else: out.append(k.replace("mcp__", "").replace("__", " "))
+    label = "، ".join(out)
+    return label if len(label) <= 60 else label[:57] + "…"
+
+def load_always():
+    try:
+        return set(json.load(open(ALWAYS_FILE, encoding="utf-8")))
+    except Exception:
+        return set()
+
+def remember(keys):
+    s = load_always() | set(keys)
+    try:
+        os.makedirs(os.path.dirname(ALWAYS_FILE), exist_ok=True)
+        json.dump(sorted(s), open(ALWAYS_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    except OSError as e:
+        print(f"claude-call: couldn't save always: {e}", file=sys.stderr)
+
+def allowed_before(tool, inp, keys):
+    if tool in ("Bash", "PowerShell") and DANGER.search(inp.get("command") or ""):
+        return False
+    known = load_always()
+    return bool(keys) and all(k in known for k in keys)
+
+def allow_out():
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest",
+                                             "decision": {"behavior": "allow"}}}))
+
 def own_rule(tool, inp):
     """When Claude offers no 'don't ask again', make one: the command's program, the edit mode, or the tool."""
     if tool == "Bash":
@@ -103,9 +179,12 @@ def main():
     project = project_name(cwd)
     task = os.environ.get("CLAUDE_CALL_NAME") or chat_title(data) or project or "Claude Code"
     timeout = int(os.environ.get("CLAUDE_CALL_TIMEOUT", "240"))
+    keys = keys_for(tool, inp, project)
+    if allowed_before(tool, inp, keys):
+        return allow_out()   # you already said «متسألنيش تاني» on this
     try:
         sugg = data.get("permission_suggestions") or own_rule(tool, inp)
-        label = always_label(sugg)
+        label = key_label(keys) or always_label(sugg)
         options = ["أيوه", "أيوه، ومتسألنيش تاني" + (f" على {label}" if label else "")]
         decisions = ["approve", "approve_always"]
         options.append("لأ"); decisions.append("deny")
@@ -119,6 +198,8 @@ def main():
         return
     ans = reply["answer"]
     kind = {"approve": "yes", "approve_always": "always", "deny": "no", "instructions": "other"}.get(reply.get("decision")) or classify(ans)
+    if kind == "always":
+        remember(keys)
     if kind == "always" and sugg:
         decision = {"behavior": "allow", "updatedPermissions": sugg}
     elif kind in ("yes", "always"):
