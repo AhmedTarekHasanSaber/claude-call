@@ -137,7 +137,13 @@
 
   // ---------- call history (kept on the phone) ----------
   const History = {
-    all() { try { return JSON.parse(localStorage.getItem("history") || "[]"); } catch (e) { return []; } },
+    all() {
+      let h; try { h = JSON.parse(localStorage.getItem("history") || "[]"); } catch (e) { h = []; }
+      // calls the phone turned away (blocked caller / airplane mode) wait in native until we read them (APK 11+)
+      let b = []; try { if (window.Native && window.Native.takeBlocked) b = JSON.parse(window.Native.takeBlocked() || "[]"); } catch (e) {}
+      if (b.length) { h = h.concat(b).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 100); localStorage.setItem("history", JSON.stringify(h)); }
+      return h;
+    },
     add(item) { const h = this.all(); h.unshift(item); localStorage.setItem("history", JSON.stringify(h.slice(0, 100))); }
   };
   // ---------- Gemini usage (estimated on the phone; Google has no balance API for free keys) ----------
@@ -354,8 +360,8 @@
   function recSource(h) { return h.source || (h.project ? "claude:" + h.project.toLowerCase() : ""); }
   function recRow(h, i) {
     const ok = /^approve/.test(h.decision || ""), no = h.decision === "deny" || h.answer === "__declined__" || h.missed;
-    const color = h.missed ? "#f2443a" : ok ? "var(--green)" : no ? "#f2443a" : "#3e91ff";
-    const ans = h.missed ? "فائتة" : h.answer === "__declined__" ? "رفضت المكالمة" : h.answer === "__elsewhere__" ? "اتقرر من الكمبيوتر" : esc(h.answer);
+    const color = h.blocked ? "#8e8e93" : h.missed ? "#f2443a" : ok ? "var(--green)" : no ? "#f2443a" : "#3e91ff";
+    const ans = h.blocked === "airplane" ? "اتمنعت: وضع الطيارة ✈️" : h.blocked ? "اتمنعت: إنت قافل المتصل ده أو النوع ده" : h.missed ? "فائتة" : h.answer === "__declined__" ? "رفضت المكالمة" : h.answer === "__elsewhere__" ? "اتقرر من الكمبيوتر" : esc(h.answer);
     const who = h.topic === "dial" ? "إنت اتصلت بالبيت" : (h.caller || (h.project ? "Claude Code · " + h.project : h.title || "Claude"));
     const isClaude = h.app === "claude" || /^Claude|^claude:/.test(who + recSource(h));
     const av = h.topic === "dial" ? `<div class="ic" style="background:var(--green)">${I.home}</div>`

@@ -42,13 +42,19 @@ public class CallRules {
     private static int mins(String hhmm) {
         try { String[] p = hhmm.split(":"); return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]); } catch (Exception e) { return 0; }
     }
+    /** Blocked calls since the last read; the log keeps them from then on. */
+    public static synchronized String takeBlocked(Context c) {
+        String s = sp(c).getString("blockedLog", "[]");
+        sp(c).edit().remove("blockedLog").apply();
+        return s;
+    }
     public static synchronized boolean airplane(Context c) { return airplaneActive(read(c, "rules").optJSONObject("*")); }
 
     public static synchronized boolean allow(Context c, Question q) {
-        boolean ok = true;
+        boolean ok = true, air = false;
         JSONObject star = read(c, "rules").optJSONObject("*");
         if (airplaneActive(star)) {
-            ok = false;
+            ok = false; air = true;
             JSONArray al = star.optJSONArray("allow");
             if (al != null) for (int i = 0; i < al.length(); i++) if (q.topic.equals(al.optString(i))) ok = true;
         }
@@ -74,6 +80,18 @@ public class CallRules {
             if (!ok) me.put("blocked", me.optInt("blocked") + 1);
             all.put(q.source, me);
             sp(c).edit().putString("callers", all.toString()).apply();
+            if (!ok) {   // keep it for the log: the web UI picks these up with takeBlocked()
+                JSONArray log;
+                try { log = new JSONArray(sp(c).getString("blockedLog", "[]")); } catch (Exception e) { log = new JSONArray(); }
+                JSONObject e = new JSONObject();
+                e.put("ts", System.currentTimeMillis()); e.put("id", q.id); e.put("question", q.text);
+                e.put("title", q.title); e.put("caller", me.optString("name")); e.put("source", q.source);
+                e.put("icon", q.icon); e.put("topic", q.topic); e.put("app", q.raw.optString("app", ""));
+                e.put("kind", q.raw.optString("kind", "")); e.put("blocked", air ? "airplane" : "rule");
+                log.put(e);
+                while (log.length() > 50) log.remove(0);
+                sp(c).edit().putString("blockedLog", log.toString()).apply();
+            }
         } catch (Exception ignored) { }
         return ok;
     }
