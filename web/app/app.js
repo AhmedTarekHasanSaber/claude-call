@@ -76,54 +76,91 @@
   const TOPICS = { decision: "قرارات", alert: "أعطال", report: "تقارير", info: "تنبيهات" };
   // Every caller (program, or Claude chat) gets its own invented picture: a character on a colour.
   // It is chosen once and pinned, so the same caller always looks the same.
-  const FACES = ["🦊","🐙","🦉","🐢","🦁","🐼","🐧","🦄","🐝","🦋","🐳","🐲","🌵","🍉","🚀","🎈","🍩","🎸","🪐","⚡","🌋","🧠","🛰️","🎯","🧩","🦖","🐸","🐨","🦜","🍄","🌻","🐬","🦒","🐞","🦩","🐺","🍕","🎲","🔮","🧁"];
-  // icons that match what the chat or program is about (first match wins)
+  // ---------- caller pictures: professional line icons, matched to what the caller is about ----------
+  // [key, color, svg inner (24x24, stroked)]
+  const ICONS = {
+    phone:  ["#2f6fdf", '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'],
+    video:  ["#c2410c", '<rect x="3" y="7" width="13" height="11" rx="2"/><path d="m16 11 5-3v9l-5-3"/>'],
+    media:  ["#9333ea", '<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>'],
+    router: ["#0e7490", '<path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1.2"/><path d="M2 9a14.5 14.5 0 0 1 20 0"/>'],
+    server: ["#475569", '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>'],
+    speaker:["#0f766e", '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'],
+    desk:   ["#57534e", '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>'],
+    home:   ["#15803d", '<path d="m3 11 9-7 9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>'],
+    music:  ["#be185d", '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'],
+    money:  ["#047857", '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>'],
+    mail:   ["#1d4ed8", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>'],
+    camera: ["#3f3f46", '<path d="M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>'],
+    game:   ["#6d28d9", '<rect x="2.5" y="7" width="19" height="11" rx="4.5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>'],
+    design: ["#db2777", '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>'],
+    chart:  ["#0369a1", '<path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>'],
+    lock:   ["#b45309", '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/>'],
+    web:    ["#0284c7", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'],
+    doc:    ["#4338ca", '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/>'],
+    travel: ["#0891b2", '<path d="M10.5 21v-2l2-1.5V13l8 2.5V13l-8-5V4.5a1.5 1.5 0 0 0-3 0V8l-8 5v2.5l8-2.5v4.5l2 1.5v2z" transform="translate(1.5 0) scale(.92)"/>'],
+    bot:    ["#c2563a", '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.5 13h.01M14.5 13h.01M9.5 16h5M3 12.5v2M21 12.5v2"/>'],
+    tools:  ["#b91c1c", '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2z"/><path d="M7 3.5 10.5 7 8 9.5 4.5 6"/>'],
+    code:   ["#334155", '<path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5l-3 14"/>'],
+    alert:  ["#dc2626", '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2h.01"/>']
+  };
+  // what the chat or program is about -> icon (first match wins)
   const TOPIC_ICONS = [
-    [/apk|android|mobile|phone|موبايل|تليفون|تطبيق|app\b|call|مكالم/i, "📱"],
-    [/video|فيديو|farewell|film|movie|render|رندر|مونتاج/i, "🎬"],
-    [/plex|media|tdarr|sonarr|radarr|مسلسل|فيلم/i, "🍿"],
-    [/router|راوتر|wifi|واي ?فاي|network|شبكة|نت\b|internet|انترنت/i, "📡"],
-    [/nas|server|سيرفر|docker|backup|باك ?اب|storage|تخزين/i, "🗄️"],
-    [/speaker|سماعة|ياسمينا|yasmina|voice|صوت/i, "🔊"],
-    [/desk|مكتب|esp32|arduino|linak/i, "🪑"],
-    [/home|البيت|بيت|smart|ذكي|light|نور|lamp/i, "🏠"],
-    [/music|song|أغاني|اغاني|موسيقى|spotify/i, "🎵"],
-    [/money|فلوس|bank|بنك|invoice|فاتورة|budget|ميزانية|price|سعر/i, "💰"],
-    [/mail|email|ايميل|إيميل|gmail/i, "✉️"],
-    [/photo|image|صور|camera|كاميرا|poster/i, "📷"],
-    [/game|لعبة|العاب|ألعاب/i, "🎮"],
-    [/design|تصميم|ui|ux|واجهة|logo|لوجو/i, "🎨"],
-    [/data|database|sql|excel|sheet|dashboard|داشبورد|تقرير|report|chart/i, "📊"],
-    [/secur|password|باسورد|أمان|امان|key|مفتاح|login/i, "🔒"],
-    [/web|site|موقع|landing|html|seo/i, "🌐"],
-    [/doc|pdf|word|مستند|ملف|كتاب|book|write|كتابة|مقال/i, "📄"],
-    [/travel|سفر|trip|flight|طيران|booking|فندق/i, "🧳"],
-    [/bot|agent|ai\b|claude|gpt|gemini|ذكاء/i, "🤖"],
-    [/bug|error|fix|crash|عطل|مشكلة|إصلاح/i, "🛠️"],
-    [/code|git|repo|python|script|كود|برمجة|deploy/i, "💻"]
+    [/apk|android|mobile|phone|موبايل|تليفون|تطبيق|app\b|call|مكالم/i, "phone"],
+    [/video|فيديو|farewell|film|render|رندر|مونتاج/i, "video"],
+    [/plex|jellyfin|media|tdarr|sonarr|radarr|مسلسل|فيلم|movie/i, "media"],
+    [/router|راوتر|wifi|واي ?فاي|network|شبكة|نت\b|internet|انترنت/i, "router"],
+    [/nas|server|سيرفر|docker|backup|باك ?اب|storage|تخزين/i, "server"],
+    [/speaker|سماعة|ياسمينا|yasmina|voice|صوت/i, "speaker"],
+    [/desk|مكتب|esp32|arduino|linak|mac|dynabook|laptop|لابتوب/i, "desk"],
+    [/home|البيت|بيت|smart|ذكي|light|نور|lamp/i, "home"],
+    [/music|song|أغاني|اغاني|موسيقى|spotify/i, "music"],
+    [/money|فلوس|bank|بنك|invoice|فاتورة|budget|ميزانية|price|سعر/i, "money"],
+    [/mail|email|ايميل|إيميل|gmail/i, "mail"],
+    [/photo|image|صور|camera|كاميرا|poster/i, "camera"],
+    [/game|لعبة|العاب|ألعاب/i, "game"],
+    [/design|تصميم|ui|ux|واجهة|logo|لوجو/i, "design"],
+    [/data|database|sql|excel|sheet|dashboard|داشبورد|تقرير|report|chart/i, "chart"],
+    [/secur|password|باسورد|أمان|امان|key|مفتاح|login/i, "lock"],
+    [/web|site|موقع|landing|html|seo/i, "web"],
+    [/doc|pdf|word|مستند|ملف|كتاب|book|write|كتابة|مقال/i, "doc"],
+    [/travel|سفر|trip|flight|طيران|booking|فندق/i, "travel"],
+    [/bug|error|fix|crash|عطل|مشكلة|إصلاح/i, "tools"],
+    [/code|git|repo|python|script|كود|برمجة|deploy/i, "code"],
+    [/bot|agent|ai\b|claude|gpt|gemini|ذكاء/i, "bot"]
   ];
+  // emoji some callers send (older scripts) -> the matching clean icon
+  const EMOJI_ICON = { "🗄️": "server", "🗄": "server", "🎞️": "video", "🎬": "video", "📱": "phone", "📡": "router", "🔊": "speaker",
+    "🏠": "home", "🍿": "media", "🎵": "music", "💰": "money", "✉️": "mail", "📷": "camera", "🎮": "game", "🎨": "design",
+    "📊": "chart", "🔒": "lock", "🌐": "web", "📄": "doc", "🧳": "travel", "🤖": "bot", "🛠️": "tools", "💻": "code", "🚨": "alert", "🪑": "desk" };
+  const MONO = ["#475569", "#2f6fdf", "#0f766e", "#7c3aed", "#b45309", "#be185d", "#0369a1", "#15803d"];
+  /** The picture pinned to a caller: an icon that fits what it is about, else its initials. Stays the same once chosen. */
   function pinnedFace(key, hint) {
-    let m = {}; try { m = JSON.parse(localStorage.getItem("faces") || "{}"); } catch (e) {}
+    let m = {}; try { m = JSON.parse(localStorage.getItem("faces2") || "{}"); } catch (e) {}
     if (!m[key] || (m[key].auto && hint)) {
-      let h = 0; for (const ch of key) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-      const used = new Set(Object.values(m).map((v) => v.e));
       const topic = hint ? TOPIC_ICONS.find(([re]) => re.test(hint)) : null;
-      if (topic) { m[key] = { e: topic[1], hue: h % 360 }; try { localStorage.setItem("faces", JSON.stringify(m)); } catch (x) {} return m[key]; }
-      if (m[key]) return m[key];
-      let e = FACES[h % FACES.length];
-      for (let i = 0; i < FACES.length && used.has(e); i++) e = FACES[(h + i * 7) % FACES.length];
-      m[key] = { e, hue: h % 360, auto: true };
-      try { localStorage.setItem("faces", JSON.stringify(m)); } catch (x) {}
+      if (topic) m[key] = { k: topic[1] };
+      else if (!m[key]) {
+        let h = 0; for (const ch of key) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+        const name = String(hint || key).replace(/^claude[:|]?|Claude Code ·?/gi, "").trim();
+        const words = name.split(/[\s\-_|:]+/).filter(Boolean);
+        const init = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || "?").slice(0, 2)).toUpperCase();
+        m[key] = { t: init, c: MONO[h % MONO.length], auto: true };
+      }
+      try { localStorage.setItem("faces2", JSON.stringify(m)); } catch (x) {}
     }
     return m[key];
   }
-  /** key: who to pin the picture to; icon: a URL or emoji the caller sent (wins); claude: add the Claude badge */
+  /** key: who to pin the picture to; icon: a URL, an icon name or an emoji the caller sent (wins); claude: add the Claude badge */
   function avatarHTML(key, icon, cls, claude, hint) {
     const badge = claude ? `<i class="badge">${I.spark}</i>` : "";
     if (/^https?:\/\//.test(icon || "")) return `<div class="${cls}" style="background:#333"><img src="${esc(icon)}" alt="">${badge}</div>`;
-    const f = pinnedFace(String(key || "?"), hint);
-    const bg = `background:linear-gradient(135deg,hsl(${f.hue} 60% 52%),hsl(${(f.hue + 45) % 360} 55% 34%))`;
-    return `<div class="${cls}" style="${bg}"><span>${esc(icon && icon !== "claude" ? icon : f.e)}</span>${badge}</div>`;
+    const sent = icon && icon !== "claude" ? (ICONS[icon] ? icon : EMOJI_ICON[icon]) : null;
+    const f = sent ? { k: sent } : pinnedFace(String(key || "?"), hint);
+    if (f.k && ICONS[f.k]) {
+      const [c, svg] = ICONS[f.k];
+      return `<div class="${cls} pro" style="background:linear-gradient(145deg,${c},color-mix(in srgb,${c} 70%,#000))"><svg class="pi" viewBox="0 0 24 24">${svg}</svg>${badge}</div>`;
+    }
+    return `<div class="${cls} pro" style="background:linear-gradient(145deg,${f.c || "#475569"},color-mix(in srgb,${f.c || "#475569"} 70%,#000))"><b class="mono">${esc(f.t || "?")}</b>${badge}</div>`;
   }
 
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
