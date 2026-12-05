@@ -184,8 +184,10 @@
     setMuted(v) { this.muted = v; }
     /** Speak something specific by asking the model to say it (e.g. after a tapped answer). */
     say(instruction) {
+      // mid-call text goes as realtime input: a clientContent turn after the mic audio started is what native-audio
+      // sessions dropped with 1007 «CONTENT_TYPE_AUDIO is not supported» (seen right after a tapped answer)
       if (this.ws && this.ws.readyState === 1)
-        this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: instruction }] }], turnComplete: true } }));
+        this.ws.send(JSON.stringify({ realtimeInput: { text: instruction } }));
     }
     stop() {
       try { localStorage.setItem("lastCallDiag", JSON.stringify({ ts: Date.now(), model: this.model, micMax: +(this.micMax || 0).toFixed(3),
