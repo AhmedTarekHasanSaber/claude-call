@@ -131,6 +131,98 @@ def watch_services():
             print("watch:", e, flush=True)
         time.sleep(300)
 
+# ---------- cameras: keep them connected to Surveillance Camera on the NAS ----------
+# /data/cameras.json (written by the first discovery run, kept on the NAS only):
+#   {"cameras": [{"name": "Cam1", "ip": "...", "check": "<shell cmd, exit 0 = the NAS is getting video from it>"}]}
+# Knowledge about how to reconnect a camera lives in /data/cameras.md: every fix adds what worked.
+CAM_FILE, CAM_NOTES, CAM_LOG = "/data/cameras.json", "/data/cameras.md", "/data/cameras.log"
+CAM_EVERY = int(os.environ.get("CAMERA_CHECK_SECONDS", "300"))
+
+def cam_log(line):
+    print("cameras:", line, flush=True)
+    try:
+        with open(CAM_LOG, "a", encoding="utf-8") as f: f.write(time.strftime("%Y-%m-%d %H:%M ") + line + "\n")
+    except OSError: pass
+
+def tcp_open(ip, port, timeout=3):
+    import socket
+    try:
+        with socket.create_connection((ip, port), timeout=timeout): return True
+    except OSError: return False
+
+def cam_ok(c):
+    """(on the network, NAS gets video): the second is None when there is no check command yet."""
+    net = any(tcp_open(c["ip"], p) for p in (554, 8000))
+    rec = None
+    if c.get("check"):
+        try: rec = subprocess.run(c["check"], shell=True, capture_output=True, timeout=60).returncode == 0
+        except Exception: rec = False
+    return net, rec
+
+def cam_discover():
+    result, sid = run_claude(
+        "مهمة إعداد (من غير ما تكلم صاحب البيت): عايزين نراقب كاميرات EZVIZ اللي في البيت ونتأكد إنها واصلة لبرنامج "
+        "«Surveillance Camera» على الـ NAS (UGOS)، لأنها ساعات بتعلّق عليه، خصوصًا بعد انقطاع الكهربا. "
+        "1) لاقي الكاميرات من الراوتر (أسماء زي Cam1/Cam2/Cam3 في dnsmasq.leases). "
+        "2) اعرف من على الـ NAS (ssh nas) إزاي تتأكد إن Surveillance Camera بيستقبل فيديو من كل كاميرا دلوقتي: "
+        "فولدر التسجيلات وآخر ملف اتكتب، أو قاعدة بيانات/لوج/API بتاع البرنامج. اقرا بس، ماتغيّرش حاجة. "
+        f"3) اكتب {CAM_FILE} بالشكل ده بالظبط: "
+        "{\"cameras\":[{\"name\":\"Cam1\",\"ip\":\"<ip>\",\"check\":\"<أمر shell يتشغّل من الحاوية دي (ممكن ssh nas '...') ويرجع exit 0 لو الفيديو واصل في آخر 15 دقيقة>\"}]} "
+        f"وجرّب كل check بنفسك. 4) في {CAM_NOTES} اكتب اللي عرفته: البرنامج متسطّب فين، بيسجّل فين، وإزاي ممكن تعمل reconnect "
+        "لكاميرا (من API أو إعدادات البرنامج أو ريستارت للخدمة) من غير ما تجرّبه. "
+        "5) شوف كمان لو Surveillance Camera أو الكاميرات بتطلّع أحداث face/person detection في حتة نقدر نقراها (لوج، داتابيز، API، فولدر لقطات)، "
+        "واكتب في نفس الملف إزاي نعرف إن وش اتلقط، وفين الفيديو بتاعه، لأن صاحب البيت عايز الفيديو ده يشتغل على التلفزيون. "
+        "في الآخر قول في جملتين لقيت إيه: الكاميرات واصلة ولا لأ، وينفع نعرض فيديو الوش على التلفزيون ولا محتاجين إيه.", mode="command")
+    cam_log("discovery: " + result[:300])
+    report(result, sid, "الكاميرات")   # he asked for this: tell him what was found
+
+def cam_fix(c, net, rec):
+    why = "مش بترد على الشبكة خالص" if not net else "على الشبكة بس Surveillance Camera مش بيستقبل منها فيديو (معلّقة)"
+    result, _ = run_claude(
+        f"الكاميرا «{c['name']}» ({c['ip']}) {why}. رجّعها تتوصل بـ Surveillance Camera على الـ NAS. "
+        f"اقرا {CAM_NOTES} الأول (فيه اللي نجح قبل كده). لو الشبكة واقعة: اتأكد إنها مش ظاهرة في الراوتر واستنى، مفيش في إيدك غير كده. "
+        "لو الشبكة شغالة: اعمل reconnect للكاميرا في Surveillance Camera (تعطيل وتفعيل القناة، أو إعادة الاتصال، أو ريستارت للخدمة بتاعته لو مفيش غير كده). "
+        f"بعدها اتأكد بالأمر ده إن الفيديو رجع: {c.get('check') or 'افحص بنفسك'}. "
+        f"وضيف في {CAM_NOTES} الطريقة اللي نجحت أو اللي فشلت. في الآخر قول نجحت ولا لأ في جملة.", mode="command")
+    cam_log(f"{c['name']}: fix tried ({why}): {result[:200]}")
+
+def watch_cameras():
+    """Every 5 minutes: is each camera on the network and is the NAS getting its video? If not, fix it; call only if that fails."""
+    time.sleep(240)   # after a power cut the NAS, router and cameras come back together: give them a few minutes
+    bad, fixes, told, discovered = {}, {}, {}, False
+    while True:
+        try:
+            try:
+                with open(CAM_FILE, encoding="utf-8") as f: cams = json.load(f).get("cameras") or []
+            except (OSError, ValueError): cams = None
+            if cams is None:
+                if not discovered:
+                    discovered = True
+                    cam_log("no cameras.json: discovering")
+                    cam_discover()
+            for c in cams or []:
+                name = c.get("name") or c.get("ip")
+                net, rec = cam_ok(c)
+                if net and rec is not False:
+                    if bad.get(name): cam_log(f"{name}: back")
+                    bad[name] = 0; fixes[name] = 0; continue
+                bad[name] = bad.get(name, 0) + 1
+                if bad[name] < 2: continue   # one miss can be a blip
+                if fixes.get(name, 0) < 2 and bad[name] % 2 == 0:   # try to fix every 10 min, twice
+                    fixes[name] = fixes.get(name, 0) + 1
+                    cam_fix(c, net, rec)
+                elif fixes.get(name, 0) >= 2 and time.time() - told.get(name, 0) > 12 * 3600 and time.time() > _mutes().get("cam:" + name, 0):
+                    told[name] = time.time()
+                    aid = "h-alr-" + uuid.uuid4().hex[:12]
+                    with lock: alerts[aid] = (f"الكاميرا {name}", "", "cam:" + name, False)
+                    ntfy.publish("q", {"id": aid, "title": TITLE, "topic": "alert", **WHO,
+                        "question": f"الكاميرا {name} مش واصلة لبرنامج المراقبة على الـ NAS بقالها {bad[name] * CAM_EVERY // 60} دقيقة، "
+                                    f"وجرّبت أرجّعها مرتين ومنفعش ({'مش على الشبكة خالص: غالبًا فاصلة كهربا أو واي فاي' if not net else 'على الشبكة بس البرنامج مش بيستقبل منها'}). أحاول تاني؟",
+                        "options": ["أيوه حاول تاني", "سيبها"], "decisions": ["approve", "deny"]})
+        except Exception as e:
+            print("cameras:", e, flush=True)
+        time.sleep(CAM_EVERY)
+
 def handle(prompt: str, resume: str = None):
     result, sid = run_claude(prompt, resume)
     report(result, sid or resume)
@@ -203,4 +295,5 @@ if __name__ == "__main__":
     threading.Thread(target=followups, daemon=True).start()
     threading.Thread(target=daily_report, daemon=True).start()
     threading.Thread(target=watch_services, daemon=True).start()
+    threading.Thread(target=watch_cameras, daemon=True).start()
     commands()
