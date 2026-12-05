@@ -51,7 +51,7 @@
       await this._audio();
       if (this.closed || !this.ws || this.ws.readyState !== 1) return false;
       this.o.onReady && this.o.onReady(this.model);
-      this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
+      this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
       return true;
     }
     async start() { return (await this.connect()) && (await this.begin()); }

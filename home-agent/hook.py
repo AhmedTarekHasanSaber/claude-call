@@ -28,16 +28,23 @@ DANGER = re.compile(r"""(\brm\s+-[a-zA-Z]*[rR]|\bmkfs|\bdd\s+[^\n]*of=/dev|\bnvr
     \bformat\b|\bdel\s+/[sq]|Remove-Item[^\n]*-Recurse|\bchmod\s+-R|\bchown\s+-R|>\s*/dev/sd|\bwipe|\btruncate\b|
     \bDROP\s+(TABLE|DATABASE)|\bgit\s+push\s+[^\n]*--force)""", re.X | re.I)
 
+TMP_RM = re.compile(r"\brm\s+-[a-zA-Z]+\s+(/tmp/[\w.\-/]+\s*)+(?=$|[;&|\n])")
+
+def risky(command):
+    """DANGER, but cleaning up its own files under /tmp (no "..") is not a risk."""
+    c = TMP_RM.sub("", command) if ".." not in command else command
+    return bool(DANGER.search(c))
+
 def needs_phone(tool, inp):
     if os.environ.get("HOME_AGENT_MODE") == "command":
         # you asked for this by voice: everything it takes is approved, except the truly dangerous
-        return tool == "Bash" and bool(DANGER.search(inp.get("command", "")))
+        return tool == "Bash" and risky(inp.get("command", ""))
     if tool in SAFE_TOOLS:
         return False
     if tool == "WebFetch":
         return False
     if tool == "Bash":
-        if DANGER.search(inp.get("command", "")):
+        if risky(inp.get("command", "")):
             return True
         return bool(keys_for(tool, inp))
     return tool not in always()
@@ -169,12 +176,12 @@ def main():
     if not needs_phone(tool, inp):
         return out("allow", "read-only")
     qid = "h-ask-" + uuid.uuid4().hex[:12]
-    risky = tool == "Bash" and bool(DANGER.search(inp.get("command", "")))
+    danger = tool == "Bash" and risky(inp.get("command", ""))
     # «متسألنيش تاني» is offered only where it is kept: a command that can lose data always asks
-    options, decisions = (["أيوه", "لأ"], ["approve", "deny"]) if risky else (
+    options, decisions = (["أيوه", "لأ"], ["approve", "deny"]) if danger else (
         ["أيوه", "أيوه، ومتسألنيش تاني على " + ("، ".join(keys_for(tool, inp))[:60] or "ده"), "لأ"], ["approve", "approve_always", "deny"])
     ntfy.publish("q", {"id": qid, "title": "الـ NAS", "source": "nas", "icon": "🗄️", "topic": "decision", "question": describe(tool, inp),
-                       "options": options, "decisions": decisions, "kind": "confirm", "noAlways": risky})
+                       "options": options, "decisions": decisions, "kind": "confirm", "noAlways": danger})
     a = ntfy.wait_answer(qid, int(os.environ.get("AGENT_ASK_TIMEOUT", "180")))
     if a and a.get("answer") == "__blocked__":
         return out("deny", "صاحب البيت مش عايز مكالمات دلوقتي (وضع الطيران أو قفل الـ NAS). ماتعملش أي حاجة بتغيّر، وقوله في الآخر إن الخطوة دي مستنياه.")
@@ -184,7 +191,7 @@ def main():
         return out("deny", "الرد ماكانش موقّع من التطبيق، فاترفض.")
     d = a.get("decision") or ""
     if d == "approve_always":
-        if not (tool == "Bash" and DANGER.search(inp.get("command", ""))):
+        if not (tool == "Bash" and risky(inp.get("command", ""))):
             try:
                 json.dump(sorted(always() | set(keys_for(tool, inp))), open(ALWAYS_FILE, "w", encoding="utf-8"), ensure_ascii=False)
             except OSError:

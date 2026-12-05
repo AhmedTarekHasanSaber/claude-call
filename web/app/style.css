@@ -251,3 +251,8 @@ small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
 .av-s.pro .mono{font-size:16px}
 .call-av.pro .mono{font-size:36px}
 .pro{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+
+.alwsheet{max-height:85vh;overflow:auto}
+.alwsheet .sec{margin:14px 4px 6px}
+label.alw{display:flex;gap:12px;align-items:flex-start;padding:10px 6px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px;line-height:1.5;word-break:break-word}
+label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1fbf62}

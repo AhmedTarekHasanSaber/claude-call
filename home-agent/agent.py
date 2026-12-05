@@ -110,10 +110,30 @@ def handle(prompt: str, resume: str = None):
     result, sid = run_claude(prompt, resume)
     report(result, sid or resume)
 
+ALWAYS_FILE = "/data/always.json"
+
+def always_settings(msg):
+    try:
+        req = json.loads(msg["command"])
+        if req.get("op") == "set":
+            keep = sorted({str(k) for k in req.get("list") or []})
+            with open(ALWAYS_FILE, "w", encoding="utf-8") as f:
+                json.dump(keep, f, ensure_ascii=False, indent=1)
+            print("always: set", len(keep), "items from the phone", flush=True)
+        try:
+            with open(ALWAYS_FILE, encoding="utf-8") as f: cur = json.load(f)
+        except (OSError, ValueError): cur = []
+        ntfy.publish("st", {"id": msg["id"], "kind": "always", "list": sorted(cur)})
+    except Exception as e:
+        print("always settings:", e, flush=True)
+
 def commands():
     for msg in ntfy.stream("cmd"):
         if not signing.verify(msg, "command"):
             print("rejected unsigned/stale command", msg.get("id"), flush=True)
+            continue
+        if msg.get("kind") == "always":   # the phone's settings: show / change what «متسألنيش تاني» covers
+            always_settings(msg)
             continue
         threading.Thread(target=handle, args=(msg["command"],), daemon=True).start()
 

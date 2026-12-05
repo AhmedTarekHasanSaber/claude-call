@@ -469,6 +469,57 @@
     });
   }
 
+  // «متسألنيش تاني»: what the phone remembers itself + what the NAS remembers (asked over the signed home channel)
+  function alwaysLabel(k) {
+    const m = /^([^|]*)\|(.*)$/.exec(k);
+    return m ? `${m[1] || "مكالمة"}: ${m[2].replace(/[.؟?]?\s*توافق؟?$/, "").slice(0, 90)}` : k;
+  }
+  async function nasAlways(op, list) {
+    const id = "c-alw-" + Date.now().toString(36);
+    const st = JSON.parse(native.getState()), since = Math.floor(Date.now() / 1000) - 2;
+    await Home.publish("cmd", { id, kind: "always", command: JSON.stringify(op === "set" ? { op, list } : { op }) }, "command");
+    for (let i = 0; i < 12; i++) {   // the NAS answers on <channel>-st within a few seconds
+      await new Promise((r) => setTimeout(r, 1500));
+      const r = await fetch(`${st.server}/${st.channel}-st/json?poll=1&since=${since}`).then((x) => x.text()).catch(() => "");
+      for (const line of r.split("\n")) {
+        try { const m = JSON.parse(line); if (m.event !== "message") continue; const b = JSON.parse(m.message); if (b.id === id) return b.list || []; } catch (e) {}
+      }
+    }
+    throw new Error("الـ NAS مارَدّش");
+  }
+  function alwaysSheet() {
+    const sheet = document.createElement("div");
+    let phone = Always.all(), nas = null, nasOn = new Set(), phoneOn = new Set(phone), nasErr = "";
+    const row = (grp, k, on, label) => `<label class="alw"><input type="checkbox" data-g="${grp}" data-k="${esc(k)}" ${on ? "checked" : ""}><span>${esc(label)}</span></label>`;
+    const draw = () => {
+      sheet.innerHTML = `<div class="sheet-bg show" id="asbg"></div><div class="sheet show alwsheet"><div>
+        <h3>متسألنيش تاني</h3><p>العلامة معناها إنه بيوافق لوحده من غير ما يكلمك. شيلها عشان يرجع يسألك.</p>
+        <div class="sec">🗄️ الـ NAS</div>
+        ${nas === null ? `<div class="empty">${nasErr ? esc(nasErr) : "بجيب القايمة من الـ NAS…"}</div>` : nas.length ? nas.map((k) => row("nas", k, nasOn.has(k), k)).join("") : `<div class="empty">مفيش حاجة</div>`}
+        <div class="sec">📱 مكالمات تانية (الموبايل فاكرها)</div>
+        ${phone.length ? phone.map((k) => row("phone", k, phoneOn.has(k), alwaysLabel(k))).join("") : `<div class="empty">مفيش حاجة</div>`}
+        <small class="rhint">الماك والداينابوك فاكرين اختياراتهم على الجهاز نفسه (ملف always.json جوه فولدر ‎.claude-call).</small>
+        <button class="opt" id="asdone">تمام</button></div></div>`;
+      sheet.querySelector("#asbg").onclick = close;
+      sheet.querySelector("#asdone").onclick = close;
+      sheet.querySelectorAll("input[data-g]").forEach((c) => c.onchange = () => {
+        const set = c.dataset.g === "nas" ? nasOn : phoneOn;
+        if (c.checked) set.add(c.dataset.k); else set.delete(c.dataset.k);
+      });
+    };
+    const close = async () => {
+      sheet.remove();
+      localStorage.setItem("always", JSON.stringify(Always.all().filter((k) => phoneOn.has(k) || !phone.includes(k))));
+      if (nas && (nasOn.size !== nas.length)) {
+        try { await nasAlways("set", [...nasOn]); toast("✓ الـ NAS هيرجع يسألك على اللي شلته"); }
+        catch (e) { toast("مقدرتش أوصل للـ NAS: " + e.message); }
+      }
+    };
+    document.body.appendChild(sheet); draw();
+    nasAlways("get").then((l) => { nas = l; nasOn = new Set(l); if (sheet.isConnected) draw(); })
+      .catch((e) => { nasErr = "مقدرتش أجيب قايمة الـ NAS: " + e.message; if (sheet.isConnected) draw(); });
+  }
+
   let recFilter = "all", recShown = [];
   function recentsTab() {
     const h = recShown = History.all();   // the click handler uses this same list: new blocked calls can re-order the log
@@ -628,6 +679,11 @@
           <div class="ri"><b>مفتاح البيت</b><input id="hsec" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
         <button class="row" id="hnew"><div class="ic" style="background:#f2443a">${I.key}</div>
           <div class="ri"><b>غيّر مفتاح البيت</b><small>لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button>
+      </div>
+      <div class="sec">متسألنيش تاني</div>
+      <div class="card">
+        <button class="row" id="alw"><div class="ic" style="background:#1fbf62">${I.lock}</div>
+          <div class="ri"><b>الحاجات اللي قلت عليها «متسألنيش تاني»</b><small class="wrap">شيل العلامة من أي حاجة عشان يرجع يسألك عليها</small></div></button>
       </div>
       <div class="sec">الصلاحيات</div>
       <div class="card">
@@ -813,6 +869,7 @@
     on("inst", "onclick", () => native.openInstall());
     on("fs", "onclick", () => native.openFullScreen());
     on("upd", "onclick", () => native.checkUpdate());
+    on("alw", "onclick", () => alwaysSheet());
   }
 
   // =====================================================================
@@ -1045,29 +1102,50 @@
       maxH = setTimeout(hangup, config.maxCallSeconds * 1000);
       await cfgReady;
       const key = native.getGeminiKey();
-      if (key) {
-        if (await startLive(key, false)) return;
-      }
+      const stopRb = ringback();   // like a real phone: you hear it ring until the other side is ready to talk
+      try {
+        if (key && await startLive(key, false)) return;
+      } finally { stopRb(); }
       if (state !== "ended") fallbackAsk(false);
+    }
+    function ringback() {
+      let ctx, timer, stopped = false;
+      try {
+        ctx = new AudioContext();
+        const beep = () => {   // 425 Hz, ring 1 s, quiet 2 s (the Egyptian ring-back)
+          if (stopped) return;
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.frequency.value = 425; g.gain.value = 0;
+          g.gain.setTargetAtTime(0.18, ctx.currentTime, 0.02); g.gain.setTargetAtTime(0, ctx.currentTime + 1, 0.02);
+          o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 1.2);
+        };
+        beep(); timer = setInterval(beep, 3000);
+      } catch (e) {}
+      return () => { stopped = true; clearInterval(timer); try { ctx && ctx.close(); } catch (e) {} };
     }
 
     // ----- Gemini Live, with automatic reconnect if the session drops mid-call -----
     let reconnects = 0;
     function transcriptSoFar() {
-      return [...cap.children].map((d) => (d.className === "you" ? "هو: " : "إنت: ") + d.textContent).join("\n").slice(-1500);
+      return [...cap.children].filter((d) => d.textContent.trim())
+        .map((d) => (d.classList.contains("you") ? "هو: " : "إنت: ") + d.textContent.trim()).join("\n").slice(-2500);
     }
     function logGeminiError(info) {
       try { localStorage.setItem("lastGeminiError", JSON.stringify(Object.assign({ ts: Date.now() }, info))); } catch (e) {}
     }
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
     let pre = null, aiSinceUser = "";
+    const sentCmds = [];
     const BYE = /سلام|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله/i;
     function makeLive(key, resume) {
       let sys = isDial ? dialPrompt() : isReport ? reportPrompt(q) : systemPrompt(q);
-      if (resume) sys += `\n\nملحوظة: الاتصال اتقطع ثانية ورجع. ده اللي اتقال لحد دلوقتي:\n${transcriptSoFar()}\nكمّل من حيث وقفت، ومن غير ما تعيد التحية. لو كان المطلوب إنك تستنى رده، قول بس «معلش الخط قطع، كنت بتقول إيه؟».`;
+      if (resume) sys += `\n\nملحوظة مهمة: الخط قطع ثانية ورجع. ده كل اللي اتقال لحد دلوقتي («هو» = صاحب التليفون، «إنت» = إنت):\n${transcriptSoFar()}\n`
+        + (isDial ? `${sentCmds.length ? "الطلبات اللي اتبعتت خلاص (ماتبعتهاش تاني): " + sentCmds.join(" / ") + "\n" : ""}لو هو قال طلب واضح ولسه مااتبعتش، ابعته على طول بـ send_command من غير ما تسأله تاني، وقوله «الخط قطع بس وصلني، بعته».\n` : "لو هو رد على السؤال خلاص، نادِ submit_answer برده على طول، من غير ما تسأله تاني.\n")
+        + "ماتعيدش التحية وماتسألوش عن حاجة هو قالها. لو آخر كلامه اتقطع ومش مفهوم بس، قول «معلش الخط قطع، آخر حاجة سمعتها كانت …» وكمّل.";
         return new GeminiLive({
           key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
           system: sys, tools: isDial ? DIAL_TOOLS : TOOLS,
+          kick: resume ? "(الخط رجع دلوقتي. كمّل من آخر حاجة اتقالت.)" : undefined,
           onReady: () => { state = "live"; liveStart = Date.now(); if (resume) toast("الاتصال رجع ✓"); },
           onText: (role, t) => {
             if (role === "ai") { aiSinceUser += t; if (answered) spokeAfter = true; } else aiSinceUser = "";
@@ -1076,7 +1154,10 @@
           onLevel: (who, v) => { if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
           onTool: (fc) => {
             if (fc.name === "send_command") {
-              submit((fc.args || {}).command || "", "instructions", "voice");
+              const c = (fc.args || {}).command || "";
+              if (sentCmds.includes(c)) return "الطلب ده اتبعت قبل كده. ماتبعتهوش تاني.";
+              sentCmds.push(c);
+              submit(c, "instructions", "voice");
               return "الأمر اتبعت للبيت. قول له في جملة قصيرة إنك بعته، واسأله لو عايز حاجة تانية. لو قال لأ نادِ end_call.";
             }
             if (fc.name === "submit_answer") {
