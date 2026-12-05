@@ -4,26 +4,25 @@ set -e
 mkdir -p /data/ssh /data/claude /root/.ssh
 [ -f /data/ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N "" -C "claude-home-agent" -f /data/ssh/id_ed25519
 cp /data/ssh/id_ed25519 /data/ssh/id_ed25519.pub /root/.ssh/ && chmod 600 /root/.ssh/id_ed25519
-[ -f /data/ssh/config ] || cat > /data/ssh/config <<CFG
-Host router
-  HostName 192.168.3.1
-  User admin
-Host nas
-  HostName 192.168.3.123
-  User Tarek
-Host mac
-  HostName 192.168.3.7
-  User t
-Host dynabook
-  HostName 192.168.3.184
-  User Ahmed
-Host *
-  IdentityFile /root/.ssh/id_ed25519
-  StrictHostKeyChecking accept-new
-  ConnectTimeout 8
-CFG
+# real addresses/users live only in data/ (not in Git); start from the example if there is nothing yet
+if [ ! -f /data/ssh/config ]; then
+  cp /app/ssh_config.example /data/ssh/config
+  echo "WARNING: /data/ssh/config was missing: copied ssh_config.example (fake addresses). Put the real ones in data/ssh/config."
+fi
 cp /data/ssh/config /root/.ssh/config
 [ -f /data/known_hosts ] && cp /data/known_hosts /root/.ssh/known_hosts
+# the device table (addresses, users) lives in data/devices.md on the NAS, not in Git:
+# drop any copy from an earlier start, then append the current one to CLAUDE.md
+MD=/app/workspace/CLAUDE.md
+MARK="<!-- devices.md (from /data, added at start) -->"
+awk -v m="$MARK" '$0 == m { exit } { print }' "$MD" > "$MD.tmp" && mv "$MD.tmp" "$MD"
+if [ -f /data/devices.md ]; then
+  printf '%s\n' "$MARK" >> "$MD"
+  cat /data/devices.md >> "$MD"
+  echo "devices.md: added $(grep -c '^|' /data/devices.md) table lines to CLAUDE.md"
+else
+  echo "WARNING: /data/devices.md is missing: Claude has no device table (see devices.example.md)"
+fi
 # keep Claude's notes and sessions between restarts
 [ -f /data/notes.md ] && cp /data/notes.md /app/workspace/notes.md
 ln -sfn /data/claude /root/.claude

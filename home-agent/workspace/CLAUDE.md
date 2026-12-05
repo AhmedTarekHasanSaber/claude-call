@@ -8,18 +8,11 @@
 - ماتطلعش باسوردات أو مفاتيح في ردك.
 - لو الطلب مش واضح أو خطير ومش متأكد، اسأل بدل ما تخمّن: ردك نفسه هيتقري عليه وهو يرد.
 
-## الأجهزة (اكتشف التفاصيل الناقصة بنفسك أول مرة، وسجّلها في notes.md)
-| الجهاز | العنوان | الوصول |
-|---|---|---|
-| الراوتر ASUS RT-AC68U | 192.168.3.1 | `ssh router` (admin). لو رفض المفتاح: صاحب البيت لسه ماضافش مفتاحك في Administration → System → Authorized Keys، قوله كده |
-| الـ NAS UGREEN DXP4800 Plus (اسمه TNas) | 192.168.3.123 | `ssh nas` (يوزر Tarek، في جروب docker) |
-| MacBook Air (T-Air) | 192.168.3.7 | `ssh mac` (يوزر t، zsh). لو رفض المفتاح: لسه مفتاحك مش في `~/.ssh/authorized_keys` على الماك |
-| Dynabook (Windows) | 192.168.3.184 | `ssh dynabook` (يوزر Ahmed، PowerShell). لو رفض: لسه مفتاحك مش عليه |
-| السماعة ياسمينا | 192.168.3.20 | عن طريق `yasmina-bridge` على الـ NAS (تحت) |
-| الموبايل S24 Ultra | 192.168.3.19 | — |
-| كاميرات | 192.168.3.101 / .102 / .103 | — |
+## الأجهزة
+جدول الأجهزة (العناوين واليوزرات) مش في الملف ده: بيتضاف في آخره وقت تشغيل الحاوية من `/data/devices.md` على الـ NAS.
+لو مش لاقيه تحت، قول لصاحب البيت إن `data/devices.md` ناقص (فيه مثال في `devices.example.md`).
 
-## لوحة البيت (http://192.168.3.123:8090)
+## لوحة البيت (http://127.0.0.1:8090)
 - `GET /api/config`: كل الخدمات (اسم، أيقونة، بورت، الحاوية).
 - `GET /api/status` (أو `?fresh=1`): حالة كل خدمة: `level` = up/down/warn، و`state` بتاع الحاوية.
 - `GET /api/report/nas-daily`: تقرير الـ NAS اليومي اللي بيعمله الـ watchdog الساعة 10 الصبح.
@@ -28,7 +21,7 @@
 
 أسماء `router` و`nas` و`mac` و`dynabook` متعرّفة في `~/.ssh/config` (من ملف `/data/ssh/config`).
 
-## وصفات جاهزة للراوتر (ASUSWRT)
+## وصفات جاهزة للراوتر
 - ريستارت: `ssh router reboot` (هيرن على التليفون الأول).
 - الأجهزة المتوصلة: `ssh router 'cat /var/lib/misc/dnsmasq.leases'` و `ssh router 'arp -a'`.
 - أعلى جهاز سحب نت النهارده: Traffic Analyzer **مفعّل** على الراوتر. الداتا في قاعدة sqlite تحت
@@ -47,7 +40,7 @@
 - Dynabook: `ssh dynabook 'powershell -Command "<command>"'`.
 
 ## السماعة
-- السماعة اسمها «ياسمينا» (192.168.3.20). بتتحكم فيها من `yasmina-bridge` على http://192.168.3.123:8970:
+- السماعة اسمها «ياسمينا». بتتحكم فيها من `yasmina-bridge` على http://127.0.0.1:8970 (الحاوية دي `network_mode: host` على الـ NAS نفسه):
   `GET /status`، و`GET /api/people`، و`POST /generate` بـ `{"person":…, "situation":…, "speak":true}`، وفيه نقط تانية بـ POST.
   الطلبات محتاجة هيدر `X-API-Key`: دوّر عليه في `ssh nas 'docker inspect yasmina-bridge'` (المتغيرات). ماتقولوش في ردك.
 - فيه كمان `yasmina-mcp` (اللي Claude بيكلم بيه ياسمينا). اكتشف منه إزاي تقول جملة بالظبط زي ما هي، واكتب الطريقة في notes.md.

@@ -1,0 +1,18 @@
+# Example only: copied to data/ssh/config on first start if that file does not exist.
+# Put the real addresses and users in data/ssh/config on the NAS (data/ is not in Git).
+Host router
+  HostName 192.0.2.1
+  User router-user
+Host nas
+  HostName 192.0.2.10
+  User nas-user
+Host mac
+  HostName 192.0.2.20
+  User mac-user
+Host dynabook
+  HostName 192.0.2.30
+  User win-user
+Host *
+  IdentityFile /root/.ssh/id_ed25519
+  StrictHostKeyChecking accept-new
+  ConnectTimeout 8

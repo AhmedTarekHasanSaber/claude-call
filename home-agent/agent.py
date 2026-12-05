@@ -47,7 +47,7 @@ def report(text: str, session_id: str, title: str = TITLE):
     return rid
 
 # ---------- the NAS calls you by itself ----------
-DASH = os.environ.get("HOME_DASHBOARD", "http://192.168.3.123:8090")
+DASH = os.environ.get("HOME_DASHBOARD", "http://127.0.0.1:8090"  # same host: the container uses network_mode: host)
 DAILY_AT = os.environ.get("DAILY_REPORT_AT", "10:15")      # after the watchdog's 10:00 check
 DOWN_CHECKS = int(os.environ.get("ALERT_AFTER_CHECKS", "3"))  # 3 x 5 min down = call you
 alerts = {}  # alert id -> (service name, container)
