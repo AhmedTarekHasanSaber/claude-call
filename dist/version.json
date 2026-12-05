@@ -1,5 +1,5 @@
 {
- "versionCode": 19,
+ "versionCode": 20,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "لما مكالمة «كلّم Claude» تخلص بترجع لشاشة الموبايل مش لواجهة البرنامج"
+ "notes": "رنة وانت بتتصل لحد ما الصوت يبدأ"
 }

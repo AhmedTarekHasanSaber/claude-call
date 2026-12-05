@@ -126,6 +126,17 @@ public class JsBridge {
             if (a instanceof CallActivity) a.finishAndRemoveTask(); else a.finish();
         });
     }
+    /** Ring-back while a call you made connects: played by Android on the call's own audio stream, so it keeps
+     *  ringing while the microphone starts and the audio switches to call mode (WebView audio stopped there). */
+    private static android.media.ToneGenerator rb;
+    @JavascriptInterface public void ringback(boolean on) {
+        post(() -> {
+            try {
+                if (rb != null) { rb.stopTone(); rb.release(); rb = null; }
+                if (on) { rb = new android.media.ToneGenerator(AudioManager.STREAM_VOICE_CALL, 80); rb.startTone(android.media.ToneGenerator.TONE_SUP_RINGTONE, 30000); }
+            } catch (Exception ignored) { }
+        });
+    }
     /** After a call you made from the app: back to the phone's own screen (or the app you came from). */
     @JavascriptInterface public void leaveApp() { post(() -> a.moveTaskToBack(true)); }
     @JavascriptInterface public void vibrate(int ms) {

@@ -1113,6 +1113,10 @@
     let rbStop = null, rbCap;
     function stopRingback() { if (rbStop) { const f = rbStop; rbStop = null; f(); } clearTimeout(rbCap); }
     function ringback() {
+      if (window.Native && window.Native.ringback) {   // APK 20+: Android plays it on the call stream
+        window.Native.ringback(true);
+        return () => window.Native.ringback(false);
+      }
       let ctx;
       try {
         ctx = new AudioContext(); ctx.resume();
