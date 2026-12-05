@@ -96,9 +96,11 @@ def program(part):
 def keys_for(tool, inp, project):
     """What «متسألنيش تاني» covers: each program in the command, editing files in this project, or the tool."""
     if tool in ("Bash", "PowerShell"):
-        progs = [program(p) for p in split_command(inp.get("command") or "")]
-        progs = [p for p in progs if p and p not in ("cd", "true", "echo", "set")]
-        return sorted({f"{tool}:{p}" for p in progs}) or [tool]
+        cmd = (inp.get("command") or "").strip()
+        every = [p for p in (program(x) for x in split_command(cmd)) if p]
+        progs = [p for p in every if p not in ("cd", "true", "echo", "set")] or every
+        # never just "Bash": that would let every future command through
+        return sorted({f"{tool}:{p}" for p in progs}) or ([f"{tool}=" + cmd] if cmd else [])
     if tool in EDIT_TOOLS:
         return [f"edit:{project or '*'}"]
     return [tool]
@@ -107,6 +109,7 @@ def key_label(keys):
     out = []
     for k in keys:
         if k.startswith(("Bash:", "PowerShell:")): out.append(k.split(":", 1)[1])
+        elif k.startswith(("Bash=", "PowerShell=")): out.append("الأمر ده بالظبط")
         elif k.startswith("edit:"): out.append("تعديل الملفات" + ("" if k == "edit:*" else " في " + k[5:]))
         else: out.append(k.replace("mcp__", "").replace("__", " "))
     label = "، ".join(out)

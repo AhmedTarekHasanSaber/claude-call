@@ -6,6 +6,7 @@ import android.view.WindowManager;
 public class CallActivity extends WebActivity {
     /** The call screen that is open right now, so a "decided elsewhere" message can close it. */
     static volatile CallActivity current;
+    private long openedAt;
     @Override protected String route() {
         return getIntent().getBooleanExtra("autoAnswer", false) ? "call-answer" : "call";
     }
@@ -17,15 +18,17 @@ public class CallActivity extends WebActivity {
         if (ListenService.queue.peek() == null) { super.onCreate(b); finish(); return; }
         ListenService.callActive = true;
         current = this;
+        openedAt = System.currentTimeMillis();
         super.onCreate(b);
     }
 
     @Override protected boolean allowReload() { return false; }
 
     @Override protected void onDestroy() {
-        ListenService.callActive = false;
+        boolean newer = current != this || ListenService.lastRingAt > openedAt;   // the next call is already ringing
+        if (!newer) ListenService.callActive = false;
         if (current == this) current = null;
-        ListenService.cancelRing(getApplicationContext());   // the call screen is gone: no ring, no buzz left behind
+        if (!newer) ListenService.cancelRing(getApplicationContext());   // the call screen is gone: no ring, no buzz left behind
         super.onDestroy();
     }
 }

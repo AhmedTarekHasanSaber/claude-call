@@ -439,9 +439,9 @@
     });
   }
 
-  let recFilter = "all";
+  let recFilter = "all", recShown = [];
   function recentsTab() {
-    const h = History.all();
+    const h = recShown = History.all();   // the click handler uses this same list: new blocked calls can re-order the log
     const kinds = [["all", "الكل"], ...Object.entries(TOPICS), ["dial", "أوامري"]];
     const shown = h.map((x, i) => [x, i]).filter(([x]) => recFilter === "all" || recTopic(x) === recFilter);
     return `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>السجل</h1></div>
@@ -716,7 +716,7 @@
     });
     on("dial", "onclick", () => { location.hash = "call-dial"; });
     on("recf", "onclick", (e) => { const b = e.target.closest("[data-f]"); if (b) { recFilter = b.dataset.f; renderHome(); } });
-    on("recs", "onclick", (e) => { const r = e.target.closest(".rec"); if (r && r.dataset.i !== "") recSheet(History.all()[+r.dataset.i]); });
+    on("recs", "onclick", (e) => { const r = e.target.closest(".rec"); if (r && r.dataset.i !== "") recSheet(recShown[+r.dataset.i]); });
     checkApk(s);
     on("airrow", "onclick", (e) => {
       if (e.target.closest("#airsw")) {   // quick toggle

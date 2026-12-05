@@ -54,6 +54,9 @@ def program(part):
     if words and words[0] == "ssh":   # ssh host 'cmd': remember the host + the remote program
         rest = [w for w in words[1:] if not w.startswith("-")]
         if len(rest) >= 2:
+            remote = " ".join(rest[1:]).strip("'\"")
+            if re.search(r"[;&|`$<>]", remote):   # several remote commands: only this exact one, never "ssh host <first>"
+                return "ssh " + rest[0] + " = " + remote
             return "ssh " + rest[0] + " " + os.path.basename(rest[1].strip("'\""))
     return os.path.basename(words[0]) if words else ""
 

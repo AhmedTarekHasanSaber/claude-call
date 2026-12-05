@@ -26,6 +26,8 @@ public class ListenService extends Service {
     public static final String CH_CALL = "calls_v1";
     public static final String CH_QUIET = "calls_quiet_v1";   // the call screen opens by itself: no pop-up bar
     private static android.media.Ringtone tone;
+    /** When the last ring started: a call screen that closes later must not stop a newer ring. */
+    static volatile long lastRingAt;
     // the same Vibrator that started buzzing must stop it: one from another Context is ignored by Android
     private static android.os.Vibrator buzzer;
     private static final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -196,6 +198,7 @@ public class ListenService extends Service {
         queue.removeIf(x -> now - x.receivedAt > 10 * 60 * 1000L);
         Question q = queue.peek();
         if (q == null) return;
+        lastRingAt = System.currentTimeMillis();
         PowerManager pm = c.getSystemService(PowerManager.class);
         try { pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "claudecall:ring").acquire(10000); } catch (Exception ignored) { }
 

@@ -100,7 +100,12 @@ public class Updater {
                 Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (confirm == null) return;
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                if (ListenService.canPopUp(c)) { try { c.startActivity(confirm); return; } catch (Exception ignored) { } }
+                // pop the installer up by itself once per version; after that only the notification (no hourly pop-ups)
+                android.content.SharedPreferences sp = c.getSharedPreferences("cc", Context.MODE_PRIVATE);
+                long code = i.getLongExtra("code", 0);
+                boolean first = sp.getLong("updPrompted", 0) != code;
+                sp.edit().putLong("updPrompted", code).apply();
+                if (first && ListenService.canPopUp(c)) { try { c.startActivity(confirm); return; } catch (Exception ignored) { } }
                 ListenService.createChannels(c);
                 PendingIntent pi = PendingIntent.getActivity(c, 9, confirm, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
                 Notification n = new Notification.Builder(c, ListenService.CH_SERVICE)
@@ -110,7 +115,8 @@ public class Updater {
                         .setContentIntent(pi).setAutoCancel(true).build();
                 c.getSystemService(NotificationManager.class).notify(3, n);
             } else if (st != PackageInstaller.STATUS_SUCCESS) {
-                Prefs.setLastUpdateCheck(c, 0);   // try again on the next check
+                // try again in ~10 minutes (not on every keep-alive line: a lasting failure would download in a loop)
+                Prefs.setLastUpdateCheck(c, System.currentTimeMillis() - 50 * 60_000L);
                 android.util.Log.w("Updater", "install failed: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
             }
         }

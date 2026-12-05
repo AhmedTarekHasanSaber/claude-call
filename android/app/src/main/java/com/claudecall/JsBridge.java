@@ -111,11 +111,12 @@ public class JsBridge {
     @JavascriptInterface public void sendAnswer(String id, String answer, String decision, String via) {
         Net.sendAnswer(a, id, answer, decision, via);
     }
-    /** Ends the call screen. remove=false keeps the question queued (missed call). */
+    /** Ends the call screen. The question always leaves the queue: a missed call (remove=false) is already
+     *  in the log, and keeping it at the head made the phone ring it again every 1.5 s for 10 minutes. */
     @JavascriptInterface public void endCall(boolean remove) {
         post(() -> {
             Question q = ListenService.queue.peek();
-            if (remove && q != null) ListenService.queue.remove(q);
+            if (q != null) ListenService.queue.remove(q);
             ListenService.cancelRing(a);
             ListenService.callActive = false;
             setSpeaker(false);

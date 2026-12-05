@@ -30,8 +30,12 @@ function Get-Prog([string]$part) {
 }
 function Get-Keys($tool, $inp, $project) {
   if ($tool -eq "Bash" -or $tool -eq "PowerShell") {
-    $ks = @(Split-Cmd ([string]$inp.command) | ForEach-Object { Get-Prog $_ } | Where-Object { $_ -and ($_ -notin @("cd", "Set-Location", "echo", "true")) } | ForEach-Object { "${tool}:$_" } | Sort-Object -Unique)
-    if ($ks.Count) { return $ks } else { return @($tool) }
+    $every = @(Split-Cmd ([string]$inp.command) | ForEach-Object { Get-Prog $_ } | Where-Object { $_ })
+    $progs = @($every | Where-Object { $_ -notin @("cd", "Set-Location", "echo", "true") })
+    if (-not $progs.Count) { $progs = $every }
+    $ks = @($progs | ForEach-Object { "${tool}:$_" } | Sort-Object -Unique)
+    # never just the tool name: that would let every future command through
+    if ($ks.Count) { return $ks } elseif (([string]$inp.command).Trim()) { return @("${tool}=" + ([string]$inp.command).Trim()) } else { return @() }
   }
   if ($tool -in @("Write", "Edit", "MultiEdit", "NotebookEdit")) { return @("edit:" + $(if ($project) { $project } else { "*" })) }
   return @($tool)
@@ -91,7 +95,7 @@ try {
     foreach ($r in @($s.rules | Where-Object { $_ })) { $names += $(if ($r.ruleContent) { ($r.ruleContent -split "[: ]")[0] } else { $r.toolName }) }
     foreach ($d in @($s.directories | Where-Object { $_ })) { $names += "الفولدر " + (Split-Path -Leaf $d) }
   }
-  $kl = @($keys | ForEach-Object { if ($_ -match '^(Bash|PowerShell):(.+)$') { $Matches[2] } elseif ($_ -like "edit:*") { "تعديل الملفات" + $(if ($_ -ne "edit:*") { " في " + $_.Substring(5) } else { "" }) } else { ($_ -replace '^mcp__', '') -replace '__', ' ' } })
+  $kl = @($keys | ForEach-Object { if ($_ -match '^(Bash|PowerShell):(.+)$') { $Matches[2] } elseif ($_ -match '^(Bash|PowerShell)=') { "الأمر ده بالظبط" } elseif ($_ -like "edit:*") { "تعديل الملفات" + $(if ($_ -ne "edit:*") { " في " + $_.Substring(5) } else { "" }) } else { ($_ -replace '^mcp__', '') -replace '__', ' ' } })
   $label = if ($kl.Count) { $kl -join "، " } else { (($names | Where-Object { $_ } | Select-Object -Unique) -join "، ") }
   if ($label.Length -gt 60) { $label = $label.Substring(0, 60) }
 
