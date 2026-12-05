@@ -341,6 +341,7 @@
       this.busy = true;
       try {
         for (const it of this.all()) {
+          if (Date.now() - it.at < 20000) continue;   // its first send may still be on its way
           if (Date.now() - it.at > 3600_000) {   // an hour old: too late to do it now, say so in the log
             this.drop(it.id);
             History.add({ ts: Date.now(), id: it.id, topic: "dial", title: "البيت", question: it.command, answer: "ماتبعتش: النت كان واقع ساعة", blocked: "" });
@@ -975,7 +976,16 @@
           <button class="tile" id="b-more"><span class="t"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></span>المزيد</button>
         </div>
         <div class="end-row"><button class="endbtn" id="end">${I.hang}</button></div>`;
-      $("#b-mute").onclick = (e) => { muted = !muted; e.currentTarget.classList.toggle("on", muted); live && live.setMuted(muted); };
+      $("#b-mute").onclick = (e) => {
+        muted = !muted; e.currentTarget.classList.toggle("on", muted);
+        if (!live) return;
+        live.setMuted(muted);
+        lastVoice = Date.now();   // muting is not silence: don't hang up on him for it
+        // like a real call: he can still hear you. Tell Claude, so it carries on instead of waiting for a voice that can't come
+        live.say(muted
+          ? "(صاحب التليفون داس ميوت: سامعك بس صوته مش واصلك. كمّل كلامك عادي، ولو محتاج رد منه قوله يرد من الاختيارات اللي على الشاشة أو يشيل الميوت. ماتسكتش مستنيه.)"
+          : "(صاحب التليفون شال الميوت وبقى يقدر يتكلم تاني. استنى كلامه.)");
+      };
       $("#b-key").onclick = showType;
       $("#b-opt").onclick = showOptions;
       $("#b-more").onclick = showQuick;
@@ -1161,8 +1171,8 @@
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
     let pre = null, aiSinceUser = "";
     const sentCmds = [];
-    let greeted = false, turnText = "", idleH, lastVoice = Date.now();
-    const BYE = /(?<!ال)سلام(?! عليكم)|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله/i;
+    let greeted = false, turnText = "", idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
+    const BYE = /(?<!ال)سلام(?! عليكم)|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله|شكرا(ً)? لوقتك|في أي وقت|ربنا معاك|يومك (سعيد|حلو)|نهارك (سعيد|فل)|تؤمرني/i;
     function makeLive(key, resume) {
       let sys = isDial ? dialPrompt() : isReport ? reportPrompt(q) : systemPrompt(q);
       if (resume) sys += `\n\nملحوظة مهمة: الخط قطع ثانية ورجع. ده كل اللي اتقال لحد دلوقتي («هو» = صاحب التليفون، «إنت» = إنت):\n${transcriptSoFar()}\n`
@@ -1184,11 +1194,12 @@
           onLevel: (who, v) => { if (who === "me" && v > 0.035 && !muted) lastVoice = Date.now(); if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
           onTool: (fc) => {
             if (fc.name === "send_command") {
+              toolThisTurn = true;
               const c = (fc.args || {}).command || "";
               if (sentCmds.includes(c)) return "الطلب ده اتبعت قبل كده. ماتبعتهوش تاني.";
               sentCmds.push(c);
               submit(c, "instructions", "voice");
-              return "الأمر اتبعت للبيت. قول له في جملة قصيرة إنك بعته، واسأله لو عايز حاجة تانية. لو قال لأ نادِ end_call.";
+              return "الأمر اتبعت للبيت. لو لسه ماقلتلوش، قوله «بعته» في كلمة واحدة واسأله لو عايز حاجة تانية. لو قلتها خلاص ماتكررهاش. لو قال لأ، ودّعه ونادِ end_call.";
             }
             if (fc.name === "submit_answer") {
               const a2 = fc.args || {};
@@ -1200,11 +1211,17 @@
               }
               return "اتسجل. ودّعه بجملة واحدة قصيرة بس.";
             }
+            if (fc.name === "end_call" || fc.name === "submit_answer") toolThisTurn = true;
             if (fc.name === "end_call") { setTimeout(hangup, 1500); return "ok"; }
             return "unknown";
           },
           onTurnDone: () => {
-            const said = turnText; turnText = "";
+            const said = turnText, usedTool = toolThisTurn; turnText = ""; toolThisTurn = false;
+            // it told him it sent the request but never called send_command (seen in the call review): make it really send
+            if (isDial && live && greeted && !usedTool && /(هبعت|ببعت|بعته|بعت الأمر|بعت الطلب|بعتت|هنفّذ|هنفذ|بعت الموضوع)/.test(said) && !nudged++) {
+              live.say("(تنبيه: إنت قلتله إنك بعت طلبه بس مانادتش send_command، فالطلب ماوصلش. نادِ send_command دلوقتي بطلبه بالظبط، وماتقولش حاجة غير «بعته».)");
+              return;
+            }
             const first = !greeted;
             if (live && !greeted) { greeted = true; const l = live; setTimeout(() => { if (!muted) l.setMuted(false); }, l.remainingMs + 150); }
             // it said goodbye: hang up once the words have played, whatever else is going on
@@ -1325,7 +1342,7 @@
 بس الهزار ميطوّلش المكالمة ولا يلخبط القرار، ولو الموضوع جد أو فيه عطل خليك هادي ومطمّن.
 مهم جدًا: كل اللي بتكتبه بيتقال بصوت. فممنوع تكتب أي وصف بين قوسين أو نجوم زي «(ضحكة)» أو «*بيضحك*»، وممنوع الإيموجي. الضحك والمرح يبانوا من الكلام نفسه ونبرة صوتك بس.
 الوداع مرة واحدة بس في آخر المكالمة. ماتقولش «سلام» مرتين.
-السمع: هو بيكلمك من موبايل وممكن يكون بعيد عنه أو حواليه دوشة. لو مسمعتوش كويس أو الكلام متقطع أو مش متأكد قال إيه، ماتخمّنش أبدًا ولا تاخد قرار، قوله بخفة «معلش مسمعتكش كويس، قول تاني؟».
+السمع: هو بيكلمك من موبايل وممكن يكون بعيد عنه أو حواليه دوشة. لو كلامه وصلك بلغة غريبة (ياباني أو روسي أو حروف ملخبطة) ده معناه إنك ماسمعتوش، اعتبره مش مفهوم. لو مسمعتوش كويس أو الكلام متقطع أو مش متأكد قال إيه، ماتخمّنش أبدًا ولا تاخد قرار، قوله بخفة «معلش مسمعتكش كويس، قول تاني؟».
 ولو ردّه مش مجرد «أيوه» أو «لأ» (تعليمات أو كلام طويل)، كرّر اللي فهمته في كلمتين قبل ما تبعته. وسيبه يكمّل كلامه للآخر، لو سكت شوية ماتقاطعهوش.`;
   // a different opening and goodbye every call
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -1353,12 +1370,12 @@ ${EGY}
 إزاي تمشي:
 1. رد بجملة قصيرة تسأله فيها عايز إيه، وكل مرة بشكل مختلف.
 2. اسمع طلبه. لو مش واضح، اسأل سؤال توضيح واحد بس.
-3. أول ما الطلب يبقى واضح، نادِ send_command وحط فيه الطلب بالتفصيل. ماتحاولش تنفذه إنت وماتألفش نتايج.
+3. أول ما الطلب يبقى واضح، نادِ send_command الأول وحط فيه الطلب بالتفصيل، وبعد ما ينجح بس قول «بعته». ماتقولش «هبعت» أو «ببعت» من غير ما تناديها في نفس اللحظة. ماتحاولش تنفذه إنت وماتألفش نتايج.
    لو طلب أكتر من حاجة، نادِ send_command مرة لكل طلب لوحده، ومتنساش ولا طلب.
    بس الطلب الواحد يتبعت مرة واحدة بس: لو كرر نفس الطلب أو أكّده بكلام تاني، ماتبعتهوش تاني، قوله «بعته خلاص».
    أسماء الملفات والفولدرات والأجهزة اكتبها زي ما قالها بالظبط، ولو مش متأكد من اسم اسأله يتهجاه.
 4. بعد كل طلب قول «تمام، بعته» واسأله لو عايز حاجة تانية.
-5. لو قال لأ أو خلاص أو مع السلامة، ودّعه بكلمة ونادِ end_call.
+5. لو قال لأ أو خلاص أو شكراً أو مع السلامة، ودّعه بكلمة واحدة ونادِ end_call في نفس الوقت. ماتسيبش المكالمة مفتوحة بعد الوداع.
 ماتقولش أبداً إنك بعت حاجة من غير ما تنادي send_command.${vibe()}`;
   }
   function reportPrompt(q) {
