@@ -126,6 +126,53 @@ public class JsBridge {
             if (a instanceof CallActivity) a.finishAndRemoveTask(); else a.finish();
         });
     }
+    // ----- call waiting -----
+    /** The calls waiting behind the one on screen, oldest first. */
+    @JavascriptInterface public String getWaiting() {
+        org.json.JSONArray arr = new org.json.JSONArray();
+        Question head = ListenService.queue.peek();
+        for (Question x : ListenService.queue) if (x != head) arr.put(x.toJson());
+        return arr.toString();
+    }
+    /** Answer a waiting call from the card on the call screen, without leaving the call you're on. */
+    @JavascriptInterface public void answerWaiting(String id, String answer, String decision, String via) {
+        Net.sendAnswer(a, id, answer, decision, via);
+        Question head = ListenService.queue.peek();
+        ListenService.queue.removeIf(x -> x != head && x.id.equals(id));
+    }
+    /** Take the waiting call now. keepCurrent: the call on screen wasn't answered yet, so it rings again after. */
+    @JavascriptInterface public void switchTo(String id, boolean keepCurrent) {
+        post(() -> {
+            Question target = null;
+            for (Question x : ListenService.queue) if (x.id.equals(id)) target = x;
+            if (target == null) { endCall(true); return; }
+            Question head = ListenService.queue.peek();
+            ListenService.queue.remove(target);
+            if (head != null && head != target) {
+                ListenService.queue.remove(head);
+                if (keepCurrent) { head.receivedAt = System.currentTimeMillis(); ListenService.queue.addLast(head); }
+            }
+            ListenService.queue.addFirst(target);
+            ListenService.cancelRing(a);
+            setSpeaker(false);
+            ListenService.lastRingAt = System.currentTimeMillis();   // the closing screen must not end the new call
+            Context app = a.getApplicationContext();
+            if (a instanceof CallActivity) a.finishAndRemoveTask(); else a.finish();
+            ui.postDelayed(safe(() -> app.startActivity(new Intent(app, CallActivity.class).putExtra("autoAnswer", true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))), 400);
+        });
+    }
+    /** «بعدين» on a call that came while you were on another one: close the screen, ring again when you're free. */
+    @JavascriptInterface public void later() {
+        post(() -> {
+            ListenService.cancelRing(a);
+            ListenService.callActive = false;
+            Context app = a.getApplicationContext();
+            if (a instanceof CallActivity) a.finishAndRemoveTask(); else a.finish();
+            ListenService.retryWhenFree(app);
+        });
+    }
+
     /** Ring-back while a call you made connects: played by Android on the call's own audio stream, so it keeps
      *  ringing while the microphone starts and the audio switches to call mode (WebView audio stopped there). */
     private static android.media.ToneGenerator rb;

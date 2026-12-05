@@ -877,11 +877,13 @@
   // CALL
   // =====================================================================
   // "عايز يشغّل الأمر: git push origin main. والغرض: …" -> one readable line for the call screen
+  // one-tap replies for a call you can't talk on (busy, or a second call waiting)
+  const QUICK_MSGS = ["مشغول دلوقتي، كلمني كمان شوية", "اعمل اللي تشوفه صح", "استنى لحد ما أرجعلك", "لأ، سيبها دلوقتي"];
   function shortReason(t) {
     t = String(t || "").replace(/\s+/g, " ").trim();
     return t.length > 140 ? t.slice(0, 140) + "…" : t;
   }
-  function renderCall(autoAnswer, dialQ) {
+  function renderCall(autoAnswer, dialQ, busy) {
     clearInterval(homeTimer);
     const raw = dialQ ? null : native.getQuestion();
     if (!dialQ && !raw) { native.endCall(false); return; }
@@ -915,10 +917,10 @@
     app.innerHTML = `
     <div class="screen" id="call">${meshHTML}<div class="halo" id="halo"></div>
       <div class="call-top">
-        <div class="call-state"><span class="hd">HD+</span><span id="sub">${isDial ? "بيتصل…" : "مكالمة واردة"}</span></div>
+        <div class="call-state"><span class="hd">HD+</span><span id="sub">${isDial ? "بيتصل…" : busy ? "مكالمة منتظرة" : "مكالمة واردة"}</span></div>
         ${avatarHTML(q.app === "claude" || /^Claude/.test(q.title || "") ? (q.source || "") + "|" + q.title : (q.source || q.title), q.icon, "call-av", q.app === "claude" || /^Claude/.test(q.title || ""), (q.title || "") + " " + (q.caller || "").replace(/^Claude Code ·?\s*/, ""))}
         <div dir="auto" class="call-name${[...title].length > 12 ? " long" : ""}">${esc(title)}</div>
-        <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : q.caller ? esc(q.caller) : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
+        <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : busy ? "إنت في مكالمة: رد بلمسة" : q.caller ? esc(q.caller) : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
       </div>
       ${isDial ? "" : `<div class="reason" id="reason"><span class="cat">${esc(TOPICS[q.topic] || "قرار")}</span><span class="rt">${esc(shortReason(q.question))}</span></div>`}
       <div class="caption" id="cap"></div>
@@ -943,6 +945,31 @@
       swipeKnob($("#acc"), +1, accept);
       swipeKnob($("#dec"), -1, decline);
       $("#msg").onclick = () => { native.stopRinging(); showQuick(); };
+    }
+
+    // On another call: no swipe-to-talk first. The answers are right on the screen, one tap each.
+    function busyControls() {
+      $("#call").classList.add("busy");
+      controls.innerHTML = `<div class="busybox">
+          ${opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}
+          <div class="chips">${QUICK_MSGS.map((m, i) => `<button class="chip" data-m="${i}">${esc(m)}</button>`).join("")}</div>
+          <div class="typerow"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>
+          <div class="busyrow"><button class="later" id="later">بعدين</button><button class="talk" id="talk">${I.phone} ردّ بالصوت</button></div>
+        </div>`;
+      controls.querySelectorAll(".opt").forEach((b) => b.onclick = () => submit(opts()[+b.dataset.i], (q.decisions || [])[+b.dataset.i] || null, "tap"));
+      controls.querySelectorAll(".chip").forEach((b) => b.onclick = () => submit(QUICK_MSGS[+b.dataset.m], null, "quick"));
+      const go = () => { const v = $("#ti").value.trim(); if (v) submit(v, null, "text"); };
+      $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
+      $("#later").onclick = later;
+      $("#talk").onclick = () => { $("#call").classList.remove("busy"); accept(); };
+    }
+    // «بعدين»: it rings again by itself once you are off the other call
+    function later() {
+      if (state !== "ringing") return;
+      state = "ended"; clearTimeout(ringH);
+      if (pre) { pre.live.stop(); pre = null; }
+      if (window.Native && window.Native.later) { toast("هيرنّ تاني لما تخلص مكالمتك"); setTimeout(() => window.Native.later(), 500); }
+      else native.endCall(false);
     }
 
     // One UI-style: drag the circle sideways (a tap also works)
@@ -1012,11 +1039,60 @@
     }
     function showQuick() {
       openSheet(`<h3>${esc(title)}</h3><p>${esc(q.question)}</p>` + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("") +
+        `<div class="chips">${QUICK_MSGS.map((m, i) => `<button class="chip" data-m="${i}">${esc(m)}</button>`).join("")}</div>` +
         `<div class="typerow" style="margin-top:6px"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>`);
       $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], (q.decisions || [])[+b.dataset.i] || null, "tap"); });
+      $("#sheetc").querySelectorAll(".chip").forEach((b) => b.onclick = () => { closeSheet(); submit(QUICK_MSGS[+b.dataset.m], null, "quick"); });
       const go = () => { const v = $("#ti").value.trim(); if (v) { closeSheet(); submit(v, null, "text"); } };
       $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
     }
+
+    // ----- call waiting: another call came while this one is on -----
+    const waitSkip = new Set();
+    function showWaiting() {
+      const old = $("#waitcard"); if (old) old.remove();
+      if (isDial || state === "ended" || !(window.Native && window.Native.getWaiting)) return;
+      let list = []; try { list = JSON.parse(window.Native.getWaiting() || "[]").filter((w) => !waitSkip.has(w.id)); } catch (e) {}
+      if (!list.length) return;
+      const w = list[0];
+      const wt = (w.title || "Claude").replace(/\s*\(.*\)\s*/, "");
+      const wo = (w.options && w.options.length) ? w.options : w.kind === "ask" ? [] : ["أيوه", "لأ"];
+      const wd = (w.options && w.options.length) ? (w.decisions || []) : ["approve", "deny"];
+      const card = document.createElement("div");
+      card.className = "waitcard"; card.id = "waitcard";
+      card.innerHTML = `<div class="wt">${I.phone}<b dir="auto">${esc(wt)}</b> بيتصل كمان${list.length > 1 ? ` <span class="more">+${list.length - 1}</span>` : ""}</div>
+        <div class="wq" dir="auto">${esc(shortReason(w.question))}</div>
+        <div class="wo">${wo.map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join("")}<button data-msg="1">${I.msg} رسالة</button></div>
+        <div class="wa"><button class="later" data-later="1">بعدين</button><button class="take" data-take="1">${I.phone} ردّ عليه</button></div>`;
+      $(".call-top").after(card);
+      native.vibrate(60);
+      const done = (answer, decision, via) => {
+        window.Native.answerWaiting(w.id, answer, decision || "", via);
+        History.add({ ts: Date.now(), id: w.id, question: w.question, source: w.source, title: w.title, icon: w.icon, caller: w.caller || w.title,
+          topic: w.topic || "decision", app: w.app, answer, decision: decision || classify(answer), via: "waiting" });
+        toast("✓ اتبعت لـ " + wt + ": " + answer);
+        showWaiting();
+      };
+      card.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => done(wo[+b.dataset.i], wd[+b.dataset.i], "tap"));
+      card.querySelector("[data-msg]").onclick = () => {
+        openSheet(`<h3>رد على ${esc(wt)}</h3><p>${esc(w.question)}</p><div class="chips">${QUICK_MSGS.map((m, i) => `<button class="chip" data-m="${i}">${esc(m)}</button>`).join("")}</div>
+          <div class="typerow" style="margin-top:6px"><input id="wi" placeholder="اكتب ردّك"><button class="send" id="ws">${I.send}</button></div>`);
+        $("#sheetc").querySelectorAll(".chip").forEach((b) => b.onclick = () => { closeSheet(); done(QUICK_MSGS[+b.dataset.m], "", "quick"); });
+        const go = () => { const v = $("#wi").value.trim(); if (v) { closeSheet(); done(v, "", "text"); } };
+        $("#ws").onclick = go; $("#wi").onkeydown = (e) => { if (e.key === "Enter") go(); };
+      };
+      card.querySelector("[data-later]").onclick = () => { waitSkip.add(w.id); toast("هيرنّ بعد المكالمة دي"); showWaiting(); };
+      card.querySelector("[data-take]").onclick = () => takeWaiting(w);
+    }
+    // like «hold & answer»: a call not answered yet comes back after; one already answered just ends
+    function takeWaiting(w) {
+      if (!window.Native.switchTo) return;
+      const keep = !answered;
+      if (keep) answered = true;   // not declined: it is only on hold
+      if (live && keep) live.say("(صاحب التليفون جاتله مكالمة تانية وهيرد عليها. هيرجعلك بعدها.)");
+      finish(true, () => window.Native.switchTo(w.id, keep));
+    }
+    window.__onWaiting = showWaiting;
 
     // ----- captions -----
     let lastRole = null, lastEl = null, partialEl = null;
@@ -1074,11 +1150,11 @@
         const st = JSON.parse(native.getState());
         fetch(`${st.server}/${st.channel}-log`, { method: "POST", body: JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
-          seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, gemini: !!liveStart || reconnects > 0 || state === "live",
+          seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemini: !!liveStart || reconnects > 0 || state === "live",
           answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, lines: lines.slice(-60) }) }).catch(() => {});
       } catch (e) {}
     }
-    function finish(remove) {
+    function finish(remove, after) {
       if (state === "ended") return;
       if (!remove && !answered && !isDial) record({ missed: true });
       state = "ended";
@@ -1091,7 +1167,7 @@
       native.stopSpeaking(); native.stopListening();
       sub.textContent = "انتهت المكالمة";
       if (isDial) setTimeout(() => { native.setSpeaker(false); location.hash = "home"; if (window.Native && window.Native.leaveApp) window.Native.leaveApp(); }, 700);   // like a real call: back to the phone's screen
-      else setTimeout(() => native.endCall(remove), 700);
+      else setTimeout(() => after ? after() : native.endCall(remove), 700);
     }
 
     function submit(answer, decision, via) {
@@ -1160,7 +1236,7 @@
     }
 
     // ----- Gemini Live, with automatic reconnect if the session drops mid-call -----
-    let reconnects = 0;
+    let reconnects = 0; const drops = [];
     function transcriptSoFar() {
       return [...cap.children].filter((d) => d.textContent.trim())
         .map((d) => (d.classList.contains("you") ? "هو: " : "إنت: ") + d.textContent.trim()).join("\n").slice(-2500);
@@ -1173,15 +1249,23 @@
     const sentCmds = [];
     let greeted = false, turnText = "", idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
     const BYE = /(?<!ال)سلام(?! عليكم)|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله|شكرا(ً)? لوقتك|في أي وقت|ربنا معاك|يومك (سعيد|حلو)|نهارك (سعيد|فل)|تؤمرني/i;
+    // after a drop: answer him if he spoke last; if Claude was the last to speak, say nothing and wait
+    function resumeKick() {
+      const last = [...cap.children].filter((d) => d.textContent.trim() && !d.classList.contains("typing")).pop();
+      if (!last) return "(الخط رجع. قول «أيوه معاك» بس.)";
+      if (last.classList.contains("you")) return "(الخط رجع. رد على آخر كلامه بجملة قصيرة، من غير ما تعلّق على القطع.)";
+      if (/[؟?]\s*$/.test(last.textContent.trim())) return "(الخط رجع. قول «معاك» بس واستنى رده.)";
+      return "(الخط رجع وإنت كنت بتتكلم. كمّل جملتك في كلمتين من غير تكرار.)";
+    }
     function makeLive(key, resume) {
       let sys = isDial ? dialPrompt() : isReport ? reportPrompt(q) : systemPrompt(q);
       if (resume) sys += `\n\nملحوظة مهمة: الخط قطع ثانية ورجع. ده كل اللي اتقال لحد دلوقتي («هو» = صاحب التليفون، «إنت» = إنت):\n${transcriptSoFar()}\n`
-        + (isDial ? `${sentCmds.length ? "الطلبات اللي اتبعتت خلاص (ماتبعتهاش تاني): " + sentCmds.join(" / ") + "\n" : ""}لو هو قال طلب واضح ولسه مااتبعتش، ابعته على طول بـ send_command من غير ما تسأله تاني، وقوله «الخط قطع بس وصلني، بعته».\n` : "لو هو رد على السؤال خلاص، نادِ submit_answer برده على طول، من غير ما تسأله تاني.\n")
-        + "ماتعيدش التحية وماتسألوش عن حاجة هو قالها. لو آخر كلامه اتقطع ومش مفهوم بس، قول «معلش الخط قطع، آخر حاجة سمعتها كانت …» وكمّل.";
+        + (isDial ? `${sentCmds.length ? "الطلبات اللي اتبعتت خلاص (ماتبعتهاش تاني وماتقولش «بعته» عليها تاني): " + sentCmds.join(" / ") + "\n" : ""}لو هو قال طلب واضح ولسه مااتبعتش، نادِ send_command بيه على طول من غير ما تسأله، وقول «بعته» بس.\n` : "لو هو رد على السؤال خلاص، نادِ submit_answer برده على طول، من غير ما تسأله تاني.\n")
+        + "قواعد بعد ما الخط رجع: جملة واحدة قصيرة بالكتير. ماتعيدش التحية، ماتعلّقش على قطع الخط ولا على الوقت ولا تهزر عليه، ماتكررش جملة إنت قلتها فوق، وماتسألوش عن حاجة هو قالها. لو آخر حاجة كانت سؤالك ليه، ماتقولش حاجة واستنى رده. لو آخر كلامه اتقطع ومش مفهوم بس، قول «آخر حاجة سمعتها كانت …» واسأله يكمّل.";
         return new GeminiLive({
           key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
           system: sys, tools: isDial ? DIAL_TOOLS : TOOLS,
-          kick: resume ? "(الخط رجع دلوقتي. كمّل من آخر حاجة اتقالت.)" : undefined,
+          kick: resume ? resumeKick() : undefined,
           startMuted: !resume,   // the mic is ignored until Claude has finished saying hello
           onReady: () => { state = "live"; liveStart = Date.now();
             if (!resume) { const l = live; setTimeout(() => { if (!greeted && l === live && !muted) { greeted = true; l.setMuted(false); } }, 15000); }   // never stay deaf if the hello never comes
@@ -1244,6 +1328,8 @@
             if (info.quota) { Usage.markExhausted(); toast("حد Gemini النهارده خلص، هكمل بصوت الموبايل"); fallbackAsk(false); return; }
             if (reconnects++ < 2) {
               toast("الخط قطع، برجّع الاتصال…");
+              lastEl = null; lastRole = null; turnText = "";   // the new session's words start a new line, not glued to the cut one
+              drops.push({ at: liveStart ? Math.round((Date.now() - t0) / 1000) : 0, code: info.code, reason: String(info.reason || "").slice(0, 120) });
               if (await startLive(key, true)) return;
             }
             toast("Gemini مش متاح دلوقتي، هكمل بصوت الموبايل");
@@ -1314,9 +1400,11 @@
       toast("القرار اتاخد من الكمبيوتر ✓");
       finish(true);
     };
-    ringingControls();
-    if (!autoAnswer && !isDial) cfgReady.then(() => { const k = native.getGeminiKey(); if (k && state === "ringing") prepareLive(k); });
+    if (busy && !autoAnswer) busyControls(); else ringingControls();
+    showWaiting();
+    if (!autoAnswer && !isDial && !busy) cfgReady.then(() => { const k = native.getGeminiKey(); if (k && state === "ringing") prepareLive(k); });
     if (autoAnswer) accept();
+    else if (busy) ringH = setTimeout(() => { if (state === "ringing") later(); }, Math.max(config.ringSeconds, 45) * 1000);   // not «missed»: it comes back
     else ringH = setTimeout(() => { if (state === "ringing") finish(false); }, config.ringSeconds * 1000);
   }
 
@@ -1342,7 +1430,7 @@
 بس الهزار ميطوّلش المكالمة ولا يلخبط القرار، ولو الموضوع جد أو فيه عطل خليك هادي ومطمّن.
 مهم جدًا: كل اللي بتكتبه بيتقال بصوت. فممنوع تكتب أي وصف بين قوسين أو نجوم زي «(ضحكة)» أو «*بيضحك*»، وممنوع الإيموجي. الضحك والمرح يبانوا من الكلام نفسه ونبرة صوتك بس.
 الوداع مرة واحدة بس في آخر المكالمة. ماتقولش «سلام» مرتين.
-السمع: هو بيكلمك من موبايل وممكن يكون بعيد عنه أو حواليه دوشة. لو كلامه وصلك بلغة غريبة (ياباني أو روسي أو حروف ملخبطة) ده معناه إنك ماسمعتوش، اعتبره مش مفهوم. لو مسمعتوش كويس أو الكلام متقطع أو مش متأكد قال إيه، ماتخمّنش أبدًا ولا تاخد قرار، قوله بخفة «معلش مسمعتكش كويس، قول تاني؟».
+السمع: هو بيكلمك من موبايل وممكن يكون بعيد عنه أو حواليه دوشة. لو كلامه وصلك بلغة غريبة (ياباني أو صيني أو روسي أو حروف ملخبطة) ده معناه إنك ماسمعتوش، اعتبره مش مفهوم. لكن الإنجليزي المفهوم ده كلامه فعلاً (بيتكلم إنجليزي ساعات): افهمه ونفّذه عادي ورد عليه بالمصري. لو مسمعتوش كويس أو الكلام متقطع أو مش متأكد قال إيه، ماتخمّنش أبدًا ولا تاخد قرار، قوله بخفة «معلش مسمعتكش كويس، قول تاني؟».
 ولو ردّه مش مجرد «أيوه» أو «لأ» (تعليمات أو كلام طويل)، كرّر اللي فهمته في كلمتين قبل ما تبعته. وسيبه يكمّل كلامه للآخر، لو سكت شوية ماتقاطعهوش.`;
   // a different opening and goodbye every call
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -1435,11 +1523,13 @@ ${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه وم�
     clearN();
     if (h === "call") renderCall(false);
     else if (h === "call-answer") renderCall(true);
+    else if (h === "call-busy") renderCall(false, null, true);   // came while you were on another call
     else if (h === "call-dial") renderCall(true, { id: "dial-" + Date.now(), title: "البيت", question: "طلب جديد للبيت", options: [] });
     else renderHome();
   }
   window.addEventListener("hashchange", route);
   onNGlobal("cancelled", (id) => { if (window.__onCancelled) window.__onCancelled(id); });
+  onNGlobal("waiting", () => { if (window.__onWaiting) window.__onWaiting(); });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && !location.hash.startsWith("#call")) renderHome();
   });

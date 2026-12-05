@@ -8,7 +8,8 @@ public class CallActivity extends WebActivity {
     static volatile CallActivity current;
     private long openedAt;
     @Override protected String route() {
-        return getIntent().getBooleanExtra("autoAnswer", false) ? "call-answer" : "call";
+        if (getIntent().getBooleanExtra("autoAnswer", false)) return "call-answer";
+        return getIntent().getBooleanExtra("busy", false) ? "call-busy" : "call";
     }
 
     @Override protected void onCreate(Bundle b) {

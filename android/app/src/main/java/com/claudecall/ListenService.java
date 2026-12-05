@@ -25,6 +25,7 @@ public class ListenService extends Service {
     public static final String CH_SERVICE = "service";
     public static final String CH_CALL = "calls_v1";
     public static final String CH_QUIET = "calls_quiet_v1";   // the call screen opens by itself: no pop-up bar
+    public static final String CH_WAIT = "calls_waiting_v1";  // you're on another call: a silent pop-up, we beep ourselves
     private static android.media.Ringtone tone;
     /** When the last ring started: a call screen that closes later must not stop a newer ring. */
     static volatile long lastRingAt;
@@ -65,6 +66,47 @@ public class ListenService extends Service {
         quiet.setSound(null, null);
         quiet.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(quiet);
+        NotificationChannel wait = new NotificationChannel(CH_WAIT, "مكالمة منتظرة", NotificationManager.IMPORTANCE_HIGH);
+        wait.setSound(null, null);
+        wait.enableVibration(false);
+        wait.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(wait);
+    }
+
+    /** You're already on a call (the phone's own, WhatsApp, ...): a new one must not ring over it. */
+    static boolean phoneBusy(Context c) {
+        try {
+            int m = c.getSystemService(android.media.AudioManager.class).getMode();
+            return m == android.media.AudioManager.MODE_IN_CALL || m == android.media.AudioManager.MODE_IN_COMMUNICATION
+                    || (Build.VERSION.SDK_INT >= 30 && m == android.media.AudioManager.MODE_CALL_SCREENING);
+        } catch (Exception e) { return false; }
+    }
+
+    /** Call waiting: two soft beeps in the call you're on and a short buzz, like the phone does. */
+    static void waitingBeep(Context c) {
+        try {
+            android.media.ToneGenerator t = new android.media.ToneGenerator(android.media.AudioManager.STREAM_VOICE_CALL, 70);
+            t.startTone(android.media.ToneGenerator.TONE_SUP_CALL_WAITING, 1200);
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { try { t.release(); } catch (Exception ignored) { } }, 1600);
+        } catch (Exception ignored) { }
+        try {
+            android.os.Vibrator v = c.getApplicationContext().getSystemService(android.os.Vibrator.class);
+            if (v != null) v.vibrate(android.os.VibrationEffect.createWaveform(new long[]{0, 150, 120, 150}, -1));
+        } catch (Exception ignored) { }
+    }
+
+    /** «بعدين» on a waiting call: ring it again as soon as you are free (no call on), for as long as it is fresh. */
+    private static final android.os.Handler waitH = new android.os.Handler(android.os.Looper.getMainLooper());
+    static void retryWhenFree(Context c) {
+        Context app = c.getApplicationContext();
+        waitH.removeCallbacksAndMessages(null);
+        waitH.postDelayed(new Runnable() { @Override public void run() {
+            long now = System.currentTimeMillis();
+            queue.removeIf(x -> now - x.receivedAt > 10 * 60 * 1000L);
+            if (queue.isEmpty()) return;
+            if (callActive || phoneBusy(app)) { waitH.postDelayed(this, 4000); return; }
+            ring(app);
+        } }, 4000);
     }
 
     /** "Display over other apps" lets us open the full call screen ourselves, like the real dialer. */
@@ -179,7 +221,11 @@ public class ListenService extends Service {
             return;
         }
         queue.add(q);
-        if (!callActive) ring(this);
+        if (!callActive) { ring(this); return; }
+        // already on a Claude call: call waiting. Beep and show it on the call screen, don't ring over the call.
+        waitingBeep(this);
+        CallActivity cur = CallActivity.current;
+        if (cur != null) cur.emit("waiting", q.id);
     }
 
     /** The question was answered on the computer (or gave up): stop ringing, or close the open call. */
@@ -189,6 +235,7 @@ public class ListenService extends Service {
         CallActivity call = CallActivity.current;
         if (isHead && callActive && call != null) { call.emit("cancelled", id); return; }  // the page ends the call itself
         queue.removeIf(x -> x.id.equals(id));
+        if (!isHead && call != null) call.emit("waiting", id);   // a waiting call was decided elsewhere: take it off the screen
         if (isHead) { cancelRing(this); if (!queue.isEmpty() && !callActive) ring(this); }
     }
 
@@ -202,13 +249,14 @@ public class ListenService extends Service {
         PowerManager pm = c.getSystemService(PowerManager.class);
         try { pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "claudecall:ring").acquire(10000); } catch (Exception ignored) { }
 
-        Intent full = new Intent(c, CallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean busy = phoneBusy(c);   // on another call: call waiting, not a ring
+        Intent full = new Intent(c, CallActivity.class).putExtra("busy", busy).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent fullPi = PendingIntent.getActivity(c, 1, full, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Intent ans = new Intent(c, CallActivity.class).putExtra("autoAnswer", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent ansPi = PendingIntent.getActivity(c, 2, ans, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
         boolean popUp = canPopUp(c);
-        Notification n = new Notification.Builder(c, popUp ? CH_QUIET : CH_CALL)
+        Notification n = new Notification.Builder(c, busy ? CH_WAIT : popUp ? CH_QUIET : CH_CALL)
                 .setSmallIcon(android.R.drawable.sym_action_call)
                 .setContentTitle("📞 " + q.title + " بيتصل بيك")
                 .setContentText(("report".equals(q.topic) ? "تقرير: " : "alert".equals(q.topic) ? "عطل: " : "info".equals(q.topic) ? "تنبيه: " : "قرار: ") + (q.text == null ? "" : q.text))
@@ -221,6 +269,12 @@ public class ListenService extends Service {
                 .setAutoCancel(false)
                 .setTimeoutAfter(60000)
                 .build();
+        if (busy) {   // no ringtone over your call: beep, a silent pop-up, and the call screen with quick answers
+            waitingBeep(c);
+            try { c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n); } catch (Exception ignored) { }
+            if (popUp) try { c.startActivity(full); } catch (Exception ignored) { }
+            return;
+        }
         n.flags |= Notification.FLAG_INSISTENT;
         if (popUp) {   // ring ourselves and open the whole call screen, no bar at the top
             startTone(c);
