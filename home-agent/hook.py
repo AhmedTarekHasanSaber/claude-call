@@ -169,9 +169,12 @@ def main():
     if not needs_phone(tool, inp):
         return out("allow", "read-only")
     qid = "h-ask-" + uuid.uuid4().hex[:12]
+    risky = tool == "Bash" and bool(DANGER.search(inp.get("command", "")))
+    # «متسألنيش تاني» is offered only where it is kept: a command that can lose data always asks
+    options, decisions = (["أيوه", "لأ"], ["approve", "deny"]) if risky else (
+        ["أيوه", "أيوه، ومتسألنيش تاني على " + ("، ".join(keys_for(tool, inp))[:60] or "ده"), "لأ"], ["approve", "approve_always", "deny"])
     ntfy.publish("q", {"id": qid, "title": "الـ NAS", "source": "nas", "icon": "🗄️", "topic": "decision", "question": describe(tool, inp),
-                       "options": ["أيوه", "أيوه، ومتسألنيش تاني على " + ("، ".join(keys_for(tool, inp))[:60] or "ده"), "لأ"],
-                       "decisions": ["approve", "approve_always", "deny"], "kind": "confirm"})
+                       "options": options, "decisions": decisions, "kind": "confirm", "noAlways": risky})
     a = ntfy.wait_answer(qid, int(os.environ.get("AGENT_ASK_TIMEOUT", "180")))
     if a and a.get("answer") == "__blocked__":
         return out("deny", "صاحب البيت مش عايز مكالمات دلوقتي (وضع الطيران أو قفل الـ NAS). ماتعملش أي حاجة بتغيّر، وقوله في الآخر إن الخطوة دي مستنياه.")

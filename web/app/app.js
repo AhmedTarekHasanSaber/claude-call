@@ -805,9 +805,9 @@
     // «أيوه، ومتسألنيش تاني» is always offered on a decision. When the caller doesn't know that choice,
     // the phone remembers it itself and answers the same question by itself next time.
     let phoneRemembers = false;
-    if (!isDial && !isReport) {
+    if (!isDial && !isReport) {   // noAlways: the caller says this one must always ask (it can lose data)
       if (!(q.options || []).length) { q.options = ["أيوه", "لأ"]; q.decisions = ["approve", "deny"]; }
-      if (!(q.decisions || []).includes("approve_always")) {
+      if (!q.noAlways && !(q.decisions || []).includes("approve_always")) {
         const yes = Math.max(0, (q.decisions || []).indexOf("approve"));
         const opts = q.options.slice(), decs = (q.decisions && q.decisions.length === opts.length) ? q.decisions.slice() : opts.map((o, i) => i === 0 ? "approve" : "");
         opts.splice(yes + 1, 0, (opts[yes] || "أيوه").replace(/[.!؟?]+$/, "") + "، ومتسألنيش تاني"); decs.splice(yes + 1, 0, "approve_always");

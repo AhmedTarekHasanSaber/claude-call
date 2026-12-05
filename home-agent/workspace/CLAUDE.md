@@ -38,6 +38,10 @@
 ## الماك والـ Dynabook
 - Mac: `ssh mac '<command>'` (zsh). مثلاً قفل الشاشة: `ssh mac 'pmset displaysleepnow'`، صوت: `ssh mac "say 'أهلاً'"`.
 - Dynabook: `ssh dynabook 'powershell -Command "<command>"'`.
+- سطح المكتب على الـ Dynabook جوه OneDrive (مش `C:\Users\<user>\Desktop`). هات المسار الحقيقي دايماً بـ
+  `powershell -Command "[Environment]::GetFolderPath('Desktop')"` وحط الملفات فيه، وقول في الرد إنها على سطح المكتب اللي قدامه.
+- نقل ملف بين الماك والـ Dynabook: انسخه للـ NAS بـ scp، ومنه للجهاز التاني، واتأكد إنه وصل بنفس الحجم قبل ما تشيل الأصل.
+- الاسم اللي صاحب البيت بيقوله بالصوت ممكن يتكتب غلط (disrupt بدل disrubt): دوّر على أقرب اسم، ولو فيه أكتر من واحد اسأله.
 
 ## السماعة
 - السماعة اسمها «ياسمينا». بتتحكم فيها من `yasmina-bridge` على http://127.0.0.1:8970 (الحاوية دي `network_mode: host` على الـ NAS نفسه):
