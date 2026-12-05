@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import json, os, subprocess, threading, time, urllib.request, uuid
+import json, os, re, subprocess, threading, time, urllib.request, uuid
 import ntfy, signing
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -31,9 +31,19 @@ def run_claude(prompt: str, resume: str = None, mode: str = "command"):
         # the request came from you (signed), so it counts as approval for what it takes to do it
         # "report" = scheduled check: only reading runs by itself, anything else rings you
         env = dict(os.environ, HOME_AGENT_MODE=mode)
-        p = subprocess.run(cmd, cwd=WORKDIR, capture_output=True, text=True, timeout=15 * 60, env=env)
-        out = json.loads(p.stdout or "{}")
-        return out.get("result") or (p.stderr[-400:] or "مفيش رد"), out.get("session_id")
+        for attempt in range(3):
+            p = subprocess.run(cmd, cwd=WORKDIR, capture_output=True, text=True, timeout=15 * 60, env=env)
+            try: out = json.loads(p.stdout or "{}")
+            except ValueError: out = {}
+            if out.get("result"):
+                return out["result"], out.get("session_id")
+            err = (p.stderr or p.stdout or "")[-400:]
+            print("claude failed:", p.returncode, err, flush=True)
+            # the internet on the NAS blips (DNS): wait and try again instead of answering with an error
+            if attempt < 2: time.sleep(30)
+        if re.search(r"name resolution|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|network|socket", err, re.I):
+            return "مقدرتش أوصل لـ Claude: النت على الـ NAS كان واقع وجرّبت تلات مرات. قولها تاني بعد دقيقة.", None
+        return "Claude رجّع مشكلة ومقدرش يكمّل: " + (err[-200:] or "مفيش رد"), None
     except subprocess.TimeoutExpired:
         return "الطلب أخد وقت طويل أكتر من ربع ساعة ووقفته.", None
     except Exception as e:

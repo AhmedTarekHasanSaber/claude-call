@@ -2,6 +2,11 @@
 # Persist SSH keys/config and Claude login in /data (a volume), then start the agent.
 set -e
 mkdir -p /data/ssh /data/claude /root/.ssh
+# the NAS's own DNS drops out at times ("Temporary failure in name resolution"): keep public
+# resolvers after it, only in this container's copy of resolv.conf
+{ grep -q "^options" /etc/resolv.conf || echo "options timeout:2 attempts:2"
+  for ns in 1.1.1.1 8.8.8.8; do grep -q "nameserver $ns" /etc/resolv.conf || echo "nameserver $ns"; done; } >> /etc/resolv.conf 2>/dev/null \
+  || echo "WARNING: could not add backup DNS servers"
 [ -f /data/ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N "" -C "claude-home-agent" -f /data/ssh/id_ed25519
 cp /data/ssh/id_ed25519 /data/ssh/id_ed25519.pub /root/.ssh/ && chmod 600 /root/.ssh/id_ed25519
 # real addresses/users live only in data/ (not in Git); start from the example if there is nothing yet
