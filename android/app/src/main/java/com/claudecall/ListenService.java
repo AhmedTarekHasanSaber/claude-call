@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 public class ListenService extends Service {
-    public static final String CH_SERVICE = "service";
+    public static final String CH_SERVICE = "service2";   // new id: an old channel keeps its old lock-screen setting
     public static final String CH_CALL = "calls_v1";
     public static final String CH_QUIET = "calls_quiet_v1";   // the call screen opens by itself: no pop-up bar
     public static final String CH_WAIT = "calls_waiting_v1";  // you're on another call: a silent pop-up, we beep ourselves
@@ -54,7 +54,10 @@ public class ListenService extends Service {
     public static void createChannels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         NotificationChannel s = new NotificationChannel(CH_SERVICE, "الاتصال بـ Claude شغال", NotificationManager.IMPORTANCE_MIN);
+        s.setLockscreenVisibility(Notification.VISIBILITY_SECRET);   // never on the lock screen
+        s.setShowBadge(false);
         nm.createNotificationChannel(s);
+        try { nm.deleteNotificationChannel("service"); } catch (Exception ignored) { }
         NotificationChannel call = new NotificationChannel(CH_CALL, "مكالمات Claude", NotificationManager.IMPORTANCE_HIGH);
         call.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
                 new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
@@ -213,7 +216,9 @@ public class ListenService extends Service {
         Notification n = new Notification.Builder(this, CH_SERVICE)
                 .setSmallIcon(android.R.drawable.sym_action_call)
                 .setContentTitle("Claude Call شغال")
-                .setContentText("مستني أسئلة على القناة " + Prefs.channel(this))
+                .setContentText("مستني مكالمات")   // no channel name: it is a secret
+                .setVisibility(Notification.VISIBILITY_SECRET)
+                .setShowWhen(false)
                 .setOngoing(true)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
                 .build();
