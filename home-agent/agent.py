@@ -379,11 +379,72 @@ def followups():
         if msg.get("decision") == "instructions" and msg.get("answer", "").strip():
             threading.Thread(target=handle, args=(msg["answer"], sid), daemon=True).start()
 
+# ---- power cuts: when the NAS comes back from one, ring the owner with from/to and a quick all-clear ----
+HEARTBEAT = "/data/heartbeat"          # time of the last sign of life, written every 30 s
+CLEAN_STOP = "/data/clean_stop"        # written on SIGTERM: a planned shutdown/restart is not a power cut
+POWER_LOG = "/data/power.log"
+
+def _ar_time(t):
+    lt = time.localtime(t); h = lt.tm_hour % 12 or 12
+    part = "الصبح" if lt.tm_hour < 12 else ("الضهر" if lt.tm_hour < 15 else ("العصر" if lt.tm_hour < 18 else "بالليل"))
+    day = "" if time.strftime("%Y%m%d", lt) == time.strftime("%Y%m%d") else " (يوم " + time.strftime("%d/%m", lt) + ")"
+    return f"{h}:{lt.tm_min:02d} {part}{day}"
+
+def _ar_span(sec):
+    m = round(sec / 60)
+    if m < 60: return f"{m} دقيقة"
+    h, m = divmod(m, 60)
+    return f"{h} ساعة" + (f" و{m} دقيقة" if m else "")
+
+def watch_power():
+    try: last = float(open(HEARTBEAT).read().strip())
+    except (OSError, ValueError): last = 0
+    clean = os.path.exists(CLEAN_STOP)
+    try: os.remove(CLEAN_STOP)
+    except OSError: pass
+    def beat():
+        while True:
+            try:
+                with open(HEARTBEAT, "w") as f: f.write(str(time.time()))
+            except OSError: pass
+            time.sleep(30)
+    threading.Thread(target=beat, daemon=True).start()
+    if not last or clean: return
+    # the clock may be wrong for a moment after a cold boot: wait until it is past the last heartbeat
+    for _ in range(60):
+        if time.time() > last: break
+        time.sleep(10)
+    boot = time.time() - float(open("/proc/uptime").read().split()[0])
+    if boot <= last + 60: return            # only the container restarted, the NAS itself stayed up
+    off_from, back_at = last, boot
+    with open(POWER_LOG, "a") as f:
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(off_from))} -> {time.strftime('%Y-%m-%d %H:%M', time.localtime(back_at))}\n")
+    # let everything come up (cameras get 4 minutes too) before checking
+    up = float(open("/proc/uptime").read().split()[0])
+    if up < 420: time.sleep(420 - up)
+    result, sid = run_claude(
+        f"النور قطع على البيت والـ NAS قفل فجأة: من حوالي {_ar_time(off_from)} لحد {_ar_time(back_at)} "
+        f"(حوالي {_ar_span(back_at - off_from)}). الـ NAS قام من {_ar_span(time.time() - back_at)}. "
+        "اعمل فحص سريع بالقراية بس: كل الكونتينرات اللي في الداشبورد شغالة، الكاميرات واصلة لـ Surveillance Camera "
+        f"({CAM_FILE})، النت شغال، والتلفزيون والسماعة على الشبكة. لو حاجة واقعة وتتصلح بإعادة تشغيل بسيطة، رجّعها. "
+        "ابدأ ردّك بإن النور قطع من الساعة كام لكام وفضل قاطع قد إيه (بالمصري، زي «النور قطع من تمانية وخمسة وتلاتين لتسعة وعشرة، حوالي نص ساعة»)، "
+        "وبعدها جملة واحدة: كله شغال تمام، أو إيه اللي واقع وإيه المطلوب منه بالظبط لو محتاج تدخّل منه (زي «افصل الكاميرا وارجّعها»). "
+        "ماتقولش أسماء كونتينرات ولا تفاصيل تقنية إلا اللي محتاج منه حاجة.",
+        mode="command")
+    report(result, sid, "الكهربا")
+
+def _on_term(*_):
+    try: open(CLEAN_STOP, "w").write(str(time.time()))
+    except OSError: pass
+    raise SystemExit(0)
+
 if __name__ == "__main__":
     for v in ("CLAUDE_CALL_CHANNEL", "CLAUDE_CALL_HOME_SECRET"):
         if not os.environ.get(v):
             raise SystemExit(f"{v} is not set")
     print("home agent listening on", ntfy.CHANNEL + "-cmd", flush=True)
+    import signal; signal.signal(signal.SIGTERM, _on_term)
+    threading.Thread(target=watch_power, daemon=True).start()   # power cut → a call with from/to and an all-clear
     threading.Thread(target=followups, daemon=True).start()
     threading.Thread(target=daily_report, daemon=True).start()
     threading.Thread(target=watch_services, daemon=True).start()
