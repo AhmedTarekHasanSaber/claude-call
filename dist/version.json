@@ -1,5 +1,5 @@
 {
- "versionCode": 23,
+ "versionCode": 24,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "«رنّ بعد ٥ دقايق» على شاشة المكالمة لما تكون مشغول"
+ "notes": "زرار الصوت أو الباور بيسكّت الرنة"
 }

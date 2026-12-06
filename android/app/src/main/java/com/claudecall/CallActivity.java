@@ -25,6 +25,16 @@ public class CallActivity extends WebActivity {
 
     @Override protected boolean allowReload() { return false; }
 
+    // Volume keys while it rings: silence it (and don't change the volume), like the phone's own calls.
+    @Override public boolean onKeyDown(int keyCode, android.view.KeyEvent e) {
+        if ((keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+                || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_MUTE) && ListenService.isRinging()) {
+            ListenService.silence(this);
+            return true;
+        }
+        return super.onKeyDown(keyCode, e);
+    }
+
     // Left the call for another app: keep a "call in progress" notification that brings you back,
     // like the phone's own dialer. It goes away when you are back on the call or it ends.
     static final int NOTIF_ONGOING = 4;

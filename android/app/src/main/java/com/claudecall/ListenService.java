@@ -152,6 +152,24 @@ public class ListenService extends Service {
         main.removeCallbacksAndMessages(null);
         main.postDelayed(() -> cancelRing(app), 60000);
     }
+    private static Notification lastRing;
+    static boolean isRinging() { return tone != null || buzzer != null; }
+    /** Volume or power key while it rings: quiet, like the phone's own calls. The call stays on the screen. */
+    static void silence(Context c) {
+        if (!isRinging() && lastRing == null) return;
+        stopTone();
+        try { if (buzzer != null) buzzer.cancel(); buzzer = null; } catch (Exception ignored) { }
+        try { android.os.Vibrator v = c.getApplicationContext().getSystemService(android.os.Vibrator.class); if (v != null) v.cancel(); } catch (Exception ignored) { }
+        Notification n = lastRing; lastRing = null;
+        if (n != null) try {   // the notification's own (insistent) sound: post it again on the quiet channel
+            Notification q = Notification.Builder.recoverBuilder(c, n).setChannelId(CH_QUIET).build();
+            q.flags &= ~Notification.FLAG_INSISTENT;
+            c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, q);
+        } catch (Exception ignored) { }
+    }
+    private final android.content.BroadcastReceiver screenOff = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { silence(c); }
+    };
     private static void stopTone() {
         try { if (tone != null) tone.stop(); } catch (Exception ignored) { }
         tone = null;
@@ -160,6 +178,7 @@ public class ListenService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         createChannels(this);
+        try { registerReceiver(screenOff, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)); } catch (Exception ignored) { }
         Notification n = new Notification.Builder(this, CH_SERVICE)
                 .setSmallIcon(android.R.drawable.sym_action_call)
                 .setContentTitle("Claude Call شغال")
@@ -186,6 +205,7 @@ public class ListenService extends Service {
     }
 
     @Override public void onDestroy() {
+        try { unregisterReceiver(screenOff); } catch (Exception ignored) { }
         running = false;
         status = "متوقف";
         try { if (current != null) current.disconnect(); } catch (Exception ignored) { }
@@ -299,6 +319,7 @@ public class ListenService extends Service {
             return;
         }
         n.flags |= Notification.FLAG_INSISTENT;
+        lastRing = n;
         if (popUp) {   // ring ourselves and open the whole call screen, no bar at the top
             startTone(c);
             try { c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n); } catch (Exception ignored) { }
@@ -312,6 +333,7 @@ public class ListenService extends Service {
     }
 
     public static void cancelRing(Context c) {
+        lastRing = null;
         stopTone();
         main.removeCallbacksAndMessages(null);
         try { if (buzzer != null) buzzer.cancel(); buzzer = null; } catch (Exception ignored) { }
