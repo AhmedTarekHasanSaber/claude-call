@@ -271,36 +271,60 @@ def tv(*args, t=40):
     try: return subprocess.run(["/app/tv.sh", *args], capture_output=True, text=True, timeout=t).stdout.strip()
     except Exception: return ""
 
-def after_clip(was_on, before, playing):
-    """When the face clip ends, put the TV back as it was: the same app (a paused film resumes), or off again."""
-    bpkg = before.split("/")[0]
+clip_q, clip_lock = [], threading.Lock()   # face clips waiting for the TV (several cameras can fire together)
+MAX_CLIPS = int(os.environ.get("FACE_MAX_CLIPS", "6"))   # per round: a crowd at the door doesn't take the TV for long
+
+def _play_one(name, bpkg):
+    """Play one clip in VLC and wait for it to end. False = someone took the TV meanwhile."""
     other = lambda p: p and p != bpkg and "launcher" not in p.lower()
+    tv_ip = open("/data/tv_ip").read().strip()
+    tv("clip", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{name}"); cam_log("face clip on TV: " + name)
     player = ""
-    for _ in range(12):   # the clip's player comes up
+    for _ in range(12):   # the player comes up
         time.sleep(1)
         now = tv("focus").split("/")[0]
         if other(now): player = now; break
-    if player:
-        cam_log("clip player: " + player)
-        quiet = 0
-        for _ in range(60):   # up to ~3 minutes
-            time.sleep(3)
-            if tv("focus").split("/")[0] != player: break   # the clip ended (VLC goes back by itself) or someone switched
-            quiet = quiet + 1 if tv("playing") != player else 0
-            if quiet >= 2: break
-    else: cam_log("face clip: no player came up")
+    if not player: cam_log("face clip: no player came up"); return True
+    quiet = 0
+    for _ in range(60):   # up to ~3 minutes
+        time.sleep(3)
+        now = tv("focus").split("/")[0]
+        if now != player: return not other(now)   # ended (VLC goes back by itself), or someone opened another app
+        quiet = quiet + 1 if tv("playing") != player else 0
+        if quiet >= 2: return True
+    return True
+
+def clip_round():
+    """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off."""
+    was_on = tv("status").startswith("on")
+    before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
+    bpkg = before.split("/")[0]
+    if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits for the clips
+    if not was_on: cam_log("TV woken for a face: " + tv("on")[-80:]); time.sleep(2)
+    shown = 0
+    while True:
+        with clip_lock:
+            name = clip_q.pop(0) if clip_q and shown < MAX_CLIPS else None
+            if shown >= MAX_CLIPS: clip_q.clear()
+        if not name:
+            time.sleep(4)   # a clip from another camera may still be on its way
+            with clip_lock:
+                if not clip_q or shown >= MAX_CLIPS: clip_q.clear(); break
+            continue
+        shown += 1
+        if not _play_one(name, bpkg): cam_log("someone is using the TV: leaving it"); return
     now = tv("focus").split("/")[0]
-    if other(now) and now != player: return   # someone opened something else: leave the TV alone
-    if not was_on: cam_log("TV off after the face clip: " + tv("off")); return
+    if now and now != bpkg and "launcher" not in now.lower() and not now.startswith("org.videolan"): return
+    if not was_on: cam_log(f"TV off after {shown} face clip(s): " + tv("off")); return
     if now == bpkg:
-        if playing: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log("after the face clip: film resumed")
+        if playing: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log("after the face clips: film resumed")
         return
-    cam_log("after the face clip: " + tv("back-to", before, *(["play"] if playing else [])))
+    cam_log("after the face clips: " + tv("back-to", before, *(["play"] if playing else [])))
 
 def watch_faces():
     """Every 10 s: new face clips → the TV, waking it up first if it is off (the owner asked for that)."""
     threading.Thread(target=serve_clips, daemon=True).start()
-    asked, last_play, clip_watch = False, 0, None
+    asked, rnd = False, None
     while True:
         try:
             if os.path.exists(CAM_FILE) and not os.path.exists(FACE_SCRIPT) and not asked:
@@ -308,18 +332,10 @@ def watch_faces():
             if os.path.exists(FACE_SCRIPT) and os.path.exists(FACE_ON_FILE):
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
-                if names and time.time() - last_play > 45:
-                    if not (clip_watch and clip_watch.is_alive()):   # what was on before (a second clip keeps the first snapshot)
-                        was_on = tv("status").startswith("on")
-                        before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
-                        if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits for the clip
-                        if not was_on:   # the owner wants the TV woken up for a face
-                            cam_log("TV woken for a face: " + tv("on")[-80:]); time.sleep(4)
-                        clip_watch = threading.Thread(target=after_clip, args=(was_on, before, playing), daemon=True)
-                    tv_ip = open("/data/tv_ip").read().strip()
-                    tv("clip", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{names[-1]}")
-                    last_play = time.time(); cam_log("face clip on TV: " + names[-1])
-                    if not clip_watch.is_alive(): clip_watch.start()
+                if names:
+                    with clip_lock: clip_q.extend(n for n in names if n not in clip_q)
+                    if not (rnd and rnd.is_alive()):
+                        rnd = threading.Thread(target=clip_round, daemon=True); rnd.start()
                 # clips older than a day go away
                 for f in os.listdir(CLIPS):
                     fp = os.path.join(CLIPS, f)
