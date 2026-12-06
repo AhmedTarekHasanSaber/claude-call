@@ -199,6 +199,50 @@ def cam_fix(c, net, rec):
         f"وضيف في {CAM_NOTES} الطريقة اللي نجحت أو اللي فشلت. في الآخر قول نجحت ولا لأ في جملة.", mode="command")
     cam_log(f"{c['name']}: fix tried ({why}): {result[:200]}")
 
+NET_LOG = "/data/net.log"
+
+def _up(ip):
+    return subprocess.run(["ping", "-c", "1", "-W", "2", ip], capture_output=True).returncode == 0
+
+def watch_net():
+    """Every 30 s: is the router (gateway) and each camera reachable? A drop of a minute or more goes to /data/net.log
+    (from, to, what was down). After a drop, Claude reads the router's uptime and logs to tell a reboot from a Wi-Fi drop,
+    keeps the story in /data/net.md and calls with the likely cause and a fix (at most once every 6 h)."""
+    time.sleep(120)
+    down_since, what, last_diag = None, set(), 0
+    while True:
+        try:
+            gw = re.search(r"default via (\S+)", subprocess.run(["ip", "route"], capture_output=True, text=True).stdout)
+            hosts = {"الراوتر": gw.group(1)} if gw else {}
+            try:
+                with open(CAM_FILE, encoding="utf-8") as f:
+                    for c in json.load(f).get("cameras") or []:
+                        if c.get("ip") and not c.get("off"): hosts[c.get("name") or c["ip"]] = c["ip"]
+            except (OSError, ValueError): pass
+            bad = {n for n, ip in hosts.items() if not (_up(ip) or _up(ip))}
+            now = time.time()
+            if bad:
+                if down_since is None: down_since = now
+                what |= bad
+            elif down_since is not None:
+                secs = now - down_since
+                if secs >= 60:
+                    line = f"{time.strftime('%F %H:%M', time.localtime(down_since))} → {time.strftime('%H:%M')} ({int(secs // 60)} دقيقة): وقع {', '.join(sorted(what))}"
+                    with open(NET_LOG, "a", encoding="utf-8") as f: f.write(line + "\n")
+                    print("net:", line, flush=True)
+                    if now - last_diag > 6 * 3600:
+                        last_diag = now
+                        threading.Thread(target=handle, args=(
+                            f"الشبكة في البيت وقعت: {line}. ده بيتكرر (السجل كله في /data/net.log). "
+                            "عايزين نعرف السبب: ادخل على الراوتر (الطريقة في devices.md أو notes.md) وشوف الـ uptime بتاعه وسجلاته: "
+                            "هو عمل ريستارت (الكهربا أو هو لوحده) ولا الواي فاي بس اللي فصل؟ وشوف القناة وعدد الأجهزة المتوصلة لو ينفع. "
+                            "اكتب اللي لقيته مع الوقت في /data/net.md (من غير باسوردات) عشان نقارن المرات الجاية. "
+                            "ماتغيّرش حاجة في الراوتر من غير ما تسأله. في الآخر قوله السبب الأقرب وإيه الحل اللي تقترحه.",), daemon=True).start()
+                down_since, what = None, set()
+        except Exception as e:
+            print("watch_net:", e, flush=True)
+        time.sleep(30)
+
 def watch_cameras():
     """Every 5 minutes: is each camera on the network and is the NAS getting its video? If not, fix it; call only if that fails."""
     time.sleep(240)   # after a power cut the NAS, router and cameras come back together: give them a few minutes
@@ -776,6 +820,7 @@ if __name__ == "__main__":
     threading.Thread(target=daily_report, daemon=True).start()
     threading.Thread(target=watch_services, daemon=True).start()
     threading.Thread(target=watch_cameras, daemon=True).start()
+    threading.Thread(target=watch_net, daemon=True).start()   # Wi-Fi / router drops → /data/net.log, router uptime check
     threading.Thread(target=mcp_server.serve, daemon=True).start()
     threading.Thread(target=watch_faces, daemon=True).start()   # «Claude Call» connector for Claude chats
     commands()
