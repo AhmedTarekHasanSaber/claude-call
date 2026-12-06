@@ -253,8 +253,10 @@ def face_setup():
         f"1) اكتب سكربت {FACE_SCRIPT} (sh، يتشغّل من الحاوية دي كل 10 ثواني): يدوّر على أحداث وش جديدة من آخر مرة "
         f"(يحفظ حالته في /data/face_events.state)، ينسخ كليب كل حدث جديد (mp4) لـ {CLIPS}/ باسم عشوائي (ممكن بـ ssh nas 'cat ...')، "
         "ويطبع اسم الملف بس، سطر لكل كليب. أول تشغيل مايطبعش أحداث قديمة. لازم يخلص في أقل من 8 ثواني. جرّبه. "
-        f"2) الكليبات بتتعرض على الـ LAN على http://<IP الـ NAS>:{FACE_PORT}/<اسم الملف>. جرّب إن التلفزيون يشغّلها: "
-        f"`tv url http://<ip>:{FACE_PORT}/<كليب>` (التلفزيون لازم يكون شغال). لو مفيش برنامج على التلفزيون بيشغّل الفيديو، "
+        f"2) الكليبات بتتعرض على الـ LAN على http://<IP الـ NAS>:{FACE_PORT}/<اسم الملف>. اعمل تجربة كاملة زي الحقيقة: "
+        f"خد آخر كليب وش متسجّل فعلاً (من النهارده لو فيه) وانسخه لـ {CLIPS}/، افتح التلفزيون بـ `tv on` لو مقفول، "
+        f"وشغّله بـ `tv url http://<ip>:{FACE_PORT}/<كليب>`، واتأكد إنه بيشتغل فعلاً (`tv now` أو التطبيق اللي قدّام). "
+        "لو التلفزيون مابيردش خالص وهو مقفول، قول لصاحب البيت يفعّل من إعدادات التلفزيون حاجة زي «التشغيل عن طريق الشبكة» أو «Quick start». لو مفيش برنامج على التلفزيون بيشغّل الفيديو، "
         "شوف `tv apps` ولو مفيش VLC أو مشغّل فيديو، قول لصاحب البيت ينزّل VLC من متجر التلفزيون. "
         f"3) لو كله اشتغل، اعمل الملف {FACE_ON_FILE} (فاضي). ضيف اللي عملته في {CAM_NOTES}. في الآخر قول في جملتين اشتغل ولا ناقص إيه.",
         mode="command")
@@ -262,7 +264,7 @@ def face_setup():
     report(result, sid, "الكاميرات")
 
 def watch_faces():
-    """Every 10 s: new face clips → the TV (only when the TV is already on: no TV waking up at night)."""
+    """Every 10 s: new face clips → the TV, waking it up first if it is off (the owner asked for that)."""
     threading.Thread(target=serve_clips, daemon=True).start()
     asked, last_play = False, 0
     while True:
