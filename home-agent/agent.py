@@ -648,6 +648,25 @@ def _ar_span(sec):
 
 POWER_PENDING = "/data/power_pending.json"   # a cut not told yet: survives Docker restarting the container after boot
 
+def tv_after_power():
+    """After a cut the TV is fully off and off the network: wake it (Wake-on-LAN + POWER), then put it back to sleep,
+    so it stays on the network for camera clips. Returns what happened."""
+    st = tv("status")
+    if st.startswith(("on", "asleep")): out = "TV already on the network: " + st
+    else:
+        r = ""
+        for attempt in range(2):
+            r = tv("on", t=110)
+            if "TV is on" in r: break
+            time.sleep(20)
+        if "TV is on" in r:
+            time.sleep(8); off = tv("off")
+            if "still on" in off: time.sleep(3); off = tv("off")
+            out = "TV woken and put back to sleep: " + off + " | now: " + tv("status")
+        else: out = "TV did not come back: " + (r[-80:] or "no answer")
+    cam_log("after the power cut: " + out)
+    return out
+
 def power_flow(off_from, back_at, called=False):
     """Call at once with from/to, then a short all-clear after a quick check. Safe to resume after a restart."""
     def save(**k):
@@ -665,11 +684,7 @@ def power_flow(off_from, back_at, called=False):
     # then the check, once the cameras had their 4 minutes to come back
     up = float(open("/proc/uptime").read().split()[0])
     if up < 240: time.sleep(240 - up)
-    # after a cut the TV is fully off: try to bring it back on the network (Wake-on-LAN + POWER), then let it sleep again
-    if not tv("status").startswith(("on", "asleep")):
-        r = tv("on", t=100)
-        if "TV is on" in r: time.sleep(8); cam_log("TV back on the network after the power cut: " + tv("off"))
-        else: cam_log("TV did not come back after the power cut: " + (r[-80:] or "no answer"))
+    tv_after_power()
     result, sid = run_claude(
         f"النور قطع على البيت من {_ar_time(off_from)} لحد {_ar_time(back_at)} والـ NAS قام من {_ar_span(time.time() - back_at)}، "
         "وصاحب البيت عرف المواعيد خلاص. اعمل فحص سريع بالقراية بس: كل الكونتينرات اللي في الداشبورد شغالة، الكاميرات واصلة لـ Surveillance Camera "
