@@ -300,7 +300,7 @@ def clip_round():
     before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
     bpkg = before.split("/")[0]
     if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits for the clips
-    if not was_on: cam_log("TV woken for a face: " + tv("on")[-80:]); time.sleep(2)
+    if not was_on: cam_log("TV woken for a face: " + tv("on", t=100)[-80:]); time.sleep(2)
     shown = 0
     while True:
         with clip_lock:
