@@ -304,7 +304,13 @@ def clip_round():
     before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
     bpkg = before.split("/")[0]
     if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits for the clips
-    if not was_on: cam_log("TV woken for a face: " + tv("on", t=100)[-80:]); time.sleep(2)
+    if not was_on:
+        r = tv("on", t=100); cam_log("TV woken for a face: " + (r[-80:] or "no answer"))
+        if "TV is on" not in r:   # off the network (e.g. fully off after a power cut, or a new IP): don't try every clip
+            with clip_lock: n = len(clip_q); clip_q.clear()
+            cam_log(f"TV won't come on: dropped {n} clip(s)")
+            tv_unreachable(r); return
+        time.sleep(2)
     shown = 0
     while True:
         with clip_lock:
@@ -324,6 +330,24 @@ def clip_round():
         if playing: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log("after the face clips: film resumed")
         return
     cam_log("after the face clips: " + tv("back-to", before, *(["play"] if playing else [])))
+
+tv_told = [0]
+def tv_unreachable(why):
+    """The TV did not wake for a camera clip: find it again (its IP can change after a power cut), else tell the owner."""
+    if time.time() - tv_told[0] < 6 * 3600: return
+    tv_told[0] = time.time()
+    def go():
+        result, sid = run_claude(
+            f"كليب كاميرا كان المفروض يشتغل على التلفزيون، بس `tv on` مانجحش (الرد: «{(why or 'مفيش رد')[-150:]}»). "
+            "ده بيحصل غالباً بعد قطع الكهربا: التلفزيون بيبقى مقفول خالص ومش على الشبكة، أو أخد IP جديد من الراوتر. "
+            "1) دوّر على التلفزيون في الشبكة (الـ MAC في /data/tv_mac، وجدول الراوتر/الـ leases زي ما اتعمل أول مرة). "
+            "لو IP اتغيّر حدّث /data/tv_ip، وجرّب `tv on` و`tv status`. "
+            "2) لو مش لاقيه على الشبكة خالص: هو محتاج يتشغّل بالريموت مرة. ولو فيه إعداد في التلفزيون يخليه يفضل على الشبكة وهو مقفول "
+            "(زي Network standby أو التشغيل عن طريق الشبكة)، قوله يفعّله وفين بالظبط. "
+            "في الآخر قوله في جملتين: التلفزيون رجع ولا لأ، ولو لأ يعمل إيه.", mode="command")
+        cam_log("TV unreachable: " + result[:200])
+        report(result, sid, "التلفزيون")
+    threading.Thread(target=go, daemon=True).start()
 
 PERSON_DONE = "/data/person_tv.done"   # the face script also covers «person detected» (asked once, by the owner)
 
