@@ -274,11 +274,14 @@ def watch_faces():
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
                 if names and time.time() - last_play > 45:
                     st = subprocess.run(["/app/tv.sh", "status"], capture_output=True, text=True, timeout=40).stdout
-                    if st.strip().startswith("on"):
-                        tv_ip = open("/data/tv_ip").read().strip()
-                        url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{names[-1]}"
-                        subprocess.run(["/app/tv.sh", "url", url], capture_output=True, timeout=40)
-                        last_play = time.time(); cam_log("face clip on TV: " + names[-1])
+                    if not st.strip().startswith("on"):   # the owner wants the TV woken up for a face
+                        r = subprocess.run(["/app/tv.sh", "on"], capture_output=True, text=True, timeout=40)
+                        cam_log("TV woken for a face: " + (r.stdout.strip() or r.stderr.strip())[-80:])
+                        time.sleep(4)
+                    tv_ip = open("/data/tv_ip").read().strip()
+                    url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{names[-1]}"
+                    subprocess.run(["/app/tv.sh", "url", url], capture_output=True, timeout=40)
+                    last_play = time.time(); cam_log("face clip on TV: " + names[-1])
                 # clips older than a day go away
                 for f in os.listdir(CLIPS):
                     fp = os.path.join(CLIPS, f)
