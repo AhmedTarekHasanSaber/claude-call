@@ -140,6 +140,7 @@ def watch_services():
 #   {"cameras": [{"name": "Cam1", "ip": "...", "check": "<shell cmd, exit 0 = the NAS is getting video from it>"}]}
 # Knowledge about how to reconnect a camera lives in /data/cameras.md: every fix adds what worked.
 CAM_FILE, CAM_NOTES, CAM_LOG = "/data/cameras.json", "/data/cameras.md", "/data/cameras.log"
+NAS_LOGIN = "/data/nas_login"   # the owner's NAS login (user, then password), saved by him on the NAS only: lets a stuck camera be disabled/enabled
 CAM_EVERY = int(os.environ.get("CAMERA_CHECK_SECONDS", "300"))
 
 def cam_log(line):
@@ -186,6 +187,7 @@ def cam_fix(c, net, rec):
         f"الكاميرا «{c['name']}» ({c['ip']}) {why}. رجّعها تتوصل بـ Surveillance Camera على الـ NAS. "
         f"اقرا {CAM_NOTES} الأول (فيه اللي نجح قبل كده). لو الشبكة واقعة: اتأكد إنها مش ظاهرة في الراوتر واستنى، مفيش في إيدك غير كده. "
         "لو الشبكة شغالة: اعمل reconnect للكاميرا في Surveillance Camera (تعطيل وتفعيل القناة، أو إعادة الاتصال، أو ريستارت للخدمة بتاعته لو مفيش غير كده). "
+        f"لو محتاج تسجّل دخول للـ NAS أو لبرنامج المراقبة عشان كده، بيانات الدخول في {NAS_LOGIN} (سطر اسم المستخدم وسطر الباسورد): استعملها ومتقولهاش ولا تكتبها في أي حتة. "
         f"بعدها اتأكد بالأمر ده إن الفيديو رجع: {c.get('check') or 'افحص بنفسك'}. "
         f"وضيف في {CAM_NOTES} الطريقة اللي نجحت أو اللي فشلت. في الآخر قول نجحت ولا لأ في جملة.", mode="command")
     cam_log(f"{c['name']}: fix tried ({why}): {result[:200]}")
