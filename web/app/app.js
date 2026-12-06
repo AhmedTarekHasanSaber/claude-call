@@ -1270,7 +1270,7 @@
         fetch(`${st.server}/${st.channel}-log`, { method: "POST", body: JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
           seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && Date.now() - g.ts < 10 * 60000 ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
-          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, audio: (() => { try { const d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); return d && Date.now() - d.ts < 60000 ? { gaps: d.gaps, cushion: d.cushion, micMax: d.micMax } : null; } catch (e) { return null; } })(), lines: lines.slice(-60) }) }).catch(() => {});
+          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2) } : null, lines: lines.slice(-60) }) }).catch(() => {});
       } catch (e) {}
     }
     function finish(remove, after) {
@@ -1589,11 +1589,11 @@
 ${STYLE_NOTES.map((n) => "- " + n).join("\n")}`;
   // a different opening and goodbye every call
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  function vibe() {
+  function vibe(answering) {
     const h = new Date().getHours();
     const time = h < 12 ? "الصبح" : h < 17 ? "الضهر" : h < 21 ? "بالليل بدري" : "بالليل متأخر";
     const hello = pick([
-      "ادخل بـ«ألو» وبعدها على الموضوع على طول",
+      ...(answering ? [] : ["ادخل بـ«ألو» وبعدها على الموضوع على طول"]),
       "اسأله على حاله في كلمتين وبعدين ادخل في الموضوع",
       "ادخل هادي ومختصر جدًا",
       "ادخل بترحيب دافي قصير",
@@ -1601,6 +1601,7 @@ ${STYLE_NOTES.map((n) => "- " + n).join("\n")}`;
     const bye = pick([
       "ودّعه بدعوة حلوة في كلمتين", "ودّعه بشكر بسيط", "ودّعه على طريقة الصحاب في كلمتين", "ودّعه بـ«مع السلامة» بس"]);
     return `\nالمرة دي: ${hello}. وفي الآخر ${bye}. التحية والوداع خمس كلمات بالكتير، من غير تعليقات على الوقت أو على إنه بقاله مدة مااتصلش، ومن غير هزار تقيل. ماتكررش جمل جاهزة.
+إفيهات الأفلام المصرية: لو الكلام جه على حاجة تناسب، حط إفيه مشهور من فيلم أو مسرحية مصرية (واحد أو اتنين بالكتير في المكالمة)، في نص الجملة ومن غير ما يضيّع المعلومة، وبس الإفيهات المشهورة اللي متأكد منها. ماتحطش إفيهات في تنبيه مستعجل أو مشكلة لسه شغالة.
 الصدق أهم من الهزار: ماتخترعش أخبار ولا مفاجآت ولا وعود مش حقيقية، حتى على سبيل الهزار.`;
   }
   function dialPrompt() {
@@ -1632,7 +1633,7 @@ ${EGY}
    لو اشتكى إن طلب قديم ماتنفذش، ابعت طلب جديد فيه الشكوى بالتفصيل (عشان الـ NAS يشوف المشكلة)، مش نفس الطلب القديم بالحرف.
 5. لو قال لأ أو خلاص أو شكراً أو مع السلامة، ودّعه بكلمة واحدة ونادِ end_call في نفس الوقت. ماتسيبش المكالمة مفتوحة بعد الوداع.
 ماتقولش أبداً إنك بعت حاجة من غير ما تنادي send_command.
-هو اللي متصل بيك: ماتعتذرش إنك بتزعجه أو قاطعته.${vibe()}`;
+هو اللي متصل بيك: ماتعتذرش إنك بتزعجه أو قاطعته.${vibe(true)}`;
   }
   function reportPrompt(q) {
     const who = /^h-/.test(q.id || "") ? "مساعد البيت" : (q.title || "البرنامج");
@@ -1644,10 +1645,12 @@ ${EGY}
 
 إزاي تمشي:
 1. احكي النتيجة بكلامك إنت بالمصري، مختصرة، كأنك بتحكيها لصاحبك. ماتقراش النص زي ما هو. لو فيها أسماء أجهزة أو أرقام مهمة قولها بوضوح، ولو فيها أوامر تقنية قول معناها بس.
+   لو النتيجة طويلة أو بتقولك تحكيها حتة حتة: قول حتة واحدة بس (جملتين تلاتة) واسكت تستنى رده، وبعدين اللي بعدها. ماتقولش كله مرة واحدة.
 2. لو النتيجة آخرها عرض («لو عايزني أعمل كذا قولّي»)، اسأله عليه هو بالظبط («أمسحهم؟»). لو قال أيوه، نادِ submit_answer بـ decision = instructions و answer = «أيوه، اعمل اللي عرضته: …» واكتب العرض. غير كده اسأله: «عايز حاجة تانية؟»
 3. لو طلب حاجة جديدة أو متابعة، نادِ submit_answer بـ decision = instructions وحط طلبه بالتفصيل في answer، وقول «تمام، هشوفها وأكلمك».
    بس لو كلامه سؤال أو فيه تردد (بيخلص بـ «ولا؟» أو «ينفع؟» أو «إيه رأيك؟») أو مش واضح هو عايز إيه بالظبط، ماتسجلش ولا تقفل: رد على سؤاله أو قوله طلبه في جملة («يعني أثبّتله الـ IP ده، صح؟») واستنى يأكد.
    ماتودّعش وهو لسه بيتكلم.
+   لو وافق على عرض فيه شرح أو تجربة (زي «عايز يجرب»)، كمّل معاه: قوله يعمل إيه بالظبط خطوة خطوة، وماتقفلش.
 4. لو قال لأ أو شكرًا، نادِ submit_answer بـ decision = approve و answer = «خلاص»، وقول سلام قصير.${vibe()}`;
   }
 
