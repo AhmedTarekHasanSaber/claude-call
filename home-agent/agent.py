@@ -321,14 +321,34 @@ def clip_round():
         return
     cam_log("after the face clips: " + tv("back-to", before, *(["play"] if playing else [])))
 
+PERSON_DONE = "/data/person_tv.done"   # the face script also covers «person detected» (asked once, by the owner)
+
+def person_setup():
+    result, sid = run_claude(
+        "مهمة طلبها صاحب البيت: زي ما كليب الوش بيشتغل على التلفزيون، عايز كمان لما كاميرا تلقط «Person detected» (شخص، مش وش بس) "
+        f"الكليب بتاعه يشتغل على التلفزيون بنفس الطريقة. اقرا {CAM_NOTES} و{FACE_SCRIPT}. "
+        f"1) عدّل {FACE_SCRIPT} عشان يطلّع كمان أحداث الشخص (person/human/body detection) الجديدة بنفس الشكل: ينسخ الكليب لـ {CLIPS}/ ويطبع اسمه بس. "
+        "ماتطلّعش نفس الحدث مرتين، ولو حدث شخص وحدث وش لنفس اللحظة على نفس الكاميرا اطبع كليب واحد بس، "
+        "وبحد أقصى كليب شخص واحد لكل كاميرا كل دقيقتين (عشان اللي بيعدّي قدام الكاميرا مايشغّلش التلفزيون كل شوية). "
+        "أول تشغيل بعد التعديل مايطبعش أحداث قديمة، والسكربت لازم يفضل يخلص في أقل من 8 ثواني. "
+        "لو Surveillance Camera مابيسجّلش أحداث شخص أصلاً، شوف لو ينفع يتفعّل من إعداداته، ولو محتاج صاحب البيت يفعّله قوله فين بالظبط. "
+        f"2) جرّب: خد آخر كليب شخص متسجّل فعلاً وانسخه لـ {CLIPS}/ وشغّل `python3 /app/face_test.py 1` واتأكد إنه اشتغل على التلفزيون ورجع زي ما كان. "
+        f"3) ضيف اللي عملته في {CAM_NOTES}. في الآخر قول في جملتين اشتغل ولا ناقص إيه.",
+        mode="command")
+    open(PERSON_DONE, "w").write(time.strftime("%F %T"))
+    cam_log("person setup: " + result[:300])
+    report(result, sid, "الكاميرات")
+
 def watch_faces():
-    """Every 10 s: new face clips → the TV, waking it up first if it is off (the owner asked for that)."""
+    """Every 10 s: new face (and person) clips → the TV, waking it up first if it is off (the owner asked for that)."""
     threading.Thread(target=serve_clips, daemon=True).start()
     asked, rnd = False, None
     while True:
         try:
             if os.path.exists(CAM_FILE) and not os.path.exists(FACE_SCRIPT) and not asked:
                 asked = True; face_setup()
+            if os.path.exists(FACE_SCRIPT) and not os.path.exists(PERSON_DONE):
+                person_setup()
             if os.path.exists(FACE_SCRIPT) and os.path.exists(FACE_ON_FILE):
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
@@ -367,7 +387,7 @@ def always_settings(msg):
 
 # ---- SmartThings tags: the phone forwards SmartThings (Find) notifications, the speaker says the tag and what happened ----
 # SmartThings does not share tag movement with other apps, so the phone (notification access) is the only source.
-TAGS_FILE = "/data/tags.json"          # {"tags": ["<tag name>", ...], "actions": [["<words in the notice>", "<what to say>"], ...]}
+TAGS_FILE = "/data/tags.json"          # {"tags": [...], "say_as": {"<tag>": "<name to say>"}, "actions": [["<words in the notice>", "<what to say>"], ...]}
 TAG_LOG = "/data/tags.log"
 SAY_FILE = "/data/yasmina_say.json"    # how to make the speaker say an exact sentence (found once by Claude, kept on the NAS)
 DEFAULT_ACTIONS = [
@@ -382,11 +402,11 @@ def _tags_cfg():
     try:
         with open(TAGS_FILE, encoding="utf-8") as f: c = json.load(f)
     except (OSError, ValueError): c = {}
-    return c.get("tags") or [], (c.get("actions") or []) + DEFAULT_ACTIONS
+    return c.get("tags") or [], (c.get("actions") or []) + DEFAULT_ACTIONS, c.get("say_as") or {}
 
 def tag_phrase(notice):
     """«Detected movement by X» → «X بتتحرك». The tag is one of the known names, else the words after «by»."""
-    tags, actions = _tags_cfg()
+    tags, actions, say_as = _tags_cfg()
     name = next((t for t in sorted(tags, key=len, reverse=True) if t and t in notice), None)
     if not name:
         m = re.search(r"(?:\bby|\bfrom|بواسطة)\s+([^|.,!؟]+?)\s*(?:[|.!؟]|$)", notice, re.I)
@@ -397,7 +417,7 @@ def tag_phrase(notice):
     act = next((say for words, say in actions if words.lower() in low), None)
     if not act:   # unknown notice: say it as it came, without the app name / the tag name
         act = re.sub(r"SmartThings( Find)?|\|", " ", notice.replace(name, "")).strip(" :-")
-    return f"{name} {act}".strip()
+    return f"{say_as.get(name, name)} {act}".strip()   # e.g. the tag «X» is said as the person who carries it
 
 def _fill(v, text):
     if isinstance(v, str): return v.replace("{text}", text)

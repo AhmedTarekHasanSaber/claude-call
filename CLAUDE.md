@@ -24,7 +24,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - Every finished call is reviewed from the `-log` topic; lessons go into `STYLE_NOTES` in `web/app/app.js`.
 - NAS agent (`home-agent/`, deployed by the owner with a tarball-by-commit command over ssh from the Windows laptop):
   camera watchdog, face clip → TV (wakes the TV with POWER, pauses/resumes a film, several clips back to back,
-  `face_test.py [N]`), power-cut calls (heartbeat + `power_pending.json`, `power_test.py`), MCP connector for Claude chats.
+  `face_test.py [N]`; person-detected clips too, set up once by `person_setup`), power-cut calls (heartbeat + `power_pending.json`, `power_test.py`), MCP connector for Claude chats.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
