@@ -408,6 +408,36 @@ def _ar_span(sec):
     h, m = divmod(m, 60)
     return f"{h} ساعة" + (f" و{m} دقيقة" if m else "")
 
+POWER_PENDING = "/data/power_pending.json"   # a cut not told yet: survives Docker restarting the container after boot
+
+def power_flow(off_from, back_at, called=False):
+    """Call at once with from/to, then a short all-clear after a quick check. Safe to resume after a restart."""
+    def save(**k):
+        try: json.dump({"from": off_from, "to": back_at, "called": called, **k}, open(POWER_PENDING, "w"))
+        except OSError: pass
+    save()
+    if not called:   # first call right away (the owner wants to know at once), retrying until the internet is back
+        msg = (f"النور قطع من {_ar_time(off_from)} لحد {_ar_time(back_at)}، يعني حوالي {_ar_span(back_at - off_from)}. "
+               "الـ NAS قام، وبفحص كل حاجة دلوقتي وهكلمك في دقايق بالنتيجة.")
+        for _ in range(60):
+            if ntfy.publish("q", {"id": "h-pwr-" + uuid.uuid4().hex[:12], "title": "الكهربا", "question": msg,
+                                  "kind": "report", "topic": "report", "options": [], **WHO}): break
+            time.sleep(10)
+        called = True; save()
+    # then the check, once the cameras had their 4 minutes to come back
+    up = float(open("/proc/uptime").read().split()[0])
+    if up < 240: time.sleep(240 - up)
+    result, sid = run_claude(
+        f"النور قطع على البيت من {_ar_time(off_from)} لحد {_ar_time(back_at)} والـ NAS قام من {_ar_span(time.time() - back_at)}، "
+        "وصاحب البيت عرف المواعيد خلاص. اعمل فحص سريع بالقراية بس: كل الكونتينرات اللي في الداشبورد شغالة، الكاميرات واصلة لـ Surveillance Camera "
+        f"({CAM_FILE})، النت شغال، والتلفزيون والسماعة على الشبكة. لو حاجة واقعة وتتصلح بإعادة تشغيل بسيطة، رجّعها. "
+        "ردّك جملة أو اتنين بس، من غير ماتعيد المواعيد: «كله رجع شغال تمام بعد الكهربا»، أو إيه اللي واقع وإيه المطلوب منه بالظبط "
+        "لو محتاج تدخّل منه (زي «الكاميرا الفلانية معلّقة، افصلها وارجّعها»). ماتقولش أسماء كونتينرات ولا تفاصيل تقنية إلا اللي محتاج منه حاجة.",
+        mode="command")
+    report(result, sid, "الكهربا")
+    try: os.remove(POWER_PENDING)
+    except OSError: pass
+
 def watch_power():
     try: last = float(open(HEARTBEAT).read().strip())
     except (OSError, ValueError): last = 0
@@ -420,6 +450,12 @@ def watch_power():
                 with open(HEARTBEAT, "w") as f: f.write(str(time.time()))
             except OSError: pass
             time.sleep(30)
+    # a cut found before Docker restarted us: finish telling the owner
+    try: p = json.load(open(POWER_PENDING))
+    except (OSError, ValueError): p = None
+    if p and time.time() - p["to"] < 6 * 3600:
+        threading.Thread(target=beat, daemon=True).start()
+        return power_flow(p["from"], p["to"], p.get("called", False))
     threading.Thread(target=beat, daemon=True).start()
     if not last or clean: return
     # the clock may be wrong for a moment after a cold boot: wait until it is past the last heartbeat
@@ -428,27 +464,9 @@ def watch_power():
         time.sleep(10)
     boot = time.time() - float(open("/proc/uptime").read().split()[0])
     if boot <= last + 60: return            # only the container restarted, the NAS itself stayed up
-    off_from, back_at = last, boot
     with open(POWER_LOG, "a") as f:
-        f.write(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(off_from))} -> {time.strftime('%Y-%m-%d %H:%M', time.localtime(back_at))}\n")
-    # first call right away (the owner wants to know at once), retrying until the internet is back
-    msg = (f"النور قطع من {_ar_time(off_from)} لحد {_ar_time(back_at)}، يعني حوالي {_ar_span(back_at - off_from)}. "
-           "الـ NAS قام، وبفحص كل حاجة دلوقتي وهكلمك في دقايق بالنتيجة.")
-    for _ in range(60):
-        if ntfy.publish("q", {"id": "h-pwr-" + uuid.uuid4().hex[:12], "title": "الكهربا", "question": msg,
-                              "kind": "report", "topic": "report", "options": [], **WHO}): break
-        time.sleep(10)
-    # then the check, once the cameras had their 4 minutes to come back
-    up = float(open("/proc/uptime").read().split()[0])
-    if up < 240: time.sleep(240 - up)
-    result, sid = run_claude(
-        f"النور قطع على البيت من {_ar_time(off_from)} لحد {_ar_time(back_at)} والـ NAS قام من {_ar_span(time.time() - back_at)}، "
-        "وصاحب البيت عرف المواعيد خلاص. اعمل فحص سريع بالقراية بس: كل الكونتينرات اللي في الداشبورد شغالة، الكاميرات واصلة لـ Surveillance Camera "
-        f"({CAM_FILE})، النت شغال، والتلفزيون والسماعة على الشبكة. لو حاجة واقعة وتتصلح بإعادة تشغيل بسيطة، رجّعها. "
-        "ردّك جملة أو اتنين بس، من غير ماتعيد المواعيد: «كله رجع شغال تمام بعد الكهربا»، أو إيه اللي واقع وإيه المطلوب منه بالظبط "
-        "لو محتاج تدخّل منه (زي «الكاميرا الفلانية معلّقة، افصلها وارجّعها»). ماتقولش أسماء كونتينرات ولا تفاصيل تقنية إلا اللي محتاج منه حاجة.",
-        mode="command")
-    report(result, sid, "الكهربا")
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(last))} -> {time.strftime('%Y-%m-%d %H:%M', time.localtime(boot))}\n")
+    power_flow(last, boot)
 
 def _on_term(*_):
     try: open(CLEAN_STOP, "w").write(str(time.time()))
