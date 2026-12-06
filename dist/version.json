@@ -1,5 +1,5 @@
 {
- "versionCode": 27,
+ "versionCode": 28,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "ياسمينا بتقول حركة التاجات (إشعارات SmartThings)"
+ "notes": "أزرار الصوت بتعلّي وتوطّي صوت المكالمة"
 }

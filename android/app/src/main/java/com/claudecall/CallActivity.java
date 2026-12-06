@@ -32,6 +32,17 @@ public class CallActivity extends WebActivity {
             ListenService.silence(this);
             return true;
         }
+        // During the call the voice plays as media (the WebView), but the phone points the keys at the call/ring
+        // volume: turn the media volume instead, with the phone's own volume bar, so the keys do what you expect.
+        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+            try {
+                android.media.AudioManager am = getSystemService(android.media.AudioManager.class);
+                am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                        keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ? android.media.AudioManager.ADJUST_RAISE : android.media.AudioManager.ADJUST_LOWER,
+                        android.media.AudioManager.FLAG_SHOW_UI);
+                return true;
+            } catch (Exception ignored) { }
+        }
         return super.onKeyDown(keyCode, e);
     }
 
