@@ -403,10 +403,12 @@ def _ar_time(t):
     return f"{h}:{lt.tm_min:02d} {part}{day}"
 
 def _ar_span(sec):
-    m = round(sec / 60)
-    if m < 60: return f"{m} دقيقة"
+    def n(k, one, two, few, many):   # Egyptian: دقيقة / دقيقتين / تلت دقايق / عشرين دقيقة
+        return one if k == 1 else two if k == 2 else f"{k} {few}" if k <= 10 else f"{k} {many}"
+    m = max(1, round(sec / 60))
+    if m < 60: return n(m, "دقيقة", "دقيقتين", "دقايق", "دقيقة")
     h, m = divmod(m, 60)
-    return f"{h} ساعة" + (f" و{m} دقيقة" if m else "")
+    return n(h, "ساعة", "ساعتين", "ساعات", "ساعة") + (f" و{n(m, 'دقيقة', 'دقيقتين', 'دقايق', 'دقيقة')}" if m else "")
 
 POWER_PENDING = "/data/power_pending.json"   # a cut not told yet: survives Docker restarting the container after boot
 
