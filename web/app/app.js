@@ -577,7 +577,10 @@
         ${d.cams.map((c) => `<div class="dhead"><span>${esc(c.name)}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>`).join("")}
         <div class="sec">📺 التلفزيون</div>
         <div class="dhead"><span>دلوقتي: ${esc(/on/.test(d.tv) && !/off|not/.test(d.tv) ? "شغال" : /asleep|off/.test(d.tv) ? "مقفول" : d.tv)}</span></div>
-        <div class="pills"><button class="opt small" data-act="tv_on">شغّله</button><button class="opt small" data-act="tv_off">اقفله</button></div>`}
+        <div class="pills"><button class="opt small" data-act="tv_on">شغّله</button><button class="opt small" data-act="tv_off">اقفله</button></div>
+        <div class="sec">🖥️ الـ NAS</div>
+        <div class="dhead"><span>النسخة: ${esc(d.agent || "؟")}</span><small>بيجيب آخر تحديث من GitHub</small></div>
+        <div class="pills"><button class="opt small" data-act="nas_update">حدّث الـ NAS</button></div>`}
         ${busy ? `<div class="empty">${esc(busy)}</div>` : ""}
         <button class="opt" id="dvdone">تمام</button></div></div>`;
       sheet.querySelector("#dvbg").onclick = close;
@@ -600,7 +603,7 @@
         e.preventDefault(); run({ op: "act", what: "tag_test", name: d.tags[+a.dataset.try].name }, null, "ياسمينا بتقول…");
       });
       sheet.querySelectorAll("[data-act]").forEach((b) => b.onclick = () =>
-        run({ op: "act", what: b.dataset.act }, null, b.dataset.act === "tv_on" ? "بفتح التلفزيون… ممكن ياخد دقيقة" : "لحظة…"));
+        run({ op: "act", what: b.dataset.act }, null, b.dataset.act === "tv_on" ? "بفتح التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "nas_update" ? "بحدّث الـ NAS…" : "لحظة…"));
     };
     const N = window.Native;
     const run = async (cmd, okMsg, wait) => {

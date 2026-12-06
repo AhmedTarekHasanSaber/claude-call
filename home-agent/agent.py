@@ -23,7 +23,14 @@ VOICE_RULES = (
     "الخلاصة دي لازم تكون بالعربي المصري حتى لو الشغل نفسه أو الأوامر أو الطلب كانوا بالإنجليزي: ممنوع تكتبها بالإنجليزي."
 )
 
+JOBS = [0]   # Claude jobs running now: an update from the «الأجهزة» page waits for 0 (the restart would kill them)
+
 def run_claude(prompt: str, resume: str = None, mode: str = "command"):
+    JOBS[0] += 1
+    try: return _run_claude(prompt, resume, mode)
+    finally: JOBS[0] -= 1
+
+def _run_claude(prompt: str, resume: str = None, mode: str = "command"):
     cmd = ["claude", "-p", prompt + VOICE_RULES, "--output-format", "json", "--max-turns", MAX_TURNS]
     if resume:
         cmd += ["--resume", resume]
@@ -527,6 +534,29 @@ def _tag_last_seen():
     except OSError: pass
     return seen
 
+REPO = "AhmedTarekHasanSaber/claude-call"
+DEPLOYED = "/data/deployed_sha"
+
+def nas_update():
+    """Only when the owner taps «حدّث الـ NAS» (a signed request from the phone): deploy the latest home-agent
+    from GitHub on the NAS. Runs detached on the NAS itself, so restarting this container doesn't cut it."""
+    if JOBS[0]: return "فيه شغل شغال على الـ NAS دلوقتي، التحديث هيقطعه. جرّب بعد شوية."
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/commits?path=home-agent&per_page=1",
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "claude-home-agent"})
+    sha = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())[0]["sha"]
+    if not re.fullmatch(r"[0-9a-f]{40}", sha): return "مقدرتش أعرف آخر نسخة."
+    cur = open(DEPLOYED).read().strip() if os.path.exists(DEPLOYED) else ""
+    if sha == cur: return "الـ NAS على آخر نسخة أصلاً (" + sha[:7] + ")."
+    d = "/volume1/docker/claude-home"
+    script = (f"cd {d} && curl -sfL https://codeload.github.com/{REPO}/tar.gz/{sha} | "
+              f"tar xz --strip-components=2 claude-call-{sha}/home-agent && docker compose up -d --build")
+    p = subprocess.run(["ssh", "nas", f"nohup sh -c '{script}' > /tmp/claude-home-update.log 2>&1 &"],
+                       capture_output=True, text=True, timeout=60)
+    if p.returncode: return "مقدرتش أوصل للـ NAS: " + (p.stderr or "")[-120:]
+    with open(DEPLOYED, "w") as f: f.write(sha)
+    with open("/data/update.log", "a") as f: f.write(f"{time.strftime('%F %T')} deploying {sha[:7]}\n")
+    return "بيتحدّث لـ " + sha[:7] + "، هيرجع في دقيقتين."
+
 def devices_state():
     c = _tags_load(); seen = _tag_last_seen(); off = c.get("off") or {}
     try:
@@ -542,6 +572,7 @@ def devices_state():
                   "last": seen.get(t, ["", ""])[0], "last_cat": seen.get(t, ["", ""])[1]} for t in c.get("tags") or []],
         "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
         "tv": tv("status", t=15).strip()[-40:] or "?",
+        "agent": (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
     }
 
 def devices(msg):
@@ -568,6 +599,7 @@ def devices(msg):
             what = req.get("what")
             if what == "tv_on": res = tv("on", t=100).strip()[-80:]
             elif what == "tv_off": res = tv("off").strip()[-80:]
+            elif what == "nas_update": res = nas_update()
             elif what == "say_test": res = "ياسمينا: " + yasmina_say(req.get("text") or "ده اختبار من Claude Call")
             elif what == "tag_test":
                 n = req.get("name") or ""
