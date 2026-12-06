@@ -22,12 +22,16 @@ connect() {
 }
 wol() {
   [ -n "$MAC" ] || return 1
-  python3 - "$MAC" <<'EOF'
+  python3 - "$MAC" "$IP" <<'EOF'
 import socket, sys
 m = bytes.fromhex(sys.argv[1].replace(":", "").replace("-", ""))
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-for port in (9, 7):
-    for _ in range(3): s.sendto(b"\xff" * 6 + m * 16, ("255.255.255.255", port))
+# the plain broadcast can leave on another interface of the NAS: also the TV's own subnet broadcast
+for to in ("255.255.255.255", sys.argv[2].rsplit(".", 1)[0] + ".255"):
+    for port in (9, 7):
+        for _ in range(3):
+            try: s.sendto(b"\xff" * 6 + m * 16, (to, port))
+            except OSError: pass
 EOF
 }
 # On: Android awake AND the display reports ON (this TV shows «Display State=ON/OFF» in dumpsys display).
