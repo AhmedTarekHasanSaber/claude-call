@@ -1,7 +1,7 @@
 #!/bin/sh
 # tv: control the Android TV (Haier) over adb.  Usage: tv <command> [args]
 #   on | off | status | now                 power, and what's on screen
-#   focus | playing | back-to <app> [play]  the app on screen, what plays, bring an app back (and resume)
+#   clip <url> | focus | playing | back-to <app> [play]  the app on screen, what plays, bring an app back (and resume)
 #   vol [up|down] [N] | vol N | mute        volume (vol 12 = set to 12)
 #   apps | open <app> | close <app>         installed apps / open by name or package / stop
 #   home | back | ok | up | down | left | right | play | pause | next | prev | key <KEYCODE>
@@ -32,6 +32,7 @@ EOF
 }
 awake() { a shell dumpsys power 2>/dev/null | grep -q "mWakefulness=Awake"; }
 key() { a shell input keyevent "$@"; }
+focus() { a shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -o '[A-Za-z0-9_.]*/[A-Za-z0-9_.$]*' | head -1; }
 
 cmd=$1; [ $# -gt 0 ] && shift
 case "$cmd" in
@@ -48,11 +49,17 @@ case "$cmd" in
     awake && key KEYCODE_SLEEP; sleep 2; awake && key KEYCODE_POWER; sleep 1; awake && echo "still on" || echo "TV is off (sleep)" ;;
   status) connect || { echo "off (not on the network)"; exit 0; }
     awake && echo "on" || echo "asleep" ;;
-  focus) connect || exit 1   # the app on screen: package/activity
-    a shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -o '[A-Za-z0-9_.]*/[A-Za-z0-9_.$]*' | head -1 ;;
-  playing) connect || exit 1   # the package whose media is playing now (empty = nothing plays)
-    a shell dumpsys media_session 2>/dev/null | tr -d '\r' \
-      | awk '/package=/{n=split($0,x,"package="); split(x[n],y," "); p=y[1]} /state=PlaybackState \{state=3/{print p; exit}' ;;
+  focus) connect || exit 1; focus ;;   # the app on screen: package/activity
+  playing) connect || exit 1   # the package whose media plays now (empty = nothing plays)
+    p=$(a shell dumpsys media_session 2>/dev/null | tr -d '\r' \
+      | awk '/package=/{n=split($0,x,"package="); split(x[n],y," "); p=y[1]} /state=PlaybackState \{state=(3,|PLAYING)/{print p; exit}')
+    # apps without a media session (some players): any sound playing = the app on screen plays
+    [ -z "$p" ] && a shell dumpsys audio 2>/dev/null | grep -q "state:started" && p=$(focus | cut -d/ -f1)
+    echo "$p" ;;
+  clip) connect || exit 1   # tv clip <url>: play a video in VLC (it goes back to the previous app when done)
+    if a shell pm list packages 2>/dev/null | grep -q "org.videolan.vlc"; then
+      a shell am start -a android.intent.action.VIEW -d "$1" -t video/mp4 -p org.videolan.vlc >/dev/null && echo "playing in VLC: $1"
+    else a shell am start -a android.intent.action.VIEW -d "$1" -t video/mp4 >/dev/null && echo "opened $1"; fi ;;
   back-to) connect || exit 1   # tv back-to <package/activity|package> [play]: bring that app back, resume if asked
     pkg=${1%%/*}
     case "$pkg" in

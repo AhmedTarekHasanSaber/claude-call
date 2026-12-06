@@ -269,19 +269,27 @@ def tv(*args, t=40):
 
 def after_clip(was_on, before, playing):
     """When the face clip ends, put the TV back as it was: the same app (a paused film resumes), or off again."""
-    time.sleep(8)
-    player = tv("focus").split("/")[0]
-    if not player or player == before.split("/")[0]: return
-    quiet = 0
-    for _ in range(50):   # up to ~3 minutes
-        time.sleep(3)
+    bpkg = before.split("/")[0]
+    other = lambda p: p and p != bpkg and "launcher" not in p.lower()
+    player = ""
+    for _ in range(12):   # the clip's player comes up
+        time.sleep(1)
         now = tv("focus").split("/")[0]
-        if now != player: break                  # the clip closed, or someone opened something else
-        quiet = quiet + 1 if tv("playing") != player else 0
-        if quiet >= 2: break
+        if other(now): player = now; break
+    if player:
+        quiet = 0
+        for _ in range(60):   # up to ~3 minutes
+            time.sleep(3)
+            if tv("focus").split("/")[0] != player: break   # the clip ended (VLC goes back by itself) or someone switched
+            quiet = quiet + 1 if tv("playing") != player else 0
+            if quiet >= 2: break
+    else: cam_log("face clip: no player came up")
     now = tv("focus").split("/")[0]
-    if now not in (player, "") and "launcher" not in now.lower(): return   # someone is using the TV: leave it
+    if other(now) and now != player: return   # someone opened something else: leave the TV alone
     if not was_on: cam_log("TV off after the face clip: " + tv("off")); return
+    if now == bpkg:
+        if playing: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log("after the face clip: film resumed")
+        return
     cam_log("after the face clip: " + tv("back-to", before, *(["play"] if playing else [])))
 
 def watch_faces():
@@ -304,7 +312,7 @@ def watch_faces():
                             cam_log("TV woken for a face: " + tv("on")[-80:]); time.sleep(4)
                         clip_watch = threading.Thread(target=after_clip, args=(was_on, before, playing), daemon=True)
                     tv_ip = open("/data/tv_ip").read().strip()
-                    tv("url", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{names[-1]}")
+                    tv("clip", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{names[-1]}")
                     last_play = time.time(); cam_log("face clip on TV: " + names[-1])
                     if not clip_watch.is_alive(): clip_watch.start()
                 # clips older than a day go away

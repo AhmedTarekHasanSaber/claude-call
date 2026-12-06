@@ -13,7 +13,7 @@ print("on screen:", before or "-", "| playing:", playing or "nothing", flush=Tru
 if playing: A.tv("key", "KEYCODE_MEDIA_PAUSE"); print("paused it")
 if not was_on: print(A.tv("on")); time.sleep(4)
 ip = open("/data/tv_ip").read().strip()
-print(A.tv("url", "http://%s:%d/%s" % (A.lan_ip(ip), A.FACE_PORT, name)), flush=True)
+print(A.tv("clip", "http://%s:%d/%s" % (A.lan_ip(ip), A.FACE_PORT, name)), flush=True)
 A.after_clip(was_on, before, playing)
 time.sleep(3)
 print("TV after:", A.tv("status"), "| on screen:", A.tv("focus") or "-", "| playing:", A.tv("playing") or "nothing")
