@@ -547,6 +547,52 @@ def yasmina_say(text):
         "وحط {text} مكان الجملة، واتأكد إنه شغال بطلب واحد. الملف فيه المفتاح: ماتكتبوش في ردك. ردك كلمة واحدة: تمام.")
     return "claude: " + out[:80]
 
+HEARD_FILE = "/data/yasmina_heard.json"   # {"cmd": "<shell: prints what people said to Yasmina lately, one per line>"}
+HEARD_DONE = "/data/yasmina_heard.setup"
+FOR_DAD = re.compile(r"(قول|قولي|قوليله|بلّغ|بلغ|كلّم|كلم|اتصل(?:ي)? ب|ابعت(?:ي)?)\s*(?:لـ?|على|ل)?\s*(بابا|بابي|dad|daddy)", re.I)
+
+def heard_setup():
+    out, sid = run_claude(
+        "مهمة طلبها صاحب البيت: لما الأطفال يقولوا لياسمينا «قولي لبابا …» عايز رسالتهم توصله مكالمة على الموبايل. "
+        "الـ agent هيعمل كده لوحده، بس محتاج يعرف إيه اللي الناس بتقوله لياسمينا. "
+        "اكتشف من yasmina-bridge وyasmina-mcp (الـ API، اللوجز بتاعة الـ containers، أو أي حتة تانية) إزاي تقرا الكلام اللي اتقال لياسمينا مؤخراً (اللي هي سمعته، مش ردودها). "
+        f"اكتب في {HEARD_FILE} أمر shell بالشكل ده: " + '{"cmd": "..."} ' +
+        "الأمر يتشغّل من الحاوية دي (ممكن ssh nas '...') ويطبع الجمل اللي اتقالت في آخر ٥ دقايق، كل جملة في سطر ومعاها وقتها في أول السطر (عشان نفس الجملة ماتتعدّش مرتين)، "
+        "ويخلص في أقل من 5 ثواني. لو فيه مفتاح خليه في الملف بس وماتقولوش. "
+        "جرّبه: لو فيه كلام قديم اتقال لياسمينا لازم يطلعه. لو مفيش أي طريقة نعرف بيها اللي اتقال، ماتكتبش الملف، وقول ده بوضوح ولو فيه حل بديل قوله. "
+        "في الآخر قول في جملتين اشتغل ولا لأ.", mode="command")
+    open(HEARD_DONE, "w").write(time.strftime("%F %T"))
+    report(out, sid, "ياسمينا")
+
+def watch_heard():
+    """Every 10 s: what the kids told Yasmina. «قولي لبابا …» → a call to the owner with the message."""
+    time.sleep(150)
+    if not os.path.exists(HEARD_DONE) and not os.path.exists(HEARD_FILE):
+        heard_setup()
+    seen, first = set(), True
+    while True:
+        try:
+            with open(HEARD_FILE, encoding="utf-8") as f: cmd = json.load(f)["cmd"]
+            lines = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=20).stdout.splitlines()
+            for ln in lines:
+                ln = ln.strip()
+                if not ln or ln in seen: continue
+                seen.add(ln)
+                if first: continue   # what was said before we started isn't news
+                if FOR_DAD.search(ln):
+                    msg = re.sub(r"^\S*\d\S*\s+(\S*\d\S*\s+)?", "", ln)   # the time at the start of the line
+                    print("for dad:", msg[:120], flush=True)
+                    yasmina_say("حاضر، هقول لبابا دلوقتي")
+                    ntfy.publish("q", {"id": "h-kid-" + uuid.uuid4().hex[:12], "title": "ياسمينا", "topic": "report", **WHO,
+                        "question": f"الأولاد قالوا لياسمينا رسالة ليك: «{msg[:300]}». قولها زي ما قالوها بالظبط.", "options": []})
+            first = False
+            if len(seen) > 2000: seen = set(lines)
+        except (OSError, ValueError, KeyError):
+            time.sleep(50)
+        except Exception as e:
+            print("watch_heard:", e, flush=True)
+        time.sleep(10)
+
 def on_tag(notice):
     with open(TAG_LOG, "a", encoding="utf-8") as f:
         f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + notice.replace("\n", " ") + "\n")
@@ -820,7 +866,8 @@ if __name__ == "__main__":
     threading.Thread(target=daily_report, daemon=True).start()
     threading.Thread(target=watch_services, daemon=True).start()
     threading.Thread(target=watch_cameras, daemon=True).start()
-    threading.Thread(target=watch_net, daemon=True).start()   # Wi-Fi / router drops → /data/net.log, router uptime check
+    threading.Thread(target=watch_net, daemon=True).start()
+    threading.Thread(target=watch_heard, daemon=True).start()   # «قولي لبابا …» to Yasmina → a call   # Wi-Fi / router drops → /data/net.log, router uptime check
     threading.Thread(target=mcp_server.serve, daemon=True).start()
     threading.Thread(target=watch_faces, daemon=True).start()   # «Claude Call» connector for Claude chats
     commands()
