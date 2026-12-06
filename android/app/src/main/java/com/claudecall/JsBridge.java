@@ -184,6 +184,17 @@ public class JsBridge {
         });
     }
 
+    /** «رنّ تاني بعد 5 دقايق» on the ringing screen (like a phone's «remind me»). */
+    @JavascriptInterface public void snooze(String id, int minutes) {
+        post(() -> {
+            ListenService.cancelRing(a);
+            ListenService.callActive = false;
+            Context app = a.getApplicationContext();
+            if (a instanceof CallActivity) a.finishAndRemoveTask(); else a.finish();
+            ListenService.snooze(app, id, Math.max(1, minutes) * 60_000L);
+        });
+    }
+
     /** Ring-back while a call you made connects: played by Android on the call's own audio stream, so it keeps
      *  ringing while the microphone starts and the audio switches to call mode (WebView audio stopped there). */
     private static android.media.ToneGenerator rb;

@@ -935,7 +935,7 @@
 
     function ringingControls() {
       controls.innerHTML = `
-        <button class="decline-msg" id="msg">${I.msg} رد بالكتابة أو اختار</button>
+        <div class="pills"><button class="decline-msg" id="msg">${I.msg} رد برسالة</button>${canSnooze() ? `<button class="decline-msg" id="snz">⏰ رنّ بعد ٥ دقايق</button>` : ""}</div>
         <div class="swipe">
           <span class="hint l"><span>›</span><span>›</span><span>›</span></span>
           <span class="hint r"><span>‹</span><span>‹</span><span>‹</span></span>
@@ -945,6 +945,7 @@
       swipeKnob($("#acc"), +1, accept);
       swipeKnob($("#dec"), -1, decline);
       $("#msg").onclick = () => { native.stopRinging(); showQuick(); };
+      if ($("#snz")) $("#snz").onclick = snooze;
     }
 
     // On another call: no swipe-to-talk first. The answers are right on the screen, one tap each.
@@ -954,14 +955,24 @@
           ${opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}
           <div class="chips">${QUICK_MSGS.map((m, i) => `<button class="chip" data-m="${i}">${esc(m)}</button>`).join("")}</div>
           <div class="typerow"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>
-          <div class="busyrow"><button class="later" id="later">بعدين</button><button class="talk" id="talk">${I.phone} ردّ بالصوت</button></div>
+          <div class="busyrow"><button class="later" id="later">بعدين</button>${canSnooze() ? `<button class="later" id="snz2">⏰ بعد ٥ دقايق</button>` : ""}<button class="talk" id="talk">${I.phone} ردّ بالصوت</button></div>
         </div>`;
       controls.querySelectorAll(".opt").forEach((b) => b.onclick = () => submit(opts()[+b.dataset.i], (q.decisions || [])[+b.dataset.i] || null, "tap"));
       controls.querySelectorAll(".chip").forEach((b) => b.onclick = () => submit(QUICK_MSGS[+b.dataset.m], null, "quick"));
       const go = () => { const v = $("#ti").value.trim(); if (v) submit(v, null, "text"); };
       $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
       $("#later").onclick = later;
+      if ($("#snz2")) $("#snz2").onclick = snooze;
       $("#talk").onclick = () => { $("#call").classList.remove("busy"); accept(); };
+    }
+    // «رنّ بعد ٥ دقايق»: you're busy now; the same call comes back by itself (APK 23+)
+    function canSnooze() { return !isDial && !!(window.Native && window.Native.snooze); }
+    function snooze() {
+      if (state !== "ringing") return;
+      state = "ended"; clearTimeout(ringH); closeSheet();
+      if (pre) { pre.live.stop(); pre = null; }
+      toast("هيرنّ تاني بعد ٥ دقايق");
+      setTimeout(() => window.Native.snooze(q.id, 5), 500);
     }
     // «بعدين»: it rings again by itself once you are off the other call
     function later() {
@@ -1040,8 +1051,10 @@
     function showQuick() {
       openSheet(`<h3>${esc(title)}</h3><p>${esc(q.question)}</p>` + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("") +
         `<div class="chips">${QUICK_MSGS.map((m, i) => `<button class="chip" data-m="${i}">${esc(m)}</button>`).join("")}</div>` +
-        `<div class="typerow" style="margin-top:6px"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>`);
-      $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], (q.decisions || [])[+b.dataset.i] || null, "tap"); });
+        `<div class="typerow" style="margin-top:6px"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>` +
+        (canSnooze() && state === "ringing" ? `<button class="opt" id="snz3">⏰ مشغول، رنّ تاني بعد ٥ دقايق</button>` : ""));
+      if ($("#snz3")) $("#snz3").onclick = snooze;
+      $("#sheetc").querySelectorAll(".opt:not(#snz3)").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], (q.decisions || [])[+b.dataset.i] || null, "tap"); });
       $("#sheetc").querySelectorAll(".chip").forEach((b) => b.onclick = () => { closeSheet(); submit(QUICK_MSGS[+b.dataset.m], null, "quick"); });
       const go = () => { const v = $("#ti").value.trim(); if (v) { closeSheet(); submit(v, null, "text"); } };
       $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };

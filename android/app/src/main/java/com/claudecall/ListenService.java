@@ -111,6 +111,23 @@ public class ListenService extends Service {
         } }, 4000);
     }
 
+    /** «رنّ تاني بعد 5 دقايق»: take the call out of the queue and bring it back (fresh, first in line) later. */
+    private static final android.os.Handler snoozeH = new android.os.Handler(android.os.Looper.getMainLooper());
+    static void snooze(Context c, String id, long ms) {
+        Context app = c.getApplicationContext();
+        Question q = null;
+        for (Question x : queue) if (x.id.equals(id)) { q = x; break; }
+        if (q == null) return;
+        queue.remove(q);
+        final Question s = q;
+        snoozeH.postDelayed(() -> {
+            s.receivedAt = System.currentTimeMillis();   // a snoozed call doesn't expire while it waits
+            queue.addFirst(s);
+            if (callActive || phoneBusy(app)) retryWhenFree(app); else ring(app);
+        }, ms);
+        if (!queue.isEmpty()) retryWhenFree(app);   // anything else waiting still rings now
+    }
+
     /** "Display over other apps" lets us open the full call screen ourselves, like the real dialer. */
     static boolean canPopUp(Context c) { return android.provider.Settings.canDrawOverlays(c); }
 

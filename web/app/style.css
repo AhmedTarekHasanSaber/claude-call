@@ -283,3 +283,5 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .waitcard .wa .later{background:rgba(255,255,255,.12)}
 .waitcard .wa .take{background:#22c55e}
 .waitcard .wa svg{width:15px;height:15px;fill:#fff}
+.pills{position:relative;z-index:2;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.pills .decline-msg{margin:0;padding:11px 16px;font-size:14px}
