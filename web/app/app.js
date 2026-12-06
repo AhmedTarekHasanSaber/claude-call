@@ -1278,6 +1278,17 @@
     }
     function finish(remove, after) {
       if (state === "ended") return;
+      // a report call where he asked for a follow-up but the voice never registered it (seen: he explained a
+      // whole request, said «شوف وارجعلي، سلام», and it was lost): send what he said, so the request isn't dropped
+      if (isReport && !answered && t0) {
+        const said = [...cap.children].filter((d) => d.classList.contains("you")).map((d) => d.textContent.trim()).filter(Boolean);
+        const words = said.join(" ").split(/\s+/).filter(Boolean).length;
+        if (words >= 8) {
+          const ans = "طلب من المكالمة (المكالمة خلصت قبل ما يتسجل): " + said.join(" / ").slice(0, 800);
+          answered = true; finalAnswer = ans; finalDecision = "instructions";
+          send(ans, "instructions", "auto"); record(); toast("✓ اتبعت طلبك من المكالمة");
+        }
+      }
       if (!remove && !answered && !isDial) record({ missed: true });
       state = "ended";
       stopRingback();
@@ -1655,6 +1666,8 @@ ${EGY}
    بس لو كلامه سؤال أو فيه تردد (بيخلص بـ «ولا؟» أو «ينفع؟» أو «إيه رأيك؟») أو مش واضح هو عايز إيه بالظبط، ماتسجلش ولا تقفل: رد على سؤاله أو قوله طلبه في جملة («يعني أثبّتله الـ IP ده، صح؟») واستنى يأكد.
    ماتودّعش وهو لسه بيتكلم.
    لو رد على العرض بإنه سمّى الحاجة اللي اتعرضت («على فولدر الذكريات»، «الذكريات»، «آه الهارد التاني») يبقى ده «أيوه»: سجّله على طول بـ submit_answer، وماترجعش تسأله «تحب أعمله؟».
+   أول ما طلبه يبقى واضح وقالك «بالظبط» أو «شوف» أو «ارجعلي»، نادِ submit_answer فوراً. ماتعيدش الطلب عليه أكتر من مرة واحدة للتأكيد.
+   لو قال سلام وفيه طلب لسه ماتسجلش، سجّله الأول وبعدين ودّعه.
    لو وافق على عرض فيه شرح أو تجربة (زي «عايز يجرب»)، كمّل معاه: قوله يعمل إيه بالظبط خطوة خطوة، وماتقفلش.
 4. لو قال لأ أو شكرًا، نادِ submit_answer بـ decision = approve و answer = «خلاص»، وقول سلام قصير.${vibe()}`;
   }
