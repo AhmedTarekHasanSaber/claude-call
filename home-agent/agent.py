@@ -51,6 +51,10 @@ def run_claude(prompt: str, resume: str = None, mode: str = "command"):
         return f"حصلت مشكلة وأنا بشغّل Claude: {e}", None
 
 def report(text: str, session_id: str, title: str = TITLE):
+    # a report sometimes carries a written part and then «الخلاصة بالصوت»: only the spoken part goes on the call
+    m = re.search(r"الخلاصة بالصوت\W*\n?(.+)$", text, re.S)
+    if m and len(m.group(1).strip()) > 20: text = m.group(1).strip()
+    text = re.sub(r"\*\*|__|`|^#+\s*", "", text, flags=re.M)   # no markdown read out loud
     rid = "h-rep-" + uuid.uuid4().hex[:12]
     with lock:
         sessions[rid] = session_id
