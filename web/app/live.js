@@ -161,7 +161,14 @@
       const s = this.outCtx.createBufferSource();
       s.buffer = buf; s.connect(this.outGain);
       const now = this.outCtx.currentTime;
-      const t = this.nextTime > now + 0.02 ? this.nextTime : now + 0.18;
+      // jitter cushion: a late chunk (nextTime already passed) means a gap you hear as a cut; each one mid-turn
+      // makes the cushion bigger for the rest of the call, so a shaky network cuts once instead of all the time
+      this.cushion = this.cushion || 0.3;
+      let t = this.nextTime;
+      if (!(t > now + 0.02)) {
+        if (this.nextTime && now - this.nextTime < 1.5) { this.gaps = (this.gaps || 0) + 1; this.cushion = Math.min(0.8, this.cushion + 0.15); }
+        t = now + this.cushion;
+      }
       s.start(t); this.nextTime = t + buf.duration;
       this.sources.push(s);
       s.onended = () => { this.sources = this.sources.filter((x) => x !== s); };
@@ -191,7 +198,7 @@
     }
     stop() {
       try { localStorage.setItem("lastCallDiag", JSON.stringify({ ts: Date.now(), model: this.model, micMax: +(this.micMax || 0).toFixed(3),
-        micChunks: this.micChunks || 0, heard: this.heard || 0, inRate: this.inCtx && this.inCtx.sampleRate })); } catch (e) {}
+        micChunks: this.micChunks || 0, gaps: this.gaps || 0, cushion: +(this.cushion || 0).toFixed(2), heard: this.heard || 0, inRate: this.inCtx && this.inCtx.sampleRate })); } catch (e) {}
       this.closed = true;
       try { this.ws && this.ws.close(); } catch (e) {}
       try { this.stream && this.stream.getTracks().forEach((t) => t.stop()); } catch (e) {}

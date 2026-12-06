@@ -1270,7 +1270,7 @@
         fetch(`${st.server}/${st.channel}-log`, { method: "POST", body: JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
           seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && Date.now() - g.ts < 10 * 60000 ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
-          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, lines: lines.slice(-60) }) }).catch(() => {});
+          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, audio: (() => { try { const d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); return d && Date.now() - d.ts < 60000 ? { gaps: d.gaps, cushion: d.cushion, micMax: d.micMax } : null; } catch (e) { return null; } })(), lines: lines.slice(-60) }) }).catch(() => {});
       } catch (e) {}
     }
     function finish(remove, after) {
