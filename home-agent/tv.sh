@@ -1,6 +1,7 @@
 #!/bin/sh
 # tv: control the Android TV (Haier) over adb.  Usage: tv <command> [args]
 #   on | off | status | now                 power, and what's on screen
+#   focus | playing | back-to <app> [play]  the app on screen, what plays, bring an app back (and resume)
 #   vol [up|down] [N] | vol N | mute        volume (vol 12 = set to 12)
 #   apps | open <app> | close <app>         installed apps / open by name or package / stop
 #   home | back | ok | up | down | left | right | play | pause | next | prev | key <KEYCODE>
@@ -47,6 +48,20 @@ case "$cmd" in
     awake && key KEYCODE_SLEEP; sleep 2; awake && key KEYCODE_POWER; sleep 1; awake && echo "still on" || echo "TV is off (sleep)" ;;
   status) connect || { echo "off (not on the network)"; exit 0; }
     awake && echo "on" || echo "asleep" ;;
+  focus) connect || exit 1   # the app on screen: package/activity
+    a shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -o '[A-Za-z0-9_.]*/[A-Za-z0-9_.$]*' | head -1 ;;
+  playing) connect || exit 1   # the package whose media is playing now (empty = nothing plays)
+    a shell dumpsys media_session 2>/dev/null | tr -d '\r' \
+      | awk '/package=/{n=split($0,x,"package="); split(x[n],y," "); p=y[1]} /state=PlaybackState \{state=3/{print p; exit}' ;;
+  back-to) connect || exit 1   # tv back-to <package/activity|package> [play]: bring that app back, resume if asked
+    pkg=${1%%/*}
+    case "$pkg" in
+      *launcher*|*Launcher*|"") key KEYCODE_HOME ;;
+      *) a shell monkey -p "$pkg" -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1 \
+           || a shell monkey -p "$pkg" 1 >/dev/null 2>&1 || a shell am start -n "$1" >/dev/null 2>&1 ;;
+    esac
+    [ "$2" = play ] && { sleep 3; key KEYCODE_MEDIA_PLAY; }
+    echo "back to $pkg${2:+ (resumed)}" ;;
   now) connect || exit 1
     a shell dumpsys window 2>/dev/null | grep -m1 -E "mCurrentFocus|mFocusedApp" ;;
   vol)

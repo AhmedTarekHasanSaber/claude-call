@@ -263,10 +263,31 @@ def face_setup():
     cam_log("face setup: " + result[:300])
     report(result, sid, "الكاميرات")
 
+def tv(*args, t=40):
+    try: return subprocess.run(["/app/tv.sh", *args], capture_output=True, text=True, timeout=t).stdout.strip()
+    except Exception: return ""
+
+def after_clip(was_on, before, playing):
+    """When the face clip ends, put the TV back as it was: the same app (a paused film resumes), or off again."""
+    time.sleep(8)
+    player = tv("focus").split("/")[0]
+    if not player or player == before.split("/")[0]: return
+    quiet = 0
+    for _ in range(50):   # up to ~3 minutes
+        time.sleep(3)
+        now = tv("focus").split("/")[0]
+        if now != player: break                  # the clip closed, or someone opened something else
+        quiet = quiet + 1 if tv("playing") != player else 0
+        if quiet >= 2: break
+    now = tv("focus").split("/")[0]
+    if now not in (player, "") and "launcher" not in now.lower(): return   # someone is using the TV: leave it
+    if not was_on: cam_log("TV off after the face clip: " + tv("off")); return
+    cam_log("after the face clip: " + tv("back-to", before, *(["play"] if playing else [])))
+
 def watch_faces():
     """Every 10 s: new face clips → the TV, waking it up first if it is off (the owner asked for that)."""
     threading.Thread(target=serve_clips, daemon=True).start()
-    asked, last_play = False, 0
+    asked, last_play, clip_watch = False, 0, None
     while True:
         try:
             if os.path.exists(CAM_FILE) and not os.path.exists(FACE_SCRIPT) and not asked:
@@ -275,15 +296,17 @@ def watch_faces():
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
                 if names and time.time() - last_play > 45:
-                    st = subprocess.run(["/app/tv.sh", "status"], capture_output=True, text=True, timeout=40).stdout
-                    if not st.strip().startswith("on"):   # the owner wants the TV woken up for a face
-                        r = subprocess.run(["/app/tv.sh", "on"], capture_output=True, text=True, timeout=40)
-                        cam_log("TV woken for a face: " + (r.stdout.strip() or r.stderr.strip())[-80:])
-                        time.sleep(4)
+                    if not (clip_watch and clip_watch.is_alive()):   # what was on before (a second clip keeps the first snapshot)
+                        was_on = tv("status").startswith("on")
+                        before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
+                        if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits for the clip
+                        if not was_on:   # the owner wants the TV woken up for a face
+                            cam_log("TV woken for a face: " + tv("on")[-80:]); time.sleep(4)
+                        clip_watch = threading.Thread(target=after_clip, args=(was_on, before, playing), daemon=True)
                     tv_ip = open("/data/tv_ip").read().strip()
-                    url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{names[-1]}"
-                    subprocess.run(["/app/tv.sh", "url", url], capture_output=True, timeout=40)
+                    tv("url", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{names[-1]}")
                     last_play = time.time(); cam_log("face clip on TV: " + names[-1])
+                    if not clip_watch.is_alive(): clip_watch.start()
                 # clips older than a day go away
                 for f in os.listdir(CLIPS):
                     fp = os.path.join(CLIPS, f)
