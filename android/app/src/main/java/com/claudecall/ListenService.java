@@ -156,6 +156,7 @@ public class ListenService extends Service {
     static boolean isRinging() { return tone != null || buzzer != null; }
     /** Volume or power key while it rings: quiet, like the phone's own calls. The call stays on the screen. */
     static void silence(Context c) {
+        stopFlip(c);
         if (!isRinging() && lastRing == null) return;
         stopTone();
         try { if (buzzer != null) buzzer.cancel(); buzzer = null; } catch (Exception ignored) { }
@@ -167,6 +168,36 @@ public class ListenService extends Service {
             c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, q);
         } catch (Exception ignored) { }
     }
+    // Turn the phone face down while it rings: silence, like Samsung's «اقلب للكتم».
+    private static android.hardware.SensorEventListener flip;
+    private static void startFlip(Context c) {
+        stopFlip(c);
+        Context app = c.getApplicationContext();
+        android.hardware.SensorManager sm = app.getSystemService(android.hardware.SensorManager.class);
+        if (sm == null) return;
+        android.hardware.Sensor g = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY);
+        if (g == null) g = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+        if (g == null) return;
+        flip = new android.hardware.SensorEventListener() {
+            boolean wasUp; long downSince;
+            @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+                float z = e.values[2];
+                if (z > 3) { wasUp = true; downSince = 0; return; }   // it must be turned over, not already lying face down
+                if (wasUp && z < -8) {
+                    if (downSince == 0) downSince = System.currentTimeMillis();
+                    else if (System.currentTimeMillis() - downSince > 400) { silence(app); }
+                } else downSince = 0;
+            }
+            @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+        };
+        sm.registerListener(flip, g, android.hardware.SensorManager.SENSOR_DELAY_UI);
+    }
+    private static void stopFlip(Context c) {
+        if (flip == null) return;
+        try { c.getApplicationContext().getSystemService(android.hardware.SensorManager.class).unregisterListener(flip); } catch (Exception ignored) { }
+        flip = null;
+    }
+
     private final android.content.BroadcastReceiver screenOff = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { silence(c); }
     };
@@ -320,6 +351,7 @@ public class ListenService extends Service {
         }
         n.flags |= Notification.FLAG_INSISTENT;
         lastRing = n;
+        startFlip(c);
         if (popUp) {   // ring ourselves and open the whole call screen, no bar at the top
             startTone(c);
             try { c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n); } catch (Exception ignored) { }
@@ -334,6 +366,7 @@ public class ListenService extends Service {
 
     public static void cancelRing(Context c) {
         lastRing = null;
+        stopFlip(c);
         stopTone();
         main.removeCallbacksAndMessages(null);
         try { if (buzzer != null) buzzer.cancel(); buzzer = null; } catch (Exception ignored) { }
