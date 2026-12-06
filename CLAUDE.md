@@ -29,3 +29,5 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
   notices on `-cmd` (kind "tag") and the NAS makes the speaker say «<tag> <what happened>» (`/data/tags.json`, `tag_test.py`).
+- «الأجهزة» page (settings): signed `-cmd` kind "devices" (get/set/act), the NAS answers on `-st` with the state:
+  per-tag categories on/off, say-as name, speaker on/off, camera clips → TV on/off, camera status, TV on/off.

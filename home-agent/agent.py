@@ -207,6 +207,7 @@ def watch_cameras():
             for c in cams or []:
                 name = c.get("name") or c.get("ip")
                 net, rec = cam_ok(c)
+                cam_state[name] = (net, rec, time.time())
                 if net and rec is not False:
                     if bad.get(name): cam_log(f"{name}: back")
                     bad[name] = 0; fixes[name] = 0; continue
@@ -390,34 +391,58 @@ def always_settings(msg):
 TAGS_FILE = "/data/tags.json"          # {"tags": [...], "say_as": {"<tag>": "<name to say>"}, "actions": [["<words in the notice>", "<what to say>"], ...]}
 TAG_LOG = "/data/tags.log"
 SAY_FILE = "/data/yasmina_say.json"    # how to make the speaker say an exact sentence (found once by Claude, kept on the NAS)
-DEFAULT_ACTIONS = [
-    ["movement", "بتتحرك"], ["moved", "بتتحرك"], ["حركة", "بتتحرك"],
-    ["left behind", "اتسابت ورا"], ["separated", "بعدت عن الموبايل"], ["away from", "بعدت عن الموبايل"],
-    ["found", "اتلاقت"], ["button", "حد داس على زرارها"], ["battery", "بطاريتها قربت تخلص"],
-    ["arrived", "وصلت"], ["left ", "مشيت"],
+# what a notice says → a category the owner can turn on/off per tag in the app («الأجهزة»), and what the speaker says
+TAG_CATS = [   # (key, label in the app, words in the notice, what to say)
+    ("movement", "حركة", ["movement", "moved", "حركة"], "بتتحرك"),
+    ("left", "اتسابت / بعدت", ["left behind", "separated", "away from", "اتساب"], "اتسابت ورا"),
+    ("found", "اتلاقت", ["found", "located"], "اتلاقت"),
+    ("button", "دوسة الزرار", ["button", "pressed", "زرار"], "حد داس على زرارها"),
+    ("battery", "البطارية", ["battery", "بطارية"], "بطاريتها قربت تخلص"),
+    ("place", "وصلت / مشيت", ["arrived", "left "], None),
 ]
+SAY_PLACE = {"arrived": "وصلت", "left ": "مشيت"}
 tag_last = {}
 
-def _tags_cfg():
+def _tags_load():
     try:
-        with open(TAGS_FILE, encoding="utf-8") as f: c = json.load(f)
-    except (OSError, ValueError): c = {}
-    return c.get("tags") or [], (c.get("actions") or []) + DEFAULT_ACTIONS, c.get("say_as") or {}
+        with open(TAGS_FILE, encoding="utf-8") as f: return json.load(f)
+    except (OSError, ValueError): return {}
 
-def tag_phrase(notice):
-    """«Detected movement by X» → «X بتتحرك». The tag is one of the known names, else the words after «by»."""
-    tags, actions, say_as = _tags_cfg()
+def _tags_save(c):
+    tmp = TAGS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f: json.dump(c, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, TAGS_FILE)
+
+def tag_parse(notice):
+    """→ (tag name, category, what to say after the name) or None. Learns tag names it has not seen yet."""
+    c = _tags_load(); tags = c.get("tags") or []
     name = next((t for t in sorted(tags, key=len, reverse=True) if t and t in notice), None)
     if not name:
         m = re.search(r"(?:\bby|\bfrom|بواسطة)\s+([^|.,!؟]+?)\s*(?:[|.!؟]|$)", notice, re.I)
         name = m and m.group(1).strip()
+        if name and len(name) <= 40:
+            c["tags"] = tags + [name]; _tags_save(c)   # a new tag shows up in the app by itself
     if not name:
         return None
     low = notice.lower()
-    act = next((say for words, say in actions if words.lower() in low), None)
-    if not act:   # unknown notice: say it as it came, without the app name / the tag name
-        act = re.sub(r"SmartThings( Find)?|\|", " ", notice.replace(name, "")).strip(" :-")
-    return f"{say_as.get(name, name)} {act}".strip()   # e.g. the tag «X» is said as the person who carries it
+    for words, say in c.get("actions") or []:   # the owner's own wording comes first
+        if words.lower() in low: return name, "custom", say
+    for key, _, words, say in TAG_CATS:
+        w = next((w for w in words if w in low), None)
+        if w: return name, key, say or SAY_PLACE.get(w, "")
+    return name, "other", re.sub(r"SmartThings( Find)?|\|", " ", notice.replace(name, "")).strip(" :-")
+
+def tag_phrase(notice):
+    p = tag_parse(notice)
+    if not p: return None
+    name, _, act = p
+    return f"{(_tags_load().get('say_as') or {}).get(name, name)} {act}".strip()   # e.g. a tag said as the person who carries it
+
+def tag_allowed(name, cat):
+    c = _tags_load()
+    if c.get("speaker") is False: return False
+    off = (c.get("off") or {}).get(name) or []
+    return "*" not in off and cat not in off
 
 def _fill(v, text):
     if isinstance(v, str): return v.replace("{text}", text)
@@ -447,9 +472,13 @@ def yasmina_say(text):
 def on_tag(notice):
     with open(TAG_LOG, "a", encoding="utf-8") as f:
         f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + notice.replace("\n", " ") + "\n")
-    phrase = tag_phrase(notice)
-    if not phrase:
+    p = tag_parse(notice)
+    if not p:
         print("tag notice without a tag:", notice[:120], flush=True); return
+    if not tag_allowed(p[0], p[1]):
+        with open(TAG_LOG, "a", encoding="utf-8") as f: f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + f"  -> quiet ({p[0]}: {p[1]} is off)\n")
+        return
+    phrase = tag_phrase(notice)
     now = time.time()
     if now - tag_last.get(phrase, 0) < 120:   # same thing again within 2 minutes: once is enough
         return
@@ -458,6 +487,70 @@ def on_tag(notice):
     with open(TAG_LOG, "a", encoding="utf-8") as f:
         f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + f"  -> said «{phrase}» ({how})\n")
 
+# ---- «الأجهزة» in the app: one place to see and set tags, cameras, TV and speaker ----
+cam_state = {}   # camera name -> (on the network, NAS gets its video, when checked)
+
+def _tag_last_seen():
+    seen = {}
+    try:
+        for l in open(TAG_LOG, encoding="utf-8").read().splitlines()[-400:]:
+            if " -> " in l: continue
+            p = tag_parse(l[20:]) if len(l) > 20 else None
+            if p: seen[p[0]] = (l[:16], p[1])
+    except OSError: pass
+    return seen
+
+def devices_state():
+    c = _tags_load(); seen = _tag_last_seen(); off = c.get("off") or {}
+    try:
+        with open(CAM_FILE, encoding="utf-8") as f: cams = json.load(f).get("cameras") or []
+    except (OSError, ValueError): cams = []
+    def cam(cm):
+        n = cm.get("name") or cm.get("ip"); st = cam_state.get(n)
+        return {"name": n, "ok": None if not st else bool(st[0] and st[1] is not False), "net": None if not st else st[0]}
+    return {
+        "speaker": c.get("speaker") is not False,
+        "cats": [[k, label] for k, label, _, _ in TAG_CATS] + [["other", "حاجات تانية"]],
+        "tags": [{"name": t, "say_as": (c.get("say_as") or {}).get(t, ""), "off": off.get(t) or [],
+                  "last": seen.get(t, ["", ""])[0], "last_cat": seen.get(t, ["", ""])[1]} for t in c.get("tags") or []],
+        "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
+        "tv": tv("status", t=15).strip()[-40:] or "?",
+    }
+
+def devices(msg):
+    rid = msg["id"]; res = ""
+    try:
+        req = json.loads(msg["command"]); op = req.get("op")
+        if op == "set":
+            c = _tags_load()
+            if "speaker" in req: c["speaker"] = bool(req["speaker"])
+            for t in req.get("tags") or []:
+                n = t.get("name")
+                if not n: continue
+                if "off" in t: c.setdefault("off", {})[n] = [str(x) for x in t["off"]]
+                if "say_as" in t:
+                    sa = c.setdefault("say_as", {})
+                    if (t["say_as"] or "").strip() and t["say_as"].strip() != n: sa[n] = t["say_as"].strip()
+                    else: sa.pop(n, None)
+            _tags_save(c)
+            if "cams_tv" in req:
+                if req["cams_tv"]: open(FACE_ON_FILE, "w").close()
+                elif os.path.exists(FACE_ON_FILE): os.remove(FACE_ON_FILE)
+            res = "اتحفظ"
+        elif op == "act":
+            what = req.get("what")
+            if what == "tv_on": res = tv("on", t=100).strip()[-80:]
+            elif what == "tv_off": res = tv("off").strip()[-80:]
+            elif what == "say_test": res = "ياسمينا: " + yasmina_say(req.get("text") or "ده اختبار من Claude Call")
+            elif what == "tag_test":
+                n = req.get("name") or ""
+                tag_last.clear(); res = "ياسمينا: " + yasmina_say(tag_phrase(f"Detected movement by {n}") or n)
+        print("devices:", op, res[:80], flush=True)
+        ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()})
+    except Exception as e:
+        print("devices:", e, flush=True)
+        ntfy.publish("st", {"id": rid, "kind": "devices", "error": str(e)[:200]})
+
 def commands():
     for msg in ntfy.stream("cmd"):
         if not signing.verify(msg, "command"):
@@ -465,6 +558,9 @@ def commands():
             continue
         if msg.get("kind") == "tag":      # a SmartThings tag notice from the phone → the speaker says it
             threading.Thread(target=on_tag, args=(msg["command"],), daemon=True).start()
+            continue
+        if msg.get("kind") == "devices":  # the app's «الأجهزة» page: show / change tags, cameras, TV, speaker
+            threading.Thread(target=devices, args=(msg,), daemon=True).start()
             continue
         if msg.get("kind") == "always":   # the phone's settings: show / change what «متسألنيش تاني» covers
             always_settings(msg)

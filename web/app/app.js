@@ -533,6 +533,87 @@
       .catch((e) => { nasErr = "مقدرتش أجيب قايمة الـ NAS: " + e.message; if (sheet.isConnected) draw(); });
   }
 
+  // «الأجهزة»: the NAS keeps the settings (tags.json, face_tv.on); this page reads and changes them over the signed channel
+  async function nasDevices(cmd) {
+    const id = "c-dev-" + Date.now().toString(36);
+    const st = JSON.parse(native.getState()), since = Math.floor(Date.now() / 1000) - 2;
+    await Home.publish("cmd", { id, kind: "devices", command: JSON.stringify(cmd) }, "command");
+    for (let i = 0; i < 70; i++) {   // «تشغيل التلفزيون» can take a minute
+      await new Promise((r) => setTimeout(r, 1500));
+      const r = await fetch(`${st.server}/${st.channel}-st/json?poll=1&since=${since}`).then((x) => x.text()).catch(() => "");
+      for (const line of r.split("\n")) {
+        let b = null;
+        try { const m = JSON.parse(line); if (m.event === "message") b = JSON.parse(m.message); } catch (e) {}
+        if (b && b.id === id) { if (b.error) throw new Error(b.error); return b; }
+      }
+      if (i === 24 && cmd.op !== "act") break;
+    }
+    throw new Error("الـ NAS مارَدّش");
+  }
+  function devicesSheet() {
+    const sheet = document.createElement("div");
+    let d = null, err = "", busy = "";
+    const sw = (attrs, on) => `<button class="dsw ${on ? "on" : ""}" ${attrs}></button>`;
+    const draw = () => {
+      const tags = d ? d.tags.map((t, i) => `
+          <div class="dtag">
+            <div class="dhead"><b>🏷️ ${esc(t.name)}</b>${sw(`data-tag="${i}" data-cat="*"`, !t.off.includes("*"))}</div>
+            <label class="dname">ياسمينا تقول اسمه: <input data-sayas="${i}" value="${esc(t.say_as || t.name)}"></label>
+            <div class="chips ${t.off.includes("*") ? "off" : ""}">${d.cats.map(([k, l]) => `<button class="chip ${t.off.includes(k) ? "" : "on"}" data-tag="${i}" data-cat="${k}">${esc(l)}</button>`).join("")}</div>
+            <small class="rhint">${t.last ? "آخر حاجة: " + esc(t.last) + " (" + esc((d.cats.find((c) => c[0] === t.last_cat) || ["", t.last_cat])[1]) + ")" : "لسه ماوصلش منه حاجة"}
+              · <a href="#" data-try="${i}">جرّب</a></small>
+          </div>`).join("") : "";
+      sheet.innerHTML = `<div class="sheet-bg show" id="dvbg"></div><div class="sheet show alwsheet devsheet"><div>
+        <h3>الأجهزة</h3>
+        ${!d ? `<div class="empty">${err ? esc(err) : "بجيب الإعدادات من الـ NAS…"}</div>` : `
+        <div class="sec">🔊 ياسمينا</div>
+        <div class="dhead"><span>تقول إشعارات التاجات</span>${sw('id="dspk"', d.speaker)}</div>
+        <button class="opt small" data-act="say_test">قول جملة تجربة</button>
+        <div class="sec">🏷️ التاجات</div>
+        <small class="rhint">العلامة الخضرا = ياسمينا تقولها. أي تاج جديد بيظهر هنا لوحده أول ما يوصل منه إشعار.${N && N.tagWatchAllowed && !N.tagWatchAllowed() ? ` <a href="#" id="dperm">⚠️ لازم تدي البرنامج «Notification access»</a>` : ""}</small>
+        ${tags || `<div class="empty">مفيش تاجات</div>`}
+        <div class="sec">📷 الكاميرات</div>
+        <div class="dhead"><span>وش أو شخص → الكليب على التلفزيون</span>${sw('id="dcam"', d.cams_tv)}</div>
+        ${d.cams.map((c) => `<div class="dhead"><span>${esc(c.name)}</span><small class="${c.ok === false ? "warn" : "ok"}">${c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>`).join("")}
+        <div class="sec">📺 التلفزيون</div>
+        <div class="dhead"><span>دلوقتي: ${esc(/on/.test(d.tv) && !/off|not/.test(d.tv) ? "شغال" : /asleep|off/.test(d.tv) ? "مقفول" : d.tv)}</span></div>
+        <div class="pills"><button class="opt small" data-act="tv_on">شغّله</button><button class="opt small" data-act="tv_off">اقفله</button></div>`}
+        ${busy ? `<div class="empty">${esc(busy)}</div>` : ""}
+        <button class="opt" id="dvdone">تمام</button></div></div>`;
+      sheet.querySelector("#dvbg").onclick = close;
+      sheet.querySelector("#dvdone").onclick = close;
+      if (!d) return;
+      const save = (patch, msg) => run({ op: "set", ...patch }, msg || "✓ اتحفظ");
+      sheet.querySelector("#dspk").onclick = () => { d.speaker = !d.speaker; draw(); save({ speaker: d.speaker }); };
+      sheet.querySelector("#dcam").onclick = () => { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }); };
+      const perm = sheet.querySelector("#dperm"); if (perm) perm.onclick = (e) => { e.preventDefault(); N.openTagWatchSettings(); };
+      sheet.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
+        const t = d.tags[+b.dataset.tag], k = b.dataset.cat;
+        t.off = t.off.includes(k) ? t.off.filter((x) => x !== k) : [...t.off, k];
+        draw(); save({ tags: [{ name: t.name, off: t.off }] }); native.vibrate(15);
+      });
+      sheet.querySelectorAll("[data-sayas]").forEach((inp) => inp.onchange = () => {
+        const t = d.tags[+inp.dataset.sayas]; t.say_as = inp.value.trim();
+        save({ tags: [{ name: t.name, say_as: t.say_as }] }, "✓ ياسمينا هتقول «" + (t.say_as || t.name) + "»");
+      });
+      sheet.querySelectorAll("[data-try]").forEach((a) => a.onclick = (e) => {
+        e.preventDefault(); run({ op: "act", what: "tag_test", name: d.tags[+a.dataset.try].name }, null, "ياسمينا بتقول…");
+      });
+      sheet.querySelectorAll("[data-act]").forEach((b) => b.onclick = () =>
+        run({ op: "act", what: b.dataset.act }, null, b.dataset.act === "tv_on" ? "بفتح التلفزيون… ممكن ياخد دقيقة" : "لحظة…"));
+    };
+    const N = window.Native;
+    const run = async (cmd, okMsg, wait) => {
+      if (wait) { busy = wait; draw(); }
+      try { const b = await nasDevices(cmd); if (b.state) d = b.state; busy = ""; if (sheet.isConnected) draw(); toast(okMsg || b.result || "✓"); }
+      catch (e) { busy = ""; if (sheet.isConnected) draw(); toast("مقدرتش أوصل للـ NAS: " + e.message); }
+    };
+    const close = () => sheet.remove();
+    document.body.appendChild(sheet); draw();
+    nasDevices({ op: "get" }).then((b) => { d = b.state; if (sheet.isConnected) draw(); })
+      .catch((e) => { err = "مقدرتش أجيب الإعدادات: " + e.message; if (sheet.isConnected) draw(); });
+  }
+
   let recFilter = "all", recShown = [];
   function recentsTab() {
     const h = recShown = History.all();   // the click handler uses this same list: new blocked calls can re-order the log
@@ -692,6 +773,11 @@
           <div class="ri"><b>مفتاح البيت</b><input id="hsec" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
         <button class="row" id="hnew"><div class="ic" style="background:#f2443a">${I.key}</div>
           <div class="ri"><b>غيّر مفتاح البيت</b><small>لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button>
+      </div>
+      <div class="sec">الأجهزة</div>
+      <div class="card">
+        <button class="row" id="devs"><div class="ic" style="background:#3e91ff">${I.screen}</div>
+          <div class="ri"><b>الأجهزة اللي في البيت</b><small class="wrap">التاجات وياسمينا بتقول إيه، الكاميرات على التلفزيون، التلفزيون والسماعة</small></div></button>
       </div>
       <div class="sec">متسألنيش تاني</div>
       <div class="card">
@@ -883,6 +969,7 @@
     on("fs", "onclick", () => native.openFullScreen());
     on("upd", "onclick", () => native.checkUpdate());
     on("alw", "onclick", () => alwaysSheet());
+    on("devs", "onclick", () => devicesSheet());
   }
 
   // =====================================================================

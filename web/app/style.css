@@ -285,3 +285,18 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .waitcard .wa svg{width:15px;height:15px;fill:#fff}
 .pills{position:relative;z-index:2;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
 .pills .decline-msg{margin:0;padding:11px 16px;font-size:14px}
+
+.devsheet .dhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 4px}
+.devsheet .dtag{padding:8px 4px 10px;border-bottom:1px solid rgba(255,255,255,.06)}
+.devsheet .dname{display:flex;gap:8px;align-items:center;font-size:13px;opacity:.85;padding:2px 4px 6px}
+.devsheet .dname input{flex:1;min-width:0;background:rgba(255,255,255,.06);border:0;border-radius:8px;color:inherit;padding:6px 8px;font:inherit}
+.devsheet .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px}
+.devsheet .chips.off{opacity:.35;pointer-events:none}
+.devsheet .opt.small{padding:8px 14px;font-size:14px;margin:4px}
+.devsheet small.ok{color:#1fbf62} .devsheet small.warn{color:#f39b26}
+.devsheet a{color:#3e91ff}
+.dsw{width:46px;height:26px;border-radius:13px;border:0;background:rgba(255,255,255,.18);position:relative;flex:none}
+.dsw::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:right .15s}
+.dsw.on{background:#1fbf62} .dsw.on::after{right:23px}
+.devsheet .chip{color:inherit;opacity:.6}
+.sheet.devsheet .chip.on{background:#1fbf62!important;color:#fff;opacity:1}
