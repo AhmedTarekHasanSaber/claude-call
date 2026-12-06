@@ -208,6 +208,7 @@ def watch_cameras():
                     cam_discover()
             for c in cams or []:
                 name = c.get("name") or c.get("ip")
+                if c.get("off"): continue   # the owner said leave this one alone for now (e.g. it is unplugged)
                 net, rec = cam_ok(c)
                 cam_state[name] = (net, rec, time.time())
                 if net and rec is not False:
@@ -509,7 +510,7 @@ def devices_state():
     except (OSError, ValueError): cams = []
     def cam(cm):
         n = cm.get("name") or cm.get("ip"); st = cam_state.get(n)
-        return {"name": n, "ok": None if not st else bool(st[0] and st[1] is not False), "net": None if not st else st[0]}
+        return {"name": n, "off": bool(cm.get("off")), "ok": None if not st else bool(st[0] and st[1] is not False), "net": None if not st else st[0]}
     return {
         "speaker": c.get("speaker") is not False,
         "cats": [[k, label] for k, label, _, _ in TAG_CATS] + [["other", "حاجات تانية"]],
