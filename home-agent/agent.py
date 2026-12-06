@@ -665,6 +665,11 @@ def power_flow(off_from, back_at, called=False):
     # then the check, once the cameras had their 4 minutes to come back
     up = float(open("/proc/uptime").read().split()[0])
     if up < 240: time.sleep(240 - up)
+    # after a cut the TV is fully off: try to bring it back on the network (Wake-on-LAN + POWER), then let it sleep again
+    if not tv("status").startswith(("on", "asleep")):
+        r = tv("on", t=100)
+        if "TV is on" in r: time.sleep(8); cam_log("TV back on the network after the power cut: " + tv("off"))
+        else: cam_log("TV did not come back after the power cut: " + (r[-80:] or "no answer"))
     result, sid = run_claude(
         f"النور قطع على البيت من {_ar_time(off_from)} لحد {_ar_time(back_at)} والـ NAS قام من {_ar_span(time.time() - back_at)}، "
         "وصاحب البيت عرف المواعيد خلاص. اعمل فحص سريع بالقراية بس: كل الكونتينرات اللي في الداشبورد شغالة، الكاميرات واصلة لـ Surveillance Camera "
