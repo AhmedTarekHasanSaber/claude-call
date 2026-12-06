@@ -365,10 +365,86 @@ def always_settings(msg):
     except Exception as e:
         print("always settings:", e, flush=True)
 
+# ---- SmartThings tags: the phone forwards SmartThings (Find) notifications, the speaker says the tag and what happened ----
+# SmartThings does not share tag movement with other apps, so the phone (notification access) is the only source.
+TAGS_FILE = "/data/tags.json"          # {"tags": ["<tag name>", ...], "actions": [["<words in the notice>", "<what to say>"], ...]}
+TAG_LOG = "/data/tags.log"
+SAY_FILE = "/data/yasmina_say.json"    # how to make the speaker say an exact sentence (found once by Claude, kept on the NAS)
+DEFAULT_ACTIONS = [
+    ["movement", "بتتحرك"], ["moved", "بتتحرك"], ["حركة", "بتتحرك"],
+    ["left behind", "اتسابت ورا"], ["separated", "بعدت عن الموبايل"], ["away from", "بعدت عن الموبايل"],
+    ["found", "اتلاقت"], ["button", "حد داس على زرارها"], ["battery", "بطاريتها قربت تخلص"],
+    ["arrived", "وصلت"], ["left ", "مشيت"],
+]
+tag_last = {}
+
+def _tags_cfg():
+    try:
+        with open(TAGS_FILE, encoding="utf-8") as f: c = json.load(f)
+    except (OSError, ValueError): c = {}
+    return c.get("tags") or [], (c.get("actions") or []) + DEFAULT_ACTIONS
+
+def tag_phrase(notice):
+    """«Detected movement by X» → «X بتتحرك». The tag is one of the known names, else the words after «by»."""
+    tags, actions = _tags_cfg()
+    name = next((t for t in sorted(tags, key=len, reverse=True) if t and t in notice), None)
+    if not name:
+        m = re.search(r"(?:\bby|\bfrom|بواسطة)\s+([^|.,!؟]+?)\s*(?:[|.!؟]|$)", notice, re.I)
+        name = m and m.group(1).strip()
+    if not name:
+        return None
+    low = notice.lower()
+    act = next((say for words, say in actions if words.lower() in low), None)
+    if not act:   # unknown notice: say it as it came, without the app name / the tag name
+        act = re.sub(r"SmartThings( Find)?|\|", " ", notice.replace(name, "")).strip(" :-")
+    return f"{name} {act}".strip()
+
+def _fill(v, text):
+    if isinstance(v, str): return v.replace("{text}", text)
+    if isinstance(v, dict): return {k: _fill(x, text) for k, x in v.items()}
+    if isinstance(v, list): return [_fill(x, text) for x in v]
+    return v
+
+def yasmina_say(text):
+    try:
+        with open(SAY_FILE, encoding="utf-8") as f: r = json.load(f)
+        body = r.get("json")
+        req = urllib.request.Request(_fill(r["url"], text), method=r.get("method", "POST"),
+                                     data=json.dumps(_fill(body, text)).encode() if body is not None else None,
+                                     headers=dict(_fill(r.get("headers") or {}, text), **({"Content-Type": "application/json"} if body is not None else {})))
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            if resp.status < 300: return "direct"
+    except Exception as e:
+        print("yasmina direct:", e, flush=True)
+    # first time (or the recipe broke): Claude says it, and writes down the direct way for next time
+    out, _ = run_claude(
+        f"قول لياسمينا الجملة دي بالظبط، من غير أي كلمة زيادة: «{text}». "
+        f"بعد ما تنطقها، اكتب في {SAY_FILE} الطلب المباشر اللي بيخلي ياسمينا تنطق جملة بالظبط زي ما هي، "
+        'بالشكل ده: {"method": "POST", "url": "http://127.0.0.1:...", "headers": {...}, "json": {...}} '
+        "وحط {text} مكان الجملة، واتأكد إنه شغال بطلب واحد. الملف فيه المفتاح: ماتكتبوش في ردك. ردك كلمة واحدة: تمام.")
+    return "claude: " + out[:80]
+
+def on_tag(notice):
+    with open(TAG_LOG, "a", encoding="utf-8") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + notice.replace("\n", " ") + "\n")
+    phrase = tag_phrase(notice)
+    if not phrase:
+        print("tag notice without a tag:", notice[:120], flush=True); return
+    now = time.time()
+    if now - tag_last.get(phrase, 0) < 120:   # same thing again within 2 minutes: once is enough
+        return
+    tag_last[phrase] = now
+    how = yasmina_say(phrase)
+    with open(TAG_LOG, "a", encoding="utf-8") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + f"  -> said «{phrase}» ({how})\n")
+
 def commands():
     for msg in ntfy.stream("cmd"):
         if not signing.verify(msg, "command"):
             print("rejected unsigned/stale command", msg.get("id"), flush=True)
+            continue
+        if msg.get("kind") == "tag":      # a SmartThings tag notice from the phone → the speaker says it
+            threading.Thread(target=on_tag, args=(msg["command"],), daemon=True).start()
             continue
         if msg.get("kind") == "always":   # the phone's settings: show / change what «متسألنيش تاني» covers
             always_settings(msg)

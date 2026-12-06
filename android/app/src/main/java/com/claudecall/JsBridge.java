@@ -185,6 +185,13 @@ public class JsBridge {
     }
 
     /** «رنّ تاني بعد 5 دقايق» on the ringing screen (like a phone's «remind me»). */
+    /** The home secret lives in the web UI; the notification watcher needs it too, to sign what it sends. */
+    @JavascriptInterface public void setHomeSecret(String s) { Prefs.setHomeSecret(a, s); }
+    @JavascriptInterface public boolean tagWatchAllowed() { return TagWatch.allowed(a); }
+    @JavascriptInterface public void openTagWatchSettings() {
+        post(() -> { try { a.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ignored) { } });
+    }
+
     @JavascriptInterface public void snooze(String id, int minutes) {
         post(() -> {
             ListenService.cancelRing(a);

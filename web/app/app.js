@@ -306,6 +306,7 @@
         s = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
         localStorage.setItem("homeSecret", s);
       }
+      if (s !== this._shared && window.Native && window.Native.setHomeSecret) { window.Native.setHomeSecret(s); this._shared = s; }
       return s;
     },
     async sign(id, ts, text) {
@@ -329,6 +330,17 @@
     },
     answer(id, answer, decision, via) { return this.publish("a", { id, answer, decision: decision || "", via }, "answer"); }
   };
+  // SmartThings tag notices (e.g. «Detected movement by …») go to the NAS, which makes the speaker say them.
+  // Android needs «notification access» for that: share the home secret with the app and ask once.
+  setTimeout(() => {
+    try {
+      Home.secret();
+      const N = window.Native;
+      if (!N || !N.tagWatchAllowed || location.hash.startsWith("#call") || N.tagWatchAllowed() || localStorage.getItem("tagAsked")) return;
+      localStorage.setItem("tagAsked", "1");
+      if (confirm("عشان ياسمينا تقول حركة التاجات (زي كوكي): افتح «Claude Call» في الشاشة الجاية وفعّله.")) N.openTagWatchSettings();
+    } catch (e) {}
+  }, 4000);
   window.__Home = Home;
   const Outbox = {
     all() { try { return JSON.parse(localStorage.getItem("outbox") || "[]"); } catch (e) { return []; } },
@@ -835,7 +847,7 @@
     on("hsec", "onchange", () => {
       const v = $("#hsec").value.trim();
       if (!/^[0-9a-f]{32,128}$/i.test(v)) { toast("المفتاح لازم يكون hex"); return; }
-      localStorage.setItem("homeSecret", v.toLowerCase()); toast("اتحفظ ✓");
+      localStorage.setItem("homeSecret", v.toLowerCase()); Home.secret(); toast("اتحفظ ✓");
     });
     on("hnew", "onclick", () => {
       if (!confirm("أغيّر مفتاح البيت؟ الـ NAS هيبطل يسمع لحد ما تحط المفتاح الجديد.")) return;

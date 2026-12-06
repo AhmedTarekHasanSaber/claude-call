@@ -19,12 +19,13 @@ Only build an APK when the change needs native code.
 The ntfy channel, the Gemini key, the home secret, and the keystore password.
 
 ## Where things stand (keep this short and current)
-- Phone app: APK 26 (`dist/version.json`), web UI 61. Features: call waiting (busy screen, take the new call),
+- Phone app: APK 27 (`dist/version.json`), web UI 62. Features: call waiting (busy screen, take the new call),
   «رنّ بعد ٥ دقايق» (snooze), volume/power/face-down silence the ring, reply-with-a-message sheet.
 - Every finished call is reviewed from the `-log` topic; lessons go into `STYLE_NOTES` in `web/app/app.js`.
 - NAS agent (`home-agent/`, deployed by the owner with a tarball-by-commit command over ssh from the Windows laptop):
   camera watchdog, face clip → TV (wakes the TV with POWER, pauses/resumes a film, several clips back to back,
   `face_test.py [N]`), power-cut calls (heartbeat + `power_pending.json`, `power_test.py`), MCP connector for Claude chats.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
-  camera 1 needs its local stream turned on in the EZVIZ app; SmartThings tag → speaker announcement waits for the
-  owner's SmartThings token (saved only on the NAS, `/data/smartthings_token`) and a probe of what the API exposes.
+  camera 1 needs its local stream turned on in the EZVIZ app.
+- SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
+  notices on `-cmd` (kind "tag") and the NAS makes the speaker say «<tag> <what happened>» (`/data/tags.json`, `tag_test.py`).
