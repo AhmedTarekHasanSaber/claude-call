@@ -427,17 +427,22 @@ def watch_power():
     off_from, back_at = last, boot
     with open(POWER_LOG, "a") as f:
         f.write(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(off_from))} -> {time.strftime('%Y-%m-%d %H:%M', time.localtime(back_at))}\n")
-    # let everything come up (cameras get 4 minutes too) before checking
+    # first call right away (the owner wants to know at once), retrying until the internet is back
+    msg = (f"النور قطع من {_ar_time(off_from)} لحد {_ar_time(back_at)}، يعني حوالي {_ar_span(back_at - off_from)}. "
+           "الـ NAS قام، وبفحص كل حاجة دلوقتي وهكلمك في دقايق بالنتيجة.")
+    for _ in range(60):
+        if ntfy.publish("q", {"id": "h-pwr-" + uuid.uuid4().hex[:12], "title": "الكهربا", "question": msg,
+                              "kind": "report", "topic": "report", "options": [], **WHO}): break
+        time.sleep(10)
+    # then the check, once the cameras had their 4 minutes to come back
     up = float(open("/proc/uptime").read().split()[0])
-    if up < 420: time.sleep(420 - up)
+    if up < 240: time.sleep(240 - up)
     result, sid = run_claude(
-        f"النور قطع على البيت والـ NAS قفل فجأة: من حوالي {_ar_time(off_from)} لحد {_ar_time(back_at)} "
-        f"(حوالي {_ar_span(back_at - off_from)}). الـ NAS قام من {_ar_span(time.time() - back_at)}. "
-        "اعمل فحص سريع بالقراية بس: كل الكونتينرات اللي في الداشبورد شغالة، الكاميرات واصلة لـ Surveillance Camera "
+        f"النور قطع على البيت من {_ar_time(off_from)} لحد {_ar_time(back_at)} والـ NAS قام من {_ar_span(time.time() - back_at)}، "
+        "وصاحب البيت عرف المواعيد خلاص. اعمل فحص سريع بالقراية بس: كل الكونتينرات اللي في الداشبورد شغالة، الكاميرات واصلة لـ Surveillance Camera "
         f"({CAM_FILE})، النت شغال، والتلفزيون والسماعة على الشبكة. لو حاجة واقعة وتتصلح بإعادة تشغيل بسيطة، رجّعها. "
-        "ابدأ ردّك بإن النور قطع من الساعة كام لكام وفضل قاطع قد إيه (بالمصري، زي «النور قطع من تمانية وخمسة وتلاتين لتسعة وعشرة، حوالي نص ساعة»)، "
-        "وبعدها جملة واحدة: كله شغال تمام، أو إيه اللي واقع وإيه المطلوب منه بالظبط لو محتاج تدخّل منه (زي «افصل الكاميرا وارجّعها»). "
-        "ماتقولش أسماء كونتينرات ولا تفاصيل تقنية إلا اللي محتاج منه حاجة.",
+        "ردّك جملة أو اتنين بس، من غير ماتعيد المواعيد: «كله رجع شغال تمام بعد الكهربا»، أو إيه اللي واقع وإيه المطلوب منه بالظبط "
+        "لو محتاج تدخّل منه (زي «الكاميرا الفلانية معلّقة، افصلها وارجّعها»). ماتقولش أسماء كونتينرات ولا تفاصيل تقنية إلا اللي محتاج منه حاجة.",
         mode="command")
     report(result, sid, "الكهربا")
 
