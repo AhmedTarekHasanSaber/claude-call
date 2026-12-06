@@ -48,8 +48,12 @@ case "$cmd" in
     fi
     connect || { echo "TV does not answer on the network (it is fully off, or Network standby is off on the TV)"; exit 1; }
     # POWER is what the remote sends: WAKEUP can wake Android with the panel still dark on this TV
-    awake || key KEYCODE_POWER
-    for i in 1 2 3 4 5 6; do sleep 2; awake && break; done
+    # after a long sleep the first key press can get lost while the TV is still waking its network/adb: try again
+    for round in 1 2 3; do
+      awake && break
+      key KEYCODE_POWER
+      for i in 1 2 3 4 5 6; do sleep 2; awake && break; done
+    done
     awake || { key KEYCODE_WAKEUP; for i in 1 2 3 4; do sleep 2; awake && break; done; }
     awake && echo "TV is on" || { echo "TV still asleep"; exit 1; } ;;
   off) connect || { echo "TV not reachable (already off?)"; exit 0; }
