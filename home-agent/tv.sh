@@ -30,11 +30,11 @@ for port in (9, 7):
     for _ in range(3): s.sendto(b"\xff" * 6 + m * 16, ("255.255.255.255", port))
 EOF
 }
-# On: the screen itself is lit. Some TVs keep Android "Awake" with the panel dark, so the display state wins when shown.
+# On: Android awake AND the display reports ON (this TV shows «Display State=ON/OFF» in dumpsys display).
 awake() {
-  p=$(a shell dumpsys power 2>/dev/null | tr -d '\r')
-  if echo "$p" | grep -q "Display Power: state="; then echo "$p" | grep -q "Display Power: state=ON"
-  else echo "$p" | grep -q "mWakefulness=Awake"; fi
+  a shell dumpsys power 2>/dev/null | grep -q "mWakefulness=Awake" || return 1
+  d=$(a shell dumpsys display 2>/dev/null | tr -d '\r' | grep -m1 "Display State=")
+  [ -z "$d" ] || echo "$d" | grep -q "=ON"
 }
 key() { a shell input keyevent "$@"; }
 focus() { a shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -o '[A-Za-z0-9_.]*/[A-Za-z0-9_.$]*' | head -1; }
@@ -47,10 +47,11 @@ case "$cmd" in
       for i in 1 2 3 4 5 6 7 8 9 10; do sleep 3; connect && break; done
     fi
     connect || { echo "TV does not answer on the network (it is fully off, or Network standby is off on the TV)"; exit 1; }
-    awake || key KEYCODE_WAKEUP
-    sleep 2; awake || key KEYCODE_POWER
-    sleep 3; awake || key KEYCODE_TV_POWER
-    sleep 3; awake && echo "TV is on" || { echo "TV still asleep"; exit 1; } ;;
+    # POWER is what the remote sends: WAKEUP can wake Android with the panel still dark on this TV
+    awake || key KEYCODE_POWER
+    for i in 1 2 3 4 5 6; do sleep 2; awake && break; done
+    awake || { key KEYCODE_WAKEUP; for i in 1 2 3 4; do sleep 2; awake && break; done; }
+    awake && echo "TV is on" || { echo "TV still asleep"; exit 1; } ;;
   off) connect || { echo "TV not reachable (already off?)"; exit 0; }
     awake && key KEYCODE_SLEEP; sleep 2; awake && key KEYCODE_POWER; sleep 1; awake && echo "still on" || echo "TV is off (sleep)" ;;
   status) connect || { echo "off (not on the network)"; exit 0; }

@@ -281,6 +281,7 @@ def after_clip(was_on, before, playing):
         now = tv("focus").split("/")[0]
         if other(now): player = now; break
     if player:
+        cam_log("clip player: " + player)
         quiet = 0
         for _ in range(60):   # up to ~3 minutes
             time.sleep(3)
