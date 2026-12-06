@@ -746,7 +746,7 @@
       <div class="sec">الصوت</div>
       <div class="card">
         <div class="row"><div class="ic" style="background:#6d5ce8">${I.key}</div>
-          <div class="ri"><b>مفتاح Gemini</b><input id="gk" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"></div></div>
+          <div class="ri"><b>مفتاح Gemini</b><input id="gk" class="secret" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"></div></div>
         <button class="row" id="getkey"><div class="ic" style="background:var(--blue)">${I.spark}</div>
           <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button>
         <div class="row"><div class="ic" style="background:#1fbf62">${I.bolt}</div>
@@ -761,7 +761,7 @@
         <div class="row"><div class="ic" style="background:#5a5a60">${I.server}</div>
           <div class="ri"><b>السيرفر</b><input id="srv" value="${esc(s.server)}"></div></div>
         <div class="row"><div class="ic" style="background:#f39b26">${I.lock}</div>
-          <div class="ri"><b>القناة (سرية)</b><input id="ch" value="${esc(s.channel)}"></div></div>
+          <div class="ri"><b>القناة (سرية)</b><small>دوس عليها عشان تبان</small><input id="ch" class="secret" type="password" autocomplete="off" value="${esc(s.channel)}"></div></div>
         <button class="row" id="copy"><div class="ic" style="background:#2fb3c6">${I.copy}</div>
           <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button>
       </div>
@@ -770,7 +770,7 @@
         <button class="row" id="hcopy"><div class="ic" style="background:var(--green)">${I.home}</div>
           <div class="ri"><b>انسخ إعدادات الـ NAS</b><small>فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
         <div class="row"><div class="ic" style="background:#f39b26">${I.lock}</div>
-          <div class="ri"><b>مفتاح البيت</b><input id="hsec" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
+          <div class="ri"><b>مفتاح البيت</b><input id="hsec" class="secret" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
         <button class="row" id="hnew"><div class="ic" style="background:#f2443a">${I.key}</div>
           <div class="ri"><b>غيّر مفتاح البيت</b><small>لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button>
       </div>
@@ -969,6 +969,11 @@
     on("fs", "onclick", () => native.openFullScreen());
     on("upd", "onclick", () => native.checkUpdate());
     on("alw", "onclick", () => alwaysSheet());
+    // secrets show as dots, and only while you're on the field (so a screenshot or a screen share doesn't show them)
+    document.querySelectorAll("input.secret").forEach((i) => {
+      i.addEventListener("focus", () => { i.type = "text"; });
+      i.addEventListener("blur", () => { i.type = "password"; });
+    });
     on("devs", "onclick", () => devicesSheet());
   }
 
