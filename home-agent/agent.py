@@ -188,12 +188,44 @@ def cam_discover():
     cam_log("discovery: " + result[:300])
     report(result, sid, "الكاميرات")   # he asked for this: tell him what was found
 
+REAUTH = "/data/cam_reauth.sh"        # `cam_reauth.sh <ip>`: what «Verify» on the camera's Authentication page does
+REAUTH_DONE = "/data/cam_reauth.setup"
+
+def reauth_setup():
+    """Once: find how to do, from a shell, what the owner does by hand after a power cut: Surveillance Center → the
+    camera → Authentication → «Verify» (re-checks the saved RTSP user/password and reconnects)."""
+    out, sid = run_claude(
+        "مهمة طلبها صاحب البيت: لما كاميرا تقع في Surveillance Center (بعد قطع كهربا مثلاً)، هو بيرجّعها بإيده كده: "
+        "يفتح الكاميرا، يلاقي «Device offline. Please verify your username and password and reconnect»، يدخل صفحة Authentication "
+        "(فيها الـ RTSP URL المتسجل)، ويدوس «Verify»، فترجع تسجّل على طول. عايزك تعمل نفس الحركة دي من الـ CLI. "
+        f"اقرا {CAM_NOTES} و{CAM_FILE} الأول. دوّر على الـ NAS (ssh nas) على خدمة Surveillance Center: الـ API اللي التطبيق والويب بيكلموه "
+        "(endpoint بتاع verify / reconnect / auth للكاميرا)، أو API داخلي على localhost أو unix socket مش محتاج باسورد، أو أداة/سكربت جوه الخدمة. "
+        f"لو محتاج تسجيل دخول، بيانات الـ NAS في {NAS_LOGIN} لو موجودة (ماتقولهاش ولا تكتبها في حتة). ماتمسحش كاميرا ولا تغيّر باسوردها، وسيب كاميرا الهاسكي. "
+        f"اكتب {REAUTH} (bash، chmod +x): بياخد IP الكاميرا، يعمل نفس اللي Verify بيعمله، ويخلص في أقل من 60 ثانية ويرجع exit 0 لو نجح. "
+        "جرّبه على أي كاميرا واقعة دلوقتي واتأكد بأمر الـ check إن الفيديو رجع. "
+        f"اكتب الطريقة في {CAM_NOTES}. لو مالقيتش طريقة خالص ماتكتبش السكربت، وقول ليه وإيه اللي ناقص. في الآخر قوله في جملتين اشتغل ولا لأ.",
+        mode="command")
+    open(REAUTH_DONE, "w").write(time.strftime("%F %T"))
+    cam_log("reauth setup: " + out[:300])
+    report(out, sid, "الكاميرات")
+
+def cam_reauth(c):
+    """The quick way first (no Claude): the «Verify» script, if setup found one."""
+    if not (os.path.exists(REAUTH) and c.get("ip")): return False
+    try:
+        ok = subprocess.run([REAUTH, c["ip"]], capture_output=True, text=True, timeout=90).returncode == 0
+    except Exception: ok = False
+    cam_log(f"{c.get('name')}: reauth {'ok' if ok else 'failed'}")
+    return ok
+
 def cam_fix(c, net, rec):
+    if net and cam_reauth(c): return
     why = "مش بترد على الشبكة خالص" if not net else "على الشبكة بس Surveillance Camera مش بيستقبل منها فيديو (معلّقة)"
     result, _ = run_claude(
         f"الكاميرا «{c['name']}» ({c['ip']}) {why}. رجّعها تتوصل بـ Surveillance Camera على الـ NAS. "
         f"اقرا {CAM_NOTES} الأول (فيه اللي نجح قبل كده). لو الشبكة واقعة: اتأكد إنها مش ظاهرة في الراوتر واستنى، مفيش في إيدك غير كده. "
-        "لو الشبكة شغالة: اعمل reconnect للكاميرا في Surveillance Camera (تعطيل وتفعيل القناة، أو إعادة الاتصال، أو ريستارت للخدمة بتاعته لو مفيش غير كده). "
+        "لو الشبكة شغالة: اعمل reconnect للكاميرا في Surveillance Camera. اللي بينجح مع صاحب البيت بإيده: صفحة Authentication بتاعة الكاميرا ثم «Verify» "
+        f"(لو {REAUTH} موجود جرّبه الأول)، وإلا تعطيل وتفعيل القناة، أو ريستارت للخدمة بتاعته لو مفيش غير كده. "
         f"لو محتاج تسجّل دخول للـ NAS أو لبرنامج المراقبة عشان كده، بيانات الدخول في {NAS_LOGIN} (سطر اسم المستخدم وسطر الباسورد): استعملها ومتقولهاش ولا تكتبها في أي حتة. "
         f"بعدها اتأكد بالأمر ده إن الفيديو رجع: {c.get('check') or 'افحص بنفسك'}. "
         f"وضيف في {CAM_NOTES} الطريقة اللي نجحت أو اللي فشلت. في الآخر قول نجحت ولا لأ في جملة.", mode="command")
@@ -247,6 +279,8 @@ def watch_cameras():
     """Every 5 minutes: is each camera on the network and is the NAS getting its video? If not, fix it; call only if that fails."""
     time.sleep(240)   # after a power cut the NAS, router and cameras come back together: give them a few minutes
     bad, fixes, told, discovered = {}, {}, {}, False
+    if not os.path.exists(REAUTH_DONE):
+        threading.Thread(target=reauth_setup, daemon=True).start()
     while True:
         try:
             try:
@@ -267,6 +301,7 @@ def watch_cameras():
                     bad[name] = 0; fixes[name] = 0; continue
                 bad[name] = bad.get(name, 0) + 1
                 if bad[name] < 2: continue   # one miss can be a blip
+                if bad[name] == 2 and net and cam_reauth(c): continue   # «Verify» right away: it's what works after a power cut
                 if fixes.get(name, 0) < 2 and bad[name] % 2 == 0:   # try to fix every 10 min, twice
                     fixes[name] = fixes.get(name, 0) + 1
                     cam_fix(c, net, rec)
