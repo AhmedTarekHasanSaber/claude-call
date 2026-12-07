@@ -1,5 +1,5 @@
 {
- "versionCode": 28,
+ "versionCode": 29,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "أزرار الصوت بتعلّي وتوطّي صوت المكالمة"
+ "notes": "الشاشة بتطفي لما الموبايل على ودنك في المكالمة"
 }

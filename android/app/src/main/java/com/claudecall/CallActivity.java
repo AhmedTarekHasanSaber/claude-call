@@ -68,15 +68,31 @@ public class CallActivity extends WebActivity {
             getSystemService(android.app.NotificationManager.class).notify(NOTIF_ONGOING, n);
         } catch (Exception ignored) { }
     }
+    // Phone at the ear: the screen goes dark like a real call, so the cheek doesn't tap mute or hang up.
+    private android.os.PowerManager.WakeLock prox;
     @Override protected void onResume() {
         super.onResume();
         cancelOngoing(this);
+        try {
+            if (prox == null) {
+                android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+                if (pm.isWakeLockLevelSupported(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK))
+                    prox = pm.newWakeLock(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "claudecall:ear");
+            }
+            if (prox != null && !prox.isHeld()) prox.acquire(60 * 60 * 1000L);
+        } catch (Exception ignored) { }
+    }
+    // not in onPause: the screen going dark at the ear can pause the activity on some phones, and that would flicker
+    @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); releaseProx(); }
+    private void releaseProx() {
+        try { if (prox != null && prox.isHeld()) prox.release(); } catch (Exception ignored) { }
     }
     static void cancelOngoing(android.content.Context c) {
         try { c.getSystemService(android.app.NotificationManager.class).cancel(NOTIF_ONGOING); } catch (Exception ignored) { }
     }
 
     @Override protected void onDestroy() {
+        releaseProx();
         boolean newer = current != this || ListenService.lastRingAt > openedAt;   // the next call is already ringing
         if (!newer) ListenService.callActive = false;
         if (current == this) current = null;
