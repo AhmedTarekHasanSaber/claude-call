@@ -1258,7 +1258,19 @@
       if (!answered) { answered = true; if (!isDial) { send("__declined__", "", "declined"); record({ answer: "__declined__" }); } }
       finish(true);
     }
+    // a report call where he asked for a follow-up but the voice never registered it (seen: he explained a
+    // whole request, said «شوف وارجعلي، سلام», or just hung up after asking): send what he said, so it isn't lost
+    function salvage() {
+      if (!(isReport && !answered && t0)) return;
+      const said = [...cap.children].filter((d) => d.classList.contains("you")).map((d) => d.textContent.trim()).filter(Boolean);
+      const words = said.join(" ").split(/\s+/).filter(Boolean).length;
+      if (words < 8) return;
+      const ans = "طلب من المكالمة (المكالمة خلصت قبل ما يتسجل): " + said.join(" / ").slice(0, 800);
+      answered = true; finalAnswer = ans; finalDecision = "instructions";
+      send(ans, "instructions", "auto"); record(); toast("✓ اتبعت طلبك من المكالمة");
+    }
     function hangup() {
+      salvage();   // hanging up on a report after asking for something isn't «declined»
       if (!answered && state !== "ringing") { answered = true; if (!isDial) { send("__declined__", "", "hangup"); record({ answer: "__declined__" }); } }
       finish(true);
     }
@@ -1278,17 +1290,7 @@
     }
     function finish(remove, after) {
       if (state === "ended") return;
-      // a report call where he asked for a follow-up but the voice never registered it (seen: he explained a
-      // whole request, said «شوف وارجعلي، سلام», and it was lost): send what he said, so the request isn't dropped
-      if (isReport && !answered && t0) {
-        const said = [...cap.children].filter((d) => d.classList.contains("you")).map((d) => d.textContent.trim()).filter(Boolean);
-        const words = said.join(" ").split(/\s+/).filter(Boolean).length;
-        if (words >= 8) {
-          const ans = "طلب من المكالمة (المكالمة خلصت قبل ما يتسجل): " + said.join(" / ").slice(0, 800);
-          answered = true; finalAnswer = ans; finalDecision = "instructions";
-          send(ans, "instructions", "auto"); record(); toast("✓ اتبعت طلبك من المكالمة");
-        }
-      }
+      salvage();
       if (!remove && !answered && !isDial) record({ missed: true });
       state = "ended";
       stopRingback();
