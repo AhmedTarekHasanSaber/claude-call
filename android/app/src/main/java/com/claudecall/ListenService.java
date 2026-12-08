@@ -324,6 +324,24 @@ public class ListenService extends Service {
         queue.removeIf(x -> now - x.receivedAt > 10 * 60 * 1000L);
         Question q = queue.peek();
         if (q == null) return;
+        // Airplane mode = he's asleep (his own schedule turns it on at night). Wi-Fi can stay on, so calls still arrive:
+        // don't ring, leave a silent missed-call note he sees in the morning, and go on to the next one.
+        if (android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1) {
+            queue.poll();
+            try {
+                Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                PendingIntent pi = PendingIntent.getActivity(c, 3, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                Notification m = new Notification.Builder(c, CH_QUIET)
+                        .setSmallIcon(android.R.drawable.sym_call_missed)
+                        .setContentTitle("مكالمة فايتة من " + q.title + " (وضع الطيران)")
+                        .setContentText(q.text == null ? "" : q.text)
+                        .setStyle(new Notification.BigTextStyle().bigText(q.text == null ? "" : q.text))
+                        .setContentIntent(pi).setAutoCancel(true).build();
+                c.getSystemService(NotificationManager.class).notify(("missed" + q.id).hashCode(), m);
+            } catch (Exception ignored) { }
+            ring(c);
+            return;
+        }
         lastRingAt = System.currentTimeMillis();
         PowerManager pm = c.getSystemService(PowerManager.class);
         try { pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "claudecall:ring").acquire(10000); } catch (Exception ignored) { }
