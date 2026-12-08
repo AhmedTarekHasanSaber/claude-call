@@ -776,25 +776,88 @@ def _tag_last_seen():
 REPO = "AhmedTarekHasanSaber/claude-call"
 DEPLOYED = "/data/deployed_sha"
 
-def nas_update():
-    """Only when the owner taps «حدّث الـ NAS» (a signed request from the phone): deploy the latest home-agent
-    from GitHub on the NAS. Runs detached on the NAS itself, so restarting this container doesn't cut it."""
-    if JOBS[0]: return "فيه شغل شغال على الـ NAS دلوقتي، التحديث هيقطعه. جرّب بعد شوية."
+UPDATE_LOG = "/data/update.log"
+update_err = {}   # sha → why it was not deployed (shown in «الأجهزة»)
+
+def _ulog(line):
+    with open(UPDATE_LOG, "a") as f: f.write(f"{time.strftime('%F %T')} {line}\n")
+
+def _latest_sha():
     req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/commits?path=home-agent&per_page=1",
                                  headers={"Accept": "application/vnd.github+json", "User-Agent": "claude-home-agent"})
     sha = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())[0]["sha"]
-    if not re.fullmatch(r"[0-9a-f]{40}", sha): return "مقدرتش أعرف آخر نسخة."
-    cur = open(DEPLOYED).read().strip() if os.path.exists(DEPLOYED) else ""
-    if sha == cur: return "الـ NAS على آخر نسخة أصلاً (" + sha[:7] + ")."
+    return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else ""
+
+def _verify(sha):
+    """Download the new version here first and make sure every .py compiles with this container's Python
+    (the one it will run on). A broken version is never deployed: that is what left the agent restarting once."""
+    import tempfile, py_compile, tarfile, io
+    data = urllib.request.urlopen(f"https://codeload.github.com/{REPO}/tar.gz/{sha}", timeout=60).read()
+    with tempfile.TemporaryDirectory() as t:
+        with tarfile.open(fileobj=io.BytesIO(data)) as tf:
+            tf.extractall(t, members=[m for m in tf.getmembers() if "/home-agent/" in m.name and ".." not in m.name])
+        root = os.path.join(t, f"claude-call-{sha}", "home-agent")
+        if not os.path.exists(os.path.join(root, "agent.py")): return "مفيش agent.py في النسخة"
+        for f in os.listdir(root):
+            if f.endswith(".py"):
+                try: py_compile.compile(os.path.join(root, f), doraise=True)
+                except py_compile.PyCompileError as e: return f"{f}: {str(e)[-200:]}"
+    return ""
+
+def _deploy(sha, old):
+    """Runs detached on the NAS itself (restarting this container doesn't cut it). If the new agent doesn't stay up,
+    the old version goes back by itself."""
     d = "/volume1/docker/claude-home"
-    script = (f"cd {d} && curl -sfL https://codeload.github.com/{REPO}/tar.gz/{sha} | "
-              f"tar xz --strip-components=2 claude-call-{sha}/home-agent && docker compose up -d --build")
-    p = subprocess.run(["ssh", "nas", f"nohup sh -c '{script}' > /tmp/claude-home-update.log 2>&1 &"],
+    get = lambda h: (f"curl -sfL https://codeload.github.com/{REPO}/tar.gz/{h} | "
+                     f"tar xz --strip-components=2 claude-call-{h}/home-agent")
+    script = f"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
+cd {d} || exit 1
+{get(sha)} && docker compose up -d --build || exit 1
+sleep 90
+st=$(docker inspect -f '{{{{.State.Status}}}} {{{{.RestartCount}}}}' claude-home 2>/dev/null)
+echo "after 90 s: $st"
+case "$st" in "running 0") exit 0;; esac
+""" + (f"""echo "not up: back to {old[:7]}"
+{get(old)} && docker compose up -d --build
+echo {old} > data/deployed_sha
+echo "$(date '+%F %T') rolled back {sha[:7]} -> {old[:7]} ($st)" >> data/update.log
+""" if old else "")
+    p = subprocess.run(["ssh", "nas", "cat > /tmp/claude-home-update.sh"], input=script, capture_output=True, text=True, timeout=30)
+    if p.returncode: return "مقدرتش أوصل للـ NAS: " + (p.stderr or "")[-120:]
+    p = subprocess.run(["ssh", "nas", "nohup sh /tmp/claude-home-update.sh > /tmp/claude-home-update.log 2>&1 &"],
                        capture_output=True, text=True, timeout=60)
     if p.returncode: return "مقدرتش أوصل للـ NAS: " + (p.stderr or "")[-120:]
     with open(DEPLOYED, "w") as f: f.write(sha)
-    with open("/data/update.log", "a") as f: f.write(f"{time.strftime('%F %T')} deploying {sha[:7]}\n")
-    return "بيتحدّث لـ " + sha[:7] + "، هيرجع في دقيقتين."
+    _ulog(f"deploying {sha[:7]} (was {old[:7] or '-'})")
+    return ""
+
+def nas_update(auto=False):
+    """The latest home-agent from GitHub, checked first, with an automatic way back. auto=True: the hourly check
+    (the owner asked for updates to come by themselves); otherwise he tapped «حدّث الـ NAS»."""
+    if JOBS[0]: return "فيه شغل شغال على الـ NAS دلوقتي، التحديث هيقطعه. جرّب بعد شوية."
+    sha = _latest_sha()
+    if not sha: return "مقدرتش أعرف آخر نسخة."
+    cur = open(DEPLOYED).read().strip() if os.path.exists(DEPLOYED) else ""
+    if sha == cur: return "الـ NAS على آخر نسخة أصلاً (" + sha[:7] + ")."
+    if auto and sha in update_err: return ""
+    err = _verify(sha)
+    if err:
+        update_err[sha] = err; _ulog(f"not deploying {sha[:7]}: {err}")
+        return f"النسخة الجديدة ({sha[:7]}) فيها غلطة، فمانزّلتهاش وفضلت على {cur[:7]}."
+    err = _deploy(sha, cur)
+    return err or "بيتحدّث لـ " + sha[:7] + "، هيرجع في دقيقتين."
+
+def watch_updates():
+    """Every 10 minutes: a new version of this agent on GitHub is deployed by itself, when no job is running."""
+    time.sleep(300)
+    while True:
+        try:
+            if not JOBS[0]:
+                r = nas_update(auto=True)
+                if r and "على آخر نسخة" not in r: print("auto update:", r, flush=True)
+        except Exception as e:
+            print("auto update:", e, flush=True)
+        time.sleep(600)
 
 def devices_state():
     c = _tags_load(); seen = _tag_last_seen(); off = c.get("off") or {}
@@ -1018,5 +1081,6 @@ if __name__ == "__main__":
     threading.Thread(target=watch_net, daemon=True).start()
     threading.Thread(target=watch_heard, daemon=True).start()   # «قولي لبابا …» to Yasmina → a call   # Wi-Fi / router drops → /data/net.log, router uptime check
     threading.Thread(target=mcp_server.serve, daemon=True).start()
-    threading.Thread(target=watch_faces, daemon=True).start()   # «Claude Call» connector for Claude chats
+    threading.Thread(target=watch_faces, daemon=True).start()
+    threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()

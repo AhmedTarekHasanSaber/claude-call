@@ -22,7 +22,9 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - Phone app: APK 33 (`dist/version.json`), web UI 78 (hello is made while it rings). Features: busy on a phone call or meeting = silent missed call that calls back when tapped,
   «رنّ بعد ٥ دقايق» (snooze), volume/power/face-down silence the ring, reply-with-a-message sheet.
 - Every finished call is reviewed from the `-log` topic; lessons go into `STYLE_NOTES` in `web/app/app.js`.
-- NAS agent (`home-agent/`, deployed by the owner with a tarball-by-commit command over ssh from the Windows laptop):
+- NAS agent (`home-agent/`): updates itself from GitHub every 10 min (compiles the new .py first with the NAS Python 3.11,
+  rolls back if the container does not stay up); «حدّث الـ NAS» does the same now. Keep it Python 3.11 compatible.
+  Features:
   camera watchdog, face clip → TV (wakes the TV with POWER, pauses/resumes a film, several clips back to back (clips that overlap in time play together on a split screen with one clock),
   `face_test.py [N]`; person-detected clips too, set up once by `person_setup`), power-cut calls (heartbeat + `power_pending.json`, `power_test.py`), MCP connector for Claude chats.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
