@@ -1579,7 +1579,7 @@
   const DIAL_TOOLS = [{ functionDeclarations: [
     { name: "send_command", description: "ابعت طلب المستخدم لمساعد البيت (Claude على الـ NAS) عشان ينفذه.",
       parameters: { type: "OBJECT", properties: {
-        command: { type: "STRING", description: "الطلب بالظبط وبكل تفاصيله، زي ما المستخدم قاله" } }, required: ["command"] } },
+        command: { type: "STRING", description: "الطلب بالظبط وبكل تفاصيله، زي ما المستخدم قاله، بالعربي المصري زي ما قاله (ماتترجمهوش للإنجليزي)" } }, required: ["command"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }
   ] }];
   // Lessons from reviewing real calls, one review at a time: each review adds to this list (newest last).
