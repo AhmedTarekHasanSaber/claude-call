@@ -1433,7 +1433,7 @@
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
     let pre = null, aiSinceUser = "", echoMute = false, echoH;
     const sentCmds = [];
-    let greeted = false, turnText = "", ownerSaid = "", idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
+    let greeted = false, turnText = "", ownerSaid = "", heard = false, idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
     const BYE = /(?<!ال)سلام(?! عليكم)|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله|شكرا(ً)? لوقتك|في أي وقت|ربنا معاك|يومك (سعيد|حلو)|نهارك (سعيد|فل)|تؤمرني/i;
     // after a drop: answer him if he spoke last; if Claude was the last to speak, say nothing and wait
     function resumeKick() {
@@ -1460,7 +1460,7 @@
           },
           onText: (role, t) => {
             if (echoMute) { if (role === "ai") return; echoMute = false; clearTimeout(echoH); if (live) live.silenced = false; }   // he spoke: Claude may answer again
-            if (role === "ai") { turnText += t; stopRingback(); aiSinceUser += t; if (answered) spokeAfter = true; } else { aiSinceUser = ""; ownerSaid += t; }
+            if (role === "ai") { turnText += t; stopRingback(); aiSinceUser += t; if (answered) spokeAfter = true; } else { aiSinceUser = ""; ownerSaid += t; if (t.trim()) heard = true; }
             addText(role, t);
           },
           onLevel: (who, v) => { if (who === "me" && v > 0.035 && !muted) lastVoice = Date.now(); if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
@@ -1486,6 +1486,9 @@
             }
             if (fc.name === "submit_answer") {
               const a2 = fc.args || {};
+              // it answered for him before he said a word (seen: «عايز حاجة تانية؟» then «خلاص» by itself, and his
+              // request that came next was lost): wait for him
+              if (isReport && !heard) return "هو لسه ماردش بكلمة. ماتسجلش رد مكانه: استنى يتكلم، وسجّل اللي هو قاله.";
               submit(a2.answer || "", a2.decision || "", "voice");
               if (BYE.test(aiSinceUser) && live) {   // it already said goodbye: don't let it say it again
                 const l = live; setTimeout(() => { l.silenced = true; }, l.remainingMs + 50);
