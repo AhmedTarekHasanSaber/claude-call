@@ -1399,7 +1399,7 @@
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
     let pre = null, aiSinceUser = "", echoMute = false, echoH;
     const sentCmds = [];
-    let greeted = false, turnText = "", idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
+    let greeted = false, turnText = "", ownerSaid = "", idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
     const BYE = /(?<!ال)سلام(?! عليكم)|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله|شكرا(ً)? لوقتك|في أي وقت|ربنا معاك|يومك (سعيد|حلو)|نهارك (سعيد|فل)|تؤمرني/i;
     // after a drop: answer him if he spoke last; if Claude was the last to speak, say nothing and wait
     function resumeKick() {
@@ -1426,7 +1426,7 @@
           },
           onText: (role, t) => {
             if (echoMute) { if (role === "ai") return; echoMute = false; clearTimeout(echoH); if (live) live.silenced = false; }   // he spoke: Claude may answer again
-            if (role === "ai") { turnText += t; stopRingback(); aiSinceUser += t; if (answered) spokeAfter = true; } else aiSinceUser = "";
+            if (role === "ai") { turnText += t; stopRingback(); aiSinceUser += t; if (answered) spokeAfter = true; } else { aiSinceUser = ""; ownerSaid += t; }
             addText(role, t);
           },
           onLevel: (who, v) => { if (who === "me" && v > 0.035 && !muted) lastVoice = Date.now(); if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
@@ -1439,7 +1439,9 @@
               const near = (a, b) => { const A = words(a), B = words(b); let n = 0; A.forEach((w) => { if (B.has(w)) n++; }); return Math.min(A.size, B.size) >= 6 && n / Math.min(A.size, B.size) >= 0.75; };   // short ones («شغّل بلكس» / «شغّل التلفزيون») stay apart
               if (sentCmds.some((x) => x === c || near(x, c))) return "الطلب ده اتبعت قبل كده. ماتبعتهوش تاني وماتقولش «بعته» تاني.";
               sentCmds.push(c);
-              submit(c, "instructions", "voice");
+              // his own words go along: the model summarised once, put an English word in and lost «امبارح أو النهارده»
+              const his = ownerSaid.trim().replace(/\s+/g, " "); ownerSaid = "";
+              submit(his && !c.includes(his) ? `${c}\n(كلامه بالظبط: «${his.slice(-600)}»)` : c, "instructions", "voice");
               // it already said «بعته» before calling: the model talks again after the tool reply ("بعته. تمام كده؟"). Mute that echo until he speaks.
               if (live && /بعت|تمام|حاضر|ماشي/.test(turnText)) {
                 const l = live; l.silenced = true; echoMute = true;
@@ -1594,7 +1596,7 @@
   const DIAL_TOOLS = [{ functionDeclarations: [
     { name: "send_command", description: "ابعت طلب المستخدم لمساعد البيت (Claude على الـ NAS) عشان ينفذه.",
       parameters: { type: "OBJECT", properties: {
-        command: { type: "STRING", description: "الطلب بالظبط وبكل تفاصيله، زي ما المستخدم قاله، بالعربي المصري زي ما قاله (ماتترجمهوش للإنجليزي)" } }, required: ["command"] } },
+        command: { type: "STRING", description: "الطلب بكلامه هو وبكل تفاصيله (إمتى، كام، أنهي)، بالعربي المصري زي ما قاله، من غير تلخيص ولا كلام إنجليزي" } }, required: ["command"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }
   ] }];
   // Lessons from reviewing real calls, one review at a time: each review adds to this list (newest last).
