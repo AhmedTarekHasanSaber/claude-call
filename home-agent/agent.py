@@ -309,7 +309,7 @@ def watch_cameras():
                     told[name] = time.time()
                     aid = "h-alr-" + uuid.uuid4().hex[:12]
                     with lock: alerts[aid] = (f"الكاميرا {name}", "", "cam:" + name, False)
-                    ntfy.publish("q", {"id": aid, "title": TITLE, "topic": "alert", **WHO,
+                    ntfy.publish("q", {"id": aid, "title": TITLE, "topic": "decision", **WHO,   # not "alert": a camera can wait for the morning
                         "question": f"الكاميرا {name} مش واصلة لبرنامج المراقبة على الـ NAS بقالها {bad[name] * CAM_EVERY // 60} دقيقة، "
                                     f"وجرّبت أرجّعها مرتين ومنفعش ({'مش على الشبكة خالص: غالبًا فاصلة كهربا أو واي فاي' if not net else 'على الشبكة بس البرنامج مش بيستقبل منها'}). أحاول تاني؟",
                         "options": ["أيوه حاول تاني", "سيبها"], "decisions": ["approve", "deny"]})
