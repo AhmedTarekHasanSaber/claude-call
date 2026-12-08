@@ -10,3 +10,4 @@ build/
 home-agent/.env
 home-agent/data/
 ClaudeCall-*.apk
+home-agent/_version.py

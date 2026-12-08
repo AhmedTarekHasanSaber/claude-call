@@ -1134,13 +1134,15 @@ def _deploy(sha, old):
                      f"tar xz --strip-components=2 claude-call-{h}/home-agent")
     script = f"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 cd {d} || exit 1
-{get(sha)} && docker compose up -d --build || exit 1
+{get(sha)} || {{ echo "$(date '+%F %T') {sha[:7]}: download failed" >> data/update.log; exit 1; }}
+echo 'SHA = "{sha}"' > _version.py
+docker compose up -d --build > /tmp/claude-home-build.log 2>&1 || {{ echo "$(date '+%F %T') {sha[:7]}: build failed: $(tail -c 300 /tmp/claude-home-build.log | tr '\n' ' ')" >> data/update.log; exit 1; }}
 sleep 90
 st=$(docker inspect -f '{{{{.State.Status}}}} {{{{.RestartCount}}}}' claude-home 2>/dev/null)
 echo "after 90 s: $st"
 case "$st" in "running 0") exit 0;; esac
 """ + (f"""echo "not up: back to {old[:7]}"
-{get(old)} && docker compose up -d --build
+{get(old)} && echo 'SHA = "{old}"' > _version.py && docker compose up -d --build
 echo {old} > data/deployed_sha
 echo "$(date '+%F %T') rolled back {sha[:7]} -> {old[:7]} ($st)" >> data/update.log
 """ if old else "")
@@ -1153,6 +1155,11 @@ echo "$(date '+%F %T') rolled back {sha[:7]} -> {old[:7]} ($st)" >> data/update.
     _ulog(f"deploying {sha[:7]} (was {old[:7] or '-'})")
     return ""
 
+try:   # the version this container was built from (written by the update script; empty for a hand-made build)
+    from _version import SHA as RUNNING
+except Exception:
+    RUNNING = ""
+
 def nas_update(auto=False):
     """The latest home-agent from GitHub, checked first, with an automatic way back. auto=True: the hourly check
     (the owner asked for updates to come by themselves); otherwise he tapped «حدّث الـ NAS»."""
@@ -1160,7 +1167,9 @@ def nas_update(auto=False):
     sha = _latest_sha()
     if not sha: return "مقدرتش أعرف آخر نسخة."
     cur = open(DEPLOYED).read().strip() if os.path.exists(DEPLOYED) else ""
-    if sha == cur: return "الـ NAS على آخر نسخة أصلاً (" + sha[:7] + ")."
+    # an update that never came up (seen: deployed_sha said new, the old code kept running): try it again
+    stale = sha == cur and RUNNING and RUNNING != cur and time.time() - os.path.getmtime(DEPLOYED) > 900
+    if sha == cur and not stale: return "الـ NAS على آخر نسخة أصلاً (" + sha[:7] + ")."
     if auto and sha in update_err: return ""
     err = _verify(sha)
     if err:
@@ -1196,7 +1205,8 @@ def devices_state():
                   "last": seen.get(t, ["", ""])[0], "last_cat": seen.get(t, ["", ""])[1]} for t in c.get("tags") or []],
         "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
         "tv": tv("status", t=15).strip()[-40:] or "?",
-        "agent": (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
+        "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
+        "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
     }
 
 def devices(msg):
