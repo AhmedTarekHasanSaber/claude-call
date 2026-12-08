@@ -250,7 +250,16 @@ small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
 .pro .mono{font-size:40%;font-weight:600;letter-spacing:.5px;color:#fff}
 .av-s.pro .mono{font-size:16px}
 .call-av.pro .mono{font-size:36px}
-.pro{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+/* glossy two-hue tiles: light from the top-left, a soft shine on the upper half, a coloured glow under it */
+.pro{background:radial-gradient(120% 90% at 25% 15%,var(--c1) 0%,transparent 70%),linear-gradient(150deg,var(--c1),var(--c2));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -6px 14px rgba(0,0,0,.25),0 6px 16px -6px var(--c2)}
+.pro::after{content:"";position:absolute;inset:2% 8% 50% 8%;border-radius:50%/60% 60% 40% 40%;
+  background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 90%);pointer-events:none}
+.pro svg.pi{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
+.pro svg.pi .f{fill:rgba(255,255,255,.22);stroke:none}
+.pro svg.pi .s{fill:#fff;stroke:none}
+.pro svg.pi .s2{stroke:rgba(255,255,255,.65)}
+.pro .mono{text-shadow:0 1px 2px rgba(0,0,0,.35)}
 
 .alwsheet{max-height:85vh;overflow:auto}
 .alwsheet .sec{margin:14px 4px 6px}
@@ -300,3 +309,4 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .dsw.on{background:#1fbf62} .dsw.on::after{right:23px}
 .devsheet .chip{color:inherit;opacity:.6}
 .sheet.devsheet .chip.on{background:#1fbf62!important;color:#fff;opacity:1}
+.pro{border-radius:30%!important}.pro::after{border-radius:40%/50% 50% 30% 30%}

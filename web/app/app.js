@@ -78,30 +78,31 @@
   // It is chosen once and pinned, so the same caller always looks the same.
   // ---------- caller pictures: professional line icons, matched to what the caller is about ----------
   // [key, color, svg inner (24x24, stroked)]
+  // [from, to, svg]: two-hue gloss tile, white line icon with a soft filled part (class f) for depth
   const ICONS = {
-    phone:  ["#2f6fdf", '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'],
-    video:  ["#c2410c", '<rect x="3" y="7" width="13" height="11" rx="2"/><path d="m16 11 5-3v9l-5-3"/>'],
-    media:  ["#9333ea", '<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>'],
-    router: ["#0e7490", '<path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1.2"/><path d="M2 9a14.5 14.5 0 0 1 20 0"/>'],
-    server: ["#475569", '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>'],
-    speaker:["#0f766e", '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'],
-    desk:   ["#57534e", '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>'],
-    home:   ["#15803d", '<path d="m3 11 9-7 9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>'],
-    music:  ["#be185d", '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'],
-    money:  ["#047857", '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>'],
-    mail:   ["#1d4ed8", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>'],
-    camera: ["#3f3f46", '<path d="M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>'],
-    game:   ["#6d28d9", '<rect x="2.5" y="7" width="19" height="11" rx="4.5"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>'],
-    design: ["#db2777", '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>'],
-    chart:  ["#0369a1", '<path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>'],
-    lock:   ["#b45309", '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/>'],
-    web:    ["#0284c7", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'],
-    doc:    ["#4338ca", '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/>'],
-    travel: ["#0891b2", '<path d="M10.5 21v-2l2-1.5V13l8 2.5V13l-8-5V4.5a1.5 1.5 0 0 0-3 0V8l-8 5v2.5l8-2.5v4.5l2 1.5v2z" transform="translate(1.5 0) scale(.92)"/>'],
-    bot:    ["#c2563a", '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.5 13h.01M14.5 13h.01M9.5 16h5M3 12.5v2M21 12.5v2"/>'],
-    tools:  ["#b91c1c", '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2z"/><path d="M7 3.5 10.5 7 8 9.5 4.5 6"/>'],
-    code:   ["#334155", '<path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5l-3 14"/>'],
-    alert:  ["#dc2626", '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2h.01"/>']
+    phone:  ["#4f8cff", "#2340c9", '<rect class="f" x="7" y="2" width="10" height="20" rx="2.5"/><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'],
+    video:  ["#ff8a3d", "#d1341b", '<rect class="f" x="3" y="7" width="13" height="11" rx="2.5"/><rect x="3" y="7" width="13" height="11" rx="2.5"/><path d="m16 11 5-3v9l-5-3"/>'],
+    media:  ["#c26bff", "#6a22d6", '<circle class="f" cx="12" cy="12" r="9"/><path class="s" d="m10 8.5 5 3.5-5 3.5z"/><circle cx="12" cy="12" r="9"/>'],
+    router: ["#2ad4d4", "#0a6f9e", '<path d="M2 9a14.5 14.5 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle class="s" cx="12" cy="19" r="1.6"/>'],
+    server: ["#8aa0bf", "#36435c", '<rect class="f" x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><circle class="s" cx="7" cy="7.5" r="1"/><circle class="s" cx="7" cy="16.5" r="1"/><path d="M11 7.5h6M11 16.5h6"/>'],
+    speaker:["#34e0b4", "#0a7a6a", '<path class="f" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'],
+    desk:   ["#c9a27a", "#6b4a2e", '<path class="f" d="M3 9h18v3H3z"/><path d="M3 9h18M5 9v11M19 9v11M3 12h18"/>'],
+    home:   ["#5be37d", "#13803f", '<path class="f" d="M5.5 9.5V20h13V9.5L12 4.5z"/><path d="m3 11 9-7 9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>'],
+    music:  ["#ff6fae", "#b0145f", '<path d="M9 18V5l11-2v13"/><circle class="s" cx="6.5" cy="18" r="2.5"/><circle class="s" cx="17.5" cy="16" r="2.5"/>'],
+    money:  ["#3ee08f", "#05774b", '<rect class="f" x="2.5" y="6" width="19" height="12" rx="2.5"/><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/>'],
+    mail:   ["#5aa8ff", "#1f3fd1", '<rect class="f" x="3" y="5" width="18" height="14" rx="2.5"/><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>'],
+    camera: ["#7d8597", "#2a2f3a", '<path class="f" d="M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/><circle class="s" cx="12" cy="13.5" r="1.2"/>'],
+    game:   ["#a78bff", "#4b1fc4", '<rect class="f" x="2.5" y="7" width="19" height="11" rx="5"/><rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle class="s" cx="15.5" cy="11.5" r="1"/><circle class="s" cx="18" cy="13.8" r="1"/>'],
+    design: ["#ff7ac6", "#a3127a", '<path class="f" d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle class="s" cx="7.5" cy="11" r="1.2"/><circle class="s" cx="10.5" cy="7.5" r="1.2"/><circle class="s" cx="15" cy="7.5" r="1.2"/>'],
+    chart:  ["#4cc3ff", "#0b5fa8", '<path d="M4 20h16"/><rect class="s" x="5.5" y="12" width="3" height="5" rx="1"/><rect class="s" x="10.5" y="6" width="3" height="11" rx="1"/><rect class="s" x="15.5" y="9" width="3" height="8" rx="1"/>'],
+    lock:   ["#ffc24a", "#c26a06", '<rect class="f" x="5" y="10.5" width="14" height="10" rx="2.5"/><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/>'],
+    web:    ["#4fd1ff", "#0b6fc2", '<circle class="f" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'],
+    doc:    ["#8f8cff", "#3a2fc2", '<path class="f" d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/>'],
+    travel: ["#3fe0e8", "#0a7f9e", '<path class="s" d="M10.5 21v-2l2-1.5V13l8 2.5V13l-8-5V4.5a1.5 1.5 0 0 0-3 0V8l-8 5v2.5l8-2.5v4.5l2 1.5v2z" transform="translate(1.5 0) scale(.92)"/>'],
+    bot:    ["#ff9b6b", "#c2402a", '<rect class="f" x="5" y="8" width="14" height="11" rx="3.5"/><rect x="5" y="8" width="14" height="11" rx="3.5"/><path d="M12 4v4M9.5 16h5M3 12.5v2M21 12.5v2"/><circle class="s" cx="9.5" cy="12.8" r="1.2"/><circle class="s" cx="14.5" cy="12.8" r="1.2"/><circle class="s" cx="12" cy="3.6" r="1"/>'],
+    tools:  ["#ff7b6b", "#b8181e", '<path class="f" d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2z"/><path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2z"/>'],
+    code:   ["#7f8ea8", "#1f2a3d", '<path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5"/><path class="s2" d="M13.5 5l-3 14"/>'],
+    alert:  ["#ff6b5b", "#c4101a", '<path class="f" d="M12 3.5 2.5 20h19z"/><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5"/><circle class="s" cx="12" cy="17.2" r="1.1"/>']
   };
   // what the chat or program is about -> icon (first match wins)
   const TOPIC_ICONS = [
@@ -157,10 +158,11 @@
     const sent = icon && icon !== "claude" ? (ICONS[icon] ? icon : EMOJI_ICON[icon]) : null;
     const f = sent ? { k: sent } : pinnedFace(String(key || "?"), hint);
     if (f.k && ICONS[f.k]) {
-      const [c, svg] = ICONS[f.k];
-      return `<div class="${cls} pro" style="background:linear-gradient(145deg,${c},color-mix(in srgb,${c} 70%,#000))"><svg class="pi" viewBox="0 0 24 24">${svg}</svg>${badge}</div>`;
+      const [c1, c2, svg] = ICONS[f.k];
+      return `<div class="${cls} pro" style="--c1:${c1};--c2:${c2}"><svg class="pi" viewBox="0 0 24 24">${svg}</svg>${badge}</div>`;
     }
-    return `<div class="${cls} pro" style="background:linear-gradient(145deg,${f.c || "#475569"},color-mix(in srgb,${f.c || "#475569"} 70%,#000))"><b class="mono">${esc(f.t || "?")}</b>${badge}</div>`;
+    const c = f.c || "#475569";
+    return `<div class="${cls} pro" style="--c1:color-mix(in srgb,${c} 70%,#fff);--c2:color-mix(in srgb,${c} 75%,#000)"><b class="mono">${esc(f.t || "?")}</b>${badge}</div>`;
   }
 
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
