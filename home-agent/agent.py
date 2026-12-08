@@ -544,7 +544,7 @@ def build_mosaic(group):
     return None
 
 RANGE_SCRIPT = "/data/cam_range.sh"   # `cam_range.sh <camera> <start epoch> <end epoch> <out.mp4>`: that camera's recording for that time
-RANGE_DONE = "/data/cam_range.done"
+RANGE_DONE = "/data/cam_range2.done"   # (2: again after All-day recording was turned on)
 
 def range_setup():
     """Once: so every tile of a split screen shows its camera for the whole event (no black tile while another camera
@@ -620,7 +620,7 @@ def _plan(batch):
 
 PREROLL_DONE = "/data/clips_preroll.done"
 CLIP_PRE, CLIP_POST = 30, 30   # seconds of recording kept before and after the event (the owner asked for 30 and 30)
-CLIP_WINDOW = f"pre={CLIP_PRE} post={CLIP_POST}"
+CLIP_WINDOW = f"pre={CLIP_PRE} post={CLIP_POST} allday"   # «allday»: redone once the owner set All-day recording
 
 def _window_set():
     try: return CLIP_WINDOW in open(PREROLL_DONE).read()
@@ -630,7 +630,10 @@ def preroll_setup():
     result, sid = run_claude(
         f"مهمة طلبها صاحب البيت: كل كليب كاميرا يبدأ قبل الحركة بـ {CLIP_PRE} ثانية ويكمّل بعدها بـ {CLIP_POST} ثانية، "
         "عشان يشوف المشهد قبل الحدث وبعده، وعشان الكليب التاني في الشاشة المقسومة مايفضلش أسود لحد ما وقته ييجي. "
-        f"اقرا {CAM_NOTES} و{FACE_SCRIPT} (يمكن اتعدّل قبل كده لـ 10 ثواني قبل الحدث: غيّره للمدة الجديدة). "
+        "صاحب البيت غيّر التسجيل في Surveillance Camera من Events only لـ All-day، فبقى فيه تسجيل قبل الحدث وبعده. "
+        "أول حاجة: اتأكد إن أحداث الوش والشخص (face/person detection) لسه بتتسجّل وبتطلع زي الأول مع التسجيل الطول اليوم "
+        f"(من نفس المكان اللي {FACE_SCRIPT} بيقرا منه)، ولو مكانها أو شكلها اتغيّر عدّل السكربت عليه، ولو الكشف نفسه اتقفل قول فين يتفعّل. "
+        f"اقرا {CAM_NOTES} و{FACE_SCRIPT} (يمكن اتعدّل قبل كده لمدة تانية، زي 15 ثانية بعد: خليها {CLIP_PRE} قبل و{CLIP_POST} بعد بالظبط). "
         f"عدّل {FACE_SCRIPT} بحيث الكليب اللي بينسخه يبدأ قبل الحدث بـ {CLIP_PRE} ثانية ويخلص بعد آخر الحدث بـ {CLIP_POST} ثانية "
         f"(لو الحدث لسه شغال أو الـ {CLIP_POST} ثانية اللي بعده لسه ماتسجلتش، استنى في الخلفية لحد ما يتسجلوا وبعدين اطبع الاسم) "
         "(من التسجيل المستمر أو من الكليب اللي قبله لو الكاميرا بتسجّل على طول؛ ffmpeg موجود في الحاوية لو محتاج تقص أو تلزق)، "
