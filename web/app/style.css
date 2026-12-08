@@ -111,6 +111,12 @@ input{font-family:inherit}
 .callfab{position:relative;z-index:2;align-self:center;margin-top:18px;width:72px;height:72px;border-radius:50%;background:var(--green);display:grid;place-items:center;box-shadow:0 8px 24px rgba(31,191,98,.35)}
 .callfab svg{width:32px;height:32px;fill:#fff}
 .callfab:active{transform:scale(.94)}
+.hero .fabs{position:relative;z-index:2;display:flex;justify-content:center;gap:34px;margin-top:18px}
+.hero .fabs .callfab{margin-top:0}
+.msgfab{background:#3e91ff;box-shadow:0 8px 24px rgba(62,145,255,.35)}
+.msgsheet textarea{width:100%;box-sizing:border-box;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.12);
+  border-radius:14px;padding:12px 14px;font:inherit;font-size:16px;line-height:1.5;resize:none;margin:6px 0 12px;unicode-bidi:plaintext}
+.msgsheet #mssend{background:#3e91ff;color:#fff;font-weight:700;text-align:center}
 .hero .cap2{position:relative;z-index:2;text-align:center;font-size:13px;color:rgba(255,255,255,.85);margin-top:8px}
 .sec{font-size:14px;color:var(--accent);font-weight:600;margin:20px 20px 8px}
 .row{display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 20px;width:100%;text-align:right;font-size:17px;position:relative}

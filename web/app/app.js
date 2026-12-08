@@ -421,8 +421,10 @@
       <div class="oneui-head"><h1>Claude Call</h1><div class="st" id="st"></div></div>
       <div class="hero">${meshHTML}
         <div class="hero-in">${sparkAv}<div><h2>كلّم Claude</h2><small>قول أمر يتعمل في البيت: الراوتر، الـ NAS، الماك، السماعة…</small></div></div>
-        <button class="callfab" id="dial">${I.phone}</button>
-        <div class="cap2">اتصل</div>
+        <div class="fabs">
+          <div><button class="callfab" id="dial">${I.phone}</button><div class="cap2">اتصل</div></div>
+          <div><button class="callfab msgfab" id="msgdial">${I.msg}</button><div class="cap2">رسالة</div></div>
+        </div>
       </div>
       <div id="updbanner"></div>
       ${airRow()}
@@ -456,7 +458,7 @@
     const ok = /^approve/.test(h.decision || ""), no = h.decision === "deny" || h.answer === "__declined__" || h.missed;
     const color = h.blocked ? "#8e8e93" : h.missed ? "#f2443a" : ok ? "var(--green)" : no ? "#f2443a" : "#3e91ff";
     const ans = h.blocked === "airplane" ? "اتمنعت: وضع الطيارة ✈️" : h.blocked ? "اتمنعت: إنت قافل المتصل ده أو النوع ده" : h.missed ? "فائتة" : h.answer === "__declined__" ? "رفضت المكالمة" : h.answer === "__elsewhere__" ? "اتقرر من الكمبيوتر" : esc(h.answer);
-    const who = h.topic === "dial" ? "إنت اتصلت بالبيت" : (h.caller || (h.project ? "Claude Code · " + h.project : h.title || "Claude"));
+    const who = h.topic === "dial" ? (h.via === "text" ? "إنت بعت رسالة للبيت" : "إنت اتصلت بالبيت") : (h.caller || (h.project ? "Claude Code · " + h.project : h.title || "Claude"));
     const isClaude = h.app === "claude" || /^Claude|^claude:/.test(who + recSource(h));
     const av = h.topic === "dial" ? `<div class="ic" style="background:var(--green)">${I.home}</div>`
       : avatarHTML(isClaude ? recSource(h) + "|" + (h.title || "") : recSource(h) || who, h.icon, "ic av-s", isClaude, (h.title || "") + " " + who);
@@ -468,6 +470,32 @@
         <div class="a"><span class="dot2" style="background:${color}"></span><b>${ans}</b></div></div>
       <div class="tm">${timeAgo(h.ts)}</div></div>`;
   }
+  // a written request to the house instead of a call: same signed command, same log as «أوامري»
+  function msgSheet() {
+    const sheet = document.createElement("div");
+    sheet.innerHTML = `<div class="sheet-bg show" id="msbg"></div><div class="sheet show msgsheet"><div>
+      <h3>رسالة للبيت</h3>
+      <textarea id="mstext" rows="4" dir="auto" placeholder="اكتب طلبك… (مثلاً: شغّل آخر حدث من الكاميرات على التلفزيون)"></textarea>
+      <button class="opt" id="mssend">ابعت</button></div></div>`;
+    document.body.appendChild(sheet);
+    const close = () => sheet.remove();
+    const ta = sheet.querySelector("#mstext");
+    ta.value = sessionStorage.getItem("msgDraft") || "";
+    ta.oninput = () => sessionStorage.setItem("msgDraft", ta.value);
+    setTimeout(() => ta.focus(), 50);
+    sheet.querySelector("#msbg").onclick = close;
+    sheet.querySelector("#mssend").onclick = () => {
+      const text = ta.value.trim();
+      if (!text) { ta.focus(); return; }
+      const id = "msg-" + Date.now();
+      History.add({ ts: Date.now(), id, topic: "dial", title: "البيت", question: "رسالة مكتوبة", answer: text, decision: "instructions", via: "text" });
+      Home.command(text).then(() => toast("✓ الرسالة وصلت للبيت")).catch((e) => toast("هتتبعت أول ما النت يرجع: " + e.message));
+      sessionStorage.removeItem("msgDraft");
+      native.vibrate(30);
+      close(); renderHome();
+    };
+  }
+
   function recSheet(h) {   // from the log: stop this caller, or just this kind of call from it
     const id = recSource(h); if (!id || h.topic === "dial") return;
     const name = h.caller || (h.project ? "Claude Code · " + h.project : h.title || id), t = recTopic(h);
@@ -916,6 +944,7 @@
       } catch (e) { out.className = "warn"; out.textContent = "مفيش اتصال بالسيرفر: " + (e.message || e); }
     });
     on("dial", "onclick", () => { location.hash = "call-dial"; });
+    on("msgdial", "onclick", msgSheet);
     on("recf", "onclick", (e) => { const b = e.target.closest("[data-f]"); if (b) { recFilter = b.dataset.f; renderHome(); } });
     on("recs", "onclick", (e) => { const r = e.target.closest(".rec"); if (r && r.dataset.i !== "") recSheet(recShown[+r.dataset.i]); });
     checkApk(s);
