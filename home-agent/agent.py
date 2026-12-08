@@ -497,14 +497,18 @@ def clip_round():
             cam_log(f"TV won't come on: dropped {n} clip(s)")
             tv_unreachable(r); return
         time.sleep(2)
-    shown = 0
-    while plan:
+    shown, stop = 0, False
+    while plan and not stop:
         for names, count in plan:
             for one in names:
-                if not _play_one(one, bpkg): cam_log("someone is using the TV: leaving it"); return
+                if _play_one(one, bpkg): continue
+                # the focus left the player: a person, or just some app's home screen when the TV was off
+                if was_on or _watching(): cam_log("someone is using the TV: leaving it"); return
+                # nobody is watching: go on with the next clip
+            if stop: break
             shown += count
         plan = []
-        if shown >= MAX_CLIPS:
+        if stop or shown >= MAX_CLIPS:
             with clip_lock: clip_q.clear()
             break
         time.sleep(4)   # more clips came while these played
@@ -512,12 +516,18 @@ def clip_round():
             more = clip_q[:max(0, MAX_CLIPS - shown)]; clip_q.clear()
         if more: plan = _plan(more)
     now = tv("focus").split("/")[0]
-    if now and now != bpkg and "launcher" not in now.lower() and not now.startswith("org.videolan"): return
+    if was_on and now and now != bpkg and "launcher" not in now.lower() and not now.startswith("org.videolan"): return
+    if not was_on and _watching(): cam_log("someone started watching: TV stays on"); return
     if not was_on: cam_log(f"TV off after {shown} face clip(s): " + tv("off")); return
     if now == bpkg:
         if playing: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log("after the face clips: film resumed")
         return
     cam_log("after the face clips: " + tv("back-to", before, *(["play"] if playing else [])))
+
+def _watching():
+    """Something other than the clip player is playing on the TV right now (a person put something on)."""
+    p = tv("playing")
+    return bool(p) and not p.startswith("org.videolan")
 
 tv_told = [0]
 def tv_unreachable(why):
