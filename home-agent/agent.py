@@ -362,6 +362,7 @@ def tv(*args, t=40):
     except Exception: return ""
 
 clip_q, clip_lock = [], threading.Lock()   # face clips waiting for the TV (several cameras can fire together)
+CLIP_VOL = os.environ.get("FACE_CLIP_VOLUME", "10")   # the TV volume while camera clips play (the owner asked for 10)
 MAX_CLIPS = int(os.environ.get("FACE_MAX_CLIPS", "6"))   # per round: a crowd at the door doesn't take the TV for long
 
 def _play_one(name, bpkg):
@@ -394,6 +395,12 @@ def _probe(fp):
                                       capture_output=True, text=True, timeout=20).stdout or "{}").get("format", {})
     except Exception: j = {}
     return j
+
+def _has_audio(fp):
+    try:
+        return "audio" in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type",
+                                          "-of", "csv=p=0", fp], capture_output=True, text=True, timeout=20).stdout
+    except Exception: return False
 
 def clip_meta(name):
     """(start, end, camera) of a clip in wall-clock seconds: its .json from the face script, else the file's own time."""
@@ -445,9 +452,17 @@ def build_mosaic(group):
     pos = "x=w*3/4-tw/2:y=h*3/4-th/2" if n == 3 else "x=(w-tw)/2:y=h-th-18"   # (no nested quotes in f-strings: the NAS has Python < 3.12)
     parts.append(f"[m]drawtext=fontfile={font}:text='{clock}':{pos}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8[out]")
     out = "mix-" + uuid.uuid4().hex[:10] + ".mp4"
-    # a silent sound track: without any audio the TV doesn't report the player as playing, and the round moves on after seconds
+    # the sound of every clip at its own time, over a silent base (without any audio the TV doesn't report the player
+    # as playing, and the round moves on after seconds)
     args += ["-f", "lavfi", "-t", f"{t1 - t0:.2f}", "-i", "anullsrc=r=44100:cl=stereo"]
-    args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-map", f"{n}:a", "-c:a", "aac", "-b:a", "32k", "-c:v", "libx264", "-preset", "ultrafast",
+    aud = [f"[{n}:a]anull[a{n}]"]
+    for i, (name, s, e, cam) in enumerate(group):
+        if not _has_audio(os.path.join(CLIPS, name)): continue
+        ms = int((s - t0) * 1000)
+        aud.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}[a{i}]")
+    labels = "".join(x[x.rindex("["):] for x in aud)
+    parts += aud + [f"{labels}amix=inputs={len(aud)}:duration=first:normalize=0[aout]"]
+    args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "64k", "-c:v", "libx264", "-preset", "ultrafast",
              "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]
     try:
         r = subprocess.run(args, capture_output=True, text=True, timeout=600)
@@ -479,6 +494,24 @@ def _plan(batch):
         out.append(([mix] if mix else [g[0] for g in group], len(group)))
     return out
 
+PREROLL_DONE = "/data/clips_preroll.done"
+
+def preroll_setup():
+    result, sid = run_claude(
+        "مهمة طلبها صاحب البيت بعد ما جرّب الشاشة المقسومة: كل كليب كاميرا يبدأ قبل الحركة بـ 10 ثواني كمان، "
+        "عشان يشوف المشهد قبل الحدث، وعشان الكليب التاني في الشاشة المقسومة مايفضلش أسود لحد ما وقته ييجي. "
+        f"اقرا {CAM_NOTES} و{FACE_SCRIPT}. عدّل {FACE_SCRIPT} بحيث الكليب اللي بينسخه يبدأ قبل الحدث بـ 10 ثواني "
+        "(من التسجيل المستمر أو من الكليب اللي قبله لو الكاميرا بتسجّل على طول؛ ffmpeg موجود في الحاوية لو محتاج تقص أو تلزق)، "
+        "و«start» في ملف الـ json يبقى وقت أول فريم في الكليب الجديد. السكربت يفضل يخلص في أقل من 8 ثواني (لو القص تقيل اعمله في الخلفية "
+        "وماتطبعش الاسم غير لما الملف يجهز). لو التسجيل مافيهوش اللحظات دي خالص، قول كده. "
+        "بعدين أعد التجربة: هات نفس الكليبين المتداخلين اللي جرّبناهم النهارده (أو كليبين متداخلين تانيين من النهارده) بالطريقة الجديدة، "
+        f"وشغّلهم بـ `python3 /app/face_test.py <كليب1> <كليب2>` (التلفزيون بيتحط على صوت {CLIP_VOL} وقت الكليبات ويرجع لصوته بعدها). "
+        f"ضيف اللي عملته في {CAM_NOTES}. في الآخر قول في جملتين: الكليبات بقت تبدأ قبل الحدث ولا لأ، والتجربة اشتغلت ولا لأ.",
+        mode="command")
+    open(PREROLL_DONE, "w").write(time.strftime("%F %T"))
+    cam_log("preroll setup: " + result[:300])
+    report(result, sid, "الكاميرات")
+
 def clip_round():
     """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off."""
     time.sleep(4)   # a clip from another camera may still be on its way
@@ -497,13 +530,17 @@ def clip_round():
             cam_log(f"TV won't come on: dropped {n} clip(s)")
             tv_unreachable(r); return
         time.sleep(2)
+    m = re.search(r"(\d+)", tv("vol")); vol0 = m.group(1) if m else ""
+    tv("vol", CLIP_VOL)   # loud enough to hear what happened; back to his volume after
+    def vol_back():
+        if vol0 and vol0 != CLIP_VOL: tv("vol", vol0)
     shown, stop = 0, False
     while plan and not stop:
         for names, count in plan:
             for one in names:
                 if _play_one(one, bpkg): continue
                 # the focus left the player: a person, or just some app's home screen when the TV was off
-                if was_on or _watching(): cam_log("someone is using the TV: leaving it"); return
+                if was_on or _watching(): vol_back(); cam_log("someone is using the TV: leaving it"); return
                 # nobody is watching: go on with the next clip
             if stop: break
             shown += count
@@ -515,6 +552,7 @@ def clip_round():
         with clip_lock:
             more = clip_q[:max(0, MAX_CLIPS - shown)]; clip_q.clear()
         if more: plan = _plan(more)
+    vol_back()
     now = tv("focus").split("/")[0]
     if was_on and now and now != bpkg and "launcher" not in now.lower() and not now.startswith("org.videolan"): return
     if not was_on and _watching(): cam_log("someone started watching: TV stays on"); return
@@ -577,6 +615,8 @@ def watch_faces():
                 person_setup()
             elif os.path.exists(FACE_SCRIPT) and not os.path.exists(MOSAIC_DONE):
                 meta_setup()
+            elif os.path.exists(FACE_SCRIPT) and not os.path.exists(PREROLL_DONE):
+                preroll_setup()
             if os.path.exists(FACE_SCRIPT) and os.path.exists(FACE_ON_FILE):
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
