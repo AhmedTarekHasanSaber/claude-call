@@ -1489,7 +1489,7 @@
         });
     }
     function prepareLive(key) {   // open Gemini while it rings, so it talks the moment you answer
-      try { const l = makeLive(key, false); pre = { live: l, ready: l.connect() }; } catch (e) { pre = null; }
+      try { const l = makeLive(key, false); pre = { live: l, ready: l.connect().then((ok) => { if (ok && state === "ringing") l.prime(); return ok; }) }; } catch (e) { pre = null; }
     }
     async function startLive(key, resume) {
       try {

@@ -47,10 +47,17 @@
       return false;
     }
     /** Starts mic + speaker on an open session and lets the model speak first. */
+    /** While it still rings: ask for the hello now and hold what comes back, so it plays the moment he answers. */
+    prime() {
+      if (this.closed || !this.ws || this.ws.readyState !== 1 || this.primed) return;
+      this.held = []; this.primed = true;
+      this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
+    }
     async begin() {
       await this._audio();
       if (this.closed || !this.ws || this.ws.readyState !== 1) return false;
       this.o.onReady && this.o.onReady(this.model);
+      if (this.primed) { const h = this.held || []; this.held = null; h.forEach((m) => this._handle(m)); return true; }
       this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
       return true;
     }
@@ -131,6 +138,7 @@
     }
 
     _handle(m) {
+      if (this.held) { this.held.push(m); return; }   // primed hello: keep it until he answers
       if (m.goAway) this.o.onGoAway && this.o.onGoAway(m.goAway);
       const sc = m.serverContent;
       if (sc) {
