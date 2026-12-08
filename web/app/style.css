@@ -261,7 +261,7 @@ small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
   background:radial-gradient(130% 85% at 0% 0%,rgba(255,255,255,.3) 0 46%,rgba(255,255,255,0) 47%),
     linear-gradient(315deg,rgba(255,255,255,.22),rgba(255,255,255,0) 18%)}
 .pro svg.pi,.pro .mono{position:relative;z-index:1}
-.pro svg.pi{width:44%;height:44%;stroke-width:2;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
+.pro svg.pi{width:46%;height:46%;stroke-width:2;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
 .pro .badge{z-index:2}
 .pro svg.pi .f{fill:rgba(255,255,255,.22);stroke:none}
 .pro svg.pi .s{fill:#fff;stroke:none}
