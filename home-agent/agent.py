@@ -239,9 +239,10 @@ def _up(ip):
 def watch_net():
     """Every 30 s: is the router (gateway) and each camera reachable? A drop of a minute or more goes to /data/net.log
     (from, to, what was down). After a drop, Claude reads the router's uptime and logs to tell a reboot from a Wi-Fi drop,
-    keeps the story in /data/net.md and calls with the likely cause and a fix (at most once every 6 h)."""
+    keeps the story in /data/net.md and calls with the likely cause and a fix (once every 6 h at most; the same thing again only after 3 days)."""
     time.sleep(120)
-    down_since, what, last_diag = None, set(), 0
+    down_since, what = None, set()
+    DIAG = "/data/net_diag.json"   # the last call about it survives restarts (each update restarts the agent)
     while True:
         try:
             gw = re.search(r"default via (\S+)", subprocess.run(["ip", "route"], capture_output=True, text=True).stdout)
@@ -262,8 +263,11 @@ def watch_net():
                     line = f"{time.strftime('%F %H:%M', time.localtime(down_since))} → {time.strftime('%H:%M')} ({int(secs // 60)} دقيقة): وقع {', '.join(sorted(what))}"
                     with open(NET_LOG, "a", encoding="utf-8") as f: f.write(line + "\n")
                     print("net:", line, flush=True)
-                    if now - last_diag > 6 * 3600:
-                        last_diag = now
+                    try: last = json.load(open(DIAG, encoding="utf-8"))
+                    except (OSError, ValueError): last = {}
+                    same = set(last.get("what") or []) >= what   # the same thing (e.g. a weak camera) he already heard about
+                    if now - last.get("t", 0) > (3 * 86400 if same else 6 * 3600):
+                        with open(DIAG, "w", encoding="utf-8") as f: json.dump({"t": now, "what": sorted(what)}, f, ensure_ascii=False)
                         threading.Thread(target=handle, args=(
                             f"الشبكة في البيت وقعت: {line}. ده بيتكرر (السجل كله في /data/net.log). "
                             "عايزين نعرف السبب: ادخل على الراوتر (الطريقة في devices.md أو notes.md) وشوف الـ uptime بتاعه وسجلاته: "
