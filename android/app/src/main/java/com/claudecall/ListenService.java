@@ -82,8 +82,10 @@ public class ListenService extends Service {
     static boolean phoneBusy(Context c) {
         try {
             int m = c.getSystemService(android.media.AudioManager.class).getMode();
-            return m == android.media.AudioManager.MODE_IN_CALL || m == android.media.AudioManager.MODE_IN_COMMUNICATION
-                    || (Build.VERSION.SDK_INT >= 30 && m == android.media.AudioManager.MODE_CALL_SCREENING);
+            if (m == android.media.AudioManager.MODE_IN_CALL || (Build.VERSION.SDK_INT >= 30 && m == android.media.AudioManager.MODE_CALL_SCREENING)) return true;
+            // "communication" mode is also what our own calls set: it only means busy if someone else is using the mic (Teams, WhatsApp…)
+            if (m != android.media.AudioManager.MODE_IN_COMMUNICATION || callActive) return false;
+            return !c.getSystemService(android.media.AudioManager.class).getActiveRecordingConfigurations().isEmpty();
         } catch (Exception e) { return false; }
     }
 

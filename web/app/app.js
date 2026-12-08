@@ -382,6 +382,8 @@
   // HOME (tabs: home / recents / settings)
   // =====================================================================
   let homeTimer, tab = sessionStorage.getItem("tab") || "home";
+  // the call put the phone in "communication" audio mode; put it back, or the phone (and APK 31) thinks you're on a call from then on
+  function endCallNow(remove) { try { native.setSpeaker(false); } catch (e) {} native.endCall(remove); }
   function renderHome() {
     clearInterval(homeTimer);
     const s = JSON.parse(native.getState());
@@ -1000,7 +1002,7 @@
   function renderCall(autoAnswer, dialQ, busy) {
     clearInterval(homeTimer);
     const raw = dialQ ? null : native.getQuestion();
-    if (!dialQ && !raw) { native.endCall(false); return; }
+    if (!dialQ && !raw) { endCallNow(false); return; }
     const q = dialQ || JSON.parse(raw);
     const isDial = !!dialQ;
     const title = q.caller ? (q.title || "Claude") : (q.title || "Claude").replace(/\s*\(.*\)\s*/, "");
@@ -1023,7 +1025,7 @@
       native.sendAnswer(q.id, "أيوه", "approve", "remembered");
       History.add({ ts: Date.now(), id: q.id, question: q.question, source: q.source, title: q.title, icon: q.icon, caller: q.caller || q.title,
         topic: q.topic || "decision", app: q.app, answer: "اتوافق لوحده (قلت متسألنيش تاني)", decision: "approve" });
-      native.endCall(true); return;
+      endCallNow(true); return;
     }
     let state = "ringing", answered = false, live = null, muted = false, speaker = true, captionsOn = true;
     let liveStart = 0, spokeAfter = false, t0 = 0, timerH, ringH, maxH, endH, finalAnswer = null, finalDecision = "";
@@ -1094,7 +1096,7 @@
       state = "ended"; clearTimeout(ringH);
       if (pre) { pre.live.stop(); pre = null; }
       if (window.Native && window.Native.later) { toast("هيرنّ تاني لما تخلص مكالمتك"); setTimeout(() => window.Native.later(), 500); }
-      else native.endCall(false);
+      else endCallNow(false);
     }
 
     // One UI-style: drag the circle sideways (a tap also works)
@@ -1311,7 +1313,7 @@
       if (isDial && window.Native && window.Native.setDialing && !after) window.Native.setDialing(false);   // a call left waiting rings now
       if (after) setTimeout(after, 500);
       else if (isDial) setTimeout(() => { native.setSpeaker(false); location.hash = "home"; if (window.Native && window.Native.leaveApp) window.Native.leaveApp(); }, 700);   // like a real call: back to the phone's screen
-      else setTimeout(() => native.endCall(remove), 700);
+      else setTimeout(() => endCallNow(remove), 700);
     }
 
     function submit(answer, decision, via) {

@@ -100,6 +100,11 @@ public class CallActivity extends WebActivity {
         if (current == this) current = null;
         cancelOngoing(getApplicationContext());
         if (!newer) ListenService.cancelRing(getApplicationContext());   // the call screen is gone: no ring, no buzz left behind
+        if (!newer) try {   // leave the phone's audio as we found it, or it looks like a call is still going on
+            android.media.AudioManager am = getSystemService(android.media.AudioManager.class);
+            if (android.os.Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice();
+            am.setMode(android.media.AudioManager.MODE_NORMAL);
+        } catch (Exception ignored) { }
         super.onDestroy();
     }
 }
