@@ -610,7 +610,8 @@
         ${tags || `<div class="empty">مفيش تاجات</div>`}
         <div class="sec">📷 الكاميرات</div>
         <div class="dhead"><span>وش أو شخص → الكليب على التلفزيون</span>${sw('id="dcam"', d.cams_tv)}</div>
-        ${d.cams.map((c) => `<div class="dhead"><span>${esc(c.name)}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>`).join("")}
+        ${d.cams.map((c, i) => `<div class="dhead"><span>${esc(c.name)}${c.label ? ` · <b>${esc(c.label)}</b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
+          <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>`).join("")}
         <div class="sec">📺 التلفزيون</div>
         <div class="dhead"><span>دلوقتي: ${esc(/on/.test(d.tv) && !/off|not/.test(d.tv) ? "شغال" : /asleep|off/.test(d.tv) ? "مقفول" : d.tv)}</span></div>
         <div class="pills"><button class="opt small" data-act="tv_on">شغّله</button><button class="opt small" data-act="tv_off">اقفله</button></div>
@@ -634,6 +635,10 @@
       sheet.querySelectorAll("[data-sayas]").forEach((inp) => inp.onchange = () => {
         const t = d.tags[+inp.dataset.sayas]; t.say_as = inp.value.trim();
         save({ tags: [{ name: t.name, say_as: t.say_as }] }, "✓ ياسمينا هتقول «" + (t.say_as || t.name) + "»");
+      });
+      sheet.querySelectorAll("[data-camlabel]").forEach((inp) => inp.onchange = () => {
+        const c = d.cams[+inp.dataset.camlabel]; c.label = inp.value.trim(); draw();
+        save({ cams: [{ name: c.name, label: c.label }] }, c.label ? `✓ ${c.name} اسمها «${c.label}»` : "✓ اتشال الاسم");
       });
       sheet.querySelectorAll("[data-try]").forEach((a) => a.onclick = (e) => {
         e.preventDefault(); run({ op: "act", what: "tag_test", name: d.tags[+a.dataset.try].name }, null, "ياسمينا بتقول…");

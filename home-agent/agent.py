@@ -568,6 +568,19 @@ def range_setup():
     cam_log("range setup: " + result[:300])
     report(result, sid, "الكاميرات")
 
+LABELS_DONE = "/data/cam_labels.done"
+
+def labels_setup():
+    """Once: a short Arabic name for each camera from what it shows (the owner sees «Cam2 · البوابة» in the app)."""
+    result, sid = run_claude(
+        f"صاحب البيت عايز يشوف جنب رقم كل كاميرا اسمها في التطبيق (زي «Cam2 · البوابة»). اقرا {CAM_NOTES} و{CAM_FILE}، "
+        "ولو مش معروف كل كاميرا بتصوّر إيه، خد فريم من كليب حديث لكل واحدة (ffmpeg) وبص عليه. "
+        f"ضيف لكل كاميرا في {CAM_FILE} حقل \"label\": اسم قصير بالعربي المصري (كلمة أو اتنين، زي «البوابة» أو «العربية» أو «الجنينة») "
+        "من غير ما تغيّر أي حاجة تانية في الملف، واتأكد إنه لسه JSON سليم. اكتب الأسماء في " + CAM_NOTES + ". "
+        "في الآخر قول في جملة: كل كاميرا اسمها إيه.", mode="command")
+    open(LABELS_DONE, "w").write(time.strftime("%F %T"))
+    cam_log("camera labels: " + result[:300])
+
 def full_span(name, cam, t0, t1):
     """The camera's own recording for t0..t1 (so its tile is never black), as (name, start, end), or None."""
     if not (cam and os.path.exists(RANGE_SCRIPT)): return None
@@ -760,6 +773,8 @@ def watch_faces():
                 meta_setup()
             elif os.path.exists(FACE_SCRIPT) and not _window_set():
                 preroll_setup()
+            elif os.path.exists(CAM_FILE) and not os.path.exists(LABELS_DONE):
+                labels_setup()
             elif os.path.exists(FACE_SCRIPT) and not os.path.exists(RANGE_DONE):
                 range_setup()
             elif os.path.exists(FACE_SCRIPT) and not os.path.exists(HOLISTIC_TEST):
@@ -1054,7 +1069,7 @@ def devices_state():
     except (OSError, ValueError): cams = []
     def cam(cm):
         n = cm.get("name") or cm.get("ip"); st = cam_state.get(n)
-        return {"name": n, "off": bool(cm.get("off")), "ok": None if not st else bool(st[0] and st[1] is not False), "net": None if not st else st[0]}
+        return {"name": n, "label": cm.get("label") or "", "off": bool(cm.get("off")), "ok": None if not st else bool(st[0] and st[1] is not False), "net": None if not st else st[0]}
     return {
         "speaker": c.get("speaker") is not False,
         "cats": [[k, label] for k, label, _, _ in TAG_CATS] + [["other", "حاجات تانية"]],
@@ -1081,6 +1096,14 @@ def devices(msg):
                     if (t["say_as"] or "").strip() and t["say_as"].strip() != n: sa[n] = t["say_as"].strip()
                     else: sa.pop(n, None)
             _tags_save(c)
+            if req.get("cams"):   # the owner's name for a camera («البوابة»), kept next to its number
+                with open(CAM_FILE, encoding="utf-8") as f: cj = json.load(f)
+                want = {x.get("name"): (x.get("label") or "").strip()[:40] for x in req["cams"]}
+                for cm in cj.get("cameras") or []:
+                    if cm.get("name") in want:
+                        if want[cm["name"]]: cm["label"] = want[cm["name"]]
+                        else: cm.pop("label", None)
+                with open(CAM_FILE, "w", encoding="utf-8") as f: json.dump(cj, f, ensure_ascii=False, indent=1)
             if "cams_tv" in req:
                 if req["cams_tv"]: open(FACE_ON_FILE, "w").close()
                 elif os.path.exists(FACE_ON_FILE): os.remove(FACE_ON_FILE)
