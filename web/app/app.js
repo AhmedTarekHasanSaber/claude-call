@@ -1114,12 +1114,12 @@
     function busyControls() {
       $("#call").classList.add("busy");
       controls.innerHTML = `<div class="busybox">
-          ${opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}
+          ${askHTML()}${opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}
           <div class="chips">${QUICK_MSGS.map((m, i) => `<button class="chip" data-m="${i}">${esc(m)}</button>`).join("")}</div>
           <div class="typerow"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>
           <div class="busyrow"><button class="later" id="later">بعدين</button>${canSnooze() ? `<button class="later" id="snz2">⏰ بعد ٥ دقايق</button>` : ""}<button class="talk" id="talk">${I.phone} ردّ بالصوت</button></div>
         </div>`;
-      controls.querySelectorAll(".opt").forEach((b) => b.onclick = () => submit(opts()[+b.dataset.i], (q.decisions || [])[+b.dataset.i] || null, "tap"));
+      controls.querySelectorAll(".opt").forEach((b) => b.onclick = () => submit(opts()[+b.dataset.i], optDec(+b.dataset.i), "tap"));
       controls.querySelectorAll(".chip").forEach((b) => b.onclick = () => submit(QUICK_MSGS[+b.dataset.m], null, "quick"));
       const go = () => { const v = $("#ti").value.trim(); if (v) submit(v, null, "text"); };
       $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
@@ -1198,10 +1198,19 @@
     function openSheet(html) { $("#sheetc").innerHTML = html; $("#sbg").classList.add("show"); $("#sheet").classList.add("show"); }
     function closeSheet() { $("#sbg").classList.remove("show"); $("#sheet").classList.remove("show"); }
     $("#sbg").onclick = closeSheet;
-    const opts = () => (q.options && q.options.length) ? q.options : isDial ? [] : ["أيوه", "لأ"];
+    // the question the buttons answer: the last sentence that asks something («…تحب أجرب تاني؟»), not the whole report
+    const askLine = () => {
+      const t = String(q.question || "").replace(/\s+/g, " ").trim();
+      const m = t.match(/([^.!؟?\n]*[؟?])[^؟?]*$/);
+      return m ? m[1].replace(/^[\s،,:-]+/, "").trim() : "";
+    };
+    // no options given: «أيوه / لأ» only when something is asked; a plain report just gets «تمام، وصلت»
+    const opts = () => (q.options && q.options.length) ? q.options : isDial ? [] : (isReport && !askLine()) ? ["تمام، وصلت"] : ["أيوه", "لأ"];
+    const optDec = (i) => (q.options && q.options.length) ? ((q.decisions || [])[i] || null) : (isReport && !askLine()) ? "approve" : (["approve", "deny"][i] || null);
+    const askHTML = () => { const a = askLine(); return a && !(q.options && q.options.length > 2) ? `<div class="askline" dir="auto">${esc(a)}</div>` : ""; };
     function showOptions() {
-      openSheet(`<h3>اختار ردّك</h3><p>${esc(q.question)}</p>` + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join(""));
-      $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], (q.decisions || [])[+b.dataset.i] || null, "tap"); });
+      openSheet(`<h3>اختار ردّك</h3><p>${esc(q.question)}</p>` + askHTML() + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join(""));
+      $("#sheetc").querySelectorAll(".opt").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], optDec(+b.dataset.i), "tap"); });
     }
     function showType() {
       openSheet(`<h3>اكتب ردّك</h3><p>${esc(q.question)}</p><div class="typerow"><input id="ti" placeholder="مثلاً: أيوه بس على فولدر test"><button class="send" id="ts">${I.send}</button></div>`);
@@ -1210,12 +1219,12 @@
       setTimeout(() => $("#ti").focus(), 320);
     }
     function showQuick() {
-      openSheet(`<h3>${esc(title)}</h3><p>${esc(q.question)}</p>` + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("") +
+      openSheet(`<h3>${esc(title)}</h3><p>${esc(q.question)}</p>` + askHTML() + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("") +
         `<div class="chips">${QUICK_MSGS.map((m, i) => `<button class="chip" data-m="${i}">${esc(m)}</button>`).join("")}</div>` +
         `<div class="typerow" style="margin-top:6px"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>` +
         (canSnooze() && state === "ringing" ? `<button class="opt" id="snz3">⏰ مشغول، رنّ تاني بعد ٥ دقايق</button>` : ""));
       if ($("#snz3")) $("#snz3").onclick = snooze;
-      $("#sheetc").querySelectorAll(".opt:not(#snz3)").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], (q.decisions || [])[+b.dataset.i] || null, "tap"); });
+      $("#sheetc").querySelectorAll(".opt:not(#snz3)").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], optDec(+b.dataset.i), "tap"); });
       $("#sheetc").querySelectorAll(".chip").forEach((b) => b.onclick = () => { closeSheet(); submit(QUICK_MSGS[+b.dataset.m], null, "quick"); });
       const go = () => { const v = $("#ti").value.trim(); if (v) { closeSheet(); submit(v, null, "text"); } };
       $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };

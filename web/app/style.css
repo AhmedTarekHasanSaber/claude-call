@@ -329,3 +329,4 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .devsheet .pills{display:flex;flex-wrap:nowrap;gap:8px;padding:0 4px;margin-bottom:4px}
 .devsheet .pills .opt.small{flex:1;width:auto;margin:4px 0}
 .devsheet>div>.opt.small{display:block;width:auto;margin:4px}
+.askline{font-weight:700;font-size:16px;margin:6px 4px 10px;line-height:1.5}
