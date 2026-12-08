@@ -1510,6 +1510,7 @@
           ok = await live.start();
         }
         if (ok) return true;
+        if (!live || state === "ended") return false;   // hung up while it was connecting: nothing to report
         const err = live.lastError || "";
         logGeminiError({ where: resume ? "reconnect" : "connect", reason: err, quota: !!live.quotaHit });
         if (live.quotaHit) { Usage.markExhausted(); toast("حد Gemini النهارده خلص"); }
