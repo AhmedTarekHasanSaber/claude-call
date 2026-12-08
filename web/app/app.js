@@ -1181,10 +1181,12 @@
         if (!live) return;
         live.setMuted(muted);
         lastVoice = Date.now();   // muting is not silence: don't hang up on him for it
-        // like a real call: he can still hear you. Tell Claude, so it carries on instead of waiting for a voice that can't come
-        live.say(muted
-          ? "(صاحب التليفون داس ميوت: سامعك بس صوته مش واصلك. كمّل كلامك عادي، ولو محتاج رد منه قوله يرد من الاختيارات اللي على الشاشة أو يشيل الميوت. ماتسكتش مستنيه.)"
-          : "(صاحب التليفون شال الميوت وبقى يقدر يتكلم تاني. استنى كلامه.)");
+        if (muted) clearTimeout(endH);
+        // like a real call: he can still hear you. Tell Claude, so it carries on instead of waiting for a voice that can't come.
+        // Told only once it has finished talking: a text sent mid-sentence interrupts it (its voice was cut off by the mute button)
+        live.sayWhenFree(muted
+          ? "(صاحب التليفون داس ميوت: سامعك بس صوته مش واصلك. ماتقفلش المكالمة وماتقولش سلام. لو كنت بتتكلم كمّل، ولو محتاج رد منه قوله يرد من الاختيارات اللي على الشاشة أو يشيل الميوت.)"
+          : "(صاحب التليفون شال الميوت وبقى يقدر يتكلم تاني. استنى كلامه.)", "mute");
       };
       $("#b-key").onclick = showType;
       $("#b-opt").onclick = showOptions;
@@ -1530,10 +1532,10 @@
             }
             // nobody talks for 45 s after it finished speaking: the call is over
             clearTimeout(idleH); const l2 = live;
-            idleH = setTimeout(() => { if (state !== "ended" && l2 === live && Date.now() - lastVoice > 40000) (answered || isReport) ? finish(true) : hangup(); }, (l2 ? l2.remainingMs : 0) + 45000);
+            idleH = setTimeout(() => { if (state !== "ended" && l2 === live && Date.now() - lastVoice > (muted ? 180000 : 40000)) (answered || isReport) ? finish(true) : hangup(); }, (l2 ? l2.remainingMs : 0) + (muted ? 185000 : 45000));   // muted = he listens: no quick hang-up
             // asked «حاجة تانية؟» and he's quiet: after 10 s say a short bye and hang up (it waited 25-45 s in silence before)
             if (isDial) { if (answered) { clearTimeout(endH); const l3 = live; endH = setTimeout(() => {
-              if (state === "ended") return;
+              if (state === "ended" || muted) return;   // muted: he can't answer «حاجة تانية؟», that's not a goodbye
               if (l3 && l3 === live && Date.now() - lastVoice > 9000) { l3.say("(مفيش رد منه. قول «تمام، سلام» بس.)"); endH = setTimeout(() => finish(true), 6000); }
               else endH = setTimeout(() => finish(true), 20000);
             }, 10000); } return; }

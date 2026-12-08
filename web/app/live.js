@@ -144,7 +144,8 @@
       if (sc) {
         if (sc.interrupted) this._flush();
         const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
-        for (const p of parts) if (p.inlineData && p.inlineData.data) this._play(p.inlineData.data);
+        for (const p of parts) if (p.inlineData && p.inlineData.data) { this.busy = true; this._play(p.inlineData.data); }
+        if (sc.turnComplete || sc.interrupted) this.busy = false;
         if (sc.inputTranscription && sc.inputTranscription.text) { this.heard = (this.heard || 0) + 1; this.o.onText("me", sc.inputTranscription.text); }
         if (sc.outputTranscription && sc.outputTranscription.text) this.o.onText("ai", sc.outputTranscription.text);
         if (sc.turnComplete) {
@@ -198,6 +199,18 @@
 
     setMuted(v) { this.muted = v; }
     /** Speak something specific by asking the model to say it (e.g. after a tapped answer). */
+    // the same note, but only once it has stopped talking (a text mid-answer interrupts it); a newer note of the same key replaces it
+    sayWhenFree(instruction, key) {
+      this.later = (this.later || []).filter((x) => x.key !== key || !key); this.later.push({ instruction, key });
+      clearTimeout(this.laterH);
+      const t0 = Date.now();
+      const go = () => {
+        if (this.closed) return;
+        if ((this.busy && Date.now() - t0 < 20000) || this.remainingMs > 150) { this.laterH = setTimeout(go, Math.max(300, this.remainingMs + 250)); return; }
+        const l = this.later || []; this.later = []; l.forEach((x) => this.say(x.instruction));
+      };
+      go();
+    }
     say(instruction) {
       // mid-call text goes as realtime input: a clientContent turn after the mic audio started is what native-audio
       // sessions dropped with 1007 «CONTENT_TYPE_AUDIO is not supported» (seen right after a tapped answer)
