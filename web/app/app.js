@@ -523,18 +523,31 @@
     const m = /^([^|]*)\|(.*)$/.exec(k);
     return m ? `${m[1] || "مكالمة"}: ${m[2].replace(/[.؟?]?\s*توافق؟?$/, "").slice(0, 90)}` : k;
   }
+  // the NAS's answer on <channel>-st, read from ONE open connection: polling every 1.5 s ran into ntfy's
+  // rate limit (HTTP 429), because the phone on the home Wi-Fi shares its address with the NAS
+  async function waitSt(id, since, ms) {
+    const st = JSON.parse(native.getState()), ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(`${st.server}/${st.channel}-st/json?since=${since}`, { signal: ctl.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+      for (;;) {
+        const { value, done } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i; while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i); buf = buf.slice(i + 1);
+          try { const m = JSON.parse(line); if (m.event === "message") { const b = JSON.parse(m.message); if (b.id === id) return b; } } catch (e) {}
+        }
+      }
+    } catch (e) { if (e.name !== "AbortError") throw e; }
+    finally { clearTimeout(t); ctl.abort(); }
+    throw new Error("الـ NAS مارَدّش");
+  }
   async function nasAlways(op, list) {
     const id = "c-alw-" + Date.now().toString(36);
-    const st = JSON.parse(native.getState()), since = Math.floor(Date.now() / 1000) - 2;
+    const since = Math.floor(Date.now() / 1000) - 2;
     await Home.publish("cmd", { id, kind: "always", command: JSON.stringify(op === "set" ? { op, list } : { op }) }, "command");
-    for (let i = 0; i < 12; i++) {   // the NAS answers on <channel>-st within a few seconds
-      await new Promise((r) => setTimeout(r, 1500));
-      const r = await fetch(`${st.server}/${st.channel}-st/json?poll=1&since=${since}`).then((x) => x.text()).catch(() => "");
-      for (const line of r.split("\n")) {
-        try { const m = JSON.parse(line); if (m.event !== "message") continue; const b = JSON.parse(m.message); if (b.id === id) return b.list || []; } catch (e) {}
-      }
-    }
-    throw new Error("الـ NAS مارَدّش");
+    return (await waitSt(id, since, 20000)).list || [];
   }
   function alwaysSheet() {
     const sheet = document.createElement("div");
@@ -571,20 +584,11 @@
 
   // «الأجهزة»: the NAS keeps the settings (tags.json, face_tv.on); this page reads and changes them over the signed channel
   async function nasDevices(cmd) {
-    const id = "c-dev-" + Date.now().toString(36);
-    const st = JSON.parse(native.getState()), since = Math.floor(Date.now() / 1000) - 2;
+    const id = "c-dev-" + Date.now().toString(36), since = Math.floor(Date.now() / 1000) - 2;
     await Home.publish("cmd", { id, kind: "devices", command: JSON.stringify(cmd) }, "command");
-    for (let i = 0; i < 100; i++) {   // «تشغيل التلفزيون» or the live view can take a couple of minutes
-      await new Promise((r) => setTimeout(r, 1500));
-      const r = await fetch(`${st.server}/${st.channel}-st/json?poll=1&since=${since}`).then((x) => x.text()).catch(() => "");
-      for (const line of r.split("\n")) {
-        let b = null;
-        try { const m = JSON.parse(line); if (m.event === "message") b = JSON.parse(m.message); } catch (e) {}
-        if (b && b.id === id) { if (b.error) throw new Error(b.error); return b; }
-      }
-      if (i === 24 && cmd.op !== "act") break;
-    }
-    throw new Error("الـ NAS مارَدّش");
+    const b = await waitSt(id, since, cmd.op === "act" ? 170000 : 40000);   // «تشغيل التلفزيون» or the live view can take a couple of minutes
+    if (b.error) throw new Error(b.error);
+    return b;
   }
   function devicesSheet() {
     const sheet = document.createElement("div");
