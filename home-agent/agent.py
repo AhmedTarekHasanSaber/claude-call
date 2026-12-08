@@ -445,7 +445,9 @@ def build_mosaic(group):
     pos = "x=w*3/4-tw/2:y=h*3/4-th/2" if n == 3 else "x=(w-tw)/2:y=h-th-18"   # (no nested quotes in f-strings: the NAS has Python < 3.12)
     parts.append(f"[m]drawtext=fontfile={font}:text='{clock}':{pos}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8[out]")
     out = "mix-" + uuid.uuid4().hex[:10] + ".mp4"
-    args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-an", "-c:v", "libx264", "-preset", "ultrafast",
+    # a silent sound track: without any audio the TV doesn't report the player as playing, and the round moves on after seconds
+    args += ["-f", "lavfi", "-t", f"{t1 - t0:.2f}", "-i", "anullsrc=r=44100:cl=stereo"]
+    args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-map", f"{n}:a", "-c:a", "aac", "-b:a", "32k", "-c:v", "libx264", "-preset", "ultrafast",
              "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]
     try:
         r = subprocess.run(args, capture_output=True, text=True, timeout=600)
@@ -468,8 +470,22 @@ def meta_setup():
     cam_log("clips meta setup: " + result[:300])
     report(result, sid, "الكاميرات")
 
+def _plan(batch):
+    """What to play, in time order: one clip, or one split-screen video for clips that happened at the same time.
+    The split screens are made here, before the TV wakes up, so it doesn't sit on the home screen meanwhile."""
+    out = []
+    for group in overlap_groups([(n, *clip_meta(n)) for n in batch]):
+        mix = build_mosaic(group) if len(group) > 1 else None
+        out.append(([mix] if mix else [g[0] for g in group], len(group)))
+    return out
+
 def clip_round():
     """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off."""
+    time.sleep(4)   # a clip from another camera may still be on its way
+    with clip_lock:
+        first = clip_q[:MAX_CLIPS]; clip_q.clear()
+    if not first: return
+    plan = _plan(first)
     was_on = tv("status").startswith("on")
     before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
     bpkg = before.split("/")[0]
@@ -477,25 +493,24 @@ def clip_round():
     if not was_on:
         r = tv("on", t=100); cam_log("TV woken for a face: " + (r[-80:] or "no answer"))
         if "TV is on" not in r:   # off the network (e.g. fully off after a power cut, or a new IP): don't try every clip
-            with clip_lock: n = len(clip_q); clip_q.clear()
+            with clip_lock: n = len(first) + len(clip_q); clip_q.clear()
             cam_log(f"TV won't come on: dropped {n} clip(s)")
             tv_unreachable(r); return
         time.sleep(2)
     shown = 0
-    while True:
-        time.sleep(4)   # a clip from another camera may still be on its way
-        with clip_lock:
-            batch = clip_q[:max(0, MAX_CLIPS - shown)]; clip_q.clear()
-        if not batch: break
-        # clips that happened at the same time play together on a split screen, on one clock
-        for group in overlap_groups([(n, *clip_meta(n)) for n in batch]):
-            name = build_mosaic(group) if len(group) > 1 else None
-            for one in ([name] if name else [g[0] for g in group]):
+    while plan:
+        for names, count in plan:
+            for one in names:
                 if not _play_one(one, bpkg): cam_log("someone is using the TV: leaving it"); return
-            shown += len(group)
+            shown += count
+        plan = []
         if shown >= MAX_CLIPS:
             with clip_lock: clip_q.clear()
             break
+        time.sleep(4)   # more clips came while these played
+        with clip_lock:
+            more = clip_q[:max(0, MAX_CLIPS - shown)]; clip_q.clear()
+        if more: plan = _plan(more)
     now = tv("focus").split("/")[0]
     if now and now != bpkg and "launcher" not in now.lower() and not now.startswith("org.videolan"): return
     if not was_on: cam_log(f"TV off after {shown} face clip(s): " + tv("off")); return
