@@ -665,7 +665,7 @@
       a = a || this.get();
       const st = this.active(a), alerts = (a.allow || []).includes("alert") ? " · الأعطال بس بترن" : "";
       if (st === "on") return (a.until ? "شغال لحد " + new Date(a.until).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "شغال لحد ما تقفله") + alerts;
-      if (st === "quiet") return "مواعيد النوم شغالة لحد " + a.quiet.to + alerts;
+      if (st === "quiet") return `مواعيد النوم شغالة (من ${a.quiet.from} لـ ${a.quiet.to})` + alerts;
       return a.quiet && a.quiet.on ? `مقفول · بيشتغل لوحده من ${a.quiet.from} لـ ${a.quiet.to}` : "مقفول · كل المكالمات بترن";
     }
   };
@@ -693,6 +693,7 @@
       <div class="sec" style="margin:14px 4px 8px">مواعيد النوم كل يوم</div>
       <div class="row" style="padding:6px 4px"><div class="ri"><b>شغّله لوحده</b><div class="times">من <input type="time" id="qf" value="${esc(q.from)}"> لـ <input type="time" id="qt" value="${esc(q.to)}"></div></div>
         <button class="sw ${q.on ? "on" : ""}" id="qsw"></button></div>
+      <div class="row" style="padding:0 4px"><div class="ri"><small class="warn wrap" id="qwarn"></small></div></div>
       <div class="row" style="padding:6px 4px"><div class="ri"><b>سيب الأعطال ترن</b><small class="wrap">لو حاجة وقعت، زي سيرفر أو برنامج، يكلمك برضه</small></div>
         <button class="sw ${alerts ? "on" : ""}" id="alsw"></button></div>
     </div></div>`;
@@ -709,7 +710,11 @@
     });
     const saveQuiet = () => save({ quiet: { on: sheet.querySelector("#qsw").classList.contains("on"), from: sheet.querySelector("#qf").value || "00:00", to: sheet.querySelector("#qt").value || "08:00" } });
     sheet.querySelector("#qsw").onclick = (e) => { e.currentTarget.classList.toggle("on"); saveQuiet(); };
-    sheet.querySelector("#qf").onchange = saveQuiet; sheet.querySelector("#qt").onchange = saveQuiet;
+    // the times sit right-to-left, so «من» and «لـ» get swapped easily: say it when the night is longer than 12 hours
+    const qwarn = () => { const f = Air.mins(sheet.querySelector("#qf").value), t = Air.mins(sheet.querySelector("#qt").value), len = (t - f + 1440) % 1440;
+      sheet.querySelector("#qwarn").textContent = len > 720 ? `ده معناه إنه شغال ${Math.round(len / 60)} ساعة في اليوم. لو قصدك العكس، بدّل الوقتين.` : ""; };
+    qwarn();
+    sheet.querySelector("#qf").onchange = () => { saveQuiet(); qwarn(); }; sheet.querySelector("#qt").onchange = () => { saveQuiet(); qwarn(); };
     sheet.querySelector("#alsw").onclick = (e) => { const on = e.currentTarget.classList.toggle("on"); save({ allow: on ? ["alert"] : [] }); };
   }
 
