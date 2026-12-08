@@ -8,7 +8,7 @@ import agent as A
 A.cam_log = lambda s: print("  ->", s, flush=True)
 named = [a for a in sys.argv[1:] if not a.isdigit()]
 n = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 1
-clips = sorted((f for f in os.listdir(A.CLIPS) if f.endswith(".mp4") and not f.startswith("mix-")),
+clips = sorted((f for f in os.listdir(A.CLIPS) if f.endswith(".mp4") and not f.startswith(("mix-", "rng-"))),
                key=lambda f: os.path.getmtime(os.path.join(A.CLIPS, f))) if os.path.isdir(A.CLIPS) else []
 if named:
     missing = [c for c in named if not os.path.exists(os.path.join(A.CLIPS, c))]

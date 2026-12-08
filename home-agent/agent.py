@@ -489,6 +489,11 @@ def build_mosaic(group):
     """One video for clips that overlap: each in its own tile, placed on one timeline (black before it starts and
     after it ends), with the clock on top. Returns the new clip's name, or None (then they play one by one)."""
     t0, t1 = min(x[1] for x in group), max(x[2] for x in group)
+    full = []
+    for name, s0, e0, cam in group:   # each tile: its camera for the whole time, when the recording has it
+        f = full_span(name, cam, t0, t1)
+        full.append((f[0], f[1], f[2], cam) if f and f[1] <= s0 + 1 and f[2] >= e0 - 1 else (name, s0, e0, cam))
+    group = [(nm, max(s0, t0), min(e0, t1), cam) for nm, s0, e0, cam in full]
     n = len(group); W, H = (640, 360)
     font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
     args, parts = ["ffmpeg", "-y", "-v", "error"], []
@@ -537,6 +542,46 @@ def build_mosaic(group):
     except Exception as e:
         cam_log(f"mosaic failed: {e}")
     return None
+
+RANGE_SCRIPT = "/data/cam_range.sh"   # `cam_range.sh <camera> <start epoch> <end epoch> <out.mp4>`: that camera's recording for that time
+RANGE_DONE = "/data/cam_range.done"
+
+def range_setup():
+    """Once: so every tile of a split screen shows its camera for the whole event (no black tile while another camera
+    is still on), cut each camera's own recording for the full time span instead of using only its short clip."""
+    result, sid = run_claude(
+        "مهمة طلبها صاحب البيت: لما كذا كاميرا تلقط حدث ورا بعض، بتتعرض مع بعض في شاشة مقسومة بساعة واحدة. "
+        "المشكلة إن كليب كل كاميرا قصير، فمربعها بيبقى أسود لحد ما حدثها ييجي وبعد ما يخلص. هو عايز عينه على كل الكاميرات طول الوقت. "
+        f"اقرا {CAM_NOTES} و{FACE_SCRIPT}. اكتب {RANGE_SCRIPT}: سكربت sh يتشغّل من الحاوية دي: "
+        "`sh /data/cam_range.sh <اسم الكاميرا> <بداية epoch> <نهاية epoch> <ملف الخرج mp4>` "
+        "يطلّع تسجيل الكاميرا دي للفترة دي بالظبط من تسجيلات Surveillance Center (التسجيل المستمر، أو كذا ملف ورا بعض يتلزقوا ويتقصوا بـ ffmpeg). "
+        "اسم الكاميرا بنفس الاسم اللي بيتكتب في «camera» في ملفات الـ json جنب الكليبات. "
+        "لو جزء من الفترة مش متسجل، طلّع الموجود بس، وأول فريم لازم يبقى عند البداية المطلوبة بالظبط (لو التسجيل بيبدأ بعدها اطبع على stdout سطر «offset <ثواني>»). "
+        "لو مفيش تسجيل خالص اخرج بـ exit غير 0. لازم يخلص في أقل من دقيقتين لفترة 5 دقايق. "
+        "لو Surveillance Center مش بيسجّل على طول (بيسجّل الأحداث بس)، قول كده، وقول هو يفعّل التسجيل المستمر منين بالظبط. "
+        "جرّبه على كاميرتين لفترة النهارده واتأكد إن الوقت مظبوط (قارن الساعة اللي على الفيديو). "
+        "بعدين جرّب الشاشة المقسومة: هات أحدث كليبين أو أكتر من كاميرات مختلفة حصلوا ورا بعض في نفس الدقايق "
+        "وشغّلهم بـ `python3 /app/face_test.py <كليب1> <كليب2> ...`: المفروض كل مربع يبقى فيه فيديو من أول العرض لآخره. "
+        f"ضيف اللي عملته في {CAM_NOTES}. في الآخر قول في جملتين: المربعات بقت مليانة طول الوقت ولا لأ، والتجربة اشتغلت ولا حصل إيه.",
+        mode="command")
+    open(RANGE_DONE, "w").write(time.strftime("%F %T"))
+    cam_log("range setup: " + result[:300])
+    report(result, sid, "الكاميرات")
+
+def full_span(name, cam, t0, t1):
+    """The camera's own recording for t0..t1 (so its tile is never black), as (name, start, end), or None."""
+    if not (cam and os.path.exists(RANGE_SCRIPT)): return None
+    out = f"rng-{re.sub(r'[^A-Za-z0-9]', '', cam) or 'cam'}-{int(t0)}-{int(t1)}.mp4"
+    fp = os.path.join(CLIPS, out)
+    try:
+        r = subprocess.run(["sh", RANGE_SCRIPT, cam, str(int(t0)), str(int(t1) + 1), fp], capture_output=True, text=True, timeout=240)
+        if r.returncode != 0 or not os.path.exists(fp) or os.path.getsize(fp) < 10000: return None
+        m = re.search(r"offset\s+([\d.]+)", r.stdout or ""); off = float(m.group(1)) if m else 0.0
+        dur = float(_probe(fp).get("duration") or 0)
+        if dur < 2: return None
+        return out, t0 + off, t0 + off + dur
+    except Exception as e:
+        cam_log(f"full span {cam}: {e}"); return None
 
 def meta_setup():
     result, sid = run_claude(
@@ -715,6 +760,8 @@ def watch_faces():
                 meta_setup()
             elif os.path.exists(FACE_SCRIPT) and not _window_set():
                 preroll_setup()
+            elif os.path.exists(FACE_SCRIPT) and not os.path.exists(RANGE_DONE):
+                range_setup()
             elif os.path.exists(FACE_SCRIPT) and not os.path.exists(HOLISTIC_TEST):
                 holistic_test()
             if os.path.exists(FACE_SCRIPT) and os.path.exists(FACE_ON_FILE):
