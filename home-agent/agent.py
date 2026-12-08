@@ -716,7 +716,7 @@ def clip_round():
     cam_log("after the face clips: " + tv("back-to", before, *(["play"] if playing else [])))
 
 clip_seen = [0.0]   # when the last new clip arrived
-GATHER_QUIET, GATHER_MAX = CLIP_POST + 30, 300   # seconds with no new clip before a round starts, and the most it waits
+GATHER_QUIET, GATHER_MAX = 60, 60   # a clip waits for the other cameras one minute at most (the owner asked: «دقيقة واحدة»)
 
 def _watching():
     """Something other than the clip player is playing on the TV right now (a person put something on)."""
