@@ -1200,6 +1200,7 @@
     $("#sbg").onclick = closeSheet;
     // the question the buttons answer: the last sentence that asks something («…تحب أجرب تاني؟»), not the whole report
     const askLine = () => {
+      if (q.ask) return String(q.ask).trim();   // the caller said what the buttons answer (the NAS: its offer's sentence)
       const t = String(q.question || "").replace(/\s+/g, " ").trim();
       const m = t.match(/([^.!؟?\n]*[؟?])[^؟?]*$/);
       return m ? m[1].replace(/^[\s،,:-]+/, "").trim() : "";

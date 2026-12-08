@@ -68,6 +68,10 @@ def report(text: str, session_id: str, title: str = TITLE):
     # the report ends with an offer («لو عايزني أمسحهم قولّي»): a tapped «أيوه» must do it, not just close the call
     offer = re.search(r"(لو عايزني|لو تحب|تحب أ|أعملها|أمسحه|أكمّل|قولّي|قولي)[^.؟?]*[.؟?]?\s*$", text.strip()[-200:])
     opts = {"options": ["أيوه اعملها", "لأ خلاص"], "decisions": ["instructions", "approve"]} if offer else {"options": []}
+    if offer:   # the buttons say «أيوه اعملها»: the phone shows what «ها» is (the offer's sentence) right above them
+        sents = [x.strip() for x in re.split(r"(?<=[.؟?!])\s+|\n+", text.strip()) if x.strip()]
+        hit = [x for x in sents if re.search(r"لو عايزني|لو تحب|تحب أ|أعملها|أمسحه|أكمّل", x)] or sents[-1:]
+        if hit: opts["ask"] = hit[-1][:200]
     ntfy.publish("q", {"id": rid, "title": title, "question": text[:1500], "kind": "report", "topic": "report", **opts, **WHO})
     return rid
 
@@ -273,7 +277,7 @@ def watch_net():
                             "عايزين نعرف السبب: ادخل على الراوتر (الطريقة في devices.md أو notes.md) وشوف الـ uptime بتاعه وسجلاته: "
                             "هو عمل ريستارت (الكهربا أو هو لوحده) ولا الواي فاي بس اللي فصل؟ وشوف القناة وعدد الأجهزة المتوصلة لو ينفع. "
                             "اكتب اللي لقيته مع الوقت في /data/net.md (من غير باسوردات) عشان نقارن المرات الجاية. "
-                            "ماتغيّرش حاجة في الراوتر من غير ما تسأله. في الآخر قوله السبب الأقرب وإيه الحل اللي تقترحه.",), daemon=True).start()
+                            "ماتغيّرش حاجة في الراوتر من غير ما تسأله، وماتعرضش عليه تغيير قناة الواي فاي (هو مش عايز كده). في الآخر قوله السبب الأقرب وإيه الحل اللي تقترحه.",), daemon=True).start()
                 down_since, what = None, set()
         except Exception as e:
             print("watch_net:", e, flush=True)
