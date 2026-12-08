@@ -384,6 +384,89 @@ def _play_one(name, bpkg):
         if quiet >= 2: return True
     return True
 
+# ---- clips that happened at the same time play together: split screen, one clock for all ----
+MOSAIC_DONE = "/data/clips_meta.done"   # the face script also writes <clip>.json {"start": epoch, "camera": name} (asked once)
+MAX_TILES = 4
+
+def _probe(fp):
+    try:
+        j = json.loads(subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", fp],
+                                      capture_output=True, text=True, timeout=20).stdout or "{}").get("format", {})
+    except Exception: j = {}
+    return j
+
+def clip_meta(name):
+    """(start, end, camera) of a clip in wall-clock seconds: its .json from the face script, else the file's own time."""
+    fp = os.path.join(CLIPS, name); f = _probe(fp)
+    dur = float(f.get("duration") or 0) or 20.0
+    start, cam = None, ""
+    try:
+        m = json.load(open(os.path.splitext(fp)[0] + ".json")); start = float(m.get("start")); cam = str(m.get("camera") or "")
+    except Exception: pass
+    if start is None:
+        ct = (f.get("tags") or {}).get("creation_time")
+        try:
+            import datetime
+            start = datetime.datetime.fromisoformat(ct.replace("Z", "+00:00")).timestamp() if ct else None
+        except Exception: start = None
+    if start is None: start = os.path.getmtime(fp) - dur
+    return start, start + dur, cam
+
+def overlap_groups(items):
+    """items: [(name, start, end, cam)] → groups of clips whose times overlap (a chain counts), in time order."""
+    groups = []
+    for it in sorted(items, key=lambda x: x[1]):
+        if groups and it[1] < max(x[2] for x in groups[-1]) and len(groups[-1]) < MAX_TILES: groups[-1].append(it)
+        else: groups.append([it])
+    return groups
+
+def build_mosaic(group):
+    """One video for clips that overlap: each in its own tile, placed on one timeline (black before it starts and
+    after it ends), with the clock on top. Returns the new clip's name, or None (then they play one by one)."""
+    t0, t1 = min(x[1] for x in group), max(x[2] for x in group)
+    n = len(group); W, H = (640, 360)
+    font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    args, parts = ["ffmpeg", "-y", "-v", "error"], []
+    for i, (name, s, e, cam) in enumerate(group):
+        args += ["-i", os.path.join(CLIPS, name)]
+        label = (cam or f"{i + 1}").replace(":", " ").replace("'", "")
+        parts.append(f"[{i}:v]setpts=PTS-STARTPTS,fps=15,scale={W}:{H}:force_original_aspect_ratio=decrease,"
+                     f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
+                     f"tpad=start_mode=add:start_duration={s - t0:.2f}:stop_mode=add:stop_duration={t1 - e:.2f},"
+                     f"trim=duration={t1 - t0:.2f},"
+                     f"drawtext=fontfile={font}:text='{label}':x=12:y=10:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=6[v{i}]")
+    tiles = "".join(f"[v{i}]" for i in range(n))
+    if n == 2:
+        parts.append(f"{tiles}hstack=inputs=2,pad={2 * W}:{2 * H}:0:{H // 2}[m]")
+    else:
+        if n == 3: parts.append(f"color=black:s={W}x{H}:r=15:d={t1 - t0:.2f}[v3]"); tiles += "[v3]"
+        parts.append(f"{tiles}xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0[m]")
+    clock = f"%{{pts\\:localtime\\:{int(t0)}\\:%H\\\\\\:%M\\\\\\:%S}}"
+    parts.append(f"[m]drawtext=fontfile={font}:text='{clock}':{"x=w*3/4-tw/2:y=h*3/4-th/2" if n == 3 else "x=(w-tw)/2:y=h-th-18"}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8[out]")
+    out = "mix-" + uuid.uuid4().hex[:10] + ".mp4"
+    args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-an", "-c:v", "libx264", "-preset", "ultrafast",
+             "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=600)
+        if r.returncode == 0: cam_log(f"mosaic of {n} clips ({int(t1 - t0)} s): {out}"); return out
+        cam_log("mosaic failed: " + r.stderr[-300:])
+    except Exception as e:
+        cam_log(f"mosaic failed: {e}")
+    return None
+
+def meta_setup():
+    result, sid = run_claude(
+        "مهمة طلبها صاحب البيت: لو أكتر من كليب كاميرا حصلوا في نفس الوقت، يتعرضوا مع بعض على التلفزيون في شاشة مقسومة بنفس الساعة. "
+        f"عشان كده محتاجين نعرف كل كليب بدأ إمتى بالظبط ومن أنهي كاميرا. اقرا {CAM_NOTES} و{FACE_SCRIPT}. "
+        f"عدّل {FACE_SCRIPT} بحيث مع كل كليب بينسخه لـ {CLIPS}/<اسم>.mp4 يكتب جنبه {CLIPS}/<نفس الاسم>.json فيه "
+        '{"start": <وقت بداية الكليب الحقيقي بالثواني epoch>, "camera": "<اسم الكاميرا زي Cam1>"} '
+        "(من بيانات الحدث في Surveillance Camera، مش وقت النسخ). السكربت يفضل يطبع اسم الـ mp4 بس، ويخلص في أقل من 8 ثواني. "
+        "جرّبه على كليب حقيقي واتأكد إن الوقت صح (قارنه بوقت الحدث). ضيف اللي عملته في " + CAM_NOTES + ". في الآخر قول في جملتين اشتغل ولا لأ.",
+        mode="command")
+    open(MOSAIC_DONE, "w").write(time.strftime("%F %T"))
+    cam_log("clips meta setup: " + result[:300])
+    report(result, sid, "الكاميرات")
+
 def clip_round():
     """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off."""
     was_on = tv("status").startswith("on")
@@ -399,16 +482,19 @@ def clip_round():
         time.sleep(2)
     shown = 0
     while True:
+        time.sleep(4)   # a clip from another camera may still be on its way
         with clip_lock:
-            name = clip_q.pop(0) if clip_q and shown < MAX_CLIPS else None
-            if shown >= MAX_CLIPS: clip_q.clear()
-        if not name:
-            time.sleep(4)   # a clip from another camera may still be on its way
-            with clip_lock:
-                if not clip_q or shown >= MAX_CLIPS: clip_q.clear(); break
-            continue
-        shown += 1
-        if not _play_one(name, bpkg): cam_log("someone is using the TV: leaving it"); return
+            batch = clip_q[:max(0, MAX_CLIPS - shown)]; clip_q.clear()
+        if not batch: break
+        # clips that happened at the same time play together on a split screen, on one clock
+        for group in overlap_groups([(n, *clip_meta(n)) for n in batch]):
+            name = build_mosaic(group) if len(group) > 1 else None
+            for one in ([name] if name else [g[0] for g in group]):
+                if not _play_one(one, bpkg): cam_log("someone is using the TV: leaving it"); return
+            shown += len(group)
+        if shown >= MAX_CLIPS:
+            with clip_lock: clip_q.clear()
+            break
     now = tv("focus").split("/")[0]
     if now and now != bpkg and "launcher" not in now.lower() and not now.startswith("org.videolan"): return
     if not was_on: cam_log(f"TV off after {shown} face clip(s): " + tv("off")); return
@@ -463,6 +549,8 @@ def watch_faces():
                 asked = True; face_setup()
             if os.path.exists(FACE_SCRIPT) and not os.path.exists(PERSON_DONE):
                 person_setup()
+            elif os.path.exists(FACE_SCRIPT) and not os.path.exists(MOSAIC_DONE):
+                meta_setup()
             if os.path.exists(FACE_SCRIPT) and os.path.exists(FACE_ON_FILE):
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
