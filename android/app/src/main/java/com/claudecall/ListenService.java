@@ -384,7 +384,7 @@ public class ListenService extends Service {
                     .setContentText("كنت مشغول. دوس لما تفضى وهو يكمّلك: " + (q.text == null ? "" : q.text))
                     .setStyle(new Notification.BigTextStyle().bigText("كنت مشغول. دوس لما تفضى وهو يكمّلك.\n" + (q.text == null ? "" : q.text)))
                     .setCategory(Notification.CATEGORY_MISSED_CALL)
-                    .setContentIntent(pi).setAutoCancel(true).setSilent(true).build();
+                    .setContentIntent(pi).setAutoCancel(true).build();
             c.getSystemService(NotificationManager.class).notify(("busy" + q.id).hashCode(), m);
         } catch (Exception ignored) { }
         if (!queue.isEmpty()) ring(c);   // anything else waiting gets the same
