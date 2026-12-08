@@ -574,7 +574,7 @@
     const id = "c-dev-" + Date.now().toString(36);
     const st = JSON.parse(native.getState()), since = Math.floor(Date.now() / 1000) - 2;
     await Home.publish("cmd", { id, kind: "devices", command: JSON.stringify(cmd) }, "command");
-    for (let i = 0; i < 70; i++) {   // «تشغيل التلفزيون» can take a minute
+    for (let i = 0; i < 100; i++) {   // «تشغيل التلفزيون» or the live view can take a couple of minutes
       await new Promise((r) => setTimeout(r, 1500));
       const r = await fetch(`${st.server}/${st.channel}-st/json?poll=1&since=${since}`).then((x) => x.text()).catch(() => "");
       for (const line of r.split("\n")) {
@@ -612,6 +612,8 @@
         <div class="dhead"><span>وش أو شخص → الكليب على التلفزيون</span>${sw('id="dcam"', d.cams_tv)}</div>
         ${d.cams.map((c, i) => `<div class="dhead"><span>${esc(c.name)}${c.label ? ` · <b>${esc(c.label)}</b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
           <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>`).join("")}
+        <div class="dhead"><span>بث حي من كل الكاميرات على التلفزيون (شاشة مقسومة)</span></div>
+        <div class="pills"><button class="opt small" data-act="live_on">شغّل البث</button><button class="opt small" data-act="live_off">اقفله</button></div>
         <div class="sec">📺 التلفزيون</div>
         <div class="dhead"><span>دلوقتي: ${esc(/on/.test(d.tv) && !/off|not/.test(d.tv) ? "شغال" : /asleep|off/.test(d.tv) ? "مقفول" : d.tv)}</span></div>
         <div class="pills"><button class="opt small" data-act="tv_on">شغّله</button><button class="opt small" data-act="tv_off">اقفله</button></div>
@@ -644,7 +646,7 @@
         e.preventDefault(); run({ op: "act", what: "tag_test", name: d.tags[+a.dataset.try].name }, null, "ياسمينا بتقول…");
       });
       sheet.querySelectorAll("[data-act]").forEach((b) => b.onclick = () =>
-        run({ op: "act", what: b.dataset.act }, null, b.dataset.act === "tv_on" ? "بفتح التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "nas_update" ? "بحدّث الـ NAS…" : "لحظة…"));
+        run({ op: "act", what: b.dataset.act }, null, b.dataset.act === "tv_on" ? "بفتح التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "live_on" ? "بفتح البث على التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "nas_update" ? "بحدّث الـ NAS…" : "لحظة…"));
     };
     const N = window.Native;
     const run = async (cmd, okMsg, wait) => {

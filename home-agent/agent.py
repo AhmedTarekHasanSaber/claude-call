@@ -395,6 +395,7 @@ def serve_clips():
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
         def list_directory(self, path): self.send_error(404); return None   # no index: only a name you were given
+    Q.extensions_map = dict(Q.extensions_map, **{".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t"})
     srv = http.server.ThreadingHTTPServer(("0.0.0.0", FACE_PORT), functools.partial(Q, directory=CLIPS))
     srv.serve_forever()
 
@@ -663,6 +664,118 @@ def holistic_test():
     cam_log("holistic test: " + result[:300])
     report(result, sid, "الكاميرات")
 
+# ---- live split screen on the TV: every camera at once, now ----
+RTSP_FILE = "/data/cam_rtsp.json"   # {"Cam1": "rtsp://user:pass@ip:554/...", ...} (kept on the NAS only, written once by live_setup)
+LIVE_DONE = "/data/live_setup.done"
+LIVE_MAX = int(os.environ.get("LIVE_TV_MINUTES", "30")) * 60
+live = {"p": None, "t": 0}
+
+def live_setup():
+    result, sid = run_claude(
+        "مهمة طلبها صاحب البيت: عايز يشوف بث حي من كل الكاميرات مع بعض على التلفزيون في شاشة مقسومة. "
+        f"اقرا {CAM_NOTES} و{CAM_FILE}. اكتب {RTSP_FILE}: لكل كاميرا لينك RTSP بتاعها اللي ffmpeg يقدر يفتحه من الحاوية دي "
+        '(بالشكل {"Cam1": "rtsp://...", ...}، بنفس أسامي الكاميرات اللي في ' + CAM_FILE + "). "
+        "استخدم الـ substream (الجودة الأقل) لو موجود عشان الـ NAS مايتعبش، ويوزر وباسورد الـ RTSP من إعدادات Surveillance Camera أو اللي اتسجّل قبل كده. "
+        "جرّب كل لينك بـ `ffprobe -rtsp_transport tcp -v error -show_streams <url>` واتأكد إنه بيرد. الملف ده فيه باسوردات: يفضل على الـ NAS بس. "
+        "بعدين جرّب: `python3 /app/live_tv.py on` (يفتح التلفزيون على البث)، اتأكد إنه اشتغل على التلفزيون، وبعد دقيقة `python3 /app/live_tv.py off`. "
+        f"ضيف في {CAM_NOTES} إن البث الحي بيتفتح بـ `python3 /app/live_tv.py on` ويتقفل بـ `off` (من غير الباسوردات). "
+        "في الآخر قول في جملتين: كام كاميرا ظهرت في البث، والتجربة اشتغلت ولا ناقص إيه.", mode="command")
+    open(LIVE_DONE, "w").write(time.strftime("%F %T"))
+    cam_log("live setup: " + result[:300])
+    report(result, sid, "الكاميرات")
+
+LIVE_PID = "/tmp/live.pid"
+
+def _live_pid():
+    """The pid of the live ffmpeg if it still runs, else 0."""
+    try:
+        pid = int(open(LIVE_PID).read().strip()); os.kill(pid, 0)
+        return pid if "ffmpeg" in open(f"/proc/{pid}/cmdline", "rb").read().decode(errors="ignore") else 0
+    except (OSError, ValueError): return 0
+
+def live_stop(why=""):
+    p = live["p"]; live["p"] = None
+    if p and p.poll() is None:
+        p.terminate()
+        try: p.wait(10)
+        except Exception: p.kill()
+    # also one started by live_tv.py (another process): its pid is in LIVE_PID
+    other = _live_pid()
+    if other:
+        try: os.kill(other, 15)
+        except OSError: pass
+    if other or p: cam_log("live view stopped" + (": " + why if why else ""))
+    try: os.remove(LIVE_PID)
+    except OSError: pass
+    for f in os.listdir(CLIPS):
+        if f.startswith("live"):
+            try: os.remove(os.path.join(CLIPS, f))
+            except OSError: pass
+
+def live_start():
+    """Every camera that answers, in one grid with the clock, as HLS on the clip server; the TV opens it in VLC."""
+    live_stop()
+    try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
+    except (OSError, ValueError): return "لسه مفيش لينكات الكاميرات: بجهّزها، جرّب كمان شوية"
+    try: labels = {c.get("name"): c.get("label") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if not c.get("off")}
+    except (OSError, ValueError): labels = {}
+    def answers(u):
+        try: return subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "6000000", "-show_entries",
+                                    "stream=codec_type", "-of", "csv=p=0", u], capture_output=True, text=True, timeout=15).stdout.strip() != ""
+        except Exception: return False
+    cams = [(n, u) for n, u in urls.items() if (not labels or n in labels) and answers(u)][:MAX_TILES]
+    if not cams: return "مفيش كاميرا بترد دلوقتي"
+    W, H, n = 640, 360, len(cams)
+    font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    args, parts = ["ffmpeg", "-v", "error", "-y"], []
+    for i, (name, u) in enumerate(cams):
+        args += ["-rtsp_transport", "tcp", "-thread_queue_size", "512", "-i", u]
+        parts.append(f"[{i}:v]fps=15,scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
+                     f"drawtext=fontfile={font}:text='{name.replace(':', ' ')}':x=12:y=10:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=6[v{i}]")
+    if n == 1:
+        parts.append("[v0]null[m]"); OW, OH, slots, rows, cols = W, H, 1, 1, 1
+    else:
+        cols = 2 if n <= 4 else 3; rows = -(-n // cols); slots = cols * rows; OW = cols * W; OH = OW * 9 // 16
+        for k in range(n, slots): parts.append(f"color=black:s={W}x{H}:r=15[v{k}]")
+        layout = "|".join(f"{(k % cols) * W}_{(k // cols) * H}" for k in range(slots))
+        parts.append("".join(f"[v{k}]" for k in range(slots)) + f"xstack=inputs={slots}:layout={layout},pad={OW}:{OH}:0:(oh-ih)/2[m]")
+    if slots > n:
+        k = slots - 1; top = (OH - rows * H) // 2
+        pos = f"x={(k % cols) * W + W // 2}-tw/2:y={top + (k // cols) * H + H // 2}-th/2"
+    else:
+        pos = "x=(w-tw)/2:y=h-th-18"
+    clock = "%{localtime\\:%H\\\\\\:%M\\\\\\:%S}"
+    parts.append(f"[m]drawtext=fontfile={font}:text='{clock}':{pos}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8[out]")
+    args += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-filter_complex", ";".join(parts),
+             "-map", "[out]", "-map", f"{n}:a", "-c:a", "aac", "-b:a", "32k", "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+             "-g", "30", "-pix_fmt", "yuv420p", "-t", str(LIVE_MAX), "-f", "hls", "-hls_time", "2", "-hls_list_size", "5",
+             "-hls_flags", "delete_segments+omit_endlist", "-hls_segment_filename", os.path.join(CLIPS, "live-%05d.ts"), os.path.join(CLIPS, "live.m3u8")]
+    live["p"] = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=open("/tmp/live.err", "w"), start_new_session=True); live["t"] = time.time()
+    open(LIVE_PID, "w").write(str(live["p"].pid))
+    for _ in range(30):   # the first segments
+        time.sleep(1)
+        if live["p"].poll() is not None:
+            err = open("/tmp/live.err").read()[-200:]; live["p"] = None
+            cam_log("live view failed: " + err); return "البث ماشتغلش: " + err[-120:]
+        if os.path.exists(os.path.join(CLIPS, "live.m3u8")) and len([f for f in os.listdir(CLIPS) if f.startswith("live-")]) >= 2: break
+    if not tv("status").startswith("on"):
+        r = tv("on", t=100)
+        if "TV is on" not in r: live_stop("TV won't come on"); return "التلفزيون مش بيفتح"
+        time.sleep(2)
+    tv_ip = open("/data/tv_ip").read().strip()
+    tv("clip", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/live.m3u8")
+    cam_log(f"live view on TV: {', '.join(c[0] for c in cams)}")
+    threading.Thread(target=_live_watch, args=(live["p"],), daemon=True).start()
+    return f"البث الحي شغال على التلفزيون: {len(cams)} كاميرا ({', '.join(labels.get(c[0]) or c[0] for c in cams)})"
+
+def _live_watch(p):
+    """Stop the stream when the TV leaves the player (back, home, another app) or the time is up."""
+    time.sleep(20)
+    while live["p"] is p and _live_pid():
+        if not tv("focus").startswith("org.videolan"): live_stop("TV left the player"); return
+        time.sleep(10)
+    if live["p"] is p: live_stop("ended")
+
 def clip_round():
     """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off."""
     # the whole event at once: other cameras may still be recording it (each clip comes CLIP_POST s after its own
@@ -672,6 +785,7 @@ def clip_round():
     with clip_lock:
         first = clip_q[:MAX_TILES * 2]; clip_q.clear()
     if not first: return
+    if live["p"]: live_stop("a camera clip came")
     plan = _plan(first)
     was_on = tv("status").startswith("on")
     before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
@@ -776,6 +890,8 @@ def watch_faces():
                 meta_setup()
             elif os.path.exists(FACE_SCRIPT) and not _window_set():
                 preroll_setup()
+            elif os.path.exists(CAM_FILE) and not os.path.exists(LIVE_DONE):
+                live_setup()
             elif os.path.exists(CAM_FILE) and not os.path.exists(LABELS_DONE):
                 labels_setup()
             elif os.path.exists(FACE_SCRIPT) and not os.path.exists(RANGE_DONE):
@@ -1116,6 +1232,8 @@ def devices(msg):
             if what == "tv_on": res = tv("on", t=100).strip()[-80:]
             elif what == "tv_off": res = tv("off").strip()[-80:]
             elif what == "nas_update": res = nas_update()
+            elif what == "live_on": res = live_start()
+            elif what == "live_off": live_stop("the owner"); res = "البث اتقفل"
             elif what == "say_test": res = "ياسمينا: " + yasmina_say(req.get("text") or "ده اختبار من Claude Call")
             elif what == "tag_test":
                 n = req.get("name") or ""

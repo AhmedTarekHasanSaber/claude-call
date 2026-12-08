@@ -19,13 +19,14 @@ Only build an APK when the change needs native code.
 The ntfy channel, the Gemini key, the home secret, and the keystore password.
 
 ## Where things stand (keep this short and current)
-- Phone app: APK 33 (`dist/version.json`), web UI 96 (hello is made while it rings; caller icons: Phosphor fill glyphs on round glass buttons, never letters). Features: busy on a phone call or meeting = silent missed call that calls back when tapped,
+- Phone app: APK 33 (`dist/version.json`), web UI 97 (hello is made while it rings; caller icons: Phosphor fill glyphs on round glass buttons, never letters). Features: busy on a phone call or meeting = silent missed call that calls back when tapped,
   «رنّ بعد ٥ دقايق» (snooze), volume/power/face-down silence the ring, reply-with-a-message sheet, «رسالة» button next to «اتصل» (a written request to the house).
 - Every finished call is reviewed from the `-log` topic; lessons go into `STYLE_NOTES` in `web/app/app.js`.
 - NAS agent (`home-agent/`): updates itself from GitHub every 10 min (compiles the new .py first with the NAS Python 3.11,
   rolls back if the container does not stay up); «حدّث الـ NAS» does the same now. Keep it Python 3.11 compatible.
   Features:
   camera watchdog, face clip → TV (wakes the TV with POWER, pauses/resumes a film, several clips back to back (30 s before and after each event; the round waits for the other cameras one minute at most so the whole event plays at once; clips that overlap in time play together on a split screen with one clock, up to 8 cameras in a grid, each tile cut from its camera's recording for the whole span (`/data/cam_range.sh`, set up once by `range_setup`) so no tile is black, TV at volume 10; a new camera in Surveillance Center is found hourly and set up like the others),
+  live split screen of every camera on the TV (HLS from the RTSP streams in `/data/cam_rtsp.json`, set up once by `live_setup`; «الأجهزة» → بث حي, or `live_tv.py on|off`; stops when the TV leaves VLC, after 30 min, or for a face clip),
   `face_test.py [N]`; person-detected clips too, set up once by `person_setup`), power-cut calls (heartbeat + `power_pending.json`, `power_test.py`), MCP connector for Claude chats.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
