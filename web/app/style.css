@@ -250,12 +250,19 @@ small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
 .pro .mono{font-size:40%;font-weight:600;letter-spacing:.5px;color:#fff}
 .av-s.pro .mono{font-size:16px}
 .call-av.pro .mono{font-size:36px}
-/* glossy two-hue tiles: light from the top-left, a soft shine on the upper half, a coloured glow under it */
-.pro{background:radial-gradient(120% 90% at 25% 15%,var(--c1) 0%,transparent 70%),linear-gradient(150deg,var(--c1),var(--c2));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -6px 14px rgba(0,0,0,.25),0 6px 16px -6px var(--c2)}
-.pro::after{content:"";position:absolute;inset:2% 8% 50% 8%;border-radius:50%/60% 60% 40% 40%;
-  background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 90%);pointer-events:none}
-.pro svg.pi{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}
+/* glass buttons: a coloured disc set in a clear glass ring, light from the top-left, a glare across the glass */
+.pro{background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.2),rgba(255,255,255,.05) 62%,rgba(255,255,255,.1));
+  border:1px solid rgba(255,255,255,.38);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),0 8px 18px -8px rgba(0,0,0,.7);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-sizing:border-box;border-radius:50%!important}
+.pro::before{content:"";position:absolute;inset:11%;border-radius:50%;
+  background:radial-gradient(circle at 35% 28%,color-mix(in srgb,var(--c1) 80%,#fff),var(--c1) 40%,var(--c2) 100%);
+  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c1) 55%,#fff),inset 0 -5px 10px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.4)}
+.pro::after{content:"";position:absolute;inset:-1px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(130% 85% at 0% 0%,rgba(255,255,255,.3) 0 46%,rgba(255,255,255,0) 47%),
+    linear-gradient(315deg,rgba(255,255,255,.22),rgba(255,255,255,0) 18%)}
+.pro svg.pi,.pro .mono{position:relative;z-index:1}
+.pro svg.pi{width:44%;height:44%;stroke-width:2;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
+.pro .badge{z-index:2}
 .pro svg.pi .f{fill:rgba(255,255,255,.22);stroke:none}
 .pro svg.pi .s{fill:#fff;stroke:none}
 .pro svg.pi .s2{stroke:rgba(255,255,255,.65)}
@@ -309,4 +316,4 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .dsw.on{background:#1fbf62} .dsw.on::after{right:23px}
 .devsheet .chip{color:inherit;opacity:.6}
 .sheet.devsheet .chip.on{background:#1fbf62!important;color:#fff;opacity:1}
-.pro{border-radius:30%!important}.pro::after{border-radius:40%/50% 50% 30% 30%}
+/* (caller icons are round glass buttons: see «glass buttons» above) */
