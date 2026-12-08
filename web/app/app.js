@@ -1460,6 +1460,11 @@
               live.say("(تنبيه: إنت قلتله إنك بعت طلبه بس مانادتش send_command، فالطلب ماوصلش. نادِ send_command دلوقتي بطلبه بالظبط، وماتقولش حاجة غير «بعته».)");
               return;
             }
+            // a report call: it promised to look into a new request but never registered it (seen: «تمام، هشوف الموضوع ده» then «خلاص»)
+            if (isReport && live && greeted && !answered && !usedTool && /(هشوف|هشوفها|هبعت|هبلّغ|هبلغ|هقولّه|هقوله|هخليه)/.test(said) && !nudged++) {
+              live.say("(تنبيه: إنت قلتله إنك هتشوف طلبه بس مانادتش submit_answer، فالطلب ماوصلش. نادِ submit_answer دلوقتي بـ decision = instructions وطلبه بالظبط في answer، وماتقولش حاجة غير «تمام».)");
+              return;
+            }
             const first = !greeted;
             if (live && !greeted) { greeted = true; const l = live; setTimeout(() => { if (!muted) l.setMuted(false); }, l.remainingMs + 150); }
             // it said goodbye: hang up once the words have played, whatever else is going on
