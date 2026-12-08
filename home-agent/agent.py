@@ -1130,8 +1130,9 @@ def _deploy(sha, old):
     """Runs detached on the NAS itself (restarting this container doesn't cut it). If the new agent doesn't stay up,
     the old version goes back by itself."""
     d = "/volume1/docker/claude-home"
+    # workspace/ is left alone: the container owns the files in it, and tar failing on them stopped every update (seen)
     get = lambda h: (f"curl -sfL https://codeload.github.com/{REPO}/tar.gz/{h} | "
-                     f"tar xz --strip-components=2 claude-call-{h}/home-agent")
+                     f"tar xz --strip-components=2 --exclude='*/home-agent/workspace' --exclude='*/home-agent/workspace/*' claude-call-{h}/home-agent")
     script = f"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 cd {d} || exit 1
 {get(sha)} || {{ echo "$(date '+%F %T') {sha[:7]}: download failed" >> data/update.log; exit 1; }}
