@@ -442,7 +442,8 @@ def build_mosaic(group):
         if n == 3: parts.append(f"color=black:s={W}x{H}:r=15:d={t1 - t0:.2f}[v3]"); tiles += "[v3]"
         parts.append(f"{tiles}xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0[m]")
     clock = f"%{{pts\\:localtime\\:{int(t0)}\\:%H\\\\\\:%M\\\\\\:%S}}"
-    parts.append(f"[m]drawtext=fontfile={font}:text='{clock}':{"x=w*3/4-tw/2:y=h*3/4-th/2" if n == 3 else "x=(w-tw)/2:y=h-th-18"}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8[out]")
+    pos = "x=w*3/4-tw/2:y=h*3/4-th/2" if n == 3 else "x=(w-tw)/2:y=h-th-18"   # (no nested quotes in f-strings: the NAS has Python < 3.12)
+    parts.append(f"[m]drawtext=fontfile={font}:text='{clock}':{pos}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8[out]")
     out = "mix-" + uuid.uuid4().hex[:10] + ".mp4"
     args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-an", "-c:v", "libx264", "-preset", "ultrafast",
              "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]
