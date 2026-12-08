@@ -19,7 +19,7 @@ Only build an APK when the change needs native code.
 The ntfy channel, the Gemini key, the home secret, and the keystore password.
 
 ## Where things stand (keep this short and current)
-- Phone app: APK 31 (`dist/version.json`), web UI 78 (hello is made while it rings). Features: call waiting (busy screen, take the new call),
+- Phone app: APK 32 (`dist/version.json`), web UI 78 (hello is made while it rings). Features: busy on a phone call or meeting = silent missed call that calls back when tapped,
   «رنّ بعد ٥ دقايق» (snooze), volume/power/face-down silence the ring, reply-with-a-message sheet.
 - Every finished call is reviewed from the `-log` topic; lessons go into `STYLE_NOTES` in `web/app/app.js`.
 - NAS agent (`home-agent/`, deployed by the owner with a tarball-by-commit command over ssh from the Windows laptop):

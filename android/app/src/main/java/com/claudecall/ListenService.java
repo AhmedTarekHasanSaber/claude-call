@@ -348,10 +348,8 @@ public class ListenService extends Service {
                 .setAutoCancel(false)
                 .setTimeoutAfter(60000)
                 .build();
-        if (busy) {   // no ringtone over your call: beep, a silent pop-up, and the call screen with quick answers
-            waitingBeep(c);
-            try { c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n); } catch (Exception ignored) { }
-            if (popUp) try { c.startActivity(full); } catch (Exception ignored) { }
+        if (busy) {   // on a phone call or a Teams/WhatsApp meeting: don't break in. Leave a missed call; tap it when free.
+            missWhileBusy(c, q);
             return;
         }
         n.flags |= Notification.FLAG_INSISTENT;
@@ -369,6 +367,46 @@ public class ListenService extends Service {
         }
     }
 
+    /** Missed while busy: kept (also on disk) until you tap the notification, which calls it back and goes on. */
+    static void missWhileBusy(Context c, Question q) {
+        queue.remove(q);
+        try {
+            android.content.SharedPreferences sp = c.getSharedPreferences("cc", Context.MODE_PRIVATE);
+            JSONObject all = new JSONObject(sp.getString("missedBusy", "{}"));
+            all.put(q.id, q.toJson());
+            sp.edit().putString("missedBusy", all.toString()).apply();
+            Intent back = new Intent(c, CallActivity.class).putExtra("autoAnswer", true).putExtra("missedId", q.id)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent pi = PendingIntent.getActivity(c, q.id.hashCode(), back, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification m = new Notification.Builder(c, CH_WAIT)
+                    .setSmallIcon(android.R.drawable.sym_call_missed)
+                    .setContentTitle("مكالمة فايتة من " + q.title)
+                    .setContentText("كنت مشغول. دوس لما تفضى وهو يكمّلك: " + (q.text == null ? "" : q.text))
+                    .setStyle(new Notification.BigTextStyle().bigText("كنت مشغول. دوس لما تفضى وهو يكمّلك.\n" + (q.text == null ? "" : q.text)))
+                    .setCategory(Notification.CATEGORY_MISSED_CALL)
+                    .setContentIntent(pi).setAutoCancel(true).setSilent(true).build();
+            c.getSystemService(NotificationManager.class).notify(("busy" + q.id).hashCode(), m);
+        } catch (Exception ignored) { }
+        if (!queue.isEmpty()) ring(c);   // anything else waiting gets the same
+    }
+    /** Tapped a missed call: put it back first in line, fresh, so the call screen answers it. */
+    static boolean restoreMissed(Context c, String id) {
+        try {
+            android.content.SharedPreferences sp = c.getSharedPreferences("cc", Context.MODE_PRIVATE);
+            JSONObject all = new JSONObject(sp.getString("missedBusy", "{}"));
+            JSONObject j = all.optJSONObject(id);
+            if (j == null) return false;
+            all.remove(id);
+            sp.edit().putString("missedBusy", all.toString()).apply();
+            c.getSystemService(NotificationManager.class).cancel(("busy" + id).hashCode());
+            queue.removeIf(x -> x.id.equals(id));
+            j.put("callback", true);   // the page tells Claude he's the one calling back
+            Question q = Question.fromNtfy(new JSONObject().put("id", id).put("message", j.toString()));
+            q.receivedAt = System.currentTimeMillis();
+            queue.addFirst(q);
+            return true;
+        } catch (Exception e) { return false; }
+    }
     public static void cancelRing(Context c) {
         lastRing = null;
         stopFlip(c);

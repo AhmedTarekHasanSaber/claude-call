@@ -16,6 +16,8 @@ public class CallActivity extends WebActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setShowWhenLocked(true);
         setTurnScreenOn(true);
+        String missedId = getIntent().getStringExtra("missedId");
+        if (missedId != null) ListenService.restoreMissed(this, missedId);
         if (ListenService.queue.peek() == null) { super.onCreate(b); finishAndRemoveTask(); return; }
         ListenService.callActive = true;
         current = this;
