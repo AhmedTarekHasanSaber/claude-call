@@ -495,12 +495,20 @@ def _plan(batch):
     return out
 
 PREROLL_DONE = "/data/clips_preroll.done"
+CLIP_PRE, CLIP_POST = 30, 30   # seconds of recording kept before and after the event (the owner asked for 30 and 30)
+CLIP_WINDOW = f"pre={CLIP_PRE} post={CLIP_POST}"
+
+def _window_set():
+    try: return CLIP_WINDOW in open(PREROLL_DONE).read()
+    except OSError: return False
 
 def preroll_setup():
     result, sid = run_claude(
-        "مهمة طلبها صاحب البيت بعد ما جرّب الشاشة المقسومة: كل كليب كاميرا يبدأ قبل الحركة بـ 10 ثواني كمان، "
-        "عشان يشوف المشهد قبل الحدث، وعشان الكليب التاني في الشاشة المقسومة مايفضلش أسود لحد ما وقته ييجي. "
-        f"اقرا {CAM_NOTES} و{FACE_SCRIPT}. عدّل {FACE_SCRIPT} بحيث الكليب اللي بينسخه يبدأ قبل الحدث بـ 10 ثواني "
+        f"مهمة طلبها صاحب البيت: كل كليب كاميرا يبدأ قبل الحركة بـ {CLIP_PRE} ثانية ويكمّل بعدها بـ {CLIP_POST} ثانية، "
+        "عشان يشوف المشهد قبل الحدث وبعده، وعشان الكليب التاني في الشاشة المقسومة مايفضلش أسود لحد ما وقته ييجي. "
+        f"اقرا {CAM_NOTES} و{FACE_SCRIPT} (يمكن اتعدّل قبل كده لـ 10 ثواني قبل الحدث: غيّره للمدة الجديدة). "
+        f"عدّل {FACE_SCRIPT} بحيث الكليب اللي بينسخه يبدأ قبل الحدث بـ {CLIP_PRE} ثانية ويخلص بعد آخر الحدث بـ {CLIP_POST} ثانية "
+        f"(لو الحدث لسه شغال أو الـ {CLIP_POST} ثانية اللي بعده لسه ماتسجلتش، استنى في الخلفية لحد ما يتسجلوا وبعدين اطبع الاسم) "
         "(من التسجيل المستمر أو من الكليب اللي قبله لو الكاميرا بتسجّل على طول؛ ffmpeg موجود في الحاوية لو محتاج تقص أو تلزق)، "
         "و«start» في ملف الـ json يبقى وقت أول فريم في الكليب الجديد. السكربت يفضل يخلص في أقل من 8 ثواني (لو القص تقيل اعمله في الخلفية "
         "وماتطبعش الاسم غير لما الملف يجهز). لو التسجيل مافيهوش اللحظات دي خالص، قول كده. "
@@ -508,7 +516,7 @@ def preroll_setup():
         f"وشغّلهم بـ `python3 /app/face_test.py <كليب1> <كليب2>` (التلفزيون بيتحط على صوت {CLIP_VOL} وقت الكليبات ويرجع لصوته بعدها). "
         f"ضيف اللي عملته في {CAM_NOTES}. في الآخر قول في جملتين: الكليبات بقت تبدأ قبل الحدث ولا لأ، والتجربة اشتغلت ولا لأ.",
         mode="command")
-    open(PREROLL_DONE, "w").write(time.strftime("%F %T"))
+    open(PREROLL_DONE, "w").write(time.strftime("%F %T") + " " + CLIP_WINDOW)
     cam_log("preroll setup: " + result[:300])
     report(result, sid, "الكاميرات")
 
@@ -615,7 +623,7 @@ def watch_faces():
                 person_setup()
             elif os.path.exists(FACE_SCRIPT) and not os.path.exists(MOSAIC_DONE):
                 meta_setup()
-            elif os.path.exists(FACE_SCRIPT) and not os.path.exists(PREROLL_DONE):
+            elif os.path.exists(FACE_SCRIPT) and not _window_set():
                 preroll_setup()
             if os.path.exists(FACE_SCRIPT) and os.path.exists(FACE_ON_FILE):
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
