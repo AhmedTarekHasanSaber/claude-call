@@ -586,6 +586,22 @@ def preroll_setup():
     cam_log("preroll setup: " + result[:300])
     report(result, sid, "الكاميرات")
 
+HOLISTIC_TEST = "/data/clips_holistic_test.done"   # the owner asked to watch a real event on all its cameras (once)
+
+def holistic_test():
+    result, sid = run_claude(
+        "صاحب البيت عايز يتفرّج دلوقتي على تجربة: حدث حقيقي يتعرض من كل الكاميرات اللي شافته مع بعض في شاشة مقسومة على التلفزيون، "
+        f"بساعة واحدة، كل كليب من {CLIP_PRE} ثانية قبل الحركة لـ {CLIP_POST} ثانية بعدها، والتلفزيون على صوت {CLIP_VOL} ويرجع لصوته ويتقفل لو كان مقفول. "
+        f"اقرا {CAM_NOTES}. دوّر في تسجيلات النهارده (أو امبارح لو مفيش) على أكتر لحظة فيها حركة اتسجلت على أكبر عدد كاميرات في نفس الوقت، "
+        f"وجهّز كليب من كل كاميرا بنفس الطريقة اللي {FACE_SCRIPT} بيعملها (في {CLIPS}/ مع ملف json فيه start وcamera). "
+        "وبعدين شغّلهم بـ `python3 /app/face_test.py <كليب1> <كليب2> ...` (كل الكليبات في أمر واحد). "
+        "اتأكد من اللوج إن اتعمل mosaic واحد فيه كل الكاميرات واتعرض، والتلفزيون رجع زي ما كان. "
+        "في الآخر قول في جملتين: كام كاميرا اتعرضت مع بعض ومن الساعة كام لكام، والتجربة اشتغلت ولا حصل إيه.",
+        mode="command")
+    open(HOLISTIC_TEST, "w").write(time.strftime("%F %T"))
+    cam_log("holistic test: " + result[:300])
+    report(result, sid, "الكاميرات")
+
 def clip_round():
     """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off."""
     # the whole event at once: other cameras may still be recording it (each clip comes CLIP_POST s after its own
@@ -699,6 +715,8 @@ def watch_faces():
                 meta_setup()
             elif os.path.exists(FACE_SCRIPT) and not _window_set():
                 preroll_setup()
+            elif os.path.exists(FACE_SCRIPT) and not os.path.exists(HOLISTIC_TEST):
+                holistic_test()
             if os.path.exists(FACE_SCRIPT) and os.path.exists(FACE_ON_FILE):
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
