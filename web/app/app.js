@@ -429,16 +429,16 @@
       <div id="updbanner"></div>
       ${airRow()}
       <div class="card">
-        <button class="row" id="test"><div class="ic" style="background:var(--green)">${I.phone}</div>
+        <button class="row" id="test"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
           <div class="ri"><b>جرّب مكالمة واردة</b><small>يرن عليك كأن Claude محتاج قرار</small></div></button>
       </div>
       <div class="card">
-        <button class="row" id="e2e"><div class="ic" style="background:#3e91ff">${I.server}</div>
+        <button class="row" id="e2e"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.server}</div>
           <div class="ri"><b>اختبار كامل عن طريق السيرفر</b><small id="e2es">يبعت سؤال للسيرفر ويستنى الموبايل يرن</small></div></button>
-        <div class="row"><div class="ic" style="background:var(--green)">${I.phone}</div>
+        <div class="row"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
           <div class="ri"><b>استقبال المكالمات</b><small>${s.enabled ? "شغال" : "مقفول"}</small></div>
           <button class="sw ${s.enabled ? "on" : ""}" id="sw"></button></div>
-        <div class="row"><div class="ic" style="background:#6d5ce8">${I.spark}</div>
+        <div class="row"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.spark}</div>
           <div class="ri"><b>الصوت الذكي (Gemini)</b><small class="${s.hasGeminiKey ? "ok" : "warn"}">${s.hasGeminiKey ? "شغال: محادثة طبيعية" : "ضيف المفتاح من الإعدادات"}</small></div></div>
       </div>
       ${usageCard(s)}
@@ -460,7 +460,7 @@
     const ans = h.blocked === "airplane" ? "اتمنعت: وضع الطيارة ✈️" : h.blocked ? "اتمنعت: إنت قافل المتصل ده أو النوع ده" : h.missed ? "فائتة" : h.answer === "__declined__" ? "رفضت المكالمة" : h.answer === "__elsewhere__" ? "اتقرر من الكمبيوتر" : esc(h.answer);
     const who = h.topic === "dial" ? (h.via === "text" ? "إنت بعت رسالة للبيت" : "إنت اتصلت بالبيت") : (h.caller || (h.project ? "Claude Code · " + h.project : h.title || "Claude"));
     const isClaude = h.app === "claude" || /^Claude|^claude:/.test(who + recSource(h));
-    const av = h.topic === "dial" ? `<div class="ic" style="background:var(--green)">${I.home}</div>`
+    const av = h.topic === "dial" ? `<div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.home}</div>`
       : avatarHTML(isClaude ? recSource(h) + "|" + (h.title || "") : recSource(h) || who, h.icon, "ic av-s", isClaude, (h.title || "") + " " + who);
     const t = recTopic(h);
     const cat = `<span class="cat t-${t}">${TOPIC_ICON[t]} ${t === "dial" ? "أمر للبيت" : TOPICS[t]}</span>`;
@@ -714,7 +714,7 @@
   function airRow() {
     const st = Air.active();
     return `<div class="card air ${st ? "on" : ""}">
-      <div class="row" id="airrow"><div class="ic" style="background:${st ? "#ff9f0a" : "#636366"}">${I.plane}</div>
+      <div class="row" id="airrow"><div class="ic pro" style="--c1:${st ? "#ff9f0a" : "#636366"};--c2:color-mix(in srgb,${st ? "#ff9f0a" : "#636366"} 62%,#000)">${I.plane}</div>
         <div class="ri"><b>وضع الطيران</b><small id="airl">${esc(Air.label())}</small></div>
         <button class="sw ${Air.get().on && st === "on" ? "on" : ""}" id="airsw"></button></div>
       ${hasNative("isAirplane") ? "" : `<div class="row"><div class="ri"><small class="warn">محتاج الإصدار 9 من التطبيق عشان يشتغل</small></div></div>`}
@@ -766,7 +766,7 @@
       if (!apkInfo) apkInfo = await (await fetch("https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/version.json?t=" + Date.now(), { cache: "no-store" })).json();
       const el = $("#updbanner");
       if (!el || !apkInfo || !(apkInfo.versionCode > (s.versionCode || 0))) return;
-      el.innerHTML = `<div class="card upd"><button class="row" id="getapk"><div class="ic" style="background:#3e91ff">${I.down || I.phone}</div>
+      el.innerHTML = `<div class="card upd"><button class="row" id="getapk"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.down || I.phone}</div>
         <div class="ri"><b>فيه إصدار جديد (${apkInfo.versionCode})</b><small class="wrap">${esc(apkInfo.notes || "")} · دوس تنزّله وبعدين «تثبيت»</small></div></button></div>`;
       $("#getapk").onclick = () => native.openUrl(apkInfo.apk);
     } catch (e) {}
@@ -794,69 +794,69 @@
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الإعدادات</h1></div>
       <div class="sec">الصوت</div>
       <div class="card">
-        <div class="row"><div class="ic" style="background:#6d5ce8">${I.key}</div>
+        <div class="row"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.key}</div>
           <div class="ri"><b>مفتاح Gemini</b><input id="gk" class="secret" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"></div></div>
-        <button class="row" id="getkey"><div class="ic" style="background:var(--blue)">${I.spark}</div>
+        <button class="row" id="getkey"><div class="ic pro" style="--c1:var(--blue);--c2:color-mix(in srgb,var(--blue) 62%,#000)">${I.spark}</div>
           <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button>
-        <div class="row"><div class="ic" style="background:#1fbf62">${I.bolt}</div>
+        <div class="row"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)">${I.bolt}</div>
           <div class="ri"><b>الحد اليومي لـ Gemini: ${Usage.budgetMin()} دقيقة</b><small>${Usage.learnedNote()}</small></div>
           <button class="chip" id="relearn">من الأول</button></div>
-        <div class="row" style="padding-bottom:0"><div class="ic" style="background:var(--accent)">${I.wave}</div><div class="ri"><b>صوت المساعد</b><small>دوس على أي صوت عشان تسمعه</small></div></div>
+        <div class="row" style="padding-bottom:0"><div class="ic pro" style="--c1:var(--accent);--c2:color-mix(in srgb,var(--accent) 62%,#000)">${I.wave}</div><div class="ri"><b>صوت المساعد</b><small>دوس على أي صوت عشان تسمعه</small></div></div>
         <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
           `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}"><span class="eq"><i></i><i></i><i></i></span>${v}</button>`).join("")}</div>
       </div>
       <div class="sec">الاتصال</div>
       <div class="card">
-        <div class="row"><div class="ic" style="background:#5a5a60">${I.server}</div>
+        <div class="row"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.server}</div>
           <div class="ri"><b>السيرفر</b><input id="srv" value="${esc(s.server)}"></div></div>
-        <div class="row"><div class="ic" style="background:#f39b26">${I.lock}</div>
+        <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
           <div class="ri"><b>القناة (سرية)</b><small>دوس عليها عشان تبان</small><input id="ch" class="secret" type="password" autocomplete="off" value="${esc(s.channel)}"></div></div>
-        <button class="row" id="copy"><div class="ic" style="background:#2fb3c6">${I.copy}</div>
+        <button class="row" id="copy"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.copy}</div>
           <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button>
       </div>
       <div class="sec">مساعد البيت</div>
       <div class="card">
-        <button class="row" id="hcopy"><div class="ic" style="background:var(--green)">${I.home}</div>
+        <button class="row" id="hcopy"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.home}</div>
           <div class="ri"><b>انسخ إعدادات الـ NAS</b><small>فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
-        <div class="row"><div class="ic" style="background:#f39b26">${I.lock}</div>
+        <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
           <div class="ri"><b>مفتاح البيت</b><input id="hsec" class="secret" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
-        <button class="row" id="hnew"><div class="ic" style="background:#f2443a">${I.key}</div>
+        <button class="row" id="hnew"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.key}</div>
           <div class="ri"><b>غيّر مفتاح البيت</b><small>لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button>
       </div>
       <div class="sec">الأجهزة</div>
       <div class="card">
-        <button class="row" id="devs"><div class="ic" style="background:#3e91ff">${I.screen}</div>
+        <button class="row" id="devs"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
           <div class="ri"><b>الأجهزة اللي في البيت</b><small class="wrap">التاجات وياسمينا بتقول إيه، الكاميرات على التلفزيون، التلفزيون والسماعة</small></div></button>
       </div>
       <div class="sec">متسألنيش تاني</div>
       <div class="card">
-        <button class="row" id="alw"><div class="ic" style="background:#1fbf62">${I.lock}</div>
+        <button class="row" id="alw"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)">${I.lock}</div>
           <div class="ri"><b>الحاجات اللي قلت عليها «متسألنيش تاني»</b><small class="wrap">شيل العلامة من أي حاجة عشان يرجع يسألك عليها</small></div></button>
       </div>
       <div class="sec">الصلاحيات</div>
       <div class="card">
-        <button class="row" id="bat"><div class="ic" style="background:var(--green)">${I.battery}</div>
+        <button class="row" id="bat"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.battery}</div>
           <div class="ri"><b>تشغيل في الخلفية</b><small class="${s.batteryOk ? "ok" : "warn"}">${s.batteryOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
-        <button class="row" id="fs"><div class="ic" style="background:#ef4b6b">${I.screen}</div>
+        <button class="row" id="fs"><div class="ic pro" style="--c1:#ef4b6b;--c2:color-mix(in srgb,#ef4b6b 62%,#000)">${I.screen}</div>
           <div class="ri"><b>الرن على الشاشة المقفولة</b><small class="${s.fullScreenOk ? "ok" : "warn"}">${s.fullScreenOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
-        ${s.installOk === undefined ? "" : `<button class="row" id="inst"><div class="ic" style="background:#8e5cf7">${I.battery}</div>
+        ${s.installOk === undefined ? "" : `<button class="row" id="inst"><div class="ic pro" style="--c1:#8e5cf7;--c2:color-mix(in srgb,#8e5cf7 62%,#000)">${I.battery}</div>
           <div class="ri"><b>التحديث لوحده</b><small class="wrap ${s.installOk ? "ok" : "warn"}">${s.installOk ? "تمام: النسخ الجديدة بتتسطب لوحدها" : "دوس وفعّل «السماح من المصدر ده» عشان يتحدّث لوحده"}</small></div></button>`}
-        ${s.popUpOk === undefined ? "" : `<button class="row" id="pop"><div class="ic" style="background:#3e91ff">${I.screen}</div>
+        ${s.popUpOk === undefined ? "" : `<button class="row" id="pop"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
           <div class="ri"><b>المكالمة تفتح على الشاشة كلها</b><small class="wrap ${s.popUpOk ? "ok" : "warn"}">${s.popUpOk ? "تمام: بتفتح زي المكالمة الحقيقية" : "دوس وفعّل «الظهور فوق التطبيقات»، وإلا هتجيلك شريط فوق بس"}</small></div></button>`}
       </div>
       ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
         const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-        return `<div class="sec">آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic" style="background:#f2443a">${I.x}</div>
+        return `<div class="sec">آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.x}</div>
           <div class="ri"><b>${esc(e.reason || "اتقطع من غير سبب")}${e.code ? " · كود " + e.code : ""}</b>
           <small>${when} · ${e.where === "mid-call" ? "في نص المكالمة بعد " + (e.seconds || 0) + " ثانية" : e.where === "connect" ? "وهو بيتصل" : esc(e.where)}${e.quota ? " · الحد خلص" : ""}</small></div></div></div>`; })()}
       ${(() => { let d; try { d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); } catch (x) {} if (!d) return "";
         const ok = d.heard > 0, quiet = d.micMax < 0.01;
-        return `<div class="sec">المايك في آخر مكالمة</div><div class="card"><div class="row"><div class="ic" style="background:${ok ? "var(--green)" : "#f2443a"}">${I.phone}</div>
+        return `<div class="sec">المايك في آخر مكالمة</div><div class="card"><div class="row"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#f2443a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#f2443a"} 62%,#000)">${I.phone}</div>
           <div class="ri"><b>${ok ? "سمعك " + d.heard + " مرة" : quiet ? "المايك مكانش بيوصل صوت" : "الصوت وصل بس Gemini ما فهمش كلام"}</b>
           <small>مستوى ${d.micMax} · ${d.micChunks} حتة صوت · ${d.inRate || "?"}Hz</small></div></div></div>`; })()}
       <div class="sec">عن التطبيق</div>
       <div class="card">
-        <button class="row" id="upd"><div class="ic" style="background:#5a5a60">${I.update}</div>
+        <button class="row" id="upd"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.update}</div>
           <div class="ri"><b>الإصدار ${s.versionCode} · الواجهة ${s.uiVersion >= 0 ? s.uiVersion : "المدمجة"}</b><small>الواجهة بتتحدث لوحدها. دوس عشان تشيك على تحديث التطبيق</small></div></button>
       </div>`;
   }
