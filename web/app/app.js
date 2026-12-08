@@ -603,6 +603,7 @@
             <small class="rhint">${t.last ? "آخر حاجة: " + esc(t.last) + " (" + esc((d.cats.find((c) => c[0] === t.last_cat) || ["", t.last_cat])[1]) + ")" : "لسه ماوصلش منه حاجة"}
               · <a href="#" data-try="${i}">جرّب</a></small>
           </div>`).join("") : "";
+      const prev = sheet.querySelector(".devsheet"), top = prev ? prev.scrollTop : 0;   // a tap redraws: stay where he was
       sheet.innerHTML = `<div class="sheet-bg show" id="dvbg"></div><div class="sheet show alwsheet devsheet"><div>
         <h3>الأجهزة</h3>
         ${!d ? `<div class="empty">${err ? esc(err) : "بجيب الإعدادات من الـ NAS…"}</div>` : `
@@ -614,7 +615,7 @@
         ${tags || `<div class="empty">مفيش تاجات</div>`}
         <div class="sec">📷 الكاميرات</div>
         <div class="dhead"><span>وش أو شخص → الكليب على التلفزيون</span>${sw('id="dcam"', d.cams_tv)}</div>
-        ${d.cams.map((c, i) => `<div class="dhead"><span>${esc(c.name)}${c.label ? ` · <b>${esc(c.label)}</b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
+        ${d.cams.map((c, i) => `<div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
           <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>`).join("")}
         <div class="dhead"><span>بث حي من كل الكاميرات على التلفزيون (شاشة مقسومة)</span></div>
         <div class="pills"><button class="opt small" data-act="live_on">شغّل البث</button><button class="opt small" data-act="live_off">اقفله</button></div>
@@ -626,6 +627,7 @@
         <div class="pills"><button class="opt small" data-act="nas_update">حدّث الـ NAS</button></div>`}
         ${busy ? `<div class="empty">${esc(busy)}</div>` : ""}
         <button class="opt" id="dvdone">تمام</button></div></div>`;
+      sheet.querySelector(".devsheet").scrollTop = top;
       sheet.querySelector("#dvbg").onclick = close;
       sheet.querySelector("#dvdone").onclick = close;
       if (!d) return;
@@ -654,7 +656,7 @@
     };
     const N = window.Native;
     const run = async (cmd, okMsg, wait) => {
-      if (wait) { busy = wait; draw(); }
+      if (wait) { busy = wait; draw(); toast(wait); }
       try { const b = await nasDevices(cmd); if (b.state) d = b.state; busy = ""; if (sheet.isConnected) draw(); toast(okMsg || b.result || "✓"); }
       catch (e) { busy = ""; if (sheet.isConnected) draw(); toast("مقدرتش أوصل للـ NAS: " + e.message); }
     };

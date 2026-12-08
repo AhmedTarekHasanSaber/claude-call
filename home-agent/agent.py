@@ -486,6 +486,16 @@ def overlap_groups(items):
         else: groups.append([it])
     return groups
 
+def cam_tag(cam, font, fallback=""):
+    """The drawtext for a tile: «Cam2 · Front» (the name from «الأجهزة»), bottom left, so it doesn't cover the
+    camera's own name and date at the top. Arabic names are shaped right to left (ffmpeg has fribidi)."""
+    try: lab = {c.get("name"): (c.get("label") or "").strip() for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or []}.get(cam, "")
+    except (OSError, ValueError, AttributeError): lab = ""
+    text = (cam or fallback) + (" · " + lab if lab else "")
+    text = re.sub(r"[:'\\%]", " ", text)
+    return (f"drawtext=fontfile={font}:text='{text}':text_shaping=1:x=12:y=h-th-14:fontsize=24:fontcolor=white:"
+            f"box=1:boxcolor=black@0.5:boxborderw=7")
+
 def build_mosaic(group):
     """One video for clips that overlap: each in its own tile, placed on one timeline (black before it starts and
     after it ends), with the clock on top. Returns the new clip's name, or None (then they play one by one)."""
@@ -500,12 +510,11 @@ def build_mosaic(group):
     args, parts = ["ffmpeg", "-y", "-v", "error"], []
     for i, (name, s, e, cam) in enumerate(group):
         args += ["-i", os.path.join(CLIPS, name)]
-        label = (cam or f"{i + 1}").replace(":", " ").replace("'", "")
         parts.append(f"[{i}:v]setpts=PTS-STARTPTS,fps=15,scale={W}:{H}:force_original_aspect_ratio=decrease,"
                      f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
                      f"tpad=start_mode=add:start_duration={s - t0:.2f}:stop_mode=add:stop_duration={t1 - e:.2f},"
                      f"trim=duration={t1 - t0:.2f},"
-                     f"drawtext=fontfile={font}:text='{label}':x=12:y=10:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=6[v{i}]")
+                     f"{cam_tag(cam, font, str(i + 1))}[v{i}]")
     # a grid for any number of cameras (up to 8): 2 side by side, 3-4 in 2x2, 5-9 in 3x3/3x2, empty tiles black
     cols = 2 if n <= 4 else 3
     rows = -(-n // cols)
@@ -731,7 +740,7 @@ def live_start():
     for i, (name, u) in enumerate(cams):
         args += ["-rtsp_transport", "tcp", "-thread_queue_size", "512", "-i", u]
         parts.append(f"[{i}:v]fps=15,scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
-                     f"drawtext=fontfile={font}:text='{name.replace(':', ' ')}':x=12:y=10:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=6[v{i}]")
+                     f"{cam_tag(name, font)}[v{i}]")
     if n == 1:
         parts.append("[v0]null[m]"); OW, OH, slots, rows, cols = W, H, 1, 1, 1
     else:
