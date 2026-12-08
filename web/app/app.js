@@ -1469,7 +1469,7 @@
           key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
           system: sys, tools: isDial ? DIAL_TOOLS : TOOLS,
           kick: resume ? resumeKick() : undefined,
-          startMuted: !resume,   // the mic is ignored until Claude has finished saying hello
+          startMuted: !resume || muted,   // the mic is ignored until Claude has finished saying hello (and stays off after a reconnect if he muted)
           onReady: () => { state = "live"; liveStart = Date.now();
             if (!resume) { const l = live; setTimeout(() => { if (!greeted && l === live && !muted) { greeted = true; l.setMuted(false); } }, 15000); }   // never stay deaf if the hello never comes
             if (resume) toast("الاتصال رجع ✓");
