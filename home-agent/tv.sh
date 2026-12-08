@@ -2,6 +2,7 @@
 # tv: control the Android TV (Haier) over adb.  Usage: tv <command> [args]
 #   on | off | status | now                 power, and what's on screen
 #   clip <url> | focus | playing | back-to <app> [play]  the app on screen, what plays, bring an app back (and resume)
+#   pos <package>                           where that app's film is now, in seconds (empty = unknown)
 #   vol [up|down] [N] | vol N | mute        volume (vol 12 = set to 12)
 #   apps | open <app> | close <app>         installed apps / open by name or package / stop
 #   home | back | ok | up | down | left | right | play | pause | next | prev | key <KEYCODE>
@@ -71,6 +72,17 @@ case "$cmd" in
     # apps without a media session (some players): any sound playing = the app on screen plays
     [ -z "$p" ] && a shell dumpsys audio 2>/dev/null | grep -q "state:started" && p=$(focus | cut -d/ -f1)
     echo "$p" ;;
+  pos) connect || exit 1   # tv pos <package>: the playback position of that app's media session, in seconds
+    up=$(a shell cat /proc/uptime 2>/dev/null | cut -d' ' -f1)
+    a shell dumpsys media_session 2>/dev/null | tr -d '\r' | awk -v want="$1" -v up="$up" '
+      /package=/{n=split($0,x,"package="); split(x[n],y," "); p=y[1]}
+      p==want && /state=PlaybackState/ {
+        if (match($0,/position=[0-9-]+/)) pos=substr($0,RSTART+9,RLENGTH-9)+0; else next
+        sp=0; if (match($0,/speed=[0-9.]+/)) sp=substr($0,RSTART+6,RLENGTH-6)+0
+        u=0; if (match($0,/updated=[0-9]+/)) u=substr($0,RSTART+8,RLENGTH-8)+0
+        if (pos<=0 || /state=(NONE|0,|ERROR|7,)/) next
+        if (/state=(PLAYING|3,)/ && sp>0 && u>0 && up>0) pos+= (up*1000-u)*sp
+        printf "%d\n", pos/1000; exit }' ;;
   clip) connect || exit 1   # tv clip <url>: play a video in VLC (it goes back to the previous app when done)
     if a shell pm list packages 2>/dev/null | grep -q "org.videolan.vlc"; then
       a shell am start -a android.intent.action.VIEW -d "$1" -t video/mp4 -p org.videolan.vlc >/dev/null && echo "playing in VLC: $1"

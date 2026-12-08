@@ -791,6 +791,7 @@ def clip_round():
     before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
     bpkg = before.split("/")[0]
     if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits for the clips
+    at0 = _film_pos(playing) if playing else None   # where the film stopped: checked again after it resumes
     if not was_on:
         r = tv("on", t=100); cam_log("TV woken for a face: " + (r[-80:] or "no answer"))
         if "TV is on" not in r:   # off the network (e.g. fully off after a power cut, or a new IP): don't try every clip
@@ -828,9 +829,24 @@ def clip_round():
     if not was_on and _watching(): cam_log("someone started watching: TV stays on"); return
     if not was_on: cam_log(f"TV off after {shown} face clip(s): " + tv("off")); return
     if now == bpkg:
-        if playing: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log("after the face clips: film resumed")
+        if playing: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log("after the face clips: film resumed"); _film_check(playing, at0)
         return
     cam_log("after the face clips: " + tv("back-to", before, *(["play"] if playing else [])))
+    if playing: _film_check(playing, at0)
+
+def _film_pos(pkg):
+    time.sleep(1)
+    r = tv("pos", pkg).strip()
+    return int(r) if r.isdigit() else None
+
+def _film_check(pkg, at0):
+    """The film should go on from where it was paused; some apps (Prime) reload from another point: log it."""
+    if at0 is None: return
+    time.sleep(8)
+    at1 = _film_pos(pkg)
+    if at1 is None: cam_log(f"film position after the clips: unknown (was {at0}s)"); return
+    off = at1 - at0 - 9
+    cam_log(f"film position: {at0}s before, {at1}s after" + (f" (jumped {off:+d}s)" if abs(off) > 30 else ""))
 
 clip_seen = [0.0]   # when the last new clip arrived
 GATHER_QUIET, GATHER_MAX = 60, 60   # a clip waits for the other cameras one minute at most (the owner asked: «دقيقة واحدة»)
