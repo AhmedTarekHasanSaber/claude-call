@@ -275,6 +275,57 @@ def watch_net():
             print("watch_net:", e, flush=True)
         time.sleep(30)
 
+# ---- new cameras join by themselves (the owner plans up to 8) ----
+CAM_LIST = "/data/cam_list.sh"          # prints the names of the cameras in Surveillance Center, one per line
+CAMS_KNOWN = "/data/cams_known.txt"     # the names already set up (first run: whatever is there, as it is now)
+
+def cam_list_setup():
+    result, sid = run_claude(
+        "مهمة إعداد: صاحب البيت ناوي يزوّد كاميرات (لحد 8)، وكل كاميرا جديدة لازم تدخل لوحدها في المراقبة وكليبات التلفزيون. "
+        f"اقرا {CAM_NOTES} و{CAM_FILE}. اكتب {CAM_LIST}: سكربت sh يتشغّل من الحاوية دي (ممكن ssh nas '...') ويطبع أسماء كل "
+        "الكاميرات المتعرّفة في Surveillance Center دلوقتي، اسم في كل سطر، بنفس الأسماء اللي البرنامج بيستخدمها، وبس "
+        "(من الـ API أو الداتابيز بتاعته، قراية بس). لازم يخلص في أقل من 20 ثانية ولو فشل مايطبعش حاجة ويرجع exit غير 0. "
+        f"جرّبه واتأكد إن أسماء الكاميرات اللي في {CAM_FILE} طالعة فيه. ضيف اللي عملته في {CAM_NOTES}. في الآخر قول في جملة اشتغل ولا لأ.",
+        mode="command")
+    cam_log("cam list setup: " + result[:300])
+
+def cam_added(new):
+    names = "، ".join(new)
+    result, sid = run_claude(
+        f"صاحب البيت ضاف كاميرا جديدة في Surveillance Center: {names}. عايزها تشتغل زي الباقيين بالظبط من غير ما يطلب. "
+        f"اقرا {CAM_NOTES} و{CAM_FILE} و{FACE_SCRIPT}. "
+        f"1) ضيفها في {CAM_FILE} (الاسم والـ IP من الراوتر وأمر check متجرّب، زي الباقيين). "
+        f"2) اتأكد إن {FACE_SCRIPT} بيطلّع أحداث الوش والشخص بتاعتها زي باقي الكاميرات (لو السكربت مكتوب فيه كاميرات بالاسم أو الرقم، زوّدها)، "
+        f"وبنفس الشكل: الكليب يبدأ قبل الحدث بـ {CLIP_PRE} ثانية ويخلص بعده بـ {CLIP_POST} ثانية، وجنبه ملف json فيه start وcamera. "
+        f"الكليبات اللي بتحصل في نفس الوقت بتتعرض مع بعض لوحدها في شاشة مقسومة لحد {MAX_TILES} كاميرات، فمش محتاج تعمل حاجة هنا. "
+        "3) لو فيه كليب حقيقي منها جرّبه، ولو فيه كليب متداخل معاه من كاميرا تانية جرّب الاتنين مع بعض "
+        "بـ `python3 /app/face_test.py <كليب1> <كليب2>`. "
+        f"4) ضيف اللي عملته في {CAM_NOTES}. في الآخر قول في جملتين: الكاميرا دخلت ولا ناقص إيه (ولو محتاجة حاجة منه زي باسورد RTSP قول فين).",
+        mode="command")
+    cam_log(f"camera added ({names}): " + result[:300])
+    report(result, sid, "الكاميرات")
+
+def check_new_cams():
+    """Hourly: a camera in Surveillance Center that wasn't there before → set it up like the others."""
+    if not os.path.exists(CAM_LIST):
+        tried = CAM_LIST + ".tried"   # a failed setup is tried again once a day, not every hour
+        if os.path.exists(FACE_SCRIPT) and not (os.path.exists(tried) and time.time() - os.path.getmtime(tried) < 86400):
+            open(tried, "w").write(time.strftime("%F %T")); cam_list_setup()
+        return
+    try:
+        r = subprocess.run(["sh", CAM_LIST], capture_output=True, text=True, timeout=60)
+    except Exception: return
+    now = [x.strip() for x in r.stdout.splitlines() if x.strip()]
+    if r.returncode != 0 or not now: return
+    try: known = [x.strip() for x in open(CAMS_KNOWN, encoding="utf-8") if x.strip()]
+    except OSError: known = None
+    if known is None:   # first run: what's there now is the starting point (some are left out on purpose)
+        open(CAMS_KNOWN, "w", encoding="utf-8").write("\n".join(now) + "\n"); return
+    new = [x for x in now if x not in known]
+    if not new: return
+    open(CAMS_KNOWN, "w", encoding="utf-8").write("\n".join(known + new) + "\n")   # asked once per camera
+    cam_added(new)
+
 def watch_cameras():
     """Every 5 minutes: is each camera on the network and is the NAS getting its video? If not, fix it; call only if that fails."""
     time.sleep(240)   # after a power cut the NAS, router and cameras come back together: give them a few minutes
@@ -315,7 +366,14 @@ def watch_cameras():
                         "options": ["أيوه حاول تاني", "سيبها"], "decisions": ["approve", "deny"]})
         except Exception as e:
             print("cameras:", e, flush=True)
+        try:
+            if time.time() - newcam_at[0] > 3600:
+                newcam_at[0] = time.time(); check_new_cams()
+        except Exception as e:
+            print("new cameras:", e, flush=True)
         time.sleep(CAM_EVERY)
+
+newcam_at = [0.0]
 
 # ---------- a face on a camera → its clip plays on the TV ----------
 # /data/face_events.sh (written once by Claude, it knows how Surveillance Camera stores events): each run prints the
@@ -387,7 +445,7 @@ def _play_one(name, bpkg):
 
 # ---- clips that happened at the same time play together: split screen, one clock for all ----
 MOSAIC_DONE = "/data/clips_meta.done"   # the face script also writes <clip>.json {"start": epoch, "camera": name} (asked once)
-MAX_TILES = 4
+MAX_TILES = 8   # the owner may add cameras: up to 8 on one screen
 
 def _probe(fp):
     try:
@@ -442,14 +500,22 @@ def build_mosaic(group):
                      f"tpad=start_mode=add:start_duration={s - t0:.2f}:stop_mode=add:stop_duration={t1 - e:.2f},"
                      f"trim=duration={t1 - t0:.2f},"
                      f"drawtext=fontfile={font}:text='{label}':x=12:y=10:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=6[v{i}]")
-    tiles = "".join(f"[v{i}]" for i in range(n))
-    if n == 2:
-        parts.append(f"{tiles}hstack=inputs=2,pad={2 * W}:{2 * H}:0:{H // 2}[m]")
-    else:
-        if n == 3: parts.append(f"color=black:s={W}x{H}:r=15:d={t1 - t0:.2f}[v3]"); tiles += "[v3]"
-        parts.append(f"{tiles}xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0[m]")
+    # a grid for any number of cameras (up to 8): 2 side by side, 3-4 in 2x2, 5-9 in 3x3/3x2, empty tiles black
+    cols = 2 if n <= 4 else 3
+    rows = -(-n // cols)
+    slots, OW = cols * rows, cols * W
+    OH = OW * 9 // 16
+    for k in range(n, slots):
+        parts.append(f"color=black:s={W}x{H}:r=15:d={t1 - t0:.2f}[v{k}]")
+    tiles = "".join(f"[v{i}]" for i in range(slots))
+    layout = "|".join(f"{(k % cols) * W}_{(k // cols) * H}" for k in range(slots))
+    parts.append(f"{tiles}xstack=inputs={slots}:layout={layout},pad={OW}:{OH}:0:(oh-ih)/2[m]")
     clock = f"%{{pts\\:localtime\\:{int(t0)}\\:%H\\\\\\:%M\\\\\\:%S}}"
-    pos = "x=w*3/4-tw/2:y=h*3/4-th/2" if n == 3 else "x=(w-tw)/2:y=h-th-18"   # (no nested quotes in f-strings: the NAS has Python < 3.12)
+    if slots > n:   # the clock sits in the empty tile (no nested quotes in f-strings: the NAS has Python < 3.12)
+        k = slots - 1; top = (OH - rows * H) // 2
+        pos = f"x={(k % cols) * W + W // 2}-tw/2:y={top + (k // cols) * H + H // 2}-th/2"
+    else:
+        pos = "x=(w-tw)/2:y=h-th-18"
     parts.append(f"[m]drawtext=fontfile={font}:text='{clock}':{pos}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8[out]")
     out = "mix-" + uuid.uuid4().hex[:10] + ".mp4"
     # the sound of every clip at its own time, over a silent base (without any audio the TV doesn't report the player
@@ -465,7 +531,7 @@ def build_mosaic(group):
     args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "64k", "-c:v", "libx264", "-preset", "ultrafast",
              "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]
     try:
-        r = subprocess.run(args, capture_output=True, text=True, timeout=600)
+        r = subprocess.run(args, capture_output=True, text=True, timeout=900)
         if r.returncode == 0: cam_log(f"mosaic of {n} clips ({int(t1 - t0)} s): {out}"); return out
         cam_log("mosaic failed: " + r.stderr[-300:])
     except Exception as e:
@@ -522,9 +588,12 @@ def preroll_setup():
 
 def clip_round():
     """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off."""
-    time.sleep(4)   # a clip from another camera may still be on its way
+    # the whole event at once: other cameras may still be recording it (each clip comes CLIP_POST s after its own
+    # action ends), so wait until no new clip came for a while, then all of them play together on one clock
+    t_start = time.time()
+    while time.time() - clip_seen[0] < GATHER_QUIET and time.time() - t_start < GATHER_MAX: time.sleep(3)
     with clip_lock:
-        first = clip_q[:MAX_CLIPS]; clip_q.clear()
+        first = clip_q[:MAX_TILES * 2]; clip_q.clear()
     if not first: return
     plan = _plan(first)
     was_on = tv("status").startswith("on")
@@ -551,14 +620,16 @@ def clip_round():
                 if was_on or _watching(): vol_back(); cam_log("someone is using the TV: leaving it"); return
                 # nobody is watching: go on with the next clip
             if stop: break
-            shown += count
+            shown += 1
         plan = []
         if stop or shown >= MAX_CLIPS:
             with clip_lock: clip_q.clear()
             break
-        time.sleep(4)   # more clips came while these played
+        time.sleep(4)   # more clips came while these played: again the whole event at once
+        t_start = time.time()
+        while clip_q and time.time() - clip_seen[0] < GATHER_QUIET and time.time() - t_start < GATHER_MAX: time.sleep(3)
         with clip_lock:
-            more = clip_q[:max(0, MAX_CLIPS - shown)]; clip_q.clear()
+            more = clip_q[:MAX_TILES * 2]; clip_q.clear()
         if more: plan = _plan(more)
     vol_back()
     now = tv("focus").split("/")[0]
@@ -569,6 +640,9 @@ def clip_round():
         if playing: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log("after the face clips: film resumed")
         return
     cam_log("after the face clips: " + tv("back-to", before, *(["play"] if playing else [])))
+
+clip_seen = [0.0]   # when the last new clip arrived
+GATHER_QUIET, GATHER_MAX = CLIP_POST + 30, 300   # seconds with no new clip before a round starts, and the most it waits
 
 def _watching():
     """Something other than the clip player is playing on the TV right now (a person put something on)."""
@@ -630,6 +704,7 @@ def watch_faces():
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
                 if names:
                     with clip_lock: clip_q.extend(n for n in names if n not in clip_q)
+                    clip_seen[0] = time.time()
                     if not (rnd and rnd.is_alive()):
                         rnd = threading.Thread(target=clip_round, daemon=True); rnd.start()
                 # clips older than a day go away
