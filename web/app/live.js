@@ -83,8 +83,11 @@
       const hp = this.inCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 90;
       const comp = this.inCtx.createDynamicsCompressor();
       comp.threshold.value = -42; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
-      const lift = this.inCtx.createGain(); lift.gain.value = +(localStorage.getItem("micBoost") || 2.2);
-      src.connect(hp); hp.connect(comp); comp.connect(lift); lift.connect(this.node);
+      // 2.2 on top of the phone's own gain and the compressor clipped loud words, and the speech-to-text got them wrong
+      const lift = this.inCtx.createGain(); lift.gain.value = +(localStorage.getItem("micBoost2") || 1.6);
+      const limit = this.inCtx.createDynamicsCompressor();   // a ceiling: nothing reaches Gemini clipped
+      limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.1;
+      src.connect(hp); hp.connect(comp); comp.connect(lift); lift.connect(limit); limit.connect(this.node);
       this.node.port.onmessage = (e) => {
         if (e.data.rms !== undefined) {
           this.micMax = Math.max(this.micMax || 0, e.data.rms);
@@ -115,7 +118,7 @@
           inputAudioTranscription: {}, outputAudioTranscription: {},
           realtimeInputConfig: { automaticActivityDetection: {
             startOfSpeechSensitivity: "START_SENSITIVITY_HIGH", endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
-            prefixPaddingMs: 300, silenceDurationMs: 1100 } }
+            prefixPaddingMs: 300, silenceDurationMs: 850 } }   // 1100 felt slow: it answered long after he stopped
         } }));
         ws.onmessage = async (ev) => {
           const txt = typeof ev.data === "string" ? ev.data : await ev.data.text();

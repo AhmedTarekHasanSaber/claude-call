@@ -706,9 +706,9 @@
         ${!d ? `<div class="empty">${err ? esc(err) : "بجيب الإعدادات من الـ NAS…"}</div>` : `
         <div class="dtiles">
           ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال · دوس للاختيارات" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
-          ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "على التلفزيون" : "مقفول")}
+          ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "شغال · دوس تشوفه" : "دوس تشوفه دلوقتي")}
           ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
-          ${tile("cams", "كليبات الكاميرات", !!d.cams_tv, d.cams_tv ? DEV_ICONS.camOn : DEV_ICONS.camOff, "#ffb547", "#c26a06", d.cams_tv ? "بتطلع على التلفزيون" : "مش بتطلع")}
+          ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) : "لسه مفيش")}
           ${tile("tags", "التاجات", tagsOn() > 0, DEV_ICONS.tag, "#ff8fc7", "#b0306e", d.tags.length ? `${tagsOn()} من ${d.tags.length} بتتقال` : "لسه مفيش")}
           ${Object.entries(d.hosts || {}).map(([k, h]) => tile("h:" + k, esc(h.name), !!h.on, k === "router" ? ICONS.router[2] : DEV_ICONS.laptop,
             k === "router" ? "#2ad4d4" : "#b7a6ff", k === "router" ? "#0a6f9e" : "#5a3fd6", h.on ? "شغال · دوس للاختيارات" : "مقفول · دوس للاختيارات")).join("")}
@@ -743,13 +743,25 @@
           ]);
           return;
         }
-        if (t === "cams") { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); return; }
+        // the cameras on the phone (home Wi-Fi: the NAS serves them on the LAN), in the phone's browser
+        const openCam = (src) => { if (!d.clips_url) { toast("مش عارف عنوان الـ NAS لسه"); return; } N.openUrl(d.clips_url + "/play.html?src=" + encodeURIComponent(src)); };
+        if (t === "cams") { if (d.last_clip) openCam(d.last_clip.name); else toast("لسه مفيش كليبات"); return; }
+        if (t === "live") {
+          pend = "live"; draw(); toast("بجهّز البث… ثواني");
+          nasDevices({ op: "act", what: "live_phone" }).then((b) => {
+            if (b.state) { d = b.state; keep(d); } pend = ""; redraw();
+            if (/جاهز|شغال/.test(b.result || "")) openCam("live.m3u8"); else toast(b.result || "البث ماشتغلش");
+          }).catch((e) => { pend = ""; redraw(); toast("مقدرتش أوصل للـ NAS: " + e.message); });
+          return;
+        }
         if (stale) { toast("لحظة، بجيب حالته دلوقتي"); return; }   // don't flip what may have changed since last time
         if (t === "tv" && tvOn()) {   // on: what he most likely wants is in a small menu; off: a tap turns it on
           actionMenu("التلفزيون", "شغال", true, [
             ["وقّف / كمّل اللي شغال", () => run({ op: "act", what: "tv_pause" }, "✓")],
             ["علّي الصوت", () => run({ op: "act", what: "tv_vol_up" })],
             ["وطّي الصوت", () => run({ op: "act", what: "tv_vol_down" })],
+            [d.live ? "اقفل بث الكاميرات" : "اعرض الكاميرات على التلفزيون", () => run({ op: "act", what: d.live ? "live_off" : "live_on" }, null, d.live ? "بقفل البث…" : "بفتح البث على التلفزيون… ممكن ياخد دقيقة")],
+            [d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)", () => { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); }],
             ["اقفل التلفزيون", () => { d.tv = "asleep"; pend = "tv"; run({ op: "act", what: "tv_off" }, null, "بقفل التلفزيون…"); }],
           ]);
           return;
@@ -1334,7 +1346,7 @@
       };
       $("#b-key").onclick = showType;
       $("#b-opt").onclick = showOptions;
-      $("#b-more").onclick = showQuick;
+      $("#b-more").onclick = showMore;
       $("#b-spk").onclick = (e) => { speaker = !speaker; e.currentTarget.classList.toggle("on", speaker); native.setSpeaker(speaker); };
       $("#b-rep").onclick = () => { if (live) live.say("(المستخدم طلب تكرر السؤال. كرره باختصار.)"); else fallbackAsk(true); };
       $("#b-cap").onclick = (e) => { captionsOn = !captionsOn; e.currentTarget.classList.toggle("on", captionsOn); cap.classList.toggle("off", !captionsOn); };
@@ -1365,6 +1377,27 @@
       const go = () => { const v = $("#ti").value.trim(); if (v) { closeSheet(); submit(v, null, "text"); } };
       $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
       setTimeout(() => $("#ti").focus(), 320);
+    }
+    // «المزيد»: the assistant's voice can change mid-call (the session reconnects with the new voice and goes on)
+    const VOICES = ["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"];
+    let voiceKick = false;
+    function showMore() {
+      const cur = localStorage.getItem("voice") || config.voice;
+      openSheet(`<h3>صوت المساعد</h3><div class="chips" id="mv">${VOICES.map((v) => `<button class="chip ${v === cur ? "on" : ""}" data-v="${v}">${v}</button>`).join("")}</div>`
+        + (state === "ringing" || !isDial ? `<button class="opt" id="mq" style="margin-top:10px">${I.msg} رد برسالة</button>` : ""));
+      $("#sheetc").querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { closeSheet(); switchVoice(b.dataset.v); });
+      if ($("#mq")) $("#mq").onclick = () => { closeSheet(); showQuick(); };
+    }
+    async function switchVoice(v) {
+      if (v === (localStorage.getItem("voice") || config.voice)) return;
+      localStorage.setItem("voice", v);
+      const key = native.getGeminiKey();
+      if (!live || !key || state === "ended") { toast("✓ الصوت هيبقى " + v); return; }
+      toast("بغيّر الصوت لـ " + v + "…");
+      voiceKick = true;
+      const old = live; live = null; old.stop(); closeSegment();
+      lastEl = null; lastRole = null; turnText = "";
+      if (!(await startLive(key, true))) { toast("مقدرتش أغيّر الصوت، هكمل بصوت الموبايل"); fallbackAsk(false); }
     }
     function showQuick() {
       openSheet(`<h3>${esc(title)}</h3><p>${esc(q.question)}</p>` + askHTML() + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("") +
@@ -1613,6 +1646,7 @@
     const BYE = /(?<!ال)سلام(?! عليكم)|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله|شكرا(ً)? لوقتك|في أي وقت|ربنا معاك|يومك (سعيد|حلو)|نهارك (سعيد|فل)|تؤمرني/i;
     // after a drop: answer him if he spoke last; if Claude was the last to speak, say nothing and wait
     function resumeKick() {
+      if (voiceKick) { voiceKick = false; return "(صوتك اتغيّر دلوقتي لأنه طلب كده. قول «كده الصوت ده أحسن؟» بس واستنى رده.)"; }
       const last = [...cap.children].filter((d) => d.textContent.trim() && !d.classList.contains("typing")).pop();
       if (!last) return "(الخط رجع. قول «أيوه معاك» بس.)";
       if (last.classList.contains("you")) return "(الخط رجع. رد على آخر كلامه بجملة قصيرة، من غير ما تعلّق على القطع.)";
@@ -1671,7 +1705,7 @@
               sentCmds.push(c);
               // his own words go along: the model summarised once, put an English word in and lost «امبارح أو النهارده»
               const his = ownerSaid.trim().replace(/\s+/g, " "); ownerSaid = "";
-              submit(his && !c.includes(his) ? `${c}\n(كلامه بالظبط: «${his.slice(-600)}»)` : c, "instructions", "voice");
+              submit(his && !c.includes(his) ? `${c}\n(كلامه زي ما اتكتب أوتوماتيك، ممكن تكون فيه كلمات متسمعة غلط فاعتمد على الطلب اللي فوق لو اختلفوا: «${his.slice(-600)}»)` : c, "instructions", "voice");
               // it already said «بعته» before calling: the model talks again after the tool reply ("بعته. تمام كده؟"). Mute that echo until he speaks.
               if (live && /بعت|تمام|حاضر|ماشي/.test(turnText)) {
                 const l = live; l.silenced = true; echoMute = true;
@@ -1922,6 +1956,7 @@ ${EGY}
    لو اشتكى إن طلب قديم ماتنفذش، ابعت طلب جديد فيه الشكوى بالتفصيل (عشان الـ NAS يشوف المشكلة)، مش نفس الطلب القديم بالحرف.
 5. لو قال لأ أو خلاص أو شكراً أو مع السلامة، ودّعه بكلمة واحدة ونادِ end_call في نفس الوقت. ماتسيبش المكالمة مفتوحة بعد الوداع.
 ماتقولش أبداً إنك بعت حاجة من غير ما تنادي send_command.
+لو كلامه مش واضح أو جملة مش منطقية (زي «الطريقة لسه لونها إيه»)، ماتبعتهاش زي ما هي: قوله اللي فهمته في جملة («قصدك …؟») وابعت بعد ما يأكد.
 المكتب اللي في الشغل (مكتب بيطلع وينزل): أي طلب عنه نادِ desk على طول، مش send_command، ومن غير ما تسأله تأكيد:
 «ارفع المكتب» = up، «نزّل المكتب» = down، «ظبط المكتب أنا في الشغل» أو أي حاجة بالمعنى ده = work، رقم («خليه ١١٠») = height مع cm، «وقّفه» = stop، «هو على كام؟» = status.
 «أعلى شوية» أو «أوطى شوية» = height بتلاتة سنتي زيادة أو ناقص من آخر ارتفاع وقف عليه، ولو قال رقم بالزيادة («زوّد خمسة») احسبه من آخر ارتفاع.

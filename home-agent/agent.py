@@ -434,9 +434,22 @@ def lan_ip(toward):
     try: s2.connect((toward, 80)); return s2.getsockname()[0]
     finally: s2.close()
 
+PLAYER_HTML = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>الكاميرات</title>
+<style>html,body{margin:0;background:#000;height:100%}video{width:100%;height:100%;object-fit:contain}
+p{position:fixed;top:8px;left:0;right:0;text-align:center;color:#aaa;font:15px sans-serif}</style>
+<p id=m>بيحمّل…</p><video id=v controls autoplay playsinline muted></video>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script><script>
+var s=new URLSearchParams(location.search).get("src")||"live.m3u8",v=document.getElementById("v"),m=document.getElementById("m");
+v.onplaying=function(){m.textContent="";v.muted=false};
+if(/m3u8$/.test(s)&&window.Hls&&Hls.isSupported()){var h=new Hls({liveSyncDurationCount:2});h.loadSource(s);h.attachMedia(v);
+ h.on(Hls.Events.ERROR,function(e,d){if(d.fatal){m.textContent="البث لسه بيبدأ…";setTimeout(function(){location.reload()},3000)}})}
+else v.src=s;
+</script>"""
+
 def serve_clips():
     import functools, http.server
     os.makedirs(CLIPS, exist_ok=True)
+    with open(os.path.join(CLIPS, "play.html"), "w", encoding="utf-8") as f: f.write(PLAYER_HTML)   # the phone opens clips and the live view in this
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
         def list_directory(self, path): self.send_error(404); return None   # no index: only a name you were given
@@ -843,7 +856,7 @@ def live_stop(why=""):
             try: os.remove(os.path.join(CLIPS, f))
             except OSError: pass
 
-def live_start():
+def live_start(on_tv=True):
     """Every camera that answers, in one grid with the clock, as HLS on the clip server; the TV opens it in VLC."""
     live_stop()
     try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
@@ -889,13 +902,14 @@ def live_start():
             err = open("/tmp/live.err").read()[-200:]; live["p"] = None
             cam_log("live view failed: " + err); return "البث ماشتغلش: " + err[-120:]
         if os.path.exists(os.path.join(CLIPS, "live.m3u8")) and len([f for f in os.listdir(CLIPS) if f.startswith("live-")]) >= 2: break
+    if not on_tv:   # for the phone: the stream is ready, he opens it (stops by itself after LIVE_MAX)
+        cam_log(f"live view for the phone: {', '.join(c[0] for c in cams)}")
+        return f"البث الحي جاهز: {len(cams)} كاميرا ({', '.join(labels.get(c[0]) or c[0] for c in cams)})"
     if not tv("status").startswith("on"):
         r = tv("on", t=100)
         if "TV is on" not in r: live_stop("TV won't come on"); return "التلفزيون مش بيفتح"
         time.sleep(2)
     tv_ip = open("/data/tv_ip").read().strip()
-    v, lufs = clip_volume(os.path.join(CLIPS, name))
-    tv("vol", str(v)); cam_log(f"clip sound {lufs if lufs is None else round(lufs, 1)} LUFS -> TV volume {v}")
     tv("clip", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/live.m3u8")
     cam_log(f"live view on TV: {', '.join(c[0] for c in cams)}")
     threading.Thread(target=_live_watch, args=(live["p"],), daemon=True).start()
@@ -1405,10 +1419,27 @@ def devices_state():
         "tv": _tv_status_quick(),
         "hosts": _hosts_online(),
         "yasmina": yas_state(),
+        "clips_url": _clips_url(), "last_clip": _last_clip(),
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
     }
+
+def _clips_url():
+    """Where the phone opens clips and the live view (on the home Wi-Fi)."""
+    try: return f"http://{lan_ip(open('/data/tv_ip').read().strip() or '8.8.8.8')}:{FACE_PORT}"
+    except OSError: return ""
+
+def _last_clip():
+    """The newest event clip (a split screen or one camera), for «الكليبات» on the phone."""
+    try:
+        fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-"))]   # rng- = one tile's cut
+        mt = lambda x: os.path.getmtime(os.path.join(CLIPS, x))
+        f = max(fs, key=mt)
+        mix = [x for x in fs if x.startswith("mix-") and mt(x) >= mt(f) - 600]   # the whole event on one screen, when it was made
+        if mix: f = max(mix, key=mt)
+        return {"name": f, "t": time.strftime("%d/%m %H:%M", time.localtime(os.path.getmtime(os.path.join(CLIPS, f))))}
+    except (OSError, ValueError): return None
 
 _tvst = {"v": "?", "t": 0.0, "busy": False}
 
@@ -1465,6 +1496,7 @@ def devices(msg):
                     res = ((r.stdout or "") + (r.stderr or "")).strip()[-400:] or "المكتب مارجّعش رد"
                 print("devices: desk", args, res[:80], flush=True)
                 ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
+            elif what == "live_phone": res = live_start(on_tv=False)
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
             elif what == "yas_vol":
                 lv = max(0.0, min(1.0, float(req.get("level"))))
