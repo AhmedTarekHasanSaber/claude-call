@@ -594,6 +594,32 @@
   const DEV_ICONS = {
     tv: "<path d=\"M216,64H147.31l34.35-34.34a8,8,0,1,0-11.32-11.32L128,60.69,85.66,18.34A8,8,0,0,0,74.34,29.66L108.69,64H40A16,16,0,0,0,24,80V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,136H40V80H216V200ZM200,100v80a4,4,0,0,1-4,4H60a4,4,0,0,1-4-4V100a4,4,0,0,1,4-4H196A4,4,0,0,1,200,100Z\"/>", live: "<path d=\"M168,128a40,40,0,1,1-40-40A40,40,0,0,1,168,128Zm40,0a79.74,79.74,0,0,0-20.37-53.33,8,8,0,1,0-11.92,10.67,64,64,0,0,1,0,85.33,8,8,0,0,0,11.92,10.67A79.79,79.79,0,0,0,208,128ZM80.29,85.34A8,8,0,1,0,68.37,74.67a79.94,79.94,0,0,0,0,106.67,8,8,0,0,0,11.92-10.67,63.95,63.95,0,0,1,0-85.33Zm158.28-4A119.48,119.48,0,0,0,213.71,44a8,8,0,1,0-11.42,11.2,103.9,103.9,0,0,1,0,145.56A8,8,0,1,0,213.71,212,120.12,120.12,0,0,0,238.57,81.29ZM32.17,168.48A103.9,103.9,0,0,1,53.71,55.22,8,8,0,1,0,42.29,44a119.87,119.87,0,0,0,0,168,8,8,0,1,0,11.42-11.2A103.61,103.61,0,0,1,32.17,168.48Z\"/>", spkOn: "<path d=\"M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z\"/>", spkOff: "<path d=\"M213.92,210.62a8,8,0,1,1-11.84,10.76L160,175.09v48.6a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.55-51A4,4,0,0,1,80,176.18V87.09L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-27.21-55.46a8,8,0,0,0,11.29-.7,40,40,0,0,0,0-52.88,8,8,0,1,0-12,10.57,24,24,0,0,1,0,31.72A8,8,0,0,0,186.71,155.16Zm40.92-80.49a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66ZM153,119.87a4,4,0,0,0,7-2.7V32.25a8.27,8.27,0,0,0-2.88-6.4,8,8,0,0,0-10-.16L103.83,59.33a4,4,0,0,0-.5,5.85ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Z\"/>", camOn: "<path d=\"M192,72V184a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V72A16,16,0,0,1,32,56H176A16,16,0,0,1,192,72Zm58,.25a8.23,8.23,0,0,0-6.63,1.22L209.78,95.86A4,4,0,0,0,208,99.19v57.62a4,4,0,0,0,1.78,3.33l33.78,22.52a8,8,0,0,0,8.58.19,8.33,8.33,0,0,0,3.86-7.17V80A8,8,0,0,0,250,72.25Z\"/>", camOff: "<path d=\"M256,80.23v95.45a8.33,8.33,0,0,1-3.86,7.17,8,8,0,0,1-8.58-.19l-33.78-22.52a4,4,0,0,1-1.78-3.33V99.19a4,4,0,0,1,1.78-3.32l33.78-22.53a8,8,0,0,1,9.73.66A8.23,8.23,0,0,1,256,80.23ZM53.92,34.62A8,8,0,1,0,42.08,45.38L51.73,56H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H182.64l19.44,21.38a8,8,0,1,0,11.84-10.76ZM185,155.07a4,4,0,0,0,7-2.7V72a16,16,0,0,0-16-16H104a4,4,0,0,0-3,6.69Z\"/>",
   };
+  DEV_ICONS.laptop = "<path d=\"M232,168h-8V72a24,24,0,0,0-24-24H56A24,24,0,0,0,32,72v96H24a8,8,0,0,0-8,8v16a24,24,0,0,0,24,24H216a24,24,0,0,0,24-24V176A8,8,0,0,0,232,168ZM112,72h32a8,8,0,0,1,0,16H112a8,8,0,0,1,0-16ZM224,192a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8v-8H224Z\"/>";
+  // computers and the router: a tap opens a small menu; the choice goes to the house as a written request (the NAS does it)
+  const HOST_MENU = {
+    router: [["حالته", "قولي حالة الراوتر والنت دلوقتي"], ["مين متوصل؟", "مين متوصل بالواي فاي دلوقتي؟"], ["سرعة النت", "اعمل اختبار سرعة للنت وقولي النتيجة"],
+      ["ريستارت", "اعمل ريستارت للراوتر", 1]],
+    pc: [["حالته", "قولي حالة %s دلوقتي"], ["صحّيه", "صحّي %s"], ["اقفل الشاشة", "اقفل شاشة %s"], ["نيّمه", "نيّم %s", 1],
+      ["ريستارت", "اعمل ريستارت لـ%s", 1], ["اقفله", "اقفل %s خالص (shutdown)", 1]],
+  };
+  function hostMenu(k, h) {
+    const items = HOST_MENU[k === "router" ? "router" : "pc"], m = document.createElement("div");
+    let sure = -1;
+    const draw = () => {
+      m.innerHTML = `<div class="sheet-bg show" id="hmbg"></div><div class="sheet show alwsheet hostmenu"><div>
+        <h3>${esc(h.name)} <small class="${h.on ? "ok" : "warn"}">${h.on ? "على الشبكة" : "مش على الشبكة"}</small></h3>
+        ${items.map(([l, , risky], i) => `<button class="opt ${risky ? "risky" : ""} ${sure === i ? "sure" : ""}" data-i="${i}">${sure === i ? "متأكد؟ دوس تاني عشان " + l : l}</button>`).join("")}
+        <button class="opt ghost" id="hmx">خلاص</button></div></div>`;
+      m.querySelector("#hmbg").onclick = m.querySelector("#hmx").onclick = () => m.remove();
+      m.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => {
+        const i = +b.dataset.i, [l, text, risky] = items[i]; native.vibrate(15);
+        if (risky && sure !== i) { sure = i; draw(); return; }   // anything that cuts it off asks twice
+        m.remove();
+        Home.command(text.replace("%s", h.name)).then(() => toast("✓ بعته للبيت: " + l + " · هيرد عليك")).catch((e) => toast("هيتبعت أول ما النت يرجع: " + e.message));
+      });
+    };
+    document.body.appendChild(m); draw();
+  }
   function devicesSheet() {
     const sheet = document.createElement("div");
     // the last state shows at once (kept on the phone); the NAS's fresh answer replaces it a moment later
@@ -623,6 +649,8 @@
           ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "على التلفزيون" : "مقفول")}
           ${tile("spk", "ياسمينا", !!d.speaker, d.speaker ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", d.speaker ? "بتقول التاجات" : "ساكتة")}
           ${tile("cams", "كليبات الكاميرات", !!d.cams_tv, d.cams_tv ? DEV_ICONS.camOn : DEV_ICONS.camOff, "#ffb547", "#c26a06", d.cams_tv ? "بتطلع على التلفزيون" : "مش بتطلع")}
+          ${Object.entries(d.hosts || {}).map(([k, h]) => tile("h:" + k, esc(h.name), !!h.on, k === "router" ? ICONS.router[2] : DEV_ICONS.laptop,
+            k === "router" ? "#2ad4d4" : "#b7a6ff", k === "router" ? "#0a6f9e" : "#5a3fd6", h.on ? "شغال · دوس للاختيارات" : "مقفول · دوس للاختيارات")).join("")}
         </div>
         <div class="sec">🔊 ياسمينا</div>
         <button class="opt small" data-act="say_test">قول جملة تجربة</button>
@@ -643,7 +671,9 @@
       if (!d) return;
       const save = (patch, msg) => run({ op: "set", ...patch }, msg || "✓ اتحفظ");
       sheet.querySelectorAll("[data-tile]").forEach((b) => b.onclick = () => {
-        const t = b.dataset.tile; if (pend) return; native.vibrate(15);
+        const t = b.dataset.tile;
+        if (t.startsWith("h:")) { hostMenu(t.slice(2), d.hosts[t.slice(2)]); return; }
+        if (pend) return; native.vibrate(15);
         if (t === "spk") { d.speaker = !d.speaker; draw(); save({ speaker: d.speaker }, d.speaker ? "✓ ياسمينا هتقول التاجات" : "✓ ياسمينا ساكتة"); return; }
         if (t === "cams") { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); return; }
         if (stale) { toast("لحظة، بجيب حالته دلوقتي"); return; }   // don't flip what may have changed since last time

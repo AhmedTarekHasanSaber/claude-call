@@ -604,6 +604,35 @@ def range_setup():
     report(result, sid, "الكاميرات")
 
 LABELS_DONE = "/data/cam_labels.done"
+HOSTS_FILE = "/data/hosts.json"   # «الأجهزة»: router, Mac, Dynabook {"mac": {"name": "الماك", "ip": "...", "hw": "aa:bb:.."}, ...}
+
+def hosts_setup():
+    result, sid = run_claude(
+        "مهمة طلبها صاحب البيت: صفحة «الأجهزة» في الموبايل هيبقى فيها الراوتر والماك (T-Air) والداينابوك (Dynabook)، "
+        "ولما يدوس على واحد منهم يختار يعمل فيه إيه. اقرا devices.md وnotes.md (طرق الدخول على كل جهاز). "
+        f"اكتب {HOSTS_FILE} بالشكل ده: " + '{"router": {"name": "الراوتر", "ip": "..."}, "mac": {"name": "الماك", "ip": "...", "hw": "<MAC address>"}, '
+        '"dynabook": {"name": "الداينابوك", "ip": "...", "hw": "<MAC address>"}} '
+        "(الـ IP والـ MAC من جدول الراوتر أو اللي متسجّل؛ لو الجهاز بياخد IP متغيّر اكتب آخر واحد). "
+        "وبعدين اتأكد إزاي تعمل لكل جهاز الحاجات دي واكتبها في devices.md تحت عنوان «أوامر صفحة الأجهزة»، من غير باسوردات: "
+        "الراوتر: ريستارت، مين متوصل، سرعة النت. الماك والداينابوك: تصحيه (Wake-on-LAN بالـ MAC)، تقفل الشاشة، تنيّمه، ريستارت، تقفله، حالته. "
+        "جرّب بس الحاجات اللي مش بتقطع حاجة (حالته، مين متوصل)؛ ماتعملش ريستارت ولا تقفل ولا تنيّم أي جهاز دلوقتي. "
+        "في الآخر قول في جملتين: الأجهزة التلاتة اتلاقت ولا لأ، وإيه اللي مش هينفع يتعمل لكل واحد ولازم منه إيه.", mode="command")
+    open(HOSTS_FILE + ".done", "w").write(time.strftime("%F %T"))
+    cam_log("hosts setup: " + result[:300])
+    report(result, sid, "الأجهزة")
+
+def _hosts_online():
+    """{"mac": {"name": .., "on": bool}, ...}: one quick ping each, all at once (the page must not wait)."""
+    try: hs = json.load(open(HOSTS_FILE, encoding="utf-8"))
+    except (OSError, ValueError): return {}
+    out = {}
+    def one(k, h):
+        ok = bool(h.get("ip")) and subprocess.run(["ping", "-c", "1", "-W", "1", h["ip"]], capture_output=True).returncode == 0
+        out[k] = {"name": h.get("name") or k, "on": ok}
+    th = [threading.Thread(target=one, args=(k, h), daemon=True) for k, h in hs.items() if isinstance(h, dict)]
+    for x in th: x.start()
+    for x in th: x.join(2.5)
+    return dict(out)
 
 def labels_setup():
     """Once: a short Arabic name for each camera from what it shows (the owner sees «Cam2 · البوابة» in the app)."""
@@ -958,6 +987,8 @@ def watch_faces():
                 range_setup()
             elif os.path.exists(FACE_SCRIPT) and not os.path.exists(HOLISTIC_TEST):
                 holistic_test()
+            elif not os.path.exists(HOSTS_FILE + ".done"):
+                hosts_setup()
             if os.path.exists(FACE_SCRIPT) and os.path.exists(FACE_ON_FILE):
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
@@ -1266,6 +1297,7 @@ def devices_state():
                   "last": seen.get(t, ["", ""])[0], "last_cat": seen.get(t, ["", ""])[1]} for t in c.get("tags") or []],
         "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
         "tv": _tv_status_quick(),
+        "hosts": _hosts_online(),
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
