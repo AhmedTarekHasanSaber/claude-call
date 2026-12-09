@@ -931,6 +931,11 @@
     const voice = localStorage.getItem("voice") || config.voice;
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الإعدادات</h1></div>
+      <div class="sec">الأجهزة</div>
+      <div class="card">
+        <button class="row" id="devs"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
+          <div class="ri"><b>الأجهزة اللي في البيت</b><small class="wrap">التلفزيون وياسمينا والكاميرات والراوتر والكمبيوترات</small></div></button>
+      </div>
       <div class="sec">الصوت</div>
       <div class="card">
         <div class="row"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.key}</div>
@@ -961,11 +966,6 @@
           <div class="ri"><b>مفتاح البيت</b><input id="hsec" class="secret" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
         <button class="row" id="hnew"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.key}</div>
           <div class="ri"><b>غيّر مفتاح البيت</b><small>لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button>
-      </div>
-      <div class="sec">الأجهزة</div>
-      <div class="card">
-        <button class="row" id="devs"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
-          <div class="ri"><b>الأجهزة اللي في البيت</b><small class="wrap">التاجات وياسمينا بتقول إيه، الكاميرات على التلفزيون، التلفزيون والسماعة</small></div></button>
       </div>
       <div class="sec">متسألنيش تاني</div>
       <div class="card">
