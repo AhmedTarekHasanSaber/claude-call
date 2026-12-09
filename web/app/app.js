@@ -644,6 +644,7 @@
     tv: "<path d=\"M216,64H147.31l34.35-34.34a8,8,0,1,0-11.32-11.32L128,60.69,85.66,18.34A8,8,0,0,0,74.34,29.66L108.69,64H40A16,16,0,0,0,24,80V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,136H40V80H216V200ZM200,100v80a4,4,0,0,1-4,4H60a4,4,0,0,1-4-4V100a4,4,0,0,1,4-4H196A4,4,0,0,1,200,100Z\"/>", live: "<path d=\"M168,128a40,40,0,1,1-40-40A40,40,0,0,1,168,128Zm40,0a79.74,79.74,0,0,0-20.37-53.33,8,8,0,1,0-11.92,10.67,64,64,0,0,1,0,85.33,8,8,0,0,0,11.92,10.67A79.79,79.79,0,0,0,208,128ZM80.29,85.34A8,8,0,1,0,68.37,74.67a79.94,79.94,0,0,0,0,106.67,8,8,0,0,0,11.92-10.67,63.95,63.95,0,0,1,0-85.33Zm158.28-4A119.48,119.48,0,0,0,213.71,44a8,8,0,1,0-11.42,11.2,103.9,103.9,0,0,1,0,145.56A8,8,0,1,0,213.71,212,120.12,120.12,0,0,0,238.57,81.29ZM32.17,168.48A103.9,103.9,0,0,1,53.71,55.22,8,8,0,1,0,42.29,44a119.87,119.87,0,0,0,0,168,8,8,0,1,0,11.42-11.2A103.61,103.61,0,0,1,32.17,168.48Z\"/>", spkOn: "<path d=\"M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z\"/>", spkOff: "<path d=\"M213.92,210.62a8,8,0,1,1-11.84,10.76L160,175.09v48.6a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.55-51A4,4,0,0,1,80,176.18V87.09L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-27.21-55.46a8,8,0,0,0,11.29-.7,40,40,0,0,0,0-52.88,8,8,0,1,0-12,10.57,24,24,0,0,1,0,31.72A8,8,0,0,0,186.71,155.16Zm40.92-80.49a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66ZM153,119.87a4,4,0,0,0,7-2.7V32.25a8.27,8.27,0,0,0-2.88-6.4,8,8,0,0,0-10-.16L103.83,59.33a4,4,0,0,0-.5,5.85ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Z\"/>", camOn: "<path d=\"M192,72V184a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V72A16,16,0,0,1,32,56H176A16,16,0,0,1,192,72Zm58,.25a8.23,8.23,0,0,0-6.63,1.22L209.78,95.86A4,4,0,0,0,208,99.19v57.62a4,4,0,0,0,1.78,3.33l33.78,22.52a8,8,0,0,0,8.58.19,8.33,8.33,0,0,0,3.86-7.17V80A8,8,0,0,0,250,72.25Z\"/>", camOff: "<path d=\"M256,80.23v95.45a8.33,8.33,0,0,1-3.86,7.17,8,8,0,0,1-8.58-.19l-33.78-22.52a4,4,0,0,1-1.78-3.33V99.19a4,4,0,0,1,1.78-3.32l33.78-22.53a8,8,0,0,1,9.73.66A8.23,8.23,0,0,1,256,80.23ZM53.92,34.62A8,8,0,1,0,42.08,45.38L51.73,56H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H182.64l19.44,21.38a8,8,0,1,0,11.84-10.76ZM185,155.07a4,4,0,0,0,7-2.7V72a16,16,0,0,0-16-16H104a4,4,0,0,0-3,6.69Z\"/>",
   };
   DEV_ICONS.desk = "<path d=\"M248,64H8A8,8,0,0,0,8,80h8V192a8,8,0,0,0,16,0V144H224v48a8,8,0,0,0,16,0V80h8a8,8,0,0,0,0-16ZM80,112H56a8,8,0,0,1,0-16H80a8,8,0,0,1,0,16Zm56,8a8,8,0,0,1-16,0V88a8,8,0,0,1,16,0Zm64-8H176a8,8,0,0,1,0-16h24a8,8,0,0,1,0,16Z\"/>";
+  DEV_ICONS.bolt = "<path d=\"M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z\"/>";
   DEV_ICONS.laptop = "<path d=\"M232,168h-8V72a24,24,0,0,0-24-24H56A24,24,0,0,0,32,72v96H24a8,8,0,0,0-8,8v16a24,24,0,0,0,24,24H216a24,24,0,0,0,24-24V176A8,8,0,0,0,232,168ZM112,72h32a8,8,0,0,1,0,16H112a8,8,0,0,1,0-16ZM224,192a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8v-8H224Z\"/>";
   // computers and the router: a tap opens a small menu; the choice goes to the house as a written request (the NAS does it)
   const HOST_MENU = {
@@ -685,6 +686,28 @@
     const sw = (attrs, on) => `<button class="dsw ${on ? "on" : ""}" ${attrs}></button>`;
     const tvOn = () => /^\s*on\b/.test(d.tv || "");
     // ياسمينا: colored while she plays something (a tap stops it); with no word from her yet, the tag announcements
+    // «الكهربا»: the NAS answering = power is on; the cuts come from its heartbeat log
+    const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 60 ? `من ${m} دقيقة` : m < 1440 ? `من ${Math.round(m / 60)} ساعة` : `من ${Math.round(m / 1440)} يوم`; };
+    const dur = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + " دقيقة" : Math.floor(m / 60) + " ساعة" + (m % 60 ? " و" + (m % 60) + " دقيقة" : ""); };
+    const powerSub = () => { const p = d.power; if (!p) return "شغالة"; const c = (p.cuts || [])[0]; return c ? "شغالة · آخر قطع " + ago(c.to) : "شغالة · مفيش قطع متسجل"; };
+    function powerView() {
+      const p = d.power || {}, cuts = p.cuts || [], now = Date.now() / 1000;
+      const inDays = (n) => cuts.filter((c) => now - c.to < n * 86400);
+      const total = (l) => l.reduce((a, c) => a + (c.to - c.from), 0);
+      const fmt = (t) => new Date(t * 1000).toLocaleString("ar-EG", { weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" });
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show" id="pwbg"></div><div class="sheet show alwsheet powview"><div>
+        <h3>الكهربا <small class="ok">شغالة${p.since ? " " + ago(p.since).replace("من", "من غير قطع من") : ""}</small></h3>
+        <div class="pwstats"><div><b>${inDays(7).length}</b><small>قطع الأسبوع ده<br>${inDays(7).length ? dur(total(inDays(7))) : "—"}</small></div>
+          <div><b>${inDays(30).length}</b><small>قطع الشهر ده<br>${inDays(30).length ? dur(total(inDays(30))) : "—"}</small></div></div>
+        <div class="sec">آخر الانقطاعات</div>
+        ${cuts.length ? `<div class="card">${cuts.slice(0, 20).map((c) => `<div class="row"><div class="ri"><b>${fmt(c.from)}</b><small>لحد ${new Date(c.to * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" })} · ${dur(c.to - c.from)}</small></div></div>`).join("")}</div>`
+          : `<div class="empty">مفيش انقطاعات متسجلة</div>`}
+        <small class="rhint">الـ NAS بيسجل القطع لما يقوم بعده (من آخر مرة كان شغال لحد ما رجع).</small>
+        <button class="opt" id="pwx" style="margin-top:10px">تمام</button></div></div>`;
+      document.body.appendChild(m);
+      m.querySelector("#pwbg").onclick = m.querySelector("#pwx").onclick = () => m.remove();
+    }
     const deskSub = () => !d.desk ? "دوس للاختيارات" : d.desk.h == null ? "مش باعت حالته" : (d.desk.fault ? "عطل · " : d.desk.mode && d.desk.mode !== "idle" && d.desk.mode !== "fault" ? "بيتحرك · " : "") + (+d.desk.h).toFixed(1) + " سم";
     const tagsOn = () => d.speaker === false ? 0 : d.tags.filter((t) => !t.off.includes("*")).length;
     let tsheet = null;   // the tags open in their own sheet over this one (back closes it)
@@ -711,6 +734,7 @@
           ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "شغال · دوس تشوفه" : "دوس تشوفه دلوقتي")}
           ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
           ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) + " · على التلفزيون" : "لسه مفيش")}
+          ${tile("power", "الكهربا", true, DEV_ICONS.bolt, "#ffd84d", "#c98a00", powerSub())}
           ${tile("desk", "المكتب", !!(d.desk && d.desk.h != null && !d.desk.fault), DEV_ICONS.desk, "#c9a27a", "#7a4f2a", deskSub())}
           ${tile("tags", "التاجات", tagsOn() > 0, DEV_ICONS.tag, "#ff8fc7", "#b0306e", d.tags.length ? `${tagsOn()} من ${d.tags.length} بتتقال` : "لسه مفيش")}
           ${Object.entries(d.hosts || {}).map(([k, h]) => tile("h:" + k, esc(h.name), !!h.on, k === "router" ? ICONS.router[2] : DEV_ICONS.laptop,
@@ -731,7 +755,8 @@
       const save = (patch, msg) => run({ op: "set", ...patch }, msg || "✓ اتحفظ");
       sheet.querySelectorAll("[data-tile]").forEach((b) => b.onclick = () => {
         const t = b.dataset.tile;
-        if (t === "desk") { deskView(); return; }   // his office desk, drawn: it rises and falls as the real one moves
+        if (t === "desk") { deskView(); return; }
+        if (t === "power") { powerView(); return; }   // his office desk, drawn: it rises and falls as the real one moves
         if (t === "tags") { tsheet = document.createElement("div"); tsheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(tsheet); draw(); return; }
         if (t.startsWith("h:")) { hostMenu(t.slice(2), d.hosts[t.slice(2)]); return; }
         if (pend) return; native.vibrate(15);
@@ -837,7 +862,7 @@
           <rect x="95" y="304" width="110" height="8" rx="4" fill="#4a4f57"/>
           <line x1="10" y1="312" x2="350" y2="312" stroke="#666" stroke-width="2"/>
         </svg>
-        <small class="rhint">اسحب سطح المكتب لفوق أو لتحت، أو دوس على علامة من العلامات.</small>
+        <small class="rhint">اسحب سطح المكتب لفوق أو لتحت وسيبه على الرقم اللي عايزه، أو دوس على علامة.</small>
         <div id="dkact"></div>
         <button class="opt ghost" id="dkx">خلاص</button></div></div>`;
       document.body.appendChild(v);
@@ -872,8 +897,12 @@
       let dragging = false;
       const at = (e) => { const r = svg.getBoundingClientRect(); return Math.max(68, Math.min(133, Math.round(CM((e.clientY - r.top) / r.height * 330) * 2) / 2)); };
       svg.addEventListener("pointerdown", (e) => { if (moving || e.target.closest(".dkmark")) return; dragging = true; svg.setPointerCapture(e.pointerId); pick = at(e); ghost(); });
-      svg.addEventListener("pointermove", (e) => { if (!dragging) return; pick = at(e); ghost(); });
-      const up = () => { if (!dragging) return; dragging = false; native.vibrate(15); upd(); };
+      // like turning a gear: a light tick for every half centimetre the finger passes
+      svg.addEventListener("pointermove", (e) => { if (!dragging) return; const c = at(e); if (c !== pick) { native.vibrate(c % 5 === 0 ? 14 : 6); pick = c; ghost(); } });
+      // letting go = go there now, and watch it move
+      const up = () => { if (!dragging) return; dragging = false; if (pick == null) return; const c = pick, h = dk.h != null ? +dk.h : null;
+        if (h != null && Math.abs(c - h) < 0.5) { pick = null; ghost(); upd(); return; }
+        native.vibrate(25); pick = null; ghost(); go(["go", c.toFixed(1)]); };
       svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
       async function poll() {
         while (moving && v.isConnected) {
@@ -883,11 +912,13 @@
       }
       function go(args) {
         if (moving) return;
-        moving = true; pick = null; ghost(); upd(); native.vibrate(20);
+        const want = args[0] === "go" ? (isNaN(+args[1]) ? (dk.targets || {})[args[1]] : +args[1]) : null;
+        moving = true; pick = null; upd(); native.vibrate(20);
+        if (typeof want === "number") { const g = $v("#dkghost"); g.style.opacity = .7; g.setAttribute("transform", `translate(0,${Y(want).toFixed(1)})`); $v("#dkgt").textContent = "رايح لـ " + want + " سم"; }
         poll();
         nasDevices({ op: "act", what: "desk", args, state: true }).then((b) => {
-          moving = false; if (b.state) { d = b.state; keep(d); if (d.desk) dk = d.desk; } if (v.isConnected) upd(); toast(b.result || "✓"); redraw();
-        }).catch((e) => { moving = false; if (v.isConnected) upd(); toast("مقدرتش أوصل للـ NAS: " + e.message); });
+          moving = false; if (b.state) { d = b.state; keep(d); if (d.desk) dk = d.desk; } if (v.isConnected) { ghost(); upd(); } toast(b.result || "✓"); redraw();
+        }).catch((e) => { moving = false; if (v.isConnected) { ghost(); upd(); } toast("مقدرتش أوصل للـ NAS: " + e.message); });
       }
       upd();
       if (!d.desk) nasDevices({ op: "desk_peek" }).then((b) => { if (b.desk) { dk = b.desk; upd(); } }).catch(() => {});
@@ -1041,6 +1072,27 @@
     }).join("") + `</div>`;
   }
 
+  // the phone permissions, one row outside (orange while any needs him), the details in a sheet
+  const permIssues = (s) => [s.batteryOk, s.fullScreenOk, s.installOk, s.popUpOk].filter((x) => x === false).length;
+  function permsSheet() {
+    let s = {}; try { s = JSON.parse(native.getState()); } catch (e) {}
+    const m = document.createElement("div");
+    m.innerHTML = `<div class="sheet-bg show" id="pmbg"></div><div class="sheet show alwsheet"><div><h3>الصلاحيات</h3><div class="card">
+        <button class="row" id="bat"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.battery}</div>
+          <div class="ri"><b>تشغيل في الخلفية</b><small class="${s.batteryOk ? "ok" : "warn"}">${s.batteryOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
+        <button class="row" id="fs"><div class="ic pro" style="--c1:#ef4b6b;--c2:color-mix(in srgb,#ef4b6b 62%,#000)">${I.screen}</div>
+          <div class="ri"><b>الرن على الشاشة المقفولة</b><small class="${s.fullScreenOk ? "ok" : "warn"}">${s.fullScreenOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
+        ${s.installOk === undefined ? "" : `<button class="row" id="inst"><div class="ic pro" style="--c1:#8e5cf7;--c2:color-mix(in srgb,#8e5cf7 62%,#000)">${I.battery}</div>
+          <div class="ri"><b>التحديث لوحده</b><small class="wrap ${s.installOk ? "ok" : "warn"}">${s.installOk ? "تمام: النسخ الجديدة بتتسطب لوحدها" : "دوس وفعّل «السماح من المصدر ده» عشان يتحدّث لوحده"}</small></div></button>`}
+        ${s.popUpOk === undefined ? "" : `<button class="row" id="pop"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
+          <div class="ri"><b>المكالمة تفتح على الشاشة كلها</b><small class="wrap ${s.popUpOk ? "ok" : "warn"}">${s.popUpOk ? "تمام: بتفتح زي المكالمة الحقيقية" : "دوس وفعّل «الظهور فوق التطبيقات»، وإلا هتجيلك شريط فوق بس"}</small></div></button>`}
+</div><button class="opt" id="pmx" style="margin-top:10px">تمام</button></div></div>`;
+    document.body.appendChild(m);
+    const on = (id, f) => { const e = m.querySelector("#" + id); if (e) e.onclick = f; };
+    on("pmbg", () => m.remove()); on("pmx", () => m.remove());
+    on("bat", () => native.openBattery()); on("pop", () => native.openPopUp());
+    on("inst", () => native.openInstall()); on("fs", () => native.openFullScreen());
+  }
   function settingsTab(s) {
     const voice = localStorage.getItem("voice") || config.voice;
     return `
@@ -1088,14 +1140,8 @@
       </div>
       <div class="sec">الصلاحيات</div>
       <div class="card">
-        <button class="row" id="bat"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.battery}</div>
-          <div class="ri"><b>تشغيل في الخلفية</b><small class="${s.batteryOk ? "ok" : "warn"}">${s.batteryOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
-        <button class="row" id="fs"><div class="ic pro" style="--c1:#ef4b6b;--c2:color-mix(in srgb,#ef4b6b 62%,#000)">${I.screen}</div>
-          <div class="ri"><b>الرن على الشاشة المقفولة</b><small class="${s.fullScreenOk ? "ok" : "warn"}">${s.fullScreenOk ? "تمام" : "دوس عشان تظبطها"}</small></div></button>
-        ${s.installOk === undefined ? "" : `<button class="row" id="inst"><div class="ic pro" style="--c1:#8e5cf7;--c2:color-mix(in srgb,#8e5cf7 62%,#000)">${I.battery}</div>
-          <div class="ri"><b>التحديث لوحده</b><small class="wrap ${s.installOk ? "ok" : "warn"}">${s.installOk ? "تمام: النسخ الجديدة بتتسطب لوحدها" : "دوس وفعّل «السماح من المصدر ده» عشان يتحدّث لوحده"}</small></div></button>`}
-        ${s.popUpOk === undefined ? "" : `<button class="row" id="pop"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
-          <div class="ri"><b>المكالمة تفتح على الشاشة كلها</b><small class="wrap ${s.popUpOk ? "ok" : "warn"}">${s.popUpOk ? "تمام: بتفتح زي المكالمة الحقيقية" : "دوس وفعّل «الظهور فوق التطبيقات»، وإلا هتجيلك شريط فوق بس"}</small></div></button>`}
+        ${(() => { const n = permIssues(s); return `<button class="row" id="perms"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>الصلاحيات</b><small class="${n ? "warn" : "ok"}">${n ? n + " محتاجة تظبيط · دوس هنا" : "كلها تمام"}</small></div></button>`; })()}
       </div>
       ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
         const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -1266,7 +1312,7 @@
       native.copy(`export CLAUDE_CALL_SERVER=${$("#srv").value}\nexport CLAUDE_CALL_CHANNEL=${$("#ch").value}`);
       toast("اتنسخ ✓");
     });
-    on("bat", "onclick", () => native.openBattery());
+    on("perms", "onclick", () => permsSheet());
     on("pop", "onclick", () => native.openPopUp());
     on("inst", "onclick", () => native.openInstall());
     on("fs", "onclick", () => native.openFullScreen());

@@ -474,9 +474,43 @@ def face_setup():
     cam_log("face setup: " + result[:300])
     report(result, sid, "الكاميرات")
 
+TV_WAKE_LOG = "/data/tv_wake.log"   # every `tv on` and what it said: the owner had to use the remote, this shows why
+
 def tv(*args, t=40):
-    try: return subprocess.run(["/app/tv.sh", *args], capture_output=True, text=True, timeout=t).stdout.strip()
-    except Exception: return ""
+    try: out = subprocess.run(["/app/tv.sh", *args], capture_output=True, text=True, timeout=t).stdout.strip()
+    except Exception as e: out = "" if not args or args[0] != "on" else f"timeout/error: {e}"
+    if args and args[0] == "on":
+        try:
+            with open(TV_WAKE_LOG, "a") as f: f.write(time.strftime("%F %T ") + out.replace("\n", " | ")[-300:] + "\n")
+        except OSError: pass
+    return out
+
+TV_FIX_DONE = "/data/tv_wake_fix.done"
+
+def watch_tv_net():
+    """The TV must stay wakeable: keep its network up while asleep (every 6 h while it answers), and once find for good
+    why it doesn't wake (the owner: «انا عايز حل نهائي»)."""
+    last = 0
+    while True:
+        try:
+            if time.time() - last > 6 * 3600 and tv("status").startswith(("on", "asleep")):
+                r = tv("keepnet"); last = time.time(); cam_log("TV keepnet: " + r[-120:])
+            if not os.path.exists(TV_FIX_DONE) and tv("status").startswith("on"):   # needs the TV on to look inside
+                open(TV_FIX_DONE, "w").write(time.strftime("%F %T"))
+                result, sid = run_claude(
+                    "مهمة طلبها صاحب البيت («عايز حل نهائي»): زرار التلفزيون في التطبيق ساعات مابيشغّلش التلفزيون واضطر يشغّله بالريموت. "
+                    f"التلفزيون Haier Android TV، بيتحكم فيه `/app/tv.sh` (adb). اقرا {TV_WAKE_LOG} (كل محاولة `tv on` وردّها) و{CAM_NOTES}. "
+                    "التلفزيون شغال دلوقتي. 1) بـ adb دوّر على أي إعداد بيخليه يفضل على الشبكة وهو مقفول أو يصحى بالشبكة: "
+                    "`settings list global/secure/system` و`getprop` (كلمات زي wol, wake, standby, network, quick, instant, cec, eco, power) وفعّله، "
+                    "واتأكد إن `tv keepnet` اشتغل. 2) اعرف هو على Wi-Fi ولا كابل، والـ MAC الصح في /data/tv_mac للواجهة اللي عليها. "
+                    "3) جرّب بجد: `tv off`، استنى 10 دقايق، `tv status`، وبعدين `tv on` واتأكد إنه صحي، ورجّعه زي ما كان (لو كان فيه حاجة شغالة شغّلها تاني). "
+                    "4) لو لسه مش مضمون، ضيف لـ /app/tv.sh في أمر on أي طريقة تانية لاقيتها شغالة (من غير ما تبوّظ الموجود)، واكتب اللي اتعمل في "
+                    f"{CAM_NOTES}. في الآخر قوله في جملتين: اتحل ولا لأ، ولو محتاج منه حاجة من إعدادات التلفزيون قوله فين بالظبط "
+                    "(زي «الإعدادات ← الجهاز ← الطاقة ← التشغيل بالشبكة»).", mode="command")
+                cam_log("TV wake fix: " + result[:200])
+                report(result, sid, "التلفزيون")
+        except Exception as e: print("watch_tv_net:", e, flush=True)
+        time.sleep(1800)
 
 clip_q, clip_lock = [], threading.Lock()   # face clips waiting for the TV (several cameras can fire together)
 CLIP_VOL = os.environ.get("FACE_CLIP_VOLUME", "10")   # the TV volume for a clip of CLIP_REF_LUFS (the owner asked for 10); each clip moves it by its loudness
@@ -1437,7 +1471,7 @@ def devices_state():
         "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
         "tv": _tv_status_quick(),
         "hosts": _hosts_online(),
-        "yasmina": yas_state(), "desk": _desk_quick(),
+        "yasmina": yas_state(), "desk": _desk_quick(), "power": _power_info(),
         "clips_url": _clips_url(), "last_clip": _last_clip(),
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
@@ -1710,6 +1744,21 @@ def watch_power():
         f.write(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(last))} -> {time.strftime('%Y-%m-%d %H:%M', time.localtime(boot))}\n")
     power_flow(last, boot)
 
+def _power_info():
+    """For «الكهربا» in the app: up since when, and the cuts from POWER_LOG (newest first)."""
+    cuts = []
+    try:
+        for ln in open(POWER_LOG, encoding="utf-8").read().splitlines()[-60:]:
+            a, _, b = ln.partition(" -> ")
+            try:
+                t0 = time.mktime(time.strptime(a.strip(), "%Y-%m-%d %H:%M")); t1 = time.mktime(time.strptime(b.strip(), "%Y-%m-%d %H:%M"))
+                cuts.append({"from": t0, "to": t1})
+            except ValueError: pass
+    except OSError: pass
+    try: boot = time.time() - float(open("/proc/uptime").read().split()[0])
+    except (OSError, ValueError): boot = None
+    return {"since": boot, "cuts": cuts[::-1][:40]}
+
 def _on_term(*_):
     try: open(CLEAN_STOP, "w").write(str(time.time()))
     except OSError: pass
@@ -1721,7 +1770,8 @@ if __name__ == "__main__":
             raise SystemExit(f"{v} is not set")
     print("home agent listening on", ntfy.CHANNEL + "-cmd", flush=True)
     import signal; signal.signal(signal.SIGTERM, _on_term)
-    threading.Thread(target=watch_power, daemon=True).start()   # power cut → a call with from/to and an all-clear
+    threading.Thread(target=watch_power, daemon=True).start()
+    threading.Thread(target=watch_tv_net, daemon=True).start()   # the TV stays wakeable (keepnet) + one-time wake fix   # power cut → a call with from/to and an all-clear
     threading.Thread(target=followups, daemon=True).start()
     threading.Thread(target=daily_report, daemon=True).start()
     threading.Thread(target=watch_services, daemon=True).start()
