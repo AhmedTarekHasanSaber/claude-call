@@ -103,7 +103,7 @@ def main(a):
         targets = s.get("targets") or {}
         p = a[1].upper()
         c = json.load(open(CONF, encoding="utf-8"))
-        if p in ("ARRIVING", "WORKING", "AWAY") and c.get("aio_key"):
+        def legacy(p, cm):
             # the way the owner moves it himself (his MacroDroid): the preset's name on the legacy command feed
             u = f"https://io.adafruit.com/api/v2/{c['aio_user']}/feeds/tarekdesk-command/data"
             req = urllib.request.Request(u, data=json.dumps({"value": p}).encode(), method="POST",
@@ -113,7 +113,6 @@ def main(a):
                     if r.status not in (200, 201): raise SystemExit(f"Adafruit رفض الأمر (HTTP {r.status})")
             except urllib.error.HTTPError as e: raise SystemExit(f"Adafruit رفض الأمر (HTTP {e.code})")
             except OSError as e: raise SystemExit(f"مش قادر أوصل لـ Adafruit ({e})")
-            cm = targets.get(p)
             t0, last = time.time(), s
             time.sleep(4)
             while time.time() - t0 < 75:   # until it stops
@@ -123,8 +122,22 @@ def main(a):
                 time.sleep(2)
             h = last.get("h")
             print(f"المكتب وقف على {h} سم بعطل: {last.get('faultReason') or last.get('fault')}." if last.get("mode") == "fault" or last.get("fault")
-                  else f"بعت {MODES[p]} ({cm} سم)، والمكتب دلوقتي على {h} سم" + (" وواقف." if last.get("mode") == "idle" else " ولسه بيتحرك."))
-            return
+                  else f"بعت {MODES.get(p, p)} ({cm} سم)، والمكتب دلوقتي على {h} سم" + (" وواقف." if last.get("mode") == "idle" else " ولسه بيتحرك."))
+        if p in MODES and c.get("aio_key"):
+            legacy(p, targets.get(p)); return
+        if p not in MODES and c.get("aio_key"):
+            # a height of his own: FAVORITE's saved height becomes it, then FAVORITE on the same feed his MacroDroid uses
+            try: cm = round(float(a[1].replace("،", ".").replace(",", ".")), 2)
+            except ValueError: raise SystemExit("الارتفاع لازم يبقى رقم بالسنتي (68 لـ 133) أو اسم وضع")
+            if not 68 <= cm <= 133: raise SystemExit("الارتفاع لازم يبقى بين 68 و133 سم")
+            command(base, tok, "SET_TARGET", {"preset": "FAVORITE", "heightCm": cm})
+            for _ in range(8):
+                time.sleep(2)
+                s = state(base, tok).get("state") or s
+                f = (s.get("targets") or {}).get("FAVORITE")
+                if isinstance(f, (int, float)) and abs(f - cm) < 0.05: break
+            else: raise SystemExit(f"المكتب ماقبلش الارتفاع الجديد ({cm} سم) للمفضّل")
+            legacy("FAVORITE", cm); return
         if p in MODES:
             cm = targets.get(p)
             if not isinstance(cm, (int, float)): raise SystemExit(f"مش لاقي ارتفاع {MODES[p]} المتسجّل")
