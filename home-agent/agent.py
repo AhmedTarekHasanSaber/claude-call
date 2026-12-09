@@ -23,6 +23,11 @@ VOICE_RULES = (
     "الخلاصة دي لازم تكون بالعربي المصري حتى لو الشغل نفسه أو الأوامر أو الطلب كانوا بالإنجليزي: ممنوع تكتبها بالإنجليزي."
 )
 
+# the owner's office desk (TarekDesk): its own portal, through /app/desk.py (login only on the NAS, /data/desk.json)
+VOICE_RULES += ("\nلو الطلب عن مكتبه اللي في الشغل («المكتب»، «الديسك»، «وضع الشغل»، «ارفع/نزّل المكتب»): استخدم "
+                "`python3 /app/desk.py status|stop|ping|mode ARRIVING|WORKING|AWAY|FAVORITE` بس. «mode» بيختار الهدف من غير حركة، "
+                "والحركة عن بُعد مقفولة في بوابة المكتب نفسها: ماتحاولش تحرّكه بطريقة تانية ولا تعدّل في كود المكتب، وقوله إنه يدوس على المكتب نفسه عشان يتحرك.")
+
 JOBS = [0]   # Claude jobs running now: an update from the «الأجهزة» page waits for 0 (the restart would kill them)
 
 def run_claude(prompt: str, resume: str = None, mode: str = "command"):
