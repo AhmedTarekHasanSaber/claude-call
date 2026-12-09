@@ -9,7 +9,9 @@
 
 It goes through the owner's own portal API, the same as its web page; the portal keeps its own rules
 (it refuses START unless the desk's supervised remote trial is on, and caps the travel). The portal address and login stay on the NAS only, in /data/desk.json:
-    {"url": "https://...", "username": "admin", "password": "..."}
+    {"url": "https://...", "username": "admin", "password": "...", "aio_user": "...", "aio_key": "..."}
+ARRIVING / WORKING / AWAY go out the way his MacroDroid sends them (the preset name on the tarekdesk-command feed);
+a height in cm goes through the portal's START.
 """
 import http.client, json, os, socket, ssl, sys, time, urllib.parse, urllib.request, urllib.error
 
@@ -100,6 +102,29 @@ def main(a):
         if not s: raise SystemExit("المكتب مش باعت حالته دلوقتي، مش هحرّكه")
         targets = s.get("targets") or {}
         p = a[1].upper()
+        c = json.load(open(CONF, encoding="utf-8"))
+        if p in ("ARRIVING", "WORKING", "AWAY") and c.get("aio_key"):
+            # the way the owner moves it himself (his MacroDroid): the preset's name on the legacy command feed
+            u = f"https://io.adafruit.com/api/v2/{c['aio_user']}/feeds/tarekdesk-command/data"
+            req = urllib.request.Request(u, data=json.dumps({"value": p}).encode(), method="POST",
+                                         headers={"X-AIO-Key": c["aio_key"], "content-type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    if r.status not in (200, 201): raise SystemExit(f"Adafruit رفض الأمر (HTTP {r.status})")
+            except urllib.error.HTTPError as e: raise SystemExit(f"Adafruit رفض الأمر (HTTP {e.code})")
+            except OSError as e: raise SystemExit(f"مش قادر أوصل لـ Adafruit ({e})")
+            cm = targets.get(p)
+            t0, last = time.time(), s
+            time.sleep(4)
+            while time.time() - t0 < 75:   # until it stops
+                last = state(base, tok).get("state") or last
+                if last.get("mode") == "fault" or last.get("fault"): break
+                if last.get("mode") == "idle" and (last.get("sr") in (0, None)) and time.time() - t0 > 8: break
+                time.sleep(2)
+            h = last.get("h")
+            print(f"المكتب وقف على {h} سم بعطل: {last.get('faultReason') or last.get('fault')}." if last.get("mode") == "fault" or last.get("fault")
+                  else f"بعت {MODES[p]} ({cm} سم)، والمكتب دلوقتي على {h} سم" + (" وواقف." if last.get("mode") == "idle" else " ولسه بيتحرك."))
+            return
         if p in MODES:
             cm = targets.get(p)
             if not isinstance(cm, (int, float)): raise SystemExit(f"مش لاقي ارتفاع {MODES[p]} المتسجّل")
