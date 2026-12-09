@@ -541,7 +541,7 @@ def clip_loudness(fp):
         r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", fp, "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
                            capture_output=True, text=True, timeout=60)
         m = re.findall(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", r.stderr)
-        if m and m[-1] != "-inf" and float(m[-1]) > -70: return float(m[-1])
+        if m and m[-1] != "-inf" and -70 < float(m[-1]) < -5: return float(m[-1])   # 0.0 = nothing measured (seen on mixes): not «very loud»
     except (OSError, subprocess.SubprocessError, ValueError): pass
     return None
 
@@ -709,8 +709,8 @@ def build_mosaic(group):
         aud.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}[a{i}]")
     labels = "".join(x[x.rindex("["):] for x in aud)
     parts += aud + [f"{labels}amix=inputs={len(aud)}:duration=first:normalize=0[aout]"]
-    args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "64k", "-c:v", "libx264", "-preset", "ultrafast",
-             "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]
+    args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "96k", "-c:v", "libx264", "-preset", "veryfast",
+             "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]   # the TV didn't play ultrafast/64k mixes; this one it does (seen 2026-12-09)
     try:
         r = subprocess.run(args, capture_output=True, text=True, timeout=900)
         if r.returncode == 0: cam_log(f"mosaic of {n} clips ({int(t1 - t0)} s): {out}"); return out
@@ -1029,9 +1029,15 @@ def clip_round(replay=None):
         for names, count in plan:
             for one in names:
                 ok = _play_one(one, bpkg)
-                if ok and replay and not last_play["played"]:   # checked: it didn't play. Once more as a plain H.264 copy
+                if ok and not last_play["played"]:   # checked: it didn't play. Once more as a plain H.264 copy
                     fixed = _h264(one)
-                    if fixed: ok = _play_one(fixed, bpkg)
+                    if fixed:
+                        ok = _play_one(fixed, bpkg)
+                        if last_play["played"]:   # the copy plays: it becomes the clip, so the next time plays at once
+                            try:
+                                o = os.path.join(CLIPS, one); mt0 = os.path.getmtime(o)
+                                os.replace(os.path.join(CLIPS, fixed), o); os.utime(o, (mt0, mt0)); cam_log(f"{one} replaced by its H.264 copy")
+                            except OSError: pass
                     if not last_play["played"]:
                         info = _probe(os.path.join(CLIPS, one))
                         report(f"كليب آخر حدث ماشتغلش على التلفزيون: {last_play['why']}، حتى بعد ما حوّلته لصيغة تانية. "
@@ -1528,7 +1534,7 @@ def _clips_url():
 def _last_clip():
     """The newest event clip (a split screen or one camera), for «الكليبات» on the phone."""
     try:
-        fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-"))]   # rng- = one tile's cut
+        fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-", "fix-"))]   # rng- = one tile's cut, fix- = a copy being tried
         mt = lambda x: os.path.getmtime(os.path.join(CLIPS, x))
         f = max(fs, key=mt)
         mix = [x for x in fs if x.startswith("mix-") and mt(x) >= mt(f) - 600]   # the whole event on one screen, when it was made
