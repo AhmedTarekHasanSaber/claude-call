@@ -435,13 +435,42 @@ def tv(*args, t=40):
     except Exception: return ""
 
 clip_q, clip_lock = [], threading.Lock()   # face clips waiting for the TV (several cameras can fire together)
-CLIP_VOL = os.environ.get("FACE_CLIP_VOLUME", "10")   # the TV volume while camera clips play (the owner asked for 10)
+CLIP_VOL = os.environ.get("FACE_CLIP_VOLUME", "10")   # the TV volume for a clip of CLIP_REF_LUFS (the owner asked for 10); each clip moves it by its loudness
+# the clip's own loudness sets the TV volume: a quiet clip gets it louder, a loud one softer, so the camera's
+# sound is heard and never blasts (the owner: «قيس صوت الفيديوهات كام ديسيبل وعلى أساسها علّي أو وطّي»)
+CLIP_REF_LUFS = float(os.environ.get("FACE_CLIP_REF_LUFS", "-30"))   # a clip this loud plays at CLIP_VOL
+CLIP_VOL_MIN, CLIP_VOL_MAX = int(os.environ.get("FACE_CLIP_VOL_MIN", "5")), int(os.environ.get("FACE_CLIP_VOL_MAX", "18"))
+
+def clip_loudness(fp):
+    """Integrated loudness of the clip's sound in LUFS (dB), or None (no sound / ffmpeg failed)."""
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", fp, "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
+                           capture_output=True, text=True, timeout=60)
+        m = re.findall(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", r.stderr)
+        if m and m[-1] != "-inf" and float(m[-1]) > -70: return float(m[-1])
+    except (OSError, subprocess.SubprocessError, ValueError): pass
+    return None
+
+_tv_range = {"max": 0}
+
+def clip_volume(fp):
+    """The TV volume for this clip: CLIP_VOL at CLIP_REF_LUFS, up for a quieter clip and down for a louder one."""
+    base = int(CLIP_VOL); lufs = clip_loudness(fp)
+    if lufs is None: return base, None
+    if not _tv_range["max"]:   # «volume is 10 in range [0..100]»: on a 0..100 TV one step is about 1 dB, on 0..15 about 3 dB
+        m = re.search(r"\.\.(\d+)", tv("vol")); _tv_range["max"] = int(m.group(1)) if m else 15
+    per_db = 1.0 if _tv_range["max"] > 30 else 1 / 3
+    v = round(base + (CLIP_REF_LUFS - lufs) * per_db)
+    return max(CLIP_VOL_MIN, min(CLIP_VOL_MAX, v)), lufs
+
 MAX_CLIPS = int(os.environ.get("FACE_MAX_CLIPS", "6"))   # per round: a crowd at the door doesn't take the TV for long
 
 def _play_one(name, bpkg):
     """Play one clip in VLC and wait for it to end. False = someone took the TV meanwhile."""
     other = lambda p: p and p != bpkg and "launcher" not in p.lower()
     tv_ip = open("/data/tv_ip").read().strip()
+    v, lufs = clip_volume(os.path.join(CLIPS, name))
+    tv("vol", str(v)); cam_log(f"clip sound {lufs if lufs is None else round(lufs, 1)} LUFS -> TV volume {v}")
     tv("clip", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{name}"); cam_log("face clip on TV: " + name)
     player = ""
     for _ in range(12):   # the player comes up
@@ -834,6 +863,8 @@ def live_start():
         if "TV is on" not in r: live_stop("TV won't come on"); return "التلفزيون مش بيفتح"
         time.sleep(2)
     tv_ip = open("/data/tv_ip").read().strip()
+    v, lufs = clip_volume(os.path.join(CLIPS, name))
+    tv("vol", str(v)); cam_log(f"clip sound {lufs if lufs is None else round(lufs, 1)} LUFS -> TV volume {v}")
     tv("clip", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/live.m3u8")
     cam_log(f"live view on TV: {', '.join(c[0] for c in cams)}")
     threading.Thread(target=_live_watch, args=(live["p"],), daemon=True).start()
@@ -873,9 +904,9 @@ def clip_round():
             tv_unreachable(r); return
         time.sleep(2)
     m = re.search(r"(\d+)", tv("vol")); vol0 = m.group(1) if m else ""
-    tv("vol", CLIP_VOL)   # loud enough to hear what happened; back to his volume after
+    # each clip sets the volume from its own loudness (_play_one); back to his volume after
     def vol_back():
-        if vol0 and vol0 != CLIP_VOL: tv("vol", vol0)
+        if vol0: tv("vol", vol0)
     shown, stop = 0, False
     while plan and not stop:
         for names, count in plan:
