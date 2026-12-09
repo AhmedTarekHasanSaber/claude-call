@@ -749,18 +749,28 @@
       const day = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(Date.now() - 86400000);
         return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
       const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
-      let playing = "";
+      let playing = "", open = null;
       const m = document.createElement("div");
       const render = () => {
-        let last = "";
-        const rows = list.map((c, i) => {
-          const dd = c.t ? day(c.t) : "", head = dd !== last ? (last = dd, `${i ? "</div>" : ""}<div class="sec">${esc(dd || "آخر حدث")}</div><div class="card">`) : "";
+        // one section per day (its name, the date, how many events), tap to open or close it; the newest day opens first
+        const groups = [];
+        [...list].sort((x, y) => (y.t || 0) - (x.t || 0)).forEach((c) => { const k = c.t ? new Date(c.t * 1000).toDateString() : "?";
+          let g = groups.find((x) => x.k === k); if (!g) groups.push(g = { k, t: c.t, items: [] }); g.items.push(c); });
+        if (!open) open = new Set(groups.length ? [groups[0].k] : []);
+        const row = (c) => {
           const who = (c.cams || []).length ? c.cams.map(camName).map(esc).join(" · ") : c.mix ? "كل الكاميرات" : "";
-          return head + `<button class="row clrow${playing === c.name ? " on" : ""}" data-clip="${esc(c.name)}">
+          return `<button class="row clrow${playing === c.name ? " on" : ""}" data-clip="${esc(c.name)}">
             <div class="ic pro" style="--c1:#ffb547;--c2:color-mix(in srgb,#ffb547 62%,#000)"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5v14l11-7z" fill="#fff"/></svg></div>
             <div class="ri"><b>${c.t ? hm(c.t) : esc(c.label || "")}${c.mix ? ` <small class="cltag">شاشة مقسومة</small>` : ""}</b>
             <small>${playing === c.name ? "بيشتغل على التلفزيون…" : (who || "كاميرا") + (c.dur ? ` · ${c.dur < 60 ? c.dur + " ثانية" : Math.floor(c.dur / 60) + ":" + String(c.dur % 60).padStart(2, "0") + " دقيقة"}` : "")}</small></div></button>`;
-        }).join("") + (list.length ? "</div>" : "");
+        };
+        const rows = groups.map((g) => {
+          const on = open.has(g.k), dt = g.t ? new Date(g.t * 1000).toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }) : "";
+          const name = g.t ? day(g.t) : "آخر حدث";
+          return `<button class="clday${on ? " on" : ""}" data-day="${esc(g.k)}"><b>${esc(name)}</b>${name !== dt && dt ? `<small>${esc(dt)}</small>` : ""}
+            <span class="cln">${g.items.length} ${g.items.length === 1 ? "حدث" : g.items.length <= 10 ? "أحداث" : "حدث"}</span><span class="clch">${on ? "▴" : "▾"}</span></button>
+            ${on ? `<div class="card">${g.items.map(row).join("")}</div>` : ""}`;
+        }).join("");
         const prev = m.querySelector(".clview"), top = prev ? prev.scrollTop : 0;   // a tap redraws: stay where he was
         m.innerHTML = `<div class="sheet-bg show" id="clbg"></div><div class="sheet show alwsheet clview"><div>
           <h3>الكليبات <small>دوس على أي حدث يشتغل على التلفزيون</small></h3>
@@ -768,6 +778,7 @@
           <button class="opt" id="clx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".clview").scrollTop = top;
         m.querySelector("#clbg").onclick = m.querySelector("#clx").onclick = () => m.remove();
+        m.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { const k = b.dataset.day; open.has(k) ? open.delete(k) : open.add(k); native.vibrate(10); render(); });
         m.querySelectorAll("[data-clip]").forEach((b) => b.onclick = () => {
           if (playing) { toast("فيه حدث بيشتغل دلوقتي"); return; }
           playing = b.dataset.clip; native.vibrate(15); render();

@@ -390,3 +390,8 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .clview .clrow.on{background:rgba(255,181,71,.14)}.clview .cltag{font-size:11px;font-weight:500;opacity:.7;margin-inline-start:6px}
 .clview h3 small{font-size:12px;font-weight:400;opacity:.7;margin-inline-start:6px}
 .hostmenu .hmrow{display:flex;gap:8px}.hostmenu .hmrow .opt{flex:1}
+.clview .clday{display:flex;align-items:center;gap:8px;width:100%;margin:12px 0 6px;padding:12px 14px;border-radius:16px;border:0;
+  background:rgba(255,181,71,.1);color:inherit;font-family:inherit;text-align:start}
+.clview .clday b{font-size:16px}.clview .clday small{font-size:12px;opacity:.65}
+.clview .clday .cln{margin-inline-start:auto;font-size:12px;color:#ffcf8a}.clview .clday .clch{opacity:.7}
+.clview .clday.on{background:rgba(255,181,71,.18)}
