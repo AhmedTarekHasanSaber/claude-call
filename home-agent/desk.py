@@ -11,22 +11,41 @@ It goes through the owner's own portal API, the same as its web page; the portal
 (it refuses START unless the desk's supervised remote trial is on, and caps the travel). The portal address and login stay on the NAS only, in /data/desk.json:
     {"url": "https://...", "username": "admin", "password": "..."}
 """
-import json, os, sys, time, urllib.request, urllib.error
+import http.client, json, os, socket, ssl, sys, time, urllib.parse, urllib.request, urllib.error
 
 CONF = os.environ.get("DESK_CONF", "/data/desk.json")
 MODES = {"ARRIVING": "وضع الوصول", "WORKING": "وضع الشغل", "AWAY": "وضع المشي", "FAVORITE": "المفضّل"}
 
 
+# The home internet can't reach the site's own (regional) addresses, the cloud can (seen 2026-12-09). Netlify's global
+# load balancers serve every Netlify site by name, so the same request goes there, with the same name and certificate.
+NETLIFY_LB = ["75.2.60.5", "99.83.231.61"]
+_via = [None]   # the address that worked last, tried first next time
+
+
+def _send(ip, base, path, data, h, method):
+    u = urllib.parse.urlsplit(base)
+    ctx = ssl.create_default_context()
+    raw = socket.create_connection((ip or u.hostname, u.port or 443), timeout=12)
+    conn = http.client.HTTPSConnection(u.hostname, u.port or 443, timeout=20, context=ctx)
+    conn.sock = ctx.wrap_socket(raw, server_hostname=u.hostname)   # the certificate is still checked against the site's name
+    conn.request(method, path, body=data, headers=h)
+    r = conn.getresponse(); body = r.read(); conn.close()
+    try: return r.status, json.loads(body or b"{}")
+    except ValueError: return r.status, {}
+
+
 def call(base, path, body=None, token=None):
     h = {"content-type": "application/json", "origin": base, "x-desk-request": "1", "sec-fetch-site": "same-origin"}
     if token: h["authorization"] = "Bearer " + token
-    req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), headers=h,
-                                 method="GET" if body is None else "POST")
-    try:
-        with urllib.request.urlopen(req, timeout=20) as r: return r.status, json.loads(r.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        try: return e.code, json.loads(e.read() or b"{}")
-        except ValueError: return e.code, {}
+    data = None if body is None else json.dumps(body).encode()
+    method = "GET" if body is None else "POST"
+    err = None
+    for ip in dict.fromkeys([_via[0], None, *NETLIFY_LB]):
+        try:
+            res = _send(ip, base, path, data, h, method); _via[0] = ip; return res
+        except (OSError, http.client.HTTPException) as e: err = e   # unreachable from here: the next address
+    raise SystemExit(f"مش قادر أوصل لبوابة المكتب من البيت ({err})")
 
 
 def login():
@@ -48,7 +67,7 @@ def describe(j):
     if not s: return "المكتب مش باعت حالته دلوقتي (أوفلاين أو الحالة قديمة)" + (f": {j.get('reason')}" if j.get("reason") else "")
     age = int(time.time() - (s.get("receivedAt") or s.get("ts") or 0) / 1000)
     parts = [f"الارتفاع {s.get('h')} سم" if s.get("h") is not None else "الارتفاع مش معروف",
-             "واقف" if s.get("mode") == "idle" else f"بيتحرك ({s.get('mode')})",
+             "واقف" if s.get("mode") == "idle" else "واقف على عطل" if s.get("mode") == "fault" else f"بيتحرك ({s.get('mode')})",
              f"الوضع {MODES.get(s.get('preset'), s.get('preset'))} وهدفه {s.get('tgt')} سم",
              "البلوتوث متوصل بالمكتب" if s.get("ble") else "البلوتوث مش متوصل بالمكتب"]
     if s.get("fault"): parts.append(f"فيه عطل: {s.get('faultReason') or s.get('fault')}")
@@ -95,10 +114,12 @@ def main(a):
         time.sleep(3)
         while time.time() - t0 < 75:   # until it stops
             last = state(base, tok).get("state") or last
+            if last.get("mode") == "fault" or last.get("fault"): break
             if last.get("mode") == "idle" and (last.get("sr") in (0, None)): break
             time.sleep(2)
         h = last.get("h")
         print(f"المكتب اتحرك لـ {cm} سم ({MODES.get(p, p)}) ووقف على {h} سم." if last.get("mode") == "idle"
+              else f"المكتب وقف على {h} سم بعطل: {last.get('faultReason') or last.get('fault')}." if last.get("mode") == "fault" or last.get("fault")
               else f"المكتب لسه بيتحرك (دلوقتي {h} سم، الهدف {cm})." + ("" if not last.get("fault") else f" فيه عطل: {last.get('faultReason') or last.get('fault')}"))
         return
     raise SystemExit("استخدم: status | stop | ping | mode <ARRIVING|WORKING|AWAY|FAVORITE> | go <mode|cm>")
