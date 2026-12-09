@@ -1270,11 +1270,26 @@ def yas_setup():
     out, _ = run_claude(
         "مهمة واحدة: صفحة «الأجهزة» في الموبايل محتاجة تعرف ياسمينا بتشغّل إيه دلوقتي، وتقدر توقفها وتغيّر صوتها. "
         f"اتفرّج على {SAY_FILE} (فيه طريقة النطق المباشرة) وعلى yasmina-bridge / yasmina-mcp (الكود أو الـ API بتاعهم) "
-        "واعرف الطلبات المباشرة للحاجات التلاتة: الحالة (بترجع playing وtitle وvolume)، الوقف (stop)، والصوت (من 0 لـ 1). "
-        f"اكتبهم في {YAS_CTL} بالشكل ده: " + '{"status": {"method": "GET", "url": "...", "headers": {...}}, "stop": {...}, "volume": {"method": "POST", "url": "...", "headers": {...}, "json": {"level": "{text}"}}} '
+        "واعرف الطلبات المباشرة للحاجات دي: الحالة (بترجع playing وtitle وvolume)، الوقف (stop)، والصوت (من 0 لـ 1)، "
+        "وأمر صوتي كأنه اتقال لها (command، زي «وقفي») مكان النص {text}. "
+        f"اكتبهم في {YAS_CTL} بالشكل ده: " + '{"status": {"method": "GET", "url": "...", "headers": {...}}, "stop": {...}, "volume": {"method": "POST", "url": "...", "headers": {...}, "json": {"level": "{text}"}}, "command": {"method": "POST", "url": "...", "headers": {...}, "json": {"command": "{text}"}}} '
         "(حط {text} مكان رقم الصوت). جرّب الحالة بس؛ ماتوقفش ياسمينا وماتغيّرش صوتها دلوقتي (ممكن تكون مشغّلة قرآن). "
         "الملف فيه المفتاح: ماتكتبوش في ردك. ردك كلمة واحدة: تمام.", mode="command")
     print("yasmina ctl setup:", out[:120], flush=True)
+
+def yas_command(text):
+    """A spoken command to Yasmina («وقفي»): she hears it as if someone said it."""
+    try:
+        _yas_req("command", text); return f"ياسمينا سمعت «{text}»"
+    except KeyError:   # the recipe was written before commands: add it once (in the background), stop her meanwhile
+        if not _yas["setup"]:
+            _yas["setup"] = True; threading.Thread(target=yas_setup, daemon=True).start()
+        if text.startswith("وقف"):
+            try: _yas_req("stop"); return "ياسمينا سكتت"
+            except Exception: pass
+        return "لسه بجهّز الأوامر لياسمينا، جرّب كمان شوية"
+    except Exception as e:
+        return f"ياسمينا مارَدّتش ({str(e)[:60]})"
 
 def yas_state():
     """{"playing": bool, "title": str, "volume": 0..1} or None, without making the page wait."""
@@ -1498,6 +1513,7 @@ def devices(msg):
                 ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
             elif what == "live_phone": res = live_start(on_tv=False)
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
+            elif what == "yas_cmd": res = yas_command(str(req.get("text") or "وقفي")[:100])
             elif what == "yas_vol":
                 lv = max(0.0, min(1.0, float(req.get("level"))))
                 _yas_req("volume", round(lv, 2)); res = f"صوت ياسمينا {round(lv * 100)}%"

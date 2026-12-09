@@ -735,6 +735,7 @@
           if (d.yasmina && d.yasmina.playing) { d.yasmina.playing = false; pend = "spk"; run({ op: "act", what: "yas_stop" }, "✓ ياسمينا سكتت"); return; }
           const vol = d.yasmina && d.yasmina.volume != null ? " · الصوت " + Math.round(d.yasmina.volume * 100) + "%" : "";
           actionMenu("ياسمينا", (d.speaker ? "بتقول التاجات" : "مش بتقول التاجات") + vol, true, [
+            ["قولّها «وقّفي اللي شغال»", () => run({ op: "act", what: "yas_cmd", text: "وقفي" }, null, "ببعت لياسمينا «وقفي»…")],
             ["قول جملة تجربة", () => run({ op: "act", what: "say_test" }, null, "ياسمينا بتقول…")],
             ["الصوت واطي (٣٠٪)", () => run({ op: "act", what: "yas_vol", level: 0.3 })],
             ["الصوت متوسط (٦٠٪)", () => run({ op: "act", what: "yas_vol", level: 0.6 })],
