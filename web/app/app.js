@@ -710,7 +710,7 @@
           ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال · دوس للاختيارات" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
           ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "شغال · دوس تشوفه" : "دوس تشوفه دلوقتي")}
           ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
-          ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) : "لسه مفيش")}
+          ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) + " · على التلفزيون" : "لسه مفيش")}
           ${tile("desk", "المكتب", !!(d.desk && d.desk.h != null && !d.desk.fault), DEV_ICONS.desk, "#c9a27a", "#7a4f2a", deskSub())}
           ${tile("tags", "التاجات", tagsOn() > 0, DEV_ICONS.tag, "#ff8fc7", "#b0306e", d.tags.length ? `${tagsOn()} من ${d.tags.length} بتتقال` : "لسه مفيش")}
           ${Object.entries(d.hosts || {}).map(([k, h]) => tile("h:" + k, esc(h.name), !!h.on, k === "router" ? ICONS.router[2] : DEV_ICONS.laptop,
@@ -766,7 +766,10 @@
         }
         // the cameras on the phone (home Wi-Fi: the NAS serves them on the LAN), in the phone's browser
         const openCam = (src) => { if (!d.clips_url) { toast("مش عارف عنوان الـ NAS لسه"); return; } N.openUrl(d.clips_url + "/play.html?src=" + encodeURIComponent(src)); };
-        if (t === "cams") { if (d.last_clip) openCam(d.last_clip.name); else toast("لسه مفيش كليبات"); return; }
+        if (t === "cams") {   // the last event on the TV (he asked: the TV, not the phone)
+          if (!d.last_clip) { toast("لسه مفيش كليبات"); return; }
+          pend = "cams"; run({ op: "act", what: "clip_tv" }, null, "بشغّل آخر حدث على التلفزيون…"); return;
+        }
         if (t === "live") {
           pend = "live"; draw(); toast("بجهّز البث… ثواني");
           nasDevices({ op: "act", what: "live_phone" }).then((b) => {

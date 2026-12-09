@@ -923,17 +923,21 @@ def _live_watch(p):
         time.sleep(10)
     if live["p"] is p: live_stop("ended")
 
-def clip_round():
-    """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off."""
-    # the whole event at once: other cameras may still be recording it (each clip comes CLIP_POST s after its own
-    # action ends), so wait until no new clip came for a while, then all of them play together on one clock
-    t_start = time.time()
-    while time.time() - clip_seen[0] < GATHER_QUIET and time.time() - t_start < GATHER_MAX: time.sleep(3)
-    with clip_lock:
-        first = clip_q[:MAX_TILES * 2]; clip_q.clear()
-    if not first: return
+def clip_round(replay=None):
+    """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off.
+    replay = one ready clip (the last event, from «الكليبات» in the app): played the same way, nothing gathered."""
+    if replay:
+        first, plan = [replay], [([replay], 1)]
+    else:
+        # the whole event at once: other cameras may still be recording it (each clip comes CLIP_POST s after its own
+        # action ends), so wait until no new clip came for a while, then all of them play together on one clock
+        t_start = time.time()
+        while time.time() - clip_seen[0] < GATHER_QUIET and time.time() - t_start < GATHER_MAX: time.sleep(3)
+        with clip_lock:
+            first = clip_q[:MAX_TILES * 2]; clip_q.clear()
+        if not first: return
     if live["p"]: live_stop("a camera clip came")
-    plan = _plan(first)
+    if not replay: plan = _plan(first)
     was_on = tv("status").startswith("on")
     before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
     bpkg = before.split("/")[0]
@@ -1528,6 +1532,12 @@ def devices(msg):
                 if req.get("state"): _deskst["t"] = 0; ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()}); return
                 ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
             elif what == "live_phone": res = live_start(on_tv=False)
+            elif what == "clip_tv":   # the last event on the TV, the same way a new one plays (film paused and resumed after)
+                lc = _last_clip()
+                if not lc: res = "لسه مفيش كليبات"
+                else:
+                    threading.Thread(target=clip_round, kwargs={"replay": lc["name"]}, daemon=True).start()
+                    res = f"بشغّل آخر حدث ({lc['t']}) على التلفزيون"
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
             elif what == "yas_cmd": res = yas_command(str(req.get("text") or "وقفي")[:100])
             elif what == "yas_vol":
