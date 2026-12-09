@@ -1126,6 +1126,47 @@
     on("bat", () => native.openBattery()); on("pop", () => native.openPopUp());
     on("inst", () => native.openInstall()); on("fs", () => native.openFullScreen());
   }
+  function connSheet() {   // server, channel, house key and the copy buttons, in one sheet
+    let s = {}; try { s = JSON.parse(native.getState()); } catch (e) {}
+    const m = document.createElement("div");
+    m.innerHTML = `<div class="sheet-bg show" id="cnbg"></div><div class="sheet show alwsheet"><div><h3>الاتصال ومساعد البيت</h3>
+      <div class="sec">الاتصال</div><div class="card">
+        <div class="row"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.server}</div>
+          <div class="ri"><b>السيرفر</b><input id="srv" value="${esc(s.server || "")}"></div></div>
+        <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>القناة (سرية)</b><small>دوس عليها عشان تبان</small><input id="ch" class="secret" type="password" autocomplete="off" value="${esc(s.channel || "")}"></div></div>
+        <button class="row" id="copy"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.copy}</div>
+          <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button></div>
+      <div class="sec">مساعد البيت</div><div class="card">
+        <button class="row" id="hcopy"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.home}</div>
+          <div class="ri"><b>انسخ إعدادات الـ NAS</b><small class="wrap">فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
+        <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>مفتاح البيت</b><input id="hsec" class="secret" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
+        <button class="row" id="hnew"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.key}</div>
+          <div class="ri"><b>غيّر مفتاح البيت</b><small class="wrap">لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button></div>
+      <button class="opt" id="cnx" style="margin-top:10px">تمام</button></div></div>`;
+    document.body.appendChild(m);
+    const q = (id) => m.querySelector("#" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
+    const saveConn = () => native.saveSettings(q("srv").value, q("ch").value);
+    const close = () => { m.remove(); renderHome(); };
+    on("cnbg", "onclick", close); on("cnx", "onclick", close);
+    on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
+    on("copy", "onclick", () => { saveConn(); native.copy(`export CLAUDE_CALL_SERVER=${q("srv").value}\nexport CLAUDE_CALL_CHANNEL=${q("ch").value}`); toast("اتنسخ ✓"); });
+    on("hcopy", "onclick", () => { saveConn(); native.copy(`CLAUDE_CALL_SERVER=${q("srv").value}\nCLAUDE_CALL_CHANNEL=${q("ch").value}\nCLAUDE_CALL_HOME_SECRET=${Home.secret()}`); toast("اتنسخ ✓ ابعته للـ NAS بس"); });
+    on("hsec", "onchange", () => {
+      const v = q("hsec").value.trim();
+      if (!/^[0-9a-f]{32,128}$/i.test(v)) { toast("المفتاح لازم يكون hex"); return; }
+      localStorage.setItem("homeSecret", v.toLowerCase()); Home.secret(); toast("اتحفظ ✓");
+    });
+    on("hnew", "onclick", () => {
+      if (!confirm("أغيّر مفتاح البيت؟ الـ NAS هيبطل يسمع لحد ما تحط المفتاح الجديد.")) return;
+      localStorage.removeItem("homeSecret"); q("hsec").value = Home.secret(); toast("اتغيّر ✓ انسخ الإعدادات للـ NAS");
+    });
+    m.querySelectorAll("input.secret").forEach((i) => {
+      i.addEventListener("focus", () => { i.type = "text"; });
+      i.addEventListener("blur", () => { i.type = "password"; });
+    });
+  }
   function settingsTab(s) {
     const voice = localStorage.getItem("voice") || config.voice;
     return `
@@ -1148,23 +1189,10 @@
         <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
           `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}"><span class="eq"><i></i><i></i><i></i></span>${v}</button>`).join("")}</div>
       </div>
-      <div class="sec">الاتصال</div>
+      <div class="sec">الاتصال ومساعد البيت</div>
       <div class="card">
-        <div class="row"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.server}</div>
-          <div class="ri"><b>السيرفر</b><input id="srv" value="${esc(s.server)}"></div></div>
-        <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
-          <div class="ri"><b>القناة (سرية)</b><small>دوس عليها عشان تبان</small><input id="ch" class="secret" type="password" autocomplete="off" value="${esc(s.channel)}"></div></div>
-        <button class="row" id="copy"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.copy}</div>
-          <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button>
-      </div>
-      <div class="sec">مساعد البيت</div>
-      <div class="card">
-        <button class="row" id="hcopy"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.home}</div>
-          <div class="ri"><b>انسخ إعدادات الـ NAS</b><small>فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
-        <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
-          <div class="ri"><b>مفتاح البيت</b><input id="hsec" class="secret" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
-        <button class="row" id="hnew"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.key}</div>
-          <div class="ri"><b>غيّر مفتاح البيت</b><small>لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button>
+        ${(() => { const ok = !!(s.server && s.channel && Home.secret()); return `<button class="row" id="conn"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#ff9f0a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#ff9f0a"} 62%,#000)">${I.home}</div>
+          <div class="ri"><b>الاتصال ومساعد البيت</b><small class="wrap ${ok ? "ok" : "warn"}">${ok ? "السيرفر والقناة ومفتاح البيت متظبطين" : "فيه حاجة ناقصة · دوس هنا"}</small></div></button>`; })()}
       </div>
       <div class="sec">متسألنيش تاني</div>
       <div class="card">
@@ -1293,11 +1321,6 @@
       }
       airSheet();
     });
-    on("hcopy", "onclick", () => {
-      saveConn();
-      native.copy(`CLAUDE_CALL_SERVER=${$("#srv").value}\nCLAUDE_CALL_CHANNEL=${$("#ch").value}\nCLAUDE_CALL_HOME_SECRET=${Home.secret()}`);
-      toast("اتنسخ ✓ ابعته للـ NAS بس");
-    });
     on("callers", "onclick", (e) => {
       const b = e.target.closest("[data-act]"); if (!b) return;
       const box = b.closest(".caller"), id = box.dataset.id;
@@ -1312,15 +1335,6 @@
       }
       rules[id] = r; native.setRules(JSON.stringify(rules)); native.vibrate(15);
     });
-    on("hsec", "onchange", () => {
-      const v = $("#hsec").value.trim();
-      if (!/^[0-9a-f]{32,128}$/i.test(v)) { toast("المفتاح لازم يكون hex"); return; }
-      localStorage.setItem("homeSecret", v.toLowerCase()); Home.secret(); toast("اتحفظ ✓");
-    });
-    on("hnew", "onclick", () => {
-      if (!confirm("أغيّر مفتاح البيت؟ الـ NAS هيبطل يسمع لحد ما تحط المفتاح الجديد.")) return;
-      localStorage.removeItem("homeSecret"); Home.secret(); toast("اتغيّر ✓ انسخ الإعدادات للـ NAS");
-    });
     on("test", "onclick", () => { native.testCall(2500); toast("هيرن كمان ثانيتين… اقفل الشاشة لو تحب"); });
     on("sw", "onclick", () => {
       const v = !$("#sw").classList.contains("on");
@@ -1328,8 +1342,6 @@
       $("#sw").classList.toggle("on", v);
       $("#sw").previousElementSibling.querySelector("small").textContent = v ? "شغال" : "مقفول";
     });
-    const saveConn = () => native.saveSettings($("#srv").value, $("#ch").value);
-    on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
     on("gk", "onchange", () => { native.setGeminiKey($("#gk").value); toast("اتحفظ ✓"); });
     on("relearn", "onclick", () => { localStorage.removeItem("learn"); toast("هيتعلّم الحد من جديد"); renderHome(); });
     on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
@@ -1340,12 +1352,8 @@
       $("#voices").querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
       playSample(v, btn);
     });
-    on("copy", "onclick", () => {
-      saveConn();
-      native.copy(`export CLAUDE_CALL_SERVER=${$("#srv").value}\nexport CLAUDE_CALL_CHANNEL=${$("#ch").value}`);
-      toast("اتنسخ ✓");
-    });
     on("perms", "onclick", () => permsSheet());
+    on("conn", "onclick", () => connSheet());
     on("pop", "onclick", () => native.openPopUp());
     on("inst", "onclick", () => native.openInstall());
     on("fs", "onclick", () => native.openFullScreen());
