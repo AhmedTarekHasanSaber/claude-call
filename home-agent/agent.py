@@ -511,7 +511,11 @@ def build_mosaic(group):
     full = []
     for name, s0, e0, cam in group:   # each tile: its camera for the whole time, when the recording has it
         f = full_span(name, cam, t0, t1)
+        if name is None:   # a camera that saw nothing: in the grid too, from its recording, so every camera is on screen
+            if f: full.append((f[0], f[1], f[2], cam))
+            continue
         full.append((f[0], f[1], f[2], cam) if f and f[1] <= s0 + 1 and f[2] >= e0 - 1 else (name, s0, e0, cam))
+    if len(full) < 2: return None
     group = [(nm, max(s0, t0), min(e0, t1), cam) for nm, s0, e0, cam in full]
     n = len(group); W, H = (640, 360)
     font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -627,12 +631,19 @@ def meta_setup():
     cam_log("clips meta setup: " + result[:300])
     report(result, sid, "الكاميرات")
 
+def _active_cams():
+    try: return [c["name"] for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if c.get("name") and not c.get("off")]
+    except (OSError, ValueError, KeyError, AttributeError): return []
+
 def _plan(batch):
     """What to play, in time order: one clip, or one split-screen video for clips that happened at the same time.
     The split screens are made here, before the TV wakes up, so it doesn't sit on the home screen meanwhile."""
     out = []
     for group in overlap_groups([(n, *clip_meta(n)) for n in batch]):
-        mix = build_mosaic(group) if len(group) > 1 else None
+        # the owner wants his eyes on every camera at once, even when only one of them saw it: the others join from their recording
+        t0, t1, have = min(g[1] for g in group), max(g[2] for g in group), {g[3] for g in group}
+        extra = [] if "" in have else [(None, t0, t1, c) for c in _active_cams() if c not in have][:max(0, MAX_TILES - len(group))]
+        mix = build_mosaic(list(group) + extra) if len(group) + len(extra) > 1 else None
         out.append(([mix] if mix else [g[0] for g in group], len(group)))
     return out
 
