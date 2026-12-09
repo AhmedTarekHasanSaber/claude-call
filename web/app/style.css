@@ -370,3 +370,12 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .powview .pwstats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 2px}
 .powview .pwstats>div{background:rgba(255,255,255,.07);border-radius:16px;padding:12px;text-align:center}
 .powview .pwstats b{display:block;font-size:30px;color:#ffd84d}.powview .pwstats small{opacity:.8;font-size:12px;line-height:1.5}
+
+/* every sheet over a page fills the screen, with a back button on top (Sheets in app.js) */
+.fs>.sheet{top:0;left:0;right:0;bottom:0;border-radius:0;max-height:none;overflow:auto;overscroll-behavior:contain;
+  padding:calc(env(safe-area-inset-top,0px) + 70px) 18px calc(env(safe-area-inset-bottom,0px) + 24px);background:#161618}
+.fs>.sheet-bg{background:#000}
+.sheetback{position:fixed;z-index:40;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px;display:none;align-items:center;gap:4px;
+  padding:9px 16px 9px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.1);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font:600 15px/1 inherit;font-family:inherit}
+.sheetback.show{display:flex}.sheetback:active{transform:scale(.95)}

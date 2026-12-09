@@ -186,14 +186,26 @@
     const isSheet = (n) => n.nodeType === 1 && n.parentNode === document.body && n.querySelector(":scope > .sheet-bg");
     new MutationObserver((ms) => {
       for (const m of ms) {
-        m.addedNodes.forEach((n) => { if (isSheet(n) && !stack.includes(n)) { stack.push(n); history.pushState({ sheet: stack.length }, ""); } });
+        m.addedNodes.forEach((n) => { if (isSheet(n) && !stack.includes(n)) { n.classList.add("fs"); stack.push(n); history.pushState({ sheet: stack.length }, ""); } });
         m.removedNodes.forEach((n) => {
           const i = stack.indexOf(n); if (i < 0) return;
           stack.splice(i, 1);
           if (history.state && history.state.sheet) { skipPop++; history.back(); }   // closed by a tap: take its back step away too
         });
       }
+      backBtn();
     }).observe(document.body, { childList: true });
+    // every sheet fills the screen (nothing behind it to tap by mistake) and has a back button on top
+    let back;
+    function backBtn() {
+      if (!back) {
+        back = document.createElement("button"); back.className = "sheetback"; back.setAttribute("aria-label", "رجوع");
+        back.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>رجوع</span>`;
+        back.onclick = () => { const top = stack[stack.length - 1]; if (top) top.remove(); };
+        document.documentElement.appendChild(back);   // outside body, so it is not taken for a sheet
+      }
+      back.classList.toggle("show", stack.length > 0);
+    }
     window.addEventListener("popstate", () => {
       if (skipPop) { skipPop--; return; }
       const top = stack.pop(); if (top) top.remove();
