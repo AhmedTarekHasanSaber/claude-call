@@ -178,6 +178,55 @@
     clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2300);
   }
 
+  // ---------- sheets opened over a page (الأجهزة, رسالة, …) ----------
+  // Android's back gesture closes the top sheet (not the page behind it), a drag down closes it too,
+  // and a page change takes every sheet with it, so none is left floating over another page.
+  const Sheets = (() => {
+    const stack = []; let skipPop = 0;
+    const isSheet = (n) => n.nodeType === 1 && n.parentNode === document.body && n.querySelector(":scope > .sheet-bg");
+    new MutationObserver((ms) => {
+      for (const m of ms) {
+        m.addedNodes.forEach((n) => { if (isSheet(n) && !stack.includes(n)) { stack.push(n); history.pushState({ sheet: stack.length }, ""); } });
+        m.removedNodes.forEach((n) => {
+          const i = stack.indexOf(n); if (i < 0) return;
+          stack.splice(i, 1);
+          if (history.state && history.state.sheet) { skipPop++; history.back(); }   // closed by a tap: take its back step away too
+        });
+      }
+    }).observe(document.body, { childList: true });
+    window.addEventListener("popstate", () => {
+      if (skipPop) { skipPop--; return; }
+      const top = stack.pop(); if (top) top.remove();
+    });
+    window.addEventListener("hashchange", () => { while (stack.length) stack.pop().remove(); });
+    // drag down from the top of a sheet to close it
+    let drag = null, touching = false, waiting = [];
+    document.addEventListener("touchstart", (e) => {
+      const sh = e.target.closest && e.target.closest("body > div > .sheet");
+      if (!sh) return;
+      touching = true;
+      drag = e.touches.length > 1 || e.target.closest("input,textarea") || sh.scrollTop > 0 ? null : { sh, y0: e.touches[0].clientY, dy: 0 };
+    }, { passive: true });
+    document.addEventListener("touchmove", (e) => {
+      if (!drag) return;
+      const dy = e.touches[0].clientY - drag.y0;
+      if (drag.sh.scrollTop > 0 || (dy < 0 && !drag.dy)) { drag = null; return; }   // he is scrolling, not closing
+      drag.dy = Math.max(0, dy); drag.sh.style.transition = "none"; drag.sh.style.transform = `translateY(${drag.dy}px)`;
+    }, { passive: true });
+    const end = () => {
+      if (drag) {
+        const { sh, dy } = drag; drag = null;
+        sh.style.transition = ""; sh.style.transform = "";
+        if (dy > 110 && sh.parentNode) sh.parentNode.remove();
+      }
+      touching = false; const w = waiting; waiting = []; w.forEach((f) => f());
+    };
+    document.addEventListener("touchend", end, { passive: true });
+    document.addEventListener("touchcancel", end, { passive: true });
+    // a redraw while a finger is on the sheet kills the scroll or the tap: hold it until the finger is up
+    return { later(f) { if (touching) waiting.push(f); else f(); } };
+  })();
+
   // ---------- call history (kept on the phone) ----------
   // questions you answered «متسألنيش تاني» for, from callers that can't remember it themselves
   const Always = {
@@ -706,13 +755,20 @@
     const N = window.Native;
     const run = async (cmd, okMsg, wait) => {
       if (wait) { busy = wait; draw(); toast(wait); }
-      try { const b = await nasDevices(cmd); if (b.state) { d = b.state; keep(d); stale = false; } busy = ""; pend = ""; if (sheet.isConnected) draw(); toast(okMsg || b.result || "✓"); }
-      catch (e) { busy = ""; pend = ""; if (sheet.isConnected) draw(); toast("مقدرتش أوصل للـ NAS: " + e.message); }
+      try { const b = await nasDevices(cmd); if (b.state) { d = b.state; keep(d); stale = false; } busy = ""; pend = ""; redraw(); toast(okMsg || b.result || "✓"); }
+      catch (e) { busy = ""; pend = ""; redraw(); toast("مقدرتش أوصل للـ NAS: " + e.message); }
     };
     const close = () => sheet.remove();
+    // the NAS's answer comes while he may be scrolling: redraw when the finger is up; only the «بيتحدّث…» goes if nothing changed
+    const redraw = (same) => Sheets.later(() => {
+      if (!sheet.isConnected) return;
+      if (same) { const t = sheet.querySelector(".dstale"); if (t) t.remove(); return; }
+      draw();
+    });
     document.body.appendChild(sheet); draw();
-    nasDevices({ op: "get" }).then((b) => { if (b.state) { d = b.state; keep(d); } stale = false; if (sheet.isConnected) draw(); })
-      .catch((e) => { stale = false; if (d) toast("مقدرتش أحدّث من الـ NAS: " + e.message); else err = "مقدرتش أجيب الإعدادات: " + e.message; if (sheet.isConnected) draw(); });
+    const was = JSON.stringify(d);
+    nasDevices({ op: "get" }).then((b) => { if (b.state) { d = b.state; keep(d); } stale = false; redraw(JSON.stringify(d) === was && was !== "null" ? "same" : ""); })
+      .catch((e) => { stale = false; if (d) toast("مقدرتش أحدّث من الـ NAS: " + e.message); else err = "مقدرتش أجيب الإعدادات: " + e.message; redraw(); });
   }
 
   let recFilter = "all", recShown = [];
