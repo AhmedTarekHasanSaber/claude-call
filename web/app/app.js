@@ -199,9 +199,10 @@
     let back;
     function backBtn() {
       if (!back) {
-        back = document.createElement("button"); back.className = "sheetback"; back.setAttribute("aria-label", "رجوع");
-        back.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>رجوع</span>`;
-        back.onclick = () => { const top = stack[stack.length - 1]; if (top) top.remove(); };
+        // a solid bar across the top: the button stays in one place and the page scrolls under the bar, not under the button
+        back = document.createElement("div"); back.className = "sheetback";
+        back.innerHTML = `<button aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>رجوع</span></button>`;
+        back.querySelector("button").onclick = () => { const top = stack[stack.length - 1]; if (top) top.remove(); };
         document.documentElement.appendChild(back);   // outside body, so it is not taken for a sheet
       }
       back.classList.toggle("show", stack.length > 0);
