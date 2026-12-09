@@ -191,8 +191,23 @@ CAM_FILE, CAM_NOTES, CAM_LOG = "/data/cameras.json", "/data/cameras.md", "/data/
 NAS_LOGIN = "/data/nas_login"   # the owner's NAS login (user, then password), saved by him on the NAS only: lets a stuck camera be disabled/enabled
 CAM_EVERY = int(os.environ.get("CAMERA_CHECK_SECONDS", "300"))
 
+_diag = {"q": [], "lock": threading.Lock(), "th": None}
+
+def diag(line):
+    """What the NAS did and whether it worked, to <channel>-diag (the owner's private channel; ntfy keeps it ~12 h):
+    the cloud Claude reads it to check every action really happened and to fix what didn't (the owner's standing rule)."""
+    with _diag["lock"]:
+        _diag["q"].append(time.strftime("%H:%M:%S ") + str(line)[:400])
+        if _diag["th"] and _diag["th"].is_alive(): return
+        def flush():
+            time.sleep(20)   # a few lines together: ntfy.sh limits how often one sender posts
+            with _diag["lock"]: q = _diag["q"]; _diag["q"] = []
+            if q: ntfy.publish("diag", {"agent": RUNNING[:7], "lines": q[-80:]})
+        _diag["th"] = threading.Thread(target=flush, daemon=True); _diag["th"].start()
+
 def cam_log(line):
     print("cameras:", line, flush=True)
+    diag(line)
     try:
         with open(CAM_LOG, "a", encoding="utf-8") as f: f.write(time.strftime("%Y-%m-%d %H:%M ") + line + "\n")
     except OSError: pass
@@ -481,6 +496,7 @@ def tv(*args, t=40):
     except Exception as e: out = "" if not args or args[0] != "on" else f"timeout/error: {e}"
     if args and args[0] == "on":
         try:
+            diag("tv on: " + out.replace("\n", " | ")[-200:])
             with open(TV_WAKE_LOG, "a") as f: f.write(time.strftime("%F %T ") + out.replace("\n", " | ")[-300:] + "\n")
         except OSError: pass
     return out
@@ -543,9 +559,13 @@ def clip_volume(fp):
 
 MAX_CLIPS = int(os.environ.get("FACE_MAX_CLIPS", "6"))   # per round: a crowd at the door doesn't take the TV for long
 
+last_play = {"name": "", "played": False, "why": ""}   # the last clip on the TV: did it really play (checked, not assumed)
+
 def _play_one(name, bpkg):
-    """Play one clip in VLC and wait for it to end. False = someone took the TV meanwhile."""
+    """Play one clip in VLC and wait for it to end. False = someone took the TV meanwhile.
+    Sets last_play: whether the TV really played it (something in VLC's media session), and if not, why."""
     other = lambda p: p and p != bpkg and "launcher" not in p.lower()
+    last_play.update(name=name, played=False, why="")
     tv_ip = open("/data/tv_ip").read().strip()
     v, lufs = clip_volume(os.path.join(CLIPS, name))
     tv("vol", str(v)); cam_log(f"clip sound {lufs if lufs is None else round(lufs, 1)} LUFS -> TV volume {v}")
@@ -555,15 +575,29 @@ def _play_one(name, bpkg):
         time.sleep(1)
         now = tv("focus").split("/")[0]
         if other(now): player = now; break
-    if not player: cam_log("face clip: no player came up"); return True
+    if not player: last_play["why"] = "no player came up"; cam_log("face clip: no player came up"); return True
     quiet = 0
-    for _ in range(60):   # up to ~3 minutes
+    for i in range(60):   # up to ~3 minutes
         time.sleep(3)
         now = tv("focus").split("/")[0]
-        if now != player: return not other(now)   # ended (VLC goes back by itself), or someone opened another app
-        quiet = quiet + 1 if tv("playing") != player else 0
-        if quiet >= 2: return True
+        if now != player:
+            if not last_play["played"]: last_play["why"] = f"the player closed after {3 * (i + 1)} s without playing"
+            return not other(now)   # ended (VLC goes back by itself), or someone opened another app
+        if tv("playing") == player: last_play["played"] = True; quiet = 0
+        else: quiet += 1
+        if quiet >= (2 if last_play["played"] else 4): break   # (a slow start gets a few more seconds)
+    if not last_play["played"]: last_play["why"] = last_play["why"] or "the player came up but nothing played"
+    cam_log(f"clip {name}: " + ("played" if last_play["played"] else "NOT played: " + last_play["why"]))
     return True
+
+def _h264(name):
+    """A copy the TV surely plays (H.264 + AAC, faststart), or None."""
+    out = "fix-" + uuid.uuid4().hex[:10] + ".mp4"
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(CLIPS, name), "-c:v", "libx264", "-preset", "veryfast",
+                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", os.path.join(CLIPS, out)],
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode == 0 and os.path.getsize(os.path.join(CLIPS, out)) > 10000: return out
+    cam_log("h264 copy failed: " + (r.stderr or "")[-200:]); return None
 
 # ---- clips that happened at the same time play together: split screen, one clock for all ----
 MOSAIC_DONE = "/data/clips_meta.done"   # the face script also writes <clip>.json {"start": epoch, "camera": name} (asked once)
@@ -994,7 +1028,15 @@ def clip_round(replay=None):
     while plan and not stop:
         for names, count in plan:
             for one in names:
-                if _play_one(one, bpkg): continue
+                ok = _play_one(one, bpkg)
+                if ok and replay and not last_play["played"]:   # checked: it didn't play. Once more as a plain H.264 copy
+                    fixed = _h264(one)
+                    if fixed: ok = _play_one(fixed, bpkg)
+                    if not last_play["played"]:
+                        info = _probe(os.path.join(CLIPS, one))
+                        report(f"كليب آخر حدث ماشتغلش على التلفزيون: {last_play['why']}، حتى بعد ما حوّلته لصيغة تانية. "
+                               f"(الملف {one}: {str(info)[:120]})", "", "الكاميرات")
+                if ok: continue
                 # the focus left the player: a person, or just some app's home screen when the TV was off
                 if was_on or _watching(): vol_back(); cam_log("someone is using the TV: leaving it"); return
                 # nobody is watching: go on with the next clip
@@ -1567,7 +1609,7 @@ def devices(msg):
                 else:
                     r = subprocess.run(["python3", "/app/desk.py", *args], capture_output=True, text=True, timeout=110)
                     res = ((r.stdout or "") + (r.stderr or "")).strip()[-400:] or "المكتب مارجّعش رد"
-                print("devices: desk", args, res[:80], flush=True)
+                print("devices: desk", args, res[:80], flush=True); diag(f"desk {args}: {res[:200]}")
                 if req.get("state"): _deskst["t"] = 0; ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()}); return
                 ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
             elif what == "live_phone": res = live_start(on_tv=False)
@@ -1589,6 +1631,7 @@ def devices(msg):
                 n = req.get("name") or ""
                 tag_last.clear(); res = "ياسمينا: " + yasmina_say(tag_phrase(f"Detected movement by {n}") or n)
         print("devices:", op, res[:80], flush=True)
+        if op == "act": diag(f"devices act {req.get('what')}: {res[:200]}")
         ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()})
     except Exception as e:
         print("devices:", e, flush=True)

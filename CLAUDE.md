@@ -15,6 +15,12 @@ Links to GitHub, ntfy or anywhere else do NOT download on the owner's phone.
 Prefer web UI changes (`web/` + `./release-ui.sh`): they reach the phone by themselves.
 Only build an APK when the change needs native code.
 
+## Standing rule (the owner asked for it): check every action
+After any action (a fix shipped, a button, a desk move, a clip, a call), check it really happened: read the state,
+the `-log` topic, and the NAS's `-diag` topic (`https://ntfy.sh/<channel>-diag/json?poll=1&since=1h`: what the NAS did
+and whether it worked: clip played or not and why, TV wake answers, device/desk actions). If it did not, find why
+and ship the fix yourself without waiting to be asked.
+
 ## Secrets: never commit
 The ntfy channel, the Gemini key, the home secret, and the keystore password.
 
