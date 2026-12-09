@@ -811,6 +811,8 @@ def clip_round():
     at0 = _film_pos(playing) if playing else None   # where the film stopped: checked again after it resumes
     if not was_on:
         r = tv("on", t=100); cam_log("TV woken for a face: " + (r[-80:] or "no answer"))
+        if "TV is on" not in r:   # from a long sleep the first try can time out (seen at 06:53, the next clip at 06:57 woke it): once more
+            time.sleep(15); r = tv("on", t=120); cam_log("TV woken, 2nd try: " + (r[-80:] or "no answer"))
         if "TV is on" not in r:   # off the network (e.g. fully off after a power cut, or a new IP): don't try every clip
             with clip_lock: n = len(first) + len(clip_q); clip_q.clear()
             cam_log(f"TV won't come on: dropped {n} clip(s)")
