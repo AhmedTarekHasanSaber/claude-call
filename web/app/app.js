@@ -709,18 +709,26 @@
       const inDays = (n) => cuts.filter((c) => now - c.to < n * 86400);
       const total = (l) => l.reduce((a, c) => a + (c.to - c.from), 0);
       const fmt = (t) => new Date(t * 1000).toLocaleString("ar-EG", { weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" });
+      // a week, a month, three months: each a button with its number of cuts and how long they lasted; the list shows the one picked
+      const PER = [[7, "الأسبوع ده"], [30, "الشهر ده"], [90, "آخر ٣ شهور"]];
+      let per = +(localStorage.getItem("powPer") || 7);
       const m = document.createElement("div");
-      m.innerHTML = `<div class="sheet-bg show" id="pwbg"></div><div class="sheet show alwsheet powview"><div>
+      const render = () => {
+        const sel = inDays(per);
+        m.innerHTML = `<div class="sheet-bg show" id="pwbg"></div><div class="sheet show alwsheet powview"><div>
         <h3>الكهربا <small class="ok">شغالة${p.since ? " " + ago(p.since).replace("من", "من غير قطع من") : ""}</small></h3>
-        <div class="pwstats"><div><b>${inDays(7).length}</b><small>قطع الأسبوع ده<br>${inDays(7).length ? dur(total(inDays(7))) : "—"}</small></div>
-          <div><b>${inDays(30).length}</b><small>قطع الشهر ده<br>${inDays(30).length ? dur(total(inDays(30))) : "—"}</small></div></div>
-        <div class="sec">آخر الانقطاعات</div>
-        ${cuts.length ? `<div class="card">${cuts.slice(0, 20).map((c) => `<div class="row"><div class="ri"><b>${fmt(c.from)}</b><small>لحد ${new Date(c.to * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" })} · ${dur(c.to - c.from)}</small></div></div>`).join("")}</div>`
-          : `<div class="empty">مفيش انقطاعات متسجلة</div>`}
+        <div class="pwstats">${PER.map(([n, l]) => { const x = inDays(n); return `<button class="pwp${n === per ? " on" : ""}" data-per="${n}"><b>${x.length}</b><small>${x.length === 1 ? "قطع واحد" : "مرة قطع"}<br>${l}<br>${x.length ? dur(total(x)) : "—"}</small></button>`; }).join("")}</div>
+        <div class="sec">الانقطاعات · ${PER.find((x) => x[0] === per)[1]}</div>
+        ${sel.length ? `<div class="card">${sel.map((c) => `<div class="row"><div class="ri"><b>${fmt(c.from)}</b><small>لحد ${new Date(c.to * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" })} · ${dur(c.to - c.from)}</small></div></div>`).join("")}</div>`
+          : `<div class="empty">مفيش انقطاعات في الفترة دي</div>`}
         <small class="rhint">الـ NAS بيسجل القطع لما يقوم بعده (من آخر مرة كان شغال لحد ما رجع).</small>
         <button class="opt" id="pwx" style="margin-top:10px">تمام</button></div></div>`;
+        m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = +b.dataset.per; localStorage.setItem("powPer", per); native.vibrate(10); render(); });
+        m.querySelector("#pwbg").onclick = m.querySelector("#pwx").onclick = () => m.remove();
+      };
+      render();
       document.body.appendChild(m);
-      m.querySelector("#pwbg").onclick = m.querySelector("#pwx").onclick = () => m.remove();
+
     }
     const deskSub = () => !d.desk ? "دوس للاختيارات" : d.desk.h == null ? "مش باعت حالته" : (d.desk.fault ? "عطل · " : d.desk.mode && d.desk.mode !== "idle" && d.desk.mode !== "fault" ? "بيتحرك · " : "") + (+d.desk.h).toFixed(1) + " سم";
     const tagsOn = () => d.speaker === false ? 0 : d.tags.filter((t) => !t.off.includes("*")).length;

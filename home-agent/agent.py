@@ -1821,7 +1821,7 @@ def _power_info():
     """For «الكهربا» in the app: up since when, and the cuts from POWER_LOG (newest first)."""
     cuts = []
     try:
-        for ln in open(POWER_LOG, encoding="utf-8").read().splitlines()[-60:]:
+        for ln in open(POWER_LOG, encoding="utf-8").read().splitlines()[-400:]:
             a, _, b = ln.partition(" -> ")
             try:
                 t0 = time.mktime(time.strptime(a.strip(), "%Y-%m-%d %H:%M")); t1 = time.mktime(time.strptime(b.strip(), "%Y-%m-%d %H:%M"))
@@ -1830,7 +1830,7 @@ def _power_info():
     except OSError: pass
     try: boot = time.time() - float(open("/proc/uptime").read().split()[0])
     except (OSError, ValueError): boot = None
-    return {"since": boot, "cuts": cuts[::-1][:40]}
+    return {"since": boot, "cuts": [c for c in cuts[::-1] if time.time() - c["to"] < 93 * 86400][:300]}   # 3 months for the app
 
 def _on_term(*_):
     try: open(CLEAN_STOP, "w").write(str(time.time()))
