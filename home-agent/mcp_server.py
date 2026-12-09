@@ -5,7 +5,7 @@ Streamable HTTP, JSON responses only, stdlib only. Listens on 127.0.0.1 (MCP_POR
 Expose it like the Yasmina connector (e.g. tailscale funnel) and add the URL in claude.ai → Connectors.
 The full URL is written to /data/mcp_url.txt (the NAS only).
 """
-import hashlib, hmac, json, os, threading, time, uuid
+import hashlib, hmac, json, os, subprocess, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ntfy
 
@@ -28,6 +28,15 @@ TOOLS = [
          "kind": {"type": "string", "enum": ["decision", "report"], "description": "decision = needs his answer, report = just tell him."},
          "title": {"type": "string", "description": "Who is calling, shown on his screen, e.g. the chat's topic («الـ CV»)."}},
          "required": ["message"]}},
+    {"name": "desk",
+     "description": "Move or check Tarek's office desk (sit/stand desk at work) right away, through the NAS. "
+                    "action: up = ARRIVING (raise), down = AWAY (lower), work = WORKING, height = a height in cm (68-133, give cm), "
+                    "stop, status. For «raise it 5 cm» call status first and add to the current height. "
+                    "Returns when the desk stops, with its height. The owner asked for this: no extra confirmation needed.",
+     "inputSchema": {"type": "object", "properties": {
+         "action": {"type": "string", "enum": ["up", "down", "work", "height", "stop", "status"]},
+         "cm": {"type": "number", "description": "Target height in cm, with action=height only."}},
+         "required": ["action"]}},
     {"name": "get_answer",
      "description": "Get Tarek's answer to an earlier call_phone decision by its call id (waits up to ~100 s).",
      "inputSchema": {"type": "object", "properties": {"call_id": {"type": "string"}}, "required": ["call_id"]}},
@@ -64,18 +73,30 @@ def get_answer(args):
     a = ntfy.wait_answer(qid, WAIT, since="2h")   # the answer may have come while nobody was asking
     return _text(_answer_text(a) if a else "لسه مارّدش.")
 
+def desk(args):
+    a = args.get("action")
+    argv = {"up": ["go", "ARRIVING"], "down": ["go", "AWAY"], "work": ["go", "WORKING"], "stop": ["stop"], "status": ["status"]}.get(a)
+    if a == "height":
+        try: argv = ["go", str(round(float(args.get("cm")), 1))]
+        except (TypeError, ValueError): return _text("height needs cm", True)
+    if not argv: return _text("unknown action", True)
+    r = subprocess.run(["python3", "/app/desk.py", *argv], capture_output=True, text=True, timeout=110)
+    out = ((r.stdout or "") + (r.stderr or "")).strip()[-600:] or "المكتب مارجّعش رد"
+    print("mcp desk", argv, out[:80], flush=True)
+    return _text(out, r.returncode != 0)
+
 def rpc(req):
     m, rid = req.get("method"), req.get("id")
     if rid is None: return None   # notification
     if m == "initialize":
         res = {"protocolVersion": (req.get("params") or {}).get("protocolVersion", "2025-06-18"),
                "capabilities": {"tools": {}}, "serverInfo": {"name": "claude-call", "version": "1.0"},
-               "instructions": "Use call_phone to reach Tarek on his phone for any question, decision or important result."}
+               "instructions": "Use call_phone to reach Tarek on his phone for any question, decision or important result. Use desk to move his office desk."}
     elif m == "ping": res = {}
     elif m == "tools/list": res = {"tools": TOOLS}
     elif m == "tools/call":
         p = req.get("params") or {}
-        f = {"call_phone": call, "get_answer": get_answer}.get(p.get("name"))
+        f = {"call_phone": call, "get_answer": get_answer, "desk": desk}.get(p.get("name"))
         if not f: return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": "unknown tool"}}
         try: res = f(p.get("arguments") or {})
         except Exception as e: res = _text(f"error: {e}", True)
