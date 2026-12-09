@@ -495,13 +495,13 @@ def overlap_groups(items):
     return groups
 
 def cam_tag(cam, font, fallback=""):
-    """The drawtext for a tile: «Cam2 · Front» (the name from «الأجهزة»), bottom left, so it doesn't cover the
+    """The drawtext for a tile: «Cam2 · Front» (the name from «الأجهزة»), top right: the camera writes its logo top left and its date bottom left, so it doesn't cover the
     camera's own name and date at the top. Arabic names are shaped right to left (ffmpeg has fribidi)."""
     try: lab = {c.get("name"): (c.get("label") or "").strip() for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or []}.get(cam, "")
     except (OSError, ValueError, AttributeError): lab = ""
     text = (cam or fallback) + (" · " + lab if lab else "")
     text = re.sub(r"[:'\\%]", " ", text)
-    return (f"drawtext=fontfile={font}:text='{text}':text_shaping=1:x=12:y=h-th-14:fontsize=24:fontcolor=white:"
+    return (f"drawtext=fontfile={font}:text='{text}':text_shaping=1:x=w-tw-14:y=12:fontsize=24:fontcolor=white:"
             f"box=1:boxcolor=black@0.5:boxborderw=7")
 
 def build_mosaic(group):
