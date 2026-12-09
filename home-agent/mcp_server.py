@@ -37,6 +37,12 @@ TOOLS = [
          "action": {"type": "string", "enum": ["up", "down", "work", "height", "stop", "status"]},
          "cm": {"type": "number", "description": "Target height in cm, with action=height only."}},
          "required": ["action"]}},
+    {"name": "house",
+     "description": "Check that house actions really worked, and run one to test it (the owner asked Claude to verify every action "
+                    "and fix what fails). action: log = the NAS's latest camera/TV/clip/desk lines; state = devices state; "
+                    "clips_tv = play the last event clip on the TV now and wait (up to ~2.5 min) for whether it really played.",
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv"]}},
+                     "required": ["action"]}},
     {"name": "get_answer",
      "description": "Get Tarek's answer to an earlier call_phone decision by its call id (waits up to ~100 s).",
      "inputSchema": {"type": "object", "properties": {"call_id": {"type": "string"}}, "required": ["call_id"]}},
@@ -85,6 +91,13 @@ def desk(args):
     print("mcp desk", argv, out[:80], flush=True)
     return _text(out, r.returncode != 0)
 
+HOOKS = {}   # filled by agent.py: house(action) -> text
+
+def house(args):
+    f = HOOKS.get("house")
+    if not f: return _text("not ready", True)
+    return _text(f(str(args.get("action") or "log")))
+
 def rpc(req):
     m, rid = req.get("method"), req.get("id")
     if rid is None: return None   # notification
@@ -96,7 +109,7 @@ def rpc(req):
     elif m == "tools/list": res = {"tools": TOOLS}
     elif m == "tools/call":
         p = req.get("params") or {}
-        f = {"call_phone": call, "get_answer": get_answer, "desk": desk}.get(p.get("name"))
+        f = {"call_phone": call, "get_answer": get_answer, "desk": desk, "house": house}.get(p.get("name"))
         if not f: return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": "unknown tool"}}
         try: res = f(p.get("arguments") or {})
         except Exception as e: res = _text(f"error: {e}", True)

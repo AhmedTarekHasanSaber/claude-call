@@ -1563,6 +1563,22 @@ def _tv_status_quick():
         _tvst["busy"] = True; th = threading.Thread(target=check, daemon=True); th.start(); th.join(3)
     return _tvst["v"]
 
+def _tail(fp, n):
+    try:
+        with open(fp, encoding="utf-8", errors="replace") as f: return f.read().splitlines()[-n:]
+    except OSError: return []
+
+def house_mcp(action):
+    """For the Claude Call MCP connector: lets Claude check (and test) what the house really did."""
+    if action == "state": return json.dumps(devices_state(), ensure_ascii=False)[:6000]
+    if action == "clips_tv":
+        lc = _last_clip()
+        if not lc: return "no clips yet"
+        th = threading.Thread(target=clip_round, kwargs={"replay": lc["name"]}, daemon=True); th.start(); th.join(170)
+        return (f"clip {lc['name']} ({lc['t']}): " + ("still running; " if th.is_alive() else "") + json.dumps(last_play, ensure_ascii=False)
+                + "\n" + "\n".join(_tail(CAM_LOG, 25)))
+    return "camera log:\n" + "\n".join(_tail(CAM_LOG, 40)) + "\n\nTV wake log:\n" + "\n".join(_tail(TV_WAKE_LOG, 10))
+
 def devices(msg):
     rid = msg["id"]; res = ""
     try:
@@ -1821,6 +1837,7 @@ if __name__ == "__main__":
     threading.Thread(target=watch_cameras, daemon=True).start()
     threading.Thread(target=watch_net, daemon=True).start()
     threading.Thread(target=watch_heard, daemon=True).start()   # «قولي لبابا …» to Yasmina → a call   # Wi-Fi / router drops → /data/net.log, router uptime check
+    mcp_server.HOOKS["house"] = house_mcp
     threading.Thread(target=mcp_server.serve, daemon=True).start()
     threading.Thread(target=watch_faces, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
