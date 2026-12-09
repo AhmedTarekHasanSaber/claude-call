@@ -999,12 +999,20 @@ def _live_watch(p):
 
 clip_busy = threading.Lock()   # one round on the TV at a time (two taps on «الكليبات» ran two players over each other, seen 2026-12-09)
 
+replay_q = []   # events he picked in the app while another was on the TV: they play after it, in order
+
 def clip_round(replay=None):
     if replay:
-        if not clip_busy.acquire(blocking=False): cam_log(f"replay {replay}: a round is on the TV already, skipped"); return
+        if not clip_busy.acquire(blocking=False):
+            with clip_lock:
+                if replay not in replay_q: replay_q.append(replay)
+            cam_log(f"replay {replay}: waits its turn ({len(replay_q)})"); return
     else: clip_busy.acquire()
     try: return _clip_round(replay)
-    finally: clip_busy.release()
+    finally:
+        clip_busy.release()
+        with clip_lock: nxt = replay_q.pop(0) if replay_q else None
+        if nxt: threading.Thread(target=clip_round, kwargs={"replay": nxt}, daemon=True).start()
 
 def _clip_round(replay=None):
     """All waiting clips back to back, then the TV once back as it was: the paused film resumes, or it goes off.
@@ -1694,10 +1702,10 @@ def devices(msg):
                 want = os.path.basename(str(req.get("name") or ""))
                 lc = next(({"name": c["name"], "t": time.strftime("%d/%m %H:%M", time.localtime(c["t"]))} for c in _clips_list(200) if c["name"] == want), None) if want else _last_clip()
                 if not lc: res = "الكليب ده مش موجود" if want else "لسه مفيش كليبات"
-                elif clip_busy.locked(): res = "فيه كليب شغال على التلفزيون دلوقتي، استنى لما يخلص"
                 else:
+                    busy = clip_busy.locked()
                     threading.Thread(target=clip_round, kwargs={"replay": lc["name"]}, daemon=True).start()
-                    res = f"بشغّل حدث {lc['t']} على التلفزيون"
+                    res = f"حدث {lc['t']} في الدور: هيشتغل بعد اللي شغال دلوقتي" if busy else f"بشغّل حدث {lc['t']} على التلفزيون"
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
             elif what == "yas_cmd": res = yas_command(str(req.get("text") or "وقفي")[:100])
             elif what == "yas_vol":
