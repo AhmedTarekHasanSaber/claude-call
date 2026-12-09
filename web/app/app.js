@@ -677,11 +677,12 @@
     const btn = ([l, , risky], i) => `<button class="opt ${risky ? "risky" : ""} ${sure === i ? "sure" : ""}" data-i="${i}">${sure === i ? "متأكد؟ دوس تاني عشان " + esc(l) : esc(l)}</button>`;
     const draw = () => {
       const kept = items.map((x, i) => [x, i]).filter(([x]) => x[3]);
-      let row = false;
+      let row = false; const prev = m.querySelector(".hostmenu"), top = prev ? prev.scrollTop : 0;
       m.innerHTML = `<div class="sheet-bg show" id="hmbg"></div><div class="sheet show alwsheet hostmenu"><div>
         <h3>${esc(title)} ${sub ? `<small class="${ok ? "ok" : "warn"}" id="hmsub">${esc(sub)}</small>` : ""}</h3>
         ${items.map((x, i) => x[3] ? (row ? "" : (row = true, `<div class="hmrow">${kept.map(([y, j]) => btn(y, j)).join("")}</div>`)) : btn(x, i)).join("")}
         <button class="opt ghost" id="hmx">خلاص</button></div></div>`;
+      m.querySelector(".hostmenu").scrollTop = top;
       m.querySelector("#hmbg").onclick = m.querySelector("#hmx").onclick = () => m.remove();
       m.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => {
         const i = +b.dataset.i, [, act, risky, keep] = items[i]; native.vibrate(15);
@@ -724,7 +725,7 @@
       let per = +(localStorage.getItem("powPer") || 7);
       const m = document.createElement("div");
       const render = () => {
-        const sel = inDays(per);
+        const sel = inDays(per), prev = m.querySelector(".powview"), top = prev ? prev.scrollTop : 0;
         m.innerHTML = `<div class="sheet-bg show" id="pwbg"></div><div class="sheet show alwsheet powview"><div>
         <h3>الكهربا <small class="ok">شغالة${p.since ? " " + ago(p.since).replace("من", "من غير قطع من") : ""}</small></h3>
         <div class="pwstats">${PER.map(([n, l]) => { const x = inDays(n); return `<button class="pwp${n === per ? " on" : ""}" data-per="${n}"><b>${x.length}</b><small>${x.length === 1 ? "قطع واحد" : "مرة قطع"}<br>${l}<br>${x.length ? dur(total(x)) : "—"}</small></button>`; }).join("")}</div>
@@ -733,6 +734,7 @@
           : `<div class="empty">مفيش انقطاعات في الفترة دي</div>`}
         <small class="rhint">الـ NAS بيسجل القطع لما يقوم بعده (من آخر مرة كان شغال لحد ما رجع).</small>
         <button class="opt" id="pwx" style="margin-top:10px">تمام</button></div></div>`;
+        m.querySelector(".powview").scrollTop = top;
         m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = +b.dataset.per; localStorage.setItem("powPer", per); native.vibrate(10); render(); });
         m.querySelector("#pwbg").onclick = m.querySelector("#pwx").onclick = () => m.remove();
       };
@@ -759,10 +761,12 @@
             <div class="ri"><b>${c.t ? hm(c.t) : esc(c.label || "")}${c.mix ? ` <small class="cltag">شاشة مقسومة</small>` : ""}</b>
             <small>${playing === c.name ? "بيشتغل على التلفزيون…" : (who || "كاميرا") + (c.dur ? ` · ${c.dur < 60 ? c.dur + " ثانية" : Math.floor(c.dur / 60) + ":" + String(c.dur % 60).padStart(2, "0") + " دقيقة"}` : "")}</small></div></button>`;
         }).join("") + (list.length ? "</div>" : "");
+        const prev = m.querySelector(".clview"), top = prev ? prev.scrollTop : 0;   // a tap redraws: stay where he was
         m.innerHTML = `<div class="sheet-bg show" id="clbg"></div><div class="sheet show alwsheet clview"><div>
           <h3>الكليبات <small>دوس على أي حدث يشتغل على التلفزيون</small></h3>
           ${list.length ? rows : `<div class="empty">لسه مفيش كليبات</div>`}
           <button class="opt" id="clx" style="margin-top:10px">تمام</button></div></div>`;
+        m.querySelector(".clview").scrollTop = top;
         m.querySelector("#clbg").onclick = m.querySelector("#clx").onclick = () => m.remove();
         m.querySelectorAll("[data-clip]").forEach((b) => b.onclick = () => {
           if (playing) { toast("فيه حدث بيشتغل دلوقتي"); return; }

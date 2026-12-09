@@ -25,7 +25,7 @@ and ship the fix yourself without waiting to be asked.
 The ntfy channel, the Gemini key, the home secret, and the keystore password.
 
 ## Where things stand (keep this short and current)
-- Phone app: APK 33 (`dist/version.json`), web UI 132 (hello is made while it rings; caller icons: Phosphor fill glyphs on round glass buttons, never letters). Features: busy on a phone call or meeting = silent missed call that calls back when tapped,
+- Phone app: APK 33 (`dist/version.json`), web UI 133 (hello is made while it rings; caller icons: Phosphor fill glyphs on round glass buttons, never letters). Features: busy on a phone call or meeting = silent missed call that calls back when tapped,
   «رنّ بعد ٥ دقايق» (snooze), volume/power/face-down silence the ring, reply-with-a-message sheet, «رسالة» button next to «اتصل» (a written request to the house).
 - On a live call to the house, a NAS call that comes meanwhile is said inside the call (the `reply_house` tool answers its question) instead of a second call; the call screen shrinks its buttons while a waiting card shows; «ردّ عليه» on a waiting call ends the current one (logged as missed if unanswered). The NAS gathers reports that come within 20 s (60 s max) into one call (`_report_send`; the last offer keeps the buttons).
 - «المزيد» in a call: change the voice mid-call (reconnects with resume). Mic chain: gain 1.6 + limiter (2.2 clipped), turn end after 850 ms silence. Calls with no sound: the ringback stops on Claude's sound, not its words (the words can come seconds earlier); the speaker context is resumed if paused; no audio 7 s after answering = ask again, 15 s = the phone's own voice; the `-log` entry's `audio` has chunks / firstMs / ctx to see why.
