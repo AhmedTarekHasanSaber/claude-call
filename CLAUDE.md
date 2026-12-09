@@ -19,7 +19,7 @@ Only build an APK when the change needs native code.
 The ntfy channel, the Gemini key, the home secret, and the keystore password.
 
 ## Where things stand (keep this short and current)
-- Phone app: APK 33 (`dist/version.json`), web UI 110 (hello is made while it rings; caller icons: Phosphor fill glyphs on round glass buttons, never letters). Features: busy on a phone call or meeting = silent missed call that calls back when tapped,
+- Phone app: APK 33 (`dist/version.json`), web UI 111 (hello is made while it rings; caller icons: Phosphor fill glyphs on round glass buttons, never letters). Features: busy on a phone call or meeting = silent missed call that calls back when tapped,
   «رنّ بعد ٥ دقايق» (snooze), volume/power/face-down silence the ring, reply-with-a-message sheet, «رسالة» button next to «اتصل» (a written request to the house).
 - Every finished call is reviewed from the `-log` topic; lessons go into `STYLE_NOTES` in `web/app/app.js`.
 - NAS agent (`home-agent/`): updates itself from GitHub every 10 min (compiles the new .py first with the NAS Python 3.11,
@@ -33,4 +33,4 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
   notices on `-cmd` (kind "tag") and the NAS makes the speaker say «<tag> <what happened>» (`/data/tags.json`, `tag_test.py`).
 - «الأجهزة» page (settings): signed `-cmd` kind "devices" (get/set/act), the NAS answers on `-st` with the state:
-  on/off devices are one glass icon each that shows the state and flips on a tap (TV, live view, Yasmina, camera clips; do the same for any new on/off device); router / Mac / Dynabook tiles (`/data/hosts.json`, found once by `hosts_setup`, pinged live) open a small menu that sends a written request to the house (risky ones ask twice); every sheet over a page (`Sheets` in app.js): back closes it, drag down closes it, a page change closes all, redraws wait for the finger to lift, per-tag categories on/off, say-as name, camera status with the camera's name («Cam2 · البوابة», editable, first set by `labels_setup`).
+  device tiles are smart: a tap does the obvious thing for the current state (Yasmina playing → stop it, else a menu: say test, volume, tags on/off; TV off → on, on → menu: pause/resume, volume, off; live view and camera clips flip), Yasmina status/stop/volume through `/data/yasmina_ctl.json` (found once by `yas_setup`); router / Mac / Dynabook tiles (`/data/hosts.json`, found once by `hosts_setup`, pinged live) open a small menu that sends a written request to the house (risky ones ask twice); every sheet over a page (`Sheets` in app.js): back closes it, drag down closes it, a page change closes all, redraws wait for the finger to lift, per-tag categories on/off, say-as name, camera status with the camera's name («Cam2 · البوابة», editable, first set by `labels_setup`).

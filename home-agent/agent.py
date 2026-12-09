@@ -1204,6 +1204,50 @@ def on_tag(notice):
     with open(TAG_LOG, "a", encoding="utf-8") as f:
         f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + f"  -> said «{phrase}» ({how})\n")
 
+# ---- Yasmina's state, stop and volume for «الأجهزة» (smart tile: a tap stops what she plays) ----
+YAS_CTL = "/data/yasmina_ctl.json"   # {"status": req, "stop": req, "volume": req with {text} where the level 0..1 goes}; found once by Claude
+_yas = {"setup": False, "v": None, "t": 0.0}
+
+def _yas_req(kind, level=None):
+    with open(YAS_CTL, encoding="utf-8") as f: r = json.load(f)[kind]
+    t = "" if level is None else str(level)
+    body = _fill(r.get("json"), t) if r.get("json") is not None else None
+    def num(v):   # "{text}" alone stood for the level: send it as a number
+        if isinstance(v, dict): return {k: num(x) for k, x in v.items()}
+        return float(v) if t and v == t else v
+    if body is not None: body = num(body)
+    req = urllib.request.Request(_fill(r["url"], t), method=r.get("method", "POST" if body is not None else "GET"),
+                                 data=json.dumps(body).encode() if body is not None else None,
+                                 headers=dict(_fill(r.get("headers") or {}, t), **({"Content-Type": "application/json"} if body is not None else {})))
+    with urllib.request.urlopen(req, timeout=4) as resp: return json.loads(resp.read() or b"{}")
+
+def yas_setup():
+    out, _ = run_claude(
+        "مهمة واحدة: صفحة «الأجهزة» في الموبايل محتاجة تعرف ياسمينا بتشغّل إيه دلوقتي، وتقدر توقفها وتغيّر صوتها. "
+        f"اتفرّج على {SAY_FILE} (فيه طريقة النطق المباشرة) وعلى yasmina-bridge / yasmina-mcp (الكود أو الـ API بتاعهم) "
+        "واعرف الطلبات المباشرة للحاجات التلاتة: الحالة (بترجع playing وtitle وvolume)، الوقف (stop)، والصوت (من 0 لـ 1). "
+        f"اكتبهم في {YAS_CTL} بالشكل ده: " + '{"status": {"method": "GET", "url": "...", "headers": {...}}, "stop": {...}, "volume": {"method": "POST", "url": "...", "headers": {...}, "json": {"level": "{text}"}}} '
+        "(حط {text} مكان رقم الصوت). جرّب الحالة بس؛ ماتوقفش ياسمينا وماتغيّرش صوتها دلوقتي (ممكن تكون مشغّلة قرآن). "
+        "الملف فيه المفتاح: ماتكتبوش في ردك. ردك كلمة واحدة: تمام.", mode="command")
+    print("yasmina ctl setup:", out[:120], flush=True)
+
+def yas_state():
+    """{"playing": bool, "title": str, "volume": 0..1} or None, without making the page wait."""
+    if not os.path.exists(YAS_CTL):
+        if not _yas["setup"]:
+            _yas["setup"] = True; threading.Thread(target=yas_setup, daemon=True).start()
+        return None
+    def check():
+        try:
+            r = _yas_req("status"); r = r.get("summary") or r
+            _yas.update(v={"playing": bool(r.get("playing")), "title": (r.get("title") or r.get("subtitle") or "")[:60],
+                           "volume": r.get("volume")}, t=time.time())
+        except Exception as e:
+            print("yasmina status:", e, flush=True)
+            if time.time() - _yas["t"] > 120: _yas["v"] = None
+    th = threading.Thread(target=check, daemon=True); th.start(); th.join(2)
+    return _yas["v"]
+
 # ---- «الأجهزة» in the app: one place to see and set tags, cameras, TV and speaker ----
 cam_state = {}   # camera name -> (on the network, NAS gets its video, when checked)
 
@@ -1329,6 +1373,7 @@ def devices_state():
         "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
         "tv": _tv_status_quick(),
         "hosts": _hosts_online(),
+        "yasmina": yas_state(),
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
@@ -1389,6 +1434,12 @@ def devices(msg):
                     res = ((r.stdout or "") + (r.stderr or "")).strip()[-400:] or "المكتب مارجّعش رد"
                 print("devices: desk", args, res[:80], flush=True)
                 ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
+            elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
+            elif what == "yas_vol":
+                lv = max(0.0, min(1.0, float(req.get("level"))))
+                _yas_req("volume", round(lv, 2)); res = f"صوت ياسمينا {round(lv * 100)}%"
+            elif what == "tv_pause": tv("key", "KEYCODE_MEDIA_PLAY_PAUSE"); res = "✓"
+            elif what in ("tv_vol_up", "tv_vol_down"): tv("vol", what[7:], "2"); res = "صوت التلفزيون: " + (re.findall(r"\d+", tv("vol")) or ["؟"])[0]
             elif what == "say_test": res = "ياسمينا: " + yasmina_say(req.get("text") or "ده اختبار من Claude Call")
             elif what == "tag_test":
                 n = req.get("name") or ""

@@ -651,23 +651,28 @@
     pc: [["حالته", "قولي حالة %s دلوقتي"], ["صحّيه", "صحّي %s"], ["اقفل الشاشة", "اقفل شاشة %s"], ["نيّمه", "نيّم %s", 1],
       ["ريستارت", "اعمل ريستارت لـ%s", 1], ["اقفله", "اقفل %s خالص (shutdown)", 1]],
   };
-  function hostMenu(k, h) {
-    const items = HOST_MENU[k === "router" ? "router" : "pc"], m = document.createElement("div");
+  // a small menu over «الأجهزة»: items are [label, action, risky]; risky ones (they cut something off) ask twice
+  function actionMenu(title, sub, ok, items) {
+    const m = document.createElement("div");
     let sure = -1;
     const draw = () => {
       m.innerHTML = `<div class="sheet-bg show" id="hmbg"></div><div class="sheet show alwsheet hostmenu"><div>
-        <h3>${esc(h.name)} <small class="${h.on ? "ok" : "warn"}">${h.on ? "على الشبكة" : "مش على الشبكة"}</small></h3>
-        ${items.map(([l, , risky], i) => `<button class="opt ${risky ? "risky" : ""} ${sure === i ? "sure" : ""}" data-i="${i}">${sure === i ? "متأكد؟ دوس تاني عشان " + l : l}</button>`).join("")}
+        <h3>${esc(title)} ${sub ? `<small class="${ok ? "ok" : "warn"}">${esc(sub)}</small>` : ""}</h3>
+        ${items.map(([l, , risky], i) => `<button class="opt ${risky ? "risky" : ""} ${sure === i ? "sure" : ""}" data-i="${i}">${sure === i ? "متأكد؟ دوس تاني عشان " + esc(l) : esc(l)}</button>`).join("")}
         <button class="opt ghost" id="hmx">خلاص</button></div></div>`;
       m.querySelector("#hmbg").onclick = m.querySelector("#hmx").onclick = () => m.remove();
       m.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => {
-        const i = +b.dataset.i, [l, text, risky] = items[i]; native.vibrate(15);
-        if (risky && sure !== i) { sure = i; draw(); return; }   // anything that cuts it off asks twice
-        m.remove();
-        Home.command(text.replace("%s", h.name)).then(() => toast("✓ بعته للبيت: " + l + " · هيرد عليك")).catch((e) => toast("هيتبعت أول ما النت يرجع: " + e.message));
+        const i = +b.dataset.i, [, act, risky] = items[i]; native.vibrate(15);
+        if (risky && sure !== i) { sure = i; draw(); return; }
+        m.remove(); act();
       });
     };
     document.body.appendChild(m); draw();
+  }
+  function hostMenu(k, h) {
+    const items = HOST_MENU[k === "router" ? "router" : "pc"];
+    actionMenu(h.name, h.on ? "على الشبكة" : "مش على الشبكة", h.on, items.map(([l, text, risky]) => [l, () =>
+      Home.command(text.replace("%s", h.name)).then(() => toast("✓ بعته للبيت: " + l + " · هيرد عليك")).catch((e) => toast("هيتبعت أول ما النت يرجع: " + e.message)), risky]));
   }
   function devicesSheet() {
     const sheet = document.createElement("div");
@@ -677,6 +682,9 @@
     const keep = (st) => { try { localStorage.setItem("devState", JSON.stringify(st)); } catch (e) {} };
     const sw = (attrs, on) => `<button class="dsw ${on ? "on" : ""}" ${attrs}></button>`;
     const tvOn = () => /^\s*on\b/.test(d.tv || "");
+    // ياسمينا: colored while she plays something (a tap stops it); with no word from her yet, the tag announcements
+    const yasOn = () => d.yasmina ? !!d.yasmina.playing : !!d.speaker;
+    const yasSub = () => d.yasmina && d.yasmina.playing ? (d.yasmina.title ? esc(d.yasmina.title.slice(0, 22)) : "شغالة") + " · دوس تسكّتها" : "ساكتة · دوس للاختيارات";
     const tile = (id, label, on, glyph, c1, c2, sub) => `<button class="dtile ${on ? "on" : ""} ${pend === id ? "busy" : ""}" data-tile="${id}" aria-pressed="${on}">
         <span class="ic pro" style="--c1:${on ? c1 : "#5d6370"};--c2:${on ? c2 : "#262a31"}"><svg class="pi ph" viewBox="0 0 256 256">${glyph}</svg></span>
         <b>${label}</b><small>${pend === id ? "لحظة…" : sub}</small></button>`;
@@ -694,15 +702,13 @@
         <h3>الأجهزة${stale ? ` <small class="dstale">بيتحدّث…</small>` : ""}</h3>
         ${!d ? `<div class="empty">${err ? esc(err) : "بجيب الإعدادات من الـ NAS…"}</div>` : `
         <div class="dtiles">
-          ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
+          ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال · دوس للاختيارات" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
           ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "على التلفزيون" : "مقفول")}
-          ${tile("spk", "ياسمينا", !!d.speaker, d.speaker ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", d.speaker ? "بتقول التاجات" : "ساكتة")}
+          ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
           ${tile("cams", "كليبات الكاميرات", !!d.cams_tv, d.cams_tv ? DEV_ICONS.camOn : DEV_ICONS.camOff, "#ffb547", "#c26a06", d.cams_tv ? "بتطلع على التلفزيون" : "مش بتطلع")}
           ${Object.entries(d.hosts || {}).map(([k, h]) => tile("h:" + k, esc(h.name), !!h.on, k === "router" ? ICONS.router[2] : DEV_ICONS.laptop,
             k === "router" ? "#2ad4d4" : "#b7a6ff", k === "router" ? "#0a6f9e" : "#5a3fd6", h.on ? "شغال · دوس للاختيارات" : "مقفول · دوس للاختيارات")).join("")}
         </div>
-        <div class="sec">🔊 ياسمينا</div>
-        <button class="opt small" data-act="say_test">قول جملة تجربة</button>
         <div class="sec">🏷️ التاجات</div>
         <small class="rhint">العلامة الخضرا = ياسمينا تقولها. أي تاج جديد بيظهر هنا لوحده أول ما يوصل منه إشعار.${N && N.tagWatchAllowed && !N.tagWatchAllowed() ? ` <a href="#" id="dperm">⚠️ لازم تدي البرنامج «Notification access»</a>` : ""}</small>
         ${tags || `<div class="empty">مفيش تاجات</div>`}
@@ -723,9 +729,29 @@
         const t = b.dataset.tile;
         if (t.startsWith("h:")) { hostMenu(t.slice(2), d.hosts[t.slice(2)]); return; }
         if (pend) return; native.vibrate(15);
-        if (t === "spk") { d.speaker = !d.speaker; draw(); save({ speaker: d.speaker }, d.speaker ? "✓ ياسمينا هتقول التاجات" : "✓ ياسمينا ساكتة"); return; }
+        if (t === "spk") {
+          if (d.yasmina && d.yasmina.playing) { d.yasmina.playing = false; pend = "spk"; run({ op: "act", what: "yas_stop" }, "✓ ياسمينا سكتت"); return; }
+          const vol = d.yasmina && d.yasmina.volume != null ? " · الصوت " + Math.round(d.yasmina.volume * 100) + "%" : "";
+          actionMenu("ياسمينا", (d.speaker ? "بتقول التاجات" : "مش بتقول التاجات") + vol, true, [
+            ["قول جملة تجربة", () => run({ op: "act", what: "say_test" }, null, "ياسمينا بتقول…")],
+            ["الصوت واطي (٣٠٪)", () => run({ op: "act", what: "yas_vol", level: 0.3 })],
+            ["الصوت متوسط (٦٠٪)", () => run({ op: "act", what: "yas_vol", level: 0.6 })],
+            ["الصوت عالي (١٠٠٪)", () => run({ op: "act", what: "yas_vol", level: 1 })],
+            [d.speaker ? "متقولش التاجات" : "قول التاجات", () => { d.speaker = !d.speaker; draw(); save({ speaker: d.speaker }, d.speaker ? "✓ ياسمينا هتقول التاجات" : "✓ ياسمينا مش هتقول التاجات"); }],
+          ]);
+          return;
+        }
         if (t === "cams") { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); return; }
         if (stale) { toast("لحظة، بجيب حالته دلوقتي"); return; }   // don't flip what may have changed since last time
+        if (t === "tv" && tvOn()) {   // on: what he most likely wants is in a small menu; off: a tap turns it on
+          actionMenu("التلفزيون", "شغال", true, [
+            ["وقّف / كمّل اللي شغال", () => run({ op: "act", what: "tv_pause" }, "✓")],
+            ["علّي الصوت", () => run({ op: "act", what: "tv_vol_up" })],
+            ["وطّي الصوت", () => run({ op: "act", what: "tv_vol_down" })],
+            ["اقفل التلفزيون", () => { d.tv = "asleep"; pend = "tv"; run({ op: "act", what: "tv_off" }, null, "بقفل التلفزيون…"); }],
+          ]);
+          return;
+        }
         const on = t === "tv" ? tvOn() : !!d.live;
         const what = t === "tv" ? (on ? "tv_off" : "tv_on") : (on ? "live_off" : "live_on");
         if (t === "tv") d.tv = on ? "asleep" : "on"; else d.live = !on;   // shows the new state at once; the NAS's answer corrects it
