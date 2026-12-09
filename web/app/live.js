@@ -154,9 +154,11 @@
         }
       }
       if (m.toolCall && m.toolCall.functionCalls) {
-        const responses = m.toolCall.functionCalls.map((fc) => ({
-          id: fc.id, name: fc.name, response: { result: this.o.onTool(fc) || "ok" } }));
-        this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+        // a tool may answer later (a Promise: the desk moves, then says where it stopped)
+        Promise.all(m.toolCall.functionCalls.map(async (fc) => {
+          let result; try { result = await this.o.onTool(fc); } catch (e) { result = "حصلت مشكلة: " + (e && e.message || e); }
+          return { id: fc.id, name: fc.name, response: { result: result || "ok" } };
+        })).then((responses) => { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); });
       }
     }
 

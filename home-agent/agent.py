@@ -1304,6 +1304,14 @@ def devices(msg):
             elif what == "nas_update": res = nas_update()
             elif what == "live_on": res = live_start()
             elif what == "live_off": live_stop("the owner"); res = "البث اتقفل"
+            elif what == "desk":   # the office desk, straight from a call (no Claude in between: he waits on the line)
+                args = [str(x) for x in (req.get("args") or [])][:2]
+                if not args or args[0] not in ("status", "stop", "ping", "mode", "go"): res = "أمر المكتب مش مفهوم"
+                else:
+                    r = subprocess.run(["python3", "/app/desk.py", *args], capture_output=True, text=True, timeout=110)
+                    res = ((r.stdout or "") + (r.stderr or "")).strip()[-400:] or "المكتب مارجّعش رد"
+                print("devices: desk", args, res[:80], flush=True)
+                ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
             elif what == "say_test": res = "ياسمينا: " + yasmina_say(req.get("text") or "ده اختبار من Claude Call")
             elif what == "tag_test":
                 n = req.get("name") or ""

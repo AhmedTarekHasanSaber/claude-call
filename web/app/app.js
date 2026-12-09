@@ -1451,6 +1451,7 @@
     let pre = null, aiSinceUser = "", echoMute = false, echoH;
     const sentCmds = [];
     let greeted = false, turnText = "", ownerSaid = "", heard = false, idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
+    let deskMode = false;   // a desk call: it stays open until he says he's done (he may want it a bit higher, then lower…)
     const BYE = /(?<!ال)سلام(?! عليكم)|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله|شكرا(ً)? لوقتك|في أي وقت|ربنا معاك|يومك (سعيد|حلو)|نهارك (سعيد|فل)|تؤمرني/i;
     // after a drop: answer him if he spoke last; if Claude was the last to speak, say nothing and wait
     function resumeKick() {
@@ -1482,6 +1483,17 @@
           },
           onLevel: (who, v) => { if (who === "me" && v > 0.035 && !muted) lastVoice = Date.now(); if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
           onTool: (fc) => {
+            if (fc.name === "desk") {   // his office desk, straight to the NAS: the answer comes back into this same call
+              toolThisTurn = true; deskMode = true; clearTimeout(endH);
+              const a = fc.args || {}, cm = Math.round(Number(a.cm) * 10) / 10;
+              const args = { up: ["go", "ARRIVING"], down: ["go", "AWAY"], work: ["go", "WORKING"], height: ["go", String(cm)], stop: ["stop"], status: ["status"] }[a.action];
+              if (!args) return "الأمر ده مش من أوامر المكتب. استخدم up أو down أو work أو height أو stop أو status.";
+              if (a.action === "height" && !(cm >= 68 && cm <= 133)) return "الارتفاع لازم يبقى بين ٦٨ و١٣٣ سم. قوله كده واسأله عايزه على كام.";
+              sentCmds.push("المكتب: " + args.join(" "));
+              return nasDevices({ op: "act", what: "desk", args }).then((b) =>
+                (b.result || "المكتب مارجّعش رد") + "\n(قوله النتيجة دي في جملة قصيرة بالمصري: وقف على كام سنتي، أو ليه ماتحركش. وبعدين اسأله «كده تمام؟» واسكت. ماتقفلش المكالمة ولا تودّع غير لما يقول تمام أو خلاص أو باي أو طير إنت أو حاجة بالمعنى ده.)")
+                .catch((e) => "المكتب مارَدّش (" + e.message + "). قوله كده في جملة واسأله تحب أجرّب تاني؟");
+            }
             if (fc.name === "send_command") {
               toolThisTurn = true;
               const c = (fc.args || {}).command || "";
@@ -1539,10 +1551,10 @@
             }
             // nobody talks for 45 s after it finished speaking: the call is over
             clearTimeout(idleH); const l2 = live;
-            idleH = setTimeout(() => { if (state !== "ended" && l2 === live && Date.now() - lastVoice > (muted ? 180000 : 40000)) (answered || isReport) ? finish(true) : hangup(); }, (l2 ? l2.remainingMs : 0) + (muted ? 185000 : 45000));   // muted = he listens: no quick hang-up
+            idleH = setTimeout(() => { if (state !== "ended" && l2 === live && Date.now() - lastVoice > (muted || deskMode ? 180000 : 40000)) (answered || isReport) ? finish(true) : hangup(); }, (l2 ? l2.remainingMs : 0) + (muted || deskMode ? 185000 : 45000));   // muted = he listens: no quick hang-up
             // asked «حاجة تانية؟» and he's quiet: after 10 s say a short bye and hang up (it waited 25-45 s in silence before)
             if (isDial) { if (answered) { clearTimeout(endH); const l3 = live; endH = setTimeout(() => {
-              if (state === "ended" || muted) return;   // muted: he can't answer «حاجة تانية؟», that's not a goodbye
+              if (state === "ended" || muted || deskMode) return;   // a desk call ends when he says so   // muted: he can't answer «حاجة تانية؟», that's not a goodbye
               if (l3 && l3 === live && Date.now() - lastVoice > 9000) { l3.say("(مفيش رد منه. قول «تمام، سلام» بس.)"); endH = setTimeout(() => finish(true), 6000); }
               else endH = setTimeout(() => finish(true), 20000);
             }, 10000); } return; }
@@ -1651,6 +1663,11 @@
     { name: "send_command", description: "ابعت طلب المستخدم لمساعد البيت (Claude على الـ NAS) عشان ينفذه.",
       parameters: { type: "OBJECT", properties: {
         command: { type: "STRING", description: "الطلب بكلامه هو وبكل تفاصيله (إمتى، كام، أنهي)، بالعربي المصري زي ما قاله، من غير تلخيص ولا كلام إنجليزي" } }, required: ["command"] } },
+    { name: "desk", description: "مكتبه اللي في الشغل (مكتب كهربا بيطلع وينزل). لطلبات المكتب استخدم دي على طول بدل send_command. بترجع لما المكتب يقف وتقول وقف على كام.",
+      parameters: { type: "OBJECT", properties: {
+        action: { type: "STRING", enum: ["up", "down", "work", "height", "stop", "status"],
+          description: "up = ارفع المكتب (وضع الوصول)، down = نزّله (وضع المشي)، work = ظبطه للشغل / أنا في الشغل (وضع الشغل)، height = ارتفاع معيّن بالسنتي في cm، stop = وقّفه، status = هو على كام دلوقتي" },
+        cm: { type: "NUMBER", description: "الارتفاع بالسنتي من ٦٨ لـ ١٣٣، مع height بس" } }, required: ["action"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }
   ] }];
   // Lessons from reviewing real calls, one review at a time: each review adds to this list (newest last).
@@ -1736,6 +1753,11 @@ ${EGY}
    لو اشتكى إن طلب قديم ماتنفذش، ابعت طلب جديد فيه الشكوى بالتفصيل (عشان الـ NAS يشوف المشكلة)، مش نفس الطلب القديم بالحرف.
 5. لو قال لأ أو خلاص أو شكراً أو مع السلامة، ودّعه بكلمة واحدة ونادِ end_call في نفس الوقت. ماتسيبش المكالمة مفتوحة بعد الوداع.
 ماتقولش أبداً إنك بعت حاجة من غير ما تنادي send_command.
+المكتب اللي في الشغل (مكتب بيطلع وينزل): أي طلب عنه نادِ desk على طول، مش send_command، ومن غير ما تسأله تأكيد:
+«ارفع المكتب» = up، «نزّل المكتب» = down، «ظبط المكتب أنا في الشغل» أو أي حاجة بالمعنى ده = work، رقم («خليه ١١٠») = height مع cm، «وقّفه» = stop، «هو على كام؟» = status.
+«أعلى شوية» أو «أوطى شوية» = height بتلاتة سنتي زيادة أو ناقص من آخر ارتفاع وقف عليه، ولو قال رقم بالزيادة («زوّد خمسة») احسبه من آخر ارتفاع.
+قبل ما تناديها قول كلمة واحدة بس («ماشي، بيتحرك»)، وبعد ما ترجع قوله وقف على كام واسأله «كده تمام؟» واسكت.
+في مكالمة المكتب ماتودّعش ولا تنادي end_call غير لما هو يقول تمام أو خلاص أو باي أو طير إنت أو حاجة بالمعنى ده. لو قال رقم تاني أو عدّل، حرّكه تاني واسأله تاني.
 هو اللي متصل بيك: ماتعتذرش إنك بتزعجه أو قاطعته.${vibe(true)}`;
   }
   function reportPrompt(q) {

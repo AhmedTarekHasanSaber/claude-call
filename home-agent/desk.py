@@ -4,9 +4,11 @@
     python3 /app/desk.py status            where it is, which mode, online or not
     python3 /app/desk.py stop | ping
     python3 /app/desk.py mode WORKING      ARRIVING | WORKING | AWAY | FAVORITE: picks the target only, the desk does not move
+    python3 /app/desk.py go ARRIVING       moves it to that mode's saved height (or `go 110` for a height in cm, 68-133),
+                                           through the portal's own START (its limits apply), and waits until it stops
 
 It goes through the owner's own portal API, the same as its web page; the portal keeps its own rules
-(remote START is locked there). The portal address and login stay on the NAS only, in /data/desk.json:
+(it refuses START unless the desk's supervised remote trial is on, and caps the travel). The portal address and login stay on the NAS only, in /data/desk.json:
     {"url": "https://...", "username": "admin", "password": "..."}
 """
 import json, os, sys, time, urllib.request, urllib.error
@@ -74,7 +76,32 @@ def main(a):
         command(base, tok, "SELECT_MODE", {"preset": p, **({"targetCm": tgt} if isinstance(tgt, (int, float)) else {})})
         time.sleep(4)
         print(f"اخترت {MODES[p]} (الهدف {tgt} سم، من غير حركة). " + describe(state(base, tok))); return
-    raise SystemExit("استخدم: status | stop | ping | mode <ARRIVING|WORKING|AWAY|FAVORITE>")
+    if op == "go" and len(a) > 1:
+        s = state(base, tok).get("state") or {}
+        if not s: raise SystemExit("المكتب مش باعت حالته دلوقتي، مش هحرّكه")
+        targets = s.get("targets") or {}
+        p = a[1].upper()
+        if p in MODES:
+            cm = targets.get(p)
+            if not isinstance(cm, (int, float)): raise SystemExit(f"مش لاقي ارتفاع {MODES[p]} المتسجّل")
+        else:
+            try: cm = round(float(a[1].replace("،", ".").replace(",", ".")), 1)
+            except ValueError: raise SystemExit("الارتفاع لازم يبقى رقم بالسنتي (68 لـ 133) أو اسم وضع")
+            if not 68 <= cm <= 133: raise SystemExit("الارتفاع لازم يبقى بين 68 و133 سم")
+            # a height of his own: the preset whose saved height is closest carries it (START needs one)
+            p = min(MODES, key=lambda k: abs((targets.get(k) if isinstance(targets.get(k), (int, float)) else 999) - cm))
+        command(base, tok, "START", {"preset": p, "targetCm": cm})
+        t0, last = time.time(), s
+        time.sleep(3)
+        while time.time() - t0 < 75:   # until it stops
+            last = state(base, tok).get("state") or last
+            if last.get("mode") == "idle" and (last.get("sr") in (0, None)): break
+            time.sleep(2)
+        h = last.get("h")
+        print(f"المكتب اتحرك لـ {cm} سم ({MODES.get(p, p)}) ووقف على {h} سم." if last.get("mode") == "idle"
+              else f"المكتب لسه بيتحرك (دلوقتي {h} سم، الهدف {cm})." + ("" if not last.get("fault") else f" فيه عطل: {last.get('faultReason') or last.get('fault')}"))
+        return
+    raise SystemExit("استخدم: status | stop | ping | mode <ARRIVING|WORKING|AWAY|FAVORITE> | go <mode|cm>")
 
 
 if __name__ == "__main__":
