@@ -1433,7 +1433,7 @@ def devices_state():
         "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
         "tv": _tv_status_quick(),
         "hosts": _hosts_online(),
-        "yasmina": yas_state(),
+        "yasmina": yas_state(), "desk": _desk_quick(),
         "clips_url": _clips_url(), "last_clip": _last_clip(),
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
@@ -1455,6 +1455,21 @@ def _last_clip():
         if mix: f = max(mix, key=mt)
         return {"name": f, "t": time.strftime("%d/%m %H:%M", time.localtime(os.path.getmtime(os.path.join(CLIPS, f))))}
     except (OSError, ValueError): return None
+
+_deskst = {"v": None, "t": 0.0, "busy": False}
+
+def _desk_quick():
+    """The office desk for «الأجهزة»: a fresh look in the background (the portal takes a few seconds), the last one meanwhile."""
+    if not os.path.exists("/data/desk.json"): return None
+    def check():
+        try:
+            r = subprocess.run(["python3", "/app/desk.py", "json"], capture_output=True, text=True, timeout=30)
+            if r.returncode == 0: _deskst.update(v=json.loads(r.stdout.strip().splitlines()[-1]), t=time.time())
+        except Exception as e: print("desk state:", e, flush=True)
+        finally: _deskst["busy"] = False
+    if not _deskst["busy"] and time.time() - _deskst["t"] > 20:
+        _deskst["busy"] = True; th = threading.Thread(target=check, daemon=True); th.start(); th.join(4)
+    return _deskst["v"]
 
 _tvst = {"v": "?", "t": 0.0, "busy": False}
 
@@ -1505,11 +1520,12 @@ def devices(msg):
             elif what == "live_off": live_stop("the owner"); res = "البث اتقفل"
             elif what == "desk":   # the office desk, straight from a call (no Claude in between: he waits on the line)
                 args = [str(x) for x in (req.get("args") or [])][:2]
-                if not args or args[0] not in ("status", "stop", "ping", "mode", "go"): res = "أمر المكتب مش مفهوم"
+                if not args or args[0] not in ("status", "stop", "ping", "mode", "go", "unfreeze"): res = "أمر المكتب مش مفهوم"
                 else:
                     r = subprocess.run(["python3", "/app/desk.py", *args], capture_output=True, text=True, timeout=110)
                     res = ((r.stdout or "") + (r.stderr or "")).strip()[-400:] or "المكتب مارجّعش رد"
                 print("devices: desk", args, res[:80], flush=True)
+                if req.get("state"): _deskst["t"] = 0; ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()}); return
                 ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
             elif what == "live_phone": res = live_start(on_tv=False)
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"

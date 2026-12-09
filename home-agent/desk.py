@@ -2,7 +2,7 @@
 """The owner's office desk (TarekDesk portal), from the NAS.
 
     python3 /app/desk.py status            where it is, which mode, online or not
-    python3 /app/desk.py stop | ping
+    python3 /app/desk.py stop | ping | unfreeze | json
     python3 /app/desk.py mode WORKING      ARRIVING | WORKING | AWAY | FAVORITE: picks the target only, the desk does not move
     python3 /app/desk.py go ARRIVING       moves it to that mode's saved height (or `go 110` for a height in cm, 68-133),
                                            through the portal's own START (its limits apply), and waits until it stops
@@ -87,6 +87,13 @@ def main(a):
     base, tok = login()
     op = a[0].lower()
     if op == "status": print(describe(state(base, tok))); return
+    if op == "json":   # for the app's «الأجهزة» tile
+        s = state(base, tok).get("state") or {}
+        print(json.dumps({"h": s.get("h"), "mode": s.get("mode"), "fault": s.get("faultReason") or s.get("fault") or "",
+                          "preset": s.get("preset"), "ble": bool(s.get("ble")), "targets": s.get("targets") or {}})); return
+    if op == "unfreeze":   # clears a stop-latched fault (NO_PROGRESS_STOP_CONFIRMED…) so the next move is accepted
+        command(base, tok, "UNFREEZE", {"confirm": True}); time.sleep(4)
+        print("بعت شيل العطل. " + describe(state(base, tok))); return
     if op in ("stop", "ping"):
         command(base, tok, op.upper()); print(("بعت STOP للمكتب" if op == "stop" else "بعت PING للمكتب") + ". " + describe(state(base, tok))); return
     if op == "mode" and len(a) > 1:
@@ -160,7 +167,7 @@ def main(a):
               else f"المكتب وقف على {h} سم بعطل: {last.get('faultReason') or last.get('fault')}." if last.get("mode") == "fault" or last.get("fault")
               else f"المكتب لسه بيتحرك (دلوقتي {h} سم، الهدف {cm})." + ("" if not last.get("fault") else f" فيه عطل: {last.get('faultReason') or last.get('fault')}"))
         return
-    raise SystemExit("استخدم: status | stop | ping | mode <ARRIVING|WORKING|AWAY|FAVORITE> | go <mode|cm>")
+    raise SystemExit("استخدم: status | json | unfreeze | stop | ping | mode <ARRIVING|WORKING|AWAY|FAVORITE> | go <mode|cm>")
 
 
 if __name__ == "__main__":
