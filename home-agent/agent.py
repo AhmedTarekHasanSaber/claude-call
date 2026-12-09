@@ -509,8 +509,15 @@ def build_mosaic(group):
     after it ends), with the clock on top. Returns the new clip's name, or None (then they play one by one)."""
     t0, t1 = min(x[1] for x in group), max(x[2] for x in group)
     full = []
-    for name, s0, e0, cam in group:   # each tile: its camera for the whole time, when the recording has it
-        f = full_span(name, cam, t0, t1)
+    # every camera's recording is cut at the same time (one after the other took minutes and the TV came on late);
+    # a camera that saw nothing gets 60 s at most
+    spans = {}
+    def cut(k, name, cam): spans[k] = full_span(name, cam, t0, t1, 60 if name is None else 150)
+    th = [threading.Thread(target=cut, args=(k, g[0], g[3]), daemon=True) for k, g in enumerate(group)]
+    for x in th: x.start()
+    for x in th: x.join(170)
+    for k, (name, s0, e0, cam) in enumerate(group):   # each tile: its camera for the whole time, when the recording has it
+        f = spans.get(k)
         if name is None:   # a camera that saw nothing: in the grid too, from its recording, so every camera is on screen
             if f: full.append((f[0], f[1], f[2], cam))
             continue
@@ -603,13 +610,13 @@ def labels_setup():
     open(LABELS_DONE, "w").write(time.strftime("%F %T"))
     cam_log("camera labels: " + result[:300])
 
-def full_span(name, cam, t0, t1):
+def full_span(name, cam, t0, t1, limit=240):
     """The camera's own recording for t0..t1 (so its tile is never black), as (name, start, end), or None."""
     if not (cam and os.path.exists(RANGE_SCRIPT)): return None
     out = f"rng-{re.sub(r'[^A-Za-z0-9]', '', cam) or 'cam'}-{int(t0)}-{int(t1)}.mp4"
     fp = os.path.join(CLIPS, out)
     try:
-        r = subprocess.run(["sh", RANGE_SCRIPT, cam, str(int(t0)), str(int(t1) + 1), fp], capture_output=True, text=True, timeout=240)
+        r = subprocess.run(["sh", RANGE_SCRIPT, cam, str(int(t0)), str(int(t1) + 1), fp], capture_output=True, text=True, timeout=limit)
         if r.returncode != 0 or not os.path.exists(fp) or os.path.getsize(fp) < 10000: return None
         m = re.search(r"offset\s+([\d.]+)", r.stdout or ""); off = float(m.group(1)) if m else 0.0
         dur = float(_probe(fp).get("duration") or 0)
@@ -642,7 +649,8 @@ def _plan(batch):
     for group in overlap_groups([(n, *clip_meta(n)) for n in batch]):
         # the owner wants his eyes on every camera at once, even when only one of them saw it: the others join from their recording
         t0, t1, have = min(g[1] for g in group), max(g[2] for g in group), {g[3] for g in group}
-        extra = [] if "" in have else [(None, t0, t1, c) for c in _active_cams() if c not in have][:max(0, MAX_TILES - len(group))]
+        extra = [] if "" in have else [(None, t0, t1, c) for c in _active_cams() if c not in have
+                                       and (cam_state.get(c) or (True, True))[1] is not False][:max(0, MAX_TILES - len(group))]   # not a camera the NAS gets no video from
         mix = build_mosaic(list(group) + extra) if len(group) + len(extra) > 1 else None
         out.append(([mix] if mix else [g[0] for g in group], len(group)))
     return out
