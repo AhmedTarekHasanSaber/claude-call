@@ -25,8 +25,9 @@ VOICE_RULES = (
 
 # the owner's office desk (TarekDesk): its own portal, through /app/desk.py (login only on the NAS, /data/desk.json)
 VOICE_RULES += ("\nلو الطلب عن مكتبه اللي في الشغل («المكتب»، «الديسك»، «وضع الشغل»، «ارفع/نزّل المكتب»): استخدم "
-                "`python3 /app/desk.py status|stop|ping|mode ARRIVING|WORKING|AWAY|FAVORITE` بس. «mode» بيختار الهدف من غير حركة، "
-                "والحركة عن بُعد مقفولة في بوابة المكتب نفسها: ماتحاولش تحرّكه بطريقة تانية ولا تعدّل في كود المكتب، وقوله إنه يدوس على المكتب نفسه عشان يتحرك.")
+                "`python3 /app/desk.py status|stop|ping|mode X|go X` بس (X = ARRIVING للرفع، AWAY للتنزيل، WORKING للشغل، أو رقم بالسنتي مع go). "
+                "«mode» بيختار الهدف من غير حركة و«go» بيحرّكه، والبوابة نفسها هي اللي بتقرر تسمح بالحركة ولا لأ: لو رفضت قوله السبب، "
+                "وماتحاولش تحرّكه بطريقة تانية ولا تعدّل في كود المكتب.")
 
 JOBS = [0]   # Claude jobs running now: an update from the «الأجهزة» page waits for 0 (the restart would kill them)
 
