@@ -347,3 +347,14 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .hostmenu h3 small{font-size:12px;font-weight:400;margin-inline-start:6px}.hostmenu small.ok{color:#1fbf62}.hostmenu small.warn{color:#f39b26}
 .hostmenu .opt{margin:6px 0}.hostmenu .opt.risky{color:#ff9a8a}.hostmenu .opt.sure{background:#b3261e;color:#fff;border-color:#b3261e}
 .hostmenu .opt.ghost{background:transparent;opacity:.75}
+/* a second call's card takes room: the call screen shrinks its buttons so the red button stays on screen */
+#call:has(.waitcard) .grid{gap:12px 0;margin-bottom:16px}
+#call:has(.waitcard) .tile{gap:6px;font-size:13px}
+#call:has(.waitcard) .tile .t{width:64px;height:64px;border-radius:24px}
+#call:has(.waitcard) .tile .t svg{width:28px;height:28px}
+#call:has(.waitcard) .ai-row{margin-bottom:8px}
+#call:has(.waitcard) .ai-btn{width:48px;height:48px}
+#call:has(.waitcard) .end-row{padding-bottom:calc(env(safe-area-inset-bottom) + 18px)}
+#call:has(.waitcard) .endbtn{width:68px;height:68px}
+#call:has(.waitcard) .waitcard{margin-top:8px}
+@media (max-height:760px){.grid{gap:16px 0;margin-bottom:24px}.tile .t{width:72px;height:72px;border-radius:28px}.end-row{padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}}

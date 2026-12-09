@@ -1379,11 +1379,23 @@
     }
 
     // ----- call waiting: another call came while this one is on -----
-    const waitSkip = new Set();
+    const waitSkip = new Set(), houseSaid = new Set();
+    let houseQ = null;   // the house's question said in this call, waiting for his answer (reply_house)
     function showWaiting() {
       const old = $("#waitcard"); if (old) old.remove();
       if (state === "ended" || !(window.Native && window.Native.getWaiting)) return;
       let list = []; try { list = JSON.parse(window.Native.getWaiting() || "[]").filter((w) => !waitSkip.has(w.id)); } catch (e) {}
+      // on a live call to the house, the house's own answer comes into this call (not as a second call on the same subject)
+      if (isDial && live) for (const w of list.filter((x) => x.source === "nas" && !houseSaid.has(x.id))) {
+        houseSaid.add(w.id);
+        const rep = (w.topic === "report" || w.topic === "info") && !(w.options || []).length;
+        if (rep) window.Native.answerWaiting(w.id, "تمام، وصلت", "ack", "voice"); else houseQ = w;
+        History.add({ ts: Date.now(), id: w.id, question: w.question, source: w.source, title: w.title, icon: w.icon, caller: w.caller || w.title,
+          topic: w.topic || "decision", app: w.app, answer: rep ? "تمام، وصلت" : "(اتقال في المكالمة)", decision: rep ? "ack" : "", via: "in-call" });
+        live.sayWhenFree(`(البيت رد دلوقتي: «${String(w.question || "").slice(0, 700)}». قوله ده بالمصري في جملة أو اتنين قصيرين`
+          + (rep ? ".)" : ` واسأله${(w.options || []).length ? " (الاختيارات: " + w.options.join(" / ") + ")" : ""}، ولما يرد نادِ reply_house بردّه.)`), "house" + w.id);
+      }
+      list = list.filter((x) => !houseSaid.has(x.id));
       if (!list.length) return;
       const w = list[0];
       const wt = (w.title || "Claude").replace(/\s*\(.*\)\s*/, "");
@@ -1641,6 +1653,15 @@
                 (b.result || "المكتب مارجّعش رد") + "\n(قوله النتيجة دي في جملة قصيرة بالمصري: وقف على كام سنتي، أو ليه ماتحركش. وبعدين اسأله «كده تمام؟» واسكت. ماتقفلش المكالمة ولا تودّع غير لما يقول تمام أو خلاص أو باي أو طير إنت أو حاجة بالمعنى ده.)")
                 .catch((e) => "المكتب مارَدّش (" + e.message + "). قوله كده في جملة واسأله تحب أجرّب تاني؟");
             }
+            if (fc.name === "reply_house") {
+              toolThisTurn = true;
+              const a = String((fc.args || {}).answer || "").trim();
+              if (!houseQ) return "مفيش سؤال من البيت مستني رد. لو ده طلب جديد استخدم send_command.";
+              const w = houseQ; houseQ = null;
+              window.Native.answerWaiting(w.id, a, classify(a), "voice");
+              toast("✓ اتبعت للبيت: " + a);
+              return "رده وصل للبيت. قوله «تمام» بس.";
+            }
             if (fc.name === "send_command") {
               toolThisTurn = true;
               const c = (fc.args || {}).command || "";
@@ -1814,7 +1835,9 @@
       parameters: { type: "OBJECT", properties: {
         action: { type: "STRING", enum: ["up", "down", "work", "height", "stop", "status"],
           description: "up = ارفع المكتب (وضع الوصول)، down = نزّله (وضع المشي)، work = ظبطه للشغل / أنا في الشغل (وضع الشغل)، height = ارتفاع معيّن بالسنتي في cm، stop = وقّفه، status = هو على كام دلوقتي" },
-        cm: { type: "NUMBER", description: "الارتفاع بالسنتي من ٦٨ لـ ١٣٣، مع height بس" } }, required: ["action"] } },
+        cm: { type: "NUMBER", description: "الارتفاع بالسنتي من ٦٨ لـ ١٣٣، مع height بس. لو قال «علّيه ٥ سم» أو «نزّله شوية» اعمل status الأول واحسب الرقم من ارتفاعه دلوقتي" } }, required: ["action"] } },
+    { name: "reply_house", description: "رده على سؤال البيت (الـ NAS) اللي قلتهوله في المكالمة دي. استخدمها بدل send_command لما يكون بيرد على سؤال البيت.",
+      parameters: { type: "OBJECT", properties: { answer: { type: "STRING", description: "رده بكلامه هو بالظبط، بالمصري" } }, required: ["answer"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }
   ] }];
   // Lessons from reviewing real calls, one review at a time: each review adds to this list (newest last).
