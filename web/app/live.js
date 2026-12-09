@@ -57,6 +57,8 @@
       await this._audio();
       if (this.closed || !this.ws || this.ws.readyState !== 1) return false;
       this.o.onReady && this.o.onReady(this.model);
+      this.beganAt = performance.now();
+      try { if (this.outCtx.state !== "running") await this.outCtx.resume(); } catch (e) {}   // answered from the notification: no tap in the page, the speaker may start paused
       if (this.primed) { const h = this.held || []; this.held = null; h.forEach((m) => this._handle(m)); return true; }
       this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
       return true;
@@ -147,7 +149,11 @@
       if (sc) {
         if (sc.interrupted) this._flush();
         const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
-        for (const p of parts) if (p.inlineData && p.inlineData.data) { this.busy = true; this._play(p.inlineData.data); }
+        for (const p of parts) if (p.inlineData && p.inlineData.data) {
+          this.audioIn = (this.audioIn || 0) + 1;
+          if (!this.firstAudioMs && this.beganAt) this.firstAudioMs = Math.round(performance.now() - this.beganAt);
+          this.busy = true; this._play(p.inlineData.data);
+        }
         if (sc.turnComplete || sc.interrupted) this.busy = false;
         if (sc.inputTranscription && sc.inputTranscription.text) { this.heard = (this.heard || 0) + 1; this.o.onText("me", sc.inputTranscription.text); }
         if (sc.outputTranscription && sc.outputTranscription.text) this.o.onText("ai", sc.outputTranscription.text);
@@ -166,7 +172,9 @@
     }
 
     _play(data) {
-      if (this.silenced || !this.outCtx) return;
+      if (!this.outCtx) { this.noCtx = (this.noCtx || 0) + 1; return; }
+      if (this.silenced) return;
+      if (this.outCtx.state !== "running") { this.ctxState = this.outCtx.state; this.outCtx.resume().catch(() => {}); }
       const pcm = new Int16Array(unb64(data));
       const f = new Float32Array(pcm.length);
       for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;

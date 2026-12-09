@@ -723,6 +723,8 @@
     const deskSub = () => !d.desk ? "دوس للاختيارات" : d.desk.h == null ? "مش باعت حالته" : (d.desk.fault ? "عطل · " : d.desk.mode && d.desk.mode !== "idle" && d.desk.mode !== "fault" ? "بيتحرك · " : "") + (+d.desk.h).toFixed(1) + " سم";
     const tagsOn = () => d.speaker === false ? 0 : d.tags.filter((t) => !t.off.includes("*")).length;
     let tsheet = null;   // the tags open in their own sheet over this one (back closes it)
+    let csheet = null;   // the cameras too
+    const camsOk = () => d.cams.filter((c) => c.ok || c.off).length;
     const yasOn = () => d.yasmina ? !!d.yasmina.playing : !!d.speaker;
     const yasSub = () => d.yasmina && d.yasmina.playing ? (d.yasmina.title ? esc(d.yasmina.title.slice(0, 22)) : "شغالة") + " · دوس تسكّتها" : "ساكتة · دوس للاختيارات";
     const tile = (id, label, on, glyph, c1, c2, sub) => `<button class="dtile ${on ? "on" : ""} ${pend === id ? "busy" : ""}" data-tile="${id}" aria-pressed="${on}">
@@ -748,13 +750,11 @@
           ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) + " · على التلفزيون" : "لسه مفيش")}
           ${tile("power", "الكهربا", true, DEV_ICONS.bolt, "#ffd84d", "#c98a00", powerSub())}
           ${tile("desk", "المكتب", !!(d.desk && d.desk.h != null && !d.desk.fault), DEV_ICONS.desk, "#c9a27a", "#7a4f2a", deskSub())}
+          ${tile("camlist", "الكاميرات", d.cams.length > 0 && camsOk() === d.cams.length, DEV_ICONS.camOn, "#7ad97a", "#1f7a3a", d.cams.length ? (camsOk() === d.cams.length ? `${d.cams.length} شغالين` : `${camsOk()} من ${d.cams.length} شغالين · ⚠️`) : "لسه مفيش")}
           ${tile("tags", "التاجات", tagsOn() > 0, DEV_ICONS.tag, "#ff8fc7", "#b0306e", d.tags.length ? `${tagsOn()} من ${d.tags.length} بتتقال` : "لسه مفيش")}
           ${Object.entries(d.hosts || {}).map(([k, h]) => tile("h:" + k, esc(h.name), !!h.on, k === "router" ? ICONS.router[2] : DEV_ICONS.laptop,
             k === "router" ? "#2ad4d4" : "#b7a6ff", k === "router" ? "#0a6f9e" : "#5a3fd6", h.on ? "شغال · دوس للاختيارات" : "مقفول · دوس للاختيارات")).join("")}
         </div>
-        <div class="sec">📷 الكاميرات</div>
-        ${d.cams.map((c, i) => `<div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
-          <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>`).join("")}
         <div class="sec">🖥️ الـ NAS</div>
         <div class="dhead"><span>النسخة: ${esc(d.agent || "؟")}</span><small>بيجيب آخر تحديث من GitHub</small></div>
         <div class="pills"><button class="opt small" data-act="nas_update">حدّث الـ NAS</button></div>`}
@@ -769,6 +769,7 @@
         const t = b.dataset.tile;
         if (t === "desk") { deskView(); return; }
         if (t === "power") { powerView(); return; }   // his office desk, drawn: it rises and falls as the real one moves
+        if (t === "camlist") { csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); return; }
         if (t === "tags") { tsheet = document.createElement("div"); tsheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(tsheet); draw(); return; }
         if (t.startsWith("h:")) { hostMenu(t.slice(2), d.hosts[t.slice(2)]); return; }
         if (pend) return; native.vibrate(15);
@@ -817,13 +818,24 @@
         pend = t;
         run({ op: "act", what }, null, { tv_on: "بفتح التلفزيون… ممكن ياخد دقيقة", tv_off: "بقفل التلفزيون…", live_on: "بفتح البث على التلفزيون… ممكن ياخد دقيقة", live_off: "بقفل البث…" }[what]);
       });
-      sheet.querySelectorAll("[data-camlabel]").forEach((inp) => inp.onchange = () => {
-        const c = d.cams[+inp.dataset.camlabel]; c.label = inp.value.trim(); draw();
-        save({ cams: [{ name: c.name, label: c.label }] }, c.label ? `✓ ${c.name} اسمها «${c.label}»` : "✓ اتشال الاسم");
-      });
       sheet.querySelectorAll("[data-act]").forEach((b) => b.onclick = () =>
         run({ op: "act", what: b.dataset.act }, null, b.dataset.act === "tv_on" ? "بفتح التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "live_on" ? "بفتح البث على التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "nas_update" ? "بحدّث الـ NAS…" : "لحظة…"));
-      drawTags(tags);
+      drawTags(tags); drawCams();
+    };
+    const drawCams = () => {   // every camera: is it recording, and its name (shown with the camera everywhere)
+      if (!csheet || !csheet.isConnected || !d) return;
+      const prev = csheet.querySelector(".devsheet"), top = prev ? prev.scrollTop : 0;
+      csheet.innerHTML = `<div class="sheet-bg show" id="cmbg"></div><div class="sheet show alwsheet devsheet"><div>
+        <h3>الكاميرات</h3>
+        ${d.cams.length ? d.cams.map((c, i) => `<div class="dtag"><div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
+          <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label></div>`).join("") : `<div class="empty">مفيش كاميرات</div>`}
+        <button class="opt" id="cmdone">تمام</button></div></div>`;
+      csheet.querySelector(".devsheet").scrollTop = top;
+      csheet.querySelector("#cmbg").onclick = csheet.querySelector("#cmdone").onclick = () => csheet.remove();
+      csheet.querySelectorAll("[data-camlabel]").forEach((inp) => inp.onchange = () => {
+        const c = d.cams[+inp.dataset.camlabel]; c.label = inp.value.trim(); draw();
+        run({ op: "set", cams: [{ name: c.name, label: c.label }] }, c.label ? `✓ ${c.name} اسمها «${c.label}»` : "✓ اتشال الاسم");
+      });
     };
     const drawTags = (tags) => {
       if (!tsheet || !tsheet.isConnected || !d) return;
@@ -1745,7 +1757,7 @@
         fetch(`${st.server}/${st.channel}-log`, { method: "POST", body: JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
           seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && Date.now() - g.ts < 10 * 60000 ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
-          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2) } : null, lines: lines.slice(-60) }) }).catch(() => {});
+          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed } : null, lines: lines.slice(-60) }) }).catch(() => {});
       } catch (e) {}
     }
     function finish(remove, after) {
@@ -1807,7 +1819,14 @@
       const key = native.getGeminiKey();
       // like a real phone: it rings until the other side actually speaks (not just until the line is open:
       // the first words take a few more seconds)
-      if (key && await startLive(key, false)) { clearTimeout(rbCap); rbCap = setTimeout(stopRingback, 25000); return; }
+      if (key && await startLive(key, false)) {
+        clearTimeout(rbCap); rbCap = setTimeout(stopRingback, 25000);
+        // he answered and hears nothing (seen: calls with words on the screen but no sound): ask again, then talk with the phone's voice
+        const l = live;
+        setTimeout(() => { if (l === live && l && state !== "ended" && !l.audioIn) l.say("(هو رد ومش سامع صوتك. قول أول جملة تاني دلوقتي.)"); }, 7000);
+        setTimeout(() => { if (l === live && l && state !== "ended" && !l.audioIn) { logGeminiError({ where: "no sound", reason: "no audio from Gemini 15 s after answer" }); live = null; l.stop(); fallbackAsk(false); } }, 15000);
+        return;
+      }
       stopRingback();
       if (state !== "ended") fallbackAsk(false);
     }
@@ -1875,7 +1894,8 @@
           },
           onText: (role, t) => {
             if (echoMute) { if (role === "ai") return; echoMute = false; clearTimeout(echoH); if (live) live.silenced = false; }   // he spoke: Claude may answer again
-            if (role === "ai") { turnText += t; stopRingback(); aiSinceUser += t; if (answered) spokeAfter = true; } else { aiSinceUser = ""; ownerSaid += t; if (t.trim()) heard = true; }
+            // the ringback stops on its sound (onLevel), not on its words: the words can come seconds before the sound
+            if (role === "ai") { turnText += t; aiSinceUser += t; if (answered) spokeAfter = true; } else { aiSinceUser = ""; ownerSaid += t; if (t.trim()) heard = true; }
             addText(role, t);
           },
           onLevel: (who, v) => { if (who === "me" && v > 0.035 && !muted) lastVoice = Date.now(); if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
