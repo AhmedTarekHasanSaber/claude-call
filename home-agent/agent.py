@@ -1157,18 +1157,19 @@ def watch_faces():
                 holistic_test()
             elif not os.path.exists(HOSTS_FILE + ".done"):
                 hosts_setup()
-            if os.path.exists(FACE_SCRIPT) and os.path.exists(FACE_ON_FILE):
+            if os.path.exists(FACE_SCRIPT):   # the clips are always kept for «الكليبات» in the app; the TV only when he wants them there
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
-                if names:
+                if names and not os.path.exists(FACE_ON_FILE): cam_log(f"{len(names)} new clips kept (not on the TV: he turned that off)")
+                if names and os.path.exists(FACE_ON_FILE):
                     with clip_lock: clip_q.extend(n for n in names if n not in clip_q)
                     clip_seen[0] = time.time()
                     if not (rnd and rnd.is_alive()):
                         rnd = threading.Thread(target=clip_round, daemon=True); rnd.start()
-                # clips older than a day go away
+                # clips older than a week go away (the app lists them by day)
                 for f in os.listdir(CLIPS):
                     fp = os.path.join(CLIPS, f)
-                    if time.time() - os.path.getmtime(fp) > 86400: os.remove(fp)
+                    if time.time() - os.path.getmtime(fp) > 7 * 86400 and os.path.isfile(fp) and f != "play.html": os.remove(fp)
         except Exception as e:
             print("faces:", e, flush=True)
         time.sleep(10)
