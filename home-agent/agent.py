@@ -63,22 +63,53 @@ def _run_claude(prompt: str, resume: str = None, mode: str = "command"):
     except Exception as e:
         return f"حصلت مشكلة وأنا بشغّل Claude: {e}", None
 
+REPORT_QUIET, REPORT_MAX = 20, 60   # reports that come together make ONE call (the owner: many calls at once got mixed up)
+_rep = {"q": [], "t0": 0.0, "last": 0.0, "lock": threading.Lock(), "th": None}
+
 def report(text: str, session_id: str, title: str = TITLE):
     # a report sometimes carries a written part and then «الخلاصة بالصوت»: only the spoken part goes on the call
     m = re.search(r"الخلاصة بالصوت\W*\n?(.+)$", text, re.S)
     if m and len(m.group(1).strip()) > 20: text = m.group(1).strip()
     text = re.sub(r"\*\*|__|`|^#+\s*", "", text, flags=re.M)   # no markdown read out loud
+    with _rep["lock"]:
+        now = time.time()
+        if not _rep["q"]: _rep["t0"] = now
+        _rep["q"].append((text.strip(), session_id, title)); _rep["last"] = now
+        if not (_rep["th"] and _rep["th"].is_alive()):
+            _rep["th"] = threading.Thread(target=_report_flush, daemon=True); _rep["th"].start()
+
+def _report_flush():
+    while True:
+        time.sleep(2)
+        with _rep["lock"]:
+            now = time.time()
+            if now - _rep["last"] < REPORT_QUIET and now - _rep["t0"] < REPORT_MAX: continue
+            items = _rep["q"]; _rep["q"] = []
+        if items: _report_send(items)
+        return
+
+def _report_send(items):
+    """One call for everything that came together; the last offer («لو عايزني…») keeps the buttons and gets the answer."""
+    offer_re = r"(لو عايزني|لو تحب|تحب أ|أعملها|أمسحه|أكمّل|قولّي|قولي)[^.؟?]*[.؟?]?\s*$"
+    has = [bool(re.search(offer_re, t[-200:])) for t, _, _ in items]
+    order = [i for i in range(len(items)) if not has[i]] + [i for i in range(len(items)) if has[i]]   # the question comes last
+    if len(items) == 1: text, sid, title = items[0]
+    else:
+        text = "\n".join(("وكمان " + items[i][2] + ": " if n else items[i][2] + ": ") + items[i][0] for n, i in enumerate(order))
+        last = order[-1]; sid = items[last][1]
+        titles = list(dict.fromkeys(t for _, _, t in items)); title = titles[0] if len(titles) == 1 else "البيت"
     rid = "h-rep-" + uuid.uuid4().hex[:12]
     with lock:
-        sessions[rid] = session_id
+        sessions[rid] = sid
     # the report ends with an offer («لو عايزني أمسحهم قولّي»): a tapped «أيوه» must do it, not just close the call
-    offer = re.search(r"(لو عايزني|لو تحب|تحب أ|أعملها|أمسحه|أكمّل|قولّي|قولي)[^.؟?]*[.؟?]?\s*$", text.strip()[-200:])
+    offer = re.search(offer_re, text.strip()[-200:])
     opts = {"options": ["أيوه اعملها", "لأ خلاص"], "decisions": ["instructions", "approve"]} if offer else {"options": []}
     if offer:   # the buttons say «أيوه اعملها»: the phone shows what «ها» is (the offer's sentence) right above them
         sents = [x.strip() for x in re.split(r"(?<=[.؟?!])\s+|\n+", text.strip()) if x.strip()]
         hit = [x for x in sents if re.search(r"لو عايزني|لو تحب|تحب أ|أعملها|أمسحه|أكمّل", x)] or sents[-1:]
         if hit: opts["ask"] = hit[-1][:200]
-    ntfy.publish("q", {"id": rid, "title": title, "question": text[:1500], "kind": "report", "topic": "report", **opts, **WHO})
+    if len(items) > 1: print(f"report: {len(items)} reports in one call", flush=True)
+    ntfy.publish("q", {"id": rid, "title": title, "question": text[:2500], "kind": "report", "topic": "report", **opts, **WHO})
     return rid
 
 # ---------- the NAS calls you by itself ----------

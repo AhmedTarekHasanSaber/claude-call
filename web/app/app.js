@@ -1428,12 +1428,11 @@
       card.querySelector("[data-later]").onclick = () => { waitSkip.add(w.id); toast("هيرنّ بعد المكالمة دي"); showWaiting(); };
       card.querySelector("[data-take]").onclick = () => takeWaiting(w);
     }
-    // like «hold & answer»: a call not answered yet comes back after; one already answered just ends
+    // «end & answer» (the owner: answering the other call ends this one): not declined, it stays in the log as missed
     function takeWaiting(w) {
       if (!window.Native.switchTo) return;
-      const keep = !answered && !isDial;   // a call you made isn't queued: it just ends
-      if (keep) answered = true;   // not declined: it is only on hold
-      if (live && keep) live.say("(صاحب التليفون جاتله مكالمة تانية وهيرد عليها. هيرجعلك بعدها.)");
+      const keep = false;
+      if (!answered && !isDial) { record({ missed: true }); answered = true; }
       if (isDial && window.Native.setDialing) window.Native.setDialing(false);
       finish(true, () => { if (isDial) location.hash = "home"; window.Native.switchTo(w.id, keep); });
     }
