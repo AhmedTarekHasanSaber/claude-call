@@ -495,8 +495,8 @@ def overlap_groups(items):
     return groups
 
 def cam_tag(cam, font, fallback=""):
-    """The drawtext for a tile: «Cam2 · Front» (the name from «الأجهزة»), top right: the camera writes its logo top left and its date bottom left, so it doesn't cover the
-    camera's own name and date at the top. Arabic names are shaped right to left (ffmpeg has fribidi)."""
+    """The drawtext for a tile: «Cam2 · Front» (the name from «الأجهزة»), top right: the camera writes its logo top left
+    and its date bottom left, and this must cover neither. Arabic names are shaped right to left (ffmpeg has fribidi)."""
     try: lab = {c.get("name"): (c.get("label") or "").strip() for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or []}.get(cam, "")
     except (OSError, ValueError, AttributeError): lab = ""
     text = (cam or fallback) + (" · " + lab if lab else "")
