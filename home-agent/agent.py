@@ -1266,6 +1266,7 @@ def devices_state():
                   "last": seen.get(t, ["", ""])[0], "last_cat": seen.get(t, ["", ""])[1]} for t in c.get("tags") or []],
         "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
         "tv": tv("status", t=15).strip()[-40:] or "?",
+        "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
     }

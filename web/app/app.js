@@ -590,10 +590,18 @@
     if (b.error) throw new Error(b.error);
     return b;
   }
+  // «الأجهزة»: a device with an on/off state is one glass icon that shows it; a tap flips it (Phosphor fill glyphs)
+  const DEV_ICONS = {
+    tv: "<path d=\"M216,64H147.31l34.35-34.34a8,8,0,1,0-11.32-11.32L128,60.69,85.66,18.34A8,8,0,0,0,74.34,29.66L108.69,64H40A16,16,0,0,0,24,80V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,136H40V80H216V200ZM200,100v80a4,4,0,0,1-4,4H60a4,4,0,0,1-4-4V100a4,4,0,0,1,4-4H196A4,4,0,0,1,200,100Z\"/>", live: "<path d=\"M168,128a40,40,0,1,1-40-40A40,40,0,0,1,168,128Zm40,0a79.74,79.74,0,0,0-20.37-53.33,8,8,0,1,0-11.92,10.67,64,64,0,0,1,0,85.33,8,8,0,0,0,11.92,10.67A79.79,79.79,0,0,0,208,128ZM80.29,85.34A8,8,0,1,0,68.37,74.67a79.94,79.94,0,0,0,0,106.67,8,8,0,0,0,11.92-10.67,63.95,63.95,0,0,1,0-85.33Zm158.28-4A119.48,119.48,0,0,0,213.71,44a8,8,0,1,0-11.42,11.2,103.9,103.9,0,0,1,0,145.56A8,8,0,1,0,213.71,212,120.12,120.12,0,0,0,238.57,81.29ZM32.17,168.48A103.9,103.9,0,0,1,53.71,55.22,8,8,0,1,0,42.29,44a119.87,119.87,0,0,0,0,168,8,8,0,1,0,11.42-11.2A103.61,103.61,0,0,1,32.17,168.48Z\"/>", spkOn: "<path d=\"M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z\"/>", spkOff: "<path d=\"M213.92,210.62a8,8,0,1,1-11.84,10.76L160,175.09v48.6a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.55-51A4,4,0,0,1,80,176.18V87.09L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-27.21-55.46a8,8,0,0,0,11.29-.7,40,40,0,0,0,0-52.88,8,8,0,1,0-12,10.57,24,24,0,0,1,0,31.72A8,8,0,0,0,186.71,155.16Zm40.92-80.49a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66ZM153,119.87a4,4,0,0,0,7-2.7V32.25a8.27,8.27,0,0,0-2.88-6.4,8,8,0,0,0-10-.16L103.83,59.33a4,4,0,0,0-.5,5.85ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Z\"/>", camOn: "<path d=\"M192,72V184a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V72A16,16,0,0,1,32,56H176A16,16,0,0,1,192,72Zm58,.25a8.23,8.23,0,0,0-6.63,1.22L209.78,95.86A4,4,0,0,0,208,99.19v57.62a4,4,0,0,0,1.78,3.33l33.78,22.52a8,8,0,0,0,8.58.19,8.33,8.33,0,0,0,3.86-7.17V80A8,8,0,0,0,250,72.25Z\"/>", camOff: "<path d=\"M256,80.23v95.45a8.33,8.33,0,0,1-3.86,7.17,8,8,0,0,1-8.58-.19l-33.78-22.52a4,4,0,0,1-1.78-3.33V99.19a4,4,0,0,1,1.78-3.32l33.78-22.53a8,8,0,0,1,9.73.66A8.23,8.23,0,0,1,256,80.23ZM53.92,34.62A8,8,0,1,0,42.08,45.38L51.73,56H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H182.64l19.44,21.38a8,8,0,1,0,11.84-10.76ZM185,155.07a4,4,0,0,0,7-2.7V72a16,16,0,0,0-16-16H104a4,4,0,0,0-3,6.69Z\"/>",
+  };
   function devicesSheet() {
     const sheet = document.createElement("div");
-    let d = null, err = "", busy = "";
+    let d = null, err = "", busy = "", pend = "";
     const sw = (attrs, on) => `<button class="dsw ${on ? "on" : ""}" ${attrs}></button>`;
+    const tvOn = () => /^\s*on\b/.test(d.tv || "");
+    const tile = (id, label, on, glyph, c1, c2, sub) => `<button class="dtile ${on ? "on" : ""} ${pend === id ? "busy" : ""}" data-tile="${id}" aria-pressed="${on}">
+        <span class="ic pro" style="--c1:${on ? c1 : "#5d6370"};--c2:${on ? c2 : "#262a31"}"><svg class="pi ph" viewBox="0 0 256 256">${glyph}</svg></span>
+        <b>${label}</b><small>${pend === id ? "لحظة…" : sub}</small></button>`;
     const draw = () => {
       const tags = d ? d.tags.map((t, i) => `
           <div class="dtag">
@@ -607,21 +615,20 @@
       sheet.innerHTML = `<div class="sheet-bg show" id="dvbg"></div><div class="sheet show alwsheet devsheet"><div>
         <h3>الأجهزة</h3>
         ${!d ? `<div class="empty">${err ? esc(err) : "بجيب الإعدادات من الـ NAS…"}</div>` : `
+        <div class="dtiles">
+          ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
+          ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "على التلفزيون" : "مقفول")}
+          ${tile("spk", "ياسمينا", !!d.speaker, d.speaker ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", d.speaker ? "بتقول التاجات" : "ساكتة")}
+          ${tile("cams", "كليبات الكاميرات", !!d.cams_tv, d.cams_tv ? DEV_ICONS.camOn : DEV_ICONS.camOff, "#ffb547", "#c26a06", d.cams_tv ? "بتطلع على التلفزيون" : "مش بتطلع")}
+        </div>
         <div class="sec">🔊 ياسمينا</div>
-        <div class="dhead"><span>تقول إشعارات التاجات</span>${sw('id="dspk"', d.speaker)}</div>
         <button class="opt small" data-act="say_test">قول جملة تجربة</button>
         <div class="sec">🏷️ التاجات</div>
         <small class="rhint">العلامة الخضرا = ياسمينا تقولها. أي تاج جديد بيظهر هنا لوحده أول ما يوصل منه إشعار.${N && N.tagWatchAllowed && !N.tagWatchAllowed() ? ` <a href="#" id="dperm">⚠️ لازم تدي البرنامج «Notification access»</a>` : ""}</small>
         ${tags || `<div class="empty">مفيش تاجات</div>`}
         <div class="sec">📷 الكاميرات</div>
-        <div class="dhead"><span>وش أو شخص → الكليب على التلفزيون</span>${sw('id="dcam"', d.cams_tv)}</div>
         ${d.cams.map((c, i) => `<div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
           <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>`).join("")}
-        <div class="dhead"><span>بث حي من كل الكاميرات على التلفزيون (شاشة مقسومة)</span></div>
-        <div class="pills"><button class="opt small" data-act="live_on">شغّل البث</button><button class="opt small" data-act="live_off">اقفله</button></div>
-        <div class="sec">📺 التلفزيون</div>
-        <div class="dhead"><span>دلوقتي: ${esc(/on/.test(d.tv) && !/off|not/.test(d.tv) ? "شغال" : /asleep|off/.test(d.tv) ? "مقفول" : d.tv)}</span></div>
-        <div class="pills"><button class="opt small" data-act="tv_on">شغّله</button><button class="opt small" data-act="tv_off">اقفله</button></div>
         <div class="sec">🖥️ الـ NAS</div>
         <div class="dhead"><span>النسخة: ${esc(d.agent || "؟")}</span><small>بيجيب آخر تحديث من GitHub</small></div>
         <div class="pills"><button class="opt small" data-act="nas_update">حدّث الـ NAS</button></div>`}
@@ -632,8 +639,16 @@
       sheet.querySelector("#dvdone").onclick = close;
       if (!d) return;
       const save = (patch, msg) => run({ op: "set", ...patch }, msg || "✓ اتحفظ");
-      sheet.querySelector("#dspk").onclick = () => { d.speaker = !d.speaker; draw(); save({ speaker: d.speaker }); };
-      sheet.querySelector("#dcam").onclick = () => { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }); };
+      sheet.querySelectorAll("[data-tile]").forEach((b) => b.onclick = () => {
+        const t = b.dataset.tile; if (pend) return; native.vibrate(15);
+        if (t === "spk") { d.speaker = !d.speaker; draw(); save({ speaker: d.speaker }, d.speaker ? "✓ ياسمينا هتقول التاجات" : "✓ ياسمينا ساكتة"); return; }
+        if (t === "cams") { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); return; }
+        const on = t === "tv" ? tvOn() : !!d.live;
+        const what = t === "tv" ? (on ? "tv_off" : "tv_on") : (on ? "live_off" : "live_on");
+        if (t === "tv") d.tv = on ? "asleep" : "on"; else d.live = !on;   // shows the new state at once; the NAS's answer corrects it
+        pend = t;
+        run({ op: "act", what }, null, { tv_on: "بفتح التلفزيون… ممكن ياخد دقيقة", tv_off: "بقفل التلفزيون…", live_on: "بفتح البث على التلفزيون… ممكن ياخد دقيقة", live_off: "بقفل البث…" }[what]);
+      });
       const perm = sheet.querySelector("#dperm"); if (perm) perm.onclick = (e) => { e.preventDefault(); N.openTagWatchSettings(); };
       sheet.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
         const t = d.tags[+b.dataset.tag], k = b.dataset.cat;
@@ -657,8 +672,8 @@
     const N = window.Native;
     const run = async (cmd, okMsg, wait) => {
       if (wait) { busy = wait; draw(); toast(wait); }
-      try { const b = await nasDevices(cmd); if (b.state) d = b.state; busy = ""; if (sheet.isConnected) draw(); toast(okMsg || b.result || "✓"); }
-      catch (e) { busy = ""; if (sheet.isConnected) draw(); toast("مقدرتش أوصل للـ NAS: " + e.message); }
+      try { const b = await nasDevices(cmd); if (b.state) d = b.state; busy = ""; pend = ""; if (sheet.isConnected) draw(); toast(okMsg || b.result || "✓"); }
+      catch (e) { busy = ""; pend = ""; if (sheet.isConnected) draw(); toast("مقدرتش أوصل للـ NAS: " + e.message); }
     };
     const close = () => sheet.remove();
     document.body.appendChild(sheet); draw();

@@ -330,3 +330,16 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .devsheet .pills .opt.small{flex:1;width:auto;margin:4px 0}
 .devsheet>div>.opt.small{display:block;width:auto;margin:4px}
 .askline{font-weight:700;font-size:16px;margin:6px 4px 10px;line-height:1.5}
+/* «الأجهزة»: one glass icon per device, its colour = its state, a tap flips it */
+.devsheet .dtiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 2px 4px}
+.devsheet .dtile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px 12px;border-radius:20px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);color:inherit;font:inherit;transition:background .2s}
+.devsheet .dtile .ic{width:66px;height:66px;position:relative;transition:transform .15s}
+.devsheet .dtile:active .ic{transform:scale(.92)}
+.devsheet .dtile.on{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.14)}
+.devsheet .dtile:not(.on) svg.pi{opacity:.55}
+.devsheet .dtile b{font-size:14px}
+.devsheet .dtile small{font-size:12px;opacity:.7}
+.devsheet .dtile.on small{opacity:.95}
+.devsheet .dtile.busy .ic{animation:dtpulse 1s ease-in-out infinite}
+@keyframes dtpulse{50%{opacity:.45;transform:scale(.94)}}
