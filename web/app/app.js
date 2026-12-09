@@ -730,6 +730,41 @@
       document.body.appendChild(m);
 
     }
+    // ----- «الكليبات»: every event with its time (newest first, by day); a tap plays it on the TV -----
+    function clipsView() {
+      const list = d.clips || (d.last_clip ? [{ name: d.last_clip.name, t: 0, label: d.last_clip.t, cams: [] }] : []);
+      const camName = (c) => { const k = (d.cams || []).find((x) => x.name === c); return k && k.label ? k.label : c; };
+      const day = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(Date.now() - 86400000);
+        return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
+      const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
+      let playing = "";
+      const m = document.createElement("div");
+      const render = () => {
+        let last = "";
+        const rows = list.map((c, i) => {
+          const dd = c.t ? day(c.t) : "", head = dd !== last ? (last = dd, `${i ? "</div>" : ""}<div class="sec">${esc(dd || "آخر حدث")}</div><div class="card">`) : "";
+          const who = (c.cams || []).length ? c.cams.map(camName).map(esc).join(" · ") : c.mix ? "كل الكاميرات" : "";
+          return head + `<button class="row clrow${playing === c.name ? " on" : ""}" data-clip="${esc(c.name)}">
+            <div class="ic pro" style="--c1:#ffb547;--c2:color-mix(in srgb,#ffb547 62%,#000)"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5v14l11-7z" fill="#fff"/></svg></div>
+            <div class="ri"><b>${c.t ? hm(c.t) : esc(c.label || "")}${c.mix ? ` <small class="cltag">شاشة مقسومة</small>` : ""}</b>
+            <small>${playing === c.name ? "بيشتغل على التلفزيون…" : (who || "كاميرا") + (c.dur ? ` · ${c.dur < 60 ? c.dur + " ثانية" : Math.floor(c.dur / 60) + ":" + String(c.dur % 60).padStart(2, "0") + " دقيقة"}` : "")}</small></div></button>`;
+        }).join("") + (list.length ? "</div>" : "");
+        m.innerHTML = `<div class="sheet-bg show" id="clbg"></div><div class="sheet show alwsheet clview"><div>
+          <h3>الكليبات <small>دوس على أي حدث يشتغل على التلفزيون</small></h3>
+          ${list.length ? rows : `<div class="empty">لسه مفيش كليبات</div>`}
+          <button class="opt" id="clx" style="margin-top:10px">تمام</button></div></div>`;
+        m.querySelector("#clbg").onclick = m.querySelector("#clx").onclick = () => m.remove();
+        m.querySelectorAll("[data-clip]").forEach((b) => b.onclick = () => {
+          if (playing) { toast("فيه حدث بيشتغل دلوقتي"); return; }
+          playing = b.dataset.clip; native.vibrate(15); render();
+          nasDevices({ op: "act", what: "clip_tv", name: playing }).then((r) => { toast(r.result || "✓"); })
+            .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message))
+            .finally(() => setTimeout(() => { playing = ""; if (m.isConnected) render(); }, 8000));
+        });
+      };
+      render();
+      document.body.appendChild(m);
+    }
     const deskSub = () => !d.desk ? "دوس للاختيارات" : d.desk.h == null ? "مش باعت حالته" : (d.desk.fault ? "عطل · " : d.desk.mode && d.desk.mode !== "idle" && d.desk.mode !== "fault" ? "بيتحرك · " : "") + (+d.desk.h).toFixed(1) + " سم";
     const tagsOn = () => d.speaker === false ? 0 : d.tags.filter((t) => !t.off.includes("*")).length;
     let tsheet = null;   // the tags open in their own sheet over this one (back closes it)
@@ -757,7 +792,7 @@
           ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال · دوس للاختيارات" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
           ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "شغال · دوس تشوفه" : "دوس تشوفه دلوقتي")}
           ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
-          ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) + " · على التلفزيون" : "لسه مفيش")}
+          ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) + " · اختار حدث" : "لسه مفيش")}
           ${tile("power", "الكهربا", true, DEV_ICONS.bolt, "#ffd84d", "#c98a00", powerSub())}
           ${tile("desk", "المكتب", !!(d.desk && d.desk.h != null && !d.desk.fault), DEV_ICONS.desk, "#c9a27a", "#7a4f2a", deskSub())}
           ${tile("camlist", "الكاميرات", d.cams.length > 0 && camsOk() === d.cams.length, DEV_ICONS.camOn, "#7ad97a", "#1f7a3a", d.cams.length ? (camsOk() === d.cams.length ? `${d.cams.length} شغالين` : `${camsOk()} من ${d.cams.length} شغالين · ⚠️`) : "لسه مفيش")}
@@ -798,10 +833,7 @@
         }
         // the cameras on the phone (home Wi-Fi: the NAS serves them on the LAN), in the phone's browser
         const openCam = (src) => { if (!d.clips_url) { toast("مش عارف عنوان الـ NAS لسه"); return; } N.openUrl(d.clips_url + "/play.html?src=" + encodeURIComponent(src)); };
-        if (t === "cams") {   // the last event on the TV (he asked: the TV, not the phone)
-          if (!d.last_clip) { toast("لسه مفيش كليبات"); return; }
-          pend = "cams"; run({ op: "act", what: "clip_tv" }, null, "بشغّل آخر حدث على التلفزيون…"); return;
-        }
+        if (t === "cams") { clipsView(); return; }   // the events with their times: a tap plays that one on the TV
         if (t === "live") {
           pend = "live"; draw(); toast("بجهّز البث… ثواني");
           nasDevices({ op: "act", what: "live_phone" }).then((b) => {

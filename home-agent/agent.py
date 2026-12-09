@@ -713,7 +713,13 @@ def build_mosaic(group):
              "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]   # the TV didn't play ultrafast/64k mixes; this one it does (seen 2026-12-09)
     try:
         r = subprocess.run(args, capture_output=True, text=True, timeout=900)
-        if r.returncode == 0: cam_log(f"mosaic of {n} clips ({int(t1 - t0)} s): {out}"); return out
+        if r.returncode == 0:
+            cam_log(f"mosaic of {n} clips ({int(t1 - t0)} s): {out}")
+            try:   # for the app's list of events: when, and which cameras saw it
+                with open(os.path.join(CLIPS, out[:-4] + ".json"), "w") as f:
+                    json.dump({"start": t0, "end": t1, "cameras": sorted({g[3] for g in group if g[0]})}, f)
+            except OSError: pass
+            return out
         cam_log("mosaic failed: " + r.stderr[-300:])
     except Exception as e:
         cam_log(f"mosaic failed: {e}")
@@ -1520,7 +1526,7 @@ def devices_state():
         "tv": _tv_status_quick(),
         "hosts": _hosts_online(),
         "yasmina": yas_state(), "desk": _desk_quick(), "power": _power_info(),
-        "clips_url": _clips_url(), "last_clip": _last_clip(),
+        "clips_url": _clips_url(), "last_clip": _last_clip(), "clips": _clips_list(),
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
@@ -1541,6 +1547,31 @@ def _last_clip():
         if mix: f = max(mix, key=mt)
         return {"name": f, "t": time.strftime("%d/%m %H:%M", time.localtime(os.path.getmtime(os.path.join(CLIPS, f))))}
     except (OSError, ValueError): return None
+
+_clipsl = {"key": None, "v": []}
+
+def _clips_list(n=40):
+    """The events for «الكليبات» in the app, newest first: a split screen stands for the whole event (its own clips
+    within it are not listed again); a clip alone is an event of one camera."""
+    try:
+        fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-", "fix-"))]
+        key = (len(fs), max((os.path.getmtime(os.path.join(CLIPS, f)) for f in fs), default=0))
+        if key == _clipsl["key"]: return _clipsl["v"]
+        def meta(f):
+            fp = os.path.join(CLIPS, f); mt = os.path.getmtime(fp)
+            try: m = json.load(open(fp[:-4] + ".json"))
+            except (OSError, ValueError): m = {}
+            cams = m.get("cameras") or ([m["camera"]] if m.get("camera") else [])
+            return {"name": f, "t": float(m.get("start") or mt), "end": float(m.get("end") or mt), "mt": mt, "cams": cams, "mix": f.startswith("mix-")}
+        items = sorted((meta(f) for f in fs), key=lambda x: -x["mt"])
+        mixes = [x for x in items if x["mix"]]
+        out = []
+        for x in items:
+            if not x["mix"] and any(m["mt"] - 900 <= x["mt"] <= m["mt"] + 5 for m in mixes): continue   # part of a split screen
+            out.append({"name": x["name"], "t": int(x["t"]), "dur": max(0, int(x["end"] - x["t"])), "cams": x["cams"], "mix": x["mix"]})
+            if len(out) >= n: break
+        _clipsl.update(key=key, v=out); return out
+    except (OSError, ValueError): return []
 
 _deskst = {"v": None, "t": 0.0, "busy": False}
 
@@ -1649,12 +1680,13 @@ def devices(msg):
                 if req.get("state"): _deskst["t"] = 0; ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()}); return
                 ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
             elif what == "live_phone": res = live_start(on_tv=False)
-            elif what == "clip_tv":   # the last event on the TV, the same way a new one plays (film paused and resumed after)
-                lc = _last_clip()
-                if not lc: res = "لسه مفيش كليبات"
+            elif what == "clip_tv":   # an event on the TV (the one he picked, else the last), the same way a new one plays (film paused and resumed after)
+                want = os.path.basename(str(req.get("name") or ""))
+                lc = next(({"name": c["name"], "t": time.strftime("%d/%m %H:%M", time.localtime(c["t"]))} for c in _clips_list(200) if c["name"] == want), None) if want else _last_clip()
+                if not lc: res = "الكليب ده مش موجود" if want else "لسه مفيش كليبات"
                 else:
                     threading.Thread(target=clip_round, kwargs={"replay": lc["name"]}, daemon=True).start()
-                    res = f"بشغّل آخر حدث ({lc['t']}) على التلفزيون"
+                    res = f"بشغّل حدث {lc['t']} على التلفزيون"
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
             elif what == "yas_cmd": res = yas_command(str(req.get("text") or "وقفي")[:100])
             elif what == "yas_vol":
