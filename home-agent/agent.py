@@ -1491,6 +1491,11 @@ def devices(msg):
     rid = msg["id"]; res = ""
     try:
         req = json.loads(msg["command"]); op = req.get("op")
+        if op == "desk_peek":   # the app's desk view polls this while the desk moves: just its height, fast
+            r = subprocess.run(["python3", "/app/desk.py", "json"], capture_output=True, text=True, timeout=30)
+            try: dk = json.loads(r.stdout.strip().splitlines()[-1]); _deskst.update(v=dk, t=time.time())
+            except (ValueError, IndexError): dk = None
+            ntfy.publish("st", {"id": rid, "kind": "devices", "desk": dk, **({} if dk else {"error": (r.stderr or "المكتب مارَدّش").strip()[-150:]})}); return
         if op == "set":
             c = _tags_load()
             if "speaker" in req: c["speaker"] = bool(req["speaker"])

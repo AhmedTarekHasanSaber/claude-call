@@ -89,7 +89,7 @@ def main(a):
     if op == "status": print(describe(state(base, tok))); return
     if op == "json":   # for the app's «الأجهزة» tile
         s = state(base, tok).get("state") or {}
-        print(json.dumps({"h": s.get("h"), "mode": s.get("mode"), "fault": s.get("faultReason") or s.get("fault") or "",
+        print(json.dumps({"h": s.get("h"), "mode": s.get("mode"), "tgt": s.get("tgt"), "sr": s.get("sr"), "fault": s.get("faultReason") or s.get("fault") or "",
                           "preset": s.get("preset"), "ble": bool(s.get("ble")), "targets": s.get("targets") or {}})); return
     if op == "unfreeze":   # clears a stop-latched fault (NO_PROGRESS_STOP_CONFIRMED…) so the next move is accepted
         command(base, tok, "UNFREEZE", {"confirm": True}); time.sleep(4)

@@ -205,7 +205,7 @@
       const sh = e.target.closest && e.target.closest("body > div > .sheet");
       if (!sh) return;
       touching = true;
-      drag = e.touches.length > 1 || e.target.closest("input,textarea") || sh.scrollTop > 0 ? null : { sh, y0: e.touches[0].clientY, dy: 0 };
+      drag = e.touches.length > 1 || e.target.closest("input,textarea,[data-nodrag]") || sh.scrollTop > 0 ? null : { sh, y0: e.touches[0].clientY, dy: 0 };
     }, { passive: true });
     document.addEventListener("touchmove", (e) => {
       if (!drag) return;
@@ -731,23 +731,7 @@
       const save = (patch, msg) => run({ op: "set", ...patch }, msg || "✓ اتحفظ");
       sheet.querySelectorAll("[data-tile]").forEach((b) => b.onclick = () => {
         const t = b.dataset.tile;
-        if (t === "desk") {   // his office desk: the same moves as in a call (desk.py on the NAS)
-          const h = d.desk && d.desk.h != null ? +d.desk.h : null, tg = (d.desk && d.desk.targets) || {};
-          const go = (args, msg) => () => { pend = "desk"; draw(); run({ op: "act", what: "desk", args, state: true }, null, msg); };
-          const items = [
-            [`ارفعه (الوصول${tg.ARRIVING ? " · " + tg.ARRIVING + " سم" : ""})`, go(["go", "ARRIVING"], "المكتب بيطلع…")],
-            [`ظبطه للشغل${tg.WORKING ? " (" + tg.WORKING + " سم)" : ""}`, go(["go", "WORKING"], "المكتب بيتظبط…")],
-            [`نزّله (المشي${tg.AWAY ? " · " + tg.AWAY + " سم" : ""})`, go(["go", "AWAY"], "المكتب بينزل…")],
-          ];
-          if (h != null) {
-            if (h + 5 <= 133) items.push([`علّيه ٥ سم (${(h + 5).toFixed(1)})`, go(["go", (h + 5).toFixed(1)], "المكتب بيطلع ٥ سم…")]);
-            if (h - 5 >= 68) items.push([`نزّله ٥ سم (${(h - 5).toFixed(1)})`, go(["go", (h - 5).toFixed(1)], "المكتب بينزل ٥ سم…")]);
-          }
-          if (d.desk && d.desk.fault) items.unshift(["شيل العطل", go(["unfreeze"], "بشيل العطل…")]);
-          items.push(["وقّفه", go(["stop"], "بوقّف المكتب…")], ["حالته", go(["status"], "بسأل المكتب…")]);
-          actionMenu("المكتب", deskSub(), !(d.desk && d.desk.fault), items);
-          return;
-        }
+        if (t === "desk") { deskView(); return; }   // his office desk, drawn: it rises and falls as the real one moves
         if (t === "tags") { tsheet = document.createElement("div"); tsheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(tsheet); draw(); return; }
         if (t.startsWith("h:")) { hostMenu(t.slice(2), d.hosts[t.slice(2)]); return; }
         if (pend) return; native.vibrate(15);
@@ -830,6 +814,84 @@
         e.preventDefault(); run({ op: "act", what: "tag_test", name: d.tags[+a.dataset.try].name }, null, "ياسمينا بتقول…");
       });
     };
+    // ----- the desk, drawn: its top follows the real height (polled while it moves); drag it to pick a height -----
+    function deskView() {
+      const HMIN = 60, HMAX = 140, Y = (cm) => 300 - (cm - HMIN) / (HMAX - HMIN) * 240, CM = (y) => HMIN + (300 - y) / 240 * (HMAX - HMIN);
+      const PRE = [["ARRIVING", "الوصول"], ["WORKING", "الشغل"], ["AWAY", "المشي"]];
+      let dk = d.desk || {}, pick = null, moving = false;
+      const v = document.createElement("div");
+      v.innerHTML = `<div class="sheet-bg show" id="dkbg"></div><div class="sheet show alwsheet deskview"><div>
+        <h3>المكتب <small id="dkst"></small></h3>
+        <div class="dkh"><b id="dkh">—</b> سم</div>
+        <svg id="dksvg" data-nodrag viewBox="0 0 360 330">
+          <defs><clipPath id="dkclip"><rect x="0" y="0" width="360" height="306"/></clipPath>
+            <linearGradient id="dkwood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d9b48a"/><stop offset="1" stop-color="#9c7148"/></linearGradient></defs>
+          <g id="dkpre"></g>
+          <g id="dkghost" style="opacity:0"><rect x="40" y="-6" width="220" height="12" rx="4" fill="#fff" opacity=".28"/><text id="dkgt" x="40" y="-12" text-anchor="start" fill="#fff" font-size="15"></text></g>
+          <g clip-path="url(#dkclip)"><g id="dktop" class="dkmove">
+            <rect x="143" y="6" width="14" height="300" fill="#8d939c"/>
+            <rect x="34" y="-6" width="232" height="13" rx="4" fill="url(#dkwood)"/>
+            <rect x="112" y="-40" width="76" height="30" rx="3" fill="#2b2f36" stroke="#555" stroke-width="2"/><rect x="146" y="-10" width="8" height="5" fill="#555"/>
+          </g></g>
+          <rect x="137" y="236" width="26" height="72" rx="3" fill="#5c626b"/>
+          <rect x="95" y="304" width="110" height="8" rx="4" fill="#4a4f57"/>
+          <line x1="10" y1="312" x2="350" y2="312" stroke="#666" stroke-width="2"/>
+        </svg>
+        <small class="rhint">اسحب سطح المكتب لفوق أو لتحت، أو دوس على علامة من العلامات.</small>
+        <div id="dkact"></div>
+        <button class="opt ghost" id="dkx">خلاص</button></div></div>`;
+      document.body.appendChild(v);
+      const $v = (q) => v.querySelector(q), svg = $v("#dksvg");
+      const close = () => { moving = false; v.remove(); };
+      $v("#dkbg").onclick = $v("#dkx").onclick = close;
+      const upd = () => {
+        const h = dk.h != null ? +dk.h : null, tg = dk.targets || {};
+        $v("#dkh").textContent = h == null ? "—" : h.toFixed(1);
+        if (h != null) $v("#dktop").setAttribute("transform", `translate(0,${Y(h).toFixed(1)})`);
+        $v("#dkst").textContent = dk.fault ? "واقف على عطل" : moving || (dk.mode && !/idle|fault/.test(dk.mode)) ? "بيتحرك…" : h == null ? "مش باعت حالته" : "واقف";
+        $v("#dkst").className = dk.fault ? "warn" : "ok";
+        $v("#dkpre").innerHTML = PRE.filter(([k]) => typeof tg[k] === "number").map(([k, l]) => `<g class="dkmark" data-p="${k}">
+          <line x1="10" x2="280" y1="${Y(tg[k])}" y2="${Y(tg[k])}" stroke="#ffb547" stroke-dasharray="4 5" opacity=".55"/>
+          <rect x="281" y="${Y(tg[k]) - 13}" width="78" height="24" rx="12" fill="#ffb547" opacity=".18"/>
+          <text x="320" y="${Y(tg[k]) + 4}" text-anchor="middle" fill="#ffcf8a" font-size="12">${l} ${tg[k]}</text></g>`).join("");
+        v.querySelectorAll(".dkmark").forEach((m) => m.onclick = (e) => { e.stopPropagation(); go(["go", m.dataset.p]); });
+        const act = $v("#dkact");
+        act.innerHTML = (moving ? `<button class="opt stop" id="dkstop">وقّفه</button>` : "")
+          + (!moving && pick != null ? `<button class="opt go" id="dkgo">حرّكه لـ ${pick.toFixed(1)} سم</button>` : "")
+          + (!moving && dk.fault ? `<button class="opt" id="dkun">شيل العطل</button>` : "");
+        if ($v("#dkstop")) $v("#dkstop").onclick = () => { nasDevices({ op: "act", what: "desk", args: ["stop"] }).catch(() => {}); toast("بوقّفه"); };
+        if ($v("#dkgo")) $v("#dkgo").onclick = () => { const c = pick; pick = null; ghost(); go(["go", c.toFixed(1)]); };
+        if ($v("#dkun")) $v("#dkun").onclick = () => go(["unfreeze"]);
+      };
+      const ghost = () => {
+        const g = $v("#dkghost");
+        if (pick == null) { g.style.opacity = 0; return; }
+        g.style.opacity = 1; g.setAttribute("transform", `translate(0,${Y(pick).toFixed(1)})`); $v("#dkgt").textContent = pick.toFixed(1) + " سم";
+      };
+      // drag: where the finger is = the height he wants (68-133), shown as a ghost top; a button sends it
+      let dragging = false;
+      const at = (e) => { const r = svg.getBoundingClientRect(); return Math.max(68, Math.min(133, Math.round(CM((e.clientY - r.top) / r.height * 330) * 2) / 2)); };
+      svg.addEventListener("pointerdown", (e) => { if (moving || e.target.closest(".dkmark")) return; dragging = true; svg.setPointerCapture(e.pointerId); pick = at(e); ghost(); });
+      svg.addEventListener("pointermove", (e) => { if (!dragging) return; pick = at(e); ghost(); });
+      const up = () => { if (!dragging) return; dragging = false; native.vibrate(15); upd(); };
+      svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+      async function poll() {
+        while (moving && v.isConnected) {
+          try { const b = await nasDevices({ op: "desk_peek" }); if (b.desk) { dk = b.desk; upd(); } } catch (e) {}
+          await new Promise((r) => setTimeout(r, 800));
+        }
+      }
+      function go(args) {
+        if (moving) return;
+        moving = true; pick = null; ghost(); upd(); native.vibrate(20);
+        poll();
+        nasDevices({ op: "act", what: "desk", args, state: true }).then((b) => {
+          moving = false; if (b.state) { d = b.state; keep(d); if (d.desk) dk = d.desk; } if (v.isConnected) upd(); toast(b.result || "✓"); redraw();
+        }).catch((e) => { moving = false; if (v.isConnected) upd(); toast("مقدرتش أوصل للـ NAS: " + e.message); });
+      }
+      upd();
+      if (!d.desk) nasDevices({ op: "desk_peek" }).then((b) => { if (b.desk) { dk = b.desk; upd(); } }).catch(() => {});
+    }
     const N = window.Native;
     const run = async (cmd, okMsg, wait) => {
       if (wait) { busy = wait; draw(); toast(wait); }
