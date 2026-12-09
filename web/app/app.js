@@ -645,7 +645,7 @@
 
   // «الأجهزة»: the NAS keeps the settings (tags.json, face_tv.on); this page reads and changes them over the signed channel
   async function nasDevices(cmd) {
-    const id = "c-dev-" + Date.now().toString(36), since = Math.floor(Date.now() / 1000) - 2;
+    const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), since = Math.floor(Date.now() / 1000) - 2;
     await Home.publish("cmd", { id, kind: "devices", command: JSON.stringify(cmd) }, "command");
     const b = await waitSt(id, since, cmd.op === "act" ? 170000 : 40000);   // «تشغيل التلفزيون» or the live view can take a couple of minutes
     if (b.error) throw new Error(b.error);
@@ -856,36 +856,52 @@
       const HMIN = 60, HMAX = 140, Y = (cm) => 300 - (cm - HMIN) / (HMAX - HMIN) * 240, CM = (y) => HMIN + (300 - y) / 240 * (HMAX - HMIN);
       const PRE = [["ARRIVING", "الوصول"], ["WORKING", "الشغل"], ["AWAY", "المشي"]];
       let dk = d.desk || {}, pick = null, moving = false, sim = null;
-      // the move, drawn smoothly: the top travels at the desk's speed (learned from its readings, ~3.5 cm/s at first)
-      // from where it was to the target; every real reading pulls the drawing back to the truth
-      const SPEED_KEY = "deskSpeed";
+      // the move, drawn smoothly and as close to the real desk as possible. Learned from every move and kept on the phone:
+      // its speed up and down (cm/s, from the first to the last reading that moved) and how long it takes to start after the tap.
+      // The drawing waits that long, then travels at that speed; each real reading (timed at the middle of its round trip)
+      // corrects it gently, and it never runs more than a few seconds ahead of the last reading.
+      const L = (k, d0) => { const x = +localStorage.getItem(k); return x > 0 ? x : d0; };
       const simStart = (from, to) => {
-        sim = { pos: from, to, at: performance.now() + 1800, last: performance.now(), speed: +(localStorage.getItem(SPEED_KEY) || 3.5), seen: null, from0: from };
+        const dir = Math.sign(to - from), sk = dir > 0 ? "deskSpeedUp" : "deskSpeedDown";
+        sim = { from0: from, to, dir, sk, pos: from, t0: performance.now(), last: performance.now(), speed: L(sk, 2.6), delay: L("deskDelay", 6),
+                r: null, first: null, lastMove: null, started: false };
         $v("#dktop").classList.remove("dkmove");
         const step = (now) => {
           if (!sim || !v.isConnected) return;
           const dt = Math.min(0.1, (now - sim.last) / 1000); sim.last = now;
-          if (now > sim.at) { const dir = Math.sign(sim.to - sim.pos), m = sim.speed * dt; sim.pos = Math.abs(sim.to - sim.pos) <= m ? sim.to : sim.pos + dir * m; }
+          let est;
+          if (sim.r && sim.first) est = sim.r.h + sim.dir * sim.speed * Math.min(4, (now - sim.r.t) / 1000);   // from the last real reading
+          else est = sim.from0 + sim.dir * sim.speed * Math.max(0, (now - sim.t0) / 1000 - sim.delay);          // not seen moving yet
+          if (sim.dir * (est - sim.to) > 0) est = sim.to;
+          const np = sim.pos + (est - sim.pos) * Math.min(1, dt * 5);
+          if (sim.dir * (np - sim.pos) > 0) sim.pos = np;   // a desk never goes back: if the drawing is ahead, it waits for the desk
           $v("#dktop").setAttribute("transform", `translate(0,${Y(sim.pos).toFixed(2)})`);
           $v("#dkh").textContent = sim.pos.toFixed(1);
           requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
       };
-      const simReal = (h) => {   // a real reading came while moving
+      const simReal = (h, t) => {   // a real reading came while moving (t = when it was read, about)
         if (!sim || h == null) return;
-        const now = performance.now();
-        if (sim.seen && Math.abs(h - sim.seen.h) > 0.3) {   // it moved since the last reading: learn its speed
-          const sp = Math.abs(h - sim.seen.h) / ((now - sim.seen.t) / 1000);
-          if (sp > 1 && sp < 8) { sim.speed = sim.speed * 0.5 + sp * 0.5; localStorage.setItem(SPEED_KEY, sim.speed.toFixed(2)); }
+        if (Math.abs(h - sim.from0) > 0.3) {
+          if (!sim.first) {   // first reading that moved: learn how long it takes to start
+            sim.first = { h, t };
+            const d = (t - sim.t0) / 1000 - Math.abs(h - sim.from0) / sim.speed;
+            if (d > 0 && d < 30) localStorage.setItem("deskDelay", (L("deskDelay", 6) * 0.6 + d * 0.4).toFixed(2));
+          }
+          if (!sim.lastMove || Math.abs(h - sim.lastMove.h) > 0.2) sim.lastMove = { h, t };
+          const span = (sim.lastMove.t - sim.first.t) / 1000;
+          if (span > 2) { const sp = Math.abs(sim.lastMove.h - sim.first.h) / span; if (sp > 0.8 && sp < 8) sim.speed = sp; }
         }
-        if (!sim.seen || Math.abs(h - sim.seen.h) > 0.3) sim.seen = { h, t: now };
-        if (Math.abs(h - sim.from0) > 0.3) sim.at = Math.min(sim.at, now);   // it started: no more waiting
-        // the drawing is ahead or behind: put it at the reading (a little ahead: the reading is a second old)
-        const dir = Math.sign(sim.to - h), ahead = h + dir * Math.min(sim.speed * 0.8, Math.abs(sim.to - h));
-        if (Math.abs(ahead - sim.pos) > 1.2) sim.pos = ahead;
+        sim.r = { h, t };
       };
-      const simEnd = () => { sim = null; $v("#dktop").classList.add("dkmove"); };
+      const simLearn = () => {   // the move is over: keep the speed it really had
+        if (sim && sim.first && sim.lastMove && (sim.lastMove.t - sim.first.t) > 2000) {
+          const sp = Math.abs(sim.lastMove.h - sim.first.h) / ((sim.lastMove.t - sim.first.t) / 1000);
+          if (sp > 0.8 && sp < 8) localStorage.setItem(sim.sk, (L(sim.sk, sp) * 0.5 + sp * 0.5).toFixed(2));
+        }
+      };
+      const simEnd = () => { simLearn(); sim = null; $v("#dktop").classList.add("dkmove"); };
       const v = document.createElement("div");
       v.innerHTML = `<div class="sheet-bg show" id="dkbg"></div><div class="sheet show alwsheet deskview"><div>
         <h3>المكتب <small id="dkst"></small></h3>
@@ -904,7 +920,8 @@
           <rect x="95" y="304" width="110" height="8" rx="4" fill="#4a4f57"/>
           <line x1="10" y1="312" x2="350" y2="312" stroke="#666" stroke-width="2"/>
         </svg>
-        <small class="rhint">اسحب سطح المكتب لفوق أو لتحت وسيبه على الرقم اللي عايزه، أو دوس على علامة.</small>
+        <div class="dkpb" id="dkpb"></div>
+        <small class="rhint">اسحب سطح المكتب لفوق أو لتحت وسيبه على الرقم اللي عايزه، أو دوس على زرار.</small>
         <div id="dkact"></div>
         <button class="opt ghost" id="dkx">خلاص</button></div></div>`;
       document.body.appendChild(v);
@@ -919,11 +936,13 @@
         }
         $v("#dkst").textContent = dk.fault ? "واقف على عطل" : moving || (dk.mode && !/idle|fault/.test(dk.mode)) ? "بيتحرك…" : h == null ? "مش باعت حالته" : "واقف";
         $v("#dkst").className = dk.fault ? "warn" : "ok";
-        $v("#dkpre").innerHTML = PRE.filter(([k]) => typeof tg[k] === "number").map(([k, l]) => `<g class="dkmark" data-p="${k}">
-          <line x1="10" x2="280" y1="${Y(tg[k])}" y2="${Y(tg[k])}" stroke="#ffb547" stroke-dasharray="4 5" opacity=".55"/>
-          <rect x="281" y="${Y(tg[k]) - 13}" width="78" height="24" rx="12" fill="#ffb547" opacity=".18"/>
-          <text x="320" y="${Y(tg[k]) + 4}" text-anchor="middle" fill="#ffcf8a" font-size="12">${l} ${tg[k]}</text></g>`).join("");
-        v.querySelectorAll(".dkmark").forEach((m) => m.onclick = (e) => { e.stopPropagation(); go(["go", m.dataset.p]); });
+        $v("#dkpre").innerHTML = PRE.filter(([k]) => typeof tg[k] === "number").map(([k, l]) => `<g>
+          <line x1="10" x2="350" y1="${Y(tg[k])}" y2="${Y(tg[k])}" stroke="#ffb547" stroke-dasharray="4 5" opacity=".45"/>
+          <text x="350" y="${Y(tg[k]) - 5}" text-anchor="end" fill="#ffcf8a" opacity=".8" font-size="11">${l} ${tg[k]}</text></g>`).join("");
+        // the heights the desk itself keeps (from its ESP): one button each
+        $v("#dkpb").innerHTML = PRE.filter(([k]) => typeof tg[k] === "number").map(([k, l]) =>
+          `<button class="dkp${h != null && Math.abs(h - tg[k]) < 1 ? " here" : ""}" data-p="${k}"${moving ? " disabled" : ""}><b>${l}</b><small>${tg[k]} سم</small></button>`).join("");
+        v.querySelectorAll(".dkp").forEach((m) => m.onclick = () => go(["go", m.dataset.p]));
         const act = $v("#dkact");
         act.innerHTML = (moving ? `<button class="opt stop" id="dkstop">وقّفه</button>` : "")
           + (!moving && pick != null ? `<button class="opt go" id="dkgo">حرّكه لـ ${pick.toFixed(1)} سم</button>` : "")
@@ -940,7 +959,7 @@
       // drag: where the finger is = the height he wants (68-133), shown as a ghost top; a button sends it
       let dragging = false;
       const at = (e) => { const r = svg.getBoundingClientRect(); return Math.max(68, Math.min(133, Math.round(CM((e.clientY - r.top) / r.height * 330) * 2) / 2)); };
-      svg.addEventListener("pointerdown", (e) => { if (moving || e.target.closest(".dkmark")) return; dragging = true; svg.setPointerCapture(e.pointerId); pick = at(e); ghost(); });
+      svg.addEventListener("pointerdown", (e) => { if (moving) return; dragging = true; svg.setPointerCapture(e.pointerId); pick = at(e); ghost(); });
       // like turning a gear: a light tick for every half centimetre the finger passes
       svg.addEventListener("pointermove", (e) => { if (!dragging) return; const c = at(e); if (c !== pick) { native.vibrate(c % 5 === 0 ? 14 : 6); pick = c; ghost(); } });
       // letting go = go there now, and watch it move
@@ -950,8 +969,9 @@
       svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
       async function poll() {
         while (moving && v.isConnected) {
-          try { const b = await nasDevices({ op: "desk_peek" }); if (b.desk) { dk = b.desk; simReal(dk.h != null ? +dk.h : null); upd(); } } catch (e) {}
-          await new Promise((r) => setTimeout(r, 800));
+          const t1 = performance.now();
+          try { const b = await nasDevices({ op: "desk_peek" }); if (b.desk) { dk = b.desk; simReal(dk.h != null ? +dk.h : null, (t1 + performance.now()) / 2); upd(); } } catch (e) {}
+          await new Promise((r) => setTimeout(r, 500));
         }
       }
       function go(args) {

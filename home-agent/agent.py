@@ -1620,12 +1620,14 @@ def devices(msg):
             elif what == "live_on": res = live_start()
             elif what == "live_off": live_stop("the owner"); res = "البث اتقفل"
             elif what == "desk":   # the office desk, straight from a call (no Claude in between: he waits on the line)
-                args = [str(x) for x in (req.get("args") or [])][:2]
+                args = [str(x) for x in (req.get("args") or [])][:2]; h0, t0 = None, "?"
                 if not args or args[0] not in ("status", "stop", "ping", "mode", "go", "unfreeze"): res = "أمر المكتب مش مفهوم"
                 else:
+                    h0 = (_deskst.get("v") or {}).get("h"); t0 = time.time()
                     r = subprocess.run(["python3", "/app/desk.py", *args], capture_output=True, text=True, timeout=110)
+                    t0 = round(time.time() - t0, 1)
                     res = ((r.stdout or "") + (r.stderr or "")).strip()[-400:] or "المكتب مارجّعش رد"
-                print("devices: desk", args, res[:80], flush=True); diag(f"desk {args}: {res[:200]}")
+                print("devices: desk", args, res[:80], flush=True); diag(f"desk {args} from {h0} took {t0} s: {res[:200]}")
                 if req.get("state"): _deskst["t"] = 0; ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()}); return
                 ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
             elif what == "live_phone": res = live_start(on_tv=False)
