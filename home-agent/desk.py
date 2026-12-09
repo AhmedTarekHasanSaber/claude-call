@@ -16,6 +16,7 @@ a height in cm goes through the portal's START.
 import http.client, json, os, socket, ssl, sys, time, urllib.parse, urllib.request, urllib.error
 
 CONF = os.environ.get("DESK_CONF", "/data/desk.json")
+MOTION = os.environ.get("DESK_MOTION", "/data/desk_motion.json")   # what the desk really does: learned from every move
 MODES = {"ARRIVING": "وضع الوصول", "WORKING": "وضع الشغل", "AWAY": "وضع المشي", "FAVORITE": "المفضّل"}
 
 
@@ -76,6 +77,39 @@ def describe(j):
     return "، ".join(parts) + f" (من {age} ثانية)"
 
 
+def _med(xs):
+    xs = sorted(xs); return round(xs[len(xs) // 2], 2) if xs else None
+
+def motion():
+    """The desk's movement as seen on its last moves: speed up and down (cm/s) and the seconds from the command to the first move."""
+    try: m = json.load(open(MOTION))
+    except (OSError, ValueError): m = {}
+    return {"up": _med(m.get("up", [])), "down": _med(m.get("down", [])), "delay": _med(m.get("delay", [])), "n": len(m.get("moves", []))}
+
+def learn(t_post, h0, samples):
+    """samples: [(time the desk read it, height)] while it moved. Keeps the last 12 of each, so a change shows soon."""
+    moved = [(t, h) for t, h in samples if abs(h - h0) > 0.3]
+    if len(moved) < 2: return None
+    # the move itself: up to the last reading that still changed (after it the desk stood at the end)
+    end = len(moved) - 1
+    while end > 0 and abs(moved[end][1] - moved[end - 1][1]) < 0.05: end -= 1
+    (t1, h1), (t2, h2) = moved[0], moved[end]
+    if t2 - t1 < 1.5 or abs(h2 - h1) < 2: return None
+    sp = abs(h2 - h1) / (t2 - t1)
+    if not 0.5 < sp < 10: return None
+    delay = t1 - abs(h1 - h0) / sp - t_post   # when it started, back from the first reading that moved
+    try: m = json.load(open(MOTION))
+    except (OSError, ValueError): m = {}
+    d = "up" if h2 > h0 else "down"
+    m[d] = (m.get(d, []) + [round(sp, 3)])[-12:]
+    if 0 <= delay < 40: m["delay"] = (m.get("delay", []) + [round(delay, 2)])[-12:]
+    m["moves"] = (m.get("moves", []) + [{"at": int(t_post), "from": h0, "to": h2, "speed": round(sp, 3), "delay": round(delay, 2), "n": len(samples)}])[-30:]
+    try:
+        with open(MOTION + ".tmp", "w") as f: json.dump(m, f)
+        os.replace(MOTION + ".tmp", MOTION)
+    except OSError: pass
+    return sp, delay
+
 def command(base, tok, action, value=None):
     st, j = call(base, "/api/public/desk/command", {"action": action, "value": value, "clientTs": int(time.time() * 1000)}, tok)
     if st not in (200, 202): raise SystemExit(f"الأمر {action} اترفض (HTTP {st}): {j.get('error') or j.get('reasons') or ''}")
@@ -90,7 +124,7 @@ def main(a):
     if op == "json":   # for the app's «الأجهزة» tile
         s = state(base, tok).get("state") or {}
         print(json.dumps({"h": s.get("h"), "mode": s.get("mode"), "tgt": s.get("tgt"), "sr": s.get("sr"), "fault": s.get("faultReason") or s.get("fault") or "",
-                          "preset": s.get("preset"), "ble": bool(s.get("ble")), "targets": s.get("targets") or {}})); return
+                          "preset": s.get("preset"), "ble": bool(s.get("ble")), "targets": s.get("targets") or {}, "motion": motion()})); return
     if op == "unfreeze":   # clears a stop-latched fault (NO_PROGRESS_STOP_CONFIRMED…) so the next move is accepted
         command(base, tok, "UNFREEZE", {"confirm": True}); time.sleep(4)
         print("بعت شيل العطل. " + describe(state(base, tok))); return
@@ -115,18 +149,24 @@ def main(a):
             u = f"https://io.adafruit.com/api/v2/{c['aio_user']}/feeds/tarekdesk-command/data"
             req = urllib.request.Request(u, data=json.dumps({"value": p}).encode(), method="POST",
                                          headers={"X-AIO-Key": c["aio_key"], "content-type": "application/json"})
+            t_post = time.time()
             try:
                 with urllib.request.urlopen(req, timeout=20) as r:
                     if r.status not in (200, 201): raise SystemExit(f"Adafruit رفض الأمر (HTTP {r.status})")
             except urllib.error.HTTPError as e: raise SystemExit(f"Adafruit رفض الأمر (HTTP {e.code})")
             except OSError as e: raise SystemExit(f"مش قادر أوصل لـ Adafruit ({e})")
-            t0, last = time.time(), s
-            time.sleep(4)
-            while time.time() - t0 < 75:   # until it stops
+            print(f"@posted {t_post:.2f} " + json.dumps(motion()), flush=True)   # the app starts drawing the move from here
+            h0, last, seen = s.get("h"), s, {}
+            while time.time() - t_post < 75:   # until it stops: a reading every second, each with the time the desk read it
+                time.sleep(1)
                 last = state(base, tok).get("state") or last
+                at = (last.get("receivedAt") or last.get("ts") or 0) / 1000
+                if at and last.get("h") is not None: seen[at] = float(last["h"])
                 if last.get("mode") == "fault" or last.get("fault"): break
-                if last.get("mode") == "idle" and (last.get("sr") in (0, None)) and time.time() - t0 > 8: break
-                time.sleep(2)
+                if last.get("mode") == "idle" and (last.get("sr") in (0, None)) and time.time() - t_post > 8: break
+            if isinstance(h0, (int, float)):
+                got = learn(t_post, float(h0), sorted(seen.items()))
+                if got: print(f"@learned speed {got[0]:.2f} cm/s, starts after {got[1]:.1f} s", flush=True)
             h = last.get("h")
             print(f"المكتب وقف على {h} سم بعطل: {last.get('faultReason') or last.get('fault')}." if last.get("mode") == "fault" or last.get("fault")
                   else f"بعت {MODES.get(p, p)} ({cm} سم)، والمكتب دلوقتي على {h} سم" + (" وواقف." if last.get("mode") == "idle" else " ولسه بيتحرك."))

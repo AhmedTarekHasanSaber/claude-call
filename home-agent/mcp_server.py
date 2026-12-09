@@ -87,7 +87,7 @@ def desk(args):
         except (TypeError, ValueError): return _text("height needs cm", True)
     if not argv: return _text("unknown action", True)
     r = subprocess.run(["python3", "/app/desk.py", *argv], capture_output=True, text=True, timeout=110)
-    out = ((r.stdout or "") + (r.stderr or "")).strip()[-600:] or "المكتب مارجّعش رد"
+    out = "\n".join(l for l in ((r.stdout or "") + (r.stderr or "")).splitlines() if not l.startswith("@")).strip()[-600:] or "المكتب مارجّعش رد"
     print("mcp desk", argv, out[:80], flush=True)
     return _text(out, r.returncode != 0)
 

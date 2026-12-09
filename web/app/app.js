@@ -645,9 +645,10 @@
   }
 
   // «الأجهزة»: the NAS keeps the settings (tags.json, face_tv.on); this page reads and changes them over the signed channel
-  async function nasDevices(cmd) {
+  async function nasDevices(cmd, onGo) {   // onGo: the desk's «it got the command now» (the move's drawing starts from it)
     const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), since = Math.floor(Date.now() / 1000) - 2;
     await Home.publish("cmd", { id, kind: "devices", command: JSON.stringify(cmd) }, "command");
+    if (onGo) waitSt(id + "-go", since, 60000).then((g) => { if (g && g.go) onGo(g.go); }).catch(() => {});
     const b = await waitSt(id, since, cmd.op === "act" ? 170000 : 40000);   // «تشغيل التلفزيون» or the live view can take a couple of minutes
     if (b.error) throw new Error(b.error);
     return b;
@@ -869,24 +870,31 @@
       const HMIN = 60, HMAX = 140, Y = (cm) => 300 - (cm - HMIN) / (HMAX - HMIN) * 240, CM = (y) => HMIN + (300 - y) / 240 * (HMAX - HMIN);
       const PRE = [["ARRIVING", "الوصول"], ["WORKING", "الشغل"], ["AWAY", "المشي"]];
       let dk = d.desk || {}, pick = null, moving = false, sim = null;
-      // the move, drawn smoothly and as close to the real desk as possible. Learned from every move and kept on the phone:
-      // its speed up and down (cm/s, from the first to the last reading that moved) and how long it takes to start after the tap.
-      // The drawing waits that long, then travels at that speed; each real reading (timed at the middle of its round trip)
-      // corrects it gently, and it never runs more than a few seconds ahead of the last reading.
+      // the move, drawn as close to the real desk as possible. The NAS watches every move (a reading a second, each with the
+      // time the desk read it) and keeps what the desk really does: its speed up and down and the seconds from the command
+      // to the first move (dk.motion, the middle of its last 12 moves). The drawing starts when the NAS says the desk got
+      // the command and travels at that speed; a real reading that is ahead pulls it forward, and it never goes back.
+      // Before the NAS has numbers, the phone's own guesses (learned the same way from the readings it sees) are used.
       const L = (k, d0) => { const x = +localStorage.getItem(k); return x > 0 ? x : d0; };
       const simStart = (from, to) => {
-        const dir = Math.sign(to - from), sk = dir > 0 ? "deskSpeedUp" : "deskSpeedDown";
-        sim = { from0: from, to, dir, sk, pos: from, t0: performance.now(), last: performance.now(), speed: L(sk, 2.6), delay: L("deskDelay", 6),
-                r: null, first: null, lastMove: null, started: false };
+        const dir = Math.sign(to - from), sk = dir > 0 ? "deskSpeedUp" : "deskSpeedDown", mo = dk.motion || {};
+        const nasSpeed = dir > 0 ? mo.up : mo.down;
+        sim = { from0: from, to, dir, sk, pos: from, t0: performance.now(), last: performance.now(), tGo: null,
+                speed: nasSpeed || L(sk, 2.6), nasSpeed: !!nasSpeed, delay: mo.delay != null ? mo.delay : null, guessDelay: L("deskDelay", 6),
+                r: null, first: null, lastMove: null };
         $v("#dktop").classList.remove("dkmove");
         const step = (now) => {
           if (!sim || !v.isConnected) return;
           const dt = Math.min(0.1, (now - sim.last) / 1000); sim.last = now;
-          let est;
-          if (sim.r && sim.first) est = sim.r.h + sim.dir * sim.speed * Math.min(4, (now - sim.r.t) / 1000);   // from the last real reading
-          else est = sim.from0 + sim.dir * sim.speed * Math.max(0, (now - sim.t0) / 1000 - sim.delay);          // not seen moving yet
+          let est = sim.tGo != null ? sim.from0 + sim.dir * sim.speed * Math.max(0, (now - sim.tGo) / 1000 - (sim.delay || 0))   // from the NAS's «got it»
+            : sim.from0 + sim.dir * sim.speed * Math.max(0, (now - sim.t0) / 1000 - sim.guessDelay);                          // no word from the NAS yet
+          if (sim.r) {
+            if (sim.dir * (sim.r.h - est) > 0) est = sim.r.h;   // the desk is already further: catch up
+            const cap = sim.r.h + sim.dir * sim.speed * 4;
+            if (sim.first && sim.dir * (est - cap) > 0) est = cap;   // far ahead of the last reading: something is off, slow down
+          }
           if (sim.dir * (est - sim.to) > 0) est = sim.to;
-          const np = sim.pos + (est - sim.pos) * Math.min(1, dt * 5);
+          const np = sim.pos + (est - sim.pos) * Math.min(1, dt * 6);
           if (sim.dir * (np - sim.pos) > 0) sim.pos = np;   // a desk never goes back: if the drawing is ahead, it waits for the desk
           $v("#dktop").setAttribute("transform", `translate(0,${Y(sim.pos).toFixed(2)})`);
           $v("#dkh").textContent = sim.pos.toFixed(1);
@@ -894,22 +902,26 @@
         };
         requestAnimationFrame(step);
       };
+      const simGo = (g) => {   // the NAS: the desk got the command now, with what it learned so far
+        if (!sim) return;
+        const mo = g.motion || {}, sp = sim.dir > 0 ? mo.up : mo.down;
+        if (sp) { sim.speed = sp; sim.nasSpeed = true; }
+        if (mo.delay != null) { sim.tGo = performance.now() - 300; sim.delay = mo.delay; }   // (~0.3 s: the time the word took to come)
+      };
       const simReal = (h, t) => {   // a real reading came while moving (t = when it was read, about)
         if (!sim || h == null) return;
         if (Math.abs(h - sim.from0) > 0.3) {
-          if (!sim.first) {   // first reading that moved: learn how long it takes to start
+          if (!sim.first) {   // first reading that moved: the phone's own guess of how long it takes to start
             sim.first = { h, t };
             const d = (t - sim.t0) / 1000 - Math.abs(h - sim.from0) / sim.speed;
             if (d > 0 && d < 30) localStorage.setItem("deskDelay", (L("deskDelay", 6) * 0.6 + d * 0.4).toFixed(2));
           }
           if (!sim.lastMove || Math.abs(h - sim.lastMove.h) > 0.2) sim.lastMove = { h, t };
-          const span = (sim.lastMove.t - sim.first.t) / 1000;
-          if (span > 2) { const sp = Math.abs(sim.lastMove.h - sim.first.h) / span; if (sp > 0.8 && sp < 8) sim.speed = sp; }
         }
         sim.r = { h, t };
       };
-      const simLearn = () => {   // the move is over: keep the speed it really had
-        if (sim && sim.first && sim.lastMove && (sim.lastMove.t - sim.first.t) > 2000) {
+      const simLearn = () => {   // the phone's own guess of the speed (used only until the NAS has its numbers)
+        if (sim && !sim.nasSpeed && sim.first && sim.lastMove && (sim.lastMove.t - sim.first.t) > 2000) {
           const sp = Math.abs(sim.lastMove.h - sim.first.h) / ((sim.lastMove.t - sim.first.t) / 1000);
           if (sp > 0.8 && sp < 8) localStorage.setItem(sim.sk, (L(sim.sk, sp) * 0.5 + sp * 0.5).toFixed(2));
         }
@@ -935,6 +947,7 @@
         </svg>
         <div class="dkpb" id="dkpb"></div>
         <small class="rhint">اسحب سطح المكتب لفوق أو لتحت وسيبه على الرقم اللي عايزه، أو دوس على زرار.</small>
+        <small class="rhint" id="dkmo"></small>
         <div id="dkact"></div>
         <button class="opt ghost" id="dkx">خلاص</button></div></div>`;
       document.body.appendChild(v);
@@ -956,6 +969,8 @@
         $v("#dkpb").innerHTML = PRE.filter(([k]) => typeof tg[k] === "number").map(([k, l]) =>
           `<button class="dkp${h != null && Math.abs(h - tg[k]) < 1 ? " here" : ""}" data-p="${k}"${moving ? " disabled" : ""}><b>${l}</b><small>${tg[k]} سم</small></button>`).join("");
         v.querySelectorAll(".dkp").forEach((m) => m.onclick = () => go(["go", m.dataset.p]));
+        const mo = dk.motion || {}, f = (x) => x == null ? "؟" : (+x).toFixed(1);
+        $v("#dkmo").textContent = mo.n ? `اللي اتعلمته من آخر ${mo.n} حركة: طالع ${f(mo.up)} سم/ث · نازل ${f(mo.down)} سم/ث · بيبدأ بعد ${f(mo.delay)} ث` : "لسه بيتعلّم سرعة المكتب من أول حركة";
         const act = $v("#dkact");
         act.innerHTML = (moving ? `<button class="opt stop" id="dkstop">وقّفه</button>` : "")
           + (!moving && pick != null ? `<button class="opt go" id="dkgo">حرّكه لـ ${pick.toFixed(1)} سم</button>` : "")
@@ -994,7 +1009,7 @@
         if (typeof want === "number" && dk.h != null) simStart(+dk.h, Math.max(68, Math.min(133, want)));
         if (typeof want === "number") { const g = $v("#dkghost"); g.style.opacity = .7; g.setAttribute("transform", `translate(0,${Y(want).toFixed(1)})`); $v("#dkgt").textContent = "رايح لـ " + want + " سم"; }
         poll();
-        nasDevices({ op: "act", what: "desk", args, state: true }).then((b) => {
+        nasDevices({ op: "act", what: "desk", args, state: true }, simGo).then((b) => {
           moving = false; simEnd(); if (b.state) { d = b.state; keep(d); if (d.desk) dk = d.desk; } if (v.isConnected) { ghost(); upd(); } toast(b.result || "✓"); redraw();
         }).catch((e) => { moving = false; simEnd(); if (v.isConnected) { ghost(); upd(); } toast("مقدرتش أوصل للـ NAS: " + e.message); });
       }

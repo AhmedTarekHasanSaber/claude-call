@@ -1624,9 +1624,21 @@ def devices(msg):
                 if not args or args[0] not in ("status", "stop", "ping", "mode", "go", "unfreeze"): res = "أمر المكتب مش مفهوم"
                 else:
                     h0 = (_deskst.get("v") or {}).get("h"); t0 = time.time()
-                    r = subprocess.run(["python3", "/app/desk.py", *args], capture_output=True, text=True, timeout=110)
+                    # line by line: «@posted» = the desk got the command now (the app starts drawing the move from that
+                    # moment, with the speed and start delay the desk really had on its last moves); «@learned» = this move's numbers
+                    pr = subprocess.Popen(["python3", "/app/desk.py", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                    killer = threading.Timer(110, pr.kill); killer.start()
+                    out = []
+                    for ln in pr.stdout:
+                        if ln.startswith("@posted"):
+                            try: mo = json.loads(ln.split(" ", 2)[2])
+                            except (ValueError, IndexError): mo = {}
+                            ntfy.publish("st", {"id": rid + "-go", "kind": "devices", "go": {"motion": mo}})
+                        elif ln.startswith("@learned"): diag("desk " + ln.strip()[1:])
+                        else: out.append(ln)
+                    pr.wait(); killer.cancel()
                     t0 = round(time.time() - t0, 1)
-                    res = ((r.stdout or "") + (r.stderr or "")).strip()[-400:] or "المكتب مارجّعش رد"
+                    res = "".join(out).strip()[-400:] or "المكتب مارجّعش رد"
                 print("devices: desk", args, res[:80], flush=True); diag(f"desk {args} from {h0} took {t0} s: {res[:200]}")
                 if req.get("state"): _deskst["t"] = 0; ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()}); return
                 ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
