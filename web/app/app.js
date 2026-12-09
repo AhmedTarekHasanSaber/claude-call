@@ -670,17 +670,27 @@
   DEV_ICONS.tag = "<path d=\"M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63ZM84,96A12,12,0,1,1,96,84,12,12,0,0,1,84,96Z\"/>";
   // a small menu over «الأجهزة»: items are [label, action, risky]; risky ones (they cut something off) ask twice
   function actionMenu(title, sub, ok, items) {
+    // items: [label, act, risky, keep]. keep = the menu stays open (volume up/down: several taps), and what act
+    // returns (a promise of a line, e.g. «صوت التلفزيون: 12») shows under the title. keep items sit side by side.
     const m = document.createElement("div");
     let sure = -1;
+    const btn = ([l, , risky], i) => `<button class="opt ${risky ? "risky" : ""} ${sure === i ? "sure" : ""}" data-i="${i}">${sure === i ? "متأكد؟ دوس تاني عشان " + esc(l) : esc(l)}</button>`;
     const draw = () => {
+      const kept = items.map((x, i) => [x, i]).filter(([x]) => x[3]);
+      let row = false;
       m.innerHTML = `<div class="sheet-bg show" id="hmbg"></div><div class="sheet show alwsheet hostmenu"><div>
-        <h3>${esc(title)} ${sub ? `<small class="${ok ? "ok" : "warn"}">${esc(sub)}</small>` : ""}</h3>
-        ${items.map(([l, , risky], i) => `<button class="opt ${risky ? "risky" : ""} ${sure === i ? "sure" : ""}" data-i="${i}">${sure === i ? "متأكد؟ دوس تاني عشان " + esc(l) : esc(l)}</button>`).join("")}
+        <h3>${esc(title)} ${sub ? `<small class="${ok ? "ok" : "warn"}" id="hmsub">${esc(sub)}</small>` : ""}</h3>
+        ${items.map((x, i) => x[3] ? (row ? "" : (row = true, `<div class="hmrow">${kept.map(([y, j]) => btn(y, j)).join("")}</div>`)) : btn(x, i)).join("")}
         <button class="opt ghost" id="hmx">خلاص</button></div></div>`;
       m.querySelector("#hmbg").onclick = m.querySelector("#hmx").onclick = () => m.remove();
       m.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => {
-        const i = +b.dataset.i, [, act, risky] = items[i]; native.vibrate(15);
+        const i = +b.dataset.i, [, act, risky, keep] = items[i]; native.vibrate(15);
         if (risky && sure !== i) { sure = i; draw(); return; }
+        if (keep) {
+          const r = act();
+          if (r && r.then) r.then((t) => { if (t && m.isConnected) { sub = t; const e = m.querySelector("#hmsub"); if (e) e.textContent = t; } }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
+          return;
+        }
         m.remove(); act();
       });
     };
@@ -846,8 +856,8 @@
         if (t === "tv" && tvOn()) {   // on: what he most likely wants is in a small menu; off: a tap turns it on
           actionMenu("التلفزيون", "شغال", true, [
             ["وقّف / كمّل اللي شغال", () => run({ op: "act", what: "tv_pause" }, "✓")],
-            ["علّي الصوت", () => run({ op: "act", what: "tv_vol_up" })],
-            ["وطّي الصوت", () => run({ op: "act", what: "tv_vol_down" })],
+            ["🔉 وطّي الصوت", () => nasDevices({ op: "act", what: "tv_vol_down" }).then((b) => b.result), false, true],   // the menu stays open: tap again
+            ["علّي الصوت 🔊", () => nasDevices({ op: "act", what: "tv_vol_up" }).then((b) => b.result), false, true],
             [d.live ? "اقفل بث الكاميرات" : "اعرض الكاميرات على التلفزيون", () => run({ op: "act", what: d.live ? "live_off" : "live_on" }, null, d.live ? "بقفل البث…" : "بفتح البث على التلفزيون… ممكن ياخد دقيقة")],
             [d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)", () => { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); }],
             ["اقفل التلفزيون", () => { d.tv = "asleep"; pend = "tv"; run({ op: "act", what: "tv_off" }, null, "بقفل التلفزيون…"); }],

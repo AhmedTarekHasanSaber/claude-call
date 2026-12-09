@@ -389,3 +389,4 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .deskview .dkp:disabled{opacity:.4}.deskview .dkp:active{transform:scale(.96)}
 .clview .clrow.on{background:rgba(255,181,71,.14)}.clview .cltag{font-size:11px;font-weight:500;opacity:.7;margin-inline-start:6px}
 .clview h3 small{font-size:12px;font-weight:400;opacity:.7;margin-inline-start:6px}
+.hostmenu .hmrow{display:flex;gap:8px}.hostmenu .hmrow .opt{flex:1}
