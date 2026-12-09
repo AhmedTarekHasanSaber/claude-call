@@ -1277,6 +1277,34 @@
       i.addEventListener("blur", () => { i.type = "password"; });
     });
   }
+  // the last Gemini problem and the mic of the last call, in one sheet (orange outside when there is something to see)
+  function issuesCount() {
+    let n = 0;
+    try { const e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); if (e && Date.now() - e.ts < 3 * 86400000) n++; } catch (x) {}
+    try { const d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); if (d && !(d.heard > 0)) n++; } catch (x) {}
+    return n;
+  }
+  function issuesSheet() {
+    const body = `      ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
+        const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+        return `<div class="sec">آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.x}</div>
+          <div class="ri"><b>${esc(e.reason || "اتقطع من غير سبب")}${e.code ? " · كود " + e.code : ""}</b>
+          <small>${when} · ${e.where === "mid-call" ? "في نص المكالمة بعد " + (e.seconds || 0) + " ثانية" : e.where === "connect" ? "وهو بيتصل" : esc(e.where)}${e.quota ? " · الحد خلص" : ""}</small></div></div></div>`; })()}
+      ${(() => { let d; try { d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); } catch (x) {} if (!d) return "";
+        const ok = d.heard > 0, quiet = d.micMax < 0.01;
+        return `<div class="sec">المايك في آخر مكالمة</div><div class="card"><div class="row"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#f2443a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#f2443a"} 62%,#000)">${I.phone}</div>
+          <div class="ri"><b>${ok ? "سمعك " + d.heard + " مرة" : quiet ? "المايك مكانش بيوصل صوت" : "الصوت وصل بس Gemini ما فهمش كلام"}</b>
+          <small>مستوى ${d.micMax} · ${d.micChunks} حتة صوت · ${d.inRate || "?"}Hz</small></div></div></div>`; })()}
+`;
+    const m = document.createElement("div");
+    m.innerHTML = `<div class="sheet-bg show" id="isbg"></div><div class="sheet show alwsheet"><div><h3>المشاكل</h3>
+      ${body.trim() || `<div class="empty">مفيش مشاكل متسجلة</div>`}
+      <button class="opt" id="isclr" style="margin-top:10px">امسحهم</button>
+      <button class="opt ghost" id="isx">تمام</button></div></div>`;
+    document.body.appendChild(m);
+    m.querySelector("#isbg").onclick = m.querySelector("#isx").onclick = () => m.remove();
+    m.querySelector("#isclr").onclick = () => { localStorage.removeItem("lastGeminiError"); localStorage.removeItem("lastCallDiag"); m.remove(); renderHome(); toast("اتمسحوا ✓"); };
+  }
   function settingsTab(s) {
     const voice = localStorage.getItem("voice") || config.voice;
     return `
@@ -1314,16 +1342,8 @@
         ${(() => { const n = permIssues(s); return `<button class="row" id="perms"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.lock}</div>
           <div class="ri"><b>الصلاحيات</b><small class="${n ? "warn" : "ok"}">${n ? n + " محتاجة تظبيط · دوس هنا" : "كلها تمام"}</small></div></button>`; })()}
       </div>
-      ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
-        const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-        return `<div class="sec">آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.x}</div>
-          <div class="ri"><b>${esc(e.reason || "اتقطع من غير سبب")}${e.code ? " · كود " + e.code : ""}</b>
-          <small>${when} · ${e.where === "mid-call" ? "في نص المكالمة بعد " + (e.seconds || 0) + " ثانية" : e.where === "connect" ? "وهو بيتصل" : esc(e.where)}${e.quota ? " · الحد خلص" : ""}</small></div></div></div>`; })()}
-      ${(() => { let d; try { d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); } catch (x) {} if (!d) return "";
-        const ok = d.heard > 0, quiet = d.micMax < 0.01;
-        return `<div class="sec">المايك في آخر مكالمة</div><div class="card"><div class="row"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#f2443a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#f2443a"} 62%,#000)">${I.phone}</div>
-          <div class="ri"><b>${ok ? "سمعك " + d.heard + " مرة" : quiet ? "المايك مكانش بيوصل صوت" : "الصوت وصل بس Gemini ما فهمش كلام"}</b>
-          <small>مستوى ${d.micMax} · ${d.micChunks} حتة صوت · ${d.inRate || "?"}Hz</small></div></div></div>`; })()}
+      ${(() => { const n = issuesCount(); return `<div class="sec">المشاكل</div><div class="card"><button class="row" id="issues"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.phone}</div>
+          <div class="ri"><b>المشاكل</b><small class="${n ? "warn" : "ok"}">${n ? n + " من آخر مكالمات · دوس تشوف" : "مفيش مشاكل"}</small></div></button></div>`; })()}
       <div class="sec">عن التطبيق</div>
       <div class="card">
         <button class="row" id="upd"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.update}</div>
@@ -1464,6 +1484,7 @@
     });
     on("perms", "onclick", () => permsSheet());
     on("conn", "onclick", () => connSheet());
+    on("issues", "onclick", () => issuesSheet());
     on("pop", "onclick", () => native.openPopUp());
     on("inst", "onclick", () => native.openInstall());
     on("fs", "onclick", () => native.openFullScreen());
