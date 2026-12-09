@@ -651,6 +651,7 @@
     pc: [["حالته", "قولي حالة %s دلوقتي"], ["صحّيه", "صحّي %s"], ["اقفل الشاشة", "اقفل شاشة %s"], ["نيّمه", "نيّم %s", 1],
       ["ريستارت", "اعمل ريستارت لـ%s", 1], ["اقفله", "اقفل %s خالص (shutdown)", 1]],
   };
+  DEV_ICONS.tag = "<path d=\"M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63ZM84,96A12,12,0,1,1,96,84,12,12,0,0,1,84,96Z\"/>";
   // a small menu over «الأجهزة»: items are [label, action, risky]; risky ones (they cut something off) ask twice
   function actionMenu(title, sub, ok, items) {
     const m = document.createElement("div");
@@ -683,6 +684,8 @@
     const sw = (attrs, on) => `<button class="dsw ${on ? "on" : ""}" ${attrs}></button>`;
     const tvOn = () => /^\s*on\b/.test(d.tv || "");
     // ياسمينا: colored while she plays something (a tap stops it); with no word from her yet, the tag announcements
+    const tagsOn = () => d.speaker === false ? 0 : d.tags.filter((t) => !t.off.includes("*")).length;
+    let tsheet = null;   // the tags open in their own sheet over this one (back closes it)
     const yasOn = () => d.yasmina ? !!d.yasmina.playing : !!d.speaker;
     const yasSub = () => d.yasmina && d.yasmina.playing ? (d.yasmina.title ? esc(d.yasmina.title.slice(0, 22)) : "شغالة") + " · دوس تسكّتها" : "ساكتة · دوس للاختيارات";
     const tile = (id, label, on, glyph, c1, c2, sub) => `<button class="dtile ${on ? "on" : ""} ${pend === id ? "busy" : ""}" data-tile="${id}" aria-pressed="${on}">
@@ -706,12 +709,10 @@
           ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "على التلفزيون" : "مقفول")}
           ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
           ${tile("cams", "كليبات الكاميرات", !!d.cams_tv, d.cams_tv ? DEV_ICONS.camOn : DEV_ICONS.camOff, "#ffb547", "#c26a06", d.cams_tv ? "بتطلع على التلفزيون" : "مش بتطلع")}
+          ${tile("tags", "التاجات", tagsOn() > 0, DEV_ICONS.tag, "#ff8fc7", "#b0306e", d.tags.length ? `${tagsOn()} من ${d.tags.length} بتتقال` : "لسه مفيش")}
           ${Object.entries(d.hosts || {}).map(([k, h]) => tile("h:" + k, esc(h.name), !!h.on, k === "router" ? ICONS.router[2] : DEV_ICONS.laptop,
             k === "router" ? "#2ad4d4" : "#b7a6ff", k === "router" ? "#0a6f9e" : "#5a3fd6", h.on ? "شغال · دوس للاختيارات" : "مقفول · دوس للاختيارات")).join("")}
         </div>
-        <div class="sec">🏷️ التاجات</div>
-        <small class="rhint">العلامة الخضرا = ياسمينا تقولها. أي تاج جديد بيظهر هنا لوحده أول ما يوصل منه إشعار.${N && N.tagWatchAllowed && !N.tagWatchAllowed() ? ` <a href="#" id="dperm">⚠️ لازم تدي البرنامج «Notification access»</a>` : ""}</small>
-        ${tags || `<div class="empty">مفيش تاجات</div>`}
         <div class="sec">📷 الكاميرات</div>
         ${d.cams.map((c, i) => `<div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
           <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>`).join("")}
@@ -727,6 +728,7 @@
       const save = (patch, msg) => run({ op: "set", ...patch }, msg || "✓ اتحفظ");
       sheet.querySelectorAll("[data-tile]").forEach((b) => b.onclick = () => {
         const t = b.dataset.tile;
+        if (t === "tags") { tsheet = document.createElement("div"); tsheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(tsheet); draw(); return; }
         if (t.startsWith("h:")) { hostMenu(t.slice(2), d.hosts[t.slice(2)]); return; }
         if (pend) return; native.vibrate(15);
         if (t === "spk") {
@@ -758,25 +760,39 @@
         pend = t;
         run({ op: "act", what }, null, { tv_on: "بفتح التلفزيون… ممكن ياخد دقيقة", tv_off: "بقفل التلفزيون…", live_on: "بفتح البث على التلفزيون… ممكن ياخد دقيقة", live_off: "بقفل البث…" }[what]);
       });
-      const perm = sheet.querySelector("#dperm"); if (perm) perm.onclick = (e) => { e.preventDefault(); N.openTagWatchSettings(); };
-      sheet.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
-        const t = d.tags[+b.dataset.tag], k = b.dataset.cat;
-        t.off = t.off.includes(k) ? t.off.filter((x) => x !== k) : [...t.off, k];
-        draw(); save({ tags: [{ name: t.name, off: t.off }] }); native.vibrate(15);
-      });
-      sheet.querySelectorAll("[data-sayas]").forEach((inp) => inp.onchange = () => {
-        const t = d.tags[+inp.dataset.sayas]; t.say_as = inp.value.trim();
-        save({ tags: [{ name: t.name, say_as: t.say_as }] }, "✓ ياسمينا هتقول «" + (t.say_as || t.name) + "»");
-      });
       sheet.querySelectorAll("[data-camlabel]").forEach((inp) => inp.onchange = () => {
         const c = d.cams[+inp.dataset.camlabel]; c.label = inp.value.trim(); draw();
         save({ cams: [{ name: c.name, label: c.label }] }, c.label ? `✓ ${c.name} اسمها «${c.label}»` : "✓ اتشال الاسم");
       });
-      sheet.querySelectorAll("[data-try]").forEach((a) => a.onclick = (e) => {
-        e.preventDefault(); run({ op: "act", what: "tag_test", name: d.tags[+a.dataset.try].name }, null, "ياسمينا بتقول…");
-      });
       sheet.querySelectorAll("[data-act]").forEach((b) => b.onclick = () =>
         run({ op: "act", what: b.dataset.act }, null, b.dataset.act === "tv_on" ? "بفتح التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "live_on" ? "بفتح البث على التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "nas_update" ? "بحدّث الـ NAS…" : "لحظة…"));
+      drawTags(tags);
+    };
+    const drawTags = (tags) => {
+      if (!tsheet || !tsheet.isConnected || !d) return;
+      const prev = tsheet.querySelector(".devsheet"), top = prev ? prev.scrollTop : 0;
+      tsheet.innerHTML = `<div class="sheet-bg show" id="tgbg"></div><div class="sheet show alwsheet devsheet"><div>
+        <h3>التاجات</h3>
+        <small class="rhint">العلامة الخضرا = ياسمينا تقولها. أي تاج جديد بيظهر هنا لوحده أول ما يوصل منه إشعار.${N && N.tagWatchAllowed && !N.tagWatchAllowed() ? ` <a href="#" id="dperm">⚠️ لازم تدي البرنامج «Notification access»</a>` : ""}</small>
+        ${d.speaker === false ? `<small class="rhint warn">ياسمينا مش بتقول التاجات خالص دلوقتي (من زرار ياسمينا)</small>` : ""}
+        ${tags || `<div class="empty">مفيش تاجات</div>`}
+        <button class="opt" id="tgdone">تمام</button></div></div>`;
+      tsheet.querySelector(".devsheet").scrollTop = top;
+      tsheet.querySelector("#tgbg").onclick = tsheet.querySelector("#tgdone").onclick = () => tsheet.remove();
+      const save = (patch, msg) => run({ op: "set", ...patch }, msg || "✓ اتحفظ");
+      const perm = tsheet.querySelector("#dperm"); if (perm) perm.onclick = (e) => { e.preventDefault(); N.openTagWatchSettings(); };
+      tsheet.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
+        const t = d.tags[+b.dataset.tag], k = b.dataset.cat;
+        t.off = t.off.includes(k) ? t.off.filter((x) => x !== k) : [...t.off, k];
+        draw(); save({ tags: [{ name: t.name, off: t.off }] }); native.vibrate(15);
+      });
+      tsheet.querySelectorAll("[data-sayas]").forEach((inp) => inp.onchange = () => {
+        const t = d.tags[+inp.dataset.sayas]; t.say_as = inp.value.trim();
+        save({ tags: [{ name: t.name, say_as: t.say_as }] }, "✓ ياسمينا هتقول «" + (t.say_as || t.name) + "»");
+      });
+      tsheet.querySelectorAll("[data-try]").forEach((a) => a.onclick = (e) => {
+        e.preventDefault(); run({ op: "act", what: "tag_test", name: d.tags[+a.dataset.try].name }, null, "ياسمينا بتقول…");
+      });
     };
     const N = window.Native;
     const run = async (cmd, okMsg, wait) => {
