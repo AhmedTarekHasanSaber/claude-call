@@ -843,7 +843,37 @@
     function deskView() {
       const HMIN = 60, HMAX = 140, Y = (cm) => 300 - (cm - HMIN) / (HMAX - HMIN) * 240, CM = (y) => HMIN + (300 - y) / 240 * (HMAX - HMIN);
       const PRE = [["ARRIVING", "الوصول"], ["WORKING", "الشغل"], ["AWAY", "المشي"]];
-      let dk = d.desk || {}, pick = null, moving = false;
+      let dk = d.desk || {}, pick = null, moving = false, sim = null;
+      // the move, drawn smoothly: the top travels at the desk's speed (learned from its readings, ~3.5 cm/s at first)
+      // from where it was to the target; every real reading pulls the drawing back to the truth
+      const SPEED_KEY = "deskSpeed";
+      const simStart = (from, to) => {
+        sim = { pos: from, to, at: performance.now() + 1800, last: performance.now(), speed: +(localStorage.getItem(SPEED_KEY) || 3.5), seen: null, from0: from };
+        $v("#dktop").classList.remove("dkmove");
+        const step = (now) => {
+          if (!sim || !v.isConnected) return;
+          const dt = Math.min(0.1, (now - sim.last) / 1000); sim.last = now;
+          if (now > sim.at) { const dir = Math.sign(sim.to - sim.pos), m = sim.speed * dt; sim.pos = Math.abs(sim.to - sim.pos) <= m ? sim.to : sim.pos + dir * m; }
+          $v("#dktop").setAttribute("transform", `translate(0,${Y(sim.pos).toFixed(2)})`);
+          $v("#dkh").textContent = sim.pos.toFixed(1);
+          requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      };
+      const simReal = (h) => {   // a real reading came while moving
+        if (!sim || h == null) return;
+        const now = performance.now();
+        if (sim.seen && Math.abs(h - sim.seen.h) > 0.3) {   // it moved since the last reading: learn its speed
+          const sp = Math.abs(h - sim.seen.h) / ((now - sim.seen.t) / 1000);
+          if (sp > 1 && sp < 8) { sim.speed = sim.speed * 0.5 + sp * 0.5; localStorage.setItem(SPEED_KEY, sim.speed.toFixed(2)); }
+        }
+        if (!sim.seen || Math.abs(h - sim.seen.h) > 0.3) sim.seen = { h, t: now };
+        if (Math.abs(h - sim.from0) > 0.3) sim.at = Math.min(sim.at, now);   // it started: no more waiting
+        // the drawing is ahead or behind: put it at the reading (a little ahead: the reading is a second old)
+        const dir = Math.sign(sim.to - h), ahead = h + dir * Math.min(sim.speed * 0.8, Math.abs(sim.to - h));
+        if (Math.abs(ahead - sim.pos) > 1.2) sim.pos = ahead;
+      };
+      const simEnd = () => { sim = null; $v("#dktop").classList.add("dkmove"); };
       const v = document.createElement("div");
       v.innerHTML = `<div class="sheet-bg show" id="dkbg"></div><div class="sheet show alwsheet deskview"><div>
         <h3>المكتب <small id="dkst"></small></h3>
@@ -867,12 +897,14 @@
         <button class="opt ghost" id="dkx">خلاص</button></div></div>`;
       document.body.appendChild(v);
       const $v = (q) => v.querySelector(q), svg = $v("#dksvg");
-      const close = () => { moving = false; v.remove(); };
+      const close = () => { moving = false; sim = null; v.remove(); };
       $v("#dkbg").onclick = $v("#dkx").onclick = close;
       const upd = () => {
         const h = dk.h != null ? +dk.h : null, tg = dk.targets || {};
-        $v("#dkh").textContent = h == null ? "—" : h.toFixed(1);
-        if (h != null) $v("#dktop").setAttribute("transform", `translate(0,${Y(h).toFixed(1)})`);
+        if (!sim) {   // while it moves, the animation draws the height (below)
+          $v("#dkh").textContent = h == null ? "—" : h.toFixed(1);
+          if (h != null) $v("#dktop").setAttribute("transform", `translate(0,${Y(h).toFixed(1)})`);
+        }
         $v("#dkst").textContent = dk.fault ? "واقف على عطل" : moving || (dk.mode && !/idle|fault/.test(dk.mode)) ? "بيتحرك…" : h == null ? "مش باعت حالته" : "واقف";
         $v("#dkst").className = dk.fault ? "warn" : "ok";
         $v("#dkpre").innerHTML = PRE.filter(([k]) => typeof tg[k] === "number").map(([k, l]) => `<g class="dkmark" data-p="${k}">
@@ -906,7 +938,7 @@
       svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
       async function poll() {
         while (moving && v.isConnected) {
-          try { const b = await nasDevices({ op: "desk_peek" }); if (b.desk) { dk = b.desk; upd(); } } catch (e) {}
+          try { const b = await nasDevices({ op: "desk_peek" }); if (b.desk) { dk = b.desk; simReal(dk.h != null ? +dk.h : null); upd(); } } catch (e) {}
           await new Promise((r) => setTimeout(r, 800));
         }
       }
@@ -914,11 +946,12 @@
         if (moving) return;
         const want = args[0] === "go" ? (isNaN(+args[1]) ? (dk.targets || {})[args[1]] : +args[1]) : null;
         moving = true; pick = null; upd(); native.vibrate(20);
+        if (typeof want === "number" && dk.h != null) simStart(+dk.h, Math.max(68, Math.min(133, want)));
         if (typeof want === "number") { const g = $v("#dkghost"); g.style.opacity = .7; g.setAttribute("transform", `translate(0,${Y(want).toFixed(1)})`); $v("#dkgt").textContent = "رايح لـ " + want + " سم"; }
         poll();
         nasDevices({ op: "act", what: "desk", args, state: true }).then((b) => {
-          moving = false; if (b.state) { d = b.state; keep(d); if (d.desk) dk = d.desk; } if (v.isConnected) { ghost(); upd(); } toast(b.result || "✓"); redraw();
-        }).catch((e) => { moving = false; if (v.isConnected) { ghost(); upd(); } toast("مقدرتش أوصل للـ NAS: " + e.message); });
+          moving = false; simEnd(); if (b.state) { d = b.state; keep(d); if (d.desk) dk = d.desk; } if (v.isConnected) { ghost(); upd(); } toast(b.result || "✓"); redraw();
+        }).catch((e) => { moving = false; simEnd(); if (v.isConnected) { ghost(); upd(); } toast("مقدرتش أوصل للـ NAS: " + e.message); });
       }
       upd();
       if (!d.desk) nasDevices({ op: "desk_peek" }).then((b) => { if (b.desk) { dk = b.desk; upd(); } }).catch(() => {});
