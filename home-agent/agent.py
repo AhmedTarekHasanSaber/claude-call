@@ -1265,11 +1265,23 @@ def devices_state():
         "tags": [{"name": t, "say_as": (c.get("say_as") or {}).get(t, ""), "off": off.get(t) or [],
                   "last": seen.get(t, ["", ""])[0], "last_cat": seen.get(t, ["", ""])[1]} for t in c.get("tags") or []],
         "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
-        "tv": tv("status", t=15).strip()[-40:] or "?",
+        "tv": _tv_status_quick(),
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
     }
+
+_tvst = {"v": "?", "t": 0.0, "busy": False}
+
+def _tv_status_quick():
+    """The TV's state for «الأجهزة» without making the page wait: adb can take seconds to answer. A fresh check
+    runs in the background; the page gets it if it comes within 3 s, else the last known one (at most a few minutes old)."""
+    def check():
+        try: _tvst.update(v=tv("status", t=15).strip()[-40:] or "?", t=time.time())
+        finally: _tvst["busy"] = False
+    if not _tvst["busy"]:
+        _tvst["busy"] = True; th = threading.Thread(target=check, daemon=True); th.start(); th.join(3)
+    return _tvst["v"]
 
 def devices(msg):
     rid = msg["id"]; res = ""

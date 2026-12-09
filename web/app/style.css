@@ -343,3 +343,4 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .devsheet .dtile.on small{opacity:.95}
 .devsheet .dtile.busy .ic{animation:dtpulse 1s ease-in-out infinite}
 @keyframes dtpulse{50%{opacity:.45;transform:scale(.94)}}
+.devsheet .dstale{font-size:12px;font-weight:500;opacity:.6;margin-inline-start:6px}

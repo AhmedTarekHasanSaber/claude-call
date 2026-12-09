@@ -596,7 +596,10 @@
   };
   function devicesSheet() {
     const sheet = document.createElement("div");
-    let d = null, err = "", busy = "", pend = "";
+    // the last state shows at once (kept on the phone); the NAS's fresh answer replaces it a moment later
+    let d = null, err = "", busy = "", pend = "", stale = false;
+    try { d = JSON.parse(localStorage.getItem("devState") || "null"); stale = !!d; } catch (e) { d = null; }
+    const keep = (st) => { try { localStorage.setItem("devState", JSON.stringify(st)); } catch (e) {} };
     const sw = (attrs, on) => `<button class="dsw ${on ? "on" : ""}" ${attrs}></button>`;
     const tvOn = () => /^\s*on\b/.test(d.tv || "");
     const tile = (id, label, on, glyph, c1, c2, sub) => `<button class="dtile ${on ? "on" : ""} ${pend === id ? "busy" : ""}" data-tile="${id}" aria-pressed="${on}">
@@ -613,7 +616,7 @@
           </div>`).join("") : "";
       const prev = sheet.querySelector(".devsheet"), top = prev ? prev.scrollTop : 0;   // a tap redraws: stay where he was
       sheet.innerHTML = `<div class="sheet-bg show" id="dvbg"></div><div class="sheet show alwsheet devsheet"><div>
-        <h3>الأجهزة</h3>
+        <h3>الأجهزة${stale ? ` <small class="dstale">بيتحدّث…</small>` : ""}</h3>
         ${!d ? `<div class="empty">${err ? esc(err) : "بجيب الإعدادات من الـ NAS…"}</div>` : `
         <div class="dtiles">
           ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
@@ -643,6 +646,7 @@
         const t = b.dataset.tile; if (pend) return; native.vibrate(15);
         if (t === "spk") { d.speaker = !d.speaker; draw(); save({ speaker: d.speaker }, d.speaker ? "✓ ياسمينا هتقول التاجات" : "✓ ياسمينا ساكتة"); return; }
         if (t === "cams") { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); return; }
+        if (stale) { toast("لحظة، بجيب حالته دلوقتي"); return; }   // don't flip what may have changed since last time
         const on = t === "tv" ? tvOn() : !!d.live;
         const what = t === "tv" ? (on ? "tv_off" : "tv_on") : (on ? "live_off" : "live_on");
         if (t === "tv") d.tv = on ? "asleep" : "on"; else d.live = !on;   // shows the new state at once; the NAS's answer corrects it
@@ -672,13 +676,13 @@
     const N = window.Native;
     const run = async (cmd, okMsg, wait) => {
       if (wait) { busy = wait; draw(); toast(wait); }
-      try { const b = await nasDevices(cmd); if (b.state) d = b.state; busy = ""; pend = ""; if (sheet.isConnected) draw(); toast(okMsg || b.result || "✓"); }
+      try { const b = await nasDevices(cmd); if (b.state) { d = b.state; keep(d); stale = false; } busy = ""; pend = ""; if (sheet.isConnected) draw(); toast(okMsg || b.result || "✓"); }
       catch (e) { busy = ""; pend = ""; if (sheet.isConnected) draw(); toast("مقدرتش أوصل للـ NAS: " + e.message); }
     };
     const close = () => sheet.remove();
     document.body.appendChild(sheet); draw();
-    nasDevices({ op: "get" }).then((b) => { d = b.state; if (sheet.isConnected) draw(); })
-      .catch((e) => { err = "مقدرتش أجيب الإعدادات: " + e.message; if (sheet.isConnected) draw(); });
+    nasDevices({ op: "get" }).then((b) => { if (b.state) { d = b.state; keep(d); } stale = false; if (sheet.isConnected) draw(); })
+      .catch((e) => { stale = false; if (d) toast("مقدرتش أحدّث من الـ NAS: " + e.message); else err = "مقدرتش أجيب الإعدادات: " + e.message; if (sheet.isConnected) draw(); });
   }
 
   let recFilter = "all", recShown = [];
