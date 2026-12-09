@@ -937,7 +937,9 @@
     function deskView() {
       const HMIN = 60, HMAX = 140, Y = (cm) => 300 - (cm - HMIN) / (HMAX - HMIN) * 240, CM = (y) => HMIN + (300 - y) / 240 * (HMAX - HMIN);
       const PRE = [["ARRIVING", "الوصول"], ["WORKING", "الشغل"], ["AWAY", "المشي"]];
-      let dk = d.desk || {}, pick = null, moving = false, sim = null;
+      // the NAS may not have the desk's state this moment (the portal is slow or down): the last one known keeps the buttons
+      if (d.desk && d.desk.targets) localStorage.setItem("deskLast", JSON.stringify(d.desk));
+      let dk = d.desk || (() => { try { return Object.assign(JSON.parse(localStorage.getItem("deskLast") || "{}"), { old: true }); } catch (e) { return {}; } })(), pick = null, moving = false, sim = null;
       // the move, drawn as close to the real desk as possible. The NAS watches every move (a reading a second, each with the
       // time the desk read it) and keeps what the desk really does: its speed up and down and the seconds from the command
       // to the first move (dk.motion, the middle of its last 12 moves). The drawing starts when the NAS says the desk got
@@ -1028,8 +1030,8 @@
           $v("#dkh").textContent = h == null ? "—" : h.toFixed(1);
           if (h != null) $v("#dktop").setAttribute("transform", `translate(0,${Y(h).toFixed(1)})`);
         }
-        $v("#dkst").textContent = dk.fault ? "واقف على عطل" : moving || (dk.mode && !/idle|fault/.test(dk.mode)) ? "بيتحرك…" : h == null ? "مش باعت حالته" : "واقف";
-        $v("#dkst").className = dk.fault ? "warn" : "ok";
+        $v("#dkst").textContent = dk.old ? (d.desk_err ? "مش بيرد: " + d.desk_err.slice(0, 60) : "بجيب حالته…") : dk.fault ? "واقف على عطل" : moving || (dk.mode && !/idle|fault/.test(dk.mode)) ? "بيتحرك…" : h == null ? "مش باعت حالته" : "واقف";
+        $v("#dkst").className = dk.fault || dk.old ? "warn" : "ok";
         $v("#dkpre").innerHTML = PRE.filter(([k]) => typeof tg[k] === "number").map(([k, l]) => `<g>
           <line x1="10" x2="350" y1="${Y(tg[k])}" y2="${Y(tg[k])}" stroke="#ffb547" stroke-dasharray="4 5" opacity=".45"/>
           <text x="350" y="${Y(tg[k]) - 5}" text-anchor="end" fill="#ffcf8a" opacity=".8" font-size="11">${l} ${tg[k]}</text></g>`).join("");
@@ -1082,7 +1084,8 @@
         }).catch((e) => { moving = false; simEnd(); if (v.isConnected) { ghost(); upd(); } toast("مقدرتش أوصل للـ NAS: " + e.message); });
       }
       upd();
-      if (!d.desk) nasDevices({ op: "desk_peek" }).then((b) => { if (b.desk) { dk = b.desk; upd(); } }).catch(() => {});
+      if (!d.desk) nasDevices({ op: "desk_peek" }).then((b) => { if (b.desk) { dk = b.desk; localStorage.setItem("deskLast", JSON.stringify(b.desk)); upd(); } })
+        .catch((e) => { d.desk_err = e.message; if (v.isConnected) upd(); });
     }
     const N = window.Native;
     const run = async (cmd, okMsg, wait) => {

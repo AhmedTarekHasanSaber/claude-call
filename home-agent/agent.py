@@ -585,10 +585,21 @@ def _play_one(name, bpkg):
             return not other(now)   # ended (VLC goes back by itself), or someone opened another app
         if tv("playing") == player: last_play["played"] = True; quiet = 0
         else: quiet += 1
-        if quiet >= (2 if last_play["played"] else 4): break   # (a slow start gets a few more seconds)
+        if quiet >= (2 if last_play["played"] else 9): break   # a TV just woken takes ~20 s to start VLC playing (it was judged «not played» at 12 s and a 2nd copy went over it)
     if not last_play["played"]: last_play["why"] = last_play["why"] or "the player came up but nothing played"
     cam_log(f"clip {name}: " + ("played" if last_play["played"] else "NOT played: " + last_play["why"]))
     return True
+
+def _h264_done(add=None):
+    """Clips already replaced by an H.264 copy (not converted twice)."""
+    fp = "/data/clips_h264.json"
+    try: done = json.load(open(fp))
+    except (OSError, ValueError): done = []
+    if add and add not in done:
+        done = (done + [add])[-500:]
+        try: json.dump(done, open(fp, "w"))
+        except OSError: pass
+    return done
 
 def _h264(name):
     """A copy the TV surely plays (H.264 + AAC, faststart), or None."""
@@ -1052,7 +1063,8 @@ def _clip_round(replay=None):
         for names, count in plan:
             for one in names:
                 ok = _play_one(one, bpkg)
-                if ok and not last_play["played"]:   # checked: it didn't play. Once more as a plain H.264 copy
+                if ok and not last_play["played"] and one in _h264_done(): cam_log(f"{one}: not seen playing, already an H.264 copy: not converted again")
+                elif ok and not last_play["played"]:   # checked: it didn't play. Once more as a plain H.264 copy
                     fixed = _h264(one)
                     if fixed:
                         ok = _play_one(fixed, bpkg)
@@ -1060,6 +1072,7 @@ def _clip_round(replay=None):
                             try:
                                 o = os.path.join(CLIPS, one); mt0 = os.path.getmtime(o)
                                 os.replace(os.path.join(CLIPS, fixed), o); os.utime(o, (mt0, mt0)); cam_log(f"{one} replaced by its H.264 copy")
+                                _h264_done(one)
                             except OSError: pass
                     if not last_play["played"]:
                         info = _probe(os.path.join(CLIPS, one))
@@ -1085,6 +1098,7 @@ def _clip_round(replay=None):
     now = tv("focus").split("/")[0]
     if was_on and now and now != bpkg and "launcher" not in now.lower() and not now.startswith("org.videolan"): return
     if not was_on and _watching(): cam_log("someone started watching: TV stays on"); return
+    if not was_on and replay_q: cam_log("TV stays on: more events he picked are waiting"); return
     if not was_on: cam_log(f"TV off after {shown} face clip(s): " + tv("off")); return
     if now == bpkg:
         if playing: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log("after the face clips: film resumed"); _film_check(playing, at0)
@@ -1543,7 +1557,7 @@ def devices_state():
         "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
         "tv": _tv_status_quick(),
         "hosts": _hosts_online(),
-        "yasmina": yas_state(), "desk": _desk_quick(), "power": _power_info(),
+        "yasmina": yas_state(), "desk": _desk_quick(), "desk_err": _deskst.get("err", ""), "power": _power_info(),
         "clips_url": _clips_url(), "last_clip": _last_clip(), "clips": _clips_list(),
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
@@ -1591,7 +1605,7 @@ def _clips_list(n=40):
         _clipsl.update(key=key, v=out); return out
     except (OSError, ValueError): return []
 
-_deskst = {"v": None, "t": 0.0, "busy": False}
+_deskst = {"v": None, "t": 0.0, "busy": False, "err": ""}
 
 def _desk_quick():
     """The office desk for «الأجهزة»: a fresh look in the background (the portal takes a few seconds), the last one meanwhile."""
@@ -1599,8 +1613,12 @@ def _desk_quick():
     def check():
         try:
             r = subprocess.run(["python3", "/app/desk.py", "json"], capture_output=True, text=True, timeout=30)
-            if r.returncode == 0: _deskst.update(v=json.loads(r.stdout.strip().splitlines()[-1]), t=time.time())
-        except Exception as e: print("desk state:", e, flush=True)
+            if r.returncode == 0: _deskst.update(v=json.loads(r.stdout.strip().splitlines()[-1]), t=time.time(), err="")
+            else: raise RuntimeError(((r.stderr or "") + (r.stdout or "")).strip()[-200:] or f"exit {r.returncode}")
+        except Exception as e:   # the app shows why (it showed an empty desk with no buttons, 2026-12-09)
+            err = str(e)[:200]
+            if err != _deskst.get("err"): diag("desk state failed: " + err)
+            _deskst.update(err=err, t=time.time() - 10)   # try again in 10 s
         finally: _deskst["busy"] = False
     if not _deskst["busy"] and time.time() - _deskst["t"] > 20:
         _deskst["busy"] = True; th = threading.Thread(target=check, daemon=True); th.start(); th.join(4)

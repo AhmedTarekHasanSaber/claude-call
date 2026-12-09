@@ -87,23 +87,22 @@ def motion():
     return {"up": _med(m.get("up", [])), "down": _med(m.get("down", [])), "delay": _med(m.get("delay", [])), "n": len(m.get("moves", []))}
 
 def learn(t_post, h0, samples):
-    """samples: [(time the desk read it, height)] while it moved. Keeps the last 12 of each, so a change shows soon."""
-    moved = [(t, h) for t, h in samples if abs(h - h0) > 0.3]
-    if len(moved) < 2: return None
-    # the move itself: up to the last reading that still changed (after it the desk stood at the end)
-    end = len(moved) - 1
-    while end > 0 and abs(moved[end][1] - moved[end - 1][1]) < 0.05: end -= 1
-    (t1, h1), (t2, h2) = moved[0], moved[end]
-    if t2 - t1 < 1.5 or abs(h2 - h1) < 2: return None
-    sp = abs(h2 - h1) / (t2 - t1)
+    """samples: [(time the desk sent it, height, mode)] from the command until it stopped. The desk sends its height only
+    before and after a move (seen 2026-12-09: «moving» with the old height all the way), so the move is timed by its mode:
+    from the first «moving» (or a new height) to the first «idle» after it. Keeps the last 12 of each."""
+    t1 = next((t for t, h, md in samples if (md and md not in ("idle", "fault")) or abs(h - h0) > 0.3), None)
+    if t1 is None: return None
+    t2, h2 = next(((t, h) for t, h, md in samples if t > t1 and md == "idle"), (None, None))
+    if t2 is None or abs(h2 - h0) < 2 or t2 - t1 < 1: return None
+    sp = abs(h2 - h0) / (t2 - t1)
     if not 0.5 < sp < 10: return None
-    delay = t1 - abs(h1 - h0) / sp - t_post   # when it started, back from the first reading that moved
+    delay = t1 - t_post
     try: m = json.load(open(MOTION))
     except (OSError, ValueError): m = {}
     d = "up" if h2 > h0 else "down"
     m[d] = (m.get(d, []) + [round(sp, 3)])[-12:]
     if 0 <= delay < 40: m["delay"] = (m.get("delay", []) + [round(delay, 2)])[-12:]
-    m["moves"] = (m.get("moves", []) + [{"at": int(t_post), "from": h0, "to": h2, "speed": round(sp, 3), "delay": round(delay, 2), "n": len(samples)}])[-30:]
+    m["moves"] = (m.get("moves", []) + [{"at": int(t_post), "from": h0, "to": h2, "speed": round(sp, 3), "delay": round(delay, 2), "secs": round(t2 - t1, 1), "n": len(samples)}])[-30:]
     try:
         with open(MOTION + ".tmp", "w") as f: json.dump(m, f)
         os.replace(MOTION + ".tmp", MOTION)
@@ -161,11 +160,12 @@ def main(a):
                 time.sleep(1)
                 last = state(base, tok).get("state") or last
                 at = (last.get("receivedAt") or last.get("ts") or 0) / 1000
-                if at and last.get("h") is not None: seen[at] = float(last["h"])
+                if at and last.get("h") is not None: seen[at] = (float(last["h"]), last.get("mode") or "")
                 if last.get("mode") == "fault" or last.get("fault"): break
                 if last.get("mode") == "idle" and (last.get("sr") in (0, None)) and time.time() - t_post > 8: break
             if isinstance(h0, (int, float)):
-                got = learn(t_post, float(h0), sorted(seen.items()))
+                got = learn(t_post, float(h0), [(t, h, md) for t, (h, md) in sorted(seen.items())])
+                if not got: print("@learned nothing: " + json.dumps([(round(t - t_post, 1), h, md) for t, (h, md) in sorted(seen.items())][:40]), flush=True)
                 if got: print(f"@learned speed {got[0]:.2f} cm/s, starts after {got[1]:.1f} s", flush=True)
             h = last.get("h")
             print(f"المكتب وقف على {h} سم بعطل: {last.get('faultReason') or last.get('fault')}." if last.get("mode") == "fault" or last.get("fault")
