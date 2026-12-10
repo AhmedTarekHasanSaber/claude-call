@@ -1068,10 +1068,27 @@
         if (h != null && Math.abs(c - h) < 0.5) { pick = null; ghost(); upd(); return; }
         native.vibrate(25); pick = null; ghost(); go(["go", c.toFixed(1)]); };
       svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+      // the move is over when the desk itself says so (it moved, or it was told to and time passed, and now it is idle or
+      // faulted): don't wait for the NAS's answer to the command (it was seen keeping «بيتحرك» long after the desk stopped)
+      let mv0 = null;
+      const doneByDesk = () => {
+        if (!moving) return;
+        moving = false; simEnd(); ghost(); upd(); redraw();
+      };
       async function poll() {
+        mv0 = { t: performance.now(), h: dk.h != null ? +dk.h : null, went: false };
         while (moving && v.isConnected) {
           const t1 = performance.now();
-          try { const b = await nasDevices({ op: "desk_peek" }); if (b.desk) { dk = b.desk; simReal(dk.h != null ? +dk.h : null, (t1 + performance.now()) / 2); upd(); } } catch (e) {}
+          try {
+            const b = await nasDevices({ op: "desk_peek" });
+            if (b.desk && moving) {
+              dk = b.desk; const h = dk.h != null ? +dk.h : null;
+              if (/moving|up|down/i.test(dk.mode || "") || (h != null && mv0.h != null && Math.abs(h - mv0.h) > 0.3)) mv0.went = true;
+              simReal(h, (t1 + performance.now()) / 2);
+              if (/idle|fault/i.test(dk.mode || "") && (mv0.went || performance.now() - mv0.t > 12000)) { doneByDesk(); break; }
+              upd();
+            }
+          } catch (e) {}
           await new Promise((r) => setTimeout(r, 500));
         }
       }
