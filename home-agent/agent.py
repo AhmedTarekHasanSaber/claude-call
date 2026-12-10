@@ -1296,6 +1296,23 @@ def ollama_probe_once():
         if p.returncode != 255: open(flag, "w").write("done")
     except Exception as e: print("ollama probe:", e, flush=True)
 
+def ollama_who_once():
+    """Once: ollama gets /api/chat about every 50 s from 172.19.0.1 (its docker gateway: the host or a container on that
+    network), and a python3 of the NAS user runs at nice 19 near 90% CPU. Who are they."""
+    flag = "/data/ollama_who_1210"
+    if os.path.exists(flag): return
+    time.sleep(110)
+    cmd = ("echo '== py'; for p in $(pgrep -f python3); do echo \"$p $(ps -o user=,ni=,pcpu=,etime= -p $p) $(tr '\\0' ' ' < /proc/$p/cmdline | cut -c1-200) cwd=$(readlink /proc/$p/cwd)\"; done; "
+           "echo '== conns'; (ss -tnp 2>/dev/null || netstat -tnp 2>/dev/null) | grep 11434 | head -20; "
+           "echo '== net'; for n in $(docker network ls -q); do docker network inspect -f '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}} {{range .Containers}}{{.Name}},{{end}}' $n; done; "
+           "echo '== mentions'; for c in $(docker ps --format '{{.Names}}'); do n=$(docker logs --since 30m $c 2>&1 | grep -c -i -E 'ollama|11434|/api/chat'); [ \"$n\" -gt 0 ] && echo \"$c $n\"; done; "
+           "echo '== cron'; crontab -l 2>/dev/null | grep -v '^#' | head")
+    try:
+        p = subprocess.run(["ssh", "nas", cmd], capture_output=True, text=True, timeout=180)
+        ntfy.publish("diag", {"probe": "ollama-who", "out": (p.stdout + p.stderr)[-6000:]})
+        if p.returncode != 255: open(flag, "w").write("done")
+    except Exception as e: print("ollama who:", e, flush=True)
+
 def localai_stop_once():
     """Once (Dec 10, the owner said: «أوقفه، وأشيل إنه يقوم لوحده»): local-ai kept downloading (2.8 GB in 2 hours on a paid
     quota). Stop it first (and no restart on its own; docker update --restart unless-stopped + docker start bring it back),
@@ -2273,6 +2290,7 @@ if __name__ == "__main__":
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=localai_stop_once, daemon=True).start()
     threading.Thread(target=ollama_probe_once, daemon=True).start()
+    threading.Thread(target=ollama_who_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=health_sweep, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
