@@ -37,4 +37,11 @@ echo "=== SSH public key (add it to router / NAS / Mac / Dynabook) ==="
 cat /data/ssh/id_ed25519.pub
 echo "================================================================"
 ( while true; do sleep 300; cp /app/workspace/notes.md /data/notes.md 2>/dev/null; cp /root/.ssh/known_hosts /data/known_hosts 2>/dev/null; done ) &
+# Claude Code: the image build reuses its cached npm layer, so it stayed on the version of the first build
+# (the owner noticed, 2026-12-10). Bring it to the latest at every start and once a day, in the background.
+( while true; do
+    npm install -g @anthropic-ai/claude-code@latest > /tmp/cc-update.log 2>&1
+    echo "$(date '+%F %T') $(claude --version 2>&1 | head -1)" > /data/cc_version
+    sleep 86400
+  done ) &
 exec python3 -u /app/agent.py

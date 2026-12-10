@@ -1217,6 +1217,15 @@ def _ta_today():
     hours = c.execute("select strftime('%H', timestamp, 'unixepoch'), round(sum(tx+rx)/1e6) from traffic group by 1 order by 1").fetchall()
     return {"dev_MB": dev, "apps_MB": apps, "hours_MB": hours}
 
+def cc_version_note():
+    """Says on -diag which Claude Code version the NAS has after the start-up update (entrypoint.sh)."""
+    for _ in range(30):
+        time.sleep(20)
+        try: v = open("/data/cc_version").read().strip()
+        except OSError: continue
+        if time.time() - os.path.getmtime("/data/cc_version") < 900:
+            diag("Claude Code on the NAS: " + v + ("" if "Claude Code" in v else " | " + open("/tmp/cc-update.log").read()[-200:])); return
+
 def router_steps():
     """Runs each ROUTER_STEPS round once (/data/router_steps.json keeps the names done), the output to -diag."""
     time.sleep(45)
@@ -2029,6 +2038,7 @@ if __name__ == "__main__":
     threading.Thread(target=mcp_server.serve, daemon=True).start()
     threading.Thread(target=watch_faces, daemon=True).start()
     threading.Thread(target=router_steps, daemon=True).start()
+    threading.Thread(target=cc_version_note, daemon=True).start()
     threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
