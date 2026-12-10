@@ -1865,7 +1865,7 @@
         fetch(`${st.server}/${st.channel}-log`, { method: "POST", body: JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
           seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && Date.now() - g.ts < 10 * 60000 ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
-          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed } : null, lines: lines.slice(-60) }) }).catch(() => {});
+          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed } : null, lines: lines.slice(-60) }) }).catch(() => {});
       } catch (e) {}
     }
     function finish(remove, after) {
@@ -1929,10 +1929,17 @@
       // the first words take a few more seconds)
       if (key && await startLive(key, false)) {
         clearTimeout(rbCap); rbCap = setTimeout(stopRingback, 25000);
-        // he answered and hears nothing (seen: calls with words on the screen but no sound): ask again, then talk with the phone's voice
-        const l = live;
-        setTimeout(() => { if (l === live && l && state !== "ended" && !l.audioIn) l.say("(هو رد ومش سامع صوتك. قول أول جملة تاني دلوقتي.)"); }, 7000);
-        setTimeout(() => { if (l === live && l && state !== "ended" && !l.audioIn) { logGeminiError({ where: "no sound", reason: "no audio from Gemini 15 s after answer" }); live = null; l.stop(); fallbackAsk(false); } }, 15000);
+        // he answered and hears nothing (seen: calls with no sound): at 7 s open a fresh Gemini session
+        // (a fresh one has always talked); only if that one is silent too, talk with the phone's voice
+        const watch = (l, fresh) => setTimeout(async () => {
+          if (l !== live || !l || state === "ended" || l.audioIn) return;
+          const why = { where: "no sound", reason: (fresh ? "fresh session also silent" : "first session silent") + " " + JSON.stringify(l.diag ? l.diag() : {}) };
+          logGeminiError(why); noSound.push(why.reason);
+          live = null; l.stop();
+          if (!fresh && await startLive(key, false)) { if (live && state !== "ended") watch(live, true); return; }
+          if (state !== "ended") fallbackAsk(false);
+        }, fresh ? 9000 : 7000);
+        watch(live, false);
         return;
       }
       stopRingback();
@@ -1972,6 +1979,7 @@
     }
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
     let pre = null, aiSinceUser = "", echoMute = false, echoH;
+    const noSound = [];
     const sentCmds = [];
     let greeted = false, turnText = "", ownerSaid = "", heard = false, idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
     let deskMode = false;   // a desk call: it stays open until he says he's done (he may want it a bit higher, then lower…)

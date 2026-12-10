@@ -59,10 +59,12 @@
       this.o.onReady && this.o.onReady(this.model);
       this.beganAt = performance.now();
       try { if (this.outCtx.state !== "running") await this.outCtx.resume(); } catch (e) {}   // answered from the notification: no tap in the page, the speaker may start paused
-      if (this.primed) { const h = this.held || []; this.held = null; h.forEach((m) => this._handle(m)); return true; }
+      if (this.primed) { const h = this.held || []; this.held = null; this.heldN = h.length; h.forEach((m) => this._handle(m)); return true; }
       this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
       return true;
     }
+    /** what came back, for a call that stayed silent */
+    diag() { return { model: this.model, primed: !!this.primed, held: this.heldN || 0, msgs: this.msgs || 0, last: this.lastKeys || "", ws: this.ws ? this.ws.readyState : -1, ctx: this.outCtx ? this.outCtx.state : "" }; }
     async start() { return (await this.connect()) && (await this.begin()); }
     /** ms of model audio still queued to play. */
     get remainingMs() { return this.outCtx ? Math.max(0, (this.nextTime - this.outCtx.currentTime) * 1000) : 0; }
@@ -143,6 +145,7 @@
     }
 
     _handle(m) {
+      this.msgs = (this.msgs || 0) + 1; this.lastKeys = Object.keys(m.serverContent || m).join(",");
       if (this.held) { this.held.push(m); return; }   // primed hello: keep it until he answers
       if (m.goAway) this.o.onGoAway && this.o.onGoAway(m.goAway);
       const sc = m.serverContent;
