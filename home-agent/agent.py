@@ -1212,6 +1212,17 @@ ROUTER_STEPS = [
         ("bootlog", "f=/jffs/scripts/init-start; grep -q bootlog $f || printf '%s\\n' '# bootlog: why it started (saved time vs now: a gap = power off; the last syslog lines before)' "
                     "'mkdir -p /jffs/bootlog; echo \"boot $(date -u) saved=$(cat /jffs/savedtime 2>/dev/null)\" >> /jffs/bootlog/boots.txt; tail -40 /jffs/syslog.log > /jffs/bootlog/last-$(date +%m%d%H%M).log 2>/dev/null; ls -t /jffs/bootlog/last-* | tail -n +15 | xargs rm -f 2>/dev/null' >> $f; cat $f"),
     ]),
+    # Dec 10 evening, he asked «اعمله انت»: the VPN on UDP 1194 (faster than TCP 443) and +f2 back on the username; the CA and key are the same,
+    # checked against Proton's UDP file). If it isn't connected within a minute, back to TCP 443 as it was.
+    ("r7-udp", [
+        ("udp", "u=$(nvram get vpn_client1_username); case \"$u\" in *+f2) ;; ?*) nvram set vpn_client1_username=\"$u+f2\";; esac; "   # NetShield ads/malware filter, as he had it
+                "nvram set vpn_client1_proto=udp; nvram set vpn_client1_port=1194; nvram commit; service restart_vpnclient1; "
+                "i=0; while [ $i -lt 14 ]; do sleep 5; [ \"$(nvram get vpn_client1_state)\" = 2 ] && break; i=$((i+1)); done; "
+                "s=$(nvram get vpn_client1_state); echo \"udp state=$s errno=$(nvram get vpn_client1_errno)\"; "
+                "if [ \"$s\" != 2 ]; then nvram set vpn_client1_proto=tcp-client; nvram set vpn_client1_port=443; nvram commit; "
+                "service restart_vpnclient1; sleep 45; echo \"back to tcp 443: state=$(nvram get vpn_client1_state)\"; fi; "
+                "grep ovpn-client1 /tmp/syslog.log | tail -6"),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
 
@@ -1342,7 +1353,7 @@ def router_steps():
         for label, cmd in cmds:
             if label.startswith("wait"): time.sleep(int(cmd)); continue
             try:
-                p = subprocess.run(["ssh", "router", cmd], capture_output=True, timeout=90)
+                p = subprocess.run(["ssh", "router", cmd], capture_output=True, timeout=200)
                 out[label] = (p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace"))[-3500:]
             except Exception as e: out[label] = "FAIL " + str(e)[:200]
         for label, argv in ROUTER_EXTRA.get(name, []):
