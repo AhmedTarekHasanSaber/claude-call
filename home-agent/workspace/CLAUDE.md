@@ -26,6 +26,7 @@
 - الأجهزة المتوصلة: `ssh router 'cat /var/lib/misc/dnsmasq.leases'` و `ssh router 'arp -a'`.
 - أعلى جهاز سحب نت النهارده: Traffic Analyzer **مفعّل** على الراوتر. الداتا في قاعدة sqlite تحت
   `ssh router 'ls /jffs/.sys/TrafficAnalyzer/'`. اقراها بـ `sqlite3 -readonly`، واربط الـ MAC بالاسم من `dnsmasq.leases`.
+- الراوتر (RT-AC68U، Merlin) مالوش بطارية ساعة: بعد قطع الكهربا بيقوم على ١ يناير ٢٠٢٤ لحد ما الـ NTP يرد، وده كان بيمسح تاريخ الاستهلاك. الحل: `/jffs/scripts/savedtime.sh` بيحفظ الوقت كل ربع ساعة في `/jffs/savedtime` (من `services-start` بـ cru)، و`init-start` بيرجّعه أول ما الراوتر يقوم. ماتشيلهمش.
 - معلومات الـ WAN: `ssh router 'nvram get wan0_ipaddr; nvram get wan0_gateway'`.
 
 ## الـ NAS

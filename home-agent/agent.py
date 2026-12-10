@@ -1178,6 +1178,25 @@ ROUTER_STEPS = [
         ("names", "cat /var/lib/misc/dnsmasq.leases; nvram get custom_clientlist | tr '<' '\\n' | head -40"),
         ("wan", "cat /proc/uptime; grep -E 'eth|ppp|wan|vlan' /proc/net/dev"),
     ]),
+    # The cause: the router has no clock battery. After a power cut it starts at Jan 1 2024 until NTP answers
+    # (syslog: «ntp sync fail» for minutes, then «time disparity of 1547416 minutes»), and Traffic Analyzer
+    # and the monthly counter throw away history that looks like it is from the future. Fix: save the time
+    # every 15 min to /jffs (only once NTP is synced) and set it back first thing at boot (Merlin init-start).
+    ("r4-clock", [
+        ("before", "ls -la /jffs/scripts/ 2>&1; for f in /jffs/scripts/init-start /jffs/scripts/services-start; do echo \"== $f\"; cat $f 2>&1; done"),
+        ("init", "f=/jffs/scripts/init-start; mkdir -p /jffs/scripts; [ -f $f ] || printf '#!/bin/sh\\n' > $f; "
+                 "grep -q savedtime $f || printf '%s\\n' '# savedtime: no clock battery, start from the last saved time, not 2024 (keeps the usage history)' "
+                 "'[ -s /jffs/savedtime ] && date -u -s \"$(cat /jffs/savedtime)\"' >> $f; chmod +x $f; cat $f"),
+        ("save", "printf '%s\\n' '#!/bin/sh' '# savedtime: the time, saved for the next boot (only once NTP has synced)' "
+                 "'[ \"$(nvram get ntp_ready)\" = 1 ] && date -u \"+%Y-%m-%d %H:%M:%S\" > /jffs/savedtime' > /jffs/scripts/savedtime.sh; "
+                 "chmod +x /jffs/scripts/savedtime.sh; cat /jffs/scripts/savedtime.sh"),
+        ("svc", "f=/jffs/scripts/services-start; [ -f $f ] || printf '#!/bin/sh\\n' > $f; "
+                "grep -q savedtime $f || echo 'cru a savedtime \"*/15 * * * * /jffs/scripts/savedtime.sh\"' >> $f; chmod +x $f; cat $f; "
+                "cru a savedtime '*/15 * * * * /jffs/scripts/savedtime.sh'; cru l"),
+        ("now", "/jffs/scripts/savedtime.sh; cat /jffs/savedtime; date -u"),
+        ("ntp", "nvram set ntp_server1=time.google.com; nvram commit; service restart_ntpd; sleep 5; nvram get ntp_server0; nvram get ntp_server1; nvram get ntp_ready; date -u"),
+        ("test", "d=$(cat /jffs/savedtime); echo saved=$d; date -u -d \"$d\" +%s 2>&1 || echo 'date -d not supported'"),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
 
