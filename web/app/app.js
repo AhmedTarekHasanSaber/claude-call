@@ -1184,7 +1184,7 @@
       a = a || this.get();
       const st = this.active(a), alerts = (a.allow || []).includes("alert") ? " · الأعطال بس بترن" : "";
       if (st === "on") return (a.until ? "شغال لحد " + new Date(a.until).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "شغال لحد ما تقفله") + alerts;
-      if (st === "quiet") return `مواعيد النوم شغالة (من ${a.quiet.from} لـ ${a.quiet.to})` + alerts;
+      if (st === "quiet") return `شغال لوحده لحد ${a.quiet.to} (مواعيد النوم)` + alerts;   // short: the long form was cut on the tile
       return a.quiet && a.quiet.on ? `مقفول · بيشتغل لوحده من ${a.quiet.from} لـ ${a.quiet.to}` : "مقفول · كل المكالمات بترن";
     }
   };
@@ -1194,7 +1194,7 @@
     return `<div class="card air ${st ? "on" : ""}">
       <div class="row" id="airrow"><div class="ic pro" style="--c1:${st ? "#ff9f0a" : "#636366"};--c2:color-mix(in srgb,${st ? "#ff9f0a" : "#636366"} 62%,#000)">${I.plane}</div>
         <div class="ri"><b>وضع الطيران</b><small id="airl">${esc(Air.label())}</small></div>
-        <button class="sw ${Air.get().on && st === "on" ? "on" : ""}" id="airsw"></button></div>
+        <button class="sw ${st ? "on" : ""}" id="airsw"></button></div>
       ${hasNative("isAirplane") ? "" : `<div class="row"><div class="ri"><small class="warn">محتاج الإصدار 9 من التطبيق عشان يشتغل</small></div></div>`}
     </div>`;
   }
@@ -1497,6 +1497,8 @@
     on("airrow", "onclick", (e) => {
       if (e.target.closest("#airsw")) {   // quick toggle
         const a = Air.get(), was = Air.active(a) === "on";
+        // in his sleep hours the switch is on by the schedule: the schedule's own settings are where it changes
+        if (!was && Air.active(a) === "quiet") { toast("شغال بمواعيد النوم لحد " + a.quiet.to + "، تقفله من هنا"); airSheet(); return; }
         Air.set(Object.assign(a, { on: !was, until: 0 })); native.vibrate(20);
         toast(was ? "المكالمات رجعت ✓" : "✈️ وضع الطيران شغال"); renderHome(); return;
       }
