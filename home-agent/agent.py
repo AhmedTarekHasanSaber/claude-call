@@ -1294,6 +1294,34 @@ def localai_probe_once():
         if p.returncode == 0: open(flag, "w").write(time.ctime())
     except Exception as e: diag(f"localai probe failed: {e}")
 
+def localai_stop_once():
+    """Once (Dec 10, the owner said: «أوقفه، وأشيل إنه يقوم لوحده»): local-ai kept downloading (2.8 GB in 2 hours on a paid
+    quota). Stop it first (and no restart on its own; docker update --restart unless-stopped + docker start bring it back),
+    then collect everything that tells what it downloads and why, to -diag."""
+    flag = "/data/localai_stop_1210"
+    if os.path.exists(flag): return
+    time.sleep(40)
+    stop = ('docker stats --no-stream --format "{{.Name}} {{.NetIO}}" local-ai; '
+            'docker update --restart=no local-ai; docker stop -t 20 local-ai; docker ps -a --filter name=local-ai --format "{{.Names}} {{.Status}}"')
+    look = ('V=/volume1/@docker/volumes; D=$V/788badcd54648ee8af95d60754987cd4942b1f2b94b04040b83ece5daed0171d/_data; '
+            'echo ---downloading; ls -la --time-style=+%m-%d_%H:%M $D/downloading 2>&1 | head -30; du -sh $D/downloading $D 2>/dev/null; '
+            'echo ---models; ls -la --time-style=+%m-%d_%H:%M $V/localai-models/_data 2>&1 | head -40; du -sh $V/localai-models/_data; '
+            'echo ---backends; ls -la --time-style=+%m-%d_%H:%M $V/013ab7a194e9f2f7e7b04160a31af4df96ccf3f344febf2f83a0855dfe641c8e/_data 2>&1 | head -30; '
+            'du -sh $V/013ab7a194e9f2f7e7b04160a31af4df96ccf3f344febf2f83a0855dfe641c8e/_data; '
+            'echo ---config; ls -la $V/06b8919dd74dbc522d06e46b3c474d4810f070aedc834c101b63e3c423a6ea48/_data 2>&1 | head; '
+            'for f in $V/06b8919dd74dbc522d06e46b3c474d4810f070aedc834c101b63e3c423a6ea48/_data/*.json $V/06b8919dd74dbc522d06e46b3c474d4810f070aedc834c101b63e3c423a6ea48/_data/*.yaml; do echo "== $f"; grep -v -i -E "key|token|pass|secret" $f | head -40; done 2>/dev/null; '
+            'echo ---cmd; docker inspect -f "{{.Config.Cmd}} {{.Config.Entrypoint}} created={{.Created}}" local-ai; '
+            'echo ---recent-writes; find $V/localai-models/_data $D $V/013ab7a194e9f2f7e7b04160a31af4df96ccf3f344febf2f83a0855dfe641c8e/_data -newermt "-3 hours" -type f -size +10M -exec ls -la --time-style=+%m-%d_%H:%M {} + 2>/dev/null | head -30; '
+            'echo ---logs; docker logs --since 4h local-ai 2>&1 | grep -v -i -E "GET /(readyz|healthz)" | cut -c1-200 | tail -80; '
+            'echo ---who-uses; for c in brainhub office portal yasmina-bridge whasync; do docker inspect -f "{{range .Config.Env}}{{println .}}{{end}}" $c 2>/dev/null | grep -i -E "localai|local-ai|8080|openai_base|api_base" | grep -v -i -E "key|token|pass|secret" | sed "s/^/$c: /"; done')
+    out = {"probe": "localai-stop"}
+    try:
+        p = subprocess.run(["ssh", "nas", stop], capture_output=True, text=True, timeout=120); out["stop"] = (p.stdout + p.stderr)[-800:]
+        p = subprocess.run(["ssh", "nas", look], capture_output=True, text=True, timeout=240); out["look"] = (p.stdout + p.stderr)[-9000:]
+        ntfy.publish("diag", out)
+        if "Exited" in out["stop"]: open(flag, "w").write(time.ctime())
+    except Exception as e: diag(f"localai stop failed: {e}")
+
 def cc_version_note():
     """Says on -diag which Claude Code version the NAS has after the start-up update (entrypoint.sh)."""
     for _ in range(30):
@@ -2203,6 +2231,7 @@ if __name__ == "__main__":
     threading.Thread(target=dockers_up_once, daemon=True).start()
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
+    threading.Thread(target=localai_stop_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
