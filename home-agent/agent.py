@@ -1203,6 +1203,15 @@ ROUTER_STEPS = [
         ("cron", "cru l"),
         ("ntp", "nvram get ntp_server0; nvram get ntp_server1; nvram get ntp_ready"),
     ]),
+    # Dec 10, he asked: fix the VPN (it worked well before) and find why the router restarts so often
+    ("r6-vpn-boots", [
+        ("vpn", "nvram show 2>/dev/null | grep -E '^vpn_client1_(addr|port|proto|desc|state|errno|enforce|rgw|if|crypt|cipher|ncp|comp|connretry|adns|userauth|useronly)=' ; nvram get vpn_clientx_eas"),
+        ("vpnlog", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -E 'ovpn-client1|vpnclient1' | grep -E 'Initialization Sequence Completed|AUTH_FAILED|Peer Connection Initiated|Connection reset|Restart pause|exiting|TLS Error|resolve' | tail -25"),
+        ("restart", "service restart_vpnclient1; sleep 45; nvram get vpn_client1_state; nvram get vpn_client1_errno; grep ovpn-client1 /tmp/syslog.log | tail -8"),
+        ("boots", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -E 'Rebooting|notify_rc reboot|kernel: Linux version|start_firmware|watchdog|NETDEV|Out of memory|Killed process|wanduck.*restart_wan|syslogd started' | tail -30; cat /proc/uptime"),
+        ("bootlog", "f=/jffs/scripts/init-start; grep -q bootlog $f || printf '%s\\n' '# bootlog: why it started (saved time vs now: a gap = power off; the last syslog lines before)' "
+                    "'mkdir -p /jffs/bootlog; echo \"boot $(date -u) saved=$(cat /jffs/savedtime 2>/dev/null)\" >> /jffs/bootlog/boots.txt; tail -40 /jffs/syslog.log > /jffs/bootlog/last-$(date +%m%d%H%M).log 2>/dev/null; ls -t /jffs/bootlog/last-* | tail -n +15 | xargs rm -f 2>/dev/null' >> $f; cat $f"),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
 
@@ -1268,6 +1277,23 @@ def net_by_container_once():
         if p.returncode == 0: open(flag, "w").write(time.ctime())
     except Exception as e: diag(f"netio failed: {e}")
 
+def localai_probe_once():
+    """Once (Dec 10: local-ai pulled 2 GB in the half hour after it started): what it downloads at start and why."""
+    flag = "/data/localai_probe_1210"
+    if os.path.exists(flag): return
+    time.sleep(90)
+    cmd = ('docker inspect -f "{{.Config.Image}} | restart={{.HostConfig.RestartPolicy.Name}}" local-ai; echo ---env; '
+           'docker inspect -f "{{range .Config.Env}}{{println .}}{{end}}" local-ai | grep -v -i -E "key|token|pass|secret" ; echo ---mounts; '
+           'docker inspect -f "{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}" local-ai; echo ---compose; '
+           'docker inspect -f "{{index .Config.Labels \"com.docker.compose.project.working_dir\"}}" local-ai; echo ---logs; '
+           'docker logs --since 40m local-ai 2>&1 | grep -i -E "download|pull|gallery|backend|model|install|GB|MB" | tail -40; echo ---sizes; '
+           'for m in $(docker inspect -f "{{range .Mounts}}{{.Source}} {{end}}" local-ai); do du -sh $m 2>/dev/null; done')
+    try:
+        p = subprocess.run(["ssh", "nas", cmd], capture_output=True, text=True, timeout=200)
+        ntfy.publish("diag", {"probe": "localai", "out": (p.stdout + p.stderr)[-3800:]})
+        if p.returncode == 0: open(flag, "w").write(time.ctime())
+    except Exception as e: diag(f"localai probe failed: {e}")
+
 def cc_version_note():
     """Says on -diag which Claude Code version the NAS has after the start-up update (entrypoint.sh)."""
     for _ in range(30):
@@ -1322,6 +1348,7 @@ def cam1_off_once():
     try: open(flag, "w").write(time.ctime())
     except Exception: pass
 
+USAGE_AT = os.environ.get("USAGE_CALL_AT", "19:00")
 USAGE = "/data/usage.json"   # {"days": {"YYYY-MM-DD": {mac: [rx, tx]}}, "names": {mac: name}, "sent": ["YYYY-MM"]}
 
 def _usage_names():
@@ -1336,13 +1363,14 @@ def _usage_names():
     return names
 
 def _cycle(now=None):
-    """The owner's internet month: the 16th to the 15th (he recharges then). Returns (first day, last day) as YYYY-MM-DD."""
+    """The owner's internet month: from the 15th to the next 15th (he recharges then). Returns (first, last) as YYYY-MM-DD;
+    the 15th itself starts the new month."""
     t = time.localtime(now or time.time())
     y, m = t.tm_year, t.tm_mon
-    if t.tm_mday <= 15: m -= 1
+    if t.tm_mday < 15: m -= 1
     if m == 0: y, m = y - 1, 12
     y2, m2 = (y + 1, 1) if m == 12 else (y, m + 1)
-    return f"{y:04d}-{m:02d}-16", f"{y2:04d}-{m2:02d}-15"
+    return f"{y:04d}-{m:02d}-15", f"{y2:04d}-{m2:02d}-14"
 
 def usage_snapshot():
     """Per device per day from the router's Traffic Analyzer into /data/usage.json, keeping the biggest number seen
@@ -1379,26 +1407,30 @@ def usage_table(first, last, u=None):
             "top": [[names.get(m, m), round((rx + tx) / 1e9, 2), round(rx / 1e9, 2), round(tx / 1e9, 2)] for m, (rx, tx) in rows[:10]]}
 
 def watch_usage():
-    """The owner asked (Dec 10): every month up to the 15th, the top 5 devices and how many GB each pulled.
-    Hourly: keep each day's per-device numbers. On the 15th at 21:00: a call with the month's table."""
+    """The owner asked (Dec 10): a call every day at 19:00 with the internet used this month (from the 15th) and the
+    top 5 devices in GB. Hourly: keep each day's per-device numbers."""
     time.sleep(120)
+    mark = "/data/usage_call.last"
     while True:
         try:
             u = usage_snapshot()
-            now = time.localtime()
-            first, last = _cycle()
-            if now.tm_mday == 15 and now.tm_hour >= 21 and first[:7] not in u.get("sent", []):
-                tb = usage_table(first, last, u)
-                lines = [f"{i + 1}. {n}: {g} جيجا" for i, (n, g, _, _) in enumerate(tb["top"][:5])]
-                txt = (f"استهلاك النت من {first[8:]}/{first[5:7]} لـ {last[8:]}/{last[5:7]}: {tb['total_gb']} جيجا. "
-                       f"أعلى 5 أجهزة: " + "، ".join(lines) + "."
-                       + ("" if tb["first_day"] <= first else f" الأرقام من {tb['first_day']} بس."))
-                report(txt, None, "استهلاك النت الشهري")
-                ntfy.publish("diag", {"probe": "usage-month", **tb})
-                u.setdefault("sent", []).append(first[:7]); json.dump(u, open(USAGE, "w"))
+            today = time.strftime("%Y-%m-%d")
+            try: last = open(mark).read().strip()
+            except OSError: last = ""
+            if time.strftime("%H:%M") >= USAGE_AT and last != today:
+                open(mark, "w").write(today)
+                first, end = _cycle()
+                tb = usage_table(first, today, u)
+                top = "، ".join(f"{n} {g}" for n, g, _, _ in tb["top"][:5])
+                left = -int(-(time.mktime(time.strptime(end, "%Y-%m-%d")) + 86400 - time.time()) // 86400)   # whole days to the 15th
+                txt = (f"استهلاك النت من {int(first[8:])}/{int(first[5:7])} لحد النهارده: {tb['total_gb']} جيجا. "
+                       f"أعلى 5 أجهزة بالجيجا: {top}. فاضل {left} يوم على يوم 15."
+                       + ("" if tb["first_day"] <= first else f" الأرقام متسجلة من {int(tb['first_day'][8:])}/{int(tb['first_day'][5:7])} بس."))
+                report(txt, None, "استهلاك النت")
+                ntfy.publish("diag", {"probe": "usage-day", **tb})
         except Exception as e:
             print("usage:", e, flush=True)
-        time.sleep(3600)
+        time.sleep(600)
 
 def watch_faces():
     """Every 10 s: new face (and person) clips → the TV, waking it up first if it is off (the owner asked for that)."""
@@ -2170,6 +2202,7 @@ if __name__ == "__main__":
     threading.Thread(target=cc_version_note, daemon=True).start()
     threading.Thread(target=dockers_up_once, daemon=True).start()
     threading.Thread(target=net_by_container_once, daemon=True).start()
+    threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
