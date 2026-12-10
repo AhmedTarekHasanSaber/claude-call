@@ -1541,6 +1541,55 @@ def usage_table(first, last, u=None):
             "total_gb": round(sum(a + b for a, b in tot.values()) / 1e9, 1),
             "top": [[names.get(m, m), round((rx + tx) / 1e9, 2), round(rx / 1e9, 2), round(tx / 1e9, 2)] for m, (rx, tx) in rows[:10]]}
 
+SWEEP_NAS = r"""
+echo '== up'; uptime; echo '== mem'; free -m; echo '== disk'; df -h 2>/dev/null | grep -v -E 'tmpfs|overlay|shm'
+echo '== raid'; cat /proc/mdstat 2>/dev/null
+echo '== temp'; for z in /sys/class/thermal/thermal_zone*/temp; do echo "$z $(cat $z)"; done 2>/dev/null
+echo '== bad'; docker ps -a --format '{{.Names}}|{{.Status}}' | grep -v -E '\|Up [0-9a-zA-Z ]+( \(healthy\))?$'
+echo '== restarts'; for c in $(docker ps -q); do docker inspect -f '{{.Name}} {{.RestartCount}} {{.State.StartedAt}}' $c; done | awk '$2>0'
+echo '== stats'; docker stats --no-stream --format '{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.NetIO}}' | sort -t'|' -k2 -rn | head -12
+echo '== dockerdf'; docker system df
+echo '== kern'; dmesg 2>/dev/null | grep -i -E 'error|fail|oom|killed|I/O|ata[0-9]|reset' | tail -15
+"""
+SWEEP_ROUTER = r"""
+echo '== up'; uptime; cat /proc/uptime; echo '== mem'; free; echo '== jffs'; df -h /jffs /tmp 2>/dev/null
+echo '== nvram'; nvram show 2>&1 | tail -1
+echo '== temp'; for i in eth1 eth2; do echo "$i $(wl -i $i phy_tempsense 2>/dev/null)"; done; cat /proc/dmu/temperature 2>/dev/null
+echo '== wan'; for k in wan0_state_t wan1_state_t wans_mode wans_dualwan; do echo "$k=$(nvram get $k)"; done
+echo '== vpn'; for k in addr port proto state errno; do echo "$k=$(nvram get vpn_client1_$k)"; done
+echo '== boots'; tail -8 /jffs/bootlog/boots.txt 2>/dev/null; ls -t /jffs/bootlog/ 2>/dev/null | head -5
+echo '== saved'; cat /jffs/savedtime; date -u; cru l
+echo '== errs'; cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -i -E 'error|fail|watchdog|oom|killed|reboot|crash|restart_wan|AUTH_FAILED|segfault' | grep -v -E 'dnsmasq.*query' | tail -30
+echo '== counts'; cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -o -E 'restart_wan_if|restart_wan_line|NETDEV WATCHDOG|AUTH_FAILED|Rebooting|httpd.*reboot|Initialization Sequence Completed' | sort | uniq -c
+echo '== clients'; cat /var/lib/misc/dnsmasq.leases | wc -l; arp -a | wc -l
+echo '== ta'; ls -la /jffs/.sys/TrafficAnalyzer/ 2>/dev/null
+"""
+
+def health_sweep():
+    """The owner (Dec 10): «مسح اسبوعي شامل و عميق و دقيق» of everything. Now, then every 7 days: the NAS (disks,
+    RAID, temps, containers down / restarting / heavy), the router (uptime, memory, jffs, WAN flaps, VPN, boots,
+    errors), and the agent's own /data, all to -diag as "sweep"."""
+    mark = "/data/sweep.last"
+    time.sleep(150)
+    while True:
+        try: last = float(open(mark).read().strip())
+        except Exception: last = 0
+        if time.time() - last > 6.5 * 86400:
+            open(mark, "w").write(str(time.time()))
+            out = {"probe": "sweep", "at": time.strftime("%F %T")}
+            for k, argv, t in (("nas", ["ssh", "nas", SWEEP_NAS], 180), ("router", ["ssh", "router", SWEEP_ROUTER], 120)):
+                try:
+                    p = subprocess.run(argv, capture_output=True, timeout=t)
+                    out[k] = (p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace"))[-7000:]
+                except Exception as e: out[k] = "FAIL " + str(e)[:200]
+            try:
+                p = subprocess.run("du -sh /data; du -s /data/* 2>/dev/null | sort -rn | head -12; ls /data | wc -l; "
+                                   "ls -la /data/*.json 2>/dev/null | awk '{print $5, $9}'", shell=True, capture_output=True, text=True, timeout=60)
+                out["data"] = p.stdout[-2500:]
+            except Exception as e: out["data"] = "FAIL " + str(e)[:200]
+            ntfy.publish("diag", out)
+        time.sleep(3600)
+
 def watch_usage():
     """The owner asked (Dec 10): a call every day at 19:00 with the internet used this month (from the 15th) and the
     top 5 devices in GB. Hourly: keep each day's per-device numbers."""
@@ -2343,6 +2392,7 @@ if __name__ == "__main__":
     threading.Thread(target=vpn_uk_back_once, daemon=True).start()
     threading.Thread(target=vpn_udp_ports_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
+    threading.Thread(target=health_sweep, daemon=True).start()
     threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
