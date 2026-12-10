@@ -652,7 +652,7 @@
     let b;
     // a look (not an action) that gets no answer is asked once more: the NAS restarts for a minute when it updates itself
     try { b = await waitSt(id, since, cmd.op === "act" ? 170000 : again ? 40000 : 25000); }   // «تشغيل التلفزيون» or the live view can take a couple of minutes
-    catch (e) { if (cmd.op === "act" || again) throw e; return nasDevices(cmd, onGo, true); }
+    catch (e) { if (again || !(cmd.op === "get" || cmd.op === "desk_peek")) throw e; return nasDevices(cmd, onGo, true); }
     if (b.error) throw new Error(b.error);
     return b;
   }
@@ -1070,7 +1070,7 @@
       svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
       // the move is over when the desk itself says so (it moved, or it was told to and time passed, and now it is idle or
       // faulted): don't wait for the NAS's answer to the command (it was seen keeping «بيتحرك» long after the desk stopped)
-      let mv0 = null;
+      let mv0 = null, moveSeq = 0;
       const doneByDesk = () => {
         if (!moving) return;
         moving = false; simEnd(); ghost(); upd(); redraw();
@@ -1096,12 +1096,14 @@
         if (moving) return;
         const want = args[0] === "go" ? (isNaN(+args[1]) ? (dk.targets || {})[args[1]] : +args[1]) : null;
         moving = true; pick = null; upd(); native.vibrate(20);
+        const my = ++moveSeq;   // answers of an earlier move (ended by the desk) must not touch this one
         if (typeof want === "number" && dk.h != null) simStart(+dk.h, Math.max(68, Math.min(133, want)));
         if (typeof want === "number") { const g = $v("#dkghost"); g.style.opacity = .7; g.setAttribute("transform", `translate(0,${Y(want).toFixed(1)})`); $v("#dkgt").textContent = "رايح لـ " + want + " سم"; }
         poll();
-        nasDevices({ op: "act", what: "desk", args, state: true }, simGo).then((b) => {
+        nasDevices({ op: "act", what: "desk", args, state: true }, (g) => { if (my === moveSeq) simGo(g); }).then((b) => {
+          if (my !== moveSeq) { if (b.result) toast(b.result); return; }
           moving = false; simEnd(); if (b.state) { d = b.state; keep(d); if (d.desk) dk = d.desk; } if (v.isConnected) { ghost(); upd(); } toast(b.result || "✓"); redraw();
-        }).catch((e) => { moving = false; simEnd(); if (v.isConnected) { ghost(); upd(); } toast("مقدرتش أوصل للـ NAS: " + e.message); });
+        }).catch((e) => { if (my !== moveSeq) return; moving = false; simEnd(); if (v.isConnected) { ghost(); upd(); } toast("مقدرتش أوصل للـ NAS: " + e.message); });
       }
       upd();
       if (!d.desk) nasDevices({ op: "desk_peek" }).then((b) => { if (b.desk) { dk = b.desk; localStorage.setItem("deskLast", JSON.stringify(b.desk)); upd(); } })
@@ -1887,8 +1889,10 @@
           answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, tl: tl.slice(-80), audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed } : null, lines: lines.slice(-60) }) }).catch(() => {});
       } catch (e) {}
     }
+    window.__callHang = hangup;
     function finish(remove, after) {
       mark("finish");
+      if (window.__callHang === hangup) window.__callHang = null;
       if (state === "ended") return;
       salvage();
       if (!remove && !answered && !isDial) record({ missed: true });
@@ -1958,7 +1962,8 @@
           if (l !== live || !l || state === "ended" || l.audioIn) return;
           const why = { where: "no sound", reason: (fresh ? "fresh session also silent" : "first session silent") + " " + JSON.stringify(l.diag ? l.diag() : {}) };
           logGeminiError(why); noSound.push(why.reason); mark("silent: " + why.reason);
-          live = null; l.stop();
+          closeSegment(); live = null; l.stop();
+          greeted = false; turnText = "";   // the silent one may have «greeted» with an empty turn: the fresh one must still unmute
           if (!fresh && await startLive(key, false)) { if (live && state !== "ended") watch(live, true); return; }
           if (state !== "ended") fallbackAsk(false);
         }, fresh ? 9000 : 10000);
@@ -2394,6 +2399,7 @@ ${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه وم�
   // ---------- router ----------
   function route() {
     const h = location.hash.replace("#", "") || "home";
+    if (!h.startsWith("call") && window.__callHang) { const f = window.__callHang; window.__callHang = null; try { f(); } catch (e) {} }   // back during a call: hang it up, don't leave it talking with no screen
     clearN();
     if (h === "call") renderCall(false);
     else if (h === "call-answer") renderCall(true);

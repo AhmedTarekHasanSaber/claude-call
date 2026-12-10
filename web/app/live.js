@@ -54,8 +54,10 @@
       this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
     }
     async begin() {
+      if (this.closed) return false;
       await this._audio();
-      if (this.closed || !this.ws || this.ws.readyState !== 1) return false;
+      if (this.closed) { this._release(); return false; }   // hung up while the mic was opening
+      if (!this.ws || this.ws.readyState !== 1) return false;
       this.o.onReady && this.o.onReady(this.model);
       this.beganAt = performance.now();
       try { if (this.outCtx.state !== "running") await this.outCtx.resume(); } catch (e) {}   // answered from the notification: no tap in the page, the speaker may start paused
@@ -135,6 +137,7 @@
         };
         ws.onclose = (e) => {
           clearTimeout(timer);
+          if (ws !== this.ws) { done(false); return; }   // an earlier model's socket closing late: not this session's problem
           const why = (e.reason || "") + " " + e.code;
           if (/quota|exhaust|rate|429|limit/i.test(why)) this.quotaHit = true;
           if (!this.ready) { console.warn("model failed", model, e.code, e.reason); this.lastError = e.reason || ("code " + e.code); done(false); return; }
@@ -162,7 +165,7 @@
         if (sc.outputTranscription && sc.outputTranscription.text) this.o.onText("ai", sc.outputTranscription.text);
         if (sc.turnComplete) {
           const wait = this.remainingMs;
-          setTimeout(() => this.o.onTurnDone && this.o.onTurnDone(), wait + 200);
+          setTimeout(() => { if (!this.closed) this.o.onTurnDone && this.o.onTurnDone(); }, wait + 200);
         }
       }
       if (m.toolCall && m.toolCall.functionCalls) {
@@ -238,8 +241,11 @@
         micChunks: this.micChunks || 0, gaps: this.gaps || 0, cushion: +(this.cushion || 0).toFixed(2), heard: this.heard || 0, inRate: this.inCtx && this.inCtx.sampleRate })); } catch (e) {}
       this.closed = true;
       try { this.ws && this.ws.close(); } catch (e) {}
+      this._release();
+    }
+    _release() {
       try { this.stream && this.stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
-      try { this.inCtx && this.inCtx.close(); this.outCtx && this.outCtx.close(); } catch (e) {}
+      for (const c of [this.inCtx, this.outCtx]) try { if (c && c.state !== "closed") c.close().catch(() => {}); } catch (e) {}
     }
   }
   window.GeminiLive = GeminiLive;
