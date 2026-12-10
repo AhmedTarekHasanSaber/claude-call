@@ -1860,15 +1860,15 @@
       try {
         const lines = [...cap.children].filter((d) => d.textContent.trim() && !d.classList.contains("typing"))
           .map((d) => ({ who: d.classList.contains("you") ? "owner" : "assistant", text: d.textContent.trim().slice(0, 600) }));
-        if (!lines.length) return;
-        const st = JSON.parse(native.getState());
+        const st = JSON.parse(native.getState());   // sent even with no lines: a call with nothing on screen is the one to look at
         fetch(`${st.server}/${st.channel}-log`, { method: "POST", body: JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
           seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && Date.now() - g.ts < 10 * 60000 ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
-          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed } : null, lines: lines.slice(-60) }) }).catch(() => {});
+          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, tl: tl.slice(-80), audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed } : null, lines: lines.slice(-60) }) }).catch(() => {});
       } catch (e) {}
     }
     function finish(remove, after) {
+      mark("finish");
       if (state === "ended") return;
       salvage();
       if (!remove && !answered && !isDial) record({ missed: true });
@@ -1888,6 +1888,7 @@
     }
 
     function submit(answer, decision, via) {
+      mark("submit " + via + ": " + String(answer || "").slice(0, 60));
       if (answered && !isDial) return;   // a call to the house can carry several requests: each one is sent
       if (isDial && !String(answer || "").trim()) return;
       const more = isDial && answered;
@@ -1927,18 +1928,20 @@
       const key = native.getGeminiKey();
       // like a real phone: it rings until the other side actually speaks (not just until the line is open:
       // the first words take a few more seconds)
+      mark("answered");
       if (key && await startLive(key, false)) {
+        mark("gemini on " + (live && live.model));
         clearTimeout(rbCap); rbCap = setTimeout(stopRingback, 25000);
         // he answered and hears nothing (seen: calls with no sound): at 7 s open a fresh Gemini session
         // (a fresh one has always talked); only if that one is silent too, talk with the phone's voice
         const watch = (l, fresh) => setTimeout(async () => {
           if (l !== live || !l || state === "ended" || l.audioIn) return;
           const why = { where: "no sound", reason: (fresh ? "fresh session also silent" : "first session silent") + " " + JSON.stringify(l.diag ? l.diag() : {}) };
-          logGeminiError(why); noSound.push(why.reason);
+          logGeminiError(why); noSound.push(why.reason); mark("silent: " + why.reason);
           live = null; l.stop();
           if (!fresh && await startLive(key, false)) { if (live && state !== "ended") watch(live, true); return; }
           if (state !== "ended") fallbackAsk(false);
-        }, fresh ? 9000 : 7000);
+        }, fresh ? 9000 : 10000);
         watch(live, false);
         return;
       }
@@ -1979,7 +1982,8 @@
     }
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
     let pre = null, aiSinceUser = "", echoMute = false, echoH;
-    const noSound = [];
+    const noSound = [], tl = [];   // tl: what happened in the call, in order (seconds from the start), for the log
+    const mark = (w) => { try { tl.push([Math.round((Date.now() - (t0 || Date.now())) / 100) / 10, String(w).slice(0, 120)]); } catch (e) {} };
     const sentCmds = [];
     let greeted = false, turnText = "", ownerSaid = "", heard = false, idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
     let deskMode = false;   // a desk call: it stays open until he says he's done (he may want it a bit higher, then lower…)
@@ -2011,11 +2015,13 @@
           onText: (role, t) => {
             if (echoMute) { if (role === "ai") return; echoMute = false; clearTimeout(echoH); if (live) live.silenced = false; }   // he spoke: Claude may answer again
             // the ringback stops on its sound (onLevel), not on its words: the words can come seconds before the sound
+            if (role === "ai" && !turnText) mark("ai text: " + t.slice(0, 50));
             if (role === "ai") { turnText += t; aiSinceUser += t; if (answered) spokeAfter = true; } else { aiSinceUser = ""; ownerSaid += t; if (t.trim()) heard = true; }
             addText(role, t);
           },
-          onLevel: (who, v) => { if (who === "me" && v > 0.035 && !muted) lastVoice = Date.now(); if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
+          onLevel: (who, v) => { if (who === "ai" && v > 0.01 && !tl.some((x) => x[1] === "ai sound")) mark("ai sound"); if (who === "me" && v > 0.035 && !muted) lastVoice = Date.now(); if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
           onTool: (fc) => {
+            mark("tool " + fc.name);
             if (fc.name === "desk") {   // his office desk, straight to the NAS: the answer comes back into this same call
               toolThisTurn = true; deskMode = true; clearTimeout(endH);
               const a = fc.args || {}, cm = Math.round(Number(a.cm) * 10) / 10;
@@ -2103,6 +2109,7 @@
             if (answered && spokeAfter) setTimeout(() => finish(true), 400);
           },
           onError: async (info) => {
+            mark("gemini error " + JSON.stringify(info));
             if (state === "ringing") { if (pre) { pre.live.stop(); pre = null; } return; }  // pre-opened session dropped before answer
             logGeminiError(Object.assign({ where: "mid-call", seconds: liveStart ? Math.round((Date.now() - liveStart) / 1000) : 0 }, info));
             closeSegment();
@@ -2151,6 +2158,7 @@
     // ----- on-device fallback (no Gemini key) -----
     let tries = 0;
     function fallbackAsk(repeat) {
+      mark("phone voice" + (repeat ? " (repeat)" : ""));
       stopRingback();
       state = "fallback";
       clearN();
