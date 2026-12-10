@@ -1197,6 +1197,11 @@ ROUTER_STEPS = [
         ("ntp", "nvram set ntp_server1=time.google.com; nvram commit; service restart_ntpd; sleep 5; nvram get ntp_server0; nvram get ntp_server1; nvram get ntp_ready; date -u"),
         ("test", "d=$(cat /jffs/savedtime); echo saved=$d; date -u -d \"$d\" +%s 2>&1 || echo 'date -d not supported'"),
     ]),
+    ("r5-check", [   # r4 ran while the house had no internet (its report never came): read back what it left
+        ("files", "ls -la /jffs/scripts/; for f in init-start services-start savedtime.sh; do echo \"== $f\"; cat /jffs/scripts/$f; done; echo == saved; cat /jffs/savedtime; date -u"),
+        ("cron", "cru l"),
+        ("ntp", "nvram get ntp_server0; nvram get ntp_server1; nvram get ntp_ready"),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
 
@@ -1241,7 +1246,7 @@ def router_steps():
 def cam1_off_once():
     """Once (the owner, Dec 10: «اعمل disable لكاميرا ١ خالص»): Cam1 off here (no checks, fixes or calls about it)
     and disabled in Surveillance Center, not deleted."""
-    flag = "/data/cam1_off_done"
+    flag = "/data/cam1_off_done2"   # the first try (…_done) hit no internet
     if os.path.exists(flag): return
     time.sleep(20)
     try:
@@ -1259,7 +1264,8 @@ def cam1_off_once():
             f"لو محتاج تسجيل دخول، البيانات في {NAS_LOGIN} (ماتقولهاش ولا تكتبها في حتة). "
             "اتأكد بعدها إن حالتها بقت Disabled فعلاً، واكتب ده في " + CAM_NOTES + ". في الآخر قول في جملة: اتعملت ولا لأ وليه.")
         cam_log("Cam1 disable in Surveillance Center: " + (out or "")[-300:])
-    except Exception as e: cam_log(f"Cam1 disable job failed: {e}")
+        if "API Error" in (out or ""): return   # no internet now: try again at the next start
+    except Exception as e: cam_log(f"Cam1 disable job failed: {e}"); return
     try: open(flag, "w").write(time.ctime())
     except Exception: pass
 
