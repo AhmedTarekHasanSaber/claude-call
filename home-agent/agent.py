@@ -1256,11 +1256,11 @@ def usage_month():
 def net_by_container_once():
     """Once (Dec 10: the NAS's second port pulled ~1 GB right after the containers came back): which container
     downloads, by docker stats NetIO (since each started) and the NAS's ports, to -diag."""
-    flag = "/data/netio_1210"
+    flag = "/data/netio_1210b"
     if os.path.exists(flag): return
     time.sleep(60)
     cmd = ('ip -br addr | grep -v -E "veth|docker|br-|lo "; echo ---; '
-           'docker stats --no-stream --format "{{.Name}}\t{{.NetIO}}" | sort -t$(printf "\t") -k2 -h -r | head -25; echo ---; '
+           'docker stats --no-stream --format "{{.Name}} {{.NetIO}}"; echo ---; '
            'for c in $(docker ps --format "{{.Names}}"); do echo "$c $(docker inspect -f "{{.HostConfig.NetworkMode}} {{.State.StartedAt}}" $c)"; done')
     try:
         p = subprocess.run(["ssh", "nas", cmd], capture_output=True, text=True, timeout=200)
@@ -1321,6 +1321,84 @@ def cam1_off_once():
     except Exception as e: cam_log(f"Cam1 off here failed: {e}")
     try: open(flag, "w").write(time.ctime())
     except Exception: pass
+
+USAGE = "/data/usage.json"   # {"days": {"YYYY-MM-DD": {mac: [rx, tx]}}, "names": {mac: name}, "sent": ["YYYY-MM"]}
+
+def _usage_names():
+    names = {}
+    out = subprocess.run(["ssh", "router", "cat /var/lib/misc/dnsmasq.leases; nvram get custom_clientlist | tr '<' '\\n'"],
+                         capture_output=True, text=True, timeout=30).stdout
+    for ln in out.splitlines():
+        f = ln.split()
+        if len(f) >= 4 and ":" in f[1]: names.setdefault(f[1].lower(), f[3])
+        g = ln.split(">")
+        if len(g) > 1 and g[0] and ":" in g[1]: names[g[1].lower()] = g[0]
+    return names
+
+def _cycle(now=None):
+    """The owner's internet month: the 16th to the 15th (he recharges then). Returns (first day, last day) as YYYY-MM-DD."""
+    t = time.localtime(now or time.time())
+    y, m = t.tm_year, t.tm_mon
+    if t.tm_mday <= 15: m -= 1
+    if m == 0: y, m = y - 1, 12
+    y2, m2 = (y + 1, 1) if m == 12 else (y, m + 1)
+    return f"{y:04d}-{m:02d}-16", f"{y2:04d}-{m2:02d}-15"
+
+def usage_snapshot():
+    """Per device per day from the router's Traffic Analyzer into /data/usage.json, keeping the biggest number seen
+    for each day (a router restart used to wipe its history; what was read before stays here)."""
+    import sqlite3
+    raw = subprocess.run(["ssh", "router", "cat /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db"], capture_output=True, timeout=120).stdout
+    if len(raw) < 1000: raise RuntimeError("no Traffic Analyzer data")
+    open("/tmp/ta.db", "wb").write(raw)
+    c = sqlite3.connect("/tmp/ta.db")
+    try: u = json.load(open(USAGE))
+    except (OSError, ValueError): u = {}
+    days = u.setdefault("days", {})
+    for day, mac, rx, tx in c.execute("select date(timestamp,'unixepoch','localtime'), lower(mac), sum(rx), sum(tx) from traffic "
+                                      "where timestamp >= strftime('%s','now') - 40*86400 group by 1, 2"):
+        old = days.setdefault(day, {}).get(mac, [0, 0])
+        if (rx or 0) + (tx or 0) >= old[0] + old[1]: days[day][mac] = [rx or 0, tx or 0]
+    try: u.setdefault("names", {}).update(_usage_names())
+    except Exception: pass
+    for d in [d for d in days if d < time.strftime("%Y-%m-%d", time.localtime(time.time() - 120 * 86400))]: del days[d]
+    json.dump(u, open(USAGE + ".tmp", "w")); os.replace(USAGE + ".tmp", USAGE)
+    return u
+
+def usage_table(first, last, u=None):
+    u = u or json.load(open(USAGE))
+    tot, names = {}, u.get("names", {})
+    for day, macs in u.get("days", {}).items():
+        if first <= day <= last:
+            for mac, (rx, tx) in macs.items():
+                t = tot.setdefault(mac, [0, 0]); t[0] += rx; t[1] += tx
+    rows = sorted(tot.items(), key=lambda x: -(x[1][0] + x[1][1]))
+    covered = sorted(d for d in u.get("days", {}) if first <= d <= last)
+    return {"from": first, "to": last, "days": len(covered), "first_day": covered[0] if covered else "",
+            "total_gb": round(sum(a + b for a, b in tot.values()) / 1e9, 1),
+            "top": [[names.get(m, m), round((rx + tx) / 1e9, 2), round(rx / 1e9, 2), round(tx / 1e9, 2)] for m, (rx, tx) in rows[:10]]}
+
+def watch_usage():
+    """The owner asked (Dec 10): every month up to the 15th, the top 5 devices and how many GB each pulled.
+    Hourly: keep each day's per-device numbers. On the 15th at 21:00: a call with the month's table."""
+    time.sleep(120)
+    while True:
+        try:
+            u = usage_snapshot()
+            now = time.localtime()
+            first, last = _cycle()
+            if now.tm_mday == 15 and now.tm_hour >= 21 and first[:7] not in u.get("sent", []):
+                tb = usage_table(first, last, u)
+                lines = [f"{i + 1}. {n}: {g} جيجا" for i, (n, g, _, _) in enumerate(tb["top"][:5])]
+                txt = (f"استهلاك النت من {first[8:]}/{first[5:7]} لـ {last[8:]}/{last[5:7]}: {tb['total_gb']} جيجا. "
+                       f"أعلى 5 أجهزة: " + "، ".join(lines) + "."
+                       + ("" if tb["first_day"] <= first else f" الأرقام من {tb['first_day']} بس."))
+                report(txt, None, "استهلاك النت الشهري")
+                ntfy.publish("diag", {"probe": "usage-month", **tb})
+                u.setdefault("sent", []).append(first[:7]); json.dump(u, open(USAGE, "w"))
+        except Exception as e:
+            print("usage:", e, flush=True)
+        time.sleep(3600)
 
 def watch_faces():
     """Every 10 s: new face (and person) clips → the TV, waking it up first if it is off (the owner asked for that)."""
@@ -2092,7 +2170,7 @@ if __name__ == "__main__":
     threading.Thread(target=cc_version_note, daemon=True).start()
     threading.Thread(target=dockers_up_once, daemon=True).start()
     threading.Thread(target=net_by_container_once, daemon=True).start()
-    threading.Thread(target=lambda: (time.sleep(90), usage_month()), daemon=True).start()
+    threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()

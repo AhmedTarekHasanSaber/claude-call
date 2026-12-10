@@ -104,7 +104,7 @@ def learn(t_post, h0, samples):
     if t2 is None or abs(h2 - h0) < 2 or t2 - t1 < 1: return None
     sp = abs(h2 - h0) / (t2 - t1)
     if not 0.5 < sp < 10: return None
-    delay = t1 - t_post
+    delay = max(0.0, t1 - t_post)   # a reading is ~1 s apart: it can land a hair before the command (seen -0.1)
     try: m = json.load(open(MOTION))
     except (OSError, ValueError): m = {}
     d = "up" if h2 > h0 else "down"

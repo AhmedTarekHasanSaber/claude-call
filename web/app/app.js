@@ -645,11 +645,14 @@
   }
 
   // «الأجهزة»: the NAS keeps the settings (tags.json, face_tv.on); this page reads and changes them over the signed channel
-  async function nasDevices(cmd, onGo) {   // onGo: the desk's «it got the command now» (the move's drawing starts from it)
+  async function nasDevices(cmd, onGo, again) {   // onGo: the desk's «it got the command now» (the move's drawing starts from it)
     const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), since = Math.floor(Date.now() / 1000) - 2;
     await Home.publish("cmd", { id, kind: "devices", command: JSON.stringify(cmd) }, "command");
     if (onGo) waitSt(id + "-go", since, 60000).then((g) => { if (g && g.go) onGo(g.go); }).catch(() => {});
-    const b = await waitSt(id, since, cmd.op === "act" ? 170000 : 40000);   // «تشغيل التلفزيون» or the live view can take a couple of minutes
+    let b;
+    // a look (not an action) that gets no answer is asked once more: the NAS restarts for a minute when it updates itself
+    try { b = await waitSt(id, since, cmd.op === "act" ? 170000 : again ? 40000 : 25000); }   // «تشغيل التلفزيون» or the live view can take a couple of minutes
+    catch (e) { if (cmd.op === "act" || again) throw e; return nasDevices(cmd, onGo, true); }
     if (b.error) throw new Error(b.error);
     return b;
   }
@@ -1001,11 +1004,11 @@
       v.innerHTML = `<div class="sheet-bg show" id="dkbg"></div><div class="sheet show alwsheet deskview"><div>
         <h3>المكتب <small id="dkst"></small></h3>
         <div class="dkh"><b id="dkh">—</b> سم</div>
-        <svg id="dksvg" data-nodrag viewBox="0 0 360 330">
+        <svg id="dksvg" data-nodrag viewBox="0 64 360 266">
           <defs><clipPath id="dkclip"><rect x="0" y="0" width="360" height="306"/></clipPath>
             <linearGradient id="dkwood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d9b48a"/><stop offset="1" stop-color="#9c7148"/></linearGradient></defs>
           <g id="dkpre"></g>
-          <g id="dkghost" style="opacity:0"><rect x="40" y="-6" width="220" height="12" rx="4" fill="#fff" opacity=".28"/><text id="dkgt" x="40" y="-12" text-anchor="start" fill="#fff" font-size="15"></text></g>
+          <g id="dkghost" style="opacity:0"><rect x="40" y="-6" width="220" height="12" rx="4" fill="#fff" opacity=".28"/><text id="dkgt" x="36" y="26" text-anchor="start" fill="#fff" font-size="14"></text></g>
           <g clip-path="url(#dkclip)"><g id="dktop" class="dkmove">
             <rect x="143" y="6" width="14" height="300" fill="#8d939c"/>
             <rect x="34" y="-6" width="232" height="13" rx="4" fill="url(#dkwood)"/>
@@ -1056,7 +1059,7 @@
       };
       // drag: where the finger is = the height he wants (68-133), shown as a ghost top; a button sends it
       let dragging = false;
-      const at = (e) => { const r = svg.getBoundingClientRect(); return Math.max(68, Math.min(133, Math.round(CM((e.clientY - r.top) / r.height * 330) * 2) / 2)); };
+      const at = (e) => { const r = svg.getBoundingClientRect(); return Math.max(68, Math.min(128, Math.round(CM(64 + (e.clientY - r.top) / r.height * 266) * 2) / 2)); };
       svg.addEventListener("pointerdown", (e) => { if (moving) return; dragging = true; svg.setPointerCapture(e.pointerId); pick = at(e); ghost(); });
       // like turning a gear: a light tick for every half centimetre the finger passes
       svg.addEventListener("pointermove", (e) => { if (!dragging) return; const c = at(e); if (c !== pick) { native.vibrate(c % 5 === 0 ? 14 : 6); pick = c; ghost(); } });
