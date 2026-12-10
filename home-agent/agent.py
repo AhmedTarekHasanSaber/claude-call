@@ -1371,6 +1371,36 @@ def vpn_uk_back_once():
     res = {"probe": "vpn-uk-back", "router": out, "where": where}
     open(flag, "w").write(json.dumps(res)); ntfy.publish("diag", res)
 
+def vpn_udp_ports_once():
+    """Once, after the UK is back: UDP 1194 got no answer (blocked here?); Proton also listens on UDP 51820, 80, 4569 and 5060.
+    Try them on the same UK server, keep the first that connects; none: TCP 443 as it is. The speed is then compared from the Mac."""
+    flag = "/data/vpn_udp_ports_1210"
+    if os.path.exists(flag): return
+    for _ in range(60):
+        try:
+            if json.load(open("/data/vpn_uk_back_1210")).get("router"): break
+        except Exception: pass
+        time.sleep(10)
+    open(flag, "w").write("started")
+    time.sleep(20)
+    tries = []
+    def r(cmd):
+        try: return subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=150).stdout.strip()
+        except Exception as e: return "FAIL " + str(e)[:150]
+    keep = None
+    for port in (51820, 80, 4569, 5060):
+        st = r(f"nvram set vpn_client1_proto=udp; nvram set vpn_client1_port={port}; nvram commit; service restart_vpnclient1; "
+               "i=0; while [ $i -lt 10 ]; do sleep 5; [ \"$(nvram get vpn_client1_state)\" = 2 ] && break; i=$((i+1)); done; "
+               "nvram get vpn_client1_state")
+        tries.append([port, st[-3:]])
+        if st.endswith("2"): keep = port; break
+    if keep is None:
+        tries.append(["tcp443", r("nvram set vpn_client1_proto=tcp-client; nvram set vpn_client1_port=443; nvram commit; "
+                                  "service restart_vpnclient1; sleep 45; nvram get vpn_client1_state")[-3:]])
+    res = {"probe": "vpn-udp-ports", "tries": tries, "kept": keep or "tcp443",
+           "now": r("nvram get vpn_client1_addr; nvram get vpn_client1_proto; nvram get vpn_client1_port; nvram get vpn_client1_state").split()}
+    open(flag, "w").write(json.dumps(res)); ntfy.publish("diag", res)
+
 def localai_stop_once():
     """Once (Dec 10, the owner said: «أوقفه، وأشيل إنه يقوم لوحده»): local-ai kept downloading (2.8 GB in 2 hours on a paid
     quota). Stop it first (and no restart on its own; docker update --restart unless-stopped + docker start bring it back),
@@ -2311,6 +2341,7 @@ if __name__ == "__main__":
     threading.Thread(target=localai_stop_once, daemon=True).start()
     threading.Thread(target=vpn_de_try_once, daemon=True).start()
     threading.Thread(target=vpn_uk_back_once, daemon=True).start()
+    threading.Thread(target=vpn_udp_ports_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
