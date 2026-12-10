@@ -1253,6 +1253,21 @@ def usage_month():
                               "devices": [[names.get(m, m), round(rx / 1e6), round(tx / 1e6)] for m, rx, tx, _ in rows]})
     except Exception as e: diag(f"usage read failed: {e}")
 
+def net_by_container_once():
+    """Once (Dec 10: the NAS's second port pulled ~1 GB right after the containers came back): which container
+    downloads, by docker stats NetIO (since each started) and the NAS's ports, to -diag."""
+    flag = "/data/netio_1210"
+    if os.path.exists(flag): return
+    time.sleep(60)
+    cmd = ('ip -br addr | grep -v -E "veth|docker|br-|lo "; echo ---; '
+           'docker stats --no-stream --format "{{.Name}}\t{{.NetIO}}" | sort -t$(printf "\t") -k2 -h -r | head -25; echo ---; '
+           'for c in $(docker ps --format "{{.Names}}"); do echo "$c $(docker inspect -f "{{.HostConfig.NetworkMode}} {{.State.StartedAt}}" $c)"; done')
+    try:
+        p = subprocess.run(["ssh", "nas", cmd], capture_output=True, text=True, timeout=200)
+        ntfy.publish("diag", {"probe": "netio", "out": (p.stdout + p.stderr)[-3800:]})
+        if p.returncode == 0: open(flag, "w").write(time.ctime())
+    except Exception as e: diag(f"netio failed: {e}")
+
 def cc_version_note():
     """Says on -diag which Claude Code version the NAS has after the start-up update (entrypoint.sh)."""
     for _ in range(30):
@@ -2076,6 +2091,7 @@ if __name__ == "__main__":
     threading.Thread(target=router_steps, daemon=True).start()
     threading.Thread(target=cc_version_note, daemon=True).start()
     threading.Thread(target=dockers_up_once, daemon=True).start()
+    threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(90), usage_month()), daemon=True).start()
     threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
