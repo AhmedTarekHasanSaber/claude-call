@@ -1487,6 +1487,56 @@ def health_sweep():
             open(mark, "w").write(str(time.time()))   # after, so a restart mid-sweep runs it again
         time.sleep(3600)
 
+def boot_net_watch():
+    """The owner (Dec 11) restarts the NAS to see how much internet it pulls after a start and why. On each NAS boot
+    (its boot_id): at 10, 30, 60 and 120 min after the boot, what went out: the NAS's line counters, every container's
+    traffic since it started, and from the router's connection table where the NAS's bytes went (by host name)."""
+    time.sleep(60)
+    def sh(argv, t=90):
+        try: return subprocess.run(argv, capture_output=True, text=True, timeout=t).stdout
+        except Exception as e: return "FAIL " + str(e)[:150]
+    boot = sh(["ssh", "nas", "cat /proc/sys/kernel/random/boot_id"]).strip()
+    if not boot or boot.startswith("FAIL"): return
+    mark = "/data/boot_net.json"
+    try: seen = json.load(open(mark))
+    except Exception: seen = {}
+    done = set(seen.get(boot, []))
+    import socket
+    while True:
+        up = sh(["ssh", "nas", "cut -d' ' -f1 /proc/uptime"]).strip()
+        try: up_min = float(up) / 60
+        except ValueError: time.sleep(300); continue
+        due = [m for m in (10, 30, 60, 120) if up_min >= m and m not in done and up_min < m + 50]
+        if not due:
+            if up_min > 175 or all(m in done for m in (10, 30, 60, 120)): return
+            time.sleep(60); continue
+        m = due[-1]
+        out = {"probe": "boot-net", "boot_min": round(up_min), "at": time.strftime("%F %T")}
+        ips = sh(["ssh", "nas", "ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -v -E '^(127|172)\\.'"]).split()
+        out["line"] = sh(["ssh", "nas", "awk 'NR>2 && $1 !~ /lo:|veth|docker|br-/ && $2>0 {printf \"%s rx=%.0fMB tx=%.0fMB\\n\", $1, $2/1e6, $10/1e6}' /proc/net/dev"])
+        out["containers"] = sh(["ssh", "nas", "docker stats --no-stream --format '{{.Name}} {{.NetIO}}' | sort -k2 -h -r | head -25"], 120)
+        # byte counts per connection are off on the router by default: on until its next restart (the owner asked to find the cause)
+        ct = sh(["ssh", "router", "echo 1 > /proc/sys/net/netfilter/nf_conntrack_acct 2>/dev/null; cat /proc/net/nf_conntrack 2>/dev/null || cat /proc/net/ip_conntrack"], 60)
+        per = {}
+        for line in ct.splitlines():
+            srcs = re.findall(r"src=(\S+)", line); dsts = re.findall(r"dst=(\S+)", line); bts = re.findall(r"bytes=(\d+)", line)
+            if not srcs or srcs[0] not in ips or not dsts: continue
+            d = dsts[0]
+            if d.startswith(("192.168.", "10.", "172.")): continue
+            b, n = per.get(d, (0, 0)); per[d] = (b + sum(int(x) for x in bts), n + 1)
+        top = sorted(per.items(), key=lambda kv: (-kv[1][0], -kv[1][1]))[:15]
+        named = []
+        for ip, (b, n) in top:
+            try: host = socket.gethostbyaddr(ip)[0]
+            except Exception: host = ""
+            named.append([ip, host, round(b / 1e6, 1), n])   # MB so far on the open connections, how many connections
+        out["now_open_to"] = named   # connections open now (the router forgets closed ones)
+        ntfy.publish("diag", out)
+        done.update(x for x in (10, 30, 60, 120) if x <= m)
+        seen[boot] = sorted(done)
+        try: json.dump(dict(list(seen.items())[-10:]), open(mark, "w"))
+        except Exception: pass
+
 def watch_usage():
     """The owner asked (Dec 10): a call every day at 19:00 with the internet used this month (from the 15th) and the
     top 5 devices in GB. Hourly: keep each day's per-device numbers."""
@@ -2293,5 +2343,6 @@ if __name__ == "__main__":
     threading.Thread(target=ollama_who_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=health_sweep, daemon=True).start()
+    threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
