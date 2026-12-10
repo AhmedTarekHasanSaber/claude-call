@@ -1174,7 +1174,23 @@ ROUTER_STEPS = [
         ("syslog", "cat /jffs/syslog.log-1 /jffs/syslog.log /tmp/syslog.log 2>/dev/null | grep -i -E 'ntp|time|clock|bwdpi|traffic|rstats|sqlite|database|jffs|corrupt|reboot|start' | tail -80"),
         ("ta", "ls -la --full-time /jffs/.sys/TrafficAnalyzer/ /jffs/tomato_rstats* 2>&1; ls -la /tmp/bwdpi/ 2>&1 | head -30"),
     ]),
+    ("r3-who", [   # he asked who used the 75 GB: what is left to tell it
+        ("names", "cat /var/lib/misc/dnsmasq.leases; nvram get custom_clientlist | tr '<' '\\n' | head -40"),
+        ("wan", "cat /proc/uptime; grep -E 'eth|ppp|wan|vlan' /proc/net/dev"),
+    ]),
 ]
+ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
+
+def _ta_today():
+    """Per device and top apps from the router's Traffic Analyzer db (what is still there)."""
+    import sqlite3
+    raw = subprocess.run(["ssh", "router", "cat /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db"], capture_output=True, timeout=120).stdout
+    open("/tmp/ta.db", "wb").write(raw)
+    c = sqlite3.connect("/tmp/ta.db")
+    dev = c.execute("select lower(mac), round(sum(tx+rx)/1e6), min(timestamp), max(timestamp) from traffic group by 1 order by 2 desc limit 15").fetchall()
+    apps = c.execute("select lower(mac), app_name, round(sum(tx+rx)/1e6) from traffic group by 1,2 order by 3 desc limit 25").fetchall()
+    hours = c.execute("select strftime('%H', timestamp, 'unixepoch'), round(sum(tx+rx)/1e6) from traffic group by 1 order by 1").fetchall()
+    return {"dev_MB": dev, "apps_MB": apps, "hours_MB": hours}
 
 def router_steps():
     """Runs each ROUTER_STEPS round once (/data/router_steps.json keeps the names done), the output to -diag."""
@@ -1190,6 +1206,12 @@ def router_steps():
                 p = subprocess.run(["ssh", "router", cmd], capture_output=True, timeout=90)
                 out[label] = (p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace"))[-3500:]
             except Exception as e: out[label] = "FAIL " + str(e)[:200]
+        for label, argv in ROUTER_EXTRA.get(name, []):
+            try: p = subprocess.run(argv, capture_output=True, timeout=60); out[label] = p.stdout.decode("utf-8", "replace")[-3000:]
+            except Exception as e: out[label] = "FAIL " + str(e)[:200]
+        if name == "r3-who":
+            try: out["ta"] = _ta_today()
+            except Exception as e: out["ta"] = "FAIL " + str(e)[:200]
         print("router step", name, json.dumps(out, ensure_ascii=False)[:2000], flush=True)
         ntfy.publish("diag", out)
         done.append(name)
