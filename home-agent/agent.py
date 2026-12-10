@@ -1986,7 +1986,7 @@ def _last_clip():
 
 _clipsl = {"key": None, "v": []}
 
-def _clips_list(n=40):
+def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the owner couldn't find his clips)
     """The events for «الكليبات» in the app, newest first: a split screen stands for the whole event (its own clips
     within it are not listed again); a clip alone is an event of one camera."""
     try:
@@ -2003,7 +2003,8 @@ def _clips_list(n=40):
         mixes = [x for x in items if x["mix"]]
         out = []
         for x in items:
-            if not x["mix"] and any(m["mt"] - 900 <= x["mt"] <= m["mt"] + 5 for m in mixes): continue   # part of a split screen
+            # part of a split screen: its event lies within the split screen's own span (not just «15 min before it», which hid other events)
+            if not x["mix"] and any(min(m["t"], m["mt"] - 900 if m["t"] >= m["mt"] - 5 else m["t"]) - 5 <= x["t"] <= m["mt"] + 5 and x["mt"] <= m["mt"] + 5 for m in mixes): continue
             out.append({"name": x["name"], "t": int(x["t"]), "dur": max(0, int(x["end"] - x["t"])), "cams": x["cams"], "mix": x["mix"]})
             if len(out) >= n: break
         _clipsl.update(key=key, v=out); return out
