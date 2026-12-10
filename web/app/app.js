@@ -592,13 +592,20 @@
     try {
       const r = await fetch(`${st.server}/${st.channel}-st/json?since=${since}`, { signal: ctl.signal });
       if (!r.ok) throw new Error("HTTP " + r.status);
-      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+      const rd = r.body.getReader(), dec = new TextDecoder(), pend = []; let buf = "";
       for (;;) {
         const { value, done } = await rd.read(); if (done) break;
         buf += dec.decode(value, { stream: true });
         let i; while ((i = buf.indexOf("\n")) >= 0) {
           const line = buf.slice(0, i); buf = buf.slice(i + 1);
-          try { const m = JSON.parse(line); if (m.event === "message") { const b = JSON.parse(m.message); if (b.id === id) return b; } } catch (e) {}
+          try { const m = JSON.parse(line); if (m.event === "message") {
+            // an answer over 4 KB (the state with the week's clips) comes as an attachment: read it (it was ignored and the app
+            // showed its saved copy from days ago: yesterday's clips, Cam1, the TV tile not answering, Dec 11)
+            if (m.attachment && m.attachment.url) { pend.push(m.attachment.url); continue; }
+            const b = JSON.parse(m.message); if (b.id === id) return b; } } catch (e) {}
+        }
+        while (pend.length) {
+          try { const b = await (await fetch(pend.shift(), { signal: ctl.signal })).json(); if (b && b.id === id) return b; } catch (e) { if (e.name === "AbortError") throw e; }
         }
       }
     } catch (e) { if (e.name !== "AbortError") throw e; }
