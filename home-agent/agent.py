@@ -1589,9 +1589,10 @@ def watch_updates():
     time.sleep(300)
     while True:
         try:
-            if not JOBS[0]:
-                r = nas_update(auto=True)
-                if r and "على آخر نسخة" not in r: print("auto update:", r, flush=True)
+            if JOBS[0]:   # a job is running: look again in a minute, not in 10 (camera fixes kept every slot busy)
+                time.sleep(60); continue
+            r = nas_update(auto=True)
+            if r and "على آخر نسخة" not in r: print("auto update:", r, flush=True)
         except Exception as e:
             print("auto update:", e, flush=True)
         time.sleep(600)
