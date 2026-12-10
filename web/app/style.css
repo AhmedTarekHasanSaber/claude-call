@@ -343,6 +343,7 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .devsheet .dtile.on small{opacity:.95}
 .devsheet .dtile.busy .ic{animation:dtpulse 1s ease-in-out infinite}
 @keyframes dtpulse{50%{opacity:.45;transform:scale(.94)}}
+.dold{margin:-4px 0 10px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,#ffb547 16%,transparent);color:#ffb547;font-size:13px}
 .devsheet .dstale{font-size:12px;font-weight:500;opacity:.6;margin-inline-start:6px}
 .hostmenu h3 small{font-size:12px;font-weight:400;margin-inline-start:6px}.hostmenu small.ok{color:#1fbf62}.hostmenu small.warn{color:#f39b26}
 .hostmenu .opt{margin:6px 0}.hostmenu .opt.risky{color:#ff9a8a}.hostmenu .opt.sure{background:#b3261e;color:#fff;border-color:#b3261e}

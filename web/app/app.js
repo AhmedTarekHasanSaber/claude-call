@@ -708,9 +708,12 @@
   function devicesSheet() {
     const sheet = document.createElement("div");
     // the last state shows at once (kept on the phone); the NAS's fresh answer replaces it a moment later
-    let d = null, err = "", busy = "", pend = "", stale = false;
+    let d = null, err = "", busy = "", pend = "", stale = false, old = 0;   // old: the saved copy's time, while the NAS doesn't answer
     try { d = JSON.parse(localStorage.getItem("devState") || "null"); stale = !!d; } catch (e) { d = null; }
-    const keep = (st) => { try { localStorage.setItem("devState", JSON.stringify(st)); } catch (e) {} };
+    const keep = (st) => { old = 0; try { localStorage.setItem("devState", JSON.stringify(st)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} };
+    // the saved copy said nothing about its age: Cam1 and yesterday's clips looked current when the NAS didn't answer (Dec 11)
+    const oldNote = () => { const t = old || +localStorage.getItem("devStateAt") || 0;
+      return t ? "دي آخر نسخة من " + new Date(t).toLocaleString("ar-EG", { weekday: "long", hour: "numeric", minute: "2-digit" }) + "، الـ NAS مش بيرد دلوقتي وبحاول تاني" : "دي نسخة قديمة، الـ NAS مش بيرد دلوقتي وبحاول تاني"; };
     const sw = (attrs, on) => `<button class="dsw ${on ? "on" : ""}" ${attrs}></button>`;
     const tvOn = () => /^\s*on\b/.test(d.tv || "");
     // ياسمينا: colored while she plays something (a tap stops it); with no word from her yet, the tag announcements
@@ -777,7 +780,7 @@
         }).join("");
         const prev = m.querySelector(".clview"), top = prev ? prev.scrollTop : 0;   // a tap redraws: stay where he was
         m.innerHTML = `<div class="sheet-bg show" id="clbg"></div><div class="sheet show alwsheet clview"><div>
-          <h3>الكليبات <small>دوس على أي حدث يشتغل على التلفزيون</small></h3>
+          <h3>الكليبات <small>دوس على أي حدث يشتغل على التلفزيون</small></h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
           ${list.length ? rows : `<div class="empty">لسه مفيش كليبات</div>`}
           <button class="opt" id="clx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".clview").scrollTop = top;
@@ -817,7 +820,7 @@
           </div>`).join("") : "";
       const prev = sheet.querySelector(".devsheet"), top = prev ? prev.scrollTop : 0;   // a tap redraws: stay where he was
       sheet.innerHTML = `<div class="sheet-bg show" id="dvbg"></div><div class="sheet show alwsheet devsheet"><div>
-        <h3>الأجهزة${stale ? ` <small class="dstale">بيتحدّث…</small>` : ""}</h3>
+        <h3>الأجهزة${stale ? ` <small class="dstale">بيتحدّث…</small>` : ""}</h3>${old ? `<div class="dold">${esc(oldNote())}</div>` : ""}
         ${!d ? `<div class="empty">${err ? esc(err) : "بجيب الإعدادات من الـ NAS…"}</div>` : `
         <div class="dtiles">
           ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال · دوس للاختيارات" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
@@ -899,7 +902,7 @@
       if (!csheet || !csheet.isConnected || !d) return;
       const prev = csheet.querySelector(".devsheet"), top = prev ? prev.scrollTop : 0;
       csheet.innerHTML = `<div class="sheet-bg show" id="cmbg"></div><div class="sheet show alwsheet devsheet"><div>
-        <h3>الكاميرات</h3>
+        <h3>الكاميرات</h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
         ${d.cams.length ? d.cams.map((c, i) => `<div class="dtag"><div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
           <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label></div>`).join("") : `<div class="empty">مفيش كاميرات</div>`}
         <button class="opt" id="cmdone">تمام</button></div></div>`;
@@ -1124,8 +1127,13 @@
     });
     document.body.appendChild(sheet); draw();
     const was = JSON.stringify(d);
-    nasDevices({ op: "get" }).then((b) => { if (b.state) { d = b.state; keep(d); } stale = false; redraw(JSON.stringify(d) === was && was !== "null" ? "same" : ""); })
-      .catch((e) => { stale = false; if (d) toast("مقدرتش أحدّث من الـ NAS: " + e.message); else err = "مقدرتش أجيب الإعدادات: " + e.message; redraw(); });
+    // no answer: say the shown copy is old and keep asking every 30 s while the page is open (the NAS restarts for a minute on updates)
+    const fetchState = (n) => nasDevices({ op: "get" }).then((b) => { const o = old; if (b.state) { d = b.state; keep(d); } stale = false; redraw(JSON.stringify(d) === was && was !== "null" && !o ? "same" : ""); })
+      .catch((e) => { stale = false;
+        if (d) { if (!old) { old = +localStorage.getItem("devStateAt") || 1; toast("مقدرتش أحدّث من الـ NAS: " + e.message); } }
+        else err = "مقدرتش أجيب الإعدادات: " + e.message;
+        redraw(); if (n < 10) setTimeout(() => { if (sheet.isConnected) fetchState(n + 1); }, 30000); });
+    fetchState(0);
   }
 
   let recFilter = "all", recShown = [];

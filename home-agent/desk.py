@@ -2,7 +2,7 @@
 """The owner's office desk (TarekDesk portal), from the NAS.
 
     python3 /app/desk.py status            where it is, which mode, online or not
-    python3 /app/desk.py stop | ping | unfreeze | json
+    python3 /app/desk.py stop | ping | unfreeze | restart | json
     python3 /app/desk.py mode WORKING      ARRIVING | WORKING | AWAY | FAVORITE: picks the target only, the desk does not move
     python3 /app/desk.py go ARRIVING       moves it to that mode's saved height (or `go 110` for a height in cm, 68-133),
                                            through the portal's own START (its limits apply), and waits until it stops
@@ -135,6 +135,10 @@ def main(a):
     if op == "unfreeze":   # clears a stop-latched fault (NO_PROGRESS_STOP_CONFIRMED…) so the next move is accepted
         command(base, tok, "UNFREEZE", {"confirm": True}); time.sleep(4)
         print("بعت شيل العطل. " + describe(state(base, tok))); return
+    if op == "restart":   # the portal's own «Restart ESP» (RESTART_MODULE): the desk's module restarts once it is standing still
+        command(base, tok, "RESTART_MODULE", {"confirm": True})
+        time.sleep(45)   # it drops off the portal and comes back
+        print("بعت ريستارت لموديول المكتب. " + describe(state(base, tok))); return
     if op in ("stop", "ping"):
         command(base, tok, op.upper()); print(("بعت STOP للمكتب" if op == "stop" else "بعت PING للمكتب") + ". " + describe(state(base, tok))); return
     if op == "mode" and len(a) > 1:

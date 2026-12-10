@@ -116,7 +116,7 @@ def _report_send(items):
 
 # ---------- the NAS calls you by itself ----------
 DASH = os.environ.get("HOME_DASHBOARD", "http://127.0.0.1:8090")  # same host: the container uses network_mode: host
-DAILY_AT = os.environ.get("DAILY_REPORT_AT", "10:15")      # after the watchdog's 10:00 check
+DAILY_AT = os.environ.get("DAILY_REPORT_AT", "19:30")      # the owner (Dec 11): report calls between 7 and 8 pm, apart (usage call at 19:00)
 DOWN_CHECKS = int(os.environ.get("ALERT_AFTER_CHECKS", "3"))  # 3 x 5 min down = call you
 alerts = {}  # alert id -> (service name, container, service id, container is gone)
 
@@ -1589,6 +1589,19 @@ def watch_calls():
             print("calls:", e, flush=True)
         time.sleep(300)
 
+def desk_restart_once():
+    """Once (the owner, Dec 11: «اعمل ريستارت للمكتب و ابعتلي»): the portal's Restart ESP, then a short call with how it came back."""
+    flag = "/data/desk_restart_1211"
+    if os.path.exists(flag) or not os.path.exists("/data/desk.json"): return
+    time.sleep(70)
+    try:
+        r = subprocess.run(["python3", "/app/desk.py", "restart"], capture_output=True, text=True, timeout=120)
+        out = ((r.stdout or "") + (r.stderr or "")).strip()[-400:]
+    except Exception as e: out = "FAIL " + str(e)[:200]
+    open(flag, "w").write(out)
+    diag("desk restart: " + out)
+    report(("عملت ريستارت للمكتب. " + out) if not out.startswith("FAIL") else "مقدرتش أعمل ريستارت للمكتب: " + out, None, "المكتب")
+
 def watch_usage():
     """The owner asked (Dec 10): a call every day at 19:00 with the internet used this month (from the 15th) and the
     top 5 devices in GB. Hourly: keep each day's per-device numbers."""
@@ -2396,6 +2409,7 @@ if __name__ == "__main__":
     threading.Thread(target=ollama_who_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=health_sweep, daemon=True).start()
+    threading.Thread(target=desk_restart_once, daemon=True).start()
     threading.Thread(target=watch_calls, daemon=True).start()
     threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
