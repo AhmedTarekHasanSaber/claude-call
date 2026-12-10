@@ -1217,6 +1217,42 @@ def _ta_today():
     hours = c.execute("select strftime('%H', timestamp, 'unixepoch'), round(sum(tx+rx)/1e6) from traffic group by 1 order by 1").fetchall()
     return {"dev_MB": dev, "apps_MB": apps, "hours_MB": hours}
 
+def dockers_up_once():
+    """Once (the owner, Dec 10: he stopped most containers to speed things up, then «قوم ال dockers»): start the
+    containers that stopped in the last 6 hours, then report what runs, to -diag."""
+    flag = "/data/dockers_up_1210"
+    if os.path.exists(flag): return
+    time.sleep(30)
+    cmd = ('now=$(date +%s); for c in $(docker ps -a --filter status=exited --format "{{.Names}}"); do '
+           'f=$(docker inspect -f "{{.State.FinishedAt}}" $c | cut -c1-19); t=$(date -d "$f" +%s 2>/dev/null || echo 0); '
+           'if [ $((now - t)) -lt 21600 ]; then echo "start $c: $(docker start $c 2>&1 | tail -1)"; else echo "left $c (stopped before)"; fi; done; '
+           'sleep 40; echo ---; docker ps -a --format "{{.Names}}\t{{.Status}}"')
+    try:
+        p = subprocess.run(["ssh", "nas", cmd], capture_output=True, text=True, timeout=300)
+        ntfy.publish("diag", {"probe": "dockers", "out": (p.stdout + p.stderr)[-3500:]})
+        if p.returncode == 0: open(flag, "w").write(time.ctime())
+    except Exception as e: diag(f"dockers up failed: {e}")
+
+def usage_month():
+    """Per device since the 1st of the month from the router's Traffic Analyzer (what survived), with names, to -diag."""
+    try:
+        import sqlite3
+        raw = subprocess.run(["ssh", "router", "cat /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db"], capture_output=True, timeout=120).stdout
+        open("/tmp/ta.db", "wb").write(raw)
+        names = {}
+        for ln in subprocess.run(["ssh", "router", "cat /var/lib/misc/dnsmasq.leases; nvram get custom_clientlist | tr '<' '\\n'"], capture_output=True, text=True, timeout=30).stdout.splitlines():
+            f = ln.split()
+            if len(f) >= 4 and ":" in f[1]: names.setdefault(f[1].lower(), f[3])
+            g = ln.split(">")
+            if len(g) > 1 and g[0] and ":" in g[1]: names[g[1].lower()] = g[0]
+        c = sqlite3.connect("/tmp/ta.db")
+        m0 = time.mktime(time.strptime(time.strftime("%Y-%m-01"), "%Y-%m-%d"))
+        rows = c.execute("select lower(mac), sum(rx), sum(tx), min(timestamp) from traffic where timestamp>=? group by 1 order by sum(rx+tx) desc", (m0,)).fetchall()
+        first = c.execute("select min(timestamp) from traffic").fetchone()[0]
+        ntfy.publish("diag", {"probe": "usage", "from": time.strftime("%Y-%m-%d %H:%M", time.localtime(first or 0)),
+                              "devices": [[names.get(m, m), round(rx / 1e6), round(tx / 1e6)] for m, rx, tx, _ in rows]})
+    except Exception as e: diag(f"usage read failed: {e}")
+
 def cc_version_note():
     """Says on -diag which Claude Code version the NAS has after the start-up update (entrypoint.sh)."""
     for _ in range(30):
@@ -2039,6 +2075,8 @@ if __name__ == "__main__":
     threading.Thread(target=watch_faces, daemon=True).start()
     threading.Thread(target=router_steps, daemon=True).start()
     threading.Thread(target=cc_version_note, daemon=True).start()
+    threading.Thread(target=dockers_up_once, daemon=True).start()
+    threading.Thread(target=lambda: (time.sleep(90), usage_month()), daemon=True).start()
     threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
