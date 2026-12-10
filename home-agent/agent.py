@@ -1164,6 +1164,54 @@ def person_setup():
     cam_log("person setup: " + result[:300])
     report(result, sid, "الكاميرات")
 
+ROUTER_PROBE = "/data/router_probe_v1"
+
+def router_probe():
+    """One time (the owner said the router's monthly usage reads wrong): read-only look at the router's
+    traffic stats setup and the Traffic Analyzer data, per device for the last 15 days, to <channel>-diag."""
+    if os.path.exists(ROUTER_PROBE): return
+    time.sleep(60)
+    out = {"probe": "router"}
+    def sh(cmd, t=30):
+        try:
+            p = subprocess.run(["ssh", "router", cmd], capture_output=True, timeout=t)
+            return p.stdout.decode("utf-8", "replace").strip() + (("\nERR " + p.stderr.decode("utf-8", "replace").strip()[:200]) if p.returncode else "")
+        except Exception as e: return "FAIL " + str(e)[:200]
+    out["uptime"] = sh("uptime; date")
+    out["nvram"] = sh("nvram show 2>/dev/null | grep -E '^(rstats|cstats|bwdpi_db|TM_EULA|apps_analysis|bwdpi_app|wrs_|bwdpi_)' | grep -v -i pass | head -60")
+    out["jffs"] = sh("df -h /jffs; ls -la /jffs/.sys/TrafficAnalyzer/ /jffs/.sys/ 2>&1 | head -40; ls -la /tmp/var/lib/misc/ 2>&1 | head; ls -la /jffs/*.gz /jffs/rstats* /tmp/rstats* 2>&1 | head")
+    leases = sh("cat /var/lib/misc/dnsmasq.leases")
+    names = {}
+    for ln in leases.splitlines():
+        f = ln.split()
+        if len(f) >= 4: names[f[1].lower()] = f[3]
+    dbp = sh("ls /jffs/.sys/TrafficAnalyzer/*.db 2>/dev/null | head -1").splitlines()
+    dbp = dbp[0] if dbp else ""
+    if dbp:
+        try:
+            import sqlite3
+            raw = subprocess.run(["ssh", "router", f"cat '{dbp}'"], capture_output=True, timeout=120).stdout
+            open("/tmp/ta.db", "wb").write(raw)
+            c = sqlite3.connect("/tmp/ta.db")
+            out["db"] = {"file": dbp, "bytes": len(raw), "tables": {}}
+            for (t,) in c.execute("select name from sqlite_master where type='table'"):
+                cols = [r[1] for r in c.execute(f"pragma table_info('{t}')")]
+                info = {"cols": cols, "rows": c.execute(f"select count(*) from '{t}'").fetchone()[0]}
+                if "timestamp" in cols:
+                    info["span"] = [time.strftime("%Y-%m-%d %H:%M", time.localtime(x or 0)) for x in c.execute(f"select min(timestamp), max(timestamp) from '{t}'").fetchone()]
+                if {"mac", "timestamp", "tx", "rx"} <= set(cols):
+                    since = time.time() - 15 * 86400
+                    rows = c.execute(f"select lower(mac), sum(tx), sum(rx) from '{t}' where timestamp>=? group by lower(mac) order by sum(tx)+sum(rx) desc limit 40", (since,)).fetchall()
+                    info["per_device_15d_GB"] = [[m, names.get(m, ""), round((tx or 0) / 1e9, 2), round((rx or 0) / 1e9, 2)] for m, tx, rx in rows]
+                    info["per_day_GB"] = [[d, round(v / 1e9, 2)] for d, v in c.execute(f"select date(timestamp,'unixepoch','localtime') d, sum(tx)+sum(rx) from '{t}' where timestamp>=? group by d order by d", (time.time() - 40 * 86400,))]
+                out["db"]["tables"][t] = info
+        except Exception as e: out["db_err"] = str(e)[:300]
+    else: out["db_err"] = "no Traffic Analyzer db"
+    print("router probe:", json.dumps(out, ensure_ascii=False)[:3000], flush=True)
+    ntfy.publish("diag", out)
+    try: open(ROUTER_PROBE, "w").write(time.ctime())
+    except Exception: pass
+
 def watch_faces():
     """Every 10 s: new face (and person) clips → the TV, waking it up first if it is off (the owner asked for that)."""
     threading.Thread(target=serve_clips, daemon=True).start()
@@ -1929,5 +1977,6 @@ if __name__ == "__main__":
     mcp_server.HOOKS["house"] = house_mcp
     threading.Thread(target=mcp_server.serve, daemon=True).start()
     threading.Thread(target=watch_faces, daemon=True).start()
+    threading.Thread(target=router_probe, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
