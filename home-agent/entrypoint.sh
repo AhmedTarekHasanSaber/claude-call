@@ -39,6 +39,9 @@ echo "================================================================"
 ( set +e; while true; do sleep 300; cp /app/workspace/notes.md /data/notes.md 2>/dev/null; cp /root/.ssh/known_hosts /data/known_hosts 2>/dev/null; done ) &
 # Claude Code: the image build reuses its cached npm layer, so it stayed on the version of the first build
 # (the owner noticed, 2026-12-10). Bring it to the latest at every start and once a day, in the background.
+# kept in /data so a restart (every self-update) reuses it: the image keeps its first version, and installing again at
+# each start downloaded Claude Code every time on the metered line (the owner's data ran out)
+export NPM_CONFIG_PREFIX=/data/npm-global PATH=/data/npm-global/bin:$PATH
 ( set +e   # set -e above would end this loop at the first failed command (DNS drop)
   while true; do
     # only when there is a newer one: a full install every day costs the house's metered data
