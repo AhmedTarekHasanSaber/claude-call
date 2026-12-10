@@ -170,7 +170,8 @@ def main(a):
                 at = (last.get("receivedAt") or last.get("ts") or 0) / 1000
                 if at and last.get("h") is not None: seen[at] = (float(last["h"]), last.get("mode") or "")
                 if last.get("mode") == "fault" or last.get("fault"): break
-                if last.get("mode") == "idle" and (last.get("sr") in (0, None)) and time.time() - t_post > 8: break
+                went = any(md in ("moving", "up", "down") or (isinstance(h0, (int, float)) and abs(h - h0) > 0.3) for h, md in seen.values())
+                if last.get("mode") == "idle" and (last.get("sr") in (0, None)) and time.time() - t_post > (8 if went else 30): break   # a slow start: don't take the old idle for the end
             if isinstance(h0, (int, float)):
                 got = learn(t_post, float(h0), [(t, h, md) for t, (h, md) in sorted(seen.items())])
                 if not got: print("@learned nothing: " + json.dumps([(round(t - t_post, 1), h, md) for t, (h, md) in sorted(seen.items())][:40]), flush=True)

@@ -16,7 +16,7 @@ WAIT = int(os.environ.get("MCP_WAIT_SECONDS", "100"))   # a tool call can't hang
 
 TOOLS = [
     {"name": "call_phone",
-     "description": "Ring Tarek's phone (his Claude Call app) and talk to him: he hears it as a voice call in Egyptian Arabic "
+     "description": "Ring the owner's phone (his Claude Call app) and talk to him: he hears it as a voice call in Egyptian Arabic "
                     "and can answer by voice or by tapping an option. Use it for every question, decision, approval or "
                     "important result: it is his rule that every Claude conversation reaches him on the phone. "
                     "Write `message` as short spoken Egyptian Arabic (no markdown, links or emoji). "
@@ -29,7 +29,7 @@ TOOLS = [
          "title": {"type": "string", "description": "Who is calling, shown on his screen, e.g. the chat's topic («الـ CV»)."}},
          "required": ["message"]}},
     {"name": "desk",
-     "description": "Move or check Tarek's office desk (sit/stand desk at work) right away, through the NAS. "
+     "description": "Move or check the owner's office desk (sit/stand desk at work) right away, through the NAS. "
                     "action: up = ARRIVING (raise), down = AWAY (lower), work = WORKING, height = a height in cm (68-133, give cm), "
                     "stop, status. For «raise it 5 cm» call status first and add to the current height. "
                     "Returns when the desk stops, with its height. The owner asked for this: no extra confirmation needed.",
@@ -44,7 +44,7 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv"]}},
                      "required": ["action"]}},
     {"name": "get_answer",
-     "description": "Get Tarek's answer to an earlier call_phone decision by its call id (waits up to ~100 s).",
+     "description": "Get the owner's answer to an earlier call_phone decision by its call id (waits up to ~100 s).",
      "inputSchema": {"type": "object", "properties": {"call_id": {"type": "string"}}, "required": ["call_id"]}},
 ]
 
@@ -104,7 +104,7 @@ def rpc(req):
     if m == "initialize":
         res = {"protocolVersion": (req.get("params") or {}).get("protocolVersion", "2025-06-18"),
                "capabilities": {"tools": {}}, "serverInfo": {"name": "claude-call", "version": "1.0"},
-               "instructions": "Use call_phone to reach Tarek on his phone for any question, decision or important result. Use desk to move his office desk."}
+               "instructions": "Use call_phone to reach the owner on his phone for any question, decision or important result. Use desk to move his office desk."}
     elif m == "ping": res = {}
     elif m == "tools/list": res = {"tools": TOOLS}
     elif m == "tools/call":

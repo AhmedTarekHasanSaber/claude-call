@@ -30,11 +30,13 @@ VOICE_RULES += ("\nلو الطلب عن مكتبه اللي في الشغل («�
                 "وماتحاولش تحرّكه بطريقة تانية ولا تعدّل في كود المكتب.")
 
 JOBS = [0]   # Claude jobs running now: an update from the «الأجهزة» page waits for 0 (the restart would kill them)
+_JOBS_LOCK = threading.Lock()   # many threads count up and down: an unlocked += could leave it stuck above 0 (no updates ever)
 
 def run_claude(prompt: str, resume: str = None, mode: str = "command"):
-    JOBS[0] += 1
+    with _JOBS_LOCK: JOBS[0] += 1
     try: return _run_claude(prompt, resume, mode)
-    finally: JOBS[0] -= 1
+    finally:
+        with _JOBS_LOCK: JOBS[0] -= 1
 
 def _run_claude(prompt: str, resume: str = None, mode: str = "command"):
     cmd = ["claude", "-p", prompt + VOICE_RULES, "--output-format", "json", "--max-turns", MAX_TURNS]
@@ -1207,21 +1209,9 @@ ROUTER_STEPS = [
     ("r6-vpn-boots", [
         ("vpn", "nvram show 2>/dev/null | grep -E '^vpn_client1_(addr|port|proto|desc|state|errno|enforce|rgw|if|crypt|cipher|ncp|comp|connretry|adns|userauth|useronly)=' ; nvram get vpn_clientx_eas"),
         ("vpnlog", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -E 'ovpn-client1|vpnclient1' | grep -E 'Initialization Sequence Completed|AUTH_FAILED|Peer Connection Initiated|Connection reset|Restart pause|exiting|TLS Error|resolve' | tail -25"),
-        ("restart", "service restart_vpnclient1; sleep 45; nvram get vpn_client1_state; nvram get vpn_client1_errno; grep ovpn-client1 /tmp/syslog.log | tail -8"),
         ("boots", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -E 'Rebooting|notify_rc reboot|kernel: Linux version|start_firmware|watchdog|NETDEV|Out of memory|Killed process|wanduck.*restart_wan|syslogd started' | tail -30; cat /proc/uptime"),
         ("bootlog", "f=/jffs/scripts/init-start; grep -q bootlog $f || printf '%s\\n' '# bootlog: why it started (saved time vs now: a gap = power off; the last syslog lines before)' "
                     "'mkdir -p /jffs/bootlog; echo \"boot $(date -u) saved=$(cat /jffs/savedtime 2>/dev/null)\" >> /jffs/bootlog/boots.txt; tail -40 /jffs/syslog.log > /jffs/bootlog/last-$(date +%m%d%H%M).log 2>/dev/null; ls -t /jffs/bootlog/last-* | tail -n +15 | xargs rm -f 2>/dev/null' >> $f; cat $f"),
-    ]),
-    # Dec 10 evening, he asked «اعمله انت»: the VPN on UDP 1194 (faster than TCP 443) and +f2 back on the username; the CA and key are the same,
-    # checked against Proton's UDP file). If it isn't connected within a minute, back to TCP 443 as it was.
-    ("r7-udp", [
-        ("udp", "u=$(nvram get vpn_client1_username); case \"$u\" in *+f2) ;; ?*) nvram set vpn_client1_username=\"$u+f2\";; esac; "   # NetShield ads/malware filter, as he had it
-                "nvram set vpn_client1_proto=udp; nvram set vpn_client1_port=1194; nvram commit; service restart_vpnclient1; "
-                "i=0; while [ $i -lt 14 ]; do sleep 5; [ \"$(nvram get vpn_client1_state)\" = 2 ] && break; i=$((i+1)); done; "
-                "s=$(nvram get vpn_client1_state); echo \"udp state=$s errno=$(nvram get vpn_client1_errno)\"; "
-                "if [ \"$s\" != 2 ]; then nvram set vpn_client1_proto=tcp-client; nvram set vpn_client1_port=443; nvram commit; "
-                "service restart_vpnclient1; sleep 45; echo \"back to tcp 443: state=$(nvram get vpn_client1_state)\"; fi; "
-                "grep ovpn-client1 /tmp/syslog.log | tail -6"),
     ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
@@ -1236,22 +1226,6 @@ def _ta_today():
     apps = c.execute("select lower(mac), app_name, round(sum(tx+rx)/1e6) from traffic group by 1,2 order by 3 desc limit 25").fetchall()
     hours = c.execute("select strftime('%H', timestamp, 'unixepoch'), round(sum(tx+rx)/1e6) from traffic group by 1 order by 1").fetchall()
     return {"dev_MB": dev, "apps_MB": apps, "hours_MB": hours}
-
-def dockers_up_once():
-    """Once (the owner, Dec 10: he stopped most containers to speed things up, then «قوم ال dockers»): start the
-    containers that stopped in the last 6 hours, then report what runs, to -diag."""
-    flag = "/data/dockers_up_1210"
-    if os.path.exists(flag): return
-    time.sleep(30)
-    cmd = ('now=$(date +%s); for c in $(docker ps -a --filter status=exited --format "{{.Names}}"); do '
-           'f=$(docker inspect -f "{{.State.FinishedAt}}" $c | cut -c1-19); t=$(date -d "$f" +%s 2>/dev/null || echo 0); '
-           'if [ $((now - t)) -lt 21600 ]; then echo "start $c: $(docker start $c 2>&1 | tail -1)"; else echo "left $c (stopped before)"; fi; done; '
-           'sleep 40; echo ---; docker ps -a --format "{{.Names}}\t{{.Status}}"')
-    try:
-        p = subprocess.run(["ssh", "nas", cmd], capture_output=True, text=True, timeout=300)
-        ntfy.publish("diag", {"probe": "dockers", "out": (p.stdout + p.stderr)[-3500:]})
-        if p.returncode == 0: open(flag, "w").write(time.ctime())
-    except Exception as e: diag(f"dockers up failed: {e}")
 
 def usage_month():
     """Per device since the 1st of the month from the router's Traffic Analyzer (what survived), with names, to -diag."""
@@ -1305,102 +1279,6 @@ def localai_probe_once():
         if p.returncode == 0: open(flag, "w").write(time.ctime())
     except Exception as e: diag(f"localai probe failed: {e}")
 
-def vpn_de_try_once():
-    """Once (the owner, Dec 10: «نجرب المانيا ولو فرقت فالسرعه تمام، مفرقتش نرجع لانجلترا»): measure the VPN on UK,
-    move it to Germany (same Proton CA and key, TCP 443 as UDP is blocked here), measure again, keep the faster one."""
-    flag = "/data/vpn_de_1210"
-    if os.path.exists(flag): return
-    open(flag, "w").write("started")
-    time.sleep(90)
-    UK, DE = "84.20.17.196", ["194.126.177.6", "79.127.141.53", "149.88.102.97"]
-    def r(cmd, t=150):
-        try: return subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=t).stdout
-        except Exception as e: return "FAIL " + str(e)[:150]
-    def go(addr):
-        return r(f"nvram set vpn_client1_addr={addr}; nvram set vpn_client1_port=443; nvram set vpn_client1_proto=tcp-client; "
-                 "nvram commit; service restart_vpnclient1; i=0; while [ $i -lt 16 ]; do sleep 5; "
-                 "[ \"$(nvram get vpn_client1_state)\" = 2 ] && break; i=$((i+1)); done; nvram get vpn_client1_state").strip().endswith("2")
-    def measure():
-        out = {}
-        try:
-            p = subprocess.run(["ssh", "nas", "ping -c 10 -q 1.1.1.1 | tail -1"], capture_output=True, text=True, timeout=60).stdout
-            out["ping_ms"] = float(p.split("=")[1].split("/")[1])
-        except Exception: out["ping_ms"] = None
-        sp = []
-        for _ in range(3):
-            try:
-                t = time.time(); n = len(urllib.request.urlopen("https://speed.cloudflare.com/__down?bytes=10000000", timeout=60).read())
-                sp.append(round(n * 8 / (time.time() - t) / 1e6, 1))
-            except Exception: pass
-        out["mbit"] = max(sp) if sp else None
-        try: out["where"] = urllib.request.urlopen("https://ipinfo.io/country", timeout=15).read().decode().strip()
-        except Exception: out["where"] = "?"
-        return out
-    res = {"probe": "vpn-de", "uk": measure()}
-    de_addr = None
-    for a in DE:
-        if go(a): de_addr = a; break
-    res["de_addr"] = de_addr
-    if de_addr:
-        time.sleep(10); res["de"] = measure()
-        u, d = res["uk"], res["de"]
-        faster = bool(d.get("mbit") and u.get("mbit")) and (d.get("mbit") or 0) >= (u.get("mbit") or 0) * 1.15 or \
-                 (d.get("ping_ms") or 999) <= (u.get("ping_ms") or 999) - 15
-        res["keep"] = "DE" if faster else "UK"
-    else: res["keep"] = "UK"
-    if res["keep"] == "UK": res["back_to_uk"] = go(UK)
-    res["state"] = r("nvram get vpn_client1_addr; nvram get vpn_client1_state").split()
-    open(flag, "w").write(json.dumps(res))
-    ntfy.publish("diag", res)
-
-def vpn_uk_back_once():
-    """Once: the Germany test kept DE on a bad measure (both null, 0 >= 0). Measured again from the Mac:
-    DE ping 99 ms vs UK 109, download 10 vs 13 Mbit, not clearly faster, so back to the UK as he asked."""
-    flag = "/data/vpn_uk_back_1210"
-    if os.path.exists(flag): return
-    open(flag, "w").write("started")
-    time.sleep(60)
-    try:
-        out = subprocess.run(["ssh", "router", "nvram set vpn_client1_addr=84.20.17.196; nvram set vpn_client1_port=443; "
-            "nvram set vpn_client1_proto=tcp-client; nvram commit; service restart_vpnclient1; i=0; while [ $i -lt 16 ]; do sleep 5; "
-            "[ \"$(nvram get vpn_client1_state)\" = 2 ] && break; i=$((i+1)); done; nvram get vpn_client1_addr; nvram get vpn_client1_state"],
-            capture_output=True, text=True, timeout=150).stdout.split()
-    except Exception as e: out = ["FAIL", str(e)[:150]]
-    try: where = urllib.request.urlopen("https://ipinfo.io/country", timeout=15).read().decode().strip()
-    except Exception: where = "?"
-    res = {"probe": "vpn-uk-back", "router": out, "where": where}
-    open(flag, "w").write(json.dumps(res)); ntfy.publish("diag", res)
-
-def vpn_udp_ports_once():
-    """Once, after the UK is back: UDP 1194 got no answer (blocked here?); Proton also listens on UDP 51820, 80, 4569 and 5060.
-    Try them on the same UK server, keep the first that connects; none: TCP 443 as it is. The speed is then compared from the Mac."""
-    flag = "/data/vpn_udp_ports_1210"
-    if os.path.exists(flag): return
-    for _ in range(60):
-        try:
-            if json.load(open("/data/vpn_uk_back_1210")).get("router"): break
-        except Exception: pass
-        time.sleep(10)
-    open(flag, "w").write("started")
-    time.sleep(20)
-    tries = []
-    def r(cmd):
-        try: return subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=150).stdout.strip()
-        except Exception as e: return "FAIL " + str(e)[:150]
-    keep = None
-    for port in (51820, 80, 4569, 5060):
-        st = r(f"nvram set vpn_client1_proto=udp; nvram set vpn_client1_port={port}; nvram commit; service restart_vpnclient1; "
-               "i=0; while [ $i -lt 10 ]; do sleep 5; [ \"$(nvram get vpn_client1_state)\" = 2 ] && break; i=$((i+1)); done; "
-               "nvram get vpn_client1_state")
-        tries.append([port, st[-3:]])
-        if st.endswith("2"): keep = port; break
-    if keep is None:
-        tries.append(["tcp443", r("nvram set vpn_client1_proto=tcp-client; nvram set vpn_client1_port=443; nvram commit; "
-                                  "service restart_vpnclient1; sleep 45; nvram get vpn_client1_state")[-3:]])
-    res = {"probe": "vpn-udp-ports", "tries": tries, "kept": keep or "tcp443",
-           "now": r("nvram get vpn_client1_addr; nvram get vpn_client1_proto; nvram get vpn_client1_port; nvram get vpn_client1_state").split()}
-    open(flag, "w").write(json.dumps(res)); ntfy.publish("diag", res)
-
 def localai_stop_once():
     """Once (Dec 10, the owner said: «أوقفه، وأشيل إنه يقوم لوحده»): local-ai kept downloading (2.8 GB in 2 hours on a paid
     quota). Stop it first (and no restart on its own; docker update --restart unless-stopped + docker start bring it back),
@@ -1451,6 +1329,7 @@ def router_steps():
             try:
                 p = subprocess.run(["ssh", "router", cmd], capture_output=True, timeout=200)
                 out[label] = (p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace"))[-3500:]
+                if p.returncode == 255: out[label] = "FAIL ssh " + out[label][-300:]   # ssh couldn't reach the router
             except Exception as e: out[label] = "FAIL " + str(e)[:200]
         for label, argv in ROUTER_EXTRA.get(name, []):
             try: p = subprocess.run(argv, capture_output=True, timeout=60); out[label] = p.stdout.decode("utf-8", "replace")[-3000:]
@@ -1460,28 +1339,12 @@ def router_steps():
             except Exception as e: out["ta"] = "FAIL " + str(e)[:200]
         print("router step", name, json.dumps(out, ensure_ascii=False)[:2000], flush=True)
         ntfy.publish("diag", out)
-        if any(str(v).startswith("FAIL") or "ssh: connect" in str(v) or "Connection refused" in str(v) for v in out.values()):
+        if any(str(v).startswith("FAIL") for v in out.values()):   # not text in the output: OpenVPN logs say «Connection refused» too
             time.sleep(300); continue   # the router didn't answer: not done, the next start tries again
         done.append(name)
         try: json.dump(done, open("/data/router_steps.json", "w"))
         except Exception: pass
         time.sleep(30)
-
-def cam1_off_once():
-    """Once (the owner, Dec 10: «اعمل disable لكاميرا ١ خالص», and it isn't in Surveillance Center at all):
-    Cam1 out of the camera list, so no checks, fixes, calls or tile about it."""
-    flag = "/data/cam1_gone"
-    if os.path.exists(flag): return
-    time.sleep(20)
-    try:
-        d = json.load(open(CAM_FILE, encoding="utf-8"))
-        hit = [c for c in d.get("cameras") or [] if (c.get("name") or "").lower() == "cam1"]
-        d["cameras"] = [c for c in d.get("cameras") or [] if c not in hit]   # he says it isn't in the NAS at all: gone from the list
-        json.dump(d, open(CAM_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        cam_log(f"Cam1 removed from the camera list ({len(hit)} found)")
-    except Exception as e: cam_log(f"Cam1 off here failed: {e}")
-    try: open(flag, "w").write(time.ctime())
-    except Exception: pass
 
 USAGE_AT = os.environ.get("USAGE_CALL_AT", "19:00")
 USAGE = "/data/usage.json"   # {"days": {"YYYY-MM-DD": {mac: [rx, tx]}}, "names": {mac: name}, "sent": ["YYYY-MM"]}
@@ -1513,8 +1376,8 @@ def usage_snapshot():
     import sqlite3
     raw = subprocess.run(["ssh", "router", "cat /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db"], capture_output=True, timeout=120).stdout
     if len(raw) < 1000: raise RuntimeError("no Traffic Analyzer data")
-    open("/tmp/ta.db", "wb").write(raw)
-    c = sqlite3.connect("/tmp/ta.db")
+    open("/tmp/ta_usage.db", "wb").write(raw)   # its own file: _ta_today may read /tmp/ta.db at the same time
+    c = sqlite3.connect("/tmp/ta_usage.db")
     try: u = json.load(open(USAGE))
     except (OSError, ValueError): u = {}
     days = u.setdefault("days", {})
@@ -1575,7 +1438,6 @@ def health_sweep():
         try: last = float(open(mark).read().strip())
         except Exception: last = 0
         if time.time() - last > 6.5 * 86400:
-            open(mark, "w").write(str(time.time()))
             out = {"probe": "sweep", "at": time.strftime("%F %T")}
             for k, argv, t in (("nas", ["ssh", "nas", SWEEP_NAS], 180), ("router", ["ssh", "router", SWEEP_ROUTER], 120)):
                 try:
@@ -1588,6 +1450,7 @@ def health_sweep():
                 out["data"] = p.stdout[-2500:]
             except Exception as e: out["data"] = "FAIL " + str(e)[:200]
             ntfy.publish("diag", out)
+            open(mark, "w").write(str(time.time()))   # after, so a restart mid-sweep runs it again
         time.sleep(3600)
 
 def watch_usage():
@@ -1597,12 +1460,15 @@ def watch_usage():
     mark = "/data/usage_call.last"
     while True:
         try:
-            u = usage_snapshot()
+            try: u = usage_snapshot()
+            except Exception as e:   # router down or the db mid-write: the call still goes, from what was stored
+                print("usage snapshot:", e, flush=True)
+                try: u = json.load(open(USAGE))
+                except Exception: u = None
             today = time.strftime("%Y-%m-%d")
             try: last = open(mark).read().strip()
             except OSError: last = ""
-            if time.strftime("%H:%M") >= USAGE_AT and last != today:
-                open(mark, "w").write(today)
+            if u and time.strftime("%H:%M") >= USAGE_AT and last != today:
                 first, end = _cycle()
                 tb = usage_table(first, today, u)
                 top = "، ".join(f"{n} {g}" for n, g, _, _ in tb["top"][:5])
@@ -1612,6 +1478,7 @@ def watch_usage():
                        + ("" if tb["first_day"] <= first else f" الأرقام متسجلة من {int(tb['first_day'][8:])}/{int(tb['first_day'][5:7])} بس."))
                 report(txt, None, "استهلاك النت")
                 ntfy.publish("diag", {"probe": "usage-day", **tb})
+                open(mark, "w").write(today)   # only once it went
         except Exception as e:
             print("usage:", e, flush=True)
         time.sleep(600)
@@ -2133,7 +2000,8 @@ def devices(msg):
                     if cm.get("name") in want:
                         if want[cm["name"]]: cm["label"] = want[cm["name"]]
                         else: cm.pop("label", None)
-                with open(CAM_FILE, "w", encoding="utf-8") as f: json.dump(cj, f, ensure_ascii=False, indent=1)
+                with open(CAM_FILE + ".tmp", "w", encoding="utf-8") as f: json.dump(cj, f, ensure_ascii=False, indent=1)
+                os.replace(CAM_FILE + ".tmp", CAM_FILE)   # readers never see it half-written
             if "cams_tv" in req:
                 if req["cams_tv"]: open(FACE_ON_FILE, "w").close()
                 elif os.path.exists(FACE_ON_FILE): os.remove(FACE_ON_FILE)
@@ -2384,15 +2252,10 @@ if __name__ == "__main__":
     threading.Thread(target=watch_faces, daemon=True).start()
     threading.Thread(target=router_steps, daemon=True).start()
     threading.Thread(target=cc_version_note, daemon=True).start()
-    threading.Thread(target=dockers_up_once, daemon=True).start()
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=localai_stop_once, daemon=True).start()
-    threading.Thread(target=vpn_de_try_once, daemon=True).start()
-    threading.Thread(target=vpn_uk_back_once, daemon=True).start()
-    threading.Thread(target=vpn_udp_ports_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=health_sweep, daemon=True).start()
-    threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
