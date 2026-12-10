@@ -2100,6 +2100,9 @@
               return "اتسجل. ودّعه بجملة واحدة قصيرة بس.";
             }
             if (fc.name === "end_call" || fc.name === "submit_answer") toolThisTurn = true;
+            // it hung up before saying anything (seen 2026-12-10 17:36: the usage report call, submit_answer + end_call at 1.5 s,
+            // he heard nothing): not before it has spoken or he has
+            if (fc.name === "end_call" && !heard && !(live && live.audioIn)) { mark("end_call refused: nothing said yet"); return "لسه ماقلتش أي حاجة وهو ماسمعش منك كلمة. قول الكلام اللي معاك الأول بصوتك (التقرير أو السؤال)، وبعدين استنى رده."; }
             if (fc.name === "end_call") { setTimeout(hangup, 1500); return "ok"; }
             return "unknown";
           },

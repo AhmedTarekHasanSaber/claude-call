@@ -1537,6 +1537,58 @@ def boot_net_watch():
         try: json.dump(dict(list(seen.items())[-10:]), open(mark, "w"))
         except Exception: pass
 
+CALLS_DIR = "/data/calls"
+
+def call_issues(d):
+    """What went wrong in one call, from its -log entry (empty = fine)."""
+    out, tl = [], [x[1] for x in (d.get("tl") or []) if isinstance(x, list) and len(x) > 1]
+    a = d.get("audio") or {}
+    if d.get("noSound"): out.append("no sound: " + "; ".join(map(str, d["noSound"]))[:300])
+    if d.get("gemini") and a and not a.get("chunks") and d.get("seconds", 0) >= 3: out.append("Gemini on but no audio played")
+    if any(str(t).startswith("phone voice") for t in tl): out.append("fell back to the phone voice")
+    if any(str(t).startswith("end_call refused") for t in tl): out.append("tried to hang up before speaking")
+    if d.get("kind") == "report" and d.get("seconds", 99) < 5 and not (a and a.get("chunks")): out.append("report call ended in under 5 s with nothing heard")
+    if d.get("gemErr"): out.append("gemini error: " + json.dumps(d["gemErr"], ensure_ascii=False)[:200])
+    if d.get("drops"): out.append(f"dropped {len(d['drops'])}x")
+    if a.get("gaps", 0) >= 5: out.append(f"audio gaps {a['gaps']}")
+    return out
+
+def watch_calls():
+    """The owner (Dec 11): «سجّل المشاكل والمكالمات من نفسك أول بأول عشان تحللهم وتحسنهم». ntfy keeps a call's log
+    12 h only: every call goes to /data/calls/<month>.jsonl for good, and a call with a problem goes to -diag at once
+    as "call-issue" (the twice-a-day review reads them)."""
+    os.makedirs(CALLS_DIR, exist_ok=True)
+    pos = CALLS_DIR + "/since"
+    time.sleep(40)
+    while True:
+        try:
+            since = open(pos).read().strip() or "12h"
+        except OSError: since = "12h"
+        try:
+            url = f"{ntfy.SERVER}/{ntfy.CHANNEL}-log/json?poll=1&since={since}"
+            raw = urllib.request.urlopen(url, timeout=30).read().decode()
+            last = None
+            for line in raw.splitlines():
+                m = json.loads(line)
+                if m.get("event") != "message": continue
+                last = m["id"]
+                att = (m.get("attachment") or {}).get("url")
+                body = urllib.request.urlopen(att, timeout=30).read().decode() if att else m.get("message", "")
+                try: d = json.loads(body)
+                except ValueError: continue
+                d["_ntfy"] = m["id"]
+                with open(CALLS_DIR + "/" + time.strftime("%Y-%m") + ".jsonl", "a", encoding="utf-8") as f:
+                    f.write(json.dumps(d, ensure_ascii=False) + "\n")
+                bad = call_issues(d)
+                if bad:
+                    ntfy.publish("diag", {"probe": "call-issue", "at": time.strftime("%F %T", time.localtime((d.get("ts") or 0) / 1000)),
+                                          "kind": d.get("kind"), "title": d.get("title"), "seconds": d.get("seconds"), "issues": bad,
+                                          "tl": (d.get("tl") or [])[-25:], "audio": d.get("audio")})
+            if last: open(pos, "w").write(last)
+        except Exception as e:
+            print("calls:", e, flush=True)
+        time.sleep(300)
+
 def watch_usage():
     """The owner asked (Dec 10): a call every day at 19:00 with the internet used this month (from the 15th) and the
     top 5 devices in GB. Hourly: keep each day's per-device numbers."""
@@ -2344,6 +2396,7 @@ if __name__ == "__main__":
     threading.Thread(target=ollama_who_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=health_sweep, daemon=True).start()
+    threading.Thread(target=watch_calls, daemon=True).start()
     threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
