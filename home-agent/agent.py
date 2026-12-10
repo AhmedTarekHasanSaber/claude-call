@@ -1344,7 +1344,7 @@ def vpn_de_try_once():
     if de_addr:
         time.sleep(10); res["de"] = measure()
         u, d = res["uk"], res["de"]
-        faster = (d.get("mbit") or 0) >= (u.get("mbit") or 0) * 1.15 or \
+        faster = bool(d.get("mbit") and u.get("mbit")) and (d.get("mbit") or 0) >= (u.get("mbit") or 0) * 1.15 or \
                  (d.get("ping_ms") or 999) <= (u.get("ping_ms") or 999) - 15
         res["keep"] = "DE" if faster else "UK"
     else: res["keep"] = "UK"
@@ -1352,6 +1352,24 @@ def vpn_de_try_once():
     res["state"] = r("nvram get vpn_client1_addr; nvram get vpn_client1_state").split()
     open(flag, "w").write(json.dumps(res))
     ntfy.publish("diag", res)
+
+def vpn_uk_back_once():
+    """Once: the Germany test kept DE on a bad measure (both null, 0 >= 0). Measured again from the Mac:
+    DE ping 99 ms vs UK 109, download 10 vs 13 Mbit, not clearly faster, so back to the UK as he asked."""
+    flag = "/data/vpn_uk_back_1210"
+    if os.path.exists(flag): return
+    open(flag, "w").write("started")
+    time.sleep(60)
+    try:
+        out = subprocess.run(["ssh", "router", "nvram set vpn_client1_addr=84.20.17.196; nvram set vpn_client1_port=443; "
+            "nvram set vpn_client1_proto=tcp-client; nvram commit; service restart_vpnclient1; i=0; while [ $i -lt 16 ]; do sleep 5; "
+            "[ \"$(nvram get vpn_client1_state)\" = 2 ] && break; i=$((i+1)); done; nvram get vpn_client1_addr; nvram get vpn_client1_state"],
+            capture_output=True, text=True, timeout=150).stdout.split()
+    except Exception as e: out = ["FAIL", str(e)[:150]]
+    try: where = urllib.request.urlopen("https://ipinfo.io/country", timeout=15).read().decode().strip()
+    except Exception: where = "?"
+    res = {"probe": "vpn-uk-back", "router": out, "where": where}
+    open(flag, "w").write(json.dumps(res)); ntfy.publish("diag", res)
 
 def localai_stop_once():
     """Once (Dec 10, the owner said: «أوقفه، وأشيل إنه يقوم لوحده»): local-ai kept downloading (2.8 GB in 2 hours on a paid
@@ -2292,6 +2310,7 @@ if __name__ == "__main__":
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=localai_stop_once, daemon=True).start()
     threading.Thread(target=vpn_de_try_once, daemon=True).start()
+    threading.Thread(target=vpn_uk_back_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
