@@ -1247,28 +1247,18 @@ def router_steps():
         time.sleep(30)
 
 def cam1_off_once():
-    """Once (the owner, Dec 10: «اعمل disable لكاميرا ١ خالص»): Cam1 off here (no checks, fixes or calls about it)
-    and disabled in Surveillance Center, not deleted."""
-    flag = "/data/cam1_off_done2"   # the first try (…_done) hit no internet
+    """Once (the owner, Dec 10: «اعمل disable لكاميرا ١ خالص», and it isn't in Surveillance Center at all):
+    Cam1 out of the camera list, so no checks, fixes, calls or tile about it."""
+    flag = "/data/cam1_gone"
     if os.path.exists(flag): return
     time.sleep(20)
     try:
         d = json.load(open(CAM_FILE, encoding="utf-8"))
         hit = [c for c in d.get("cameras") or [] if (c.get("name") or "").lower() == "cam1"]
-        for c in hit: c["off"] = True
+        d["cameras"] = [c for c in d.get("cameras") or [] if c not in hit]   # he says it isn't in the NAS at all: gone from the list
         json.dump(d, open(CAM_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        cam_log(f"Cam1 off here ({len(hit)} found)")
+        cam_log(f"Cam1 removed from the camera list ({len(hit)} found)")
     except Exception as e: cam_log(f"Cam1 off here failed: {e}")
-    try:
-        out, _ = run_claude(
-            "صاحب البيت طلب: «اعمل disable لكاميرا ١ خالص». "
-            f"اقرا {CAM_NOTES} و{CAM_FILE}. اعمل Disable للكاميرا Cam1 بس في Surveillance Center على الـ NAS (ssh nas)، "
-            "بنفس الطريقة اللي الواجهة بتعملها (Disable، مش Delete). ماتمسحش الكاميرا ولا تسجيلاتها ولا تغيّر إعداداتها، وماتلمسش أي كاميرا تانية ولا كاميرا الهاسكي. "
-            f"لو محتاج تسجيل دخول، البيانات في {NAS_LOGIN} (ماتقولهاش ولا تكتبها في حتة). "
-            "اتأكد بعدها إن حالتها بقت Disabled فعلاً، واكتب ده في " + CAM_NOTES + ". في الآخر قول في جملة: اتعملت ولا لأ وليه.")
-        cam_log("Cam1 disable in Surveillance Center: " + (out or "")[-300:])
-        if "API Error" in (out or ""): return   # no internet now: try again at the next start
-    except Exception as e: cam_log(f"Cam1 disable job failed: {e}"); return
     try: open(flag, "w").write(time.ctime())
     except Exception: pass
 
