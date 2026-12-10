@@ -23,13 +23,16 @@ MODES = {"ARRIVING": "وضع الوصول", "WORKING": "وضع الشغل", "AWA
 # The home internet can't reach the site's own (regional) addresses, the cloud can (seen 2026-12-09). Netlify's global
 # load balancers serve every Netlify site by name, so the same request goes there, with the same name and certificate.
 NETLIFY_LB = ["75.2.60.5", "99.83.231.61"]
-_via = [None]   # the address that worked last, tried first next time
+VIA = "/data/desk_via"   # the address that worked last, kept between runs: each run is a new process, and trying the
+                         # unreachable one first cost 12 s per call, so login + state passed the agent's 30 s (2026-12-10)
+try: _via = [open(VIA).read().strip() or None]
+except OSError: _via = [None]
 
 
 def _send(ip, base, path, data, h, method):
     u = urllib.parse.urlsplit(base)
     ctx = ssl.create_default_context()
-    raw = socket.create_connection((ip or u.hostname, u.port or 443), timeout=12)
+    raw = socket.create_connection((ip or u.hostname, u.port or 443), timeout=6)
     conn = http.client.HTTPSConnection(u.hostname, u.port or 443, timeout=20, context=ctx)
     conn.sock = ctx.wrap_socket(raw, server_hostname=u.hostname)   # the certificate is still checked against the site's name
     conn.request(method, path, body=data, headers=h)
@@ -46,7 +49,12 @@ def call(base, path, body=None, token=None):
     err = None
     for ip in dict.fromkeys([_via[0], None, *NETLIFY_LB]):
         try:
-            res = _send(ip, base, path, data, h, method); _via[0] = ip; return res
+            res = _send(ip, base, path, data, h, method)
+            if ip != _via[0]:
+                _via[0] = ip
+                try: open(VIA, "w").write(ip or "")
+                except OSError: pass
+            return res
         except (OSError, http.client.HTTPException) as e: err = e   # unreachable from here: the next address
     raise SystemExit(f"مش قادر أوصل لبوابة المكتب من البيت ({err})")
 
