@@ -1305,6 +1305,54 @@ def localai_probe_once():
         if p.returncode == 0: open(flag, "w").write(time.ctime())
     except Exception as e: diag(f"localai probe failed: {e}")
 
+def vpn_de_try_once():
+    """Once (the owner, Dec 10: «نجرب المانيا ولو فرقت فالسرعه تمام، مفرقتش نرجع لانجلترا»): measure the VPN on UK,
+    move it to Germany (same Proton CA and key, TCP 443 as UDP is blocked here), measure again, keep the faster one."""
+    flag = "/data/vpn_de_1210"
+    if os.path.exists(flag): return
+    open(flag, "w").write("started")
+    time.sleep(90)
+    UK, DE = "84.20.17.196", ["194.126.177.6", "79.127.141.53", "149.88.102.97"]
+    def r(cmd, t=150):
+        try: return subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=t).stdout
+        except Exception as e: return "FAIL " + str(e)[:150]
+    def go(addr):
+        return r(f"nvram set vpn_client1_addr={addr}; nvram set vpn_client1_port=443; nvram set vpn_client1_proto=tcp-client; "
+                 "nvram commit; service restart_vpnclient1; i=0; while [ $i -lt 16 ]; do sleep 5; "
+                 "[ \"$(nvram get vpn_client1_state)\" = 2 ] && break; i=$((i+1)); done; nvram get vpn_client1_state").strip().endswith("2")
+    def measure():
+        out = {}
+        try:
+            p = subprocess.run(["ssh", "nas", "ping -c 10 -q 1.1.1.1 | tail -1"], capture_output=True, text=True, timeout=60).stdout
+            out["ping_ms"] = float(p.split("=")[1].split("/")[1])
+        except Exception: out["ping_ms"] = None
+        sp = []
+        for _ in range(3):
+            try:
+                t = time.time(); n = len(urllib.request.urlopen("https://speed.cloudflare.com/__down?bytes=10000000", timeout=60).read())
+                sp.append(round(n * 8 / (time.time() - t) / 1e6, 1))
+            except Exception: pass
+        out["mbit"] = max(sp) if sp else None
+        try: out["where"] = urllib.request.urlopen("https://ipinfo.io/country", timeout=15).read().decode().strip()
+        except Exception: out["where"] = "?"
+        return out
+    res = {"probe": "vpn-de", "uk": measure()}
+    de_addr = None
+    for a in DE:
+        if go(a): de_addr = a; break
+    res["de_addr"] = de_addr
+    if de_addr:
+        time.sleep(10); res["de"] = measure()
+        u, d = res["uk"], res["de"]
+        faster = (d.get("mbit") or 0) >= (u.get("mbit") or 0) * 1.15 or \
+                 (d.get("ping_ms") or 999) <= (u.get("ping_ms") or 999) - 15
+        res["keep"] = "DE" if faster else "UK"
+    else: res["keep"] = "UK"
+    if res["keep"] == "UK": res["back_to_uk"] = go(UK)
+    res["state"] = r("nvram get vpn_client1_addr; nvram get vpn_client1_state").split()
+    open(flag, "w").write(json.dumps(res))
+    ntfy.publish("diag", res)
+
 def localai_stop_once():
     """Once (Dec 10, the owner said: «أوقفه، وأشيل إنه يقوم لوحده»): local-ai kept downloading (2.8 GB in 2 hours on a paid
     quota). Stop it first (and no restart on its own; docker update --restart unless-stopped + docker start bring it back),
@@ -2243,6 +2291,7 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=localai_stop_once, daemon=True).start()
+    threading.Thread(target=vpn_de_try_once, daemon=True).start()
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
