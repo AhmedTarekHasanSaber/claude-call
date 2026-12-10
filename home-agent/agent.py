@@ -1182,7 +1182,8 @@ ROUTER_STEPS = [
     # (syslog: «ntp sync fail» for minutes, then «time disparity of 1547416 minutes»), and Traffic Analyzer
     # and the monthly counter throw away history that looks like it is from the future. Fix: save the time
     # every 15 min to /jffs (only once NTP is synced) and set it back first thing at boot (Merlin init-start).
-    ("r4-clock", [
+    ("r4b-clock", [   # r4 found the router unreachable (it was restarting, no internet): again
+
         ("before", "ls -la /jffs/scripts/ 2>&1; for f in /jffs/scripts/init-start /jffs/scripts/services-start; do echo \"== $f\"; cat $f 2>&1; done"),
         ("init", "f=/jffs/scripts/init-start; mkdir -p /jffs/scripts; [ -f $f ] || printf '#!/bin/sh\\n' > $f; "
                  "grep -q savedtime $f || printf '%s\\n' '# savedtime: no clock battery, start from the last saved time, not 2024 (keeps the usage history)' "
@@ -1238,6 +1239,8 @@ def router_steps():
             except Exception as e: out["ta"] = "FAIL " + str(e)[:200]
         print("router step", name, json.dumps(out, ensure_ascii=False)[:2000], flush=True)
         ntfy.publish("diag", out)
+        if any(str(v).startswith("FAIL") or "ssh: connect" in str(v) or "Connection refused" in str(v) for v in out.values()):
+            time.sleep(300); continue   # the router didn't answer: not done, the next start tries again
         done.append(name)
         try: json.dump(done, open("/data/router_steps.json", "w"))
         except Exception: pass
