@@ -1219,6 +1219,31 @@ def router_steps():
         except Exception: pass
         time.sleep(30)
 
+def cam1_off_once():
+    """Once (the owner, Dec 10: «اعمل disable لكاميرا ١ خالص»): Cam1 off here (no checks, fixes or calls about it)
+    and disabled in Surveillance Center, not deleted."""
+    flag = "/data/cam1_off_done"
+    if os.path.exists(flag): return
+    time.sleep(20)
+    try:
+        d = json.load(open(CAM_FILE, encoding="utf-8"))
+        hit = [c for c in d.get("cameras") or [] if (c.get("name") or "").lower() == "cam1"]
+        for c in hit: c["off"] = True
+        json.dump(d, open(CAM_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        cam_log(f"Cam1 off here ({len(hit)} found)")
+    except Exception as e: cam_log(f"Cam1 off here failed: {e}")
+    try:
+        out, _ = run_claude(
+            "صاحب البيت طلب: «اعمل disable لكاميرا ١ خالص». "
+            f"اقرا {CAM_NOTES} و{CAM_FILE}. اعمل Disable للكاميرا Cam1 بس في Surveillance Center على الـ NAS (ssh nas)، "
+            "بنفس الطريقة اللي الواجهة بتعملها (Disable، مش Delete). ماتمسحش الكاميرا ولا تسجيلاتها ولا تغيّر إعداداتها، وماتلمسش أي كاميرا تانية ولا كاميرا الهاسكي. "
+            f"لو محتاج تسجيل دخول، البيانات في {NAS_LOGIN} (ماتقولهاش ولا تكتبها في حتة). "
+            "اتأكد بعدها إن حالتها بقت Disabled فعلاً، واكتب ده في " + CAM_NOTES + ". في الآخر قول في جملة: اتعملت ولا لأ وليه.")
+        cam_log("Cam1 disable in Surveillance Center: " + (out or "")[-300:])
+    except Exception as e: cam_log(f"Cam1 disable job failed: {e}")
+    try: open(flag, "w").write(time.ctime())
+    except Exception: pass
+
 def watch_faces():
     """Every 10 s: new face (and person) clips → the TV, waking it up first if it is off (the owner asked for that)."""
     threading.Thread(target=serve_clips, daemon=True).start()
@@ -1986,5 +2011,6 @@ if __name__ == "__main__":
     threading.Thread(target=mcp_server.serve, daemon=True).start()
     threading.Thread(target=watch_faces, daemon=True).start()
     threading.Thread(target=router_steps, daemon=True).start()
+    threading.Thread(target=cam1_off_once, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
