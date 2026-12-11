@@ -2107,7 +2107,9 @@
               const a2 = fc.args || {};
               // it answered for him before he said a word (seen: «عايز حاجة تانية؟» then «خلاص» by itself, and his
               // request that came next was lost): wait for him
-              if (isReport && !heard) return "هو لسه ماردش بكلمة. ماتسجلش رد مكانه: استنى يتكلم، وسجّل اللي هو قاله.";
+              // any call, not only reports: an alert with one button («تمام، أنا عارف») was answered by itself at 1.7 s,
+              // before the question was said (Dec 11)
+              if (!heard) { mark("submit refused: he said nothing yet"); return "هو لسه ماردش بكلمة. ماتسجلش رد مكانه: قول الكلام اللي معاك الأول بصوتك، واستنى هو يرد، وسجّل اللي هو قاله."; }
               submit(a2.answer || "", a2.decision || "", "voice");
               if (BYE.test(aiSinceUser) && live) {   // it already said goodbye: don't let it say it again
                 const l = live; setTimeout(() => { l.silenced = true; }, l.remainingMs + 50);
