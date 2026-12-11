@@ -2157,10 +2157,14 @@ def watch_names():
         try:
             if n % 20 == 0: _sync_router_scripts()
             cmd = ("cat /proc/net/arp; echo ==flows; sh /jffs/scripts/cc-flows.sh take; echo ==wuta; sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db "
-                   "\"select lower(mac), sum(rx + tx) from traffic where app_name = 'Windows Update' and timestamp > strftime('%s', 'now') - 86400 group by 1\"")
+                   "\"select lower(mac), sum(rx + tx) from traffic where app_name = 'Windows Update' and timestamp > strftime('%s', 'now') - 86400 group by 1\""
+                   "; echo ==net; cat /jffs/ccnet.log 2>/dev/null; echo ==ping; tail -20 /tmp/ccnet.ping 2>/dev/null; echo ==fail; cat /tmp/ccnet.fail 2>/dev/null")
             cmd = "cat /var/lib/misc/dnsmasq.leases; echo ==arp; " + cmd
             out = subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=120).stdout
+            out, _, net_txt = out.partition("==net\n")
             out, _, wuta_txt = out.partition("==wuta")
+            try: _netcut_update(net_txt)
+            except Exception as e: print("netcut:", e, flush=True)
             arp, _, flows_txt = out.partition("==flows")
             leases, _, arp = arp.partition("==arp")
             for l in leases.splitlines():   # a device whose ARP entry expired is still known by its lease
@@ -2180,6 +2184,43 @@ def watch_names():
         except Exception as e: print("names:", e, flush=True)
         n += 1
         time.sleep(180)
+
+NETCUTS = "/data/net_cuts.json"   # the internet line's cuts, from the router's ping (cc-net.sh): {"cuts": [[from, to]], "ping": [[t, ms]], "down": t|null}
+def _netcut_update(txt):
+    """The router pings the internet every minute and keeps each cut (2 minutes or more) in /jffs/ccnet.log; a new one
+    goes to the logbook («النت قطع ٧ دقايق»). The first read takes the old ones in quietly."""
+    log, _, rest = txt.partition("==ping")
+    ping, _, fail = rest.partition("==fail")
+    try: d = json.load(open(NETCUTS))
+    except (OSError, ValueError): d = {}
+    first = "cuts" not in d
+    have = {tuple(c) for c in d.get("cuts", [])}
+    for ln in log.splitlines():
+        f = ln.split()
+        if len(f) == 2 and f[0].isdigit() and f[1].isdigit():
+            c = (int(f[0]), int(f[1]))
+            if c not in have and c[1] >= c[0]:
+                have.add(c)
+                if not first:
+                    m = max(1, round((c[1] - c[0]) / 60))
+                    mt = "دقيقة" if m == 1 else "دقيقتين" if m == 2 else f"{m} دقايق" if m <= 10 else f"{m} دقيقة" if m < 60 else f"{m // 60} ساعة و{m % 60} دقيقة"
+                    house_event("netdown", f"النت قطع {mt} (من {time.strftime('%H:%M', time.localtime(c[0]))})")
+                    diag(f"internet cut {m} min from {time.strftime('%F %H:%M', time.localtime(c[0]))}")
+    d["cuts"] = sorted(have)[-400:]
+    pg = [[int(a), int(b)] for a, b in (l.split()[:2] for l in ping.splitlines() if len(l.split()) >= 2) if a.isdigit() and b.isdigit()]
+    if pg: d["ping"] = pg[-20:]
+    fs = fail.split()
+    d["down"] = int(fs[0]) if len(fs) >= 2 and fs[0].isdigit() and fs[1].isdigit() and int(fs[1]) >= 2 else None
+    d["at"] = time.time()
+    tmp = NETCUTS + ".tmp"; json.dump(d, open(tmp, "w")); os.replace(tmp, NETCUTS)
+
+def _netq_info():
+    """For the app's «خط النت»: the cuts (3 months, newest first), the round trip now and its usual value."""
+    try: d = json.load(open(NETCUTS))
+    except (OSError, ValueError): return {}
+    pg = [p[1] for p in d.get("ping") or []]
+    return {"cuts": [{"from": a, "to": b} for a, b in (d.get("cuts") or [])[::-1] if time.time() - b < 93 * 86400][:300],
+            "ping": pg[-1] if pg else None, "ping_med": sorted(pg)[len(pg) // 2] if pg else None, "down": d.get("down"), "at": d.get("at")}
 
 NETDEV = "/data/net_devices.json"   # every device ever seen on the home network: {"init": t, "devs": {mac: {ip, host, first, last}}}
 def _netdev_load():
@@ -2994,7 +3035,8 @@ def heartbeat_loop():
                                 "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"),
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
                                 "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary(),
-                                "net_on": sum(1 for x in _net_view() if x["on"])})
+                                "net_on": sum(1 for x in _net_view() if x["on"]), "netq": {k: v for k, v in _netq_info().items() if k != "cuts"},
+                                "last_netcut": (_netq_info().get("cuts") or [None])[0]})
         except Exception as e: print("heartbeat:", e, flush=True)
         time.sleep(300)
 
@@ -3055,6 +3097,7 @@ def devices_state():
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
         "problems": problems_list(),
         "usage": _usage_view(),
+        "netq": _netq_info(),
     }
 
 def _clips_url():

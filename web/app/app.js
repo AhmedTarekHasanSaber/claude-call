@@ -483,16 +483,21 @@
 
   // «البيت دلوقتي»: is the NAS alive, today's internet, open problems, the last power cut; each opens its page
   const mbTxt = (x) => x >= 1000 ? (x / 1000).toFixed(x >= 10000 ? 0 : 1) + " جيجا" : Math.round(x) + " ميجا";
-  const agoTxt = (sec) => sec < 90 ? "دلوقتي" : sec < 3600 ? "من " + Math.round(sec / 60) + " دقيقة" : sec < 86400 ? "من " + Math.round(sec / 3600) + " ساعة" : "من " + Math.round(sec / 86400) + " يوم";
+  const agoTxt = (sec) => !isFinite(sec) ? "—" : sec < 90 ? "دلوقتي" : sec < 3600 ? "من " + Math.round(sec / 60) + " دقيقة" : sec < 86400 ? "من " + Math.round(sec / 3600) + " ساعة" : "من " + Math.round(sec / 86400) + " يوم";
   // in the morning (5:00 -> 13:00): what happened while he slept, from the NAS's heartbeat; a tap opens the logbook
   function nightCard() {
     const h = House.get(), hr = new Date().getHours();
     if (!h || !h.night || hr < 5 || hr >= 13 || localStorage.getItem("nightSeen") === String(h.night.to)) return "";
+    if (House.age(h) >= 720 || h.t < h.night.to - 600) {   // the NAS silent (Dec 12) or the night not over: don't call it a quiet night
+      if (House.age(h) < 720) return "";
+      return `<div class="card pad nightcard" id="nightcard"><div class="nhead"><b>🌙 وانت نايم</b></div><div class="nlist"><span>⚠️ الـ NAS ماكانش بيرد ${agoTxt(House.age(h)).replace("من ", "من ")}، فمعرفش إيه اللي حصل بعدها</span></div></div>`;
+    }
     const n = h.night.n || {}, parts = [];
     if (n.cam) parts.push(`📹 ${n.cam} ${n.cam === 1 ? "حركة" : "حركات"} على الكاميرات`);
     if (n.power) parts.push(`⚡ النور قطع ${n.power === 1 ? "مرة" : n.power + " مرات"}`);
     if (n.problem) parts.push(`⚠️ ${n.problem} ${n.problem === 1 ? "مشكلة" : "مشاكل"}` + (n.solved ? ` (${n.solved} اتحلت)` : ""));
     if (n.tv) parts.push("📺 التلفزيون فصل من الشبكة");
+    if (n.netdown) parts.push(`📡 خط النت قطع ${n.netdown === 1 ? "مرة" : n.netdown + " مرات"}`);
     if (n.newdev) parts.push(`📶 ${n.newdev === 1 ? "جهاز جديد" : n.newdev + " أجهزة جديدة"} دخل الشبكة`);
     if (n.net) parts.push(`🌐 ${n.net} ${n.net === 1 ? "حاجة" : "حاجات"} في النت`);
     if (n.update) parts.push("🔄 الـ NAS اتحدّث");
@@ -544,12 +549,12 @@
   // «سجل البيت»: what happened in the house (camera events, power cuts, problems and their fixes, the TV on the
   // network, internet hogs, Windows Update blocks, desk moves, NAS updates), newest first, by day; kept on the phone
   const EV_KIND = { cam: ["📹", "الكاميرات"], power: ["⚡", "الكهربا"], problem: ["⚠️", "المشاكل"], solved: ["✅", "المشاكل"], tv: ["📺", "الأجهزة"],
-    desk: ["🪑", "الأجهزة"], net: ["🌐", "النت"], newdev: ["📶", "النت"], update: ["🔄", "الأجهزة"] };
+    desk: ["🪑", "الأجهزة"], net: ["🌐", "النت"], newdev: ["📶", "النت"], netdown: ["📡", "النت"], update: ["🔄", "الأجهزة"] };
   function houseLog() {
     let ev = (() => { try { return JSON.parse(localStorage.getItem("houseEvents") || "null"); } catch (e) { return null; } })(), f = "الكل", fresh = false;
     const m = document.createElement("div");
     const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
-    const dayName = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(Date.now() - 864e5);
+    const dayName = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
       return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
     const render = () => {
       const prev = m.querySelector(".logview"), top = prev ? prev.scrollTop : 0;
@@ -609,7 +614,7 @@
         const go = (cmd, wait) => { toast(wait); nasDevices(cmd).then((r) => { toast(r.result || "✓"); load(); }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
         const info = [x.host && x.host !== nm(x) ? "اسمه في الراوتر " + x.host : "", x.ip, x.mac, x.first ? "أول مرة شفته " + agoTxt(now() - x.first) : ""].filter(Boolean).join(" · ");
         if (x.paused != null) { actionMenu(nm(x), info, true, [["رجّع النت", () => go({ op: "act", what: "resume", mac: x.mac, name: nm(x) }, "برجّع النت…")]]); return; }
-        const morning = (() => { const d = new Date(); d.setHours(7, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); return Math.round((d - new Date()) / 60000); })();
+        const morning = (() => { const d = new Date(); d.setHours(7, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); return Math.max(1, Math.ceil((d - new Date()) / 60000)); })();
         const p = (min) => go({ op: "act", what: "pause", mac: x.mac, minutes: min, name: nm(x) }, "بقطع النت عن " + nm(x) + "…");
         actionMenu(nm(x), info, true, [["اقطع النت نص ساعة", () => p(30)], ["اقطع النت ساعة", () => p(60)], ["اقطع النت لحد الصبح (٧)", () => p(morning)], ["اقطع النت لحد ما أرجّعه", () => p(0), 1]]);
       });
@@ -629,7 +634,9 @@
     if (devs.length) out.push("أكتر الأجهزة النهارده: " + devs.map((e) => e.name + " " + mbTxt(e.today[0]) + (e.today[1].length ? " (" + e.today[1].slice(0, 2).map((x) => x[0] + " " + mbTxt(x[1])).join("، ") + ")" : "") + (e.paused != null ? " [النت مقطوع عنه]" : "")).join("؛ ") + ".");
     else if ((h.top_today || []).length) out.push("أكتر الأجهزة النهارده: " + h.top_today.map(([n, mb]) => n + " " + mbTxt(mb)).join("، ") + ".");
     out.push((h.problems || []).length ? "مشاكل مفتوحة: " + h.problems.map((p) => p[1]).join("؛ ") + "." : "مفيش مشاكل مفتوحة في البيت.");
-    if (h.last_cut) out.push("آخر قطع كهربا " + agoTxt(Date.now() / 1000 - h.last_cut.to) + " (" + Math.max(1, Math.round((h.last_cut.to - h.last_cut.from) / 60)) + " دقيقة).");
+    if (h.netq && h.netq.down) out.push("خط النت قاطع دلوقتي من " + agoTxt(Date.now() / 1000 - h.netq.down).replace("من ", "") + ".");
+    else if (h.last_netcut) out.push("آخر قطع في خط النت " + agoTxt(Date.now() / 1000 - h.last_netcut.to) + " (" + Math.max(1, Math.round((h.last_netcut.to - h.last_netcut.from) / 60)) + " دقيقة)" + (h.netq && h.netq.ping != null ? "، والـ ping دلوقتي " + h.netq.ping + " ms" : "") + ".");
+    if (h.last_cut && h.last_cut.to) out.push("آخر قطع كهربا " + agoTxt(Date.now() / 1000 - h.last_cut.to) + " (" + Math.max(1, Math.round((h.last_cut.to - h.last_cut.from) / 60)) + " دقيقة).");
     if (h.last_event) out.push("آخر حاجة حصلت: " + h.last_event.x + " " + agoTxt(Date.now() / 1000 - h.last_event.t) + ".");
     return out.join("\n");
   }
@@ -845,13 +852,17 @@
       try {
         const st = JSON.parse(native.getState());
         if (!st.server || !st.channel) return House.get();
-        const r = await fetch(`${st.server}/${st.channel}-hb/json?poll=1&since=40m`);
-        const lines = (await r.text()).trim().split("\n").filter(Boolean);
+        const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
+        const r = await fetch(`${st.server}/${st.channel}-hb/json?poll=1&since=40m`, { signal: ac.signal });
+        const lines = (await r.text()).trim().split("\n").filter(Boolean); clearTimeout(to);
         for (let i = lines.length - 1; i >= 0; i--) {
-          const ev = JSON.parse(lines[i]);
-          if (ev.event !== "message") continue;
-          const m = JSON.parse(ev.message);
-          if (!House.get() || m.t >= House.get().t) localStorage.setItem("houseHB", JSON.stringify(m));
+          let m;
+          try { const ev = JSON.parse(lines[i]); if (ev.event !== "message") continue;
+            m = ev.attachment && ev.attachment.url ? await (await fetch(ev.attachment.url, { signal: ac.signal })).json() : JSON.parse(ev.message); }   // over 4 KB comes as a file
+          catch (e) { continue; }
+          if (!m || typeof m.t !== "number") continue;
+          const cur = House.get();
+          if (!cur || typeof cur.t !== "number" || m.t >= cur.t) localStorage.setItem("houseHB", JSON.stringify(m));
           break;
         }
       } catch (e) {}
@@ -868,6 +879,7 @@
   DEV_ICONS.desk = "<path d=\"M248,64H8A8,8,0,0,0,8,80h8V192a8,8,0,0,0,16,0V144H224v48a8,8,0,0,0,16,0V80h8a8,8,0,0,0,0-16ZM80,112H56a8,8,0,0,1,0-16H80a8,8,0,0,1,0,16Zm56,8a8,8,0,0,1-16,0V88a8,8,0,0,1,16,0Zm64-8H176a8,8,0,0,1,0-16h24a8,8,0,0,1,0,16Z\"/>";
   DEV_ICONS.bolt = "<path d=\"M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z\"/>";
   DEV_ICONS.wifi = "<path d=\"M140,204a12,12,0,1,1-12-12A12,12,0,0,1,140,204ZM237.08,87A172,172,0,0,0,18.92,87,8,8,0,0,0,29.08,99.37a156,156,0,0,1,197.84,0A8,8,0,0,0,237.08,87ZM205,122.77a124,124,0,0,0-153.94,0A8,8,0,0,0,61,135.31a108,108,0,0,1,134.06,0,8,8,0,0,0,11.24-1.3A8,8,0,0,0,205,122.77Zm-32.26,35.76a76.05,76.05,0,0,0-89.42,0,8,8,0,0,0,9.42,12.94,60,60,0,0,1,70.58,0,8,8,0,1,0,9.42-12.94Z\"/>";
+  DEV_ICONS.globe = "<path d=\"M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm87.62,96H175.79C174,83.49,159.94,57.67,148.41,42.4A88.19,88.19,0,0,1,215.63,120ZM96.23,136h63.54c-2.31,41.61-22.23,67.11-31.77,77C118.45,203.1,98.54,177.6,96.23,136Zm0-16C98.54,78.39,118.46,52.89,128,43c9.55,9.93,29.46,35.43,31.77,77Zm11.36-77.6C96.06,57.67,82,83.49,80.21,120H40.37A88.19,88.19,0,0,1,107.59,42.4ZM40.37,136H80.21c1.82,36.51,15.85,62.33,27.38,77.6A88.19,88.19,0,0,1,40.37,136Zm108,77.6c11.53-15.27,25.56-41.09,27.38-77.6h39.84A88.19,88.19,0,0,1,148.41,213.6Z\"/>";
   DEV_ICONS.chart = "<path d=\"M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16Z\"/>";
   DEV_ICONS.laptop = "<path d=\"M232,168h-8V72a24,24,0,0,0-24-24H56A24,24,0,0,0,32,72v96H24a8,8,0,0,0-8,8v16a24,24,0,0,0,24,24H216a24,24,0,0,0,24-24V176A8,8,0,0,0,232,168ZM112,72h32a8,8,0,0,1,0,16H112a8,8,0,0,1,0-16ZM224,192a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8v-8H224Z\"/>";
   // computers and the router: a tap opens a small menu; the choice goes to the house as a written request (the NAS does it)
@@ -928,27 +940,28 @@
     const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 60 ? `من ${m} دقيقة` : m < 1440 ? `من ${Math.round(m / 60)} ساعة` : `من ${Math.round(m / 1440)} يوم`; };
     const dur = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + " دقيقة" : Math.floor(m / 60) + " ساعة" + (m % 60 ? " و" + (m % 60) + " دقيقة" : ""); };
     const powerSub = () => { const p = d.power; if (!p) return "شغالة"; const c = (p.cuts || [])[0]; return c ? "شغالة · آخر قطع " + ago(c.to) : "شغالة · مفيش قطع متسجل"; };
-    function powerView() {
-      const p = d.power || {}, cuts = p.cuts || [], now = Date.now() / 1000;
+    function powerView(kind) {   // kind "net": the internet line's cuts (the router pings every minute), else the power's
+      const isNet = kind === "net", p = (isNet ? d.netq : d.power) || {}, cuts = p.cuts || [], now = Date.now() / 1000;
       const inDays = (n) => cuts.filter((c) => now - c.to < n * 86400);
       const total = (l) => l.reduce((a, c) => a + (c.to - c.from), 0);
       const fmt = (t) => new Date(t * 1000).toLocaleString("ar-EG", { weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" });
       // a week, a month, three months: each a button with its number of cuts and how long they lasted; the list shows the one picked
       const PER = [[7, "الأسبوع ده"], [30, "الشهر ده"], [90, "آخر ٣ شهور"]];
-      let per = +(localStorage.getItem("powPer") || 7);
+      let per = +(localStorage.getItem(isNet ? "netPer" : "powPer") || 7);
       const m = document.createElement("div");
       const render = () => {
         const sel = inDays(per), prev = m.querySelector(".powview"), top = prev ? prev.scrollTop : 0;
         m.innerHTML = `<div class="sheet-bg show" id="pwbg"></div><div class="sheet show alwsheet powview"><div>
-        <h3>الكهربا <small class="ok">شغالة${p.since ? " " + ago(p.since).replace("من", "من غير قطع من") : ""}</small></h3>
+        <h3>${isNet ? "خط النت" : "الكهربا"} ${isNet ? (p.down ? `<small class="warn">قاطع ${ago(p.down)}</small>` : `<small class="ok">شغال${p.ping != null ? " · " + p.ping + " ms" : ""}${cuts[0] ? " · من غير قطع " + ago(cuts[0].to).replace("من ", "من ") : ""}</small>`)
+          : `<small class="ok">شغالة${p.since ? " " + ago(p.since).replace("من", "من غير قطع من") : ""}</small>`}</h3>
         <div class="pwstats">${PER.map(([n, l]) => { const x = inDays(n); return `<button class="pwp${n === per ? " on" : ""}" data-per="${n}"><b>${x.length}</b><small>${x.length === 1 ? "قطع واحد" : "مرة قطع"}<br>${l}<br>${x.length ? dur(total(x)) : "—"}</small></button>`; }).join("")}</div>
         <div class="sec">الانقطاعات · ${PER.find((x) => x[0] === per)[1]}</div>
         ${sel.length ? `<div class="card">${sel.map((c) => `<div class="row"><div class="ri"><b>${fmt(c.from)}</b><small>لحد ${new Date(c.to * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" })} · ${dur(c.to - c.from)}</small></div></div>`).join("")}</div>`
           : `<div class="empty">مفيش انقطاعات في الفترة دي</div>`}
-        <small class="rhint">الـ NAS بيسجل القطع لما يقوم بعده (من آخر مرة كان شغال لحد ما رجع).</small>
+        <small class="rhint">${isNet ? "الراوتر بيبعت ping للنت كل دقيقة (1.1.1.1)؛ دقيقتين من غير رد أو أكتر = قطع، بيتسجل حتى لو الـ NAS واقف." + (p.ping_med != null ? " الـ ping العادي " + p.ping_med + " ms." : "") : "الـ NAS بيسجل القطع لما يقوم بعده (من آخر مرة كان شغال لحد ما رجع)."}</small>
         <button class="opt" id="pwx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".powview").scrollTop = top;
-        m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = +b.dataset.per; localStorage.setItem("powPer", per); native.vibrate(10); render(); });
+        m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = +b.dataset.per; localStorage.setItem(isNet ? "netPer" : "powPer", per); native.vibrate(10); render(); });
         m.querySelector("#pwbg").onclick = m.querySelector("#pwx").onclick = () => m.remove();
       };
       render();
@@ -975,7 +988,8 @@
         // the last 14 days: the house, or the device that is open; today in a brighter color, the biggest day labelled
         // where the month ends at today's pace (his month runs from the 15th to the next 15th)
         const proj = (t) => { if (!u.from) return ""; const a = new Date(u.from + "T00:00"), b = new Date(a); b.setMonth(b.getMonth() + 1);
-          const done = (Date.now() - a) / 864e5, all = (b - a) / 864e5; return done >= 2 && t > 0 ? sz(t / done * all) : ""; };
+          const at = (u.updated ? u.updated * 1000 : 0) || UsageCache.at() || Date.now(), done = (at - a) / 864e5, all = (b - a) / 864e5;
+          return done >= 2 && done <= all && t > 0 ? sz(t / done * all) : ""; };
         const chart = () => {
           const days = u.days14 || [], dev = open && (u.devices || []).find((e) => e.mac === open);
           const vals = dev ? dev.d14 || [] : u.house14 || [];
@@ -984,7 +998,7 @@
           const bars = vals.map((v, i) => { const h = Math.max(2, Math.round(v / max * (H - 26))), x = i * bw + 3, y = H - 16 - h;
             const lab = new Date(days[i] + "T12:00").toLocaleDateString("ar-EG", { weekday: "narrow" });
             return `<rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" class="${i === vals.length - 1 ? "today" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
-              ${v === max ? `<text x="${x + (bw - 6) / 2}" y="${y - 4}" class="mx">${sz(v)}</text>` : ""}<text x="${x + (bw - 6) / 2}" y="${H - 3}" class="dl">${lab}</text>`; }).join("");
+              ${i === vals.indexOf(max) ? `<text x="${x + (bw - 6) / 2}" y="${y - 4}" class="mx">${sz(v)}</text>` : ""}<text x="${x + (bw - 6) / 2}" y="${H - 3}" class="dl">${lab}</text>`; }).join("");
           const avg = vals.slice(0, -1).reduce((a, v) => a + v, 0) / Math.max(1, vals.length - 1);
           return `<div class="uschart"><div class="usct"><b>${dev ? esc(dev.name) : "البيت كله"}</b><small>آخر ١٤ يوم · المتوسط ${sz(avg)} في اليوم</small></div>
             <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg></div>`;
@@ -1015,11 +1029,15 @@
         m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = b.dataset.per; localStorage.setItem("usePer", per); native.vibrate(10); render(); });
         m.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => { open = open === b.dataset.dev ? null : b.dataset.dev; native.vibrate(10); render(); });
         // pause a device's internet (Google Nest / Plume style): the router ends it on time by itself
-        const devAct = (cmd, wait) => { toast(wait); nasDevices(cmd).then((r) => { toast(r.result || "✓"); UsageCache.refresh().then((c) => { if (c && m.isConnected) { u = c; render(); } }); })
+        const devAct = (cmd, wait) => { toast(wait); nasDevices(cmd).then((r) => { toast(r.result || "✓");
+            const e = (u.devices || []).find((x) => x.mac === cmd.mac);   // shown at once, not after the next refresh (one may be running)
+            if (e && !/مقدرتش|❌|غلط/.test(r.result || "")) { if (cmd.what === "pause") e.paused = cmd.minutes ? Date.now() / 1000 + cmd.minutes * 60 : 0; else delete e.paused; if (m.isConnected) render(); }
+            const again = (n) => UsageCache.busy && n < 6 ? setTimeout(() => again(n + 1), 5000) : UsageCache.refresh().then((c) => { if (c && m.isConnected) { u = c; render(); } });
+            again(0); })
           .catch((er) => toast("مقدرتش أوصل للـ NAS: " + er.message)); };
         m.querySelectorAll("[data-pause]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation();
           const e = (u.devices || []).find((x) => x.mac === b.dataset.pause), nm = e ? e.name : "";
-          const morning = (() => { const t = new Date(); t.setHours(7, 0, 0, 0); if (t < new Date()) t.setDate(t.getDate() + 1); return Math.round((t - new Date()) / 60000); })();
+          const morning = (() => { const t = new Date(); t.setHours(7, 0, 0, 0); if (t < new Date()) t.setDate(t.getDate() + 1); return Math.max(1, Math.ceil((t - new Date()) / 60000)); })();
           const go = (min) => devAct({ op: "act", what: "pause", mac: b.dataset.pause, minutes: min, name: nm }, "بقطع النت عن " + nm + "…");
           actionMenu("اقطع النت عن " + nm, "الراوتر هيرجّعه لوحده في معاده", true,
             [["نص ساعة", () => go(30)], ["ساعة", () => go(60)], ["٣ ساعات", () => go(180)], ["لحد الصبح (٧)", () => go(morning)], ["لحد ما أرجّعه", () => go(0), 1]]); });
@@ -1099,6 +1117,7 @@
     const camsOk = () => d.cams.filter((c) => c.ok || c.off).length;
     const yasOn = () => d.yasmina ? !!d.yasmina.playing : !!d.speaker;
     const yasSub = () => d.yasmina && d.yasmina.playing ? (d.yasmina.title ? esc(d.yasmina.title.slice(0, 22)) : "شغالة") + " · دوس تسكّتها" : "ساكتة · دوس للاختيارات";
+    const netqSub = () => { const q = d.netq, c = (q.cuts || [])[0]; return q.down ? "قاطع " + ago(q.down) : "شغال" + (q.ping != null ? " · " + q.ping + " ms" : "") + (c ? " · آخر قطع " + ago(c.to) : ""); };
     const netSub = () => { const h = House.get(); return h && h.net_on != null ? h.net_on + " أجهزة متوصّلة دلوقتي" : "مين متوصّل بالواي فاي"; };
     const tile = (id, label, on, glyph, c1, c2, sub) => `<button class="dtile ${on ? "on" : ""} ${pend === id ? "busy" : ""}" data-tile="${id}" aria-pressed="${on}">
         <span class="ic pro" style="--c1:${on ? c1 : "#5d6370"};--c2:${on ? c2 : "#262a31"}"><svg class="pi ph" viewBox="0 0 256 256">${glyph}</svg></span>
@@ -1124,6 +1143,7 @@
           ${tile("power", "الكهربا", true, DEV_ICONS.bolt, "#ffd84d", "#c98a00", powerSub())}
           ${tile("usage", "استهلاك النت", true, DEV_ICONS.chart, "#6fd3ff", "#1d6fb8", usageSub())}
           ${tile("net", "على الشبكة", true, DEV_ICONS.wifi, "#8be08b", "#2a8a4a", netSub())}
+          ${d.netq && d.netq.at ? tile("netq", "خط النت", !d.netq.down, DEV_ICONS.globe, "#9ad0ff", "#3a5fd6", netqSub()) : ""}
           ${tile("desk", "المكتب", !!(d.desk && d.desk.h != null && !d.desk.fault), DEV_ICONS.desk, "#c9a27a", "#7a4f2a", deskSub())}
           ${tile("camlist", "الكاميرات", d.cams.length > 0 && camsOk() === d.cams.length, DEV_ICONS.camOn, "#7ad97a", "#1f7a3a", d.cams.length ? (camsOk() === d.cams.length ? `${d.cams.length} شغالين` : `${camsOk()} من ${d.cams.length} شغالين · ⚠️`) : "لسه مفيش")}
           ${tile("tags", "التاجات", tagsOn() > 0, DEV_ICONS.tag, "#ff8fc7", "#b0306e", d.tags.length ? `${tagsOn()} من ${d.tags.length} بتتقال` : "لسه مفيش")}
@@ -1145,6 +1165,7 @@
         if (t === "desk") { deskView(); return; }
         if (t === "power") { powerView(); return; }
         if (t === "net") { netView(); return; }
+        if (t === "netq") { powerView("net"); return; }
         if (t === "usage") { usageView(); return; }   // his office desk, drawn: it rises and falls as the real one moves
         if (t === "camlist") { csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); return; }
         if (t === "tags") { tsheet = document.createElement("div"); tsheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(tsheet); draw(); return; }
@@ -2423,7 +2444,8 @@
             }
             if (fc.name === "house_status") {   // from the heartbeat and the usage kept on the phone: an answer in a second
               toolThisTurn = true;
-              return Promise.all([House.refresh(), UsageCache.refresh()]).then(([h, u]) => houseStatusText(h, u) + "\n(قوله اللي سأل عليه بس، في جملة أو اتنين بالمصري، بالأرقام بالجيجا أو الميجا.)");
+              const quick = (pr, alt) => Promise.race([pr.catch(() => alt()), new Promise((ok) => setTimeout(() => ok(alt()), 3000))]);   // the NAS down must not leave the call silent
+              return Promise.all([quick(House.refresh(), House.get), quick(UsageCache.refresh(), UsageCache.get)]).then(([h, u]) => houseStatusText(h, u) + "\n(قوله اللي سأل عليه بس، في جملة أو اتنين بالمصري، بالأرقام بالجيجا أو الميجا.)");
             }
             if (fc.name === "reply_house") {
               toolThisTurn = true;
