@@ -1232,6 +1232,11 @@ ROUTER_STEPS = [
         ("boot", "f=/jffs/scripts/services-start; sed -i '/ta-keep/d' $f; echo 'cru a takeep \"5,20,35,50 * * * * /jffs/scripts/ta-keep.sh\"' >> $f; cat $f; cru d takeep; cru a takeep '5,20,35,50 * * * * /jffs/scripts/ta-keep.sh'; cru l"),
         ("run", "/jffs/scripts/ta-keep.sh; ls -l /jffs/ta_backup.db; sqlite3 /jffs/ta_backup.db 'select count(*), min(timestamp), max(timestamp) from traffic'"),
     ]),
+    # Dec 11, he asked: check every quarter hour who pulls a lot (Traffic Analyzer writes only hourly)
+    ("r12-cc-acct", [
+        ("script", 'cat > /jffs/scripts/cc-acct.sh <<\'TAEOF\'\n#!/bin/sh\n# cc-acct: counts each home device\'s bytes (rules with no target: nothing is blocked or changed) for the NAS\'s\n# quarter-hour check of who pulls a lot. Called by the NAS; puts its chain back after a firewall restart.\niptables -nL CCACCT >/dev/null 2>&1 || iptables -N CCACCT\niptables -C FORWARD -j CCACCT 2>/dev/null || iptables -I FORWARD 1 -j CCACCT\npre=$(nvram get lan_ipaddr | cut -d. -f1-3).\nfor ip in $(awk \'{print $3}\' /var/lib/misc/dnsmasq.leases) $(awk \'NR>1 && $3=="0x2" {print $1}\' /proc/net/arp); do\n  case "$ip" in "$pre"*) ;; *) continue ;; esac\n  iptables -C CCACCT -d $ip 2>/dev/null || iptables -A CCACCT -d $ip\n  iptables -C CCACCT -s $ip 2>/dev/null || iptables -A CCACCT -s $ip\ndone\niptables -nvxL CCACCT\nTAEOF\nchmod +x /jffs/scripts/cc-acct.sh; cat /jffs/scripts/cc-acct.sh'),
+        ("run", "sh /jffs/scripts/cc-acct.sh | head -8; iptables -nL FORWARD --line-numbers | head -4"),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
 
@@ -1621,56 +1626,80 @@ def desk_restart_once():
     diag("desk restart: " + out)
     report(("عملت ريستارت للمكتب. " + out) if not out.startswith("FAIL") else "مقدرتش أعمل ريستارت للمكتب: " + out, None, "المكتب")
 
-HOG_MB = int(os.environ.get("HOG_MB", "400"))         # an hour above this AND 3x the device's usual hour = a call
-HOG_ALWAYS_MB = int(os.environ.get("HOG_ALWAYS_MB", "1000"))   # an hour above this = a call whatever is usual
-HOURS = "/data/usage_hours.json"
+HOG_MB = int(os.environ.get("HOG_MB", "100"))          # 15 min above this AND 3x the device's usual quarter = a call
+HOG_ALWAYS_MB = int(os.environ.get("HOG_ALWAYS_MB", "250"))   # 15 min above this = a call whatever is usual
+QUARTERS = "/data/usage_quarters.json"
+hog_alerts = {}   # alert id -> mac
+hog_quiet = {}    # mac -> no call about it before this time (he answered, declined or wrote back: he knows)
+
+def _hog_apps(mac):
+    """What the device used in the router's last written hour (Traffic Analyzer), for the call."""
+    import sqlite3
+    try:
+        raw = subprocess.run(["ssh", "router", "cat /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db"], capture_output=True, timeout=120).stdout
+        open("/tmp/ta_hogs.db", "wb").write(raw)
+        c = sqlite3.connect("/tmp/ta_hogs.db")
+        top = c.execute("select max(timestamp) from traffic").fetchone()[0] or 0
+        rows = c.execute("select app_name, sum(tx + rx) from traffic where lower(mac) = ? and timestamp > ? group by 1 order by 2 desc limit 3",
+                         (mac, top - 600)).fetchall()
+        c.close()
+        return "، ".join(f"{a} {round(b / 1e6)} ميجا" for a, b in rows if b > 20e6)
+    except Exception: return ""
 
 def watch_hogs():
-    """The owner (Dec 11): «لو جهاز سحب انترنت بسرعه و كان بيستهلك اعلي من الطبيعي كلمني فورا». Traffic Analyzer
-    writes each device's hour on the hour: a few minutes after, the last hour of every device is compared with its
-    usual hour (the 90th percentile of its last 7 days) and a big one rings him at once (alert), with what it used."""
-    import sqlite3
-    called = {}
+    """The owner (Dec 11): «لو جهاز سحب انترنت بسرعه و كان بيستهلك اعلي من الطبيعي كلمني فورا», checked every
+    quarter hour (01:00, 01:15, …). The router counts each device's bytes in its own iptables chain (cc-acct.sh,
+    counting only, nothing blocked); each quarter is compared with the device's usual quarter (the 90th percentile
+    of its last 7 days) and a big one rings him at once (alert). He answers, declines or writes back = he knows:
+    no call about that device for 6 h; a missed call may come again an hour later if it still pulls."""
+    last, last_t, called = {}, 0.0, {}
+    try: q = json.load(open(QUARTERS))
+    except (OSError, ValueError): q = {}
     while True:
-        time.sleep(60 * ((63 - time.localtime().tm_min) % 60 or 60))   # at :03, after the router's hourly write
+        now = time.time()
+        time.sleep(900 - now % 900 + 20)   # 20 s after :00, :15, :30, :45
         try:
-            raw = subprocess.run(["ssh", "router", "cat /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db"], capture_output=True, timeout=120).stdout
-            if len(raw) < 1000: continue
-            open("/tmp/ta_hogs.db", "wb").write(raw)
-            c = sqlite3.connect("/tmp/ta_hogs.db")
-            top = c.execute("select max(timestamp) from traffic").fetchone()[0] or 0
-            if time.time() - top > 2 * 3600: continue   # nothing new written
-            hour = {m.lower(): b for m, b in c.execute("select mac, sum(tx + rx) from traffic where timestamp > ? group by mac", (top - 600,))}
-            apps = {}
-            for m, a, b in c.execute("select mac, app_name, sum(tx + rx) from traffic where timestamp > ? group by mac, app_name order by 3 desc", (top - 600,)):
-                apps.setdefault(m.lower(), []).append((a, b))
-            c.close()
-            try: h = json.load(open(HOURS))
-            except (OSError, ValueError): h = {}
-            if h.get("_last") == top: continue
-            names = {}
-            try: names = json.load(open(USAGE)).get("names", {})
-            except (OSError, ValueError): pass
-            for mac, b in hour.items():
-                past = sorted(x for _, x in h.get(mac, []))
-                usual = past[int(len(past) * 0.9)] if len(past) >= 24 else 0
-                mb = b / 1e6
-                big = mb >= HOG_ALWAYS_MB or (mb >= HOG_MB and (not usual or mb >= 3 * usual / 1e6))
-                if big and time.time() - called.get(mac, 0) > 3 * 3600:
-                    called[mac] = time.time()
-                    name = names.get(mac, mac)
-                    what = "، ".join(f"{a} {round(x / 1e6)} ميجا" for a, x in apps.get(mac, [])[:3] if x > 20e6)
-                    txt = (f"{name} سحب {round(mb)} ميجا في آخر ساعة (حوالي {round(mb * 8 / 3600, 1)} ميجابت في الثانية طول الساعة)"
-                           + (f"، ده {round(mb / (usual / 1e6))} أضعاف الساعة العادية بتاعته" if usual > 1e6 else "")
-                           + (f". أكتر حاجة: {what}." if what else "."))
-                    ntfy.publish("q", {"id": "h-hog-" + uuid.uuid4().hex[:12], "title": "استهلاك النت", "topic": "alert", **WHO,
-                                       "question": txt, "options": []})
-                    ntfy.publish("diag", {"probe": "hog", "mac": mac, "name": name, "mb": round(mb), "usual_mb": round(usual / 1e6), "apps": apps.get(mac, [])[:5]})
-            cut = time.time() - 7 * 86400
-            for mac, b in hour.items(): h.setdefault(mac, []).append([top, b])
-            for k in [k for k in h if not k.startswith("_")]: h[k] = [x for x in h[k] if x[0] > cut]
-            h["_last"] = top
-            json.dump(h, open(HOURS + ".tmp", "w")); os.replace(HOURS + ".tmp", HOURS)
+            out = subprocess.run(["ssh", "router", "sh /jffs/scripts/cc-acct.sh; echo ==arp; cat /proc/net/arp"],
+                                 capture_output=True, text=True, timeout=60).stdout
+            acct, arp = out.split("==arp", 1) if "==arp" in out else (out, "")
+            ip2mac = {f[0]: f[3].lower() for f in (l.split() for l in arp.splitlines()) if len(f) >= 4 and f[0][:1].isdigit() and f[3] != "00:00:00:00:00:00"}
+            cur = {}
+            for l in acct.splitlines():
+                f = l.split()
+                if len(f) < 4 or not f[0].isdigit(): continue
+                src, dst = f[-2], f[-1]
+                ip = dst if src == "0.0.0.0/0" else src
+                cur[ip] = cur.get(ip, 0) + int(f[1])
+            t = time.time()
+            if not cur: continue
+            if last and t - last_t < 1800:
+                names = {}
+                try: names = json.load(open(USAGE)).get("names", {})
+                except (OSError, ValueError): pass
+                for ip, b in cur.items():
+                    if ip not in last or b < last[ip]: continue   # new device or counters reset (firewall restart)
+                    mac = ip2mac.get(ip, ip)
+                    mb = (b - last[ip]) / 1e6 * 900 / (t - last_t)   # per quarter hour
+                    past = sorted(q.get(mac, []))
+                    usual = past[int(len(past) * 0.9)] if len(past) >= 96 else 0
+                    big = mb >= HOG_ALWAYS_MB or (mb >= HOG_MB and (not usual or mb >= 3 * usual))
+                    if big and t > hog_quiet.get(mac, 0) and t - called.get(mac, 0) > 3500:
+                        called[mac] = t
+                        name = names.get(mac, mac)
+                        what = _hog_apps(mac)
+                        aid = "h-hog-" + uuid.uuid4().hex[:12]
+                        with lock: hog_alerts[aid] = mac
+                        txt = (f"{name} بيسحب نت جامد: {round(mb)} ميجا في آخر ربع ساعة (حوالي {round(mb * 8 / 900, 1)} ميجابت في الثانية)"
+                               + (f"، ده {round(mb / usual)} أضعاف العادي بتاعه" if usual >= 1 else "")
+                               + (f". أكتر حاجة في آخر ساعة: {what}" if what else "")
+                               + ". لو انت عارف قولّي أو اقفل المكالمة، ومش هكلمك عليه تاني ست ساعات.")
+                        ntfy.publish("q", {"id": aid, "title": "استهلاك النت", "topic": "alert", **WHO, "question": txt,
+                                           "options": ["تمام، أنا عارف"], "decisions": ["approve"]})
+                        ntfy.publish("diag", {"probe": "hog", "mac": mac, "name": name, "mb_15min": round(mb), "usual_mb": round(usual), "apps": what})
+                    q.setdefault(mac, []).append(round(mb, 1))
+                for k in q: q[k] = q[k][-672:]   # 7 days of quarters
+                json.dump(q, open(QUARTERS + ".tmp", "w")); os.replace(QUARTERS + ".tmp", QUARTERS)
+            last, last_t = cur, t
         except Exception as e:
             print("hogs:", e, flush=True)
 
@@ -2338,6 +2367,11 @@ def followups():
                     "اعمل اللي قاله، أو رجّعها لو قال أيوه، واتأكد إنها رجعت تشتغل، وقوله النتيجة.",), daemon=True).start()
             else:   # «سيبه» / declined: don't call him about this one again today
                 mute(sid, 86400)
+            continue
+        if rid.startswith("h-hog-"):   # any answer (ok, declined, a written reply) = he knows: quiet about it for 6 h
+            with lock: mac = hog_alerts.pop(rid, None)
+            if mac and signing.verify(msg, "answer"):
+                hog_quiet[mac] = time.time() + 6 * 3600; diag(f"hog {mac}: he knows ({msg.get('decision')}, {str(msg.get('answer', ''))[:60]}), quiet 6 h")
             continue
         if not rid.startswith("h-rep-"):
             continue
