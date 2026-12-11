@@ -577,6 +577,20 @@
     nasDevices({ op: "events", days: 7 }).then((b) => { if (b.events) { ev = b.events; fresh = true; try { localStorage.setItem("houseEvents", JSON.stringify(ev)); } catch (e) {} if (m.isConnected) render(); } })
       .catch((e) => { if (m.isConnected) { toast("مقدرتش أجيب السجل: " + e.message); if (!ev) { ev = []; render(); } } });
   }
+  // the house in words, for the voice in a call (house_status)
+  function houseStatusText(h, u) {
+    if (!h) return "مفيش بيانات من الـ NAS لسه.";
+    const age = House.age(h), out = [];
+    out.push(age < 720 ? "الـ NAS شغال (آخر إشارة " + agoTxt(age) + ")." : "الـ NAS مش بيرد " + agoTxt(age) + "، فالأرقام دي قديمة.");
+    out.push("النت النهارده: " + mbTxt(h.today_mb || 0) + "، والشهر ده من " + (h.month_from || "15") + ": " + mbTxt(h.month_mb || 0) + ".");
+    const devs = ((u && u.devices) || []).filter((e) => e.today && e.today[0] >= 50).sort((a, b) => b.today[0] - a.today[0]).slice(0, 4);
+    if (devs.length) out.push("أكتر الأجهزة النهارده: " + devs.map((e) => e.name + " " + mbTxt(e.today[0]) + (e.today[1].length ? " (" + e.today[1].slice(0, 2).map((x) => x[0] + " " + mbTxt(x[1])).join("، ") + ")" : "") + (e.paused != null ? " [النت مقطوع عنه]" : "")).join("؛ ") + ".");
+    else if ((h.top_today || []).length) out.push("أكتر الأجهزة النهارده: " + h.top_today.map(([n, mb]) => n + " " + mbTxt(mb)).join("، ") + ".");
+    out.push((h.problems || []).length ? "مشاكل مفتوحة: " + h.problems.map((p) => p[1]).join("؛ ") + "." : "مفيش مشاكل مفتوحة في البيت.");
+    if (h.last_cut) out.push("آخر قطع كهربا " + agoTxt(Date.now() / 1000 - h.last_cut.to) + " (" + Math.max(1, Math.round((h.last_cut.to - h.last_cut.from) / 60)) + " دقيقة).");
+    if (h.last_event) out.push("آخر حاجة حصلت: " + h.last_event.x + " " + agoTxt(Date.now() / 1000 - h.last_event.t) + ".");
+    return out.join("\n");
+  }
   function bindHouse() {   // again after each redraw of the card (it is replaced, with its handler)
     const c = $("#housecard"); if (!c) return;
     c.onclick = (e) => { const b = e.target.closest("[data-h]"); if (!b) return; native.vibrate(10);
@@ -2358,6 +2372,10 @@
                 (b.result || "المكتب مارجّعش رد") + "\n(قوله النتيجة دي في جملة قصيرة بالمصري: وقف على كام سنتي، أو ليه ماتحركش. وبعدين اسأله «كده تمام؟» واسكت. ماتقفلش المكالمة ولا تودّع غير لما يقول تمام أو خلاص أو باي أو طير إنت أو حاجة بالمعنى ده.)")
                 .catch((e) => "المكتب مارَدّش (" + e.message + "). قوله كده في جملة واسأله تحب أجرّب تاني؟");
             }
+            if (fc.name === "house_status") {   // from the heartbeat and the usage kept on the phone: an answer in a second
+              toolThisTurn = true;
+              return Promise.all([House.refresh(), UsageCache.refresh()]).then(([h, u]) => houseStatusText(h, u) + "\n(قوله اللي سأل عليه بس، في جملة أو اتنين بالمصري، بالأرقام بالجيجا أو الميجا.)");
+            }
             if (fc.name === "reply_house") {
               toolThisTurn = true;
               const a = String((fc.args || {}).answer || "").trim();
@@ -2561,6 +2579,8 @@
         action: { type: "STRING", enum: ["up", "down", "work", "height", "stop", "status"],
           description: "up = ارفع المكتب (وضع الوصول)، down = نزّله (وضع المشي)، work = ظبطه للشغل / أنا في الشغل (وضع الشغل)، height = ارتفاع معيّن بالسنتي في cm، stop = وقّفه، status = هو على كام دلوقتي" },
         cm: { type: "NUMBER", description: "الارتفاع بالسنتي من ٦٨ لـ ١٣٣، مع height بس. لو قال «علّيه ٥ سم» أو «نزّله شوية» اعمل status الأول واحسب الرقم من ارتفاعه دلوقتي" } }, required: ["action"] } },
+    { name: "house_status", description: "حالة البيت دلوقتي على طول من غير ما تبعت طلب: النت النهارده والشهر ده ومين بيسحب وفي إيه، المشاكل المفتوحة، آخر قطع كهربا، آخر حاجة حصلت، والـ NAS شغال ولا لأ. استخدمها لأسئلة زي «مين بيسحب نت؟» «استهلكنا كام؟» «النور قطع امتى؟» «فيه مشاكل؟» بدل send_command.",
+      parameters: { type: "OBJECT", properties: {} } },
     { name: "reply_house", description: "رده على سؤال البيت (الـ NAS) اللي قلتهوله في المكالمة دي. استخدمها بدل send_command لما يكون بيرد على سؤال البيت.",
       parameters: { type: "OBJECT", properties: { answer: { type: "STRING", description: "رده بكلامه هو بالظبط، بالمصري" } }, required: ["answer"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }
