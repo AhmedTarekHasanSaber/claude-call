@@ -81,8 +81,20 @@ public class CallActivity extends WebActivity {
                 if (pm.isWakeLockLevelSupported(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK))
                     prox = pm.newWakeLock(android.os.PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "claudecall:ear");
             }
-            if (prox != null && !prox.isHeld()) prox.acquire(60 * 60 * 1000L);
+            if (prox != null && !prox.isHeld() && !speakerOn) prox.acquire(60 * 60 * 1000L);
         } catch (Exception ignored) { }
+    }
+    // On the speaker the phone isn't at the ear: a hand over the sensor must not turn the screen off (Dec 11, he asked).
+    static volatile boolean speakerOn = false;
+    static void speakerChanged(boolean on) {
+        speakerOn = on;
+        CallActivity c = current;
+        if (c != null) c.runOnUiThread(() -> {
+            try {
+                if (on) c.releaseProx();
+                else if (c.prox != null && !c.prox.isHeld()) c.prox.acquire(60 * 60 * 1000L);
+            } catch (Exception ignored) { }
+        });
     }
     // not in onPause: the screen going dark at the ear can pause the activity on some phones, and that would flicker
     @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); releaseProx(); }

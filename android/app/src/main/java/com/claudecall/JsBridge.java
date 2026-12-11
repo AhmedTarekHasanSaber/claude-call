@@ -220,6 +220,7 @@ public class JsBridge {
         if (v != null) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
     }
     @JavascriptInterface public void setSpeaker(boolean on) {
+        CallActivity.speakerChanged(on);   // speaker on = no screen-off by the proximity sensor
         AudioManager am = a.getSystemService(AudioManager.class);
         try {
             if (Build.VERSION.SDK_INT >= 31) {
