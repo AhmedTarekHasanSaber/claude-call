@@ -663,6 +663,23 @@
     if (b.error) throw new Error(b.error);
     return b;
   }
+  // «استهلاك النت» numbers are always kept on the phone (he asked, Dec 12: quick to read) and refreshed every 3 minutes
+  // while the app is open, so the page opens at once with the latest; it says how old they are
+  const UsageCache = {
+    get() { try { return JSON.parse(localStorage.getItem("usageCache") || "null"); } catch (e) { return null; } },
+    at() { return +localStorage.getItem("usageCacheAt") || 0; },
+    put(u) { if (!u || !u.devices) return; try { localStorage.setItem("usageCache", JSON.stringify(u)); localStorage.setItem("usageCacheAt", String(Date.now())); } catch (e) {} },
+    busy: false,
+    refresh() {
+      if (UsageCache.busy || document.visibilityState === "hidden") return Promise.resolve(UsageCache.get());
+      UsageCache.busy = true;
+      return nasDevices({ op: "usage" }).then((b) => { if (b && b.usage) UsageCache.put(b.usage); return UsageCache.get(); })
+        .catch(() => UsageCache.get()).finally(() => { UsageCache.busy = false; });
+    },
+  };
+  setTimeout(() => UsageCache.refresh(), 20000);
+  setInterval(() => UsageCache.refresh(), 180000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - UsageCache.at() > 120000) UsageCache.refresh(); });
   // «الأجهزة»: a device with an on/off state is one glass icon that shows it; a tap flips it (Phosphor fill glyphs)
   const DEV_ICONS = {
     tv: "<path d=\"M216,64H147.31l34.35-34.34a8,8,0,1,0-11.32-11.32L128,60.69,85.66,18.34A8,8,0,0,0,74.34,29.66L108.69,64H40A16,16,0,0,0,24,80V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,136H40V80H216V200ZM200,100v80a4,4,0,0,1-4,4H60a4,4,0,0,1-4-4V100a4,4,0,0,1,4-4H196A4,4,0,0,1,200,100Z\"/>", live: "<path d=\"M168,128a40,40,0,1,1-40-40A40,40,0,0,1,168,128Zm40,0a79.74,79.74,0,0,0-20.37-53.33,8,8,0,1,0-11.92,10.67,64,64,0,0,1,0,85.33,8,8,0,0,0,11.92,10.67A79.79,79.79,0,0,0,208,128ZM80.29,85.34A8,8,0,1,0,68.37,74.67a79.94,79.94,0,0,0,0,106.67,8,8,0,0,0,11.92-10.67,63.95,63.95,0,0,1,0-85.33Zm158.28-4A119.48,119.48,0,0,0,213.71,44a8,8,0,1,0-11.42,11.2,103.9,103.9,0,0,1,0,145.56A8,8,0,1,0,213.71,212,120.12,120.12,0,0,0,238.57,81.29ZM32.17,168.48A103.9,103.9,0,0,1,53.71,55.22,8,8,0,1,0,42.29,44a119.87,119.87,0,0,0,0,168,8,8,0,1,0,11.42-11.2A103.61,103.61,0,0,1,32.17,168.48Z\"/>", spkOn: "<path d=\"M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z\"/>", spkOff: "<path d=\"M213.92,210.62a8,8,0,1,1-11.84,10.76L160,175.09v48.6a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.55-51A4,4,0,0,1,80,176.18V87.09L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-27.21-55.46a8,8,0,0,0,11.29-.7,40,40,0,0,0,0-52.88,8,8,0,1,0-12,10.57,24,24,0,0,1,0,31.72A8,8,0,0,0,186.71,155.16Zm40.92-80.49a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66ZM153,119.87a4,4,0,0,0,7-2.7V32.25a8.27,8.27,0,0,0-2.88-6.4,8,8,0,0,0-10-.16L103.83,59.33a4,4,0,0,0-.5,5.85ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Z\"/>", camOn: "<path d=\"M192,72V184a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V72A16,16,0,0,1,32,56H176A16,16,0,0,1,192,72Zm58,.25a8.23,8.23,0,0,0-6.63,1.22L209.78,95.86A4,4,0,0,0,208,99.19v57.62a4,4,0,0,0,1.78,3.33l33.78,22.52a8,8,0,0,0,8.58.19,8.33,8.33,0,0,0,3.86-7.17V80A8,8,0,0,0,250,72.25Z\"/>", camOff: "<path d=\"M256,80.23v95.45a8.33,8.33,0,0,1-3.86,7.17,8,8,0,0,1-8.58-.19l-33.78-22.52a4,4,0,0,1-1.78-3.33V99.19a4,4,0,0,1,1.78-3.32l33.78-22.53a8,8,0,0,1,9.73.66A8.23,8.23,0,0,1,256,80.23ZM53.92,34.62A8,8,0,1,0,42.08,45.38L51.73,56H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H182.64l19.44,21.38a8,8,0,1,0,11.84-10.76ZM185,155.07a4,4,0,0,0,7-2.7V72a16,16,0,0,0-16-16H104a4,4,0,0,0-3,6.69Z\"/>",
@@ -718,7 +735,7 @@
     // the last state shows at once (kept on the phone); the NAS's fresh answer replaces it a moment later
     let d = null, err = "", busy = "", pend = "", stale = false, old = 0;   // old: the saved copy's time, while the NAS doesn't answer
     try { d = JSON.parse(localStorage.getItem("devState") || "null"); stale = !!d; } catch (e) { d = null; }
-    const keep = (st) => { old = 0; try { localStorage.setItem("devState", JSON.stringify(st)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} };
+    const keep = (st) => { old = 0; if (st && st.usage) UsageCache.put(st.usage); try { localStorage.setItem("devState", JSON.stringify(st)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} };
     // the saved copy said nothing about its age: Cam1 and yesterday's clips looked current when the NAS didn't answer (Dec 11)
     const oldNote = () => { const t = old || +localStorage.getItem("devStateAt") || 0;
       return t ? "دي آخر نسخة من " + new Date(t).toLocaleString("ar-EG", { weekday: "long", hour: "numeric", minute: "2-digit" }) + "، الـ NAS مش بيرد دلوقتي وبحاول تاني" : "دي نسخة قديمة، الـ NAS مش بيرد دلوقتي وبحاول تاني"; };
@@ -760,9 +777,9 @@
     // today / yesterday / this month (from the 15th), what it went on by plain names (the NAS names each address the
     // device talked to); a tap on a device opens its list; «اوقفه» sends a written request to the house -----
     const sz = (mb) => mb >= 1000 ? (mb / 1000).toFixed(mb >= 10000 ? 0 : 1) + " جيجا" : Math.round(mb) + " ميجا";
-    const usageSub = () => { const u = d.usage; if (!u || !u.devices) return "بجيب الأرقام…"; const t = u.devices.reduce((a, e) => a + ((e.month || [0])[0] || 0), 0); return "الشهر ده " + sz(t) + " · مين بيسحب إيه"; };
+    const usageSub = () => { const u = UsageCache.get() || d.usage; if (!u || !u.devices) return "بجيب الأرقام…"; const t = u.devices.reduce((a, e) => a + ((e.month || [0])[0] || 0), 0); return "الشهر ده " + sz(t) + " · مين بيسحب إيه"; };
     function usageView() {
-      let u = d.usage || null;   // null: the NAS hasn't sent numbers yet (it was updating): say so, never a page of zeros
+      let u = UsageCache.get() || d.usage || null;   // null: the NAS hasn't sent numbers yet (it was updating): say so, never a page of zeros
       const PER = [["today", "النهارده"], ["yday", "امبارح"], ["month", "الشهر ده"]];
       let per = localStorage.getItem("usePer") || "today", open = null;
       const m = document.createElement("div");
@@ -785,7 +802,7 @@
         };
         m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div>
           <h3>استهلاك النت <small>${sz(all)} · ${PER.find((x) => x[0] === per)[1]}</small></h3>
-          <small class="rhint">${u.updated ? "اتحدّث " + ago(u.updated) + " · بيتحدّث لوحده كل دقيقة وانت فاتحه" : "بيتحدّث لوحده كل دقيقة وانت فاتحه"}</small>
+          <small class="rhint">آخر تحديث ${ago((u.updated || UsageCache.at() / 1000) || Date.now() / 1000).replace("من 0 دقيقة", "دلوقتي")} · بيتحدّث لوحده طول ما البرنامج مفتوح</small>
           <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b>${sz(t)}</b><small>${l}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) : ""}</small></button>`; }).join("")}</div>
           <div class="sec">الأجهزة · دوس على جهاز تشوف راح في إيه</div>
           ${list.length ? `<div class="card">${list.map(row).join("")}</div>` : `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>`}
@@ -802,9 +819,10 @@
       };
       // while it is open: fresh numbers every minute (the NAS takes the router's every 3 minutes and names new things)
       const tick = setInterval(() => { if (!document.body.contains(m)) { clearInterval(tick); return; }
-        nasDevices({ op: "usage" }).then((b) => { if (b && b.usage && document.body.contains(m)) { u = d.usage = b.usage; render(); } }).catch(() => {}); }, 60000);
-      const first = (n) => nasDevices({ op: "usage" }).then((b) => { if (b && b.usage && document.body.contains(m)) { u = d.usage = b.usage; render(); } else if (!u && n < 6 && document.body.contains(m)) setTimeout(() => first(n + 1), 15000); })
-        .catch(() => { if (!u && n < 6 && document.body.contains(m)) setTimeout(() => first(n + 1), 15000); });
+        UsageCache.refresh().then((c) => { if (c && document.body.contains(m)) { u = c; render(); } }); }, 60000);
+      const first = (n) => UsageCache.refresh().then((c) => { if (c && UsageCache.at() > opened && document.body.contains(m)) { u = c; render(); }
+        else if (n < 6 && document.body.contains(m)) setTimeout(() => first(n + 1), 15000); });
+      const opened = Date.now();
       first(0);
       render();
       document.body.appendChild(m);
