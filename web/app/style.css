@@ -443,3 +443,5 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .logview .evi{font-size:20px;width:30px;text-align:center;flex:none}.logview .evt{opacity:.6;font-size:12px;white-space:nowrap}
 .logview .evrow .ri b{font-weight:500;font-size:14px}
 .logview .chip{border:0;border-radius:14px;padding:7px 14px;background:rgba(255,255,255,.08);color:inherit;font-family:inherit}.logview .chip.on{background:#6fd3ff;color:#000;font-weight:700}
+.useview .uspause{display:flex;align-items:center;gap:10px;padding:8px 0}.useview .uspause span{flex:1;font-size:13px;opacity:.85}
+.useview .uspause .opt.small{width:auto;flex:none;padding:7px 14px;font-size:13px;margin:0;border-radius:12px}.useview .uspause .opt.risky{color:#ff9a8a}

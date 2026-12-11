@@ -2197,6 +2197,40 @@ def name_new_things():
         except Exception as e: print("name_new_things:", e, flush=True)
         time.sleep(1800)
 
+PAUSED = "/data/paused.json"   # {mac: until (0 = until he puts it back)}: a copy of the router's /jffs/ccpause.list
+def _paused():
+    try: d = json.load(open(PAUSED))
+    except (OSError, ValueError): return {}
+    return {m: u for m, u in d.items() if not u or u > time.time()}
+
+def pause_device(mac, minutes, name=""):
+    """«اقطع النت عن الجهاز ده» (he asked, Dec 12): the router drops that device's internet until a time, or until
+    he puts it back (minutes = 0). Never the NAS itself (it would cut the house's own link)."""
+    mac = str(mac).lower()
+    if not re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac): return "الجهاز ده مالوش عنوان واضح"
+    try:
+        arp = subprocess.run(["ssh", "router", "cat /proc/net/arp"], capture_output=True, text=True, timeout=30).stdout
+        me = lan_ip("8.8.8.8")
+        if any(l.split()[0] == me and l.split()[3].lower() == mac for l in arp.splitlines()[1:] if len(l.split()) > 3):
+            return "ده الـ NAS نفسه، لو اتقطع عنه النت البيت كله هيقف"
+    except Exception: pass
+    until = 0 if not minutes else int(time.time() + int(minutes) * 60)
+    out = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-pause.sh pause {mac} {until}"], capture_output=True, text=True, timeout=30)
+    if "paused" not in out.stdout: return "الراوتر ماقبلش: " + (out.stdout + out.stderr)[-150:]
+    d = _paused(); d[mac] = until; json.dump(d, open(PAUSED, "w"))
+    when = "لحد ما ترجّعه" if not until else "لحد " + time.strftime("%H:%M", time.localtime(until))
+    house_event("net", f"النت اتقطع عن {name or mac} {when}")
+    return f"✓ النت اتقطع عن {name or 'الجهاز'} {when}"
+
+def resume_device(mac, name=""):
+    mac = str(mac).lower()
+    if not re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac): return "الجهاز ده مالوش عنوان واضح"
+    out = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-pause.sh resume {mac}"], capture_output=True, text=True, timeout=30)
+    if "resumed" not in out.stdout: return "الراوتر ماقبلش: " + (out.stdout + out.stderr)[-150:]
+    d = _paused(); d.pop(mac, None); json.dump(d, open(PAUSED, "w"))
+    house_event("net", f"النت رجع لـ{name or mac}")
+    return f"✓ النت رجع لـ{name or 'الجهاز'}"
+
 def _bill_start(t=None):
     """His internet month starts on the 15th."""
     lt = time.localtime(t or time.time())
@@ -2228,10 +2262,12 @@ def _usage_view():
                 for mac, labs in macs.items():
                     d = devs.setdefault(mac, {}).setdefault(k, [0, {}])[1]
                     for lab, by in labs.items(): lab = learned.get(lab, lab); d[lab] = d.get(lab, 0) + by
+    paused = _paused()
     new = {learned.get(l, l) for l, d in firsts.items() if d == today and min(firsts.values()) < today}   # first seen today (not the first day of all)
     out = []
     for mac, ps in devs.items():
         e = {"mac": mac, "name": names.get(mac, mac)}
+        if mac in paused: e["paused"] = paused[mac]
         for k, (tot, labs) in ps.items():
             top = sorted(labs.items(), key=lambda x: -x[1])
             e[k] = [round(max(tot, sum(labs.values())) / 1e6, 1), [[l, round(b / 1e6, 1)] + ([1] if l in new else []) for l, b in top[:12] if b >= 1e6]]
@@ -3099,6 +3135,8 @@ def devices(msg):
                 if k not in _prob_load(): res = "المشكلة دي اتحلت خلاص"
                 elif _prob_load()[k].get("fixing"): res = "بيتصلّح دلوقتي، هيكلمك بالنتيجة"
                 else: threading.Thread(target=fix_problem, args=(k,), daemon=True).start(); res = "بدأت أصلّحها، هكلمك بالنتيجة"
+            elif what == "pause": res = pause_device(req.get("mac"), req.get("minutes") or 0, str(req.get("name") or "")[:40])
+            elif what == "resume": res = resume_device(req.get("mac"), str(req.get("name") or "")[:40])
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
             elif what == "yas_cmd": res = yas_command(str(req.get("text") or "وقفي")[:100])
             elif what == "yas_vol":

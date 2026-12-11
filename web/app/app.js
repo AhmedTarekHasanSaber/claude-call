@@ -916,9 +916,11 @@
         const row = (e) => {
           const [tot, labs] = e[per], on = open === e.mac, known = labs.reduce((a, x) => a + x[1], 0), rest = tot - known;
           const big = labs.length ? labs[0][1] : 0;
-          return `<button class="row usrow${on ? " on" : ""}" data-dev="${esc(e.mac)}"><div class="ri"><b>${esc(e.name)}</b>
+          return `<button class="row usrow${on ? " on" : ""}" data-dev="${esc(e.mac)}"><div class="ri"><b>${e.paused != null ? "⏸ " : ""}${esc(e.name)}</b>
             <small>${labs.length ? labs.slice(0, 2).map((x) => esc(x[0]) + " " + sz(x[1])).join(" · ") : "لسه مفيش تفاصيل"}</small></div><span class="usz">${sz(tot)}</span></button>
-            ${on ? `<div class="usdet">${labs.map((x) => `<div class="usl"><div class="ri"><b>${esc(x[0])}</b> <small>${sz(x[1])}</small>
+            ${on ? `<div class="usdet"><div class="uspause">${e.paused != null
+                ? `<span>⏸ النت مقطوع عنه ${e.paused ? "لحد " + new Date(e.paused * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "لحد ما ترجّعه"}</span><button class="opt small" data-resume="${esc(e.mac)}">رجّع النت</button>`
+                : `<span>عايز توقفه شوية؟</span><button class="opt small risky" data-pause="${esc(e.mac)}">اقطع النت عنه</button>`}</div>${labs.map((x) => `<div class="usl"><div class="ri"><b>${esc(x[0])}</b> <small>${sz(x[1])}</small>
               ${x[2] ? `<span class="usnew">جديد</span>` : ""}<div class="usbar"><i style="width:${Math.max(3, Math.round(x[1] / (big || 1) * 100))}%"></i></div></div>
               <button class="opt small" data-stop="${esc(e.name)}|${esc(x[0])}">اوقفه</button></div>`).join("")}
               ${rest >= 1 ? `<div class="usl"><div class="ri"><b>لسه مش متصنف</b><small>${sz(rest)} · الأسماء بتتجمع من ${u.names_from ? esc(u.names_from.slice(5).split("-").reverse().join("/")) : "النهارده"} بس</small></div></div>` : ""}</div>` : ""}`;
@@ -936,6 +938,18 @@
         m.querySelector(".useview").scrollTop = top;
         m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = b.dataset.per; localStorage.setItem("usePer", per); native.vibrate(10); render(); });
         m.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => { open = open === b.dataset.dev ? null : b.dataset.dev; native.vibrate(10); render(); });
+        // pause a device's internet (Google Nest / Plume style): the router ends it on time by itself
+        const devAct = (cmd, wait) => { toast(wait); nasDevices(cmd).then((r) => { toast(r.result || "✓"); UsageCache.refresh().then((c) => { if (c && m.isConnected) { u = c; render(); } }); })
+          .catch((er) => toast("مقدرتش أوصل للـ NAS: " + er.message)); };
+        m.querySelectorAll("[data-pause]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation();
+          const e = (u.devices || []).find((x) => x.mac === b.dataset.pause), nm = e ? e.name : "";
+          const morning = (() => { const t = new Date(); t.setHours(7, 0, 0, 0); if (t < new Date()) t.setDate(t.getDate() + 1); return Math.round((t - new Date()) / 60000); })();
+          const go = (min) => devAct({ op: "act", what: "pause", mac: b.dataset.pause, minutes: min, name: nm }, "بقطع النت عن " + nm + "…");
+          actionMenu("اقطع النت عن " + nm, "الراوتر هيرجّعه لوحده في معاده", true,
+            [["نص ساعة", () => go(30)], ["ساعة", () => go(60)], ["٣ ساعات", () => go(180)], ["لحد الصبح (٧)", () => go(morning)], ["لحد ما أرجّعه", () => go(0), 1]]); });
+        m.querySelectorAll("[data-resume]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation();
+          const e = (u.devices || []).find((x) => x.mac === b.dataset.resume);
+          devAct({ op: "act", what: "resume", mac: b.dataset.resume, name: e ? e.name : "" }, "برجّع النت…"); });
         m.querySelectorAll("[data-stop]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); const [dev, what] = b.dataset.stop.split("|");
           actionMenu("اوقف " + what, "على " + dev, true, [["أيوه اوقفه", () => Home.command(`امنع ${what} على ${dev} من الراوتر (من صفحة استهلاك النت). قولّي عملت إيه وإزاي أرجّعه.`)
             .then(() => toast("✓ بعته للبيت · هيرد عليك")).catch((e) => toast("هيتبعت أول ما النت يرجع: " + e.message)), 1]]); });
