@@ -1259,8 +1259,19 @@ n=$(awk -v s="$s" -v c="$c" -v want="AC:A2:13:7C:1B:BD E0:AA:96:15:05:6E 6C:1F:F
 [ -n "$n" ] && [ "$n" != "$c" ] && nvram set custom_clientlist="$n" && nvram commit
 nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:96:15:05:6E|6C:1F:F7:A9:5D:14'; echo "entries: $(nvram get custom_clientlist | tr '<' '\n' | grep -c '>')" """),
     ]),
+    # Dec 11 16:02 power cut (4 min): read-only check that everything on the router came back
+    ("r15-after-cut", [
+        ("clock", "date; uptime; nvram get ntp_ready"),
+        ("cru", "cru l"),
+        ("acct", "iptables -nL FORWARD --line-numbers | head -3; echo rules: $(iptables -nL CCACCT | tail -n +3 | wc -l)"),
+        ("ta", "ls -la /jffs/.sys/TrafficAnalyzer/ /jffs/ta_backup.db; sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db \"select count(*), datetime(min(timestamp),'unixepoch','localtime'), datetime(max(timestamp),'unixepoch','localtime') from traffic where app_name != 'Live (this hour)'\"; grep -E 'ta-keep|BWANA|remove TrafficAnalyzer' /tmp/syslog.log | tail -6"),
+        ("page", "mount | grep -c ta_stat; grep -c 'switch_date_type' /tmp/ta_stat.asp"),
+        ("vpn", "nvram get vpn_client1_state; ip route show table ovpnc1 | head -2; ping -c2 -W3 8.8.8.8 | tail -1"),
+        ("names", "nvram get custom_clientlist | tr '<' '\\n' | grep -c '>'"),
+    ]),
 ]
-ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
+ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])],
+                "r15-after-cut": [("nas", ["ssh", "nas", "uptime; df -h /volume1 | tail -1; docker ps -a --format '{{.Names}} {{.Status}}' | grep -v ' Up ' ; echo up: $(docker ps -q | wc -l)"])]}
 
 def _ta_today():
     """Per device and top apps from the router's Traffic Analyzer db (what is still there)."""
