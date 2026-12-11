@@ -1779,6 +1779,25 @@ code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$p/api/containers
         if p.returncode == 0: open(flag, "w").write(time.ctime())
     except Exception as e: diag(f"wud noauth failed: {e}")
 
+def wud_login_back_once():
+    """Once (Dec 11): WUD 9 has no way to run without a login (it was removed in 9.0), so taking the login lines out
+    changed nothing (the API still asks for one). Puts its compose file back as it was and recreates it, to -diag."""
+    flag = "/data/wud_login_back_1211"
+    if os.path.exists(flag): return
+    time.sleep(70)
+    cmd = r"""f=/volume1/docker/media-addons.yml
+[ -f "$f.with-login.bak" ] || { echo "FAIL no copy"; exit 1; }
+cp "$f.with-login.bak" "$f" && cd /volume1/docker && docker compose -p media-addons -f "$f" up -d wud 2>&1 | tail -3
+sleep 15
+docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' wud | cut -d= -f1 | grep WUD_AUTH_ || { echo "FAIL login lines not back"; exit 1; }
+echo "state: $(docker inspect -f '{{.State.Status}}' wud) $(docker inspect -f '{{.Config.Image}}' wud)"
+"""
+    try:
+        p = subprocess.run(["ssh", "nas", cmd], capture_output=True, text=True, timeout=300)
+        ntfy.publish("diag", {"probe": "wud-login-back", "rc": p.returncode, "out": (p.stdout + p.stderr)[-3000:]})
+        if p.returncode == 0: open(flag, "w").write(time.ctime())
+    except Exception as e: diag(f"wud login back failed: {e}")
+
 def usage_now_once():
     """Once (the owner, Dec 11: «اديني تقرير استهلاك الاجهزه»): every device's total for this month (15th to 15th),
     highest first, to -diag as "usage-now" (Claude reads it and gives him the table)."""
@@ -2669,7 +2688,7 @@ if __name__ == "__main__":
     threading.Thread(target=health_sweep, daemon=True).start()
     threading.Thread(target=desk_restart_once, daemon=True).start()
     threading.Thread(target=usage_now_once, daemon=True).start()
-    threading.Thread(target=wud_noauth_once, daemon=True).start()
+    threading.Thread(target=wud_login_back_once, daemon=True).start()
     threading.Thread(target=watch_hogs, daemon=True).start()
     threading.Thread(target=weekly_kahf, daemon=True).start()
     threading.Thread(target=watch_calls, daemon=True).start()
