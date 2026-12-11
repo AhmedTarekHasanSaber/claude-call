@@ -1604,6 +1604,15 @@ def watch_calls():
                 with open(CALLS_DIR + "/" + time.strftime("%Y-%m") + ".jsonl", "a", encoding="utf-8") as f:
                     f.write(json.dumps(d, ensure_ascii=False) + "\n")
                 bad = call_issues(d)
+                lost = _lost_request(d, bad)
+                if lost:   # he asked for something and the call broke: the house finishes it by itself and tells him
+                    diag("call follow-up: " + lost[:200])
+                    threading.Thread(target=handle, args=(
+                        "صاحب البيت كلّمك في مكالمة وطلب حاجة، بس المكالمة باظت (" + "; ".join(bad)[:150] + ") وماحدش ردّ عليه ولا نفّذ. "
+                        "ده كلامه زي ما اتكتب (ممكن فيه غلطات سمع): «" + lost + "». "
+                        "افهم كان عايز إيه ونفّذه بنفسك لو حاجة في البيت تقدر تعملها (ياسمينا، التلفزيون، المكتب، الكاميرات، الـ NAS، الراوتر)، "
+                        "واتأكد إنها اتعملت فعلاً، وقوله في جملتين عملت إيه. ولو ده كان طلب يتكرر (كل يوم / كل جمعة) اعمله بحيث يتكرر لوحده. "
+                        "لو مش واضح هو عايز إيه، اسأله سؤال واحد قصير.",), daemon=True).start()
                 if bad:
                     ntfy.publish("diag", {"probe": "call-issue", "at": time.strftime("%F %T", time.localtime((d.get("ts") or 0) / 1000)),
                                           "kind": d.get("kind"), "title": d.get("title"), "seconds": d.get("seconds"), "issues": bad,
@@ -1611,7 +1620,14 @@ def watch_calls():
             if last: open(pos, "w").write(last)
         except Exception as e:
             print("calls:", e, flush=True)
-        time.sleep(300)
+        time.sleep(60)   # a broken call is followed up within a minute or two
+
+def _lost_request(d, bad):
+    """His words from a call he made that broke (drops, errors, no sound) before anything was done for him; "" if none.
+    Dec 11: he asked about Surat Al-Kahf on Yasmina, Gemini dropped twice, nothing was done until Claude saw the log."""
+    if d.get("kind") != "dial" or d.get("sent") or not bad: return ""
+    said = " ".join(str(x.get("text", "")) for x in d.get("lines") or [] if x.get("who") == "owner" and "<noise>" not in str(x.get("text", "")))
+    return said.strip()[:800] if len(said.split()) >= 4 else ""
 
 def desk_restart_once():
     """Once (the owner, Dec 11: «اعمل ريستارت للمكتب و ابعتلي»): the portal's Restart ESP, then a short call with how it came back."""
