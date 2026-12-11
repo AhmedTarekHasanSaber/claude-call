@@ -430,3 +430,8 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .useview .uschart svg{width:100%;height:130px;display:block}
 .useview .uschart rect{fill:rgba(111,211,255,.45)}.useview .uschart rect.today{fill:#6fd3ff}
 .useview .uschart text{fill:#fff;font-size:10px;text-anchor:middle;opacity:.7}.useview .uschart text.mx{fill:#6fd3ff;opacity:1;font-weight:700}
+/* one-tap shortcuts on the home screen */
+.quick{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin:0 0 4px;scrollbar-width:none}.quick::-webkit-scrollbar{display:none}
+.quick button{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:86px;padding:12px 4px;border-radius:18px;border:0;
+  background:#1c1c1e;color:inherit;font-family:inherit;font-size:12px;line-height:1.3}
+.quick button span{font-size:24px}.quick button:active{transform:scale(.94);background:#2a2a2e}

@@ -494,12 +494,35 @@
       ${h && !on ? `<small class="rhint warn">مكالمات البيت والكاميرات ومراقبة النت واقفة لحد ما يرجع. لو طوّل: Container Manager على الـ NAS ← claude-home ← Restart.</small>` : ""}
       <div class="htiles">
         <button data-h="usage"><b>${h ? mbTxt(h.today_mb || 0) : "—"}</b><small>النت النهارده</small></button>
-        <button data-h="issues"><b class="${probs.length ? "warn" : "ok"}">${h ? (probs.length || "✓") : "—"}</b><small>${probs.length ? (probs.length === 1 ? "مشكلة" : "مشاكل") + " في البيت" : "مفيش مشاكل"}</small></button>
+        <button data-h="issues"><b class="${probs.length ? "warn" : "ok"}">${h ? (probs.length || "✓") : "—"}</b><small>${!h ? "المشاكل" : probs.length ? (probs.length === 1 ? "مشكلة" : "مشاكل") + " في البيت" : "مفيش مشاكل"}</small></button>
         <button data-h="power"><b>${cut}</b><small>آخر قطع كهربا</small></button>
       </div>
       ${h && (h.top_today || []).length ? `<div class="htop">${h.top_today.map(([n, mb]) => `<span>${esc(n)} <b>${mbTxt(mb)}</b></span>`).join("")}</div>` : ""}
       ${probs.length ? `<div class="hprob">${probs.slice(0, 3).map((p) => `<span>⚠️ ${esc(p[1])}</span>`).join("")}</div>` : ""}
     </div>`;
+  }
+  // one-tap shortcuts on the home screen for what he does most (each goes straight to the NAS, the answer as a toast)
+  const QUICK = [
+    ["cams", "الكاميرات دلوقتي", "📹"], ["clip", "آخر حدث على التلفزيون", "🎬"], ["desk", "المكتب", "🪑"],
+    ["tv", "التلفزيون", "📺"], ["yas", "سكّت ياسمينا", "🔇"],
+  ];
+  const quickRow = () => `<div class="quick" id="quick">${QUICK.map(([k, l, e]) => `<button data-q="${k}"><span>${e}</span>${l}</button>`).join("")}</div>`;
+  function quickAct(k) {
+    const act = (cmd, wait) => { if (wait) toast(wait); return nasDevices(cmd).then((b) => { toast(b.result || "✓"); return b; }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
+    const st = (() => { try { return JSON.parse(localStorage.getItem("devState") || "null") || {}; } catch (e) { return {}; } })();
+    if (k === "cams") {
+      toast("بجهّز البث… ثواني");
+      nasDevices({ op: "act", what: "live_phone" }).then((b) => {
+        const url = (b.state && b.state.clips_url) || st.clips_url;
+        if (/جاهز|شغال/.test(b.result || "") && url) N.openUrl(url + "/play.html?src=" + encodeURIComponent("live.m3u8")); else toast(b.result || "البث ماشتغلش");
+      }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
+    } else if (k === "clip") act({ op: "act", what: "clip_tv" }, "ببعت آخر حدث للتلفزيون…");
+    else if (k === "yas") act({ op: "act", what: "yas_stop" });
+    else if (k === "desk") actionMenu("المكتب", "", true, [["الشغل (قعدة)", () => act({ op: "act", what: "desk", args: ["go", "WORKING"] }, "المكتب بيتحرك…")],
+      ["الوصول (وقوف)", () => act({ op: "act", what: "desk", args: ["go", "ARRIVING"] }, "المكتب بيتحرك…")],
+      ["المشي", () => act({ op: "act", what: "desk", args: ["go", "AWAY"] }, "المكتب بيتحرك…")], ["وقّفه", () => act({ op: "act", what: "desk", args: ["stop"] })]]);
+    else if (k === "tv") actionMenu("التلفزيون", "", true, [["شغّله", () => act({ op: "act", what: "tv_on" }, "بشغّل التلفزيون… ممكن ياخد دقيقة")],
+      ["وقّف / كمّل اللي شغال", () => act({ op: "act", what: "tv_pause" })], ["اقفله", () => act({ op: "act", what: "tv_off" })]]);
   }
   function bindHouse() {   // again after each redraw of the card (it is replaced, with its handler)
     const c = $("#housecard"); if (!c) return;
@@ -519,6 +542,7 @@
       </div>
       <div id="updbanner"></div>
       ${houseCard()}
+      ${quickRow()}
       ${airRow()}
       <div class="card">
         <div class="row"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
@@ -1675,6 +1699,7 @@
     on("dial", "onclick", () => { location.hash = "call-dial"; });
     on("msgdial", "onclick", msgSheet);
     bindHouse();
+    on("quick", "onclick", (e) => { const b = e.target.closest("[data-q]"); if (b) { native.vibrate(15); quickAct(b.dataset.q); } });
     on("recf", "onclick", (e) => { const b = e.target.closest("[data-f]"); if (b) { recFilter = b.dataset.f; renderHome(); } });
     on("recs", "onclick", (e) => { const r = e.target.closest(".rec"); if (r && r.dataset.i !== "") recSheet(recShown[+r.dataset.i]); });
     checkApk(s);
