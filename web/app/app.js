@@ -669,6 +669,7 @@
   };
   DEV_ICONS.desk = "<path d=\"M248,64H8A8,8,0,0,0,8,80h8V192a8,8,0,0,0,16,0V144H224v48a8,8,0,0,0,16,0V80h8a8,8,0,0,0,0-16ZM80,112H56a8,8,0,0,1,0-16H80a8,8,0,0,1,0,16Zm56,8a8,8,0,0,1-16,0V88a8,8,0,0,1,16,0Zm64-8H176a8,8,0,0,1,0-16h24a8,8,0,0,1,0,16Z\"/>";
   DEV_ICONS.bolt = "<path d=\"M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z\"/>";
+  DEV_ICONS.chart = "<path d=\"M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16Z\"/>";
   DEV_ICONS.laptop = "<path d=\"M232,168h-8V72a24,24,0,0,0-24-24H56A24,24,0,0,0,32,72v96H24a8,8,0,0,0-8,8v16a24,24,0,0,0,24,24H216a24,24,0,0,0,24-24V176A8,8,0,0,0,232,168ZM112,72h32a8,8,0,0,1,0,16H112a8,8,0,0,1,0-16ZM224,192a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8v-8H224Z\"/>";
   // computers and the router: a tap opens a small menu; the choice goes to the house as a written request (the NAS does it)
   const HOST_MENU = {
@@ -755,6 +756,49 @@
       document.body.appendChild(m);
 
     }
+    // ----- «استهلاك النت» (he asked, Dec 11: Traffic Analyzer's «SSL/TLS», «QUIC», «General» say nothing): each device
+    // today / yesterday / this month (from the 15th), what it went on by plain names (the NAS names each address the
+    // device talked to); a tap on a device opens its list; «اوقفه» sends a written request to the house -----
+    const sz = (mb) => mb >= 1000 ? (mb / 1000).toFixed(mb >= 10000 ? 0 : 1) + " جيجا" : Math.round(mb) + " ميجا";
+    const usageSub = () => { const u = d.usage; if (!u || !u.devices) return "مين بيسحب إيه"; const t = u.devices.reduce((a, e) => a + ((e.month || [0])[0] || 0), 0); return "الشهر ده " + sz(t) + " · مين بيسحب إيه"; };
+    function usageView() {
+      const u = d.usage || { devices: [] };
+      const PER = [["today", "النهارده"], ["yday", "امبارح"], ["month", "الشهر ده"]];
+      let per = localStorage.getItem("usePer") || "today", open = null;
+      const m = document.createElement("div");
+      const render = () => {
+        const list = (u.devices || []).filter((e) => e[per] && e[per][0] >= 1).sort((a, b) => b[per][0] - a[per][0]);
+        const all = list.reduce((a, e) => a + e[per][0], 0);
+        const prev = m.querySelector(".useview"), top = prev ? prev.scrollTop : 0;
+        const row = (e) => {
+          const [tot, labs] = e[per], on = open === e.mac, known = labs.reduce((a, x) => a + x[1], 0), rest = tot - known;
+          const big = labs.length ? labs[0][1] : 0;
+          return `<button class="row usrow${on ? " on" : ""}" data-dev="${esc(e.mac)}"><div class="ri"><b>${esc(e.name)}</b>
+            <small>${labs.length ? labs.slice(0, 2).map((x) => esc(x[0]) + " " + sz(x[1])).join(" · ") : "لسه مفيش تفاصيل"}</small></div><span class="usz">${sz(tot)}</span></button>
+            ${on ? `<div class="usdet">${labs.map((x) => `<div class="usl"><div class="ri"><b>${esc(x[0])}</b><small>${sz(x[1])}</small>
+              <div class="usbar"><i style="width:${Math.max(3, Math.round(x[1] / (big || 1) * 100))}%"></i></div></div>
+              <button class="opt small" data-stop="${esc(e.name)}|${esc(x[0])}">اوقفه</button></div>`).join("")}
+              ${rest >= 1 ? `<div class="usl"><div class="ri"><b>لسه مش متصنف</b><small>${sz(rest)} · الأسماء بتتجمع من ${esc(u.names_from || "النهارده")} بس</small></div></div>` : ""}</div>` : ""}`;
+        };
+        m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div>
+          <h3>استهلاك النت <small>${sz(all)} · ${PER.find((x) => x[0] === per)[1]}</small></h3>
+          <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b>${sz(t)}</b><small>${l}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) : ""}</small></button>`; }).join("")}</div>
+          <div class="sec">الأجهزة · دوس على جهاز تشوف راح في إيه</div>
+          ${list.length ? `<div class="card">${list.map(row).join("")}</div>` : `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>`}
+          ${u.wu_blocked ? `<small class="rhint">تحديثات ويندوز ممنوعة من الراوتر · ${u.wu_blocked} عنوان اتمنع لحد دلوقتي (كل واحد ٣ أيام)</small>` : ""}
+          <small class="rhint">الإجمالي من عدّاد الراوتر نفسه، والأسماء من المواقع اللي كل جهاز كلّمها (بتتحدّث كل ربع ساعة).</small>
+          <button class="opt" id="usx" style="margin-top:10px">تمام</button></div></div>`;
+        m.querySelector(".useview").scrollTop = top;
+        m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = b.dataset.per; localStorage.setItem("usePer", per); native.vibrate(10); render(); });
+        m.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => { open = open === b.dataset.dev ? null : b.dataset.dev; native.vibrate(10); render(); });
+        m.querySelectorAll("[data-stop]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); const [dev, what] = b.dataset.stop.split("|");
+          actionMenu("اوقف " + what, "على " + dev, true, [["أيوه اوقفه", () => Home.command(`امنع ${what} على ${dev} من الراوتر (من صفحة استهلاك النت). قولّي عملت إيه وإزاي أرجّعه.`)
+            .then(() => toast("✓ بعته للبيت · هيرد عليك")).catch((e) => toast("هيتبعت أول ما النت يرجع: " + e.message)), 1]]); });
+        m.querySelector("#usbg").onclick = m.querySelector("#usx").onclick = () => m.remove();
+      };
+      render();
+      document.body.appendChild(m);
+    }
     // ----- «الكليبات»: every event with its time (newest first, by day); a tap plays it on the TV -----
     function clipsView() {
       const list = d.clips || (d.last_clip ? [{ name: d.last_clip.name, t: 0, label: d.last_clip.t, cams: [] }] : []);
@@ -835,6 +879,7 @@
           ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
           ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) + " · اختار حدث" : "لسه مفيش")}
           ${tile("power", "الكهربا", true, DEV_ICONS.bolt, "#ffd84d", "#c98a00", powerSub())}
+          ${tile("usage", "استهلاك النت", true, DEV_ICONS.chart, "#6fd3ff", "#1d6fb8", usageSub())}
           ${tile("desk", "المكتب", !!(d.desk && d.desk.h != null && !d.desk.fault), DEV_ICONS.desk, "#c9a27a", "#7a4f2a", deskSub())}
           ${tile("camlist", "الكاميرات", d.cams.length > 0 && camsOk() === d.cams.length, DEV_ICONS.camOn, "#7ad97a", "#1f7a3a", d.cams.length ? (camsOk() === d.cams.length ? `${d.cams.length} شغالين` : `${camsOk()} من ${d.cams.length} شغالين · ⚠️`) : "لسه مفيش")}
           ${tile("tags", "التاجات", tagsOn() > 0, DEV_ICONS.tag, "#ff8fc7", "#b0306e", d.tags.length ? `${tagsOn()} من ${d.tags.length} بتتقال` : "لسه مفيش")}
@@ -854,7 +899,8 @@
       sheet.querySelectorAll("[data-tile]").forEach((b) => b.onclick = () => {
         const t = b.dataset.tile;
         if (t === "desk") { deskView(); return; }
-        if (t === "power") { powerView(); return; }   // his office desk, drawn: it rises and falls as the real one moves
+        if (t === "power") { powerView(); return; }
+        if (t === "usage") { usageView(); return; }   // his office desk, drawn: it rises and falls as the real one moves
         if (t === "camlist") { csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); return; }
         if (t === "tags") { tsheet = document.createElement("div"); tsheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(tsheet); draw(); return; }
         if (t.startsWith("h:")) { hostMenu(t.slice(2), d.hosts[t.slice(2)]); return; }

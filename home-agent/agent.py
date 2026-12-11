@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import json, os, re, subprocess, threading, time, urllib.request, uuid
+import hashlib, json, os, re, socket, subprocess, threading, time, urllib.request, uuid
 import ntfy, signing, mcp_server
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -1464,6 +1464,22 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
                   "'server=/ctldl.windowsupdate.com/#' '# cc-block-wu end' >> $f; cat $f; service restart_dnsmasq; sleep 4; pidof dnsmasq"),
         ("test", "for h in download.windowsupdate.com sls.update.microsoft.com tlu.dl.delivery.mp.microsoft.com kv601.prod.do.dsp.mp.microsoft.com ctldl.windowsupdate.com www.microsoft.com google.com; do echo \"$h -> $(nslookup $h 127.0.0.1 2>/dev/null | awk '/^Address/ && NR>2 {print $NF}' | head -2 | tr '\\n' ' ')\"; done"),
     ]),
+    # Dec 11: (1) Windows Update's addresses change a lot: a block list by address too (cc-wu.sh, ipset ccwu, 3 days
+    # each, filled by the NAS every quarter); (2) the house's usage by plain names: cc-flows.sh every minute adds up
+    # each device's bytes per remote address and dnsmasq logs the names it answers (to /tmp/ccdns.log, emptied each
+    # minute by cc-flows). The NAS keeps both scripts up to date itself (_sync_router_scripts).
+    ("r18-names-wu", [
+        ("dnsvpn", "iptables -t nat -S | grep -i -E 'dnsvpn|dport 53' | head; echo rgw=$(nvram get vpn_client1_rgw); cat /tmp/resolv.dnsmasq 2>/dev/null | head -4"),
+        ("install", "\n".join(f"cat > /jffs/scripts/{fn} <<'CCEOF'\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "router", fn)).read() + "CCEOF\nchmod +x /jffs/scripts/" + fn
+                               for fn in ("cc-wu.sh", "cc-flows.sh")) + "\nmd5sum /jffs/scripts/cc-*.sh"),
+        ("dnslog", "f=/jffs/configs/dnsmasq.conf.add; sed -i '/# cc-dnslog start/,/# cc-dnslog end/d' $f; "
+                   "printf '%s\\n' '# cc-dnslog start (names for the usage page; cc-flows.sh empties it every minute)' 'log-queries=extra' 'log-facility=/tmp/ccdns.log' '# cc-dnslog end' >> $f; "
+                   "service restart_dnsmasq; sleep 4; pidof dnsmasq; nslookup youtube.com 127.0.0.1 >/dev/null 2>&1; sleep 1; tail -3 /tmp/ccdns.log"),
+        ("boot", "f=/jffs/scripts/services-start; sed -i '/ccflows\\|cc-wu/d' $f; echo 'cru a ccflows \"* * * * * sh /jffs/scripts/cc-flows.sh tick\"' >> $f; "
+                 "echo 'sh /jffs/scripts/cc-wu.sh ensure' >> $f; cru a ccflows '* * * * * sh /jffs/scripts/cc-flows.sh tick'; cru l | grep ccflows; tail -3 $f"),
+        ("run", "sh /jffs/scripts/cc-flows.sh tick; sleep 30; sh /jffs/scripts/cc-flows.sh tick; echo acc: $(wc -l < /tmp/ccflows.acc); sort -k3 -nr /tmp/ccflows.acc | head -5; "
+                "echo map: $(wc -l < /tmp/ccdns.map); tail -3 /tmp/ccdns.map; sh /jffs/scripts/cc-wu.sh resolve; sh /jffs/scripts/cc-wu.sh ensure; iptables -nL FORWARD --line-numbers | head -4"),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])],
                 "r15-after-cut": [("nas", ["ssh", "nas", "uptime; df -h /volume1 | tail -1; docker ps -a --format '{{.Names}} {{.Status}}' | grep -v ' Up ' ; echo up: $(docker ps -q | wc -l)"])]}
@@ -1890,6 +1906,222 @@ def _hog_apps(mac, since=None):
         return "، ".join(f"{a} {round(b / 1e6)} ميجا" for a, b in rows if b > 20e6)
     except Exception: return ""
 
+# ----- the house's usage by clear names (he asked, Dec 11: «الحجات دي بالنسبالي معظمها غامض ... عايزها اوضح و اسمائها
+# اوضح ... عشان افهم الاستهلاك الحقيقي فين فالبيت و اوقفه لو مش محتاجه»). The router adds up each device's bytes per
+# remote address every minute (router/cc-flows.sh) and keeps the names dnsmasq answered for them; every quarter hour
+# the NAS takes them, names each address (its DNS name, else its reverse name, else who owns it), sorts them into
+# plain names below and keeps them per day and device (USAGE_NAMES). The app's «استهلاك النت» shows them.
+ROUTER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "router")
+USAGE_NAMES = "/data/usage_names.json"   # {"days": {"YYYY-MM-DD": {mac: {label: bytes}}}}
+IP_NAMES = "/data/ip_names.json"         # {ip: [dns name, reverse name, owner, time]}
+WU_BLOCK_LOG = "/data/wu_block.log"
+NAME_RULES = [(re.compile(p, re.I), n) for p, n in [
+    (r"windowsupdate|update\.microsoft|delivery\.mp\.microsoft|dsp\.mp\.microsoft|wustat\.windows", "Windows Update (تحديثات ويندوز)"),
+    (r"googlevideo|youtube|ytimg|youtu\.be|yt3\.ggpht", "YouTube"),
+    (r"netflix|nflxvideo|nflxso|nflxext", "Netflix"),
+    (r"shahid|mbc\.net", "Shahid"),
+    (r"watchit", "WATCH IT"),
+    (r"osnplus|osn\.com", "OSN+"),
+    (r"tiktok|byteoversea|ibyteimg|ttwstatic|bytedance|bytefcdn|muscdn", "TikTok"),
+    (r"instagram|cdninstagram", "Instagram"),
+    (r"whatsapp", "WhatsApp"),
+    (r"fbcdn|facebook|fbsbx|messenger\.com|(^|\.)meta\.com", "Facebook / Messenger"),
+    (r"zoom\.us|zoom\.com|zoomgov", "Zoom (اجتماعات)"),
+    (r"teams\.microsoft|teams\.live|skype|lync", "Microsoft Teams"),
+    (r"onedrive|sharepoint|1drv|storage\.live", "OneDrive (رفع ملفات)"),
+    (r"openai|chatgpt|oaiusercontent|oaistatic", "ChatGPT"),
+    (r"claude\.ai|anthropic", "Claude"),
+    (r"gemini\.google|generativelanguage|bard\.google", "Gemini"),
+    (r"drive\.google|docs\.google|googleusercontent|photos\.google|photos\.app", "Google Drive / Photos"),
+    (r"play\.googleapis|android\.clients|gvt1\.com|gvt2\.com|play-fe|googleplay|play\.google", "Google Play (تحديثات تطبيقات الموبايل)"),
+    (r"icloud|apple\.com|mzstatic|aaplimg|cdn-apple|apple-dns", "Apple / iCloud"),
+    (r"plex", "Plex"),
+    (r"steam|valve", "Steam (ألعاب)"),
+    (r"playstation|sonyentertainment", "PlayStation"),
+    (r"xbox|gamepass", "Xbox"),
+    (r"microsoft-store|storeedge|displaycatalog|(^|\.)mp\.microsoft", "Microsoft Store"),
+    (r"epicgames|unrealengine", "Epic Games"),
+    (r"spotify|scdn\.co", "Spotify"),
+    (r"anghami", "Anghami"),
+    (r"telegram|(^|\.)t\.me$", "Telegram"),
+    (r"snapchat|sc-cdn|(^|\.)snap\.com", "Snapchat"),
+    (r"twitter|twimg|(^|\.)x\.com$", "X (Twitter)"),
+    (r"twitch|ttvnw", "Twitch"),
+    (r"discord", "Discord"),
+    (r"dropbox", "Dropbox"),
+    (r"primevideo|aiv-cdn|aiv-delivery|amazonvideo", "Prime Video"),
+    (r"tailscale", "Tailscale"),
+    (r"ezviz|hik-connect|hikvision", "كاميرات EZVIZ"),
+    (r"smartthings|samsung", "Samsung"),
+    (r"github", "GitHub"),
+    (r"docker", "Docker (تحديثات الـ NAS)"),
+    (r"synology|quickconnect", "Synology"),
+    (r"microsoft|msedge|office|(^|\.)live\.com|bing|msn\.com|azure|windows|msft", "Microsoft (حاجات تانية)"),
+    (r"google|gstatic|1e100|googleapis|doubleclick|ggpht", "Google (حاجات تانية)"),
+    (r"akamai", "Akamai (تحميلات ومواقع كبيرة)"),
+    (r"cloudflare", "Cloudflare (مواقع كتير)"),
+    (r"amazonaws|cloudfront|amazon", "Amazon / AWS (مواقع كتير)"),
+    (r"fastly", "Fastly (مواقع كتير)"),
+]]
+WU_LABEL = "Windows Update (تحديثات ويندوز)"
+WU_SUSPECT = (WU_LABEL, "Microsoft (حاجات تانية)", "Akamai (تحميلات ومواقع كبيرة)", "Microsoft Store")
+_ipn = {}
+
+def _sync_router_scripts():
+    """Puts home-agent/router/*.sh on the router when its copy differs (so a fix reaches it with the next update)."""
+    try:
+        have = subprocess.run(["ssh", "router", "cd /jffs/scripts && md5sum cc-*.sh 2>/dev/null"], capture_output=True, text=True, timeout=30).stdout
+        for fn in sorted(os.listdir(ROUTER_DIR)):
+            body = open(os.path.join(ROUTER_DIR, fn), "rb").read()
+            if hashlib.md5(body).hexdigest() + "  " + fn in have: continue
+            p = subprocess.run(["ssh", "router", f"cat > /jffs/scripts/{fn}.n && chmod +x /jffs/scripts/{fn}.n && mv /jffs/scripts/{fn}.n /jffs/scripts/{fn}"],
+                               input=body, capture_output=True, timeout=30)
+            diag(f"router script {fn} " + ("updated" if p.returncode == 0 else "FAILED " + p.stderr.decode()[-200:]))
+    except Exception as e: print("router scripts:", e, flush=True)
+
+def _ip_owner(ip):
+    """Who owns the address (RDAP, free, no key): «GOOGLE», «AKAMAI-AS», …"""
+    import urllib.request
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(f"https://rdap.org/ip/{ip}", headers={"Accept": "application/rdap+json"}), timeout=8)
+        j = json.loads(r.read().decode("utf-8", "replace"))
+        org = j.get("name") or ""
+        for e in j.get("entities") or []:
+            for v in ((e.get("vcardArray") or [None, []])[1] or []):
+                if v and v[0] == "fn" and v[3]: return f"{org} {v[3]}".strip()
+        return org
+    except Exception: return ""
+
+def _ip_names(ips, dns):
+    """[dns name, reverse name, owner] per address, from the router's dnsmasq answers and a cache of 30 days."""
+    global _ipn
+    if not _ipn:
+        try: _ipn = json.load(open(IP_NAMES))
+        except (OSError, ValueError): _ipn = {}
+    now = time.time()
+    for ip, n in dns.items():
+        e = _ipn.get(ip) or ["", "", "", 0]
+        _ipn[ip] = [n, e[1], e[2], now]
+    need = [ip for ip in ips if ip not in _ipn or (not _ipn[ip][0] and now - _ipn[ip][3] > 30 * 86400)]
+    from concurrent.futures import ThreadPoolExecutor
+    def look(ip):
+        try: ptr = socket.gethostbyaddr(ip)[0]
+        except Exception: ptr = ""
+        return ip, ptr, ("" if any(r.search(ptr) for r, _ in NAME_RULES[:-6]) else _ip_owner(ip))
+    if need:
+        with ThreadPoolExecutor(8) as ex:
+            for ip, ptr, own in ex.map(look, need[:40]):
+                e = _ipn.get(ip) or ["", "", "", 0]
+                _ipn[ip] = [e[0], ptr, own, now]
+    if len(_ipn) > 20000:
+        _ipn = dict(sorted(_ipn.items(), key=lambda x: -x[1][3])[:15000])
+    try:
+        json.dump(_ipn, open(IP_NAMES + ".tmp", "w")); os.replace(IP_NAMES + ".tmp", IP_NAMES)
+    except OSError: pass
+    return {ip: _ipn.get(ip, ["", "", "", 0]) for ip in ips}
+
+def _label(n):
+    dn, ptr, own = n[0], n[1], n[2]
+    for text in (dn, ptr, own):
+        for r, lab in NAME_RULES:
+            if text and r.search(text): return lab
+    if dn: return ".".join(dn.split(".")[-2:])   # a site we have no plain name for: its own name (e.g. example.com)
+    if own: return "مش معروف (" + own.split()[0][:24] + ")"
+    return "مش معروف"
+
+def _flows_record(flows_txt, ip2mac):
+    """The router's sums since the last quarter -> {mac: {label: bytes}}, {mac: {label: {ip: bytes}}}; added to USAGE_NAMES."""
+    part, _, dns_txt = flows_txt.partition("==dns")
+    rows = []
+    for l in part.splitlines():
+        f = l.split()
+        if len(f) == 3 and f[2].isdigit(): rows.append((f[0], f[1], int(f[2])))
+    if not rows: return {}, {}
+    dns = {f[0]: f[1] for f in (l.split() for l in dns_txt.splitlines()) if len(f) == 2}
+    names = _ip_names(sorted({r[1] for r in rows}), dns)
+    per, ips = {}, {}
+    for lan, ip, b in rows:
+        mac = ip2mac.get(lan, lan); lab = _label(names.get(ip, ["", "", "", 0]))
+        per.setdefault(mac, {}); per[mac][lab] = per[mac].get(lab, 0) + b
+        ips.setdefault(mac, {}).setdefault(lab, {}); ips[mac][lab][ip] = ips[mac][lab].get(ip, 0) + b
+    try: u = json.load(open(USAGE_NAMES))
+    except (OSError, ValueError): u = {"days": {}}
+    day = time.strftime("%Y-%m-%d", time.localtime(time.time() - 60))
+    dd = u["days"].setdefault(day, {})
+    for mac, labs in per.items():
+        m = dd.setdefault(mac, {})
+        for lab, b in labs.items(): m[lab] = m.get(lab, 0) + b
+    for k in sorted(u["days"])[:-62]: del u["days"][k]
+    json.dump(u, open(USAGE_NAMES + ".tmp", "w"), ensure_ascii=False); os.replace(USAGE_NAMES + ".tmp", USAGE_NAMES)
+    return per, ips
+
+_wu_seen = {}
+def _wu_block(wuta_txt, ips):
+    """He asked (Dec 11): Windows Update's addresses change a lot: each quarter, if a device pulled Windows Update
+    (Traffic Analyzer's count grew, or our names say so), the addresses it pulled them from go on the router's block
+    list (cc-wu.sh, each kept 3 days: a big download site can be shared with other things)."""
+    grew = set()
+    for l in wuta_txt.splitlines():
+        f = l.split("|")
+        if len(f) == 2 and f[1].strip().isdigit():
+            mac, b = f[0].strip().lower(), int(f[1])
+            if mac in _wu_seen and b - _wu_seen[mac] > 5e6: grew.add(mac)
+            _wu_seen[mac] = b
+    add = {}
+    for mac, labs in ips.items():
+        for lab, d in labs.items():
+            for ip, b in d.items():
+                if (lab == WU_LABEL and b > 1e6) or (mac in grew and lab in WU_SUSPECT and b > 20e6):
+                    add[ip] = (mac, lab, b)
+    if not add: return
+    out = subprocess.run(["ssh", "router", "sh /jffs/scripts/cc-wu.sh add " + " ".join(add)], capture_output=True, text=True, timeout=60).stdout.strip()
+    try:
+        with open(WU_BLOCK_LOG, "a") as f:
+            for ip, (mac, lab, b) in add.items(): f.write(f"{time.strftime('%Y-%m-%d %H:%M')} {ip} {mac} {lab} {round(b / 1e6)}MB\n")
+    except OSError: pass
+    ntfy.publish("diag", {"probe": "wu-block", "added": out, "ips": {ip: [m, l, round(b / 1e6)] for ip, (m, l, b) in add.items()}})
+
+def _bill_start(t=None):
+    """His internet month starts on the 15th."""
+    lt = time.localtime(t or time.time())
+    y, m = lt.tm_year, lt.tm_mon
+    if lt.tm_mday < 15: y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    return f"{y:04d}-{m:02d}-15"
+
+def _usage_view():
+    """For «استهلاك النت» in the app: per device today / yesterday / this month (from the 15th): the total (Traffic
+    Analyzer, what the router itself counted) and what it went on, by plain names (ours)."""
+    try: u = json.load(open(USAGE))
+    except (OSError, ValueError): u = {}
+    try: un = json.load(open(USAGE_NAMES)).get("days", {})
+    except (OSError, ValueError): un = {}
+    today = time.strftime("%Y-%m-%d"); yday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)); m0 = _bill_start()
+    names = u.get("names", {})
+    pers = {"today": (today, today), "yday": (yday, yday), "month": (m0, today)}
+    devs = {}
+    for k, (a, b) in pers.items():
+        for day, macs in (u.get("days") or {}).items():
+            if a <= day <= b:
+                for mac, (rx, tx) in macs.items():
+                    devs.setdefault(mac, {}).setdefault(k, [0, {}])[0] += rx + tx
+        for day, macs in un.items():
+            if a <= day <= b:
+                for mac, labs in macs.items():
+                    d = devs.setdefault(mac, {}).setdefault(k, [0, {}])[1]
+                    for lab, by in labs.items(): d[lab] = d.get(lab, 0) + by
+    out = []
+    for mac, ps in devs.items():
+        e = {"mac": mac, "name": names.get(mac, mac)}
+        for k, (tot, labs) in ps.items():
+            top = sorted(labs.items(), key=lambda x: -x[1])
+            e[k] = [round(max(tot, sum(labs.values())) / 1e6, 1), [[l, round(b / 1e6, 1)] for l, b in top[:10] if b >= 1e6]]
+        out.append(e)
+    out.sort(key=lambda e: -(e.get("month") or [0])[0])
+    first = min(un) if un else ""
+    try: wu = sum(1 for _ in open(WU_BLOCK_LOG))
+    except OSError: wu = 0
+    return {"from": m0, "names_from": first, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu}
+
 def watch_hogs():
     """The owner (Dec 11): «لو جهاز سحب انترنت بسرعه و كان بيستهلك اعلي من الطبيعي كلمني فورا», checked every
     quarter hour (01:00, 01:15, …). The router counts each device's bytes in its own iptables chain (cc-acct.sh,
@@ -1903,8 +2135,14 @@ def watch_hogs():
         now = time.time()
         time.sleep(900 - now % 900 + 20)   # 20 s after :00, :15, :30, :45
         try:
-            out = subprocess.run(["ssh", "router", "sh /jffs/scripts/cc-acct.sh; echo ==arp; cat /proc/net/arp"],
-                                 capture_output=True, text=True, timeout=60).stdout
+            _sync_router_scripts()
+            out = subprocess.run(["ssh", "router", "sh /jffs/scripts/cc-acct.sh; echo ==arp; cat /proc/net/arp; echo ==flows; sh /jffs/scripts/cc-flows.sh take; "
+                                  "echo ==wuta; sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db \"select lower(mac), sum(rx + tx) from traffic where app_name = 'Windows Update' "
+                                  "and timestamp > strftime('%s', 'now') - 86400 group by 1\"; echo ==wu; sh /jffs/scripts/cc-wu.sh resolve"],
+                                 capture_output=True, text=True, timeout=120).stdout
+            out, _, wu_txt = out.partition("==wu\n")
+            out, _, wuta_txt = out.partition("==wuta")
+            out, _, flows_txt = out.partition("==flows")
             acct, arp = out.split("==arp", 1) if "==arp" in out else (out, "")
             ip2mac = {f[0]: f[3].lower() for f in (l.split() for l in arp.splitlines()) if len(f) >= 4 and f[0][:1].isdigit() and f[3] != "00:00:00:00:00:00"}
             cur = {}
@@ -1914,6 +2152,12 @@ def watch_hogs():
                 src, dst = f[-2], f[-1]
                 ip = dst if src == "0.0.0.0/0" else src
                 cur[ip] = cur.get(ip, 0) + int(f[1])
+            try:
+                qlabs, qips = _flows_record(flows_txt, ip2mac)
+                _wu_block(wuta_txt, qips)
+                if wu_txt.strip() and "added 0" not in wu_txt: diag("wu resolve: " + wu_txt.strip()[-200:])
+            except Exception as e:
+                qlabs = {}; print("names:", e, flush=True)
             t = time.time()
             if not cur: continue
             if last and t - last_t < 1800:
@@ -1930,12 +2174,13 @@ def watch_hogs():
                     if big and t > hog_quiet.get(mac, 0) and t - called.get(mac, 0) > 3500:
                         called[mac] = t
                         name = names.get(mac, mac)
-                        what = _hog_apps(mac)
+                        top = sorted((qlabs.get(mac) or {}).items(), key=lambda x: -x[1])
+                        what = "، ".join(f"{l} {round(b / 1e6)} ميجا" for l, b in top[:3] if b > 20e6) or _hog_apps(mac)
                         aid = "h-hog-" + uuid.uuid4().hex[:12]
                         with lock: hog_alerts[aid] = mac
                         txt = (f"{name} بيسحب نت جامد: {round(mb)} ميجا في آخر ربع ساعة (حوالي {round(mb * 8 / 900, 1)} ميجابت في الثانية)"
                                + (f"، ده {round(mb / usual)} أضعاف العادي بتاعه" if usual >= 1 else "")
-                               + (f". أكتر حاجة في آخر ساعة: {what}" if what else "")
+                               + (f". أكتر حاجة: {what}" if what else "")
                                + ". لو انت عارف قولّي أو اقفل المكالمة، ومش هكلمك عليه تاني ست ساعات.")
                         ntfy.publish("q", {"id": aid, "title": "استهلاك النت", "topic": "alert", **WHO, "question": txt,
                                            "options": ["تمام، أنا عارف"], "decisions": ["approve"]})
@@ -2510,6 +2755,7 @@ def devices_state():
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
         "problems": problems_list(),
+        "usage": _usage_view(),
     }
 
 def _clips_url():
