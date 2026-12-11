@@ -2061,7 +2061,7 @@
       try { localStorage.setItem("lastGeminiError", JSON.stringify(Object.assign({ ts: Date.now() }, info))); } catch (e) {}
     }
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
-    let pre = null, aiSinceUser = "", echoMute = false, echoH;
+    let pre = null, aiSinceUser = "", echoMute = false, echoH, silentNudges = 0, lastNudge = 0;
     const noSound = [], tl = [];   // tl: what happened in the call, in order (seconds from the start), for the log
     const mark = (w) => { try { tl.push([Math.round((Date.now() - (t0 || Date.now())) / 100) / 10, String(w).slice(0, 120)]); } catch (e) {} };
     const sentCmds = [];
@@ -2151,7 +2151,7 @@
                 mark("submit refused: he said nothing yet");
                 // a refusal before it said anything left it silent (18:58: turnComplete with no audio, twice, then the
                 // phone's robotic voice): ask it to speak now, as a new turn after the tool reply
-                if (!aiSinceUser.trim() && live) { const l = live; setTimeout(() => { if (l === live && !aiSinceUser.trim()) { mark("nudge: say it now"); l.say("(ابدأ دلوقتي: قول له الرسالة اللي معاك بصوتك من أولها، بالمصري، وبعدين اسكت واستنى رده.)"); } }, 500); }
+                if (!aiSinceUser.trim() && live) { const l = live; setTimeout(() => { if (l === live && !aiSinceUser.trim() && Date.now() - lastNudge > 3000) { lastNudge = Date.now(); mark("nudge: say it now"); l.say("(ابدأ دلوقتي: قول له الرسالة اللي معاك بصوتك من أولها، بالمصري، وبعدين اسكت واستنى رده.)"); } }, 500); }
                 return "هو لسه ماردش بكلمة. ماتسجلش رد مكانه: قول الكلام اللي معاك الأول بصوتك، واستنى هو يرد، وسجّل اللي هو قاله.";
               }
               submit(a2.answer || "", a2.decision || "", "voice");
@@ -2171,6 +2171,13 @@
           },
           onTurnDone: () => {
             const said = turnText, usedTool = toolThisTurn; turnText = ""; toolThisTurn = false;
+            // a turn ended with no sound at all before anything was said (seen today: turnComplete only, then 10 s of
+            // silence, a fresh session, the robotic voice): ask it to talk now instead of waiting for the 10 s check
+            if (live && !heard && !(live.audioIn > 0) && !said.trim() && silentNudges < 2 && Date.now() - lastNudge > 3000) {
+              silentNudges++; lastNudge = Date.now(); mark("nudge: empty turn, say it now");
+              live.say("(إنت لسه ماقلتش أي حاجة وهو مستني على الخط. قول الرسالة دلوقتي بصوتك من أولها، بالمصري، وبعدين اسكت واستنى رده.)");
+              return;
+            }
             // it told him it sent the request but never called send_command (seen in the call review): make it really send
             if (isDial && live && greeted && !usedTool && /(هبعت|ببعت|بعته|بعت الأمر|بعت الطلب|بعتت|هنفّذ|هنفذ|بعت الموضوع)/.test(said) && !nudged++) {
               live.say("(تنبيه: إنت قلتله إنك بعت طلبه بس مانادتش send_command، فالطلب ماوصلش. نادِ send_command دلوقتي بطلبه بالظبط، وماتقولش حاجة غير «بعته».)");

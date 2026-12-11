@@ -51,7 +51,7 @@
     prime() {
       if (this.closed || !this.ws || this.ws.readyState !== 1 || this.primed) return;
       this.held = []; this.primed = true;
-      this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
+      this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(هو رفع السماعة دلوقتي ولسه ماقالش ولا كلمة. ابدأ إنت الكلام بصوتك على طول وقول الرسالة.)" }] }], turnComplete: true } }));
     }
     async begin() {
       if (this.closed) return false;
@@ -62,7 +62,7 @@
       this.beganAt = performance.now();
       try { if (this.outCtx.state !== "running") await this.outCtx.resume(); } catch (e) {}   // answered from the notification: no tap in the page, the speaker may start paused
       if (this.primed) { const h = this.held || []; this.held = null; this.heldN = h.length; h.forEach((m) => this._handle(m)); return true; }
-      this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(المكالمة اتفتحت دلوقتي وهو رد عليك. ابدأ إنت الكلام.)" }] }], turnComplete: true } }));
+      this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(هو رفع السماعة دلوقتي ولسه ماقالش ولا كلمة. ابدأ إنت الكلام بصوتك على طول وقول الرسالة.)" }] }], turnComplete: true } }));
       return true;
     }
     /** what came back, for a call that stayed silent */
