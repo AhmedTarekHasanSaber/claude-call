@@ -2737,6 +2737,17 @@ def _verify(sha):
             if f.endswith(".py"):
                 try: py_compile.compile(os.path.join(root, f), doraise=True)
                 except py_compile.PyCompileError as e: return f"{f}: {str(e)[-200:]}"
+        # compiling is not enough (Dec 12: agent.py read a router/ folder at start; the image takes only *.py, so it
+        # crashed on every start and the house was down all night): load it the way the image has it, *.py only
+        img = os.path.join(t, "img"); os.makedirs(img)
+        import shutil
+        for f in os.listdir(root):
+            if f.endswith(".py"): shutil.copy(os.path.join(root, f), img)
+        env = dict(os.environ, CLAUDE_CALL_CHANNEL="verify-only", CLAUDE_CALL_HOME_SECRET="verify-only")
+        try:
+            p = subprocess.run(["python3", "-c", "import agent"], cwd=img, env=env, capture_output=True, text=True, timeout=90)
+            if p.returncode: return "agent.py doesn't start: " + (p.stderr or p.stdout)[-300:]
+        except subprocess.TimeoutExpired: return "agent.py took too long to load"
     return ""
 
 def _deploy(sha, old):
@@ -2785,12 +2796,29 @@ def nas_update(auto=False):
     stale = sha == cur and RUNNING and RUNNING != cur and time.time() - os.path.getmtime(DEPLOYED) > 900
     if sha == cur and not stale: return "الـ NAS على آخر نسخة أصلاً (" + sha[:7] + ")."
     if auto and sha in update_err: return ""
+    if auto and sha in _bad_shas(): return ""   # it was tried and didn't stay up: wait for the next version (a tap on «حدّث الـ NAS» tries it again)
     err = _verify(sha)
     if err:
         update_err[sha] = err; _ulog(f"not deploying {sha[:7]}: {err}")
         return f"النسخة الجديدة ({sha[:7]}) فيها غلطة، فمانزّلتهاش وفضلت على {cur[:7]}."
-    err = _deploy(sha, cur)
+    err = _deploy(sha, RUNNING or cur)   # the way back is the code running now, not what deployed_sha says (a failed rollback left it wrong)
     return err or "بيتحدّث لـ " + sha[:7] + "، هيرجع في دقيقتين."
+
+BAD_SHAS = "/data/bad_shas.json"
+def _bad_shas():
+    try: return json.load(open(BAD_SHAS))
+    except (OSError, ValueError): return {}
+
+def check_rollback():
+    """At start: deployed_sha names a version but this is older code = that version didn't stay up and the old one
+    came back. Remember it as bad (no auto retry of it) and put deployed_sha back to what runs, to -diag."""
+    try:
+        dep = open(DEPLOYED).read().strip()
+        if RUNNING and dep and dep != RUNNING:
+            b = _bad_shas(); b[dep] = time.strftime("%F %T"); json.dump(b, open(BAD_SHAS, "w"))
+            open(DEPLOYED, "w").write(RUNNING)
+            diag(f"update {dep[:7]} didn't stay up: back on {RUNNING[:7]}; it won't be tried again by itself")
+    except OSError: pass
 
 def watch_updates():
     """Every 10 minutes: a new version of this agent on GitHub is deployed by itself, when no job is running."""
@@ -3273,6 +3301,7 @@ if __name__ == "__main__":
             raise SystemExit(f"{v} is not set")
     print("home agent listening on", ntfy.CHANNEL + "-cmd", flush=True)
     import signal; signal.signal(signal.SIGTERM, _on_term)
+    check_rollback()
     threading.Thread(target=watch_power, daemon=True).start()
     if not os.path.exists("/data/prob_seed_1211"):   # known open today: the TV stays off after a power cut (its Power On Mode)
         open("/data/prob_seed_1211", "w").write(time.ctime())
