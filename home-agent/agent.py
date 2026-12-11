@@ -1741,6 +1741,36 @@ def watch_hogs():
         except Exception as e:
             print("hogs:", e, flush=True)
 
+def wud_noauth_once():
+    """Once (Dec 11, he asked): What's Up Docker without its login (he forgot the password; it is only on the home
+    network). Removes the WUD_AUTH_* lines from its compose file (a copy is kept next to it), recreates it, checks
+    its API answers with no login, to -diag."""
+    flag = "/data/wud_noauth_1211"
+    if os.path.exists(flag): return
+    time.sleep(70)
+    cmd = r"""c=$(docker ps -a --format '{{.Names}} {{.Image}}' | awk 'tolower($2) ~ /whats-up-docker|wud/ {print $1; exit}')
+[ -n "$c" ] || { echo "FAIL no wud container"; exit 1; }
+echo "container: $c"
+d=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' $c)
+f=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' $c | cut -d, -f1)
+svc=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' $c)
+echo "compose: $f ($svc)"; docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c | cut -d= -f1 | grep WUD_AUTH
+[ -f "$f" ] || { echo "FAIL no compose file"; exit 1; }
+grep -q WUD_AUTH "$f" || { echo "FAIL auth not in the compose file"; exit 1; }
+cp "$f" "$f.with-login.bak" && sed -i '/WUD_AUTH_/d' "$f"
+cd "$d" && { docker compose -f "$f" up -d $svc 2>&1 || docker-compose -f "$f" up -d $svc 2>&1; } | tail -3
+sleep 15
+p=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c | sed -n 's/^WUD_SERVER_PORT=//p'); p=${p:-3000}
+docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c | cut -d= -f1 | grep WUD_AUTH && echo "FAIL login still set"
+echo "api without login: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$p/api/containers)"
+"""
+    try:
+        p = subprocess.run(["ssh", "nas", cmd], capture_output=True, text=True, timeout=300)
+        out = (p.stdout + p.stderr)[-3000:]
+        ntfy.publish("diag", {"probe": "wud-noauth", "out": out})
+        if p.returncode == 0 or "no wud" in out or "not in the compose" in out: open(flag, "w").write(time.ctime())
+    except Exception as e: diag(f"wud noauth failed: {e}")
+
 def usage_now_once():
     """Once (the owner, Dec 11: «اديني تقرير استهلاك الاجهزه»): every device's total for this month (15th to 15th),
     highest first, to -diag as "usage-now" (Claude reads it and gives him the table)."""
@@ -2631,6 +2661,7 @@ if __name__ == "__main__":
     threading.Thread(target=health_sweep, daemon=True).start()
     threading.Thread(target=desk_restart_once, daemon=True).start()
     threading.Thread(target=usage_now_once, daemon=True).start()
+    threading.Thread(target=wud_noauth_once, daemon=True).start()
     threading.Thread(target=watch_hogs, daemon=True).start()
     threading.Thread(target=weekly_kahf, daemon=True).start()
     threading.Thread(target=watch_calls, daemon=True).start()
