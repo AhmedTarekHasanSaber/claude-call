@@ -762,7 +762,7 @@
     const sz = (mb) => mb >= 1000 ? (mb / 1000).toFixed(mb >= 10000 ? 0 : 1) + " جيجا" : Math.round(mb) + " ميجا";
     const usageSub = () => { const u = d.usage; if (!u || !u.devices) return "مين بيسحب إيه"; const t = u.devices.reduce((a, e) => a + ((e.month || [0])[0] || 0), 0); return "الشهر ده " + sz(t) + " · مين بيسحب إيه"; };
     function usageView() {
-      const u = d.usage || { devices: [] };
+      let u = d.usage || { devices: [] };
       const PER = [["today", "النهارده"], ["yday", "امبارح"], ["month", "الشهر ده"]];
       let per = localStorage.getItem("usePer") || "today", open = null;
       const m = document.createElement("div");
@@ -775,13 +775,14 @@
           const big = labs.length ? labs[0][1] : 0;
           return `<button class="row usrow${on ? " on" : ""}" data-dev="${esc(e.mac)}"><div class="ri"><b>${esc(e.name)}</b>
             <small>${labs.length ? labs.slice(0, 2).map((x) => esc(x[0]) + " " + sz(x[1])).join(" · ") : "لسه مفيش تفاصيل"}</small></div><span class="usz">${sz(tot)}</span></button>
-            ${on ? `<div class="usdet">${labs.map((x) => `<div class="usl"><div class="ri"><b>${esc(x[0])}</b><small>${sz(x[1])}</small>
-              <div class="usbar"><i style="width:${Math.max(3, Math.round(x[1] / (big || 1) * 100))}%"></i></div></div>
+            ${on ? `<div class="usdet">${labs.map((x) => `<div class="usl"><div class="ri"><b>${esc(x[0])}</b> <small>${sz(x[1])}</small>
+              ${x[2] ? `<span class="usnew">جديد</span>` : ""}<div class="usbar"><i style="width:${Math.max(3, Math.round(x[1] / (big || 1) * 100))}%"></i></div></div>
               <button class="opt small" data-stop="${esc(e.name)}|${esc(x[0])}">اوقفه</button></div>`).join("")}
               ${rest >= 1 ? `<div class="usl"><div class="ri"><b>لسه مش متصنف</b><small>${sz(rest)} · الأسماء بتتجمع من ${esc(u.names_from || "النهارده")} بس</small></div></div>` : ""}</div>` : ""}`;
         };
         m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div>
           <h3>استهلاك النت <small>${sz(all)} · ${PER.find((x) => x[0] === per)[1]}</small></h3>
+          <small class="rhint">${u.updated ? "اتحدّث " + ago(u.updated) + " · بيتحدّث لوحده كل دقيقة وانت فاتحه" : "بيتحدّث لوحده كل دقيقة وانت فاتحه"}</small>
           <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b>${sz(t)}</b><small>${l}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) : ""}</small></button>`; }).join("")}</div>
           <div class="sec">الأجهزة · دوس على جهاز تشوف راح في إيه</div>
           ${list.length ? `<div class="card">${list.map(row).join("")}</div>` : `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>`}
@@ -794,8 +795,12 @@
         m.querySelectorAll("[data-stop]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); const [dev, what] = b.dataset.stop.split("|");
           actionMenu("اوقف " + what, "على " + dev, true, [["أيوه اوقفه", () => Home.command(`امنع ${what} على ${dev} من الراوتر (من صفحة استهلاك النت). قولّي عملت إيه وإزاي أرجّعه.`)
             .then(() => toast("✓ بعته للبيت · هيرد عليك")).catch((e) => toast("هيتبعت أول ما النت يرجع: " + e.message)), 1]]); });
-        m.querySelector("#usbg").onclick = m.querySelector("#usx").onclick = () => m.remove();
+        m.querySelector("#usbg").onclick = m.querySelector("#usx").onclick = () => { clearInterval(tick); m.remove(); };
       };
+      // while it is open: fresh numbers every minute (the NAS takes the router's every 3 minutes and names new things)
+      const tick = setInterval(() => { if (!document.body.contains(m)) { clearInterval(tick); return; }
+        nasDevices({ op: "usage" }).then((b) => { if (b && b.usage && document.body.contains(m)) { u = d.usage = b.usage; render(); } }).catch(() => {}); }, 60000);
+      nasDevices({ op: "usage" }).then((b) => { if (b && b.usage && document.body.contains(m)) { u = d.usage = b.usage; render(); } }).catch(() => {});
       render();
       document.body.appendChild(m);
     }
