@@ -425,3 +425,8 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .housecard .htop span,.housecard .hprob span{font-size:12px;background:rgba(255,255,255,.06);border-radius:10px;padding:4px 9px}
 .housecard .htop b{color:#6fd3ff}.housecard .hprob span{background:rgba(255,171,46,.12)}
 .useview .usl .opt.small{width:auto;flex:none;min-width:0;padding:7px 14px;font-size:13px;margin:0;border-radius:12px}
+.useview .uschart{background:rgba(255,255,255,.05);border-radius:18px;padding:12px 10px 6px;margin:4px 2px 8px}
+.useview .usct{display:flex;align-items:baseline;gap:8px;margin:0 4px 6px}.useview .usct small{opacity:.65;font-size:12px}
+.useview .uschart svg{width:100%;height:130px;display:block}
+.useview .uschart rect{fill:rgba(111,211,255,.45)}.useview .uschart rect.today{fill:#6fd3ff}
+.useview .uschart text{fill:#fff;font-size:10px;text-anchor:middle;opacity:.7}.useview .uschart text.mx{fill:#6fd3ff;opacity:1;font-weight:700}

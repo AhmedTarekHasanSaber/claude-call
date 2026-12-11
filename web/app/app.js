@@ -837,6 +837,20 @@
         const list = (u.devices || []).filter((e) => e[per] && e[per][0] >= 1).sort((a, b) => b[per][0] - a[per][0]);
         const all = list.reduce((a, e) => a + e[per][0], 0);
         const prev = m.querySelector(".useview"), top = prev ? prev.scrollTop : 0;
+        // the last 14 days: the house, or the device that is open; today in a brighter color, the biggest day labelled
+        const chart = () => {
+          const days = u.days14 || [], dev = open && (u.devices || []).find((e) => e.mac === open);
+          const vals = dev ? dev.d14 || [] : u.house14 || [];
+          if (!days.length || !vals.some((v) => v > 0)) return "";
+          const max = Math.max(...vals), W = 360, H = 120, bw = W / vals.length;
+          const bars = vals.map((v, i) => { const h = Math.max(2, Math.round(v / max * (H - 26))), x = i * bw + 3, y = H - 16 - h;
+            const lab = new Date(days[i] + "T12:00").toLocaleDateString("ar-EG", { weekday: "narrow" });
+            return `<rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" class="${i === vals.length - 1 ? "today" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
+              ${v === max ? `<text x="${x + (bw - 6) / 2}" y="${y - 4}" class="mx">${sz(v)}</text>` : ""}<text x="${x + (bw - 6) / 2}" y="${H - 3}" class="dl">${lab}</text>`; }).join("");
+          const avg = vals.slice(0, -1).reduce((a, v) => a + v, 0) / Math.max(1, vals.length - 1);
+          return `<div class="uschart"><div class="usct"><b>${dev ? esc(dev.name) : "البيت كله"}</b><small>آخر ١٤ يوم · المتوسط ${sz(avg)} في اليوم</small></div>
+            <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg></div>`;
+        };
         const row = (e) => {
           const [tot, labs] = e[per], on = open === e.mac, known = labs.reduce((a, x) => a + x[1], 0), rest = tot - known;
           const big = labs.length ? labs[0][1] : 0;
@@ -851,6 +865,7 @@
           <h3>استهلاك النت <small>${sz(all)} · ${PER.find((x) => x[0] === per)[1]}</small></h3>
           <small class="rhint">آخر تحديث ${ago((u.updated || UsageCache.at() / 1000) || Date.now() / 1000).replace("من 0 دقيقة", "دلوقتي")} · بيتحدّث لوحده طول ما البرنامج مفتوح</small>
           <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b>${sz(t)}</b><small>${l}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) : ""}</small></button>`; }).join("")}</div>
+          ${chart()}
           <div class="sec">الأجهزة · دوس على جهاز تشوف راح في إيه</div>
           ${list.length ? `<div class="card">${list.map(row).join("")}</div>` : `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>`}
           ${u.wu_blocked ? `<small class="rhint">تحديثات ويندوز ممنوعة من الراوتر · ${u.wu_blocked} عنوان اتمنع لحد دلوقتي (كل واحد ٣ أيام)</small>` : ""}

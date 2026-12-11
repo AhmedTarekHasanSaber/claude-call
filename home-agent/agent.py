@@ -2203,7 +2203,13 @@ def _usage_view():
     first = min(un) if un else ""
     try: wu = sum(1 for _ in open(WU_BLOCK_LOG))
     except OSError: wu = 0
-    return {"from": m0, "names_from": first, "updated": upd, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu}
+    # the last 14 days, house total and per device (MB), for the page's chart
+    days14 = [time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400)) for i in range(13, -1, -1)]
+    ud = u.get("days") or {}
+    house14 = [round(sum(a + b for a, b in (ud.get(dd) or {}).values()) / 1e6) for dd in days14]
+    for e in out:
+        e["d14"] = [round(sum((ud.get(dd) or {}).get(e["mac"], [0, 0])) / 1e6) for dd in days14]
+    return {"from": m0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu}
 
 def watch_hogs():
     """The owner (Dec 11): «لو جهاز سحب انترنت بسرعه و كان بيستهلك اعلي من الطبيعي كلمني فورا», checked every
