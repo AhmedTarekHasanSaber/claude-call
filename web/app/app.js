@@ -760,13 +760,16 @@
     // today / yesterday / this month (from the 15th), what it went on by plain names (the NAS names each address the
     // device talked to); a tap on a device opens its list; «اوقفه» sends a written request to the house -----
     const sz = (mb) => mb >= 1000 ? (mb / 1000).toFixed(mb >= 10000 ? 0 : 1) + " جيجا" : Math.round(mb) + " ميجا";
-    const usageSub = () => { const u = d.usage; if (!u || !u.devices) return "مين بيسحب إيه"; const t = u.devices.reduce((a, e) => a + ((e.month || [0])[0] || 0), 0); return "الشهر ده " + sz(t) + " · مين بيسحب إيه"; };
+    const usageSub = () => { const u = d.usage; if (!u || !u.devices) return "بجيب الأرقام…"; const t = u.devices.reduce((a, e) => a + ((e.month || [0])[0] || 0), 0); return "الشهر ده " + sz(t) + " · مين بيسحب إيه"; };
     function usageView() {
-      let u = d.usage || { devices: [] };
+      let u = d.usage || null;   // null: the NAS hasn't sent numbers yet (it was updating): say so, never a page of zeros
       const PER = [["today", "النهارده"], ["yday", "امبارح"], ["month", "الشهر ده"]];
       let per = localStorage.getItem("usePer") || "today", open = null;
       const m = document.createElement("div");
       const render = () => {
+        if (!u) { m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div><h3>استهلاك النت</h3>
+          <div class="empty">بجيب الأرقام من الـ NAS…</div><button class="opt" id="usx" style="margin-top:10px">تمام</button></div></div>`;
+          m.querySelector("#usbg").onclick = m.querySelector("#usx").onclick = () => { clearInterval(tick); m.remove(); }; return; }
         const list = (u.devices || []).filter((e) => e[per] && e[per][0] >= 1).sort((a, b) => b[per][0] - a[per][0]);
         const all = list.reduce((a, e) => a + e[per][0], 0);
         const prev = m.querySelector(".useview"), top = prev ? prev.scrollTop : 0;
@@ -800,7 +803,9 @@
       // while it is open: fresh numbers every minute (the NAS takes the router's every 3 minutes and names new things)
       const tick = setInterval(() => { if (!document.body.contains(m)) { clearInterval(tick); return; }
         nasDevices({ op: "usage" }).then((b) => { if (b && b.usage && document.body.contains(m)) { u = d.usage = b.usage; render(); } }).catch(() => {}); }, 60000);
-      nasDevices({ op: "usage" }).then((b) => { if (b && b.usage && document.body.contains(m)) { u = d.usage = b.usage; render(); } }).catch(() => {});
+      const first = (n) => nasDevices({ op: "usage" }).then((b) => { if (b && b.usage && document.body.contains(m)) { u = d.usage = b.usage; render(); } else if (!u && n < 6 && document.body.contains(m)) setTimeout(() => first(n + 1), 15000); })
+        .catch(() => { if (!u && n < 6 && document.body.contains(m)) setTimeout(() => first(n + 1), 15000); });
+      first(0);
       render();
       document.body.appendChild(m);
     }
