@@ -2147,7 +2147,13 @@
               // request that came next was lost): wait for him
               // any call, not only reports: an alert with one button («تمام، أنا عارف») was answered by itself at 1.7 s,
               // before the question was said (Dec 11)
-              if (!heard) { mark("submit refused: he said nothing yet"); return "هو لسه ماردش بكلمة. ماتسجلش رد مكانه: قول الكلام اللي معاك الأول بصوتك، واستنى هو يرد، وسجّل اللي هو قاله."; }
+              if (!heard) {
+                mark("submit refused: he said nothing yet");
+                // a refusal before it said anything left it silent (18:58: turnComplete with no audio, twice, then the
+                // phone's robotic voice): ask it to speak now, as a new turn after the tool reply
+                if (!aiSinceUser.trim() && live) { const l = live; setTimeout(() => { if (l === live && !aiSinceUser.trim()) { mark("nudge: say it now"); l.say("(ابدأ دلوقتي: قول له الرسالة اللي معاك بصوتك من أولها، بالمصري، وبعدين اسكت واستنى رده.)"); } }, 500); }
+                return "هو لسه ماردش بكلمة. ماتسجلش رد مكانه: قول الكلام اللي معاك الأول بصوتك، واستنى هو يرد، وسجّل اللي هو قاله.";
+              }
               submit(a2.answer || "", a2.decision || "", "voice");
               if (BYE.test(aiSinceUser) && live) {   // it already said goodbye: don't let it say it again
                 const l = live; setTimeout(() => { l.silenced = true; }, l.remainingMs + 50);
@@ -2310,6 +2316,7 @@
   // Lessons from reviewing real calls, one review at a time: each review adds to this list (newest last).
   // They go into every call's instructions, so the voice keeps getting more natural Egyptian.
   const STYLE_NOTES = [
+    "أول ما المكالمة تفتح اتكلم بصوتك على طول. ماتناديش submit_answer ولا أي أداة قبل ما تقول الرسالة وتسمع رده (18:58: نادى submit_answer في أول ثانية واتقفل صوته).",
     "كلمتين بيتنطقوا غلط في الصوت (Dec 11، اشتكى): «سلام» لوحدها بتطلع «سحام»، و«وصلت» بتتنطق غلط. ماتقولهمش خالص: الوداع «مع السلامة»، والتأكيد «تمام».",
     "قبل ما تبعت أي طلب بيقفل أو يعمل ريستارت لحاجة غير التلفزيون (الراوتر، النت، الواي فاي، الـ NAS، الكاميرات)، أكّد الأول («تقفل الراوتر كمان؟») واستنى «أيوه». مرة سمعت «ورفع» «والراوتر» وبعته على طول.",
     "صاحب البيت اشتكى إن النطق ساعات بيبقى غلط: انطق كل كلمة صح وكاملة، من غير ما تبلع حروف أو تلزق كلمتين، ومن غير ما تقطع جملة وتبدأ غيرها. أهدى شوية ولا إنك تغلط.",
