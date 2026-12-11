@@ -2476,6 +2476,18 @@ def watch_usage():
                 txt = (f"استهلاك النت من {int(first[8:])}/{int(first[5:7])} لحد النهارده: {tb['total_gb']} جيجا. "
                        f"أعلى 5 أجهزة بالجيجا: {top}. فاضل {left} يوم على يوم 15."
                        + ("" if tb["first_day"] <= first else f" الأرقام متسجلة من {int(tb['first_day'][8:])}/{int(tb['first_day'][5:7])} بس."))
+                # in plain names: what pulled most today (and on which device), and where the month ends at this pace
+                try:
+                    uv = _usage_view(); big = []
+                    for e in uv.get("devices", []):
+                        for lab, mb, *_ in (e.get("today") or [0, []])[1]:
+                            if mb >= 100: big.append((mb, lab, e["name"]))
+                    big.sort(reverse=True)
+                    if big: txt += " النهارده أكتر حاجات سحبت: " + "، ".join(f"{lab} على {n} {round(mb / 1000, 1)} جيجا" if mb >= 1000 else f"{lab} على {n} {round(mb)} ميجا" for mb, lab, n in big[:3]) + "."
+                    done = (time.time() - time.mktime(time.strptime(first, "%Y-%m-%d"))) / 86400
+                    whole = (time.mktime(time.strptime(end, "%Y-%m-%d")) + 86400 - time.mktime(time.strptime(first, "%Y-%m-%d"))) / 86400
+                    if done >= 2: txt += f" على المعدل ده الشهر هيقفل على حوالي {round(tb['total_gb'] / done * whole)} جيجا."
+                except Exception as e: print("usage names in call:", e, flush=True)
                 report(txt, None, "استهلاك النت")
                 ntfy.publish("diag", {"probe": "usage-day", **tb})
                 open(mark, "w").write(today)   # only once it went
