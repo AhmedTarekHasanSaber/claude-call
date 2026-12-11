@@ -1379,6 +1379,8 @@
     const kinds = [["all", "الكل"], ...Object.entries(TOPICS), ["dial", "أوامري"]];
     const shown = h.map((x, i) => [x, i]).filter(([x]) => recFilter === "all" || recTopic(x) === recFilter);
     return `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>السجل</h1></div>
+      <div class="card"><button class="row" id="hlogrow"><div class="ic pro" style="--c1:#6fd3ff;--c2:color-mix(in srgb,#6fd3ff 62%,#000)">${I.home}</div>
+        <div class="ri"><b>سجل البيت</b><small>الكاميرات والكهربا والنت والمشاكل والأجهزة، يوم بيوم</small></div></button></div>
       ${h.length ? `<div class="chips recf" id="recf">${kinds.map(([k, v]) => `<button class="chip ${recFilter === k ? "on" : ""}" data-f="${k}">${k === "all" ? "" : TOPIC_ICON[k] + " "}${v}</button>`).join("")}</div>
         <div class="card" id="recs">${shown.length ? shown.map(([x, i]) => recRow(x, i)).join("") : `<div class="empty">مفيش مكالمات من النوع ده</div>`}</div>
         <small class="rhint">دوس على أي مكالمة عشان توقف المتصل ده، أو توقف النوع ده بس من مكالماته</small>`
@@ -1625,13 +1627,6 @@
     const voice = localStorage.getItem("voice") || config.voice;
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الإعدادات</h1></div>
-      <div class="sec">اختبارات</div>
-      <div class="card">
-        <button class="row" id="test"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
-          <div class="ri"><b>جرّب مكالمة واردة</b><small>يرن عليك كأن Claude محتاج قرار</small></div></button>
-        <button class="row" id="e2e"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.server}</div>
-          <div class="ri"><b>اختبار كامل عن طريق السيرفر</b><small id="e2es">يبعت سؤال للسيرفر ويستنى الموبايل يرن</small></div></button>
-      </div>
       <div class="sec">الأجهزة</div>
       <div class="card">
         <button class="row" id="devs"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
@@ -1670,6 +1665,13 @@
       <div class="sec">فحص شامل</div>
       <div class="card"><button class="row" id="fullcheck"><div class="ic pro" style="--c1:#0a84ff;--c2:color-mix(in srgb,#0a84ff 62%,#000)">${I.check}</div>
           <div class="ri"><b>فحص شامل لكل حاجة</b><small>${checkAt() ? "آخر فحص " + checkAt() + " · " : ""}الـ NAS والراوتر والنت والأجهزة والكاميرات والتلفزيون والكود. بياخد كام دقيقة وبيكلمك بالنتيجة</small></div></button></div>
+      <div class="sec">اختبارات</div>
+      <div class="card">
+        <button class="row" id="test"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
+          <div class="ri"><b>جرّب مكالمة واردة</b><small>يرن عليك كأن Claude محتاج قرار</small></div></button>
+        <button class="row" id="e2e"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.server}</div>
+          <div class="ri"><b>اختبار كامل عن طريق السيرفر</b><small id="e2es">يبعت سؤال للسيرفر ويستنى الموبايل يرن</small></div></button>
+      </div>
       <div class="sec">عن التطبيق</div>
       <div class="card">
         <button class="row" id="upd"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.update}</div>
@@ -1766,6 +1768,7 @@
     });
     on("dial", "onclick", () => { location.hash = "call-dial"; });
     on("msgdial", "onclick", msgSheet);
+    on("hlogrow", "onclick", () => houseLog());
     bindHouse();
     on("nightwrap", "onclick", (e) => { const h = House.get(); if (!e.target.closest("#nightcard")) return;
       if (e.target.closest("#nightx")) { if (h && h.night) localStorage.setItem("nightSeen", String(h.night.to)); $("#nightwrap").innerHTML = ""; return; }
