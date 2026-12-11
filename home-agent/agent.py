@@ -1227,6 +1227,11 @@ ROUTER_STEPS = [
         ("boot", "f=/jffs/scripts/services-start; grep -q ta-keep $f || echo 'cru a takeep \"30 * * * * /jffs/scripts/ta-keep.sh\"' >> $f; cat $f; cru a takeep '30 * * * * /jffs/scripts/ta-keep.sh'; cru l"),
         ("run", "/jffs/scripts/ta-default.sh; mount | grep -c TrafficAnalyzer_Statistic; grep -n ta_bill /www/TrafficAnalyzer_Statistic.asp; /jffs/scripts/ta-keep.sh; ls -l /jffs/ta_backup.db; sqlite3 /jffs/ta_backup.db 'select count(*), min(timestamp), max(timestamp) from traffic'"),
     ]),
+    ("r11-ta-keep15", [   # he asked (Dec 11): lose nothing, check every 15 minutes
+        ("keep", 'cat > /jffs/scripts/ta-keep.sh <<\'TAEOF\'\n#!/bin/sh\n# ta-keep: Traffic Analyzer throws its whole history away when it finds a half-written file (a power cut, or its\n# writer stopped mid-write: Dec 10 17:27 and Dec 11 03:00). Every 15 min: put back what it lost from the last good\n# copy (the last 45 days), then save a fresh copy when its file changed (it writes hourly; fewer flash writes).\ndb=/jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db; bk=/jffs/ta_backup.db\n[ -s $db ] || exit 0\nif [ -s $bk ]; then\n  cut=$(( $(date +%s) - 45*86400 ))\n  n0=$(sqlite3 $db "select count(*) from traffic")\n  sqlite3 $db "attach \'$bk\' as b; insert into main.traffic select * from b.traffic where timestamp >= $cut and timestamp < (select ifnull(min(timestamp), 9999999999) from main.traffic);" || exit 1\n  n1=$(sqlite3 $db "select count(*) from traffic")\n  [ "$n1" != "$n0" ] && logger -t ta-keep "put back $((n1 - n0)) rows Traffic Analyzer had lost"\nfi\n[ $bk -nt $db ] || { sqlite3 $db ".backup /jffs/ta_backup.tmp" && mv /jffs/ta_backup.tmp $bk; }\nTAEOF\nchmod +x /jffs/scripts/ta-keep.sh; cat /jffs/scripts/ta-keep.sh'),
+        ("boot", "f=/jffs/scripts/services-start; sed -i '/ta-keep/d' $f; echo 'cru a takeep \"5,20,35,50 * * * * /jffs/scripts/ta-keep.sh\"' >> $f; cat $f; cru d takeep; cru a takeep '5,20,35,50 * * * * /jffs/scripts/ta-keep.sh'; cru l"),
+        ("run", "/jffs/scripts/ta-keep.sh; ls -l /jffs/ta_backup.db; sqlite3 /jffs/ta_backup.db 'select count(*), min(timestamp), max(timestamp) from traffic'"),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
 
