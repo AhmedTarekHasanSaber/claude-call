@@ -532,7 +532,8 @@ def watch_tv_net():
 
 TV_ALIVE = "/data/tv_alive.json"   # {"up": bool, "since": t, "last_ok": t, "keep_at": t, "drops": [[from, to, why], ...]}
 TV_NET_LOG = "/data/tv_net.log"
-TV_FIX2_DONE = "/data/tv_wake_fix2.done"
+TV_FIX2_DONE = "/data/tv_wake_fix2b.done"   # written when the job finished (the first try was cut by an agent update)
+_tvfix = {"running": False}
 
 def _tv_ping():
     ip = (open("/data/tv_ip").read().strip() if os.path.exists("/data/tv_ip") else "")
@@ -587,8 +588,8 @@ def watch_tv_alive():
                 if now - st.get("keep_at", 0) > 3600:   # after it comes back (a restart turns doze on again) and hourly
                     r = tv("keepnet"); st["keep_at"] = now
                     if "doze=off" not in r: log("keepnet failed: " + r[-120:])
-                if not os.path.exists(TV_FIX2_DONE) and s.startswith("on"):
-                    open(TV_FIX2_DONE, "w").write(time.strftime("%F %T"))
+                if not os.path.exists(TV_FIX2_DONE) and not _tvfix["running"] and s.startswith("on"):
+                    _tvfix["running"] = True
                     threading.Thread(target=_tv_fix2, daemon=True).start()
             else:
                 if st["up"]:
@@ -627,8 +628,11 @@ def _tv_fix2():
         "أو يفضل على الشبكة بعد قطع الكهربا. 2) اعرف هو على Wi-Fi ولا كابل. 3) ماتطفيش التلفزيون ولا تعمله restart وهو حد بيتفرج "
         "(شوف `tv playing` الأول). 4) اكتب اللي لقيته واللي اتعمل في الملاحظات. في الآخر قوله في جملتين بالمصري: اتحل ولا لأ، "
         "ولو محتاج يغيّر حاجة بإيده من الريموت قوله المكان بالظبط في القوايم.", mode="command")
-    cam_log("TV wake fix 2: " + result[:200])
-    report(result, sid, "التلفزيون")
+    cam_log("TV wake fix 2: " + result[:200]); diag("TV wake fix 2: " + result[:300])
+    _tvfix["running"] = False
+    if result.strip():
+        open(TV_FIX2_DONE, "w").write(time.strftime("%F %T"))
+        report(result, sid, "التلفزيون")
 
 clip_q, clip_lock = [], threading.Lock()   # face clips waiting for the TV (several cameras can fire together)
 CLIP_VOL = os.environ.get("FACE_CLIP_VOLUME", "10")   # the TV volume for a clip of CLIP_REF_LUFS (the owner asked for 10); each clip moves it by its loudness
