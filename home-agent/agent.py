@@ -2005,7 +2005,9 @@ _ipn = {}
 def _sync_router_scripts():
     """Puts home-agent/router/*.sh on the router when its copy differs (so a fix reaches it with the next update)."""
     try:
-        have = subprocess.run(["ssh", "router", "cd /jffs/scripts && md5sum cc-*.sh 2>/dev/null"], capture_output=True, text=True, timeout=30).stdout
+        have = subprocess.run(["ssh", "router", "cd /jffs/scripts && md5sum cc-*.sh 2>/dev/null; echo ch=$(cat /jffs/cc_channel 2>/dev/null)"], capture_output=True, text=True, timeout=30).stdout
+        if "ch=" + ntfy.CHANNEL not in have and ntfy.CHANNEL:   # the router's watchdog (cc-watch.sh) needs the channel; it stays off Git
+            subprocess.run(["ssh", "router", "cat > /jffs/cc_channel"], input=ntfy.CHANNEL, text=True, capture_output=True, timeout=30)
         for fn, text in sorted(router_scripts.SCRIPTS.items()):
             body = text.encode()
             if hashlib.md5(body).hexdigest() + "  " + fn in have: continue
