@@ -1212,6 +1212,12 @@ ROUTER_STEPS = [
         ("boots", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -E 'Rebooting|notify_rc reboot|kernel: Linux version|start_firmware|watchdog|NETDEV|Out of memory|Killed process|wanduck.*restart_wan|syslogd started' | tail -30; cat /proc/uptime"),
         ("bootlog", "f=/jffs/scripts/init-start; grep -q bootlog $f || printf '%s\\n' '# bootlog: why it started (saved time vs now: a gap = power off; the last syslog lines before)' "
                     "'mkdir -p /jffs/bootlog; echo \"boot $(date -u) saved=$(cat /jffs/savedtime 2>/dev/null)\" >> /jffs/bootlog/boots.txt; tail -40 /jffs/syslog.log > /jffs/bootlog/last-$(date +%m%d%H%M).log 2>/dev/null; ls -t /jffs/bootlog/last-* | tail -n +15 | xargs rm -f 2>/dev/null' >> $f; cat $f"),
+    ]),    # Dec 11, he asked: Traffic Analyzer should open on «Monthly» ending on the next 15th (his bill cycle) by default.
+    # The page is in the firmware (read-only): a copy with those two defaults is bind-mounted over it at each boot.
+    ("r9-ta-bill", [
+        ("script", "cat > /jffs/scripts/ta-default.sh <<'TAEOF'\n#!/bin/sh\n# ta-default: Traffic Analyzer opens on Monthly, ending on the next 15th (his internet month runs 15 -> 15)\nsrc=/www/TrafficAnalyzer_Statistic.asp; dst=/tmp/ta_stat.asp\ngrep -q ta_bill $src && exit 0\nsed -e 's|^var time = new Date();$|var time = new Date(); /* ta_bill */ if (time.getDate() >= 15) time.setMonth(time.getMonth() + 1, 15); else time.setDate(15); time.setHours(23);|' \\\n    -e 's|<option value=\"monthly\">|<option value=\"monthly\" selected>|' \\\n    -e 's|<option value=\"daily\" selected>|<option value=\"daily\">|' $src > $dst\ngrep -q ta_bill $dst && mount -o bind $dst $src\nTAEOF\nchmod +x /jffs/scripts/ta-default.sh; cat /jffs/scripts/ta-default.sh"),
+        ("boot", "f=/jffs/scripts/services-start; grep -q ta-default $f || echo '/jffs/scripts/ta-default.sh' >> $f; cat $f"),
+        ("run", "/jffs/scripts/ta-default.sh; mount | grep -c TrafficAnalyzer_Statistic; grep -n -E 'ta_bill|value=\"monthly\"|value=\"daily\"' /www/TrafficAnalyzer_Statistic.asp"),
     ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
