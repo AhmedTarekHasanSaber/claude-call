@@ -154,6 +154,65 @@ def mute(sid, seconds):
         with open(MUTE_FILE, "w", encoding="utf-8") as f: json.dump(m, f)
     except OSError as e: print("mute:", e, flush=True)
 
+# ---- the house's open problems, for «المشاكل» in the app (Dec 11, he asked: every problem shows there, a solved one
+# goes away by itself, a tap on one tries every way to fix it). Each watcher adds its problem and removes it when fine.
+PROBLEMS = "/data/problems.json"   # {key: {"title", "detail", "since", "last", "fixing", "tries", "note"}}
+_prob = {"lock": threading.Lock()}
+
+def _prob_load():
+    try: return json.load(open(PROBLEMS, encoding="utf-8"))
+    except Exception: return {}
+
+def _prob_save(d):
+    try: json.dump(d, open(PROBLEMS, "w", encoding="utf-8"), ensure_ascii=False)
+    except OSError: pass
+
+def problem(key, title, detail=""):
+    with _prob["lock"]:
+        d = _prob_load(); new = key not in d
+        e = d.setdefault(key, {"since": time.time(), "tries": 0, "fixing": False, "note": ""})
+        e.update(title=title, detail=str(detail)[:400], last=time.time()); _prob_save(d)
+    if new: diag(f"problem: {key}: {title}")
+
+def problem_ok(key):
+    with _prob["lock"]:
+        d = _prob_load()
+        if key not in d: return
+        e = d.pop(key); _prob_save(d)
+    diag(f"problem solved: {key}: {e.get('title', '')}")
+
+def problems_list():
+    d = _prob_load()
+    return sorted([dict(v, key=k) for k, v in d.items()], key=lambda x: -x.get("since", 0))
+
+def fix_problem(key):
+    """A tap on a problem in the app: Claude tries every way to fix it, checks, and it goes away when it is fixed."""
+    with _prob["lock"]:
+        d = _prob_load(); e = d.get(key)
+        if not e or e.get("fixing"): return
+        e["fixing"] = True; e["tries"] = e.get("tries", 0) + 1; _prob_save(d)
+    ok = False; note = ""
+    try:
+        result, sid = run_claude(
+            f"صاحب البيت داس على مشكلة في صفحة «المشاكل» في التطبيق وعايزها تتحل: «{e['title']}». التفاصيل: {e.get('detail', '')}. "
+            f"من {time.strftime('%d/%m %H:%M', time.localtime(e.get('since', time.time())))}. محاولات قبل كده: {e.get('tries', 1) - 1}"
+            f"{' (آخرها قالت: ' + e.get('note', '') + ')' if e.get('note') else ''}. "
+            "حاول بكل الطرق تحلّها بنفسك: انزل لحد السبب (ssh nas / ssh router / /app/tv.sh / /app/desk.py / اللوجات في /data)، "
+            "جرّب طريقة ورا التانية (لحد 5 طرق مختلفة) وبعد كل واحدة اتأكد بنفسك إنها اتحلت فعلًا. ممنوع تلمس ollama أو TarekAIBrain أو local-ai، "
+            "أو تغيّر قناة الواي فاي، أو تلمس كاميرا hasky، أو تكتب/تطلب باسوردات، أو تقفل التلفزيون وحد بيتفرج. "
+            "قوله بالمصري في جملتين اللي عملته والنتيجة، ولو محتاج منه حاجة قوله بالظبط. "
+            "آخر سطر في ردك لازم يكون بالظبط RESOLVED لو اتحلت واتأكدت، أو NOT RESOLVED لو لأ.", mode="command")
+        ok = bool(re.search(r"(?<!NOT )RESOLVED\s*$", result.strip()))
+        text = re.sub(r"\s*(NOT )?RESOLVED\s*$", "", result.strip())
+        note = text[-200:]
+        report(text or "حاولت أحل المشكلة ومعرفتش أوصل لنتيجة.", sid, "المشاكل")
+    except Exception as ex: note = f"وقف: {ex}"[:200]
+    if ok: problem_ok(key)
+    else:
+        with _prob["lock"]:
+            d = _prob_load()
+            if key in d: d[key].update(fixing=False, note=note); _prob_save(d)
+
 def watch_services():
     """Calls you (topic «أعطال») when a service stays down after the watchdog had its chance."""
     down, called = {}, {}
@@ -163,8 +222,11 @@ def watch_services():
             cfg = {s["id"]: s for s in json.loads(urllib.request.urlopen(f"{DASH}/api/config", timeout=20).read().decode())["services"]}
             for sid, r in (st.get("results") or {}).items():
                 if not r or r.get("level") != "down":
-                    down.pop(sid, None); continue
+                    if down.pop(sid, None) is not None or ("svc:" + sid) in _prob_load(): problem_ok("svc:" + sid)
+                    continue
                 down[sid] = down.get(sid, 0) + 1
+                if down[sid] >= DOWN_CHECKS and time.time() > _mutes().get(sid, 0):
+                    problem("svc:" + sid, f"{cfg.get(sid, {}).get('name', sid)} واقف على الـ NAS", r.get("text", ""))
                 if down[sid] == DOWN_CHECKS and time.time() - called.get(sid, 0) > 6 * 3600 and time.time() > _mutes().get(sid, 0):
                     called[sid] = time.time()
                     name = cfg.get(sid, {}).get("name", sid)
@@ -410,10 +472,13 @@ def watch_cameras():
                 net, rec = cam_ok(c)
                 cam_state[name] = (net, rec, time.time())
                 if net and rec is not False:
+                    problem_ok("cam:" + name)
                     if bad.get(name): cam_log(f"{name}: back")
                     bad[name] = 0; fixes[name] = 0; continue
                 bad[name] = bad.get(name, 0) + 1
                 if bad[name] < 2: continue   # one miss can be a blip
+                problem("cam:" + name, f"الكاميرا {c.get('label') or name} مش بتسجّل",
+                        "مش على الشبكة خالص (غالبًا فاصلة كهربا أو واي فاي)" if not net else "على الشبكة بس برنامج المراقبة على الـ NAS مش بيستقبل منها")
                 if bad[name] == 2 and net and cam_reauth(c): continue   # «Verify» right away: it's what works after a power cut
                 if fixes.get(name, 0) < 2 and bad[name] % 2 == 0:   # try to fix every 10 min, twice
                     fixes[name] = fixes.get(name, 0) + 1
@@ -583,11 +648,13 @@ def watch_tv_alive():
                 if not st["up"]:
                     down = now - st["since"]
                     log(f"back on the network after {round(down / 60)} min ({s})")
+                    problem_ok("tv-net")
                     if st["drops"] and st["drops"][-1][1] is None: st["drops"][-1][1] = now
                     st.update(up=True, since=now, keep_at=0, told=0)
                 if now - st.get("keep_at", 0) > 3600:   # after it comes back (a restart turns doze on again) and hourly
                     r = tv("keepnet"); st["keep_at"] = now
-                    if "doze=off" not in r: log("keepnet failed: " + r[-120:])
+                    if "doze=off" not in r: log("keepnet failed: " + r[-120:]); problem("tv-keepnet", "التلفزيون ممكن يفصل من الشبكة وهو نايم", "keepnet فشل: " + r[-150:])
+                    else: problem_ok("tv-keepnet")
                 if not os.path.exists(TV_FIX2_DONE) and not _tvfix["running"] and s.startswith("on"):
                     _tvfix["running"] = True
                     threading.Thread(target=_tv_fix2, daemon=True).start()
@@ -599,6 +666,9 @@ def watch_tv_alive():
                     log(f"off the network ({why}); last answered {round((now - st['last_ok']) / 60) if st['last_ok'] else '?'} min ago")
                 subprocess.run(["/app/tv.sh", "wol"], capture_output=True, timeout=30)   # wakes it if its network card still listens
                 gone = now - st["since"]
+                if gone > 10 * 60: problem("tv-net", "التلفزيون مش على الشبكة",
+                    ("من ساعة ما النور قطع: محتاج يتشغّل بالريموت مرة" if st["drops"] and st["drops"][-1][2] == "power cut" else "مش بيرد على ping ولا Wake-on-LAN")
+                    + f" (من {time.strftime('%H:%M', time.localtime(st['since']))})")
                 if gone > 20 * 60 and not st.get("told"):
                     st["told"] = now
                     why = st["drops"][-1][2] if st["drops"] else "unknown"
@@ -630,6 +700,9 @@ def _tv_fix2():
         "ولو محتاج يغيّر حاجة بإيده من الريموت قوله المكان بالظبط في القوايم.", mode="command")
     cam_log("TV wake fix 2: " + result[:200]); diag("TV wake fix 2: " + result[:300])
     _tvfix["running"] = False
+    if re.search(r"(اتحل|اتظبط|اتغيّر)", result) and not re.search(r"(ما اتحل|مااتحل|لسه ما|لسه مات|ماتغيّرش|ما اتغيّرش)", result): problem_ok("tv-power")
+    else: problem("tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور",
+                  "قايمة المصنع ← Other Option ← Power On Mode لازم تبقى Bootup (دلوقتي Standby). الـ NAS هيغيّرها لوحده أول ما محدش يكون بيتفرج")
     if result.strip():
         open(TV_FIX2_DONE, "w").write(time.strftime("%F %T"))
         report(result, sid, "التلفزيون")
@@ -2423,6 +2496,7 @@ def devices_state():
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
+        "problems": problems_list(),
     }
 
 def _clips_url():
@@ -2587,6 +2661,11 @@ def devices(msg):
                     busy = clip_busy.locked()
                     threading.Thread(target=clip_round, kwargs={"replay": lc["name"]}, daemon=True).start()
                     res = f"حدث {lc['t']} في الدور: هيشتغل بعد اللي شغال دلوقتي" if busy else f"بشغّل حدث {lc['t']} على التلفزيون"
+            elif what == "fix":   # a tap on a problem in «المشاكل»: try every way to fix it (a call with the result)
+                k = str(req.get("key") or "")
+                if k not in _prob_load(): res = "المشكلة دي اتحلت خلاص"
+                elif _prob_load()[k].get("fixing"): res = "بيتصلّح دلوقتي، هيكلمك بالنتيجة"
+                else: threading.Thread(target=fix_problem, args=(k,), daemon=True).start(); res = "بدأت أصلّحها، هكلمك بالنتيجة"
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
             elif what == "yas_cmd": res = yas_command(str(req.get("text") or "وقفي")[:100])
             elif what == "yas_vol":
@@ -2663,7 +2742,13 @@ def full_check(msg):
             "اعمل تاني الحاجة اللي اتمسحت بعد قطع النور، صلّح الكود في /app لو فيه غلط. بعد كل تصليح اعمل نفس الفحص تاني واتأكد إنه اتصلح فعلًا؛ "
             "لو ماتصلحش جرّب طريقة تانية (لحد 3 طرق). لو التصليح ممكن يبوّظ حاجة تانية أو محتاج منه هو حاجة، ماتعملهوش وقوله بالظبط. 3) ممنوع: تلمس ollama أو TarekAIBrain أو local-ai (بتوعه وقاصدهم)، تغيّر قناة الـ Wi-Fi، "
             "تلمس كاميرا hasky، تكتب أو تطلب باسوردات، أو تقفل التلفزيون وحد بيتفرج. 4) في الآخر قوله بالمصري، قصير ومرتب: "
-            "اللي سليم في سطر، اللي كان بايظ واتصلح، واللي محتاج منه هو حاجة بالظبط.", mode="command")
+            "اللي سليم في سطر، اللي كان بايظ واتصلح، واللي محتاج منه هو حاجة بالظبط. "
+            "بعد كده، لكل مشكلة لسه مااتحلتش اكتب سطر لوحده بالشكل ده بالظبط: PROBLEM: <مفتاح قصير بالإنجليزي> | <عنوان قصير بالمصري> | <التفاصيل والسبب>", mode="command")
+        found = re.findall(r"^PROBLEM:\s*([^|\n]+)\|([^|\n]+)\|?(.*)$", result, re.M)
+        for k in [k for k in _prob_load() if k.startswith("chk:")]:
+            if k not in ["chk:" + x[0].strip() for x in found]: problem_ok(k)
+        for k, t, dt in found: problem("chk:" + k.strip()[:40], t.strip(), dt.strip())
+        result = re.sub(r"^PROBLEM:.*$\n?", "", result, flags=re.M).strip()
         report(result, sid, "الفحص الشامل")
         diag("full check: " + result[:300])
     except Exception as e:
@@ -2856,6 +2941,10 @@ if __name__ == "__main__":
     print("home agent listening on", ntfy.CHANNEL + "-cmd", flush=True)
     import signal; signal.signal(signal.SIGTERM, _on_term)
     threading.Thread(target=watch_power, daemon=True).start()
+    if not os.path.exists("/data/prob_seed_1211"):   # known open today: the TV stays off after a power cut (its Power On Mode)
+        open("/data/prob_seed_1211", "w").write(time.ctime())
+        problem("tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور",
+                "قايمة المصنع ← Other Option ← Power On Mode لازم تبقى Bootup (دلوقتي Standby). الـ NAS هيغيّرها لوحده أول ما محدش يكون بيتفرج")
     threading.Thread(target=watch_tv_alive, daemon=True).start()   # every 5 min: TV on the network, drops logged, fixed
     threading.Thread(target=watch_tv_net, daemon=True).start()   # the TV stays wakeable (keepnet) + one-time wake fix   # power cut → a call with from/to and an all-clear
     threading.Thread(target=followups, daemon=True).start()

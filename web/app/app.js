@@ -1340,22 +1340,32 @@
     let n = 0;
     try { const e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); if (e && Date.now() - e.ts < 3 * 86400000) n++; } catch (x) {}
     try { const d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); if (d && !(d.heard > 0)) n++; } catch (x) {}
-    return n;
+    return n + houseProblems().length;
   }
   function checkAt() {   // when «فحص شامل» was last pressed, for its row
     const t = +localStorage.getItem("checkAt") || 0; if (!t) return "";
     const d = new Date(t), today = new Date().toDateString() === d.toDateString();
     return (today ? "النهارده " : d.getDate() + "/" + (d.getMonth() + 1) + " ") + d.toTimeString().slice(0, 5);
   }
+  function houseProblems() {   // the NAS's open problems (TV, NAS services, cameras, what the full check left), from the last devices state
+    try { const d = JSON.parse(localStorage.getItem("devState") || "null"); return (d && d.problems) || []; } catch (e) { return []; }
+  }
   function issuesSheet() {
-    const body = `      ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
+    let fresh = false;
+    const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 60 ? "من " + Math.max(1, m) + " دقيقة" : m < 1440 ? "من " + Math.round(m / 60) + " ساعة" : "من " + Math.round(m / 1440) + " يوم"; };
+    const house = () => { const ps = houseProblems(); return `<div class="sec">البيت${fresh ? "" : " · بيتحدّث…"}</div><div class="card">${ps.length ? ps.map((p) =>
+        `<button class="row" data-fix="${esc(p.key)}"><div class="ic pro" style="--c1:${p.fixing ? "#0a84ff" : "#ff9f0a"};--c2:color-mix(in srgb,${p.fixing ? "#0a84ff" : "#ff9f0a"} 62%,#000)">${p.fixing ? I.repeat : I.x}</div>
+          <div class="ri"><b>${esc(p.title)}</b><small class="wrap">${esc(p.detail || "")}${p.detail ? " · " : ""}${ago(p.since)}${p.fixing ? " · بيتصلّح دلوقتي" : p.tries ? " · اتحاول " + p.tries + " مرة" + (p.note ? ": " + esc(p.note.slice(-90)) : "") : ""} · ${p.fixing ? "استنى النتيجة" : "دوس عشان يتصلّح"}</small></div></button>`).join("")
+        : `<div class="empty">مفيش مشاكل في البيت دلوقتي</div>`}</div>`; };
+    const body = `      <div id="ishouse">${house()}</div>
+      ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
         const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-        return `<div class="sec">آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.x}</div>
+        return `<div class="sec">التطبيق: آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.x}</div>
           <div class="ri"><b>${esc(e.reason || "اتقطع من غير سبب")}${e.code ? " · كود " + e.code : ""}</b>
           <small>${when} · ${e.where === "mid-call" ? "في نص المكالمة بعد " + (e.seconds || 0) + " ثانية" : e.where === "connect" ? "وهو بيتصل" : esc(e.where)}${e.quota ? " · الحد خلص" : ""}</small></div></div></div>`; })()}
       ${(() => { let d; try { d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); } catch (x) {} if (!d) return "";
         const ok = d.heard > 0, quiet = d.micMax < 0.01;
-        return `<div class="sec">المايك في آخر مكالمة</div><div class="card"><div class="row"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#f2443a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#f2443a"} 62%,#000)">${I.phone}</div>
+        return `<div class="sec">التطبيق: المايك في آخر مكالمة</div><div class="card"><div class="row"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#f2443a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#f2443a"} 62%,#000)">${I.phone}</div>
           <div class="ri"><b>${ok ? "سمعك " + d.heard + " مرة" : quiet ? "المايك مكانش بيوصل صوت" : "الصوت وصل بس Gemini ما فهمش كلام"}</b>
           <small>مستوى ${d.micMax} · ${d.micChunks} حتة صوت · ${d.inRate || "?"}Hz</small></div></div></div>`; })()}
 `;
@@ -1366,7 +1376,20 @@
       <button class="opt ghost" id="isx">تمام</button></div></div>`;
     document.body.appendChild(m);
     m.querySelector("#isbg").onclick = m.querySelector("#isx").onclick = () => m.remove();
-    m.querySelector("#isclr").onclick = () => { localStorage.removeItem("lastGeminiError"); localStorage.removeItem("lastCallDiag"); m.remove(); renderHome(); toast("اتمسحوا ✓"); };
+    m.querySelector("#isclr").onclick = () => { localStorage.removeItem("lastGeminiError"); localStorage.removeItem("lastCallDiag"); m.remove(); renderHome(); toast("اتمسحوا ✓ (مشاكل البيت بتتشال لوحدها لما تتحل)"); };
+    const wire = () => m.querySelectorAll("[data-fix]").forEach((b) => b.onclick = () => {
+      const key = b.dataset.fix, p = houseProblems().find((x) => x.key === key);
+      if (!p || p.fixing) { toast("بيتصلّح دلوقتي، هيكلمك بالنتيجة"); return; }
+      native.vibrate(15); p.fixing = true;
+      try { const d = JSON.parse(localStorage.getItem("devState")); d.problems = houseProblems().map((x) => x.key === key ? p : x); localStorage.setItem("devState", JSON.stringify(d)); } catch (e) {}
+      redraw();
+      nasDevices({ op: "act", what: "fix", key }).then((r) => toast(r.result || "✓ بدأ")).catch((e) => toast("ماوصلش للبيت: " + e.message));
+    });
+    const redraw = () => { const h = m.querySelector("#ishouse"); if (h) { h.innerHTML = house(); wire(); } };
+    wire();
+    // a fresh list from the NAS: a solved one is gone, a new one shows
+    nasDevices({ op: "get" }).then((b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} } fresh = true; if (m.isConnected) redraw(); })
+      .catch(() => { fresh = true; if (m.isConnected) { redraw(); const h = m.querySelector("#ishouse .sec"); if (h) h.textContent = "البيت · آخر نسخة محفوظة (الـ NAS مابيردش)"; } });
   }
   function settingsTab(s) {
     const voice = localStorage.getItem("voice") || config.voice;
@@ -1406,7 +1429,7 @@
           <div class="ri"><b>الصلاحيات</b><small class="${n ? "warn" : "ok"}">${n ? n + " محتاجة تظبيط · دوس هنا" : "كلها تمام"}</small></div></button>`; })()}
       </div>
       ${(() => { const n = issuesCount(); return `<div class="sec">المشاكل</div><div class="card"><button class="row" id="issues"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.phone}</div>
-          <div class="ri"><b>المشاكل</b><small class="${n ? "warn" : "ok"}">${n ? n + " من آخر مكالمات · دوس تشوف" : "مفيش مشاكل"}</small></div></button></div>`; })()}
+          <div class="ri"><b>المشاكل</b><small class="${n ? "warn" : "ok"}">${n ? n + " مشكلة · دوس تشوف وتصلّح" : "مفيش مشاكل"}</small></div></button></div>`; })()}
       <div class="sec">فحص شامل</div>
       <div class="card"><button class="row" id="fullcheck"><div class="ic pro" style="--c1:#0a84ff;--c2:color-mix(in srgb,#0a84ff 62%,#000)">${I.check}</div>
           <div class="ri"><b>فحص شامل لكل حاجة</b><small>${checkAt() ? "آخر فحص " + checkAt() + " · " : ""}الـ NAS والراوتر والنت والأجهزة والكاميرات والتلفزيون والكود. بياخد كام دقيقة وبيكلمك بالنتيجة</small></div></button></div>
