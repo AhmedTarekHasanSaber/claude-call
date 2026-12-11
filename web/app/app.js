@@ -499,6 +499,7 @@
       </div>
       ${h && (h.top_today || []).length ? `<div class="htop">${h.top_today.map(([n, mb]) => `<span>${esc(n)} <b>${mbTxt(mb)}</b></span>`).join("")}</div>` : ""}
       ${probs.length ? `<div class="hprob">${probs.slice(0, 3).map((p) => `<span>⚠️ ${esc(p[1])}</span>`).join("")}</div>` : ""}
+      <button class="hlog" data-h="log"><span>${h && h.last_event ? (EV_KIND[h.last_event.k] || ["•"])[0] + " " + esc(h.last_event.x) + " · " + agoTxt(Date.now() / 1000 - h.last_event.t) : "📖 اللي حصل في البيت"}</span><b>سجل البيت ‹</b></button>
     </div>`;
   }
   // one-tap shortcuts on the home screen for what he does most (each goes straight to the NAS, the answer as a toast)
@@ -524,10 +525,47 @@
     else if (k === "tv") actionMenu("التلفزيون", "", true, [["شغّله", () => act({ op: "act", what: "tv_on" }, "بشغّل التلفزيون… ممكن ياخد دقيقة")],
       ["وقّف / كمّل اللي شغال", () => act({ op: "act", what: "tv_pause" })], ["اقفله", () => act({ op: "act", what: "tv_off" })]]);
   }
+  // «سجل البيت»: what happened in the house (camera events, power cuts, problems and their fixes, the TV on the
+  // network, internet hogs, Windows Update blocks, desk moves, NAS updates), newest first, by day; kept on the phone
+  const EV_KIND = { cam: ["📹", "الكاميرات"], power: ["⚡", "الكهربا"], problem: ["⚠️", "المشاكل"], solved: ["✅", "المشاكل"], tv: ["📺", "الأجهزة"],
+    desk: ["🪑", "الأجهزة"], net: ["🌐", "النت"], update: ["🔄", "الأجهزة"] };
+  function houseLog() {
+    let ev = (() => { try { return JSON.parse(localStorage.getItem("houseEvents") || "null"); } catch (e) { return null; } })(), f = "الكل", fresh = false;
+    const m = document.createElement("div");
+    const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
+    const dayName = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(Date.now() - 864e5);
+      return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
+    const render = () => {
+      const prev = m.querySelector(".logview"), top = prev ? prev.scrollTop : 0;
+      const cats = ["الكل", ...new Set(Object.values(EV_KIND).map((x) => x[1]))];
+      const list = (ev || []).filter((e) => f === "الكل" || (EV_KIND[e.k] || ["", "الأجهزة"])[1] === f);
+      let last = "", body = "";
+      for (const e of list) {
+        const d = dayName(e.t);
+        if (d !== last) { body += `${last ? "</div>" : ""}<div class="sec">${esc(d)}</div><div class="card">`; last = d; }
+        const k = EV_KIND[e.k] || ["•", ""];
+        body += `<${e.clip ? `button data-clip="${esc(e.clip)}"` : "div"} class="row evrow"><span class="evi">${k[0]}</span><div class="ri"><b>${esc(e.x)}</b>${e.clip ? "<small>دوس يشتغل على التلفزيون</small>" : ""}</div><span class="evt">${hm(e.t)}</span></${e.clip ? "button" : "div"}>`;
+      }
+      if (last) body += "</div>";
+      m.innerHTML = `<div class="sheet-bg show" id="lgbg"></div><div class="sheet show alwsheet logview"><div>
+        <h3>سجل البيت <small>${fresh ? "آخر ٧ أيام" : ev ? "بجيب الجديد…" : ""}</small></h3>
+        <div class="chips evchips">${cats.map((c) => `<button class="chip ${c === f ? "on" : ""}" data-f="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+        ${ev ? (body || `<div class="empty">مفيش حاجة حصلت هنا الأيام دي</div>`) : `<div class="empty">بجيب السجل من الـ NAS…</div>`}
+        <button class="opt" id="lgx" style="margin-top:10px">تمام</button></div></div>`;
+      m.querySelector(".logview").scrollTop = top;
+      m.querySelector("#lgbg").onclick = m.querySelector("#lgx").onclick = () => m.remove();
+      m.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { f = b.dataset.f; native.vibrate(10); render(); });
+      m.querySelectorAll("[data-clip]").forEach((b) => b.onclick = () => actionMenu("الحدث ده", "", true, [["شغّله على التلفزيون", () =>
+        nasDevices({ op: "act", what: "clip_tv", name: b.dataset.clip }).then((r) => toast(r.result || "✓")).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message))]]));
+    };
+    render(); document.body.appendChild(m);
+    nasDevices({ op: "events", days: 7 }).then((b) => { if (b.events) { ev = b.events; fresh = true; try { localStorage.setItem("houseEvents", JSON.stringify(ev)); } catch (e) {} if (m.isConnected) render(); } })
+      .catch((e) => { if (m.isConnected) { toast("مقدرتش أجيب السجل: " + e.message); if (!ev) { ev = []; render(); } } });
+  }
   function bindHouse() {   // again after each redraw of the card (it is replaced, with its handler)
     const c = $("#housecard"); if (!c) return;
     c.onclick = (e) => { const b = e.target.closest("[data-h]"); if (!b) return; native.vibrate(10);
-      const w = b.dataset.h; if (w === "issues") issuesSheet(); else devicesSheet(w === "devs" ? "" : w); };
+      const w = b.dataset.h; if (w === "issues") issuesSheet(); else if (w === "log") houseLog(); else devicesSheet(w === "devs" ? "" : w); };
   }
   function homeTab(s) {
     const last = History.all()[0];

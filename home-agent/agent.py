@@ -172,14 +172,48 @@ def problem(key, title, detail=""):
         d = _prob_load(); new = key not in d
         e = d.setdefault(key, {"since": time.time(), "tries": 0, "fixing": False, "note": ""})
         e.update(title=title, detail=str(detail)[:400], last=time.time()); _prob_save(d)
-    if new: diag(f"problem: {key}: {title}")
+    if new: diag(f"problem: {key}: {title}"); house_event("problem", title)
+
+EVENTS = "/data/events.jsonl"   # «سجل البيت»: what happened in the house, one line each {"t", "k" kind, "x" text}
+def house_event(kind, text):
+    try:
+        with open(EVENTS, "a", encoding="utf-8") as f: f.write(json.dumps({"t": round(time.time()), "k": kind, "x": str(text)[:200]}, ensure_ascii=False) + "\n")
+    except OSError: pass
+
+def _house_events(days=7):
+    """The logbook for the app: the stored events, the camera events (clips) and the power cuts, newest first."""
+    since = time.time() - days * 86400; ev = []
+    try:
+        lines = open(EVENTS, encoding="utf-8").read().splitlines()
+        if len(lines) > 4000:
+            lines = lines[-3000:]
+            with open(EVENTS + ".tmp", "w", encoding="utf-8") as f: f.write("\n".join(lines) + "\n")
+            os.replace(EVENTS + ".tmp", EVENTS)
+        for l in lines:
+            try: e = json.loads(l)
+            except ValueError: continue
+            if e.get("t", 0) >= since: ev.append(e)
+    except OSError: pass
+    try:
+        with open(CAM_FILE, encoding="utf-8") as f: lab = {c.get("name"): c.get("label") or c.get("name") for c in json.load(f).get("cameras") or []}
+    except (OSError, ValueError): lab = {}
+    for c in _clips_list(400):
+        if c["t"] >= since:
+            ev.append({"t": c["t"], "k": "cam", "x": "حركة على " + (" و".join(lab.get(x, x) for x in c["cams"]) if c["cams"] else "الكاميرات")
+                       + (f" ({c['dur']} ثانية)" if c.get("dur") else ""), "clip": c["name"]})
+    for c in _power_info().get("cuts") or []:
+        if c["to"] >= since:
+            m = max(1, round((c["to"] - c["from"]) / 60))
+            ev.append({"t": c["from"], "k": "power", "x": f"النور قطع {m} دقيقة" if m < 60 else f"النور قطع {m // 60} ساعة و{m % 60} دقيقة"})
+    ev.sort(key=lambda e: -e["t"])
+    return ev[:400]
 
 def problem_ok(key):
     with _prob["lock"]:
         d = _prob_load()
         if key not in d: return
         e = d.pop(key); _prob_save(d)
-    diag(f"problem solved: {key}: {e.get('title', '')}")
+    diag(f"problem solved: {key}: {e.get('title', '')}"); house_event("solved", "اتحلت: " + e.get("title", ""))
 
 def problems_list():
     d = _prob_load()
@@ -647,7 +681,7 @@ def watch_tv_alive():
                 st["last_ok"] = now; st.pop("first", None)
                 if not st["up"]:
                     down = now - st["since"]
-                    log(f"back on the network after {round(down / 60)} min ({s})")
+                    log(f"back on the network after {round(down / 60)} min ({s})"); house_event("tv", f"التلفزيون رجع على الشبكة بعد {round(down / 60)} دقيقة")
                     problem_ok("tv-net")
                     if st["drops"] and st["drops"][-1][1] is None: st["drops"][-1][1] = now
                     st.update(up=True, since=now, keep_at=0, told=0)
@@ -663,6 +697,7 @@ def watch_tv_alive():
                     why = "power cut" if _tv_cut_near(now, 15 if st["last_ok"] else 360) else "unknown"
                     st.update(up=False, since=now, told=now if st.pop("first", 0) else 0)   # the first start: he was just told
                     st["drops"].append([now, None, why])
+                    house_event("tv", "التلفزيون فصل من الشبكة")
                     log(f"off the network ({why}); last answered {round((now - st['last_ok']) / 60) if st['last_ok'] else '?'} min ago")
                 subprocess.run(["/app/tv.sh", "wol"], capture_output=True, timeout=30)   # wakes it if its network card still listens
                 gone = now - st["since"]
@@ -2085,6 +2120,7 @@ def _wu_block(wuta_txt, ips):
         with open(WU_BLOCK_LOG, "a") as f:
             for ip, (mac, lab, b) in add.items(): f.write(f"{time.strftime('%Y-%m-%d %H:%M')} {ip} {mac} {lab} {round(b / 1e6)}MB\n")
     except OSError: pass
+    house_event("net", f"اتمنع {len(add)} عنوان بيتسحب منه تحديثات ويندوز")
     ntfy.publish("diag", {"probe": "wu-block", "added": out, "ips": {ip: [m, l, round(b / 1e6)] for ip, (m, l, b) in add.items()}})
 
 
@@ -2156,6 +2192,7 @@ def name_new_things():
                 for k, v in got.items():
                     if k in ask and isinstance(v, str) and 2 < len(v) < 80: learned[k] = v.strip()
                 json.dump(learned, open(NAME_LEARNED + ".tmp", "w"), ensure_ascii=False); os.replace(NAME_LEARNED + ".tmp", NAME_LEARNED)
+                if any(learned.get(k) for k in ask): house_event("net", "اتعرف إيه هي: " + "، ".join(learned[k] for k in ask if learned.get(k))[:180])
                 ntfy.publish("diag", {"probe": "names-learned", "asked": len(ask), "got": {k: learned.get(k) for k in ask}})
         except Exception as e: print("name_new_things:", e, flush=True)
         time.sleep(1800)
@@ -2262,6 +2299,7 @@ def watch_hogs():
                                + ". لو انت عارف قولّي أو اقفل المكالمة، ومش هكلمك عليه تاني ست ساعات.")
                         ntfy.publish("q", {"id": aid, "title": "استهلاك النت", "topic": "alert", **WHO, "question": txt,
                                            "options": ["تمام، أنا عارف"], "decisions": ["approve"]})
+                        house_event("net", f"{name} سحب {round(mb)} ميجا في ربع ساعة" + (f" ({what})" if what else ""))
                         ntfy.publish("diag", {"probe": "hog", "mac": mac, "name": name, "mb_15min": round(mb), "usual_mb": round(usual), "apps": what})
                     q.setdefault(mac, []).append(round(mb, 1))
                 for k in q: q[k] = q[k][-672:]   # 7 days of quarters
@@ -2825,7 +2863,7 @@ def heartbeat_loop():
                                 "problems": [[p["key"], p.get("title", "")] for p in problems_list()][:8],
                                 "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"),
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
-                                "last_cut": cuts[0] if cuts else None})
+                                "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0]})
         except Exception as e: print("heartbeat:", e, flush=True)
         time.sleep(300)
 
@@ -2843,6 +2881,11 @@ def check_rollback():
             b = _bad_shas(); b[dep] = time.strftime("%F %T"); json.dump(b, open(BAD_SHAS, "w"))
             open(DEPLOYED, "w").write(RUNNING)
             diag(f"update {dep[:7]} didn't stay up: back on {RUNNING[:7]}; it won't be tried again by itself")
+            house_event("update", "تحديث الـ NAS ماثبتش فرجع للنسخة اللي قبله")
+        last = open("/data/last_running").read().strip() if os.path.exists("/data/last_running") else ""
+        if RUNNING and last != RUNNING:
+            if last: house_event("update", "الـ NAS اتحدّث لنسخة جديدة")
+            open("/data/last_running", "w").write(RUNNING)
     except OSError: pass
 
 def watch_updates():
@@ -2981,6 +3024,8 @@ def devices(msg):
             try: dk = json.loads(r.stdout.strip().splitlines()[-1]); _deskst.update(v=dk, t=time.time())
             except (ValueError, IndexError): dk = None
             ntfy.publish("st", {"id": rid, "kind": "devices", "desk": dk, **({} if dk else {"error": (r.stderr or "المكتب مارَدّش").strip()[-150:]})}); return
+        if op == "events":   # «سجل البيت»
+            ntfy.publish("st", {"id": rid, "kind": "devices", "events": _house_events(int(req.get("days") or 7))}); return
         if op == "usage":   # «استهلاك النت» refreshes itself while it is open
             ntfy.publish("st", {"id": rid, "kind": "devices", "usage": _usage_view()}); return
         if op == "set":
@@ -3035,6 +3080,8 @@ def devices(msg):
                     pr.wait(); killer.cancel()
                     t0 = round(time.time() - t0, 1)
                     res = "".join(out).strip()[-400:] or "المكتب مارجّعش رد"
+                if args and args[0] == "go" and len(args) > 1:
+                    house_event("desk", "المكتب راح لـ" + {"WORKING": "الشغل", "ARRIVING": "الوصول", "AWAY": "المشي"}.get(args[1], args[1] + " سم"))
                 print("devices: desk", args, res[:80], flush=True); diag(f"desk {args} from {h0} took {t0} s: {res[:200]}")
                 if req.get("state"): _deskst["t"] = 0; ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()}); return
                 ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
