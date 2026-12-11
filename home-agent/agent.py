@@ -2601,6 +2601,70 @@ def devices(msg):
         print("devices:", e, flush=True)
         ntfy.publish("st", {"id": rid, "kind": "devices", "error": str(e)[:200]})
 
+_check = {"busy": False}
+
+def _sh(argv, t=60):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=t)
+        return (p.stdout + p.stderr).strip()[-2500:]
+    except Exception as e: return f"FAIL {e}"[:300]
+
+def full_check(msg):
+    """«فحص شامل» in the app's settings (Dec 11, he asked: every thing, every device and the code, deep and exact).
+    Gathers the facts first (NAS, containers, router, devices, TV, cameras, calls, the agent's own code), then a Claude
+    job digs into anything off, fixes what it safely can, checks each fix, and calls him with the result."""
+    rid = msg.get("id", "")
+    if _check["busy"]:
+        ntfy.publish("st", {"id": rid, "kind": "check", "result": "الفحص الشامل شغال بالفعل، هيكلمك أول ما يخلص"}); return
+    _check["busy"] = True
+    try:
+        ntfy.publish("st", {"id": rid, "kind": "check", "result": "بدأ الفحص الشامل"})
+        f = {"at": time.strftime("%F %T"), "agent": RUNNING[:7]}
+        f["nas"] = _sh(["ssh", "nas", "uptime; free -m | head -2; df -h /volume1 | tail -1; "
+                        "docker ps -a --format '{{.Names}} {{.Status}}' | grep -v ' Up '; echo up: $(docker ps -q | wc -l); "
+                        "docker ps --format '{{.Names}} {{.Status}}' | grep -i -E 'unhealthy|restarting'"], 90)
+        f["router"] = _sh(["ssh", "router", "uptime; date; cru l; echo acct: $(iptables -nL CCACCT | tail -n +3 | wc -l); "
+                           "iptables -nL FORWARD | sed -n 3p; echo vpn: $(nvram get vpn_client1_state); ping -c2 -W3 8.8.8.8 | tail -1; "
+                           "echo page: $(grep -c ta_bill /www/TrafficAnalyzer_Statistic.asp); "
+                           "sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db \"select count(*), datetime(max(timestamp),'unixepoch','localtime') from traffic\"; "
+                           "ls -la /jffs/ta_backup.db; grep -E 'ta-keep|BWANA.*remove|kernel: .*(error|fail)' /tmp/syslog.log | tail -6; "
+                           "echo wifi: $(wl -i eth1 assoclist | wc -l) $(wl -i eth2 assoclist | wc -l); df -h /jffs | tail -1"], 90)
+        try:
+            d = devices_state()
+            f["devices"] = {k: d.get(k) for k in ("cams", "tv", "yasmina", "desk", "desk_err", "hosts", "speaker", "cams_tv", "last_clip")}
+            f["power"] = (d.get("power") or {}).get("cuts", [])[:5]
+        except Exception as e: f["devices"] = f"FAIL {e}"
+        f["tv"] = tv("status", t=30)
+        try: f["tv_alive"] = json.load(open(TV_ALIVE))
+        except Exception: f["tv_alive"] = None
+        f["yasmina"] = _sh(["sh", "-c", "tail -3 /data/yasmina*.log 2>/dev/null"], 10)
+        f["desk"] = _sh(["python3", "/app/desk.py", "status"], 60)
+        f["code"] = _sh(["sh", "-c", "cd /app && for x in *.py; do python3 -m py_compile $x || echo BAD $x; done; sh -n tv.sh || echo BAD tv.sh; echo compiled"], 60)
+        try:
+            calls = open(os.path.join(CALLS_DIR, time.strftime("%Y-%m") + ".jsonl"), encoding="utf-8").read().splitlines()[-30:]
+            f["calls"] = [[c.get("title"), c.get("seconds"), call_issues(c)] for c in (json.loads(x) for x in calls) if call_issues(c)][-10:]
+        except Exception as e: f["calls"] = f"FAIL {e}"
+        f["logs"] = _sh(["sh", "-c", f"tail -40 {CAM_LOG} 2>/dev/null; tail -15 {TV_WAKE_LOG} 2>/dev/null; tail -15 {TV_NET_LOG} 2>/dev/null"], 10)
+        facts = json.dumps(f, ensure_ascii=False, default=str)[:14000]
+        ntfy.publish("diag", {"probe": "full-check", "facts": facts[:3500]})
+        result, sid = run_claude(
+            "صاحب البيت داس «فحص شامل» في التطبيق: عايز فحص دقيق وعميق لكل حاجة في البيت ولكل جهاز وللكود، بجد مش شكليًا. "
+            "دي الحقايق اللي اتجمعت دلوقتي (JSON):\n" + facts + "\n\n"
+            "المطلوب: 1) راجع كل بند: الـ NAS (الحاويات، المساحة، الحمل)، الراوتر (النت، الـ VPN، الساعة، الـ cru، عدادات CCACCT، "
+            "Traffic Analyzer وبيانات الاستهلاك والنسخة الاحتياطي، صفحة Monthly)، الكاميرات (بتسجّل؟ الكليبات بتتعمل؟)، التلفزيون "
+            "(على الشبكة؟ keepnet؟ آخر فصل وسببه)، ياسمينا، المكتب، الماك والداينابوك، الكهربا، آخر المكالمات ومشاكلها، "
+            "والكود (/app: كل ملف بيتعمل له compile، وشوف اللوجات عن أي exception أو حاجة بتفشل بتكرار). "
+            "2) أي حاجة مش طبيعية: انزل لحد السبب بنفسك (ssh nas / ssh router / tv.sh / desk.py / اللوجات) وصلّحها لو التصليح آمن، "
+            "وبعدين اتأكد إن التصليح اشتغل فعلًا. 3) ممنوع: تلمس ollama أو TarekAIBrain أو local-ai (بتوعه وقاصدهم)، تغيّر قناة الـ Wi-Fi، "
+            "تلمس كاميرا hasky، تكتب أو تطلب باسوردات، أو تقفل التلفزيون وحد بيتفرج. 4) في الآخر قوله بالمصري، قصير ومرتب: "
+            "اللي سليم في سطر، اللي كان بايظ واتصلح، واللي محتاج منه هو حاجة بالظبط.", mode="command")
+        report(result, sid, "الفحص الشامل")
+        diag("full check: " + result[:300])
+    except Exception as e:
+        diag(f"full check failed: {e}")
+        report(f"الفحص الشامل وقف في النص بسبب خطأ: {str(e)[:150]}. هحاول أصلّحه.", None, "الفحص الشامل")
+    finally: _check["busy"] = False
+
 def commands():
     for msg in ntfy.stream("cmd"):
         if not signing.verify(msg, "command"):
@@ -2611,6 +2675,9 @@ def commands():
             continue
         if msg.get("kind") == "devices":  # the app's «الأجهزة» page: show / change tags, cameras, TV, speaker
             threading.Thread(target=devices, args=(msg,), daemon=True).start()
+            continue
+        if msg.get("kind") == "check":    # «فحص شامل» in the settings: a deep check of everything, a call with the result
+            threading.Thread(target=full_check, args=(msg,), daemon=True).start()
             continue
         if msg.get("kind") == "always":   # the phone's settings: show / change what «متسألنيش تاني» covers
             always_settings(msg)

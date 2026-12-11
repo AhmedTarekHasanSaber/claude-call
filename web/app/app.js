@@ -1342,6 +1342,11 @@
     try { const d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); if (d && !(d.heard > 0)) n++; } catch (x) {}
     return n;
   }
+  function checkAt() {   // when «فحص شامل» was last pressed, for its row
+    const t = +localStorage.getItem("checkAt") || 0; if (!t) return "";
+    const d = new Date(t), today = new Date().toDateString() === d.toDateString();
+    return (today ? "النهارده " : d.getDate() + "/" + (d.getMonth() + 1) + " ") + d.toTimeString().slice(0, 5);
+  }
   function issuesSheet() {
     const body = `      ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
         const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -1402,6 +1407,9 @@
       </div>
       ${(() => { const n = issuesCount(); return `<div class="sec">المشاكل</div><div class="card"><button class="row" id="issues"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.phone}</div>
           <div class="ri"><b>المشاكل</b><small class="${n ? "warn" : "ok"}">${n ? n + " من آخر مكالمات · دوس تشوف" : "مفيش مشاكل"}</small></div></button></div>`; })()}
+      <div class="sec">فحص شامل</div>
+      <div class="card"><button class="row" id="fullcheck"><div class="ic pro" style="--c1:#0a84ff;--c2:color-mix(in srgb,#0a84ff 62%,#000)">${I.check}</div>
+          <div class="ri"><b>فحص شامل لكل حاجة</b><small>${checkAt() ? "آخر فحص " + checkAt() + " · " : ""}الـ NAS والراوتر والنت والأجهزة والكاميرات والتلفزيون والكود. بياخد كام دقيقة وبيكلمك بالنتيجة</small></div></button></div>
       <div class="sec">عن التطبيق</div>
       <div class="card">
         <button class="row" id="upd"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.update}</div>
@@ -1545,6 +1553,13 @@
     on("perms", "onclick", () => permsSheet());
     on("conn", "onclick", () => connSheet());
     on("issues", "onclick", () => issuesSheet());
+    on("fullcheck", "onclick", () => {   // the NAS gathers the facts, Claude digs into anything off, fixes it and calls with the result
+      native.vibrate(15);
+      const id = "chk-" + Date.now().toString(36);
+      Home.publish("cmd", { id, kind: "check", command: "full" }, "command")
+        .then(() => { localStorage.setItem("checkAt", String(Date.now())); toast("✓ الفحص الشامل بدأ · هيكلمك بالنتيجة لما يخلص"); const sm = document.querySelector("#fullcheck small"); if (sm) sm.textContent = "بدأ " + checkAt() + " · بيفحص دلوقتي وهيكلمك بالنتيجة"; })
+        .catch((e) => toast("ماوصلش للبيت: " + e.message));
+    });
     on("pop", "onclick", () => native.openPopUp());
     on("inst", "onclick", () => native.openInstall());
     on("fs", "onclick", () => native.openFullScreen());
