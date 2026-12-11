@@ -1244,6 +1244,21 @@ ROUTER_STEPS = [
         ("boot", "f=/jffs/scripts/services-start; sed -i '/cc-live/d' $f; echo 'cru a cclive0 \"0 * * * * /jffs/scripts/cc-live.sh snap\"' >> $f; echo 'cru a cclive \"10,20,30,40,50 * * * * /jffs/scripts/cc-live.sh update\"' >> $f; cat $f; cru a cclive0 '0 * * * * /jffs/scripts/cc-live.sh snap'; cru a cclive '10,20,30,40,50 * * * * /jffs/scripts/cc-live.sh update'; cru l"),
         ("run", "sh /jffs/scripts/cc-acct.sh >/dev/null; [ -s /tmp/cc_live.snap ] || /jffs/scripts/cc-live.sh snap; sleep 5; /jffs/scripts/cc-live.sh update; cat /tmp/cc_live.sql | head -5; sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db \"select count(*), sum(tx+rx)/1000000 from traffic where app_name = 'Live (this hour)'\""),
     ]),
+    # Dec 11, he asked: three devices show «New device» in the DHCP list; give each the host name he set for it there
+    # (dhcp_staticlist's host field) as its client name (custom_clientlist), so no name is written here
+    ("r14-names", [
+        ("names", r"""s=$(nvram get dhcp_staticlist); c=$(nvram get custom_clientlist)
+n=$(awk -v s="$s" -v c="$c" -v want="AC:A2:13:7C:1B:BD E0:AA:96:15:05:6E 6C:1F:F7:A9:5D:14" 'BEGIN {
+  split(want, W, " "); for (i in W) Want[W[i]] = 1
+  ns = split(s, A, "<"); for (i = 2; i <= ns; i++) { split(A[i], f, ">"); m = toupper(f[1]); h = f[4]; if ((m in Want) && h != "") H[m] = h }
+  nc = split(c, B, "<"); out = ""
+  for (i = 2; i <= nc; i++) { k = split(B[i], f, ">"); m = toupper(f[2]); if (m in H) { f[1] = H[m]; done[m] = 1 }
+    e = f[1]; for (j = 2; j <= k; j++) e = e ">" f[j]; out = out "<" e }
+  for (m in H) if (!(m in done)) out = out "<" H[m] ">" m ">0>0>>"
+  print out }')
+[ -n "$n" ] && [ "$n" != "$c" ] && nvram set custom_clientlist="$n" && nvram commit
+nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:96:15:05:6E|6C:1F:F7:A9:5D:14'; echo "entries: $(nvram get custom_clientlist | tr '<' '\n' | grep -c '>')" """),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])]}
 
