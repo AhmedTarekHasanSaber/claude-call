@@ -1745,30 +1745,38 @@ def wud_noauth_once():
     """Once (Dec 11, he asked): What's Up Docker without its login (he forgot the password; it is only on the home
     network). Removes the WUD_AUTH_* lines from its compose file (a copy is kept next to it), recreates it, checks
     its API answers with no login, to -diag."""
-    flag = "/data/wud_noauth_1211"
+    flag = "/data/wud_noauth_1211b"   # the first try (…_1211) edited the file but compose made a second "wud" (other project name)
     if os.path.exists(flag): return
     time.sleep(70)
-    cmd = r"""c=$(docker ps -a --format '{{.Names}} {{.Image}}' | awk 'tolower($2) ~ /whats-up-docker|wud/ {print $1; exit}')
+    cmd = r"""set -u
+c=$(docker ps -a --format '{{.Names}} {{.Image}}' | awk 'tolower($2) ~ /whats-up-docker|wud/ && $1 !~ /-old$/ {print $1; exit}')
 [ -n "$c" ] || { echo "FAIL no wud container"; exit 1; }
-echo "container: $c"
-d=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' $c)
-f=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' $c | cut -d, -f1)
-svc=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' $c)
-echo "compose: $f ($svc)"; docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c | cut -d= -f1 | grep WUD_AUTH
+lab() { docker inspect -f "{{index .Config.Labels \"$1\"}}" $c; }
+d=$(lab com.docker.compose.project.working_dir); f=$(lab com.docker.compose.project.config_files | cut -d, -f1)
+svc=$(lab com.docker.compose.service); pr=$(lab com.docker.compose.project)
+echo "container: $c, compose: $f, project: $pr, service: $svc"
 [ -f "$f" ] || { echo "FAIL no compose file"; exit 1; }
-grep -q WUD_AUTH "$f" || { echo "FAIL auth not in the compose file"; exit 1; }
-cp "$f" "$f.with-login.bak" && sed -i '/WUD_AUTH_/d' "$f"
-cd "$d" && { docker compose -f "$f" up -d $svc 2>&1 || docker-compose -f "$f" up -d $svc 2>&1; } | tail -3
+[ -f "$f.with-login.bak" ] || cp "$f" "$f.with-login.bak"
+sed -i '/WUD_AUTH_/d' "$f"
+cd "$d" || exit 1
+if ! docker compose -p "$pr" -f "$f" up -d "$svc" 2>&1 | tail -3; then :; fi
+if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c | grep -q WUD_AUTH_; then
+  echo "still the old one: set aside and make it again"
+  docker stop $c >/dev/null; docker rename $c $c-old
+  if docker compose -p "$pr" -f "$f" up -d "$svc" 2>&1 | tail -3 && docker inspect $c >/dev/null 2>&1; then docker rm $c-old >/dev/null && echo "old one removed"
+  else echo "FAIL could not make it again: old one put back"; docker rename $c-old $c; docker start $c; exit 1; fi
+fi
 sleep 15
+docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c | grep -q WUD_AUTH_ && { echo "FAIL login still set"; exit 1; }
 p=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c | sed -n 's/^WUD_SERVER_PORT=//p'); p=${p:-3000}
-docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c | cut -d= -f1 | grep WUD_AUTH && echo "FAIL login still set"
-echo "api without login: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$p/api/containers)"
+code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$p/api/containers); echo "state: $(docker inspect -f '{{.State.Status}}' $c), api without login: $code"
+[ "$code" = 200 ] || exit 1
 """
     try:
         p = subprocess.run(["ssh", "nas", cmd], capture_output=True, text=True, timeout=300)
         out = (p.stdout + p.stderr)[-3000:]
-        ntfy.publish("diag", {"probe": "wud-noauth", "out": out})
-        if p.returncode == 0 or "no wud" in out or "not in the compose" in out: open(flag, "w").write(time.ctime())
+        ntfy.publish("diag", {"probe": "wud-noauth", "rc": p.returncode, "out": out})
+        if p.returncode == 0: open(flag, "w").write(time.ctime())
     except Exception as e: diag(f"wud noauth failed: {e}")
 
 def usage_now_once():
