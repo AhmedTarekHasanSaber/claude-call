@@ -2034,6 +2034,32 @@ def yas_command(text):
     except Exception as e:
         return f"ياسمينا مارَدّتش ({str(e)[:60]})"
 
+KAHF_AT = os.environ.get("KAHF_AT", "09:00")   # every Friday, Cairo time
+
+def weekly_kahf():
+    """The owner (Dec 11, in a call): Yasmina should play Surat Al-Kahf every Friday morning, and this Friday she
+    didn't. Every Friday at KAHF_AT the NAS asks her itself, checks she really plays it (once more if not), and
+    rings him only if she still doesn't."""
+    mark = "/data/kahf.last"
+    while True:
+        try:
+            today = time.strftime("%Y-%m-%d")
+            try: last = open(mark).read().strip()
+            except OSError: last = ""; open(mark, "w").write(today)   # first start (Dec 11): Claude already played it today
+            if last and time.localtime().tm_wday == 4 and time.strftime("%H:%M") >= KAHF_AT and last != today and time.localtime().tm_hour < 13:
+                ok, said = False, ""
+                for _ in range(2):
+                    said = yas_command("شغلي سورة الكهف"); time.sleep(25)
+                    try: r = _yas_req("status"); r = r.get("summary") or r
+                    except Exception as e: r = {"err": str(e)[:80]}
+                    if r.get("playing") and re.search(r"kahf|كهف", f"{r.get('title')} {r.get('subtitle')}", re.I): ok = True; break
+                open(mark, "w").write(today)
+                diag(f"kahf friday: {'playing' if ok else 'NOT playing'} ({said}; {r})")
+                if not ok: report("طلبت من ياسمينا تشغّل سورة الكهف زي كل جمعة ومشغلتهاش. شوفها لو سمحت.", None, "ياسمينا")
+        except Exception as e:
+            print("kahf:", e, flush=True)
+        time.sleep(60)
+
 def yas_state():
     """{"playing": bool, "title": str, "volume": 0..1} or None, without making the page wait."""
     if not os.path.exists(YAS_CTL):
@@ -2568,6 +2594,7 @@ if __name__ == "__main__":
     threading.Thread(target=desk_restart_once, daemon=True).start()
     threading.Thread(target=usage_now_once, daemon=True).start()
     threading.Thread(target=watch_hogs, daemon=True).start()
+    threading.Thread(target=weekly_kahf, daemon=True).start()
     threading.Thread(target=watch_calls, daemon=True).start()
     threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats

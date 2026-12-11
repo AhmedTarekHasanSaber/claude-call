@@ -100,10 +100,11 @@
           this.o.onLevel && this.o.onLevel("me", this.muted ? 0 : e.data.rms); return; }
         this.micChunks = (this.micChunks || 0) + 1;
         if (!this.ready || !this.ws || this.ws.readyState !== 1) return;
-        // muted = silence goes out, not nothing: with no audio at all Gemini keeps waiting for the end of your
-        // sentence and the whole call stops, like a hold. Silence lets it finish its turn and keep talking.
-        const pcm = this.muted ? new e.data.pcm.constructor(e.data.pcm.length || e.data.pcm.byteLength) : e.data.pcm;
-        this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(pcm), mimeType: "audio/pcm;rate=16000" } } }));
+        // muted = nothing goes out: setMuted told Gemini the mic is off (audioStreamEnd), so it ends his turn and
+        // answers instead of waiting. Streaming digital silence instead (zeros) was followed by a 1011 drop that
+        // ended the call the moment he muted (Dec 11).
+        if (this.muted) return;
+        this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data.pcm), mimeType: "audio/pcm;rate=16000" } } }));
       };
       this._levelLoop();
     }
@@ -216,7 +217,13 @@
       tick();
     }
 
-    setMuted(v) { this.muted = v; }
+    setMuted(v) {
+      // the Live API's own «the mic is off»: it closes his turn so Claude can answer, and nothing is streamed meanwhile
+      if (v && !this.muted && this.ready && this.ws && this.ws.readyState === 1) {
+        try { this.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); } catch (e) {}
+      }
+      this.muted = v;
+    }
     /** Speak something specific by asking the model to say it (e.g. after a tapped answer). */
     // the same note, but only once it has stopped talking (a text mid-answer interrupts it); a newer note of the same key replaces it
     sayWhenFree(instruction, key) {
