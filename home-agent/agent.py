@@ -2804,6 +2804,25 @@ def nas_update(auto=False):
     err = _deploy(sha, RUNNING or cur)   # the way back is the code running now, not what deployed_sha says (a failed rollback left it wrong)
     return err or "بيتحدّث لـ " + sha[:7] + "، هيرجع في دقيقتين."
 
+STARTED = time.time()
+def heartbeat_loop():
+    """Every 5 minutes a small «I'm alive» with the house at a glance on <channel>-hb (Dec 12: the agent was down all
+    night and nothing showed it). The app reads the last one: its home screen shows the house now, and the NAS as
+    not answering when the last one is over 12 minutes old."""
+    while True:
+        try:
+            u = _usage_view(); today = sum((e.get("today") or [0])[0] for e in u.get("devices", []))
+            month = sum((e.get("month") or [0])[0] for e in u.get("devices", []))
+            top = sorted(((e.get("today") or [0])[0], e["name"]) for e in u.get("devices", []))[-3:][::-1]
+            cuts = _power_info().get("cuts") or []
+            ntfy.publish("hb", {"t": time.time(), "agent": RUNNING[:7], "up": STARTED, "jobs": JOBS[0],
+                                "problems": [[p["key"], p.get("title", "")] for p in problems_list()][:8],
+                                "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"),
+                                "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
+                                "last_cut": cuts[0] if cuts else None})
+        except Exception as e: print("heartbeat:", e, flush=True)
+        time.sleep(300)
+
 BAD_SHAS = "/data/bad_shas.json"
 def _bad_shas():
     try: return json.load(open(BAD_SHAS))
@@ -3302,6 +3321,7 @@ if __name__ == "__main__":
     print("home agent listening on", ntfy.CHANNEL + "-cmd", flush=True)
     import signal; signal.signal(signal.SIGTERM, _on_term)
     check_rollback()
+    threading.Thread(target=heartbeat_loop, daemon=True).start()
     threading.Thread(target=watch_power, daemon=True).start()
     if not os.path.exists("/data/prob_seed_1211"):   # known open today: the TV stays off after a power cut (its Power On Mode)
         open("/data/prob_seed_1211", "w").write(time.ctime())

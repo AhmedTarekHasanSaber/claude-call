@@ -474,9 +474,38 @@
       const el = $("#st");
       if (el) el.innerHTML = `<span class="dot ${ok ? "ok" : st.enabled ? "warn" : ""}"></span>${esc(st.enabled ? st.status.replace(" ✅", "") : "الاستقبال مقفول")}`;
     };
-    refresh(); homeTimer = setInterval(refresh, 1500);
+    let n = 0;
+    const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home") { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); } });
+    if (tab === "home") house();
+    refresh(); homeTimer = setInterval(() => { refresh(); if (tab === "home" && ++n % 40 === 0) house(); }, 1500);
   }
 
+  // «البيت دلوقتي»: is the NAS alive, today's internet, open problems, the last power cut; each opens its page
+  const mbTxt = (x) => x >= 1000 ? (x / 1000).toFixed(x >= 10000 ? 0 : 1) + " جيجا" : Math.round(x) + " ميجا";
+  const agoTxt = (sec) => sec < 90 ? "دلوقتي" : sec < 3600 ? "من " + Math.round(sec / 60) + " دقيقة" : sec < 86400 ? "من " + Math.round(sec / 3600) + " ساعة" : "من " + Math.round(sec / 86400) + " يوم";
+  function houseCard() {
+    const h = House.get(), age = House.age(h), on = age < 720, probs = h ? h.problems || [] : [];
+    const st = !h ? `<span class="dot warn"></span><b>لسه مفيش إشارة من الـ NAS</b>`
+      : on ? `<span class="dot ok"></span><b>البيت شغال</b><small>آخر إشارة ${agoTxt(age)}</small>`
+      : `<span class="dot bad"></span><b>الـ NAS مش بيرد</b><small>آخر إشارة ${agoTxt(age)}</small>`;
+    const cut = h && h.last_cut ? agoTxt(Date.now() / 1000 - h.last_cut.to) : "—";
+    return `<div class="sec">البيت دلوقتي</div><div class="card pad housecard" id="housecard">
+      <button class="hstat ${h && !on ? "off" : ""}" data-h="devs">${st}<span class="chev">‹</span></button>
+      ${h && !on ? `<small class="rhint warn">مكالمات البيت والكاميرات ومراقبة النت واقفة لحد ما يرجع. لو طوّل: Container Manager على الـ NAS ← claude-home ← Restart.</small>` : ""}
+      <div class="htiles">
+        <button data-h="usage"><b>${h ? mbTxt(h.today_mb || 0) : "—"}</b><small>النت النهارده</small></button>
+        <button data-h="issues"><b class="${probs.length ? "warn" : "ok"}">${h ? (probs.length || "✓") : "—"}</b><small>${probs.length ? (probs.length === 1 ? "مشكلة" : "مشاكل") + " في البيت" : "مفيش مشاكل"}</small></button>
+        <button data-h="power"><b>${cut}</b><small>آخر قطع كهربا</small></button>
+      </div>
+      ${h && (h.top_today || []).length ? `<div class="htop">${h.top_today.map(([n, mb]) => `<span>${esc(n)} <b>${mbTxt(mb)}</b></span>`).join("")}</div>` : ""}
+      ${probs.length ? `<div class="hprob">${probs.slice(0, 3).map((p) => `<span>⚠️ ${esc(p[1])}</span>`).join("")}</div>` : ""}
+    </div>`;
+  }
+  function bindHouse() {   // again after each redraw of the card (it is replaced, with its handler)
+    const c = $("#housecard"); if (!c) return;
+    c.onclick = (e) => { const b = e.target.closest("[data-h]"); if (!b) return; native.vibrate(10);
+      const w = b.dataset.h; if (w === "issues") issuesSheet(); else devicesSheet(w === "devs" ? "" : w); };
+  }
   function homeTab(s) {
     const last = History.all()[0];
     return `
@@ -489,14 +518,9 @@
         </div>
       </div>
       <div id="updbanner"></div>
+      ${houseCard()}
       ${airRow()}
       <div class="card">
-        <button class="row" id="test"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
-          <div class="ri"><b>جرّب مكالمة واردة</b><small>يرن عليك كأن Claude محتاج قرار</small></div></button>
-      </div>
-      <div class="card">
-        <button class="row" id="e2e"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.server}</div>
-          <div class="ri"><b>اختبار كامل عن طريق السيرفر</b><small id="e2es">يبعت سؤال للسيرفر ويستنى الموبايل يرن</small></div></button>
         <div class="row"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
           <div class="ri"><b>استقبال المكالمات</b><small>${s.enabled ? "شغال" : "مقفول"}</small></div>
           <button class="sw ${s.enabled ? "on" : ""}" id="sw"></button></div>
@@ -677,6 +701,29 @@
         .catch(() => UsageCache.get()).finally(() => { UsageCache.busy = false; });
     },
   };
+  // the NAS says «I'm alive» with the house at a glance every 5 minutes on <channel>-hb (Dec 12: it was down all
+  // night and nothing showed it); the home screen shows the last one, and the NAS as not answering when it is old
+  const House = {
+    get() { try { return JSON.parse(localStorage.getItem("houseHB") || "null"); } catch (e) { return null; } },
+    age(h) { return h && h.t ? Date.now() / 1000 - h.t : Infinity; },
+    async refresh() {
+      if (document.visibilityState === "hidden") return House.get();
+      try {
+        const st = JSON.parse(native.getState());
+        if (!st.server || !st.channel) return House.get();
+        const r = await fetch(`${st.server}/${st.channel}-hb/json?poll=1&since=40m`);
+        const lines = (await r.text()).trim().split("\n").filter(Boolean);
+        for (let i = lines.length - 1; i >= 0; i--) {
+          const ev = JSON.parse(lines[i]);
+          if (ev.event !== "message") continue;
+          const m = JSON.parse(ev.message);
+          if (!House.get() || m.t >= House.get().t) localStorage.setItem("houseHB", JSON.stringify(m));
+          break;
+        }
+      } catch (e) {}
+      return House.get();
+    },
+  };
   setTimeout(() => UsageCache.refresh(), 20000);
   setInterval(() => UsageCache.refresh(), 180000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - UsageCache.at() > 120000) UsageCache.refresh(); });
@@ -730,7 +777,7 @@
     actionMenu(h.name, h.on ? "على الشبكة" : "مش على الشبكة", h.on, items.map(([l, text, risky]) => [l, () =>
       Home.command(text.replace("%s", h.name)).then(() => toast("✓ بعته للبيت: " + l + " · هيرد عليك")).catch((e) => toast("هيتبعت أول ما النت يرجع: " + e.message)), risky]));
   }
-  function devicesSheet() {
+  function devicesSheet(then) {   // then: "usage" / "power" opens that page over it at once
     const sheet = document.createElement("div");
     // the last state shows at once (kept on the phone); the NAS's fresh answer replaces it a moment later
     let d = null, err = "", busy = "", pend = "", stale = false, old = 0;   // old: the saved copy's time, while the NAS doesn't answer
@@ -777,9 +824,9 @@
     // today / yesterday / this month (from the 15th), what it went on by plain names (the NAS names each address the
     // device talked to); a tap on a device opens its list; «اوقفه» sends a written request to the house -----
     const sz = (mb) => mb >= 1000 ? (mb / 1000).toFixed(mb >= 10000 ? 0 : 1) + " جيجا" : Math.round(mb) + " ميجا";
-    const usageSub = () => { const u = UsageCache.get() || d.usage; if (!u || !u.devices) return "بجيب الأرقام…"; const t = u.devices.reduce((a, e) => a + ((e.month || [0])[0] || 0), 0); return "الشهر ده " + sz(t) + " · مين بيسحب إيه"; };
+    const usageSub = () => { const u = UsageCache.get() || (d && d.usage); if (!u || !u.devices) return "بجيب الأرقام…"; const t = u.devices.reduce((a, e) => a + ((e.month || [0])[0] || 0), 0); return "الشهر ده " + sz(t) + " · مين بيسحب إيه"; };
     function usageView() {
-      let u = UsageCache.get() || d.usage || null;   // null: the NAS hasn't sent numbers yet (it was updating): say so, never a page of zeros
+      let u = UsageCache.get() || (d && d.usage) || null;   // null: the NAS hasn't sent numbers yet (it was updating): say so, never a page of zeros
       const PER = [["today", "النهارده"], ["yday", "امبارح"], ["month", "الشهر ده"]];
       let per = localStorage.getItem("usePer") || "today", open = null;
       const m = document.createElement("div");
@@ -798,7 +845,7 @@
             ${on ? `<div class="usdet">${labs.map((x) => `<div class="usl"><div class="ri"><b>${esc(x[0])}</b> <small>${sz(x[1])}</small>
               ${x[2] ? `<span class="usnew">جديد</span>` : ""}<div class="usbar"><i style="width:${Math.max(3, Math.round(x[1] / (big || 1) * 100))}%"></i></div></div>
               <button class="opt small" data-stop="${esc(e.name)}|${esc(x[0])}">اوقفه</button></div>`).join("")}
-              ${rest >= 1 ? `<div class="usl"><div class="ri"><b>لسه مش متصنف</b><small>${sz(rest)} · الأسماء بتتجمع من ${esc(u.names_from || "النهارده")} بس</small></div></div>` : ""}</div>` : ""}`;
+              ${rest >= 1 ? `<div class="usl"><div class="ri"><b>لسه مش متصنف</b><small>${sz(rest)} · الأسماء بتتجمع من ${u.names_from ? esc(u.names_from.slice(5).split("-").reverse().join("/")) : "النهارده"} بس</small></div></div>` : ""}</div>` : ""}`;
         };
         m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div>
           <h3>استهلاك النت <small>${sz(all)} · ${PER.find((x) => x[0] === per)[1]}</small></h3>
@@ -807,7 +854,7 @@
           <div class="sec">الأجهزة · دوس على جهاز تشوف راح في إيه</div>
           ${list.length ? `<div class="card">${list.map(row).join("")}</div>` : `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>`}
           ${u.wu_blocked ? `<small class="rhint">تحديثات ويندوز ممنوعة من الراوتر · ${u.wu_blocked} عنوان اتمنع لحد دلوقتي (كل واحد ٣ أيام)</small>` : ""}
-          <small class="rhint">الإجمالي من عدّاد الراوتر نفسه، والأسماء من المواقع اللي كل جهاز كلّمها (بتتحدّث كل ربع ساعة).</small>
+          <small class="rhint">الإجمالي من عدّاد الراوتر نفسه، والأسماء من المواقع اللي كل جهاز كلّمها (بتتحدّث كل ٣ دقايق).</small>
           <button class="opt" id="usx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".useview").scrollTop = top;
         m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = b.dataset.per; localStorage.setItem("usePer", per); native.vibrate(10); render(); });
@@ -1207,6 +1254,8 @@
       draw();
     });
     document.body.appendChild(sheet); draw();
+    if (then === "usage") usageView();
+    else if (then === "power") { if (d) powerView(); else toast("لسه مفيش بيانات من الـ NAS"); }
     const was = JSON.stringify(d);
     // no answer: say the shown copy is old and keep asking every 30 s while the page is open (the NAS restarts for a minute on updates)
     const fetchState = (n) => nasDevices({ op: "get" }).then((b) => { const o = old; if (b.state) { d = b.state; keep(d); } stale = false; redraw(JSON.stringify(d) === was && was !== "null" && !o ? "same" : ""); })
@@ -1469,6 +1518,13 @@
     const voice = localStorage.getItem("voice") || config.voice;
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الإعدادات</h1></div>
+      <div class="sec">اختبارات</div>
+      <div class="card">
+        <button class="row" id="test"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
+          <div class="ri"><b>جرّب مكالمة واردة</b><small>يرن عليك كأن Claude محتاج قرار</small></div></button>
+        <button class="row" id="e2e"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.server}</div>
+          <div class="ri"><b>اختبار كامل عن طريق السيرفر</b><small id="e2es">يبعت سؤال للسيرفر ويستنى الموبايل يرن</small></div></button>
+      </div>
       <div class="sec">الأجهزة</div>
       <div class="card">
         <button class="row" id="devs"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
@@ -1603,6 +1659,7 @@
     });
     on("dial", "onclick", () => { location.hash = "call-dial"; });
     on("msgdial", "onclick", msgSheet);
+    bindHouse();
     on("recf", "onclick", (e) => { const b = e.target.closest("[data-f]"); if (b) { recFilter = b.dataset.f; renderHome(); } });
     on("recs", "onclick", (e) => { const r = e.target.closest(".rec"); if (r && r.dataset.i !== "") recSheet(recShown[+r.dataset.i]); });
     checkApk(s);
