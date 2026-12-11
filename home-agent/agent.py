@@ -530,6 +530,106 @@ def watch_tv_net():
         except Exception as e: print("watch_tv_net:", e, flush=True)
         time.sleep(1800)
 
+TV_ALIVE = "/data/tv_alive.json"   # {"up": bool, "since": t, "last_ok": t, "keep_at": t, "drops": [[from, to, why], ...]}
+TV_NET_LOG = "/data/tv_net.log"
+TV_FIX2_DONE = "/data/tv_wake_fix2.done"
+
+def _tv_ping():
+    ip = (open("/data/tv_ip").read().strip() if os.path.exists("/data/tv_ip") else "")
+    if not ip: return False
+    return subprocess.run(["ping", "-c", "1", "-W", "2", ip], capture_output=True).returncode == 0
+
+def _tv_cut_near(t, mins=15):
+    """A power cut that ended within `mins` before t (the TV is fully off after one: only the remote wakes it).
+    POWER_LOG lines: «YYYY-MM-DD HH:MM -> YYYY-MM-DD HH:MM» (off -> back)."""
+    try:
+        for ln in open(POWER_LOG, encoding="utf-8").read().splitlines()[-50:]:
+            if "->" not in ln: continue
+            back = time.mktime(time.strptime(ln.split("->")[1].strip()[:16], "%Y-%m-%d %H:%M"))
+            if -120 <= t - back <= mins * 60: return True
+    except (OSError, ValueError): pass
+    return False
+
+def watch_tv_alive():
+    """Every 5 minutes (Dec 11, he asked for a final fix: «كل ما تلاقيه مش واصل تشوف حل»): talk to the TV so its
+    Wi-Fi and adb stay up while it sleeps, put back what a TV restart undoes (doze off, Wi-Fi never sleeps: the doze
+    switch does not survive a restart), and when it drops off the network: tell ping from adb apart, restart adb,
+    send Wake-on-LAN, log every drop with its cause (`tv-net` on -diag, /data/tv_net.log), ring him once when only he
+    can bring it back (a power cut, or off at the plug), and once it is on again let Claude look inside it for the
+    setting that keeps it on the network after a power cut."""
+    try: st = json.load(open(TV_ALIVE))
+    except Exception: st = {"up": True, "since": time.time(), "last_ok": 0, "keep_at": 0, "drops": [], "told": 0, "first": 1}
+    def save():
+        st["drops"] = st["drops"][-200:]
+        try: json.dump(st, open(TV_ALIVE, "w"))
+        except OSError: pass
+    def log(line):
+        diag("tv-net: " + line)
+        try:
+            with open(TV_NET_LOG, "a") as f: f.write(time.strftime("%F %T ") + line + "\n")
+        except OSError: pass
+    time.sleep(120)
+    while True:
+        try:
+            now = time.time(); s = tv("status", t=30)
+            ok = s.startswith(("on", "asleep"))
+            if not ok and _tv_ping():   # on the network but adb doesn't answer: start adb again and retry
+                subprocess.run(["adb", "kill-server"], capture_output=True, timeout=20); time.sleep(2)
+                s = tv("status", t=30); ok = s.startswith(("on", "asleep"))
+                if ok: log("adb stopped answering (the TV was on the network): adb restarted, back")
+            if ok:
+                st["last_ok"] = now; st.pop("first", None)
+                if not st["up"]:
+                    down = now - st["since"]
+                    log(f"back on the network after {round(down / 60)} min ({s})")
+                    if st["drops"] and st["drops"][-1][1] is None: st["drops"][-1][1] = now
+                    st.update(up=True, since=now, keep_at=0, told=0)
+                if now - st.get("keep_at", 0) > 3600:   # after it comes back (a restart turns doze on again) and hourly
+                    r = tv("keepnet"); st["keep_at"] = now
+                    if "doze=off" not in r: log("keepnet failed: " + r[-120:])
+                if not os.path.exists(TV_FIX2_DONE) and s.startswith("on"):
+                    open(TV_FIX2_DONE, "w").write(time.strftime("%F %T"))
+                    threading.Thread(target=_tv_fix2, daemon=True).start()
+            else:
+                if st["up"]:
+                    why = "power cut" if _tv_cut_near(now, 15 if st["last_ok"] else 360) else "unknown"
+                    st.update(up=False, since=now, told=now if st.pop("first", 0) else 0)   # the first start: he was just told
+                    st["drops"].append([now, None, why])
+                    log(f"off the network ({why}); last answered {round((now - st['last_ok']) / 60) if st['last_ok'] else '?'} min ago")
+                subprocess.run(["/app/tv.sh", "wol"], capture_output=True, timeout=30)   # wakes it if its network card still listens
+                gone = now - st["since"]
+                if gone > 20 * 60 and not st.get("told"):
+                    st["told"] = now
+                    why = st["drops"][-1][2] if st["drops"] else "unknown"
+                    msg = ("التلفزيون فاصل من الشبكة من ساعة ما النور قطع، ومش هيرجع غير بالريموت. "
+                           "دوس على زرار الباور في الريموت مرة، وبعدين اقفله تاني عادي: كده هيفضل على الشبكة وأقدر أشغّله لوحدي."
+                           if why == "power cut" else
+                           f"التلفزيون فاصل من الشبكة بقاله {round(gone / 60)} دقيقة، ومش بيرد على أي حاجة (ولا ping ولا Wake-on-LAN). "
+                           "غالبًا اتقفل من الفيشة أو من زرار التلفزيون نفسه. شغّله بالريموت مرة واقفله، وأنا هتابع وأعرف ليه فصل.")
+                    report(msg, None, "التلفزيون")
+            save()
+        except Exception as e: print("watch_tv_alive:", e, flush=True)
+        time.sleep(300)
+
+def _tv_fix2():
+    """Once, when the TV is on again (Dec 11): why it is off the network after a power cut, and the setting that fixes it."""
+    drops = ""
+    try: drops = open(TV_NET_LOG, encoding="utf-8").read()[-1500:]
+    except OSError: pass
+    result, sid = run_claude(
+        "مهمة مهمة طلبها صاحب البيت («عايز حل نهائي لموضوع التلفزيون»): بعد ما النور بيقطع ويرجع، التلفزيون (Haier Android TV، `/app/tv.sh` بـ adb) "
+        "بيفضل مقفول خالص ومش على الشبكة، فمابنقدرش نشغّله غير بالريموت. التلفزيون شغال دلوقتي. "
+        f"سجل فصله عن الشبكة: {TV_NET_LOG}، ومحاولات التشغيل: {TV_WAKE_LOG}، والملاحظات: {CAM_NOTES} (فيها اللي اتعمل قبل كده، ماتكررهوش). "
+        "1) دوّر بـ adb على أي إعداد بيحدد التلفزيون يعمل إيه لما الكهربا ترجع (power on mode / boot mode / AC power on / last state / auto power on / "
+        "standby after power loss) وعلى أي إعداد بيخليه على الشبكة وهو مقفول (network standby / wake on lan / wake on wifi / quick start / instant on / "
+        "eco / str): `settings list global`، `settings list secure`، `settings list system`، `getprop` كله، و`dumpsys` للـ power وwifi وhdmi_control، "
+        "وابحث في الـ packages بتاعة Haier/الشركة عن إعدادات ليها (`pm list packages`، `content query` لو فيه provider). فعّل اللي يخليه يرجع لوحده "
+        "أو يفضل على الشبكة بعد قطع الكهربا. 2) اعرف هو على Wi-Fi ولا كابل. 3) ماتطفيش التلفزيون ولا تعمله restart وهو حد بيتفرج "
+        "(شوف `tv playing` الأول). 4) اكتب اللي لقيته واللي اتعمل في الملاحظات. في الآخر قوله في جملتين بالمصري: اتحل ولا لأ، "
+        "ولو محتاج يغيّر حاجة بإيده من الريموت قوله المكان بالظبط في القوايم.", mode="command")
+    cam_log("TV wake fix 2: " + result[:200])
+    report(result, sid, "التلفزيون")
+
 clip_q, clip_lock = [], threading.Lock()   # face clips waiting for the TV (several cameras can fire together)
 CLIP_VOL = os.environ.get("FACE_CLIP_VOLUME", "10")   # the TV volume for a clip of CLIP_REF_LUFS (the owner asked for 10); each clip moves it by its loudness
 # the clip's own loudness sets the TV volume: a quiet clip gets it louder, a loud one softer, so the camera's
@@ -1268,6 +1368,11 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
         ("page", "mount | grep -c ta_stat; grep -c 'switch_date_type' /tmp/ta_stat.asp"),
         ("vpn", "nvram get vpn_client1_state; ip route show table ovpnc1 | head -2; ping -c2 -W3 8.8.8.8 | tail -1"),
         ("names", "nvram get custom_clientlist | tr '<' '\\n' | grep -c '>'"),
+    ]),
+    # after the power cut: the Monthly page — check it is on, and put it back by itself every 15 min if it isn't
+    ("r16-ta-page-heal", [
+        ("check", "mount | grep -c TrafficAnalyzer_Statistic; grep -c ta_bill /www/TrafficAnalyzer_Statistic.asp"),
+        ("heal", "f=/jffs/scripts/services-start; sed -i '/tapage/d' $f; echo 'cru a tapage \"*/15 * * * * grep -q ta_bill /www/TrafficAnalyzer_Statistic.asp || /jffs/scripts/ta-default.sh\"' >> $f; cru a tapage '*/15 * * * * grep -q ta_bill /www/TrafficAnalyzer_Statistic.asp || /jffs/scripts/ta-default.sh'; grep -q ta_bill /www/TrafficAnalyzer_Statistic.asp || /jffs/scripts/ta-default.sh; cru l | grep tapage; grep -c ta_bill /www/TrafficAnalyzer_Statistic.asp"),
     ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])],
@@ -2678,6 +2783,7 @@ if __name__ == "__main__":
     print("home agent listening on", ntfy.CHANNEL + "-cmd", flush=True)
     import signal; signal.signal(signal.SIGTERM, _on_term)
     threading.Thread(target=watch_power, daemon=True).start()
+    threading.Thread(target=watch_tv_alive, daemon=True).start()   # every 5 min: TV on the network, drops logged, fixed
     threading.Thread(target=watch_tv_net, daemon=True).start()   # the TV stays wakeable (keepnet) + one-time wake fix   # power cut → a call with from/to and an all-clear
     threading.Thread(target=followups, daemon=True).start()
     threading.Thread(target=daily_report, daemon=True).start()

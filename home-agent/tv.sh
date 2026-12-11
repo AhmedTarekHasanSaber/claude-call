@@ -1,6 +1,6 @@
 #!/bin/sh
 # tv: control the Android TV (Haier) over adb.  Usage: tv <command> [args]
-#   on | off | status | now | keepnet       power, what's on screen, keep its network up while asleep
+#   on | off | status | now | keepnet | wol  power, what's on screen, keep its network up while asleep, wake packet
 #   clip <url> | focus | playing | back-to <app> [play]  the app on screen, what plays, bring an app back (and resume)
 #   pos <package>                           where that app's film is now, in seconds (empty = unknown)
 #   vol [up|down] [N] | vol N | mute        volume (vol 12 = set to 12)
@@ -63,6 +63,7 @@ case "$cmd" in
     awake && echo "TV is on" || { echo "TV still asleep"; exit 1; } ;;
   off) connect || { echo "TV not reachable (already off?)"; exit 0; }
     awake && key KEYCODE_SLEEP; sleep 2; awake && key KEYCODE_POWER; sleep 1; awake && echo "still on" || echo "TV is off (sleep)" ;;
+  wol) wol && echo "sent Wake-on-LAN to $MAC" ;;
   keepnet) connect || { echo "not reachable"; exit 1; }   # keep the TV on the network while it sleeps (so `on` can wake it)
     a shell settings put global wifi_sleep_policy 2          # Wi-Fi never sleeps with the screen
     a shell dumpsys deviceidle disable >/dev/null 2>&1        # no doze: it would cut the network after a while
