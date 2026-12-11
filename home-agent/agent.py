@@ -175,7 +175,11 @@ def problem(key, title, detail=""):
     if new: diag(f"problem: {key}: {title}"); house_event("problem", title)
 
 EVENTS = "/data/events.jsonl"   # «سجل البيت»: what happened in the house, one line each {"t", "k" kind, "x" text}
+_ev_lock = threading.Lock()
 def house_event(kind, text):
+    with _ev_lock: _house_event(kind, text)
+
+def _house_event(kind, text):
     try:
         with open(EVENTS, "a", encoding="utf-8") as f: f.write(json.dumps({"t": round(time.time()), "k": kind, "x": str(text)[:200]}, ensure_ascii=False) + "\n")
     except OSError: pass
@@ -184,11 +188,12 @@ def _house_events(days=7):
     """The logbook for the app: the stored events, the camera events (clips) and the power cuts, newest first."""
     since = time.time() - days * 86400; ev = []
     try:
-        lines = open(EVENTS, encoding="utf-8").read().splitlines()
-        if len(lines) > 4000:
-            lines = lines[-3000:]
-            with open(EVENTS + ".tmp", "w", encoding="utf-8") as f: f.write("\n".join(lines) + "\n")
-            os.replace(EVENTS + ".tmp", EVENTS)
+        with _ev_lock:
+            lines = open(EVENTS, encoding="utf-8").read().splitlines()
+            if len(lines) > 4000:
+                lines = lines[-3000:]
+                with open(EVENTS + ".tmp", "w", encoding="utf-8") as f: f.write("\n".join(lines) + "\n")
+                os.replace(EVENTS + ".tmp", EVENTS)
         for l in lines:
             try: e = json.loads(l)
             except ValueError: continue
@@ -1504,7 +1509,7 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
     # each device's bytes per remote address and dnsmasq logs the names it answers (to /tmp/ccdns.log, emptied each
     # minute by cc-flows). The NAS keeps both scripts up to date itself (_sync_router_scripts).
     ("r18-names-wu", [
-        ("dnsvpn", "iptables -t nat -S | grep -i -E 'dnsvpn|dport 53' | head; echo rgw=$(nvram get vpn_client1_rgw); cat /tmp/resolv.dnsmasq 2>/dev/null | head -4"),
+        ("dnsvpn", "iptables -t nat -S | grep -i -E 'dnsvpn|dport 53' | head; echo rgw=$(nvram get vpn_client1_rgw) ipv6=$(nvram get ipv6_service) wan=$(nvram get wan0_ipaddr); curl -s -m 15 -o /dev/null -w 'curl-https=%{http_code}\\n' https://ntfy.sh/; nslookup download.windowsupdate.com 1.1.1.1 | tail -3; cat /tmp/resolv.dnsmasq 2>/dev/null | head -4"),
         ("install", "\n".join(f"cat > /jffs/scripts/{fn} <<'CCEOF'\n" + router_scripts.SCRIPTS[fn] + "CCEOF\nchmod +x /jffs/scripts/" + fn
                                for fn in ("cc-wu.sh", "cc-flows.sh")) + "\nmd5sum /jffs/scripts/cc-*.sh"),
         ("dnslog", "f=/jffs/configs/dnsmasq.conf.add; sed -i '/# cc-dnslog start/,/# cc-dnslog end/d' $f; "
@@ -1999,7 +2004,7 @@ NAME_RULES = [(re.compile(p, re.I), n) for p, n in [
 ]]
 RULE_LABELS = {n for _, n in NAME_RULES}
 WU_LABEL = "Windows Update (تحديثات ويندوز)"
-WU_SUSPECT = (WU_LABEL, "Microsoft (حاجات تانية)", "Akamai (تحميلات ومواقع كبيرة)", "Microsoft Store")
+WU_SUSPECT = (WU_LABEL, "Akamai (تحميلات ومواقع كبيرة)")   # not «Microsoft (other)» / Store: Teams, Office, OneDrive live there
 _ipn = {}
 
 def _sync_router_scripts():
@@ -2047,7 +2052,7 @@ def _ip_names(ips, dns):
         return ip, ptr, ("" if any(r.search(ptr) for r, _ in NAME_RULES[:-6]) else _ip_owner(ip))
     if need:
         with ThreadPoolExecutor(8) as ex:
-            for ip, ptr, own in ex.map(look, need[:40]):
+            for ip, ptr, own in ex.map(look, need[:100]):
                 e = _ipn.get(ip) or ["", "", "", 0]
                 _ipn[ip] = [e[0], ptr, own, now]
     if len(_ipn) > 20000:
@@ -2062,7 +2067,10 @@ def _label(n):
     for text in (dn, ptr, own):
         for r, lab in NAME_RULES:
             if text and r.search(text): return lab
-    if dn: return ".".join(dn.split(".")[-2:])   # a site we have no plain name for: its own name (e.g. example.com)
+    if dn:
+        p = dn.lower().split(".")
+        two = len(p) >= 3 and (p[-2] in ("com", "gov", "edu", "org", "net", "co", "ac", "sci") or len(p[-2]) <= 2)
+        return ".".join(p[-3:] if two else p[-2:])   # a site we have no plain name for: its own name (e.g. example.com)
     if own: return "مش معروف (" + own.split()[0][:24] + ")"
     return "مش معروف"
 
@@ -2099,7 +2107,7 @@ def _flows_record(flows_txt, ip2mac):
     return per, ips
 
 _wu_seen = {}
-def _wu_block(wuta_txt, ips):
+def _wu_block(wuta_txt, ips, mac2ip=None):
     """He asked (Dec 11): Windows Update's addresses change a lot: each quarter, if a device pulled Windows Update
     (Traffic Analyzer's count grew, or our names say so), the addresses it pulled them from go on the router's block
     list (cc-wu.sh, each kept 3 days: a big download site can be shared with other things)."""
@@ -2116,6 +2124,10 @@ def _wu_block(wuta_txt, ips):
             for ip, b in d.items():
                 if (lab == WU_LABEL and b > 1e6) or (mac in grew and lab in WU_SUSPECT and b > 20e6):
                     add[ip] = (mac, lab, b)
+    # the block applies only to the PCs that pulled Windows Update (ccwupc): a big download site shared with other
+    # things (Akamai) stays open for every other device in the house
+    pcs = {(mac2ip or {}).get(mac) for mac in grew | {m for m, labs in ips.items() if labs.get(WU_LABEL)}} - {None}
+    if pcs: subprocess.run(["ssh", "router", "sh /jffs/scripts/cc-wu.sh pc " + " ".join(sorted(pcs))], capture_output=True, text=True, timeout=60)
     if not add: return
     out = subprocess.run(["ssh", "router", "sh /jffs/scripts/cc-wu.sh add " + " ".join(add)], capture_output=True, text=True, timeout=60).stdout.strip()
     try:
@@ -2127,6 +2139,7 @@ def _wu_block(wuta_txt, ips):
 
 
 _recent = []   # [(time, {mac: {label: bytes}})] of the last hour, for the hog calls
+_ip2mac = {}
 def _recent_labels(sec):
     out = {}
     for t, per in _recent:
@@ -2145,16 +2158,23 @@ def watch_names():
             if n % 20 == 0: _sync_router_scripts()
             cmd = ("cat /proc/net/arp; echo ==flows; sh /jffs/scripts/cc-flows.sh take; echo ==wuta; sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db "
                    "\"select lower(mac), sum(rx + tx) from traffic where app_name = 'Windows Update' and timestamp > strftime('%s', 'now') - 86400 group by 1\"")
-            if n % 5 == 0: cmd += "; echo ==wu; sh /jffs/scripts/cc-wu.sh resolve"
+            cmd = "cat /var/lib/misc/dnsmasq.leases; echo ==arp; " + cmd
             out = subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=120).stdout
-            out, _, wu_txt = out.partition("==wu\n")
             out, _, wuta_txt = out.partition("==wuta")
             arp, _, flows_txt = out.partition("==flows")
-            ip2mac = {f[0]: f[3].lower() for f in (l.split() for l in arp.splitlines()) if len(f) >= 4 and f[0][:1].isdigit() and f[3] != "00:00:00:00:00:00"}
+            leases, _, arp = arp.partition("==arp")
+            for l in leases.splitlines():   # a device whose ARP entry expired is still known by its lease
+                f = l.split()
+                if len(f) >= 3 and ":" in f[1]: _ip2mac[f[2]] = f[1].lower()
+            for f in (l.split() for l in arp.splitlines()):
+                if len(f) >= 4 and f[0][:1].isdigit() and f[3] != "00:00:00:00:00:00": _ip2mac[f[0]] = f[3].lower()
+            ip2mac = dict(_ip2mac)
             per, ips = _flows_record(flows_txt, ip2mac)
             _recent.append((time.time(), per)); del _recent[:-25]
-            _wu_block(wuta_txt, ips)
-            if wu_txt.strip() and "added 0" not in wu_txt: diag("wu resolve: " + wu_txt.strip()[-200:])
+            _wu_block(wuta_txt, ips, {m: i for i, m in ip2mac.items()})
+            if n % 5 == 0:   # its own ssh: 30 lookups must never cost the usage just taken
+                wu_txt = subprocess.run(["ssh", "router", "sh /jffs/scripts/cc-wu.sh resolve"], capture_output=True, text=True, timeout=180).stdout
+                if wu_txt.strip() and "added 0" not in wu_txt: diag("wu resolve: " + wu_txt.strip()[-200:])
         except Exception as e: print("names:", e, flush=True)
         n += 1
         time.sleep(180)
@@ -2177,15 +2197,17 @@ def name_new_things():
             for d in days:
                 for labs in u["days"][d].values():
                     for l, b in labs.items(): tot[l] = tot.get(l, 0) + b
+            tries = learned.setdefault("__tries__", {})
             ask = {l: u.get("seen", {}).get(l, []) for l, b in sorted(tot.items(), key=lambda x: -x[1])
-                   if b >= 5e6 and l not in RULE_LABELS and l not in learned}
+                   if b >= 5e6 and l not in RULE_LABELS and l not in learned and tries.get(l, 0) < 2}
+            for l in list(ask)[:25]: tries[l] = tries.get(l, 0) + 1
             ask = dict(list(ask.items())[:25])
             if ask:
                 prompt = ("Name internet traffic for a home usage page, so the owner (Egyptian) understands what used his internet. "
                           "For each item below (key: [dns name, reverse dns name, network owner, an address]) say what service or app it "
                           "most likely is, as a short clear name: the brand in English, then 1-3 Arabic words in parentheses saying "
                           "what it is, e.g. \"Netflix (أفلام)\", \"Bitdefender (تحديثات الأنتي فيروس)\", \"Hetzner (سيرفر في ألمانيا)\". "
-                          "You may look an address or name up (whois, dig, curl -sI) but change nothing. If it can't be told, give "
+                          "You may look an address or name up with dig, nslookup or host only (no whois, no curl, nothing else, change nothing). If it can't be told, give "
                           "the owner's plain name and «(مش واضح)». Answer with ONE line of JSON only: {key: name}.\n"
                           + json.dumps(ask, ensure_ascii=False))
                 res, _ = run_claude(prompt, mode="report")
@@ -2197,7 +2219,7 @@ def name_new_things():
                 if any(learned.get(k) for k in ask): house_event("net", "اتعرف إيه هي: " + "، ".join(learned[k] for k in ask if learned.get(k))[:180])
                 ntfy.publish("diag", {"probe": "names-learned", "asked": len(ask), "got": {k: learned.get(k) for k in ask}})
         except Exception as e: print("name_new_things:", e, flush=True)
-        time.sleep(1800)
+        time.sleep(3600)
 
 PAUSED = "/data/paused.json"   # {mac: until (0 = until he puts it back)}: a copy of the router's /jffs/ccpause.list
 def _paused():
@@ -2862,7 +2884,6 @@ echo "after 90 s: $st"
 case "$st" in "running 0") exit 0;; esac
 """ + (f"""echo "not up: back to {old[:7]}"
 {get(old)} && echo 'SHA = "{old}"' > _version.py && docker compose up -d --build
-echo {old} > data/deployed_sha
 echo "$(date '+%F %T') rolled back {sha[:7]} -> {old[:7]} ($st)" >> data/update.log
 """ if old else "")
     p = subprocess.run(["ssh", "nas", "cat > /tmp/claude-home-update.sh"], input=script, capture_output=True, text=True, timeout=30)
