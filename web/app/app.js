@@ -930,6 +930,9 @@
         const all = list.reduce((a, e) => a + e[per][0], 0);
         const prev = m.querySelector(".useview"), top = prev ? prev.scrollTop : 0;
         // the last 14 days: the house, or the device that is open; today in a brighter color, the biggest day labelled
+        // where the month ends at today's pace (his month runs from the 15th to the next 15th)
+        const proj = (t) => { if (!u.from) return ""; const a = new Date(u.from + "T00:00"), b = new Date(a); b.setMonth(b.getMonth() + 1);
+          const done = (Date.now() - a) / 864e5, all = (b - a) / 864e5; return done >= 2 && t > 0 ? sz(t / done * all) : ""; };
         const chart = () => {
           const days = u.days14 || [], dev = open && (u.devices || []).find((e) => e.mac === open);
           const vals = dev ? dev.d14 || [] : u.house14 || [];
@@ -958,7 +961,7 @@
         m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div>
           <h3>استهلاك النت <small>${sz(all)} · ${PER.find((x) => x[0] === per)[1]}</small></h3>
           <small class="rhint">آخر تحديث ${ago((u.updated || UsageCache.at() / 1000) || Date.now() / 1000).replace("من 0 دقيقة", "دلوقتي")} · بيتحدّث لوحده طول ما البرنامج مفتوح</small>
-          <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b>${sz(t)}</b><small>${l}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) : ""}</small></button>`; }).join("")}</div>
+          <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b>${sz(t)}</b><small>${l}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) + (proj(t) ? "<br>متوقع " + proj(t) : "") : ""}</small></button>`; }).join("")}</div>
           ${chart()}
           <div class="sec">الأجهزة · دوس على جهاز تشوف راح في إيه</div>
           ${list.length ? `<div class="card">${list.map(row).join("")}</div>` : `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>`}
