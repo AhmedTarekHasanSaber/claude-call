@@ -1451,6 +1451,19 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
         ("check", "mount | grep -c TrafficAnalyzer_Statistic; grep -c ta_bill /www/TrafficAnalyzer_Statistic.asp"),
         ("heal", "f=/jffs/scripts/services-start; sed -i '/tapage/d' $f; echo 'cru a tapage \"*/15 * * * * grep -q ta_bill /www/TrafficAnalyzer_Statistic.asp || /jffs/scripts/ta-default.sh\"' >> $f; cru a tapage '*/15 * * * * grep -q ta_bill /www/TrafficAnalyzer_Statistic.asp || /jffs/scripts/ta-default.sh'; grep -q ta_bill /www/TrafficAnalyzer_Statistic.asp || /jffs/scripts/ta-default.sh; cru l | grep tapage; grep -c ta_bill /www/TrafficAnalyzer_Statistic.asp"),
     ]),
+    # Dec 11, he asked: block Windows Update on the router (it pulls a lot). dnsmasq answers 0.0.0.0 for its hosts
+    # (and their subdomains) for every device; ctldl (certificate lists) stays open so HTTPS doesn't slow down.
+    # Undo: delete the lines between the markers in /jffs/configs/dnsmasq.conf.add and `service restart_dnsmasq`.
+    ("r17-block-wu", [
+        ("before", "nvram get jffs2_scripts; echo adns=$(nvram get vpn_client1_adns) dnsfilter=$(nvram get dnsfilter_enable_x); iptables -t nat -nL | grep -c -i dnsvpn; cat /jffs/configs/dnsmasq.conf.add 2>/dev/null"),
+        ("write", "mkdir -p /jffs/configs; f=/jffs/configs/dnsmasq.conf.add; touch $f; sed -i '/# cc-block-wu start/,/# cc-block-wu end/d' $f; "
+                  "printf '%s\\n' '# cc-block-wu start (he asked: no Windows Update, Dec 11)' "
+                  "'address=/windowsupdate.com/0.0.0.0' 'address=/update.microsoft.com/0.0.0.0' 'address=/windowsupdate.microsoft.com/0.0.0.0' "
+                  "'address=/delivery.mp.microsoft.com/0.0.0.0' 'address=/do.dsp.mp.microsoft.com/0.0.0.0' 'address=/wustat.windows.com/0.0.0.0' "
+                  "'address=/windowsupdate.com/::' 'address=/update.microsoft.com/::' 'address=/delivery.mp.microsoft.com/::' "
+                  "'server=/ctldl.windowsupdate.com/#' '# cc-block-wu end' >> $f; cat $f; service restart_dnsmasq; sleep 4; pidof dnsmasq"),
+        ("test", "for h in download.windowsupdate.com sls.update.microsoft.com tlu.dl.delivery.mp.microsoft.com kv601.prod.do.dsp.mp.microsoft.com ctldl.windowsupdate.com www.microsoft.com google.com; do echo \"$h -> $(nslookup $h 127.0.0.1 2>/dev/null | awk '/^Address/ && NR>2 {print $NF}' | head -2 | tr '\\n' ' ')\"; done"),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])],
                 "r15-after-cut": [("nas", ["ssh", "nas", "uptime; df -h /volume1 | tail -1; docker ps -a --format '{{.Names}} {{.Status}}' | grep -v ' Up ' ; echo up: $(docker ps -q | wc -l)"])]}
