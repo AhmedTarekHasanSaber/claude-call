@@ -1425,7 +1425,7 @@ def usage_snapshot():
     json.dump(u, open(USAGE + ".tmp", "w")); os.replace(USAGE + ".tmp", USAGE)
     return u
 
-def usage_table(first, last, u=None):
+def usage_table(first, last, u=None, n=10):
     u = u or json.load(open(USAGE))
     tot, names = {}, u.get("names", {})
     for day, macs in u.get("days", {}).items():
@@ -1436,7 +1436,7 @@ def usage_table(first, last, u=None):
     covered = sorted(d for d in u.get("days", {}) if first <= d <= last)
     return {"from": first, "to": last, "days": len(covered), "first_day": covered[0] if covered else "",
             "total_gb": round(sum(a + b for a, b in tot.values()) / 1e9, 1),
-            "top": [[names.get(m, m), round((rx + tx) / 1e9, 2), round(rx / 1e9, 2), round(tx / 1e9, 2)] for m, (rx, tx) in rows[:10]]}
+            "top": [[names.get(m, m), round((rx + tx) / 1e9, 2), round(rx / 1e9, 2), round(tx / 1e9, 2)] for m, (rx, tx) in rows[:n]]}
 
 SWEEP_NAS = r"""
 echo '== up'; uptime; echo '== mem'; free -m; echo '== disk'; df -h 2>/dev/null | grep -v -E 'tmpfs|overlay|shm'
@@ -1601,6 +1601,21 @@ def desk_restart_once():
     open(flag, "w").write(out)
     diag("desk restart: " + out)
     report(("عملت ريستارت للمكتب. " + out) if not out.startswith("FAIL") else "مقدرتش أعمل ريستارت للمكتب: " + out, None, "المكتب")
+
+def usage_now_once():
+    """Once (the owner, Dec 11: «اديني تقرير استهلاك الاجهزه»): every device's total for this month (15th to 15th),
+    highest first, to -diag as "usage-now" (Claude reads it and gives him the table)."""
+    flag = "/data/usage_now_1211"
+    if os.path.exists(flag): return
+    time.sleep(150)
+    try:
+        try: u = usage_snapshot()
+        except Exception as e: print("usage snapshot:", e, flush=True); u = json.load(open(USAGE))
+        first, end = _cycle()
+        tb = usage_table(first, time.strftime("%Y-%m-%d"), u, n=200)
+        ntfy.publish("diag", {"probe": "usage-now", "cycle_end": end, **tb})
+        open(flag, "w").write(time.strftime("%F %T"))
+    except Exception as e: diag("usage-now FAIL " + str(e)[:200])
 
 def watch_usage():
     """The owner asked (Dec 10): a call every day at 19:00 with the internet used this month (from the 15th) and the
@@ -2410,6 +2425,7 @@ if __name__ == "__main__":
     threading.Thread(target=watch_usage, daemon=True).start()
     threading.Thread(target=health_sweep, daemon=True).start()
     threading.Thread(target=desk_restart_once, daemon=True).start()
+    threading.Thread(target=usage_now_once, daemon=True).start()
     threading.Thread(target=watch_calls, daemon=True).start()
     threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
