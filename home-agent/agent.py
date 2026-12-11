@@ -2169,6 +2169,8 @@ def watch_names():
             for f in (l.split() for l in arp.splitlines()):
                 if len(f) >= 4 and f[0][:1].isdigit() and f[3] != "00:00:00:00:00:00": _ip2mac[f[0]] = f[3].lower()
             ip2mac = dict(_ip2mac)
+            try: _netdev_update(leases, arp)
+            except Exception as e: print("netdev:", e, flush=True)
             per, ips = _flows_record(flows_txt, ip2mac)
             _recent.append((time.time(), per)); del _recent[:-25]
             _wu_block(wuta_txt, ips, {m: i for i, m in ip2mac.items()})
@@ -2178,6 +2180,53 @@ def watch_names():
         except Exception as e: print("names:", e, flush=True)
         n += 1
         time.sleep(180)
+
+NETDEV = "/data/net_devices.json"   # every device ever seen on the home network: {"init": t, "devs": {mac: {ip, host, first, last}}}
+def _netdev_load():
+    try: return json.load(open(NETDEV))
+    except (OSError, ValueError): return {}
+
+def _netdev_update(leases, arp):
+    """«الأجهزة على الشبكة» (like Fing): each 3 min the router's DHCP leases and ARP table say who is on the network now;
+    a device never seen before (after the first hour of keeping the list) goes to the logbook as «جهاز جديد»."""
+    now = time.time(); d = _netdev_load(); devs = d.setdefault("devs", {}); d.setdefault("init", now)
+    seen = {}
+    for l in leases.splitlines():
+        f = l.split()
+        if len(f) >= 4 and ":" in f[1]:
+            seen.setdefault(f[1].lower(), {})["ip"] = f[2]
+            if f[3] != "*": seen[f[1].lower()]["host"] = f[3]
+    on = set()
+    for f in (l.split() for l in arp.splitlines()):
+        if len(f) >= 6 and f[0][:1].isdigit() and f[3] != "00:00:00:00:00:00" and f[2] == "0x2" and f[5].startswith("br"):
+            m = f[3].lower(); on.add(m); seen.setdefault(m, {})["ip"] = f[0]
+    for m, info in seen.items():
+        e = devs.get(m)
+        if e is None:
+            e = devs[m] = {"first": now}
+            if now - d["init"] > 3600:
+                nm = info.get("host") or _usage_names_cached().get(m) or m
+                house_event("newdev", f"جهاز جديد دخل الشبكة: {nm} ({info.get('ip', '')})"); diag(f"new device on the network: {m} {nm} {info.get('ip', '')}")
+        e.update(info)
+        if m in on: e["last"] = now
+    tmp = NETDEV + ".tmp"; json.dump(d, open(tmp, "w")); os.replace(tmp, NETDEV)
+
+def _usage_names_cached():
+    try: return json.load(open(USAGE)).get("names") or {}
+    except (OSError, ValueError): return {}
+
+def _net_view():
+    """For the app: every device known, online first, with its name, address, when first and last seen, today's MB."""
+    d = _netdev_load().get("devs") or {}; names = _usage_names_cached(); now = time.time()
+    try: today = (json.load(open(USAGE)).get("days") or {}).get(time.strftime("%Y-%m-%d")) or {}
+    except (OSError, ValueError): today = {}
+    paused = _paused(); out = []
+    for m, e in d.items():
+        out.append({"mac": m, "name": names.get(m) or e.get("host") or "", "host": e.get("host") or "", "ip": e.get("ip") or "",
+                    "on": now - e.get("last", 0) < 420, "first": round(e.get("first", 0)), "last": round(e.get("last", 0)),
+                    "mb": round(sum(today.get(m) or [0, 0]) / 1e6), **({"paused": paused[m]} if m in paused else {})})
+    out.sort(key=lambda x: (not x["on"], -x["mb"], -x["last"]))
+    return out[:120]
 
 NAME_LEARNED = "/data/name_learned.json"   # {unclear label: plain name} (Claude names what NAME_RULES doesn't know)
 def _learned():
@@ -2944,7 +2993,8 @@ def heartbeat_loop():
                                 "problems": [[p["key"], p.get("title", "")] for p in problems_list()][:8],
                                 "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"),
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
-                                "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary()})
+                                "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary(),
+                                "net_on": sum(1 for x in _net_view() if x["on"])})
         except Exception as e: print("heartbeat:", e, flush=True)
         time.sleep(300)
 
@@ -3107,6 +3157,8 @@ def devices(msg):
             ntfy.publish("st", {"id": rid, "kind": "devices", "desk": dk, **({} if dk else {"error": (r.stderr or "المكتب مارَدّش").strip()[-150:]})}); return
         if op == "events":   # «سجل البيت»
             ntfy.publish("st", {"id": rid, "kind": "devices", "events": _house_events(int(req.get("days") or 7))}); return
+        if op == "net":   # «الأجهزة على الشبكة»
+            ntfy.publish("st", {"id": rid, "kind": "devices", "net": _net_view()}); return
         if op == "usage":   # «استهلاك النت» refreshes itself while it is open
             ntfy.publish("st", {"id": rid, "kind": "devices", "usage": _usage_view()}); return
         if op == "set":

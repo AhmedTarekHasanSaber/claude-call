@@ -493,6 +493,7 @@
     if (n.power) parts.push(`⚡ النور قطع ${n.power === 1 ? "مرة" : n.power + " مرات"}`);
     if (n.problem) parts.push(`⚠️ ${n.problem} ${n.problem === 1 ? "مشكلة" : "مشاكل"}` + (n.solved ? ` (${n.solved} اتحلت)` : ""));
     if (n.tv) parts.push("📺 التلفزيون فصل من الشبكة");
+    if (n.newdev) parts.push(`📶 ${n.newdev === 1 ? "جهاز جديد" : n.newdev + " أجهزة جديدة"} دخل الشبكة`);
     if (n.net) parts.push(`🌐 ${n.net} ${n.net === 1 ? "حاجة" : "حاجات"} في النت`);
     if (n.update) parts.push("🔄 الـ NAS اتحدّث");
     return `<div class="card pad nightcard" id="nightcard"><div class="nhead"><b>🌙 وانت نايم</b><button id="nightx">×</button></div>
@@ -543,7 +544,7 @@
   // «سجل البيت»: what happened in the house (camera events, power cuts, problems and their fixes, the TV on the
   // network, internet hogs, Windows Update blocks, desk moves, NAS updates), newest first, by day; kept on the phone
   const EV_KIND = { cam: ["📹", "الكاميرات"], power: ["⚡", "الكهربا"], problem: ["⚠️", "المشاكل"], solved: ["✅", "المشاكل"], tv: ["📺", "الأجهزة"],
-    desk: ["🪑", "الأجهزة"], net: ["🌐", "النت"], update: ["🔄", "الأجهزة"] };
+    desk: ["🪑", "الأجهزة"], net: ["🌐", "النت"], newdev: ["📶", "النت"], update: ["🔄", "الأجهزة"] };
   function houseLog() {
     let ev = (() => { try { return JSON.parse(localStorage.getItem("houseEvents") || "null"); } catch (e) { return null; } })(), f = "الكل", fresh = false;
     const m = document.createElement("div");
@@ -576,6 +577,47 @@
     render(); document.body.appendChild(m);
     nasDevices({ op: "events", days: 7 }).then((b) => { if (b.events) { ev = b.events; fresh = true; try { localStorage.setItem("houseEvents", JSON.stringify(ev)); } catch (e) {} if (m.isConnected) render(); } })
       .catch((e) => { if (m.isConnected) { toast("مقدرتش أجيب السجل: " + e.message); if (!ev) { ev = []; render(); } } });
+  }
+  // «الأجهزة على الشبكة» (like Fing): every device the router has seen, online first, today's MB, «جديد» for one first
+  // seen in the last day; a tap: pause / give back its internet (the router ends a pause on time by itself)
+  function netView() {
+    let list = (() => { try { return JSON.parse(localStorage.getItem("netDevs") || "null"); } catch (e) { return null; } })(), fresh = false, showOff = false;
+    const m = document.createElement("div"), now = () => Date.now() / 1000;
+    const nm = (x) => x.name || x.host || x.mac;
+    const row = (x) => {
+      const isNew = x.first && now() - x.first < 86400 && list.some((y) => y.first && x.first - y.first > 7200);
+      const sub = [x.ip, x.on ? (x.mb ? "النهارده " + mbTxt(x.mb) : "متوصّل") : x.last ? "آخر مرة " + agoTxt(now() - x.last) : "مش متوصّل",
+        x.paused != null ? "⏸ النت مقطوع عنه" : ""].filter(Boolean).join(" · ");
+      return `<button class="row netrow" data-mac="${esc(x.mac)}"><span class="dot ${x.on ? "ok" : ""}"></span><div class="ri"><b>${esc(nm(x))}${isNew ? ` <span class="newtag">جديد</span>` : ""}</b><small>${esc(sub)}</small></div><span class="chev">‹</span></button>`;
+    };
+    const render = () => {
+      const prev = m.querySelector(".netview"), top = prev ? prev.scrollTop : 0;
+      const on = (list || []).filter((x) => x.on), off = (list || []).filter((x) => !x.on);
+      m.innerHTML = `<div class="sheet-bg show" id="ntbg"></div><div class="sheet show alwsheet netview logview"><div>
+        <h3>على الشبكة <small>${fresh ? on.length + " متوصّلين دلوقتي" : list ? "بجيب الجديد…" : ""}</small></h3>
+        ${!list ? `<div class="empty">بجيب الأجهزة من الـ NAS…</div>` : !list.length ? `<div class="empty">لسه الـ NAS ماشافش أجهزة (بيبص كل ٣ دقايق)</div>` : `
+        <div class="sec">متوصّلين دلوقتي · ${on.length}</div>${on.length ? `<div class="card">${on.map(row).join("")}</div>` : `<div class="empty">ولا جهاز</div>`}
+        ${off.length ? `<button class="opt small" id="ntoff" style="margin:10px 0">${showOff ? "اخفي" : "اعرض"} اللي مش متوصّلين (${off.length})</button>
+          ${showOff ? `<div class="card">${off.map(row).join("")}</div>` : ""}` : ""}`}
+        <small class="rhint">من جدول الراوتر نفسه (بيتحدّث كل ٣ دقايق). أي جهاز جديد يدخل الشبكة بيتكتب في سجل البيت.</small>
+        <button class="opt" id="ntx" style="margin-top:10px">تمام</button></div></div>`;
+      m.querySelector(".netview").scrollTop = top;
+      m.querySelector("#ntbg").onclick = m.querySelector("#ntx").onclick = () => { clearInterval(tick); m.remove(); };
+      const t = m.querySelector("#ntoff"); if (t) t.onclick = () => { showOff = !showOff; native.vibrate(10); render(); };
+      m.querySelectorAll("[data-mac]").forEach((b) => b.onclick = () => { native.vibrate(10);
+        const x = list.find((y) => y.mac === b.dataset.mac); if (!x) return;
+        const go = (cmd, wait) => { toast(wait); nasDevices(cmd).then((r) => { toast(r.result || "✓"); load(); }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
+        const info = [x.host && x.host !== nm(x) ? "اسمه في الراوتر " + x.host : "", x.ip, x.mac, x.first ? "أول مرة شفته " + agoTxt(now() - x.first) : ""].filter(Boolean).join(" · ");
+        if (x.paused != null) { actionMenu(nm(x), info, true, [["رجّع النت", () => go({ op: "act", what: "resume", mac: x.mac, name: nm(x) }, "برجّع النت…")]]); return; }
+        const morning = (() => { const d = new Date(); d.setHours(7, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); return Math.round((d - new Date()) / 60000); })();
+        const p = (min) => go({ op: "act", what: "pause", mac: x.mac, minutes: min, name: nm(x) }, "بقطع النت عن " + nm(x) + "…");
+        actionMenu(nm(x), info, true, [["اقطع النت نص ساعة", () => p(30)], ["اقطع النت ساعة", () => p(60)], ["اقطع النت لحد الصبح (٧)", () => p(morning)], ["اقطع النت لحد ما أرجّعه", () => p(0), 1]]);
+      });
+    };
+    const load = () => nasDevices({ op: "net" }).then((b) => { if (b.net) { list = b.net; fresh = true; try { localStorage.setItem("netDevs", JSON.stringify(list)); } catch (e) {} if (m.isConnected) render(); } })
+      .catch((e) => { if (m.isConnected) { toast("مقدرتش أجيب الأجهزة: " + e.message); if (!list) { list = []; render(); } } });
+    const tick = setInterval(() => { if (!m.isConnected) { clearInterval(tick); return; } load(); }, 60000);
+    render(); document.body.appendChild(m); load();
   }
   // the house in words, for the voice in a call (house_status)
   function houseStatusText(h, u) {
@@ -825,6 +867,7 @@
   };
   DEV_ICONS.desk = "<path d=\"M248,64H8A8,8,0,0,0,8,80h8V192a8,8,0,0,0,16,0V144H224v48a8,8,0,0,0,16,0V80h8a8,8,0,0,0,0-16ZM80,112H56a8,8,0,0,1,0-16H80a8,8,0,0,1,0,16Zm56,8a8,8,0,0,1-16,0V88a8,8,0,0,1,16,0Zm64-8H176a8,8,0,0,1,0-16h24a8,8,0,0,1,0,16Z\"/>";
   DEV_ICONS.bolt = "<path d=\"M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z\"/>";
+  DEV_ICONS.wifi = "<path d=\"M140,204a12,12,0,1,1-12-12A12,12,0,0,1,140,204ZM237.08,87A172,172,0,0,0,18.92,87,8,8,0,0,0,29.08,99.37a156,156,0,0,1,197.84,0A8,8,0,0,0,237.08,87ZM205,122.77a124,124,0,0,0-153.94,0A8,8,0,0,0,61,135.31a108,108,0,0,1,134.06,0,8,8,0,0,0,11.24-1.3A8,8,0,0,0,205,122.77Zm-32.26,35.76a76.05,76.05,0,0,0-89.42,0,8,8,0,0,0,9.42,12.94,60,60,0,0,1,70.58,0,8,8,0,1,0,9.42-12.94Z\"/>";
   DEV_ICONS.chart = "<path d=\"M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16Z\"/>";
   DEV_ICONS.laptop = "<path d=\"M232,168h-8V72a24,24,0,0,0-24-24H56A24,24,0,0,0,32,72v96H24a8,8,0,0,0-8,8v16a24,24,0,0,0,24,24H216a24,24,0,0,0,24-24V176A8,8,0,0,0,232,168ZM112,72h32a8,8,0,0,1,0,16H112a8,8,0,0,1,0-16ZM224,192a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8v-8H224Z\"/>";
   // computers and the router: a tap opens a small menu; the choice goes to the house as a written request (the NAS does it)
@@ -1056,6 +1099,7 @@
     const camsOk = () => d.cams.filter((c) => c.ok || c.off).length;
     const yasOn = () => d.yasmina ? !!d.yasmina.playing : !!d.speaker;
     const yasSub = () => d.yasmina && d.yasmina.playing ? (d.yasmina.title ? esc(d.yasmina.title.slice(0, 22)) : "شغالة") + " · دوس تسكّتها" : "ساكتة · دوس للاختيارات";
+    const netSub = () => { const h = House.get(); return h && h.net_on != null ? h.net_on + " أجهزة متوصّلة دلوقتي" : "مين متوصّل بالواي فاي"; };
     const tile = (id, label, on, glyph, c1, c2, sub) => `<button class="dtile ${on ? "on" : ""} ${pend === id ? "busy" : ""}" data-tile="${id}" aria-pressed="${on}">
         <span class="ic pro" style="--c1:${on ? c1 : "#5d6370"};--c2:${on ? c2 : "#262a31"}"><svg class="pi ph" viewBox="0 0 256 256">${glyph}</svg></span>
         <b>${label}</b><small>${pend === id ? "لحظة…" : sub}</small></button>`;
@@ -1079,6 +1123,7 @@
           ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) + " · اختار حدث" : "لسه مفيش")}
           ${tile("power", "الكهربا", true, DEV_ICONS.bolt, "#ffd84d", "#c98a00", powerSub())}
           ${tile("usage", "استهلاك النت", true, DEV_ICONS.chart, "#6fd3ff", "#1d6fb8", usageSub())}
+          ${tile("net", "على الشبكة", true, DEV_ICONS.wifi, "#8be08b", "#2a8a4a", netSub())}
           ${tile("desk", "المكتب", !!(d.desk && d.desk.h != null && !d.desk.fault), DEV_ICONS.desk, "#c9a27a", "#7a4f2a", deskSub())}
           ${tile("camlist", "الكاميرات", d.cams.length > 0 && camsOk() === d.cams.length, DEV_ICONS.camOn, "#7ad97a", "#1f7a3a", d.cams.length ? (camsOk() === d.cams.length ? `${d.cams.length} شغالين` : `${camsOk()} من ${d.cams.length} شغالين · ⚠️`) : "لسه مفيش")}
           ${tile("tags", "التاجات", tagsOn() > 0, DEV_ICONS.tag, "#ff8fc7", "#b0306e", d.tags.length ? `${tagsOn()} من ${d.tags.length} بتتقال` : "لسه مفيش")}
@@ -1099,6 +1144,7 @@
         const t = b.dataset.tile;
         if (t === "desk") { deskView(); return; }
         if (t === "power") { powerView(); return; }
+        if (t === "net") { netView(); return; }
         if (t === "usage") { usageView(); return; }   // his office desk, drawn: it rises and falls as the real one moves
         if (t === "camlist") { csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); return; }
         if (t === "tags") { tsheet = document.createElement("div"); tsheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(tsheet); draw(); return; }
