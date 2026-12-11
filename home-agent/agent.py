@@ -1632,8 +1632,8 @@ QUARTERS = "/data/usage_quarters.json"
 hog_alerts = {}   # alert id -> mac
 hog_quiet = {}    # mac -> no call about it before this time (he answered, declined or wrote back: he knows)
 
-def _hog_apps(mac):
-    """What the device used in the router's last written hour (Traffic Analyzer), for the call."""
+def _hog_apps(mac, since=None):
+    """What the device used in the router's last written hour (or since `since`, unix time) (Traffic Analyzer), for the call."""
     import sqlite3
     try:
         raw = subprocess.run(["ssh", "router", "cat /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db"], capture_output=True, timeout=120).stdout
@@ -1641,7 +1641,7 @@ def _hog_apps(mac):
         c = sqlite3.connect("/tmp/ta_hogs.db")
         top = c.execute("select max(timestamp) from traffic").fetchone()[0] or 0
         rows = c.execute("select app_name, sum(tx + rx) from traffic where lower(mac) = ? and timestamp > ? group by 1 order by 2 desc limit 3",
-                         (mac, top - 600)).fetchall()
+                         (mac, since if since else top - 600)).fetchall()
         c.close()
         return "، ".join(f"{a} {round(b / 1e6)} ميجا" for a, b in rows if b > 20e6)
     except Exception: return ""
@@ -1718,6 +1718,38 @@ def usage_now_once():
         open(flag, "w").write(time.strftime("%F %T"))
     except Exception as e: diag("usage-now FAIL " + str(e)[:200])
 
+DAY_X = float(os.environ.get("DAY_X", "2"))          # today so far at least this many times the device's usual day
+DAY_MIN_MB = int(os.environ.get("DAY_MIN_MB", "500"))   # and at least this much above it (tiny devices don't ring)
+DAY_ALERTS = "/data/day_alerts.json"
+
+def check_day_usage(u):
+    """The owner (Dec 11): learn each device's normal day and tell him when one jumps above it (the TV usually 1 GB
+    a day, today 3 GB = a call). Usual = the average of its last 14 days (not today), once it has 5 days of numbers;
+    today so far ≥ DAY_X times that and ≥ DAY_MIN_MB more = one call per device per day (topic alert)."""
+    today = time.strftime("%Y-%m-%d")
+    days = u.get("days", {}); names = u.get("names", {})
+    past = sorted(d for d in days if d < today)[-14:]
+    try: sent = json.load(open(DAY_ALERTS))
+    except (OSError, ValueError): sent = {}
+    if sent.get("day") != today: sent = {"day": today, "macs": []}
+    for mac, (rx, tx) in days.get(today, {}).items():
+        vals = [sum(days[d][mac]) for d in past if mac in days[d]]
+        if len(vals) < 5 or mac in sent["macs"]: continue
+        usual = sum(vals) / len(vals); now_b = rx + tx
+        if usual > 0 and now_b >= DAY_X * usual and now_b - usual >= DAY_MIN_MB * 1e6:
+            sent["macs"].append(mac)
+            name = names.get(mac, mac)
+            what = _hog_apps(mac, time.mktime(time.strptime(today, "%Y-%m-%d")))
+            gb = lambda b: f"{b / 1e9:.1f} جيجا" if b >= 1e9 else f"{round(b / 1e6)} ميجا"
+            txt = (f"{name} استهلك النهارده لحد دلوقتي {gb(now_b)}، والطبيعي بتاعه حوالي {gb(usual)} في اليوم "
+                   f"(متوسط آخر {len(vals)} أيام)، يعني {now_b / usual:.1f} أضعاف" + (f". أكتر حاجة: {what}." if what else "."))
+            aid = "h-hog-" + uuid.uuid4().hex[:12]
+            with lock: hog_alerts[aid] = mac
+            ntfy.publish("q", {"id": aid, "title": "استهلاك النت", "topic": "alert", **WHO, "question": txt,
+                               "options": ["تمام، أنا عارف"], "decisions": ["approve"]})
+            ntfy.publish("diag", {"probe": "hog-day", "mac": mac, "name": name, "today_mb": round(now_b / 1e6), "usual_mb": round(usual / 1e6), "days": len(vals)})
+    json.dump(sent, open(DAY_ALERTS, "w"))
+
 def watch_usage():
     """The owner asked (Dec 10): a call every day at 19:00 with the internet used this month (from the 15th) and the
     top 5 devices in GB. Hourly: keep each day's per-device numbers."""
@@ -1731,6 +1763,9 @@ def watch_usage():
                 try: u = json.load(open(USAGE))
                 except Exception: u = None
             today = time.strftime("%Y-%m-%d")
+            if u:
+                try: check_day_usage(u)
+                except Exception as e: print("day usage:", e, flush=True)
             try: last = open(mark).read().strip()
             except OSError: last = ""
             if u and time.strftime("%H:%M") >= USAGE_AT and last != today:
