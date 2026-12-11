@@ -445,3 +445,7 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .logview .chip{border:0;border-radius:14px;padding:7px 14px;background:rgba(255,255,255,.08);color:inherit;font-family:inherit}.logview .chip.on{background:#6fd3ff;color:#000;font-weight:700}
 .useview .uspause{display:flex;align-items:center;gap:10px;padding:8px 0}.useview .uspause span{flex:1;font-size:13px;opacity:.85}
 .useview .uspause .opt.small{width:auto;flex:none;padding:7px 14px;font-size:13px;margin:0;border-radius:12px}.useview .uspause .opt.risky{color:#ff9a8a}
+/* «وانت نايم» */
+.nightcard{background:linear-gradient(135deg,#1d2350,#2b1b45)}.nightcard .nhead{display:flex;align-items:center;margin-bottom:8px}
+.nightcard .nhead b{flex:1;font-size:16px}.nightcard .nhead button{background:none;border:0;color:inherit;font-size:22px;opacity:.6;padding:0 6px}
+.nightcard .nlist{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}.nightcard .nlist span{font-size:14px}.nightcard small{opacity:.6;font-size:12px}

@@ -475,7 +475,8 @@
       if (el) el.innerHTML = `<span class="dot ${ok ? "ok" : st.enabled ? "warn" : ""}"></span>${esc(st.enabled ? st.status.replace(" ✅", "") : "الاستقبال مقفول")}`;
     };
     let n = 0;
-    const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home") { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); } });
+    const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home") { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); }
+      const nw = $("#nightwrap"); if (nw && tab === "home") { const html = nightCard(); if (nw.innerHTML !== html) nw.innerHTML = html; } });
     if (tab === "home") house();
     refresh(); homeTimer = setInterval(() => { refresh(); if (tab === "home" && ++n % 40 === 0) house(); }, 1500);
   }
@@ -483,6 +484,20 @@
   // «البيت دلوقتي»: is the NAS alive, today's internet, open problems, the last power cut; each opens its page
   const mbTxt = (x) => x >= 1000 ? (x / 1000).toFixed(x >= 10000 ? 0 : 1) + " جيجا" : Math.round(x) + " ميجا";
   const agoTxt = (sec) => sec < 90 ? "دلوقتي" : sec < 3600 ? "من " + Math.round(sec / 60) + " دقيقة" : sec < 86400 ? "من " + Math.round(sec / 3600) + " ساعة" : "من " + Math.round(sec / 86400) + " يوم";
+  // in the morning (5:00 -> 13:00): what happened while he slept, from the NAS's heartbeat; a tap opens the logbook
+  function nightCard() {
+    const h = House.get(), hr = new Date().getHours();
+    if (!h || !h.night || hr < 5 || hr >= 13 || localStorage.getItem("nightSeen") === String(h.night.to)) return "";
+    const n = h.night.n || {}, parts = [];
+    if (n.cam) parts.push(`📹 ${n.cam} ${n.cam === 1 ? "حركة" : "حركات"} على الكاميرات`);
+    if (n.power) parts.push(`⚡ النور قطع ${n.power === 1 ? "مرة" : n.power + " مرات"}`);
+    if (n.problem) parts.push(`⚠️ ${n.problem} ${n.problem === 1 ? "مشكلة" : "مشاكل"}` + (n.solved ? ` (${n.solved} اتحلت)` : ""));
+    if (n.tv) parts.push("📺 التلفزيون فصل من الشبكة");
+    if (n.net) parts.push(`🌐 ${n.net} ${n.net === 1 ? "حاجة" : "حاجات"} في النت`);
+    if (n.update) parts.push("🔄 الـ NAS اتحدّث");
+    return `<div class="card pad nightcard" id="nightcard"><div class="nhead"><b>🌙 وانت نايم</b><button id="nightx">×</button></div>
+      ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>✓ الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
+  }
   function houseCard() {
     const h = House.get(), age = House.age(h), on = age < 720, probs = h ? h.problems || [] : [];
     const st = !h ? `<span class="dot warn"></span><b>لسه مفيش إشارة من الـ NAS</b>`
@@ -579,6 +594,7 @@
         </div>
       </div>
       <div id="updbanner"></div>
+      <div id="nightwrap">${nightCard()}</div>
       ${houseCard()}
       ${quickRow()}
       ${airRow()}
@@ -1751,6 +1767,9 @@
     on("dial", "onclick", () => { location.hash = "call-dial"; });
     on("msgdial", "onclick", msgSheet);
     bindHouse();
+    on("nightwrap", "onclick", (e) => { const h = House.get(); if (!e.target.closest("#nightcard")) return;
+      if (e.target.closest("#nightx")) { if (h && h.night) localStorage.setItem("nightSeen", String(h.night.to)); $("#nightwrap").innerHTML = ""; return; }
+      houseLog(); });
     on("quick", "onclick", (e) => { const b = e.target.closest("[data-q]"); if (b) { native.vibrate(15); quickAct(b.dataset.q); } });
     on("recf", "onclick", (e) => { const b = e.target.closest("[data-f]"); if (b) { recFilter = b.dataset.f; renderHome(); } });
     on("recs", "onclick", (e) => { const r = e.target.closest(".rec"); if (r && r.dataset.i !== "") recSheet(recShown[+r.dataset.i]); });

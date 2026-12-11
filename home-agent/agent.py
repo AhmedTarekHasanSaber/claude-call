@@ -2884,6 +2884,16 @@ def nas_update(auto=False):
     err = _deploy(sha, RUNNING or cur)   # the way back is the code running now, not what deployed_sha says (a failed rollback left it wrong)
     return err or "بيتحدّث لـ " + sha[:7] + "، هيرجع في دقيقتين."
 
+def _night_summary():
+    """What happened last night (23:00 -> 08:00), for the app's «وانت نايم» card in the morning: counts per kind."""
+    lt = time.localtime(); t8 = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 8, 0, 0, 0, 0, -1))
+    if time.time() < t8: t8 -= 86400 if lt.tm_hour >= 23 else 0
+    t0 = t8 - 9 * 3600
+    n = {}
+    for e in _house_events(2):
+        if t0 <= e["t"] <= t8: n[e["k"]] = n.get(e["k"], 0) + 1
+    return {"from": t0, "to": t8, "n": n}
+
 STARTED = time.time()
 def heartbeat_loop():
     """Every 5 minutes a small «I'm alive» with the house at a glance on <channel>-hb (Dec 12: the agent was down all
@@ -2899,7 +2909,7 @@ def heartbeat_loop():
                                 "problems": [[p["key"], p.get("title", "")] for p in problems_list()][:8],
                                 "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"),
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
-                                "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0]})
+                                "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary()})
         except Exception as e: print("heartbeat:", e, flush=True)
         time.sleep(300)
 
