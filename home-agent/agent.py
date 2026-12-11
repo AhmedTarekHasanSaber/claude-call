@@ -1621,6 +1621,59 @@ def desk_restart_once():
     diag("desk restart: " + out)
     report(("عملت ريستارت للمكتب. " + out) if not out.startswith("FAIL") else "مقدرتش أعمل ريستارت للمكتب: " + out, None, "المكتب")
 
+HOG_MB = int(os.environ.get("HOG_MB", "400"))         # an hour above this AND 3x the device's usual hour = a call
+HOG_ALWAYS_MB = int(os.environ.get("HOG_ALWAYS_MB", "1000"))   # an hour above this = a call whatever is usual
+HOURS = "/data/usage_hours.json"
+
+def watch_hogs():
+    """The owner (Dec 11): «لو جهاز سحب انترنت بسرعه و كان بيستهلك اعلي من الطبيعي كلمني فورا». Traffic Analyzer
+    writes each device's hour on the hour: a few minutes after, the last hour of every device is compared with its
+    usual hour (the 90th percentile of its last 7 days) and a big one rings him at once (alert), with what it used."""
+    import sqlite3
+    called = {}
+    while True:
+        time.sleep(60 * ((63 - time.localtime().tm_min) % 60 or 60))   # at :03, after the router's hourly write
+        try:
+            raw = subprocess.run(["ssh", "router", "cat /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db"], capture_output=True, timeout=120).stdout
+            if len(raw) < 1000: continue
+            open("/tmp/ta_hogs.db", "wb").write(raw)
+            c = sqlite3.connect("/tmp/ta_hogs.db")
+            top = c.execute("select max(timestamp) from traffic").fetchone()[0] or 0
+            if time.time() - top > 2 * 3600: continue   # nothing new written
+            hour = {m.lower(): b for m, b in c.execute("select mac, sum(tx + rx) from traffic where timestamp > ? group by mac", (top - 600,))}
+            apps = {}
+            for m, a, b in c.execute("select mac, app_name, sum(tx + rx) from traffic where timestamp > ? group by mac, app_name order by 3 desc", (top - 600,)):
+                apps.setdefault(m.lower(), []).append((a, b))
+            c.close()
+            try: h = json.load(open(HOURS))
+            except (OSError, ValueError): h = {}
+            if h.get("_last") == top: continue
+            names = {}
+            try: names = json.load(open(USAGE)).get("names", {})
+            except (OSError, ValueError): pass
+            for mac, b in hour.items():
+                past = sorted(x for _, x in h.get(mac, []))
+                usual = past[int(len(past) * 0.9)] if len(past) >= 24 else 0
+                mb = b / 1e6
+                big = mb >= HOG_ALWAYS_MB or (mb >= HOG_MB and (not usual or mb >= 3 * usual / 1e6))
+                if big and time.time() - called.get(mac, 0) > 3 * 3600:
+                    called[mac] = time.time()
+                    name = names.get(mac, mac)
+                    what = "، ".join(f"{a} {round(x / 1e6)} ميجا" for a, x in apps.get(mac, [])[:3] if x > 20e6)
+                    txt = (f"{name} سحب {round(mb)} ميجا في آخر ساعة (حوالي {round(mb * 8 / 3600, 1)} ميجابت في الثانية طول الساعة)"
+                           + (f"، ده {round(mb / (usual / 1e6))} أضعاف الساعة العادية بتاعته" if usual > 1e6 else "")
+                           + (f". أكتر حاجة: {what}." if what else "."))
+                    ntfy.publish("q", {"id": "h-hog-" + uuid.uuid4().hex[:12], "title": "استهلاك النت", "topic": "alert", **WHO,
+                                       "question": txt, "options": []})
+                    ntfy.publish("diag", {"probe": "hog", "mac": mac, "name": name, "mb": round(mb), "usual_mb": round(usual / 1e6), "apps": apps.get(mac, [])[:5]})
+            cut = time.time() - 7 * 86400
+            for mac, b in hour.items(): h.setdefault(mac, []).append([top, b])
+            for k in [k for k in h if not k.startswith("_")]: h[k] = [x for x in h[k] if x[0] > cut]
+            h["_last"] = top
+            json.dump(h, open(HOURS + ".tmp", "w")); os.replace(HOURS + ".tmp", HOURS)
+        except Exception as e:
+            print("hogs:", e, flush=True)
+
 def usage_now_once():
     """Once (the owner, Dec 11: «اديني تقرير استهلاك الاجهزه»): every device's total for this month (15th to 15th),
     highest first, to -diag as "usage-now" (Claude reads it and gives him the table)."""
@@ -2445,6 +2498,7 @@ if __name__ == "__main__":
     threading.Thread(target=health_sweep, daemon=True).start()
     threading.Thread(target=desk_restart_once, daemon=True).start()
     threading.Thread(target=usage_now_once, daemon=True).start()
+    threading.Thread(target=watch_hogs, daemon=True).start()
     threading.Thread(target=watch_calls, daemon=True).start()
     threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
