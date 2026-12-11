@@ -8,7 +8,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
 import hashlib, json, os, re, socket, subprocess, threading, time, urllib.request, uuid
-import ntfy, signing, mcp_server
+import ntfy, signing, mcp_server, router_scripts
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
 TITLE = "الـ NAS"
@@ -1470,7 +1470,7 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
     # minute by cc-flows). The NAS keeps both scripts up to date itself (_sync_router_scripts).
     ("r18-names-wu", [
         ("dnsvpn", "iptables -t nat -S | grep -i -E 'dnsvpn|dport 53' | head; echo rgw=$(nvram get vpn_client1_rgw); cat /tmp/resolv.dnsmasq 2>/dev/null | head -4"),
-        ("install", "\n".join(f"cat > /jffs/scripts/{fn} <<'CCEOF'\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "router", fn)).read() + "CCEOF\nchmod +x /jffs/scripts/" + fn
+        ("install", "\n".join(f"cat > /jffs/scripts/{fn} <<'CCEOF'\n" + router_scripts.SCRIPTS[fn] + "CCEOF\nchmod +x /jffs/scripts/" + fn
                                for fn in ("cc-wu.sh", "cc-flows.sh")) + "\nmd5sum /jffs/scripts/cc-*.sh"),
         ("dnslog", "f=/jffs/configs/dnsmasq.conf.add; sed -i '/# cc-dnslog start/,/# cc-dnslog end/d' $f; "
                    "printf '%s\\n' '# cc-dnslog start (names for the usage page; cc-flows.sh empties it every minute)' 'log-queries=extra' 'log-facility=/tmp/ccdns.log' '# cc-dnslog end' >> $f; "
@@ -1911,7 +1911,6 @@ def _hog_apps(mac, since=None):
 # remote address every minute (router/cc-flows.sh) and keeps the names dnsmasq answered for them; every quarter hour
 # the NAS takes them, names each address (its DNS name, else its reverse name, else who owns it), sorts them into
 # plain names below and keeps them per day and device (USAGE_NAMES). The app's «استهلاك النت» shows them.
-ROUTER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "router")
 USAGE_NAMES = "/data/usage_names.json"   # {"days": {"YYYY-MM-DD": {mac: {label: bytes}}}}
 IP_NAMES = "/data/ip_names.json"         # {ip: [dns name, reverse name, owner, time]}
 WU_BLOCK_LOG = "/data/wu_block.log"
@@ -1972,8 +1971,8 @@ def _sync_router_scripts():
     """Puts home-agent/router/*.sh on the router when its copy differs (so a fix reaches it with the next update)."""
     try:
         have = subprocess.run(["ssh", "router", "cd /jffs/scripts && md5sum cc-*.sh 2>/dev/null"], capture_output=True, text=True, timeout=30).stdout
-        for fn in sorted(os.listdir(ROUTER_DIR)):
-            body = open(os.path.join(ROUTER_DIR, fn), "rb").read()
+        for fn, text in sorted(router_scripts.SCRIPTS.items()):
+            body = text.encode()
             if hashlib.md5(body).hexdigest() + "  " + fn in have: continue
             p = subprocess.run(["ssh", "router", f"cat > /jffs/scripts/{fn}.n && chmod +x /jffs/scripts/{fn}.n && mv /jffs/scripts/{fn}.n /jffs/scripts/{fn}"],
                                input=body, capture_output=True, timeout=30)
