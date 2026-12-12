@@ -441,8 +441,8 @@
       if (!b && window.Native && window.Native.getLanBase) { b = window.Native.getLanBase() || ""; if (b) localStorage.setItem("lanBase", b); }   // the APK found it
       return b;
     },
-    find() {   // APK 35: no address yet (a reinstall) → the phone looks for the NAS on the home Wi-Fi itself
-      if (this.served || this.base() || this._finding || !(window.Native && window.Native.findNas)) return;
+    find(force) {   // APK 35: no address yet (a reinstall), or it stopped answering → the phone looks for the NAS on the Wi-Fi itself
+      if (this.served || (!force && this.base()) || this._finding || !(window.Native && window.Native.findNas)) return;
       this._finding = 1; const id = "f" + (++this._n);
       this._cb[id] = (code, b) => { delete this._cb[id]; this._finding = 0; if (b) { this.setBase(b); House.refresh && House.refresh().then(() => renderHome()).catch(() => {}); } };
       window.Native.findNas(id);
@@ -555,7 +555,7 @@
         const ac = new AbortController(), to = setTimeout(() => ac.abort(), lanOk ? 9000 : 60000);
         try {
           const r = await fetch(`${st.server}/${st.channel}-${suffix}`, { method: "POST", body: JSON.stringify(obj), signal: ac.signal });
-          if (!r.ok) throw new Error(r.status === 429 ? "ntfy قافل على النت بتاع البيت النهارده (حد الرسايل اليومي). على واي فاي البيت حط عنوان الـ NAS في «الاتصال ومساعد البيت»" : "HTTP " + r.status);
+          if (!r.ok) throw new Error(r.status === 429 ? "ntfy قافل على النت بتاع البيت النهارده (حد الرسايل اليومي). على واي فاي البيت البرنامج بيكلّم الـ NAS جوّه لوحده" : "HTTP " + r.status);
           return;
         } catch (e) {
           Lan.netFail = Date.now();
@@ -1131,6 +1131,9 @@
         if (!Lan.can()) return;
         try { const ms = (await Lan.out("hb", Date.now() / 1000 - 2400)).filter((m) => m && typeof m.t === "number"); if (ms.length) keep(ms[ms.length - 1]); HomeLine.draw(); return true; } catch (e) {
           // the NAS answered but refused the key (a reinstall makes a new random one): say it once, where to fix it
+          // the saved address doesn't answer (the NAS moved): look for it again on the Wi-Fi, at most every 5 min
+          if (!/مفتاح/.test(e.message) && window.Native && window.Native.findNas && Date.now() - (Lan.refindAt || 0) > 5 * 60e3) {
+            Lan.refindAt = Date.now(); Lan.find(true); }
           if (/مفتاح/.test(e.message) && !Lan.keyTold) { Lan.keyTold = 1; toast("الـ NAS رافض مفتاح البيت: حط المفتاح القديم في «الإعدادات ← الاتصال ومساعد البيت»"); }
           return false; }
       };
@@ -1167,12 +1170,12 @@
   const HomeLine = {
     draw() {
       let el = document.getElementById("lanpill");
-      const stuck = !Lan.on() && Lan.offline && Date.now() - Lan.offline < 10 * 60e3;   // no internet, and this APK can't reach the LAN itself
+      const stuck = false;   // the app finds the NAS on the Wi-Fi itself (APK 35): no separate copy to open (he said Dec 12: one app, integrated)
       if (!(Lan.on() && Lan.noNet()) && !stuck) { if (el) el.remove(); return; }
       if (!el) { el = document.createElement("button"); el.id = "lanpill"; document.body.appendChild(el); }
       el.className = stuck ? "stuck" : "";
       el.innerHTML = `<svg viewBox="0 0 256 256" fill="currentColor">${DEV_ICONS.wifi}</svg><span>${Lan.served ? "نسخة البيت · شغالة من غير نت" : stuck ? "مفيش نت · دوس هنا تكلّم البيت على الواي فاي" : "مفيش نت · بكلّم البيت على الواي فاي"}</span>`;
-      el.onclick = stuck ? () => Lan.openHome() : null;
+      el.onclick = null;
     },
   };
   const LanQ = {
@@ -2104,10 +2107,6 @@
           <div class="ri"><b>انسخ إعدادات الـ NAS</b><small class="wrap">فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
         <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
           <div class="ri"><b>مفتاح البيت</b><input id="hsec" class="secret" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
-        <div class="row"><div class="ic pro" style="--c1:#34c759;--c2:color-mix(in srgb,#34c759 62%,#000)">${I.home}</div>
-          <div class="ri"><b>عنوان الـ NAS على الواي فاي</b><input id="lanaddr" inputmode="decimal" dir="ltr" placeholder="من صفحة الراوتر، أرقام ونقط" value="${esc((Lan.base() || "").replace(/^http:\/\//, "").replace(/:8973$/, ""))}"><small id="lanst" class="wrap">${Lan.base() ? "البرنامج بيكلّمه جوّه البيت من غير نت" : "من غيره البرنامج بيكلّم البيت عن طريق النت بس"}</small></div></div>
-        <button class="row" id="lanopen"><div class="ic pro" style="--c1:#34c759;--c2:color-mix(in srgb,#34c759 62%,#000)">${I.home}</div>
-          <div class="ri"><b>نسخة البيت (من غير نت)</b><small class="wrap">${Lan.base() ? "بتفتح البرنامج من الـ NAS نفسه على واي فاي البيت: الأجهزة والاستهلاك ورسايل البيت، حتى لو النت قاطع" : "عنوان الـ NAS على الشبكة بيتعرف أول ما يرد مرة والنت شغال"}</small></div></button>
         <button class="row" id="hnew"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.key}</div>
           <div class="ri"><b>غيّر مفتاح البيت</b><small class="wrap">لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button></div>
       <button class="opt" id="cnx" style="margin-top:10px">تمام</button></div></div>`;
@@ -2115,7 +2114,7 @@
     const q = (id) => m.querySelector("#" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
     const saveConn = () => native.saveSettings(q("srv").value, q("ch").value);
     const close = () => { m.remove(); renderHome(); };
-    on("cnbg", "onclick", close); on("cnx", "onclick", close); on("lanopen", "onclick", () => Lan.openHome());
+    on("cnbg", "onclick", close); on("cnx", "onclick", close);
     on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
     // the key is tried at once (Dec 12: after a reinstall calls fell to the phone's robotic voice and nothing said why)
     const tryKey = async () => {
@@ -2141,14 +2140,6 @@
       const v = q("hsec").value.trim();
       if (!/^[0-9a-f]{32,128}$/i.test(v)) { toast("المفتاح لازم يكون hex"); return; }
       localStorage.setItem("homeSecret", v.toLowerCase()); Home.secret(); toast("اتحفظ ✓");
-    });
-    on("lanaddr", "onchange", async () => {   // he types the NAS's address (reserved on the router): the app talks to it inside the house
-      const v = q("lanaddr").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, ""), out = q("lanst");
-      const m = /^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d+))?$/.exec(v);
-      if (!m) { out.textContent = "اكتبه أرقام ونقط بس"; return; }
-      Lan.setBase(`http://${m[1]}:${m[2] || 8973}`); out.textContent = "بجرّب أكلّمه…";
-      try { const r = await Lan.req("/cc/ping", null, 5000); out.textContent = r && r.ok ? "اتكلّمنا ✓ البرنامج هيكلّم البيت جوّه من غير نت" : "رد بحاجة غريبة"; }
-      catch (e) { out.textContent = "مردّش: اتأكد إنك على واي فاي البيت وإن العنوان صح"; }
     });
     on("hnew", "onclick", () => {
       if (!confirm("أغيّر مفتاح البيت؟ الـ NAS هيبطل يسمع لحد ما تحط المفتاح الجديد.")) return;
