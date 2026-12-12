@@ -724,10 +724,12 @@
       const st = JSON.parse(native.getState());
       const ok = st.enabled && st.status.indexOf("✅") >= 0;
       const el = $("#st");
-      const md = Conn.mode(), cls = `dot cm-${md}${Conn.busy ? " checking" : ""}`;   // only the dot, under the title (he asked, Dec 12)
+      // only the dot, beside the title (he asked, Dec 12); calls not received = a red ring round it (that sign was lost
+      // with the words, found Dec 13), a tap turns receiving back on
+      const md = Conn.mode(), cls = `dot cm-${md}${Conn.busy ? " checking" : ""}${st.enabled ? "" : " rxoff"}`;
       if (el && el.firstChild && el.firstChild.className !== cls) el.firstChild.className = cls;
       else if (el && !el.firstChild) { el.innerHTML = `<button class="${cls}" aria-label="${Conn.label()}"></button>`; el.firstChild.onclick = () => Conn.check(); }
-      if (el && el.firstChild) el.firstChild.setAttribute("aria-label", Conn.label());
+      if (el && el.firstChild) el.firstChild.setAttribute("aria-label", Conn.label() + (st.enabled ? "" : " · استقبال المكالمات مقفول"));
     };
     let n = 0;
     const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home") { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); }

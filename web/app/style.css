@@ -729,3 +729,4 @@ html.light .housecard .hlines{background:var(--card2)}
 .useview .planbar .pbar i{transition:width .6s cubic-bezier(.22,1,.36,1)}
 .clview .clrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .fs.closing.dragged{animation:fsbgout .2s linear both}
+.oneui-head .st button.dot.rxoff{box-shadow:0 0 0 3px var(--bg,#111),0 0 0 5px #f2443a}

@@ -41,6 +41,8 @@ Rules for whoever changes this project (a person or Claude):
 ## The app
 - One app: no separate copy, no address field; inside the house nothing goes out to the internet.
 - «رجوع» lands where the page was opened from. Test: `back_ui.js`.
+- The home dot beside «Claude Call» (no words) says the mode by colour; calls not received = a red ring round it, a
+  tap turns receiving back on (`.rxoff`).
 - Home only what matters: no Gemini explaining text («شيل الكلام ده عشان نوفر مساحه», Dec 13), no «آخر مكالمة».
 - Moves like phone apps: a page pushes in from the left and leaves to the left, a menu rises from the bottom, tabs
   fade, one move per page (a redraw never restarts it: that was the shaking). Colours stay ours; white + big red
