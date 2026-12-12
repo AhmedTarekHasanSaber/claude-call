@@ -67,13 +67,21 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - Blocking an item, never a whole device (he said Dec 12 «قفلت ال mac بتاع الجهاز كله … عايز لما اعمل بلوك يبقي لبند معين … سواء علي جهاز او كل الاجهزه»): `block_name(mac, name, label, scope)` takes the item's names from `BLOCK_DOMAINS` (generic labels like «Google (حاجات تانية)» / Akamai are refused) and runs `cc-block.sh add <id> <mac|all> <names>` on the router: the device's (or every device's) DNS questions for those names and everything under them are dropped in mangle PREROUTING (chain CCBLOCK, string match on the DNS-encoded name), so nothing else of the device and neither the VPN nor dnsmasq change; `/jffs/ccblock.list`, put back by the minute tick (`ensure`); undo = `cc-block.sh del <id>`. The app's «اوقفه» asks «على الجهاز ده بس» / «على كل أجهزة البيت» (act `block` + `scope`). `blocks_fix_once` (once, `/data/blk_fix_1212b`) removed the first Claude-made Mac block (chain CCNODRIVE in FORWARD, too wide) and blocked Google Drive / Photos on the Mac again by name. Existing open connections of the device keep going until they reconnect.
 - «الحاجات الممنوعة» (he asked, Dec 12): devices op `blocks` = `blocks_view()`: names blocked per device (`/data/blocks.json`, made by `block_name`, from the usage page's «اوقفه» (act `block` {mac, name, label}) and waste calls), Windows Update house-wide (unless `/data/wu_off`), paused devices, nightly pauses; act `unblock` {id} (a Claude job; "wu" also stops the quarter WU check), resume, sched off. Opened from settings and the usage page (`blocksSheet`). The sheet shows each item once with «على <device>» / «على كل البيت» in its line and a coloured badge of what it took in the 30 days before its block (`used_mb` = `_used_before`, from usage_names; red ≥ 1 GB, amber ≥ 200 MB), so he remembers why (he asked, Dec 12); a house-wide block takes the same item's single-device blocks off (`_blocks_merge`, also at start). One line per item, the lock at the start of the line is the switch (he asked, Dec 12, instead of «رجّعه» and no second icon): closed orange = blocked, a tap swings the shackle open (green) and sends `unblock`; an unblocked item stays 30 days as an open lock (`state: off`, `off_at`), a tap closes it again (act `block` with its mac / scope); Windows Update closed again = a name block on the house and `/data/wu_off` removed. Pauses and nightly pauses keep «رجّعه». Google Drive / Photos blocked on the Mac by name (Dec 12).
 - Names: googleusercontent / storage.googleapis are «تحميلات من Google Cloud (برامج زي Claude)», dl.google «تحديثات Chrome وبرامج جوجل», Datadog its own; «Google Drive / Photos» only drive/docs/photos hosts (Dec 12: Claude downloads and Chrome updates were called Drive).
-- Clips on the TV (Dec 12, he said «شاشه سودا»): the files are fine (H.264 720p + AAC, moov first) and VLC's session said
-  PLAYING, so `_play_one` now looks at the screen (`tv shot` → `_tv_luma`, ffmpeg signalstats YAVG; the picture is kept as
-  `tvshot.png` with the clips, `http://<NAS>:8973/tvshot.png`); black (< 12) = the same clip in the next installed player
-  (`TV_PLAYERS`, `tv clipwith <pkg> <url>`), the one that shows a picture is kept in `/data/tv_player.json`; -diag
-  `clip black screen`. Clip lengths come from the file (ffprobe, `_clipdur`), not its mtime (72 s clips showed 46 min).
+- Clips on the TV (Dec 12, he said «شاشه سودا»): the files are fine (H.264 720p + AAC, moov first). He said the FIRST two
+  after the TV woke were black (8:26, 5:34) and the next showed. The TV's screencap (`tv shot` → `tvshot.png`,
+  `_tv_luma`) is black (16) even for a clip that shows, so it is log only («screenshot brightness … (the clip itself …)»),
+  never a reason to switch player or open a problem. Fix: after a wake, `KEYCODE_WAKEUP` + 12 s before the first clip,
+  the first player gets 25 s to come up, and «no player came up» = the same clip once more (not an H.264 copy: the file
+  is fine). `TV_PLAYERS` / `tv clipwith` stay for a manual change. Clip lengths come from the file (ffprobe, `_clipdur`).
   «الكليبات»: the picked ones carry their play order (1 = on the TV now, glowing), a finished one loses its mark
-  (`tvq` = now / queue / done in the state, op `tvq` polled every 5 s while any plays). Test: `clips_ui.js`, `ClipsOnTv`.
+  (`tvq` = now / queue / done, op `tvq` polled every 5 s while any plays); a clip playing is never queued again and its
+  waiting copy goes when it starts. A long press (he asked): waiting = out of the line, playing = stops and the next
+  plays (act `clip_skip` → `clip_skip()`, `TVQ["skip"]` checked every 3 s in `_play_one`). Test: `clips_ui.js`,
+  `ClipsOnTv`, `ClipsNoTwice`.
+- Smooth moves (he asked Dec 12 «سلاسه فالانيميشن»): every sheet slides in (`.fs.opening`, its blocks one by one) and
+  out (`.closing`: `Sheets` patches `Element.remove` to wait 230 ms; a drag-down finishes the slide), menus rise, presses
+  scale, switches glide; `prefers-reduced-motion` turns it off. The usage page's lines: a bar per line with only
+  «باقي N٪» (he said the text was «عك»).
 - Dec 12 evening (he asked): under the home tiles a bar per internet line (`homeLines`: the % of its plan left, its
   gateway; from the usage cache's `lines`, else the heartbeat's `lines`, which now carry `gw`); the menu has a bubble
   that slides between tabs (`.navpill`), a new page comes in from the tapped side and its blocks rise one by one

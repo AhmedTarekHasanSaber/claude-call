@@ -285,3 +285,21 @@ class ClipsOnTv(Base):
         v = agent.tvq_view()
         self.assertEqual(played, ["c.mp4", "a.mp4", "b.mp4"]); self.assertEqual(v["now"], ""); self.assertEqual(v["queue"], [])
         self.assertTrue({"a.mp4", "b.mp4", "c.mp4"} <= set(v["done"]))
+
+class ClipsNoTwice(Base):
+    def test_playing_one_not_queued_again(self):
+        agent.replay_q[:] = []; agent.TVQ["now"] = "x.mp4"
+        agent.clip_round(replay="x.mp4"); self.assertEqual(agent.replay_q, [])
+        agent.TVQ["now"] = ""
+        agent.replay_q[:] = ["y.mp4", "x.mp4"]; seen = []
+        agent._clip_round = lambda replay=None: seen.append(list(agent.replay_q))
+        agent.clip_busy.acquire(); agent.clip_busy.release()
+        agent.clip_round(replay="x.mp4"); time.sleep(0.3)
+        self.assertEqual(seen[0], ["y.mp4"])   # its copy in the line went when it started
+
+    def test_long_press_skips(self):
+        agent.replay_q[:] = ["a.mp4", "b.mp4"]; agent.TVQ["now"] = "p.mp4"
+        self.assertIn("اتشال", agent.clip_skip("a.mp4")); self.assertEqual(agent.replay_q, ["b.mp4"])
+        self.assertIn("وقفته", agent.clip_skip("p.mp4")); self.assertEqual(agent.TVQ.get("skip"), "p.mp4")
+        self.assertIn("مش شغال", agent.clip_skip("z.mp4"))
+        agent.TVQ["now"] = ""; agent.TVQ.pop("skip", None); agent.replay_q[:] = []

@@ -695,3 +695,43 @@ html.light .housecard .hlines{background:var(--card2)}
 .clview .clnum{font-size:17px;font-weight:800;color:#fff;line-height:1}
 .clview .clrow.now .ic{box-shadow:0 0 0 3px rgba(255,181,71,.35),0 0 18px rgba(255,181,71,.55);animation:clnow 1.6s ease-in-out infinite}
 @keyframes clnow{50%{box-shadow:0 0 0 5px rgba(255,181,71,.15),0 0 26px rgba(255,181,71,.35)}}
+
+/* ---- smooth moves everywhere (he asked, Dec 12) ---- */
+:root{--ease-out:cubic-bezier(.22,1,.36,1);--ease-in:cubic-bezier(.4,0,1,1)}
+/* a page comes in from the side (RTL: from the left, like a pushed page), its blocks rise one after another */
+.fs.opening>.sheet-bg{animation:fsbg .28s var(--ease-out) both}
+.fs.opening>.sheet{animation:fsin .42s var(--ease-out) both}
+.fs.opening>.sheet>div>*{animation:blkin .5s var(--ease-out) both}
+.fs.opening>.sheet>div>*:nth-child(2){animation-delay:.03s}.fs.opening>.sheet>div>*:nth-child(3){animation-delay:.06s}
+.fs.opening>.sheet>div>*:nth-child(4){animation-delay:.09s}.fs.opening>.sheet>div>*:nth-child(5){animation-delay:.12s}
+.fs.opening>.sheet>div>*:nth-child(n+6){animation-delay:.15s}
+@keyframes fsbg{from{opacity:0}}
+@keyframes fsin{from{opacity:0;transform:translateX(-34px)}to{opacity:1;transform:none}}
+/* and leaves the same way */
+.fs.closing{pointer-events:none}
+.fs.closing>.sheet{animation:fsout .23s var(--ease-in) both}
+.fs.closing>.sheet-bg{animation:fsbgout .23s var(--ease-in) both}
+.fs.closing.carrier>.sheet,.fs.closing.carrier>.sheet-bg{animation:none}
+@keyframes fsout{to{opacity:0;transform:translateX(-26px)}}
+@keyframes fsbgout{to{opacity:0}}
+.sheetback.show{animation:fsbg .3s var(--ease-out) both}
+.sheetback.leaving{opacity:0;transition:opacity .2s var(--ease-in)}
+/* a small menu (TV, desk, Yasmina…) rises from below instead */
+.fs.opening>.sheet.hostmenu{animation:menuin .38s var(--ease-out) both}
+.fs.closing>.sheet.hostmenu{animation:menuout .2s var(--ease-in) both}
+@keyframes menuin{from{opacity:0;transform:translateY(26px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes menuout{to{opacity:0;transform:translateY(18px)}}
+/* every tap gives a soft press */
+.row,.opt,.chip,.dtile,.clrow,.clday,.hlines,.hnet,.htiles button,.quick button,.probbtns .chip{transition:transform .18s var(--ease-out),background-color .25s var(--ease-out),opacity .2s}
+.row:active,.clrow:active,.clday:active{transform:scale(.985)}
+.opt:active,.chip:active{transform:scale(.97)}
+.quick button:active{transform:scale(.95)}
+/* switches and the toast glide */
+.sw,.dsw{transition:background-color .28s var(--ease-out)}
+.sw::after{transition:transform .32s var(--ease-out)}.dsw::after{transition:right .32s var(--ease-out)}
+.toast{transition:transform .38s var(--ease-out),opacity .28s var(--ease-out)}
+/* a day of clips opening: its events slide down into place */
+.clview .clday.on+.card.justopen{animation:blkin .4s var(--ease-out) both}
+@media (prefers-reduced-motion:reduce){.fs.opening>*,.fs.opening>.sheet>div>*,.fs.closing>*,.sheetback.show{animation:none!important}}
+.useview .planbar .pbar i{transition:width .6s cubic-bezier(.22,1,.36,1)}
+.clview .clrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

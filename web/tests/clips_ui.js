@@ -13,7 +13,8 @@ const { chromium } = require('playwright');
     let lastId = null, lastBody = null; const of = window.fetch.bind(window);
     window.fetch = async (u, o) => { u = String(u);
       if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; lastBody = JSON.parse(j.command || "{}");
-        if (lastBody.what === 'clip_tv') { const q = window.__tv; if (!q.now) q.now = lastBody.name; else q.queue.push(lastBody.name); } } catch (e) {} return new Response('{}'); }
+        if (lastBody.what === 'clip_tv') { const q = window.__tv; if (!q.now) q.now = lastBody.name; else q.queue.push(lastBody.name); }
+        if (lastBody.what === 'clip_skip') { const q = window.__tv; if (q.now === lastBody.name) window.__finish(); else q.queue = q.queue.filter((x) => x !== lastBody.name); } } catch (e) {} return new Response('{}'); }
       if (u.includes('-st/json')) { const body = lastBody && lastBody.op === 'tvq' ? { id: lastId, kind: 'devices', tvq: JSON.parse(JSON.stringify(window.__tv)) }
           : { id: lastId, kind: 'devices', state: Object.assign({}, state, { tvq: JSON.parse(JSON.stringify(window.__tv)) }), result: "✓" };
         return new Response(JSON.stringify({ event: 'message', message: JSON.stringify(body) }) + '\n'); }
@@ -29,9 +30,11 @@ const { chromium } = require('playwright');
   const nums = () => p.$$eval('.clrow', (a) => a.map((e) => e.dataset.clip.slice(5, 6) + ':' + ((e.querySelector('.clnum') || {}).textContent || '-')).join(' '));
   let n = await nums(); if (n !== 'a:2 b:- c:1 d:3') errs.push('order: ' + n);
   await p.screenshot({ path: require('os').tmpdir() + '/cc-clips.png' });
+  const hold = async (k) => { const r = await p.$eval(`[data-clip="face_${k}.mp4"]`, (e) => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+    await p.mouse.move(r.x, r.y); await p.mouse.down(); await p.waitForTimeout(800); await p.mouse.up(); await p.waitForTimeout(6500); };
+  await hold("d"); n = await nums(); if (n !== 'a:2 b:- c:1 d:-') errs.push('long press on a waiting one: ' + n);
+  await hold("c"); n = await nums(); if (n !== 'a:1 b:- c:- d:-') errs.push('long press on the playing one: ' + n);
   await p.evaluate(() => window.__finish()); await p.waitForTimeout(6500);
-  n = await nums(); if (n !== 'a:1 b:- c:- d:2') errs.push('after one finished: ' + n);
-  await p.evaluate(() => { window.__finish(); window.__finish(); }); await p.waitForTimeout(6500);
   n = await nums(); if (n !== 'a:- b:- c:- d:-') errs.push('all done: ' + n);
   console.log(errs.join('|') || 'no errors'); await b.close();
 })();

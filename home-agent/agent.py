@@ -983,18 +983,27 @@ def _tv_luma():
         return float(m[-1]) if m else None
     except (OSError, subprocess.SubprocessError, ValueError): return None
 
-def _play_one(name, bpkg):
+def _clip_luma(fp, at=5):
+    """How bright the clip's own picture is a few seconds in (0..255), or None: a dark night clip is not a black screen."""
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-ss", str(at), "-i", fp, "-frames:v", "1", "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG",
+                            "-f", "null", "-"], capture_output=True, text=True, timeout=30)
+        m = re.findall(r"YAVG=([\d.]+)", r.stderr + r.stdout)
+        return float(m[-1]) if m else None
+    except (OSError, subprocess.SubprocessError, ValueError): return None
+
+def _play_one(name, bpkg, wait=12):
     """Play one clip in VLC and wait for it to end. False = someone took the TV meanwhile.
     Sets last_play: whether the TV really played it (something in VLC's media session), and if not, why."""
     other = lambda p: p and p != bpkg and "launcher" not in p.lower()
-    last_play.update(name=name, played=False, why="")
+    last_play.update(name=name, played=False, why="", skipped=False)
     tv_ip = open("/data/tv_ip").read().strip()
     v, lufs = clip_volume(os.path.join(CLIPS, name))
     tv("vol", str(v)); cam_log(f"clip sound {lufs if lufs is None else round(lufs, 1)} LUFS -> TV volume {v}")
     url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{name}"; pk = _tv_player()
     tv("clipwith", pk, url); cam_log(f"face clip on TV: {name} ({pk})")
     def up():
-        for _ in range(12):   # the player comes up
+        for _ in range(wait):   # the player comes up (a TV just woken takes longer)
             time.sleep(1)
             now = tv("focus").split("/")[0]
             if other(now): return now
@@ -1010,24 +1019,13 @@ def _play_one(name, bpkg):
             return not other(now)   # ended (VLC goes back by itself), or someone opened another app
         if tv("playing") == player: last_play["played"] = True; quiet = 0
         else: quiet += 1
-        if last_play["played"] and not looked:   # it says it plays: is there a picture?
-            looked = True; time.sleep(2); y = _tv_luma(); last_play["luma"] = y
-            cam_log(f"clip {name}: screen brightness {y if y is None else round(y)} in {player}")
-            if y is not None and y < 12:
-                last_play["black"] = True; diag(f"clip black screen: {name} in {player} (brightness {round(y)})")
-                alt = None if swapped else _tv_next_player(player)
-                if alt:
-                    swapped = True; tv("close", player); time.sleep(1); tv("clipwith", alt, url)
-                    cam_log(f"clip {name}: black in {player}, trying {alt}")
-                    np = up()
-                    if np:
-                        player, looked, quiet = np, False, 0; last_play["played"] = False
-                        time.sleep(4); continue
-                else: cam_log("clip: black screen and no other player on the TV" if not swapped else "clip: black in the other player too")
-            elif y is not None and swapped:   # the other player shows it: keep it for the next clips
-                try: json.dump({"pkg": player, "at": time.time(), "why": "black screen in the previous one"}, open(TV_PLAYER, "w"))
-                except OSError: pass
-                diag(f"clip: {player} shows a picture (brightness {round(y)}): kept as the TV's player"); cam_log(f"TV player is now {player}")
+        if last_play["played"] and not looked:   # it says it plays: a look at the screen, for the log only
+            # Dec 12: the TV's screencap is black (16) even for a clip he saw playing (video is on the TV's own overlay,
+            # not in the screenshot), so a black screenshot is NOT a black screen: no player switch, no problem from it.
+            looked = True; time.sleep(2); y = _tv_luma(); last_play["luma"] = y; cy = _clip_luma(os.path.join(CLIPS, name), 5 + 3 * i)
+            cam_log(f"clip {name}: screenshot brightness {y if y is None else round(y)} in {player} (the clip itself {cy if cy is None else round(cy)})")
+        if TVQ.get("skip") == TVQ["now"] and TVQ["now"]:   # he long-pressed it in the app: stop, the next one goes on
+            tv("close", player); last_play["skipped"] = True; cam_log(f"clip {name}: stopped from the app"); return True
         if quiet >= (2 if last_play["played"] else 9): break   # a TV just woken takes ~20 s to start VLC playing (it was judged «not played» at 12 s and a 2nd copy went over it)
     if not last_play["played"]: last_play["why"] = last_play["why"] or "the player came up but nothing played"
     cam_log(f"clip {name}: " + ("played" if last_play["played"] else "NOT played: " + last_play["why"]))
@@ -1457,6 +1455,18 @@ replay_q = []   # events he picked in the app while another was on the TV: they 
 # what the TV plays now, what waits, what finished (he asked, Dec 12: a played event loses its mark in the app,
 # the picked ones show their play order)
 TVQ = {"now": "", "done": {}}
+def clip_skip(name):
+    """A long press on an event in «الكليبات» (he asked, Dec 12): waiting = out of the line; on the TV now = it stops
+    and the next one in the line plays."""
+    with clip_lock:
+        if name in replay_q:
+            while name in replay_q: replay_q.remove(name)
+            cam_log(f"replay {name}: taken out of the line from the app"); return "اتشال من الدور"
+    if name and name == TVQ["now"]:
+        TVQ["skip"] = name; cam_log(f"replay {name}: stop asked from the app")
+        return "وقفته" + ("، واللي بعده هيشتغل" if replay_q else "")
+    return "الحدث ده مش شغال ولا في الدور"
+
 def tvq_view():
     now = time.time(); TVQ["done"] = {k: v for k, v in TVQ["done"].items() if now - v < 900}
     with clip_lock: q = list(replay_q)
@@ -1464,16 +1474,20 @@ def tvq_view():
 
 def clip_round(replay=None):
     if replay:
+        if replay == TVQ["now"]: cam_log(f"replay {replay}: it is on the TV now"); return   # tapped again while it plays: not a second time
         if not clip_busy.acquire(blocking=False):
             with clip_lock:
                 if replay not in replay_q: replay_q.append(replay)
             cam_log(f"replay {replay}: waits its turn ({len(replay_q)})"); return
     else: clip_busy.acquire()
     try:
-        if replay: TVQ["now"] = replay
+        if replay:
+            TVQ["now"] = replay
+            with clip_lock:   # it plays now: a copy of it waiting in the line goes (it showed «3, في الدور» after it played, Dec 12)
+                while replay in replay_q: replay_q.remove(replay)
         return _clip_round(replay)
     finally:
-        if replay: TVQ["done"][replay] = time.time(); TVQ["now"] = ""
+        if replay: TVQ["done"][replay] = time.time(); TVQ["now"] = ""; TVQ.pop("skip", None)
         clip_busy.release()
         with clip_lock: nxt = replay_q.pop(0) if replay_q else None
         if nxt: threading.Thread(target=clip_round, kwargs={"replay": nxt}, daemon=True).start()
@@ -1506,7 +1520,9 @@ def _clip_round(replay=None):
             with clip_lock: n = len(first) + len(clip_q); clip_q.clear()
             cam_log(f"TV won't come on: dropped {n} clip(s)")
             tv_unreachable(r); return
-        time.sleep(2)
+        # Dec 12: the first clips right after a wake were black on the TV (8:26 and 5:34, the sound came) while the
+        # later ones showed: the screen needs its time before a player starts, so it waits and wakes the screen too
+        tv("key", "KEYCODE_WAKEUP"); time.sleep(12)
     m = re.search(r"(\d+)", tv("vol")); vol0 = m.group(1) if m else ""
     # each clip sets the volume from its own loudness (_play_one); back to his volume after
     def vol_back():
@@ -1514,8 +1530,13 @@ def _clip_round(replay=None):
     shown, stop = 0, False
     while plan and not stop:
         for names, count in plan:
-            for one in names:
-                ok = _play_one(one, bpkg)
+            for idx, one in enumerate(names):
+                if replay and TVQ.get("skip") == replay: break
+                ok = _play_one(one, bpkg, wait=25 if (not was_on and not shown and not idx) else 12)
+                if last_play.get("skipped"): break
+                if ok and not last_play["played"] and last_play["why"] == "no player came up":   # the file is fine, the TV was slow: same clip once more
+                    cam_log(f"{one}: the player didn't come up, once more"); tv("key", "KEYCODE_WAKEUP"); time.sleep(3)
+                    ok = _play_one(one, bpkg, wait=25)
                 if ok and not last_play["played"] and one in _h264_done(): cam_log(f"{one}: not seen playing, already an H.264 copy: not converted again")
                 elif ok and not last_play["played"]:   # checked: it didn't play. Once more as a plain H.264 copy
                     fixed = _h264(one)
@@ -4263,6 +4284,7 @@ def devices(msg):
                     busy = clip_busy.locked()
                     threading.Thread(target=clip_round, kwargs={"replay": lc["name"]}, daemon=True).start()
                     res = f"حدث {lc['t']} في الدور: هيشتغل بعد اللي شغال دلوقتي" if busy else f"بشغّل حدث {lc['t']} على التلفزيون"
+            elif what == "clip_skip": res = clip_skip(os.path.basename(str(req.get("name") or "")))
             elif what == "dismiss": res = problem_dismiss(str(req.get("key") or ""))
             elif what == "fix":   # a tap on a problem in «المشاكل»: try every way to fix it (a call with the result)
                 k = str(req.get("key") or "")

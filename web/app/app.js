@@ -248,9 +248,20 @@
   const Sheets = (() => {
     const stack = []; let skipPop = 0;
     const isSheet = (n) => n.nodeType === 1 && n.parentNode === document.body && n.querySelector(":scope > .sheet-bg");
+    // smooth in and out (he asked, Dec 12: «حركات ناعمه تحسسك ان ال app smooth»): every page slides in from the side,
+    // and leaves the same way instead of vanishing; one place for all of them (a removal waits for its animation)
+    const calm = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const rm = Element.prototype.remove;
+    Element.prototype.remove = function () {
+      if (this._closing || !isSheet(this) || calm() || this.classList.contains("carrier")) { rm.call(this); return; }
+      this._closing = true; this.classList.remove("opening"); this.classList.add("closing");
+      setTimeout(() => rm.call(this), this._dragClose ? 200 : 230);
+    };
     new MutationObserver((ms) => {
       for (const m of ms) {
-        m.addedNodes.forEach((n) => { if (isSheet(n) && !stack.includes(n)) { n.classList.add("fs"); stack.push(n); history.pushState({ sheet: stack.length }, ""); } });
+        m.addedNodes.forEach((n) => { if (isSheet(n) && !stack.includes(n)) { n.classList.add("fs");
+          if (!calm()) { n.classList.add("opening"); setTimeout(() => n.classList.remove("opening"), 520); }   // only its first draw moves: a redraw inside it doesn't
+          stack.push(n); history.pushState({ sheet: stack.length }, ""); } });
         m.removedNodes.forEach((n) => {
           const i = stack.indexOf(n);
           if (n._carrier && n._carrier.isConnected) n._carrier.remove();   // the page it was opened through goes too: back lands where he tapped
@@ -272,6 +283,7 @@
         document.documentElement.appendChild(back);   // outside body, so it is not taken for a sheet
       }
       back.classList.toggle("show", stack.length > 0);
+      back.classList.toggle("leaving", stack.length > 0 && stack.every((n) => n._closing));
     }
     window.addEventListener("popstate", () => {
       if (skipPop) { skipPop--; return; }
@@ -295,8 +307,9 @@
     const end = () => {
       if (drag) {
         const { sh, dy } = drag; drag = null;
-        sh.style.transition = ""; sh.style.transform = "";
-        if (dy > 110 && sh.parentNode) sh.parentNode.remove();
+        if (dy > 110 && sh.parentNode) {   // it goes on down from where the finger left it
+          sh.parentNode._dragClose = true; sh.style.transition = "transform .2s cubic-bezier(.4,0,1,1)"; sh.style.transform = "translateY(100%)"; sh.parentNode.remove();
+        } else { sh.style.transition = "transform .3s cubic-bezier(.22,1,.36,1)"; sh.style.transform = ""; setTimeout(() => { sh.style.transition = ""; }, 320); }
       }
       touching = false; const w = waiting; waiting = []; w.forEach((f) => f());
     };
@@ -811,13 +824,13 @@
   // each line is counted on its own router port (its gateway), so it is what really went through that line
   function homeLines(h, uc) {
     const full = (uc && uc.lines) || [], hb = (h && h.lines) || [];
-    const ls = full.length ? full.map((x) => ({ n: x.name, on: x.on, left: x.left_gb, gb: x.gb || (x.anchor && x.anchor.left), gw: x.gw || ((hb.find((y) => y.n === x.name) || {}).gw), role: x.role }))
+    const ls = full.length ? full.map((x) => { const L = lineLeft(x); return { n: x.name, on: x.on, left: L.left, gb: L.base, guess: L.guess, gw: x.gw || ((hb.find((y) => y.n === x.name) || {}).gw), role: x.role }; })
       : hb.map((x) => ({ n: x.n, on: x.on, left: x.left, gb: x.gb, gw: x.gw }));
     if (!ls.length) return "";
     return `<button class="hlines" data-h="usage">${ls.map((x) => {
       const pc = x.left == null || !x.gb ? null : Math.max(0, Math.min(100, x.left / x.gb * 100)), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";
       return `<div class="hln"><div class="hlt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.n)}${x.gw ? ` <em dir="ltr">${esc(x.gw)}</em>` : ""}</span>
-        <b class="${cls}">${pc == null ? "اكتب الفاضل ‹" : pc <= 0 ? "خلص" : "باقي " + Math.round(pc) + "٪"}</b></div>
+        <b class="${cls}">${pc == null ? "اكتب الفاضل ‹" : pc <= 0 ? "خلص" : (x.guess ? "~" : "") + "باقي " + Math.round(pc) + "٪"}</b></div>
         <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div></div>`; }).join("")}</button>`;
   }
   // one-tap shortcuts on the home screen for what he does most (each goes straight to the NAS, the answer as a toast)
@@ -1332,13 +1345,19 @@
     return `<div class="catbar">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<i style="width:${(v / all * 100).toFixed(1)}%;background:${CAT[c][1]}"></i>`).join("")}</div>`;
   }
   const gbTxt = (x) => (Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + " جيجا";
+  // a line on the usage page: its name, a bar that shrinks as its plan goes, and the % left; no long text under it
+  // (he said Dec 12: «بدل العك ده حط خطين لكل باقي و رقم % للي باقي»). While the router hasn't counted the whole month and
+  // he hasn't typed what is left, the % is plan − what was counted («تقريبًا»); a tap on the bars lets him type it exactly.
+  function lineLeft(x) {
+    const base = x.gb || (x.anchor && x.anchor.left) || 0;
+    const left = x.left_gb != null ? x.left_gb : x.gb ? Math.max(0, x.gb - (x.used_gb || 0)) : null;
+    return { base, left, pc: left == null || !base ? null : Math.max(0, Math.min(100, left / base * 100)), guess: x.left_gb == null && left != null };
+  }
   function lineBar(x) {
-    const base = x.gb || (x.anchor && x.anchor.left), left = x.left_gb;
-    const pc = left == null || !base ? 0 : Math.min(100, Math.max(0, (1 - left / base) * 100)), cls = left != null && left <= 0 ? "bad" : pc >= 80 ? "warn" : "ok";
-    return `<div class="lnrow"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${!x.on ? " · واقف" : x.role === "active" ? " · شغال دلوقتي" : x.role === "standby" ? " · احتياطي" : ""}</span>
-      <b class="${left == null && x.gb ? "warn" : cls}">${left == null ? (x.gb ? "اكتب الفاضل فيه ‹" : "حدّد الباقة ‹") : left <= 0 ? "خلص" : "فاضل " + gbTxt(left)}</b></div>
-      ${left == null ? "" : `<div class="pbar"><i class="${cls}" style="width:${pc.toFixed(1)}%"></i></div>`}
-      <small>${x.gb ? "باقة " + gbTxt(x.gb) + " · " : ""}النهارده ${gbTxt(x.today_gb || 0)}${x.partial ? " · بيعدّ من " + esc((x.known_from || "").slice(5).split("-").reverse().join("/")) + "، اكتب الفاضل من تطبيق الشركة" : ""}</small>${x.gw ? `<small class="lgw" dir="ltr">${esc(x.gw)}</small>` : ""}</div>`;
+    const { pc, guess } = lineLeft(x), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";
+    return `<div class="lnrow"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${!x.on ? " · واقف" : x.role === "active" ? " · شغال دلوقتي" : ""}</span>
+      <b class="${pc == null ? "warn" : cls}">${pc == null ? "حدّد الباقة ‹" : pc <= 0 ? "خلص" : (guess ? "~" : "") + "باقي " + Math.round(pc) + "٪"}</b></div>
+      <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div>${x.gw ? `<small class="lgw" dir="ltr">${esc(x.gw)}</small>` : ""}</div>`;
   }
   function linesSheet(lines, save) {
     const m = document.createElement("div"); const num = (v) => { const t = String(v || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".").replace(/[^\d.]/g, ""); return t ? +t : NaN; };
@@ -1633,7 +1652,7 @@
         return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
       const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
       const asked = {};   // events he sent to the TV from here and the NAS hasn't put in its list yet
-      let open = null;
+      let open = null, justOpen = "";
       // play order (he asked, Dec 12): what plays now is 1, the waiting ones 2, 3… in the order he tapped; a finished one
       // loses its mark. From the NAS (`tvq`: now / queue / done), asked again every 5 s while anything plays or waits.
       const seq = () => { const q = d.tvq || {}, done = q.done || {}, a = [q.now, ...(q.queue || [])].filter(Boolean);
@@ -1664,19 +1683,39 @@
           const name = g.t ? day(g.t) : "آخر حدث";
           return `<button class="clday${on ? " on" : ""}" data-day="${esc(g.k)}"><b>${esc(name)}</b>${name !== dt && dt ? `<small>${esc(dt)}</small>` : ""}
             <span class="cln">${g.items.length} ${g.items.length === 1 ? "حدث" : g.items.length <= 10 ? "أحداث" : "حدث"}</span><span class="clch">${on ? "▴" : "▾"}</span></button>
-            ${on ? `<div class="card">${g.items.map(row).join("")}</div>` : ""}`;
+            ${on ? `<div class="card${justOpen === g.k ? " justopen" : ""}">${g.items.map(row).join("")}</div>` : ""}`;
         }).join("");
         const prev = m.querySelector(".clview"), top = prev ? prev.scrollTop : 0;   // a tap redraws: stay where he was
         m.innerHTML = `<div class="sheet-bg show" id="clbg"></div><div class="sheet show alwsheet clview"><div>
-          <h3>الكليبات <small>دوس على أي حدث يشتغل على التلفزيون</small></h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
+          <h3>الكليبات <small>دوس على أي حدث يشتغل على التلفزيون · دوسة طويلة تشيله من الدور أو توقفه</small></h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
           ${list.length ? rows : `<div class="empty">لسه مفيش كليبات</div>`}
           <button class="opt" id="clx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".clview").scrollTop = top;
         m.querySelector("#clbg").onclick = m.querySelector("#clx").onclick = () => m.remove();
-        m.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { const k = b.dataset.day; open.has(k) ? open.delete(k) : open.add(k); native.vibrate(10); render(); });
+        justOpen = "";
+        m.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { const k = b.dataset.day; open.has(k) ? open.delete(k) : (open.add(k), justOpen = k); native.vibrate(10); render(); });
+        // a long press (he asked, Dec 12): waiting = out of the line, on the TV now = it stops and the next one plays
+        let held = false;
+        m.querySelectorAll("[data-clip]").forEach((b) => {
+          let tm = 0;
+          const end = () => clearTimeout(tm);
+          b.addEventListener("pointerdown", () => { held = false; clearTimeout(tm); tm = setTimeout(() => {
+            held = true; const name = b.dataset.clip;
+            if (!seq().includes(name)) { native.vibrate(10); toast("الدوسة الطويلة بتشيل الحدث من الدور، أو بتوقفه لو شغال"); return; }
+            native.vibrate([20, 40, 20]); delete asked[name];
+            const q = d.tvq || (d.tvq = {});
+            if (q.queue) q.queue = q.queue.filter((x) => x !== name);
+            b.classList.add("skipping"); render();
+            nasDevices({ op: "act", what: "clip_skip", name }).then((r) => toast(r.result || "✓"))
+              .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)).finally(() => { if (m.isConnected) render(); watch(); });
+          }, 550); });
+          ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => b.addEventListener(ev, end));
+          b.addEventListener("contextmenu", (e) => e.preventDefault());
+        });
         m.querySelectorAll("[data-clip]").forEach((b) => b.onclick = () => {
+          if (held) { held = false; return; }
           const name = b.dataset.clip;
-          if (seq().includes(name)) { toast("الحدث ده في الدور خلاص"); return; }
+          if (seq().includes(name)) { toast(name === (d.tvq || {}).now ? "الحدث ده شغال على التلفزيون دلوقتي" : "الحدث ده في الدور خلاص"); return; }
           asked[name] = Date.now(); native.vibrate(15); render();
           // a second event while one plays waits its turn on the NAS and plays after it
           nasDevices({ op: "act", what: "clip_tv", name }).then((r) => { toast(r.result || "✓"); })
