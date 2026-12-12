@@ -38,7 +38,9 @@
     /** Opens the Gemini session without touching mic/speaker (can run while the phone is still ringing). */
     async connect() {
       const saved = localStorage.getItem("liveModel");
-      const order = saved && this.o.models.includes(saved) ? [saved, ...this.o.models.filter((m) => m !== saved)] : this.o.models;
+      const order = saved && this.o.models.includes(saved) ? [saved, ...this.o.models.filter((m) => m !== saved)] : [...this.o.models];
+      const bad = this.o.avoid;   // the model that was just silent goes last on the retry
+      if (bad && order.includes(bad)) { order.splice(order.indexOf(bad), 1); order.push(bad); }
       for (const m of order) {
         if (this.closed) return false;
         if (await this._connect(m)) { try { localStorage.setItem("liveModel", m); } catch (e) {} return true; }

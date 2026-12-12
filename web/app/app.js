@@ -3071,7 +3071,7 @@
           logGeminiError(why); noSound.push(why.reason); mark("silent: " + why.reason);
           closeSegment(); live = null; l.stop();
           greeted = false; turnText = "";   // the silent one may have «greeted» with an empty turn: the fresh one must still unmute
-          if (!fresh && await startLive(key, false)) { if (live && state !== "ended") watch(live, true); return; }
+          if (!fresh && await startLive(key, false, l.model)) { if (live && state !== "ended") watch(live, true); return; }
           if (state !== "ended") fallbackAsk(false);
         }, fresh ? 9000 : 10000);
         watch(live, false);
@@ -3129,14 +3129,14 @@
       if (/[؟?]\s*$/.test(last.textContent.trim())) return "(الخط رجع. قول «معاك» بس واستنى رده.)";
       return "(الخط رجع وإنت كنت بتتكلم. كمّل جملتك في كلمتين من غير تكرار.)";
     }
-    function makeLive(key, resume) {
+    function makeLive(key, resume, avoid) {
       let sys = isDial ? dialPrompt() : isReport ? reportPrompt(q) : systemPrompt(q);
       if (q && q.callback && !resume) sys += "\n\nملحوظة: إنت كنت اتصلت بيه وهو كان مشغول في مكالمة أو ميتنج، فسابهالك فايتة. دلوقتي هو اللي رجع كلمك. ابدأ بحاجة زي «أيوه، كنت بكلمك عشان…» وادخل في الموضوع على طول، من غير «ألو» ولا عتاب.";
       if (resume) sys += `\n\nملحوظة مهمة: الخط قطع ثانية ورجع. ده كل اللي اتقال لحد دلوقتي («هو» = صاحب التليفون، «إنت» = إنت):\n${transcriptSoFar()}\n`
         + (isDial ? `${sentCmds.length ? "الطلبات اللي اتبعتت خلاص (ماتبعتهاش تاني وماتقولش «بعته» عليها تاني): " + sentCmds.join(" / ") + "\n" : ""}لو هو قال طلب واضح ولسه مااتبعتش، نادِ send_command بيه على طول من غير ما تسأله، وقول «بعته» بس.\n` : "لو هو رد على السؤال خلاص، نادِ submit_answer برده على طول، من غير ما تسأله تاني.\n")
         + "قواعد بعد ما الخط رجع: جملة واحدة قصيرة بالكتير. ماتعيدش التحية، ماتعلّقش على قطع الخط ولا على الوقت ولا تهزر عليه، ماتكررش جملة إنت قلتها فوق، وماتسألوش عن حاجة هو قالها. لو آخر حاجة كانت سؤالك ليه، ماتقولش حاجة واستنى رده. لو آخر كلامه اتقطع ومش مفهوم بس، قول «آخر حاجة سمعتها كانت …» واسأله يكمّل.";
         return new GeminiLive({
-          key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
+          key, models: config.models, avoid, voice: localStorage.getItem("voice") || config.voice,
           system: sys, tools: isDial ? DIAL_TOOLS : TOOLS,
           kick: resume ? resumeKick() : undefined,
           onPrimed: () => { mark("hello ready"); ringNow(); },
@@ -3337,14 +3337,14 @@
     function prepareLive(key) {   // open Gemini and make the hello while the phone waits to ring, so it talks the moment you answer
       try { const l = makeLive(key, false); pre = { live: l, ready: l.connect().then((ok) => { if (ok && state === "ringing") l.prime(); else ringNow(); return ok; }) }; } catch (e) { pre = null; ringNow(); }
     }
-    async function startLive(key, resume) {
+    async function startLive(key, resume, avoid) {
       try {
         let ok;
         if (!resume && pre) {
           live = pre.live; const ready = pre.ready; pre = null;
           ok = (await ready) && (await live.begin());
         } else {
-          live = makeLive(key, resume);
+          live = makeLive(key, resume, avoid);
           ok = await live.start();
         }
         if (ok) return true;
