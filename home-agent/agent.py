@@ -1060,6 +1060,28 @@ def _play_one(name, bpkg, wait=12):
     cam_log(f"clip {name}: " + ("played" if last_play["played"] else "NOT played: " + last_play["why"]))
     return True
 
+def clip_prep_loop():
+    """Every clip made ready for the TV before he picks it (Dec 12): the cameras' own files and the old split screens
+    often stayed black on the TV while their baseline copy (`_h264`) always showed the picture, so each new clip is
+    copied that way once it is finished (a minute old), newest first, one at a time, gently (nice)."""
+    time.sleep(120)
+    while True:
+        try:
+            done = set(_h264_done())
+            fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-", "fix-"))
+                  and f not in done and f != TVQ["now"] and time.time() - os.path.getmtime(os.path.join(CLIPS, f)) > 60]
+            fs.sort(key=lambda f: os.path.getmtime(os.path.join(CLIPS, f)), reverse=True)
+            for one in fs[:3]:
+                if one == TVQ["now"]: continue
+                fixed = _h264(one, nice=True)
+                if not fixed: _h264_done(one); continue   # not again and again
+                if one == TVQ["now"]: os.remove(os.path.join(CLIPS, fixed)); continue
+                o = os.path.join(CLIPS, one); mt0 = os.path.getmtime(o)
+                os.replace(os.path.join(CLIPS, fixed), o); os.utime(o, (mt0, mt0)); _h264_done(one)
+                cam_log(f"{one}: made ready for the TV (baseline copy)")
+        except Exception as e: print("clip prep:", e, flush=True)
+        time.sleep(60)
+
 def _h264_done(add=None):
     """Clips already replaced by an H.264 copy (not converted twice)."""
     fp = "/data/clips_h264b.json"   # b: the baseline recipe (Dec 12); the older High-profile copies get made again
@@ -1071,13 +1093,13 @@ def _h264_done(add=None):
         except OSError: pass
     return done
 
-def _h264(name):
+def _h264(name, nice=False):
     """A copy the TV surely plays (H.264 + AAC, faststart), or None."""
     out = "fix-" + uuid.uuid4().hex[:10] + ".mp4"
     # Dec 12: the copies made with libx264's defaults (High profile, B-frames, timescale 15360) were the ones the TV
     # showed black or closed after 3 s, while the camera's own files (no B-frames, 90 kHz) mostly played: the copy is
     # made like the camera's now
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(CLIPS, name), "-c:v", "libx264", "-preset", "veryfast",
+    r = subprocess.run((["nice", "-n", "15"] if nice else []) + ["ffmpeg", "-v", "error", "-y", "-i", os.path.join(CLIPS, name), "-c:v", "libx264", "-preset", "veryfast",
                         "-profile:v", "baseline", "-level", "3.1", "-bf", "0", "-g", "30", "-pix_fmt", "yuv420p",
                         "-video_track_timescale", "90000", "-c:a", "aac", "-b:a", "96k", "-ar", "48000",
                         "-movflags", "+faststart", os.path.join(CLIPS, out)],
@@ -1201,7 +1223,7 @@ def build_mosaic(group):
     try:
         r = subprocess.run(args, capture_output=True, text=True, timeout=900)
         if r.returncode == 0:
-            cam_log(f"mosaic of {n} clips ({int(t1 - t0)} s): {out}")
+            cam_log(f"mosaic of {n} clips ({int(t1 - t0)} s): {out}"); _h264_done(out)   # made baseline already
             try:   # for the app's list of events: when, and which cameras saw it
                 with open(os.path.join(CLIPS, out[:-4] + ".json"), "w") as f:
                     json.dump({"start": t0, "end": t1, "cameras": sorted({g[3] for g in group if g[0]})}, f)
@@ -4640,6 +4662,7 @@ if __name__ == "__main__":
         open("/data/prob_seed_1211", "w").write(time.ctime())
         problem("tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور",
                 "قايمة المصنع ← Other Option ← Power On Mode لازم تبقى Bootup (دلوقتي Standby). الـ NAS هيغيّرها لوحده أول ما محدش يكون بيتفرج")
+    threading.Thread(target=clip_prep_loop, daemon=True).start()   # every clip copied the way the TV shows (baseline H.264)
     threading.Thread(target=watch_tv_alive, daemon=True).start()   # every 5 min: TV on the network, drops logged, fixed
     threading.Thread(target=watch_tv_net, daemon=True).start()   # the TV stays wakeable (keepnet) + one-time wake fix   # power cut → a call with from/to and an all-clear
     threading.Thread(target=followups, daemon=True).start()

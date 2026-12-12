@@ -93,7 +93,9 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   a copy replaces the clip only when it showed a picture, a clip still black after the steps tries such a copy, a copy
   that still won't play opens `tv-clip-noplay` for the NAS's Claude (adb logcat). Checked 23:46: a camera
   original black (16) → its baseline copy showed the picture (140) and replaced it; split screens (`mix-`) are made
-  baseline too now (level 4.0, they were High and black).
+  baseline too now (level 4.0, they were High and black). Every baseline copy showed the picture (8:26: 113),
+  so `clip_prep_loop` copies every clip that way a minute after it is made (newest first, 3 a minute, `nice`),
+  the old week too; he no longer waits through black + fixes. He liked the Wed 12/9 5:09 split screen.
 - Dec 12 evening (he asked): under the home tiles a bar per internet line (`homeLines`: the % of its plan left, its
   gateway; from the usage cache's `lines`, else the heartbeat's `lines`, which now carry `gw`); the menu has a bubble
   that slides between tabs (`.navpill`), a tab fades in (`.home.enter`, see «Moves»), the words hide while scrolling
