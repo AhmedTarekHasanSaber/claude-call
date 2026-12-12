@@ -2229,7 +2229,8 @@ def _netq_info():
     except (OSError, ValueError): return {}
     pg = [p[1] for p in d.get("ping") or []]
     return {"cuts": [{"from": a, "to": b} for a, b in (d.get("cuts") or [])[::-1] if time.time() - b < 93 * 86400][:300],
-            "ping": pg[-1] if pg else None, "ping_med": sorted(pg)[len(pg) // 2] if pg else None, "down": d.get("down"), "at": d.get("at")}
+            "ping": pg[-1] if pg else None, "ping_med": sorted(pg)[len(pg) // 2] if pg else None, "down": d.get("down"), "at": d.get("at"),
+            "pings": (d.get("ping") or [])[-20:]}
 
 NETDEV = "/data/net_devices.json"   # every device ever seen on the home network: {"init": t, "devs": {mac: {ip, host, first, last}}}
 def _netdev_load():
@@ -3134,7 +3135,7 @@ def heartbeat_loop():
                                 "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"), "quota_gb": u.get("quota_gb") or 0,
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
                                 "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary(),
-                                "net_on": sum(1 for x in _net_view() if x["on"]), "netq": {k: v for k, v in _netq_info().items() if k != "cuts"},
+                                "net_on": sum(1 for x in _net_view() if x["on"]), "netq": {k: v for k, v in _netq_info().items() if k not in ("cuts", "pings")},
                                 "last_netcut": (_netq_info().get("cuts") or [None])[0]})
         except Exception as e: print("heartbeat:", e, flush=True)
         time.sleep(300)
@@ -3159,7 +3160,8 @@ def check_rollback():
             house_event("update", "النسخة الجديدة وقعت أول ما اشتغلت، فالـ NAS رجع لآخر نسخة كانت شغالة")
         last = open("/data/last_running").read().strip() if os.path.exists("/data/last_running") else ""
         if RUNNING and last != RUNNING:
-            if last: house_event("update", "الـ NAS اتحدّث لنسخة جديدة")
+            recent = any(e.get("k") == "update" and time.time() - e.get("t", 0) < 3600 for e in _house_events(1)[:30])
+            if last and not recent: house_event("update", "الـ NAS اتحدّث لنسخة جديدة")   # several in an hour = one line in the logbook
             open("/data/last_running", "w").write(RUNNING)
     except OSError: pass
 

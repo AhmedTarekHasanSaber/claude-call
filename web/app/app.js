@@ -696,6 +696,7 @@
     if (devs.length) out.push("أكتر الأجهزة النهارده: " + devs.map((e) => e.name + " " + mbTxt(e.today[0]) + (e.today[1].length ? " (" + e.today[1].slice(0, 2).map((x) => x[0] + " " + mbTxt(x[1])).join("، ") + ")" : "") + (e.paused != null ? " [النت مقطوع عنه]" : "")).join("؛ ") + ".");
     else if ((h.top_today || []).length) out.push("أكتر الأجهزة النهارده: " + h.top_today.map(([n, mb]) => n + " " + mbTxt(mb)).join("، ") + ".");
     out.push((h.problems || []).length ? "مشاكل مفتوحة: " + h.problems.map((p) => p[1]).join("؛ ") + "." : "مفيش مشاكل مفتوحة في البيت.");
+    if (h.net_on != null) out.push(h.net_on + " أجهزة متوصّلة بالشبكة دلوقتي.");
     if (h.netq && h.netq.down) out.push("خط النت قاطع دلوقتي من " + agoTxt(Date.now() / 1000 - h.netq.down).replace("من ", "") + ".");
     else if (h.last_netcut) out.push("آخر قطع في خط النت " + agoTxt(Date.now() / 1000 - h.last_netcut.to) + " (" + Math.max(1, Math.round((h.last_netcut.to - h.last_netcut.from) / 60)) + " دقيقة)" + (h.netq && h.netq.ping != null ? "، والـ ping دلوقتي " + h.netq.ping + " ms" : "") + ".");
     if (h.last_cut && h.last_cut.to) out.push("آخر قطع كهربا " + agoTxt(Date.now() / 1000 - h.last_cut.to) + " (" + Math.max(1, Math.round((h.last_cut.to - h.last_cut.from) / 60)) + " دقيقة).");
