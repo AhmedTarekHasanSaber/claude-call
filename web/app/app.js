@@ -8,7 +8,7 @@
   const N = window.Native || (function mock() {
     const st = { server: "https://ntfy.sh", channel: "cc-preview1234567890ab", enabled: true, status: "متصل ومستني أسئلة ✅",
       hasGeminiKey: false, versionCode: 5, uiVersion: 1, batteryOk: false, fullScreenOk: true, queue: 0 };
-    let key = "";
+    let key = localStorage.getItem("mockKey") || "";   // browser preview only (no Android)
     return {
       getState: () => JSON.stringify(Object.assign(st, { hasGeminiKey: !!key })),
       saveSettings: (s, c) => { st.server = s; st.channel = c; }, getGeminiKey: () => key, setGeminiKey: (k) => { key = k; },
@@ -2462,6 +2462,26 @@
                 (b.result || "المكتب مارجّعش رد") + "\n(قوله النتيجة دي في جملة قصيرة بالمصري: وقف على كام سنتي، أو ليه ماتحركش. وبعدين اسأله «كده تمام؟» واسكت. ماتقفلش المكالمة ولا تودّع غير لما يقول تمام أو خلاص أو باي أو طير إنت أو حاجة بالمعنى ده.)")
                 .catch((e) => "المكتب مارَدّش (" + e.message + "). قوله كده في جملة واسأله تحب أجرّب تاني؟");
             }
+            if (fc.name === "device_internet") {   // pause / give back a device's internet straight from the call (the router does it)
+              toolThisTurn = true;
+              const a = fc.args || {}, norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, "");
+              const seen = {}, list = [];
+              const add = (mac, name, host, extra) => { if (!mac || seen[mac]) return; seen[mac] = 1; list.push({ mac, name: name || host || mac, host: host || "", ...extra }); };
+              try { (JSON.parse(localStorage.getItem("netDevs") || "[]") || []).forEach((x) => add(x.mac, x.name, x.host, { paused: x.paused, sched: x.sched })); } catch (e) {}
+              ((UsageCache.get() || {}).devices || []).forEach((x) => add(x.mac, x.name, "", { paused: x.paused }));
+              const want = norm(a.device);
+              let hit = list.filter((d) => want && (norm(d.name) === want || norm(d.host) === want));
+              if (hit.length !== 1) hit = list.filter((d) => want && norm(d.name).length > 2 && (norm(d.name).includes(want) || want.includes(norm(d.name))));
+              if (hit.length !== 1) return (list.length ? "مش عارف أنهي جهاز. الأجهزة اللي أعرفها: " + list.slice(0, 25).map((d) => d.name).join("، ") + ". نادي تاني بالاسم زي ما هو مكتوب هنا بالظبط، ولو مش متأكد أنهي فيهم اسأله."
+                : "لسه معنديش قايمة الأجهزة على الموبايل. استخدم send_command.");
+              const d = hit[0];
+              if (a.action === "status") return d.name + ": " + (d.paused != null ? "النت مقطوع عنه" + (d.paused ? " لحد " + new Date(d.paused * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : " لحد ما يرجّعه") : "النت شغال عنده") + (d.sched ? "، وبيتقطع كل يوم من " + d.sched[0] + " لـ " + d.sched[1] : "") + ".";
+              let min = Math.max(0, Math.round(Number(a.minutes) || 0));
+              if (a.until && /^\d{1,2}:\d{2}$/.test(a.until)) { const [hh, mm] = a.until.split(":").map(Number), t = new Date(); t.setHours(hh, mm, 0, 0); if (t <= new Date()) t.setDate(t.getDate() + 1); min = Math.max(1, Math.ceil((t - new Date()) / 60000)); }
+              const cmd = a.action === "resume" ? { op: "act", what: "resume", mac: d.mac, name: d.name } : { op: "act", what: "pause", mac: d.mac, minutes: min, name: d.name };
+              sentCmds.push((a.action === "resume" ? "رجّع النت لـ" : "اقطع النت عن ") + d.name);
+              return nasDevices(cmd).then((b) => (b.result || "✓") + "\n(قوله النتيجة في جملة قصيرة بالمصري.)").catch((e) => "الـ NAS مارَدّش (" + e.message + "). قوله كده.");
+            }
             if (fc.name === "house_status") {   // from the heartbeat and the usage kept on the phone: an answer in a second
               toolThisTurn = true;
               const quick = (pr, alt) => Promise.race([pr.catch(() => alt()), new Promise((ok) => setTimeout(() => ok(alt()), 3000))]);   // the NAS down must not leave the call silent
@@ -2672,6 +2692,12 @@
         cm: { type: "NUMBER", description: "الارتفاع بالسنتي من ٦٨ لـ ١٣٣، مع height بس. لو قال «علّيه ٥ سم» أو «نزّله شوية» اعمل status الأول واحسب الرقم من ارتفاعه دلوقتي" } }, required: ["action"] } },
     { name: "house_status", description: "حالة البيت دلوقتي على طول من غير ما تبعت طلب: النت النهارده والشهر ده ومين بيسحب وفي إيه، المشاكل المفتوحة، آخر قطع كهربا، آخر حاجة حصلت، والـ NAS شغال ولا لأ. استخدمها لأسئلة زي «مين بيسحب نت؟» «استهلكنا كام؟» «النور قطع امتى؟» «فيه مشاكل؟» بدل send_command.",
       parameters: { type: "OBJECT", properties: {} } },
+    { name: "device_internet", description: "اقطع النت عن جهاز في البيت أو رجّعهوله، أو اعرف هو مقطوع ولا لأ (الراوتر بيعملها على طول). لطلبات زي «اقطع النت عن موبايل ليان ساعة» «رجّع النت للتلفزيون» استخدم دي بدل send_command. لو مش عارف اسم الجهاز بالظبط ابعت اللي قاله وهترجعلك قايمة الأسماء.",
+      parameters: { type: "OBJECT", properties: {
+        device: { type: "STRING", description: "اسم الجهاز زي ما هو في القايمة (غالبا إنجليزي زي Layan-Phone أو DESKTOP-…)، أو زي ما قاله لو لسه معاكش القايمة" },
+        action: { type: "STRING", enum: ["pause", "resume", "status"], description: "pause = اقطع النت، resume = رجّعه، status = هو مقطوع ولا لأ" },
+        minutes: { type: "NUMBER", description: "مع pause: كام دقيقة (ساعة = 60). صفر أو من غيرها = لحد ما يرجّعه هو" },
+        until: { type: "STRING", description: "مع pause بدل minutes: لحد الساعة كام بصيغة HH:MM ٢٤ ساعة، زي «لحد الصبح» = 07:00" } }, required: ["device", "action"] } },
     { name: "reply_house", description: "رده على سؤال البيت (الـ NAS) اللي قلتهوله في المكالمة دي. استخدمها بدل send_command لما يكون بيرد على سؤال البيت.",
       parameters: { type: "OBJECT", properties: { answer: { type: "STRING", description: "رده بكلامه هو بالظبط، بالمصري" } }, required: ["answer"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }
