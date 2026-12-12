@@ -1616,6 +1616,19 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
         ("log", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -i -E 'wan|dualwan|failover|wanduck|dsl|usb.*modem' | grep -v -E 'dnsmasq.*query' | tail -60"),
         ("wan", "sh /jffs/scripts/cc-wan.sh show 2>&1 | head -20"),
     ]),
+    ("r20-wifi", [   # read-only: Dec 12 from ~10:08 the Wi-Fi devices (cameras, Yasmina, Mac, printer, TV) couldn't log in
+        # and the router's crond had stopped at ~06:00 (no minute tick: line counts at 0, name counts stuck)
+        ("ps", "ps w | grep -E 'crond|dnsmasq|nas|eapd|hostapd|wlceventd|wpa' | grep -v grep; echo cru=$(cru l | wc -l); uptime"),
+        ("wl", "for i in $(nvram get wl_ifnames); do echo == $i up=$(wl -i $i isup) "
+               "assoc=$(wl -i $i assoclist 2>/dev/null | wc -l) autho=$(wl -i $i autho_sta_list 2>/dev/null | wc -l); done; "
+               "for k in wl0_akm wl1_akm wl0_crypto wl1_crypto wl0_auth_mode_x wl1_auth_mode_x wl0_radio wl1_radio; do echo $k=$(nvram get $k); done"),
+        ("log", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -i -E 'wlc|eapd|nas|hostapd|auth|crond|dnsmasq-dhcp.*(DHCPNAK|no address)|kernel.*(oom|killed)' "
+                "| grep -v -E 'dnsmasq.*query|ntfy' | tail -50"),
+        # what the «اوقفه» jobs blocked so far (Dec 12: Google Drive / Photos on the Mac), for the app's «الحاجات الممنوعة» list
+        ("blocks", "iptables -S FORWARD | grep -v -E '^-P|CCACCT' | head -40; ipset -n list; "
+                   "grep -v '^#' /jffs/configs/dnsmasq.conf.add 2>/dev/null | grep -v '^$' | head -60; "
+                   "for f in firewall-start nat-start services-start; do echo == $f; grep -v '^#' /jffs/scripts/$f 2>/dev/null | head -30; done; ls /jffs/scripts"),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])],
                 "r15-after-cut": [("nas", ["ssh", "nas", "uptime; df -h /volume1 | tail -1; docker ps -a --format '{{.Names}} {{.Status}}' | grep -v ' Up ' ; echo up: $(docker ps -q | wc -l)"])]}
@@ -1783,6 +1796,63 @@ def router_steps():
         try: json.dump(done, open("/data/router_steps.json", "w"))
         except Exception: pass
         time.sleep(30)
+
+# ---- the router's own services (Dec 12: its crond stopped at ~06:00, so every minute job stopped with it: line counts,
+# name counts, pause expiry, the NAS watchdog; from ~10:08 the Wi-Fi devices could not log in). Every 3 minutes the NAS
+# looks and puts back what is down by itself (he wants repair, not a report), then tells the logbook and -diag:
+#   crond gone -> service restart_crond; dnsmasq gone -> service restart_dnsmasq;
+#   a radio with devices associated but none authorized twice in a row, or its authenticator (nas/eapd) gone after it
+#   was seen running -> service restart_wireless (at most once per 30 min, 4 a day). Never the channel, never the VPN.
+RH = "/data/router_health.json"
+RH_CMD = ("for p in crond dnsmasq nas eapd; do echo p $p $(pidof $p | wc -w); done; "
+          "for i in $(nvram get wl_ifnames); do a=$(wl -i $i assoclist 2>/dev/null | wc -l); "
+          "if wl -i $i autho_sta_list >/tmp/ccrh.au 2>/dev/null; then h=$(wc -l < /tmp/ccrh.au); else h=x; fi; "
+          "echo w $i $(wl -i $i isup 2>/dev/null) $a $h; done")
+
+def _rh_parse(txt):
+    procs, radios = {}, {}
+    for ln in txt.splitlines():
+        f = ln.split()
+        if len(f) == 3 and f[0] == "p" and f[2].isdigit(): procs[f[1]] = int(f[2])
+        elif len(f) == 5 and f[0] == "w": radios[f[1]] = {"up": f[2] == "1", "assoc": int(f[3]) if f[3].isdigit() else 0, "autho": int(f[4]) if f[4].isdigit() else None}
+    return procs, radios
+
+def router_health_once(txt, st, now=None):
+    """What to restart from one look (RH_CMD's output) and the kept state; returns the router commands to run."""
+    now = now or time.time(); procs, radios = _rh_parse(txt)
+    if not procs: return []
+    seen = set(st.get("seen") or []); seen |= {p for p, n in procs.items() if n}; st["seen"] = sorted(seen)
+    todo = []
+    if procs.get("crond") == 0: todo.append(("service restart_crond", "مواعيد الراوتر (crond) كانت واقفة"))
+    if procs.get("dnsmasq") == 0: todo.append(("service restart_dnsmasq", "الـ DHCP/DNS (dnsmasq) كان واقف"))
+    bad = [i for i, r in radios.items() if r["up"] and r["assoc"] > 0 and r["autho"] == 0]
+    gone = [p for p in ("nas", "eapd") if p in seen and procs.get(p) == 0]
+    st["bad_prev"], prev = bad, st.get("bad_prev") or []
+    why = ("أجهزة الواي فاي متوصلة ومش عارفة تدخل (" + ", ".join(bad) + ")") if set(bad) & set(prev) else (
+          "خدمة دخول الواي فاي (" + ", ".join(gone) + ") كانت واقفة") if gone else ""
+    day = time.strftime("%Y-%m-%d", time.localtime(now))
+    if st.get("wday") != day: st["wday"], st["wn"] = day, 0
+    if why and now - st.get("wlast", 0) > 1800 and st.get("wn", 0) < 4:
+        st["wlast"], st["wn"], st["bad_prev"] = now, st.get("wn", 0) + 1, []
+        todo.append(("service restart_wireless", why))
+    return todo
+
+def router_health():
+    time.sleep(120)
+    while True:
+        try:
+            try: st = json.load(open(RH))
+            except (OSError, ValueError): st = {}
+            out = subprocess.run(["ssh", "router", RH_CMD], capture_output=True, text=True, timeout=60).stdout
+            for cmd, why in router_health_once(out, st):
+                r = subprocess.run(["ssh", "router", cmd + "; sleep 20; " + RH_CMD], capture_output=True, text=True, timeout=120).stdout
+                procs, radios = _rh_parse(r)
+                diag(f"router-health: {why} -> {cmd}; after: {procs} {radios}")
+                house_event("router", f"صلّحت في الراوتر: {why}")
+            json.dump(st, open(RH, "w"))
+        except Exception as e:
+            print("router health:", e, flush=True)
+        time.sleep(180)
 
 USAGE_AT = os.environ.get("USAGE_CALL_AT", "19:00")
 USAGE = "/data/usage.json"   # {"days": {"YYYY-MM-DD": {mac: [rx, tx]}}, "names": {mac: name}, "sent": ["YYYY-MM"]}
@@ -2067,7 +2137,10 @@ NAME_RULES = [(re.compile(p, re.I), n) for p, n in [
     (r"openai|chatgpt|oaiusercontent|oaistatic", "ChatGPT"),
     (r"claude\.ai|anthropic", "Claude"),
     (r"gemini\.google|generativelanguage|bard\.google", "Gemini"),
-    (r"drive\.google|docs\.google|googleusercontent|photos\.google|photos\.app", "Google Drive / Photos"),
+    (r"drive\.google|docs\.google|drive\.usercontent|photos\.google|photos\.app|photoslibrary", "Google Drive / Photos"),
+    (r"dl\.google\.com|edgedl\.me\.gvt1|update\.googleapis|tools\.google\.com", "تحديثات Chrome وبرامج جوجل"),
+    (r"storage\.googleapis|googleusercontent", "تحميلات من Google Cloud (برامج زي Claude)"),
+    (r"datadoghq|datadog", "Datadog (تقارير البرامج)"),
     (r"play\.googleapis|android\.clients|gvt1\.com|gvt2\.com|play-fe|googleplay|play\.google", "Google Play (تحديثات تطبيقات الموبايل)"),
     (r"icloud|apple\.com|mzstatic|aaplimg|cdn-apple|apple-dns", "Apple / iCloud"),
     (r"plex", "Plex"),
@@ -2104,9 +2177,10 @@ LABEL_CAT = {}
 for _cat, _labs in {
     "video": ["YouTube", "Netflix", "Shahid", "WATCH IT", "OSN+", "Prime Video", "Plex", "Twitch", "TikTok"],
     "social": ["Instagram", "WhatsApp", "Facebook / Messenger", "Telegram", "Snapchat", "X (Twitter)", "Discord"],
-    "work": ["Zoom (اجتماعات)", "Microsoft Teams", "ChatGPT", "Claude", "Gemini", "GitHub", "Tailscale"],
+    "work": ["Datadog (تقارير البرامج)", "Zoom (اجتماعات)", "Microsoft Teams", "ChatGPT", "Claude", "Gemini", "GitHub", "Tailscale"],
     "update": ["Windows Update (تحديثات ويندوز)", "Google Play (تحديثات تطبيقات الموبايل)", "Microsoft Store", "Steam (ألعاب)",
-               "PlayStation", "Xbox", "Epic Games", "Docker (تحديثات الـ NAS)"],
+               "PlayStation", "Xbox", "Epic Games", "Docker (تحديثات الـ NAS)",
+               "تحديثات Chrome وبرامج جوجل", "تحميلات من Google Cloud (برامج زي Claude)"],
     "backup": ["OneDrive (رفع ملفات)", "Google Drive / Photos", "Apple / iCloud", "Dropbox", "كاميرات EZVIZ", "Synology"],
     "music": ["Spotify", "Anghami"],
 }.items():
@@ -4078,5 +4152,6 @@ if __name__ == "__main__":
     threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()
     threading.Thread(target=webapp_mirror, daemon=True).start()
+    threading.Thread(target=router_health, daemon=True).start()
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()

@@ -96,6 +96,20 @@ class Waste(Base):
         os.remove(agent.WASTE_SENT); self.assertEqual(agent.check_waste(noon - 6 * 3600), [])   # 6 AM: no call
         self.assertEqual(agent._usage_view()["cats"]["YouTube"], "video")
 
+class RouterHealth(Base):
+    """The router's own services: crond / dnsmasq put back at once; Wi-Fi restarted when devices can't log in twice running."""
+    def test_health(self):
+        ok = "p crond 1\np dnsmasq 1\np nas 1\np eapd 1\nw eth1 1 5 5\nw eth2 1 3 3\n"
+        st = {}; self.assertEqual(agent.router_health_once(ok, st, 1001000), [])
+        self.assertEqual([c for c, _ in agent.router_health_once(ok.replace("crond 1", "crond 0"), st, 1001100)], ["service restart_crond"])
+        bad = ok.replace("w eth1 1 5 5", "w eth1 1 5 0")
+        self.assertEqual(agent.router_health_once(bad, st, 1001200), [])   # once could be a device mid-login
+        self.assertEqual([c for c, _ in agent.router_health_once(bad, st, 1001300)], ["service restart_wireless"])
+        self.assertEqual(agent.router_health_once(bad, st, 1001400), [])
+        self.assertEqual(agent.router_health_once(bad, st, 1001500), [])   # not again within 30 min
+        self.assertEqual(agent.router_health_once(ok.replace("w eth1 1 5 5", "w eth1 1 5 x"), {}, 1009000), [])   # can't tell: nothing
+        self.assertEqual([c for c, _ in agent.router_health_once(ok.replace("nas 1", "nas 0"), st, 1005000)], ["service restart_wireless"])
+
 class NetDevices(Base):
     def test_new_device_after_first_hour_and_static_arp(self):
         L = "1 AA:AA:AA:AA:AA:01 10.0.0.5 pc *\n"
