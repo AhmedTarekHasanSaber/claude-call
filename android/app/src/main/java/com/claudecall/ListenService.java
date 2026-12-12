@@ -364,6 +364,15 @@ public class ListenService extends Service {
         if (isHead) { cancelRing(this); if (!queue.isEmpty() && !callActive) ring(this); }
     }
 
+    static final long HELLO_WAIT_MS = 8000;
+    private static Runnable pendingRing;
+    /** The call screen has Claude's hello ready (or can't make one): ring now. */
+    static void helloReady() {
+        main.post(() -> { Runnable r = pendingRing; if (r != null) { main.removeCallbacks(r); r.run(); } });
+    }
+    /** Still waiting for the hello before ringing (the call screen is open but silent). */
+    static boolean ringPending() { return pendingRing != null; }
+
     /** Shows the incoming-call notification (full screen when locked) for the head of the queue. */
     public static void ring(Context c) {
         long now = System.currentTimeMillis();
@@ -401,10 +410,17 @@ public class ListenService extends Service {
         n.flags |= Notification.FLAG_INSISTENT;
         lastRing = n;
         startFlip(c);
-        if (popUp) {   // ring ourselves and open the whole call screen, no bar at the top
-            startTone(c);
-            try { c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n); } catch (Exception ignored) { }
+        if (popUp) {   // open the whole call screen, no bar at the top; ring only once Claude's hello is ready
+            // (he said Dec 12: the first words came ~20 s after he answered; make the greeting first, then ring)
+            final Notification fn = n; final Context app = c.getApplicationContext();
+            pendingRing = () -> {
+                pendingRing = null;
+                if (lastRing != fn) return;   // answered, cancelled or decided elsewhere meanwhile
+                startTone(app);
+                try { app.getSystemService(NotificationManager.class).notify(NOTIF_CALL, fn); } catch (Exception ignored) { }
+            };
             try { c.startActivity(full); } catch (Exception ignored) { }
+            main.postDelayed(pendingRing, HELLO_WAIT_MS);   // never wait longer than this for the hello
             return;
         }
         try { c.getSystemService(NotificationManager.class).notify(NOTIF_CALL, n); }
@@ -458,6 +474,7 @@ public class ListenService extends Service {
         stopFlip(c);
         stopTone();
         main.removeCallbacksAndMessages(null);
+        pendingRing = null;
         try { if (buzzer != null) buzzer.cancel(); buzzer = null; } catch (Exception ignored) { }
         try { android.os.Vibrator v = c.getApplicationContext().getSystemService(android.os.Vibrator.class); if (v != null) v.cancel(); } catch (Exception ignored) { }
         c.getSystemService(NotificationManager.class).cancel(NOTIF_CALL);

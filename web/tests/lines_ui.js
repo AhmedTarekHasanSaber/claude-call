@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
     const days14 = [...Array(14)].map((_, i) => new Date(Date.now() - (13 - i) * 864e5).toISOString().slice(0, 10)); const usage = { days14, house14: [3100,2800,4200,3900,2500,5100,6100,3300,2900,4400,3800,2700,2100,1830], from: "2026-11-15", names_from: "2026-12-12", updated: now - 120, wu_blocked: 7, quota_gb: 140, lines: [{ unit: '0', name: 'خط الـ 140 جيجا', on: true, if: 'eth0', gb: 140, day: 15, used_gb: 120.4, today_gb: 3.2, known_from: days14[13], left_gb: 19.6, partial: true }, { unit: '1', name: 'الخط 2', on: false, if: 'usb0', gb: 0, day: 15, used_gb: 0.4, today_gb: 0.1, known_from: days14[13], left_gb: null }], devices: [
       { mac: "a", name: "DESKTOP-PC1", today: [1450, [["Windows Update (تحديثات ويندوز)", 600, 1], ["Zoom (اجتماعات)", 420], ["YouTube", 300]]], yday: [2100, []], month: [8900, [["YouTube", 3000]]], d14: [900,800,2000,1500,700,2600,3100,1200,900,2000,1700,1100,900,1450] },
       { mac: "b", paused: now + 3600, name: "Kid-Phone", today: [380, [["TikTok", 250], ["Instagram", 90, 1]]], month: [3100, []] } ] };
-    const hb = { t: now - age, agent: "4c45375", problems: [["tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور"]], today_mb: 1830, month_mb: 12000, top_today: [["DESKTOP-PC1", 1450], ["Kid-Phone", 380]], last_cut: { from: now - 30000, to: now - 29700 } };
+    const hb = { t: now - age, agent: "4c45375", problems: [["tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور"]], today_mb: 1830, month_mb: 12000, top_today: [["DESKTOP-PC1", 1450], ["Kid-Phone", 380]], last_cut: { from: now - 30000, to: now - 29700 }, lines: [{ n: "خط الـ 140 جيجا", on: true, left: 19.6, gb: 140, today: 3.2, gw: "192.168.2.1" }, { n: "خط الـ 225 جيجا", on: false, left: 160, gb: 225, today: 0.1, gw: "192.168.1.1" }] };
     const state = { speaker: true, cats: [], tags: [], cams_tv: true, cams: [], agent: "4c45375", tv: "on", live: false, yasmina: {}, hosts: {}, power: { since: now - 9000, cuts: [{ from: now - 30000, to: now - 29700 }] }, usage, problems: [] };
     let lastId = null; const of = window.fetch.bind(window);
     window.fetch = async (u, o) => { if (o && o.method === 'POST') console.log('SENT ' + JSON.parse(o.body).command);
@@ -21,6 +21,16 @@ const { chromium } = require('playwright');
   }, age);
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
   
+  // home: one bar per line under «النت النهارده», with the % left
+  const hl = await p.$$eval('.hlines .hln', (a) => a.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+  if (hl.length !== 2 || !hl[0].includes('باقي 14٪') || !hl[1].includes('باقي 71٪') || !hl[0].includes('192.168.2.1')) errs.push('home lines: ' + JSON.stringify(hl));
+  await p.screenshot({ path: require('os').tmpdir() + '/cc-lines0.png' });
+  // the menu: the bubble slides to the tapped tab, the page comes in
+  await p.click('.nav [data-t=recents]'); await p.waitForTimeout(150);
+  await p.screenshot({ path: require('os').tmpdir() + '/cc-navmid.png' }); await p.waitForTimeout(700);
+  const pb = await p.evaluate(() => { const a = document.querySelector('.navpill').getBoundingClientRect(), o = document.querySelector('.nav button.on').getBoundingClientRect(); return Math.abs(a.left - o.left) + Math.abs(a.width - o.width); });
+  if (pb > 2) errs.push('nav bubble not on the tab: ' + pb);
+  await p.click('.nav [data-t=home]'); await p.waitForTimeout(1200);
   await p.evaluate(() => document.querySelector('#housecard [data-h=usage]').click()); await p.waitForTimeout(2500);
   await p.screenshot({ path: require('os').tmpdir() + '/cc-lines1.png' });
   if (!(await p.$('.planbar.lines .lnrow'))) errs.push('no line bars');

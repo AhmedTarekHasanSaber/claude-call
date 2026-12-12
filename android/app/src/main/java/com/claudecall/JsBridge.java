@@ -108,6 +108,8 @@ public class JsBridge {
     @JavascriptInterface public String getRules() { return CallRules.rules(a); }
     @JavascriptInterface public void setRules(String json) { CallRules.setRules(a, json); }
     @JavascriptInterface public void stopRinging() { ListenService.cancelRing(a); }
+    /** The hello is made (held until he answers): the phone may ring now. */
+    @JavascriptInterface public void helloReady() { ListenService.helloReady(); }
     @JavascriptInterface public void sendAnswer(String id, String answer, String decision, String via) {
         Net.sendAnswer(a, id, answer, decision, via);
     }

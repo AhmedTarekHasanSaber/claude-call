@@ -150,7 +150,12 @@
 
     _handle(m) {
       this.msgs = (this.msgs || 0) + 1; this.lastKeys = Object.keys(m.serverContent || m).join(",");
-      if (this.held) { this.held.push(m); return; }   // primed hello: keep it until he answers
+      if (this.held) {   // primed hello: keep it until he answers
+        this.held.push(m);
+        const sc0 = m.serverContent, pp = (sc0 && sc0.modelTurn && sc0.modelTurn.parts) || [];
+        if (!this.heldAudio && pp.some((p) => p.inlineData && p.inlineData.data)) { this.heldAudio = true; this.o.onPrimed && this.o.onPrimed(); }
+        return;
+      }
       if (m.goAway) this.o.onGoAway && this.o.onGoAway(m.goAway);
       const sc = m.serverContent;
       if (sc) {

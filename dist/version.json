@@ -1,5 +1,5 @@
 {
- "versionCode": 36,
+ "versionCode": 37,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "البرنامج بيكلّم الـ NAS من بره البيت عن طريق Tailscale، من غير ntfy"
+ "notes": "المكالمة مابترنّش غير لما Claude يكون جهّز أول كلامه، فبيتكلم أول ما ترد"
 }

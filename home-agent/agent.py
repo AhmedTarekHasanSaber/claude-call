@@ -3873,7 +3873,7 @@ def heartbeat_loop():
                                 "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary(),
                                 "net_on": sum(1 for x in _net_view() if x["on"]), "netq": {k: v for k, v in _netq_info().items() if k not in ("cuts", "pings")},
                                 "last_netcut": (_netq_info().get("cuts") or [None])[0],
-                                "lines": [{"n": x["name"], "on": x["on"], "left": x["left_gb"], "gb": x["gb"], "today": x["today_gb"]} for x in u.get("lines") or []]}
+                                "lines": [{"n": x["name"], "on": x["on"], "left": x["left_gb"], "gb": x["gb"] or ((x.get("anchor") or {}).get("left") or 0), "today": x["today_gb"], "gw": x.get("gw", "")} for x in u.get("lines") or []]}
             # the phone on the Wi-Fi reads every one (/cc/out/hb); ntfy gets one each 15 min or when the problems change,
             # so the heartbeat takes ≤ 96 of ntfy's 250 a day (Dec 12 it took 288 and the NAS went quiet at 14:11)
             key = json.dumps(hb["problems"])

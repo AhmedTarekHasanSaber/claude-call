@@ -29,6 +29,9 @@
   const native = window.Native ? new Proxy({}, { get: (_, k) => (...a) => window.Native[k](...a) }) : N;
 
   let config = { models: ["gemini-2.5-flash-native-audio-preview-12-2025"], voice: "Puck", ringSeconds: 45, maxCallSeconds: 240 };
+  // the look: "light" (the telecom-app look he asked for, Dec 12) or "dark"; kept on the phone
+  const Theme = { get() { return localStorage.getItem("theme") || "dark"; }, set(t) { localStorage.setItem("theme", t); this.apply(); }, apply() { document.documentElement.classList.toggle("light", this.get() === "light"); } };
+  Theme.apply();
   const cfgReady = fetch("config.json?t=" + Date.now()).then((r) => r.json()).then((c) => { config = Object.assign(config, c); }).catch(() => {});
 
   const nativeHandlers = {};
@@ -675,13 +678,32 @@
     if (tapped && tapped !== old) { keep.id = tapped.id; keep.top = tapped.getBoundingClientRect().top; }
     renderHome.tab = tab;
     app.innerHTML = `<div class="home">${body}</div>
-      <nav class="nav">
-        <button data-t="home" class="${tab === "home" ? "on" : ""}">${I.home}الرئيسية</button>
-        <button data-t="recents" class="${tab === "recents" ? "on" : ""}">${I.recents}السجل</button>
-        <button data-t="callers" class="${tab === "callers" ? "on" : ""}">${I.people}المتصلين</button>
-        <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}الإعدادات</button>
+      <nav class="nav"><i class="navpill"></i>
+        <button data-t="home" class="${tab === "home" ? "on" : ""}">${I.home}<span class="nl">الرئيسية</span></button>
+        <button data-t="recents" class="${tab === "recents" ? "on" : ""}">${I.recents}<span class="nl">السجل</span></button>
+        <button data-t="callers" class="${tab === "callers" ? "on" : ""}">${I.people}<span class="nl">المتصلين</span></button>
+        <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}<span class="nl">الإعدادات</span></button>
       </nav>`;
-    app.querySelectorAll(".nav button").forEach((b) => b.onclick = () => { tab = b.dataset.t; sessionStorage.setItem("tab", tab); renderHome(); });
+    app.querySelectorAll(".nav button").forEach((b) => b.onclick = () => { if (tab === b.dataset.t) return; renderHome.from = tab; tab = b.dataset.t; sessionStorage.setItem("tab", tab); renderHome(); });
+    // the menu's moves (he sent the Etisalat app's video for them, Dec 12): a bubble slides from the old tab to the new one,
+    // the new page comes in from the side it was tapped on, its cards rise one after another
+    { const nv = app.querySelector(".nav"), pill = nv && nv.querySelector(".navpill"), from = renderHome.from; renderHome.from = null;
+      const place = (b) => { if (!b) return; pill.style.width = b.offsetWidth + "px"; pill.style.height = b.offsetHeight + "px"; pill.style.transform = `translate(${b.offsetLeft}px,${b.offsetTop}px)`; };
+      const cur = nv && nv.querySelector(".nav button.on"), prev = from && nv.querySelector(`.nav button[data-t="${from}"]`);
+      if (pill && cur) {
+        if (prev && prev !== cur && !keep) {
+          pill.classList.add("still"); place(prev); void pill.offsetWidth; pill.classList.remove("still");
+          requestAnimationFrame(() => { place(cur); pill.classList.add("moving"); setTimeout(() => pill.classList.remove("moving"), 420); });
+          const order = ["home", "recents", "callers", "settings"], dir = order.indexOf(tab) > order.indexOf(from) ? "l" : "r";   // RTL: the next tab is to the left
+          const hm = app.querySelector(".home"); hm.classList.add("enter", "from-" + dir); setTimeout(() => hm.classList.remove("enter", "from-l", "from-r"), 700);
+          cur.classList.add("pop"); setTimeout(() => cur.classList.remove("pop"), 400);
+        } else { pill.classList.add("still"); place(cur); requestAnimationFrame(() => pill.classList.remove("still")); }
+        // the words hide while it scrolls: the bubble follows the button's new size
+        if (window.ResizeObserver) new ResizeObserver(() => { pill.classList.add("still"); place(nv.querySelector(".nav button.on")); requestAnimationFrame(() => pill.classList.remove("still")); }).observe(cur);
+      } }
+    // while the page scrolls the bar keeps only its icons; the words come back when it stops (he liked it in another app, Dec 12)
+    { const hm = app.querySelector(".home"), nv = app.querySelector(".nav"); let t0 = 0;
+      if (hm && nv) hm.addEventListener("scroll", () => { nv.classList.add("slim"); clearTimeout(t0); t0 = setTimeout(() => nv.classList.remove("slim"), 700); }, { passive: true }); }
     bindHome(s);
     const refresh = () => {
       const st = JSON.parse(native.getState());
@@ -775,11 +797,25 @@
         <button data-h="issues"><b class="${probs.length ? "warn" : "ok"}">${h ? (probs.length || "✓") : "—"}</b><small>${!h ? "المشاكل" : probs.length ? (probs.length === 1 ? "مشكلة" : "مشاكل") + " في البيت" : "مفيش مشاكل"}</small></button>
         <button data-h="power"><b>${cut}</b><small>آخر قطع كهربا</small></button>
       </div>
+      ${homeLines(h, uc)}
       ${h && on && (h.net_on != null || (h.netq && h.netq.at)) ? `<button class="hnet" data-h="net">${!(h.netq && h.netq.at) ? `<span>${P.line}خط النت: لسه مفيش قياس</span>` : h.netq.down ? `<span class="warn">${P.line}خط النت قاطع ${agoTxt(Date.now() / 1000 - h.netq.down)}</span>`
         : `<span>${P.line}خط النت شغال${h.netq && h.netq.ping != null ? " · " + h.netq.ping + " ms" : ""}</span>`}${h.net_on != null ? `<span>${P.wifi}${h.net_on} أجهزة متوصّلة</span>` : ""}</button>` : ""}
       ${h && (h.top_today || []).length ? `<div class="htop">${h.top_today.map(([n, mb]) => `<span>${esc(n)} <b>${mbTxt(mb)}</b></span>`).join("")}</div>` : ""}
       <!-- no logbook line here (he asked, Dec 12: it showed a block as news); the logbook is in «السجل» -->
     </div>`;
+  }
+  // under «النت النهارده»: a bar per internet line that shrinks as its plan goes, with the % left (he asked, Dec 12);
+  // each line is counted on its own router port (its gateway), so it is what really went through that line
+  function homeLines(h, uc) {
+    const full = (uc && uc.lines) || [], hb = (h && h.lines) || [];
+    const ls = full.length ? full.map((x) => ({ n: x.name, on: x.on, left: x.left_gb, gb: x.gb || (x.anchor && x.anchor.left), gw: x.gw || ((hb.find((y) => y.n === x.name) || {}).gw), role: x.role }))
+      : hb.map((x) => ({ n: x.n, on: x.on, left: x.left, gb: x.gb, gw: x.gw }));
+    if (!ls.length) return "";
+    return `<button class="hlines" data-h="usage">${ls.map((x) => {
+      const pc = x.left == null || !x.gb ? null : Math.max(0, Math.min(100, x.left / x.gb * 100)), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";
+      return `<div class="hln"><div class="hlt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.n)}${x.gw ? ` <em dir="ltr">${esc(x.gw)}</em>` : ""}</span>
+        <b class="${cls}">${pc == null ? "اكتب الفاضل ‹" : pc <= 0 ? "خلص" : "باقي " + Math.round(pc) + "٪"}</b></div>
+        <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div></div>`; }).join("")}</button>`;
   }
   // one-tap shortcuts on the home screen for what he does most (each goes straight to the NAS, the answer as a toast)
   const QUICK = [
@@ -3039,6 +3075,7 @@
           key, models: config.models, voice: localStorage.getItem("voice") || config.voice,
           system: sys, tools: isDial ? DIAL_TOOLS : TOOLS,
           kick: resume ? resumeKick() : undefined,
+          onPrimed: () => { mark("hello ready"); ringNow(); },
           startMuted: !resume || muted,   // the mic is ignored until Claude has finished saying hello (and stays off after a reconnect if he muted)
           onReady: () => { state = "live"; liveStart = Date.now();
             if (!resume) { const l = live; setTimeout(() => { if (!greeted && l === live && !muted) { greeted = true; l.setMuted(false); } }, 15000); }   // never stay deaf if the hello never comes
@@ -3229,8 +3266,12 @@
           }
         });
     }
-    function prepareLive(key) {   // open Gemini while it rings, so it talks the moment you answer
-      try { const l = makeLive(key, false); pre = { live: l, ready: l.connect().then((ok) => { if (ok && state === "ringing") l.prime(); return ok; }) }; } catch (e) { pre = null; }
+    // the phone rings only once the hello is made (he said Dec 12: «جمع الكلام الاول عالاقل ال greeting و بعد كده اتصل»);
+    // APK 37 holds the ring until helloReady (8 s at most), older ones ring at once
+    let rang = false;
+    function ringNow() { if (rang) return; rang = true; try { window.Native && window.Native.helloReady && window.Native.helloReady(); } catch (e) {} }
+    function prepareLive(key) {   // open Gemini and make the hello while the phone waits to ring, so it talks the moment you answer
+      try { const l = makeLive(key, false); pre = { live: l, ready: l.connect().then((ok) => { if (ok && state === "ringing") l.prime(); else ringNow(); return ok; }) }; } catch (e) { pre = null; ringNow(); }
     }
     async function startLive(key, resume) {
       try {
@@ -3296,7 +3337,8 @@
     };
     if (busy && !autoAnswer) busyControls(); else ringingControls();
     showWaiting();
-    if (!autoAnswer && !isDial && !busy) cfgReady.then(() => { const k = native.getGeminiKey(); if (k && state === "ringing") prepareLive(k); });
+    if (!autoAnswer && !isDial && !busy) cfgReady.then(() => { const k = native.getGeminiKey(); if (k && state === "ringing") prepareLive(k); else ringNow(); });
+    else ringNow();
     if (autoAnswer) accept();
     else if (busy) ringH = setTimeout(() => { if (state === "ringing") later(); }, Math.max(config.ringSeconds, 45) * 1000);   // not «missed»: it comes back
     else ringH = setTimeout(() => { if (state === "ringing") finish(false); }, config.ringSeconds * 1000);

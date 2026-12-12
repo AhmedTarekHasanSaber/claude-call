@@ -2,6 +2,21 @@
 
 The owner talks Egyptian Arabic. Reply in Egyptian colloquial, not فصحى.
 
+## Owner rules (he said them; never forget, never make him repeat them)
+He said Dec 12: «مهم جدا القواعد اللي اقولها نثبتها عشان مش كل شويه نكررها». Every new rule he states goes here at once.
+- Reply in Egyptian colloquial Arabic, the short notes while working too (never English, never فصحى).
+- Fix it yourself and check it worked (-diag / -log / state); he wants repair, not a report.
+- A call rings only once Claude's greeting is ready («جمع الكلام الاول عالاقل ال greeting و بعد كده اتصل»): the call
+  screen opens silent, Gemini makes the hello and holds it (`prime`), `Native.helloReady` starts the ring (APK 37,
+  `ListenService.pendingRing`, 8 s at most); the hello plays the moment he answers. Never ring first and talk later.
+- One app: no separate copy, no address to type; inside the house nothing goes out to the internet.
+- The VPN on the router is never dropped; don't change the Wi-Fi channel; leave the hasky camera alone; no paid APIs.
+- The router's own MAC rules and the ollama / TarekAIBrain load on the NAS are his: leave them.
+- Never type or ask for passwords or secrets in chat. The desk project: no safety/security changes.
+- Block an item (a site / app), never a whole device's MAC.
+- Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
+  stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
+
 ## Shipping a new APK to the owner's phone (always do it this way)
 Links to GitHub, ntfy or anywhere else do NOT download on the owner's phone.
 1. Build with a higher `-PversionCode` and update `dist/claude-call.apk` and `dist/version.json` (commit + push).
@@ -44,6 +59,10 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - Blocking an item, never a whole device (he said Dec 12 «قفلت ال mac بتاع الجهاز كله … عايز لما اعمل بلوك يبقي لبند معين … سواء علي جهاز او كل الاجهزه»): `block_name(mac, name, label, scope)` takes the item's names from `BLOCK_DOMAINS` (generic labels like «Google (حاجات تانية)» / Akamai are refused) and runs `cc-block.sh add <id> <mac|all> <names>` on the router: the device's (or every device's) DNS questions for those names and everything under them are dropped in mangle PREROUTING (chain CCBLOCK, string match on the DNS-encoded name), so nothing else of the device and neither the VPN nor dnsmasq change; `/jffs/ccblock.list`, put back by the minute tick (`ensure`); undo = `cc-block.sh del <id>`. The app's «اوقفه» asks «على الجهاز ده بس» / «على كل أجهزة البيت» (act `block` + `scope`). `blocks_fix_once` (once, `/data/blk_fix_1212b`) removed the first Claude-made Mac block (chain CCNODRIVE in FORWARD, too wide) and blocked Google Drive / Photos on the Mac again by name. Existing open connections of the device keep going until they reconnect.
 - «الحاجات الممنوعة» (he asked, Dec 12): devices op `blocks` = `blocks_view()`: names blocked per device (`/data/blocks.json`, made by `block_name`, from the usage page's «اوقفه» (act `block` {mac, name, label}) and waste calls), Windows Update house-wide (unless `/data/wu_off`), paused devices, nightly pauses; act `unblock` {id} (a Claude job; "wu" also stops the quarter WU check), resume, sched off. Opened from settings and the usage page (`blocksSheet`). The sheet shows each item once with «على <device>» / «على كل البيت» in its line and a coloured badge of what it took in the 30 days before its block (`used_mb` = `_used_before`, from usage_names; red ≥ 1 GB, amber ≥ 200 MB), so he remembers why (he asked, Dec 12); a house-wide block takes the same item's single-device blocks off (`_blocks_merge`, also at start). One line per item, the lock at the start of the line is the switch (he asked, Dec 12, instead of «رجّعه» and no second icon): closed orange = blocked, a tap swings the shackle open (green) and sends `unblock`; an unblocked item stays 30 days as an open lock (`state: off`, `off_at`), a tap closes it again (act `block` with its mac / scope); Windows Update closed again = a name block on the house and `/data/wu_off` removed. Pauses and nightly pauses keep «رجّعه». Google Drive / Photos blocked on the Mac by name (Dec 12).
 - Names: googleusercontent / storage.googleapis are «تحميلات من Google Cloud (برامج زي Claude)», dl.google «تحديثات Chrome وبرامج جوجل», Datadog its own; «Google Drive / Photos» only drive/docs/photos hosts (Dec 12: Claude downloads and Chrome updates were called Drive).
+- Dec 12 evening (he asked): under the home tiles a bar per internet line (`homeLines`: the % of its plan left, its
+  gateway; from the usage cache's `lines`, else the heartbeat's `lines`, which now carry `gw`); the menu has a bubble
+  that slides between tabs (`.navpill`), a new page comes in from the tapped side and its blocks rise one by one
+  (`.home.enter`), the words hide while scrolling (`.nav.slim`). Test: `lines_ui.js`.
 - Dec 12 later (he asked): the home dot sits beside the title «Claude Call» (no text), a tap = `Conn.check` (ping now, a toast with the mode); no «البيت شغال» line and no problem lines on home (the «مشاكل» tile groups them); «المشاكل»: a problem tried 3 times says it won't fix itself, with «حاول تاني» / «سيبها» (devices act `dismiss` → `problem_dismiss`, hidden 30 days, `/data/prob_dismissed.json`); `prob_clean_1212` closed «التنبيهات والمكالمات مش بتوصل» (ntfy's limit); usage page: «امبارح» became «الأسبوع ده» (from Sunday, `week` / `week_from`), a tap on a day's bar = that day (op usage `day` → period `day`), each line shows its gateway (`gw`); devices page: the «old copy» line is a tap to ask again (`devicesSheet.again`). UI tests open «الأجهزة» from settings (`#devs`).
 - Home (he asked, Dec 12: only what matters): no «استقبال المكالمات» / «الصوت الذكي» rows; the status under «Claude Call» says whether calls are received, a tap turns it back on. «على الشبكة» and the usage page («استهلاك النت», `.usz`, he asked Dec 12): each device's MB is a big badge at the row's end coloured by `usageLevel` against its usual (blue = usual / no history).
 - Settings: Gemini key and «هات مفتاح مجاني» are in «الاتصال ومساعد البيت»; the Gemini daily-limit row is gone; the home card has only «اتصل» / «رسالة» (no title); no «آخر مكالمة» card on home (he wants home kept to what matters; calls are in «السجل»).
