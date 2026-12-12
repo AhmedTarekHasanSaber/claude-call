@@ -92,6 +92,10 @@ case "$cmd" in
     if a shell pm list packages 2>/dev/null | grep -q "org.videolan.vlc"; then
       a shell am start -a android.intent.action.VIEW -d "$1" -t video/mp4 -p org.videolan.vlc >/dev/null && echo "playing in VLC: $1"
     else a shell am start -a android.intent.action.VIEW -d "$1" -t video/mp4 >/dev/null && echo "opened $1"; fi ;;
+  clipwith) connect || exit 1   # tv clipwith <package> <url>: play it in that player
+    a shell am start -a android.intent.action.VIEW -d "$2" -t video/mp4 -p "$1" >/dev/null && echo "playing in $1: $2" ;;
+  shot) connect || exit 1   # tv shot <file.png>: what is on the screen now
+    a shell screencap -p /sdcard/ccshot.png >/dev/null 2>&1 && a pull /sdcard/ccshot.png "$1" >/dev/null 2>&1 && echo "shot $1" ;;
   back-to) connect || exit 1   # tv back-to <package/activity|package> [play]: bring that app back, resume if asked
     pkg=${1%%/*}
     case "$pkg" in

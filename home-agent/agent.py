@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import hashlib, json, os, re, socket, subprocess, threading, time, urllib.parse, urllib.request, uuid
+import hashlib, json, os, re, shutil, socket, subprocess, threading, time, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -957,6 +957,32 @@ MAX_CLIPS = int(os.environ.get("FACE_MAX_CLIPS", "6"))   # per round: a crowd at
 
 last_play = {"name": "", "played": False, "why": ""}   # the last clip on the TV: did it really play (checked, not assumed)
 
+# Black screen while the player says it plays (he said Dec 12: «الفيديوهات مش بتشتغل عالتلفزيون بيطلع شاشه سودا»; the files
+# are fine: H.264 720p + AAC, and VLC's media session said PLAYING): a look at the TV's screen a few seconds in; black =
+# the same clip in the next player the TV has, and the one that shows a picture is kept for the next clips.
+TV_PLAYERS = ["org.videolan.vlc", "com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro", "com.brouken.player", "org.xbmc.kodi"]
+TV_PLAYER = "/data/tv_player.json"
+def _tv_player():
+    try: return json.load(open(TV_PLAYER)).get("pkg") or TV_PLAYERS[0]
+    except (OSError, ValueError): return TV_PLAYERS[0]
+
+def _tv_next_player(cur):
+    have = set(tv("apps").split()) | {"org.videolan.vlc"}
+    return next((p for p in TV_PLAYERS if p != cur and p in have), None)
+
+def _tv_luma():
+    """How bright the TV's screen is now (0..255, the average), or None. The picture is kept as tvshot.png with the
+    clips (on the LAN) so a look at it is one fetch away."""
+    if "shot" not in tv("shot", "/tmp/tvshot.png", t=30): return None
+    try: shutil.copy("/tmp/tvshot.png", os.path.join(CLIPS, "tvshot.png"))
+    except OSError: pass
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-i", "/tmp/tvshot.png", "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG",
+                            "-f", "null", "-"], capture_output=True, text=True, timeout=30)
+        m = re.findall(r"YAVG=([\d.]+)", r.stderr + r.stdout)
+        return float(m[-1]) if m else None
+    except (OSError, subprocess.SubprocessError, ValueError): return None
+
 def _play_one(name, bpkg):
     """Play one clip in VLC and wait for it to end. False = someone took the TV meanwhile.
     Sets last_play: whether the TV really played it (something in VLC's media session), and if not, why."""
@@ -965,14 +991,17 @@ def _play_one(name, bpkg):
     tv_ip = open("/data/tv_ip").read().strip()
     v, lufs = clip_volume(os.path.join(CLIPS, name))
     tv("vol", str(v)); cam_log(f"clip sound {lufs if lufs is None else round(lufs, 1)} LUFS -> TV volume {v}")
-    tv("clip", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{name}"); cam_log("face clip on TV: " + name)
-    player = ""
-    for _ in range(12):   # the player comes up
-        time.sleep(1)
-        now = tv("focus").split("/")[0]
-        if other(now): player = now; break
+    url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{name}"; pk = _tv_player()
+    tv("clipwith", pk, url); cam_log(f"face clip on TV: {name} ({pk})")
+    def up():
+        for _ in range(12):   # the player comes up
+            time.sleep(1)
+            now = tv("focus").split("/")[0]
+            if other(now): return now
+        return ""
+    player = up()
     if not player: last_play["why"] = "no player came up"; cam_log("face clip: no player came up"); return True
-    quiet = 0
+    quiet, looked, swapped = 0, False, False
     for i in range(60):   # up to ~3 minutes
         time.sleep(3)
         now = tv("focus").split("/")[0]
@@ -981,6 +1010,24 @@ def _play_one(name, bpkg):
             return not other(now)   # ended (VLC goes back by itself), or someone opened another app
         if tv("playing") == player: last_play["played"] = True; quiet = 0
         else: quiet += 1
+        if last_play["played"] and not looked:   # it says it plays: is there a picture?
+            looked = True; time.sleep(2); y = _tv_luma(); last_play["luma"] = y
+            cam_log(f"clip {name}: screen brightness {y if y is None else round(y)} in {player}")
+            if y is not None and y < 12:
+                last_play["black"] = True; diag(f"clip black screen: {name} in {player} (brightness {round(y)})")
+                alt = None if swapped else _tv_next_player(player)
+                if alt:
+                    swapped = True; tv("close", player); time.sleep(1); tv("clipwith", alt, url)
+                    cam_log(f"clip {name}: black in {player}, trying {alt}")
+                    np = up()
+                    if np:
+                        player, looked, quiet = np, False, 0; last_play["played"] = False
+                        time.sleep(4); continue
+                else: cam_log("clip: black screen and no other player on the TV" if not swapped else "clip: black in the other player too")
+            elif y is not None and swapped:   # the other player shows it: keep it for the next clips
+                try: json.dump({"pkg": player, "at": time.time(), "why": "black screen in the previous one"}, open(TV_PLAYER, "w"))
+                except OSError: pass
+                diag(f"clip: {player} shows a picture (brightness {round(y)}): kept as the TV's player"); cam_log(f"TV player is now {player}")
         if quiet >= (2 if last_play["played"] else 9): break   # a TV just woken takes ~20 s to start VLC playing (it was judged «not played» at 12 s and a 2nd copy went over it)
     if not last_play["played"]: last_play["why"] = last_play["why"] or "the player came up but nothing played"
     cam_log(f"clip {name}: " + ("played" if last_play["played"] else "NOT played: " + last_play["why"]))
@@ -1407,6 +1454,13 @@ def _live_watch(p):
 clip_busy = threading.Lock()   # one round on the TV at a time (two taps on «الكليبات» ran two players over each other, seen 2026-12-09)
 
 replay_q = []   # events he picked in the app while another was on the TV: they play after it, in order
+# what the TV plays now, what waits, what finished (he asked, Dec 12: a played event loses its mark in the app,
+# the picked ones show their play order)
+TVQ = {"now": "", "done": {}}
+def tvq_view():
+    now = time.time(); TVQ["done"] = {k: v for k, v in TVQ["done"].items() if now - v < 900}
+    with clip_lock: q = list(replay_q)
+    return {"now": TVQ["now"], "queue": q, "done": TVQ["done"]}
 
 def clip_round(replay=None):
     if replay:
@@ -1415,8 +1469,11 @@ def clip_round(replay=None):
                 if replay not in replay_q: replay_q.append(replay)
             cam_log(f"replay {replay}: waits its turn ({len(replay_q)})"); return
     else: clip_busy.acquire()
-    try: return _clip_round(replay)
+    try:
+        if replay: TVQ["now"] = replay
+        return _clip_round(replay)
     finally:
+        if replay: TVQ["done"][replay] = time.time(); TVQ["now"] = ""
         clip_busy.release()
         with clip_lock: nxt = replay_q.pop(0) if replay_q else None
         if nxt: threading.Thread(target=clip_round, kwargs={"replay": nxt}, daemon=True).start()
@@ -3992,7 +4049,7 @@ def devices_state():
         "tv": _tv_status_quick(),
         "hosts": _hosts_online(),
         "yasmina": yas_state(), "desk": _desk_quick(), "desk_err": _deskst.get("err", ""), "power": _power_info(),
-        "clips_url": _clips_url(), "last_clip": _last_clip(), "clips": _clips_list(),
+        "clips_url": _clips_url(), "last_clip": _last_clip(), "clips": _clips_list(), "tvq": tvq_view(),
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
@@ -4028,6 +4085,7 @@ def _last_clip():
 
 _clipsl = {"key": None, "v": []}
 
+_clipdur = {}
 def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the owner couldn't find his clips)
     """The events for «الكليبات» in the app, newest first: a split screen stands for the whole event (its own clips
     within it are not listed again); a clip alone is an event of one camera."""
@@ -4040,7 +4098,12 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
             try: m = json.load(open(fp[:-4] + ".json"))
             except (OSError, ValueError): m = {}
             cams = m.get("cameras") or ([m["camera"]] if m.get("camera") else [])
-            return {"name": f, "t": float(m.get("start") or mt), "end": float(m.get("end") or mt), "mt": mt, "cams": cams, "mix": f.startswith("mix-")}
+            st = float(m.get("start") or mt)
+            # its own length (ffprobe, kept): the file's time is not its end (a later copy over it made 72 s clips show as 46 min, Dec 12)
+            ck = (f, os.path.getsize(fp))
+            if ck not in _clipdur: _clipdur[ck] = float(_probe(fp).get("duration") or 0)
+            end = float(m.get("end") or 0) or (st + _clipdur[ck] if _clipdur[ck] else mt)
+            return {"name": f, "t": st, "end": end, "mt": mt, "cams": cams, "mix": f.startswith("mix-")}
         items = sorted((meta(f) for f in fs), key=lambda x: -x["mt"])
         mixes = [x for x in items if x["mix"]]
         out = []
@@ -4115,6 +4178,8 @@ def devices(msg):
             try: dk = json.loads(r.stdout.strip().splitlines()[-1]); _deskst.update(v=dk, t=time.time())
             except (ValueError, IndexError): dk = None
             ntfy.publish("st", {"id": rid, "kind": "devices", "desk": dk, **({} if dk else {"error": (r.stderr or "المكتب مارَدّش").strip()[-150:]})}); return
+        if op == "tvq":   # the clips page asks this while events he picked play: now / waiting / done
+            ntfy.publish("st", {"id": rid, "kind": "devices", "tvq": tvq_view()}); return
         if op == "events":   # «سجل البيت»
             ntfy.publish("st", {"id": rid, "kind": "devices", "events": _house_events(int(req.get("days") or 7))}); return
         if op == "blocks":   # «الحاجات الممنوعة»

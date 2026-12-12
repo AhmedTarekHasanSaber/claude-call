@@ -1,0 +1,37 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 });
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.addInitScript(() => {
+    const now = Date.now() / 1000;
+    const clips = ["a", "b", "c", "d"].map((k, i) => ({ name: `face_${k}.mp4`, t: now - 600 * (i + 1), dur: 84, cams: ["Cam3"], mix: false }));
+    const state = { speaker: true, cats: [], tags: [], cams_tv: true, cams: [{ name: "Cam3", label: "Outdoor", ok: true, net: true }], tv: "on", live: false, yasmina: {}, hosts: {}, clips, problems: [],
+      tvq: { now: "", queue: [], done: {} } };
+    // the NAS: the first picked plays, the next ones wait; «finish» moves the line on
+    window.__tv = state.tvq;
+    window.__finish = () => { const q = window.__tv; if (q.now) q.done[q.now] = Date.now() / 1000; q.now = q.queue.shift() || ""; };
+    let lastId = null, lastBody = null; const of = window.fetch.bind(window);
+    window.fetch = async (u, o) => { u = String(u);
+      if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; lastBody = JSON.parse(j.command || "{}");
+        if (lastBody.what === 'clip_tv') { const q = window.__tv; if (!q.now) q.now = lastBody.name; else q.queue.push(lastBody.name); } } catch (e) {} return new Response('{}'); }
+      if (u.includes('-st/json')) { const body = lastBody && lastBody.op === 'tvq' ? { id: lastId, kind: 'devices', tvq: JSON.parse(JSON.stringify(window.__tv)) }
+          : { id: lastId, kind: 'devices', state: Object.assign({}, state, { tvq: JSON.parse(JSON.stringify(window.__tv)) }), result: "✓" };
+        return new Response(JSON.stringify({ event: 'message', message: JSON.stringify(body) }) + '\n'); }
+      return of(u, o);
+    };
+  });
+  await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(1500);
+  await p.evaluate(() => { document.querySelector('.nav [data-t=settings]').click(); }); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('#devs').click()); await p.waitForTimeout(2500);
+  await p.evaluate(() => document.querySelector('[data-tile=cams]').click()); await p.waitForTimeout(600);
+  for (const k of ["c", "a", "d"]) { await p.evaluate((k) => document.querySelector(`[data-clip="face_${k}.mp4"]`).click(), k); await p.waitForTimeout(2500); }
+  await p.waitForTimeout(6000);
+  const nums = () => p.$$eval('.clrow', (a) => a.map((e) => e.dataset.clip.slice(5, 6) + ':' + ((e.querySelector('.clnum') || {}).textContent || '-')).join(' '));
+  let n = await nums(); if (n !== 'a:2 b:- c:1 d:3') errs.push('order: ' + n);
+  await p.screenshot({ path: require('os').tmpdir() + '/cc-clips.png' });
+  await p.evaluate(() => window.__finish()); await p.waitForTimeout(6500);
+  n = await nums(); if (n !== 'a:1 b:- c:- d:2') errs.push('after one finished: ' + n);
+  await p.evaluate(() => { window.__finish(); window.__finish(); }); await p.waitForTimeout(6500);
+  n = await nums(); if (n !== 'a:- b:- c:- d:-') errs.push('all done: ' + n);
+  console.log(errs.join('|') || 'no errors'); await b.close();
+})();

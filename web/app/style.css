@@ -690,3 +690,8 @@ html.light .housecard .hlines{background:var(--card2)}
 
 /* «الأجهزة» opened only as the way to a page from a home button: hidden under it, so closing that page shows home at once */
 .fs.carrier>.sheet,.fs.carrier>.sheet-bg{visibility:hidden}
+
+/* the picked clips' play order (he asked, Dec 12): a number in the disc, the one on the TV now glows */
+.clview .clnum{font-size:17px;font-weight:800;color:#fff;line-height:1}
+.clview .clrow.now .ic{box-shadow:0 0 0 3px rgba(255,181,71,.35),0 0 18px rgba(255,181,71,.55);animation:clnow 1.6s ease-in-out infinite}
+@keyframes clnow{50%{box-shadow:0 0 0 5px rgba(255,181,71,.15),0 0 26px rgba(255,181,71,.35)}}

@@ -264,3 +264,24 @@ class SolvedProblems(Base):
     def test_solved_by_itself(self):
         agent.problem("tv-net", "التلفزيون مش على الشبكة"); agent.problem_ok("tv-net")
         self.assertEqual(agent.solved_list()[0]["by"], "self")
+
+class ClipsOnTv(Base):
+    """«الكليبات» (he asked, Dec 12): the real length of each clip, and what plays / waits / finished on the TV."""
+    def test_length_is_the_files_own(self):
+        agent.CLIPS = self.d; agent._clipsl["key"] = None
+        fp = os.path.join(self.d, "face_122008_x.mp4"); open(fp, "wb").write(b"0" * 100)
+        json.dump({"start": time.time() - 9000, "camera": "Cam2"}, open(fp[:-4] + ".json", "w"))   # its file time is now: 2.5 h later
+        agent._probe = lambda f: {"duration": "72.06"}
+        c = agent._clips_list()[0]; self.assertEqual(c["dur"], 72)
+    def test_queue_now_and_done(self):
+        played = []
+        agent._clip_round = lambda replay=None: played.append(replay)
+        agent.replay_q[:] = []
+        agent.clip_busy.acquire()   # one is playing: the next two wait in order
+        agent.clip_round(replay="a.mp4"); agent.clip_round(replay="b.mp4")
+        self.assertEqual(agent.tvq_view()["queue"], ["a.mp4", "b.mp4"])
+        agent.clip_busy.release()
+        agent.clip_round(replay="c.mp4"); time.sleep(0.3)
+        v = agent.tvq_view()
+        self.assertEqual(played, ["c.mp4", "a.mp4", "b.mp4"]); self.assertEqual(v["now"], ""); self.assertEqual(v["queue"], [])
+        self.assertTrue({"a.mp4", "b.mp4", "c.mp4"} <= set(v["done"]))

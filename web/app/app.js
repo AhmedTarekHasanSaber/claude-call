@@ -1632,8 +1632,17 @@
       const day = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(Date.now() - 86400000);
         return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
       const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
-      const asked = {};   // events he sent to the TV from here: name -> what the NAS said (playing now / waiting its turn)
+      const asked = {};   // events he sent to the TV from here and the NAS hasn't put in its list yet
       let open = null;
+      // play order (he asked, Dec 12): what plays now is 1, the waiting ones 2, 3… in the order he tapped; a finished one
+      // loses its mark. From the NAS (`tvq`: now / queue / done), asked again every 5 s while anything plays or waits.
+      const seq = () => { const q = d.tvq || {}, done = q.done || {}, a = [q.now, ...(q.queue || [])].filter(Boolean);
+        Object.keys(asked).forEach((k) => { if (!a.includes(k) && !(done[k] && done[k] * 1000 > asked[k])) a.push(k); }); return a; };
+      let poll = 0;
+      const watch = () => { clearTimeout(poll); if (!m.isConnected || !seq().length) return;
+        poll = setTimeout(() => nasDevices({ op: "tvq" }).then((b) => { if (b && b.tvq) { d.tvq = b.tvq; const q = b.tvq, done = q.done || {};
+          Object.keys(asked).forEach((k) => { if (q.now === k || (q.queue || []).includes(k) || (done[k] && done[k] * 1000 > asked[k]) || Date.now() - asked[k] > 600000) delete asked[k]; }); }
+          if (m.isConnected) render(); }).catch(() => {}).finally(watch), 5000); };
       const m = document.createElement("div");
       const render = () => {
         // one section per day (its name, the date, how many events), tap to open or close it; the newest day opens first
@@ -1641,12 +1650,14 @@
         [...list].sort((x, y) => (y.t || 0) - (x.t || 0)).forEach((c) => { const k = c.t ? new Date(c.t * 1000).toDateString() : "?";
           let g = groups.find((x) => x.k === k); if (!g) groups.push(g = { k, t: c.t, items: [] }); g.items.push(c); });
         if (!open) open = new Set(groups.length ? [groups[0].k] : []);
+        const order = seq(), playing = (d.tvq || {}).now;
         const row = (c) => {
           const who = (c.cams || []).length ? c.cams.map(camName).map(esc).join(" · ") : c.mix ? "كل الكاميرات" : "";
-          return `<button class="row clrow${asked[c.name] ? " on" : ""}" data-clip="${esc(c.name)}">
-            <div class="ic pro" style="--c1:#ffb547;--c2:color-mix(in srgb,#ffb547 62%,#000)"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5v14l11-7z" fill="#fff"/></svg></div>
+          const n = order.indexOf(c.name) + 1, st = !n ? "" : c.name === playing ? "بيشتغل على التلفزيون دلوقتي" : asked[c.name] && !(d.tvq && (d.tvq.queue || []).includes(c.name)) ? "بيتبعت للتلفزيون…" : "في الدور";
+          return `<button class="row clrow${n ? " on" : ""}${c.name === playing ? " now" : ""}" data-clip="${esc(c.name)}">
+            <div class="ic pro" style="--c1:#ffb547;--c2:color-mix(in srgb,#ffb547 62%,#000)">${n ? `<b class="clnum">${n}</b>` : `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5v14l11-7z" fill="#fff"/></svg>`}</div>
             <div class="ri"><b>${c.t ? hm(c.t) : esc(c.label || "")}${c.mix ? ` <small class="cltag">شاشة مقسومة</small>` : ""}</b>
-            <small>${asked[c.name] ? esc(asked[c.name]) : (who || "كاميرا") + (c.dur ? ` · ${c.dur < 60 ? c.dur + " ثانية" : Math.floor(c.dur / 60) + ":" + String(c.dur % 60).padStart(2, "0") + " دقيقة"}` : "")}</small></div></button>`;
+            <small>${st ? st : (who || "كاميرا") + (c.dur ? ` · ${c.dur < 60 ? c.dur + " ثانية" : Math.floor(c.dur / 60) + ":" + String(c.dur % 60).padStart(2, "0") + " دقيقة"}` : "")}</small></div></button>`;
         };
         const rows = groups.map((g) => {
           const on = open.has(g.k), dt = g.t ? new Date(g.t * 1000).toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }) : "";
@@ -1665,16 +1676,17 @@
         m.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { const k = b.dataset.day; open.has(k) ? open.delete(k) : open.add(k); native.vibrate(10); render(); });
         m.querySelectorAll("[data-clip]").forEach((b) => b.onclick = () => {
           const name = b.dataset.clip;
-          if (asked[name]) { toast("الحدث ده اتبعت خلاص"); return; }
-          asked[name] = "بيتبعت للتلفزيون…"; native.vibrate(15); render();
+          if (seq().includes(name)) { toast("الحدث ده في الدور خلاص"); return; }
+          asked[name] = Date.now(); native.vibrate(15); render();
           // a second event while one plays waits its turn on the NAS and plays after it
-          nasDevices({ op: "act", what: "clip_tv", name }).then((r) => { asked[name] = /الدور/.test(r.result || "") ? "في الدور: بعد اللي شغال" : "بيشتغل على التلفزيون"; toast(r.result || "✓"); })
+          nasDevices({ op: "act", what: "clip_tv", name }).then((r) => { toast(r.result || "✓"); })
             .catch((e) => { delete asked[name]; toast("مقدرتش أوصل للـ NAS: " + e.message); })
-            .finally(() => { if (m.isConnected) render(); setTimeout(() => { delete asked[name]; if (m.isConnected) render(); }, 180000); });
+            .finally(() => { if (m.isConnected) render(); watch(); });
         });
       };
       render();
       document.body.appendChild(m);
+      watch();   // something already playing / waiting when the page opens
     }
     const deskSub = () => !d.desk ? "دوس للاختيارات" : d.desk.h == null ? "مش باعت حالته" : (d.desk.fault ? "عطل · " : d.desk.mode && d.desk.mode !== "idle" && d.desk.mode !== "fault" ? "بيتحرك · " : "") + (+d.desk.h).toFixed(1) + " سم";
     const tagsOn = () => d.speaker === false ? 0 : d.tags.filter((t) => !t.off.includes("*")).length;
