@@ -499,6 +499,18 @@
       if (n - this.t.ts < 3 * 60e3 || (n - this.t.ntfy < 5 * 60e3 && House.age(House.get()) < 35 * 60)) return "online";
       return "offline"; },
     label() { return { home: "Home Mode", online: "Online Mode", offline: "Offline Mode" }[this.mode()]; },
+    // a tap on the dot: ask the house now (the NAS on the Wi-Fi, else over Tailscale, else ntfy's heartbeat) and say the mode
+    async check() {
+      if (this.busy) return; this.busy = true; this.t = { lan: 0, ts: 0, ntfy: 0 }; Lan.awayAt = 0;
+      try {
+        if (Lan.can()) await Lan.req("/cc/ping", null, 6000).catch(() => {});
+        if (this.mode() === "offline") await House.refresh().catch(() => {});
+      } finally { this.busy = false; }
+      const st = JSON.parse(native.getState());
+      toast({ home: "Home Mode · على واي فاي البيت، بكلّم الـ NAS جوّه", online: "Online Mode · بره البيت، بكلّم الـ NAS عن طريق النت", offline: "Offline Mode · مش عارف أوصل للبيت دلوقتي" }[this.mode()]
+        + (st.enabled ? "" : " · الاستقبال مقفول"));
+      const h = $("#housecard"); if (h && renderHome.tab === "home") renderHome();
+    },
   };
   window.Conn = Conn;
   window.__lanCb = (id, code, text) => { const f = Lan._cb[id]; if (f) f(code, text); };
@@ -675,8 +687,10 @@
       const st = JSON.parse(native.getState());
       const ok = st.enabled && st.status.indexOf("✅") >= 0;
       const el = $("#st");
-      const md = Conn.mode();
-      if (el) el.innerHTML = `<span class="dot cm-${md}"></span><b class="cmode cm-${md}">${Conn.label()}</b> · ${esc(st.enabled ? st.status.replace(" ✅", "") : "الاستقبال مقفول · دوس عشان تشغّله")}`;
+      const md = Conn.mode(), cls = `dot cm-${md}${Conn.busy ? " checking" : ""}`;   // only the dot, under the title (he asked, Dec 12)
+      if (el && el.firstChild && el.firstChild.className !== cls) el.firstChild.className = cls;
+      else if (el && !el.firstChild) { el.innerHTML = `<button class="${cls}" aria-label="${Conn.label()}"></button>`; el.firstChild.onclick = () => Conn.check(); }
+      if (el && el.firstChild) el.firstChild.setAttribute("aria-label", Conn.label());
     };
     let n = 0;
     const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home") { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); }
@@ -754,8 +768,8 @@
     const cut = h && h.last_cut ? agoTxt(Date.now() / 1000 - h.last_cut.to) : "—";
     return `<div class="sec">البيت دلوقتي</div><div class="card pad housecard" id="housecard">
       ${h && !on ? `<button class="halert bad" data-h="devs">${P.warn}<span><b>الـ NAS مش بيرد · آخر إشارة ${agoTxt(age)}</b><small>${h.wd ? "بيتعمله ريستارت لوحده كل ما يسكت ١٠ دقايق (لحد ٣ مرات في الساعة)" : "لو طوّل: Container Manager على الـ NAS ← claude-home ← Restart"}</small></span></button>`
-        : `<button class="hstat" data-h="devs">${st}<span class="chev">‹</span></button>`}
-      ${on ? probs.slice(0, 3).map((p) => `<button class="halert" data-h="issues">${P.warn}<span><b>${esc(p[1])}</b><small>دوس تشوف اتعمل فيها إيه ومحتاجة منك إيه</small></span></button>`).join("") : ""}
+        : on ? "" : `<button class="hstat" data-h="devs">${st}<span class="chev">‹</span></button>`}
+      <!-- no «البيت شغال» line (the dot under the title says it) and the problems are one tile, not a line each (he asked, Dec 12) -->
       <div class="htiles">
         <button data-h="usage"><b class="${tlv.cls}">${h ? mbTxt(h.today_mb || 0) : "—"}</b><small>${tlv.txt ? tlv.txt : "النت النهارده"}</small></button>
         <button data-h="issues"><b class="${probs.length ? "warn" : "ok"}">${h ? (probs.length || "✓") : "—"}</b><small>${!h ? "المشاكل" : probs.length ? (probs.length === 1 ? "مشكلة" : "مشاكل") + " في البيت" : "مفيش مشاكل"}</small></button>
@@ -1285,7 +1299,7 @@
     return `<div class="lnrow"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${!x.on ? " · واقف" : x.role === "active" ? " · شغال دلوقتي" : x.role === "standby" ? " · احتياطي" : ""}</span>
       <b class="${left == null && x.gb ? "warn" : cls}">${left == null ? (x.gb ? "اكتب الفاضل فيه ‹" : "حدّد الباقة ‹") : left <= 0 ? "خلص" : "فاضل " + gbTxt(left)}</b></div>
       ${left == null ? "" : `<div class="pbar"><i class="${cls}" style="width:${pc.toFixed(1)}%"></i></div>`}
-      <small>${x.gb ? "باقة " + gbTxt(x.gb) + " · " : ""}النهارده ${gbTxt(x.today_gb || 0)}${x.partial ? " · بيعدّ من " + esc((x.known_from || "").slice(5).split("-").reverse().join("/")) + "، اكتب الفاضل من تطبيق الشركة" : ""}</small></div>`;
+      <small>${x.gb ? "باقة " + gbTxt(x.gb) + " · " : ""}النهارده ${gbTxt(x.today_gb || 0)}${x.partial ? " · بيعدّ من " + esc((x.known_from || "").slice(5).split("-").reverse().join("/")) + "، اكتب الفاضل من تطبيق الشركة" : ""}</small>${x.gw ? `<small class="lgw" dir="ltr">${esc(x.gw)}</small>` : ""}</div>`;
   }
   function linesSheet(lines, save) {
     const m = document.createElement("div"); const num = (v) => { const t = String(v || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".").replace(/[^\d.]/g, ""); return t ? +t : NaN; };
@@ -1390,7 +1404,7 @@
     const keep = (st) => { old = 0; if (st && st.usage) UsageCache.put(st.usage); try { localStorage.setItem("devState", JSON.stringify(st)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} };
     // the saved copy said nothing about its age: Cam1 and yesterday's clips looked current when the NAS didn't answer (Dec 11)
     const oldNote = () => { const t = old || +localStorage.getItem("devStateAt") || 0;
-      return t ? "دي آخر نسخة من " + new Date(t).toLocaleString("ar-EG", { weekday: "long", hour: "numeric", minute: "2-digit" }) + "، الـ NAS مش بيرد دلوقتي وبحاول تاني" : "دي نسخة قديمة، الـ NAS مش بيرد دلوقتي وبحاول تاني"; };
+      return (t ? "دي آخر نسخة من " + new Date(t).toLocaleString("ar-EG", { weekday: "long", hour: "numeric", minute: "2-digit" }) + "، الـ NAS مش بيرد دلوقتي" : "دي نسخة قديمة، الـ NAS مش بيرد دلوقتي") + " · دوس هنا تحدّث"; };
     const sw = (attrs, on) => `<button class="dsw ${on ? "on" : ""}" ${attrs}></button>`;
     const tvOn = () => /^\s*on\b/.test(d.tv || "");
     // ياسمينا: colored while she plays something (a tap stops it); with no word from her yet, the tag announcements
@@ -1436,13 +1450,18 @@
     const usageSub = () => { const u = UsageCache.get() || (d && d.usage); if (!u || !u.devices) return "بجيب الأرقام…"; const t = u.devices.reduce((a, e) => a + ((e.month || [0])[0] || 0), 0); return "الشهر ده " + sz(t) + " · مين بيسحب إيه"; };
     function usageView() {
       let u = UsageCache.get() || (d && d.usage) || null;   // null: the NAS hasn't sent numbers yet (it was updating): say so, never a page of zeros
-      const PER = [["today", "النهارده"], ["yday", "امبارح"], ["month", "الشهر ده"]];
-      let per = localStorage.getItem("usePer") || "today", open = null;
+      const PER = [["today", "النهارده"], ["week", "الأسبوع ده"], ["month", "الشهر ده"]];   // the week from Sunday (he asked, Dec 12; was «امبارح»)
+      let per = localStorage.getItem("usePer") || "today", open = null; if (per === "yday" || per === "day") per = "week";
+      // a tap on a day's bar (he asked, Dec 12): that day's numbers from the NAS, shown like a period (per "day")
+      let pick = null, dayMap = null;
+      const dayLab = () => pick ? new Date(pick + "T12:00").toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }) : "";
+      const PERX = () => per === "day" ? PER.concat([["day", dayLab()]]) : PER;
       const m = document.createElement("div");
       const render = () => {
         if (!u) { m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div><h3>استهلاك النت</h3>
           <div class="empty">بجيب الأرقام من الـ NAS…</div><button class="opt" id="usx" style="margin-top:10px">تمام</button></div></div>`;
           m.querySelector("#usbg").onclick = m.querySelector("#usx").onclick = () => { clearInterval(tick); m.remove(); }; return; }
+        if (per === "day") (u.devices || []).forEach((e) => { e.day = (dayMap && dayMap[e.mac]) || undefined; });
         const list = (u.devices || []).filter((e) => e[per] && e[per][0] >= 1).sort((a, b) => b[per][0] - a[per][0]);
         const all = list.reduce((a, e) => a + e[per][0], 0);
         const prev = m.querySelector(".useview"), top = prev ? prev.scrollTop : 0;
@@ -1465,17 +1484,17 @@
           const max = Math.max(...vals), W = 360, H = 120, bw = W / vals.length;
           const bars = vals.map((v, i) => { const h = Math.max(2, Math.round(v / max * (H - 34))), x = i * bw + 3, y = H - 16 - h;
             const lab = new Date(days[i] + "T12:00").toLocaleDateString("ar-EG", { weekday: "narrow" });
-            return `<rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" class="${usageLevel(v, vals.slice(0, i)).cls} ${i === vals.length - 1 ? "today" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
+            return `<rect x="${i * bw}" y="0" width="${bw}" height="${H}" fill="transparent" data-day="${days[i]}"></rect><rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" pointer-events="none" class="${usageLevel(v, vals.slice(0, i)).cls} ${i === vals.length - 1 ? "today" : ""}${per === "day" && days[i] === pick ? " pick" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
               ${i === vals.indexOf(max) ? `<text x="${x + (bw - 6) / 2}" y="${y - 4}" class="mx">${sz(v)}</text>` : ""}<text x="${x + (bw - 6) / 2}" y="${H - 3}" class="dl">${lab}</text>`; }).join("");
           const avg = vals.slice(0, -1).reduce((a, v) => a + v, 0) / Math.max(1, vals.length - 1);
-          return `<div class="uschart"><div class="usct"><b>${dev ? esc(dev.name) : "البيت كله"}</b><small>آخر ١٤ يوم · المتوسط ${sz(avg)} في اليوم</small></div>
+          return `<div class="uschart"><div class="usct"><b>${dev ? esc(dev.name) : "البيت كله"}</b><small>آخر ١٤ يوم · المتوسط ${sz(avg)} في اليوم · دوس على يوم تشوف تفاصيله</small></div>
             <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg></div>`;
         };
         const mix = () => { const by = {}; let all = 0;
           list.forEach((e) => { const [tot, labs] = e[per]; let k = 0; labs.forEach((x) => { const c = catOf(u, x[0]); by[c] = (by[c] || 0) + x[1]; k += x[1]; });
             if (tot > k) by.other = (by.other || 0) + tot - k; all += Math.max(tot, k); });
           if (!all) return ""; const ent = Object.entries(by).filter((x) => x[1] >= 1).sort((a, b) => b[1] - a[1]);
-          return `<div class="usmix"><div class="usct"><b>راح في إيه</b><small>${PER.find((x) => x[0] === per)[1]}</small></div>
+          return `<div class="usmix"><div class="usct"><b>راح في إيه</b><small>${PERX().find((x) => x[0] === per)[1]}</small></div>
             <div class="catbar big">${ent.map(([c, v]) => `<i style="width:${(v / all * 100).toFixed(1)}%;background:${CAT[c][1]}"></i>`).join("")}</div>
             <div class="catleg">${ent.map(([c, v]) => `<span class="${c === "update" || c === "backup" ? "waste" : ""}"><i style="background:${CAT[c][1]}"></i>${CAT[c][0]} <b>${sz(v)}</b> <small>${Math.round(v / all * 100)}٪</small></span>`).join("")}</div></div>`; };
         const row = (e) => {
@@ -1484,7 +1503,7 @@
           const lv = per === "today" ? usageLevel(tot, d14.slice(0, -1)) : per === "yday" ? usageLevel(tot, d14.slice(0, -2)) : { cls: "", txt: "" };
           const dot = (x) => `<i class="cdot" style="background:${CAT[catOf(u, x[0])][1]}"></i>`;
           return `<button class="row usrow${on ? " on" : ""}" data-dev="${esc(e.mac)}"><div class="ri"><b>${e.paused != null ? P.pause : ""}${esc(e.name)}</b>
-            <small>${labs.length ? labs.slice(0, 2).map((x) => dot(x) + esc(x[0]) + " " + sz(x[1])).join(" · ") : "لسه مفيش تفاصيل"}</small>${catBar(u, labs, tot)}</div><span class="usz ${lv.cls || "norm"}"><b>${sz(tot)}</b><small>${lv.txt || PER.find((x) => x[0] === per)[1]}</small></span></button>
+            <small>${labs.length ? labs.slice(0, 2).map((x) => dot(x) + esc(x[0]) + " " + sz(x[1])).join(" · ") : "لسه مفيش تفاصيل"}</small>${catBar(u, labs, tot)}</div><span class="usz ${lv.cls || "norm"}"><b>${sz(tot)}</b><small>${lv.txt || PERX().find((x) => x[0] === per)[1]}</small></span></button>
             ${on ? `<div class="usdet"><div class="uspause">${e.paused != null
                 ? `<span>⏸ النت مقطوع عنه ${e.paused ? "لحد " + new Date(e.paused * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "لحد ما ترجّعه"}</span><button class="opt small" data-resume="${esc(e.mac)}">رجّع النت</button>`
                 : `<span>عايز توقفه شوية؟</span><button class="opt small risky" data-pause="${esc(e.mac)}">اقطع النت عنه</button>`}</div>${labs.map((x) => `<div class="usl"><div class="ri"><b>${dot(x)}${esc(x[0])}</b> <small>${sz(x[1])} · ${CAT[catOf(u, x[0])][0]}</small>
@@ -1493,10 +1512,10 @@
               ${rest >= 1 ? `<div class="usl"><div class="ri"><b>لسه مش متصنف</b><small>${sz(rest)} · الأسماء بتتجمع من ${u.names_from ? esc(u.names_from.slice(5).split("-").reverse().join("/")) : "النهارده"} بس</small></div></div>` : ""}</div>` : ""}`;
         };
         m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div>
-          <h3>استهلاك النت <small>${sz(all)} · ${PER.find((x) => x[0] === per)[1]}</small></h3>
+          <h3>استهلاك النت <small>${sz(all)} · ${PERX().find((x) => x[0] === per)[1]}</small></h3>
           <small class="rhint">آخر تحديث ${ago((u.updated || UsageCache.at() / 1000) || Date.now() / 1000).replace("من 0 دقيقة", "دلوقتي")} · بيتحدّث لوحده طول ما البرنامج مفتوح</small>
-          <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); const lv = k === "today" ? usageLevel(t, (u.house14 || []).slice(0, -1)) : k === "yday" ? usageLevel(t, (u.house14 || []).slice(0, -2)) : { cls: (u.quota_gb && proj(t) && parseFloat(proj(t)) * (/جيجا/.test(proj(t)) ? 1 : .001) > u.quota_gb) ? "bad" : "", txt: "" };
-            return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b class="${lv.cls}">${sz(t)}</b>${lv.txt ? `<small class="lvt ${lv.cls}">${lv.txt}</small>` : ""}<small>${l}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) + (proj(t) ? "<br>متوقع " + proj(t) : "") : ""}</small></button>`; }).join("")}</div>
+          <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); const lv = k === "today" ? usageLevel(t, (u.house14 || []).slice(0, -1)) : k !== "month" ? { cls: "", txt: "" } : { cls: (u.quota_gb && proj(t) && parseFloat(proj(t)) * (/جيجا/.test(proj(t)) ? 1 : .001) > u.quota_gb) ? "bad" : "", txt: "" };
+            return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b class="${lv.cls}">${sz(t)}</b>${lv.txt ? `<small class="lvt ${lv.cls}">${lv.txt}</small>` : ""}<small>${l}${k === "week" ? "<br>من الحد " + esc((u.week_from || "").slice(5).split("-").reverse().join("/")) : ""}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) + (proj(t) ? "<br>متوقع " + proj(t) : "") : ""}</small></button>`; }).join("")}</div>
           ${planBar()}
           ${mix()}
           ${chart()}
@@ -1508,6 +1527,19 @@
           <button class="opt" id="usx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".useview").scrollTop = top;
         m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = b.dataset.per; localStorage.setItem("usePer", per); native.vibrate(10); render(); });
+        m.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => {
+          const dd = b.getAttribute("data-day"); native.vibrate(10);
+          if (per === "day" && pick === dd) { per = localStorage.getItem("usePer") || "today"; pick = null; render(); return; }   // the same bar again = back
+          const today = (u.days14 || []).slice(-1)[0];
+          if (dd === today) { per = "today"; pick = null; render(); return; }
+          pick = dd; dayMap = null; per = "day"; render(); toast("بجيب أرقام " + dayLab() + "…");
+          nasDevices({ op: "usage", day: dd }).then((b2) => {
+            const v = b2 && b2.usage; if (!v || pick !== dd) return;
+            dayMap = {}; (v.devices || []).forEach((e) => { if (e.day) dayMap[e.mac] = e.day; });
+            (v.devices || []).forEach((e) => { if (e.day && !(u.devices || []).some((x) => x.mac === e.mac)) (u.devices = u.devices || []).push(e); });
+            if (m.isConnected) render();
+          }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
+        });
         const pl = m.querySelector("#plan"); if (pl) pl.onclick = () => { native.vibrate(10);
           const setQ = (gb) => { toast("بحفظ الباقة…"); nasDevices({ op: "set", quota: gb }).then(() => { u.quota_gb = gb; if (m.isConnected) render(); toast(gb ? "✓ الباقة " + gb + " جيجا" : "✓ من غير باقة"); UsageCache.refresh(); })
             .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
@@ -1951,6 +1983,9 @@
         else err = "مقدرتش أجيب الإعدادات: " + e.message;
         redraw(); if (n < 10) setTimeout(() => { if (sheet.isConnected) fetchState(n + 1); }, 30000); });
     fetchState(0);
+    // a tap on the «old copy» line asks the NAS again now (he asked, Dec 12)
+    devicesSheet.again = () => { if (!sheet.isConnected) return; stale = true; redraw(); toast("بحدّث من الـ NAS…"); fetchState(9); };
+    if (!devicesSheet.wired) { devicesSheet.wired = 1; document.addEventListener("click", (ev) => { if (ev.target.closest && ev.target.closest(".dold") && devicesSheet.again) devicesSheet.again(); }); }
   }
 
   let recFilter = "all", recShown = [];
@@ -2244,9 +2279,11 @@
   function issuesSheet() {
     let fresh = false;
     const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 60 ? "من " + Math.max(1, m) + " دقيقة" : m < 1440 ? "من " + Math.round(m / 60) + " ساعة" : "من " + Math.round(m / 1440) + " يوم"; };
-    const house = () => { const ps = houseProblems(); return `<div class="sec">البيت${fresh ? "" : " · بيتحدّث…"}</div><div class="card">${ps.length ? ps.map((p) =>
-        `<button class="row" data-fix="${esc(p.key)}"><div class="ic pro" style="--c1:${p.fixing ? "#0a84ff" : "#ff9f0a"};--c2:color-mix(in srgb,${p.fixing ? "#0a84ff" : "#ff9f0a"} 62%,#000)">${p.fixing ? I.repeat : I.x}</div>
-          <div class="ri"><b>${esc(p.title)}</b><small class="wrap">${esc(p.detail || "")}${p.detail ? " · " : ""}${ago(p.since)}${p.fixing ? " · بيتصلّح دلوقتي" : p.tries ? " · اتحاول " + p.tries + " مرة" + (p.note ? ": " + esc(p.note.slice(-90)) : "") : ""} · ${p.fixing ? "استنى النتيجة" : "دوس عشان يتصلّح"}</small></div></button>`).join("")
+    // a problem tried 3 times and still there won't fix itself: say so, show what can be done instead, and «سيبها» hides it a month
+    const house = () => { const ps = houseProblems(); return `<div class="sec">البيت${fresh ? "" : " · بيتحدّث…"}</div><div class="card">${ps.length ? ps.map((p) => { const stuck = !p.fixing && (p.tries || 0) >= 3;
+        return `<div class="row probrow"><div class="ic pro" style="--c1:${p.fixing ? "#0a84ff" : "#ff9f0a"};--c2:color-mix(in srgb,${p.fixing ? "#0a84ff" : "#ff9f0a"} 62%,#000)">${p.fixing ? I.repeat : I.x}</div>
+          <div class="ri"><b>${esc(p.title)}</b><small class="wrap">${stuck ? "اتحاول " + p.tries + " مرات وماتحلتش لوحدها. " : ""}${esc(p.detail || "")}${p.detail ? " · " : ""}${ago(p.since)}${p.fixing ? " · بيتصلّح دلوقتي، استنى النتيجة" : !stuck && p.tries ? " · اتحاول " + p.tries + " مرة" + (p.note ? ": " + esc(p.note.slice(-90)) : "") : stuck && p.note ? " · آخر محاولة: " + esc(p.note.slice(-120)) : ""}</small>
+          ${p.fixing ? "" : `<span class="probbtns"><button class="chip" data-fix="${esc(p.key)}">${stuck ? "حاول تاني" : "صلّحها"}</button><button class="chip" data-dis="${esc(p.key)}">سيبها</button></span>`}</div></div>`; }).join("")
         : `<div class="empty">مفيش مشاكل في البيت دلوقتي</div>`}</div>`; };
     const body = `      <div id="ishouse">${house()}</div>
       ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
@@ -2277,7 +2314,14 @@
       redraw();
       nasDevices({ op: "act", what: "fix", key }).then((r) => toast(r.result || "✓ بدأ")).catch((e) => toast("ماوصلش للبيت: " + e.message));
     });
-    const redraw = () => { const h = m.querySelector("#ishouse"); if (h) { h.innerHTML = house(); wire(); } };
+    const wire2 = () => m.querySelectorAll("[data-dis]").forEach((b) => b.onclick = () => {
+      const key = b.dataset.dis; native.vibrate(15);
+      try { const d = JSON.parse(localStorage.getItem("devState")); d.problems = houseProblems().filter((x) => x.key !== key); localStorage.setItem("devState", JSON.stringify(d)); } catch (e) {}
+      redraw();
+      nasDevices({ op: "act", what: "dismiss", key }).then((r) => toast(r.result || "✓")).catch((e) => toast("ماوصلش للبيت: " + e.message));
+    });
+    const redraw = () => { const h = m.querySelector("#ishouse"); if (h) { h.innerHTML = house(); wire(); wire2(); } };
+    wire2();
     wire();
     // a fresh list from the NAS: a solved one is gone, a new one shows; while one is being fixed it is asked again every 20 s
     const fetchList = () => nasDevices({ op: "get" }).then((b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} } if (m.isConnected) redraw(); }).catch(() => {});

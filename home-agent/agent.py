@@ -167,7 +167,22 @@ def _prob_save(d):
     try: json.dump(d, open(PROBLEMS, "w", encoding="utf-8"), ensure_ascii=False)
     except OSError: pass
 
+PROB_DISMISS = "/data/prob_dismissed.json"   # «سيبها» on a problem that doesn't get fixed (he asked, Dec 12): hidden 30 days
+def _dismissed():
+    try: return {k: v for k, v in json.load(open(PROB_DISMISS)).items() if v > time.time()}
+    except Exception: return {}
+
+def problem_dismiss(key, days=30):
+    with _prob["lock"]:
+        d = _prob_load(); e = d.pop(key, None); _prob_save(d)
+        dm = _dismissed(); dm[key] = time.time() + days * 86400
+        try: json.dump(dm, open(PROB_DISMISS, "w"))
+        except OSError: pass
+    if e: diag(f"problem dismissed: {key}: {e.get('title', '')}"); house_event("solved", "اتسابت: " + e.get("title", ""))
+    return "تمام، شلتها من المشاكل لمدة شهر" if e else "المشكلة دي مش موجودة خلاص"
+
 def problem(key, title, detail=""):
+    if key in _dismissed(): return
     with _prob["lock"]:
         d = _prob_load(); new = key not in d
         e = d.setdefault(key, {"since": time.time(), "tries": 0, "fixing": False, "note": ""})
@@ -2891,7 +2906,7 @@ def _month_total_gb(u):
     try: return usage_table(_cycle()[0], time.strftime("%Y-%m-%d"), u)["total_gb"] if u.get("days") else None
     except Exception: return None
 
-def _usage_view():
+def _usage_view(day=None):
     """For «استهلاك النت» in the app: per device today / yesterday / this month (from the 15th): the total (Traffic
     Analyzer, what the router itself counted) and what it went on, by plain names (ours)."""
     try: u = json.load(open(USAGE))
@@ -2903,7 +2918,10 @@ def _usage_view():
     except OSError: upd = 0
     today = time.strftime("%Y-%m-%d"); yday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)); m0 = _bill_start()
     names = u.get("names", {})
-    pers = {"today": (today, today), "yday": (yday, yday), "month": (m0, today)}
+    # this week from Sunday (he asked, Dec 12: the «امبارح» tile became the week, starting every Sunday)
+    wk0 = time.strftime("%Y-%m-%d", time.localtime(time.time() - ((time.localtime().tm_wday + 1) % 7) * 86400))
+    pers = {"today": (today, today), "yday": (yday, yday), "week": (wk0, today), "month": (m0, today)}
+    if day and re.match(r"^\d{4}-\d{2}-\d{2}$", str(day)): pers["day"] = (day, day)   # a tap on a day's bar in the chart (he asked, Dec 12)
     devs = {}
     for k, (a, b) in pers.items():
         for day, macs in (u.get("days") or {}).items():
@@ -2935,7 +2953,7 @@ def _usage_view():
     house14 = [round(sum(a + b for a, b in (ud.get(dd) or {}).values()) / 1e6) for dd in days14]
     for e in out:
         e["d14"] = [round(sum((ud.get(dd) or {}).get(e["mac"], [0, 0])) / 1e6) for dd in days14]
-    return {"from": m0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
+    return {"from": m0, "week_from": wk0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
             "quota_gb": _plan()[0], "plan_gb": _quota().get("gb") or 0, "topup": _plan()[1], "month_total_gb": _month_total_gb(u),
             "lines": _lines_view(), "cats": LABEL_CAT}
 
@@ -3179,7 +3197,7 @@ def _lines_view():
         elif gb and not known > first: left = round(gb - used, 2)   # counted the whole month; else he has to say what is left
         md = w.get("mode") or {}   # failover (fb): one line carries the house, the other waits; load balance (lb): both
         role = "" if md.get("mode") == "lb" or not md.get("primary") else ("active" if md.get("primary") == u else "standby")
-        out.append({"unit": u, "name": _line_name(u), "on": d.get("state") == "2", "role": role, "if": d.get("if", ""), "gb": gb, "day": int(cfg.get("day") or 15),
+        out.append({"unit": u, "name": _line_name(u), "on": d.get("state") == "2", "role": role, "if": d.get("if", ""), "gw": d.get("gw", ""), "gb": gb, "day": int(cfg.get("day") or 15),
                     "used_gb": round(used, 2), "today_gb": round(days.get(today, 0) / 1e9, 2), "known_from": known, "left_gb": left,
                     "anchor": a if a and a.get("day", "") >= first else None, "partial": known > first and not (a and a.get("day", "") >= first)})
     return out
@@ -4069,7 +4087,7 @@ def devices(msg):
         if op == "net":   # «الأجهزة على الشبكة»
             ntfy.publish("st", {"id": rid, "kind": "devices", "net": _net_view()}); return
         if op == "usage":   # «استهلاك النت» refreshes itself while it is open
-            ntfy.publish("st", {"id": rid, "kind": "devices", "usage": _usage_view()}); return
+            ntfy.publish("st", {"id": rid, "kind": "devices", "usage": _usage_view(req.get("day"))}); return
         if op == "set":
             c = _tags_load()
             if "speaker" in req: c["speaker"] = bool(req["speaker"])
@@ -4145,6 +4163,7 @@ def devices(msg):
                     busy = clip_busy.locked()
                     threading.Thread(target=clip_round, kwargs={"replay": lc["name"]}, daemon=True).start()
                     res = f"حدث {lc['t']} في الدور: هيشتغل بعد اللي شغال دلوقتي" if busy else f"بشغّل حدث {lc['t']} على التلفزيون"
+            elif what == "dismiss": res = problem_dismiss(str(req.get("key") or ""))
             elif what == "fix":   # a tap on a problem in «المشاكل»: try every way to fix it (a call with the result)
                 k = str(req.get("key") or "")
                 if k not in _prob_load(): res = "المشكلة دي اتحلت خلاص"
@@ -4450,6 +4469,10 @@ if __name__ == "__main__":
     threading.Thread(target=heartbeat_loop, daemon=True).start()
     threading.Thread(target=save_good_once, daemon=True).start()
     threading.Thread(target=watch_power, daemon=True).start()
+    if not os.path.exists("/data/prob_clean_1212"):   # «التنبيهات والمكالمات مش بتوصل» was ntfy's daily limit (Dec 12): budget + Wi-Fi + Tailscale now
+        open("/data/prob_clean_1212", "w").write(time.ctime())
+        for p in problems_list():
+            if re.search(r"(التنبيهات|المكالمات|الإشعارات).*(مش بتوصل|ماوصلتش|مابتوصلش)", p.get("title", "")): problem_ok(p["key"])
     if not os.path.exists("/data/prob_seed_1211"):   # known open today: the TV stays off after a power cut (its Power On Mode)
         open("/data/prob_seed_1211", "w").write(time.ctime())
         problem("tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور",

@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
   });
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
   const S = '' + require('os').tmpdir() + '/cc-';
-  await p.evaluate(() => document.querySelector('#housecard [data-h=devs]').click()); await p.waitForTimeout(2500);
+  await p.evaluate(() => (document.querySelector('.nav [data-t=settings]').click(), document.querySelector('#devs').click())); await p.waitForTimeout(2500);
   await p.screenshot({ path: require('os').tmpdir() + '/cc-net0.png' });
   await p.evaluate(() => document.querySelector('[data-tile=net]').click()); await p.waitForTimeout(2500);
   await p.screenshot({ path: require('os').tmpdir() + '/cc-net1.png' });
