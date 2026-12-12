@@ -1060,15 +1060,44 @@ def _play_one(name, bpkg, wait=12):
     cam_log(f"clip {name}: " + ("played" if last_play["played"] else "NOT played: " + last_play["why"]))
     return True
 
+mix_q = []   # clips of events while clips-on-TV is off: still made one split screen for «الكليبات»
+
+def mix_only_round():
+    """The whole event as one split screen (every camera, one clock), the same way as for the TV, without the TV."""
+    t_start = time.time()
+    while time.time() - clip_seen[0] < GATHER_QUIET and time.time() - t_start < GATHER_MAX: time.sleep(3)
+    with clip_lock: batch = mix_q[:MAX_TILES * 2]; del mix_q[:len(batch)]
+    if batch:
+        try: _plan(batch)
+        except Exception as e: cam_log(f"split screen (no TV) failed: {e}")
+
+def mix_backfill():
+    """Events of the last week that stayed single-camera clips (Dec 10-12 the split screen wasn't made: `_plan` was
+    hidden by the plan top-up's function of the same name) get their split screen, newest first, one at a time."""
+    try:
+        for c in _clips_list():
+            if c.get("mix") or not c["name"].startswith("face_"): continue
+            if time.time() - c["t"] < 300 or "nomix:" + c["name"] in _h264_done(): continue
+            if clip_busy.locked(): return   # the TV is playing: later
+            r = _plan([c["name"]])
+            if r and r[0][0] and r[0][0][0].startswith("mix-"): cam_log(f"{c['name']}: its event made a split screen ({r[0][0][0]})")
+            else: _h264_done("nomix:" + c["name"])
+            _clipsl["key"] = None
+            return   # one per pass
+    except Exception as e: cam_log(f"split screen backfill: {e}")
+
 def clip_prep_loop():
     """Every clip made ready for the TV before he picks it (Dec 12): the cameras' own files and the old split screens
     often stayed black on the TV while their baseline copy (`_h264`) always showed the picture, so each new clip is
     copied that way once it is finished (a minute old), newest first, one at a time, gently (nice)."""
     time.sleep(120)
     while True:
+        if os.path.exists(FACE_SCRIPT): mix_backfill()
         try:
             done = set(_h264_done())
-            fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-", "fix-"))
+            # only what the list shows and won't become a split screen (those are made baseline already)
+            shown = {c["name"] for c in _clips_list() if c.get("mix") or "nomix:" + c["name"] in done}
+            fs = [f for f in os.listdir(CLIPS) if f in shown
                   and f not in done and f != TVQ["now"] and time.time() - os.path.getmtime(os.path.join(CLIPS, f)) > 60]
             fs.sort(key=lambda f: os.path.getmtime(os.path.join(CLIPS, f)), reverse=True)
             for one in fs[:3]:
@@ -1227,6 +1256,7 @@ def build_mosaic(group):
             try:   # for the app's list of events: when, and which cameras saw it
                 with open(os.path.join(CLIPS, out[:-4] + ".json"), "w") as f:
                     json.dump({"start": t0, "end": t1, "cameras": sorted({g[3] for g in group if g[0]})}, f)
+                if time.time() - t1 > 600: os.utime(os.path.join(CLIPS, out), (t1, t1))   # made later (backfill): it belongs to its own time
             except OSError: pass
             return out
         cam_log("mosaic failed: " + r.stderr[-300:])
@@ -1554,6 +1584,11 @@ def _clip_round(replay=None):
     replay = one ready clip (the last event, from «الكليبات» in the app): played the same way, nothing gathered."""
     if replay:
         first, plan = [replay], [([replay], 1)]
+        if replay.startswith("face_"):   # one camera's clip: its whole event on one split screen (he agreed: every camera, one clock)
+            try:
+                p2 = _plan([replay])
+                if p2 and p2[0][0]: plan = p2
+            except Exception as e: cam_log(f"split screen for {replay} failed: {e}")
     else:
         # the whole event at once: other cameras may still be recording it (each clip comes CLIP_POST s after its own
         # action ends), so wait until no new clip came for a while, then all of them play together on one clock
@@ -3130,7 +3165,7 @@ def _usage_view(day=None):
     for e in out:
         e["d14"] = [round(sum((ud.get(dd) or {}).get(e["mac"], [0, 0])) / 1e6) for dd in days14]
     return {"from": m0, "week_from": wk0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
-            "quota_gb": _plan()[0], "plan_gb": _quota().get("gb") or 0, "topup": _plan()[1], "month_total_gb": _month_total_gb(u),
+            "quota_gb": _plan_gb()[0], "plan_gb": _quota().get("gb") or 0, "topup": _plan_gb()[1], "month_total_gb": _month_total_gb(u),
             "lines": _lines_view(), "cats": LABEL_CAT}
 
 def watch_hogs():
@@ -3417,7 +3452,7 @@ def check_lines():
         cfg["sent"] = sent; changed = True
     if changed: _quota_save(q)
 
-def _plan(q=None):
+def _plan_gb(q=None):   # was `_plan`: it hid the clips' `_plan` (split screens stopped, Dec 12)
     """(limit in GB for this month, the top-up or None). A top-up = he recharged mid-month after the plan ran out (Dec 12:
     20 GB till the 15th): the limit is what the house had used when he recharged + its size, until the next 15th."""
     q = q if q is not None else _quota(); t = q.get("topup") or {}
@@ -3461,6 +3496,20 @@ def ddns_probe_once():
         if ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "ddns", "out": txt[-3500:]}): return
         time.sleep(600)
 
+def lines_seed_once():
+    """Dec 13, 00:30 he said from the lines' own apps: the 140 GB line is finished, the 225 GB one has 14807.16 MB
+    left. The bars were guessed (plan - what the router counted since it began counting mid-month) and were wrong."""
+    mark = "/data/lines_seed_1213"
+    if os.path.exists(mark) or time.strftime("%Y-%m-%d") > "2026-12-14": return
+    time.sleep(45)
+    try:
+        names = {x["unit"]: x["name"] for x in _lines_view()}
+        u140 = next((u for u, n in names.items() if "140" in n), "0"); u225 = next((u for u, n in names.items() if "225" in n), "1")
+        _set_line(u140, {"left": 0}); _set_line(u225, {"left": 14.81})
+        open(mark, "w").write(time.ctime())
+        diag(f"lines seeded: {u140} (140) left 0, {u225} (225) left 14.81 GB")
+    except Exception as e: diag(f"lines seed failed: {e}")
+
 def topup_seed_once():
     """Dec 12: the line's data ran out at 04:45 (the line monitor saw it down till 10:05) and he recharged 20 GB till the
     next 15th. The house had used today's 1.51 GB by then (the heartbeat at 04:47), so the top-up starts from there."""
@@ -3486,7 +3535,7 @@ def check_quota(u):
     passes 80 % of it and again at 100 %, once each per month."""
     try: check_lines()
     except Exception as e: print("lines:", e, flush=True)
-    q = _quota(); gb, top = _plan(q)
+    q = _quota(); gb, top = _plan_gb(q)
     if any((x or {}).get("gb") for x in (q.get("lines") or {}).values()): return   # the lines have their own plans
     if not gb or not 9 <= time.localtime().tm_hour < 23: return   # not while he sleeps: the morning check tells him
     first, end = _cycle(); today = time.strftime("%Y-%m-%d")
@@ -3559,7 +3608,7 @@ def watch_usage():
                     done = (time.time() - time.mktime(time.strptime(first, "%Y-%m-%d"))) / 86400
                     whole = (time.mktime(time.strptime(end, "%Y-%m-%d")) + 86400 - time.mktime(time.strptime(first, "%Y-%m-%d"))) / 86400
                     if done >= 2: txt += f" على المعدل ده الشهر هيقفل على حوالي {round(tb['total_gb'] / done * whole)} جيجا."
-                    qg, top = _plan()
+                    qg, top = _plan_gb()
                     if top: txt += (f" من الـ {round(top['gb'])} جيجا اللي شحنتها فاضل {round(qg - tb['total_gb'], 1)} جيجا." if tb["total_gb"] < qg else f" الـ {round(top['gb'])} جيجا اللي شحنتها خلصوا.")
                     elif qg: txt += (f" من الباقة ({round(qg)} جيجا) فاضل {round(qg - tb['total_gb'], 1)} جيجا." if tb["total_gb"] < qg else f" الباقة ({round(qg)} جيجا) خلصت.")
                 except Exception as e: print("usage names in call:", e, flush=True)
@@ -3574,7 +3623,7 @@ def watch_faces():
     """Every 10 s: new face (and person) clips → the TV, waking it up first if it is off (the owner asked for that)."""
     threading.Thread(target=serve_clips, daemon=True).start()
     threading.Thread(target=serve_clips, args=(True,), daemon=True).start()
-    asked, rnd = False, None
+    asked, rnd, mixr = False, None, None
     while True:
         try:
             if os.path.exists(CAM_FILE) and not os.path.exists(FACE_SCRIPT) and not asked:
@@ -3598,7 +3647,12 @@ def watch_faces():
             if os.path.exists(FACE_SCRIPT):   # the clips are always kept for «الكليبات» in the app; the TV only when he wants them there
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
-                if names and not os.path.exists(FACE_ON_FILE): cam_log(f"{len(names)} new clips kept (not on the TV: he turned that off)")
+                if names and not os.path.exists(FACE_ON_FILE):   # not on the TV, but the event is still made one split screen (he agreed: every camera, one clock)
+                    cam_log(f"{len(names)} new clips kept (not on the TV: he turned that off)")
+                    with clip_lock: mix_q.extend(n for n in names if n not in mix_q)
+                    clip_seen[0] = time.time()
+                    if not (mixr and mixr.is_alive()):
+                        mixr = threading.Thread(target=mix_only_round, daemon=True); mixr.start()
                 if names and os.path.exists(FACE_ON_FILE):
                     with clip_lock: clip_q.extend(n for n in names if n not in clip_q)
                     clip_seen[0] = time.time()
@@ -4170,6 +4224,15 @@ def _last_clip():
 _clipsl = {"key": None, "v": []}
 
 _clipdur = {}
+def _in_mix(x, mixes):
+    """A camera's clip is part of a split screen when its event starts inside the split screen's span (its .json
+    start..end; an old one without meta: the 15 min before it was made)."""
+    for m in mixes:
+        t0 = m["t"] if m["t"] < m["mt"] - 5 else m["mt"] - 900
+        t1 = m["end"] if m.get("end") and m["end"] > t0 else m["mt"]
+        if t0 - 5 <= x["t"] <= t1 + 5: return True
+    return False
+
 def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the owner couldn't find his clips)
     """The events for «الكليبات» in the app, newest first: a split screen stands for the whole event (its own clips
     within it are not listed again); a clip alone is an event of one camera."""
@@ -4193,7 +4256,7 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
         out = []
         for x in items:
             # part of a split screen: its event lies within the split screen's own span (not just «15 min before it», which hid other events)
-            if not x["mix"] and any(min(m["t"], m["mt"] - 900 if m["t"] >= m["mt"] - 5 else m["t"]) - 5 <= x["t"] <= m["mt"] + 5 and x["mt"] <= m["mt"] + 5 for m in mixes): continue
+            if not x["mix"] and _in_mix(x, mixes): continue
             out.append({"name": x["name"], "t": int(x["t"]), "dur": max(0, int(x["end"] - x["t"])), "cams": x["cams"], "mix": x["mix"]})
             if len(out) >= n: break
         _clipsl.update(key=key, v=out); return out
@@ -4701,5 +4764,6 @@ if __name__ == "__main__":
     threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
+    threading.Thread(target=lines_seed_once, daemon=True).start()   # Dec 13: 140 finished, 225 has 14.81 GB
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()

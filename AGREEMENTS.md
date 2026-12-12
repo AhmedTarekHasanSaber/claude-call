@@ -1,0 +1,64 @@
+# What we agreed (read before any change)
+
+The owner said, Dec 13: «بعد ما سيبتك لوحدك تطور ال app… اكتشفت ان حجات كتير كنا متفقين عليها رجعت لنقطه الصفر…
+اعمل .md file فيه ال break through اللي بنوصله فاي تطوير عشان مش كل مره نبدا م الصفر».
+
+Rules for whoever changes this project (a person or Claude):
+1. Read this file before touching code. Every line here is something he asked for and agreed. Changing or removing
+   one is only allowed when he asks for it in his own words; then update the line here in the same commit.
+2. A new agreement goes here at once, with where it lives in the code and the test that keeps it.
+3. Each agreement has a test. A change that breaks a test here is a bug, not a cleanup: fix the change.
+4. One name, one thing: a function or class defined twice in one file silently replaces the first
+   (`home-agent/tests/test_no_shadow.py`). That is how the split screens were lost on Dec 12.
+5. Before finishing a batch of work: run the NAS tests and the UI tests, and read this list once more against what
+   changed.
+
+## Cameras and clips on the TV
+- **An event plays as one split screen of every camera, with one clock**, even when only one camera saw it (the
+  others come from their recording), up to 8 tiles. Agreed Dec 9; he liked the Wed 12/9 5:09 one.
+  Code: `_plan(batch)` → `build_mosaic` in `home-agent/agent.py`; made for every event even with clips-on-TV off
+  (`mix_only_round`), old single clips get theirs (`mix_backfill`), a tapped single clip plays its event's split
+  screen (`_clip_round` replay). The app lists the split screen, not its cameras' clips (`_in_mix`).
+  Lost Dec 10-12: the plan top-up added a second `_plan` that hid this one. Tests: `SplitScreenAgreed`,
+  `test_no_shadow.py`.
+- **Clips are made in the format the TV shows**: H.264 baseline, no B-frames, 90 kHz (like the cameras' own files).
+  The TV showed black (sound only) for High-profile copies and many camera originals; every baseline copy showed
+  the picture (Dec 12: brightness 113 / 140 / 59 against 16 for black). `_h264`, `clip_prep_loop`, mosaic args.
+- **The TV screenshot is true** (`tv shot` → `_tv_luma`): about 16 = black, a picture is > 25. Black is fixed in steps
+  (pause/play, fresh player, other player, baseline copy, then a problem for the NAS's Claude).
+- 30 s before and after each event; TV volume per clip from its loudness; a film on the TV is paused and resumed.
+- «الكليبات»: picked clips show their play order (1 = playing now), a finished one loses its mark, a playing one is
+  never queued twice; a long press takes a waiting one out of the line or stops the playing one (next plays).
+  Tests: `clips_ui.js`, `ClipsOnTv`, `ClipsNoTwice`.
+
+## Internet lines and plans
+- Two lines: 140 GB (wan0) and 225 GB (wan1); the router fails over when one runs out. Each line shows a bar of what
+  is left and «باقي N٪» only, no long text (he said «عك»). Left = what he typed from the line's app, counted down
+  by what the router saw since; **no guess** from a month the router didn't count whole (Dec 13 the guessed bars
+  were wrong). `_lines_view`, `lineLeft` / `lineBar` / `homeLines`. Test: `lines_ui.js`.
+- The house plan and top-up use `_plan_gb` (it was `_plan`, see rule 4).
+
+## The app
+- One app: no separate copy, no address field; inside the house nothing goes out to the internet.
+- «رجوع» lands where the page was opened from. Test: `back_ui.js`.
+- Home only what matters: no Gemini explaining text («شيل الكلام ده عشان نوفر مساحه», Dec 13), no «آخر مكالمة».
+- Moves like phone apps: a page pushes in from the left and leaves to the left, a menu rises from the bottom, tabs
+  fade, one move per page (a redraw never restarts it: that was the shaking). Colours stay ours; white + big red
+  was «مش لايق». Icons: Phosphor fill only.
+- Colours mean something (green fine, amber above usual, red needs him), always with words.
+
+## Calls
+- A call rings only once Claude's greeting is ready (APK 37 `pendingRing` + `Native.helloReady`).
+- Reply in Egyptian colloquial Arabic; the voice never says «سلام» alone or «وصلت».
+
+## Repair, not reports
+- Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the
+  way is kept (`/data/prob_solved.json`).
+
+## Breakthroughs (things that took long to find; don't search again)
+- The TV's black screen = the video format, not the TV or VLC settings: baseline H.264 plays (Dec 12).
+- The TV screenshot is reliable for "is there a picture" (Dec 12).
+- ntfy.sh allows 250 posts a day per address: the NAS counts and shares them (`ntfy.SPARE`), the house talks on the
+  Wi-Fi first (Dec 12).
+- A Python name defined twice silently replaces the first: guarded by `test_no_shadow.py` (Dec 13).
+- The NAS doesn't update while one of its Claude jobs runs (`JOBS[0]` in `nas_update`): a fix can wait for it.

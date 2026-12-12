@@ -3,6 +3,8 @@
 The owner talks Egyptian Arabic. Reply in Egyptian colloquial, not فصحى.
 
 ## Owner rules (he said them; never forget, never make him repeat them)
+**First read `AGREEMENTS.md`**: what he agreed, where it lives, the test that keeps it, and the breakthroughs. Breaking
+one is a bug (Dec 13 he found the split screens, the Gemini text and more back to zero after a night of work).
 He said Dec 12: «مهم جدا القواعد اللي اقولها نثبتها عشان مش كل شويه نكررها». Every new rule he states goes here at once.
 - Reply in Egyptian colloquial Arabic, the short notes while working too (never English, never فصحى).
 - Fix it yourself and check it worked (-diag / -log / state); he wants repair, not a report.
@@ -96,6 +98,10 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   baseline too now (level 4.0, they were High and black). Every baseline copy showed the picture (8:26: 113),
   so `clip_prep_loop` copies every clip that way a minute after it is made (newest first, 3 a minute, `nice`),
   the old week too; he no longer waits through black + fixes. He liked the Wed 12/9 5:09 split screen.
+  Split screens stopped Dec 10-12 (the top-up's `_plan(q)` hid the clips' `_plan(batch)`; now `_plan_gb`): now made for
+  every event even with clips-on-TV off (`mix_only_round`), the week's single clips backfilled (`mix_backfill`, one a
+  minute), a tapped single clip plays its event's split screen. Lines (Dec 13): no guessed «left»; `lines_seed_once`
+  set 140 = 0 left, 225 = 14.81 GB from what he read in the lines' apps.
 - Dec 12 evening (he asked): under the home tiles a bar per internet line (`homeLines`: the % of its plan left, its
   gateway; from the usage cache's `lines`, else the heartbeat's `lines`, which now carry `gw`); the menu has a bubble
   that slides between tabs (`.navpill`), a tab fades in (`.home.enter`, see «Moves»), the words hide while scrolling

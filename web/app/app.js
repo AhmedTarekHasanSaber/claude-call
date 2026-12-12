@@ -439,8 +439,7 @@
           <div><b>${u.calls}</b><span>مكالمة</span></div>
           <div><b>${b}</b><span>الحد اليومي (دقيقة)</span></div>
         </div>
-        <div class="learn">⚙︎ ${Usage.learnedNote()}</div>
-        <div class="foot" style="margin:12px 0 0">${s.hasGeminiKey ? "" : "⚠️ مفيش مفتاح Gemini، المكالمات بتستخدم صوت الموبايل المجاني. "}تقدير محسوب على الموبايل، لأن Google مش بتوفّر طريقة تعرّف بيها الرصيد. كل مرة الحد بيخلص، التطبيق بيسجّل اتصرف قد إيه ويعدّل الحد لوحده.</div>
+        <!-- no explaining text under it (he said Dec 13 «شيل الكلام ده عشان نوفر مساحه») -->
       </div>`;
   }
 
@@ -1350,8 +1349,10 @@
   // he hasn't typed what is left, the % is plan − what was counted («تقريبًا»); a tap on the bars lets him type it exactly.
   function lineLeft(x) {
     const base = x.gb || (x.anchor && x.anchor.left) || 0;
-    const left = x.left_gb != null ? x.left_gb : x.gb ? Math.max(0, x.gb - (x.used_gb || 0)) : null;
-    return { base, left, pc: left == null || !base ? null : Math.max(0, Math.min(100, left / base * 100)), guess: x.left_gb == null && left != null };
+    // only what the NAS knows (his number counted down, or a month the router counted whole): no guess (Dec 13 the
+    // guessed bars were wrong: 140 finished showed left, 225 with 14.8 GB showed more)
+    const left = x.left_gb != null ? x.left_gb : null;
+    return { base, left, pc: left == null || !base ? null : Math.max(0, Math.min(100, left / base * 100)), guess: false };
   }
   function lineBar(x) {
     const { pc, guess } = lineLeft(x), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";

@@ -52,13 +52,13 @@ class Quota(Base):
         tot = [150.0]; agent.usage_table = lambda f, t, u: {"total_gb": tot[0]}; agent._month_total_gb = lambda u: tot[0]
         json.dump({"days": {"x": {}}}, open(agent.USAGE, "w"))
         agent._set_topup(20)
-        self.assertEqual(agent._plan()[0], 170.0)
+        self.assertEqual(agent._plan_gb()[0], 170.0)
         self.assertEqual(agent._usage_view()["quota_gb"], 170.0)
         if 9 <= time.localtime().tm_hour < 23:
             for v in (160, 166.5, 171): tot[0] = v; agent.check_quota({})
             self.assertEqual(len(self.rep), 2); self.assertIn("شحنتها", self.rep[0])
         q = agent._quota(); q["topup"]["cycle"] = "2000-01-15"; agent._quota_save(q)
-        self.assertEqual(agent._plan(), (140, None))   # the next month goes back to the plan
+        self.assertEqual(agent._plan_gb(), (140, None))   # the next month goes back to the plan
 
 class Lines(Base):
     """Two internet lines, each with its own plan (dual WAN): counted by the router, what is left worked out here."""
@@ -303,3 +303,17 @@ class ClipsNoTwice(Base):
         self.assertIn("وقفته", agent.clip_skip("p.mp4")); self.assertEqual(agent.TVQ.get("skip"), "p.mp4")
         self.assertIn("مش شغال", agent.clip_skip("z.mp4"))
         agent.TVQ["now"] = ""; agent.TVQ.pop("skip", None); agent.replay_q[:] = []
+
+
+class SplitScreenAgreed(unittest.TestCase):
+    """He agreed (Dec 9): an event plays as one split screen of every camera with one clock. Dec 10-12 it stopped
+    silently (`_plan` hidden by another function of the same name); these keep its pieces in place."""
+    def test_clip_inside_its_split_screen_is_hidden_only_there(self):
+        mix = {"name": "mix-a.mp4", "t": 1000.0, "end": 1120.0, "mt": 90000.0, "mix": True}   # backfilled much later
+        self.assertTrue(agent._in_mix({"t": 1030.0}, [mix]))
+        self.assertFalse(agent._in_mix({"t": 5000.0}, [mix]))   # another event after it stays in the list
+
+    def test_clips_plan_is_the_split_screen_one(self):
+        import inspect
+        self.assertEqual(list(inspect.signature(agent._plan).parameters), ["batch"])
+        self.assertIn("build_mosaic", inspect.getsource(agent._plan))
