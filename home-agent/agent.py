@@ -2450,7 +2450,8 @@ def _usage_view():
     house14 = [round(sum(a + b for a, b in (ud.get(dd) or {}).values()) / 1e6) for dd in days14]
     for e in out:
         e["d14"] = [round(sum((ud.get(dd) or {}).get(e["mac"], [0, 0])) / 1e6) for dd in days14]
-    return {"from": m0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu}
+    return {"from": m0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
+            "quota_gb": _quota().get("gb") or 0}
 
 def watch_hogs():
     """The owner (Dec 11): «لو جهاز سحب انترنت بسرعه و كان بيستهلك اعلي من الطبيعي كلمني فورا», checked every
@@ -2616,6 +2617,38 @@ def check_day_usage(u):
             ntfy.publish("diag", {"probe": "hog-day", "mac": mac, "name": name, "today_mb": round(now_b / 1e6), "usual_mb": round(usual / 1e6), "days": len(vals)})
     json.dump(sent, open(DAY_ALERTS, "w"))
 
+QUOTA = "/data/quota.json"   # {"gb": the month's plan, "sent": {"cycle": first day, "80": t, "100": t}}
+def _quota():
+    try: return json.load(open(QUOTA))
+    except (OSError, ValueError): return {}
+
+def _quota_save(q):
+    tmp = QUOTA + ".tmp"; json.dump(q, open(tmp, "w")); os.replace(tmp, QUOTA)
+
+def _days_ar(n):
+    return "يوم واحد" if n == 1 else "يومين" if n == 2 else f"{n} أيام" if 3 <= n <= 10 else f"{n} يوم"
+
+def check_quota(u):
+    """The line is metered (its data ran out once): with a plan set in the app, a call when the month (from the 15th)
+    passes 80 % of it and again at 100 %, once each per month."""
+    q = _quota(); gb = q.get("gb") or 0
+    if not gb: return
+    first, end = _cycle(); today = time.strftime("%Y-%m-%d")
+    used = usage_table(first, today, u)["total_gb"]
+    sent = q.get("sent") or {}
+    if sent.get("cycle") != first: sent = {"cycle": first}
+    left_days = -int(-(time.mktime(time.strptime(end, "%Y-%m-%d")) + 86400 - time.time()) // 86400)
+    for lvl in (100, 80):
+        if used >= gb * lvl / 100 and str(lvl) not in sent:
+            for l2 in (80, 100):   # past 100 at once = no 80 % call after it
+                if l2 <= lvl: sent.setdefault(str(l2), time.time())
+            txt = (f"باقة النت خلصت: استهلكنا {used} جيجا من {round(gb)} والشهر لسه فاضل فيه {_days_ar(left_days)}. ممكن السرعة تقل أو تحتاج تجدد."
+                   if lvl == 100 else f"استهلكنا {used} جيجا من باقة {round(gb)} جيجا ({round(used / gb * 100)}٪)، وفاضل {_days_ar(left_days)} على يوم 15. فاضل {round(gb - used, 1)} جيجا بس.")
+            report(txt, None, "باقة النت"); house_event("net", txt[:200])
+            ntfy.publish("diag", {"probe": "quota", "level": lvl, "used_gb": used, "plan_gb": gb})
+            break
+    q["sent"] = sent; _quota_save(q)
+
 def watch_usage():
     """The owner asked (Dec 10): a call every day at 19:00 with the internet used this month (from the 15th) and the
     top 5 devices in GB. Hourly: keep each day's per-device numbers."""
@@ -2632,6 +2665,8 @@ def watch_usage():
             if u:
                 try: check_day_usage(u)
                 except Exception as e: print("day usage:", e, flush=True)
+                try: check_quota(u)
+                except Exception as e: print("quota:", e, flush=True)
             try: last = open(mark).read().strip()
             except OSError: last = ""
             if u and time.strftime("%H:%M") >= USAGE_AT and last != today:
@@ -2640,7 +2675,7 @@ def watch_usage():
                 top = "، ".join(f"{n} {g}" for n, g, _, _ in tb["top"][:5])
                 left = -int(-(time.mktime(time.strptime(end, "%Y-%m-%d")) + 86400 - time.time()) // 86400)   # whole days to the 15th
                 txt = (f"استهلاك النت من {int(first[8:])}/{int(first[5:7])} لحد النهارده: {tb['total_gb']} جيجا. "
-                       f"أعلى 5 أجهزة بالجيجا: {top}. فاضل {left} يوم على يوم 15."
+                       f"أعلى 5 أجهزة بالجيجا: {top}. فاضل {_days_ar(left)} على يوم 15."
                        + ("" if tb["first_day"] <= first else f" الأرقام متسجلة من {int(tb['first_day'][8:])}/{int(tb['first_day'][5:7])} بس."))
                 # in plain names: what pulled most today (and on which device), and where the month ends at this pace
                 try:
@@ -2653,6 +2688,8 @@ def watch_usage():
                     done = (time.time() - time.mktime(time.strptime(first, "%Y-%m-%d"))) / 86400
                     whole = (time.mktime(time.strptime(end, "%Y-%m-%d")) + 86400 - time.mktime(time.strptime(first, "%Y-%m-%d"))) / 86400
                     if done >= 2: txt += f" على المعدل ده الشهر هيقفل على حوالي {round(tb['total_gb'] / done * whole)} جيجا."
+                    qg = _quota().get("gb") or 0
+                    if qg: txt += (f" من الباقة ({round(qg)} جيجا) فاضل {round(qg - tb['total_gb'], 1)} جيجا." if tb["total_gb"] < qg else f" الباقة ({round(qg)} جيجا) خلصت.")
                 except Exception as e: print("usage names in call:", e, flush=True)
                 report(txt, None, "استهلاك النت")
                 ntfy.publish("diag", {"probe": "usage-day", **tb})
@@ -3086,7 +3123,7 @@ def heartbeat_loop():
             cuts = _power_info().get("cuts") or []
             ntfy.publish("hb", {"t": time.time(), "agent": RUNNING[:7], "up": STARTED, "jobs": JOBS[0],
                                 "problems": [[p["key"], p.get("title", "")] for p in problems_list()][:8],
-                                "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"),
+                                "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"), "quota_gb": u.get("quota_gb") or 0,
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
                                 "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary(),
                                 "net_on": sum(1 for x in _net_view() if x["on"]), "netq": {k: v for k, v in _netq_info().items() if k != "cuts"},
@@ -3289,6 +3326,9 @@ def devices(msg):
                     if (t["say_as"] or "").strip() and t["say_as"].strip() != n: sa[n] = t["say_as"].strip()
                     else: sa.pop(n, None)
             _tags_save(c)
+            if "quota" in req:   # «باقة الشهر» in GB (0 = open line, no plan)
+                q = _quota(); q["gb"] = max(0.0, float(req["quota"] or 0)); _quota_save(q)
+                house_event("net", f"باقة النت اتظبطت على {round(q['gb'])} جيجا في الشهر" if q["gb"] else "باقة النت اتشالت (مفتوح)")
             if req.get("cams"):   # the owner's name for a camera («البوابة»), kept next to its number
                 with open(CAM_FILE, encoding="utf-8") as f: cj = json.load(f)
                 want = {x.get("name"): (x.get("label") or "").strip()[:40] for x in req["cams"]}

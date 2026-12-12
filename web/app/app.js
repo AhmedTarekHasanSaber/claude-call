@@ -636,7 +636,8 @@
     if (!h) return "مفيش بيانات من الـ NAS لسه.";
     const age = House.age(h), out = [];
     out.push(age < 720 ? "الـ NAS شغال (آخر إشارة " + agoTxt(age) + ")." : "الـ NAS مش بيرد " + agoTxt(age) + "، فالأرقام دي قديمة.");
-    out.push("النت النهارده: " + mbTxt(h.today_mb || 0) + "، والشهر ده من " + (h.month_from || "15") + ": " + mbTxt(h.month_mb || 0) + ".");
+    out.push("النت النهارده: " + mbTxt(h.today_mb || 0) + "، والشهر ده من " + (h.month_from || "15") + ": " + mbTxt(h.month_mb || 0) + "."
+      + (h.quota_gb ? (h.month_mb / 1000 < h.quota_gb ? " فاضل من الباقة (" + h.quota_gb + " جيجا) " + mbTxt(h.quota_gb * 1000 - h.month_mb) + "." : " الباقة (" + h.quota_gb + " جيجا) خلصت.") : ""));
     const devs = ((u && u.devices) || []).filter((e) => e.today && e.today[0] >= 50).sort((a, b) => b.today[0] - a.today[0]).slice(0, 4);
     if (devs.length) out.push("أكتر الأجهزة النهارده: " + devs.map((e) => e.name + " " + mbTxt(e.today[0]) + (e.today[1].length ? " (" + e.today[1].slice(0, 2).map((x) => x[0] + " " + mbTxt(x[1])).join("، ") + ")" : "") + (e.paused != null ? " [النت مقطوع عنه]" : "")).join("؛ ") + ".");
     else if ((h.top_today || []).length) out.push("أكتر الأجهزة النهارده: " + h.top_today.map(([n, mb]) => n + " " + mbTxt(mb)).join("، ") + ".");
@@ -994,6 +995,12 @@
         const prev = m.querySelector(".useview"), top = prev ? prev.scrollTop : 0;
         // the last 14 days: the house, or the device that is open; today in a brighter color, the biggest day labelled
         // where the month ends at today's pace (his month runs from the 15th to the next 15th)
+        // «باقة الشهر» (the line is metered): how much of the plan is used and what is left; a tap sets it (the NAS calls at 80 % and 100 %)
+        const planBar = () => { const q = u.quota_gb || 0, t = (u.devices || []).reduce((a, e) => a + ((e.month || [0])[0] || 0), 0) / 1000;
+          if (!q) return `<button class="planbar none" id="plan"><span>📦 باقة الشهر: مش متحددة</span><b>حدّدها ‹</b></button>`;
+          const pc = Math.min(100, t / q * 100), cls = pc >= 100 ? "bad" : pc >= 80 ? "warn" : "ok";
+          return `<button class="planbar" id="plan"><div class="pbt"><span>📦 باقة الشهر ${Math.round(q)} جيجا</span><b class="${cls}">${t >= q ? "خلصت" : "فاضل " + (q - t).toFixed(q - t >= 10 ? 0 : 1) + " جيجا"}</b></div>
+            <div class="pbar"><i class="${cls}" style="width:${pc.toFixed(1)}%"></i></div><small>${Math.round(pc)}٪ من الباقة · الـ NAS بيكلمك عند ٨٠٪ و١٠٠٪</small></button>`; };
         const proj = (t) => { if (!u.from) return ""; const a = new Date(u.from + "T00:00"), b = new Date(a); b.setMonth(b.getMonth() + 1);
           const at = (u.updated ? u.updated * 1000 : 0) || UsageCache.at() || Date.now(), done = (at - a) / 864e5, all = (b - a) / 864e5;
           return done >= 2 && done <= all && t > 0 ? sz(t / done * all) : ""; };
@@ -1026,6 +1033,7 @@
           <h3>استهلاك النت <small>${sz(all)} · ${PER.find((x) => x[0] === per)[1]}</small></h3>
           <small class="rhint">آخر تحديث ${ago((u.updated || UsageCache.at() / 1000) || Date.now() / 1000).replace("من 0 دقيقة", "دلوقتي")} · بيتحدّث لوحده طول ما البرنامج مفتوح</small>
           <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b>${sz(t)}</b><small>${l}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) + (proj(t) ? "<br>متوقع " + proj(t) : "") : ""}</small></button>`; }).join("")}</div>
+          ${planBar()}
           ${chart()}
           <div class="sec">الأجهزة · دوس على جهاز تشوف راح في إيه</div>
           ${list.length ? `<div class="card">${list.map(row).join("")}</div>` : `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>`}
@@ -1034,6 +1042,11 @@
           <button class="opt" id="usx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".useview").scrollTop = top;
         m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = b.dataset.per; localStorage.setItem("usePer", per); native.vibrate(10); render(); });
+        const pl = m.querySelector("#plan"); if (pl) pl.onclick = () => { native.vibrate(10);
+          const setQ = (gb) => { toast("بحفظ الباقة…"); nasDevices({ op: "set", quota: gb }).then(() => { u.quota_gb = gb; if (m.isConnected) render(); toast(gb ? "✓ الباقة " + gb + " جيجا" : "✓ من غير باقة"); UsageCache.refresh(); })
+            .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
+          actionMenu("باقة النت في الشهر", "من يوم 15 لـ 15 · الـ NAS بيكلمك لما توصل ٨٠٪ ولما تخلص", true,
+            [...[140, 200, 250, 300, 400, 600, 1000].map((g) => [g + " جيجا" + (g === u.quota_gb ? " ✓" : ""), () => setQ(g)]), ["مفتوح (من غير باقة)", () => setQ(0)]]); };
         m.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => { open = open === b.dataset.dev ? null : b.dataset.dev; native.vibrate(10); render(); });
         // pause a device's internet (Google Nest / Plume style): the router ends it on time by itself
         const devAct = (cmd, wait) => { toast(wait); nasDevices(cmd).then((r) => { toast(r.result || "✓");
