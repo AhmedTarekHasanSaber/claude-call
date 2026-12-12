@@ -51,4 +51,20 @@ export NPM_CONFIG_PREFIX=/data/npm-global PATH=/data/npm-global/bin:$PATH
     echo "$(date '+%F %T') $(claude --version 2>&1 | head -1)" > /data/cc_version
     sleep 86400
   done ) &
-exec python3 -u /app/agent.py
+# Rescue (Dec 12: a version that died at start crash-looped all night and the house was without its agent): the agent
+# copies itself to /data/good once it has stayed up 10 minutes; a version that dies within 2 minutes of starting is
+# replaced, for this run, by that copy (the agent then sees it is not the deployed one and marks that version bad).
+set +e
+t0=$(date +%s)
+python3 -u /app/agent.py & pid=$!
+# docker stop must still reach the agent (it writes its clean-stop mark, else a stop looks like a power cut)
+trap 'kill -TERM $pid 2>/dev/null; wait $pid; exit 0' TERM INT
+wait $pid; rc=$?
+[ $rc -eq 0 ] && exit 0
+if [ $(( $(date +%s) - t0 )) -lt 120 ] && [ -f /data/good/agent.py ] && ! cmp -s /data/good/agent.py /app/agent.py; then
+  echo "agent died at start (exit $rc): running the last copy that stayed up ($(cat /data/good/_version.py 2>/dev/null))"
+  rm -rf /tmp/rescue && mkdir -p /tmp/rescue && cp /data/good/*.py /tmp/rescue/ && ln -sfn /app/workspace /tmp/rescue/workspace
+  echo "$(date '+%F %T') rescue after exit $rc" >> /data/rescue.log
+  exec python3 -u /tmp/rescue/agent.py
+fi
+exit $rc

@@ -3109,11 +3109,30 @@ def check_rollback():
             open(DEPLOYED, "w").write(RUNNING)
             diag(f"update {dep[:7]} didn't stay up: back on {RUNNING[:7]}; it won't be tried again by itself")
             house_event("update", "تحديث الـ NAS ماثبتش فرجع للنسخة اللي قبله")
+        if os.path.dirname(os.path.abspath(__file__)) != "/app":
+            diag(f"the deployed version died at start: running the last good copy ({RUNNING[:7]}) from {os.path.dirname(os.path.abspath(__file__))}")
+            house_event("update", "النسخة الجديدة وقعت أول ما اشتغلت، فالـ NAS رجع لآخر نسخة كانت شغالة")
         last = open("/data/last_running").read().strip() if os.path.exists("/data/last_running") else ""
         if RUNNING and last != RUNNING:
             if last: house_event("update", "الـ NAS اتحدّث لنسخة جديدة")
             open("/data/last_running", "w").write(RUNNING)
     except OSError: pass
+
+GOOD = "/data/good"
+def save_good_once():
+    """After 10 minutes up, this code is a copy the container can fall back on (entrypoint.sh: a version that dies at
+    start runs this copy instead of crash-looping). Only from /app (not when this is already the rescue copy)."""
+    time.sleep(600)
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here != "/app": return
+    try:
+        import shutil, glob
+        tmp = GOOD + ".tmp"; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+        for f in glob.glob("/app/*.py"): shutil.copy2(f, tmp)
+        shutil.rmtree(GOOD + ".old", ignore_errors=True)
+        if os.path.isdir(GOOD): os.rename(GOOD, GOOD + ".old")
+        os.rename(tmp, GOOD); shutil.rmtree(GOOD + ".old", ignore_errors=True)
+    except Exception as e: print("save good:", e, flush=True)
 
 def watch_updates():
     """Every 10 minutes: a new version of this agent on GitHub is deployed by itself, when no job is running."""
@@ -3608,6 +3627,7 @@ if __name__ == "__main__":
     import signal; signal.signal(signal.SIGTERM, _on_term)
     check_rollback()
     threading.Thread(target=heartbeat_loop, daemon=True).start()
+    threading.Thread(target=save_good_once, daemon=True).start()
     threading.Thread(target=watch_power, daemon=True).start()
     if not os.path.exists("/data/prob_seed_1211"):   # known open today: the TV stays off after a power cut (its Power On Mode)
         open("/data/prob_seed_1211", "w").write(time.ctime())
