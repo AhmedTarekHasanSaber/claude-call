@@ -518,6 +518,8 @@
         <button data-h="issues"><b class="${probs.length ? "warn" : "ok"}">${h ? (probs.length || "✓") : "—"}</b><small>${!h ? "المشاكل" : probs.length ? (probs.length === 1 ? "مشكلة" : "مشاكل") + " في البيت" : "مفيش مشاكل"}</small></button>
         <button data-h="power"><b>${cut}</b><small>آخر قطع كهربا</small></button>
       </div>
+      ${h && (h.net_on != null || h.netq) ? `<button class="hnet" data-h="net">${h.netq && h.netq.down ? `<span class="warn">📡 خط النت قاطع ${agoTxt(Date.now() / 1000 - h.netq.down)}</span>`
+        : `<span>📡 خط النت شغال${h.netq && h.netq.ping != null ? " · " + h.netq.ping + " ms" : ""}</span>`}${h.net_on != null ? `<span>📶 ${h.net_on} أجهزة متوصّلة</span>` : ""}</button>` : ""}
       ${h && (h.top_today || []).length ? `<div class="htop">${h.top_today.map(([n, mb]) => `<span>${esc(n)} <b>${mbTxt(mb)}</b></span>`).join("")}</div>` : ""}
       ${probs.length ? `<div class="hprob">${probs.slice(0, 3).map((p) => `<span>⚠️ ${esc(p[1])}</span>`).join("")}</div>` : ""}
       <button class="hlog" data-h="log"><span>${h && h.last_event ? (EV_KIND[h.last_event.k] || ["•"])[0] + " " + esc(h.last_event.x) + " · " + agoTxt(Date.now() / 1000 - h.last_event.t) : "📖 اللي حصل في البيت"}</span><b>سجل البيت ‹</b></button>
@@ -648,7 +650,7 @@
   function bindHouse() {   // again after each redraw of the card (it is replaced, with its handler)
     const c = $("#housecard"); if (!c) return;
     c.onclick = (e) => { const b = e.target.closest("[data-h]"); if (!b) return; native.vibrate(10);
-      const w = b.dataset.h; if (w === "issues") issuesSheet(); else if (w === "log") houseLog(); else devicesSheet(w === "devs" ? "" : w); };
+      const w = b.dataset.h; if (w === "issues") issuesSheet(); else if (w === "log") houseLog(); else if (w === "net") netView(); else devicesSheet(w === "devs" ? "" : w); };
   }
   function homeTab(s) {
     const last = History.all()[0];

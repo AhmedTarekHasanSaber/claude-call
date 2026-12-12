@@ -451,3 +451,5 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .nightcard .nlist{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}.nightcard .nlist span{font-size:14px}.nightcard small{opacity:.6;font-size:12px}
 .netview .netrow{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:none;border:0;color:inherit;font-family:inherit}
 .netview .netrow .dot{flex:none}.netview .newtag{font-size:11px;background:#ffb547;color:#000;border-radius:8px;padding:1px 6px;margin-inline-start:4px;font-weight:700}
+.housecard .hnet{display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:8px;padding:8px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.05);color:inherit;font-family:inherit;font-size:13px;text-align:start}
+.housecard .hnet .warn{color:#ffb547;font-weight:700}
