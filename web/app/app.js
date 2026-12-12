@@ -956,7 +956,7 @@
   }
   function homeTab(s) {
     return `
-      <div class="oneui-head"><h1>Claude Call</h1><div class="st" id="st"></div></div>
+      <div class="oneui-head"><h1 class="hmain"><span dir="ltr">Claude Call</span><span class="st" id="st"></span></h1></div>
       <div class="hero">${meshHTML}
         <div class="fabs">
           <div><button class="callfab pro" id="dial" style="--c1:#2fd06f;--c2:#0f7a3c">${I.phone}</button><div class="cap2">اتصل</div></div>

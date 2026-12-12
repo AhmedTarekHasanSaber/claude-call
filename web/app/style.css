@@ -100,7 +100,8 @@ input{font-family:inherit}
 .home{position:fixed;inset:0;overflow-y:auto;background:var(--bg);padding:0 14px calc(env(safe-area-inset-bottom) + 120px);user-select:text}
 .oneui-head{height:34vh;min-height:220px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:28px;text-align:center}
 .oneui-head h1{font-size:36px;font-weight:400}
-.oneui-head .st{margin-top:12px;display:flex;align-items:center;justify-content:center}
+.oneui-head .st{display:inline-flex;align-items:center;justify-content:center}
+.oneui-head h1.hmain{display:flex;align-items:center;justify-content:center;gap:14px}
 .oneui-head .st button.dot{width:16px;height:16px;border:0;padding:0;cursor:pointer;outline-offset:6px}
 .oneui-head .st button.dot.checking{animation:hbpulse .6s infinite}
 .dot{width:8px;height:8px;border-radius:50%;background:#77777c;display:inline-block}
