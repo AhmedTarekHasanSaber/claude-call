@@ -13,6 +13,7 @@ import java.nio.file.Files;
 public class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
+        Lan.app = getApplicationContext();
         Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             try {

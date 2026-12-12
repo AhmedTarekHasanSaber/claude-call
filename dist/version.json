@@ -1,5 +1,5 @@
 {
- "versionCode": 35,
+ "versionCode": 36,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "البرنامج بيدوّر على الـ NAS لوحده على واي فاي البيت، من غير نت ومن غير ما تكتب العنوان"
+ "notes": "البرنامج بيكلّم الـ NAS من بره البيت عن طريق Tailscale، من غير ntfy"
 }

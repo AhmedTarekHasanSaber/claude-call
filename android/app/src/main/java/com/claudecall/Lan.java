@@ -15,13 +15,33 @@ import javax.crypto.spec.SecretKeySpec;
 /** The house without internet: the NAS's own server on the home Wi-Fi (agent.py lan_get / lan_post).
  *  Only plain http to a private address (the NAS), the same signed messages as on ntfy. */
 public class Lan {
-    /** http://10.x / 172.16-31.x / 192.168.x with a port, nothing else. */
+    /** http://10.x / 172.16-31.x / 192.168.x, or the NAS's Tailscale address (100.64-127.x), with a port, nothing else. */
     static boolean allowed(String url) {
-        return url != null && url.matches("^http://(10\\.\\d+|172\\.(1[6-9]|2\\d|3[01])|192\\.168)\\.\\d+\\.\\d+:\\d+/cc/.*");
+        return url != null && url.matches("^http://(10\\.\\d+|172\\.(1[6-9]|2\\d|3[01])|192\\.168|100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))\\.\\d+\\.\\d+:\\d+/cc/.*");
     }
+
+    /** Away from home (he asked, Dec 12): the phone and the NAS are on his Tailscale, so a call to the NAS's Wi-Fi
+     *  address that doesn't answer goes to its Tailscale address (from the heartbeat, `ts`) instead; for a minute
+     *  after the Wi-Fi one failed it goes there at once (a private address off the Wi-Fi only times out). */
+    static volatile long lanBadUntil = 0;
+    static volatile android.content.Context app;
 
     /** Returns {code, body}. GET when body is empty. */
     static String[] fetch(String url, String body, int timeoutMs) {
+        android.content.Context c = app;
+        String lan = c == null ? "" : Prefs.lanBase(c), ts = c == null ? "" : Prefs.tsBase(c);
+        if (!lan.isEmpty() && !ts.isEmpty() && url != null && url.startsWith(lan + "/")) {
+            String alt = ts + url.substring(lan.length());
+            if (System.currentTimeMillis() < lanBadUntil) return fetch1(alt, body, timeoutMs);
+            String[] r = fetch1(url, body, Math.min(timeoutMs, 1500));
+            if (!"0".equals(r[0])) return r;
+            lanBadUntil = System.currentTimeMillis() + 60_000;
+            return fetch1(alt, body, timeoutMs);
+        }
+        return fetch1(url, body, timeoutMs);
+    }
+
+    static String[] fetch1(String url, String body, int timeoutMs) {
         if (!allowed(url)) return new String[]{"400", "{\"error\":\"not the NAS\"}"};
         HttpURLConnection h = null;
         try {

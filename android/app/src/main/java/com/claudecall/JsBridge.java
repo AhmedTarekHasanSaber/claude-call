@@ -197,6 +197,8 @@ public class JsBridge {
         }).start();
     }
     @JavascriptInterface public String getLanBase() { return Prefs.lanBase(a); }
+    /** The NAS's Tailscale address (heartbeat `ts`): used by Lan.fetch when the Wi-Fi address doesn't answer. */
+    @JavascriptInterface public void setTsBase(String u) { if (u != null && u.matches("^http://100\\.[\\d.]+:\\d+$")) Prefs.setTsBase(a, u); }
     /** Looks for the NAS on the home Wi-Fi; the answer comes as window.__lanCb(id, 200, base) ("" = not found). */
     @JavascriptInterface public void findNas(String id) {
         new Thread(() -> {

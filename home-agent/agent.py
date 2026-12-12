@@ -643,7 +643,7 @@ LAN_TOPICS = ("st", "q", "hb", "diag")
 def lan_get(path):
     u = urllib.parse.urlsplit(path); qs = dict(urllib.parse.parse_qsl(u.query)); parts = u.path.split("/")[2:]
     if parts == ["ping"]:
-        return 200, {"ok": True, "agent": RUNNING[:7], "t": time.time(), "app": os.path.exists(os.path.join(WEBAPP, "app/index.html"))}, None
+        return 200, {"ok": True, "agent": RUNNING[:7], "t": time.time(), "app": os.path.exists(os.path.join(WEBAPP, "app/index.html")), "ts": _ts_url()}, None
     if len(parts) == 2 and parts[0] == "out" and parts[1] in LAN_TOPICS:
         if not signing.verify({"id": qs.get("id", ""), "ts": qs.get("ts", ""), "text": "out:" + parts[1], "sig": qs.get("sig", "")}, "text"):
             return 403, {"error": "not signed"}, None
@@ -3841,7 +3841,7 @@ def heartbeat_loop():
             month = sum((e.get("month") or [0])[0] for e in u.get("devices", []))
             top = sorted(((e.get("today") or [0])[0], e["name"]) for e in u.get("devices", []))[-3:][::-1]
             cuts = _power_info().get("cuts") or []
-            hb = {"t": time.time(), "agent": RUNNING[:7], "up": STARTED, "jobs": JOBS[0], "wd": WD_OK[0], "lan": _clips_url(), "nb": ntfy.budget(),
+            hb = {"t": time.time(), "agent": RUNNING[:7], "up": STARTED, "jobs": JOBS[0], "wd": WD_OK[0], "lan": _clips_url(), "ts": _ts_url(), "nb": ntfy.budget(),
                                 "problems": [[p["key"], p.get("title", "")] for p in problems_list()][:8],
                                 "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"), "quota_gb": u.get("quota_gb") or 0,
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
@@ -3945,6 +3945,15 @@ def _clips_url():
     """Where the phone opens clips and the live view (on the home Wi-Fi)."""
     try: return f"http://{lan_ip(open('/data/tv_ip').read().strip() or '8.8.8.8')}:{FACE_PORT}"
     except OSError: return ""
+
+def _ts_url():
+    """The NAS's own server on his Tailscale (he asked, Dec 12: the app reaches the house from outside without ntfy;
+    the phone and the NAS are both on his tailnet). "" when the NAS has no Tailscale address."""
+    try:
+        ip = lan_ip("100.100.100.100")   # Tailscale's own address: the route to it leaves by tailscale0
+        a, b = (int(x) for x in ip.split(".")[:2])
+        return f"http://{ip}:{FACE_PORT}" if a == 100 and 64 <= b <= 127 else ""
+    except (OSError, ValueError): return ""
 
 def _last_clip():
     """The newest event clip (a split screen or one camera), for «الكليبات» on the phone."""

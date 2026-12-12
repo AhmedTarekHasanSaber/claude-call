@@ -1126,6 +1126,7 @@
     async refresh() {
       if (document.visibilityState === "hidden") return House.get();
       const keep = (m) => { const cur = House.get(); if (m.lan) Lan.setBase(m.lan);
+        if (m.ts && /^http:\/\/100\.[\d.]+:\d+$/.test(m.ts) && window.Native && window.Native.setTsBase) window.Native.setTsBase(m.ts);   // APK 36: away = the NAS over Tailscale
         if (!cur || typeof cur.t !== "number" || m.t >= cur.t) localStorage.setItem("houseHB", JSON.stringify(m)); };
       const viaLan = async () => {   // no internet: the heartbeat from the NAS itself on the home Wi-Fi
         if (!Lan.can()) return;
