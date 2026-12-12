@@ -108,7 +108,13 @@ class RouterHealth(Base):
         self.assertEqual(agent.router_health_once(bad, st, 1001400), [])
         self.assertEqual(agent.router_health_once(bad, st, 1001500), [])   # not again within 30 min
         self.assertEqual(agent.router_health_once(ok.replace("w eth1 1 5 5", "w eth1 1 5 x"), {}, 1009000), [])   # can't tell: nothing
-        self.assertEqual([c for c, _ in agent.router_health_once(ok.replace("nas 1", "nas 0"), st, 1005000)], ["service restart_wireless"])
+        st = {"seen": ["eapd", "nas"]}; self.assertEqual([c for c, _ in agent.router_health_once(ok.replace("nas 1", "nas 0"), st, 1005000)], ["service restart_wireless"])
+        st = {}; t = 2000000
+        for k in range(0, 3600, 180): agent.router_health_once(bad, st, t + k)   # an hour of devices that can't log in
+        self.assertEqual([c for c, _ in agent.router_health_once(bad, st, t + 3600)], ["reboot"])
+        self.assertNotIn("reboot", [c for c, _ in agent.router_health_once(bad, st, t + 7300)])   # not again within 6 h
+        st2 = {}; agent.router_health_once(bad, st2, t); agent.router_health_once(ok, st2, t + 1800)
+        self.assertNotIn("bad_since", st2)   # it came back: the hour starts again
 
 class Blocks(Base):
     def test_list_and_waste_answer(self):

@@ -1858,6 +1858,14 @@ def router_health_once(txt, st, now=None):
           "خدمة دخول الواي فاي (" + ", ".join(gone) + ") كانت واقفة") if gone else ""
     day = time.strftime("%Y-%m-%d", time.localtime(now))
     if st.get("wday") != day: st["wday"], st["wn"] = day, 0
+    # still broken an hour after it started, even after a Wi-Fi restart: the whole router restarts (he asked, Dec 12:
+    # «خلي ال NAS ياخد الاكشن ده لو الموضوع طول عن ساعه»; his own reboot fixed it), at most once in 6 hours
+    broken = bool(bad) or bool(gone) or procs.get("crond") == 0 or procs.get("dnsmasq") == 0
+    if not broken: st.pop("bad_since", None)
+    else: st.setdefault("bad_since", now)
+    if broken and now - st["bad_since"] >= 3600 and now - st.get("rlast", 0) > 6 * 3600:
+        st["rlast"] = now; st.pop("bad_since", None)
+        return [("reboot", "الراوتر فضل بايظ أكتر من ساعة بعد ما حاولت أصلّحه (" + (why or "خدماته واقفة") + ")")]
     if why and now - st.get("wlast", 0) > 1800 and st.get("wn", 0) < 4:
         st["wlast"], st["wn"], st["bad_prev"] = now, st.get("wn", 0) + 1, []
         todo.append(("service restart_wireless", why))
@@ -1871,6 +1879,9 @@ def router_health():
             except (OSError, ValueError): st = {}
             out = subprocess.run(["ssh", "router", RH_CMD], capture_output=True, text=True, timeout=60).stdout
             for cmd, why in router_health_once(out, st):
+                if cmd == "reboot":   # the ssh drops with the router; look again in 4 minutes
+                    json.dump(st, open(RH, "w")); diag(f"router-health: {why} -> reboot"); house_event("router", f"عملت ريستارت للراوتر: {why}")
+                    subprocess.run(["ssh", "router", "sleep 2; reboot"], capture_output=True, text=True, timeout=30); time.sleep(240); continue
                 r = subprocess.run(["ssh", "router", cmd + "; sleep 20; " + RH_CMD], capture_output=True, text=True, timeout=120).stdout
                 procs, radios = _rh_parse(r)
                 diag(f"router-health: {why} -> {cmd}; after: {procs} {radios}")
