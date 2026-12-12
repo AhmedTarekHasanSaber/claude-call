@@ -1,5 +1,5 @@
 {
-  "version": 179,
+  "version": 180,
   "files": [
     "app/app.js",
     "app/config.json",
@@ -17,6 +17,7 @@
     "tests/route.js",
     "tests/run.sh",
     "tests/sched_ui.js",
+    "tests/scroll_ui.js",
     "tests/served_ui.js",
     "tests/tool_ui.js",
     "tests/week_ui.js"

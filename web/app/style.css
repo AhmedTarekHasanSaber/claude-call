@@ -480,7 +480,7 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 #lanpill:active{transform:translateX(-50%) scale(.98)}
 .lanqq{font-size:16px;line-height:24px;margin:8px 0 16px;white-space:pre-wrap}
 .lanqt{width:100%;box-sizing:border-box;margin:12px 0 8px;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:inherit;font:inherit}
-.plansheet #plok{background:var(--blue);color:#fff}
+.plansheet #plok,.plansheet #ptok{background:var(--blue);color:#fff}
 .plansheet .plin{display:flex;align-items:center;gap:12px;margin:16px 0 8px;padding:8px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)}
 .plansheet .plin:focus-within{border-color:#6fd3ff;box-shadow:0 0 0 3px rgba(111,211,255,.18)}
 .plansheet .plin input{flex:1;min-width:0;border:0;background:none;color:inherit;font-family:inherit;font-weight:600;font-size:30px;line-height:36px;outline:none;direction:ltr;text-align:right}

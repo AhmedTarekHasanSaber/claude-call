@@ -2544,7 +2544,7 @@ def _usage_view():
     for e in out:
         e["d14"] = [round(sum((ud.get(dd) or {}).get(e["mac"], [0, 0])) / 1e6) for dd in days14]
     return {"from": m0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
-            "quota_gb": _quota().get("gb") or 0, "month_total_gb": _month_total_gb(u)}
+            "quota_gb": _plan()[0], "plan_gb": _quota().get("gb") or 0, "topup": _plan()[1], "month_total_gb": _month_total_gb(u)}
 
 def watch_hogs():
     """The owner (Dec 11): «لو جهاز سحب انترنت بسرعه و كان بيستهلك اعلي من الطبيعي كلمني فورا», checked every
@@ -2718,19 +2718,66 @@ def _quota():
 def _quota_save(q):
     tmp = QUOTA + ".tmp"; json.dump(q, open(tmp, "w")); os.replace(tmp, QUOTA)
 
+def _plan(q=None):
+    """(limit in GB for this month, the top-up or None). A top-up = he recharged mid-month after the plan ran out (Dec 12:
+    20 GB till the 15th): the limit is what the house had used when he recharged + its size, until the next 15th."""
+    q = q if q is not None else _quota(); t = q.get("topup") or {}
+    if t.get("gb") and t.get("cycle") == _cycle()[0]: return round(t.get("base", 0) + t["gb"], 2), t
+    return q.get("gb") or 0, None
+
+def _set_topup(gb, base=None):
+    q = _quota()
+    if not gb: q.pop("topup", None)
+    else:
+        if base is None:
+            try: base = _month_total_gb(json.load(open(USAGE))) or 0
+            except (OSError, ValueError): base = 0
+        q["topup"] = {"gb": float(gb), "base": round(base, 2), "cycle": _cycle()[0], "at": time.time()}
+    _quota_save(q); return q
+
+def topup_seed_once():
+    """Dec 12: the line's data ran out at 04:45 (the line monitor saw it down till 10:05) and he recharged 20 GB till the
+    next 15th. The house had used today's 1.51 GB by then (the heartbeat at 04:47), so the top-up starts from there."""
+    mark = "/data/topup_seed_1212"
+    if os.path.exists(mark) or time.strftime("%Y-%m-%d") > "2026-12-14": return
+    time.sleep(60)
+    try:
+        u = json.load(open(USAGE)); first = _cycle()[0]; today = time.strftime("%Y-%m-%d")
+        yday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
+        before = usage_table(first, yday, u)["total_gb"] if yday >= first else 0
+        _set_topup(20, before + 1.51)
+        open(mark, "w").write(time.ctime())
+        q = _quota(); diag(f"topup seeded: 20 GB from {q['topup']['base']} GB used, till the 15th")
+        house_event("net", "اتشحن ٢٠ جيجا لحد يوم ١٥ (الباقة كانت خلصت الساعة ٤:٤٥ الصبح)")
+    except Exception as e:
+        print("topup seed:", e, flush=True)
+
 def _days_ar(n):
     return "يوم واحد" if n == 1 else "يومين" if n == 2 else f"{n} أيام" if 3 <= n <= 10 else f"{n} يوم"
 
 def check_quota(u):
     """The line is metered (its data ran out once): with a plan set in the app, a call when the month (from the 15th)
     passes 80 % of it and again at 100 %, once each per month."""
-    q = _quota(); gb = q.get("gb") or 0
+    q = _quota(); gb, top = _plan(q)
     if not gb or not 9 <= time.localtime().tm_hour < 23: return   # not while he sleeps: the morning check tells him
     first, end = _cycle(); today = time.strftime("%Y-%m-%d")
     used = usage_table(first, today, u)["total_gb"]
     sent = q.get("sent") or {}
-    if sent.get("cycle") != first: sent = {"cycle": first}
+    key = first if not top else f"{first}+{int(top['at'])}"   # a top-up starts its own 80 % / 100 % calls
+    if sent.get("cycle") != key: sent = {"cycle": key}
     left_days = -int(-(time.mktime(time.strptime(end, "%Y-%m-%d")) + 86400 - time.time()) // 86400)
+    if top:
+        tu = round(max(0.0, used - top["base"]), 1); tg = top["gb"]
+        for lvl in (100, 80):
+            if tu >= tg * lvl / 100 and str(lvl) not in sent:
+                for l2 in (80, 100):
+                    if l2 <= lvl: sent.setdefault(str(l2), time.time())
+                txt = (f"الـ {round(tg)} جيجا اللي شحنتها خلصوا، والشهر لسه فاضل فيه {_days_ar(left_days)} على يوم 15." if lvl == 100
+                       else f"استهلكنا {tu} جيجا من الـ {round(tg)} اللي شحنتها، فاضل {round(tg - tu, 1)} جيجا بس لحد يوم 15 ({_days_ar(left_days)}).")
+                report(txt, None, "باقة النت"); house_event("net", txt[:200])
+                ntfy.publish("diag", {"probe": "quota", "level": lvl, "topup_used_gb": tu, "topup_gb": tg})
+                break
+        q["sent"] = sent; _quota_save(q); return
     for lvl in (100, 80):
         if used >= gb * lvl / 100 and str(lvl) not in sent:
             for l2 in (80, 100):   # past 100 at once = no 80 % call after it
@@ -2781,8 +2828,9 @@ def watch_usage():
                     done = (time.time() - time.mktime(time.strptime(first, "%Y-%m-%d"))) / 86400
                     whole = (time.mktime(time.strptime(end, "%Y-%m-%d")) + 86400 - time.mktime(time.strptime(first, "%Y-%m-%d"))) / 86400
                     if done >= 2: txt += f" على المعدل ده الشهر هيقفل على حوالي {round(tb['total_gb'] / done * whole)} جيجا."
-                    qg = _quota().get("gb") or 0
-                    if qg: txt += (f" من الباقة ({round(qg)} جيجا) فاضل {round(qg - tb['total_gb'], 1)} جيجا." if tb["total_gb"] < qg else f" الباقة ({round(qg)} جيجا) خلصت.")
+                    qg, top = _plan()
+                    if top: txt += (f" من الـ {round(top['gb'])} جيجا اللي شحنتها فاضل {round(qg - tb['total_gb'], 1)} جيجا." if tb["total_gb"] < qg else f" الـ {round(top['gb'])} جيجا اللي شحنتها خلصوا.")
+                    elif qg: txt += (f" من الباقة ({round(qg)} جيجا) فاضل {round(qg - tb['total_gb'], 1)} جيجا." if tb["total_gb"] < qg else f" الباقة ({round(qg)} جيجا) خلصت.")
                 except Exception as e: print("usage names in call:", e, flush=True)
                 report(txt, None, "استهلاك النت")
                 ntfy.publish("diag", {"probe": "usage-day", **tb})
@@ -3427,6 +3475,9 @@ def devices(msg):
                     if (t["say_as"] or "").strip() and t["say_as"].strip() != n: sa[n] = t["say_as"].strip()
                     else: sa.pop(n, None)
             _tags_save(c)
+            if "topup" in req:   # «شحنت باقة إضافية»: GB till the next 15th, counted from what the house used by now (0 = remove)
+                q = _set_topup(max(0.0, float(req["topup"] or 0)))
+                house_event("net", f"اتشحن {round(q['topup']['gb'])} جيجا لحد يوم ١٥" if q.get("topup") else "الشحنة الإضافية اتشالت")
             if "quota" in req:   # «باقة الشهر» in GB (0 = open line, no plan)
                 q = _quota(); q["gb"] = max(0.0, float(req["quota"] or 0)); _quota_save(q)
                 house_event("net", f"باقة النت اتظبطت على {round(q['gb'])} جيجا في الشهر" if q["gb"] else "باقة النت اتشالت (مفتوح)")
@@ -3813,5 +3864,6 @@ if __name__ == "__main__":
     threading.Thread(target=watch_calls, daemon=True).start()
     threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()
-    threading.Thread(target=webapp_mirror, daemon=True).start()   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
+    threading.Thread(target=webapp_mirror, daemon=True).start()
+    threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()

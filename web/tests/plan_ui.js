@@ -29,6 +29,8 @@ const { chromium } = require('playwright');
   if (!sent.some(t => t.includes('"quota":325.5'))) errs.push('typed plan not sent: ' + sent.join(','));
   await p.evaluate(() => document.querySelector('#plan').click()); await p.waitForTimeout(300); await p.fill('#plv', 'abc'); await p.click('#plok'); await p.waitForTimeout(300);
   if (!(await p.$('.plansheet'))) errs.push('bad number closed the card');
+  await p.fill('#ptv', '20'); await p.screenshot({ path: require('os').tmpdir() + '/cc-plan4.png' }); await p.click('#ptok'); await p.waitForTimeout(1500);
+  if (!sent.some(t => t.includes('"topup":20'))) errs.push('top-up not sent: ' + sent.join(','));
   console.log(errs.join('|')||'no errors'); await b.close(); return;
   await p.screenshot({ path: require('os').tmpdir() + '/cc-pause1.png' });
   await p.evaluate(() => document.querySelector('[data-pause]').click()); await p.waitForTimeout(400);

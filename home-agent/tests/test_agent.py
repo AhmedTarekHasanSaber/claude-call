@@ -47,6 +47,19 @@ class Quota(Base):
         for v in (50, 81, 85, 101, 120): tot[0] = v; agent.check_quota({})
         self.assertEqual(len(self.rep), 2)
 
+    def test_topup_limit_and_calls(self):
+        agent._quota_save({"gb": 140}); agent.USAGE = os.path.join(self.d, "usage")
+        tot = [150.0]; agent.usage_table = lambda f, t, u: {"total_gb": tot[0]}; agent._month_total_gb = lambda u: tot[0]
+        json.dump({"days": {"x": {}}}, open(agent.USAGE, "w"))
+        agent._set_topup(20)
+        self.assertEqual(agent._plan()[0], 170.0)
+        self.assertEqual(agent._usage_view()["quota_gb"], 170.0)
+        if 9 <= time.localtime().tm_hour < 23:
+            for v in (160, 166.5, 171): tot[0] = v; agent.check_quota({})
+            self.assertEqual(len(self.rep), 2); self.assertIn("شحنتها", self.rep[0])
+        q = agent._quota(); q["topup"]["cycle"] = "2000-01-15"; agent._quota_save(q)
+        self.assertEqual(agent._plan(), (140, None))   # the next month goes back to the plan
+
 class NetDevices(Base):
     def test_new_device_after_first_hour_and_static_arp(self):
         L = "1 AA:AA:AA:AA:AA:01 10.0.0.5 pc *\n"

@@ -582,6 +582,9 @@
   let homeTimer, tab = sessionStorage.getItem("tab") || "home";
   // the call put the phone in "communication" audio mode; put it back, or the phone (and APK 31) thinks you're on a call from then on
   function endCallNow(remove) { try { native.setSpeaker(false); } catch (e) {} native.endCall(remove); }
+  let lastTap = null;   // the last thing touched on the page (renderHome keeps it in place)
+  document.addEventListener("pointerdown", (e) => { lastTap = e.target; }, true);
+  document.addEventListener("click", (e) => { lastTap = e.target; }, true);
   function renderHome() {
     clearInterval(homeTimer);
     const s = JSON.parse(native.getState());
@@ -591,6 +594,14 @@
     else if (tab === "callers") body = `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>مين يكلمني</h1></div>
       <p class="hint-p">لكل برنامج اختار يكلمك في إيه، أو اقفله خالص. لو قفلته، طلباته هتفضل على الكمبيوتر بس.</p>${callersCard()}`;
     else body = settingsTab(s);
+    // a redraw after a tap (a switch, a toggle, a refresh) keeps the page where it was: it jumped to the top before
+    // (he asked, Dec 12: «وضع الطيران»). Only a new tab starts at the top.
+    const old = app.querySelector(".home"), keep = old && renderHome.tab === tab ? { y: old.scrollTop,
+      x: [...old.querySelectorAll(".quick,.recf,.chips")].map((e) => e.scrollLeft) } : null;
+    // what he tapped stays under his finger even when something above it grows or shrinks (a card that shows or hides)
+    const tapped = keep && lastTap && old.contains(lastTap) ? lastTap.closest("[id]") : null;
+    if (tapped && tapped !== old) { keep.id = tapped.id; keep.top = tapped.getBoundingClientRect().top; }
+    renderHome.tab = tab;
     app.innerHTML = `<div class="home">${body}</div>
       <nav class="nav">
         <button data-t="home" class="${tab === "home" ? "on" : ""}">${I.home}الرئيسية</button>
@@ -611,6 +622,10 @@
       const nw = $("#nightwrap"); if (nw && tab === "home") { const html = nightCard(); if (nw.innerHTML !== html) nw.innerHTML = html; } });
     if (tab === "home") house();
     refresh(); homeTimer = setInterval(() => { refresh(); if (tab === "home" && ++n % 40 === 0) house(); }, 1500);
+    // put the page back once everything drawn now is in place (bindHome / refresh fill parts of it)
+    if (keep) { const h = app.querySelector(".home"); h.scrollTop = keep.y;
+      const a = keep.id && document.getElementById(keep.id); if (a && h.contains(a)) h.scrollTop += a.getBoundingClientRect().top - keep.top;
+      h.querySelectorAll(".quick,.recf,.chips").forEach((e, i) => { if (keep.x[i] != null) e.scrollLeft = keep.x[i]; }); }
   }
 
   // «البيت دلوقتي»: is the NAS alive, today's internet, open problems, the last power cut; each opens its page
@@ -987,6 +1002,7 @@
     let phone = Always.all(), nas = null, nasOn = new Set(), phoneOn = new Set(phone), nasErr = "";
     const row = (grp, k, on, label) => `<label class="alw"><input type="checkbox" data-g="${grp}" data-k="${esc(k)}" ${on ? "checked" : ""}><span>${esc(label)}</span></label>`;
     const draw = () => {
+      const prev = sheet.querySelector(".alwsheet"), top = prev ? prev.scrollTop : 0;   // a tap redraws: stay where he was
       sheet.innerHTML = `<div class="sheet-bg show" id="asbg"></div><div class="sheet show alwsheet"><div>
         <h3>متسألنيش تاني</h3><p>العلامة معناها إنه بيوافق لوحده من غير ما يكلمك. شيلها عشان يرجع يسألك.</p>
         <div class="sec">${P.nas}الـ NAS</div>
@@ -995,6 +1011,7 @@
         ${phone.length ? phone.map((k) => row("phone", k, phoneOn.has(k), alwaysLabel(k))).join("") : `<div class="empty">مفيش حاجة</div>`}
         <small class="rhint">الماك والداينابوك فاكرين اختياراتهم على الجهاز نفسه (ملف always.json جوه فولدر ‎.claude-call).</small>
         <button class="opt" id="asdone">تمام</button></div></div>`;
+      sheet.querySelector(".alwsheet").scrollTop = top;
       sheet.querySelector("#asbg").onclick = close;
       sheet.querySelector("#asdone").onclick = close;
       sheet.querySelectorAll("input[data-g]").forEach((c) => c.onchange = () => {
@@ -1149,7 +1166,7 @@
   DEV_ICONS.tag = "<path d=\"M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63ZM84,96A12,12,0,1,1,96,84,12,12,0,0,1,84,96Z\"/>";
   // «باقة الشهر»: he types the plan himself (he asked, Dec 12), Arabic or Latin digits, decimals ok; a few common sizes
   // under it fill the box with one tap
-  function planSheet(cur, save) {
+  function planSheet(cur, save, topup, saveTop) {
     const m = document.createElement("div");
     m.innerHTML = `<div class="sheet-bg show" id="plbg"></div><div class="sheet show alwsheet plansheet"><div>
       <h3>باقة النت في الشهر <small>من يوم 15 لـ 15</small></h3>
@@ -1158,6 +1175,10 @@
       <div class="plchips">${[140, 200, 250, 300, 400, 600, 1000].map((g) => `<button class="pwp${g === cur ? " on" : ""}" data-g="${g}">${g}</button>`).join("")}</div>
       <button class="opt" id="plok">احفظ الباقة</button>
       ${cur ? `<button class="opt ghost" id="ploff">شيل الباقة (نت مفتوح)</button>` : ""}
+      ${saveTop ? `<div class="sec">الباقة خلصت وشحنت؟</div>
+      <small class="rhint">${topup ? `شحنة ${Math.round(topup.gb)} جيجا شغالة لحد يوم 15 (من ساعة ما كان البيت سحب ${topup.base} جيجا)` : "اكتب الشحنة: البرنامج يعدّ منها من دلوقتي لحد يوم 15، وبعدها يرجع للباقة"}</small>
+      <label class="plin"><input id="ptv" inputmode="decimal" autocomplete="off" placeholder="مثلاً 20" value="${topup ? esc(String(topup.gb)) : ""}"><span>جيجا</span></label>
+      <button class="opt" id="ptok">احفظ الشحنة</button>${topup ? `<button class="opt ghost" id="ptoff">شيل الشحنة</button>` : ""}` : ""}
       <button class="opt ghost" id="plx">رجوع</button></div></div>`;
     document.body.appendChild(m);
     const inp = m.querySelector("#plv"), hint = m.querySelector("#plh"), close = () => m.remove();
@@ -1169,6 +1190,12 @@
     const ok = () => { const v = val(); if (!(v >= 1 && v <= 100000)) { inp.oninput(); inp.focus(); return; } close(); save(Math.round(v * 10) / 10); };
     m.querySelector("#plok").onclick = ok; inp.onkeydown = (e) => { if (e.key === "Enter") ok(); };
     const off = m.querySelector("#ploff"); if (off) off.onclick = () => { close(); save(0); };
+    const pt = m.querySelector("#ptv");
+    if (pt) {
+      const tv = () => { const t = pt.value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".").replace(/[^\d.]/g, ""); return t ? +t : NaN; };
+      m.querySelector("#ptok").onclick = () => { const v = tv(); if (!(v >= 1 && v <= 10000)) { pt.focus(); toast("اكتب الشحنة بالجيجا"); return; } close(); saveTop(Math.round(v * 10) / 10); };
+      const po = m.querySelector("#ptoff"); if (po) po.onclick = () => { close(); saveTop(0); };
+    }
     setTimeout(() => { inp.focus(); inp.select(); }, 250);
   }
   // a small menu over «الأجهزة»: items are [label, action, risky]; risky ones (they cut something off) ask twice
@@ -1274,9 +1301,9 @@
         // «باقة الشهر» (the line is metered): how much of the plan is used and what is left; a tap sets it (the NAS calls at 80 % and 100 %)
         const planBar = () => { const q = u.quota_gb || 0, t = u.month_total_gb != null ? u.month_total_gb : (u.devices || []).reduce((a, e) => a + ((e.month || [0])[0] || 0), 0) / 1000;
           if (!q) return `<button class="planbar none" id="plan"><span>${P.box}باقة الشهر: مش متحددة</span><b>حدّدها ‹</b></button>`;
-          const pc = Math.min(100, t / q * 100), cls = pc >= 100 ? "bad" : pc >= 80 ? "warn" : "ok";
-          return `<button class="planbar" id="plan"><div class="pbt"><span>${P.box}باقة الشهر ${Math.round(q)} جيجا</span><b class="${cls}">${t >= q ? "خلصت" : "فاضل " + (q - t).toFixed(q - t >= 10 ? 0 : 1) + " جيجا"}</b></div>
-            <div class="pbar"><i class="${cls}" style="width:${pc.toFixed(1)}%"></i></div><small>${Math.round(pc)}٪ من الباقة · الـ NAS بيكلمك عند ٨٠٪ و١٠٠٪</small></button>`; };
+          const tp = u.topup, pc = Math.min(100, tp ? Math.max(0, t - tp.base) / tp.gb * 100 : t / q * 100), cls = pc >= 100 ? "bad" : pc >= 80 ? "warn" : "ok";
+          return `<button class="planbar" id="plan"><div class="pbt"><span>${P.box}${tp ? "شحنة " + Math.round(tp.gb) + " جيجا لحد يوم 15" : "باقة الشهر " + Math.round(q) + " جيجا"}</span><b class="${cls}">${t >= q ? "خلصت" : "فاضل " + (q - t).toFixed(q - t >= 10 ? 0 : 1) + " جيجا"}</b></div>
+            <div class="pbar"><i class="${cls}" style="width:${pc.toFixed(1)}%"></i></div><small>${Math.round(pc)}٪ من ${tp ? "الشحنة" : "الباقة"} · الـ NAS بيكلمك عند ٨٠٪ و١٠٠٪</small></button>`; };
         const proj = (t) => { if (!u.from) return ""; const a = new Date(u.from + "T00:00"), b = new Date(a); b.setMonth(b.getMonth() + 1);
           const at = (u.updated ? u.updated * 1000 : 0) || UsageCache.at() || Date.now(), done = (at - a) / 864e5, all = (b - a) / 864e5;
           return done >= 2 && done <= all && t > 0 ? sz(t / done * all) : ""; };
@@ -1321,7 +1348,9 @@
         const pl = m.querySelector("#plan"); if (pl) pl.onclick = () => { native.vibrate(10);
           const setQ = (gb) => { toast("بحفظ الباقة…"); nasDevices({ op: "set", quota: gb }).then(() => { u.quota_gb = gb; if (m.isConnected) render(); toast(gb ? "✓ الباقة " + gb + " جيجا" : "✓ من غير باقة"); UsageCache.refresh(); })
             .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
-          planSheet(u.quota_gb || 0, setQ); };
+          const setT = (gb) => { toast("بحفظ الشحنة…"); nasDevices({ op: "set", topup: gb }).then(() => { toast(gb ? "✓ الشحنة " + gb + " جيجا لحد يوم 15" : "✓ الشحنة اتشالت"); UsageCache.refresh().then((c) => { if (c) { u = c; if (m.isConnected) render(); } }); })
+            .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
+          planSheet(u.plan_gb != null ? u.plan_gb : (u.quota_gb || 0), setQ, u.topup, setT); };
         m.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => { open = open === b.dataset.dev ? null : b.dataset.dev; native.vibrate(10); render(); });
         // pause a device's internet (Google Nest / Plume style): the router ends it on time by itself
         const devAct = (cmd, wait) => { toast(wait); nasDevices(cmd).then((r) => { toast(r.result || "✓");
