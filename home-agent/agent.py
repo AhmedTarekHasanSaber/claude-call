@@ -3693,12 +3693,14 @@ def save_good_once():
     except Exception as e: print("save good:", e, flush=True)
 
 def watch_updates():
-    """Every 10 minutes: a new version of this agent on GitHub is deployed by itself, when no job is running."""
-    time.sleep(300)
+    """Every 10 minutes: a new version of this agent on GitHub is deployed by itself, when no job is running
+    (or after 20 minutes of jobs back to back)."""
+    time.sleep(300); busy_since = time.time()
     while True:
         try:
-            if JOBS[0]:   # a job is running: look again in a minute, not in 10 (camera fixes kept every slot busy)
-                time.sleep(60); continue
+            if JOBS[0] and time.time() - busy_since < 1200:   # a job is running: look again in a minute, not in 10
+                time.sleep(60); continue                     # (Dec 12: camera fixes kept every slot busy and a router fix
+            busy_since = time.time()                         # waited 40 min: after 20 min busy the update goes anyway)
             r = nas_update(auto=True)
             if r and "على آخر نسخة" not in r: print("auto update:", r, flush=True)
         except Exception as e:
