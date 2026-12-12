@@ -1117,7 +1117,10 @@
         if (!cur || typeof cur.t !== "number" || m.t >= cur.t) localStorage.setItem("houseHB", JSON.stringify(m)); };
       const viaLan = async () => {   // no internet: the heartbeat from the NAS itself on the home Wi-Fi
         if (!Lan.can()) return;
-        try { const ms = (await Lan.out("hb", Date.now() / 1000 - 2400)).filter((m) => m && typeof m.t === "number"); if (ms.length) keep(ms[ms.length - 1]); HomeLine.draw(); return true; } catch (e) { return false; }
+        try { const ms = (await Lan.out("hb", Date.now() / 1000 - 2400)).filter((m) => m && typeof m.t === "number"); if (ms.length) keep(ms[ms.length - 1]); HomeLine.draw(); return true; } catch (e) {
+          // the NAS answered but refused the key (a reinstall makes a new random one): say it once, where to fix it
+          if (/مفتاح/.test(e.message) && !Lan.keyTold) { Lan.keyTold = 1; toast("الـ NAS رافض مفتاح البيت: حط المفتاح القديم في «الإعدادات ← الاتصال ومساعد البيت»"); }
+          return false; }
       };
       if (Lan.served) { await viaLan(); return House.get(); }
       // on the home Wi-Fi the heartbeat comes from the NAS itself (no internet); away, from ntfy
@@ -1126,7 +1129,7 @@
         const st = JSON.parse(native.getState());
         if (!st.server || !st.channel) return House.get();
         const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
-        const r = await fetch(`${st.server}/${st.channel}-hb/json?poll=1&since=${House.get() ? "35m" : "60m"}`, { signal: ac.signal });
+        const r = await fetch(`${st.server}/${st.channel}-hb/json?poll=1&since=${!Lan.base() ? "12h" : House.get() ? "35m" : "60m"}`, { signal: ac.signal });
         const lines = (await r.text()).trim().split("\n").filter(Boolean);
         for (let i = lines.length - 1; i >= 0; i--) {
           let m;
@@ -1134,6 +1137,9 @@
             m = ev.attachment && ev.attachment.url ? await (await fetch(ev.attachment.url, { signal: ac.signal })).json() : JSON.parse(ev.message); }   // over 4 KB comes as a file
           catch (e) { continue; }
           if (!m || typeof m.t !== "number") continue;
+          // a fresh install doesn't know the NAS yet: reading ntfy costs nothing (only posting is limited), and any
+          // heartbeat of the last 12 h carries its address on the Wi-Fi, so the app talks to it inside the house at once
+          if (!Lan.base() && m.lan) { Lan.setBase(m.lan); keep(m); await viaLan(); break; }
           keep(m);
           break;
         }
