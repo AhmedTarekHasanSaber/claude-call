@@ -503,3 +503,10 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .quick span{color:#9ad0ff}
 .wtile>span{color:#9ad0ff}
 .sec .ph{width:14px;height:14px;vertical-align:-2px}
+/* two internet lines, one bar each */
+.planbar.lines{display:block}
+.planbar .lnrow+.lnrow{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+.lndot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8e8e93;margin-inline-end:8px;vertical-align:1px}
+.lndot.on{background:#34c759;box-shadow:0 0 8px rgba(52,199,89,.6)}
+.lnedit{margin:12px 0}.lnedit .pbt{display:flex;justify-content:space-between;align-items:center}
+.plansheet .lnsave{background:var(--blue);color:#fff}

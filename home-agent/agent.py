@@ -1600,6 +1600,13 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
         ("run", "sh /jffs/scripts/cc-flows.sh tick; sleep 30; sh /jffs/scripts/cc-flows.sh tick; echo acc: $(wc -l < /tmp/ccflows.acc); sort -k3 -nr /tmp/ccflows.acc | head -5; "
                 "echo map: $(wc -l < /tmp/ccdns.map); tail -3 /tmp/ccdns.map; sh /jffs/scripts/cc-wu.sh resolve; sh /jffs/scripts/cc-wu.sh ensure; iptables -nL FORWARD --line-numbers | head -4"),
     ]),
+    ("r19-dualwan", [   # read-only: the two lines (dual WAN, he said Dec 12: 140 GB + 225 GB, the router moves to the other when one runs out)
+        ("cfg", "for k in wans_dualwan wans_mode wans_lb_ratio wans_standby wan_primary wandog_enable wandog_target wandog_maxfail wans_routing_enable; do echo $k=$(nvram get $k); done; "
+                "for u in 0 1; do for k in proto ifname pppoe_ifname state_t sbstate_t auxstate_t ipaddr gateway dns hwaddr; do echo wan${u}_$k=$(nvram get wan${u}_$k); done; done"),
+        ("ifs", "for i in $(ls /sys/class/net); do echo $i $(cat /sys/class/net/$i/statistics/rx_bytes) $(cat /sys/class/net/$i/statistics/tx_bytes) $(cat /sys/class/net/$i/operstate); done; ip route | head -12; ip rule | head -12"),
+        ("log", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -i -E 'wan|dualwan|failover|wanduck|dsl|usb.*modem' | grep -v -E 'dnsmasq.*query' | tail -60"),
+        ("wan", "sh /jffs/scripts/cc-wan.sh show 2>&1 | head -20"),
+    ]),
 ]
 ROUTER_EXTRA = {"r3-who": [("nas_dev", ["ssh", "nas", "cat /proc/uptime; cat /proc/net/dev"])],
                 "r15-after-cut": [("nas", ["ssh", "nas", "uptime; df -h /volume1 | tail -1; docker ps -a --format '{{.Names}} {{.Status}}' | grep -v ' Up ' ; echo up: $(docker ps -q | wc -l)"])]}
@@ -2240,10 +2247,15 @@ def watch_names():
             cmd = ("cat /proc/net/arp; echo ==flows; sh /jffs/scripts/cc-flows.sh take; echo ==wuta; sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db "
                    "\"select lower(mac), sum(rx + tx) from traffic where app_name = 'Windows Update' and timestamp > strftime('%s', 'now') - 86400 group by 1\""
                    "; echo ==net; cat /jffs/ccnet.log 2>/dev/null; echo ==ping; tail -20 /tmp/ccnet.ping 2>/dev/null; echo ==fail; cat /tmp/ccnet.fail 2>/dev/null"
-                   "; echo ==pz; cat /jffs/ccpause.list 2>/dev/null; echo ==sc; cat /jffs/ccsched.list 2>/dev/null")
+                   "; echo ==pz; cat /jffs/ccpause.list 2>/dev/null; echo ==sc; cat /jffs/ccsched.list 2>/dev/null"
+                   "; echo ==wanx; sh /jffs/scripts/cc-wan.sh show 2>/dev/null")
             cmd = "cat /var/lib/misc/dnsmasq.leases; echo ==arp; " + cmd
             t_ssh = time.time()
             out = subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=120).stdout
+            out, got_w, wan_txt = out.partition("==wanx\n")
+            try:
+                if got_w and "==days" in wan_txt: _wan_update(wan_txt)
+            except Exception as e: print("wan:", e, flush=True)
             out, got_pz, pz_txt = out.partition("==pz\n")
             try:
                 if got_pz and "==sc" in pz_txt: _pause_sync(pz_txt, t_ssh)   # only a full answer (an ssh cut short must not clear them)
@@ -2544,7 +2556,8 @@ def _usage_view():
     for e in out:
         e["d14"] = [round(sum((ud.get(dd) or {}).get(e["mac"], [0, 0])) / 1e6) for dd in days14]
     return {"from": m0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
-            "quota_gb": _plan()[0], "plan_gb": _quota().get("gb") or 0, "topup": _plan()[1], "month_total_gb": _month_total_gb(u)}
+            "quota_gb": _plan()[0], "plan_gb": _quota().get("gb") or 0, "topup": _plan()[1], "month_total_gb": _month_total_gb(u),
+            "lines": _lines_view()}
 
 def watch_hogs():
     """The owner (Dec 11): «لو جهاز سحب انترنت بسرعه و كان بيستهلك اعلي من الطبيعي كلمني فورا», checked every
@@ -2718,6 +2731,116 @@ def _quota():
 def _quota_save(q):
     tmp = QUOTA + ".tmp"; json.dump(q, open(tmp, "w")); os.replace(tmp, QUOTA)
 
+# ---- two internet lines (dual WAN), each with its own plan (Dec 12: 140 GB and 225 GB; when one runs out the router
+# moves to the other). The router counts each line itself (cc-wan.sh); the NAS keeps the days and works out what is left.
+WAN = "/data/wan.json"   # {"at", "mode", "units": {u: {if, state, ...}}, "days": {u: {day: bytes}}, "seen": epoch of the last log line}
+
+def _wan_update(txt):
+    try: w = json.load(open(WAN))
+    except (OSError, ValueError): w = {}
+    units, days, logs, sect = {}, w.get("days") or {}, [], ""
+    today = time.strftime("%Y-%m-%d")
+    for ln in txt.splitlines():
+        if ln.startswith("==mode"): w["mode"] = dict(kv.split("=", 1) for kv in re.findall(r"(\w+=\S*)", ln[6:])); continue
+        if ln.startswith("==unit"):
+            m = re.match(r"==unit (\d) (.*)", ln)
+            if not m: continue
+            u, rest = m.group(1), m.group(2)
+            d = dict(re.findall(r"(\w+)=(\S*)", rest.split(" today=")[0]))
+            t = re.search(r"today=(\S+) (\d+)", rest)
+            if t:
+                dd = days.setdefault(u, {}); dd[t.group(1)] = max(dd.get(t.group(1), 0), int(t.group(2)))
+                d["today_day"], d["today_b"] = t.group(1), int(t.group(2))
+            units[u] = d; continue
+        if ln.startswith("=="): sect = ln[2:].strip(); continue
+        f = ln.split()
+        if sect == "days" and len(f) == 3 and f[2].isdigit():
+            dd = days.setdefault(f[1], {}); dd[f[0]] = max(dd.get(f[0], 0), int(f[2]))
+        elif sect == "log" and len(f) == 3 and f[0].isdigit(): logs.append((int(f[0]), f[1], f[2]))
+    for u in days:   # keep 70 days
+        for k in sorted(days[u])[:-70]: del days[u][k]
+    seen = w.get("seen") or 0
+    for t, u, st in logs:   # a line going down or coming back goes to the logbook (first read: just remember)
+        if t > seen and seen:
+            nm = _line_name(u)
+            house_event("net", f"{nm} {'رجع شغال' if st == '2' else 'فصل'}")
+            diag(f"wan {u} state {st}")
+    if logs: w["seen"] = max(seen, max(t for t, _, _ in logs))
+    w.update(at=time.time(), units=units or w.get("units") or {}, days=days)
+    tmp = WAN + ".tmp"; json.dump(w, open(tmp, "w")); os.replace(tmp, WAN)
+
+def _line_name(u):
+    ln = (_quota().get("lines") or {}).get(str(u)) or {}
+    return ln.get("name") or (f"خط الـ {round(ln['gb'])} جيجا" if ln.get("gb") else f"الخط {int(u) + 1}")
+
+def _cycle_from(day, now=None):
+    """Start (YYYY-MM-DD) of a line's month that renews on `day`."""
+    t = time.localtime(now or time.time()); y, m = t.tm_year, t.tm_mon
+    if t.tm_mday < day: m -= 1
+    if m == 0: y, m = y - 1, 12
+    return f"{y:04d}-{m:02d}-{min(day, 28):02d}"
+
+def _lines_view():
+    """Each internet line: its plan, what it used this month (as far as the router counted), what is left, on or not.
+    `left` comes from what he typed from the line's app (an anchor) minus what went through since, else plan - used."""
+    try: w = json.load(open(WAN))
+    except (OSError, ValueError): return []
+    q = (_quota().get("lines") or {}); out = []
+    for u, d in sorted((w.get("units") or {}).items()):
+        if not d.get("if") and not (w.get("days") or {}).get(u): continue
+        cfg = q.get(u) or {}; days = (w.get("days") or {}).get(u) or {}
+        first = _cycle_from(int(cfg.get("day") or 15)); today = time.strftime("%Y-%m-%d")
+        used = sum(b for k, b in days.items() if first <= k <= today) / 1e9
+        known = min([k for k in days if k >= first] or [today])
+        gb, left, a = cfg.get("gb") or 0, None, cfg.get("anchor")
+        if a and a.get("day", "") >= first:   # he said what was left at a moment: count down from there
+            since = sum(b for k, b in days.items() if a["day"] < k <= today) + days.get(a["day"], 0) - a.get("day_b", 0)
+            left = round(a["left"] - max(0, since) / 1e9, 2)
+        elif gb: left = round(gb - used, 2)
+        out.append({"unit": u, "name": _line_name(u), "on": d.get("state") == "2", "if": d.get("if", ""), "gb": gb, "day": int(cfg.get("day") or 15),
+                    "used_gb": round(used, 2), "today_gb": round(days.get(today, 0) / 1e9, 2), "known_from": known, "left_gb": left,
+                    "anchor": a if a and a.get("day", "") >= first else None, "partial": known > first and not (a and a.get("day", "") >= first)})
+    return out
+
+def _set_line(u, req):
+    q = _quota(); L = q.setdefault("lines", {}); cfg = L.setdefault(str(u), {})
+    if "gb" in req: cfg["gb"] = max(0.0, float(req["gb"] or 0))
+    if "day" in req: cfg["day"] = max(1, min(28, int(req["day"] or 15)))
+    if "name" in req: cfg["name"] = str(req["name"] or "")[:30]
+    if req.get("left") is not None:   # what the line's own app says is left now (or a recharge: what it has now)
+        try: w = json.load(open(WAN)); d = (w.get("units") or {}).get(str(u)) or {}
+        except (OSError, ValueError): d = {}
+        today = time.strftime("%Y-%m-%d")
+        cfg["anchor"] = {"left": float(req["left"]), "at": time.time(), "day": today, "day_b": d.get("today_b", 0) if d.get("today_day") == today else 0}
+        cfg.pop("sent", None)
+    _quota_save(q); return cfg
+
+def check_lines():
+    """A call when a line gets low (20 % of its plan or of what it had when he set it) and when it runs out, once each."""
+    if not 9 <= time.localtime().tm_hour < 23: return
+    q = _quota(); L = q.get("lines") or {}; changed = False; lines = _lines_view()
+    for ln in lines:
+        cfg = L.get(ln["unit"]); left = ln["left_gb"]
+        if not cfg or left is None: continue
+        base = (ln["anchor"] or {}).get("left") or ln["gb"]
+        if not base: continue
+        key = f"{_cycle_from(ln['day'])}+{int((ln['anchor'] or {}).get('at', 0))}"
+        sent = cfg.get("sent") or {}
+        if sent.get("k") != key: sent = {"k": key}
+        other = [x for x in lines if x["unit"] != ln["unit"] and x["left_gb"] is not None]
+        oth = f" التاني فاضل فيه {max(0, round(other[0]['left_gb'], 1))} جيجا." if other else ""
+        for lvl, cond in (("out", left <= 0), ("low", left <= base * 0.2)):
+            if cond and lvl not in sent:
+                sent["low"] = sent.get("low") or time.time()
+                if lvl == "out": sent["out"] = time.time()
+                txt = (f"{ln['name']} خلص، والراوتر هيقلب على التاني.{oth}" if lvl == "out"
+                       else f"{ln['name']} فاضل فيه {max(0, round(left, 1))} جيجا بس.{oth}")
+                report(txt, None, "باقة النت"); house_event("net", txt[:200])
+                ntfy.publish("diag", {"probe": "line-quota", "unit": ln["unit"], "level": lvl, "left_gb": left})
+                break
+        cfg["sent"] = sent; changed = True
+    if changed: _quota_save(q)
+
 def _plan(q=None):
     """(limit in GB for this month, the top-up or None). A top-up = he recharged mid-month after the plan ran out (Dec 12:
     20 GB till the 15th): the limit is what the house had used when he recharged + its size, until the next 15th."""
@@ -2758,7 +2881,10 @@ def _days_ar(n):
 def check_quota(u):
     """The line is metered (its data ran out once): with a plan set in the app, a call when the month (from the 15th)
     passes 80 % of it and again at 100 %, once each per month."""
+    try: check_lines()
+    except Exception as e: print("lines:", e, flush=True)
     q = _quota(); gb, top = _plan(q)
+    if any((x or {}).get("gb") for x in (q.get("lines") or {}).values()): return   # the lines have their own plans
     if not gb or not 9 <= time.localtime().tm_hour < 23: return   # not while he sleeps: the morning check tells him
     first, end = _cycle(); today = time.strftime("%Y-%m-%d")
     used = usage_table(first, today, u)["total_gb"]
@@ -3268,7 +3394,8 @@ def heartbeat_loop():
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
                                 "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary(),
                                 "net_on": sum(1 for x in _net_view() if x["on"]), "netq": {k: v for k, v in _netq_info().items() if k not in ("cuts", "pings")},
-                                "last_netcut": (_netq_info().get("cuts") or [None])[0]})
+                                "last_netcut": (_netq_info().get("cuts") or [None])[0],
+                                "lines": [{"n": x["name"], "on": x["on"], "left": x["left_gb"], "gb": x["gb"], "today": x["today_gb"]} for x in u.get("lines") or []]})
         except Exception as e: print("heartbeat:", e, flush=True)
         time.sleep(300)
 
@@ -3475,6 +3602,9 @@ def devices(msg):
                     if (t["say_as"] or "").strip() and t["say_as"].strip() != n: sa[n] = t["say_as"].strip()
                     else: sa.pop(n, None)
             _tags_save(c)
+            if isinstance(req.get("line"), dict):   # one internet line: its plan, what is left now, renewal day, name
+                ln = req["line"]; cfg = _set_line(str(ln.get("unit", "0")), ln)
+                house_event("net", f"{_line_name(str(ln.get('unit', '0')))}: " + (f"فاضل فيه {ln['left']} جيجا" if ln.get("left") is not None else f"باقة {round(cfg.get('gb') or 0)} جيجا"))
             if "topup" in req:   # «شحنت باقة إضافية»: GB till the next 15th, counted from what the house used by now (0 = remove)
                 q = _set_topup(max(0.0, float(req["topup"] or 0)))
                 house_event("net", f"اتشحن {round(q['topup']['gb'])} جيجا لحد يوم ١٥" if q.get("topup") else "الشحنة الإضافية اتشالت")

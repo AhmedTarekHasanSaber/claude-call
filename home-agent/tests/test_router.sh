@@ -27,4 +27,15 @@ ok "$(grep -c . $T/p.list)" 2 "cc-pause: inside the window pauses, outside doesn
 ok "$(grep aa:bb:cc:dd:ee:02 $T/p.list | cut -d' ' -f2)" 0 "cc-pause: an open-ended pause is not shortened"
 $B $T/pause.sh resume aa:bb:cc:dd:ee:01 >/dev/null; $B $T/pause.sh sched
 ok "$(grep -c aa:bb:cc:dd:ee:01 $T/p.list)" 0 "cc-pause: a resume inside the window holds"
+# cc-wan: each line's bytes add up minute by minute, a counter reset (the line reconnected) is not a minus
+mkdir -p $T/sys/eth0/statistics $T/sys/usb0/statistics
+printf '#!/bin/sh\ncase "$2" in wan0_proto|wan1_proto) echo dhcp;; wan0_ifname) echo eth0;; wan1_ifname) echo usb0;; wan0_state_t) echo 2;; wan1_state_t) cat %s/st1 2>/dev/null || echo 2;; *) echo;; esac\n' $T > $T/bin/nvram; chmod +x $T/bin/nvram
+sed -e "s|/jffs/|$T/|g; s|/tmp/ccwan|$T/ccwan|; s|/sys/class/net|$T/sys|g" $T/cc-wan.sh > $T/wan.sh
+c() { echo $2 > $T/sys/$1/statistics/rx_bytes; echo $3 > $T/sys/$1/statistics/tx_bytes; }
+c eth0 5000000000 1000000000; c usb0 10 10; $B $T/wan.sh tick
+c eth0 5100000000 1010000000; c usb0 30 30; $B $T/wan.sh tick
+c eth0 50 50; echo 4 > $T/st1; $B $T/wan.sh tick
+ok "$(cut -d' ' -f2 $T/ccwan/day.0)" 110000100 "cc-wan: minutes add up, a counter reset counts from zero"
+ok "$(cut -d' ' -f2 $T/ccwan/day.1)" 40 "cc-wan: the second line counts on its own"
+ok "$(grep -c ' 1 4$' $T/ccwan.log)" 1 "cc-wan: a line going down is logged"
 rm -rf $T; exit $fail

@@ -1,5 +1,5 @@
 {
-  "version": 180,
+  "version": 181,
   "files": [
     "app/app.js",
     "app/config.json",
@@ -10,6 +10,7 @@
     "samples/index.json",
     "tests/hnet_ui.js",
     "tests/lan_ui.js",
+    "tests/lines_ui.js",
     "tests/net_ui.js",
     "tests/netq_ui.js",
     "tests/new_ui.js",

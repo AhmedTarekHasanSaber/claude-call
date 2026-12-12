@@ -652,7 +652,8 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 179, items: [
+  const WHATS_NEW = { v: 181, items: [
+    [P.line, "خطين نت، كل خط بباقته", "الراوتر بيعدّ كل خط لوحده: فاضل كام في كل باقة، والبيت يكلمك لما خط يقرّب يخلص", "plan"],
     [P.wifi, "البيت من غير نت", "لو النت قطع وانت على واي فاي البيت، البرنامج بيكلّم الـ NAS على الشبكة على طول: الأجهزة والاستهلاك ورسايل البيت", "lan"],
     [P.box, "الباقة بإيدك", "اكتب حجم باقة النت بالظبط زي ما هو في الفاتورة", "plan"],
     [P.spark, "أيقونات جديدة", "كل أيقونات البرنامج بقت من عيلة واحدة (Phosphor) وشكلها واحد على أي موبايل", ""],
@@ -839,7 +840,8 @@
     const age = House.age(h), out = [];
     out.push(age < 720 ? "الـ NAS شغال (آخر إشارة " + agoTxt(age) + ")." : "الـ NAS مش بيرد " + agoTxt(age) + "، فالأرقام دي قديمة.");
     out.push("النت النهارده: " + mbTxt(h.today_mb || 0) + "، والشهر ده من " + (h.month_from || "15") + ": " + mbTxt(h.month_mb || 0) + "."
-      + (h.quota_gb ? (h.month_mb / 1000 < h.quota_gb ? " فاضل من الباقة (" + h.quota_gb + " جيجا) " + mbTxt(h.quota_gb * 1000 - h.month_mb) + "." : " الباقة (" + h.quota_gb + " جيجا) خلصت.") : ""));
+      + ((h.lines || []).some((x) => x.left != null) ? " " + h.lines.filter((x) => x.left != null).map((x) => x.n + (x.left <= 0 ? " خلص" : " فاضل فيه " + gbTxt(x.left)) + (x.on ? "" : " وواقف")).join("، و") + "."
+        : h.quota_gb ? (h.month_mb / 1000 < h.quota_gb ? " فاضل من الباقة (" + h.quota_gb + " جيجا) " + mbTxt(h.quota_gb * 1000 - h.month_mb) + "." : " الباقة (" + h.quota_gb + " جيجا) خلصت.") : ""));
     const devs = ((u && u.devices) || []).filter((e) => e.today && e.today[0] >= 50).sort((a, b) => b.today[0] - a.today[0]).slice(0, 4);
     if (devs.length) out.push("أكتر الأجهزة النهارده: " + devs.map((e) => e.name + " " + mbTxt(e.today[0]) + (e.today[1].length ? " (" + e.today[1].slice(0, 2).map((x) => x[0] + " " + mbTxt(x[1])).join("، ") + ")" : "") + (e.paused != null ? " [النت مقطوع عنه]" : "")).join("؛ ") + ".");
     else if ((h.top_today || []).length) out.push("أكتر الأجهزة النهارده: " + h.top_today.map(([n, mb]) => n + " " + mbTxt(mb)).join("، ") + ".");
@@ -1166,6 +1168,45 @@
   DEV_ICONS.tag = "<path d=\"M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63ZM84,96A12,12,0,1,1,96,84,12,12,0,0,1,84,96Z\"/>";
   // «باقة الشهر»: he types the plan himself (he asked, Dec 12), Arabic or Latin digits, decimals ok; a few common sizes
   // under it fill the box with one tap
+  // two internet lines (dual WAN), each its own plan: one bar each (what is left), counted by the router itself
+  const gbTxt = (x) => (Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + " جيجا";
+  function lineBar(x) {
+    const base = (x.anchor && x.anchor.left) || x.gb, left = x.left_gb;
+    const pc = left == null || !base ? 0 : Math.min(100, Math.max(0, (1 - left / base) * 100)), cls = left != null && left <= 0 ? "bad" : pc >= 80 ? "warn" : "ok";
+    return `<div class="lnrow"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${x.on ? "" : " · واقف"}</span>
+      <b class="${cls}">${left == null ? "حدّد الباقة ‹" : left <= 0 ? "خلص" : "فاضل " + gbTxt(left)}</b></div>
+      ${left == null ? "" : `<div class="pbar"><i class="${cls}" style="width:${pc.toFixed(1)}%"></i></div>`}
+      <small>${x.gb ? "باقة " + gbTxt(x.gb) + " · " : ""}النهارده ${gbTxt(x.today_gb || 0)}${x.partial ? " · بيعدّ من " + esc((x.known_from || "").slice(5).split("-").reverse().join("/")) + "، اكتب الفاضل من تطبيق الشركة" : ""}</small></div>`;
+  }
+  function linesSheet(lines, save) {
+    const m = document.createElement("div"); const num = (v) => { const t = String(v || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".").replace(/[^\d.]/g, ""); return t ? +t : NaN; };
+    m.innerHTML = `<div class="sheet-bg show" id="lnbg"></div><div class="sheet show alwsheet plansheet"><div>
+      <h3>خطوط النت <small>كل خط بباقته</small></h3>
+      <small class="rhint">الراوتر بيعدّ اللي بيعدّي في كل خط لوحده كل دقيقة. لما خط يخلص الراوتر بيقلب على التاني، والبيت يكلمك لما خط يقرّب يخلص.</small>
+      ${lines.map((x) => `<div class="card pad lnedit" data-u="${esc(x.unit)}">
+        <div class="pbt"><b><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}</b><small>${x.on ? "شغال" : "واقف"}${x.if ? " · " + esc(x.if) : ""}</small></div>
+        <small class="rhint">الباقة في الشهر</small>
+        <label class="plin"><input data-k="gb" inputmode="decimal" placeholder="مثلاً 140" value="${x.gb ? esc(String(x.gb)) : ""}"><span>جيجا</span></label>
+        <div class="plchips">${[140, 225].map((g) => `<button class="pwp${g === x.gb ? " on" : ""}" data-g="${g}">${g}</button>`).join("")}</div>
+        <small class="rhint">فاضل فيه كام دلوقتي؟ (من تطبيق الشركة، أو حجم الشحنة لو لسه شاحن)</small>
+        <label class="plin"><input data-k="left" inputmode="decimal" placeholder="${x.left_gb != null ? "دلوقتي " + Math.round(x.left_gb * 10) / 10 : "مثلاً 20"}"><span>جيجا</span></label>
+        <button class="opt lnsave">احفظ ${esc(x.name)}</button></div>`).join("")}
+      <button class="opt ghost" id="lnx">رجوع</button></div></div>`;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    m.querySelector("#lnbg").onclick = m.querySelector("#lnx").onclick = close;
+    m.querySelectorAll(".lnedit").forEach((c) => {
+      const gb = c.querySelector('[data-k="gb"]'), left = c.querySelector('[data-k="left"]');
+      c.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => { gb.value = b.dataset.g; native.vibrate(10); c.querySelectorAll("[data-g]").forEach((y) => y.classList.toggle("on", y === b)); });
+      c.querySelector(".lnsave").onclick = () => {
+        const g = num(gb.value), l = num(left.value), line = {};
+        if (gb.value.trim()) { if (!(g >= 1 && g <= 100000)) { toast("اكتب الباقة بالجيجا"); gb.focus(); return; } line.gb = g; }
+        if (left.value.trim()) { if (!(l >= 0 && l <= 100000)) { toast("اكتب الفاضل بالجيجا"); left.focus(); return; } line.left = l; }
+        if (!Object.keys(line).length) { toast("اكتب الباقة أو الفاضل"); return; }
+        close(); save(c.dataset.u, line);
+      };
+    });
+  }
   function planSheet(cur, save, topup, saveTop) {
     const m = document.createElement("div");
     m.innerHTML = `<div class="sheet-bg show" id="plbg"></div><div class="sheet show alwsheet plansheet"><div>
@@ -1300,6 +1341,7 @@
         // where the month ends at today's pace (his month runs from the 15th to the next 15th)
         // «باقة الشهر» (the line is metered): how much of the plan is used and what is left; a tap sets it (the NAS calls at 80 % and 100 %)
         const planBar = () => { const q = u.quota_gb || 0, t = u.month_total_gb != null ? u.month_total_gb : (u.devices || []).reduce((a, e) => a + ((e.month || [0])[0] || 0), 0) / 1000;
+          if ((u.lines || []).length) return `<button class="planbar lines" id="plan">${u.lines.map(lineBar).join("")}</button>`;
           if (!q) return `<button class="planbar none" id="plan"><span>${P.box}باقة الشهر: مش متحددة</span><b>حدّدها ‹</b></button>`;
           const tp = u.topup, pc = Math.min(100, tp ? Math.max(0, t - tp.base) / tp.gb * 100 : t / q * 100), cls = pc >= 100 ? "bad" : pc >= 80 ? "warn" : "ok";
           return `<button class="planbar" id="plan"><div class="pbt"><span>${P.box}${tp ? "شحنة " + Math.round(tp.gb) + " جيجا لحد يوم 15" : "باقة الشهر " + Math.round(q) + " جيجا"}</span><b class="${cls}">${t >= q ? "خلصت" : "فاضل " + (q - t).toFixed(q - t >= 10 ? 0 : 1) + " جيجا"}</b></div>
@@ -1350,6 +1392,9 @@
             .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
           const setT = (gb) => { toast("بحفظ الشحنة…"); nasDevices({ op: "set", topup: gb }).then(() => { toast(gb ? "✓ الشحنة " + gb + " جيجا لحد يوم 15" : "✓ الشحنة اتشالت"); UsageCache.refresh().then((c) => { if (c) { u = c; if (m.isConnected) render(); } }); })
             .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
+          if ((u.lines || []).length) { linesSheet(u.lines, (unit, line) => { toast("بحفظ…"); return nasDevices({ op: "set", line: Object.assign({ unit }, line) })
+            .then(() => { toast("✓ اتحفظ"); return UsageCache.refresh().then((c) => { if (c) { u = c; if (m.isConnected) render(); } return c; }); })
+            .catch((e) => { toast("مقدرتش أوصل للـ NAS: " + e.message); throw e; }); }); return; }
           planSheet(u.plan_gb != null ? u.plan_gb : (u.quota_gb || 0), setQ, u.topup, setT); };
         m.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => { open = open === b.dataset.dev ? null : b.dataset.dev; native.vibrate(10); render(); });
         // pause a device's internet (Google Nest / Plume style): the router ends it on time by itself

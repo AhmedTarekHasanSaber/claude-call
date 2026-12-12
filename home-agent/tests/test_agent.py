@@ -60,6 +60,26 @@ class Quota(Base):
         q = agent._quota(); q["topup"]["cycle"] = "2000-01-15"; agent._quota_save(q)
         self.assertEqual(agent._plan(), (140, None))   # the next month goes back to the plan
 
+class Lines(Base):
+    """Two internet lines, each with its own plan (dual WAN): counted by the router, what is left worked out here."""
+    def test_lines(self):
+        agent.WAN = os.path.join(self.d, "wan")
+        today = time.strftime("%Y-%m-%d"); first = agent._cycle_from(15)
+        txt = (f"==mode dual=wan usb mode=lb primary=0 lb=3:1\n==unit 0 if=eth0 proto=dhcp state=2 sb=0 aux=0 ip=x gw=y today={today} 2000000000\n"
+               f"==unit 1 if=usb0 proto=dhcp state=4 sb=0 aux=0 ip= gw= today={today} 0\n==days\n{first} 0 5000000000\n{today} 0 1500000000\n==log\n")
+        agent._wan_update(txt + "100 1 2\n")
+        agent._set_line("0", {"gb": 140}); agent._set_line("1", {"gb": 225, "left": 20})
+        v = {x["unit"]: x for x in agent._lines_view()}
+        self.assertEqual(v["0"]["left_gb"], round(140 - (5 + 2) if first != today else 140 - 2, 2))   # today's newest count wins
+        self.assertEqual(v["1"]["left_gb"], 20.0); self.assertFalse(v["1"]["on"])
+        agent._wan_update(txt.replace(f"today={today} 0", f"today={today} 3000000000") + "200 1 4\n")
+        v = {x["unit"]: x for x in agent._lines_view()}
+        self.assertEqual(v["1"]["left_gb"], 17.0)
+        self.assertEqual([e["k"] for e in self.events()][-1:], ["net"])   # the line going down is in the logbook
+        if 9 <= time.localtime().tm_hour < 23:
+            agent._set_line("1", {"left": 3}); agent.check_lines(); agent.check_lines()
+            self.assertEqual(sum("فاضل فيه 3" in r for r in self.rep), 1)
+
 class NetDevices(Base):
     def test_new_device_after_first_hour_and_static_arp(self):
         L = "1 AA:AA:AA:AA:AA:01 10.0.0.5 pc *\n"
