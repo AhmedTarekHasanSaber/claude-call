@@ -463,3 +463,6 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .newcard .nhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.newcard #newx{background:none;border:0;color:inherit;font-size:22px;opacity:.6;padding:0 6px}
 .newcard .nitem{display:flex;align-items:center;gap:10px;width:100%;padding:9px 2px;border:0;border-top:1px solid rgba(255,255,255,.06);background:none;color:inherit;font-family:inherit;text-align:start}
 .newcard .nitem .ni{font-size:22px;width:30px;text-align:center;flex:none}.newcard .nitem div{flex:1}.newcard .nitem b{display:block;font-size:14.5px}.newcard .nitem small{display:block;opacity:.7;font-size:12px;line-height:1.45}
+.weekview .wtile{display:flex;gap:12px;align-items:flex-start;padding:12px;margin:8px 0;border-radius:14px;background:rgba(255,255,255,.06)}
+.weekview .wtile>span{font-size:26px;line-height:1.2}.weekview .wtile small{display:block;opacity:.7;font-size:12px}.weekview .wtile b{display:block;font-size:20px;margin:1px 0}
+.weekview .wd{display:block;font-size:12px;opacity:.85}.weekview .wd.ok{color:#34c759}.weekview .wd.warn{color:#ffb547}.weekview .wmb{color:#6fd3ff;white-space:nowrap}

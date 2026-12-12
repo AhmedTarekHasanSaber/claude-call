@@ -505,12 +505,13 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>✓ الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 171, items: [
+  const WHATS_NEW = { v: 173, items: [
     ["📶", "مين على الشبكة", "كل جهاز متوصّل بالواي فاي دلوقتي، وأي جهاز جديد يدخل بيتكتب في سجل البيت", "net"],
     ["📡", "خط النت", "الراوتر بيشيك على النت كل دقيقة: كل قطع بمدته والـ ping، حتى لو الـ NAS واقف", "netq"],
     ["📦", "باقة الشهر", "حدّد باقتك وشوف فاضل كام، والبيت يكلمك عند ٨٠٪ ولما تخلص", "plan"],
     ["🌙", "قطع النت كل ليلة", "من «مين على الشبكة» ← جهاز ← «كل ليلة…»: الراوتر يقطعه ويرجّعه لوحده", "net"],
     ["🎙️", "اقطع النت بصوتك", "في المكالمة: «اقطع النت عن التابلت ساعة» أو «رجّعه» بيتعمل على طول", ""],
+    ["📊", "ملخص الأسبوع", "من سجل البيت: النت والكهربا وخط النت والكاميرات، مقارنة بالأسبوع اللي فات", "log"],
     ["🛟", "الـ NAS بيحمي نفسه", "لو نسخة جديدة وقعت أول ما اشتغلت، بيرجع لوحده لآخر نسخة كانت شغالة", "log"]] };
   function newCard() {
     if (+(localStorage.getItem("newSeen") || 0) >= WHATS_NEW.v) return "";
@@ -586,12 +587,14 @@
       if (last) body += "</div>";
       m.innerHTML = `<div class="sheet-bg show" id="lgbg"></div><div class="sheet show alwsheet logview"><div>
         <h3>سجل البيت <small>${fresh ? "آخر ٧ أيام" : ev ? "بجيب الجديد…" : ""}</small></h3>
+        <button class="opt small" id="lgweek" style="margin:2px 0 6px">📊 ملخص الأسبوع</button>
         <div class="chips evchips">${cats.map((c) => `<button class="chip ${c === f ? "on" : ""}" data-f="${esc(c)}">${esc(c)}</button>`).join("")}</div>
         ${ev ? (body || `<div class="empty">مفيش حاجة حصلت هنا الأيام دي</div>`) : `<div class="empty">بجيب السجل من الـ NAS…</div>`}
         <button class="opt" id="lgx" style="margin-top:10px">تمام</button></div></div>`;
       m.querySelector(".logview").scrollTop = top;
       m.querySelector("#lgbg").onclick = m.querySelector("#lgx").onclick = () => m.remove();
       m.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { f = b.dataset.f; native.vibrate(10); render(); });
+      m.querySelector("#lgweek").onclick = () => { native.vibrate(10); weekView(ev || []); };
       m.querySelectorAll("[data-clip]").forEach((b) => b.onclick = () => actionMenu("الحدث ده", "", true, [["شغّله على التلفزيون", () =>
         nasDevices({ op: "act", what: "clip_tv", name: b.dataset.clip }).then((r) => toast(r.result || "✓")).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message))]]));
     };
@@ -644,6 +647,38 @@
       .catch((e) => { if (m.isConnected) { toast("مقدرتش أجيب الأجهزة: " + e.message); if (!list) { list = []; render(); } } });
     const tick = setInterval(() => { if (!m.isConnected) { clearInterval(tick); return; } load(); }, 60000);
     render(); document.body.appendChild(m); load();
+  }
+  // «ملخص الأسبوع»: this week against the one before, from what the phone already keeps (usage, power, the line, the logbook)
+  function weekView(ev) {
+    const u = UsageCache.get() || {}, d = (() => { try { return JSON.parse(localStorage.getItem("devState") || "null") || {}; } catch (e) { return {}; } })();
+    const now = Date.now() / 1000, W = 7 * 86400;
+    const sum = (a) => a.reduce((x, y) => x + (y || 0), 0);
+    const h14 = u.house14 || [], thisW = sum(h14.slice(-7)), lastW = sum(h14.slice(-14, -7));
+    const cutsIn = (cuts, a, b) => (cuts || []).filter((c) => c.to > now - a && c.to <= now - b);
+    const pw = [cutsIn((d.power || {}).cuts, W, 0), cutsIn((d.power || {}).cuts, 2 * W, W)];
+    const nq = [cutsIn((d.netq || {}).cuts, W, 0), cutsIn((d.netq || {}).cuts, 2 * W, W)];
+    const evW = (k) => ev.filter((e) => e.k === k && e.t > now - W).length;
+    const dur = (l) => { const m = Math.round(sum(l.map((c) => c.to - c.from)) / 60); return m < 60 ? m + " دقيقة" : (m / 60).toFixed(1) + " ساعة"; };
+    const delta = (a, b, unit, lowGood) => { if (!b) return ""; const pc = Math.round((a - b) / b * 100); if (Math.abs(pc) < 5) return `<small class="wd">زي الأسبوع اللي فات</small>`;
+      const good = lowGood ? pc < 0 : pc > 0, was = " (" + (unit || mbTxt)(b) + ")";
+      if (pc > 300) return `<small class="wd ${good ? "ok" : "warn"}">▲ أكتر بكتير من الأسبوع اللي فات${was}</small>`;
+      return `<small class="wd ${good ? "ok" : "warn"}">${pc > 0 ? "▲" : "▼"} ${Math.abs(pc)}٪ عن الأسبوع اللي فات${unit ? was : ""}</small>`; };
+    const devs = (u.devices || []).map((e) => [e.name, sum((e.d14 || []).slice(-7)), sum((e.d14 || []).slice(-14, -7))]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const days = (u.days14 || []).slice(-7), peak = h14.slice(-7).reduce((bi, v, i, a) => v > a[bi] ? i : bi, 0);
+    const tile = (icon, title, big, sub) => `<div class="wtile"><span>${icon}</span><div><small>${title}</small><b>${big}</b>${sub || ""}</div></div>`;
+    const m = document.createElement("div");
+    m.innerHTML = `<div class="sheet-bg show" id="wkbg"></div><div class="sheet show alwsheet weekview"><div>
+      <h3>ملخص الأسبوع <small>آخر ٧ أيام</small></h3>
+      ${tile("🌐", "النت اللي اتسحب", h14.length ? mbTxt(thisW) : "—", h14.length ? delta(thisW, lastW, mbTxt, true) + (days[peak] ? `<small class="wd">أكتر يوم: ${new Date(days[peak] + "T12:00").toLocaleDateString("ar-EG", { weekday: "long" })} ${mbTxt(h14.slice(-7)[peak])}</small>` : "") : `<small class="wd">لسه مفيش أرقام</small>`)}
+      ${tile("⚡", "الكهربا", pw[0].length ? (pw[0].length === 1 ? "قطعت مرة" : `قطعت ${pw[0].length} مرات`) : "ماقطعتش ✓", pw[0].length ? `<small class="wd">${dur(pw[0])} في المجموع${pw[1].length ? " · الأسبوع اللي فات " + pw[1].length : ""}</small>` : "")}
+      ${d.netq && d.netq.at ? tile("📡", "خط النت", nq[0].length ? (nq[0].length === 1 ? "قطع مرة" : `قطع ${nq[0].length} مرات`) : "ماقطعش ✓", nq[0].length ? `<small class="wd">${dur(nq[0])} في المجموع${nq[1].length ? " · الأسبوع اللي فات " + nq[1].length : ""}</small>` : (d.netq.ping_med != null ? `<small class="wd">الـ ping العادي ${d.netq.ping_med} ms</small>` : "")) : ""}
+      ${tile("📹", "حركات الكاميرات", String(evW("cam")), "")}
+      ${tile("⚠️", "مشاكل", String(evW("problem")), evW("solved") ? `<small class="wd ok">${evW("solved")} اتحلت لوحدها</small>` : "")}
+      ${devs.length ? `<div class="sec">أكتر الأجهزة الأسبوع ده</div><div class="card">${devs.map(([n, a, b]) => `<div class="row"><div class="ri"><b>${esc(n)}</b>${delta(a, b, null, true)}</div><b class="wmb">${mbTxt(a)}</b></div>`).join("")}</div>` : ""}
+      <small class="rhint">من الأرقام اللي على الموبايل (آخر مرة اتحدّثت من الـ NAS).</small>
+      <button class="opt" id="wkx" style="margin-top:10px">تمام</button></div></div>`;
+    document.body.appendChild(m);
+    m.querySelector("#wkbg").onclick = m.querySelector("#wkx").onclick = () => m.remove();
   }
   // the house in words, for the voice in a call (house_status)
   function houseStatusText(h, u) {
