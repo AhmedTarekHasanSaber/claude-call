@@ -667,7 +667,7 @@
     const h = House.get(), hr = new Date().getHours();
     if (!h || !h.night || hr < 5 || hr >= 13 || localStorage.getItem("nightSeen") === String(h.night.to)) return "";
     if (h.t < h.night.to - 600) {   // the last word from the NAS came before the night ended: silent (Dec 12) or the night not over yet
-      if (House.age(h) < 720) return "";
+      if (House.age(h) < 2100) return "";
       return `<div class="card pad nightcard" id="nightcard"><div class="nhead"><b>${P.moon}وانت نايم</b><button id="nightx">×</button></div><div class="nlist"><span>${P.warn}الـ NAS ماكانش بيرد ${agoTxt(House.age(h)).replace("من ", "من ")}، فمعرفش إيه اللي حصل بعدها</span></div></div>`;
     }
     const n = h.night.n || {}, parts = [];
@@ -683,7 +683,8 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 192, items: [
+  const WHATS_NEW = { v: 193, items: [
+    [P.warn, "اللي محتاج انتباهك فوق", "مشاكل البيت والـ NAS لو سكت بقوا أول حاجة في كارت البيت، والـ NAS بيتعمله ريستارت لوحده لو سكت", ""],
     [P.lock, "القفل هو الزرار", "في «الحاجات الممنوعة» دوس على القفل يتفتح والبند يرجع، دوس تاني يتقفل", ""],
     [P.lock, "الممنوع متجمّع", "كل بند ممنوع مرة واحدة، وجنبه بلون واضح سحب قد إيه قبل ما تقفله", ""],
     [P.chart, "استهلاك كل جهاز واضح", "في «على الشبكة» رقم النهارده كبير وملوّن: أزرق عادي، برتقاني أكتر من العادي، أحمر كتير أوي", "net"],
@@ -714,7 +715,7 @@
       ${WHATS_NEW.items.map(([i, t, x, a]) => `<button class="nitem" data-new="${a}"><span class="ni">${i}</span><div><b>${t}</b><small>${x}</small></div>${a ? `<span class="chev">‹</span>` : ""}</button>`).join("")}</div>`;
   }
   function houseCard() {
-    const h = House.get(), age = House.age(h), on = age < 720, probs = h ? h.problems || [] : [];
+    const h = House.get(), age = House.age(h), on = age < 2100, probs = h ? h.problems || [] : [];
     const st = !h ? `<span class="dot warn"></span><b>لسه مفيش إشارة من الـ NAS</b>`
       : on ? `<span class="dot ok"></span><b>البيت شغال</b><small>آخر إشارة ${agoTxt(age)}</small>`
       : `<span class="dot bad"></span><b>الـ NAS مش بيرد</b><small>آخر إشارة ${agoTxt(age)}</small>`;
@@ -722,8 +723,9 @@
     if (tlv.txt) tlv.txt = "النهارده · " + tlv.txt;
     const cut = h && h.last_cut ? agoTxt(Date.now() / 1000 - h.last_cut.to) : "—";
     return `<div class="sec">البيت دلوقتي</div><div class="card pad housecard" id="housecard">
-      <button class="hstat ${h && !on ? "off" : ""}" data-h="devs">${st}<span class="chev">‹</span></button>
-      ${h && !on ? `<small class="rhint warn">مكالمات البيت والكاميرات ومراقبة النت واقفة لحد ما يرجع. لو طوّل: Container Manager على الـ NAS ← claude-home ← Restart.</small>` : ""}
+      ${h && !on ? `<button class="halert bad" data-h="devs">${P.warn}<span><b>الـ NAS مش بيرد · آخر إشارة ${agoTxt(age)}</b><small>${h.wd ? "بيتعمله ريستارت لوحده كل ما يسكت ١٠ دقايق (لحد ٣ مرات في الساعة)" : "لو طوّل: Container Manager على الـ NAS ← claude-home ← Restart"}</small></span></button>`
+        : `<button class="hstat" data-h="devs">${st}<span class="chev">‹</span></button>`}
+      ${on ? probs.slice(0, 3).map((p) => `<button class="halert" data-h="issues">${P.warn}<span><b>${esc(p[1])}</b><small>دوس تشوف اتعمل فيها إيه ومحتاجة منك إيه</small></span></button>`).join("") : ""}
       <div class="htiles">
         <button data-h="usage"><b class="${tlv.cls}">${h ? mbTxt(h.today_mb || 0) : "—"}</b><small>${tlv.txt ? tlv.txt : "النت النهارده"}</small></button>
         <button data-h="issues"><b class="${probs.length ? "warn" : "ok"}">${h ? (probs.length || "✓") : "—"}</b><small>${!h ? "المشاكل" : probs.length ? (probs.length === 1 ? "مشكلة" : "مشاكل") + " في البيت" : "مفيش مشاكل"}</small></button>
@@ -732,8 +734,7 @@
       ${h && on && (h.net_on != null || (h.netq && h.netq.at)) ? `<button class="hnet" data-h="net">${!(h.netq && h.netq.at) ? `<span>${P.line}خط النت: لسه مفيش قياس</span>` : h.netq.down ? `<span class="warn">${P.line}خط النت قاطع ${agoTxt(Date.now() / 1000 - h.netq.down)}</span>`
         : `<span>${P.line}خط النت شغال${h.netq && h.netq.ping != null ? " · " + h.netq.ping + " ms" : ""}</span>`}${h.net_on != null ? `<span>${P.wifi}${h.net_on} أجهزة متوصّلة</span>` : ""}</button>` : ""}
       ${h && (h.top_today || []).length ? `<div class="htop">${h.top_today.map(([n, mb]) => `<span>${esc(n)} <b>${mbTxt(mb)}</b></span>`).join("")}</div>` : ""}
-      ${probs.length ? `<div class="hprob">${probs.slice(0, 3).map((p) => `<span>${P.warn}${esc(p[1])}</span>`).join("")}</div>` : ""}
-      <button class="hlog" data-h="log"><span>${h && h.last_event ? (EV_KIND[h.last_event.k] || [""])[0] + esc(h.last_event.x) + " · " + agoTxt(Date.now() / 1000 - h.last_event.t) : P.book + "اللي حصل في البيت"}</span><b>سجل البيت ‹</b></button>
+      <!-- no logbook line here (he asked, Dec 12: it showed a block as news); the logbook is in «السجل» -->
     </div>`;
   }
   // one-tap shortcuts on the home screen for what he does most (each goes straight to the NAS, the answer as a toast)
@@ -850,7 +851,7 @@
     };
     const load = () => nasDevices({ op: "net" }).then((b) => { if (b.net) { list = b.net; fresh = true; try { localStorage.setItem("netDevs", JSON.stringify(list)); localStorage.setItem("netDevsAt", String(Date.now())); } catch (e) {} if (m.isConnected) render(); } })
       .catch((e) => { if (m.isConnected) { toast("مقدرتش أجيب الأجهزة: " + e.message); if (!list) { list = []; render(); } } });
-    const tick = setInterval(() => { if (!m.isConnected) { clearInterval(tick); return; } load(); }, 60000);
+    const tick = setInterval(() => { if (!m.isConnected) { clearInterval(tick); return; } load(); }, 180000);
     render(); document.body.appendChild(m); load();
   }
   // «ملخص الأسبوع»: this week against the one before, from what the phone already keeps (usage, power, the line, the logbook)
@@ -889,7 +890,7 @@
   function houseStatusText(h, u) {
     if (!h) return "مفيش بيانات من الـ NAS لسه.";
     const age = House.age(h), out = [];
-    out.push(age < 720 ? "الـ NAS شغال (آخر إشارة " + agoTxt(age) + ")." : "الـ NAS مش بيرد " + agoTxt(age) + "، فالأرقام دي قديمة.");
+    out.push(age < 2100 ? "الـ NAS شغال (آخر إشارة " + agoTxt(age) + ")." : "الـ NAS مش بيرد " + agoTxt(age) + "، فالأرقام دي قديمة.");
     out.push("النت النهارده: " + mbTxt(h.today_mb || 0) + "، والشهر ده من " + (h.month_from || "15") + ": " + mbTxt(h.month_mb || 0) + "."
       + ((h.lines || []).some((x) => x.left != null) ? " " + h.lines.filter((x) => x.left != null).map((x) => x.n + (x.left <= 0 ? " خلص" : " فاضل فيه " + gbTxt(x.left)) + (x.on ? "" : " وواقف")).join("، و") + "."
         : h.quota_gb ? (h.month_mb / 1000 < h.quota_gb ? " فاضل من الباقة (" + h.quota_gb + " جيجا) " + mbTxt(h.quota_gb * 1000 - h.month_mb) + "." : " الباقة (" + h.quota_gb + " جيجا) خلصت.") : ""));
@@ -1125,7 +1126,7 @@
         const st = JSON.parse(native.getState());
         if (!st.server || !st.channel) return House.get();
         const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
-        const r = await fetch(`${st.server}/${st.channel}-hb/json?poll=1&since=${House.get() ? "12m" : "40m"}`, { signal: ac.signal });
+        const r = await fetch(`${st.server}/${st.channel}-hb/json?poll=1&since=${House.get() ? "35m" : "60m"}`, { signal: ac.signal });
         const lines = (await r.text()).trim().split("\n").filter(Boolean);
         for (let i = lines.length - 1; i >= 0; i--) {
           let m;
@@ -1139,7 +1140,7 @@
         clearTimeout(to);
         Lan.offline = 0; HomeLine.draw();
       } catch (e) { Lan.netFail = Date.now(); if (Lan.can()) await viaLan(); else if (Lan.base()) { Lan.offline = Date.now(); HomeLine.draw(); } }
-      if (House.age(House.get()) > 12 * 60) await viaLan();   // ntfy answered but the NAS can't reach it (the house's line is down)
+      if (House.age(House.get()) > 35 * 60) await viaLan();   // ntfy answered but the NAS can't reach it (the house's line is down)
       return House.get();
     },
   };
@@ -1192,7 +1193,7 @@
   setInterval(() => LanQ.poll(), 5000);
   if (Lan.served) setTimeout(() => { House.refresh(); HomeLine.draw(); }, 300);
   setTimeout(() => UsageCache.refresh(), 20000);
-  setInterval(() => UsageCache.refresh(), 180000);
+  setInterval(() => UsageCache.refresh(), 600000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - UsageCache.at() > 120000) UsageCache.refresh(); });
   // «الأجهزة»: a device with an on/off state is one glass icon that shows it; a tap flips it (Phosphor fill glyphs)
   const DEV_ICONS = {
@@ -1502,9 +1503,9 @@
         m.querySelector("#usbg").onclick = m.querySelector("#usx").onclick = () => { clearInterval(tick); m.remove(); };
         m.querySelector("#usblk").onclick = () => { native.vibrate(10); blocksSheet(); };
       };
-      // while it is open: fresh numbers every minute (the NAS takes the router's every 3 minutes and names new things)
+      // while it is open: fresh numbers every 3 minutes (each answer is one of the NAS's 250 ntfy posts a day) (the NAS takes the router's every 3 minutes and names new things)
       const tick = setInterval(() => { if (!document.body.contains(m)) { clearInterval(tick); return; }
-        UsageCache.refresh().then((c) => { if (c && document.body.contains(m)) { u = c; render(); } }); }, 60000);
+        UsageCache.refresh().then((c) => { if (c && document.body.contains(m)) { u = c; render(); } }); }, 180000);
       const first = (n) => UsageCache.refresh().then((c) => { if (c && UsageCache.at() > opened && document.body.contains(m)) { u = c; render(); }
         else if (n < 6 && document.body.contains(m)) setTimeout(() => first(n + 1), 15000); });
       const opened = Date.now();

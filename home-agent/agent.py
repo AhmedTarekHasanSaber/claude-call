@@ -329,7 +329,7 @@ def diag(line):
         _diag["q"].append(time.strftime("%H:%M:%S ") + str(line)[:400])
         if _diag["th"] and _diag["th"].is_alive(): return
         def flush():
-            time.sleep(20)   # a few lines together: ntfy.sh limits how often one sender posts
+            time.sleep(240)   # lines of 4 minutes together: ntfy.sh takes 250 posts a day from one address (ntfy.SPARE)
             with _diag["lock"]: q = _diag["q"]; _diag["q"] = []
             if q: ntfy.publish("diag", {"agent": RUNNING[:7], "lines": q[-80:]})
         _diag["th"] = threading.Thread(target=flush, daemon=True); _diag["th"].start()
@@ -3747,24 +3747,78 @@ def _night_summary():
     return {"from": t0, "to": t8, "n": n}
 
 STARTED = time.time()
+# ---- a watchdog on the NAS itself (he asked, Dec 12: «ليه ال nas مش بيرد مبتاخدش عليه action او عالاقل تحط فيه مفتاح
+# safefail»; the agent went silent at 14:11 and nothing acted): a cron job on the NAS host restarts claude-home when
+# /data/alive is over 10 minutes old (or the container isn't running), at most 3 times an hour, logs it and tells -diag.
+# alive is touched every minute only while the heartbeat loop itself keeps going, so a hung agent stops it.
+ALIVE = "/data/alive"
+HB_LAST = [time.time()]
+WATCHDOG_SH = r"""#!/bin/sh
+# claude-home watchdog (from the agent, Dec 12): runs every 5 minutes from cron on the NAS itself.
+export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
+D=/volume1/docker/claude-home; L=$D/data/watchdog.log; S=/tmp/ccwd.restarts
+cd $D || exit 0
+pgrep -f claude-home-update.sh >/dev/null 2>&1 && exit 0   # an update is restarting it on purpose
+now=$(date +%s)
+st=$(docker inspect -f '{{.State.Status}}' claude-home 2>/dev/null)
+a=$(stat -c %Y data/alive 2>/dev/null || echo 0); age=$((now - a))
+[ "$st" = running ] && [ $age -lt 600 ] && exit 0
+n=$(awk -v t=$((now - 3600)) '$1 > t' $S 2>/dev/null | wc -l)
+[ "$n" -ge 3 ] && exit 0                                    # 3 in the last hour: stop, the alert is already out
+echo $now >> $S
+if [ "$st" = running ]; then why="stuck, silent ${age}s"; docker restart -t 20 claude-home >/dev/null 2>&1
+else why="not running (${st:-gone})"; docker compose up -d >/dev/null 2>&1; fi
+echo "$(date '+%F %T') restarted: $why" >> $L
+C=$(grep '^CLAUDE_CALL_CHANNEL=' .env 2>/dev/null | cut -d= -f2- | tr -d '"')
+[ -n "$C" ] && curl -s -m 15 -o /dev/null -d "{\"watchdog\": \"$why -> restarted\"}" "https://ntfy.sh/$C-diag"
+exit 0
+"""
+WD_OK = [False]
+def watchdog_setup():
+    """Puts the watchdog on the NAS host and in its crontab (when it differs); -diag says whether it is in."""
+    try:
+        body = WATCHDOG_SH.encode()
+        p = subprocess.run(["ssh", "nas", "cat > /volume1/docker/claude-home/watchdog.sh.n && mv /volume1/docker/claude-home/watchdog.sh.n /volume1/docker/claude-home/watchdog.sh"
+                            " && (crontab -l 2>/dev/null | grep -v ccwatchdog; echo '*/5 * * * * sh /volume1/docker/claude-home/watchdog.sh # ccwatchdog') | crontab -"
+                            " && crontab -l | grep -c ccwatchdog"], input=body, capture_output=True, timeout=60)
+        out = (p.stdout + p.stderr).decode()[-200:]
+        WD_OK[0] = p.returncode == 0 and out.strip().endswith("1")
+        diag("watchdog on the NAS: " + ("in cron" if WD_OK[0] else "NOT installed: " + out))
+    except Exception as e: diag(f"watchdog on the NAS: {e}")
+
+def alive_loop():
+    while True:
+        try:
+            if time.time() - HB_LAST[0] < 900: open(ALIVE, "w").write(str(int(time.time())))
+        except OSError: pass
+        time.sleep(60)
+
 def heartbeat_loop():
     """Every 5 minutes a small «I'm alive» with the house at a glance on <channel>-hb (Dec 12: the agent was down all
     night and nothing showed it). The app reads the last one: its home screen shows the house now, and the NAS as
     not answering when the last one is over 12 minutes old."""
+    hb_sent = [0.0, ""]
     while True:
+        HB_LAST[0] = time.time()   # the loop runs (even with no internet): the NAS watchdog sees it through /data/alive
         try:
             u = _usage_view(); today = sum((e.get("today") or [0])[0] for e in u.get("devices", []))
             month = sum((e.get("month") or [0])[0] for e in u.get("devices", []))
             top = sorted(((e.get("today") or [0])[0], e["name"]) for e in u.get("devices", []))[-3:][::-1]
             cuts = _power_info().get("cuts") or []
-            ntfy.publish("hb", {"t": time.time(), "agent": RUNNING[:7], "up": STARTED, "jobs": JOBS[0], "lan": _clips_url(),
+            hb = {"t": time.time(), "agent": RUNNING[:7], "up": STARTED, "jobs": JOBS[0], "wd": WD_OK[0], "lan": _clips_url(), "nb": ntfy.budget(),
                                 "problems": [[p["key"], p.get("title", "")] for p in problems_list()][:8],
                                 "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"), "quota_gb": u.get("quota_gb") or 0,
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
                                 "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary(),
                                 "net_on": sum(1 for x in _net_view() if x["on"]), "netq": {k: v for k, v in _netq_info().items() if k not in ("cuts", "pings")},
                                 "last_netcut": (_netq_info().get("cuts") or [None])[0],
-                                "lines": [{"n": x["name"], "on": x["on"], "left": x["left_gb"], "gb": x["gb"], "today": x["today_gb"]} for x in u.get("lines") or []]})
+                                "lines": [{"n": x["name"], "on": x["on"], "left": x["left_gb"], "gb": x["gb"], "today": x["today_gb"]} for x in u.get("lines") or []]}
+            # the phone on the Wi-Fi reads every one (/cc/out/hb); ntfy gets one each 15 min or when the problems change,
+            # so the heartbeat takes ≤ 96 of ntfy's 250 a day (Dec 12 it took 288 and the NAS went quiet at 14:11)
+            key = json.dumps(hb["problems"])
+            if time.time() - hb_sent[0] >= 870 or key != hb_sent[1]:
+                if ntfy.publish("hb", hb): hb_sent[:] = [time.time(), key]
+            else: ntfy.keep("hb", hb)
         except Exception as e: print("heartbeat:", e, flush=True)
         time.sleep(300)
 
@@ -4379,6 +4433,8 @@ if __name__ == "__main__":
     threading.Thread(target=watch_updates, daemon=True).start()
     threading.Thread(target=webapp_mirror, daemon=True).start()
     threading.Thread(target=router_health, daemon=True).start()
+    threading.Thread(target=alive_loop, daemon=True).start()
+    threading.Thread(target=watchdog_setup, daemon=True).start()
     threading.Thread(target=problems_autofix, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house
     threading.Thread(target=blocks_fix_once, daemon=True).start()

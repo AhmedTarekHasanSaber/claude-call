@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
     localStorage.setItem('houseEvents', JSON.stringify([{ t: now - 100, k: 'cam', x: 'حركة' }, { t: now - 200, k: 'problem', x: 'x' }, { t: now - 300, k: 'solved', x: 'y' }]));
     const of = window.fetch.bind(window); window.fetch = async (u, o) => (o && o.method === 'POST') ? new Response('{}') : String(u).includes('ntfy') ? new Response('') : of(u, o); });
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(1200);
-  await p.evaluate(() => document.querySelector('#housecard [data-h=log]').click()); await p.waitForTimeout(600);
+  await p.evaluate(() => (document.querySelector('[data-t=recents]').click(), new Promise(r => setTimeout(r, 400))).then(() => document.querySelector('#hlogrow').click())); await p.waitForTimeout(600);
   await p.evaluate(() => document.querySelector('#lgweek').click()); await p.waitForTimeout(400);
   await p.screenshot({ path: '' + require('os').tmpdir() + '/cc-week.png' });
   console.log(errs.join('\n') || 'no errors'); await b.close();

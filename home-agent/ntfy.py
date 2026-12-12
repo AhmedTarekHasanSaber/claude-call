@@ -1,5 +1,5 @@
 """Tiny ntfy client (stdlib only)."""
-import collections, json, os, threading, time, urllib.request
+import collections, json, os, threading, time, urllib.error, urllib.request
 
 SERVER = os.environ.get("CLAUDE_CALL_SERVER", "https://ntfy.sh").rstrip("/")
 CHANNEL = os.environ.get("CLAUDE_CALL_CHANNEL", "")
@@ -16,8 +16,50 @@ def keep(suffix: str, payload: dict):
 def kept(suffix: str, since: float):
     with _olock: return [{"t": t, "m": m} for t, m in OUTBOX[suffix] if t > since]
 
+# ntfy.sh lets one address post 250 messages a day without an account (GET /v1/account: limits.messages, basis ip).
+# Dec 12 the NAS passed it at 14:11 (heartbeats, every answer of the app's open pages, -diag) and every post after
+# was refused (429), so his app said «الـ NAS مش بيرد» while the NAS was fine. So: count what went out in the last
+# 24 h (kept in BUDGET_FILE), keep the end for what matters to him (calls, answers to his taps), and on a 429 wait
+# for its Retry-After instead of retrying. What is held back still goes to OUTBOX, so the phone on the Wi-Fi reads it.
+DAY_LIMIT = 250
+SPARE = {"q": 250, "a": 250, "st": 245, "hb": 215, "diag": 170}   # a topic posts while the day's count is under this
+BUDGET_FILE = os.environ.get("NTFY_BUDGET_FILE", "/data/ntfy_budget.json")
+_sent = collections.deque()
+BLOCKED = [0.0]
+_blk = threading.Lock()
+
+def _load():
+    try:
+        with open(BUDGET_FILE) as f: b = json.load(f)
+        now = time.time()
+        _sent.extend(t for t in b.get("sent", []) if now - t < 86400)
+        BLOCKED[0] = float(b.get("blocked", 0))
+    except (OSError, ValueError, TypeError): pass
+
+def _save():
+    try:
+        with open(BUDGET_FILE + ".tmp", "w") as f: json.dump({"sent": list(_sent), "blocked": BLOCKED[0]}, f)
+        os.replace(BUDGET_FILE + ".tmp", BUDGET_FILE)
+    except OSError: pass
+
+def used():
+    with _blk:
+        now = time.time()
+        while _sent and now - _sent[0] >= 86400: _sent.popleft()
+        return len(_sent)
+
+def budget():
+    return {"used": used(), "limit": DAY_LIMIT, "blocked_until": round(BLOCKED[0]) if BLOCKED[0] > time.time() else 0}
+
+def allowed(suffix: str):
+    if BLOCKED[0] > time.time(): return False
+    return used() < SPARE.get(suffix, 200)
+
 def publish(suffix: str, payload: dict, title: str = ""):
     keep(suffix, payload)
+    if not allowed(suffix):
+        print("publish held back (ntfy daily limit):", suffix, budget(), flush=True)
+        return False
     data = json.dumps(payload, ensure_ascii=False).encode()
     req = urllib.request.Request(f"{SERVER}/{CHANNEL}-{suffix}", data=data, method="POST")
     if title:
@@ -25,11 +67,22 @@ def publish(suffix: str, payload: dict, title: str = ""):
     for attempt in range(4):
         try:
             urllib.request.urlopen(req, timeout=20).read()
+            with _blk: _sent.append(time.time()); _save()
             return True
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                try: wait = int(e.headers.get("Retry-After") or 0)
+                except ValueError: wait = 0
+                with _blk: BLOCKED[0] = time.time() + (wait if 0 < wait <= 86400 else 1800); _save()
+                print("publish refused: ntfy daily limit, waiting", round(BLOCKED[0] - time.time()), "s", flush=True)
+                return False
+            print("publish failed:", e, flush=True)
         except Exception as e:
             print("publish failed:", e, flush=True)
-            time.sleep(2 * (attempt + 1))
+        time.sleep(2 * (attempt + 1))
     return False
+
+_load()
 
 def stream(suffix: str, since: str = "1m"):
     """Yields parsed message bodies (dicts) forever, reconnecting as needed."""

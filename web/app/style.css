@@ -573,3 +573,10 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 @keyframes lkpulse{50%{filter:brightness(1.25);transform:scale(.92)}}
 .blkview .bused{min-width:72px;padding:4px 8px}.blkview .bused b{font-size:15px}
 @media (prefers-reduced-motion:reduce){.blkview .lk .sh,.blkview .lk svg{transition:none;animation:none}}
+/* the house card's alerts sit first (he asked, Dec 12: a problem that needs him belongs on top, in the card's own style) */
+.housecard .halert{display:flex;align-items:center;gap:10px;width:100%;text-align:start;border:0;font-family:inherit;color:var(--warn);
+  padding:10px 12px;margin:0 0 8px;border-radius:14px;background:color-mix(in srgb,var(--warn) 13%,transparent)}
+.housecard .halert .ph{width:22px;height:22px;margin:0;flex:none}
+.housecard .halert span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.housecard .halert b{font-size:14.5px;font-weight:600}.housecard .halert small{font-size:12px;color:rgba(255,255,255,.62)}
+.housecard .halert.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,transparent)}
