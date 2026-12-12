@@ -1,5 +1,5 @@
 {
- "versionCode": 34,
+ "versionCode": 35,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "البرنامج بيكلّم الـ NAS على الواي فاي بتاع البيت الأول (المكالمات والردود والأوامر)، والنت بس وانت برّه. أيقونة جديدة. الشاشة مبقتش بتطفي وانت على الـ speaker. توقيع جديد: لازم تمسح القديم وتنزّل ده."
+ "notes": "البرنامج بيدوّر على الـ NAS لوحده على واي فاي البيت، من غير نت ومن غير ما تكتب العنوان"
 }
