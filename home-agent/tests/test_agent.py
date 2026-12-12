@@ -68,3 +68,50 @@ class WindowsUpdate(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+class Lan(Base):
+    """The house without internet: the phone talks to the NAS's own LAN server with the same signed messages."""
+    @classmethod
+    def setUpClass(cls):
+        import socket, threading
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.port = s.getsockname()[1]; s.close()
+        agent.FACE_PORT, agent.CLIPS = cls.port, tempfile.mkdtemp()
+        threading.Thread(target=agent.serve_clips, daemon=True).start(); time.sleep(0.5)
+    def url(self, p): return f"http://127.0.0.1:{self.port}{p}"
+    def get(self, p):
+        import urllib.request, urllib.error
+        try: r = urllib.request.urlopen(self.url(p), timeout=5); return r.status, r.read()
+        except urllib.error.HTTPError as e: return e.code, e.read()
+    def post(self, p, obj):
+        import urllib.request, urllib.error
+        try: r = urllib.request.urlopen(urllib.request.Request(self.url(p), data=json.dumps(obj).encode(), method="POST"), timeout=5); return r.status
+        except urllib.error.HTTPError as e: return e.code
+    def signed(self, mid, field, text, **k):
+        ts = int(time.time() * 1000); return dict(k, id=mid, ts=ts, sig=agent.signing.sign(mid, ts, text), **{field: text})
+    def test_ping_and_clips_still_served(self):
+        code, b = self.get("/cc/ping"); self.assertEqual(code, 200); self.assertTrue(json.loads(b)["ok"])
+        open(os.path.join(agent.CLIPS, "x.mp4"), "wb").write(b"clip")
+        self.assertEqual(self.get("/x.mp4"), (200, b"clip"))
+    def test_command_in_answer_out(self):
+        got = []
+        real = agent.devices; agent.devices = lambda m: (got.append(m), agent.ntfy.keep("st", {"id": m["id"], "kind": "devices", "usage": {"x": 1}}))
+        try:
+            since = time.time() - 1
+            self.assertEqual(self.post("/cc/in/cmd", self.signed("c-lan1", "command", '{"op":"usage"}', kind="devices")), 200)
+            time.sleep(0.3); self.assertEqual(got[0]["id"], "c-lan1")
+            self.assertEqual(self.post("/cc/in/cmd", {"id": "c-bad", "ts": int(time.time() * 1000), "command": "x", "sig": "00"}), 403)
+            q = self.signed("r1", "text", "out:st"); q.pop("text")
+            from urllib.parse import urlencode
+            self.assertEqual(self.get("/cc/out/st?since=0&id=r1&ts=1&sig=00")[0], 403)
+            code, b = self.get("/cc/out/st?" + urlencode(dict(q, since=since)))
+            self.assertEqual(code, 200); self.assertIn("c-lan1", [i["m"]["id"] for i in json.loads(b)["items"]])
+        finally: agent.devices = real
+    def test_answer_in(self):
+        self.assertEqual(self.post("/cc/in/a", self.signed("h-rep-zz", "answer", "تمام", decision="approve")), 200)
+        self.assertTrue(any(a["id"] == "h-rep-zz" for a in agent.ntfy.LOCAL_A))
+        self.assertEqual(self.post("/cc/in/a", {"id": "h-rep-zz", "ts": 1, "answer": "x", "sig": "0"}), 403)
+    def test_app_copy(self):
+        agent.WEBAPP = tempfile.mkdtemp(); os.makedirs(agent.WEBAPP + "/app")
+        open(agent.WEBAPP + "/app/index.html", "w").write("<p>hi")
+        code, b = self.get("/cc/app/"); self.assertEqual((code, b), (200, b"<p>hi"))
+        self.assertEqual(self.get("/cc/app/../../etc/passwd")[0], 404)

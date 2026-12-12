@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import hashlib, json, os, re, socket, subprocess, threading, time, urllib.request, uuid
+import hashlib, json, os, re, socket, subprocess, threading, time, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -574,9 +574,88 @@ def serve_clips():
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
         def list_directory(self, path): self.send_error(404); return None   # no index: only a name you were given
+        def _send(self, code, body, ctype="application/json; charset=utf-8", cache="no-store"):
+            b = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+            self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", cache); self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers()
+            self.wfile.write(b)
+        def do_OPTIONS(self):
+            self.send_response(204); self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST"); self.send_header("Access-Control-Allow-Headers", "Content-Type"); self.end_headers()
+        def do_GET(self):
+            if not self.path.startswith("/cc/"): return super().do_GET()
+            try: code, body, ctype = lan_get(self.path)
+            except Exception as e: code, body, ctype = 500, {"error": str(e)[:200]}, None
+            self._send(code, body, *( [ctype] if ctype else []))
+        def do_POST(self):
+            if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > 64 * 1024: return self._send(413, {"error": "too big"})
+                code, body = lan_post(self.path[len("/cc/in/"):].split("?")[0], json.loads(self.rfile.read(n) or b"{}"))
+            except Exception as e: code, body = 400, {"error": str(e)[:200]}
+            self._send(code, body)
     Q.extensions_map = dict(Q.extensions_map, **{".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t"})
     srv = http.server.ThreadingHTTPServer(("0.0.0.0", FACE_PORT), functools.partial(Q, directory=CLIPS))
     srv.serve_forever()
+
+# ---- the house without internet: the phone on the home Wi-Fi talks to the NAS straight (same messages, same signing) ----
+# GET  /cc/ping                      → {"ok", "agent", "t"}: is the NAS here (no secret needed, says nothing about the house)
+# GET  /cc/out/<topic>?since=&id=&ts=&sig=  → what the NAS sent on that topic (st, q, hb, diag) after `since`; signed read:
+#                                       sig = HMAC(id|ts|"out:<topic>"), like every command
+# POST /cc/in/cmd  (a signed command, the same JSON as on -cmd) · POST /cc/in/a (a signed answer, the same as on -a)
+# GET  /cc/app/…                     → a copy of the phone's web app (kept from GitHub hourly), so a browser on the home
+#                                       Wi-Fi can open the whole app from the NAS while the internet is down
+WEBAPP = "/data/webapp"
+WEBAPP_FILES = ("app/index.html", "app/app.js", "app/style.css", "app/live.js", "app/config.json", "manifest.json")
+LAN_TOPICS = ("st", "q", "hb", "diag")
+
+def lan_get(path):
+    u = urllib.parse.urlsplit(path); qs = dict(urllib.parse.parse_qsl(u.query)); parts = u.path.split("/")[2:]
+    if parts == ["ping"]:
+        return 200, {"ok": True, "agent": RUNNING[:7], "t": time.time(), "app": os.path.exists(os.path.join(WEBAPP, "app/index.html"))}, None
+    if len(parts) == 2 and parts[0] == "out" and parts[1] in LAN_TOPICS:
+        if not signing.verify({"id": qs.get("id", ""), "ts": qs.get("ts", ""), "text": "out:" + parts[1], "sig": qs.get("sig", "")}, "text"):
+            return 403, {"error": "not signed"}, None
+        try: since = float(qs.get("since") or 0)
+        except ValueError: since = 0
+        return 200, {"t": time.time(), "items": ntfy.kept(parts[1], since)}, None
+    if parts and parts[0] in ("app", "manifest.json"):
+        rel = "/".join(parts)
+        if rel not in WEBAPP_FILES and rel != "app/": return 404, {"error": "no"}, None
+        rel = "app/index.html" if rel == "app/" else rel
+        try: b = open(os.path.join(WEBAPP, rel), "rb").read()
+        except OSError: return 404, {"error": "the app copy isn't here yet"}, None
+        ct = {"html": "text/html", "js": "text/javascript", "css": "text/css", "json": "application/json"}[rel.rsplit(".", 1)[1]] + "; charset=utf-8"
+        return 200, b, ct
+    return 404, {"error": "no"}, None
+
+def lan_post(kind, obj):
+    if kind == "cmd":
+        if on_cmd(obj) is False: return 403, {"error": "not signed"}
+        diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}"); return 200, {"ok": True}
+    if kind == "a":
+        if not signing.sign(str(obj.get("id")), int(obj.get("ts") or 0), str(obj.get("answer", ""))) == obj.get("sig"):
+            return 403, {"error": "not signed"}
+        ntfy.LOCAL_A.append(obj); on_answer(obj); diag(f"lan answer {obj.get('id')}"); return 200, {"ok": True}
+    return 404, {"error": "no"}
+
+def webapp_mirror():
+    """Hourly: keep a copy of the phone's web app on the NAS (served on /cc/app/ for the house without internet)."""
+    time.sleep(90)
+    while True:
+        for rel in WEBAPP_FILES:
+            try:
+                b = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/web/{rel}?t={int(time.time())}", timeout=30).read()
+                fp = os.path.join(WEBAPP, rel); os.makedirs(os.path.dirname(fp), exist_ok=True)
+                try: same = open(fp, "rb").read() == b
+                except OSError: same = False
+                if not same:
+                    with open(fp + ".tmp", "wb") as f: f.write(b)
+                    os.replace(fp + ".tmp", fp)
+            except Exception as e:
+                print("webapp mirror", rel, e, flush=True)
+        time.sleep(3600)
 
 def face_setup():
     result, sid = run_claude(
@@ -3135,7 +3214,7 @@ def heartbeat_loop():
             month = sum((e.get("month") or [0])[0] for e in u.get("devices", []))
             top = sorted(((e.get("today") or [0])[0], e["name"]) for e in u.get("devices", []))[-3:][::-1]
             cuts = _power_info().get("cuts") or []
-            ntfy.publish("hb", {"t": time.time(), "agent": RUNNING[:7], "up": STARTED, "jobs": JOBS[0],
+            ntfy.publish("hb", {"t": time.time(), "agent": RUNNING[:7], "up": STARTED, "jobs": JOBS[0], "lan": _clips_url(),
                                 "problems": [[p["key"], p.get("title", "")] for p in problems_list()][:8],
                                 "today_mb": round(today), "month_mb": round(month), "month_from": u.get("from"), "quota_gb": u.get("quota_gb") or 0,
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
@@ -3504,10 +3583,14 @@ def full_check(msg):
     finally: _check["busy"] = False
 
 def commands():
-    for msg in ntfy.stream("cmd"):
+    for msg in ntfy.stream("cmd"): on_cmd(msg)
+
+def on_cmd(msg):
+    """One signed command from the phone, from ntfy or from the home Wi-Fi (`/cc/in/cmd`, no internet needed)."""
+    for _ in (0,):
         if not signing.verify(msg, "command"):
             print("rejected unsigned/stale command", msg.get("id"), flush=True)
-            continue
+            return False
         if msg.get("kind") == "tag":      # a SmartThings tag notice from the phone → the speaker says it
             threading.Thread(target=on_tag, args=(msg["command"],), daemon=True).start()
             continue
@@ -3521,9 +3604,14 @@ def commands():
             always_settings(msg)
             continue
         threading.Thread(target=handle, args=(msg["command"],), daemon=True).start()
+    return True
 
 def followups():
-    for msg in ntfy.stream("a"):
+    for msg in ntfy.stream("a"): on_answer(msg)
+
+def on_answer(msg):
+    """An answer to one of the house's questions, from ntfy or from the home Wi-Fi (`/cc/in/a`)."""
+    for _ in (0,):
         rid = msg.get("id", "")
         if rid.startswith("h-alr-"):
             with lock:
@@ -3724,5 +3812,6 @@ if __name__ == "__main__":
     threading.Thread(target=weekly_kahf, daemon=True).start()
     threading.Thread(target=watch_calls, daemon=True).start()
     threading.Thread(target=boot_net_watch, daemon=True).start()
-    threading.Thread(target=watch_updates, daemon=True).start()   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
+    threading.Thread(target=watch_updates, daemon=True).start()
+    threading.Thread(target=webapp_mirror, daemon=True).start()   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()

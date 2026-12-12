@@ -25,7 +25,7 @@
         android:label="Claude Call"
         android:icon="@drawable/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:usesCleartextTraffic="false"
+        android:usesCleartextTraffic="true"
         android:supportsRtl="true">
 
         <activity android:name=".MainActivity" android:exported="true"

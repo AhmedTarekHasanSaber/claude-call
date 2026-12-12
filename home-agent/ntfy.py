@@ -1,10 +1,23 @@
 """Tiny ntfy client (stdlib only)."""
-import json, os, time, urllib.request
+import collections, json, os, threading, time, urllib.request
 
 SERVER = os.environ.get("CLAUDE_CALL_SERVER", "https://ntfy.sh").rstrip("/")
 CHANNEL = os.environ.get("CLAUDE_CALL_CHANNEL", "")
 
+# The house without internet: every message is also kept here for the phone on the home Wi-Fi, which reads it from the
+# NAS's own LAN server (/cc/out/<topic>), and what the phone sends there comes in through LOCAL_A (answers).
+OUTBOX = collections.defaultdict(lambda: collections.deque(maxlen=300))
+LOCAL_A = collections.deque(maxlen=100)
+_olock = threading.Lock()
+
+def keep(suffix: str, payload: dict):
+    with _olock: OUTBOX[suffix].append((time.time(), payload))
+
+def kept(suffix: str, since: float):
+    with _olock: return [{"t": t, "m": m} for t, m in OUTBOX[suffix] if t > since]
+
 def publish(suffix: str, payload: dict, title: str = ""):
+    keep(suffix, payload)
     data = json.dumps(payload, ensure_ascii=False).encode()
     req = urllib.request.Request(f"{SERVER}/{CHANNEL}-{suffix}", data=data, method="POST")
     if title:
@@ -43,6 +56,8 @@ def wait_answer(qid: str, timeout: int, since=None):
     since = since or int(time.time()) - 2
     end = time.time() + timeout
     while time.time() < end:
+        for a in list(LOCAL_A):   # answered over the home Wi-Fi (no internet)
+            if a.get("id") == qid: return a
         try:
             raw = urllib.request.urlopen(f"{SERVER}/{CHANNEL}-a/json?poll=1&since={since}", timeout=20).read().decode()
             for line in raw.splitlines():

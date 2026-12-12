@@ -30,6 +30,8 @@ public class Prefs {
     public static void setGeminiKey(Context c, String k) { sp(c).edit().putString("gemini_key", k.trim()).apply(); }
     public static long lastUpdateCheck(Context c) { return sp(c).getLong("upd", 0); }
     public static void setLastUpdateCheck(Context c, long t) { sp(c).edit().putLong("upd", t).apply(); }
+    public static String lanBase(Context c) { return sp(c).getString("lan_base", ""); }
+    public static void setLanBase(Context c, String u) { sp(c).edit().putString("lan_base", u == null ? "" : u.trim()).apply(); }
     public static String homeSecret(Context c) { return sp(c).getString("home_secret", ""); }
     public static void setHomeSecret(Context c, String s) { sp(c).edit().putString("home_secret", s == null ? "" : s.trim()).apply(); }
     public static boolean enabled(Context c) { return sp(c).getBoolean("enabled", false); }

@@ -238,6 +238,7 @@ public class ListenService extends Service {
             running = true;
             worker = new Thread(this::loop, "ntfy-listener");
             worker.start();
+            new Thread(this::lanLoop, "lan-listener").start();
         }
         return START_STICKY;
     }
@@ -285,6 +286,28 @@ public class ListenService extends Service {
                 status = "مفيش اتصال، هحاول تاني… (" + e.getMessage() + ")";
                 try { Thread.sleep(backoff * 1000L); } catch (InterruptedException ie) { break; }
                 backoff = Math.min(backoff * 2, 60);
+            }
+        }
+    }
+
+    // The house without internet: while ntfy can't be reached, the NAS's calls are read from its own server on the
+    // home Wi-Fi every 5 s (it keeps what it sent, /cc/out/q), so the house still rings.
+    private final java.util.Set<String> lanSeen = new java.util.HashSet<>();
+    private void lanLoop() {
+        double since = System.currentTimeMillis() / 1000.0 - 600;
+        while (running) {
+            try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+            if (status.contains("✅")) { since = System.currentTimeMillis() / 1000.0 - 60; continue; }   // ntfy works: it rings from there
+            org.json.JSONArray items = Lan.out(this, "q", since - 60);
+            if (items == null) continue;
+            if (!status.contains("✅")) status = "مفيش نت · بسمع البيت على الواي فاي ✅";
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject it = items.optJSONObject(i); if (it == null) continue;
+                JSONObject m = it.optJSONObject("m"); if (m == null) continue;
+                String id = m.optString("id");
+                if (id.isEmpty() || !lanSeen.add(id)) continue;
+                since = Math.max(since, it.optDouble("t", since));
+                try { onQuestion(Question.fromNtfy(new JSONObject().put("id", id).put("message", m.toString()))); } catch (Exception ignored) { }
             }
         }
     }

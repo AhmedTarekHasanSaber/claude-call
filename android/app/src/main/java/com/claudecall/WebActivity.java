@@ -122,6 +122,8 @@ public abstract class WebActivity extends Activity {
         }
     }
 
+    void js(String code) { web.evaluateJavascript(code, null); }
+
     /** Sends an event to the page: window.onNative(type, data). */
     public void emit(String type, String data) {
         if (isDestroyed()) return;

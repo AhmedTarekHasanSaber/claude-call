@@ -187,6 +187,15 @@ public class JsBridge {
     /** «رنّ تاني بعد 5 دقايق» on the ringing screen (like a phone's «remind me»). */
     /** The home secret lives in the web UI; the notification watcher needs it too, to sign what it sends. */
     @JavascriptInterface public void setHomeSecret(String s) { Prefs.setHomeSecret(a, s); }
+    // the house without internet: the page (https) can't fetch the NAS's http server, so it asks through here;
+    // the answer comes back as window.__lanCb(id, code, text)
+    @JavascriptInterface public void setLanBase(String u) { if (u != null && u.matches("^http://[\\d.]+:\\d+$")) Prefs.setLanBase(a, u); }
+    @JavascriptInterface public void lanFetch(String id, String url, String body) {
+        new Thread(() -> {
+            String[] r = Lan.fetch(url, body, 8000);
+            a.runOnUiThread(() -> { if (!a.isDestroyed()) a.js("window.__lanCb&&window.__lanCb(" + JSONObject.quote(id) + "," + r[0] + "," + JSONObject.quote(r[1]) + ")"); });
+        }).start();
+    }
     @JavascriptInterface public boolean tagWatchAllowed() { return TagWatch.allowed(a); }
     @JavascriptInterface public void openTagWatchSettings() {
         post(() -> { try { a.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ignored) { } });

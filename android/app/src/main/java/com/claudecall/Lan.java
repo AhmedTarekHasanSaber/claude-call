@@ -1,0 +1,63 @@
+package com.claudecall;
+
+import android.content.Context;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+/** The house without internet: the NAS's own server on the home Wi-Fi (agent.py lan_get / lan_post).
+ *  Only plain http to a private address (the NAS), the same signed messages as on ntfy. */
+public class Lan {
+    /** http://10.x / 172.16-31.x / 192.168.x with a port, nothing else. */
+    static boolean allowed(String url) {
+        return url != null && url.matches("^http://(10\\.\\d+|172\\.(1[6-9]|2\\d|3[01])|192\\.168)\\.\\d+\\.\\d+:\\d+/cc/.*");
+    }
+
+    /** Returns {code, body}. GET when body is empty. */
+    static String[] fetch(String url, String body, int timeoutMs) {
+        if (!allowed(url)) return new String[]{"400", "{\"error\":\"not the NAS\"}"};
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) new URL(url).openConnection();
+            h.setConnectTimeout(timeoutMs); h.setReadTimeout(timeoutMs);
+            if (body != null && !body.isEmpty()) {
+                h.setRequestMethod("POST"); h.setDoOutput(true);
+                h.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream os = h.getOutputStream()) { os.write(body.getBytes(StandardCharsets.UTF_8)); }
+            }
+            int code = h.getResponseCode();
+            InputStream in = code < 400 ? h.getInputStream() : h.getErrorStream();
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            if (in != null) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) b.write(buf, 0, n); in.close(); }
+            return new String[]{String.valueOf(code), b.toString("UTF-8")};
+        } catch (Exception e) {
+            return new String[]{"0", ""};
+        } finally { if (h != null) h.disconnect(); }
+    }
+
+    static String sign(String secret, String id, long ts, String text) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        byte[] d = mac.doFinal((id + "|" + ts + "|" + text).getBytes(StandardCharsets.UTF_8));
+        StringBuilder s = new StringBuilder(); for (byte x : d) s.append(String.format("%02x", x)); return s.toString();
+    }
+
+    /** What the NAS sent on a topic after `since` (seconds), as ntfy-like events; null when the NAS can't be reached. */
+    static JSONArray out(Context c, String topic, double since) {
+        String base = Prefs.lanBase(c), secret = Prefs.homeSecret(c);
+        if (base.isEmpty() || secret.isEmpty()) return null;
+        try {
+            String id = "r-" + Long.toString(System.nanoTime(), 36); long ts = System.currentTimeMillis();
+            String[] r = fetch(base + "/cc/out/" + topic + "?since=" + since + "&id=" + id + "&ts=" + ts + "&sig=" + sign(secret, id, ts, "out:" + topic), null, 6000);
+            if (!"200".equals(r[0])) return null;
+            return new JSONObject(r[1]).optJSONArray("items");
+        } catch (Exception e) { return null; }
+    }
+}

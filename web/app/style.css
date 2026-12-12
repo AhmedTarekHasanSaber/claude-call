@@ -470,3 +470,36 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .netview .dkind.on{filter:none;opacity:1}.netview .dkind.on::after{content:"";position:absolute;bottom:1px;inset-inline-end:1px;width:9px;height:9px;border-radius:50%;background:#34c759;border:2px solid #1c1c1e}
 .powview .pingchart{margin:4px 0 10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05)}.powview .pingchart svg{width:100%;height:46px;display:block}
 .powview .pingchart polyline{fill:none;stroke:#6fd3ff;stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}.powview .pingchart small{opacity:.65;font-size:11.5px}
+/* the house without internet: the line on top, the house's messages, «باقة الشهر» typed in */
+#lanpill{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;
+  padding:8px 12px;border-radius:9999px;border:1px solid rgba(52,199,89,.45);background:rgba(18,40,26,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  color:#bff3cc;font-family:inherit;font-weight:600;font-size:14px;line-height:20px;white-space:nowrap;max-width:calc(100vw - 32px)}
+#lanpill svg{width:16px;height:16px;flex:none}
+#lanpill span{overflow:hidden;text-overflow:ellipsis}
+#lanpill.stuck{border-color:rgba(255,181,71,.55);background:rgba(48,32,8,.86);color:#ffd9a0}
+#lanpill:active{transform:translateX(-50%) scale(.98)}
+.lanqq{font-size:16px;line-height:24px;margin:8px 0 16px;white-space:pre-wrap}
+.lanqt{width:100%;box-sizing:border-box;margin:12px 0 8px;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:inherit;font:inherit}
+.plansheet #plok{background:var(--blue);color:#fff}
+.plansheet .plin{display:flex;align-items:center;gap:12px;margin:16px 0 8px;padding:8px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)}
+.plansheet .plin:focus-within{border-color:#6fd3ff;box-shadow:0 0 0 3px rgba(111,211,255,.18)}
+.plansheet .plin input{flex:1;min-width:0;border:0;background:none;color:inherit;font-family:inherit;font-weight:600;font-size:30px;line-height:36px;outline:none;direction:ltr;text-align:right}
+.plansheet .plin span{font-size:18px;line-height:28px;opacity:.7}
+.plchips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.plchips .pwp{flex:1 0 calc(25% - 8px);background:rgba(255,255,255,.07);border:1px solid transparent;border-radius:12px;padding:8px 4px;color:inherit;font-family:inherit;font-size:16px;font-weight:600}
+.plchips .pwp.on{background:rgba(111,211,255,.16);border-color:#6fd3ff}.plchips .pwp:active{transform:scale(.96)}
+.rhint.bad{color:#ff8a80}
+/* Phosphor icons inside text and cards (they replaced emoji, Dec 12): one family, colored by their place */
+.ph{width:1.15em;height:1.15em;vertical-align:-.22em;margin-inline-end:6px;flex:none}
+.cat .ph{width:13px;height:13px;margin-inline-end:4px;vertical-align:-2px}
+.nhead .ph{color:#ffd84d}.newcard .nhead .ph{color:#c9a7ff}
+.nlist .ph,.hprob .ph{opacity:.85}
+.hprob .ph{color:#ffab2e}
+.hnet .ph{color:#9ad0ff}.hnet .warn .ph{color:#ffab2e}
+.newcard .nitem .ni{color:#9ad0ff}.newcard .nitem .ni .ph,.logview .evi .ph,.quick span .ph,.wtile>span .ph{width:22px;height:22px;margin:0;vertical-align:middle}
+.logview .evi{color:#9ad0ff}
+.netview .dkind .ph{width:20px;height:20px;margin:0}
+.netview .dkind{color:#c7d7ea}.netview .dkind.on{color:#8be08b}
+.quick span{color:#9ad0ff}
+.wtile>span{color:#9ad0ff}
+.sec .ph{width:14px;height:14px;vertical-align:-2px}
