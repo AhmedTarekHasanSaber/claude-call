@@ -91,7 +91,9 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - Clip copies (Dec 12): the libx264-default copies (High, B-frames, timescale 15360) were the ones black / closed
   after 3 s; `_h264` now makes them like the camera's (baseline 3.1, no B-frames, 90 kHz, `/data/clips_h264b.json`),
   a copy replaces the clip only when it showed a picture, a clip still black after the steps tries such a copy, a copy
-  that still won't play opens `tv-clip-noplay` for the NAS's Claude (adb logcat).
+  that still won't play opens `tv-clip-noplay` for the NAS's Claude (adb logcat). Checked 23:46: a camera
+  original black (16) → its baseline copy showed the picture (140) and replaced it; split screens (`mix-`) are made
+  baseline too now (level 4.0, they were High and black).
 - Dec 12 evening (he asked): under the home tiles a bar per internet line (`homeLines`: the % of its plan left, its
   gateway; from the usage cache's `lines`, else the heartbeat's `lines`, which now carry `gw`); the menu has a bubble
   that slides between tabs (`.navpill`), a new page comes in from the tapped side and its blocks rise one by one

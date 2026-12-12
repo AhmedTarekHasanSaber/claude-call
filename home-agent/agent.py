@@ -1196,7 +1196,8 @@ def build_mosaic(group):
     labels = "".join(x[x.rindex("["):] for x in aud)
     parts += aud + [f"{labels}amix=inputs={len(aud)}:duration=first:normalize=0[aout]"]
     args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "96k", "-c:v", "libx264", "-preset", "veryfast",
-             "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]   # the TV didn't play ultrafast/64k mixes; this one it does (seen 2026-12-09)
+             "-crf", "28", "-profile:v", "baseline", "-level", "4.0", "-bf", "0", "-g", "30", "-video_track_timescale", "90000",
+             "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]   # the TV didn't play ultrafast/64k mixes (2026-12-09); High-profile ones showed black (Dec 12): baseline like the cameras
     try:
         r = subprocess.run(args, capture_output=True, text=True, timeout=900)
         if r.returncode == 0:
@@ -1452,7 +1453,7 @@ def live_start(on_tv=True):
     parts.append(f"[m]drawtext=fontfile={font}:text='{clock}':{pos}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8[out]")
     args += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-filter_complex", ";".join(parts),
              "-map", "[out]", "-map", f"{n}:a", "-c:a", "aac", "-b:a", "32k", "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-             "-g", "30", "-pix_fmt", "yuv420p", "-t", str(LIVE_MAX), "-f", "hls", "-hls_time", "2", "-hls_list_size", "5",
+             "-profile:v", "baseline", "-g", "30", "-pix_fmt", "yuv420p", "-t", str(LIVE_MAX), "-f", "hls", "-hls_time", "2", "-hls_list_size", "5",
              "-hls_flags", "delete_segments+omit_endlist", "-hls_segment_filename", os.path.join(CLIPS, "live-%05d.ts"), os.path.join(CLIPS, "live.m3u8")]
     live["p"] = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=open("/tmp/live.err", "w"), start_new_session=True); live["t"] = time.time()
     open(LIVE_PID, "w").write(str(live["p"].pid))
