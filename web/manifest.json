@@ -1,5 +1,5 @@
 {
-  "version": 174,
+  "version": 175,
   "files": [
     "app/app.js",
     "app/config.json",
@@ -7,6 +7,16 @@
     "app/live.js",
     "app/style.css",
     "index.html",
-    "samples/index.json"
+    "samples/index.json",
+    "tests/hnet_ui.js",
+    "tests/net_ui.js",
+    "tests/netq_ui.js",
+    "tests/new_ui.js",
+    "tests/plan_ui.js",
+    "tests/route.js",
+    "tests/run.sh",
+    "tests/sched_ui.js",
+    "tests/tool_ui.js",
+    "tests/week_ui.js"
   ]
 }

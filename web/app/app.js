@@ -1017,6 +1017,9 @@
         m.innerHTML = `<div class="sheet-bg show" id="pwbg"></div><div class="sheet show alwsheet powview"><div>
         <h3>${isNet ? "خط النت" : "الكهربا"} ${isNet ? (p.down ? `<small class="warn">قاطع ${ago(p.down)}</small>` : `<small class="ok">شغال${p.ping != null ? " · " + p.ping + " ms" : ""}${cuts[0] ? " · من غير قطع " + ago(cuts[0].to).replace("من ", "من ") : ""}</small>`)
           : `<small class="ok">شغالة${p.since ? " " + ago(p.since).replace("من", "من غير قطع من") : ""}</small>`}</h3>
+        ${isNet && (p.pings || []).length > 2 ? (() => { const v = p.pings.map((x) => x[1]), mx = Math.max(...v, 1), W = 340, H = 46, st = W / (v.length - 1);
+          const pts = v.map((y, i) => `${(i * st).toFixed(1)},${(H - 4 - y / mx * (H - 10)).toFixed(1)}`).join(" ");
+          return `<div class="pingchart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}"/></svg><small>الـ ping آخر ${v.length} دقيقة · أعلى ${mx} ms · أقل ${Math.min(...v)} ms</small></div>`; })() : ""}
         <div class="pwstats">${PER.map(([n, l]) => { const x = inDays(n); return `<button class="pwp${n === per ? " on" : ""}" data-per="${n}"><b>${x.length}</b><small>${x.length === 1 ? "قطع واحد" : "مرة قطع"}<br>${l}<br>${x.length ? dur(total(x)) : "—"}</small></button>`; }).join("")}</div>
         <div class="sec">الانقطاعات · ${PER.find((x) => x[0] === per)[1]}</div>
         ${sel.length ? `<div class="card">${sel.map((c) => `<div class="row"><div class="ri"><b>${fmt(c.from)}</b><small>لحد ${new Date(c.to * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" })} · ${dur(c.to - c.from)}</small></div></div>`).join("")}</div>`

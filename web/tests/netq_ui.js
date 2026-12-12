@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
       { mac: "b", name: "Phone <b>x</b>", host: "", ip: "10.0.0.7", on: true, first: now - 9e5, last: now, mb: 380, paused: now + 3600 },
       { mac: "d", name: "", host: "", ip: "10.0.0.11", on: false, first: now - 9e5, last: now - 7200, mb: 0 }];
     const hb = { t: now - 60, agent: "x", problems: [], today_mb: 1830, month_mb: 12000, net_on: 3, night: { from: 0, to: now, n: { newdev: 1 } } };
-    const state = { speaker: true, cats: [], tags: [], cams_tv: true, cams: [], agent: "x", tv: "on", live: false, yasmina: {}, hosts: {}, power: { cuts: [] }, problems: [], netq: { at: now, ping: 31, ping_med: 28, down: null, cuts: [{ from: now - 7300, to: now - 6900 }, { from: now - 300000, to: now - 299000 }] } };
+    const state = { speaker: true, cats: [], tags: [], cams_tv: true, cams: [], agent: "x", tv: "on", live: false, yasmina: {}, hosts: {}, power: { cuts: [] }, problems: [], netq: { at: now, ping: 31, ping_med: 28, down: null, pings: [[1,90],[2,95],[3,120],[4,93],[5,240],[6,96],[7,92],[8,91]], cuts: [{ from: now - 7300, to: now - 6900 }, { from: now - 300000, to: now - 299000 }] } };
     let last = null; const of = window.fetch.bind(window);
     window.fetch = async (u, o) => { u = String(u);
       if (o && o.method === 'POST') { const c = JSON.parse(o.body); console.log('SENT ' + c.command); last = c; return new Response('{}'); }
