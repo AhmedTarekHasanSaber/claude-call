@@ -28,6 +28,10 @@
   `ssh router 'ls /jffs/.sys/TrafficAnalyzer/'`. اقراها بـ `sqlite3 -readonly`، واربط الـ MAC بالاسم من `dnsmasq.leases`.
 - الراوتر (RT-AC68U، Merlin) مالوش بطارية ساعة: بعد قطع الكهربا بيقوم على ١ يناير ٢٠٢٤ لحد ما الـ NTP يرد، وده كان بيمسح تاريخ الاستهلاك. الحل: `/jffs/scripts/savedtime.sh` بيحفظ الوقت كل ربع ساعة في `/jffs/savedtime` (من `services-start` بـ cru)، و`init-start` بيرجّعه أول ما الراوتر يقوم. ماتشيلهمش.
 - معلومات الـ WAN: `ssh router 'nvram get wan0_ipaddr; nvram get wan0_gateway'`.
+- قطع النت عن جهاز (من غير ما تلمس أي حاجة تانية): `ssh router 'sh /jffs/scripts/cc-pause.sh pause <mac> <لحد امتى بالـ epoch، 0 = لحد ما يرجّعه>'`، والرجوع `... resume <mac>`، والقايمة `... list`. كل ليلة: `... sched-set <mac> 23:00 07:00` وتشيله بـ `sched-del <mac>` (الراوتر بيعملها لوحده كل يوم). أبدًا مش الـ NAS نفسه.
+- الأجهزة اللي اتشافت على الشبكة (اسم، IP، أول وآخر مرة): `/data/net_devices.json`. قطع خط النت والـ ping من الراوتر (`cc-net.sh` كل دقيقة): `/data/net_cuts.json` و`ssh router 'cat /jffs/ccnet.log'`.
+- تحديثات ويندوز ممنوعة بالاسم (dnsmasq) وبالعنوان للأجهزة اللي سحبتها بس (`cc-wu.sh`، ipset `ccwu` و`ccwupc`). باقة الشهر في `/data/quota.json`.
+- سكربتات الراوتر `cc-*.sh` متكتوبة في `router_scripts.py` والـ NAS بينسخها كل ساعة: أي تعديل عليها في `/jffs/scripts` هيترجع؛ عدّل في الكود.
 
 ## الـ NAS
 - أوامر النظام: `ssh nas '<command>'`. المساحة: `ssh nas df -h`. الحرارة/الأقراص: جرّب `ssh nas 'cat /sys/class/thermal/thermal_zone*/temp'`.
