@@ -73,4 +73,38 @@ public class Lan {
             return "200".equals(fetch(base + "/cc/in/a", j.toString(), 4000)[0]);
         } catch (Exception e) { return false; }
     }
+
+    /** Finds the NAS on the home Wi-Fi by itself (a reinstall forgets its address and ntfy may be closed to the
+     *  house): asks /cc/ping on every address of the phone's own /24 (from its Wi-Fi interface, no permission
+     *  needed), 64 at a time. Saves and returns the base, or "" when nothing answered. */
+    static String find(Context c, int port) {
+        String pre = null;
+        try {
+            for (java.net.NetworkInterface ni : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (java.net.InetAddress a : java.util.Collections.list(ni.getInetAddresses())) {
+                    if (!(a instanceof java.net.Inet4Address) || !a.isSiteLocalAddress()) continue;
+                    String ip = a.getHostAddress();
+                    if (ni.getName().startsWith("wlan") || pre == null) pre = ip.substring(0, ip.lastIndexOf('.') + 1);
+                }
+            }
+        } catch (Exception ignored) { }
+        if (pre == null) return "";
+        final String p = pre;
+        final String[] found = {""};
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(64);
+        for (int i = 1; i < 255; i++) {
+            final String base = "http://" + p + i + ":" + port;
+            ex.execute(() -> {
+                if (!found[0].isEmpty()) return;
+                String[] r = fetch(base + "/cc/ping", null, 1500);
+                if ("200".equals(r[0]) && r[1].contains("\"ok\"")) synchronized (found) { if (found[0].isEmpty()) found[0] = base; }
+            });
+        }
+        ex.shutdown();
+        try { ex.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+        ex.shutdownNow();
+        if (!found[0].isEmpty()) Prefs.setLanBase(c, found[0]);
+        return found[0];
+    }
 }

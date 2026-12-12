@@ -302,6 +302,8 @@ public class ListenService extends Service {
         double since = System.currentTimeMillis() / 1000.0 - 600;
         while (running) {
             try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+            if (Prefs.lanBase(this).isEmpty() && !Prefs.homeSecret(this).isEmpty()
+                    && System.currentTimeMillis() - lastFind > 5 * 60_000) { lastFind = System.currentTimeMillis(); Lan.find(this, 8973); }
             org.json.JSONArray items = Lan.out(this, "q", since - 60);
             if (items == null) { lanUp = false; continue; }
             lanUp = true;
@@ -329,6 +331,7 @@ public class ListenService extends Service {
         return lanSeen.add(id);
     }
     static volatile boolean lanUp;
+    private long lastFind;
 
     private void onQuestion(Question q) {
         if (q.cancel) { decidedElsewhere(q.id); return; }

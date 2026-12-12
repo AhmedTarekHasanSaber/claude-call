@@ -196,6 +196,14 @@ public class JsBridge {
             a.runOnUiThread(() -> { if (!a.isDestroyed()) a.js("window.__lanCb&&window.__lanCb(" + JSONObject.quote(id) + "," + r[0] + "," + JSONObject.quote(r[1]) + ")"); });
         }).start();
     }
+    @JavascriptInterface public String getLanBase() { return Prefs.lanBase(a); }
+    /** Looks for the NAS on the home Wi-Fi; the answer comes as window.__lanCb(id, 200, base) ("" = not found). */
+    @JavascriptInterface public void findNas(String id) {
+        new Thread(() -> {
+            String b = Lan.find(a, 8973);
+            a.runOnUiThread(() -> { if (!a.isDestroyed()) a.js("window.__lanCb&&window.__lanCb(" + JSONObject.quote(id) + ",200," + JSONObject.quote(b) + ")"); });
+        }).start();
+    }
     @JavascriptInterface public boolean tagWatchAllowed() { return TagWatch.allowed(a); }
     @JavascriptInterface public void openTagWatchSettings() {
         post(() -> { try { a.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ignored) { } });

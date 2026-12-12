@@ -435,7 +435,18 @@
     at: 0, offline: 0, sent: {}, _cb: {}, _n: 0,
     homeUrl() { return this.base() ? this.base() + "/cc/app/index.html#k=" + Home.secret() : ""; },   // the key stays in the #part: never sent
     openHome() { const u = this.homeUrl(); if (!u) { toast("مش عارف عنوان الـ NAS على شبكة البيت لسه (بيتعرف أول ما النت يبقى شغال)"); return; } native.openUrl(u); },
-    base() { return this.served ? location.origin : (localStorage.getItem("lanBase") || ""); },
+    base() {
+      if (this.served) return location.origin;
+      let b = localStorage.getItem("lanBase") || "";
+      if (!b && window.Native && window.Native.getLanBase) { b = window.Native.getLanBase() || ""; if (b) localStorage.setItem("lanBase", b); }   // the APK found it
+      return b;
+    },
+    find() {   // APK 35: no address yet (a reinstall) → the phone looks for the NAS on the home Wi-Fi itself
+      if (this.served || this.base() || this._finding || !(window.Native && window.Native.findNas)) return;
+      this._finding = 1; const id = "f" + (++this._n);
+      this._cb[id] = (code, b) => { delete this._cb[id]; this._finding = 0; if (b) { this.setBase(b); House.refresh && House.refresh().then(() => renderHome()).catch(() => {}); } };
+      window.Native.findNas(id);
+    },
     setBase(u) {   // the APK keeps it too: its listener reads the house's calls from the NAS while there is no internet
       if (!u || !/^http:\/\/[\d.]+:\d+$/.test(u)) return;
       if (u !== localStorage.getItem("lanBase")) localStorage.setItem("lanBase", u);
@@ -476,6 +487,7 @@
     },
   };
   window.__lanCb = (id, code, text) => { const f = Lan._cb[id]; if (f) f(code, text); };
+  setTimeout(() => Lan.find(), 1500);
   if (Lan.served) {   // opened from the NAS in a browser: the house key comes in the link's #k= (never sent to any server)
     const m = /[#&]k=([0-9a-f]{16,})/.exec(location.hash);
     if (m) { localStorage.setItem("homeSecret", m[1]); history.replaceState(null, "", location.pathname + "#home"); }
