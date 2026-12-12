@@ -683,7 +683,8 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 187, items: [
+  const WHATS_NEW = { v: 188, items: [
+    [P.home, "الرئيسية أنضف", "شلنا «آخر مكالمة»؛ المكالمات كلها في «السجل»", ""],
     [P.phone, "زرارين الاتصال والرسالة بيلمعوا", "زي باقي الأيقونات", ""],
     [P.spark, "أيقونات في النص بالظبط", "كل أيقونة بقت في نص دايرتها (الأجهزة، المتصلين، الـ NAS، استهلاك النت)", ""],
     [P.lock, "المنع بقى للبند بس", "«اوقفه» بيمنع الحاجة دي بس (يوتيوب، درايف، تحديثات…) على الجهاز ده أو على كل البيت، وباقي النت على الجهاز شغال عادي", "plan"],
@@ -901,7 +902,6 @@
       const w = b.dataset.h; if (w === "issues") issuesSheet(); else if (w === "log") houseLog(); else if (w === "net") netView(); else devicesSheet(w === "devs" ? "" : w); };
   }
   function homeTab(s) {
-    const last = History.all()[0];
     return `
       <div class="oneui-head"><h1>Claude Call</h1><div class="st" id="st"></div></div>
       <div class="hero">${meshHTML}
@@ -924,7 +924,7 @@
           <div class="ri"><b>الصوت الذكي (Gemini)</b><small class="${s.hasGeminiKey ? "ok" : "warn"}">${s.hasGeminiKey ? "شغال: محادثة طبيعية" : "ضيف المفتاح من الإعدادات"}</small></div></div>
       </div>
       ${usageCard(s)}
-      ${last ? `<div class="sec">آخر مكالمة</div><div class="card">${recRow(last)}</div>` : ""}`;
+      `;   // no «آخر مكالمة» card (he asked, Dec 12: a cleaner home with only what matters; calls are in «السجل»)
   }
 
   const TOPIC_ICON = { decision: P.hand, alert: P.siren, report: P.clip, info: P.bell, dial: P.home };
