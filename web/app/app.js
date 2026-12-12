@@ -646,7 +646,7 @@
       const st = JSON.parse(native.getState());
       const ok = st.enabled && st.status.indexOf("✅") >= 0;
       const el = $("#st");
-      if (el) el.innerHTML = `<span class="dot ${ok ? "ok" : st.enabled ? "warn" : ""}"></span>${esc(st.enabled ? st.status.replace(" ✅", "") : "الاستقبال مقفول")}`;
+      if (el) el.innerHTML = `<span class="dot ${ok ? "ok" : st.enabled ? "warn" : ""}"></span>${esc(st.enabled ? st.status.replace(" ✅", "") : "الاستقبال مقفول · دوس عشان تشغّله")}`;
     };
     let n = 0;
     const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home") { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); }
@@ -683,7 +683,10 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 188, items: [
+  const WHATS_NEW = { v: 191, items: [
+    [P.lock, "الممنوع متجمّع", "كل بند ممنوع مرة واحدة، وجنبه بلون واضح سحب قد إيه قبل ما تقفله", ""],
+    [P.chart, "استهلاك كل جهاز واضح", "في «على الشبكة» رقم النهارده كبير وملوّن: أزرق عادي، برتقاني أكتر من العادي، أحمر كتير أوي", "net"],
+    [P.home, "الرئيسية أخف", "«استقبال المكالمات» بقى في السطر تحت الاسم (دوس عليه لو مقفول)، ومفتاح Gemini في «الاتصال ومساعد البيت»", ""],
     [P.home, "الرئيسية أنضف", "شلنا «آخر مكالمة»؛ المكالمات كلها في «السجل»", ""],
     [P.phone, "زرارين الاتصال والرسالة بيلمعوا", "زي باقي الأيقونات", ""],
     [P.spark, "أيقونات في النص بالظبط", "كل أيقونة بقت في نص دايرتها (الأجهزة، المتصلين، الـ NAS، استهلاك النت)", ""],
@@ -807,9 +810,13 @@
     const nm = (x) => x.name || x.host || x.mac;
     const row = (x) => {
       const isNew = x.first && now() - x.first < 86400 && list.some((y) => y.first && x.first - y.first > 7200);
-      const sub = [x.ip, x.on ? (x.mb ? "النهارده " + mbTxt(x.mb) : "متوصّل") : x.last ? "آخر مرة " + agoTxt(now() - x.last) : "مش متوصّل",
+      // today's internet is what matters most here (he said, Dec 12): a big number of its own at the row's end,
+      // coloured by how it compares with that device's usual days (blue = no usual yet), the IP stays small
+      const ud = ((UsageCache.get() || {}).devices || []).find((d) => d.mac === x.mac), lv = x.mb ? usageLevel(x.mb, ud && ud.d14 ? ud.d14.slice(0, -1) : []) : { cls: "", txt: "" };
+      const use = x.mb ? `<span class="nuse ${lv.cls || (lv.txt ? "norm" : "")}"><b>${mbTxt(x.mb)}</b><small>${lv.txt || "النهارده"}</small></span>` : "";
+      const sub = [x.ip, x.on ? (x.mb ? "" : "متوصّل") : x.last ? "آخر مرة " + agoTxt(now() - x.last) : "مش متوصّل",
         x.paused != null ? "\u0001pause\u0002النت مقطوع عنه" : "", x.sched ? "\u0001moon\u0002كل يوم " + x.sched[0] + "–" + x.sched[1] : ""].filter(Boolean).join(" · ");
-      return `<button class="row netrow" data-mac="${esc(x.mac)}"><span class="dkind ${x.on ? "on" : ""}">${devKind(nm(x) + " " + (x.host || ""))}</span><div class="ri"><b>${esc(nm(x))}${isNew ? ` <span class="newtag">جديد</span>` : ""}</b><small>${(esc(sub)).replace(/\u0001(\w+)\u0002/g, (_, n) => P[n])}</small></div><span class="chev">‹</span></button>`;
+      return `<button class="row netrow" data-mac="${esc(x.mac)}"><span class="dkind ${x.on ? "on" : ""}">${devKind(nm(x) + " " + (x.host || ""))}</span><div class="ri"><b>${esc(nm(x))}${isNew ? ` <span class="newtag">جديد</span>` : ""}</b><small>${(esc(sub)).replace(/\u0001(\w+)\u0002/g, (_, n) => P[n])}</small></div>${use}<span class="chev">‹</span></button>`;
     };
     const render = () => {
       const prev = m.querySelector(".netview"), top = prev ? prev.scrollTop : 0;
@@ -916,13 +923,8 @@
       ${houseCard()}
       ${quickRow()}
       ${airRow()}
-      <div class="card">
-        <div class="row"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
-          <div class="ri"><b>استقبال المكالمات</b><small>${s.enabled ? "شغال" : "مقفول"}</small></div>
-          <button class="sw ${s.enabled ? "on" : ""}" id="sw"></button></div>
-        <div class="row"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.spark}</div>
-          <div class="ri"><b>الصوت الذكي (Gemini)</b><small class="${s.hasGeminiKey ? "ok" : "warn"}">${s.hasGeminiKey ? "شغال: محادثة طبيعية" : "ضيف المفتاح من الإعدادات"}</small></div></div>
-      </div>
+      <!-- no «استقبال المكالمات» / «الصوت الذكي» rows (he asked, Dec 12: shown elsewhere): the status under the title says
+           whether calls are received (a tap turns it back on), the Gemini key lives in «الاتصال ومساعد البيت» -->
       ${usageCard(s)}
       `;   // no «آخر مكالمة» card (he asked, Dec 12: a cleaner home with only what matters; calls are in «السجل»)
   }
@@ -2135,9 +2137,17 @@
     const KIND = { name: [P.lock, "var(--k-update)"], wu: [P.upd, "var(--k-work)"], pause: [P.pause, "var(--warn)"], sched: [P.moon, "var(--k-social)"] };
     const ST = { doing: "بيتمنع دلوقتي…", undoing: "بيترجع دلوقتي…", failed: "المنع ماتمّش" };
     const draw = () => {
-      const rows = (list || []).map((b) => `<div class="row blk"><span class="bdot" style="background:${KIND[b.kind][1]}">${KIND[b.kind][0]}</span>
+      const one = (b) => `<div class="row blk"><span class="bdot" style="background:${KIND[b.kind][1]}">${KIND[b.kind][0]}</span>
           <div class="ri"><b>${esc(b.title)}</b><small class="wrap">${b.state && ST[b.state] ? `<span class="${b.state === "failed" ? "warn" : ""}">${ST[b.state]}</span> · ` : ""}${b.at ? "من " + when(b.at) : ""}${b.until ? "لحد " + when(b.until) : b.kind === "pause" ? "لحد ما ترجّعه" : ""}${b.note ? (b.at || b.until ? " · " : "") + esc(b.note) : ""}</small></div>
-          ${b.state === "doing" || b.state === "undoing" ? "" : `<button class="opt small" data-un="${esc(b.id)}">${b.state === "failed" ? "شيله" : "رجّعه"}</button>`}</div>`).join("");
+          ${undoBtn(b)}</div>`;
+      const undoBtn = (b) => b.state === "doing" || b.state === "undoing" ? "" : `<button class="opt small" data-un="${esc(b.id)}">${b.state === "failed" ? "شيله" : "رجّعه"}</button>`;
+      // one group per item (he asked, Dec 12: no repeats; next to each, clearly, how much it took, to remember why it was stopped)
+      const groups = []; (list || []).forEach((b) => { if (!b.label) return; let g = groups.find((x) => x.label === b.label); if (!g) groups.push(g = { label: b.label, kind: b.kind, items: [], mb: 0 }); g.items.push(b); g.mb = Math.max(g.mb, b.used_mb || 0); });
+      const lvl = (mb) => mb >= 1000 ? "bad" : mb >= 200 ? "warn" : mb > 0 ? "info" : "none";
+      const grp = (g) => `<div class="blkgrp"><div class="row blk blkhead"><span class="bdot" style="background:${KIND[g.kind][1]}">${KIND[g.kind][0]}</span>
+          <div class="ri"><b>${esc(g.label)}</b></div><span class="bused ${lvl(g.mb)}"><b>${g.mb ? mbTxt(g.mb) : "—"}</b><small>${g.mb ? "سحبهم في الشهر قبل المنع" : "مالوش استهلاك متسجّل"}</small></span></div>
+        ${g.items.map((b) => `<div class="row blk blksub"><div class="ri"><b>على ${esc(b.where || "")}</b><small class="wrap">${b.state && ST[b.state] ? `<span class="${b.state === "failed" ? "warn" : ""}">${ST[b.state]}</span> · ` : ""}${b.at ? "من " + when(b.at) : "من زمان"}${b.state === "failed" && b.note ? " · " + esc(b.note) : ""}${b.used_mb && g.items.length > 1 ? " · " + mbTxt(b.used_mb) : ""}</small></div>${undoBtn(b)}</div>`).join("")}</div>`;
+      const rows = groups.map(grp).join("") + (list || []).filter((b) => !b.label).map(one).join("");
       m.innerHTML = `<div class="sheet-bg show" id="bkbg"></div><div class="sheet show alwsheet blkview"><div><h3>الحاجات الممنوعة</h3>
         <small class="rhint">${list ? "كل اللي متوقف في البيت دلوقتي. «رجّعه» بيشيل المنع من الراوتر ويكلمك لما يخلص." : "بجيب القايمة من الـ NAS…"}${err ? " · " + esc(err) : ""}</small>
         ${list && !list.length ? `<div class="empty">مفيش حاجة ممنوعة</div>` : list ? `<div class="card">${rows}</div>` : ""}
@@ -2317,7 +2327,7 @@
     const on = (id, ev, f) => { const e = $("#" + id); if (e) e[ev] = f; };
     on("e2e", "onclick", async () => {
       const st = JSON.parse(native.getState()), out = $("#e2es");
-      if (!st.enabled) { out.textContent = "شغّل «استقبال المكالمات» الأول"; out.className = "warn"; return; }
+      if (!st.enabled) { out.textContent = "شغّل الاستقبال الأول (دوس على الحالة تحت «Claude Call»)"; out.className = "warn"; return; }
       const id = "e2e-" + Date.now();
       out.className = ""; out.textContent = "بيبعت للسيرفر…";
       try {
@@ -2379,6 +2389,10 @@
       rules[id] = r; native.setRules(JSON.stringify(rules)); native.vibrate(15);
     });
     on("test", "onclick", () => { native.testCall(2500); toast("هيرن كمان ثانيتين… اقفل الشاشة لو تحب"); });
+    on("st", "onclick", () => {   // receiving off: the status line under the title turns it back on
+      if (JSON.parse(native.getState()).enabled) return;
+      native.start(); native.vibrate(15); toast("✓ الاستقبال اشتغل"); setTimeout(renderHome, 600);
+    });
     on("sw", "onclick", () => {
       const v = !$("#sw").classList.contains("on");
       v ? native.start() : native.stop();

@@ -2683,6 +2683,16 @@ def _block_domains(label):
         return sorted(out)[:12]
     except (OSError, ValueError, NameError): return []
 
+def _blocks_merge():
+    """An item blocked on the whole house makes its blocks on single devices pointless (he asked, Dec 12: no repeats
+    in the list): those are taken off the router and the list."""
+    for e in [e for e in _blocks() if e.get("mac") != "all" and e.get("state") == "on"
+              and any(x.get("label") == e.get("label") and x.get("mac") == "all" and x.get("state") == "on" for x in _blocks())]:
+        try:
+            r = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-block.sh del {e['id']}"], capture_output=True, text=True, timeout=60).stdout
+            if "unblocked " + e["id"] in r: _blk_set(e["id"], state="gone"); diag(f"blocks: {e['label']} on {e['name']} folded into the house-wide one")
+        except Exception as ex: diag(f"blocks merge: {ex}")
+
 def block_name(mac, name, label, said="", scope="device"):
     """Blocks one item (YouTube, Google Drive…) by its names, on one device or on the whole house (scope "all"):
     the router drops that device's DNS questions for them (cc-block.sh), nothing else of the device changes."""
@@ -2701,6 +2711,7 @@ def block_name(mac, name, label, said="", scope="device"):
             out = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-block.sh add {bid} {mac} {','.join(doms)}"], capture_output=True, text=True, timeout=60).stdout
             ok = "blocked " + bid in out
             _blk_set(bid, state="on" if ok else "failed", note="" if ok else (out.strip() or "الراوتر مارجعش")[-150:])
+            if ok and mac == "all": _blocks_merge()
             diag(f"block {label} on {where}: {out.strip()[-120:]}")
             house_event("block", f"{label} اتمنع على {where}" if ok else f"منع {label} على {where} ماتمّش")
             if not ok: report(f"منع {label} على {where} ماتمّش: {out.strip()[-100:]}", "", "الحاجات الممنوعة")
@@ -2765,13 +2776,21 @@ def unblock(bid):
     return f"برجّع {e['label']}، هكلمك لما يخلص"
 
 WU_OFF = "/data/wu_off"   # he put Windows Update back: the quarter check no longer blocks its addresses
+def _used_before(label, mac, at, days=30):
+    """MB that item took on that device (or the whole house) in the 30 days up to its block: why he stopped it."""
+    try: d = json.load(open(USAGE_NAMES)).get("days", {})
+    except (OSError, ValueError): return 0
+    end = time.strftime("%Y-%m-%d", time.localtime(at or time.time())); start = time.strftime("%Y-%m-%d", time.localtime((at or time.time()) - days * 86400))
+    n = sum(v.get(label, 0) for day, per in d.items() if start <= day <= end for m, v in per.items() if mac in ("all", "", None) or m == mac)
+    return round(n / 1e6)
+
 def blocks_view():
     names = {}
     try: names = json.load(open(USAGE)).get("names", {})
     except (OSError, ValueError): pass
-    out = [{"id": e["id"], "kind": "name", "all": e.get("mac") == "all", "title": f"{e['label']} على {e['name']}", "at": e["at"], "state": e.get("state"),
+    out = [{"id": e["id"], "kind": "name", "all": e.get("mac") == "all", "label": e["label"], "where": e["name"], "used_mb": _used_before(e["label"], e.get("mac"), e["at"]), "title": f"{e['label']} على {e['name']}", "at": e["at"], "state": e.get("state"),
             "note": e.get("note") or ("البند ده بس: " + "، ".join((e.get("names") or [])[:3]) + ("…" if len(e.get("names") or []) > 3 else ""))} for e in _blocks()]
-    if not os.path.exists(WU_OFF): out.append({"id": "wu", "kind": "wu", "title": "تحديثات ويندوز على كل البيت", "at": 0, "state": "on", "note": "ممنوعة من الراوتر عشان بتسحب نت كتير"})
+    if not os.path.exists(WU_OFF): out.append({"id": "wu", "kind": "wu", "label": WU_LABEL, "where": "كل البيت", "used_mb": _used_before(WU_LABEL, "all", 0, 60), "title": "تحديثات ويندوز على كل البيت", "at": 0, "state": "on", "note": "ممنوعة من الراوتر عشان بتسحب نت كتير"})
     for mac, until in _paused().items():
         out.append({"id": "p:" + mac, "kind": "pause", "mac": mac, "title": "النت مقطوع عن " + names.get(mac, mac), "until": until, "state": "on"})
     for mac, (a, z) in _sched().items():
@@ -4354,6 +4373,7 @@ if __name__ == "__main__":
     threading.Thread(target=webapp_mirror, daemon=True).start()
     threading.Thread(target=router_health, daemon=True).start()
     threading.Thread(target=problems_autofix, daemon=True).start()
+    threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()

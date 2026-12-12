@@ -544,3 +544,17 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 /* the home «اتصل» / «رسالة» buttons shine like every other disc (he asked, Dec 12) */
 .callfab.pro{box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 -8px 16px -6px rgba(0,0,0,.35),0 10px 26px -8px color-mix(in srgb,var(--c1) 80%,transparent),0 2px 4px rgba(0,0,0,.35)}
 .callfab.pro>svg{width:32px;height:32px;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+/* «على الشبكة»: today's internet per device stands out (he asked, Dec 12): big, coloured by level, blue when usual / unknown */
+.netview .nuse{flex:none;display:flex;flex-direction:column;align-items:center;min-width:72px;padding:5px 9px;border-radius:12px;background:color-mix(in srgb,var(--info) 14%,transparent);color:var(--info)}
+.netview .nuse b{font-size:17px;font-weight:700;line-height:1.15;white-space:nowrap}.netview .nuse small{font-size:10.5px;opacity:.85;white-space:nowrap}
+.netview .nuse.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.netview .nuse.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.netview .nuse.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 16%,transparent)}
+/* «الحاجات الممنوعة»: one group per item, with what it took before it was stopped (he asked, Dec 12) */
+.blkview .blkgrp+.blkgrp{border-top:1px solid rgba(255,255,255,.08)}
+.blkview .blksub{padding-inline-start:48px}.blkview .blksub .ri b{font-size:14px;font-weight:500}
+.blkview .bused{flex:none;display:flex;flex-direction:column;align-items:center;min-width:84px;padding:5px 9px;border-radius:12px;color:var(--info);background:color-mix(in srgb,var(--info) 14%,transparent)}
+.blkview .bused b{font-size:17px;font-weight:700;white-space:nowrap}.blkview .bused small{font-size:10px;opacity:.85;text-align:center}
+.blkview .bused.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.blkview .bused.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 16%,transparent)}
+.blkview .bused.none{color:var(--off);background:rgba(255,255,255,.05)}
