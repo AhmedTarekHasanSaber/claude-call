@@ -96,8 +96,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   baseline too now (level 4.0, they were High and black).
 - Dec 12 evening (he asked): under the home tiles a bar per internet line (`homeLines`: the % of its plan left, its
   gateway; from the usage cache's `lines`, else the heartbeat's `lines`, which now carry `gw`); the menu has a bubble
-  that slides between tabs (`.navpill`), a new page comes in from the tapped side and its blocks rise one by one
-  (`.home.enter`), the words hide while scrolling (`.nav.slim`). Test: `lines_ui.js`.
+  that slides between tabs (`.navpill`), a tab fades in (`.home.enter`, see «Moves»), the words hide while scrolling
+  (`.nav.slim`, padding and words eased). Test: `lines_ui.js`.
 - Dec 12 later (he asked): the home dot sits beside the title «Claude Call» (no text), a tap = `Conn.check` (ping now, a toast with the mode); no «البيت شغال» line and no problem lines on home (the «مشاكل» tile groups them); «المشاكل»: a problem tried 3 times says it won't fix itself, with «حاول تاني» / «سيبها» (devices act `dismiss` → `problem_dismiss`, hidden 30 days, `/data/prob_dismissed.json`); `prob_clean_1212` closed «التنبيهات والمكالمات مش بتوصل» (ntfy's limit); usage page: «امبارح» became «الأسبوع ده» (from Sunday, `week` / `week_from`), a tap on a day's bar = that day (op usage `day` → period `day`), each line shows its gateway (`gw`); devices page: the «old copy» line is a tap to ask again (`devicesSheet.again`). UI tests open «الأجهزة» from settings (`#devs`).
 - Home (he asked, Dec 12: only what matters): no «استقبال المكالمات» / «الصوت الذكي» rows; the status under «Claude Call» says whether calls are received, a tap turns it back on. «على الشبكة» and the usage page («استهلاك النت», `.usz`, he asked Dec 12): each device's MB is a big badge at the row's end coloured by `usageLevel` against its usual (blue = usual / no history).
 - Settings: Gemini key and «هات مفتاح مجاني» are in «الاتصال ومساعد البيت»; the Gemini daily-limit row is gone; the home card has only «اتصل» / «رسالة» (no title); no «آخر مكالمة» card on home (he wants home kept to what matters; calls are in «السجل»).
