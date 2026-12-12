@@ -604,6 +604,11 @@
   }
   // «الأجهزة على الشبكة» (like Fing): every device the router has seen, online first, today's MB, «جديد» for one first
   // seen in the last day; a tap: pause / give back its internet (the router ends a pause on time by itself)
+  // what kind of device, from its name (the router's or his own): an icon for the list
+  const devKind = (n) => /tv|haier|bravia|chromecast|roku|fire.?stick/i.test(n) ? "📺" : /cam|ezviz|hikvision|imou|tapo/i.test(n) ? "📹"
+    : /tab|ipad/i.test(n) ? "📲" : /s2\d|galaxy|iphone|phone|redmi|xiaomi|oppo|realme|vivo|huawei|honor|pixel|oneplus|infinix|tecno|samsung|android/i.test(n) ? "📱"
+    : /desktop|laptop|dynabook|macbook|\bmac\b|hp|dell|lenovo|asus|acer|\bpc\b|win/i.test(n) ? "💻" : /nas|ds\d{3}|synology/i.test(n) ? "🗄️"
+    : /esp|desk|tasmota|shelly|sonoff|tuya|smart|plug|bulb/i.test(n) ? "🔌" : /echo|alexa|speaker|yasmina|nest|home/i.test(n) ? "🔊" : /ps\d|xbox|switch|playstation/i.test(n) ? "🎮" : "📡";
   function netView() {
     let list = (() => { try { return JSON.parse(localStorage.getItem("netDevs") || "null"); } catch (e) { return null; } })(), fresh = false, showOff = false;
     const m = document.createElement("div"), now = () => Date.now() / 1000;
@@ -612,7 +617,7 @@
       const isNew = x.first && now() - x.first < 86400 && list.some((y) => y.first && x.first - y.first > 7200);
       const sub = [x.ip, x.on ? (x.mb ? "النهارده " + mbTxt(x.mb) : "متوصّل") : x.last ? "آخر مرة " + agoTxt(now() - x.last) : "مش متوصّل",
         x.paused != null ? "⏸ النت مقطوع عنه" : "", x.sched ? "🌙 كل يوم " + x.sched[0] + "–" + x.sched[1] : ""].filter(Boolean).join(" · ");
-      return `<button class="row netrow" data-mac="${esc(x.mac)}"><span class="dot ${x.on ? "ok" : ""}"></span><div class="ri"><b>${esc(nm(x))}${isNew ? ` <span class="newtag">جديد</span>` : ""}</b><small>${esc(sub)}</small></div><span class="chev">‹</span></button>`;
+      return `<button class="row netrow" data-mac="${esc(x.mac)}"><span class="dkind ${x.on ? "on" : ""}">${devKind(nm(x) + " " + x.host)}</span><div class="ri"><b>${esc(nm(x))}${isNew ? ` <span class="newtag">جديد</span>` : ""}</b><small>${esc(sub)}</small></div><span class="chev">‹</span></button>`;
     };
     const render = () => {
       const prev = m.querySelector(".netview"), top = prev ? prev.scrollTop : 0;

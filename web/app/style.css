@@ -466,3 +466,5 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .weekview .wtile{display:flex;gap:12px;align-items:flex-start;padding:12px;margin:8px 0;border-radius:14px;background:rgba(255,255,255,.06)}
 .weekview .wtile>span{font-size:26px;line-height:1.2}.weekview .wtile small{display:block;opacity:.7;font-size:12px}.weekview .wtile b{display:block;font-size:20px;margin:1px 0}
 .weekview .wd{display:block;font-size:12px;opacity:.85}.weekview .wd.ok{color:#34c759}.weekview .wd.warn{color:#ffb547}.weekview .wmb{color:#6fd3ff;white-space:nowrap}
+.netview .dkind{font-size:22px;width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.06);filter:grayscale(1);opacity:.55;position:relative}
+.netview .dkind.on{filter:none;opacity:1}.netview .dkind.on::after{content:"";position:absolute;bottom:1px;inset-inline-end:1px;width:9px;height:9px;border-radius:50%;background:#34c759;border:2px solid #1c1c1e}
