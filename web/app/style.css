@@ -494,6 +494,7 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .rhint.bad{color:#ff8a80}
 /* Phosphor icons inside text and cards (they replaced emoji, Dec 12): one family, colored by their place */
 .ph{width:1.15em;height:1.15em;vertical-align:-.22em;margin-inline-end:6px;flex:none}
+.ic .ph,.pro .ph,.bdot .ph,.ti .ph{margin:0}   /* the inline gap is for an icon next to words; inside a disc it pushed the glyph 3 px off the middle */
 .cat .ph{width:13px;height:13px;margin-inline-end:4px;vertical-align:-2px}
 .nhead .ph{color:#ffd84d}.newcard .nhead .ph{color:#c9a7ff}
 .nlist .ph,.hprob .ph{opacity:.85}
