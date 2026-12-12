@@ -593,7 +593,9 @@ if(/m3u8$/.test(s)&&window.Hls&&Hls.isSupported()){var h=new Hls({liveSyncDurati
 else v.src=s;
 </script>"""
 
-def serve_clips():
+OUT_PORT = int(os.environ.get("CC_OUT_PORT", "8974"))   # the door from outside (router forward → here): /cc/ only, never the clips
+
+def serve_clips(outside=False):
     import functools, http.server
     os.makedirs(CLIPS, exist_ok=True)
     with open(os.path.join(CLIPS, "play.html"), "w", encoding="utf-8") as f: f.write(PLAYER_HTML)   # the phone opens clips and the live view in this
@@ -609,7 +611,8 @@ def serve_clips():
             self.send_response(204); self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST"); self.send_header("Access-Control-Allow-Headers", "Content-Type"); self.end_headers()
         def do_GET(self):
-            if not self.path.startswith("/cc/"): return super().do_GET()
+            if not self.path.startswith("/cc/"):
+                return self._send(404, {"error": "no"}) if outside else super().do_GET()
             try: code, body, ctype = lan_get(self.path)
             except Exception as e: code, body, ctype = 500, {"error": str(e)[:200]}, None
             self._send(code, body, *( [ctype] if ctype else []))
@@ -622,7 +625,8 @@ def serve_clips():
             except Exception as e: code, body = 400, {"error": str(e)[:200]}
             self._send(code, body)
     Q.extensions_map = dict(Q.extensions_map, **{".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t"})
-    srv = http.server.ThreadingHTTPServer(("0.0.0.0", FACE_PORT), functools.partial(Q, directory=CLIPS))
+    if outside: Q.do_HEAD = lambda self: self._send(404, {"error": "no"})
+    srv = http.server.ThreadingHTTPServer(("0.0.0.0", OUT_PORT if outside else FACE_PORT), functools.partial(Q, directory=CLIPS))
     srv.serve_forever()
 
 # ---- the house without internet: the phone on the home Wi-Fi talks to the NAS straight (same messages, same signing) ----
@@ -3368,6 +3372,7 @@ def watch_usage():
 def watch_faces():
     """Every 10 s: new face (and person) clips → the TV, waking it up first if it is off (the owner asked for that)."""
     threading.Thread(target=serve_clips, daemon=True).start()
+    threading.Thread(target=serve_clips, args=(True,), daemon=True).start()
     asked, rnd = False, None
     while True:
         try:

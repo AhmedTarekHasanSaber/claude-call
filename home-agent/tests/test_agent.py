@@ -165,6 +165,32 @@ class WindowsUpdate(Base):
         agent._wu_block("", ips)
         self.assertEqual(calls[0], "sh /jffs/scripts/cc-wu.sh pc aa:bb:cc:dd:ee:66")
 
+
+class OutsideDoor(unittest.TestCase):
+    """The port forwarded from the internet answers /cc/ only: never a clip or the player page."""
+    def test_only_cc(self):
+        import threading, urllib.request, urllib.error, socket
+        d = tempfile.mkdtemp(); old = (agent.CLIPS, agent.OUT_PORT)
+        s0 = socket.socket(); s0.bind(("127.0.0.1", 0)); port = s0.getsockname()[1]; s0.close()
+        agent.CLIPS, agent.OUT_PORT = d, port
+        open(os.path.join(d, "clip.mp4"), "wb").write(b"x")
+        try:
+            threading.Thread(target=agent.serve_clips, args=(True,), daemon=True).start()
+            for _ in range(50):
+                try: socket.create_connection(("127.0.0.1", port), 0.2).close(); break
+                except OSError: time.sleep(0.05)
+            ok = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/cc/ping", timeout=3).read())
+            self.assertTrue(ok["ok"])
+            for path in ("/clip.mp4", "/play.html", "/"):
+                with self.assertRaises(urllib.error.HTTPError) as e:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=3)
+                self.assertEqual(e.exception.code, 404)
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/cc/out/st?id=x&ts=1&sig=bad", timeout=3)
+            self.assertEqual(e.exception.code, 403)
+        finally:
+            agent.CLIPS, agent.OUT_PORT = old
+
 if __name__ == "__main__":
     unittest.main()
 
