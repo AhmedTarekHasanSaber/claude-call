@@ -543,7 +543,7 @@
         const ac = new AbortController(), to = setTimeout(() => ac.abort(), lanOk ? 9000 : 60000);
         try {
           const r = await fetch(`${st.server}/${st.channel}-${suffix}`, { method: "POST", body: JSON.stringify(obj), signal: ac.signal });
-          if (!r.ok) throw new Error("HTTP " + r.status);
+          if (!r.ok) throw new Error(r.status === 429 ? "ntfy قافل على النت بتاع البيت النهارده (حد الرسايل اليومي). على واي فاي البيت حط عنوان الـ NAS في «الاتصال ومساعد البيت»" : "HTTP " + r.status);
           return;
         } catch (e) {
           Lan.netFail = Date.now();
@@ -2086,6 +2086,8 @@
           <div class="ri"><b>انسخ إعدادات الـ NAS</b><small class="wrap">فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
         <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
           <div class="ri"><b>مفتاح البيت</b><input id="hsec" class="secret" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
+        <div class="row"><div class="ic pro" style="--c1:#34c759;--c2:color-mix(in srgb,#34c759 62%,#000)">${I.home}</div>
+          <div class="ri"><b>عنوان الـ NAS على الواي فاي</b><input id="lanaddr" inputmode="decimal" dir="ltr" placeholder="من صفحة الراوتر، أرقام ونقط" value="${esc((Lan.base() || "").replace(/^http:\/\//, "").replace(/:8973$/, ""))}"><small id="lanst" class="wrap">${Lan.base() ? "البرنامج بيكلّمه جوّه البيت من غير نت" : "من غيره البرنامج بيكلّم البيت عن طريق النت بس"}</small></div></div>
         <button class="row" id="lanopen"><div class="ic pro" style="--c1:#34c759;--c2:color-mix(in srgb,#34c759 62%,#000)">${I.home}</div>
           <div class="ri"><b>نسخة البيت (من غير نت)</b><small class="wrap">${Lan.base() ? "بتفتح البرنامج من الـ NAS نفسه على واي فاي البيت: الأجهزة والاستهلاك ورسايل البيت، حتى لو النت قاطع" : "عنوان الـ NAS على الشبكة بيتعرف أول ما يرد مرة والنت شغال"}</small></div></button>
         <button class="row" id="hnew"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.key}</div>
@@ -2105,6 +2107,14 @@
       const v = q("hsec").value.trim();
       if (!/^[0-9a-f]{32,128}$/i.test(v)) { toast("المفتاح لازم يكون hex"); return; }
       localStorage.setItem("homeSecret", v.toLowerCase()); Home.secret(); toast("اتحفظ ✓");
+    });
+    on("lanaddr", "onchange", async () => {   // he types the NAS's address (reserved on the router): the app talks to it inside the house
+      const v = q("lanaddr").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, ""), out = q("lanst");
+      const m = /^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d+))?$/.exec(v);
+      if (!m) { out.textContent = "اكتبه أرقام ونقط بس"; return; }
+      Lan.setBase(`http://${m[1]}:${m[2] || 8973}`); out.textContent = "بجرّب أكلّمه…";
+      try { const r = await Lan.req("/cc/ping", null, 5000); out.textContent = r && r.ok ? "اتكلّمنا ✓ البرنامج هيكلّم البيت جوّه من غير نت" : "رد بحاجة غريبة"; }
+      catch (e) { out.textContent = "مردّش: اتأكد إنك على واي فاي البيت وإن العنوان صح"; }
     });
     on("hnew", "onclick", () => {
       if (!confirm("أغيّر مفتاح البيت؟ الـ NAS هيبطل يسمع لحد ما تحط المفتاح الجديد.")) return;
