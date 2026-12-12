@@ -14,6 +14,11 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - The router's own MAC rules and the ollama / TarekAIBrain load on the NAS are his: leave them.
 - Never type or ask for passwords or secrets in chat. The desk project: no safety/security changes.
 - Block an item (a site / app), never a whole device's MAC.
+- A problem that gets fixed shows with ✓ and how it was fixed, and the way is kept so it doesn't come back
+  («المشكله اللي تتصلح حط جنبها صح و سجل عندك طريقه حلها عشان مترجعش تاني»): `/data/prob_solved.json`
+  (`problem_ok(key, how, prevent, by)`, the fix prompt ends with HOW: / PREVENT:), devices state `solved`, «اتحلت ✓» in
+  «المشاكل»; a problem back again gets `known` = the old way, is tried after 2 min with it first, and its cause looked for.
+  When I (cloud Claude) fix something by hand, I write how here too.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 

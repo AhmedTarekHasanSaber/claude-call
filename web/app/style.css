@@ -683,3 +683,7 @@ html.light .useview .uschart text{fill:var(--text)}html.light .useview .uschart 
 .hlines .pbar i{display:block;height:100%;border-radius:7px;background:var(--ok);margin-inline-start:0;transition:width .6s cubic-bezier(.22,1,.36,1)}
 .hlines .pbar i.warn{background:var(--warn)}.hlines .pbar i.bad{background:var(--bad)}
 html.light .housecard .hlines{background:var(--card2)}
+
+/* solved problems: ✓ and the way it was fixed (he asked, Dec 12) */
+.probrow.solved small.how{display:block;margin-top:4px;opacity:.85}
+.probrow.solved small.how b{display:inline;font-size:inherit;color:var(--ok);font-weight:600;margin:0}

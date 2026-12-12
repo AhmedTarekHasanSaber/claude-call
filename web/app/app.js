@@ -71,6 +71,7 @@
     gear: '<svg viewBox="0 0 256 256"><path d="M216,130.16q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.6,107.6,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.29,107.29,0,0,0-26.25-10.86,8,8,0,0,0-7.06,1.48L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.6,107.6,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></svg>',
     home: '<svg viewBox="0 0 256 256"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></svg>',
     bt: '<svg viewBox="0 0 256 256"><path d="M200,176a8,8,0,0,1-3.2,6.4l-64,48A8,8,0,0,1,128,232a8,8,0,0,1-8-8V144L68.8,182.4a8,8,0,0,1-9.6-12.8L114.67,128,59.2,86.4a8,8,0,0,1,9.6-12.8L120,112V32a8,8,0,0,1,12.8-6.4l64,48a8,8,0,0,1,0,12.8L141.33,128l55.47,41.6A8,8,0,0,1,200,176Z"/></svg>',
+    tick: '<svg viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>',
     check: '<svg viewBox="0 0 256 256"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM205.66,85.66l-96,96a8,8,0,0,1-11.32,0l-40-40a8,8,0,0,1,11.32-11.32L104,164.69l90.34-90.35a8,8,0,0,1,11.32,11.32Z"/></svg>',
     x: '<svg viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>',
     down: '<svg viewBox="0 0 256 256"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40A8,8,0,0,0,168,96H136V32a8,8,0,0,0-16,0V96H88a8,8,0,0,0-5.66,13.66Z"/></svg>',
@@ -2253,6 +2254,9 @@
     const d = new Date(t), today = new Date().toDateString() === d.toDateString();
     return (today ? "النهارده " : d.getDate() + "/" + (d.getMonth() + 1) + " ") + d.toTimeString().slice(0, 5);
   }
+  function houseSolved() {   // what got fixed in the last 30 days and how (he asked, Dec 12: ✓ beside it, and its way kept)
+    try { const d = JSON.parse(localStorage.getItem("devState") || "null"); return (d && d.solved) || []; } catch (e) { return []; }
+  }
   function houseProblems() {   // the NAS's open problems (TV, NAS services, cameras, what the full check left), from the last devices state
     try { const d = JSON.parse(localStorage.getItem("devState") || "null"); return (d && d.problems) || []; } catch (e) { return []; }
   }
@@ -2320,7 +2324,11 @@
         return `<div class="row probrow"><div class="ic pro" style="--c1:${p.fixing ? "#0a84ff" : "#ff9f0a"};--c2:color-mix(in srgb,${p.fixing ? "#0a84ff" : "#ff9f0a"} 62%,#000)">${p.fixing ? I.repeat : I.x}</div>
           <div class="ri"><b>${esc(p.title)}</b><small class="wrap">${stuck ? "اتحاول " + p.tries + " مرات وماتحلتش لوحدها. " : ""}${esc(p.detail || "")}${p.detail ? " · " : ""}${ago(p.since)}${p.fixing ? " · بيتصلّح دلوقتي، استنى النتيجة" : !stuck && p.tries ? " · اتحاول " + p.tries + " مرة" + (p.note ? ": " + esc(p.note.slice(-90)) : "") : stuck && p.note ? " · آخر محاولة: " + esc(p.note.slice(-120)) : ""}</small>
           ${p.fixing ? "" : `<span class="probbtns"><button class="chip" data-fix="${esc(p.key)}">${stuck ? "حاول تاني" : "صلّحها"}</button><button class="chip" data-dis="${esc(p.key)}">سيبها</button></span>`}</div></div>`; }).join("")
-        : `<div class="empty">مفيش مشاكل في البيت دلوقتي</div>`}</div>`; };
+        : `<div class="empty">مفيش مشاكل في البيت دلوقتي</div>`}</div>${solved()}`; };
+    const solved = () => { const open = new Set(houseProblems().map((p) => p.key)), sv = houseSolved().filter((x) => !open.has(x.key)); if (!sv.length) return "";
+      return `<div class="sec">اتحلت ✓</div><div class="card">${sv.map((x) => `<div class="row probrow solved"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.tick}</div>
+        <div class="ri"><b>${esc(x.title)}</b><small class="wrap">${x.by === "claude" ? "اتصلحت" : "اتحلت لوحدها"} ${ago(x.at)}${x.times > 1 ? " · رجعت واتحلت " + x.times + " مرات" : ""}</small>
+        ${x.how && !/^اتحلت لوحدها/.test(x.how) ? `<small class="wrap how"><b>الحل:</b> ${esc(x.how)}</small>` : ""}${x.prevent && !/^مفيش/.test(x.prevent) ? `<small class="wrap how"><b>عشان ماترجعش:</b> ${esc(x.prevent)}</small>` : ""}</div></div>`).join("")}</div>`; };
     const body = `      <div id="ishouse">${house()}</div>
       ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
         const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -2336,7 +2344,7 @@
     const m = document.createElement("div");
     m.innerHTML = `<div class="sheet-bg show" id="isbg"></div><div class="sheet show alwsheet"><div><h3>المشاكل</h3>
       ${body.trim() || `<div class="empty">مفيش مشاكل متسجلة</div>`}
-      <small class="rhint">مشاكل البيت بتتصلّح لوحدها: البيت بيحاول بعد ١٠ دقايق من ما تظهر وبعدها كل كام ساعة، وبتختفي من هنا أول ما تتحل. دوس على واحدة عشان يحاول دلوقتي.</small>
+      <small class="rhint">مشاكل البيت بتتصلّح لوحدها: البيت بيحاول بعد ١٠ دقايق من ما تظهر وبعدها كل كام ساعة، واللي تتحل بتنزل تحت «اتحلت ✓» ومعاها طريقة حلها، ولو رجعت البيت بيجرّب نفس الطريقة الأول ويدوّر ليه رجعت. دوس على واحدة عشان يحاول دلوقتي.</small>
       <button class="opt" id="isclr" style="margin-top:10px">امسح مشاكل الموبايل</button>
       <button class="opt ghost" id="isx">تمام</button></div></div>`;
     document.body.appendChild(m);

@@ -181,13 +181,38 @@ def problem_dismiss(key, days=30):
     if e: diag(f"problem dismissed: {key}: {e.get('title', '')}"); house_event("solved", "اتسابت: " + e.get("title", ""))
     return "تمام، شلتها من المشاكل لمدة شهر" if e else "المشكلة دي مش موجودة خلاص"
 
+# A solved problem keeps how it was solved (he asked, Dec 12: «المشكله اللي تتصلح حط جنبها صح و سجل عندك طريقه حلها
+# عشان مترجعش تاني»): shown with ✓ in «المشاكل» for 30 days, and kept for good so a problem that comes back is fixed
+# the known way at once, and its cause is looked for so it stops coming back.
+PROB_SOLVED = "/data/prob_solved.json"   # {key: {"title", "at", "how", "prevent", "by": claude|self, "times", "back"}}
+def _solved():
+    try: return json.load(open(PROB_SOLVED, encoding="utf-8"))
+    except Exception: return {}
+
+def _solved_note(key, title, how="", prevent="", by="self"):
+    sv = _solved(); e = sv.get(key) or {"times": 0}
+    e.update(title=title, at=time.time(), by=by, times=e.get("times", 0) + 1)
+    if how or not e.get("how"): e["how"] = (how or "اتحلت لوحدها (الحاجة اللي بتراقبها رجعت تمام)")[:400]
+    if prevent: e["prevent"] = prevent[:300]
+    sv[key] = e
+    try: json.dump(sv, open(PROB_SOLVED, "w", encoding="utf-8"), ensure_ascii=False)
+    except OSError: pass
+    return e
+
+def solved_list(days=30):
+    since = time.time() - days * 86400
+    return sorted([dict(v, key=k) for k, v in _solved().items() if v.get("at", 0) >= since], key=lambda x: -x.get("at", 0))[:20]
+
 def problem(key, title, detail=""):
     if key in _dismissed(): return
     with _prob["lock"]:
         d = _prob_load(); new = key not in d
         e = d.setdefault(key, {"since": time.time(), "tries": 0, "fixing": False, "note": ""})
+        if new:
+            old = _solved().get(key)
+            if old and old.get("how"): e["known"] = old["how"]; e["back"] = old.get("times", 1)   # it was solved before: it came back
         e.update(title=title, detail=str(detail)[:400], last=time.time()); _prob_save(d)
-    if new: diag(f"problem: {key}: {title}"); house_event("problem", title)
+    if new: diag(f"problem: {key}: {title}" + (f" (back again; solved before: {e.get('known', '')[:120]})" if e.get("known") else "")); house_event("problem", title)
 
 EVENTS = "/data/events.jsonl"   # «سجل البيت»: what happened in the house, one line each {"t", "k" kind, "x" text}
 _ev_lock = threading.Lock()
@@ -228,12 +253,14 @@ def _house_events(days=7):
     ev.sort(key=lambda e: -e["t"])
     return ev[:400]
 
-def problem_ok(key):
+def problem_ok(key, how="", prevent="", by="self"):
     with _prob["lock"]:
         d = _prob_load()
         if key not in d: return
         e = d.pop(key); _prob_save(d)
-    diag(f"problem solved: {key}: {e.get('title', '')}"); house_event("solved", "اتحلت: " + e.get("title", ""))
+        rec = _solved_note(key, e.get("title", ""), how, prevent, by)
+    diag(f"problem solved: {key}: {e.get('title', '')} | how: {rec.get('how', '')[:200]}" + (f" | prevent: {prevent[:150]}" if prevent else ""))
+    house_event("solved", "اتحلت: " + e.get("title", ""))
 
 def problems_list():
     d = _prob_load()
@@ -252,20 +279,28 @@ def fix_problem(key, auto=False):
             f"صاحب البيت داس على مشكلة في صفحة «المشاكل» في التطبيق وعايزها تتحل: «{e['title']}». التفاصيل: {e.get('detail', '')}. "
             f"من {time.strftime('%d/%m %H:%M', time.localtime(e.get('since', time.time())))}. محاولات قبل كده: {e.get('tries', 1) - 1}"
             f"{' (آخرها قالت: ' + e.get('note', '') + ')' if e.get('note') else ''}. "
+            + (f"المشكلة دي اتحلت قبل كده {e.get('back', 1)} مرة بالطريقة دي: «{e['known']}». جرّبها الأول، وبعدين دوّر ليه رجعت "
+               "وامنع رجوعها (سكريبت/cron/إعداد ثابت يفضل بعد الريستارت). " if e.get("known") else "") +
             "حاول بكل الطرق تحلّها بنفسك: انزل لحد السبب (ssh nas / ssh router / /app/tv.sh / /app/desk.py / اللوجات في /data)، "
             "ولو السبب في حاجة تانية (مثلاً الكاميرات مش على الشبكة عشان واي فاي الراوتر أو خدمة فيه واقفة) صلّح السبب نفسه: "
             "service restart_wireless / restart_dnsmasq / restart_crond على الراوتر مسموح، بس مش قناة الواي فاي ولا الـ VPN. "
             "جرّب طريقة ورا التانية (لحد 5 طرق مختلفة) وبعد كل واحدة اتأكد بنفسك إنها اتحلت فعلًا. ممنوع تلمس ollama أو TarekAIBrain أو local-ai، "
             "أو تغيّر قناة الواي فاي، أو تلمس كاميرا hasky، أو تكتب/تطلب باسوردات، أو تقفل التلفزيون وحد بيتفرج. "
             "قوله بالمصري في جملتين اللي عملته والنتيجة، ولو محتاج منه حاجة قوله بالظبط. "
+            "لو اتحلت: قبل آخر سطر اكتب سطر يبدأ بـ HOW: فيه الطريقة اللي حلّتها بالظبط (الأمر/الإعداد) في جملة، "
+            "وسطر يبدأ بـ PREVENT: فيه اللي عملته عشان ماترجعش تاني (أو «مفيش» لو ماينفعش). "
             "آخر سطر في ردك لازم يكون بالظبط RESOLVED لو اتحلت واتأكدت، أو NOT RESOLVED لو لأ.", mode="command")
         ok = bool(re.search(r"(?<!NOT )RESOLVED\s*$", result.strip()))
         text = re.sub(r"\s*(NOT )?RESOLVED\s*$", "", result.strip())
+        mh = re.search(r"^\s*HOW:\s*(.+)$", text, re.M); mp = re.search(r"^\s*PREVENT:\s*(.+)$", text, re.M)
+        how, prevent = (mh.group(1).strip() if mh else ""), (mp.group(1).strip() if mp else "")
+        text = re.sub(r"^\s*(HOW|PREVENT):.*$\n?", "", text, flags=re.M).strip()
+        if ok and not how: how = text[-300:]
         note = text[-200:]
         if ok or not auto or e.get("tries", 1) >= AUTOFIX_TRIES:
             report(text or "حاولت أحل المشكلة ومعرفتش أوصل لنتيجة.", sid, "المشاكل")
     except Exception as ex: note = f"وقف: {ex}"[:200]
-    if ok: problem_ok(key)
+    if ok: problem_ok(key, how, prevent, "claude")
     else:
         with _prob["lock"]:
             d = _prob_load()
@@ -286,7 +321,7 @@ def problems_autofix():
                         d = _prob_load()
                         if p["key"] in d: d[p["key"]]["fixing"] = False; _prob_save(d)
                     continue
-                if p.get("fixing") or p.get("tries", 0) >= AUTOFIX_TRIES or now - p.get("since", now) < 600: continue
+                if p.get("fixing") or p.get("tries", 0) >= AUTOFIX_TRIES or now - p.get("since", now) < (120 if p.get("known") else 600): continue
                 if now - p.get("tried_at", 0) < 3600 * (p.get("tries", 0) + 1): continue
                 diag(f"autofix {p['key']} (try {p.get('tries', 0) + 1})"); fix_problem(p["key"], auto=True); break
         except Exception as e:
@@ -882,7 +917,7 @@ def _tv_fix2():
         "ولو محتاج يغيّر حاجة بإيده من الريموت قوله المكان بالظبط في القوايم.", mode="command")
     cam_log("TV wake fix 2: " + result[:200]); diag("TV wake fix 2: " + result[:300])
     _tvfix["running"] = False
-    if re.search(r"(اتحل|اتظبط|اتغيّر)", result) and not re.search(r"(ما اتحل|مااتحل|لسه ما|لسه مات|ماتغيّرش|ما اتغيّرش)", result): problem_ok("tv-power")
+    if re.search(r"(اتحل|اتظبط|اتغيّر)", result) and not re.search(r"(ما اتحل|مااتحل|لسه ما|لسه مات|ماتغيّرش|ما اتغيّرش)", result): problem_ok("tv-power", result[-300:], "", "claude")
     else: problem("tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور",
                   "قايمة المصنع ← Other Option ← Power On Mode لازم تبقى Bootup (دلوقتي Standby). الـ NAS هيغيّرها لوحده أول ما محدش يكون بيتفرج")
     if result.strip():
@@ -3961,7 +3996,7 @@ def devices_state():
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
-        "problems": problems_list(),
+        "problems": problems_list(), "solved": solved_list(),
         "usage": _usage_view(),
         "netq": _netq_info(),
     }
@@ -4472,7 +4507,7 @@ if __name__ == "__main__":
     if not os.path.exists("/data/prob_clean_1212"):   # «التنبيهات والمكالمات مش بتوصل» was ntfy's daily limit (Dec 12): budget + Wi-Fi + Tailscale now
         open("/data/prob_clean_1212", "w").write(time.ctime())
         for p in problems_list():
-            if re.search(r"(التنبيهات|المكالمات|الإشعارات).*(مش بتوصل|ماوصلتش|مابتوصلش)", p.get("title", "")): problem_ok(p["key"])
+            if re.search(r"(التنبيهات|المكالمات|الإشعارات).*(مش بتوصل|ماوصلتش|مابتوصلش)", p.get("title", "")): problem_ok(p["key"], "كان حد ntfy اليومي (250 رسالة) خلص؛ الـ NAS بقى يعدّ رسايله ويبعت جوه البيت على الواي فاي", "ntfy.publish بيعدّ آخر 24 ساعة ومايعديش نصيب كل topic", "claude")
     if not os.path.exists("/data/prob_seed_1211"):   # known open today: the TV stays off after a power cut (its Power On Mode)
         open("/data/prob_seed_1211", "w").write(time.ctime())
         problem("tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور",

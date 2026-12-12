@@ -240,3 +240,27 @@ class Lan(Base):
         open(agent.WEBAPP + "/app/index.html", "w").write("<p>hi")
         code, b = self.get("/cc/app/"); self.assertEqual((code, b), (200, b"<p>hi"))
         self.assertEqual(self.get("/cc/app/../../etc/passwd")[0], 404)
+
+class SolvedProblems(Base):
+    """A fixed problem keeps how it was fixed; when it comes back the fix prompt starts from that way (he asked, Dec 12)."""
+    def setUp(self):
+        super().setUp()
+        for k in ("PROBLEMS", "PROB_SOLVED", "PROB_DISMISS"): setattr(agent, k, os.path.join(self.d, k.lower()))
+    def test_fix_records_how_and_comes_back_known(self):
+        agent.problem("cam:Cam2", "الكاميرا 2 مش بتسجل")
+        prompts = []
+        agent.run_claude = lambda p, **k: (prompts.append(p), ("عملت enable للكاميرا.\nHOW: disable ثم enable في Surveillance Center\nPREVENT: cron بيعملها بعد كل قطع نور\nRESOLVED", "s1"))[1]
+        agent.fix_problem("cam:Cam2")
+        self.assertNotIn("cam:Cam2", agent._prob_load())
+        sv = agent.solved_list()
+        self.assertEqual(sv[0]["how"], "disable ثم enable في Surveillance Center")
+        self.assertEqual(sv[0]["prevent"], "cron بيعملها بعد كل قطع نور")
+        self.assertNotIn("HOW:", self.rep[-1])
+        agent.problem("cam:Cam2", "الكاميرا 2 مش بتسجل")   # back again
+        self.assertEqual(agent._prob_load()["cam:Cam2"]["known"], "disable ثم enable في Surveillance Center")
+        agent.run_claude = lambda p, **k: (prompts.append(p), ("NOT RESOLVED", "s2"))[1]
+        agent.fix_problem("cam:Cam2")
+        self.assertIn("اتحلت قبل كده", prompts[-1]); self.assertIn("Surveillance Center", prompts[-1])
+    def test_solved_by_itself(self):
+        agent.problem("tv-net", "التلفزيون مش على الشبكة"); agent.problem_ok("tv-net")
+        self.assertEqual(agent.solved_list()[0]["by"], "self")
