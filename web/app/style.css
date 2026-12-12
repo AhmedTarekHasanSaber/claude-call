@@ -129,7 +129,7 @@ input{font-family:inherit}
 .row .ri{flex:1;min-width:0}
 .row .ri b{display:block;font-weight:500;font-size:17px}
 .row .ri small{display:block;font-size:14px;color:var(--sub);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row .ri small.ok{color:var(--green)}.row .ri small.warn{color:#ffab2e}
+.row .ri small.ok{color:var(--green)}.row .ri small.warn{color:#ffab2e}.row .ri small.bad{color:#f2443a}
 .row input{width:100%;background:none;border:0;color:var(--sub);font-size:14px;margin-top:3px;outline:none;direction:ltr;text-align:right}
 .row input:focus{color:#fff}
 .row:active{background:rgba(255,255,255,.04)}

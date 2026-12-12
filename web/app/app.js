@@ -2096,7 +2096,7 @@
           <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button></div>
       <div class="sec">صوت المكالمات (Gemini)</div><div class="card">
         <div class="row"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.key}</div>
-          <div class="ri"><b>مفتاح Gemini</b><input id="gk" class="secret" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"></div></div>
+          <div class="ri"><b>مفتاح Gemini</b><input id="gk" class="secret" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"><small id="gkst" class="wrap"></small></div></div>
         <button class="row" id="getkey"><div class="ic pro" style="--c1:var(--blue);--c2:color-mix(in srgb,var(--blue) 62%,#000)">${I.spark}</div>
           <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button></div>
       <div class="sec">مساعد البيت</div><div class="card">
@@ -2117,7 +2117,23 @@
     const close = () => { m.remove(); renderHome(); };
     on("cnbg", "onclick", close); on("cnx", "onclick", close); on("lanopen", "onclick", () => Lan.openHome());
     on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
-    on("gk", "onchange", () => { native.setGeminiKey(q("gk").value); toast("اتحفظ ✓"); });
+    // the key is tried at once (Dec 12: after a reinstall calls fell to the phone's robotic voice and nothing said why)
+    const tryKey = async () => {
+      const k = (native.getGeminiKey() || "").trim(), out = q("gkst"); if (!out) return;
+      if (!k) { out.textContent = "من غيره المكالمات بصوت الموبايل الآلي"; out.className = "wrap warn"; return; }
+      out.textContent = "بجرّب المفتاح…"; out.className = "wrap";
+      try {
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(k)), j = await r.json().catch(() => ({}));
+        const msg = (j.error && j.error.message) || "";
+        if (!r.ok) { out.className = "wrap bad"; out.textContent = r.status === 429 || /quota|exhaust/i.test(msg) ? "المفتاح شغال بس حده النهارده خلص" : /api key not valid|invalid/i.test(msg) || r.status === 400 ? "المفتاح ده مش صحيح: انسخه تاني كامل من aistudio" : r.status === 403 ? "المفتاح مقفول أو الخدمة مش متفعّلة عليه (" + msg.slice(0, 60) + ")" : "Gemini رد بـ " + r.status + ": " + msg.slice(0, 80); return; }
+        const live = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("bidiGenerateContent")).map((m) => m.name.replace(/^models\//, ""));
+        const ok = (config.models || []).filter((m) => live.includes(m));
+        out.className = ok.length ? "wrap ok" : "wrap bad";
+        out.textContent = ok.length ? "المفتاح شغال ✓ والصوت الحلو متاح (" + ok[0] + ")" : "المفتاح شغال بس موديلات الصوت مش متاحة عليه: " + (live.slice(0, 3).join("، ") || "ولا واحد");
+      } catch (e) { out.className = "wrap warn"; out.textContent = "مقدرتش أوصل لـ Gemini: " + (e.message || e); }
+    };
+    on("gk", "onchange", () => { native.setGeminiKey(q("gk").value.trim()); toast("اتحفظ ✓"); tryKey(); });
+    tryKey();
     on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
     on("copy", "onclick", () => { saveConn(); native.copy(`export CLAUDE_CALL_SERVER=${q("srv").value}\nexport CLAUDE_CALL_CHANNEL=${q("ch").value}`); toast("اتنسخ ✓"); });
     on("hcopy", "onclick", () => { saveConn(); native.copy(`CLAUDE_CALL_SERVER=${q("srv").value}\nCLAUDE_CALL_CHANNEL=${q("ch").value}\nCLAUDE_CALL_HOME_SECRET=${Home.secret()}`); toast("اتنسخ ✓ ابعته للـ NAS بس"); });
