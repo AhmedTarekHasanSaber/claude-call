@@ -5,9 +5,13 @@
     "gemini-live-2.5-flash-preview"
   ],
   "voice": "Puck",
-  "ttsModels": ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"],
+  "ttsModels": [
+    "gemini-2.5-flash-preview-tts",
+    "gemini-2.5-pro-preview-tts"
+  ],
   "sampleText": "أهلاً، أنا Claude. لما أحتاج قرار منك هكلمك بالصوت ده، وإنت ترد عليّا عادي كده.",
   "ringSeconds": 45,
   "maxCallSeconds": 240,
-  "dailyBudgetMinutes": 30
+  "dailyBudgetMinutes": 30,
+  "nasTailscale": "http://100.125.140.6:8973"
 }

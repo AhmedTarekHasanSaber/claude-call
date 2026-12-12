@@ -439,6 +439,7 @@
       if (this.served) return location.origin;
       let b = localStorage.getItem("lanBase") || "";
       if (!b && window.Native && window.Native.getLanBase) { b = window.Native.getLanBase() || ""; if (b) localStorage.setItem("lanBase", b); }   // the APK found it
+      if (!b && window.Native && window.Native.setTsBase && /^http:\/\/100\./.test(config.nasTailscale || "")) b = config.nasTailscale;   // APK 36, never home yet: Tailscale
       return b;
     },
     find(force) {   // APK 35: no address yet (a reinstall), or it stopped answering → the phone looks for the NAS on the Wi-Fi itself
@@ -488,6 +489,8 @@
   };
   window.__lanCb = (id, code, text) => { const f = Lan._cb[id]; if (f) f(code, text); };
   setTimeout(() => Lan.find(), 1500);
+  // APK 36: the NAS's Tailscale address before any heartbeat came (away from home with ntfy shut, Dec 12); the heartbeat's `ts` replaces it
+  cfgReady.then(() => { const t = config.nasTailscale; if (t && /^http:\/\/100\.[\d.]+:\d+$/.test(t) && window.Native && window.Native.setTsBase && !localStorage.getItem("tsSeen")) window.Native.setTsBase(t); });
   if (Lan.served) {   // opened from the NAS in a browser: the house key comes in the link's #k= (never sent to any server)
     const m = /[#&]k=([0-9a-f]{16,})/.exec(location.hash);
     if (m) { localStorage.setItem("homeSecret", m[1]); history.replaceState(null, "", location.pathname + "#home"); }
@@ -1126,7 +1129,7 @@
     async refresh() {
       if (document.visibilityState === "hidden") return House.get();
       const keep = (m) => { const cur = House.get(); if (m.lan) Lan.setBase(m.lan);
-        if (m.ts && /^http:\/\/100\.[\d.]+:\d+$/.test(m.ts) && window.Native && window.Native.setTsBase) window.Native.setTsBase(m.ts);   // APK 36: away = the NAS over Tailscale
+        if (m.ts && /^http:\/\/100\.[\d.]+:\d+$/.test(m.ts) && window.Native && window.Native.setTsBase) { window.Native.setTsBase(m.ts); localStorage.setItem("tsSeen", "1"); }   // APK 36: away = the NAS over Tailscale
         if (!cur || typeof cur.t !== "number" || m.t >= cur.t) localStorage.setItem("houseHB", JSON.stringify(m)); };
       const viaLan = async () => {   // no internet: the heartbeat from the NAS itself on the home Wi-Fi
         if (!Lan.can()) return;
