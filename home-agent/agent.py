@@ -2701,6 +2701,10 @@ def block_name(mac, name, label, said="", scope="device"):
     doms = _block_domains(label)
     if not doms: return f"«{label}» اسم عام (فيه حاجات كتير)، لو اتمنع هيوقف حاجات تانية؛ مش هقدر أمنعه لوحده"
     where = "كل البيت" if mac == "all" else name
+    if label == WU_LABEL and mac == "all" and not os.path.exists(WU_OFF): return "تحديثات ويندوز ممنوعة على كل البيت من قبل كده"
+    if label == WU_LABEL and mac == "all":
+        try: os.remove(WU_OFF)
+        except OSError: pass
     bid = uuid.uuid4().hex[:8]
     with _blk_lock:
         b = [e for e in _blocks() if not (e.get("mac") == mac and e.get("label") == label)]
@@ -2760,7 +2764,7 @@ def unblock(bid):
             else:
                 out = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-block.sh del {bid}"], capture_output=True, text=True, timeout=60).stdout
                 ok = "unblocked " + bid in out
-                _blk_set(bid, state="gone" if ok else "on", note="" if ok else "الراوتر مارجعش")
+                _blk_set(bid, state="off" if ok else "on", off_at=time.time(), note="" if ok else "الراوتر مارجعش")   # stays as an open lock
                 house_event("block", f"{e['label']} رجع على {e['name']}" if ok else f"رجوع {e['label']} على {e['name']} ماتمّش")
                 if not ok: report(f"رجوع {e['label']} على {e['name']} ماتمّش", "", "الحاجات الممنوعة")
                 return
@@ -2788,9 +2792,12 @@ def blocks_view():
     names = {}
     try: names = json.load(open(USAGE)).get("names", {})
     except (OSError, ValueError): pass
-    out = [{"id": e["id"], "kind": "name", "all": e.get("mac") == "all", "label": e["label"], "where": e["name"], "used_mb": _used_before(e["label"], e.get("mac"), e["at"]), "title": f"{e['label']} على {e['name']}", "at": e["at"], "state": e.get("state"),
-            "note": e.get("note") or ("البند ده بس: " + "، ".join((e.get("names") or [])[:3]) + ("…" if len(e.get("names") or []) > 3 else ""))} for e in _blocks()]
-    if not os.path.exists(WU_OFF): out.append({"id": "wu", "kind": "wu", "label": WU_LABEL, "where": "كل البيت", "used_mb": _used_before(WU_LABEL, "all", 0, 60), "title": "تحديثات ويندوز على كل البيت", "at": 0, "state": "on", "note": "ممنوعة من الراوتر عشان بتسحب نت كتير"})
+    out = [{"id": e["id"], "kind": "name", "all": e.get("mac") == "all", "mac": e.get("mac"), "label": e["label"], "where": e["name"], "used_mb": _used_before(e["label"], e.get("mac"), e["at"]), "title": f"{e['label']} على {e['name']}", "at": e["at"], "state": e.get("state"),
+            "note": e.get("note") or ("البند ده بس: " + "، ".join((e.get("names") or [])[:3]) + ("…" if len(e.get("names") or []) > 3 else ""))}
+           for e in _blocks() if e.get("state") != "off" or time.time() - e.get("off_at", 0) < 30 * 86400]
+    wu_mine = any(e.get("label") == WU_LABEL and e.get("mac") == "all" for e in _blocks())   # put back by the lock: a name block now
+    if os.path.exists(WU_OFF) and not wu_mine: out.append({"id": "wu", "kind": "wu", "label": WU_LABEL, "mac": "all", "where": "كل البيت", "used_mb": _used_before(WU_LABEL, "all", 0, 60), "title": "تحديثات ويندوز على كل البيت", "at": 0, "state": "off", "note": ""})
+    if not os.path.exists(WU_OFF) and not wu_mine: out.append({"id": "wu", "kind": "wu", "mac": "all", "label": WU_LABEL, "where": "كل البيت", "used_mb": _used_before(WU_LABEL, "all", 0, 60), "title": "تحديثات ويندوز على كل البيت", "at": 0, "state": "on", "note": "ممنوعة من الراوتر عشان بتسحب نت كتير"})
     for mac, until in _paused().items():
         out.append({"id": "p:" + mac, "kind": "pause", "mac": mac, "title": "النت مقطوع عن " + names.get(mac, mac), "until": until, "state": "on"})
     for mac, (a, z) in _sched().items():

@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await p.addInitScript(() => {
     const now = Date.now() / 1000;
     const blocks = [{ id: "ab12", kind: "name", label: "Google Drive / Photos", where: "الماك", used_mb: 1840, title: "Google Drive / Photos على الماك", at: now - 3600, state: "on", note: "" },
-      { id: "cd34", kind: "name", label: "Google Drive / Photos", where: "كل البيت", used_mb: 2300, title: "Google Drive / Photos على كل البيت", at: now - 600, state: "on", note: "" },
+      { id: "cd34", kind: "name", label: "Google Drive / Photos", where: "كل البيت", mac: "all", used_mb: 2300, title: "Google Drive / Photos على كل البيت", at: now - 600, state: "off", note: "" },
       { id: "wu", kind: "wu", label: "Windows Update (تحديثات ويندوز)", where: "كل البيت", used_mb: 0, title: "تحديثات ويندوز على كل البيت", at: 0, state: "on", note: "" },
       { id: "p:aa", kind: "pause", mac: "aa", title: "النت مقطوع عن Kid-Phone", until: 0, state: "on" },
       { id: "s:bb", kind: "sched", mac: "bb", title: "النت بيتقطع عن التابلت كل ليلة من 23:00 لـ 07:00", state: "on" }];
@@ -36,7 +36,13 @@ const { chromium } = require('playwright');
   if (!/2\.3|2٫3|٢/.test(heads[0] || '') || !(await p.$('.blkview .blkhead .bused.bad'))) errs.push('drive group usage: ' + heads[0]);
   if ((await p.$$('.blkview .blksub')).length !== 3) errs.push('subs');
   const undo = async (id) => { await p.click(`[data-un="${id}"]`); await p.waitForTimeout(300); await p.evaluate(() => document.querySelector('.hostmenu [data-i="0"]').click()); await p.waitForTimeout(2000); };
-  await undo('ab12'); await undo('p:aa'); await undo('s:bb');
+  await p.click('[data-lk="ab12"]'); await p.waitForTimeout(200);
+  if (!(await p.$('[data-lk="ab12"].open'))) errs.push('lock did not open at once');
+  await p.waitForTimeout(400); await p.screenshot({ path: require('os').tmpdir() + '/cc-blocks2.png' }); await p.waitForTimeout(1500);
+  if (!(await p.$('[data-lk="cd34"].open'))) errs.push('off item not shown open');
+  await p.click('[data-lk="cd34"]'); await p.waitForTimeout(2000);
+  if (!sent.some((t) => t.includes('"what":"block"') && t.includes('"scope":"all"'))) errs.push('no relock: ' + sent.join(' '));
+  await undo('p:aa'); await undo('s:bb');
   if (!sent.some((t) => t.includes('"what":"unblock"') && t.includes('"id":"ab12"'))) errs.push('no unblock: ' + sent.join(' '));
   if (!sent.some((t) => t.includes('"what":"resume"') && t.includes('"mac":"aa"'))) errs.push('no resume');
   if (!sent.some((t) => t.includes('"what":"sched"') && t.includes('"mac":"bb"'))) errs.push('no schedule off');
