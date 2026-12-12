@@ -32,7 +32,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => document.querySelector('#housecard [data-h=usage]').click()); await p.waitForTimeout(2500);
   await p.screenshot({ path: T + 'colors1.png' });
   const lv = await p.$$eval('.usrow', (r) => r.map((x) => x.querySelector('.usz').className + '|' + x.querySelector('.usz').textContent));
-  const want = [/bad\|.*أضعاف العادي/, /warn\|.*/, /usz \|.*زي العادي/, /ok\|.*أقل من العادي/];
+  const want = [/bad\|.*أضعاف العادي/, /warn\|.*/, /usz norm\|.*زي العادي/, /ok\|.*أقل من العادي/];
   want.forEach((w, i) => { if (!w.test(lv[i] || '')) errs.push('row ' + i + ' level: ' + lv[i]); });
   if (!(await p.$('.usmix .catbar.big i'))) errs.push('no house mix bar');
   const leg = await p.$$eval('.catleg span', (s) => s.map((x) => x.textContent));

@@ -383,7 +383,7 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .useview .pwp.on{background:rgba(111,211,255,.16);border-color:#6fd3ff}.useview .pwp:active{transform:scale(.96)}
 .useview .pwstats b{display:block;font-size:20px;color:#6fd3ff}.useview .pwstats small{opacity:.8;font-size:12px;line-height:1.5}
 .useview .usrow{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:none;border:0;color:inherit;font-family:inherit}
-.useview .usrow.on{background:rgba(111,211,255,.08)}.useview .usz{font-weight:700;color:#fff;white-space:nowrap;text-align:end;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.useview .usrow.on{background:rgba(111,211,255,.08)}.useview .usz{flex:none;display:flex;flex-direction:column;align-items:center;min-width:72px;padding:5px 9px;border-radius:12px;white-space:nowrap;color:var(--info);background:color-mix(in srgb,var(--info) 14%,transparent)}.useview .usz b{font-size:17px;font-weight:700;line-height:1.15}
 .useview .usdet{padding:2px 10px 10px;background:rgba(111,211,255,.05)}
 .useview .usl{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06)}
 .useview .usl .ri{flex:1;min-width:0}.useview .usbar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:5px;overflow:hidden}
@@ -520,7 +520,8 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .useview .usz.warn,.useview .pwp b.warn,.housecard .htiles b.warn{color:var(--warn)}
 .useview .usz.bad,.useview .pwp b.bad,.housecard .htiles b.bad{color:var(--bad)}
 .housecard .htiles b{color:#fff}
-.useview .usz small{font-size:11px;font-weight:600;opacity:.95}
+.useview .usz small{font-size:10.5px;font-weight:600;opacity:.85}
+.useview .usz.ok{background:color-mix(in srgb,var(--ok) 14%,transparent)}.useview .usz.warn{background:color-mix(in srgb,var(--warn) 16%,transparent)}.useview .usz.bad{background:color-mix(in srgb,var(--bad) 16%,transparent)}
 .useview .pwp b{color:#fff}.useview .pwp .lvt{display:block;font-size:11px;font-weight:600;margin-top:2px}
 .lvt.ok{color:var(--ok)}.lvt.warn{color:var(--warn)}.lvt.bad{color:var(--bad)}
 .catbar{display:flex;height:5px;border-radius:3px;overflow:hidden;margin-top:6px;gap:2px;background:rgba(255,255,255,.06)}
