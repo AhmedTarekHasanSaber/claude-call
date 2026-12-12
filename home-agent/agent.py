@@ -2637,27 +2637,102 @@ def _blk_set(bid, **kw):
             if e["id"] == bid: e.update(kw)
         _blocks_save([e for e in b if e.get("state") != "gone"])
 
-def block_name(mac, name, label, said=""):
-    """Blocks one name (YouTube, Google Drive…) on one device on the router (a Claude job: the right domains and
-    addresses, kept after a restart, never the VPN or the other devices); the result goes to him and to the list."""
+# the names each item is reached by (dnsmasq-style: a name blocks everything under it too); generic names (all of Google,
+# Microsoft, Akamai…) are not offered: blocking them would stop half the internet on that device
+BLOCK_DOMAINS = {
+    "Windows Update (تحديثات ويندوز)": "windowsupdate.com update.microsoft.com windowsupdate.microsoft.com delivery.mp.microsoft.com do.dsp.mp.microsoft.com wustat.windows.com",
+    "YouTube": "youtube.com googlevideo.com ytimg.com youtu.be youtube-nocookie.com youtubei.googleapis.com yt3.ggpht.com",
+    "Netflix": "netflix.com netflix.net nflxvideo.net nflxso.net nflxext.com nflximg.net",
+    "Shahid": "shahid.net mbc.net", "WATCH IT": "watchit.com", "OSN+": "osnplus.com osn.com",
+    "TikTok": "tiktok.com tiktokv.com tiktokcdn.com tiktokcdn-us.com byteoversea.com ibyteimg.com ttwstatic.com muscdn.com",
+    "Instagram": "instagram.com cdninstagram.com", "WhatsApp": "whatsapp.com whatsapp.net",
+    "Facebook / Messenger": "facebook.com facebook.net fbcdn.net fbsbx.com messenger.com",
+    "Zoom (اجتماعات)": "zoom.us zoom.com", "Microsoft Teams": "teams.microsoft.com teams.live.com skype.com",
+    "OneDrive (رفع ملفات)": "onedrive.com onedrive.live.com 1drv.com 1drv.ms sharepoint.com storage.live.com",
+    "ChatGPT": "openai.com chatgpt.com oaiusercontent.com oaistatic.com", "Claude": "claude.ai anthropic.com",
+    "Gemini": "gemini.google.com generativelanguage.googleapis.com bard.google.com",
+    "Google Drive / Photos": "drive.google.com docs.google.com drive.usercontent.google.com photos.google.com photos.app.goo.gl photoslibrary.googleapis.com",
+    "تحديثات Chrome وبرامج جوجل": "dl.google.com update.googleapis.com tools.google.com edgedl.me.gvt1.com",
+    "تحميلات من Google Cloud (برامج زي Claude)": "storage.googleapis.com",
+    "Datadog (تقارير البرامج)": "datadoghq.com datadoghq.eu",
+    "Google Play (تحديثات تطبيقات الموبايل)": "play.googleapis.com play-fe.googleapis.com play.google.com play-lh.googleusercontent.com gvt1.com",
+    "Apple / iCloud": "icloud.com icloud-content.com mzstatic.com",
+    "Plex": "plex.tv plex.direct", "Steam (ألعاب)": "steampowered.com steamcontent.com steamcommunity.com steamstatic.com",
+    "PlayStation": "playstation.net playstation.com sonyentertainmentnetwork.com", "Xbox": "xboxlive.com xbox.com",
+    "Microsoft Store": "storeedgefd.dsx.mp.microsoft.com displaycatalog.mp.microsoft.com",
+    "Epic Games": "epicgames.com epicgames.dev unrealengine.com", "Spotify": "spotify.com scdn.co spotifycdn.com",
+    "Anghami": "anghami.com", "Telegram": "telegram.org telegram.me t.me", "Snapchat": "snapchat.com sc-cdn.net snap.com snapkit.com",
+    "X (Twitter)": "twitter.com twimg.com x.com", "Twitch": "twitch.tv ttvnw.net jtvnw.net",
+    "Discord": "discord.com discord.gg discordapp.com discordapp.net discord.media",
+    "Dropbox": "dropbox.com dropboxapi.com dropboxusercontent.com",
+    "Prime Video": "primevideo.com aiv-cdn.net aiv-delivery.net amazonvideo.com", "Tailscale": "tailscale.com tailscale.io",
+    "كاميرات EZVIZ": "ezvizlife.com ezviz.com hik-connect.com",
+}
+def _block_domains(label):
+    """The names to block for one item from the usage page; [] = can't be blocked by itself (a generic name)."""
+    if label in BLOCK_DOMAINS: return BLOCK_DOMAINS[label].split()
+    if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", label or ""): return [label]   # a site shown by its own name
+    try:   # a name Claude learned for some addresses: the sites those addresses were reached by
+        learned = json.load(open(NAME_LEARNED, encoding="utf-8"))
+        global _ipn
+        if not _ipn: _ipn = json.load(open(IP_NAMES))
+        out = set()
+        for ip, n in _ipn.items():
+            if n and n[0] and (learned.get(_label(n)) == label):
+                p = n[0].lower().split("."); out.add(".".join(p[-3:] if len(p) >= 3 and len(p[-2]) <= 3 else p[-2:]))
+        return sorted(out)[:12]
+    except (OSError, ValueError, NameError): return []
+
+def block_name(mac, name, label, said="", scope="device"):
+    """Blocks one item (YouTube, Google Drive…) by its names, on one device or on the whole house (scope "all"):
+    the router drops that device's DNS questions for them (cc-block.sh), nothing else of the device changes."""
+    mac = "all" if scope == "all" else str(mac).lower()
+    if mac != "all" and not re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac): return "الجهاز ده مالوش عنوان واضح"
+    doms = _block_domains(label)
+    if not doms: return f"«{label}» اسم عام (فيه حاجات كتير)، لو اتمنع هيوقف حاجات تانية؛ مش هقدر أمنعه لوحده"
+    where = "كل البيت" if mac == "all" else name
     bid = uuid.uuid4().hex[:8]
     with _blk_lock:
-        b = _blocks(); b.append({"id": bid, "mac": str(mac).lower(), "name": name, "label": label, "at": time.time(), "state": "doing", "note": ""}); _blocks_save(b)
+        b = [e for e in _blocks() if not (e.get("mac") == mac and e.get("label") == label)]
+        b.append({"id": bid, "mac": mac, "name": where, "label": label, "at": time.time(), "state": "doing", "names": doms, "note": ""}); _blocks_save(b)
     def run():
         try:
-            result, sid = run_claude(
-                f"امنع {label} على {name} (MAC {mac}) من الراوتر" + (f". صاحب البيت قال: «{said}»" if said else "") + ". "
-                "الأسماء في صفحة الاستهلاك جاية من NAME_RULES في /app/agent.py (والعناوين اللي اتسمّت كده في /data/usage_names.json)؛ "
-                "امنع دومينات الخدمة دي بس (مش كل جوجل أو مايكروسوفت)، على الجهاز ده بس، وخلّي المنع يفضل بعد ريستارت الراوتر. "
-                "ماتلمسش الـ VPN ولا باقي الأجهزة ولا قناة الواي فاي. اكتب في /jffs/ccblock.notes سطر بالمنع ده وإزاي يترجع بالظبط. "
-                "قوله في جملتين عملت إيه، وآخر سطر لازم يكون بالظبط BLOCKED لو اتمنع واتأكدت، أو NOT BLOCKED لو لأ.", mode="command")
-            ok = bool(re.search(r"(?<!NOT )BLOCKED\s*$", result.strip())); text = re.sub(r"\s*(NOT )?BLOCKED\s*$", "", result.strip())
-            _blk_set(bid, state="on" if ok else "failed", note=text[-200:])
-            house_event("block", f"{label} اتمنع على {name}" if ok else f"منع {label} على {name} ماتمّش")
-            report(text or "حاولت أمنعه ومعرفتش.", sid, "الحاجات الممنوعة")
+            _sync_router_scripts()
+            out = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-block.sh add {bid} {mac} {','.join(doms)}"], capture_output=True, text=True, timeout=60).stdout
+            ok = "blocked " + bid in out
+            _blk_set(bid, state="on" if ok else "failed", note="" if ok else (out.strip() or "الراوتر مارجعش")[-150:])
+            diag(f"block {label} on {where}: {out.strip()[-120:]}")
+            house_event("block", f"{label} اتمنع على {where}" if ok else f"منع {label} على {where} ماتمّش")
+            if not ok: report(f"منع {label} على {where} ماتمّش: {out.strip()[-100:]}", "", "الحاجات الممنوعة")
         except Exception as ex: _blk_set(bid, state="failed", note=str(ex)[:200])
     threading.Thread(target=run, daemon=True).start()
-    return f"بمنع {label} على {name}، هكلمك لما يخلص"
+    return f"بمنع {label} على {where} (البند ده بس، باقي النت شغال)"
+
+def blocks_fix_once():
+    """Dec 12: the first «اوقفه» (a Claude job) blocked Google Drive on the Mac with an address chain (CCNODRIVE) that
+    took far more than Drive (he said: «قفلت ال mac بتاع الجهاز كله»). Once: that chain goes, and Drive is blocked again
+    on the Mac by its names only (cc-block.sh)."""
+    mark = "/data/blk_fix_1212b"
+    if os.path.exists(mark): return
+    time.sleep(90)
+    try:
+        out = subprocess.run(["ssh", "router", "iptables -S FORWARD | grep CCNODRIVE; "
+            "iptables -S FORWARD | grep CCNODRIVE | sed 's/^-A /-D /' | while read r; do iptables $r; done; "
+            "iptables -F CCNODRIVE 2>/dev/null; iptables -X CCNODRIVE 2>/dev/null; "
+            "sed -i '/cc-nodrive/d' /jffs/scripts/firewall-start 2>/dev/null; rm -f /jffs/scripts/cc-nodrive.sh; "
+            "echo left=$(iptables -S | grep -c CCNODRIVE)"], capture_output=True, text=True, timeout=60).stdout
+        m = re.search(r"mac-source ([0-9A-Fa-f:]{17})", out)
+        if "left=0" not in out: diag("blocks fix: CCNODRIVE still there: " + out[-200:]); return
+        open(mark, "w").write(time.ctime())
+        with _blk_lock: _blocks_save([e for e in _blocks() if e.get("id") != "seed1212"])
+        nm = {}
+        try: nm = json.load(open(USAGE)).get("names", {})
+        except (OSError, ValueError): pass
+        mac = (m.group(1).lower() if m else "") or next((k for k, n in nm.items() if "air" in str(n).lower()), "")
+        diag(f"blocks fix: CCNODRIVE removed ({mac or 'no mac'})")
+        house_event("block", "منع الماك كله اتشال؛ Google Drive / Photos بس هو اللي ممنوع عليه")
+        if mac: block_name(mac, nm.get(mac, "الماك"), "Google Drive / Photos")
+    except Exception as e: diag(f"blocks fix: {e}")
 
 def unblock(bid):
     e = next((x for x in _blocks() if x["id"] == bid), None)
@@ -2672,8 +2747,12 @@ def unblock(bid):
                 ask = ("صاحب البيت عايز يرجّع تحديثات ويندوز لكل البيت: امسح السطور اللي بين «# cc-block-wu start» و«# cc-block-wu end» من "
                        "/jffs/configs/dnsmasq.conf.add واعمل service restart_dnsmasq، واعمل ipset flush ccwu و ipset flush ccwupc وفضّي /jffs/ccwu.list و /jffs/ccwupc.macs. ")
             else:
-                ask = (f"صاحب البيت عايز يرجّع {e['label']} على {e['name']} (MAC {e['mac']}): شيل المنع اللي اتعمل له على الراوتر "
-                       "(شوف /jffs/ccblock.notes وقواعد iptables/ipset/dnsmasq)، من غير ما تلمس أي منع تاني. ")
+                out = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-block.sh del {bid}"], capture_output=True, text=True, timeout=60).stdout
+                ok = "unblocked " + bid in out
+                _blk_set(bid, state="gone" if ok else "on", note="" if ok else "الراوتر مارجعش")
+                house_event("block", f"{e['label']} رجع على {e['name']}" if ok else f"رجوع {e['label']} على {e['name']} ماتمّش")
+                if not ok: report(f"رجوع {e['label']} على {e['name']} ماتمّش", "", "الحاجات الممنوعة")
+                return
             result, sid = run_claude(ask + "اتأكد إنه رجع، وقوله في جملة. آخر سطر بالظبط UNBLOCKED لو رجع، أو NOT UNBLOCKED لو لأ.", mode="command")
             ok = bool(re.search(r"(?<!NOT )UNBLOCKED\s*$", result.strip())); text = re.sub(r"\s*(NOT )?UNBLOCKED\s*$", "", result.strip())
             if bid != "wu": _blk_set(bid, state="gone" if ok else "on", note=text[-200:])
@@ -2690,7 +2769,8 @@ def blocks_view():
     names = {}
     try: names = json.load(open(USAGE)).get("names", {})
     except (OSError, ValueError): pass
-    out = [{"id": e["id"], "kind": "name", "title": f"{e['label']} على {e['name']}", "at": e["at"], "state": e.get("state"), "note": e.get("note", "")} for e in _blocks()]
+    out = [{"id": e["id"], "kind": "name", "all": e.get("mac") == "all", "title": f"{e['label']} على {e['name']}", "at": e["at"], "state": e.get("state"),
+            "note": e.get("note") or ("البند ده بس: " + "، ".join((e.get("names") or [])[:3]) + ("…" if len(e.get("names") or []) > 3 else ""))} for e in _blocks()]
     if not os.path.exists(WU_OFF): out.append({"id": "wu", "kind": "wu", "title": "تحديثات ويندوز على كل البيت", "at": 0, "state": "on", "note": "ممنوعة من الراوتر عشان بتسحب نت كتير"})
     for mac, until in _paused().items():
         out.append({"id": "p:" + mac, "kind": "pause", "mac": mac, "title": "النت مقطوع عن " + names.get(mac, mac), "until": until, "state": "on"})
@@ -3938,7 +4018,7 @@ def devices(msg):
                 elif _prob_load()[k].get("fixing"): res = "بيتصلّح دلوقتي، هيكلمك بالنتيجة"
                 else: threading.Thread(target=fix_problem, args=(k,), daemon=True).start(); res = "بدأت أصلّحها، هكلمك بالنتيجة"
             elif what == "pause": res = pause_device(req.get("mac"), req.get("minutes") or 0, str(req.get("name") or "")[:40])
-            elif what == "block": res = block_name(str(req.get("mac") or ""), str(req.get("name") or "")[:40], str(req.get("label") or "")[:80])
+            elif what == "block": res = block_name(str(req.get("mac") or ""), str(req.get("name") or "")[:40], str(req.get("label") or "")[:80], scope=str(req.get("scope") or "device"))
             elif what == "unblock": res = unblock(str(req.get("id") or ""))
             elif what == "resume": res = resume_device(req.get("mac"), str(req.get("name") or "")[:40])
             elif what == "sched": res = schedule_device(req.get("mac"), str(req.get("start") or ""), str(req.get("end") or ""), str(req.get("name") or "")[:40])
@@ -4274,15 +4354,6 @@ if __name__ == "__main__":
     threading.Thread(target=webapp_mirror, daemon=True).start()
     threading.Thread(target=router_health, daemon=True).start()
     threading.Thread(target=problems_autofix, daemon=True).start()
-    if not os.path.exists("/data/blk_seed_1212"):   # the one block made before the list existed (Dec 12 ~10:30, a «اوقفه» job)
-        open("/data/blk_seed_1212", "w").write(time.ctime())
-        try:
-            nm = json.load(open(USAGE)).get("names", {})
-            mac = next((m for m, n in nm.items() if "air" in str(n).lower()), "")
-            with _blk_lock:
-                b = _blocks(); b.append({"id": "seed1212", "mac": mac, "name": nm.get(mac, "الماك"), "label": "Google Drive / Photos",
-                                         "at": time.mktime(time.strptime("2026-12-12 10:30", "%Y-%m-%d %H:%M")), "state": "on",
-                                         "note": "اتمنع على الماك من الراوتر (بيرجع بعد الريستارت)"}); _blocks_save(b)
-        except Exception as e: print("block seed:", e, flush=True)
+    threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()

@@ -117,16 +117,34 @@ class RouterHealth(Base):
         self.assertNotIn("bad_since", st2)   # it came back: the hour starts again
 
 class Blocks(Base):
+    def test_item_only(self):
+        self.assertIn("drive.google.com", agent._block_domains("Google Drive / Photos"))
+        self.assertIn("windowsupdate.com", agent._block_domains("Windows Update (تحديثات ويندوز)"))
+        self.assertEqual(agent._block_domains("Google (حاجات تانية)"), [])   # generic: would stop half the internet
+        self.assertEqual(agent._block_domains("example.com"), ["example.com"])
+        agent.BLOCKS = os.path.join(self.d, "blocks"); cmds = []
+        sync = agent._sync_router_scripts; agent._sync_router_scripts = lambda: None
+        class R:
+            def __init__(s, out): s.stdout, s.stderr, s.returncode = out, "", 0
+        real = agent.subprocess.run
+        agent.subprocess.run = lambda a, **k: (cmds.append(a[-1]), R("blocked " + a[-1].split()[3]))[1]
+        try:
+            self.assertIn("كل البيت", agent.block_name("", "", "YouTube", scope="all"))
+            for _ in range(50):
+                if agent._blocks()[0]["state"] != "doing": break
+                time.sleep(0.05)
+        finally: agent.subprocess.run, agent._sync_router_scripts = real, sync
+        e = agent._blocks()[0]
+        self.assertEqual((e["mac"], e["state"]), ("all", "on"))
+        self.assertTrue(cmds[0].startswith("sh /jffs/scripts/cc-block.sh add ") and " all youtube.com," in cmds[0])
+        self.assertIn("كتير", agent.block_name("aa:bb:cc:dd:ee:ff", "PC", "Akamai (تحميلات ومواقع كبيرة)"))
+
     def test_list_and_waste_answer(self):
         agent.BLOCKS = os.path.join(self.d, "blocks"); agent.WU_OFF = os.path.join(self.d, "wuoff")
-        jobs = []; agent.run_claude = lambda p, mode=None: (jobs.append(p) or "اتمنع\nBLOCKED", "s")
-        agent.block_name("aa:bb:cc:dd:ee:ff", "PC", "YouTube")
-        for _ in range(50):
-            if agent._blocks()[0]["state"] != "doing": break
-            time.sleep(0.05)
+        agent._blocks_save([{"id": "x1", "mac": "aa:bb:cc:dd:ee:ff", "name": "PC", "label": "YouTube", "at": 1, "state": "on", "names": ["youtube.com"]}])
         v = agent.blocks_view()
         self.assertEqual([(x["kind"], x["state"]) for x in v], [("name", "on"), ("wu", "on")])
-        self.assertIn("YouTube على PC", v[0]["title"]); self.assertIn("aa:bb:cc:dd:ee:ff", jobs[0])
+        self.assertIn("YouTube على PC", v[0]["title"]); self.assertIn("youtube.com", v[0]["note"])
 
 class NetDevices(Base):
     def test_new_device_after_first_hour_and_static_arp(self):

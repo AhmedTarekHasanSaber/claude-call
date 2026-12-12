@@ -683,7 +683,8 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 183, items: [
+  const WHATS_NEW = { v: 185, items: [
+    [P.lock, "المنع بقى للبند بس", "«اوقفه» بيمنع الحاجة دي بس (يوتيوب، درايف، تحديثات…) على الجهاز ده أو على كل البيت، وباقي النت على الجهاز شغال عادي", "plan"],
     [P.lock, "الحاجات الممنوعة", "كل اللي اتوقف في البيت في صفحة واحدة، ورجّع أي حاجة بزرار", ""],
     [P.ok, "المشاكل بتتحل لوحدها", "البيت بيصلّح كل مشكلة من غير ما تدوس، وبتختفي أول ما تتحل", ""],
     [P.chart, "ألوان ليها معنى", "الأرقام بيضا لو عادية، خضرا لو أقل من العادي، برتقاني لو أكتر، أحمر لو محتاجة منك حاجة. وكل نوع نت ليه لونه: فيديو، سوشيال، شغل، تحديثات، رفع", "plan"],
@@ -1488,8 +1489,11 @@
           devAct({ op: "act", what: "resume", mac: b.dataset.resume, name: e ? e.name : "" }, "برجّع النت…"); });
         m.querySelectorAll("[data-stop]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); const [mac, what] = b.dataset.stop.split("|");
           const e = (u.devices || []).find((x) => x.mac === mac), dev = e ? e.name : mac;
-          actionMenu("اوقف " + what, "على " + dev + " · تقدر ترجّعه من «الحاجات الممنوعة»", true, [["أيوه اوقفه", () => nasDevices({ op: "act", what: "block", mac, name: dev, label: what })
-            .then((r) => toast(r.result || "✓ بعته للبيت")).catch((er) => toast("مقدرتش أوصل للـ NAS: " + er.message)), 1]]); });
+          // the item only (its names), never the whole device; on this device or on every device in the house
+          const go = (scope) => () => nasDevices({ op: "act", what: "block", mac, name: dev, label: what, scope })
+            .then((r) => toast(r.result || "✓ بعته للبيت")).catch((er) => toast("مقدرتش أوصل للـ NAS: " + er.message));
+          actionMenu("اوقف " + what, "البند ده بس، باقي النت شغال · تقدر ترجّعه من «الحاجات الممنوعة»", true,
+            [["على " + dev + " بس", go("device")], ["على كل أجهزة البيت", go("all")]]); });
         m.querySelector("#usbg").onclick = m.querySelector("#usx").onclick = () => { clearInterval(tick); m.remove(); };
         m.querySelector("#usblk").onclick = () => { native.vibrate(10); blocksSheet(); };
       };
