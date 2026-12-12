@@ -254,7 +254,7 @@
     const rm = Element.prototype.remove;
     Element.prototype.remove = function () {
       if (this._closing || !isSheet(this) || calm() || this.classList.contains("carrier")) { rm.call(this); return; }
-      this._closing = true; this.classList.remove("opening"); this.classList.add("closing");
+      this._closing = true; this.classList.remove("opening"); this.classList.add("closing"); if (this._dragClose) this.classList.add("dragged");
       setTimeout(() => rm.call(this), this._dragClose ? 200 : 230);
     };
     new MutationObserver((ms) => {

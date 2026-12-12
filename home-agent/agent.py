@@ -996,7 +996,7 @@ def _play_one(name, bpkg, wait=12):
     """Play one clip in VLC and wait for it to end. False = someone took the TV meanwhile.
     Sets last_play: whether the TV really played it (something in VLC's media session), and if not, why."""
     other = lambda p: p and p != bpkg and "launcher" not in p.lower()
-    last_play.update(name=name, played=False, why="", skipped=False)
+    last_play.update(name=name, played=False, why="", skipped=False, black=False)
     tv_ip = open("/data/tv_ip").read().strip()
     v, lufs = clip_volume(os.path.join(CLIPS, name))
     tv("vol", str(v)); cam_log(f"clip sound {lufs if lufs is None else round(lufs, 1)} LUFS -> TV volume {v}")
@@ -1036,6 +1036,8 @@ def _play_one(name, bpkg, wait=12):
                 if alt:
                     swapped = True; tv("close", player); time.sleep(1); tv("clipwith", alt, url); np = up()
                     if np: player = np; time.sleep(6); y = _tv_luma(); cam_log(f"clip {name}: black, in {alt}: {y if y is None else round(y)}")
+                if black(y) and name not in _h264_done() and not name.startswith("fix-"):   # a camera-like copy may show it
+                    tv("close", player); last_play["played"] = False; last_play["why"] = "black screen"; return True
                 if black(y):
                     problem("tv-clip-black", "الكليبات بتطلع شاشة سودا على التلفزيون",
                             f"{player} بيقول إنه شغال والصوت ماشي، بس الشاشة سودا (screencap سطوعه {round(y)}؛ لما كليب اشتغل صح الـ screencap "
@@ -1060,7 +1062,7 @@ def _play_one(name, bpkg, wait=12):
 
 def _h264_done(add=None):
     """Clips already replaced by an H.264 copy (not converted twice)."""
-    fp = "/data/clips_h264.json"
+    fp = "/data/clips_h264b.json"   # b: the baseline recipe (Dec 12); the older High-profile copies get made again
     try: done = json.load(open(fp))
     except (OSError, ValueError): done = []
     if add and add not in done:
@@ -1072,8 +1074,13 @@ def _h264_done(add=None):
 def _h264(name):
     """A copy the TV surely plays (H.264 + AAC, faststart), or None."""
     out = "fix-" + uuid.uuid4().hex[:10] + ".mp4"
+    # Dec 12: the copies made with libx264's defaults (High profile, B-frames, timescale 15360) were the ones the TV
+    # showed black or closed after 3 s, while the camera's own files (no B-frames, 90 kHz) mostly played: the copy is
+    # made like the camera's now
     r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(CLIPS, name), "-c:v", "libx264", "-preset", "veryfast",
-                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", os.path.join(CLIPS, out)],
+                        "-profile:v", "baseline", "-level", "3.1", "-bf", "0", "-g", "30", "-pix_fmt", "yuv420p",
+                        "-video_track_timescale", "90000", "-c:a", "aac", "-b:a", "96k", "-ar", "48000",
+                        "-movflags", "+faststart", os.path.join(CLIPS, out)],
                        capture_output=True, text=True, timeout=300)
     if r.returncode == 0 and os.path.getsize(os.path.join(CLIPS, out)) > 10000: return out
     cam_log("h264 copy failed: " + (r.stderr or "")[-200:]); return None
@@ -1564,12 +1571,18 @@ def _clip_round(replay=None):
                 if ok and not last_play["played"] and last_play["why"] == "no player came up":   # the file is fine, the TV was slow: same clip once more
                     cam_log(f"{one}: the player didn't come up, once more"); tv("key", "KEYCODE_WAKEUP"); time.sleep(3)
                     ok = _play_one(one, bpkg, wait=25)
-                if ok and not last_play["played"] and one in _h264_done(): cam_log(f"{one}: not seen playing, already an H.264 copy: not converted again")
+                if ok and not last_play["played"] and one in _h264_done():
+                    cam_log(f"{one}: not seen playing, already an H.264 copy: not converted again")
+                    problem("tv-clip-noplay", "في كليبات مش بتشتغل على التلفزيون",
+                            f"الكليب {one} اتعمله نسخة H.264 baseline وبرضه {last_play['why']}. شوف السبب من جوه التلفزيون: "
+                            "/app/tv.sh clipwith org.videolan.vlc http://NAS:8973/<clip> وبعدها adb logcat (VLC / MediaCodec / "
+                            "OMX) و/app/tv.sh shot؛ قارن بكليب بيشتغل (face_153000_8b6163c7800a.mp4 اشتغل بصورة). جرّب إعداد "
+                            "Hardware acceleration في VLC، أو صيغة تانية للنسخة (ffprobe الكليب اللي بيشتغل وانسخ نفس الـ profile).")
                 elif ok and not last_play["played"]:   # checked: it didn't play. Once more as a plain H.264 copy
                     fixed = _h264(one)
                     if fixed:
                         ok = _play_one(fixed, bpkg)
-                        if last_play["played"]:   # the copy plays: it becomes the clip, so the next time plays at once
+                        if last_play["played"] and not last_play.get("black"):   # the copy plays with a picture: it becomes the clip
                             try:
                                 o = os.path.join(CLIPS, one); mt0 = os.path.getmtime(o)
                                 os.replace(os.path.join(CLIPS, fixed), o); os.utime(o, (mt0, mt0)); cam_log(f"{one} replaced by its H.264 copy")
