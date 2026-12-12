@@ -19,6 +19,9 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
   (`problem_ok(key, how, prevent, by)`, the fix prompt ends with HOW: / PREVENT:), devices state `solved`, «اتحلت ✓» in
   «المشاكل»; a problem back again gets `known` = the old way, is tried after 2 min with it first, and its cause looked for.
   When I (cloud Claude) fix something by hand, I write how here too.
+- «رجوع» always lands where the page was opened from (he said Dec 12): a page opened from a home button through
+  «الأجهزة» (`devicesSheet(then)`) closes «الأجهزة» with it (`sub._carrier`, `.carrier` hidden under it); a page opened
+  inside another goes back to that one. Test: `back_ui.js`. Any new button that opens a page keeps this.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 

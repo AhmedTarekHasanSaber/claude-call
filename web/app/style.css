@@ -687,3 +687,6 @@ html.light .housecard .hlines{background:var(--card2)}
 /* solved problems: ✓ and the way it was fixed (he asked, Dec 12) */
 .probrow.solved small.how{display:block;margin-top:4px;opacity:.85}
 .probrow.solved small.how b{display:inline;font-size:inherit;color:var(--ok);font-weight:600;margin:0}
+
+/* «الأجهزة» opened only as the way to a page from a home button: hidden under it, so closing that page shows home at once */
+.fs.carrier>.sheet,.fs.carrier>.sheet-bg{visibility:hidden}

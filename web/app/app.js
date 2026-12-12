@@ -252,7 +252,9 @@
       for (const m of ms) {
         m.addedNodes.forEach((n) => { if (isSheet(n) && !stack.includes(n)) { n.classList.add("fs"); stack.push(n); history.pushState({ sheet: stack.length }, ""); } });
         m.removedNodes.forEach((n) => {
-          const i = stack.indexOf(n); if (i < 0) return;
+          const i = stack.indexOf(n);
+          if (n._carrier && n._carrier.isConnected) n._carrier.remove();   // the page it was opened through goes too: back lands where he tapped
+          if (i < 0) return;
           stack.splice(i, 1);
           if (history.state && history.state.sheet) { skipPop++; history.back(); }   // closed by a tap: take its back step away too
         });
@@ -2012,6 +2014,9 @@
     if (then === "usage") usageView();
     else if (then === "power") { if (d) powerView(); else toast("لسه مفيش بيانات من الـ NAS"); }
     else if (then === "netq") { if (d && d.netq && d.netq.at) powerView("net"); else toast("لسه مفيش أرقام لخط النت من الراوتر"); }
+    // opened straight from a button (home «الكهربا», «النت النهارده»…): «رجوع» goes back to where he tapped, not to «الأجهزة»
+    // (he said Dec 12: back has to return to the point it was opened from). «الأجهزة» was only the way in: it closes with it.
+    { const sub = document.body.lastElementChild; if (then && sub && sub !== sheet && sub.querySelector(":scope > .sheet-bg")) { sub._carrier = sheet; sheet.classList.add("carrier"); } }
     const was = JSON.stringify(d);
     // no answer: say the shown copy is old and keep asking every 30 s while the page is open (the NAS restarts for a minute on updates)
     const fetchState = (n) => nasDevices({ op: "get" }).then((b) => { const o = old; if (b.state) { d = b.state; keep(d); } stale = false; redraw(JSON.stringify(d) === was && was !== "null" && !o ? "same" : ""); })
