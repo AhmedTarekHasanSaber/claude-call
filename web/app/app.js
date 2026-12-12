@@ -683,7 +683,8 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 186, items: [
+  const WHATS_NEW = { v: 187, items: [
+    [P.phone, "زرارين الاتصال والرسالة بيلمعوا", "زي باقي الأيقونات", ""],
     [P.spark, "أيقونات في النص بالظبط", "كل أيقونة بقت في نص دايرتها (الأجهزة، المتصلين، الـ NAS، استهلاك النت)", ""],
     [P.lock, "المنع بقى للبند بس", "«اوقفه» بيمنع الحاجة دي بس (يوتيوب، درايف، تحديثات…) على الجهاز ده أو على كل البيت، وباقي النت على الجهاز شغال عادي", "plan"],
     [P.lock, "الحاجات الممنوعة", "كل اللي اتوقف في البيت في صفحة واحدة، ورجّع أي حاجة بزرار", ""],
@@ -905,8 +906,8 @@
       <div class="oneui-head"><h1>Claude Call</h1><div class="st" id="st"></div></div>
       <div class="hero">${meshHTML}
         <div class="fabs">
-          <div><button class="callfab" id="dial">${I.phone}</button><div class="cap2">اتصل</div></div>
-          <div><button class="callfab msgfab" id="msgdial">${I.msg}</button><div class="cap2">رسالة</div></div>
+          <div><button class="callfab pro" id="dial" style="--c1:#2fd06f;--c2:#0f7a3c">${I.phone}</button><div class="cap2">اتصل</div></div>
+          <div><button class="callfab msgfab pro" id="msgdial" style="--c1:#4d9bff;--c2:#1650b8">${I.msg}</button><div class="cap2">رسالة</div></div>
         </div>
       </div>
       <div id="updbanner"></div>

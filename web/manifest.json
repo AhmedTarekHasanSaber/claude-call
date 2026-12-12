@@ -1,8 +1,9 @@
 {
-  "version": 186,
+  "version": 187,
   "files": [
     "app/app.js",
     "app/config.json",
+    "app/img/icon.svg",
     "app/index.html",
     "app/live.js",
     "app/style.css",
