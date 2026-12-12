@@ -3229,6 +3229,33 @@ def _set_topup(gb, base=None):
         q["topup"] = {"gb": float(gb), "base": round(base, 2), "cycle": _cycle()[0], "at": time.time()}
     _quota_save(q); return q
 
+def ddns_probe_once():
+    """Dec 12: he wants the app to reach the NAS from outside without ntfy (ntfy shut the house out after 250 posts),
+    through the router's free ASUS DDNS name and one forwarded port. Before changing anything: read-only look at what
+    decides it (a real public address on the WAN or carrier NAT, dual WAN, the VPN client's redirect mode, the
+    existing port forwards and DDNS). Kept in /data/ddns_probe.txt and sent to -diag as soon as ntfy takes it."""
+    mark = "/data/ddns_probe_1212"
+    if os.path.exists(mark): return
+    time.sleep(60)
+    cmd = ("for k in wans_dualwan wans_mode wan0_proto wan0_ipaddr wan0_gateway wan0_realip_ip wan0_realip_state wan0_ifname "
+           "wan1_proto wan1_ipaddr wan1_realip_ip wan1_realip_state wan1_ifname wan_unit ddns_enable_x ddns_server_x ddns_hostname_x "
+           "ddns_return_code ddns_return_code_chk ddns_ipaddr ddns_status vts_enable_x vts_rulelist le_enable misc_http_x "
+           "http_enable https_lanport upnp_enable fw_enable; do echo \"$k=$(nvram get $k)\"; done; "
+           "for i in 1 2 3 4 5; do echo \"vpn$i: state=$(nvram get vpn_client${i}_state) rgw=$(nvram get vpn_client${i}_rgw) "
+           "unit_on=$(nvram get vpn_client${i}_enable)\"; done; "
+           "ip rule show | head -20; ip route show table main | head -12; ls /jffs/scripts; "
+           "echo \"public address seen outside: $(nslookup myip.opendns.com resolver1.opendns.com 2>/dev/null | tail -2 | tr '\\n' ' ')\"")
+    try:
+        out = subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=90).stdout
+    except Exception as e: out = f"probe failed: {e}"
+    txt = time.strftime("%Y-%m-%d %H:%M ") + "ntfy " + json.dumps(ntfy.budget()) + "\n" + out
+    try: open("/data/ddns_probe.txt", "w").write(txt)
+    except OSError: pass
+    open(mark, "w").write(time.ctime())
+    for _ in range(150):   # ntfy may still be shut to the house: try every 10 min for a day
+        if ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "ddns", "out": txt[-3500:]}): return
+        time.sleep(600)
+
 def topup_seed_once():
     """Dec 12: the line's data ran out at 04:45 (the line monitor saw it down till 10:05) and he recharged 20 GB till the
     next 15th. The house had used today's 1.51 GB by then (the heartbeat at 04:47), so the top-up starts from there."""
@@ -4443,5 +4470,6 @@ if __name__ == "__main__":
     threading.Thread(target=problems_autofix, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house
     threading.Thread(target=blocks_fix_once, daemon=True).start()
+    threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
