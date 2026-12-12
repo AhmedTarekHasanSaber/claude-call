@@ -504,6 +504,20 @@
     return `<div class="card pad nightcard" id="nightcard"><div class="nhead"><b>🌙 وانت نايم</b><button id="nightx">×</button></div>
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>✓ الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
+  // «الجديد»: what was added (once per batch of versions), each item opens its page
+  const WHATS_NEW = { v: 171, items: [
+    ["📶", "مين على الشبكة", "كل جهاز متوصّل بالواي فاي دلوقتي، وأي جهاز جديد يدخل بيتكتب في سجل البيت", "net"],
+    ["📡", "خط النت", "الراوتر بيشيك على النت كل دقيقة: كل قطع بمدته والـ ping، حتى لو الـ NAS واقف", "netq"],
+    ["📦", "باقة الشهر", "حدّد باقتك وشوف فاضل كام، والبيت يكلمك عند ٨٠٪ ولما تخلص", "plan"],
+    ["🌙", "قطع النت كل ليلة", "من «مين على الشبكة» ← جهاز ← «كل ليلة…»: الراوتر يقطعه ويرجّعه لوحده", "net"],
+    ["🎙️", "اقطع النت بصوتك", "في المكالمة: «اقطع النت عن التابلت ساعة» أو «رجّعه» بيتعمل على طول", ""],
+    ["🛟", "الـ NAS بيحمي نفسه", "لو نسخة جديدة وقعت أول ما اشتغلت، بيرجع لوحده لآخر نسخة كانت شغالة", "log"]] };
+  function newCard() {
+    if (+(localStorage.getItem("newSeen") || 0) >= WHATS_NEW.v) return "";
+    if (!localStorage.getItem("newSeen") && !localStorage.getItem("houseHB")) { localStorage.setItem("newSeen", String(WHATS_NEW.v)); return ""; }   // a fresh install: nothing is «new»
+    return `<div class="card pad newcard" id="newcard"><div class="nhead"><b>✨ الجديد في البرنامج</b><button id="newx">×</button></div>
+      ${WHATS_NEW.items.map(([i, t, x, a]) => `<button class="nitem" data-new="${a}"><span class="ni">${i}</span><div><b>${t}</b><small>${x}</small></div>${a ? `<span class="chev">‹</span>` : ""}</button>`).join("")}</div>`;
+  }
   function houseCard() {
     const h = House.get(), age = House.age(h), on = age < 720, probs = h ? h.problems || [] : [];
     const st = !h ? `<span class="dot warn"></span><b>لسه مفيش إشارة من الـ NAS</b>`
@@ -666,6 +680,7 @@
       </div>
       <div id="updbanner"></div>
       <div id="nightwrap">${nightCard()}</div>
+      <div id="newwrap">${newCard()}</div>
       ${houseCard()}
       ${quickRow()}
       ${airRow()}
@@ -1467,6 +1482,7 @@
     document.body.appendChild(sheet); draw();
     if (then === "usage") usageView();
     else if (then === "power") { if (d) powerView(); else toast("لسه مفيش بيانات من الـ NAS"); }
+    else if (then === "netq") { if (d && d.netq && d.netq.at) powerView("net"); else toast("لسه مفيش أرقام لخط النت من الراوتر"); }
     const was = JSON.stringify(d);
     // no answer: say the shown copy is old and keep asking every 30 s while the page is open (the NAS restarts for a minute on updates)
     const fetchState = (n) => nasDevices({ op: "get" }).then((b) => { const o = old; if (b.state) { d = b.state; keep(d); } stale = false; redraw(JSON.stringify(d) === was && was !== "null" && !o ? "same" : ""); })
@@ -1877,6 +1893,10 @@
     on("nightwrap", "onclick", (e) => { const h = House.get(); if (!e.target.closest("#nightcard")) return;
       if (e.target.closest("#nightx")) { if (h && h.night) localStorage.setItem("nightSeen", String(h.night.to)); $("#nightwrap").innerHTML = ""; return; }
       houseLog(); });
+    on("newwrap", "onclick", (e) => {
+      if (e.target.closest("#newx")) { localStorage.setItem("newSeen", String(WHATS_NEW.v)); $("#newwrap").innerHTML = ""; return; }
+      const b = e.target.closest("[data-new]"); if (!b || !b.dataset.new) return; native.vibrate(10);
+      const a = b.dataset.new; if (a === "net") netView(); else if (a === "log") houseLog(); else devicesSheet(a === "plan" ? "usage" : a); });
     on("quick", "onclick", (e) => { const b = e.target.closest("[data-q]"); if (b) { native.vibrate(15); quickAct(b.dataset.q); } });
     on("recf", "onclick", (e) => { const b = e.target.closest("[data-f]"); if (b) { recFilter = b.dataset.f; renderHome(); } });
     on("recs", "onclick", (e) => { const r = e.target.closest(".rec"); if (r && r.dataset.i !== "") recSheet(recShown[+r.dataset.i]); });
@@ -2692,9 +2712,9 @@
         cm: { type: "NUMBER", description: "الارتفاع بالسنتي من ٦٨ لـ ١٣٣، مع height بس. لو قال «علّيه ٥ سم» أو «نزّله شوية» اعمل status الأول واحسب الرقم من ارتفاعه دلوقتي" } }, required: ["action"] } },
     { name: "house_status", description: "حالة البيت دلوقتي على طول من غير ما تبعت طلب: النت النهارده والشهر ده ومين بيسحب وفي إيه، المشاكل المفتوحة، آخر قطع كهربا، آخر حاجة حصلت، والـ NAS شغال ولا لأ. استخدمها لأسئلة زي «مين بيسحب نت؟» «استهلكنا كام؟» «النور قطع امتى؟» «فيه مشاكل؟» بدل send_command.",
       parameters: { type: "OBJECT", properties: {} } },
-    { name: "device_internet", description: "اقطع النت عن جهاز في البيت أو رجّعهوله، أو اعرف هو مقطوع ولا لأ (الراوتر بيعملها على طول). لطلبات زي «اقطع النت عن موبايل ليان ساعة» «رجّع النت للتلفزيون» استخدم دي بدل send_command. لو مش عارف اسم الجهاز بالظبط ابعت اللي قاله وهترجعلك قايمة الأسماء.",
+    { name: "device_internet", description: "اقطع النت عن جهاز في البيت أو رجّعهوله، أو اعرف هو مقطوع ولا لأ (الراوتر بيعملها على طول). لطلبات زي «اقطع النت عن التابلت ساعة» «رجّع النت للتلفزيون» استخدم دي بدل send_command. لو مش عارف اسم الجهاز بالظبط ابعت اللي قاله وهترجعلك قايمة الأسماء.",
       parameters: { type: "OBJECT", properties: {
-        device: { type: "STRING", description: "اسم الجهاز زي ما هو في القايمة (غالبا إنجليزي زي Layan-Phone أو DESKTOP-…)، أو زي ما قاله لو لسه معاكش القايمة" },
+        device: { type: "STRING", description: "اسم الجهاز زي ما هو في القايمة (غالبا إنجليزي زي Galaxy-Tab أو DESKTOP-…)، أو زي ما قاله لو لسه معاكش القايمة" },
         action: { type: "STRING", enum: ["pause", "resume", "status"], description: "pause = اقطع النت، resume = رجّعه، status = هو مقطوع ولا لأ" },
         minutes: { type: "NUMBER", description: "مع pause: كام دقيقة (ساعة = 60). صفر أو من غيرها = لحد ما يرجّعه هو" },
         until: { type: "STRING", description: "مع pause بدل minutes: لحد الساعة كام بصيغة HH:MM ٢٤ ساعة، زي «لحد الصبح» = 07:00" } }, required: ["device", "action"] } },
