@@ -110,6 +110,7 @@
     pause: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24ZM112,160a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0Z"/></svg>',
     router: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M168,128a40,40,0,1,1-40-40A40,40,0,0,1,168,128Zm40,0a79.74,79.74,0,0,0-20.37-53.33,8,8,0,1,0-11.92,10.67,64,64,0,0,1,0,85.33,8,8,0,0,0,11.92,10.67A79.79,79.79,0,0,0,208,128ZM80.29,85.34A8,8,0,1,0,68.37,74.67a79.94,79.94,0,0,0,0,106.67,8,8,0,0,0,11.92-10.67,63.95,63.95,0,0,1,0-85.33Zm158.28-4A119.48,119.48,0,0,0,213.71,44a8,8,0,1,0-11.42,11.2,103.9,103.9,0,0,1,0,145.56A8,8,0,1,0,213.71,212,120.12,120.12,0,0,0,238.57,81.29ZM32.17,168.48A103.9,103.9,0,0,1,53.71,55.22,8,8,0,1,0,42.29,44a119.87,119.87,0,0,0,0,168,8,8,0,1,0,11.42-11.2A103.61,103.61,0,0,1,32.17,168.48Z"/></svg>',
   };
+  P.lock = I.lock.replace("<svg ", '<svg class="ph" fill="currentColor" aria-hidden="true" ');
   const sparkAv = '<div class="av">' + I.spark + "</div>";
   const meshHTML = '<div class="mesh"><i class="m1"></i><i class="m2"></i><i class="m3"></i><i class="m4"></i></div>';
   const hasNative = (k) => !window.Native || typeof window.Native[k] === "function";
@@ -682,7 +683,9 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 182, items: [
+  const WHATS_NEW = { v: 183, items: [
+    [P.lock, "الحاجات الممنوعة", "كل اللي اتوقف في البيت في صفحة واحدة، ورجّع أي حاجة بزرار", ""],
+    [P.ok, "المشاكل بتتحل لوحدها", "البيت بيصلّح كل مشكلة من غير ما تدوس، وبتختفي أول ما تتحل", ""],
     [P.chart, "ألوان ليها معنى", "الأرقام بيضا لو عادية، خضرا لو أقل من العادي، برتقاني لو أكتر، أحمر لو محتاجة منك حاجة. وكل نوع نت ليه لونه: فيديو، سوشيال، شغل، تحديثات، رفع", "plan"],
     [P.warn, "نت مالوش لازمة", "لو جهاز سحب نت كتير في تحديثات أو رفع على السحابة أو كاميرا بترفع فيديو، البيت يكلمك: أوقفه ولا أسيبه", "plan"],
     [P.home, "البيت الأول", "على واي فاي البيت، أوامرك وحالة البيت بتروح للـ NAS على الشبكة على طول من غير نت", ""],
@@ -899,7 +902,6 @@
     return `
       <div class="oneui-head"><h1>Claude Call</h1><div class="st" id="st"></div></div>
       <div class="hero">${meshHTML}
-        <div class="hero-in">${sparkAv}<div><h2>كلّم Claude</h2><small>قول أمر يتعمل في البيت: الراوتر، الـ NAS، الماك، السماعة…</small></div></div>
         <div class="fabs">
           <div><button class="callfab" id="dial">${I.phone}</button><div class="cap2">اتصل</div></div>
           <div><button class="callfab msgfab" id="msgdial">${I.msg}</button><div class="cap2">رسالة</div></div>
@@ -1439,7 +1441,7 @@
                 ? `<span>⏸ النت مقطوع عنه ${e.paused ? "لحد " + new Date(e.paused * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "لحد ما ترجّعه"}</span><button class="opt small" data-resume="${esc(e.mac)}">رجّع النت</button>`
                 : `<span>عايز توقفه شوية؟</span><button class="opt small risky" data-pause="${esc(e.mac)}">اقطع النت عنه</button>`}</div>${labs.map((x) => `<div class="usl"><div class="ri"><b>${dot(x)}${esc(x[0])}</b> <small>${sz(x[1])} · ${CAT[catOf(u, x[0])][0]}</small>
               ${x[2] ? `<span class="usnew">جديد</span>` : ""}<div class="usbar"><i style="width:${Math.max(3, Math.round(x[1] / (big || 1) * 100))}%;background:${CAT[catOf(u, x[0])][1]}"></i></div></div>
-              <button class="opt small" data-stop="${esc(e.name)}|${esc(x[0])}">اوقفه</button></div>`).join("")}
+              <button class="opt small" data-stop="${esc(e.mac)}|${esc(x[0])}">اوقفه</button></div>`).join("")}
               ${rest >= 1 ? `<div class="usl"><div class="ri"><b>لسه مش متصنف</b><small>${sz(rest)} · الأسماء بتتجمع من ${u.names_from ? esc(u.names_from.slice(5).split("-").reverse().join("/")) : "النهارده"} بس</small></div></div>` : ""}</div>` : ""}`;
         };
         m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div>
@@ -1453,6 +1455,7 @@
           <div class="sec">الأجهزة · دوس على جهاز تشوف راح في إيه</div>
           ${list.length ? `<div class="card">${list.map(row).join("")}</div>` : `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>`}
           ${u.wu_blocked ? `<small class="rhint">تحديثات ويندوز ممنوعة من الراوتر · ${u.wu_blocked} عنوان اتمنع لحد دلوقتي (كل واحد ٣ أيام)</small>` : ""}
+          <button class="row blkrow" id="usblk"><div class="ri"><b>${P.lock}الحاجات الممنوعة</b><small>اللي اتوقف من هنا، تحديثات ويندوز، والأجهزة اللي النت مقطوع عنها · ترجّع أي حاجة منهم</small></div><span class="chev">‹</span></button>
           <small class="rhint">الإجمالي من عدّاد الراوتر نفسه، والأسماء من المواقع اللي كل جهاز كلّمها (بتتحدّث كل ٣ دقايق).</small>
           <button class="opt" id="usx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".useview").scrollTop = top;
@@ -1483,10 +1486,12 @@
         m.querySelectorAll("[data-resume]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation();
           const e = (u.devices || []).find((x) => x.mac === b.dataset.resume);
           devAct({ op: "act", what: "resume", mac: b.dataset.resume, name: e ? e.name : "" }, "برجّع النت…"); });
-        m.querySelectorAll("[data-stop]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); const [dev, what] = b.dataset.stop.split("|");
-          actionMenu("اوقف " + what, "على " + dev, true, [["أيوه اوقفه", () => Home.command(`امنع ${what} على ${dev} من الراوتر (من صفحة استهلاك النت). قولّي عملت إيه وإزاي أرجّعه.`)
-            .then(() => toast("✓ بعته للبيت · هيرد عليك")).catch((e) => toast("هيتبعت أول ما النت يرجع: " + e.message)), 1]]); });
+        m.querySelectorAll("[data-stop]").forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); const [mac, what] = b.dataset.stop.split("|");
+          const e = (u.devices || []).find((x) => x.mac === mac), dev = e ? e.name : mac;
+          actionMenu("اوقف " + what, "على " + dev + " · تقدر ترجّعه من «الحاجات الممنوعة»", true, [["أيوه اوقفه", () => nasDevices({ op: "act", what: "block", mac, name: dev, label: what })
+            .then((r) => toast(r.result || "✓ بعته للبيت")).catch((er) => toast("مقدرتش أوصل للـ NAS: " + er.message)), 1]]); });
         m.querySelector("#usbg").onclick = m.querySelector("#usx").onclick = () => { clearInterval(tick); m.remove(); };
+        m.querySelector("#usblk").onclick = () => { native.vibrate(10); blocksSheet(); };
       };
       // while it is open: fresh numbers every minute (the NAS takes the router's every 3 minutes and names new things)
       const tick = setInterval(() => { if (!document.body.contains(m)) { clearInterval(tick); return; }
@@ -2061,6 +2066,11 @@
           <div class="ri"><b>القناة (سرية)</b><small>دوس عليها عشان تبان</small><input id="ch" class="secret" type="password" autocomplete="off" value="${esc(s.channel || "")}"></div></div>
         <button class="row" id="copy"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.copy}</div>
           <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button></div>
+      <div class="sec">صوت المكالمات (Gemini)</div><div class="card">
+        <div class="row"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.key}</div>
+          <div class="ri"><b>مفتاح Gemini</b><input id="gk" class="secret" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"></div></div>
+        <button class="row" id="getkey"><div class="ic pro" style="--c1:var(--blue);--c2:color-mix(in srgb,var(--blue) 62%,#000)">${I.spark}</div>
+          <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button></div>
       <div class="sec">مساعد البيت</div><div class="card">
         <button class="row" id="hcopy"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.home}</div>
           <div class="ri"><b>انسخ إعدادات الـ NAS</b><small class="wrap">فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
@@ -2077,6 +2087,8 @@
     const close = () => { m.remove(); renderHome(); };
     on("cnbg", "onclick", close); on("cnx", "onclick", close); on("lanopen", "onclick", () => Lan.openHome());
     on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
+    on("gk", "onchange", () => { native.setGeminiKey(q("gk").value); toast("اتحفظ ✓"); });
+    on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
     on("copy", "onclick", () => { saveConn(); native.copy(`export CLAUDE_CALL_SERVER=${q("srv").value}\nexport CLAUDE_CALL_CHANNEL=${q("ch").value}`); toast("اتنسخ ✓"); });
     on("hcopy", "onclick", () => { saveConn(); native.copy(`CLAUDE_CALL_SERVER=${q("srv").value}\nCLAUDE_CALL_CHANNEL=${q("ch").value}\nCLAUDE_CALL_HOME_SECRET=${Home.secret()}`); toast("اتنسخ ✓ ابعته للـ NAS بس"); });
     on("hsec", "onchange", () => {
@@ -2108,6 +2120,37 @@
   function houseProblems() {   // the NAS's open problems (TV, NAS services, cameras, what the full check left), from the last devices state
     try { const d = JSON.parse(localStorage.getItem("devState") || "null"); return (d && d.problems) || []; } catch (e) { return []; }
   }
+  // «الحاجات الممنوعة» (he asked, Dec 12): everything blocked in the house, each with a button to put it back
+  function blocksSheet() {
+    let list = null, err = "";
+    try { list = JSON.parse(localStorage.getItem("blocksCache") || "null"); } catch (e) {}
+    const m = document.createElement("div");
+    const when = (t) => t ? new Date(t * 1000).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+    const KIND = { name: [P.lock, "var(--k-update)"], wu: [P.upd, "var(--k-work)"], pause: [P.pause, "var(--warn)"], sched: [P.moon, "var(--k-social)"] };
+    const ST = { doing: "بيتمنع دلوقتي…", undoing: "بيترجع دلوقتي…", failed: "المنع ماتمّش" };
+    const draw = () => {
+      const rows = (list || []).map((b) => `<div class="row blk"><span class="bdot" style="background:${KIND[b.kind][1]}">${KIND[b.kind][0]}</span>
+          <div class="ri"><b>${esc(b.title)}</b><small class="wrap">${b.state && ST[b.state] ? `<span class="${b.state === "failed" ? "warn" : ""}">${ST[b.state]}</span> · ` : ""}${b.at ? "من " + when(b.at) : ""}${b.until ? "لحد " + when(b.until) : b.kind === "pause" ? "لحد ما ترجّعه" : ""}${b.note ? (b.at || b.until ? " · " : "") + esc(b.note) : ""}</small></div>
+          ${b.state === "doing" || b.state === "undoing" ? "" : `<button class="opt small" data-un="${esc(b.id)}">${b.state === "failed" ? "شيله" : "رجّعه"}</button>`}</div>`).join("");
+      m.innerHTML = `<div class="sheet-bg show" id="bkbg"></div><div class="sheet show alwsheet blkview"><div><h3>الحاجات الممنوعة</h3>
+        <small class="rhint">${list ? "كل اللي متوقف في البيت دلوقتي. «رجّعه» بيشيل المنع من الراوتر ويكلمك لما يخلص." : "بجيب القايمة من الـ NAS…"}${err ? " · " + esc(err) : ""}</small>
+        ${list && !list.length ? `<div class="empty">مفيش حاجة ممنوعة</div>` : list ? `<div class="card">${rows}</div>` : ""}
+        <button class="opt" id="bkx" style="margin-top:10px">تمام</button></div></div>`;
+      m.querySelector("#bkbg").onclick = m.querySelector("#bkx").onclick = () => { clearInterval(tick); m.remove(); };
+      m.querySelectorAll("[data-un]").forEach((b) => b.onclick = () => {
+        const it = list.find((x) => x.id === b.dataset.un); if (!it) return;
+        const go = () => { const cmd = it.kind === "pause" ? { op: "act", what: "resume", mac: it.mac } : it.kind === "sched" ? { op: "act", what: "sched", mac: it.mac, start: "", end: "" }
+            : { op: "act", what: "unblock", id: it.id };
+          it.state = it.kind === "name" || it.kind === "wu" ? "undoing" : it.state; draw();
+          nasDevices(cmd).then((r) => { toast(r.result || "✓"); setTimeout(load, 1500); }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
+        actionMenu("أرجّع؟", it.title, false, [["أيوه رجّعه", go]]);
+      });
+    };
+    const load = () => nasDevices({ op: "blocks" }).then((b) => { if (b && b.blocks) { list = b.blocks; err = ""; try { localStorage.setItem("blocksCache", JSON.stringify(list)); } catch (e) {} } if (m.isConnected) draw(); })
+      .catch((e) => { err = list ? "دي آخر نسخة محفوظة" : "الـ NAS مابيردش"; if (m.isConnected) draw(); });
+    document.body.appendChild(m); draw(); load();
+    const tick = setInterval(() => { if (!m.isConnected) return clearInterval(tick); if ((list || []).some((x) => x.state === "doing" || x.state === "undoing")) load(); }, 15000);
+  }
   function issuesSheet() {
     let fresh = false;
     const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 60 ? "من " + Math.max(1, m) + " دقيقة" : m < 1440 ? "من " + Math.round(m / 60) + " ساعة" : "من " + Math.round(m / 1440) + " يوم"; };
@@ -2130,7 +2173,8 @@
     const m = document.createElement("div");
     m.innerHTML = `<div class="sheet-bg show" id="isbg"></div><div class="sheet show alwsheet"><div><h3>المشاكل</h3>
       ${body.trim() || `<div class="empty">مفيش مشاكل متسجلة</div>`}
-      <button class="opt" id="isclr" style="margin-top:10px">امسحهم</button>
+      <small class="rhint">مشاكل البيت بتتصلّح لوحدها: البيت بيحاول بعد ١٠ دقايق من ما تظهر وبعدها كل كام ساعة، وبتختفي من هنا أول ما تتحل. دوس على واحدة عشان يحاول دلوقتي.</small>
+      <button class="opt" id="isclr" style="margin-top:10px">امسح مشاكل الموبايل</button>
       <button class="opt ghost" id="isx">تمام</button></div></div>`;
     document.body.appendChild(m);
     m.querySelector("#isbg").onclick = m.querySelector("#isx").onclick = () => m.remove();
@@ -2145,7 +2189,9 @@
     });
     const redraw = () => { const h = m.querySelector("#ishouse"); if (h) { h.innerHTML = house(); wire(); } };
     wire();
-    // a fresh list from the NAS: a solved one is gone, a new one shows
+    // a fresh list from the NAS: a solved one is gone, a new one shows; while one is being fixed it is asked again every 20 s
+    const fetchList = () => nasDevices({ op: "get" }).then((b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} } if (m.isConnected) redraw(); }).catch(() => {});
+    const tick = setInterval(() => { if (!m.isConnected) return clearInterval(tick); if (houseProblems().some((p) => p.fixing)) fetchList(); }, 20000);
     nasDevices({ op: "get" }).then((b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} } fresh = true; if (m.isConnected) redraw(); })
       .catch(() => { fresh = true; if (m.isConnected) { redraw(); const h = m.querySelector("#ishouse .sec"); if (h) h.textContent = "البيت · آخر نسخة محفوظة (الـ NAS مابيردش)"; } });
   }
@@ -2157,24 +2203,19 @@
       <div class="card">
         <button class="row" id="devs"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
           <div class="ri"><b>الأجهزة اللي في البيت</b><small class="wrap">التلفزيون وياسمينا والكاميرات والراوتر والكمبيوترات</small></div></button>
+        <button class="row" id="blocks"><div class="ic pro" style="--c1:#ff9f43;--c2:color-mix(in srgb,#ff9f43 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>الحاجات الممنوعة</b><small class="wrap">اللي اتوقف في البيت، وترجّع أي حاجة منهم</small></div></button>
       </div>
       <div class="sec">الصوت</div>
       <div class="card">
-        <div class="row"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.key}</div>
-          <div class="ri"><b>مفتاح Gemini</b><input id="gk" class="secret" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"></div></div>
-        <button class="row" id="getkey"><div class="ic pro" style="--c1:var(--blue);--c2:color-mix(in srgb,var(--blue) 62%,#000)">${I.spark}</div>
-          <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button>
-        <div class="row"><div class="ic pro" style="--c1:#1fbf62;--c2:color-mix(in srgb,#1fbf62 62%,#000)">${I.bolt}</div>
-          <div class="ri"><b>الحد اليومي لـ Gemini: ${Usage.budgetMin()} دقيقة</b><small>${Usage.learnedNote()}</small></div>
-          <button class="chip" id="relearn">من الأول</button></div>
         <div class="row" style="padding-bottom:0"><div class="ic pro" style="--c1:var(--accent);--c2:color-mix(in srgb,var(--accent) 62%,#000)">${I.wave}</div><div class="ri"><b>صوت المساعد</b><small>دوس على أي صوت عشان تسمعه</small></div></div>
         <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
           `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}"><span class="eq"><i></i><i></i><i></i></span>${v}</button>`).join("")}</div>
       </div>
       <div class="sec">الاتصال ومساعد البيت</div>
       <div class="card">
-        ${(() => { const ok = !!(s.server && s.channel && Home.secret()); return `<button class="row" id="conn"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#ff9f0a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#ff9f0a"} 62%,#000)">${I.home}</div>
-          <div class="ri"><b>الاتصال ومساعد البيت</b><small class="wrap ${ok ? "ok" : "warn"}">${ok ? "السيرفر والقناة ومفتاح البيت متظبطين" : "فيه حاجة ناقصة · دوس هنا"}</small></div></button>`; })()}
+        ${(() => { const ok = !!(s.server && s.channel && Home.secret() && s.hasGeminiKey); return `<button class="row" id="conn"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#ff9f0a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#ff9f0a"} 62%,#000)">${I.home}</div>
+          <div class="ri"><b>الاتصال ومساعد البيت</b><small class="wrap ${ok ? "ok" : "warn"}">${ok ? "السيرفر والقناة ومفتاح البيت ومفتاح Gemini متظبطين" : !s.hasGeminiKey && s.server && s.channel && Home.secret() ? "مفيش مفتاح Gemini · دوس هنا" : "فيه حاجة ناقصة · دوس هنا"}</small></div></button>`; })()}
       </div>
       <div class="sec">متسألنيش تاني</div>
       <div class="card">
@@ -2338,9 +2379,6 @@
       $("#sw").classList.toggle("on", v);
       $("#sw").previousElementSibling.querySelector("small").textContent = v ? "شغال" : "مقفول";
     });
-    on("gk", "onchange", () => { native.setGeminiKey($("#gk").value); toast("اتحفظ ✓"); });
-    on("relearn", "onclick", () => { localStorage.removeItem("learn"); toast("هيتعلّم الحد من جديد"); renderHome(); });
-    on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
     on("voices", "onclick", (e) => {
       const btn = e.target.closest(".chip"); if (!btn) return;
       const v = btn.dataset.v;
@@ -2369,6 +2407,7 @@
       i.addEventListener("blur", () => { i.type = "password"; });
     });
     on("devs", "onclick", () => devicesSheet());
+    on("blocks", "onclick", () => blocksSheet());
   }
 
   // =====================================================================

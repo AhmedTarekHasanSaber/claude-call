@@ -110,6 +110,18 @@ class RouterHealth(Base):
         self.assertEqual(agent.router_health_once(ok.replace("w eth1 1 5 5", "w eth1 1 5 x"), {}, 1009000), [])   # can't tell: nothing
         self.assertEqual([c for c, _ in agent.router_health_once(ok.replace("nas 1", "nas 0"), st, 1005000)], ["service restart_wireless"])
 
+class Blocks(Base):
+    def test_list_and_waste_answer(self):
+        agent.BLOCKS = os.path.join(self.d, "blocks"); agent.WU_OFF = os.path.join(self.d, "wuoff")
+        jobs = []; agent.run_claude = lambda p, mode=None: (jobs.append(p) or "اتمنع\nBLOCKED", "s")
+        agent.block_name("aa:bb:cc:dd:ee:ff", "PC", "YouTube")
+        for _ in range(50):
+            if agent._blocks()[0]["state"] != "doing": break
+            time.sleep(0.05)
+        v = agent.blocks_view()
+        self.assertEqual([(x["kind"], x["state"]) for x in v], [("name", "on"), ("wu", "on")])
+        self.assertIn("YouTube على PC", v[0]["title"]); self.assertIn("aa:bb:cc:dd:ee:ff", jobs[0])
+
 class NetDevices(Base):
     def test_new_device_after_first_hour_and_static_arp(self):
         L = "1 AA:AA:AA:AA:AA:01 10.0.0.5 pc *\n"

@@ -224,12 +224,13 @@ def problems_list():
     d = _prob_load()
     return sorted([dict(v, key=k) for k, v in d.items()], key=lambda x: -x.get("since", 0))
 
-def fix_problem(key):
-    """A tap on a problem in the app: Claude tries every way to fix it, checks, and it goes away when it is fixed."""
+def fix_problem(key, auto=False):
+    """A tap on a problem in the app (or `problems_autofix` by itself): Claude tries every way to fix it, checks, and it
+    goes away when it is fixed. A try by itself that didn't fix it stays quiet until the last one (no call per try)."""
     with _prob["lock"]:
         d = _prob_load(); e = d.get(key)
         if not e or e.get("fixing"): return
-        e["fixing"] = True; e["tries"] = e.get("tries", 0) + 1; _prob_save(d)
+        e["fixing"] = True; e["tries"] = e.get("tries", 0) + 1; e["tried_at"] = time.time(); _prob_save(d)
     ok = False; note = ""
     try:
         result, sid = run_claude(
@@ -237,6 +238,8 @@ def fix_problem(key):
             f"من {time.strftime('%d/%m %H:%M', time.localtime(e.get('since', time.time())))}. محاولات قبل كده: {e.get('tries', 1) - 1}"
             f"{' (آخرها قالت: ' + e.get('note', '') + ')' if e.get('note') else ''}. "
             "حاول بكل الطرق تحلّها بنفسك: انزل لحد السبب (ssh nas / ssh router / /app/tv.sh / /app/desk.py / اللوجات في /data)، "
+            "ولو السبب في حاجة تانية (مثلاً الكاميرات مش على الشبكة عشان واي فاي الراوتر أو خدمة فيه واقفة) صلّح السبب نفسه: "
+            "service restart_wireless / restart_dnsmasq / restart_crond على الراوتر مسموح، بس مش قناة الواي فاي ولا الـ VPN. "
             "جرّب طريقة ورا التانية (لحد 5 طرق مختلفة) وبعد كل واحدة اتأكد بنفسك إنها اتحلت فعلًا. ممنوع تلمس ollama أو TarekAIBrain أو local-ai، "
             "أو تغيّر قناة الواي فاي، أو تلمس كاميرا hasky، أو تكتب/تطلب باسوردات، أو تقفل التلفزيون وحد بيتفرج. "
             "قوله بالمصري في جملتين اللي عملته والنتيجة، ولو محتاج منه حاجة قوله بالظبط. "
@@ -244,13 +247,36 @@ def fix_problem(key):
         ok = bool(re.search(r"(?<!NOT )RESOLVED\s*$", result.strip()))
         text = re.sub(r"\s*(NOT )?RESOLVED\s*$", "", result.strip())
         note = text[-200:]
-        report(text or "حاولت أحل المشكلة ومعرفتش أوصل لنتيجة.", sid, "المشاكل")
+        if ok or not auto or e.get("tries", 1) >= AUTOFIX_TRIES:
+            report(text or "حاولت أحل المشكلة ومعرفتش أوصل لنتيجة.", sid, "المشاكل")
     except Exception as ex: note = f"وقف: {ex}"[:200]
     if ok: problem_ok(key)
     else:
         with _prob["lock"]:
             d = _prob_load()
             if key in d: d[key].update(fixing=False, note=note); _prob_save(d)
+
+AUTOFIX_TRIES = 3
+def problems_autofix():
+    """He said (Dec 12): «المشاكل بتتجمع بس مش بتتحل ولا تختفي». Each open problem gets fixed without a tap: 10 min after
+    it opened, then again after 2 h, then 3 h (3 tries; he hears the result when it is fixed or after the last try).
+    One at a time. A tap in the app still tries at once."""
+    time.sleep(300)
+    while True:
+        try:
+            now = time.time()
+            for p in problems_list():
+                if p.get("fixing") and now - p.get("tried_at", now) > 3600:   # a try that died with the agent: not «fixing» forever
+                    with _prob["lock"]:
+                        d = _prob_load()
+                        if p["key"] in d: d[p["key"]]["fixing"] = False; _prob_save(d)
+                    continue
+                if p.get("fixing") or p.get("tries", 0) >= AUTOFIX_TRIES or now - p.get("since", now) < 600: continue
+                if now - p.get("tried_at", 0) < 3600 * (p.get("tries", 0) + 1): continue
+                diag(f"autofix {p['key']} (try {p.get('tries', 0) + 1})"); fix_problem(p["key"], auto=True); break
+        except Exception as e:
+            print("autofix:", e, flush=True)
+        time.sleep(300)
 
 def watch_services():
     """Calls you (topic «أعطال») when a service stays down after the watchdog had its chance."""
@@ -2338,7 +2364,8 @@ _wu_seen = {}
 def _wu_block(wuta_txt, ips, mac2ip=None):
     """He asked (Dec 11): Windows Update's addresses change a lot: each quarter, if a device pulled Windows Update
     (Traffic Analyzer's count grew, or our names say so), the addresses it pulled them from go on the router's block
-    list (cc-wu.sh, each kept 3 days: a big download site can be shared with other things)."""
+    list (cc-wu.sh, each kept 3 days: a big download site can be shared with other things). Not after he put it back."""
+    if os.path.exists(WU_OFF): return
     grew = set()
     for l in wuta_txt.splitlines():
         f = l.split("|")
@@ -2579,6 +2606,86 @@ def pause_device(mac, minutes, name=""):
     when = "لحد ما ترجّعه" if not until else "لحد " + time.strftime("%H:%M", time.localtime(until))
     house_event("net", f"النت اتقطع عن {name or mac} {when}")
     return f"✓ النت اتقطع عن {name or 'الجهاز'} {when}"
+
+# ---- «الحاجات الممنوعة» (he asked, Dec 12: a sheet of what was blocked, to undo any of it): a name blocked on one
+# device («اوقفه» on the usage page or a waste call) is done by a Claude job on the router and kept here; together
+# with Windows Update (house-wide), paused devices and nightly pauses it makes the app's list; each can be undone.
+BLOCKS = "/data/blocks.json"   # [{"id", "mac", "name", "label", "at", "state": doing|on|failed|undoing, "note"}]
+_blk_lock = threading.Lock()
+def _blocks():
+    try: return json.load(open(BLOCKS, encoding="utf-8"))
+    except (OSError, ValueError): return []
+
+def _blocks_save(b):
+    tmp = BLOCKS + ".tmp"; json.dump(b, open(tmp, "w", encoding="utf-8"), ensure_ascii=False); os.replace(tmp, BLOCKS)
+
+def _blk_set(bid, **kw):
+    with _blk_lock:
+        b = _blocks()
+        for e in b:
+            if e["id"] == bid: e.update(kw)
+        _blocks_save([e for e in b if e.get("state") != "gone"])
+
+def block_name(mac, name, label, said=""):
+    """Blocks one name (YouTube, Google Drive…) on one device on the router (a Claude job: the right domains and
+    addresses, kept after a restart, never the VPN or the other devices); the result goes to him and to the list."""
+    bid = uuid.uuid4().hex[:8]
+    with _blk_lock:
+        b = _blocks(); b.append({"id": bid, "mac": str(mac).lower(), "name": name, "label": label, "at": time.time(), "state": "doing", "note": ""}); _blocks_save(b)
+    def run():
+        try:
+            result, sid = run_claude(
+                f"امنع {label} على {name} (MAC {mac}) من الراوتر" + (f". صاحب البيت قال: «{said}»" if said else "") + ". "
+                "الأسماء في صفحة الاستهلاك جاية من NAME_RULES في /app/agent.py (والعناوين اللي اتسمّت كده في /data/usage_names.json)؛ "
+                "امنع دومينات الخدمة دي بس (مش كل جوجل أو مايكروسوفت)، على الجهاز ده بس، وخلّي المنع يفضل بعد ريستارت الراوتر. "
+                "ماتلمسش الـ VPN ولا باقي الأجهزة ولا قناة الواي فاي. اكتب في /jffs/ccblock.notes سطر بالمنع ده وإزاي يترجع بالظبط. "
+                "قوله في جملتين عملت إيه، وآخر سطر لازم يكون بالظبط BLOCKED لو اتمنع واتأكدت، أو NOT BLOCKED لو لأ.", mode="command")
+            ok = bool(re.search(r"(?<!NOT )BLOCKED\s*$", result.strip())); text = re.sub(r"\s*(NOT )?BLOCKED\s*$", "", result.strip())
+            _blk_set(bid, state="on" if ok else "failed", note=text[-200:])
+            house_event("block", f"{label} اتمنع على {name}" if ok else f"منع {label} على {name} ماتمّش")
+            report(text or "حاولت أمنعه ومعرفتش.", sid, "الحاجات الممنوعة")
+        except Exception as ex: _blk_set(bid, state="failed", note=str(ex)[:200])
+    threading.Thread(target=run, daemon=True).start()
+    return f"بمنع {label} على {name}، هكلمك لما يخلص"
+
+def unblock(bid):
+    e = next((x for x in _blocks() if x["id"] == bid), None)
+    if bid == "wu": e = {"id": "wu", "mac": "", "name": "البيت كله", "label": WU_LABEL}
+    if not e: return "مش لاقي المنع ده (اترجع قبل كده؟)"
+    if e.get("state") == "undoing": return "بيترجع دلوقتي"
+    if bid != "wu": _blk_set(bid, state="undoing")
+    def run():
+        try:
+            if bid == "wu":
+                open(WU_OFF, "w").write(time.ctime())   # the quarter check stops adding Windows Update addresses
+                ask = ("صاحب البيت عايز يرجّع تحديثات ويندوز لكل البيت: امسح السطور اللي بين «# cc-block-wu start» و«# cc-block-wu end» من "
+                       "/jffs/configs/dnsmasq.conf.add واعمل service restart_dnsmasq، واعمل ipset flush ccwu و ipset flush ccwupc وفضّي /jffs/ccwu.list و /jffs/ccwupc.macs. ")
+            else:
+                ask = (f"صاحب البيت عايز يرجّع {e['label']} على {e['name']} (MAC {e['mac']}): شيل المنع اللي اتعمل له على الراوتر "
+                       "(شوف /jffs/ccblock.notes وقواعد iptables/ipset/dnsmasq)، من غير ما تلمس أي منع تاني. ")
+            result, sid = run_claude(ask + "اتأكد إنه رجع، وقوله في جملة. آخر سطر بالظبط UNBLOCKED لو رجع، أو NOT UNBLOCKED لو لأ.", mode="command")
+            ok = bool(re.search(r"(?<!NOT )UNBLOCKED\s*$", result.strip())); text = re.sub(r"\s*(NOT )?UNBLOCKED\s*$", "", result.strip())
+            if bid != "wu": _blk_set(bid, state="gone" if ok else "on", note=text[-200:])
+            elif not ok: os.remove(WU_OFF)
+            house_event("block", f"{e['label']} رجع على {e['name']}" if ok else f"رجوع {e['label']} على {e['name']} ماتمّش")
+            report(text or "حاولت أرجّعه ومعرفتش.", sid, "الحاجات الممنوعة")
+        except Exception as ex:
+            if bid != "wu": _blk_set(bid, state="on", note=str(ex)[:200])
+    threading.Thread(target=run, daemon=True).start()
+    return f"برجّع {e['label']}، هكلمك لما يخلص"
+
+WU_OFF = "/data/wu_off"   # he put Windows Update back: the quarter check no longer blocks its addresses
+def blocks_view():
+    names = {}
+    try: names = json.load(open(USAGE)).get("names", {})
+    except (OSError, ValueError): pass
+    out = [{"id": e["id"], "kind": "name", "title": f"{e['label']} على {e['name']}", "at": e["at"], "state": e.get("state"), "note": e.get("note", "")} for e in _blocks()]
+    if not os.path.exists(WU_OFF): out.append({"id": "wu", "kind": "wu", "title": "تحديثات ويندوز على كل البيت", "at": 0, "state": "on", "note": "ممنوعة من الراوتر عشان بتسحب نت كتير"})
+    for mac, until in _paused().items():
+        out.append({"id": "p:" + mac, "kind": "pause", "mac": mac, "title": "النت مقطوع عن " + names.get(mac, mac), "until": until, "state": "on"})
+    for mac, (a, z) in _sched().items():
+        out.append({"id": "s:" + mac, "kind": "sched", "mac": mac, "title": f"النت بيتقطع عن {names.get(mac, mac)} كل ليلة من {a} لـ {z}", "state": "on"})
+    return out
 
 SCHED = "/data/sched.json"   # {mac: ["HH:MM", "HH:MM"]}: that device's internet is off every day between them (the router does it)
 def _sched():
@@ -3731,6 +3838,8 @@ def devices(msg):
             ntfy.publish("st", {"id": rid, "kind": "devices", "desk": dk, **({} if dk else {"error": (r.stderr or "المكتب مارَدّش").strip()[-150:]})}); return
         if op == "events":   # «سجل البيت»
             ntfy.publish("st", {"id": rid, "kind": "devices", "events": _house_events(int(req.get("days") or 7))}); return
+        if op == "blocks":   # «الحاجات الممنوعة»
+            ntfy.publish("st", {"id": rid, "kind": "devices", "blocks": blocks_view()}); return
         if op == "net":   # «الأجهزة على الشبكة»
             ntfy.publish("st", {"id": rid, "kind": "devices", "net": _net_view()}); return
         if op == "usage":   # «استهلاك النت» refreshes itself while it is open
@@ -3816,6 +3925,8 @@ def devices(msg):
                 elif _prob_load()[k].get("fixing"): res = "بيتصلّح دلوقتي، هيكلمك بالنتيجة"
                 else: threading.Thread(target=fix_problem, args=(k,), daemon=True).start(); res = "بدأت أصلّحها، هكلمك بالنتيجة"
             elif what == "pause": res = pause_device(req.get("mac"), req.get("minutes") or 0, str(req.get("name") or "")[:40])
+            elif what == "block": res = block_name(str(req.get("mac") or ""), str(req.get("name") or "")[:40], str(req.get("label") or "")[:80])
+            elif what == "unblock": res = unblock(str(req.get("id") or ""))
             elif what == "resume": res = resume_device(req.get("mac"), str(req.get("name") or "")[:40])
             elif what == "sched": res = schedule_device(req.get("mac"), str(req.get("start") or ""), str(req.get("end") or ""), str(req.get("name") or "")[:40])
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
@@ -3965,11 +4076,7 @@ def on_answer(msg):
                 mac, name, lab = w; dec = msg.get("decision"); ans = str(msg.get("answer", "")).strip()
                 diag(f"waste {name} {lab}: {dec} {ans[:60]}")
                 if dec in ("approve", "approve_always") or (dec == "instructions" and ans):
-                    threading.Thread(target=handle, args=(
-                        f"امنع {lab} على {name} (MAC {mac}) من الراوتر: بيسحب نت مالوش لازمة النهارده. "
-                        + (f"صاحب البيت قال: «{ans}». " if ans else "")
-                        + "ماتلمسش الـ VPN ولا باقي الأجهزة. اتأكد إنه اتمنع، وقوله عملت إيه وإزاي يرجّعه في جملتين.",), daemon=True).start()
-                    house_event("waste", f"{name}: طلب يوقف {lab}")
+                    block_name(mac, name, lab, ans)
             continue
         if rid.startswith("h-hog-"):   # any answer (ok, declined, a written reply) = he knows: quiet about it for 6 h
             with lock: mac = hog_alerts.pop(rid, None)
@@ -4153,5 +4260,16 @@ if __name__ == "__main__":
     threading.Thread(target=watch_updates, daemon=True).start()
     threading.Thread(target=webapp_mirror, daemon=True).start()
     threading.Thread(target=router_health, daemon=True).start()
+    threading.Thread(target=problems_autofix, daemon=True).start()
+    if not os.path.exists("/data/blk_seed_1212"):   # the one block made before the list existed (Dec 12 ~10:30, a «اوقفه» job)
+        open("/data/blk_seed_1212", "w").write(time.ctime())
+        try:
+            nm = json.load(open(USAGE)).get("names", {})
+            mac = next((m for m, n in nm.items() if "air" in str(n).lower()), "")
+            with _blk_lock:
+                b = _blocks(); b.append({"id": "seed1212", "mac": mac, "name": nm.get(mac, "الماك"), "label": "Google Drive / Photos",
+                                         "at": time.mktime(time.strptime("2026-12-12 10:30", "%Y-%m-%d %H:%M")), "state": "on",
+                                         "note": "اتمنع على الماك من الراوتر (بيرجع بعد الريستارت)"}); _blocks_save(b)
+        except Exception as e: print("block seed:", e, flush=True)
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()

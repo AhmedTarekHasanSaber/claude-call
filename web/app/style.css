@@ -532,3 +532,11 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .catleg span{display:inline-flex;align-items:center;gap:5px}.catleg i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .catleg b{font-weight:700}.catleg small{opacity:.55}
 .catleg span.waste b{color:var(--k-update)}
+/* «الحاجات الممنوعة» */
+.blkview .row.blk{display:flex;align-items:center;gap:12px}.blkview .row.blk .ri{flex:1;min-width:0}
+.blkview .row.blk .opt.small{width:auto;flex:none;margin:0;padding:8px 14px;font-size:14px;border-radius:14px}
+.blkview .bdot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;color:#111}
+.blkview .bdot .ph{margin:0;width:18px;height:18px;color:#111}
+.blkview small .warn{color:var(--warn)}
+.useview .blkrow{width:100%;background:rgba(255,255,255,.05);border-radius:16px;margin:12px 0 6px;padding:12px 14px;display:flex;align-items:center;gap:8px;text-align:start}
+.useview .blkrow .ri small{display:block;opacity:.6;font-size:12px;margin-top:2px}.useview .blkrow .chev{opacity:.5;font-size:20px}
