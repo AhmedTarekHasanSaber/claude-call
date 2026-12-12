@@ -3295,9 +3295,16 @@ def _tail(fp, n):
         with open(fp, encoding="utf-8", errors="replace") as f: return f.read().splitlines()[-n:]
     except OSError: return []
 
-def house_mcp(action):
+def house_mcp(action, mac="", minutes=0):
     """For the Claude Call MCP connector: lets Claude check (and test) what the house really did."""
     if action == "state": return json.dumps(devices_state(), ensure_ascii=False)[:6000]
+    if action == "usage": return json.dumps(_usage_view(), ensure_ascii=False)[:8000]
+    if action == "net": return json.dumps(_net_view(), ensure_ascii=False)[:8000]
+    if action == "line": return json.dumps(_netq_info(), ensure_ascii=False)[:4000]
+    if action == "events": return json.dumps(_house_events(2), ensure_ascii=False)[:8000]
+    if action in ("pause", "resume"):
+        nm = next((x["name"] or x["host"] for x in _net_view() if x["mac"] == mac.lower()), "") or mac
+        return pause_device(mac, int(minutes or 0), nm) if action == "pause" else resume_device(mac, nm)
     if action == "clips_tv":
         lc = _last_clip()
         if not lc: return "no clips yet"

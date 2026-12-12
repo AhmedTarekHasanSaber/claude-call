@@ -40,8 +40,13 @@ TOOLS = [
     {"name": "house",
      "description": "Check that house actions really worked, and run one to test it (the owner asked Claude to verify every action "
                     "and fix what fails). action: log = the NAS's latest camera/TV/clip/desk lines; state = devices state; "
-                    "clips_tv = play the last event clip on the TV now and wait (up to ~2.5 min) for whether it really played.",
-     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv"]}},
+                    "clips_tv = play the last event clip on the TV now and wait (up to ~2.5 min) for whether it really played; "
+                    "usage = internet use per device (today / yesterday / month from the 15th, by plain names, the month's plan); "
+                    "net = devices on the home network now; line = the internet line's cuts and ping; events = the house logbook (2 days); "
+                    "pause = cut a device's internet (mac, minutes; 0 = until resumed); resume = give it back (mac).",
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "usage", "net", "line", "events", "pause", "resume"]},
+                                                      "mac": {"type": "string", "description": "pause / resume: the device's MAC (from net or usage)"},
+                                                      "minutes": {"type": "number", "description": "pause: how long; 0 = until resumed"}},
                      "required": ["action"]}},
     {"name": "get_answer",
      "description": "Get the owner's answer to an earlier call_phone decision by its call id (waits up to ~100 s).",
@@ -96,7 +101,9 @@ HOOKS = {}   # filled by agent.py: house(action) -> text
 def house(args):
     f = HOOKS.get("house")
     if not f: return _text("not ready", True)
-    return _text(f(str(args.get("action") or "log")))
+    a = str(args.get("action") or "log")
+    if a in ("pause", "resume"): return _text(f(a, str(args.get("mac") or ""), args.get("minutes") or 0))
+    return _text(f(a))
 
 def rpc(req):
     m, rid = req.get("method"), req.get("id")
