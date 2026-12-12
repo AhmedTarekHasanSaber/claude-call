@@ -5,8 +5,11 @@ const { chromium } = require('playwright');
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { const t = m.text(); if (m.type() === 'error') errs.push(t); else if (/^(SENT|TOOLRESP)/.test(t)) console.log(t); });
   await p.addInitScript(() => {
     const now = Date.now() / 1000;
-    localStorage.setItem("mockKey", "x"); localStorage.setItem("netDevs", JSON.stringify([{ mac: "aa:01", name: "Kid-Phone", host: "", on: true }, { mac: "aa:02", name: "DESKTOP-PC1", host: "", on: true, paused: 0 }, { mac: "aa:03", name: "", host: "Galaxy-Tab", on: false, sched: ["00:00", "07:00"] }]));
-    const calls = [[{ name: "device_internet", args: { device: "التابلت", action: "pause", minutes: 60 } }],
+    localStorage.setItem("mockKey", "x"); localStorage.setItem("netDevs", JSON.stringify([{ mac: "aa:09", name: "Kid", host: "", on: true }, { mac: "aa:01", name: "Kid-Phone", host: "", on: true }, { mac: "aa:02", name: "DESKTOP-PC1", host: "", on: true, paused: 0 }, { mac: "aa:03", name: "", host: "Galaxy-Tab", on: false, sched: ["00:00", "07:00"] }]));
+    const calls = [[{ name: "device_internet", args: { device: "Kid laptop", action: "pause", minutes: 60 } }],
+      [{ name: "device_internet", args: { device: "Kid-Phone", action: "pause", until: "soon" } }],
+      [{ name: "device_internet", args: { device: "Kid-Phone", action: "pause", until: "7 AM" } }],
+      [{ name: "device_internet", args: { device: "kid-phone", action: "status" } }],[{ name: "device_internet", args: { device: "التابلت", action: "pause", minutes: 60 } }],
       [{ name: "device_internet", args: { device: "Kid-Phone", action: "pause", until: "07:00" } }],
       [{ name: "device_internet", args: { device: "galaxy tab", action: "status" } }],
       [{ name: "device_internet", args: { device: "desktop", action: "resume" } }]];

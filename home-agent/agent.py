@@ -2415,6 +2415,11 @@ def _bill_start(t=None):
     if lt.tm_mday < 15: y, m = (y - 1, 12) if m == 1 else (y, m - 1)
     return f"{y:04d}-{m:02d}-15"
 
+def _month_total_gb(u):
+    """The whole house this month (the same number the plan calls use), not just the devices the page lists."""
+    try: return usage_table(_cycle()[0], time.strftime("%Y-%m-%d"), u)["total_gb"] if u.get("days") else None
+    except Exception: return None
+
 def _usage_view():
     """For «استهلاك النت» in the app: per device today / yesterday / this month (from the 15th): the total (Traffic
     Analyzer, what the router itself counted) and what it went on, by plain names (ours)."""
@@ -2460,7 +2465,7 @@ def _usage_view():
     for e in out:
         e["d14"] = [round(sum((ud.get(dd) or {}).get(e["mac"], [0, 0])) / 1e6) for dd in days14]
     return {"from": m0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
-            "quota_gb": _quota().get("gb") or 0}
+            "quota_gb": _quota().get("gb") or 0, "month_total_gb": _month_total_gb(u)}
 
 def watch_hogs():
     """The owner (Dec 11): «لو جهاز سحب انترنت بسرعه و كان بيستهلك اعلي من الطبيعي كلمني فورا», checked every
