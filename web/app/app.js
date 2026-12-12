@@ -3256,8 +3256,9 @@
                 mark("submit refused: he said nothing yet");
                 // a refusal before it said anything left it silent (18:58: turnComplete with no audio, twice, then the
                 // phone's robotic voice): ask it to speak now, as a new turn after the tool reply
-                if (!aiSinceUser.trim() && live) { const l = live; setTimeout(() => { if (l === live && !aiSinceUser.trim() && Date.now() - lastNudge > 3000) { lastNudge = Date.now(); mark("nudge: say it now"); l.say("(ابدأ دلوقتي: قول له الرسالة اللي معاك بصوتك من أولها، بالمصري، وبعدين اسكت واستنى رده.)"); } }, 500); }
-                return "هو لسه ماردش بكلمة. ماتسجلش رد مكانه: قول الكلام اللي معاك الأول بصوتك، واستنى هو يرد، وسجّل اللي هو قاله.";
+                const onlyBye = () => !aiSinceUser.trim() || (BYE.test(aiSinceUser) && aiSinceUser.trim().length < 40);   // Dec 12 07:00/08:15: it opened with «مع السلامة» and never said the report
+                if (onlyBye() && live) { const l = live; setTimeout(() => { if (l === live && onlyBye() && Date.now() - lastNudge > 3000) { lastNudge = Date.now(); mark("nudge: say it now"); l.say("(ابدأ دلوقتي: قول له الرسالة اللي معاك بصوتك من أولها، بالمصري، وبعدين اسكت واستنى رده.)"); } }, 500); }
+                return "هو لسه ماردش بكلمة (ولو قلت «مع السلامة» غلط، ماتودعش دلوقتي). ماتسجلش رد مكانه: قول الكلام اللي معاك الأول بصوتك، واستنى هو يرد، وسجّل اللي هو قاله.";
               }
               submit(a2.answer || "", a2.decision || "", "voice");
               if (BYE.test(aiSinceUser) && live) {   // it already said goodbye: don't let it say it again

@@ -2198,7 +2198,7 @@ def call_issues(d):
     if d.get("gemini") and a and not a.get("chunks") and d.get("seconds", 0) >= 3: out.append("Gemini on but no audio played")
     if any(str(t).startswith("phone voice") for t in tl): out.append("fell back to the phone voice")
     if any(str(t).startswith("end_call refused") for t in tl): out.append("tried to hang up before speaking")
-    if d.get("kind") == "report" and d.get("seconds", 99) < 5 and not (a and a.get("chunks")): out.append("report call ended in under 5 s with nothing heard")
+    if d.get("kind") == "report" and d.get("seconds", 99) < 5 and not (a and a.get("chunks")) and not any(str(t).startswith(("submit tap", "submit quick")) for t in tl): out.append("report call ended in under 5 s with nothing heard")
     if d.get("gemErr"): out.append("gemini error: " + json.dumps(d["gemErr"], ensure_ascii=False)[:200])
     if d.get("drops"): out.append(f"dropped {len(d['drops'])}x")
     if a.get("gaps", 0) >= 5: out.append(f"audio gaps {a['gaps']}")
