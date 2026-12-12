@@ -2549,12 +2549,21 @@
               const d = hit[0];
               if (a.action === "status") return d.name + ": " + (d.paused != null ? "النت مقطوع عنه" + (d.paused ? " لحد " + new Date(d.paused * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : " لحد ما يرجّعه") : "النت شغال عنده") + (d.sched ? "، وبيتقطع كل يوم من " + d.sched[0] + " لـ " + d.sched[1] : "") + ".";
               let min = Math.max(0, Math.round(Number(a.minutes) || 0));
-              if (a.until) {   // «07:00», «7:00:00», «7 AM», «٧:٠٠»: anything else is asked again, never a pause without an end
-                const u = String(a.until).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).trim().toLowerCase(), mt = u.match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm|ص|م)?$/);
-                if (!mt) return "مافهمتش لحد الساعة كام. ابعت until بصيغة HH:MM زي 07:00.";
-                let hh = +mt[1]; const mm = +(mt[2] || 0); if (/pm|م/.test(mt[3] || "") && hh < 12) hh += 12; if (/am|ص/.test(mt[3] || "") && hh === 12) hh = 0;
-                if (hh > 23 || mm > 59) return "الساعة دي مش مظبوطة. ابعت until بصيغة HH:MM.";
-                const t = new Date(); t.setHours(hh, mm, 0, 0); if (t <= new Date()) t.setDate(t.getDate() + 1); min = Math.max(1, Math.ceil((t - new Date()) / 60000)); }
+              // «07:00», «7:00:00», «7 AM», «٧:٠٠» -> [h, m]; anything else is asked again (never a pause without an end)
+              const hm = (x) => { const u = String(x || "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).trim().toLowerCase(), mt = u.match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm|ص|م)?$/);
+                if (!mt) return null; let hh = +mt[1]; const mm = +(mt[2] || 0); if (/pm|م/.test(mt[3] || "") && hh < 12) hh += 12; if (/am|ص/.test(mt[3] || "") && hh === 12) hh = 0;
+                return hh > 23 || mm > 59 ? null : [hh, mm]; };
+              const hhmm = (v) => String(v[0]).padStart(2, "0") + ":" + String(v[1]).padStart(2, "0");
+              if (a.action === "schedule" || a.action === "unschedule") {   // every night, run by the router
+                const f = hm(a.from), t = hm(a.until);
+                if (a.action === "schedule" && (!f || !t)) return "محتاج from وuntil بصيغة HH:MM (من امتى لامتى كل يوم)، زي from 23:00 until 07:00.";
+                sentCmds.push("جدول النت لـ" + d.name);
+                return nasDevices({ op: "act", what: "sched", mac: d.mac, start: a.action === "schedule" ? hhmm(f) : "", end: a.action === "schedule" ? hhmm(t) : "", name: d.name })
+                  .then((b) => (b.result || "✓") + "\n(قوله النتيجة في جملة قصيرة بالمصري.)").catch((e) => "الـ NAS مارَدّش (" + e.message + "). قوله كده.");
+              }
+              if (a.until) {
+                const v = hm(a.until); if (!v) return "مافهمتش لحد الساعة كام. ابعت until بصيغة HH:MM زي 07:00.";
+                const [hh, mm] = v, t = new Date(); t.setHours(hh, mm, 0, 0); if (t <= new Date()) t.setDate(t.getDate() + 1); min = Math.max(1, Math.ceil((t - new Date()) / 60000)); }
               const cmd = a.action === "resume" ? { op: "act", what: "resume", mac: d.mac, name: d.name } : { op: "act", what: "pause", mac: d.mac, minutes: min, name: d.name };
               sentCmds.push((a.action === "resume" ? "رجّع النت لـ" : "اقطع النت عن ") + d.name);
               return nasDevices(cmd).then((b) => {
@@ -2778,9 +2787,10 @@
     { name: "device_internet", description: "اقطع النت عن جهاز في البيت أو رجّعهوله، أو اعرف هو مقطوع ولا لأ (الراوتر بيعملها على طول). لطلبات زي «اقطع النت عن التابلت ساعة» «رجّع النت للتلفزيون» استخدم دي بدل send_command. لو مش عارف اسم الجهاز بالظبط ابعت اللي قاله وهترجعلك قايمة الأسماء.",
       parameters: { type: "OBJECT", properties: {
         device: { type: "STRING", description: "اسم الجهاز زي ما هو في القايمة (غالبا إنجليزي زي Galaxy-Tab أو DESKTOP-…)، أو زي ما قاله لو لسه معاكش القايمة" },
-        action: { type: "STRING", enum: ["pause", "resume", "status"], description: "pause = اقطع النت، resume = رجّعه، status = هو مقطوع ولا لأ" },
+        action: { type: "STRING", enum: ["pause", "resume", "status", "schedule", "unschedule"], description: "pause = اقطع النت دلوقتي، resume = رجّعه، status = هو مقطوع ولا لأ، schedule = اقطعه كل يوم من from لـ until (الراوتر بيعملها لوحده)، unschedule = شيل الجدول ده" },
+        from: { type: "STRING", description: "مع schedule: من الساعة كام كل يوم HH:MM ٢٤ ساعة، زي 23:00" },
         minutes: { type: "NUMBER", description: "مع pause: كام دقيقة (ساعة = 60). صفر أو من غيرها = لحد ما يرجّعه هو" },
-        until: { type: "STRING", description: "مع pause بدل minutes: لحد الساعة كام بصيغة HH:MM ٢٤ ساعة، زي «لحد الصبح» = 07:00" } }, required: ["device", "action"] } },
+        until: { type: "STRING", description: "مع pause بدل minutes، أو مع schedule: لحد الساعة كام بصيغة HH:MM ٢٤ ساعة، زي «لحد الصبح» = 07:00" } }, required: ["device", "action"] } },
     { name: "reply_house", description: "رده على سؤال البيت (الـ NAS) اللي قلتهوله في المكالمة دي. استخدمها بدل send_command لما يكون بيرد على سؤال البيت.",
       parameters: { type: "OBJECT", properties: { answer: { type: "STRING", description: "رده بكلامه هو بالظبط، بالمصري" } }, required: ["answer"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }

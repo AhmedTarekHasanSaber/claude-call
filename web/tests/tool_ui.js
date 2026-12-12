@@ -6,7 +6,8 @@ const { chromium } = require('playwright');
   await p.addInitScript(() => {
     const now = Date.now() / 1000;
     localStorage.setItem("mockKey", "x"); localStorage.setItem("netDevs", JSON.stringify([{ mac: "aa:09", name: "Kid", host: "", on: true }, { mac: "aa:01", name: "Kid-Phone", host: "", on: true }, { mac: "aa:02", name: "DESKTOP-PC1", host: "", on: true, paused: 0 }, { mac: "aa:03", name: "", host: "Galaxy-Tab", on: false, sched: ["00:00", "07:00"] }]));
-    const calls = [[{ name: "device_internet", args: { device: "Kid laptop", action: "pause", minutes: 60 } }],
+    const calls = [[{ name: "device_internet", args: { device: "Galaxy-Tab", action: "schedule", from: "11 PM", until: "7:00" } }],
+      [{ name: "device_internet", args: { device: "Galaxy-Tab", action: "schedule", from: "x" } }],[{ name: "device_internet", args: { device: "Kid laptop", action: "pause", minutes: 60 } }],
       [{ name: "device_internet", args: { device: "Kid-Phone", action: "pause", until: "soon" } }],
       [{ name: "device_internet", args: { device: "Kid-Phone", action: "pause", until: "7 AM" } }],
       [{ name: "device_internet", args: { device: "kid-phone", action: "status" } }],[{ name: "device_internet", args: { device: "التابلت", action: "pause", minutes: 60 } }],
@@ -31,6 +32,6 @@ const { chromium } = require('playwright');
   });
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(1500);
 
-  await p.evaluate(() => { location.hash = "call-dial"; }); await p.waitForTimeout(9000);
+  await p.evaluate(() => { location.hash = "call-dial"; }); await p.waitForTimeout(14000);
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();
