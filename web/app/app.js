@@ -2145,15 +2145,16 @@
       // unblocks; open = it goes through, a tap closes it again; it breathes while the router is doing it
       const lockBtn = (b) => { const open = b.state === "off" || b.state === "failed", busy = b.state === "doing" || b.state === "undoing";
         return `<button class="lk ${open ? "open" : ""} ${busy ? "busy" : ""}" data-lk="${esc(b.id)}" aria-label="${open ? "اقفله" : "افتحه"}">
-          <svg viewBox="0 0 24 24"><path class="sh" d="M8 11V7.5a4 4 0 0 1 8 0V11"/><rect class="bd" x="4.5" y="10.5" width="15" height="11" rx="3"/><circle class="kh" cx="12" cy="16" r="1.6"/></svg>
-          <small>${busy ? (b.state === "doing" ? "بيتقفل…" : "بيتفتح…") : open ? "مفتوح" : "مقفول"}</small></button>`; };
+          <svg viewBox="0 0 24 24"><path class="sh" d="M8 11V7.5a4 4 0 0 1 8 0V11"/><rect class="bd" x="4.5" y="10.5" width="15" height="11" rx="3"/><circle class="kh" cx="12" cy="16" r="1.6"/></svg></button>`; };
       const undoBtn = (b) => b.state === "doing" || b.state === "undoing" ? "" : `<button class="opt small" data-un="${esc(b.id)}">${b.state === "failed" ? "شيله" : "رجّعه"}</button>`;
       // one group per item (he asked, Dec 12: no repeats; next to each, clearly, how much it took, to remember why it was stopped)
       const groups = []; (list || []).forEach((b) => { if (!b.label) return; let g = groups.find((x) => x.label === b.label); if (!g) groups.push(g = { label: b.label, kind: b.kind, items: [], mb: 0 }); g.items.push(b); g.mb = Math.max(g.mb, b.used_mb || 0); });
       const lvl = (mb) => mb >= 1000 ? "bad" : mb >= 200 ? "warn" : mb > 0 ? "info" : "none";
-      const grp = (g) => `<div class="blkgrp"><div class="row blk blkhead"><span class="bdot" style="background:${KIND[g.kind][1]}">${KIND[g.kind][0]}</span>
-          <div class="ri"><b>${esc(g.label)}</b></div><span class="bused ${lvl(g.mb)}"><b>${g.mb ? mbTxt(g.mb) : "—"}</b><small>${g.mb ? "سحبهم في الشهر قبل المنع" : "مالوش استهلاك متسجّل"}</small></span></div>
-        ${g.items.map((b) => `<div class="row blk blksub"><div class="ri"><b>على ${esc(b.where || "")}</b><small class="wrap">${b.state && ST[b.state] ? `<span class="${b.state === "failed" ? "warn" : ""}">${ST[b.state]}</span> · ` : ""}${b.at ? "من " + when(b.at) : "من زمان"}${b.state === "failed" && b.note ? " · " + esc(b.note) : ""}${b.used_mb && g.items.length > 1 ? " · " + mbTxt(b.used_mb) : ""}</small></div>${lockBtn(b)}</div>`).join("")}</div>`;
+      // one line per item (he asked, Dec 12): the lock at the start of the line is the switch, the badge says what it took
+      const lockTxt = (b) => b.state === "doing" ? "بيتقفل…" : b.state === "undoing" ? "بيتفتح…" : b.state === "off" ? "مفتوح" : b.state === "failed" ? `<span class="warn">المنع ماتمّش</span>` : "مقفول";
+      const grp = (g) => g.items.map((b, i) => `<div class="row blk blkline">${lockBtn(b)}
+          <div class="ri"><b>${esc(g.label)}</b><small class="wrap"><span class="lkst">${lockTxt(b)}</span> · على ${esc(b.where || "")}${b.at ? " · من " + when(b.at) : ""}</small></div>
+          ${i ? "" : `<span class="bused ${lvl(g.mb)}"><b>${g.mb ? mbTxt(g.mb) : "—"}</b><small>${g.mb ? "قبل المنع بشهر" : "مالوش استهلاك"}</small></span>`}</div>`).join("");
       const rows = groups.map(grp).join("") + (list || []).filter((b) => !b.label).map(one).join("");
       m.innerHTML = `<div class="sheet-bg show" id="bkbg"></div><div class="sheet show alwsheet blkview"><div><h3>الحاجات الممنوعة</h3>
         <small class="rhint">${list ? "دوس على القفل: يتفتح والبند يرجع يشتغل، دوس تاني يتقفل." : "بجيب القايمة من الـ NAS…"}${err ? " · " + esc(err) : ""}</small>
@@ -2164,7 +2165,7 @@
         const it = list.find((x) => x.id === btn.dataset.lk); if (!it || it.state === "doing" || it.state === "undoing") return;
         const open = it.state === "off" || it.state === "failed"; native.vibrate(open ? [10, 40, 18] : 18);
         btn.classList.toggle("open", !open); btn.classList.add("busy");   // the shackle moves at once, the router follows
-        btn.querySelector("small").textContent = open ? "بيتقفل…" : "بيتفتح…";
+        const st = btn.closest(".row").querySelector(".lkst"); if (st) st.textContent = open ? "بيتقفل…" : "بيتفتح…";
         const cmd = open ? { op: "act", what: "block", mac: it.mac === "all" ? "" : it.mac, name: it.where, label: it.label, scope: it.mac === "all" ? "all" : "device" }
           : { op: "act", what: "unblock", id: it.id };
         setTimeout(() => { it.state = open ? "doing" : "undoing"; draw(); }, 650);

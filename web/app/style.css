@@ -558,19 +558,18 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .blkview .bused.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
 .blkview .bused.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 16%,transparent)}
 .blkview .bused.none{color:var(--off);background:rgba(255,255,255,.05)}
-/* «الحاجات الممنوعة»: the lock is the switch (Dec 12): closed red-amber, open green; the shackle lifts and swings open */
-.blkview .lk{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:inherit;font-family:inherit;padding:4px 6px;-webkit-tap-highlight-color:transparent}
-.blkview .lk svg{width:46px;height:46px;border-radius:50%;padding:9px;box-sizing:border-box;overflow:visible;
+/* «الحاجات الممنوعة»: the lock at the start of each line is the switch (Dec 12): closed orange, open green; the shackle swings open */
+.blkview .lk{flex:none;background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent}
+.blkview .lk svg{display:block;width:36px;height:36px;border-radius:50%;padding:7px;box-sizing:border-box;overflow:visible;
   background:radial-gradient(120% 120% at 50% 0%,#ffc48a 0%,#ff8a3d 45%,#c2410c 100%);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 6px 14px -6px #c2410c;transition:background .5s,box-shadow .5s,transform .2s}
-.blkview .lk:active svg{transform:scale(.9)}
-.blkview .lk .sh{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;transform-box:view-box;transform-origin:8px 11px;
-  transition:transform .55s cubic-bezier(.34,1.56,.64,1)}
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 4px 10px -5px #c2410c;transition:background .5s,box-shadow .5s,transform .2s}
+.blkview .lk:active svg{transform:scale(.88)}
+.blkview .lk .sh{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;transform-box:view-box;transform-origin:8px 11px;transition:transform .55s cubic-bezier(.34,1.56,.64,1)}
 .blkview .lk .bd{fill:#fff}.blkview .lk .kh{fill:#c2410c;transition:fill .5s}
-.blkview .lk small{font-size:10.5px;opacity:.85}
-.blkview .lk.open svg{background:radial-gradient(120% 120% at 50% 0%,#a7f3c0 0%,#34d27b 45%,#15803d 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 6px 14px -6px #15803d}
+.blkview .lk.open svg{background:radial-gradient(120% 120% at 50% 0%,#a7f3c0 0%,#34d27b 45%,#15803d 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 4px 10px -5px #15803d}
 .blkview .lk.open .sh{transform:translateY(-3px) rotate(-38deg)}
 .blkview .lk.open .kh{fill:#15803d}
 .blkview .lk.busy svg{animation:lkpulse 1s ease-in-out infinite}
-@keyframes lkpulse{50%{filter:brightness(1.25);transform:scale(.94)}}
+@keyframes lkpulse{50%{filter:brightness(1.25);transform:scale(.92)}}
+.blkview .bused{min-width:72px;padding:4px 8px}.blkview .bused b{font-size:15px}
 @media (prefers-reduced-motion:reduce){.blkview .lk .sh,.blkview .lk svg{transition:none;animation:none}}
