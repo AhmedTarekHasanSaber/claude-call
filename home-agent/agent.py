@@ -645,6 +645,7 @@ def lan_get(path):
             return 403, {"error": "not signed"}, None
         try: since = float(qs.get("since") or 0)
         except ValueError: since = 0
+        ntfy.lan_read(parts[1])   # the phone is on the Wi-Fi: what it reads here stays off the internet (ntfy.LOCAL_FIRST)
         return 200, {"t": time.time(), "items": ntfy.kept(parts[1], since)}, None
     if parts and parts[0] in ("app", "manifest.json"):
         rel = "/".join(parts)
@@ -2275,9 +2276,12 @@ _ipn = {}
 def _sync_router_scripts():
     """Puts home-agent/router/*.sh on the router when its copy differs (so a fix reaches it with the next update)."""
     try:
-        have = subprocess.run(["ssh", "router", "cd /jffs/scripts && md5sum cc-*.sh 2>/dev/null; echo ch=$(cat /jffs/cc_channel 2>/dev/null)"], capture_output=True, text=True, timeout=30).stdout
+        have = subprocess.run(["ssh", "router", "cd /jffs/scripts && md5sum cc-*.sh 2>/dev/null; echo ch=$(cat /jffs/cc_channel 2>/dev/null); echo nas=$(cat /jffs/cc_nas 2>/dev/null)"], capture_output=True, text=True, timeout=30).stdout
         if "ch=" + ntfy.CHANNEL not in have and ntfy.CHANNEL:   # the router's watchdog (cc-watch.sh) needs the channel; it stays off Git
             subprocess.run(["ssh", "router", "cat > /jffs/cc_channel"], input=ntfy.CHANNEL, text=True, capture_output=True, timeout=30)
+        nas = _clips_url()   # cc-watch asks the NAS itself on the Wi-Fi first (/cc/ping), the internet only when it doesn't answer
+        if nas and "nas=" + nas not in have:
+            subprocess.run(["ssh", "router", "cat > /jffs/cc_nas"], input=nas, text=True, capture_output=True, timeout=30)
         for fn, text in sorted(router_scripts.SCRIPTS.items()):
             body = text.encode()
             if hashlib.md5(body).hexdigest() + "  " + fn in have: continue
@@ -3816,7 +3820,8 @@ def heartbeat_loop():
             # the phone on the Wi-Fi reads every one (/cc/out/hb); ntfy gets one each 15 min or when the problems change,
             # so the heartbeat takes ≤ 96 of ntfy's 250 a day (Dec 12 it took 288 and the NAS went quiet at 14:11)
             key = json.dumps(hb["problems"])
-            if time.time() - hb_sent[0] >= 870 or key != hb_sent[1]:
+            if ntfy.phone_home(): ntfy.keep("hb", hb)   # he is home: the phone reads it on the Wi-Fi
+            elif time.time() - hb_sent[0] >= 870 or key != hb_sent[1]:
                 if ntfy.publish("hb", hb): hb_sent[:] = [time.time(), key]
             else: ntfy.keep("hb", hb)
         except Exception as e: print("heartbeat:", e, flush=True)

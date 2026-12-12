@@ -60,4 +60,17 @@ public class Lan {
             return new JSONObject(r[1]).optJSONArray("items");
         } catch (Exception e) { return null; }
     }
+
+    /** An answer to one of the house's calls, signed like on ntfy, to the NAS on the Wi-Fi (/cc/in/a). False = not home. */
+    static boolean answer(Context c, String id, String answer, String decision, String via) {
+        String base = Prefs.lanBase(c), secret = Prefs.homeSecret(c);
+        if (base.isEmpty() || secret.isEmpty() || !ListenService.lanUp) return false;
+        try {
+            long ts = System.currentTimeMillis();
+            JSONObject j = new JSONObject().put("id", id).put("answer", answer).put("via", via).put("ts", ts)
+                    .put("sig", sign(secret, id, ts, answer));
+            if (decision != null && !decision.isEmpty()) j.put("decision", decision);
+            return "200".equals(fetch(base + "/cc/in/a", j.toString(), 4000)[0]);
+        } catch (Exception e) { return false; }
+    }
 }

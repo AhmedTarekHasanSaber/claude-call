@@ -278,7 +278,9 @@ public class ListenService extends Service {
                         Prefs.setSince(this, ev.optString("id"));
                         long ageSec = System.currentTimeMillis() / 1000 - ev.optLong("time", 0);
                         if (ageSec > 600) continue; // too old, the asker has given up
-                        onQuestion(Question.fromNtfy(ev));
+                        Question q0 = Question.fromNtfy(ev);
+                        if (!q0.cancel && !firstTime(q0.id)) continue;   // already rung from the Wi-Fi
+                        onQuestion(q0);
                     }
                 }
             } catch (Exception e) {
@@ -293,24 +295,40 @@ public class ListenService extends Service {
     // The house without internet: while ntfy can't be reached, the NAS's calls are read from its own server on the
     // home Wi-Fi every 5 s (it keeps what it sent, /cc/out/q), so the house still rings.
     private final java.util.Set<String> lanSeen = new java.util.HashSet<>();
+    /** Inside the house nothing goes out (he asked, Dec 12): every 5 s the NAS is asked on the Wi-Fi for its calls
+     *  (/cc/out/q). While it answers, the NAS keeps the calls (and the answers to his taps, and its heartbeat) off ntfy
+     *  (ntfy.LOCAL_FIRST on the NAS) and sends them out only when the phone didn't take them (away, app killed). */
     private void lanLoop() {
         double since = System.currentTimeMillis() / 1000.0 - 600;
         while (running) {
             try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
-            if (status.contains("✅")) { since = System.currentTimeMillis() / 1000.0 - 60; continue; }   // ntfy works: it rings from there
             org.json.JSONArray items = Lan.out(this, "q", since - 60);
-            if (items == null) continue;
-            if (!status.contains("✅")) status = "مفيش نت · بسمع البيت على الواي فاي ✅";
+            if (items == null) { lanUp = false; continue; }
+            lanUp = true;
+            status = "على واي فاي البيت · بكلّم الـ NAS جوّه ✅";
+            since = Math.max(since, System.currentTimeMillis() / 1000.0 - 600);
             for (int i = 0; i < items.length(); i++) {
                 JSONObject it = items.optJSONObject(i); if (it == null) continue;
                 JSONObject m = it.optJSONObject("m"); if (m == null) continue;
                 String id = m.optString("id");
-                if (id.isEmpty() || !lanSeen.add(id)) continue;
                 since = Math.max(since, it.optDouble("t", since));
-                try { onQuestion(Question.fromNtfy(new JSONObject().put("id", id).put("message", m.toString()))); } catch (Exception ignored) { }
+                if (id.isEmpty()) continue;
+                try {
+                    Question q = Question.fromNtfy(new JSONObject().put("id", id).put("message", m.toString()));
+                    if (!q.cancel && !firstTime(q.id)) continue;
+                    if (q.cancel && !firstTime("x-" + q.id)) continue;   // the NAS keeps it: don't act on it every 5 s
+                    onQuestion(q);
+                } catch (Exception ignored) { }
             }
         }
     }
+
+    /** One call can come both ways (on the Wi-Fi and, if the phone was slow, from ntfy): ring it once. */
+    private synchronized boolean firstTime(String id) {
+        if (lanSeen.size() > 500) lanSeen.clear();
+        return lanSeen.add(id);
+    }
+    static volatile boolean lanUp;
 
     private void onQuestion(Question q) {
         if (q.cancel) { decidedElsewhere(q.id); return; }

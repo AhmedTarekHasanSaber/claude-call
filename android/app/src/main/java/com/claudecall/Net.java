@@ -12,6 +12,7 @@ public class Net {
     public static void sendAnswer(Context c, String id, String answer, String decision, String via) {
         final String server = Prefs.server(c), ch = Prefs.channel(c);
         new Thread(() -> {
+            if (Lan.answer(c, id, answer, decision, via)) return;   // on the home Wi-Fi: straight to the NAS, nothing goes out
             for (int attempt = 0; attempt < 5; attempt++) {
                 try {
                     JSONObject j = new JSONObject();

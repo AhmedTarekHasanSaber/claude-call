@@ -55,8 +55,34 @@ def allowed(suffix: str):
     if BLOCKED[0] > time.time(): return False
     return used() < SPARE.get(suffix, 200)
 
+# Inside the house nothing goes out (he asked, Dec 12: «طول م ال app علي نفس ال network مفيش داعي للاتصالات الخارجيه»):
+# the phone's app (APK 34) reads the NAS on the Wi-Fi every 5 s; while it does (LAN_READ, set by the signed reads of
+# /cc/out/<topic>), calls (q) and answers to his taps (st) stay on the Wi-Fi and go to ntfy only when the phone didn't
+# take them within LOCAL_WAIT s (it left the house, the app was killed); the heartbeat doesn't go out at all.
+LAN_READ = {}
+LOCAL_FIRST = ("q", "st", "hb")
+HOME_FOR = 30
+LOCAL_WAIT = 12
+
+def lan_read(topic: str):
+    LAN_READ[topic] = time.time()
+
+def phone_home():
+    return time.time() - LAN_READ.get("q", 0) < HOME_FOR
+
 def publish(suffix: str, payload: dict, title: str = ""):
     keep(suffix, payload)
+    if suffix in LOCAL_FIRST and phone_home():
+        if suffix == "hb": return True
+        t = time.time()
+        def later():
+            time.sleep(LOCAL_WAIT)
+            if LAN_READ.get(suffix, 0) <= t: _post(suffix, payload, title)   # the phone didn't take it: out it goes
+        threading.Thread(target=later, daemon=True).start()
+        return True
+    return _post(suffix, payload, title)
+
+def _post(suffix: str, payload: dict, title: str = ""):
     if not allowed(suffix):
         print("publish held back (ntfy daily limit):", suffix, budget(), flush=True)
         return False

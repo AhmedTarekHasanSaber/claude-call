@@ -37,5 +37,36 @@ class Budget(unittest.TestCase):
         self.assertEqual(ntfy.used(), 1)
 
 
+
+class InsideTheHouse(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp(); ntfy.BUDGET_FILE = os.path.join(self.d, "b.json")
+        ntfy._sent.clear(); ntfy.BLOCKED[0] = 0; ntfy.LAN_READ.clear(); ntfy.LOCAL_WAIT = 0.3
+
+    def test_phone_home_nothing_goes_out(self):
+        ntfy.lan_read("q")
+        with mock.patch("urllib.request.urlopen") as u:
+            self.assertTrue(ntfy.publish("q", {"id": "c1"}))
+            self.assertTrue(ntfy.publish("hb", {"t": 1}))
+            time.sleep(0.1); ntfy.lan_read("q")   # the phone took the call on the Wi-Fi
+            time.sleep(0.5)
+        self.assertEqual(u.call_count, 0)
+        self.assertEqual(ntfy.kept("q", 0)[-1]["m"], {"id": "c1"})
+
+    def test_not_taken_goes_to_ntfy(self):
+        ntfy.lan_read("q")
+        with mock.patch("urllib.request.urlopen") as u:
+            u.return_value.read.return_value = b""
+            ntfy.publish("st", {"id": "s1"})   # the phone never read -st on the Wi-Fi
+            time.sleep(0.6)
+        self.assertEqual(u.call_count, 1)
+
+    def test_away_goes_straight_out(self):
+        with mock.patch("urllib.request.urlopen") as u:
+            u.return_value.read.return_value = b""
+            ntfy.publish("q", {"id": "c2"})
+        self.assertEqual(u.call_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
