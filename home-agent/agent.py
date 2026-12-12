@@ -2126,7 +2126,8 @@ def _wu_block(wuta_txt, ips, mac2ip=None):
                     add[ip] = (mac, lab, b)
     # the block applies only to the PCs that pulled Windows Update (ccwupc): a big download site shared with other
     # things (Akamai) stays open for every other device in the house
-    pcs = {(mac2ip or {}).get(mac) for mac in grew | {m for m, labs in ips.items() if labs.get(WU_LABEL)}} - {None}
+    # by MAC: the router finds their addresses now (an old address given to a phone is not blocked)
+    pcs = {m for m in grew | {m for m, labs in ips.items() if labs.get(WU_LABEL)} if re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", m)}
     if pcs: subprocess.run(["ssh", "router", "sh /jffs/scripts/cc-wu.sh pc " + " ".join(sorted(pcs))], capture_output=True, text=True, timeout=60)
     if not add: return
     out = subprocess.run(["ssh", "router", "sh /jffs/scripts/cc-wu.sh add " + " ".join(add)], capture_output=True, text=True, timeout=60).stdout.strip()
@@ -2161,10 +2162,11 @@ def watch_names():
                    "; echo ==net; cat /jffs/ccnet.log 2>/dev/null; echo ==ping; tail -20 /tmp/ccnet.ping 2>/dev/null; echo ==fail; cat /tmp/ccnet.fail 2>/dev/null"
                    "; echo ==pz; cat /jffs/ccpause.list 2>/dev/null; echo ==sc; cat /jffs/ccsched.list 2>/dev/null")
             cmd = "cat /var/lib/misc/dnsmasq.leases; echo ==arp; " + cmd
+            t_ssh = time.time()
             out = subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=120).stdout
             out, got_pz, pz_txt = out.partition("==pz\n")
             try:
-                if got_pz and "==sc" in pz_txt: _pause_sync(pz_txt)   # only a full answer (an ssh cut short must not clear them)
+                if got_pz and "==sc" in pz_txt: _pause_sync(pz_txt, t_ssh)   # only a full answer (an ssh cut short must not clear them)
             except Exception as e: print("pause sync:", e, flush=True)
             out, _, net_txt = out.partition("==net\n")
             out, _, wuta_txt = out.partition("==wuta")
@@ -2194,6 +2196,7 @@ NETCUTS = "/data/net_cuts.json"   # the internet line's cuts, from the router's 
 def _netcut_update(txt):
     """The router pings the internet every minute and keeps each cut (2 minutes or more) in /jffs/ccnet.log; a new one
     goes to the logbook («النت قطع ٧ دقايق»). The first read takes the old ones in quietly."""
+    if "==ping" not in txt or "==fail" not in txt: return   # the ssh was cut short: keep what we know
     log, _, rest = txt.partition("==ping")
     ping, _, fail = rest.partition("==fail")
     try: d = json.load(open(NETCUTS))
@@ -2206,12 +2209,12 @@ def _netcut_update(txt):
             c = (int(f[0]), int(f[1]))
             if c not in have and c[1] >= c[0]:
                 have.add(c)
-                if not first:
+                if not first and time.time() - c[1] < 2 * 86400:   # only a recent one is news (old lines can come back after trims)
                     m = max(1, round((c[1] - c[0]) / 60))
                     mt = "دقيقة" if m == 1 else "دقيقتين" if m == 2 else f"{m} دقايق" if m <= 10 else f"{m} دقيقة" if m < 60 else f"{m // 60} ساعة و{m % 60} دقيقة"
                     house_event("netdown", f"النت قطع {mt} (من {time.strftime('%H:%M', time.localtime(c[0]))})")
                     diag(f"internet cut {m} min from {time.strftime('%F %H:%M', time.localtime(c[0]))}")
-    d["cuts"] = sorted(have)[-400:]
+    d["cuts"] = sorted(have)[-1000:]   # more than the router keeps (600), so none of its lines looks new again
     pg = [[int(a), int(b)] for a, b in (l.split()[:2] for l in ping.splitlines() if len(l.split()) >= 2) if a.isdigit() and b.isdigit()]
     if pg: d["ping"] = pg[-20:]
     fs = fail.split()
@@ -2244,7 +2247,7 @@ def _netdev_update(leases, arp):
             if f[3] != "*": seen[f[1].lower()]["host"] = f[3]
     on = set()
     for f in (l.split() for l in arp.splitlines()):
-        if len(f) >= 6 and f[0][:1].isdigit() and f[3] != "00:00:00:00:00:00" and f[2] == "0x2" and f[5].startswith("br"):
+        if len(f) >= 6 and f[0][:1].isdigit() and f[3] != "00:00:00:00:00:00" and f[2].startswith("0x") and int(f[2], 16) & 2 and f[5].startswith("br"):
             m = f[3].lower(); on.add(m); seen.setdefault(m, {})["ip"] = f[0]
     for m, info in seen.items():
         e = devs.get(m)
@@ -2298,7 +2301,8 @@ def name_new_things():
                    if b >= 5e6 and l not in RULE_LABELS and l not in learned and tries.get(l, 0) < 2}
             for l in list(ask)[:25]: tries[l] = tries.get(l, 0) + 1
             ask = dict(list(ask.items())[:25])
-            if ask:
+            if ask:   # the tries are kept before asking: a failed answer must not make the same ones go every hour
+                json.dump(learned, open(NAME_LEARNED + ".tmp", "w"), ensure_ascii=False); os.replace(NAME_LEARNED + ".tmp", NAME_LEARNED)
                 prompt = ("Name internet traffic for a home usage page, so the owner (Egyptian) understands what used his internet. "
                           "For each item below (key: [dns name, reverse dns name, network owner, an address]) say what service or app it "
                           "most likely is, as a short clear name: the brand in English, then 1-3 Arabic words in parentheses saying "
@@ -2347,7 +2351,7 @@ def _sched():
     try: return json.load(open(SCHED))
     except (OSError, ValueError): return {}
 
-def _pause_sync(txt):
+def _pause_sync(txt, since=0):
     """The router's own lists are the truth (a pause it started by schedule, or one it ended on time): the NAS's
     copies follow them every 3 minutes."""
     pz, _, sc = txt.partition("==sc")
@@ -2355,12 +2359,15 @@ def _pause_sync(txt):
     for l in pz.splitlines():
         f = l.split()
         if len(f) == 2 and re.fullmatch(r"[0-9a-fA-F:]{17}", f[0]) and f[1].isdigit(): d[f[0].lower()] = int(f[1])
-    if d != _paused_raw(): json.dump(d, open(PAUSED, "w"))
+    def newer(f):   # changed by a pause / schedule from the app while this read was on its way: that one is newer
+        try: return os.path.getmtime(f) >= since
+        except OSError: return False
+    if d != _paused_raw() and not newer(PAUSED): json.dump(d, open(PAUSED, "w"))
     sd = {}
     for l in sc.splitlines():
         f = l.split()
         if len(f) == 3 and re.fullmatch(r"[0-9a-fA-F:]{17}", f[0]): sd[f[0].lower()] = [f[1], f[2]]
-    if sd != _sched(): json.dump(sd, open(SCHED, "w"))
+    if sd != _sched() and not newer(SCHED): json.dump(sd, open(SCHED, "w"))
 
 def _paused_raw():
     try: return json.load(open(PAUSED))
