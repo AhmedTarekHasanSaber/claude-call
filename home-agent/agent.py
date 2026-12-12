@@ -2158,9 +2158,14 @@ def watch_names():
             if n % 20 == 0: _sync_router_scripts()
             cmd = ("cat /proc/net/arp; echo ==flows; sh /jffs/scripts/cc-flows.sh take; echo ==wuta; sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db "
                    "\"select lower(mac), sum(rx + tx) from traffic where app_name = 'Windows Update' and timestamp > strftime('%s', 'now') - 86400 group by 1\""
-                   "; echo ==net; cat /jffs/ccnet.log 2>/dev/null; echo ==ping; tail -20 /tmp/ccnet.ping 2>/dev/null; echo ==fail; cat /tmp/ccnet.fail 2>/dev/null")
+                   "; echo ==net; cat /jffs/ccnet.log 2>/dev/null; echo ==ping; tail -20 /tmp/ccnet.ping 2>/dev/null; echo ==fail; cat /tmp/ccnet.fail 2>/dev/null"
+                   "; echo ==pz; cat /jffs/ccpause.list 2>/dev/null; echo ==sc; cat /jffs/ccsched.list 2>/dev/null")
             cmd = "cat /var/lib/misc/dnsmasq.leases; echo ==arp; " + cmd
             out = subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=120).stdout
+            out, got_pz, pz_txt = out.partition("==pz\n")
+            try:
+                if got_pz and "==sc" in pz_txt: _pause_sync(pz_txt)   # only a full answer (an ssh cut short must not clear them)
+            except Exception as e: print("pause sync:", e, flush=True)
             out, _, net_txt = out.partition("==net\n")
             out, _, wuta_txt = out.partition("==wuta")
             try: _netcut_update(net_txt)
@@ -2261,11 +2266,12 @@ def _net_view():
     d = _netdev_load().get("devs") or {}; names = _usage_names_cached(); now = time.time()
     try: today = (json.load(open(USAGE)).get("days") or {}).get(time.strftime("%Y-%m-%d")) or {}
     except (OSError, ValueError): today = {}
-    paused = _paused(); out = []
+    paused = _paused(); sched = _sched(); out = []
     for m, e in d.items():
         out.append({"mac": m, "name": names.get(m) or e.get("host") or "", "host": e.get("host") or "", "ip": e.get("ip") or "",
                     "on": now - e.get("last", 0) < 420, "first": round(e.get("first", 0)), "last": round(e.get("last", 0)),
-                    "mb": round(sum(today.get(m) or [0, 0]) / 1e6), **({"paused": paused[m]} if m in paused else {})})
+                    "mb": round(sum(today.get(m) or [0, 0]) / 1e6), **({"paused": paused[m]} if m in paused else {}),
+                    **({"sched": sched[m]} if m in sched else {})})
     out.sort(key=lambda x: (not x["on"], -x["mb"], -x["last"]))
     return out[:120]
 
@@ -2335,6 +2341,54 @@ def pause_device(mac, minutes, name=""):
     when = "لحد ما ترجّعه" if not until else "لحد " + time.strftime("%H:%M", time.localtime(until))
     house_event("net", f"النت اتقطع عن {name or mac} {when}")
     return f"✓ النت اتقطع عن {name or 'الجهاز'} {when}"
+
+SCHED = "/data/sched.json"   # {mac: ["HH:MM", "HH:MM"]}: that device's internet is off every day between them (the router does it)
+def _sched():
+    try: return json.load(open(SCHED))
+    except (OSError, ValueError): return {}
+
+def _pause_sync(txt):
+    """The router's own lists are the truth (a pause it started by schedule, or one it ended on time): the NAS's
+    copies follow them every 3 minutes."""
+    pz, _, sc = txt.partition("==sc")
+    d = {}
+    for l in pz.splitlines():
+        f = l.split()
+        if len(f) == 2 and re.fullmatch(r"[0-9a-fA-F:]{17}", f[0]) and f[1].isdigit(): d[f[0].lower()] = int(f[1])
+    if d != _paused_raw(): json.dump(d, open(PAUSED, "w"))
+    sd = {}
+    for l in sc.splitlines():
+        f = l.split()
+        if len(f) == 3 and re.fullmatch(r"[0-9a-fA-F:]{17}", f[0]): sd[f[0].lower()] = [f[1], f[2]]
+    if sd != _sched(): json.dump(sd, open(SCHED, "w"))
+
+def _paused_raw():
+    try: return json.load(open(PAUSED))
+    except (OSError, ValueError): return {}
+
+def schedule_device(mac, start, end, name=""):
+    """«اقطع النت عنه كل يوم بالليل» (Google Wifi / Plume's bedtime): every day from start to end the router pauses
+    it by itself (even with the NAS down); «رجّع النت» inside the time still works for that night."""
+    mac = str(mac).lower()
+    if not re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac): return "الجهاز ده مالوش عنوان واضح"
+    if not start:
+        out = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-pause.sh sched-del {mac}"], capture_output=True, text=True, timeout=30)
+        if "unsched" not in out.stdout: return "الراوتر ماقبلش: " + (out.stdout + out.stderr)[-150:]
+        d = _sched(); d.pop(mac, None); json.dump(d, open(SCHED, "w"))
+        house_event("net", f"اتشال الجدول بتاع {name or mac}")
+        return f"✓ اتشال الجدول، النت مش هيتقطع عن {name or 'الجهاز'} بالليل تاني"
+    if not all(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x or "") for x in (start, end)) or start == end: return "الوقت مش مظبوط"
+    try:
+        arp = subprocess.run(["ssh", "router", "cat /proc/net/arp"], capture_output=True, text=True, timeout=30).stdout
+        me = lan_ip("8.8.8.8")
+        if any(l.split()[0] == me and l.split()[3].lower() == mac for l in arp.splitlines()[1:] if len(l.split()) > 3):
+            return "ده الـ NAS نفسه، لو اتقطع عنه النت البيت كله هيقف"
+    except Exception: pass
+    out = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-pause.sh sched-set {mac} {start} {end}"], capture_output=True, text=True, timeout=30)
+    if "sched" not in out.stdout: return "الراوتر ماقبلش: " + (out.stdout + out.stderr)[-150:]
+    d = _sched(); d[mac] = [start, end]; json.dump(d, open(SCHED, "w"))
+    house_event("net", f"النت هيتقطع عن {name or mac} كل يوم من {start} لـ {end}")
+    return f"✓ النت هيتقطع عن {name or 'الجهاز'} كل يوم من {start} لحد {end}، الراوتر بيعملها لوحده"
 
 def resume_device(mac, name=""):
     mac = str(mac).lower()
@@ -3277,6 +3331,7 @@ def devices(msg):
                 else: threading.Thread(target=fix_problem, args=(k,), daemon=True).start(); res = "بدأت أصلّحها، هكلمك بالنتيجة"
             elif what == "pause": res = pause_device(req.get("mac"), req.get("minutes") or 0, str(req.get("name") or "")[:40])
             elif what == "resume": res = resume_device(req.get("mac"), str(req.get("name") or "")[:40])
+            elif what == "sched": res = schedule_device(req.get("mac"), str(req.get("start") or ""), str(req.get("end") or ""), str(req.get("name") or "")[:40])
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
             elif what == "yas_cmd": res = yas_command(str(req.get("text") or "وقفي")[:100])
             elif what == "yas_vol":

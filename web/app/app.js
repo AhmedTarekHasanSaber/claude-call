@@ -592,7 +592,7 @@
     const row = (x) => {
       const isNew = x.first && now() - x.first < 86400 && list.some((y) => y.first && x.first - y.first > 7200);
       const sub = [x.ip, x.on ? (x.mb ? "النهارده " + mbTxt(x.mb) : "متوصّل") : x.last ? "آخر مرة " + agoTxt(now() - x.last) : "مش متوصّل",
-        x.paused != null ? "⏸ النت مقطوع عنه" : ""].filter(Boolean).join(" · ");
+        x.paused != null ? "⏸ النت مقطوع عنه" : "", x.sched ? "🌙 كل يوم " + x.sched[0] + "–" + x.sched[1] : ""].filter(Boolean).join(" · ");
       return `<button class="row netrow" data-mac="${esc(x.mac)}"><span class="dot ${x.on ? "ok" : ""}"></span><div class="ri"><b>${esc(nm(x))}${isNew ? ` <span class="newtag">جديد</span>` : ""}</b><small>${esc(sub)}</small></div><span class="chev">‹</span></button>`;
     };
     const render = () => {
@@ -613,10 +613,15 @@
         const x = list.find((y) => y.mac === b.dataset.mac); if (!x) return;
         const go = (cmd, wait) => { toast(wait); nasDevices(cmd).then((r) => { toast(r.result || "✓"); load(); }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
         const info = [x.host && x.host !== nm(x) ? "اسمه في الراوتر " + x.host : "", x.ip, x.mac, x.first ? "أول مرة شفته " + agoTxt(now() - x.first) : ""].filter(Boolean).join(" · ");
-        if (x.paused != null) { actionMenu(nm(x), info, true, [["رجّع النت", () => go({ op: "act", what: "resume", mac: x.mac, name: nm(x) }, "برجّع النت…")]]); return; }
+        // every night (Google Wifi / Plume's bedtime): the router pauses it at that time by itself
+        const sch = (a, b) => go({ op: "act", what: "sched", mac: x.mac, start: a, end: b, name: nm(x) }, a ? "بظبط الجدول…" : "بشيل الجدول…");
+        const nightly = ["كل ليلة…", () => actionMenu("اقطع النت عن " + nm(x) + " كل يوم", x.sched ? "دلوقتي: من " + x.sched[0] + " لـ " + x.sched[1] : "الراوتر بيقطعه ويرجّعه لوحده كل يوم", true,
+          [["من ١١ بالليل لـ ٧ الصبح", () => sch("23:00", "07:00")], ["من ١٢ بالليل لـ ٧ الصبح", () => sch("00:00", "07:00")], ["من ١ بالليل لـ ٨ الصبح", () => sch("01:00", "08:00")],
+            ...(x.sched ? [["شيل الجدول", () => sch("", "")]] : [])])];
+        if (x.paused != null) { actionMenu(nm(x), info, true, [["رجّع النت", () => go({ op: "act", what: "resume", mac: x.mac, name: nm(x) }, "برجّع النت…")], nightly]); return; }
         const morning = (() => { const d = new Date(); d.setHours(7, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); return Math.max(1, Math.ceil((d - new Date()) / 60000)); })();
         const p = (min) => go({ op: "act", what: "pause", mac: x.mac, minutes: min, name: nm(x) }, "بقطع النت عن " + nm(x) + "…");
-        actionMenu(nm(x), info, true, [["اقطع النت نص ساعة", () => p(30)], ["اقطع النت ساعة", () => p(60)], ["اقطع النت لحد الصبح (٧)", () => p(morning)], ["اقطع النت لحد ما أرجّعه", () => p(0), 1]]);
+        actionMenu(nm(x), info, true, [["اقطع النت نص ساعة", () => p(30)], ["اقطع النت ساعة", () => p(60)], ["اقطع النت لحد الصبح (٧)", () => p(morning)], ["اقطع النت لحد ما أرجّعه", () => p(0), 1], nightly]);
       });
     };
     const load = () => nasDevices({ op: "net" }).then((b) => { if (b.net) { list = b.net; fresh = true; try { localStorage.setItem("netDevs", JSON.stringify(list)); } catch (e) {} if (m.isConnected) render(); } })
