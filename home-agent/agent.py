@@ -615,7 +615,13 @@ def serve_clips(outside=False):
                 return self._send(404, {"error": "no"}) if outside else super().do_GET()
             try: code, body, ctype = lan_get(self.path)
             except Exception as e: code, body, ctype = 500, {"error": str(e)[:200]}, None
+            if isinstance(body, dict): body["via"] = self._via()
             self._send(code, body, *( [ctype] if ctype else []))
+        def _via(self):   # how the phone reached us: the app's home dot (he asked, Dec 12: green home Wi-Fi, blue online)
+            a = self.client_address[0]
+            try: x, y = (int(v) for v in a.split(".")[:2])
+            except ValueError: return "lan"
+            return "ts" if x == 100 and 64 <= y <= 127 else "lan"
         def do_POST(self):
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
@@ -623,6 +629,7 @@ def serve_clips(outside=False):
                 if n > 64 * 1024: return self._send(413, {"error": "too big"})
                 code, body = lan_post(self.path[len("/cc/in/"):].split("?")[0], json.loads(self.rfile.read(n) or b"{}"))
             except Exception as e: code, body = 400, {"error": str(e)[:200]}
+            if isinstance(body, dict): body["via"] = self._via()
             self._send(code, body)
     Q.extensions_map = dict(Q.extensions_map, **{".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t"})
     if outside: Q.do_HEAD = lambda self: self._send(404, {"error": "no"})

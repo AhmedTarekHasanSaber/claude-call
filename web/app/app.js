@@ -462,7 +462,8 @@
     req(path, body, ms) {
       const url = this.base() + path; ms = ms || 8000;
       if (!this.base()) return Promise.reject(new Error("مش عارف عنوان الـ NAS على شبكة البيت لسه"));
-      const parse = (code, text) => { if (code < 200 || code >= 300) throw new Error(code === 403 ? "مفتاح البيت مش مظبوط" : "HTTP " + code); this.at = Date.now(); return JSON.parse(text || "{}"); };
+      const parse = (code, text) => { if (code < 200 || code >= 300) throw new Error(code === 403 ? "مفتاح البيت مش مظبوط" : "HTTP " + code); this.at = Date.now();
+        const j = JSON.parse(text || "{}"); Conn.saw(j.via === "ts" || /^http:\/\/100\./.test(url) ? "ts" : "lan"); return j; };
       if (!this.served && window.Native && window.Native.lanFetch) return new Promise((res, rej) => {
         const id = "l" + (++this._n), to = setTimeout(() => { delete this._cb[id]; rej(new Error("الـ NAS مارَدّش على شبكة البيت")); }, ms);
         this._cb[id] = (code, text) => { clearTimeout(to); delete this._cb[id]; try { res(parse(code, text)); } catch (e) { rej(e); } };
@@ -487,6 +488,19 @@
       throw new Error("الـ NAS مارَدّش");
     },
   };
+  // the dot on the home page (he asked, Dec 12): how the app talks to the house right now. Green «Home Mode» = the NAS
+  // answered on the home Wi-Fi lately; blue «Online Mode» = it answered over Tailscale, or ntfy brought a fresh
+  // heartbeat; red «Offline Mode» = neither (the house can't be reached).
+  const Conn = {
+    t: { lan: 0, ts: 0, ntfy: 0 },
+    saw(k) { this.t[k] = Date.now(); },
+    mode() { const n = Date.now();
+      if (n - this.t.lan < 3 * 60e3) return "home";
+      if (n - this.t.ts < 3 * 60e3 || (n - this.t.ntfy < 5 * 60e3 && House.age(House.get()) < 35 * 60)) return "online";
+      return "offline"; },
+    label() { return { home: "Home Mode", online: "Online Mode", offline: "Offline Mode" }[this.mode()]; },
+  };
+  window.Conn = Conn;
   window.__lanCb = (id, code, text) => { const f = Lan._cb[id]; if (f) f(code, text); };
   setTimeout(() => Lan.find(), 1500);
   // APK 36: the NAS's Tailscale address before any heartbeat came (away from home with ntfy shut, Dec 12); the heartbeat's `ts` replaces it
@@ -661,7 +675,8 @@
       const st = JSON.parse(native.getState());
       const ok = st.enabled && st.status.indexOf("✅") >= 0;
       const el = $("#st");
-      if (el) el.innerHTML = `<span class="dot ${ok ? "ok" : st.enabled ? "warn" : ""}"></span>${esc(st.enabled ? st.status.replace(" ✅", "") : "الاستقبال مقفول · دوس عشان تشغّله")}`;
+      const md = Conn.mode();
+      if (el) el.innerHTML = `<span class="dot cm-${md}"></span><b class="cmode cm-${md}">${Conn.label()}</b> · ${esc(st.enabled ? st.status.replace(" ✅", "") : "الاستقبال مقفول · دوس عشان تشغّله")}`;
     };
     let n = 0;
     const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home") { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); }
@@ -1163,6 +1178,7 @@
           break;
         }
         clearTimeout(to);
+        if (r.ok) Conn.saw("ntfy");
         Lan.offline = 0; HomeLine.draw();
       } catch (e) { Lan.netFail = Date.now(); if (Lan.can()) await viaLan(); else if (Lan.base()) { Lan.offline = Date.now(); HomeLine.draw(); } }
       if (House.age(House.get()) > 35 * 60) await viaLan();   // ntfy answered but the NAS can't reach it (the house's line is down)
