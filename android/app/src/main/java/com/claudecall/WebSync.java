@@ -42,7 +42,16 @@ public class WebSync {
     public static synchronized boolean sync(Context c, int timeoutMs) {
         try {
             String q = "?t=" + System.currentTimeMillis();
-            byte[] mb = get(RAW + "web/manifest.json" + q, timeoutMs);
+            // the house first (Dec 12: «anything that can talk inside the house does that first»): the NAS keeps a copy of
+            // the app (/cc/app/…, refreshed when a new version is out); on the home Wi-Fi the files come from it, not the internet
+            String lan = Prefs.lanBase(c), lanM = null; byte[] mb = null;
+            if (!lan.isEmpty() && Lan.allowed(lan + "/cc/manifest.json")) {
+                try { byte[] b = get(lan + "/cc/manifest.json", 2500); new JSONObject(new String(b, "UTF-8")); lanM = new String(b, "UTF-8"); mb = b; } catch (Exception ignored) { }
+            }
+            try {
+                byte[] g = get(RAW + "web/manifest.json" + q, timeoutMs);
+                if (mb == null || new JSONObject(new String(g, "UTF-8")).optInt("version", 0) > new JSONObject(lanM).optInt("version", 0)) { mb = g; lanM = null; }
+            } catch (Exception e) { if (mb == null) throw e; }   // no internet: the NAS's copy is enough
             JSONObject m = new JSONObject(new String(mb, "UTF-8"));
             if (m.optInt("version", 0) <= localVersion(c)) return false;
             File tmp = new File(c.getFilesDir(), "web_tmp");
@@ -53,7 +62,10 @@ public class WebSync {
                 if (f.contains("..")) continue;
                 File out = new File(tmp, f);
                 out.getParentFile().mkdirs();
-                try (FileOutputStream o = new FileOutputStream(out)) { o.write(get(RAW + "web/" + f + q, timeoutMs * 2)); }
+                byte[] body = null;
+                if (lanM != null && f.startsWith("app/")) try { body = get(lan + "/cc/" + f, timeoutMs); } catch (Exception ignored) { }
+                if (body == null) body = get(RAW + "web/" + f + q, timeoutMs * 2);
+                try (FileOutputStream o = new FileOutputStream(out)) { o.write(body); }
             }
             try (FileOutputStream o = new FileOutputStream(new File(tmp, "manifest.json"))) { o.write(mb); }
             File d = dir(c), old = new File(c.getFilesDir(), "web_old");

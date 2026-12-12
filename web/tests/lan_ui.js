@@ -11,7 +11,7 @@ const { chromium } = require('playwright'); const crypto = require('crypto');
     if (u.pathname.startsWith('/cc/out/')) {
       const topic = u.pathname.split('/')[3], q = u.searchParams;
       if (sig(q.get('id'), q.get('ts'), 'out:' + topic) !== q.get('sig')) return [403, '{}'];
-      const items = topic === 'hb' ? [{ t: now, m: { t: now - 30, agent: 'abc1234', problems: [], today_mb: 900, month_mb: 5000, net_on: 7 } }]
+      const items = topic === 'hb' ? [{ t: now, m: { t: now - 30, agent: 'abc1234', problems: [], today_mb: 900, month_mb: 5000, net_on: 7, netq: { at: now - 30, down: now - 600 } } }]
         : topic === 'q' ? [{ t: now, m: { id: 'h-rep-1', title: 'الكهربا', question: 'النور رجع والكاميرات شغالة', kind: 'report', topic: 'report' } }]
         : topic === 'st' ? (globalThis.lastCmd ? [{ t: now, m: { id: globalThis.lastCmd, kind: 'devices', net: { devices: [] } } }] : []) : [];
       return [200, JSON.stringify({ t: now, items })];

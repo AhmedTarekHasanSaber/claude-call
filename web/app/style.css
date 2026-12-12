@@ -4,6 +4,10 @@
   --text:#fff; --muted:rgba(255,255,255,.72);
   --tile:rgba(255,255,255,.16); --tile-on:rgba(255,255,255,.9);
   --bg:#0b0b0d; --card:#1c1c1e; --card2:#242426; --sep:rgba(255,255,255,.08); --sub:#a8a8ad;
+  /* meaning colours (Dec 12): ok = fine / below the usual, warn = above the usual or close to the end, bad = needs him now,
+     info = a plain number, off = not on; kinds of traffic each one hue (k-*), never red or green so they don't read as state */
+  --ok:#34d27b; --warn:#ffb547; --bad:#ff5a5f; --info:#6fd3ff; --off:#8e9299; --new:#b993ff;
+  --k-video:#ff6fae; --k-social:#a78bff; --k-work:#5b9dff; --k-update:#ff9f43; --k-backup:#2dd4bf; --k-music:#c3e86b; --k-other:#7d838c;
   --font:system-ui,"SamsungOne","Samsung Sans","Roboto","Segoe UI",sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
@@ -257,22 +261,21 @@ small.wrap,.air small{white-space:normal;overflow:visible;text-overflow:clip}
 .pro .mono{font-size:40%;font-weight:600;letter-spacing:.5px;color:#fff}
 .av-s.pro .mono{font-size:16px}
 .call-av.pro .mono{font-size:36px}
-/* glass buttons: a coloured disc set in a clear glass ring, light from the top-left, a glare across the glass */
-.pro{background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.2),rgba(255,255,255,.05) 62%,rgba(255,255,255,.1));
-  border:1px solid rgba(255,255,255,.38);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),0 8px 18px -8px rgba(0,0,0,.7);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-sizing:border-box;border-radius:50%!important}
-.pro::before{content:"";position:absolute;inset:11%;border-radius:50%;
-  background:radial-gradient(circle at 35% 28%,color-mix(in srgb,var(--c1) 80%,#fff),var(--c1) 40%,var(--c2) 100%);
-  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c1) 55%,#fff),inset 0 -5px 10px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.4)}
-.pro::after{content:"";position:absolute;inset:-1px;border-radius:50%;pointer-events:none;
-  background:radial-gradient(130% 85% at 0% 0%,rgba(255,255,255,.3) 0 46%,rgba(255,255,255,0) 47%),
-    linear-gradient(315deg,rgba(255,255,255,.22),rgba(255,255,255,0) 18%)}
+/* glossy buttons (Dec 12, «مش براقة»): one bright disc, lit from straight above so it looks centred: a light top,
+   the colour deepening to the bottom, a soft white shine over the top half, a thin light rim, a glow of its own colour */
+.pro{background:radial-gradient(120% 120% at 50% 0%,color-mix(in srgb,var(--c1) 55%,#fff) 0%,var(--c1) 42%,var(--c2) 100%);
+  border:0;box-sizing:border-box;border-radius:50%!important;position:relative;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 -6px 12px -4px rgba(0,0,0,.35),0 6px 16px -6px color-mix(in srgb,var(--c2) 85%,transparent),0 2px 4px rgba(0,0,0,.35)}
+.pro::before{content:"";position:absolute;left:14%;right:14%;top:5%;height:46%;border-radius:50% 50% 48% 48%/62% 62% 38% 38%;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.08) 85%,rgba(255,255,255,0))}
+.pro::after{content:"";position:absolute;left:30%;right:30%;bottom:6%;height:14%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--c1) 60%,#fff),transparent);opacity:.55}
 .pro svg.pi,.pro .mono{position:relative;z-index:1}
-.pro svg.pi{width:46%;height:46%;stroke-width:2;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
+.pro svg.pi{width:46%;height:46%;stroke-width:2;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.4))}
 .pro .badge{z-index:2}
 .pro>svg{position:relative;z-index:1}
 .ic.pro>svg:not(.pi){width:18px;height:18px;fill:#fff;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
-.pro svg.pi.ph{fill:#fff;stroke:none;width:50%;height:50%}
+.pro svg.pi.ph{fill:#fff;stroke:none;width:52%;height:52%}
 .pro svg.pi .f{fill:rgba(255,255,255,.22);stroke:none}
 .pro svg.pi .s{fill:#fff;stroke:none}
 .pro svg.pi .s2{stroke:rgba(255,255,255,.65)}
@@ -380,7 +383,7 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .useview .pwp.on{background:rgba(111,211,255,.16);border-color:#6fd3ff}.useview .pwp:active{transform:scale(.96)}
 .useview .pwstats b{display:block;font-size:20px;color:#6fd3ff}.useview .pwstats small{opacity:.8;font-size:12px;line-height:1.5}
 .useview .usrow{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:none;border:0;color:inherit;font-family:inherit}
-.useview .usrow.on{background:rgba(111,211,255,.08)}.useview .usz{font-weight:700;color:#6fd3ff;white-space:nowrap}
+.useview .usrow.on{background:rgba(111,211,255,.08)}.useview .usz{font-weight:700;color:#fff;white-space:nowrap;text-align:end;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .useview .usdet{padding:2px 10px 10px;background:rgba(111,211,255,.05)}
 .useview .usl{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06)}
 .useview .usl .ri{flex:1;min-width:0}.useview .usbar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:5px;overflow:hidden}
@@ -428,7 +431,7 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .useview .uschart{background:rgba(255,255,255,.05);border-radius:18px;padding:12px 10px 6px;margin:4px 2px 8px}
 .useview .usct{display:flex;align-items:baseline;gap:8px;margin:0 4px 6px}.useview .usct small{opacity:.65;font-size:12px}
 .useview .uschart svg{width:100%;height:130px;display:block}
-.useview .uschart rect{fill:rgba(111,211,255,.45)}.useview .uschart rect.today{fill:#6fd3ff}
+.useview .uschart rect{fill:rgba(111,211,255,.38)}.useview .uschart rect.today{fill:var(--info)}.useview .uschart rect.ok{fill:rgba(52,210,123,.5)}.useview .uschart rect.ok.today{fill:var(--ok)}.useview .uschart rect.warn{fill:rgba(255,181,71,.6)}.useview .uschart rect.warn.today{fill:var(--warn)}.useview .uschart rect.bad{fill:rgba(255,90,95,.65)}.useview .uschart rect.bad.today{fill:var(--bad)}
 .useview .uschart text{fill:#fff;font-size:10px;text-anchor:middle;opacity:.7}.useview .uschart text.mx{fill:#6fd3ff;opacity:1;font-weight:700}
 /* one-tap shortcuts on the home screen */
 .quick{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin:0 0 4px;scrollbar-width:none}.quick::-webkit-scrollbar{display:none}
@@ -510,3 +513,22 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .lndot.on{background:#34c759;box-shadow:0 0 8px rgba(52,199,89,.6)}
 .lnedit{margin:12px 0}.lnedit .pbt{display:flex;justify-content:space-between;align-items:center}
 .plansheet .lnsave{background:var(--blue);color:#fff}
+
+/* meaning colours on numbers: always next to words saying the same */
+.useview .usz.ok,.useview .pwp b.ok,.housecard .htiles b.ok{color:var(--ok)}
+.useview .usz.warn,.useview .pwp b.warn,.housecard .htiles b.warn{color:var(--warn)}
+.useview .usz.bad,.useview .pwp b.bad,.housecard .htiles b.bad{color:var(--bad)}
+.housecard .htiles b{color:#fff}
+.useview .usz small{font-size:11px;font-weight:600;opacity:.95}
+.useview .pwp b{color:#fff}.useview .pwp .lvt{display:block;font-size:11px;font-weight:600;margin-top:2px}
+.lvt.ok{color:var(--ok)}.lvt.warn{color:var(--warn)}.lvt.bad{color:var(--bad)}
+.catbar{display:flex;height:5px;border-radius:3px;overflow:hidden;margin-top:6px;gap:2px;background:rgba(255,255,255,.06)}
+.catbar i{display:block;height:100%;min-width:3px;border-radius:2px}
+.catbar.big{height:12px;border-radius:6px;margin:8px 0 10px}
+.cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:5px;vertical-align:1px}
+.usmix{background:rgba(255,255,255,.05);border-radius:16px;padding:12px 14px;margin:10px 0}
+.usmix .usct{display:flex;justify-content:space-between;align-items:baseline}.usmix .usct small{opacity:.6}
+.catleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px}
+.catleg span{display:inline-flex;align-items:center;gap:5px}.catleg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.catleg b{font-weight:700}.catleg small{opacity:.55}
+.catleg span.waste b{color:var(--k-update)}

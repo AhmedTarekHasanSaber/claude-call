@@ -641,21 +641,30 @@ def lan_post(kind, obj):
     return 404, {"error": "no"}
 
 def webapp_mirror():
-    """Hourly: keep a copy of the phone's web app on the NAS (served on /cc/app/ for the house without internet)."""
+    """Keep a copy of the phone's web app on the NAS (served on /cc/app/ for the house without internet, and for the
+    phone to take a new version from the NAS on the home Wi-Fi instead of the internet). Every 10 min it reads only
+    web/manifest.json (half a KB); the files (~400 KB) are taken only when its version changed (Dec 12: it took all of
+    them every hour, ~300 MB a month for nothing)."""
     time.sleep(90)
     while True:
-        for rel in WEBAPP_FILES:
-            try:
-                b = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/web/{rel}?t={int(time.time())}", timeout=30).read()
-                fp = os.path.join(WEBAPP, rel); os.makedirs(os.path.dirname(fp), exist_ok=True)
-                try: same = open(fp, "rb").read() == b
-                except OSError: same = False
-                if not same:
+        try:
+            mb = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/web/manifest.json?t={int(time.time())}", timeout=30).read()
+            new = json.loads(mb).get("version")
+            try: have = json.load(open(os.path.join(WEBAPP, "manifest.json"))).get("version")
+            except (OSError, ValueError): have = None
+            if new != have or not all(os.path.exists(os.path.join(WEBAPP, r)) for r in WEBAPP_FILES):
+                for rel in WEBAPP_FILES:
+                    if rel == "manifest.json": continue
+                    b = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/web/{rel}?t={int(time.time())}", timeout=30).read()
+                    fp = os.path.join(WEBAPP, rel); os.makedirs(os.path.dirname(fp), exist_ok=True)
                     with open(fp + ".tmp", "wb") as f: f.write(b)
                     os.replace(fp + ".tmp", fp)
-            except Exception as e:
-                print("webapp mirror", rel, e, flush=True)
-        time.sleep(3600)
+                with open(os.path.join(WEBAPP, "manifest.json.tmp"), "wb") as f: f.write(mb)   # last: a half copy is taken again
+                os.replace(os.path.join(WEBAPP, "manifest.json.tmp"), os.path.join(WEBAPP, "manifest.json"))
+                diag(f"webapp copy: UI {have} -> {new}")
+        except Exception as e:
+            print("webapp mirror", e, flush=True)
+        time.sleep(600)
 
 def face_setup():
     result, sid = run_claude(
@@ -2090,6 +2099,64 @@ NAME_RULES = [(re.compile(p, re.I), n) for p, n in [
     (r"fastly", "Fastly (مواقع كتير)"),
 ]]
 RULE_LABELS = {n for _, n in NAME_RULES}
+# what each name is, for the app's colours (one colour per kind, the same everywhere) and for the waste check below
+LABEL_CAT = {}
+for _cat, _labs in {
+    "video": ["YouTube", "Netflix", "Shahid", "WATCH IT", "OSN+", "Prime Video", "Plex", "Twitch", "TikTok"],
+    "social": ["Instagram", "WhatsApp", "Facebook / Messenger", "Telegram", "Snapchat", "X (Twitter)", "Discord"],
+    "work": ["Zoom (اجتماعات)", "Microsoft Teams", "ChatGPT", "Claude", "Gemini", "GitHub", "Tailscale"],
+    "update": ["Windows Update (تحديثات ويندوز)", "Google Play (تحديثات تطبيقات الموبايل)", "Microsoft Store", "Steam (ألعاب)",
+               "PlayStation", "Xbox", "Epic Games", "Docker (تحديثات الـ NAS)"],
+    "backup": ["OneDrive (رفع ملفات)", "Google Drive / Photos", "Apple / iCloud", "Dropbox", "كاميرات EZVIZ", "Synology"],
+    "music": ["Spotify", "Anghami"],
+}.items():
+    for _l in _labs: LABEL_CAT[_l] = _cat
+
+# Internet that goes on things nobody watches (he asked, Dec 12: «اي حاجه بتسحب نت ملوش لازمه نعمل عليه alarm»): a device
+# pulling updates / game downloads, uploading a backup, a camera sending its video to the cloud (the NAS records them
+# already) or the NAS pulling images: past the day's limit = one call per device and name per day (9-23), with a
+# choice: stop it on the router, or leave it. Bytes per day.
+WASTE = {
+    "update": (700e6, "تحديثات وتحميلات", "ممكن تتأجل لآخر الشهر أو بالليل"),
+    "backup": (1500e6, "رفع نسخ احتياطي وصور", "الصور والملفات ممكن تترفع على الـ NAS بدل النت"),
+    "cams": (300e6, "الكاميرا بترفع فيديو على السحابة", "الـ NAS بيسجّل الكاميرات من غير نت، الرفع على السحابة مالوش لازمة"),
+}
+WASTE_SENT = "/data/waste_alerts.json"
+waste_alerts = {}   # alert id -> (mac, device name, label)
+
+def _waste_kind(lab):
+    return "cams" if lab == "كاميرات EZVIZ" else ("backup" if LABEL_CAT.get(lab) == "backup" else LABEL_CAT.get(lab) if LABEL_CAT.get(lab) == "update" else None)
+
+def check_waste(now=None):
+    """Today's names per device (USAGE_NAMES) against WASTE; one call per device+name per day, 9:00-23:00 (a later
+    check rings in the morning). Every find also goes to the logbook and -diag."""
+    lt = time.localtime(now or time.time()); today = time.strftime("%Y-%m-%d", lt)
+    try: un = json.load(open(USAGE_NAMES)).get("days", {}).get(today, {})
+    except (OSError, ValueError): return []
+    try: sent = json.load(open(WASTE_SENT))
+    except (OSError, ValueError): sent = {}
+    if sent.get("day") != today: sent = {"day": today, "keys": []}
+    try: names = json.load(open(USAGE)).get("names", {})
+    except (OSError, ValueError): names = {}
+    rang = []
+    for mac, labs in un.items():
+        for lab, b in sorted(labs.items(), key=lambda x: -x[1]):
+            kind = _waste_kind(lab)
+            if not kind or b < WASTE[kind][0] or f"{mac}|{lab}" in sent["keys"]: continue
+            if not 9 <= lt.tm_hour < 23: continue
+            sent["keys"].append(f"{mac}|{lab}")
+            name = names.get(mac, mac); _, what, tip = WASTE[kind]
+            gb = f"{b / 1e9:.1f} جيجا" if b >= 1e9 else f"{round(b / 1e6)} ميجا"
+            txt = f"{name} سحب النهارده {gb} على {lab} ({what}). {tip}. أوقفه من الراوتر ولا أسيبه؟"
+            aid = "h-waste-" + uuid.uuid4().hex[:12]
+            with lock: waste_alerts[aid] = (mac, name, lab)
+            ntfy.publish("q", {"id": aid, "title": "نت مالوش لازمة", "topic": "alert", **WHO, "question": txt,
+                               "options": ["اوقفه", "سيبه النهارده"], "decisions": ["approve", "decline"]})
+            house_event("waste", f"{name}: {gb} على {lab}")
+            ntfy.publish("diag", {"probe": "waste", "mac": mac, "name": name, "label": lab, "mb": round(b / 1e6)})
+            rang.append((mac, lab))
+    tmp = WASTE_SENT + ".tmp"; json.dump(sent, open(tmp, "w"), ensure_ascii=False); os.replace(tmp, WASTE_SENT)
+    return rang
 WU_LABEL = "Windows Update (تحديثات ويندوز)"
 WU_SUSPECT = (WU_LABEL, "Akamai (تحميلات ومواقع كبيرة)")   # not «Microsoft (other)» / Store: Teams, Office, OneDrive live there
 _ipn = {}
@@ -2557,7 +2624,7 @@ def _usage_view():
         e["d14"] = [round(sum((ud.get(dd) or {}).get(e["mac"], [0, 0])) / 1e6) for dd in days14]
     return {"from": m0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
             "quota_gb": _plan()[0], "plan_gb": _quota().get("gb") or 0, "topup": _plan()[1], "month_total_gb": _month_total_gb(u),
-            "lines": _lines_view()}
+            "lines": _lines_view(), "cats": LABEL_CAT}
 
 def watch_hogs():
     """The owner (Dec 11): «لو جهاز سحب انترنت بسرعه و كان بيستهلك اعلي من الطبيعي كلمني فورا», checked every
@@ -2796,8 +2863,10 @@ def _lines_view():
         if a and a.get("day", "") >= first:   # he said what was left at a moment: count down from there
             since = sum(b for k, b in days.items() if a["day"] < k <= today) + days.get(a["day"], 0) - a.get("day_b", 0)
             left = round(a["left"] - max(0, since) / 1e9, 2)
-        elif gb: left = round(gb - used, 2)
-        out.append({"unit": u, "name": _line_name(u), "on": d.get("state") == "2", "if": d.get("if", ""), "gb": gb, "day": int(cfg.get("day") or 15),
+        elif gb and not known > first: left = round(gb - used, 2)   # counted the whole month; else he has to say what is left
+        md = w.get("mode") or {}   # failover (fb): one line carries the house, the other waits; load balance (lb): both
+        role = "" if md.get("mode") == "lb" or not md.get("primary") else ("active" if md.get("primary") == u else "standby")
+        out.append({"unit": u, "name": _line_name(u), "on": d.get("state") == "2", "role": role, "if": d.get("if", ""), "gb": gb, "day": int(cfg.get("day") or 15),
                     "used_gb": round(used, 2), "today_gb": round(days.get(today, 0) / 1e9, 2), "known_from": known, "left_gb": left,
                     "anchor": a if a and a.get("day", "") >= first else None, "partial": known > first and not (a and a.get("day", "") >= first)})
     return out
@@ -2933,6 +3002,8 @@ def watch_usage():
                 except Exception as e: print("day usage:", e, flush=True)
                 try: check_quota(u)
                 except Exception as e: print("quota:", e, flush=True)
+            try: check_waste()
+            except Exception as e: print("waste:", e, flush=True)
             try: last = open(mark).read().strip()
             except OSError: last = ""
             if u and time.strftime("%H:%M") >= USAGE_AT and last != today:
@@ -3813,6 +3884,18 @@ def on_answer(msg):
                     "اعمل اللي قاله، أو رجّعها لو قال أيوه، واتأكد إنها رجعت تشتغل، وقوله النتيجة.",), daemon=True).start()
             else:   # «سيبه» / declined: don't call him about this one again today
                 mute(sid, 86400)
+            continue
+        if rid.startswith("h-waste-"):   # «اوقفه» = Claude blocks that name on that device on the router; else leave it today
+            with lock: w = waste_alerts.pop(rid, None)
+            if w and signing.verify(msg, "answer"):
+                mac, name, lab = w; dec = msg.get("decision"); ans = str(msg.get("answer", "")).strip()
+                diag(f"waste {name} {lab}: {dec} {ans[:60]}")
+                if dec in ("approve", "approve_always") or (dec == "instructions" and ans):
+                    threading.Thread(target=handle, args=(
+                        f"امنع {lab} على {name} (MAC {mac}) من الراوتر: بيسحب نت مالوش لازمة النهارده. "
+                        + (f"صاحب البيت قال: «{ans}». " if ans else "")
+                        + "ماتلمسش الـ VPN ولا باقي الأجهزة. اتأكد إنه اتمنع، وقوله عملت إيه وإزاي يرجّعه في جملتين.",), daemon=True).start()
+                    house_event("waste", f"{name}: طلب يوقف {lab}")
             continue
         if rid.startswith("h-hog-"):   # any answer (ok, declined, a written reply) = he knows: quiet about it for 6 h
             with lock: mac = hog_alerts.pop(rid, None)

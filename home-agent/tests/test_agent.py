@@ -80,6 +80,22 @@ class Lines(Base):
             agent._set_line("1", {"left": 3}); agent.check_lines(); agent.check_lines()
             self.assertEqual(sum("فاضل فيه 3" in r for r in self.rep), 1)
 
+class Waste(Base):
+    """Internet that goes on nothing he needs (updates, backups, camera cloud upload): one call per device+name per day."""
+    def test_waste(self):
+        agent.WASTE_SENT = os.path.join(self.d, "waste")
+        today = time.strftime("%Y-%m-%d")
+        json.dump({"days": {today: {"m1": {"Windows Update (تحديثات ويندوز)": 900e6, "YouTube": 5e9, "كاميرات EZVIZ": 100e6},
+                                    "m2": {"كاميرات EZVIZ": 400e6, "OneDrive (رفع ملفات)": 1e9}}}}, open(agent.USAGE_NAMES, "w"))
+        json.dump({"names": {"m1": "PC", "m2": "Cam"}}, open(agent.USAGE, "w"))
+        noon = time.mktime(time.strptime(today + " 12", "%Y-%m-%d %H"))
+        self.assertEqual(sorted(agent.check_waste(noon)), [("m1", "Windows Update (تحديثات ويندوز)"), ("m2", "كاميرات EZVIZ")])
+        self.assertEqual(agent.check_waste(noon), [])   # once a day
+        self.assertEqual([e["k"] for e in self.events()], ["waste", "waste"])
+        self.assertTrue(any(a[0] == "q" and "سحب النهارده" in a[1]["question"] for a in self.pub))
+        os.remove(agent.WASTE_SENT); self.assertEqual(agent.check_waste(noon - 6 * 3600), [])   # 6 AM: no call
+        self.assertEqual(agent._usage_view()["cats"]["YouTube"], "video")
+
 class NetDevices(Base):
     def test_new_device_after_first_hour_and_static_arp(self):
         L = "1 AA:AA:AA:AA:AA:01 10.0.0.5 pc *\n"

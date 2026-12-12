@@ -218,6 +218,25 @@
     clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2300);
   }
 
+  // every glyph sits in the middle of its circle (he asked, Dec 12: the NAS one wasn't): Phosphor draws some off the
+  // middle of their 256 box (a camera's lens, a tag, a lock's shackle), so each icon's drawing is measured once it is on
+  // screen and its box moved so the drawing's middle is the box's middle
+  const IconCenter = (() => {
+    const fix = (svg) => {
+      if (svg.dataset.c || svg.getAttribute("viewBox") !== "0 0 256 256") return;
+      let bb; try { bb = svg.getBBox(); } catch (e) { return; }
+      if (!bb.width || !bb.height) return;   // not drawn yet (hidden): tried again when it shows
+      svg.dataset.c = 1;
+      const dx = Math.round(bb.x + bb.width / 2 - 128), dy = Math.round(bb.y + bb.height / 2 - 128);
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) svg.setAttribute("viewBox", `${dx} ${dy} 256 256`);
+    };
+    let q = false;
+    const run = () => { q = false; document.querySelectorAll('svg[viewBox="0 0 256 256"]:not([data-c])').forEach(fix); };
+    const soon = () => { if (!q) { q = true; requestAnimationFrame(run); } };
+    new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener("transitionend", soon, true);
+    return { run };
+  })();
   // ---------- sheets opened over a page (الأجهزة, رسالة, …) ----------
   // Android's back gesture closes the top sheet (not the page behind it), a drag down closes it too,
   // and a page change takes every sheet with it, so none is left floating over another page.
@@ -422,17 +441,21 @@
       if (u !== this._told && window.Native && window.Native.setLanBase) { window.Native.setLanBase(u); this._told = u; }
     },
     on() { return this.served || Date.now() - this.at < 5 * 60e3; },   // something went over the home Wi-Fi lately
+    // the internet (ntfy) failed lately: only then the pill shows and the house's calls are read from the NAS here
+    // (with internet the phone's own listener rings them; the house is used first anyway, Dec 12)
+    noNet() { const h = House.get();   // or the router itself says the house's line is down (its minute check, in the heartbeat)
+      return this.served || Date.now() - (this.netFail || 0) < 5 * 60e3 || !!(h && h.netq && h.netq.down && House.age(h) < 900); },
     can() { return !!this.base() && (this.served || !!(window.Native && window.Native.lanFetch)); },
-    req(path, body) {
-      const url = this.base() + path;
+    req(path, body, ms) {
+      const url = this.base() + path; ms = ms || 8000;
       if (!this.base()) return Promise.reject(new Error("مش عارف عنوان الـ NAS على شبكة البيت لسه"));
       const parse = (code, text) => { if (code < 200 || code >= 300) throw new Error(code === 403 ? "مفتاح البيت مش مظبوط" : "HTTP " + code); this.at = Date.now(); return JSON.parse(text || "{}"); };
       if (!this.served && window.Native && window.Native.lanFetch) return new Promise((res, rej) => {
-        const id = "l" + (++this._n), to = setTimeout(() => { delete this._cb[id]; rej(new Error("الـ NAS مارَدّش على شبكة البيت")); }, 8000);
+        const id = "l" + (++this._n), to = setTimeout(() => { delete this._cb[id]; rej(new Error("الـ NAS مارَدّش على شبكة البيت")); }, ms);
         this._cb[id] = (code, text) => { clearTimeout(to); delete this._cb[id]; try { res(parse(code, text)); } catch (e) { rej(e); } };
         window.Native.lanFetch(id, url, body == null ? "" : JSON.stringify(body));
       });
-      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 8000);
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
       return fetch(url, body == null ? { signal: ac.signal, cache: "no-store" } : { method: "POST", body: JSON.stringify(body), signal: ac.signal })
         .then(async (r) => parse(r.status, await r.text())).catch((e) => { throw e.name === "AbortError" ? new Error("الـ NAS مارَدّش على شبكة البيت") : e; })
         .finally(() => clearTimeout(to));
@@ -508,6 +531,12 @@
       obj.ts = Date.now();
       obj.sig = await this.sign(obj.id, obj.ts, obj[field]);
       const lanOk = Lan.can() && (suffix === "cmd" || suffix === "a");
+      // inside the house first (he asked, Dec 12): on the home Wi-Fi a command / an answer goes straight to the NAS (no
+      // internet, faster); away from home it fails in 2.5 s and the house isn't tried again for 10 minutes
+      if (lanOk && !Lan.served && Date.now() - (Lan.awayAt || 0) > 10 * 60e3) {
+        try { await Lan.req("/cc/in/" + suffix, obj, 2500); Lan.sent[obj.id] = 1; HomeLine.draw(); return; }
+        catch (e) { if (/مفتاح/.test(e.message)) throw e; Lan.awayAt = Date.now(); }
+      }
       if (!Lan.served) {
         // no internet: ntfy can't be reached → the same signed message to the NAS on the home Wi-Fi
         const ac = new AbortController(), to = setTimeout(() => ac.abort(), lanOk ? 9000 : 60000);
@@ -516,6 +545,7 @@
           if (!r.ok) throw new Error("HTTP " + r.status);
           return;
         } catch (e) {
+          Lan.netFail = Date.now();
           if (!lanOk) { if (Lan.base()) { Lan.offline = Date.now(); HomeLine.draw(); } throw e.name === "AbortError" ? new Error("مفيش نت") : e; }
         }
         finally { clearTimeout(to); }
@@ -652,7 +682,11 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 181, items: [
+  const WHATS_NEW = { v: 182, items: [
+    [P.chart, "ألوان ليها معنى", "الأرقام بيضا لو عادية، خضرا لو أقل من العادي، برتقاني لو أكتر، أحمر لو محتاجة منك حاجة. وكل نوع نت ليه لونه: فيديو، سوشيال، شغل، تحديثات، رفع", "plan"],
+    [P.warn, "نت مالوش لازمة", "لو جهاز سحب نت كتير في تحديثات أو رفع على السحابة أو كاميرا بترفع فيديو، البيت يكلمك: أوقفه ولا أسيبه", "plan"],
+    [P.home, "البيت الأول", "على واي فاي البيت، أوامرك وحالة البيت بتروح للـ NAS على الشبكة على طول من غير نت", ""],
+    [P.spark, "أيقونات لامعة", "كل أيقونة بقت لامعة وفي نص دايرتها بالظبط", ""],
     [P.line, "خطين نت، كل خط بباقته", "الراوتر بيعدّ كل خط لوحده: فاضل كام في كل باقة، والبيت يكلمك لما خط يقرّب يخلص", "plan"],
     [P.wifi, "البيت من غير نت", "لو النت قطع وانت على واي فاي البيت، البرنامج بيكلّم الـ NAS على الشبكة على طول: الأجهزة والاستهلاك ورسايل البيت", "lan"],
     [P.box, "الباقة بإيدك", "اكتب حجم باقة النت بالظبط زي ما هو في الفاتورة", "plan"],
@@ -673,12 +707,14 @@
     const st = !h ? `<span class="dot warn"></span><b>لسه مفيش إشارة من الـ NAS</b>`
       : on ? `<span class="dot ok"></span><b>البيت شغال</b><small>آخر إشارة ${agoTxt(age)}</small>`
       : `<span class="dot bad"></span><b>الـ NAS مش بيرد</b><small>آخر إشارة ${agoTxt(age)}</small>`;
+    const uc = UsageCache.get(), tlv = h ? usageLevel(h.today_mb || 0, ((uc && uc.house14) || []).slice(0, -1)) : { cls: "", txt: "" };
+    if (tlv.txt) tlv.txt = "النهارده · " + tlv.txt;
     const cut = h && h.last_cut ? agoTxt(Date.now() / 1000 - h.last_cut.to) : "—";
     return `<div class="sec">البيت دلوقتي</div><div class="card pad housecard" id="housecard">
       <button class="hstat ${h && !on ? "off" : ""}" data-h="devs">${st}<span class="chev">‹</span></button>
       ${h && !on ? `<small class="rhint warn">مكالمات البيت والكاميرات ومراقبة النت واقفة لحد ما يرجع. لو طوّل: Container Manager على الـ NAS ← claude-home ← Restart.</small>` : ""}
       <div class="htiles">
-        <button data-h="usage"><b>${h ? mbTxt(h.today_mb || 0) : "—"}</b><small>النت النهارده</small></button>
+        <button data-h="usage"><b class="${tlv.cls}">${h ? mbTxt(h.today_mb || 0) : "—"}</b><small>${tlv.txt ? tlv.txt : "النت النهارده"}</small></button>
         <button data-h="issues"><b class="${probs.length ? "warn" : "ok"}">${h ? (probs.length || "✓") : "—"}</b><small>${!h ? "المشاكل" : probs.length ? (probs.length === 1 ? "مشكلة" : "مشاكل") + " في البيت" : "مفيش مشاكل"}</small></button>
         <button data-h="power"><b>${cut}</b><small>آخر قطع كهربا</small></button>
       </div>
@@ -715,7 +751,7 @@
   // «سجل البيت»: what happened in the house (camera events, power cuts, problems and their fixes, the TV on the
   // network, internet hogs, Windows Update blocks, desk moves, NAS updates), newest first, by day; kept on the phone
   const EV_KIND = { cam: [P.cam, "الكاميرات"], power: [P.bolt, "الكهربا"], problem: [P.warn, "المشاكل"], solved: [P.ok, "المشاكل"], tv: [P.tv, "الأجهزة"],
-    desk: [P.desk, "الأجهزة"], net: [P.globe, "النت"], newdev: [P.wifi, "النت"], netdown: [P.line, "النت"], update: [P.upd, "الأجهزة"] };
+    desk: [P.desk, "الأجهزة"], net: [P.globe, "النت"], newdev: [P.wifi, "النت"], waste: [P.warn, "النت"], netdown: [P.line, "النت"], update: [P.upd, "الأجهزة"] };
   function houseLog() {
     let ev = (() => { try { return JSON.parse(localStorage.getItem("houseEvents") || "null"); } catch (e) { return null; } })(), f = "الكل", fresh = false;
     const m = document.createElement("div");
@@ -1072,14 +1108,16 @@
         if (!cur || typeof cur.t !== "number" || m.t >= cur.t) localStorage.setItem("houseHB", JSON.stringify(m)); };
       const viaLan = async () => {   // no internet: the heartbeat from the NAS itself on the home Wi-Fi
         if (!Lan.can()) return;
-        try { const ms = (await Lan.out("hb", Date.now() / 1000 - 2400)).filter((m) => m && typeof m.t === "number"); if (ms.length) keep(ms[ms.length - 1]); HomeLine.draw(); } catch (e) {}
+        try { const ms = (await Lan.out("hb", Date.now() / 1000 - 2400)).filter((m) => m && typeof m.t === "number"); if (ms.length) keep(ms[ms.length - 1]); HomeLine.draw(); return true; } catch (e) { return false; }
       };
       if (Lan.served) { await viaLan(); return House.get(); }
+      // on the home Wi-Fi the heartbeat comes from the NAS itself (no internet); away, from ntfy
+      if (Lan.can() && Date.now() - (Lan.awayAt || 0) > 10 * 60e3) { if (await viaLan()) return House.get(); Lan.awayAt = Date.now(); }
       try {
         const st = JSON.parse(native.getState());
         if (!st.server || !st.channel) return House.get();
         const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);
-        const r = await fetch(`${st.server}/${st.channel}-hb/json?poll=1&since=40m`, { signal: ac.signal });
+        const r = await fetch(`${st.server}/${st.channel}-hb/json?poll=1&since=${House.get() ? "12m" : "40m"}`, { signal: ac.signal });
         const lines = (await r.text()).trim().split("\n").filter(Boolean);
         for (let i = lines.length - 1; i >= 0; i--) {
           let m;
@@ -1092,7 +1130,7 @@
         }
         clearTimeout(to);
         Lan.offline = 0; HomeLine.draw();
-      } catch (e) { if (Lan.can()) await viaLan(); else if (Lan.base()) { Lan.offline = Date.now(); HomeLine.draw(); } }
+      } catch (e) { Lan.netFail = Date.now(); if (Lan.can()) await viaLan(); else if (Lan.base()) { Lan.offline = Date.now(); HomeLine.draw(); } }
       if (House.age(House.get()) > 12 * 60) await viaLan();   // ntfy answered but the NAS can't reach it (the house's line is down)
       return House.get();
     },
@@ -1103,7 +1141,7 @@
     draw() {
       let el = document.getElementById("lanpill");
       const stuck = !Lan.on() && Lan.offline && Date.now() - Lan.offline < 10 * 60e3;   // no internet, and this APK can't reach the LAN itself
-      if (!Lan.on() && !stuck) { if (el) el.remove(); return; }
+      if (!(Lan.on() && Lan.noNet()) && !stuck) { if (el) el.remove(); return; }
       if (!el) { el = document.createElement("button"); el.id = "lanpill"; document.body.appendChild(el); }
       el.className = stuck ? "stuck" : "";
       el.innerHTML = `<svg viewBox="0 0 256 256" fill="currentColor">${DEV_ICONS.wifi}</svg><span>${Lan.served ? "نسخة البيت · شغالة من غير نت" : stuck ? "مفيش نت · دوس هنا تكلّم البيت على الواي فاي" : "مفيش نت · بكلّم البيت على الواي فاي"}</span>`;
@@ -1114,7 +1152,7 @@
     since: Date.now() / 1000 - 600, busy: false,
     done() { try { return JSON.parse(localStorage.getItem("lanQDone") || "[]"); } catch (e) { return []; } },
     async poll() {
-      if (this.busy || document.visibilityState === "hidden" || !(Lan.served || (Lan.on() && Lan.can()))) return;
+      if (this.busy || document.visibilityState === "hidden" || !(Lan.served || (Lan.on() && Lan.noNet() && Lan.can()))) return;
       this.busy = true;
       try {
         const qs = await Lan.out("q", this.since - 60), done = this.done();
@@ -1169,12 +1207,33 @@
   // «باقة الشهر»: he types the plan himself (he asked, Dec 12), Arabic or Latin digits, decimals ok; a few common sizes
   // under it fill the box with one tap
   // two internet lines (dual WAN), each its own plan: one bar each (what is left), counted by the router itself
+  // colours mean something (he asked, Dec 12): a number is white when it is normal, green when it is below the usual,
+  // amber when it is above it, red only for what needs him (3× the usual, a plan finished, a line down); the colour always
+  // comes with words («ضعف العادي»), so it reads the same without colour. Kinds of traffic each have their own hue.
+  const CAT = { video: ["فيديو", "var(--k-video)"], social: ["سوشيال وشات", "var(--k-social)"], work: ["شغل ومكالمات", "var(--k-work)"],
+    update: ["تحديثات وتحميلات", "var(--k-update)"], backup: ["رفع وسحابة", "var(--k-backup)"], music: ["مزيكا", "var(--k-music)"], other: ["حاجات تانية", "var(--k-other)"] };
+  const catOf = (u, lab) => (u && u.cats && u.cats[lab]) || (/كاميرات/.test(lab) ? "backup" : /تحديث/.test(lab) ? "update" : "other");
+  // today (or a day) against the usual: the average of the days before it that had any use (needs 3)
+  function usageLevel(v, past) {
+    const p = (past || []).filter((x) => x > 0); if (p.length < 3 || !(v > 0)) return { cls: "", txt: "" };
+    const avg = p.reduce((a, x) => a + x, 0) / p.length, r = v / avg;
+    if (r >= 3 && v - avg >= 500) return { cls: "bad", txt: (r >= 10 ? "أكتر من ١٠" : Math.round(r).toLocaleString("ar-EG")) + " أضعاف العادي" };
+    if (r >= 1.5 && v - avg >= 150) return { cls: "warn", txt: r < 2.2 ? "أكتر من العادي" : "ضعف العادي" };
+    if (r <= 0.6) return { cls: "ok", txt: "أقل من العادي" };
+    return { cls: "", txt: "زي العادي" };
+  }
+  function catBar(u, labs, tot) {   // what it went on, one coloured piece per kind (the rest grey)
+    const by = {}; labs.forEach((x) => { const c = catOf(u, x[0]); by[c] = (by[c] || 0) + x[1]; });
+    const known = Object.values(by).reduce((a, x) => a + x, 0), rest = Math.max(0, tot - known); if (rest > 0) by.other = (by.other || 0) + rest;
+    const all = known + rest; if (!all) return "";
+    return `<div class="catbar">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<i style="width:${(v / all * 100).toFixed(1)}%;background:${CAT[c][1]}"></i>`).join("")}</div>`;
+  }
   const gbTxt = (x) => (Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + " جيجا";
   function lineBar(x) {
     const base = (x.anchor && x.anchor.left) || x.gb, left = x.left_gb;
     const pc = left == null || !base ? 0 : Math.min(100, Math.max(0, (1 - left / base) * 100)), cls = left != null && left <= 0 ? "bad" : pc >= 80 ? "warn" : "ok";
-    return `<div class="lnrow"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${x.on ? "" : " · واقف"}</span>
-      <b class="${cls}">${left == null ? "حدّد الباقة ‹" : left <= 0 ? "خلص" : "فاضل " + gbTxt(left)}</b></div>
+    return `<div class="lnrow"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${!x.on ? " · واقف" : x.role === "active" ? " · شغال دلوقتي" : x.role === "standby" ? " · احتياطي" : ""}</span>
+      <b class="${left == null && x.gb ? "warn" : cls}">${left == null ? (x.gb ? "اكتب الفاضل فيه ‹" : "حدّد الباقة ‹") : left <= 0 ? "خلص" : "فاضل " + gbTxt(left)}</b></div>
       ${left == null ? "" : `<div class="pbar"><i class="${cls}" style="width:${pc.toFixed(1)}%"></i></div>`}
       <small>${x.gb ? "باقة " + gbTxt(x.gb) + " · " : ""}النهارده ${gbTxt(x.today_gb || 0)}${x.partial ? " · بيعدّ من " + esc((x.known_from || "").slice(5).split("-").reverse().join("/")) + "، اكتب الفاضل من تطبيق الشركة" : ""}</small></div>`;
   }
@@ -1354,31 +1413,42 @@
           const vals = dev ? dev.d14 || [] : u.house14 || [];
           if (!days.length || !vals.some((v) => v > 0)) return "";
           const max = Math.max(...vals), W = 360, H = 120, bw = W / vals.length;
-          const bars = vals.map((v, i) => { const h = Math.max(2, Math.round(v / max * (H - 26))), x = i * bw + 3, y = H - 16 - h;
+          const bars = vals.map((v, i) => { const h = Math.max(2, Math.round(v / max * (H - 34))), x = i * bw + 3, y = H - 16 - h;
             const lab = new Date(days[i] + "T12:00").toLocaleDateString("ar-EG", { weekday: "narrow" });
-            return `<rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" class="${i === vals.length - 1 ? "today" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
+            return `<rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" class="${usageLevel(v, vals.slice(0, i)).cls} ${i === vals.length - 1 ? "today" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
               ${i === vals.indexOf(max) ? `<text x="${x + (bw - 6) / 2}" y="${y - 4}" class="mx">${sz(v)}</text>` : ""}<text x="${x + (bw - 6) / 2}" y="${H - 3}" class="dl">${lab}</text>`; }).join("");
           const avg = vals.slice(0, -1).reduce((a, v) => a + v, 0) / Math.max(1, vals.length - 1);
           return `<div class="uschart"><div class="usct"><b>${dev ? esc(dev.name) : "البيت كله"}</b><small>آخر ١٤ يوم · المتوسط ${sz(avg)} في اليوم</small></div>
             <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg></div>`;
         };
+        const mix = () => { const by = {}; let all = 0;
+          list.forEach((e) => { const [tot, labs] = e[per]; let k = 0; labs.forEach((x) => { const c = catOf(u, x[0]); by[c] = (by[c] || 0) + x[1]; k += x[1]; });
+            if (tot > k) by.other = (by.other || 0) + tot - k; all += Math.max(tot, k); });
+          if (!all) return ""; const ent = Object.entries(by).filter((x) => x[1] >= 1).sort((a, b) => b[1] - a[1]);
+          return `<div class="usmix"><div class="usct"><b>راح في إيه</b><small>${PER.find((x) => x[0] === per)[1]}</small></div>
+            <div class="catbar big">${ent.map(([c, v]) => `<i style="width:${(v / all * 100).toFixed(1)}%;background:${CAT[c][1]}"></i>`).join("")}</div>
+            <div class="catleg">${ent.map(([c, v]) => `<span class="${c === "update" || c === "backup" ? "waste" : ""}"><i style="background:${CAT[c][1]}"></i>${CAT[c][0]} <b>${sz(v)}</b> <small>${Math.round(v / all * 100)}٪</small></span>`).join("")}</div></div>`; };
         const row = (e) => {
           const [tot, labs] = e[per], on = open === e.mac, known = labs.reduce((a, x) => a + x[1], 0), rest = tot - known;
-          const big = labs.length ? labs[0][1] : 0;
-          return `<button class="row usrow${on ? " on" : ""}" data-dev="${esc(e.mac)}"><div class="ri"><b>${e.paused != null ? "⏸ " : ""}${esc(e.name)}</b>
-            <small>${labs.length ? labs.slice(0, 2).map((x) => esc(x[0]) + " " + sz(x[1])).join(" · ") : "لسه مفيش تفاصيل"}</small></div><span class="usz">${sz(tot)}</span></button>
+          const big = labs.length ? labs[0][1] : 0, d14 = e.d14 || [];
+          const lv = per === "today" ? usageLevel(tot, d14.slice(0, -1)) : per === "yday" ? usageLevel(tot, d14.slice(0, -2)) : { cls: "", txt: "" };
+          const dot = (x) => `<i class="cdot" style="background:${CAT[catOf(u, x[0])][1]}"></i>`;
+          return `<button class="row usrow${on ? " on" : ""}" data-dev="${esc(e.mac)}"><div class="ri"><b>${e.paused != null ? P.pause : ""}${esc(e.name)}</b>
+            <small>${labs.length ? labs.slice(0, 2).map((x) => dot(x) + esc(x[0]) + " " + sz(x[1])).join(" · ") : "لسه مفيش تفاصيل"}</small>${catBar(u, labs, tot)}</div><span class="usz ${lv.cls}">${sz(tot)}${lv.txt ? `<small>${lv.txt}</small>` : ""}</span></button>
             ${on ? `<div class="usdet"><div class="uspause">${e.paused != null
                 ? `<span>⏸ النت مقطوع عنه ${e.paused ? "لحد " + new Date(e.paused * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "لحد ما ترجّعه"}</span><button class="opt small" data-resume="${esc(e.mac)}">رجّع النت</button>`
-                : `<span>عايز توقفه شوية؟</span><button class="opt small risky" data-pause="${esc(e.mac)}">اقطع النت عنه</button>`}</div>${labs.map((x) => `<div class="usl"><div class="ri"><b>${esc(x[0])}</b> <small>${sz(x[1])}</small>
-              ${x[2] ? `<span class="usnew">جديد</span>` : ""}<div class="usbar"><i style="width:${Math.max(3, Math.round(x[1] / (big || 1) * 100))}%"></i></div></div>
+                : `<span>عايز توقفه شوية؟</span><button class="opt small risky" data-pause="${esc(e.mac)}">اقطع النت عنه</button>`}</div>${labs.map((x) => `<div class="usl"><div class="ri"><b>${dot(x)}${esc(x[0])}</b> <small>${sz(x[1])} · ${CAT[catOf(u, x[0])][0]}</small>
+              ${x[2] ? `<span class="usnew">جديد</span>` : ""}<div class="usbar"><i style="width:${Math.max(3, Math.round(x[1] / (big || 1) * 100))}%;background:${CAT[catOf(u, x[0])][1]}"></i></div></div>
               <button class="opt small" data-stop="${esc(e.name)}|${esc(x[0])}">اوقفه</button></div>`).join("")}
               ${rest >= 1 ? `<div class="usl"><div class="ri"><b>لسه مش متصنف</b><small>${sz(rest)} · الأسماء بتتجمع من ${u.names_from ? esc(u.names_from.slice(5).split("-").reverse().join("/")) : "النهارده"} بس</small></div></div>` : ""}</div>` : ""}`;
         };
         m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div>
           <h3>استهلاك النت <small>${sz(all)} · ${PER.find((x) => x[0] === per)[1]}</small></h3>
           <small class="rhint">آخر تحديث ${ago((u.updated || UsageCache.at() / 1000) || Date.now() / 1000).replace("من 0 دقيقة", "دلوقتي")} · بيتحدّث لوحده طول ما البرنامج مفتوح</small>
-          <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b>${sz(t)}</b><small>${l}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) + (proj(t) ? "<br>متوقع " + proj(t) : "") : ""}</small></button>`; }).join("")}</div>
+          <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); const lv = k === "today" ? usageLevel(t, (u.house14 || []).slice(0, -1)) : k === "yday" ? usageLevel(t, (u.house14 || []).slice(0, -2)) : { cls: (u.quota_gb && proj(t) && parseFloat(proj(t)) * (/جيجا/.test(proj(t)) ? 1 : .001) > u.quota_gb) ? "bad" : "", txt: "" };
+            return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b class="${lv.cls}">${sz(t)}</b>${lv.txt ? `<small class="lvt ${lv.cls}">${lv.txt}</small>` : ""}<small>${l}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) + (proj(t) ? "<br>متوقع " + proj(t) : "") : ""}</small></button>`; }).join("")}</div>
           ${planBar()}
+          ${mix()}
           ${chart()}
           <div class="sec">الأجهزة · دوس على جهاز تشوف راح في إيه</div>
           ${list.length ? `<div class="card">${list.map(row).join("")}</div>` : `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>`}
