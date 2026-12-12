@@ -1019,11 +1019,38 @@ def _play_one(name, bpkg, wait=12):
             return not other(now)   # ended (VLC goes back by itself), or someone opened another app
         if tv("playing") == player: last_play["played"] = True; quiet = 0
         else: quiet += 1
-        if last_play["played"] and not looked:   # it says it plays: a look at the screen, for the log only
-            # Dec 12: the TV's screencap is black (16) even for a clip he saw playing (video is on the TV's own overlay,
-            # not in the screenshot), so a black screenshot is NOT a black screen: no player switch, no problem from it.
+        if last_play["played"] and not looked:   # it says it plays: is there a picture on the screen?
+            # Dec 12: the screenshot is true (a clip that showed gave 147, the camera's picture in tvshot.png); 16 = black.
+            # He saw black then the player closing at the end. Ways, in order, each checked with a new screenshot.
             looked = True; time.sleep(2); y = _tv_luma(); last_play["luma"] = y; cy = _clip_luma(os.path.join(CLIPS, name), 5 + 3 * i)
-            cam_log(f"clip {name}: screenshot brightness {y if y is None else round(y)} in {player} (the clip itself {cy if cy is None else round(cy)})")
+            cam_log(f"clip {name}: screen brightness {y if y is None else round(y)} in {player} (the clip itself {cy if cy is None else round(cy)})")
+            black = lambda v: v is not None and v < 20 and (cy is None or cy > 30)   # a dark night clip is not a black screen
+            if black(y):
+                last_play["black"] = True; diag(f"clip black screen: {name} in {player} (brightness {round(y)})")
+                tv("key", "KEYCODE_MEDIA_PAUSE"); time.sleep(1); tv("key", "KEYCODE_MEDIA_PLAY"); time.sleep(3); y = _tv_luma()
+                cam_log(f"clip {name}: black, after pause/play: {y if y is None else round(y)}")
+                if black(y):   # a fresh player (its video decoder starts again)
+                    tv("close", player); time.sleep(3); tv("key", "KEYCODE_WAKEUP"); tv("clipwith", player, url); np = up()
+                    time.sleep(6); y = _tv_luma(); cam_log(f"clip {name}: black, after a fresh {player}: {y if y is None else round(y)}")
+                alt = _tv_next_player(player) if black(y) and not swapped else None
+                if alt:
+                    swapped = True; tv("close", player); time.sleep(1); tv("clipwith", alt, url); np = up()
+                    if np: player = np; time.sleep(6); y = _tv_luma(); cam_log(f"clip {name}: black, in {alt}: {y if y is None else round(y)}")
+                if black(y):
+                    problem("tv-clip-black", "الكليبات بتطلع شاشة سودا على التلفزيون",
+                            f"{player} بيقول إنه شغال والصوت ماشي، بس الشاشة سودا (screencap سطوعه {round(y)}؛ لما كليب اشتغل صح الـ screencap "
+                            f"كان فيه صورة الكاميرا بسطوع 147، فالـ screencap صادق). الكليب نفسه فيه صورة (سطوع {cy if cy is None else round(cy)}). "
+                            "pause/play وإعادة تشغيل VLC ماصلحوش. الملفات سليمة: H.264 720p + AAC. الحل المتوقع: إعدادات VLC على التلفزيون "
+                            "(/app/tv.sh key / input / shot عشان تمشي في القوايم وتشوف الشاشة) → Video → Hardware acceleration = Disabled "
+                            "(أو Decoding)، أو Video output تاني؛ وبعدين شغّل كليب (/app/tv.sh clipwith org.videolan.vlc http://NAS:8973/<clip>) "
+                            "واستنى 8 ث واتأكد بـ /app/tv.sh shot إن الصورة باينة (سطوع > 25).")
+                else:
+                    problem_ok("tv-clip-black", f"الصورة ظهرت ({round(y)}) بعد ما أعدت تشغيل الكليب", "pause/play أو VLC من الأول", "self")
+                    if swapped:
+                        try: json.dump({"pkg": player, "at": time.time(), "why": "black screen in the previous one"}, open(TV_PLAYER, "w"))
+                        except OSError: pass
+                        cam_log(f"TV player is now {player}")
+            elif y is not None and y >= 25: problem_ok("tv-clip-black", f"{player} بقى بيعرض الصورة (سطوع {round(y)})", "", "self")
         if TVQ.get("skip") == TVQ["now"] and TVQ["now"]:   # he long-pressed it in the app: stop, the next one goes on
             tv("close", player); last_play["skipped"] = True; cam_log(f"clip {name}: stopped from the app"); return True
         if quiet >= (2 if last_play["played"] else 9): break   # a TV just woken takes ~20 s to start VLC playing (it was judged «not played» at 12 s and a 2nd copy went over it)

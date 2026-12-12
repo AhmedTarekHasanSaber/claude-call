@@ -68,11 +68,13 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - «الحاجات الممنوعة» (he asked, Dec 12): devices op `blocks` = `blocks_view()`: names blocked per device (`/data/blocks.json`, made by `block_name`, from the usage page's «اوقفه» (act `block` {mac, name, label}) and waste calls), Windows Update house-wide (unless `/data/wu_off`), paused devices, nightly pauses; act `unblock` {id} (a Claude job; "wu" also stops the quarter WU check), resume, sched off. Opened from settings and the usage page (`blocksSheet`). The sheet shows each item once with «على <device>» / «على كل البيت» in its line and a coloured badge of what it took in the 30 days before its block (`used_mb` = `_used_before`, from usage_names; red ≥ 1 GB, amber ≥ 200 MB), so he remembers why (he asked, Dec 12); a house-wide block takes the same item's single-device blocks off (`_blocks_merge`, also at start). One line per item, the lock at the start of the line is the switch (he asked, Dec 12, instead of «رجّعه» and no second icon): closed orange = blocked, a tap swings the shackle open (green) and sends `unblock`; an unblocked item stays 30 days as an open lock (`state: off`, `off_at`), a tap closes it again (act `block` with its mac / scope); Windows Update closed again = a name block on the house and `/data/wu_off` removed. Pauses and nightly pauses keep «رجّعه». Google Drive / Photos blocked on the Mac by name (Dec 12).
 - Names: googleusercontent / storage.googleapis are «تحميلات من Google Cloud (برامج زي Claude)», dl.google «تحديثات Chrome وبرامج جوجل», Datadog its own; «Google Drive / Photos» only drive/docs/photos hosts (Dec 12: Claude downloads and Chrome updates were called Drive).
 - Clips on the TV (Dec 12, he said «شاشه سودا»): the files are fine (H.264 720p + AAC, moov first). He said the FIRST two
-  after the TV woke were black (8:26, 5:34) and the next showed. The TV's screencap (`tv shot` → `tvshot.png`,
-  `_tv_luma`) is black (16) even for a clip that shows, so it is log only («screenshot brightness … (the clip itself …)»),
-  never a reason to switch player or open a problem. Fix: after a wake, `KEYCODE_WAKEUP` + 12 s before the first clip,
-  the first player gets 25 s to come up, and «no player came up» = the same clip once more (not an H.264 copy: the file
-  is fine). `TV_PLAYERS` / `tv clipwith` stay for a manual change. Clip lengths come from the file (ffprobe, `_clipdur`).
+  after the TV woke were black (8:26, 5:34) and the next showed; later «شاشه سودا و بعد فتره بتقفل». The TV's
+  screencap (`tv shot` → `tvshot.png`, `_tv_luma`) IS true: a clip that showed gave 147 with the camera's picture,
+  the black ones 16 (I first thought it couldn't see video: wrong). Black (< 20 while the clip's own frame `_clip_luma`
+  is > 30) → pause/play → a fresh player (`tv close` + `clipwith`) → the next installed player (`TV_PLAYERS`) →
+  problem `tv-clip-black` for the NAS's Claude (VLC Settings → Video → Hardware acceleration); each step logged
+  «clip X: black, after …: N». Also after a wake: `KEYCODE_WAKEUP` + 12 s before the first clip, 25 s for the
+  player to come up, «no player came up» = the same clip once more (the file is fine). Lengths: ffprobe, `_clipdur`.
   «الكليبات»: the picked ones carry their play order (1 = on the TV now, glowing), a finished one loses its mark
   (`tvq` = now / queue / done, op `tvq` polled every 5 s while any plays); a clip playing is never queued again and its
   waiting copy goes when it starts. A long press (he asked): waiting = out of the line, playing = stops and the next
