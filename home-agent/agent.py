@@ -709,7 +709,8 @@ def watch_tv_alive():
                 if gone > 10 * 60: problem("tv-net", "التلفزيون مش على الشبكة",
                     ("من ساعة ما النور قطع: محتاج يتشغّل بالريموت مرة" if st["drops"] and st["drops"][-1][2] == "power cut" else "مش بيرد على ping ولا Wake-on-LAN")
                     + f" (من {time.strftime('%H:%M', time.localtime(st['since']))})")
-                if gone > 20 * 60 and not st.get("told"):
+                hr = time.localtime().tm_hour   # a TV off at night is normal: no call while he sleeps (Dec 12, 01:58); in the morning if still off
+                if gone > 20 * 60 and not st.get("told") and 9 <= hr < 23:
                     st["told"] = now
                     why = st["drops"][-1][2] if st["drops"] else "unknown"
                     msg = ("التلفزيون فاصل من الشبكة من ساعة ما النور قطع، ومش هيرجع غير بالريموت. "
@@ -2639,7 +2640,7 @@ def check_quota(u):
     """The line is metered (its data ran out once): with a plan set in the app, a call when the month (from the 15th)
     passes 80 % of it and again at 100 %, once each per month."""
     q = _quota(); gb = q.get("gb") or 0
-    if not gb: return
+    if not gb or not 9 <= time.localtime().tm_hour < 23: return   # not while he sleeps: the morning check tells him
     first, end = _cycle(); today = time.strftime("%Y-%m-%d")
     used = usage_table(first, today, u)["total_gb"]
     sent = q.get("sent") or {}
