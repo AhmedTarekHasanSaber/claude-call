@@ -3072,7 +3072,7 @@ def check_lines():
     for ln in lines:
         cfg = L.get(ln["unit"]); left = ln["left_gb"]
         if not cfg or left is None: continue
-        base = (ln["anchor"] or {}).get("left") or ln["gb"]
+        base = ln["gb"] or (ln["anchor"] or {}).get("left")   # low = 20 % of the plan (3 GB left of 225 is low even when he just typed it)
         if not base: continue
         key = f"{_cycle_from(ln['day'])}+{int((ln['anchor'] or {}).get('at', 0))}"
         sent = cfg.get("sent") or {}

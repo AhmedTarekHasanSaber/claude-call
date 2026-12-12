@@ -1232,7 +1232,7 @@
   }
   const gbTxt = (x) => (Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + " جيجا";
   function lineBar(x) {
-    const base = (x.anchor && x.anchor.left) || x.gb, left = x.left_gb;
+    const base = x.gb || (x.anchor && x.anchor.left), left = x.left_gb;
     const pc = left == null || !base ? 0 : Math.min(100, Math.max(0, (1 - left / base) * 100)), cls = left != null && left <= 0 ? "bad" : pc >= 80 ? "warn" : "ok";
     return `<div class="lnrow"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${!x.on ? " · واقف" : x.role === "active" ? " · شغال دلوقتي" : x.role === "standby" ? " · احتياطي" : ""}</span>
       <b class="${left == null && x.gb ? "warn" : cls}">${left == null ? (x.gb ? "اكتب الفاضل فيه ‹" : "حدّد الباقة ‹") : left <= 0 ? "خلص" : "فاضل " + gbTxt(left)}</b></div>
