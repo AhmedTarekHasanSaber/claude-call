@@ -1545,6 +1545,8 @@ def quiet_tick(now=None, sh=_quiet_sh):
             up = _quiet_running(sh); od = st.setdefault("od", {})
             for c in QUIET:
                 if c not in up: od.pop(c, None); continue
+                if c not in od:   # Dec 13 whasync was up at 23:09 after the 22:02 stop: say it, with who started it when
+                    cam_log(f"{c}: up outside its hours (since {(sh('docker inspect -f {{{{.State.StartedAt}}}} ' + c) or '?').strip()[:19]}): off again in {QUIET_ON_DEMAND // 3600} h")
                 first = od.setdefault(c, now)
                 if now - first >= QUIET_ON_DEMAND:
                     _quiet_set(c, False, sh); od.pop(c, None); did.append(("stop", c))
@@ -5081,6 +5083,10 @@ echo "== files our agent touched in the last 2 min"
 find /volume1/docker/claude-home/data -mmin -2 -type f 2>/dev/null | sed 's|.*/data/||' | head -25
 echo "== volumes"; df -h 2>/dev/null | grep -E '/volume|/mnt|/$' | head -8; echo; lsblk -o NAME,SIZE,TYPE,ROTA,MOUNTPOINT 2>/dev/null | head -20
 echo "== spinning?"; for d in /dev/sd[a-z]; do [ -b $d ] && echo "$d $($S hdparm -C $d 2>/dev/null | tail -1)"; done
+echo "== NVMe health (life used, written since new)"; for d in /dev/nvme[0-9]n1; do [ -b $d ] || continue; echo "$d $(cat /sys/block/${d#/dev/}/size 2>/dev/null | awk '{printf "%.0f GB", $1*512/1e9}')"; ($S smartctl -A $d 2>/dev/null || $S nvme smart-log $d 2>/dev/null) | grep -iE 'percent|percentage|data units written|power on hours|available spare|media.*error|critical warning|temperature:' | head -8 | sed 's/^/  /'; done
+echo "== what sits on the small system NVMe"; lsblk -no NAME,SIZE,FSTYPE,MOUNTPOINT /dev/nvme2n1 2>/dev/null; echo "-- swap"; cat /proc/swaps; grep -E '^(pswpout|pswpin) ' /proc/vmstat; free -m | head -3
+echo "-- docker root: $(docker info -f '{{.DockerRootDir}}' 2>/dev/null) on $(df -P $(docker info -f '{{.DockerRootDir}}' 2>/dev/null) 2>/dev/null | awk 'NR==2{print $1}')"
+echo "== containers up and since when"; docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | grep -E 'whasync|tdarr|themerr|ollama|brain' ; echo "-- manual-off: $(tr '\n' ' ' < /volume1/docker/portal/state/manual-off 2>/dev/null)"
 echo "== recording / busy"; uptime; ls /proc | grep -c '^[0-9]' """
 
 def house_mcp(action, mac="", minutes=0):
