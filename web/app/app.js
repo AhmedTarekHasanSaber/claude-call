@@ -1700,7 +1700,8 @@
       // 24-hour clock (he asked Dec 13: «١٣:٥٦», not «١:٥٦ م»)
       const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
       // what the camera saw (the NAS looks at one frame: no colour / very dark = night): a small sun or moon
-      // drawn like the picture he sent (Dec 13): a sun with clouds on blue, a crescent with clouds and stars on dark grey
+      // drawn like the picture he sent (Dec 13): a sun with clouds on blue, a crescent with clouds and stars on dark grey;
+      // it takes the orange play disc's place in each row (he chose it, Dec 13), the play order sits on it as a small badge
       const DN_DAY = '<svg class="dnic" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#4BAEF6"/><polygon points="37.0,7.0 40.5,12.0 46.0,9.4 46.5,15.5 52.6,16.0 50.0,21.5 55.0,25.0 50.0,28.5 52.6,34.0 46.5,34.5 46.0,40.6 40.5,38.0 37.0,43.0 33.5,38.0 28.0,40.6 27.5,34.5 21.4,34.0 24.0,28.5 19.0,25.0 24.0,21.5 21.4,16.0 27.5,15.5 28.0,9.4 33.5,12.0" fill="#FFC83D"/><circle cx="37" cy="25" r="12.5" fill="#4BAEF6"/><circle cx="37" cy="25" r="11" fill="#FFC83D"/><g transform="translate(7 30) scale(1.0)" fill="#fff"><circle cx="9" cy="9" r="7"/><circle cx="18" cy="6" r="9"/><circle cx="27" cy="10" r="6"/><rect x="2" y="9" width="31" height="7" rx="3.5"/></g><g transform="translate(34 42) scale(0.62)" fill="#fff"><circle cx="9" cy="9" r="7"/><circle cx="18" cy="6" r="9"/><circle cx="27" cy="10" r="6"/><rect x="2" y="9" width="31" height="7" rx="3.5"/></g></svg>';
       const DN_NIGHT = '<svg class="dnic" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#4A4A4A"/><circle cx="14" cy="16" r="1.3" fill="#fff"/><circle cx="24" cy="10" r="1" fill="#fff"/><circle cx="50" cy="46" r="1.2" fill="#fff"/><circle cx="10" cy="44" r="1" fill="#fff"/><circle cx="53" cy="14" r="1.1" fill="#fff"/><circle cx="44" cy="9" r="0.9" fill="#fff"/><circle cx="37" cy="26" r="14" fill="#FFC83D"/><circle cx="29" cy="20" r="12.5" fill="#4A4A4A"/><g transform="translate(8 30) scale(1.0)" fill="#fff"><circle cx="9" cy="9" r="7"/><circle cx="18" cy="6" r="9"/><circle cx="27" cy="10" r="6"/><rect x="2" y="9" width="31" height="7" rx="3.5"/></g><g transform="translate(33 42) scale(0.62)" fill="#fff"><circle cx="9" cy="9" r="7"/><circle cx="18" cy="6" r="9"/><circle cx="27" cy="10" r="6"/><rect x="2" y="9" width="31" height="7" rx="3.5"/></g></svg>';
       const dn = (c) => c.night === true ? `<span class="cldn moon" title="ليل">${DN_NIGHT}</span>` : c.night === false ? `<span class="cldn sun" title="نهار">${DN_DAY}</span>` : "";
@@ -1729,8 +1730,9 @@
           const who = c.mix ? "" : (c.cams || []).length ? c.cams.map(camName).map(esc).join(" · ") : "";
           const n = order.indexOf(c.name) + 1, st = !n ? "" : c.name === playing ? "بيشتغل على التلفزيون دلوقتي" : asked[c.name] && !(d.tvq && (d.tvq.queue || []).includes(c.name)) ? "بيتبعت للتلفزيون…" : "في الدور";
           return `<button class="row clrow${n ? " on" : ""}${c.name === playing ? " now" : ""}" data-clip="${esc(c.name)}">
-            <div class="ic pro" style="--c1:#ffb547;--c2:color-mix(in srgb,#ffb547 62%,#000)">${n ? `<b class="clnum">${n}</b>` : `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5v14l11-7z" fill="#fff"/></svg>`}</div>
-            <div class="ri"><b>${c.t ? hm(c.t) : esc(c.label || "")}${dn(c)}</b>
+            ${dn(c) ? `<div class="ic cldisc">${dn(c)}${n ? `<b class="clnum clbadge">${n}</b>` : ""}</div>`
+              : `<div class="ic pro" style="--c1:#ffb547;--c2:color-mix(in srgb,#ffb547 62%,#000)">${n ? `<b class="clnum">${n}</b>` : `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5v14l11-7z" fill="#fff"/></svg>`}</div>`}
+            <div class="ri"><b>${c.t ? hm(c.t) : esc(c.label || "")}</b>
             <small>${st ? st : [who || (c.mix ? "" : "كاميرا"), c.dur ? `${c.dur < 60 ? c.dur + " ثانية" : Math.floor(c.dur / 60) + ":" + String(c.dur % 60).padStart(2, "0") + " دقيقة"}` : ""].filter(Boolean).join(" · ")}</small></div></button>`;
         };
         const rows = groups.map((g) => {
