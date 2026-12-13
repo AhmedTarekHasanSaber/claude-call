@@ -115,7 +115,10 @@ Rules for whoever changes this project (a person or Claude):
 - Home only what matters: no Gemini explaining text («شيل الكلام ده عشان نوفر مساحه», Dec 13), no «آخر مكالمة».
 - Moves like phone apps: a page pushes in from the left and leaves to the left, a menu rises from the bottom, tabs
   fade, one move per page (a redraw never restarts it: that was the shaking). Colours stay ours; white + big red
-  was «مش لايق». Icons: Phosphor fill only.
+  was «مش لايق». Icons: Phosphor fill only. Dec 13 he said the menus were «حادة وعشوائية»: **closing goes back the
+  exact way it came** (page in .42 s / out .32 s on `--ease-out` / `--ease-in`, a menu up / down), the back bar slides
+  with its page, behind it the screen dims (no black flash); a page is dragged toward the left to close it, a menu
+  down; let go early and it settles back (`Sheets`).
 - Colours mean something (green fine, amber above usual, red needs him), always with words.
 - **A device tile only shows its state; a tap opens its options** (he said Dec 13 «مش عايز مجرد ماضغط علي زرار التلفزيون
   يشتغل و يطفي، عايز لما ادخل اختار الاوبشنز من جوا»): the TV tile opens its menu on or off (on / cameras on it / last
@@ -124,7 +127,12 @@ Rules for whoever changes this project (a person or Claude):
   volume bar (he asked Dec 13): drag or −/+ sets the TV (op `tv_vol` {set}), the number is what the TV says it is now
   (read on open and every 8 s while open; `_tv_vol_read`). Test: `tvtile_ui.js`.
 - «المشاكل»: every problem (open and solved) shows its date and time beside it (`.ptime`: day, date, hour · how long
-  ago); an open one's mark is a bare red × (`.ic.xonly`, no disc, no glow) (he asked Dec 13). Test: `solved_ui.js`.
+  ago); an open one's mark is a red glossy disc with × (`.ic.pro`, #f2443a), the same shape as the solved green ✓
+  (he asked Dec 13, replacing the bare ×). Test: `solved_ui.js`.
+- Settings (he asked Dec 13): «الحاجات الممنوعة» red; «المشاكل» coloured by what is inside (all fine green ✓, a house
+  problem not being fixed red ×, else amber); «فحص شامل» gold with a bar beside it showing how far it is (the NAS's
+  `check_view`: 9 fact steps to 50 %, Claude's part to 97 % timed by the last one; devices op `check`, polled every
+  4 s; `CheckBar`); the tests are one row «اختبارات» that opens a menu of them. Tests: `solved_ui.js`, `FullCheckBar`.
 
 - **«وانت نايم» comes when the airplane-mode sleep hours end** (he liked the card, Dec 13) and counts those same hours
   on the NAS (`Sleep.push` → `/data/sleep.json`). Tests: `night_ui.js`, `NightIsHisSleep`.

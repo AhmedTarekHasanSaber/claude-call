@@ -4856,7 +4856,7 @@ def devices_state():
         "tv": _tv_status_quick(),
         "hosts": _hosts_online(),
         "yasmina": yas_state(), "desk": _desk_quick(), "desk_err": _deskst.get("err", ""), "power": _power_info(),
-        "clips_url": _clips_url(), "last_clip": _last_clip(), "clips": _clips_list(), "tvq": tvq_view(),
+        "clips_url": _clips_url(), "last_clip": _last_clip(), "clips": _clips_list(), "tvq": tvq_view(), "check": check_view(),
         "live": bool((live["p"] and live["p"].poll() is None) or _live_pid() or live.get("app")),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
@@ -5040,6 +5040,8 @@ def devices(msg):
             if isinstance(lv, (int, float)) and not isinstance(lv, bool) and 0 <= lv <= 100: tv("vol", str(int(lv)))
             v = _tv_vol_read()
             ntfy.publish("st", {"id": rid, "kind": "devices", "tvvol": v, **({} if v else {"error": "التلفزيون مارَدّش على الصوت"})}); return
+        if op == "check":   # the settings' gold bar asks this while «فحص شامل» runs
+            ntfy.publish("st", {"id": rid, "kind": "devices", "check": check_view()}); return
         if op == "tvq":   # the clips page asks this while events he picked play: now / waiting / done
             ntfy.publish("st", {"id": rid, "kind": "devices", "tvq": tvq_view()}); return
         if op == "events":   # «سجل البيت»
@@ -5160,7 +5162,23 @@ def devices(msg):
         print("devices:", e, flush=True)
         ntfy.publish("st", {"id": rid, "kind": "devices", "error": str(e)[:200]})
 
-_check = {"busy": False}
+_check = {"busy": False, "step": 0, "of": 10, "label": "", "t0": 0.0, "claude_t0": 0.0, "last_claude": 300.0, "done_at": 0.0, "ok": None}
+CHECK_STEPS = ("الـ NAS", "الراوتر", "الأجهزة", "التلفزيون", "ياسمينا", "المكتب", "الكود", "المكالمات", "اللوجات")
+
+def check_view():
+    """How far «فحص شامل» is, for the gold bar in the settings (he asked Dec 13): the facts are 9 steps (to 50 %), then
+    Claude digs and fixes (to 97 %, timed by how long the last one took). Kept in memory only."""
+    c = _check
+    if not c["busy"]: return {"busy": False, "done_at": int(c["done_at"]), "ok": c["ok"]}
+    if c["claude_t0"]:
+        pct = 50 + min(47, int(47 * (time.time() - c["claude_t0"]) / max(60.0, c["last_claude"])))
+        label = "Claude بيراجع ويصلّح"
+    else:
+        pct = int(50 * c["step"] / len(CHECK_STEPS)); label = "بيفحص " + c["label"]
+    return {"busy": True, "pct": pct, "label": label, "since": int(c["t0"])}
+
+def _check_step(i):
+    _check.update(step=i, label=CHECK_STEPS[min(i, len(CHECK_STEPS) - 1)])
 
 def _sh(argv, t=60):
     try:
@@ -5175,37 +5193,46 @@ def full_check(msg):
     rid = msg.get("id", "")
     if _check["busy"]:
         ntfy.publish("st", {"id": rid, "kind": "check", "result": "الفحص الشامل شغال بالفعل، هيكلمك أول ما يخلص"}); return
-    _check["busy"] = True
+    _check.update(busy=True, step=0, label=CHECK_STEPS[0], t0=time.time(), claude_t0=0.0, ok=None)
     try:
         ntfy.publish("st", {"id": rid, "kind": "check", "result": "بدأ الفحص الشامل"})
         f = {"at": time.strftime("%F %T"), "agent": RUNNING[:7]}
         f["nas"] = _sh(["ssh", "nas", "uptime; free -m | head -2; df -h /volume1 | tail -1; "
                         "docker ps -a --format '{{.Names}} {{.Status}}' | grep -v ' Up '; echo up: $(docker ps -q | wc -l); "
                         "docker ps --format '{{.Names}} {{.Status}}' | grep -i -E 'unhealthy|restarting'"], 90)
+        _check_step(1)
         f["router"] = _sh(["ssh", "router", "uptime; date; cru l; echo acct: $(iptables -nL CCACCT | tail -n +3 | wc -l); "
                            "iptables -nL FORWARD | sed -n 3p; echo vpn: $(nvram get vpn_client1_state); ping -c2 -W3 8.8.8.8 | tail -1; "
                            "echo page: $(grep -c ta_bill /www/TrafficAnalyzer_Statistic.asp); "
                            "sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db \"select count(*), datetime(max(timestamp),'unixepoch','localtime') from traffic\"; "
                            "ls -la /jffs/ta_backup.db; grep -E 'ta-keep|BWANA.*remove|kernel: .*(error|fail)' /tmp/syslog.log | tail -6; "
                            "echo wifi: $(wl -i eth1 assoclist | wc -l) $(wl -i eth2 assoclist | wc -l); df -h /jffs | tail -1"], 90)
+        _check_step(2)
         try:
             d = devices_state()
             f["devices"] = {k: d.get(k) for k in ("cams", "tv", "yasmina", "desk", "desk_err", "hosts", "speaker", "cams_tv", "last_clip")}
             f["power"] = (d.get("power") or {}).get("cuts", [])[:5]
         except Exception as e: f["devices"] = f"FAIL {e}"
+        _check_step(3)
         f["tv"] = tv("status", t=30)
         try: f["tv_alive"] = json.load(open(TV_ALIVE))
         except Exception: f["tv_alive"] = None
+        _check_step(4)
         f["yasmina"] = _sh(["sh", "-c", "tail -3 /data/yasmina*.log 2>/dev/null"], 10)
+        _check_step(5)
         f["desk"] = _sh(["python3", "/app/desk.py", "status"], 60)
+        _check_step(6)
         f["code"] = _sh(["sh", "-c", "cd /app && for x in *.py; do python3 -m py_compile $x || echo BAD $x; done; sh -n tv.sh || echo BAD tv.sh; echo compiled"], 60)
+        _check_step(7)
         try:
             calls = open(os.path.join(CALLS_DIR, time.strftime("%Y-%m") + ".jsonl"), encoding="utf-8").read().splitlines()[-30:]
             f["calls"] = [[c.get("title"), c.get("seconds"), call_issues(c)] for c in (json.loads(x) for x in calls) if call_issues(c)][-10:]
         except Exception as e: f["calls"] = f"FAIL {e}"
+        _check_step(8)
         f["logs"] = _sh(["sh", "-c", f"tail -40 {CAM_LOG} 2>/dev/null; tail -15 {TV_WAKE_LOG} 2>/dev/null; tail -15 {TV_NET_LOG} 2>/dev/null"], 10)
         facts = json.dumps(f, ensure_ascii=False, default=str)[:14000]
         ntfy.publish("diag", {"probe": "full-check", "facts": facts[:3500]})
+        _check.update(step=len(CHECK_STEPS), claude_t0=time.time())
         result, sid = run_claude(
             "صاحب البيت داس «فحص شامل» في التطبيق: عايز فحص دقيق وعميق لكل حاجة في البيت ولكل جهاز وللكود، بجد مش شكليًا. "
             "دي الحقايق اللي اتجمعت دلوقتي (JSON):\n" + facts + "\n\n"
@@ -5220,17 +5247,20 @@ def full_check(msg):
             "تلمس كاميرا hasky، تكتب أو تطلب باسوردات، أو تقفل التلفزيون وحد بيتفرج. 4) في الآخر قوله بالمصري، قصير ومرتب: "
             "اللي سليم في سطر، اللي كان بايظ واتصلح، واللي محتاج منه هو حاجة بالظبط. "
             "بعد كده، لكل مشكلة لسه مااتحلتش اكتب سطر لوحده بالشكل ده بالظبط: PROBLEM: <مفتاح قصير بالإنجليزي> | <عنوان قصير بالمصري> | <التفاصيل والسبب>", mode="command")
+        _check["last_claude"] = max(60.0, time.time() - _check["claude_t0"])
         found = re.findall(r"^PROBLEM:\s*([^|\n]+)\|([^|\n]+)\|?(.*)$", result, re.M)
         for k in [k for k in _prob_load() if k.startswith("chk:")]:
             if k not in ["chk:" + x[0].strip() for x in found]: problem_ok(k)
         for k, t, dt in found: problem("chk:" + k.strip()[:40], t.strip(), dt.strip())
         result = re.sub(r"^PROBLEM:.*$\n?", "", result, flags=re.M).strip()
+        _check["ok"] = not found
         report(result, sid, "الفحص الشامل")
         diag("full check: " + result[:300])
     except Exception as e:
         diag(f"full check failed: {e}")
+        _check["ok"] = False
         report(f"الفحص الشامل وقف في النص بسبب خطأ: {str(e)[:150]}. هحاول أصلّحه.", None, "الفحص الشامل")
-    finally: _check["busy"] = False
+    finally: _check.update(busy=False, done_at=time.time(), claude_t0=0.0)
 
 def commands():
     for msg in ntfy.stream("cmd"): on_cmd(msg)

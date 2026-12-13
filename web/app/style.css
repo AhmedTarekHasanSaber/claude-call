@@ -707,27 +707,31 @@ html.light .housecard .hlines{background:var(--card2)}
 @keyframes clnow{50%{box-shadow:0 0 0 5px rgba(255,181,71,.15),0 0 26px rgba(255,181,71,.35)}}
 
 /* ---- smooth moves everywhere (he asked, Dec 12) ---- */
-:root{--ease-out:cubic-bezier(.05,.7,.1,1);--ease-in:cubic-bezier(.3,0,.8,.15)}
-/* Pages and menus move the way phone apps do (Material 3 / iOS): a page opened from a button is pushed in whole from
-   the side it goes back to (RTL: the left) and leaves the same way; a menu rises from the bottom and goes down; tabs
-   fade. One move per page: the page's box (.fs, kept across redraws) moves, never its rows, so a redraw while it
-   moves doesn't start it again (that was the shaking). */
-.fs.opening{animation:pushin .34s var(--ease-out) both;will-change:transform}
-.fs.closing{pointer-events:none;animation:pushout .22s var(--ease-in) both;will-change:transform}
-.fs.closing.carrier{animation:none}
+:root{--ease-out:cubic-bezier(.22,1,.36,1);--ease-in:cubic-bezier(.5,0,.75,0)}
+/* Pages and menus move the way phone apps do (Material 3 / iOS), each one back the way it came (he asked Dec 12, and
+   Dec 13 «حادة وعشوائية… تفتح و تقفل باتجاه عكسي بحركة انسيابية»): a page is pushed in whole from the left (RTL
+   forward) over the page under it, which dims (it was a black screen at once: harsh), and leaves to the left while the
+   dim lifts; the back bar is part of the page and moves with it; a menu rises from the bottom and goes back down.
+   Open 420 ms decelerating, close 320 ms accelerating (the same path reversed). One move per page: the page's box
+   (.fs, kept across redraws) moves, never its rows, so a redraw while it moves doesn't start it again. */
+.fs.opening>.sheet{animation:pushin .42s var(--ease-out) both;will-change:transform}
+.fs.opening>.sheet-bg{animation:fsbg .42s var(--ease-out) both}
+.fs.closing{pointer-events:none}
+.fs.closing>.sheet{animation:pushout .32s var(--ease-in) both;will-change:transform}
+.fs.closing>.sheet-bg{animation:fsbgout .32s var(--ease-in) both}
+.fs.closing.carrier>*{animation:none}
 @keyframes pushin{from{transform:translateX(-100%)}to{transform:none}}
 @keyframes pushout{to{transform:translateX(-100%)}}
-.fs:has(>.hostmenu).opening{animation:none}.fs:has(>.hostmenu).closing{animation:none}
-.fs.opening>.sheet.hostmenu{animation:menuin .32s var(--ease-out) both}
-.fs.opening:has(>.hostmenu)>.sheet-bg{animation:fsbg .24s linear both}
-.fs.closing>.sheet.hostmenu{animation:menuout .2s var(--ease-in) both}
-.fs.closing:has(>.hostmenu)>.sheet-bg{animation:fsbgout .2s linear both}
+.fs.opening>.sheet.hostmenu{animation:menuin .42s var(--ease-out) both}
+.fs.closing>.sheet.hostmenu{animation:menuout .3s var(--ease-in) both}
 @keyframes menuin{from{transform:translateY(100%)}to{transform:none}}
 @keyframes menuout{to{transform:translateY(100%)}}
 @keyframes fsbg{from{opacity:0}}
 @keyframes fsbgout{to{opacity:0}}
-.sheetback.show{animation:fsbg .2s linear both}
-.sheetback.leaving{opacity:0;transition:opacity .18s linear}
+.sheetback.show{animation:pushin .42s var(--ease-out) both}
+.sheetback.show.withmenu{animation:fsbg .3s linear both}
+.sheetback.leaving{animation:pushout .32s var(--ease-in) both}
+.sheetback.leaving.withmenu{animation:fsbgout .3s linear both}
 /* a press: a small dip */
 .row,.opt,.chip,.dtile,.clrow,.clday,.hlines,.hnet,.htiles button,.quick button,.probbtns .chip{transition:transform .15s var(--ease-out),background-color .2s linear}
 .row:active,.clrow:active,.clday:active{transform:scale(.985)}
@@ -738,10 +742,10 @@ html.light .housecard .hlines{background:var(--card2)}
 .toast{transition:transform .38s var(--ease-out),opacity .28s var(--ease-out)}
 /* a day of clips opening: its events slide down into place */
 .clview .clday.on+.card.justopen{animation:fsbg .25s linear both}
-@media (prefers-reduced-motion:reduce){.fs.opening,.fs.closing,.fs.opening>*,.fs.closing>*,.sheetback.show{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.fs.opening,.fs.closing,.fs.opening>*,.fs.closing>*,.sheetback.show,.sheetback.leaving{animation:none!important}}
 .useview .planbar .pbar i{transition:width .6s cubic-bezier(.22,1,.36,1)}
 .clview .clrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.fs.closing.dragged{animation:fsbgout .2s linear both}
+.fs.closing.dragged>.sheet{animation:none}.fs.closing.dragged>.sheet-bg{animation:fsbgout .26s linear both}
 .oneui-head .st button.dot.rxoff{box-shadow:0 0 0 3px var(--bg,#111),0 0 0 5px #f2443a}
 
 /* «المشاكل» (Dec 13): a plain red × without the shaded disc, and each problem's day and time beside it */
@@ -760,3 +764,12 @@ html.light .housecard .hlines{background:var(--card2)}
 .hmvr input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .hmvr input[type=range]:disabled{opacity:.4}
 .hmvr input[type=range]:focus-visible{box-shadow:0 0 0 3px rgba(79,180,255,.5)}
+
+/* «فحص شامل» (Dec 13): gold, with a bar of how far the check is */
+.row.gold .ri b{color:#f3c55a}
+.chkbar{height:6px;border-radius:3px;background:rgba(224,168,46,.18);margin-top:8px;overflow:hidden}
+.chkbar[hidden]{display:none}
+.chkbar i{display:block;height:100%;width:2%;border-radius:3px;background:linear-gradient(90deg,#c8901c,#f3c55a);transition:width .8s cubic-bezier(.22,1,.36,1);
+  background-size:200% 100%;animation:chkshine 1.6s linear infinite}
+@keyframes chkshine{from{background-position:200% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.chkbar i{animation:none;transition:none}}

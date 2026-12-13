@@ -191,9 +191,6 @@ class OutsideDoor(unittest.TestCase):
         finally:
             agent.CLIPS, agent.OUT_PORT = old
 
-if __name__ == "__main__":
-    unittest.main()
-
 class Lan(Base):
     """The house without internet: the phone talks to the NAS's own LAN server with the same signed messages."""
     @classmethod
@@ -643,3 +640,31 @@ class NightIsHisSleep(Base):
         n = agent._night_summary(); lt = time.localtime(n["to"])
         self.assertEqual((lt.tm_hour, lt.tm_min, n["to"] - n["from"]), (7, 15, (5 * 60 + 45) * 60))
         self.assertLessEqual(n["to"], time.time()); self.assertGreater(n["to"], time.time() - 86400)   # the last night that ended
+
+
+class FullCheckBar(unittest.TestCase):
+    """The gold «فحص شامل» bar (he asked Dec 13): facts fill to 50 %, Claude's part to 97 %, then done with ok."""
+    def setUp(self):
+        self.saved = dict(agent._check)
+
+    def tearDown(self):
+        agent._check.clear(); agent._check.update(self.saved)
+
+    def test_progress(self):
+        c = agent._check
+        c.update(busy=False, done_at=0, ok=None)
+        self.assertEqual(agent.check_view()["busy"], False)
+        c.update(busy=True, step=0, label=agent.CHECK_STEPS[0], t0=time.time(), claude_t0=0.0)
+        self.assertEqual(agent.check_view()["pct"], 0)
+        agent._check_step(4)
+        v = agent.check_view(); self.assertTrue(0 < v["pct"] < 50); self.assertIn(agent.CHECK_STEPS[4], v["label"])
+        c.update(step=len(agent.CHECK_STEPS), claude_t0=time.time() - 150, last_claude=300)
+        v = agent.check_view(); self.assertTrue(70 <= v["pct"] <= 75, v)
+        c.update(claude_t0=time.time() - 9999)
+        self.assertEqual(agent.check_view()["pct"], 97)
+        c.update(busy=False, done_at=time.time(), ok=True)
+        v = agent.check_view(); self.assertEqual((v["busy"], v["ok"]), (False, True))
+
+
+if __name__ == "__main__":
+    unittest.main()

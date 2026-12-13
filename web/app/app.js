@@ -269,7 +269,7 @@
     Element.prototype.remove = function () {
       if (this._closing || !isSheet(this) || calm() || this.classList.contains("carrier")) { rm.call(this); return; }
       this._closing = true; this.classList.remove("opening"); this.classList.add("closing"); if (this._dragClose) this.classList.add("dragged");
-      setTimeout(() => rm.call(this), this._dragClose ? 200 : 230);
+      setTimeout(() => rm.call(this), this._dragClose ? 260 : 330);   // the closing move's length in style.css
     };
     new MutationObserver((ms) => {
       for (const m of ms) {
@@ -296,7 +296,11 @@
         back.querySelector("button").onclick = () => { const top = stack[stack.length - 1]; if (top) top.remove(); };
         document.documentElement.appendChild(back);   // outside body, so it is not taken for a sheet
       }
+      // the bar is part of the page: it comes in with the first page and goes out with the last one, the same way
+      // (Dec 13 he said the moves were random: the bar faded on its own while the page slid)
+      const was = back.classList.contains("show");
       back.classList.toggle("show", stack.length > 0);
+      if (!was && stack.length) { const menu = stack[0].querySelector(":scope > .hostmenu"); back.classList.toggle("withmenu", !!menu); }
       back.classList.toggle("leaving", stack.length > 0 && stack.every((n) => n._closing));
     }
     window.addEventListener("popstate", () => {
@@ -304,26 +308,49 @@
       const top = stack.pop(); if (top) top.remove();
     });
     window.addEventListener("hashchange", () => { while (stack.length) stack.pop().remove(); });
-    // drag down from the top of a sheet to close it
+    // a drag closes a sheet back the way it came (he asked Dec 13: a move and its reverse): a menu, which rose from the
+    // bottom, is dragged down; a page, which came in from the left, is pushed back to the left (like the back swipe)
     let drag = null, touching = false, waiting = [];
+    const sideScroll = (el, sh) => { for (let n = el; n && n !== sh; n = n.parentElement) {
+      const o = getComputedStyle(n).overflowX; if ((o === "auto" || o === "scroll") && n.scrollWidth > n.clientWidth + 2) return true; } return false; };
     document.addEventListener("touchstart", (e) => {
       const sh = e.target.closest && e.target.closest("body > div > .sheet");
       if (!sh) return;
       touching = true;
-      drag = e.touches.length > 1 || e.target.closest("input,textarea,[data-nodrag]") || sh.scrollTop > 0 ? null : { sh, y0: e.touches[0].clientY, dy: 0 };
+      const menu = sh.classList.contains("hostmenu");
+      drag = e.touches.length > 1 || e.target.closest("input,textarea,[data-nodrag]") || (menu && sh.scrollTop > 0) || (!menu && sideScroll(e.target, sh)) ? null
+        : { sh, menu, x0: e.touches[0].clientX, y0: e.touches[0].clientY, d: 0, axis: menu ? "y" : "" };
     }, { passive: true });
     document.addEventListener("touchmove", (e) => {
       if (!drag) return;
-      const dy = e.touches[0].clientY - drag.y0;
-      if (drag.sh.scrollTop > 0 || (dy < 0 && !drag.dy)) { drag = null; return; }   // he is scrolling, not closing
-      drag.dy = Math.max(0, dy); drag.sh.style.transition = "none"; drag.sh.style.transform = `translateY(${drag.dy}px)`;
+      const dx = e.touches[0].clientX - drag.x0, dy = e.touches[0].clientY - drag.y0;
+      if (!drag.axis) {   // a page: only a sideways move toward the left closes it; up / down is his scrolling
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.3 && dx < 0) drag.axis = "x"; else { drag = null; return; }
+      }
+      if (drag.axis === "y") {
+        if (drag.sh.scrollTop > 0 || (dy < 0 && !drag.d)) { drag = null; return; }   // he is scrolling, not closing
+        drag.d = Math.max(0, dy); drag.sh.style.transition = "none"; drag.sh.style.transform = `translateY(${drag.d}px)`;
+      } else {
+        drag.d = Math.max(0, -dx); const t = `translateX(${-drag.d}px)`;
+        drag.sh.style.transition = "none"; drag.sh.style.transform = t;
+        if (back && stack.length === 1) { back.style.transition = "none"; back.style.transform = t; }
+      }
     }, { passive: true });
     const end = () => {
       if (drag) {
-        const { sh, dy } = drag; drag = null;
-        if (dy > 110 && sh.parentNode) {   // it goes on down from where the finger left it
-          sh.parentNode._dragClose = true; sh.style.transition = "transform .2s cubic-bezier(.4,0,1,1)"; sh.style.transform = "translateY(100%)"; sh.parentNode.remove();
-        } else { sh.style.transition = "transform .3s cubic-bezier(.22,1,.36,1)"; sh.style.transform = ""; setTimeout(() => { sh.style.transition = ""; }, 320); }
+        const { sh, d, axis } = drag; drag = null;
+        const far = axis === "y" ? d > 110 : d > Math.min(120, window.innerWidth * .3);
+        const out = axis === "y" ? "translateY(100%)" : "translateX(-100%)";
+        if (far && sh.parentNode) {   // it goes on from where the finger left it, the way it came
+          sh.parentNode._dragClose = true; sh.style.transition = "transform .26s cubic-bezier(.4,0,1,1)"; sh.style.transform = out;
+          if (axis === "x" && back && stack.length === 1) { back.style.transition = "transform .26s cubic-bezier(.4,0,1,1)"; back.style.transform = out; setTimeout(() => { back.style.transition = ""; back.style.transform = ""; }, 300); }
+          sh.parentNode.remove();
+        } else if (d) {   // not far enough: it settles back
+          const ease = "transform .32s cubic-bezier(.22,1,.36,1)"; sh.style.transition = ease; sh.style.transform = "";
+          if (back) { back.style.transition = ease; back.style.transform = ""; }
+          setTimeout(() => { sh.style.transition = ""; if (back) back.style.transition = ""; }, 340);
+        }
       }
       touching = false; const w = waiting; waiting = []; w.forEach((f) => f());
     };
@@ -2377,6 +2404,27 @@
     try { const d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); if (d && !(d.heard > 0)) n++; } catch (x) {}
     return n + houseProblems().length;
   }
+  // «فحص شامل»'s gold bar (he asked Dec 13): how far the NAS is (op "check": the facts to 50 %, then Claude to 97 %),
+  // asked every 4 s while it runs and the settings are open
+  const CheckBar = {
+    t: 0,
+    show(c) {
+      const bar = document.getElementById("chkbar"), fill = document.getElementById("chkfill"), sm = document.getElementById("chks"); if (!bar) return;
+      if (c && c.busy) { bar.hidden = false; fill.style.width = Math.max(2, Math.min(100, c.pct || 0)) + "%"; if (sm) sm.textContent = (c.label || "بيفحص") + "… " + (c.pct || 0) + "٪"; }
+      else { if (!bar.hidden) { fill.style.width = "100%"; setTimeout(() => { const b = document.getElementById("chkbar"); if (b) b.hidden = true; }, 900); }
+        if (sm && c && c.done_at) sm.textContent = "آخر فحص " + checkAt() + (c.ok === true ? " · كله سليم ✓" : c.ok === false ? " · لقى حاجات، شوف «المشاكل»" : ""); }
+    },
+    watch() {
+      clearTimeout(this.t);
+      this.t = setTimeout(() => { if (!document.getElementById("chkbar")) return;
+        nasDevices({ op: "check" }).then((b) => { if (b && b.check) { this.show(b.check); if (b.check.busy) this.watch(); } else this.watch(); }).catch(() => this.watch()); }, 4000);
+    },
+    start() {   // the settings opened: a check that is running shows its bar at once
+      let c = null; try { c = (JSON.parse(localStorage.getItem("devState") || "null") || {}).check; } catch (e) {}
+      const pressed = Date.now() - (+localStorage.getItem("checkAt") || 0) < 20 * 60000;
+      if ((c && c.busy) || pressed) { if (c && c.busy) this.show(c); this.watch(); }
+    },
+  };
   function checkAt() {   // when «فحص شامل» was last pressed, for its row
     const t = +localStorage.getItem("checkAt") || 0; if (!t) return "";
     const d = new Date(t), today = new Date().toDateString() === d.toDateString();
@@ -2451,8 +2499,8 @@
     const when = (t) => t ? `<small class="ptime">${esc(new Date(t * 1000).toLocaleString("ar-EG", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }))} · ${ago(t)}</small>` : "";
     // a problem tried 3 times and still there won't fix itself: say so, show what can be done instead, and «سيبها» hides it a month
     const house = () => { const ps = houseProblems(); return `<div class="sec">البيت${fresh ? "" : " · بيتحدّث…"}</div><div class="card">${ps.length ? ps.map((p) => { const stuck = !p.fixing && (p.tries || 0) >= 3;
-        // a plain red × (he asked Dec 13: red, without the shaded disc round it); blue turning arrows while it is being fixed
-        return `<div class="row probrow">${p.fixing ? `<div class="ic pro" style="--c1:#0a84ff;--c2:color-mix(in srgb,#0a84ff 62%,#000)">${I.repeat}</div>` : `<div class="ic xonly">${I.xmark}</div>`}
+        // the same glossy disc as a solved one's green ✓, red with an × (he asked Dec 13, after the bare ×); blue turning arrows while it is being fixed
+        return `<div class="row probrow">${p.fixing ? `<div class="ic pro" style="--c1:#0a84ff;--c2:color-mix(in srgb,#0a84ff 62%,#000)">${I.repeat}</div>` : `<div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.xmark}</div>`}
           <div class="ri"><b>${esc(p.title)}</b>${when(p.since)}<small class="wrap">${stuck ? "اتحاول " + p.tries + " مرات وماتحلتش لوحدها. " : ""}${esc(p.detail || "")}${p.fixing ? " · بيتصلّح دلوقتي، استنى النتيجة" : !stuck && p.tries ? " · اتحاول " + p.tries + " مرة" + (p.note ? ": " + esc(p.note.slice(-90)) : "") : stuck && p.note ? " · آخر محاولة: " + esc(p.note.slice(-120)) : ""}</small>
           ${p.fixing ? "" : `<span class="probbtns"><button class="chip" data-fix="${esc(p.key)}">${stuck ? "حاول تاني" : "صلّحها"}</button><button class="chip" data-dis="${esc(p.key)}">سيبها</button></span>`}</div></div>`; }).join("")
         : `<div class="empty">مفيش مشاكل في البيت دلوقتي</div>`}</div>${solved()}`; };
@@ -2463,7 +2511,7 @@
     const body = `      <div id="ishouse">${house()}</div>
       ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
         const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-        return `<div class="sec">التطبيق: آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic xonly">${I.xmark}</div>
+        return `<div class="sec">التطبيق: آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.xmark}</div>
           <div class="ri"><b>${esc(e.reason || "اتقطع من غير سبب")}${e.code ? " · كود " + e.code : ""}</b>
           <small>${when} · ${e.where === "mid-call" ? "في نص المكالمة بعد " + (e.seconds || 0) + " ثانية" : e.where === "connect" ? "وهو بيتصل" : esc(e.where)}${e.quota ? " · الحد خلص" : ""}</small></div></div></div>`; })()}
       ${(() => { let d; try { d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); } catch (x) {} if (!d) return "";
@@ -2512,7 +2560,7 @@
       <div class="card">
         <button class="row" id="devs"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
           <div class="ri"><b>الأجهزة اللي في البيت</b><small class="wrap">التلفزيون وياسمينا والكاميرات والراوتر والكمبيوترات</small></div></button>
-        <button class="row" id="blocks"><div class="ic pro" style="--c1:#ff9f43;--c2:color-mix(in srgb,#ff9f43 62%,#000)">${I.lock}</div>
+        <button class="row" id="blocks"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.lock}</div>
           <div class="ri"><b>الحاجات الممنوعة</b><small class="wrap">اللي اتوقف في البيت، وترجّع أي حاجة منهم</small></div></button>
       </div>
       <div class="sec">الصوت</div>
@@ -2536,17 +2584,18 @@
         ${(() => { const n = permIssues(s); return `<button class="row" id="perms"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.lock}</div>
           <div class="ri"><b>الصلاحيات</b><small class="${n ? "warn" : "ok"}">${n ? n + " محتاجة تظبيط · دوس هنا" : "كلها تمام"}</small></div></button>`; })()}
       </div>
-      ${(() => { const n = issuesCount(); return `<div class="sec">المشاكل</div><div class="card"><button class="row" id="issues"><div class="ic pro" style="--c1:${n ? "#ff9f0a" : "var(--green)"};--c2:color-mix(in srgb,${n ? "#ff9f0a" : "var(--green)"} 62%,#000)">${I.phone}</div>
-          <div class="ri"><b>المشاكل</b><small class="${n ? "warn" : "ok"}">${n ? n + " مشكلة · دوس تشوف وتصلّح" : "مفيش مشاكل"}</small></div></button></div>`; })()}
+      ${(() => { // its colour says what is inside (he asked Dec 13): all fine green, a house problem red, only the phone's own / being fixed amber
+        const n = issuesCount(), hp = houseProblems(), red = hp.some((p) => !p.fixing), col = !n ? "var(--green)" : red ? "#f2443a" : "#ff9f0a";
+        return `<div class="sec">المشاكل</div><div class="card"><button class="row" id="issues"><div class="ic pro" style="--c1:${col};--c2:color-mix(in srgb,${col} 62%,#000)">${n ? I.xmark : I.tick}</div>
+          <div class="ri"><b>المشاكل</b><small class="${!n ? "ok" : red ? "bad" : "warn"}">${n ? n + " مشكلة · دوس تشوف وتصلّح" : "مفيش مشاكل"}</small></div></button></div>`; })()}
       <div class="sec">فحص شامل</div>
-      <div class="card"><button class="row" id="fullcheck"><div class="ic pro" style="--c1:#0a84ff;--c2:color-mix(in srgb,#0a84ff 62%,#000)">${I.check}</div>
-          <div class="ri"><b>فحص شامل لكل حاجة</b><small>${checkAt() ? "آخر فحص " + checkAt() + " · " : ""}الـ NAS والراوتر والنت والأجهزة والكاميرات والتلفزيون والكود. بياخد كام دقيقة وبيكلمك بالنتيجة</small></div></button></div>
+      <div class="card"><button class="row gold" id="fullcheck"><div class="ic pro" style="--c1:#e0a82e;--c2:color-mix(in srgb,#e0a82e 55%,#000)">${I.check}</div>
+          <div class="ri"><b>فحص شامل لكل حاجة</b><small id="chks">${checkAt() ? "آخر فحص " + checkAt() + " · " : ""}الـ NAS والراوتر والنت والأجهزة والكاميرات والتلفزيون والكود. بياخد كام دقيقة وبيكلمك بالنتيجة</small>
+          <div class="chkbar" id="chkbar" hidden><i id="chkfill"></i></div></div></button></div>
       <div class="sec">اختبارات</div>
       <div class="card">
-        <button class="row" id="test"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
-          <div class="ri"><b>جرّب مكالمة واردة</b><small>يرن عليك كأن Claude محتاج قرار</small></div></button>
-        <button class="row" id="e2e"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.server}</div>
-          <div class="ri"><b>اختبار كامل عن طريق السيرفر</b><small id="e2es">يبعت سؤال للسيرفر ويستنى الموبايل يرن</small></div></button>
+        <button class="row" id="tests"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.phone}</div>
+          <div class="ri"><b>اختبارات</b><small id="e2es">مكالمة واردة تجريبية، أو اختبار كامل عن طريق السيرفر</small></div><span class="chev">‹</span></button>
       </div>
       <div class="sec">عن التطبيق</div>
       <div class="card">
@@ -2618,7 +2667,7 @@
 
   function bindHome(s) {
     const on = (id, ev, f) => { const e = $("#" + id); if (e) e[ev] = f; };
-    on("e2e", "onclick", async () => {
+    const e2eRun = async () => {
       const st = JSON.parse(native.getState()), out = $("#e2es");
       if (!st.enabled) { out.textContent = "شغّل الاستقبال الأول (دوس على الحالة تحت «فريدة»)"; out.className = "warn"; return; }
       const id = "e2e-" + Date.now();
@@ -2641,7 +2690,7 @@
           }
         }, 1000);
       } catch (e) { out.className = "warn"; out.textContent = "مفيش اتصال بالسيرفر: " + (e.message || e); }
-    });
+    };
     on("dial", "onclick", () => { location.hash = "call-dial"; });
     on("msgdial", "onclick", msgSheet);
     on("hlogrow", "onclick", () => houseLog());
@@ -2681,7 +2730,10 @@
       }
       rules[id] = r; native.setRules(JSON.stringify(rules)); native.vibrate(15);
     });
-    on("test", "onclick", () => { native.testCall(2500); toast("هيرن كمان ثانيتين… اقفل الشاشة لو تحب"); });
+    // the two tests behind one button (he asked Dec 13)
+    on("tests", "onclick", () => actionMenu("اختبارات", "اختار الاختبار", false, [
+      ["جرّب مكالمة واردة (يرن عليك كأن Claude محتاج قرار)", () => { native.testCall(2500); toast("هيرن كمان ثانيتين… اقفل الشاشة لو تحب"); }],
+      ["اختبار كامل عن طريق السيرفر (سؤال للسيرفر والموبايل يرن)", () => e2eRun()]]));
     on("st", "onclick", () => {   // receiving off: the status line under the title turns it back on
       if (JSON.parse(native.getState()).enabled) return;
       native.start(); native.vibrate(15); toast("✓ الاستقبال اشتغل"); setTimeout(renderHome, 600);
@@ -2702,11 +2754,12 @@
     on("perms", "onclick", () => permsSheet());
     on("conn", "onclick", () => connSheet());
     on("issues", "onclick", () => issuesSheet());
+    if (document.getElementById("chkbar")) CheckBar.start();
     on("fullcheck", "onclick", () => {   // the NAS gathers the facts, Claude digs into anything off, fixes it and calls with the result
       native.vibrate(15);
       const id = "chk-" + Date.now().toString(36);
       Home.publish("cmd", { id, kind: "check", command: "full" }, "command")
-        .then(() => { localStorage.setItem("checkAt", String(Date.now())); toast("✓ الفحص الشامل بدأ · هيكلمك بالنتيجة لما يخلص"); const sm = document.querySelector("#fullcheck small"); if (sm) sm.textContent = "بدأ " + checkAt() + " · بيفحص دلوقتي وهيكلمك بالنتيجة"; })
+        .then(() => { localStorage.setItem("checkAt", String(Date.now())); toast("✓ الفحص الشامل بدأ · هيكلمك بالنتيجة لما يخلص"); CheckBar.show({ busy: true, pct: 1, label: "بيبدأ" }); CheckBar.watch(); })
         .catch((e) => toast("ماوصلش للبيت: " + e.message));
     });
     on("pop", "onclick", () => native.openPopUp());
