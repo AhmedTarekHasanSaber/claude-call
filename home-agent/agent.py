@@ -1091,6 +1091,15 @@ def clip_prep_loop():
     often stayed black on the TV while their baseline copy (`_h264`) always showed the picture, so each new clip is
     copied that way once it is finished (a minute old), newest first, one at a time, gently (nice)."""
     time.sleep(120)
+    try:   # split screens left half-written by a failed mosaic (Dec 13 mix-281ee001b3: 0 s in «الكليبات», can't play)
+        for f in os.listdir(CLIPS):
+            fp = os.path.join(CLIPS, f)
+            if f.startswith("mix-") and f.endswith(".mp4") and time.time() - os.path.getmtime(fp) > 900 \
+                    and re.search(r"moov atom not found|Invalid data", subprocess.run(["ffprobe", "-v", "error", fp], capture_output=True, text=True, timeout=20).stderr):
+                for x in (fp, fp[:-4] + ".json"):
+                    if os.path.exists(x): os.remove(x)
+                _clipsl["key"] = None; cam_log(f"{f}: a broken split screen (never finished), removed")
+    except Exception as e: print("clip sweep:", e, flush=True)
     while True:
         if os.path.exists(FACE_SCRIPT): mix_backfill()
         try:
