@@ -1501,7 +1501,10 @@ def _live_fail(why, detail):
     problem("live-tv", "البث الحي مش بيشتغل على التلفزيون",
             f"زرار «اعرض الكاميرات على التلفزيون» في التطبيق بيشغّل live_start في /app/agent.py: ffmpeg بيعمل HLS من لينكات RTSP اللي في "
             f"{RTSP_FILE} (شاشة مقسومة بساعة) على /live.m3u8 في سيرفر الكليبات، والتلفزيون بيفتحه بـ `tv clip <url>` في VLC. "
-            f"وقف عند: {why}. {detail} جرّب `python3 /app/live_tv.py on` واتأكد إن التلفزيون بيعرض الكاميرات، وصلّح السبب "
+            f"وقف عند: {why}. {detail} "
+            "المجرّب من الماك Dec 13 على كاميرات EZVIZ CV206 عندنا: اللينك الشغال `rtsp://admin:<Verification Code>@<ip>:554/h264/ch1/sub/av_stream` "
+            "(أو /H.264 للجودة العالية)، الباسورد هو الـ Verification Code المكتوب على ملصق الكاميرا وهو نفسه اللي Surveillance Station بيسجّل بيه "
+            "(Basic auth بيرد 200؛ اليوزر admin). Cam1 بورت 554 بتاعها مقفول (الـ local stream مقفول من تطبيق EZVIZ: دي تتقال لصاحب البيت). جرّب `python3 /app/live_tv.py on` واتأكد إن التلفزيون بيعرض الكاميرات، وصلّح السبب "
             f"(لينك RTSP اتغير / الكاميرا قافلة الـ local stream / Surveillance Station ماسك الاتصال / VLC مش بيفتح HLS)، وبعدين `off`.")
     return why
 
