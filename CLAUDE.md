@@ -142,6 +142,10 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - Native change waiting for APK 34 (needs the keystore password in the session environment, never typed in chat): on the speaker the proximity screen-off is released (`CallActivity.speakerChanged` from `JsBridge.setSpeaker`), at the ear it comes back. Compiles (debug build checked).
 - The HDD ticking all day (he asked Dec 13; `house` action `disk` = `DISK_PROBE`): the NAS's own camera app (UGREEN Surveillance) records both cameras all day to `/volume2/Surveillance` (the two HDDs, RAID1: ~25 MB every 30 s, a preview picture every 20 s and 4 snapshots per camera), Tdarr reads the TV library there too (his). Our agent and its data are on volume1 (NVMe). The way out: recording on motion only once split screens come from memory (`ring_span`; its first version never used memory: pieces after the end emptied its list, fixed Dec 13, test `test_pieces_after_the_end_dont_matter`). He agreed Dec 13: `motion_setup` switches it, and the event clip comes from memory too (`memory_clip`).
   Tdarr and Plex work 19:00-22:00 only (he asked Dec 13, see AGREEMENTS): Tdarr polled the TV folder every 30 s, Plex scanned the whole library every 15 min.
+  He wants the HDDs at zero when nobody watches (Dec 13): what is left is the camera app's snapshot of each camera every ~30 s
+  (`snapshot*` in `/volume2/Surveillance/...`, ~2.5 MB / 30 s with the RAID bitmap and journal). The way: its storage on Volume 1.
+  Ready for it: `/data/face_events.sh` finds clips in `/volume[12]/Surveillance`, `cam_range.sh` takes `/volume[12]` from
+  `cameras.json`, whose checks take the newest snapshot on either volume (backups `*.bak-20261213-*` in /data).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
