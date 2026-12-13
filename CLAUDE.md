@@ -1,4 +1,7 @@
 # Claude Call («فريدة»): notes for Claude
+
+**كل رد ليه بالمصري، حتى الملاحظات القصيرة والتحديثات وانت مستني (قالها تاني Dec 13: «مصري، انت دايما بتنسي»). ولا جملة إنجليزي.**
+
 The app's name for him is «فريدة» (Dec 13): the voice is فريدة with a female voice, فريد with a male one (see AGREEMENTS).
 
 The owner talks Egyptian Arabic. Reply in Egyptian colloquial, not فصحى.
