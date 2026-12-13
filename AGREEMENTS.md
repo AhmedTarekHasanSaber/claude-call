@@ -87,7 +87,7 @@ Rules for whoever changes this project (a person or Claude):
 - Reply in Egyptian colloquial Arabic; the voice never says «سلام» alone or «وصلت».
 
 - **He can show the voice something in a call** (Dec 13): «الكاميرا» and «الشاشة» buttons on the call screen send a
-  picture about once a second (`GeminiLive.sendImage`); the screen share is native (`ScreenShare`, APK 38) and keeps
+  picture about once a second (`GeminiLive.sendImage`); the two buttons sit with the captions one in one centred row of three equal icons, no words under them (Dec 13); the screen share is native (`ScreenShare`, APK 38) and keeps
   the mic so he is heard from another app. Test: `show_ui.js`.
 
 ## Repair, not reports

@@ -2838,7 +2838,7 @@
     function inCallControls() {
       $("#call").classList.add("incall");
       controls.innerHTML = `
-        <div class="ai-row"><div class="show-grp"><button class="ai-btn" id="b-cam" aria-label="وريه بالكاميرا">${I.camera}<i>الكاميرا</i></button><button class="ai-btn" id="b-scr" aria-label="شارك الشاشة">${I.screen}<i>الشاشة</i></button></div><button class="ai-btn on" id="b-cap" aria-label="النص">${I.spark}</button></div>
+        <div class="ai-row"><button class="ai-btn" id="b-cam" aria-label="وريه بالكاميرا">${I.camera}</button><button class="ai-btn" id="b-scr" aria-label="شارك الشاشة">${I.screen}</button><button class="ai-btn on" id="b-cap" aria-label="النص">${I.spark}</button></div>
         <div class="grid">
           <button class="tile" id="b-opt"><span class="t">${I.list}</span>الاختيارات</button>
           <button class="tile" id="b-mute"><span class="t">${I.micOff}</span>كتم</button>

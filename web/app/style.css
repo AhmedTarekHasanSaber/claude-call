@@ -47,11 +47,9 @@ input{font-family:inherit}
   background:radial-gradient(circle,rgba(217,119,87,.55),rgba(217,119,87,0) 65%);transform:scale(var(--s,.6));opacity:var(--o,0);transition:transform .1s linear,opacity .25s}
 
 /* ---------- in-call tiles (One UI squircles) ---------- */
-.ai-row{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;padding:0 48px;margin-bottom:24px;direction:ltr}
+.ai-row{position:relative;z-index:2;display:flex;justify-content:center;align-items:center;gap:24px;padding:0 24px;margin-bottom:24px;direction:ltr}
 /* «وريه»: camera / screen as input (Dec 13) */
-.show-grp{display:flex;gap:14px}
 .ai-btn{position:relative}.ai-btn .ph{margin:0}
-.ai-btn i{position:absolute;top:100%;margin-top:5px;left:50%;transform:translateX(-50%);font:500 11px/14px inherit;font-style:normal;color:rgba(255,255,255,.75);white-space:nowrap}
 #showbox{position:absolute;z-index:5;top:calc(env(safe-area-inset-top,0px) + 118px);left:16px;width:36%;max-width:180px;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:showin .34s cubic-bezier(.05,.7,.1,1) both}
 #showbox video{width:100%;height:100%;object-fit:cover;display:block}#showbox.selfie video{transform:scaleX(-1)}
 #showbox button{position:absolute;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;font-size:22px;line-height:1}
@@ -61,8 +59,8 @@ input{font-family:inherit}
 @keyframes showin{from{opacity:0;transform:scale(.92)}to{opacity:1}}
 #showpill{animation-name:showpillin}@keyframes showpillin{from{opacity:0;transform:translateX(-50%) translateY(-8px)}to{opacity:1;transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){#showbox,#showpill{animation:none}}
-.ai-btn{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:rgba(80,50,60,.55);backdrop-filter:blur(20px)}
-.ai-btn.on{background:rgba(255,255,255,.9)}.ai-btn svg{width:28px;height:28px;fill:#fff}.ai-btn.on svg{fill:#000}
+.ai-btn{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:rgba(80,50,60,.55);backdrop-filter:blur(20px)}
+.ai-btn.on{background:rgba(255,255,255,.9)}.ai-btn svg{width:24px;height:24px;fill:#fff}.ai-btn.on svg{fill:#000}
 .grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:26px 0;padding:0 26px;margin-bottom:46px;direction:ltr}
 .tile{display:flex;flex-direction:column;align-items:center;gap:12px;font-size:15px;color:#fff}
 .tile .t{width:84px;height:84px;border-radius:32px;display:grid;place-items:center;background:var(--tile);
@@ -391,7 +389,7 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 #call:has(.waitcard) .tile .t{width:64px;height:64px;border-radius:24px}
 #call:has(.waitcard) .tile .t svg{width:28px;height:28px}
 #call:has(.waitcard) .ai-row{margin-bottom:8px}
-#call:has(.waitcard) .ai-btn{width:48px;height:48px}
+#call:has(.waitcard) .ai-btn{width:44px;height:44px}
 #call:has(.waitcard) .end-row{padding-bottom:calc(env(safe-area-inset-bottom) + 18px)}
 #call:has(.waitcard) .endbtn{width:68px;height:68px}
 #call:has(.waitcard) .waitcard{margin-top:8px}
