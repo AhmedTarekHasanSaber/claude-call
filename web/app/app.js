@@ -2790,6 +2790,26 @@
     t = String(t || "").replace(/\s+/g, " ").trim();
     return t.length > 140 ? t.slice(0, 140) + "…" : t;
   }
+  // call logs that couldn't be sent (internet out, DNS down) wait here and go on the next start / when online
+  const LogOutbox = {
+    key: "logOutbox",
+    load() { try { return JSON.parse(localStorage.getItem(this.key) || "[]"); } catch (e) { return []; } },
+    save(a) { try { localStorage.setItem(this.key, JSON.stringify(a.slice(-10))); } catch (e) {} },
+    async post(url, body) { const r = await fetch(url, { method: "POST", body }); if (!r.ok) throw new Error("http " + r.status); },
+    async send(url, body) {
+      try { await this.post(url, body); } catch (e) { this.save(this.load().concat([{ url, body }])); }
+    },
+    async flush() {
+      if (this.busy) return; this.busy = true;
+      try {
+        const left = [];
+        for (const it of this.load()) { try { await this.post(it.url, it.body); } catch (e) { left.push(it); } }
+        this.save(left);
+      } finally { this.busy = false; }
+    }
+  };
+  window.addEventListener("online", () => LogOutbox.flush());
+  setTimeout(() => LogOutbox.flush(), 4000);
   function renderCall(autoAnswer, dialQ, busy) {
     clearInterval(homeTimer);
     const raw = dialQ ? null : native.getQuestion();
@@ -3206,10 +3226,10 @@
         const lines = [...cap.children].filter((d) => d.textContent.trim() && !d.classList.contains("typing"))
           .map((d) => ({ who: d.classList.contains("you") ? "owner" : "assistant", text: d.textContent.trim().slice(0, 600) }));
         const st = JSON.parse(native.getState());   // sent even with no lines: a call with nothing on screen is the one to look at
-        fetch(`${st.server}/${st.channel}-log`, { method: "POST", body: JSON.stringify({
+        LogOutbox.send(`${st.server}/${st.channel}-log`, JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
           seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && Date.now() - g.ts < 10 * 60000 ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
-          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, tl: tl.slice(-80), audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed, helloSec: live.heldSec || 0, helloRms: live.heldRms || 0, helloBad: !!live.heldBad, reprimes: live.reprimes || 0, toolsWhilePrimed: live.toolsWhilePrimed || 0 } : null, lines: lines.slice(-60) }) }).catch(() => {});
+          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, tl: tl.slice(-80), audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed, helloSec: live.heldSec || 0, helloRms: live.heldRms || 0, helloBad: !!live.heldBad, reprimes: live.reprimes || 0, toolsWhilePrimed: live.toolsWhilePrimed || 0 } : null, lines: lines.slice(-60) }));
       } catch (e) {}
     }
     window.__callHang = hangup;
@@ -3276,7 +3296,7 @@
       // like a real phone: it rings until the other side actually speaks (not just until the line is open:
       // the first words take a few more seconds)
       mark("answered");
-      if (key && await startLive(key, false)) {
+      if (key && await startLiveRetry(key, false)) {
         mark("gemini on " + (live && live.model));
         clearTimeout(rbCap); rbCap = setTimeout(stopRingback, 25000);
         // he answered and hears nothing (seen: calls with no sound): at 7 s open a fresh Gemini session
@@ -3287,7 +3307,7 @@
           logGeminiError(why); noSound.push(why.reason); mark("silent: " + why.reason);
           closeSegment(); live = null; l.stop();
           greeted = false; turnText = "";   // the silent one may have «greeted» with an empty turn: the fresh one must still unmute
-          if (!fresh && await startLive(key, false, l.model)) { if (live && state !== "ended") watch(live, true); return; }
+          if (!fresh && await startLiveRetry(key, false, l.model)) { if (live && state !== "ended") watch(live, true); return; }
           if (state !== "ended") fallbackAsk(false);
         }, fresh ? 9000 : 10000);
         watch(live, false);
@@ -3540,7 +3560,10 @@
               toast("الخط قطع، برجّع الاتصال…");
               lastEl = null; lastRole = null; turnText = "";   // the new session's words start a new line, not glued to the cut one
               drops.push({ at: t0 ? Math.round((Date.now() - t0) / 1000) : 0, model: localStorage.getItem("liveModel") || "", muted: !!muted, answered, code: info.code, reason: String(info.reason || "").slice(0, 120) });
+              await wait(reconnects === 1 ? 1500 : 3000);   // not at once: a network blip would burn both tries
+              if (state === "ended") return;
               if (await startLive(key, true)) return;
+              if (lastFail !== "net") reconnects = 99;
             }
             toast("Gemini مش متاح دلوقتي، هكمل بصوت الموبايل");
             fallbackAsk(false);
@@ -3552,14 +3575,47 @@
     let rang = false;
     function ringNow() { if (rang) return; rang = true; try { window.Native && window.Native.helloReady && window.Native.helloReady(); } catch (e) {} }
     function prepareLive(key) {   // open Gemini and make the hello while the phone waits to ring, so it talks the moment you answer
-      try { const l = makeLive(key, false); pre = { live: l, ready: l.connect().then((ok) => { if (ok && state === "ringing") l.prime(); else ringNow(); return ok; }) }; } catch (e) { pre = null; ringNow(); }
+      try {
+        const h = { live: makeLive(key, false), ready: null };
+        h.ready = h.live.connect().then(async (ok) => {
+          // failed while ringing (network blip): a fresh session after 1.5 s, then 3 s, still before he answers
+          for (const ms of [1500, 3000]) {
+            if (ok || state !== "ringing" || pre !== h) break;
+            mark("pre-open failed, retry in " + ms + " ms");
+            try { h.live.stop(); } catch (e) {}
+            await wait(ms);
+            if (state !== "ringing" || pre !== h) break;
+            h.live = makeLive(key, false); ok = await h.live.connect();
+          }
+          if (ok && state === "ringing") h.live.prime(); else ringNow();
+          return ok;
+        });
+        pre = h;
+      } catch (e) { pre = null; ringNow(); }
+    }
+    // why the last startLive returned false: "quota" / "mic" / "net" (network blip, Gemini unreachable)
+    let lastFail = "";
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    // a network blip (router restart, DNS) lasts seconds: try again with a short pause (1.5 s, then 3 s)
+    // before the phone's robotic voice; never for quota or a mic problem, never after the call ended
+    async function startLiveRetry(key, resume, avoid) {
+      if (await startLive(key, resume, avoid)) return true;
+      for (const ms of [1500, 3000]) {
+        if (lastFail !== "net" || state === "ended") return false;
+        mark("retry in " + ms + " ms"); await wait(ms);
+        if (state === "ended") return false;
+        if (await startLive(key, resume, avoid)) return true;
+      }
+      return false;
     }
     async function startLive(key, resume, avoid) {
+      lastFail = "";
       try {
         let ok;
         if (!resume && pre) {
-          live = pre.live; const ready = pre.ready; pre = null;
-          ok = (await ready) && (await live.begin());
+          const h = pre; pre = null; live = h.live;
+          ok = await h.ready; live = h.live;
+          ok = ok && (await live.begin());
         } else {
           live = makeLive(key, resume, avoid);
           ok = await live.start();
@@ -3568,10 +3624,12 @@
         if (!live || state === "ended") return false;   // hung up while it was connecting: nothing to report
         const err = live.lastError || "";
         logGeminiError({ where: resume ? "reconnect" : "connect", reason: err, quota: !!live.quotaHit });
+        lastFail = live.quotaHit ? "quota" : "net";
         if (live.quotaHit) { Usage.markExhausted(); toast("حد Gemini النهارده خلص"); }
-        else if (!resume) toast("Gemini مش متاح" + (err ? ": " + err.slice(0, 40) : "") + "، هكمل بصوت الموبايل");
+        else if (!resume) toast("Gemini مش متاح" + (err ? ": " + err.slice(0, 40) : "") + "، برجّع المحاولة…");
         live.stop(); live = null;
       } catch (e) {
+        lastFail = "mic";
         if (live) live.stop(); live = null;
         logGeminiError({ where: "mic", reason: String(e.message || e) });
         toast("مشكلة في المايك/الصوت: " + (e.message || e));
