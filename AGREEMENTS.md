@@ -57,6 +57,8 @@ Rules for whoever changes this project (a person or Claude):
   fade, one move per page (a redraw never restarts it: that was the shaking). Colours stay ours; white + big red
   was «مش لايق». Icons: Phosphor fill only.
 - Colours mean something (green fine, amber above usual, red needs him), always with words.
+- «المشاكل»: every problem (open and solved) shows its date and time beside it (`.ptime`: day, date, hour · how long
+  ago); an open one's mark is a bare red × (`.ic.xonly`, no disc, no glow) (he asked Dec 13). Test: `solved_ui.js`.
 
 - **«وانت نايم» comes when the airplane-mode sleep hours end** (he liked the card, Dec 13) and counts those same hours
   on the NAS (`Sleep.push` → `/data/sleep.json`). Tests: `night_ui.js`, `NightIsHisSleep`.

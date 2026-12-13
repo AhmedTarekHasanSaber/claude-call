@@ -76,6 +76,7 @@
     bt: '<svg viewBox="0 0 256 256"><path d="M200,176a8,8,0,0,1-3.2,6.4l-64,48A8,8,0,0,1,128,232a8,8,0,0,1-8-8V144L68.8,182.4a8,8,0,0,1-9.6-12.8L114.67,128,59.2,86.4a8,8,0,0,1,9.6-12.8L120,112V32a8,8,0,0,1,12.8-6.4l64,48a8,8,0,0,1,0,12.8L141.33,128l55.47,41.6A8,8,0,0,1,200,176Z"/></svg>',
     tick: '<svg viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>',
     check: '<svg viewBox="0 0 256 256"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM205.66,85.66l-96,96a8,8,0,0,1-11.32,0l-40-40a8,8,0,0,1,11.32-11.32L104,164.69l90.34-90.35a8,8,0,0,1,11.32,11.32Z"/></svg>',
+    xmark: '<svg viewBox="0 0 256 256"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg>',   // Phosphor X (bold): a bare ×
     x: '<svg viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>',
     down: '<svg viewBox="0 0 256 256"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40A8,8,0,0,0,168,96H136V32a8,8,0,0,0-16,0V96H88a8,8,0,0,0-5.66,13.66Z"/></svg>',
   };
@@ -2397,20 +2398,23 @@
   function issuesSheet() {
     let fresh = false;
     const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 60 ? "من " + Math.max(1, m) + " دقيقة" : m < 1440 ? "من " + Math.round(m / 60) + " ساعة" : "من " + Math.round(m / 1440) + " يوم"; };
+    // the day and time of each problem beside it (he asked Dec 13), with how long ago
+    const when = (t) => t ? `<small class="ptime">${esc(new Date(t * 1000).toLocaleString("ar-EG", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }))} · ${ago(t)}</small>` : "";
     // a problem tried 3 times and still there won't fix itself: say so, show what can be done instead, and «سيبها» hides it a month
     const house = () => { const ps = houseProblems(); return `<div class="sec">البيت${fresh ? "" : " · بيتحدّث…"}</div><div class="card">${ps.length ? ps.map((p) => { const stuck = !p.fixing && (p.tries || 0) >= 3;
-        return `<div class="row probrow"><div class="ic pro" style="--c1:${p.fixing ? "#0a84ff" : "#ff9f0a"};--c2:color-mix(in srgb,${p.fixing ? "#0a84ff" : "#ff9f0a"} 62%,#000)">${p.fixing ? I.repeat : I.x}</div>
-          <div class="ri"><b>${esc(p.title)}</b><small class="wrap">${stuck ? "اتحاول " + p.tries + " مرات وماتحلتش لوحدها. " : ""}${esc(p.detail || "")}${p.detail ? " · " : ""}${ago(p.since)}${p.fixing ? " · بيتصلّح دلوقتي، استنى النتيجة" : !stuck && p.tries ? " · اتحاول " + p.tries + " مرة" + (p.note ? ": " + esc(p.note.slice(-90)) : "") : stuck && p.note ? " · آخر محاولة: " + esc(p.note.slice(-120)) : ""}</small>
+        // a plain red × (he asked Dec 13: red, without the shaded disc round it); blue turning arrows while it is being fixed
+        return `<div class="row probrow">${p.fixing ? `<div class="ic pro" style="--c1:#0a84ff;--c2:color-mix(in srgb,#0a84ff 62%,#000)">${I.repeat}</div>` : `<div class="ic xonly">${I.xmark}</div>`}
+          <div class="ri"><b>${esc(p.title)}</b>${when(p.since)}<small class="wrap">${stuck ? "اتحاول " + p.tries + " مرات وماتحلتش لوحدها. " : ""}${esc(p.detail || "")}${p.fixing ? " · بيتصلّح دلوقتي، استنى النتيجة" : !stuck && p.tries ? " · اتحاول " + p.tries + " مرة" + (p.note ? ": " + esc(p.note.slice(-90)) : "") : stuck && p.note ? " · آخر محاولة: " + esc(p.note.slice(-120)) : ""}</small>
           ${p.fixing ? "" : `<span class="probbtns"><button class="chip" data-fix="${esc(p.key)}">${stuck ? "حاول تاني" : "صلّحها"}</button><button class="chip" data-dis="${esc(p.key)}">سيبها</button></span>`}</div></div>`; }).join("")
         : `<div class="empty">مفيش مشاكل في البيت دلوقتي</div>`}</div>${solved()}`; };
     const solved = () => { const open = new Set(houseProblems().map((p) => p.key)), sv = houseSolved().filter((x) => !open.has(x.key)); if (!sv.length) return "";
       return `<div class="sec">اتحلت ✓</div><div class="card">${sv.map((x) => `<div class="row probrow solved"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.tick}</div>
-        <div class="ri"><b>${esc(x.title)}</b><small class="wrap">${x.by === "claude" ? "اتصلحت" : "اتحلت لوحدها"} ${ago(x.at)}${x.times > 1 ? " · رجعت واتحلت " + x.times + " مرات" : ""}</small>
+        <div class="ri"><b>${esc(x.title)}</b>${when(x.at)}<small class="wrap">${x.by === "claude" ? "اتصلحت" : "اتحلت لوحدها"}${x.times > 1 ? " · رجعت واتحلت " + x.times + " مرات" : ""}</small>
         ${x.how && !/^اتحلت لوحدها/.test(x.how) ? `<small class="wrap how"><b>الحل:</b> ${esc(x.how)}</small>` : ""}${x.prevent && !/^مفيش/.test(x.prevent) ? `<small class="wrap how"><b>عشان ماترجعش:</b> ${esc(x.prevent)}</small>` : ""}</div></div>`).join("")}</div>`; };
     const body = `      <div id="ishouse">${house()}</div>
       ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
         const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-        return `<div class="sec">التطبيق: آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.x}</div>
+        return `<div class="sec">التطبيق: آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic xonly">${I.xmark}</div>
           <div class="ri"><b>${esc(e.reason || "اتقطع من غير سبب")}${e.code ? " · كود " + e.code : ""}</b>
           <small>${when} · ${e.where === "mid-call" ? "في نص المكالمة بعد " + (e.seconds || 0) + " ثانية" : e.where === "connect" ? "وهو بيتصل" : esc(e.where)}${e.quota ? " · الحد خلص" : ""}</small></div></div></div>`; })()}
       ${(() => { let d; try { d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); } catch (x) {} if (!d) return "";

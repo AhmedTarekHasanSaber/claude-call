@@ -743,3 +743,7 @@ html.light .housecard .hlines{background:var(--card2)}
 .clview .clrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .fs.closing.dragged{animation:fsbgout .2s linear both}
 .oneui-head .st button.dot.rxoff{box-shadow:0 0 0 3px var(--bg,#111),0 0 0 5px #f2443a}
+
+/* «المشاكل» (Dec 13): a plain red × without the shaded disc, and each problem's day and time beside it */
+.ic.xonly{background:none;box-shadow:none}.ic.xonly svg{fill:#f2443a;width:26px;height:26px;filter:none}
+.probrow .ptime{display:block;color:var(--sub,#9a9aa0);font-size:12px;line-height:16px;margin-top:2px}

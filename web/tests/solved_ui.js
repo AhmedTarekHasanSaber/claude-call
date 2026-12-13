@@ -21,6 +21,15 @@ const { chromium } = require('playwright');
   await p.evaluate(() => document.querySelector('#housecard [data-h=issues]').click()); await p.waitForTimeout(2500);
   const rows = await p.$$eval('.probrow.solved', (a) => a.map((e) => e.textContent.replace(/\s+/g, ' ')));
   if (rows.length !== 2 || !rows[0].includes('الحل: disable') || !rows[0].includes('عشان ماترجعش') || !rows[1].includes('اتحلت لوحدها')) errs.push('solved rows: ' + JSON.stringify(rows));
+  const look = await p.evaluate(() => {
+    const t = [...document.querySelectorAll('.probrow .ptime')].map((e) => e.textContent);
+    const x = document.querySelector('.probrow .ic.xonly'), sv = x && x.querySelector('svg');
+    const cs = x && getComputedStyle(x), fs = sv && getComputedStyle(sv);
+    return { t, bg: cs && cs.backgroundImage + '|' + cs.backgroundColor, sh: cs && cs.boxShadow, fill: fs && fs.fill };
+  });
+  // every problem shows its date and time; the open one's × is bare and red (he asked Dec 13)
+  if (look.t.length < 3 || !look.t.every((s) => /[٠-٩0-9]/.test(s) && s.includes('·'))) errs.push('times: ' + JSON.stringify(look.t));
+  if (!look.fill || look.fill !== 'rgb(242, 68, 58)' || look.sh !== 'none' || !/none\|rgba\(0, 0, 0, 0\)/.test(look.bg)) errs.push('x: ' + JSON.stringify(look));
   await p.screenshot({ path: require('os').tmpdir() + '/cc-solved.png' });
   console.log(errs.join('|') || 'no errors'); await b.close();
 })();
