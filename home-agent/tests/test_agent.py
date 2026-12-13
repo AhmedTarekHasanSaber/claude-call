@@ -678,5 +678,27 @@ class OneTilePerCamera(unittest.TestCase):
         self.assertEqual(out[2], (None, 100, 170, "Cam4"))
 
 
+class UpdateAfterBusy(unittest.TestCase):
+    """Jobs back to back for 20 min must not hold an update forever (Dec 13: 2 h on the old version)."""
+    def test_force_goes_past_jobs(self):
+        saved = (agent.JOBS[0], agent._latest_sha)
+        try:
+            agent.JOBS[0] = 1; agent._latest_sha = lambda: None
+            self.assertIn("شغل شغال", agent.nas_update(auto=True))
+            self.assertIn("آخر نسخة", agent.nas_update(auto=True, force=True))   # it went on to ask GitHub
+        finally: agent.JOBS[0], agent._latest_sha = saved
+
+
+class UpdateAfterBusy(unittest.TestCase):
+    """Jobs back to back for 20 min must not hold an update forever (Dec 13: 2 h on the old version)."""
+    def test_force_goes_past_jobs(self):
+        saved = (agent.JOBS[0], agent._latest_sha)
+        try:
+            agent.JOBS[0] = 1; agent._latest_sha = lambda: None
+            self.assertIn("شغل شغال", agent.nas_update(auto=True))
+            self.assertIn("آخر نسخة", agent.nas_update(auto=True, force=True))   # it went on to ask GitHub
+        finally: agent.JOBS[0], agent._latest_sha = saved
+
+
 if __name__ == "__main__":
     unittest.main()

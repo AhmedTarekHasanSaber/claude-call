@@ -4689,10 +4689,11 @@ try:   # the version this container was built from (written by the update script
 except Exception:
     RUNNING = ""
 
-def nas_update(auto=False):
+def nas_update(auto=False, force=False):
     """The latest home-agent from GitHub, checked first, with an automatic way back. auto=True: the hourly check
-    (the owner asked for updates to come by themselves); otherwise he tapped «حدّث الـ NAS»."""
-    if JOBS[0]: return "فيه شغل شغال على الـ NAS دلوقتي، التحديث هيقطعه. جرّب بعد شوية."
+    (the owner asked for updates to come by themselves); otherwise he tapped «حدّث الـ NAS». force: jobs ran back to
+    back for 20 min, go anyway (Dec 13 this check refused it too, and the house stayed 2 h on the old version)."""
+    if JOBS[0] and not force: return "فيه شغل شغال على الـ NAS دلوقتي، التحديث هيقطعه. جرّب بعد شوية."
     sha = _latest_sha()
     if not sha: return "مقدرتش أعرف آخر نسخة."
     cur = open(DEPLOYED).read().strip() if os.path.exists(DEPLOYED) else ""
@@ -4851,7 +4852,9 @@ def watch_updates():
             if JOBS[0] and time.time() - busy_since < 1200:   # a job is running: look again in a minute, not in 10
                 time.sleep(60); continue                     # (Dec 12: camera fixes kept every slot busy and a router fix
             busy_since = time.time()                         # waited 40 min: after 20 min busy the update goes anyway)
-            r = nas_update(auto=True)
+            force = bool(JOBS[0])
+            r = nas_update(auto=True, force=force)
+            if force and r and "بيتحدّث" in r: diag(f"update: jobs kept the NAS busy 20 min, updating anyway ({JOBS[0]} running)")
             if r and "على آخر نسخة" not in r: print("auto update:", r, flush=True)
         except Exception as e:
             print("auto update:", e, flush=True)
