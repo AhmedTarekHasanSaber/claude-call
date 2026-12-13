@@ -1718,12 +1718,13 @@
         if (!open) open = new Set(groups.length ? [groups[0].k] : []);
         const order = seq(), playing = (d.tvq || {}).now;
         const row = (c) => {
-          const who = (c.cams || []).length ? c.cams.map(camName).map(esc).join(" · ") : c.mix ? "كل الكاميرات" : "";
+          // a split screen says nothing about itself (he asked Dec 13: no «شاشة مقسومة», no «Indoor · Outdoor»): just its length
+          const who = c.mix ? "" : (c.cams || []).length ? c.cams.map(camName).map(esc).join(" · ") : "";
           const n = order.indexOf(c.name) + 1, st = !n ? "" : c.name === playing ? "بيشتغل على التلفزيون دلوقتي" : asked[c.name] && !(d.tvq && (d.tvq.queue || []).includes(c.name)) ? "بيتبعت للتلفزيون…" : "في الدور";
           return `<button class="row clrow${n ? " on" : ""}${c.name === playing ? " now" : ""}" data-clip="${esc(c.name)}">
             <div class="ic pro" style="--c1:#ffb547;--c2:color-mix(in srgb,#ffb547 62%,#000)">${n ? `<b class="clnum">${n}</b>` : `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5v14l11-7z" fill="#fff"/></svg>`}</div>
-            <div class="ri"><b>${c.t ? hm(c.t) : esc(c.label || "")}${dn(c)}${c.mix ? ` <small class="cltag">شاشة مقسومة</small>` : ""}</b>
-            <small>${st ? st : (who || "كاميرا") + (c.dur ? ` · ${c.dur < 60 ? c.dur + " ثانية" : Math.floor(c.dur / 60) + ":" + String(c.dur % 60).padStart(2, "0") + " دقيقة"}` : "")}</small></div></button>`;
+            <div class="ri"><b>${c.t ? hm(c.t) : esc(c.label || "")}${dn(c)}</b>
+            <small>${st ? st : [who || (c.mix ? "" : "كاميرا"), c.dur ? `${c.dur < 60 ? c.dur + " ثانية" : Math.floor(c.dur / 60) + ":" + String(c.dur % 60).padStart(2, "0") + " دقيقة"}` : ""].filter(Boolean).join(" · ")}</small></div></button>`;
         };
         const rows = groups.map((g) => {
           const on = open.has(g.k), dt = g.t ? new Date(g.t * 1000).toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }) : "";

@@ -5,6 +5,7 @@ const { chromium } = require('playwright');
   await p.addInitScript(() => {
     const now = Date.now() / 1000;
     const clips = ["a", "b", "c", "d"].map((k, i) => ({ name: `face_${k}.mp4`, t: now - 600 * (i + 1), dur: 84, cams: ["Cam3"], mix: false, night: [false, true, null, false][i] }));
+    clips.push({ name: "mix-e.mp4", t: now - 3600, dur: 95, cams: ["Cam2", "Cam3"], mix: true, night: false });
     const state = { speaker: true, cats: [], tags: [], cams_tv: true, cams: [{ name: "Cam3", label: "Outdoor", ok: true, net: true }], tv: "on", live: false, yasmina: {}, hosts: {}, clips, problems: [],
       tvq: { now: "", queue: [], done: {} } };
     // the NAS: the first picked plays, the next ones wait; «finish» moves the line on
@@ -27,12 +28,15 @@ const { chromium } = require('playwright');
   await p.evaluate(() => document.querySelector('[data-tile=cams]').click()); await p.waitForTimeout(600);
   for (const k of ["c", "a", "d"]) { await p.evaluate((k) => document.querySelector(`[data-clip="face_${k}.mp4"]`).click(), k); await p.waitForTimeout(2500); }
   await p.waitForTimeout(6000);
-  const nums = () => p.$$eval('.clrow', (a) => a.map((e) => e.dataset.clip.slice(5, 6) + ':' + ((e.querySelector('.clnum') || {}).textContent || '-')).join(' '));
+  const nums = () => p.$$eval('.clrow:not([data-clip^=mix])', (a) => a.map((e) => e.dataset.clip.slice(5, 6) + ':' + ((e.querySelector('.clnum') || {}).textContent || '-')).join(' '));
   // he asked Dec 13: 24-hour times and a sun / moon from what the camera saw
-  const dn = await p.$$eval('.clrow', (a) => a.map((e) => e.dataset.clip.slice(5, 6) + ':' + (e.querySelector('.cldn.sun') ? 'sun' : e.querySelector('.cldn.moon') ? 'moon' : '-')).join(' '));
+  const dn = await p.$$eval('.clrow:not([data-clip^=mix])', (a) => a.map((e) => e.dataset.clip.slice(5, 6) + ':' + (e.querySelector('.cldn.sun') ? 'sun' : e.querySelector('.cldn.moon') ? 'moon' : '-')).join(' '));
   if (dn !== 'a:sun b:moon c:- d:sun') errs.push('sun/moon: ' + dn);
   const tt = await p.$$eval('.clrow .ri b', (a) => a.map((e) => e.textContent.trim()));
   if (tt.some((x) => /[صم]\s*$|AM|PM/.test(x) || !/^[٠-٩0-9]{2}:[٠-٩0-9]{2}/.test(x))) errs.push('24-hour: ' + tt.join(','));
+  // a split screen's row: no «شاشة مقسومة», no camera names (he asked Dec 13), just its length
+  const mx = await p.$eval('[data-clip="mix-e.mp4"]', (e) => e.textContent.replace(/\s+/g, ' '));
+  if (/شاشة مقسومة|Outdoor|Cam2|Cam3/.test(mx) || !/1:35/.test(mx)) errs.push('split screen row: ' + mx);
   let n = await nums(); if (n !== 'a:2 b:- c:1 d:3') errs.push('order: ' + n);
   await p.screenshot({ path: require('os').tmpdir() + '/cc-clips.png' });
   const hold = async (k) => { const r = await p.$eval(`[data-clip="face_${k}.mp4"]`, (e) => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
