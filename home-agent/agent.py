@@ -1408,6 +1408,16 @@ def tdarr_loop():
         tdarr_scan_once()
         time.sleep(60)
 
+def _ring_why(cam, told, what):
+    """Says in the log why a camera's memory stopped (ffmpeg's own last words), once per 30 min per camera."""
+    if time.time() - told.get(cam, 0) < 1800: return
+    told[cam] = time.time()
+    try: err = open(os.path.join(RING_DIR, f".{re.sub(r'[^A-Za-z0-9]', '', cam)}.err"), errors="replace").read().strip().splitlines()[-2:]
+    except (OSError, IndexError): err = []
+    err = [re.sub(r"//[^/@\s]+@", "//***@", x) for x in err]   # never a camera password in the log
+    RING["why"] = f"{cam}: {what}" + (": " + " | ".join(err)[-200:] if err else "")
+    cam_log("camera memory: " + RING["why"])
+
 def ring_loop():
     """Keeps an ffmpeg per camera writing its pieces, restarts one that stops, and drops pieces past RING_SEC (or the
     oldest past RING_MAX_MB in all)."""
@@ -1415,22 +1425,31 @@ def ring_loop():
     if not _ring_ok():
         RING["why"] = "no RAM disk at /ring (needs the container made again from docker-compose.yml)"
         cam_log("camera memory: " + RING["why"]); return
-    told, t_rate = set(), time.time() + 180
+    told, t_rate = {}, time.time() + 180
+    starts = {}   # cam -> start times in the last 10 min
     while True:
         try:
             try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
             except (OSError, ValueError): urls = {}
             for cam, u in urls.items():
                 p = RING["p"].get(cam)
+                d = os.path.join(RING_DIR, re.sub(r"[^A-Za-z0-9]", "", cam))
+                segs = _ring_segs(cam)
+                if p and p.poll() is None and time.time() - max([RING["since"].get(cam) or 0, segs[-1][0] if segs else 0, getattr(p, "_t0", 0)]) > 60:
+                    p.kill(); p.wait(5)   # hung (connected but nothing comes): Dec 13 the memory sat empty from 12:03
+                    _ring_why(cam, told, "nothing came for a minute, restarted")
                 if u and (not p or p.poll() is not None):
-                    d = os.path.join(RING_DIR, re.sub(r"[^A-Za-z0-9]", "", cam)); os.makedirs(d, exist_ok=True)
-                    if p and cam not in told: cam_log(f"camera memory: {cam} stopped, started again"); told.add(cam)
+                    os.makedirs(d, exist_ok=True)
+                    st = [t for t in starts.get(cam, []) if time.time() - t < 600]; starts[cam] = st + [time.time()]
+                    if p and len(st) >= 2: _ring_why(cam, told, f"keeps stopping ({len(st) + 1} starts in 10 min)")
                     RING["since"][cam] = time.time()
                     RING["p"][cam] = subprocess.Popen(
-                        ["nice", "-n", "10", "ffmpeg", "-nostdin", "-v", "error", "-rtsp_transport", "tcp", "-analyzeduration", "1000000",
+                        ["nice", "-n", "10", "ffmpeg", "-nostdin", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "15000000", "-analyzeduration", "1000000",
                          "-probesize", "1000000", "-i", u, "-map", "0:v:0", "-map", "0:a?",
                          "-c", "copy", "-f", "segment", "-segment_time", "10", "-segment_format", "mpegts", "-reset_timestamps", "1",
-                         "-strftime", "1", os.path.join(d, "%s.ts")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                         "-strftime", "1", os.path.join(d, "%s.ts")], stdout=subprocess.DEVNULL,
+                        stderr=open(os.path.join(RING_DIR, f".{os.path.basename(d)}.err"), "wb"), start_new_session=True)
+                    RING["p"][cam]._t0 = time.time()
             now, total, allsegs = time.time(), 0, []
             for cam in urls:   # a run's first piece is named when ffmpeg is done studying the stream, seconds after its
                 sc = RING["since"].get(cam)   # first frame: its time is wrong, so it goes once the next one exists
