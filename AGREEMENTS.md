@@ -126,6 +126,11 @@ Rules for whoever changes this project (a person or Claude):
   استهلاك النت»): «بث الكاميرات» and the home shortcut send `live_on`; on = a menu to close it. The TV menu has a
   volume bar (he asked Dec 13): drag or −/+ sets the TV (op `tv_vol` {set}), the number is what the TV says it is now
   (read on open and every 8 s while open; `_tv_vol_read`). Test: `tvtile_ui.js`.
+- **The hello is ready, whole and sound, before the phone rings** (he said Dec 13 «الصوت رجع بايظ تاني… قبل المكالمه
+  ماتبتدي تتاكد ان الصوت سليم و تكون عامل buffer لل greeting»): `GeminiLive` holds the whole hello (its turnComplete, or
+  4 s of it), checks it is real sound (≥ 0.6 s, rms > 0.004; a silent one is asked again once), only then `onPrimed` →
+  `Native.helloReady` rings; on answer it plays as ONE buffer (`_playPcm`), no joins. The call log's `audio` has
+  helloSec / helloRms / helloBad / reprimes; the house tool `calls` shows the last 6 calls. Test: `hello_ui.js`.
 - **One event = one split screen in «الكليبات»**: split screens with the same cameras whose times overlap show once,
   the longest (Dec 13 17:01 a 3 s broken one stood beside the 60 s one). Test: `OneEventOneSplitScreen`.
 - **One tile per camera on a split screen** (Dec 13 he saw Cam2 twice: the event had two Cam2 clips): `_one_per_camera`

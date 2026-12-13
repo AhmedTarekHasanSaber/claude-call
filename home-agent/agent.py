@@ -5033,6 +5033,17 @@ def house_mcp(action, mac="", minutes=0):
         th = threading.Thread(target=clip_round, kwargs={"replay": lc["name"]}, daemon=True); th.start(); th.join(170)
         return (f"clip {lc['name']} ({lc['t']}): " + ("still running; " if th.is_alive() else "") + json.dumps(last_play, ensure_ascii=False)
                 + "\n" + "\n".join(_tail(CAM_LOG, 25)))
+    if action == "calls":   # the last calls' logs (Dec 13 he said the voice was bad again and only the NAS keeps them)
+        try:
+            rows = open(os.path.join(CALLS_DIR, time.strftime("%Y-%m") + ".jsonl"), encoding="utf-8").read().splitlines()[-6:]
+            keep = ("title", "kind", "at", "t", "seconds", "answered", "model", "voice", "audio", "noSound", "drops", "tl")
+            out = []
+            for x in rows:
+                c = json.loads(x); e = {k: c[k] for k in keep if k in c}
+                if isinstance(e.get("tl"), list): e["tl"] = e["tl"][-30:]
+                e["issues"] = call_issues(c); out.append(e)
+            return json.dumps(out, ensure_ascii=False)[:9000]
+        except (OSError, ValueError) as e: return f"no calls log: {e}"
     if action == "disk":   # he hears the NAS's disk ticking all day (Dec 13): who reads / writes, measured for 30 s, read-only
         try: p = subprocess.run(["ssh", "nas", DISK_PROBE], capture_output=True, text=True, timeout=58); return (p.stdout + p.stderr)[:7000]
         except Exception as e: return f"FAIL {e}"[:300]

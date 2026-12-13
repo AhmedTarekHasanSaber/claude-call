@@ -63,12 +63,30 @@
       this.o.onReady && this.o.onReady(this.model);
       this.beganAt = performance.now();
       try { if (this.outCtx.state !== "running") await this.outCtx.resume(); } catch (e) {}   // answered from the notification: no tap in the page, the speaker may start paused
-      if (this.primed) { const h = this.held || []; this.held = null; this.heldN = h.length; h.forEach((m) => this._handle(m)); return true; }
+      if (this.primed) {
+        const h = this.held || []; this.held = null; this.heldN = h.length;
+        // the hello plays as ONE buffer (no joins between its pieces to crack or cut), then the rest of what came
+        const chunks = [];
+        const bare = h.map((m) => {
+          const sc = m.serverContent, parts = sc && sc.modelTurn && sc.modelTurn.parts;
+          if (!parts) return m;
+          parts.forEach((p) => { if (p.inlineData && p.inlineData.data) chunks.push(new Int16Array(unb64(p.inlineData.data))); });
+          return Object.assign({}, m, { serverContent: Object.assign({}, sc, { modelTurn: Object.assign({}, sc.modelTurn, { parts: parts.filter((p) => !(p.inlineData && p.inlineData.data)) }) }) });
+        });
+        if (chunks.length) {
+          const all = new Int16Array(chunks.reduce((n, c) => n + c.length, 0)); let o = 0;
+          chunks.forEach((c) => { all.set(c, o); o += c.length; });
+          this.audioIn = (this.audioIn || 0) + chunks.length; this.firstAudioMs = Math.round(performance.now() - this.beganAt);
+          this.busy = true; this._playPcm(all);
+        }
+        bare.forEach((m) => this._handle(m));
+        return true;
+      }
       this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(هو رفع السماعة دلوقتي ولسه ماقالش ولا كلمة. ابدأ إنت الكلام بصوتك على طول وقول الرسالة.)" }] }], turnComplete: true } }));
       return true;
     }
     /** what came back, for a call that stayed silent */
-    diag() { return { model: this.model, primed: !!this.primed, held: this.heldN || 0, msgs: this.msgs || 0, last: this.lastKeys || "", ws: this.ws ? this.ws.readyState : -1, ctx: this.outCtx ? this.outCtx.state : "" }; }
+    diag() { return { model: this.model, primed: !!this.primed, held: this.heldN || 0, helloSec: this.heldSec || 0, helloRms: this.heldRms || 0, helloBad: !!this.heldBad, reprimes: this.reprimes || 0, msgs: this.msgs || 0, last: this.lastKeys || "", ws: this.ws ? this.ws.readyState : -1, ctx: this.outCtx ? this.outCtx.state : "" }; }
     async start() { return (await this.connect()) && (await this.begin()); }
     /** ms of model audio still queued to play. */
     get remainingMs() { return this.outCtx ? Math.max(0, (this.nextTime - this.outCtx.currentTime) * 1000) : 0; }
@@ -154,8 +172,27 @@
       this.msgs = (this.msgs || 0) + 1; this.lastKeys = Object.keys(m.serverContent || m).join(",");
       if (this.held) {   // primed hello: keep it until he answers
         this.held.push(m);
+        // he asked Dec 13 «قبل المكالمه ماتبتدي تتاكد ان الصوت سليم و تكون عامل buffer لل greeting»: the phone rings
+        // only once the WHOLE hello is here (or 4 s of it) and it is real sound; a hello with no sound is asked again once
         const sc0 = m.serverContent, pp = (sc0 && sc0.modelTurn && sc0.modelTurn.parts) || [];
-        if (!this.heldAudio && pp.some((p) => p.inlineData && p.inlineData.data)) { this.heldAudio = true; this.o.onPrimed && this.o.onPrimed(); }
+        for (const p of pp) if (p.inlineData && p.inlineData.data) {
+          const pcm = new Int16Array(unb64(p.inlineData.data));
+          this.heldSamples = (this.heldSamples || 0) + pcm.length;
+          let sq = 0; for (let i = 0; i < pcm.length; i += 4) { const v = pcm[i] / 32768; sq += v * v; }
+          this.heldSq = (this.heldSq || 0) + sq; this.heldN4 = (this.heldN4 || 0) + Math.ceil(pcm.length / 4);
+        }
+        if (this.heldOk) return;
+        const sec = (this.heldSamples || 0) / 24000, rms = this.heldN4 ? Math.sqrt(this.heldSq / this.heldN4) : 0;
+        this.heldSec = +sec.toFixed(2); this.heldRms = +rms.toFixed(4);
+        const whole = !!(sc0 && sc0.turnComplete);
+        if (!whole && sec < 4) return;   // still coming
+        if (sec >= 0.6 && rms > 0.004) { this.heldOk = true; this.o.onPrimed && this.o.onPrimed({ sec: this.heldSec, rms: this.heldRms, whole }); return; }
+        if (!(this.reprimes > 0) && this.ws && this.ws.readyState === 1) {   // no real sound: ask for the hello again, once
+          this.reprimes = 1; this.held = []; this.heldSamples = this.heldSq = this.heldN4 = 0;
+          this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: "(الصوت ماوصلش. قول التحية تاني بصوتك من الأول.)" }] }], turnComplete: true } }));
+          return;
+        }
+        this.heldOk = true; this.heldBad = true; this.o.onPrimed && this.o.onPrimed({ sec: this.heldSec, rms: this.heldRms, whole, bad: true });
         return;
       }
       if (m.goAway) this.o.onGoAway && this.o.onGoAway(m.goAway);
@@ -185,11 +222,11 @@
       }
     }
 
-    _play(data) {
+    _play(data) { this._playPcm(new Int16Array(unb64(data))); }
+    _playPcm(pcm) {
       if (!this.outCtx) { this.noCtx = (this.noCtx || 0) + 1; return; }
       if (this.silenced) return;
       if (this.outCtx.state !== "running") { this.ctxState = this.outCtx.state; this.outCtx.resume().catch(() => {}); }
-      const pcm = new Int16Array(unb64(data));
       const f = new Float32Array(pcm.length);
       for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
       const buf = this.outCtx.createBuffer(1, f.length, 24000);
