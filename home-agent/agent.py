@@ -1564,6 +1564,45 @@ def _tv_app_seen():
     bad = [l.split("ClaudeTV", 1)[-1].lstrip("():0123456789 ") for l in lines[k:] if "no picture" in l]
     return seen, (bad[-1] if bad else "")
 
+RELAYS = {}   # local port -> (listening socket, port on the home network)
+
+def _relay(lan, port):
+    """The camera links on the NAS are a local relay (rtsp://127.0.0.1:8554/camN, made by the NAS's Claude, Dec 13):
+    the TV can't reach 127.0.0.1 (that is itself), so the NAS passes port+1 on its home-network address to it, bytes
+    as they are (RTSP over TCP). Only on the home network's address: nothing from outside."""
+    if port in RELAYS: return RELAYS[port][1]
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind((lan, port + 1)); srv.listen(16); RELAYS[port] = (srv, port + 1)
+    def pump(a, b):
+        try:
+            while True:
+                d = a.recv(65536)
+                if not d: break
+                b.sendall(d)
+        except OSError: pass
+        finally:
+            for x in (a, b):
+                try: x.close()
+                except OSError: pass
+    def accept():
+        while True:
+            try: c, _ = srv.accept()
+            except OSError: return
+            try: up = socket.create_connection(("127.0.0.1", port), timeout=5); up.settimeout(None)
+            except OSError: c.close(); continue
+            for a, b in ((c, up), (up, c)): threading.Thread(target=pump, args=(a, b), daemon=True).start()
+    threading.Thread(target=accept, daemon=True).start()
+    cam_log(f"live view: the cameras' relay passed on the home network at port {port + 1} for the TV")
+    return port + 1
+
+def _tv_url(u, lan):
+    """A camera link the TV can open: a link to the NAS itself (127.0.0.1) goes through `_relay`."""
+    p = urllib.parse.urlsplit(u)
+    if p.hostname not in ("127.0.0.1", "localhost", "0.0.0.0"): return u
+    port = _relay(lan, p.port or 554)
+    auth = p.netloc.rsplit("@", 1)[0] + "@" if "@" in p.netloc else ""
+    return urllib.parse.urlunsplit((p.scheme, f"{auth}{lan}:{port}", p.path, p.query, p.fragment))
+
 def _hi(u):   # alone on the screen = the camera's better stream (EZVIZ: …/ch1/main/… next to …/ch1/sub/…)
     return u.replace("/ch1/sub/", "/ch1/main/") if "/ch1/sub/" in u else u
 
@@ -1573,6 +1612,10 @@ def _live_app(urls, labels):
     show a picture: the NAS's stream in VLC is tried instead."""
     pick = [(n, u) for n, u in urls.items() if u and (not labels or n in labels)][:MAX_TILES]
     if not pick: return None
+    try: lan = lan_ip(open("/data/tv_ip").read().strip())
+    except OSError: lan = ""
+    try: pick = [(n, _tv_url(u, lan)) for n, u in pick]
+    except OSError as e: cam_log(f"live view: couldn't pass the cameras' relay to the TV: {e}"); return None
     cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u)} for n, u in pick]
     b64 = base64.b64encode(json.dumps(cams, ensure_ascii=False).encode()).decode()
     _tv_take("live view")

@@ -403,10 +403,10 @@ class LiveOnClaudeTv(unittest.TestCase):
         agent.tv = tv; agent.cam_log = self.logs.append; agent.time.sleep = lambda s: None; agent.problem_ok = lambda *a, **k: None
         agent._live_app_watch = lambda tok: None   # its own thread would outlive the test: called by hand below
         self.clips = agent.CLIPS; agent.CLIPS = tempfile.mkdtemp()
-        agent.TV_ORIGIN.clear(); agent.live["app"] = 0
+        agent.TV_ORIGIN.clear(); agent.live["app"] = 0; self.lanip = agent.lan_ip; agent.lan_ip = lambda t: "10.0.0.5"
         self.urls = {"Cam2": "rtsp://admin:x@cam2:554/h264/ch1/sub/av_stream", "Cam3": "rtsp://admin:y@cam3:554/h264/ch1/sub/av_stream"}
     def tearDown(self):
-        agent.tv, agent.cam_log, agent.time.sleep, agent.problem_ok, agent._live_app_watch = self.real; agent.CLIPS = self.clips
+        agent.tv, agent.cam_log, agent.time.sleep, agent.problem_ok, agent._live_app_watch = self.real; agent.CLIPS = self.clips; agent.lan_ip = self.lanip
         agent.TV_ORIGIN.clear(); agent.live["app"] = 0
 
     def test_both_cameras_straight_then_back_off(self):
@@ -421,6 +421,24 @@ class LiveOnClaudeTv(unittest.TestCase):
         agent.live_stop("the owner")
         self.assertIn(("close", agent.TV_APP), self.cmds)
         self.assertFalse(self.st["on"]); self.assertEqual(self.st["vol"], "12")   # it was off: off again, his volume
+
+    def test_a_link_to_the_nas_itself_goes_through_the_relay(self):
+        got = []; real = agent._relay; agent._relay = lambda lan, port: got.append((lan, port)) or port + 1
+        try:
+            self.assertEqual(agent._tv_url("rtsp://127.0.0.1:8554/cam2", "10.0.0.5"), "rtsp://10.0.0.5:8555/cam2")
+            self.assertEqual(agent._tv_url("rtsp://u:p@localhost:8554/cam3", "10.0.0.5"), "rtsp://u:p@10.0.0.5:8555/cam3")
+            self.assertEqual(agent._tv_url("rtsp://admin:x@cam2:554/h264/ch1/sub/av_stream", "10.0.0.5"), "rtsp://admin:x@cam2:554/h264/ch1/sub/av_stream")
+        finally: agent._relay = real
+        self.assertEqual(got, [("10.0.0.5", 8554), ("10.0.0.5", 8554)])
+
+    def test_the_relay_passes_bytes(self):
+        import socket as so, threading as th
+        up = so.socket(); up.bind(("127.0.0.1", 0)); up.listen(1); port = up.getsockname()[1]
+        th.Thread(target=lambda: (lambda c: (c.sendall(b"RTSP/1.0 200 OK " + c.recv(100)), c.close()))(up.accept()[0]), daemon=True).start()
+        lp = self.real[4].__globals__["_relay"]("127.0.0.1", port)
+        c = so.create_connection(("127.0.0.1", lp), timeout=5); c.sendall(b"OPTIONS"); out = c.recv(100); c.close()
+        self.assertEqual(out, b"RTSP/1.0 200 OK OPTIONS")
+        agent.RELAYS.pop(port)[0].close()
 
     def test_no_picture_means_vlc(self):
         self.st["pics"] = ["W/ClaudeTV( 99): no picture Cam2: ERROR_CODE_IO_NETWORK_CONNECTION_FAILED (try 1)"]

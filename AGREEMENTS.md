@@ -46,7 +46,7 @@ Rules for whoever changes this project (a person or Claude):
   side, 3-4 = 2×2, up to 3×3), no ffmpeg/HLS (VLC on the NAS's HLS was ~8 s behind); arrows pick a camera (its sound),
   OK = it alone in the main stream, back = grid / out. The NAS installs it over adb (`_tv_app_ready`, from GitHub's
   copy, also every 6 h from `watch_tv_alive`), opens it (`tv live <base64>`), checks its log for a picture per camera
-  (`tv tvlog`, names only, never a link), else falls back to VLC. Volume 20 and the TV back as it was, like before.
+  (`tv tvlog`, names only, never a link), else falls back to VLC. The links in `/data/cam_rtsp.json` are the NAS's own relay (`rtsp://127.0.0.1:8554/camN`): the TV gets them through `_relay` (the NAS's home-network address, port 8555 → 127.0.0.1:8554), found Dec 13 after Media3 and libVLC both «failed». Volume 20 and the TV back as it was, like before.
   Tests: `LiveOnClaudeTv`, `TvBackAsItWas`.
 
 ## Internet lines and plans
