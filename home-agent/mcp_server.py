@@ -41,10 +41,11 @@ TOOLS = [
      "description": "Check that house actions really worked, and run one to test it (the owner asked Claude to verify every action "
                     "and fix what fails). action: log = the NAS's latest camera/TV/clip/desk lines; state = devices state; "
                     "clips_tv = play the last event clip on the TV now and wait (up to ~2.5 min) for whether it really played; "
+                    "live_tv = the cameras live on the TV for 45 s (Claude TV, else VLC), then the TV back as it was, with what showed; "
                     "usage = internet use per device (today / yesterday / month from the 15th, by plain names, the month's plan); "
                     "net = devices on the home network now; line = the internet line's cuts and ping; events = the house logbook (2 days); "
                     "pause = cut a device's internet (mac, minutes; 0 = until resumed); resume = give it back (mac).",
-     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "usage", "net", "line", "events", "pause", "resume"]},
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "live_tv", "usage", "net", "line", "events", "pause", "resume"]},
                                                       "mac": {"type": "string", "description": "pause / resume: the device's MAC (from net or usage)"},
                                                       "minutes": {"type": "number", "description": "pause: how long; 0 = until resumed"}},
                      "required": ["action"]}},

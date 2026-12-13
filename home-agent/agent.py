@@ -4541,6 +4541,11 @@ def house_mcp(action, mac="", minutes=0):
         th = threading.Thread(target=clip_round, kwargs={"replay": lc["name"]}, daemon=True); th.start(); th.join(170)
         return (f"clip {lc['name']} ({lc['t']}): " + ("still running; " if th.is_alive() else "") + json.dumps(last_play, ensure_ascii=False)
                 + "\n" + "\n".join(_tail(CAM_LOG, 25)))
+    if action == "live_tv":   # the live view on the TV for 45 s, then the TV back as it was: what showed and why
+        r = live_start()
+        if live.get("app") or live["p"]: time.sleep(45); live_stop("a test from Claude")
+        return (f"live: {r}\n" + "\n".join(_tail(CAM_LOG, 20)) + "\n\nClaude TV log:\n" + _mask(tv("tvlog", "25"))
+                + "\nClaude TV version on the TV: " + (tv("appver", TV_APP) or "not installed"))
     return "camera log:\n" + "\n".join(_tail(CAM_LOG, 40)) + "\n\nTV wake log:\n" + "\n".join(_tail(TV_WAKE_LOG, 10))
 
 def devices(msg):
