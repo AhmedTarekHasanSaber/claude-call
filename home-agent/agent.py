@@ -1077,11 +1077,11 @@ def mix_backfill():
     try:
         for c in _clips_list():
             if c.get("mix") or not c["name"].startswith("face_"): continue
-            if time.time() - c["t"] < 300 or "nomix:" + c["name"] in _h264_done(): continue
+            if time.time() - c["t"] < 300 or "nomix2:" + c["name"] in _h264_done(): continue
             if clip_busy.locked(): return   # the TV is playing: later
             r = _plan([c["name"]])
             if r and r[0][0] and r[0][0][0].startswith("mix-"): cam_log(f"{c['name']}: its event made a split screen ({r[0][0][0]})")
-            else: _h264_done("nomix:" + c["name"])
+            else: _h264_done("nomix2:" + c["name"])
             _clipsl["key"] = None
             return   # one per pass
     except Exception as e: cam_log(f"split screen backfill: {e}")
@@ -1096,7 +1096,7 @@ def clip_prep_loop():
         try:
             done = set(_h264_done())
             # only what the list shows and won't become a split screen (those are made baseline already)
-            shown = {c["name"] for c in _clips_list() if c.get("mix") or "nomix:" + c["name"] in done}
+            shown = {c["name"] for c in _clips_list() if c.get("mix") or "nomix2:" + c["name"] in done}
             fs = [f for f in os.listdir(CLIPS) if f in shown
                   and f not in done and f != TVQ["now"] and time.time() - os.path.getmtime(os.path.join(CLIPS, f)) > 60]
             fs.sort(key=lambda f: os.path.getmtime(os.path.join(CLIPS, f)), reverse=True)
@@ -1239,18 +1239,22 @@ def build_mosaic(group):
     # the sound of every clip at its own time, over a silent base (without any audio the TV doesn't report the player
     # as playing, and the round moves on after seconds)
     args += ["-f", "lavfi", "-t", f"{t1 - t0:.2f}", "-i", "anullsrc=r=44100:cl=stereo"]
-    aud = [f"[{n}:a]anull[a{n}]"]
-    for i, (name, s, e, cam) in enumerate(group):
-        if not _has_audio(os.path.join(CLIPS, name)): continue
-        ms = int((s - t0) * 1000)
-        aud.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}[a{i}]")
-    labels = "".join(x[x.rindex("["):] for x in aud)
-    parts += aud + [f"{labels}amix=inputs={len(aud)}:duration=first:normalize=0[aout]"]
-    args += ["-filter_complex", ";".join(parts), "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "96k", "-c:v", "libx264", "-preset", "veryfast",
+    def run(sound):   # sound=False: the silent base only (Dec 13 07:29 a clip's sound with no channel layout failed the whole split screen)
+        aud = [f"[{n}:a]anull[a{n}]"]
+        for i, (name, s, e, cam) in enumerate(group):
+            if not sound or not _has_audio(os.path.join(CLIPS, name)): continue
+            ms = int((s - t0) * 1000)
+            aud.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}[a{i}]")
+        labels = "".join(x[x.rindex("["):] for x in aud)
+        fc = parts + aud + [f"{labels}amix=inputs={len(aud)}:duration=first:normalize=0[aout]"]
+        return subprocess.run(args + ["-filter_complex", ";".join(fc), "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "96k", "-c:v", "libx264", "-preset", "veryfast",
              "-crf", "28", "-profile:v", "baseline", "-level", "4.0", "-bf", "0", "-g", "30", "-video_track_timescale", "90000",
-             "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)]   # the TV didn't play ultrafast/64k mixes (2026-12-09); High-profile ones showed black (Dec 12): baseline like the cameras
+             "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)], capture_output=True, text=True, timeout=900)   # the TV didn't play ultrafast/64k mixes (2026-12-09); High-profile ones showed black (Dec 12): baseline like the cameras
     try:
-        r = subprocess.run(args, capture_output=True, text=True, timeout=900)
+        r = run(True)
+        if r.returncode != 0 and re.search(r"aresample|aformat|adelay|amix|channel", r.stderr):
+            cam_log("mosaic: a clip's sound failed (" + r.stderr.strip().splitlines()[0][-120:] + "), made again without the clips' sound")
+            r = run(False)
         if r.returncode == 0:
             cam_log(f"mosaic of {n} clips ({int(t1 - t0)} s): {out}"); _h264_done(out)   # made baseline already
             try:   # for the app's list of events: when, and which cameras saw it

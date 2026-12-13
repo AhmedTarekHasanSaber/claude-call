@@ -20,7 +20,9 @@ Rules for whoever changes this project (a person or Claude):
   (`mix_only_round`), old single clips get theirs (`mix_backfill`), a tapped single clip plays its event's split
   screen (`_clip_round` replay). The app lists the split screen, not its cameras' clips (`_in_mix`).
   Lost Dec 10-12: the plan top-up added a second `_plan` that hid this one. Tests: `SplitScreenAgreed`,
-  `test_no_shadow.py`.
+  `test_no_shadow.py`. A clip's sound that ffmpeg can't mix (Dec 13 07:29: no channel layout) never costs the split
+  screen: it is made again over the silent base only (`build_mosaic` `run(False)`); a failed event is marked
+  `nomix2:` and tried again by the backfill only after a code fix renames that mark.
 - **Clips are made in the format the TV shows**: H.264 baseline, no B-frames, 90 kHz (like the cameras' own files).
   The TV showed black (sound only) for High-profile copies and many camera originals; every baseline copy showed
   the picture (Dec 12: brightness 113 / 140 / 59 against 16 for black). `_h264`, `clip_prep_loop`, mosaic args.
