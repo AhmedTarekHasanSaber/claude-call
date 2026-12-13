@@ -17,7 +17,8 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
   `ListenService.pendingRing`, 8 s at most); the hello plays the moment he answers. Never ring first and talk later.
 - One app: no separate copy, no address to type; inside the house nothing goes out to the internet.
 - The VPN on the router is never dropped; don't change the Wi-Fi channel; leave the hasky camera alone; no paid APIs.
-- The router's own MAC rules and the ollama / TarekAIBrain load on the NAS are his: leave them.
+- The router's own MAC rules are his: leave them. TarekAIBrain moves off the NAS to the Dynabook and ollama on the NAS
+  stops (he said Dec 13, see AGREEMENTS); its traces on the NAS go only after it works well on the Dynabook.
 - Never type or ask for passwords or secrets in chat. The desk project: no safety/security changes.
 - Block an item (a site / app), never a whole device's MAC.
 - A problem that gets fixed shows with ✓ and how it was fixed, and the way is kept so it doesn't come back
