@@ -1450,6 +1450,7 @@ def holistic_test():
 RTSP_FILE = "/data/cam_rtsp.json"   # {"Cam1": "rtsp://user:pass@ip:554/...", ...} (kept on the NAS only, written once by live_setup)
 LIVE_DONE = "/data/live_setup.done"
 LIVE_MAX = int(os.environ.get("LIVE_TV_MINUTES", "30")) * 60
+LIVE_VOL = "20"   # he asked Dec 13: the live view at 20 like the clips, his own volume back after
 live = {"p": None, "t": 0}
 
 def live_setup():
@@ -1475,7 +1476,58 @@ def _live_pid():
         return pid if "ffmpeg" in open(f"/proc/{pid}/cmdline", "rb").read().decode(errors="ignore") else 0
     except (OSError, ValueError): return 0
 
-def live_stop(why=""):
+# The TV as it was before we showed something on it (clips or the live view), kept across a chain (several picked
+# clips back to back, live then a clip): he said Dec 13 «تعلي الصوت ٢٠ وبعد ماتخلص ترجعه نفس الرقم، ولو التلفزيون شغال
+# اصلا تسيبه، ولو في حاجه كانت مفتوحه وشغاله عليه ترجعها، ولو كان مقفول يبقي تقفله تاني» for the live view and the clips.
+TV_ORIGIN = {}
+
+def _tv_take(why):
+    """Notes how the TV is (once per chain) and pauses what plays. Returns (origin, first time)."""
+    if TV_ORIGIN and time.time() - TV_ORIGIN.get("t", 0) < 1800:
+        TV_ORIGIN["t"] = time.time(); TV_ORIGIN["by"] = why; return TV_ORIGIN, False
+    was_on = tv("status").startswith("on")
+    before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
+    if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits
+    at0 = _film_pos(playing) if playing else None   # where the film stopped: checked again after it resumes
+    m = re.search(r"(\d+)", tv("vol")) if was_on else None
+    TV_ORIGIN.clear()
+    TV_ORIGIN.update(was_on=was_on, before=before, playing=playing, at0=at0, vol0=m.group(1) if m else "", t=time.time(), by=why)
+    cam_log(f"TV before the {why}: " + (f"on, {before.split('/')[0] or '?'}" + (" playing" if playing else "") if was_on else "off")
+            + (f", volume {TV_ORIGIN['vol0']}" if TV_ORIGIN["vol0"] else ""))
+    return TV_ORIGIN, True
+
+def _tv_vol0():
+    """The volume of a TV we woke: read once it is on (an off TV doesn't say it)."""
+    if TV_ORIGIN and not TV_ORIGIN.get("vol0"):
+        m = re.search(r"(\d+)", tv("vol")); TV_ORIGIN["vol0"] = m.group(1) if m else ""
+
+def _tv_release(why=""):
+    """He took the TV over (another app, back): only his volume back, the rest is his."""
+    o = dict(TV_ORIGIN); TV_ORIGIN.clear()
+    if o.get("vol0"): tv("vol", o["vol0"])
+    if o: cam_log(f"TV left to him ({why}): volume {o.get('vol0') or '?'}")
+
+def _tv_restore(what):
+    """The TV back as it was: his volume, then off if it was off, else what was open (and playing) again."""
+    o = dict(TV_ORIGIN); TV_ORIGIN.clear()
+    if not o: return
+    if o.get("vol0"): tv("vol", o["vol0"])
+    bpkg = o["before"].split("/")[0]
+    now = tv("focus").split("/")[0]
+    if o["was_on"] and now and now != bpkg and "launcher" not in now.lower() and not now.startswith("org.videolan"):
+        cam_log(f"after the {what}: he opened {now}, left as it is"); return
+    if not o["was_on"]:
+        if _watching(): cam_log(f"after the {what}: someone started watching, TV stays on"); return
+        cam_log(f"after the {what}: TV off again (it was off): " + tv("off")); return
+    if now == bpkg:
+        if o["playing"]: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log(f"after the {what}: film resumed"); _film_check(o["playing"], o["at0"])
+        else: cam_log(f"after the {what}: back on {bpkg}, volume {o.get('vol0') or '?'}")
+        return
+    cam_log(f"after the {what}: " + tv("back-to", o["before"], *(["play"] if o["playing"] else [])))
+    if o["playing"]: _film_check(o["playing"], o["at0"])
+
+def live_stop(why="", restore=True):
+    """restore=False: something else takes the TV over now (a new live view, a camera clip) and keeps its «before»."""
     p = live["p"]; live["p"] = None
     if p and p.poll() is None:
         p.terminate()
@@ -1493,6 +1545,11 @@ def live_stop(why=""):
         if f.startswith("live"):
             try: os.remove(os.path.join(CLIPS, f))
             except OSError: pass
+    if restore and TV_ORIGIN.get("by") == "live view" and (p or other or why):
+        if why == "TV left the player": _tv_release(why)
+        else:
+            if p or other: tv("close", "org.videolan.vlc")
+            _tv_restore("live view")
 
 def _live_fail(why, detail):
     """Dec 13 he said «البث الحي مش شغال، مش بيشغل حاجه عالتلفزيون» and the log had nothing: every stop says why now,
@@ -1514,10 +1571,10 @@ def _mask(t):   # RTSP links carry the camera password: never in a log or a prob
 def live_start(on_tv=True):
     """Every camera that answers, in one grid with the clock, as HLS on the clip server; the TV opens it in VLC."""
     try: return _live_start(on_tv)
-    except Exception as e: live_stop(); return _live_fail(f"البث وقع: {_mask(str(e))[:150]}", "")
+    except Exception as e: live_stop("crashed"); return _live_fail(f"البث وقع: {_mask(str(e))[:150]}", "")
 
 def _live_start(on_tv):
-    live_stop()
+    live_stop(restore=False)   # a live view already on: the TV's «before» stays the one from before it
     try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
     except (OSError, ValueError) as e:
         if os.path.exists(LIVE_DONE): os.remove(LIVE_DONE)   # the setup that writes the links runs again
@@ -1580,10 +1637,12 @@ def _live_start(on_tv):
         return f"البث الحي جاهز: {len(cams)} كاميرا ({', '.join(labels.get(c[0]) or c[0] for c in cams)})"
     if not os.path.exists(os.path.join(CLIPS, "live.m3u8")):
         live_stop("no stream"); return _live_fail("البث ماطلعش أول أجزاءه في 30 ثانية", _mask(open("/tmp/live.err").read())[-200:])
+    _tv_take("live view")
     if not tv("status").startswith("on"):
         r = tv("on", t=100)
         if "TV is on" not in r: live_stop("TV won't come on"); cam_log("live view: TV won't come on: " + r[-100:]); return "التلفزيون مش بيفتح"
         tv("key", "KEYCODE_WAKEUP"); time.sleep(8)   # like the clips: the first open right after a wake didn't come up
+    _tv_vol0(); tv("vol", LIVE_VOL)
     tv_ip = open("/data/tv_ip").read().strip()
     url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/live.m3u8"
     up = ""
@@ -1671,13 +1730,11 @@ def _clip_round(replay=None):
         with clip_lock:
             first = clip_q[:MAX_TILES * 2]; clip_q.clear()
         if not first: return
-    if live["p"]: live_stop("a camera clip came")
+    if live["p"]: live_stop("a camera clip came", restore=False)   # the clips take the TV over with the live view's «before»
     if not replay: plan = _plan(first)
-    was_on = tv("status").startswith("on")
-    before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
-    bpkg = before.split("/")[0]
-    if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits for the clips
-    at0 = _film_pos(playing) if playing else None   # where the film stopped: checked again after it resumes
+    o, _first = _tv_take("clips")   # several picked clips back to back: the TV as it was before the first one
+    was_on = tv("status").startswith("on")   # now (on from the previous one in a chain): no wake needed
+    bpkg = o["before"].split("/")[0]
     if not was_on:
         r = tv("on", t=100); cam_log("TV woken for a face: " + (r[-80:] or "no answer"))
         if "TV is on" not in r:   # from a long sleep the first try can time out (seen at 06:53, the next clip at 06:57 woke it): once more
@@ -1685,14 +1742,11 @@ def _clip_round(replay=None):
         if "TV is on" not in r:   # off the network (e.g. fully off after a power cut, or a new IP): don't try every clip
             with clip_lock: n = len(first) + len(clip_q); clip_q.clear()
             cam_log(f"TV won't come on: dropped {n} clip(s)")
-            tv_unreachable(r); return
+            TV_ORIGIN.clear(); tv_unreachable(r); return
         # Dec 12: the first clips right after a wake were black on the TV (8:26 and 5:34, the sound came) while the
         # later ones showed: the screen needs its time before a player starts, so it waits and wakes the screen too
         tv("key", "KEYCODE_WAKEUP"); time.sleep(12)
-    m = re.search(r"(\d+)", tv("vol")); vol0 = m.group(1) if m else ""
-    # each clip sets the volume from its own loudness (_play_one); back to his volume after
-    def vol_back():
-        if vol0: tv("vol", vol0)
+    _tv_vol0()   # each clip sets the volume from its own loudness (_play_one, around 20); his volume back after
     shown, stop = 0, False
     while plan and not stop:
         for names, count in plan:
@@ -1726,7 +1780,7 @@ def _clip_round(replay=None):
                                f"(الملف {one}: {str(info)[:120]})", "", "الكاميرات")
                 if ok: continue
                 # the focus left the player: a person, or just some app's home screen when the TV was off
-                if was_on or _watching(): vol_back(); cam_log("someone is using the TV: leaving it"); return
+                if was_on or _watching(): _tv_release("someone is using the TV"); return
                 # nobody is watching: go on with the next clip
             if stop: break
             shown += 1
@@ -1740,17 +1794,8 @@ def _clip_round(replay=None):
         with clip_lock:
             more = clip_q[:MAX_TILES * 2]; clip_q.clear()
         if more: plan = _plan(more)
-    vol_back()
-    now = tv("focus").split("/")[0]
-    if was_on and now and now != bpkg and "launcher" not in now.lower() and not now.startswith("org.videolan"): return
-    if not was_on and _watching(): cam_log("someone started watching: TV stays on"); return
-    if not was_on and replay_q: cam_log("TV stays on: more events he picked are waiting"); return
-    if not was_on: cam_log(f"TV off after {shown} face clip(s): " + tv("off")); return
-    if now == bpkg:
-        if playing: time.sleep(2); tv("key", "KEYCODE_MEDIA_PLAY"); cam_log("after the face clips: film resumed"); _film_check(playing, at0)
-        return
-    cam_log("after the face clips: " + tv("back-to", before, *(["play"] if playing else [])))
-    if playing: _film_check(playing, at0)
+    if replay_q: cam_log("TV stays as it is: more events he picked are waiting"); return   # the last one puts it back
+    _tv_restore(f"{shown} face clip(s)")
 
 def _film_pos(pkg):
     time.sleep(1)

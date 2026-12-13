@@ -34,6 +34,12 @@ Rules for whoever changes this project (a person or Claude):
   never queued twice; a long press takes a waiting one out of the line or stops the playing one (next plays).
   Tests: `clips_ui.js`, `ClipsOnTv`, `ClipsNoTwice`.
 
+- **Showing something on the TV leaves it as it was** (he said Dec 13, for the live view and the clips): volume 20
+  while showing (clips 16..26 by their loudness), his own number back after; on before = stays on with what was open
+  and playing again; off before = off again; he opened something himself = left to him (only his volume back). One
+  «before» for a chain (picked clips back to back, live then a clip): `TV_ORIGIN`, `_tv_take`, `_tv_restore`,
+  `_tv_release`, `LIVE_VOL`. Test: `TvBackAsItWas`.
+
 ## Internet lines and plans
 - Two lines: 140 GB (wan0) and 225 GB (wan1); the router fails over when one runs out. Each line shows a bar of what
   is left and «باقي N٪» only, no long text (he said «عك»). Left = what he typed from the line's app, counted down

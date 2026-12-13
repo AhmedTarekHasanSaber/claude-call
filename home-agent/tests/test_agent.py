@@ -317,3 +317,60 @@ class SplitScreenAgreed(unittest.TestCase):
         import inspect
         self.assertEqual(list(inspect.signature(agent._plan).parameters), ["batch"])
         self.assertIn("build_mosaic", inspect.getsource(agent._plan))
+
+
+class TvBackAsItWas(unittest.TestCase):
+    """He said Dec 13, for the live view and the clips: volume 20 while showing, then his own number back; a TV that was
+    on stays on with what was open (and playing) again; a TV that was off goes off again."""
+    def setUp(self):
+        self.st = {"on": False, "focus": "", "playing": "", "vol": "12"}; self.cmds = []
+        st = self.st
+        def tv(*a, t=40):
+            self.cmds.append(" ".join(a))
+            c = a[0]
+            if c == "status": return "on" if st["on"] else "off"
+            if c == "focus": return st["focus"]
+            if c == "playing": return st["playing"]
+            if c == "vol":
+                if len(a) > 1: st["vol"] = a[1]; return "vol " + a[1]
+                return "volume " + st["vol"]
+            if c == "on": st["on"] = True; st["focus"] = "com.launcher/.Home"; return "TV is on"
+            if c == "off": st["on"] = False; return "off"
+            if c in ("clip", "clipwith"): st["focus"] = "org.videolan.vlc/.Player"; st["playing"] = ""; return "ok"
+            if c == "back-to": st["focus"] = a[1]; st["playing"] = a[1].split("/")[0] if "play" in a else ""; return "back to " + a[1]
+            return ""
+        self.real = (agent.tv, agent._film_pos, agent._film_check, agent.cam_log, agent.time.sleep)
+        agent.tv = tv; agent._film_pos = lambda p: 100; agent._film_check = lambda *a: None; agent.cam_log = lambda *a: None
+        agent.time.sleep = lambda s: None; agent.TV_ORIGIN.clear()
+    def tearDown(self):
+        agent.tv, agent._film_pos, agent._film_check, agent.cam_log, agent.time.sleep = self.real; agent.TV_ORIGIN.clear()
+
+    def show(self, what):   # what showing does to the TV: wake it if off, volume 20, the player in front
+        o, _ = agent._tv_take(what)
+        if not self.st["on"]: agent.tv("on")
+        agent._tv_vol0(); agent.tv("vol", "20"); agent.tv("clip", "x")
+
+    def test_off_goes_off_again_with_his_volume(self):
+        self.show("clips"); self.assertEqual(self.st["vol"], "20")
+        agent._tv_restore("clips")
+        self.assertFalse(self.st["on"]); self.assertEqual(self.st["vol"], "12")
+
+    def test_on_and_playing_comes_back_playing(self):
+        self.st.update(on=True, focus="com.netflix/.Player", playing="com.netflix", vol="9")
+        self.show("live view")
+        self.assertIn("key KEYCODE_MEDIA_PAUSE", self.cmds)
+        agent._tv_restore("live view")
+        self.assertTrue(self.st["on"]); self.assertEqual(self.st["vol"], "9")
+        self.assertEqual((self.st["focus"], self.st["playing"]), ("com.netflix/.Player", "com.netflix"))
+
+    def test_a_chain_keeps_the_first_before(self):
+        self.show("clips")            # TV was off; the first picked clip woke it
+        self.show("clips")            # the next one in the line: the TV is on now, but it was off before
+        agent._tv_restore("clips")
+        self.assertFalse(self.st["on"]); self.assertEqual(self.st["vol"], "12")
+
+    def test_he_took_it_over(self):
+        self.st.update(on=True, focus="com.youtube/.Main", vol="7")
+        self.show("live view"); self.st["focus"] = "com.plex/.Main"   # he opened Plex himself
+        agent._tv_restore("live view")
+        self.assertTrue(self.st["on"]); self.assertEqual(self.st["focus"], "com.plex/.Main"); self.assertEqual(self.st["vol"], "7")
