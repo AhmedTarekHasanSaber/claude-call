@@ -110,7 +110,7 @@ public class Updater {
                 PendingIntent pi = PendingIntent.getActivity(c, 9, confirm, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
                 Notification n = new Notification.Builder(c, ListenService.CH_SERVICE)
                         .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                        .setContentTitle("نسخة جديدة من Claude Call جاهزة")
+                        .setContentTitle("نسخة جديدة من فريدة جاهزة")
                         .setContentText("دوس «تحديث» مرة واحدة، والجاي هيتحدّث لوحده")
                         .setContentIntent(pi).setAutoCancel(true).build();
                 c.getSystemService(NotificationManager.class).notify(3, n);

@@ -53,7 +53,7 @@ public class ListenService extends Service {
 
     public static void createChannels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        NotificationChannel s = new NotificationChannel(CH_SERVICE, "الاتصال بـ Claude شغال", NotificationManager.IMPORTANCE_MIN);
+        NotificationChannel s = new NotificationChannel(CH_SERVICE, "فريدة شغالة", NotificationManager.IMPORTANCE_MIN);
         s.setLockscreenVisibility(Notification.VISIBILITY_SECRET);   // never on the lock screen
         s.setShowBadge(false);
         nm.createNotificationChannel(s);
@@ -217,7 +217,7 @@ public class ListenService extends Service {
         try { registerReceiver(screenOff, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)); } catch (Exception ignored) { }
         Notification n = new Notification.Builder(this, CH_SERVICE)
                 .setSmallIcon(android.R.drawable.sym_action_call)
-                .setContentTitle("Claude Call شغال")
+                .setContentTitle("فريدة شغالة")
                 .setContentText("مستني مكالمات")   // no channel name: it is a secret
                 .setVisibility(Notification.VISIBILITY_SECRET)
                 .setShowWhen(false)

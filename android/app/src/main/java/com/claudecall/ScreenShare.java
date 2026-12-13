@@ -70,7 +70,7 @@ public class ScreenShare extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, ListenService.CH_QUIET)
                 .setSmallIcon(android.R.drawable.ic_menu_view)
-                .setContentTitle("Claude بيشوف شاشتك")
+                .setContentTitle("فريدة بتشوف شاشتك")
                 .setContentText("دوس «وقّف» لما تخلص")
                 .setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "وقّف", stopPi).build())

@@ -57,6 +57,10 @@ Rules for whoever changes this project (a person or Claude):
 - The house plan and top-up use `_plan_gb` (it was `_plan`, see rule 4).
 
 ## The app
+- **The app is «فريدة» (Farida), his personal assistant** (he said Dec 13): the home title, the phone's app name
+  (APK 39), notifications; a female voice (Kore, Aoede…: `FEMALE_VOICES`) is فريدة and speaks of herself as a girl, a
+  male voice is فريد (`aiName`, `meLine` in every call prompt); the voice sample says «أهلاً، أنا فريدة/فريد. لما أحتاج
+  قرار منك هكلمك بالصوت ده، وإنت ترد عليّا عادي كده.» (`sampleText` / `sampleTextMale` in config.json).
 - One app: no separate copy, no address field; inside the house nothing goes out to the internet.
 - «رجوع» lands where the page was opened from. Test: `back_ui.js`.
 - The home dot beside «Claude Call» (no words) says the mode by colour; calls not received = a red ring round it, a

@@ -31,6 +31,15 @@
   const native = window.Native ? new Proxy({}, { get: (_, k) => (...a) => window.Native[k](...a) }) : N;
 
   let config = { models: ["gemini-2.5-flash-native-audio-preview-12-2025"], voice: "Puck", ringSeconds: 45, maxCallSeconds: 240 };
+  // The app is «فريدة», his personal assistant (he said Dec 13): a female voice is فريدة, a male one فريد, in the
+  // samples and in every call.
+  const FEMALE_VOICES = ["Kore", "Aoede", "Zephyr", "Leda", "Callirrhoe", "Autonoe", "Despina", "Erinome", "Laomedeia", "Achernar", "Gacrux", "Pulcherrima", "Vindemiatrix", "Sulafat"];
+  const isFemale = (v) => FEMALE_VOICES.includes(v || localStorage.getItem("voice") || config.voice);
+  const aiName = (v) => isFemale(v) ? "فريدة" : "فريد";
+  const sampleOf = (v) => (isFemale(v) ? config.sampleText : config.sampleTextMale) || config.sampleText || "";
+  const meLine = () => isFemale()
+    ? "اسمك فريدة، المساعدة الشخصية بتاعة صاحب التليفون، وبتتكلمي عن نفسك بصيغة البنت (جاهزة، فاهمة، بعته). لو سألك إنتي مين قولي «أنا فريدة»."
+    : "اسمك فريد، المساعد الشخصي بتاع صاحب التليفون. لو سألك إنت مين قول «أنا فريد».";
   // the look: "light" (the telecom-app look he asked for, Dec 12) or "dark"; kept on the phone
   const Theme = { get() { return localStorage.getItem("theme") || "dark"; }, set(t) { localStorage.setItem("theme", t); this.apply(); }, apply() { document.documentElement.classList.toggle("light", this.get() === "light"); } };
   Theme.apply();
@@ -632,7 +641,7 @@
       const N = window.Native;
       if (!N || !N.tagWatchAllowed || location.hash.startsWith("#call") || N.tagWatchAllowed() || localStorage.getItem("tagAsked")) return;
       localStorage.setItem("tagAsked", "1");
-      if (confirm("عشان ياسمينا تقول حركة التاجات (زي كوكي): افتح «Claude Call» في الشاشة الجاية وفعّله.")) N.openTagWatchSettings();
+      if (confirm("عشان ياسمينا تقول حركة التاجات (زي كوكي): افتح «فريدة» في الشاشة الجاية وفعّله.")) N.openTagWatchSettings();
     } catch (e) {}
   }, 4000);
   window.__Home = Home;
@@ -1015,7 +1024,7 @@
   }
   function homeTab(s) {
     return `
-      <div class="oneui-head"><h1 class="hmain"><span dir="ltr">Claude Call</span><span class="st" id="st"></span></h1></div>
+      <div class="oneui-head"><h1 class="hmain"><span>فريدة</span><span class="st" id="st"></span></h1></div>
       <div class="hero">${meshHTML}
         <div class="fabs">
           <div><button class="callfab pro" id="dial" style="--c1:#2fd06f;--c2:#0f7a3c">${I.phone}</button><div class="cap2">اتصل</div></div>
@@ -2516,7 +2525,7 @@
   }
   async function fromRepo(voice) {
     const idx = await getRepoSamples();
-    if (!idx || idx.text !== config.sampleText || !(idx.voices || []).includes(voice)) return null;
+    if (!idx || idx.text !== sampleOf(voice) || !(idx.voices || []).includes(voice)) return null;
     const r = await fetch("../samples/" + voice + ".wav");
     if (!r.ok) return null;
     const buf = new Uint8Array(await r.arrayBuffer());
@@ -2530,9 +2539,9 @@
       const bin = atob(data), u = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       // Arabic can't go in HTTP headers (fetch throws), so everything goes in the query string
-      const qs = `filename=${encodeURIComponent(voice + ".pcm")}&title=${encodeURIComponent("sample " + voice)}&message=${encodeURIComponent(config.sampleText)}`;
+      const qs = `filename=${encodeURIComponent(voice + ".pcm")}&title=${encodeURIComponent("sample " + voice)}&message=${encodeURIComponent(sampleOf(voice))}`;
       return fetch(`${st.server}/${st.channel}-samples?${qs}`, { method: "PUT", body: u })
-        .then((r) => { if (r.ok) localStorage.setItem("shared:" + voice + ":" + (config.sampleText || "").length, "1"); }).catch(() => {});
+        .then((r) => { if (r.ok) localStorage.setItem("shared:" + voice + ":" + sampleOf(voice).length, "1"); }).catch(() => {});
     } catch (e) {}
   }
   async function playSample(voice, btn) {
@@ -2540,7 +2549,7 @@
     window.VoiceSample.stop();
     document.querySelectorAll(".chip.playing,.chip.loading").forEach((c) => c.classList.remove("playing", "loading"));
     sampleBusy = voice;
-    const ck = "sample:" + voice + ":" + (config.sampleText || "").length;
+    const ck = "sample:" + voice + ":" + sampleOf(voice).length;
     let data = localStorage.getItem(ck);
     try {
       if (!data) {
@@ -2549,12 +2558,12 @@
         if (!data) {
           const key = native.getGeminiKey();
           if (!key) { btn.classList.remove("loading"); sampleBusy = null; toast("حط مفتاح Gemini الأول عشان تسمع الصوت ده"); return; }
-          data = await window.VoiceSample.get({ key, voice, text: config.sampleText, ttsModels: config.ttsModels, liveModels: config.models });
+          data = await window.VoiceSample.get({ key, voice, text: sampleOf(voice), ttsModels: config.ttsModels, liveModels: config.models });
           shareSample(voice, data);
         }
         try { localStorage.setItem(ck, data); } catch (e) {}
       }
-      if (!localStorage.getItem("shared:" + voice + ":" + (config.sampleText || "").length)) {
+      if (!localStorage.getItem("shared:" + voice + ":" + sampleOf(voice).length)) {
         fromRepo(voice).then((inRepo) => { if (!inRepo) shareSample(voice, data); }).catch(() => {});
       }
       if (sampleBusy !== voice) return;
@@ -2571,7 +2580,7 @@
     const on = (id, ev, f) => { const e = $("#" + id); if (e) e[ev] = f; };
     on("e2e", "onclick", async () => {
       const st = JSON.parse(native.getState()), out = $("#e2es");
-      if (!st.enabled) { out.textContent = "شغّل الاستقبال الأول (دوس على الحالة تحت «Claude Call»)"; out.className = "warn"; return; }
+      if (!st.enabled) { out.textContent = "شغّل الاستقبال الأول (دوس على الحالة تحت «فريدة»)"; out.className = "warn"; return; }
       const id = "e2e-" + Date.now();
       out.className = ""; out.textContent = "بيبعت للسيرفر…";
       try {
@@ -3605,7 +3614,7 @@ ${STYLE_NOTES.map((n) => "- " + n).join("\n")}`;
 الصدق أهم من الهزار: ماتخترعش أخبار ولا مفاجآت ولا وعود مش حقيقية، حتى على سبيل الهزار.`;
   }
   function dialPrompt() {
-    return `إنت السكرتير الصوتي لمساعد البيت. صاحب التليفون اتصل بيك عشان يطلب حاجة تتعمل في البيت:
+    return `إنت ${aiName()}، السكرتير الصوتي لمساعد البيت. ${meLine()} صاحب التليفون اتصل بيك عشان يطلب حاجة تتعمل في البيت:
 الراوتر، الـ NAS، الماك بوك، اللابتوب الـ Dynabook، السماعة، أو لوحة التحكم.
 ${EGY}
 
@@ -3645,7 +3654,7 @@ ${EGY}
   }
   function reportPrompt(q) {
     const who = /^h-/.test(q.id || "") ? "مساعد البيت" : (q.title || "البرنامج");
-    return `إنت ${who}، وبتكلم صاحب التليفون عشان تبلغه بحاجة.
+    return `إنت ${aiName()}، وبتكلم صاحب التليفون عشان تبلغه بحاجة من ${who}. ${meLine()}
 ${EGY}
 
 النتيجة اللي لازم تقولها:
@@ -3667,7 +3676,7 @@ ${EGY}
   }
 
   function systemPrompt(q) {
-    return `إنت Claude، مساعد بيشتغل على مهام لصاحب التليفون، وبتكلمه دلوقتي في مكالمة صوتية عشان تاخد قراره.
+    return `إنت ${aiName()}، مساعد بيشتغل على مهام لصاحب التليفون، وبتكلمه دلوقتي في مكالمة صوتية عشان تاخد قراره. ${meLine()}
 اتكلم باللهجة المصرية العامية بس، زي واحد قاهري بيكلم صاحبه في التليفون. ممنوع الفصحى خالص.
 قول مثلاً: «إزيك»، «عايز»، «دلوقتي»، «كده»، «إيه رأيك؟»، «تمام كده؟»، «ماشي»، «خلاص»، «بص».
 وماتقولش: «هل»، «لماذا»، «الآن»، «سوف»، «حسناً»، «أريد»، «هذا».

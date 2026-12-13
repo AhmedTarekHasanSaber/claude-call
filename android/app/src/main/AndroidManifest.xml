@@ -26,7 +26,7 @@
 
     <application
         android:name=".App"
-        android:label="Claude Call"
+        android:label="فريدة"
         android:icon="@drawable/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true"
@@ -63,7 +63,7 @@
 
         <service android:name=".TagWatch"
             android:exported="true"
-            android:label="Claude Call: إشعارات التاجات"
+            android:label="فريدة: إشعارات التاجات"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
