@@ -164,6 +164,12 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   NVMe writes (Dec 13, docker block I/O a day): ollama ~350 GB (his; it shouldn't write), whasync 70-200, Tdarr 40,
   Themerr 23, claude-home ~20, Kopia / Tailscale / Plex ~10; the small system SSD (nvme2n1, 120 GB) ~60 GB a day, mostly
   swap (7.7 GB RAM, ~4 GB swapped). whasync / Tdarr / Themerr now 19-22 only (`quiet_tick`, see AGREEMENTS).
+  NVMe health (Dec 14 00:16, house `disk` reads the drives' own SMART log through a throwaway root container of our
+  image: UGOS has no smartctl and no sudo): system nvme2 (128 GB) life used 2 %, 4.5 TB written in 744 h (avg 145 GB a
+  day, the ollama / swap time) but now ~5-25 MB / 30 s; nvme0/1 (2 TB, RAID 1) 0 %, no errors. Swap: zram first (4 x
+  963 MB), then `nvme2n1p5` (2 GB) and `/overlay/.swapfile` (4 GB) on the system NVMe. Biggest writer on volume1 now:
+  the camera app (`stream_serv`, ~57 MB / 30 s). TarekAIBrain + brainhub + ollama were gone from the NAS by 23:45 Dec 13
+  (~93 GB freed; not by me).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
