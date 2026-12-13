@@ -152,6 +152,9 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   Then (13:00) back to All-day, on Volume 1: events-only had emptied the relay (cam-live reads the recording being
   written, not the cameras) so the live view and the memory stopped; its `/rec` mount → `/volume1/Surveillance1`.
   Checked 13:05: memory 4.7 / 4.9 MB a minute, the camera checks pass, `cam_range.sh` cuts from Volume 1, HDDs 0 KB.
+  NVMe writes (Dec 13, docker block I/O a day): ollama ~350 GB (his; it shouldn't write), whasync 70-200, Tdarr 40,
+  Themerr 23, claude-home ~20, Kopia / Tailscale / Plex ~10; the small system SSD (nvme2n1, 120 GB) ~60 GB a day, mostly
+  swap (7.7 GB RAM, ~4 GB swapped). whasync / Tdarr / Themerr now 19-22 only (`quiet_tick`, see AGREEMENTS).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

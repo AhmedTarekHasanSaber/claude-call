@@ -1403,8 +1403,57 @@ def tdarr_scan_once(now=None):
     except Exception as e:
         print("tdarr scan:", e, flush=True); return False
 
+QUIET = ("whasync", "tdarr", "themerr")   # he asked Dec 13: these work once a day 19-22, else only when he starts one
+QUIET_HOURS = (19, 22)
+QUIET_ON_DEMAND = 3 * 3600   # one he started himself outside the hours is stopped after this
+QUIET_FILE = "/data/quiet.json"
+MANUAL_OFF = "/volume1/docker/portal/state/manual-off"   # the portal's «turned off on purpose»: the NAS watchdog leaves these
+
+def _quiet_sh(cmd):
+    return subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", cmd], capture_output=True, text=True, timeout=180).stdout
+
+def _quiet_running(sh=_quiet_sh):
+    return set((sh("docker ps --format '{{.Names}}'") or "").split())
+
+def _quiet_set(c, on, sh=_quiet_sh):
+    """Like the portal's own switch: start = out of manual-off + docker start; stop = docker stop + into manual-off."""
+    if on: sh(f"sed -i '/^{c}$/d' {MANUAL_OFF}; docker start {c}")
+    else: sh(f"docker stop -t 60 {c}; grep -qx {c} {MANUAL_OFF} || echo {c} >> {MANUAL_OFF}")
+
+def quiet_tick(now=None, sh=_quiet_sh):
+    """Once a minute: whasync, Tdarr and Themerr run 19:00-22:00 (whasync syncs when it starts, Tdarr finds new files at
+    19:00), are stopped after; one he starts from the portal outside the hours runs QUIET_ON_DEMAND, then stops.
+    Returns what it did, for the tests."""
+    now = now or time.time(); lt = time.localtime(now); today = time.strftime("%F", lt)
+    try: st = json.load(open(QUIET_FILE))
+    except (OSError, ValueError): st = {}
+    did = []
+    if QUIET_HOURS[0] <= lt.tm_hour < QUIET_HOURS[1]:
+        if st.get("started") != today:
+            for c in QUIET: _quiet_set(c, True, sh); did.append(("start", c))
+            st.update(started=today, od={})
+            cam_log("whasync, Tdarr, Themerr on for their hours (19-22)")
+    else:
+        period = today if lt.tm_hour >= QUIET_HOURS[1] else time.strftime("%F", time.localtime(now - 86400))
+        if st.get("stopped") != period:
+            for c in QUIET: _quiet_set(c, False, sh); did.append(("stop", c))
+            st.update(stopped=period, od={})
+            cam_log("whasync, Tdarr, Themerr off till 19:00 (the disks rest; the portal starts one when he wants)")
+        else:
+            up = _quiet_running(sh); od = st.setdefault("od", {})
+            for c in QUIET:
+                if c not in up: od.pop(c, None); continue
+                first = od.setdefault(c, now)
+                if now - first >= QUIET_ON_DEMAND:
+                    _quiet_set(c, False, sh); od.pop(c, None); did.append(("stop", c))
+                    cam_log(f"{c}: he started it {int((now - first) // 3600)} h ago: off again till 19:00")
+    with open(QUIET_FILE, "w") as f: json.dump(st, f)
+    return did
+
 def tdarr_loop():
     while True:
+        try: quiet_tick()
+        except Exception as e: print("quiet:", e, flush=True)
         tdarr_scan_once()
         time.sleep(60)
 

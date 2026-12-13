@@ -534,6 +534,34 @@ class RecordingsOnVolume1(Base):
         finally: agent.FACE_SCRIPT, agent.RANGE_SCRIPT, agent.CAM_FILE, agent.SURV_GLOB_DONE, agent.cam_log = real
 
 
+class QuietHours(Base):
+    """He asked Dec 13: whasync, Tdarr and Themerr run once a day 19-22, else only when he starts one himself."""
+    def test_day(self):
+        agent.QUIET_FILE = os.path.join(self.d, "q"); real = agent.cam_log; agent.cam_log = lambda *a: None
+        up = set(); cmds = []
+        def sh(cmd):
+            cmds.append(cmd)
+            if cmd.startswith("docker ps"): return "\n".join(sorted(up))
+            return ""
+        try:
+            day = time.mktime((2026, 12, 13, 0, 0, 0, 0, 0, -1)); h = lambda x: day + x * 3600
+            self.assertEqual([a for a, _ in agent.quiet_tick(h(13.3), sh)], ["stop"] * 3)      # first look at midday: off now
+            self.assertTrue(any("manual-off" in c and "echo whasync" in c for c in cmds))
+            self.assertEqual(agent.quiet_tick(h(13.4), sh), [])
+            up.add("whasync")                                                                  # he started it from the portal
+            self.assertEqual(agent.quiet_tick(h(14), sh), [])
+            self.assertEqual(agent.quiet_tick(h(16.9), sh), [])
+            self.assertEqual(agent.quiet_tick(h(17.1), sh), [("stop", "whasync")])          # 3 h later
+            up.discard("whasync")
+            self.assertEqual([a for a, _ in agent.quiet_tick(h(19.02), sh)], ["start"] * 3)
+            self.assertTrue(any(c.startswith("sed -i '/^tdarr$/d'") and "docker start tdarr" in c for c in cmds))
+            self.assertEqual(agent.quiet_tick(h(21.9), sh), [])
+            self.assertEqual([a for a, _ in agent.quiet_tick(h(22.01), sh)], ["stop"] * 3)
+            self.assertEqual(agent.quiet_tick(h(24 + 3), sh), [])                              # the same night
+            self.assertEqual([a for a, _ in agent.quiet_tick(h(24 + 19.5), sh)], ["start"] * 3)
+        finally: agent.cam_log = real
+
+
 class TdarrOnceADay(Base):
     """He asked Dec 13: Tdarr / Plex work once a day 19-22; Tdarr's 30 s folder polling is off, so the agent asks it
     for new files once at 19:00."""

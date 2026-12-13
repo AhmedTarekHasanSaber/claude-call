@@ -62,6 +62,11 @@ Rules for whoever changes this project (a person or Claude):
   thumbnails / chapter pictures / loudness as scheduled tasks; it still notices a new file by itself (FSEvents). Plex
   itself stays up for watching. Backups: Tdarr configs `library-before-*.json`, Plex config `Preferences-before-*.xml`.
   Test: `TdarrOnceADay`.
+- whasync, Tdarr, Themerr run once a day 19:00-22:00 (he asked Dec 13: «خليهم كلهم يشتغلوا مره واحده اتوماتيك من ٧ ل ١٠ الا
+  لو انا دخلت عملت حاجه on demand»; whasync wrote 70-200 GB a day on the NVMe with its live WhatsApp session):
+  `quiet_tick` (every minute, `/data/quiet.json`) starts them at 19:00 (out of the portal's manual-off + docker start;
+  whasync syncs when it starts, Tdarr finds new files), stops them at 22:00 (docker stop + into manual-off, which the
+  NAS watchdog leaves alone); one he starts from the portal outside the hours runs 3 h, then stops. Test: `QuietHours`.
 - Recordings: All-day on Volume 1 (`/volume1/Surveillance1`, he set it Dec 13 ~13:00, «الحل الأول»): the HDDs stay at 0.
   Motion-only broke the live view and the camera memory: cam-live (mediamtx, `/volume1/docker/cam-live`) feeds RTSP
   from the recording being written (`feed.py`, ~30-45 s behind), not from the cameras; its `/rec` mount now points
