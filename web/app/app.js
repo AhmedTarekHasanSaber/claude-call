@@ -1771,27 +1771,31 @@
         }).join("");
         const prev = m.querySelector(".clview"), top = prev ? prev.scrollTop : 0;   // a tap redraws: stay where he was
         m.innerHTML = `<div class="sheet-bg show" id="clbg"></div><div class="sheet show alwsheet clview"><div>
-          <h3>الكليبات <small>دوس على أي حدث يشتغل على التلفزيون · دوسة طويلة تشيله من الدور أو توقفه</small></h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
+          <h3>الكليبات <small>دوس على أي حدث يشتغل على التلفزيون · دوس عليه تاني يتشال من الدور أو يقف</small></h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
           ${list.length ? rows : `<div class="empty">لسه مفيش كليبات</div>`}
           <button class="opt" id="clx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".clview").scrollTop = top;
         m.querySelector("#clbg").onclick = m.querySelector("#clx").onclick = () => m.remove();
         justOpen = "";
         m.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { const k = b.dataset.day; open.has(k) ? open.delete(k) : (open.add(k), justOpen = k); native.vibrate(10); render(); });
-        // a long press (he asked, Dec 12): waiting = out of the line, on the TV now = it stops and the next one plays
+        // a tap on a picked one takes it back (he asked Dec 13: every tap = select / unselect), a long press too (Dec 12):
+        // waiting = out of the line, on the TV now = it stops and the next one plays
+        const unpick = (b, name) => {
+          native.vibrate([20, 40, 20]); delete asked[name];
+          const q = d.tvq || (d.tvq = {});
+          if (q.queue) q.queue = q.queue.filter((x) => x !== name);
+          b.classList.add("skipping"); render();
+          nasDevices({ op: "act", what: "clip_skip", name }).then((r) => toast(r.result || "✓"))
+            .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)).finally(() => { if (m.isConnected) render(); watch(); });
+        };
         let held = false;
         m.querySelectorAll("[data-clip]").forEach((b) => {
           let tm = 0;
           const end = () => clearTimeout(tm);
           b.addEventListener("pointerdown", () => { held = false; clearTimeout(tm); tm = setTimeout(() => {
             held = true; const name = b.dataset.clip;
-            if (!seq().includes(name)) { native.vibrate(10); toast("الدوسة الطويلة بتشيل الحدث من الدور، أو بتوقفه لو شغال"); return; }
-            native.vibrate([20, 40, 20]); delete asked[name];
-            const q = d.tvq || (d.tvq = {});
-            if (q.queue) q.queue = q.queue.filter((x) => x !== name);
-            b.classList.add("skipping"); render();
-            nasDevices({ op: "act", what: "clip_skip", name }).then((r) => toast(r.result || "✓"))
-              .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)).finally(() => { if (m.isConnected) render(); watch(); });
+            if (!seq().includes(name)) { native.vibrate(10); toast("دوس على الحدث المختار تاني يتشال من الدور، أو يقف لو شغال"); return; }
+            unpick(b, name);
           }, 550); });
           ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => b.addEventListener(ev, end));
           b.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -1799,7 +1803,7 @@
         m.querySelectorAll("[data-clip]").forEach((b) => b.onclick = () => {
           if (held) { held = false; return; }
           const name = b.dataset.clip;
-          if (seq().includes(name)) { toast(name === (d.tvq || {}).now ? "الحدث ده شغال على التلفزيون دلوقتي" : "الحدث ده في الدور خلاص"); return; }
+          if (seq().includes(name)) { unpick(b, name); return; }
           asked[name] = Date.now(); native.vibrate(15); render();
           // a second event while one plays waits its turn on the NAS and plays after it
           nasDevices({ op: "act", what: "clip_tv", name }).then((r) => { toast(r.result || "✓"); })

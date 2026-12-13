@@ -666,5 +666,17 @@ class FullCheckBar(unittest.TestCase):
         v = agent.check_view(); self.assertEqual((v["busy"], v["ok"]), (False, True))
 
 
+class OneTilePerCamera(unittest.TestCase):
+    """Dec 13 he saw Cam2 twice on one split screen: the event had two Cam2 clips. A camera is one tile."""
+    def test_two_clips_one_camera(self):
+        g = [("face_a.mp4", 100, 130, "Cam2"), ("face_b.mp4", 110, 160, "Cam3"), ("face_c.mp4", 120, 170, "Cam2"),
+             (None, 100, 170, "Cam4")]
+        out, own = agent._one_per_camera(g)
+        self.assertEqual([x[3] for x in out], ["Cam2", "Cam3", "Cam4"])
+        self.assertEqual(out[0], ("face_c.mp4", 100, 170, "Cam2"))   # the longest clip, cut for both clips' time
+        self.assertEqual(own[0], ("face_c.mp4", 120, 170, "Cam2"))   # no recording: that clip alone
+        self.assertEqual(out[2], (None, 100, 170, "Cam4"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -41,7 +41,9 @@ const { chromium } = require('playwright');
   await p.screenshot({ path: require('os').tmpdir() + '/cc-clips.png' });
   const hold = async (k) => { const r = await p.$eval(`[data-clip="face_${k}.mp4"]`, (e) => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
     await p.mouse.move(r.x, r.y); await p.mouse.down(); await p.waitForTimeout(800); await p.mouse.up(); await p.waitForTimeout(6500); };
-  await hold("d"); n = await nums(); if (n !== 'a:2 b:- c:1 d:-') errs.push('long press on a waiting one: ' + n);
+  // a tap on a picked one takes it back (he asked Dec 13: every tap = select / unselect)
+  await p.evaluate(() => document.querySelector('[data-clip="face_d.mp4"]').click()); await p.waitForTimeout(6500);
+  n = await nums(); if (n !== 'a:2 b:- c:1 d:-') errs.push('tap on a waiting one: ' + n);
   await hold("c"); n = await nums(); if (n !== 'a:1 b:- c:- d:-') errs.push('long press on the playing one: ' + n);
   await p.evaluate(() => window.__finish()); await p.waitForTimeout(6500);
   n = await nums(); if (n !== 'a:- b:- c:- d:-') errs.push('all done: ' + n);

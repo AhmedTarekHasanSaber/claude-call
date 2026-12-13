@@ -1293,10 +1293,28 @@ def cam_tag(cam, font, fallback=""):
     return (f"drawtext=fontfile={font}:text='{text}':text_shaping=1:x=12:y=12:fontsize=24:fontcolor=white:"
             f"box=1:boxcolor=black@0.5:boxborderw=7")
 
+def _one_per_camera(group):
+    """A camera is one tile however many clips it made in the event (Dec 13 he saw Cam2 twice on one split screen:
+    the 15:24 event had two Cam2 clips). Returns (group, own): per camera (its longest clip, the earliest start, the
+    latest end, cam), so its recording is cut for all its clips; own[k] = that longest clip alone, when there is no recording."""
+    by, order = {}, []
+    for it in group:
+        k = it[3] or it[0] or id(it)
+        if k not in by: by[k] = []; order.append(k)
+        by[k].append(it)
+    out, own = [], []
+    for k in order:
+        xs = by[k]; named = [x for x in xs if x[0]]
+        if not named: out.append(xs[0]); own.append(xs[0]); continue
+        best = max(named, key=lambda x: x[2] - x[1])
+        out.append((best[0], min(x[1] for x in named), max(x[2] for x in named), best[3])); own.append(best)
+    return out, own
+
 def build_mosaic(group):
     """One video for clips that overlap: each in its own tile, placed on one timeline (black before it starts and
     after it ends), with the clock on top. Returns the new clip's name, or None (then they play one by one)."""
     t0, t1 = min(x[1] for x in group), max(x[2] for x in group)
+    group, own = _one_per_camera(group)
     full = []
     # every camera's recording is cut at the same time (one after the other took minutes and the TV came on late);
     # a camera that saw nothing gets 60 s at most
@@ -1310,7 +1328,7 @@ def build_mosaic(group):
         if name is None:   # a camera that saw nothing: in the grid too, from its recording, so every camera is on screen
             if f: full.append((f[0], f[1], f[2], cam))
             continue
-        full.append((f[0], f[1], f[2], cam) if f and f[1] <= s0 + 1 and f[2] >= e0 - 1 else (name, s0, e0, cam))
+        full.append((f[0], f[1], f[2], cam) if f and f[1] <= s0 + 1 and f[2] >= e0 - 1 else own[k])
     if len(full) < 2: return None
     group = [(nm, max(s0, t0), min(e0, t1), cam) for nm, s0, e0, cam in full]
     n = len(group); W, H = (640, 360)

@@ -126,6 +126,10 @@ Rules for whoever changes this project (a person or Claude):
   استهلاك النت»): «بث الكاميرات» and the home shortcut send `live_on`; on = a menu to close it. The TV menu has a
   volume bar (he asked Dec 13): drag or −/+ sets the TV (op `tv_vol` {set}), the number is what the TV says it is now
   (read on open and every 8 s while open; `_tv_vol_read`). Test: `tvtile_ui.js`.
+- **One tile per camera on a split screen** (Dec 13 he saw Cam2 twice: the event had two Cam2 clips): `_one_per_camera`
+  keeps its longest clip and cuts its recording for all its clips' time. Test: `OneTilePerCamera`.
+- **«الكليبات»: a tap picks, a tap on a picked one takes it back** («كل كليك select & unselect», Dec 13): waiting = out
+  of the line, playing = it stops (act `clip_skip`); a long press does the same. Test: `clips_ui.js`.
 - «المشاكل»: every problem (open and solved) shows its date and time beside it (`.ptime`: day, date, hour · how long
   ago); an open one's mark is a red glossy disc with × (`.ic.pro`, #f2443a), the same shape as the solved green ✓
   (he asked Dec 13, replacing the bare ×). Test: `solved_ui.js`.
