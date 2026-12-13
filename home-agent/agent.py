@@ -5087,7 +5087,20 @@ echo "== files our agent touched in the last 2 min"
 find /volume1/docker/claude-home/data -mmin -2 -type f 2>/dev/null | sed 's|.*/data/||' | head -25
 echo "== volumes"; df -h 2>/dev/null | grep -E '/volume|/mnt|/$' | head -8; echo; lsblk -o NAME,SIZE,TYPE,ROTA,MOUNTPOINT 2>/dev/null | head -20
 echo "== spinning?"; for d in /dev/sd[a-z]; do [ -b $d ] && echo "$d $($S hdparm -C $d 2>/dev/null | tail -1)"; done
-echo "== NVMe health (life used, written since new)"; for d in /dev/nvme[0-9]n1; do [ -b $d ] || continue; echo "$d $(cat /sys/block/${d#/dev/}/size 2>/dev/null | awk '{printf "%.0f GB", $1*512/1e9}')"; ($S smartctl -A $d 2>/dev/null || $S nvme smart-log $d 2>/dev/null) | grep -iE 'percent|percentage|data units written|power on hours|available spare|media.*error|critical warning|temperature:' | head -8 | sed 's/^/  /'; done
+echo "== NVMe health (from the drive's own SMART log; no smartctl on UGOS)"; $S python3 - <<'PY' 2>&1 | sed 's/^/  /'
+import ctypes, fcntl, glob, os, struct
+for d in sorted(glob.glob("/dev/nvme[0-9]")):
+    try:
+        buf = ctypes.create_string_buffer(512)
+        cmd = bytearray(struct.pack("<BBHIIIQQII6III", 2, 0, 0, 0xFFFFFFFF, 0, 0, 0, ctypes.addressof(buf), 0, 512, (127 << 16) | 2, 0, 0, 0, 0, 0, 0, 0))
+        fd = os.open(d, os.O_RDONLY); fcntl.ioctl(fd, 0xC0484E41, cmd); os.close(fd)
+        b = buf.raw; n = lambda o: int.from_bytes(b[o:o + 16], "little")
+        size = open("/sys/block/%sn1/size" % os.path.basename(d)).read().strip()
+        tb, hrs = n(48) * 512000 / 1e12, n(128)
+        print("%s %.0f GB: life used %d%%, spare %d%%, written %.1f TB in %d h (%.0f GB a day), media errors %d, warning %d, %d C"
+              % (d, int(size) * 512 / 1e9, b[5], b[3], tb, hrs, tb * 1000 / max(hrs / 24, 1), n(160), b[0], int.from_bytes(b[1:3], "little") - 273))
+    except Exception as e: print(d, "no SMART:", e)
+PY
 echo "== what sits on the small system NVMe"; lsblk -no NAME,SIZE,FSTYPE,MOUNTPOINT /dev/nvme2n1 2>/dev/null; echo "-- swap"; cat /proc/swaps; grep -E '^(pswpout|pswpin) ' /proc/vmstat; free -m | head -3
 echo "-- docker root: $(docker info -f '{{.DockerRootDir}}' 2>/dev/null) on $(df -P $(docker info -f '{{.DockerRootDir}}' 2>/dev/null) 2>/dev/null | awk 'NR==2{print $1}')"
 echo "== containers up and since when"; docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | grep -E 'whasync|tdarr|themerr|ollama|brain' ; echo "-- manual-off: $(tr '\n' ' ' < /volume1/docker/portal/state/manual-off 2>/dev/null)"
