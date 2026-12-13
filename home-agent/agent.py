@@ -4146,11 +4146,17 @@ def nas_update(auto=False):
     err = _deploy(sha, RUNNING or cur)   # the way back is the code running now, not what deployed_sha says (a failed rollback left it wrong)
     return err or "بيتحدّث لـ " + sha[:7] + "، هيرجع في دقيقتين."
 
+SLEEP_FILE = "/data/sleep.json"   # {"from": "HH:MM", "to": "HH:MM"}: his airplane-mode sleep hours, sent by the app
+
 def _night_summary():
-    """What happened last night (23:00 -> 08:00), for the app's «وانت نايم» card in the morning: counts per kind."""
-    lt = time.localtime(); t8 = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 8, 0, 0, 0, 0, -1))
-    if time.time() < t8: t8 -= 86400 if lt.tm_hour >= 23 else 0
-    t0 = t8 - 9 * 3600
+    """What happened last night, for the app's «وانت نايم» card: counts per kind. The night is his airplane-mode sleep
+    hours (he asked Dec 13: the card comes when that schedule ends), else 23:00 -> 08:00. The last night that ended."""
+    try: sl = json.load(open(SLEEP_FILE)); f, to = [int(x) for x in sl["from"].split(":")], [int(x) for x in sl["to"].split(":")]
+    except (OSError, ValueError, KeyError, TypeError): f, to = [23, 0], [8, 0]
+    lt = time.localtime(); t8 = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, to[0], to[1], 0, 0, 0, -1))
+    if time.time() < t8: t8 -= 86400
+    span = ((to[0] * 60 + to[1]) - (f[0] * 60 + f[1])) % 1440 or 540
+    t0 = t8 - span * 60
     n = {}
     for e in _house_events(2):
         if t0 <= e["t"] <= t8: n[e["k"]] = n.get(e["k"], 0) + 1
@@ -4484,6 +4490,11 @@ def devices(msg):
                         else: cm.pop("label", None)
                 with open(CAM_FILE + ".tmp", "w", encoding="utf-8") as f: json.dump(cj, f, ensure_ascii=False, indent=1)
                 os.replace(CAM_FILE + ".tmp", CAM_FILE)   # readers never see it half-written
+            if "sleep" in req:   # his airplane-mode sleep hours: the night of «وانت نايم»
+                sl = req["sleep"] or {}
+                if re.fullmatch(r"\d\d?:\d\d", str(sl.get("from", ""))) and re.fullmatch(r"\d\d?:\d\d", str(sl.get("to", ""))):
+                    with open(SLEEP_FILE, "w") as f: json.dump({"from": sl["from"], "to": sl["to"]}, f)
+                elif os.path.exists(SLEEP_FILE): os.remove(SLEEP_FILE)
             if "cams_tv" in req:
                 if req["cams_tv"]: open(FACE_ON_FILE, "w").close()
                 elif os.path.exists(FACE_ON_FILE): os.remove(FACE_ON_FILE)

@@ -748,10 +748,14 @@
   // «البيت دلوقتي»: is the NAS alive, today's internet, open problems, the last power cut; each opens its page
   const mbTxt = (x) => x >= 1000 ? (x / 1000).toFixed(x >= 10000 ? 0 : 1) + " جيجا" : Math.round(x) + " ميجا";
   const agoTxt = (sec) => !isFinite(sec) ? "—" : sec < 90 ? "دلوقتي" : sec < 3600 ? "من " + Math.round(sec / 60) + " دقيقة" : sec < 86400 ? "من " + Math.round(sec / 3600) + " ساعة" : "من " + Math.round(sec / 86400) + " يوم";
-  // in the morning (5:00 -> 13:00): what happened while he slept, from the NAS's heartbeat; a tap opens the logbook
+  // when his airplane-mode sleep hours end (he asked Dec 13; without them 5:00 -> 13:00), for 8 hours: what happened
+  // while he slept, from the NAS's heartbeat (the NAS counts the same hours: `Sleep.push`); a tap opens the logbook
   function nightCard() {
-    const h = House.get(), hr = new Date().getHours();
-    if (!h || !h.night || hr < 5 || hr >= 13 || localStorage.getItem("nightSeen") === String(h.night.to)) return "";
+    const h = House.get(), sl = Sleep.get(), d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+    const end = sl ? Air.mins(sl.to) : 300, since = (m - end + 1440) % 1440;
+    if (!h || !h.night || since >= 480 || localStorage.getItem("nightSeen") === String(h.night.to)) return "";
+    const endAt = new Date(d); endAt.setHours(Math.floor(end / 60), end % 60, 0, 0); if (endAt > d) endAt.setDate(endAt.getDate() - 1);
+    if (sl && h.night.to * 1000 < endAt.getTime() - 60000) { Sleep.push(); return ""; }   // the NAS still counts another night: wait for its next word
     if (h.t < h.night.to - 600) {   // the last word from the NAS came before the night ended: silent (Dec 12) or the night not over yet
       if (House.age(h) < 2100) return "";
       return `<div class="card pad nightcard" id="nightcard"><div class="nhead"><b>${P.moon}وانت نايم</b><button id="nightx">×</button></div><div class="nlist"><span>${P.warn}الـ NAS ماكانش بيرد ${agoTxt(House.age(h)).replace("من ", "من ")}، فمعرفش إيه اللي حصل بعدها</span></div></div>`;
@@ -2143,6 +2147,17 @@
     }
   };
   window.__Air = Air;
+  // his sleep hours go to the NAS too, so «وانت نايم» counts the same night (devices set `sleep`, /data/sleep.json)
+  const Sleep = {
+    get() { const q = Air.get().quiet; return q && q.on ? { from: q.from || "00:00", to: q.to || "08:00" } : null; },
+    push() {
+      const v = JSON.stringify(this.get() || {});
+      if (localStorage.getItem("sleepSent") === v || this.busy) return;
+      this.busy = true;
+      nasDevices({ op: "set", sleep: this.get() || {} }).then(() => localStorage.setItem("sleepSent", v)).catch(() => {}).finally(() => { this.busy = false; });
+    }
+  };
+  setTimeout(() => Sleep.push(), 5000);   // the schedule set before this version: the NAS learns it once
   function airRow() {
     const st = Air.active();
     return `<div class="card air ${st ? "on" : ""}">
@@ -2181,7 +2196,7 @@
       else save({ on: true, until: +u ? Date.now() + +u * 60000 : 0 });
       toast(u === "off" ? "المكالمات رجعت ✓" : "✈️ وضع الطيران شغال"); close();
     });
-    const saveQuiet = () => save({ quiet: { on: sheet.querySelector("#qsw").classList.contains("on"), from: sheet.querySelector("#qf").value || "00:00", to: sheet.querySelector("#qt").value || "08:00" } });
+    const saveQuiet = () => { save({ quiet: { on: sheet.querySelector("#qsw").classList.contains("on"), from: sheet.querySelector("#qf").value || "00:00", to: sheet.querySelector("#qt").value || "08:00" } }); Sleep.push(); };
     sheet.querySelector("#qsw").onclick = (e) => { e.currentTarget.classList.toggle("on"); saveQuiet(); };
     // the times sit right-to-left, so «من» and «لـ» get swapped easily: say it when the night is longer than 12 hours
     const qwarn = () => { const f = Air.mins(sheet.querySelector("#qf").value), t = Air.mins(sheet.querySelector("#qt").value), len = (t - f + 1440) % 1440;

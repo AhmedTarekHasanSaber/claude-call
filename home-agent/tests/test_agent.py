@@ -374,3 +374,15 @@ class TvBackAsItWas(unittest.TestCase):
         self.show("live view"); self.st["focus"] = "com.plex/.Main"   # he opened Plex himself
         agent._tv_restore("live view")
         self.assertTrue(self.st["on"]); self.assertEqual(self.st["focus"], "com.plex/.Main"); self.assertEqual(self.st["vol"], "7")
+
+
+class NightIsHisSleep(Base):
+    """«وانت نايم» counts his airplane-mode sleep hours (he asked Dec 13), else 23:00 -> 08:00."""
+    def test_window(self):
+        agent.SLEEP_FILE = os.path.join(self.d, "sleep")
+        n = agent._night_summary(); lt = time.localtime(n["to"])
+        self.assertEqual((lt.tm_hour, lt.tm_min, n["to"] - n["from"]), (8, 0, 9 * 3600))
+        json.dump({"from": "01:30", "to": "07:15"}, open(agent.SLEEP_FILE, "w"))
+        n = agent._night_summary(); lt = time.localtime(n["to"])
+        self.assertEqual((lt.tm_hour, lt.tm_min, n["to"] - n["from"]), (7, 15, (5 * 60 + 45) * 60))
+        self.assertLessEqual(n["to"], time.time()); self.assertGreater(n["to"], time.time() - 86400)   # the last night that ended

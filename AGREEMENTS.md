@@ -58,6 +58,9 @@ Rules for whoever changes this project (a person or Claude):
   was «مش لايق». Icons: Phosphor fill only.
 - Colours mean something (green fine, amber above usual, red needs him), always with words.
 
+- **«وانت نايم» comes when the airplane-mode sleep hours end** (he liked the card, Dec 13) and counts those same hours
+  on the NAS (`Sleep.push` → `/data/sleep.json`). Tests: `night_ui.js`, `NightIsHisSleep`.
+
 ## Calls
 - A call rings only once Claude's greeting is ready (APK 37 `pendingRing` + `Native.helloReady`).
 - Reply in Egyptian colloquial Arabic; the voice never says «سلام» alone or «وصلت».
