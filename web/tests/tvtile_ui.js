@@ -5,14 +5,17 @@ const { chromium } = require('playwright');
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.addInitScript(() => {
-    const state = { speaker: true, cats: [], tags: [], cams_tv: true, cams: [{ name: "Cam3", label: "Outdoor", ok: true, net: true }], tv: "asleep", live: false,
+    const state = { speaker: true, cats: [], tags: [], cams_tv: true, cams: [{ name: "Cam3", label: "Outdoor", ok: true, net: true }], tv: localStorage.getItem("tvOnTest") ? "on" : "asleep", live: false,
       yasmina: {}, hosts: {}, clips: [], problems: [], clips_url: "http://nas:8973" };
     window.__sent = []; window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); };
-    let lastId = null; const of = window.fetch.bind(window);
+    window.__state = state; window.__tvv = { v: 12, max: 15 }; window.__vset = [];
+    let lastId = null, last = {}; const of = window.fetch.bind(window);
     window.fetch = async (u, o) => { u = String(u);
-      if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; const c = JSON.parse(j.command || "{}"); if (c.what) window.__sent.push(c.what);
-        if (c.what === 'live_on') state.live = true; } catch (e) {} return new Response('{}'); }
-      if (u.includes('-st/json')) return new Response(JSON.stringify({ event: 'message', message: JSON.stringify({ id: lastId, kind: 'devices', state, result: "✓" }) }) + '\n');
+      if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; const c = last = JSON.parse(j.command || "{}"); if (c.what) window.__sent.push(c.what);
+        if (c.what === 'live_on') state.live = true;
+        if (c.op === 'tv_vol' && c.set != null) { window.__vset.push(c.set); window.__tvv.v = c.set; } } catch (e) {} return new Response('{}'); }
+      if (u.includes('-st/json')) return new Response(JSON.stringify({ event: 'message', message: JSON.stringify(last.op === 'tv_vol'
+        ? { id: lastId, kind: 'devices', tvvol: Object.assign({}, window.__tvv) } : { id: lastId, kind: 'devices', state, result: "✓" }) }) + '\n');
       return of(u, o);
     };
   });
@@ -33,5 +36,17 @@ const { chromium } = require('playwright');
   if (!sent.includes('live_on') || sent.includes('live_phone')) errs.push('live tile sent ' + sent.join(','));
   const opened = await p.evaluate(() => window.__opened);
   if (opened.length) errs.push('opened a link: ' + opened.join(','));
+  // the TV on: its menu has a volume bar showing what the TV is on now (12 of 15), dragging it sets the TV (he asked Dec 13)
+  await p.evaluate(() => { localStorage.setItem("tvOnTest", "1"); localStorage.removeItem("devState"); }); await p.reload(); await p.waitForTimeout(1500);
+  await p.evaluate(() => { document.querySelector('.nav [data-t=settings]').click(); }); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('#devs').click()); await p.waitForTimeout(2500);
+  await p.evaluate(() => document.querySelector('[data-tile=tv]').click()); await p.waitForTimeout(3000);
+  const v0 = await p.evaluate(() => { const r = document.querySelector('#hmvr'); return r && { n: document.querySelector('#hmvn').textContent, max: r.max, val: r.value, dis: r.disabled }; });
+  if (!v0 || v0.n !== '12' || v0.max !== '15' || v0.val !== '12' || v0.dis) errs.push('volume bar: ' + JSON.stringify(v0));
+  await p.evaluate(() => { const r = document.querySelector('#hmvr'); r.value = 7; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); }); await p.waitForTimeout(2500);
+  await p.evaluate(() => document.querySelector('[data-vd="1"]').click()); await p.waitForTimeout(2500);
+  const vs = await p.evaluate(() => ({ set: window.__vset, n: document.querySelector('#hmvn').textContent }));
+  if (vs.set.join() !== '7,8' || vs.n !== '8') errs.push('volume set: ' + JSON.stringify(vs));
+  await p.screenshot({ path: require('os').tmpdir() + '/cc-tvvol.png' });
   console.log(errs.join('|') || 'no errors'); await b.close();
 })();

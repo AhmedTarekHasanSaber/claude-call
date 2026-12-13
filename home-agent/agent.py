@@ -1596,6 +1596,7 @@ def _live_app(urls, labels):
         time.sleep(3); seen, why = _tv_app_seen()
     if not seen:
         tv("close", TV_APP); cam_log(f"live view: Claude TV showed no picture in 25 s ({_mask(why)[:120] or 'nothing said'})")
+        _live_app_why(cams)
         return None
     live["app"] = tok = time.time()
     miss = [c["n"] for c in cams if c["n"] not in seen]
@@ -1604,6 +1605,15 @@ def _live_app(urls, labels):
     problem_ok("live-tv")
     threading.Thread(target=_live_app_watch, args=(tok,), daemon=True).start()
     return f"البث الحي شغال على التلفزيون: {len(seen)} كاميرا ({', '.join(labels.get(n) or n for n in sorted(seen))})"
+
+def _live_app_why(cams):
+    """Why the TV itself got no picture when the NAS does (Dec 13: Media3 then libVLC both failed): the camera address
+    it was sent (no password), whether the TV reaches it, and everything Claude TV said."""
+    for c in cams:
+        u = urllib.parse.urlsplit(c["lo"]); host, port = u.hostname or "?", u.port or 554
+        ping = tv("reach", host, str(port))
+        cam_log(f"live view: {c['n']} -> {host}:{port}{u.path[:40]} from the TV: {ping[-80:] or 'no answer'}")
+    cam_log("live view: Claude TV said: " + " | ".join(_mask(l.split('ClaudeTV', 1)[-1].lstrip('():0123456789 '))[:90] for l in tv("tvlog", "14").splitlines()))
 
 def _live_app_watch(tok):
     """Done when he leaves Claude TV (back, home, another app, the TV off) or after LIVE_APP_MAX."""
@@ -4548,6 +4558,14 @@ def house_mcp(action, mac="", minutes=0):
                 + "\nClaude TV version on the TV: " + (tv("appver", TV_APP) or "not installed"))
     return "camera log:\n" + "\n".join(_tail(CAM_LOG, 40)) + "\n\nTV wake log:\n" + "\n".join(_tail(TV_WAKE_LOG, 10))
 
+def _tv_vol_read():
+    """The TV's volume now and its top, from `tv vol` («volume is 12 in range [0..100]»); None = no answer."""
+    out = tv("vol")
+    m = re.search(r"(\d+)", out)
+    if not m: return None
+    top = re.search(r"\.\.\s*(\d+)\s*\]", out)
+    return {"v": int(m.group(1)), "max": int(top.group(1)) if top else 100}
+
 def devices(msg):
     rid = msg["id"]; res = ""
     try:
@@ -4557,6 +4575,11 @@ def devices(msg):
             try: dk = json.loads(r.stdout.strip().splitlines()[-1]); _deskst.update(v=dk, t=time.time())
             except (ValueError, IndexError): dk = None
             ntfy.publish("st", {"id": rid, "kind": "devices", "desk": dk, **({} if dk else {"error": (r.stderr or "المكتب مارَدّش").strip()[-150:]})}); return
+        if op == "tv_vol":   # the TV menu's volume bar (he asked Dec 13): set it if asked, then what the TV says it is now
+            lv = req.get("set")
+            if isinstance(lv, (int, float)) and not isinstance(lv, bool) and 0 <= lv <= 100: tv("vol", str(int(lv)))
+            v = _tv_vol_read()
+            ntfy.publish("st", {"id": rid, "kind": "devices", "tvvol": v, **({} if v else {"error": "التلفزيون مارَدّش على الصوت"})}); return
         if op == "tvq":   # the clips page asks this while events he picked play: now / waiting / done
             ntfy.publish("st", {"id": rid, "kind": "devices", "tvq": tvq_view()}); return
         if op == "events":   # «سجل البيت»

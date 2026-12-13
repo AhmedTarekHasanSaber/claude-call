@@ -1442,18 +1442,42 @@
   function actionMenu(title, sub, ok, items) {
     // items: [label, act, risky, keep]. keep = the menu stays open (volume up/down: several taps), and what act
     // returns (a promise of a line, e.g. «صوت التلفزيون: 12») shows under the title. keep items sit side by side.
+    // { vol: { get, set } } = a volume bar (he asked Dec 13 for the TV: drag it to set, it shows what the TV is on
+    // now): get() / set(n) give a promise of { v, max }; it reads again every 8 s while the menu is open.
     const m = document.createElement("div");
     let sure = -1;
+    const vi = items.findIndex((x) => x && x.vol), vol = vi >= 0 ? items[vi].vol : null;
+    let vs = null, dragging = false, polls = 0, vt = null;
+    const volHTML = () => `<div class="hmvol" id="hmvol"><div class="hmvh"><span>${esc(vol.label || "الصوت")}</span><b id="hmvn">${vs ? vs.v : "…"}</b></div>
+      <div class="hmvr"><button class="hmvb" data-vd="-1" aria-label="أوطى">−</button>
+      <input type="range" id="hmvr" min="0" max="${vs ? vs.max : 100}" step="1" value="${vs ? vs.v : 0}" ${vs ? "" : "disabled"} aria-label="${esc(vol.label || "الصوت")}">
+      <button class="hmvb" data-vd="1" aria-label="أعلى">+</button></div></div>`;
+    const volShow = (r) => {
+      if (!r || !m.isConnected) return; vs = r;
+      const n = m.querySelector("#hmvn"), rg = m.querySelector("#hmvr");
+      if (n) n.textContent = r.v;
+      if (rg && !dragging) { rg.max = r.max; rg.value = r.v; rg.disabled = false; rg.style.setProperty("--p", (100 * r.v / (r.max || 100)) + "%"); }
+    };
+    const volSet = (n) => { n = Math.max(0, Math.min(vs ? vs.max : 100, n)); volShow({ v: n, max: vs ? vs.max : 100 });
+      return vol.set(n).then(volShow).catch((e) => toast("مقدرتش أغيّر الصوت: " + e.message)); };
+    const volPoll = () => { if (!m.isConnected || polls++ > 15) return; if (!dragging) vol.get().then(volShow).catch(() => {}); vt = setTimeout(volPoll, 8000); };
     const btn = ([l, , risky], i) => `<button class="opt ${risky ? "risky" : ""} ${sure === i ? "sure" : ""}" data-i="${i}">${sure === i ? "متأكد؟ دوس تاني عشان " + esc(l) : esc(l)}</button>`;
     const draw = () => {
       const kept = items.map((x, i) => [x, i]).filter(([x]) => x[3]);
       let row = false; const prev = m.querySelector(".hostmenu"), top = prev ? prev.scrollTop : 0;
       m.innerHTML = `<div class="sheet-bg show" id="hmbg"></div><div class="sheet show alwsheet hostmenu"><div>
         <h3>${esc(title)} ${sub ? `<small class="${ok ? "ok" : "warn"}" id="hmsub">${esc(sub)}</small>` : ""}</h3>
-        ${items.map((x, i) => x[3] ? (row ? "" : (row = true, `<div class="hmrow">${kept.map(([y, j]) => btn(y, j)).join("")}</div>`)) : btn(x, i)).join("")}
+        ${items.map((x, i) => x.vol ? volHTML() : x[3] ? (row ? "" : (row = true, `<div class="hmrow">${kept.map(([y, j]) => btn(y, j)).join("")}</div>`)) : btn(x, i)).join("")}
         <button class="opt ghost" id="hmx">خلاص</button></div></div>`;
       m.querySelector(".hostmenu").scrollTop = top;
-      m.querySelector("#hmbg").onclick = m.querySelector("#hmx").onclick = () => m.remove();
+      m.querySelector("#hmbg").onclick = m.querySelector("#hmx").onclick = () => { clearTimeout(vt); m.remove(); };
+      const rg = m.querySelector("#hmvr");
+      if (rg) {
+        if (vs) volShow(vs);
+        rg.oninput = () => { dragging = true; m.querySelector("#hmvn").textContent = rg.value; rg.style.setProperty("--p", (100 * rg.value / (rg.max || 100)) + "%"); };
+        rg.onchange = () => { dragging = false; native.vibrate(10); volSet(+rg.value); };
+        m.querySelectorAll("[data-vd]").forEach((b) => b.onclick = () => { if (!vs) return; native.vibrate(10); volSet(vs.v + +b.dataset.vd); });
+      }
       m.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => {
         const i = +b.dataset.i, [, act, risky, keep] = items[i]; native.vibrate(15);
         if (risky && sure !== i) { sure = i; draw(); return; }
@@ -1466,6 +1490,7 @@
       });
     };
     document.body.appendChild(m); draw();
+    if (vol) volPoll();
   }
   function hostMenu(k, h) {
     const items = HOST_MENU[k === "router" ? "router" : "pc"];
@@ -1842,8 +1867,7 @@
         if (t === "tv") {
           actionMenu("التلفزيون", "شغال", true, [
             ["وقّف / كمّل اللي شغال", () => run({ op: "act", what: "tv_pause" }, "✓")],
-            ["🔉 وطّي الصوت", () => nasDevices({ op: "act", what: "tv_vol_down" }).then((b) => b.result), false, true],   // the menu stays open: tap again
-            ["علّي الصوت 🔊", () => nasDevices({ op: "act", what: "tv_vol_up" }).then((b) => b.result), false, true],
+            { vol: { label: "صوت التلفزيون", get: () => nasDevices({ op: "tv_vol" }).then((b) => b.tvvol), set: (n) => nasDevices({ op: "tv_vol", set: n }).then((b) => b.tvvol) } },
             [d.live ? "اقفل بث الكاميرات" : "اعرض الكاميرات على التلفزيون", () => run({ op: "act", what: d.live ? "live_off" : "live_on" }, null, d.live ? "بقفل البث…" : "بفتح البث على التلفزيون… ممكن ياخد دقيقة")],
             [d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)", () => { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); }],
             ["اقفل التلفزيون", () => { d.tv = "asleep"; pend = "tv"; run({ op: "act", what: "tv_off" }, null, "بقفل التلفزيون…"); }],

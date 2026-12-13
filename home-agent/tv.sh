@@ -140,6 +140,8 @@ case "$cmd" in
   appver) connect || exit 1   # the installed versionCode of a package (empty = not installed)
     a shell dumpsys package "$1" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2 ;;
   install) connect || exit 1; a install -r "$1" 2>&1 | tr -d '\r' | tail -2 ;;
+  reach) connect || exit 1   # tv reach <host> [port]: can the TV itself get to that address (ping + the port)
+    a shell "ping -c 1 -W 2 $1 >/dev/null 2>&1 && echo ping-ok || echo no-ping; (echo > /dev/tcp/$1/${2:-554}) 2>/dev/null && echo port-open || { command -v nc >/dev/null && nc -z -w 2 $1 ${2:-554} && echo port-open || echo port-closed; }" 2>&1 | tr -d '\r' | tr '\n' ' ' ;;
   tvlog) connect || exit 1   # what Claude TV said (camera names only: its links carry passwords and are never logged)
     a logcat -d -v time -s ClaudeTV:I 2>/dev/null | tr -d '\r' | tail -"${1:-40}" ;;
   home) connect && key KEYCODE_HOME ;;
