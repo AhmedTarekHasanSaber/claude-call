@@ -4578,6 +4578,26 @@ def _tail(fp, n):
         with open(fp, encoding="utf-8", errors="replace") as f: return f.read().splitlines()[-n:]
     except OSError: return []
 
+# Read-only, on the NAS itself: per-disk and per-process reads / writes over 30 s, each container's block I/O, the files
+# our agent touched in the last 2 minutes, and whether the disks are spun up. Nothing is changed.
+DISK_PROBE = r"""S=sudo; $S -n true 2>/dev/null || S=
+snap() { $S sh -c 'for p in /proc/[0-9]*; do [ -r $p/io ] || continue; set -- $(awk "/^read_bytes/{r=\$2}/^write_bytes/{w=\$2}END{print r+0, w+0}" $p/io 2>/dev/null); echo "${p#/proc/} $1 $2 $(tr -d "\0" < $p/comm 2>/dev/null)"; done' 2>/dev/null; }
+d0=$(grep -E ' (sd[a-z]|nvme[0-9]n[0-9]|md[0-9]+) ' /proc/diskstats); p0=$(snap)
+c0=$(docker stats --no-stream --format '{{.Name}} {{.BlockIO}}' 2>/dev/null)
+sleep 30
+d1=$(grep -E ' (sd[a-z]|nvme[0-9]n[0-9]|md[0-9]+) ' /proc/diskstats); p1=$(snap)
+c1=$(docker stats --no-stream --format '{{.Name}} {{.BlockIO}}' 2>/dev/null)
+echo "== disks, 30 s (reads, writes in sectors of 512 B)"
+printf '%s\n' "$d0" > /tmp/ccd0; printf '%s\n' "$d1" | awk 'NR==FNR{r[$3]=$6; w[$3]=$10; next} {printf "%s read %d KB  write %d KB\n", $3, ($6-r[$3])/2, ($10-w[$3])/2}' /tmp/ccd0 -
+echo "== processes that read / wrote most in 30 s (KB)"
+printf '%s\n' "$p0" > /tmp/ccp0; printf '%s\n' "$p1" | awk 'NR==FNR{r[$1]=$2; w[$1]=$3; next} ($1 in r){dr=($2-r[$1])/1024; dw=($3-w[$1])/1024; if (dr+dw>0) printf "%8d %8d  %s (%s)\n", dw, dr, $4, $1}' /tmp/ccp0 - | sort -rn | head -15 | sed 's/^/ write read: /'
+echo "== containers block I/O (before -> after, since they started)"
+printf '%s\n' "$c1" | while read n io; do echo "$n: $(printf '%s\n' "$c0" | awk -v n="$n" '$1==n{print $2,$3,$4}') -> $io"; done
+echo "== files our agent touched in the last 2 min"
+find /volume1/docker/claude-home/data -mmin -2 -type f 2>/dev/null | sed 's|.*/data/||' | head -25
+echo "== spinning?"; for d in /dev/sd[a-z]; do [ -b $d ] && echo "$d $($S hdparm -C $d 2>/dev/null | tail -1)"; done
+echo "== recording / busy"; uptime; ls /proc | grep -c '^[0-9]' """
+
 def house_mcp(action, mac="", minutes=0):
     """For the Claude Call MCP connector: lets Claude check (and test) what the house really did."""
     if action == "state": return json.dumps(devices_state(), ensure_ascii=False)[:6000]
@@ -4594,6 +4614,8 @@ def house_mcp(action, mac="", minutes=0):
         th = threading.Thread(target=clip_round, kwargs={"replay": lc["name"]}, daemon=True); th.start(); th.join(170)
         return (f"clip {lc['name']} ({lc['t']}): " + ("still running; " if th.is_alive() else "") + json.dumps(last_play, ensure_ascii=False)
                 + "\n" + "\n".join(_tail(CAM_LOG, 25)))
+    if action == "disk":   # he hears the NAS's disk ticking all day (Dec 13): who reads / writes, measured for 30 s, read-only
+        return _sh(["ssh", "nas", DISK_PROBE], 58)
     if action == "live_tv":   # the live view on the TV for 45 s, then the TV back as it was: what showed and why
         r = live_start()
         if live.get("app") or live["p"]: time.sleep(45); live_stop("a test from Claude")
