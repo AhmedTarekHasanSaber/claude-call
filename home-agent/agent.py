@@ -4998,6 +4998,72 @@ def _tail(fp, n):
 
 # Read-only, on the NAS itself: per-disk and per-process reads / writes over 30 s, each container's block I/O, the files
 # our agent touched in the last 2 minutes, and whether the disks are spun up. Nothing is changed.
+# ---- TarekAIBrain's move to the Dynabook (he said Dec 13 «اتاكد ان كل حاجه اتنقلت… رجع يشتغل عال dynabook بس… ال nas
+# مبقاش عليه هري… و بعدين ابدا امسح المشروع من ال nas»): a read-only look at both sides, for the house tool «brain».
+# It reads (file counts, sizes, units, processes); it never writes on the NAS's NVMe and changes nothing.
+BRAIN_NAS = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin
+echo "== NAS ~/TarekAIBrain (name, files, bytes)"
+if cd ~/TarekAIBrain 2>/dev/null; then for d in * .[!.]*; do [ -e "$d" ] || continue; printf '%s\t%s\t%s\n' "$d" "$(find "$d" -type f 2>/dev/null | wc -l)" "$(du -sb "$d" 2>/dev/null | cut -f1)"; done
+  for d in store/*; do [ -e "$d" ] || continue; printf '%s\t%s\t%s\n' "$d" "$(find "$d" -type f 2>/dev/null | wc -l)" "$(du -sb "$d" 2>/dev/null | cut -f1)"; done
+else echo "no ~/TarekAIBrain"; fi
+echo "== NAS units"; systemctl --user list-units 'tarek-*' --all --no-legend --plain 2>&1 | head -30; systemctl --user list-timers --all --no-legend 2>&1 | grep -i tarek
+echo "== NAS containers"; docker ps -a --format '{{.Names}}\t{{.Status}}' 2>&1 | grep -iE 'ollama|brain'
+echo "== NAS load"; uptime; free -m | head -3
+echo "== NAS busiest"; ps -eo pcpu,pmem,args --sort=-pcpu | head -12 | cut -c1-170
+echo "== NAS brain processes"; ps -eo pid,pcpu,etime,args | grep -iE 'tarek|brain|ollama|qwen' | grep -v grep | cut -c1-170"""
+BRAIN_DYNA = r"""$ErrorActionPreference = 'SilentlyContinue'
+$r = 'D:\TarekAIBrain'
+"== Dynabook $r (name, files, bytes)"
+if (Test-Path $r) {
+  foreach ($x in @(Get-ChildItem $r -Force) + @(Get-ChildItem (Join-Path $r 'store') -Force)) {
+    $n = $x.FullName.Substring($r.Length + 1).Replace('\', '/')
+    if ($x.PSIsContainer) { $m = Get-ChildItem $x.FullName -Recurse -File -Force | Measure-Object Length -Sum; "{0}`t{1}`t{2}" -f $n, $m.Count, [int64]$m.Sum }
+    else { "{0}`t1`t{1}" -f $n, $x.Length } }
+} else { "no $r" }
+"== Dynabook tasks"
+Get-ScheduledTask | Where-Object { $_.TaskName -like '*Tarek*' -or $_.TaskName -like '*Brain*' } | ForEach-Object {
+  $i = $_ | Get-ScheduledTaskInfo; "{0}`t{1}`tlast {2} ({3})`t{4}" -f $_.TaskName, $_.State, $i.LastRunTime, $i.LastTaskResult, (($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' | ') }
+"== Dynabook processes"
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'Tarek|brain|ollama|qwen' } | ForEach-Object {
+  $c = ($_.CommandLine -replace '\s+', ' '); "{0}`t{1}`t{2}" -f $_.ProcessId, $_.Name, $c.Substring(0, [Math]::Min(180, $c.Length)) }
+"== Dynabook listening"
+Get-NetTCPConnection -State Listen | Where-Object { $_.LocalPort -in 8765, 8766, 11434 } | ForEach-Object { "{0}`t{1}" -f $_.LocalPort, (Get-Process -Id $_.OwningProcess).ProcessName }
+"== Dynabook disks"
+Get-PSDrive C, D | ForEach-Object { "{0}: used {1:N1} GB, free {2:N1} GB" -f $_.Name, ($_.Used / 1GB), ($_.Free / 1GB) }
+"== Dynabook brain logs (newest)"
+Get-ChildItem $r -Recurse -Include *.log -File | Sort-Object LastWriteTime -Descending | Select-Object -First 4 | ForEach-Object {
+  "--- $($_.FullName) $($_.LastWriteTime)"; Get-Content $_.FullName -Tail 6 }"""
+_brain = {"t": 0.0, "busy": False, "out": ""}
+
+def _brain_compare(nas, dyna):
+    """Per folder: the NAS's files / bytes against the Dynabook's, so «everything moved» is a fact, not a guess."""
+    def table(txt, head):
+        rows, on = {}, False
+        for ln in txt.splitlines():
+            if ln.startswith("== "): on = ln.startswith(head); continue
+            p = ln.split("\t")
+            if on and len(p) == 3 and p[1].isdigit(): rows[p[0]] = (int(p[1]), int(p[2] or 0))
+        return rows
+    a, b = table(nas, "== NAS ~/TarekAIBrain"), table(dyna, "== Dynabook")
+    out = ["== compare (NAS files/GB -> Dynabook files/GB)"]
+    for k in sorted(set(a) | set(b)):
+        x, y = a.get(k), b.get(k)
+        mark = "OK" if x and y and x[0] == y[0] and abs(x[1] - y[1]) <= max(4096, x[1] // 1000) else "MISSING" if x and not y else "ONLY ON DYNABOOK" if y and not x else "DIFFERENT"
+        f = lambda v: f"{v[0]} / {v[1] / 1e9:.2f}" if v else "-"
+        out.append(f"{mark:16} {k}: {f(x)} -> {f(y)}")
+    return "\n".join(out)
+
+def brain_probe():
+    try:
+        nas = _sh(["ssh", "nas", BRAIN_NAS], 900)
+        try:
+            p = subprocess.run(["ssh", "dynabook", "powershell -NoProfile -Command -"], input=BRAIN_DYNA,
+                               capture_output=True, text=True, timeout=900)
+            dyna = (p.stdout + p.stderr).strip()[-6000:]
+        except Exception as e: dyna = f"FAIL {e}"[:300]
+        _brain.update(out=_brain_compare(nas, dyna) + "\n\n" + nas[-5000:] + "\n\n" + dyna, t=time.time())
+    finally: _brain["busy"] = False
+
 DISK_PROBE = r"""S=sudo; $S -n true 2>/dev/null || S=
 snap() { $S sh -c 'for p in /proc/[0-9]*; do [ -r $p/io ] || continue; set -- $(awk "/^read_bytes/{r=\$2}/^write_bytes/{w=\$2}END{print r+0, w+0}" $p/io 2>/dev/null); echo "${p#/proc/} $1 $2 $(tr "\0" " " < $p/cmdline 2>/dev/null | cut -c1-90)"; done' 2>/dev/null; }
 d0=$(grep -E ' (sd[a-z]|nvme[0-9]n[0-9]|md[0-9]+) ' /proc/diskstats); p0=$(snap)
@@ -5044,6 +5110,15 @@ def house_mcp(action, mac="", minutes=0):
                 e["issues"] = call_issues(c); out.append(e)
             return json.dumps(out, ensure_ascii=False)[:9000]
         except (OSError, ValueError) as e: return f"no calls log: {e}"
+    if action == "brain":   # TarekAIBrain's move: both sides, read-only (a fresh look takes minutes: it runs in the background)
+        if not _brain["busy"] and time.time() - _brain["t"] > 300:
+            _brain["busy"] = True; threading.Thread(target=brain_probe, daemon=True).start()
+        for _ in range(55):
+            if not _brain["busy"]: break
+            time.sleep(1)
+        age = int(time.time() - _brain["t"]) if _brain["t"] else None
+        return (("(still looking; ask again in a few minutes)\n" if _brain["busy"] else "") +
+                (f"(from {age} s ago)\n" + _brain["out"] if _brain["out"] else ""))[:9500] or "looking: ask again in a few minutes"
     if action == "disk":   # he hears the NAS's disk ticking all day (Dec 13): who reads / writes, measured for 30 s, read-only
         try: p = subprocess.run(["ssh", "nas", DISK_PROBE], capture_output=True, text=True, timeout=58); return (p.stdout + p.stderr)[:7000]
         except Exception as e: return f"FAIL {e}"[:300]

@@ -173,6 +173,11 @@ Rules for whoever changes this project (a person or Claude):
   in manual-off, no tarek-* timers). The move itself stopped: the Mac's auto mode refused the work from this cloud
   session once he added an allow rule for it ("Auto-Mode Bypass"). The plan is a hand-off for a Claude Code session
   on the Dynabook itself.
+- The check (Dec 13, «اتاكد ان كل حاجه اتنقلت… و بعدين ابدا امسح»): house tool action `brain` (`brain_probe`,
+  read-only): per folder of ~/TarekAIBrain and its store, files + bytes on the NAS vs D:\TarekAIBrain (`_brain_compare`:
+  OK / DIFFERENT / MISSING / ONLY ON DYNABOOK), the Dynabook's Tarek/Brain tasks, processes and ports, and the NAS's
+  tarek units, ollama / brainhub containers and load. Deleting from the NAS waits for: every folder OK, it runs on the
+  Dynabook two hours, and his go. Test: `BrainMoveCompare`.
 
 ## Repair, not reports
 - Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the

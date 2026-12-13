@@ -44,9 +44,9 @@ TOOLS = [
                     "live_tv = the cameras live on the TV for 45 s (Claude TV, else VLC), then the TV back as it was, with what showed; "
                     "disk = who reads / writes the NAS's disks, measured for 30 s (read-only); "
                     "usage = internet use per device (today / yesterday / month from the 15th, by plain names, the month's plan); "
-                    "net = devices on the home network now; line = the internet line's cuts and ping; events = the house logbook (2 days); calls = the last 6 calls' logs (audio, timeline, issues); "
+                    "net = devices on the home network now; line = the internet line's cuts and ping; events = the house logbook (2 days); calls = the last 6 calls' logs (audio, timeline, issues); brain = TarekAIBrain on the NAS vs the Dynabook (files, units, processes; read-only); "
                     "pause = cut a device's internet (mac, minutes; 0 = until resumed); resume = give it back (mac).",
-     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "live_tv", "disk", "usage", "net", "line", "events", "calls", "pause", "resume"]},
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "live_tv", "disk", "usage", "net", "line", "events", "calls", "brain", "pause", "resume"]},
                                                       "mac": {"type": "string", "description": "pause / resume: the device's MAC (from net or usage)"},
                                                       "minutes": {"type": "number", "description": "pause: how long; 0 = until resumed"}},
                      "required": ["action"]}},

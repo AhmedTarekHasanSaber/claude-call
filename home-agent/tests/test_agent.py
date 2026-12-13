@@ -712,5 +712,16 @@ class UpdateAfterBusy(unittest.TestCase):
         finally: agent.JOBS[0], agent._latest_sha = saved
 
 
+class BrainMoveCompare(unittest.TestCase):
+    """TarekAIBrain's move (Dec 13): each folder's files / bytes on the NAS against the Dynabook."""
+    def test_compare(self):
+        nas = "== NAS ~/TarekAIBrain (name, files, bytes)\napp\t10\t5000\nstore/pst2\t3\t39000000000\nvault-live\t5\t143000000\n== NAS units\nx\t1\t2\n"
+        dy = "== Dynabook D:/TarekAIBrain (name, files, bytes)\napp\t10\t5000\nstore/pst2\t2\t20000000000\nnew\t1\t9\n== Dynabook tasks\n"
+        out = agent._brain_compare(nas, dy)
+        self.assertIn("OK               app", out); self.assertIn("DIFFERENT        store/pst2", out)
+        self.assertIn("MISSING          vault-live", out); self.assertIn("ONLY ON DYNABOOK new", out)
+        self.assertNotIn("x:", out)   # rows under other headings are not folders
+
+
 if __name__ == "__main__":
     unittest.main()
