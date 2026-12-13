@@ -1125,9 +1125,11 @@ def clip_prep_loop():
         time.sleep(60)
 
 # Day or night in each clip (he asked Dec 13: a small sun / moon beside each clip in «الكليبات», from what the camera
-# saw, not the clock): one frame's colour (SATAVG) and brightness (YAVG). The cameras go black-and-white (IR) at
-# night, so almost no colour = night; a very dark picture = night too. Worked out once per clip (nice), kept in a
-# small file written only when new clips were looked at (the NVMe comes first).
+# saw, not the clock). The cameras go black-and-white (IR) at night: no colour anywhere in the picture. One frame
+# from the middle of the clip: SATHIGH (the 90th percentile of colour) stays near 0 in an IR picture, while a day
+# picture has colour in at least part of it. The average was wrong for split screens (Dec 13: black bars and a
+# dim indoor tile pulled 13:56 down to «night»). Kept as numbers [sat_avg, sat_high, y] in a small file written only
+# when new clips were looked at (the NVMe comes first), so the rule can change without looking again.
 NIGHT_FILE = "/data/clip_night.json"
 _night = {"v": None, "ver": 0}
 
@@ -1137,41 +1139,54 @@ def _night_map():
         except (OSError, ValueError): _night["v"] = {}
     return _night["v"]
 
-def _is_night(sat, y):
-    if sat is None or y is None: return None
-    return sat < 4 or y < 30
+def _is_night(sat_avg, sat_high, y):
+    if sat_high is None or y is None: return None
+    return y < 22 or (sat_high < 6 and (sat_avg is None or sat_avg < 3))
 
-def _clip_daynight(fp):
-    """True = night, False = day, None = couldn't tell (a frame a few seconds in, or the middle of a short clip)."""
+def _night_of(v):
+    return _is_night(*v) if isinstance(v, list) and len(v) == 3 else None
+
+def _clip_stats(fp):
+    """[sat_avg, sat_high, y] of a frame from the middle of the clip, or None."""
     try:
         d = float(_probe(fp).get("duration") or 0)
-        at = min(5, d / 2) if d else 0
-        r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-hide_banner", "-ss", str(at), "-i", fp, "-frames:v", "1", "-vf",
+        r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-hide_banner", "-ss", str(d / 2 if d else 0), "-i", fp, "-frames:v", "1", "-vf",
                             "scale=320:-2,signalstats,metadata=print", "-f", "null", "-"], capture_output=True, text=True, timeout=30)
         out = r.stderr + r.stdout
-        sat = re.findall(r"SATAVG=([\d.]+)", out); y = re.findall(r"YAVG=([\d.]+)", out)
-        return _is_night(float(sat[-1]) if sat else None, float(y[-1]) if y else None)
+        g = lambda k: (lambda m: float(m[-1]) if m else None)(re.findall(k + r"=([\d.]+)", out))
+        v = [g("SATAVG"), g("SATHIGH"), g("YAVG")]
+        return None if None in v else [round(x, 1) for x in v]
     except (OSError, subprocess.SubprocessError, ValueError): return None
 
+def _clip_daynight(fp):
+    """True = night, False = day, None = couldn't tell."""
+    return _night_of(_clip_stats(fp))
+
 def clip_night_tick(most=20):
-    """Look at up to `most` clips not looked at yet (newest first); forget the ones gone."""
+    """Look at up to `most` clips not looked at yet (newest first); forget the ones gone. Each one is logged with its
+    numbers, so the rule can be checked against what he says (the first time, after the rule changed, many)."""
     nm = _night_map()
     try: fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-", "fix-", "mem-"))]
     except OSError: return 0
     have = set(fs); changed = [k for k in list(nm) if k not in have]
     for k in changed: del nm[k]
-    todo = [f for f in fs if f not in nm and f != TVQ["now"] and time.time() - os.path.getmtime(os.path.join(CLIPS, f)) > 60]
+    # a list = numbers; anything else (the first version kept only true/false) is looked at again
+    todo = [f for f in fs if not isinstance(nm.get(f), list) and nm.get(f) != "x" and f != TVQ["now"]
+            and time.time() - os.path.getmtime(os.path.join(CLIPS, f)) > 60]
     todo.sort(key=lambda f: os.path.getmtime(os.path.join(CLIPS, f)), reverse=True)
-    n = 0
+    n, said = 0, []
     for f in todo[:most]:
-        v = _clip_daynight(os.path.join(CLIPS, f))
-        nm[f] = v; n += 1   # None kept too: not tried again every minute
+        v = _clip_stats(os.path.join(CLIPS, f))
+        nm[f] = v if v else "x"; n += 1   # "x": couldn't tell, not tried again every minute
+        if v: said.append(f"{f} {time.strftime('%H:%M', time.localtime(os.path.getmtime(os.path.join(CLIPS, f))))} "
+                          f"sat {v[0]}/{v[1]} y {v[2]} -> {'night' if _night_of(v) else 'day'}")
     if n or changed:
         _night["ver"] += 1
         try:
             with open(NIGHT_FILE + ".tmp", "w") as fh: json.dump(nm, fh)
             os.replace(NIGHT_FILE + ".tmp", NIGHT_FILE)
         except OSError: pass
+    if said: cam_log("day/night: " + "; ".join(said[:6]) + (f" (+{len(said) - 6})" if len(said) > 6 else ""))
     return n
 
 def _h264_done(add=None):
@@ -4891,11 +4906,14 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
             return {"name": f, "t": st, "end": end, "mt": mt, "cams": cams, "mix": f.startswith("mix-")}
         items = sorted((meta(f) for f in fs), key=lambda x: -x["mt"])
         mixes = [x for x in items if x["mix"]]
-        out = []
+        out, kept = [], []
         for x in items:
             # part of a split screen: its event lies within the split screen's own span (not just «15 min before it», which hid other events)
             if not x["mix"] and _in_mix(x, mixes): continue
-            out.append({"name": x["name"], "t": int(x["t"]), "dur": max(0, int(x["end"] - x["t"])), "cams": x["cams"], "mix": x["mix"], "night": nm.get(x["name"])})
+            # two split screens of one event (Dec 13 13:56: the no-TV round and his tap made one each): the newest only
+            if x["mix"] and any(o["mix"] and abs(o["t"] - x["t"]) <= 3 and sorted(o["cams"]) == sorted(x["cams"]) for o in kept): continue
+            kept.append(x)
+            out.append({"name": x["name"], "t": int(x["t"]), "dur": max(0, int(x["end"] - x["t"])), "cams": x["cams"], "mix": x["mix"], "night": _night_of(nm.get(x["name"]))})
             if len(out) >= n: break
         _clipsl.update(key=key, v=out); return out
     except (OSError, ValueError): return []

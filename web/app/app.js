@@ -1690,14 +1690,20 @@
     }
     // ----- «الكليبات»: every event with its time (newest first, by day); a tap plays it on the TV -----
     function clipsView() {
-      const list = d.clips || (d.last_clip ? [{ name: d.last_clip.name, t: 0, label: d.last_clip.t, cams: [] }] : []);
+      // read at every draw: the saved copy shows first and the NAS's fresh list replaces it (Dec 13 the open page kept
+      // the old copy: no 15:24 event, no sun / moon)
+      const getList = () => d.clips || (d.last_clip ? [{ name: d.last_clip.name, t: 0, label: d.last_clip.t, cams: [] }] : []);
+      let list = getList();
       const camName = (c) => { const k = (d.cams || []).find((x) => x.name === c); return k && k.label ? k.label : c; };
       const day = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(Date.now() - 86400000);
         return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
       // 24-hour clock (he asked Dec 13: «١٣:٥٦», not «١:٥٦ م»)
       const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
       // what the camera saw (the NAS looks at one frame: no colour / very dark = night): a small sun or moon
-      const dn = (c) => c.night === true ? `<span class="cldn moon" title="ليل">${P.moon}</span>` : c.night === false ? `<span class="cldn sun" title="نهار">${P.sun}</span>` : "";
+      // drawn like the picture he sent (Dec 13): a sun with clouds on blue, a crescent with clouds and stars on dark grey
+      const DN_DAY = '<svg class="dnic" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#4BAEF6"/><polygon points="37.0,7.0 40.5,12.0 46.0,9.4 46.5,15.5 52.6,16.0 50.0,21.5 55.0,25.0 50.0,28.5 52.6,34.0 46.5,34.5 46.0,40.6 40.5,38.0 37.0,43.0 33.5,38.0 28.0,40.6 27.5,34.5 21.4,34.0 24.0,28.5 19.0,25.0 24.0,21.5 21.4,16.0 27.5,15.5 28.0,9.4 33.5,12.0" fill="#FFC83D"/><circle cx="37" cy="25" r="12.5" fill="#4BAEF6"/><circle cx="37" cy="25" r="11" fill="#FFC83D"/><g transform="translate(7 30) scale(1.0)" fill="#fff"><circle cx="9" cy="9" r="7"/><circle cx="18" cy="6" r="9"/><circle cx="27" cy="10" r="6"/><rect x="2" y="9" width="31" height="7" rx="3.5"/></g><g transform="translate(34 42) scale(0.62)" fill="#fff"><circle cx="9" cy="9" r="7"/><circle cx="18" cy="6" r="9"/><circle cx="27" cy="10" r="6"/><rect x="2" y="9" width="31" height="7" rx="3.5"/></g></svg>';
+      const DN_NIGHT = '<svg class="dnic" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#4A4A4A"/><circle cx="14" cy="16" r="1.3" fill="#fff"/><circle cx="24" cy="10" r="1" fill="#fff"/><circle cx="50" cy="46" r="1.2" fill="#fff"/><circle cx="10" cy="44" r="1" fill="#fff"/><circle cx="53" cy="14" r="1.1" fill="#fff"/><circle cx="44" cy="9" r="0.9" fill="#fff"/><circle cx="37" cy="26" r="14" fill="#FFC83D"/><circle cx="29" cy="20" r="12.5" fill="#4A4A4A"/><g transform="translate(8 30) scale(1.0)" fill="#fff"><circle cx="9" cy="9" r="7"/><circle cx="18" cy="6" r="9"/><circle cx="27" cy="10" r="6"/><rect x="2" y="9" width="31" height="7" rx="3.5"/></g><g transform="translate(33 42) scale(0.62)" fill="#fff"><circle cx="9" cy="9" r="7"/><circle cx="18" cy="6" r="9"/><circle cx="27" cy="10" r="6"/><rect x="2" y="9" width="31" height="7" rx="3.5"/></g></svg>';
+      const dn = (c) => c.night === true ? `<span class="cldn moon" title="ليل">${DN_NIGHT}</span>` : c.night === false ? `<span class="cldn sun" title="نهار">${DN_DAY}</span>` : "";
       const asked = {};   // events he sent to the TV from here and the NAS hasn't put in its list yet
       let open = null, justOpen = "";
       // play order (he asked, Dec 12): what plays now is 1, the waiting ones 2, 3… in the order he tapped; a finished one
@@ -1711,6 +1717,7 @@
           if (m.isConnected) render(); }).catch(() => {}).finally(watch), 5000); };
       const m = document.createElement("div");
       const render = () => {
+        list = getList();
         // one section per day (its name, the date, how many events), tap to open or close it; the newest day opens first
         const groups = [];
         [...list].sort((x, y) => (y.t || 0) - (x.t || 0)).forEach((c) => { const k = c.t ? new Date(c.t * 1000).toDateString() : "?";
@@ -1773,6 +1780,7 @@
       };
       render();
       document.body.appendChild(m);
+      clipsView.redraw = () => { if (m.isConnected) Sheets.later(render); };   // the devices page got a fresh state
       watch();   // something already playing / waiting when the page opens
     }
     const deskSub = () => !d.desk ? "دوس للاختيارات" : d.desk.h == null ? "مش باعت حالته" : (d.desk.fault ? "عطل · " : d.desk.mode && d.desk.mode !== "idle" && d.desk.mode !== "fault" ? "بيتحرك · " : "") + (+d.desk.h).toFixed(1) + " سم";
@@ -2108,6 +2116,7 @@
     // the NAS's answer comes while he may be scrolling: redraw when the finger is up; only the «بيتحدّث…» goes if nothing changed
     const redraw = (same) => Sheets.later(() => {
       if (!sheet.isConnected) return;
+      if (!same && clipsView.redraw) clipsView.redraw();
       if (same) { const t = sheet.querySelector(".dstale"); if (t) t.remove(); return; }
       draw();
     });

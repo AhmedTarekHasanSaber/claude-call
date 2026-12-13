@@ -28,6 +28,12 @@ Rules for whoever changes this project (a person or Claude):
   one frame of each clip once (`clip_night_tick` from `clip_prep_loop`, `_clip_daynight`: SATAVG < 4 = the IR
   black-and-white picture, or YAVG < 30 = very dark → night), kept in `/data/clip_night.json` (written only when new
   clips were looked at), sent as `night` in `_clips_list`; none yet = no icon. Tests: `ClipsDayNight`, `clips_ui.js`.
+  Fixed the same day: the rule is SATHIGH (90th percentile of colour) < 6 or YAVG < 22 on a frame from the middle (the
+  average called 13:56 «night»: black bars and a dim indoor tile in the split screen); the file keeps the numbers
+  [sat_avg, sat_high, y] and each look is logged («day/night: …») so the rule can be checked. The icons are drawn like
+  the picture he sent: a sun with clouds on blue, a crescent with clouds and stars on dark grey (24 px). The open page
+  takes the NAS's fresh list when it comes (it kept the saved copy: no newest event, no icons; `clipsView.redraw`,
+  test `clips_fresh_ui.js`), and two split screens of one event show once (`OneEventOneSplitScreen`).
 - **Clips are made in the format the TV shows**: H.264 baseline, no B-frames, 90 kHz (like the cameras' own files).
   The TV showed black (sound only) for High-profile copies and many camera originals; every baseline copy showed
   the picture (Dec 12: brightness 113 / 140 / 59 against 16 for black). `_h264`, `clip_prep_loop`, mosaic args.

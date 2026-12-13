@@ -514,17 +514,20 @@ class ClipsDayNight(Base):
     """«الكليبات» shows a sun or a moon beside each clip from what the camera saw (he asked Dec 13): no colour (IR) or
     a very dark picture = night; worked out once per clip and kept, the list carries it as `night`."""
     def test_rule(self):
-        self.assertTrue(agent._is_night(1.2, 90))     # black-and-white IR picture
-        self.assertTrue(agent._is_night(20, 12))      # colour but very dark
-        self.assertFalse(agent._is_night(25, 110))    # day
-        self.assertIsNone(agent._is_night(None, 100))
+        self.assertTrue(agent._is_night(0.4, 1.0, 90))     # black-and-white IR picture
+        self.assertTrue(agent._is_night(20, 30, 12))       # colour but very dark
+        self.assertFalse(agent._is_night(25, 40, 110))     # day
+        self.assertFalse(agent._is_night(2.5, 18, 60))     # split screen at 13:56: black bars + a grey indoor tile, colour outside
+        self.assertIsNone(agent._is_night(None, None, 100))
+        self.assertIsNone(agent._night_of(True))           # the first version's true/false is looked at again
 
     def test_once_per_clip(self):
-        real = (agent.CLIPS, agent.NIGHT_FILE, agent._clip_daynight, agent._probe)
+        real = (agent.CLIPS, agent.NIGHT_FILE, agent._clip_stats, agent._probe, agent.cam_log)
+        agent.cam_log = lambda *a: None
         agent.CLIPS = os.path.join(self.d, "clips"); os.makedirs(agent.CLIPS)
         agent.NIGHT_FILE = os.path.join(self.d, "night.json"); agent._night.update(v=None)
         looked = []
-        agent._clip_daynight = lambda fp: looked.append(os.path.basename(fp)) or os.path.basename(fp).startswith("n")
+        agent._clip_stats = lambda fp: looked.append(os.path.basename(fp)) or ([0.2, 1.0, 80] if os.path.basename(fp).startswith("n") else [20, 35, 120])
         agent._probe = lambda fp: {"duration": "30"}
         try:
             old = time.time() - 300
@@ -537,9 +540,25 @@ class ClipsDayNight(Base):
             got = {c["name"]: c["night"] for c in agent._clips_list()}
             self.assertEqual(got, {"n1.mp4": True, "d1.mp4": False})
             os.remove(os.path.join(agent.CLIPS, "n1.mp4")); agent.clip_night_tick()
-            self.assertEqual(json.load(open(agent.NIGHT_FILE)), {"d1.mp4": False})   # a gone clip is forgotten
+            self.assertEqual(json.load(open(agent.NIGHT_FILE)), {"d1.mp4": [20, 35, 120]})   # a gone clip is forgotten
+            json.dump({"d1.mp4": False}, open(agent.NIGHT_FILE, "w")); agent._night.update(v=None)
+            self.assertEqual(agent.clip_night_tick(), 1)           # an old true/false is looked at again
         finally:
-            agent.CLIPS, agent.NIGHT_FILE, agent._clip_daynight, agent._probe = real; agent._night.update(v=None); agent._clipsl["key"] = None
+            agent.CLIPS, agent.NIGHT_FILE, agent._clip_stats, agent._probe, agent.cam_log = real; agent._night.update(v=None); agent._clipsl["key"] = None
+
+
+class OneEventOneSplitScreen(Base):
+    """Two split screens of the same event (Dec 13 13:56: the no-TV round and his tap each made one) show once."""
+    def test_newest_only(self):
+        real = (agent.CLIPS, agent._probe); agent._clipsl["key"] = None
+        agent.CLIPS = os.path.join(self.d, "clips"); os.makedirs(agent.CLIPS); agent._probe = lambda fp: {"duration": "72"}
+        try:
+            for i, (f, st) in enumerate((("mix-a.mp4", 1000), ("mix-b.mp4", 1001), ("mix-c.mp4", 2000))):
+                fp = os.path.join(agent.CLIPS, f); open(fp, "w").write("x"); os.utime(fp, (5000 + i, 5000 + i))
+                json.dump({"start": st, "end": st + 72, "cameras": ["Cam2", "Cam3"]}, open(fp[:-4] + ".json", "w"))
+            self.assertEqual([c["name"] for c in agent._clips_list()], ["mix-c.mp4", "mix-b.mp4"])
+        finally:
+            agent.CLIPS, agent._probe = real; agent._clipsl["key"] = None
 
 
 class RecordingsOnVolume1(Base):
