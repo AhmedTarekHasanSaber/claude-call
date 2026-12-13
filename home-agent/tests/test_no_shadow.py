@@ -38,6 +38,6 @@ class AgreementsKeepTheirTests(unittest.TestCase):
         py = "".join(open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(HERE, "*.py")))
         for js in set(re.findall(r"`(\w+_ui\.js)`", text)):
             self.assertTrue(os.path.exists(os.path.join(root, "web", "tests", js)), js)
-        for cls in set(re.findall(r"`([A-Z]\w+)`", text)):
+        for cls in set(re.findall(r"`([A-Z][a-z]\w*)`", text)):
             if cls in ("JOBS",): continue
             self.assertIn(f"class {cls}(", py, cls)

@@ -26,7 +26,8 @@ Rules for whoever changes this project (a person or Claude):
   the picture (Dec 12: brightness 113 / 140 / 59 against 16 for black). `_h264`, `clip_prep_loop`, mosaic args.
 - **The TV screenshot is true** (`tv shot` → `_tv_luma`): about 16 = black, a picture is > 25. Black is fixed in steps
   (pause/play, fresh player, other player, baseline copy, then a problem for the NAS's Claude).
-- 30 s before and after each event; TV volume per clip from its loudness; a film on the TV is paused and resumed.
+- 30 s before and after each event; **the TV at volume 20 for clips** (he asked Dec 13; 16..26 when a clip's loudness is
+  measured; back to his volume after: `CLIP_VOL`, `vol_back`); a film on the TV is paused and resumed.
 - «الكليبات»: picked clips show their play order (1 = playing now), a finished one loses its mark, a playing one is
   never queued twice; a long press takes a waiting one out of the line or stops the playing one (next plays).
   Tests: `clips_ui.js`, `ClipsOnTv`, `ClipsNoTwice`.

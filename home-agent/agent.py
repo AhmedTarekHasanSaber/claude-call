@@ -925,11 +925,11 @@ def _tv_fix2():
         report(result, sid, "التلفزيون")
 
 clip_q, clip_lock = [], threading.Lock()   # face clips waiting for the TV (several cameras can fire together)
-CLIP_VOL = os.environ.get("FACE_CLIP_VOLUME", "10")   # the TV volume for a clip of CLIP_REF_LUFS (the owner asked for 10); each clip moves it by its loudness
+CLIP_VOL = "20"   # the TV volume for clips (he asked Dec 13: «لما تشغل كليبات ارفع صوت التلفزيون ل ٢٠»; was 10); a clip whose loudness is measured moves it a little
 # the clip's own loudness sets the TV volume: a quiet clip gets it louder, a loud one softer, so the camera's
 # sound is heard and never blasts (the owner: «قيس صوت الفيديوهات كام ديسيبل وعلى أساسها علّي أو وطّي»)
 CLIP_REF_LUFS = float(os.environ.get("FACE_CLIP_REF_LUFS", "-30"))   # a clip this loud plays at CLIP_VOL
-CLIP_VOL_MIN, CLIP_VOL_MAX = int(os.environ.get("FACE_CLIP_VOL_MIN", "5")), int(os.environ.get("FACE_CLIP_VOL_MAX", "18"))
+CLIP_VOL_MIN, CLIP_VOL_MAX = 16, 26   # around his 20
 
 def clip_loudness(fp):
     """Integrated loudness of the clip's sound in LUFS (dB), or None (no sound / ffmpeg failed)."""
