@@ -480,8 +480,14 @@ class CamerasInMemory(unittest.TestCase):
 
     def test_not_held_goes_to_the_recording(self):
         self.assertIsNone(agent.ring_span("Cam2", self.t - 30, self.t + 10))   # before memory starts
-        self.assertIsNone(agent.ring_span("Cam2", self.t + 30, self.t + 70))   # after what it holds
+        self.assertIsNone(agent.ring_span("Cam2", self.t + 30, self.t + 90))   # after what it holds
         self.assertIsNone(agent.ring_span("Cam9", self.t + 5, self.t + 20))    # a camera it doesn't keep
+
+    def test_pieces_after_the_end_dont_matter(self):
+        # Dec 13 on the NAS: the pieces after the asked end emptied the list, so every tile came from the recording
+        r = agent.ring_span("Cam2", self.t + 1, self.t + 8)
+        self.assertIsNotNone(r, self.logs)
+        self.assertEqual(r[1:], (self.t + 1, self.t + 8))
 
     def test_a_hole_is_not_joined_over(self):
         os.rename(os.path.join(self.d, "Cam2", f"{self.t + 10}.ts"), os.path.join(self.d, "Cam2", "x"))

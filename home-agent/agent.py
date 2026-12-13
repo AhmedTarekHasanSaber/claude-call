@@ -1435,16 +1435,22 @@ def ring_span(cam, t0, t1):
     """That camera's t0..t1 from memory as a clip, (name, start, end); None when memory doesn't hold all of it
     (then the recording is asked). The pieces are joined and cut where asked (exact: the mosaic places each tile by
     its start), small (640 px) since it becomes one tile."""
-    segs = _ring_segs(cam) if cam else []
-    if not segs or segs[0][0] > t0 + 2: return None
-    run = []   # the unbroken pieces covering t0..t1 (a restarted copy leaves a hole: no joining across it)
-    for t, f in segs:
-        if run and t - run[-1][0] > 20: run = []
-        if t <= t1: run.append((t, f))
-    while len(run) > 1 and run[1][0] <= t0: run.pop(0)
-    if not run or run[0][0] > t0 + 2 or time.time() - run[-1][0] < 1: return None
-    last_end = run[-1][0] + float(_probe(run[-1][1]).get("duration") or 0)
-    if last_end < t1 - 2: return None   # the end hasn't come yet / isn't held
+    for wait in range(4):   # an end that is still being written comes within ~30 s: wait for it, not the recording
+        segs = _ring_segs(cam) if cam else []
+        if not segs or segs[0][0] > t0 + 2: return None
+        run = []   # the unbroken pieces covering t0..t1 (a restarted copy leaves a hole: no joining across it)
+        for t, f in segs:
+            if t > t1: break   # (pieces after the end used to empty the run: every cut fell back to the recording)
+            if run and t - run[-1][0] > 20: run = []
+            run.append((t, f))
+        while len(run) > 1 and run[1][0] <= t0: run.pop(0)
+        if not run or run[0][0] > t0 + 2: return None
+        last_end = run[-1][0] + float(_probe(run[-1][1]).get("duration") or 0)
+        whole = segs[-1][0] > run[-1][0] or time.time() - run[-1][0] > 25   # the last piece is closed
+        if last_end >= t1 - 2 and whole: break
+        if time.time() > t1 + 40 or t1 > time.time() + 20: return None   # the end isn't held (a hole at the end) / far ahead
+        time.sleep(8)
+    else: return None
     out = f"rng-{re.sub(r'[^A-Za-z0-9]', '', cam) or 'cam'}-{int(t0)}-{int(t1)}m.mp4"
     lst = os.path.join(CLIPS, out + ".txt")
     try:
