@@ -1358,8 +1358,115 @@ def labels_setup():
     open(LABELS_DONE, "w").write(time.strftime("%F %T"))
     cam_log("camera labels: " + result[:300])
 
+# ---- the cameras' last minutes in memory (he asked Dec 13): the split screen shows every camera at the event's time
+# even when the NAS records only on motion (so its disk rests: he hears it ticking all day). Each camera's stream is
+# copied as it comes (no re-encoding) into 10 s pieces in RAM (/ring, a tmpfs: never the disk), the last RING_SEC kept.
+RING_DIR = "/ring"
+RING_SEC = int(os.environ.get("RING_MINUTES", "10")) * 60
+RING_MAX_MB = int(os.environ.get("RING_MAX_MB", "600"))
+RING = {"p": {}, "rate": {}, "why": "", "since": {}}   # since: when each camera's copy (re)started
+
+def _ring_ok():
+    """Only on a RAM disk: never wear the disks with a non-stop copy of every camera."""
+    try: return any(l.split()[1] == RING_DIR and l.split()[2] == "tmpfs" for l in open("/proc/mounts"))
+    except (OSError, IndexError): return False
+
+def _ring_segs(cam):
+    """[(start epoch, path)] of a camera's pieces, oldest first."""
+    d = os.path.join(RING_DIR, re.sub(r"[^A-Za-z0-9]", "", cam))
+    try: return sorted((int(f[:-3]), os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".ts") and f[:-3].isdigit())
+    except OSError: return []
+
+def ring_loop():
+    """Keeps an ffmpeg per camera writing its pieces, restarts one that stops, and drops pieces past RING_SEC (or the
+    oldest past RING_MAX_MB in all)."""
+    time.sleep(60)
+    if not _ring_ok():
+        RING["why"] = "no RAM disk at /ring (needs the container made again from docker-compose.yml)"
+        cam_log("camera memory: " + RING["why"]); return
+    told, t_rate = set(), time.time() + 180
+    while True:
+        try:
+            try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
+            except (OSError, ValueError): urls = {}
+            for cam, u in urls.items():
+                p = RING["p"].get(cam)
+                if u and (not p or p.poll() is not None):
+                    d = os.path.join(RING_DIR, re.sub(r"[^A-Za-z0-9]", "", cam)); os.makedirs(d, exist_ok=True)
+                    if p and cam not in told: cam_log(f"camera memory: {cam} stopped, started again"); told.add(cam)
+                    RING["since"][cam] = time.time()
+                    RING["p"][cam] = subprocess.Popen(
+                        ["nice", "-n", "10", "ffmpeg", "-nostdin", "-v", "error", "-rtsp_transport", "tcp", "-analyzeduration", "1000000",
+                         "-probesize", "1000000", "-i", u, "-map", "0:v:0", "-map", "0:a?",
+                         "-c", "copy", "-f", "segment", "-segment_time", "10", "-segment_format", "mpegts", "-reset_timestamps", "1",
+                         "-strftime", "1", os.path.join(d, "%s.ts")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            now, total, allsegs = time.time(), 0, []
+            for cam in urls:   # a run's first piece is named when ffmpeg is done studying the stream, seconds after its
+                sc = RING["since"].get(cam)   # first frame: its time is wrong, so it goes once the next one exists
+                fresh = [x for x in _ring_segs(cam) if sc and x[0] >= sc - 1]
+                if sc and len(fresh) >= 2:
+                    try: os.remove(fresh[0][1])
+                    except OSError: pass
+                    RING["since"].pop(cam, None)
+            for cam in urls:
+                for t, f in _ring_segs(cam):
+                    try: sz = os.path.getsize(f)
+                    except OSError: continue
+                    if now - t > RING_SEC + 20:
+                        try: os.remove(f)
+                        except OSError: pass
+                    else: total += sz; allsegs.append((t, f, sz))
+            for t, f, sz in sorted(allsegs):   # the RAM cap: the oldest go first
+                if total <= RING_MAX_MB * 1e6: break
+                try: os.remove(f); total -= sz
+                except OSError: pass
+            if now > t_rate:   # once: how much a minute of each camera takes, to size the memory
+                t_rate = now + 6 * 3600
+                for cam in urls:
+                    seg = [x for x in _ring_segs(cam) if now - x[0] < 120]
+                    mb = sum(os.path.getsize(f) for _, f in seg if os.path.exists(f)) / 1e6
+                    RING["rate"][cam] = round(mb / 2, 1)
+                cam_log("camera memory: MB a minute " + ", ".join(f"{c} {r}" for c, r in RING["rate"].items())
+                        + f"; {round(total / 1e6)} MB in memory now (last {RING_SEC // 60} min)")
+        except Exception as e: cam_log(f"camera memory: {e}")
+        time.sleep(20)
+
+def ring_span(cam, t0, t1):
+    """That camera's t0..t1 from memory as a clip, (name, start, end); None when memory doesn't hold all of it
+    (then the recording is asked). The pieces are joined and cut where asked (exact: the mosaic places each tile by
+    its start), small (640 px) since it becomes one tile."""
+    segs = _ring_segs(cam) if cam else []
+    if not segs or segs[0][0] > t0 + 2: return None
+    run = []   # the unbroken pieces covering t0..t1 (a restarted copy leaves a hole: no joining across it)
+    for t, f in segs:
+        if run and t - run[-1][0] > 20: run = []
+        if t <= t1: run.append((t, f))
+    while len(run) > 1 and run[1][0] <= t0: run.pop(0)
+    if not run or run[0][0] > t0 + 2 or time.time() - run[-1][0] < 1: return None
+    last_end = run[-1][0] + float(_probe(run[-1][1]).get("duration") or 0)
+    if last_end < t1 - 2: return None   # the end hasn't come yet / isn't held
+    out = f"rng-{re.sub(r'[^A-Za-z0-9]', '', cam) or 'cam'}-{int(t0)}-{int(t1)}m.mp4"
+    lst = os.path.join(CLIPS, out + ".txt")
+    try:
+        with open(lst, "w") as fh: fh.write("".join(f"file '{f}'\n" for _, f in run))
+        start = max(t0, run[0][0]); end = min(t1, last_end)
+        r = subprocess.run(["nice", "-n", "5", "ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ss", f"{start - run[0][0]:.2f}",
+                            "-t", f"{end - start:.2f}", "-vf", "scale=640:-2", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
+                            "-c:a", "aac", "-b:a", "64k", os.path.join(CLIPS, out)], capture_output=True, text=True, timeout=180)
+        if r.returncode or not os.path.exists(os.path.join(CLIPS, out)): cam_log(f"camera memory: {cam} cut failed: {r.stderr[-150:]}"); return None
+        cam_log(f"tile {cam} from memory ({time.strftime('%H:%M:%S', time.localtime(start))}, {int(end - start)} s)")
+        return out, start, end
+    except Exception as e:
+        cam_log(f"camera memory: {cam}: {e}"); return None
+    finally:
+        try: os.remove(lst)
+        except OSError: pass
+
 def full_span(name, cam, t0, t1, limit=240):
-    """The camera's own recording for t0..t1 (so its tile is never black), as (name, start, end), or None."""
+    """The camera's own recording for t0..t1 (so its tile is never black), as (name, start, end), or None.
+    From memory first (the last minutes of every camera), else the NAS's recording."""
+    r = ring_span(cam, t0, t1)
+    if r: return r
     if not (cam and os.path.exists(RANGE_SCRIPT)): return None
     out = f"rng-{re.sub(r'[^A-Za-z0-9]', '', cam) or 'cam'}-{int(t0)}-{int(t1)}.mp4"
     fp = os.path.join(CLIPS, out)
@@ -3935,7 +4042,8 @@ def watch_faces():
                 # clips older than a week go away (the app lists them by day)
                 for f in os.listdir(CLIPS):
                     fp = os.path.join(CLIPS, f)
-                    if time.time() - os.path.getmtime(fp) > 7 * 86400 and os.path.isfile(fp) and f != "play.html": os.remove(fp)
+                    age = time.time() - os.path.getmtime(fp)
+                    if (age > 7 * 86400 or f.startswith("rng-") and age > 3600) and os.path.isfile(fp) and f != "play.html": os.remove(fp)   # rng- = one tile's cut, used once
         except Exception as e:
             print("faces:", e, flush=True)
         time.sleep(10)
@@ -5052,6 +5160,7 @@ if __name__ == "__main__":
         open("/data/prob_seed_1211", "w").write(time.ctime())
         problem("tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور",
                 "قايمة المصنع ← Other Option ← Power On Mode لازم تبقى Bootup (دلوقتي Standby). الـ NAS هيغيّرها لوحده أول ما محدش يكون بيتفرج")
+    threading.Thread(target=ring_loop, daemon=True).start()   # every camera's last minutes in RAM, for the split screens
     threading.Thread(target=clip_prep_loop, daemon=True).start()   # every clip copied the way the TV shows (baseline H.264)
     threading.Thread(target=watch_tv_alive, daemon=True).start()   # every 5 min: TV on the network, drops logged, fixed
     threading.Thread(target=watch_tv_net, daemon=True).start()   # the TV stays wakeable (keepnet) + one-time wake fix   # power cut → a call with from/to and an all-clear

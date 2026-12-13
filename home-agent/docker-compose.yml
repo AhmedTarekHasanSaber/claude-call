@@ -7,6 +7,8 @@ services:
     restart: unless-stopped
     network_mode: host
     env_file: .env
+    tmpfs:
+      - /ring:size=700m   # every camera's last minutes, in RAM only (never the disks): the split screens' other cameras
     environment:
       TZ: Africa/Cairo
     volumes:

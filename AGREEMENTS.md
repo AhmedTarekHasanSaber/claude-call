@@ -49,6 +49,13 @@ Rules for whoever changes this project (a person or Claude):
   (`tv tvlog`, names only, never a link), else falls back to VLC. The links in `/data/cam_rtsp.json` are the NAS's own relay (`rtsp://127.0.0.1:8554/camN`): the TV gets them through `_relay` (the NAS's home-network address, port 8555 → 127.0.0.1:8554), found Dec 13 after Media3 and libVLC both «failed». Volume 20 and the TV back as it was, like before.
   Tests: `LiveOnClaudeTv`, `TvBackAsItWas`.
 
+- **Every camera's last minutes are kept in memory for the split screen** (he asked Dec 13, so the NAS can record on
+  motion only and its disk rests, «الحل التاني اذكي»): `ring_loop` copies each camera's stream (the links in
+  `/data/cam_rtsp.json`, no re-encoding) into 10 s pieces in `/ring`, a RAM disk (tmpfs 700 MB in docker-compose.yml,
+  never the disks), the last 10 min (`RING_MINUTES`, at most `RING_MAX_MB` 600); a run's first piece is dropped (named
+  seconds late). `full_span` takes a tile from memory first (`ring_span`: the unbroken pieces covering the time, cut
+  exactly, «tile CamN from memory» in the log), else the NAS's recording as before. Tests: `CamerasInMemory`.
+
 ## Internet lines and plans
 - Two lines: 140 GB (wan0) and 225 GB (wan1); the router fails over when one runs out. Each line shows a bar of what
   is left and «باقي N٪» only, no long text (he said «عك»). Left = what he typed from the line's app, counted down

@@ -454,6 +454,41 @@ class LiveOnClaudeTv(unittest.TestCase):
         self.assertEqual(agent.live["app"], 0); self.assertEqual(self.st["focus"], "com.youtube/.Main"); self.assertEqual(self.st["vol"], "9")
 
 
+class CamerasInMemory(unittest.TestCase):
+    """He asked Dec 13: the split screen keeps every camera at the event's time even with recording on motion only:
+    the last minutes of each camera are kept in RAM and the tile is cut from there, at the exact time."""
+    def setUp(self):
+        import shutil, subprocess
+        if not shutil.which("ffmpeg"): self.skipTest("no ffmpeg")
+        self.d = tempfile.mkdtemp(); self.clips = tempfile.mkdtemp()
+        self.real = (agent.RING_DIR, agent.CLIPS, agent.cam_log); self.logs = []
+        agent.RING_DIR, agent.CLIPS, agent.cam_log = self.d, self.clips, self.logs.append
+        os.makedirs(os.path.join(self.d, "Cam2"))
+        self.t = int(time.time()) - 60
+        for k in range(4):   # four 10 s pieces, as the ring's ffmpeg names them (their start, epoch)
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"testsrc=size=320x180:rate=15:duration=10", "-f", "lavfi", "-i", "sine=duration=10",
+                            "-c:v", "libx264", "-g", "15", "-c:a", "aac", "-f", "mpegts", os.path.join(self.d, "Cam2", f"{self.t + 10 * k}.ts")], check=True)
+    def tearDown(self): agent.RING_DIR, agent.CLIPS, agent.cam_log = self.real
+
+    def test_cut_from_memory(self):
+        r = agent.ring_span("Cam2", self.t + 5, self.t + 27)
+        self.assertIsNotNone(r, self.logs)
+        name, s, e = r
+        self.assertEqual((s, e), (self.t + 5, self.t + 27))
+        dur = float(agent._probe(os.path.join(self.clips, name)).get("duration") or 0)
+        self.assertAlmostEqual(dur, 22, delta=0.6)
+
+    def test_not_held_goes_to_the_recording(self):
+        self.assertIsNone(agent.ring_span("Cam2", self.t - 30, self.t + 10))   # before memory starts
+        self.assertIsNone(agent.ring_span("Cam2", self.t + 30, self.t + 70))   # after what it holds
+        self.assertIsNone(agent.ring_span("Cam9", self.t + 5, self.t + 20))    # a camera it doesn't keep
+
+    def test_a_hole_is_not_joined_over(self):
+        os.rename(os.path.join(self.d, "Cam2", f"{self.t + 10}.ts"), os.path.join(self.d, "Cam2", "x"))
+        os.rename(os.path.join(self.d, "Cam2", f"{self.t + 20}.ts"), os.path.join(self.d, "Cam2", "y"))
+        self.assertIsNone(agent.ring_span("Cam2", self.t + 5, self.t + 35))
+
+
 class NightIsHisSleep(Base):
     """«وانت نايم» counts his airplane-mode sleep hours (he asked Dec 13), else 23:00 -> 08:00."""
     def test_window(self):
