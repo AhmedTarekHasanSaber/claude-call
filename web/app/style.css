@@ -47,7 +47,20 @@ input{font-family:inherit}
   background:radial-gradient(circle,rgba(217,119,87,.55),rgba(217,119,87,0) 65%);transform:scale(var(--s,.6));opacity:var(--o,0);transition:transform .1s linear,opacity .25s}
 
 /* ---------- in-call tiles (One UI squircles) ---------- */
-.ai-row{position:relative;z-index:2;display:flex;justify-content:flex-end;padding:0 48px;margin-bottom:24px;direction:ltr}
+.ai-row{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;padding:0 48px;margin-bottom:24px;direction:ltr}
+/* «وريه»: camera / screen as input (Dec 13) */
+.show-grp{display:flex;gap:14px}
+.ai-btn{position:relative}.ai-btn .ph{margin:0}
+.ai-btn i{position:absolute;top:100%;margin-top:5px;left:50%;transform:translateX(-50%);font:500 11px/14px inherit;font-style:normal;color:rgba(255,255,255,.75);white-space:nowrap}
+#showbox{position:absolute;z-index:5;top:calc(env(safe-area-inset-top,0px) + 118px);left:16px;width:36%;max-width:180px;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:showin .34s cubic-bezier(.05,.7,.1,1) both}
+#showbox video{width:100%;height:100%;object-fit:cover;display:block}#showbox.selfie video{transform:scaleX(-1)}
+#showbox button{position:absolute;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;font-size:22px;line-height:1}
+#showbox .sx{top:6px;right:6px}#showbox .sf{bottom:6px;right:6px}#showbox .sf svg{width:18px;height:18px;fill:#fff}
+#showpill{position:absolute;z-index:5;top:calc(env(safe-area-inset-top,0px) + 112px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(242,68,58,.9);color:#fff;font:600 14px/20px inherit;white-space:nowrap;animation:showin .34s cubic-bezier(.05,.7,.1,1) both}
+#showpill svg{width:18px;height:18px;fill:#fff}
+@keyframes showin{from{opacity:0;transform:scale(.92)}to{opacity:1}}
+#showpill{animation-name:showpillin}@keyframes showpillin{from{opacity:0;transform:translateX(-50%) translateY(-8px)}to{opacity:1;transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){#showbox,#showpill{animation:none}}
 .ai-btn{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:rgba(80,50,60,.55);backdrop-filter:blur(20px)}
 .ai-btn.on{background:rgba(255,255,255,.9)}.ai-btn svg{width:28px;height:28px;fill:#fff}.ai-btn.on svg{fill:#000}
 .grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:26px 0;padding:0 26px;margin-bottom:46px;direction:ltr}

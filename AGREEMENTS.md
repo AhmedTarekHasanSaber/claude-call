@@ -56,6 +56,10 @@ Rules for whoever changes this project (a person or Claude):
 - A call rings only once Claude's greeting is ready (APK 37 `pendingRing` + `Native.helloReady`).
 - Reply in Egyptian colloquial Arabic; the voice never says «سلام» alone or «وصلت».
 
+- **He can show the voice something in a call** (Dec 13): «الكاميرا» and «الشاشة» buttons on the call screen send a
+  picture about once a second (`GeminiLive.sendImage`); the screen share is native (`ScreenShare`, APK 38) and keeps
+  the mic so he is heard from another app. Test: `show_ui.js`.
+
 ## Repair, not reports
 - Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the
   way is kept (`/data/prob_solved.json`).

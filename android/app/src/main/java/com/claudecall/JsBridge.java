@@ -42,6 +42,10 @@ public class JsBridge {
     }
     private void post(Runnable r) { ui.post(safe(r)); }
 
+    // ----- «وريه»: the phone's screen as pictures for the voice in a call (Dec 13) -----
+    @JavascriptInterface public void startScreen() { post(() -> ScreenShare.ask(a)); }
+    @JavascriptInterface public void stopScreen() { post(() -> ScreenShare.stop(a.getApplicationContext())); }
+
     // ----- info & settings -----
     @JavascriptInterface public String getState() {
         JSONObject j = new JSONObject();

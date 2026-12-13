@@ -50,8 +50,16 @@ public abstract class WebActivity extends Activity {
         web.addJavascriptInterface(bridge, "Native");
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest r) {
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(r.getResources());
-                else { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7); r.deny(); }
+                // the mic for every call; the camera when he shows something in a call (Dec 13): Android asks him once,
+                // then the page's request is answered
+                java.util.List<String> need = new java.util.ArrayList<>();
+                for (String res : r.getResources()) {
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO);
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.CAMERA);
+                }
+                if (need.isEmpty()) { r.grant(r.getResources()); return; }
+                pendingPerm = r;
+                requestPermissions(need.toArray(new String[0]), 7);
             }
         });
         web.setWebViewClient(new WebViewClient() {
@@ -122,6 +130,21 @@ public abstract class WebActivity extends Activity {
         }
     }
 
+    private PermissionRequest pendingPerm;
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        PermissionRequest r = pendingPerm; pendingPerm = null;
+        if (r == null || code != 7) return;
+        boolean ok = true;
+        for (int x : res) ok &= x == PackageManager.PERMISSION_GRANTED;
+        if (ok) r.grant(r.getResources()); else r.deny();
+    }
+
+    @Override protected void onActivityResult(int code, int result, android.content.Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code == ScreenShare.REQ) ScreenShare.answered(this, result, data);
+    }
+
     void js(String code) { web.evaluateJavascript(code, null); }
 
     /** Sends an event to the page: window.onNative(type, data). */
@@ -134,6 +157,7 @@ public abstract class WebActivity extends Activity {
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
     @Override protected void onDestroy() {
+        if (ScreenShare.target == this) ScreenShare.stop(getApplicationContext());   // the page that shows the screen is gone
         bridge.release();
         web.destroy();
         super.onDestroy();

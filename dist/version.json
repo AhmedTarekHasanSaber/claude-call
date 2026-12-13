@@ -1,5 +1,5 @@
 {
- "versionCode": 37,
+ "versionCode": 38,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "المكالمة مابترنّش غير لما Claude يكون جهّز أول كلامه، فبيتكلم أول ما ترد"
+ "notes": "في المكالمة: «الكاميرا» يشوف اللي قدامك، و«الشاشة» يشوف شاشة الموبايل وانت بتوريه حاجة"
 }

@@ -244,6 +244,12 @@
       };
       go();
     }
+    /** A picture of what he shows (camera or the phone's screen), about one a second: the Live API's video input. */
+    sendImage(b64, mime) {
+      if (!this.ready || !this.ws || this.ws.readyState !== 1) return false;
+      this.ws.send(JSON.stringify({ realtimeInput: { video: { data: b64, mimeType: mime || "image/jpeg" } } }));
+      this.frames = (this.frames || 0) + 1; return true;
+    }
     say(instruction) {
       // mid-call text goes as realtime input: a clientContent turn after the mic audio started is what native-audio
       // sessions dropped with 1007 «CONTENT_TYPE_AUDIO is not supported» (seen right after a tapped answer)

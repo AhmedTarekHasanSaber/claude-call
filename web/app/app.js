@@ -17,6 +17,8 @@
       getQuestion: () => localStorage.getItem("mockQ") || JSON.stringify({ id: "demo", title: "Claude (tarekdesk)",
         question: "عايز يشغّل الأمر: git push origin main. والغرض: رفع تعديلات الواجهة الجديدة. توافق؟", options: ["أيوه", "لأ"] }),
       stopRinging: () => {}, sendAnswer: (...a) => console.log("answer", a), endCall: () => { location.hash = "home"; },
+      startScreen: () => { const f = () => window.onNative && window.onNative("screen", "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP"); f(); window.__scrH = setInterval(f, 1000); },
+      stopScreen: () => clearInterval(window.__scrH),
       vibrate: () => {}, setSpeaker: () => {}, boostVolume: () => {}, speak: (t) => setTimeout(() => window.onNative("tts-done", "ok"), 1500),
       stopSpeaking: () => {}, listen: () => {}, stopListening: () => {},
       getCallers: () => localStorage.getItem("mockCallers") || JSON.stringify({
@@ -65,6 +67,7 @@
     lock: '<svg viewBox="0 0 256 256"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80Zm-80,84a12,12,0,1,1,12-12A12,12,0,0,1,128,164Zm32-84H96V56a32,32,0,0,1,64,0Z"/></svg>',
     copy: '<svg viewBox="0 0 256 256"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z"/></svg>',
     battery: '<svg viewBox="0 0 256 256"><path d="M200,56H32A24,24,0,0,0,8,80v96a24,24,0,0,0,24,24H200a24,24,0,0,0,24-24V80A24,24,0,0,0,200,56Zm8,120a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V80a8,8,0,0,1,8-8H200a8,8,0,0,1,8,8ZM192,96v64a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8H184A8,8,0,0,1,192,96Zm64,0v64a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0Z"/></svg>',
+    camera: '<svg viewBox="0 0 256 256"><path d="M208,56H180.28L166.65,35.56A8,8,0,0,0,160,32H96a8,8,0,0,0-6.65,3.56L75.71,56H48A24,24,0,0,0,24,80V192a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V80A24,24,0,0,0,208,56Zm-44,76a36,36,0,1,1-36-36A36,36,0,0,1,164,132Z"/></svg>',
     screen: '<svg viewBox="0 0 256 256"><path d="M176,16H80A24,24,0,0,0,56,40V216a24,24,0,0,0,24,24h96a24,24,0,0,0,24-24V40A24,24,0,0,0,176,16ZM80,32h96a8,8,0,0,1,8,8v8H72V40A8,8,0,0,1,80,32Zm96,192H80a8,8,0,0,1-8-8v-8H184v8A8,8,0,0,1,176,224Z"/></svg>',
     update: '<svg viewBox="0 0 256 256"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1-5.66-13.66l17-17-10.55-9.65-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,1,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60l10.93,10L226.34,50.3A8,8,0,0,1,240,56Z"/></svg>',
     recents: '<svg viewBox="0 0 256 256"><path d="M224,128A96,96,0,0,1,62.11,197.82a8,8,0,1,1,11-11.64A80,80,0,1,0,71.43,71.43C67.9,75,64.58,78.51,61.35,82L77.66,98.34A8,8,0,0,1,72,112H32a8,8,0,0,1-8-8V64a8,8,0,0,1,13.66-5.66L50,70.7c3.22-3.49,6.54-7,10.06-10.55A96,96,0,0,1,224,128ZM128,72a8,8,0,0,0-8,8v48a8,8,0,0,0,3.88,6.86l40,24a8,8,0,1,0,8.24-13.72L136,123.47V80A8,8,0,0,0,128,72Z"/></svg>',
@@ -766,7 +769,8 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 193, items: [
+  const WHATS_NEW = { v: 194, items: [
+    [P.cam, "وريه بالكاميرا أو الشاشة", "في المكالمة دوس «الكاميرا» يشوف اللي قدامك، أو «الشاشة» يشوف شاشة الموبايل وانت بتتنقل بين البرامج (نسخة التطبيق 38)", ""],
     [P.warn, "اللي محتاج انتباهك فوق", "مشاكل البيت والـ NAS لو سكت بقوا أول حاجة في كارت البيت، والـ NAS بيتعمله ريستارت لوحده لو سكت", ""],
     [P.lock, "القفل هو الزرار", "في «الحاجات الممنوعة» دوس على القفل يتفتح والبند يرجع، دوس تاني يتقفل", ""],
     [P.lock, "الممنوع متجمّع", "كل بند ممنوع مرة واحدة، وجنبه بلون واضح سحب قد إيه قبل ما تقفله", ""],
@@ -2782,7 +2786,7 @@
     function inCallControls() {
       $("#call").classList.add("incall");
       controls.innerHTML = `
-        <div class="ai-row"><button class="ai-btn on" id="b-cap" aria-label="النص">${I.spark}</button></div>
+        <div class="ai-row"><div class="show-grp"><button class="ai-btn" id="b-cam" aria-label="وريه بالكاميرا">${I.camera}<i>الكاميرا</i></button><button class="ai-btn" id="b-scr" aria-label="شارك الشاشة">${I.screen}<i>الشاشة</i></button></div><button class="ai-btn on" id="b-cap" aria-label="النص">${I.spark}</button></div>
         <div class="grid">
           <button class="tile" id="b-opt"><span class="t">${I.list}</span>الاختيارات</button>
           <button class="tile" id="b-mute"><span class="t">${I.micOff}</span>كتم</button>
@@ -2808,7 +2812,91 @@
       $("#b-rep").onclick = () => { if (live) live.say("(المستخدم طلب تكرر السؤال. كرره باختصار.)"); else fallbackAsk(true); };
       $("#b-cap").onclick = (e) => { captionsOn = !captionsOn; e.currentTarget.classList.toggle("on", captionsOn); cap.classList.toggle("off", !captionsOn); };
       $("#end").onclick = hangup;
+      $("#b-cam").onclick = () => Show.mode === "cam" ? showStop() : showCamera();
+      $("#b-scr").onclick = () => Show.mode === "screen" ? showStop() : showScreen();
+      showUi();
     }
+
+    // «وريه» (he asked Dec 13: «افتح الكاميرا اخلي البرنامج يشوف حاجه او اعمل معاه share للـ mobile screen as input…
+    // سعات ببقي عايز اوريله حاجه و مش عارف اديهاله ازاي»): a picture about every second goes to the voice (the Live
+    // API's video input) from the phone's camera (a preview on the call screen, flip, ×) or from the whole screen
+    // (APK 38: Android asks him, `ScreenShare` sends the frames as «screen» events, a notification stops it)
+    const Show = { mode: "", h: 0, stream: null, facing: "environment", n: 0, asked: false };
+    function showFrame(b64) {
+      if (!live || state === "ended" || !b64) return;
+      if (live.sendImage(b64)) { Show.n++; lastVoice = Date.now(); }   // showing something is not silence: no hang-up for it
+    }
+    function showUi() {
+      const c = $("#b-cam"), s = $("#b-scr");
+      if (c) c.classList.toggle("on", Show.mode === "cam");
+      if (s) s.classList.toggle("on", Show.mode === "screen");
+      let pill = $("#showpill");
+      if (Show.mode === "screen") {
+        if (!pill) { pill = document.createElement("button"); pill.id = "showpill"; $("#call").appendChild(pill); pill.onclick = showStop; }
+        pill.innerHTML = `${I.screen}<span>بيشوف شاشتك · دوس توقّف</span>`;
+      } else if (pill) pill.remove();
+    }
+    function showStarted(mode) {
+      Show.mode = mode; Show.n = 0; mark(mode === "cam" ? "camera on" : "screen on");
+      clearTimeout(maxH); maxH = setTimeout(hangup, Math.max(config.maxCallSeconds, 900) * 1000);   // showing takes longer than a question
+      if (live) live.sayWhenFree(mode === "cam"
+        ? "(هو فتح كاميرا الموبايل عشان يوريك حاجة: هيوصلك صورة منها كل ثانية تقريباً. بص عليها وقول في جملة قصيرة إنت شايف إيه، واسمع هو عايز إيه فيها.)"
+        : "(هو شارك شاشة الموبايل معاك: هيوصلك صورة منها كل ثانية تقريباً وهو بيتنقل بين البرامج. قول في جملة قصيرة إنك شايف الشاشة، وساعده في اللي بيوريهولك.)", "show");
+      showUi();
+    }
+    function showStop() {
+      const m = Show.mode; if (!m) return;
+      Show.mode = ""; clearInterval(Show.h); mark((m === "cam" ? "camera off " : "screen off ") + Show.n);
+      if (Show.stream) { Show.stream.getTracks().forEach((t) => t.stop()); Show.stream = null; }
+      Show.asked = false;
+      if (m === "screen" && (!window.Native || window.Native.stopScreen)) native.stopScreen();
+      const b = $("#showbox"); if (b) b.remove();
+      showUi();
+    }
+    async function showCamera(facing) {
+      if (Show.mode === "screen") showStop();
+      if (Show.stream) Show.stream.getTracks().forEach((t) => t.stop());
+      Show.facing = facing || Show.facing;
+      try {
+        Show.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: Show.facing, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      } catch (e) {
+        Show.stream = null;
+        toast(window.Native && !window.Native.startScreen ? "الكاميرا محتاجة نسخة التطبيق الجديدة (38)" : /NotAllowed|Permission/i.test(e.name + e.message) ? "اسمح للتطبيق يستخدم الكاميرا وجرّب تاني" : "الكاميرا مافتحتش");
+        return;
+      }
+      if (state === "ended") { Show.stream.getTracks().forEach((t) => t.stop()); Show.stream = null; return; }
+      let box = $("#showbox");
+      if (!box) {
+        box = document.createElement("div"); box.id = "showbox";
+        box.innerHTML = `<video autoplay playsinline muted></video><button class="sx" aria-label="اقفل الكاميرا">×</button><button class="sf" aria-label="اقلب الكاميرا">${I.repeat}</button>`;
+        $("#call").appendChild(box);
+        box.querySelector(".sx").onclick = showStop;
+        box.querySelector(".sf").onclick = () => showCamera(Show.facing === "environment" ? "user" : "environment");
+      }
+      box.classList.toggle("selfie", Show.facing === "user");
+      const v = box.querySelector("video"); v.srcObject = Show.stream; v.play().catch(() => {});
+      const c = document.createElement("canvas");
+      clearInterval(Show.h);
+      Show.h = setInterval(() => {
+        if (!v.videoWidth) return;
+        const k = Math.min(1, 768 / Math.max(v.videoWidth, v.videoHeight));
+        c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+        showFrame(c.toDataURL("image/jpeg", 0.7).split(",")[1]);
+      }, 1000);
+      if (Show.mode !== "cam") showStarted("cam");
+    }
+    function showScreen() {
+      if (window.Native && !window.Native.startScreen) { toast("مشاركة الشاشة محتاجة نسخة التطبيق الجديدة (38)"); return; }
+      if (Show.mode === "cam") showStop();
+      toast("الموبايل هيسألك: اختار «الشاشة كلها» ودوس ابدأ"); Show.asked = true;
+      native.startScreen();   // Android asks him; the frames come back as «screen» events
+    }
+    onN("screen", (b64) => {
+      if (state === "ended" || !Show.asked) { native.stopScreen(); return; }   // a frame after he stopped (or after the call) never starts it again
+      if (Show.mode !== "screen") showStarted("screen"); showFrame(b64);
+    });
+    onN("screen-off", (why) => { if (Show.mode === "screen") { showStop(); if (why) toast(why); } });
 
     // ----- sheets -----
     function openSheet(html) { $("#sheetc").innerHTML = html; $("#sbg").classList.add("show"); $("#sheet").classList.add("show"); }
@@ -3001,7 +3089,7 @@
     }
     window.__callHang = hangup;
     function finish(remove, after) {
-      mark("finish");
+      mark("finish"); showStop();
       if (window.__callHang === hangup) window.__callHang = null;
       if (state === "ended") return;
       salvage();
