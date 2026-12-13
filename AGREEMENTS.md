@@ -137,7 +137,10 @@ Rules for whoever changes this project (a person or Claude):
 - Then «بعد ماتتاكد ان المشروع شغال بامتياز علي dynabook امسح كل اثاره من ال nas»: only once it is verified working
   well on the Dynabook, remove everything of it from the NAS (~/TarekAIBrain, the brainhub container and its folder,
   the ollama container and volume, its systemd units). Not before.
-- Status: waiting for his approval at the Mac (the Mac rejected the stop commands: approval not verified, Dec 13 14:30).
+- Status (Dec 13): stopped on the NAS (he ran the command himself in Terminal; checked: ollama Exited, restart=no,
+  in manual-off, no tarek-* timers). The move itself stopped: the Mac's auto mode refused the work from this cloud
+  session once he added an allow rule for it ("Auto-Mode Bypass"). The plan is a hand-off for a Claude Code session
+  on the Dynabook itself.
 
 ## Repair, not reports
 - Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the
