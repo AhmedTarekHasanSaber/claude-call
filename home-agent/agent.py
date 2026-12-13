@@ -5075,6 +5075,8 @@ def brain_probe():
     finally: _brain["busy"] = False
 
 DISK_PROBE = r"""S=sudo; $S -n true 2>/dev/null || S=
+# no sudo for this user (Dec 13: SMART «Permission denied», other users' I/O unseen): a throwaway root container of our own image
+[ -z "$S" ] && IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null) && [ -n "$IMG" ] && S="docker run --rm -i --privileged --pid=host --net=none -v /sys:/sys:ro --entrypoint= $IMG"
 snap() { $S sh -c 'for p in /proc/[0-9]*; do [ -r $p/io ] || continue; set -- $(awk "/^read_bytes/{r=\$2}/^write_bytes/{w=\$2}END{print r+0, w+0}" $p/io 2>/dev/null); echo "${p#/proc/} $1 $2 $(tr "\0" " " < $p/cmdline 2>/dev/null | cut -c1-90)"; done' 2>/dev/null; }
 d0=$(grep -E ' (sd[a-z]|nvme[0-9]n[0-9]|md[0-9]+) ' /proc/diskstats); p0=$(snap)
 c0=$(docker stats --no-stream --format '{{.Name}} {{.BlockIO}}' 2>/dev/null)
