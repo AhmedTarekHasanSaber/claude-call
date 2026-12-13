@@ -559,6 +559,18 @@ class OneEventOneSplitScreen(Base):
         finally:
             agent.CLIPS, agent._probe = real; agent._clipsl["key"] = None
 
+    def test_short_one_inside_the_whole(self):
+        """Dec 13 17:01: a 3 s split screen (a broken tile) beside the whole 60 s one: the whole one only."""
+        real = (agent.CLIPS, agent._probe); agent._clipsl["key"] = None
+        agent.CLIPS = os.path.join(self.d, "clips"); os.makedirs(agent.CLIPS); agent._probe = lambda fp: {"duration": "60"}
+        try:
+            for i, (f, st, en) in enumerate((("mix-long.mp4", 1000, 1060), ("mix-short.mp4", 1013, 1016))):
+                fp = os.path.join(agent.CLIPS, f); open(fp, "w").write("x"); os.utime(fp, (5000 + i, 5000 + i))
+                json.dump({"start": st, "end": en, "cameras": ["Cam2", "Cam3"]}, open(fp[:-4] + ".json", "w"))
+            self.assertEqual([c["name"] for c in agent._clips_list()], ["mix-long.mp4"])
+        finally:
+            agent.CLIPS, agent._probe = real; agent._clipsl["key"] = None
+
 
 class RecordingsOnVolume1(Base):
     """He moved the recordings to Volume 1 (Dec 13): the camera app named it /volume1/Surveillance1, so the scripts

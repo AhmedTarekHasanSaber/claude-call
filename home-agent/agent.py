@@ -4944,12 +4944,16 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
             return {"name": f, "t": st, "end": end, "mt": mt, "cams": cams, "mix": f.startswith("mix-")}
         items = sorted((meta(f) for f in fs), key=lambda x: -x["mt"])
         mixes = [x for x in items if x["mix"]]
+        # split screens of one event (their times overlap, same cameras): the longest only. Dec 13 13:56 the no-TV round
+        # and his tap made one each; 17:01 a 3 s one (a tile from memory broke) stood beside the whole 60 s one
+        def better(o, x): return (o["end"] - o["t"], o["mt"]) > (x["end"] - x["t"], x["mt"])
+        drop = {x["name"] for x in mixes for o in mixes if o is not x and sorted(o["cams"]) == sorted(x["cams"])
+                and o["t"] < x["end"] and x["t"] < o["end"] and better(o, x)}
         out, kept = [], []
         for x in items:
             # part of a split screen: its event lies within the split screen's own span (not just «15 min before it», which hid other events)
             if not x["mix"] and _in_mix(x, mixes): continue
-            # two split screens of one event (Dec 13 13:56: the no-TV round and his tap made one each): the newest only
-            if x["mix"] and any(o["mix"] and abs(o["t"] - x["t"]) <= 3 and sorted(o["cams"]) == sorted(x["cams"]) for o in kept): continue
+            if x["name"] in drop: continue
             kept.append(x)
             out.append({"name": x["name"], "t": int(x["t"]), "dur": max(0, int(x["end"] - x["t"])), "cams": x["cams"], "mix": x["mix"], "night": _night_of(nm.get(x["name"]))})
             if len(out) >= n: break
