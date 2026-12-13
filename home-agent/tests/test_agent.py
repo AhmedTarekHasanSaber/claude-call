@@ -489,6 +489,21 @@ class CamerasInMemory(unittest.TestCase):
         self.assertIsNotNone(r, self.logs)
         self.assertEqual(r[1:], (self.t + 1, self.t + 8))
 
+    def test_event_clip_from_memory(self):
+        # recording on motion only starts with the motion: the clip's time before the event comes from memory
+        import subprocess
+        fp = os.path.join(self.clips, "c1.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=15:duration=4", "-c:v", "libx264", fp], check=True)
+        json.dump({"camera": "Cam2", "start": self.t + 14, "event": self.t + 15, "event_end": self.t + 16}, open(fp[:-4] + ".json", "w"))
+        real = (agent.CLIP_PRE, agent.CLIP_POST); agent.CLIP_PRE, agent.CLIP_POST = 5, 5
+        try: self.assertTrue(agent.memory_clip("c1.mp4"), self.logs)
+        finally: agent.CLIP_PRE, agent.CLIP_POST = real
+        m = json.load(open(fp[:-4] + ".json"))
+        self.assertEqual((m["start"], m["end"], m["from"]), (self.t + 10, self.t + 21, "memory"))
+        self.assertAlmostEqual(float(agent._probe(fp).get("duration") or 0), 11, delta=0.6)
+        self.assertFalse(os.path.exists(os.path.join(self.clips, "mem-c1.mp4")))
+        self.assertFalse(agent.memory_clip("c1.mp4"))   # already whole: left alone
+
     def test_a_hole_is_not_joined_over(self):
         os.rename(os.path.join(self.d, "Cam2", f"{self.t + 10}.ts"), os.path.join(self.d, "Cam2", "x"))
         os.rename(os.path.join(self.d, "Cam2", f"{self.t + 20}.ts"), os.path.join(self.d, "Cam2", "y"))

@@ -55,6 +55,11 @@ Rules for whoever changes this project (a person or Claude):
   never the disks), the last 10 min (`RING_MINUTES`, at most `RING_MAX_MB` 600); a run's first piece is dropped (named
   seconds late). `full_span` takes a tile from memory first (`ring_span`: the unbroken pieces covering the time, cut
   exactly, «tile CamN from memory» in the log), else the NAS's recording as before. Tests: `CamerasInMemory`.
+- Recording on motion only (he agreed Dec 13, «ايوه غيّره لعند الحركة وخلّي الكليب ياخد من الذاكرة»: the HDDs ticked all day
+  from the all-day recording on `/volume2/Surveillance`): `motion_setup` (once, `/data/rec_motion.done`, only while the
+  memory holds every camera) has the NAS's Claude switch Surveillance to motion/events only and the face script write
+  `event` / `event_end` in each clip's json; `memory_clip` remakes each new event clip from memory, 30 s before the event
+  to 30 s after, full size and TV-ready («clip CamN from memory»). Test: `test_event_clip_from_memory`.
 
 ## Internet lines and plans
 - Two lines: 140 GB (wan0) and 225 GB (wan1); the router fails over when one runs out. Each line shows a bar of what

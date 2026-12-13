@@ -1431,7 +1431,7 @@ def ring_loop():
         except Exception as e: cam_log(f"camera memory: {e}")
         time.sleep(20)
 
-def ring_span(cam, t0, t1):
+def ring_span(cam, t0, t1, out=None):
     """That camera's t0..t1 from memory as a clip, (name, start, end); None when memory doesn't hold all of it
     (then the recording is asked). The pieces are joined and cut where asked (exact: the mosaic places each tile by
     its start), small (640 px) since it becomes one tile."""
@@ -1451,22 +1451,70 @@ def ring_span(cam, t0, t1):
         if time.time() > t1 + 40 or t1 > time.time() + 20: return None   # the end isn't held (a hole at the end) / far ahead
         time.sleep(8)
     else: return None
-    out = f"rng-{re.sub(r'[^A-Za-z0-9]', '', cam) or 'cam'}-{int(t0)}-{int(t1)}m.mp4"
+    full = bool(out)   # a named out = the event clip itself: full size, made the way the TV plays (see _h264)
+    out = out or f"rng-{re.sub(r'[^A-Za-z0-9]', '', cam) or 'cam'}-{int(t0)}-{int(t1)}m.mp4"
     lst = os.path.join(CLIPS, out + ".txt")
     try:
         with open(lst, "w") as fh: fh.write("".join(f"file '{f}'\n" for _, f in run))
         start = max(t0, run[0][0]); end = min(t1, last_end)
         r = subprocess.run(["nice", "-n", "5", "ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ss", f"{start - run[0][0]:.2f}",
-                            "-t", f"{end - start:.2f}", "-vf", "scale=640:-2", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
+                            "-t", f"{end - start:.2f}"] + (["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "baseline", "-level", "3.1", "-bf", "0",
+                            "-g", "30", "-pix_fmt", "yuv420p", "-video_track_timescale", "90000", "-movflags", "+faststart"] if full else
+                            ["-vf", "scale=640:-2", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26"]) + [
                             "-c:a", "aac", "-b:a", "64k", os.path.join(CLIPS, out)], capture_output=True, text=True, timeout=180)
         if r.returncode or not os.path.exists(os.path.join(CLIPS, out)): cam_log(f"camera memory: {cam} cut failed: {r.stderr[-150:]}"); return None
-        cam_log(f"tile {cam} from memory ({time.strftime('%H:%M:%S', time.localtime(start))}, {int(end - start)} s)")
+        cam_log(f"{'clip' if full else 'tile'} {cam} from memory ({time.strftime('%H:%M:%S', time.localtime(start))}, {int(end - start)} s)")
         return out, start, end
     except Exception as e:
         cam_log(f"camera memory: {cam}: {e}"); return None
     finally:
         try: os.remove(lst)
         except OSError: pass
+
+MOTION_DONE = "/data/rec_motion.done"   # Surveillance records on motion only (he agreed Dec 13: the HDDs ticked all day)
+
+def memory_clip(name):
+    """The event clip itself from the camera's memory: CLIP_PRE before the event to CLIP_POST after it, whatever the
+    NAS recorded (on motion only its recording starts with the motion). Replaces the clip in place; False = left as it was."""
+    fp = os.path.join(CLIPS, name); jp = os.path.splitext(fp)[0] + ".json"
+    try: m = json.load(open(jp))
+    except (OSError, ValueError): return False
+    cam = str(m.get("camera") or ""); start = float(m.get("start") or 0)
+    ev = m.get("event")
+    if ev is None and os.path.exists(MOTION_DONE) and start: ev = start + 3   # the recording starts about with the motion
+    if not (cam and ev): return False
+    ev = float(ev); ev_end = float(m.get("event_end") or m.get("end") or ev)
+    t0, t1 = ev - CLIP_PRE, min(max(ev_end, ev) + CLIP_POST, time.time() - 1)
+    have = float(_probe(fp).get("duration") or 0)
+    if start and start <= t0 + 3 and start + have >= t1 - 3: return False   # it already holds the whole span
+    tmp = "mem-" + name
+    r = ring_span(cam, t0, t1, out=tmp)
+    if not r: return False
+    try:
+        os.replace(os.path.join(CLIPS, tmp), fp)
+        m.update({"start": r[1], "end": r[2], "event": ev, "from": "memory"})
+        with open(jp, "w") as f: json.dump(m, f)
+        return True
+    except OSError as e:
+        cam_log(f"camera memory: {name}: {e}"); return False
+
+def motion_setup():
+    """Once: Surveillance records on motion only (the split screens and the clips come from memory now), and the face
+    script writes the event's own time so the clip's 30 s before it come from memory."""
+    result, sid = run_claude(
+        "مهمة وافق عليها صاحب البيت: الهاردين بتوع الـ NAS بيتكتكوا طول اليوم لأن Surveillance Camera بيسجّل الكاميرات كلها All-day على /volume2/Surveillance. "
+        "دلوقتي آخر 10 دقايق من كل كاميرا محفوظين في الذاكرة (/ring، الحاوية دي)، والشاشة المقسومة والكليب بيتقصوا من هناك، فمش محتاجين التسجيل الطول اليوم. "
+        f"اقرا {CAM_NOTES} و{FACE_SCRIPT}. "
+        "1) غيّر التسجيل لكل الكاميرات في Surveillance Camera من All-day لتسجيل عند الحركة/الأحداث بس (Motion / Events only)، بنفس الطريقة اللي اتغيّر بيها لـ All-day قبل كده، "
+        "مع أطول تسجيل قبل الحدث وبعده يسمح بيه البرنامج، وسيب كشف الوش والشخص (face/person detection) شغال زي ما هو. ماتلمسش كاميرا hasky ولا الاعدادات التانية. "
+        f"2) عدّل {FACE_SCRIPT} بحيث ملف الـ json اللي جنب كل كليب يبقى فيه كمان event = وقت بداية الحدث نفسه (epoch بالثواني) وevent_end = وقت آخره، "
+        "وكمّل زي ما هو (ينسخ الكليب ويطبع اسمه بعد ما الـ 30 ثانية اللي بعد الحدث تعدّي). "
+        "3) اتأكد: إن مفيش ملفات تسجيل جديدة بتتكتب من غير حركة (استنى كام دقيقة وبص على /volume2/Surveillance)، وإن الأحداث لسه بتطلع من السكربت. "
+        f"ضيف اللي عملته في {CAM_NOTES}. في الآخر قول في جملتين: التسجيل بقى عند الحركة بس ولا لأ، والأحداث لسه بتطلع ولا لأ.",
+        mode="command")
+    open(MOTION_DONE, "w").write(time.strftime("%F %T"))
+    cam_log("motion-only recording: " + result[:300])
+    report(result, sid, "الكاميرات")
 
 def full_span(name, cam, t0, t1, limit=240):
     """The camera's own recording for t0..t1 (so its tile is never black), as (name, start, end), or None.
@@ -4029,11 +4077,16 @@ def watch_faces():
                 range_setup()
             elif os.path.exists(FACE_SCRIPT) and not os.path.exists(HOLISTIC_TEST):
                 holistic_test()
+            elif os.path.exists(FACE_SCRIPT) and not os.path.exists(MOTION_DONE) and _ring_ok() and all(len(_ring_segs(c)) > 20 for c in RING["p"]) and RING["p"]:
+                motion_setup()
             elif not os.path.exists(HOSTS_FILE + ".done"):
                 hosts_setup()
             if os.path.exists(FACE_SCRIPT):   # the clips are always kept for «الكليبات» in the app; the TV only when he wants them there
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
                 names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
+                for n in names:   # the 30 s before the event from memory (the recording may start with the motion)
+                    try: memory_clip(n)
+                    except Exception as e: cam_log(f"camera memory: {n}: {e}")
                 if names and not os.path.exists(FACE_ON_FILE):   # not on the TV, but the event is still made one split screen (he agreed: every camera, one clock)
                     cam_log(f"{len(names)} new clips kept (not on the TV: he turned that off)")
                     with clip_lock: mix_q.extend(n for n in names if n not in mix_q)
@@ -4049,7 +4102,7 @@ def watch_faces():
                 for f in os.listdir(CLIPS):
                     fp = os.path.join(CLIPS, f)
                     age = time.time() - os.path.getmtime(fp)
-                    if (age > 7 * 86400 or f.startswith("rng-") and age > 3600) and os.path.isfile(fp) and f != "play.html": os.remove(fp)   # rng- = one tile's cut, used once
+                    if (age > 7 * 86400 or f.startswith(("rng-", "mem-")) and age > 3600) and os.path.isfile(fp) and f != "play.html": os.remove(fp)   # rng- = one tile's cut, used once
         except Exception as e:
             print("faces:", e, flush=True)
         time.sleep(10)
