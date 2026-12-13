@@ -2119,8 +2119,9 @@ def _live_fail(why, detail):
             f"(لينك RTSP اتغير / الكاميرا قافلة الـ local stream / Surveillance Station ماسك الاتصال / VLC مش بيفتح HLS)، وبعدين `off`.")
     return why
 
-def _mask(t):   # RTSP links carry the camera password: never in a log or a problem
-    return re.sub(r"rtsp://[^\s@/]*@", "rtsp://***@", t or "")
+def _mask(t):   # RTSP links carry the camera password: never in a log or a problem; nor a --password= on a command line
+    t = re.sub(r"rtsp://[^\s@/]*@", "rtsp://***@", t or "")
+    return re.sub(r"(?i)((?:pass(?:word)?|secret|token|key)[\w-]*[=:]\s*)\S+", r"\1***", t)
 
 def live_start(on_tv=True):
     """Every camera that answers, in one grid with the clock, as HLS on the clip server; the TV opens it in VLC."""
@@ -5007,12 +5008,14 @@ BRAIN_NAS = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/
 echo "== NAS ~/TarekAIBrain (name, files, bytes)"
 if cd ~/TarekAIBrain 2>/dev/null; then for d in * .[!.]*; do [ -e "$d" ] || continue; printf '%s\t%s\t%s\n' "$d" "$(find "$d" -type f 2>/dev/null | wc -l)" "$(du -sb "$d" 2>/dev/null | cut -f1)"; done
   for d in store/*; do [ -e "$d" ] || continue; printf '%s\t%s\t%s\n' "$d" "$(find "$d" -type f 2>/dev/null | wc -l)" "$(du -sb "$d" 2>/dev/null | cut -f1)"; done
-else echo "no ~/TarekAIBrain"; fi
+else echo "no ~/TarekAIBrain (user $(whoami), home $HOME)"; fi
+echo "== NAS where TarekAIBrain could be"; ls -d /home/*/TarekAIBrain /volume1/homes/*/TarekAIBrain /volume1/*/TarekAIBrain /volume1/docker/brainhub /volume1/@docker/volumes/ollama-data 2>&1 | head; echo "containers: $(docker ps -aq 2>/dev/null | wc -l) (all), images: $(docker images --format '{{.Repository}}' 2>/dev/null | grep -icE 'ollama|brain') brain/ollama"
+echo "-- swap"; cat /proc/swaps
 echo "== NAS units"; systemctl --user list-units 'tarek-*' --all --no-legend --plain 2>&1 | head -30; systemctl --user list-timers --all --no-legend 2>&1 | grep -i tarek
 echo "== NAS containers"; docker ps -a --format '{{.Names}}\t{{.Status}}' 2>&1 | grep -iE 'ollama|brain'
 echo "== NAS load"; uptime; free -m | head -3
 echo "== NAS busiest"; ps -eo pcpu,pmem,args --sort=-pcpu | head -12 | cut -c1-170
-echo "== NAS brain processes"; ps -eo pid,pcpu,etime,args | grep -iE 'tarek|brain|ollama|qwen' | grep -v grep | cut -c1-170"""
+echo "== NAS brain processes"; ps -eo pid,pcpu,etime,args | grep -iE 'TarekAIBrain|brain|ollama|qwen|nas_status|llm_queue' | grep -vE 'grep|kopia' | cut -c1-170"""
 BRAIN_DYNA = r"""$ErrorActionPreference = 'SilentlyContinue'
 $r = 'D:\TarekAIBrain'
 "== Dynabook $r (name, files, bytes)"
@@ -5059,11 +5062,12 @@ def brain_probe():
     try:
         nas = _sh(["ssh", "nas", BRAIN_NAS], 900)
         try:
-            p = subprocess.run(["ssh", "dynabook", "powershell -NoProfile -Command -"], input=BRAIN_DYNA,
+            enc = base64.b64encode(BRAIN_DYNA.encode("utf-16-le")).decode()   # stdin (-Command -) stopped at the first multi-line block
+            p = subprocess.run(["ssh", "dynabook", "powershell -NoProfile -NonInteractive -EncodedCommand " + enc],
                                capture_output=True, text=True, timeout=900)
             dyna = (p.stdout + p.stderr).strip()[-6000:]
         except Exception as e: dyna = f"FAIL {e}"[:300]
-        _brain.update(out=_brain_compare(nas, dyna) + "\n\n" + nas[-5000:] + "\n\n" + dyna, t=time.time())
+        _brain.update(out=_mask(_brain_compare(nas, dyna) + "\n\n" + nas[-5000:] + "\n\n" + dyna), t=time.time())
     finally: _brain["busy"] = False
 
 DISK_PROBE = r"""S=sudo; $S -n true 2>/dev/null || S=
@@ -5126,7 +5130,7 @@ def house_mcp(action, mac="", minutes=0):
         return (("(still looking; ask again in a few minutes)\n" if _brain["busy"] else "") +
                 (f"(from {age} s ago)\n" + _brain["out"] if _brain["out"] else ""))[:9500] or "looking: ask again in a few minutes"
     if action == "disk":   # he hears the NAS's disk ticking all day (Dec 13): who reads / writes, measured for 30 s, read-only
-        try: p = subprocess.run(["ssh", "nas", DISK_PROBE], capture_output=True, text=True, timeout=58); return (p.stdout + p.stderr)[:7000]
+        try: p = subprocess.run(["ssh", "nas", DISK_PROBE], capture_output=True, text=True, timeout=58); return _mask(p.stdout + p.stderr)[:7000]
         except Exception as e: return f"FAIL {e}"[:300]
     if action == "live_tv":   # the live view on the TV for 45 s, then the TV back as it was: what showed and why
         r = live_start()

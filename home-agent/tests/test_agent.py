@@ -714,6 +714,9 @@ class UpdateAfterBusy(unittest.TestCase):
 
 class BrainMoveCompare(unittest.TestCase):
     """TarekAIBrain's move (Dec 13): each folder's files / bytes on the NAS against the Dynabook."""
+    def test_no_password_in_a_probe(self):   # Dec 13 a process line carried a server password into the brain check
+        out = agent._mask("1 /bin/kopia server start --server-password=Zx9 --address=0.0.0.0:1 rtsp://a:b@h/x")
+        self.assertNotIn("Zx9", out); self.assertNotIn("a:b@", out); self.assertIn("--address=0.0.0.0:1", out)
     def test_compare(self):
         nas = "== NAS ~/TarekAIBrain (name, files, bytes)\napp\t10\t5000\nstore/pst2\t3\t39000000000\nvault-live\t5\t143000000\n== NAS units\nx\t1\t2\n"
         dy = "== Dynabook D:/TarekAIBrain (name, files, bytes)\napp\t10\t5000\nstore/pst2\t2\t20000000000\nnew\t1\t9\n== Dynabook tasks\n"
