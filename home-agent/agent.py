@@ -5016,9 +5016,9 @@ echo "== NAS containers"; docker ps -a --format '{{.Names}}\t{{.Status}}' 2>&1 |
 echo "== NAS load"; uptime; free -m | head -3
 echo "== NAS busiest"; ps -eo pcpu,pmem,args --sort=-pcpu | head -12 | cut -c1-170
 echo "== NAS brain processes"; ps -eo pid,pcpu,etime,args | grep -iE 'TarekAIBrain|brain|ollama|qwen|nas_status|llm_queue' | grep -vE 'grep|kopia' | cut -c1-170"""
-BRAIN_DYNA = r"""$ErrorActionPreference = 'SilentlyContinue'
+BRAIN_DYNA = r"""$ErrorActionPreference = 'SilentlyContinue'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $r = 'D:\TarekAIBrain'
-"== Dynabook $r (name, files, bytes)"
+"== Dynabook $r (name, files, bytes) PowerShell $($PSVersionTable.PSVersion) exists=$(Test-Path $r)"
 if (Test-Path $r) {
   foreach ($x in @(Get-ChildItem $r -Force) + @(Get-ChildItem (Join-Path $r 'store') -Force)) {
     $n = $x.FullName.Substring($r.Length + 1).Replace('\', '/')
@@ -5037,7 +5037,8 @@ Get-NetTCPConnection -State Listen | Where-Object { $_.LocalPort -in 8765, 8766,
 Get-PSDrive C, D | ForEach-Object { "{0}: used {1:N1} GB, free {2:N1} GB" -f $_.Name, ($_.Used / 1GB), ($_.Free / 1GB) }
 "== Dynabook brain logs (newest)"
 Get-ChildItem $r -Recurse -Include *.log -File | Sort-Object LastWriteTime -Descending | Select-Object -First 4 | ForEach-Object {
-  "--- $($_.FullName) $($_.LastWriteTime)"; Get-Content $_.FullName -Tail 6 }"""
+  "--- $($_.FullName) $($_.LastWriteTime)"; Get-Content $_.FullName -Tail 6 }
+'== Dynabook end'"""
 _brain = {"t": 0.0, "busy": False, "out": ""}
 
 def _brain_compare(nas, dyna):
@@ -5060,12 +5061,15 @@ def _brain_compare(nas, dyna):
 
 def brain_probe():
     try:
-        nas = _sh(["ssh", "nas", BRAIN_NAS], 900)
+        def run(argv, inp=None):   # not _sh: that keeps 2500 chars and breaks on a name cut mid-letter (Arabic)
+            try:
+                p = subprocess.run(argv, input=inp, capture_output=True, text=True, errors="replace", timeout=900)
+                return (p.stdout + p.stderr).strip()
+            except Exception as e: return f"FAIL {e}"[:300]
+        nas = run(["ssh", "nas", BRAIN_NAS])
         try:
             enc = base64.b64encode(BRAIN_DYNA.encode("utf-16-le")).decode()   # stdin (-Command -) stopped at the first multi-line block
-            p = subprocess.run(["ssh", "dynabook", "powershell -NoProfile -NonInteractive -EncodedCommand " + enc],
-                               capture_output=True, text=True, timeout=900)
-            dyna = (p.stdout + p.stderr).strip()[-6000:]
+            dyna = run(["ssh", "dynabook", "powershell -NoProfile -NonInteractive -EncodedCommand " + enc])[-6000:]
         except Exception as e: dyna = f"FAIL {e}"[:300]
         _brain.update(out=_mask(_brain_compare(nas, dyna) + "\n\n" + nas[-5000:] + "\n\n" + dyna), t=time.time())
     finally: _brain["busy"] = False
