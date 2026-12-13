@@ -66,6 +66,10 @@ Rules for whoever changes this project (a person or Claude):
   fade, one move per page (a redraw never restarts it: that was the shaking). Colours stay ours; white + big red
   was «مش لايق». Icons: Phosphor fill only.
 - Colours mean something (green fine, amber above usual, red needs him), always with words.
+- **A device tile only shows its state; a tap opens its options** (he said Dec 13 «مش عايز مجرد ماضغط علي زرار التلفزيون
+  يشتغل و يطفي، عايز لما ادخل اختار الاوبشنز من جوا»): the TV tile opens its menu on or off (on / cameras on it / last
+  event / clips on it). **The cameras live go on the TV, never a link on the phone** («الفرجه عالتلفزيون عشان اوفر
+  استهلاك النت»): «بث الكاميرات» and the home shortcut send `live_on`; on = a menu to close it. Test: `tvtile_ui.js`.
 - «المشاكل»: every problem (open and solved) shows its date and time beside it (`.ptime`: day, date, hour · how long
   ago); an open one's mark is a bare red × (`.ic.xonly`, no disc, no glow) (he asked Dec 13). Test: `solved_ui.js`.
 

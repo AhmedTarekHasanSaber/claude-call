@@ -845,19 +845,16 @@
   }
   // one-tap shortcuts on the home screen for what he does most (each goes straight to the NAS, the answer as a toast)
   const QUICK = [
-    ["cams", "الكاميرات دلوقتي", P.cam], ["clip", "آخر حدث على التلفزيون", P.film], ["desk", "المكتب", P.desk],
+    ["cams", "الكاميرات على التلفزيون", P.cam], ["clip", "آخر حدث على التلفزيون", P.film], ["desk", "المكتب", P.desk],
     ["tv", "التلفزيون", P.tv], ["yas", "سكّت ياسمينا", P.mute],
   ];
   const quickRow = () => `<div class="quick" id="quick">${QUICK.map(([k, l, e]) => `<button data-q="${k}"><span>${e}</span>${l}</button>`).join("")}</div>`;
   function quickAct(k) {
     const act = (cmd, wait) => { if (wait) toast(wait); return nasDevices(cmd).then((b) => { toast(b.result || "✓"); return b; }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
     const st = (() => { try { return JSON.parse(localStorage.getItem("devState") || "null") || {}; } catch (e) { return {}; } })();
-    if (k === "cams") {
-      toast("بجهّز البث… ثواني");
-      nasDevices({ op: "act", what: "live_phone" }).then((b) => {
-        const url = (b.state && b.state.clips_url) || st.clips_url;
-        if (/جاهز|شغال/.test(b.result || "") && url) N.openUrl(url + "/play.html?src=" + encodeURIComponent("live.m3u8")); else toast(b.result || "البث ماشتغلش");
-      }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
+    if (k === "cams") {   // on the TV (he said Dec 13: no link on the phone, watching on the TV saves the phone's internet)
+      if (st.live) actionMenu("بث الكاميرات", "شغال على التلفزيون", true, [["اقفل البث", () => act({ op: "act", what: "live_off" }, "بقفل البث…")]]);
+      else act({ op: "act", what: "live_on" }, "بفتح الكاميرات على التلفزيون… ثواني");
     } else if (k === "clip") act({ op: "act", what: "clip_tv" }, "ببعت آخر حدث للتلفزيون…");
     else if (k === "yas") act({ op: "act", what: "yas_stop" });
     else if (k === "desk") actionMenu("المكتب", "", true, [["الشغل (قعدة)", () => act({ op: "act", what: "desk", args: ["go", "WORKING"] }, "المكتب بيتحرك…")],
@@ -1765,8 +1762,8 @@
         <h3>الأجهزة${stale ? ` <small class="dstale">بيتحدّث…</small>` : ""}</h3>${old ? `<div class="dold">${esc(oldNote())}</div>` : ""}
         ${!d ? `<div class="empty">${err ? esc(err) : "بجيب الإعدادات من الـ NAS…"}</div>` : `
         <div class="dtiles">
-          ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال · دوس للاختيارات" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
-          ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "شغال · دوس تشوفه" : "دوس تشوفه دلوقتي")}
+          ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
+          ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "شغال على التلفزيون" : "على التلفزيون")}
           ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
           ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) + " · اختار حدث" : "لسه مفيش")}
           ${tile("power", "الكهربا", true, DEV_ICONS.bolt, "#ffd84d", "#c98a00", powerSub())}
@@ -1813,19 +1810,27 @@
           ]);
           return;
         }
-        // the cameras on the phone (home Wi-Fi: the NAS serves them on the LAN), in the phone's browser
-        const openCam = (src) => { if (!d.clips_url) { toast("مش عارف عنوان الـ NAS لسه"); return; } N.openUrl(d.clips_url + "/play.html?src=" + encodeURIComponent(src)); };
         if (t === "cams") { clipsView(); return; }   // the events with their times: a tap plays that one on the TV
+        // the live view plays on the TV, never a link on the phone (he said Dec 13: «مش عايز ضغط بث مباشر يفتحلي لينكات،
+        // الفرجه عالتلفزيون عشان اوفر استهلاك النت»); on = a menu to close it
         if (t === "live") {
-          pend = "live"; draw(); toast("بجهّز البث… ثواني");
-          nasDevices({ op: "act", what: "live_phone" }).then((b) => {
-            if (b.state) { d = b.state; keep(d); } pend = ""; redraw();
-            if (/جاهز|شغال/.test(b.result || "")) openCam("live.m3u8"); else toast(b.result || "البث ماشتغلش");
-          }).catch((e) => { pend = ""; redraw(); toast("مقدرتش أوصل للـ NAS: " + e.message); });
+          if (d.live) { actionMenu("بث الكاميرات", "شغال على التلفزيون", true, [["اقفل البث", () => { d.live = false; pend = "live"; run({ op: "act", what: "live_off" }, null, "بقفل البث…"); }]]); return; }
+          d.live = true; pend = "live"; run({ op: "act", what: "live_on" }, null, "بفتح الكاميرات على التلفزيون… ثواني");
           return;
         }
-        if (stale) { toast("لحظة، بجيب حالته دلوقتي"); return; }   // don't flip what may have changed since last time
-        if (t === "tv" && tvOn()) {   // on: what he most likely wants is in a small menu; off: a tap turns it on
+        if (stale && t === "tv") { toast("لحظة، بجيب حالته دلوقتي"); return; }   // its menu follows what it is now
+        // a tap opens the TV's options, on or off; the tile only shows its state (he said Dec 13: «مش عايز مجرد ماضغط
+        // علي زرار التلفزيون يشتغل و يطفي، عايز لما ادخل اختار الاوبشنز من جوا»)
+        if (t === "tv" && !tvOn()) {
+          actionMenu("التلفزيون", /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة", true, [
+            ["شغّله", () => { d.tv = "on"; pend = "tv"; run({ op: "act", what: "tv_on" }, null, "بفتح التلفزيون… ممكن ياخد دقيقة"); }],
+            ["اعرض الكاميرات عليه", () => { d.live = true; pend = "live"; run({ op: "act", what: "live_on" }, null, "بفتح الكاميرات على التلفزيون… ثواني"); }],
+            ["آخر حدث عليه", () => run({ op: "act", what: "clip_tv" }, null, "ببعت آخر حدث للتلفزيون…")],
+            [d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)", () => { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); }],
+          ]);
+          return;
+        }
+        if (t === "tv") {
           actionMenu("التلفزيون", "شغال", true, [
             ["وقّف / كمّل اللي شغال", () => run({ op: "act", what: "tv_pause" }, "✓")],
             ["🔉 وطّي الصوت", () => nasDevices({ op: "act", what: "tv_vol_down" }).then((b) => b.result), false, true],   // the menu stays open: tap again
@@ -1836,11 +1841,6 @@
           ]);
           return;
         }
-        const on = t === "tv" ? tvOn() : !!d.live;
-        const what = t === "tv" ? (on ? "tv_off" : "tv_on") : (on ? "live_off" : "live_on");
-        if (t === "tv") d.tv = on ? "asleep" : "on"; else d.live = !on;   // shows the new state at once; the NAS's answer corrects it
-        pend = t;
-        run({ op: "act", what }, null, { tv_on: "بفتح التلفزيون… ممكن ياخد دقيقة", tv_off: "بقفل التلفزيون…", live_on: "بفتح البث على التلفزيون… ممكن ياخد دقيقة", live_off: "بقفل البث…" }[what]);
       });
       sheet.querySelectorAll("[data-act]").forEach((b) => b.onclick = () =>
         run({ op: "act", what: b.dataset.act }, null, b.dataset.act === "tv_on" ? "بفتح التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "live_on" ? "بفتح البث على التلفزيون… ممكن ياخد دقيقة" : b.dataset.act === "nas_update" ? "بحدّث الـ NAS…" : "لحظة…"));
