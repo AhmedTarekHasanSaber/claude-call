@@ -55,6 +55,13 @@ Rules for whoever changes this project (a person or Claude):
   never the disks), the last 10 min (`RING_MINUTES`, at most `RING_MAX_MB` 600); a run's first piece is dropped (named
   seconds late). `full_span` takes a tile from memory first (`ring_span`: the unbroken pieces covering the time, cut
   exactly, «tile CamN from memory» in the log), else the NAS's recording as before. Tests: `CamerasInMemory`.
+- Tdarr and Plex work once a day, 19:00-22:00 (he asked Dec 13, «مره واحده بس فاليوم الساعه ٧ بالليل للساعه ١٠»: the
+  HDDs never rested): Tdarr's library processes only 19-22 (its own schedule) and its folder watching (a poll of the whole
+  TV folder every 30 s) is off; `tdarr_scan_once` asks it for new files once at 19:00 (`/data/tdarr_scan.json`). Plex:
+  its scheduled tasks 19-22 (ButlerStartHour/EndHour), no full library scan every 15 min (ScheduledLibraryUpdatesEnabled=0),
+  thumbnails / chapter pictures / loudness as scheduled tasks; it still notices a new file by itself (FSEvents). Plex
+  itself stays up for watching. Backups: Tdarr configs `library-before-*.json`, Plex config `Preferences-before-*.xml`.
+  Test: `TdarrOnceADay`.
 - Recording on motion only (he agreed Dec 13, «ايوه غيّره لعند الحركة وخلّي الكليب ياخد من الذاكرة»: the HDDs ticked all day
   from the all-day recording on `/volume2/Surveillance`): `motion_setup` (once, `/data/rec_motion.done`, only while the
   memory holds every camera) has the NAS's Claude switch Surveillance to motion/events only and the face script write

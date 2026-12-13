@@ -510,6 +510,24 @@ class CamerasInMemory(unittest.TestCase):
         self.assertIsNone(agent.ring_span("Cam2", self.t + 5, self.t + 35))
 
 
+class TdarrOnceADay(Base):
+    """He asked Dec 13: Tdarr / Plex work once a day 19-22; Tdarr's 30 s folder polling is off, so the agent asks it
+    for new files once at 19:00."""
+    def test_once_at_seven(self):
+        agent.TDARR_FILE = os.path.join(self.d, "tdarr")
+        calls = []; real = agent._tdarr
+        agent._tdarr = lambda path, data: (calls.append((path, data)), '[{"_id": "L1", "folder": "/media"}]' if path == "cruddb" else "OK")[1]
+        try:
+            day = time.mktime((2026, 12, 13, 0, 0, 0, 0, 0, -1))
+            self.assertFalse(agent.tdarr_scan_once(day + 18 * 3600 + 59 * 60))   # 18:59
+            self.assertTrue(agent.tdarr_scan_once(day + 19 * 3600 + 60))        # 19:01
+            self.assertEqual(calls[-1], ("scan-files", {"scanConfig": {"dbID": "L1", "arrayOrPath": "/media", "mode": "scanFindNew"}}))
+            self.assertFalse(agent.tdarr_scan_once(day + 20 * 3600))            # once a day
+            self.assertFalse(agent.tdarr_scan_once(day + 86400 + 23 * 3600))    # after 22:00 it waits for the next 19:00
+            self.assertTrue(agent.tdarr_scan_once(day + 2 * 86400 + 19 * 3600 + 120))
+        finally: agent._tdarr = real
+
+
 class NightIsHisSleep(Base):
     """«وانت نايم» counts his airplane-mode sleep hours (he asked Dec 13), else 23:00 -> 08:00."""
     def test_window(self):

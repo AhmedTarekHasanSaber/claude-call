@@ -1377,6 +1377,37 @@ def _ring_segs(cam):
     try: return sorted((int(f[:-3]), os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".ts") and f[:-3].isdigit())
     except OSError: return []
 
+TDARR = "http://127.0.0.1:8266/api/v2/"
+TDARR_AT = (19, 0)   # he asked Dec 13: Tdarr and Plex work once a day, 19:00-22:00 (their own schedules), so the HDDs rest
+TDARR_FILE = "/data/tdarr_scan.json"
+
+def _tdarr(path, data):
+    r = urllib.request.Request(TDARR + path, json.dumps({"data": data}).encode(), {"Content-Type": "application/json"})
+    return urllib.request.urlopen(r, timeout=20).read().decode()
+
+def tdarr_scan_once(now=None):
+    """Tdarr's folder watching polled the whole TV library every 30 s (the HDDs ticked all day): it is off, and its
+    libraries are asked to find new files once a day at TDARR_AT (they process 19-22 by their own schedule). True = asked."""
+    lt = time.localtime(now or time.time()); day = time.strftime("%F", lt)
+    if (lt.tm_hour, lt.tm_min) < TDARR_AT or lt.tm_hour >= 22: return False
+    try: done = json.load(open(TDARR_FILE)).get("day")
+    except (OSError, ValueError, AttributeError): done = None
+    if done == day: return False
+    try:
+        libs = json.loads(_tdarr("cruddb", {"collection": "LibrarySettingsJSONDB", "mode": "getAll"}))
+        for l in libs:
+            _tdarr("scan-files", {"scanConfig": {"dbID": l["_id"], "arrayOrPath": l.get("folder") or "", "mode": "scanFindNew"}})
+        json.dump({"day": day, "libs": len(libs)}, open(TDARR_FILE, "w"))
+        cam_log(f"Tdarr: looked for new files in {len(libs)} libraries (it works 19-22)")
+        return True
+    except Exception as e:
+        print("tdarr scan:", e, flush=True); return False
+
+def tdarr_loop():
+    while True:
+        tdarr_scan_once()
+        time.sleep(60)
+
 def ring_loop():
     """Keeps an ffmpeg per camera writing its pieces, restarts one that stops, and drops pieces past RING_SEC (or the
     oldest past RING_MAX_MB in all)."""
@@ -5219,6 +5250,7 @@ if __name__ == "__main__":
         open("/data/prob_seed_1211", "w").write(time.ctime())
         problem("tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور",
                 "قايمة المصنع ← Other Option ← Power On Mode لازم تبقى Bootup (دلوقتي Standby). الـ NAS هيغيّرها لوحده أول ما محدش يكون بيتفرج")
+    threading.Thread(target=tdarr_loop, daemon=True).start()   # Tdarr finds new files once a day
     threading.Thread(target=ring_loop, daemon=True).start()   # every camera's last minutes in RAM, for the split screens
     threading.Thread(target=clip_prep_loop, daemon=True).start()   # every clip copied the way the TV shows (baseline H.264)
     threading.Thread(target=watch_tv_alive, daemon=True).start()   # every 5 min: TV on the network, drops logged, fixed
