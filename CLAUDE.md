@@ -149,6 +149,9 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   He moved them Dec 13 ~12:35: the camera app named the folder `/volume1/Surveillance1` (old recordings copied there too);
   `surv_glob_once` (`/data/surv_glob.done`, backups `*.bak-surv`) makes the scripts and checks look in
   `/volume[12]/Surveillance*`. Test: `RecordingsOnVolume1`. The HDDs: 0 KB written right after the move.
+  Then (13:00) back to All-day, on Volume 1: events-only had emptied the relay (cam-live reads the recording being
+  written, not the cameras) so the live view and the memory stopped; its `/rec` mount → `/volume1/Surveillance1`.
+  Checked 13:05: memory 4.7 / 4.9 MB a minute, the camera checks pass, `cam_range.sh` cuts from Volume 1, HDDs 0 KB.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

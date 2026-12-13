@@ -62,6 +62,12 @@ Rules for whoever changes this project (a person or Claude):
   thumbnails / chapter pictures / loudness as scheduled tasks; it still notices a new file by itself (FSEvents). Plex
   itself stays up for watching. Backups: Tdarr configs `library-before-*.json`, Plex config `Preferences-before-*.xml`.
   Test: `TdarrOnceADay`.
+- Recordings: All-day on Volume 1 (`/volume1/Surveillance1`, he set it Dec 13 ~13:00, «الحل الأول»): the HDDs stay at 0.
+  Motion-only broke the live view and the camera memory: cam-live (mediamtx, `/volume1/docker/cam-live`) feeds RTSP
+  from the recording being written (`feed.py`, ~30-45 s behind), not from the cameras; its `/rec` mount now points
+  at `/volume1/Surveillance1` (compose backup `docker-compose.yml.bak-20261213`). Never switch to events-only while the
+  relay reads the recording. He asked to keep the camera codes on the NAS (for a direct relay, under a second behind):
+  not done yet. (Earlier entry, kept for the history:)
 - Recording on motion only (he agreed Dec 13, «ايوه غيّره لعند الحركة وخلّي الكليب ياخد من الذاكرة»: the HDDs ticked all day
   from the all-day recording on `/volume2/Surveillance`): `motion_setup` (once, `/data/rec_motion.done`, only while the
   memory holds every camera) has the NAS's Claude switch Surveillance to motion/events only and the face script write
