@@ -1529,6 +1529,45 @@ def memory_clip(name):
     except OSError as e:
         cam_log(f"camera memory: {name}: {e}"); return False
 
+SURV_GLOB_DONE = "/data/surv_glob.done"
+
+def surv_glob_once():
+    """Once (Dec 13): he moved the camera recordings to Volume 1, where the camera app named the folder
+    /volume1/Surveillance1. The face script, the range script and the cameras' checks looked only in
+    /volume2/Surveillance: they now look in /volume[12]/Surveillance*. Backups *.bak-surv; a script that no longer
+    parses goes back."""
+    if os.path.exists(SURV_GLOB_DONE): return
+    said = []
+    def swap(path, pairs, check=None):
+        try: old = open(path).read()
+        except OSError: return
+        new = old
+        for a, b in pairs: new = new.replace(a, b)
+        if new == old: return
+        shutil.copy(path, path + ".bak-surv")
+        open(path, "w").write(new)
+        if check and subprocess.run(check, capture_output=True).returncode != 0:
+            shutil.copy(path + ".bak-surv", path); said.append(os.path.basename(path) + " put back (didn't parse)"); return
+        said.append(os.path.basename(path))
+    G = "/volume[12]/Surveillance*/dev_"
+    swap(FACE_SCRIPT, [("/volume[12]/Surveillance/dev_", G), ("/volume2/Surveillance/dev_", G)], ["sh", "-n", FACE_SCRIPT])
+    swap(RANGE_SCRIPT, [(r"(/volume(?:\d+|\[12\])/Surveillance/dev_\w+/cam_\w+)/", r"(/volume(?:\d+|\[12\])/Surveillance\w*\*?/dev_\w+/cam_\w+)/"),
+                        (r"(/volume\d+/Surveillance/dev_\w+/cam_\w+)/", r"(/volume(?:\d+|\[12\])/Surveillance\w*\*?/dev_\w+/cam_\w+)/")])
+    try:
+        d = json.load(open(CAM_FILE, encoding="utf-8")); k = 0
+        for c in d.get("cameras") or []:
+            ch = c.get("check") or ""
+            new = re.sub(r"f=/volume2(/Surveillance/dev_\w+/cam_\w+/snapshot);", r"f=$(ls -t /volume[12]\1 2>/dev/null | head -1);", ch)
+            new = new.replace("/volume[12]/Surveillance/dev_", G)
+            if new != ch: c["check"] = new; k += 1
+        if k:
+            shutil.copy(CAM_FILE, CAM_FILE + ".bak-surv")
+            with open(CAM_FILE, "w", encoding="utf-8") as f: json.dump(d, f, ensure_ascii=False, indent=1)
+            said.append(f"{k} camera checks")
+    except (OSError, ValueError) as e: said.append(f"cameras.json: {e}")
+    open(SURV_GLOB_DONE, "w").write(time.strftime("%F %T") + " " + ", ".join(said))
+    cam_log("recordings on Volume 1: the scripts look in /volume[12]/Surveillance* now (" + (", ".join(said) or "nothing to change") + ")")
+
 def motion_setup():
     """Once: Surveillance records on motion only (the split screens and the clips come from memory now), and the face
     script writes the event's own time so the clip's 30 s before it come from memory."""
@@ -5250,6 +5289,7 @@ if __name__ == "__main__":
         open("/data/prob_seed_1211", "w").write(time.ctime())
         problem("tv-power", "التلفزيون مش بيرجع لوحده بعد قطع النور",
                 "قايمة المصنع ← Other Option ← Power On Mode لازم تبقى Bootup (دلوقتي Standby). الـ NAS هيغيّرها لوحده أول ما محدش يكون بيتفرج")
+    threading.Thread(target=surv_glob_once, daemon=True).start()   # recordings moved to /volume1/Surveillance1 (Dec 13)
     threading.Thread(target=tdarr_loop, daemon=True).start()   # Tdarr finds new files once a day
     threading.Thread(target=ring_loop, daemon=True).start()   # every camera's last minutes in RAM, for the split screens
     threading.Thread(target=clip_prep_loop, daemon=True).start()   # every clip copied the way the TV shows (baseline H.264)

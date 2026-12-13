@@ -146,6 +146,9 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   (`snapshot*` in `/volume2/Surveillance/...`, ~2.5 MB / 30 s with the RAID bitmap and journal). The way: its storage on Volume 1.
   Ready for it: `/data/face_events.sh` finds clips in `/volume[12]/Surveillance`, `cam_range.sh` takes `/volume[12]` from
   `cameras.json`, whose checks take the newest snapshot on either volume (backups `*.bak-20261213-*` in /data).
+  He moved them Dec 13 ~12:35: the camera app named the folder `/volume1/Surveillance1` (old recordings copied there too);
+  `surv_glob_once` (`/data/surv_glob.done`, backups `*.bak-surv`) makes the scripts and checks look in
+  `/volume[12]/Surveillance*`. Test: `RecordingsOnVolume1`. The HDDs: 0 KB written right after the move.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

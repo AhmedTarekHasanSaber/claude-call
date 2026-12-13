@@ -1,6 +1,6 @@
 """Offline checks of the NAS agent's logic (no router, no ntfy): python3.11 -m unittest discover home-agent/tests
 Each test points the agent's data files at a temp folder and stubs the outside world."""
-import json, os, sys, tempfile, time, unittest
+import json, os, re, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
@@ -508,6 +508,30 @@ class CamerasInMemory(unittest.TestCase):
         os.rename(os.path.join(self.d, "Cam2", f"{self.t + 10}.ts"), os.path.join(self.d, "Cam2", "x"))
         os.rename(os.path.join(self.d, "Cam2", f"{self.t + 20}.ts"), os.path.join(self.d, "Cam2", "y"))
         self.assertIsNone(agent.ring_span("Cam2", self.t + 5, self.t + 35))
+
+
+class RecordingsOnVolume1(Base):
+    """He moved the recordings to Volume 1 (Dec 13): the camera app named it /volume1/Surveillance1, so the scripts
+    and checks look in /volume[12]/Surveillance* (from the first form and from the one made earlier that day)."""
+    def test_paths(self):
+        real = (agent.FACE_SCRIPT, agent.RANGE_SCRIPT, agent.CAM_FILE, agent.SURV_GLOB_DONE, agent.cam_log)
+        agent.FACE_SCRIPT, agent.RANGE_SCRIPT, agent.CAM_FILE, agent.SURV_GLOB_DONE = (os.path.join(self.d, x) for x in ("f.sh", "r.sh", "c.json", "done"))
+        agent.cam_log = lambda *a: None
+        try:
+            open(agent.FACE_SCRIPT, "w").write('find /volume2/Surveillance/dev_*/cam_*/$d\nfind /volume[12]/Surveillance/dev_*/cam_*/$d\n')
+            open(agent.RANGE_SCRIPT, "w").write('m = re.search(r"(/volume(?:\\d+|\\[12\\])/Surveillance/dev_\\w+/cam_\\w+)/", c)\n')
+            json.dump({"cameras": [{"name": "Cam2", "check": "ssh nas 'f=/volume2/Surveillance/dev_1/cam_a/snapshot; [ -f $f ]'"},
+                                   {"name": "Cam3", "check": "ssh nas 'f=$(ls -t /volume[12]/Surveillance/dev_2/cam_b/snapshot 2>/dev/null | head -1); [ -f $f ]'"}]},
+                      open(agent.CAM_FILE, "w"))
+            agent.surv_glob_once()
+            f = open(agent.FACE_SCRIPT).read()
+            self.assertEqual(f.count("/volume[12]/Surveillance*/dev_*"), 2)
+            rx = re.search(r're\.search\(r"(.*)", c\)', open(agent.RANGE_SCRIPT).read()).group(1)
+            for c in json.load(open(agent.CAM_FILE))["cameras"]:
+                self.assertIn("ls -t /volume[12]/Surveillance*/dev_", c["check"])
+                self.assertTrue(re.search(rx, c["check"]), (rx, c["check"]))
+            self.assertTrue(os.path.exists(agent.FACE_SCRIPT + ".bak-surv"))
+        finally: agent.FACE_SCRIPT, agent.RANGE_SCRIPT, agent.CAM_FILE, agent.SURV_GLOB_DONE, agent.cam_log = real
 
 
 class TdarrOnceADay(Base):
