@@ -1134,7 +1134,17 @@ def _h264(name, nice=False):
                         "-movflags", "+faststart", os.path.join(CLIPS, out)],
                        capture_output=True, text=True, timeout=300)
     if r.returncode == 0 and os.path.getsize(os.path.join(CLIPS, out)) > 10000: return out
-    cam_log("h264 copy failed: " + (r.stderr or "")[-200:]); return None
+    cam_log("h264 copy failed: " + (r.stderr or "")[-200:])
+    try: os.remove(os.path.join(CLIPS, out))
+    except OSError: pass
+    src = os.path.join(CLIPS, name)
+    try:   # a split screen left half-written by a failed mosaic (Dec 13: mix-281ee001b3, 0 s in «الكليبات»): it can't play, it goes
+        if name.startswith("mix-") and re.search(r"moov atom not found|Invalid data", r.stderr or "") and time.time() - os.path.getmtime(src) > 900:
+            for f in (src, src[:-4] + ".json"):
+                if os.path.exists(f): os.remove(f)
+            _clipsl["key"] = None; cam_log(f"{name}: a broken split screen (never finished), removed")
+    except OSError: pass
+    return None
 
 # ---- clips that happened at the same time play together: split screen, one clock for all ----
 MOSAIC_DONE = "/data/clips_meta.done"   # the face script also writes <clip>.json {"start": epoch, "camera": name} (asked once)
@@ -1266,6 +1276,8 @@ def build_mosaic(group):
         cam_log("mosaic failed: " + r.stderr[-300:])
     except Exception as e:
         cam_log(f"mosaic failed: {e}")
+    try: os.remove(os.path.join(CLIPS, out))   # a half-written one showed in «الكليبات» as 0 s and broke its copy (Dec 13 07:31)
+    except OSError: pass
     return None
 
 RANGE_SCRIPT = "/data/cam_range.sh"   # `cam_range.sh <camera> <start epoch> <end epoch> <out.mp4>`: that camera's recording for that time
@@ -1473,19 +1485,51 @@ def live_stop(why=""):
             try: os.remove(os.path.join(CLIPS, f))
             except OSError: pass
 
+def _live_fail(why, detail):
+    """Dec 13 he said «البث الحي مش شغال، مش بيشغل حاجه عالتلفزيون» and the log had nothing: every stop says why now,
+    and a stop that isn't his TV being off goes to the NAS's Claude as a problem to fix."""
+    cam_log("live view: " + why)
+    problem("live-tv", "البث الحي مش بيشتغل على التلفزيون",
+            f"زرار «اعرض الكاميرات على التلفزيون» في التطبيق بيشغّل live_start في /app/agent.py: ffmpeg بيعمل HLS من لينكات RTSP اللي في "
+            f"{RTSP_FILE} (شاشة مقسومة بساعة) على /live.m3u8 في سيرفر الكليبات، والتلفزيون بيفتحه بـ `tv clip <url>` في VLC. "
+            f"وقف عند: {why}. {detail} جرّب `python3 /app/live_tv.py on` واتأكد إن التلفزيون بيعرض الكاميرات، وصلّح السبب "
+            f"(لينك RTSP اتغير / الكاميرا قافلة الـ local stream / Surveillance Station ماسك الاتصال / VLC مش بيفتح HLS)، وبعدين `off`.")
+    return why
+
+def _mask(t):   # RTSP links carry the camera password: never in a log or a problem
+    return re.sub(r"rtsp://[^\s@/]*@", "rtsp://***@", t or "")
+
 def live_start(on_tv=True):
     """Every camera that answers, in one grid with the clock, as HLS on the clip server; the TV opens it in VLC."""
+    try: return _live_start(on_tv)
+    except Exception as e: live_stop(); return _live_fail(f"البث وقع: {_mask(str(e))[:150]}", "")
+
+def _live_start(on_tv):
     live_stop()
     try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
-    except (OSError, ValueError): return "لسه مفيش لينكات الكاميرات: بجهّزها، جرّب كمان شوية"
+    except (OSError, ValueError) as e:
+        if os.path.exists(LIVE_DONE): os.remove(LIVE_DONE)   # the setup that writes the links runs again
+        return _live_fail("مفيش لينكات الكاميرات لسه، بجهّزها", f"{RTSP_FILE}: {e}.")
     try: labels = {c.get("name"): c.get("label") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if not c.get("off")}
     except (OSError, ValueError): labels = {}
-    def answers(u):
-        try: return subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "6000000", "-show_entries",
-                                    "stream=codec_type", "-of", "csv=p=0", u], capture_output=True, text=True, timeout=15).stdout.strip() != ""
-        except Exception: return False
-    cams = [(n, u) for n, u in urls.items() if (not labels or n in labels) and answers(u)][:MAX_TILES]
-    if not cams: return "مفيش كاميرا بترد دلوقتي"
+    errs = {}
+    def answers(n, u):
+        for _ in range(2):   # a camera busy with another viewer can refuse once
+            try:
+                r = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "8000000", "-show_entries",
+                                    "stream=codec_type", "-of", "csv=p=0", u], capture_output=True, text=True, timeout=20)
+                if r.stdout.strip(): return True
+                errs[n] = _mask(r.stderr.strip())[-160:] or "no streams"
+            except Exception as e: errs[n] = _mask(str(e))[-160:]
+        return False
+    pick = [(n, u) for n, u in urls.items() if not labels or n in labels]
+    ok = {}
+    th = [threading.Thread(target=lambda n=n, u=u: ok.__setitem__(n, answers(n, u)), daemon=True) for n, u in pick]   # at once, not 15 s each
+    for x in th: x.start()
+    for x in th: x.join(50)
+    cams = [(n, u) for n, u in pick if ok.get(n)][:MAX_TILES]
+    if errs: cam_log("live view: cameras that didn't answer: " + "; ".join(f"{n}: {e}" for n, e in errs.items()))
+    if not cams: return _live_fail("مفيش كاميرا بترد على لينك البث", "ffprobe: " + "; ".join(f"{n}: {e}" for n, e in errs.items()) + ".")
     W, H, n = 640, 360, len(cams)
     font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
     args, parts = ["ffmpeg", "-v", "error", "-y"], []
@@ -1516,19 +1560,33 @@ def live_start(on_tv=True):
     for _ in range(30):   # the first segments
         time.sleep(1)
         if live["p"].poll() is not None:
-            err = open("/tmp/live.err").read()[-200:]; live["p"] = None
-            cam_log("live view failed: " + err); return "البث ماشتغلش: " + err[-120:]
+            err = _mask(open("/tmp/live.err").read())[-200:]; live["p"] = None
+            return _live_fail("البث ماشتغلش: " + err[-120:], "ffmpeg وقف: " + err + ".")
         if os.path.exists(os.path.join(CLIPS, "live.m3u8")) and len([f for f in os.listdir(CLIPS) if f.startswith("live-")]) >= 2: break
     if not on_tv:   # for the phone: the stream is ready, he opens it (stops by itself after LIVE_MAX)
         cam_log(f"live view for the phone: {', '.join(c[0] for c in cams)}")
         return f"البث الحي جاهز: {len(cams)} كاميرا ({', '.join(labels.get(c[0]) or c[0] for c in cams)})"
+    if not os.path.exists(os.path.join(CLIPS, "live.m3u8")):
+        live_stop("no stream"); return _live_fail("البث ماطلعش أول أجزاءه في 30 ثانية", _mask(open("/tmp/live.err").read())[-200:])
     if not tv("status").startswith("on"):
         r = tv("on", t=100)
-        if "TV is on" not in r: live_stop("TV won't come on"); return "التلفزيون مش بيفتح"
-        time.sleep(2)
+        if "TV is on" not in r: live_stop("TV won't come on"); cam_log("live view: TV won't come on: " + r[-100:]); return "التلفزيون مش بيفتح"
+        tv("key", "KEYCODE_WAKEUP"); time.sleep(8)   # like the clips: the first open right after a wake didn't come up
     tv_ip = open("/data/tv_ip").read().strip()
-    tv("clip", f"http://{lan_ip(tv_ip)}:{FACE_PORT}/live.m3u8")
-    cam_log(f"live view on TV: {', '.join(c[0] for c in cams)}")
+    url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/live.m3u8"
+    up = ""
+    for k in range(2):   # it must really be on the screen: the player in front, else open it once more
+        if k: tv("close", "org.videolan.vlc"); time.sleep(2)
+        out = tv("clip", url)
+        for _ in range(8):
+            time.sleep(2); up = tv("focus")
+            if up.startswith(tuple(TV_PLAYERS)): break
+        if up.startswith(tuple(TV_PLAYERS)): break
+        cam_log(f"live view: no player came up ({up[:60] or out[-80:]})" + (", trying again" if not k else ""))
+    else:
+        live_stop("no player"); return _live_fail("التلفزيون مافتحش البث", f"`tv clip` قال: {out[-150:]}؛ اللي قدام على التلفزيون: {up[:80]}.")
+    cam_log(f"live view on TV: {', '.join(c[0] for c in cams)} ({up[:40]})")
+    problem_ok("live-tv")
     threading.Thread(target=_live_watch, args=(live["p"],), daemon=True).start()
     return f"البث الحي شغال على التلفزيون: {len(cams)} كاميرا ({', '.join(labels.get(c[0]) or c[0] for c in cams)})"
 
