@@ -1124,7 +1124,7 @@ def clip_prep_loop():
         except Exception as e: print("clip night:", e, flush=True)
         time.sleep(60)
 
-# Day or night in each clip (he asked Dec 13: a small sun / moon beside each clip in «الكليبات», from what the camera
+# Day or night in each clip (he asked Dec 13; the rule from what the first look measured, see `_is_night`: a small sun / moon beside each clip in «الكليبات», from what the camera
 # saw, not the clock). The cameras go black-and-white (IR) at night: no colour anywhere in the picture. One frame
 # from the middle of the clip: SATHIGH (the 90th percentile of colour) stays near 0 in an IR picture, while a day
 # picture has colour in at least part of it. The average was wrong for split screens (Dec 13: black bars and a
@@ -1139,23 +1139,40 @@ def _night_map():
         except (OSError, ValueError): _night["v"] = {}
     return _night["v"]
 
-def _is_night(sat_avg, sat_high, y):
+def _is_night(sat_avg, sat_high, y, halves=None):
+    """An IR picture has no colour at all (measured Dec 13: every night clip 0.0, day ones 2-28). A split screen at
+    dusk can have the outdoor camera in IR and the indoor one lit (18:49: 0.9 / 4.0): a half with no colour at all
+    while the whole is pale = night too. A pale day picture keeps some colour in both halves (12:52 indoor: 2.0)."""
     if sat_high is None or y is None: return None
-    return y < 22 or (sat_high < 6 and (sat_avg is None or sat_avg < 3))
+    if sat_high < 1.5: return True
+    return sat_high < 6 and any(h is not None and 0 <= h < 0.5 for h in (halves or ()))
 
 def _night_of(v):
-    return _is_night(*v) if isinstance(v, list) and len(v) == 3 else None
+    if not isinstance(v, list) or len(v) not in (3, 5): return None
+    return _is_night(v[0], v[1], v[2], v[3:5] if len(v) == 5 else None)
+
+def _pct(xs, q):
+    xs = sorted(xs); return float(xs[min(len(xs) - 1, int(len(xs) * q))]) if xs else 0.0
 
 def _clip_stats(fp):
-    """[sat_avg, sat_high, y] of a frame from the middle of the clip, or None."""
+    """[sat_avg, sat_high, y, left_high, right_high] of a frame from the middle of the clip (one small decode, the
+    numbers worked out here like ffmpeg's signalstats: colour = distance of U/V from grey, high = 90th percentile;
+    a half that is all black gives -1), or None."""
     try:
         d = float(_probe(fp).get("duration") or 0)
-        r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-hide_banner", "-ss", str(d / 2 if d else 0), "-i", fp, "-frames:v", "1", "-vf",
-                            "scale=320:-2,signalstats,metadata=print", "-f", "null", "-"], capture_output=True, text=True, timeout=30)
-        out = r.stderr + r.stdout
-        g = lambda k: (lambda m: float(m[-1]) if m else None)(re.findall(k + r"=([\d.]+)", out))
-        v = [g("SATAVG"), g("SATHIGH"), g("YAVG")]
-        return None if None in v else [round(x, 1) for x in v]
+        W, H = 160, 90
+        r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-v", "error", "-ss", str(d / 2 if d else 0), "-i", fp, "-frames:v", "1",
+                            "-vf", f"scale={W * 2}:{H * 2}", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"], capture_output=True, timeout=30)
+        raw = r.stdout; n = W * H * 4
+        if len(raw) < n + 2 * W * H: return None
+        Y, U, V = raw[:n], raw[n:n + W * H], raw[n + W * H:n + 2 * W * H]
+        sat = [((U[i] - 128) ** 2 + (V[i] - 128) ** 2) ** 0.5 for i in range(W * H)]
+        def half(lo, hi):
+            ys = [Y[j * W * 2 + i] for j in range(0, H * 2, 2) for i in range(lo * 2, hi * 2, 2)]
+            if sum(ys) / len(ys) < 20: return -1.0
+            return _pct([sat[j * W + i] for j in range(H) for i in range(lo, hi)], 0.9)
+        v = [sum(sat) / len(sat), _pct(sat, 0.9), sum(Y) / len(Y), half(0, W // 2), half(W // 2, W)]
+        return [round(x, 1) for x in v]
     except (OSError, subprocess.SubprocessError, ValueError): return None
 
 def _clip_daynight(fp):
@@ -1171,7 +1188,7 @@ def clip_night_tick(most=20):
     have = set(fs); changed = [k for k in list(nm) if k not in have]
     for k in changed: del nm[k]
     # a list = numbers; anything else (the first version kept only true/false) is looked at again
-    todo = [f for f in fs if not isinstance(nm.get(f), list) and nm.get(f) != "x" and f != TVQ["now"]
+    todo = [f for f in fs if not (isinstance(nm.get(f), list) and len(nm[f]) == 5) and nm.get(f) != "x" and f != TVQ["now"]
             and time.time() - os.path.getmtime(os.path.join(CLIPS, f)) > 60]
     todo.sort(key=lambda f: os.path.getmtime(os.path.join(CLIPS, f)), reverse=True)
     n, said = 0, []
@@ -1179,7 +1196,7 @@ def clip_night_tick(most=20):
         v = _clip_stats(os.path.join(CLIPS, f))
         nm[f] = v if v else "x"; n += 1   # "x": couldn't tell, not tried again every minute
         if v: said.append(f"{f} {time.strftime('%H:%M', time.localtime(os.path.getmtime(os.path.join(CLIPS, f))))} "
-                          f"sat {v[0]}/{v[1]} y {v[2]} -> {'night' if _night_of(v) else 'day'}")
+                          f"sat {v[0]}/{v[1]} halves {v[3]}/{v[4]} y {v[2]} -> {'night' if _night_of(v) else 'day'}")
     if n or changed:
         _night["ver"] += 1
         try:

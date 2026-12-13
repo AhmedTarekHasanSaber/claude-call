@@ -514,12 +514,14 @@ class ClipsDayNight(Base):
     """«الكليبات» shows a sun or a moon beside each clip from what the camera saw (he asked Dec 13): no colour (IR) or
     a very dark picture = night; worked out once per clip and kept, the list carries it as `night`."""
     def test_rule(self):
-        self.assertTrue(agent._is_night(0.4, 1.0, 90))     # black-and-white IR picture
-        self.assertTrue(agent._is_night(20, 30, 12))       # colour but very dark
-        self.assertFalse(agent._is_night(25, 40, 110))     # day
-        self.assertFalse(agent._is_night(2.5, 18, 60))     # split screen at 13:56: black bars + a grey indoor tile, colour outside
+        # measured on his clips Dec 13: every night clip had no colour at all, day ones 2-28
+        self.assertTrue(agent._is_night(0.0, 0.0, 48))               # IR split screen at 23:18
+        self.assertFalse(agent._is_night(2.6, 9.0, 73))              # split screen 15:34
+        self.assertFalse(agent._is_night(1.3, 2.0, 143))             # pale indoor clip at 12:52 (was called night)
+        self.assertTrue(agent._is_night(0.9, 4.0, 45, [0.0, 4.5]))   # dusk 18:49: the outdoor half in IR
+        self.assertFalse(agent._is_night(2.0, 7.0, 76, [0.0, 9.0]))  # morning: one half dark indoors, the rest coloured
         self.assertIsNone(agent._is_night(None, None, 100))
-        self.assertIsNone(agent._night_of(True))           # the first version's true/false is looked at again
+        self.assertIsNone(agent._night_of(True))                     # the first version's true/false is looked at again
 
     def test_once_per_clip(self):
         real = (agent.CLIPS, agent.NIGHT_FILE, agent._clip_stats, agent._probe, agent.cam_log)
@@ -527,7 +529,7 @@ class ClipsDayNight(Base):
         agent.CLIPS = os.path.join(self.d, "clips"); os.makedirs(agent.CLIPS)
         agent.NIGHT_FILE = os.path.join(self.d, "night.json"); agent._night.update(v=None)
         looked = []
-        agent._clip_stats = lambda fp: looked.append(os.path.basename(fp)) or ([0.2, 1.0, 80] if os.path.basename(fp).startswith("n") else [20, 35, 120])
+        agent._clip_stats = lambda fp: looked.append(os.path.basename(fp)) or ([0.2, 1.0, 80, 0.0, 0.0] if os.path.basename(fp).startswith("n") else [20, 35, 120, 30, 30])
         agent._probe = lambda fp: {"duration": "30"}
         try:
             old = time.time() - 300
@@ -540,7 +542,7 @@ class ClipsDayNight(Base):
             got = {c["name"]: c["night"] for c in agent._clips_list()}
             self.assertEqual(got, {"n1.mp4": True, "d1.mp4": False})
             os.remove(os.path.join(agent.CLIPS, "n1.mp4")); agent.clip_night_tick()
-            self.assertEqual(json.load(open(agent.NIGHT_FILE)), {"d1.mp4": [20, 35, 120]})   # a gone clip is forgotten
+            self.assertEqual(json.load(open(agent.NIGHT_FILE)), {"d1.mp4": [20, 35, 120, 30, 30]})   # a gone clip is forgotten
             json.dump({"d1.mp4": False}, open(agent.NIGHT_FILE, "w")); agent._night.update(v=None)
             self.assertEqual(agent.clip_night_tick(), 1)           # an old true/false is looked at again
         finally:

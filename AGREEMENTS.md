@@ -28,7 +28,9 @@ Rules for whoever changes this project (a person or Claude):
   one frame of each clip once (`clip_night_tick` from `clip_prep_loop`, `_clip_daynight`: SATAVG < 4 = the IR
   black-and-white picture, or YAVG < 30 = very dark → night), kept in `/data/clip_night.json` (written only when new
   clips were looked at), sent as `night` in `_clips_list`; none yet = no icon. Tests: `ClipsDayNight`, `clips_ui.js`.
-  Fixed the same day: the rule is SATHIGH (90th percentile of colour) < 6 or YAVG < 22 on a frame from the middle (the
+  Measured on his clips (Dec 13, «day/night: …» in the camera log): every night clip has no colour at all (0.0), day
+  ones 2-28. Rule: 90th percentile of colour < 1.5 = night, or < 6 with one half of the picture colourless (dusk:
+  the outdoor camera in IR, the indoor one lit). Before that it was SATHIGH < 6 or YAVG < 22 on a frame from the middle (the
   average called 13:56 «night»: black bars and a dim indoor tile in the split screen); the file keeps the numbers
   [sat_avg, sat_high, y] and each look is logged («day/night: …») so the rule can be checked. The icons are drawn like
   the picture he sent: a sun with clouds on blue, a crescent with clouds and stars on dark grey, in the place of the
