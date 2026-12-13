@@ -130,7 +130,10 @@ Rules for whoever changes this project (a person or Claude):
   ماتبتدي تتاكد ان الصوت سليم و تكون عامل buffer لل greeting»): `GeminiLive` holds the whole hello (its turnComplete, or
   4 s of it), checks it is real sound (≥ 0.6 s, rms > 0.004; a silent one is asked again once), only then `onPrimed` →
   `Native.helloReady` rings; on answer it plays as ONE buffer (`_playPcm`), no joins. The call log's `audio` has
-  helloSec / helloRms / helloBad / reprimes; the house tool `calls` shows the last 6 calls. Test: `hello_ui.js`.
+  helloSec / helloRms / helloBad / reprimes; the house tool `calls` shows the last 6 calls. The calls log showed why
+  the voice was missing: while ringing it called submit_answer instead of speaking (nothing held, seconds of silence
+  after he answered); a tool before he answers is now refused at once and the hello asked in words
+  (`toolsWhilePrimed`). Test: `hello_ui.js`.
 - **One event = one split screen in «الكليبات»**: split screens with the same cameras whose times overlap show once,
   the longest (Dec 13 17:01 a 3 s broken one stood beside the 60 s one). Test: `OneEventOneSplitScreen`.
 - **One tile per camera on a split screen** (Dec 13 he saw Cam2 twice: the event had two Cam2 clips): `_one_per_camera`

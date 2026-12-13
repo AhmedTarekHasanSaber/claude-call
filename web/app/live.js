@@ -86,7 +86,7 @@
       return true;
     }
     /** what came back, for a call that stayed silent */
-    diag() { return { model: this.model, primed: !!this.primed, held: this.heldN || 0, helloSec: this.heldSec || 0, helloRms: this.heldRms || 0, helloBad: !!this.heldBad, reprimes: this.reprimes || 0, msgs: this.msgs || 0, last: this.lastKeys || "", ws: this.ws ? this.ws.readyState : -1, ctx: this.outCtx ? this.outCtx.state : "" }; }
+    diag() { return { model: this.model, primed: !!this.primed, held: this.heldN || 0, helloSec: this.heldSec || 0, helloRms: this.heldRms || 0, helloBad: !!this.heldBad, reprimes: this.reprimes || 0, toolsWhilePrimed: this.toolsWhilePrimed || 0, msgs: this.msgs || 0, last: this.lastKeys || "", ws: this.ws ? this.ws.readyState : -1, ctx: this.outCtx ? this.outCtx.state : "" }; }
     async start() { return (await this.connect()) && (await this.begin()); }
     /** ms of model audio still queued to play. */
     get remainingMs() { return this.outCtx ? Math.max(0, (this.nextTime - this.outCtx.currentTime) * 1000) : 0; }
@@ -171,6 +171,16 @@
     _handle(m) {
       this.msgs = (this.msgs || 0) + 1; this.lastKeys = Object.keys(m.serverContent || m).join(",");
       if (this.held) {   // primed hello: keep it until he answers
+        // the house's calls log (Dec 13, the decision call with no voice): the «hello» it made while ringing was a
+        // submit_answer, not words, so nothing was held, and on answer the refusal + nudge cost seconds of silence.
+        // Before he answers no tool may run: refuse at once and ask for the hello in words, which is then held
+        if (m.toolCall && m.toolCall.functionCalls) {
+          this.toolsWhilePrimed = (this.toolsWhilePrimed || 0) + 1;
+          const responses = m.toolCall.functionCalls.map((fc) => ({ id: fc.id, name: fc.name, response: { result:
+            "هو لسه ماردش، التليفون لسه بيرن. ماتسجلش رد ولا تعمل حاجة: قول الكلام اللي معاك بصوتك من أوله، بالمصري، وبعدين استنى رده." } }));
+          if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+          return;
+        }
         this.held.push(m);
         // he asked Dec 13 «قبل المكالمه ماتبتدي تتاكد ان الصوت سليم و تكون عامل buffer لل greeting»: the phone rings
         // only once the WHOLE hello is here (or 4 s of it) and it is real sound; a hello with no sound is asked again once

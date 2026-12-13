@@ -13,7 +13,10 @@ const { chromium } = require('playwright');
     class FakeWS { constructor() { this.readyState = 1; setTimeout(() => this.onopen && this.onopen(), 10); }
       send(d) { const m = JSON.parse(d);
         if (m.setup) setTimeout(() => this.onmessage({ data: JSON.stringify({ setupComplete: {} }) }), 10);
+        if (m.toolResponse) { window.__toolResp = (window.__toolResp || 0) + 1; return; }
         if (m.clientContent) { kicks++; const amp = kicks === 1 ? 0 : 0.3;   // the first hello comes back silent
+          // and before it, a submit_answer instead of words (seen Dec 13 in the house's calls log)
+          if (kicks === 1) setTimeout(() => this.onmessage({ data: JSON.stringify({ toolCall: { functionCalls: [{ id: "t1", name: "submit_answer", args: { answer: "أيوه" } }] } }) }), 5);
           [0, 1, 2].forEach((k) => setTimeout(() => this.onmessage({ data: JSON.stringify({ serverContent: { modelTurn: { parts: [{ inlineData: { data: tone(0.5, amp) } }] }, turnComplete: k === 2 } }) }), 30 * (k + 1))); } }
       close() {} }
     window.WebSocket = FakeWS;
@@ -23,11 +26,12 @@ const { chromium } = require('playwright');
     const t0 = Date.now(); while (!primed.length && Date.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 20));
     const before = primed.slice();
     let plays = 0; const orig = l._playPcm.bind(l); l._playPcm = (pcm) => { plays++; return orig(pcm); };
-    await l.begin(); const out = { primed: before, kicks, plays, d: l.diag() }; l.stop && l.stop(); return out;
+    await l.begin(); const out = { primed: before, kicks, plays, d: l.diag(), toolResp: window.__toolResp || 0 }; l.stop && l.stop(); return out;
   });
   const h = r.primed[0] || {};
   if (r.primed.length !== 1 || !h.whole || h.bad || Math.abs(h.sec - 1.5) > 0.05) errs.push('primed: ' + JSON.stringify(r.primed));
   if (r.kicks !== 2 || r.d.reprimes !== 1) errs.push('silent hello asked again once: ' + JSON.stringify(r));
   if (r.plays !== 1) errs.push('hello in one piece: ' + r.plays);
+  if (r.toolResp !== 1 || r.d.toolsWhilePrimed !== 1) errs.push('a tool before he answered is refused at once: ' + JSON.stringify(r));
   console.log(errs.join('|') || 'no errors'); await b.close();
 })();
