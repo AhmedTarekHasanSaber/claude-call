@@ -23,6 +23,11 @@ Rules for whoever changes this project (a person or Claude):
   `test_no_shadow.py`. A clip's sound that ffmpeg can't mix (Dec 13 07:29: no channel layout) never costs the split
   screen: it is made again over the silent base only (`build_mosaic` `run(False)`); a failed event is marked
   `nomix2:` and tried again by the backfill only after a code fix renames that mark.
+- **«الكليبات» shows 24-hour times and a sun / moon per clip** (he asked Dec 13): the time as «١٣:٥٦» (`hm` with
+  `hourCycle: "h23"` in `clipsView`, the logbook too); the icon is what the camera saw, not the clock: the NAS looks at
+  one frame of each clip once (`clip_night_tick` from `clip_prep_loop`, `_clip_daynight`: SATAVG < 4 = the IR
+  black-and-white picture, or YAVG < 30 = very dark → night), kept in `/data/clip_night.json` (written only when new
+  clips were looked at), sent as `night` in `_clips_list`; none yet = no icon. Tests: `ClipsDayNight`, `clips_ui.js`.
 - **Clips are made in the format the TV shows**: H.264 baseline, no B-frames, 90 kHz (like the cameras' own files).
   The TV showed black (sound only) for High-profile copies and many camera originals; every baseline copy showed
   the picture (Dec 12: brightness 113 / 140 / 59 against 16 for black). `_h264`, `clip_prep_loop`, mosaic args.

@@ -91,6 +91,7 @@
   };
   // small icons inside text and cards (instead of emoji, which look different on every phone)
   const P = {
+    sun: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg>',
     moon: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M235.54,150.21a104.84,104.84,0,0,1-37,52.91A104,104,0,0,1,32,120,103.09,103.09,0,0,1,52.88,57.48a104.84,104.84,0,0,1,52.91-37,8,8,0,0,1,10,10,88.08,88.08,0,0,0,109.8,109.8,8,8,0,0,1,10,10Z"/></svg>',
     cam: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M192,72V184a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V72A16,16,0,0,1,32,56H176A16,16,0,0,1,192,72Zm58,.25a8.23,8.23,0,0,0-6.63,1.22L209.78,95.86A4,4,0,0,0,208,99.19v57.62a4,4,0,0,0,1.78,3.33l33.78,22.52a8,8,0,0,0,8.58.19,8.33,8.33,0,0,0,3.86-7.17V80A8,8,0,0,0,250,72.25Z"/></svg>',
     bolt: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z"/></svg>',
@@ -879,7 +880,7 @@
   function houseLog() {
     let ev = (() => { try { return JSON.parse(localStorage.getItem("houseEvents") || "null"); } catch (e) { return null; } })(), f = "الكل", fresh = false;
     const m = document.createElement("div");
-    const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
+    const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const dayName = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
       return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
     const render = () => {
@@ -1693,7 +1694,10 @@
       const camName = (c) => { const k = (d.cams || []).find((x) => x.name === c); return k && k.label ? k.label : c; };
       const day = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(Date.now() - 86400000);
         return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
-      const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
+      // 24-hour clock (he asked Dec 13: «١٣:٥٦», not «١:٥٦ م»)
+      const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      // what the camera saw (the NAS looks at one frame: no colour / very dark = night): a small sun or moon
+      const dn = (c) => c.night === true ? `<span class="cldn moon" title="ليل">${P.moon}</span>` : c.night === false ? `<span class="cldn sun" title="نهار">${P.sun}</span>` : "";
       const asked = {};   // events he sent to the TV from here and the NAS hasn't put in its list yet
       let open = null, justOpen = "";
       // play order (he asked, Dec 12): what plays now is 1, the waiting ones 2, 3… in the order he tapped; a finished one
@@ -1718,7 +1722,7 @@
           const n = order.indexOf(c.name) + 1, st = !n ? "" : c.name === playing ? "بيشتغل على التلفزيون دلوقتي" : asked[c.name] && !(d.tvq && (d.tvq.queue || []).includes(c.name)) ? "بيتبعت للتلفزيون…" : "في الدور";
           return `<button class="row clrow${n ? " on" : ""}${c.name === playing ? " now" : ""}" data-clip="${esc(c.name)}">
             <div class="ic pro" style="--c1:#ffb547;--c2:color-mix(in srgb,#ffb547 62%,#000)">${n ? `<b class="clnum">${n}</b>` : `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5v14l11-7z" fill="#fff"/></svg>`}</div>
-            <div class="ri"><b>${c.t ? hm(c.t) : esc(c.label || "")}${c.mix ? ` <small class="cltag">شاشة مقسومة</small>` : ""}</b>
+            <div class="ri"><b>${c.t ? hm(c.t) : esc(c.label || "")}${dn(c)}${c.mix ? ` <small class="cltag">شاشة مقسومة</small>` : ""}</b>
             <small>${st ? st : (who || "كاميرا") + (c.dur ? ` · ${c.dur < 60 ? c.dur + " ثانية" : Math.floor(c.dur / 60) + ":" + String(c.dur % 60).padStart(2, "0") + " دقيقة"}` : "")}</small></div></button>`;
         };
         const rows = groups.map((g) => {

@@ -1120,7 +1120,59 @@ def clip_prep_loop():
                 os.replace(os.path.join(CLIPS, fixed), o); os.utime(o, (mt0, mt0)); _h264_done(one)
                 cam_log(f"{one}: made ready for the TV (baseline copy)")
         except Exception as e: print("clip prep:", e, flush=True)
+        try: clip_night_tick()
+        except Exception as e: print("clip night:", e, flush=True)
         time.sleep(60)
+
+# Day or night in each clip (he asked Dec 13: a small sun / moon beside each clip in «الكليبات», from what the camera
+# saw, not the clock): one frame's colour (SATAVG) and brightness (YAVG). The cameras go black-and-white (IR) at
+# night, so almost no colour = night; a very dark picture = night too. Worked out once per clip (nice), kept in a
+# small file written only when new clips were looked at (the NVMe comes first).
+NIGHT_FILE = "/data/clip_night.json"
+_night = {"v": None, "ver": 0}
+
+def _night_map():
+    if _night["v"] is None:
+        try: _night["v"] = json.load(open(NIGHT_FILE))
+        except (OSError, ValueError): _night["v"] = {}
+    return _night["v"]
+
+def _is_night(sat, y):
+    if sat is None or y is None: return None
+    return sat < 4 or y < 30
+
+def _clip_daynight(fp):
+    """True = night, False = day, None = couldn't tell (a frame a few seconds in, or the middle of a short clip)."""
+    try:
+        d = float(_probe(fp).get("duration") or 0)
+        at = min(5, d / 2) if d else 0
+        r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-hide_banner", "-ss", str(at), "-i", fp, "-frames:v", "1", "-vf",
+                            "scale=320:-2,signalstats,metadata=print", "-f", "null", "-"], capture_output=True, text=True, timeout=30)
+        out = r.stderr + r.stdout
+        sat = re.findall(r"SATAVG=([\d.]+)", out); y = re.findall(r"YAVG=([\d.]+)", out)
+        return _is_night(float(sat[-1]) if sat else None, float(y[-1]) if y else None)
+    except (OSError, subprocess.SubprocessError, ValueError): return None
+
+def clip_night_tick(most=20):
+    """Look at up to `most` clips not looked at yet (newest first); forget the ones gone."""
+    nm = _night_map()
+    try: fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-", "fix-", "mem-"))]
+    except OSError: return 0
+    have = set(fs); changed = [k for k in list(nm) if k not in have]
+    for k in changed: del nm[k]
+    todo = [f for f in fs if f not in nm and f != TVQ["now"] and time.time() - os.path.getmtime(os.path.join(CLIPS, f)) > 60]
+    todo.sort(key=lambda f: os.path.getmtime(os.path.join(CLIPS, f)), reverse=True)
+    n = 0
+    for f in todo[:most]:
+        v = _clip_daynight(os.path.join(CLIPS, f))
+        nm[f] = v; n += 1   # None kept too: not tried again every minute
+    if n or changed:
+        _night["ver"] += 1
+        try:
+            with open(NIGHT_FILE + ".tmp", "w") as fh: json.dump(nm, fh)
+            os.replace(NIGHT_FILE + ".tmp", NIGHT_FILE)
+        except OSError: pass
+    return n
 
 def _h264_done(add=None):
     """Clips already replaced by an H.264 copy (not converted twice)."""
@@ -4823,8 +4875,9 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
     within it are not listed again); a clip alone is an event of one camera."""
     try:
         fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-", "fix-"))]
-        key = (len(fs), max((os.path.getmtime(os.path.join(CLIPS, f)) for f in fs), default=0))
+        key = (len(fs), max((os.path.getmtime(os.path.join(CLIPS, f)) for f in fs), default=0), _night["ver"])
         if key == _clipsl["key"]: return _clipsl["v"]
+        nm = _night_map()
         def meta(f):
             fp = os.path.join(CLIPS, f); mt = os.path.getmtime(fp)
             try: m = json.load(open(fp[:-4] + ".json"))
@@ -4842,7 +4895,7 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
         for x in items:
             # part of a split screen: its event lies within the split screen's own span (not just «15 min before it», which hid other events)
             if not x["mix"] and _in_mix(x, mixes): continue
-            out.append({"name": x["name"], "t": int(x["t"]), "dur": max(0, int(x["end"] - x["t"])), "cams": x["cams"], "mix": x["mix"]})
+            out.append({"name": x["name"], "t": int(x["t"]), "dur": max(0, int(x["end"] - x["t"])), "cams": x["cams"], "mix": x["mix"], "night": nm.get(x["name"])})
             if len(out) >= n: break
         _clipsl.update(key=key, v=out); return out
     except (OSError, ValueError): return []

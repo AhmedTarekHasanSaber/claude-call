@@ -510,6 +510,38 @@ class CamerasInMemory(unittest.TestCase):
         self.assertIsNone(agent.ring_span("Cam2", self.t + 5, self.t + 35))
 
 
+class ClipsDayNight(Base):
+    """«الكليبات» shows a sun or a moon beside each clip from what the camera saw (he asked Dec 13): no colour (IR) or
+    a very dark picture = night; worked out once per clip and kept, the list carries it as `night`."""
+    def test_rule(self):
+        self.assertTrue(agent._is_night(1.2, 90))     # black-and-white IR picture
+        self.assertTrue(agent._is_night(20, 12))      # colour but very dark
+        self.assertFalse(agent._is_night(25, 110))    # day
+        self.assertIsNone(agent._is_night(None, 100))
+
+    def test_once_per_clip(self):
+        real = (agent.CLIPS, agent.NIGHT_FILE, agent._clip_daynight, agent._probe)
+        agent.CLIPS = os.path.join(self.d, "clips"); os.makedirs(agent.CLIPS)
+        agent.NIGHT_FILE = os.path.join(self.d, "night.json"); agent._night.update(v=None)
+        looked = []
+        agent._clip_daynight = lambda fp: looked.append(os.path.basename(fp)) or os.path.basename(fp).startswith("n")
+        agent._probe = lambda fp: {"duration": "30"}
+        try:
+            old = time.time() - 300
+            for f in ("n1.mp4", "d1.mp4", "rng-x.mp4"):
+                open(os.path.join(agent.CLIPS, f), "w").write("x"); os.utime(os.path.join(agent.CLIPS, f), (old, old))
+            self.assertEqual(agent.clip_night_tick(), 2)
+            self.assertEqual(agent.clip_night_tick(), 0)           # not again
+            self.assertEqual(sorted(looked), ["d1.mp4", "n1.mp4"])
+            agent._clipsl["key"] = None
+            got = {c["name"]: c["night"] for c in agent._clips_list()}
+            self.assertEqual(got, {"n1.mp4": True, "d1.mp4": False})
+            os.remove(os.path.join(agent.CLIPS, "n1.mp4")); agent.clip_night_tick()
+            self.assertEqual(json.load(open(agent.NIGHT_FILE)), {"d1.mp4": False})   # a gone clip is forgotten
+        finally:
+            agent.CLIPS, agent.NIGHT_FILE, agent._clip_daynight, agent._probe = real; agent._night.update(v=None); agent._clipsl["key"] = None
+
+
 class RecordingsOnVolume1(Base):
     """He moved the recordings to Volume 1 (Dec 13): the camera app named it /volume1/Surveillance1, so the scripts
     and checks look in /volume[12]/Surveillance* (from the first form and from the one made earlier that day)."""

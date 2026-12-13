@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.addInitScript(() => {
     const now = Date.now() / 1000;
-    const clips = ["a", "b", "c", "d"].map((k, i) => ({ name: `face_${k}.mp4`, t: now - 600 * (i + 1), dur: 84, cams: ["Cam3"], mix: false }));
+    const clips = ["a", "b", "c", "d"].map((k, i) => ({ name: `face_${k}.mp4`, t: now - 600 * (i + 1), dur: 84, cams: ["Cam3"], mix: false, night: [false, true, null, false][i] }));
     const state = { speaker: true, cats: [], tags: [], cams_tv: true, cams: [{ name: "Cam3", label: "Outdoor", ok: true, net: true }], tv: "on", live: false, yasmina: {}, hosts: {}, clips, problems: [],
       tvq: { now: "", queue: [], done: {} } };
     // the NAS: the first picked plays, the next ones wait; «finish» moves the line on
@@ -28,6 +28,11 @@ const { chromium } = require('playwright');
   for (const k of ["c", "a", "d"]) { await p.evaluate((k) => document.querySelector(`[data-clip="face_${k}.mp4"]`).click(), k); await p.waitForTimeout(2500); }
   await p.waitForTimeout(6000);
   const nums = () => p.$$eval('.clrow', (a) => a.map((e) => e.dataset.clip.slice(5, 6) + ':' + ((e.querySelector('.clnum') || {}).textContent || '-')).join(' '));
+  // he asked Dec 13: 24-hour times and a sun / moon from what the camera saw
+  const dn = await p.$$eval('.clrow', (a) => a.map((e) => e.dataset.clip.slice(5, 6) + ':' + (e.querySelector('.cldn.sun') ? 'sun' : e.querySelector('.cldn.moon') ? 'moon' : '-')).join(' '));
+  if (dn !== 'a:sun b:moon c:- d:sun') errs.push('sun/moon: ' + dn);
+  const tt = await p.$$eval('.clrow .ri b', (a) => a.map((e) => e.textContent.trim()));
+  if (tt.some((x) => /[صم]\s*$|AM|PM/.test(x) || !/^[٠-٩0-9]{2}:[٠-٩0-9]{2}/.test(x))) errs.push('24-hour: ' + tt.join(','));
   let n = await nums(); if (n !== 'a:2 b:- c:1 d:3') errs.push('order: ' + n);
   await p.screenshot({ path: require('os').tmpdir() + '/cc-clips.png' });
   const hold = async (k) => { const r = await p.$eval(`[data-clip="face_${k}.mp4"]`, (e) => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });

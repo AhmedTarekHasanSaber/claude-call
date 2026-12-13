@@ -81,6 +81,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   problem `tv-clip-black` for the NAS's Claude (VLC Settings → Video → Hardware acceleration); each step logged
   «clip X: black, after …: N». Also after a wake: `KEYCODE_WAKEUP` + 12 s before the first clip, 25 s for the
   player to come up, «no player came up» = the same clip once more (the file is fine). Lengths: ffprobe, `_clipdur`.
+  «الكليبات»: 24-hour times and a sun / moon per clip from what the camera saw (Dec 13, see AGREEMENTS).
   «الكليبات»: the picked ones carry their play order (1 = on the TV now, glowing), a finished one loses its mark
   (`tvq` = now / queue / done, op `tvq` polled every 5 s while any plays); a clip playing is never queued again and its
   waiting copy goes when it starts. A long press (he asked): waiting = out of the line, playing = stops and the next
