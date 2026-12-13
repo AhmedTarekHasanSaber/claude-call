@@ -62,6 +62,9 @@ Rules for whoever changes this project (a person or Claude):
   thumbnails / chapter pictures / loudness as scheduled tasks; it still notices a new file by itself (FSEvents). Plex
   itself stays up for watching. Backups: Tdarr configs `library-before-*.json`, Plex config `Preferences-before-*.xml`.
   Test: `TdarrOnceADay`.
+- The NAS's NVMe drives are the top priority (he said Dec 13): nothing new writes on them without need; ours writes
+  under 1 GB a day idle (checked Dec 13, /proc io in claude-home). The RAID 1 stays. Open: TarekAIBrain / ollama (his)
+  loads a big model every 5 min: RAM full, ~4 GB swap on the system SSD, ollama ~350 GB a day; waiting for his choice.
 - whasync, Tdarr, Themerr run once a day 19:00-22:00 (he asked Dec 13: «خليهم كلهم يشتغلوا مره واحده اتوماتيك من ٧ ل ١٠ الا
   لو انا دخلت عملت حاجه on demand»; whasync wrote 70-200 GB a day on the NVMe with its live WhatsApp session):
   `quiet_tick` (every minute, `/data/quiet.json`) starts them at 19:00 (out of the portal's manual-off + docker start;

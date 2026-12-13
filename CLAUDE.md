@@ -8,6 +8,9 @@ The owner talks Egyptian Arabic. Reply in Egyptian colloquial, not فصحى.
 one is a bug (Dec 13 he found the split screens, the Gemini text and more back to zero after a night of work).
 He said Dec 12: «مهم جدا القواعد اللي اقولها نثبتها عشان مش كل شويه نكررها». Every new rule he states goes here at once.
 - Reply in Egyptian colloquial Arabic, the short notes while working too (never English, never فصحى).
+- The NAS's NVMe drives come first (he said Dec 13 «ادي الحفاظ علي ال nvmi بتاع ال nas الاولويه القصوي»): before adding
+  anything that writes on the NAS, keep it off the disks (RAM / tmpfs, batched, rare); never add swap pressure; keep the
+  RAID 1 (it is what saves him when one dies). The small system SSD (nvme2n1, 128 GB, UGOS) is the one at risk (swap).
 - Fix it yourself and check it worked (-diag / -log / state); he wants repair, not a report.
 - A call rings only once Claude's greeting is ready («جمع الكلام الاول عالاقل ال greeting و بعد كده اتصل»): the call
   screen opens silent, Gemini makes the hello and holds it (`prime`), `Native.helloReady` starts the ring (APK 37,
