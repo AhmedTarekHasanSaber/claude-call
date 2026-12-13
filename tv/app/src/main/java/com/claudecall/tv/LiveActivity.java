@@ -14,27 +14,21 @@ import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.TextClock;
 import android.widget.TextView;
 
-import androidx.media3.common.MediaItem;
-import androidx.media3.common.PlaybackException;
-import androidx.media3.common.PlaybackParameters;
-import androidx.media3.common.Player;
-import androidx.media3.common.VideoSize;
-import androidx.media3.common.util.UnstableApi;
-import androidx.media3.exoplayer.DefaultLoadControl;
-import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.exoplayer.rtsp.RtspMediaSource;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.videolan.libvlc.LibVLC;
+import org.videolan.libvlc.Media;
+import org.videolan.libvlc.MediaPlayer;
+import org.videolan.libvlc.util.VLCVideoLayout;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -46,57 +40,60 @@ import java.util.List;
  * again, back on the grid = out. Logs (tag ClaudeTV, names only, never a link: they carry the camera's password)
  * say which camera shows a picture, for the NAS to check.
  */
-@androidx.annotation.OptIn(markerClass = UnstableApi.class)
 public class LiveActivity extends Activity {
     static final String TAG = "ClaudeTV";
+    static final int CACHE_MS = 300;   // what VLC holds before showing: the delay behind the camera
 
     final Handler h = new Handler(Looper.getMainLooper());
     final List<Tile> tiles = new ArrayList<>();
+    LibVLC vlc;
     FrameLayout root;
     TextView empty;
     int full = -1;   // the camera shown alone, -1 = the grid
 
     class Tile {
         String name, label, lo, hi, now;
-        FrameLayout box; SurfaceView sv; TextView tag, status;
-        ExoPlayer p; int vw = 16, vh = 9; boolean seen; int fails;
+        FrameLayout box; VLCVideoLayout video; TextView tag, status;
+        MediaPlayer p; boolean seen; int fails;
         final Runnable retry = () -> open(now);
+        final Runnable stuck = () -> { if (!seen) again("no picture in 12 s"); };
 
         void open(String url) {
             now = url;
-            if (p != null) p.release();
-            // start the moment a few frames are in, and never keep a backlog (a backlog = delay)
-            DefaultLoadControl lc = new DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(500, 20000, 100, 250).setPrioritizeTimeOverSizeThresholds(true).build();
-            p = new ExoPlayer.Builder(LiveActivity.this).setLoadControl(lc).build();
-            p.setVideoSurfaceView(sv);
-            p.setVolume(isLoud() ? 1f : 0f);
-            p.addListener(new Player.Listener() {
-                @Override public void onPlaybackStateChanged(int st) {
-                    if (st == Player.STATE_READY) { status.setVisibility(View.GONE); fails = 0; }
-                    else if (st == Player.STATE_BUFFERING && !seen) say("بيوصل…");
-                    else if (st == Player.STATE_ENDED) again("the stream ended");
-                }
-                @Override public void onRenderedFirstFrame() {
-                    if (!seen) Log.i(TAG, "picture " + name + (url.equals(hi) && !hi.equals(lo) ? " (full)" : ""));
-                    seen = true; status.setVisibility(View.GONE);
-                }
-                @Override public void onPlayerError(PlaybackException e) { again(e.getErrorCodeName()); }
-                @Override public void onVideoSizeChanged(VideoSize v) {
-                    if (v.width > 0 && v.height > 0) { vw = (int) (v.width * v.pixelWidthHeightRatio); vh = v.height; fit(); }
+            release();
+            p = new MediaPlayer(vlc);
+            p.attachViews(video, null, false, false);
+            p.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);   // as big as fits, never stretched
+            Media m = new Media(vlc, Uri.parse(url));
+            m.setHWDecoderEnabled(true, false);
+            m.addOption(":network-caching=" + CACHE_MS);
+            m.addOption(":rtsp-tcp");
+            p.setMedia(m);
+            m.release();
+            final MediaPlayer me = p;
+            p.setEventListener(ev -> {
+                if (me != p) return;
+                switch (ev.type) {
+                    case MediaPlayer.Event.Vout:
+                        if (ev.getVoutCount() > 0 && !seen) {
+                            seen = true; fails = 0; status.setVisibility(View.GONE); h.removeCallbacks(stuck);
+                            Log.i(TAG, "picture " + name + (url.equals(hi) && !hi.equals(lo) ? " (full)" : ""));
+                        }
+                        break;
+                    case MediaPlayer.Event.EncounteredError: again("VLC error"); break;
+                    case MediaPlayer.Event.EndReached: again("the stream ended"); break;
                 }
             });
-            p.setMediaSource(new RtspMediaSource.Factory().setForceUseRtpTcp(true).setTimeoutMs(8000)
-                    .createMediaSource(MediaItem.fromUri(Uri.parse(url))));
-            p.prepare();
-            p.setPlayWhenReady(true);
+            p.play();
+            p.setVolume(isLoud() ? 100 : 0);
+            h.removeCallbacks(stuck); h.postDelayed(stuck, 12000);
         }
 
         void again(String why) {
             fails++; seen = false;
             Log.w(TAG, "no picture " + name + ": " + why + " (try " + fails + ")");
             say(fails > 2 ? "الكاميرا مش بترد، بحاول تاني…" : "بيوصل…");
-            h.removeCallbacks(retry);
+            h.removeCallbacks(retry); h.removeCallbacks(stuck);
             h.postDelayed(retry, Math.min(15000, 2000L * fails));
         }
 
@@ -104,21 +101,17 @@ public class LiveActivity extends Activity {
 
         boolean isLoud() { int i = tiles.indexOf(this); return full >= 0 ? i == full : box.hasFocus() || (focused() < 0 && i == 0); }
 
-        void fit() {   // the picture as big as it fits in its box, never stretched
-            int bw = box.getWidth(), bh = box.getHeight();
-            if (bw == 0 || bh == 0) return;
-            int w = bw, hh = bw * vh / vw;
-            if (hh > bh) { hh = bh; w = bh * vw / vh; }
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, hh, Gravity.CENTER);
-            sv.setLayoutParams(lp);
+        void release() {
+            h.removeCallbacks(retry); h.removeCallbacks(stuck);
+            if (p != null) { MediaPlayer o = p; p = null; o.setEventListener(null); o.stop(); o.detachViews(); o.release(); }
         }
-
-        void release() { h.removeCallbacks(retry); if (p != null) { p.release(); p = null; } }
     }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        vlc = new LibVLC(this, new ArrayList<>(Arrays.asList("--rtsp-tcp", "--network-caching=" + CACHE_MS,
+                "--clock-jitter=0", "--clock-synchro=0", "--drop-late-frames", "--skip-frames", "--no-stats", "--no-sub-autodetect-file")));
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
@@ -161,8 +154,8 @@ public class LiveActivity extends Activity {
             t.box = new FrameLayout(this);
             t.box.setFocusable(true);
             t.box.setBackgroundColor(Color.rgb(19, 18, 9));
-            t.sv = new SurfaceView(this);
-            t.box.addView(t.sv, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+            t.video = new VLCVideoLayout(this);
+            t.box.addView(t.video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
             t.tag = text(t.label, 22, true);
             t.tag.setBackground(round(0x99000000, 0));
             FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
@@ -176,7 +169,6 @@ public class LiveActivity extends Activity {
                 sound();
             });
             t.box.setOnClickListener(v -> toggle(tiles.indexOf(me)));
-            t.box.addOnLayoutChangeListener((v, l, tp, r, bt, ol, ot, or, ob) -> me.fit());
             tiles.add(t);
             root.addView(t.box);
         }
@@ -184,17 +176,18 @@ public class LiveActivity extends Activity {
         clock.setFormat12Hour("HH:mm:ss"); clock.setFormat24Hour("HH:mm:ss");
         clock.setTextColor(Color.WHITE); clock.setTextSize(24); clock.setTypeface(Typeface.DEFAULT_BOLD);
         clock.setPadding(18, 6, 18, 6); clock.setBackground(round(0x99000000, 0));
-        root.addView(clock, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL) {{ bottomMargin = 20; }});
-        empty = text("مفيش كاميرات لسه: افتح البث الحي من تطبيق Claude Call", 28, false);
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        cl.bottomMargin = 20;
+        root.addView(clock, cl);
+        empty = text("مفيش كاميرات لسه: افتح البث الحي من تطبيق فريدة", 28, false);
         empty.setVisibility(tiles.isEmpty() ? View.VISIBLE : View.GONE);
         root.addView(empty, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         StringBuilder names = new StringBuilder();
         for (Tile t : tiles) names.append(t.name).append(' ');
         Log.i(TAG, "showing " + tiles.size() + " camera(s): " + names.toString().trim());
         layout();
-        for (Tile t : tiles) t.open(t.lo);
+        root.post(() -> { for (Tile t : tiles) t.open(t.lo); });   // after the boxes have their size
         if (!tiles.isEmpty()) tiles.get(0).box.requestFocus();
-        h.removeCallbacks(catchUp); h.postDelayed(catchUp, 2000);
     }
 
     /** A grid of 16:9 boxes as big as the screen allows: 1 = whole screen, 2 = side by side, 3-4 = 2×2, up to 3×3. */
@@ -232,34 +225,21 @@ public class LiveActivity extends Activity {
         Tile t = tiles.get(k);
         if (full < 0) {
             full = k; t.box.setForeground(null);
-            if (!t.hi.equals(t.lo)) { t.seen = false; t.say("بيوصل…"); t.open(t.hi); }   // alone = the better stream
-            for (int j = 0; j < tiles.size(); j++) if (j != k) { Tile o = tiles.get(j); o.release(); }
+            for (int j = 0; j < tiles.size(); j++) if (j != k) tiles.get(j).release();
+            layout();
+            if (!t.hi.equals(t.lo)) { t.seen = false; t.say("بيوصل…"); t.box.post(() -> t.open(t.hi)); }   // alone = the better stream
         } else {
             full = -1;
-            if (!t.now.equals(t.lo)) t.open(t.lo);
-            for (int j = 0; j < tiles.size(); j++) if (j != k) tiles.get(j).open(tiles.get(j).lo);
+            layout();
+            root.post(() -> { for (Tile o : tiles) if (o != t || !t.now.equals(t.lo)) o.open(o.lo); });
         }
-        layout(); sound();
+        sound();
         t.box.requestFocus();
     }
 
     int focused() { for (int k = 0; k < tiles.size(); k++) if (tiles.get(k).box.hasFocus()) return k; return -1; }
 
-    void sound() { for (Tile t : tiles) if (t.p != null) t.p.setVolume(t.isLoud() ? 1f : 0f); }
-
-    /** Live means now: a camera that fell behind (a Wi-Fi hiccup) plays a little faster until it is caught up. */
-    final Runnable catchUp = new Runnable() {
-        @Override public void run() {
-            for (Tile t : tiles) {
-                if (t.p == null) continue;
-                long ahead = t.p.getTotalBufferedDuration();
-                float sp = t.p.getPlaybackParameters().speed;
-                if (ahead > 900 && sp == 1f) t.p.setPlaybackParameters(new PlaybackParameters(1.25f));
-                else if (ahead < 300 && sp != 1f) t.p.setPlaybackParameters(PlaybackParameters.DEFAULT);
-            }
-            h.postDelayed(this, 1000);
-        }
-    };
+    void sound() { for (Tile t : tiles) if (t.p != null) t.p.setVolume(t.isLoud() ? 100 : 0); }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
@@ -279,12 +259,15 @@ public class LiveActivity extends Activity {
 
     @Override protected void onStop() {   // off the screen = nothing pulls the cameras
         super.onStop();
-        h.removeCallbacks(catchUp);
         for (Tile t : tiles) t.release();
         if (!isFinishing()) { Log.i(TAG, "left the screen"); finish(); }
     }
 
-    @Override protected void onDestroy() { super.onDestroy(); for (Tile t : tiles) t.release(); }
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        for (Tile t : tiles) t.release();
+        if (vlc != null) { vlc.release(); vlc = null; }
+    }
 
     TextView text(String s, int sp, boolean bold) {
         TextView v = new TextView(this);

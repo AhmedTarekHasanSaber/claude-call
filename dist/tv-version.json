@@ -1,1 +1,1 @@
-{"versionCode": 1, "notes": "Claude TV: the cameras live on the TV straight over RTSP, split screen"}
+{"versionCode": 2, "notes": "Claude TV on libVLC: plays the cameras Media3 refused (empty sprop, audio that never comes)"}

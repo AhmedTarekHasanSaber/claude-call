@@ -42,7 +42,7 @@ Rules for whoever changes this project (a person or Claude):
 
 - **The cameras live on the TV: straight from the cameras, split screen, least delay** (he asked Dec 13 «باقل letency
   و فشاشات مقسومه… لو الموضوع مستدعي تبني apk عالتلفزيون اعمل كده»): «Claude TV» (`tv/`, package com.claudecall.tv,
-  `dist/claude-tv.apk` + `dist/tv-version.json`) opens every camera's RTSP itself with Media3 in a grid (2 = side by
+  `dist/claude-tv.apk` + `dist/tv-version.json`) opens every camera's RTSP itself with libVLC (300 ms cache) in a grid (2 = side by
   side, 3-4 = 2×2, up to 3×3), no ffmpeg/HLS (VLC on the NAS's HLS was ~8 s behind); arrows pick a camera (its sound),
   OK = it alone in the main stream, back = grid / out. The NAS installs it over adb (`_tv_app_ready`, from GitHub's
   copy, also every 6 h from `watch_tv_alive`), opens it (`tv live <base64>`), checks its log for a picture per camera
