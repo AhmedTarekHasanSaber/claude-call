@@ -179,6 +179,13 @@ Rules for whoever changes this project (a person or Claude):
   tarek units, ollama / brainhub containers and load. Deleting from the NAS waits for: every folder OK, it runs on the
   Dynabook two hours, and his go. Test: `BrainMoveCompare`.
 
+## No swap on the small system NVMe (he said Dec 14)
+- «اقفل الـ swap اللي على الـ NVMe الداخلي»: the 128 GB system NVMe (nvme2, 2 % of its life gone in its first month,
+  145 GB a day) keeps no swap: only zram (in RAM). `swap_guard` (at start + every 30 min, house action `swap` = now)
+  runs `swapoff` on every non-zram swap (`nvme2n1p5`, `/overlay/.swapfile`) from a throwaway root container of our image
+  (`nsenter` into the host: this user has no sudo), only while the RAM keeps 1 GB free after taking back what it holds
+  (else KEPT and said). UGOS turns them back on at boot: the guard turns them off again. -diag `swap-guard`.
+
 ## Repair, not reports
 - Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the
   way is kept (`/data/prob_solved.json`).

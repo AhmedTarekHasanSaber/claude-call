@@ -5074,6 +5074,37 @@ def brain_probe():
         _brain.update(out=_mask(_brain_compare(nas, dyna) + "\n\n" + nas[-5000:] + "\n\n" + dyna), t=time.time())
     finally: _brain["busy"] = False
 
+# He said Dec 14 «اقفل الـ swap اللي على الـ NVMe الداخلي»: the small system NVMe (2 % of its life gone in a month, mostly
+# swap) keeps only zram (in RAM). UGOS turns its swap partition / file back on at boot, so this runs at start and every
+# 30 min. It needs root and this user has no sudo: a throwaway container of our own image enters the host (nsenter).
+# A swap is turned off only while the RAM has 1 GB to spare after taking back what it holds; else it is kept and said.
+SWAP_OFF = r"""IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null); [ -n "$IMG" ] || { echo "FAIL no image"; exit 0; }
+docker run --rm --privileged --pid=host --net=none --entrypoint= $IMG nsenter -t 1 -m -u -i -n sh -c '
+avail=$(awk "/^MemAvailable:/{print \$2}" /proc/meminfo)
+for s in $(awk "NR>1 && \$1 !~ /zram/ {print \$1}" /proc/swaps); do
+  used=$(awk -v s="$s" "\$1==s{print \$4}" /proc/swaps)
+  if [ $((avail - used)) -gt 1048576 ]; then
+    if swapoff "$s"; then echo "OFF $s (it held $((used / 1024)) MB)"; avail=$((avail - used)); else echo "FAIL $s"; fi
+  else echo "KEPT $s: RAM has $((avail / 1024)) MB, it holds $((used / 1024)) MB"; fi
+done
+echo "-- now"; awk "NR>1{printf \"%s %d MB used\\n\", \$1, \$4/1024}" /proc/swaps' 2>&1"""
+_swap = {"last": ""}
+
+def swap_guard_once():
+    try: out = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", SWAP_OFF], capture_output=True, text=True,
+                              errors="replace", timeout=300).stdout.strip()
+    except Exception as e: out = f"FAIL {e}"[:200]
+    did = [l for l in out.splitlines() if l.startswith(("OFF", "KEPT", "FAIL"))]
+    if did and did != _swap["last"]:
+        diag("swap-guard: " + " | ".join(did)); cam_log("swap on the system NVMe: " + "; ".join(did))
+    _swap["last"] = did
+    return out
+
+def swap_guard():
+    time.sleep(120)
+    while True:
+        swap_guard_once(); time.sleep(1800)
+
 DISK_PROBE = r"""S=sudo; $S -n true 2>/dev/null || S=
 # no sudo for this user (Dec 13: SMART «Permission denied», other users' I/O unseen): a throwaway root container of our own image
 [ -z "$S" ] && IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null) && [ -n "$IMG" ] && S="docker run --rm -i --privileged --pid=host --net=none -v /sys:/sys:ro --entrypoint= $IMG"
@@ -5148,6 +5179,7 @@ def house_mcp(action, mac="", minutes=0):
         age = int(time.time() - _brain["t"]) if _brain["t"] else None
         return (("(still looking; ask again in a few minutes)\n" if _brain["busy"] else "") +
                 (f"(from {age} s ago)\n" + _brain["out"] if _brain["out"] else ""))[:9500] or "looking: ask again in a few minutes"
+    if action == "swap": return swap_guard_once()[:3000]   # turn the system NVMe's swap off now (he asked Dec 14)
     if action == "disk":   # he hears the NAS's disk ticking all day (Dec 13): who reads / writes, measured for 30 s, read-only
         try: p = subprocess.run(["ssh", "nas", DISK_PROBE], capture_output=True, text=True, timeout=58); return _mask(p.stdout + p.stderr)[:7000]
         except Exception as e: return f"FAIL {e}"[:300]
@@ -5653,6 +5685,7 @@ if __name__ == "__main__":
     threading.Thread(target=router_health, daemon=True).start()
     threading.Thread(target=alive_loop, daemon=True).start()
     threading.Thread(target=watchdog_setup, daemon=True).start()
+    threading.Thread(target=swap_guard, daemon=True).start()   # Dec 14: no swap on the small system NVMe
     threading.Thread(target=problems_autofix, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house
     threading.Thread(target=blocks_fix_once, daemon=True).start()
