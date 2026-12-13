@@ -376,6 +376,66 @@ class TvBackAsItWas(unittest.TestCase):
         self.assertTrue(self.st["on"]); self.assertEqual(self.st["focus"], "com.plex/.Main"); self.assertEqual(self.st["vol"], "7")
 
 
+class LiveOnClaudeTv(unittest.TestCase):
+    """He asked Dec 13 for the cameras live on the TV with the least delay, in a split screen: Claude TV opens them
+    straight (RTSP); no picture = the NAS's stream in VLC; leaving it puts the TV back as it was."""
+    def setUp(self):
+        self.st = {"on": False, "focus": "", "vol": "12", "log": []}; self.cmds = []; self.logs = []
+        st = self.st
+        def tv(*a, t=40):
+            self.cmds.append(a); c = a[0]
+            if c == "status": return "on" if st["on"] else "off"
+            if c == "focus": return st["focus"]
+            if c == "playing": return ""
+            if c == "vol":
+                if len(a) > 1: st["vol"] = a[1]
+                return "volume " + st["vol"]
+            if c == "on": st["on"] = True; st["focus"] = "com.launcher/.Home"; return "TV is on"
+            if c == "off": st["on"] = False; return "off"
+            if c == "live":
+                st["focus"] = "com.claudecall.tv/.LiveActivity"
+                st["log"] = ["12-13 09:10:01.100 I/ClaudeTV( 99): showing 2 camera(s): Cam2 Cam3"] + st.get("pics", [])
+                return "Claude TV: live"
+            if c == "tvlog": return "\n".join(st["log"])
+            if c == "close" and a[1] == agent.TV_APP: st["focus"] = "com.launcher/.Home"; return "stopped"
+            return ""
+        self.real = (agent.tv, agent.cam_log, agent.time.sleep, agent.problem_ok, agent._live_app_watch)
+        agent.tv = tv; agent.cam_log = self.logs.append; agent.time.sleep = lambda s: None; agent.problem_ok = lambda *a, **k: None
+        agent._live_app_watch = lambda tok: None   # its own thread would outlive the test: called by hand below
+        self.clips = agent.CLIPS; agent.CLIPS = tempfile.mkdtemp()
+        agent.TV_ORIGIN.clear(); agent.live["app"] = 0
+        self.urls = {"Cam2": "rtsp://admin:x@cam2:554/h264/ch1/sub/av_stream", "Cam3": "rtsp://admin:y@cam3:554/h264/ch1/sub/av_stream"}
+    def tearDown(self):
+        agent.tv, agent.cam_log, agent.time.sleep, agent.problem_ok, agent._live_app_watch = self.real; agent.CLIPS = self.clips
+        agent.TV_ORIGIN.clear(); agent.live["app"] = 0
+
+    def test_both_cameras_straight_then_back_off(self):
+        self.st["pics"] = ["I/ClaudeTV( 99): picture Cam2", "I/ClaudeTV( 99): picture Cam3"]
+        r = agent._live_app(self.urls, {"Cam2": "البوابة", "Cam3": "بره"})
+        self.assertIn("شغال", r); self.assertTrue(agent.live["app"]); self.assertEqual(self.st["vol"], "20")
+        sent = [a for a in self.cmds if a[0] == "live"][0][1]
+        cams = json.loads(agent.base64.b64decode(sent))
+        self.assertEqual([c["n"] for c in cams], ["Cam2", "Cam3"])
+        self.assertEqual(cams[0]["hi"], "rtsp://admin:x@cam2:554/h264/ch1/main/av_stream")   # alone = the better stream
+        self.assertFalse(any("rtsp://admin" in l for l in self.logs))   # passwords never in the log
+        agent.live_stop("the owner")
+        self.assertIn(("close", agent.TV_APP), self.cmds)
+        self.assertFalse(self.st["on"]); self.assertEqual(self.st["vol"], "12")   # it was off: off again, his volume
+
+    def test_no_picture_means_vlc(self):
+        self.st["pics"] = ["W/ClaudeTV( 99): no picture Cam2: ERROR_CODE_IO_NETWORK_CONNECTION_FAILED (try 1)"]
+        self.assertIsNone(agent._live_app(self.urls, {}))
+        self.assertEqual(agent.live["app"], 0); self.assertIn(("close", agent.TV_APP), self.cmds)
+
+    def test_he_left_it(self):
+        self.st.update(on=True, focus="com.netflix/.Main", vol="9")
+        self.st["pics"] = ["I/ClaudeTV( 99): picture Cam3"]
+        agent._live_app(self.urls, {})
+        self.st["focus"] = "com.youtube/.Main"   # he opened YouTube from the remote
+        self.real[4](agent.live["app"])
+        self.assertEqual(agent.live["app"], 0); self.assertEqual(self.st["focus"], "com.youtube/.Main"); self.assertEqual(self.st["vol"], "9")
+
+
 class NightIsHisSleep(Base):
     """«وانت نايم» counts his airplane-mode sleep hours (he asked Dec 13), else 23:00 -> 08:00."""
     def test_window(self):

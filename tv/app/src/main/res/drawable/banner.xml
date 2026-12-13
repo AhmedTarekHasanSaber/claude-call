@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the TV home row tile: a warm tile with a 2×2 camera grid -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><size android:width="320dp" android:height="180dp" /><solid android:color="#1F1F1F" /><corners android:radius="12dp" /></shape></item>
+    <item android:left="96dp" android:top="34dp" android:right="164dp" android:bottom="96dp"><shape><solid android:color="#E8734A" /><corners android:radius="6dp" /></shape></item>
+    <item android:left="164dp" android:top="34dp" android:right="96dp" android:bottom="96dp"><shape><solid android:color="#F2A65A" /><corners android:radius="6dp" /></shape></item>
+    <item android:left="96dp" android:top="94dp" android:right="164dp" android:bottom="36dp"><shape><solid android:color="#F2A65A" /><corners android:radius="6dp" /></shape></item>
+    <item android:left="164dp" android:top="94dp" android:right="96dp" android:bottom="36dp"><shape><solid android:color="#E8734A" /><corners android:radius="6dp" /></shape></item>
+</layer-list>

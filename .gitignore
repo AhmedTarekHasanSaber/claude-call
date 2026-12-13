@@ -11,3 +11,7 @@ home-agent/.env
 home-agent/data/
 ClaudeCall-*.apk
 home-agent/_version.py
+tv/.gradle/
+tv/build/
+tv/app/build/
+tv/local.properties

@@ -5,6 +5,7 @@
 #   pos <package>                           where that app's film is now, in seconds (empty = unknown)
 #   vol [up|down] [N] | vol N | mute        volume (vol 12 = set to 12)
 #   apps | open <app> | close <app>         installed apps / open by name or package / stop
+#   live <base64 cams> | appver <pkg> | install <apk> | tvlog [N]   Claude TV (cameras straight over RTSP)
 #   home | back | ok | up | down | left | right | play | pause | next | prev | key <KEYCODE>
 #   youtube <words> | url <link> | type <text>
 #   input <hdmi1|hdmi2|hdmi3|tv>            switch input (if the TV allows it)
@@ -133,6 +134,14 @@ case "$cmd" in
       || a shell monkey -p "$pkg" 1 >/dev/null 2>&1
     echo "opened $pkg" ;;
   close) connect && a shell am force-stop "$1" && echo "stopped $1" ;;
+  live) connect || exit 1   # tv live <base64 of the camera list>: Claude TV shows them straight from the cameras
+    awake || key KEYCODE_WAKEUP
+    a shell am start -n com.claudecall.tv/.LiveActivity --es cams "$1" >/dev/null 2>&1 && echo "Claude TV: live" ;;
+  appver) connect || exit 1   # the installed versionCode of a package (empty = not installed)
+    a shell dumpsys package "$1" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2 ;;
+  install) connect || exit 1; a install -r "$1" 2>&1 | tr -d '\r' | tail -2 ;;
+  tvlog) connect || exit 1   # what Claude TV said (camera names only: its links carry passwords and are never logged)
+    a logcat -d -v time -s ClaudeTV:I 2>/dev/null | tr -d '\r' | tail -"${1:-40}" ;;
   home) connect && key KEYCODE_HOME ;;
   back) connect && key KEYCODE_BACK ;;
   ok) connect && key KEYCODE_DPAD_CENTER ;;

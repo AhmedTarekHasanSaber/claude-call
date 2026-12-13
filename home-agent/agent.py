@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import hashlib, json, os, re, shutil, socket, subprocess, threading, time, urllib.parse, urllib.request, uuid
+import base64, hashlib, json, os, re, shutil, socket, subprocess, threading, time, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -870,6 +870,8 @@ def watch_tv_alive():
                     r = tv("keepnet"); st["keep_at"] = now
                     if "doze=off" not in r: log("keepnet failed: " + r[-120:]); problem("tv-keepnet", "التلفزيون ممكن يفصل من الشبكة وهو نايم", "keepnet فشل: " + r[-150:])
                     else: problem_ok("tv-keepnet")
+                if now - st.get("app_at", 0) > 6 * 3600:   # Claude TV there and current before he presses «بث حي»
+                    st["app_at"] = now; threading.Thread(target=_tv_app_ready, daemon=True).start()
                 if not os.path.exists(TV_FIX2_DONE) and not _tvfix["running"] and s.startswith("on"):
                     _tvfix["running"] = True
                     threading.Thread(target=_tv_fix2, daemon=True).start()
@@ -1451,7 +1453,11 @@ RTSP_FILE = "/data/cam_rtsp.json"   # {"Cam1": "rtsp://user:pass@ip:554/...", ..
 LIVE_DONE = "/data/live_setup.done"
 LIVE_MAX = int(os.environ.get("LIVE_TV_MINUTES", "30")) * 60
 LIVE_VOL = "20"   # he asked Dec 13: the live view at 20 like the clips, his own volume back after
-live = {"p": None, "t": 0}
+live = {"p": None, "t": 0, "app": 0}   # app: when Claude TV started showing the cameras (0 = not)
+TV_APP = "com.claudecall.tv"   # Claude TV (tv/ in the repo): every camera straight over RTSP in a grid, under a second behind
+TV_APK = "/data/claude-tv.apk"
+TV_APP_TRY = {"t": 0, "want": 0}
+LIVE_APP_MAX = int(os.environ.get("LIVE_APP_MINUTES", "120")) * 60   # nothing runs on the NAS: it may stay longer
 
 def live_setup():
     result, sid = run_claude(
@@ -1526,9 +1532,101 @@ def _tv_restore(what):
     cam_log(f"after the {what}: " + tv("back-to", o["before"], *(["play"] if o["playing"] else [])))
     if o["playing"]: _film_check(o["playing"], o["at0"])
 
-def live_stop(why="", restore=True):
-    """restore=False: something else takes the TV over now (a new live view, a camera clip) and keeps its «before»."""
+def _tv_app_ready():
+    """Claude TV on the TV at the version in dist/tv-version.json: installed over adb from GitHub's copy when missing
+    or older (once per 6 h when that fails). True = it can show the cameras."""
+    try:
+        want = int(json.loads(urllib.request.urlopen(
+            f"https://raw.githubusercontent.com/{REPO}/main/dist/tv-version.json?t={int(time.time())}", timeout=20).read())["versionCode"])
+    except Exception: want = 1   # no internet: whatever is installed will do
+    have = tv("appver", TV_APP)
+    have = int(have) if have.isdigit() else 0
+    if have >= want: return True
+    if TV_APP_TRY["want"] == want and time.time() - TV_APP_TRY["t"] < 6 * 3600: return have > 0
+    TV_APP_TRY.update(t=time.time(), want=want)
+    try:
+        data = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/dist/claude-tv.apk?t={int(time.time())}", timeout=120).read()
+        if not data.startswith(b"PK"): raise ValueError("not an apk")
+        with open(TV_APK, "wb") as f: f.write(data)
+    except Exception as e:
+        cam_log(f"Claude TV: couldn't download it: {str(e)[:120]}"); return have > 0
+    out = tv("install", TV_APK, t=300)
+    v = tv("appver", TV_APP)
+    ok = v.isdigit() and int(v) >= want
+    cam_log(f"Claude TV {want} installed on the TV" if ok else f"Claude TV: install failed ({have or 'none'} there): {out[-160:]}")
+    return ok or have > 0
+
+def _tv_app_seen():
+    """The cameras Claude TV showed a picture of since it last opened (its log: «picture Cam2»), and its last complaint."""
+    lines = tv("tvlog", "60").splitlines()
+    k = max([i for i, l in enumerate(lines) if "showing " in l] or [0])
+    seen = {m.group(1) for l in lines[k:] for m in [re.search(r"(?<!no )picture (\S+)", l)] if m}
+    bad = [l.split("ClaudeTV", 1)[-1].lstrip("():0123456789 ") for l in lines[k:] if "no picture" in l]
+    return seen, (bad[-1] if bad else "")
+
+def _hi(u):   # alone on the screen = the camera's better stream (EZVIZ: …/ch1/main/… next to …/ch1/sub/…)
+    return u.replace("/ch1/sub/", "/ch1/main/") if "/ch1/sub/" in u else u
+
+def _live_app(urls, labels):
+    """He asked Dec 13 «اشوف البث حي علي التلفزيون من الكاميرات باقل letency و فشاشات مقسومه … لو الموضوع مستدعي تبني
+    apk عالتلفزيون اعمل كده»: Claude TV opens every camera itself (RTSP, no ffmpeg, no HLS) in a grid. None = it didn't
+    show a picture: the NAS's stream in VLC is tried instead."""
+    pick = [(n, u) for n, u in urls.items() if u and (not labels or n in labels)][:MAX_TILES]
+    if not pick: return None
+    cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u)} for n, u in pick]
+    b64 = base64.b64encode(json.dumps(cams, ensure_ascii=False).encode()).decode()
+    _tv_take("live view")
+    if not tv("status").startswith("on"):
+        r = tv("on", t=100)
+        if "TV is on" not in r: return "التلفزيون مش بيفتح"
+        tv("key", "KEYCODE_WAKEUP"); time.sleep(4)
+    _tv_vol0(); tv("vol", LIVE_VOL)
+    up, out = "", ""
+    for k in range(2):   # it must really be in front: else once more from scratch
+        if k: tv("close", TV_APP); time.sleep(2)
+        out = tv("live", b64)
+        for _ in range(6):
+            time.sleep(2); up = tv("focus")
+            if up.startswith(TV_APP): break
+        if up.startswith(TV_APP): break
+    else:
+        cam_log(f"live view: Claude TV didn't come up ({_mask(up[:60] or out[-80:])})"); return None
+    seen, why, t0 = set(), "", time.time()
+    while time.time() - t0 < 25 and len(seen) < len(cams):   # a picture from each camera (or at least one) in 25 s
+        time.sleep(3); seen, why = _tv_app_seen()
+    if not seen:
+        tv("close", TV_APP); cam_log(f"live view: Claude TV showed no picture in 25 s ({_mask(why)[:120] or 'nothing said'})")
+        return None
+    live["app"] = tok = time.time()
+    miss = [c["n"] for c in cams if c["n"] not in seen]
+    cam_log(f"live view on TV (Claude TV, straight from the cameras): {', '.join(sorted(seen))}"
+            + (f"; no picture yet: {', '.join(miss)} ({_mask(why)[:80]})" if miss else ""))
+    problem_ok("live-tv")
+    threading.Thread(target=_live_app_watch, args=(tok,), daemon=True).start()
+    return f"البث الحي شغال على التلفزيون: {len(seen)} كاميرا ({', '.join(labels.get(n) or n for n in sorted(seen))})"
+
+def _live_app_watch(tok):
+    """Done when he leaves Claude TV (back, home, another app, the TV off) or after LIVE_APP_MAX."""
+    time.sleep(15)
+    while live.get("app") == tok:
+        f = tv("focus")
+        if not f.startswith(TV_APP) and (f or not tv("status").startswith("on")): live_stop("TV left the player", tok=tok); return
+        if time.time() - tok > LIVE_APP_MAX: live_stop("ended", tok=tok); return
+        time.sleep(10)
+
+LIVE_LOCK = threading.RLock()   # one stop at a time: the watcher and a tap stopping together put the TV back twice
+
+def live_stop(why="", restore=True, tok=None):
+    """restore=False: something else takes the TV over now (a new live view, a camera clip) and keeps its «before».
+    tok: the watcher's Claude TV start; it stops only that one (not one a tap already stopped or started anew)."""
+    with LIVE_LOCK:
+        if tok is not None and live.get("app") != tok: return
+        _live_stop(why, restore)
+
+def _live_stop(why, restore):
     p = live["p"]; live["p"] = None
+    app = live.get("app"); live["app"] = 0
+    if app and why != "TV left the player": tv("close", TV_APP)   # off the screen it lets the cameras go by itself
     if p and p.poll() is None:
         p.terminate()
         try: p.wait(10)
@@ -1538,14 +1636,14 @@ def live_stop(why="", restore=True):
     if other:
         try: os.kill(other, 15)
         except OSError: pass
-    if other or p: cam_log("live view stopped" + (": " + why if why else ""))
+    if other or p or app: cam_log("live view stopped" + (": " + why if why else ""))
     try: os.remove(LIVE_PID)
     except OSError: pass
     for f in os.listdir(CLIPS):
         if f.startswith("live"):
             try: os.remove(os.path.join(CLIPS, f))
             except OSError: pass
-    if restore and TV_ORIGIN.get("by") == "live view" and (p or other or why):
+    if restore and TV_ORIGIN.get("by") == "live view" and (p or other or app or why):
         if why == "TV left the player": _tv_release(why)
         else:
             if p or other: tv("close", "org.videolan.vlc")
@@ -1581,6 +1679,10 @@ def _live_start(on_tv):
         return _live_fail("مفيش لينكات الكاميرات لسه، بجهّزها", f"{RTSP_FILE}: {e}.")
     try: labels = {c.get("name"): c.get("label") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if not c.get("off")}
     except (OSError, ValueError): labels = {}
+    if on_tv and _tv_app_ready():   # Claude TV: straight from the cameras, under a second behind
+        r = _live_app(urls, labels)
+        if r: return r
+        cam_log("live view: the NAS's stream in VLC instead")
     errs = {}
     def answers(n, u):
         for _ in range(2):   # a camera busy with another viewer can refuse once
@@ -1730,7 +1832,7 @@ def _clip_round(replay=None):
         with clip_lock:
             first = clip_q[:MAX_TILES * 2]; clip_q.clear()
         if not first: return
-    if live["p"]: live_stop("a camera clip came", restore=False)   # the clips take the TV over with the live view's «before»
+    if live["p"] or live.get("app"): live_stop("a camera clip came", restore=False)   # the clips take the TV over with the live view's «before»
     if not replay: plan = _plan(first)
     o, _first = _tv_take("clips")   # several picked clips back to back: the TV as it was before the first one
     was_on = tv("status").startswith("on")   # now (on from the previous one in a chain): no wake needed
@@ -4313,7 +4415,7 @@ def devices_state():
         "hosts": _hosts_online(),
         "yasmina": yas_state(), "desk": _desk_quick(), "desk_err": _deskst.get("err", ""), "power": _power_info(),
         "clips_url": _clips_url(), "last_clip": _last_clip(), "clips": _clips_list(), "tvq": tvq_view(),
-        "live": bool((live["p"] and live["p"].poll() is None) or _live_pid()),   # the split-screen live view is on the TV now
+        "live": bool((live["p"] and live["p"].poll() is None) or _live_pid() or live.get("app")),   # the split-screen live view is on the TV now
         "update": (open(UPDATE_LOG).read().strip().splitlines() or [""])[-1][-200:] if os.path.exists(UPDATE_LOG) else "",
         "agent": RUNNING[:7] or (open(DEPLOYED).read().strip()[:7] if os.path.exists(DEPLOYED) else ""),
         "problems": problems_list(), "solved": solved_list(),

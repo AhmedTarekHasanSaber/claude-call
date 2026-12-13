@@ -40,6 +40,15 @@ Rules for whoever changes this project (a person or Claude):
   «before» for a chain (picked clips back to back, live then a clip): `TV_ORIGIN`, `_tv_take`, `_tv_restore`,
   `_tv_release`, `LIVE_VOL`. Test: `TvBackAsItWas`.
 
+- **The cameras live on the TV: straight from the cameras, split screen, least delay** (he asked Dec 13 «باقل letency
+  و فشاشات مقسومه… لو الموضوع مستدعي تبني apk عالتلفزيون اعمل كده»): «Claude TV» (`tv/`, package com.claudecall.tv,
+  `dist/claude-tv.apk` + `dist/tv-version.json`) opens every camera's RTSP itself with Media3 in a grid (2 = side by
+  side, 3-4 = 2×2, up to 3×3), no ffmpeg/HLS (VLC on the NAS's HLS was ~8 s behind); arrows pick a camera (its sound),
+  OK = it alone in the main stream, back = grid / out. The NAS installs it over adb (`_tv_app_ready`, from GitHub's
+  copy, also every 6 h from `watch_tv_alive`), opens it (`tv live <base64>`), checks its log for a picture per camera
+  (`tv tvlog`, names only, never a link), else falls back to VLC. Volume 20 and the TV back as it was, like before.
+  Tests: `LiveOnClaudeTv`, `TvBackAsItWas`.
+
 ## Internet lines and plans
 - Two lines: 140 GB (wan0) and 225 GB (wan1); the router fails over when one runs out. Each line shows a bar of what
   is left and «باقي N٪» only, no long text (he said «عك»). Left = what he typed from the line's app, counted down

@@ -1,0 +1,41 @@
+plugins { id 'com.android.application' }
+
+// The TV's own app (he asked Dec 13: the cameras live on the TV with the least delay, in a split screen).
+// Built with the phone app's gradle: ../android/gradlew -p tv assembleRelease -PversionCode=N
+def vc = (project.findProperty('versionCode') ?: '1') as Integer
+def ks = System.getenv('CC_KEYSTORE')
+
+android {
+    namespace 'com.claudecall.tv'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.claudecall.tv'
+        minSdk 21
+        targetSdk 34
+        versionCode vc
+        versionName "1.${vc}"
+    }
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('CC_KEYSTORE_PASS')
+                keyAlias 'claudecall'
+                keyPassword System.getenv('CC_KEYSTORE_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-rtsp:1.4.1'
+}
