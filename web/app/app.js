@@ -877,7 +877,7 @@
     return `<button class="hlines" data-h="usage">${ls.map((x) => {
       const pc = x.left == null || !x.gb ? null : Math.max(0, Math.min(100, x.left / x.gb * 100)), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";
       return `<div class="hln"><div class="hlt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.n)}${x.gw ? ` <em dir="ltr">${esc(x.gw)}</em>` : ""}</span>
-        <b class="${cls}">${pc == null ? "اكتب الفاضل ‹" : pc <= 0 ? "خلص" : (x.guess ? "~" : "") + "باقي " + Math.round(pc) + "٪"}</b></div>
+        <b class="${cls}">${pc == null ? "اكتب الفاضل ‹" : pc <= 0 ? "خلص" : (x.guess ? "~" : "") + "باقي " + pcLeft(pc)}</b></div>
         <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div></div>`; }).join("")}</button>`;
   }
   // one-tap shortcuts on the home screen for what he does most (each goes straight to the NAS, the answer as a toast)
@@ -1428,6 +1428,9 @@
   // a line on the usage page: its name, a bar that shrinks as its plan goes, and the % left; no long text under it
   // (he said Dec 12: «بدل العك ده حط خطين لكل باقي و رقم % للي باقي»). While the router hasn't counted the whole month and
   // he hasn't typed what is left, the % is plan − what was counted («تقريبًا»); a tap on the bars lets him type it exactly.
+  // the % left never rounds up (Dec 15: 0.99 GB gone of 225 read «باقي 100٪» and he asked why nothing was taken off
+  // the line in use): one decimal near the top, else whole numbers rounded down
+  const pcLeft = (pc) => (pc >= 99 && pc < 100 ? (Math.floor(pc * 10) / 10).toFixed(1) : String(Math.floor(pc))) + "٪";
   function lineLeft(x) {
     const base = x.gb || (x.anchor && x.anchor.left) || 0;
     // only what the NAS knows (his number counted down, or a month the router counted whole): no guess (Dec 13 the
@@ -1438,7 +1441,7 @@
   function lineBar(x) {
     const { pc, guess } = lineLeft(x), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";
     return `<div class="lnrow"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${!x.on ? " · واقف" : x.role === "active" ? " · شغال دلوقتي" : ""}</span>
-      <b class="${pc == null ? "warn" : cls}">${pc == null ? "حدّد الباقة ‹" : pc <= 0 ? "خلص" : (guess ? "~" : "") + "باقي " + Math.round(pc) + "٪"}</b></div>
+      <b class="${pc == null ? "warn" : cls}">${pc == null ? "حدّد الباقة ‹" : pc <= 0 ? "خلص" : (guess ? "~" : "") + "باقي " + pcLeft(pc)}</b></div>
       <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div>${x.gw ? `<small class="lgw" dir="ltr">${esc(x.gw)}</small>` : ""}</div>`;
   }
   function linesSheet(lines, save) {

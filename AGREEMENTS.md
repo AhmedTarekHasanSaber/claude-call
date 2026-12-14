@@ -107,6 +107,8 @@ Rules for whoever changes this project (a person or Claude):
   is left and «باقي N٪» only, no long text (he said «عك»). Left = what he typed from the line's app, counted down
   by what the router saw since; **no guess** from a month the router didn't count whole (Dec 13 the guessed bars
   were wrong). `_lines_view`, `lineLeft` / `lineBar` / `homeLines`. Test: `lines_ui.js`.
+- The % left never rounds up (`pcLeft`): Dec 15 0.99 GB used of 225 showed «باقي 100٪» and he asked why the line in
+  use wasn't charged. It was charged; the rounding hid it. Near the top it shows one decimal («باقي 99.5٪»).
 - The house plan and top-up use `_plan_gb` (it was `_plan`, see rule 4).
 - **The bill day renews everything by itself (he said Dec 15: «المفروض دي يحصلها reset automatic مع كل bill cycle يوم
   ١٥»).** On the 15th each line is its whole plan again and the month starts at 0 from 15/12, with nothing typed. NAS:
