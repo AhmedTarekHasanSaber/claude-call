@@ -84,6 +84,12 @@ Rules for whoever changes this project (a person or Claude):
   `quiet_tick` (every minute, `/data/quiet.json`) starts them at 19:00 (out of the portal's manual-off + docker start;
   whasync syncs when it starts, Tdarr finds new files), stops them at 22:00 (docker stop + into manual-off, which the
   NAS watchdog leaves alone); one he starts from the portal outside the hours runs 3 h, then stops. Test: `QuietHours`.
+- Dec 14 he widened it («كل ال docker اللي بتعمل tasks تشتغل مع بعض فنفس ال ٣ سعات … سيب بس whasync شغاله علي طول لكن ال
+  task اللي جواها تشتغل مره واحده فاليوم و ugreen link»): `QUIET` = Tdarr, Themerr, Posterizarr, Kopia, Kometa, ImageMaid,
+  Plex Auto Languages, together 19-22; a changed list acts at once (`quiet.json` `set`). whasync is out of it and up all
+  day (`whasync_once`, `/data/whasync_up_1214`); its own job once a day is the next step (house action `whasync` reads
+  what sets it). UGREEN Link is UGOS's own app: never touched. Plex, Tautulli, the portal, cam-live, Tailscale, Yasmina,
+  claude-home stay up. Kopia only 19-22 means the Mac / Dynabook backups must run in those hours.
 - Recordings: All-day on Volume 1 (`/volume1/Surveillance1`, he set it Dec 13 ~13:00, «الحل الأول»): the HDDs stay at 0.
   Motion-only broke the live view and the camera memory: cam-live (mediamtx, `/volume1/docker/cam-live`) feeds RTSP
   from the recording being written (`feed.py`, ~30-45 s behind), not from the cameras; its `/rec` mount now points

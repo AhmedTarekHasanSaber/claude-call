@@ -1505,7 +1505,11 @@ def tdarr_scan_once(now=None):
     except Exception as e:
         print("tdarr scan:", e, flush=True); return False
 
-QUIET = ("whasync", "tdarr", "themerr")   # he asked Dec 13: these work once a day 19-22, else only when he starts one
+# He asked Dec 13 for whasync / Tdarr / Themerr, then Dec 14: every container that does a job works together 19-22, not all
+# day: Tdarr, Themerr, Posterizarr, Kopia, Kometa, ImageMaid, Plex Auto Languages. whasync stays up all day (its own job
+# runs once a day, `whasync_once`); UGREEN Link is UGOS's own app, never touched.
+QUIET = ("tdarr", "themerr", "posterizarr", "kopia", "kometa", "imagemaid", "plex-auto-languages")
+QUIET_NAMES = "Tdarr, Themerr, Posterizarr, Kopia, Kometa, ImageMaid, Plex Auto Languages"
 QUIET_HOURS = (19, 22)
 QUIET_ON_DEMAND = 3 * 3600   # one he started himself outside the hours is stopped after this
 QUIET_FILE = "/data/quiet.json"
@@ -1523,24 +1527,25 @@ def _quiet_set(c, on, sh=_quiet_sh):
     else: sh(f"docker stop -t 60 {c}; grep -qx {c} {MANUAL_OFF} || echo {c} >> {MANUAL_OFF}")
 
 def quiet_tick(now=None, sh=_quiet_sh):
-    """Once a minute: whasync, Tdarr and Themerr run 19:00-22:00 (whasync syncs when it starts, Tdarr finds new files at
-    19:00), are stopped after; one he starts from the portal outside the hours runs QUIET_ON_DEMAND, then stops.
+    """Once a minute: the QUIET containers run 19:00-22:00 together (Tdarr finds new files at 19:00), are stopped after; one he starts from the portal outside the hours runs QUIET_ON_DEMAND, then stops.
     Returns what it did, for the tests."""
     now = now or time.time(); lt = time.localtime(now); today = time.strftime("%F", lt)
     try: st = json.load(open(QUIET_FILE))
     except (OSError, ValueError): st = {}
     did = []
+    if st.get("set") != list(QUIET):   # the list changed (Dec 14): put every one where its hours say, now
+        st.pop("started", None); st.pop("stopped", None); st["set"] = list(QUIET)
     if QUIET_HOURS[0] <= lt.tm_hour < QUIET_HOURS[1]:
         if st.get("started") != today:
             for c in QUIET: _quiet_set(c, True, sh); did.append(("start", c))
             st.update(started=today, od={})
-            cam_log("whasync, Tdarr, Themerr on for their hours (19-22)")
+            cam_log(f"{QUIET_NAMES} on for their hours (19-22)")
     else:
         period = today if lt.tm_hour >= QUIET_HOURS[1] else time.strftime("%F", time.localtime(now - 86400))
         if st.get("stopped") != period:
             for c in QUIET: _quiet_set(c, False, sh); did.append(("stop", c))
             st.update(stopped=period, od={})
-            cam_log("whasync, Tdarr, Themerr off till 19:00 (the disks rest; the portal starts one when he wants)")
+            cam_log(f"{QUIET_NAMES} off till 19:00 (the disks rest; the portal starts one when he wants)")
         else:
             up = _quiet_running(sh); od = st.setdefault("od", {})
             for c in QUIET:
@@ -1553,6 +1558,28 @@ def quiet_tick(now=None, sh=_quiet_sh):
                     cam_log(f"{c}: he started it {int((now - first) // 3600)} h ago: off again till 19:00")
     with open(QUIET_FILE, "w") as f: json.dump(st, f)
     return did
+
+WHASYNC_UP_DONE = "/data/whasync_up_1214"
+WHASYNC_PROBE = r"""c=whasync; echo "== image / command"; docker inspect -f '{{.Config.Image}} | entry {{json .Config.Entrypoint}} cmd {{json .Config.Cmd}} | restart {{.HostConfig.RestartPolicy.Name}}' $c
+echo "== env"; docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c
+echo "== mounts"; docker inspect -f '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' $c
+echo "== schedule words in its config"; for m in $(docker inspect -f '{{range .Mounts}}{{.Source}} {{end}}' $c); do [ -d "$m" ] && grep -rniE 'cron|schedul|interval|every|sync_(at|time|hour)|period' "$m" --include='*.json' --include='*.y*ml' --include='*.env' --include='*.conf' --include='*.ini' --include='*.toml' --include='*.txt' 2>/dev/null | head -20; done
+echo "== inside"; docker exec $c sh -c 'ls /app 2>/dev/null | head -30; crontab -l 2>/dev/null; ls /etc/cron* 2>/dev/null' 2>&1 | head -40
+echo "== log"; docker logs --tail 40 $c 2>&1 | cut -c1-200"""
+
+def whasync_once():
+    """Dec 14 he said whasync stays up all the time, its job once a day: out of the quiet list and back up (once), and
+    what decides how often its job runs, read for the next step (house action `whasync`)."""
+    if not os.path.exists(WHASYNC_UP_DONE):
+        _quiet_set("whasync", True)
+        if "whasync" in _quiet_running():
+            open(WHASYNC_UP_DONE, "w").write(time.strftime("%F %T")); cam_log("whasync: up all day again (he asked Dec 14)")
+    try: out = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", WHASYNC_PROBE], capture_output=True, text=True,
+                              errors="replace", timeout=120).stdout
+    except Exception as e: out = f"FAIL {e}"
+    out = _mask(out)
+    with open("/data/whasync_probe.txt", "w") as f: f.write(out)
+    return out
 
 def tdarr_loop():
     while True:
@@ -5182,6 +5209,7 @@ def house_mcp(action, mac="", minutes=0):
         age = int(time.time() - _brain["t"]) if _brain["t"] else None
         return (("(still looking; ask again in a few minutes)\n" if _brain["busy"] else "") +
                 (f"(from {age} s ago)\n" + _brain["out"] if _brain["out"] else ""))[:9500] or "looking: ask again in a few minutes"
+    if action == "whasync": return whasync_once()[:6000]   # what decides how often whasync's job runs (read-only)
     if action == "swap": return swap_guard_once()[:3000]   # turn the system NVMe's swap off now (he asked Dec 14)
     if action == "disk":   # he hears the NAS's disk ticking all day (Dec 13): who reads / writes, measured for 30 s, read-only
         try: p = subprocess.run(["ssh", "nas", DISK_PROBE], capture_output=True, text=True, timeout=58); return _mask(p.stdout + p.stderr)[:7000]
@@ -5689,6 +5717,7 @@ if __name__ == "__main__":
     threading.Thread(target=alive_loop, daemon=True).start()
     threading.Thread(target=watchdog_setup, daemon=True).start()
     threading.Thread(target=swap_guard, daemon=True).start()   # Dec 14: no swap on the small system NVMe
+    threading.Thread(target=lambda: (time.sleep(90), whasync_once()), daemon=True).start()   # Dec 14: whasync all day
     threading.Thread(target=problems_autofix, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house
     threading.Thread(target=blocks_fix_once, daemon=True).start()
