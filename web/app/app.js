@@ -1779,9 +1779,14 @@
         Object.keys(asked).forEach((k) => { if (!a.includes(k) && !(done[k] && done[k] * 1000 > asked[k])) a.push(k); }); return a; };
       let poll = 0;
       const watch = () => { clearTimeout(poll); if (!m.isConnected || !seq().length) return;
-        poll = setTimeout(() => nasDevices({ op: "tvq" }).then((b) => { if (b && b.tvq) { d.tvq = b.tvq; const q = b.tvq, done = q.done || {};
-          Object.keys(asked).forEach((k) => { if (q.now === k || (q.queue || []).includes(k) || (done[k] && done[k] * 1000 > asked[k]) || Date.now() - asked[k] > 600000) delete asked[k]; }); }
-          if (m.isConnected) render(); }).catch(() => {}).finally(watch), 5000); };
+        // Dec 15 «لما بدوس علي الفيديو تاني مش بيعمل unselect»: this redraw every 5 s could land between his finger going
+        // down and the tap, and the tap was lost with the old row; now it redraws only when the line changed, and after
+        // the finger is up
+        poll = setTimeout(() => nasDevices({ op: "tvq" }).then((b) => { if (b && b.tvq) { const was = JSON.stringify([d.tvq && d.tvq.now, d.tvq && d.tvq.queue, Object.keys(asked)]);
+          d.tvq = b.tvq; const q = b.tvq, done = q.done || {};
+          Object.keys(asked).forEach((k) => { if (q.now === k || (q.queue || []).includes(k) || (done[k] && done[k] * 1000 > asked[k]) || Date.now() - asked[k] > 600000) delete asked[k]; });
+          if (m.isConnected && was !== JSON.stringify([q.now, q.queue, Object.keys(asked)])) Sheets.later(render); }
+          }).catch(() => {}).finally(watch), 5000); };
       const m = document.createElement("div");
       const render = () => {
         list = getList();
