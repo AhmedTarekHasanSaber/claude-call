@@ -1,6 +1,6 @@
 """Offline checks of the NAS agent's logic (no router, no ntfy): python3.11 -m unittest discover home-agent/tests
 Each test points the agent's data files at a temp folder and stubs the outside world."""
-import json, os, re, sys, tempfile, time, unittest
+import json, os, re, subprocess, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
@@ -814,3 +814,26 @@ class TailscaleGuard(Base):
         self.assertTrue(any(c == "docker restart tailscale" for c in cmds))
         cmds.clear(); say["v"] = "container=tailscale\nrunning=false\n"
         agent.tailscale_guard_once(sh, now=5700); self.assertIn("docker start tailscale", cmds)
+
+class SplitScreenSound(Base):
+    """He said Dec 15: the split screen's sound was «مش واضح خالص» (every camera mixed); the sound is the camera
+    with the motion, moving with it to the next camera."""
+    def test_pick(self):
+        a = [(t / 2, 5.0 if t < 12 else 0.1) for t in range(24)]   # camera 0 moves the first 6 s
+        b = [(t / 2, 0.1 if t < 12 else 5.0) for t in range(24)]   # camera 1 the last 6 s
+        self.assertEqual(agent._pick_audio({0: a, 1: b}, 12), {0: [(0.0, 6.0)], 1: [(6.0, 12.0)]})
+        flick = [(t / 2, 5.0 if t in (5,) else 0.1) for t in range(24)]   # half a second while camera 0 moves more: no switch
+        self.assertEqual(agent._pick_audio({0: a, 1: flick}, 12), {0: [(0.0, 12.0)]})   # after 6 s nobody moves: 0 keeps going
+
+    @unittest.skipUnless(__import__("shutil").which("ffmpeg"), "no ffmpeg")
+    def test_motion_is_measured(self):
+        d = self.d
+        def mk(f, x):   # a white square over grey, moving by `x` (drawbox doesn't move with t; overlay does)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=gray:s=320x180:r=10:d=8", "-f", "lavfi", "-i", "color=white:s=60x60:r=10:d=8",
+                            "-filter_complex", f"[0][1]overlay=x='{x}':y=40", "-pix_fmt", "yuv420p", os.path.join(d, f)], check=True)
+        mk("a.mp4", "if(lt(t,4),t*60,240)")        # moves the first 4 s
+        mk("b.mp4", "if(lt(t,4),20,(t-4)*60)")     # moves the last 4 s
+        ser = {0: agent._motion_series(os.path.join(d, "a.mp4"), 0), 1: agent._motion_series(os.path.join(d, "b.mp4"), 0)}
+        self.assertTrue(ser[0] and ser[1])
+        plan = agent._pick_audio(ser, 8)
+        self.assertEqual(sorted(plan), [0, 1]); self.assertLessEqual(abs(plan[1][0][0] - 4), 1.01)

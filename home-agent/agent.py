@@ -1342,6 +1342,42 @@ def _one_per_camera(group):
         out.append((best[0], min(x[1] for x in named), max(x[2] for x in named), best[3])); own.append(best)
     return out, own
 
+def _motion_series(path, offset):
+    """How much moves in a clip, about twice a second: [(time on the split screen's timeline, score)] (the mean
+    difference between frames, small and grey; ffmpeg's signalstats on tblend)."""
+    try:
+        r = subprocess.run(["nice", "-n", "10", "ffmpeg", "-v", "error", "-i", path, "-an", "-vf",
+                            "fps=2,scale=160:-2,format=gray,tblend=all_mode=difference,signalstats,"
+                            "metadata=print:key=lavfi.signalstats.YAVG:file=-", "-f", "null", "-"],
+                           capture_output=True, text=True, timeout=300)
+    except Exception: return []
+    out, t = [], None
+    for ln in r.stdout.splitlines():
+        m = re.search(r"pts_time:([\d.]+)", ln)
+        if m: t = float(m[1]); continue
+        m = re.search(r"YAVG=([\d.]+)", ln)
+        if m and t is not None: out.append((offset + t, float(m[1])))
+    return out
+
+def _pick_audio(series, dur, hold=2.0, gain=1.5, quiet=0.6):
+    """Whose sound plays when (he said Dec 15: the sound of the camera with the motion, moving with it to the next):
+    each second the camera that moves most, kept for `hold` s at least and only taken over by one moving `gain` times
+    more; below `quiet` nobody moves and the last one keeps going. series: {i: [(t, score)]}. Returns {i: [(a, b)]}."""
+    if not series: return {}
+    def at(i, a):
+        v = [sc for t, sc in series.get(i) or [] if a <= t < a + 1]
+        return sum(v) / len(v) if v else 0.0
+    cur, since, spans = None, 0.0, {}
+    for k in range(int(dur + 0.999)):
+        a = float(k); sc = {i: at(i, a) for i in series}
+        best = max(sc, key=sc.get)
+        if cur is None: cur, since = (best if sc[best] >= quiet else min(series)), a
+        elif best != cur and sc[best] >= quiet and sc[best] > gain * sc[cur] and a - since >= hold: cur, since = best, a
+        sp = spans.setdefault(cur, [])
+        if sp and abs(sp[-1][1] - a) < 1e-6: sp[-1] = (sp[-1][0], min(dur, a + 1))
+        else: sp.append((a, min(dur, a + 1)))
+    return spans
+
 def build_mosaic(group):
     """One video for clips that overlap: each in its own tile, placed on one timeline (black before it starts and
     after it ends), with the clock on top. Returns the new clip's name, or None (then they play one by one)."""
@@ -1394,12 +1430,25 @@ def build_mosaic(group):
     # the sound of every clip at its own time, over a silent base (without any audio the TV doesn't report the player
     # as playing, and the round moves on after seconds)
     args += ["-f", "lavfi", "-t", f"{t1 - t0:.2f}", "-i", "anullsrc=r=44100:cl=stereo"]
+    # one camera's sound at a time, the one with the motion (Dec 15 he said all of them mixed was «مش واضح خالص»)
+    voiced = [i for i, g in enumerate(group) if _has_audio(os.path.join(CLIPS, g[0]))]
+    ser = {}
+    if len(voiced) > 1:
+        th = [threading.Thread(target=lambda i=i: ser.__setitem__(i, _motion_series(os.path.join(CLIPS, group[i][0]), group[i][1] - t0)), daemon=True) for i in voiced]
+        for x in th: x.start()
+        for x in th: x.join(320)
+    plan = _pick_audio(ser, t1 - t0) if len(ser) > 1 else {}
+    if plan: cam_log("split screen sound: " + ", ".join(f"{group[i][3]} {' '.join(f'{a:.0f}-{b:.0f}' for a, b in sp)}" for i, sp in sorted(plan.items())))
     def run(sound):   # sound=False: the silent base only (Dec 13 07:29 a clip's sound with no channel layout failed the whole split screen)
         aud = [f"[{n}:a]anull[a{n}]"]
         for i, (name, s, e, cam) in enumerate(group):
-            if not sound or not _has_audio(os.path.join(CLIPS, name)): continue
+            if not sound or i not in voiced or (plan and i not in plan): continue
             ms = int((s - t0) * 1000)
-            aud.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}[a{i}]")
+            gate = ""
+            if plan:   # its sound only while it is the one moving
+                on = "+".join(f"between(t,{a:.2f},{b:.2f})" for a, b in plan[i])
+                gate = f",volume='min(1,{on})':eval=frame"
+            aud.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}{gate}[a{i}]")
         labels = "".join(x[x.rindex("["):] for x in aud)
         fc = parts + aud + [f"{labels}amix=inputs={len(aud)}:duration=first:normalize=0[aout]"]
         return subprocess.run(args + ["-filter_complex", ";".join(fc), "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "96k", "-c:v", "libx264", "-preset", "veryfast",

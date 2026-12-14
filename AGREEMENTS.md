@@ -213,6 +213,14 @@ Rules for whoever changes this project (a person or Claude):
   `lastCallDiag` (live.js `stop`): that was the stuck «المايك مكانش بيوصل صوت». The mic counts as a problem only when it
   was open and silent ≥ 5 s, or he talked ≥ 20 s and nothing was understood (`micBad`). Test: `phone_issues_ui.js`.
 
+## The split screen's sound follows the motion (he said Dec 15)
+- «الصوت مش واضح خالص… المفروض الصوت يشتغل من الكاميرا اللي فيها motion و كل ما الـ motion يروح لكاميرا تانيه ينقل صوت
+  الكاميرا الجديده». Every camera's sound was mixed together. Now `build_mosaic` measures each tile's motion twice a second
+  (`_motion_series`, ffmpeg tblend + signalstats), and `_pick_audio` gives the sound to the camera that moves most,
+  held 2 s at least and taken over only by one moving 1.5x more. When nothing moves, the last one keeps playing. The
+  others are silent then (`volume` gated by time). Logged as «split screen sound: Cam2 0-6, Cam3 6-12». Test:
+  `SplitScreenSound`.
+
 ## Tailscale on the NAS stays on (Dec 15)
 - The Claude Call and Yasmina connectors and the app away from home come to the NAS through Tailscale (funnel). Dec 15
   00:30 the house's internet was back but «nas» was grey in his tailnet, and both connectors timed out.
