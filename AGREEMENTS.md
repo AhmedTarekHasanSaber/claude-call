@@ -142,6 +142,9 @@ Rules for whoever changes this project (a person or Claude):
   (`toolsWhilePrimed`). Test: `hello_ui.js`.
 - **One event = one split screen in «الكليبات»**: split screens with the same cameras whose times overlap show once,
   the longest (Dec 13 17:01 a 3 s broken one stood beside the 60 s one). Test: `OneEventOneSplitScreen`.
+  And it is made once (Dec 14 07:17 the TV round and the no-TV round made two at the same minute): `_plan` makes one
+  at a time (`_mix_lock`) and uses one already made for the event (`_existing_mix`). Test: `SplitScreenMadeOnce`.
+  A clip with no measured loudness says why in the log («no sound track» / «silent») and plays at his 20.
 - **One tile per camera on a split screen** (Dec 13 he saw Cam2 twice: the event had two Cam2 clips): `_one_per_camera`
   keeps its longest clip and cuts its recording for all its clips' time. Test: `OneTilePerCamera`.
 - **«الكليبات»: a tap picks, a tap on a picked one takes it back** («كل كليك select & unselect», Dec 13): waiting = out

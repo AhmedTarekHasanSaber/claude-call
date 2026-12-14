@@ -546,6 +546,19 @@ class ClipsDayNight(Base):
             agent.CLIPS, agent.NIGHT_FILE, agent._clip_stats, agent._probe, agent.cam_log = real; agent._night.update(v=None); agent._clipsl["key"] = None
 
 
+class SplitScreenMadeOnce(Base):
+    """Dec 14 07:17 the TV round and the no-TV round each made a split screen for the same event: the second reuses it."""
+    def test_reuse(self):
+        real = agent.CLIPS; agent.CLIPS = self.d
+        try:
+            open(os.path.join(self.d, "mix-aaaa.mp4"), "wb").write(b"x" * 2000)
+            json.dump({"start": 1000, "end": 1073, "cameras": ["Cam2", "Cam3"]}, open(os.path.join(self.d, "mix-aaaa.json"), "w"))
+            self.assertEqual(agent._existing_mix(1000, 1073, {"Cam2"}), "mix-aaaa.mp4")
+            self.assertIsNone(agent._existing_mix(1000, 1100, {"Cam2"}))            # a longer event: not covered
+            self.assertIsNone(agent._existing_mix(1000, 1073, {"Cam4"}))            # another camera saw it
+        finally: agent.CLIPS = real
+
+
 class OneEventOneSplitScreen(Base):
     """Two split screens of the same event (Dec 13 13:56: the no-TV round and his tap each made one) show once."""
     def test_newest_only(self):

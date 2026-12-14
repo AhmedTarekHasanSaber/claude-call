@@ -935,15 +935,19 @@ CLIP_VOL_MIN, CLIP_VOL_MAX = 16, 26   # around his 20
 
 def clip_loudness(fp):
     """Integrated loudness of the clip's sound in LUFS (dB), or None (no sound / ffmpeg failed)."""
+    _loud_why[0] = "no number"
+    if not _has_audio(fp): _loud_why[0] = "the clip has no sound track"; return None
     try:
         r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", fp, "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
                            capture_output=True, text=True, timeout=60)
         m = re.findall(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", r.stderr)
         if m and m[-1] != "-inf" and -70 < float(m[-1]) < -5: return float(m[-1])   # 0.0 = nothing measured (seen on mixes): not «very loud»
+        _loud_why[0] = "silent (the cameras sent no sound)" if m else "ffmpeg measured nothing"
     except (OSError, subprocess.SubprocessError, ValueError): pass
     return None
 
 _tv_range = {"max": 0}
+_loud_why = ["no number"]
 
 def clip_volume(fp):
     """The TV volume for this clip: CLIP_VOL at CLIP_REF_LUFS, up for a quieter clip and down for a louder one."""
@@ -1001,7 +1005,7 @@ def _play_one(name, bpkg, wait=12):
     last_play.update(name=name, played=False, why="", skipped=False, black=False)
     tv_ip = open("/data/tv_ip").read().strip()
     v, lufs = clip_volume(os.path.join(CLIPS, name))
-    tv("vol", str(v)); cam_log(f"clip sound {lufs if lufs is None else round(lufs, 1)} LUFS -> TV volume {v}")
+    tv("vol", str(v)); cam_log(f"clip sound {round(lufs, 1)} LUFS -> TV volume {v}" if lufs is not None else f"clip sound: {_loud_why[0]} -> TV volume {v} (his 20)")
     url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{name}"; pk = _tv_player()
     tv("clipwith", pk, url); cam_log(f"face clip on TV: {name} ({pk})")
     def up():
@@ -1822,17 +1826,39 @@ def _active_cams():
     try: return [c["name"] for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if c.get("name") and not c.get("off")]
     except (OSError, ValueError, KeyError, AttributeError): return []
 
+_mix_lock = threading.Lock()   # one split screen made at a time: Dec 14 07:17 the TV round and the no-TV round made two for one event
+
+def _existing_mix(t0, t1, cams):
+    """A split screen already made for this event (it covers t0..t1 and has these cameras' own clips), or None."""
+    try:
+        for f in os.listdir(CLIPS):
+            if not (f.startswith("mix-") and f.endswith(".json")): continue
+            mp4 = os.path.join(CLIPS, f[:-5] + ".mp4")
+            if not os.path.exists(mp4) or os.path.getsize(mp4) < 1000: continue
+            try: m = json.load(open(os.path.join(CLIPS, f)))
+            except (OSError, ValueError): continue
+            if m.get("start", 1e18) <= t0 + 3 and m.get("end", 0) >= t1 - 3 and set(cams) <= set(m.get("cameras") or []):
+                return f[:-5] + ".mp4"
+    except OSError: pass
+    return None
+
 def _plan(batch):
     """What to play, in time order: one clip, or one split-screen video for clips that happened at the same time.
-    The split screens are made here, before the TV wakes up, so it doesn't sit on the home screen meanwhile."""
+    The split screens are made here, before the TV wakes up, so it doesn't sit on the home screen meanwhile.
+    One at a time (`_mix_lock`), and one already made for the event is used again."""
     out = []
-    for group in overlap_groups([(n, *clip_meta(n)) for n in batch]):
-        # the owner wants his eyes on every camera at once, even when only one of them saw it: the others join from their recording
-        t0, t1, have = min(g[1] for g in group), max(g[2] for g in group), {g[3] for g in group}
-        extra = [] if "" in have else [(None, t0, t1, c) for c in _active_cams() if c not in have
-                                       and (cam_state.get(c) or (True, True))[1] is not False][:max(0, MAX_TILES - len(group))]   # not a camera the NAS gets no video from
-        mix = build_mosaic(list(group) + extra) if len(group) + len(extra) > 1 else None
-        out.append(([mix] if mix else [g[0] for g in group], len(group)))
+    with _mix_lock:
+        for group in overlap_groups([(n, *clip_meta(n)) for n in batch]):
+            # the owner wants his eyes on every camera at once, even when only one of them saw it: the others join from their recording
+            t0, t1, have = min(g[1] for g in group), max(g[2] for g in group), {g[3] for g in group}
+            extra = [] if "" in have else [(None, t0, t1, c) for c in _active_cams() if c not in have
+                                           and (cam_state.get(c) or (True, True))[1] is not False][:max(0, MAX_TILES - len(group))]   # not a camera the NAS gets no video from
+            mix = None
+            if len(group) + len(extra) > 1:
+                mix = _existing_mix(t0, t1, {g[3] for g in group if g[0]})
+                if mix: cam_log(f"split screen for {t0:.0f}-{t1:.0f} made already: {mix}")
+                else: mix = build_mosaic(list(group) + extra)
+            out.append(([mix] if mix else [g[0] for g in group], len(group)))
     return out
 
 PREROLL_DONE = "/data/clips_preroll.done"
