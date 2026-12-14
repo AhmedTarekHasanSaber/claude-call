@@ -5022,7 +5022,10 @@ $r = 'D:\TarekAIBrain'
 if (Test-Path $r) {
   foreach ($x in @(Get-ChildItem $r -Force) + @(Get-ChildItem (Join-Path $r 'store') -Force)) {
     $n = $x.FullName.Substring($r.Length + 1).Replace('\', '/')
-    if ($x.PSIsContainer) { $m = Get-ChildItem $x.FullName -Recurse -File -Force | Measure-Object Length -Sum; "{0}`t{1}`t{2}" -f $n, $m.Count, [int64]$m.Sum }
+    if ($x.PSIsContainer) {   # robocopy /L counts a big tree in seconds (Get-ChildItem -Recurse took > 15 min on the store, Dec 14)
+      $o = robocopy $x.FullName NUL /L /S /XJ /R:0 /W:0 /NJH /NFL /NDL /BYTES /NC /NP
+      $f = ($o | Select-String '^\s*Files\s*:\s*(\d+)').Matches | Select-Object -First 1; $b = ($o | Select-String '^\s*Bytes\s*:\s*(\d+)').Matches | Select-Object -First 1
+      "{0}`t{1}`t{2}" -f $n, $f.Groups[1].Value, $b.Groups[1].Value }
     else { "{0}`t1`t{1}" -f $n, $x.Length } }
 } else { "no $r" }
 "== Dynabook tasks"
