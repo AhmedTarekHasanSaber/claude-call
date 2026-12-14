@@ -1565,6 +1565,8 @@ echo "== env"; docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $c
 echo "== mounts"; docker inspect -f '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' $c
 echo "== schedule words in its config"; for m in $(docker inspect -f '{{range .Mounts}}{{.Source}} {{end}}' $c); do [ -d "$m" ] && grep -rniE 'cron|schedul|interval|every|sync_(at|time|hour)|period' "$m" --include='*.json' --include='*.y*ml' --include='*.env' --include='*.conf' --include='*.ini' --include='*.toml' --include='*.txt' 2>/dev/null | head -20; done
 echo "== inside"; docker exec $c sh -c 'ls /app 2>/dev/null | head -30; crontab -l 2>/dev/null; ls /etc/cron* 2>/dev/null' 2>&1 | head -40
+echo "== when its job runs (headless.js)"; docker exec $c sh -c 'f=/app/server/build/server/src/headless.js; grep -nE "setInterval|setTimeout|cron|schedul|EVERY|_HOUR|_AT\b|lastRun|last_run|runSync\(|doRun\(|process\.env\.[A-Z_]+" $f | cut -c1-180 | head -60' 2>&1
+echo "== its state files"; docker exec $c sh -c 'ls -la /data 2>/dev/null | head -30; for f in /data/*.json; do case "$f" in *state*|*last*|*run*|*settings*|*config*) echo "-- $f"; head -c 600 "$f"; echo;; esac; done' 2>&1 | cut -c1-200
 echo "== log"; docker logs --tail 40 $c 2>&1 | cut -c1-200"""
 
 def whasync_once():
