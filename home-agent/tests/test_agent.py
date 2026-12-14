@@ -777,7 +777,7 @@ class TailscaleGuard(Base):
         agent.tailscale_guard_once(sh, now=5000); self.assertNotIn("docker restart tailscale", cmds)   # once: wait
         say["v"] = 'container=tailscale\nrunning=true\njs "BackendState":"Running"\njs "Online":true\n'
         self.assertEqual(agent._ts_state(say["v"])[2], True)
-        say["v"] = 'container=tailscale\nrunning=true\nst 100.125.140.6 nas me@ linux offline\n'
+        say["v"] = 'container=tailscale\nrunning=true\nst 100.64.0.1 nas me@ linux offline\n'
         agent.tailscale_guard_once(sh, now=5300); agent.tailscale_guard_once(sh, now=5600)
         self.assertTrue(any(c == "docker restart tailscale" for c in cmds))
         cmds.clear(); say["v"] = "container=tailscale\nrunning=false\n"
