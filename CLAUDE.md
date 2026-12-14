@@ -14,6 +14,8 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - The NAS's NVMe drives come first (he said Dec 13 «ادي الحفاظ علي ال nvmi بتاع ال nas الاولويه القصوي»): before adding
   anything that writes on the NAS, keep it off the disks (RAM / tmpfs, batched, rare); never add swap pressure; keep the
   RAID 1 (it is what saves him when one dies). The small system SSD (nvme2n1, 128 GB, UGOS) is the one at risk (swap).
+- The bill day (15th) renews the lines and zeroes the month by itself, in the app too with no fresh numbers (he said
+  Dec 15, see AGREEMENTS «Internet lines and plans»).
 - Fix it yourself and check it worked (-diag / -log / state); he wants repair, not a report.
 - A call rings only once Claude's greeting is ready («جمع الكلام الاول عالاقل ال greeting و بعد كده اتصل»): the call
   screen opens silent, Gemini makes the hello and holds it (`prime`), `Native.helloReady` starts the ring (APK 37,

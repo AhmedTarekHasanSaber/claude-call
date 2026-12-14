@@ -1234,8 +1234,44 @@
   }
   // «استهلاك النت» numbers are always kept on the phone (he asked, Dec 12: quick to read) and refreshed every 3 minutes
   // while the app is open, so the page opens at once with the latest; it says how old they are
+  // the bill month renews by itself on the 15th (he said Dec 15: «المفروض دي يحصلها reset automatic مع كل bill cycle يوم
+  // ١٥»): numbers kept from before the new day / week / month are shown as zero and each line as its whole plan again,
+  // until the NAS sends fresh ones (Dec 15 the house had no internet and the page kept the 14th's «خلص» and 42 GB)
+  const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const cycleFrom = (day, now) => { const d = new Date(now); return ymd(new Date(d.getFullYear(), d.getMonth() - (d.getDate() < day ? 1 : 0), Math.min(day || 15, 28))); };
+  function rollLine(x, seen, now, k) {   // k: the key of what is left ("left_gb" in the usage view, "left" in the heartbeat)
+    if (!x || !seen || seen >= cycleFrom(x.day || 15, now)) return x;
+    const gb = x.gb || 0, y = Object.assign({}, x, { used_gb: 0, today_gb: 0, anchor: null, partial: false, renewed: true, known_from: cycleFrom(x.day || 15, now) });
+    y[k] = gb ? gb : null; if ("today" in x) y.today = 0; return y;
+  }
+  function rollUsage(u, now) {
+    if (!u || !u.devices) return u;
+    now = now || Date.now();
+    const today = ymd(new Date(now)), seen = (u.days14 || []).slice(-1)[0] || (u.updated ? ymd(new Date(u.updated * 1000)) : "");
+    if (!seen || seen >= today) return u;
+    const r = Object.assign({}, u, { rolled: true }), m0 = cycleFrom(15, now), w = new Date(now); w.setDate(w.getDate() - w.getDay());
+    const w0 = ymd(w), yd = new Date(now); yd.setDate(yd.getDate() - 1); const yday = ymd(yd), newMonth = (u.from || "") < m0, newWeek = (u.week_from || "") < w0;
+    const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(now); d.setDate(d.getDate() - i); days.push(ymd(d)); }
+    const shift = (vals) => days.map((d) => { const i = (u.days14 || []).indexOf(d); return i >= 0 && vals ? vals[i] || 0 : 0; });
+    r.days14 = days; r.house14 = shift(u.house14);
+    r.devices = u.devices.map((e) => Object.assign({}, e, { today: [0, []], yday: seen === yday ? e.today || [0, []] : [0, []],
+      week: newWeek ? [0, []] : e.week, month: newMonth ? [0, []] : e.month, d14: shift(e.d14) }));
+    if (newWeek) r.week_from = w0;
+    if (newMonth) { r.rolled = "month"; r.from = m0; r.month_total_gb = 0; r.topup = null; r.quota_gb = u.plan_gb || 0; }
+    r.lines = (u.lines || []).map((x) => rollLine(x, seen, now, "left_gb"));
+    return r;
+  }
+  function rollHB(h, now) {   // the heartbeat from before today: today 0; from before the 15th: the month 0, the lines whole
+    if (!h || typeof h.t !== "number") return h;
+    now = now || Date.now();
+    const seen = ymd(new Date(h.t * 1000)); if (seen >= ymd(new Date(now))) return h;
+    const r = Object.assign({}, h, { today_mb: 0, top_today: [] }), m0 = cycleFrom(15, now);
+    if ((h.month_from || seen) < m0) Object.assign(r, { month_mb: 0, month_from: m0 });
+    r.lines = (h.lines || []).map((x) => rollLine(x, seen, now, "left"));
+    return r;
+  }
   const UsageCache = {
-    get() { try { return JSON.parse(localStorage.getItem("usageCache") || "null"); } catch (e) { return null; } },
+    get() { try { return rollUsage(JSON.parse(localStorage.getItem("usageCache") || "null")); } catch (e) { return null; } },
     at() { return +localStorage.getItem("usageCacheAt") || 0; },
     put(u) { if (!u || !u.devices) return; try { localStorage.setItem("usageCache", JSON.stringify(u)); localStorage.setItem("usageCacheAt", String(Date.now())); } catch (e) {} },
     busy: false,
@@ -1249,7 +1285,7 @@
   // the NAS says «I'm alive» with the house at a glance every 5 minutes on <channel>-hb (Dec 12: it was down all
   // night and nothing showed it); the home screen shows the last one, and the NAS as not answering when it is old
   const House = {
-    get() { try { return JSON.parse(localStorage.getItem("houseHB") || "null"); } catch (e) { return null; } },
+    get() { try { return rollHB(JSON.parse(localStorage.getItem("houseHB") || "null")); } catch (e) { return null; } },
     age(h) { return h && h.t ? Date.now() / 1000 - h.t : Infinity; },
     async refresh() {
       if (document.visibilityState === "hidden") return House.get();
@@ -1642,7 +1678,7 @@
         };
         m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div>
           <h3>استهلاك النت <small>${sz(all)} · ${PERX().find((x) => x[0] === per)[1]}</small></h3>
-          <small class="rhint">آخر تحديث ${ago((u.updated || UsageCache.at() / 1000) || Date.now() / 1000).replace("من 0 دقيقة", "دلوقتي")} · بيتحدّث لوحده طول ما البرنامج مفتوح</small>
+          <small class="rhint">آخر تحديث ${ago((u.updated || UsageCache.at() / 1000) || Date.now() / 1000).replace("من 0 دقيقة", "دلوقتي")} · ${u.rolled ? "اتصفّرت لوحدها مع " + (u.rolled === "month" ? "الشهر الجديد (يوم ١٥)" : "اليوم الجديد") + "، ومستني أرقام الـ NAS" : "بيتحدّث لوحده طول ما البرنامج مفتوح"}</small>
           <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); const lv = k === "today" ? usageLevel(t, (u.house14 || []).slice(0, -1)) : k !== "month" ? { cls: "", txt: "" } : { cls: (u.quota_gb && proj(t) && parseFloat(proj(t)) * (/جيجا/.test(proj(t)) ? 1 : .001) > u.quota_gb) ? "bad" : "", txt: "" };
             return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b class="${lv.cls}">${sz(t)}</b>${lv.txt ? `<small class="lvt ${lv.cls}">${lv.txt}</small>` : ""}<small>${l}${k === "week" ? "<br>من الحد " + esc((u.week_from || "").slice(5).split("-").reverse().join("/")) : ""}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) + (proj(t) ? "<br>متوقع " + proj(t) : "") : ""}</small></button>`; }).join("")}</div>
           ${planBar()}

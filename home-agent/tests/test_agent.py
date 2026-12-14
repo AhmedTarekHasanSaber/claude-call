@@ -80,6 +80,22 @@ class Lines(Base):
             agent._set_line("1", {"left": 3}); agent.check_lines(); agent.check_lines()
             self.assertEqual(sum("فاضل فيه 3" in r for r in self.rep), 1)
 
+    def test_the_15th_renews_by_itself(self):
+        """He said Dec 15: the lines and the month reset on their own every bill day (the 15th)."""
+        d14 = time.mktime((2026, 12, 14, 23, 50, 0, 0, 0, -1)); d15 = time.mktime((2026, 12, 15, 0, 10, 0, 0, 0, -1))
+        self.assertEqual(agent._cycle_from(15, d14), "2026-11-15"); self.assertEqual(agent._cycle_from(15, d15), "2026-12-15")
+        self.assertEqual(agent._bill_start(d15), "2026-12-15"); self.assertEqual(agent._cycle(d15)[0], "2026-12-15")
+        agent.WAN = os.path.join(self.d, "wan")
+        today = time.strftime("%Y-%m-%d"); first = agent._cycle_from(15)
+        txt = (f"==mode dual=wan usb mode=fb primary=0\n==unit 0 if=eth0 proto=dhcp state=2 sb=0 aux=0 ip=x gw=y today={today} 0\n"
+               f"==days\n{first} 0 1000000000\n==log\n")
+        agent._wan_update(txt + "100 1 2\n")
+        agent._set_line("0", {"gb": 140, "left": 0})   # «خلص» last month
+        q = agent._quota(); q["lines"]["0"]["anchor"]["day"] = "2000-01-14"; agent._quota_save(q)
+        v = agent._lines_view()[0]
+        self.assertIsNone(v["anchor"]); self.assertFalse(v["partial"])
+        self.assertEqual(v["left_gb"], 139.0)   # the new month: the whole plan less what went since
+
 class Waste(Base):
     """Internet that goes on nothing he needs (updates, backups, camera cloud upload): one call per device+name per day."""
     def test_waste(self):
@@ -751,3 +767,18 @@ class BrainMoveCompare(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TailscaleGuard(Base):
+    """Dec 15: the NAS off his tailnet took the Claude Call and Yasmina connectors down: started / restarted by itself."""
+    def test_guard(self):
+        agent._ts.update(bad=0, restart=0, last=None, full=True); cmds = []
+        say = {"v": 'container=tailscale\nrunning=true\njs "BackendState":"NeedsLogin"\n'}
+        def sh(c): cmds.append(c); return say["v"]
+        agent.tailscale_guard_once(sh, now=5000); self.assertNotIn("docker restart tailscale", cmds)   # once: wait
+        say["v"] = 'container=tailscale\nrunning=true\njs "BackendState":"Running"\njs "Online":true\n'
+        self.assertEqual(agent._ts_state(say["v"])[2], True)
+        say["v"] = 'container=tailscale\nrunning=true\nst 100.125.140.6 nas me@ linux offline\n'
+        agent.tailscale_guard_once(sh, now=5300); agent.tailscale_guard_once(sh, now=5600)
+        self.assertTrue(any(c == "docker restart tailscale" for c in cmds))
+        cmds.clear(); say["v"] = "container=tailscale\nrunning=false\n"
+        agent.tailscale_guard_once(sh, now=5700); self.assertIn("docker start tailscale", cmds)

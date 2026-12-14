@@ -2620,6 +2620,12 @@ nvram get custom_clientlist | tr '<' '\n' | grep -i -E 'AC:A2:13:7C:1B:BD|E0:AA:
         ("log", "cat /jffs/syslog.log-1 /jffs/syslog.log 2>/dev/null | grep -i -E 'wan|dualwan|failover|wanduck|dsl|usb.*modem' | grep -v -E 'dnsmasq.*query' | tail -60"),
         ("wan", "sh /jffs/scripts/cc-wan.sh show 2>&1 | head -20"),
     ]),
+    # Dec 15 he sent the page all 0: on the 15th «the next 15th» is a month on (16/12-15/1, nothing yet); his month
+    # ends on the 14th, so the page ends there (15/12-14/1 on the 15th, 15/11-14/12 on the 14th)
+    ("r21-ta-14th", [
+        ("page", 'cat > /jffs/scripts/ta-default.sh <<\'TAEOF\'\n#!/bin/sh\n# ta-default: Traffic Analyzer opens on Monthly, ending on the 14th, the last day of his month (Dec 15: ending on the next 15th, the 15th itself showed the month to come, all 0) (his internet month runs 15 -> 15)\nsrc=/www/TrafficAnalyzer_Statistic.asp; dst=/tmp/ta_stat.asp\numount $src 2>/dev/null\nsed -e \'s|^var time = new Date();$|var time = new Date(); /* ta_bill */ if (time.getDate() >= 15) time.setMonth(time.getMonth() + 1, 14); else time.setDate(14); time.setHours(23);|\' \\\n    -e \'s|<option value="monthly">|<option value="monthly" selected>|\' \\\n    -e \'s|<option value="daily" selected>|<option value="daily">|\' \\\n    -e \'s|^get_every_client_data("all", "detail", "24", date_second, date_string);.*$|switch_date_type(document.getElementById("duration_option")); /* ta_bill: opens on the picked period */|\' \\\n    -e \'s|^get_wan_data("all", "hour", "24", date_second, date_string);$||\' $src > $dst\ngrep -q ta_bill $dst && mount -o bind $dst $src\nTAEOF\nchmod +x /jffs/scripts/ta-default.sh; cat /jffs/scripts/ta-default.sh'),
+        ("run", "/jffs/scripts/ta-default.sh; mount | grep -c TrafficAnalyzer_Statistic; grep -n ta_bill /www/TrafficAnalyzer_Statistic.asp | cut -c1-200"),
+    ]),
     ("r20-wifi", [   # read-only: Dec 12 from ~10:08 the Wi-Fi devices (cameras, Yasmina, Mac, printer, TV) couldn't log in
         # and the router's crond had stopped at ~06:00 (no minute tick: line counts at 0, name counts stuck)
         ("ps", "ps w | grep -E 'crond|dnsmasq|nas|eapd|hostapd|wlceventd|wpa' | grep -v grep; echo cru=$(cru l | wc -l); uptime"),
@@ -4856,7 +4862,7 @@ def heartbeat_loop():
                                 "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary(),
                                 "net_on": sum(1 for x in _net_view() if x["on"]), "netq": {k: v for k, v in _netq_info().items() if k not in ("cuts", "pings")},
                                 "last_netcut": (_netq_info().get("cuts") or [None])[0],
-                                "lines": [{"n": x["name"], "on": x["on"], "left": x["left_gb"], "gb": x["gb"] or ((x.get("anchor") or {}).get("left") or 0), "today": x["today_gb"], "gw": x.get("gw", "")} for x in u.get("lines") or []]}
+                                "lines": [{"n": x["name"], "on": x["on"], "left": x["left_gb"], "gb": x["gb"] or ((x.get("anchor") or {}).get("left") or 0), "today": x["today_gb"], "gw": x.get("gw", ""), "day": x.get("day", 15)} for x in u.get("lines") or []]}
             # the phone on the Wi-Fi reads every one (/cc/out/hb); ntfy gets one each 15 min or when the problems change,
             # so the heartbeat takes ≤ 96 of ntfy's 250 a day (Dec 12 it took 288 and the NAS went quiet at 14:11)
             key = json.dumps(hb["problems"])
@@ -5170,6 +5176,68 @@ def swap_guard():
     while True:
         swap_guard_once(); time.sleep(1800)
 
+# Tailscale on the NAS (Dec 15 00:30 he sent his tailnet: «nas» grey while the house's internet was back; the Claude
+# Call and Yasmina connectors come through its funnel, so both were down too): every 5 min it is asked; stopped =
+# started, offline twice running = restarted (≤ 1 per 30 min), each with what it said before and after
+TS_CHECK = r"""c=$(docker ps -a --format '{{.Names}} {{.Image}}' | awk 'tolower($0) ~ /tailscale/ {print $1; exit}')
+echo "container=${c:-none}"
+if [ -n "$c" ]; then
+  echo "running=$(docker inspect -f '{{.State.Running}}' $c) started=$(docker inspect -f '{{.State.StartedAt}}' $c | cut -c1-19) restart=$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' $c)"
+  docker exec $c tailscale status --json --peers=false 2>&1 | grep -E '"(BackendState|Online|HostName)"|Health|"[A-Z][a-z]+ing' | tr -d ' ,' | head -12 | sed 's/^/js /'
+  docker exec $c tailscale status --peers=false 2>&1 | head -6 | sed 's/^/st /'
+  [ "$1" = full ] && { echo "== funnel"; docker exec $c tailscale funnel status 2>&1 | head -12; echo "== log"; docker logs --tail 40 $c 2>&1 | cut -c1-200; }
+else
+  pgrep -af tailscaled | head -3 | sed 's/^/native /'; tailscale status --peers=false 2>&1 | head -6 | sed 's/^/st /'
+  [ "$1" = full ] && { tailscale funnel status 2>&1 | head -12; }
+fi
+ip -4 addr show tailscale0 2>/dev/null | grep -o 'inet [0-9.]*'"""
+_ts = {"bad": 0, "restart": 0, "last": None, "full": False}
+
+def _ts_state(out):
+    """(container, running, online) from TS_CHECK's answer; online None when it couldn't be read."""
+    c = (re.search(r"container=(\S+)", out) or [None, ""])[1]; running = "running=true" in out
+    online = None
+    if '"BackendState":"Running"' in out: online = '"Online":true' in out or "offline" not in out.lower()
+    elif '"BackendState":' in out: online = False
+    elif re.search(r"(?m)^st .*\boffline\b", out) or re.search(r"(?m)^st .*(Logged out|NeedsLogin|stopped)", out): online = False
+    elif re.search(r"(?m)^st 100\.", out): online = True
+    return c, running, online
+
+def tailscale_guard_once(sh=None, now=None):
+    sh = sh or (lambda cmd: subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", cmd],
+                                           capture_output=True, text=True, errors="replace", timeout=120).stdout)
+    now = now or time.time()
+    try: out = _mask(sh("set -- full\n" + TS_CHECK) if not _ts["full"] else sh(TS_CHECK))
+    except Exception as e: return f"FAIL {e}"[:200]
+    if not _ts["full"]:
+        _ts["full"] = True; diag("tailscale probe: " + out[-1500:])
+        with open("/data/ts_probe.txt", "w") as f: f.write(out)
+    c, running, online = _ts_state(out); did = ""
+    if c and c != "none" and not running:
+        sh(f"docker start {c}"); did = f"tailscale: its container {c} was stopped: started it"
+    elif online is False:
+        _ts["bad"] += 1
+        if _ts["bad"] >= 2 and now - _ts["restart"] >= 1800:
+            _ts["restart"] = now; _ts["bad"] = 0
+            sh(f"docker restart {c}" if c and c != "none" else "true")
+            did = f"tailscale offline 10 min: restarted {c}" if c and c != "none" else "tailscale offline (not a container: left for him)"
+    else: _ts["bad"] = 0
+    if did:
+        after = _mask(sh("sleep 30\n" + TS_CHECK)); ok = _ts_state(after)[2]
+        txt = f"{did}; after: {'online ✓' if ok else 'still offline'}"
+        cam_log(txt); diag(txt + " | " + after[-600:].replace("\n", " | "))
+    state = (c, running, online)
+    if state != _ts["last"]: diag(f"tailscale: container {c} running {running} online {online}")
+    _ts["last"] = state
+    return out + ("\n" + did if did else "")
+
+def tailscale_guard():
+    time.sleep(60)
+    while True:
+        try: tailscale_guard_once()
+        except Exception as e: diag(f"tailscale guard: {e}"[:300])
+        time.sleep(300)
+
 DISK_PROBE = r"""S=sudo; $S -n true 2>/dev/null || S=
 # no sudo for this user (Dec 13: SMART «Permission denied», other users' I/O unseen): a throwaway root container of our own image
 [ -z "$S" ] && IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null) && [ -n "$IMG" ] && S="docker run --rm -i --privileged --pid=host --net=none -v /sys:/sys:ro --entrypoint= $IMG"
@@ -5245,6 +5313,7 @@ def house_mcp(action, mac="", minutes=0):
         return (("(still looking; ask again in a few minutes)\n" if _brain["busy"] else "") +
                 (f"(from {age} s ago)\n" + _brain["out"] if _brain["out"] else ""))[:9500] or "looking: ask again in a few minutes"
     if action == "whasync": return whasync_once()[:6000]   # what decides how often whasync's job runs (read-only)
+    if action == "tailscale": _ts["full"] = False; return tailscale_guard_once()[:3000]   # Tailscale on the NAS: read it, start / restart it when off
     if action == "swap": return swap_guard_once()[:3000]   # turn the system NVMe's swap off now (he asked Dec 14)
     if action == "disk":   # he hears the NAS's disk ticking all day (Dec 13): who reads / writes, measured for 30 s, read-only
         try: p = subprocess.run(["ssh", "nas", DISK_PROBE], capture_output=True, text=True, timeout=58); return _mask(p.stdout + p.stderr)[:7000]
@@ -5752,6 +5821,7 @@ if __name__ == "__main__":
     threading.Thread(target=alive_loop, daemon=True).start()
     threading.Thread(target=watchdog_setup, daemon=True).start()
     threading.Thread(target=swap_guard, daemon=True).start()   # Dec 14: no swap on the small system NVMe
+    threading.Thread(target=tailscale_guard, daemon=True).start()   # Dec 15: the NAS off his tailnet took the connectors down
     threading.Thread(target=lambda: (time.sleep(90), whasync_once()), daemon=True).start()   # Dec 14: whasync all day
     threading.Thread(target=problems_autofix, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house

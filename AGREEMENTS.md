@@ -108,6 +108,14 @@ Rules for whoever changes this project (a person or Claude):
   by what the router saw since; **no guess** from a month the router didn't count whole (Dec 13 the guessed bars
   were wrong). `_lines_view`, `lineLeft` / `lineBar` / `homeLines`. Test: `lines_ui.js`.
 - The house plan and top-up use `_plan_gb` (it was `_plan`, see rule 4).
+- **The bill day renews everything by itself (he said Dec 15: «المفروض دي يحصلها reset automatic مع كل bill cycle يوم
+  ١٥»).** On the 15th each line is its whole plan again and the month starts at 0 from 15/12, with nothing typed. NAS:
+  `_cycle` / `_cycle_from` / `_bill_start` start on the 15th, and an anchor from the month before is dropped (test
+  `test_the_15th_renews_by_itself`). App: numbers kept on the phone from before the new day / week / month are shown as 0
+  and the lines as full (`rollUsage` / `rollHB` in `UsageCache.get` / `House.get`), even with no internet and the NAS
+  silent; the page says «اتصفّرت لوحدها مع الشهر الجديد». Test: `roll_ui.js`. (Dec 15 the house had no internet at
+  midnight and the app kept the 14th's «خلص» and 42 GB.) The router's Traffic Analyzer page ends on the 14th, the
+  month's last day (round `r21-ta-14th`): «the next 15th» showed 16/12-15/1 on the 15th, all 0.
 
 ## The app
 - **The app is «فريدة» (Farida), his personal assistant** (he said Dec 13): the home title, the phone's app name
@@ -196,6 +204,14 @@ Rules for whoever changes this project (a person or Claude):
   runs `swapoff` on every non-zram swap (`nvme2n1p5`, `/overlay/.swapfile`) from a throwaway root container of our image
   (`nsenter` into the host: this user has no sudo), only while the RAM keeps 1 GB free after taking back what it holds
   (else KEPT and said). UGOS turns them back on at boot: the guard turns them off again. -diag `swap-guard`.
+
+## Tailscale on the NAS stays on (Dec 15)
+- The Claude Call and Yasmina connectors and the app away from home come to the NAS through Tailscale (funnel). Dec 15
+  00:30 the house's internet was back but «nas» was grey in his tailnet, and both connectors timed out.
+  `tailscale_guard` (1 min after start, then every 5 min; house action `tailscale`) asks it: a stopped container gets
+  started, and if it is offline twice running it gets restarted (≤ 1 per 30 min). Each step goes to cam_log and -diag with
+  what it said after. The first check writes the whole picture (funnel, log) to `/data/ts_probe.txt`. Test:
+  `TailscaleGuard`.
 
 ## Repair, not reports
 - Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the
