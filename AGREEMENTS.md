@@ -205,6 +205,14 @@ Rules for whoever changes this project (a person or Claude):
   (`nsenter` into the host: this user has no sudo), only while the RAM keeps 1 GB free after taking back what it holds
   (else KEPT and said). UGOS turns them back on at boot: the guard turns them off again. -diag `swap-guard`.
 
+## The phone's own problems clear like the house's (he said Dec 15)
+- «لا بيتمسحوا و لا بيتحولوا لاخضر ولا بيعملوا اي حاجه» about «Gemini 1011» and «المايك مكانش بيوصل صوت» in
+  «المشاكل»: `PhoneIssues` in app.js. A later call that got Claude's voice (`lastGeminiOk`) or heard him turns one green
+  «اتحلت لوحدها» for a day, then it goes; each has «سيبها»; an unsolved Gemini one goes after 3 days. A session whose mic
+  never opened (a hello held while it rang and nobody answered, a report answered by a button) no longer writes
+  `lastCallDiag` (live.js `stop`): that was the stuck «المايك مكانش بيوصل صوت». The mic counts as a problem only when it
+  was open and silent ≥ 5 s, or he talked ≥ 20 s and nothing was understood (`micBad`). Test: `phone_issues_ui.js`.
+
 ## Tailscale on the NAS stays on (Dec 15)
 - The Claude Call and Yasmina connectors and the app away from home come to the NAS through Tailscale (funnel). Dec 15
   00:30 the house's internet was back but «nas» was grey in his tailnet, and both connectors timed out.

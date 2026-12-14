@@ -628,38 +628,70 @@ class RecordingsOnVolume1(Base):
 class QuietHours(Base):
     """He asked Dec 13 (whasync, Tdarr, Themerr), then Dec 14: every container that does a job works together 19-22, else
     only when he starts one himself; whasync stays up all day."""
-    def test_day(self):
-        agent.QUIET_FILE = os.path.join(self.d, "q"); real = agent.cam_log; agent.cam_log = lambda *a: None
-        up = set(); cmds = []; n = len(agent.QUIET)
+    @staticmethod
+    def fake_nas(up, off, dead=None):
+        """A NAS that answers like the real one: claude-home always runs, the portal's manual-off file, start / stop."""
+        cmds = []
         def sh(cmd):
             cmds.append(cmd)
-            if cmd.startswith("docker ps"): return "\n".join(sorted(up))
+            if dead and dead[0]: return ""   # ssh failed
+            m = re.match(r"sed -i '/\^(\S+)\$/d' \S+; docker start (\S+)", cmd)
+            if m: off.discard(m[1]); up.add(m[2]); return m[2]
+            m = re.match(r"docker stop -t 60 (\S+);", cmd)
+            if m: up.discard(m[1]); off.add(m[1]); return m[1]
+            if cmd.startswith("docker ps"): return "\n".join(sorted(up | {"claude-home"}))
+            if cmd.startswith("cat "): return "\n".join(sorted(off)) + "\n."
             return ""
+        return sh, cmds
+
+    def test_day(self):
+        agent.QUIET_FILE = os.path.join(self.d, "q"); real = agent.cam_log; agent.cam_log = lambda *a: None
+        up, off = set(agent.QUIET), set(); sh, cmds = self.fake_nas(up, off); n = len(agent.QUIET)
         try:
             self.assertNotIn("whasync", agent.QUIET)
             for c in ("tdarr", "kopia", "kometa", "imagemaid", "posterizarr", "plex-auto-languages"): self.assertIn(c, agent.QUIET)
             day = time.mktime((2026, 12, 13, 0, 0, 0, 0, 0, -1)); h = lambda x: day + x * 3600
             self.assertEqual([a for a, _ in agent.quiet_tick(h(13.3), sh)], ["stop"] * n)      # first look at midday: off now
             self.assertTrue(any("manual-off" in c and "echo kopia" in c for c in cmds))
-            self.assertEqual(agent.quiet_tick(h(13.4), sh), [])
-            up.add("kopia")                                                                    # he started it from the portal
+            self.assertEqual(agent.quiet_tick(h(13.4), sh), [("confirmed", "")])              # seen down and in manual-off
+            self.assertEqual(agent.quiet_tick(h(13.5), sh), [])
+            up.add("kopia"); off.discard("kopia")                                              # he started it from the portal
             self.assertEqual(agent.quiet_tick(h(14), sh), [])
             self.assertEqual(agent.quiet_tick(h(16.9), sh), [])
             self.assertEqual(agent.quiet_tick(h(17.1), sh), [("stop", "kopia")])            # 3 h later
-            up.discard("kopia")
             self.assertEqual([a for a, _ in agent.quiet_tick(h(19.02), sh)], ["start"] * n)
             self.assertTrue(any(c.startswith("sed -i '/^tdarr$/d'") and "docker start tdarr" in c for c in cmds))
             self.assertEqual(agent.quiet_tick(h(21.9), sh), [])
             self.assertEqual([a for a, _ in agent.quiet_tick(h(22.01), sh)], ["stop"] * n)
+            self.assertEqual(agent.quiet_tick(h(22.03), sh), [("confirmed", "")])
             self.assertEqual(agent.quiet_tick(h(24 + 3), sh), [])                              # the same night
             self.assertEqual([a for a, _ in agent.quiet_tick(h(24 + 19.5), sh)], ["start"] * n)
+        finally: agent.cam_log = real
+
+    def test_a_stop_that_didnt_take_is_done_again(self):
+        """Dec 14 22:00 the NAS didn't answer: they all ran on and at 00:16 read as «he started them» for 3 h."""
+        agent.QUIET_FILE = os.path.join(self.d, "q3"); real = agent.cam_log; agent.cam_log = lambda *a: None
+        up, off, dead = set(agent.QUIET), set(), [True]; sh, cmds = self.fake_nas(up, off, dead); n = len(agent.QUIET)
+        day = time.mktime((2026, 12, 14, 0, 0, 0, 0, 0, -1)); h = lambda x: day + x * 3600
+        json.dump({"set": list(agent.QUIET), "started": "2026-12-14", "od": {}}, open(agent.QUIET_FILE, "w"))
+        try:
+            self.assertEqual([a for a, _ in agent.quiet_tick(h(22.01), sh)], ["stop"] * n)   # sent, but nothing answered
+            self.assertEqual(agent.quiet_tick(h(22.05), sh), [])                              # can't tell: wait
+            self.assertEqual(up, set(agent.QUIET))
+            dead[0] = False
+            self.assertEqual([a for a, _ in agent.quiet_tick(h(24.27), sh)], ["stop"] * n)   # back: stopped now, not «his»
+            self.assertFalse(up & set(agent.QUIET))
+            self.assertEqual(agent.quiet_tick(h(24.3), sh), [("confirmed", "")])
+            up.add("tdarr")                                                                    # up again, still in manual-off: not him
+            self.assertEqual(agent.quiet_tick(h(24.5), sh), [("stop", "tdarr")])
         finally: agent.cam_log = real
 
     def test_a_new_list_acts_at_once(self):   # Dec 14 the list grew in the middle of a quiet day: the new ones stop now
         agent.QUIET_FILE = os.path.join(self.d, "q2"); real = agent.cam_log; agent.cam_log = lambda *a: None
         day = time.mktime((2026, 12, 14, 0, 0, 0, 0, 0, -1))
         json.dump({"stopped": "2026-12-13", "od": {}}, open(agent.QUIET_FILE, "w"))   # stopped already, old list
-        try: self.assertEqual(len(agent.quiet_tick(day + 7 * 3600, lambda c: "")), len(agent.QUIET))
+        sh, _ = self.fake_nas(set(agent.QUIET), set())
+        try: self.assertEqual(len(agent.quiet_tick(day + 7 * 3600, sh)), len(agent.QUIET))
         finally: agent.cam_log = real
 
 

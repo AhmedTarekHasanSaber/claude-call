@@ -286,6 +286,9 @@ def fix_problem(key, auto=False):
             "service restart_wireless / restart_dnsmasq / restart_crond على الراوتر مسموح، بس مش قناة الواي فاي ولا الـ VPN. "
             "جرّب طريقة ورا التانية (لحد 5 طرق مختلفة) وبعد كل واحدة اتأكد بنفسك إنها اتحلت فعلًا. ممنوع تلمس ollama أو TarekAIBrain أو local-ai، "
             "أو تغيّر قناة الواي فاي، أو تلمس كاميرا hasky، أو تكتب/تطلب باسوردات، أو تقفل التلفزيون وحد بيتفرج. "
+            # Dec 15 00:40 a fix of «clips don't play» played a 10-second clip on the TV again and again past midnight
+            "التلفزيون: شغّل عليه حاجة للتجربة مرتين بالكتير في المحاولة كلها، ومن 11 بالليل لـ 8 الصبح ماتشغّلش عليه أي حاجة خالص "
+            "(دوّر من اللوجات و adb logcat و ffprobe بس، والتجربة على الشاشة تستنى الصبح)، وبعد التجربة رجّعه زي ما كان. "
             "قوله بالمصري في جملتين اللي عملته والنتيجة، ولو محتاج منه حاجة قوله بالظبط. "
             "لو اتحلت: قبل آخر سطر اكتب سطر يبدأ بـ HOW: فيه الطريقة اللي حلّتها بالظبط (الأمر/الإعداد) في جملة، "
             "وسطر يبدأ بـ PREVENT: فيه اللي عملته عشان ماترجعش تاني (أو «مفيش» لو ماينفعش). "
@@ -322,11 +325,16 @@ def problems_autofix():
                         if p["key"] in d: d[p["key"]]["fixing"] = False; _prob_save(d)
                     continue
                 if p.get("fixing") or p.get("tries", 0) >= AUTOFIX_TRIES or now - p.get("since", now) < (120 if p.get("known") else 600): continue
+                if p["key"].startswith("tv-") and not 8 <= time.localtime(now).tm_hour < 23: continue   # the TV isn't tried at night
                 if now - p.get("tried_at", 0) < 3600 * (p.get("tries", 0) + 1): continue
                 diag(f"autofix {p['key']} (try {p.get('tries', 0) + 1})"); fix_problem(p["key"], auto=True); break
         except Exception as e:
             print("autofix:", e, flush=True)
         time.sleep(300)
+
+_svc_restart, _svc_fixed = {}, {}
+def quiet_ids():   # the portal's ids of the QUIET containers: off outside 19-22 on purpose
+    return set(QUIET) | {c.replace("-", "") for c in QUIET}
 
 def watch_services():
     """Calls you (topic «أعطال») when a service stays down after the watchdog had its chance."""
@@ -336,12 +344,25 @@ def watch_services():
             st = json.loads(urllib.request.urlopen(f"{DASH}/api/status", timeout=20).read().decode())
             cfg = {s["id"]: s for s in json.loads(urllib.request.urlopen(f"{DASH}/api/config", timeout=20).read().decode())["services"]}
             for sid, r in (st.get("results") or {}).items():
-                if not r or r.get("level") != "down":
-                    if down.pop(sid, None) is not None or ("svc:" + sid) in _prob_load(): problem_ok("svc:" + sid)
+                # «warn» = the container is up but its page doesn't answer (Dec 15 Plex, never said): a problem too
+                if not r or r.get("level") not in ("down", "warn") or (r.get("level") == "warn" and sid in quiet_ids()):
+                    if down.pop(sid, None) is not None or ("svc:" + sid) in _prob_load():
+                        problem_ok("svc:" + sid, *(_svc_fixed.pop(sid, ("",)) ))
                     continue
                 down[sid] = down.get(sid, 0) + 1
+                container = r.get("container") or cfg.get(sid, {}).get("container", "")
+                if down[sid] == 2 and container and time.time() - _svc_restart.get(sid, 0) > 2 * 3600:   # 10 min: restart it once
+                    _svc_restart[sid] = time.time()
+                    out = _quiet_sh(f"docker restart -t 30 {container} >/dev/null 2>&1 && echo restarted") or "FAIL"
+                    how = f"عملت restart للـ container ({container}) لما {r.get('text', '') or 'صفحته ماكانتش بترد'}"
+                    _svc_fixed[sid] = (how, "watch_services بيعمل restart لوحده لو وقع تاني (مرة كل ساعتين)", "self")
+                    name = cfg.get(sid, {}).get("name", sid)   # shown at once in «المشاكل» (he wasn't told, Dec 15), ✓ with how once back
+                    problem("svc:" + sid, f"{name} {'واقف' if r.get('level') == 'down' else 'شغال بس صفحته مش بترد'} على الـ NAS", (r.get("text") or "") + " · عملت restart لوحده")
+                    cam_log(f"service {sid}: {r.get('level')} ({(r.get('text') or '')[:80]}): docker restart {container}: {out.strip()}")
+                    diag(f"service {sid} {r.get('level')}: restarted {container}: {out.strip()}")
+                    continue
                 if down[sid] >= DOWN_CHECKS and time.time() > _mutes().get(sid, 0):
-                    problem("svc:" + sid, f"{cfg.get(sid, {}).get('name', sid)} واقف على الـ NAS", r.get("text", ""))
+                    problem("svc:" + sid, f"{cfg.get(sid, {}).get('name', sid)} {'واقف' if r.get('level') == 'down' else 'شغال بس صفحته مش بترد'} على الـ NAS", r.get("text", ""))
                 if down[sid] == DOWN_CHECKS and time.time() - called.get(sid, 0) > 6 * 3600 and time.time() > _mutes().get(sid, 0):
                     called[sid] = time.time()
                     name = cfg.get(sid, {}).get("name", sid)
@@ -1530,7 +1551,15 @@ def _quiet_sh(cmd):
     return subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", cmd], capture_output=True, text=True, timeout=180).stdout
 
 def _quiet_running(sh=_quiet_sh):
-    return set((sh("docker ps --format '{{.Names}}'") or "").split())
+    """The running containers, or None when the NAS couldn't be asked (claude-home itself is always running, so an empty
+    answer is a failed ssh: Dec 14 22:00 it read as «all stopped» while they all ran on)."""
+    try: names = set((sh("docker ps --format '{{.Names}}'") or "").split())
+    except Exception: return None
+    return names or None
+
+def _quiet_manual_off(sh=_quiet_sh):
+    try: return set((sh(f"cat {MANUAL_OFF} 2>/dev/null; echo .") or "").split()) - {"."}
+    except Exception: return None
 
 def _quiet_set(c, on, sh=_quiet_sh):
     """Like the portal's own switch: start = out of manual-off + docker start; stop = docker stop + into manual-off."""
@@ -1555,14 +1584,31 @@ def quiet_tick(now=None, sh=_quiet_sh):
         period = today if lt.tm_hour >= QUIET_HOURS[1] else time.strftime("%F", time.localtime(now - 86400))
         if st.get("stopped") != period:
             for c in QUIET: _quiet_set(c, False, sh); did.append(("stop", c))
-            st.update(stopped=period, od={})
+            st.update(stopped=period, od={}); st.pop("confirmed", None); st.pop("retries", None)
             cam_log(f"{QUIET_NAMES} off till 19:00 (the disks rest; the portal starts one when he wants)")
+        elif st.get("confirmed") != period:
+            # the stop is done only when they are seen down and in manual-off (Dec 14 22:00 the NAS didn't answer: they all
+            # ran on, nothing went into manual-off, the portal's watchdog kept them, and at 00:16 they read as «he started them»)
+            up, off = _quiet_running(sh), _quiet_manual_off(sh)
+            if up is not None and off is not None:
+                left = [c for c in QUIET if c in up or c not in off]
+                if not left:
+                    st["confirmed"] = period; did.append(("confirmed", ""))
+                else:
+                    for c in left: _quiet_set(c, False, sh); did.append(("stop", c))
+                    st["retries"] = st.get("retries", 0) + 1
+                    if st["retries"] in (1, 10): cam_log(f"the 22:00 stop hadn't taken for {', '.join(left)}: stopped them again")
         else:
-            up = _quiet_running(sh); od = st.setdefault("od", {})
+            up = _quiet_running(sh); od = st.setdefault("od", {}); off = None
             for c in QUIET:
-                if c not in up: od.pop(c, None); continue
-                if c not in od:   # Dec 13 whasync was up at 23:09 after the 22:02 stop: say it, with who started it when
-                    cam_log(f"{c}: up outside its hours (since {(sh('docker inspect -f {{{{.State.StartedAt}}}} ' + c) or '?').strip()[:19]}): off again in {QUIET_ON_DEMAND // 3600} h")
+                if not up or c not in up: od.pop(c, None); continue
+                if c not in od:
+                    if off is None: off = _quiet_manual_off(sh) or set()
+                    if c in off:   # still marked off: not his portal switch (it takes it out of manual-off): back off now
+                        _quiet_set(c, False, sh); did.append(("stop", c))
+                        cam_log(f"{c}: up outside its hours but not started by him (still in manual-off): off again"); continue
+                    # Dec 13 whasync was up at 23:09 after the 22:02 stop: say it, with who started it when
+                    cam_log(f"{c}: he started it outside its hours (since {(sh(chr(34).join(['docker inspect -f ', '{{.State.StartedAt}}', ' ' + c])) or '?').strip()[:19]}): off again in {QUIET_ON_DEMAND // 3600} h")
                 first = od.setdefault(c, now)
                 if now - first >= QUIET_ON_DEMAND:
                     _quiet_set(c, False, sh); od.pop(c, None); did.append(("stop", c))
@@ -5507,6 +5553,10 @@ def full_check(msg):
         f["nas"] = _sh(["ssh", "nas", "uptime; free -m | head -2; df -h /volume1 | tail -1; "
                         "docker ps -a --format '{{.Names}} {{.Status}}' | grep -v ' Up '; echo up: $(docker ps -q | wc -l); "
                         "docker ps --format '{{.Names}} {{.Status}}' | grep -i -E 'unhealthy|restarting'"], 90)
+        try:   # Dec 15: Plex's container was up but its page didn't answer, and the check said nothing (it only read containers)
+            ps = json.loads(urllib.request.urlopen(f"{DASH}/api/status", timeout=20).read().decode()).get("results") or {}
+            f["services_not_ok"] = {k: {x: r.get(x) for x in ("level", "text", "container")} for k, r in ps.items() if r and r.get("level") not in ("ok", "off", None)}
+        except Exception as e: f["services_not_ok"] = f"FAIL {e}"[:200]
         _check_step(1)
         f["router"] = _sh(["ssh", "router", "uptime; date; cru l; echo acct: $(iptables -nL CCACCT | tail -n +3 | wc -l); "
                            "iptables -nL FORWARD | sed -n 3p; echo vpn: $(nvram get vpn_client1_state); ping -c2 -W3 8.8.8.8 | tail -1; "

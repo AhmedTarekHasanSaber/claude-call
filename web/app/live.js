@@ -304,8 +304,18 @@
         this.ws.send(JSON.stringify({ realtimeInput: { text: instruction } }));
     }
     stop() {
-      try { localStorage.setItem("lastCallDiag", JSON.stringify({ ts: Date.now(), model: this.model, micMax: +(this.micMax || 0).toFixed(3),
-        micChunks: this.micChunks || 0, gaps: this.gaps || 0, cushion: +(this.cushion || 0).toFixed(2), heard: this.heard || 0, inRate: this.inCtx && this.inCtx.sampleRate })); } catch (e) {}
+      // a session whose mic never opened (a hello held while it rang and nobody answered, a report answered by a button)
+      // says nothing about the mic: it doesn't overwrite the last call's (Dec 15 such ones showed «المايك مكانش بيوصل
+      // صوت» for good); a session that got Claude's voice / heard him marks Gemini / the mic as fine again
+      try {
+        if (this.audioIn) localStorage.setItem("lastGeminiOk", String(Date.now()));
+        if (this.heard) localStorage.setItem("lastMicOk", String(Date.now()));
+        let prev = null; try { prev = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); } catch (e) {}
+        const wasBad = !!(prev && prev.bad && !prev.fixed), bad = window.micBad ? window.micBad({ mic: true, micMax: this.micMax || 0, heard: this.heard || 0, seconds: this.beganAt ? (performance.now() - this.beganAt) / 1000 : 0 }) : false;
+        if (this.stream || this.micChunks) localStorage.setItem("lastCallDiag", JSON.stringify({ ts: Date.now(), model: this.model, mic: true, bad, fixed: !bad && wasBad, micMax: +(this.micMax || 0).toFixed(3),
+          micChunks: this.micChunks || 0, gaps: this.gaps || 0, cushion: +(this.cushion || 0).toFixed(2), heard: this.heard || 0, inRate: this.inCtx && this.inCtx.sampleRate,
+          seconds: this.beganAt ? Math.round((performance.now() - this.beganAt) / 1000) : 0 }));
+      } catch (e) {}
       this.closed = true;
       try { this.ws && this.ws.close(); } catch (e) {}
       this._release();

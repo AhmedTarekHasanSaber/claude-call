@@ -2437,12 +2437,31 @@
       i.addEventListener("blur", () => { i.type = "password"; });
     });
   }
-  // the last Gemini problem and the mic of the last call, in one sheet (orange outside when there is something to see)
+  // the phone's own problems (he said Dec 15: «لا بيتمسحوا و لا بيتحولوا لاخضر ولا بيعملوا اي حاجه»): like the house's,
+  // a later call that worked turns one green («اتحلت لوحدها») for a day and then it goes; «سيبها» takes one away now.
+  // The mic is a problem only when it was open and silent, or he talked a while and nothing was understood: a hello held
+  // while it rang, or a call answered by a button, says nothing about it (those made «المايك مكانش بيوصل صوت» stay)
+  window.micBad = (d) => !!(d && d.mic && ((d.micMax < 0.01 && (d.seconds || 0) >= 5) || (!(d.heard > 0) && d.micMax >= 0.05 && (d.seconds || 0) >= 20)));
+  const PhoneIssues = {
+    day: 86400000,
+    gem() {
+      let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return null;
+      const ok = +localStorage.getItem("lastGeminiOk") || 0, solved = ok > e.ts;
+      if ((solved && Date.now() - ok > PhoneIssues.day) || (!solved && Date.now() - e.ts > 3 * PhoneIssues.day)) { localStorage.removeItem("lastGeminiError"); return null; }
+      return { e, solved, at: solved ? ok : e.ts };
+    },
+    mic() {
+      let d; try { d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); } catch (x) {} if (!d) return null;
+      const bad = d.bad != null ? d.bad : window.micBad(d);
+      if (bad) return { d, solved: false, at: d.ts };
+      if (d.fixed && Date.now() - d.ts < PhoneIssues.day) return { d, solved: true, at: d.ts };
+      return null;
+    },
+    drop(k) { if (k === "gem") localStorage.removeItem("lastGeminiError"); else localStorage.removeItem("lastCallDiag"); },
+  };
   function issuesCount() {
-    let n = 0;
-    try { const e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); if (e && Date.now() - e.ts < 3 * 86400000) n++; } catch (x) {}
-    try { const d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); if (d && !(d.heard > 0)) n++; } catch (x) {}
-    return n + houseProblems().length;
+    const g = PhoneIssues.gem(), mc = PhoneIssues.mic();
+    return (g && !g.solved ? 1 : 0) + (mc && !mc.solved ? 1 : 0) + houseProblems().length;
   }
   // «فحص شامل»'s gold bar (he asked Dec 13): how far the NAS is (op "check": the facts to 50 %, then Claude to 97 %),
   // asked every 4 s while it runs and the settings are open
@@ -2548,27 +2567,36 @@
       return `<div class="sec">اتحلت ✓</div><div class="card">${sv.map((x) => `<div class="row probrow solved"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.tick}</div>
         <div class="ri"><b>${esc(x.title)}</b>${when(x.at)}<small class="wrap">${x.by === "claude" ? "اتصلحت" : "اتحلت لوحدها"}${x.times > 1 ? " · رجعت واتحلت " + x.times + " مرات" : ""}</small>
         ${x.how && !/^اتحلت لوحدها/.test(x.how) ? `<small class="wrap how"><b>الحل:</b> ${esc(x.how)}</small>` : ""}${x.prevent && !/^مفيش/.test(x.prevent) ? `<small class="wrap how"><b>عشان ماترجعش:</b> ${esc(x.prevent)}</small>` : ""}</div></div>`).join("")}</div>`; };
+    // the phone's own: red × while open, green ✓ «اتحلت لوحدها» once a later call worked; «سيبها» on each
+    const disc = (ok, icon) => `<div class="ic pro" style="--c1:${ok ? "var(--green)" : "#f2443a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#f2443a"} 62%,#000)">${icon}</div>`;
+    const phone = () => { const g = PhoneIssues.gem(), mc = PhoneIssues.mic(); let out = "";
+      if (g) { const e = g.e;
+        out += `<div class="sec">الموبايل: Gemini</div><div class="card"><div class="row probrow${g.solved ? " solved" : ""}">${disc(g.solved, g.solved ? I.tick : I.xmark)}
+          <div class="ri"><b>${esc(e.reason || "اتقطع من غير سبب")}${e.code ? " · كود " + e.code : ""}</b>${when(e.ts / 1000)}
+          <small class="wrap">${g.solved ? "اتحلت لوحدها: مكالمة بعدها اشتغلت عادي" : (e.where === "mid-call" ? "في نص المكالمة بعد " + (e.seconds || 0) + " ثانية" : e.where === "connect" ? "وهو بيتصل" : esc(e.where || "")) + (e.quota ? " · الحد خلص" : "") + " · هتتحل لوحدها أول ما مكالمة تشتغل"}</small>
+          ${g.solved ? "" : `<span class="probbtns"><button class="chip" data-pdrop="gem">سيبها</button></span>`}</div></div></div>`; }
+      if (mc) { const d = mc.d;
+        out += `<div class="sec">الموبايل: المايك</div><div class="card"><div class="row probrow${mc.solved ? " solved" : ""}">${disc(mc.solved, mc.solved ? I.tick : I.phone)}
+          <div class="ri"><b>${mc.solved ? "المايك رجع تمام · سمعك " + d.heard + " مرة" : d.micMax < 0.01 ? "المايك مكانش بيوصل صوت" : "الصوت وصل بس Gemini ما فهمش كلام"}</b>${when(d.ts / 1000)}
+          <small class="wrap">${mc.solved ? "اتحلت لوحدها في المكالمة اللي بعدها" : "مستوى " + d.micMax + " · " + d.micChunks + " حتة صوت · " + (d.inRate || "?") + "Hz · هتتحل لوحدها أول ما مكالمة تسمعك"}</small>
+          ${mc.solved ? "" : `<span class="probbtns"><button class="chip" data-pdrop="mic">سيبها</button></span>`}</div></div></div>`; }
+      return out; };
     const body = `      <div id="ishouse">${house()}</div>
-      ${(() => { let e; try { e = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); } catch (x) {} if (!e) return "";
-        const when = new Date(e.ts).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-        return `<div class="sec">التطبيق: آخر مشكلة في Gemini</div><div class="card"><div class="row"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.xmark}</div>
-          <div class="ri"><b>${esc(e.reason || "اتقطع من غير سبب")}${e.code ? " · كود " + e.code : ""}</b>
-          <small>${when} · ${e.where === "mid-call" ? "في نص المكالمة بعد " + (e.seconds || 0) + " ثانية" : e.where === "connect" ? "وهو بيتصل" : esc(e.where)}${e.quota ? " · الحد خلص" : ""}</small></div></div></div>`; })()}
-      ${(() => { let d; try { d = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); } catch (x) {} if (!d) return "";
-        const ok = d.heard > 0, quiet = d.micMax < 0.01;
-        return `<div class="sec">التطبيق: المايك في آخر مكالمة</div><div class="card"><div class="row"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#f2443a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#f2443a"} 62%,#000)">${I.phone}</div>
-          <div class="ri"><b>${ok ? "سمعك " + d.heard + " مرة" : quiet ? "المايك مكانش بيوصل صوت" : "الصوت وصل بس Gemini ما فهمش كلام"}</b>
-          <small>مستوى ${d.micMax} · ${d.micChunks} حتة صوت · ${d.inRate || "?"}Hz</small></div></div></div>`; })()}
+      <div id="isphone">${phone()}</div>
 `;
     const m = document.createElement("div");
     m.innerHTML = `<div class="sheet-bg show" id="isbg"></div><div class="sheet show alwsheet"><div><h3>المشاكل</h3>
       ${body.trim() || `<div class="empty">مفيش مشاكل متسجلة</div>`}
       <small class="rhint">مشاكل البيت بتتصلّح لوحدها: البيت بيحاول بعد ١٠ دقايق من ما تظهر وبعدها كل كام ساعة، واللي تتحل بتنزل تحت «اتحلت ✓» ومعاها طريقة حلها، ولو رجعت البيت بيجرّب نفس الطريقة الأول ويدوّر ليه رجعت. دوس على واحدة عشان يحاول دلوقتي.</small>
-      <button class="opt" id="isclr" style="margin-top:10px">امسح مشاكل الموبايل</button>
+      ${PhoneIssues.gem() || PhoneIssues.mic() ? `<button class="opt" id="isclr" style="margin-top:10px">امسح مشاكل الموبايل</button>` : ""}
       <button class="opt ghost" id="isx">تمام</button></div></div>`;
     document.body.appendChild(m);
     m.querySelector("#isbg").onclick = m.querySelector("#isx").onclick = () => m.remove();
-    m.querySelector("#isclr").onclick = () => { localStorage.removeItem("lastGeminiError"); localStorage.removeItem("lastCallDiag"); m.remove(); renderHome(); toast("اتمسحوا ✓ (مشاكل البيت بتتشال لوحدها لما تتحل)"); };
+    if (m.querySelector("#isclr")) m.querySelector("#isclr").onclick = () => { PhoneIssues.drop("gem"); PhoneIssues.drop("mic"); native.vibrate(15); const ph = m.querySelector("#isphone"); if (ph) ph.innerHTML = ""; m.querySelector("#isclr").remove(); renderHome(); toast("اتمسحوا ✓ (مشاكل البيت بتتشال لوحدها لما تتحل)"); };
+    const wire3 = () => m.querySelectorAll("[data-pdrop]").forEach((b) => b.onclick = () => { native.vibrate(15); PhoneIssues.drop(b.dataset.pdrop);
+      const ph = m.querySelector("#isphone"); if (ph) { ph.innerHTML = phone(); wire3(); }
+      const c = m.querySelector("#isclr"); if (c && !PhoneIssues.gem() && !PhoneIssues.mic()) c.remove(); renderHome(); toast("✓ اتشالت"); });
+    wire3();
     const wire = () => m.querySelectorAll("[data-fix]").forEach((b) => b.onclick = () => {
       const key = b.dataset.fix, p = houseProblems().find((x) => x.key === key);
       if (!p || p.fixing) { toast("بيتصلّح دلوقتي، هيكلمك بالنتيجة"); return; }
