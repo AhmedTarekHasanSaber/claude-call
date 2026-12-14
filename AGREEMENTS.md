@@ -145,6 +145,8 @@ Rules for whoever changes this project (a person or Claude):
   And it is made once (Dec 14 07:17 the TV round and the no-TV round made two at the same minute): `_plan` makes one
   at a time (`_mix_lock`) and uses one already made for the event (`_existing_mix`). Test: `SplitScreenMadeOnce`.
   A clip with no measured loudness says why in the log («no sound track» / «silent») and plays at his 20.
+  A film already playing in VLC (Dec 14 08:06): the clip opens in the next installed player (`_tv_next_player`), so
+  VLC keeps his film and the clip is seen coming up; with no other player, its start is seen by VLC's position.
 - **One tile per camera on a split screen** (Dec 13 he saw Cam2 twice: the event had two Cam2 clips): `_one_per_camera`
   keeps its longest clip and cuts its recording for all its clips' time. Test: `OneTilePerCamera`.
 - **«الكليبات»: a tap picks, a tap on a picked one takes it back** («كل كليك select & unselect», Dec 13): waiting = out

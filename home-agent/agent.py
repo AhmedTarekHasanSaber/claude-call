@@ -1007,12 +1007,19 @@ def _play_one(name, bpkg, wait=12):
     v, lufs = clip_volume(os.path.join(CLIPS, name))
     tv("vol", str(v)); cam_log(f"clip sound {round(lufs, 1)} LUFS -> TV volume {v}" if lufs is not None else f"clip sound: {_loud_why[0]} -> TV volume {v} (his 20)")
     url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{name}"; pk = _tv_player()
+    same = pk == bpkg   # Dec 14 08:06 a film was playing in VLC: the clip in VLC was never seen «coming up» (same app)
+    if same:
+        alt = _tv_next_player(pk)
+        if alt: cam_log(f"{pk} holds what he was watching: the clip plays in {alt}"); pk, same = alt, False
     tv("clipwith", pk, url); cam_log(f"face clip on TV: {name} ({pk})")
     def up():
         for _ in range(wait):   # the player comes up (a TV just woken takes longer)
             time.sleep(1)
             now = tv("focus").split("/")[0]
             if other(now): return now
+            if same and now == pk:   # no other player: the clip replaced his film in the same app, seen by its position
+                m = re.search(r"(-?\d+)", tv("pos", pk) or "")
+                if m and int(m.group(1)) < 5: return now
         return ""
     player = up()
     if not player: last_play["why"] = "no player came up"; cam_log("face clip: no player came up"); return True
