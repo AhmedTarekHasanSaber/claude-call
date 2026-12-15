@@ -1057,7 +1057,12 @@ def _vol_after(v_fn, log=None):
             with _tv_vol_lock: tv("vol", str(v))
             if log: cam_log(log(v))
         except Exception as e: diag(f"volume after the picture: {e}")
-    t = threading.Thread(target=go, daemon=True); t.start(); return t
+    t = threading.Thread(target=go, daemon=True, name="vol-after"); t.start(); return t
+
+def _vol_settle(t=5):
+    """Wait for the background volume sets (tests, and before reading back what the TV is on)."""
+    for th in threading.enumerate():
+        if th.name == "vol-after" and th is not threading.current_thread(): th.join(t)
 
 def _play_one(name, bpkg, wait=12, last=lambda: False):
     """Play one clip in VLC and wait for it to end. False = someone took the TV meanwhile.

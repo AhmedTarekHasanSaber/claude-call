@@ -478,8 +478,7 @@ class TvBackAsItWas(unittest.TestCase):
         agent.time.sleep = sleep
         try:
             agent._tv_take("clips"); agent._play_one("c.mp4", "", last=lambda: last)
-            for t in threading.enumerate():
-                if t is not threading.current_thread() and t.daemon and t.name.startswith("Thread"): t.join(2)
+            agent._vol_settle()
         finally:
             agent.time.time = real_t
             agent.CLIPS, agent._probe, agent.clip_volume, agent._tv_luma, agent._clip_luma, agent.lan_ip, agent._tv_player = real
@@ -551,6 +550,7 @@ class LiveOnClaudeTv(unittest.TestCase):
         lag0 = dict(agent.RING_LAG); agent.RING_LAG.update(Cam2=35.2, Cam3=26.0); self.addCleanup(lambda: (agent.RING_LAG.clear(), agent.RING_LAG.update(lag0)))
         self.st["pics"] = ["I/ClaudeTV( 99): picture Cam2", "I/ClaudeTV( 99): picture Cam3"]
         r = agent._live_app(self.urls, {"Cam2": "البوابة", "Cam3": "بره"})
+        agent._vol_settle()   # the volume is set after the picture (Dec 15), in the background
         self.assertIn("شغال", r); self.assertTrue(agent.live["app"]); self.assertEqual(self.st["vol"], agent.LIVE_VOL)
         sent = [a for a in self.cmds if a[0] == "live"][0][1]
         cams = json.loads(agent.base64.b64decode(sent))
