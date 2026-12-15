@@ -237,6 +237,9 @@ Rules for whoever changes this project (a person or Claude):
   on the NAS (`Sleep.push` → `/data/sleep.json`). Tests: `night_ui.js`, `NightIsHisSleep`.
 
 ## Calls
+- **The call's top says «فريدة»** (Dec 15 «لما حد يتصل بيا يبقي اسم فريد او فريده ظاهر و تحته ايكون اللي بيتصل و اسمه
+  بخط اصغر»): `aiName()` big (فريد with a male voice, changes with the voice mid-call), under it the caller's icon
+  (small `call-av sm`) and name, then the topic. Test `callhead_ui.js`.
 - A call rings only once Claude's greeting is ready (APK 37 `pendingRing` + `Native.helloReady`).
 - Reply in Egyptian colloquial Arabic; the voice never says «سلام» alone or «وصلت».
 

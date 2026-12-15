@@ -3067,8 +3067,9 @@
     <div class="screen" id="call">${meshHTML}<div class="halo" id="halo"></div>
       <div class="call-top">
         <div class="call-state"><span class="hd">HD+</span><span id="sub">${isDial ? "بيتصل…" : busy ? "مكالمة منتظرة" : "مكالمة واردة"}</span></div>
-        ${avatarHTML(q.app === "claude" || /^Claude/.test(q.title || "") ? (q.source || "") + "|" + q.title : (q.source || q.title), q.icon, "call-av", q.app === "claude" || /^Claude/.test(q.title || ""), (q.title || "") + " " + (q.caller || "").replace(/^Claude Code ·?\s*/, ""))}
-        <div dir="auto" class="call-name${[...title].length > 12 ? " long" : ""}">${esc(title)}</div>
+        <!-- he asked Dec 15: «فريدة» (or «فريد» with a male voice) big, and under it who calls, its icon and name smaller -->
+        <div class="call-name call-ai">${aiName()}</div>
+        <div class="call-who">${avatarHTML(q.app === "claude" || /^Claude/.test(q.title || "") ? (q.source || "") + "|" + q.title : (q.source || q.title), q.icon, "call-av sm", q.app === "claude" || /^Claude/.test(q.title || ""), (q.title || "") + " " + (q.caller || "").replace(/^Claude Code ·?\s*/, ""))}<span dir="auto">${esc(title)}</span></div>
         <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : busy ? "إنت في مكالمة: رد بلمسة" : q.caller ? esc(q.caller) : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
       </div>
       ${isDial ? "" : `<div class="reason" id="reason"><span class="cat">${esc(TOPICS[q.topic] || "قرار")}</span><span class="rt">${esc(shortReason(q.question))}</span></div>`}
@@ -3303,6 +3304,7 @@
     async function switchVoice(v) {
       if (v === (localStorage.getItem("voice") || config.voice)) return;
       localStorage.setItem("voice", v);
+      { const n = $(".call-ai"); if (n) n.textContent = aiName(v); }   // فريدة ↔ فريد with the voice
       const key = native.getGeminiKey();
       if (!live || !key || state === "ended") { toast("✓ الصوت هيبقى " + v); return; }
       toast("بغيّر الصوت لـ " + v + "…");
