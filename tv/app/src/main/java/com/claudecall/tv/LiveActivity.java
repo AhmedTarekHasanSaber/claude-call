@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -175,11 +176,13 @@ public class LiveActivity extends Activity {
             t.box.setBackgroundColor(Color.rgb(19, 18, 9));
             t.video = new VLCVideoLayout(this);
             t.box.addView(t.video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
-            t.tag = text(t.label, 22, true);
-            t.tag.setBackground(round(0x99000000, 0));
-            FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-            tl.setMargins(16, 16, 16, 16);
-            t.box.addView(t.tag, tl);
+            // the camera's name like on the clips (he said Dec 15: «رقم الكاميرات مش بيتكتب زي فالكليبات… يمين مش شمال»):
+            // «Cam2 · Indoor», top left, white DejaVu Sans Bold on half-black, sized to the tile (`tagFit`)
+            t.tag = new TextView(this);
+            t.tag.setText(t.label.equals(t.name) || t.label.isEmpty() ? t.name : t.name + " · " + t.label);
+            t.tag.setTextColor(Color.WHITE); t.tag.setTypeface(tagFont()); t.tag.setBackgroundColor(0x80000000);
+            t.tag.setTextDirection(View.TEXT_DIRECTION_LTR); t.tag.setIncludeFontPadding(false);
+            t.box.addView(t.tag, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
             t.status = text("بيوصل…", 24, false);
             t.box.addView(t.status, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
             final Tile me = t;
@@ -226,6 +229,29 @@ public class LiveActivity extends Activity {
         if (!tiles.isEmpty()) tiles.get(0).box.requestFocus();
     }
 
+    Typeface font;
+    Typeface tagFont() {
+        if (font == null) {
+            try { font = Typeface.createFromAsset(getAssets(), "DejaVuSans-Bold.ttf"); }
+            catch (RuntimeException e) { font = Typeface.DEFAULT_BOLD; }
+        }
+        return font;
+    }
+
+    /** The name the size the clips draw it: 24 px text, a 7 px box border and 12 px from the corner on a 640×360 tile,
+     *  scaled to this tile's picture (16:9 inside the box). */
+    void tagFit(Tile t, int bw, int bh) {
+        int ph = Math.min(bh, bw * 9 / 16), pw = ph * 16 / 9;
+        float k = ph / 360f;
+        t.tag.setTextSize(TypedValue.COMPLEX_UNIT_PX, 24 * k);
+        int pad = Math.round(7 * k);
+        t.tag.setPadding(pad, pad, pad, pad);
+        FrameLayout.LayoutParams tl = (FrameLayout.LayoutParams) t.tag.getLayoutParams();
+        tl.gravity = Gravity.TOP | Gravity.LEFT;
+        tl.leftMargin = (bw - pw) / 2 + Math.round(12 * k) - pad; tl.topMargin = (bh - ph) / 2 + Math.round(12 * k) - pad;
+        t.tag.setLayoutParams(tl);
+    }
+
     /** A grid of 16:9 boxes as big as the screen allows: 1 = whole screen, 2 = side by side, 3-4 = 2×2, up to 3×3. */
     void layout() {
         int W = root.getWidth(), H = root.getHeight();
@@ -236,7 +262,7 @@ public class LiveActivity extends Activity {
             for (int k = 0; k < n; k++) {
                 Tile t = tiles.get(k);
                 t.box.setVisibility(k == full ? View.VISIBLE : View.GONE);
-                if (k == full) t.box.setLayoutParams(new FrameLayout.LayoutParams(W, H));
+                if (k == full) { t.box.setLayoutParams(new FrameLayout.LayoutParams(W, H)); tagFit(t, W, H); }
             }
             return;
         }
@@ -253,6 +279,7 @@ public class LiveActivity extends Activity {
             Tile t = tiles.get(k);
             t.box.setVisibility(View.VISIBLE);
             t.box.setLayoutParams(lp);
+            tagFit(t, cw, ch);
         }
     }
 

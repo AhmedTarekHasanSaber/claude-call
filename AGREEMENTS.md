@@ -87,6 +87,9 @@ Rules for whoever changes this project (a person or Claude):
   Under the cameras: a red dot, «LIVE» and the clock (he asked Dec 15); the dot lights at each new second and goes out
   at its half, with the clock (Claude TV 3: `blink` in LiveActivity; the NAS's backup HLS view draws the same with
   drawtext, no-break spaces keep the dot in its place).
+  Each camera's name like on the clips (he said Dec 15: it was on the right and only its label): «Cam2 · Indoor», top
+  left, white DejaVu Sans Bold (in Claude TV's assets) on half-black, 24 px / 7 px box / 12 px from the corner of a
+  640×360 tile scaled to each tile (Claude TV 5, `tagFit`).
 - **Every camera's last minutes are kept in memory for the split screen** (he asked Dec 13, so the NAS can record on
   motion only and its disk rests, «الحل التاني اذكي»): `ring_loop` copies each camera's stream (the links in
   `/data/cam_rtsp.json`, no re-encoding) into 10 s pieces in `/ring`, a RAM disk (tmpfs 700 MB in docker-compose.yml,
