@@ -289,6 +289,7 @@ def fix_problem(key, auto=False):
             # Dec 15 00:40 a fix of «clips don't play» played a 10-second clip on the TV again and again past midnight
             "التلفزيون: شغّل عليه حاجة للتجربة مرتين بالكتير في المحاولة كلها، ومن 11 بالليل لـ 8 الصبح ماتشغّلش عليه أي حاجة خالص "
             "(دوّر من اللوجات و adb logcat و ffprobe بس، والتجربة على الشاشة تستنى الصبح)، وبعد التجربة رجّعه زي ما كان. "
+            f"ماتقفلش أي حاجة هو مشغّلها: الملف {FACE_ON_FILE} (كليبات الحركة على التلفزيون) بالذات ماتمسحوش أبداً. "
             "قوله بالمصري في جملتين اللي عملته والنتيجة، ولو محتاج منه حاجة قوله بالظبط. "
             "لو اتحلت: قبل آخر سطر اكتب سطر يبدأ بـ HOW: فيه الطريقة اللي حلّتها بالظبط (الأمر/الإعداد) في جملة، "
             "وسطر يبدأ بـ PREVENT: فيه اللي عملته عشان ماترجعش تاني (أو «مفيش» لو ماينفعش). "
@@ -645,6 +646,17 @@ newcam_at = [0.0]
 FACE_SCRIPT, CLIPS = "/data/face_events.sh", "/data/clips"
 FACE_PORT = int(os.environ.get("FACE_CLIP_PORT", "8973"))
 FACE_ON_FILE = "/data/face_tv.on"   # present = feature on (the owner can turn it off by deleting it / asking)
+FACE_OFF_BY_HIM = "/data/face_tv.off_by_him"   # he turned it off himself from the app (its time)
+
+def face_on_guard():
+    """Clips on the TV stay on unless HE turned them off from the app. Dec 15 they were found off at 06:53 with no tap of
+    his (a fix job at 00:58 for «clips don't play» most likely removed the file to stop the replays), and the morning's
+    events never reached the TV («الشاشه ليه مش بتشغل ولا حدث من نفسها»): anything else that removes it is undone."""
+    if os.path.exists(FACE_ON_FILE) or os.path.exists(FACE_OFF_BY_HIM): return False
+    open(FACE_ON_FILE, "w").close()
+    diag("clips on TV were off but not by him: on again")
+    house_event("tv", "كليبات الحركة على التلفزيون كانت اتقفلت من غيرك، رجّعتها تشتغل")
+    return True
 
 def lan_ip(toward):
     import socket
@@ -4499,6 +4511,7 @@ def watch_faces():
                 for n in names:   # the 30 s before the event from memory (the recording may start with the motion)
                     try: memory_clip(n)
                     except Exception as e: cam_log(f"camera memory: {n}: {e}")
+                face_on_guard()
                 if names and not os.path.exists(FACE_ON_FILE):   # not on the TV, but the event is still made one split screen (he agreed: every camera, one clock)
                     cam_log(f"{len(names)} new clips kept (not on the TV: he turned that off)")
                     with clip_lock: mix_q.extend(n for n in names if n not in mix_q)
@@ -5496,8 +5509,14 @@ def devices(msg):
                     with open(SLEEP_FILE, "w") as f: json.dump({"from": sl["from"], "to": sl["to"]}, f)
                 elif os.path.exists(SLEEP_FILE): os.remove(SLEEP_FILE)
             if "cams_tv" in req:
-                if req["cams_tv"]: open(FACE_ON_FILE, "w").close()
-                elif os.path.exists(FACE_ON_FILE): os.remove(FACE_ON_FILE)
+                if req["cams_tv"]:
+                    open(FACE_ON_FILE, "w").close()
+                    if os.path.exists(FACE_OFF_BY_HIM): os.remove(FACE_OFF_BY_HIM)
+                else:
+                    open(FACE_OFF_BY_HIM, "w").write(time.strftime("%Y-%m-%d %H:%M"))
+                    if os.path.exists(FACE_ON_FILE): os.remove(FACE_ON_FILE)
+                diag(f"clips on TV turned {'on' if req['cams_tv'] else 'off'} from the app")
+                house_event("tv", "كليبات الحركة على التلفزيون " + ("اشتغلت" if req["cams_tv"] else "اتقفلت") + " من الأبلكيشن")
             res = "اتحفظ"
         elif op == "act":
             what = req.get("what")

@@ -14,6 +14,10 @@ Rules for whoever changes this project (a person or Claude):
    changed.
 
 ## Cameras and clips on the TV
+- **Clips on the TV stay on unless he turns them off himself** (Dec 15 «الشاشه ليه مش بتشغل ولا حدث من نفسها»: found off
+  at 06:53 with no tap of his, after the 00:58 fix jobs for «clips don't play»). Only the app's switch turns them off
+  (`/data/face_tv.off_by_him`, -diag «clips on TV turned on/off from the app», logbook); `face_on_guard` puts the file
+  back when anything else removed it; the fix prompt says never to delete it. Test `ClipsOnTvStayOn`.
 - **An event plays as one split screen of every camera, with one clock**, even when only one camera saw it (the
   others come from their recording), up to 8 tiles. Agreed Dec 9; he liked the Wed 12/9 5:09 one.
   Code: `_plan(batch)` → `build_mosaic` in `home-agent/agent.py`; made for every event even with clips-on-TV off

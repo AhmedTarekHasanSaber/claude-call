@@ -18,6 +18,17 @@ class Base(unittest.TestCase):
         try: return [json.loads(l) for l in open(agent.EVENTS)]
         except OSError: return []
 
+
+class ClipsOnTvStayOn(Base):
+    """Dec 15: clips on the TV were found off with no tap of his; only his own switch in the app may turn them off."""
+    def test_guard(self):
+        agent.FACE_ON_FILE = os.path.join(self.d, "on"); agent.FACE_OFF_BY_HIM = os.path.join(self.d, "off_by_him")
+        self.assertTrue(agent.face_on_guard()); self.assertTrue(os.path.exists(agent.FACE_ON_FILE))   # gone by itself: back on
+        self.assertFalse(agent.face_on_guard())   # already on: nothing
+        open(agent.FACE_OFF_BY_HIM, "w").write("x"); os.remove(agent.FACE_ON_FILE)
+        self.assertFalse(agent.face_on_guard()); self.assertFalse(os.path.exists(agent.FACE_ON_FILE))   # he turned it off: stays off
+        self.assertIn("ماتمسحوش", "".join(open(agent.__file__).read().split("def fix_problem")[1].split("def ")[0:1]))
+
 class NetCuts(Base):
     def test_short_answer_changes_nothing(self):
         agent._netcut_update(""); self.assertFalse(os.path.exists(agent.NETCUTS))
