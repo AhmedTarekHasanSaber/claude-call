@@ -304,6 +304,11 @@ Rules for whoever changes this project (a person or Claude):
   node «farida-phone», with no VPN and no system permission; `ListenService` starts it, `Ts.base()` gives `Lan.fetch`
   a 127.0.0.1 port that goes to the NAS through it, and when it is not running the old way (the Tailscale app's
   address, then ntfy) is used as before.
+- APK 40 closed itself a second after opening, every time (he said Dec 15): the Go library crashed inside the app's own
+  process. APK 41 runs it in its own process (`TsService`, `android:process=":ts"`): the app only talks to it on
+  127.0.0.1:47219 (`/state`, `/forward`, `/logout`) and never loads the library. A Go crash goes to
+  `files/tsnet/crash.txt` (`debug.SetCrashOutput`); after two early deaths it is not started again, and the settings
+  row shows the error with «دوس تجرّب تاني». Never load tsn in the app's main process again.
 - One login only: «الإعدادات ← الاتصال ومساعد البيت ← Tailscale جوه البرنامج», tap, sign in with his Tailscale
   account. The login stays in the app's files. To stop it expiring, «Disable key expiry» on farida-phone in the
   Tailscale admin (his choice, not done by me).

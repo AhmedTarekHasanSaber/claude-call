@@ -50,6 +50,7 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:excludeFromRecents="false" />
 
+        <service android:name=".TsService" android:exported="false" android:process=":ts" />
         <service android:name=".ListenService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

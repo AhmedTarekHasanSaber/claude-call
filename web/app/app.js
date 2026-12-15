@@ -940,7 +940,7 @@
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
   const WHATS_NEW = { v: 237, items: [
-    [P.lock, "Tailscale جوه البرنامج", "مش محتاج برنامج Tailscale يفضل فاتح: من «الإعدادات ← الاتصال ومساعد البيت» سجّل دخول مرة واحدة، والبرنامج يوصل للبيت من بره لوحده (نسخة التطبيق 40)", ""],
+    [P.lock, "Tailscale جوه البرنامج", "مش محتاج برنامج Tailscale يفضل فاتح: من «الإعدادات ← الاتصال ومساعد البيت» سجّل دخول مرة واحدة، والبرنامج يوصل للبيت من بره لوحده (نسخة التطبيق 41)", ""],
     [P.hand, "رتّب البرنامج على مزاجك", "دوس على أي أيقونة أو كارت ضغطة طويلة: الحاجات تتهز زي الآيفون، اسحب كل واحدة لمكانها ودوس «تم». الترتيب بيتحفظ على الموبايل والـ NAS", ""],
     [P.chart, "الجيجات الباقية في كل خط", "جنب النسبة بقى مكتوب باقي كام جيجا من الباقة، زي أبلكيشن اتصالات", ""],
     [P.cam, "وريه بالكاميرا أو الشاشة", "في المكالمة دوس «الكاميرا» يشوف اللي قدامك، أو «الشاشة» يشوف شاشة الموبايل وانت بتتنقل بين البرامج (نسخة التطبيق 38)", ""],
@@ -2576,13 +2576,14 @@
         st.className = "wrap " + (t.state === "Running" ? "ok" : t.state === "NeedsLogin" ? "warn" : "");
         st.textContent = t.state === "Running" ? "متوصّل ✓ البرنامج بيكلّم البيت من أي حتة لوحده" + (t.name ? " · " + t.name.split(".")[0] : "")
           : t.state === "NeedsLogin" ? (t.url ? "دوس هنا وسجّل دخول بحساب Tailscale بتاعك مرة واحدة" : "بيجهّز صفحة الدخول…")
-          : t.state === "Broken" ? "مش شغال على الموبايل ده (برنامج Tailscale العادي هو اللي هيتستخدم)" : "بيبدأ…";
+          : t.state === "Broken" ? "وقف (برنامج Tailscale العادي هو اللي شغال دلوقتي). دوس تجرّب تاني · صوّر ده لـ Claude: " + String(t.err || "").slice(0, 300) : "بيبدأ…";
         setTimeout(tsDraw, 2000);
       };
       tsDraw();
       on("tsrow", "onclick", () => { let t = {}; try { t = JSON.parse(window.Native.tsState()); } catch (e) {}
         if (t.state === "NeedsLogin" && t.url) { window.Native.tsLogin(); toast("سجّل دخول في الصفحة اللي اتفتحت، وارجع هنا"); }
-        else if (t.state === "Running") toast("شغال ✓ مش محتاج برنامج Tailscale تاني"); });
+        else if (t.state === "Running") toast("شغال ✓ مش محتاج برنامج Tailscale تاني");
+        else if (t.state === "Broken" && window.Native.tsRetry) { window.Native.tsRetry(); toast("بجرّب تاني…"); } });
     }
     on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
     // the key is tried at once (Dec 12: after a reinstall calls fell to the phone's robotic voice and nothing said why)

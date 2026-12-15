@@ -12,7 +12,11 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
+	"path/filepath"
+	"runtime/debug"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -164,4 +168,42 @@ func Logout() {
 		defer cancel()
 		lc.Logout(ctx)
 	}
+}
+
+// Serve runs in the app's own ":ts" process (APK 41: a crash here must not close the app): it records any fatal Go
+// error in dir/crash.txt, starts the node and answers on 127.0.0.1:ctl — /state, /forward?t=100.x.y.z:port ({"port":N}),
+// /login (asks for a login page now), /logout.
+func Serve(dir, hostname string, ctl int) error {
+	os.MkdirAll(dir, 0o700)
+	if f, err := os.OpenFile(filepath.Join(dir, "crash.txt"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
+		debug.SetCrashOutput(f, debug.CrashOptions{})
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(ctl))
+	if err != nil {
+		return err
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/state", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, State()) })
+	mux.HandleFunc("/forward", func(w http.ResponseWriter, r *http.Request) {
+		p, err := Forward(r.URL.Query().Get("t"))
+		if err != nil {
+			http.Error(w, err.Error(), 503)
+			return
+		}
+		fmt.Fprintf(w, `{"port":%d}`, p)
+	})
+	mux.HandleFunc("/login", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		loginAt = time.Time{}
+		mu.Unlock()
+		io.WriteString(w, State())
+	})
+	mux.HandleFunc("/logout", func(w http.ResponseWriter, r *http.Request) { Logout(); io.WriteString(w, "{}") })
+	go http.Serve(ln, mux)
+	go func() {
+		if err := Start(dir, hostname); err != nil {
+			logf("start: %v", err)
+		}
+	}()
+	return nil
 }
