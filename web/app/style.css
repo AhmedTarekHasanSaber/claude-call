@@ -807,3 +807,4 @@ html.light .housecard .hlines{background:var(--card2)}
 .incall .call-who{font-size:16px;margin-top:6px;gap:8px}
 .incall .call-who .call-av.sm{display:flex;width:26px;height:26px;font-size:13px}
 .incall .call-who .call-av.sm svg{width:15px;height:15px}
+.usl.owndns b{color:var(--warn)}

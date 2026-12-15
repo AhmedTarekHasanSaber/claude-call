@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
       devices: [
       { mac: "tv", name: "التلفزيون", today: [5200, [["Netflix", 3900], ["YouTube", 1100]]], yday: [1100, []], month: [24000, [["Netflix", 15000]]], d14: [900,1200,1000,1100,800,1300,1200,900,1000,1100,1200,900,1100,5200] },
       { mac: "pc", name: "DESKTOP-PC1", today: [1700, [["Windows Update (تحديثات ويندوز)", 900], ["Zoom (اجتماعات)", 420], ["OneDrive (رفع ملفات)", 250]]], yday: [800, []], month: [8900, []], d14: [700,800,900,600,700,800,900,700,800,900,700,800,800,1700] },
-      { mac: "ph", name: "Kid-Phone", today: [380, [["TikTok", 250], ["Instagram", 90]]], yday: [400, []], month: [3100, []], d14: [400,350,420,380,400,390,410,370,360,400,390,380,400,380] },
+      { mac: "ph", name: "Kid-Phone", own_dns: "8.8.8.8:853", today: [380, [["TikTok", 250], ["Instagram", 90]]], yday: [400, []], month: [3100, []], d14: [400,350,420,380,400,390,410,370,360,400,390,380,400,380] },
       { mac: "cam", name: "Cam1", today: [120, [["كاميرات EZVIZ", 110]]], yday: [400, []], month: [3100, []], d14: [400,380,420,400,390,400,410,390,400,380,400,410,400,120] } ] };
     localStorage.setItem('usageCache', JSON.stringify(usage)); localStorage.setItem('usageCacheAt', String(Date.now()));
     const hb = { t: now - 60, agent: "x", problems: [], today_mb: 9800, month_mb: 151000, net_on: 9, netq: { at: now - 60, ping: 31 } };
@@ -37,6 +37,12 @@ const { chromium } = require('playwright');
   if (!(await p.$('.usmix .catbar.big i'))) errs.push('no house mix bar');
   const leg = await p.$$eval('.catleg span', (s) => s.map((x) => x.textContent));
   if (!leg.some((t) => t.includes('فيديو')) || !leg.some((t) => t.includes('تحديثات'))) errs.push('legend: ' + leg.join(','));
+  // a phone with its own DNS says why its names are unclear and why a block may miss it (Dec 15)
+  await p.evaluate(() => document.querySelector('.usrow[data-dev="ph"]').click()); await p.waitForTimeout(700);
+  const od = await p.$eval('.usdet', (x) => x.textContent).catch(() => '');
+  if (!/DNS خاص/.test(od) || !od.includes('8.8.8.8')) errs.push('own dns note: ' + od.slice(0, 120));
+  await p.screenshot({ path: T + 'colors-owndns.png' });
+  await p.evaluate(() => document.querySelector('.usrow[data-dev="ph"]').click()); await p.waitForTimeout(500);
   await p.evaluate(() => document.querySelector('.useview').scrollTop = 500); await p.waitForTimeout(200);
   await p.screenshot({ path: T + 'colors2.png' });
   await p.evaluate(() => document.querySelector('#usx').click()); await p.waitForTimeout(3500);

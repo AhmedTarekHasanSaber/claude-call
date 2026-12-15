@@ -3304,6 +3304,52 @@ def _cycle(now=None):
     y2, m2 = (y + 1, 1) if m == 12 else (y, m + 1)
     return f"{y:04d}-{m:02d}-15", f"{y2:04d}-{m2:02d}-14"
 
+TA_VAGUE = {"SSL/TLS", "General", "QUIC", "HTTP", "Live (this hour)", "HTTP Protocol over TLS SSL", "Google APIs(SSL)", "DNS",
+            "NTP", "ICMP", "STUN", "Network Service", "Microsoft.com", "Amazon Web Services", "Akamai", "Cloudflare", "Others"}
+TA_NAMES = {"Web File Transfer": "تحميل ملفات من موقع ملفات", "Apple Services": "Apple / iCloud", "Google Play": "Google Play (تحديثات تطبيقات الموبايل)",
+            "Microsoft Store": "Microsoft Store", "Windows Update": "Windows Update (تحديثات ويندوز)",
+            "Google User Content(SSL)": "صور وفيديو من جوجل (يوتيوب / Photos)", "Software Update": "تحديثات برامج",
+            "BitTorrent": "تورنت (تحميل ملفات)", "Netskope": "Netskope (برنامج شغل بيعدّي نت اللابتوب)"}
+TA_CAT_AR = {"File sharing services and tools": "مشاركة ملفات", "Media streaming services": "فيديو", "Instant messengers": "شات",
+             "Games": "ألعاب", "Web services": "مواقع", "Artificial Intelligence": "ذكاء اصطناعي", "Social networks": "سوشيال",
+             "Mail and collaboration tools": "إيميل وشغل", "Update": "تحديثات", "Remote access tools": "تحكم عن بعد",
+             "Peer-to-peer": "تورنت", "Proxy services": "بروكسي / VPN", "Network storage": "تخزين على النت"}
+
+def _ta_specific(app, cat):
+    """A Traffic Analyzer app name that says something (not «SSL/TLS», «General», «QUIC»…)."""
+    return bool(app) and app not in TA_VAGUE and (cat or "") not in ("General",) and not (cat == "Network protocols" and app not in TA_NAMES)
+
+def _ta_label(key):
+    """«app|category» from Traffic Analyzer → our plain name."""
+    app, _, cat = key.partition("|")
+    if app in TA_NAMES: return TA_NAMES[app]
+    for lab in RULE_LABELS:   # the same thing by name (Claude, Netflix, WhatsApp…)
+        if lab.split(" (")[0].lower() == app.lower(): return lab
+    for r, lab in NAME_RULES:
+        if r.search(app) and lab not in GENERIC_LABELS: return lab
+    return app + (f" ({TA_CAT_AR[cat]})" if cat in TA_CAT_AR else "")
+
+def _ta_relabel(labs, ta):
+    """Our names of one device-day ({label: bytes}) with the router's own app guesses ({«app|cat»: bytes}): bytes the
+    router put on a clear app but we put on an unclear name (Cloudflare, «مش واضح»…) move to the clear one. The unclear
+    name nearest in size gives them first (one download = one address), else all of them share it. Never adds bytes."""
+    for key, tb in sorted(ta.items(), key=lambda x: -x[1]):
+        lab = _ta_label(key)
+        need = tb - labs.get(lab, 0)
+        pool = {l: b for l, b in labs.items() if _unclear(l) and b > 0}
+        tot = sum(pool.values())
+        if need < 1e6 or tot < 1e6: continue
+        need = min(need, tot)
+        near = min(pool, key=lambda l: abs(pool[l] - need))
+        if abs(pool[near] - need) <= 0.35 * need:
+            take = {near: min(need, pool[near])}
+        else:
+            take = {l: need * b / tot for l, b in pool.items()}
+        for l, b in take.items():
+            labs[l] -= b
+            if labs[l] < 1e5: del labs[l]
+        labs[lab] = labs.get(lab, 0) + sum(take.values())
+
 def usage_snapshot():
     """Per device per day from the router's Traffic Analyzer into /data/usage.json, keeping the biggest number seen
     for each day (a router restart used to wipe its history; what was read before stays here)."""
@@ -3319,6 +3365,15 @@ def usage_snapshot():
                                       "where timestamp >= strftime('%s','now') - 40*86400 and app_name != 'Live (this hour)' group by 1, 2"):
         old = days.setdefault(day, {}).get(mac, [0, 0])
         if (rx or 0) + (tx or 0) >= old[0] + old[1]: days[day][mac] = [rx or 0, tx or 0]
+    # the router's own guess of the app (Traffic Analyzer looks inside the traffic): it names what our DNS names can't
+    # (a device with its own DNS, a file site on a rented server), see _ta_relabel (Dec 15)
+    apps = u.setdefault("apps", {})
+    for day, mac, app, cat, b in c.execute("select date(timestamp,'unixepoch','localtime'), lower(mac), app_name, cat_name, sum(rx+tx) from traffic "
+                                           "where timestamp >= strftime('%s','now') - 40*86400 group by 1, 2, 3, 4 having sum(rx+tx) >= 1000000"):
+        if not _ta_specific(app, cat): continue
+        d = apps.setdefault(day, {}).setdefault(mac, {}); k = app + "|" + (cat or "")
+        if b > d.get(k, 0): d[k] = b
+    for d in [d for d in apps if d < time.strftime("%Y-%m-%d", time.localtime(time.time() - 40 * 86400))]: del apps[d]
     try: u.setdefault("names", {}).update(_usage_names())
     except Exception: pass
     for d in [d for d in days if d < time.strftime("%Y-%m-%d", time.localtime(time.time() - 120 * 86400))]: del days[d]
@@ -3588,6 +3643,7 @@ NAME_RULES = [(re.compile(p, re.I), n) for p, n in [
     (r"ezviz|hik-connect|hikvision", "كاميرات EZVIZ"),
     (r"smartthings|samsung", "Samsung"),
     (r"github", "GitHub"),
+    (r"netskope", "Netskope (برنامج شغل بيعدّي نت اللابتوب)"),
     (r"docker", "Docker (تحديثات الـ NAS)"),
     (r"synology|quickconnect", "Synology"),
     (r"microsoft|msedge|office|(^|\.)live\.com|bing|msn\.com|azure|windows|msft", "Microsoft (حاجات تانية)"),
@@ -3598,17 +3654,23 @@ NAME_RULES = [(re.compile(p, re.I), n) for p, n in [
     (r"fastly", "Fastly (مواقع كتير)"),
 ]]
 RULE_LABELS = {n for _, n in NAME_RULES}
+TA_ONLY = set(TA_NAMES.values()) - RULE_LABELS   # names only the router's guess gives (no site to block)
 # what each name is, for the app's colours (one colour per kind, the same everywhere) and for the waste check below
 LABEL_CAT = {}
 for _cat, _labs in {
     "video": ["YouTube", "Netflix", "Shahid", "WATCH IT", "OSN+", "Prime Video", "Plex", "Twitch", "TikTok"],
     "social": ["Instagram", "WhatsApp", "Facebook / Messenger", "Telegram", "Snapchat", "X (Twitter)", "Discord"],
-    "work": ["Datadog (تقارير البرامج)", "Zoom (اجتماعات)", "Microsoft Teams", "ChatGPT", "Claude", "Gemini", "GitHub", "Tailscale"],
+    "work": ["Netskope (برنامج شغل بيعدّي نت اللابتوب)", "Datadog (تقارير البرامج)", "Zoom (اجتماعات)", "Microsoft Teams", "ChatGPT", "Claude", "Gemini", "GitHub", "Tailscale"],
     "update": ["Windows Update (تحديثات ويندوز)", "Google Play (تحديثات تطبيقات الموبايل)", "Microsoft Store", "Steam (ألعاب)",
                "PlayStation", "Xbox", "Epic Games", "Docker (تحديثات الـ NAS)",
                "تحديثات Chrome وبرامج جوجل", "تحميلات من Google Cloud (برامج زي Claude)"],
     "backup": ["OneDrive (رفع ملفات)", "Google Drive / Photos", "Apple / iCloud", "Dropbox", "كاميرات EZVIZ", "Synology"],
     "music": ["Spotify", "Anghami"],
+}.items():
+    for _l in _labs: LABEL_CAT[_l] = _cat
+for _cat, _labs in {   # the router's own guesses (_ta_label), Dec 15
+    "update": ["تحميل ملفات من موقع ملفات", "تحديثات برامج", "تورنت (تحميل ملفات)"],
+    "video": ["صور وفيديو من جوجل (يوتيوب / Photos)"],
 }.items():
     for _l in _labs: LABEL_CAT[_l] = _cat
 
@@ -3731,6 +3793,28 @@ def _label(n):
     if own: return "مش معروف (" + own.split()[0][:24] + ")"
     return "مش معروف"
 
+GH_NETS = "/data/github_nets.json"
+_gh = {"nets": None, "at": 0}
+def _in_github(ip):
+    """GitHub's own addresses (api.github.com/meta, read once a day; web, api, git, packages, pages: not «actions», which
+    are all of Azure)."""
+    import ipaddress
+    if _gh["nets"] is None or time.time() - _gh["at"] > 86400:
+        _gh["at"] = time.time()
+        cidrs = []
+        try:
+            import urllib.request
+            j = json.loads(urllib.request.urlopen("https://api.github.com/meta", timeout=10).read())
+            cidrs = sorted({c for k in ("web", "api", "git", "packages", "pages", "importer") for c in j.get(k, []) if ":" not in c})
+            if cidrs: json.dump(cidrs, open(GH_NETS, "w"))
+        except Exception:
+            try: cidrs = json.load(open(GH_NETS))
+            except (OSError, ValueError): cidrs = ["140.82.112.0/20", "143.55.64.0/20", "185.199.108.0/22", "192.30.252.0/22"]
+        _gh["nets"] = [ipaddress.ip_network(c, strict=False) for c in cidrs]
+    try: a = ipaddress.ip_address(ip)
+    except ValueError: return False
+    return any(a in n for n in _gh["nets"])
+
 GENERIC_LABELS = {"Microsoft (حاجات تانية)", "Google (حاجات تانية)", "Akamai (تحميلات ومواقع كبيرة)", "Cloudflare (مواقع كتير)",
                   "Amazon / AWS (مواقع كتير)", "Fastly (مواقع كتير)"}
 
@@ -3751,6 +3835,7 @@ def _flows_record(flows_txt, ip2mac):
     per, ips, ev = {}, {}, {}
     for lan, ip, b in rows:
         mac = ip2mac.get(lan, lan); lab = _label(names.get(ip, ["", "", "", 0]))
+        if _unclear(lab) and _in_github(ip): lab = "GitHub"   # GitHub sits on Microsoft's addresses (Dec 15: 413 MB «Microsoft (other)» on the NAS)
         per.setdefault(mac, {}); per[mac][lab] = per[mac].get(lab, 0) + b
         if lab not in RULE_LABELS: ev.setdefault(lab, names.get(ip, ["", "", "", 0])[:3] + [ip])
         ips.setdefault(mac, {}).setdefault(lab, {}); ips[mac][lab][ip] = ips[mac][lab].get(ip, 0) + b
@@ -3837,9 +3922,15 @@ def watch_names():
                    "; echo ==net; cat /jffs/ccnet.log 2>/dev/null; echo ==ping; tail -20 /tmp/ccnet.ping 2>/dev/null; echo ==fail; cat /tmp/ccnet.fail 2>/dev/null"
                    "; echo ==pz; cat /jffs/ccpause.list 2>/dev/null; echo ==sc; cat /jffs/ccsched.list 2>/dev/null"
                    "; echo ==wanx; sh /jffs/scripts/cc-wan.sh show 2>/dev/null")
-            cmd = "cat /var/lib/misc/dnsmasq.leases; echo ==arp; " + cmd
+            cmd = ("echo ==dot0; r=$(nvram get lan_ipaddr); grep -E ' dport=(53|853) ' /proc/net/nf_conntrack | grep -v \"dst=$r \" "
+                   "| awk '{ s=\"\"; d=\"\"; p=\"\"; for (i=1;i<=NF;i++) { if ($i ~ /^src=/ && s==\"\") s=substr($i,5); else if ($i ~ /^dst=/ && d==\"\") d=substr($i,5); else if ($i ~ /^dport=/ && p==\"\") p=substr($i,7) } print s, d, p }' | sort -u | head -40; "
+                   "echo ==dot1; cat /var/lib/misc/dnsmasq.leases; echo ==arp; " + cmd)
             t_ssh = time.time()
             out = subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=120).stdout
+            if out.startswith("==dot0"):
+                dot, _, out = out.partition("==dot1\n")
+                try: _own_dns_note(dot)
+                except Exception as e: print("own dns:", e, flush=True)
             out, got_w, wan_txt = out.partition("==wanx\n")
             try:
                 if got_w and "==days" in wan_txt: _wan_update(wan_txt)
@@ -3871,6 +3962,29 @@ def watch_names():
         except Exception as e: print("names:", e, flush=True)
         n += 1
         time.sleep(180)
+
+OWN_DNS = "/data/own_dns.json"   # {mac: [where it asks, last seen]}: devices that ask DNS somewhere other than the router
+def _own_dns_note(txt):
+    """Phones with Private DNS (dns.google on :853) or a hard-coded DNS server: dnsmasq never sees which sites they open,
+    so their usage falls to «Google (حاجات تانية)» and a block by name misses them (Dec 15: Koki Phone, T-Air)."""
+    try: d = json.load(open(OWN_DNS))
+    except (OSError, ValueError): d = {}
+    now = time.time(); ch = False
+    for l in txt.splitlines():
+        f = l.split()
+        if len(f) != 3 or not f[0][:1].isdigit(): continue
+        src, dst, port = f
+        mac = _ip2mac.get(src)   # a home device only: the router's own questions (its VPN, its WAN address) have no lease
+        if not mac or mac == "00:00:00:00:00:00": continue
+        w = dst + (":853" if port == "853" else "")
+        if mac not in d or d[mac][0] != w or now - d[mac][1] > 600: d[mac] = [w, now]; ch = True
+    for m in [m for m, v in d.items() if now - v[1] > 3 * 86400]: del d[m]; ch = True
+    if ch:
+        tmp = OWN_DNS + ".tmp"; json.dump(d, open(tmp, "w")); os.replace(tmp, OWN_DNS)
+
+def _own_dns():
+    try: return {m: v[0] for m, v in json.load(open(OWN_DNS)).items() if time.time() - v[1] < 86400}
+    except (OSError, ValueError): return {}
 
 NETCUTS = "/data/net_cuts.json"   # the internet line's cuts, from the router's ping (cc-net.sh): {"cuts": [[from, to]], "ping": [[t, ms]], "down": t|null}
 def _netcut_update(txt):
@@ -4113,6 +4227,8 @@ def block_name(mac, name, label, said="", scope="device"):
         rmac = "+".join([mac] + sorted(m for m in known if _siblings(mac, m)))
     else: rmac = mac
     doms = _block_domains(label)
+    if not doms and label in TA_ONLY:
+        return f"«{label}» الراوتر عرفه من شكل النت نفسه، ومالوش اسم موقع أمنعه بيه. لو عايز توقفه دلوقتي: «اقطع النت عنه» شوية"
     if not doms: return f"«{label}» اسم عام (فيه حاجات كتير)، لو اتمنع هيوقف حاجات تانية؛ مش هقدر أمنعه لوحده"
     where = "كل البيت" if mac == "all" else name
     if label == WU_LABEL and mac == "all" and not os.path.exists(WU_OFF): return "تحديثات ويندوز ممنوعة على كل البيت من قبل كده"
@@ -4135,6 +4251,10 @@ def block_name(mac, name, label, said="", scope="device"):
             if not ok: report(f"منع {label} على {where} ماتمّش: {out.strip()[-100:]}", "", "الحاجات الممنوعة")
         except Exception as ex: _blk_set(bid, state="failed", note=str(ex)[:200])
     threading.Thread(target=run, daemon=True).start()
+    own = _own_dns()
+    if mac != "all" and mac in own:   # Private DNS on the phone: the name never passes the router
+        return (f"بمنع {label} على {where}، بس الجهاز ده بيسأل DNS خاص بيه ({own[mac]}) فالمنع مش هيمسكه. "
+                "من إعدادات الموبايل: Private DNS خليه «تلقائي» أو «مقفول»")
     return f"بمنع {label} على {where} (البند ده بس، باقي النت شغال)"
 
 def blocks_fix_once():
@@ -4326,31 +4446,41 @@ def _usage_view(day=None):
     wk0 = max(wk0, m0)   # the bill day starts the week again too (he said Dec 15: «لما الباقه تتجدد… تصفر الاسبوع و الشهر»)
     pers = {"today": (today, today), "yday": (yday, yday), "week": (wk0, today), "month": (m0, today)}
     if day and re.match(r"^\d{4}-\d{2}-\d{2}$", str(day)): pers["day"] = (day, day)   # a tap on a day's bar in the chart (he asked, Dec 12)
+    ud = u.get("days") or {}
+    # the NAS has two cards: Traffic Analyzer counted one, our names landed on the other (Dec 15): one device
+    box = _boxes({m for d in ud.values() for m in d} | {m for d in un.values() for m in d}, ud, names)
+    tad = u.get("apps") or {}
+    unx = {}   # per day and device: our names, with the router's own guesses on the unclear parts
+    for day, macs in un.items():
+        dd = unx.setdefault(day, {})
+        for mac, labs in macs.items():
+            t = dd.setdefault(box.get(mac, mac), {})
+            for lab, by in labs.items(): lab = learned.get(lab, lab); t[lab] = t.get(lab, 0) + by
+        ta = {}
+        for mac, a in (tad.get(day) or {}).items():
+            t = ta.setdefault(box.get(mac, mac), {})
+            for k2, b in a.items(): t[k2] = t.get(k2, 0) + b
+        for mac, a in ta.items():
+            if mac in dd: _ta_relabel(dd[mac], a)
     devs = {}
     for k, (a, b) in pers.items():
-        for day, macs in (u.get("days") or {}).items():
+        for day, macs in ud.items():
             if a <= day <= b:
                 for mac, (rx, tx) in macs.items():
-                    devs.setdefault(mac, {}).setdefault(k, [0, {}])[0] += rx + tx
-        for day, macs in un.items():
+                    devs.setdefault(box.get(mac, mac), {}).setdefault(k, [0, {}])[0] += rx + tx
+        for day, macs in unx.items():
             if a <= day <= b:
                 for mac, labs in macs.items():
                     d = devs.setdefault(mac, {}).setdefault(k, [0, {}])[1]
-                    for lab, by in labs.items(): lab = learned.get(lab, lab); d[lab] = d.get(lab, 0) + by
-    paused = _paused()
-    ud = u.get("days") or {}
-    box = _boxes(set(devs), ud, names)
-    for mac, prim in box.items():   # the NAS has two cards: Traffic Analyzer counted one, our names landed on the other (Dec 15)
-        if mac == prim: continue
-        for k, (tot, labs) in devs.pop(mac).items():
-            t = devs.setdefault(prim, {}).setdefault(k, [0, {}]); t[0] += tot
-            for lab, by in labs.items(): t[1][lab] = t[1].get(lab, 0) + by
+                    for lab, by in labs.items(): d[lab] = d.get(lab, 0) + by
+    paused = _paused(); own = _own_dns()
     new = {learned.get(l, l) for l, d in firsts.items() if d == today and min(firsts.values()) < today}   # first seen today (not the first day of all)
     out = []
     for mac, ps in devs.items():
         e = {"mac": mac, "name": names.get(mac, mac)}
         sib = sorted(m for m, p in box.items() if p == mac and m != mac)
         if sib: e["macs"] = [mac] + sib
+        if mac in own: e["own_dns"] = own[mac]   # it asks its own DNS: its sites' names aren't seen and name blocks miss it
         if mac in paused: e["paused"] = paused[mac]
         for k, (tot, labs) in ps.items():
             top = sorted(labs.items(), key=lambda x: -x[1])

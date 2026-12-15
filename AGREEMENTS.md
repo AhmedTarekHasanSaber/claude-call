@@ -156,6 +156,19 @@ Rules for whoever changes this project (a person or Claude):
   addresses are kept per day and device (`usage_names.json` `gip`, 3 days) so a better name can be put on them.
   `unames_probe_once` (`/data/unames_probe_1215`, -diag probe «unames») reads who asks DNS elsewhere than the router,
   DoH, Traffic Analyzer's own app names today, the NAS cards, and the evidence behind unclear names.
+- What it found (Dec 15): «Netutils (مش واضح)» 725 MB on the Dynabook = what the router itself calls «Web File Transfer»
+  (a file site on a rented server); «Microsoft (other)» 413 MB on the NAS = GitHub (20.26.156.x, Microsoft's address);
+  Koki Phone asks 8.8.8.8:853 and T-Air 1.1.1.1:853 (Private DNS / DoT): dnsmasq never sees their names, and a block by
+  name misses them. So:
+  - `usage_snapshot` keeps Traffic Analyzer's specific app names per day and device (`usage.json` `apps`; «SSL/TLS»,
+    «General», «QUIC»… skipped, `TA_VAGUE`); `_usage_view` puts them on our unclear names per day (`_ta_relabel`: only
+    what the router counted beyond our clear name, taken from the unclear name nearest in size, never adding bytes;
+    `_ta_label`, Arabic names in `TA_NAMES` / `TA_CAT_AR`). Such a name has no site to block (`TA_ONLY`): «اوقفه» says so.
+  - GitHub's own addresses (`api.github.com/meta`, daily, `/data/github_nets.json`) are «GitHub» whatever owns them.
+  - Netskope (a work laptop's security proxy) has its name.
+  - Devices that ask DNS elsewhere are noted every 3 min (`_own_dns_note`, `/data/own_dns.json`); the usage page says it
+    under the device with the fix (Private DNS «تلقائي»), and «اوقفه» warns the block will miss it.
+  Tests `ClearerUsageNames`, `colors_ui.js`.
 
 ## Internet lines and plans
 - **The GB left, not only the %** (Dec 15 «مش بس اشوف ال %… عدد ال GB اللي باقيه زي ابلكيشن اتصالات»): each line's bar

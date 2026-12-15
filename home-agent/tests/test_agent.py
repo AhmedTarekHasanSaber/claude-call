@@ -994,3 +994,48 @@ class OneMachineTwoCards(Base):
         finally: agent._ip_names = real
         g = json.load(open(agent.USAGE_NAMES))["gip"][time.strftime("%Y-%m-%d", time.localtime(time.time() - 60))]
         self.assertEqual(g, {"aa:bb:cc:00:00:01": {"1.2.3.4": 5000000}})
+
+
+class ClearerUsageNames(Base):
+    """Dec 15 he said the usage names were unclear: «Netutils (مش واضح)» 725 MB, «Cloudflare (مواقع كتير)», «Microsoft
+    (حاجات تانية)» on the NAS (GitHub on Microsoft's addresses), phones with their own DNS."""
+    def test_router_app_names_the_unclear_part(self):
+        labs = {"Netutils (مش واضح)": 725.1e6, "Cloudflare (مواقع كتير)": 482e6, "Claude": 231e6, "Tailscale": 20e6}
+        agent._ta_relabel(labs, {"Web File Transfer|File sharing services and tools": 725.4e6, "Claude|Artificial Intelligence": 166.5e6})
+        self.assertNotIn("Netutils (مش واضح)", labs)
+        self.assertAlmostEqual(labs["تحميل ملفات من موقع ملفات"], 725.1e6, delta=1)
+        self.assertEqual(labs["Cloudflare (مواقع كتير)"], 482e6)   # not touched: no other clear app for it
+        self.assertEqual(labs["Claude"], 231e6)                    # we already had more than the router: nothing moves
+        self.assertEqual(round(sum(labs.values())), round(725.1e6 + 482e6 + 231e6 + 20e6))   # never adds bytes
+
+    def test_vague_router_names_are_skipped(self):
+        self.assertFalse(agent._ta_specific("SSL/TLS", "Network protocols"))
+        self.assertFalse(agent._ta_specific("General", "General"))
+        self.assertTrue(agent._ta_specific("Web File Transfer", "File sharing services and tools"))
+        self.assertEqual(agent._ta_label("Netflix|Media streaming services"), "Netflix")
+        self.assertEqual(agent._ta_label("Some App|Games"), "Some App (ألعاب)")
+
+    def test_view_uses_router_names_on_merged_nas(self):
+        today = time.strftime("%Y-%m-%d")
+        json.dump({"names": {"6c:1f:f7:a9:5d:14": "NAS", "6c:1f:f7:a9:5d:13": "NAS-Server"},
+                   "days": {today: {"6c:1f:f7:a9:5d:14": [1000e6, 0], "6c:1f:f7:a9:5d:13": [1e6, 0]}},
+                   "apps": {today: {"6c:1f:f7:a9:5d:14": {"Docker Hub|Web services": 300e6}}}}, open(agent.USAGE, "w"))
+        json.dump({"days": {today: {"6c:1f:f7:a9:5d:13": {"Cloudflare (مواقع كتير)": 310e6, "GitHub": 50e6}}}}, open(agent.USAGE_NAMES, "w"))
+        e = [x for x in agent._usage_view()["devices"] if x["name"] == "NAS"][0]
+        got = dict((l, mb) for l, mb, *_ in e["today"][1])
+        self.assertEqual(got.get("Docker (تحديثات الـ NAS)"), 300.0)
+        self.assertEqual(got.get("Cloudflare (مواقع كتير)"), 10.0)
+
+    def test_own_dns_is_noted(self):
+        agent.OWN_DNS = os.path.join(self.d, "own_dns")
+        agent._ip2mac.clear(); agent._ip2mac.update({"192.168.3.48": "a4:45:19:09:e8:20"})
+        agent._own_dns_note("192.168.3.48 8.8.8.8 853\n10.98.0.6 1.1.1.1 53\n")
+        self.assertEqual(agent._own_dns(), {"a4:45:19:09:e8:20": "8.8.8.8:853"})
+
+    def test_github_on_microsoft_addresses(self):
+        agent._gh.update(nets=[__import__("ipaddress").ip_network("20.26.156.0/24")], at=time.time())
+        names = {"20.26.156.216": ["", "", "MSFT Microsoft Corporation", time.time()]}
+        real = agent._ip_names; agent._ip_names = lambda ips, dns: names
+        try: per, ips = agent._flows_record("10.0.0.5 20.26.156.216 5000000\n==dns\n", {"10.0.0.5": "aa:bb:cc:00:00:01"})
+        finally: agent._ip_names = real
+        self.assertEqual(per["aa:bb:cc:00:00:01"], {"GitHub": 5000000})
