@@ -812,3 +812,5 @@ html.light .housecard .hlines{background:var(--card2)}
 .usl .usamt{display:inline-block;margin-inline-end:8px;padding:2px 8px;border-radius:8px;font-size:14px;line-height:20px;font-weight:700;white-space:nowrap;vertical-align:1px;
   color:#fff;background:color-mix(in srgb,var(--k) 30%,transparent);border:1px solid color-mix(in srgb,var(--k) 60%,transparent)}
 .usl.owndns small{display:block;margin-top:3px}
+
+.dtag .camnote{display:block;margin-top:4px}

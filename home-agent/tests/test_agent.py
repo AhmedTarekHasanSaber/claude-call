@@ -1101,3 +1101,26 @@ class RelayOpenAtStart(unittest.TestCase):
             agent.RTSP_FILE, agent.cam_log, agent.lan_ip = real
             if port in agent.RELAYS: agent.RELAYS.pop(port)[0].close()
             up.close()
+
+
+class CameraCodeOnlyInside(Base):
+    """Dec 15: the direct relay needs the cameras' codes; he types them in the app. They come only over the home
+    Wi-Fi, are kept 0600 on the NAS, never logged, and a new one runs the direct relay job again."""
+    def test_code_saved_from_the_wifi_only(self):
+        real = (agent.CAM_CODES, agent.DIRECT_DONE, agent.cam_log, agent.devices_state)
+        logs = []
+        agent.CAM_CODES, agent.DIRECT_DONE = os.path.join(self.d, "codes.json"), os.path.join(self.d, "direct.done")
+        agent.cam_log, agent.devices_state = logs.append, lambda: {}
+        try:
+            open(agent.DIRECT_DONE, "w").write("x")
+            cmd = json.dumps({"op": "cam_code", "cam": "Cam2", "code": "ABCDEF"})
+            agent.devices({"id": "c1", "command": cmd})   # by ntfy: refused
+            self.assertFalse(os.path.exists(agent.CAM_CODES)); self.assertIn("error", self.pub[-1][1])
+            agent.devices({"id": "c2", "command": cmd, "_lan": True})
+            self.assertEqual(json.load(open(agent.CAM_CODES)), {"Cam2": "ABCDEF"})
+            self.assertEqual(os.stat(agent.CAM_CODES).st_mode & 0o777, 0o600)
+            self.assertFalse(os.path.exists(agent.DIRECT_DONE))   # the direct relay is tried again
+            self.assertNotIn("ABCDEF", json.dumps(self.pub) + json.dumps(logs) + json.dumps(self.diag))
+            agent.devices({"id": "c3", "command": json.dumps({"op": "cam_code", "cam": "Cam2", "code": "a b;rm"}), "_lan": True})
+            self.assertIn("error", self.pub[-1][1])
+        finally: agent.CAM_CODES, agent.DIRECT_DONE, agent.cam_log, agent.devices_state = real

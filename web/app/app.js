@@ -1377,6 +1377,18 @@
     if (b.state && b.state.ui_order) Arrange.merge(b.state.ui_order);
     return b;
   }
+  // a camera's verification code (Dec 15: the live view straight from the cameras needs it): it goes to the NAS only
+  // over the home Wi-Fi / Tailscale, never over ntfy, and is never kept on the phone
+  async function camCode(cam, code) {
+    if (!Lan.can()) throw new Error("لازم تبقى على واي فاي البيت عشان الكود مايعديش على النت");
+    const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), since = Math.floor(Date.now() / 1000) - 2;
+    const command = JSON.stringify({ op: "cam_code", cam, code }), obj = { id, kind: "devices", command, ts: Date.now() };
+    obj.sig = await Home.sign(id, obj.ts, command);
+    await Lan.req("/cc/in/cmd", obj, 6000); Lan.sent[id] = 1;   // its answer is read back on the Wi-Fi too
+    const b = await waitSt(id, since, 25000);
+    if (b.error) throw new Error(b.error);
+    return b;
+  }
   // «استهلاك النت» numbers are always kept on the phone (he asked, Dec 12: quick to read) and refreshed every 3 minutes
   // while the app is open, so the page opens at once with the latest; it says how old they are
   // the bill month renews by itself on the 15th (he said Dec 15: «المفروض دي يحصلها reset automatic مع كل bill cycle يوم
@@ -2129,10 +2141,18 @@
       csheet.innerHTML = `<div class="sheet-bg show" id="cmbg"></div><div class="sheet show alwsheet devsheet"><div>
         <h3>الكاميرات</h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
         ${d.cams.length ? d.cams.map((c, i) => `<div class="dtag"><div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
-          <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label></div>`).join("") : `<div class="empty">مفيش كاميرات</div>`}
+          <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>
+          <label class="dname camcode">كود التحقق: <input data-camcode="${i}" type="password" autocomplete="off" placeholder="${c.code ? "محفوظ ✓ · اكتب الجديد لو اتغيّر" : "اللي على ضهر الكاميرا"}"></label>
+          <small class="${c.code ? "ok" : "rhint"} camnote">${c.code ? "✓ محفوظ على الـ NAS (بيتبعت على واي فاي البيت بس)" : "بيتبعت للـ NAS على واي فاي البيت بس، عشان البث يبقى من الكاميرا على طول"}</small></div>`).join("") : `<div class="empty">مفيش كاميرات</div>`}
         <button class="opt" id="cmdone">تمام</button></div></div>`;
       csheet.querySelector(".devsheet").scrollTop = top;
       csheet.querySelector("#cmbg").onclick = csheet.querySelector("#cmdone").onclick = () => csheet.remove();
+      csheet.querySelectorAll("[data-camcode]").forEach((inp) => inp.onchange = () => {
+        const c = d.cams[+inp.dataset.camcode], v = inp.value.trim(); inp.value = "";
+        if (!v) return;
+        toast("ببعت الكود للـ NAS على واي فاي البيت…");
+        camCode(c.name, v).then((r) => { c.code = true; toast(r.result || "✓"); drawCams(); }).catch((e) => toast("⚠️ " + e.message));
+      });
       csheet.querySelectorAll("[data-camlabel]").forEach((inp) => inp.onchange = () => {
         const c = d.cams[+inp.dataset.camlabel]; c.label = inp.value.trim(); draw();
         run({ op: "set", cams: [{ name: c.name, label: c.label }] }, c.label ? `✓ ${c.name} اسمها «${c.label}»` : "✓ اتشال الاسم");

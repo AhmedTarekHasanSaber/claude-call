@@ -753,6 +753,7 @@ def lan_get(path):
 
 def lan_post(kind, obj):
     if kind == "cmd":
+        if isinstance(obj, dict): obj["_lan"] = True   # came over the home Wi-Fi / Tailscale, not ntfy (a camera code only this way)
         if on_cmd(obj) is False: return 403, {"error": "not signed"}
         diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}"); return 200, {"ok": True}
     if kind == "a":
@@ -1510,6 +1511,25 @@ def build_mosaic(group):
     except OSError: pass
     return None
 
+CAM_CODES = "/data/cam_codes.json"   # {"Cam2": "<verification code>"}: on the NAS only (0600), never logged or committed
+
+def _cam_codes():
+    try: return json.load(open(CAM_CODES))
+    except (OSError, ValueError): return {}
+
+def _cam_code_save(n, code):
+    """He types each camera's code in the app (Dec 15: the direct relay needs it and Surveillance Center hides it).
+    A new code runs the direct relay job again."""
+    c = _cam_codes()
+    if c.get(n) == code: return
+    c[n] = code
+    fd = os.open(CAM_CODES + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f: json.dump(c, f)
+    os.replace(CAM_CODES + ".tmp", CAM_CODES)
+    try: os.remove(DIRECT_DONE)
+    except OSError: pass
+    cam_log(f"camera code: {n} saved (the direct relay is tried again)")
+
 DIRECT_DONE = "/data/cam_direct.done"   # the relay takes each camera straight from it (Dec 15, «مع بعض بالثانيه»)
 
 def direct_relay_setup():
@@ -1524,7 +1544,8 @@ def direct_relay_setup():
         "من التسجيل اللي بيتكتب (feed.py، ‎-map 0:v:0) مش من الكاميرا نفسها. "
         f"اقرا {CAM_NOTES} و/volume1/docker/cam-live كله. المطلوب: rtsp://127.0.0.1:8554/cam2 و/cam3 ياخدوا من الكاميرا نفسها على "
         "الشبكة على طول (rtsp over tcp، الصورة والصوت)، وfeed.py يفضل احتياطي باسم تاني (cam2rec / cam3rec) مش ممسوح. "
-        "عنوان كل كاميرا وبيانات دخولها خدها من إعدادات Surveillance Center على الـ NAS نفسه (أو من الملفات اللي على الـ NAS). "
+        f"كود التحقق بتاع كل كاميرا (EZVIZ: اسم المستخدم admin والباسورد هو الكود) صاحب البيت كتبه في {CAM_CODES} لو موجود؛ "
+        "عنوان كل كاميرا على الشبكة من إعدادات Surveillance Center أو cameras.json، والكود لو مش في الملف ده دوّر عليه على الـ NAS. "
         "قواعد صارمة: الباسوردات وأكواد التحقق متتكتبش أبدا في أي مخرج أو لوج أو ملف ملاحظات أو git، بس في إعدادات cam-live على الـ NAS. "
         "ماتغيرش إعدادات Surveillance Center ولا التسجيل (All-day على Volume 1 يفضل زي ما هو). ماتلمسش كاميرا hasky ولا القناة ولا الراوتر. "
         "اعمل نسخة احتياطية من كل ملف قبل ما تغيّره. "
@@ -5700,7 +5721,7 @@ def devices_state():
     except (OSError, ValueError): cams = []
     def cam(cm):
         n = cm.get("name") or cm.get("ip"); st = cam_state.get(n)
-        return {"name": n, "label": cm.get("label") or "", "off": bool(cm.get("off")), "ok": None if not st else bool(st[0] and st[1] is not False), "net": None if not st else st[0]}
+        return {"name": n, "label": cm.get("label") or "", "off": bool(cm.get("off")), "ok": None if not st else bool(st[0] and st[1] is not False), "net": None if not st else st[0], "code": n in _cam_codes()}
     return {
         "speaker": c.get("speaker") is not False,
         "cats": [[k, label] for k, label, _, _ in TAG_CATS] + [["other", "حاجات تانية"]],
@@ -6121,6 +6142,12 @@ def devices(msg):
             ntfy.publish("st", {"id": rid, "kind": "devices", "net": _net_view()}); return
         if op == "usage":   # «استهلاك النت» refreshes itself while it is open
             ntfy.publish("st", {"id": rid, "kind": "devices", "usage": _usage_view(req.get("day"))}); return
+        if op == "cam_code":   # a camera's verification code, typed in the app and sent only over the home Wi-Fi / Tailscale
+            n, code = str(req.get("cam") or ""), str(req.get("code") or "").strip()
+            if not re.fullmatch(r"Cam\w{1,8}", n) or not re.fullmatch(r"[A-Za-z0-9]{4,32}", code): raise ValueError("الكود مش مظبوط (حروف وأرقام بس)")
+            if not msg.get("_lan"): raise ValueError("الكود بيتبعت على واي فاي البيت بس")
+            _cam_code_save(n, code)
+            ntfy.publish("st", {"id": rid, "kind": "devices", "result": f"✓ كود {n} اتحفظ على الـ NAS", "state": devices_state()}); return
         if op == "set":
             c = _tags_load()
             if "speaker" in req: c["speaker"] = bool(req["speaker"])
@@ -6344,7 +6371,9 @@ def full_check(msg):
     finally: _check.update(busy=False, done_at=time.time(), claude_t0=0.0)
 
 def commands():
-    for msg in ntfy.stream("cmd"): on_cmd(msg)
+    for msg in ntfy.stream("cmd"):
+        if isinstance(msg, dict): msg.pop("_lan", None)
+        on_cmd(msg)
 
 def on_cmd(msg):
     """One signed command from the phone, from ntfy or from the home Wi-Fi (`/cc/in/cmd`, no internet needed)."""

@@ -146,7 +146,12 @@ Rules for whoever changes this project (a person or Claude):
   relay reads the recording. He asked to keep the camera codes on the NAS (for a direct relay, under a second behind):
   Dec 15 the live view showed Cam2 37 s and Cam3 28 s behind (9 s apart; he wants «مع بعض بالثانيه»):
   `direct_relay_setup` (once, `/data/cam_direct.done`) has the NAS's Claude point cam-live's cam2/cam3 straight at the
-  cameras (logins only in cam-live's config on the NAS, never printed), with sound, feed.py kept as camNrec. (Earlier entry, kept for the history:)
+  cameras (logins only in cam-live's config on the NAS, never printed), with sound, feed.py kept as camNrec.
+  Its first run (19:23) found Surveillance Center hides the codes. So «الكاميرات» has a «كود التحقق» field per camera
+  (password box, never kept on the phone): `camCode` sends it signed only over the home Wi-Fi / Tailscale
+  (`/cc/in/cmd`, the NAS marks those `_lan`; by ntfy it is refused), the NAS keeps it in `/data/cam_codes.json`
+  (0600, never logged), the state's `code` says it is there, and a new code runs `direct_relay_setup` again.
+  Tests `CameraCodeOnlyInside`, `camcode_ui.js`. (Earlier entry, kept for the history:)
 - Recording on motion only (he agreed Dec 13, «ايوه غيّره لعند الحركة وخلّي الكليب ياخد من الذاكرة»: the HDDs ticked all day
   from the all-day recording on `/volume2/Surveillance`): `motion_setup` (once, `/data/rec_motion.done`, only while the
   memory holds every camera) has the NAS's Claude switch Surveillance to motion/events only and the face script write
