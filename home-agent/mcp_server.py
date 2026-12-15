@@ -109,7 +109,7 @@ def house(args):
         return _text(f("cam_code", str(args.get("mac") or "").replace("cam_code:", "", 1)))
     if a in ("pause", "resume"): return _text(f(a, str(args.get("mac") or ""), args.get("minutes") or 0))
     if a == "log" and str(args.get("mac") or "") == "diag": a = "diag"
-    if a == "diag": return _text(f(a, "", args.get("minutes") or 0))
+    if a == "diag": return _text(f(a, "" if str(args.get("mac") or "") == "diag" else str(args.get("mac") or ""), args.get("minutes") or 0))   # mac = a probe's name: its whole answer
     return _text(f(a))
 
 def rpc(req):

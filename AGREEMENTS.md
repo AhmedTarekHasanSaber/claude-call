@@ -377,7 +377,8 @@ Rules for whoever changes this project (a person or Claude):
   stuck on «بجيب حالته» with no menu.
 - «Last watched» icons: `tv_recent_probe_once` reads the TV home's «continue watching» (probe «tv-recent»). Whether
   the TV gives it decides how they are made.
-- The NAS's own lines can be read from the connector with `house` `diag` (or `log` + mac `diag`). They are kept in
+- The NAS's own lines can be read from the connector with `house` `diag` (or `log` + mac `diag`); `diag` + mac
+  `<name>` gives a one-time probe's whole answer from `/data/<name>_probe.txt` (e.g. `tv-recent`, `lag`). They are kept in
   memory, so this works even when -diag on ntfy stops because the day's posts ran out. A refused home-network tap is
   logged with why.
 

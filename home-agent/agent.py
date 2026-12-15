@@ -6156,6 +6156,10 @@ echo "== recording / busy"; uptime; ls /proc | grep -c '^[0-9]' """
 
 def house_mcp(action, mac="", minutes=0):
     """For the Claude Call MCP connector: lets Claude check (and test) what the house really did."""
+    if action == "diag" and mac and mac != "diag":   # a one-time probe's whole answer, kept in /data/<name>_probe.txt
+        nm = re.sub(r"[^a-z0-9]", "_", mac.lower().replace("probe:", ""))
+        try: return open(f"/data/{nm}_probe.txt", encoding="utf-8", errors="replace").read()[-12000:]
+        except OSError: return f"no /data/{nm}_probe.txt"
     if action == "diag" or (action == "log" and mac == "diag"):   # the NAS's own lines of the last hours (kept in memory;
         # -diag on ntfy stops when the day's posts run out, Dec 15 it was silent while his taps didn't arrive)
         lines = []
