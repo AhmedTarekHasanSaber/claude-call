@@ -385,8 +385,17 @@ Rules for whoever changes this project (a person or Claude):
   has.
 - While the NAS hasn't answered yet, a tap on the TV opens its menu at once: on, pause, apps, off. Before this he was
   stuck on «بجيب حالته» with no menu.
-- «Last watched» icons: `tv_recent_probe_once` reads the TV home's «continue watching» (probe «tv-recent»). Whether
-  the TV gives it decides how they are made.
+- «كمّل اللي كنت بتتفرج عليه» (he asked Dec 15: the last things he watched, as on the TV's home screen; a tap turns
+  the TV on and goes on from where he stopped). The TV doesn't give its «continue watching» to adb: probe «tv-recent»
+  got no rows for watch_next or preview. So it comes from his Plex server on the NAS. `plex_recent` reads its
+  Continue Watching (small posters as data: URIs) for devices op `tv_recent`. Act `tv_resume` calls `plex_resume`:
+  it turns the TV on, opens Plex, makes a play queue and sends playMedia at his offset to the TV's Plex app (the
+  companion port 32500). It checks that the server's sessions show the item. When no player answers, it opens the
+  item's page (`tv openuri plex://server://…`) and says to press play. Logged as «plex resume N: playing (by remote
+  …)». The token is read once from Plex's Preferences.xml over `ssh nas` into `/data/plex.json` (0600) and never
+  logged. Probe «plex» (`house diag` + mac `plex`). Prime Video, Shahid and YouTube keep their history inside their
+  apps with no way in from outside, so they only have the app icons. UI: posters with a progress bar under the apps
+  in every TV menu (`tvrecent`, arrangeable). Tests: `PlexGoesOn` and `tvtile_ui.js`.
 - The NAS's own lines can be read from the connector with `house` `diag` (or `log` + mac `diag`); `diag` + mac
   `<name>` gives a one-time probe's whole answer from `/data/<name>_probe.txt` (e.g. `tv-recent`, `lag`). They are kept in
   memory, so this works even when -diag on ntfy stops because the day's posts ran out. A refused home-network tap is

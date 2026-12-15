@@ -827,3 +827,20 @@ html.light .housecard .hlines{background:var(--card2)}
 .hmapp .ic.word svg.pi.ph{width:74%;height:74%}
 .opt.camtv{margin:0 0 12px}.opt.camtv.onn{color:var(--ok,#34c759)}
 html.light .hmapps{background:#fff}
+/* «كمّل اللي كنت بتتفرج عليه» (Dec 15): his Plex posters in a row, a bar of how far he got */
+.hmrec{background:var(--card2,#272727);border-radius:16px;padding:12px 0;margin:8px 0}
+.hmrec>small{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--sub,#9a9aa0);padding:0 16px 12px}
+.hmrecrow{display:flex;gap:12px;overflow-x:auto;padding:0 16px 4px;scrollbar-width:none}.hmrecrow::-webkit-scrollbar{display:none}
+.hmrecwait{font-size:14px;line-height:20px;color:var(--sub,#9a9aa0);padding:8px 0}
+.hmrc{flex:none;width:96px;display:flex;flex-direction:column;gap:4px;border:0;background:none;color:inherit;padding:0;text-align:start;
+  transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.hmrc:active{transform:scale(.95)}
+.hmrc:focus-visible{outline:2px solid rgba(79,180,255,.7);outline-offset:2px;border-radius:12px}
+.hmrcp{position:relative;width:96px;height:144px;border-radius:12px;overflow:hidden;background:#313131;display:grid;place-items:center;
+  box-shadow:0 8px 16px -8px rgba(0,0,0,.6)}
+.hmrcp img{width:100%;height:100%;object-fit:cover;display:block}
+.hmrcp .ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;position:relative}
+.hmrcp i{position:absolute;left:0;bottom:0;height:4px;background:#f5b82e;border-radius:0 2px 2px 0}
+.hmrc b{font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hmrc small{font-size:12px;line-height:16px;color:var(--sub,#9a9aa0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.light .hmrec{background:#fff}

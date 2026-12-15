@@ -1299,3 +1299,80 @@ class TvFromTheApp(unittest.TestCase):
     def test_no_answer_is_none(self):
         agent.tv = lambda *a, t=40: ""
         self.assertIsNone(agent.tv_vol_set(10))
+
+class PlexGoesOn(unittest.TestCase):
+    """Dec 15 he asked for what he was watching (as on the TV's home screen) and a tap that goes on from where he
+    stopped. The TV doesn't give its «continue watching» to adb, so it is his Plex server's Continue Watching."""
+    ITEMS = {"MediaContainer": {"Metadata": [
+        {"ratingKey": "101", "type": "episode", "grandparentTitle": "The Bear", "parentIndex": 3, "index": 4, "title": "Violet",
+         "duration": 1800000, "viewOffset": 756000, "grandparentThumb": "/library/metadata/100/thumb/1"},
+        {"ratingKey": "202", "type": "movie", "title": "Dune: Part Two", "year": 2024, "duration": 9000000, "viewOffset": 4500000, "thumb": "/t/2"}]}}
+    def setUp(self):
+        self.calls = []; self.playing = []; self.st = {"on": False, "focus": ""}
+        def pg(base, path, t=10, method="GET", raw=False):
+            self.calls.append((method, path))
+            if raw: return b"\xff\xd8jpeg"
+            if path.startswith("/hubs/continueWatching"): return json.dumps(self.ITEMS)
+            if path.startswith("/playQueues"): return json.dumps({"MediaContainer": {"playQueueID": 77}})
+            if path.startswith("/status/sessions"): return json.dumps({"MediaContainer": {"Metadata": [{"ratingKey": k} for k in self.playing]}})
+            return "{}"
+        def tv(*a, t=40):
+            c = a[0]
+            if c == "status": return "on" if self.st["on"] else "off (sleep)"
+            if c == "on": self.st["on"] = True; return "TV is on"
+            if c == "focus": return self.st["focus"]
+            if c == "app": self.st["focus"] = a[1] + "/.Main"; return "opened"
+            return ""
+        self.sent = []
+        def urlopen(req, timeout=0):
+            u = req if isinstance(req, str) else req.full_url
+            self.sent.append(u)
+            if u.endswith(":32500/resources"): return type("R", (), {"read": lambda s: b'<MediaContainer><Player machineIdentifier="tvplex1" /></MediaContainer>'})()
+            if "/player/playback/playMedia" in u: self.playing.append("101"); return type("R", (), {"read": lambda s: b"ok"})()
+            raise OSError("no")
+        self.real = (agent._plex_get, agent.tv, agent.urllib.request.urlopen, agent.cam_log, agent.diag, agent.time.sleep, dict(agent._plex), agent._clips_url)
+        agent._plex_get = pg; agent.tv = tv; agent.urllib.request.urlopen = urlopen; self.logs = []
+        agent.cam_log = self.logs.append; agent.diag = self.logs.append; agent.time.sleep = lambda s: None
+        agent._plex.clear(); agent._plex.update(token="SECRETTOKEN", mid="srv1", base="http://127.0.0.1:32400"); agent._plex_thumbs.clear()
+        agent._clips_url = lambda: "http://10.0.0.5:8973"
+        self.tvip = "/data/tv_ip"; self.made = not os.path.exists(self.tvip)
+        try:
+            if self.made: os.makedirs("/data", exist_ok=True); open(self.tvip, "w").write("10.0.0.9")
+        except OSError: self.skipTest("no /data here")
+    def tearDown(self):
+        (agent._plex_get, agent.tv, agent.urllib.request.urlopen, agent.cam_log, agent.diag, agent.time.sleep, p, agent._clips_url) = self.real
+        agent._plex.clear(); agent._plex.update(p)
+        if self.made: os.remove(self.tvip)
+
+    def test_what_he_was_watching(self):
+        r = agent.plex_recent()
+        self.assertEqual([x["id"] for x in r], ["plex:101", "plex:202"])
+        self.assertEqual((r[0]["title"], r[0]["sub"], r[0]["pct"], r[0]["offset"]), ("The Bear", "S3 · E4 · Violet", 42, 756000))
+        self.assertEqual((r[1]["title"], r[1]["sub"], r[1]["pct"]), ("Dune: Part Two", "2024", 50))
+        self.assertTrue(r[0]["img"].startswith("data:image/jpeg;base64,"))
+        self.assertNotIn("SECRETTOKEN", json.dumps(r))
+
+    def test_a_tap_turns_the_tv_on_and_goes_on_from_where_he_stopped(self):
+        r = agent.plex_resume("101", 756000)
+        self.assertIn("كمّل", r)
+        play = [u for u in self.sent if "/player/playback/playMedia" in u][0]
+        self.assertIn("offset=756000", play); self.assertIn("key=%2Flibrary%2Fmetadata%2F101", play); self.assertIn("containerKey=%2FplayQueues%2F77", play)
+        self.assertTrue(self.st["on"])
+        self.assertTrue(any("plex resume 101: playing" in x and "TV woken" in x for x in self.logs), self.logs)
+        self.assertNotIn("SECRETTOKEN", " ".join(self.logs))
+
+    def test_no_player_answer_opens_its_page(self):
+        agent.urllib.request.urlopen = lambda req, timeout=0: (_ for _ in ()).throw(OSError("refused"))
+        opened = []; real = agent.tv
+        agent.tv = lambda *a, t=40: (opened.append(a), real(*a, t=t))[1]
+        r = agent.plex_resume("202", 0)
+        self.assertIn(("openuri", "plex://server://srv1/com.plexapp.plugins.library/library/metadata/202"), opened)
+        self.assertIn("دوس تشغيل", r)
+
+    def test_no_plex_on_the_nas(self):
+        agent._plex.clear(); agent._plex.update(looked=time.time())
+        real = agent.PLEX_FILE; agent.PLEX_FILE = "/nonexistent/plex.json"
+        try:
+            self.assertEqual(agent.plex_recent(), [])
+            self.assertIn("مش لاقي", agent.plex_resume("1"))
+        finally: agent.PLEX_FILE = real

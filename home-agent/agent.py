@@ -5009,6 +5009,22 @@ def tv_recent_probe_once():
         ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "tv-recent", "part": i // 3400, "out": txt[i:i + 3400]})
         time.sleep(3)
 
+def plex_probe_once():
+    """Dec 15, once, read-only: is his Plex server found (never its token), its Continue Watching titles, and does the
+    TV's Plex app answer as a player (the companion port). /data/plex_probe.txt and -diag (probe «plex»)."""
+    mark = "/data/plex_probe_1215"
+    if os.path.exists(mark): return
+    time.sleep(200)
+    c = _plex_conf(); lines = [f"server: {'found at ' + c['base'] + ', id ' + c.get('mid', '')[:8] if c else 'not found'}"]
+    try: lines += [f"recent: {x['title']} | {x['sub']} | {x['pct']}% | poster {len(x['img'])} B" for x in plex_recent()] or ["recent: none"]
+    except Exception as e: lines.append("recent: " + _mask(str(e))[:200])
+    try: tvip = open("/data/tv_ip").read().strip(); lines.append("TV player (32500, needs the Plex app open): " + (_plex_player(tvip) and "answers" or "no answer"))
+    except OSError: pass
+    txt = "\n".join(lines)
+    try: open("/data/plex_probe.txt", "w").write(txt); open(mark, "w").write(time.ctime())
+    except OSError: pass
+    ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "plex", "out": txt[:3400]})
+
 def lag_probe_once():
     """Dec 15 «ال timer اللي تحت مش synced مع الكاميرات»: the clock needs the cameras' delay, and its measurement fails
     at night. Once, read-only: how the relay feeds (feed.py), how the range script cuts, and what the printed time
@@ -6301,6 +6317,128 @@ def tv_app_open(k):
     cam_log(f"tv app {k} ({pkg}): {'up' if ok else 'not in front: ' + (up or out[-60:] or 'no answer')}{' (TV woken first)' if woke else ''}")
     return f"{name} اتفتح على التلفزيون" if ok else f"{name} مافتحش على التلفزيون ({up or 'مفيش رد'})"
 
+# «كمّل اللي كنت بتتفرج عليه» (he asked Dec 15: the last things he watched, as on the TV's home screen; a tap turns the
+# TV on and goes on from where he stopped). The TV doesn't give its «continue watching» to adb (probe tv-recent: no
+# rows), so it comes from his own Plex server on the NAS: its Continue Watching, resumed on the TV's Plex app through
+# Plex's own remote control (the companion port 32500). The server's token stays on the NAS (/data/plex.json, 0600).
+PLEX_FILE = "/data/plex.json"
+_plex = {"tries": 0}
+_plex_thumbs = {}   # ratingKey -> data: URI of a small poster
+
+def _plex_conf():
+    """{token, mid (the server's id), base} or {} when it isn't found (looked for once an hour)."""
+    if _plex.get("token") and _plex.get("base"): return _plex
+    if not _plex.get("token"):
+        try: _plex.update(json.load(open(PLEX_FILE)))
+        except (OSError, ValueError): pass
+    if not _plex.get("token") and time.time() - _plex.get("looked", 0) > 3600:
+        _plex["looked"] = time.time()
+        out = _sh(["ssh", "nas", "f=$(find /volume1/docker /volume2/docker /volume1/@appdata /volume1/@appstore -maxdepth 8 "
+                   "-name Preferences.xml -path '*Plex Media Server*' 2>/dev/null | head -1); [ -n \"$f\" ] && "
+                   "grep -o 'PlexOnlineToken=\"[^\"]*\"\\|ProcessedMachineIdentifier=\"[^\"]*\"' \"$f\""], 90)
+        tok = re.search(r'PlexOnlineToken="([^"]+)"', out); mid = re.search(r'ProcessedMachineIdentifier="([^"]+)"', out)
+        if tok:
+            _plex.update(token=tok.group(1), mid=mid.group(1) if mid else "")
+            try:
+                with open(PLEX_FILE, "w") as f: json.dump({"token": _plex["token"], "mid": _plex["mid"]}, f)
+                os.chmod(PLEX_FILE, 0o600)
+            except OSError: pass
+            cam_log("plex: found its server on the NAS")
+        else: cam_log("plex: its settings (Preferences.xml) weren't found on the NAS")
+    if _plex.get("token") and not _plex.get("base"):
+        host = re.sub(r"^https?://|:\d+$", "", _clips_url()) or "127.0.0.1"
+        for b in ("http://127.0.0.1:32400", f"http://{host}:32400"):
+            try:
+                j = json.loads(_plex_get(b, "/identity", t=5) or "{}")
+                _plex["base"] = b; _plex["mid"] = (j.get("MediaContainer") or {}).get("machineIdentifier") or _plex.get("mid", ""); break
+            except Exception: pass
+    return _plex if _plex.get("token") and _plex.get("base") else {}
+
+def _plex_get(base, path, t=10, method="GET", raw=False):
+    sep = "&" if "?" in path else "?"
+    req = urllib.request.Request(base + path + sep + "X-Plex-Token=" + urllib.parse.quote(_plex.get("token", "")), method=method,
+                                 headers={"Accept": "application/json", "X-Plex-Client-Identifier": "claude-call-nas", "X-Plex-Product": "Claude Call"})
+    b = urllib.request.urlopen(req, timeout=t).read()
+    return b if raw else b.decode("utf-8", "replace")
+
+def plex_recent(n=8):
+    """His Plex Continue Watching: [{id, app, key, title, sub, pct, offset, img}], newest first; [] when Plex isn't there."""
+    c = _plex_conf()
+    if not c: return []
+    items = []
+    for path in ("/hubs/continueWatching/items", "/library/onDeck"):
+        try: items = (json.loads(_plex_get(c["base"], path)).get("MediaContainer") or {}).get("Metadata") or []
+        except Exception as e: diag(f"plex {path}: {_mask(str(e))[:120]}"); items = []
+        if items: break
+    out = []
+    for m in items[:n]:
+        rk = str(m.get("ratingKey") or ""); 
+        if not rk: continue
+        ep = m.get("type") == "episode"
+        title = (m.get("grandparentTitle") if ep else m.get("title")) or m.get("title") or ""
+        sub = (f"S{m.get('parentIndex', '?')} · E{m.get('index', '?')}" + (f" · {m.get('title')}" if m.get("title") else "")) if ep else (str(m.get("year") or ""))
+        dur, off = float(m.get("duration") or 0), float(m.get("viewOffset") or 0)
+        if rk not in _plex_thumbs:
+            th = m.get("grandparentThumb") if ep else m.get("thumb")
+            try:
+                b = _plex_get(c["base"], "/photo/:/transcode?width=150&height=225&minSize=1&upscale=1&url=" + urllib.parse.quote(th or ""), raw=True) if th else b""
+                _plex_thumbs[rk] = "data:image/jpeg;base64," + base64.b64encode(b).decode() if b and len(b) < 40000 else ""
+            except Exception: _plex_thumbs[rk] = ""
+        out.append({"id": "plex:" + rk, "app": "plex", "key": rk, "title": title[:60], "sub": sub[:60],
+                    "pct": round(100 * off / dur) if dur else 0, "offset": int(off), "img": _plex_thumbs[rk]})
+    return out
+
+def _plex_player(tv_ip):
+    """The TV's Plex app as a player: its id from the companion port (it answers while the app runs)."""
+    try:
+        x = urllib.request.urlopen(f"http://{tv_ip}:32500/resources", timeout=4).read().decode("utf-8", "replace")
+        m = re.search(r'machineIdentifier="([^"]+)"', x); return m.group(1) if m else ""
+    except Exception: return ""
+
+def plex_resume(rk, offset=0):
+    """Turn the TV on, open Plex there and go on with item rk from where he stopped. The answer says what really happened."""
+    c = _plex_conf()
+    if not c: return "مش لاقي سيرفر Plex على الـ NAS"
+    pkg = tv_apps().get("plex") or "com.plexapp.android"
+    woke = False
+    if not tv("status").startswith("on"):
+        r = tv("on", t=100); woke = True
+        if "TV is on" not in r: return "التلفزيون مش بيفتح"
+        tv("key", "KEYCODE_WAKEUP"); time.sleep(6)
+    tv_ip = open("/data/tv_ip").read().strip()
+    if tv("focus").split("/")[0] != pkg: tv("app", pkg)
+    pid = ""
+    for _ in range(10):   # the app starts its player side a few seconds after it opens
+        pid = _plex_player(tv_ip)
+        if pid: break
+        time.sleep(2)
+    how = ""
+    if pid:
+        try:
+            uri = urllib.parse.quote(f"server://{c['mid']}/com.plexapp.plugins.library/library/metadata/{rk}", safe="")
+            pq = json.loads(_plex_get(c["base"], f"/playQueues?type=video&uri={uri}&continuous=1&own=1", method="POST"))
+            qid = (pq.get("MediaContainer") or {}).get("playQueueID")
+            host = re.sub(r"^https?://|:\d+$", "", c["base"]); host = host if host != "127.0.0.1" else re.sub(r"^https?://|:\d+$", "", _clips_url())
+            q = urllib.parse.urlencode({"key": f"/library/metadata/{rk}", "offset": int(offset), "machineIdentifier": c["mid"], "address": host,
+                                        "port": 32400, "protocol": "http", "token": c["token"], "commandID": 1,
+                                        **({"containerKey": f"/playQueues/{qid}?own=1&window=200"} if qid else {})})
+            req = urllib.request.Request(f"http://{tv_ip}:32500/player/playback/playMedia?{q}",
+                                         headers={"X-Plex-Client-Identifier": "claude-call-nas", "X-Plex-Target-Client-Identifier": pid, "X-Plex-Device-Name": "Claude Call"})
+            urllib.request.urlopen(req, timeout=10).read(); how = "remote"
+        except Exception as e: diag("plex resume by remote: " + _mask(str(e))[:150])
+    if not how:   # no remote control: the item's own page in the app (he presses play there)
+        tv("openuri", f"plex://server://{c['mid']}/com.plexapp.plugins.library/library/metadata/{rk}"); how = "page"
+    ok = False
+    for _ in range(10):   # it really plays it: the server's sessions say so
+        time.sleep(2)
+        try:
+            ss = (json.loads(_plex_get(c["base"], "/status/sessions")).get("MediaContainer") or {}).get("Metadata") or []
+            if any(str(x.get("ratingKey")) == str(rk) for x in ss): ok = True; break
+        except Exception: pass
+    cam_log(f"plex resume {rk}: {'playing' if ok else 'not seen playing'} (by {how}{', player ' + pid[:6] if pid else ', no player answered on 32500'}{', TV woken first' if woke else ''})")
+    if ok: return "✓ كمّل على التلفزيون من مكان ما وقفت"
+    return "فتحت صفحته في Plex على التلفزيون، دوس تشغيل" if how == "page" else "بعتّه لـ Plex على التلفزيون بس مش شايفه اشتغل"
+
 def _tv_vol_parse(out):
     """{v, max} from the TV's own line («volume is 12 in range [0..100]»); None = it didn't say."""
     m = re.search(r"volume is (\d+)", out or "")
@@ -6342,6 +6480,10 @@ def devices(msg):
             try: dk = json.loads(r.stdout.strip().splitlines()[-1]); _deskst.update(v=dk, t=time.time())
             except (ValueError, IndexError): dk = None
             ntfy.publish("st", {"id": rid, "kind": "devices", "desk": dk, **({} if dk else {"error": (r.stderr or "المكتب مارَدّش").strip()[-150:]})}); return
+        if op == "tv_recent":   # «كمّل اللي كنت بتتفرج عليه» in the TV's menu (Dec 15): his Plex Continue Watching
+            try: items = plex_recent()
+            except Exception as e: items = []; diag(f"plex recent: {_mask(str(e))[:150]}")
+            ntfy.publish("st", {"id": rid, "kind": "devices", "recent": items}); return
         if op == "tv_vol":   # the TV menu's volume bar (he asked Dec 13): set it if asked, then what the TV says it is now
             lv = req.get("set")
             if isinstance(lv, (int, float)) and not isinstance(lv, bool) and 0 <= lv <= 100:
@@ -6418,9 +6560,14 @@ def devices(msg):
             what = req.get("what")
             if what == "live_toggle":   # one tap: on when off, off when on (he said Dec 15: no menu on the live button)
                 what = "live_off" if bool((live["p"] and live["p"].poll() is None) or _live_pid() or live.get("app")) else "live_on"
-            if what in ("tv_on", "tv_off", "live_on", "live_off", "tv_app"): clips_his_tv(what)
+            if what in ("tv_on", "tv_off", "live_on", "live_off", "tv_app", "tv_resume"): clips_his_tv(what)
             if what == "tv_on": res = tv("on", t=100).strip()[-80:]
             elif what == "tv_off": res = tv("off").strip()[-80:]
+            elif what == "tv_resume":
+                if (live["p"] and live["p"].poll() is None) or live.get("app") or _live_pid():
+                    _tvo_drop(); live_stop("he went on with a film", restore=False)
+                it = str(req.get("item") or "")
+                res = plex_resume(it.split(":", 1)[1], int(req.get("offset") or 0)) if it.startswith("plex:") else "ده مش من Plex"
             elif what == "tv_app":
                 if (live["p"] and live["p"].poll() is None) or live.get("app") or _live_pid():   # the cameras were on it: the TV is his now, nothing «goes back»
                     _tvo_drop(); live_stop("he opened an app on the TV", restore=False)
@@ -6861,6 +7008,7 @@ if __name__ == "__main__":
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
+    threading.Thread(target=plex_probe_once, daemon=True).start()   # Dec 15: his Plex for «continue watching»
     threading.Thread(target=tv_recent_probe_once, daemon=True).start()   # Dec 15: what the TV keeps as «continue watching»
     threading.Thread(target=lag_probe_once, daemon=True).start()   # Dec 15: the live clock vs the cameras' printed time
     threading.Thread(target=cam_audio_probe_once, daemon=True).start()   # Dec 15: the clips have no sound

@@ -9,13 +9,16 @@ const { chromium } = require('playwright');
       yasmina: {}, hosts: {}, clips: [], problems: [], clips_url: "http://nas:8973" };
     window.__sent = []; window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); };
     window.__state = state; window.__tvv = { v: 12, max: 15 }; window.__vset = [];
-    let lastId = null, last = {}; const of = window.fetch.bind(window);
+    const of = window.fetch.bind(window), asked = [];   // every command, each answered by its own id (several can wait at once)
+    const answer = (id, c) => c.op === 'tv_vol' ? { id, kind: 'devices', tvvol: Object.assign({}, window.__tvv) } : c.op === 'tv_recent'
+        ? { id, kind: 'devices', recent: [{ id: 'plex:101', app: 'plex', title: 'The Bear', sub: 'S3 · E4 · Violet', pct: 42, offset: 812000, img: '' },
+            { id: 'plex:202', app: 'plex', title: 'Dune: Part Two', sub: '2024', pct: 70, offset: 4200000, img: '' }] } : { id, kind: 'devices', state, result: "✓" };
     window.fetch = async (u, o) => { u = String(u);
-      if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; const c = last = JSON.parse(j.command || "{}"); window.__lastCmd = c; if (c.what) window.__sent.push(c.what);
+      if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); const c = JSON.parse(j.command || "{}"); window.__lastCmd = c; if (c.what) window.__sent.push(c.what);
         if (c.what === 'live_toggle') state.live = !state.live;
-        if (c.op === 'tv_vol' && c.set != null) { window.__vset.push(c.set); window.__tvv.v = c.set; } } catch (e) {} return new Response('{}'); }
-      if (u.includes('-st/json')) return new Response(JSON.stringify({ event: 'message', message: JSON.stringify(last.op === 'tv_vol'
-        ? { id: lastId, kind: 'devices', tvvol: Object.assign({}, window.__tvv) } : { id: lastId, kind: 'devices', state, result: "✓" }) }) + '\n');
+        if (c.op === 'tv_vol' && c.set != null) { window.__vset.push(c.set); window.__tvv.v = c.set; }
+        asked.push([j.id, c]); if (asked.length > 12) asked.shift(); } catch (e) {} return new Response('{}'); }
+      if (u.includes('-st/json')) return new Response(asked.map(([id, c]) => JSON.stringify({ event: 'message', message: JSON.stringify(answer(id, c)) })).join('\n') + '\n');
       return of(u, o);
     };
   });
@@ -32,10 +35,19 @@ const { chromium } = require('playwright');
   let sent = await p.evaluate(() => window.__sent.filter((w) => w !== 'get'));
   if (sent.length) errs.push('a tap on the TV sent ' + sent.join(','));
   await p.screenshot({ path: require('os').tmpdir() + '/cc-tvtile.png' });
+  // what he was watching on Plex: posters with how far he got; a tap goes on with it (Dec 15)
+  await p.waitForTimeout(2500);
+  const recs = await p.$$eval('.hostmenu .hmrc', (a) => a.map((e) => [e.dataset.rec, e.querySelector('b').textContent, e.querySelector('i').style.width]));
+  if (recs.map((r) => r[0]).join() !== 'plex:101,plex:202' || recs[0][2] !== '42%') errs.push('recent: ' + JSON.stringify(recs));
+  await p.screenshot({ path: require('os').tmpdir() + '/cc-tvrecent.png' });
   // a tap on an app: the menu closes and the NAS is asked to open it (it turns the TV on first)
   await p.evaluate(() => document.querySelector('.hmapp[data-app=shahid]').click()); await p.waitForTimeout(2500);
   const lastApp = await p.evaluate(() => window.__lastCmd);
   if (!lastApp || lastApp.what !== 'tv_app' || lastApp.app !== 'shahid' || await p.$('.hostmenu')) errs.push('app tap sent ' + JSON.stringify(lastApp));
+  await p.evaluate(() => document.querySelector('[data-tile=tv]').click()); await p.waitForTimeout(3000);
+  await p.evaluate(() => document.querySelector('.hmrc[data-rec="plex:101"]').click()); await p.waitForTimeout(2500);
+  const res = await p.evaluate(() => window.__lastCmd);
+  if (!res || res.what !== 'tv_resume' || res.item !== 'plex:101' || res.offset !== 812000 || await p.$('.hostmenu')) errs.push('resume sent ' + JSON.stringify(res));
   // the TV's state may list only the apps it has
   await p.evaluate(() => { window.__state.tv_apps = [{ id: "youtube", name: "YouTube" }, { id: "plex", name: "Plex" }]; window.__state.tv = "asleep"; });
   await p.evaluate(() => document.querySelector('#hmx') && document.querySelector('#hmx').click());
