@@ -2336,6 +2336,25 @@ def _relay(lan, port):
     cam_log(f"live view: the cameras' relay passed on the home network at port {port + 1} for the TV")
     return port + 1
 
+def relays_keep():
+    """Dec 15 he opened Claude TV from the TV's home (it shows the cameras the house sent last, through the relay at
+    port+1) and both tiles said «الكاميرا مش بترد»: the relay only opened with a live view the NAS started, and every
+    NAS update restarts the agent and closes it. Now it is opened at start and kept (checked every 5 min)."""
+    while True:
+        _relays_once()
+        time.sleep(300)
+
+def _relays_once(tv_ip_file="/data/tv_ip"):
+    try:
+        lan = lan_ip(open(tv_ip_file).read().strip())
+        urls = json.load(open(RTSP_FILE))
+        for u in (urls.values() if isinstance(urls, dict) else []):
+            p = urllib.parse.urlsplit(str(u))
+            if p.hostname in ("127.0.0.1", "localhost", "0.0.0.0") and (p.port or 554) not in RELAYS:
+                _relay(lan, p.port or 554)
+    except (OSError, ValueError) as e:
+        if not getattr(relays_keep, "said", 0): cam_log(f"live view: couldn't open the cameras' relay for the TV yet: {e}"); relays_keep.said = 1
+
 def _tv_url(u, lan):
     """A camera link the TV can open: a link to the NAS itself (127.0.0.1) goes through `_relay`."""
     p = urllib.parse.urlsplit(u)
@@ -6510,6 +6529,7 @@ if __name__ == "__main__":
     threading.Thread(target=surv_glob_once, daemon=True).start()   # recordings moved to /volume1/Surveillance1 (Dec 13)
     threading.Thread(target=tdarr_loop, daemon=True).start()   # Tdarr finds new files once a day
     threading.Thread(target=ring_loop, daemon=True).start()   # every camera's last minutes in RAM, for the split screens
+    threading.Thread(target=relays_keep, daemon=True).start()   # Claude TV opened from the TV's home reaches the cameras
     threading.Thread(target=ring_lag_loop, daemon=True).start()   # how far behind the memory runs (the split screen's clock)
     threading.Thread(target=clip_prep_loop, daemon=True).start()   # every clip copied the way the TV shows (baseline H.264)
     threading.Thread(target=watch_tv_alive, daemon=True).start()   # every 5 min: TV on the network, drops logged, fixed

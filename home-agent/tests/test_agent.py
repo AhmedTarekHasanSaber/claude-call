@@ -1081,3 +1081,23 @@ class TakeBackBeforeTheLine(Base):
         finally: agent.clip_busy = real
         self.assertEqual(ran, [])
         self.assertNotIn("mix-a.mp4", agent.replay_q)
+
+
+class RelayOpenAtStart(unittest.TestCase):
+    """Dec 15: Claude TV opened from the TV's home said «الكاميرا مش بترد» on both tiles: the relay to the cameras only
+    opened when the NAS started a live view, and a NAS update had closed it."""
+    def test_relay_listens_without_a_live_view(self):
+        import socket
+        d = tempfile.mkdtemp(); up = socket.socket(); up.bind(("127.0.0.1", 0)); up.listen(1); port = up.getsockname()[1]
+        real = (agent.RTSP_FILE, agent.cam_log, agent.lan_ip)
+        agent.RTSP_FILE, agent.cam_log, agent.lan_ip = os.path.join(d, "r.json"), lambda *a: None, lambda t: "127.0.0.1"
+        try:
+            json.dump({"Cam2": f"rtsp://127.0.0.1:{port}/cam2"}, open(agent.RTSP_FILE, "w"))
+            open(os.path.join(d, "tv"), "w").write("10.0.0.9")
+            agent._relays_once(os.path.join(d, "tv"))
+            self.assertIn(port, agent.RELAYS)
+            c = socket.create_connection(("127.0.0.1", port + 1), timeout=3); c.close()
+        finally:
+            agent.RTSP_FILE, agent.cam_log, agent.lan_ip = real
+            if port in agent.RELAYS: agent.RELAYS.pop(port)[0].close()
+            up.close()

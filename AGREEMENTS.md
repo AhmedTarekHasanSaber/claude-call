@@ -101,6 +101,10 @@ Rules for whoever changes this project (a person or Claude):
   copy, also every 6 h from `watch_tv_alive`), opens it (`tv live <base64>`), checks its log for a picture per camera
   (`tv tvlog`, names only, never a link), else falls back to VLC. The links in `/data/cam_rtsp.json` are the NAS's own relay (`rtsp://127.0.0.1:8554/camN`): the TV gets them through `_relay` (the NAS's home-network address, port 8555 → 127.0.0.1:8554), found Dec 13 after Media3 and libVLC both «failed». Volume 20 and the TV back as it was, like before.
   Tests: `LiveOnClaudeTv`, `TvBackAsItWas`.
+  Dec 15 «لما شغلت البرنامج من التلفزيون فمكانش مطلع فيديوهات»: opened from the TV's home it uses the cameras the house
+  sent last (through port 8555), but the relay opened only with a live view the NAS started, and every NAS update
+  closed it: both tiles said «الكاميرا مش بترد». Now `relays_keep` opens it at the agent's start and checks it every
+  5 min. Test `RelayOpenAtStart`.
 
   Under the cameras: a red dot, «LIVE» and the clock (he asked Dec 15); the dot lights at each new second and goes out
   at its half, with the clock (Claude TV 3: `blink` in LiveActivity; the NAS's backup HLS view draws the same with
