@@ -21,6 +21,9 @@ Rules for whoever changes this project (a person or Claude):
   `/data/event_start.sh` (written by the NAS's Claude, `event_start_setup`) every 2 s and opens the cameras live on the TV
   the moment an event starts (the first job ran past 15 min and was stopped: tried again hourly, 3 times; `event_live`, only with clips on the TV and nothing else on it); the clip then plays only
   if he didn't see it live, and the TV goes back as it was (6 min with no new start closes it). Test `TvOnceAndBack`.
+  A camera microphone under -70 LUFS read as «silent» (ebur128's floor) and was never raised: `_loudness` tells a
+  very quiet one from none by its average level (volumedetect), the split screen raises it first (up to +40 dB, then
+  loudnorm) and leaves out only real silence; «tile sound: …» in the camera log says each camera's level.
 - **The split screen's clock = the time the cameras print** (Dec 15 «التايمر اللي تحت غير المطبوع عالكاميرا», 35 s
   apart): the memory's pieces were named when they arrived, and the relay (cam-live) reads the recording being
   written, ~30-45 s behind. `ring_lag_loop` measures each camera's lag (5 min after start, after its copy restarts,

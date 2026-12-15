@@ -972,17 +972,25 @@ CAM_SOUND = "highpass=f=80,loudnorm=I=-18:TP=-2:LRA=11,aresample=44100"
 CAM_SOUND_LIVE = "highpass=f=80,dynaudnorm=f=200:g=11:m=100:p=0.9"
 
 def clip_loudness(fp):
-    """Integrated loudness of the clip's sound in LUFS (dB), or None (no sound / ffmpeg failed)."""
-    _loud_why[0] = "no number"
-    if not _has_audio(fp): _loud_why[0] = "the clip has no sound track"; return None
+    """Integrated loudness of the clip's sound in LUFS (dB), or None (no sound / ffmpeg failed); why in `_loud_why`."""
+    v, _loud_why[0] = _loudness(fp)
+    return v
+
+def _loudness(fp):
+    """(LUFS or None, why) of a clip's sound (safe from several threads at once)."""
+    if not _has_audio(fp): return None, "the clip has no sound track"
     try:
         r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", fp, "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
                            capture_output=True, text=True, timeout=60)
         m = re.findall(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", r.stderr)
-        if m and m[-1] != "-inf" and -70 < float(m[-1]) < -5: return float(m[-1])   # 0.0 = nothing measured (seen on mixes): not «very loud»
-        _loud_why[0] = "silent (the cameras sent no sound)" if m else "ffmpeg measured nothing"
-    except (OSError, subprocess.SubprocessError, ValueError): pass
-    return None
+        if m and m[-1] != "-inf" and -70 < float(m[-1]) < -5: return float(m[-1]), ""   # 0.0 = nothing measured (seen on mixes): not «very loud»
+        if m:   # -70 is ebur128's floor: a very quiet microphone reads the same as none; its average level tells them apart
+            v = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", fp, "-vn", "-af", "volumedetect", "-f", "null", "-"],
+                               capture_output=True, text=True, timeout=60).stderr
+            mv = re.search(r"mean_volume:\s+(-?[\d.]+) dB", v)
+            if mv and -91 < float(mv.group(1)) <= -45: return float(mv.group(1)), "very quiet"
+        return None, (f"silent (the cameras sent no sound: {m[-1]} LUFS)" if m else "ffmpeg measured nothing")
+    except (OSError, subprocess.SubprocessError, ValueError): return None, "no number"
 
 _tv_range = {"max": 0}
 _loud_why = ["no number"]
@@ -1450,6 +1458,16 @@ def build_mosaic(group):
     args += ["-f", "lavfi", "-t", f"{t1 - t0:.2f}", "-i", "anullsrc=r=44100:cl=stereo"]
     # one camera's sound at a time, the one with the motion (Dec 15 he said all of them mixed was «مش واضح خالص»)
     voiced = [i for i, g in enumerate(group) if _has_audio(os.path.join(CLIPS, g[0]))]
+    # how loud each camera's sound is (Dec 15 the split screens still measured silent): a track of pure silence is
+    # left out, a very quiet microphone gets raised first (loudnorm ignores sound under -70 LUFS)
+    lufs = {}
+    th = [threading.Thread(target=lambda i=i: lufs.__setitem__(i, _loudness(os.path.join(CLIPS, group[i][0]))), daemon=True) for i in voiced]
+    for x in th: x.start()
+    for x in th: x.join(120)
+    cam_log("tile sound: " + (", ".join(f"{group[i][3]} " + (f"{lufs[i][0]:.0f} LUFS" if lufs.get(i, (None,))[0] is not None else str(lufs.get(i, (None, "?"))[1]))
+                                         for i in voiced) or "no camera has a sound track"))
+    pre = {i: f"volume={min(40, -30 - v[0]):.0f}dB," for i, v in lufs.items() if v[0] is not None and v[0] < -45}
+    voiced = [i for i in voiced if lufs.get(i, (None,))[0] is not None or "silent" not in str(lufs.get(i, (None, ""))[1])]
     ser = {}
     if len(voiced) > 1:
         th = [threading.Thread(target=lambda i=i: ser.__setitem__(i, _motion_series(os.path.join(CLIPS, group[i][0]), group[i][1] - t0)), daemon=True) for i in voiced]
@@ -1466,7 +1484,7 @@ def build_mosaic(group):
             if plan:   # its sound only while it is the one moving
                 on = "+".join(f"between(t,{a:.2f},{b:.2f})" for a, b in plan[i])
                 gate = f",volume='min(1,{on})':eval=frame"
-            aud.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,{CAM_SOUND},adelay={ms}|{ms}{gate}[a{i}]")
+            aud.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,{pre.get(i, '')}{CAM_SOUND},adelay={ms}|{ms}{gate}[a{i}]")
         labels = "".join(x[x.rindex("["):] for x in aud)
         fc = parts + aud + [f"{labels}amix=inputs={len(aud)}:duration=first:normalize=0,alimiter=limit=0.9[aout]"]
         return subprocess.run(args + ["-filter_complex", ";".join(fc), "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "96k", "-c:v", "libx264", "-preset", "veryfast",
