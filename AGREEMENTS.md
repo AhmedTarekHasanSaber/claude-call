@@ -14,6 +14,14 @@ Rules for whoever changes this project (a person or Claude):
    changed.
 
 ## Cameras and clips on the TV
+- **An event goes on the TV once, right after it, then the TV is exactly as it was; the events he picks the same: the
+  line plays, then the TV as before his first tap** (he said Dec 15 «صلح ال logic»). `_not_shown`: a later camera's
+  clip of an event already shown (ends with it) is not shown again; a new event right after (goes on past it) is.
+  The split screen is made once per event (`clips` in its json, `_existing_mix` finds it by them; the backfill tries a
+  clip once). The TV's «before» and the waiting line are kept in `/data/tv_origin.json`: a NAS restart mid-round goes
+  on from it (`tv_origin_resume`), and the update waits while clips play. He turns the TV off / on or opens the
+  cameras from the app mid-round = the round and its line stop, nothing is put back over what he set
+  (`clips_his_tv`; Dec 15 00:57 the line woke the TV he had just turned off). Test `TvOnceAndBack`.
 - **Clips on the TV stay on unless he turns them off himself** (Dec 15 «الشاشه ليه مش بتشغل ولا حدث من نفسها»: found off
   at 06:53 with no tap of his, after the 00:58 fix jobs for «clips don't play»). Only the app's switch turns them off
   (`/data/face_tv.off_by_him`, -diag «clips on TV turned on/off from the app», logbook); `face_on_guard` puts the file

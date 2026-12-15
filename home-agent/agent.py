@@ -1099,6 +1099,7 @@ def _play_one(name, bpkg, wait=12):
                         except OSError: pass
                         cam_log(f"TV player is now {player}")
             elif y is not None and y >= 25: problem_ok("tv-clip-black", f"{player} بقى بيعرض الصورة (سطوع {round(y)})", "", "self")
+        if TVQ.get("his"): last_play["skipped"] = True; return True   # he turned the TV off / opened the cameras: the round ends
         if TVQ.get("skip") == TVQ["now"] and TVQ["now"]:   # he long-pressed it in the app: stop, the next one goes on
             tv("close", player); last_play["skipped"] = True; cam_log(f"clip {name}: stopped from the app"); return True
         if quiet >= (2 if last_play["played"] else 9): break   # a TV just woken takes ~20 s to start VLC playing (it was judged «not played» at 12 s and a 2nd copy went over it)
@@ -1127,7 +1128,7 @@ def mix_backfill():
             if clip_busy.locked(): return   # the TV is playing: later
             r = _plan([c["name"]])
             if r and r[0][0] and r[0][0][0].startswith("mix-"): cam_log(f"{c['name']}: its event made a split screen ({r[0][0][0]})")
-            else: _h264_done("nomix2:" + c["name"])
+            _h264_done("nomix2:" + c["name"])   # tried once, made or not (Dec 15 the same event was made again every minute)
             _clipsl["key"] = None
             return   # one per pass
     except Exception as e: cam_log(f"split screen backfill: {e}")
@@ -1475,7 +1476,7 @@ def build_mosaic(group):
             cam_log(f"mosaic of {n} clips ({int(t1 - t0)} s): {out}"); _h264_done(out)   # made baseline already
             try:   # for the app's list of events: when, and which cameras saw it
                 with open(os.path.join(CLIPS, out[:-4] + ".json"), "w") as f:
-                    json.dump({"start": t0, "end": t1, "cameras": sorted({g[3] for g in group if g[0]})}, f)
+                    json.dump({"start": t0, "end": t1, "cameras": sorted({g[3] for g in group if g[0]}), "clips": sorted(g[0] for g in group if g[0])}, f)
                 if time.time() - t1 > 600: os.utime(os.path.join(CLIPS, out), (t1, t1))   # made later (backfill): it belongs to its own time
             except OSError: pass
             return out
@@ -1942,8 +1943,9 @@ def _active_cams():
 
 _mix_lock = threading.Lock()   # one split screen made at a time: Dec 14 07:17 the TV round and the no-TV round made two for one event
 
-def _existing_mix(t0, t1, cams):
-    """A split screen already made for this event (it covers t0..t1 and has these cameras' own clips), or None."""
+def _existing_mix(t0, t1, cams, names=()):
+    """A split screen already made for this event (it covers t0..t1 and has these cameras' own clips, or it was made
+    from these very clips: Dec 15 06:55-06:57 one event was made again every minute), or None."""
     try:
         for f in os.listdir(CLIPS):
             if not (f.startswith("mix-") and f.endswith(".json")): continue
@@ -1951,6 +1953,7 @@ def _existing_mix(t0, t1, cams):
             if not os.path.exists(mp4) or os.path.getsize(mp4) < 1000: continue
             try: m = json.load(open(os.path.join(CLIPS, f)))
             except (OSError, ValueError): continue
+            if names and set(names) <= set(m.get("clips") or []): return f[:-5] + ".mp4"
             if m.get("start", 1e18) <= t0 + 3 and m.get("end", 0) >= t1 - 3 and set(cams) <= set(m.get("cameras") or []):
                 return f[:-5] + ".mp4"
     except OSError: pass
@@ -1969,7 +1972,7 @@ def _plan(batch):
                                            and (cam_state.get(c) or (True, True))[1] is not False][:max(0, MAX_TILES - len(group))]   # not a camera the NAS gets no video from
             mix = None
             if len(group) + len(extra) > 1:
-                mix = _existing_mix(t0, t1, {g[3] for g in group if g[0]})
+                mix = _existing_mix(t0, t1, {g[3] for g in group if g[0]}, [g[0] for g in group if g[0]])
                 if mix: cam_log(f"split screen for {t0:.0f}-{t1:.0f} made already: {mix}")
                 else: mix = build_mosaic(list(group) + extra)
             out.append(([mix] if mix else [g[0] for g in group], len(group)))
@@ -2058,6 +2061,34 @@ def _live_pid():
 # clips back to back, live then a clip): he said Dec 13 «تعلي الصوت ٢٠ وبعد ماتخلص ترجعه نفس الرقم، ولو التلفزيون شغال
 # اصلا تسيبه، ولو في حاجه كانت مفتوحه وشغاله عليه ترجعها، ولو كان مقفول يبقي تقفله تاني» for the live view and the clips.
 TV_ORIGIN = {}
+TV_ORIGIN_FILE = "/data/tv_origin.json"   # the same, plus the events he picked still waiting: a NAS restart mid-round
+# (Dec 15 00:57: the update restarted the agent while a picked event played; the TV, off before, was left on the home
+# screen and the 3 events he had lined up were lost) goes on from it at start (`tv_origin_resume`)
+
+def _tvo_save():
+    try:
+        with clip_lock: q = list(replay_q)
+        with open(TV_ORIGIN_FILE, "w") as f: json.dump({"origin": TV_ORIGIN, "queue": q}, f)
+    except (OSError, TypeError, NameError): pass
+
+def _tvo_drop():
+    TV_ORIGIN.clear()
+    try: os.remove(TV_ORIGIN_FILE)
+    except OSError: pass
+
+def tv_origin_resume():
+    """At start: a clip round that a restart cut off. The events he picked still play, then the TV goes back as it
+    was before the first one; with none waiting it goes back at once. The live view is left alone (Claude TV goes on)."""
+    try: d = json.load(open(TV_ORIGIN_FILE))
+    except (OSError, ValueError): return
+    o, q = d.get("origin") or {}, [n for n in d.get("queue") or [] if os.path.exists(os.path.join(CLIPS, n))]
+    if not o or o.get("by") != "clips" or time.time() - o.get("t", 0) > 1800: _tvo_drop(); return
+    TV_ORIGIN.clear(); TV_ORIGIN.update(o)
+    cam_log(f"after a NAS restart: a clip round was cut off, {len(q)} picked event(s) still waiting")
+    if q:
+        with clip_lock: replay_q.extend(n for n in q[1:] if n not in replay_q)
+        clip_round(replay=q[0])
+    else: _tv_restore("clips cut off by a NAS restart")
 
 def _tv_take(why):
     """Notes how the TV is (once per chain) and pauses what plays. Returns (origin, first time)."""
@@ -2072,22 +2103,23 @@ def _tv_take(why):
     TV_ORIGIN.update(was_on=was_on, before=before, playing=playing, at0=at0, vol0=m.group(1) if m else "", t=time.time(), by=why)
     cam_log(f"TV before the {why}: " + (f"on, {before.split('/')[0] or '?'}" + (" playing" if playing else "") if was_on else "off")
             + (f", volume {TV_ORIGIN['vol0']}" if TV_ORIGIN["vol0"] else ""))
+    _tvo_save()
     return TV_ORIGIN, True
 
 def _tv_vol0():
     """The volume of a TV we woke: read once it is on (an off TV doesn't say it)."""
     if TV_ORIGIN and not TV_ORIGIN.get("vol0"):
-        m = re.search(r"(\d+)", tv("vol")); TV_ORIGIN["vol0"] = m.group(1) if m else ""
+        m = re.search(r"(\d+)", tv("vol")); TV_ORIGIN["vol0"] = m.group(1) if m else ""; _tvo_save()
 
 def _tv_release(why=""):
     """He took the TV over (another app, back): only his volume back, the rest is his."""
-    o = dict(TV_ORIGIN); TV_ORIGIN.clear()
+    o = dict(TV_ORIGIN); _tvo_drop()
     if o.get("vol0"): tv("vol", o["vol0"])
     if o: cam_log(f"TV left to him ({why}): volume {o.get('vol0') or '?'}")
 
 def _tv_restore(what):
     """The TV back as it was: his volume, then off if it was off, else what was open (and playing) again."""
-    o = dict(TV_ORIGIN); TV_ORIGIN.clear()
+    o = dict(TV_ORIGIN); _tvo_drop()
     if not o: return
     if o.get("vol0"): tv("vol", o["vol0"])
     bpkg = o["before"].split("/")[0]
@@ -2425,22 +2457,37 @@ def tvq_view():
     with clip_lock: q = list(replay_q)
     return {"now": TVQ["now"], "queue": q, "done": TVQ["done"]}
 
+def clips_his_tv(what):
+    """He turned the TV off / on or opened the cameras from the app while clips played (Dec 15 00:57:49 he turned it off
+    and the next event in the line woke it again 30 s later): the round stops, the line is emptied, the TV stays as he
+    set it."""
+    if not clip_busy.locked(): return
+    TVQ["his"] = what
+    with clip_lock: n = len(replay_q); replay_q.clear()
+    _tvo_drop()
+    cam_log(f"clips: he did {what} from the app: the round stops" + (f", {n} waiting event(s) dropped" if n else "") + ", the TV stays as he set it")
+
 def clip_round(replay=None):
     if replay:
         if replay == TVQ["now"]: cam_log(f"replay {replay}: it is on the TV now"); return   # tapped again while it plays: not a second time
         if not clip_busy.acquire(blocking=False):
             with clip_lock:
                 if replay not in replay_q: replay_q.append(replay)
+            if TV_ORIGIN: _tvo_save()
             cam_log(f"replay {replay}: waits its turn ({len(replay_q)})"); return
     else: clip_busy.acquire()
     try:
+        TVQ.pop("his", None)
         if replay:
             TVQ["now"] = replay
             with clip_lock:   # it plays now: a copy of it waiting in the line goes (it showed «3, في الدور» after it played, Dec 12)
                 while replay in replay_q: replay_q.remove(replay)
+            if TV_ORIGIN: _tvo_save()
         return _clip_round(replay)
     finally:
         if replay: TVQ["done"][replay] = time.time(); TVQ["now"] = ""; TVQ.pop("skip", None)
+        if TVQ.pop("his", None):
+            with clip_lock: replay_q.clear()
         clip_busy.release()
         with clip_lock: nxt = replay_q.pop(0) if replay_q else None
         if nxt: threading.Thread(target=clip_round, kwargs={"replay": nxt}, daemon=True).start()
@@ -2462,6 +2509,7 @@ def _clip_round(replay=None):
         while time.time() - clip_seen[0] < GATHER_QUIET and time.time() - t_start < GATHER_MAX: time.sleep(3)
         with clip_lock:
             first = clip_q[:MAX_TILES * 2]; clip_q.clear()
+        first = _not_shown(first)
         if not first: return
     if live["p"] or live.get("app"): live_stop("a camera clip came", restore=False)   # the clips take the TV over with the live view's «before»
     if not replay: plan = _plan(first)
@@ -2475,7 +2523,7 @@ def _clip_round(replay=None):
         if "TV is on" not in r:   # off the network (e.g. fully off after a power cut, or a new IP): don't try every clip
             with clip_lock: n = len(first) + len(clip_q); clip_q.clear()
             cam_log(f"TV won't come on: dropped {n} clip(s)")
-            TV_ORIGIN.clear(); tv_unreachable(r); return
+            _tvo_drop(); tv_unreachable(r); return
         # Dec 12: the first clips right after a wake were black on the TV (8:26 and 5:34, the sound came) while the
         # later ones showed: the screen needs its time before a player starts, so it waits and wakes the screen too
         tv("key", "KEYCODE_WAKEUP"); time.sleep(12)
@@ -2485,7 +2533,9 @@ def _clip_round(replay=None):
         for names, count in plan:
             for idx, one in enumerate(names):
                 if replay and TVQ.get("skip") == replay: break
+                if TVQ.get("his"): return   # he set the TV himself (`clips_his_tv`): nothing more, nothing put back
                 ok = _play_one(one, bpkg, wait=25 if (not was_on and not shown and not idx) else 12)
+                if TVQ.get("his"): return
                 if last_play.get("skipped"): break
                 if ok and not last_play["played"] and last_play["why"] == "no player came up":   # the file is fine, the TV was slow: same clip once more
                     cam_log(f"{one}: the player didn't come up, once more"); tv("key", "KEYCODE_WAKEUP"); time.sleep(3)
@@ -2526,9 +2576,34 @@ def _clip_round(replay=None):
         while clip_q and time.time() - clip_seen[0] < GATHER_QUIET and time.time() - t_start < GATHER_MAX: time.sleep(3)
         with clip_lock:
             more = clip_q[:MAX_TILES * 2]; clip_q.clear()
+        more = _not_shown(more)
         if more: plan = _plan(more)
     if replay_q: cam_log("TV stays as it is: more events he picked are waiting"); return   # the last one puts it back
     _tv_restore(f"{shown} face clip(s)")
+
+AUTO_SHOWN = []   # (start, end, when) of the events that went on the TV by themselves, the last 30 minutes
+
+def _shown_now(names):
+    now = time.time()
+    AUTO_SHOWN[:] = [x for x in AUTO_SHOWN if now - x[2] < 1800]
+    for n in names:
+        try: a, b = clip_meta(n)[:2]; AUTO_SHOWN.append((a, b, now))
+        except Exception: pass
+
+def _not_shown(names):
+    """An event goes on the TV once, right after it happens (he said Dec 15 «الاحداث المفروض يظهر مره واحده بعد الحدث
+    مباشره»): a clip of an event already shown (another camera's clip that came later, the same clip found again) is
+    kept for «الكليبات» but not shown again; the TV plays only what is new."""
+    out = []
+    for n in names:
+        try: a, b = clip_meta(n)[:2]
+        except Exception: out.append(n); continue
+        # nothing after what was shown (a later camera's clip of it ends with it): the same event. A new event right
+        # after overlaps it too (30 s before each clip) but goes on past it: that one is new and plays
+        if any(a < y and b <= y + 15 for x, y, _ in AUTO_SHOWN): cam_log(f"{n}: its event was on the TV already, not again")
+        else: out.append(n)
+    if out: _shown_now(out)
+    return out
 
 def _film_pos(pkg):
     time.sleep(1)
@@ -5034,7 +5109,7 @@ def watch_updates():
     time.sleep(300); busy_since = time.time()
     while True:
         try:
-            if JOBS[0] and time.time() - busy_since < 1200:   # a job is running: look again in a minute, not in 10
+            if (JOBS[0] or clip_busy.locked()) and time.time() - busy_since < 1200:   # a job or clips on the TV: look again in a minute
                 time.sleep(60); continue                     # (Dec 12: camera fixes kept every slot busy and a router fix
             busy_since = time.time()                         # waited 40 min: after 20 min busy the update goes anyway)
             force = bool(JOBS[0])
@@ -5520,6 +5595,7 @@ def devices(msg):
             res = "اتحفظ"
         elif op == "act":
             what = req.get("what")
+            if what in ("tv_on", "tv_off", "live_on", "live_off"): clips_his_tv(what)
             if what == "tv_on": res = tv("on", t=100).strip()[-80:]
             elif what == "tv_off": res = tv("off").strip()[-80:]
             elif what == "nas_update": res = nas_update()
@@ -5940,6 +6016,7 @@ if __name__ == "__main__":
     threading.Thread(target=watch_calls, daemon=True).start()
     threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()
+    threading.Timer(30, tv_origin_resume).start()   # a clip round a restart cut off: its waiting events, then the TV back
     threading.Thread(target=webapp_mirror, daemon=True).start()
     threading.Thread(target=router_health, daemon=True).start()
     threading.Thread(target=alive_loop, daemon=True).start()

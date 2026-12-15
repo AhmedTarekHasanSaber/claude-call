@@ -29,6 +29,55 @@ class ClipsOnTvStayOn(Base):
         self.assertFalse(agent.face_on_guard()); self.assertFalse(os.path.exists(agent.FACE_ON_FILE))   # he turned it off: stays off
         self.assertIn("ماتمسحوش", "".join(open(agent.__file__).read().split("def fix_problem")[1].split("def ")[0:1]))
 
+
+class TvOnceAndBack(Base):
+    """Dec 15 (he said: an event on the TV once, right after it, then the TV as it was; the picked ones the same)."""
+    def setUp(self):
+        super().setUp(); self.real = (agent.CLIPS, agent.cam_log, agent.clip_meta, agent.TV_ORIGIN_FILE)
+        agent.CLIPS = self.d; agent.AUTO_SHOWN[:] = []; agent.cam_log = lambda *a: None
+        self.meta = {}; agent.clip_meta = lambda n: self.meta[n]
+    def tearDown(self):
+        agent.CLIPS, agent.cam_log, agent.clip_meta, agent.TV_ORIGIN_FILE = self.real; agent.TV_ORIGIN.clear(); agent.replay_q[:] = []
+    def test_an_event_once(self):
+        t = 1000.0
+        self.meta.update({"a": (t, t + 90, "Cam2"), "b": (t + 5, t + 95, "Cam3"), "late": (t + 20, t + 100, "Cam3"), "next": (t + 70, t + 190, "Cam2")})
+        self.assertEqual(agent._not_shown(["a", "b"]), ["a", "b"])   # one event, its cameras together
+        self.assertEqual(agent._not_shown(["late"]), [])            # a later camera's clip of the same event: not again
+        self.assertEqual(agent._not_shown(["a"]), [])               # the same clip again: not again
+        self.assertEqual(agent._not_shown(["next"]), ["next"])      # someone again a minute later: a new event, it plays
+    def test_split_screen_found_by_its_clips(self):
+        json.dump({"start": 50, "end": 60, "cameras": ["Cam3"], "clips": ["face_1.mp4"]}, open(os.path.join(self.d, "mix-x.json"), "w"))
+        open(os.path.join(self.d, "mix-x.mp4"), "wb").write(b"0" * 2000)
+        self.assertEqual(agent._existing_mix(0, 100, {"Cam3"}, ["face_1.mp4"]), "mix-x.mp4")   # its times say no, its clips say yes
+        self.assertIsNone(agent._existing_mix(0, 100, {"Cam3"}, ["face_2.mp4"]))
+    def test_he_turns_the_tv_off_mid_round(self):
+        agent.TV_ORIGIN_FILE = os.path.join(self.d, "origin"); agent.TV_ORIGIN.update(was_on=False, by="clips", t=time.time())
+        agent.replay_q[:] = ["b.mp4", "c.mp4"]
+        agent.clips_his_tv("tv_off"); self.assertEqual(agent.replay_q, ["b.mp4", "c.mp4"])   # no round: nothing to stop
+        agent.clip_busy.acquire()
+        try: agent.clips_his_tv("tv_off")
+        finally: agent.clip_busy.release()
+        self.assertEqual(agent.replay_q, []); self.assertEqual(agent.TVQ.pop("his"), "tv_off")
+        self.assertEqual(agent.TV_ORIGIN, {})   # nothing put back over what he set
+    def test_a_restart_mid_round_goes_on(self):
+        agent.TV_ORIGIN_FILE = os.path.join(self.d, "origin"); agent.replay_q[:] = []
+        for n in ("b.mp4", "c.mp4"): open(os.path.join(self.d, n), "w").close()
+        json.dump({"origin": {"was_on": False, "before": "", "playing": "", "by": "clips", "t": time.time()}, "queue": ["b.mp4", "c.mp4"]},
+                  open(agent.TV_ORIGIN_FILE, "w"))
+        played, back = [], []
+        real_round, real_restore = agent.clip_round, agent._tv_restore
+        agent.clip_round = lambda replay=None: played.append((replay, dict(agent.TV_ORIGIN), list(agent.replay_q)))
+        agent._tv_restore = lambda what: back.append(what)
+        try:
+            agent.tv_origin_resume()
+            self.assertEqual(played[0][0], "b.mp4"); self.assertFalse(played[0][1]["was_on"]); self.assertEqual(played[0][2], ["c.mp4"])
+            agent.TV_ORIGIN.clear(); agent.replay_q[:] = []
+            json.dump({"origin": {"was_on": False, "by": "clips", "t": time.time()}, "queue": []}, open(agent.TV_ORIGIN_FILE, "w"))
+            agent.tv_origin_resume(); self.assertEqual(len(back), 1)   # none waiting: the TV back (off) at once
+            json.dump({"origin": {"was_on": True, "by": "live view", "t": time.time()}, "queue": []}, open(agent.TV_ORIGIN_FILE, "w"))
+            agent.tv_origin_resume(); self.assertEqual(len(back), 1)   # the live view goes on: left alone
+        finally: agent.clip_round, agent._tv_restore = real_round, real_restore
+
 class NetCuts(Base):
     def test_short_answer_changes_nothing(self):
         agent._netcut_update(""); self.assertFalse(os.path.exists(agent.NETCUTS))
