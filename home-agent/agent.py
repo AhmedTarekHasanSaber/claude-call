@@ -6370,10 +6370,14 @@ def plex_recent(n=8):
         try: items = (json.loads(_plex_get(c["base"], path)).get("MediaContainer") or {}).get("Metadata") or []
         except Exception as e: diag(f"plex {path}: {_mask(str(e))[:120]}"); items = []
         if items: break
-    out = []
-    for m in items[:n]:
-        rk = str(m.get("ratingKey") or ""); 
+    out, seen = [], set()
+    for m in items:
+        if len(out) >= n: break
+        rk = str(m.get("ratingKey") or "")
         if not rk: continue
+        same = (m.get("grandparentTitle") or m.get("title"), m.get("parentIndex"), m.get("index"), m.get("year"))
+        if same in seen: continue   # the same film in two libraries came twice (Dec 15: Moana 2, Cars Toon…)
+        seen.add(same)
         ep = m.get("type") == "episode"
         title = (m.get("grandparentTitle") if ep else m.get("title")) or m.get("title") or ""
         sub = (f"S{m.get('parentIndex', '?')} · E{m.get('index', '?')}" + (f" · {m.get('title')}" if m.get("title") else "")) if ep else (str(m.get("year") or ""))

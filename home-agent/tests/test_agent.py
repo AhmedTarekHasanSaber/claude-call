@@ -1306,7 +1306,8 @@ class PlexGoesOn(unittest.TestCase):
     ITEMS = {"MediaContainer": {"Metadata": [
         {"ratingKey": "101", "type": "episode", "grandparentTitle": "The Bear", "parentIndex": 3, "index": 4, "title": "Violet",
          "duration": 1800000, "viewOffset": 756000, "grandparentThumb": "/library/metadata/100/thumb/1"},
-        {"ratingKey": "202", "type": "movie", "title": "Dune: Part Two", "year": 2024, "duration": 9000000, "viewOffset": 4500000, "thumb": "/t/2"}]}}
+        {"ratingKey": "202", "type": "movie", "title": "Dune: Part Two", "year": 2024, "duration": 9000000, "viewOffset": 4500000, "thumb": "/t/2"},
+        {"ratingKey": "303", "type": "movie", "title": "Dune: Part Two", "year": 2024, "duration": 9000000, "viewOffset": 4500000, "thumb": "/t/3"}]}}   # the same film in a 2nd library
     def setUp(self):
         self.calls = []; self.playing = []; self.st = {"on": False, "focus": ""}
         def pg(base, path, t=10, method="GET", raw=False):
