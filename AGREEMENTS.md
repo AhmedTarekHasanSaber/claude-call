@@ -396,6 +396,13 @@ Rules for whoever changes this project (a person or Claude):
   logged. Probe «plex» (`house diag` + mac `plex`). Prime Video, Shahid and YouTube keep their history inside their
   apps with no way in from outside, so they only have the app icons. UI: posters with a progress bar under the apps
   in every TV menu (`tvrecent`, arrangeable). Tests: `PlexGoesOn` and `tvtile_ui.js`.
+  Dec 15 22:43 his taps didn't play: the TV's Plex app doesn't answer as a player on port 32500. Now `plex_resume`
+  opens the item with the app's own link (`tv openuri <link> <pkg>`: plex://server://…, then app.plex.tv), presses
+  play (then OK for a «resume?» question), and checks the server's sessions. Each step is logged with what came to the
+  front; when it stops, the words on the screen are logged too (`tv ui`).
+- Prime Video («ناقص prime»): its «continue watching» is only on the TV's home screen. `tv_home_probe_once` reads
+  the home screen app, Plex's and Prime's links, and the home screen's cards as words with their places
+  (`tv ui`, read-only, the first time the TV is on its home screen anyway). Probe «tv-home».
 - The NAS's own lines can be read from the connector with `house` `diag` (or `log` + mac `diag`); `diag` + mac
   `<name>` gives a one-time probe's whole answer from `/data/<name>_probe.txt` (e.g. `tv-recent`, `lag`). They are kept in
   memory, so this works even when -diag on ntfy stops because the day's posts ran out. A refused home-network tap is
