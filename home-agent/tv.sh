@@ -4,14 +4,15 @@
 #   clip <url> | focus | playing | back-to <app> [play]  the app on screen, what plays, bring an app back (and resume)
 #   pos <package>                           where that app's film is now, in seconds (empty = unknown)
 #   vol [up|down] [N] | vol N | mute        volume (vol 12 = set to 12)
-#   apps | open <app> | close <app>         installed apps / open by name or package / stop
+#   apps | pkgs | open <app> | app <package> | close <app>   installed apps / open by name / open a package / stop
+#   recent [N] | openuri <uri>              the TV home's «continue watching» cards (read-only) / open one
 #   live <base64 cams> | appver <pkg> | install <apk> | tvlog [N]   Claude TV (cameras straight over RTSP)
 #   home | back | ok | up | down | left | right | play | pause | next | prev | key <KEYCODE>
 #   youtube <words> | url <link> | type <text>
 #   input <hdmi1|hdmi2|hdmi3|tv>            switch input (if the TV allows it)
 #   timer <minutes> [off|on] | untimer      sleep timer in the background
 # The TV's address is in /data/tv_ip and its MAC in /data/tv_mac (found once from the router's leases).
-IP=$(cat /data/tv_ip 2>/dev/null); MAC=$(cat /data/tv_mac 2>/dev/null)
+D=${TV_DATA:-/data}; IP=$(cat $D/tv_ip 2>/dev/null); MAC=$(cat $D/tv_mac 2>/dev/null)
 [ -n "$IP" ] || { echo "no /data/tv_ip: find the TV in the router's dnsmasq.leases and write its IP there (and the MAC in /data/tv_mac)"; exit 2; }
 T="$IP:5555"
 a() { adb -s "$T" "$@"; }
@@ -110,12 +111,35 @@ case "$cmd" in
     a shell dumpsys window 2>/dev/null | grep -m1 -E "mCurrentFocus|mFocusedApp" ;;
   vol)
     connect || exit 1
+    getv() { a shell cmd media_session volume --stream 3 --get 2>/dev/null | tr -d '\r' | grep -i -m1 'volume is'; }   # the TV also says «will get volume» first
+    note=""
     case "$1" in
       up|down) n=${2:-3}; i=0; U=$(echo "$1" | tr a-z A-Z); while [ $i -lt "$n" ]; do key KEYCODE_VOLUME_$U; i=$((i+1)); done ;;
       ''|*[!0-9]*) ;;
-      *) a shell cmd media_session volume --stream 3 --set "$1" 2>/dev/null || a shell media volume --stream 3 --set "$1" ;;
+      *) # Dec 15 he said the volume buttons only showed the number: the set is checked, and when the TV didn't take
+         # it the remote's own volume keys are pressed, as many as the difference (one call, checked and corrected
+         # twice); the last line says which way worked
+         cur() { getv | grep -o 'volume is [0-9]*' | grep -o '[0-9]*$'; }
+         was=$(cur)
+         a shell cmd media_session volume --stream 3 --set "$1" >/dev/null 2>&1
+         now=$(cur)
+         [ -n "$now" ] && [ "$now" != "$1" ] && { a shell media volume --stream 3 --set "$1" >/dev/null 2>&1; now=$(cur); }
+         if [ -n "$now" ] && [ "$now" != "$1" ]; then
+           n=0
+           for cap in 4 40 10; do   # a few first: when they don't move the number the rest are not pressed
+             d=$(( $1 - now )); K=KEYCODE_VOLUME_UP; [ $d -lt 0 ] && { d=$(( -d )); K=KEYCODE_VOLUME_DOWN; }
+             [ $d -eq 0 ] && break
+             [ $d -gt $cap ] && d=$cap; n=$((n+d)); ks=""; i=0; while [ $i -lt $d ]; do ks="$ks $K"; i=$((i+1)); done
+             key $ks; sleep 1; after=$(cur)
+             note="set $1 not taken (was $was): $n volume keys -> $after"
+             # the keys didn't move the number: the sound is another device's (HDMI / optical), no more presses
+             [ "$after" = "$now" ] && { note="$note; the keys don't move the TV's number"; break; }
+             now=$after
+           done
+         fi ;;
     esac
-    a shell cmd media_session volume --stream 3 --get 2>/dev/null | grep -i volume || true ;;
+    getv || true
+    [ -n "$note" ] && echo "$note" ;;
   mute) connect && key KEYCODE_VOLUME_MUTE ;;
   apps) connect && a shell pm list packages -3 | sed 's/package://' | sort ;;
   open)
@@ -133,6 +157,19 @@ case "$cmd" in
     a shell monkey -p "$pkg" -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1 \
       || a shell monkey -p "$pkg" 1 >/dev/null 2>&1
     echo "opened $pkg" ;;
+  pkgs) connect && a shell pm list packages | tr -d '\r' | sed 's/package://' | sort ;;   # every package (apps that came with the TV too)
+  app) connect || exit 1   # tv app <package>: wake the screen and open that app (its TV launcher entry, else its plain one)
+    awake || { key KEYCODE_WAKEUP; sleep 2; }
+    a shell monkey -p "$1" -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1 \
+      || a shell monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || { echo "couldn't open $1"; exit 1; }
+    echo "opened $1" ;;
+  recent) connect || exit 1   # what the TV's home keeps as «continue watching» / the apps' rows (read-only)
+    echo "== watch_next_program"
+    a shell content query --uri content://android.media.tv/watch_next_program --projection package_name:title:episode_title:watch_next_type:last_engagement_time_utc_millis:poster_art_uri:intent_uri 2>&1 | tr -d '\r' | head -${1:-40}
+    echo "== preview_program"
+    a shell content query --uri content://android.media.tv/preview_program --projection package_name:title:episode_title:channel_id:poster_art_uri:intent_uri 2>&1 | tr -d '\r' | head -${1:-40} ;;
+  openuri) connect || exit 1; awake || { key KEYCODE_WAKEUP; sleep 2; }   # tv openuri <intent or link>: what a «continue watching» card opens
+    a shell am start "$1" 2>&1 | tr -d '\r' | tail -2 ;;
   close) connect && a shell am force-stop "$1" && echo "stopped $1" ;;
   live) connect || exit 1   # tv live <base64 of the camera list>: Claude TV shows them straight from the cameras
     awake || key KEYCODE_WAKEUP

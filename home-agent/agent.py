@@ -712,6 +712,8 @@ def serve_clips(outside=False):
                 if n > 64 * 1024: return self._send(413, {"error": "too big"})
                 code, body = lan_post(self.path[len("/cc/in/"):].split("?")[0], json.loads(self.rfile.read(n) or b"{}"))
             except Exception as e: code, body = 400, {"error": str(e)[:200]}
+            if code != 200:   # Dec 15 his taps stopped reaching the NAS with nothing logged: a refused one says why now
+                diag(f"lan {self.path[:24]} from {self.client_address[0].rsplit('.', 1)[-1]}: {code} {str((body or {}).get('error', ''))[:80]}")
             if isinstance(body, dict): body["via"] = self._via()
             self._send(code, body)
     Q.extensions_map = dict(Q.extensions_map, **{".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t"})
@@ -4940,6 +4942,26 @@ def cam_audio_probe_once():
         ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "cam-audio", "part": i // 3400, "out": txt[i:i + 3400]})
         time.sleep(3)
 
+def tv_recent_probe_once():
+    """Dec 15 he asked for the last things he watched (Prime, Shahid, Plex, YouTube) as icons that open them. Once,
+    read-only: what the TV's own home keeps («continue watching» and the apps' rows), and his apps' packages. To -diag
+    (probe «tv-recent»); nothing is opened or shown on the TV."""
+    mark = "/data/tv_recent_probe_1215"
+    if os.path.exists(mark): return
+    time.sleep(150)
+    for _ in range(36):   # the TV must answer adb (it does while asleep too); 6 h of tries
+        if "watch_next" in (out := tv("recent", "30", t=60)): break
+        time.sleep(600)
+    else: return
+    apps = tv_apps(fresh=True)
+    txt = "apps: " + json.dumps(apps) + "\n" + re.sub(r"(?i)(token|auth|key|sig)=[^&\s,]+", r"\1=***", out)
+    try: open("/data/tv_recent_probe.txt", "w").write(txt)
+    except OSError: pass
+    open(mark, "w").write(time.ctime())
+    for i in range(0, min(len(txt), 17000), 3400):
+        ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "tv-recent", "part": i // 3400, "out": txt[i:i + 3400]})
+        time.sleep(3)
+
 def lag_probe_once():
     """Dec 15 «ال timer اللي تحت مش synced مع الكاميرات»: the clock needs the cameras' delay, and its measurement fails
     at night. Once, read-only: how the relay feeds (feed.py), how the range script cuts, and what the printed time
@@ -5783,6 +5805,7 @@ def devices_state():
                   "last": seen.get(t, ["", ""])[0], "last_cat": seen.get(t, ["", ""])[1]} for t in c.get("tags") or []],
         "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams], "ui_order": ui_order(),
         "tv": _tv_status_quick(),
+        "tv_apps": [{"id": k, "name": n} for k, n, _ in TV_APPS if not (_tv_pkgs["found"] or {}) or k in _tv_pkgs["found"]],   # his apps the TV has (all four until it was asked)
         "hosts": _hosts_online(),
         "yasmina": yas_state(), "desk": _desk_quick(), "desk_err": _deskst.get("err", ""), "power": _power_info(),
         "clips_url": _clips_url(), "last_clip": _last_clip(), "clips": _clips_list(), "tvq": tvq_view(), "check": check_view(),
@@ -6115,6 +6138,17 @@ echo "== recording / busy"; uptime; ls /proc | grep -c '^[0-9]' """
 
 def house_mcp(action, mac="", minutes=0):
     """For the Claude Call MCP connector: lets Claude check (and test) what the house really did."""
+    if action == "diag" or (action == "log" and mac == "diag"):   # the NAS's own lines of the last hours (kept in memory;
+        # -diag on ntfy stops when the day's posts run out, Dec 15 it was silent while his taps didn't arrive)
+        lines = []
+        for it in ntfy.kept("diag", time.time() - 6 * 3600):
+            m = it["m"]
+            if isinstance(m, str):
+                try: m = json.loads(m)
+                except ValueError: m = {"line": m}
+            if isinstance(m, dict): lines += [x for x in (m.get("lines") or [m.get("line") or (("probe " + str(m["probe"])) if m.get("probe") else "")]) if x]
+        with _diag["lock"]: lines += list(_diag["q"])
+        return "\n".join(str(x)[:300] for x in lines[-int(minutes or 120):])
     if action == "state": return json.dumps(devices_state(), ensure_ascii=False)[:6000]
     if action == "usage": return json.dumps(_usage_view(), ensure_ascii=False)[:8000]
     if action == "net": return json.dumps(_net_view(), ensure_ascii=False)[:8000]
@@ -6167,13 +6201,80 @@ def house_mcp(action, mac="", minutes=0):
                 + "\nClaude TV version on the TV: " + (tv("appver", TV_APP) or "not installed"))
     return "camera log:\n" + "\n".join(_tail(CAM_LOG, 40)) + "\n\nTV wake log:\n" + "\n".join(_tail(TV_WAKE_LOG, 10))
 
-def _tv_vol_read():
-    """The TV's volume now and its top, from `tv vol` («volume is 12 in range [0..100]»); None = no answer."""
-    out = tv("vol")
-    m = re.search(r"(\d+)", out)
+# The apps he opens on the TV from the app (he asked Dec 15: Plex, Prime, Shahid, YouTube as icons; a tap opens it, and
+# wakes the TV first when it is off). The package is whichever of these the TV has (`tv pkgs`, kept a day).
+TV_APPS = [("plex", "Plex", (r"^com\.plexapp\.android$", r"plexapp")),   # (id, name, its package: the surest pattern first)
+           ("prime", "Prime Video", (r"^com\.amazon\.amazonvideo\.livingroom$", r"amazon.*video", r"amazon\.avod")),
+           ("shahid", "شاهد", (r"^net\.mbc\.shahidTV$", r"shahid")),
+           ("youtube", "YouTube", (r"^com\.google\.android\.youtube\.tv$", r"^com\.google\.android\.youtube\.googletv$", r"youtube\.tv$"))]
+TV_PKGS_FILE = "/data/tv_pkgs.json"
+_tv_pkgs = {"at": 0, "found": None}
+
+def tv_apps(fresh=False):
+    """{id: package} of his apps found on the TV; from the TV when it answers (once a day), else what was found last."""
+    if _tv_pkgs["found"] is None:
+        try: _tv_pkgs.update(json.load(open(TV_PKGS_FILE)))
+        except (OSError, ValueError): _tv_pkgs["found"] = {}
+    if fresh or time.time() - _tv_pkgs["at"] > 86400:
+        pk = [x.strip() for x in tv("pkgs").splitlines() if "." in x and " " not in x.strip()]
+        if len(pk) > 20:
+            found = {}
+            for k, _, rxs in TV_APPS:
+                for rx in rxs:
+                    hit = sorted((x for x in pk if re.search(rx, x, re.I)), key=len)
+                    if hit: found[k] = hit[0]; break
+            _tv_pkgs.update(at=time.time(), found=found)
+            try: json.dump(_tv_pkgs, open(TV_PKGS_FILE, "w"))
+            except OSError: pass
+            cam_log("TV apps: " + (", ".join(f"{k}={v}" for k, v in found.items()) or "none of his four"))
+        else: _tv_pkgs["at"] = time.time() - 86400 + 600   # the TV didn't answer: again in 10 min
+    return _tv_pkgs["found"] or {}
+
+def tv_app_open(k):
+    """Open one of his apps on the TV; the TV is turned on first when it is off. The answer says what really came up."""
+    name = next((n for i, n, _ in TV_APPS if i == k), None)
+    if not name: return "البرنامج ده مش معروف"
+    woke = False
+    if not tv("status").startswith("on"):
+        r = tv("on", t=100); woke = True
+        if "TV is on" not in r: return "التلفزيون مش بيفتح"
+        tv("key", "KEYCODE_WAKEUP"); time.sleep(6)   # the screen needs its time after a wake before an app shows
+    pkg = tv_apps().get(k) or tv_apps(fresh=True).get(k)
+    if not pkg: return f"{name} مش متسطّب على التلفزيون"
+    out = tv("app", pkg)
+    up = ""
+    for _ in range(8):
+        time.sleep(1.5); up = tv("focus").split("/")[0]
+        if up == pkg: break
+    ok = up == pkg
+    cam_log(f"tv app {k} ({pkg}): {'up' if ok else 'not in front: ' + (up or out[-60:] or 'no answer')}{' (TV woken first)' if woke else ''}")
+    return f"{name} اتفتح على التلفزيون" if ok else f"{name} مافتحش على التلفزيون ({up or 'مفيش رد'})"
+
+def _tv_vol_parse(out):
+    """{v, max} from the TV's own line («volume is 12 in range [0..100]»); None = it didn't say."""
+    m = re.search(r"volume is (\d+)", out or "")
     if not m: return None
     top = re.search(r"\.\.\s*(\d+)\s*\]", out)
     return {"v": int(m.group(1)), "max": int(top.group(1)) if top else 100}
+
+def _tv_vol_read():
+    """The TV's volume now and its top, from `tv vol`; None = no answer."""
+    return _tv_vol_parse(tv("vol"))
+
+_tv_vol_said = {"at": 0}
+
+def tv_vol_set(n):
+    """Set the TV's volume and say what it really is after (he said Dec 15 the bar only showed the number): `tv vol N`
+    sets it, and presses the remote's volume keys when the TV didn't take the set. A set that didn't land, or landed by
+    the keys, goes to the cameras log (so it can be read from outside); a plain one at most every 10 min."""
+    out = tv("vol", str(int(n)), t=40)
+    v = _tv_vol_parse(out)
+    keys = re.search(r"set \d+ not taken.*", out or "")
+    line = f"tv volume: asked {int(n)}, now {v['v'] if v else '? (' + (out or 'no answer')[-60:].strip() + ')'}" + (f" ({keys.group(0)[:120]})" if keys else "")
+    if keys or not v or v["v"] != int(n) or time.time() - _tv_vol_said["at"] > 600:
+        _tv_vol_said["at"] = time.time(); cam_log(line)
+    else: diag(line)
+    return v
 
 def devices(msg):
     rid = msg["id"]; res = ""
@@ -6186,7 +6287,9 @@ def devices(msg):
             ntfy.publish("st", {"id": rid, "kind": "devices", "desk": dk, **({} if dk else {"error": (r.stderr or "المكتب مارَدّش").strip()[-150:]})}); return
         if op == "tv_vol":   # the TV menu's volume bar (he asked Dec 13): set it if asked, then what the TV says it is now
             lv = req.get("set")
-            if isinstance(lv, (int, float)) and not isinstance(lv, bool) and 0 <= lv <= 100: tv("vol", str(int(lv)))
+            if isinstance(lv, (int, float)) and not isinstance(lv, bool) and 0 <= lv <= 100:
+                v = tv_vol_set(lv)
+                ntfy.publish("st", {"id": rid, "kind": "devices", "tvvol": v, **({} if v else {"error": "التلفزيون مارَدّش على الصوت"})}); return
             v = _tv_vol_read()
             ntfy.publish("st", {"id": rid, "kind": "devices", "tvvol": v, **({} if v else {"error": "التلفزيون مارَدّش على الصوت"})}); return
         if op == "check":   # the settings' gold bar asks this while «فحص شامل» runs
@@ -6257,9 +6360,13 @@ def devices(msg):
             what = req.get("what")
             if what == "live_toggle":   # one tap: on when off, off when on (he said Dec 15: no menu on the live button)
                 what = "live_off" if bool((live["p"] and live["p"].poll() is None) or _live_pid() or live.get("app")) else "live_on"
-            if what in ("tv_on", "tv_off", "live_on", "live_off"): clips_his_tv(what)
+            if what in ("tv_on", "tv_off", "live_on", "live_off", "tv_app"): clips_his_tv(what)
             if what == "tv_on": res = tv("on", t=100).strip()[-80:]
             elif what == "tv_off": res = tv("off").strip()[-80:]
+            elif what == "tv_app":
+                if (live["p"] and live["p"].poll() is None) or live.get("app") or _live_pid():   # the cameras were on it: the TV is his now, nothing «goes back»
+                    _tvo_drop(); live_stop("he opened an app on the TV", restore=False)
+                res = tv_app_open(str(req.get("app") or ""))
             elif what == "nas_update": res = nas_update()
             elif what == "live_on": res = live_start()
             elif what == "live_off": live_stop("the owner"); res = "البث اتقفل"
@@ -6696,6 +6803,7 @@ if __name__ == "__main__":
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
+    threading.Thread(target=tv_recent_probe_once, daemon=True).start()   # Dec 15: what the TV keeps as «continue watching»
     threading.Thread(target=lag_probe_once, daemon=True).start()   # Dec 15: the live clock vs the cameras' printed time
     threading.Thread(target=cam_audio_probe_once, daemon=True).start()   # Dec 15: the clips have no sound
     threading.Thread(target=lines_seed_once, daemon=True).start()   # Dec 13: 140 finished, 225 has 14.81 GB

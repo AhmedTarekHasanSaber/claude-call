@@ -260,7 +260,7 @@ class NetDevices(Base):
 
 class WindowsUpdate(Base):
     def test_pcs_go_by_mac(self):
-        calls = []
+        calls = []; real = agent.subprocess.run; self.addCleanup(setattr, agent.subprocess, "run", real)   # it is the one module: never leave it fake
         agent.subprocess.run = lambda *a, **k: (calls.append(a[0][-1]), type("P", (), {"stdout": "added 1"})())[1]
         per, ips = agent._flows_record("10.0.0.66 13.1.1.1 25000000\n==dns\n13.1.1.1 tlu.dl.delivery.mp.microsoft.com\n", {"10.0.0.66": "aa:bb:cc:dd:ee:66"})
         agent._wu_block("", ips)
@@ -1143,3 +1143,84 @@ class CameraCodeOnlyInside(Base):
             self.assertIn("bad", json.dumps(mcp_server.house({"action": "cam_code", "mac": "x:1"})))
         finally:
             agent.CAM_CODES, agent.DIRECT_DONE, agent.cam_log = real[:3]; mcp_server.HOOKS["house"] = real[3]
+
+class TvFromTheApp(unittest.TestCase):
+    """Dec 15 he asked: icons of his TV apps (Plex, Prime, Shahid, YouTube) that open them, the TV turned on first when
+    it is off; and the volume bar must really change the volume, not only show it."""
+    PKGS = "\n".join(["com.android.tv.settings", "com.plexapp.android", "com.amazon.amazonvideo.livingroom", "net.mbc.shahidTV",
+                      "com.google.android.youtube.tv", "com.google.android.youtube.tvmusic"] + [f"com.x.app{i}" for i in range(30)])
+    def setUp(self):
+        self.st = {"on": False, "focus": "", "vol": 35, "takes": True}; self.cmds = []; self.logs = []; self.diags = []
+        st = self.st
+        def tv(*a, t=40):
+            self.cmds.append(a); c = a[0]
+            if c == "status": return "on" if st["on"] else "off (sleep)"
+            if c == "on": st["on"] = True; return "TV is on"
+            if c == "pkgs": return self.PKGS
+            if c == "app": st["focus"] = a[1] + "/.Main"; return "opened " + a[1]
+            if c == "focus": return st["focus"]
+            if c == "vol":
+                note = ""
+                if len(a) > 1:
+                    if st["takes"]: st["vol"] = int(a[1])
+                    elif st.get("keys"): note = f"\nset {a[1]} not taken (was {st['vol']}): 3 volume keys -> {a[1]}"; st["vol"] = int(a[1])
+                return f"[v] volume is {st['vol']} in range [0..100]" + note
+            return ""
+        self.real = (agent.tv, agent.cam_log, agent.diag, agent.time.sleep, agent.TV_PKGS_FILE)
+        agent.tv = tv; agent.cam_log = self.logs.append; agent.diag = self.diags.append; agent.time.sleep = lambda s: None
+        agent.TV_PKGS_FILE = os.path.join(tempfile.mkdtemp(), "pk.json"); agent._tv_pkgs.update(at=0, found=None); agent._tv_vol_said["at"] = 0
+    def tearDown(self):
+        agent.tv, agent.cam_log, agent.diag, agent.time.sleep, agent.TV_PKGS_FILE = self.real; agent._tv_pkgs.update(at=0, found=None)
+
+    def test_his_four_apps_are_found_by_their_packages(self):
+        self.assertEqual(agent.tv_apps(), {"plex": "com.plexapp.android", "prime": "com.amazon.amazonvideo.livingroom",
+                                           "shahid": "net.mbc.shahidTV", "youtube": "com.google.android.youtube.tv"})
+        n = len(self.cmds); agent.tv_apps()
+        self.assertEqual(len(self.cmds), n)   # kept: the TV isn't asked on every look
+
+    def test_an_app_opens_and_the_tv_is_woken_first_when_off(self):
+        r = agent.tv_app_open("shahid")
+        self.assertIn("اتفتح", r)
+        names = [c[0] for c in self.cmds]
+        self.assertLess(names.index("on"), names.index("app"))
+        self.assertIn(("app", "net.mbc.shahidTV"), self.cmds)
+        self.assertTrue(any("tv app shahid" in x and "up" in x and "woken" in x for x in self.diags + self.logs))
+
+    def test_a_tv_already_on_is_not_turned_on_again(self):
+        self.st["on"] = True
+        self.assertIn("اتفتح", agent.tv_app_open("plex"))
+        self.assertNotIn("on", [c[0] for c in self.cmds])
+
+    def test_an_app_that_did_not_come_up_is_said(self):
+        self.st["on"] = True; real = agent.tv
+        agent.tv = lambda *a, t=40: "com.launcher/.Home" if a[0] == "focus" else real(*a, t=t)
+        self.assertIn("مافتحش", agent.tv_app_open("youtube"))
+
+    def test_an_app_the_tv_does_not_have(self):
+        self.st["on"] = True; self.PKGS = "\n".join(f"com.x.app{i}" for i in range(30))
+        self.assertIn("مش متسطّب", agent.tv_app_open("prime"))
+        self.assertIn("مش معروف", agent.tv_app_open("netflix"))
+
+    def test_the_state_lists_only_the_apps_the_tv_has(self):
+        self.PKGS = "\n".join(["com.plexapp.android", "com.google.android.youtube.tv"] + [f"com.x.app{i}" for i in range(30)])
+        agent.tv_apps()
+        ids = [k for k, n, _ in agent.TV_APPS if not agent._tv_pkgs["found"] or k in agent._tv_pkgs["found"]]
+        self.assertEqual(ids, ["plex", "youtube"])
+
+    def test_the_volume_answer_is_what_the_tv_says_after(self):
+        self.assertEqual(agent.tv_vol_set(20), {"v": 20, "max": 100})
+        self.assertTrue(any("asked 20, now 20" in x for x in self.logs))
+
+    def test_a_volume_set_by_the_keys_is_logged_as_such(self):
+        self.st["takes"] = False; self.st["keys"] = True
+        self.assertEqual(agent.tv_vol_set(38)["v"], 38)
+        self.assertTrue(any("volume keys" in x for x in self.logs))
+
+    def test_a_volume_the_tv_refused_shows_what_it_still_is(self):
+        self.st["takes"] = False
+        self.assertEqual(agent.tv_vol_set(60)["v"], 35)
+        self.assertTrue(any("asked 60, now 35" in x for x in self.logs))
+
+    def test_no_answer_is_none(self):
+        agent.tv = lambda *a, t=40: ""
+        self.assertIsNone(agent.tv_vol_set(10))
