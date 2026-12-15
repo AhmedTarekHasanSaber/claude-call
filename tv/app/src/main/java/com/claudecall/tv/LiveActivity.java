@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.media.AudioManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -81,12 +82,16 @@ public class LiveActivity extends Activity {
                             Log.i(TAG, "picture " + name + (url.equals(hi) && !hi.equals(lo) ? " (full)" : ""));
                         }
                         break;
+                    case MediaPlayer.Event.Playing:
+                    case MediaPlayer.Event.ESAdded:   // the sound starts later than play(): its volume is set again then
+                        sound(); break;
                     case MediaPlayer.Event.EncounteredError: again("VLC error"); break;
                     case MediaPlayer.Event.EndReached: again("the stream ended"); break;
                 }
             });
             p.play();
-            p.setVolume(isLoud() ? 100 : 0);
+            p.setVolume(isLoud() ? 100 : 0);   // ignored by libVLC until its audio output exists: again below and on ESAdded
+            for (int k = 1; k <= 5; k++) h.postDelayed(LiveActivity.this::sound, 1500L * k);
             h.removeCallbacks(stuck); h.postDelayed(stuck, 12000);
         }
 
@@ -111,8 +116,21 @@ public class LiveActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        vlc = new LibVLC(this, new ArrayList<>(Arrays.asList("--rtsp-tcp", "--network-caching=" + CACHE_MS,
-                "--clock-jitter=0", "--clock-synchro=0", "--drop-late-frames", "--skip-frames", "--no-stats", "--no-sub-autodetect-file")));
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        List<String> base = Arrays.asList("--rtsp-tcp", "--network-caching=" + CACHE_MS,
+                "--clock-jitter=0", "--clock-synchro=0", "--drop-late-frames", "--skip-frames", "--no-stats", "--no-sub-autodetect-file");
+        // the cameras' microphones are quiet (he said Dec 15 «الصوت برضو واطي مع ال live… اسمع اللي حصل مش اشوف بس»):
+        // quiet sound is raised and levelled (compressor + makeup gain) and the whole of it louder; a libVLC without the
+        // compressor gets the plain gain
+        List<String> loud = new ArrayList<>(base);
+        loud.addAll(Arrays.asList("--gain=2.5", "--audio-filter=compressor", "--compressor-threshold=-30", "--compressor-ratio=6",
+                "--compressor-knee=6", "--compressor-attack=10", "--compressor-release=150", "--compressor-makeup-gain=18"));
+        try { vlc = new LibVLC(this, new ArrayList<>(loud)); }
+        catch (Throwable t) {
+            Log.w(TAG, "no compressor: " + t);
+            List<String> g = new ArrayList<>(base); g.add("--gain=4");
+            vlc = new LibVLC(this, new ArrayList<>(g));
+        }
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
@@ -259,7 +277,22 @@ public class LiveActivity extends Activity {
 
     void sound() { for (Tile t : tiles) if (t.p != null) t.p.setVolume(t.isLoud() ? 100 : 0); }
 
+    /** The remote's volume keys (he said Dec 15 «زرار الصوت فالبرنامج بتاع التلفزيون مش بيشتغل»): the TV's own
+     *  volume up / down / mute here, with its bar on the screen, whatever the cameras' players do. */
+    boolean volumeKey(int code) {
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (am == null) return false;
+        int dir = code == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE
+                : code == KeyEvent.KEYCODE_VOLUME_DOWN ? AudioManager.ADJUST_LOWER : AudioManager.ADJUST_TOGGLE_MUTE;
+        am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI);
+        Log.i(TAG, "volume key " + code + ": " + am.getStreamVolume(AudioManager.STREAM_MUSIC));
+        sound();
+        return true;
+    }
+
     @Override public boolean onKeyDown(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE
+                || code == KeyEvent.KEYCODE_MUTE) return volumeKey(code);
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
             int k = full >= 0 ? full : focused();
             if (k >= 0) { toggle(k); return true; }

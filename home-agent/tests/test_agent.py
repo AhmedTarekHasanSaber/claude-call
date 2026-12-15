@@ -59,6 +59,17 @@ class TvOnceAndBack(Base):
         finally: agent.clip_busy.release()
         self.assertEqual(agent.replay_q, []); self.assertEqual(agent.TVQ.pop("his"), "tv_off")
         self.assertEqual(agent.TV_ORIGIN, {})   # nothing put back over what he set
+    def test_back_to_the_live_view(self):
+        started, back = [], []
+        real_start, real_restore = agent.live_start, agent._tv_restore
+        agent.live_start = lambda *a: started.append(1); agent._tv_restore = lambda what: back.append(what)
+        try:
+            agent.TV_ORIGIN.update(was_on=False, by="clips", live=True, t=time.time())
+            agent._tv_back("1 face clip(s)"); time.sleep(0.2)
+            self.assertEqual((started, back), ([1], []))   # the live view was open: the cameras again, the «before» kept for it
+            self.assertFalse(agent.TV_ORIGIN.get("live")); self.assertIn("was_on", agent.TV_ORIGIN)
+            agent._tv_back("1 face clip(s)"); self.assertEqual(len(back), 1)   # no live view before: the TV as it was
+        finally: agent.live_start, agent._tv_restore = real_start, real_restore
     def test_a_restart_mid_round_goes_on(self):
         agent.TV_ORIGIN_FILE = os.path.join(self.d, "origin"); agent.replay_q[:] = []
         for n in ("b.mp4", "c.mp4"): open(os.path.join(self.d, n), "w").close()
@@ -486,7 +497,7 @@ class LiveOnClaudeTv(unittest.TestCase):
     def test_both_cameras_straight_then_back_off(self):
         self.st["pics"] = ["I/ClaudeTV( 99): picture Cam2", "I/ClaudeTV( 99): picture Cam3"]
         r = agent._live_app(self.urls, {"Cam2": "البوابة", "Cam3": "بره"})
-        self.assertIn("شغال", r); self.assertTrue(agent.live["app"]); self.assertEqual(self.st["vol"], "20")
+        self.assertIn("شغال", r); self.assertTrue(agent.live["app"]); self.assertEqual(self.st["vol"], agent.LIVE_VOL)
         sent = [a for a in self.cmds if a[0] == "live"][0][1]
         cams = json.loads(agent.base64.b64decode(sent))
         self.assertEqual([c["n"] for c in cams], ["Cam2", "Cam3"])

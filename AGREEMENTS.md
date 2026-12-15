@@ -14,6 +14,15 @@ Rules for whoever changes this project (a person or Claude):
    changed.
 
 ## Cameras and clips on the TV
+- **The live view open and an event comes: the event plays first, then the cameras live again** (he said Dec 15);
+  the «before» kept is the one from before the live view, for when he closes it (`TV_ORIGIN["live"]`, `_tv_back`).
+  Test `test_back_to_the_live_view`.
+- **He hears what happened, not only sees it** (Dec 15 «الصوت برضو واطي… اسمع اللي حصل مش اشوف بس»): the cameras'
+  sound is raised in every split screen and copy to -18 LUFS (`CAM_SOUND`, loudnorm; tried: -68 and -48 both came
+  out -17), the clips' TV volume is 18..32 around 25 for such a clip (`CLIP_REF_LUFS` -12), the live view at 26
+  (`LIVE_VOL`); Claude TV 4 raises and levels it (gain + compressor, plain gain if its libVLC has none), sets each
+  camera's volume again once its sound starts (libVLC ignores it before), and the remote's volume keys work in it
+  («زرار الصوت… مش بيشتغل»); the NAS's backup live view carries the cameras' own sound (it carried silence).
 - **An event goes on the TV once, right after it, then the TV is exactly as it was; the events he picks the same: the
   line plays, then the TV as before his first tap** (he said Dec 15 «صلح ال logic»). `_not_shown`: a later camera's
   clip of an event already shown (ends with it) is not shown again; a new event right after (goes on past it) is.

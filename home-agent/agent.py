@@ -963,8 +963,13 @@ clip_q, clip_lock = [], threading.Lock()   # face clips waiting for the TV (seve
 CLIP_VOL = "20"   # the TV volume for clips (he asked Dec 13: «لما تشغل كليبات ارفع صوت التلفزيون ل ٢٠»; was 10); a clip whose loudness is measured moves it a little
 # the clip's own loudness sets the TV volume: a quiet clip gets it louder, a loud one softer, so the camera's
 # sound is heard and never blasts (the owner: «قيس صوت الفيديوهات كام ديسيبل وعلى أساسها علّي أو وطّي»)
-CLIP_REF_LUFS = float(os.environ.get("FACE_CLIP_REF_LUFS", "-30"))   # a clip this loud plays at CLIP_VOL
-CLIP_VOL_MIN, CLIP_VOL_MAX = 16, 26   # around his 20
+CLIP_REF_LUFS = float(os.environ.get("FACE_CLIP_REF_LUFS", "-12"))   # a clip this loud plays at CLIP_VOL (one raised to -17 plays at ~25)
+CLIP_VOL_MIN, CLIP_VOL_MAX = 18, 32   # around his 20; a quiet old clip goes higher (Dec 15 «الصوت برضو واطي… اسمع اللي حصل مش اشوف بس»)
+# the cameras' microphones are quiet (Dec 15 the clips measured too quiet to read): their sound is raised in the clips
+# themselves to -18 LUFS (loudnorm: tried here, a camera at -68 and one at -48 both came out -17), the hum under 80 Hz
+# off; the live view can't look ahead, so there it is levelled as it comes (dynaudnorm, up to 40 dB)
+CAM_SOUND = "highpass=f=80,loudnorm=I=-18:TP=-2:LRA=11,aresample=44100"
+CAM_SOUND_LIVE = "highpass=f=80,dynaudnorm=f=200:g=11:m=100:p=0.9"
 
 def clip_loudness(fp):
     """Integrated loudness of the clip's sound in LUFS (dB), or None (no sound / ffmpeg failed)."""
@@ -1270,7 +1275,7 @@ def _h264(name, nice=False):
     # made like the camera's now
     r = subprocess.run((["nice", "-n", "15"] if nice else []) + ["ffmpeg", "-v", "error", "-y", "-i", os.path.join(CLIPS, name), "-c:v", "libx264", "-preset", "veryfast",
                         "-profile:v", "baseline", "-level", "3.1", "-bf", "0", "-g", "30", "-pix_fmt", "yuv420p",
-                        "-video_track_timescale", "90000", "-c:a", "aac", "-b:a", "96k", "-ar", "48000",
+                        "-video_track_timescale", "90000", "-af", CAM_SOUND + ",alimiter=limit=0.9", "-c:a", "aac", "-b:a", "96k", "-ar", "48000",
                         "-movflags", "+faststart", os.path.join(CLIPS, out)],
                        capture_output=True, text=True, timeout=300)
     if r.returncode == 0 and os.path.getsize(os.path.join(CLIPS, out)) > 10000: return out
@@ -1461,9 +1466,9 @@ def build_mosaic(group):
             if plan:   # its sound only while it is the one moving
                 on = "+".join(f"between(t,{a:.2f},{b:.2f})" for a, b in plan[i])
                 gate = f",volume='min(1,{on})':eval=frame"
-            aud.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}{gate}[a{i}]")
+            aud.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,{CAM_SOUND},adelay={ms}|{ms}{gate}[a{i}]")
         labels = "".join(x[x.rindex("["):] for x in aud)
-        fc = parts + aud + [f"{labels}amix=inputs={len(aud)}:duration=first:normalize=0[aout]"]
+        fc = parts + aud + [f"{labels}amix=inputs={len(aud)}:duration=first:normalize=0,alimiter=limit=0.9[aout]"]
         return subprocess.run(args + ["-filter_complex", ";".join(fc), "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "96k", "-c:v", "libx264", "-preset", "veryfast",
              "-crf", "28", "-profile:v", "baseline", "-level", "4.0", "-bf", "0", "-g", "30", "-video_track_timescale", "90000",
              "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(CLIPS, out)], capture_output=True, text=True, timeout=900)   # the TV didn't play ultrafast/64k mixes (2026-12-09); High-profile ones showed black (Dec 12): baseline like the cameras
@@ -2027,7 +2032,7 @@ def holistic_test():
 RTSP_FILE = "/data/cam_rtsp.json"   # {"Cam1": "rtsp://user:pass@ip:554/...", ...} (kept on the NAS only, written once by live_setup)
 LIVE_DONE = "/data/live_setup.done"
 LIVE_MAX = int(os.environ.get("LIVE_TV_MINUTES", "30")) * 60
-LIVE_VOL = "20"   # he asked Dec 13: the live view at 20 like the clips, his own volume back after
+LIVE_VOL = "26"   # he asked Dec 13: the live view at 20 like the clips, his own volume back after; Dec 15 «الصوت برضو واطي مع ال live»
 live = {"p": None, "t": 0, "app": 0}   # app: when Claude TV started showing the cameras (0 = not)
 TV_APP = "com.claudecall.tv"   # Claude TV (tv/ in the repo): every camera straight over RTSP in a grid, under a second behind
 TV_APK = "/data/claude-tv.apk"
@@ -2088,7 +2093,7 @@ def tv_origin_resume():
     if q:
         with clip_lock: replay_q.extend(n for n in q[1:] if n not in replay_q)
         clip_round(replay=q[0])
-    else: _tv_restore("clips cut off by a NAS restart")
+    else: _tv_back("clips cut off by a NAS restart")
 
 def _tv_take(why):
     """Notes how the TV is (once per chain) and pauses what plays. Returns (origin, first time)."""
@@ -2342,11 +2347,13 @@ def _live_start(on_tv):
         if r: return r
         cam_log("live view: the NAS's stream in VLC instead")
     errs = {}
+    voiced = set()   # cameras that send sound: heard in the backup view too (it carried only silence before Dec 15)
     def answers(n, u):
         for _ in range(2):   # a camera busy with another viewer can refuse once
             try:
                 r = subprocess.run(["ffprobe", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "8000000", "-show_entries",
                                     "stream=codec_type", "-of", "csv=p=0", u], capture_output=True, text=True, timeout=20)
+                if "audio" in r.stdout: voiced.add(n)
                 if r.stdout.strip(): return True
                 errs[n] = _mask(r.stderr.strip())[-160:] or "no streams"
             except Exception as e: errs[n] = _mask(str(e))[-160:]
@@ -2385,8 +2392,13 @@ def _live_start(on_tv):
     mono = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
     parts.append(f"[m]drawtext=fontfile={mono}:text='{chr(0xA0) * 2}LIVE  {clock}':{pos}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8,"
                  f"drawtext=fontfile={mono}:text='●{chr(0xA0) * 15}':{pos}:fontsize=30:fontcolor=0xE5322D:enable='lt(mod(t\\,1)\\,0.5)'[out]")
+    heard = [i for i, (name, _) in enumerate(cams) if name in voiced]
+    if heard:
+        for i in heard: parts.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,{CAM_SOUND_LIVE}[a{i}]")
+        parts.append("".join(f"[a{i}]" for i in heard) + f"amix=inputs={len(heard)}:normalize=0,alimiter=limit=0.9[aout]")
+    else: parts.append(f"[{n}:a]anull[aout]")
     args += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-filter_complex", ";".join(parts),
-             "-map", "[out]", "-map", f"{n}:a", "-c:a", "aac", "-b:a", "32k", "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+             "-map", "[out]", "-map", "[aout]", "-c:a", "aac", "-b:a", "64k", "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
              "-profile:v", "baseline", "-g", "30", "-pix_fmt", "yuv420p", "-t", str(LIVE_MAX), "-f", "hls", "-hls_time", "2", "-hls_list_size", "5",
              "-hls_flags", "delete_segments+omit_endlist", "-hls_segment_filename", os.path.join(CLIPS, "live-%05d.ts"), os.path.join(CLIPS, "live.m3u8")]
     live["p"] = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=open("/tmp/live.err", "w"), start_new_session=True); live["t"] = time.time()
@@ -2511,9 +2523,13 @@ def _clip_round(replay=None):
             first = clip_q[:MAX_TILES * 2]; clip_q.clear()
         first = _not_shown(first)
         if not first: return
-    if live["p"] or live.get("app"): live_stop("a camera clip came", restore=False)   # the clips take the TV over with the live view's «before»
+    was_live = bool(live["p"] or live.get("app"))
+    if was_live:   # the clips take the TV over with the live view's «before», however long the cameras showed
+        if TV_ORIGIN.get("by") == "live view": TV_ORIGIN["t"] = time.time()
+        live_stop("a camera clip came", restore=False)
     if not replay: plan = _plan(first)
     o, _first = _tv_take("clips")   # several picked clips back to back: the TV as it was before the first one
+    if was_live: TV_ORIGIN["live"] = True; _tvo_save()   # after the clips the cameras come back (he said Dec 15)
     was_on = tv("status").startswith("on")   # now (on from the previous one in a chain): no wake needed
     bpkg = o["before"].split("/")[0]
     if not was_on:
@@ -2579,7 +2595,16 @@ def _clip_round(replay=None):
         more = _not_shown(more)
         if more: plan = _plan(more)
     if replay_q: cam_log("TV stays as it is: more events he picked are waiting"); return   # the last one puts it back
-    _tv_restore(f"{shown} face clip(s)")
+    _tv_back(f"{shown} face clip(s)")
+
+def _tv_back(what):
+    """The end of the clips: the live view again if it was open when they came (he said Dec 15 «لو البث الحي مفتوح
+    و حصل event يبقي ال event يتعرض الاول و بعدين الشاشه ترجع تاني لل live»; its «before» stays for when he closes
+    it), else the TV as it was."""
+    if TV_ORIGIN.pop("live", None):
+        cam_log(f"after the {what}: back to the live view")
+        threading.Thread(target=live_start, daemon=True).start()
+    else: _tv_restore(what)
 
 AUTO_SHOWN = []   # (start, end, when) of the events that went on the TV by themselves, the last 30 minutes
 
