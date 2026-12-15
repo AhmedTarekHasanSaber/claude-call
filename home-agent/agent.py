@@ -4800,6 +4800,47 @@ def _set_topup(gb, base=None):
         q["topup"] = {"gb": float(gb), "base": round(base, 2), "cycle": _cycle()[0], "at": time.time()}
     _quota_save(q); return q
 
+def cam_audio_probe_once():
+    """Dec 15 he said the clips have almost no sound; the log said «no camera has a sound track». Once, read-only: where
+    the sound is lost: each camera address (RTSP_FILE), the camera's own recording, the memory's pieces, the relay's
+    feed.py. To /data/cam_audio_probe.txt and -diag (probe «cam-audio»)."""
+    import glob
+    mark = "/data/cam_audio_probe_1215"
+    if os.path.exists(mark): return
+    time.sleep(200)
+    out = []
+    def streams(src, rtsp=False):
+        a = ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,sample_rate,channels", "-of", "csv=p=0"]
+        if rtsp: a += ["-rtsp_transport", "tcp", "-timeout", "10000000", "-analyzeduration", "12000000", "-probesize", "8000000"]
+        try:
+            r = subprocess.run(a + [src], capture_output=True, text=True, timeout=60)
+            return (r.stdout.strip().replace("\n", " / ") or "-") + (" ERR " + r.stderr.strip()[-160:] if r.stderr.strip() else "")
+        except Exception as e: return f"fail {e}"
+    try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
+    except (OSError, ValueError): urls = {}
+    for cam, u in urls.items():
+        out.append(f"rtsp {cam} {re.sub(r'rtsp://[^@/]*@', 'rtsp://***@', u)}: {streams(u, True)}")
+        segs = _ring_segs(cam, raw=True)
+        if segs: out.append(f"memory {cam} {os.path.basename(segs[-2][1] if len(segs) > 1 else segs[-1][1])}: {streams(segs[-2][1] if len(segs) > 1 else segs[-1][1])}")
+    for f in sorted(glob.glob("/volume[12]/Surveillance*/**/*.mp4", recursive=True), key=lambda x: -os.path.getmtime(x))[:3]:
+        out.append(f"recording {f[-70:]}: {streams(f)}")
+    try: out.append("lag: " + open(RING_LAG_FILE).read()[:600])
+    except OSError: pass
+    for f in sorted(glob.glob(os.path.join(CLIPS, "face_*.mp4")), key=lambda x: -os.path.getmtime(x))[:2]:
+        out.append(f"clip {os.path.basename(f)}: {streams(f)}")
+    try:
+        r = subprocess.run(["ssh", "nas", "grep -n -i -E 'ffmpeg|-an|audio|map|acodec|c:a' /volume1/docker/cam-live/feed.py | head -30; "
+                            "grep -n -i -E 'audio|record' /volume1/docker/cam-live/*.yml 2>/dev/null | head"], capture_output=True, text=True, timeout=30)
+        out.append("feed.py:\n" + (r.stdout.strip() or r.stderr.strip())[-1500:])
+    except Exception as e: out.append(f"feed.py: {e}")
+    txt = "\n".join(out)
+    try: open("/data/cam_audio_probe.txt", "w").write(txt)
+    except OSError: pass
+    open(mark, "w").write(time.ctime())
+    for i in range(0, min(len(txt), 10000), 3400):
+        ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "cam-audio", "part": i // 3400, "out": txt[i:i + 3400]})
+        time.sleep(3)
+
 def unames_probe_once():
     """Dec 15 he said the usage names are unclear («Cloudflare (مواقع كتير)», «Microsoft (حاجات تانية)», «Netutils (مش
     واضح)», the NAS with none). Once, read-only: which devices ask DNS somewhere other than the router (then dnsmasq never
@@ -6488,6 +6529,7 @@ if __name__ == "__main__":
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
+    threading.Thread(target=cam_audio_probe_once, daemon=True).start()   # Dec 15: the clips have no sound
     threading.Thread(target=lines_seed_once, daemon=True).start()   # Dec 13: 140 finished, 225 has 14.81 GB
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
