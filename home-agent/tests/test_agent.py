@@ -1,6 +1,6 @@
 """Offline checks of the NAS agent's logic (no router, no ntfy): python3.11 -m unittest discover home-agent/tests
 Each test points the agent's data files at a temp folder and stubs the outside world."""
-import json, os, re, shutil, subprocess, sys, tempfile, time, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
@@ -461,6 +461,45 @@ class TvBackAsItWas(unittest.TestCase):
         agent._tv_restore("live view")
         self.assertTrue(self.st["on"]); self.assertEqual(self.st["vol"], "9")
         self.assertEqual((self.st["focus"], self.st["playing"]), ("com.netflix/.Player", "com.netflix"))
+
+    def _play(self, last):
+        # a clip of 9 s: VLC plays it, then goes back by itself
+        d = tempfile.mkdtemp(); real = (agent.CLIPS, agent._probe, agent.clip_volume, agent._tv_luma, agent._clip_luma, agent.lan_ip, agent._tv_player)
+        agent.CLIPS = d; open(os.path.join(d, "c.mp4"), "wb").write(b"x")
+        agent._probe = lambda fp: {"duration": "9"}; agent.clip_volume = lambda fp: (23, -20.0)
+        agent._tv_luma = agent._clip_luma = lambda *a: 100; agent.lan_ip = lambda ip: "10.0.0.5"; agent._tv_player = lambda: "org.videolan.vlc"
+        tvip = "/data/tv_ip"; made = not os.path.exists(tvip)
+        try:
+            if made: os.makedirs("/data", exist_ok=True); open(tvip, "w").write("10.0.0.9")
+        except OSError: self.skipTest("no /data here")
+        ticks = {"n": 0}; real_t = agent.time.time; t0 = real_t()
+        agent.time.time = lambda: t0 + 3 * ticks["n"]
+        def sleep(s): ticks["n"] += 1; (self.st.update(playing="org.videolan.vlc") if ticks["n"] < 5 else self.st.update(focus="com.launcher/.Home", playing=""))
+        agent.time.sleep = sleep
+        try:
+            agent._tv_take("clips"); agent._play_one("c.mp4", "", last=lambda: last)
+            for t in threading.enumerate():
+                if t is not threading.current_thread() and t.daemon and t.name.startswith("Thread"): t.join(2)
+        finally:
+            agent.time.time = real_t
+            agent.CLIPS, agent._probe, agent.clip_volume, agent._tv_luma, agent._clip_luma, agent.lan_ip, agent._tv_player = real
+            if made: os.remove(tvip)
+
+    def test_the_volume_is_set_after_the_picture(self):
+        # Dec 15 «ظبط الصوت بعد ماتعرض الفيديو لان تظبيط الصوت قبلها بياخر العرض عالشاشه»
+        self.st.update(on=True, vol="9"); self._play(last=False)
+        sets = [i for i, c in enumerate(self.cmds) if c.startswith("vol ")]
+        self.assertTrue(sets, self.cmds)
+        self.assertLess(self.cmds.index("clipwith org.videolan.vlc http://10.0.0.5:8973/c.mp4".replace("8973", str(agent.FACE_PORT))), sets[0])
+        self.assertEqual(self.st["vol"], "23")
+
+    def test_his_volume_comes_back_in_the_last_clips_last_seconds(self):
+        # Dec 15 «فاخر ثواني قبل ماترجع للتلفزيون تظبط الصوت بحيث لما التلفزيون يرجع للعرض يبقي الصوت اتظبط خلاص»
+        self.st.update(on=True, vol="9"); self._play(last=True)
+        self.assertEqual(self.st["vol"], "9"); self.assertEqual(agent.TV_ORIGIN.get("vol_back"), "9")
+        n = len([c for c in self.cmds if c == "vol 9"])
+        agent._tv_restore("clips")
+        self.assertEqual(len([c for c in self.cmds if c == "vol 9"]), n)   # not set again on the way back
 
     def test_a_chain_keeps_the_first_before(self):
         self.show("clips")            # TV was off; the first picked clip woke it

@@ -1047,20 +1047,38 @@ def _clip_luma(fp, at=5):
         return float(m[-1]) if m else None
     except (OSError, subprocess.SubprocessError, ValueError): return None
 
-def _play_one(name, bpkg, wait=12):
+def _vol_after(v_fn, log=None):
+    """The TV's volume set in the background, once the picture is on its way (he said Dec 15: setting it first held the
+    picture back; with the remote's keys a set takes seconds). v_fn() gives the level (it may measure the clip first)."""
+    def go():
+        try:
+            v = v_fn()
+            if v in (None, ""): return
+            with _tv_vol_lock: tv("vol", str(v))
+            if log: cam_log(log(v))
+        except Exception as e: diag(f"volume after the picture: {e}")
+    t = threading.Thread(target=go, daemon=True); t.start(); return t
+
+def _play_one(name, bpkg, wait=12, last=lambda: False):
     """Play one clip in VLC and wait for it to end. False = someone took the TV meanwhile.
     Sets last_play: whether the TV really played it (something in VLC's media session), and if not, why."""
     other = lambda p: p and p != bpkg and "launcher" not in p.lower()
     last_play.update(name=name, played=False, why="", skipped=False, black=False)
     tv_ip = open("/data/tv_ip").read().strip()
-    v, lufs = clip_volume(os.path.join(CLIPS, name))
-    tv("vol", str(v)); cam_log(f"clip sound {round(lufs, 1)} LUFS -> TV volume {v}" if lufs is not None else f"clip sound: {_loud_why[0]} -> TV volume {v} (his 20)")
     url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/{name}"; pk = _tv_player()
     same = pk == bpkg   # Dec 14 08:06 a film was playing in VLC: the clip in VLC was never seen «coming up» (same app)
     if same:
         alt = _tv_next_player(pk)
         if alt: cam_log(f"{pk} holds what he was watching: the clip plays in {alt}"); pk, same = alt, False
     tv("clipwith", pk, url); cam_log(f"face clip on TV: {name} ({pk})")
+    # the clip's volume from its own loudness, set while the player comes up (not before: it held the picture back)
+    lv = {}
+    def _lv():
+        _tv_vol0()   # his volume noted first (a TV we woke says it only once on)
+        lv["v"], lv["lufs"] = clip_volume(os.path.join(CLIPS, name)); return lv["v"]
+    _vol_after(_lv, lambda v: f"clip sound {round(lv['lufs'], 1)} LUFS -> TV volume {v}" if lv.get("lufs") is not None else f"clip sound: {_loud_why[0]} -> TV volume {v} (his 20)")
+    TV_ORIGIN.pop("vol_back", None)
+    dur = float(_probe(os.path.join(CLIPS, name)).get("duration") or 0)
     def up():
         for _ in range(wait):   # the player comes up (a TV just woken takes longer)
             time.sleep(1)
@@ -1072,9 +1090,13 @@ def _play_one(name, bpkg, wait=12):
         return ""
     player = up()
     if not player: last_play["why"] = "no player came up"; cam_log("face clip: no player came up"); return True
-    quiet, looked, swapped = 0, False, False
+    quiet, looked, swapped, t_up = 0, False, False, time.time()
     for i in range(60):   # up to ~3 minutes
         time.sleep(3)
+        # the last clip: his volume goes back in its last seconds, so the TV comes back already right (he said Dec 15)
+        if dur and time.time() - t_up >= dur - 6 and TV_ORIGIN.get("vol0") and not TV_ORIGIN.get("vol_back") and last():
+            TV_ORIGIN["vol_back"] = TV_ORIGIN["vol0"]
+            _vol_after(lambda: TV_ORIGIN.get("vol_back"), lambda v: f"clips: his volume {v} back in the last seconds")
         now = tv("focus").split("/")[0]
         if now != player:
             if not last_play["played"]: last_play["why"] = f"the player closed after {3 * (i + 1)} s without playing"
@@ -2328,7 +2350,7 @@ def _tv_restore(what):
     """The TV back as it was: his volume, then off if it was off, else what was open (and playing) again."""
     o = dict(TV_ORIGIN); _tvo_drop()
     if not o: return
-    if o.get("vol0"): tv("vol", o["vol0"])
+    if o.get("vol0") and o.get("vol_back") != o["vol0"]: tv("vol", o["vol0"])   # (already back from the last clip's end)
     bpkg = o["before"].split("/")[0]
     now = tv("focus").split("/")[0]
     if o["was_on"] and now and now != bpkg and "launcher" not in now.lower() and not now.startswith("org.videolan"):
@@ -2456,7 +2478,6 @@ def _live_app(urls, labels):
         r = tv("on", t=100)
         if "TV is on" not in r: return "التلفزيون مش بيفتح"
         tv("key", "KEYCODE_WAKEUP"); time.sleep(4)
-    _tv_vol0(); tv("vol", LIVE_VOL)
     up, out = "", ""
     for k in range(2):   # it must really be in front: else once more from scratch
         if k: tv("close", TV_APP); time.sleep(2)
@@ -2467,6 +2488,7 @@ def _live_app(urls, labels):
         if up.startswith(TV_APP): break
     else:
         cam_log(f"live view: Claude TV didn't come up ({_mask(up[:60] or out[-80:])})"); return None
+    _vol_after(lambda: (_tv_vol0(), LIVE_VOL)[1])   # his volume noted, then the live one: after the picture (he said Dec 15)
     seen, why, t0 = set(), "", time.time()
     while time.time() - t0 < 25 and len(seen) < len(cams):   # a picture from each camera (or at least one) in 25 s
         time.sleep(3); seen, why = _tv_app_seen()
@@ -2643,7 +2665,6 @@ def _live_start(on_tv):
         r = tv("on", t=100)
         if "TV is on" not in r: live_stop("TV won't come on"); cam_log("live view: TV won't come on: " + r[-100:]); return "التلفزيون مش بيفتح"
         tv("key", "KEYCODE_WAKEUP"); time.sleep(8)   # like the clips: the first open right after a wake didn't come up
-    _tv_vol0(); tv("vol", LIVE_VOL)
     tv_ip = open("/data/tv_ip").read().strip()
     url = f"http://{lan_ip(tv_ip)}:{FACE_PORT}/live.m3u8"
     up = ""
@@ -2657,6 +2678,7 @@ def _live_start(on_tv):
         cam_log(f"live view: no player came up ({up[:60] or out[-80:]})" + (", trying again" if not k else ""))
     else:
         live_stop("no player"); return _live_fail("التلفزيون مافتحش البث", f"`tv clip` قال: {out[-150:]}؛ اللي قدام على التلفزيون: {up[:80]}.")
+    _vol_after(lambda: (_tv_vol0(), LIVE_VOL)[1])   # after the picture (he said Dec 15)
     cam_log(f"live view on TV: {', '.join(c[0] for c in cams)} ({up[:40]})")
     problem_ok("live-tv")
     threading.Thread(target=_live_watch, args=(live["p"],), daemon=True).start()
@@ -2854,14 +2876,16 @@ def _clip_round(replay=None):
         # Dec 12: the first clips right after a wake were black on the TV (8:26 and 5:34, the sound came) while the
         # later ones showed: the screen needs its time before a player starts, so it waits and wakes the screen too
         tv("key", "KEYCODE_WAKEUP"); time.sleep(max(0, 12 - (time.time() - woke.get("t", time.time()))))
-    _tv_vol0()   # each clip sets the volume from its own loudness (_play_one, around 20); his volume back after
+    # each clip notes his volume and sets its own from its loudness, after its picture (_play_one); his volume back at the end
     shown, stop = 0, False
     while plan and not stop:
         for names, count in plan:
             for idx, one in enumerate(names):
                 if replay and TVQ.get("skip") == replay: break
                 if TVQ.get("his"): return   # he set the TV himself (`clips_his_tv`): nothing more, nothing put back
-                ok = _play_one(one, bpkg, wait=25 if (not was_on and not shown and not idx) else 12)
+                is_last = lambda idx=idx, names=names: (idx == len(names) - 1 and (names, count) == plan[-1] and not clip_q and not replay_q
+                                                        and not (replay and TVQ.get("skip") == replay))
+                ok = _play_one(one, bpkg, wait=25 if (not was_on and not shown and not idx) else 12, last=is_last)
                 if TVQ.get("his"): return
                 if last_play.get("skipped"): break
                 if ok and not last_play["played"] and last_play["why"] == "no player came up":   # the file is fine, the TV was slow: same clip once more

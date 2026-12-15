@@ -361,6 +361,16 @@ Rules for whoever changes this project (a person or Claude):
   it is on time and has the sound, and the recording has no sound. Otherwise the recording comes first. Test:
   `test_memory_first_when_the_cameras_feed_straight`.
 
+- Dec 15 the volume comes after the picture. He said «ظبط الصوت بعد ماتعرض الفيديو لان تظبيط الصوت قبلها بياخر العرض»
+  and «فاخر ثواني قبل ماترجع للتلفزيون تظبط الصوت». Each clip's player is opened first. `_vol_after` then notes his
+  volume, measures the clip's loudness and sets it in the background; the live view does the same once Claude TV / VLC
+  is in front. In the last clip of a round, his volume goes back 6 s before its end (`TV_ORIGIN["vol_back"]`), and
+  `_tv_restore` doesn't set it again. Tests: `test_the_volume_is_set_after_the_picture` and
+  `test_his_volume_comes_back_in_the_last_clips_last_seconds`.
+- He said the live view's sound is very good and follows the camera on screen. The clips had no sound because they
+  came from the recording; from this version they come from memory with the sound (see above). That is still to be
+  checked on the first real event.
+
 ## The TV's menu (he said Dec 15)
 - «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`
   presses the remote's volume keys for the difference, a few first, so a TV that ignores them isn't flooded.
