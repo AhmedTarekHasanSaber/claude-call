@@ -1126,3 +1126,20 @@ class CameraCodeOnlyInside(Base):
             agent.devices({"id": "c3", "command": json.dumps({"op": "cam_code", "cam": "Cam2", "code": "a b;rm"}), "_lan": True})
             self.assertIn("error", self.pub[-1][1])
         finally: agent.CAM_CODES, agent.DIRECT_DONE, agent.cam_log, agent.devices_state = real
+
+    def test_code_from_his_connector(self):
+        # Dec 15 he sent the codes to Claude in the chat: they go to the NAS through his own connector (HTTPS), never ntfy
+        import mcp_server
+        real = (agent.CAM_CODES, agent.DIRECT_DONE, agent.cam_log, mcp_server.HOOKS.get("house")); logs = []
+        agent.CAM_CODES, agent.DIRECT_DONE, agent.cam_log = os.path.join(self.d, "codes2.json"), os.path.join(self.d, "direct2.done"), logs.append
+        mcp_server.HOOKS["house"] = agent.house_mcp
+        try:
+            open(agent.DIRECT_DONE, "w").write("x")
+            r = mcp_server.house({"action": "state", "mac": "cam_code:E12345678:ABCDEF"})   # the older tool list: any action
+            self.assertIn("saved", json.dumps(r)); self.assertEqual(json.load(open(agent.CAM_CODES)), {"E12345678": "ABCDEF"})
+            self.assertIn("saved", json.dumps(mcp_server.house({"action": "cam_code", "mac": "Cam3:QWERTY"})))
+            self.assertFalse(os.path.exists(agent.DIRECT_DONE))
+            self.assertNotIn("ABCDEF", json.dumps(r) + json.dumps(logs) + json.dumps(self.pub) + json.dumps(self.diag))
+            self.assertIn("bad", json.dumps(mcp_server.house({"action": "cam_code", "mac": "x:1"})))
+        finally:
+            agent.CAM_CODES, agent.DIRECT_DONE, agent.cam_log = real[:3]; mcp_server.HOOKS["house"] = real[3]

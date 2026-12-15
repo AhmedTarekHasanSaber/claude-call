@@ -19,7 +19,9 @@
       stopRinging: () => {}, sendAnswer: (...a) => console.log("answer", a), endCall: () => { location.hash = "home"; },
       startScreen: () => { const f = () => window.onNative && window.onNative("screen", "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP"); f(); window.__scrH = setInterval(f, 1000); },
       stopScreen: () => clearInterval(window.__scrH),
-      vibrate: () => {}, setSpeaker: () => {}, boostVolume: () => {}, speak: (t) => setTimeout(() => window.onNative("tts-done", "ok"), 1500),
+      // like the phone: its vibrate takes one positive number of ms and throws on anything else (Dec 15: an array
+      // here broke every «unselect» on the real phone while the tests passed)
+      vibrate: (ms) => { if (typeof ms !== "number" || !(ms > 0)) throw new Error("vibrate(ms): the phone takes one positive number"); }, setSpeaker: () => {}, boostVolume: () => {}, speak: (t) => setTimeout(() => window.onNative("tts-done", "ok"), 1500),
       stopSpeaking: () => {}, listen: () => {}, stopListening: () => {},
       getCallers: () => localStorage.getItem("mockCallers") || JSON.stringify({
         "claude:tarekdesk": { name: "Claude Code · tarekdesk", app: "claude", last: Date.now() - 3600e3, count: 4 },
@@ -28,7 +30,10 @@
       getRules: () => localStorage.getItem("mockRules") || "{}", setRules: (j) => localStorage.setItem("mockRules", j)
     };
   })();
-  const native = window.Native ? new Proxy({}, { get: (_, k) => (...a) => window.Native[k](...a) }) : N;
+  // a buzz never breaks what the tap does: whatever it is given, the phone gets one positive number, and its error is dropped
+  const native = window.Native ? new Proxy({}, { get: (_, k) => (...a) => {
+    if (k === "vibrate") { try { return window.Native.vibrate(Math.max(1, Math.round(+(Array.isArray(a[0]) ? a[0][0] : a[0]) || 10))); } catch (e) { return; } }
+    return window.Native[k](...a); } }) : N;
 
   let config = { models: ["gemini-2.5-flash-native-audio-preview-12-2025"], voice: "Puck", ringSeconds: 45, maxCallSeconds: 240 };
   // The app is «فريدة», his personal assistant (he said Dec 13): a female voice is فريدة, a male one فريد, in the
@@ -1990,12 +1995,14 @@
         // a tap on a picked one takes it back (he asked Dec 13: every tap = select / unselect), a long press too (Dec 12):
         // waiting = out of the line, on the TV now = it stops and the next one plays
         const unpick = (b, name) => {
-          native.vibrate([20, 40, 20]); delete asked[name]; dropped[name] = Date.now();
+          // Dec 15: `native.vibrate([20, 40, 20])` stood here first: the phone's vibrate takes one number, an array made
+          // it throw, and the take-back stopped before doing anything (no «clip_skip» ever reached the NAS)
+          native.vibrate(40); delete asked[name]; dropped[name] = Date.now();
           const q = d.tvq || (d.tvq = {});
           if (q.queue) q.queue = q.queue.filter((x) => x !== name);
           b.classList.add("skipping"); render();
           nasDevices({ op: "act", what: "clip_skip", name }).then((r) => toast(r.result || "✓"))
-            .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)).finally(() => { if (m.isConnected) render(); watch(); });
+            .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)).finally(() => { if (m.isConnected) Sheets.later(render); watch(); });
         };
         let held = false;
         m.querySelectorAll("[data-clip]").forEach((b) => {
@@ -2017,7 +2024,7 @@
           // a second event while one plays waits its turn on the NAS and plays after it
           nasDevices({ op: "act", what: "clip_tv", name }).then((r) => { toast(r.result || "✓"); })
             .catch((e) => { delete asked[name]; toast("مقدرتش أوصل للـ NAS: " + e.message); })
-            .finally(() => { if (m.isConnected) render(); watch(); });
+            .finally(() => { if (m.isConnected) Sheets.later(render); watch(); });
         });
       };
       render();
@@ -2736,7 +2743,7 @@
       m.querySelector("#bkbg").onclick = m.querySelector("#bkx").onclick = () => { clearInterval(tick); m.remove(); };
       m.querySelectorAll("[data-lk]").forEach((btn) => btn.onclick = () => {
         const it = list.find((x) => x.id === btn.dataset.lk); if (!it || it.state === "doing" || it.state === "undoing") return;
-        const open = it.state === "off" || it.state === "failed"; native.vibrate(open ? [10, 40, 18] : 18);
+        const open = it.state === "off" || it.state === "failed"; native.vibrate(open ? 30 : 18);
         btn.classList.toggle("open", !open); btn.classList.add("busy");   // the shackle moves at once, the router follows
         const st = btn.closest(".row").querySelector(".lkst"); if (st) st.textContent = open ? "بيتقفل…" : "بيتفتح…";
         const cmd = open ? { op: "act", what: "block", mac: it.mac === "all" ? "" : it.mac, name: it.where, label: it.label, scope: it.mac === "all" ? "all" : "device" }

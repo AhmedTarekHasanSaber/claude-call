@@ -156,6 +156,9 @@ Rules for whoever changes this project (a person or Claude):
   (password box, never kept on the phone): `camCode` sends it signed only over the home Wi-Fi / Tailscale
   (`/cc/in/cmd`, the NAS marks those `_lan`; by ntfy it is refused), the NAS keeps it in `/data/cam_codes.json`
   (0600, never logged), the state's `code` says it is there, and a new code runs `direct_relay_setup` again.
+  Dec 15 he sent the two codes to Claude in the chat instead: the connector's `house` action `cam_code`
+  (`mac` = «name or serial:code», HTTPS over the Tailscale funnel to the NAS, never ntfy, never logged) saves them; the
+  job tries each code on each camera. Never write a code in a file, a commit or a reply.
   Tests `CameraCodeOnlyInside`, `camcode_ui.js`. (Earlier entry, kept for the history:)
 - Recording on motion only (he agreed Dec 13, «ايوه غيّره لعند الحركة وخلّي الكليب ياخد من الذاكرة»: the HDDs ticked all day
   from the all-day recording on `/volume2/Surveillance`): `motion_setup` (once, `/data/rec_motion.done`, only while the
@@ -266,6 +269,15 @@ Rules for whoever changes this project (a person or Claude):
   keeps its longest clip and cuts its recording for all its clips' time. Test: `OneTilePerCamera`.
 - **«الكليبات»: a tap picks, a tap on a picked one takes it back** («كل كليك select & unselect», Dec 13): waiting = out
   of the line, playing = it stops (act `clip_skip`); a long press does the same. Test: `clips_ui.js`.
+  **The real cause, found Dec 15 evening** («كلمتك كذا مره عالموضوع ده»): the take-back began with
+  `native.vibrate([20, 40, 20])`; the phone's `vibrate(int)` gets 0 from an array and throws, so the tap did nothing and
+  no `clip_skip` ever reached the NAS (its log of 17:59: four picks, no take-back). The tests passed: they clicked
+  with `element.click()` and their fake vibrate took anything. Now `vibrate(40)`; the app's bridge gives the phone one
+  positive number whatever it is handed and drops its error; the tests' fake vibrate throws like the phone; redraws after
+  an answer wait for the finger. `clips_taps_ui.js` does his words with real finger taps: 1, 2, 3; a tap on 2 = out, 3
+  becomes 2; a tap on the one playing = it stops and the next plays. Never pass the bridge a type it doesn't take.
+  The same mistake sat in «الحاجات الممنوعة»: closing an open lock again buzzed with an array and did nothing on the
+  phone; fixed with it (the strict fake vibrate found it in `blocks_ui.js`).
   Dec 15 «لسه مش بعرف اعمل unselect… الرقم يختفي»: a quick take-back reached the NAS before the pick was in line, and the
   number stayed till the NAS answered. Now the NAS remembers a take-back of a clip not in line yet (`TVQ["cancel"]`, 60 s)
   and drops that pick (logged «took it back before it started: not played»), and the app hides the number at once

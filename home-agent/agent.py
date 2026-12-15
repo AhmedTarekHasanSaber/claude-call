@@ -1545,6 +1545,7 @@ def direct_relay_setup():
         f"اقرا {CAM_NOTES} و/volume1/docker/cam-live كله. المطلوب: rtsp://127.0.0.1:8554/cam2 و/cam3 ياخدوا من الكاميرا نفسها على "
         "الشبكة على طول (rtsp over tcp، الصورة والصوت)، وfeed.py يفضل احتياطي باسم تاني (cam2rec / cam3rec) مش ممسوح. "
         f"كود التحقق بتاع كل كاميرا (EZVIZ: اسم المستخدم admin والباسورد هو الكود) صاحب البيت كتبه في {CAM_CODES} لو موجود؛ "
+        "المفاتيح في الملف ممكن تبقى اسم الكاميرا (Cam2) أو رقمها المسلسل، وممكن الكود يكون متسجل تحت الكاميرا الغلط: جرّب كل كود على كل كاميرا لحد ما واحد يشتغل. "
         "عنوان كل كاميرا على الشبكة من إعدادات Surveillance Center أو cameras.json، والكود لو مش في الملف ده دوّر عليه على الـ NAS. "
         "قواعد صارمة: الباسوردات وأكواد التحقق متتكتبش أبدا في أي مخرج أو لوج أو ملف ملاحظات أو git، بس في إعدادات cam-live على الـ NAS. "
         "ماتغيرش إعدادات Surveillance Center ولا التسجيل (All-day على Volume 1 يفضل زي ما هو). ماتلمسش كاميرا hasky ولا القناة ولا الراوتر. "
@@ -5774,7 +5775,7 @@ def devices_state():
     except (OSError, ValueError): cams = []
     def cam(cm):
         n = cm.get("name") or cm.get("ip"); st = cam_state.get(n)
-        return {"name": n, "label": cm.get("label") or "", "off": bool(cm.get("off")), "ok": None if not st else bool(st[0] and st[1] is not False), "net": None if not st else st[0], "code": n in _cam_codes()}
+        return {"name": n, "label": cm.get("label") or "", "off": bool(cm.get("off")), "ok": None if not st else bool(st[0] and st[1] is not False), "net": None if not st else st[0], "code": n in _cam_codes() or len(_cam_codes()) >= len(cams) > 0}
     return {
         "speaker": c.get("speaker") is not False,
         "cats": [[k, label] for k, label, _, _ in TAG_CATS] + [["other", "حاجات تانية"]],
@@ -6119,6 +6120,11 @@ def house_mcp(action, mac="", minutes=0):
     if action == "net": return json.dumps(_net_view(), ensure_ascii=False)[:8000]
     if action == "line": return json.dumps(_netq_info(), ensure_ascii=False)[:4000]
     if action == "events": return json.dumps(_house_events(2), ensure_ascii=False)[:8000]
+    if action == "cam_code":   # a camera's code, from the owner through his own connector (HTTPS to the NAS, never ntfy)
+        n, _, code = str(mac).partition(":")
+        if not re.fullmatch(r"[A-Za-z0-9]{3,12}", n) or not re.fullmatch(r"[A-Za-z0-9]{4,32}", code): return "bad camera name or code"
+        _cam_code_save(n, code)
+        return f"saved for {n}; the direct relay will be tried again within minutes. Saved for: {', '.join(sorted(_cam_codes()))}"
     if action in ("pause", "resume"):
         nm = next((x["name"] or x["host"] for x in _net_view() if x["mac"] == mac.lower()), "") or mac
         return pause_device(mac, int(minutes or 0), nm) if action == "pause" else resume_device(mac, nm)

@@ -44,9 +44,9 @@ TOOLS = [
                     "live_tv = the cameras live on the TV for 45 s (Claude TV, else VLC), then the TV back as it was, with what showed; "
                     "disk = who reads / writes the NAS's disks, measured for 30 s (read-only); "
                     "usage = internet use per device (today / yesterday / month from the 15th, by plain names, the month's plan); "
-                    "net = devices on the home network now; line = the internet line's cuts and ping; events = the house logbook (2 days); calls = the last 6 calls' logs (audio, timeline, issues); brain = TarekAIBrain on the NAS vs the Dynabook (files, units, processes; read-only); swap = turn off the swap on the small system NVMe now (he asked; zram stays); whasync = how its job is set (read-only); "
+                    "net = devices on the home network now; line = the internet line's cuts and ping; events = the house logbook (2 days); calls = the last 6 calls' logs (audio, timeline, issues); brain = TarekAIBrain on the NAS vs the Dynabook (files, units, processes; read-only); swap = turn off the swap on the small system NVMe now (he asked; zram stays); whasync = how its job is set (read-only); cam_code = save a camera's verification code the owner gave, on the NAS only (mac = «<camera name or serial>:<code>»), for the direct camera relay; "
                     "pause = cut a device's internet (mac, minutes; 0 = until resumed); resume = give it back (mac).",
-     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "live_tv", "disk", "usage", "net", "line", "events", "calls", "brain", "swap", "tailscale", "whasync", "pause", "resume"]},
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "live_tv", "disk", "usage", "net", "line", "events", "calls", "brain", "swap", "tailscale", "whasync", "pause", "resume", "cam_code"]},
                                                       "mac": {"type": "string", "description": "pause / resume: the device's MAC (from net or usage)"},
                                                       "minutes": {"type": "number", "description": "pause: how long; 0 = until resumed"}},
                      "required": ["action"]}},
@@ -104,6 +104,9 @@ def house(args):
     f = HOOKS.get("house")
     if not f: return _text("not ready", True)
     a = str(args.get("action") or "log")
+    # cam_code: «<camera name or serial>:<code>» in `mac` (also under any action, for a client holding the older tool list)
+    if a == "cam_code" or str(args.get("mac") or "").startswith("cam_code:"):
+        return _text(f("cam_code", str(args.get("mac") or "").replace("cam_code:", "", 1)))
     if a in ("pause", "resume"): return _text(f(a, str(args.get("mac") or ""), args.get("minutes") or 0))
     return _text(f(a))
 
