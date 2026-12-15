@@ -517,7 +517,7 @@ class LiveOnClaudeTv(unittest.TestCase):
         cams = json.loads(agent.base64.b64decode(sent))
         self.assertEqual([c["n"] for c in cams], ["Cam2", "Cam3"])
         self.assertEqual(cams[0]["hi"], "rtsp://admin:x@cam2:554/h264/ch1/main/av_stream")   # alone = the better stream
-        self.assertEqual([c["lag"] for c in cams], [agent.RING_LAG.get("Cam2", 0), agent.RING_LAG.get("Cam3", 0)])   # the TV clock = the cameras' time
+        self.assertEqual([c["lag"] for c in cams], [37.0, 27.8])   # the TV clock = the cameras' time (their delay + the TV's own)
         self.assertFalse(any("rtsp://admin" in l for l in self.logs))   # passwords never in the log
         agent.live_stop("the owner")
         self.assertIn(("close", agent.TV_APP), self.cmds)

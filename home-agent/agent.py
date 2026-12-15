@@ -1724,7 +1724,7 @@ def ring_lag_loop():
                 seen[cam], last[cam] = started, time.time()
                 if lag is None or not -5 <= lag <= 150:
                     why = f"couldn't measure how far {cam} runs behind ({lag}): {LAG_WHY.get(cam, '')}"
-                    cam_log("camera memory: " + why); diag("camera memory lag: " + why); last[cam] -= 2.5 * 3600; continue
+                    cam_log("camera memory: " + why); diag("camera memory lag: " + why); last[cam] -= 3 * 3600 - 600; continue   # again in 10 min
                 h = (hist.get(cam, []) + [lag])[-3:]; hist[cam] = h
                 new = sorted(h)[len(h) // 2] if max(h) - min(h) < 6 else lag
                 old = RING_LAG.get(cam); RING_LAG[cam] = new if new >= 1 else 0
@@ -2415,6 +2415,8 @@ def _tv_url(u, lan):
 def _hi(u):   # alone on the screen = the camera's better stream (EZVIZ: …/ch1/main/… next to …/ch1/sub/…)
     return u.replace("/ch1/sub/", "/ch1/main/") if "/ch1/sub/" in u else u
 
+LIVE_TV_EXTRA = 1.8   # the TV shows a frame this long after the memory got it (Dec 15: 37 s on the TV vs 35.2 measured, 28 vs 26.0)
+
 def _live_app(urls, labels):
     """He asked Dec 13 «اشوف البث حي علي التلفزيون من الكاميرات باقل letency و فشاشات مقسومه … لو الموضوع مستدعي تبني
     apk عالتلفزيون اعمل كده»: Claude TV opens every camera itself (RTSP, no ffmpeg, no HLS) in a grid. None = it didn't
@@ -2426,7 +2428,7 @@ def _live_app(urls, labels):
     try: pick = [(n, _tv_url(u, lan)) for n, u in pick]
     except OSError as e: cam_log(f"live view: couldn't pass the cameras' relay to the TV: {e}"); return None
     # lag: how far the relay runs behind what the camera films, so Claude TV's clock shows the cameras' time (Dec 15)
-    cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0), 1)} for n, u in pick]
+    cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1)} for n, u in pick]
     b64 = base64.b64encode(json.dumps(cams, ensure_ascii=False).encode()).decode()
     _tv_take("live view")
     if not tv("status").startswith("on"):
@@ -4937,6 +4939,56 @@ def cam_audio_probe_once():
         ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "cam-audio", "part": i // 3400, "out": txt[i:i + 3400]})
         time.sleep(3)
 
+def lag_probe_once():
+    """Dec 15 «ال timer اللي تحت مش synced مع الكاميرات»: the clock needs the cameras' delay, and its measurement fails
+    at night. Once, read-only: how the relay feeds (feed.py), how the range script cuts, and what the printed time
+    looks like in the memory's picture (how bright the band is). To -diag (probe «lag»)."""
+    mark = "/data/lag_probe_1215"
+    if os.path.exists(mark): return
+    time.sleep(240)
+    mask = lambda t: re.sub(r"\b\d{1,3}(\.\d{1,3}){3}\b", "<ip>", re.sub(r"://[^@/\s]*@", "://***@", re.sub(r"(?i)(pass\w*|code|secret|token|key)\s*[=:]\s*\S+", r"\1=***", t)))
+    out = []
+    def sh(a, t=60, **k):
+        try: r = subprocess.run(a, capture_output=True, timeout=t, **k); return r
+        except Exception as e: out.append(f"fail {a[0]}: {e}"); return None
+    r = sh(["ssh", "nas", "cat /volume1/docker/cam-live/feed.py"], text=True)
+    out.append("== feed.py\n" + mask((r.stdout if r else "") or "")[:3200])
+    try: out.append("== cam_range.sh\n" + mask(open(RANGE_SCRIPT).read())[:3200])
+    except OSError as e: out.append(f"cam_range.sh: {e}")
+    for cam in list(RING["p"]):
+        segs = _ring_segs(cam, raw=True)
+        if len(segs) < 3: out.append(f"{cam}: {len(segs)} pieces"); continue
+        f = segs[-2][1]
+        r = sh(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,r_frame_rate:packet=size,flags",
+                "-read_intervals", "%+3", "-of", "csv=p=0", f], text=True)
+        ls = (r.stdout if r else "").split()
+        out.append(f"== {cam} memory piece: {ls[-1] if ls else '?'}; first packets {' '.join(ls[:24])}")
+        for name, vf in (("640x360 band 312-360", "scale=640:360,crop=640:48:0:312"), ("native bottom 14% left half", "crop=iw/2:ih*0.14:0:ih*0.86")):
+            r = sh(["ffmpeg", "-v", "error", "-i", f, "-frames:v", "1", "-vf", vf + ",format=gray", "-f", "rawvideo", "-"])
+            b = r.stdout if r else b""
+            if not b: out.append(f"{cam} {name}: no frame"); continue
+            n = len(b); out.append(f"{cam} {name}: {n} px; brighter than 160/200/225/240/250: " + " ".join(f"{100 * sum(x > t for x in b) / n:.1f}%" for t in (160, 200, 225, 240, 250)))
+        # the band's left half as text (72 x 12): where the printed time sits and how it stands out
+        r = sh(["ffmpeg", "-v", "error", "-i", f, "-frames:v", "1", "-vf", "scale=640:360,crop=288:48:0:312,scale=144:24:flags=area,format=gray", "-f", "rawvideo", "-"])
+        b = r.stdout if r else b""
+        if len(b) >= 144 * 24: out.append("\n".join("".join(" .:-=+*#%@"[min(9, x // 26)] for x in b[i * 144:(i + 1) * 144]) for i in range(24)))
+    T = int(time.time()) - 400; fp = os.path.join(CLIPS, "lagprobe.mp4")
+    for cam in list(RING["p"])[:1]:
+        t0 = time.time(); r = sh(["sh", RANGE_SCRIPT, cam, str(T), str(T + 12), fp], t=150, text=True)
+        out.append(f"== range cut {cam} 12 s: took {time.time() - t0:.1f} s, rc {r.returncode if r else '?'}, said {mask((r.stdout if r else '')[-200:])!r}")
+        r = sh(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "format_tags=encoder:stream=codec_name,width,height,r_frame_rate,start_time,nb_frames:packet=size,flags",
+                "-read_intervals", "%+3", "-of", "csv=p=0", fp], text=True)
+        ls = (r.stdout if r else "").split(); out.append("cut: " + " ".join(ls[-2:]) + "; first packets " + " ".join(ls[:24]))
+    try: os.remove(fp)
+    except OSError: pass
+    txt = "\n".join(out)
+    try: open("/data/lag_probe.txt", "w").write(txt)
+    except OSError: pass
+    open(mark, "w").write(time.ctime())
+    for i in range(0, min(len(txt), 24000), 3400):
+        ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "lag", "part": i // 3400, "out": txt[i:i + 3400]})
+        time.sleep(3)
+
 def unames_probe_once():
     """Dec 15 he said the usage names are unclear («Cloudflare (مواقع كتير)», «Microsoft (حاجات تانية)», «Netutils (مش
     واضح)», the NAS with none). Once, read-only: which devices ask DNS somewhere other than the router (then dnsmasq never
@@ -6638,6 +6690,7 @@ if __name__ == "__main__":
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
+    threading.Thread(target=lag_probe_once, daemon=True).start()   # Dec 15: the live clock vs the cameras' printed time
     threading.Thread(target=cam_audio_probe_once, daemon=True).start()   # Dec 15: the clips have no sound
     threading.Thread(target=lines_seed_once, daemon=True).start()   # Dec 13: 140 finished, 225 has 14.81 GB
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
