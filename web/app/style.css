@@ -773,3 +773,27 @@ html.light .housecard .hlines{background:var(--card2)}
   background-size:200% 100%;animation:chkshine 1.6s linear infinite}
 @keyframes chkshine{from{background-position:200% 0}to{background-position:0 0}}
 @media (prefers-reduced-motion:reduce){.chkbar i{animation:none;transition:none}}
+/* the GB left, like the operator's app (Dec 15), the plan and the % small under it */
+.lleft{display:flex;flex-direction:column;align-items:flex-end;text-align:end;line-height:1.25;white-space:nowrap}
+.lleft small{font-size:11.5px;opacity:.65;font-weight:500}
+.lleft b.ok{color:var(--ok)}.lleft b.warn{color:var(--warn)}.lleft b.bad{color:var(--bad)}
+/* arranging (he asked Dec 15, like the iPhone): a long press makes the tiles / cards shake, each is dragged to its place
+   and the others slide aside; «تم» in a bar above the menu ends it (on top it covered «رجوع»). The shake is `rotate` (the slide is `transform`, they don't fight). */
+[data-arr-id]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.arranging>[data-arr-id]{animation:jig .3s ease-in-out infinite alternate;touch-action:none;--jig:1.4deg}
+.arranging>[data-arr-id]:nth-child(2n){animation-delay:-.15s;animation-duration:.34s}
+.arranging>[data-arr-id]:nth-child(3n){animation-duration:.27s}
+#homearr.arranging>[data-arr-id],.arrbox.arranging>[data-arr-id]{--jig:.35deg}   /* whole cards: a smaller shake */
+@keyframes jig{from{rotate:calc(var(--jig) * -1)}to{rotate:var(--jig)}}
+.arranging>[data-arr-id].lift{animation:none;rotate:0deg;z-index:30;position:relative;transition:none!important;
+  filter:drop-shadow(0 14px 22px rgba(0,0,0,.45));opacity:.96}
+.arranging>[data-arr-id] *{pointer-events:none}
+.arrbar{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);left:50%;z-index:9999;display:flex;align-items:center;gap:8px;
+  padding:6px 6px 6px 14px;border-radius:999px;background:rgba(30,30,34,.86);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  box-shadow:0 8px 28px rgba(0,0,0,.4);transform:translate(-50%,140%);opacity:0;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .3s;font-size:13.5px;white-space:nowrap}
+.arrbar.show{transform:translate(-50%,0);opacity:1}
+.arrbar span{opacity:.8}
+.arrbar button{border:0;border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;color:#fff;background:rgba(255,255,255,.12)}
+.arrbar .arrdone{background:var(--accent,#3e91ff)}
+.arrbar button:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){.arranging>[data-arr-id]{animation:none;outline:1.5px dashed rgba(255,255,255,.35);outline-offset:3px}}

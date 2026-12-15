@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
   });
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
   const hl = await p.$$eval('.hlines .hln', (a) => a.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-  if (hl.length !== 2 || !hl.every((x) => x.includes('باقي 100٪'))) errs.push('home lines not renewed: ' + JSON.stringify(hl));
+  if (hl.length !== 2 || !hl.every((x) => /باقي (140|225) جيجا/.test(x) && x.includes('100٪'))) errs.push('home lines not renewed: ' + JSON.stringify(hl));
   const today = await p.$eval('#housecard [data-h=usage] b', (e) => e.textContent);
   if (!/^0\s/.test(today)) errs.push('today not zero: ' + today);
   await p.screenshot({ path: require('os').tmpdir() + '/cc-roll0.png' });
@@ -32,7 +32,7 @@ const { chromium } = require('playwright');
   // the bill day starts the week again too (he said Dec 15): 0, «من تجديد الباقة 15/12»
   if (!tiles.some((x) => /الأسبوع ده/.test(x) && /(^|\s)0\s/.test(x) && /من تجديد الباقة 15\/12/.test(x))) errs.push('week not renewed: ' + JSON.stringify(tiles));
   const lb = await p.$$eval('.planbar.lines .lnrow', (a) => a.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-  if (lb.length !== 2 || !lb.every((x) => x.includes('باقي 100٪'))) errs.push('usage lines: ' + JSON.stringify(lb));
+  if (lb.length !== 2 || !lb.every((x) => /باقي (140|225) جيجا/.test(x) && x.includes('100٪'))) errs.push('usage lines: ' + JSON.stringify(lb));
   await p.screenshot({ path: require('os').tmpdir() + '/cc-roll1.png' });
   console.log(errs.join('|') || 'no errors'); await b.close();
 })();

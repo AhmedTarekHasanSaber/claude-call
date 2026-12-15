@@ -953,3 +953,16 @@ class MemoryClockIsTheCameras(unittest.TestCase):
             self.assertEqual(agent._ring_segs("Cam2", raw=True)[0][0], base + LAG)
         finally:
             agent.RANGE_SCRIPT, agent.RING_DIR, agent.CLIPS = real; agent.RING_LAG.pop("Cam2", None); shutil.rmtree(d, True)
+
+
+class UiOrderKept(unittest.TestCase):
+    """Dec 15: «بعد الترتيب الاوردر الجديد يتحفظ عالموبايل و ال nas»."""
+    def test_the_newer_order_is_kept(self):
+        real = agent.UI_ORDER_FILE; agent.UI_ORDER_FILE = os.path.join(tempfile.mkdtemp(), "o.json")
+        try:
+            agent.ui_order_set({"key": "devices", "ids": ["tv", "live"], "at": 2})
+            agent.ui_order_set({"key": "devices", "ids": ["live", "tv"], "at": 1})   # an older phone's: ignored
+            agent.ui_order_set({"key": "quick", "ids": ["desk"], "at": 5})
+            agent.ui_order_set({"key": "", "ids": ["x"], "at": 9}); agent.ui_order_set("junk")
+            self.assertEqual(agent.ui_order(), {"devices": {"ids": ["tv", "live"], "at": 2}, "quick": {"ids": ["desk"], "at": 5}})
+        finally: agent.UI_ORDER_FILE = real

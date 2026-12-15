@@ -237,6 +237,131 @@
     clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2300);
   }
 
+  // «رتّبها زي ما تحب» (he asked Dec 15: «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم… فكل ال app…
+  // الاوردر الجديد يتحفظ عالموبايل و ال nas»): a long press on a tile, a shortcut, a home card or a settings section
+  // starts the arranging (they shake like on an iPhone); each is dragged to its place, the others slide out of its
+  // way; «تم» (or a tap on an empty spot) ends it. The order of each place (`key`) is kept on the phone
+  // (localStorage «uiOrder») and on the NAS (devices set `order` → /data/ui_order.json, back in the state and the
+  // heartbeat as `ord`), the newer one wins, so a redraw, an update or a reinstall keeps it. Redraws wait meanwhile.
+  const Arrange = (() => {
+    const LS = "uiOrder";
+    let all = (() => { try { return JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch (e) { return {}; } })();
+    let box = null, bar = null, drag = null, press = null, waiting = [], eatClick = 0;
+    const store = () => { try { localStorage.setItem(LS, JSON.stringify(all)); } catch (e) {} };
+    const items = (b) => [...b.children].filter((e) => e.dataset.arrId != null);
+    function apply(b) {
+      const o = all[b.dataset.arr] && all[b.dataset.arr].ids; if (!o) return;
+      const its = items(b), at = (e) => { const i = o.indexOf(e.dataset.arrId); return i < 0 ? o.length + its.indexOf(e) : i; };
+      its.slice().sort((x, y) => at(x) - at(y)).forEach((e) => b.appendChild(e));
+    }
+    // box: the element whose children are arranged; key: its name; idOf: a child's id (null = not movable)
+    function on(b, key, idOf) {
+      if (!b) return;
+      b.dataset.arr = key; [...b.children].forEach((e) => { const id = idOf(e); if (id != null && id !== "") e.dataset.arrId = id; });
+      apply(b);
+      if (box && box.dataset.arr === key && !box.isConnected) { box = b; b.classList.add("arranging"); }
+    }
+    function save(b) {
+      const key = b.dataset.arr, ids = items(b).map((e) => e.dataset.arrId), at = Date.now();
+      all[key] = { ids, at }; store();
+      nasDevices({ op: "set", order: { key, ids, at } }).catch(() => {});   // the NAS keeps it too (quietly: it comes back with the state)
+    }
+    function merge(ord) {   // from the NAS (state / heartbeat): the newer of each wins
+      if (!ord || typeof ord !== "object") return;
+      let changed = false;
+      for (const [k, v] of Object.entries(ord)) if (v && Array.isArray(v.ids) && (!all[k] || (v.at || 0) > (all[k].at || 0))) { all[k] = { ids: v.ids, at: v.at || 0 }; changed = true; }
+      if (changed) store();
+    }
+    function start(b) {
+      if (box === b) return; if (box) stop();
+      box = b; b.classList.add("arranging"); native.vibrate(30);
+      bar = document.createElement("div"); bar.className = "arrbar";
+      bar.innerHTML = `<span>اسحب أي حاجة لمكانها</span><button class="arrreset">الأصلي</button><button class="arrdone">تم</button>`;
+      bar.querySelector(".arrdone").onclick = (e) => { e.stopPropagation(); stop(); };
+      bar.querySelector(".arrreset").onclick = (e) => { e.stopPropagation(); const k = box.dataset.arr; all[k] = { ids: [], at: Date.now() }; store();
+        nasDevices({ op: "set", order: { key: k, ids: [], at: all[k].at } }).catch(() => {}); stop(); toast("رجع للترتيب الأصلي"); };
+      document.body.appendChild(bar); requestAnimationFrame(() => bar.classList.add("show"));
+    }
+    function stop() {
+      if (!box) return;
+      box.classList.remove("arranging"); box = null;
+      if (bar) { const b = bar; b.classList.remove("show"); setTimeout(() => b.remove(), 300); bar = null; }
+      const w = waiting; waiting = []; w.forEach((f) => { try { f(); } catch (e) {} });
+    }
+    // a redraw of a page that is being arranged waits for «تم» (it would drop what he is moving)
+    function hold(root, fn) {
+      if (!box || !(root === document || (root && root.contains(box)))) return false;
+      if (!waiting.includes(fn)) waiting.push(fn); return true;
+    }
+    const scroller = (el) => { for (let p = el.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p).overflowY; if (/(auto|scroll)/.test(s) && p.scrollHeight > p.clientHeight) return p; } return document.scrollingElement; };
+    // the others slide to their new places (FLIP): where they were, then eased to where they are
+    const slot = new WeakMap();   // where each one ends up (in the box), while it is still sliding there
+    const rectOf = (e, b) => { const s = slot.get(e); if (!s || !e.style.transform) return e.getBoundingClientRect();
+      const br = b.getBoundingClientRect(); return { left: br.left + s.l, top: br.top + s.t, right: br.left + s.l + s.w, bottom: br.top + s.t + s.h }; };
+    function flip(b, moved, fn) {
+      const its = items(b).filter((e) => e !== moved), r0 = new Map(its.map((e) => [e, e.getBoundingClientRect()]));   // where it shows now (mid-slide too)
+      its.forEach((e) => { e.style.transition = "none"; e.style.transform = ""; });
+      fn();
+      const br = b.getBoundingClientRect();
+      its.forEach((e) => { const a = r0.get(e), c = e.getBoundingClientRect(), dx = a.left - c.left, dy = a.top - c.top;
+        slot.set(e, { l: c.left - br.left, t: c.top - br.top, w: c.right - c.left, h: c.bottom - c.top });
+        if (!dx && !dy) return; e.style.transition = "none"; e.style.transform = `translate(${dx}px,${dy}px)`;
+        requestAnimationFrame(() => { e.style.transition = "transform .32s cubic-bezier(.22,1,.36,1)"; e.style.transform = ""; }); });
+    }
+    function place(x, y) {
+      const e = drag.el; e.style.transform = "none"; const r = e.getBoundingClientRect();
+      e.style.transform = `translate(${x - drag.gx - r.left}px,${y - drag.gy - r.top}px) scale(1.06)`;
+    }
+    function move(x, y) {
+      drag.x = x; drag.y = y; place(x, y);
+      const b = box, its = items(b);
+      const over = its.find((e) => { if (e === drag.el) return false; const r = rectOf(e, b); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+      if (!over) return;
+      const i = its.indexOf(drag.el), j = its.indexOf(over);
+      flip(b, drag.el, () => b.insertBefore(drag.el, j > i ? over.nextSibling : over));
+      place(x, y);
+    }
+    function autoscroll() {   // near the top / bottom of the page (or a row's ends) it scrolls by itself
+      if (!drag) return;
+      const s = drag.sc, h = window.innerHeight, y = drag.y, x = drag.x;
+      let dy = y < 110 ? -10 : y > h - 110 ? 10 : 0;
+      if (dy && s) { s.scrollTop += dy; move(x, y); }
+      const b = box; if (b && b.scrollWidth > b.clientWidth) { const r = b.getBoundingClientRect(); const dx = x < r.left + 40 ? -8 : x > r.right - 40 ? 8 : 0; if (dx) { b.scrollLeft += dx; move(x, y); } }
+      drag.raf = requestAnimationFrame(autoscroll);
+    }
+    document.addEventListener("pointerdown", (ev) => {
+      const it = ev.target.closest && ev.target.closest("[data-arr-id]");
+      if (box && !it && !ev.target.closest(".arrbar") && !box.contains(ev.target)) { stop(); eatClick = Date.now(); return; }
+      if (box && it && it.parentElement === box) {   // arranging: it moves at once
+        const r = it.getBoundingClientRect();
+        drag = { el: it, gx: ev.clientX - r.left, gy: ev.clientY - r.top, id: ev.pointerId, sc: scroller(it), x: ev.clientX, y: ev.clientY };
+        it.classList.add("lift"); try { it.setPointerCapture(ev.pointerId); } catch (e) {}
+        native.vibrate(10); drag.raf = requestAnimationFrame(autoscroll); ev.preventDefault(); return;
+      }
+      if (!it || box) return;
+      const b = it.parentElement; press = { it, b, x: ev.clientX, y: ev.clientY, tm: setTimeout(() => { press = null; eatClick = Date.now(); start(b); }, 550) };
+    }, true);
+    document.addEventListener("pointermove", (ev) => {
+      if (press && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 10) { clearTimeout(press.tm); press = null; }
+      if (drag && ev.pointerId === drag.id) { ev.preventDefault(); move(ev.clientX, ev.clientY); }
+    }, { capture: true, passive: false });
+    const up = (ev) => {
+      if (press) { clearTimeout(press.tm); press = null; }
+      if (!drag || ev.pointerId !== drag.id) return;
+      const e = drag.el; cancelAnimationFrame(drag.raf); drag = null;
+      e.style.transform = "none"; const r = e.getBoundingClientRect(); e.style.transform = "";
+      e.classList.remove("lift"); e.style.transition = "transform .3s cubic-bezier(.22,1,.36,1)";
+      void r; eatClick = Date.now(); if (box) save(box);
+    };
+    document.addEventListener("pointerup", up, true); document.addEventListener("pointercancel", up, true);
+    // the tap that ends a long press, or any tap while arranging, opens nothing
+    document.addEventListener("click", (ev) => {
+      if (Date.now() - eatClick < 400 || (box && box.contains(ev.target))) { if (!(ev.target.closest && ev.target.closest(".arrbar"))) { ev.preventDefault(); ev.stopPropagation(); } }
+    }, true);
+    document.addEventListener("contextmenu", (ev) => { if (ev.target.closest && ev.target.closest("[data-arr-id]")) ev.preventDefault(); }, true);
+    return { on, merge, hold, stop, editing: () => !!box, get: (k) => all[k] };
+  })();
+
   // every glyph sits in the middle of its circle (he asked, Dec 12: the NAS one wasn't): Phosphor draws some off the
   // middle of their 256 box (a camera's lens, a tag, a lock's shackle), so each icon's drawing is measured once it is on
   // screen and its box moved so the drawing's middle is the box's middle
@@ -717,6 +842,7 @@
   document.addEventListener("pointerdown", (e) => { lastTap = e.target; }, true);
   document.addEventListener("click", (e) => { lastTap = e.target; }, true);
   function renderHome() {
+    if (Arrange.hold(app, renderHome)) return;   // he is arranging this page: the redraw waits for «تم»
     clearInterval(homeTimer);
     const s = JSON.parse(native.getState());
     let body = "";
@@ -740,6 +866,8 @@
         <button data-t="callers" class="${tab === "callers" ? "on" : ""}">${I.people}<span class="nl">المتصلين</span></button>
         <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}<span class="nl">الإعدادات</span></button>
       </nav>`;
+    if (tab === "home") { Arrange.on(app.querySelector("#homearr"), "home", (e) => e.dataset.o); Arrange.on(app.querySelector("#quick"), "quick", (e) => e.dataset.q); }
+    if (tab === "settings") arrangeSettings();
     app.querySelectorAll(".nav button").forEach((b) => b.onclick = () => { if (tab === b.dataset.t) return; renderHome.from = tab; tab = b.dataset.t; sessionStorage.setItem("tab", tab); renderHome(); });
     // the menu's moves (he sent the Etisalat app's video for them, Dec 12): a bubble slides from the old tab to the new one,
     // the new page comes in from the side it was tapped on, its cards rise one after another
@@ -773,7 +901,7 @@
       if (el && el.firstChild) el.firstChild.setAttribute("aria-label", Conn.label() + (st.enabled ? "" : " · استقبال المكالمات مقفول"));
     };
     let n = 0;
-    const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home") { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); }
+    const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home" && !Arrange.editing()) { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); }
       const nw = $("#nightwrap"); if (nw && tab === "home") { const html = nightCard(); if (nw.innerHTML !== html) nw.innerHTML = html; } });
     if (tab === "home") house();
     refresh(); homeTimer = setInterval(() => { refresh(); if (tab === "home" && ++n % 40 === 0) house(); }, 1500);
@@ -811,7 +939,9 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 194, items: [
+  const WHATS_NEW = { v: 235, items: [
+    [P.hand, "رتّب البرنامج على مزاجك", "دوس على أي أيقونة أو كارت ضغطة طويلة: الحاجات تتهز زي الآيفون، اسحب كل واحدة لمكانها ودوس «تم». الترتيب بيتحفظ على الموبايل والـ NAS", ""],
+    [P.chart, "الجيجات الباقية في كل خط", "جنب النسبة بقى مكتوب باقي كام جيجا من الباقة، زي أبلكيشن اتصالات", ""],
     [P.cam, "وريه بالكاميرا أو الشاشة", "في المكالمة دوس «الكاميرا» يشوف اللي قدامك، أو «الشاشة» يشوف شاشة الموبايل وانت بتتنقل بين البرامج (نسخة التطبيق 38)", ""],
     [P.warn, "اللي محتاج انتباهك فوق", "مشاكل البيت والـ NAS لو سكت بقوا أول حاجة في كارت البيت، والـ NAS بيتعمله ريستارت لوحده لو سكت", ""],
     [P.lock, "القفل هو الزرار", "في «الحاجات الممنوعة» دوس على القفل يتفتح والبند يرجع، دوس تاني يتقفل", ""],
@@ -877,7 +1007,7 @@
     return `<button class="hlines" data-h="usage">${ls.map((x) => {
       const pc = x.left == null || !x.gb ? null : Math.max(0, Math.min(100, x.left / x.gb * 100)), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";
       return `<div class="hln"><div class="hlt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.n)}${x.gw ? ` <em dir="ltr">${esc(x.gw)}</em>` : ""}</span>
-        <b class="${cls}">${pc == null ? "اكتب الفاضل ‹" : pc <= 0 ? "خلص" : (x.guess ? "~" : "") + "باقي " + pcLeft(pc)}</b></div>
+        ${pc == null ? `<b>اكتب الفاضل ‹</b>` : pc <= 0 ? `<b class="bad">خلص</b>` : leftHtml(x.left, x.gb, pc, x.guess, cls)}</div>
         <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div></div>`; }).join("")}</button>`;
   }
   // one-tap shortcuts on the home screen for what he does most (each goes straight to the NAS, the answer as a toast)
@@ -1045,8 +1175,18 @@
     if (h.last_event) out.push("آخر حاجة حصلت: " + h.last_event.x + " " + agoTxt(Date.now() / 1000 - h.last_event.t) + ".");
     return out.join("\n");
   }
+  // the settings' sections (a heading and its card) are moved as one (he asked Dec 15: «نفس الكلام فكل ال app»)
+  function arrangeSettings() {
+    const h = app.querySelector(".home"), kids = [...h.children], i0 = kids.findIndex((e) => e.classList.contains("sec"));
+    if (i0 < 0) return;
+    const box = document.createElement("div"); box.className = "arrbox"; h.insertBefore(box, kids[i0]);
+    let g = null;
+    kids.slice(i0).forEach((e) => { if (e.classList.contains("sec")) { g = document.createElement("div"); g.dataset.o = e.textContent.trim(); box.appendChild(g); } g.appendChild(e); });
+    Arrange.on(box, "settings", (e) => e.dataset.o);
+  }
   function bindHouse() {   // again after each redraw of the card (it is replaced, with its handler)
     const c = $("#housecard"); if (!c) return;
+    Arrange.on(c.querySelector(".htiles"), "htiles", (e) => e.dataset.h);
     c.onclick = (e) => { const b = e.target.closest("[data-h]"); if (!b) return; native.vibrate(10);
       const w = b.dataset.h; if (w === "issues") issuesSheet(); else if (w === "log") houseLog(); else if (w === "net") netView(); else devicesSheet(w === "devs" ? "" : w); };
   }
@@ -1062,12 +1202,15 @@
       <div id="updbanner"></div>
       <div id="nightwrap">${nightCard()}</div>
       <div id="newwrap">${newCard()}</div>
-      ${houseCard()}
-      ${quickRow()}
-      ${airRow()}
+      <!-- the cards he can put in his own order (a long press, Dec 15): see Arrange -->
+      <div class="arrbox" id="homearr">
+      <div data-o="house">${houseCard()}</div>
+      <div data-o="quick">${quickRow()}</div>
+      <div data-o="air">${airRow()}</div>
       <!-- no «استقبال المكالمات» / «الصوت الذكي» rows (he asked, Dec 12: shown elsewhere): the status under the title says
            whether calls are received (a tap turns it back on), the Gemini key lives in «الاتصال ومساعد البيت» -->
-      ${usageCard(s)}
+      <div data-o="gemini">${usageCard(s)}</div>
+      </div>
       `;   // no «آخر مكالمة» card (he asked, Dec 12: a cleaner home with only what matters; calls are in «السجل»)
   }
 
@@ -1230,6 +1373,7 @@
     catch (e) { if (again || !(cmd.op === "get" || cmd.op === "desk_peek")) throw e; return nasDevices(cmd, onGo, true); }
     if (b.error) throw new Error(b.error);
     if (b.state && b.state.clips_url) Lan.setBase(b.state.clips_url);
+    if (b.state && b.state.ui_order) Arrange.merge(b.state.ui_order);
     return b;
   }
   // «استهلاك النت» numbers are always kept on the phone (he asked, Dec 12: quick to read) and refreshed every 3 minutes
@@ -1289,7 +1433,7 @@
     age(h) { return h && h.t ? Date.now() / 1000 - h.t : Infinity; },
     async refresh() {
       if (document.visibilityState === "hidden") return House.get();
-      const keep = (m) => { const cur = House.get(); if (m.lan) Lan.setBase(m.lan);
+      const keep = (m) => { const cur = House.get(); if (m.lan) Lan.setBase(m.lan); if (m.ord) Arrange.merge(m.ord);
         if (m.ts && /^http:\/\/100\.[\d.]+:\d+$/.test(m.ts) && window.Native && window.Native.setTsBase) { window.Native.setTsBase(m.ts); localStorage.setItem("tsSeen", "1"); }   // APK 36: away = the NAS over Tailscale
         if (!cur || typeof cur.t !== "number" || m.t >= cur.t) localStorage.setItem("houseHB", JSON.stringify(m)); };
       const viaLan = async () => {   // no internet: the heartbeat from the NAS itself on the home Wi-Fi
@@ -1431,6 +1575,10 @@
   // the % left never rounds up (Dec 15: 0.99 GB gone of 225 read «باقي 100٪» and he asked why nothing was taken off
   // the line in use): one decimal near the top, else whole numbers rounded down
   const pcLeft = (pc) => (pc >= 99 && pc < 100 ? (Math.floor(pc * 10) / 10).toFixed(1) : String(Math.floor(pc))) + "٪";
+  // the GB left too, like the operator's app (he asked Dec 15: «مش بس اشوف ال %… عدد ال GB اللي باقيه زي ابلكيشن اتصالات»):
+  // two decimals rounded down, «من» the plan, then the % small
+  const gbLeft = (left) => (Math.floor(Math.max(0, left) * 100) / 100).toFixed(2).replace(/\.?0+$/, "");
+  const leftHtml = (left, base, pc, guess, cls) => `<span class="lleft"><b class="${cls}">${guess ? "~" : ""}باقي ${gbLeft(left)} جيجا</b><small>من ${gbLeft(base)} · ${pcLeft(pc)}</small></span>`;
   function lineLeft(x) {
     const base = x.gb || (x.anchor && x.anchor.left) || 0;
     // only what the NAS knows (his number counted down, or a month the router counted whole): no guess (Dec 13 the
@@ -1441,7 +1589,7 @@
   function lineBar(x) {
     const { pc, guess } = lineLeft(x), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";
     return `<div class="lnrow"><div class="pbt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.name)}${!x.on ? " · واقف" : x.role === "active" ? " · شغال دلوقتي" : ""}</span>
-      <b class="${pc == null ? "warn" : cls}">${pc == null ? "حدّد الباقة ‹" : pc <= 0 ? "خلص" : (guess ? "~" : "") + "باقي " + pcLeft(pc)}</b></div>
+      ${pc == null ? `<b class="warn">حدّد الباقة ‹</b>` : pc <= 0 ? `<b class="bad">خلص</b>` : leftHtml(lineLeft(x).left, lineLeft(x).base, pc, guess, cls)}</div>
       <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div>${x.gw ? `<small class="lgw" dir="ltr">${esc(x.gw)}</small>` : ""}</div>`;
   }
   function linesSheet(lines, save) {
@@ -1873,6 +2021,7 @@
         <span class="ic pro" style="--c1:${on ? c1 : "#5d6370"};--c2:${on ? c2 : "#262a31"}"><svg class="pi ph" viewBox="0 0 256 256">${glyph}</svg></span>
         <b>${label}</b><small>${pend === id ? "لحظة…" : sub}</small></button>`;
     const draw = () => {
+      if (Arrange.hold(sheet, draw)) return;   // he is arranging the tiles: after «تم»
       const tags = d ? d.tags.map((t, i) => `
           <div class="dtag">
             <div class="dhead"><b>${P.tag}${esc(t.name)}</b>${sw(`data-tag="${i}" data-cat="*"`, !t.off.includes("*"))}</div>
@@ -1906,6 +2055,7 @@
         ${busy ? `<div class="empty">${esc(busy)}</div>` : ""}
         <button class="opt" id="dvdone">تمام</button></div></div>`;
       sheet.querySelector(".devsheet").scrollTop = top;
+      Arrange.on(sheet.querySelector(".dtiles"), "devices", (e) => e.dataset.tile);
       sheet.querySelector("#dvbg").onclick = close;
       sheet.querySelector("#dvdone").onclick = close;
       if (!d) return;

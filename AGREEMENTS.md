@@ -148,6 +148,9 @@ Rules for whoever changes this project (a person or Claude):
   to 30 s after, full size and TV-ready («clip CamN from memory»). Test: `test_event_clip_from_memory`.
 
 ## Internet lines and plans
+- **The GB left, not only the %** (Dec 15 «مش بس اشوف ال %… عدد ال GB اللي باقيه زي ابلكيشن اتصالات»): each line's bar
+  (home and the usage page) says «باقي 222.17 جيجا» and under it «من 225 · 98٪» (`leftHtml`, two decimals rounded
+  down like the %). Tests `lines_ui.js`, `roll_ui.js`.
 - Two lines: 140 GB (wan0) and 225 GB (wan1); the router fails over when one runs out. Each line shows a bar of what
   is left and «باقي N٪» only, no long text (he said «عك»). Left = what he typed from the line's app, counted down
   by what the router saw since; **no guess** from a month the router didn't count whole (Dec 13 the guessed bars
@@ -172,6 +175,15 @@ Rules for whoever changes this project (a person or Claude):
   `rollUsage` `w0`), and its tile says «من تجديد الباقة 15/12» instead of «من الحد». Test: `roll_ui.js`.
 
 ## The app
+- **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم
+  … فكل ال app… الاوردر الجديد يتحفظ عالموبايل و ال nas»): a long press (550 ms) on a «الأجهزة» tile, a home shortcut,
+  a home tile, a home card or a settings section starts the arranging (`Arrange` in app.js): they shake (CSS `rotate`),
+  the one under the finger lifts and follows it, the others slide aside (FLIP), a bar above the menu has «تم» and
+  «الأصلي»; nothing opens meanwhile and redraws of that page wait for «تم» (`Arrange.hold`). Each place's order
+  (`devices`, `quick`, `htiles`, `home`, `settings`) is kept on the phone (`uiOrder`) and on the NAS (devices set
+  `order` → `/data/ui_order.json`, back as state `ui_order` and heartbeat `ord`); the newer wins. A new tile / card
+  not in a saved order goes after the saved ones. Any new tile row or card list gets `Arrange.on(box, key, idOf)`.
+  Tests `arrange_ui.js`, `UiOrderKept`.
 - **The app is «فريدة» (Farida), his personal assistant** (he said Dec 13): the home title, the phone's app name
   (APK 39), notifications; a female voice (Kore, Aoede…: `FEMALE_VOICES`) is فريدة and speaks of herself as a girl, a
   male voice is فريد (`aiName`, `meLine` in every call prompt); the voice sample says «أهلاً، أنا فريدة/فريد. لما أحتاج

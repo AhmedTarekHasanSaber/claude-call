@@ -35,6 +35,8 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - «رجوع» always lands where the page was opened from (he said Dec 12): a page opened from a home button through
   «الأجهزة» (`devicesSheet(then)`) closes «الأجهزة» with it (`sub._carrier`, `.carrier` hidden under it); a page opened
   inside another goes back to that one. Test: `back_ui.js`. Any new button that opens a page keeps this.
+- He arranges the app his way (Dec 15): a long press makes tiles / cards shake like an iPhone, drag to move, the order is
+  kept on the phone and the NAS (`Arrange`, see AGREEMENTS «The app»). Every new tile row or card list must be arrangeable.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 

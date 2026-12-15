@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
   
   // home: one bar per line under «النت النهارده», with the % left
   const hl = await p.$$eval('.hlines .hln', (a) => a.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-  if (hl.length !== 2 || !hl[0].includes('باقي 14٪') || !hl[1].includes('باقي 71٪') || !hl[0].includes('192.168.2.1')) errs.push('home lines: ' + JSON.stringify(hl));
+  if (hl.length !== 2 || !hl[0].includes('باقي 19.6 جيجا') || !hl[0].includes('من 140 · 14٪') || !hl[1].includes('باقي 160 جيجا') || !hl[1].includes('71٪') || !hl[0].includes('192.168.2.1')) errs.push('home lines: ' + JSON.stringify(hl));
   await p.screenshot({ path: require('os').tmpdir() + '/cc-lines0.png' });
   // the menu: the bubble slides to the tapped tab, the page comes in
   await p.click('.nav [data-t=recents]'); await p.waitForTimeout(150);

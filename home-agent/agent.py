@@ -5268,7 +5268,7 @@ def heartbeat_loop():
                                 "top_today": [[n, round(mb)] for mb, n in top if mb >= 1],
                                 "last_cut": cuts[0] if cuts else None, "last_event": (_house_events(2) or [None])[0], "night": _night_summary(),
                                 "net_on": sum(1 for x in _net_view() if x["on"]), "netq": {k: v for k, v in _netq_info().items() if k not in ("cuts", "pings")},
-                                "last_netcut": (_netq_info().get("cuts") or [None])[0],
+                                "last_netcut": (_netq_info().get("cuts") or [None])[0], "ord": ui_order(),
                                 "lines": [{"n": x["name"], "on": x["on"], "left": x["left_gb"], "gb": x["gb"] or ((x.get("anchor") or {}).get("left") or 0), "today": x["today_gb"], "gw": x.get("gw", ""), "day": x.get("day", 15)} for x in u.get("lines") or []]}
             # the phone on the Wi-Fi reads every one (/cc/out/hb); ntfy gets one each 15 min or when the problems change,
             # so the heartbeat takes ≤ 96 of ntfy's 250 a day (Dec 12 it took 288 and the NAS went quiet at 14:11)
@@ -5338,6 +5338,26 @@ def watch_updates():
             print("auto update:", e, flush=True)
         time.sleep(600)
 
+UI_ORDER_FILE = "/data/ui_order.json"   # {key: {"ids": [...], "at": ms}}: the order he put each page of the app in
+
+def ui_order():
+    try: return json.load(open(UI_ORDER_FILE, encoding="utf-8")) or {}
+    except (OSError, ValueError): return {}
+
+def ui_order_set(o):
+    """He arranged a page in the app (he asked Dec 15: «الاوردر الجديد يتحفظ عالموبايل و ال nas»): kept here so a new
+    install or another phone gets it back (state `ui_order`, heartbeat `ord`). The newer one wins; a few bytes, written
+    only when he moves something."""
+    if not isinstance(o, dict): return
+    key, ids, at = str(o.get("key") or "")[:40], o.get("ids"), o.get("at") or 0
+    if not key or not isinstance(ids, list) or not isinstance(at, (int, float)): return
+    ids = [str(x)[:80] for x in ids][:80]
+    cur = ui_order()
+    if (cur.get(key) or {}).get("at", 0) > at: return
+    cur[key] = {"ids": ids, "at": at}
+    with open(UI_ORDER_FILE + ".tmp", "w", encoding="utf-8") as f: json.dump(cur, f, ensure_ascii=False)
+    os.replace(UI_ORDER_FILE + ".tmp", UI_ORDER_FILE)
+
 def devices_state():
     c = _tags_load(); seen = _tag_last_seen(); off = c.get("off") or {}
     try:
@@ -5351,7 +5371,7 @@ def devices_state():
         "cats": [[k, label] for k, label, _, _ in TAG_CATS] + [["other", "حاجات تانية"]],
         "tags": [{"name": t, "say_as": (c.get("say_as") or {}).get(t, ""), "off": off.get(t) or [],
                   "last": seen.get(t, ["", ""])[0], "last_cat": seen.get(t, ["", ""])[1]} for t in c.get("tags") or []],
-        "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams],
+        "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams], "ui_order": ui_order(),
         "tv": _tv_status_quick(),
         "hosts": _hosts_online(),
         "yasmina": yas_state(), "desk": _desk_quick(), "desk_err": _deskst.get("err", ""), "power": _power_info(),
@@ -5796,6 +5816,7 @@ def devices(msg):
                         else: cm.pop("label", None)
                 with open(CAM_FILE + ".tmp", "w", encoding="utf-8") as f: json.dump(cj, f, ensure_ascii=False, indent=1)
                 os.replace(CAM_FILE + ".tmp", CAM_FILE)   # readers never see it half-written
+            if "order" in req: ui_order_set(req["order"])   # he arranged a page of the app (a long press, Dec 15)
             if "sleep" in req:   # his airplane-mode sleep hours: the night of «وانت نايم»
                 sl = req["sleep"] or {}
                 if re.fullmatch(r"\d\d?:\d\d", str(sl.get("from", ""))) and re.fullmatch(r"\d\d?:\d\d", str(sl.get("to", ""))):
