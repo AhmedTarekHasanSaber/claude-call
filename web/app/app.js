@@ -1250,7 +1250,7 @@
     const today = ymd(new Date(now)), seen = (u.days14 || []).slice(-1)[0] || (u.updated ? ymd(new Date(u.updated * 1000)) : "");
     if (!seen || seen >= today) return u;
     const r = Object.assign({}, u, { rolled: true }), m0 = cycleFrom(15, now), w = new Date(now); w.setDate(w.getDate() - w.getDay());
-    const w0 = ymd(w), yd = new Date(now); yd.setDate(yd.getDate() - 1); const yday = ymd(yd), newMonth = (u.from || "") < m0, newWeek = (u.week_from || "") < w0;
+    const w0 = ymd(w) > m0 ? ymd(w) : m0, yd = new Date(now); yd.setDate(yd.getDate() - 1); const yday = ymd(yd), newMonth = (u.from || "") < m0, newWeek = (u.week_from || "") < w0;   // the bill day starts the week again too (he said Dec 15)
     const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(now); d.setDate(d.getDate() - i); days.push(ymd(d)); }
     const shift = (vals) => days.map((d) => { const i = (u.days14 || []).indexOf(d); return i >= 0 && vals ? vals[i] || 0 : 0; });
     r.days14 = days; r.house14 = shift(u.house14);
@@ -1683,7 +1683,7 @@
           <h3>استهلاك النت <small>${sz(all)} · ${PERX().find((x) => x[0] === per)[1]}</small></h3>
           <small class="rhint">آخر تحديث ${ago((u.updated || UsageCache.at() / 1000) || Date.now() / 1000).replace("من 0 دقيقة", "دلوقتي")} · ${u.rolled ? "اتصفّرت لوحدها مع " + (u.rolled === "month" ? "الشهر الجديد (يوم ١٥)" : "اليوم الجديد") + "، ومستني أرقام الـ NAS" : "بيتحدّث لوحده طول ما البرنامج مفتوح"}</small>
           <div class="pwstats">${PER.map(([k, l]) => { const t = (u.devices || []).reduce((a, e) => a + ((e[k] || [0])[0] || 0), 0); const lv = k === "today" ? usageLevel(t, (u.house14 || []).slice(0, -1)) : k !== "month" ? { cls: "", txt: "" } : { cls: (u.quota_gb && proj(t) && parseFloat(proj(t)) * (/جيجا/.test(proj(t)) ? 1 : .001) > u.quota_gb) ? "bad" : "", txt: "" };
-            return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b class="${lv.cls}">${sz(t)}</b>${lv.txt ? `<small class="lvt ${lv.cls}">${lv.txt}</small>` : ""}<small>${l}${k === "week" ? "<br>من الحد " + esc((u.week_from || "").slice(5).split("-").reverse().join("/")) : ""}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) + (proj(t) ? "<br>متوقع " + proj(t) : "") : ""}</small></button>`; }).join("")}</div>
+            return `<button class="pwp${k === per ? " on" : ""}" data-per="${k}"><b class="${lv.cls}">${sz(t)}</b>${lv.txt ? `<small class="lvt ${lv.cls}">${lv.txt}</small>` : ""}<small>${l}${k === "week" ? "<br>من " + (u.week_from && new Date(u.week_from + "T12:00").getDay() !== 0 ? "تجديد الباقة " : "الحد ") + esc((u.week_from || "").slice(5).split("-").reverse().join("/")) : ""}${k === "month" ? "<br>من " + esc((u.from || "").slice(5).split("-").reverse().join("/")) + (proj(t) ? "<br>متوقع " + proj(t) : "") : ""}</small></button>`; }).join("")}</div>
           ${planBar()}
           ${mix()}
           ${chart()}

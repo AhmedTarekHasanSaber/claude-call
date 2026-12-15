@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 // even when the house has no internet and the NAS sends nothing new: here the phone only has the 14th's copy
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 });
-  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load|ERR_/.test(m.text())) errs.push(m.text()); });
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load|ERR_/.test(m.text())) errs.push(m.text()); if (process.env.DBG) console.log(m.type(), m.text()); });
   await p.clock.setFixedTime(new Date(2026, 11, 15, 0, 20));
   await p.addInitScript(() => {
     const t14 = new Date(2026, 11, 14, 12, 20).getTime() / 1000;
@@ -29,7 +29,8 @@ const { chromium } = require('playwright');
   if (!head.includes('اتصفّرت') || !head.includes('الشهر الجديد')) errs.push('usage header: ' + head);
   const tiles = await p.$$eval('.useview .pwstats > *', (a) => a.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
   if (!tiles.some((x) => /الشهر ده/.test(x) && /(^|\s)0\s/.test(x))) errs.push('month not zero: ' + JSON.stringify(tiles));
-  if (!tiles.some((x) => /الأسبوع ده/.test(x) && /5\.3 جيجا/.test(x))) errs.push('week lost: ' + JSON.stringify(tiles));
+  // the bill day starts the week again too (he said Dec 15): 0, «من تجديد الباقة 15/12»
+  if (!tiles.some((x) => /الأسبوع ده/.test(x) && /(^|\s)0\s/.test(x) && /من تجديد الباقة 15\/12/.test(x))) errs.push('week not renewed: ' + JSON.stringify(tiles));
   const lb = await p.$$eval('.planbar.lines .lnrow', (a) => a.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
   if (lb.length !== 2 || !lb.every((x) => x.includes('باقي 100٪'))) errs.push('usage lines: ' + JSON.stringify(lb));
   await p.screenshot({ path: require('os').tmpdir() + '/cc-roll1.png' });

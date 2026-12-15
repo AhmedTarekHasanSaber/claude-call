@@ -66,7 +66,8 @@ class Lines(Base):
         agent.WAN = os.path.join(self.d, "wan")
         today = time.strftime("%Y-%m-%d"); first = agent._cycle_from(15)
         txt = (f"==mode dual=wan usb mode=lb primary=0 lb=3:1\n==unit 0 if=eth0 proto=dhcp state=2 sb=0 aux=0 ip=x gw=y today={today} 2000000000\n"
-               f"==unit 1 if=usb0 proto=dhcp state=4 sb=0 aux=0 ip= gw= today={today} 0\n==days\n{first} 0 5000000000\n{today} 0 1500000000\n==log\n")
+               f"==unit 1 if=usb0 proto=dhcp state=4 sb=0 aux=0 ip= gw= today={today} 0\n==days\n" + (f"{first} 0 5000000000\n" if first != today else "")
+               + f"{today} 0 1500000000\n==log\n")   # on the 15th itself the bill day IS today: one line for it
         agent._wan_update(txt + "100 1 2\n")
         agent._set_line("0", {"gb": 140}); agent._set_line("1", {"gb": 225, "left": 20})
         v = {x["unit"]: x for x in agent._lines_view()}

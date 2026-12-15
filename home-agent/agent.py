@@ -3972,6 +3972,7 @@ def _usage_view(day=None):
     names = u.get("names", {})
     # this week from Sunday (he asked, Dec 12: the «امبارح» tile became the week, starting every Sunday)
     wk0 = time.strftime("%Y-%m-%d", time.localtime(time.time() - ((time.localtime().tm_wday + 1) % 7) * 86400))
+    wk0 = max(wk0, m0)   # the bill day starts the week again too (he said Dec 15: «لما الباقه تتجدد… تصفر الاسبوع و الشهر»)
     pers = {"today": (today, today), "yday": (yday, yday), "week": (wk0, today), "month": (m0, today)}
     if day and re.match(r"^\d{4}-\d{2}-\d{2}$", str(day)): pers["day"] = (day, day)   # a tap on a day's bar in the chart (he asked, Dec 12)
     devs = {}

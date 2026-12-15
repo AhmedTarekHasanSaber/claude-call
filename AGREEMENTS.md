@@ -122,6 +122,9 @@ Rules for whoever changes this project (a person or Claude):
   silent; the page says «اتصفّرت لوحدها مع الشهر الجديد». Test: `roll_ui.js`. (Dec 15 the house had no internet at
   midnight and the app kept the 14th's «خلص» and 42 GB.) The router's Traffic Analyzer page ends on the 14th, the
   month's last day (round `r21-ta-14th`): «the next 15th» showed 16/12-15/1 on the 15th, all 0.
+  The week starts again on the bill day too (he said Dec 15: «لما الباقه تتجدد يبقي برضو فالاستهلاك تصفر الاسبوع و
+  الشهر»): the week runs from Sunday or the 15th, whichever is later (NAS `_usage_view` `wk0 = max(wk0, m0)`, app
+  `rollUsage` `w0`), and its tile says «من تجديد الباقة 15/12» instead of «من الحد». Test: `roll_ui.js`.
 
 ## The app
 - **The app is «فريدة» (Farida), his personal assistant** (he said Dec 13): the home title, the phone's app name
