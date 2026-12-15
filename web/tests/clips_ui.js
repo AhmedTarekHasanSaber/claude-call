@@ -15,7 +15,8 @@ const { chromium } = require('playwright');
     window.fetch = async (u, o) => { u = String(u);
       if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; lastBody = JSON.parse(j.command || "{}");
         if (lastBody.what === 'clip_tv') { const q = window.__tv; if (!q.now) q.now = lastBody.name; else q.queue.push(lastBody.name); }
-        if (lastBody.what === 'clip_skip') { const q = window.__tv; if (q.now === lastBody.name) window.__finish(); else q.queue = q.queue.filter((x) => x !== lastBody.name); } } catch (e) {} return new Response('{}'); }
+        if (lastBody.what === 'clip_skip' && window.__slowSkip) { const nm = lastBody.name; setTimeout(() => { const q = window.__tv; if (q.now === nm) window.__finish(); }, 15000); }
+        else if (lastBody.what === 'clip_skip') { const q = window.__tv; if (q.now === lastBody.name) window.__finish(); else q.queue = q.queue.filter((x) => x !== lastBody.name); } } catch (e) {} return new Response('{}'); }
       if (u.includes('-st/json')) { const body = lastBody && lastBody.op === 'tvq' ? { id: lastId, kind: 'devices', tvq: JSON.parse(JSON.stringify(window.__tv)) }
           : { id: lastId, kind: 'devices', state: Object.assign({}, state, { tvq: JSON.parse(JSON.stringify(window.__tv)) }), result: "✓" };
         return new Response(JSON.stringify({ event: 'message', message: JSON.stringify(body) }) + '\n'); }
@@ -47,5 +48,12 @@ const { chromium } = require('playwright');
   await hold("c"); n = await nums(); if (n !== 'a:1 b:- c:- d:-') errs.push('long press on the playing one: ' + n);
   await p.evaluate(() => window.__finish()); await p.waitForTimeout(6500);
   n = await nums(); if (n !== 'a:- b:- c:- d:-') errs.push('all done: ' + n);
+  // Dec 15 «لسه مش بعرف اعمل unselect»: pick then take back at once, the NAS slow to drop it from its line: the number
+  // goes at the second tap and doesn't come back with the next look at the NAS's line
+  await p.evaluate(() => { window.__slowSkip = true; document.querySelector('[data-clip="face_b.mp4"]').click(); }); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('[data-clip="face_b.mp4"]').click()); await p.waitForTimeout(300);
+  n = await nums(); if (n !== 'a:- b:- c:- d:-') errs.push('quick take back: ' + n);
+  await p.waitForTimeout(6000);
+  n = await nums(); if (n !== 'a:- b:- c:- d:-') errs.push('quick take back, after the NAS looked: ' + n);
   console.log(errs.join('|') || 'no errors'); await b.close();
 })();

@@ -41,6 +41,10 @@ const { chromium } = require('playwright');
   await p.evaluate(() => document.querySelector('.usrow[data-dev="ph"]').click()); await p.waitForTimeout(700);
   const od = await p.$eval('.usdet', (x) => x.textContent).catch(() => '');
   if (!/DNS خاص/.test(od) || !od.includes('8.8.8.8')) errs.push('own dns note: ' + od.slice(0, 120));
+  // each item's use first on its line, in its own box (he asked Dec 15)
+  const amt = await p.$$eval('.usdet .usl:not(.owndns) .ri b', (bs) => bs.map((b) => (b.firstElementChild && b.firstElementChild.className === 'usamt' ? 'box:' : 'nobox:') + b.textContent));
+  if (!amt.length || !amt.every((t) => /^box:\d+ ميجا/.test(t))) errs.push('use boxes: ' + amt.join(','));
+  await p.evaluate(() => document.querySelector('.usdet').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
   await p.screenshot({ path: T + 'colors-owndns.png' });
   await p.evaluate(() => document.querySelector('.usrow[data-dev="ph"]').click()); await p.waitForTimeout(500);
   await p.evaluate(() => document.querySelector('.useview').scrollTop = 500); await p.waitForTimeout(200);

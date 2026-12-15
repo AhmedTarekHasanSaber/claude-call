@@ -169,6 +169,8 @@ Rules for whoever changes this project (a person or Claude):
   - Devices that ask DNS elsewhere are noted every 3 min (`_own_dns_note`, `/data/own_dns.json`); the usage page says it
     under the device with the fix (Private DNS «تلقائي»), and «اوقفه» warns the block will miss it.
   Tests `ClearerUsageNames`, `colors_ui.js`.
+- What each item took is a box at the start of its line, in its kind's colour, sized to the words (he asked Dec 15
+  «استهلاك كل نوع فاول السطر فمربع»: `.usamt`). Test `colors_ui.js`.
 
 ## Internet lines and plans
 - **The GB left, not only the %** (Dec 15 «مش بس اشوف ال %… عدد ال GB اللي باقيه زي ابلكيشن اتصالات»): each line's bar
@@ -248,6 +250,10 @@ Rules for whoever changes this project (a person or Claude):
   keeps its longest clip and cuts its recording for all its clips' time. Test: `OneTilePerCamera`.
 - **«الكليبات»: a tap picks, a tap on a picked one takes it back** («كل كليك select & unselect», Dec 13): waiting = out
   of the line, playing = it stops (act `clip_skip`); a long press does the same. Test: `clips_ui.js`.
+  Dec 15 «لسه مش بعرف اعمل unselect… الرقم يختفي»: a quick take-back reached the NAS before the pick was in line, and the
+  number stayed till the NAS answered. Now the NAS remembers a take-back of a clip not in line yet (`TVQ["cancel"]`, 60 s)
+  and drops that pick (logged «took it back before it started: not played»), and the app hides the number at once
+  (`dropped`, 30 s). Tests `TakeBackBeforeTheLine`, `clips_ui.js`.
 - «المشاكل»: every problem (open and solved) shows its date and time beside it (`.ptime`: day, date, hour · how long
   ago); an open one's mark is a red glossy disc with × (`.ic.pro`, #f2443a), the same shape as the solved green ✓
   (he asked Dec 13, replacing the bare ×). Test: `solved_ui.js`.
@@ -313,6 +319,12 @@ Rules for whoever changes this project (a person or Claude):
   held 2 s at least and taken over only by one moving 1.5x more. When nothing moves, the last one keeps playing. The
   others are silent then (`volume` gated by time). Logged as «split screen sound: Cam2 0-6, Cam3 6-12». Test:
   `SplitScreenSound`.
+- Dec 15 later «تقريبا مفيش صوت» and «desync فالوقت بين الكاميرتين بيوصل احيانا ل ٣٠ ث»: the tiles and the event clip
+  came from the camera memory, which is video only (the relay's `feed.py` maps `0:v:0`) and runs a changing 29-93 s behind
+  (the lag is measured and guessed). Now `full_span` and `memory_clip` cut from the recording first (`rec_span` =
+  `cam_range.sh`: sound and the true time, waits ~1 min for an end still being written); memory only when the
+  recording doesn't hold the whole span. Logged «tile Cam2 from its recording …» / «clip Cam2 from its recording …»,
+  the json's `from` = recording. Test `CamerasInMemory.test_the_recording_comes_first`.
 
 ## Tailscale on the NAS stays on (Dec 15)
 - The Claude Call and Yasmina connectors and the app away from home come to the NAS through Tailscale (funnel). Dec 15

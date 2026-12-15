@@ -1823,10 +1823,10 @@
             <small>${labs.length ? labs.slice(0, 2).map((x) => dot(x) + esc(x[0]) + " " + sz(x[1])).join(" · ") : "لسه مفيش تفاصيل"}</small>${catBar(u, labs, tot)}</div><span class="usz ${lv.cls || "norm"}"><b>${sz(tot)}</b><small>${lv.txt || PERX().find((x) => x[0] === per)[1]}</small></span></button>
             ${on ? `<div class="usdet"><div class="uspause">${e.paused != null
                 ? `<span>⏸ النت مقطوع عنه ${e.paused ? "لحد " + new Date(e.paused * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "لحد ما ترجّعه"}</span><button class="opt small" data-resume="${esc(e.mac)}">رجّع النت</button>`
-                : `<span>عايز توقفه شوية؟</span><button class="opt small risky" data-pause="${esc(e.mac)}">اقطع النت عنه</button>`}</div>${e.own_dns ? `<div class="usl owndns"><div class="ri"><b>${P.warn}الجهاز ده بيسأل DNS خاص بيه</b><small class="wrap">بيكلّم ${esc(e.own_dns)} بدل الراوتر، فأسماء المواقع اللي بيفتحها مش باينة والمنع بالاسم مش هيمسكه. ${e.own_dns.startsWith("100.100.100.100") ? "ده Tailscale (MagicDNS) على الجهاز: من إعدادات Tailscale بتاعه اقفل «Use Tailscale DNS»" : "من إعدادات الموبايل: Private DNS خليه «تلقائي»"}</small></div></div>` : ""}${labs.map((x) => `<div class="usl"><div class="ri"><b>${dot(x)}${esc(x[0])}</b> <small>${sz(x[1])} · ${CAT[catOf(u, x[0])][0]}</small>
+                : `<span>عايز توقفه شوية؟</span><button class="opt small risky" data-pause="${esc(e.mac)}">اقطع النت عنه</button>`}</div>${e.own_dns ? `<div class="usl owndns"><div class="ri"><b>${P.warn}الجهاز ده بيسأل DNS خاص بيه</b><small class="wrap">بيكلّم <bdi dir="ltr">${esc(e.own_dns)}</bdi> بدل الراوتر، فأسماء المواقع اللي بيفتحها مش باينة والمنع بالاسم مش هيمسكه. ${e.own_dns.startsWith("100.100.100.100") ? "ده Tailscale (MagicDNS) على الجهاز: من إعدادات Tailscale بتاعه اقفل «Use Tailscale DNS»" : "من إعدادات الموبايل: Private DNS خليه «تلقائي»"}</small></div></div>` : ""}${labs.map((x) => `<div class="usl"><div class="ri"><b><span class="usamt" style="--k:${CAT[catOf(u, x[0])][1]}">${sz(x[1])}</span>${esc(x[0])}</b> <small>${CAT[catOf(u, x[0])][0]}</small>
               ${x[2] ? `<span class="usnew">جديد</span>` : ""}<div class="usbar"><i style="width:${Math.max(3, Math.round(x[1] / (big || 1) * 100))}%;background:${CAT[catOf(u, x[0])][1]}"></i></div></div>
               <button class="opt small" data-stop="${esc(e.mac)}|${esc(x[0])}">اوقفه</button></div>`).join("")}
-              ${rest >= 1 ? `<div class="usl"><div class="ri"><b>لسه مش متصنف</b><small>${sz(rest)} · الأسماء بتتجمع من ${u.names_from ? esc(u.names_from.slice(5).split("-").reverse().join("/")) : "النهارده"} بس</small></div></div>` : ""}</div>` : ""}`;
+              ${rest >= 1 ? `<div class="usl"><div class="ri"><b><span class="usamt" style="--k:var(--k-other)">${sz(rest)}</span>لسه مش متصنف</b> <small>الأسماء بتتجمع من ${u.names_from ? esc(u.names_from.slice(5).split("-").reverse().join("/")) : "النهارده"} بس</small></div></div>` : ""}</div>` : ""}`;
         };
         m.innerHTML = `<div class="sheet-bg show" id="usbg"></div><div class="sheet show alwsheet useview"><div>
           <h3>استهلاك النت <small>${sz(all)} · ${PERX().find((x) => x[0] === per)[1]}</small></h3>
@@ -1921,10 +1921,13 @@
       const DN_NIGHT = '<svg class="dnic" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#4A4A4A"/><circle cx="14" cy="16" r="1.3" fill="#fff"/><circle cx="24" cy="10" r="1" fill="#fff"/><circle cx="50" cy="46" r="1.2" fill="#fff"/><circle cx="10" cy="44" r="1" fill="#fff"/><circle cx="53" cy="14" r="1.1" fill="#fff"/><circle cx="44" cy="9" r="0.9" fill="#fff"/><circle cx="37" cy="26" r="14" fill="#FFC83D"/><circle cx="29" cy="20" r="12.5" fill="#4A4A4A"/><g transform="translate(8 30) scale(1.0)" fill="#fff"><circle cx="9" cy="9" r="7"/><circle cx="18" cy="6" r="9"/><circle cx="27" cy="10" r="6"/><rect x="2" y="9" width="31" height="7" rx="3.5"/></g><g transform="translate(33 42) scale(0.62)" fill="#fff"><circle cx="9" cy="9" r="7"/><circle cx="18" cy="6" r="9"/><circle cx="27" cy="10" r="6"/><rect x="2" y="9" width="31" height="7" rx="3.5"/></g></svg>';
       const dn = (c) => c.night === true ? `<span class="cldn moon" title="ليل">${DN_NIGHT}</span>` : c.night === false ? `<span class="cldn sun" title="نهار">${DN_DAY}</span>` : "";
       const asked = {};   // events he sent to the TV from here and the NAS hasn't put in its list yet
+      const dropped = {}; // events he took back: no number at once, even before the NAS's list says so (Dec 15)
       let open = null, justOpen = "";
       // play order (he asked, Dec 12): what plays now is 1, the waiting ones 2, 3… in the order he tapped; a finished one
       // loses its mark. From the NAS (`tvq`: now / queue / done), asked again every 5 s while anything plays or waits.
-      const seq = () => { const q = d.tvq || {}, done = q.done || {}, a = [q.now, ...(q.queue || [])].filter(Boolean);
+      const seq = () => { const q = d.tvq || {}, done = q.done || {};
+        Object.keys(dropped).forEach((k) => { if (Date.now() - dropped[k] > 30000) delete dropped[k]; });
+        const a = [q.now, ...(q.queue || [])].filter((x) => x && !dropped[x]);
         Object.keys(asked).forEach((k) => { if (!a.includes(k) && !(done[k] && done[k] * 1000 > asked[k])) a.push(k); }); return a; };
       let poll = 0;
       const watch = () => { clearTimeout(poll); if (!m.isConnected || !seq().length) return;
@@ -1974,7 +1977,7 @@
         // a tap on a picked one takes it back (he asked Dec 13: every tap = select / unselect), a long press too (Dec 12):
         // waiting = out of the line, on the TV now = it stops and the next one plays
         const unpick = (b, name) => {
-          native.vibrate([20, 40, 20]); delete asked[name];
+          native.vibrate([20, 40, 20]); delete asked[name]; dropped[name] = Date.now();
           const q = d.tvq || (d.tvq = {});
           if (q.queue) q.queue = q.queue.filter((x) => x !== name);
           b.classList.add("skipping"); render();
@@ -1997,7 +2000,7 @@
           if (held) { held = false; return; }
           const name = b.dataset.clip;
           if (seq().includes(name)) { unpick(b, name); return; }
-          asked[name] = Date.now(); native.vibrate(15); render();
+          delete dropped[name]; asked[name] = Date.now(); native.vibrate(15); render();
           // a second event while one plays waits its turn on the NAS and plays after it
           nasDevices({ op: "act", what: "clip_tv", name }).then((r) => { toast(r.result || "✓"); })
             .catch((e) => { delete asked[name]; toast("مقدرتش أوصل للـ NAS: " + e.message); })

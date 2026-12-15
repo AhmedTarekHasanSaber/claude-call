@@ -1954,12 +1954,18 @@ def memory_clip(name):
     t0, t1 = ev - CLIP_PRE, min(max(ev_end, ev) + CLIP_POST, time.time() - 1)
     have = float(_probe(fp).get("duration") or 0)
     if start and start <= t0 + 3 and start + have >= t1 - 3: return False   # it already holds the whole span
-    tmp = "mem-" + name
-    r = ring_span(cam, t0, t1, out=tmp)
+    tmp = "mem-" + name; src = "recording"
+    r = rec_span(cam, t0, t1, out=tmp, limit=60)   # the recording first: it has the sound and the true time (Dec 15)
+    if not (r and r[1] <= t0 + 3 and r[2] >= t1 - 3 and r[2] - r[1] > have + 1):
+        if r:
+            try: os.remove(os.path.join(CLIPS, tmp))
+            except OSError: pass
+        src = "memory"; r = ring_span(cam, t0, t1, out=tmp)
     if not r: return False
     try:
         os.replace(os.path.join(CLIPS, tmp), fp)
-        m.update({"start": r[1], "end": r[2], "event": ev, "from": "memory"})
+        if src == "recording": cam_log(f"clip {cam} from its recording ({time.strftime('%H:%M:%S', time.localtime(r[1]))}, {int(r[2] - r[1])} s)")
+        m.update({"start": r[1], "end": r[2], "event": ev, "from": src})
         with open(jp, "w") as f: json.dump(m, f)
         return True
     except OSError as e:
@@ -2022,23 +2028,38 @@ def motion_setup():
     cam_log("motion-only recording: " + result[:300])
     report(result, sid, "الكاميرات")
 
-def full_span(name, cam, t0, t1, limit=240):
-    """The camera's own recording for t0..t1 (so its tile is never black), as (name, start, end), or None.
-    From memory first (the last minutes of every camera), else the NAS's recording."""
-    r = ring_span(cam, t0, t1)
-    if r: return r
+def rec_span(cam, t0, t1, out=None, limit=150):
+    """That camera's t0..t1 from its recording (`cam_range.sh`), as (name, start, end), or None. The recording has the
+    camera's sound and its true time (Dec 15 he heard almost nothing and saw the two cameras up to 30 s apart: the
+    memory is video only and runs a changing 29-93 s behind). An end still being written is waited for (~1 min)."""
     if not (cam and os.path.exists(RANGE_SCRIPT)): return None
-    out = f"rng-{re.sub(r'[^A-Za-z0-9]', '', cam) or 'cam'}-{int(t0)}-{int(t1)}.mp4"
-    fp = os.path.join(CLIPS, out)
+    out = out or f"rng-{re.sub(r'[^A-Za-z0-9]', '', cam) or 'cam'}-{int(t0)}-{int(t1)}.mp4"
+    fp = os.path.join(CLIPS, out); best = None; dl = time.time() + limit
     try:
-        r = subprocess.run(["sh", RANGE_SCRIPT, cam, str(int(t0)), str(int(t1) + 1), fp], capture_output=True, text=True, timeout=limit)
-        if r.returncode != 0 or not os.path.exists(fp) or os.path.getsize(fp) < 10000: return None
-        m = re.search(r"offset\s+([\d.]+)", r.stdout or ""); off = float(m.group(1)) if m else 0.0
-        dur = float(_probe(fp).get("duration") or 0)
-        if dur < 2: return None
-        return out, t0 + off, t0 + off + dur
+        for _ in range(4):
+            r = subprocess.run(["sh", RANGE_SCRIPT, cam, str(int(t0)), str(int(t1) + 1), fp], capture_output=True, text=True,
+                               timeout=max(20, dl - time.time()))
+            if r.returncode != 0 or not os.path.exists(fp) or os.path.getsize(fp) < 10000: return best
+            m = re.search(r"offset\s+([\d.]+)", r.stdout or ""); off = float(m.group(1)) if m else 0.0
+            dur = float(_probe(fp).get("duration") or 0)
+            if dur < 2: return best
+            best = (out, t0 + off, t0 + off + dur)
+            if best[2] >= t1 - 2 or time.time() > t1 + 150 or time.time() + 25 > dl: return best
+            time.sleep(20)   # the file being written: its end comes a little later
+        return best
     except Exception as e:
-        cam_log(f"full span {cam}: {e}"); return None
+        cam_log(f"recording {cam}: {e}"); return best
+
+def full_span(name, cam, t0, t1, limit=240):
+    """The camera's own recording for t0..t1 (so its tile is never black, with its sound, on the true clock), as
+    (name, start, end), or None. From the NAS's recording first, else memory (video only, its lag guessed)."""
+    r = rec_span(cam, t0, t1, limit=limit)
+    if r and r[1] <= t0 + 2 and r[2] >= t1 - 2:
+        cam_log(f"tile {cam} from its recording ({time.strftime('%H:%M:%S', time.localtime(r[1]))}, {int(r[2] - r[1])} s)")
+        return r
+    m = ring_span(cam, t0, t1)
+    if m: return m
+    return r
 
 def meta_setup():
     result, sid = run_claude(
@@ -2562,7 +2583,7 @@ clip_busy = threading.Lock()   # one round on the TV at a time (two taps on «ا
 replay_q = []   # events he picked in the app while another was on the TV: they play after it, in order
 # what the TV plays now, what waits, what finished (he asked, Dec 12: a played event loses its mark in the app,
 # the picked ones show their play order)
-TVQ = {"now": "", "done": {}}
+TVQ = {"now": "", "done": {}, "cancel": {}}   # cancel: taken back before the NAS had it in the line (name -> when)
 def clip_skip(name):
     """A long press on an event in «الكليبات» (he asked, Dec 12): waiting = out of the line; on the TV now = it stops
     and the next one in the line plays."""
@@ -2573,7 +2594,10 @@ def clip_skip(name):
     if name and name == TVQ["now"]:
         TVQ["skip"] = name; cam_log(f"replay {name}: stop asked from the app")
         return "وقفته" + ("، واللي بعده هيشتغل" if replay_q else "")
-    return "الحدث ده مش شغال ولا في الدور"
+    # Dec 15 «لسه مش بعرف اعمل unselect»: a quick second tap can reach the NAS before the first: the pick that comes
+    # after it within a minute is dropped instead of playing
+    if name: TVQ.setdefault("cancel", {})[name] = time.time(); cam_log(f"replay {name}: taken back before it reached the line")
+    return "اتشال من الدور"
 
 def tvq_view():
     now = time.time(); TVQ["done"] = {k: v for k, v in TVQ["done"].items() if now - v < 900}
@@ -2655,6 +2679,9 @@ def clips_his_tv(what):
 
 def clip_round(replay=None):
     if replay:
+        c = TVQ.setdefault("cancel", {})
+        for k in [k for k, v in c.items() if time.time() - v > 60]: del c[k]
+        if c.pop(replay, None): cam_log(f"replay {replay}: he took it back before it started: not played"); return
         if replay == TVQ["now"]: cam_log(f"replay {replay}: it is on the TV now"); return   # tapped again while it plays: not a second time
         if not clip_busy.acquire(blocking=False):
             with clip_lock:

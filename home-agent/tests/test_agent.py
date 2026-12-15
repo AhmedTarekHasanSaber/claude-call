@@ -399,7 +399,8 @@ class ClipsNoTwice(Base):
         agent.replay_q[:] = ["a.mp4", "b.mp4"]; agent.TVQ["now"] = "p.mp4"
         self.assertIn("اتشال", agent.clip_skip("a.mp4")); self.assertEqual(agent.replay_q, ["b.mp4"])
         self.assertIn("وقفته", agent.clip_skip("p.mp4")); self.assertEqual(agent.TVQ.get("skip"), "p.mp4")
-        self.assertIn("مش شغال", agent.clip_skip("z.mp4"))
+        self.assertIn("اتشال", agent.clip_skip("z.mp4"))   # not there yet: its pick, if it comes, is dropped (Dec 15)
+        agent.TVQ["cancel"] = {}
         agent.TVQ["now"] = ""; agent.TVQ.pop("skip", None); agent.replay_q[:] = []
 
 
@@ -601,6 +602,31 @@ class CamerasInMemory(unittest.TestCase):
         self.assertAlmostEqual(float(agent._probe(fp).get("duration") or 0), 11, delta=0.6)
         self.assertFalse(os.path.exists(os.path.join(self.clips, "mem-c1.mp4")))
         self.assertFalse(agent.memory_clip("c1.mp4"))   # already whole: left alone
+
+    def test_the_recording_comes_first(self):
+        # Dec 15 «تقريبا مفيش صوت» and the cameras up to 30 s apart: memory is video only and its lag changes; the
+        # recording has the sound and the true time, so tiles and the event clip come from it, memory only without it
+        import subprocess
+        rs = os.path.join(self.d, "range.sh")
+        open(rs, "w").write('ffmpeg -v error -y -f lavfi -i testsrc=size=320x180:rate=15:duration=$(($3-$2)) '
+                            '-f lavfi -i sine=duration=$(($3-$2)) -c:v libx264 -c:a aac -shortest "$4"\n')
+        real = agent.RANGE_SCRIPT; agent.RANGE_SCRIPT = rs
+        try:
+            r = agent.full_span(None, "Cam2", self.t + 5, self.t + 27)
+            self.assertTrue(r and r[0].startswith("rng-") and not r[0].endswith("m.mp4"), (r, self.logs))
+            self.assertTrue(agent._has_audio(os.path.join(self.clips, r[0])))
+            fp = os.path.join(self.clips, "c2.mp4")
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=15:duration=4", "-c:v", "libx264", fp], check=True)
+            json.dump({"camera": "Cam2", "start": self.t + 14, "event": self.t + 15, "event_end": self.t + 16}, open(fp[:-4] + ".json", "w"))
+            rp = (agent.CLIP_PRE, agent.CLIP_POST); agent.CLIP_PRE, agent.CLIP_POST = 5, 5
+            try: self.assertTrue(agent.memory_clip("c2.mp4"), self.logs)
+            finally: agent.CLIP_PRE, agent.CLIP_POST = rp
+            self.assertEqual(json.load(open(fp[:-4] + ".json"))["from"], "recording")
+            self.assertTrue(agent._has_audio(fp))
+            os.remove(rs)   # no recording: memory, as before
+            r = agent.full_span(None, "Cam2", self.t + 5, self.t + 27)
+            self.assertTrue(r and r[0].endswith("m.mp4"), (r, self.logs))
+        finally: agent.RANGE_SCRIPT = real
 
     def test_a_hole_is_not_joined_over(self):
         os.rename(os.path.join(self.d, "Cam2", f"{self.t + 10}.ts"), os.path.join(self.d, "Cam2", "x"))
@@ -1039,3 +1065,19 @@ class ClearerUsageNames(Base):
         try: per, ips = agent._flows_record("10.0.0.5 20.26.156.216 5000000\n==dns\n", {"10.0.0.5": "aa:bb:cc:00:00:01"})
         finally: agent._ip_names = real
         self.assertEqual(per["aa:bb:cc:00:00:01"], {"GitHub": 5000000})
+
+
+class TakeBackBeforeTheLine(Base):
+    """Dec 15 «لسه مش بعرف اعمل unselect»: the second tap reached the NAS before the first; the pick then played."""
+    def test_pick_after_its_take_back_is_dropped(self):
+        agent.TVQ.update(now="", cancel={})
+        self.assertEqual(agent.clip_skip("mix-a.mp4"), "اتشال من الدور")
+        ran = []
+        class Busy:
+            def acquire(self, *a, **k): ran.append(1); return False
+            def locked(self): return True
+        real = agent.clip_busy; agent.clip_busy = Busy()
+        try: agent.clip_round(replay="mix-a.mp4")
+        finally: agent.clip_busy = real
+        self.assertEqual(ran, [])
+        self.assertNotIn("mix-a.mp4", agent.replay_q)
