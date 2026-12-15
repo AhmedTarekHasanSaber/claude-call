@@ -147,6 +147,16 @@ Rules for whoever changes this project (a person or Claude):
   `event` / `event_end` in each clip's json; `memory_clip` remakes each new event clip from memory, 30 s before the event
   to 30 s after, full size and TV-ready («clip CamN from memory»). Test: `test_event_clip_from_memory`.
 
+## Usage names he can read and block (he asked Dec 15: unclear or missing names; blocking what pulls is very useful to him)
+- The NAS is one device: it has two network cards (…:13 / …:14); the router's totals landed on one, our names on the
+  other. `_siblings` / `_boxes` merge cards with the same maker block and a number within 3 (never random phone
+  addresses) into the card with the most bytes (`macs` in the view, `d14` summed); a block on it goes on both cards
+  (cc-block `mac+mac`). Test `OneMachineTwoCards`.
+- Unclear names (`_unclear`: Cloudflare / Microsoft / Google «other», Akamai, AWS, Fastly, «مش معروف», «مش واضح»): their
+  addresses are kept per day and device (`usage_names.json` `gip`, 3 days) so a better name can be put on them.
+  `unames_probe_once` (`/data/unames_probe_1215`, -diag probe «unames») reads who asks DNS elsewhere than the router,
+  DoH, Traffic Analyzer's own app names today, the NAS cards, and the evidence behind unclear names.
+
 ## Internet lines and plans
 - **The GB left, not only the %** (Dec 15 «مش بس اشوف ال %… عدد ال GB اللي باقيه زي ابلكيشن اتصالات»): each line's bar
   (home and the usage page) says «باقي 222.17 جيجا» and under it «من 225 · 98٪» (`leftHtml`, two decimals rounded
@@ -240,6 +250,7 @@ Rules for whoever changes this project (a person or Claude):
 - **The call's top says «فريدة»** (Dec 15 «لما حد يتصل بيا يبقي اسم فريد او فريده ظاهر و تحته ايكون اللي بيتصل و اسمه
   بخط اصغر»): `aiName()` big (فريد with a male voice, changes with the voice mid-call), under it the caller's icon
   (small `call-av sm`) and name, then the topic. Test `callhead_ui.js`.
+  When he dials, no «قول عايز تعمل إيه» under it (he said Dec 15 «لما بتصل شيل كلمه قول عايز تعمل إيه»): empty.
 - A call rings only once Claude's greeting is ready (APK 37 `pendingRing` + `Native.helloReady`).
 - Reply in Egyptian colloquial Arabic; the voice never says «سلام» alone or «وصلت».
 

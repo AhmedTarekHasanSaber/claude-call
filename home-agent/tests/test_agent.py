@@ -966,3 +966,31 @@ class UiOrderKept(unittest.TestCase):
             agent.ui_order_set({"key": "", "ids": ["x"], "at": 9}); agent.ui_order_set("junk")
             self.assertEqual(agent.ui_order(), {"devices": {"ids": ["tv", "live"], "at": 2}, "quick": {"ids": ["desk"], "at": 5}})
         finally: agent.UI_ORDER_FILE = real
+
+
+class OneMachineTwoCards(Base):
+    """Dec 15: the NAS showed twice: «NAS» with the router's totals and no names, «NAS-Server» with the names."""
+    def test_nas_cards_are_one_device(self):
+        today = time.strftime("%Y-%m-%d")
+        json.dump({"names": {"6c:1f:f7:a9:5d:14": "NAS", "6c:1f:f7:a9:5d:13": "NAS-Server", "a6:00:00:00:00:01": "Phone",
+                             "a6:00:00:00:00:02": "Phone2"},
+                   "days": {today: {"6c:1f:f7:a9:5d:14": [1500e6, 100e6], "6c:1f:f7:a9:5d:13": [7e6, 0],
+                                    "a6:00:00:00:00:01": [50e6, 0], "a6:00:00:00:00:02": [40e6, 0]}}}, open(agent.USAGE, "w"))
+        json.dump({"days": {today: {"6c:1f:f7:a9:5d:13": {"GitHub": 900e6, "Claude": 50e6}}}}, open(agent.USAGE_NAMES, "w"))
+        v = agent._usage_view()
+        nas = [e for e in v["devices"] if e["name"].startswith("NAS")]
+        self.assertEqual(len(nas), 1)
+        self.assertEqual(nas[0]["name"], "NAS")
+        self.assertEqual(nas[0]["macs"], ["6c:1f:f7:a9:5d:14", "6c:1f:f7:a9:5d:13"])
+        self.assertEqual(nas[0]["today"][1][0], ["GitHub", 900.0])
+        self.assertEqual(nas[0]["d14"][-1], 1607)
+        # random phone addresses next to each other are never merged
+        self.assertEqual(len([e for e in v["devices"] if e["name"].startswith("Phone")]), 2)
+
+    def test_unclear_addresses_kept(self):
+        names = {"1.2.3.4": ["", "", "CLOUDFLARENET", time.time()], "5.6.7.8": ["www.youtube.com", "", "", time.time()]}
+        real = agent._ip_names; agent._ip_names = lambda ips, dns: names
+        try: per, ips = agent._flows_record("10.0.0.5 1.2.3.4 5000000\n10.0.0.5 5.6.7.8 7000000\n==dns\n", {"10.0.0.5": "aa:bb:cc:00:00:01"})
+        finally: agent._ip_names = real
+        g = json.load(open(agent.USAGE_NAMES))["gip"][time.strftime("%Y-%m-%d", time.localtime(time.time() - 60))]
+        self.assertEqual(g, {"aa:bb:cc:00:00:01": {"1.2.3.4": 5000000}})

@@ -3095,7 +3095,7 @@
         <!-- he asked Dec 15: «فريدة» (or «فريد» with a male voice) big, and under it who calls, its icon and name smaller -->
         <div class="call-name call-ai">${aiName()}</div>
         <div class="call-who">${avatarHTML(q.app === "claude" || /^Claude/.test(q.title || "") ? (q.source || "") + "|" + q.title : (q.source || q.title), q.icon, "call-av sm", q.app === "claude" || /^Claude/.test(q.title || ""), (q.title || "") + " " + (q.caller || "").replace(/^Claude Code ·?\s*/, ""))}<span dir="auto">${esc(title)}</span></div>
-        <div class="call-meta" id="meta">${isDial ? "قول عايز تعمل إيه" : busy ? "إنت في مكالمة: رد بلمسة" : q.caller ? esc(q.caller) : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
+        <div class="call-meta" id="meta">${isDial ? "" : busy ? "إنت في مكالمة: رد بلمسة" : q.caller ? esc(q.caller) : project ? "مشروع " + esc(project) : TOPICS[q.topic] && q.topic !== "decision" ? esc(TOPICS[q.topic]) : "محتاج قرار"}</div>
       </div>
       ${isDial ? "" : `<div class="reason" id="reason"><span class="cat">${esc(TOPICS[q.topic] || "قرار")}</span><span class="rt">${esc(shortReason(q.question))}</span></div>`}
       <div class="caption" id="cap"></div>

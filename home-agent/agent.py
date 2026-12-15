@@ -3731,6 +3731,13 @@ def _label(n):
     if own: return "مش معروف (" + own.split()[0][:24] + ")"
     return "مش معروف"
 
+GENERIC_LABELS = {"Microsoft (حاجات تانية)", "Google (حاجات تانية)", "Akamai (تحميلات ومواقع كبيرة)", "Cloudflare (مواقع كتير)",
+                  "Amazon / AWS (مواقع كتير)", "Fastly (مواقع كتير)"}
+
+def _unclear(lab):
+    """A name that doesn't say what it is: a big network many sites share, or one we couldn't name."""
+    return lab in GENERIC_LABELS or lab.startswith("مش معروف") or "مش واضح" in lab
+
 def _flows_record(flows_txt, ip2mac):
     """The router's sums since the last quarter -> {mac: {label: bytes}}, {mac: {label: {ip: bytes}}}; added to USAGE_NAMES."""
     part, _, dns_txt = flows_txt.partition("==dns")
@@ -3759,6 +3766,16 @@ def _flows_record(flows_txt, ip2mac):
     for labs in per.values():
         for lab in labs: first.setdefault(lab, day)
     seen.update(ev)   # what each unclear name was (dns name, reverse name, owner, an address), for naming it
+    # the addresses behind the unclear names (Cloudflare, «Microsoft (other)», «مش معروف»…) per day and device, so a
+    # better name found later (another device's DNS answer, the router's own app guess) can be put on them (Dec 15)
+    gip = u.setdefault("gip", {}); gd = gip.setdefault(day, {})
+    for mac, labs in ips.items():
+        for lab, d in labs.items():
+            if not _unclear(lab): continue
+            m = gd.setdefault(mac, {})
+            for ip, b in d.items(): m[ip] = m.get(ip, 0) + b
+            if len(m) > 300: gd[mac] = dict(sorted(m.items(), key=lambda x: -x[1])[:200])
+    for k in sorted(gip)[:-3]: del gip[k]
     if len(seen) > 3000: u["seen"] = dict(list(seen.items())[-2000:])
     json.dump(u, open(USAGE_NAMES + ".tmp", "w"), ensure_ascii=False); os.replace(USAGE_NAMES + ".tmp", USAGE_NAMES)
     return per, ips
@@ -4090,6 +4107,11 @@ def block_name(mac, name, label, said="", scope="device"):
     the router drops that device's DNS questions for them (cc-block.sh), nothing else of the device changes."""
     mac = "all" if scope == "all" else str(mac).lower()
     if mac != "all" and not re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac): return "الجهاز ده مالوش عنوان واضح"
+    if mac != "all":   # its other network cards (the NAS has two) get the same block
+        try: known = set(json.load(open(USAGE)).get("names", {})) | set(_ip2mac.values())
+        except (OSError, ValueError): known = set(_ip2mac.values())
+        rmac = "+".join([mac] + sorted(m for m in known if _siblings(mac, m)))
+    else: rmac = mac
     doms = _block_domains(label)
     if not doms: return f"«{label}» اسم عام (فيه حاجات كتير)، لو اتمنع هيوقف حاجات تانية؛ مش هقدر أمنعه لوحده"
     where = "كل البيت" if mac == "all" else name
@@ -4104,7 +4126,7 @@ def block_name(mac, name, label, said="", scope="device"):
     def run():
         try:
             _sync_router_scripts()
-            out = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-block.sh add {bid} {mac} {','.join(doms)}"], capture_output=True, text=True, timeout=60).stdout
+            out = subprocess.run(["ssh", "router", f"sh /jffs/scripts/cc-block.sh add {bid} {rmac} {','.join(doms)}"], capture_output=True, text=True, timeout=60).stdout
             ok = "blocked " + bid in out
             _blk_set(bid, state="on" if ok else "failed", note="" if ok else (out.strip() or "الراوتر مارجعش")[-150:])
             if ok and mac == "all": _blocks_merge()
@@ -4268,6 +4290,25 @@ def _month_total_gb(u):
     try: return usage_table(_cycle()[0], time.strftime("%Y-%m-%d"), u)["total_gb"] if u.get("days") else None
     except Exception: return None
 
+def _siblings(a, b):
+    """Two network cards of one machine: the same maker block and nearly the same number (the NAS: …:5d:13 / …:5d:14).
+    Random phone addresses (locally administered) never count."""
+    try:
+        if a == b or a[:15] != b[:15] or int(a[:2], 16) & 2: return False
+        return abs(int(a[15:], 16) - int(b[15:], 16)) <= 3
+    except ValueError: return False
+
+def _boxes(macs, ud, names):
+    """{mac: the mac that stands for its machine}: the card with the most bytes counted, its name kept."""
+    tot = {m: sum(sum((d.get(m) or [0, 0])) for d in ud.values()) for m in macs}
+    out = {}
+    for m in sorted(macs, key=lambda x: -tot.get(x, 0)):
+        if m in out: continue
+        out[m] = m
+        for o in macs:
+            if o not in out and _siblings(m, o): out[o] = m
+    return out
+
 def _usage_view(day=None):
     """For «استهلاك النت» in the app: per device today / yesterday / this month (from the 15th): the total (Traffic
     Analyzer, what the router itself counted) and what it went on, by plain names (ours)."""
@@ -4297,10 +4338,19 @@ def _usage_view(day=None):
                     d = devs.setdefault(mac, {}).setdefault(k, [0, {}])[1]
                     for lab, by in labs.items(): lab = learned.get(lab, lab); d[lab] = d.get(lab, 0) + by
     paused = _paused()
+    ud = u.get("days") or {}
+    box = _boxes(set(devs), ud, names)
+    for mac, prim in box.items():   # the NAS has two cards: Traffic Analyzer counted one, our names landed on the other (Dec 15)
+        if mac == prim: continue
+        for k, (tot, labs) in devs.pop(mac).items():
+            t = devs.setdefault(prim, {}).setdefault(k, [0, {}]); t[0] += tot
+            for lab, by in labs.items(): t[1][lab] = t[1].get(lab, 0) + by
     new = {learned.get(l, l) for l, d in firsts.items() if d == today and min(firsts.values()) < today}   # first seen today (not the first day of all)
     out = []
     for mac, ps in devs.items():
         e = {"mac": mac, "name": names.get(mac, mac)}
+        sib = sorted(m for m, p in box.items() if p == mac and m != mac)
+        if sib: e["macs"] = [mac] + sib
         if mac in paused: e["paused"] = paused[mac]
         for k, (tot, labs) in ps.items():
             top = sorted(labs.items(), key=lambda x: -x[1])
@@ -4312,10 +4362,9 @@ def _usage_view(day=None):
     except OSError: wu = 0
     # the last 14 days, house total and per device (MB), for the page's chart
     days14 = [time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400)) for i in range(13, -1, -1)]
-    ud = u.get("days") or {}
     house14 = [round(sum(a + b for a, b in (ud.get(dd) or {}).values()) / 1e6) for dd in days14]
     for e in out:
-        e["d14"] = [round(sum((ud.get(dd) or {}).get(e["mac"], [0, 0])) / 1e6) for dd in days14]
+        e["d14"] = [round(sum(sum((ud.get(dd) or {}).get(m, [0, 0])) for m in e.get("macs", [e["mac"]])) / 1e6) for dd in days14]
     return {"from": m0, "week_from": wk0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
             "quota_gb": _plan_gb()[0], "plan_gb": _quota().get("gb") or 0, "topup": _plan_gb()[1], "month_total_gb": _month_total_gb(u),
             "lines": _lines_view(), "cats": LABEL_CAT}
@@ -4620,6 +4669,45 @@ def _set_topup(gb, base=None):
             except (OSError, ValueError): base = 0
         q["topup"] = {"gb": float(gb), "base": round(base, 2), "cycle": _cycle()[0], "at": time.time()}
     _quota_save(q); return q
+
+def unames_probe_once():
+    """Dec 15 he said the usage names are unclear («Cloudflare (مواقع كتير)», «Microsoft (حاجات تانية)», «Netutils (مش
+    واضح)», the NAS with none). Once, read-only: which devices ask DNS somewhere other than the router (then dnsmasq never
+    sees their names), what the router's own app guess (Traffic Analyzer) calls today's traffic, the NAS's two cards, and
+    the evidence behind the unclear names. To /data/unames_probe.txt and -diag (probe «unames»)."""
+    mark = "/data/unames_probe_1215"
+    if os.path.exists(mark): return
+    time.sleep(150)
+    cmd = ("ip=$(nvram get lan_ipaddr); pre=${ip%.*}.; echo == dns-elsewhere; "
+           "grep -E ' dport=(53|853) ' /proc/net/nf_conntrack | awk -v r=$ip '{ s=\"\"; d=\"\"; p=\"\"; for (i=1;i<=NF;i++) { if ($i ~ /^src=/ && s==\"\") s=substr($i,5); else if ($i ~ /^dst=/ && d==\"\") d=substr($i,5); else if ($i ~ /^dport=/ && p==\"\") p=substr($i,7) } "
+           "if (d != r) print s, d, p }' | sort | uniq -c | sort -nr | head -25; "
+           "echo == doh; grep ' dport=443 ' /proc/net/nf_conntrack | grep -E 'dst=(1\\.1\\.1\\.1|1\\.0\\.0\\.1|8\\.8\\.8\\.8|8\\.8\\.4\\.4|9\\.9\\.9\\.9|149\\.112\\.112\\.112|94\\.140\\.14\\.14|208\\.67\\.222\\.222|45\\.90\\.28\\.0) ' "
+           "| awk '{ for (i=1;i<=NF;i++) if ($i ~ /^(src|dst)=/) printf \"%s \", $i; print \"\" }' | awk '{ print $1, $2 }' | sort | uniq -c | sort -nr | head -15; "
+           "echo == dnsmasq-users; tail -c 300000 /tmp/ccdns.log 2>/dev/null | grep -o 'from [0-9.]*' | sort | uniq -c | sort -nr | head; "
+           "echo == ta; sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db \"select lower(mac), app_name, cat_name, round(sum(tx+rx)/1e6,1) from traffic "
+           "where timestamp >= strftime('%s','now') - 86400 and app_name != 'Live (this hour)' group by 1,2,3 having sum(tx+rx) > 3e6 order by 4 desc limit 70\"; "
+           "echo == nas; grep -i '6c:1f:f7' /var/lib/misc/dnsmasq.leases /proc/net/arp; "
+           "echo == upstream; grep -E '^(server|no-resolv|strict)' /etc/dnsmasq.conf | head; nvram get dnspriv_enable; nvram get vpn_client1_adns")
+    try: out = subprocess.run(["ssh", "router", cmd], capture_output=True, text=True, timeout=120).stdout
+    except Exception as e: out = f"ssh: {e}"
+    try:
+        un = json.load(open(USAGE_NAMES)); ln = _learned()
+        seen = {k: v for k, v in un.get("seen", {}).items() if _unclear(k) or "netutil" in k.lower() or "netutil" in json.dumps(v).lower()}
+        odd = {k: v for k, v in ln.items() if "مش واضح" in str(v) or "netutil" in (k + str(v)).lower()}
+        ipn = json.load(open(IP_NAMES))
+        today = time.strftime("%Y-%m-%d")
+        gip = un.get("gip", {}).get(today, {})
+        tops = {m: [[ip, round(b / 1e6, 1)] + (ipn.get(ip) or [])[:3] for ip, b in sorted(d.items(), key=lambda x: -x[1])[:8]] for m, d in gip.items()}
+        out += "\n== seen\n" + json.dumps(dict(list(seen.items())[-25:]), ensure_ascii=False)
+        out += "\n== learned-unclear\n" + json.dumps(odd, ensure_ascii=False)[:1500]
+        out += "\n== unclear-ips-today\n" + json.dumps(tops, ensure_ascii=False)
+    except Exception as e: out += f"\n== local: {e}"
+    try: open("/data/unames_probe.txt", "w").write(out)
+    except OSError: pass
+    open(mark, "w").write(time.ctime())
+    for i in range(0, min(len(out), 14000), 3400):
+        ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "unames", "part": i // 3400, "out": out[i:i + 3400]})
+        time.sleep(3)
 
 def ddns_probe_once():
     """Dec 12: he wants the app to reach the NAS from outside without ntfy (ntfy shut the house out after 250 posts),
@@ -6269,6 +6357,7 @@ if __name__ == "__main__":
     threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
+    threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
     threading.Thread(target=lines_seed_once, daemon=True).start()   # Dec 13: 140 finished, 225 has 14.81 GB
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
