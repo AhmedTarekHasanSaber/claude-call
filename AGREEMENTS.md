@@ -144,7 +144,9 @@ Rules for whoever changes this project (a person or Claude):
   from the recording being written (`feed.py`, ~30-45 s behind), not from the cameras; its `/rec` mount now points
   at `/volume1/Surveillance1` (compose backup `docker-compose.yml.bak-20261213`). Never switch to events-only while the
   relay reads the recording. He asked to keep the camera codes on the NAS (for a direct relay, under a second behind):
-  not done yet. (Earlier entry, kept for the history:)
+  Dec 15 the live view showed Cam2 37 s and Cam3 28 s behind (9 s apart; he wants «مع بعض بالثانيه»):
+  `direct_relay_setup` (once, `/data/cam_direct.done`) has the NAS's Claude point cam-live's cam2/cam3 straight at the
+  cameras (logins only in cam-live's config on the NAS, never printed), with sound, feed.py kept as camNrec. (Earlier entry, kept for the history:)
 - Recording on motion only (he agreed Dec 13, «ايوه غيّره لعند الحركة وخلّي الكليب ياخد من الذاكرة»: the HDDs ticked all day
   from the all-day recording on `/volume2/Surveillance`): `motion_setup` (once, `/data/rec_motion.done`, only while the
   memory holds every camera) has the NAS's Claude switch Surveillance to motion/events only and the face script write

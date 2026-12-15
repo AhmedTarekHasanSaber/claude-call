@@ -1510,6 +1510,34 @@ def build_mosaic(group):
     except OSError: pass
     return None
 
+DIRECT_DONE = "/data/cam_direct.done"   # the relay takes each camera straight from it (Dec 15, «مع بعض بالثانيه»)
+
+def direct_relay_setup():
+    """Once (he asked Dec 15: the two cameras live on the TV were 9 s apart and ~30 s behind; «عايزهم مع بعض بالثانيه»).
+    cam-live fed each camera from its recording being written (feed.py), each with its own delay, video only. Now the
+    NAS's Claude points it straight at the cameras (their logins stay on the NAS), with their sound; the recording feed
+    stays as the fallback."""
+    open(DIRECT_DONE, "w").write("started " + time.strftime("%F %T"))
+    result, sid = run_claude(
+        "مهمة طلبها صاحب البيت: البث الحي للكاميرات على التلفزيون فيه فرق ~10 ثواني بين Cam2 وCam3 ومتأخر ~30 ثانية، ومن غير صوت. "
+        "هو عايز الكاميرات مع بعض بالثانية. السبب: الـ relay بتاع cam-live (mediamtx في /volume1/docker/cam-live) بياخد كل كاميرا "
+        "من التسجيل اللي بيتكتب (feed.py، ‎-map 0:v:0) مش من الكاميرا نفسها. "
+        f"اقرا {CAM_NOTES} و/volume1/docker/cam-live كله. المطلوب: rtsp://127.0.0.1:8554/cam2 و/cam3 ياخدوا من الكاميرا نفسها على "
+        "الشبكة على طول (rtsp over tcp، الصورة والصوت)، وfeed.py يفضل احتياطي باسم تاني (cam2rec / cam3rec) مش ممسوح. "
+        "عنوان كل كاميرا وبيانات دخولها خدها من إعدادات Surveillance Center على الـ NAS نفسه (أو من الملفات اللي على الـ NAS). "
+        "قواعد صارمة: الباسوردات وأكواد التحقق متتكتبش أبدا في أي مخرج أو لوج أو ملف ملاحظات أو git، بس في إعدادات cam-live على الـ NAS. "
+        "ماتغيرش إعدادات Surveillance Center ولا التسجيل (All-day على Volume 1 يفضل زي ما هو). ماتلمسش كاميرا hasky ولا القناة ولا الراوتر. "
+        "اعمل نسخة احتياطية من كل ملف قبل ما تغيّره. "
+        "اتأكد بعدها: ffprobe على rtsp://127.0.0.1:8554/cam2 و/cam3 يطلع h264 وصوت؛ وفريم من كل واحدة الساعة المطبوعة عليها "
+        "تبقى قريبة من الساعة دلوقتي (أقل من 3 ثواني) والاتنين مع بعض في حدود ثانية. "
+        "لو كاميرا مش بتقبل اتصال تاني (Surveillance شايلها) أو مالقيتش بياناتها، رجّع الكاميرا دي للـ feed القديم من النسخة الاحتياطية وقول ليه بالظبط. "
+        f"ضيف اللي عملته في {CAM_NOTES} (من غير أي باسورد). "
+        "في الآخر قول في جملتين: الكاميرات بقت مباشرة ولا لأ، والفرق بينهم والتأخير بقى كام ثانية.",
+        mode="command")
+    open(DIRECT_DONE, "w").write(time.strftime("%F %T"))
+    cam_log("direct relay: " + result[:400]); diag("direct relay: " + result[:600])
+    report(result, sid, "الكاميرات")
+
 RANGE_SCRIPT = "/data/cam_range.sh"   # `cam_range.sh <camera> <start epoch> <end epoch> <out.mp4>`: that camera's recording for that time
 RANGE_DONE = "/data/cam_range2.done"   # (2: again after All-day recording was turned on)
 
@@ -5099,6 +5127,8 @@ def watch_faces():
                 range_setup()
             elif os.path.exists(FACE_SCRIPT) and not os.path.exists(HOLISTIC_TEST):
                 holistic_test()
+            elif os.path.exists(CAM_FILE) and os.path.exists(LIVE_DONE) and not os.path.exists(DIRECT_DONE):
+                direct_relay_setup()
             elif os.path.exists(FACE_SCRIPT) and not os.path.exists(MOTION_DONE) and _ring_ok() and all(len(_ring_segs(c)) > 20 for c in RING["p"]) and RING["p"]:
                 motion_setup()
             elif not os.path.exists(HOSTS_FILE + ".done"):
