@@ -929,14 +929,15 @@ class MemoryClockIsTheCameras(unittest.TestCase):
     """Dec 15 he saw the split screen's clock 35 s ahead of the time the cameras print: the memory's pieces are named
     when they arrive (the relay reads the recording being written). The lag is found by the printed time and taken off."""
     def test_the_lag_is_found_and_taken_off(self):
-        d = tempfile.mkdtemp(); now = int(time.time()); base = now - 300; LAG = 35
+        d = tempfile.mkdtemp(); now = int(time.time()); base = now - 420; LAG = 35
         os.makedirs(os.path.join(d, "ring", "Cam2")); os.makedirs(os.path.join(d, "clips"))
         font = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
         clock = f"%{{pts\\:localtime\\:{base}\\:%d-%m-%Y %H\\\\\\:%M\\\\\\:%S}}"
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=10", "-t", "300", "-vf",
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=10", "-t", "420", "-vf",   # a still scene with sensor noise and something moving
+                        "trim=end_frame=1,loop=-1:1,setpts=N/10/TB,noise=alls=20:allf=t,drawbox=x='mod(t*40,560)':y=120:w=80:h=200:c=white:t=fill,"
                         f"drawtext=fontfile={font}:text='{clock}':x=20:y=h-30:fontsize=20:fontcolor=white:borderw=2:bordercolor=black",   # white with a dark edge, like theirs
                         "-c:v", "libx264", "-preset", "ultrafast", "-g", "10", os.path.join(d, "cam.mp4")], check=True)
-        for i in range(0, 300, 10):
+        for i in range(0, 420, 10):
             if base + i + LAG > now: break
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(i), "-i", os.path.join(d, "cam.mp4"), "-t", "10", "-c", "copy",
                             "-f", "mpegts", os.path.join(d, "ring", "Cam2", f"{base + i + LAG}.ts")], check=True)
@@ -946,7 +947,7 @@ class MemoryClockIsTheCameras(unittest.TestCase):
         agent.RANGE_SCRIPT, agent.RING_DIR, agent.CLIPS = os.path.join(d, "range.sh"), os.path.join(d, "ring"), os.path.join(d, "clips")
         try:
             lag = agent.ring_lag_measure("Cam2", now=now)
-            self.assertIsNotNone(lag); self.assertLess(abs(lag - LAG), 1.5)
+            self.assertIsNotNone(lag, agent.LAG_WHY.get("Cam2")); self.assertLess(abs(lag - LAG), 1.5)
             agent.RING_LAG["Cam2"] = lag
             t, _ = agent._ring_segs("Cam2")[0]; self.assertLess(abs(t - base), 1.5)   # the first piece = when it was filmed
             self.assertEqual(agent._ring_segs("Cam2", raw=True)[0][0], base + LAG)

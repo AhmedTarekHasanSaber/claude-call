@@ -1584,44 +1584,57 @@ def _ring_segs(cam, raw=False):
     try: return sorted((int(f[:-3]) - lag, os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".ts") and f[:-3].isdigit())
     except OSError: return []
 
-def _osd_frames(src, ss, dur, fps):
-    """Grey 640x48 strips of the bottom of the picture (where the cameras print their date and time), `fps` a second."""
+def _osd_frames(src, ss, dur, fps, band=(312, 48)):
+    """Grey 640-wide strips of a band of the picture (640x360; the cameras print their date and time at the bottom),
+    `fps` a second."""
+    y, h = band
     r = subprocess.run(["nice", "-n", "10", "ffmpeg", "-v", "error"] + (["-f", "concat", "-safe", "0"] if src.endswith(".txt") else []) +
-                       ["-ss", f"{ss:.2f}", "-i", src, "-t", f"{dur:.2f}", "-vf", f"fps={fps},scale=640:360,crop=640:48:0:312,format=gray",
+                       ["-ss", f"{ss:.2f}", "-i", src, "-t", f"{dur:.2f}", "-vf", f"fps={fps},scale=640:360,crop=640:{h}:0:{y},format=gray",
                         "-f", "rawvideo", "-"], capture_output=True, timeout=240)
-    b, n = r.stdout, 640 * 48
+    b, n = r.stdout, 640 * h
     return [b[i:i + n] for i in range(0, len(b) - n + 1, n)]
 
 def _osd_diff(a, b):
     """How many places differ in what is printed white (the date and time) between two strips."""
     return sum((x > 160) != (y > 160) for x, y in zip(a[::2], b[::2]))
 
+LAG_WHY = {}   # cam -> why the last measurement gave nothing (for the log)
+
 def ring_lag_measure(cam, now=None):
     """How far the camera's memory runs behind what it filmed: one second of its recording (the NAS's own time) is
-    found in the memory by the date and time the camera prints at the bottom (each second's digits differ), and the
-    memory's time for it minus the recording's is the lag. None when it can't tell."""
-    if not (os.path.exists(RANGE_SCRIPT) and _ring_segs(cam, raw=True)): return None
-    now = now or time.time(); T = int(now - 200)
+    found in the memory by the date and time the camera prints (each second's digits differ; the bottom band, else the
+    top one), and the memory's time for it minus the recording's is the lag. None when it can't tell (`LAG_WHY`)."""
+    LAG_WHY[cam] = ""
+    if not os.path.exists(RANGE_SCRIPT): LAG_WHY[cam] = "no range script"; return None
+    if not _ring_segs(cam, raw=True): LAG_WHY[cam] = "nothing in memory"; return None
+    now = now or time.time(); T = int(now - 330)
     fp = os.path.join(CLIPS, f"lag-{re.sub(r'[^A-Za-z0-9]', '', cam)}.mp4"); lst = fp + ".txt"
     try:
-        r = subprocess.run(["sh", RANGE_SCRIPT, cam, str(T), str(T + 8), fp], capture_output=True, text=True, timeout=120)
-        if r.returncode or not os.path.exists(fp): return None
+        r = subprocess.run(["sh", RANGE_SCRIPT, cam, str(T), str(T + 66), fp], capture_output=True, text=True, timeout=150)
+        if r.returncode or not os.path.exists(fp): LAG_WHY[cam] = f"recording cut failed ({r.returncode}: {(r.stderr or r.stdout)[-120:]})"; return None
         m = re.search(r"offset\s+([\d.]+)", r.stdout or ""); off = float(m.group(1)) if m else 0.0
-        ref = _osd_frames(fp, 2.0, 0.5, 2)
-        if not ref: return None
-        tr = T + off + 2.0   # the recording's time of that frame
-        segs = [x for x in _ring_segs(cam, raw=True) if tr - 15 <= x[0] <= tr + 120]
-        if len(segs) < 3: return None
+        t_rec = T + off   # the recording's time of its first frame
+        segs = [x for x in _ring_segs(cam, raw=True) if t_rec - 15 <= x[0] <= t_rec + 200]
+        if len(segs) < 6: LAG_WHY[cam] = f"memory holds {len(segs)} pieces after the recording's minute"; return None
         with open(lst, "w") as fh: fh.write("".join(f"file '{f}'\n" for _, f in segs))
-        fr = _osd_frames(lst, 0, segs[-1][0] - segs[0][0] + 10, 4)
-        if len(fr) < 40: return None
-        d = [_osd_diff(ref[0], x) for x in fr]
-        best = min(range(len(d)), key=d.__getitem__)
-        other = min((v for k, v in enumerate(d) if abs(k - best) >= 6), default=0)   # the best of any other second
-        if not other or d[best] > 0.6 * other: return None   # no clear match (the strip isn't the time, or the picture changed)
-        return round(segs[0][0] + best / 4 - tr, 1)
+        said = []
+        for band in ((312, 48), (0, 48)):
+            rec = _osd_frames(fp, 0, 66, 2, band)   # the recording, two frames a second
+            fr = _osd_frames(lst, 0, segs[-1][0] - segs[0][0] + 10, 4, band)   # the memory, four a second
+            if len(rec) < 100 or len(fr) < 200: said.append(f"{band[0]}: frames {len(rec)}/{len(fr)}"); continue
+            lags = []
+            for o in (2, 30, 56):   # three seconds a while apart: each is found alone, and they must agree
+                ref = rec[2 * o:2 * o + 10]   # 5 printed seconds in a row
+                d = [_osd_diff(ref[0], x) for x in fr[:len(fr) - 2 * len(ref)]]
+                cand = sorted(range(len(d)), key=d.__getitem__)[:40]   # the likeliest places, then the run of seconds
+                score = {k: sum(_osd_diff(x, fr[k + 2 * i]) for i, x in enumerate(ref)) for k in cand}
+                best = min(score, key=score.get)
+                lags.append(round(segs[0][0] + best / 4 - (t_rec + o), 2))
+            if max(lags) - min(lags) <= 1.0: return round(sorted(lags)[1], 1)
+            said.append(f"{band[0]}: {lags}")   # they don't agree: the band isn't the printed time
+        LAG_WHY[cam] = "; ".join(said); return None
     except Exception as e:
-        cam_log(f"camera memory: lag {cam}: {e}"); return None
+        LAG_WHY[cam] = str(e)[:150]; return None
     finally:
         for x in (fp, lst):
             try: os.remove(x)
@@ -1643,7 +1656,8 @@ def ring_lag_loop():
                 lag = ring_lag_measure(cam)
                 seen[cam], last[cam] = started, time.time()
                 if lag is None or not -5 <= lag <= 150:
-                    cam_log(f"camera memory: couldn't measure how far {cam} runs behind ({lag})"); last[cam] -= 2.5 * 3600; continue
+                    why = f"couldn't measure how far {cam} runs behind ({lag}): {LAG_WHY.get(cam, '')}"
+                    cam_log("camera memory: " + why); diag("camera memory lag: " + why); last[cam] -= 2.5 * 3600; continue
                 h = (hist.get(cam, []) + [lag])[-3:]; hist[cam] = h
                 new = sorted(h)[len(h) // 2] if max(h) - min(h) < 6 else lag
                 old = RING_LAG.get(cam); RING_LAG[cam] = new if new >= 1 else 0
@@ -2553,7 +2567,8 @@ def tvq_view():
 # Now the moment Surveillance Center marks an event started (`/data/event_start.sh`, written once by the NAS's Claude:
 # it knows where that mark appears first), the cameras go live on the TV (Claude TV, under a second behind); the event's
 # clip, when it comes, plays only if he didn't see it live (the screen came up after it), then the TV goes back.
-EVENT_START, EVENT_START_DONE = "/data/event_start.sh", "/data/event_start.done"
+EVENT_START, EVENT_START_DONE = "/data/event_start.sh", "/data/event_start2.done"   # (2: the first try, Dec 15, ran past 15 min and was stopped)
+EVENT_START_TRIES = "/data/event_start.tries"
 EVLIVE = {"on": 0, "up": 0, "last": 0}   # on: when an event opened the live view; up: when it showed; last: the newest start
 
 def _clip_start(n):
@@ -2565,16 +2580,20 @@ def event_start_setup():
         "مهمة طلبها صاحب البيت: الحدث بيوصل التلفزيون متأخر دقايق، لأن الكليب مابيجهزش غير بعد ما الحدث يخلص و30 ثانية بعده. "
         "عايزين نعرف إن حدث (وش / شخص / حركة) ابتدى على كاميرا في نفس اللحظة اللي Surveillance Center بيعرف فيها (هو بيبعت "
         "إشعار للموبايل في نفس الدقيقة)، عشان الكاميرات تتفتح لايف على التلفزيون فوراً. "
+        "عندك 10 دقايق بالكتير (المرة اللي فاتت عدّت ربع ساعة واتوقفت): ماتقراش ملفات كبيرة ولا تستنى حدث جديد، اكتب السكربت بدري وحسّنه بعدين. "
         f"اقرا {CAM_NOTES} و{FACE_SCRIPT} (بيعرف أحداث Surveillance Center بتتسجل فين). دوّر على أسرع علامة محلية لبداية الحدث: "
         "صف جديد في قاعدة بيانات الأحداث، أو ملف حدث بيتعمل أول ما الحدث يبدأ، أو سطر لوج، أو API محلي للـ Surveillance Center. "
         "قيس: قارن وقت ظهور العلامة دي بوقت بداية آخر كام حدث (الـ start في ملفات json اللي في /data/clips) واختار الأسرع. "
         f"اكتب {EVENT_START}: كل مرة يشتغل يطبع سطر لكل حدث ابتدى من آخر مرة اشتغل فيها، بالشكل «<اسم الكاميرا زي ما هو في {CAM_FILE}> <وقت البداية epoch>»، "
         "ويفتكر اللي طبعه (ملف صغير في /tmp مش على الديسك، والـ NVMe بتاع الـ NAS أهم حاجة)، وأول تشغيل مايطبعش أحداث قديمة، "
         "وبيخلص في أقل من ثانية (هيشتغل كل ثانيتين)، قراية بس، ومايطبعش باسوردات. "
-        f"جرّبه على حدث حقيقي لو حصل وانت شغال، أو على آخر حدث متسجّل. ضيف اللي عملته وكام ثانية بعد بداية الحدث العلامة بتظهر في {CAM_NOTES}. "
+        f"جرّبه على آخر حدث متسجّل. ضيف اللي عملته وكام ثانية بعد بداية الحدث العلامة بتظهر في {CAM_NOTES}. "
         f"لو مفيش أي علامة أسرع من الكليب نفسه، ماتكتبش {EVENT_START} وقول ده بالظبط. في الآخر قول في جملتين: لقيت إيه وبتظهر بعد كام ثانية.",
         mode="command")
-    open(EVENT_START_DONE, "w").write(time.strftime("%F %T"))
+    try: tries = int(open(EVENT_START_TRIES).read() or 0) + 1
+    except (OSError, ValueError): tries = 1
+    open(EVENT_START_TRIES, "w").write(str(tries))
+    if sid or os.path.exists(EVENT_START) or tries >= 3: open(EVENT_START_DONE, "w").write(time.strftime("%F %T"))   # a stopped job (no session) is tried again
     cam_log("event start setup: " + result[:300]); diag("event start setup: " + result[:400])
 
 def event_live(cams):
@@ -2594,8 +2613,8 @@ def event_start_loop():
     while True:
         try:
             if not os.path.exists(EVENT_START):
-                if not os.path.exists(EVENT_START_DONE) and os.path.exists(FACE_SCRIPT) and not started:
-                    started = 1; threading.Thread(target=event_start_setup, daemon=True).start()
+                if not os.path.exists(EVENT_START_DONE) and os.path.exists(FACE_SCRIPT) and time.time() - started > 3600:
+                    started = time.time(); threading.Thread(target=event_start_setup, daemon=True).start()
                 time.sleep(30); continue
             out = subprocess.run(["sh", EVENT_START], capture_output=True, text=True, timeout=8).stdout
             cams = sorted({ln.split()[0] for ln in out.splitlines() if ln.strip() and "/" not in ln.split()[0]})
