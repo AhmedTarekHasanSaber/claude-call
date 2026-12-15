@@ -1240,6 +1240,23 @@ class TvFromTheApp(unittest.TestCase):
         self.assertEqual(agent.tv_vol_set(60)["v"], 35)
         self.assertTrue(any("asked 60, now 35" in x for x in self.logs))
 
+    def test_volume_sets_go_one_at_a_time_and_only_the_newest(self):
+        # Dec 15 21:16 his drag sent sets a second apart; two pressing keys together overshot (asked 18, now 26)
+        import threading as th
+        busy = {"n": 0, "max": 0}; gate = th.Event(); real = agent.tv
+        def tv(*a, t=40):
+            if a[0] == "vol" and len(a) > 1:
+                busy["n"] += 1; busy["max"] = max(busy["max"], busy["n"]); gate.wait(2); busy["n"] -= 1
+            return real(*a, t=t)
+        agent.tv = tv
+        out = {}
+        ts = [th.Thread(target=lambda n=n: out.__setitem__(n, agent.tv_vol_set(n))) for n in (18, 19, 20)]
+        nap = self.real[3]   # the real sleep (the test's agent.time.sleep is a no-op)
+        ts[0].start(); nap(0.2); ts[1].start(); nap(0.2); ts[2].start(); nap(0.2); gate.set()
+        for x in ts: x.join(5)
+        self.assertEqual(busy["max"], 1)
+        self.assertEqual(out[19], "skip"); self.assertEqual(out[20]["v"], 20); self.assertEqual(self.st["vol"], 20)
+
     def test_no_answer_is_none(self):
         agent.tv = lambda *a, t=40: ""
         self.assertIsNone(agent.tv_vol_set(10))

@@ -6283,13 +6283,19 @@ def _tv_vol_read():
     """The TV's volume now and its top, from `tv vol`; None = no answer."""
     return _tv_vol_parse(tv("vol"))
 
-_tv_vol_said = {"at": 0}
+_tv_vol_said = {"at": 0, "want": None, "n": 0}
+_tv_vol_lock = threading.Lock(); _tv_vol_count = threading.Lock()
 
 def tv_vol_set(n):
     """Set the TV's volume and say what it really is after (he said Dec 15 the bar only showed the number): `tv vol N`
     sets it, and presses the remote's volume keys when the TV didn't take the set. A set that didn't land, or landed by
     the keys, goes to the cameras log (so it can be read from outside); a plain one at most every 10 min."""
-    out = tv("vol", str(int(n)), t=40)
+    # one at a time, and only the newest: his drags and taps come a second apart, and two sets pressing keys together
+    # overshot (Dec 15 21:16: asked 18, now 26). A set that waited behind another is skipped when a newer one came.
+    with _tv_vol_count: _tv_vol_said["n"] += 1; me = _tv_vol_said["n"]
+    with _tv_vol_lock:
+        if me != _tv_vol_said["n"]: return "skip"   # a newer one is on its way: its answer is the one he sees
+        out = tv("vol", str(int(n)), t=40)
     v = _tv_vol_parse(out)
     keys = re.search(r"set \d+ not taken.*", out or "")
     line = f"tv volume: asked {int(n)}, now {v['v'] if v else '? (' + (out or 'no answer')[-60:].strip() + ')'}" + (f" ({keys.group(0)[:120]})" if keys else "")
@@ -6311,6 +6317,7 @@ def devices(msg):
             lv = req.get("set")
             if isinstance(lv, (int, float)) and not isinstance(lv, bool) and 0 <= lv <= 100:
                 v = tv_vol_set(lv)
+                if v == "skip": ntfy.publish("st", {"id": rid, "kind": "devices", "tvvol": None}); return   # a newer set answers
                 ntfy.publish("st", {"id": rid, "kind": "devices", "tvvol": v, **({} if v else {"error": "التلفزيون مارَدّش على الصوت"})}); return
             v = _tv_vol_read()
             ntfy.publish("st", {"id": rid, "kind": "devices", "tvvol": v, **({} if v else {"error": "التلفزيون مارَدّش على الصوت"})}); return
