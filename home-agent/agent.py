@@ -2335,7 +2335,12 @@ def _live_start(on_tv):
     else:
         pos = "x=(w-tw)/2:y=h-th-18"
     clock = "%{localtime\\:%H\\\\\\:%M\\\\\\:%S}"
-    parts.append(f"[m]drawtext=fontfile={font}:text='{clock}':{pos}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8[out]")
+    # «LIVE» and a red dot that blinks with the clock, like Claude TV (he asked Dec 15); one monospace width for both
+    # lines so the dot (a line of the same length, the rest no-break spaces: drawtext drops plain spaces at the ends)
+    # sits on the first place of the clock's line
+    mono = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
+    parts.append(f"[m]drawtext=fontfile={mono}:text='{chr(0xA0) * 2}LIVE  {clock}':{pos}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=8,"
+                 f"drawtext=fontfile={mono}:text='●{chr(0xA0) * 15}':{pos}:fontsize=30:fontcolor=0xE5322D:enable='lt(mod(t\\,1)\\,0.5)'[out]")
     args += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-filter_complex", ";".join(parts),
              "-map", "[out]", "-map", f"{n}:a", "-c:a", "aac", "-b:a", "32k", "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
              "-profile:v", "baseline", "-g", "30", "-pix_fmt", "yuv420p", "-t", str(LIVE_MAX), "-f", "hls", "-hls_time", "2", "-hls_list_size", "5",

@@ -17,6 +17,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextClock;
 import android.widget.TextView;
 
@@ -175,10 +176,27 @@ public class LiveActivity extends Activity {
         TextClock clock = new TextClock(this);
         clock.setFormat12Hour("HH:mm:ss"); clock.setFormat24Hour("HH:mm:ss");
         clock.setTextColor(Color.WHITE); clock.setTextSize(24); clock.setTypeface(Typeface.DEFAULT_BOLD);
-        clock.setPadding(18, 6, 18, 6); clock.setBackground(round(0x99000000, 0));
+        clock.setPadding(14, 6, 18, 6);
+        // «LIVE» and a red dot that lights and goes out with the clock (he asked Dec 15: «كلمه live و نقطه حمرا بتنور
+        // و تطفي مع ال timer»): on for the first half of every second, from the moment the clock's second changes
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL); bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        bar.setPadding(18, 0, 0, 0); bar.setBackground(round(0x99000000, 0));
+        dot = new View(this);
+        GradientDrawable red = new GradientDrawable(); red.setShape(GradientDrawable.OVAL); red.setColor(0xFFE5322D);
+        dot.setBackground(red);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(22, 22); dl.rightMargin = 10;
+        bar.addView(dot, dl);
+        TextView live = new TextView(this);
+        live.setText("LIVE"); live.setTextColor(Color.WHITE); live.setTextSize(24); live.setTypeface(Typeface.DEFAULT_BOLD);
+        live.setLetterSpacing(0.08f);
+        bar.addView(live);
+        bar.addView(clock);
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         cl.bottomMargin = 20;
-        root.addView(clock, cl);
+        root.addView(bar, cl);
+        h.post(blink);
         empty = text("مفيش كاميرات لسه: افتح البث الحي من تطبيق فريدة", 28, false);
         empty.setVisibility(tiles.isEmpty() ? View.VISIBLE : View.GONE);
         root.addView(empty, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -263,7 +281,16 @@ public class LiveActivity extends Activity {
         if (!isFinishing()) { Log.i(TAG, "left the screen"); finish(); }
     }
 
+    View dot;
+    /** The dot follows the wall clock the TextClock shows: lit at each new second, out at its half. */
+    final Runnable blink = new Runnable() { @Override public void run() {
+        long ms = System.currentTimeMillis() % 1000;
+        if (dot != null) dot.setVisibility(ms < 500 ? View.VISIBLE : View.INVISIBLE);
+        h.postDelayed(this, (ms < 500 ? 500 : 1000) - ms + 5);
+    } };
+
     @Override protected void onDestroy() {
+        h.removeCallbacks(blink);
         super.onDestroy();
         for (Tile t : tiles) t.release();
         if (vlc != null) { vlc.release(); vlc = null; }
