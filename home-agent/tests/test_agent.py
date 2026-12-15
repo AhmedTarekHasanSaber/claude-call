@@ -1389,3 +1389,29 @@ class PlexGoesOn(unittest.TestCase):
             self.assertEqual(agent.plex_recent(), [])
             self.assertIn("مش لاقي", agent.plex_resume("1"))
         finally: agent.PLEX_FILE = real
+
+
+class HogReplies(Base):
+    """He said Dec 15: «الردود المفروض تختلف علي حسب الرسايل». A usage call carries its own replies; «ده أنا» only
+    quiets it, a reply that asks for something goes to Claude with the device and what it pulled (never the whole MAC)."""
+    def setUp(self):
+        super().setUp()
+        self.jobs = []
+        self.real = (agent.handle, agent.signing.verify)
+        agent.handle = lambda p, *a: self.jobs.append(p)
+        agent.signing.verify = lambda *a: True
+        self.addCleanup(lambda: (setattr(agent, "handle", self.real[0]), setattr(agent.signing, "verify", self.real[1])))
+    def _answer(self, rid, ans, dec):
+        agent.hog_alerts[rid] = ("aa:bb:cc:dd:ee:01", "Tarek-S24", "Google (حاجات تانية) 66 ميجا")
+        agent.on_answer({"id": rid, "answer": ans, "decision": dec})
+        time.sleep(0.2)
+    def test_its_me_only_quiets(self):
+        self._answer("h-hog-1", "ده أنا، بحمّل حاجة", "approve")
+        self.assertEqual(self.jobs, [])
+        self.assertGreater(agent.hog_quiet["aa:bb:cc:dd:ee:01"], time.time() + 5 * 3600)
+    def test_stop_it_goes_to_claude_with_the_device(self):
+        self._answer("h-hog-2", "اوقف أكتر حاجة بتسحب عليه", "instructions")
+        self.assertEqual(len(self.jobs), 1)
+        self.assertIn("Tarek-S24", self.jobs[0]); self.assertIn("Google (حاجات تانية)", self.jobs[0]); self.assertIn("ماتقطعش النت عن الجهاز كله", self.jobs[0])
+    def test_the_call_offers_them(self):
+        self.assertEqual([r[0] for r in agent.HOG_REPLIES][:2], ["ده أنا، بحمّل حاجة", "اوقف أكتر حاجة بتسحب عليه"])

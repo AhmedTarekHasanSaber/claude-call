@@ -299,6 +299,15 @@ Rules for whoever changes this project (a person or Claude):
   (small `call-av sm`) and name, then the topic. Test `callhead_ui.js`.
   When he dials, no «قول عايز تعمل إيه» under it (he said Dec 15 «لما بتصل شيل كلمه قول عايز تعمل إيه»): empty.
 - A call rings only once Claude's greeting is ready (APK 37 `pendingRing` + `Native.helloReady`).
+- **The answers on a call are one look and fit the call** (Dec 15, on a usage call's «رد برسالة»: «الزراير دي مش
+  متناسقه و كمان الردود المفروض تختلف علي حسب الرسايل»): every answer (the call's own options, the replies, the
+  input, «رنّ تاني بعد ٥ دقايق») is one `.qr` box (same height, corners, width; options filled, replies lighter with
+  a message mark), Phosphor clock instead of ⏰ (`replyHTML`). The replies come from `quickFor(q)`: the NAS's own
+  `replies` ([text, decision]) first, else by the call: usage (`h-hog-`) «ده أنا، بحمّل حاجة» / «اوقف أكتر حاجة بتسحب
+  عليه» / «شوف بيعمل إيه وقولّي», waste, service / camera down, reports, Claude's question; the general four only for
+  Claude's decisions; never one that repeats an option. A usage call has no «ومتسألنيش تاني» (`noAlways`: any
+  answer already quiets it 6 h); a reply there that asks for something goes to Claude on the NAS with the device and
+  what it pulled (block that item only, never the whole MAC). Tests `replies_ui.js`, `HogReplies`.
 - Reply in Egyptian colloquial Arabic; the voice never says «سلام» alone or «وصلت».
 
 - **He can show the voice something in a call** (Dec 13): «الكاميرا» and «الشاشة» buttons on the call screen send a

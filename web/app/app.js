@@ -60,6 +60,7 @@
   // ---------- icons ----------
   // UI icons: Phosphor «fill» (MIT, phosphoricons.com), the one icon family in the app (Material ones were swapped, Dec 12)
   const I = {
+    clock: '<svg viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm56,112H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48a8,8,0,0,1,0,16Z"/></svg>',
     plane: '<svg viewBox="0 0 256 256"><path d="M240,136v32a8,8,0,0,1-8,8,7.61,7.61,0,0,1-1.57-.16L156,161v23.73l17.66,17.65A8,8,0,0,1,176,208v24a8,8,0,0,1-11,7.43l-37-14.81L91,239.43A8,8,0,0,1,80,232V208a8,8,0,0,1,2.34-5.66L100,184.69V161L25.57,175.84A7.61,7.61,0,0,1,24,176a8,8,0,0,1-8-8V136a8,8,0,0,1,4.42-7.16L100,89.06V44a28,28,0,0,1,56,0V89.06l79.58,39.78A8,8,0,0,1,240,136Z"/></svg>',
     people: '<svg viewBox="0 0 256 256"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a8,8,0,0,0,7.73-5.93A8.22,8.22,0,0,0,252.38,195.48Z"/></svg>',
     phone: '<svg viewBox="0 0 256 256"><path d="M231.88,175.08A56.26,56.26,0,0,1,176,224C96.6,224,32,159.4,32,80A56.26,56.26,0,0,1,80.92,24.12a16,16,0,0,1,16.62,9.52l21.12,47.15,0,.12A16,16,0,0,1,117.39,96c-.18.27-.37.52-.57.77L96,121.45c7.49,15.22,23.41,31,38.83,38.51l24.34-20.71a8.12,8.12,0,0,1,.75-.56,16,16,0,0,1,15.17-1.4l.13.06,47.11,21.11A16,16,0,0,1,231.88,175.08Z"/></svg>',
@@ -3124,6 +3125,31 @@
   // "عايز يشغّل الأمر: git push origin main. والغرض: …" -> one readable line for the call screen
   // one-tap replies for a call you can't talk on (busy, or a second call waiting)
   const QUICK_MSGS = ["مشغول دلوقتي، كلمني كمان شوية", "اعمل اللي تشوفه صح", "استنى لحد ما أرجعلك", "لأ، سيبها دلوقتي"];
+  // he said Dec 15: «الردود المفروض تختلف علي حسب الرسايل»: the one-tap replies fit the call (a usage report,
+  // a service down, a camera, Claude's own question…). Each is [text, decision]; null = read from the words.
+  // The NAS can send its own (q.replies); a reply that repeats one of the call's options isn't shown twice.
+  function quickFor(q) {
+    const id = String(q.id || ""), txt = String(q.question || "");
+    let l;
+    if (Array.isArray(q.replies) && q.replies.length) l = q.replies.map((r) => Array.isArray(r) ? r : [r, null]);
+    else if (/^h-hog-/.test(id)) l = [["ده أنا، بحمّل حاجة", "approve"], ["اوقف أكتر حاجة بتسحب عليه", "instructions"], ["شوف بيعمل إيه وقولّي", "instructions"]];
+    else if (/^h-waste-/.test(id)) l = [["سيبه، ده مهم", "decline"]];
+    else if (/^h-alr-/.test(id)) l = /الكاميرا/.test(txt) ? [["هبص عليها لما أرجع", "deny"], ["شوف الواي فاي بتاعها", "instructions"]]
+      : [["شوف ليه وقع وقولّي", "instructions"], ["سيبه لحد ما أرجع", "deny"]];
+    else if (/^h-/.test(id) || q.kind === "report") l = [["تمام، شكراً", "approve"], ["اشرحلي أكتر", "instructions"]];
+    else if (q.kind === "ask") l = [["اعمل اللي تشوفه صح", null], ["استنى لحد ما أرجعلك", null], ["مشغول دلوقتي، كلمني كمان شوية", null]];
+    else l = QUICK_MSGS.map((m) => [m, null]);
+    const have = new Set((q.options || []).map((o) => String(o).trim()));
+    return l.filter((r) => r && r[0] && !have.has(String(r[0]).trim())).slice(0, 4);
+  }
+  // one look for every answer on the call: same height and corners; the call's own answers first (filled),
+  // the replies that fit it under them (lighter), then «اكتب ردّك», then «رنّ بعد ٥ دقايق»
+  function replyHTML(opts, quick, snz, ph) {
+    return `<div class="qrs">${opts.map((o, i) => `<button class="qr main" data-i="${i}">${esc(o)}</button>`).join("")}`
+      + quick.map((r, i) => `<button class="qr" data-m="${i}">${I.msg}<span>${esc(r[0])}</span></button>`).join("")
+      + `<div class="qr typerow"><input id="ti" placeholder="${esc(ph || "أو اكتب ردّك")}"><button class="send" id="ts">${I.send}</button></div>`
+      + (snz ? `<button class="qr ghost" id="${snz}">${I.clock}<span>مشغول، رنّ تاني بعد ٥ دقايق</span></button>` : "") + `</div>`;
+  }
   function shortReason(t) {
     t = String(t || "").replace(/\s+/g, " ").trim();
     return t.length > 140 ? t.slice(0, 140) + "…" : t;
@@ -3160,6 +3186,7 @@
     // «أيوه، ومتسألنيش تاني» is always offered on a decision. When the caller doesn't know that choice,
     // the phone remembers it itself and answers the same question by itself next time.
     let phoneRemembers = false;
+    if (/^h-hog-/.test(q.id || "")) q.noAlways = true;   // a usage call is quiet 6 h after any answer; «متسألنيش تاني» on its numbers meant nothing
     if (!isDial && !isReport) {   // noAlways: the caller says this one must always ask (it can lose data)
       if (!(q.options || []).length && q.kind !== "ask") { q.options = ["أيوه", "لأ"]; q.decisions = ["approve", "deny"]; }   // "ask": Claude's own question, answered in words
       if (!q.noAlways && !(q.decisions || []).includes("approve_always")) {
@@ -3169,6 +3196,7 @@
         q.options = opts; q.decisions = decs; phoneRemembers = true;
       }
     }
+    const quick = isDial ? [] : quickFor(q);
     const alwaysKey = (q.source || q.title || "") + "|" + String(q.question || "").replace(/\s+/g, " ").trim();
     if (!isDial && !isReport && Always.has(alwaysKey)) {   // you said «متسألنيش تاني» on this exact question before
       native.sendAnswer(q.id, "أيوه", "approve", "remembered");
@@ -3201,7 +3229,7 @@
 
     function ringingControls() {
       controls.innerHTML = `
-        <div class="pills"><button class="decline-msg" id="msg">${I.msg} رد برسالة</button>${canSnooze() ? `<button class="decline-msg" id="snz">⏰ رنّ بعد ٥ دقايق</button>` : ""}</div>
+        <div class="pills"><button class="decline-msg" id="msg">${I.msg} رد برسالة</button>${canSnooze() ? `<button class="decline-msg" id="snz">${I.clock} رنّ بعد ٥ دقايق</button>` : ""}</div>
         <div class="swipe">
           <span class="hint l"><span>›</span><span>›</span><span>›</span></span>
           <span class="hint r"><span>‹</span><span>‹</span><span>‹</span></span>
@@ -3218,13 +3246,11 @@
     function busyControls() {
       $("#call").classList.add("busy");
       controls.innerHTML = `<div class="busybox">
-          ${askHTML()}${opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}
-          <div class="chips">${QUICK_MSGS.map((m, i) => `<button class="chip" data-m="${i}">${esc(m)}</button>`).join("")}</div>
-          <div class="typerow"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>
-          <div class="busyrow"><button class="later" id="later">بعدين</button>${canSnooze() ? `<button class="later" id="snz2">⏰ بعد ٥ دقايق</button>` : ""}<button class="talk" id="talk">${I.phone} ردّ بالصوت</button></div>
+          ${askHTML()}${replyHTML(opts(), quick, "")}
+          <div class="busyrow"><button class="later" id="later">بعدين</button>${canSnooze() ? `<button class="later" id="snz2">${I.clock} بعد ٥ دقايق</button>` : ""}<button class="talk" id="talk">${I.phone} ردّ بالصوت</button></div>
         </div>`;
-      controls.querySelectorAll(".opt").forEach((b) => b.onclick = () => submit(opts()[+b.dataset.i], optDec(+b.dataset.i), "tap"));
-      controls.querySelectorAll(".chip").forEach((b) => b.onclick = () => submit(QUICK_MSGS[+b.dataset.m], null, "quick"));
+      controls.querySelectorAll(".qr.main").forEach((b) => b.onclick = () => submit(opts()[+b.dataset.i], optDec(+b.dataset.i), "tap"));
+      controls.querySelectorAll(".qr[data-m]").forEach((b) => b.onclick = () => { const r = quick[+b.dataset.m]; submit(r[0], r[1], "quick"); });
       const go = () => { const v = $("#ti").value.trim(); if (v) submit(v, null, "text"); };
       $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
       $("#later").onclick = later;
@@ -3430,13 +3456,10 @@
       if (!(await startLive(key, true))) { toast("مقدرتش أغيّر الصوت، هكمل بصوت الموبايل"); fallbackAsk(false); }
     }
     function showQuick() {
-      openSheet(`<h3>${esc(title)}</h3><p>${esc(q.question)}</p>` + askHTML() + opts().map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("") +
-        `<div class="chips">${QUICK_MSGS.map((m, i) => `<button class="chip" data-m="${i}">${esc(m)}</button>`).join("")}</div>` +
-        `<div class="typerow" style="margin-top:6px"><input id="ti" placeholder="أو اكتب ردّك"><button class="send" id="ts">${I.send}</button></div>` +
-        (canSnooze() && state === "ringing" ? `<button class="opt" id="snz3">⏰ مشغول، رنّ تاني بعد ٥ دقايق</button>` : ""));
+      openSheet(`<h3>${esc(title)}</h3><p>${esc(q.question)}</p>` + askHTML() + replyHTML(opts(), quick, canSnooze() && state === "ringing" ? "snz3" : ""));
       if ($("#snz3")) $("#snz3").onclick = snooze;
-      $("#sheetc").querySelectorAll(".opt:not(#snz3)").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], optDec(+b.dataset.i), "tap"); });
-      $("#sheetc").querySelectorAll(".chip").forEach((b) => b.onclick = () => { closeSheet(); submit(QUICK_MSGS[+b.dataset.m], null, "quick"); });
+      $("#sheetc").querySelectorAll(".qr.main").forEach((b) => b.onclick = () => { closeSheet(); submit(opts()[+b.dataset.i], optDec(+b.dataset.i), "tap"); });
+      $("#sheetc").querySelectorAll(".qr[data-m]").forEach((b) => b.onclick = () => { closeSheet(); const r = quick[+b.dataset.m]; submit(r[0], r[1], "quick"); });
       const go = () => { const v = $("#ti").value.trim(); if (v) { closeSheet(); submit(v, null, "text"); } };
       $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
     }
@@ -3482,11 +3505,11 @@
       };
       card.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => done(wo[+b.dataset.i], wd[+b.dataset.i], "tap"));
       card.querySelector("[data-msg]").onclick = () => {
-        openSheet(`<h3>رد على ${esc(wt)}</h3><p>${esc(w.question)}</p><div class="chips">${QUICK_MSGS.map((m, i) => `<button class="chip" data-m="${i}">${esc(m)}</button>`).join("")}</div>
-          <div class="typerow" style="margin-top:6px"><input id="wi" placeholder="اكتب ردّك"><button class="send" id="ws">${I.send}</button></div>`);
-        $("#sheetc").querySelectorAll(".chip").forEach((b) => b.onclick = () => { closeSheet(); done(QUICK_MSGS[+b.dataset.m], "", "quick"); });
-        const go = () => { const v = $("#wi").value.trim(); if (v) { closeSheet(); done(v, "", "text"); } };
-        $("#ws").onclick = go; $("#wi").onkeydown = (e) => { if (e.key === "Enter") go(); };
+        const wq = quickFor(w);
+        openSheet(`<h3>رد على ${esc(wt)}</h3><p>${esc(w.question)}</p>` + replyHTML([], wq, "", "اكتب ردّك"));
+        $("#sheetc").querySelectorAll(".qr[data-m]").forEach((b) => b.onclick = () => { closeSheet(); const r = wq[+b.dataset.m]; done(r[0], r[1] || "", "quick"); });
+        const go = () => { const v = $("#ti").value.trim(); if (v) { closeSheet(); done(v, "", "text"); } };
+        $("#ts").onclick = go; $("#ti").onkeydown = (e) => { if (e.key === "Enter") go(); };
       };
       card.querySelector("[data-later]").onclick = () => { waitSkip.add(w.id); toast("هيرنّ بعد المكالمة دي"); showWaiting(); };
       card.querySelector("[data-take]").onclick = () => takeWaiting(w);

@@ -3724,7 +3724,9 @@ def desk_restart_once():
 HOG_MB = int(os.environ.get("HOG_MB", "100"))          # 15 min above this AND 3x the device's usual quarter = a call
 HOG_ALWAYS_MB = int(os.environ.get("HOG_ALWAYS_MB", "250"))   # 15 min above this = a call whatever is usual
 QUARTERS = "/data/usage_quarters.json"
-hog_alerts = {}   # alert id -> mac
+# the replies a usage call offers (he said Dec 15: «الردود المفروض تختلف علي حسب الرسايل»): [text, decision]
+HOG_REPLIES = [["ده أنا، بحمّل حاجة", "approve"], ["اوقف أكتر حاجة بتسحب عليه", "instructions"], ["شوف بيعمل إيه وقولّي", "instructions"]]
+hog_alerts = {}   # alert id -> (mac, name, what it pulled)
 hog_quiet = {}    # mac -> no call about it before this time (he answered, declined or wrote back: he knows)
 
 def _hog_apps(mac, since=None):
@@ -4691,13 +4693,13 @@ def watch_hogs():
                         top = sorted((qlabs.get(mac) or {}).items(), key=lambda x: -x[1])
                         what = "، ".join(f"{l} {round(b / 1e6)} ميجا" for l, b in top[:3] if b > 20e6) or _hog_apps(mac)
                         aid = "h-hog-" + uuid.uuid4().hex[:12]
-                        with lock: hog_alerts[aid] = mac
+                        with lock: hog_alerts[aid] = (mac, name, what)
                         txt = (f"{name} بيسحب نت جامد: {round(mb)} ميجا في آخر ربع ساعة (حوالي {round(mb * 8 / 900, 1)} ميجابت في الثانية)"
                                + (f"، ده {round(mb / usual)} أضعاف العادي بتاعه" if usual >= 1 else "")
                                + (f". أكتر حاجة: {what}" if what else "")
                                + ". لو انت عارف قولّي أو اقفل المكالمة، ومش هكلمك عليه تاني ست ساعات.")
                         ntfy.publish("q", {"id": aid, "title": "استهلاك النت", "topic": "alert", **WHO, "question": txt,
-                                           "options": ["تمام، أنا عارف"], "decisions": ["approve"]})
+                                           "options": ["تمام، أنا عارف"], "decisions": ["approve"], "noAlways": True, "replies": HOG_REPLIES})
                         house_event("net", f"{name} سحب {round(mb)} ميجا في ربع ساعة" + (f" ({what})" if what else ""))
                         ntfy.publish("diag", {"probe": "hog", "mac": mac, "name": name, "mb_15min": round(mb), "usual_mb": round(usual), "apps": what})
                     q.setdefault(mac, []).append(round(mb, 1))
@@ -4805,9 +4807,9 @@ def check_day_usage(u):
             txt = (f"{name} استهلك النهارده لحد دلوقتي {gb(now_b)}، والطبيعي بتاعه حوالي {gb(usual)} في اليوم "
                    f"(متوسط آخر {len(vals)} أيام)، يعني {now_b / usual:.1f} أضعاف" + (f". أكتر حاجة: {what}." if what else "."))
             aid = "h-hog-" + uuid.uuid4().hex[:12]
-            with lock: hog_alerts[aid] = mac
+            with lock: hog_alerts[aid] = (mac, name, what)
             ntfy.publish("q", {"id": aid, "title": "استهلاك النت", "topic": "alert", **WHO, "question": txt,
-                               "options": ["تمام، أنا عارف"], "decisions": ["approve"]})
+                               "options": ["تمام، أنا عارف"], "decisions": ["approve"], "noAlways": True, "replies": HOG_REPLIES})
             ntfy.publish("diag", {"probe": "hog-day", "mac": mac, "name": name, "today_mb": round(now_b / 1e6), "usual_mb": round(usual / 1e6), "days": len(vals)})
     json.dump(sent, open(DAY_ALERTS, "w"))
 
@@ -6861,10 +6863,18 @@ def on_answer(msg):
                 if dec in ("approve", "approve_always") or (dec == "instructions" and ans):
                     block_name(mac, name, lab, ans)
             continue
-        if rid.startswith("h-hog-"):   # any answer (ok, declined, a written reply) = he knows: quiet about it for 6 h
-            with lock: mac = hog_alerts.pop(rid, None)
-            if mac and signing.verify(msg, "answer"):
-                hog_quiet[mac] = time.time() + 6 * 3600; diag(f"hog {mac}: he knows ({msg.get('decision')}, {str(msg.get('answer', ''))[:60]}), quiet 6 h")
+        if rid.startswith("h-hog-"):   # any answer = he knows: quiet about it for 6 h; a reply that asks for something is done
+            with lock: h = hog_alerts.pop(rid, None)
+            if h and signing.verify(msg, "answer"):
+                mac, name, what = h if isinstance(h, tuple) else (h, h, "")
+                dec, ans = msg.get("decision"), str(msg.get("answer", "")).strip()
+                hog_quiet[mac] = time.time() + 6 * 3600; diag(f"hog {mac}: he knows ({dec}, {ans[:60]}), quiet 6 h")
+                if dec == "instructions" and ans and ans != "__declined__":   # «اوقف أكتر حاجة بتسحب عليه», «شوف بيعمل إيه وقولّي», his own words
+                    threading.Thread(target=handle, args=(
+                        f"الجهاز «{name}» (MAC {mac}) كان بيسحب نت جامد" + (f" (أكتر حاجة: {what})" if what else "") + ". "
+                        f"صاحب البيت رد على المكالمة: «{ans}». اعمل اللي قاله. لو قال اوقف: امنع الحاجة دي بس على الجهاز ده "
+                        "(block_name / cc-block)، ماتقطعش النت عن الجهاز كله ولا تمنع الـ MAC بتاعه إلا لو قال كده صريح. "
+                        "لو الاسم عام ومينفعش يتمنع لوحده قوله كده. قوله النتيجة في جملة.",), daemon=True).start()
             continue
         if not rid.startswith("h-rep-"):
             continue

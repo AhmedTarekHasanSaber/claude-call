@@ -844,3 +844,24 @@ html.light .hmapps{background:#fff}
 .hmrc b{font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hmrc small{font-size:12px;line-height:16px;color:var(--sub,#9a9aa0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html.light .hmrec{background:#fff}
+/* the call's answers (he said Dec 15: «الزراير دي مش متناسقه»): one height, one corner, one font for all;
+   the call's own answers filled, the replies that fit it lighter with a message mark, the input and «رنّ تاني» the same box */
+.qrs{display:flex;flex-direction:column;gap:8px}
+.qr{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:8px 16px;border-radius:16px;
+  font-size:16px;line-height:20px;font-weight:600;background:rgba(var(--fg),.10);color:var(--text);text-align:center;transition:transform .2s cubic-bezier(.22,1,.36,1),background .2s}
+.qr:active{transform:scale(.98)}
+.qr svg{width:18px;height:18px;fill:currentColor;flex:none;opacity:.55}
+.qr span{flex:0 1 auto}
+.qr.main{background:#3a3a3e;font-weight:700}
+.qr:not(.main):not(.ghost):not(.typerow){font-weight:500}
+.qr.typerow{padding:4px 4px 4px 4px;background:rgba(var(--fg),.10);gap:8px}
+.qr.typerow input{background:transparent;padding:0 12px;height:44px;border-radius:12px;font-size:16px}
+.qr.typerow .send{width:44px;height:44px;border-radius:12px}
+.qr.ghost{background:transparent;border:1px solid rgba(var(--fg),.18);font-weight:500}
+.sheet .qrs{margin-top:4px}
+.busybox .qrs{margin-bottom:10px}
+.busybox .qr{background:rgba(255,255,255,.12);backdrop-filter:blur(20px)}.busybox .qr.main{background:rgba(255,255,255,.2)}
+.busybox .qr.ghost{background:transparent}.busybox .qr.typerow input{background:transparent}
+.decline-msg svg{fill:currentColor}
+html.light .qr.main{background:var(--accent);color:#fff}
+html.light .qr.typerow input{color:var(--text)}
