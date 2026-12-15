@@ -509,6 +509,7 @@ class LiveOnClaudeTv(unittest.TestCase):
         agent.TV_ORIGIN.clear(); agent.live["app"] = 0
 
     def test_both_cameras_straight_then_back_off(self):
+        lag0 = dict(agent.RING_LAG); agent.RING_LAG.update(Cam2=35.2, Cam3=26.0); self.addCleanup(lambda: (agent.RING_LAG.clear(), agent.RING_LAG.update(lag0)))
         self.st["pics"] = ["I/ClaudeTV( 99): picture Cam2", "I/ClaudeTV( 99): picture Cam3"]
         r = agent._live_app(self.urls, {"Cam2": "البوابة", "Cam3": "بره"})
         self.assertIn("شغال", r); self.assertTrue(agent.live["app"]); self.assertEqual(self.st["vol"], agent.LIVE_VOL)
@@ -516,6 +517,7 @@ class LiveOnClaudeTv(unittest.TestCase):
         cams = json.loads(agent.base64.b64decode(sent))
         self.assertEqual([c["n"] for c in cams], ["Cam2", "Cam3"])
         self.assertEqual(cams[0]["hi"], "rtsp://admin:x@cam2:554/h264/ch1/main/av_stream")   # alone = the better stream
+        self.assertEqual([c["lag"] for c in cams], [agent.RING_LAG.get("Cam2", 0), agent.RING_LAG.get("Cam3", 0)])   # the TV clock = the cameras' time
         self.assertFalse(any("rtsp://admin" in l for l in self.logs))   # passwords never in the log
         agent.live_stop("the owner")
         self.assertIn(("close", agent.TV_APP), self.cmds)

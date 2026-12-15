@@ -106,6 +106,11 @@ Rules for whoever changes this project (a person or Claude):
   closed it: both tiles said «الكاميرا مش بترد». Now `relays_keep` opens it at the agent's start and checks it every
   5 min. Test `RelayOpenAtStart`.
 
+  The clock shows the cameras' time (Dec 15 «ال timer اللي تحت مش synced مع الكاميرات»: 19:53:56 under cameras printing
+  19:53:21): the NAS sends each camera's measured delay (`lag` = `RING_LAG`, the same relay the TV reads) and Claude TV 6
+  runs the clock (and its dot) that much late. With the direct relay the delay is ~0 and the clock is the wall clock.
+  The live button is one tap on / one tap off, no menu (he said Dec 15): act `live_toggle`, the NAS decides from what
+  is on. Tests `LiveOnClaudeTv`, `tvtile_ui.js`.
   Under the cameras: a red dot, «LIVE» and the clock (he asked Dec 15); the dot lights at each new second and goes out
   at its half, with the clock (Claude TV 3: `blink` in LiveActivity; the NAS's backup HLS view draws the same with
   drawtext, no-break spaces keep the dot in its place).

@@ -20,7 +20,6 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.TextClock;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -165,12 +164,14 @@ public class LiveActivity extends Activity {
     void build(JSONArray a) {
         for (Tile t : tiles) t.release();
         tiles.clear(); root.removeAllViews(); full = -1;
+        lagSum = 0; lagN = 0;
         for (int k = 0; k < a.length() && k < 9; k++) {
             JSONObject o = a.optJSONObject(k);
             if (o == null || o.optString("lo").isEmpty()) continue;
             Tile t = new Tile();
             t.name = o.optString("n", "Cam"); t.label = o.optString("l", t.name);
             t.lo = o.optString("lo"); t.hi = o.optString("hi", t.lo); if (t.hi.isEmpty()) t.hi = t.lo;
+            double lg = o.optDouble("lag", 0); if (lg > 0 && lg < 150) { lagSum += lg; lagN++; }
             t.box = new FrameLayout(this);
             t.box.setFocusable(true);
             t.box.setBackgroundColor(Color.rgb(19, 18, 9));
@@ -194,8 +195,11 @@ public class LiveActivity extends Activity {
             tiles.add(t);
             root.addView(t.box);
         }
-        TextClock clock = new TextClock(this);
-        clock.setFormat12Hour("HH:mm:ss"); clock.setFormat24Hour("HH:mm:ss");
+        // the clock shows the time the cameras print (he said Dec 15 «ال timer اللي تحت مش synced مع الكاميرات»): the
+        // relay runs behind what the cameras film by a lag the NAS measures (`lag` per camera), so the clock runs that late too
+        lagMs = lagN > 0 ? Math.round(lagSum / lagN * 1000) : 0;
+        Log.i(TAG, "clock " + (lagMs / 1000.0) + " s behind the wall clock (the cameras' delay)");
+        TextView clock = new TextView(this); this.clock = clock;
         clock.setTextColor(Color.WHITE); clock.setTextSize(24); clock.setTypeface(Typeface.DEFAULT_BOLD);
         clock.setPadding(14, 6, 18, 6);
         // «LIVE» and a red dot that lights and goes out with the clock (he asked Dec 15: «كلمه live و نقطه حمرا بتنور
@@ -217,7 +221,7 @@ public class LiveActivity extends Activity {
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         cl.bottomMargin = 20;
         root.addView(bar, cl);
-        h.post(blink);
+        h.removeCallbacks(blink); h.post(blink);
         empty = text("مفيش كاميرات لسه: افتح البث الحي من تطبيق فريدة", 28, false);
         empty.setVisibility(tiles.isEmpty() ? View.VISIBLE : View.GONE);
         root.addView(empty, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -341,10 +345,12 @@ public class LiveActivity extends Activity {
         if (!isFinishing()) { Log.i(TAG, "left the screen"); finish(); }
     }
 
-    View dot;
-    /** The dot follows the wall clock the TextClock shows: lit at each new second, out at its half. */
+    View dot; TextView clock; double lagSum; int lagN; long lagMs;
+    final java.text.SimpleDateFormat hms = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US);
+    /** The clock and its dot: the cameras' time (wall clock minus their delay), the dot lit at each new second, out at its half. */
     final Runnable blink = new Runnable() { @Override public void run() {
-        long ms = System.currentTimeMillis() % 1000;
+        long now = System.currentTimeMillis() - lagMs, ms = now % 1000;
+        if (clock != null) clock.setText(hms.format(new java.util.Date(now)));
         if (dot != null) dot.setVisibility(ms < 500 ? View.VISIBLE : View.INVISIBLE);
         h.postDelayed(this, (ms < 500 ? 500 : 1000) - ms + 5);
     } };

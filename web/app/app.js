@@ -1021,8 +1021,9 @@
     const act = (cmd, wait) => { if (wait) toast(wait); return nasDevices(cmd).then((b) => { toast(b.result || "✓"); return b; }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
     const st = (() => { try { return JSON.parse(localStorage.getItem("devState") || "null") || {}; } catch (e) { return {}; } })();
     if (k === "cams") {   // on the TV (he said Dec 13: no link on the phone, watching on the TV saves the phone's internet)
-      if (st.live) actionMenu("بث الكاميرات", "شغال على التلفزيون", true, [["اقفل البث", () => act({ op: "act", what: "live_off" }, "بقفل البث…")]]);
-      else act({ op: "act", what: "live_on" }, "بفتح الكاميرات على التلفزيون… ثواني");
+      // one tap: on when off, off when on (he said Dec 15: no menu); the NAS knows which (live_toggle)
+      act({ op: "act", what: "live_toggle" }, st.live ? "بقفل البث…" : "بفتح الكاميرات على التلفزيون… ثواني")
+        .then((r) => { if (r && r.state) try { localStorage.setItem("devState", JSON.stringify(r.state)); } catch (e) {} });
     } else if (k === "clip") act({ op: "act", what: "clip_tv" }, "ببعت آخر حدث للتلفزيون…");
     else if (k === "yas") act({ op: "act", what: "yas_stop" });
     else if (k === "desk") actionMenu("المكتب", "", true, [["الشغل (قعدة)", () => act({ op: "act", what: "desk", args: ["go", "WORKING"] }, "المكتب بيتحرك…")],
@@ -2102,10 +2103,10 @@
         }
         if (t === "cams") { clipsView(); return; }   // the events with their times: a tap plays that one on the TV
         // the live view plays on the TV, never a link on the phone (he said Dec 13: «مش عايز ضغط بث مباشر يفتحلي لينكات،
-        // الفرجه عالتلفزيون عشان اوفر استهلاك النت»); on = a menu to close it
+        // الفرجه عالتلفزيون عشان اوفر استهلاك النت»); a tap turns it on or off, no menu (he said Dec 15)
         if (t === "live") {
-          if (d.live) { actionMenu("بث الكاميرات", "شغال على التلفزيون", true, [["اقفل البث", () => { d.live = false; pend = "live"; run({ op: "act", what: "live_off" }, null, "بقفل البث…"); }]]); return; }
-          d.live = true; pend = "live"; run({ op: "act", what: "live_on" }, null, "بفتح الكاميرات على التلفزيون… ثواني");
+          const was = d.live; d.live = !was; pend = "live";
+          run({ op: "act", what: "live_toggle" }, null, was ? "بقفل البث…" : "بفتح الكاميرات على التلفزيون… ثواني");
           return;
         }
         if (stale && t === "tv") { toast("لحظة، بجيب حالته دلوقتي"); return; }   // its menu follows what it is now

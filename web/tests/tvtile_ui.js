@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
     let lastId = null, last = {}; const of = window.fetch.bind(window);
     window.fetch = async (u, o) => { u = String(u);
       if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; const c = last = JSON.parse(j.command || "{}"); if (c.what) window.__sent.push(c.what);
-        if (c.what === 'live_on') state.live = true;
+        if (c.what === 'live_toggle') state.live = !state.live;
         if (c.op === 'tv_vol' && c.set != null) { window.__vset.push(c.set); window.__tvv.v = c.set; } } catch (e) {} return new Response('{}'); }
       if (u.includes('-st/json')) return new Response(JSON.stringify({ event: 'message', message: JSON.stringify(last.op === 'tv_vol'
         ? { id: lastId, kind: 'devices', tvvol: Object.assign({}, window.__tvv) } : { id: lastId, kind: 'devices', state, result: "✓" }) }) + '\n');
@@ -33,7 +33,12 @@ const { chromium } = require('playwright');
   // «بث الكاميرات»: on the TV, no link opened on the phone
   await p.evaluate(() => document.querySelector('[data-tile=live]').click()); await p.waitForTimeout(2500);
   sent = await p.evaluate(() => window.__sent);
-  if (!sent.includes('live_on') || sent.includes('live_phone')) errs.push('live tile sent ' + sent.join(','));
+  if (!sent.includes('live_toggle') || sent.includes('live_phone')) errs.push('live tile sent ' + sent.join(','));
+  // on now: a second tap turns it off at once, no menu (he said Dec 15)
+  await p.evaluate(() => document.querySelector('[data-tile=live]').click()); await p.waitForTimeout(2500);
+  sent = await p.evaluate(() => window.__sent.filter((w) => w === 'live_toggle'));
+  if (sent.length !== 2 || await p.$('.hostmenu')) errs.push('second tap: ' + sent.length + (await p.$('.hostmenu') ? ' + a menu' : ''));
+  if (await p.evaluate(() => window.__state.live)) errs.push('still live after the second tap');
   const opened = await p.evaluate(() => window.__opened);
   if (opened.length) errs.push('opened a link: ' + opened.join(','));
   // the TV on: its menu has a volume bar showing what the TV is on now (12 of 15), dragging it sets the TV (he asked Dec 13)

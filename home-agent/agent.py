@@ -2425,7 +2425,8 @@ def _live_app(urls, labels):
     except OSError: lan = ""
     try: pick = [(n, _tv_url(u, lan)) for n, u in pick]
     except OSError as e: cam_log(f"live view: couldn't pass the cameras' relay to the TV: {e}"); return None
-    cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u)} for n, u in pick]
+    # lag: how far the relay runs behind what the camera films, so Claude TV's clock shows the cameras' time (Dec 15)
+    cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0), 1)} for n, u in pick]
     b64 = base64.b64encode(json.dumps(cams, ensure_ascii=False).encode()).decode()
     _tv_take("live view")
     if not tv("status").startswith("on"):
@@ -6196,6 +6197,8 @@ def devices(msg):
             res = "اتحفظ"
         elif op == "act":
             what = req.get("what")
+            if what == "live_toggle":   # one tap: on when off, off when on (he said Dec 15: no menu on the live button)
+                what = "live_off" if bool((live["p"] and live["p"].poll() is None) or _live_pid() or live.get("app")) else "live_on"
             if what in ("tv_on", "tv_off", "live_on", "live_off"): clips_his_tv(what)
             if what == "tv_on": res = tv("on", t=100).strip()[-80:]
             elif what == "tv_off": res = tv("off").strip()[-80:]
