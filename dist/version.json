@@ -1,5 +1,5 @@
 {
- "versionCode": 39,
+ "versionCode": 40,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "البرنامج بقى اسمه «فريدة»"
+ "notes": "Tailscale بقى جوه البرنامج: مش محتاج برنامج Tailscale فاتح"
 }

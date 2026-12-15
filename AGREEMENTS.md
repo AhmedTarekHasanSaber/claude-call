@@ -298,6 +298,16 @@ Rules for whoever changes this project (a person or Claude):
   what it said after. The first check writes the whole picture (funnel, log) to `/data/ts_probe.txt`. Test:
   `TailscaleGuard`.
 
+## Tailscale lives inside the app (he chose it Dec 15, «option 2»)
+- He said the Tailscale app kept closing on the phone. APK 40 carries Tailscale itself (tsnet, `android/tsn`, built
+  into `android/app/libs/tsn.aar` by gomobile; see `android/tsn/README.md`). The phone joins his tailnet as its own
+  node «farida-phone», with no VPN and no system permission; `ListenService` starts it, `Ts.base()` gives `Lan.fetch`
+  a 127.0.0.1 port that goes to the NAS through it, and when it is not running the old way (the Tailscale app's
+  address, then ntfy) is used as before.
+- One login only: «الإعدادات ← الاتصال ومساعد البيت ← Tailscale جوه البرنامج», tap, sign in with his Tailscale
+  account. The login stays in the app's files. To stop it expiring, «Disable key expiry» on farida-phone in the
+  Tailscale admin (his choice, not done by me).
+
 ## Repair, not reports
 - Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the
   way is kept (`/data/prob_solved.json`).

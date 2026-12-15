@@ -37,6 +37,7 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
   inside another goes back to that one. Test: `back_ui.js`. Any new button that opens a page keeps this.
 - He arranges the app his way (Dec 15): a long press makes tiles / cards shake like an iPhone, drag to move, the order is
   kept on the phone and the NAS (`Arrange`, see AGREEMENTS «The app»). Every new tile row or card list must be arrangeable.
+- Tailscale is inside the app (APK 40, Dec 15, `android/tsn`, AGREEMENTS «Tailscale lives inside the app»): the app reaches the NAS from outside without the Tailscale app; keep the fallback to the Tailscale app address and ntfy.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 

@@ -240,6 +240,7 @@ public class ListenService extends Service {
             worker.start();
             new Thread(this::lanLoop, "lan-listener").start();
         }
+        Ts.start(this);   // Tailscale inside the app: lives as long as this listener (Dec 15)
         return START_STICKY;
     }
 

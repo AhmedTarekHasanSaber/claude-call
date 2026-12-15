@@ -939,7 +939,8 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 235, items: [
+  const WHATS_NEW = { v: 237, items: [
+    [P.lock, "Tailscale جوه البرنامج", "مش محتاج برنامج Tailscale يفضل فاتح: من «الإعدادات ← الاتصال ومساعد البيت» سجّل دخول مرة واحدة، والبرنامج يوصل للبيت من بره لوحده (نسخة التطبيق 40)", ""],
     [P.hand, "رتّب البرنامج على مزاجك", "دوس على أي أيقونة أو كارت ضغطة طويلة: الحاجات تتهز زي الآيفون، اسحب كل واحدة لمكانها ودوس «تم». الترتيب بيتحفظ على الموبايل والـ NAS", ""],
     [P.chart, "الجيجات الباقية في كل خط", "جنب النسبة بقى مكتوب باقي كام جيجا من الباقة، زي أبلكيشن اتصالات", ""],
     [P.cam, "وريه بالكاميرا أو الشاشة", "في المكالمة دوس «الكاميرا» يشوف اللي قدامك، أو «الشاشة» يشوف شاشة الموبايل وانت بتتنقل بين البرامج (نسخة التطبيق 38)", ""],
@@ -2534,7 +2535,11 @@
   function connSheet() {   // server, channel, house key and the copy buttons, in one sheet
     let s = {}; try { s = JSON.parse(native.getState()); } catch (e) {}
     const m = document.createElement("div");
+    const hasTs = !!(window.Native && window.Native.tsState);   // APK 40: Tailscale inside the app (Dec 15)
     m.innerHTML = `<div class="sheet-bg show" id="cnbg"></div><div class="sheet show alwsheet"><div><h3>الاتصال ومساعد البيت</h3>
+      ${hasTs ? `<div class="sec">Tailscale جوه البرنامج</div><div class="card">
+        <button class="row" id="tsrow"><div class="ic pro" id="tsic" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>الوصول للبيت من بره</b><small class="wrap" id="tsst">بيبدأ…</small></div></button></div>` : ""}
       <div class="sec">الاتصال</div><div class="card">
         <div class="row"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.server}</div>
           <div class="ri"><b>السيرفر</b><input id="srv" value="${esc(s.server || "")}"></div></div>
@@ -2560,6 +2565,25 @@
     const saveConn = () => native.saveSettings(q("srv").value, q("ch").value);
     const close = () => { m.remove(); renderHome(); };
     on("cnbg", "onclick", close); on("cnx", "onclick", close);
+    // Tailscale inside the app: logged in = the app reaches the NAS from anywhere by itself, no Tailscale app needed;
+    // not yet = one login in Tailscale's page (opens in the browser), then it stays
+    if (hasTs) {
+      const tsDraw = () => {
+        if (!m.isConnected) return;
+        let t = {}; try { t = JSON.parse(window.Native.tsState()); } catch (e) {}
+        const st = q("tsst"), ic = q("tsic"), col = t.state === "Running" ? "var(--green)" : t.state === "NeedsLogin" ? "#ff9f0a" : "#5a5a60";
+        ic.style.setProperty("--c1", col); ic.style.setProperty("--c2", `color-mix(in srgb,${col} 62%,#000)`);
+        st.className = "wrap " + (t.state === "Running" ? "ok" : t.state === "NeedsLogin" ? "warn" : "");
+        st.textContent = t.state === "Running" ? "متوصّل ✓ البرنامج بيكلّم البيت من أي حتة لوحده" + (t.name ? " · " + t.name.split(".")[0] : "")
+          : t.state === "NeedsLogin" ? (t.url ? "دوس هنا وسجّل دخول بحساب Tailscale بتاعك مرة واحدة" : "بيجهّز صفحة الدخول…")
+          : t.state === "Broken" ? "مش شغال على الموبايل ده (برنامج Tailscale العادي هو اللي هيتستخدم)" : "بيبدأ…";
+        setTimeout(tsDraw, 2000);
+      };
+      tsDraw();
+      on("tsrow", "onclick", () => { let t = {}; try { t = JSON.parse(window.Native.tsState()); } catch (e) {}
+        if (t.state === "NeedsLogin" && t.url) { window.Native.tsLogin(); toast("سجّل دخول في الصفحة اللي اتفتحت، وارجع هنا"); }
+        else if (t.state === "Running") toast("شغال ✓ مش محتاج برنامج Tailscale تاني"); });
+    }
     on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
     // the key is tried at once (Dec 12: after a reinstall calls fell to the phone's robotic voice and nothing said why)
     const tryKey = async () => {

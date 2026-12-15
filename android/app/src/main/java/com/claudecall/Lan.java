@@ -17,7 +17,8 @@ import javax.crypto.spec.SecretKeySpec;
 public class Lan {
     /** http://10.x / 172.16-31.x / 192.168.x, or the NAS's Tailscale address (100.64-127.x), with a port, nothing else. */
     static boolean allowed(String url) {
-        return url != null && url.matches("^http://(10\\.\\d+|172\\.(1[6-9]|2\\d|3[01])|192\\.168|100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))\\.\\d+\\.\\d+:\\d+/cc/.*");
+        return url != null && (url.matches("^http://(10\\.\\d+|172\\.(1[6-9]|2\\d|3[01])|192\\.168|100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))\\.\\d+\\.\\d+:\\d+/cc/.*")
+            || url.matches("^http://127\\.0\\.0\\.1:\\d+/cc/.*"));   // the app's own Tailscale (Ts.base) passing it on
     }
 
     /** Away from home (he asked, Dec 12): the phone and the NAS are on his Tailscale, so a call to the NAS's Wi-Fi
@@ -31,7 +32,7 @@ public class Lan {
         android.content.Context c = app;
         String lan = c == null ? "" : Prefs.lanBase(c), ts = c == null ? "" : Prefs.tsBase(c);
         if (!lan.isEmpty() && !ts.isEmpty() && url != null && url.startsWith(lan + "/")) {
-            String alt = ts + url.substring(lan.length());
+            String alt = Ts.base(ts) + url.substring(lan.length());   // the app's own Tailscale when it is up (Dec 15)
             if (System.currentTimeMillis() < lanBadUntil) return fetch1(alt, body, timeoutMs);
             String[] r = fetch1(url, body, Math.min(timeoutMs, 1500));
             if (!"0".equals(r[0])) return r;

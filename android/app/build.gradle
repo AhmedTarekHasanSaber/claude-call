@@ -39,3 +39,6 @@ tasks.register('copyWeb', Copy) {
     into "build/generated/webassets/web"
 }
 preBuild.dependsOn copyWeb
+
+// Tailscale inside the app (Dec 15): android/tsn built with `gomobile bind` (see android/tsn/README)
+dependencies { implementation files('libs/tsn.aar') }

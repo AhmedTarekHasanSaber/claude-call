@@ -203,6 +203,13 @@ public class JsBridge {
         }).start();
     }
     @JavascriptInterface public String getLanBase() { return Prefs.lanBase(a); }
+    /** Tailscale inside the app (Dec 15): its state as JSON, a login (opens Tailscale's page once), a logout. */
+    @JavascriptInterface public String tsState() { Ts.start(a.getApplicationContext()); return Ts.state(); }
+    @JavascriptInterface public void tsLogin() {
+        try { String u = new JSONObject(Ts.state()).optString("url"); if (u.startsWith("https://")) a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); }
+        catch (Exception ignored) { }
+    }
+    @JavascriptInterface public void tsLogout() { new Thread(Ts::logout).start(); }
     /** The NAS's Tailscale address (heartbeat `ts`): used by Lan.fetch when the Wi-Fi address doesn't answer. */
     @JavascriptInterface public void setTsBase(String u) { if (u != null && u.matches("^http://100\\.[\\d.]+:\\d+$")) Prefs.setTsBase(a, u); }
     /** Looks for the NAS on the home Wi-Fi; the answer comes as window.__lanCb(id, 200, base) ("" = not found). */
