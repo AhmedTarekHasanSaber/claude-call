@@ -51,6 +51,16 @@ func Start(dir, hostname string) error {
 		return nil
 	}
 	os.Setenv("TS_NO_LOGS_NO_SUPPORT", "true") // no log upload to Tailscale
+	// An Android app has no HOME, no /tmp and no /var/lib: tailscale looked for a log folder there and panicked
+	// («no safe place found to store log state», APK 41 on his phone). Give it folders inside the app's own files.
+	for k, sub := range map[string]string{"TS_LOGS_DIR": "logs", "HOME": "home", "TMPDIR": "tmp", "XDG_CACHE_HOME": "cache", "XDG_CONFIG_HOME": "config"} {
+		p := filepath.Join(dir, sub)
+		os.MkdirAll(p, 0o700)
+		if k == "TS_LOGS_DIR" || os.Getenv(k) == "" || !writable(os.Getenv(k)) {
+			os.Setenv(k, p)
+		}
+	}
+	os.Chdir(dir)
 	s := &tsnet.Server{Dir: dir, Hostname: hostname, Logf: func(string, ...any) {}, UserLogf: logf}
 	srv = s
 	mu.Unlock()
@@ -206,4 +216,14 @@ func Serve(dir, hostname string, ctl int) error {
 		}
 	}()
 	return nil
+}
+
+func writable(d string) bool {
+	f, err := os.CreateTemp(d, ".w")
+	if err != nil {
+		return false
+	}
+	f.Close()
+	os.Remove(f.Name())
+	return true
 }

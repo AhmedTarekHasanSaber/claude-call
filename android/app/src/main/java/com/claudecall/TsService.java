@@ -20,7 +20,10 @@ public class TsService extends Service {
         if (up) return START_STICKY;
         File dir = new File(getFilesDir(), "tsnet");
         dir.mkdirs();
-        File tries = new File(dir, "early_deaths");
+        File tries = new File(dir, "early_deaths"), ver = new File(dir, "version");
+        String v = String.valueOf(Updater.currentVersion(this)), was = "";
+        try { was = new String(Files.readAllBytes(ver.toPath())).trim(); } catch (Exception ignored) { }
+        if (!v.equals(was)) { tries.delete(); new File(dir, "crash.txt").delete(); write(ver, v); }   // a new APK tries again
         int n = 0;
         try { n = Integer.parseInt(new String(Files.readAllBytes(tries.toPath())).trim()); } catch (Exception ignored) { }
         if (n >= 2) { stopSelf(); return START_NOT_STICKY; }

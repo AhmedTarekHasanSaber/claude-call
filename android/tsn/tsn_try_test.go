@@ -42,7 +42,11 @@ func TestServe(t *testing.T) {
 	if os.Getenv("TSN_TRY") == "" {
 		t.Skip("network")
 	}
-	if err := Serve(t.TempDir(), "farida-try2", 47219); err != nil {
+	d := os.Getenv("TSN_DIR")
+	if d == "" {
+		d = t.TempDir()
+	}
+	if err := Serve(d, "farida-try2", 47219); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 30; i++ {

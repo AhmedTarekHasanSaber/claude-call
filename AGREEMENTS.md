@@ -309,6 +309,10 @@ Rules for whoever changes this project (a person or Claude):
   127.0.0.1:47219 (`/state`, `/forward`, `/logout`) and never loads the library. A Go crash goes to
   `files/tsnet/crash.txt` (`debug.SetCrashOutput`); after two early deaths it is not started again, and the settings
   row shows the error with «دوس تجرّب تاني». Never load tsn in the app's main process again.
+- APK 41 on his phone showed why: «panic: no safe place found to store log state» (logpolicy.LogsDir: an Android app
+  has no HOME, /tmp or /var/lib). APK 42: `Start` sets TS_LOGS_DIR, HOME, TMPDIR, XDG_* to folders under files/tsnet
+  and chdirs there; reproduced and fixed on Linux as an unprivileged user with no HOME / TMPDIR. A new APK version
+  clears the old crash and tries again by itself.
 - One login only: «الإعدادات ← الاتصال ومساعد البيت ← Tailscale جوه البرنامج», tap, sign in with his Tailscale
   account. The login stays in the app's files. To stop it expiring, «Disable key expiry» on farida-phone in the
   Tailscale admin (his choice, not done by me).

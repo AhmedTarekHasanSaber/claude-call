@@ -1,5 +1,5 @@
 {
- "versionCode": 41,
+ "versionCode": 42,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "تصليح: البرنامج كان بيقفل أول ما يفتح. Tailscale بقى شغال في حتة لوحده"
+ "notes": "Tailscale جوه البرنامج: اتصلح الوقوع (مكان السجلات)"
 }
