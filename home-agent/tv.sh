@@ -5,7 +5,8 @@
 #   pos <package>                           where that app's film is now, in seconds (empty = unknown)
 #   vol [up|down] [N] | vol N | mute        volume (vol 12 = set to 12)
 #   apps | pkgs | open <app> | app <package> | close <app>   installed apps / open by name / open a package / stop
-#   recent [N] | openuri <uri>              the TV home's «continue watching» cards (read-only) / open one
+#   recent [N] | openuri <uri> [pkg] | links <pkg>   «continue watching» rows (read-only) / open a link / an app's links
+#   launcher | ui | tap X Y                 the home screen app / the screen as text with places (read-only) / a touch
 #   live <base64 cams> | appver <pkg> | install <apk> | tvlog [N]   Claude TV (cameras straight over RTSP)
 #   home | back | ok | up | down | left | right | play | pause | next | prev | key <KEYCODE>
 #   youtube <words> | url <link> | type <text>
@@ -168,8 +169,17 @@ case "$cmd" in
     a shell content query --uri content://android.media.tv/watch_next_program --projection package_name:title:episode_title:watch_next_type:last_engagement_time_utc_millis:poster_art_uri:intent_uri 2>&1 | tr -d '\r' | head -${1:-40}
     echo "== preview_program"
     a shell content query --uri content://android.media.tv/preview_program --projection package_name:title:episode_title:channel_id:poster_art_uri:intent_uri 2>&1 | tr -d '\r' | head -${1:-40} ;;
-  openuri) connect || exit 1; awake || { key KEYCODE_WAKEUP; sleep 2; }   # tv openuri <intent or link>: what a «continue watching» card opens
-    a shell am start "$1" 2>&1 | tr -d '\r' | tail -2 ;;
+  openuri) connect || exit 1; awake || { key KEYCODE_WAKEUP; sleep 2; }   # tv openuri <link> [package]: open a link (in that app)
+    if [ -n "$2" ]; then a shell am start -W -a android.intent.action.VIEW -d "'$1'" -p "$2" 2>&1 | tr -d '\r' | grep -E 'Status|Activity|Error|Warning' | head -4
+    else a shell am start -W -a android.intent.action.VIEW -d "'$1'" 2>&1 | tr -d '\r' | grep -E 'Status|Activity|Error|Warning' | head -4; fi ;;
+  links) connect || exit 1   # tv links <package>: the links that app opens (its intent filters; read-only)
+    a shell dumpsys package "$1" 2>/dev/null | tr -d '\r' | sed -n '/Activity Resolver Table/,/Receiver Resolver Table/p' \
+      | grep -E '^ *[0-9a-f]+ [a-z]|Action:|Scheme:|Authority:|Path|Type:' | head -${2:-80} ;;
+  launcher) connect || exit 1   # the TV's home screen app (read-only)
+    a shell cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN 2>/dev/null | tr -d '\r' | tail -1 ;;
+  ui) connect || exit 1   # what is on the screen as text: every view's text / description and where it is (read-only)
+    a shell uiautomator dump /sdcard/ccui.xml >/dev/null 2>&1 && a shell cat /sdcard/ccui.xml 2>/dev/null | tr -d '\r' ;;
+  tap) connect || exit 1; a shell input tap "$1" "$2" ;;   # tv tap X Y: a touch at that point of the screen
   close) connect && a shell am force-stop "$1" && echo "stopped $1" ;;
   live) connect || exit 1   # tv live <base64 of the camera list>: Claude TV shows them straight from the cameras
     awake || key KEYCODE_WAKEUP

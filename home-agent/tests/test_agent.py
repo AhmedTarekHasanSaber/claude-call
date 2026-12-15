@@ -1367,8 +1367,20 @@ class PlexGoesOn(unittest.TestCase):
         opened = []; real = agent.tv
         agent.tv = lambda *a, t=40: (opened.append(a), real(*a, t=t))[1]
         r = agent.plex_resume("202", 0)
-        self.assertIn(("openuri", "plex://server://srv1/com.plexapp.plugins.library/library/metadata/202"), opened)
-        self.assertIn("دوس تشغيل", r)
+        self.assertIn(("openuri", "plex://server://srv1/com.plexapp.plugins.library/library/metadata/202", "com.plexapp.android"), opened)
+        self.assertIn("دوس تشغيل", r)   # its page, but nothing played: said so, not claimed
+
+    def test_no_player_answer_its_link_then_play(self):
+        # Dec 15 22:43 the TV's Plex app didn't answer on 32500: the app's own link to the item, then the remote's play
+        agent.urllib.request.urlopen = lambda req, timeout=0: (_ for _ in ()).throw(OSError("refused"))
+        keys = []; real = agent.tv
+        def tv(*a, t=40):
+            if a[0] == "key" and a[1] != "KEYCODE_WAKEUP": keys.append(a[1]); self.playing.append("101")
+            return real(*a, t=t)
+        agent.tv = tv
+        self.assertIn("كمّل", agent.plex_resume("101", 756000))
+        self.assertEqual(keys, ["KEYCODE_MEDIA_PLAY"])
+        self.assertTrue(any("plex resume 101: playing (by link" in x for x in self.logs), self.logs)
 
     def test_no_plex_on_the_nas(self):
         agent._plex.clear(); agent._plex.update(looked=time.time())

@@ -5025,6 +5025,35 @@ def plex_probe_once():
     except OSError: pass
     ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "plex", "out": txt[:3400]})
 
+def tv_home_probe_once():
+    """Dec 15 «ناقص prime»: Prime Video keeps what he watches inside its app, and the TV hides its «continue watching»
+    from adb. What the home screen shows can still be read off the screen. Read-only, nothing is pressed: the home
+    screen app, the links Plex and Prime open, and, the first time the TV is on its home screen anyway, every card's
+    words and place (`tv ui`). Every 10 min for up to a day. /data/tv_home_probe.txt and -diag (probe «tv-home»)."""
+    mark = "/data/tv_home_probe_1215"
+    if os.path.exists(mark): return
+    time.sleep(240)
+    head = ""
+    for _ in range(144):
+        if not head and tv("status").startswith(("on", "asleep")):
+            apps = tv_apps()
+            head = "launcher: " + tv("launcher") + "\n" + "".join(f"== links of {k} ({p})\n" + tv("links", p, "60") + "\n" for k, p in apps.items() if k in ("plex", "prime"))
+        launcher = (re.search(r"^([\w.]+)/", head.split("\n")[0].replace("launcher: ", "")) or [None, ""])[1] if head else ""
+        front = tv("focus")
+        if head and launcher and front.startswith(launcher) and tv("status").startswith("on"):
+            x = tv("ui", t=40)
+            cards = re.findall(r'(?:text|content-desc)="([^"]{2,120})"[^>]*?bounds="(\[[^"]+\])"', x)
+            txt = head + "\n== home screen now (" + front[:60] + "): " + str(len(cards)) + " pieces\n" + "\n".join(f"{b} {t}" for t, b in cards[:150])
+            try: open("/data/tv_home_probe.txt", "w").write(txt); open(mark, "w").write(time.ctime())
+            except OSError: pass
+            for i in range(0, min(len(txt), 13600), 3400):
+                ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "tv-home", "part": i // 3400, "out": txt[i:i + 3400]}); time.sleep(3)
+            return
+        if head:
+            try: open("/data/tv_home_probe.txt", "w").write(head + "\n== (waiting for the TV to be on its home screen; now: " + front[:60] + ")")
+            except OSError: pass
+        time.sleep(600)
+
 def lag_probe_once():
     """Dec 15 «ال timer اللي تحت مش synced مع الكاميرات»: the clock needs the cameras' delay, and its measurement fails
     at night. Once, read-only: how the relay feeds (feed.py), how the range script cuts, and what the printed time
@@ -6392,6 +6421,18 @@ def plex_recent(n=8):
                     "pct": round(100 * off / dur) if dur else 0, "offset": int(off), "img": _plex_thumbs[rk]})
     return out
 
+def _plex_playing(c, rk):
+    """The server says item rk plays now (its sessions)."""
+    try:
+        ss = (json.loads(_plex_get(c["base"], "/status/sessions")).get("MediaContainer") or {}).get("Metadata") or []
+        return any(str(x.get("ratingKey")) == str(rk) for x in ss)
+    except Exception: return False
+
+def _tv_texts():
+    """The words on the TV's screen now (from `tv ui`), to log where a step stopped."""
+    x = tv("ui", t=30)
+    return " | ".join(dict.fromkeys(t for t in re.findall(r'(?:text|content-desc)="([^"]{2,80})"', x) if t.strip()))
+
 def _plex_player(tv_ip):
     """The TV's Plex app as a player: its id from the companion port (it answers while the app runs)."""
     try:
@@ -6412,7 +6453,7 @@ def plex_resume(rk, offset=0):
     tv_ip = open("/data/tv_ip").read().strip()
     if tv("focus").split("/")[0] != pkg: tv("app", pkg)
     pid = ""
-    for _ in range(10):   # the app starts its player side a few seconds after it opens
+    for _ in range(5):   # the app starts its player side a few seconds after it opens
         pid = _plex_player(tv_ip)
         if pid: break
         time.sleep(2)
@@ -6430,18 +6471,30 @@ def plex_resume(rk, offset=0):
                                          headers={"X-Plex-Client-Identifier": "claude-call-nas", "X-Plex-Target-Client-Identifier": pid, "X-Plex-Device-Name": "Claude Call"})
             urllib.request.urlopen(req, timeout=10).read(); how = "remote"
         except Exception as e: diag("plex resume by remote: " + _mask(str(e))[:150])
-    if not how:   # no remote control: the item's own page in the app (he presses play there)
-        tv("openuri", f"plex://server://{c['mid']}/com.plexapp.plugins.library/library/metadata/{rk}"); how = "page"
+    playing = lambda: _plex_playing(c, rk)
     ok = False
-    for _ in range(10):   # it really plays it: the server's sessions say so
-        time.sleep(2)
-        try:
-            ss = (json.loads(_plex_get(c["base"], "/status/sessions")).get("MediaContainer") or {}).get("Metadata") or []
-            if any(str(x.get("ratingKey")) == str(rk) for x in ss): ok = True; break
-        except Exception: pass
-    cam_log(f"plex resume {rk}: {'playing' if ok else 'not seen playing'} (by {how}{', player ' + pid[:6] if pid else ', no player answered on 32500'}{', TV woken first' if woke else ''})")
+    if how:
+        for _ in range(8):
+            time.sleep(2)
+            if playing(): ok = True; break
+    if not ok:   # Dec 15 22:43: the TV's Plex app didn't answer as a player (port 32500): its own link to the item, then play
+        enc = urllib.parse.quote(f"/library/metadata/{rk}", safe="")
+        for link in (f"plex://server://{c['mid']}/com.plexapp.plugins.library/library/metadata/{rk}",
+                     f"https://app.plex.tv/desktop/#!/server/{c['mid']}/details?key={enc}"):
+            r = tv("openuri", link, pkg, t=40).replace("\n", " | ")
+            time.sleep(5); front = tv("focus")
+            cam_log(f"plex resume {rk}: link {link.split(':')[0]} -> {_mask(r)[:120] or 'no answer'}; in front: {front[:80]}")
+            if not front.startswith(pkg): continue
+            how = "link"
+            for k in ("KEYCODE_MEDIA_PLAY", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"):   # its page: play (a «resume?» question: the first answer)
+                tv("key", k); time.sleep(5)
+                if playing(): ok = True; break
+            if ok: break
+            cam_log(f"plex resume {rk}: on its page, not playing; the screen says: {_tv_texts()[:300]}")
+            break
+    cam_log(f"plex resume {rk}: {'playing' if ok else 'not seen playing'} (by {how or 'nothing'}{', player ' + pid[:6] if pid else ', no player answered on 32500'}{', TV woken first' if woke else ''})")
     if ok: return "✓ كمّل على التلفزيون من مكان ما وقفت"
-    return "فتحت صفحته في Plex على التلفزيون، دوس تشغيل" if how == "page" else "بعتّه لـ Plex على التلفزيون بس مش شايفه اشتغل"
+    return "فتحت صفحته في Plex على التلفزيون بس ما اشتغلش، دوس تشغيل" if how == "link" else "Plex على التلفزيون ماقبلش الحلقة، بصلّحها"
 
 def _tv_vol_parse(out):
     """{v, max} from the TV's own line («volume is 12 in range [0..100]»); None = it didn't say."""
@@ -7012,6 +7065,7 @@ if __name__ == "__main__":
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
+    threading.Thread(target=tv_home_probe_once, daemon=True).start()   # Dec 15: the home screen's cards (Prime)
     threading.Thread(target=plex_probe_once, daemon=True).start()   # Dec 15: his Plex for «continue watching»
     threading.Thread(target=tv_recent_probe_once, daemon=True).start()   # Dec 15: what the TV keeps as «continue watching»
     threading.Thread(target=lag_probe_once, daemon=True).start()   # Dec 15: the live clock vs the cameras' printed time
