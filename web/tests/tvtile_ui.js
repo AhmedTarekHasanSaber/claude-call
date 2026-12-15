@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
     window.__state = state; window.__tvv = { v: 12, max: 15 }; window.__vset = [];
     let lastId = null, last = {}; const of = window.fetch.bind(window);
     window.fetch = async (u, o) => { u = String(u);
-      if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; const c = last = JSON.parse(j.command || "{}"); if (c.what) window.__sent.push(c.what);
+      if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; const c = last = JSON.parse(j.command || "{}"); window.__lastCmd = c; if (c.what) window.__sent.push(c.what);
         if (c.what === 'live_toggle') state.live = !state.live;
         if (c.op === 'tv_vol' && c.set != null) { window.__vset.push(c.set); window.__tvv.v = c.set; } } catch (e) {} return new Response('{}'); }
       if (u.includes('-st/json')) return new Response(JSON.stringify({ event: 'message', message: JSON.stringify(last.op === 'tv_vol'
@@ -25,10 +25,30 @@ const { chromium } = require('playwright');
   // the TV is off: a tap opens its options and turns nothing on
   await p.evaluate(() => document.querySelector('[data-tile=tv]').click()); await p.waitForTimeout(600);
   const menu = await p.$$eval('.hostmenu .opt', (a) => a.map((e) => e.textContent));
-  if (!menu.some((t) => t.includes('شغّله')) || !menu.some((t) => t.includes('الكاميرات'))) errs.push('TV menu: ' + JSON.stringify(menu));
+  // Dec 15 he asked: nothing of the cameras in the TV's menu; his apps as glossy icons instead
+  if (!menu.some((t) => t.includes('شغّله')) || menu.some((t) => /الكاميرات|كليبات|آخر حدث/.test(t))) errs.push('TV menu: ' + JSON.stringify(menu));
+  const apps = await p.$$eval('.hostmenu .hmapp', (a) => a.map((e) => [e.dataset.app, e.textContent.trim(), !!e.querySelector('.ic.pro svg')]));
+  if (apps.map((a) => a[0]).join() !== 'plex,prime,shahid,youtube' || apps.some((a) => !a[2])) errs.push('TV apps: ' + JSON.stringify(apps));
   let sent = await p.evaluate(() => window.__sent.filter((w) => w !== 'get'));
   if (sent.length) errs.push('a tap on the TV sent ' + sent.join(','));
   await p.screenshot({ path: require('os').tmpdir() + '/cc-tvtile.png' });
+  // a tap on an app: the menu closes and the NAS is asked to open it (it turns the TV on first)
+  await p.evaluate(() => document.querySelector('.hmapp[data-app=shahid]').click()); await p.waitForTimeout(2500);
+  const lastApp = await p.evaluate(() => window.__lastCmd);
+  if (!lastApp || lastApp.what !== 'tv_app' || lastApp.app !== 'shahid' || await p.$('.hostmenu')) errs.push('app tap sent ' + JSON.stringify(lastApp));
+  // the TV's state may list only the apps it has
+  await p.evaluate(() => { window.__state.tv_apps = [{ id: "youtube", name: "YouTube" }, { id: "plex", name: "Plex" }]; window.__state.tv = "asleep"; });
+  await p.evaluate(() => document.querySelector('#hmx') && document.querySelector('#hmx').click());
+  // the cameras page has the clips-on-TV switch now
+  await p.evaluate(() => document.querySelector('[data-tile=camlist]').click()); await p.waitForTimeout(600);
+  const sw = await p.$eval('#cmclips', (e) => e.textContent).catch(() => '');
+  if (!sw.includes('كليبات الحركة على التلفزيون')) errs.push('no clips switch in the cameras page');
+  await p.evaluate(() => document.querySelector('#cmclips').click()); await p.waitForTimeout(2500);
+  if ((await p.evaluate(() => window.__lastCmd)).cams_tv !== false) errs.push('clips switch sent ' + JSON.stringify(await p.evaluate(() => window.__lastCmd)));
+  await p.evaluate(() => document.querySelector('#cmdone').click()); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('[data-tile=tv]').click()); await p.waitForTimeout(600);
+  const apps2 = await p.$$eval('.hostmenu .hmapp', (a) => a.map((e) => e.dataset.app));
+  if (apps2.join() !== 'youtube,plex') errs.push('TV apps from the state: ' + apps2.join());
   await p.evaluate(() => document.querySelector('#hmx').click()); await p.waitForTimeout(600);
   // «بث الكاميرات»: on the TV, no link opened on the phone
   await p.evaluate(() => document.querySelector('[data-tile=live]').click()); await p.waitForTimeout(2500);
@@ -52,6 +72,8 @@ const { chromium } = require('playwright');
   await p.evaluate(() => document.querySelector('[data-vd="1"]').click()); await p.waitForTimeout(2500);
   const vs = await p.evaluate(() => ({ set: window.__vset, n: document.querySelector('#hmvn').textContent }));
   if (vs.set.join() !== '7,8' || vs.n !== '8') errs.push('volume set: ' + JSON.stringify(vs));
+  const onMenu = await p.$$eval('.hostmenu .opt', (a) => a.map((e) => e.textContent));
+  if (onMenu.some((t) => /الكاميرات|كليبات/.test(t)) || !(await p.$('.hostmenu .hmapp'))) errs.push('TV on menu: ' + JSON.stringify(onMenu));
   await p.screenshot({ path: require('os').tmpdir() + '/cc-tvvol.png' });
   console.log(errs.join('|') || 'no errors'); await b.close();
 })();

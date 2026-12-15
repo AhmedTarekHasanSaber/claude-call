@@ -1035,7 +1035,9 @@
       ["الوصول (وقوف)", () => act({ op: "act", what: "desk", args: ["go", "ARRIVING"] }, "المكتب بيتحرك…")],
       ["المشي", () => act({ op: "act", what: "desk", args: ["go", "AWAY"] }, "المكتب بيتحرك…")], ["وقّفه", () => act({ op: "act", what: "desk", args: ["stop"] })]]);
     else if (k === "tv") actionMenu("التلفزيون", "", true, [["شغّله", () => act({ op: "act", what: "tv_on" }, "بشغّل التلفزيون… ممكن ياخد دقيقة")],
-      ["وقّف / كمّل اللي شغال", () => act({ op: "act", what: "tv_pause" })], ["اقفله", () => act({ op: "act", what: "tv_off" })]]);
+      ["وقّف / كمّل اللي شغال", () => act({ op: "act", what: "tv_pause" })],
+      { apps: { label: "افتح برنامج (لو التلفزيون مقفول هيفتحه الأول)", list: tvAppList(st), open: (id, name) => act({ op: "act", what: "tv_app", app: id }, `بفتح ${name} على التلفزيون… ممكن ياخد دقيقة`) } },
+      ["اقفله", () => act({ op: "act", what: "tv_off" })]]);
   }
   // «سجل البيت»: what happened in the house (camera events, power cuts, problems and their fixes, the TV on the
   // network, internet hogs, Windows Update blocks, desk moves, NAS updates), newest first, by day; kept on the phone
@@ -1672,6 +1674,17 @@
     }
     setTimeout(() => { inp.focus(); inp.select(); }, 250);
   }
+  // His TV apps as glossy discs in the TV's menu (he asked Dec 15: «احط ايكونات للبرامج اللي عالتلفزيون… حلوه و glossy»):
+  // [glyph in a 256 box, light, dark]. YouTube and the Amazon smile are Phosphor's; Plex's arrow and Shahid's word are drawn.
+  const TV_APP_ICONS = {
+    plex: ['<path d="M84,36h52a8,8,0,0,1,6.8,3.8l52,84a8,8,0,0,1,0,8.4l-52,84A8,8,0,0,1,136,220H84a8,8,0,0,1-6.8-12.2L126.6,128,77.2,48.2A8,8,0,0,1,84,36Z"/>', "#f5b82e", "#7a4a00"],
+    prime: ['<path d="M252,168v32a12,12,0,0,1-24,0v-3.09C215.56,208.41,180.25,236,128,236c-64.6,0-103.3-42.18-104.92-44A12,12,0,1,1,40.92,176c.3.33,33.48,36,87.08,36,42.65,0,72.34-22.58,82.87-32H208a12,12,0,0,1,0-24h32A12,12,0,0,1,252,168ZM156,86.08V84A32,32,0,0,0,97.17,66.55a12,12,0,0,1-20.11-13.1A56,56,0,0,1,180,84v92a12,12,0,0,1-23.85,1.81A56,56,0,1,1,156,86.08ZM156,132a32,32,0,1,0-32,32A32,32,0,0,0,156,132Z"/>', "#2fb9f7", "#0a4a86"],
+    shahid: ['<text x="128" y="170" text-anchor="middle" font-size="118" font-weight="700" font-family="inherit">شاهد</text>', "#22dd8f", "#075f52"],
+    youtube: ['<path d="M234.33,69.52a24,24,0,0,0-14.49-16.4C185.56,39.88,131,40,128,40s-57.56-.12-91.84,13.12a24,24,0,0,0-14.49,16.4C19.08,79.5,16,97.74,16,128s3.08,48.5,5.67,58.48a24,24,0,0,0,14.49,16.41C69,215.56,120.4,216,127.34,216h1.32c6.94,0,58.37-.44,91.18-13.11a24,24,0,0,0,14.49-16.41c2.59-10,5.67-28.22,5.67-58.48S236.92,79.5,234.33,69.52Zm-73.74,65-40,28A8,8,0,0,1,108,156V100a8,8,0,0,1,12.59-6.55l40,28a8,8,0,0,1,0,13.1Z"/>', "#ff4d43", "#9c0a0a"],
+    _: ['<path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/>', "#8a8f9c", "#30343c"],
+  };
+  const TV_APPS4 = [{ id: "plex", name: "Plex" }, { id: "prime", name: "Prime Video" }, { id: "shahid", name: "شاهد" }, { id: "youtube", name: "YouTube" }];
+  const tvAppList = (st) => (st && Array.isArray(st.tv_apps) && st.tv_apps.length ? st.tv_apps : TV_APPS4);
   // a small menu over «الأجهزة»: items are [label, action, risky]; risky ones (they cut something off) ask twice
   function actionMenu(title, sub, ok, items) {
     // items: [label, act, risky, keep]. keep = the menu stays open (volume up/down: several taps), and what act
@@ -1680,7 +1693,13 @@
     // now): get() / set(n) give a promise of { v, max }; it reads again every 8 s while the menu is open.
     const m = document.createElement("div");
     let sure = -1;
+    // { apps: { label, list: [{ id, name }], open(id, name) } } = a row of glossy discs (his TV apps): a tap closes the
+    // menu and runs open; the row is arrangeable like every row of tiles
     const vi = items.findIndex((x) => x && x.vol), vol = vi >= 0 ? items[vi].vol : null;
+    const ai = items.findIndex((x) => x && x.apps), apps = ai >= 0 ? items[ai].apps : null;
+    const appsHTML = () => `<div class="hmapps"><small>${esc(apps.label || "")}</small><div class="hmapprow" id="hmapps">${apps.list.map((a) => {
+      const g = TV_APP_ICONS[a.id] || TV_APP_ICONS._;
+      return `<button class="hmapp" data-app="${esc(a.id)}" aria-label="${esc(a.name)}"><span class="ic pro${a.id === "shahid" ? " word" : ""}" style="--c1:${g[1]};--c2:${g[2]}"><svg class="pi ph" viewBox="0 0 256 256">${g[0]}</svg></span><b>${esc(a.name)}</b></button>`; }).join("")}</div></div>`;
     let vs = null, dragging = false, polls = 0, vt = null;
     const volHTML = () => `<div class="hmvol" id="hmvol"><div class="hmvh"><span>${esc(vol.label || "الصوت")}</span><b id="hmvn">${vs ? vs.v : "…"}</b></div>
       <div class="hmvr"><button class="hmvb" data-vd="-1" aria-label="أوطى">−</button>
@@ -1697,14 +1716,20 @@
     const volPoll = () => { if (!m.isConnected || polls++ > 15) return; if (!dragging) vol.get().then(volShow).catch(() => {}); vt = setTimeout(volPoll, 8000); };
     const btn = ([l, , risky], i) => `<button class="opt ${risky ? "risky" : ""} ${sure === i ? "sure" : ""}" data-i="${i}">${sure === i ? "متأكد؟ دوس تاني عشان " + esc(l) : esc(l)}</button>`;
     const draw = () => {
+      if (Arrange.hold(m, draw)) return;   // he is arranging the apps: after «تم»
       const kept = items.map((x, i) => [x, i]).filter(([x]) => x[3]);
       let row = false; const prev = m.querySelector(".hostmenu"), top = prev ? prev.scrollTop : 0;
       m.innerHTML = `<div class="sheet-bg show" id="hmbg"></div><div class="sheet show alwsheet hostmenu"><div>
         <h3>${esc(title)} ${sub ? `<small class="${ok ? "ok" : "warn"}" id="hmsub">${esc(sub)}</small>` : ""}</h3>
-        ${items.map((x, i) => x.vol ? volHTML() : x[3] ? (row ? "" : (row = true, `<div class="hmrow">${kept.map(([y, j]) => btn(y, j)).join("")}</div>`)) : btn(x, i)).join("")}
+        ${items.map((x, i) => x.vol ? volHTML() : x.apps ? appsHTML() : x[3] ? (row ? "" : (row = true, `<div class="hmrow">${kept.map(([y, j]) => btn(y, j)).join("")}</div>`)) : btn(x, i)).join("")}
         <button class="opt ghost" id="hmx">خلاص</button></div></div>`;
       m.querySelector(".hostmenu").scrollTop = top;
       m.querySelector("#hmbg").onclick = m.querySelector("#hmx").onclick = () => { clearTimeout(vt); m.remove(); };
+      m.querySelectorAll("[data-app]").forEach((b) => b.onclick = () => {
+        const a = apps.list.find((x) => x.id === b.dataset.app); if (!a) return;
+        native.vibrate(15); clearTimeout(vt); m.remove(); apps.open(a.id, a.name);
+      });
+      Arrange.on(m.querySelector("#hmapps"), "tvapps", (e) => e.dataset.app);
       const rg = m.querySelector("#hmvr");
       if (rg) {
         if (vs) volShow(vs);
@@ -2116,15 +2141,28 @@
           run({ op: "act", what: "live_toggle" }, null, was ? "بقفل البث…" : "بفتح الكاميرات على التلفزيون… ثواني");
           return;
         }
-        if (stale && t === "tv") { toast("لحظة، بجيب حالته دلوقتي"); return; }   // its menu follows what it is now
+        // his apps as icons (he asked Dec 15): a tap opens that app, the TV first when it is off. Nothing of the cameras
+        // here any more (he said «شيل الحجات اللي ليها علاقه بالكاميرا»): the live view has its own tile, the clips
+        // their page, and «كليبات الحركة على التلفزيون» is in «الكاميرات»
+        const tvApps = (off) => ({ apps: { label: off ? "افتح برنامج (هيفتح التلفزيون الأول)" : "افتح برنامج", list: tvAppList(d),
+          open: (id, name) => { d.tv = "on"; pend = "tv"; run({ op: "act", what: "tv_app", app: id }, null, off ? `بفتح التلفزيون وبعده ${name}… ممكن ياخد دقيقة` : `بفتح ${name} على التلفزيون…`); } } });
+        // its menu follows what it is now; while the NAS hasn't answered yet (Dec 15 he was stuck on «بجيب حالته» with no
+        // menu at all) it opens at once with what works either way: on, pause, his apps (they turn it on), off
+        if (stale && t === "tv") {
+          actionMenu("التلفزيون", "بجيب حالته…", false, [
+            ["شغّله", () => { d.tv = "on"; pend = "tv"; run({ op: "act", what: "tv_on" }, null, "بفتح التلفزيون… ممكن ياخد دقيقة"); }],
+            ["وقّف / كمّل اللي شغال", () => run({ op: "act", what: "tv_pause" }, "✓")],
+            tvApps(true),
+            ["اقفل التلفزيون", () => { d.tv = "asleep"; pend = "tv"; run({ op: "act", what: "tv_off" }, null, "بقفل التلفزيون…"); }],
+          ]);
+          return;
+        }
         // a tap opens the TV's options, on or off; the tile only shows its state (he said Dec 13: «مش عايز مجرد ماضغط
         // علي زرار التلفزيون يشتغل و يطفي، عايز لما ادخل اختار الاوبشنز من جوا»)
         if (t === "tv" && !tvOn()) {
           actionMenu("التلفزيون", /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة", true, [
             ["شغّله", () => { d.tv = "on"; pend = "tv"; run({ op: "act", what: "tv_on" }, null, "بفتح التلفزيون… ممكن ياخد دقيقة"); }],
-            ["اعرض الكاميرات عليه", () => { d.live = true; pend = "live"; run({ op: "act", what: "live_on" }, null, "بفتح الكاميرات على التلفزيون… ثواني"); }],
-            ["آخر حدث عليه", () => run({ op: "act", what: "clip_tv" }, null, "ببعت آخر حدث للتلفزيون…")],
-            [d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)", () => { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); }],
+            tvApps(true),
           ]);
           return;
         }
@@ -2132,8 +2170,7 @@
           actionMenu("التلفزيون", "شغال", true, [
             ["وقّف / كمّل اللي شغال", () => run({ op: "act", what: "tv_pause" }, "✓")],
             { vol: { label: "صوت التلفزيون", get: () => nasDevices({ op: "tv_vol" }).then((b) => b.tvvol), set: (n) => nasDevices({ op: "tv_vol", set: n }).then((b) => b.tvvol) } },
-            [d.live ? "اقفل بث الكاميرات" : "اعرض الكاميرات على التلفزيون", () => run({ op: "act", what: d.live ? "live_off" : "live_on" }, null, d.live ? "بقفل البث…" : "بفتح البث على التلفزيون… ممكن ياخد دقيقة")],
-            [d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)", () => { d.cams_tv = !d.cams_tv; draw(); save({ cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); }],
+            tvApps(false),
             ["اقفل التلفزيون", () => { d.tv = "asleep"; pend = "tv"; run({ op: "act", what: "tv_off" }, null, "بقفل التلفزيون…"); }],
           ]);
           return;
@@ -2148,6 +2185,7 @@
       const prev = csheet.querySelector(".devsheet"), top = prev ? prev.scrollTop : 0;
       csheet.innerHTML = `<div class="sheet-bg show" id="cmbg"></div><div class="sheet show alwsheet devsheet"><div>
         <h3>الكاميرات</h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
+        <button class="opt camtv ${d.cams_tv ? "onn" : ""}" id="cmclips" aria-pressed="${!!d.cams_tv}">${d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)"}</button>
         ${d.cams.length ? d.cams.map((c, i) => `<div class="dtag"><div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
           <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>
           <label class="dname camcode">كود التحقق: <input data-camcode="${i}" type="password" autocomplete="off" placeholder="${c.code ? "محفوظ ✓ · اكتب الجديد لو اتغيّر" : "اللي على ضهر الكاميرا"}"></label>
@@ -2155,6 +2193,8 @@
         <button class="opt" id="cmdone">تمام</button></div></div>`;
       csheet.querySelector(".devsheet").scrollTop = top;
       csheet.querySelector("#cmbg").onclick = csheet.querySelector("#cmdone").onclick = () => csheet.remove();
+      // moved here from the TV's menu (Dec 15: nothing of the cameras in the TV's menu)
+      csheet.querySelector("#cmclips").onclick = () => { d.cams_tv = !d.cams_tv; native.vibrate(15); drawCams(); run({ op: "set", cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); };
       csheet.querySelectorAll("[data-camcode]").forEach((inp) => inp.onchange = () => {
         const c = d.cams[+inp.dataset.camcode], v = inp.value.trim(); inp.value = "";
         if (!v) return;

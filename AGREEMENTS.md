@@ -354,6 +354,33 @@ Rules for whoever changes this project (a person or Claude):
   recording doesn't hold the whole span. Logged «tile Cam2 from its recording …» / «clip Cam2 from its recording …»,
   the json's `from` = recording. Test `CamerasInMemory.test_the_recording_comes_first`.
 
+- Dec 15 20:52 the relay went straight to the cameras. He sent the two cameras' codes; they are saved on the NAS only,
+  through `house` `cam_code` and never written anywhere else. The job `direct_relay_setup` made the change. The delay is
+  now 1-3 s, the two cameras are 1-2 s apart, and the feed has sound. `ring_lag_measure` reads about 0 s. While a
+  camera's measured delay is under 5 s, `_memory_first` makes the tiles and the event clip come from memory first:
+  it is on time and has the sound, and the recording has no sound. Otherwise the recording comes first. Test:
+  `test_memory_first_when_the_cameras_feed_straight`.
+
+## The TV's menu (he said Dec 15)
+- «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`
+  presses the remote's volume keys for the difference, a few first, so a TV that ignores them isn't flooded.
+  `tv_vol_set` answers with what the TV really is after. A set that landed by the keys or didn't land goes to the
+  cameras log as «tv volume: asked N, now V (…)». Tests: `test_tv_sh.py` (a pretend TV) and `TvFromTheApp`.
+- «شيل الحجات اللي ليها علاقه بالكاميرا»: the TV's menus (on, off and the home shortcut) have no camera items.
+  «كليبات الحركة على التلفزيون» moved to «الكاميرات» (`#cmclips`).
+- His apps are glossy discs in the TV's menu: Plex, Prime Video, شاهد and YouTube (`TV_APP_ICONS`; the row
+  `tvapps` is arrangeable). A tap sends act `tv_app`. `tv_app_open` turns the TV on first when it is off, opens the
+  app by its package (`tv_apps`, from `tv pkgs`, kept a day in `/data/tv_pkgs.json`), checks it came to the front, and
+  logs «tv app X (pkg): up». A live camera view on the TV stops first. The state's `tv_apps` lists only the apps the TV
+  has.
+- While the NAS hasn't answered yet, a tap on the TV opens its menu at once: on, pause, apps, off. Before this he was
+  stuck on «بجيب حالته» with no menu.
+- «Last watched» icons: `tv_recent_probe_once` reads the TV home's «continue watching» (probe «tv-recent»). Whether
+  the TV gives it decides how they are made.
+- The NAS's own lines can be read from the connector with `house` `diag` (or `log` + mac `diag`). They are kept in
+  memory, so this works even when -diag on ntfy stops because the day's posts ran out. A refused home-network tap is
+  logged with why.
+
 ## Tailscale on the NAS stays on (Dec 15)
 - The Claude Call and Yasmina connectors and the app away from home come to the NAS through Tailscale (funnel). Dec 15
   00:30 the house's internet was back but «nas» was grey in his tailnet, and both connectors timed out.

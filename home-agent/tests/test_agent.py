@@ -630,6 +630,25 @@ class CamerasInMemory(unittest.TestCase):
             self.assertTrue(r and r[0].endswith("m.mp4"), (r, self.logs))
         finally: agent.RANGE_SCRIPT = real
 
+    def test_memory_first_when_the_cameras_feed_straight(self):
+        # Dec 15 20:52 the relay went straight to the cameras (their codes): memory ~0 s behind, with the sound; the
+        # recording has none. A delay measured under 5 s = memory first; a delay of the old relay (26 s) = recording
+        rs = os.path.join(self.d, "range.sh")
+        open(rs, "w").write('ffmpeg -v error -y -f lavfi -i testsrc=size=320x180:rate=15:duration=$(($3-$2)) -c:v libx264 "$4"\n')
+        real = (agent.RANGE_SCRIPT, dict(agent.RING_LAG)); agent.RANGE_SCRIPT = rs
+        try:
+            agent.RING_LAG["Cam2"] = 0
+            r = agent.full_span(None, "Cam2", self.t + 5, self.t + 27)
+            self.assertTrue(r and r[0].endswith("m.mp4"), (r, self.logs))
+            agent.RING_LAG["Cam2"] = 26.0
+            r = agent.full_span(None, "Cam2", self.t + 5, self.t + 27)
+            self.assertTrue(r and not r[0].endswith("m.mp4"), (r, self.logs))
+            agent.RING_LAG.pop("Cam2")   # never measured: the recording, as before
+            r = agent.full_span(None, "Cam2", self.t + 5, self.t + 27)
+            self.assertTrue(r and not r[0].endswith("m.mp4"), (r, self.logs))
+        finally:
+            agent.RANGE_SCRIPT = real[0]; agent.RING_LAG.clear(); agent.RING_LAG.update(real[1])
+
     def test_a_hole_is_not_joined_over(self):
         os.rename(os.path.join(self.d, "Cam2", f"{self.t + 10}.ts"), os.path.join(self.d, "Cam2", "x"))
         os.rename(os.path.join(self.d, "Cam2", f"{self.t + 20}.ts"), os.path.join(self.d, "Cam2", "y"))

@@ -2007,8 +2007,16 @@ def memory_clip(name):
     have = float(_probe(fp).get("duration") or 0)
     if start and start <= t0 + 3 and start + have >= t1 - 3: return False   # it already holds the whole span
     tmp = "mem-" + name; src = "recording"
-    r = rec_span(cam, t0, t1, out=tmp, limit=60)   # the recording first: it has the sound and the true time (Dec 15)
-    if not (r and r[1] <= t0 + 3 and r[2] >= t1 - 3 and r[2] - r[1] > have + 1):
+    r = None
+    if _memory_first(cam):   # the relay is straight from the camera: memory is on time and has the sound
+        src = "memory"; r = ring_span(cam, t0, t1, out=tmp)
+        if not (r and r[2] - r[1] > have + 1):
+            if r:
+                try: os.remove(os.path.join(CLIPS, tmp))
+                except OSError: pass
+            src = "recording"; r = None
+    if src == "recording": r = rec_span(cam, t0, t1, out=tmp, limit=60)   # the recording: the true time (Dec 15)
+    if src == "recording" and not (r and r[1] <= t0 + 3 and r[2] >= t1 - 3 and r[2] - r[1] > have + 1):
         if r:
             try: os.remove(os.path.join(CLIPS, tmp))
             except OSError: pass
@@ -2102,9 +2110,19 @@ def rec_span(cam, t0, t1, out=None, limit=150):
     except Exception as e:
         cam_log(f"recording {cam}: {e}"); return best
 
+def _memory_first(cam):
+    """Since Dec 15 20:52 the relay takes the cameras straight (their codes): the memory runs ~0 s behind with the sound,
+    and the recording has none (the cameras' sound never reached it). The memory comes first while its delay is
+    measured under 5 s; a relay back on the recording (delay ~30 s, it moved between restarts) = the recording first."""
+    return cam in RING_LAG and RING_LAG[cam] < 5
+
 def full_span(name, cam, t0, t1, limit=240):
-    """The camera's own recording for t0..t1 (so its tile is never black, with its sound, on the true clock), as
-    (name, start, end), or None. From the NAS's recording first, else memory (video only, its lag guessed)."""
+    """The camera's t0..t1 for its tile, as (name, start, end), or None: from memory first while the relay is straight
+    from the camera (`_memory_first`: synced, with sound), else from the NAS's recording (so it is never black and on
+    the true clock), the other one when the first doesn't hold the whole span."""
+    if _memory_first(cam):
+        m = ring_span(cam, t0, t1)
+        if m: return m
     r = rec_span(cam, t0, t1, limit=limit)
     if r and r[1] <= t0 + 2 and r[2] >= t1 - 2:
         cam_log(f"tile {cam} from its recording ({time.strftime('%H:%M:%S', time.localtime(r[1]))}, {int(r[2] - r[1])} s)")

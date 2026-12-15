@@ -814,3 +814,16 @@ html.light .housecard .hlines{background:var(--card2)}
 .usl.owndns small{display:block;margin-top:3px}
 
 .dtag .camnote{display:block;margin-top:4px}
+/* his TV apps in the TV's menu (Dec 15): glossy discs with each app's colour, its name under it */
+.hmapps{background:var(--card2,#272727);border-radius:16px;padding:12px 8px 12px;margin:8px 0}
+.hmapps>small{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--sub,#9a9aa0);padding:0 8px 12px}
+.hmapprow{display:flex;gap:4px;justify-content:space-around}
+.hmapp{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0;border:0;background:none;color:inherit;
+  transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.hmapp:active{transform:scale(.93)}
+.hmapp:focus-visible{outline:2px solid rgba(79,180,255,.7);outline-offset:2px;border-radius:12px}
+.hmapp .ic{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;position:relative;flex:none}
+.hmapp b{font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hmapp .ic.word svg.pi.ph{width:74%;height:74%}
+.opt.camtv{margin:0 0 12px}.opt.camtv.onn{color:var(--ok,#34c759)}
+html.light .hmapps{background:#fff}
