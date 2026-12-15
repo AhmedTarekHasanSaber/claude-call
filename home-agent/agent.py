@@ -1572,11 +1572,89 @@ def _ring_ok():
     try: return any(l.split()[1] == RING_DIR and l.split()[2] == "tmpfs" for l in open("/proc/mounts"))
     except (OSError, IndexError): return False
 
-def _ring_segs(cam):
-    """[(start epoch, path)] of a camera's pieces, oldest first."""
+RING_LAG = {}   # cam -> seconds its pieces arrive after the camera filmed them (measured by `ring_lag_measure`)
+RING_LAG_FILE = "/data/ring_lag.json"
+
+def _ring_segs(cam, raw=False):
+    """[(start epoch, path)] of a camera's pieces, oldest first. The start is when the camera filmed it: a piece is
+    named when it arrives, and the relay reads the recording being written (~30-45 s behind), so the measured lag is
+    taken off (Dec 15 he saw the split screen's clock 35 s ahead of the time the cameras print). raw = arrival time."""
     d = os.path.join(RING_DIR, re.sub(r"[^A-Za-z0-9]", "", cam))
-    try: return sorted((int(f[:-3]), os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".ts") and f[:-3].isdigit())
+    lag = 0 if raw else RING_LAG.get(cam, 0)
+    try: return sorted((int(f[:-3]) - lag, os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".ts") and f[:-3].isdigit())
     except OSError: return []
+
+def _osd_frames(src, ss, dur, fps):
+    """Grey 640x48 strips of the bottom of the picture (where the cameras print their date and time), `fps` a second."""
+    r = subprocess.run(["nice", "-n", "10", "ffmpeg", "-v", "error"] + (["-f", "concat", "-safe", "0"] if src.endswith(".txt") else []) +
+                       ["-ss", f"{ss:.2f}", "-i", src, "-t", f"{dur:.2f}", "-vf", f"fps={fps},scale=640:360,crop=640:48:0:312,format=gray",
+                        "-f", "rawvideo", "-"], capture_output=True, timeout=240)
+    b, n = r.stdout, 640 * 48
+    return [b[i:i + n] for i in range(0, len(b) - n + 1, n)]
+
+def _osd_diff(a, b):
+    """How many places differ in what is printed white (the date and time) between two strips."""
+    return sum((x > 160) != (y > 160) for x, y in zip(a[::2], b[::2]))
+
+def ring_lag_measure(cam, now=None):
+    """How far the camera's memory runs behind what it filmed: one second of its recording (the NAS's own time) is
+    found in the memory by the date and time the camera prints at the bottom (each second's digits differ), and the
+    memory's time for it minus the recording's is the lag. None when it can't tell."""
+    if not (os.path.exists(RANGE_SCRIPT) and _ring_segs(cam, raw=True)): return None
+    now = now or time.time(); T = int(now - 200)
+    fp = os.path.join(CLIPS, f"lag-{re.sub(r'[^A-Za-z0-9]', '', cam)}.mp4"); lst = fp + ".txt"
+    try:
+        r = subprocess.run(["sh", RANGE_SCRIPT, cam, str(T), str(T + 8), fp], capture_output=True, text=True, timeout=120)
+        if r.returncode or not os.path.exists(fp): return None
+        m = re.search(r"offset\s+([\d.]+)", r.stdout or ""); off = float(m.group(1)) if m else 0.0
+        ref = _osd_frames(fp, 2.0, 0.5, 2)
+        if not ref: return None
+        tr = T + off + 2.0   # the recording's time of that frame
+        segs = [x for x in _ring_segs(cam, raw=True) if tr - 15 <= x[0] <= tr + 120]
+        if len(segs) < 3: return None
+        with open(lst, "w") as fh: fh.write("".join(f"file '{f}'\n" for _, f in segs))
+        fr = _osd_frames(lst, 0, segs[-1][0] - segs[0][0] + 10, 4)
+        if len(fr) < 40: return None
+        d = [_osd_diff(ref[0], x) for x in fr]
+        best = min(range(len(d)), key=d.__getitem__)
+        other = min((v for k, v in enumerate(d) if abs(k - best) >= 6), default=0)   # the best of any other second
+        if not other or d[best] > 0.6 * other: return None   # no clear match (the strip isn't the time, or the picture changed)
+        return round(segs[0][0] + best / 4 - tr, 1)
+    except Exception as e:
+        cam_log(f"camera memory: lag {cam}: {e}"); return None
+    finally:
+        for x in (fp, lst):
+            try: os.remove(x)
+            except OSError: pass
+
+def ring_lag_loop():
+    """Measures each camera's memory lag 5 min after start, after its copy restarts, and every 3 hours; the last three
+    agreeing measurements are kept (`RING_LAG`, `/data/ring_lag.json`: a few bytes a few times a day)."""
+    try: RING_LAG.update({k: float(v) for k, v in json.load(open(RING_LAG_FILE)).get("lag", {}).items()})
+    except (OSError, ValueError, AttributeError): pass
+    seen, last, hist = {}, {}, {}
+    time.sleep(300)
+    while True:
+        try:
+            for cam in list(RING["p"]):
+                p = RING["p"].get(cam); started = getattr(p, "_t0", 0)
+                if time.time() - last.get(cam, 0) < 3 * 3600 and seen.get(cam) == started: continue
+                if time.time() - started < 240: continue   # a fresh copy: let it settle
+                lag = ring_lag_measure(cam)
+                seen[cam], last[cam] = started, time.time()
+                if lag is None or not -5 <= lag <= 150:
+                    cam_log(f"camera memory: couldn't measure how far {cam} runs behind ({lag})"); last[cam] -= 2.5 * 3600; continue
+                h = (hist.get(cam, []) + [lag])[-3:]; hist[cam] = h
+                new = sorted(h)[len(h) // 2] if max(h) - min(h) < 6 else lag
+                old = RING_LAG.get(cam); RING_LAG[cam] = new if new >= 1 else 0
+                cam_log(f"camera memory: {cam} runs {lag} s behind what it filmed (using {RING_LAG[cam]} s)")
+                if old is None or abs((old or 0) - RING_LAG[cam]) >= 1:
+                    diag(f"camera memory lag {cam}: {RING_LAG[cam]} s (was {old})")
+                    try:
+                        with open(RING_LAG_FILE, "w") as f: json.dump({"lag": RING_LAG, "at": time.strftime("%F %T")}, f)
+                    except OSError: pass
+        except Exception as e: cam_log(f"camera memory: lag: {e}")
+        time.sleep(120)
 
 TDARR = "http://127.0.0.1:8266/api/v2/"
 TDARR_AT = (19, 0)   # he asked Dec 13: Tdarr and Plex work once a day, 19:00-22:00 (their own schedules), so the HDDs rest
@@ -1740,7 +1818,7 @@ def ring_loop():
             for cam, u in urls.items():
                 p = RING["p"].get(cam)
                 d = os.path.join(RING_DIR, re.sub(r"[^A-Za-z0-9]", "", cam))
-                segs = _ring_segs(cam)
+                segs = _ring_segs(cam, raw=True)
                 if p and p.poll() is None and time.time() - max([RING["since"].get(cam) or 0, segs[-1][0] if segs else 0, getattr(p, "_t0", 0)]) > 60:
                     p.kill(); p.wait(5)   # hung (connected but nothing comes): Dec 13 the memory sat empty from 12:03
                     _ring_why(cam, told, "nothing came for a minute, restarted")
@@ -1750,8 +1828,8 @@ def ring_loop():
                     if p and len(st) >= 2: _ring_why(cam, told, f"keeps stopping ({len(st) + 1} starts in 10 min)")
                     RING["since"][cam] = time.time()
                     RING["p"][cam] = subprocess.Popen(
-                        ["nice", "-n", "10", "ffmpeg", "-nostdin", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "15000000", "-analyzeduration", "1000000",
-                         "-probesize", "1000000", "-i", u, "-map", "0:v:0", "-map", "0:a?",
+                        ["nice", "-n", "10", "ffmpeg", "-nostdin", "-v", "error", "-rtsp_transport", "tcp", "-timeout", "15000000", "-analyzeduration", "6000000",
+                         "-probesize", "5000000", "-i", u, "-map", "0:v:0", "-map", "0:a?",
                          "-c", "copy", "-f", "segment", "-segment_time", "10", "-segment_format", "mpegts", "-reset_timestamps", "1",
                          "-strftime", "1", os.path.join(d, "%s.ts")], stdout=subprocess.DEVNULL,
                         stderr=open(os.path.join(RING_DIR, f".{os.path.basename(d)}.err"), "wb"), start_new_session=True)
@@ -1759,13 +1837,13 @@ def ring_loop():
             now, total, allsegs = time.time(), 0, []
             for cam in urls:   # a run's first piece is named when ffmpeg is done studying the stream, seconds after its
                 sc = RING["since"].get(cam)   # first frame: its time is wrong, so it goes once the next one exists
-                fresh = [x for x in _ring_segs(cam) if sc and x[0] >= sc - 1]
+                fresh = [x for x in _ring_segs(cam, raw=True) if sc and x[0] >= sc - 1]
                 if sc and len(fresh) >= 2:
                     try: os.remove(fresh[0][1])
                     except OSError: pass
                     RING["since"].pop(cam, None)
             for cam in urls:
-                for t, f in _ring_segs(cam):
+                for t, f in _ring_segs(cam, raw=True):
                     try: sz = os.path.getsize(f)
                     except OSError: continue
                     if now - t > RING_SEC + 20:
@@ -1779,7 +1857,7 @@ def ring_loop():
             if now > t_rate:   # once: how much a minute of each camera takes, to size the memory
                 t_rate = now + 6 * 3600
                 for cam in urls:
-                    seg = [x for x in _ring_segs(cam) if now - x[0] < 120]
+                    seg = [x for x in _ring_segs(cam, raw=True) if now - x[0] < 120]
                     mb = sum(os.path.getsize(f) for _, f in seg if os.path.exists(f)) / 1e6
                     RING["rate"][cam] = round(mb / 2, 1)
                 cam_log("camera memory: MB a minute " + ", ".join(f"{c} {r}" for c, r in RING["rate"].items())
@@ -1791,7 +1869,8 @@ def ring_span(cam, t0, t1, out=None):
     """That camera's t0..t1 from memory as a clip, (name, start, end); None when memory doesn't hold all of it
     (then the recording is asked). The pieces are joined and cut where asked (exact: the mosaic places each tile by
     its start), small (640 px) since it becomes one tile."""
-    for wait in range(4):   # an end that is still being written comes within ~30 s: wait for it, not the recording
+    lag = RING_LAG.get(cam, 0)   # the memory gets what was filmed this much later
+    for wait in range(4 + int(lag // 8)):   # an end that is still being written comes within ~30 s (+ the lag): wait for it, not the recording
         segs = _ring_segs(cam) if cam else []
         if not segs or segs[0][0] > t0 + 2: return None
         run = []   # the unbroken pieces covering t0..t1 (a restarted copy leaves a hole: no joining across it)
@@ -1802,9 +1881,9 @@ def ring_span(cam, t0, t1, out=None):
         while len(run) > 1 and run[1][0] <= t0: run.pop(0)
         if not run or run[0][0] > t0 + 2: return None
         last_end = run[-1][0] + float(_probe(run[-1][1]).get("duration") or 0)
-        whole = segs[-1][0] > run[-1][0] or time.time() - run[-1][0] > 25   # the last piece is closed
+        whole = segs[-1][0] > run[-1][0] or time.time() - lag - run[-1][0] > 25   # the last piece is closed
         if last_end >= t1 - 2 and whole: break
-        if time.time() > t1 + 40 or t1 > time.time() + 20: return None   # the end isn't held (a hole at the end) / far ahead
+        if time.time() - lag > t1 + 40 or t1 > time.time() + 20: return None   # the end isn't held (a hole at the end) / far ahead
         time.sleep(8)
     else: return None
     full = bool(out)   # a named out = the event clip itself: full size, made the way the TV plays (see _h264)
@@ -2469,10 +2548,68 @@ def tvq_view():
     with clip_lock: q = list(replay_q)
     return {"now": TVQ["now"], "queue": q, "done": TVQ["done"]}
 
+# ---- an event almost live (he said Dec 15: «الاحداث… بتتاخر عالتلفزيون حوالي ٤ دقايق… خلي الحدث almost live») ----
+# A clip is ready only after the event ends and 30 s more are recorded, then it was gathered, cut and played: minutes.
+# Now the moment Surveillance Center marks an event started (`/data/event_start.sh`, written once by the NAS's Claude:
+# it knows where that mark appears first), the cameras go live on the TV (Claude TV, under a second behind); the event's
+# clip, when it comes, plays only if he didn't see it live (the screen came up after it), then the TV goes back.
+EVENT_START, EVENT_START_DONE = "/data/event_start.sh", "/data/event_start.done"
+EVLIVE = {"on": 0, "up": 0, "last": 0}   # on: when an event opened the live view; up: when it showed; last: the newest start
+
+def _clip_start(n):
+    try: return clip_meta(n)[0]
+    except Exception: return 0
+
+def event_start_setup():
+    result, sid = run_claude(
+        "مهمة طلبها صاحب البيت: الحدث بيوصل التلفزيون متأخر دقايق، لأن الكليب مابيجهزش غير بعد ما الحدث يخلص و30 ثانية بعده. "
+        "عايزين نعرف إن حدث (وش / شخص / حركة) ابتدى على كاميرا في نفس اللحظة اللي Surveillance Center بيعرف فيها (هو بيبعت "
+        "إشعار للموبايل في نفس الدقيقة)، عشان الكاميرات تتفتح لايف على التلفزيون فوراً. "
+        f"اقرا {CAM_NOTES} و{FACE_SCRIPT} (بيعرف أحداث Surveillance Center بتتسجل فين). دوّر على أسرع علامة محلية لبداية الحدث: "
+        "صف جديد في قاعدة بيانات الأحداث، أو ملف حدث بيتعمل أول ما الحدث يبدأ، أو سطر لوج، أو API محلي للـ Surveillance Center. "
+        "قيس: قارن وقت ظهور العلامة دي بوقت بداية آخر كام حدث (الـ start في ملفات json اللي في /data/clips) واختار الأسرع. "
+        f"اكتب {EVENT_START}: كل مرة يشتغل يطبع سطر لكل حدث ابتدى من آخر مرة اشتغل فيها، بالشكل «<اسم الكاميرا زي ما هو في {CAM_FILE}> <وقت البداية epoch>»، "
+        "ويفتكر اللي طبعه (ملف صغير في /tmp مش على الديسك، والـ NVMe بتاع الـ NAS أهم حاجة)، وأول تشغيل مايطبعش أحداث قديمة، "
+        "وبيخلص في أقل من ثانية (هيشتغل كل ثانيتين)، قراية بس، ومايطبعش باسوردات. "
+        f"جرّبه على حدث حقيقي لو حصل وانت شغال، أو على آخر حدث متسجّل. ضيف اللي عملته وكام ثانية بعد بداية الحدث العلامة بتظهر في {CAM_NOTES}. "
+        f"لو مفيش أي علامة أسرع من الكليب نفسه، ماتكتبش {EVENT_START} وقول ده بالظبط. في الآخر قول في جملتين: لقيت إيه وبتظهر بعد كام ثانية.",
+        mode="command")
+    open(EVENT_START_DONE, "w").write(time.strftime("%F %T"))
+    cam_log("event start setup: " + result[:300]); diag("event start setup: " + result[:400])
+
+def event_live(cams):
+    """An event started: the cameras live on the TV now, if clips go on the TV and nothing else holds it."""
+    EVLIVE["last"] = time.time()
+    if not os.path.exists(FACE_ON_FILE) or EVLIVE["on"] or clip_busy.locked() or live["p"] or live.get("app"): return
+    EVLIVE.update(on=time.time(), up=0)
+    cam_log(f"event started on {', '.join(cams)}: the cameras live on the TV now")
+    r = live_start()
+    if live.get("app") or live["p"]:
+        EVLIVE["up"] = time.time(); cam_log(f"event live: on the TV {EVLIVE['up'] - EVLIVE['on']:.0f} s after the start mark")
+    else: EVLIVE["on"] = 0; cam_log("event live: didn't open: " + str(r)[:120])
+
+def event_start_loop():
+    """Asks the start mark every 2 s; an event's live view nobody closed goes after 6 min with no new start."""
+    time.sleep(90); started = 0
+    while True:
+        try:
+            if not os.path.exists(EVENT_START):
+                if not os.path.exists(EVENT_START_DONE) and os.path.exists(FACE_SCRIPT) and not started:
+                    started = 1; threading.Thread(target=event_start_setup, daemon=True).start()
+                time.sleep(30); continue
+            out = subprocess.run(["sh", EVENT_START], capture_output=True, text=True, timeout=8).stdout
+            cams = sorted({ln.split()[0] for ln in out.splitlines() if ln.strip() and "/" not in ln.split()[0]})
+            if cams: event_live(cams)
+            if EVLIVE["on"] and time.time() - EVLIVE["last"] > 360 and not clip_busy.locked():
+                EVLIVE["on"] = 0; live_stop("the event is over (no clip came)")
+        except Exception as e: print("event start:", e, flush=True); time.sleep(10)
+        time.sleep(2)
+
 def clips_his_tv(what):
     """He turned the TV off / on or opened the cameras from the app while clips played (Dec 15 00:57:49 he turned it off
     and the next event in the line woke it again 30 s later): the round stops, the line is emptied, the TV stays as he
     set it."""
+    EVLIVE["on"] = 0   # whatever an event opened is his now
     if not clip_busy.locked(): return
     TVQ["his"] = what
     with clip_lock: n = len(replay_q); replay_q.clear()
@@ -2522,18 +2659,36 @@ def _clip_round(replay=None):
         with clip_lock:
             first = clip_q[:MAX_TILES * 2]; clip_q.clear()
         first = _not_shown(first)
+        if EVLIVE.get("on"):   # the cameras went live on the TV when this event started: what he saw live isn't shown again
+            up = EVLIVE.get("up") or 0
+            seen = [n for n in first if up and _clip_start(n) + CLIP_PRE >= up - 15]
+            if seen: cam_log(f"{', '.join(seen)}: seen live on the TV, not again")
+            first = [n for n in first if n not in seen]
+            if not first:
+                EVLIVE["on"] = 0; live_stop("the event is over (he saw it live)"); return
         if not first: return
+    ev_live = bool(EVLIVE.pop("on", 0)) and not replay   # an event's live view: after its clip the TV goes back, not to the cameras
     was_live = bool(live["p"] or live.get("app"))
     if was_live:   # the clips take the TV over with the live view's «before», however long the cameras showed
         if TV_ORIGIN.get("by") == "live view": TV_ORIGIN["t"] = time.time()
         live_stop("a camera clip came", restore=False)
-    if not replay: plan = _plan(first)
     o, _first = _tv_take("clips")   # several picked clips back to back: the TV as it was before the first one
-    if was_live: TV_ORIGIN["live"] = True; _tvo_save()   # after the clips the cameras come back (he said Dec 15)
-    was_on = tv("status").startswith("on")   # now (on from the previous one in a chain): no wake needed
+    woke = {}
+    if not tv("status").startswith("on"):   # the TV wakes while the split screen is made (its 12-20 s are not added to the wait)
+        def wake():
+            r = tv("on", t=100); cam_log("TV woken for a face: " + (r[-80:] or "no answer")); woke["r"] = r
+            if "TV is on" in r: tv("key", "KEYCODE_WAKEUP")
+            woke["t"] = time.time()
+        wt = threading.Thread(target=wake, daemon=True); wt.start()
+    else: wt = None
+    if not replay: plan = _plan(first)
+    if wt: wt.join(130)
+    if was_live and not ev_live: TV_ORIGIN["live"] = True; _tvo_save()   # after the clips the cameras come back (he said Dec 15)
+    was_on = tv("status").startswith("on") and not woke   # on before this round (a chain, or he was watching): no wake needed
     bpkg = o["before"].split("/")[0]
     if not was_on:
-        r = tv("on", t=100); cam_log("TV woken for a face: " + (r[-80:] or "no answer"))
+        r = woke.get("r") or tv("on", t=100)
+        if not woke: cam_log("TV woken for a face: " + (r[-80:] or "no answer"))
         if "TV is on" not in r:   # from a long sleep the first try can time out (seen at 06:53, the next clip at 06:57 woke it): once more
             time.sleep(15); r = tv("on", t=120); cam_log("TV woken, 2nd try: " + (r[-80:] or "no answer"))
         if "TV is on" not in r:   # off the network (e.g. fully off after a power cut, or a new IP): don't try every clip
@@ -2542,7 +2697,7 @@ def _clip_round(replay=None):
             _tvo_drop(); tv_unreachable(r); return
         # Dec 12: the first clips right after a wake were black on the TV (8:26 and 5:34, the sound came) while the
         # later ones showed: the screen needs its time before a player starts, so it waits and wakes the screen too
-        tv("key", "KEYCODE_WAKEUP"); time.sleep(12)
+        tv("key", "KEYCODE_WAKEUP"); time.sleep(max(0, 12 - (time.time() - woke.get("t", time.time()))))
     _tv_vol0()   # each clip sets the volume from its own loudness (_play_one, around 20); his volume back after
     shown, stop = 0, False
     while plan and not stop:
@@ -2645,7 +2800,8 @@ def _film_check(pkg, at0):
     cam_log(f"film position: {at0}s before, {at1}s after" + (f" (jumped {off:+d}s)" if abs(off) > 30 else ""))
 
 clip_seen = [0.0]   # when the last new clip arrived
-GATHER_QUIET, GATHER_MAX = 60, 60   # a clip waits for the other cameras one minute at most (the owner asked: «دقيقة واحدة»)
+GATHER_QUIET, GATHER_MAX = 8, 15   # a clip waited a minute for the other cameras' clips (he asked then «دقيقة واحدة»); every camera
+# comes from memory now and an event is shown once, so the TV doesn't wait (Dec 15 «الاحداث… بتتاخر… ٤ دقايق»)
 
 def _watching():
     """Something other than the clip player is playing on the TV right now (a person put something on)."""
@@ -6010,6 +6166,7 @@ if __name__ == "__main__":
     threading.Thread(target=surv_glob_once, daemon=True).start()   # recordings moved to /volume1/Surveillance1 (Dec 13)
     threading.Thread(target=tdarr_loop, daemon=True).start()   # Tdarr finds new files once a day
     threading.Thread(target=ring_loop, daemon=True).start()   # every camera's last minutes in RAM, for the split screens
+    threading.Thread(target=ring_lag_loop, daemon=True).start()   # how far behind the memory runs (the split screen's clock)
     threading.Thread(target=clip_prep_loop, daemon=True).start()   # every clip copied the way the TV shows (baseline H.264)
     threading.Thread(target=watch_tv_alive, daemon=True).start()   # every 5 min: TV on the network, drops logged, fixed
     threading.Thread(target=watch_tv_net, daemon=True).start()   # the TV stays wakeable (keepnet) + one-time wake fix   # power cut → a call with from/to and an all-clear
@@ -6041,7 +6198,8 @@ if __name__ == "__main__":
     threading.Thread(target=watch_calls, daemon=True).start()
     threading.Thread(target=boot_net_watch, daemon=True).start()
     threading.Thread(target=watch_updates, daemon=True).start()
-    threading.Timer(30, tv_origin_resume).start()   # a clip round a restart cut off: its waiting events, then the TV back
+    threading.Timer(30, tv_origin_resume).start()
+    threading.Thread(target=event_start_loop, daemon=True).start()   # a clip round a restart cut off: its waiting events, then the TV back
     threading.Thread(target=webapp_mirror, daemon=True).start()
     threading.Thread(target=router_health, daemon=True).start()
     threading.Thread(target=alive_loop, daemon=True).start()

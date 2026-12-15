@@ -1,6 +1,6 @@
 """Offline checks of the NAS agent's logic (no router, no ntfy): python3.11 -m unittest discover home-agent/tests
 Each test points the agent's data files at a temp folder and stubs the outside world."""
-import json, os, re, subprocess, sys, tempfile, time, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
@@ -33,11 +33,11 @@ class ClipsOnTvStayOn(Base):
 class TvOnceAndBack(Base):
     """Dec 15 (he said: an event on the TV once, right after it, then the TV as it was; the picked ones the same)."""
     def setUp(self):
-        super().setUp(); self.real = (agent.CLIPS, agent.cam_log, agent.clip_meta, agent.TV_ORIGIN_FILE)
+        super().setUp(); self.real = (agent.CLIPS, agent.cam_log, agent.clip_meta, agent.TV_ORIGIN_FILE, agent.FACE_ON_FILE)
         agent.CLIPS = self.d; agent.AUTO_SHOWN[:] = []; agent.cam_log = lambda *a: None
         self.meta = {}; agent.clip_meta = lambda n: self.meta[n]
     def tearDown(self):
-        agent.CLIPS, agent.cam_log, agent.clip_meta, agent.TV_ORIGIN_FILE = self.real; agent.TV_ORIGIN.clear(); agent.replay_q[:] = []
+        agent.CLIPS, agent.cam_log, agent.clip_meta, agent.TV_ORIGIN_FILE, agent.FACE_ON_FILE = self.real; agent.TV_ORIGIN.clear(); agent.replay_q[:] = []
     def test_an_event_once(self):
         t = 1000.0
         self.meta.update({"a": (t, t + 90, "Cam2"), "b": (t + 5, t + 95, "Cam3"), "late": (t + 20, t + 100, "Cam3"), "next": (t + 70, t + 190, "Cam2")})
@@ -70,6 +70,19 @@ class TvOnceAndBack(Base):
             self.assertFalse(agent.TV_ORIGIN.get("live")); self.assertIn("was_on", agent.TV_ORIGIN)
             agent._tv_back("1 face clip(s)"); self.assertEqual(len(back), 1)   # no live view before: the TV as it was
         finally: agent.live_start, agent._tv_restore = real_start, real_restore
+    def test_an_event_goes_live_at_once(self):
+        agent.FACE_ON_FILE = os.path.join(self.d, "on"); open(agent.FACE_ON_FILE, "w").close()
+        opened = []
+        real = agent.live_start
+        def fake_start(*a): opened.append(1); agent.live["app"] = time.time(); return "ok"
+        agent.live_start = fake_start; agent.EVLIVE.update(on=0, up=0, last=0); agent.live["p"] = None; agent.live["app"] = 0
+        try:
+            agent.event_live(["Cam3"]); self.assertEqual(opened, [1]); self.assertTrue(agent.EVLIVE["up"])
+            agent.event_live(["Cam2"]); self.assertEqual(opened, [1])   # already live: once
+            agent.clips_his_tv("live_off"); self.assertEqual(agent.EVLIVE["on"], 0)   # he closed it: his
+            agent.live["app"] = 0; os.remove(agent.FACE_ON_FILE)
+            agent.event_live(["Cam3"]); self.assertEqual(opened, [1])   # clips on the TV off: nothing
+        finally: agent.live_start = real; agent.live["app"] = 0; agent.EVLIVE.update(on=0, up=0, last=0)
     def test_a_restart_mid_round_goes_on(self):
         agent.TV_ORIGIN_FILE = os.path.join(self.d, "origin"); agent.replay_q[:] = []
         for n in ("b.mp4", "c.mp4"): open(os.path.join(self.d, n), "w").close()
@@ -909,3 +922,33 @@ class SplitScreenSound(Base):
         self.assertTrue(ser[0] and ser[1])
         plan = agent._pick_audio(ser, 8)
         self.assertEqual(sorted(plan), [0, 1]); self.assertLessEqual(abs(plan[1][0][0] - 4), 1.01)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+class MemoryClockIsTheCameras(unittest.TestCase):
+    """Dec 15 he saw the split screen's clock 35 s ahead of the time the cameras print: the memory's pieces are named
+    when they arrive (the relay reads the recording being written). The lag is found by the printed time and taken off."""
+    def test_the_lag_is_found_and_taken_off(self):
+        d = tempfile.mkdtemp(); now = int(time.time()); base = now - 300; LAG = 35
+        os.makedirs(os.path.join(d, "ring", "Cam2")); os.makedirs(os.path.join(d, "clips"))
+        font = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
+        clock = f"%{{pts\\:localtime\\:{base}\\:%d-%m-%Y %H\\\\\\:%M\\\\\\:%S}}"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=10", "-t", "300", "-vf",
+                        f"drawtext=fontfile={font}:text='{clock}':x=20:y=h-30:fontsize=20:fontcolor=white:borderw=2:bordercolor=black",   # white with a dark edge, like theirs
+                        "-c:v", "libx264", "-preset", "ultrafast", "-g", "10", os.path.join(d, "cam.mp4")], check=True)
+        for i in range(0, 300, 10):
+            if base + i + LAG > now: break
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(i), "-i", os.path.join(d, "cam.mp4"), "-t", "10", "-c", "copy",
+                            "-f", "mpegts", os.path.join(d, "ring", "Cam2", f"{base + i + LAG}.ts")], check=True)
+        open(os.path.join(d, "range.sh"), "w").write(
+            f'ss=$(($2-{base})); ffmpeg -v error -y -ss $ss -i {d}/cam.mp4 -t $(($3-$2)) -c:v libx264 -preset ultrafast "$4"; echo "offset 0"\n')
+        real = (agent.RANGE_SCRIPT, agent.RING_DIR, agent.CLIPS)
+        agent.RANGE_SCRIPT, agent.RING_DIR, agent.CLIPS = os.path.join(d, "range.sh"), os.path.join(d, "ring"), os.path.join(d, "clips")
+        try:
+            lag = agent.ring_lag_measure("Cam2", now=now)
+            self.assertIsNotNone(lag); self.assertLess(abs(lag - LAG), 1.5)
+            agent.RING_LAG["Cam2"] = lag
+            t, _ = agent._ring_segs("Cam2")[0]; self.assertLess(abs(t - base), 1.5)   # the first piece = when it was filmed
+            self.assertEqual(agent._ring_segs("Cam2", raw=True)[0][0], base + LAG)
+        finally:
+            agent.RANGE_SCRIPT, agent.RING_DIR, agent.CLIPS = real; agent.RING_LAG.pop("Cam2", None); shutil.rmtree(d, True)
