@@ -25,19 +25,19 @@ public class MainActivity extends WebActivity {
         p.add(Manifest.permission.RECORD_AUDIO);
         if (Build.VERSION.SDK_INT >= 33) p.add(Manifest.permission.POST_NOTIFICATIONS);
         requestPermissions(p.toArray(new String[0]), 1);
-        try { if (Prefs.enabled(this)) ListenService.start(this); } catch (Exception e) { ListenService.status = "مقدرتش أشغّل الخدمة: " + e; }
+        try { if (Prefs.enabled(this)) ListenService.start(this); } catch (Exception e) { ListenService.status = Prefs.t("مقدرتش أشغّل الخدمة: ", "Couldn't start the service: ") + e; }
         Updater.checkAsync(this, false);
         String crash = App.takeCrash(this);
         if (crash != null) {
             new android.app.AlertDialog.Builder(this)
-                    .setTitle("التطبيق وقع المرة اللي فاتت")
-                    .setMessage("انسخ التفاصيل دي وابعتها لـ Claude:\n\n" + crash)
-                    .setPositiveButton("نسخ", (d, w) -> {
+                    .setTitle(Prefs.t("التطبيق وقع المرة اللي فاتت", "The app crashed last time"))
+                    .setMessage(Prefs.t("انسخ التفاصيل دي وابعتها لـ Claude:\n\n", "Copy these details and send them to Claude:\n\n") + crash)
+                    .setPositiveButton(Prefs.t("نسخ", "Copy"), (d, w) -> {
                         getSystemService(android.content.ClipboardManager.class)
                                 .setPrimaryClip(android.content.ClipData.newPlainText("crash", crash));
-                        android.widget.Toast.makeText(this, "اتنسخ ✓", android.widget.Toast.LENGTH_SHORT).show();
+                        android.widget.Toast.makeText(this, Prefs.t("اتنسخ ✓", "Copied ✓"), android.widget.Toast.LENGTH_SHORT).show();
                     })
-                    .setNegativeButton("قفل", null)
+                    .setNegativeButton(Prefs.t("قفل", "Close"), null)
                     .show();
         }
     }

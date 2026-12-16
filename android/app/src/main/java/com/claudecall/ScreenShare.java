@@ -53,7 +53,7 @@ public class ScreenShare extends Service {
 
     /** Android's answer: start sharing, or tell the page he said no. */
     static void answered(WebActivity a, int result, Intent data) {
-        if (result != android.app.Activity.RESULT_OK || data == null) { a.emit("screen-off", "ماشاركتش الشاشة"); return; }
+        if (result != android.app.Activity.RESULT_OK || data == null) { a.emit("screen-off", Prefs.t("ماشاركتش الشاشة", "Screen not shared")); return; }
         Intent i = new Intent(a, ScreenShare.class).putExtra("code", result).putExtra("data", data);
         if (Build.VERSION.SDK_INT >= 26) a.startForegroundService(i); else a.startService(i);
     }
@@ -70,10 +70,10 @@ public class ScreenShare extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, ListenService.CH_QUIET)
                 .setSmallIcon(android.R.drawable.ic_menu_view)
-                .setContentTitle("فريدة بتشوف شاشتك")
-                .setContentText("دوس «وقّف» لما تخلص")
+                .setContentTitle(Prefs.t("فريدة بتشوف شاشتك", "Farida is seeing your screen"))
+                .setContentText(Prefs.t("دوس «وقّف» لما تخلص", "Tap “Stop” when you're done"))
                 .setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "وقّف", stopPi).build())
+                .addAction(new Notification.Action.Builder(null, Prefs.t("وقّف", "Stop"), stopPi).build())
                 .build();
         // the mic too: while he is in another app showing it, Android gives the mic only to a service that holds it,
         // and the voice must still hear him
@@ -90,7 +90,7 @@ public class ScreenShare extends Service {
             Intent data = Build.VERSION.SDK_INT >= 33 ? i.getParcelableExtra("data", Intent.class) : i.getParcelableExtra("data");
             mp = getSystemService(MediaProjectionManager.class).getMediaProjection(i.getIntExtra("code", 0), data);
         } catch (Exception e) { mp = null; }
-        if (mp == null) { send("screen-off", "مقدرتش أشارك الشاشة"); stopSelf(); return START_NOT_STICKY; }
+        if (mp == null) { send("screen-off", Prefs.t("مقدرتش أشارك الشاشة", "Couldn't share the screen")); stopSelf(); return START_NOT_STICKY; }
         thread = new HandlerThread("screenshare"); thread.start(); h = new Handler(thread.getLooper());
         mp.registerCallback(new MediaProjection.Callback() {   // he stopped it from Android's own chip / the lock screen
             @Override public void onStop() { stopSelf(); }
@@ -103,7 +103,7 @@ public class ScreenShare extends Service {
         try {
             vd = mp.createVirtualDisplay("claudecall-share", w, hh, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                     reader.getSurface(), null, h);
-        } catch (Exception e) { send("screen-off", "مقدرتش أشارك الشاشة"); stopSelf(); }
+        } catch (Exception e) { send("screen-off", Prefs.t("مقدرتش أشارك الشاشة", "Couldn't share the screen")); stopSelf(); }
         return START_NOT_STICKY;
     }
 

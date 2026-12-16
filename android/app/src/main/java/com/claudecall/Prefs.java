@@ -5,9 +5,17 @@ import android.content.SharedPreferences;
 import java.security.SecureRandom;
 
 public class Prefs {
+    private static volatile Boolean EN;
     private static SharedPreferences sp(Context c) {
-        return c.getSharedPreferences("cc", Context.MODE_PRIVATE);
+        SharedPreferences p = c.getSharedPreferences("cc", Context.MODE_PRIVATE);
+        if (EN == null) EN = "en".equals(p.getString("lang", "ar"));
+        return p;
     }
+    /** The app's language (Dec 16): set from the page (Native.setLang), read by every native text. */
+    public static boolean en(Context c) { sp(c); return Boolean.TRUE.equals(EN); }
+    public static void setLang(Context c, String l) { String v = "en".equals(l) ? "en" : "ar"; sp(c).edit().putString("lang", v).apply(); EN = "en".equals(v); }
+    /** The text in the app's language (the language is known once any Prefs call has run). */
+    public static String t(String ar, String en) { return Boolean.TRUE.equals(EN) ? en : ar; }
     public static String server(Context c) {
         return sp(c).getString("server", "https://ntfy.sh").replaceAll("/+$", "");
     }

@@ -52,13 +52,14 @@ public class ListenService extends Service {
     public static void stop(Context c) { c.stopService(new Intent(c, ListenService.class)); }
 
     public static void createChannels(Context c) {
+        Prefs.en(c);
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        NotificationChannel s = new NotificationChannel(CH_SERVICE, "فريدة شغالة", NotificationManager.IMPORTANCE_MIN);
+        NotificationChannel s = new NotificationChannel(CH_SERVICE, Prefs.t("فريدة شغالة", "Farida is on"), NotificationManager.IMPORTANCE_MIN);
         s.setLockscreenVisibility(Notification.VISIBILITY_SECRET);   // never on the lock screen
         s.setShowBadge(false);
         nm.createNotificationChannel(s);
         try { nm.deleteNotificationChannel("service"); } catch (Exception ignored) { }
-        NotificationChannel call = new NotificationChannel(CH_CALL, "مكالمات Claude", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel call = new NotificationChannel(CH_CALL, Prefs.t("مكالمات Claude", "Claude calls"), NotificationManager.IMPORTANCE_HIGH);
         call.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
                 new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
@@ -67,11 +68,11 @@ public class ListenService extends Service {
         call.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         call.setBypassDnd(true);
         nm.createNotificationChannel(call);
-        NotificationChannel quiet = new NotificationChannel(CH_QUIET, "مكالمة شغالة", NotificationManager.IMPORTANCE_LOW);
+        NotificationChannel quiet = new NotificationChannel(CH_QUIET, Prefs.t("مكالمة شغالة", "Call in progress"), NotificationManager.IMPORTANCE_LOW);
         quiet.setSound(null, null);
         quiet.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(quiet);
-        NotificationChannel wait = new NotificationChannel(CH_WAIT, "مكالمة منتظرة", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel wait = new NotificationChannel(CH_WAIT, Prefs.t("مكالمة منتظرة", "Call waiting"), NotificationManager.IMPORTANCE_HIGH);
         wait.setSound(null, null);
         wait.enableVibration(false);
         wait.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -217,8 +218,8 @@ public class ListenService extends Service {
         try { registerReceiver(screenOff, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)); } catch (Exception ignored) { }
         Notification n = new Notification.Builder(this, CH_SERVICE)
                 .setSmallIcon(android.R.drawable.sym_action_call)
-                .setContentTitle("فريدة شغالة")
-                .setContentText("مستني مكالمات")   // no channel name: it is a secret
+                .setContentTitle(Prefs.t("فريدة شغالة", "Farida is on"))
+                .setContentText(Prefs.t("مستني مكالمات", "Waiting for calls"))   // no channel name: it is a secret
                 .setVisibility(Notification.VISIBILITY_SECRET)
                 .setShowWhen(false)
                 .setOngoing(true)
@@ -228,7 +229,7 @@ public class ListenService extends Service {
             if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_SERVICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             else startForeground(NOTIF_SERVICE, n);
         } catch (Exception e) {
-            status = "Android منع الخدمة: " + e.getClass().getSimpleName();
+            status = Prefs.t("Android منع الخدمة: ", "Android stopped the service: ") + e.getClass().getSimpleName();
             stopSelf();
         }
     }
@@ -247,7 +248,7 @@ public class ListenService extends Service {
     @Override public void onDestroy() {
         try { unregisterReceiver(screenOff); } catch (Exception ignored) { }
         running = false;
-        status = "متوقف";
+        status = Prefs.t("متوقف", "Stopped");
         try { if (current != null) current.disconnect(); } catch (Exception ignored) { }
         if (worker != null) worker.interrupt();
         super.onDestroy();
@@ -260,13 +261,13 @@ public class ListenService extends Service {
         while (running) {
             try {
                 String url = Prefs.server(this) + "/" + Prefs.channel(this) + "-q/json?since=" + Prefs.since(this);
-                status = "بيتصل بالسيرفر…";
+                status = Prefs.t("بيتصل بالسيرفر…", "Connecting to the server…");
                 HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
                 current = h;
                 h.setConnectTimeout(20000);
                 h.setReadTimeout(90000); // ntfy sends keepalive every ~45s
                 if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
-                status = "متصل ومستني أسئلة ✅";
+                status = Prefs.t("متصل ومستني أسئلة ✅", "Connected, waiting for questions ✅");
                 backoff = 2;
                 try (BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
                     String line;
@@ -286,7 +287,7 @@ public class ListenService extends Service {
                 }
             } catch (Exception e) {
                 if (!running) break;
-                status = "مفيش اتصال، هحاول تاني… (" + e.getMessage() + ")";
+                status = Prefs.t("مفيش اتصال، هحاول تاني… (", "No connection, trying again… (") + e.getMessage() + ")";
                 try { Thread.sleep(backoff * 1000L); } catch (InterruptedException ie) { break; }
                 backoff = Math.min(backoff * 2, 60);
             }
@@ -308,7 +309,7 @@ public class ListenService extends Service {
             org.json.JSONArray items = Lan.out(this, "q", since - 60);
             if (items == null) { lanUp = false; continue; }
             lanUp = true;
-            status = "على واي فاي البيت · بكلّم الـ NAS جوّه ✅";
+            status = Prefs.t("على واي فاي البيت · بكلّم الـ NAS جوّه ✅", "On the home Wi-Fi · talking to the NAS inside ✅");
             since = Math.max(since, System.currentTimeMillis() / 1000.0 - 600);
             for (int i = 0; i < items.length(); i++) {
                 JSONObject it = items.optJSONObject(i); if (it == null) continue;
@@ -393,13 +394,13 @@ public class ListenService extends Service {
         boolean popUp = canPopUp(c);
         Notification n = new Notification.Builder(c, busy ? CH_WAIT : popUp ? CH_QUIET : CH_CALL)
                 .setSmallIcon(android.R.drawable.sym_action_call)
-                .setContentTitle("📞 " + q.title + " بيتصل بيك")
-                .setContentText(("report".equals(q.topic) ? "تقرير: " : "alert".equals(q.topic) ? "عطل: " : "info".equals(q.topic) ? "تنبيه: " : "قرار: ") + (q.text == null ? "" : q.text))
+                .setContentTitle("📞 " + q.title + Prefs.t(" بيتصل بيك", " is calling you"))
+                .setContentText(("report".equals(q.topic) ? Prefs.t("تقرير: ", "Report: ") : "alert".equals(q.topic) ? Prefs.t("عطل: ", "Fault: ") : "info".equals(q.topic) ? Prefs.t("تنبيه: ", "Notice: ") : Prefs.t("قرار: ", "Decision: ")) + (q.text == null ? "" : q.text))
                 .setStyle(new Notification.BigTextStyle().bigText(q.text == null ? "" : q.text))
                 .setCategory(Notification.CATEGORY_CALL)
                 .setFullScreenIntent(fullPi, true)
                 .setContentIntent(fullPi)
-                .addAction(new Notification.Action.Builder(null, "ردّ", ansPi).build())
+                .addAction(new Notification.Action.Builder(null, Prefs.t("ردّ", "Answer"), ansPi).build())
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setTimeoutAfter(60000)
@@ -443,9 +444,9 @@ public class ListenService extends Service {
             PendingIntent pi = PendingIntent.getActivity(c, q.id.hashCode(), back, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification m = new Notification.Builder(c, CH_WAIT)
                     .setSmallIcon(android.R.drawable.sym_call_missed)
-                    .setContentTitle("مكالمة فايتة من " + q.title)
-                    .setContentText("كنت مشغول. دوس لما تفضى وهو يكمّلك: " + (q.text == null ? "" : q.text))
-                    .setStyle(new Notification.BigTextStyle().bigText("كنت مشغول. دوس لما تفضى وهو يكمّلك.\n" + (q.text == null ? "" : q.text)))
+                    .setContentTitle(Prefs.t("مكالمة فايتة من ", "Missed call from ") + q.title)
+                    .setContentText(Prefs.t("كنت مشغول. دوس لما تفضى وهو يكمّلك: ", "You were busy. Tap when you're free and it will carry on: ") + (q.text == null ? "" : q.text))
+                    .setStyle(new Notification.BigTextStyle().bigText(Prefs.t("كنت مشغول. دوس لما تفضى وهو يكمّلك.\n", "You were busy. Tap when you're free and it will carry on.\n") + (q.text == null ? "" : q.text)))
                     .setCategory(Notification.CATEGORY_MISSED_CALL)
                     .setContentIntent(pi).setAutoCancel(true).build();
             c.getSystemService(NotificationManager.class).notify(("busy" + q.id).hashCode(), m);

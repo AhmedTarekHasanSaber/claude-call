@@ -1,8 +1,10 @@
 {
-  "version": 254,
+  "version": 255,
   "files": [
     "app/app.js",
     "app/config.json",
+    "app/en.js",
+    "app/i18n.js",
     "app/img/icon.svg",
     "app/index.html",
     "app/live.js",

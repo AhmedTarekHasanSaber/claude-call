@@ -63,8 +63,8 @@ public class CallActivity extends WebActivity {
             Question q = ListenService.queue.peek();
             android.app.Notification n = new android.app.Notification.Builder(this, ListenService.CH_QUIET)
                     .setSmallIcon(android.R.drawable.sym_action_call)
-                    .setContentTitle("📞 مكالمة شغالة" + (q != null && q.title != null ? " مع " + q.title : ""))
-                    .setContentText("دوس عشان ترجع للمكالمة")
+                    .setContentTitle(Prefs.t("📞 مكالمة شغالة", "📞 Call in progress") + (q != null && q.title != null ? Prefs.t(" مع ", " with ") + q.title : ""))
+                    .setContentText(Prefs.t("دوس عشان ترجع للمكالمة", "Tap to go back to the call"))
                     .setCategory(android.app.Notification.CATEGORY_CALL)
                     .setContentIntent(back).setOngoing(true).setUsesChronometer(true).build();
             getSystemService(android.app.NotificationManager.class).notify(NOTIF_ONGOING, n);

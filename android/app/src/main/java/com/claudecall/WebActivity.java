@@ -96,9 +96,9 @@ public abstract class WebActivity extends Activity {
                 if ((got || v != loadedVersion) && allowReload()) {
                     loadedVersion = v;
                     web.loadUrl("https://" + HOST + "/app/index.html?v=" + v + "#" + route());
-                    if (manual || got) android.widget.Toast.makeText(this, "اتحدّثت الواجهة ✓ (نسخة " + v + ")", android.widget.Toast.LENGTH_SHORT).show();
+                    if (manual || got) android.widget.Toast.makeText(this, Prefs.t("اتحدّثت الواجهة ✓ (نسخة ", "UI updated ✓ (version ") + v + ")", android.widget.Toast.LENGTH_SHORT).show();
                 } else if (manual) {
-                    android.widget.Toast.makeText(this, "الواجهة محدّثة ✓ (نسخة " + v + ")", android.widget.Toast.LENGTH_SHORT).show();
+                    android.widget.Toast.makeText(this, Prefs.t("الواجهة محدّثة ✓ (نسخة ", "UI is up to date ✓ (version ") + v + ")", android.widget.Toast.LENGTH_SHORT).show();
                 }
             });
         }).start();

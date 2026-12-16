@@ -49,13 +49,13 @@ public class Updater {
                 h.setUseCaches(false);
                 JSONObject v;
                 try (InputStream in = h.getInputStream()) { v = new JSONObject(new String(in.readAllBytes(), "UTF-8")); }
-                if (v.getLong("versionCode") <= currentVersion(c)) { if (manual) toast(ctx, "عندك آخر نسخة ✅"); return; }
+                if (v.getLong("versionCode") <= currentVersion(c)) { if (manual) toast(ctx, Prefs.t("عندك آخر نسخة ✅", "You have the latest version ✅")); return; }
                 if (ListenService.callActive || !ListenService.queue.isEmpty()) return;   // never during a call
-                if (manual) toast(ctx, "بنزّل النسخة الجديدة…");
+                if (manual) toast(ctx, Prefs.t("بنزّل النسخة الجديدة…", "Downloading the new version…"));
                 File apk = download(c, WebSync.RAW + "dist/claude-call.apk?t=" + System.currentTimeMillis());
                 install(c, apk, v.optLong("versionCode"));
             } catch (Exception e) {
-                if (manual) toast(ctx, "مقدرتش أحدّث: " + e.getMessage());
+                if (manual) toast(ctx, Prefs.t("مقدرتش أحدّث: ", "Couldn't update: ") + e.getMessage());
             } finally { busy = false; }
         }).start();
     }
@@ -69,7 +69,7 @@ public class Updater {
             byte[] b = new byte[64 * 1024]; int n;
             while ((n = in.read(b)) > 0) out.write(b, 0, n);
         }
-        if (f.length() < 10_000) throw new Exception("الملف ناقص");
+        if (f.length() < 10_000) throw new Exception(Prefs.t("الملف ناقص", "The file is incomplete"));
         return f;
     }
 
@@ -110,8 +110,8 @@ public class Updater {
                 PendingIntent pi = PendingIntent.getActivity(c, 9, confirm, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
                 Notification n = new Notification.Builder(c, ListenService.CH_SERVICE)
                         .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                        .setContentTitle("نسخة جديدة من فريدة جاهزة")
-                        .setContentText("دوس «تحديث» مرة واحدة، والجاي هيتحدّث لوحده")
+                        .setContentTitle(Prefs.t("نسخة جديدة من فريدة جاهزة", "A new version of Farida is ready"))
+                        .setContentText(Prefs.t("دوس «تحديث» مرة واحدة، والجاي هيتحدّث لوحده", "Tap “Update” once; the next ones update by themselves"))
                         .setContentIntent(pi).setAutoCancel(true).build();
                 c.getSystemService(NotificationManager.class).notify(3, n);
             } else if (st != PackageInstaller.STATUS_SUCCESS) {

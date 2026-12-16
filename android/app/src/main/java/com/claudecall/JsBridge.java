@@ -53,7 +53,7 @@ public class JsBridge {
             j.put("server", Prefs.server(a));
             j.put("channel", Prefs.channel(a));
             j.put("enabled", Prefs.enabled(a));
-            j.put("status", Prefs.enabled(a) ? ListenService.status : "متوقف");
+            j.put("status", Prefs.enabled(a) ? ListenService.status : Prefs.t("متوقف", "Stopped"));
             j.put("hasGeminiKey", !Prefs.geminiKey(a).isEmpty());
             j.put("versionCode", Updater.currentVersion(a));
             j.put("uiVersion", WebSync.localVersion(a));
@@ -95,8 +95,8 @@ public class JsBridge {
         Question q = new Question();
         q.id = "test-" + System.currentTimeMillis();
         q.title = "Claude";
-        q.text = "دي مكالمة تجربة. Claude خلّص تعديل الواجهة وعايز يرفعها على GitHub. أرفعها؟";
-        q.options = new ArrayList<>(Arrays.asList("أيوه", "لأ"));
+        q.text = Prefs.t("دي مكالمة تجربة. Claude خلّص تعديل الواجهة وعايز يرفعها على GitHub. أرفعها؟", "This is a test call. Claude finished the UI change and wants to push it to GitHub. Push it?");
+        q.options = new ArrayList<>(Arrays.asList(Prefs.t("أيوه", "Yes"), Prefs.t("لأ", "No")));
         ListenService.queue.add(q);
         ui.postDelayed(safe(() -> ListenService.ring(a.getApplicationContext())), delayMs);
     }
@@ -278,13 +278,20 @@ public class JsBridge {
             am.setStreamVolume(AudioManager.STREAM_MUSIC, max * 2 / 3, 0);
     }
 
+    /** The app's language (he asked Dec 16): "en" or "ar"; native texts, the phone's own voice and listening follow it. */
+    @JavascriptInterface public void setLang(String l) { Prefs.setLang(a, l); try { ListenService.createChannels(a); } catch (Exception e) {} post(() -> { if (tts != null && ttsReady) ttsLocale(); }); }
+    private void ttsLocale() {
+        if (Prefs.en(a)) { if (tts.setLanguage(Locale.UK) < 0) tts.setLanguage(Locale.US); }
+        else if (tts.setLanguage(new Locale("ar", "EG")) < 0) tts.setLanguage(new Locale("ar"));
+    }
+
     // ----- fallback voice (on-device) -----
     @JavascriptInterface public void speak(String text) {
         post(() -> {
             if (tts == null) {
                 tts = new TextToSpeech(a, s -> {
                     if (s == TextToSpeech.SUCCESS) {
-                        if (tts.setLanguage(new Locale("ar", "EG")) < 0) tts.setLanguage(new Locale("ar"));
+                        ttsLocale();
                         ttsReady = true;
                         doSpeak(text);
                     } else a.emit("tts-done", "error");
@@ -329,7 +336,7 @@ public class JsBridge {
             });
             Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG");
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Prefs.en(a) ? "en-US" : "ar-EG");
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             rec.startListening(i);
         });
