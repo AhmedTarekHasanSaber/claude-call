@@ -455,6 +455,35 @@ Rules for whoever changes this project (a person or Claude):
   home; a page that needs the state and has none saved opens when it comes (`waitThen`). Tests: `tvtile_ui.js`
   (none of them in «الأجهزة»), `net_ui.js`, `netq_ui.js`, `blocks_ui.js`, `cams_tab_ui.js`.
 
+## On-prem first: the house doesn't hang on anyone's service (he said Dec 16)
+His words: «الهدف بتاعي اني اخلي كل حاجه قدر المستطاع on prem بحيث لو حصل اي ظروف و مثلا اشتراك كلود اتقفل او اتسرق او حتي
+الانترنت قطع . يبقي معظم الخدمات شغاله عادي on prem … مش عايز مثلا github يبقي عائق لانه cicd فوظيفته التطوير فقط».
+- Accepted: reaching the house from outside needs the internet and Tailscale. GitHub is for development (pushes, CI)
+  only, never something the house waits on to run. Every new feature works from the NAS first; an outside service
+  is a fallback, not the way.
+- Done (Dec 16):
+  - Call logs go from the phone straight to the NAS (`LogOutbox.post` → signed `POST /cc/in/log`, `lan_post` "log"),
+    ntfy only when the NAS can't be reached; both ways go through `_take_call_log` (kept once by call id + ts,
+    `_LOG_SEEN`, loaded from the month files at start). Test `CallLogOnPrem`.
+  - The router / PC menu (`HOST_MENU`'s 4th field): router «حالته» (uptime, line, VPN, memory, devices: `ssh router`),
+    «مين متوصل؟» (the «على الشبكة» page), «ريستارت» (`ssh router reboot`, logbook), PC «حالته» (ping), «صحّيه»
+    (Wake-on-LAN from the NAS and `ether-wake` on the router, `_wol`) are done by the NAS itself: devices act `host`
+    {host, do} → `host_do`. What it can't do (speed test, PC lock / sleep / restart / shutdown) stays a written request
+    to Claude. Tests `HostMenuOnPrem`, `nettab_ui.js`.
+- Already on-prem before: the phone's UI (from the NAS's copy, `WebSync`), commands / answers / the house's calls on
+  the Wi-Fi and Tailscale (`/cc/in`, `/cc/out`), cameras, clips, Claude TV, the live view, usage, blocks, pauses.
+- What still needs someone (the plan, in order):
+  1. ntfy: the -diag topic (for the cloud Claude) and calls when he is away without Tailscale.
+  2. GitHub at run time: the NAS's own update and `webapp_mirror` (pull from GitHub), the TV's APK, the phone's APK
+     check (`app.js` OTA). Next: the NAS keeps the repo / dist files and serves them; GitHub only pushes to it.
+  3. Claude (the subscription): fix_problem, full_check, naming, written requests, broken-call follow-ups. Next: known
+     fixes from `prob_solved` re-run without Claude; common written requests matched locally; a local model (ollama on
+     the Dynabook, if he keeps it on) for text jobs and naming.
+  4. Gemini (the call's voice, Google): the fallback today is the buttons and the phone's own voice. A local voice is
+     a later step (quality is the question; ask him).
+  5. Outside our hands: the desk's Adafruit feed / portal (his desk project: no changes), SmartThings tags, Yasmina's
+     cloud, Tailscale's control plane (accepted).
+
 ## The TV's menu (he said Dec 15)
 - «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`
   presses the remote's volume keys for the difference, a few first, so a TV that ignores them isn't flooded.

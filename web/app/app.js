@@ -1689,10 +1689,13 @@
   DEV_ICONS.chart = "<path d=\"M56,128H72a12,12,0,0,1,12,12V204a12,12,0,0,1-12,12H56a12,12,0,0,1-12-12V140A12,12,0,0,1,56,128ZM120,84H136a12,12,0,0,1,12,12V204a12,12,0,0,1-12,12H120a12,12,0,0,1-12-12V96A12,12,0,0,1,120,84ZM184,40H200a12,12,0,0,1,12,12V204a12,12,0,0,1-12,12H184a12,12,0,0,1-12-12V52A12,12,0,0,1,184,40Z\"/>";   // three bars apart, balanced (the stair read heavy on one side)
   DEV_ICONS.laptop = "<path d=\"M232,168h-8V72a24,24,0,0,0-24-24H56A24,24,0,0,0,32,72v96H24a8,8,0,0,0-8,8v16a24,24,0,0,0,24,24H216a24,24,0,0,0,24-24V176A8,8,0,0,0,232,168ZM112,72h32a8,8,0,0,1,0,16H112a8,8,0,0,1,0-16ZM224,192a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8v-8H224Z\"/>";
   // computers and the router: a tap opens a small menu; the choice goes to the house as a written request (the NAS does it)
+  // [label, written request, risky, what the NAS does itself]. The NAS does the 4th straight away with no Claude in
+  // between (he said Dec 16: everything on-prem, working with the Claude subscription gone or no internet); a string
+  // = an act `host` {do}, a function = a page here. Without it the item stays a written request to the house's Claude.
   const HOST_MENU = {
-    router: [["حالته", "قولي حالة الراوتر والنت دلوقتي"], ["مين متوصل؟", "مين متوصل بالواي فاي دلوقتي؟"], ["سرعة النت", "اعمل اختبار سرعة للنت وقولي النتيجة"],
-      ["ريستارت", "اعمل ريستارت للراوتر", 1]],
-    pc: [["حالته", "قولي حالة %s دلوقتي"], ["صحّيه", "صحّي %s"], ["اقفل الشاشة", "اقفل شاشة %s"], ["نيّمه", "نيّم %s", 1],
+    router: [["حالته", "قولي حالة الراوتر والنت دلوقتي", 0, "status"], ["مين متوصل؟", "مين متوصل بالواي فاي دلوقتي؟", 0, () => netView()],
+      ["سرعة النت", "اعمل اختبار سرعة للنت وقولي النتيجة"], ["ريستارت", "اعمل ريستارت للراوتر", 1, "reboot"]],
+    pc: [["حالته", "قولي حالة %s دلوقتي", 0, "status"], ["صحّيه", "صحّي %s", 0, "wake"], ["اقفل الشاشة", "اقفل شاشة %s"], ["نيّمه", "نيّم %s", 1],
       ["ريستارت", "اعمل ريستارت لـ%s", 1], ["اقفله", "اقفل %s خالص (shutdown)", 1]],
   };
   DEV_ICONS.tag = "<path d=\"M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63ZM84,96A12,12,0,1,1,96,84,12,12,0,0,1,84,96Z\"/>";
@@ -1900,8 +1903,14 @@
   }
   function hostMenu(k, h) {
     const items = HOST_MENU[k === "router" ? "router" : "pc"];
-    actionMenu(h.name, h.on ? "على الشبكة" : "مش على الشبكة", h.on, items.map(([l, text, risky]) => [l, () =>
-      Home.command(text.replace("%s", h.name)).then(() => toast("✓ بعته للبيت: " + l + " · هيرد عليك")).catch((e) => toast("هيتبعت أول ما النت يرجع: " + e.message)), risky]));
+    const ask = (l, text) => Home.command(text.replace("%s", h.name)).then(() => toast("✓ بعته للبيت: " + l + " · هيرد عليك")).catch((e) => toast("هيتبعت أول ما النت يرجع: " + e.message));
+    actionMenu(h.name, h.on ? "على الشبكة" : "مش على الشبكة", h.on, items.map(([l, text, risky, local]) => [l, () => {
+      if (typeof local === "function") return local();
+      if (!local) return ask(l, text);
+      toast(local === "wake" ? "ببعت إشارة التصحية لـ" + h.name + "… ثواني" : local === "reboot" ? "بقول للراوتر يعمل ريستارت…" : "بسأل الـ NAS…");
+      return nasDevices({ op: "act", what: "host", host: k, do: local }).then((b) => { if (b.result === "مش هنا") return ask(l, text); toast(b.result || "✓"); })
+        .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
+    }, risky]));
   }
   function devicesSheet(then) {   // then: "usage" / "power" opens that page over it at once
     const sheet = document.createElement("div");
@@ -3290,7 +3299,17 @@
     key: "logOutbox",
     load() { try { return JSON.parse(localStorage.getItem(this.key) || "[]"); } catch (e) { return []; } },
     save(a) { try { localStorage.setItem(this.key, JSON.stringify(a.slice(-10))); } catch (e) {} },
-    async post(url, body) { const r = await fetch(url, { method: "POST", body }); if (!r.ok) throw new Error("http " + r.status); },
+    // the house keeps it itself (he said Dec 16: everything on-prem, not through anyone's service): on the Wi-Fi or
+    // Tailscale the log goes straight to the NAS, signed; ntfy only when the NAS can't be reached
+    async post(url, body) {
+      if (Lan.can() && (Lan.served || Date.now() - (Lan.awayAt || 0) > 10 * 60e3)) {
+        try {
+          const id = "g-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts = Date.now();
+          await Lan.req("/cc/in/log", { id, ts, log: body, sig: await Home.sign(id, ts, body) }, 5000); return;
+        } catch (e) { if (!/مفتاح/.test(e.message)) Lan.awayAt = Date.now(); if (Lan.served) throw e; }
+      }
+      const r = await fetch(url, { method: "POST", body }); if (!r.ok) throw new Error("http " + r.status);
+    },
     async send(url, body) {
       try { await this.post(url, body); } catch (e) { this.save(this.load().concat([{ url, body }])); }
     },

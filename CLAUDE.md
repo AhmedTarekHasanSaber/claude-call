@@ -40,6 +40,9 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - Tailscale is inside the app (APK 40, Dec 15, `android/tsn`, AGREEMENTS «Tailscale lives inside the app»): the app reaches the NAS from outside without the Tailscale app; keep the fallback to the Tailscale app address and ntfy.
 - The app's tabs (Dec 16): الرئيسية · السجل · الكاميرات · الشبكة · المتصلين · الإعدادات. Camera things go in «الكاميرات»,
   network things (lines, usage, on the Wi-Fi, router, blocks) in «الشبكة»; «الأجهزة» keeps only the house's devices.
+- On-prem first (Dec 16, see AGREEMENTS «On-prem first»): as much as possible works from the house alone, with the
+  Claude subscription gone or no internet; GitHub is development / CI only, never a run-time need; no new feature may
+  depend on someone else's service when the NAS can do it (outside access through the internet + Tailscale is fine).
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 

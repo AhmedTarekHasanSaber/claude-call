@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import base64, hashlib, json, os, re, shutil, socket, subprocess, threading, time, urllib.parse, urllib.request, uuid
+import base64, glob, hashlib, json, os, re, shutil, socket, subprocess, threading, time, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -712,7 +712,7 @@ def serve_clips(outside=False):
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
-                if n > 64 * 1024: return self._send(413, {"error": "too big"})
+                if n > (512 if self.path.startswith("/cc/in/log") else 64) * 1024: return self._send(413, {"error": "too big"})
                 code, body = lan_post(self.path[len("/cc/in/"):].split("?")[0], json.loads(self.rfile.read(n) or b"{}"))
             except Exception as e: code, body = 400, {"error": str(e)[:200]}
             if code != 200:   # Dec 15 his taps stopped reaching the NAS with nothing logged: a refused one says why now
@@ -765,6 +765,15 @@ def lan_post(kind, obj):
         if not signing.sign(str(obj.get("id")), int(obj.get("ts") or 0), str(obj.get("answer", ""))) == obj.get("sig"):
             return 403, {"error": "not signed"}
         ntfy.LOCAL_A.append(obj); on_answer(obj); diag(f"lan answer {obj.get('id')}"); return 200, {"ok": True}
+    if kind == "log":   # a call's log straight from the phone (Dec 16: on-prem, not through ntfy)
+        body = str(obj.get("log", ""))
+        if signing.sign(str(obj.get("id")), int(obj.get("ts") or 0), body) != obj.get("sig"): return 403, {"error": "not signed"}
+        try: d = json.loads(body)
+        except ValueError: return 400, {"error": "not json"}
+        if not isinstance(d, dict): return 400, {"error": "not json"}
+        d["_lan"] = str(obj.get("id"))
+        threading.Thread(target=_take_call_log, args=(d,), daemon=True).start()
+        return 200, {"ok": True}
     return 404, {"error": "no"}
 
 def webapp_mirror():
@@ -1791,6 +1800,69 @@ def _hosts_online():
     for x in th: x.start()
     for x in th: x.join(2.5)
     return dict(out)
+
+def _wol(hw, ip=""):
+    """Wake-on-LAN: the magic packet to the house's broadcast from here, and from the router itself (it sits on the
+    LAN bridge, so it reaches a PC asleep on the Wi-Fi / cable whatever the NAS's container network is)."""
+    mac = re.sub(r"[^0-9a-fA-F]", "", hw or "")
+    if len(mac) != 12: return False
+    pkt = b"\xff" * 6 + bytes.fromhex(mac) * 16
+    sent = False
+    for dst in {"255.255.255.255", (ip.rsplit(".", 1)[0] + ".255") if ip.count(".") == 3 else "255.255.255.255"}:
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            for port in (9, 7): s.sendto(pkt, (dst, port))
+            s.close(); sent = True
+        except OSError: pass
+    hwc = ":".join(mac[i:i + 2] for i in range(0, 12, 2)).lower()
+    try:
+        r = subprocess.run(["ssh", "router", f"ether-wake -i br0 {hwc} 2>&1 || ether-wake -b -i br0 {hwc} 2>&1"], capture_output=True, text=True, timeout=20)
+        sent = sent or r.returncode == 0
+    except Exception: pass
+    return sent
+
+def _ping(ip, n=1):
+    return bool(ip) and subprocess.run(["ping", "-c", str(n), "-W", "1", ip], capture_output=True).returncode == 0
+
+def host_do(k, what):
+    """The router / PC menu straight from the NAS, no Claude in between (he said Dec 16: everything on-prem, so it
+    keeps working with the Claude subscription gone or no internet). Returns the words for him, or None = not here
+    (the app sends that one as a written request)."""
+    try: hs = json.load(open(HOSTS_FILE, encoding="utf-8"))
+    except (OSError, ValueError): hs = {}
+    h = hs.get(k) if isinstance(hs.get(k), dict) else {}
+    name, ip = h.get("name") or k, h.get("ip") or ""
+    if k == "router":
+        if what == "status":
+            out = _sh(["ssh", "router", "cut -d' ' -f1 /proc/uptime; cut -d' ' -f1-3 /proc/loadavg; free | awk '/Mem/{print $2, $3}'; "
+                       "nvram get vpn_client1_state; grep -c 0x2 /proc/net/arp"], 30)
+            f = out.splitlines()
+            if out.startswith("FAIL") or len(f) < 5: return "الراوتر مش بيرد على الـ NAS دلوقتي"
+            try:
+                up = int(float(f[0])); upw = f"{up // 86400} يوم و{up % 86400 // 3600} ساعة" if up >= 86400 else f"{up // 3600} ساعة و{up % 3600 // 60} دقيقة"
+                tot, used = (int(x) for x in f[2].split()[:2]); mem = round(100 * used / max(tot, 1))
+            except ValueError: return "الراوتر رد بحاجة مش مفهومة: " + out[:120]
+            nq = _netq_info() or {}
+            line = ("النت قاطع" if nq.get("down") else f"النت شغال{(' · ping ' + str(nq['ping']) + ' ms') if nq.get('ping') is not None else ''}")
+            vpn = {"2": "الـ VPN شغال", "1": "الـ VPN بيتوصل"}.get(f[3].strip(), "الـ VPN مش متوصل")
+            return f"شغال من {upw} · {line} · {vpn} · الذاكرة {mem}٪ · الحمل {f[1].split()[0]} · {f[4].strip()} جهاز متوصل"
+        if what == "reboot":
+            diag("router reboot from the app"); house_event("router", "عملت ريستارت للراوتر (من الأبلكيشن)")
+            threading.Thread(target=lambda: subprocess.run(["ssh", "router", "sleep 3; reboot"], capture_output=True, timeout=30), daemon=True).start()
+            return "الراوتر بيعمل ريستارت دلوقتي، النت هيقطع ويرجع في حوالي ٣ دقايق"
+        return None
+    if not h: return None
+    if what == "status":
+        return f"{name} على الشبكة ({ip})" if _ping(ip, 2) else f"{name} مش على الشبكة (نايم أو مقفول)"
+    if what == "wake":
+        if _ping(ip): return f"{name} صاحي أصلاً"
+        if not h.get("hw"): return f"مش عارف الـ MAC بتاع {name}، مقدرش أصحّيه"
+        if not _wol(h["hw"], ip): return f"مقدرتش أبعت إشارة التصحية لـ{name}"
+        for _ in range(12):
+            time.sleep(5)
+            if _ping(ip): house_event("pc", f"صحّيت {name}"); return f"{name} صحي ✓"
+        return f"بعت إشارة التصحية لـ{name} بس لسه مارَدّش (ممكن Wake-on-LAN مقفول عنده)"
+    return None
 
 def labels_setup():
     """Once: a short Arabic name for each camera from what it shows (the owner sees «Cam2 · البوابة» in the app)."""
@@ -3958,11 +4030,54 @@ def call_issues(d):
     if a.get("gaps", 0) >= 5: out.append(f"audio gaps {a['gaps']}")
     return out
 
+_LOG_SEEN = []            # "<call id>|<ts>" of the call logs already kept (the phone may send one twice: LAN, then ntfy)
+_log_lock = threading.Lock()
+
+def _log_seen_load():
+    """At start: the keys of this month's and last month's kept logs, so a restart doesn't keep one twice."""
+    keys = []
+    for m in sorted(glob.glob(CALLS_DIR + "/*.jsonl"))[-2:]:
+        try:
+            for line in open(m, encoding="utf-8").read().splitlines()[-300:]:
+                try: d = json.loads(line); keys.append(f"{d.get('id')}|{d.get('ts')}")
+                except ValueError: pass
+        except OSError: pass
+    with _log_lock: _LOG_SEEN[:] = keys[-400:]
+
+def _take_call_log(d):
+    """One call's -log entry, whichever way it came (the phone straight to the NAS on the Wi-Fi / Tailscale since
+    Dec 16, he wants the house not to need anyone's service; or ntfy): kept for good, its problems to -diag, a request
+    that broke handed to Claude. False = already kept."""
+    key = f"{d.get('id')}|{d.get('ts')}"
+    with _log_lock:
+        if key in _LOG_SEEN: return False
+        _LOG_SEEN.append(key); del _LOG_SEEN[:-400]
+    os.makedirs(CALLS_DIR, exist_ok=True)
+    with open(CALLS_DIR + "/" + time.strftime("%Y-%m") + ".jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(d, ensure_ascii=False) + "\n")
+    bad = call_issues(d)
+    lost = _lost_request(d, bad)
+    if lost:   # he asked for something and the call broke: the house finishes it by itself and tells him
+        diag("call follow-up: " + lost[:200])
+        threading.Thread(target=handle, args=(
+            "صاحب البيت كلّمك في مكالمة وطلب حاجة، بس المكالمة باظت (" + "; ".join(bad)[:150] + ") وماحدش ردّ عليه ولا نفّذ. "
+            "ده كلامه زي ما اتكتب (ممكن فيه غلطات سمع): «" + lost + "». "
+            "افهم كان عايز إيه ونفّذه بنفسك لو حاجة في البيت تقدر تعملها (ياسمينا، التلفزيون، المكتب، الكاميرات، الـ NAS، الراوتر)، "
+            "واتأكد إنها اتعملت فعلاً، وقوله في جملتين عملت إيه. ولو ده كان طلب يتكرر (كل يوم / كل جمعة) اعمله بحيث يتكرر لوحده. "
+            "لو مش واضح هو عايز إيه، اسأله سؤال واحد قصير.",), daemon=True).start()
+    if bad:
+        ntfy.publish("diag", {"probe": "call-issue", "at": time.strftime("%F %T", time.localtime((d.get("ts") or 0) / 1000)),
+                              "kind": d.get("kind"), "title": d.get("title"), "seconds": d.get("seconds"), "issues": bad,
+                              "tl": (d.get("tl") or [])[-25:], "audio": d.get("audio")})
+    return True
+
 def watch_calls():
     """The owner (Dec 11): «سجّل المشاكل والمكالمات من نفسك أول بأول عشان تحللهم وتحسنهم». ntfy keeps a call's log
     12 h only: every call goes to /data/calls/<month>.jsonl for good, and a call with a problem goes to -diag at once
-    as "call-issue" (the twice-a-day review reads them)."""
+    as "call-issue" (the twice-a-day review reads them). Since Dec 16 the phone sends it to the NAS itself first
+    (`/cc/in/log`); this reads only what went by ntfy (the phone away with no Tailscale)."""
     os.makedirs(CALLS_DIR, exist_ok=True)
+    _log_seen_load()
     pos = CALLS_DIR + "/since"
     time.sleep(40)
     while True:
@@ -3981,23 +4096,9 @@ def watch_calls():
                 body = urllib.request.urlopen(att, timeout=30).read().decode() if att else m.get("message", "")
                 try: d = json.loads(body)
                 except ValueError: continue
+                if not isinstance(d, dict): continue
                 d["_ntfy"] = m["id"]
-                with open(CALLS_DIR + "/" + time.strftime("%Y-%m") + ".jsonl", "a", encoding="utf-8") as f:
-                    f.write(json.dumps(d, ensure_ascii=False) + "\n")
-                bad = call_issues(d)
-                lost = _lost_request(d, bad)
-                if lost:   # he asked for something and the call broke: the house finishes it by itself and tells him
-                    diag("call follow-up: " + lost[:200])
-                    threading.Thread(target=handle, args=(
-                        "صاحب البيت كلّمك في مكالمة وطلب حاجة، بس المكالمة باظت (" + "; ".join(bad)[:150] + ") وماحدش ردّ عليه ولا نفّذ. "
-                        "ده كلامه زي ما اتكتب (ممكن فيه غلطات سمع): «" + lost + "». "
-                        "افهم كان عايز إيه ونفّذه بنفسك لو حاجة في البيت تقدر تعملها (ياسمينا، التلفزيون، المكتب، الكاميرات، الـ NAS، الراوتر)، "
-                        "واتأكد إنها اتعملت فعلاً، وقوله في جملتين عملت إيه. ولو ده كان طلب يتكرر (كل يوم / كل جمعة) اعمله بحيث يتكرر لوحده. "
-                        "لو مش واضح هو عايز إيه، اسأله سؤال واحد قصير.",), daemon=True).start()
-                if bad:
-                    ntfy.publish("diag", {"probe": "call-issue", "at": time.strftime("%F %T", time.localtime((d.get("ts") or 0) / 1000)),
-                                          "kind": d.get("kind"), "title": d.get("title"), "seconds": d.get("seconds"), "issues": bad,
-                                          "tl": (d.get("tl") or [])[-25:], "audio": d.get("audio")})
+                _take_call_log(d)
             if last: open(pos, "w").write(last)
         except Exception as e:
             print("calls:", e, flush=True)
@@ -7191,6 +7292,8 @@ def devices(msg):
                     res = f"حدث {lc['t']} في الدور: هيشتغل بعد اللي شغال دلوقتي" if busy else f"بشغّل حدث {lc['t']} على التلفزيون"
             elif what == "clip_skip": res = clip_skip(os.path.basename(str(req.get("name") or "")))
             elif what == "dismiss": res = problem_dismiss(str(req.get("key") or ""))
+            elif what == "host":   # the router / PC menu, no Claude (Dec 16, on-prem)
+                res = host_do(str(req.get("host") or ""), str(req.get("do") or "")) or "مش هنا"
             elif what == "fix":   # a tap on a problem in «المشاكل»: try every way to fix it (a call with the result)
                 k = str(req.get("key") or "")
                 if k not in _prob_load(): res = "المشكلة دي اتحلت خلاص"

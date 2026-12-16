@@ -1066,6 +1066,64 @@ class BlackTileTakesRecording(Base):
         finally:
             agent._memory_first, agent.ring_span, agent.rec_span, agent._black_secs, agent.cam_log = old
 
+class CallLogOnPrem(Base):
+    """Dec 16 (he wants the house not to need anyone's service): a call's log comes straight to the NAS, signed; the
+    same log coming by ntfy too is kept once; a wrong signature is refused."""
+    def setUp(self):
+        super().setUp(); self.old = (agent.CALLS_DIR, agent.handle); agent.CALLS_DIR = self.d; agent._LOG_SEEN[:] = []
+        self.handled = []; agent.handle = lambda t, *a, **k: self.handled.append(t)
+    def tearDown(self): agent.CALLS_DIR, agent.handle = self.old
+    def rows(self):
+        f = os.path.join(self.d, time.strftime("%Y-%m") + ".jsonl")
+        return [json.loads(l) for l in open(f, encoding="utf-8")] if os.path.exists(f) else []
+    def test_lan_then_ntfy_kept_once(self):
+        body = json.dumps({"id": "q1", "ts": 1765900000000, "kind": "dial", "seconds": 4, "noSound": ["x"],
+                           "lines": [{"who": "owner", "text": "شغل سورة الكهف على ياسمينا لو سمحت"}]}, ensure_ascii=False)
+        ts = int(time.time() * 1000)
+        self.assertEqual(agent.lan_post("log", {"id": "g1", "ts": ts, "log": body, "sig": "bad"})[0], 403)
+        code, _ = agent.lan_post("log", {"id": "g1", "ts": ts, "log": body, "sig": agent.signing.sign("g1", ts, body)})
+        self.assertEqual(code, 200)
+        for _ in range(50):
+            if self.rows(): break
+            time.sleep(0.02)
+        self.assertFalse(agent._take_call_log(json.loads(body)))   # the same call again by ntfy: not kept twice
+        time.sleep(0.05)
+        self.assertEqual(len(self.rows()), 1); self.assertEqual(self.rows()[0]["_lan"], "g1")
+        self.assertTrue(any(p[0] == "diag" and p[1].get("probe") == "call-issue" for p in self.pub))
+        self.assertEqual(len(self.handled), 1)   # his request that broke is done for him, once
+        agent._LOG_SEEN[:] = []; agent._log_seen_load()   # after a restart it still knows it
+        self.assertFalse(agent._take_call_log(json.loads(body)))
+
+
+class HostMenuOnPrem(Base):
+    """Dec 16: the router / PC menu is done by the NAS itself (no Claude): status, wake, router restart."""
+    def setUp(self):
+        super().setUp(); self.old = (agent.HOSTS_FILE, agent._ping, agent._wol, agent._sh, agent.subprocess.run, agent.time.sleep)
+        agent.HOSTS_FILE = os.path.join(self.d, "hosts.json")
+        json.dump({"router": {"name": "الراوتر", "ip": "10.0.0.1"}, "mac": {"name": "الماك", "ip": "10.0.0.20", "hw": "aa:bb:cc:dd:ee:ff"}},
+                  open(agent.HOSTS_FILE, "w"))
+        self.ran = []; agent.subprocess.run = lambda a, **k: self.ran.append(a) or subprocess.CompletedProcess(a, 0, "", "")
+        agent.time.sleep = lambda s: None
+    def tearDown(self): agent.HOSTS_FILE, agent._ping, agent._wol, agent._sh, agent.subprocess.run, agent.time.sleep = self.old
+    def test_pc(self):
+        up = [False, False, True]; agent._ping = lambda ip, n=1: up.pop(0) if up else True
+        woke = []; agent._wol = lambda hw, ip="": woke.append(hw) or True
+        self.assertIn("صحي", agent.host_do("mac", "wake")); self.assertEqual(woke, ["aa:bb:cc:dd:ee:ff"])
+        agent._ping = lambda ip, n=1: False
+        self.assertIn("مش على الشبكة", agent.host_do("mac", "status"))
+        self.assertIsNone(agent.host_do("mac", "shutdown"))   # not here: stays a written request
+    def test_router(self):
+        agent._sh = lambda a, t=60: "93784.2\n0.31 0.40 0.38\n250000 125000\n2\n17"
+        st = agent.host_do("router", "status")
+        self.assertIn("يوم", st); self.assertIn("VPN شغال", st); self.assertIn("17 جهاز", st); self.assertIn("50٪", st)
+        self.assertIn("ريستارت", agent.host_do("router", "reboot"))
+        for _ in range(50):
+            if self.ran: break
+            time.sleep(0.01)
+        self.assertTrue(any("reboot" in " ".join(a) for a in self.ran))
+        self.assertTrue(any(e.get("k") == "router" for e in self.events()))
+
+
 if __name__ == "__main__":
     unittest.main()
 
