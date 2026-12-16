@@ -5067,7 +5067,7 @@ def sound_probe_once():
     """Dec 16 «فيديو منهم كان من غير صوت»: every tile from memory read «silent (0.0 LUFS)». Read-only, once: what sound
     the relay sends (codec, rate), what the memory's pieces hold, and what a tile / split screen carries, each measured.
     No address or login is written (the relay's URL is never printed). /data/sound_probe.txt, -diag probe «sound»."""
-    mark = "/data/sound_probe_1216b"   # b: the picture too (Dec 16 «الالوان ف vlc احلي بكتير من البرنامج»)
+    mark = "/data/sound_probe_1216c"   # b: the picture too (Dec 16 «الالوان ف vlc احلي بكتير من البرنامج»)
     if os.path.exists(mark): return
     time.sleep(150)
     def streams(src, extra=()):
@@ -5081,7 +5081,8 @@ def sound_probe_once():
             a = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", src, "-vn", "-af", "ebur128=framelog=quiet,volumedetect", "-f", "null", "-"],
                                capture_output=True, text=True, timeout=90).stderr
             got = re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", a)[-1:] + re.findall(r"(mean_volume: \S+ dB|max_volume: \S+ dB|n_samples: \d+)", a)
-            return " ".join(got) or "nothing: " + a.strip()[-200:]
+            errs = [ln.strip() for ln in a.splitlines() if re.search(r"(?i)error|invalid|not |fail|corrupt|missing|unsupported|channel element", ln)]
+            return " ".join(got) + " | ffmpeg: " + (" / ".join(dict.fromkeys(errs))[:400] or "no complaint") + " | " + a.strip()[-250:].replace("\n", " / ")
         except Exception as e: return "ffmpeg: " + str(e)[:100]
     lines = []
     try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
@@ -5089,13 +5090,20 @@ def sound_probe_once():
     for cam, u in urls.items():
         lines.append(f"== {cam}")
         lines.append("relay now: " + _mask(streams(u, ["-rtsp_transport", "tcp", "-analyzeduration", "6000000", "-probesize", "5000000"])).replace(u, "<relay>"))
+        try:   # five seconds of the relay's own sound, decoded straight
+            a = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-rtsp_transport", "tcp", "-i", u, "-t", "5", "-vn", "-af", "volumedetect", "-f", "null", "-"],
+                               capture_output=True, text=True, timeout=40).stderr
+            lines.append("relay sound 5 s: " + _mask(" ".join(re.findall(r"(mean_volume: \S+ dB|n_samples: \d+)", a)) + " | " + a.strip()[-250:].replace("\n", " / ")).replace(u, "<relay>"))
+        except Exception as e: lines.append("relay sound: " + str(e)[:80])
         segs = _ring_segs(cam)
         if segs:
             lines.append(f"memory piece ({len(segs)} held): " + streams(segs[-2][1] if len(segs) > 1 else segs[-1][1]))
+            lines.append("ffmpeg " + subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.split("\n")[0][:60])
             lines.append("memory piece sound: " + level(segs[-2][1] if len(segs) > 1 else segs[-1][1]))
         try: lines.append("memory ffmpeg says: " + open(os.path.join(RING_DIR, "." + re.sub(r"[^A-Za-z0-9]", "", cam) + ".err"), errors="replace").read()[-300:].replace("\n", " / "))
         except OSError: pass
     try:
+        import glob
         for pat in ("rng-*", "mix-*", "face_*"):
             fs = sorted(glob.glob(os.path.join(CLIPS, pat + ".mp4")), key=os.path.getmtime)[-2:]
             for f in fs: lines.append(f"{os.path.basename(f)}: {streams(f)} | {level(f)}")
