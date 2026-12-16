@@ -98,8 +98,12 @@ case "$cmd" in
   clipwith) connect || exit 1   # tv clipwith <package> <url>: play it in that player
     a shell am start -a android.intent.action.VIEW -d "$2" -t video/mp4 -p "$1" >/dev/null && echo "playing in $1: $2" ;;
   layers) connect || exit 1   # read-only: how the screen is put together now (which layer the video plane / GPU draws)
-    a shell dumpsys SurfaceFlinger 2>/dev/null | tr -d '\r' | awk '/HWC layers|Hardware Composer|h\/w composer/ {p = 1; n = 0} p && n < 40 {print; n++}
-      /^\+ Layer|SIDEBAND|sideband|DEVICE|CLIENT|composition/ && !p {print}' | head -80 ;;
+    a shell dumpsys SurfaceFlinger 2>/dev/null | tr -d '\r' | awk '
+      /HWC layers/ {t = 1; n = 0} t && n < 30 {print "T " $0; n++}
+      /^[*+] Layer|^ *Layer [0-9a-fx]+ \(|layer name|^  - Output Layer/ {name = $0}
+      /composition type=/ && $0 !~ /INVALID/ {print "L " substr(name, 1, 140) " :: " $0}
+      /sideband stream=0x[1-9a-f]/ {print "S " substr(name, 1, 140) " :: " $0}
+      /dataspace|Dataspace/ && name ~ /SurfaceView|claudecall|videolan/ {print "D " substr(name, 1, 100) " :: " $0}' | head -90 ;;
   shot) connect || exit 1   # tv shot <file.png>: what is on the screen now
     a shell screencap -p /sdcard/ccshot.png >/dev/null 2>&1 && a pull /sdcard/ccshot.png "$1" >/dev/null 2>&1 && echo "shot $1" ;;
   back-to) connect || exit 1   # tv back-to <package/activity|package> [play]: bring that app back, resume if asked
