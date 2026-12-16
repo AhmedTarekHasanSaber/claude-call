@@ -871,4 +871,5 @@ html.light .qr.typerow input{color:var(--text)}
 .campanel .row.cs{padding-bottom:4px}
 .campanel .camchips{padding:0 14px 12px;flex-wrap:wrap;overflow:visible}
 .campanel .dsw{margin-inline-start:auto}
-.netlines .hlines{width:100%;background:none;box-shadow:none}
+.netlines .hlines{display:block;width:100%;box-sizing:border-box;background:none;box-shadow:none;border:0;border-radius:0;padding:16px 20px;color:inherit;font-family:inherit;text-align:start}
+.netlines .hlines .hlt>*{min-width:0}
