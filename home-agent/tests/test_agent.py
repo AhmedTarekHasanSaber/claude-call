@@ -1048,6 +1048,24 @@ class CamSettings(Base):
         agent.cam_set("clip_vol", 22)
         self.assertEqual(agent.clip_volume("/nothing.mp4"), (22, None))
 
+
+class BlackTileTakesRecording(Base):
+    """Dec 16 16:00: a memory tile black for 16 s mid-event; the recording holds the span: the recording is used."""
+    def test_black_memory_tile(self):
+        old = (agent._memory_first, agent.ring_span, agent.rec_span, agent._black_secs, agent.cam_log)
+        logs = []
+        try:
+            agent._memory_first = lambda c: True
+            agent.ring_span = lambda c, a, b, out=None: ("rng-m.mp4", a, b)
+            agent.rec_span = lambda c, a, b, out=None, limit=150: ("rng-r.mp4", a, b)
+            agent._black_secs = lambda fp: 16 if fp.endswith("rng-m.mp4") else 0
+            agent.cam_log = logs.append
+            self.assertEqual(agent.full_span("x", "Cam3", 100, 175)[0], "rng-r.mp4")
+            agent._black_secs = lambda fp: 0
+            self.assertEqual(agent.full_span("x", "Cam3", 100, 175)[0], "rng-m.mp4")
+        finally:
+            agent._memory_first, agent.ring_span, agent.rec_span, agent._black_secs, agent.cam_log = old
+
 if __name__ == "__main__":
     unittest.main()
 

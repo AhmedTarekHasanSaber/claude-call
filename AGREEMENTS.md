@@ -438,6 +438,11 @@ Rules for whoever changes this project (a person or Claude):
   that hides while a clip plays; it reads only `/clips.json` from the NAS (`serve_clips`, a few KB, no thumbnails) and
   streams the clip it plays (nothing kept on the TV). It learns the NAS's address from the `nas` field of the live view's
   camera list. A clip the NAS sends: `tv clipwith com.claudecall.tv <url>` (VIEW, video/mp4), MediaSession PLAYING.
+- A memory tile with a black stretch (Dec 16 16:00: «cam3 الكاميرا بتفصل فيه و بترجع تاني فوسط المشهد»; the probe found
+  16 s black in the memory tile, the relay lost the camera for a moment): `full_span` measures it (`_black_secs`, ≥ 3 s)
+  and takes the camera's recording when it holds the span and is less black («tile X: memory had N s black…»);
+  `remix_black_once` (`/data/remix_black_1216`) made the last 4 days' split screens with a black stretch again with every
+  camera's tile cut fresh. Test `BlackTileTakesRecording`.
 
 ## The TV's menu (he said Dec 15)
 - «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`

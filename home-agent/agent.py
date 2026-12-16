@@ -1246,7 +1246,17 @@ def remix_silent_once():
     """Dec 16 «كليب ٠٧:٠٤ مفيهوش صوت، كليب ٠٦:٥٣ مفيهوش صوت»: the split screens made before the ffmpeg 5.1 sound fix
     (every loudness read failed, so the tiles dropped their sound) are made again once from the cameras' recordings,
     which have the sound; the old one stays when the new one isn't better."""
-    mark = "/data/remix_silent_1216"
+    _remake_mixes("/data/remix_silent_1216", "had no sound", lambda mp: _loudness(mp)[0] is None,
+                  lambda mp: _loudness(mp)[0] is not None, lambda mp: f"{_loudness(mp)[0]:.0f} LUFS")
+
+def remix_black_once():
+    """Dec 16 «كليب ١٦:٠٠ cam3 الكاميرا بتفصل فيه و بترجع تاني فوسط المشهد»: its memory tile was black 16 s; the split
+    screens of the last 4 days with a black stretch are made again (a black memory tile now takes the recording)."""
+    _remake_mixes("/data/remix_black_1216", "had a black stretch", lambda mp: _black_secs(mp) >= 3,
+                  lambda mp: _black_secs(mp) < 3, lambda mp: f"{_black_secs(mp):.0f} s black", fresh=True)
+
+def _remake_mixes(mark, why, bad, good, say, fresh=False):
+    """fresh: every camera's tile cut again for the event's span (its listed clips are the old tiles themselves)."""
     if os.path.exists(mark): return
     time.sleep(420)
     done = []
@@ -1258,30 +1268,33 @@ def remix_silent_once():
             try: m = json.load(open(jp))
             except (OSError, ValueError): continue
             clips = [c for c in m.get("clips") or [] if os.path.exists(os.path.join(CLIPS, c))]
-            if not clips or _loudness(mp)[0] is not None: continue
+            if not (clips or (fresh and m.get("cameras"))) or not bad(mp): continue
             while clip_busy.locked(): time.sleep(20)
             os.replace(mp, mp + ".old"); os.replace(jp, jp + ".old")
             new = None
             try:
-                r = _plan(clips)
-                new = r[0][0][0] if r and r[0][0] and r[0][0][0].startswith("mix-") else None
+                if fresh and m.get("cameras") and m.get("start") and m.get("end"):
+                    with _mix_lock: new = build_mosaic([(None, float(m["start"]), float(m["end"]), c) for c in m["cameras"]])
+                else:
+                    r = _plan(clips)
+                    new = r[0][0][0] if r and r[0][0] and r[0][0][0].startswith("mix-") else None
             except Exception as e: cam_log(f"remake {f[:-5]}: {e}")
-            lu = _loudness(os.path.join(CLIPS, new))[0] if new else None
-            if new and lu is not None:
+            if new and good(os.path.join(CLIPS, new)):
                 for x in (mp + ".old", jp + ".old"):
                     try: os.remove(x)
                     except OSError: pass
-                done.append(f"{time.strftime('%H:%M', time.localtime(float(m.get('start') or 0)))} {lu:.0f} LUFS")
-                cam_log(f"{f[:-5]}.mp4 had no sound: made again from the recordings as {new} ({lu:.1f} LUFS)")
+                said = say(os.path.join(CLIPS, new))
+                done.append(f"{time.strftime('%H:%M', time.localtime(float(m.get('start') or 0)))} {said}")
+                cam_log(f"{f[:-5]}.mp4 {why}: made again from the recordings as {new} ({said})")
             else:
                 if new and new != f[:-5] + ".mp4":
                     for x in (os.path.join(CLIPS, new), os.path.join(CLIPS, new[:-4] + ".json")):
                         try: os.remove(x)
                         except OSError: pass
                 os.replace(mp + ".old", mp); os.replace(jp + ".old", jp)
-                cam_log(f"{f[:-5]}.mp4 had no sound: made again, still none ({new or 'not made'}): kept the old one")
+                cam_log(f"{f[:-5]}.mp4 {why}: made again, no better ({new or 'not made'}): kept the old one")
             _clipsl["key"] = None
-    except Exception as e: cam_log(f"remake silent split screens: {e}")
+    except Exception as e: cam_log(f"remake split screens ({why}): {e}")
     open(mark, "w").write(time.strftime("%F %T") + " " + "; ".join(done))
 
 def mix_backfill():
@@ -2327,12 +2340,34 @@ def _memory_first(cam):
     measured under 5 s; a relay back on the recording (delay ~30 s, it moved between restarts) = the recording first."""
     return cam in RING_LAG and RING_LAG[cam] < 5
 
+def _black_secs(fp):
+    """How many seconds of this clip are black (the camera lost: blackdetect, 1 s or longer); 0 when it can't tell."""
+    try:
+        r = subprocess.run(["nice", "-n", "10", "ffmpeg", "-v", "info", "-nostats", "-i", fp, "-an", "-vf",
+                            "scale=160:-2,blackdetect=d=1:pix_th=0.08", "-f", "null", "-"], capture_output=True, text=True, timeout=90)
+        return sum(float(x) for x in re.findall(r"black_duration:([\d.]+)", r.stderr))
+    except Exception: return 0
+
 def full_span(name, cam, t0, t1, limit=240):
     """The camera's t0..t1 for its tile, as (name, start, end), or None: from memory first while the relay is straight
     from the camera (`_memory_first`: synced, with sound), else from the NAS's recording (so it is never black and on
     the true clock), the other one when the first doesn't hold the whole span."""
     if _memory_first(cam):
         m = ring_span(cam, t0, t1)
+        # Dec 16 16:00: a memory tile went black for 16 s mid-event (the relay lost the camera for a moment) and the
+        # owner saw the camera «drop and come back»: a tile with a black stretch takes the recording when it holds the span
+        bl = _black_secs(os.path.join(CLIPS, m[0])) if m else 0
+        if m and bl >= 3:
+            r = rec_span(cam, t0, t1, limit=limit)
+            if r and r[1] <= t0 + 2 and r[2] >= t1 - 2 and _black_secs(os.path.join(CLIPS, r[0])) < bl:
+                cam_log(f"tile {cam}: memory had {bl:.0f} s black, from its recording instead")
+                try: os.remove(os.path.join(CLIPS, m[0]))
+                except OSError: pass
+                return r
+            if r and r[0] != m[0]:
+                try: os.remove(os.path.join(CLIPS, r[0]))
+                except OSError: pass
+            cam_log(f"tile {cam}: memory had {bl:.0f} s black, the recording didn't do better")
         if m: return m
     r = rec_span(cam, t0, t1, limit=limit)
     if r and r[1] <= t0 + 2 and r[2] >= t1 - 2:
@@ -7558,6 +7593,7 @@ if __name__ == "__main__":
     threading.Thread(target=lambda: (time.sleep(90), whasync_once()), daemon=True).start()
     threading.Thread(target=whasync_guard_loop, daemon=True).start()
     threading.Thread(target=remix_silent_once, daemon=True).start()
+    threading.Thread(target=remix_black_once, daemon=True).start()
     threading.Thread(target=github_relabel_once, daemon=True).start()   # Dec 16: GitHub by its name
     threading.Thread(target=clip1600_probe_once, daemon=True).start()   # Dec 16: Cam3 drops in the 16:00 clip   # Dec 16: 06:53 / 07:04 had no sound   # Dec 16: its failed sync retried all day   # Dec 14: whasync all day
     threading.Thread(target=problems_autofix, daemon=True).start()
