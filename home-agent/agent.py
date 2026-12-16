@@ -29,6 +29,22 @@ VOICE_RULES += ("\nلو الطلب عن مكتبه اللي في الشغل («�
                 "«mode» بيختار الهدف من غير حركة و«go» بيحرّكه، والبوابة نفسها هي اللي بتقرر تسمح بالحركة ولا لأ: لو رفضت قوله السبب، "
                 "وماتحاولش تحرّكه بطريقة تانية ولا تعدّل في كود المكتب.")
 
+LANG_FILE = "/data/lang.json"   # the app's language, set from its settings (Dec 16): "ar" or "en"
+_lang = {}
+def owner_lang(set_to=None):
+    """The language he reads the app in. Claude's reports, questions and fixes are written in it."""
+    if set_to in ("ar", "en"):
+        _lang["v"] = set_to
+        try: json.dump({"lang": set_to, "at": time.strftime("%F %T")}, open(LANG_FILE, "w"))
+        except OSError: pass
+    if "v" not in _lang:
+        try: _lang["v"] = json.load(open(LANG_FILE)).get("lang", "ar")
+        except (OSError, ValueError): _lang["v"] = "ar"
+    return _lang["v"]
+
+LANG_EN_RULE = ("\n\nLANGUAGE (overrides the Arabic rule above): the owner now reads and hears this app in English. Write your "
+                "final summary, any question to him, and the HOW: / PREVENT: lines in plain, natural English, not Arabic.")
+
 JOBS = [0]   # Claude jobs running now: an update from the «الأجهزة» page waits for 0 (the restart would kill them)
 _JOBS_LOCK = threading.Lock()   # many threads count up and down: an unlocked += could leave it stuck above 0 (no updates ever)
 
@@ -39,7 +55,7 @@ def run_claude(prompt: str, resume: str = None, mode: str = "command"):
         with _JOBS_LOCK: JOBS[0] -= 1
 
 def _run_claude(prompt: str, resume: str = None, mode: str = "command"):
-    cmd = ["claude", "-p", prompt + VOICE_RULES, "--output-format", "json", "--max-turns", MAX_TURNS]
+    cmd = ["claude", "-p", prompt + VOICE_RULES + (LANG_EN_RULE if owner_lang() == "en" else ""), "--output-format", "json", "--max-turns", MAX_TURNS]
     if resume:
         cmd += ["--resume", resume]
     print("claude:", prompt[:120], "resume" if resume else "", flush=True)
@@ -732,7 +748,14 @@ def serve_clips(outside=False):
 # GET  /cc/app/…                     → a copy of the phone's web app (kept from GitHub hourly), so a browser on the home
 #                                       Wi-Fi can open the whole app from the NAS while the internet is down
 WEBAPP = "/data/webapp"
-WEBAPP_FILES = ("app/index.html", "app/app.js", "app/style.css", "app/live.js", "app/config.json", "manifest.json")
+WEBAPP_FILES = ("app/index.html", "app/app.js", "app/style.css", "app/live.js", "app/i18n.js", "app/en.js", "app/config.json", "manifest.json")
+
+def _webapp_files():
+    """The files of the app's copy: the fixed ones plus every app/ file the copy's manifest lists (a new file in the
+    app is served from the house without a NAS update; Dec 16 the English files came that way)."""
+    try: extra = [f for f in json.load(open(os.path.join(WEBAPP, "manifest.json"))).get("files", []) if f.startswith("app/") and ".." not in f]
+    except (OSError, ValueError): extra = []
+    return tuple(dict.fromkeys(list(WEBAPP_FILES) + extra))
 LAN_TOPICS = ("st", "q", "hb", "diag")
 
 def lan_get(path):
@@ -748,11 +771,12 @@ def lan_get(path):
         return 200, {"t": time.time(), "items": ntfy.kept(parts[1], since)}, None
     if parts and parts[0] in ("app", "manifest.json"):
         rel = "/".join(parts)
-        if rel not in WEBAPP_FILES and rel != "app/": return 404, {"error": "no"}, None
+        if rel not in _webapp_files() and rel != "app/": return 404, {"error": "no"}, None
         rel = "app/index.html" if rel == "app/" else rel
         try: b = open(os.path.join(WEBAPP, rel), "rb").read()
         except OSError: return 404, {"error": "the app copy isn't here yet"}, None
-        ct = {"html": "text/html", "js": "text/javascript", "css": "text/css", "json": "application/json"}[rel.rsplit(".", 1)[1]] + "; charset=utf-8"
+        ext = rel.rsplit(".", 1)[-1]
+        ct = {"html": "text/html", "js": "text/javascript", "css": "text/css", "json": "application/json", "svg": "image/svg+xml"}.get(ext, "application/octet-stream") + ("; charset=utf-8" if ext in ("html", "js", "css", "json", "svg") else "")
         return 200, b, ct
     return 404, {"error": "no"}, None
 
@@ -788,8 +812,9 @@ def webapp_mirror():
             new = json.loads(mb).get("version")
             try: have = json.load(open(os.path.join(WEBAPP, "manifest.json"))).get("version")
             except (OSError, ValueError): have = None
-            if new != have or not all(os.path.exists(os.path.join(WEBAPP, r)) for r in WEBAPP_FILES):
-                for rel in WEBAPP_FILES:
+            files = tuple(dict.fromkeys(list(WEBAPP_FILES) + [f for f in json.loads(mb).get("files", []) if f.startswith("app/") and ".." not in f]))
+            if new != have or not all(os.path.exists(os.path.join(WEBAPP, r)) for r in files):
+                for rel in files:
                     if rel == "manifest.json": continue
                     b = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/web/{rel}?t={int(time.time())}", timeout=30).read()
                     fp = os.path.join(WEBAPP, rel); os.makedirs(os.path.dirname(fp), exist_ok=True)
@@ -7199,6 +7224,8 @@ def devices(msg):
             _cam_code_save(n, code)
             ntfy.publish("st", {"id": rid, "kind": "devices", "result": f"✓ كود {n} اتحفظ على الـ NAS", "state": devices_state()}); return
         if op == "set":
+            if req.get("lang") in ("ar", "en"):   # the app's language (Dec 16): what the NAS writes to him follows it
+                owner_lang(req["lang"]); house_event("app", "لغة التطبيق بقت " + ("الإنجليزي" if req["lang"] == "en" else "العربي"))
             c = _tags_load()
             if "speaker" in req: c["speaker"] = bool(req["speaker"])
             for t in req.get("tags") or []:

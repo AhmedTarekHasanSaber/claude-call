@@ -3,6 +3,9 @@
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);
   const app = $("#app");
+  // the app's language (Dec 16, i18n.js): tr() puts a text into English when he picked English, LOC() the dates' locale
+  const I18 = window.I18N || { en: () => false, loc: () => "ar-EG", tr: (x) => x, set() {} };
+  const tr = (x) => I18.tr(x), LOC = () => I18.loc();
 
   // ---------- Native bridge (with a mock for desktop preview) ----------
   const N = window.Native || (function mock() {
@@ -41,7 +44,8 @@
   const FEMALE_VOICES = ["Kore", "Aoede", "Zephyr", "Leda", "Callirrhoe", "Autonoe", "Despina", "Erinome", "Laomedeia", "Achernar", "Gacrux", "Pulcherrima", "Vindemiatrix", "Sulafat"];
   const isFemale = (v) => FEMALE_VOICES.includes(v || localStorage.getItem("voice") || config.voice);
   const aiName = (v) => isFemale(v) ? "فريدة" : "فريد";
-  const sampleOf = (v) => (isFemale(v) ? config.sampleText : config.sampleTextMale) || config.sampleText || "";
+  const sampleOf = (v) => I18.en() ? (isFemale(v) ? "Hi, I'm Farida. I'll call you whenever the house needs you." : "Hi, I'm Farid. I'll call you whenever the house needs you.")
+    : (isFemale(v) ? config.sampleText : config.sampleTextMale) || config.sampleText || "";
   const meLine = () => isFemale()
     ? "اسمك فريدة، المساعدة الشخصية بتاعة صاحب التليفون، وبتتكلمي عن نفسك بصيغة البنت (جاهزة، فاهمة، بعته). لو سألك إنتي مين قولي «أنا فريدة»."
     : "اسمك فريد، المساعد الشخصي بتاع صاحب التليفون. لو سألك إنت مين قول «أنا فريد».";
@@ -800,7 +804,7 @@
       const N = window.Native;
       if (!N || !N.tagWatchAllowed || location.hash.startsWith("#call") || N.tagWatchAllowed() || localStorage.getItem("tagAsked")) return;
       localStorage.setItem("tagAsked", "1");
-      if (confirm("عشان ياسمينا تقول حركة التاجات (زي كوكي): افتح «فريدة» في الشاشة الجاية وفعّله.")) N.openTagWatchSettings();
+      if (confirm(tr("عشان ياسمينا تقول حركة التاجات (زي كوكي): افتح «فريدة» في الشاشة الجاية وفعّله."))) N.openTagWatchSettings();
     } catch (e) {}
   }, 4000);
   window.__Home = Home;
@@ -1064,7 +1068,7 @@
       `<button class="chip ${String(cs[key]) === String(v) ? "on" : ""}" data-cval="${esc(String(v))}">${esc(l)}</button>`).join("")}</div>`;
     const sw = (id, on) => `<button class="dsw ${on ? "on" : ""}" id="${id}" aria-pressed="${!!on}"></button>`;
     const last = clips.length ? [...clips].sort((a, b) => (b.t || 0) - (a.t || 0))[0] : null;
-    const lastTxt = last && last.t ? new Date(last.t * 1000).toLocaleString("ar-EG", { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
+    const lastTxt = last && last.t ? new Date(last.t * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
     const tvApp = d.tv_app_ver || 0;
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الكاميرات</h1></div>
@@ -1177,9 +1181,9 @@
   function houseLog() {
     let ev = (() => { try { return JSON.parse(localStorage.getItem("houseEvents") || "null"); } catch (e) { return null; } })(), f = "الكل", fresh = false;
     const m = document.createElement("div");
-    const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const hm = (t) => new Date(t * 1000).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const dayName = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
-      return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
+      return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "numeric" }); };
     const render = () => {
       const prev = m.querySelector(".logview"), top = prev ? prev.scrollTop : 0;
       const cats = ["الكل", ...new Set(Object.values(EV_KIND).map((x) => x[1]))];
@@ -1285,7 +1289,7 @@
     const m = document.createElement("div");
     m.innerHTML = `<div class="sheet-bg show" id="wkbg"></div><div class="sheet show alwsheet weekview"><div>
       <h3>ملخص الأسبوع <small>آخر ٧ أيام</small></h3>
-      ${tile(P.globe, "النت اللي اتسحب", h14.length ? mbTxt(thisW) : "—", h14.length ? delta(thisW, lastW, mbTxt, true) + (days[peak] ? `<small class="wd">أكتر يوم: ${new Date(days[peak] + "T12:00").toLocaleDateString("ar-EG", { weekday: "long" })} ${mbTxt(h14.slice(-7)[peak])}</small>` : "") : `<small class="wd">لسه مفيش أرقام</small>`)}
+      ${tile(P.globe, "النت اللي اتسحب", h14.length ? mbTxt(thisW) : "—", h14.length ? delta(thisW, lastW, mbTxt, true) + (days[peak] ? `<small class="wd">أكتر يوم: ${new Date(days[peak] + "T12:00").toLocaleDateString(LOC(), { weekday: "long" })} ${mbTxt(h14.slice(-7)[peak])}</small>` : "") : `<small class="wd">لسه مفيش أرقام</small>`)}
       ${tile(P.bolt, "الكهربا", pw[0].length ? (pw[0].length === 1 ? "قطعت مرة" : `قطعت ${pw[0].length} مرات`) : "ماقطعتش ✓", pw[0].length ? `<small class="wd">${dur(pw[0])} في المجموع${pw[1].length ? " · الأسبوع اللي فات " + pw[1].length : ""}</small>` : "")}
       ${d.netq && d.netq.at ? tile(P.line, "خط النت", nq[0].length ? (nq[0].length === 1 ? "قطع مرة" : `قطع ${nq[0].length} مرات`) : "ماقطعش ✓", nq[0].length ? `<small class="wd">${dur(nq[0])} في المجموع${nq[1].length ? " · الأسبوع اللي فات " + nq[1].length : ""}</small>` : (d.netq.ping_med != null ? `<small class="wd">الـ ping العادي ${d.netq.ping_med} ms</small>` : "")) : ""}
       ${tile(P.cam, "حركات الكاميرات", String(evW("cam")), "")}
@@ -1712,7 +1716,7 @@
   function usageLevel(v, past) {
     const p = (past || []).filter((x) => x > 0); if (p.length < 3 || !(v > 0)) return { cls: "", txt: "" };
     const avg = p.reduce((a, x) => a + x, 0) / p.length, r = v / avg;
-    if (r >= 3 && v - avg >= 500) return { cls: "bad", txt: (r >= 10 ? "أكتر من ١٠" : Math.round(r).toLocaleString("ar-EG")) + " أضعاف العادي" };
+    if (r >= 3 && v - avg >= 500) return { cls: "bad", txt: (r >= 10 ? "أكتر من ١٠" : Math.round(r).toLocaleString(LOC())) + " أضعاف العادي" };
     if (r >= 1.5 && v - avg >= 150) return { cls: "warn", txt: r < 2.2 ? "أكتر من العادي" : "ضعف العادي" };
     if (r <= 0.6) return { cls: "ok", txt: "أقل من العادي" };
     return { cls: "", txt: "زي العادي" };
@@ -1920,7 +1924,7 @@
     const keep = (st) => { old = 0; if (st && st.usage) UsageCache.put(st.usage); try { localStorage.setItem("devState", JSON.stringify(st)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} };
     // the saved copy said nothing about its age: Cam1 and yesterday's clips looked current when the NAS didn't answer (Dec 11)
     const oldNote = () => { const t = old || +localStorage.getItem("devStateAt") || 0;
-      return (t ? "دي آخر نسخة من " + new Date(t).toLocaleString("ar-EG", { weekday: "long", hour: "numeric", minute: "2-digit" }) + "، الـ NAS مش بيرد دلوقتي" : "دي نسخة قديمة، الـ NAS مش بيرد دلوقتي") + " · دوس هنا تحدّث"; };
+      return (t ? "دي آخر نسخة من " + new Date(t).toLocaleString(LOC(), { weekday: "long", hour: "numeric", minute: "2-digit" }) + "، الـ NAS مش بيرد دلوقتي" : "دي نسخة قديمة، الـ NAS مش بيرد دلوقتي") + " · دوس هنا تحدّث"; };
     const sw = (attrs, on) => `<button class="dsw ${on ? "on" : ""}" ${attrs}></button>`;
     const tvOn = () => /^\s*on\b/.test(d.tv || "");
     // ياسمينا: colored while she plays something (a tap stops it); with no word from her yet, the tag announcements
@@ -1932,7 +1936,7 @@
       const isNet = kind === "net", p = (isNet ? d.netq : d.power) || {}, cuts = p.cuts || [], now = Date.now() / 1000;
       const inDays = (n) => cuts.filter((c) => now - c.to < n * 86400);
       const total = (l) => l.reduce((a, c) => a + (c.to - c.from), 0);
-      const fmt = (t) => new Date(t * 1000).toLocaleString("ar-EG", { weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" });
+      const fmt = (t) => new Date(t * 1000).toLocaleString(LOC(), { weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" });
       // a week, a month, three months: each a button with its number of cuts and how long they lasted; the list shows the one picked
       const PER = [[7, "الأسبوع ده"], [30, "الشهر ده"], [90, "آخر ٣ شهور"]];
       let per = +(localStorage.getItem(isNet ? "netPer" : "powPer") || 7);
@@ -1947,7 +1951,7 @@
           return `<div class="pingchart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}"/></svg><small>الـ ping آخر ${v.length} دقيقة · أعلى ${mx} ms · أقل ${Math.min(...v)} ms</small></div>`; })() : ""}
         <div class="pwstats">${PER.map(([n, l]) => { const x = inDays(n); return `<button class="pwp${n === per ? " on" : ""}" data-per="${n}"><b>${x.length}</b><small>${x.length === 1 ? "قطع واحد" : "مرة قطع"}<br>${l}<br>${x.length ? dur(total(x)) : "—"}</small></button>`; }).join("")}</div>
         <div class="sec">الانقطاعات · ${PER.find((x) => x[0] === per)[1]}</div>
-        ${sel.length ? `<div class="card">${sel.map((c) => `<div class="row"><div class="ri"><b>${fmt(c.from)}</b><small>لحد ${new Date(c.to * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" })} · ${dur(c.to - c.from)}</small></div></div>`).join("")}</div>`
+        ${sel.length ? `<div class="card">${sel.map((c) => `<div class="row"><div class="ri"><b>${fmt(c.from)}</b><small>لحد ${new Date(c.to * 1000).toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" })} · ${dur(c.to - c.from)}</small></div></div>`).join("")}</div>`
           : `<div class="empty">مفيش انقطاعات في الفترة دي</div>`}
         <small class="rhint">${isNet ? "الراوتر بيبعت ping للنت كل دقيقة (1.1.1.1)؛ دقيقتين من غير رد أو أكتر = قطع، بيتسجل حتى لو الـ NAS واقف." + (p.ping_med != null ? " الـ ping العادي " + p.ping_med + " ms." : "") : "الـ NAS بيسجل القطع لما يقوم بعده (من آخر مرة كان شغال لحد ما رجع)."}</small>
         <button class="opt" id="pwx" style="margin-top:10px">تمام</button></div></div>`;
@@ -1970,7 +1974,7 @@
       let per = localStorage.getItem("usePer") || "today", open = null; if (per === "yday" || per === "day") per = "week";
       // a tap on a day's bar (he asked, Dec 12): that day's numbers from the NAS, shown like a period (per "day")
       let pick = null, dayMap = null;
-      const dayLab = () => pick ? new Date(pick + "T12:00").toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }) : "";
+      const dayLab = () => pick ? new Date(pick + "T12:00").toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "numeric" }) : "";
       const PERX = () => per === "day" ? PER.concat([["day", dayLab()]]) : PER;
       const m = document.createElement("div");
       const render = () => {
@@ -1999,7 +2003,7 @@
           if (!days.length || !vals.some((v) => v > 0)) return "";
           const max = Math.max(...vals), W = 360, H = 120, bw = W / vals.length;
           const bars = vals.map((v, i) => { const h = Math.max(2, Math.round(v / max * (H - 34))), x = i * bw + 3, y = H - 16 - h;
-            const lab = new Date(days[i] + "T12:00").toLocaleDateString("ar-EG", { weekday: "narrow" });
+            const lab = new Date(days[i] + "T12:00").toLocaleDateString(LOC(), { weekday: "narrow" });
             return `<rect x="${i * bw}" y="0" width="${bw}" height="${H}" fill="transparent" data-day="${days[i]}"></rect><rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" pointer-events="none" class="${usageLevel(v, vals.slice(0, i)).cls} ${i === vals.length - 1 ? "today" : ""}${per === "day" && days[i] === pick ? " pick" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
               ${i === vals.indexOf(max) ? `<text x="${x + (bw - 6) / 2}" y="${y - 4}" class="mx">${sz(v)}</text>` : ""}<text x="${x + (bw - 6) / 2}" y="${H - 3}" class="dl">${lab}</text>`; }).join("");
           const avg = vals.slice(0, -1).reduce((a, v) => a + v, 0) / Math.max(1, vals.length - 1);
@@ -2021,7 +2025,7 @@
           return `<button class="row usrow${on ? " on" : ""}" data-dev="${esc(e.mac)}"><div class="ri"><b>${e.paused != null ? P.pause : ""}${esc(e.name)}</b>
             <small>${labs.length ? labs.slice(0, 2).map((x) => dot(x) + esc(x[0]) + " " + sz(x[1])).join(" · ") : "لسه مفيش تفاصيل"}</small>${catBar(u, labs, tot)}</div><span class="usz ${lv.cls || "norm"}"><b>${sz(tot)}</b><small>${lv.txt || PERX().find((x) => x[0] === per)[1]}</small></span></button>
             ${on ? `<div class="usdet"><div class="uspause">${e.paused != null
-                ? `<span>⏸ النت مقطوع عنه ${e.paused ? "لحد " + new Date(e.paused * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "لحد ما ترجّعه"}</span><button class="opt small" data-resume="${esc(e.mac)}">رجّع النت</button>`
+                ? `<span>⏸ النت مقطوع عنه ${e.paused ? "لحد " + new Date(e.paused * 1000).toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" }) : "لحد ما ترجّعه"}</span><button class="opt small" data-resume="${esc(e.mac)}">رجّع النت</button>`
                 : `<span>عايز توقفه شوية؟</span><button class="opt small risky" data-pause="${esc(e.mac)}">اقطع النت عنه</button>`}</div>${e.own_dns ? `<div class="usl owndns"><div class="ri"><b>${P.warn}الجهاز ده بيسأل DNS خاص بيه</b><small class="wrap">بيكلّم <bdi dir="ltr">${esc(e.own_dns)}</bdi> بدل الراوتر، فأسماء المواقع اللي بيفتحها مش باينة والمنع بالاسم مش هيمسكه. ${e.own_dns.startsWith("100.100.100.100") ? "ده Tailscale (MagicDNS) على الجهاز: من إعدادات Tailscale بتاعه اقفل «Use Tailscale DNS»" : "من إعدادات الموبايل: Private DNS خليه «تلقائي»"}</small></div></div>` : ""}${labs.map((x) => `<div class="usl"><div class="ri"><b><span class="usamt" style="--k:${CAT[catOf(u, x[0])][1]}">${sz(x[1])}</span>${esc(x[0])}</b> <small>${CAT[catOf(u, x[0])][0]}</small>
               ${x[2] ? `<span class="usnew">جديد</span>` : ""}<div class="usbar"><i style="width:${Math.max(3, Math.round(x[1] / (big || 1) * 100))}%;background:${CAT[catOf(u, x[0])][1]}"></i></div></div>
               <button class="opt small" data-stop="${esc(e.mac)}|${esc(x[0])}">اوقفه</button></div>`).join("")}
@@ -2110,9 +2114,9 @@
       let list = getList();
       const camName = (c) => { const k = (d.cams || []).find((x) => x.name === c); return k && k.label ? k.label : c; };
       const day = (t) => { const a = new Date(t * 1000), n = new Date(), y = new Date(Date.now() - 86400000);
-        return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }); };
+        return a.toDateString() === n.toDateString() ? "النهارده" : a.toDateString() === y.toDateString() ? "امبارح" : a.toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "numeric" }); };
       // 24-hour clock (he asked Dec 13: «١٣:٥٦», not «١:٥٦ م»)
-      const hm = (t) => new Date(t * 1000).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      const hm = (t) => new Date(t * 1000).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
       // what the camera saw (the NAS looks at one frame: no colour / very dark = night): a small sun or moon
       // drawn like the picture he sent (Dec 13): a sun with clouds on blue, a crescent with clouds and stars on dark grey;
       // it takes the orange play disc's place in each row (he chose it, Dec 13), the play order sits on it as a small badge
@@ -2158,7 +2162,7 @@
             <small>${st ? st : [who || (c.mix ? "" : "كاميرا"), c.dur ? `${c.dur < 60 ? c.dur + " ثانية" : Math.floor(c.dur / 60) + ":" + String(c.dur % 60).padStart(2, "0") + " دقيقة"}` : ""].filter(Boolean).join(" · ")}</small></div></button>`;
         };
         const rows = groups.map((g) => {
-          const on = open.has(g.k), dt = g.t ? new Date(g.t * 1000).toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "numeric" }) : "";
+          const on = open.has(g.k), dt = g.t ? new Date(g.t * 1000).toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "numeric" }) : "";
           const name = g.t ? day(g.t) : "آخر حدث";
           return `<button class="clday${on ? " on" : ""}" data-day="${esc(g.k)}"><b>${esc(name)}</b>${name !== dt && dt ? `<small>${esc(dt)}</small>` : ""}
             <span class="cln">${g.items.length} ${g.items.length === 1 ? "حدث" : g.items.length <= 10 ? "أحداث" : "حدث"}</span><span class="clch">${on ? "▴" : "▾"}</span></button>
@@ -2651,7 +2655,7 @@
     label(a) {
       a = a || this.get();
       const st = this.active(a), alerts = (a.allow || []).includes("alert") ? " · الأعطال بس بترن" : "";
-      if (st === "on") return (a.until ? "شغال لحد " + new Date(a.until).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : "شغال لحد ما تقفله") + alerts;
+      if (st === "on") return (a.until ? "شغال لحد " + new Date(a.until).toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" }) : "شغال لحد ما تقفله") + alerts;
       if (st === "quiet") return `شغال لوحده لحد ${a.quiet.to} (مواعيد النوم)` + alerts;   // short: the long form was cut on the tile
       return a.quiet && a.quiet.on ? `مقفول · بيشتغل لوحده من ${a.quiet.from} لـ ${a.quiet.to}` : "مقفول · كل المكالمات بترن";
     }
@@ -2668,6 +2672,10 @@
     }
   };
   setTimeout(() => Sleep.push(), 5000);   // the schedule set before this version: the NAS learns it once
+  // the NAS writes to him (calls, reports, problems) in the app's language: it learns it once per change (Dec 16)
+  setTimeout(() => { const l = I18.en() ? "en" : "ar";
+    if (localStorage.getItem("langNas") !== l) nasDevices({ op: "set", lang: l }).then(() => localStorage.setItem("langNas", l)).catch(() => {}); }, 7000);
+  try { if (window.Native && window.Native.setLang) window.Native.setLang(I18.en() ? "en" : "ar"); } catch (e) {}
   function airRow() {
     const st = Air.active();
     return `<div class="card air ${st ? "on" : ""}">
@@ -2846,7 +2854,7 @@
       localStorage.setItem("homeSecret", v.toLowerCase()); Home.secret(); toast("اتحفظ ✓");
     });
     on("hnew", "onclick", () => {
-      if (!confirm("أغيّر مفتاح البيت؟ الـ NAS هيبطل يسمع لحد ما تحط المفتاح الجديد.")) return;
+      if (!confirm(tr("أغيّر مفتاح البيت؟ الـ NAS هيبطل يسمع لحد ما تحط المفتاح الجديد."))) return;
       localStorage.removeItem("homeSecret"); q("hsec").value = Home.secret(); toast("اتغيّر ✓ انسخ الإعدادات للـ NAS");
     });
     m.querySelectorAll("input.secret").forEach((i) => {
@@ -2917,7 +2925,7 @@
     let list = null, err = "";
     try { list = JSON.parse(localStorage.getItem("blocksCache") || "null"); } catch (e) {}
     const m = document.createElement("div");
-    const when = (t) => t ? new Date(t * 1000).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+    const when = (t) => t ? new Date(t * 1000).toLocaleString(LOC(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
     const KIND = { name: [P.lock, "var(--k-update)"], wu: [P.upd, "var(--k-work)"], pause: [P.pause, "var(--warn)"], sched: [P.moon, "var(--k-social)"] };
     const ST = { doing: "بيتمنع دلوقتي…", undoing: "بيترجع دلوقتي…", failed: "المنع ماتمّش" };
     const draw = () => {
@@ -2972,7 +2980,7 @@
     let fresh = false;
     const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 60 ? "من " + Math.max(1, m) + " دقيقة" : m < 1440 ? "من " + Math.round(m / 60) + " ساعة" : "من " + Math.round(m / 1440) + " يوم"; };
     // the day and time of each problem beside it (he asked Dec 13), with how long ago
-    const when = (t) => t ? `<small class="ptime">${esc(new Date(t * 1000).toLocaleString("ar-EG", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }))} · ${ago(t)}</small>` : "";
+    const when = (t) => t ? `<small class="ptime">${esc(new Date(t * 1000).toLocaleString(LOC(), { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }))} · ${ago(t)}</small>` : "";
     // a problem tried 3 times and still there won't fix itself: say so, show what can be done instead, and «سيبها» hides it a month
     const house = () => { const ps = houseProblems(); return `<div class="sec">البيت${fresh ? "" : " · بيتحدّث…"}</div><div class="card">${ps.length ? ps.map((p) => { const stuck = !p.fixing && (p.tries || 0) >= 3;
         // the same glossy disc as a solved one's green ✓, red with an × (he asked Dec 13, after the bare ×); blue turning arrows while it is being fixed
@@ -3052,6 +3060,12 @@
         <div class="chips" id="voices">${["Puck", "Charon", "Kore", "Aoede", "Orus", "Fenrir"].map((v) =>
           `<button class="chip ${v === voice ? "on" : ""}" data-v="${v}"><span class="eq"><i></i><i></i><i></i></span>${v}</button>`).join("")}</div>
       </div>
+      <div class="sec">اللغة</div>
+      <div class="card">
+        <div class="row" style="padding-bottom:0"><div class="ic pro" style="--c1:#7a5af8;--c2:color-mix(in srgb,#7a5af8 62%,#000)">${P.globe}</div><div class="ri"><b>لغة التطبيق</b><small>الكلام والأرقام والتواريخ وصوت المكالمات</small></div></div>
+        <div class="chips" id="langs" data-noi18n>${[["ar", "العربي"], ["en", "English"]].map(([k, l]) =>
+          `<button class="chip ${k === (I18.en() ? "en" : "ar") ? "on" : ""}" data-lang="${k}">${l}</button>`).join("")}</div>
+      </div>
       <div class="sec">الاتصال ومساعد البيت</div>
       <div class="card">
         ${(() => { const ok = !!(s.server && s.channel && Home.secret() && s.hasGeminiKey); return `<button class="row" id="conn"><div class="ic pro" style="--c1:${ok ? "var(--green)" : "#ff9f0a"};--c2:color-mix(in srgb,${ok ? "var(--green)" : "#ff9f0a"} 62%,#000)">${I.home}</div>
@@ -3106,6 +3120,7 @@
     return btoa(s);
   }
   function shareSample(voice, data) {
+    if (I18.en()) return;   // the shared samples are the Arabic ones
     try {
       const st = JSON.parse(native.getState());
       const bin = atob(data), u = new Uint8Array(bin.length);
@@ -3226,6 +3241,12 @@
       v ? native.start() : native.stop();
       $("#sw").classList.toggle("on", v);
       $("#sw").previousElementSibling.querySelector("small").textContent = v ? "شغال" : "مقفول";
+    });
+    on("langs", "onclick", (e) => {   // the whole app in the language he picks (Dec 16); the NAS writes to him in it too
+      const b = e.target.closest("[data-lang]"); if (!b || b.dataset.lang === (I18.en() ? "en" : "ar")) return;
+      native.vibrate(15); const l = b.dataset.lang;
+      nasDevices({ op: "set", lang: l }).catch(() => {});
+      setTimeout(() => I18.set(l), 250);
     });
     on("voices", "onclick", (e) => {
       const btn = e.target.closest(".chip"); if (!btn) return;
@@ -3789,7 +3810,7 @@
       if (state === "ringing") { finish(true); return; }
       if (live && via !== "voice") { lastEl = null; lastRole = null; turnText = "";   // the goodbye is its own line, not glued to a cut greeting
         live.say(`(المستخدم رد بالكتابة/الاختيار: «${answer}». اتسجل خلاص. سيب الجملة اللي كنت فيها، وقول جملة وداع قصيرة جدًا من غير نداء تاني لو ناديته قبل كده، زي «تمام، مع السلامة».)`); }
-      if (!live && via !== "voice") { native.speak(isDial ? "تمام، بعته. هكلمك لما يخلص." : "تمام. مع السلامة."); onN("tts-done", () => finish(true)); }
+      if (!live && via !== "voice") { native.speak(tr(isDial ? "تمام، بعته. هكلمك لما يخلص." : "تمام. مع السلامة.")); onN("tts-done", () => finish(true)); }
       if (!(isDial && live)) endH = setTimeout(() => finish(true), 9000);   // on a live call to the house you may ask for more
     }
 
@@ -3885,6 +3906,7 @@
     }
     function makeLive(key, resume, avoid) {
       let sys = isDial ? dialPrompt() : isReport ? reportPrompt(q) : systemPrompt(q);
+      if (I18.en()) { const nm = isFemale() ? "Farida" : "Farid"; sys = LANG_EN(nm) + "\n\n" + sys.split(EGY).join(ENG) + "\n\n" + LANG_EN(nm); }
       if (q && q.callback && !resume) sys += "\n\nملحوظة: إنت كنت اتصلت بيه وهو كان مشغول في مكالمة أو ميتنج، فسابهالك فايتة. دلوقتي هو اللي رجع كلمك. ابدأ بحاجة زي «أيوه، كنت بكلمك عشان…» وادخل في الموضوع على طول، من غير «ألو» ولا عتاب.";
       if (resume) sys += `\n\nملحوظة مهمة: الخط قطع ثانية ورجع. ده كل اللي اتقال لحد دلوقتي («هو» = صاحب التليفون، «إنت» = إنت):\n${transcriptSoFar()}\n`
         + (isDial ? `${sentCmds.length ? "الطلبات اللي اتبعتت خلاص (ماتبعتهاش تاني وماتقولش «بعته» عليها تاني): " + sentCmds.join(" / ") + "\n" : ""}لو هو قال طلب واضح ولسه مااتبعتش، نادِ send_command بيه على طول من غير ما تسأله، وقول «بعته» بس.\n` : "لو هو رد على السؤال خلاص، نادِ submit_answer برده على طول، من غير ما تسأله تاني.\n")
@@ -3940,7 +3962,7 @@
               if (hit.length !== 1) return (list.length ? "مش عارف أنهي جهاز. الأجهزة اللي أعرفها: " + list.slice(0, 25).map((d) => d.name).join("، ") + ". نادي تاني بالاسم زي ما هو مكتوب هنا بالظبط، ولو مش متأكد أنهي فيهم اسأله."
                 : "لسه معنديش قايمة الأجهزة على الموبايل. استخدم send_command.");
               const d = hit[0];
-              if (a.action === "status") return d.name + ": " + (d.paused != null ? "النت مقطوع عنه" + (d.paused ? " لحد " + new Date(d.paused * 1000).toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }) : " لحد ما يرجّعه") : "النت شغال عنده") + (d.sched ? "، وبيتقطع كل يوم من " + d.sched[0] + " لـ " + d.sched[1] : "") + ".";
+              if (a.action === "status") return d.name + ": " + (d.paused != null ? "النت مقطوع عنه" + (d.paused ? " لحد " + new Date(d.paused * 1000).toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" }) : " لحد ما يرجّعه") : "النت شغال عنده") + (d.sched ? "، وبيتقطع كل يوم من " + d.sched[0] + " لـ " + d.sched[1] : "") + ".";
               let min = Math.max(0, Math.round(Number(a.minutes) || 0));
               // «07:00», «7:00:00», «7 AM», «٧:٠٠» -> [h, m]; anything else is asked again (never a pause without an end)
               const hm = (x) => { const u = String(x || "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).trim().toLowerCase(), mt = u.match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm|ص|م)?$/);
@@ -4165,7 +4187,7 @@
       let txt = isDial ? "أيوه، عايز أعمل إيه في البيت؟" : repeat ? q.question : "أهلاً، معاك " + title + ". " + q.question;
       if (q.options && q.options.length) txt += ". تقدر تقول: " + q.options.join("، أو ");
       if (!repeat) addText("ai", txt);
-      native.speak(txt);
+      native.speak(tr(txt));
       onN("tts-done", () => { if (!answered && state !== "ended") native.listen(); });
       onN("listening", () => { $("#meta").textContent = "🎤 سامعك…"; });
       onN("rms", (v) => setLevel(Math.max(0, (+v + 2) / 60)));
@@ -4175,12 +4197,12 @@
         addText("me", t);
         clearN();
         submit(t, classify(t), "voice");
-        native.speak(isDial ? "تمام، بعته. هكلمك لما يخلص." : "تمام، هبلغه. مع السلامة.");
+        native.speak(tr(isDial ? "تمام، بعته. هكلمك لما يخلص." : "تمام، هبلغه. مع السلامة."));
         onN("tts-done", () => finish(true));
       });
       onN("listen-error", () => {
         if (answered) return;
-        if (++tries <= 2) native.speak("مسمعتكش كويس، قول تاني.");
+        if (++tries <= 2) native.speak(tr("مسمعتكش كويس، قول تاني."));
         else { $("#meta").textContent = "اختار أو اكتب ردّك"; showQuick(); }
       });
     }
@@ -4255,6 +4277,11 @@
     "في مكالمة تقرير أو تنبيه ادخل في الخبر على طول بعد كلمة تحية واحدة («أهلاً يا باشا، بص…»)، من غير «إزيك؟ عامل إيه؟». ولو فيه حاجة مطلوبة منه قولها الأول قبل التفاصيل، عشان لو قفل بدري يكون عرفها.",
     "لو رد بالزرار وإنت لسه بتسلّم، ماتكملش التحية: قول الوداع على طول («تمام، مع السلامة»)، ومن غير ما تنادي بلقب تاني.",
   ];
+  // English (he picked it in settings, Dec 16): the voice speaks English; the Egyptian rules below give way to these
+  const ENG = `Speak natural, warm, everyday English, like a friendly assistant on the phone. Short sentences, a relaxed tone, a little light humour in the hello or goodbye when it fits; calm and reassuring when something is broken.
+Everything you write is spoken aloud: no stage directions in brackets or asterisks, no emoji. Say numbers and times the way people say them ("half past nine", "about three hundred megabytes").
+Say goodbye once, at the end. If what he said reached you garbled or in a strange language, you didn't hear him well: say so and ask him to say it again. If his answer is more than a yes or no, repeat what you understood in a few words before you act on it. Let him finish; don't interrupt short pauses.`;
+  const LANG_EN = (name) => `LANGUAGE: the owner set his app to English. Every word you say must be in natural English, even though the instructions here and the texts you get from the house (questions, reports, tool results) are in Arabic: understand them and say them in English. Your name is ${name}. Tool arguments: his own words as he said them; texts you send to the house in English.`;
   const EGY = `اتكلم باللهجة المصرية العامية بس، زي واحد قاهري بيكلم صاحبه في التليفون. ممنوع الفصحى خالص.
 قول مثلاً: «إزيك»، «عايز»، «دلوقتي»، «كده»، «تمام كده؟»، «ماشي»، «خلاص»، «بص». وماتقولش: «هل»، «لماذا»، «الآن»، «سوف»، «حسناً»، «أريد».
 النطق قاهري: القاف همزة («أوي»، «أولّك»، «دئيقة» مش «قوي» و«قولّك» و«دقيقة»)، الجيم جيم مصرية زي g في «جاي» و«جميل»، الثاء تاء أو سين («تلاتة»، «تمن»)، والذال دال أو زين («ده»، «كده»، «زي»).

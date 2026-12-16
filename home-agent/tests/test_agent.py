@@ -1124,6 +1124,27 @@ class HostMenuOnPrem(Base):
         self.assertTrue(any(e.get("k") == "router" for e in self.events()))
 
 
+class AppLanguage(Base):
+    """Dec 16: the app in English; the NAS keeps the language, Claude writes to him in it, and the app's copy on the
+    NAS takes the new files (i18n.js, en.js) from the manifest."""
+    def setUp(self):
+        super().setUp(); self.old = (agent.LANG_FILE, agent.WEBAPP, agent.subprocess.run); agent.LANG_FILE = os.path.join(self.d, "lang.json"); agent._lang.clear()
+    def tearDown(self): agent.LANG_FILE, agent.WEBAPP, agent.subprocess.run = self.old; agent._lang.clear()
+    def test_lang_kept_and_prompt(self):
+        self.assertEqual(agent.owner_lang(), "ar")
+        agent.owner_lang("en"); agent._lang.clear(); self.assertEqual(agent.owner_lang(), "en")
+        seen = []
+        agent.subprocess.run = lambda a, **k: seen.append(a) or subprocess.CompletedProcess(a, 0, '{"result": "ok", "session_id": "s"}', "")
+        agent._run_claude("x")
+        self.assertIn("LANGUAGE", seen[0][2])
+        agent.owner_lang("ar"); seen.clear(); agent._run_claude("x"); self.assertNotIn("LANGUAGE (overrides", seen[0][2])
+    def test_copy_serves_new_files(self):
+        agent.WEBAPP = self.d; os.makedirs(os.path.join(self.d, "app"))
+        json.dump({"version": 1, "files": ["app/app.js", "app/newthing.js"]}, open(os.path.join(self.d, "manifest.json"), "w"))
+        open(os.path.join(self.d, "app/newthing.js"), "w").write("x"); open(os.path.join(self.d, "app/en.js"), "w").write("y")
+        self.assertIn("app/en.js", agent._webapp_files()); self.assertIn("app/newthing.js", agent._webapp_files())
+
+
 if __name__ == "__main__":
     unittest.main()
 

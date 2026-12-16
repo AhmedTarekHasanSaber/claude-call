@@ -43,6 +43,8 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - On-prem first (Dec 16, see AGREEMENTS «On-prem first»): as much as possible works from the house alone, with the
   Claude subscription gone or no internet; GitHub is development / CI only, never a run-time need; no new feature may
   depend on someone else's service when the NAS can do it (outside access through the internet + Tailscale is fine).
+- The app has an English mode (Dec 16, AGREEMENTS «The app in English»): every new Arabic text gets its English in
+  `web/app/en.js` (`tools/i18n_extract.py` → `tools/i18n_build.py`), checked by `lang_ui.js` and the audit.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 

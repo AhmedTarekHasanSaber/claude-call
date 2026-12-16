@@ -484,6 +484,25 @@ His words: «الهدف بتاعي اني اخلي كل حاجه قدر المس
   5. Outside our hands: the desk's Adafruit feed / portal (his desk project: no changes), SmartThings tags, Yasmina's
      cloud, Tailscale's control plane (accepted).
 
+## The app in English (he asked Dec 16: «يخلي ال app كله انجليزي بكل تفاصيله»)
+- Settings → «اللغة» → العربي / English. English = every word on screen, numbers and dates (en-GB, Latin digits),
+  left-to-right layout, the call voice speaks English (Farida / Farid), the voice sample, the NAS's Claude writes its
+  summaries, questions and HOW: / PREVENT: in English. The choice is on the phone (`localStorage.lang`) and on the NAS
+  (`/data/lang.json`, devices set `lang`, `owner_lang()`, `LANG_EN_RULE` added in `_run_claude`).
+- How: `web/app/i18n.js` translates the page as it is drawn (MutationObserver on text, placeholder, aria-label, title,
+  alt; `[data-noi18n]` is left alone): exact map, numbers as `#`, templates with `{}`, split on separators, symbols around
+  the core kept; what it doesn't know goes to Gemini once (batched, cached in `localStorage.i18nAI`). The dictionary is
+  `web/app/en.js` (generated). The app code stays Arabic; never write English-only branches for text.
+- Adding text: `python3 tools/i18n_extract.py` lists new Arabic units → translate them into a JSON file {arabic: english}
+  → `python3 tools/i18n_build.py that.json` (merges into en.js, which is the store; `tools/i18n_manual.json` holds the
+  number / unit patterns and names).
+  Check: `sh web/tests/run.sh` (`lang_ui.js`: every tab, settings and «الأجهزة» with no Arabic left) and the audit:
+  `for t in web/tests/*_ui.js; do I18N_AUDIT=/tmp/miss.jsonl node $t; done` (no file = nothing missed; tests that look
+  for Arabic words fail in audit mode, that is expected).
+- The NAS's copy of the app follows the manifest (`_webapp_files`): a new file in web/app reaches the phone at home
+  without an agent change. Native text (notifications, the phone's own voice / listening) follows `Native.setLang`
+  (APK 41).
+
 ## The TV's menu (he said Dec 15)
 - «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`
   presses the remote's volume keys for the difference, a few first, so a TV that ignores them isn't flooded.

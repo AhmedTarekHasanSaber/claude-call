@@ -337,7 +337,7 @@
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: "قول بالعامية المصرية وبنبرة دافية وطبيعية: " + text }] }],
+          body: JSON.stringify({ contents: [{ parts: [{ text: (window.I18N && window.I18N.en() ? "Say in a warm, natural voice: " : "قول بالعامية المصرية وبنبرة دافية وطبيعية: ") + text }] }],
             generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } })
         });
         const j = await r.json();
@@ -356,7 +356,7 @@
         const t = setTimeout(() => { try { ws.close(); } catch (e) {} resolve(chunks.length ? chunks : null); }, 15000);
         ws.onopen = () => ws.send(JSON.stringify({ setup: { model: "models/" + m,
           generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-          systemInstruction: { parts: [{ text: "إنت بتقرا نص بصوت عالي بالعامية المصرية بنبرة دافية. اقرا النص اللي هيتبعتلك بالظبط من غير أي زيادة." }] } } }));
+          systemInstruction: { parts: [{ text: window.I18N && window.I18N.en() ? "You read a text aloud in a warm voice. Read exactly the text you are sent, nothing more." : "إنت بتقرا نص بصوت عالي بالعامية المصرية بنبرة دافية. اقرا النص اللي هيتبعتلك بالظبط من غير أي زيادة." }] } } }));
         ws.onmessage = async (ev) => {
           const txt = typeof ev.data === "string" ? ev.data : await ev.data.text();
           let msg; try { msg = JSON.parse(txt); } catch (e) { return; }

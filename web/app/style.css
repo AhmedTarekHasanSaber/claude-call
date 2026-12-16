@@ -873,3 +873,17 @@ html.light .qr.typerow input{color:var(--text)}
 .campanel .dsw{margin-inline-start:auto}
 .netlines .hlines{display:block;width:100%;box-sizing:border-box;background:none;box-shadow:none;border:0;border-radius:0;padding:16px 20px;color:inherit;font-family:inherit;text-align:start}
 .netlines .hlines .hlt>*{min-width:0}
+/* English (Dec 16, i18n.js sets dir=ltr): the page runs left to right, so what pointed or moved by the RTL side flips */
+[dir=ltr] .row{text-align:left}
+[dir=ltr] .row input,[dir=ltr] .plansheet .plin input{text-align:left}
+[dir=ltr] .sw::after{right:auto;left:3px}[dir=ltr] .sw.on::after{transform:translateX(22px)}
+[dir=ltr] .dsw::after{right:auto;left:3px;transition:left .15s}[dir=ltr] .dsw.on::after{right:auto;left:23px}
+[dir=ltr] .rec+.rec::before{left:76px;right:20px}
+[dir=ltr] .send svg{transform:none}
+[dir=ltr] .chev{display:inline-block;transform:scaleX(-1)}
+[dir=ltr] .sheetback svg{transform:scaleX(-1)}
+[dir=ltr] .fs.opening>.sheet,[dir=ltr] .sheetback.show{animation-name:pushinl}
+[dir=ltr] .fs.closing>.sheet,[dir=ltr] .sheetback.leaving{animation-name:pushoutl}
+[dir=ltr] .fs.opening>.sheet.hostmenu{animation-name:menuin}[dir=ltr] .fs.closing>.sheet.hostmenu{animation-name:menuout}
+@keyframes pushinl{from{transform:translateX(100%)}to{transform:none}}
+@keyframes pushoutl{to{transform:translateX(100%)}}
