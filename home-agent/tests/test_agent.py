@@ -1602,3 +1602,41 @@ class WhasyncGuard(Base):
         self.logs = "2\n0\n"; self.assertEqual(agent.whasync_guard(t0, self.sh), "")
         self.logs = ""; self.assertEqual(agent.whasync_guard(t0, self.sh), "")   # the NAS didn't answer
         self.assertFalse(any("restart" in c or "stop" in c for c in self.cmds))
+
+
+class GithubByName(Base):
+    """Dec 16 «github يظهر باسمه مش مايكروسوفت»."""
+    def test_past_days_move_to_github(self):
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        for k, v in {"USAGE_NAMES": t + "/u.json", "diag": lambda *a: None, "_in_github": lambda ip: ip == "20.26.156.216"}.items():
+            self.addCleanup(setattr, agent, k, getattr(agent, k)); setattr(agent, k, v)
+        mark = "/data/gh_relabel_1216"
+        if os.path.exists(mark): self.skipTest("ran on this machine")
+        orig = agent.open if hasattr(agent, "open") else None
+        json.dump({"days": {"2026-12-15": {"m": {"Microsoft (حاجات تانية)": 900, "Claude": 5}}},
+                   "gip": {"2026-12-15": {"m": {"20.26.156.216": 800, "52.1.1.1": 100}}}}, open(t + "/u.json", "w"))
+        real_open = open
+        def fake_open(f, *a, **k): return real_open(t + "/mark" if f == mark else f, *a, **k)
+        agent.open = fake_open; self.addCleanup(delattr, agent, "open")
+        agent.github_relabel_once()
+        u = json.load(real_open(t + "/u.json"))
+        self.assertEqual(u["days"]["2026-12-15"]["m"], {"Microsoft (حاجات تانية)": 100, "Claude": 5, "GitHub": 800})
+        self.assertNotIn("20.26.156.216", u["gip"]["2026-12-15"]["m"])
+
+
+class OneCallPerId(Base):
+    """Dec 16: the power call rang twice (each retry kept for the phone with a new id)."""
+    def test_same_call_kept_once(self):
+        import ntfy
+        ntfy.OUTBOX["q"].clear(); self.addCleanup(ntfy.OUTBOX["q"].clear)
+        for _ in range(3): ntfy.keep("q", {"id": "h-pwr-1", "question": "x"})
+        ntfy.keep("q", {"id": "h-pwr-2", "question": "y"})
+        self.assertEqual([m["m"]["id"] for m in ntfy.kept("q", 0)], ["h-pwr-1", "h-pwr-2"])
+        ntfy.OUTBOX["st"].clear(); self.addCleanup(ntfy.OUTBOX["st"].clear)
+        for _ in range(2): ntfy.keep("st", {"id": "c-1"})
+        self.assertEqual(len(ntfy.kept("st", 0)), 2)
+
+    def test_power_call_one_id_for_every_try(self):
+        src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
+        body = src[src.index("def power_flow"):src.index("def watch_power")]
+        self.assertIn('"id": pid', body); self.assertNotIn('"id": "h-pwr-" + uuid', body)

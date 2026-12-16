@@ -1182,6 +1182,74 @@ def mix_only_round():
         try: _plan(batch)
         except Exception as e: cam_log(f"split screen (no TV) failed: {e}")
 
+def clip1600_probe_once():
+    """Dec 16 «كليب ١٦:٠٠ cam3 الكاميرا بتفصل فيه و بترجع تاني فوسط المشهد»: read-only, once: what the log said while
+    it was made, which tile came from where, and where each half of it freezes or goes black. /data/clip1600_probe.txt."""
+    mark = "/data/clip1600_probe_1216"
+    if os.path.exists(mark): return
+    time.sleep(200)
+    out = []
+    try:
+        for ln in open(CAM_LOG, encoding="utf-8", errors="replace"):
+            if ln.startswith("2026-12-16 ") and "15:58" <= ln[11:16] <= "16:12": out.append(ln.rstrip())
+    except OSError as e: out.append(f"log: {e}")
+    fp = os.path.join(CLIPS, "mix-8f975d9ee7.mp4")
+    try: out.append("json: " + open(fp[:-4] + ".json").read()[:400])
+    except OSError as e: out.append(f"json: {e}")
+    for side, crop in (("left", "crop=iw/2:ih:0:0"), ("right", "crop=iw/2:ih:iw/2:0")):
+        try:
+            r = subprocess.run(["nice", "-n", "10", "ffmpeg", "-hide_banner", "-nostats", "-i", fp, "-an", "-vf",
+                                f"{crop},freezedetect=n=0.002:d=1.5,blackdetect=d=0.5:pix_th=0.08", "-f", "null", "-"],
+                               capture_output=True, text=True, timeout=240)
+            out.append(f"== {side}: " + " | ".join(l.split("] ", 1)[-1] for l in r.stderr.splitlines() if "freeze_" in l or "black_" in l)[:1500])
+        except Exception as e: out.append(f"{side}: {e}")
+    txt = "\n".join(out)
+    try: open("/data/clip1600_probe.txt", "w").write(txt)
+    except OSError: pass
+    open(mark, "w").write(time.ctime())
+
+def remix_silent_once():
+    """Dec 16 «كليب ٠٧:٠٤ مفيهوش صوت، كليب ٠٦:٥٣ مفيهوش صوت»: the split screens made before the ffmpeg 5.1 sound fix
+    (every loudness read failed, so the tiles dropped their sound) are made again once from the cameras' recordings,
+    which have the sound; the old one stays when the new one isn't better."""
+    mark = "/data/remix_silent_1216"
+    if os.path.exists(mark): return
+    time.sleep(420)
+    done = []
+    try:
+        for f in sorted(os.listdir(CLIPS)):
+            if not (f.startswith("mix-") and f.endswith(".json")): continue
+            jp = os.path.join(CLIPS, f); mp = jp[:-5] + ".mp4"
+            if time.time() - os.path.getmtime(jp) > 4 * 86400 or not os.path.exists(mp): continue
+            try: m = json.load(open(jp))
+            except (OSError, ValueError): continue
+            clips = [c for c in m.get("clips") or [] if os.path.exists(os.path.join(CLIPS, c))]
+            if not clips or _loudness(mp)[0] is not None: continue
+            while clip_busy.locked(): time.sleep(20)
+            os.replace(mp, mp + ".old"); os.replace(jp, jp + ".old")
+            new = None
+            try:
+                r = _plan(clips)
+                new = r[0][0][0] if r and r[0][0] and r[0][0][0].startswith("mix-") else None
+            except Exception as e: cam_log(f"remake {f[:-5]}: {e}")
+            lu = _loudness(os.path.join(CLIPS, new))[0] if new else None
+            if new and lu is not None:
+                for x in (mp + ".old", jp + ".old"):
+                    try: os.remove(x)
+                    except OSError: pass
+                done.append(f"{time.strftime('%H:%M', time.localtime(float(m.get('start') or 0)))} {lu:.0f} LUFS")
+                cam_log(f"{f[:-5]}.mp4 had no sound: made again from the recordings as {new} ({lu:.1f} LUFS)")
+            else:
+                if new and new != f[:-5] + ".mp4":
+                    for x in (os.path.join(CLIPS, new), os.path.join(CLIPS, new[:-4] + ".json")):
+                        try: os.remove(x)
+                        except OSError: pass
+                os.replace(mp + ".old", mp); os.replace(jp + ".old", jp)
+                cam_log(f"{f[:-5]}.mp4 had no sound: made again, still none ({new or 'not made'}): kept the old one")
+            _clipsl["key"] = None
+    except Exception as e: cam_log(f"remake silent split screens: {e}")
+    open(mark, "w").write(time.strftime("%F %T") + " " + "; ".join(done))
+
 def mix_backfill():
     """Events of the last week that stayed single-camera clips (Dec 10-12 the split screen wasn't made: `_plan` was
     hidden by the plan top-up's function of the same name) get their split screen, newest first, one at a time."""
@@ -1402,6 +1470,11 @@ def cam_tag(cam, font, fallback=""):
     return (f"drawtext=fontfile={font}:text='{text}':text_shaping=1:x=12:y=12:fontsize=24:fontcolor=white:"
             f"box=1:boxcolor=black@0.5:boxborderw=7")
 
+def _cam_key(item):
+    """Where a camera sits on a split screen: Cam2 before Cam3 before Cam10, whatever saw the motion first."""
+    cam = (item[3] if isinstance(item, tuple) else item) or ""
+    return [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", cam)]
+
 def _one_per_camera(group):
     """A camera is one tile however many clips it made in the event (Dec 13 he saw Cam2 twice on one split screen:
     the 15:24 event had two Cam2 clips). Returns (group, own): per camera (its longest clip, the earliest start, the
@@ -1464,7 +1537,8 @@ def build_mosaic(group):
     # every camera's recording is cut at the same time (one after the other took minutes and the TV came on late);
     # a camera that saw nothing gets 60 s at most
     spans = {}
-    def cut(k, name, cam): spans[k] = full_span(name, cam, t0, t1, 60 if name is None else 150)
+    seen_any = any(g[0] for g in group)   # none: an event that opened the live view and made no clip (cut from memory)
+    def cut(k, name, cam): spans[k] = full_span(name, cam, t0, t1, 60 if name is None and seen_any else 150)
     th = [threading.Thread(target=cut, args=(k, g[0], g[3]), daemon=True) for k, g in enumerate(group)]
     for x in th: x.start()
     for x in th: x.join(170)
@@ -1476,6 +1550,8 @@ def build_mosaic(group):
         full.append((f[0], f[1], f[2], cam) if f and f[1] <= s0 + 1 and f[2] >= e0 - 1 else own[k])
     if len(full) < 2: return None
     group = [(nm, max(s0, t0), min(e0, t1), cam) for nm, s0, e0, cam in full]
+    # each camera always in its own place (Dec 16 «مره الاقي cam٢ يمين و مره شمال»): by camera, never by who moved first
+    group.sort(key=_cam_key)
     n = len(group); W, H = (640, 360)
     font = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
     args, parts = ["ffmpeg", "-y", "-v", "error"], []
@@ -1550,7 +1626,7 @@ def build_mosaic(group):
             cam_log(f"mosaic of {n} clips ({int(t1 - t0)} s): {out}"); _h264_done(out)   # made baseline already
             try:   # for the app's list of events: when, and which cameras saw it
                 with open(os.path.join(CLIPS, out[:-4] + ".json"), "w") as f:
-                    json.dump({"start": t0, "end": t1, "cameras": sorted({g[3] for g in group if g[0]}), "clips": sorted(g[0] for g in group if g[0])}, f)
+                    json.dump({"start": t0, "end": t1, "cameras": sorted({g[3] for g in group if g[0] or not seen_any}), "clips": sorted(g[0] for g in group if g[0])}, f)
                 if time.time() - t1 > 600: os.utime(os.path.join(CLIPS, out), (t1, t1))   # made later (backfill): it belongs to its own time
             except OSError: pass
             return out
@@ -2570,7 +2646,7 @@ def _live_app(urls, labels):
     """He asked Dec 13 «اشوف البث حي علي التلفزيون من الكاميرات باقل letency و فشاشات مقسومه … لو الموضوع مستدعي تبني
     apk عالتلفزيون اعمل كده»: Claude TV opens every camera itself (RTSP, no ffmpeg, no HLS) in a grid. None = it didn't
     show a picture: the NAS's stream in VLC is tried instead."""
-    pick = [(n, u) for n, u in urls.items() if u and (not labels or n in labels)][:MAX_TILES]
+    pick = sorted([(n, u) for n, u in urls.items() if u and (not labels or n in labels)], key=lambda x: _cam_key(x[0]))[:MAX_TILES]
     if not pick: return None
     try: lan = lan_ip(open("/data/tv_ip").read().strip())
     except OSError: lan = ""
@@ -2900,7 +2976,21 @@ def _evlive_tick():
     if time.time() - EVLIVE["last"] > 360: why = "the event is over (no clip came)"
     elif EVLIVE.get("over") and time.time() - EVLIVE["last"] > EVLIVE_TAIL: why = "the event is over (he saw it live)"
     else: return
+    on, last = EVLIVE["on"], EVLIVE["last"]
     EVLIVE["on"] = 0; EVLIVE.pop("over", 0); live_stop(why)
+    if "no clip" in why:   # Dec 16 «اخر كليب مش ظاهر علي ال app»: the 16:27 event went live and made no clip: cut it from memory
+        threading.Thread(target=_mix_no_clip, args=(on - CLIP_PRE, min(last + EVLIVE_TAIL, on + 150)), daemon=True).start()
+
+def _mix_no_clip(t0, t1):
+    """An event that opened the live view but whose cameras made no clip: its split screen from the cameras' memory,
+    so it is in «الكليبات» like the others."""
+    try:
+        cams = sorted(_active_cams(), key=_cam_key)
+        with clip_busy:
+            out = build_mosaic([(None, t0, t1, c) for c in cams])
+        cam_log(f"event {time.strftime('%H:%M', time.localtime(t0))} made no clip: " + (f"its split screen from memory: {out}" if out else "couldn't cut it from memory"))
+        _clipsl["key"] = None
+    except Exception as e: cam_log(f"event with no clip: {e}")
 
 def event_start_loop():
     """Asks the start mark every 2 s; an event's live view nobody closed goes after 6 min with no new start."""
@@ -4083,6 +4173,33 @@ def _label(n):
 
 GH_NETS = "/data/github_nets.json"
 _gh = {"nets": None, "at": 0}
+GH_SEEN = "/data/github_addrs.json"
+GH_HOSTS = ("github.com", "codeload.github.com", "api.github.com", "raw.githubusercontent.com", "objects.githubusercontent.com",
+            "release-assets.githubusercontent.com", "ghcr.io", "pkg-containers.githubusercontent.com")
+
+def github_relabel_once():
+    """Dec 16 «github يظهر باسمه مش مايكروسوفت»: the last days' bytes on GitHub's addresses that were counted as
+    «Microsoft (حاجات تانية)» move to «GitHub» (the addresses behind the unclear names are kept 3 days, `gip`)."""
+    mark = "/data/gh_relabel_1216"
+    if os.path.exists(mark): return
+    try: u = json.load(open(USAGE_NAMES))
+    except (OSError, ValueError): return
+    moved = 0
+    for day, macs in (u.get("gip") or {}).items():
+        for mac, ips in macs.items():
+            labs = u.get("days", {}).get(day, {}).get(mac)
+            if not labs: continue
+            for ip in [ip for ip in ips if _in_github(ip)]:
+                b = min(ips[ip], labs.get("Microsoft (حاجات تانية)", 0))
+                if b <= 0: continue
+                labs["Microsoft (حاجات تانية)"] -= b; labs["GitHub"] = labs.get("GitHub", 0) + b; moved += b
+                del ips[ip]
+            if labs.get("Microsoft (حاجات تانية)", 1) <= 0: labs.pop("Microsoft (حاجات تانية)", None)
+    with open(USAGE_NAMES + ".tmp", "w") as f: json.dump(u, f, ensure_ascii=False)
+    os.replace(USAGE_NAMES + ".tmp", USAGE_NAMES)
+    open(mark, "w").write(f"{moved / 1e6:.0f} MB")
+    diag(f"usage names: {moved / 1e6:.0f} MB of GitHub's addresses moved from «Microsoft (حاجات تانية)» to «GitHub»")
+
 def _in_github(ip):
     """GitHub's own addresses (api.github.com/meta, read once a day; web, api, git, packages, pages: not «actions», which
     are all of Azure)."""
@@ -4098,7 +4215,17 @@ def _in_github(ip):
         except Exception:
             try: cidrs = json.load(open(GH_NETS))
             except (OSError, ValueError): cidrs = ["140.82.112.0/20", "143.55.64.0/20", "185.199.108.0/22", "192.30.252.0/22"]
-        _gh["nets"] = [ipaddress.ip_network(c, strict=False) for c in cidrs]
+        # the names the NAS itself downloads from: their addresses aren't all in meta's lists (Dec 16: codeload's
+        # 20.26.156.216 read as «Microsoft (حاجات تانية)», 800 MB a day of the NAS's own updates); kept as they rotate
+        try: seen = set(json.load(open(GH_SEEN)))
+        except (OSError, ValueError): seen = set()
+        import socket
+        for h in GH_HOSTS:
+            try: seen |= {ai[4][0] for ai in socket.getaddrinfo(h, 443, socket.AF_INET)}
+            except OSError: pass
+        try: json.dump(sorted(seen)[-200:], open(GH_SEEN, "w"))
+        except OSError: pass
+        _gh["nets"] = [ipaddress.ip_network(c, strict=False) for c in cidrs + sorted(seen)]
     try: a = ipaddress.ip_address(ip)
     except ValueError: return False
     return any(a in n for n in _gh["nets"])
@@ -6025,7 +6152,8 @@ def nas_update(auto=False, force=False):
     if auto and sha in update_err: return ""
     if auto and sha in _bad_shas(): return ""   # it was tried and didn't stay up: wait for the next version (a tap on «حدّث الـ NAS» tries it again)
     err = _verify(sha)
-    if err:
+    if err:   # a broken version: its files go (he said Dec 16: download once, check, install if sound, else delete it)
+        import shutil; shutil.rmtree(SRC_STAGE, ignore_errors=True)
         update_err[sha] = err; _ulog(f"not deploying {sha[:7]}: {err}")
         return f"النسخة الجديدة ({sha[:7]}) فيها غلطة، فمانزّلتهاش وفضلت على {cur[:7]}."
     err = _deploy(sha, RUNNING or cur)   # the way back is the code running now, not what deployed_sha says (a failed rollback left it wrong)
@@ -7253,8 +7381,11 @@ def power_flow(off_from, back_at, called=False):
     if not called:   # first call right away (the owner wants to know at once), retrying until the internet is back
         msg = (f"النور قطع من {_ar_time(off_from)} لحد {_ar_time(back_at)}، يعني حوالي {_ar_span(back_at - off_from)}. "
                "الـ NAS قام، وبفحص كل حاجة دلوقتي وهكلمك في دقايق بالنتيجة.")
+        # one id for every try (Dec 16 the call came twice: right after the cut the internet was still down, each try
+        # was kept for the phone on the Wi-Fi with a new id, so the phone rang for each)
+        pid = "h-pwr-" + uuid.uuid4().hex[:12]
         for _ in range(60):
-            if ntfy.publish("q", {"id": "h-pwr-" + uuid.uuid4().hex[:12], "title": "الكهربا", "question": msg,
+            if ntfy.publish("q", {"id": pid, "title": "الكهربا", "question": msg,
                                   "kind": "report", "topic": "report", "options": [], **WHO}): break
             time.sleep(10)
         called = True; save()
@@ -7388,7 +7519,10 @@ if __name__ == "__main__":
     threading.Thread(target=swap_guard, daemon=True).start()   # Dec 14: no swap on the small system NVMe
     threading.Thread(target=tailscale_guard, daemon=True).start()   # Dec 15: the NAS off his tailnet took the connectors down
     threading.Thread(target=lambda: (time.sleep(90), whasync_once()), daemon=True).start()
-    threading.Thread(target=whasync_guard_loop, daemon=True).start()   # Dec 16: its failed sync retried all day   # Dec 14: whasync all day
+    threading.Thread(target=whasync_guard_loop, daemon=True).start()
+    threading.Thread(target=remix_silent_once, daemon=True).start()
+    threading.Thread(target=github_relabel_once, daemon=True).start()   # Dec 16: GitHub by its name
+    threading.Thread(target=clip1600_probe_once, daemon=True).start()   # Dec 16: Cam3 drops in the 16:00 clip   # Dec 16: 06:53 / 07:04 had no sound   # Dec 16: its failed sync retried all day   # Dec 14: whasync all day
     threading.Thread(target=problems_autofix, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house
     threading.Thread(target=blocks_fix_once, daemon=True).start()

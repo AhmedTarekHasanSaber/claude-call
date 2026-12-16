@@ -3482,6 +3482,11 @@
           + (rep ? ".)" : ` واسأله${(w.options || []).length ? " (الاختيارات: " + w.options.join(" / ") + ")" : ""}، ولما يرد نادِ reply_house بردّه.)`), "house" + w.id);
       }
       list = list.filter((x) => !houseSaid.has(x.id));
+      // the same call again (Dec 16 the power call came twice, «+1» with the very same words): it is this call, not a new one
+      const same = (x) => String(x.question || "").replace(/\s+/g, " ").trim() === String(q.question || "").replace(/\s+/g, " ").trim()
+        && (x.title || "") === (q.title || "");
+      for (const w of list.filter(same)) { waitSkip.add(w.id); try { window.Native.answerWaiting(w.id, "تمام", "ack", "dup"); } catch (e) {} }
+      list = list.filter((x) => !same(x));
       if (!list.length) return;
       const w = list[0];
       const wt = (w.title || "Claude").replace(/\s*\(.*\)\s*/, "");

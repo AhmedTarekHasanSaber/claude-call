@@ -11,7 +11,12 @@ LOCAL_A = collections.deque(maxlen=100)
 _olock = threading.Lock()
 
 def keep(suffix: str, payload: dict):
-    with _olock: OUTBOX[suffix].append((time.time(), payload))
+    with _olock:
+        q = OUTBOX[suffix]
+        pid = payload.get("id") if suffix == "q" and isinstance(payload, dict) else None   # (st repeats an id on purpose: progress)
+        if pid and any(isinstance(m, dict) and m.get("id") == pid for _, m in q):   # a retry of the same call: once (Dec 16)
+            return
+        q.append((time.time(), payload))
 
 def kept(suffix: str, since: float):
     with _olock: return [{"t": t, "m": m} for t, m in OUTBOX[suffix] if t > since]

@@ -308,6 +308,10 @@ Rules for whoever changes this project (a person or Claude):
 
 ## Calls
 - **The call's top says «فريدة»** (Dec 15 «لما حد يتصل بيا يبقي اسم فريد او فريده ظاهر و تحته ايكون اللي بيتصل و اسمه
+- One call once (Dec 16 «المكالمات بتيجي متكررة»: the power call rang with «+1» of itself): `power_flow` keeps one id
+  for all its tries (right after a cut the internet is down and each try was kept for the phone on the Wi-Fi with a
+  new id), `ntfy.keep` keeps one copy per call id (q only; st repeats ids on purpose), and the phone answers a waiting
+  call with the very words of the call on screen as the same call (`showWaiting`, «dup»). Test `OneCallPerId`.
   بخط اصغر»): `aiName()` big (فريد with a male voice, changes with the voice mid-call), under it the caller's icon
   (small `call-av sm`) and name, then the topic. Test `callhead_ui.js`.
   When he dials, no «قول عايز تعمل إيه» under it (he said Dec 15 «لما بتصل شيل كلمه قول عايز تعمل إيه»): empty.
@@ -413,6 +417,12 @@ Rules for whoever changes this project (a person or Claude):
   buffers drawn by OpenGL and scaled up. Claude TV 7: `--vout=android_display,any` and the decoder's direct output
   (`setHWDecoderEnabled(true, fails < 2)`), so each tile is the camera's own 1280×720 BT.709 like VLC. Logged as
   «Claude TV draws: …» (`_layers_note`, test `TvLayers`).
+
+- Dec 16 evening (he said): each camera keeps its place on a split screen and the live grid (`_cam_key`: Cam2
+  before Cam3, never who moved first; «مره الاقي cam٢ يمين و مره شمال»). An event that opened the live view and made no
+  clip (16:27, «اخر كليب مش ظاهر علي ال app») gets its split screen cut from memory when the live view closes
+  (`_mix_no_clip`). The split screens made before the ffmpeg 5.1 fix with no sound (06:53, 07:04) are made again once
+  from the recordings, which have the sound (`remix_silent_once`; the old one stays if the new isn't better).
 
 ## The TV's menu (he said Dec 15)
 - «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`
