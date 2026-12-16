@@ -83,6 +83,44 @@ class TvOnceAndBack(Base):
             agent.live["app"] = 0; os.remove(agent.FACE_ON_FILE)
             agent.event_live(["Cam3"]); self.assertEqual(opened, [1])   # clips on the TV off: nothing
         finally: agent.live_start = real; agent.live["app"] = 0; agent.EVLIVE.update(on=0, up=0, last=0)
+    def test_seen_live_is_not_played_again(self):
+        """Dec 16 06:45: the live view opened 37 s after the clip's start (its 30 s before the event), the clip played
+        again in VLC. Now it isn't, and the live view stays until no camera started for EVLIVE_TAIL s."""
+        now = time.time(); stops, plans = [], []
+        real = (agent.live_stop, agent._plan, agent.GATHER_QUIET, agent.live_start)
+        agent.live_stop = lambda why, **k: stops.append(why); agent._plan = lambda f: plans.append(f) or []; agent.GATHER_QUIET = 0
+        self.meta["face_a.mp4"] = (now - 60, now + 18, "Cam2")
+        agent.EVLIVE.update(on=now - 23, up=now - 6, last=now - 23, starts={"Cam2": now - 23}); agent.EVLIVE.pop("over", None)
+        try:
+            with agent.clip_lock: agent.clip_q[:] = ["face_a.mp4"]
+            agent.clip_busy.acquire()
+            try: agent._clip_round()
+            finally: agent.clip_busy.release()
+            self.assertEqual((plans, stops), ([], []))   # not played again, the cameras stay on the TV
+            self.assertTrue(agent.EVLIVE["on"]); self.assertTrue(agent.EVLIVE.get("over"))
+            agent.EVLIVE["last"] = now - 10; agent._evlive_tick(); self.assertEqual(stops, [])   # a camera started 10 s ago: still live
+            agent.EVLIVE["last"] = now - 40; agent._evlive_tick()
+            self.assertEqual(stops, ["the event is over (he saw it live)"]); self.assertEqual(agent.EVLIVE["on"], 0)
+        finally:
+            agent.live_stop, agent._plan, agent.GATHER_QUIET, agent.live_start = real
+            agent.EVLIVE.update(on=0, up=0, last=0, starts={}); agent.EVLIVE.pop("over", None)
+            with agent.clip_lock: agent.clip_q[:] = []
+    def test_the_motion_moving_on_is_one_video(self):
+        """Dec 16: the motion went indoor -> outdoor and played as two videos. The round waits for the clip of every
+        camera that started after the event began."""
+        now = time.time(); real = agent._active_cams; agent._active_cams = lambda: ["Cam2", "Cam3"]
+        self.meta.update({"face_a.mp4": (now - 150, now - 40, "Cam2"), "face_b.mp4": (now - 90, now - 5, "Cam3")})
+        agent.EVLIVE.update(starts={"Cam2": now - 120, "Cam3": now - 60})
+        try:
+            with agent.clip_lock: agent.clip_q[:] = ["face_a.mp4"]
+            self.assertTrue(agent._motion_pending())    # Cam3 started after the event began: its clip hasn't come
+            with agent.clip_lock: agent.clip_q.append("face_b.mp4")
+            self.assertFalse(agent._motion_pending())   # both came: one split screen
+            agent.EVLIVE["starts"]["Cam3"] = time.time() - 5
+            self.assertTrue(agent._motion_pending())    # a camera started 5 s ago: the motion goes on
+        finally:
+            agent._active_cams = real; agent.EVLIVE["starts"] = {}
+            with agent.clip_lock: agent.clip_q[:] = []
     def test_a_restart_mid_round_goes_on(self):
         agent.TV_ORIGIN_FILE = os.path.join(self.d, "origin"); agent.replay_q[:] = []
         for n in ("b.mp4", "c.mp4"): open(os.path.join(self.d, n), "w").close()

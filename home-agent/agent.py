@@ -2730,7 +2730,28 @@ def tvq_view():
 # clip, when it comes, plays only if he didn't see it live (the screen came up after it), then the TV goes back.
 EVENT_START, EVENT_START_DONE = "/data/event_start.sh", "/data/event_start2.done"   # (2: the first try, Dec 15, ran past 15 min and was stopped)
 EVENT_START_TRIES = "/data/event_start.tries"
-EVLIVE = {"on": 0, "up": 0, "last": 0}   # on: when an event opened the live view; up: when it showed; last: the newest start
+EVLIVE = {"on": 0, "up": 0, "last": 0}
+# Dec 16 «الفيديوهين اشتغلوا مرتين مره عالبرنامج و مره علي vlc»: an event seen live is not played again as a clip; the live
+# view closes once its clip came (the motion ended 30 s before) and no camera started for EVLIVE_TAIL s
+EVLIVE_TAIL = 30
+GATHER_MOTION_MAX = 150   # the round waits for the clip of every camera the motion moved to (one video, he said Dec 16)   # on: when an event opened the live view; up: when it showed; last: the newest start
+
+def _motion_pending():
+    """A camera the motion moved to (a start in the last 10 min) whose clip hasn't come yet, or a start in the last 30 s."""
+    st = EVLIVE.get("starts") or {}
+    if not st: return False
+    if time.time() - max(st.values()) < EVLIVE_TAIL: return True
+    with clip_lock: q = list(clip_q)
+    if not q: return False
+    t0 = min(_clip_start(n) for n in q)   # this event began with the oldest clip waiting
+    have = {}
+    for n in q:
+        try: a, b, c = clip_meta(n); have[c] = max(have.get(c, 0), b)
+        except Exception: pass
+    if "" in have or not have: return False   # a clip that doesn't say its camera: nothing to match, don't hold the round
+    try: known = set(_active_cams())
+    except Exception: known = set(have)
+    return any(c in known and t >= t0 - 5 and have.get(c, 0) < t for c, t in st.items())
 
 def _clip_start(n):
     try: return clip_meta(n)[0]
@@ -2760,6 +2781,9 @@ def event_start_setup():
 def event_live(cams):
     """An event started: the cameras live on the TV now, if clips go on the TV and nothing else holds it."""
     EVLIVE["last"] = time.time()
+    st = EVLIVE.setdefault("starts", {})
+    for k in [k for k, v in st.items() if time.time() - v > 600]: del st[k]
+    for c in cams: st[c] = time.time()   # the motion moving camera to camera: the round waits for each one's clip
     if not os.path.exists(FACE_ON_FILE) or EVLIVE["on"] or clip_busy.locked() or live["p"] or live.get("app"): return
     EVLIVE.update(on=time.time(), up=0)
     cam_log(f"event started on {', '.join(cams)}: the cameras live on the TV now")
@@ -2767,6 +2791,14 @@ def event_live(cams):
     if live.get("app") or live["p"]:
         EVLIVE["up"] = time.time(); cam_log(f"event live: on the TV {EVLIVE['up'] - EVLIVE['on']:.0f} s after the start mark")
     else: EVLIVE["on"] = 0; cam_log("event live: didn't open: " + str(r)[:120])
+
+def _evlive_tick():
+    """Closes an event's live view: its clips came and no camera started for EVLIVE_TAIL s, or 6 min with no start."""
+    if not EVLIVE["on"] or clip_busy.locked(): return
+    if time.time() - EVLIVE["last"] > 360: why = "the event is over (no clip came)"
+    elif EVLIVE.get("over") and time.time() - EVLIVE["last"] > EVLIVE_TAIL: why = "the event is over (he saw it live)"
+    else: return
+    EVLIVE["on"] = 0; EVLIVE.pop("over", 0); live_stop(why)
 
 def event_start_loop():
     """Asks the start mark every 2 s; an event's live view nobody closed goes after 6 min with no new start."""
@@ -2780,8 +2812,7 @@ def event_start_loop():
             out = subprocess.run(["sh", EVENT_START], capture_output=True, text=True, timeout=8).stdout
             cams = sorted({ln.split()[0] for ln in out.splitlines() if ln.strip() and "/" not in ln.split()[0]})
             if cams: event_live(cams)
-            if EVLIVE["on"] and time.time() - EVLIVE["last"] > 360 and not clip_busy.locked():
-                EVLIVE["on"] = 0; live_stop("the event is over (no clip came)")
+            _evlive_tick()
         except Exception as e: print("event start:", e, flush=True); time.sleep(10)
         time.sleep(2)
 
@@ -2789,7 +2820,7 @@ def clips_his_tv(what):
     """He turned the TV off / on or opened the cameras from the app while clips played (Dec 15 00:57:49 he turned it off
     and the next event in the line woke it again 30 s later): the round stops, the line is emptied, the TV stays as he
     set it."""
-    EVLIVE["on"] = 0   # whatever an event opened is his now
+    EVLIVE["on"] = 0; EVLIVE.pop("over", 0)   # whatever an event opened is his now
     if not clip_busy.locked(): return
     TVQ["his"] = what
     with clip_lock: n = len(replay_q); replay_q.clear()
@@ -2839,17 +2870,22 @@ def _clip_round(replay=None):
         # action ends), so wait until no new clip came for a while, then all of them play together on one clock
         t_start = time.time()
         while time.time() - clip_seen[0] < GATHER_QUIET and time.time() - t_start < GATHER_MAX: time.sleep(3)
+        if not EVLIVE.get("on"):   # the motion went on to another camera: wait for its clip too, so it is one video (Dec 16)
+            while _motion_pending() and time.time() - t_start < GATHER_MOTION_MAX: time.sleep(3)
         with clip_lock:
             first = clip_q[:MAX_TILES * 2]; clip_q.clear()
         first = _not_shown(first)
         if EVLIVE.get("on"):   # the cameras went live on the TV when this event started: what he saw live isn't shown again
-            up = EVLIVE.get("up") or 0
-            seen = [n for n in first if up and _clip_start(n) + CLIP_PRE >= up - 15]
+            on, up = EVLIVE.get("on") or 0, EVLIVE.get("up") or 0
+            # an event that began up to a minute before the start mark is the one the live view opened for (Dec 16: its
+            # clip began 6 s before «up - 15» and played again in VLC)
+            seen = [n for n in first if up and _clip_start(n) + CLIP_PRE >= on - 60]
             if seen: cam_log(f"{', '.join(seen)}: seen live on the TV, not again")
             first = [n for n in first if n not in seen]
-            if not first:
-                EVLIVE["on"] = 0; live_stop("the event is over (he saw it live)"); return
+            if not first:   # the live view stays while the motion goes on; event_start_loop closes it EVLIVE_TAIL s after the last start
+                EVLIVE["over"] = time.time(); return
         if not first: return
+    EVLIVE.pop("over", 0) if not replay else None
     ev_live = bool(EVLIVE.pop("on", 0)) and not replay   # an event's live view: after its clip the TV goes back, not to the cameras
     was_live = bool(live["p"] or live.get("app"))
     if was_live:   # the clips take the TV over with the live view's «before», however long the cameras showed
@@ -5031,12 +5067,12 @@ def sound_probe_once():
     """Dec 16 «فيديو منهم كان من غير صوت»: every tile from memory read «silent (0.0 LUFS)». Read-only, once: what sound
     the relay sends (codec, rate), what the memory's pieces hold, and what a tile / split screen carries, each measured.
     No address or login is written (the relay's URL is never printed). /data/sound_probe.txt, -diag probe «sound»."""
-    mark = "/data/sound_probe_1216"
+    mark = "/data/sound_probe_1216b"   # b: the picture too (Dec 16 «الالوان ف vlc احلي بكتير من البرنامج»)
     if os.path.exists(mark): return
     time.sleep(150)
     def streams(src, extra=()):
         try:
-            r = subprocess.run(["ffprobe", "-v", "error", *extra, "-show_entries", "stream=index,codec_type,codec_name,sample_rate,channels,duration,nb_frames",
+            r = subprocess.run(["ffprobe", "-v", "error", *extra, "-show_entries", "stream=index,codec_type,codec_name,profile,width,height,pix_fmt,color_range,color_space,color_primaries,r_frame_rate,bit_rate,sample_rate,channels,duration",
                                 "-of", "compact=p=0", src], capture_output=True, text=True, timeout=30)
             return (r.stdout.strip() or r.stderr.strip()[-200:]).replace("\n", " / ")
         except Exception as e: return "ffprobe: " + str(e)[:100]
