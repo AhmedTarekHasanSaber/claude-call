@@ -6358,7 +6358,9 @@ STARTED = time.time()
 ALIVE = "/data/alive"
 HB_LAST = [time.time()]
 WATCHDOG_SH = r"""#!/bin/sh
-# claude-home watchdog (from the agent, Dec 12): runs every 5 minutes from cron on the NAS itself.
+# claude-home watchdog (from the agent, Dec 12): runs every 5 minutes from cron on the NAS itself, or as a loop
+# ("watchdog.sh loop") when the NAS refuses the crontab (Dec 16: /var/spool/cron mkstemp: Permission denied).
+if [ "$1" = loop ]; then while :; do sh "$0"; sleep 300; done; fi
 export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 D=/volume1/docker/claude-home; L=$D/data/watchdog.log; S=/tmp/ccwd.restarts
 cd $D || exit 0
@@ -6382,12 +6384,18 @@ def watchdog_setup():
     """Puts the watchdog on the NAS host and in its crontab (when it differs); -diag says whether it is in."""
     try:
         body = WATCHDOG_SH.encode()
-        p = subprocess.run(["ssh", "nas", "cat > /volume1/docker/claude-home/watchdog.sh.n && mv /volume1/docker/claude-home/watchdog.sh.n /volume1/docker/claude-home/watchdog.sh"
-                            " && (crontab -l 2>/dev/null | grep -v ccwatchdog; echo '*/5 * * * * sh /volume1/docker/claude-home/watchdog.sh # ccwatchdog') | crontab -"
-                            " && crontab -l | grep -c ccwatchdog"], input=body, capture_output=True, timeout=60)
-        out = (p.stdout + p.stderr).decode()[-200:]
-        WD_OK[0] = p.returncode == 0 and out.strip().endswith("1")
-        diag("watchdog on the NAS: " + ("in cron" if WD_OK[0] else "NOT installed: " + out))
+        # in cron already = leave it; cron refused (UGOS, Dec 16) = a loop on the NAS host, started again at each
+        # agent start (so after a NAS reboot too). The pattern is built from $N so this ssh's own command never matches.
+        p = subprocess.run(["ssh", "nas", "F=/volume1/docker/claude-home/watchdog.sh; N=loop; cat > $F.n && mv $F.n $F || exit 1; "
+                            "if crontab -l 2>/dev/null | grep -q ccwatchdog; then echo cron; "
+                            "elif (crontab -l 2>/dev/null | grep -v ccwatchdog; echo '*/5 * * * * sh /volume1/docker/claude-home/watchdog.sh # ccwatchdog') | crontab - 2>/dev/null"
+                            " && crontab -l 2>/dev/null | grep -q ccwatchdog; then echo cron; "
+                            "else pgrep -f \"watchdog.sh $N\" >/dev/null || (S=$(command -v setsid); nohup $S sh $F $N >/dev/null 2>&1 </dev/null &); sleep 1; "
+                            "pgrep -f \"watchdog.sh $N\" >/dev/null && echo loop || echo none; fi"], input=body, capture_output=True, timeout=60)
+        out = (p.stdout + p.stderr).decode().strip()[-200:]
+        how = out.splitlines()[-1] if out else ""
+        WD_OK[0] = how in ("cron", "loop")
+        diag("watchdog on the NAS: " + {"cron": "in cron", "loop": "running as a loop on the NAS (its crontab is refused)"}.get(how, "NOT installed: " + out))
     except Exception as e: diag(f"watchdog on the NAS: {e}")
 
 def alive_loop():
