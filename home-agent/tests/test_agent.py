@@ -220,6 +220,26 @@ class Lines(Base):
         self.assertIsNone(v["anchor"]); self.assertFalse(v["partial"])
         self.assertEqual(v["left_gb"], 139.0)   # the new month: the whole plan less what went since
 
+class LineFactor(Base):
+    """He said Dec 16 (the 225 line's app 210.38 left, ours 208.95): «في فروقات… مع الوقت هتعمل deviation عالي». The
+    router counts more than the company; each reading he gives teaches the ratio, and what is left counts with it."""
+    def test_his_readings_teach_the_ratio(self):
+        agent.WAN = os.path.join(self.d, "wan")
+        today = time.strftime("%Y-%m-%d"); first = agent._cycle_from(15)
+        def wan(total):   # 8 GB on the bill day (when it isn't today), the rest today
+            b0 = 8_000_000_000 if first != today else 0
+            days = (f"{first} 1 {b0}\n" if b0 else "") + f"{today} 1 {total - b0}\n"
+            agent._wan_update(f"==mode dual=wan lan mode=fb primary=1\n==unit 1 if=vlan3 proto=dhcp state=2 sb=0 aux=0 ip=x gw=y today={today} {total - b0}\n==days\n{days}==log\n")
+        wan(16_050_000_000)
+        agent._set_line("1", {"gb": 225})
+        self.assertEqual(agent._lines_view()[0]["left_gb"], 208.95)   # the router's count alone
+        agent._set_line("1", {"left": 210.38})                          # his reading: the company counted 14.62
+        self.assertAlmostEqual(agent._quota()["lines"]["1"]["factor"], 14.62 / 16.05, places=3)
+        wan(26_050_000_000)                                              # 10 GB more through the cable
+        self.assertAlmostEqual(agent._lines_view()[0]["left_gb"], round(210.38 - 10 * 14.62 / 16.05, 2), places=2)
+        agent._set_line("1", {"left": 250})                              # a recharge: nothing learned from it
+        self.assertAlmostEqual(agent._quota()["lines"]["1"]["factor"], 14.62 / 16.05, places=3)
+
 class Waste(Base):
     """Internet that goes on nothing he needs (updates, backups, camera cloud upload): one call per device+name per day."""
     def test_waste(self):

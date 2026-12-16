@@ -218,6 +218,13 @@ Rules for whoever changes this project (a person or Claude):
   الشهر»): the week runs from Sunday or the 15th, whichever is later (NAS `_usage_view` `wk0 = max(wk0, m0)`, app
   `rollUsage` `w0`), and its tile says «من تجديد الباقة 15/12» instead of «من الحد». Test: `roll_ui.js`.
 
+- **The router counts more than the company** (Dec 16, the 225 line's app 210.38 GB left while ours said 208.95:
+  «في فروقات… مع الوقت هتعمل deviation عالي»): the router counts every byte on the line's cable (frame headers, the
+  VPN's packets, its pings), the company 14.62 GB where the router counted 16.05 (0.911). Each reading he types from a
+  line's app teaches the ratio (`factor` per line in quota.json, the mean of the last and the new one, 0.7-1.15, not
+  from a recharge, needs 1.5 GB counted), and what is left counts down with it (`_lines_view`, `_line_counted`).
+  `lines_seed_1216` set his Dec 16 reading. Test `LineFactor`.
+
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم
   … فكل ال app… الاوردر الجديد يتحفظ عالموبايل و ال nas»): a long press (550 ms) on a «الأجهزة» tile, a home shortcut,

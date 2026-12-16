@@ -4939,6 +4939,12 @@ def _cycle_from(day, now=None):
     if m == 0: y, m = y - 1, 12
     return f"{y:04d}-{m:02d}-{min(day, 28):02d}"
 
+LINE_FACTOR_MIN, LINE_FACTOR_MAX = 0.7, 1.15
+
+def _line_counted(days, a, today):
+    """Bytes the router counted on a line since an anchor (what he read in the line's app at a moment)."""
+    return max(0, sum(b for k, b in days.items() if a["day"] < k <= today) + days.get(a["day"], 0) - a.get("day_b", 0))
+
 def _lines_view():
     """Each internet line: its plan, what it used this month (as far as the router counted), what is left, on or not.
     `left` comes from what he typed from the line's app (an anchor) minus what went through since, else plan - used."""
@@ -4952,14 +4958,17 @@ def _lines_view():
         used = sum(b for k, b in days.items() if first <= k <= today) / 1e9
         known = min([k for k in days if k >= first] or [today])
         gb, left, a = cfg.get("gb") or 0, None, cfg.get("anchor")
+        # the router counts every byte on the line's cable (frame headers, the VPN's own packets, its pings to the
+        # gateway), the company counts less (Dec 16: 16.05 GB counted, the 225 line's app said 14.62 used): each of his
+        # readings teaches the ratio (`factor`), so the gap doesn't grow over the month
+        f = float(cfg.get("factor") or 1.0)
         if a and a.get("day", "") >= first:   # he said what was left at a moment: count down from there
-            since = sum(b for k, b in days.items() if a["day"] < k <= today) + days.get(a["day"], 0) - a.get("day_b", 0)
-            left = round(a["left"] - max(0, since) / 1e9, 2)
-        elif gb and not known > first: left = round(gb - used, 2)   # counted the whole month; else he has to say what is left
+            left = round(a["left"] - _line_counted(days, a, today) * f / 1e9, 2)
+        elif gb and not known > first: left = round(gb - used * f, 2)   # counted the whole month; else he has to say what is left
         md = w.get("mode") or {}   # failover (fb): one line carries the house, the other waits; load balance (lb): both
         role = "" if md.get("mode") == "lb" or not md.get("primary") else ("active" if md.get("primary") == u else "standby")
         out.append({"unit": u, "name": _line_name(u), "on": d.get("state") == "2", "role": role, "if": d.get("if", ""), "gw": d.get("gw", ""), "gb": gb, "day": int(cfg.get("day") or 15),
-                    "used_gb": round(used, 2), "today_gb": round(days.get(today, 0) / 1e9, 2), "known_from": known, "left_gb": left,
+                    "used_gb": round(used * f, 2), "today_gb": round(days.get(today, 0) * f / 1e9, 2), "factor": round(f, 3), "known_from": known, "left_gb": left,
                     "anchor": a if a and a.get("day", "") >= first else None, "partial": known > first and not (a and a.get("day", "") >= first)})
     return out
 
@@ -4970,8 +4979,21 @@ def _set_line(u, req):
     if "name" in req: cfg["name"] = str(req["name"] or "")[:30]
     if req.get("left") is not None:   # what the line's own app says is left now (or a recharge: what it has now)
         try: w = json.load(open(WAN)); d = (w.get("units") or {}).get(str(u)) or {}
-        except (OSError, ValueError): d = {}
+        except (OSError, ValueError): w, d = {}, {}
         today = time.strftime("%Y-%m-%d")
+        try:   # what the company counted since his last reading (or since the bill day) against what the router counted
+            days = (w.get("days") or {}).get(str(u)) or {}; first = _cycle_from(int(cfg.get("day") or 15))
+            old, new = cfg.get("anchor"), float(req["left"])
+            if old and old.get("day", "") >= first: prev, counted = old["left"], _line_counted(days, old, today)
+            elif cfg.get("gb") and min([k for k in days if k >= first] or [today]) <= first:
+                prev, counted = cfg["gb"], sum(b for k, b in days.items() if first <= k <= today)
+            else: prev = counted = 0
+            if prev and counted > 1.5e9 and prev > new:   # enough to learn from, and not a recharge
+                r = (prev - new) * 1e9 / counted
+                if LINE_FACTOR_MIN <= r <= LINE_FACTOR_MAX:
+                    f0 = cfg.get("factor"); cfg["factor"] = round(r if not f0 else (f0 + r) / 2, 4)
+                    diag(f"line {u}: the company counted {prev - new:.2f} GB, the router {counted / 1e9:.2f}: factor {cfg['factor']}")
+        except (OSError, ValueError, TypeError, KeyError) as e: diag(f"line {u} factor: {e}")
         cfg["anchor"] = {"left": float(req["left"]), "at": time.time(), "day": today, "day_b": d.get("today_b", 0) if d.get("today_day") == today else 0}
         cfg.pop("sent", None)
     _quota_save(q); return cfg
@@ -5304,6 +5326,26 @@ def lines_seed_once():
         open(mark, "w").write(time.ctime())
         diag(f"lines seeded: {u140} (140) left 0, {u225} (225) left 14.81 GB")
     except Exception as e: diag(f"lines seed failed: {e}")
+
+def lines_seed_1216():
+    """Dec 16 he sent the 225 GB line's app: 210.38 GB left, while ours said 208.95 (16.05 used against the company's
+    14.62 since the 15th). Once: the ratio 14.62 / 16.05 as the line's factor, and his reading as its anchor (what the
+    router counted after the moment ours said 16.05 is counted down with the factor)."""
+    mark = "/data/lines_seed_1216"
+    if os.path.exists(mark) or time.strftime("%Y-%m-%d") > "2026-12-17": return
+    time.sleep(50)
+    try:
+        v = next((x for x in _lines_view() if "225" in x["name"] or x.get("gb") == 225), None)
+        if not v: diag("lines seed 1216: no 225 line"); return
+        q = _quota(); cfg = q["lines"][v["unit"]]; f = round(14.62 / 16.05, 4)
+        raw_used = v["used_gb"] / float(cfg.get("factor") or 1.0)   # what the router counted this month
+        cfg["factor"] = f; _quota_save(q)
+        left = round(210.38 - max(0.0, raw_used - 16.05) * f, 2)
+        _set_line(v["unit"], {"left": left})
+        q = _quota(); q["lines"][v["unit"]]["factor"] = f; _quota_save(q)   # his reading isn't taught twice
+        open(mark, "w").write(time.ctime())
+        diag(f"lines seed 1216: {v['unit']} factor {f}, left {left} GB (router counted {raw_used:.2f} this month)")
+    except Exception as e: diag(f"lines seed 1216 failed: {e}")
 
 def topup_seed_once():
     """Dec 12: the line's data ran out at 04:45 (the line monitor saw it down till 10:05) and he recharged 20 GB till the
@@ -7200,6 +7242,7 @@ if __name__ == "__main__":
     threading.Thread(target=tv_recent_probe_once, daemon=True).start()   # Dec 15: what the TV keeps as «continue watching»
     threading.Thread(target=lag_probe_once, daemon=True).start()   # Dec 15: the live clock vs the cameras' printed time
     threading.Thread(target=cam_audio_probe_once, daemon=True).start()   # Dec 15: the clips have no sound
-    threading.Thread(target=lines_seed_once, daemon=True).start()   # Dec 13: 140 finished, 225 has 14.81 GB
+    threading.Thread(target=lines_seed_once, daemon=True).start()
+    threading.Thread(target=lines_seed_1216, daemon=True).start()   # Dec 16: the 225 line's app vs the router   # Dec 13: 140 finished, 225 has 14.81 GB
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
