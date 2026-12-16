@@ -5027,6 +5027,48 @@ def plex_probe_once():
     except OSError: pass
     ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "plex", "out": txt[:3400]})
 
+def sound_probe_once():
+    """Dec 16 «فيديو منهم كان من غير صوت»: every tile from memory read «silent (0.0 LUFS)». Read-only, once: what sound
+    the relay sends (codec, rate), what the memory's pieces hold, and what a tile / split screen carries, each measured.
+    No address or login is written (the relay's URL is never printed). /data/sound_probe.txt, -diag probe «sound»."""
+    mark = "/data/sound_probe_1216"
+    if os.path.exists(mark): return
+    time.sleep(150)
+    def streams(src, extra=()):
+        try:
+            r = subprocess.run(["ffprobe", "-v", "error", *extra, "-show_entries", "stream=index,codec_type,codec_name,sample_rate,channels,duration,nb_frames",
+                                "-of", "compact=p=0", src], capture_output=True, text=True, timeout=30)
+            return (r.stdout.strip() or r.stderr.strip()[-200:]).replace("\n", " / ")
+        except Exception as e: return "ffprobe: " + str(e)[:100]
+    def level(src):
+        try:
+            a = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", src, "-vn", "-af", "ebur128=framelog=quiet,volumedetect", "-f", "null", "-"],
+                               capture_output=True, text=True, timeout=90).stderr
+            got = re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", a)[-1:] + re.findall(r"(mean_volume: \S+ dB|max_volume: \S+ dB|n_samples: \d+)", a)
+            return " ".join(got) or "nothing: " + a.strip()[-200:]
+        except Exception as e: return "ffmpeg: " + str(e)[:100]
+    lines = []
+    try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
+    except (OSError, ValueError): urls = {}
+    for cam, u in urls.items():
+        lines.append(f"== {cam}")
+        lines.append("relay now: " + _mask(streams(u, ["-rtsp_transport", "tcp", "-analyzeduration", "6000000", "-probesize", "5000000"])).replace(u, "<relay>"))
+        segs = _ring_segs(cam)
+        if segs:
+            lines.append(f"memory piece ({len(segs)} held): " + streams(segs[-2][1] if len(segs) > 1 else segs[-1][1]))
+            lines.append("memory piece sound: " + level(segs[-2][1] if len(segs) > 1 else segs[-1][1]))
+        try: lines.append("memory ffmpeg says: " + open(os.path.join(RING_DIR, "." + re.sub(r"[^A-Za-z0-9]", "", cam) + ".err"), errors="replace").read()[-300:].replace("\n", " / "))
+        except OSError: pass
+    try:
+        for pat in ("rng-*", "mix-*", "face_*"):
+            fs = sorted(glob.glob(os.path.join(CLIPS, pat + ".mp4")), key=os.path.getmtime)[-2:]
+            for f in fs: lines.append(f"{os.path.basename(f)}: {streams(f)} | {level(f)}")
+    except Exception as e: lines.append("clips: " + str(e)[:100])
+    txt = _mask("\n".join(lines))
+    try: open("/data/sound_probe.txt", "w").write(txt); open(mark, "w").write(time.ctime())
+    except OSError: pass
+    ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "sound", "out": txt[:3400]})
+
 def tv_home_probe_once():
     """Dec 15 «ناقص prime»: Prime Video keeps what he watches inside its app, and the TV hides its «continue watching»
     from adb. What the home screen shows can still be read off the screen. Read-only, nothing is pressed: the home
@@ -7076,6 +7118,7 @@ if __name__ == "__main__":
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
     threading.Thread(target=tv_home_probe_once, daemon=True).start()   # Dec 15: the home screen's cards (Prime)
+    threading.Thread(target=sound_probe_once, daemon=True).start()   # Dec 16: why the tiles are silent
     threading.Thread(target=plex_probe_once, daemon=True).start()   # Dec 15: his Plex for «continue watching»
     threading.Thread(target=tv_recent_probe_once, daemon=True).start()   # Dec 15: what the TV keeps as «continue watching»
     threading.Thread(target=lag_probe_once, daemon=True).start()   # Dec 15: the live clock vs the cameras' printed time
