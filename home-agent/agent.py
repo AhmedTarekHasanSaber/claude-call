@@ -983,7 +983,7 @@ def _loudness(fp):
     """(LUFS or None, why) of a clip's sound (safe from several threads at once)."""
     if not _has_audio(fp): return None, "the clip has no sound track"
     try:
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", fp, "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", fp, "-vn", "-af", "ebur128=framelog=verbose", "-f", "null", "-"],
                            capture_output=True, text=True, timeout=60)
         m = re.findall(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", r.stderr)
         if m and m[-1] != "-inf" and -70 < float(m[-1]) < -5: return float(m[-1]), ""   # 0.0 = nothing measured (seen on mixes): not «very loud»
@@ -5111,7 +5111,7 @@ def sound_probe_once():
         except Exception as e: return "ffprobe: " + str(e)[:100]
     def level(src):
         try:
-            a = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", src, "-vn", "-af", "ebur128=framelog=quiet,volumedetect", "-f", "null", "-"],
+            a = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", src, "-vn", "-af", "ebur128=framelog=verbose,volumedetect", "-f", "null", "-"],
                                capture_output=True, text=True, timeout=90).stderr
             got = re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", a)[-1:] + re.findall(r"(mean_volume: \S+ dB|max_volume: \S+ dB|n_samples: \d+)", a)
             errs = [ln.strip() for ln in a.splitlines() if re.search(r"(?i)error|invalid|not |fail|corrupt|missing|unsupported|channel element", ln)]

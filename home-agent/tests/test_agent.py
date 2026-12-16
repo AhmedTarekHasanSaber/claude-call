@@ -1456,3 +1456,19 @@ class HogReplies(Base):
         self.assertIn("Tarek-S24", self.jobs[0]); self.assertIn("Google (حاجات تانية)", self.jobs[0]); self.assertIn("ماتقطعش النت عن الجهاز كله", self.jobs[0])
     def test_the_call_offers_them(self):
         self.assertEqual([r[0] for r in agent.HOG_REPLIES][:2], ["ده أنا، بحمّل حاجة", "اوقف أكتر حاجة بتسحب عليه"])
+
+
+class Ffmpeg51(unittest.TestCase):
+    """Dec 16 «مفيش صوت تماما من اي كاميرا»: the NAS has ffmpeg 5.1 (Debian 12), which refuses `ebur128=framelog=quiet`
+    (newer only). Every loudness read failed, read as «the cameras sent no sound», and the split screens dropped the
+    sound the cameras did send. Only options ffmpeg 5.1 knows."""
+    def test_no_newer_only_options(self):
+        src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
+        self.assertNotIn("framelog=quiet", src)
+    def test_loudness_reads_a_real_sound(self):
+        if not shutil.which("ffmpeg"): self.skipTest("no ffmpeg")
+        d = tempfile.mkdtemp(); fp = os.path.join(d, "s.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:sample_rate=16000", "-t", "4", "-af", "volume=-30dB",
+                        "-c:a", "aac", "-ac", "1", fp], check=True)
+        v, why = agent._loudness(fp)
+        self.assertIsNotNone(v, why); self.assertLess(v, -20)

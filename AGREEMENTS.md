@@ -380,6 +380,22 @@ Rules for whoever changes this project (a person or Claude):
   came from the recording; from this version they come from memory with the sound (see above). That is still to be
   checked on the first real event.
 
+- Dec 16 «مفيش صوت تماما من اي كاميرا» (and «فيديو منهم كان من غير صوت»): the cameras do send sound (AAC 16 kHz mono,
+  relay -55 / -43 dB mean, kept in memory), but the NAS's ffmpeg is 5.1 (Debian 12) and refused
+  `ebur128=framelog=quiet` (a newer option), so every loudness read failed, read as «the cameras sent no sound», and
+  the split screens left the sound out (their AAC was 2 kbit/s of silence). Now `framelog=verbose`. Only options
+  ffmpeg 5.1 knows (test `Ffmpeg51`). Found with `sound_probe_once` (`house` diag mac «sound»).
+- Dec 16 «الفيديوهين اشتغلوا مرتين مره عالبرنامج و مره علي vlc»: the live view opened 17 s after the start mark and the
+  seen-live test (clip's event start ≥ picture − 15 s) missed by 6 s, so the clip played again in VLC. Now an event
+  that began up to a minute before the start mark counts as seen; the live view stays while the motion goes on and
+  closes 30 s after the last camera started once its clips came (`_evlive_tick`, `EVLIVE_TAIL`). «الحركه كملت من
+  كاميرا ل كاميرا» and played as two videos: without a live view the round waits (≤ 150 s) for the clip of every
+  camera the motion moved to (`_motion_pending`). Tests `test_seen_live_is_not_played_again`,
+  `test_the_motion_moving_on_is_one_video`.
+- Dec 16 «الالوان ف vlc احلي بكتير من البرنامج»: the relay is H.264 Main 1280×720 15 fps yuv420p (range not
+  signalled), the same stream in both. The screen is now measured against its source in both players (read-only
+  screenshot: «Claude TV colours: …» hourly at most, «org.videolan.vlc colours: …» per clip) to find where it is lost.
+
 ## The TV's menu (he said Dec 15)
 - «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`
   presses the remote's volume keys for the difference, a few first, so a TV that ignores them isn't flooded.
