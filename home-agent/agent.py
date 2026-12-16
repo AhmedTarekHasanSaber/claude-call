@@ -1246,8 +1246,10 @@ def remix_silent_once():
     """Dec 16 «كليب ٠٧:٠٤ مفيهوش صوت، كليب ٠٦:٥٣ مفيهوش صوت»: the split screens made before the ffmpeg 5.1 sound fix
     (every loudness read failed, so the tiles dropped their sound) are made again once from the cameras' recordings,
     which have the sound; the old one stays when the new one isn't better."""
-    _remake_mixes("/data/remix_silent_1216", "had no sound", lambda mp: _loudness(mp)[0] is None,
-                  lambda mp: _loudness(mp)[0] is not None, lambda mp: f"{_loudness(mp)[0]:.0f} LUFS")
+    # (the first try remade nothing: a split screen lists its tiles, and the tiles were gone; now every camera's tile is
+    # cut fresh from its recording, which has the sound)
+    _remake_mixes("/data/remix_silent_1216b", "had no sound", lambda mp: _loudness(mp)[0] is None,
+                  lambda mp: _loudness(mp)[0] is not None, lambda mp: f"{_loudness(mp)[0]:.0f} LUFS", fresh=True)
 
 def remix_black_once():
     """Dec 16 «كليب ١٦:٠٠ cam3 الكاميرا بتفصل فيه و بترجع تاني فوسط المشهد»: its memory tile was black 16 s; the split
@@ -1296,6 +1298,7 @@ def _remake_mixes(mark, why, bad, good, say, fresh=False):
             _clipsl["key"] = None
     except Exception as e: cam_log(f"remake split screens ({why}): {e}")
     open(mark, "w").write(time.strftime("%F %T") + " " + "; ".join(done))
+    diag(f"remake split screens ({why}): " + ("; ".join(done) or "none made better"))
 
 def mix_backfill():
     """Events of the last week that stayed single-camera clips (Dec 10-12 the split screen wasn't made: `_plan` was
