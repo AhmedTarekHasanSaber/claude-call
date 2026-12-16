@@ -51,26 +51,14 @@ const { chromium } = require('playwright');
   // the TV's state may list only the apps it has
   await p.evaluate(() => { window.__state.tv_apps = [{ id: "youtube", name: "YouTube" }, { id: "plex", name: "Plex" }]; window.__state.tv = "asleep"; });
   await p.evaluate(() => document.querySelector('#hmx') && document.querySelector('#hmx').click());
-  // the cameras page has the clips-on-TV switch now
-  await p.evaluate(() => document.querySelector('[data-tile=camlist]').click()); await p.waitForTimeout(600);
-  const sw = await p.$eval('#cmclips', (e) => e.textContent).catch(() => '');
-  if (!sw.includes('كليبات الحركة على التلفزيون')) errs.push('no clips switch in the cameras page');
-  await p.evaluate(() => document.querySelector('#cmclips').click()); await p.waitForTimeout(2500);
-  if ((await p.evaluate(() => window.__lastCmd)).cams_tv !== false) errs.push('clips switch sent ' + JSON.stringify(await p.evaluate(() => window.__lastCmd)));
-  await p.evaluate(() => document.querySelector('#cmdone').click()); await p.waitForTimeout(400);
+  // Dec 16: the cameras and the network have their own tabs; «الأجهزة» keeps neither
+  const gone = await p.$$eval('[data-tile]', (a) => a.map((e) => e.dataset.tile).filter((t) => /^(cams|camlist|live|usage|net|netq|h:router)$/.test(t)));
+  if (gone.length) errs.push('still in the devices page: ' + gone.join(','));
+  await p.evaluate(() => { document.querySelector('#dvdone').click(); document.querySelector('#devs').click(); }); await p.waitForTimeout(2500);
   await p.evaluate(() => document.querySelector('[data-tile=tv]').click()); await p.waitForTimeout(600);
   const apps2 = await p.$$eval('.hostmenu .hmapp', (a) => a.map((e) => e.dataset.app));
   if (apps2.join() !== 'youtube,plex') errs.push('TV apps from the state: ' + apps2.join());
   await p.evaluate(() => document.querySelector('#hmx').click()); await p.waitForTimeout(600);
-  // «بث الكاميرات»: on the TV, no link opened on the phone
-  await p.evaluate(() => document.querySelector('[data-tile=live]').click()); await p.waitForTimeout(2500);
-  sent = await p.evaluate(() => window.__sent);
-  if (!sent.includes('live_toggle') || sent.includes('live_phone')) errs.push('live tile sent ' + sent.join(','));
-  // on now: a second tap turns it off at once, no menu (he said Dec 15)
-  await p.evaluate(() => document.querySelector('[data-tile=live]').click()); await p.waitForTimeout(2500);
-  sent = await p.evaluate(() => window.__sent.filter((w) => w === 'live_toggle'));
-  if (sent.length !== 2 || await p.$('.hostmenu')) errs.push('second tap: ' + sent.length + (await p.$('.hostmenu') ? ' + a menu' : ''));
-  if (await p.evaluate(() => window.__state.live)) errs.push('still live after the second tap');
   const opened = await p.evaluate(() => window.__opened);
   if (opened.length) errs.push('opened a link: ' + opened.join(','));
   // the TV on: its menu has a volume bar showing what the TV is on now (12 of 15), dragging it sets the TV (he asked Dec 13)

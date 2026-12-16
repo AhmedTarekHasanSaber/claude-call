@@ -38,6 +38,8 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - He arranges the app his way (Dec 15): a long press makes tiles / cards shake like an iPhone, drag to move, the order is
   kept on the phone and the NAS (`Arrange`, see AGREEMENTS «The app»). Every new tile row or card list must be arrangeable.
 - Tailscale is inside the app (APK 40, Dec 15, `android/tsn`, AGREEMENTS «Tailscale lives inside the app»): the app reaches the NAS from outside without the Tailscale app; keep the fallback to the Tailscale app address and ntfy.
+- The app's tabs (Dec 16): الرئيسية · السجل · الكاميرات · الشبكة · المتصلين · الإعدادات. Camera things go in «الكاميرات»,
+  network things (lines, usage, on the Wi-Fi, router, blocks) in «الشبكة»; «الأجهزة» keeps only the house's devices.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 

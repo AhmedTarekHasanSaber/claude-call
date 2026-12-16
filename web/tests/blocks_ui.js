@@ -30,6 +30,7 @@ const { chromium } = require('playwright');
   await p.click('#conn'); await p.waitForTimeout(400);
   if (!(await p.$('.sheet #gk')) || !(await p.$('.sheet #getkey'))) errs.push('Gemini key not in the connection sheet');
   await p.click('#cnx'); await p.waitForTimeout(500);
+  await p.click('.nav [data-t=net]'); await p.waitForTimeout(600);   // Dec 16: «الحاجات الممنوعة» lives in «الشبكة»
   await p.click('#blocks'); await p.waitForTimeout(2500);
   await p.screenshot({ path: require('os').tmpdir() + '/cc-blocks.png' });
   const lines = await p.$$eval('.blkview .blkline', (r) => r.map((x) => x.textContent)); if (lines.length !== 3) errs.push('lines: ' + lines.length);

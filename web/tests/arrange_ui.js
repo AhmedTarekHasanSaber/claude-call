@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await p.addInitScript(() => {
     const state = { speaker: true, cats: [], tags: [], cams_tv: true, cams: [{ name: "Cam3", label: "Outdoor", ok: true, net: true }], tv: "on", live: false,
       yasmina: {}, hosts: {}, clips: [], problems: [], clips_url: "http://nas:8973" };
-    if (localStorage.getItem("nasOrderTest")) state.ui_order = { devices: { ids: ["usage", "tv"], at: Date.now() + 60000 } };
+    if (localStorage.getItem("nasOrderTest")) state.ui_order = { devices: { ids: ["desk", "tv"], at: Date.now() + 60000 } };
     window.__orders = []; let lastId = null; const of = window.fetch.bind(window);
     window.fetch = async (u, o) => { u = String(u);
       if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; const c = JSON.parse(j.command || "{}"); if (c.order) window.__orders.push(c.order); } catch (e) {} return new Response('{}'); }
@@ -52,7 +52,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => localStorage.setItem("nasOrderTest", "1")); await p.reload(); await p.waitForTimeout(1500); await openDevs();
   await p.evaluate(() => document.querySelector('#dvdone') && document.querySelector('#dvdone').click()); await p.waitForTimeout(500); await openDevs();
   const nas = await order();
-  if (nas[0] !== 'usage' || nas[1] !== 'tv') errs.push('the NAS order did not win: ' + JSON.stringify(nas));
+  if (nas[0] !== 'desk' || nas[1] !== 'tv') errs.push('the NAS order did not win: ' + JSON.stringify(nas));
   // the home shortcuts: a long press shakes them too
   await p.reload(); await p.waitForTimeout(1500);
   await p.evaluate(() => { const h = document.querySelector('.nav [data-t=home]'); if (h) h.click(); }); await p.waitForTimeout(600);

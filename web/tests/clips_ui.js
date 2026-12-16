@@ -24,9 +24,8 @@ const { chromium } = require('playwright');
     };
   });
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(1500);
-  await p.evaluate(() => { document.querySelector('.nav [data-t=settings]').click(); }); await p.waitForTimeout(400);
-  await p.evaluate(() => document.querySelector('#devs').click()); await p.waitForTimeout(2500);
-  await p.evaluate(() => document.querySelector('[data-tile=cams]').click()); await p.waitForTimeout(600);
+  await p.evaluate(() => { document.querySelector('.nav [data-t=cams]').click(); }); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('#cm_clips').click()); await p.waitForTimeout(600);
   for (const k of ["c", "a", "d"]) { await p.evaluate((k) => document.querySelector(`[data-clip="face_${k}.mp4"]`).click(), k); await p.waitForTimeout(2500); }
   await p.waitForTimeout(6000);
   const nums = () => p.$$eval('.clrow:not([data-clip^=mix])', (a) => a.map((e) => e.dataset.clip.slice(5, 6) + ':' + ((e.querySelector('.clnum') || {}).textContent || '-')).join(' '));

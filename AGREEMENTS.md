@@ -444,6 +444,17 @@ Rules for whoever changes this project (a person or Claude):
   `remix_black_once` (`/data/remix_black_1216`) made the last 4 days' split screens with a black stretch again with every
   camera's tile cut fresh. Test `BlackTileTakesRecording`.
 
+## «الشبكة» tab; «الأجهزة» keeps only the house's devices (he said Dec 16)
+- «شيل بقه من اجهزه البيت الكاميرات، واعملي tab برضو بحجات الشبكه كلها و شيلها برضو من الاجهزه، زي الراوتر، الشبكة،
+  الاستهلاك»: the tabs are الرئيسية · السجل · الكاميرات · الشبكة · المتصلين · الإعدادات (narrower buttons so six fit).
+- «الشبكة» (`netTab` / `bindNet`): the internet lines' bars (`homeLines`), خط النت (`devicesSheet("netq")`), على الشبكة
+  (`netView`), استهلاك النت (`devicesSheet("usage")`), الراوتر (`hostMenu("router")`), الحاجات الممنوعة (`blocksSheet`,
+  moved here from the settings); arrangeable (key `net`).
+- «الأجهزة» has no camera tiles (live, clips, cameras) and no network tiles (usage, on the network, the line, the router):
+  TV, Yasmina, power, desk, tags, the computers. Their pages still open through `devicesSheet(then)` from the tabs and
+  home; a page that needs the state and has none saved opens when it comes (`waitThen`). Tests: `tvtile_ui.js`
+  (none of them in «الأجهزة»), `net_ui.js`, `netq_ui.js`, `blocks_ui.js`, `cams_tab_ui.js`.
+
 ## The TV's menu (he said Dec 15)
 - «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`
   presses the remote's volume keys for the difference, a few first, so a TV that ignores them isn't flooded.

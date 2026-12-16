@@ -855,6 +855,7 @@
     if (tab === "home") body = homeTab(s);
     else if (tab === "recents") body = recentsTab();
     else if (tab === "cams") body = camsTab();
+    else if (tab === "net") body = netTab();
     else if (tab === "callers") body = `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>مين يكلمني</h1></div>
       <p class="hint-p">لكل برنامج اختار يكلمك في إيه، أو اقفله خالص. لو قفلته، طلباته هتفضل على الكمبيوتر بس.</p>${callersCard()}`;
     else body = settingsTab(s);
@@ -871,12 +872,14 @@
         <button data-t="home" class="${tab === "home" ? "on" : ""}">${I.home}<span class="nl">الرئيسية</span></button>
         <button data-t="recents" class="${tab === "recents" ? "on" : ""}">${I.recents}<span class="nl">السجل</span></button>
         <button data-t="cams" class="${tab === "cams" ? "on" : ""}"><svg viewBox="0 0 256 256">${DEV_ICONS.camOn}</svg><span class="nl">الكاميرات</span></button>
+        <button data-t="net" class="${tab === "net" ? "on" : ""}"><svg viewBox="0 0 256 256">${DEV_ICONS.wifi}</svg><span class="nl">الشبكة</span></button>
         <button data-t="callers" class="${tab === "callers" ? "on" : ""}">${I.people}<span class="nl">المتصلين</span></button>
         <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}<span class="nl">الإعدادات</span></button>
       </nav>`;
     if (tab === "home") { Arrange.on(app.querySelector("#homearr"), "home", (e) => e.dataset.o); Arrange.on(app.querySelector("#quick"), "quick", (e) => e.dataset.q); }
     if (tab === "settings") arrangeSettings();
     if (tab === "cams") bindCams();
+    if (tab === "net") bindNet();
     app.querySelectorAll(".nav button").forEach((b) => b.onclick = () => { if (tab === b.dataset.t) return; renderHome.from = tab; tab = b.dataset.t; sessionStorage.setItem("tab", tab); renderHome(); });
     // the menu's moves (he sent the Etisalat app's video for them, Dec 12): a bubble slides from the old tab to the new one,
     // the new page comes in from the side it was tapped on, its cards rise one after another
@@ -887,7 +890,7 @@
         if (prev && prev !== cur && !keep) {
           pill.classList.add("still"); place(prev); void pill.offsetWidth; pill.classList.remove("still");
           requestAnimationFrame(() => { place(cur); pill.classList.add("moving"); setTimeout(() => pill.classList.remove("moving"), 420); });
-          const order = ["home", "recents", "cams", "callers", "settings"], dir = order.indexOf(tab) > order.indexOf(from) ? "l" : "r";   // RTL: the next tab is to the left
+          const order = ["home", "recents", "cams", "net", "callers", "settings"], dir = order.indexOf(tab) > order.indexOf(from) ? "l" : "r";   // RTL: the next tab is to the left
           const hm = app.querySelector(".home"); hm.classList.add("enter", "from-" + dir); setTimeout(() => hm.classList.remove("enter", "from-l", "from-r"), 700);
           cur.classList.add("pop"); setTimeout(() => cur.classList.remove("pop"), 400);
         } else { pill.classList.add("still"); place(cur); requestAnimationFrame(() => pill.classList.remove("still")); }
@@ -1115,6 +1118,57 @@
     Arrange.on(app.querySelector("#camarr"), "cams", (e) => e.dataset.c);
     // the NAS's fresh state (settings, cameras, clips) once per opening
     if (!bindCams.asked || Date.now() - bindCams.asked > 60000) { bindCams.asked = Date.now(); nasDevices({ op: "get" }).then(keep).catch(() => {}); }
+  }
+  // «الشبكة» tab (he asked Dec 16: «اعملي tab برضو بحجات الشبكه كلها و شيلها برضو من الاجهزه، زي الراوتر، الشبكة،
+  // الاستهلاك»): the internet lines, the line's state, who is on the Wi-Fi, the usage, the router and what is blocked.
+  // Each row opens the page it opened from «الأجهزة» before (devicesSheet(then) / netView / hostMenu / blocksSheet).
+  function netTab() {
+    const d = camsState() || {}, h = House.get(), uc = UsageCache.get() || d.usage;
+    const disc = (c, ico) => `<div class="ic pro" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">${ico}</div>`;
+    const svg = (p) => `<svg viewBox="0 0 256 256" fill="currentColor">${p}</svg>`;
+    const ago = (t) => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 60 ? `من ${m} دقيقة` : m < 1440 ? `من ${Math.round(m / 60)} ساعة` : `من ${Math.round(m / 1440)} يوم`; };
+    const sz = (mb) => mb >= 1000 ? (mb / 1000).toFixed(mb >= 10000 ? 0 : 1) + " جيجا" : Math.round(mb) + " ميجا";
+    const q = d.netq && d.netq.at ? d.netq : null, c = q && (q.cuts || [])[0];
+    const qSub = !q ? "لسه مفيش أرقام من الراوتر" : q.down ? "قاطع " + ago(q.down) : "شغال" + (q.ping != null ? " · " + q.ping + " ms" : "") + (c ? " · آخر قطع " + ago(c.to) : "");
+    const month = uc && uc.devices ? uc.devices.reduce((a, e) => a + ((e.month || [0])[0] || 0), 0) : null;
+    const today = uc && uc.devices ? uc.devices.reduce((a, e) => a + ((e.today || [0])[0] || 0), 0) : null;
+    const uSub = month == null ? "بجيب الأرقام…" : (today ? "النهارده " + sz(today) + " · " : "") + "الشهر ده " + sz(month);
+    const onN = h && h.net_on != null ? h.net_on : null, r = (d.hosts || {}).router;
+    const lines = homeLines(h, uc);
+    return `
+      <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الشبكة</h1></div>
+      <div class="arrbox" id="netarr">
+      ${lines ? `<div data-n="lines"><div class="sec">خطوط النت</div><div class="card netlines">${lines}</div></div>` : ""}
+      <div data-n="main"><div class="sec">النت والواي فاي</div>
+      <div class="card">
+        <button class="row" id="nt_line">${disc(q && q.down ? "#f2443a" : "#3a8dff", svg(DEV_ICONS.globe))}
+          <div class="ri"><b>خط النت</b><small class="${q && q.down ? "bad" : ""}">${esc(qSub)}</small></div></button>
+        <button class="row" id="nt_net">${disc("#1fbf62", svg(DEV_ICONS.wifi))}
+          <div class="ri"><b>على الشبكة</b><small>${onN != null ? onN + " أجهزة متوصّلة دلوقتي" : "مين متوصّل بالواي فاي"}</small></div></button>
+        <button class="row" id="nt_usage">${disc("#19a7d6", svg(DEV_ICONS.chart))}
+          <div class="ri"><b>استهلاك النت</b><small>${esc(uSub)} · مين بيسحب إيه</small></div></button>
+      </div></div>
+      <div data-n="ctl"><div class="sec">التحكم</div>
+      <div class="card">
+        <button class="row" id="nt_router">${disc("#12a5b8", svg(ICONS.router[2]))}
+          <div class="ri"><b>الراوتر</b><small>${r ? (r.on ? "شغال · " : "مش باين · ") : ""}ريستارت والاختيارات</small></div></button>
+        <button class="row" id="blocks">${disc("#f2443a", I.lock)}
+          <div class="ri"><b>الحاجات الممنوعة</b><small class="wrap">اللي اتوقف في البيت، وترجّع أي حاجة منهم</small></div></button>
+      </div></div>
+      </div>`;
+  }
+  function bindNet() {
+    const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
+    on("nt_line", () => devicesSheet("netq"));
+    on("nt_net", () => netView());
+    on("nt_usage", () => devicesSheet("usage"));
+    on("nt_router", () => { const r = ((camsState() || {}).hosts || {}).router; if (r) hostMenu("router", r); else toast("لسه مفيش بيانات من الـ NAS"); });
+    on("blocks", () => blocksSheet());
+    app.querySelectorAll(".netlines [data-h]").forEach((b) => b.onclick = () => devicesSheet("usage"));
+    Arrange.on(app.querySelector("#netarr"), "net", (e) => e.dataset.n);
+    if (!UsageCache.get() && !bindNet.usage) { bindNet.usage = 1; UsageCache.refresh().then((c) => { bindNet.usage = 0; if (c && tab === "net") renderHome(); }).catch(() => { bindNet.usage = 0; }); }
+    if (!bindNet.asked || Date.now() - bindNet.asked > 60000) { bindNet.asked = Date.now();
+      nasDevices({ op: "get" }).then((b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} if (tab === "net") renderHome(); } }).catch(() => {}); }
   }
   // «سجل البيت»: what happened in the house (camera events, power cuts, problems and their fixes, the TV on the
   // network, internet hogs, Windows Update blocks, desk moves, NAS updates), newest first, by day; kept on the phone
@@ -2178,17 +2232,11 @@
         ${!d ? `<div class="empty">${err ? esc(err) : "بجيب الإعدادات من الـ NAS…"}</div>` : `
         <div class="dtiles">
           ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
-          ${tile("live", "بث الكاميرات", !!d.live, DEV_ICONS.live, "#ff6b6b", "#b3122a", d.live ? "شغال على التلفزيون" : "على التلفزيون")}
           ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
-          ${tile("cams", "الكليبات", !!d.last_clip, DEV_ICONS.camOn, "#ffb547", "#c26a06", d.last_clip ? "آخر حدث " + esc(d.last_clip.t) + " · اختار حدث" : "لسه مفيش")}
           ${tile("power", "الكهربا", true, DEV_ICONS.bolt, "#ffd84d", "#c98a00", powerSub())}
-          ${tile("usage", "استهلاك النت", true, DEV_ICONS.chart, "#6fd3ff", "#1d6fb8", usageSub())}
-          ${tile("net", "على الشبكة", true, DEV_ICONS.wifi, "#8be08b", "#2a8a4a", netSub())}
-          ${d.netq && d.netq.at ? tile("netq", "خط النت", !d.netq.down, DEV_ICONS.globe, "#9ad0ff", "#3a5fd6", netqSub()) : ""}
           ${tile("desk", "المكتب", !!(d.desk && d.desk.h != null && !d.desk.fault), DEV_ICONS.desk, "#c9a27a", "#7a4f2a", deskSub())}
-          ${tile("camlist", "الكاميرات", d.cams.length > 0 && camsOk() === d.cams.length, DEV_ICONS.camOn, "#7ad97a", "#1f7a3a", d.cams.length ? (camsOk() === d.cams.length ? `${d.cams.length} شغالين` : `${camsOk()} من ${d.cams.length} شغالين · ⚠️`) : "لسه مفيش")}
           ${tile("tags", "التاجات", tagsOn() > 0, DEV_ICONS.tag, "#ff8fc7", "#b0306e", d.tags.length ? `${tagsOn()} من ${d.tags.length} بتتقال` : "لسه مفيش")}
-          ${Object.entries(d.hosts || {}).map(([k, h]) => tile("h:" + k, esc(h.name), !!h.on, k === "router" ? ICONS.router[2] : DEV_ICONS.laptop,
+          ${Object.entries(d.hosts || {}).filter(([k]) => k !== "router").map(([k, h]) => tile("h:" + k, esc(h.name), !!h.on, k === "router" ? ICONS.router[2] : DEV_ICONS.laptop,
             k === "router" ? "#2ad4d4" : "#b7a6ff", k === "router" ? "#0a6f9e" : "#5a3fd6", h.on ? "شغال · دوس للاختيارات" : "مقفول · دوس للاختيارات")).join("")}
         </div>
         <div class="sec">${P.nas}الـ NAS</div>
@@ -2515,17 +2563,26 @@
       draw();
     });
     document.body.appendChild(sheet); draw();
-    if (then === "usage") usageView();
-    else if (then === "clips") { if (d) clipsView(); else toast("لسه مفيش بيانات من الـ NAS"); }
-    else if (then === "camlist") { const t = d && sheet.querySelector('[data-tile="camlist"]'); if (t) t.click(); else toast("لسه مفيش بيانات من الـ NAS"); }
-    else if (then === "power") { if (d) powerView(); else toast("لسه مفيش بيانات من الـ NAS"); }
-    else if (then === "netq") { if (d && d.netq && d.netq.at) powerView("net"); else toast("لسه مفيش أرقام لخط النت من الراوتر"); }
-    // opened straight from a button (home «الكهربا», «النت النهارده»…): «رجوع» goes back to where he tapped, not to «الأجهزة»
-    // (he said Dec 12: back has to return to the point it was opened from). «الأجهزة» was only the way in: it closes with it.
-    { const sub = document.body.lastElementChild; if (then && sub && sub !== sheet && sub.querySelector(":scope > .sheet-bg")) { sub._carrier = sheet; sheet.classList.add("carrier"); } }
+    // what he tapped opens over it; one that needs the NAS's state and has none saved yet opens when it comes
+    let waitThen = "";
+    const openThen = () => {
+      const needs = then === "power" || then === "netq" || then === "clips" || then === "camlist";
+      if (needs && !d) { waitThen = then; return; }
+      waitThen = "";
+      if (then === "usage") usageView();
+      else if (then === "power") powerView();
+      else if (then === "netq") { if (d.netq && d.netq.at) powerView("net"); else toast("لسه مفيش أرقام لخط النت من الراوتر"); }
+      else if (then === "clips") clipsView();
+      else if (then === "camlist") { csheet = document.createElement("div"); csheet.innerHTML = `<div class="sheet-bg"></div>`; document.body.appendChild(csheet); draw(); }
+      // opened straight from a button (home «الكهربا», «النت النهارده»…): «رجوع» goes back to where he tapped, not to «الأجهزة»
+      // (he said Dec 12: back has to return to the point it was opened from). «الأجهزة» was only the way in: it closes with it.
+      const sub = document.body.lastElementChild; if (then && sub && sub !== sheet && sub.querySelector(":scope > .sheet-bg")) { sub._carrier = sheet; sheet.classList.add("carrier"); }
+    };
+    if (then) openThen();
     const was = JSON.stringify(d);
     // no answer: say the shown copy is old and keep asking every 30 s while the page is open (the NAS restarts for a minute on updates)
-    const fetchState = (n) => nasDevices({ op: "get" }).then((b) => { const o = old; if (b.state) { d = b.state; keep(d); } stale = false; redraw(JSON.stringify(d) === was && was !== "null" && !o ? "same" : ""); })
+    const fetchState = (n) => nasDevices({ op: "get" }).then((b) => { const o = old; if (b.state) { d = b.state; keep(d); } stale = false; redraw(JSON.stringify(d) === was && was !== "null" && !o ? "same" : "");
+      if (waitThen && d && sheet.isConnected) Sheets.later(openThen); })
       .catch((e) => { stale = false;
         if (d) { if (!old) { old = +localStorage.getItem("devStateAt") || 1; toast("مقدرتش أحدّث من الـ NAS: " + e.message); } }
         else err = "مقدرتش أجيب الإعدادات: " + e.message;
@@ -2978,9 +3035,7 @@
       <div class="sec">الأجهزة</div>
       <div class="card">
         <button class="row" id="devs"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
-          <div class="ri"><b>الأجهزة اللي في البيت</b><small class="wrap">التلفزيون وياسمينا والكاميرات والراوتر والكمبيوترات</small></div></button>
-        <button class="row" id="blocks"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.lock}</div>
-          <div class="ri"><b>الحاجات الممنوعة</b><small class="wrap">اللي اتوقف في البيت، وترجّع أي حاجة منهم</small></div></button>
+          <div class="ri"><b>الأجهزة اللي في البيت</b><small class="wrap">التلفزيون وياسمينا والمكتب والتاجات والكمبيوترات</small></div></button>
       </div>
       <div class="sec">الصوت</div>
       <div class="card">

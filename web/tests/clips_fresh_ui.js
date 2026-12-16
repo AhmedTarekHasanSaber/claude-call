@@ -21,9 +21,8 @@ const { chromium } = require('playwright');
     };
   });
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(1500);
-  await p.evaluate(() => { document.querySelector('.nav [data-t=settings]').click(); }); await p.waitForTimeout(400);
-  await p.evaluate(() => document.querySelector('#devs').click()); await p.waitForTimeout(800);
-  await p.evaluate(() => document.querySelector('[data-tile=cams]').click()); await p.waitForTimeout(800);
+  await p.evaluate(() => { document.querySelector('.nav [data-t=cams]').click(); }); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('#cm_clips').click()); await p.waitForTimeout(800);
   const rows = () => p.$$eval('.clrow', (a) => a.map((e) => e.dataset.clip + ':' + (e.querySelector('.cldn.sun') ? 'sun' : e.querySelector('.cldn.moon') ? 'moon' : '-')).join(' '));
   let r = await rows(); if (r !== 'mix-old.mp4:-') errs.push('saved copy first: ' + r);
   await p.evaluate(() => { window.__ready = true; }); await p.waitForTimeout(36000);   // the page asks again every 30 s
