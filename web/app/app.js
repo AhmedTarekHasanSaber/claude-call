@@ -854,6 +854,7 @@
     let body = "";
     if (tab === "home") body = homeTab(s);
     else if (tab === "recents") body = recentsTab();
+    else if (tab === "cams") body = camsTab();
     else if (tab === "callers") body = `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>مين يكلمني</h1></div>
       <p class="hint-p">لكل برنامج اختار يكلمك في إيه، أو اقفله خالص. لو قفلته، طلباته هتفضل على الكمبيوتر بس.</p>${callersCard()}`;
     else body = settingsTab(s);
@@ -869,11 +870,13 @@
       <nav class="nav"><i class="navpill"></i>
         <button data-t="home" class="${tab === "home" ? "on" : ""}">${I.home}<span class="nl">الرئيسية</span></button>
         <button data-t="recents" class="${tab === "recents" ? "on" : ""}">${I.recents}<span class="nl">السجل</span></button>
+        <button data-t="cams" class="${tab === "cams" ? "on" : ""}"><svg viewBox="0 0 256 256">${DEV_ICONS.camOn}</svg><span class="nl">الكاميرات</span></button>
         <button data-t="callers" class="${tab === "callers" ? "on" : ""}">${I.people}<span class="nl">المتصلين</span></button>
         <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}<span class="nl">الإعدادات</span></button>
       </nav>`;
     if (tab === "home") { Arrange.on(app.querySelector("#homearr"), "home", (e) => e.dataset.o); Arrange.on(app.querySelector("#quick"), "quick", (e) => e.dataset.q); }
     if (tab === "settings") arrangeSettings();
+    if (tab === "cams") bindCams();
     app.querySelectorAll(".nav button").forEach((b) => b.onclick = () => { if (tab === b.dataset.t) return; renderHome.from = tab; tab = b.dataset.t; sessionStorage.setItem("tab", tab); renderHome(); });
     // the menu's moves (he sent the Etisalat app's video for them, Dec 12): a bubble slides from the old tab to the new one,
     // the new page comes in from the side it was tapped on, its cards rise one after another
@@ -884,7 +887,7 @@
         if (prev && prev !== cur && !keep) {
           pill.classList.add("still"); place(prev); void pill.offsetWidth; pill.classList.remove("still");
           requestAnimationFrame(() => { place(cur); pill.classList.add("moving"); setTimeout(() => pill.classList.remove("moving"), 420); });
-          const order = ["home", "recents", "callers", "settings"], dir = order.indexOf(tab) > order.indexOf(from) ? "l" : "r";   // RTL: the next tab is to the left
+          const order = ["home", "recents", "cams", "callers", "settings"], dir = order.indexOf(tab) > order.indexOf(from) ? "l" : "r";   // RTL: the next tab is to the left
           const hm = app.querySelector(".home"); hm.classList.add("enter", "from-" + dir); setTimeout(() => hm.classList.remove("enter", "from-l", "from-r"), 700);
           cur.classList.add("pop"); setTimeout(() => cur.classList.remove("pop"), 400);
         } else { pill.classList.add("still"); place(cur); requestAnimationFrame(() => pill.classList.remove("still")); }
@@ -1041,6 +1044,77 @@
       { recent: { label: "كمّل اللي كنت بتتفرج عليه (Plex)", load: () => nasDevices({ op: "tv_recent" }).then((b) => b.recent || []),
         open: (r) => act({ op: "act", what: "tv_resume", item: r.id, offset: r.offset || 0 }, `بكمّل ${r.title} على التلفزيون… ممكن ياخد دقيقة`) } },
       ["اقفله", () => act({ op: "act", what: "tv_off" })]]);
+  }
+  // «الكاميرات» tab (he asked Dec 16: «tab جديد فالبرنامج خاص بالكاميرات بس و عايز فيه control panel»): what he does
+  // with the cameras (live on the TV, the last event, the clips, each camera) and the control panel the NAS keeps in
+  // /data/cam_settings.json (devices act `camset` {key, value}; the state's `camset`): the clips' TV volume (0 = by
+  // their loudness), the live view's volume, the player of each (Claude TV / VLC), the live view on an event, clips on
+  // the TV. Drawn from the saved devices state at once, the NAS's fresh one replaces it.
+  const CAMSET_DEF = { clip_vol: 0, live_vol: 26, live_player: "claude", clip_player: "vlc", event_live: true };
+  function camsState() { try { return JSON.parse(localStorage.getItem("devState") || "null"); } catch (e) { return null; } }
+  function camsTab() {
+    const d = camsState() || {}, cs = Object.assign({}, CAMSET_DEF, d.camset || {}), cams = d.cams || [];
+    const okN = cams.filter((c) => c.ok || c.off).length, clips = d.clips || [];
+    const disc = (c, ico) => `<div class="ic pro" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">${ico}</div>`;
+    const svg = (p) => `<svg viewBox="0 0 256 256" fill="currentColor">${p}</svg>`;
+    const chips = (key, opts) => `<div class="chips camchips" data-ckey="${key}">${opts.map(([v, l]) =>
+      `<button class="chip ${String(cs[key]) === String(v) ? "on" : ""}" data-cval="${esc(String(v))}">${esc(l)}</button>`).join("")}</div>`;
+    const sw = (id, on) => `<button class="dsw ${on ? "on" : ""}" id="${id}" aria-pressed="${!!on}"></button>`;
+    const last = clips.length ? [...clips].sort((a, b) => (b.t || 0) - (a.t || 0))[0] : null;
+    const lastTxt = last && last.t ? new Date(last.t * 1000).toLocaleString("ar-EG", { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
+    const tvApp = d.tv_app_ver || 0;
+    return `
+      <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الكاميرات</h1></div>
+      <div class="arrbox" id="camarr">
+      <div data-c="act"><div class="sec">بسرعة</div>
+      <div class="card">
+        <button class="row" id="cm_live">${disc("#ff6b5a", svg(DEV_ICONS.live))}
+          <div class="ri"><b>${d.live ? "البث شغال على التلفزيون" : "الكاميرات على التلفزيون"}</b><small class="wrap">${d.live ? "دوس تقفله" : "كل الكاميرات في شاشة واحدة على التلفزيون"}</small></div></button>
+        <button class="row" id="cm_last">${disc("#ffb547", svg(DEV_ICONS.tv))}
+          <div class="ri"><b>آخر حدث على التلفزيون</b><small class="wrap">${lastTxt ? "آخر حدث " + esc(lastTxt) : "لسه مفيش أحداث"}</small></div></button>
+        <button class="row" id="cm_clips">${disc("#3e91ff", I.recents)}
+          <div class="ri"><b>الكليبات</b><small class="wrap">${clips.length ? clips.length + " حدث في الأسبوع ده · دوس على أي واحد يشتغل" : "كل حدث بوقته، دوس يشتغل على التلفزيون"}</small></div></button>
+        <button class="row" id="cm_list">${disc(cams.length && okN === cams.length ? "#1fbf62" : "#ff9f0a", svg(DEV_ICONS.camOn))}
+          <div class="ri"><b>الكاميرات وأساميها</b><small class="${cams.length && okN === cams.length ? "ok" : "warn"}">${cams.length ? (okN === cams.length ? cams.length + " شغالين" : okN + " من " + cams.length + " شغالين") : "لسه مفيش بيانات من الـ NAS"}</small></div></button>
+      </div></div>
+      <div data-c="panel"><div class="sec">التحكم</div>
+      <div class="card campanel">
+        <div class="row"><div class="ri"><b>كليبات الحركة على التلفزيون</b><small>أي حركة تطلع على التلفزيون لوحدها</small></div>${sw("cs_tv", d.cams_tv)}</div>
+        <div class="row"><div class="ri"><b>البث الحي وقت الحركة</b><small>التلفزيون يفتح البث وهي بتحصل، والكليب بعدها</small></div>${sw("cs_evlive", cs.event_live)}</div>
+        <div class="row cs"><div class="ri"><b>صوت الكليبات</b><small>${cs.clip_vol ? "ثابت على " + cs.clip_vol : "تلقائي: على قد صوت كل كليب"}</small></div></div>
+        ${chips("clip_vol", [[0, "تلقائي"], [10, "١٠"], [15, "١٥"], [20, "٢٠"], [25, "٢٥"], [30, "٣٠"]])}
+        <div class="row cs"><div class="ri"><b>صوت البث الحي</b><small>صوت التلفزيون وهو بيعرض الكاميرات</small></div></div>
+        ${chips("live_vol", [[10, "١٠"], [15, "١٥"], [20, "٢٠"], [26, "٢٦"], [30, "٣٠"], [35, "٣٥"]])}
+        <div class="row cs"><div class="ri"><b>البث الحي يتعرض على</b><small>Claude TV أسرع وأوضح، VLC لو فيه مشكلة</small></div></div>
+        ${chips("live_player", [["claude", "Claude TV"], ["vlc", "VLC"]])}
+        <div class="row cs"><div class="ri"><b>الكليبات تتعرض على</b><small>${cs.clip_player === "claude" && tvApp && tvApp < 8 ? "Claude TV الجديد لسه بيتسطّب، لحد ما يخلص هتتعرض على VLC" : "Claude TV فيه قايمة الكليبات كمان"}</small></div></div>
+        ${chips("clip_player", [["vlc", "VLC"], ["claude", "Claude TV"]])}
+      </div></div>
+      </div>
+      ${d.camset ? "" : `<p class="hint-p">بجيب الإعدادات من الـ NAS…</p>`}`;
+  }
+  function bindCams() {
+    const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
+    const keep = (b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} if (tab === "cams") renderHome(); } return b; };
+    const act = (cmd, wait) => { if (wait) toast(wait); return nasDevices(cmd).then((b) => { keep(b); toast(b.result || "✓"); }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
+    const local = (f) => { const d = camsState() || {}; f(d); try { localStorage.setItem("devState", JSON.stringify(d)); } catch (e) {} renderHome(); };
+    on("cm_live", () => { native.vibrate(15); act({ op: "act", what: "live_toggle" }, (camsState() || {}).live ? "بقفل البث…" : "بفتح الكاميرات على التلفزيون… ثواني"); });
+    on("cm_last", () => { native.vibrate(15); act({ op: "act", what: "clip_tv" }, "ببعت آخر حدث للتلفزيون…"); });
+    on("cm_clips", () => devicesSheet("clips"));
+    on("cm_list", () => devicesSheet("camlist"));
+    on("cs_tv", () => { native.vibrate(15); const v = !(camsState() || {}).cams_tv; local((d) => d.cams_tv = v);
+      act({ op: "set", cams_tv: v }).then(() => toast(v ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع")); });
+    on("cs_evlive", () => { native.vibrate(15); const cs = Object.assign({}, CAMSET_DEF, (camsState() || {}).camset || {}), v = !cs.event_live;
+      local((d) => d.camset = Object.assign({}, cs, { event_live: v })); act({ op: "act", what: "camset", key: "event_live", value: v }); });
+    app.querySelectorAll("[data-ckey] [data-cval]").forEach((b) => b.onclick = () => {
+      const key = b.parentElement.dataset.ckey, raw = b.dataset.cval, v = /^\d+$/.test(raw) ? +raw : raw;
+      native.vibrate(10); const cs = Object.assign({}, CAMSET_DEF, (camsState() || {}).camset || {});
+      if (String(cs[key]) === raw) return;
+      local((d) => d.camset = Object.assign({}, cs, { [key]: v })); act({ op: "act", what: "camset", key, value: v });
+    });
+    Arrange.on(app.querySelector("#camarr"), "cams", (e) => e.dataset.c);
+    // the NAS's fresh state (settings, cameras, clips) once per opening
+    if (!bindCams.asked || Date.now() - bindCams.asked > 60000) { bindCams.asked = Date.now(); nasDevices({ op: "get" }).then(keep).catch(() => {}); }
   }
   // «سجل البيت»: what happened in the house (camera events, power cuts, problems and their fixes, the TV on the
   // network, internet hogs, Windows Update blocks, desk moves, NAS updates), newest first, by day; kept on the phone
@@ -2442,6 +2516,8 @@
     });
     document.body.appendChild(sheet); draw();
     if (then === "usage") usageView();
+    else if (then === "clips") { if (d) clipsView(); else toast("لسه مفيش بيانات من الـ NAS"); }
+    else if (then === "camlist") { const t = d && sheet.querySelector('[data-tile="camlist"]'); if (t) t.click(); else toast("لسه مفيش بيانات من الـ NAS"); }
     else if (then === "power") { if (d) powerView(); else toast("لسه مفيش بيانات من الـ NAS"); }
     else if (then === "netq") { if (d && d.netq && d.netq.at) powerView("net"); else toast("لسه مفيش أرقام لخط النت من الراوتر"); }
     // opened straight from a button (home «الكهربا», «النت النهارده»…): «رجوع» goes back to where he tapped, not to «الأجهزة»

@@ -694,6 +694,9 @@ def serve_clips(outside=False):
             self.send_response(204); self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST"); self.send_header("Access-Control-Allow-Headers", "Content-Type"); self.end_headers()
         def do_GET(self):
+            if self.path.split("?")[0] == "/clips.json" and not outside:   # Claude TV's clips screen (v8): the same list as the phone's
+                try: return self._send(200, {"clips": [{k: c.get(k) for k in ("name", "t", "dur", "cams", "night", "mix")} for c in _clips_list()]})
+                except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if not self.path.startswith("/cc/"):
                 return self._send(404, {"error": "no"}) if outside else super().do_GET()
             try: code, body, ctype = lan_get(self.path)
@@ -998,8 +1001,36 @@ def _loudness(fp):
 _tv_range = {"max": 0}
 _loud_why = ["no number"]
 
+# «الكاميرات» tab's control panel (he asked Dec 16): what the clips and the live view do on the TV, set from the phone.
+CAM_SET = "/data/cam_settings.json"
+CAM_SET_DEFAULT = {"clip_vol": 0,          # 0 = by the clip's loudness around 20 (18..32); else this TV volume for every clip
+                   "live_vol": 26,         # the TV volume while the cameras show live
+                   "live_player": "claude",   # claude = Claude TV straight from the cameras; vlc = the NAS's stream in VLC
+                   "clip_player": "vlc",   # vlc / claude: what plays a clip on the TV
+                   "event_live": True}     # an event starting opens the cameras live on the TV at once
+
+def cam_set(key=None, value=None):
+    """The settings (defaults filled in); with key: set one, checked, and return them all."""
+    try: c = dict(CAM_SET_DEFAULT, **{k: v for k, v in json.load(open(CAM_SET)).items() if k in CAM_SET_DEFAULT})
+    except (OSError, ValueError, AttributeError): c = dict(CAM_SET_DEFAULT)
+    if key in CAM_SET_DEFAULT:
+        d = CAM_SET_DEFAULT[key]
+        if isinstance(d, bool): v = bool(value) if not isinstance(value, str) else value.lower() in ("1", "true", "on", "yes")
+        elif isinstance(d, int):
+            try: v = max(0, min(60, int(float(value))))
+            except (TypeError, ValueError): return c   # not a number: nothing changes
+        else: v = value if value in (("claude", "vlc")) else d
+        if key == "live_vol" and v == 0: v = d
+        c[key] = v
+        try: json.dump(c, open(CAM_SET, "w"))
+        except OSError: pass
+        diag(f"camera settings: {key} = {v}")
+    return c
+
 def clip_volume(fp):
     """The TV volume for this clip: CLIP_VOL at CLIP_REF_LUFS, up for a quieter clip and down for a louder one."""
+    fixed = cam_set().get("clip_vol") or 0
+    if fixed: return int(fixed), None   # he set one volume for every clip («الكاميرات» → التحكم)
     base = int(CLIP_VOL); lufs = clip_loudness(fp)
     if lufs is None: return base, None
     if not _tv_range["max"]:   # «volume is 10 in range [0..100]»: on a 0..100 TV one step is about 1 dB, on 0..15 about 3 dB
@@ -1018,6 +1049,9 @@ last_play = {"name": "", "played": False, "why": ""}   # the last clip on the TV
 TV_PLAYERS = ["org.videolan.vlc", "com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro", "com.brouken.player", "org.xbmc.kodi"]
 TV_PLAYER = "/data/tv_player.json"
 def _tv_player():
+    v = tv("appver", TV_APP).strip() if cam_set().get("clip_player") == "claude" else ""
+    if v.isdigit() and int(v) >= 8:
+        return TV_APP   # he picked Claude TV for the clips (v8 plays a clip the NAS sends)
     try: return json.load(open(TV_PLAYER)).get("pkg") or TV_PLAYERS[0]
     except (OSError, ValueError): return TV_PLAYERS[0]
 
@@ -2653,7 +2687,8 @@ def _live_app(urls, labels):
     try: pick = [(n, _tv_url(u, lan)) for n, u in pick]
     except OSError as e: cam_log(f"live view: couldn't pass the cameras' relay to the TV: {e}"); return None
     # lag: how far the relay runs behind what the camera films, so Claude TV's clock shows the cameras' time (Dec 15)
-    cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1)} for n, u in pick]
+    nas = f"http://{lan}:{FACE_PORT}" if lan else ""   # Claude TV keeps it for its clips screen (v8)
+    cams = [{"n": n, "l": labels.get(n) or n, "lo": u, "hi": _hi(u), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1), "nas": nas} for n, u in pick]
     b64 = base64.b64encode(json.dumps(cams, ensure_ascii=False).encode()).decode()
     _tv_take("live view")
     if not tv("status").startswith("on"):
@@ -2670,7 +2705,7 @@ def _live_app(urls, labels):
         if up.startswith(TV_APP): break
     else:
         cam_log(f"live view: Claude TV didn't come up ({_mask(up[:60] or out[-80:])})"); return None
-    _vol_after(lambda: (_tv_vol0(), LIVE_VOL)[1])   # his volume noted, then the live one: after the picture (he said Dec 15)
+    _vol_after(lambda: (_tv_vol0(), str(cam_set().get('live_vol') or LIVE_VOL))[1])   # his volume noted, then the live one: after the picture (he said Dec 15)
     seen, why, t0 = set(), "", time.time()
     while time.time() - t0 < 25 and len(seen) < len(cams):   # a picture from each camera (or at least one) in 25 s
         time.sleep(3); seen, why = _tv_app_seen()
@@ -2771,7 +2806,7 @@ def _live_start(on_tv):
         return _live_fail("مفيش لينكات الكاميرات لسه، بجهّزها", f"{RTSP_FILE}: {e}.")
     try: labels = {c.get("name"): c.get("label") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if not c.get("off")}
     except (OSError, ValueError): labels = {}
-    if on_tv and _tv_app_ready():   # Claude TV: straight from the cameras, under a second behind
+    if on_tv and cam_set().get("live_player") != "vlc" and _tv_app_ready():   # Claude TV: straight from the cameras, under a second behind
         r = _live_app(urls, labels)
         if r: return r
         cam_log("live view: the NAS's stream in VLC instead")
@@ -2861,7 +2896,7 @@ def _live_start(on_tv):
         cam_log(f"live view: no player came up ({up[:60] or out[-80:]})" + (", trying again" if not k else ""))
     else:
         live_stop("no player"); return _live_fail("التلفزيون مافتحش البث", f"`tv clip` قال: {out[-150:]}؛ اللي قدام على التلفزيون: {up[:80]}.")
-    _vol_after(lambda: (_tv_vol0(), LIVE_VOL)[1])   # after the picture (he said Dec 15)
+    _vol_after(lambda: (_tv_vol0(), str(cam_set().get('live_vol') or LIVE_VOL))[1])   # after the picture (he said Dec 15)
     cam_log(f"live view on TV: {', '.join(c[0] for c in cams)} ({up[:40]})")
     problem_ok("live-tv")
     threading.Thread(target=_live_watch, args=(live["p"],), daemon=True).start()
@@ -2963,6 +2998,7 @@ def event_live(cams):
     for k in [k for k, v in st.items() if time.time() - v > 600]: del st[k]
     for c in cams: st[c] = time.time()   # the motion moving camera to camera: the round waits for each one's clip
     if not os.path.exists(FACE_ON_FILE) or EVLIVE["on"] or clip_busy.locked() or live["p"] or live.get("app"): return
+    if not cam_set().get("event_live", True): return   # he turned «الحدث لايف أول ما يبدأ» off
     EVLIVE.update(on=time.time(), up=0)
     cam_log(f"event started on {', '.join(cams)}: the cameras live on the TV now")
     r = live_start()
@@ -6343,7 +6379,7 @@ def devices_state():
         "cats": [[k, label] for k, label, _, _ in TAG_CATS] + [["other", "حاجات تانية"]],
         "tags": [{"name": t, "say_as": (c.get("say_as") or {}).get(t, ""), "off": off.get(t) or [],
                   "last": seen.get(t, ["", ""])[0], "last_cat": seen.get(t, ["", ""])[1]} for t in c.get("tags") or []],
-        "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams], "ui_order": ui_order(),
+        "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams], "ui_order": ui_order(), "camset": cam_set(),
         "tv": _tv_status_quick(),
         "tv_apps": [{"id": k, "name": n} for k, n, _ in TV_APPS if not (_tv_pkgs["found"] or {}) or k in _tv_pkgs["found"]],   # his apps the TV has (all four until it was asked)
         "hosts": _hosts_online(),
@@ -7078,6 +7114,7 @@ def devices(msg):
                     _tvo_drop(); live_stop("he opened an app on the TV", restore=False)
                 res = tv_app_open(str(req.get("app") or ""))
             elif what == "nas_update": res = nas_update()
+            elif what == "camset": c = cam_set(str(req.get("key") or ""), req.get("value")); res = "اتحفظ"   # «الكاميرات» → التحكم
             elif what == "live_on": res = live_start()
             elif what == "live_off": live_stop("the owner"); res = "البث اتقفل"
             elif what == "desk":   # the office desk, straight from a call (no Claude in between: he waits on the line)

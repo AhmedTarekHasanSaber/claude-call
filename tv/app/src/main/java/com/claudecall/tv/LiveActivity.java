@@ -157,7 +157,17 @@ public class LiveActivity extends Activity {
             String js;
             if (cams != null) { js = new String(Base64.decode(cams, Base64.DEFAULT), "UTF-8"); sp.edit().putString("cams", js).apply(); }
             else js = sp.getString("cams", "[]");   // opened from the TV's home: the cameras the house sent last
-            build(new JSONArray(js));
+            JSONArray arr = new JSONArray(js);
+            // the NAS's clips address rides with the cameras (for «كليبات الكاميرات»)
+            for (int k = 0; k < arr.length(); k++) {
+                JSONObject o = arr.optJSONObject(k); String nas = o == null ? "" : o.optString("nas");
+                if (nas.startsWith("http")) {
+                    if (nas.endsWith("/")) nas = nas.substring(0, nas.length() - 1);
+                    if (!nas.equals(sp.getString("nas", null))) sp.edit().putString("nas", nas).apply();
+                    break;
+                }
+            }
+            build(arr);
         } catch (Exception e) {
             Log.e(TAG, "bad camera list: " + e.getClass().getSimpleName());
             build(new JSONArray());
@@ -327,6 +337,11 @@ public class LiveActivity extends Activity {
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE
                 || code == KeyEvent.KEYCODE_MUTE) return volumeKey(code);
+        if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_GUIDE) {
+            Log.i(TAG, "clips opened from the live view");
+            startActivity(new Intent(this, ClipsActivity.class));
+            return true;
+        }
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
             int k = full >= 0 ? full : focused();
             if (k >= 0) { toggle(k); return true; }

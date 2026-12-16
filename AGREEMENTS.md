@@ -424,6 +424,21 @@ Rules for whoever changes this project (a person or Claude):
   (`_mix_no_clip`). The split screens made before the ffmpeg 5.1 fix with no sound (06:53, 07:04) are made again once
   from the recordings, which have the sound (`remix_silent_once`; the old one stays if the new isn't better).
 
+## The «الكاميرات» tab and Claude TV's clips (he asked Dec 16)
+- The phone app has its own tab «الكاميرات» (between «السجل» and «المتصلين»; `camsTab` / `bindCams` in app.js): quick rows
+  (cameras live on the TV = act `live_toggle`, the last event = `clip_tv`, «الكليبات» = `devicesSheet("clips")`, the cameras
+  and their names = `devicesSheet("camlist")`; «رجوع» lands back on the tab) and «التحكم», arrangeable (`Arrange` key `cams`).
+- The control panel's choices live on the NAS in `/data/cam_settings.json` (`cam_set`, devices act `camset` {key, value},
+  the state's `camset`): `clip_vol` (0 = by each clip's loudness, else that TV volume for every clip), `live_vol` (the live
+  view's volume), `live_player` (claude = Claude TV, vlc = the NAS's stream in VLC), `clip_player` (vlc / claude: Claude TV
+  from v8, else VLC), `event_live` (an event opens the live view at once), plus «كليبات الحركة على التلفزيون» (`cams_tv`).
+  A bad value changes nothing. Tests: `cams_tab_ui.js`, `CamSettings`.
+- Claude TV 8 (`tv/…/ClipsActivity.java`, launcher «كليبات الكاميرات», MENU / INFO in the live view): the clips like the
+  phone's (days, 24-hour times, sun / moon, OK = pick / take back / stop, numbers in the play order), a panel on the right
+  that hides while a clip plays; it reads only `/clips.json` from the NAS (`serve_clips`, a few KB, no thumbnails) and
+  streams the clip it plays (nothing kept on the TV). It learns the NAS's address from the `nas` field of the live view's
+  camera list. A clip the NAS sends: `tv clipwith com.claudecall.tv <url>` (VIEW, video/mp4), MediaSession PLAYING.
+
 ## The TV's menu (he said Dec 15)
 - «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`
   presses the remote's volume keys for the difference, a few first, so a TV that ignores them isn't flooded.

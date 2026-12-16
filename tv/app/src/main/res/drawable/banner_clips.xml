@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the TV home row tile of «كليبات الكاميرات»: the app's warm tile, three clip rows and a play mark -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FF1F1F1F" android:pathData="M12,0H308A12,12 0 0 1 320,12V168A12,12 0 0 1 308,180H12A12,12 0 0 1 0,168V12A12,12 0 0 1 12,0Z" />
+    <path android:fillColor="#FFE8734A" android:pathData="M150,40H222A6,6 0 0 1 228,46V58A6,6 0 0 1 222,64H150A6,6 0 0 1 144,58V46A6,6 0 0 1 150,40Z" />
+    <path android:fillColor="#FFF2A65A" android:pathData="M150,78H222A6,6 0 0 1 228,84V96A6,6 0 0 1 222,102H150A6,6 0 0 1 144,96V84A6,6 0 0 1 150,78Z" />
+    <path android:fillColor="#FFE8734A" android:pathData="M150,116H222A6,6 0 0 1 228,122V134A6,6 0 0 1 222,140H150A6,6 0 0 1 144,134V122A6,6 0 0 1 150,116Z" />
+    <path android:fillColor="#FFF2A65A" android:pathData="M96,62L132,90L96,118Z" />
+</vector>

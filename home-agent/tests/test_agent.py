@@ -1029,6 +1029,25 @@ class BrainMoveCompare(unittest.TestCase):
         self.assertNotIn("x:", out)   # rows under other headings are not folders
 
 
+
+class CamSettings(Base):
+    """«الكاميرات» → التحكم (he asked Dec 16): each choice is checked and kept; a wrong one changes nothing."""
+    def setUp(self):
+        super().setUp(); self.f = os.path.join(self.d, "cs.json"); self.old = agent.CAM_SET; agent.CAM_SET = self.f
+    def tearDown(self): agent.CAM_SET = self.old
+    def test_kept_and_checked(self):
+        self.assertEqual(agent.cam_set(), agent.CAM_SET_DEFAULT)
+        agent.cam_set("clip_vol", 20); agent.cam_set("live_player", "vlc"); agent.cam_set("event_live", False)
+        c = agent.cam_set()
+        self.assertEqual((c["clip_vol"], c["live_player"], c["event_live"]), (20, "vlc", False))
+        agent.cam_set("clip_vol", "abc"); agent.cam_set("clip_vol", 500); agent.cam_set("live_player", "kodi"); agent.cam_set("live_vol", 0)
+        c = agent.cam_set()
+        self.assertEqual((c["clip_vol"], c["live_player"], c["live_vol"]), (60, "claude", 26))
+        agent.cam_set("nope", 1); self.assertNotIn("nope", agent.cam_set())
+    def test_fixed_clip_volume(self):
+        agent.cam_set("clip_vol", 22)
+        self.assertEqual(agent.clip_volume("/nothing.mp4"), (22, None))
+
 if __name__ == "__main__":
     unittest.main()
 
