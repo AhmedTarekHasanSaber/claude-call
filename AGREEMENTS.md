@@ -482,4 +482,11 @@ Rules for whoever changes this project (a person or Claude):
 - ntfy.sh allows 250 posts a day per address: the NAS counts and shares them (`ntfy.SPARE`), the house talks on the
   Wi-Fi first (Dec 12).
 - A Python name defined twice silently replaces the first: guarded by `test_no_shadow.py` (Dec 13).
+- The NAS's «Microsoft (حاجات تانية)» (Dec 16 «ليه الناس ساحب من مايكروسوفت و جوجل»: 394 MB by noon, 1.2 GB the day
+  before) was its own updates: each home-agent commit took GitHub's tarball of the whole repo (58 MB, the APKs in
+  dist/) twice (`_verify` here, `_deploy` on the NAS), on GitHub's Azure addresses. Now `_stage` takes home-agent's
+  top-level files only, by git hash (`/data/agent_src`, a file that didn't change is never downloaded again), into
+  `/data/agent_stage`; the NAS copies them from there and keeps what they replaced in `.prev/` (the way back); the
+  whole tarball only if the staged files can't be read. ~0.6 MB the first time, then a few KB. Test
+  `UpdateTakesOnlyItsFiles`. Never download the whole repo from the NAS again (dist/ holds the APKs).
 - The NAS doesn't update while one of its Claude jobs runs (`JOBS[0]` in `nas_update`): a fix can wait for it.

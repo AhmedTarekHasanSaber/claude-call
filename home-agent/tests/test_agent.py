@@ -1503,3 +1503,70 @@ class TvLayers(unittest.TestCase):
         self.assertEqual(agent._layers_note(lay, "claudecall"), "957x538 V0_SRGB ×2")
         self.assertEqual(agent._layers_note(lay, "vlc"), "1280x720 V0_BT709")
         self.assertEqual(agent._layers_note("", "vlc"), "no video layer seen")
+
+
+class UpdateTakesOnlyItsFiles(Base):
+    """Dec 16 «ليه الناس ساحب من مايكروسوفت»: each update took the whole repo (58 MB with the APKs) twice."""
+    def test_stage_downloads_only_what_changed(self):
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        for k, v in {"SRC_CACHE": t + "/src", "SRC_STAGE": t + "/stage"}.items():
+            self.addCleanup(setattr, agent, k, getattr(agent, k)); setattr(agent, k, v)
+        here = os.path.join(os.path.dirname(__file__), "..")
+        files = {"agent.py": b"print('a')\n", "tv.sh": b"#!/bin/sh\n", "Dockerfile": b"FROM x\n"}
+        for n, b in files.items():   # the same hash git gives the file
+            if n == "Dockerfile":
+                h = subprocess.run(["git", "hash-object", "--stdin"], input=b, capture_output=True, cwd=here).stdout.decode().strip()
+                self.assertEqual(agent._git_blob(b), h)
+        got = []
+        class R:
+            def __init__(s, b): s.b = b
+            def read(s): return s.b
+        def fake(req, timeout=0):
+            url = req.full_url if hasattr(req, "full_url") else req
+            self.assertNotIn("codeload", url); self.assertNotIn("tar.gz", url)
+            if "/contents/home-agent" in url:
+                return R(json.dumps([{"name": n, "type": "file", "sha": agent._git_blob(b)} for n, b in files.items()]
+                                    + [{"name": "tests", "type": "dir", "sha": "0" * 40}]).encode())
+            got.append(url.rsplit("/", 1)[1]); return R(files[url.rsplit("/", 1)[1]])
+        self.addCleanup(setattr, agent.urllib.request, "urlopen", agent.urllib.request.urlopen)
+        agent.urllib.request.urlopen = fake
+        self.assertEqual(agent._stage("a" * 40)[0], 3)
+        self.assertEqual(sorted(got), sorted(files)); self.assertEqual(sorted(os.listdir(t + "/stage")), sorted(files))
+        got.clear(); files["agent.py"] = b"print('b')\n"
+        n, size = agent._stage("b" * 40)
+        self.assertEqual(got, ["agent.py"]); self.assertEqual(size, len(files["agent.py"]))
+        self.assertEqual(open(t + "/stage/agent.py", "rb").read(), files["agent.py"])
+
+    def test_deploy_script_copies_the_stage_and_can_go_back(self):
+        real_run = subprocess.run; sent = []
+        def fake_run(cmd, input=None, **k):
+            sent.append(input)
+            class P: returncode = 0; stdout = stderr = ""
+            return P()
+        self.addCleanup(setattr, agent.subprocess, "run", agent.subprocess.run); agent.subprocess.run = fake_run
+        for k in ("DEPLOYED", "UPDATE_LOG"):
+            self.addCleanup(setattr, agent, k, getattr(agent, k)); setattr(agent, k, tempfile.mktemp())
+        self.assertEqual(agent._deploy("b" * 40, "a" * 40), "")
+        script = sent[0]
+        self.assertIn("cp -R data/agent_stage/. .", script)
+        # run it for real on a fake NAS folder (docker says the new one is up, then that it isn't)
+        for up in ("running 0", "restarting 3"):
+            d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
+            os.makedirs(d + "/data/agent_stage"); os.makedirs(d + "/bin")
+            open(d + "/agent.py", "w").write("old\n"); open(d + "/_version.py", "w").write('SHA = "old"\n')
+            open(d + "/data/agent_stage/agent.py", "w").write("new\n"); open(d + "/data/agent_stage/tv.sh", "w").write("tv\n")
+            open(d + "/data/agent_stage/.dockerignore", "w").write("new\n"); open(d + "/.dockerignore", "w").write("old\n")
+            open(d + "/bin/docker", "w").write(f"#!/bin/sh\n[ \"$1\" = inspect ] && echo {up}\nexit 0\n"); os.chmod(d + "/bin/docker", 0o755)
+            open(d + "/bin/sleep", "w").write("#!/bin/sh\nexit 0\n"); os.chmod(d + "/bin/sleep", 0o755)
+            open(d + "/bin/curl", "w").write(f"#!/bin/sh\ntouch {d}/curled\nexit 1\n"); os.chmod(d + "/bin/curl", 0o755)
+            s = script.replace("/volume1/docker/claude-home", d).replace("export PATH=$PATH:", f"export PATH={d}/bin:$PATH:")
+            r = real_run(["sh", "-c", s], capture_output=True, text=True, timeout=30)
+            self.assertFalse(os.path.exists(d + "/curled"), "the whole repo was downloaded")
+            if up == "running 0":
+                self.assertEqual(open(d + "/agent.py").read(), "new\n"); self.assertTrue(os.path.exists(d + "/tv.sh"))
+                self.assertEqual(open(d + "/.dockerignore").read(), "new\n")
+                self.assertIn("b" * 40, open(d + "/_version.py").read())
+            else:
+                self.assertEqual(open(d + "/agent.py").read(), "old\n", r.stdout + r.stderr)
+                self.assertEqual(open(d + "/.dockerignore").read(), "old\n")
+                self.assertIn("a" * 40, open(d + "/_version.py").read())

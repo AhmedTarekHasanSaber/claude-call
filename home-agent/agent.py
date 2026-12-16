@@ -5343,6 +5343,47 @@ def lines_seed_once():
         diag(f"lines seeded: {u140} (140) left 0, {u225} (225) left 14.81 GB")
     except Exception as e: diag(f"lines seed failed: {e}")
 
+NASNET_PROBE = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
+echo == netio; docker stats --no-stream --format '{{.Name}} {{.NetIO}}' 2>&1 | head -40
+echo == up; docker ps --format '{{.Names}} {{.RunningFor}} {{.Image}}' 2>&1 | head -40
+IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null)
+L=$(docker inspect -f '{{.Name}}={{.State.Pid}}' $(docker ps -q) 2>/dev/null | tr -d / | tr '\n' ' ')
+echo == peers
+[ -n "$IMG" ] && docker run --rm --privileged --pid=host --net=none --entrypoint= $IMG sh -c '
+for e in '"$L"' host=1; do n=${e%%=*}; p=${e#*=}
+  nsenter -t $p -n ss -tniH state established 2>/dev/null | awk -v n=$n "
+    /^[0-9]/ { peer = \$4 } / bytes_received:/ { for (i=1;i<=NF;i++) if (\$i ~ /^bytes_received:/) { split(\$i, a, \":\"); if (a[2] > 1000000) print n, peer, int(a[2]/1e6) \" MB\" } }"
+done | sort -u | sort -k3 -nr | head -40' 2>&1"""
+
+def nasnet_probe_once():
+    """Dec 16 «ليه الناس ساحب من مايكروسوفت و جوجل»: once, read-only: each container's internet so far (docker stats),
+    the open connections of each with more than 1 MB in (who talks to whom), and today's / yesterday's addresses behind
+    the NAS's unclear names with their owners. /data/nasnet_probe.txt, -diag probe «nasnet»."""
+    mark = "/data/nasnet_probe_1216"
+    if os.path.exists(mark): return
+    time.sleep(240)
+    try: out = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", NASNET_PROBE], capture_output=True, text=True, errors="replace", timeout=240).stdout
+    except Exception as e: out = f"ssh: {e}"
+    try:
+        un = json.load(open(USAGE_NAMES)); ipn = json.load(open(IP_NAMES))
+        for day in sorted(un.get("gip", {}))[-2:]:
+            for m, d in un["gip"][day].items():
+                if not m.startswith("6c:1f:f7"): continue
+                out += f"\n== unclear {day} {m}\n" + "\n".join(f"{ip} {b / 1e6:.1f} MB {' | '.join((ipn.get(ip) or [])[:3])}"
+                                                            for ip, b in sorted(d.items(), key=lambda x: -x[1])[:15])
+        for day in sorted(un.get("days", {}))[-2:]:
+            for m, labs in un["days"][day].items():
+                if m.startswith("6c:1f:f7"):
+                    out += f"\n== names {day} {m}: " + ", ".join(f"{k} {v / 1e6:.0f}" for k, v in sorted(labs.items(), key=lambda x: -x[1])[:10])
+    except Exception as e: out += f"\n== local: {e}"
+    out = _mask(out)
+    try: open("/data/nasnet_probe.txt", "w").write(out)
+    except OSError: pass
+    open(mark, "w").write(time.ctime())
+    for i in range(0, min(len(out), 14000), 3400):
+        ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "nasnet", "part": i // 3400, "out": out[i:i + 3400]})
+        time.sleep(3)
+
 def lines_seed_1216():
     """Dec 16 he sent the 225 GB line's app: 210.38 GB left, while ours said 208.95 (16.05 used against the company's
     14.62 since the 15th). Once: the ratio 14.62 / 16.05 as the line's factor, and his reading as its anchor (what the
@@ -5809,24 +5850,64 @@ def _latest_sha():
     sha = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())[0]["sha"]
     return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else ""
 
+# Dec 16 he asked why the NAS pulls so much from «Microsoft» (394 MB that morning, 1.2 GB the day before): each update
+# took GitHub's tarball of the WHOLE repo (58 MB: the phone and TV APKs are in dist/) twice, once here to check it and
+# once on the NAS to deploy it, ~116 MB per home-agent commit, on GitHub's Azure addresses. Now only home-agent's own
+# files (~1 MB), and only the ones that changed: each is kept by its git hash in /data/agent_src (any version that had
+# it reuses it), the version is put together in /data/agent_stage, checked there, and the NAS copies it from there.
+SRC_CACHE, SRC_STAGE = "/data/agent_src", "/data/agent_stage"
+
+def _git_blob(data):
+    import hashlib
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+def _stage(sha):
+    """home-agent's top-level files at sha in SRC_STAGE (folders like tests/ and workspace/ are not part of the image).
+    -> (number of files, bytes downloaded) or raises."""
+    import shutil
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/contents/home-agent?ref={sha}",
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "claude-home-agent"})
+    files = [e for e in json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+             if e.get("type") == "file" and re.fullmatch(r"[\w.-]+", e.get("name", "")) and re.fullmatch(r"[0-9a-f]{40}", e.get("sha", ""))]
+    if not any(e["name"] == "agent.py" for e in files): raise ValueError("مفيش agent.py في النسخة")
+    os.makedirs(SRC_CACHE, exist_ok=True)
+    got = 0
+    for e in files:
+        c = os.path.join(SRC_CACHE, e["sha"])
+        if os.path.exists(c):
+            with open(c, "rb") as f:
+                if _git_blob(f.read()) == e["sha"]: continue
+        data = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/{sha}/home-agent/{e['name']}", timeout=60).read()
+        if _git_blob(data) != e["sha"]: raise ValueError(f"{e['name']}: what came isn't the file in the version")
+        with open(c + ".tmp", "wb") as f: f.write(data)
+        os.replace(c + ".tmp", c); got += len(data)
+    shutil.rmtree(SRC_STAGE, ignore_errors=True); os.makedirs(SRC_STAGE)
+    for e in files:
+        shutil.copyfile(os.path.join(SRC_CACHE, e["sha"]), os.path.join(SRC_STAGE, e["name"]))
+        os.chmod(os.path.join(SRC_STAGE, e["name"]), 0o644)
+    os.chmod(SRC_STAGE, 0o755)
+    keep = {e["sha"] for e in files}   # the cache keeps this version's files and what came in the last 2 weeks
+    for f in os.listdir(SRC_CACHE):
+        fp = os.path.join(SRC_CACHE, f)
+        if f not in keep and time.time() - os.path.getmtime(fp) > 14 * 86400: os.remove(fp)
+    return len(files), got
+
 def _verify(sha):
-    """Download the new version here first and make sure every .py compiles with this container's Python
+    """Put the new version together here first (`_stage`) and make sure every .py compiles with this container's Python
     (the one it will run on). A broken version is never deployed: that is what left the agent restarting once."""
-    import tempfile, py_compile, tarfile, io
-    data = urllib.request.urlopen(f"https://codeload.github.com/{REPO}/tar.gz/{sha}", timeout=60).read()
+    import tempfile, py_compile, shutil
+    try: n, got = _stage(sha)
+    except Exception as e: return f"مقدرتش أجيب النسخة: {str(e)[:150]}"
+    _ulog(f"{sha[:7]}: {n} files, {got / 1e3:.0f} KB downloaded")
+    root = SRC_STAGE
     with tempfile.TemporaryDirectory() as t:
-        with tarfile.open(fileobj=io.BytesIO(data)) as tf:
-            tf.extractall(t, members=[m for m in tf.getmembers() if "/home-agent/" in m.name and ".." not in m.name])
-        root = os.path.join(t, f"claude-call-{sha}", "home-agent")
-        if not os.path.exists(os.path.join(root, "agent.py")): return "مفيش agent.py في النسخة"
         for f in os.listdir(root):
             if f.endswith(".py"):
-                try: py_compile.compile(os.path.join(root, f), doraise=True)
+                try: py_compile.compile(os.path.join(root, f), cfile=os.path.join(t, f + "c"), doraise=True)
                 except py_compile.PyCompileError as e: return f"{f}: {str(e)[-200:]}"
         # compiling is not enough (Dec 12: agent.py read a router/ folder at start; the image takes only *.py, so it
         # crashed on every start and the house was down all night): load it the way the image has it, *.py only
         img = os.path.join(t, "img"); os.makedirs(img)
-        import shutil
         for f in os.listdir(root):
             if f.endswith(".py"): shutil.copy(os.path.join(root, f), img)
         env = dict(os.environ, CLAUDE_CALL_CHANNEL="verify-only", CLAUDE_CALL_HOME_SECRET="verify-only")
@@ -5841,19 +5922,25 @@ def _deploy(sha, old):
     the old version goes back by itself."""
     d = "/volume1/docker/claude-home"
     # workspace/ is left alone: the container owns the files in it, and tar failing on them stopped every update (seen)
-    get = lambda h: (f"curl -sfL https://codeload.github.com/{REPO}/tar.gz/{h} | "
-                     f"tar xz --strip-components=2 --exclude='*/home-agent/workspace' --exclude='*/home-agent/workspace/*' claude-call-{h}/home-agent")
+    # the files come from data/agent_stage (put together and checked by `_verify`); what they replace goes to .prev/,
+    # the way back (no second download of the old version)
     script = f"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 cd {d} || exit 1
-{get(sha)} || {{ echo "$(date '+%F %T') {sha[:7]}: download failed" >> data/update.log; exit 1; }}
+rm -rf .prev && mkdir .prev && for f in data/agent_stage/* data/agent_stage/.[!.]* *.py *.sh; do b=${{f##*/}}; [ -f "$b" ] && cp -p "$b" .prev/; done
+if ! {{ [ -f data/agent_stage/agent.py ] && cp -R data/agent_stage/. .; }}; then
+  # the staged files couldn't be read: the old way once (the whole repo), so an update is never stuck
+  echo "$(date '+%F %T') {sha[:7]}: staged files not usable, whole download" >> data/update.log
+  curl -sfL https://codeload.github.com/{REPO}/tar.gz/{sha} | tar xz --strip-components=2 --exclude='*/home-agent/workspace' --exclude='*/home-agent/workspace/*' claude-call-{sha}/home-agent \
+    || {{ echo "$(date '+%F %T') {sha[:7]}: download failed" >> data/update.log; cp -pR .prev/. .; exit 1; }}
+fi
 echo 'SHA = "{sha}"' > _version.py
-docker compose up -d --build > /tmp/claude-home-build.log 2>&1 || {{ echo "$(date '+%F %T') {sha[:7]}: build failed: $(tail -c 300 /tmp/claude-home-build.log | tr '\n' ' ')" >> data/update.log; exit 1; }}
+docker compose up -d --build > /tmp/claude-home-build.log 2>&1 || {{ echo "$(date '+%F %T') {sha[:7]}: build failed: $(tail -c 300 /tmp/claude-home-build.log | tr '\n' ' ')" >> data/update.log; cp -pR .prev/. .; exit 1; }}
 sleep 90
 st=$(docker inspect -f '{{{{.State.Status}}}} {{{{.RestartCount}}}}' claude-home 2>/dev/null)
 echo "after 90 s: $st"
 case "$st" in "running 0") exit 0;; esac
 """ + (f"""echo "not up: back to {old[:7]}"
-{get(old)} && echo 'SHA = "{old}"' > _version.py && docker compose up -d --build
+cp -pR .prev/. . && echo 'SHA = "{old}"' > _version.py && docker compose up -d --build
 echo "$(date '+%F %T') rolled back {sha[:7]} -> {old[:7]} ($st)" >> data/update.log
 """ if old else "")
     p = subprocess.run(["ssh", "nas", "cat > /tmp/claude-home-update.sh"], input=script, capture_output=True, text=True, timeout=30)
@@ -7259,6 +7346,7 @@ if __name__ == "__main__":
     threading.Thread(target=lag_probe_once, daemon=True).start()   # Dec 15: the live clock vs the cameras' printed time
     threading.Thread(target=cam_audio_probe_once, daemon=True).start()   # Dec 15: the clips have no sound
     threading.Thread(target=lines_seed_once, daemon=True).start()
+    threading.Thread(target=nasnet_probe_once, daemon=True).start()   # Dec 16: what on the NAS pulls from Microsoft / Google
     threading.Thread(target=lines_seed_1216, daemon=True).start()   # Dec 16: the 225 line's app vs the router   # Dec 13: 140 finished, 225 has 14.81 GB
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
