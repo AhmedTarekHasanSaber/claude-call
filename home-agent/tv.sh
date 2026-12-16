@@ -97,6 +97,9 @@ case "$cmd" in
     else a shell am start -a android.intent.action.VIEW -d "$1" -t video/mp4 >/dev/null && echo "opened $1"; fi ;;
   clipwith) connect || exit 1   # tv clipwith <package> <url>: play it in that player
     a shell am start -a android.intent.action.VIEW -d "$2" -t video/mp4 -p "$1" >/dev/null && echo "playing in $1: $2" ;;
+  layers) connect || exit 1   # read-only: how the screen is put together now (which layer the video plane / GPU draws)
+    a shell dumpsys SurfaceFlinger 2>/dev/null | tr -d '\r' | awk '/HWC layers|Hardware Composer|h\/w composer/ {p = 1; n = 0} p && n < 40 {print; n++}
+      /^\+ Layer|SIDEBAND|sideband|DEVICE|CLIENT|composition/ && !p {print}' | head -80 ;;
   shot) connect || exit 1   # tv shot <file.png>: what is on the screen now
     a shell screencap -p /sdcard/ccshot.png >/dev/null 2>&1 && a pull /sdcard/ccshot.png "$1" >/dev/null 2>&1 && echo "shot $1" ;;
   back-to) connect || exit 1   # tv back-to <package/activity|package> [play]: bring that app back, resume if asked

@@ -1128,7 +1128,10 @@ def _play_one(name, bpkg, wait=12, last=lambda: False):
             # He saw black then the player closing at the end. Ways, in order, each checked with a new screenshot.
             looked = True; time.sleep(2); y = _tv_luma(); last_play["luma"] = y; cy = _clip_luma(os.path.join(CLIPS, name), 5 + 3 * i)
             cam_log(f"clip {name}: screen brightness {y if y is None else round(y)} in {player} (the clip itself {cy if cy is None else round(cy)})")
-            try: cam_log(_colours_note(player, _pic_stats("/tmp/tvshot.png"), _pic_stats(os.path.join(CLIPS, name), 5 + 3 * i)))
+            try:
+                cam_log(_colours_note(player, _pic_stats("/tmp/tvshot.png"), _pic_stats(os.path.join(CLIPS, name), 5 + 3 * i)))
+                if time.time() - _live_col.get("sf", 0) > 3600:
+                    _live_col["sf"] = time.time(); open("/data/sfvlc_probe.txt", "w").write(_mask(tv("layers", t=30))[:6000])
             except Exception: pass
             black = lambda v: v is not None and v < 20 and (cy is None or cy > 30)   # a dark night clip is not a black screen
             if black(y):
@@ -2490,6 +2493,7 @@ def _live_colours():
         src = [x for x in src if x[0] is not None]
         avg = (sum(x[0] for x in src) / len(src), sum(x[1] for x in src) / len(src)) if src else (None, None)
         cam_log(_colours_note("Claude TV", _pic_stats("/tmp/tvshot-live.png"), avg))
+        open("/data/sfclaude_probe.txt", "w").write(_mask(tv("layers", t=30))[:6000])   # read with house diag mac sfclaude
     except Exception as e: cam_log("live colours: " + str(e)[:100])
 
 def _hi(u):   # alone on the screen = the camera's better stream (EZVIZ: …/ch1/main/… next to …/ch1/sub/…)
