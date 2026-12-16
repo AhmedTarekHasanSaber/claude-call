@@ -97,7 +97,8 @@ class TvOnceAndBack(Base):
             try: agent._clip_round()
             finally: agent.clip_busy.release()
             self.assertEqual((plans, stops), ([], []))   # not played again, the cameras stay on the TV
-            self.assertTrue(agent.EVLIVE["on"]); self.assertTrue(agent.EVLIVE.get("over"))
+            import threading as _t; self.assertTrue(agent.EVLIVE.get("over"), [x.name + str(getattr(x, "_target", "")) for x in _t.enumerate()])
+            self.assertTrue(agent.EVLIVE["on"])
             agent.EVLIVE["last"] = now - 10; agent._evlive_tick(); self.assertEqual(stops, [])   # a camera started 10 s ago: still live
             agent.EVLIVE["last"] = now - 40; agent._evlive_tick()
             self.assertEqual(stops, ["the event is over (he saw it live)"]); self.assertEqual(agent.EVLIVE["on"], 0)
@@ -411,6 +412,7 @@ class ClipsOnTv(Base):
         c = agent._clips_list()[0]; self.assertEqual(c["dur"], 72)
     def test_queue_now_and_done(self):
         played = []
+        self.addCleanup(setattr, agent, "_clip_round", agent._clip_round)   # it leaked into later tests
         agent._clip_round = lambda replay=None: played.append(replay)
         agent.replay_q[:] = []
         agent.clip_busy.acquire()   # one is playing: the next two wait in order
@@ -428,6 +430,7 @@ class ClipsNoTwice(Base):
         agent.clip_round(replay="x.mp4"); self.assertEqual(agent.replay_q, [])
         agent.TVQ["now"] = ""
         agent.replay_q[:] = ["y.mp4", "x.mp4"]; seen = []
+        self.addCleanup(setattr, agent, "_clip_round", agent._clip_round)   # it leaked into later tests
         agent._clip_round = lambda replay=None: seen.append(list(agent.replay_q))
         agent.clip_busy.acquire(); agent.clip_busy.release()
         agent.clip_round(replay="x.mp4"); time.sleep(0.3)
