@@ -1038,6 +1038,21 @@ def _tv_luma():
         return float(m[-1]) if m else None
     except (OSError, subprocess.SubprocessError, ValueError): return None
 
+def _pic_stats(src, at=None):
+    """(brightness, colour) of one picture: YAVG and SATAVG (0..255), or (None, None). Dec 16 he said the colours in VLC
+    are much nicer than in Claude TV: the screen is measured against its source in both, so the two can be compared."""
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner"] + (["-ss", str(at)] if at else []) + ["-i", src, "-frames:v", "1",
+                            "-vf", "signalstats,metadata=print", "-f", "null", "-"], capture_output=True, text=True, timeout=30)
+        y = re.findall(r"YAVG=([\d.]+)", r.stderr + r.stdout); sat = re.findall(r"SATAVG=([\d.]+)", r.stderr + r.stdout)
+        return (float(y[-1]) if y else None, float(sat[-1]) if sat else None)
+    except (OSError, subprocess.SubprocessError, ValueError): return None, None
+
+def _colours_note(player, screen, source):
+    f = lambda v: "?" if v is None else f"{v:.0f}"
+    ratio = f" = {screen[1] / source[1]:.2f}× the colour" if screen[1] and source[1] else ""
+    return f"{player} colours: screen brightness {f(screen[0])} colour {f(screen[1])}, its source {f(source[0])} / {f(source[1])}{ratio}"
+
 def _clip_luma(fp, at=5):
     """How bright the clip's own picture is a few seconds in (0..255), or None: a dark night clip is not a black screen."""
     try:
@@ -1113,6 +1128,8 @@ def _play_one(name, bpkg, wait=12, last=lambda: False):
             # He saw black then the player closing at the end. Ways, in order, each checked with a new screenshot.
             looked = True; time.sleep(2); y = _tv_luma(); last_play["luma"] = y; cy = _clip_luma(os.path.join(CLIPS, name), 5 + 3 * i)
             cam_log(f"clip {name}: screen brightness {y if y is None else round(y)} in {player} (the clip itself {cy if cy is None else round(cy)})")
+            try: cam_log(_colours_note(player, _pic_stats("/tmp/tvshot.png"), _pic_stats(os.path.join(CLIPS, name), 5 + 3 * i)))
+            except Exception: pass
             black = lambda v: v is not None and v < 20 and (cy is None or cy > 30)   # a dark night clip is not a black screen
             if black(y):
                 last_play["black"] = True; diag(f"clip black screen: {name} in {player} (brightness {round(y)})")
@@ -2460,6 +2477,21 @@ def _tv_url(u, lan):
     auth = p.netloc.rsplit("@", 1)[0] + "@" if "@" in p.netloc else ""
     return urllib.parse.urlunsplit((p.scheme, f"{auth}{lan}:{port}", p.path, p.query, p.fragment))
 
+_live_col = {"t": 0}
+def _live_colours():
+    """Dec 16 «الالوان مش حلوه زي vlc»: once an hour at most, a look at the screen 8 s after Claude TV shows the cameras
+    (read-only), against the cameras' own picture in memory, to compare with the same measure on the clips in VLC."""
+    if time.time() - _live_col["t"] < 3600: return
+    _live_col["t"] = time.time(); time.sleep(8)
+    try:
+        if "shot" not in tv("shot", "/tmp/tvshot-live.png", t=30): return
+        segs = [x for c in RING["p"] for x in _ring_segs(c)[-2:-1]]
+        src = [_pic_stats(f, 2) for _, f in segs]
+        src = [x for x in src if x[0] is not None]
+        avg = (sum(x[0] for x in src) / len(src), sum(x[1] for x in src) / len(src)) if src else (None, None)
+        cam_log(_colours_note("Claude TV", _pic_stats("/tmp/tvshot-live.png"), avg))
+    except Exception as e: cam_log("live colours: " + str(e)[:100])
+
 def _hi(u):   # alone on the screen = the camera's better stream (EZVIZ: …/ch1/main/… next to …/ch1/sub/…)
     return u.replace("/ch1/sub/", "/ch1/main/") if "/ch1/sub/" in u else u
 
@@ -2507,6 +2539,7 @@ def _live_app(urls, labels):
             + (f"; no picture yet: {', '.join(miss)} ({_mask(why)[:80]})" if miss else ""))
     problem_ok("live-tv")
     threading.Thread(target=_live_app_watch, args=(tok,), daemon=True).start()
+    threading.Thread(target=_live_colours, daemon=True).start()
     return f"البث الحي شغال على التلفزيون: {len(seen)} كاميرا ({', '.join(labels.get(n) or n for n in sorted(seen))})"
 
 def _live_app_why(cams):
