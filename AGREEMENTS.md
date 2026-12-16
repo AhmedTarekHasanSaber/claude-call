@@ -144,6 +144,12 @@ Rules for whoever changes this project (a person or Claude):
   day (`whasync_once`, `/data/whasync_up_1214`); its own job once a day is the next step (house action `whasync` reads
   what sets it). UGREEN Link is UGOS's own app: never touched. Plex, Tautulli, the portal, cam-live, Tailscale, Yasmina,
   claude-home stay up. Kopia only 19-22 means the Mac / Dynabook backups must run in those hours.
+- whasync broken = not retrying all day (Dec 16, he asked why the NAS pulls from Google): its sync failed every 4 min
+  from Dec 15 13:04 (WhatsApp Web's getContacts timed out in its Chromium) and its code retries every minute until a
+  run of the day goes through, listing all the Google contacts each time (~88 MB a day on www.googleapis.com).
+  `whasync_guard` (every 10 min): 3+ «Sync failed» in 30 min and no «Run done» = `docker restart` (≤ 2 a day, an hour
+  apart); still failing = stopped (manual-off) till 03:20, its daily run (01:30 UTC), and problem `whasync`; a run
+  done closes it. Test `WhasyncGuard`.
 - Recordings: All-day on Volume 1 (`/volume1/Surveillance1`, he set it Dec 13 ~13:00, «الحل الأول»): the HDDs stay at 0.
   Motion-only broke the live view and the camera memory: cam-live (mediamtx, `/volume1/docker/cam-live`) feeds RTSP
   from the recording being written (`feed.py`, ~30-45 s behind), not from the cameras; its `/rec` mount now points

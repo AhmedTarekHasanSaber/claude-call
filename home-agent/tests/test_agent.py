@@ -1570,3 +1570,35 @@ class UpdateTakesOnlyItsFiles(Base):
                 self.assertEqual(open(d + "/agent.py").read(), "old\n", r.stdout + r.stderr)
                 self.assertEqual(open(d + "/.dockerignore").read(), "old\n")
                 self.assertIn("a" * 40, open(d + "/_version.py").read())
+
+
+class WhasyncGuard(Base):
+    """Dec 16: whasync retried a failed sync every 4 min all day, pulling the Google contacts each time."""
+    def setUp(self):
+        super().setUp()
+        self.t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.t, True)
+        self.addCleanup(setattr, agent, "WHASYNC_GUARD", agent.WHASYNC_GUARD); agent.WHASYNC_GUARD = self.t + "/g.json"
+        for k in ("diag", "problem", "problem_ok"):
+            self.addCleanup(setattr, agent, k, getattr(agent, k)); setattr(agent, k, lambda *a, **kw: None)
+        self.cmds = []; self.logs = "7\n0\n"
+        self.sh = lambda c: (self.cmds.append(c), self.logs if "logs" in c else "")[1]
+
+    def test_restart_twice_then_stop_till_its_run_then_start(self):
+        t0 = time.mktime((2026, 12, 16, 10, 0, 0, 0, 0, -1))
+        self.assertEqual(agent.whasync_guard(t0, self.sh), "restart")
+        self.assertEqual(agent.whasync_guard(t0 + 600, self.sh), "")          # not again within the hour
+        self.assertEqual(agent.whasync_guard(t0 + 3700, self.sh), "restart")
+        self.assertEqual(agent.whasync_guard(t0 + 7400, self.sh), "stop")
+        self.assertTrue(any("docker stop" in c for c in self.cmds))
+        self.assertEqual(agent.whasync_guard(t0 + 8000, self.sh), "")          # stopped: nothing
+        start = time.mktime((2026, 12, 17, 3, 20, 0, 0, 0, -1))
+        self.assertEqual(agent.whasync_guard(start - 60, self.sh), "")
+        self.assertEqual(agent.whasync_guard(start + 60, self.sh), "start")
+        self.assertTrue(any("docker start whasync" in c for c in self.cmds))
+
+    def test_a_run_done_or_few_failures_leave_it(self):
+        t0 = time.mktime((2026, 12, 16, 10, 0, 0, 0, 0, -1))
+        self.logs = "4\n1\n"; self.assertEqual(agent.whasync_guard(t0, self.sh), "")
+        self.logs = "2\n0\n"; self.assertEqual(agent.whasync_guard(t0, self.sh), "")
+        self.logs = ""; self.assertEqual(agent.whasync_guard(t0, self.sh), "")   # the NAS didn't answer
+        self.assertFalse(any("restart" in c or "stop" in c for c in self.cmds))

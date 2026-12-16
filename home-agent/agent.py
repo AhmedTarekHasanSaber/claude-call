@@ -1920,6 +1920,56 @@ def whasync_once():
     with open("/data/whasync_probe.txt", "w") as f: f.write(out)
     return out
 
+# Dec 16 «ليه الناس ساحب من … جوجل»: whasync's sync failed every 4 min from Dec 15 13:04 (WhatsApp Web's getContacts
+# timed out in its Chromium) and its own code retries every minute until a run of the day succeeds, each try listing all
+# the Google contacts again (~88 MB a day on www.googleapis.com, and Chromium busy all day). Every 10 min: 3+ failures in
+# 30 min and no run done = restart it (a fresh Chromium), at most 2 a day an hour apart; still failing = stopped till
+# 03:20 (its run is 01:30 UTC, it runs as it starts) and a problem for the NAS's Claude; a run done = the problem goes.
+WHASYNC_GUARD = "/data/whasync_guard.json"
+
+def whasync_guard(now=None, sh=_quiet_sh):
+    now = now or time.time(); today = time.strftime("%F", time.localtime(now))
+    try: g = json.load(open(WHASYNC_GUARD))
+    except (OSError, ValueError): g = {}
+    if g.get("day") != today: g.update(day=today, restarts=0)
+    did = ""
+    if g.get("until"):
+        if now >= g["until"]:
+            _quiet_set("whasync", True, sh); g.pop("until"); g["restarts"] = 0; did = "start"
+            diag("whasync: started again for its daily run")
+    else:
+        try: out = sh("docker logs --since 30m whasync 2>&1 | grep -cE 'Sync failed' ; docker logs --since 30m whasync 2>&1 | grep -cE 'Run done'") or ""
+        except Exception: out = ""
+        n = [int(x) for x in out.split() if x.isdigit()]
+        if len(n) == 2:
+            fails, done = n
+            if done:
+                if g.get("failing"): problem_ok("whasync", how="whasync's run finished after its restart (a fresh Chromium)", by="self"); diag("whasync: its run went through")
+                g.pop("failing", None)
+            elif fails >= 3:
+                g["failing"] = True
+                if g.get("restarts", 0) < 2 and now - g.get("restarted", 0) > 3600:
+                    sh("docker restart -t 30 whasync"); g["restarts"] = g.get("restarts", 0) + 1; g["restarted"] = now; did = "restart"
+                    diag(f"whasync: its sync failed {fails} times in 30 min (WhatsApp Web hung, each try pulls the Google contacts again): restarted it")
+                elif now - g.get("restarted", 0) > 3600:
+                    lt = time.localtime(now + 86400 if time.localtime(now).tm_hour >= 3 else now)
+                    g["until"] = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 3, 20, 0, 0, 0, -1))
+                    _quiet_set("whasync", False, sh); did = "stop"
+                    diag(f"whasync: still failing after {g.get('restarts', 0)} restarts: stopped till {time.strftime('%a %H:%M', time.localtime(g['until']))} (its daily run)")
+                    problem("whasync", "whasync مش قادر يقرا جهات واتساب، ووقفته لحد ميعاده بكرة",
+                            "WhatsApp Web's getContacts times out in its Chromium (ProtocolError Runtime.callFunctionOn timed out); "
+                            "each retry listed all the Google contacts again. Look at docker logs whasync and /volume1/docker/whasync.")
+    try: json.dump(g, open(WHASYNC_GUARD, "w"))
+    except OSError: pass
+    return did
+
+def whasync_guard_loop():
+    time.sleep(300)
+    while True:
+        try: whasync_guard()
+        except Exception as e: print("whasync guard:", e, flush=True)
+        time.sleep(600)
+
 def tdarr_loop():
     while True:
         try: quiet_tick()
@@ -7337,7 +7387,8 @@ if __name__ == "__main__":
     threading.Thread(target=watchdog_setup, daemon=True).start()
     threading.Thread(target=swap_guard, daemon=True).start()   # Dec 14: no swap on the small system NVMe
     threading.Thread(target=tailscale_guard, daemon=True).start()   # Dec 15: the NAS off his tailnet took the connectors down
-    threading.Thread(target=lambda: (time.sleep(90), whasync_once()), daemon=True).start()   # Dec 14: whasync all day
+    threading.Thread(target=lambda: (time.sleep(90), whasync_once()), daemon=True).start()
+    threading.Thread(target=whasync_guard_loop, daemon=True).start()   # Dec 16: its failed sync retried all day   # Dec 14: whasync all day
     threading.Thread(target=problems_autofix, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house
     threading.Thread(target=blocks_fix_once, daemon=True).start()
