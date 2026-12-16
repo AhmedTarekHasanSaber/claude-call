@@ -67,7 +67,10 @@ public class LiveActivity extends Activity {
             p.attachViews(video, null, false, false);
             p.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);   // as big as fits, never stretched
             Media m = new Media(vlc, Uri.parse(url));
-            m.setHWDecoderEnabled(true, false);
+            // the decoder's own frames straight to the TV's video plane, like VLC (Dec 16 «الالوان ف vlc احلي بكتير»: the
+            // TV showed our tiles as 957x538 sRGB pictures drawn by OpenGL and stretched to 4K, VLC's as 1280x720 BT.709
+            // video the TV's picture engine works on). Forced for the first tries; a camera the decoder refuses falls back.
+            m.setHWDecoderEnabled(true, fails < 2);
             m.addOption(":network-caching=" + CACHE_MS);
             m.addOption(":rtsp-tcp");
             p.setMedia(m);
@@ -117,7 +120,7 @@ public class LiveActivity extends Activity {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        List<String> base = Arrays.asList("--rtsp-tcp", "--network-caching=" + CACHE_MS,
+        List<String> base = Arrays.asList("--vout=android_display,any", "--rtsp-tcp", "--network-caching=" + CACHE_MS,
                 "--clock-jitter=0", "--clock-synchro=0", "--drop-late-frames", "--skip-frames", "--no-stats", "--no-sub-autodetect-file");
         // the cameras' microphones are quiet (he said Dec 15 «الصوت برضو واطي مع ال live… اسمع اللي حصل مش اشوف بس»):
         // quiet sound is raised and levelled (compressor + makeup gain) and the whole of it louder; a libVLC without the

@@ -1492,3 +1492,14 @@ class Ffmpeg51(unittest.TestCase):
                         "-c:a", "aac", "-ac", "1", fp], check=True)
         v, why = agent._loudness(fp)
         self.assertIsNotNone(v, why); self.assertLess(v, -20)
+
+
+class TvLayers(unittest.TestCase):
+    """Dec 16: Claude TV's tiles were 957x538 sRGB pictures (OpenGL), VLC's 1280x720 BT.709 video: the note says which."""
+    def test_note(self):
+        lay = ("D   - Output Layer 0xa(SurfaceView[com.claudecall.tv/com.claudecall.tv.LiveActivity](BLAST)#162 ::  forceClientComposition=false displayFrame=[0 542 1914 1618] sourceCrop=[0.000000 0.000000 957.000000 538.000000] bufferTransform=0 (0) dataspace=V0_SRGB (142671872)\n"
+               "D   - Output Layer 0xb(SurfaceView[com.claudecall.tv/com.claudecall.tv.LiveActivity](BLAST)#162 ::  sourceCrop=[0.000000 0.000000 957.000000 538.000000] bufferTransform=0 (0) dataspace=V0_SRGB (142671872)\n"
+               "D   - Output Layer 0xc(SurfaceView[org.videolan.vlc/org.videolan.vlc.gui.video.VideoPlayerActiv ::  sourceCrop=[0.000000 0.000000 1280.000000 720.000000] dataspace=V0_BT709 (281083904)\n")
+        self.assertEqual(agent._layers_note(lay, "claudecall"), "957x538 V0_SRGB ×2")
+        self.assertEqual(agent._layers_note(lay, "vlc"), "1280x720 V0_BT709")
+        self.assertEqual(agent._layers_note("", "vlc"), "no video layer seen")

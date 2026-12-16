@@ -1131,7 +1131,8 @@ def _play_one(name, bpkg, wait=12, last=lambda: False):
             try:
                 cam_log(_colours_note(player, _pic_stats("/tmp/tvshot.png"), _pic_stats(os.path.join(CLIPS, name), 5 + 3 * i)))
                 if time.time() - _live_col.get("sf", 0) > 3600:
-                    _live_col["sf"] = time.time(); open("/data/sfvlc_probe.txt", "w").write(_mask(tv("layers", t=30))[:6000])
+                    _live_col["sf"] = time.time(); lay = _mask(tv("layers", t=30)); open("/data/sfvlc_probe.txt", "w").write(lay[:6000])
+                    cam_log(f"{player} draws: " + _layers_note(lay, player.split(".")[-1]))
             except Exception: pass
             black = lambda v: v is not None and v < 20 and (cy is None or cy > 30)   # a dark night clip is not a black screen
             if black(y):
@@ -2480,6 +2481,16 @@ def _tv_url(u, lan):
     auth = p.netloc.rsplit("@", 1)[0] + "@" if "@" in p.netloc else ""
     return urllib.parse.urlunsplit((p.scheme, f"{auth}{lan}:{port}", p.path, p.query, p.fragment))
 
+def _layers_note(lay, who):
+    """«1280x720 V0_BT709 ×2»: the size and colour space of each video picture the TV puts on screen for that app.
+    A decoder's own frames come as BT.709/BT.601 at the camera's size; an app's own drawing as sRGB at the tile's size."""
+    got = []
+    for ln in lay.splitlines():
+        if "Output Layer" in ln and "SurfaceView" in ln and who in ln:
+            c = re.search(r"sourceCrop=\[[\d.]+ [\d.]+ ([\d.]+) ([\d.]+)\]", ln); d = re.search(r"dataspace=(\w+)", ln)
+            if c: got.append(f"{float(c.group(1)):.0f}x{float(c.group(2)):.0f} {d.group(1) if d else '?'}")
+    return ", ".join(f"{k} ×{got.count(k)}" if got.count(k) > 1 else k for k in dict.fromkeys(got)) or "no video layer seen"
+
 _live_col = {"t": 0}
 def _live_colours():
     """Dec 16 «الالوان مش حلوه زي vlc»: once an hour at most, a look at the screen 8 s after Claude TV shows the cameras
@@ -2493,7 +2504,8 @@ def _live_colours():
         src = [x for x in src if x[0] is not None]
         avg = (sum(x[0] for x in src) / len(src), sum(x[1] for x in src) / len(src)) if src else (None, None)
         cam_log(_colours_note("Claude TV", _pic_stats("/tmp/tvshot-live.png"), avg))
-        open("/data/sfclaude_probe.txt", "w").write(_mask(tv("layers", t=30))[:6000])   # read with house diag mac sfclaude
+        lay = _mask(tv("layers", t=30)); open("/data/sfclaude_probe.txt", "w").write(lay[:6000])   # read with house diag mac sfclaude
+        cam_log("Claude TV draws: " + _layers_note(lay, "claudecall"))
     except Exception as e: cam_log("live colours: " + str(e)[:100])
 
 def _hi(u):   # alone on the screen = the camera's better stream (EZVIZ: …/ch1/main/… next to …/ch1/sub/…)

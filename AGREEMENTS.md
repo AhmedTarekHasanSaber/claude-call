@@ -402,6 +402,11 @@ Rules for whoever changes this project (a person or Claude):
 - Dec 16 «الالوان ف vlc احلي بكتير من البرنامج»: the relay is H.264 Main 1280×720 15 fps yuv420p (range not
   signalled), the same stream in both. The screen is now measured against its source in both players (read-only
   screenshot: «Claude TV colours: …» hourly at most, «org.videolan.vlc colours: …» per clip) to find where it is lost.
+  Found (SurfaceFlinger, `tv layers`): the screenshots are the same; the path is not. VLC's video is a 1280×720
+  BT.709 buffer on the TV's video plane (the TV's picture engine works on it); Claude TV's tiles were 957×538 sRGB
+  buffers drawn by OpenGL and scaled up. Claude TV 7: `--vout=android_display,any` and the decoder's direct output
+  (`setHWDecoderEnabled(true, fails < 2)`), so each tile is the camera's own 1280×720 BT.709 like VLC. Logged as
+  «Claude TV draws: …» (`_layers_note`, test `TvLayers`).
 
 ## The TV's menu (he said Dec 15)
 - «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`
