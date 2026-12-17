@@ -125,6 +125,7 @@
         // ended the call the moment he muted (Dec 11).
         if (this.muted) return;
         this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data.pcm), mimeType: "audio/pcm;rate=16000" } } }));
+        this._keep(e.data.pcm);
       };
       this._levelLoop();
     }
@@ -168,6 +169,26 @@
       });
     }
 
+    // his words as sound, kept from the end of Claude's talk until it answers (at most 30 s), so the page can write
+    // them down better than the live transcript (he said Dec 17 «معظم الوقت بيكون غلط»: the live model's own
+    // transcription of Egyptian Arabic): `onUtterance(chunks, start)` when Claude starts answering or calls a tool
+    _keep(buf) {
+      if (!this.o.onUtterance) return;
+      const pcm = new Int16Array(buf);
+      let sq = 0; for (let i = 0; i < pcm.length; i += 4) { const v = pcm[i] / 32768; sq += v * v; }
+      const loud = Math.sqrt(sq / Math.ceil(pcm.length / 4)) > 0.02;
+      if (this.speaking && !this.uttVoice) return;   // Claude's own voice coming back through the mic, not his
+      if (!this.utt) this.utt = [];
+      if (loud && !this.uttVoice) this.uttVoice = Date.now() - 300;
+      this.utt.push(pcm);
+      if (this.utt.length > 300) this.utt.shift();   // 30 s of 100 ms chunks
+      if (!this.uttVoice && this.utt.length > 10) this.utt.shift();   // silence before he speaks: 1 s is enough
+    }
+    _uttEnd() {
+      const u = this.utt, start = this.uttVoice; this.utt = []; this.uttVoice = 0;
+      if (u && start && u.length >= 5 && this.o.onUtterance) { try { this.o.onUtterance(u, start); } catch (e) {} }
+    }
+
     _handle(m) {
       this.msgs = (this.msgs || 0) + 1; this.lastKeys = Object.keys(m.serverContent || m).join(",");
       if (this.held) {   // primed hello: keep it until he answers
@@ -175,6 +196,7 @@
         // submit_answer, not words, so nothing was held, and on answer the refusal + nudge cost seconds of silence.
         // Before he answers no tool may run: refuse at once and ask for the hello in words, which is then held
         if (m.toolCall && m.toolCall.functionCalls) {
+        if (!this.busy) this._uttEnd();
           this.toolsWhilePrimed = (this.toolsWhilePrimed || 0) + 1;
           const responses = m.toolCall.functionCalls.map((fc) => ({ id: fc.id, name: fc.name, response: { result:
             "هو لسه ماردش، التليفون لسه بيرن. ماتسجلش رد ولا تعمل حاجة: قول الكلام اللي معاك بصوتك من أوله، بالمصري، وبعدين استنى رده." } }));
@@ -210,6 +232,7 @@
       if (sc) {
         if (sc.interrupted) this._flush();
         const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
+        if (parts.length && !this.busy) this._uttEnd();   // Claude starts answering: his turn is over
         for (const p of parts) if (p.inlineData && p.inlineData.data) {
           this.audioIn = (this.audioIn || 0) + 1;
           if (!this.firstAudioMs && this.beganAt) this.firstAudioMs = Math.round(performance.now() - this.beganAt);

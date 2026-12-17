@@ -3774,11 +3774,13 @@
       const d = document.createElement("div");
       d.className = "b " + (role === "me" ? "you" : "ai");
       d.dataset.who = role === "me" ? "إنت" : title;
+      d.dataset.t = String(Date.now());
       cap.appendChild(d); return d;
     }
     function addText(role, text) {
       if (role === "me" && partialEl) { lastEl = partialEl; partialEl = null; lastEl.classList.remove("typing"); lastEl.textContent = ""; lastRole = "me"; }
       if (role !== lastRole || !lastEl) { lastEl = bubble(role); lastRole = role; }
+      if (lastEl.dataset.fixed) { cap.scrollTop = cap.scrollHeight; return; }   // already written from his sound (Words)
       lastEl.textContent += text;
       cap.scrollTop = cap.scrollHeight;
     }
@@ -3789,6 +3791,45 @@
       if (!partialEl && lastRole !== "me") { partialEl = bubble("me"); partialEl.classList.add("typing"); cap.scrollTop = cap.scrollHeight; }
       clearTimeout(quietH);
       quietH = setTimeout(() => { if (partialEl && partialEl.classList.contains("typing")) { partialEl.remove(); partialEl = null; } }, 2500);
+    }
+    // his words written again from his own sound once his turn ends (he said Dec 17 the live transcript «معظم الوقت
+    // بيكون غلط»): the live voice model's transcript is a side product and weak on Egyptian Arabic; a plain Gemini
+    // request with the sound and what was said before writes it down, and replaces his line on the screen (and so in
+    // the transcript a reconnect hands over). It never blocks the call: a failure leaves the live words.
+    const Words = { n: 0, fail: 0, last: "" };
+    function betterWords(chunks, start) {
+      const key = (live && live.o && live.o.key) || native.getGeminiKey(); if (!key || Words.fail >= 3) return;
+      const n = chunks.reduce((a, c) => a + c.length, 0); if (n < 8000) return;   // under half a second
+      const wav = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, t) => { for (let i = 0; i < t.length; i++) wav.setUint8(o + i, t.charCodeAt(i)); };
+      str(0, "RIFF"); wav.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+      wav.setUint32(24, 16000, true); wav.setUint32(28, 32000, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); str(36, "data"); wav.setUint32(40, n * 2, true);
+      let o = 44; for (const c of chunks) for (let i = 0; i < c.length; i++, o += 2) wav.setInt16(o, c[i], true);
+      const u8 = new Uint8Array(wav.buffer); let bin = ""; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      const before = [...cap.children].filter((d) => +d.dataset.t < start).slice(-2).map((d) => (d.classList.contains("you") ? "هو: " : "المساعد: ") + d.textContent.trim()).join("\n").slice(-400);
+      const ask = (I18.en() ? "Write down exactly what the man in this recording says, in the language he speaks (Egyptian Arabic in Arabic letters, English words in English letters). "
+        : "اكتب بالظبط الكلام اللي الراجل بيقوله في التسجيل ده، باللهجة المصرية زي ما قاله بالحروف العربي، والكلمات الإنجليزي (أسماء أجهزة وبرامج) بالحروف الإنجليزي. ")
+        + "No translation, no correction, no explanation, no quotes: only his words. If there are no clear words, write -.\n"
+        + (before ? "The call so far (for names and context only, don't write it):\n" + before : "");
+      const t0 = Date.now(), end = t0;
+      const go = (models) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${models[0]}:generateContent?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ inlineData: { mimeType: "audio/wav", data: btoa(bin) } }, { text: ask }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 300, thinkingConfig: { thinkingBudget: 0 } } }) })
+        .then((r) => r.ok ? r.json() : r.text().then((x) => { if (models.length > 1 && (r.status === 429 || r.status === 404 || r.status === 400)) return go(models.slice(1)); throw new Error(r.status + " " + x.slice(0, 120)); }));
+      go(["gemini-2.5-flash", "gemini-2.5-flash-lite"]).then((j) => {
+        if (!j || !j.candidates) return;
+        const text = ((j.candidates[0].content || {}).parts || []).map((p) => p.text || "").join("").replace(/^["«“]|["»”]$/g, "").replace(/\s+/g, " ").trim();
+        if (!text || text === "-" || text.length > 600 || state === "ended") return;
+        // his line for this turn: the last of his made after he started talking; none (the live model heard nothing) = a new one before Claude's answer
+        // (a «…» line of his next words, or a line made after this turn, is not it)
+        const mine = [...cap.children].filter((d) => d.classList.contains("you") && !d.classList.contains("typing") && +d.dataset.t >= start - 1500 && +d.dataset.t <= end + 4000).pop();
+        let el = mine;
+        if (!el) { el = bubble("me"); const next = [...cap.children].find((d) => d !== el && +d.dataset.t >= start); if (next) cap.insertBefore(el, next); }
+        if (el === partialEl) partialEl = null;
+        el.classList.remove("typing"); el.dataset.fixed = "1";
+        if (el.textContent.trim() !== text) { Words.last = el.textContent.trim().slice(0, 60) + " → " + text.slice(0, 60); el.textContent = text; }
+        cap.scrollTop = cap.scrollHeight;
+        if (!Words.n++) mark("words from his sound: " + (Date.now() - t0) + " ms");
+      }).catch((e) => { Words.fail++; mark("words failed: " + String(e.message || e).slice(0, 80)); });
     }
     function setPartial(t) {   // phone speech recognition gives words as you speak
       if (!partialEl) { partialEl = bubble("me"); }
@@ -3836,7 +3877,7 @@
         LogOutbox.send(`${st.server}/${st.channel}-log`, JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
           seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && Date.now() - g.ts < 10 * 60000 ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
-          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, tl: tl.slice(-80), audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed, helloSec: live.heldSec || 0, helloRms: live.heldRms || 0, helloBad: !!live.heldBad, reprimes: live.reprimes || 0, toolsWhilePrimed: live.toolsWhilePrimed || 0 } : null, lines: lines.slice(-60) }));
+          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, tl: tl.slice(-80), audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed, helloSec: live.heldSec || 0, helloRms: live.heldRms || 0, helloBad: !!live.heldBad, reprimes: live.reprimes || 0, toolsWhilePrimed: live.toolsWhilePrimed || 0 } : null, words: { n: Words.n, fail: Words.fail, last: Words.last }, lines: lines.slice(-60) }));
       } catch (e) {}
     }
     window.__callHang = hangup;
@@ -3989,6 +4030,7 @@
             if (!resume) { const l = live; setTimeout(() => { if (!greeted && l === live && !muted) { greeted = true; l.setMuted(false); } }, 15000); }   // never stay deaf if the hello never comes
             if (resume) toast("الاتصال رجع ✓");
           },
+          onUtterance: (chunks, start) => betterWords(chunks, start),
           onText: (role, t) => {
             if (echoMute) { if (role === "ai") return; echoMute = false; clearTimeout(echoH); if (live) live.silenced = false; }   // he spoke: Claude may answer again
             // the ringback stops on its sound (onLevel), not on its words: the words can come seconds before the sound
@@ -4102,6 +4144,9 @@
                 // phone's robotic voice): ask it to speak now, as a new turn after the tool reply
                 const onlyBye = () => !aiSinceUser.trim() || (BYE.test(aiSinceUser) && aiSinceUser.trim().length < 40);   // Dec 12 07:00/08:15: it opened with «مع السلامة» and never said the report
                 if (onlyBye() && live) { const l = live; setTimeout(() => { if (l === live && onlyBye() && Date.now() - lastNudge > 3000) { lastNudge = Date.now(); mark("nudge: say it now"); l.say("(ابدأ دلوقتي: قول له الرسالة اللي معاك بصوتك من أولها، بالمصري، وبعدين اسكت واستنى رده.)"); } }, 500); }
+                // it already said the message (the held hello is the whole report): «say it first» made it say it all
+                // again (he said Dec 17 «لسه في كلام بيتعاد فالمكالمه»)
+                if (!onlyBye()) return "هو لسه ماردش بكلمة. إنت قلت الكلام اللي معاك خلاص: ماتعيدوش ولا تلخصه ولا تقول حاجة دلوقتي. اسكت واستنى رده، وبعدين سجّل اللي هو قاله.";
                 return "هو لسه ماردش بكلمة (ولو قلت «مع السلامة» غلط، ماتودعش دلوقتي). ماتسجلش رد مكانه: قول الكلام اللي معاك الأول بصوتك، واستنى هو يرد، وسجّل اللي هو قاله.";
               }
               submit(a2.answer || "", a2.decision || "", "voice");

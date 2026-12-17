@@ -6973,13 +6973,14 @@ def house_mcp(action, mac="", minutes=0):
     if action == "calls":   # the last calls' logs (Dec 13 he said the voice was bad again and only the NAS keeps them)
         try:
             rows = open(os.path.join(CALLS_DIR, time.strftime("%Y-%m") + ".jsonl"), encoding="utf-8").read().splitlines()[-6:]
-            keep = ("title", "kind", "at", "t", "seconds", "answered", "model", "voice", "audio", "noSound", "drops", "tl")
+            keep = ("title", "kind", "at", "t", "seconds", "answered", "model", "voice", "audio", "noSound", "drops", "tl", "words", "lines")
             out = []
             for x in rows:
                 c = json.loads(x); e = {k: c[k] for k in keep if k in c}
                 if isinstance(e.get("tl"), list): e["tl"] = e["tl"][-30:]
+                if isinstance(e.get("lines"), list): e["lines"] = [str(l)[:220] for l in e["lines"][-24:]]   # what was said (Dec 17: words said twice)
                 e["issues"] = call_issues(c); out.append(e)
-            return json.dumps(out, ensure_ascii=False)[:9000]
+            return json.dumps(out, ensure_ascii=False)[:24000]
         except (OSError, ValueError) as e: return f"no calls log: {e}"
     if action == "brain":   # TarekAIBrain's move: both sides, read-only (a fresh look takes minutes: it runs in the background)
         if not _brain["busy"] and time.time() - _brain["t"] > 300:

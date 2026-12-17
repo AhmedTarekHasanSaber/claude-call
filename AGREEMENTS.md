@@ -330,6 +330,17 @@ Rules for whoever changes this project (a person or Claude):
 - **He can show the voice something in a call** (Dec 13): «الكاميرا» and «الشاشة» buttons on the call screen send a
   picture about once a second (`GeminiLive.sendImage`); the two buttons sit with the captions one in one centred row of three equal icons, no words under them (Dec 13); the screen share is native (`ScreenShare`, APK 38) and keeps
   the mic so he is heard from another app. Test: `show_ui.js`.
+- **His words on the screen are written from his own sound** (Dec 17, «ال live transcript اللي بيتكتب بصوتي عالشاشه…
+  معظم الوقت بيكون غلط»): the live voice model's transcript is weak on Egyptian Arabic, so `GeminiLive._keep` keeps his
+  sound from the end of Claude's talk (not while Claude's own voice plays) and hands it over when Claude starts answering
+  or calls a tool (`onUtterance`); `betterWords` sends it as WAV to gemini-2.5-flash (then flash-lite, no thinking,
+  temperature 0) with the last two lines for names, and replaces his line (`dataset.fixed`: the live words stop adding to
+  it). A failure leaves the live words; 3 failures stop it for the call. Logged: tl «words from his sound: N ms» / «words
+  failed: …», the -log `words` {n, fail, last}. Test: `words_ui.js`.
+- **Said twice** (Dec 17, «لسه في كلام بيتعاد فالمكالمه»): a submit_answer refused because he hadn't spoken yet answered
+  «say what you have first» even when the held hello had already said it all, so it said the whole message again. Now:
+  already said = «don't repeat it, wait for his reply». The NAS's `house calls` shows each call's lines (last 24) to find
+  any other repeat.
 
 ## TarekAIBrain leaves the NAS (he said Dec 13)
 - «وقف ال olama اللي عال nas و خلي المشروع بتاع tarek brain يتنقل تاني لل dynabook لوحده من غير ال mac»: the ollama
