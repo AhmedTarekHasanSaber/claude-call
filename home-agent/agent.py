@@ -2878,7 +2878,7 @@ def _live_app(urls, labels):
         if up.startswith(TV_APP): break
     else:
         cam_log(f"live view: Claude TV didn't come up ({_mask(up[:60] or out[-80:])})"); return None
-    _vol_after(lambda: (_tv_vol0(), _live_vol())[1])   # his volume noted, then the live one: after the picture (he said Dec 15)
+    _vol_after(lambda: (_tv_vol0(), _live_vol())[1], lambda v: f"live view sound: TV volume {v}" + (" (do not disturb)" if str(v) == "0" else ""))   # his volume noted, then the live one: after the picture (he said Dec 15)
     seen, why, t0 = set(), "", time.time()
     while time.time() - t0 < 25 and len(seen) < len(cams):   # a picture from each camera (or at least one) in 25 s
         time.sleep(3); seen, why = _tv_app_seen()
@@ -3069,7 +3069,7 @@ def _live_start(on_tv):
         cam_log(f"live view: no player came up ({up[:60] or out[-80:]})" + (", trying again" if not k else ""))
     else:
         live_stop("no player"); return _live_fail("التلفزيون مافتحش البث", f"`tv clip` قال: {out[-150:]}؛ اللي قدام على التلفزيون: {up[:80]}.")
-    _vol_after(lambda: (_tv_vol0(), _live_vol())[1])   # after the picture (he said Dec 15)
+    _vol_after(lambda: (_tv_vol0(), _live_vol())[1], lambda v: f"live view sound: TV volume {v}" + (" (do not disturb)" if str(v) == "0" else ""))   # after the picture (he said Dec 15)
     cam_log(f"live view on TV: {', '.join(c[0] for c in cams)} ({up[:40]})")
     problem_ok("live-tv")
     threading.Thread(target=_live_watch, args=(live["p"],), daemon=True).start()
