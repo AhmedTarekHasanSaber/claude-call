@@ -15,6 +15,9 @@ const { chromium } = require('playwright');
     window.fetch = async (u, o) => { u = String(u);
       if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); lastId = j.id; lastBody = JSON.parse(j.command || "{}"); window.__sent.push(lastBody);
         if (lastBody.what === 'camset') state.camset[lastBody.key] = lastBody.value;
+        if (lastBody.what === 'camdnd') { state.camdnd = state.camdnd || { manual: false, sched: false, from: "23:00", to: "07:00", what: "sound" };
+          for (const k of ['manual', 'sched', 'from', 'to']) if (k in lastBody) state.camdnd[k] = lastBody[k];
+          if (lastBody.hold) state.camdnd.what = lastBody.hold; }
         if (lastBody.op === 'set' && 'cams_tv' in lastBody) state.cams_tv = lastBody.cams_tv; } catch (e) {} return new Response('{}'); }
       if (u.includes('-st/json')) { const body = { id: lastId, kind: 'devices', state: JSON.parse(JSON.stringify(state)), result: "اتحفظ" };
         return new Response(JSON.stringify({ event: 'message', message: JSON.stringify(body) }) + '\n'); }
@@ -29,15 +32,32 @@ const { chromium } = require('playwright');
   await p.evaluate(() => document.querySelector('.nav [data-t=cams]').click()); await p.waitForTimeout(3500);
   for (const id of ['#cm_live', '#cm_last', '#cm_clips', '#cm_list', '#cs_tv', '#cs_evlive']) if (!(await p.$(id))) errs.push('missing ' + id);
   const on = async (k) => p.$eval(`[data-ckey=${k}] .chip.on`, (e) => e.dataset.cval).catch(() => '-');
-  if (await on('clip_vol') !== '0' || await on('live_player') !== 'claude') errs.push('first state: ' + await on('clip_vol') + ' ' + await on('live_player'));
-  await p.evaluate(() => document.querySelector('[data-ckey=clip_vol] [data-cval="20"]').click()); await p.waitForTimeout(2500);
+  // the sound is a bar with − / + like the TV menu (he asked Dec 17); clips have «تلقائي»
+  const bar = (k) => p.$eval(`[data-vkey=${k}]`, (e) => (e.classList.contains('auto') ? 'auto' : e.querySelector('[data-vn]').textContent) + '/' + e.querySelector('input').value).catch(() => '-');
+  if (await bar('clip_vol') !== 'auto/20' || await bar('live_vol') !== '26/26' || await on('live_player') !== 'claude') errs.push('first state: ' + await bar('clip_vol') + ' ' + await bar('live_vol') + ' ' + await on('live_player'));
+  await p.evaluate(() => document.querySelector('[data-vkey=clip_vol] [data-vd="1"]').click()); await p.waitForTimeout(2500);
+  await p.evaluate(() => { const b = document.querySelector('[data-vkey=live_vol] [data-vd="1"]'); b.click(); b.click(); b.click(); }); await p.waitForTimeout(2500);
   await p.evaluate(() => document.querySelector('[data-ckey=live_player] [data-cval="vlc"]').click()); await p.waitForTimeout(2500);
   await p.evaluate(() => document.querySelector('#cs_evlive').click()); await p.waitForTimeout(2500);
-  const sent = await p.evaluate(() => window.__sent.filter((x) => x.what === 'camset').map((x) => x.key + '=' + x.value).join(' '));
-  if (sent !== 'clip_vol=20 live_player=vlc event_live=false') errs.push('sent: ' + sent);
-  if (await on('clip_vol') !== '20' || await on('live_player') !== 'vlc') errs.push('after: ' + await on('clip_vol') + ' ' + await on('live_player'));
-  if (await p.$eval('#cs_evlive', (e) => e.classList.contains('on'))) errs.push('event live still on');
+  let sent = await p.evaluate(() => window.__sent.filter((x) => x.what === 'camset').map((x) => x.key + '=' + x.value).join(' '));
+  if (sent !== 'clip_vol=21 live_vol=29 live_player=vlc event_live=false') errs.push('sent: ' + sent);
+  if (await bar('clip_vol') !== '21/21' || await bar('live_vol') !== '29/29' || await on('live_player') !== 'vlc') errs.push('after: ' + await bar('clip_vol') + ' ' + await bar('live_vol') + ' ' + await on('live_player'));
   await p.screenshot({ path: require('os').tmpdir() + '/cc-camstab.png', fullPage: true });
+  await p.evaluate(() => document.querySelector('[data-vkey=clip_vol] [data-vauto]').click()); await p.waitForTimeout(2500);
+  sent = await p.evaluate(() => window.__sent.filter((x) => x.what === 'camset').map((x) => x.key + '=' + x.value).pop());
+  if (sent !== 'clip_vol=0' || (await bar('clip_vol')).split('/')[0] !== 'auto') errs.push('auto: ' + sent + ' ' + await bar('clip_vol'));
+  if (await p.$eval('#cs_evlive', (e) => e.classList.contains('on'))) errs.push('event live still on');
+  // «متزعجنيش» (he asked Dec 17): by hand, every day between two times, the sound only or the sound and the picture
+  await p.evaluate(() => document.querySelector('#dnd_man').click()); await p.waitForTimeout(1500);
+  await p.evaluate(() => document.querySelector('[data-dw="all"]').click()); await p.waitForTimeout(1500);
+  await p.evaluate(() => document.querySelector('#dnd_sch').click()); await p.waitForTimeout(1500);
+  if (!(await p.$('#dnd_from')) || !(await p.$('#dnd_to'))) errs.push('dnd times not shown');
+  await p.evaluate(() => { const e = document.querySelector('#dnd_from'); e.value = '22:30'; e.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
+  const dsent = await p.evaluate(() => window.__sent.filter((x) => x.what === 'camdnd').map((x) => Object.entries(x).filter(([k]) => !['op', 'what', 'id'].includes(k)).map(([k, v]) => k + '=' + v).join(',')).join(' '));
+  if (dsent !== 'manual=true hold=all sched=true from=22:30') errs.push('dnd sent: ' + dsent);
+  const dsub = await p.$eval('#dnd_man', (e) => e.closest('.row').querySelector('small').textContent);
+  if (!/مفيش حاجة هتطلع/.test(dsub)) errs.push('dnd line: ' + dsub);
+  await (await p.$('[data-c=dnd]')).screenshot({ path: require('os').tmpdir() + '/cc-camdnd.png' });
   // the clips list opens over it; «رجوع» lands back on the tab (not on «الأجهزة»)
   await p.evaluate(() => document.querySelector('#cm_clips').click()); await p.waitForTimeout(1500);
   if (!(await p.$('.clview [data-clip="mix-a.mp4"]'))) errs.push('clips list did not open');

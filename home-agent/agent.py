@@ -1061,6 +1061,43 @@ def cam_set(key=None, value=None):
         diag(f"camera settings: {key} = {v}")
     return c
 
+CAM_DND = "/data/cam_dnd.json"
+CAM_DND_DEFAULT = {"manual": False, "sched": False, "from": "23:00", "to": "07:00", "what": "sound"}
+_dnd_c = {}
+
+def cam_dnd(update=None):
+    """«متزعجنيش» for what the cameras put on the TV by themselves (he asked Dec 17): on by hand (`manual`) or every day
+    between `from` and `to` (`sched`); `what` = "sound" (the live view and the clips come with the TV muted) or "all"
+    (nothing comes on the TV; the clips are still made for «الكليبات»). What he opens from the app is never held back."""
+    if "v" not in _dnd_c:
+        try: _dnd_c["v"] = dict(CAM_DND_DEFAULT, **{k: v for k, v in json.load(open(CAM_DND)).items() if k in CAM_DND_DEFAULT})
+        except (OSError, ValueError, AttributeError): _dnd_c["v"] = dict(CAM_DND_DEFAULT)
+    c = _dnd_c["v"]
+    if update:
+        for k, v in update.items():
+            if k in ("manual", "sched"): c[k] = v if isinstance(v, bool) else str(v).lower() in ("1", "true", "on", "yes")
+            elif k in ("from", "to") and re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", str(v)): c[k] = "%02d:%s" % (int(str(v).split(":")[0]), str(v).split(":")[1])
+            elif k == "what" and v in ("sound", "all"): c[k] = v
+        try: json.dump(c, open(CAM_DND, "w"))
+        except OSError: pass
+        diag(f"camera do-not-disturb: {c}")
+    return dict(c, now=dnd_now(c))
+
+def dnd_now(c=None, t=None):
+    """None, "sound" or "all": what «متزعجنيش» holds back right now."""
+    c = c or cam_dnd()
+    on = bool(c.get("manual"))
+    if not on and c.get("sched"):
+        lt = time.localtime(t if t is not None else time.time()); m = lt.tm_hour * 60 + lt.tm_min
+        f, u = [int(x.split(":")[0]) * 60 + int(x.split(":")[1]) for x in (c.get("from", "23:00"), c.get("to", "07:00"))]
+        on = (f <= m < u) if f < u else (m >= f or m < u) if f != u else True
+    return (c.get("what") if c.get("what") in ("sound", "all") else "sound") if on else None
+
+def _live_vol():
+    """The TV volume for the live view: muted when an event opened it while «متزعجنيش» holds the sound."""
+    if EVLIVE.get("on") and dnd_now(): return "0"
+    return str(cam_set().get('live_vol') or LIVE_VOL)
+
 def clip_volume(fp):
     """The TV volume for this clip: CLIP_VOL at CLIP_REF_LUFS, up for a quieter clip and down for a louder one."""
     fixed = cam_set().get("clip_vol") or 0
@@ -1163,6 +1200,7 @@ def _play_one(name, bpkg, wait=12, last=lambda: False):
     lv = {}
     def _lv():
         _tv_vol0()   # his volume noted first (a TV we woke says it only once on)
+        if TVQ.get("auto") and dnd_now(): lv["v"], lv["lufs"] = 0, None; _loud_why[0] = "do not disturb (sound off)"; return 0
         lv["v"], lv["lufs"] = clip_volume(os.path.join(CLIPS, name)); return lv["v"]
     _vol_after(_lv, lambda v: f"clip sound {round(lv['lufs'], 1)} LUFS -> TV volume {v}" if lv.get("lufs") is not None else f"clip sound: {_loud_why[0]} -> TV volume {v} (his 20)")
     TV_ORIGIN.pop("vol_back", None)
@@ -2840,7 +2878,7 @@ def _live_app(urls, labels):
         if up.startswith(TV_APP): break
     else:
         cam_log(f"live view: Claude TV didn't come up ({_mask(up[:60] or out[-80:])})"); return None
-    _vol_after(lambda: (_tv_vol0(), str(cam_set().get('live_vol') or LIVE_VOL))[1])   # his volume noted, then the live one: after the picture (he said Dec 15)
+    _vol_after(lambda: (_tv_vol0(), _live_vol())[1])   # his volume noted, then the live one: after the picture (he said Dec 15)
     seen, why, t0 = set(), "", time.time()
     while time.time() - t0 < 25 and len(seen) < len(cams):   # a picture from each camera (or at least one) in 25 s
         time.sleep(3); seen, why = _tv_app_seen()
@@ -3031,7 +3069,7 @@ def _live_start(on_tv):
         cam_log(f"live view: no player came up ({up[:60] or out[-80:]})" + (", trying again" if not k else ""))
     else:
         live_stop("no player"); return _live_fail("التلفزيون مافتحش البث", f"`tv clip` قال: {out[-150:]}؛ اللي قدام على التلفزيون: {up[:80]}.")
-    _vol_after(lambda: (_tv_vol0(), str(cam_set().get('live_vol') or LIVE_VOL))[1])   # after the picture (he said Dec 15)
+    _vol_after(lambda: (_tv_vol0(), _live_vol())[1])   # after the picture (he said Dec 15)
     cam_log(f"live view on TV: {', '.join(c[0] for c in cams)} ({up[:40]})")
     problem_ok("live-tv")
     threading.Thread(target=_live_watch, args=(live["p"],), daemon=True).start()
@@ -3134,6 +3172,7 @@ def event_live(cams):
     for c in cams: st[c] = time.time()   # the motion moving camera to camera: the round waits for each one's clip
     if not os.path.exists(FACE_ON_FILE) or EVLIVE["on"] or clip_busy.locked() or live["p"] or live.get("app"): return
     if not cam_set().get("event_live", True): return   # he turned «الحدث لايف أول ما يبدأ» off
+    if dnd_now() == "all": cam_log(f"event started on {', '.join(cams)}: not on the TV (do not disturb)"); return
     EVLIVE.update(on=time.time(), up=0)
     cam_log(f"event started on {', '.join(cams)}: the cameras live on the TV now")
     r = live_start()
@@ -3203,7 +3242,7 @@ def clip_round(replay=None):
             cam_log(f"replay {replay}: waits its turn ({len(replay_q)})"); return
     else: clip_busy.acquire()
     try:
-        TVQ.pop("his", None)
+        TVQ.pop("his", None); TVQ["auto"] = not replay   # a round the cameras started (not his tap): «متزعجنيش» applies
         if replay:
             TVQ["now"] = replay
             with clip_lock:   # it plays now: a copy of it waiting in the line goes (it showed «3, في الدور» after it played, Dec 12)
@@ -5929,13 +5968,15 @@ def watch_faces():
                     try: memory_clip(n)
                     except Exception as e: cam_log(f"camera memory: {n}: {e}")
                 face_on_guard()
-                if names and not os.path.exists(FACE_ON_FILE):   # not on the TV, but the event is still made one split screen (he agreed: every camera, one clock)
-                    cam_log(f"{len(names)} new clips kept (not on the TV: he turned that off)")
+                quiet = names and os.path.exists(FACE_ON_FILE) and dnd_now() == "all"
+                if quiet: cam_log(f"{len(names)} new clips: not on the TV (do not disturb), kept for «الكليبات»")
+                if names and (not os.path.exists(FACE_ON_FILE) or quiet):   # not on the TV, but the event is still made one split screen (he agreed: every camera, one clock)
+                    if not quiet: cam_log(f"{len(names)} new clips kept (not on the TV: he turned that off)")
                     with clip_lock: mix_q.extend(n for n in names if n not in mix_q)
                     clip_seen[0] = time.time()
                     if not (mixr and mixr.is_alive()):
                         mixr = threading.Thread(target=mix_only_round, daemon=True); mixr.start()
-                if names and os.path.exists(FACE_ON_FILE):
+                if names and os.path.exists(FACE_ON_FILE) and not quiet:
                     with clip_lock: clip_q.extend(n for n in names if n not in clip_q)
                     clip_seen[0] = time.time()
                     if not (rnd and rnd.is_alive()):
@@ -6551,7 +6592,7 @@ def devices_state():
         "cats": [[k, label] for k, label, _, _ in TAG_CATS] + [["other", "حاجات تانية"]],
         "tags": [{"name": t, "say_as": (c.get("say_as") or {}).get(t, ""), "off": off.get(t) or [],
                   "last": seen.get(t, ["", ""])[0], "last_cat": seen.get(t, ["", ""])[1]} for t in c.get("tags") or []],
-        "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams], "ui_order": ui_order(), "camset": cam_set(),
+        "cams_tv": os.path.exists(FACE_ON_FILE), "cams": [cam(x) for x in cams], "ui_order": ui_order(), "camset": cam_set(), "camdnd": cam_dnd(),
         "tv": _tv_status_quick(),
         "tv_apps": [{"id": k, "name": n} for k, n, _ in TV_APPS if not (_tv_pkgs["found"] or {}) or k in _tv_pkgs["found"]],   # his apps the TV has (all four until it was asked)
         "hosts": _hosts_online(),
@@ -7288,7 +7329,11 @@ def devices(msg):
                     _tvo_drop(); live_stop("he opened an app on the TV", restore=False)
                 res = tv_app_open(str(req.get("app") or ""))
             elif what == "nas_update": res = nas_update()
-            elif what == "camset": c = cam_set(str(req.get("key") or ""), req.get("value")); res = "اتحفظ"   # «الكاميرات» → التحكم
+            elif what == "camset": c = cam_set(str(req.get("key") or ""), req.get("value")); res = "اتحفظ"
+            elif what == "camdnd":   # «hold» = what it holds back (sound / all); «what» is this act's own name
+                ch = {k: req[k] for k in ("manual", "sched", "from", "to") if k in req}
+                if req.get("hold") in ("sound", "all"): ch["what"] = req["hold"]
+                cam_dnd(ch); res = "اتحفظ"   # «الكاميرات» → التحكم
             elif what == "live_on": res = live_start()
             elif what == "live_off": live_stop("the owner"); res = "البث اتقفل"
             elif what == "desk":   # the office desk, straight from a call (no Claude in between: he waits on the line)

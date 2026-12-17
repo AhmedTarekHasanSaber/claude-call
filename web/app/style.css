@@ -887,3 +887,20 @@ html.light .qr.typerow input{color:var(--text)}
 [dir=ltr] .fs.opening>.sheet.hostmenu{animation-name:menuin}[dir=ltr] .fs.closing>.sheet.hostmenu{animation-name:menuout}
 @keyframes pushinl{from{transform:translateX(100%)}to{transform:none}}
 @keyframes pushoutl{to{transform:translateX(100%)}}
+
+/* «الكاميرات»: the clip / live sound as the TV menu's bar (Dec 17) */
+.camvol{margin:8px 12px;background:var(--card2,#272727)}
+.camvol .cvr{display:flex;align-items:center;gap:8px}
+.camvol .cvr .chip{margin:0;padding:4px 12px;font-size:14px;line-height:20px}
+.camvol .cvsub{display:block;margin-top:8px;font-size:12px;line-height:16px;color:var(--sub,#9a9aa0)}
+.camvol.auto input[type=range]{opacity:.45}
+
+/* «متزعجنيش» (Dec 17): the two times side by side */
+.dndtimes{display:flex;gap:12px}
+.dndtimes label{flex:1;display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;color:var(--sub,#9a9aa0)}
+.dndtimes input[type=time]{flex:1;background:#313131;color:#fff;border:0;border-radius:12px;padding:8px 12px;font:inherit;font-size:16px;line-height:24px;color-scheme:dark}
+
+/* «المتصلين» (Dec 17: «الوان الزراير التانيه… يبقي لونهم اخف عشان ماتطغيش علي لون ايكون المتصل»): the topics are quiet
+   tinted pills, the caller's icon carries the colour */
+.caller .topics .chip{background:transparent;color:var(--sub,#9a9aa0);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);font-weight:500}
+.caller .topics .chip.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:color-mix(in srgb,var(--accent) 55%,#fff);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}

@@ -99,34 +99,47 @@
   // what the dictionary doesn't know (text Claude wrote, logbook lines from the NAS): Gemini puts it into English
   // once (several at a time), kept on the phone; without the internet or a key it stays Arabic
   const AI = {
-    key: "i18nAI", map: null, q: new Set(), timer: 0, busy: false, off: 0,
+    key: "i18nAI", map: null, q: new Set(), one: new Set(), timer: 0, busy: false, off: 0,
     load() { if (!this.map) { try { this.map = JSON.parse(localStorage.getItem(this.key) || "{}"); } catch (e) { this.map = {}; } } return this.map; },
     get(s) { const v = this.load()[s]; return v == null ? null : v; },
     save() { try { const e = Object.entries(this.map); if (e.length > 1500) this.map = Object.fromEntries(e.slice(-1200)); localStorage.setItem(this.key, JSON.stringify(this.map)); } catch (e) {} },
+    // kept while Gemini can't be reached and asked again later (Dec 17: the logbook stayed Arabic: what was missed while
+    // it was off was dropped and never asked again)
     ask(s) {
-      if (s.length > 1200 || Date.now() < this.off) return;
-      this.q.add(s); clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), 700);
+      if (s.length > 1200 || this.q.size > 400) return;
+      this.q.add(s); clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.run(), Math.max(700, this.off - Date.now() + 50));
     },
-    async run() {
-      if (this.busy || !this.q.size) return;
-      let gk = ""; try { gk = window.Native && window.Native.getGeminiKey ? window.Native.getGeminiKey() : ""; } catch (e) {}
-      if (!gk) { this.q.clear(); this.off = Date.now() + 10 * 60e3; return; }
-      const list = [...this.q].slice(0, 25); list.forEach((x) => this.q.delete(x)); this.busy = true;
-      try {
-        const prompt = "Translate each Arabic (Egyptian) UI text of a smart-home phone app into short, natural English as an app would show it. " +
-          "Keep names, numbers, times, symbols and any HTML as they are. Answer with only a JSON array of strings, same order and length.\n" + JSON.stringify(list);
-        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(gk), {
+    later(ms) { this.off = Date.now() + ms; clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), ms + 50); },
+    async call(gk, list) {
+      const prompt = "Translate each Arabic (Egyptian) UI text of a smart-home phone app into short, natural English as an app would show it. " +
+        "Keep names, numbers, times, symbols and any HTML as they are. Answer with only a JSON array of strings, same order and length.\n" + JSON.stringify(list);
+      // the light model first: the calls' voice lives on the same key and its daily limit (he must never lose a call to this)
+      for (const model of ["gemini-2.5-flash-lite", "gemini-2.5-flash"]) {
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(gk), {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }) });
+        if (r.status === 404 || r.status === 400) continue;
         if (!r.ok) throw new Error("http " + r.status);
         const j = await r.json(), txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map((p) => p.text || "").join("");
-        const out = JSON.parse(txt);
+        return JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+      }
+      throw new Error("no model");
+    },
+    async run() {
+      if (this.busy || !(this.q.size || this.one.size) || Date.now() < this.off) return;
+      let gk = ""; try { gk = window.Native && window.Native.getGeminiKey ? window.Native.getGeminiKey() : ""; } catch (e) {}
+      if (!gk) { this.later(10 * 60e3); return; }
+      const single = this.one.size > 0, list = single ? [this.one.values().next().value] : [...this.q].slice(0, 15);
+      list.forEach((x) => { this.q.delete(x); this.one.delete(x); }); this.busy = true;
+      try {
+        const out = await this.call(gk, list);
         if (Array.isArray(out) && out.length === list.length) {
           this.load(); list.forEach((s, i) => { if (typeof out[i] === "string" && out[i] && !AR.test(out[i])) this.map[s] = out[i]; });
           this.save(); cache.clear(); I18N.apply(document.body);
-        }
-      } catch (e) { this.off = Date.now() + 2 * 60e3; }
-      finally { this.busy = false; if (this.q.size) setTimeout(() => this.run(), 1500); }
+        } else if (!single) list.forEach((x) => this.one.add(x));   // the list came back wrong: each on its own
+      } catch (e) { list.forEach((x) => (single ? this.one : this.q).add(x)); this.later(2 * 60e3); }
+      finally { this.busy = false; if (this.q.size || this.one.size) { clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), Math.max(1500, this.off - Date.now() + 50)); } }
     },
   };
   I18N.AI = AI;

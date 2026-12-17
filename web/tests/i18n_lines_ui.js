@@ -1,0 +1,48 @@
+// The house logbook in English (he said Dec 17: «الكلام اللي فالسجل هوا كمان يبقي انجليزي»): real lines the NAS wrote
+// must come out in English from the dictionary alone (no Gemini). Run: node web/tests/i18n_lines_ui.js
+const fs = require('fs'), path = require('path');
+global.window = global;
+const el = { setAttribute() {}, querySelectorAll() { return []; }, childNodes: [] };
+global.document = { documentElement: el, body: el, readyState: 'complete', addEventListener() {}, createTreeWalker() { return { nextNode() { return null; } }; } };
+global.NodeFilter = { SHOW_TEXT: 4, SHOW_ELEMENT: 1 }; global.MutationObserver = function () { this.observe = () => {}; };
+global.localStorage = { s: { lang: 'en' }, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = v; } };
+const app = path.join(__dirname, '..', 'app');
+eval(fs.readFileSync(path.join(app, 'i18n.js'), 'utf8') + '\n' + fs.readFileSync(path.join(app, 'en.js'), 'utf8'));
+window.I18N.AI.ask = () => {};
+const LINES = [
+"إضافات الـ Dynabook","Elephant-Goldfish و Superpowers","الوظايف","نقل TarekAIBrain","ملخص الصبح",
+"لغة التطبيق بقت الإنجليزي",
+"حركة على Outdoor (74 ثانية)",
+"حركة على Indoor وOutdoor (60 ثانية)",
+"خط الـ 140 جيجا فصل",
+"T-Air سحب 170 ميجا في ربع ساعة (Claude 145 ميجا)",
+"الـ NAS اتحدّث لنسخة جديدة",
+"اتعرف إيه هي: Zenlayer (مش واضح)",
+"ChatGPT رجع على كل البيت",
+"Heba-HP سحب 137 ميجا في ربع ساعة (Google (حاجات تانية) 69 ميجا، WhatsApp 43 ميجا)",
+"اتحلت: في كليبات مش بتشتغل على التلفزيون",
+"في كليبات مش بتشتغل على التلفزيون",
+"اتعرف إيه هي: M247 (سيرفر VPN غالباً)",
+"Tarek-S24 سحب 315 ميجا في ربع ساعة (مش معروف (M247-LTD-London) 315 ميجا)",
+"خط الـ 225 جيجا رجع شغال",
+"النور قطع 2 دقيقة",
+"اتعرف إيه هي: NET-162-141-119-0-24 (مش واضح)، CDN77 (شبكة توزيع محتوى)، Zenlayer (سيرفر في أمريكا)",
+"المكتب راح لـ90 سم",
+"المكتب راح لـ106.5 سم",
+"المكتب راح لـالوصول",
+"التلفزيون رجع على الشبكة بعد 27 دقيقة",
+"اتحلت: التلفزيون مش على الشبكة",
+"التلفزيون مش على الشبكة",
+"التلفزيون فصل من الشبكة",
+"كليبات الحركة على التلفزيون كانت اتقفلت من غيرك، رجّعتها تشتغل",
+"اتعرف إيه هي: Lasheen Muhammad على اتصالات (مش واضح)",
+"NAS-Server سحب 406 ميجا في ربع ساعة (Amazon / AWS (مواقع كتير) 396 ميجا، Microsoft (حاجات تانية) 53 ميجا)",
+"النور قطع 1 ساعة و5 دقيقة",
+"لغة التطبيق بقت العربي",
+"المكتب راح لـالشغل"
+];
+const errs = [];
+for (const l of LINES) { const t = window.I18N.tr(l); if (/[\u0600-\u06FF]/.test(t)) errs.push('not English: ' + l); }
+const want = { 'حركة على Indoor وOutdoor (60 ثانية)': 'Motion on Indoor and Outdoor (60 s)', 'خط الـ 140 جيجا فصل': 'The 140 GB line went down' };
+for (const [a, b] of Object.entries(want)) if (window.I18N.tr(a) !== b) errs.push(a + ' => ' + window.I18N.tr(a));
+console.log(errs.length ? errs.join('\n') : 'no errors');

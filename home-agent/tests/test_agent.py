@@ -1,5 +1,6 @@
 """Offline checks of the NAS agent's logic (no router, no ntfy): python3.11 -m unittest discover home-agent/tests
 Each test points the agent's data files at a temp folder and stubs the outside world."""
+from unittest import mock
 import json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
@@ -1143,6 +1144,35 @@ class AppLanguage(Base):
         json.dump({"version": 1, "files": ["app/app.js", "app/newthing.js"]}, open(os.path.join(self.d, "manifest.json"), "w"))
         open(os.path.join(self.d, "app/newthing.js"), "w").write("x"); open(os.path.join(self.d, "app/en.js"), "w").write("y")
         self.assertIn("app/en.js", agent._webapp_files()); self.assertIn("app/newthing.js", agent._webapp_files())
+
+
+class CamDoNotDisturb(Base):
+    """Dec 17: «dont distrbe mode» for the live view, by hours or by hand, the sound only or the sound and the picture."""
+    def setUp(self):
+        super().setUp(); self.old = (agent.CAM_DND, dict(agent.EVLIVE)); agent.CAM_DND = os.path.join(self.d, "dnd.json"); agent._dnd_c.clear()
+    def tearDown(self):
+        agent.CAM_DND = self.old[0]; agent.EVLIVE.clear(); agent.EVLIVE.update(self.old[1]); agent._dnd_c.clear()
+    def at(self, h, m=0): return time.mktime((2026, 12, 17, h, m, 0, 0, 0, -1))
+    def test_hours_cross_midnight(self):
+        c = agent.cam_dnd({"sched": True, "from": "23:30", "to": "7:00", "what": "all"})
+        self.assertEqual(c["to"], "07:00")
+        self.assertEqual(agent.dnd_now(t=self.at(23, 45)), "all"); self.assertEqual(agent.dnd_now(t=self.at(3)), "all")
+        self.assertIsNone(agent.dnd_now(t=self.at(7, 1))); self.assertIsNone(agent.dnd_now(t=self.at(23, 29)))
+        agent._dnd_c.clear(); self.assertTrue(agent.cam_dnd()["sched"])   # kept on the NAS
+    def test_by_hand_and_bad_values(self):
+        agent.cam_dnd({"manual": True, "what": "loud", "from": "25:00"})
+        c = agent.cam_dnd(); self.assertEqual((c["what"], c["from"], c["now"]), ("sound", "23:00", "sound"))
+    def test_live_muted_only_for_events(self):
+        agent.cam_dnd({"manual": True, "what": "sound"})
+        agent.EVLIVE["on"] = 0; self.assertNotEqual(agent._live_vol(), "0")   # he opened it from the app
+        agent.EVLIVE["on"] = time.time(); self.assertEqual(agent._live_vol(), "0")
+    def test_all_keeps_the_tv_off(self):
+        agent.cam_dnd({"manual": True, "what": "all"}); agent.EVLIVE["on"] = 0
+        started = []; old = agent.live_start; agent.live_start = lambda *a, **k: started.append(1)
+        try:
+            with mock.patch("os.path.exists", return_value=True): agent.event_live(["Cam2"])
+        finally: agent.live_start = old
+        self.assertEqual(started, []); self.assertFalse(agent.EVLIVE["on"])
 
 
 if __name__ == "__main__":

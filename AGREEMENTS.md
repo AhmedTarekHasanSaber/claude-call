@@ -444,6 +444,14 @@ Rules for whoever changes this project (a person or Claude):
   `remix_black_once` (`/data/remix_black_1216`) made the last 4 days' split screens with a black stretch again with every
   camera's tile cut fresh. Test `BlackTileTakesRecording`.
 
+- The clip / live sound is a bar with − and + like the TV menu's (he asked Dec 17, «زي اللي فالتلفزيون»): 1..60,
+  clips also «تلقائي» (0 = by each clip's loudness); a tap or a drag sends camset after 0.7 s. Test: `cams_tab_ui.js`.
+- «متزعجنيش» (he asked Dec 17: by hours or by hand, block the sound or the sound and the picture): `/data/cam_dnd.json`
+  (`cam_dnd`, `dnd_now`; devices act `camdnd` {manual, sched, from, to, hold: sound|all}; state `camdnd`). Only what the
+  cameras put on the TV by themselves: «sound» = the event's live view (`_live_vol`) and the round's clips (`TVQ.auto`)
+  at volume 0; «all» = no event live view, the clips are made for «الكليبات» but not played. What he opens from the app
+  plays as usual. Tests: `CamDoNotDisturb`, `cams_tab_ui.js`.
+
 ## «الشبكة» tab; «الأجهزة» keeps only the house's devices (he said Dec 16)
 - «شيل بقه من اجهزه البيت الكاميرات، واعملي tab برضو بحجات الشبكه كلها و شيلها برضو من الاجهزه، زي الراوتر، الشبكة،
   الاستهلاك»: the tabs are الرئيسية · السجل · الكاميرات · الشبكة · المتصلين · الإعدادات (narrower buttons so six fit).
@@ -502,6 +510,16 @@ His words: «الهدف بتاعي اني اخلي كل حاجه قدر المس
 - The NAS's copy of the app follows the manifest (`_webapp_files`): a new file in web/app reaches the phone at home
   without an agent change. Native text (notifications, the phone's own voice / listening) follows `Native.setLang`
   (APK 41).
+- The logbook and the callers in English too (he said Dec 17): the NAS's house_event lines are matched by templates in
+  `tools/i18n_manual.json` (device «سحب # ميجا في ربع ساعة», lines, desk, «اتعرف إيه هي», motion…), checked against
+  real lines by `web/tests/i18n_lines_ui.js`; free text (what a call said, a caller's own name) goes to Gemini: the light
+  model first (gemini-2.5-flash-lite, so the calls' quota is safe), what was missed while it couldn't answer is kept and
+  asked again, a batch that comes back wrong is asked one by one.
+
+## Callers' colours (he said Dec 17)
+- Each caller's icon has its own colour (`CallerHue`: the least-used of 12 hues, not red / green, kept in
+  localStorage callerHue); the topic chips under a caller (قرارات / أعطال / تقارير / تنبيهات) are quiet outlined pills
+  with a light tint when on, so they don't drown the caller's colour.
 
 ## The TV's menu (he said Dec 15)
 - «زرار الصوت مش بيعلي و يوطي، بيعرض بس الحاله»: `tv vol N` checks the set. When the TV didn't take it, `tv vol N`

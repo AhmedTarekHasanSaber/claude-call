@@ -224,16 +224,35 @@
     return m[key];
   }
   /** key: who to pin the picture to; icon: a URL, an icon name or an emoji the caller sent (wins); claude: add the Claude badge */
+  // each caller its own colour (he asked Dec 17: «خلي ايكون بتاع كل متصل بلون مختلف»): a new caller takes the colour
+  // used least so far and keeps it (localStorage callerHue); not red / green, they mean fine / needs you
+  const CALLER_HUES = ["#3e91ff", "#8e5cf7", "#f5b82e", "#2fb3c6", "#e85d9c", "#ff8a3d", "#5b6cff", "#b07a4f", "#22c3e6", "#c26be8", "#6c8aa8", "#d4a017"];
+  const CallerHue = {
+    map: null,
+    get(key) {
+      key = String(key || "?");
+      if (!this.map) { try { this.map = JSON.parse(localStorage.getItem("callerHue") || "{}"); } catch (e) { this.map = {}; } }
+      if (this.map[key] == null) {
+        const used = CALLER_HUES.map(() => 0); Object.values(this.map).forEach((i) => { if (used[i] != null) used[i]++; });
+        let h = 0; for (const ch of key) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+        const least = Math.min(...used), free = used.map((n, i) => n === least ? i : -1).filter((i) => i >= 0);
+        this.map[key] = free[h % free.length];
+        try { localStorage.setItem("callerHue", JSON.stringify(this.map)); } catch (e) {}
+      }
+      return CALLER_HUES[this.map[key]] || CALLER_HUES[0];
+    }
+  };
   function avatarHTML(key, icon, cls, claude, hint) {
     const badge = claude ? `<i class="badge">${I.spark}</i>` : "";
     if (/^https?:\/\//.test(icon || "")) return `<div class="${cls}" style="background:#333"><img src="${esc(icon)}" alt="">${badge}</div>`;
     const sent = icon && icon !== "claude" ? (ICONS[icon] ? icon : EMOJI_ICON[icon]) : null;
     const f = sent ? { k: sent } : pinnedFace(String(key || "?"), hint);
+    const hue = CallerHue.get(key);
     if (f.k && ICONS[f.k]) {
-      const [c1, c2, svg] = ICONS[f.k];
-      return `<div class="${cls} pro" style="--c1:${c1};--c2:${c2}"><svg class="pi ph" viewBox="0 0 256 256">${svg}</svg>${badge}</div>`;
+      const svg = ICONS[f.k][2];
+      return `<div class="${cls} pro" style="--c1:color-mix(in srgb,${hue} 80%,#fff);--c2:color-mix(in srgb,${hue} 70%,#000)"><svg class="pi ph" viewBox="0 0 256 256">${svg}</svg>${badge}</div>`;
     }
-    const c = f.c || "#475569";
+    const c = hue;
     let h = 0; for (const ch of String(key || "?")) h = (h * 31 + ch.codePointAt(0)) >>> 0;
     return `<div class="${cls} pro" style="--c1:color-mix(in srgb,${c} 70%,#fff);--c2:color-mix(in srgb,${c} 75%,#000)"><svg class="pi ph" viewBox="0 0 256 256">${GENERIC[h % GENERIC.length]}</svg>${badge}</div>`;
   }
@@ -1059,6 +1078,12 @@
   // the TV. Drawn from the saved devices state at once, the NAS's fresh one replaces it.
   const CAMSET_DEF = { clip_vol: 0, live_vol: 26, live_player: "claude", clip_player: "vlc", event_live: true };
   function camsState() { try { return JSON.parse(localStorage.getItem("devState") || "null"); } catch (e) { return null; } }
+  function camDndNow(c) {
+    let on = !!c.manual;
+    if (!on && c.sched) { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(), mm = (x) => { const [h, i] = String(x).split(":").map(Number); return h * 60 + (i || 0); };
+      const f = mm(c.from), u = mm(c.to); on = f < u ? m >= f && m < u : f > u ? m >= f || m < u : true; }
+    return on ? (c.what === "all" ? "all" : "sound") : null;
+  }
   function camsTab() {
     const d = camsState() || {}, cs = Object.assign({}, CAMSET_DEF, d.camset || {}), cams = d.cams || [];
     const okN = cams.filter((c) => c.ok || c.off).length, clips = d.clips || [];
@@ -1067,9 +1092,20 @@
     const chips = (key, opts) => `<div class="chips camchips" data-ckey="${key}">${opts.map(([v, l]) =>
       `<button class="chip ${String(cs[key]) === String(v) ? "on" : ""}" data-cval="${esc(String(v))}">${esc(l)}</button>`).join("")}</div>`;
     const sw = (id, on) => `<button class="dsw ${on ? "on" : ""}" id="${id}" aria-pressed="${!!on}"></button>`;
+    // the TV's sound for clips / live as a bar with − and + (he asked Dec 17: «زي اللي فالتلفزيون», the TV menu's bar)
+    const vbar = (key, label, sub, v, auto) => { const a = auto && !v, n = v || 20;
+      return `<div class="hmvol camvol ${a ? "auto" : ""}" data-vkey="${key}"><div class="hmvh"><span>${esc(label)}</span><span class="cvr">${auto
+        ? `<button class="chip ${a ? "on" : ""}" data-vauto="1" aria-pressed="${a}">تلقائي</button>` : ""}<b data-vn>${a ? "" : n}</b></span></div>
+        <div class="hmvr"><button class="hmvb" data-vd="-1" aria-label="أوطى">−</button>
+        <input type="range" min="1" max="60" step="1" value="${n}" style="--p:${100 * (n - 1) / 59}%" aria-label="${esc(label)}">
+        <button class="hmvb" data-vd="1" aria-label="أعلى">+</button></div><small class="cvsub">${esc(sub)}</small></div>`; };
     const last = clips.length ? [...clips].sort((a, b) => (b.t || 0) - (a.t || 0))[0] : null;
     const lastTxt = last && last.t ? new Date(last.t * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
     const tvApp = d.tv_app_ver || 0;
+    // «متزعجنيش» (he asked Dec 17): by hand or every day between two times; the sound only, or the sound and the picture
+    const dd = Object.assign({ manual: false, sched: false, from: "23:00", to: "07:00", what: "sound" }, d.camdnd || {}), dn = camDndNow(dd);
+    const dndSub = dn ? (dn === "all" ? "شغال: مفيش حاجة هتطلع على التلفزيون لوحدها" : "شغال: البث والكليبات من غير صوت")
+      : dd.sched ? `بيشتغل لوحده من ${dd.from} لـ ${dd.to}` : "مقفول";
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الكاميرات</h1></div>
       <div class="arrbox" id="camarr">
@@ -1088,14 +1124,21 @@
       <div class="card campanel">
         <div class="row"><div class="ri"><b>كليبات الحركة على التلفزيون</b><small>أي حركة تطلع على التلفزيون لوحدها</small></div>${sw("cs_tv", d.cams_tv)}</div>
         <div class="row"><div class="ri"><b>البث الحي وقت الحركة</b><small>التلفزيون يفتح البث وهي بتحصل، والكليب بعدها</small></div>${sw("cs_evlive", cs.event_live)}</div>
-        <div class="row cs"><div class="ri"><b>صوت الكليبات</b><small>${cs.clip_vol ? "ثابت على " + cs.clip_vol : "تلقائي: على قد صوت كل كليب"}</small></div></div>
-        ${chips("clip_vol", [[0, "تلقائي"], [10, "١٠"], [15, "١٥"], [20, "٢٠"], [25, "٢٥"], [30, "٣٠"]])}
-        <div class="row cs"><div class="ri"><b>صوت البث الحي</b><small>صوت التلفزيون وهو بيعرض الكاميرات</small></div></div>
-        ${chips("live_vol", [[10, "١٠"], [15, "١٥"], [20, "٢٠"], [26, "٢٦"], [30, "٣٠"], [35, "٣٥"]])}
+        ${vbar("clip_vol", "صوت الكليبات", cs.clip_vol ? "ثابت على الرقم ده لكل كليب" : "تلقائي: على قد صوت كل كليب", cs.clip_vol, true)}
+        ${vbar("live_vol", "صوت البث الحي", "صوت التلفزيون وهو بيعرض الكاميرات", cs.live_vol, false)}
         <div class="row cs"><div class="ri"><b>البث الحي يتعرض على</b><small>Claude TV أسرع وأوضح، VLC لو فيه مشكلة</small></div></div>
         ${chips("live_player", [["claude", "Claude TV"], ["vlc", "VLC"]])}
         <div class="row cs"><div class="ri"><b>الكليبات تتعرض على</b><small>${cs.clip_player === "claude" && tvApp && tvApp < 8 ? "Claude TV الجديد لسه بيتسطّب، لحد ما يخلص هتتعرض على VLC" : "Claude TV فيه قايمة الكليبات كمان"}</small></div></div>
         ${chips("clip_player", [["vlc", "VLC"], ["claude", "Claude TV"]])}
+      </div></div>
+      <div data-c="dnd"><div class="sec">متزعجنيش</div>
+      <div class="card camdnd">
+        <div class="row"><div class="ri"><b>متزعجنيش دلوقتي</b><small class="${dn ? "warn" : ""}">${esc(dndSub)}</small></div>${sw("dnd_man", dd.manual)}</div>
+        <div class="row"><div class="ri"><b>كل يوم في مواعيد</b><small>${dd.sched ? `من ${esc(dd.from)} لـ ${esc(dd.to)}` : "مقفول"}</small></div>${sw("dnd_sch", dd.sched)}</div>
+        ${dd.sched ? `<div class="row dndtimes"><label>من <input type="time" id="dnd_from" value="${esc(dd.from)}"></label><label>لـ <input type="time" id="dnd_to" value="${esc(dd.to)}"></label></div>` : ""}
+        <div class="row cs"><div class="ri"><b>يمنع إيه؟</b><small>اللي بتفتحه انت من التطبيق بيشتغل عادي</small></div></div>
+        <div class="chips camchips" id="dnd_what">${[["sound", "الصوت بس"], ["all", "الصوت والصورة"]].map(([v, l]) =>
+          `<button class="chip ${dd.what === v ? "on" : ""}" data-dw="${v}">${l}</button>`).join("")}</div>
       </div></div>
       </div>
       ${d.camset ? "" : `<p class="hint-p">بجيب الإعدادات من الـ NAS…</p>`}`;
@@ -1118,6 +1161,27 @@
       native.vibrate(10); const cs = Object.assign({}, CAMSET_DEF, (camsState() || {}).camset || {});
       if (String(cs[key]) === raw) return;
       local((d) => d.camset = Object.assign({}, cs, { [key]: v })); act({ op: "act", what: "camset", key, value: v });
+    });
+    const dnd = (ch, toast2) => { native.vibrate(12); const cur = Object.assign({ manual: false, sched: false, from: "23:00", to: "07:00", what: "sound" }, (camsState() || {}).camdnd || {});
+      local((d) => d.camdnd = Object.assign({}, cur, ch)); act(Object.assign({}, ...Object.entries(ch).map(([k, v]) => ({ [k === "what" ? "hold" : k]: v })), { op: "act", what: "camdnd" })).then(() => { if (toast2) toast(toast2); }); };
+    on("dnd_man", () => { const v = !((camsState() || {}).camdnd || {}).manual; dnd({ manual: v }, v ? "✓ متزعجنيش شغال لحد ما تقفله" : "✓ متزعجنيش اتقفل"); });
+    on("dnd_sch", () => { const v = !((camsState() || {}).camdnd || {}).sched; dnd({ sched: v }); });
+    ["dnd_from", "dnd_to"].forEach((id) => { const e = document.getElementById(id); if (e) e.onchange = () => { if (/^\d\d:\d\d$/.test(e.value)) dnd({ [id === "dnd_from" ? "from" : "to"]: e.value }); }; });
+    app.querySelectorAll("[data-dw]").forEach((b) => b.onclick = () => { if (!b.classList.contains("on")) dnd({ what: b.dataset.dw }); });
+    app.querySelectorAll(".camvol").forEach((box) => {
+      const key = box.dataset.vkey, rg = box.querySelector("input"), nb = box.querySelector("[data-vn]");
+      let t = null;
+      const show = (n) => { rg.value = n; rg.style.setProperty("--p", (100 * (n - 1) / 59) + "%"); nb.textContent = n; box.classList.remove("auto");
+        const c = box.querySelector("[data-vauto]"); if (c) { c.classList.remove("on"); c.setAttribute("aria-pressed", "false"); } };
+      const send = (v) => { clearTimeout(t); t = setTimeout(() => { const cs = Object.assign({}, CAMSET_DEF, (camsState() || {}).camset || {});
+        if (cs[key] === v) return; local((d) => d.camset = Object.assign({}, cs, { [key]: v })); act({ op: "act", what: "camset", key, value: v }); }, 700); };
+      rg.oninput = () => show(+rg.value);
+      rg.onchange = () => { native.vibrate(10); send(+rg.value); };
+      box.querySelectorAll("[data-vd]").forEach((b) => b.onclick = () => { native.vibrate(10);
+        const n = Math.max(1, Math.min(60, +rg.value + (+b.dataset.vd))); show(n); send(n); });
+      const au = box.querySelector("[data-vauto]");
+      if (au) au.onclick = () => { native.vibrate(10); if (au.classList.contains("on")) return;
+        box.classList.add("auto"); au.classList.add("on"); nb.textContent = ""; send(0); };
     });
     Arrange.on(app.querySelector("#camarr"), "cams", (e) => e.dataset.c);
     // the NAS's fresh state (settings, cameras, clips) once per opening
