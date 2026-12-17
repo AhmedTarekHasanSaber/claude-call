@@ -340,7 +340,10 @@ Rules for whoever changes this project (a person or Claude):
 - **Said twice** (Dec 17, «لسه في كلام بيتعاد فالمكالمه»): a submit_answer refused because he hadn't spoken yet answered
   «say what you have first» even when the held hello had already said it all, so it said the whole message again. Now:
   already said = «don't repeat it, wait for his reply». The NAS's `house calls` shows each call's lines (last 24) to find
-  any other repeat.
+  any other repeat. The calls' lines showed a second one: an English report call said «Alright, shutting it down.
+  Have a good day!» before submit_answer and the same again after the tool's «ودّعه»: once it has answered him after his
+  words (≥ 15 characters, or a goodbye; `BYE` knows English goodbyes now) the submit ends the call when its words have
+  played and tells it to say nothing.
 
 ## TarekAIBrain leaves the NAS (he said Dec 13)
 - «وقف ال olama اللي عال nas و خلي المشروع بتاع tarek brain يتنقل تاني لل dynabook لوحده من غير ال mac»: the ollama

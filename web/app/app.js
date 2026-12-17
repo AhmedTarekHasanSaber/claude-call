@@ -4003,7 +4003,7 @@
     const sentCmds = [];
     let greeted = false, turnText = "", ownerSaid = "", heard = false, idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
     let deskMode = false;   // a desk call: it stays open until he says he's done (he may want it a bit higher, then lower…)
-    const BYE = /(?<!ال)سلام(?! عليكم)|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله|شكرا(ً)? لوقتك|في أي وقت|ربنا معاك|يومك (سعيد|حلو)|نهارك (سعيد|فل)|تؤمرني/i;
+    const BYE = /(?<!ال)سلام(?! عليكم)|مع السلامة|باي|bye|يلا بينا|نتكلم بعدين|أشوفك|اشوفك|تصبح على خير|في رعاية الله|في أمان الله|شكرا(ً)? لوقتك|في أي وقت|ربنا معاك|يومك (سعيد|حلو)|نهارك (سعيد|فل)|تؤمرني|have a (good|nice|great|lovely) (day|night|one|evening)|take care|see you|talk (to you )?(later|soon)|good ?night/i;   // English too (Dec 17: «Have a good day!» said twice)
     // after a drop: answer him if he spoke last; if Claude was the last to speak, say nothing and wait
     function resumeKick() {
       if (voiceKick) { voiceKick = false; return "(صوتك اتغيّر دلوقتي لأنه طلب كده. قول «كده الصوت ده أحسن؟» بس واستنى رده.)"; }
@@ -4150,7 +4150,9 @@
                 return "هو لسه ماردش بكلمة (ولو قلت «مع السلامة» غلط، ماتودعش دلوقتي). ماتسجلش رد مكانه: قول الكلام اللي معاك الأول بصوتك، واستنى هو يرد، وسجّل اللي هو قاله.";
               }
               submit(a2.answer || "", a2.decision || "", "voice");
-              if (BYE.test(aiSinceUser) && live) {   // it already said goodbye: don't let it say it again
+              // it already answered him after his words (Dec 17: «Alright, shutting it down. Have a good day!» before the
+              // tool, then the same again after «ودّعه»): nothing more to say, the call ends when its words have played
+              if (live && (BYE.test(aiSinceUser) || aiSinceUser.trim().length >= 15)) {   // it already said goodbye: don't let it say it again
                 const l = live; setTimeout(() => { l.silenced = true; }, l.remainingMs + 50);
                 clearTimeout(endH); endH = setTimeout(() => finish(true), l.remainingMs + 600);
                 return "المكالمة خلصت وإنت ودّعته خلاص. ماتقولش أي حاجة.";
