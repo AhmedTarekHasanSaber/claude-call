@@ -904,3 +904,9 @@ html.light .qr.typerow input{color:var(--text)}
    tinted pills, the caller's icon carries the colour */
 .caller .topics .chip{background:transparent;color:var(--sub,#9a9aa0);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);font-weight:500}
 .caller .topics .chip.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:color-mix(in srgb,var(--accent) 55%,#fff);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
+
+/* the live view's icon: lit while the cameras show on the TV, dimmed while they are off (Dec 17) */
+#cm_live.liveoff .pro{opacity:.5;filter:grayscale(1)}
+#cm_live.liveon .pro{box-shadow:0 0 0 3px color-mix(in srgb,#ff6b5a 35%,transparent),0 0 16px color-mix(in srgb,#ff6b5a 55%,transparent)}
+.quick button.liveoff span{opacity:.45;filter:grayscale(1)}
+.quick button.liveon span{color:#ff6b5a;filter:drop-shadow(0 0 6px color-mix(in srgb,#ff6b5a 70%,transparent))}

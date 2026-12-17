@@ -110,6 +110,9 @@
       this.q.add(s); clearTimeout(this.timer);
       this.timer = setTimeout(() => this.run(), Math.max(700, this.off - Date.now() + 50));
     },
+    // why it doesn't translate goes to the NAS's -diag once in a while (Dec 17: Arabic stayed and nothing said why)
+    report(m) { this.err = m; const t = Date.now(); if (t - (this.said || 0) < 20 * 60e3 && m === this.lastSaid) return; this.said = t; this.lastSaid = m;
+      try { if (I18N.onReport) I18N.onReport("i18n: " + m + " · waiting " + this.q.size + "+" + this.one.size); } catch (e) {} },
     later(ms) { this.off = Date.now() + ms; clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), ms + 50); },
     async call(gk, list) {
       const prompt = "Translate each Arabic (Egyptian) UI text of a smart-home phone app into short, natural English as an app would show it. " +
@@ -120,7 +123,7 @@
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }) });
         if (r.status === 404 || r.status === 400) continue;
-        if (!r.ok) throw new Error("http " + r.status);
+        if (!r.ok) { let m = ""; try { m = ((await r.json()).error || {}).message || ""; } catch (e) {} throw new Error(model + " http " + r.status + " " + m.slice(0, 160)); }
         const j = await r.json(), txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map((p) => p.text || "").join("");
         return JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g, ""));
       }
@@ -129,16 +132,17 @@
     async run() {
       if (this.busy || !(this.q.size || this.one.size) || Date.now() < this.off) return;
       let gk = ""; try { gk = window.Native && window.Native.getGeminiKey ? window.Native.getGeminiKey() : ""; } catch (e) {}
-      if (!gk) { this.later(10 * 60e3); return; }
+      if (!gk) { this.report("no Gemini key on the phone"); this.later(10 * 60e3); return; }
       const single = this.one.size > 0, list = single ? [this.one.values().next().value] : [...this.q].slice(0, 15);
       list.forEach((x) => { this.q.delete(x); this.one.delete(x); }); this.busy = true;
       try {
         const out = await this.call(gk, list);
         if (Array.isArray(out) && out.length === list.length) {
           this.load(); list.forEach((s, i) => { if (typeof out[i] === "string" && out[i] && !AR.test(out[i])) this.map[s] = out[i]; });
-          this.save(); cache.clear(); I18N.apply(document.body);
-        } else if (!single) list.forEach((x) => this.one.add(x));   // the list came back wrong: each on its own
-      } catch (e) { list.forEach((x) => (single ? this.one : this.q).add(x)); this.later(2 * 60e3); }
+          this.save(); cache.clear(); I18N.apply(document.body); this.okN = (this.okN || 0) + list.length;
+          if (!this.okSaid && this.okN >= 5) { this.okSaid = true; this.report("ok: Gemini translated " + this.okN + " texts"); }
+        } else { this.report("answer did not match (" + (Array.isArray(out) ? out.length : typeof out) + " for " + list.length + ")"); if (!single) list.forEach((x) => this.one.add(x)); }   // each on its own
+      } catch (e) { this.report(String(e && e.message || e)); list.forEach((x) => (single ? this.one : this.q).add(x)); this.later(2 * 60e3); }
       finally { this.busy = false; if (this.q.size || this.one.size) { clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), Math.max(1500, this.off - Date.now() + 50)); } }
     },
   };

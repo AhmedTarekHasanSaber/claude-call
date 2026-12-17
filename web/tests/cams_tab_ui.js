@@ -31,6 +31,8 @@ const { chromium } = require('playwright');
   if (!fits) errs.push('nav wider than the phone');
   await p.evaluate(() => document.querySelector('.nav [data-t=cams]').click()); await p.waitForTimeout(3500);
   for (const id of ['#cm_live', '#cm_last', '#cm_clips', '#cm_list', '#cs_tv', '#cs_evlive']) if (!(await p.$(id))) errs.push('missing ' + id);
+  // Dec 17: the live view's icon is dimmed while the cameras are off on the TV
+  if (!(await p.$eval('#cm_live', (e) => e.classList.contains('liveoff') && getComputedStyle(e.querySelector('.pro')).opacity < 0.7))) errs.push('live icon not dimmed while off');
   const on = async (k) => p.$eval(`[data-ckey=${k}] .chip.on`, (e) => e.dataset.cval).catch(() => '-');
   // the sound is a bar with − / + like the TV menu (he asked Dec 17); clips have «تلقائي»
   const bar = (k) => p.$eval(`[data-vkey=${k}]`, (e) => (e.classList.contains('auto') ? 'auto' : e.querySelector('[data-vn]').textContent) + '/' + e.querySelector('input').value).catch(() => '-');

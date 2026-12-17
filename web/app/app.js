@@ -1051,14 +1051,17 @@
     ["cams", "الكاميرات على التلفزيون", P.cam], ["clip", "آخر حدث على التلفزيون", P.film], ["desk", "المكتب", P.desk],
     ["tv", "التلفزيون", P.tv], ["yas", "سكّت ياسمينا", P.mute],
   ];
-  const quickRow = () => `<div class="quick" id="quick">${QUICK.map(([k, l, e]) => `<button data-q="${k}"><span>${e}</span>${l}</button>`).join("")}</div>`;
+  // the live view's shortcut is dimmed while the cameras are off on the TV and lit while they show (he said Dec 17
+  // «ايكون البث الحي المفروض يبقي مقفول او dimmd و الكاميرات مقفوله»)
+  const quickRow = () => { let live = false; try { live = !!(JSON.parse(localStorage.getItem("devState") || "null") || {}).live; } catch (e) {}
+    return `<div class="quick" id="quick">${QUICK.map(([k, l, e]) => `<button data-q="${k}"${k === "cams" ? ` class="${live ? "liveon" : "liveoff"}"` : ""}><span>${e}</span>${l}</button>`).join("")}</div>`; };
   function quickAct(k) {
     const act = (cmd, wait) => { if (wait) toast(wait); return nasDevices(cmd).then((b) => { toast(b.result || "✓"); return b; }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
     const st = (() => { try { return JSON.parse(localStorage.getItem("devState") || "null") || {}; } catch (e) { return {}; } })();
     if (k === "cams") {   // on the TV (he said Dec 13: no link on the phone, watching on the TV saves the phone's internet)
       // one tap: on when off, off when on (he said Dec 15: no menu); the NAS knows which (live_toggle)
       act({ op: "act", what: "live_toggle" }, st.live ? "بقفل البث…" : "بفتح الكاميرات على التلفزيون… ثواني")
-        .then((r) => { if (r && r.state) try { localStorage.setItem("devState", JSON.stringify(r.state)); } catch (e) {} });
+        .then((r) => { if (r && r.state) { try { localStorage.setItem("devState", JSON.stringify(r.state)); } catch (e) {} if (tab === "home") renderHome(); } });
     } else if (k === "clip") act({ op: "act", what: "clip_tv" }, "ببعت آخر حدث للتلفزيون…");
     else if (k === "yas") act({ op: "act", what: "yas_stop" });
     else if (k === "desk") actionMenu("المكتب", "", true, [["الشغل (قعدة)", () => act({ op: "act", what: "desk", args: ["go", "WORKING"] }, "المكتب بيتحرك…")],
@@ -1111,7 +1114,7 @@
       <div class="arrbox" id="camarr">
       <div data-c="act"><div class="sec">بسرعة</div>
       <div class="card">
-        <button class="row" id="cm_live">${disc("#ff6b5a", svg(DEV_ICONS.live))}
+        <button class="row ${d.live ? "liveon" : "liveoff"}" id="cm_live">${disc(d.live ? "#ff6b5a" : "#6b6f78", svg(DEV_ICONS.live))}
           <div class="ri"><b>${d.live ? "البث شغال على التلفزيون" : "الكاميرات على التلفزيون"}</b><small class="wrap">${d.live ? "دوس تقفله" : "كل الكاميرات في شاشة واحدة على التلفزيون"}</small></div></button>
         <button class="row" id="cm_last">${disc("#ffb547", svg(DEV_ICONS.tv))}
           <div class="ri"><b>آخر حدث على التلفزيون</b><small class="wrap">${lastTxt ? "آخر حدث " + esc(lastTxt) : "لسه مفيش أحداث"}</small></div></button>
@@ -2736,6 +2739,7 @@
     }
   };
   setTimeout(() => Sleep.push(), 5000);   // the schedule set before this version: the NAS learns it once
+  I18.onReport = (m) => nasDevices({ op: "set", app_diag: m }).catch(() => {});   // why the translation fails, to the NAS's -diag
   // the NAS writes to him (calls, reports, problems) in the app's language: it learns it once per change (Dec 16)
   setTimeout(() => { const l = I18.en() ? "en" : "ar";
     if (localStorage.getItem("langNas") !== l) nasDevices({ op: "set", lang: l }).then(() => localStorage.setItem("langNas", l)).catch(() => {}); }, 7000);
@@ -3376,7 +3380,7 @@
       + (snz ? `<button class="qr ghost" id="${snz}">${I.clock}<span>مشغول، رنّ تاني بعد ٥ دقايق</span></button>` : "") + `</div>`;
   }
   function shortReason(t) {
-    t = String(t || "").replace(/\s+/g, " ").trim();
+    t = tr(String(t || "").replace(/\s+/g, " ").trim());   // translated whole first: a cut text matches nothing (Dec 17)
     return t.length > 140 ? t.slice(0, 140) + "…" : t;
   }
   // call logs that couldn't be sent (internet out, DNS down) wait here and go on the next start / when online

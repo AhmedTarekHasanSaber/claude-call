@@ -1175,6 +1175,34 @@ class CamDoNotDisturb(Base):
         self.assertEqual(started, []); self.assertFalse(agent.EVLIVE["on"])
 
 
+
+class ClipCopyRetries(Base):
+    """Dec 17: «h264 copy failed … Error reinitializing filters» on clips whose sound changes format midway: the copy is
+    tried again with the sound plainly re-encoded, then with no sound; a failure that isn't the sound stops at once."""
+    def setUp(self):
+        super().setUp(); self.old = (agent.CLIPS, agent.cam_log); agent.CLIPS = self.d; self.logs = []
+        agent.cam_log = self.logs.append
+    def tearDown(self):
+        agent.CLIPS, agent.cam_log = self.old
+    def run_with(self, results):
+        calls = []
+        def fake(cmd, **k):
+            calls.append(cmd); rc, err = results[len(calls) - 1]
+            if rc == 0: open(cmd[-1], "wb").write(b"x" * 20000)
+            return subprocess.CompletedProcess(cmd, rc, "", err)
+        with mock.patch.object(agent.subprocess, "run", fake): out = agent._h264("a.mp4")
+        return out, calls
+    def test_sound_trouble_tries_again(self):
+        bad = (1, "Parsed_aresample_2 and Parsed_alimiter_3. Error reinitializing filters!")
+        out, calls = self.run_with([bad, bad, (0, "")])
+        self.assertTrue(out and out.startswith("fix-")); self.assertEqual(len(calls), 3)
+        self.assertIn("-an", calls[2]); self.assertNotIn("-c:a", calls[2]); self.assertNotIn("-af", calls[1])
+        self.assertTrue(any("try 3" in l for l in self.logs))
+    def test_other_failure_stops(self):
+        out, calls = self.run_with([(1, "a.mp4: No such file or directory")])
+        self.assertIsNone(out); self.assertEqual(len(calls), 1)
+        self.assertTrue(any("h264 copy failed" in l for l in self.logs))
+
 if __name__ == "__main__":
     unittest.main()
 

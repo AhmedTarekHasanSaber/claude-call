@@ -1522,12 +1522,21 @@ def _h264(name, nice=False):
     # Dec 12: the copies made with libx264's defaults (High profile, B-frames, timescale 15360) were the ones the TV
     # showed black or closed after 3 s, while the camera's own files (no B-frames, 90 kHz) mostly played: the copy is
     # made like the camera's now
-    r = subprocess.run((["nice", "-n", "15"] if nice else []) + ["ffmpeg", "-v", "error", "-y", "-i", os.path.join(CLIPS, name), "-c:v", "libx264", "-preset", "veryfast",
-                        "-profile:v", "baseline", "-level", "3.1", "-bf", "0", "-g", "30", "-pix_fmt", "yuv420p",
-                        "-video_track_timescale", "90000", "-af", CAM_SOUND + ",alimiter=limit=0.9", "-c:a", "aac", "-b:a", "96k", "-ar", "48000",
-                        "-movflags", "+faststart", os.path.join(CLIPS, out)],
-                       capture_output=True, text=True, timeout=300)
-    if r.returncode == 0 and os.path.getsize(os.path.join(CLIPS, out)) > 10000: return out
+    # Dec 17: «Error reinitializing filters» (Parsed_aresample / Parsed_alimiter) on clips whose sound changes format
+    # midway: the copy is tried again with the sound only re-encoded (no filters to re-make), then with no sound at all
+    # (the picture is what he needs). Not «-reinit_filter 0»: it fails on such a clip («Changing audio frame properties on
+    # the fly is not supported», tried Dec 17)
+    tries = [([], ["-af", CAM_SOUND + ",alimiter=limit=0.9"]), ([], ["-ac", "2"]), ([], ["-an"])]
+    for i, (pre, af) in enumerate(tries):
+        r = subprocess.run((["nice", "-n", "15"] if nice else []) + ["ffmpeg", "-v", "error", "-y"] + pre + ["-i", os.path.join(CLIPS, name), "-c:v", "libx264", "-preset", "veryfast",
+                            "-profile:v", "baseline", "-level", "3.1", "-bf", "0", "-g", "30", "-pix_fmt", "yuv420p",
+                            "-video_track_timescale", "90000"] + af + ([] if "-an" in af else ["-c:a", "aac", "-b:a", "96k", "-ar", "48000"]) + [
+                            "-movflags", "+faststart", os.path.join(CLIPS, out)],
+                           capture_output=True, text=True, timeout=300)
+        if r.returncode == 0 and os.path.exists(os.path.join(CLIPS, out)) and os.path.getsize(os.path.join(CLIPS, out)) > 10000:
+            if i: cam_log(f"h264 copy of {name}: made on try {i + 1} " + ("(sound without filters)" if i == 1 else "(no sound)"))
+            return out
+        if not re.search(r"filter|Invalid argument", r.stderr or ""): break   # not the sound: the next tries won't help
     cam_log("h264 copy failed: " + (r.stderr or "")[-200:])
     try: os.remove(os.path.join(CLIPS, out))
     except OSError: pass
@@ -7265,6 +7274,7 @@ def devices(msg):
             _cam_code_save(n, code)
             ntfy.publish("st", {"id": rid, "kind": "devices", "result": f"✓ كود {n} اتحفظ على الـ NAS", "state": devices_state()}); return
         if op == "set":
+            if req.get("app_diag"): diag("app: " + str(req["app_diag"])[:400])   # e.g. why the phone's translation fails (Dec 17)
             if req.get("lang") in ("ar", "en"):   # the app's language (Dec 16): what the NAS writes to him follows it
                 owner_lang(req["lang"]); house_event("app", "لغة التطبيق بقت " + ("الإنجليزي" if req["lang"] == "en" else "العربي"))
             c = _tags_load()

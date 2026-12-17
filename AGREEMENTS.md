@@ -438,6 +438,15 @@ Rules for whoever changes this project (a person or Claude):
   that hides while a clip plays; it reads only `/clips.json` from the NAS (`serve_clips`, a few KB, no thumbnails) and
   streams the clip it plays (nothing kept on the TV). It learns the NAS's address from the `nas` field of the live view's
   camera list. A clip the NAS sends: `tv clipwith com.claudecall.tv <url>` (VIEW, video/mp4), MediaSession PLAYING.
+- Claude TV 9 (Dec 17, «مش بعرف بالريموت اجيب الشاشه اللي فيها list الكليبات»: his remote has no MENU / INFO key): the live
+  view has a «الكليبات ▸» button bottom right; ⬇ from the lowest row of cameras reaches it (`lowestRow`), OK opens the
+  clips, ⬆ / ⬅ goes back to the camera; a long OK on a camera opens them too. Every way in is logged «clips opened…».
+- The live view's icon (the «الكاميرات» tab's row and the home shortcut) is grey and dimmed while the cameras are off on
+  the TV, lit red with a glow while they show (he said Dec 17; the state's `live`). Test: `cams_tab_ui.js`.
+- Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
+  ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
+  what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:
+  the retries; logged «h264 copy of X: made on try N». Test: `ClipCopyRetries`.
 - A memory tile with a black stretch (Dec 16 16:00: «cam3 الكاميرا بتفصل فيه و بترجع تاني فوسط المشهد»; the probe found
   16 s black in the memory tile, the relay lost the camera for a moment): `full_span` measures it (`_black_secs`, ≥ 3 s)
   and takes the camera's recording when it holds the span and is less black («tile X: memory had N s black…»);
@@ -515,6 +524,13 @@ His words: «الهدف بتاعي اني اخلي كل حاجه قدر المس
   real lines by `web/tests/i18n_lines_ui.js`; free text (what a call said, a caller's own name) goes to Gemini: the light
   model first (gemini-2.5-flash-lite, so the calls' quota is safe), what was missed while it couldn't answer is kept and
   asked again, a batch that comes back wrong is asked one by one.
+- Still Arabic on his phone in English (Dec 17, 6 screenshots: a log row's reason, callers' names, «آخر فحص», the hog
+  call's text, «3 حاجات في النت», «أيوه اعملها»). Fixed: a log row's reason is translated before it is cut to 140
+  characters (`shortReason`; cut first, no template matched it); templates for the hog / day-hog calls, lines, top-up,
+  containers, «# حاجات في النت», «مراقبة {}», «مراجعة الـ {}», «فحص الـ {}», «آخر فحص {}». Why Gemini left the rest
+  Arabic is reported: `i18n.js` `report()` → `I18N.onReport` → devices set `app_diag` → `-diag` «app: i18n: …» (no key,
+  http status + Google's message per model, a wrong-shaped answer, once «ok: Gemini translated N»), each at most once in
+  20 min. Read it before guessing.
 
 ## Callers' colours (he said Dec 17)
 - Each caller's icon has its own colour (`CallerHue`: the least-used of 12 hues, not red / green, kept in

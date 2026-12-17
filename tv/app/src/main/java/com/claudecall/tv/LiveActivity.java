@@ -235,6 +235,19 @@ public class LiveActivity extends Activity {
         cl.bottomMargin = 20;
         root.addView(bar, cl);
         h.removeCallbacks(blink); h.post(blink);
+        // «الكليبات» on the screen itself (he said Dec 17 «مش بعرف بالريموت اجيب الشاشه اللي فيها list الكليبات»: his
+        // remote has no MENU / INFO key): bottom right, ⬇ from the lowest cameras reaches it, OK opens the clips
+        clipsBtn = text("الكليبات  ▸", 22, true);
+        clipsBtn.setFocusable(true); clipsBtn.setClickable(true);
+        clipsBtn.setBackground(round(0x99000000, 0)); clipsBtn.setPadding(22, 10, 22, 10);
+        clipsBtn.setOnFocusChangeListener((v, f) -> {
+            v.setBackground(round(f ? 0xF2FFFFFF : 0x99000000, 0));
+            ((TextView) v).setTextColor(f ? Color.BLACK : Color.WHITE); ((TextView) v).setShadowLayer(f ? 0 : 4, 0, 1, Color.BLACK);
+        });
+        clipsBtn.setOnClickListener(v -> openClips("the on-screen button"));
+        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.RIGHT);
+        bl.bottomMargin = 20; bl.rightMargin = 24;
+        root.addView(clipsBtn, bl);
         empty = text("مفيش كاميرات لسه: افتح البث الحي من تطبيق فريدة", 28, false);
         empty.setVisibility(tiles.isEmpty() ? View.VISIBLE : View.GONE);
         root.addView(empty, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -243,7 +256,20 @@ public class LiveActivity extends Activity {
         Log.i(TAG, "showing " + tiles.size() + " camera(s): " + names.toString().trim());
         layout();
         root.post(() -> { for (Tile t : tiles) t.open(t.lo); });   // after the boxes have their size
-        if (!tiles.isEmpty()) tiles.get(0).box.requestFocus();
+        if (!tiles.isEmpty()) tiles.get(0).box.requestFocus(); else clipsBtn.requestFocus();
+    }
+
+    TextView clipsBtn; int lastTile;
+
+    void openClips(String how) {
+        Log.i(TAG, "clips opened from the live view (" + how + ")");
+        startActivity(new Intent(this, ClipsActivity.class));
+    }
+
+    /** Is camera k in the grid's lowest row (the same columns `layout` uses)? */
+    boolean lowestRow(int k) {
+        int n = tiles.size(), cols = n == 1 ? 1 : n <= 4 ? 2 : 3;
+        return k >= 0 && k / cols == (n - 1) / cols;
     }
 
     Typeface font;
@@ -338,10 +364,22 @@ public class LiveActivity extends Activity {
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE
                 || code == KeyEvent.KEYCODE_MUTE) return volumeKey(code);
         if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO || code == KeyEvent.KEYCODE_GUIDE) {
-            Log.i(TAG, "clips opened from the live view");
-            startActivity(new Intent(this, ClipsActivity.class));
+            openClips("key " + code);
             return true;
         }
+        if (clipsBtn != null && clipsBtn.hasFocus()) {   // from the button: ⬆ / ⬅ back to the camera it came from
+            if ((code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_LEFT) && !tiles.isEmpty()) {
+                tiles.get(Math.min(lastTile, tiles.size() - 1)).box.requestFocus(); return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                openClips("the on-screen button"); return true;
+            }
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_DOWN && full < 0 && clipsBtn != null) {
+            int k = focused();
+            if (k < 0 || lowestRow(k)) { lastTile = Math.max(k, 0); clipsBtn.requestFocus(); return true; }
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER && e.getRepeatCount() > 0) { openClips("a long OK"); return true; }
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
             int k = full >= 0 ? full : focused();
             if (k >= 0) { toggle(k); return true; }
