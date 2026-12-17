@@ -3878,16 +3878,103 @@ def router_health():
 USAGE_AT = os.environ.get("USAGE_CALL_AT", "19:00")
 USAGE = "/data/usage.json"   # {"days": {"YYYY-MM-DD": {mac: [rx, tx]}}, "names": {mac: name}, "sent": ["YYYY-MM"]}
 
+# ---- device names, one per MAC everywhere (he said Dec 17: rename from the app with a long press, the same name on the
+# router, in his «Home Network Devices» sheet and anywhere else names show; history stays the device's, by its MAC) ----
+DEV_NAMES = "/data/dev_names.json"   # {mac: {"name", "at", "by"}}, "_router": {mac: name last seen there}, "_sheet": {mac: name the sheet had at its last sync}
+_dn_lock = threading.Lock()
+NAME_BAD = re.compile(r"[<>\"'`$\\|;&\n\r\t]")
+
+def _dn_load():
+    try: d = json.load(open(DEV_NAMES, encoding="utf-8"))
+    except (OSError, ValueError): d = {}
+    return d if isinstance(d, dict) else {}
+
+def _dn_save(d):
+    tmp = DEV_NAMES + ".tmp"; json.dump(d, open(tmp, "w", encoding="utf-8"), ensure_ascii=False); os.replace(tmp, DEV_NAMES)
+
+def dev_names():
+    """His names by MAC (lower case)."""
+    return {m: v["name"] for m, v in _dn_load().items() if not m.startswith("_") and isinstance(v, dict) and v.get("name")}
+
+def _names_over(n):
+    """Names from the router / leases with his own on top."""
+    return {**(n or {}), **dev_names()}
+
+def _router_name_cmd(mac, name):
+    """Shell for the router: `name` as the client name of `mac` (custom_clientlist, the router's own device list), and
+    as the host name of its address reservation when it has one (dhcp_staticlist; letters, digits and - only there)."""
+    host = re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9-]", "-", name)).strip("-")[:32]
+    return (f"m='{mac.upper()}'; n='{name}'; h='{host}'\n"
+            "c=$(nvram get custom_clientlist)\n"
+            "new=$(printf '%s' \"$c\" | awk -v m=\"$m\" -v n=\"$n\" 'BEGIN { RS = \"<\"; ORS = \"\" } "
+            "NR > 1 && $0 != \"\" { k = split($0, f, \">\"); if (toupper(f[2]) == m) { f[1] = n; got = 1 } e = f[1]; for (j = 2; j <= k; j++) e = e \">\" f[j]; print \"<\" e } "
+            "END { if (!got) print \"<\" n \">\" m \">0>0>>\" }')\n"
+            "[ -n \"$new\" ] && [ \"$new\" != \"$c\" ] && nvram set custom_clientlist=\"$new\" && echo client-name-set\n"
+            "s=$(nvram get dhcp_staticlist)\n"
+            "if [ -n \"$h\" ]; then ns=$(printf '%s' \"$s\" | awk -v m=\"$m\" -v h=\"$h\" 'BEGIN { RS = \"<\"; ORS = \"\" } "
+            "NR > 1 && $0 != \"\" { k = split($0, f, \">\"); if (toupper(f[1]) == m && k >= 4) f[4] = h; e = f[1]; for (j = 2; j <= k; j++) e = e \">\" f[j]; print \"<\" e }')\n"
+            "  [ -n \"$ns\" ] && [ \"$ns\" != \"$s\" ] && nvram set dhcp_staticlist=\"$ns\" && echo reservation-name-set && nvram commit && service restart_dnsmasq >/dev/null; fi\n"
+            "nvram commit; nvram get custom_clientlist | tr '<' '\\n' | grep -i \"$m\"")
+
+def rename_device(mac, name, by="app"):
+    """His name for a device, kept by its MAC (its history stays its own), put on the router too (unless it came from
+    there); the sheet takes it at its next sync. Returns words for him."""
+    mac = str(mac or "").strip().lower(); name = re.sub(r"\s+", " ", str(name or "")).strip()
+    if not re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac): return "مش عارف الجهاز ده (العنوان بتاعه غلط)"
+    if not name or len(name) > 32: return "الاسم لازم يبقى من حرف لـ ٣٢ حرف"
+    if NAME_BAD.search(name): return "الاسم فيه رموز مينفعش تتكتب على الراوتر (< > \" ' ` $ \\ | ; &)"
+    with _dn_lock:
+        d = _dn_load(); cur = (d.get(mac) or {}).get("name")
+        old = cur or _usage_names_cached().get(mac) or ((_netdev_load().get("devs") or {}).get(mac) or {}).get("host") or mac
+        if cur == name: return f"اسمه {name} خلاص"
+        d[mac] = {"name": name, "at": round(time.time()), "by": by, **({"was": old} if old != mac else {})}
+        if by == "router": d.setdefault("_router", {})[mac] = name
+        _dn_save(d)
+    out = ""
+    if by != "router":
+        try:
+            r = subprocess.run(["ssh", "router", _router_name_cmd(mac, name)], capture_output=True, text=True, timeout=60)
+            out = (r.stdout + r.stderr).strip()
+            if mac.upper() in out.upper():
+                with _dn_lock: d = _dn_load(); d.setdefault("_router", {})[mac] = name; _dn_save(d)
+        except Exception as e: out = f"router: {e}"
+    house_event("rename", f"{old} اسمه بقى {name}" + ("" if by == "app" else f" (من {'الراوتر' if by == 'router' else 'الشيت' if by == 'sheet' else by})"))
+    diag(f"rename {mac}: {old} -> {name} by {by}; router: {out[-200:]}")
+    return f"اسمه بقى {name}" + ("" if by == "router" or mac.upper() in out.upper() else " (الراوتر لسه ماخدهوش، هجرب تاني)")
+
+def _router_names_check(custom):
+    """A name he changed on the router's own page comes here too (once the router has a name we never saw there).
+    `custom` = {mac: name} of the router's client list. The first time, it only remembers what is there."""
+    with _dn_lock:
+        d = _dn_load(); seen = d.get("_router")
+        if seen is None:
+            d["_router"] = dict(custom); _dn_save(d); return
+        ours = {m: v["name"] for m, v in d.items() if not m.startswith("_") and isinstance(v, dict)}
+        # his change on the router = a name there that differs from what we saw there before (a device the router
+        # newly lists is only remembered: its name there may be the old one ours replaced while the router was away)
+        changed = [(m, n) for m, n in custom.items() if m in seen and seen[m] != n and ours.get(m) != n and not NAME_BAD.search(n) and 0 < len(n) <= 32]
+        retry = [(m, ours[m]) for m in ours if seen.get(m) != ours[m] and custom.get(m) != ours[m] and m not in dict(changed)]
+        new = {m: n for m, n in custom.items() if m not in seen}
+        if new: seen.update(new); _dn_save(d)
+    for m, n in changed: rename_device(m, n, by="router")
+    for m, n in retry[:3]:   # a name the router never took (it was off, or ssh failed): again
+        try:
+            subprocess.run(["ssh", "router", _router_name_cmd(m, n)], capture_output=True, text=True, timeout=60)
+            with _dn_lock: d = _dn_load(); d.setdefault("_router", {})[m] = n; _dn_save(d)
+        except Exception: pass
+
 def _usage_names():
-    names = {}
+    names, custom = {}, {}
     out = subprocess.run(["ssh", "router", "cat /var/lib/misc/dnsmasq.leases; nvram get custom_clientlist | tr '<' '\\n'"],
                          capture_output=True, text=True, timeout=30).stdout
     for ln in out.splitlines():
         f = ln.split()
         if len(f) >= 4 and ":" in f[1]: names.setdefault(f[1].lower(), f[3])
         g = ln.split(">")
-        if len(g) > 1 and g[0] and ":" in g[1]: names[g[1].lower()] = g[0]
-    return names
+        if len(g) > 1 and g[0] and ":" in g[1]: names[g[1].lower()] = g[0]; custom[g[1].lower()] = g[0]
+    try: _router_names_check(custom)
+    except Exception as e: print("router names:", e, flush=True)
+    return _names_over(names)
 
 def _cycle(now=None):
     """The owner's internet month: from the 15th to the next 15th (he recharges then). Returns (first, last) as YYYY-MM-DD;
@@ -3977,7 +4064,7 @@ def usage_snapshot():
 
 def usage_table(first, last, u=None, n=10):
     u = u or json.load(open(USAGE))
-    tot, names = {}, u.get("names", {})
+    tot, names = {}, _names_over(u.get("names"))
     for day, macs in u.get("days", {}).items():
         if first <= day <= last:
             for mac, (rx, tx) in macs.items():
@@ -4324,7 +4411,7 @@ def check_waste(now=None):
     try: sent = json.load(open(WASTE_SENT))
     except (OSError, ValueError): sent = {}
     if sent.get("day") != today: sent = {"day": today, "keys": []}
-    try: names = json.load(open(USAGE)).get("names", {})
+    try: names = _names_over(json.load(open(USAGE)).get("names"))
     except (OSError, ValueError): names = {}
     rang = []
     for mac, labs in un.items():
@@ -4580,6 +4667,9 @@ def watch_names():
     while True:
         try:
             if n % 20 == 0: _sync_router_scripts()
+            if n % 5 == 2:   # a name he changed on the router's page, or one the router hasn't taken yet (Dec 17)
+                try: _usage_names()
+                except Exception as e: print("names:", e, flush=True)
             cmd = ("cat /proc/net/arp; echo ==flows; sh /jffs/scripts/cc-flows.sh take; echo ==wuta; sqlite3 /jffs/.sys/TrafficAnalyzer/TrafficAnalyzer.db "
                    "\"select lower(mac), sum(rx + tx) from traffic where app_name = 'Windows Update' and timestamp > strftime('%s', 'now') - 86400 group by 1\""
                    "; echo ==net; cat /jffs/ccnet.log 2>/dev/null; echo ==ping; tail -20 /tmp/ccnet.ping 2>/dev/null; echo ==fail; cat /tmp/ccnet.fail 2>/dev/null"
@@ -4719,7 +4809,7 @@ def _netdev_update(leases, arp):
     tmp = NETDEV + ".tmp"; json.dump(d, open(tmp, "w")); os.replace(tmp, NETDEV)
 
 def _usage_names_cached():
-    try: return json.load(open(USAGE)).get("names") or {}
+    try: return _names_over(json.load(open(USAGE)).get("names"))
     except (OSError, ValueError): return {}
 
 def _net_view():
@@ -4938,7 +5028,7 @@ def blocks_fix_once():
         open(mark, "w").write(time.ctime())
         with _blk_lock: _blocks_save([e for e in _blocks() if e.get("id") != "seed1212"])
         nm = {}
-        try: nm = json.load(open(USAGE)).get("names", {})
+        try: nm = _names_over(json.load(open(USAGE)).get("names"))
         except (OSError, ValueError): pass
         mac = (m.group(1).lower() if m else "") or next((k for k, n in nm.items() if "air" in str(n).lower()), "")
         diag(f"blocks fix: CCNODRIVE removed ({mac or 'no mac'})")
@@ -4987,7 +5077,7 @@ def _used_before(label, mac, at, days=30):
 
 def blocks_view():
     names = {}
-    try: names = json.load(open(USAGE)).get("names", {})
+    try: names = _names_over(json.load(open(USAGE)).get("names"))
     except (OSError, ValueError): pass
     out = [{"id": e["id"], "kind": "name", "all": e.get("mac") == "all", "mac": e.get("mac"), "label": e["label"], "where": e["name"], "used_mb": _used_before(e["label"], e.get("mac"), e["at"]), "title": f"{e['label']} على {e['name']}", "at": e["at"], "state": e.get("state"),
             "note": e.get("note") or ("البند ده بس: " + "، ".join((e.get("names") or [])[:3]) + ("…" if len(e.get("names") or []) > 3 else ""))}
@@ -5103,7 +5193,7 @@ def _usage_view(day=None):
     try: upd = os.path.getmtime(USAGE_NAMES)
     except OSError: upd = 0
     today = time.strftime("%Y-%m-%d"); yday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)); m0 = _bill_start()
-    names = u.get("names", {})
+    names = _names_over(u.get("names"))
     # this week from Sunday (he asked, Dec 12: the «امبارح» tile became the week, starting every Sunday)
     wk0 = time.strftime("%Y-%m-%d", time.localtime(time.time() - ((time.localtime().tm_wday + 1) % 7) * 86400))
     wk0 = max(wk0, m0)   # the bill day starts the week again too (he said Dec 15: «لما الباقه تتجدد… تصفر الاسبوع و الشهر»)
@@ -5191,7 +5281,7 @@ def watch_hogs():
             if not cur: continue
             if last and t - last_t < 1800:
                 names = {}
-                try: names = json.load(open(USAGE)).get("names", {})
+                try: names = _names_over(json.load(open(USAGE)).get("names"))
                 except (OSError, ValueError): pass
                 for ip, b in cur.items():
                     if ip not in last or b < last[ip]: continue   # new device or counters reset (firewall restart)
@@ -5303,7 +5393,7 @@ def check_day_usage(u):
     a day, today 3 GB = a call). Usual = the average of its last 14 days (not today), once it has 5 days of numbers;
     today so far ≥ DAY_X times that and ≥ DAY_MIN_MB more = one call per device per day (topic alert)."""
     today = time.strftime("%Y-%m-%d")
-    days = u.get("days", {}); names = u.get("names", {})
+    days = u.get("days", {}); names = _names_over(u.get("names"))
     past = sorted(d for d in days if d < today)[-14:]
     try: sent = json.load(open(DAY_ALERTS))
     except (OSError, ValueError): sent = {}
@@ -6934,7 +7024,7 @@ echo "-- docker root: $(docker info -f '{{.DockerRootDir}}' 2>/dev/null) on $(df
 echo "== containers up and since when"; docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | grep -E 'whasync|tdarr|themerr|ollama|brain' ; echo "-- manual-off: $(tr '\n' ' ' < /volume1/docker/portal/state/manual-off 2>/dev/null)"
 echo "== recording / busy"; uptime; ls /proc | grep -c '^[0-9]' """
 
-def house_mcp(action, mac="", minutes=0):
+def house_mcp(action, mac="", minutes=0, name="", by=""):
     """For the Claude Call MCP connector: lets Claude check (and test) what the house really did."""
     if action == "diag" and mac and mac != "diag":   # a one-time probe's whole answer, kept in /data/<name>_probe.txt
         nm = re.sub(r"[^a-z0-9]", "_", mac.lower().replace("probe:", ""))
@@ -6951,6 +7041,23 @@ def house_mcp(action, mac="", minutes=0):
             if isinstance(m, dict): lines += [x for x in (m.get("lines") or [m.get("line") or (("probe " + str(m["probe"])) if m.get("probe") else "")]) if x]
         with _diag["lock"]: lines += list(_diag["q"])
         return "\n".join(str(x)[:300] for x in lines[-int(minutes or 120):])
+    if action == "names":   # every device's name with where it came from, and what the sheet had at its last sync (Dec 17)
+        d = _dn_load(); nv = {x["mac"]: x for x in _net_view()}; base = _usage_names_cached()
+        out = []
+        for m in sorted(set(nv) | set(base) | {k for k in d if not k.startswith("_")}):
+            e = d.get(m) if isinstance(d.get(m), dict) else {}
+            x = nv.get(m) or {}
+            out.append({"mac": m.upper(), "name": e.get("name") or base.get(m) or x.get("host") or "", "his": bool(e.get("name")),
+                        **({"at": time.strftime("%Y-%m-%d %H:%M", time.localtime(e["at"])), "by": e.get("by")} if e.get("at") else {}),
+                        "ip": x.get("ip") or "", "on": bool(x.get("on"))})
+        return json.dumps({"devices": out, "sheet_last_sync": d.get("_sheet") or {}, "sheet_synced_at": d.get("_sheet_at")}, ensure_ascii=False)[:24000]
+    if action == "rename":   # a name from the sheet (by=sheet) or from a Claude chat
+        return rename_device(mac, name, by="sheet" if by == "sheet" else "claude")
+    if action == "sheet_seen":   # the names the sheet holds now, after a sync: {MAC: name}
+        try: seen = {str(k).lower(): str(v) for k, v in json.loads(name or "{}").items()}
+        except ValueError: return "name must be a JSON object {MAC: name}"
+        with _dn_lock: d = _dn_load(); d["_sheet"] = seen; d["_sheet_at"] = time.strftime("%Y-%m-%d %H:%M"); _dn_save(d)
+        return f"kept {len(seen)} names as the sheet's"
     if action == "state": return json.dumps(devices_state(), ensure_ascii=False)[:6000]
     if action == "usage": return json.dumps(_usage_view(), ensure_ascii=False)[:8000]
     if action == "net": return json.dumps(_net_view(), ensure_ascii=False)[:8000]
@@ -7394,6 +7501,7 @@ def devices(msg):
             elif what == "block": res = block_name(str(req.get("mac") or ""), str(req.get("name") or "")[:40], str(req.get("label") or "")[:80], scope=str(req.get("scope") or "device"))
             elif what == "unblock": res = unblock(str(req.get("id") or ""))
             elif what == "resume": res = resume_device(req.get("mac"), str(req.get("name") or "")[:40])
+            elif what == "rename": res = rename_device(req.get("mac"), req.get("name"), by="app")   # a long press on a device (Dec 17)
             elif what == "sched": res = schedule_device(req.get("mac"), str(req.get("start") or ""), str(req.get("end") or ""), str(req.get("name") or "")[:40])
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
             elif what == "yas_cmd": res = yas_command(str(req.get("text") or "وقفي")[:100])

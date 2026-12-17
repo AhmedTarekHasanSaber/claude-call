@@ -486,6 +486,24 @@ Rules for whoever changes this project (a person or Claude):
   home; a page that needs the state and has none saved opens when it comes (`waitThen`). Tests: `tvtile_ui.js`
   (none of them in «الأجهزة»), `net_ui.js`, `netq_ui.js`, `blocks_ui.js`, `cams_tab_ui.js`.
 
+## A device's name is one name everywhere (he said Dec 17)
+- «لما ادوس دوسه طويله علي اسم اي جهاز اقدر اعمله rename و الاسم ده يسمع برضو عالراوتر … و يسمع ف شيت الاكسيل … fully
+  sync … ميعملهاش كانها جهاز جديد». A long press on any device row («على الشبكة», «استهلاك النت»: `Rename.on`, `[data-mac]` /
+  `[data-dev]`, 550 ms, the finger still) opens `renameSheet`; a plain tap still opens the row's menu. Devices act `rename`.
+- The NAS keeps his names by MAC in `/data/dev_names.json` (`rename_device`, `dev_names()`, `_names_over`): every view's
+  names (usage, network, hog calls, blocks, the 19:00 call) take his name over the router's. Everything else is kept by MAC,
+  so a device's history (usage days, first seen, blocks, pauses) stays its own: a rename never makes a new device.
+- Router: `_router_name_cmd` sets the device's name in `custom_clientlist` (the router's own client list; added when it
+  isn't there) and, when it has an address reservation, its host name in `dhcp_staticlist` (letters, digits, -; dnsmasq
+  restarted), `nvram commit`. A name he changes on the router's page comes back (`_router_names_check`, every 15 min from
+  `watch_names` and hourly from `_usage_names`; `_router` = what was last seen there, a device the router newly lists is
+  only remembered); a name the router missed is sent again. Names with < > " ' ` $ \ | ; & are refused (nvram / shell).
+- His sheet «Home Network Devices» (a Claude Sheet: claude.ai/artifact/WUv9GgEDKFvRGF3wLL3vzF, column B = Device, C = MAC):
+  the NAS can't reach it, so a Claude session syncs it with the `house` tool: `names` (every device, his names, and
+  `sheet_last_sync` = what the sheet had last time), `rename` (by = sheet: a name he typed in the sheet), `sheet_seen` (the
+  sheet's names after the sync). Rule: a sheet cell that differs from `sheet_last_sync` was changed in the sheet → it goes to
+  the NAS (and so the router); otherwise the NAS's name is written into the sheet. A scheduled task does it (see «Where
+  things stand» in CLAUDE.md). Tests: `DeviceNames`, `rename_ui.js`.
 ## On-prem first: the house doesn't hang on anyone's service (he said Dec 16)
 His words: «الهدف بتاعي اني اخلي كل حاجه قدر المستطاع on prem بحيث لو حصل اي ظروف و مثلا اشتراك كلود اتقفل او اتسرق او حتي
 الانترنت قطع . يبقي معظم الخدمات شغاله عادي on prem … مش عايز مثلا github يبقي عائق لانه cicd فوظيفته التطوير فقط».

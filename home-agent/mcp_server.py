@@ -45,8 +45,13 @@ TOOLS = [
                     "disk = who reads / writes the NAS's disks, measured for 30 s (read-only); "
                     "usage = internet use per device (today / yesterday / month from the 15th, by plain names, the month's plan); "
                     "net = devices on the home network now; line = the internet line's cuts and ping; events = the house logbook (2 days); calls = the last 6 calls' logs (audio, timeline, issues); brain = TarekAIBrain on the NAS vs the Dynabook (files, units, processes; read-only); swap = turn off the swap on the small system NVMe now (he asked; zram stays); whasync = how its job is set (read-only); diag = the NAS's own lines of the last hours (minutes = how many lines, default 120; also action log with mac «diag»); cam_code = save a camera's verification code the owner gave, on the NAS only (mac = «<camera name or serial>:<code>»), for the direct camera relay; "
-                    "pause = cut a device's internet (mac, minutes; 0 = until resumed); resume = give it back (mac).",
-     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "live_tv", "disk", "usage", "net", "line", "events", "calls", "brain", "swap", "tailscale", "whasync", "pause", "resume", "cam_code", "diag"]},
+                    "pause = cut a device's internet (mac, minutes; 0 = until resumed); resume = give it back (mac); "
+                    "names = every device's name by MAC (his own names first) and what his «Home Network Devices» sheet had at its last sync; "
+                    "rename = give a device a name (mac, name; by = sheet when the name comes from the sheet): kept by MAC on the NAS, put on the router, its history stays; "
+                    "sheet_seen = after syncing the sheet, the names it holds now (name = a JSON object {MAC: name}).",
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "live_tv", "disk", "usage", "net", "line", "events", "calls", "brain", "swap", "tailscale", "whasync", "pause", "resume", "cam_code", "diag", "names", "rename", "sheet_seen"]},
+                                                      "name": {"type": "string", "description": "rename: the new name; sheet_seen: JSON {MAC: name}"},
+                                                      "by": {"type": "string", "description": "rename: sheet when the name came from his sheet"},
                                                       "mac": {"type": "string", "description": "pause / resume: the device's MAC (from net or usage)"},
                                                       "minutes": {"type": "number", "description": "pause: how long; 0 = until resumed"}},
                      "required": ["action"]}},
@@ -108,6 +113,7 @@ def house(args):
     if a == "cam_code" or str(args.get("mac") or "").startswith("cam_code:"):
         return _text(f("cam_code", str(args.get("mac") or "").replace("cam_code:", "", 1)))
     if a in ("pause", "resume"): return _text(f(a, str(args.get("mac") or ""), args.get("minutes") or 0))
+    if a in ("rename", "sheet_seen"): return _text(f(a, str(args.get("mac") or ""), 0, str(args.get("name") or ""), str(args.get("by") or "")))
     if a == "log" and str(args.get("mac") or "") == "diag": a = "diag"
     if a == "diag": return _text(f(a, "" if str(args.get("mac") or "") == "diag" else str(args.get("mac") or ""), args.get("minutes") or 0))   # mac = a probe's name: its whole answer
     return _text(f(a))

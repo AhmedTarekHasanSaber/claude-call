@@ -1203,6 +1203,64 @@ class ClipCopyRetries(Base):
         self.assertIsNone(out); self.assertEqual(len(calls), 1)
         self.assertTrue(any("h264 copy failed" in l for l in self.logs))
 
+
+class DeviceNames(Base):
+    """Dec 17: «لما ادوس دوسه طويله علي اسم اي جهاز اقدر اعمله rename … الاسم ده يسمع برضو عالراوتر … بنفس ال history»."""
+    MAC = "aa:bb:cc:dd:ee:01"
+    def setUp(self):
+        super().setUp(); self.old = (agent.DEV_NAMES, agent.USAGE, agent.NETDEV, agent.house_event)
+        agent.DEV_NAMES = os.path.join(self.d, "dn.json"); agent.USAGE = os.path.join(self.d, "usage.json"); agent.NETDEV = os.path.join(self.d, "nd.json")
+        json.dump({"names": {self.MAC: "Old-Tab"}, "days": {"2026-12-16": {self.MAC: [5e8, 1e8]}}}, open(agent.USAGE, "w"))
+        self.ev = []; agent.house_event = lambda k, t: self.ev.append((k, t)); self.cmds = []
+    def tearDown(self):
+        agent.DEV_NAMES, agent.USAGE, agent.NETDEV, agent.house_event = self.old
+    def fake(self, out):
+        def run(cmd, **k):
+            self.cmds.append(cmd[-1]); return subprocess.CompletedProcess(cmd, 0, out, "")
+        return mock.patch.object(agent.subprocess, "run", run)
+    def test_rename_keeps_history_and_goes_to_router(self):
+        with self.fake("Layan-Tablet>" + self.MAC.upper() + ">0>0>>\n"):
+            r = agent.rename_device(self.MAC.upper(), "  Layan-Tablet ")
+        self.assertIn("Layan-Tablet", r); self.assertNotIn("لسه", r)
+        self.assertEqual(agent.dev_names(), {self.MAC: "Layan-Tablet"})
+        self.assertEqual(agent._usage_names_cached()[self.MAC], "Layan-Tablet")   # every view's names
+        self.assertIn("custom_clientlist", self.cmds[0]); self.assertIn("n='Layan-Tablet'", self.cmds[0])
+        self.assertEqual(agent._dn_load()["_router"][self.MAC], "Layan-Tablet")
+        self.assertIn("2026-12-16", json.load(open(agent.USAGE))["days"])   # the usage stays the device's (by MAC)
+        self.assertTrue(any("Old-Tab" in t and "Layan-Tablet" in t for _, t in self.ev))
+    def test_bad_names_refused(self):
+        with self.fake(""):
+            self.assertIn("رموز", agent.rename_device(self.MAC, "a'b"))
+            self.assertIn("٣٢", agent.rename_device(self.MAC, "x" * 33))
+            self.assertIn("مش عارف", agent.rename_device("zz", "ok"))
+        self.assertEqual(self.cmds, []); self.assertEqual(agent.dev_names(), {})
+    def test_router_rename_comes_back(self):
+        agent._router_names_check({self.MAC: "Old-Tab"})   # first look: only remembered
+        self.assertEqual(agent.dev_names(), {})
+        with self.fake(""): agent._router_names_check({self.MAC: "Kids-Tab"})   # he renamed it on the router's page
+        self.assertEqual(agent.dev_names(), {self.MAC: "Kids-Tab"}); self.assertEqual(self.cmds, [])   # not written back
+        self.assertEqual(agent._dn_load()[self.MAC]["by"], "router")
+    def test_router_that_missed_a_name_gets_it_again(self):
+        agent._router_names_check({})
+        with mock.patch.object(agent.subprocess, "run", side_effect=OSError("no ssh")): agent.rename_device(self.MAC, "Desk-PC")
+        self.assertNotIn(self.MAC, agent._dn_load()["_router"])
+        with self.fake("ok"): agent._router_names_check({self.MAC: "Old-Tab"})
+        self.assertTrue(self.cmds and "Desk-PC" in self.cmds[0]); self.assertEqual(agent.dev_names(), {self.MAC: "Desk-PC"})
+    def test_router_shell_edits_only_that_device(self):
+        """The script the router runs, against a fake nvram (a folder of files)."""
+        nv = os.path.join(self.d, "nv"); os.makedirs(nv)
+        open(os.path.join(nv, "custom_clientlist"), "w").write("<PS4>B0:05:94:B6:38:5D>0>0>><Old-Tab>AA:BB:CC:DD:EE:01>0>7>>")
+        open(os.path.join(nv, "dhcp_staticlist"), "w").write("<AA:BB:CC:DD:EE:01>192.168.3.6>>Old-Tab<B0:05:94:B6:38:5D>192.168.3.4>>PS4")
+        fake = ('nvram() { case "$1" in get) cat "$NV/$2" 2>/dev/null ;; set) k="${2%%=*}"; printf %s "${2#*=}" > "$NV/$k" ;; esac; }; '
+                'service() { echo "restarted $1"; }; ')
+        run = lambda sh: subprocess.run(["sh", "-c", fake + sh], capture_output=True, text=True, env={**os.environ, "NV": nv}).stdout
+        out = run(agent._router_name_cmd(self.MAC, "Layan Tab"))
+        self.assertEqual(open(os.path.join(nv, "custom_clientlist")).read(), "<PS4>B0:05:94:B6:38:5D>0>0>><Layan Tab>AA:BB:CC:DD:EE:01>0>7>>")
+        self.assertEqual(open(os.path.join(nv, "dhcp_staticlist")).read(), "<AA:BB:CC:DD:EE:01>192.168.3.6>>Layan-Tab<B0:05:94:B6:38:5D>192.168.3.4>>PS4")
+        self.assertIn("AA:BB:CC:DD:EE:01", out); self.assertIn("reservation-name-set", out)
+        run(agent._router_name_cmd("aa:bb:cc:dd:ee:09", "سماعة"))   # a device the router never named: added
+        self.assertTrue(open(os.path.join(nv, "custom_clientlist")).read().endswith("<سماعة>AA:BB:CC:DD:EE:09>0>0>>"))
+
 if __name__ == "__main__":
     unittest.main()
 

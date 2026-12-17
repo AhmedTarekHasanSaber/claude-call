@@ -1315,6 +1315,8 @@
       m.querySelector(".netview").scrollTop = top;
       m.querySelector("#ntbg").onclick = m.querySelector("#ntx").onclick = () => { clearInterval(tick); m.remove(); };
       const t = m.querySelector("#ntoff"); if (t) t.onclick = () => { showOff = !showOff; native.vibrate(10); render(); };
+      Rename.on(m, (mac) => { const x = (list || []).find((y) => y.mac === mac); return x ? nm(x) : ""; },
+        () => { try { list = JSON.parse(localStorage.getItem("netDevs") || "null") || list; } catch (e) {} if (m.isConnected) Sheets.later(render); });
       m.querySelectorAll("[data-mac]").forEach((b) => b.onclick = () => { native.vibrate(10);
         const x = list.find((y) => y.mac === b.dataset.mac); if (!x) return;
         const go = (cmd, wait) => { toast(wait); nasDevices(cmd).then((r) => { toast(r.result || "✓"); load(); }).catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message)); };
@@ -1879,6 +1881,54 @@
     }
     setTimeout(() => { inp.focus(); inp.select(); }, 250);
   }
+  // A device's own name (he said Dec 17 «لما ادوس دوسه طويله علي اسم اي جهاز اقدر اعمله rename … fully sync»): a long press
+  // on a device row opens this; the NAS keeps it by MAC (the history stays the device's), puts it on the router, and his
+  // «Home Network Devices» sheet takes it at its sync. `Rename.on(box)` = every [data-mac] row in box.
+  function renameSheet(mac, cur, after) {
+    const m = document.createElement("div");
+    m.innerHTML = `<div class="sheet-bg show" id="rnbg"></div><div class="sheet show alwsheet plansheet"><div>
+      <h3>اسم الجهاز <small dir="ltr">${esc(mac.toUpperCase())}</small></h3>
+      <label class="plin"><input id="rnv" autocomplete="off" maxlength="32" placeholder="مثلاً Layan-Tablet" value="${esc(cur || "")}"></label>
+      <small class="rhint" id="rnh">الاسم ده هيبقى نفسه في البرنامج والراوتر وشيت الأجهزة، والاستهلاك القديم بتاعه زي ما هو</small>
+      <button class="opt" id="rnok">احفظ الاسم</button>
+      <button class="opt ghost" id="rnx">رجوع</button></div></div>`;
+    document.body.appendChild(m);
+    const inp = m.querySelector("#rnv"), hint = m.querySelector("#rnh"), close = () => m.remove();
+    m.querySelector("#rnbg").onclick = m.querySelector("#rnx").onclick = close;
+    const bad = (v) => !v ? "اكتب اسم" : v.length > 32 ? "الاسم أطول من ٣٢ حرف" : /[<>"'`$\\|;&]/.test(v) ? "من غير الرموز دي: < > \" ' ` $ \\ | ; &" : "";
+    inp.oninput = () => { const e = bad(inp.value.trim()); hint.className = "rhint" + (e && inp.value ? " bad" : ""); if (e && inp.value) hint.textContent = e; };
+    const ok = () => {
+      const v = inp.value.replace(/\s+/g, " ").trim(), e = bad(v);
+      if (e) { hint.className = "rhint bad"; hint.textContent = e; inp.focus(); return; }
+      close(); if (v === cur) return;
+      Rename.local(mac, v); if (after) after(v);
+      toast("بغيّر الاسم لـ " + v + "…");
+      nasDevices({ op: "act", what: "rename", mac, name: v }).then((r) => { toast(r.result || "✓"); if (after) after(v); })
+        .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
+    };
+    m.querySelector("#rnok").onclick = ok; inp.onkeydown = (e) => { if (e.key === "Enter") ok(); };
+    setTimeout(() => { inp.focus(); inp.select(); }, 250);
+  }
+  const Rename = {
+    // the new name shows at once everywhere on the phone (the NAS's next answers carry it too)
+    local(mac, name) {
+      try { const l = JSON.parse(localStorage.getItem("netDevs") || "[]"); l.forEach((x) => { if (x.mac === mac) x.name = name; }); localStorage.setItem("netDevs", JSON.stringify(l)); } catch (e) {}
+      try { const u = UsageCache.get(); if (u && u.devices) { u.devices.forEach((x) => { if (x.mac === mac) x.name = name; }); UsageCache.put(u); } } catch (e) {}
+    },
+    // a long press (550 ms, the finger not moved) on a [data-mac] row; the click that follows it is swallowed
+    on(box, nameOf, after) {
+      box.querySelectorAll("[data-mac],[data-dev]").forEach((b) => {
+        if (b._rn) return; b._rn = 1; const mac = b.dataset.mac || b.dataset.dev; if (!/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i.test(mac)) return;
+        let tm = 0, x0 = 0, y0 = 0;
+        b.addEventListener("pointerdown", (e) => { x0 = e.clientX; y0 = e.clientY; clearTimeout(tm);
+          tm = setTimeout(() => { b._held = Date.now(); native.vibrate(25); renameSheet(mac, nameOf(mac), after); }, 550); });
+        b.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 12) clearTimeout(tm); });
+        ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => b.addEventListener(ev, () => clearTimeout(tm)));
+        b.addEventListener("contextmenu", (e) => e.preventDefault());
+        b.addEventListener("click", (e) => { if (b._held && Date.now() - b._held < 1500) { b._held = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+      });
+    },
+  };
   // His TV apps as glossy discs in the TV's menu (he asked Dec 15: «احط ايكونات للبرامج اللي عالتلفزيون… حلوه و glossy»):
   // [glyph in a 256 box, light, dark]. YouTube and the Amazon smile are Phosphor's; Plex's arrow and Shahid's word are drawn.
   const TV_APP_ICONS = {
@@ -2113,6 +2163,8 @@
           <small class="rhint">الإجمالي من عدّاد الراوتر نفسه، والأسماء من المواقع اللي كل جهاز كلّمها (بتتحدّث كل ٣ دقايق).</small>
           <button class="opt" id="usx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".useview").scrollTop = top;
+        Rename.on(m, (mac) => { const d = (u.devices || []).find((x) => x.mac === mac); return d ? d.name : ""; },
+          () => { const c = UsageCache.get(); if (c) u = c; if (m.isConnected) Sheets.later(render); });
         m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = b.dataset.per; localStorage.setItem("usePer", per); native.vibrate(10); render(); });
         m.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => {
           const dd = b.getAttribute("data-day"); native.vibrate(10);
