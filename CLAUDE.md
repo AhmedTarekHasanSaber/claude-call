@@ -185,6 +185,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   963 MB), then `nvme2n1p5` (2 GB) and `/overlay/.swapfile` (4 GB) on the system NVMe. Biggest writer on volume1 now:
   the camera app (`stream_serv`, ~57 MB / 30 s). TarekAIBrain + brainhub + ollama were gone from the NAS by 23:45 Dec 13
   (~93 GB freed; not by me). Dec 14 he said turn off the swap on the system NVMe: `swap_guard` (see AGREEMENTS).
+- Device names (Dec 17): first sync done by hand: 9 names taken from his sheet onto the NAS + router (Boubyan wired, S24, SAMSUNG TAB, NAS Server, Layan_Tablet, MAMA-Phone2, Aser-NewLaptop, Toshiba-Wifi, Bobo-old-Phone (was «Koki Phone»)), 4 NAS-only devices added as sheet rows 55-58, `sheet_seen` saved. Then a scheduled task «Device names: sheet ↔ NAS sync» (trig_01N7tTw1G4tAiRNyCoMpWmUt, 03:23 / 09:23 / 13:23 / 21:23 Cairo, fresh session each) does the same rule: a sheet cell changed since the last sync = `house rename` by sheet, else the NAS name goes to the sheet, then `sheet_seen`. It needs the Claude Call + Claude Docs connectors added on its page (a cloud session can't grant them).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
