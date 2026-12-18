@@ -8,7 +8,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
 import base64, glob, hashlib, json, os, re, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
-import ntfy, signing, mcp_server, router_scripts
+import ntfy, signing, mcp_server, router_scripts, tv_portal
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
 TITLE = "الـ NAS"
@@ -694,10 +694,58 @@ else v.src=s;
 
 OUT_PORT = int(os.environ.get("CC_OUT_PORT", "8974"))   # the door from outside (router forward → here): /cc/ only, never the clips
 
+# --- the LG TV portal (served to the TV's old browser over plain HTTP on the LAN; see tv_portal.py) ---
+_SNAP_LOCKS = {}
+
+def _snap_dir():
+    """Where the on-demand camera JPEGs go: RAM (the ring tmpfs) if it is there, else /tmp — never the NVMe."""
+    try:
+        if _ring_ok(): return RING_DIR
+    except Exception: pass
+    return "/tmp"
+
+def _cam_rtsp(cam):
+    try: return (json.load(open(RTSP_FILE)) or {}).get(cam, "")
+    except (OSError, ValueError): return ""
+
+def _portal_cams():
+    try: cams = json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or []
+    except (OSError, ValueError): cams = []
+    return [{"name": c.get("name"), "label": (c.get("label") or c.get("name") or "")} for c in cams if c.get("name")]
+
+def _cam_jpeg(cam, maxage=2.3):
+    """A small JPEG of the camera's newest moment, made on demand from the last seconds kept in RAM (never the disk),
+    cached a couple of seconds. Returns a path or None. Only runs while someone is actually looking at the portal."""
+    safe = re.sub(r"[^A-Za-z0-9]", "", cam or "")
+    if not safe: return None
+    out = os.path.join(_snap_dir(), "snap_" + safe + ".jpg")
+    def fresh():
+        try: return time.time() - os.path.getmtime(out) < maxage and os.path.getsize(out) > 0
+        except OSError: return False
+    if fresh(): return out
+    lk = _SNAP_LOCKS.setdefault(safe, threading.Lock())
+    if not lk.acquire(timeout=6): return out if os.path.exists(out) else None
+    try:
+        if fresh(): return out
+        tmp = out + ".tmp"; segs = _ring_segs(cam, raw=True); src = segs[-1][1] if segs else ""
+        if src:
+            subprocess.run(["nice", "-n", "12", "ffmpeg", "-v", "error", "-sseof", "-1.5", "-i", src,
+                            "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "6", "-y", tmp], capture_output=True, timeout=12)
+        if not (os.path.exists(tmp) and os.path.getsize(tmp) > 0):
+            rtsp = _cam_rtsp(cam)
+            if rtsp:
+                subprocess.run(["nice", "-n", "12", "ffmpeg", "-v", "error", "-rtsp_transport", "tcp", "-i", rtsp,
+                                "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "6", "-y", tmp], capture_output=True, timeout=12)
+        if os.path.exists(tmp) and os.path.getsize(tmp) > 0: os.replace(tmp, out); return out
+        return out if os.path.exists(out) else None
+    finally:
+        lk.release()
+
 def serve_clips(outside=False):
     import functools, http.server
     os.makedirs(CLIPS, exist_ok=True)
     with open(os.path.join(CLIPS, "play.html"), "w", encoding="utf-8") as f: f.write(PLAYER_HTML)   # the phone opens clips and the live view in this
+    with open(os.path.join(CLIPS, "tv.html"), "w", encoding="utf-8") as f: f.write(tv_portal.PORTAL_HTML)   # the LG TV portal (LAN only)
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
         def list_directory(self, path): self.send_error(404); return None   # no index: only a name you were given
@@ -713,6 +761,22 @@ def serve_clips(outside=False):
             if self.path.split("?")[0] == "/clips.json" and not outside:   # Claude TV's clips screen (v8): the same list as the phone's
                 try: return self._send(200, {"clips": [{k: c.get(k) for k in ("name", "t", "dur", "cams", "night", "mix")} for c in _clips_list()]})
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            if not outside:   # the LG TV portal and its camera snapshots: on the LAN only, never the outside door
+                p = self.path.split("?")[0]
+                if p == "/tv" or p == "/tv/":
+                    try:
+                        with open(os.path.join(CLIPS, "tv.html"), "rb") as fh: return self._send(200, fh.read(), "text/html; charset=utf-8")
+                    except OSError: return self._send(404, {"error": "no portal"})
+                if p == "/cams.json":
+                    try: return self._send(200, {"cams": _portal_cams()})
+                    except Exception as e: return self._send(500, {"error": str(e)[:200]})
+                if p.startswith("/cam/") and p.endswith(".jpg"):
+                    fp = _cam_jpeg(urllib.parse.unquote(p[len("/cam/"):-4]))
+                    if fp:
+                        try:
+                            with open(fp, "rb") as fh: return self._send(200, fh.read(), "image/jpeg")
+                        except OSError: pass
+                    return self._send(503, {"error": "no frame"})
             if not self.path.startswith("/cc/"):
                 return self._send(404, {"error": "no"}) if outside else super().do_GET()
             try: code, body, ctype = lan_get(self.path)
@@ -7283,10 +7347,13 @@ def _soap(url, service, action, args, t=8):
         return None, str(e)[:160]
 
 def _didl(url, title, mime="video/mp4"):
+    # NetCast DMRplus wants the DLNA contentFeatures on the protocolInfo (seek + streaming flags), not a bare "*":
+    # without them it set the URI but dropped straight to STOPPED instead of playing (seen Dec 18).
+    feat = "DLNA.ORG_OP=01;DLNA.ORG_FLAGS=01700000000000000000000000000000"
     return ('<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" '
             'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
             f'<item id="0" parentID="-1" restricted="1"><dc:title>{_xml_esc(title)}</dc:title>'
-            f'<upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:{mime}:*">{_xml_esc(url)}</res></item></DIDL-Lite>')
+            f'<upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:{mime}:{feat}">{_xml_esc(url)}</res></item></DIDL-Lite>')
 
 def lgtv_play(url, title="Claude", mime="video/mp4", ip=""):
     ip = _lgtv_ip(ip)
@@ -7296,7 +7363,7 @@ def lgtv_play(url, title="Claude", mime="video/mp4", ip=""):
     meta = _xml_esc(_didl(url, title, mime))
     s1, b1 = _soap(u["av"], AV_SVC, "SetAVTransportURI", {"InstanceID": 0, "CurrentURI": _xml_esc(url), "CurrentURIMetaData": meta})
     if s1 != 200: return f"بعت الفيديو فشل: {s1} {b1[:160]}"
-    s2, b2 = _soap(u["av"], AV_SVC, "Play", {"InstanceID": 0, "Speed": 1})
+    s2, b2 = _soap(u["av"], AV_SVC, "Play", {"InstanceID": 0, "Speed": 1}, t=15)   # NetCast delays the Play response while it buffers
     diag(f"lgtv play {url} -> set {s1} play {s2}")
     return "اتشغّل على الـ LG TV ✓" if s2 == 200 else f"التشغيل فشل: {s2} {b2[:160]}"
 
@@ -7332,9 +7399,165 @@ def lgtv_state(ip=""):
     mv = re.search(r"<CurrentVolume>([^<]+)<", bv or "")
     return json.dumps({"ip": ip, "state": m.group(1) if m else f"{s}", "volume": mv.group(1) if mv else None}, ensure_ascii=False)
 
+# --- UDAP control (NetCast's legacy remote API on :8080). One deliberate pairing shows a 6-digit key on the TV; it is
+#     kept on the NAS only and survives reboots. After that the NAS can press remote keys and launch an installed app —
+#     including the built-in web browser, which on launch opens to its home page. NetCast cannot deep-link the browser
+#     to a URL, so the trick for "native, first-thing" is: set the browser home page to the portal once, then launch the
+#     browser the moment the TV comes on. No key is ever typed or asked for in chat; he reads it off the screen.
+UDAP_UA = "UDAP/2.0 Claude-Call"
+LGTV_KEY_FILE = "/data/lgtv_key"
+LGTV_AUTOLAUNCH_FILE = "/data/lgtv_autolaunch"
+LGTV_POWER_FILE = "/data/lgtv_power.json"
+_LGTV_UDAP = {"ip": "", "at": 0}
+
+def _udap_post(ip, path, body, t=6):
+    req = urllib.request.Request(f"http://{ip}:8080{path}", data=body.encode("utf-8"), method="POST",
+                                 headers={"Content-Type": "text/xml; charset=utf-8", "User-Agent": UDAP_UA})
+    try:
+        with urllib.request.urlopen(req, timeout=t) as f: return getattr(f, "status", 200), f.read(2000).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, (e.read(1200).decode("utf-8", "replace") if hasattr(e, "read") else "")
+    except Exception as e:
+        return None, str(e)[:160]
+
+def _udap_get(ip, target, t=6):
+    try:
+        req = urllib.request.Request(f"http://{ip}:8080/udap/api/data?target={target}", headers={"User-Agent": UDAP_UA})
+        with urllib.request.urlopen(req, timeout=t) as f: return getattr(f, "status", 200), f.read(12000).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+    except Exception as e:
+        return None, str(e)[:160]
+
+def _lgtv_key():
+    try: return re.sub(r"\D", "", open(LGTV_KEY_FILE).read())
+    except OSError: return ""
+
+def _udap_hello(ip, key):
+    body = ('<?xml version="1.0" encoding="utf-8"?><envelope><api type="pairing">'
+            f'<name>hello</name><value>{re.sub(chr(92) + "D", "", str(key))}</value><port>8080</port></api></envelope>')
+    return _udap_post(ip, "/udap/api/pairing", body)
+
+def _udap_ready(ip):
+    """Make sure the NAS is paired for this burst of commands: re-send the stored key (cheap, idempotent), cached 90 s."""
+    key = _lgtv_key()
+    if not key: return False
+    if _LGTV_UDAP["ip"] == ip and time.time() - _LGTV_UDAP["at"] < 90: return True
+    s, _ = _udap_hello(ip, key)
+    if s == 200: _LGTV_UDAP.update({"ip": ip, "at": time.time()}); return True
+    return False
+
+def lgtv_pair_show(ip=""):
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    s, b = _udap_post(ip, "/udap/api/pairing",
+                      '<?xml version="1.0" encoding="utf-8"?><envelope><api type="pairing"><name>showKey</name></api></envelope>')
+    if s == 200: return "التلفزيون دلوقتي بيظهّر كود ٦ أرقام على الشاشة. ابعتهولي كده: house lgtv pair <الكود>"
+    return f"ما قدرتش أطلّع الكود: {s} {b[:160]}"
+
+def lgtv_pair(key, ip=""):
+    key = re.sub(r"\D", "", str(key or ""))
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    if len(key) != 6: return "الكود لازم يكون ٦ أرقام (اعمل الأول: house lgtv pair عشان يظهر على الشاشة)"
+    s, b = _udap_hello(ip, key)
+    if s == 200:
+        try: open(LGTV_KEY_FILE, "w").write(key)
+        except OSError: pass
+        _LGTV_UDAP.update({"ip": ip, "at": time.time()})
+        diag("lgtv paired")
+        return "تمام، الـ NAS اتقرن بالتلفزيون ✓ (الكود محفوظ وبيفضل شغّال لحد ما تعمل reset للتلفزيون)"
+    return f"الكود غلط أو الإقران فشل: {s} {b[:160]}"
+
+def lgtv_key(code, ip=""):
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    if not _udap_ready(ip): return "لازم الإقران الأول: house lgtv pair"
+    body = ('<?xml version="1.0" encoding="utf-8"?><envelope><api type="command">'
+            f'<name>HandleKeyInput</name><value>{int(code)}</value></api></envelope>')
+    s, b = _udap_post(ip, "/udap/api/command", body)
+    return "اتبعت ✓" if s == 200 else f"{s} {b[:120]}"
+
+def _udap_apps(ip):
+    apps = []
+    for ty in (1, 2, 3):
+        _, b = _udap_get(ip, f"applist_get&type={ty}&index=0&number=1024")
+        for blk in re.findall(r"<data>.*?</data>", b or "", re.S):
+            au = re.search(r"<auid>([^<]+)</auid>", blk); nm = re.search(r"<name>([^<]+)</name>", blk)
+            if au and nm:
+                a = {"auid": au.group(1).strip(), "name": nm.group(1).strip()}
+                if a not in apps: apps.append(a)
+    return apps
+
+def lgtv_apps(ip=""):
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    if not _udap_ready(ip): return "لازم الإقران الأول: house lgtv pair"
+    apps = _udap_apps(ip)
+    return json.dumps(apps, ensure_ascii=False)[:6000] if apps else "ملقتش تطبيقات على التلفزيون"
+
+def _browser_app(ip):
+    for a in _udap_apps(ip):
+        if re.search(r"(?i)browser|internet|\bweb\b", a["name"]) or "\ube0c\ub77c\uc6b0\uc800" in a["name"] or "\uc6f9" in a["name"]:
+            return a
+    return None
+
+def lgtv_browser(ip=""):
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    if not _udap_ready(ip): return "لازم الإقران الأول: house lgtv pair"
+    a = _browser_app(ip)
+    if not a: return "ملقتش المتصفّح في قايمة تطبيقات التلفزيون"
+    body = ('<?xml version="1.0" encoding="utf-8"?><envelope><api type="command"><name>AppExecute</name>'
+            f'<auid>{_xml_esc(a["auid"])}</auid><appname>{_xml_esc(a["name"])}</appname><contentId></contentId></api></envelope>')
+    s, b = _udap_post(ip, "/udap/api/command", body)
+    diag(f"lgtv browser {a['name']} -> {s}")
+    return "فتحت المتصفّح على التلفزيون ✓ (بيفتح على الصفحة الرئيسية = البورتال لو مظبوطة كـ home page)" if s == 200 else f"ما فتحش: {s} {b[:160]}"
+
+def _lgtv_autolaunch_on():
+    return os.path.exists(LGTV_AUTOLAUNCH_FILE)
+
+def lgtv_autolaunch(on):
+    if on:
+        if not _lgtv_key(): return "لازم الإقران الأول: house lgtv pair"
+        try: open(LGTV_AUTOLAUNCH_FILE, "w").write("1")
+        except OSError: pass
+        return "تمام ✓ أول ما التلفزيون يشتغل (من ٨ص لـ ١١م) هفتح البورتال لوحدي"
+    try: os.remove(LGTV_AUTOLAUNCH_FILE)
+    except OSError: pass
+    return "وقّفت الفتح التلقائي"
+
+def watch_lgtv():
+    """Open the portal on the TV by itself the moment it comes on — what he asked for («زي الـ native appz», Dec 18).
+    Off until he pairs the NAS with the TV, sets the portal as the browser home page, and turns it on
+    (house lgtv autolaunch on). Never at night (8-23, like the other TV); once per power-on, 15-min floor.
+    Persists power state only on an on/off edge, so it keeps the NVMe quiet."""
+    try: st = json.load(open(LGTV_POWER_FILE))
+    except (OSError, ValueError): st = {}
+    was_on = bool(st.get("on")); last_launch = float(st.get("launch_at") or 0)
+    def save():
+        try: json.dump({"on": was_on, "launch_at": last_launch}, open(LGTV_POWER_FILE, "w"))
+        except OSError: pass
+    while True:
+        time.sleep(45)
+        try:
+            ip = _lgtv_ip(); on = bool(ip) and _up(ip)
+            rising = on and not was_on; changed = on != was_on
+            was_on = on
+            if (rising and _lgtv_autolaunch_on() and _lgtv_key()
+                    and 8 <= time.localtime().tm_hour < 23 and time.time() - last_launch > 900):
+                time.sleep(22)   # let NetCast finish booting its control server before we ask it to launch the browser
+                if _up(ip) and 8080 in _scan_ports(ip, [8080], t=1.5):
+                    r = lgtv_browser(ip); last_launch = time.time(); changed = True
+                    diag(f"lgtv autolaunch on power-on -> {r}")
+            if changed: save()
+        except Exception as e:
+            diag(f"lgtv watch FAIL {str(e)[:120]}")
+
 def lgtv_cmd(cmd):
-    """Drive the LG TV over DLNA from a Claude chat / the app. cmd: probe | state | stop | pause | resume |
-    vol <0-100> | play <http url> | clip (push the last camera clip)."""
+    """Drive the LG TV from a Claude chat / the app. cmd:
+    DLNA cast — probe | state | stop | pause | resume | vol <0-100> | play <http url> | clip (push the last camera clip).
+    UDAP control — pair (show the key) | pair <6 digits> (finish) | key <code> | apps | browser | url | autolaunch on|off."""
     parts = str(cmd or "").split()
     verb = (parts[0].lower() if parts else "state")
     arg = cmd.split(None, 1)[1].strip() if len(parts) > 1 else ""
@@ -7353,7 +7576,16 @@ def lgtv_cmd(cmd):
         ip = _lgtv_ip()
         if not ip: return "التلفزيون مش على الشبكة"
         return lgtv_play(f"http://{lan_ip(ip)}:{FACE_PORT}/{lc['name']}", "كليب الكاميرا")
-    return "الأوامر: probe | state | stop | pause | resume | vol N | play <url> | clip"
+    if verb == "pair": return lgtv_pair(arg) if arg else lgtv_pair_show()
+    if verb == "key": return lgtv_key(arg) if arg.strip().isdigit() else "اكتب: key <رقم>"
+    if verb in ("apps", "applist"): return lgtv_apps()
+    if verb in ("browser", "open", "portal"): return lgtv_browser()
+    if verb == "url":
+        ip = _lgtv_ip()
+        return (f"افتح المتصفّح في التلفزيون واكتب العنوان ده: http://{lan_ip(ip) if ip else '<NAS>'}:{FACE_PORT}/tv"
+                " — وبعدين خلّيه الصفحة الرئيسية (home page) عشان يفتح عليه لوحده")
+    if verb == "autolaunch": return lgtv_autolaunch(arg.strip().lower() in ("on", "1", "yes", "تشغيل"))
+    return "الأوامر: probe | state | stop | pause | resume | vol N | play <url> | clip | pair [code] | key N | apps | browser | url | autolaunch on|off"
 
 def house_mcp(action, mac="", minutes=0, name="", by=""):
     """For the Claude Call MCP connector: lets Claude check (and test) what the house really did."""
@@ -8233,6 +8465,7 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
+    threading.Thread(target=watch_lgtv, daemon=True).start()   # Dec 18: open the portal on the LG TV by itself on power-on (only once paired + turned on)
     threading.Thread(target=localai_stop_once, daemon=True).start()
     threading.Thread(target=ollama_probe_once, daemon=True).start()
     threading.Thread(target=ollama_who_once, daemon=True).start()

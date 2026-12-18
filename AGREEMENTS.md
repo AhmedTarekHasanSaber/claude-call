@@ -662,7 +662,42 @@ His words: «الهدف بتاعي اني اخلي كل حاجه قدر المس
 - Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the
   way is kept (`/data/prob_solved.json`).
 
+## The old LG TV, made useful without new hardware (he asked Dec 18)
+He sent his LG 47LA7400 (NetCast, 2013, SW 04.28.18) and said: make it modern, software only, no android stick; then
+build it a portal «زي الـ native appz» that shows up first thing, and run the cameras and more from it.
+- The verdict (a verified research pass + a live probe, Dec 18): NetCast **cannot** become webOS or Android — different
+  silicon, no official or community path, and 04.28.18 is already the last firmware (LG ended NetCast ~2016). Rooting
+  tools (RootMyTV, DejaVuln, the Homebrew Channel) are webOS-only and say so; OpenLGTV was for 2009-11 Broadcom sets.
+  So "modernize" can only mean working **with** NetCast. It gives us three real handles, all on-prem: its 2012 WebKit
+  browser, a DLNA MediaRenderer (NetCast 4.0 DMRplus), and the legacy UDAP remote API on :8080. The whole plan uses
+  those. It is on the LAN by its **Wi-Fi** MAC `10:08:c1:50:31:29` (the CC:2D:… on its screen is the wired one), so
+  `_lgtv_ip` matches both MACs + the router name `LG-TV`, newest-online first, else the last IP (`/data/lgtv_ip`).
+- The portal = a plain-HTTP page the NAS serves on the LAN at `http://<NAS>:FACE_PORT/tv` (`home-agent/tv_portal.py`,
+  `PORTAL_HTML`). Plain HTTP because the TV's TLS is frozen at 2012 (modern HTTPS fails); written to 2012 web standards
+  (ES5 only — var/function, XMLHttpRequest not fetch, CSS 2.1 table layout, 1280×720, driven by the remote's arrows +
+  OK). The cameras show as JPEGs refreshed ~1.3 s (the browser can't play HLS): each is made on demand by the NAS from
+  the last seconds it keeps in RAM (`_cam_jpeg`, `/cam/<name>.jpg`), written to tmpfs, never the NVMe, and only while
+  someone is actually looking. `/cams.json` lists them. These three routes answer on the LAN face only — the outside
+  door (OUT_PORT) never serves them (test `LgTvPortal`). A camera name is stripped to letters/digits (no path escape).
+- "Native, first-thing" (NetCast can't deep-link the browser to a URL — `AppExecute` only opens it on its home page):
+  so set the browser's **home page** to the portal URL once, pair the NAS with the TV once, then the NAS opens the
+  browser by itself the moment the TV comes on (`watch_lgtv`: off→on edge, 8-23 only like the other TV, once per
+  power-on). Off until he has done the setup and turned it on (`house lgtv autolaunch on`); state kept in
+  `/data/lgtv_power.json`, written only on an on/off edge so the NVMe stays quiet.
+- Pairing (one time, survives reboots, never a key typed in chat): `house lgtv pair` → a 6-digit key shows on the TV →
+  he reads it to me → `house lgtv pair <code>`. Kept on the NAS only (`/data/lgtv_key`). Then `house lgtv`: `key <n>`
+  (any remote key), `apps`, `browser` (open the portal), `url` (the address to type + set as home page),
+  `autolaunch on|off`. Reading a stored key before each burst (`_udap_ready`, cached 90 s).
+- Casting still works too (`house lgtv play <url>` / `clip`): it is a DLNA renderer. Dec 18 it set the URI but dropped
+  to STOPPED — fixed by sending the DLNA contentFeatures on the protocolInfo and giving Play a longer timeout (NetCast
+  delays the Play response while it buffers). Tests: `LgTvProbe`, `LgTvDlna`, `LgTvPortal`, `LgTvUdap`.
+
 ## Breakthroughs (things that took long to find; don't search again)
+- LG NetCast (2013) is a hardware dead end: no webOS/Android, 04.28.18 is the final firmware, every root tool is
+  webOS-only (Dec 18, verified). Don't re-research "upgrade the LG TV's OS"; work with its browser + DLNA + UDAP.
+- The LG TV is on the LAN by its Wi-Fi MAC (10:08:c1:…), not the wired MAC shown on its screen (CC:2D:…) (Dec 18).
+- NetCast's UDAP `AppExecute` can't point the browser at a URL — only its home page — so the portal must be set as the
+  browser home page; launching the browser is the whole "open the portal" trick (Dec 18).
 - The TV's black screen = the video format, not the TV or VLC settings: baseline H.264 plays (Dec 12).
 - The TV screenshot is reliable for "is there a picture" (Dec 12).
 - ntfy.sh allows 250 posts a day per address: the NAS counts and shares them (`ntfy.SPARE`), the house talks on the

@@ -2003,3 +2003,107 @@ class LgTvDlna(Base):
         vol = next(c for c in self.calls if c["action"] == "SetVolume")
         self.assertEqual(vol["args"]["DesiredVolume"], 30); self.assertEqual(vol["service"], agent.RC_SVC)
         self.assertEqual(st["state"], "PLAYING"); self.assertEqual(st["volume"], "12")
+
+
+class LgTvPortal(Base):
+    """Dec 18: the portal the LG TV's 2012 browser opens over plain HTTP on the LAN (the home page + live camera JPEGs).
+    It is served only on the LAN face, never on the outside door, and a camera name can't escape the snapshot folder."""
+    @classmethod
+    def setUpClass(cls):
+        import socket, threading
+        cls.old = (agent.FACE_PORT, agent.OUT_PORT, agent.CLIPS)
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.port = s.getsockname()[1]; s.close()
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.oport = s.getsockname()[1]; s.close()
+        agent.FACE_PORT, agent.OUT_PORT, agent.CLIPS = cls.port, cls.oport, tempfile.mkdtemp()
+        threading.Thread(target=agent.serve_clips, daemon=True).start()
+        threading.Thread(target=agent.serve_clips, args=(True,), daemon=True).start()
+        time.sleep(0.5)
+    @classmethod
+    def tearDownClass(cls):
+        agent.FACE_PORT, agent.OUT_PORT, agent.CLIPS = cls.old
+    def get(self, p, port=None):
+        import urllib.request, urllib.error
+        try:
+            r = urllib.request.urlopen(f"http://127.0.0.1:{port or self.port}{p}", timeout=5)
+            return r.status, r.read(), r.headers.get("Content-Type", "")
+        except urllib.error.HTTPError as e: return e.code, e.read(), e.headers.get("Content-Type", "")
+    def test_home_page_served_on_the_lan(self):
+        code, b, ct = self.get("/tv")
+        self.assertEqual(code, 200); self.assertIn("text/html", ct)
+        self.assertIn("البيت".encode(), b); self.assertIn(b"XMLHttpRequest", b)   # the ES5 page the 2012 browser needs
+    def test_camera_list(self):
+        with mock.patch.object(agent, "_portal_cams", return_value=[{"name": "Cam2", "label": "البوابة"}]):
+            code, b, ct = self.get("/cams.json")
+        self.assertEqual(code, 200); self.assertEqual(json.loads(b)["cams"][0]["name"], "Cam2")
+    def test_a_live_jpeg_then_503_when_none_yet(self):
+        jpg = os.path.join(agent.CLIPS, "frame.jpg"); open(jpg, "wb").write(b"\xff\xd8\xff\xe0JPG\xff\xd9")
+        with mock.patch.object(agent, "_cam_jpeg", return_value=jpg):
+            code, b, ct = self.get("/cam/Cam2.jpg")
+        self.assertEqual(code, 200); self.assertIn("image/jpeg", ct); self.assertTrue(b.startswith(b"\xff\xd8"))
+        with mock.patch.object(agent, "_cam_jpeg", return_value=None):
+            self.assertEqual(self.get("/cam/Cam2.jpg")[0], 503)
+    def test_the_outside_door_never_serves_the_portal(self):
+        for p in ("/tv", "/cams.json", "/cam/Cam2.jpg"):
+            self.assertEqual(self.get(p, self.oport)[0], 404)
+    def test_a_camera_name_cannot_escape_the_folder(self):
+        with mock.patch.object(agent, "_ring_segs", return_value=[]), mock.patch.object(agent, "_cam_rtsp", return_value=""):
+            self.assertIsNone(agent._cam_jpeg("../../etc/passwd"))   # no source + name stripped to letters/digits → nothing
+
+
+class LgTvUdap(Base):
+    """Dec 18: the one-time pairing (a 6-digit key shown on the TV, kept on the NAS only) then remote keys and launching
+    the built-in browser (which opens on its home page = the portal). The key is never asked for in chat."""
+    def setUp(self):
+        super().setUp()
+        agent.LGTV_KEY_FILE = os.path.join(self.d, "lgtv_key")
+        agent.LGTV_AUTOLAUNCH_FILE = os.path.join(self.d, "lgtv_autolaunch")
+        agent.LGTV_IP_FILE = os.path.join(self.d, "lgtv_ip")
+        agent._LGTV_UDAP.update({"ip": "", "at": 0})
+        self.posts = []
+    def fake_post(self, ip, path, body, t=6):
+        self.posts.append({"ip": ip, "path": path, "body": body}); return 200, ""
+    def test_show_key_then_pair_saves_the_key(self):
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"), \
+             mock.patch.object(agent, "_udap_post", side_effect=self.fake_post):
+            r1 = agent.lgtv_cmd("pair")
+            self.assertIn("كود", r1); self.assertIn("showKey", self.posts[0]["body"])
+            r2 = agent.lgtv_cmd("pair 123456")
+        self.assertIn("✓", r2); self.assertEqual(open(agent.LGTV_KEY_FILE).read(), "123456")
+        self.assertIn("hello", self.posts[1]["body"]); self.assertIn("123456", self.posts[1]["body"])
+    def test_a_bad_key_is_refused(self):
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"), \
+             mock.patch.object(agent, "_udap_post", side_effect=self.fake_post):
+            self.assertIn("٦ أرقام", agent.lgtv_cmd("pair 12"))
+        self.assertFalse(os.path.exists(agent.LGTV_KEY_FILE))
+    def test_commands_need_pairing_first(self):
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"):
+            self.assertIn("pair", agent.lgtv_cmd("key 13"))   # no key saved yet → told to pair
+    def test_key_press_sends_handlekeyinput(self):
+        open(agent.LGTV_KEY_FILE, "w").write("123456")
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"), \
+             mock.patch.object(agent, "_udap_hello", return_value=(200, "")), \
+             mock.patch.object(agent, "_udap_post", side_effect=self.fake_post):
+            self.assertIn("✓", agent.lgtv_cmd("key 13"))
+        k = next(p for p in self.posts if "HandleKeyInput" in p["body"])
+        self.assertIn("<value>13</value>", k["body"])
+    def test_browser_launches_the_found_browser_app(self):
+        open(agent.LGTV_KEY_FILE, "w").write("123456")
+        apps = [{"auid": "z.game", "name": "Game"}, {"auid": "bid.browser", "name": "Internet"}]
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"), \
+             mock.patch.object(agent, "_udap_hello", return_value=(200, "")), \
+             mock.patch.object(agent, "_udap_apps", return_value=apps), \
+             mock.patch.object(agent, "_udap_post", side_effect=self.fake_post):
+            r = agent.lgtv_cmd("browser")
+        self.assertIn("✓", r)
+        ex = next(p for p in self.posts if "AppExecute" in p["body"])
+        self.assertIn("bid.browser", ex["body"]); self.assertIn("Internet", ex["body"])
+    def test_autolaunch_needs_pairing_then_toggles(self):
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"):
+            self.assertIn("pair", agent.lgtv_cmd("autolaunch on")); self.assertFalse(agent._lgtv_autolaunch_on())
+            open(agent.LGTV_KEY_FILE, "w").write("123456")
+            self.assertIn("✓", agent.lgtv_cmd("autolaunch on")); self.assertTrue(agent._lgtv_autolaunch_on())
+            agent.lgtv_cmd("autolaunch off"); self.assertFalse(agent._lgtv_autolaunch_on())
+    def test_url_tells_him_the_portal_address(self):
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"), \
+             mock.patch.object(agent, "lan_ip", return_value="10.0.3.123"):
+            self.assertIn(f"10.0.3.123:{agent.FACE_PORT}/tv", agent.lgtv_cmd("url"))

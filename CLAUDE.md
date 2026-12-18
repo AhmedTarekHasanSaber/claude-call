@@ -186,6 +186,15 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   the camera app (`stream_serv`, ~57 MB / 30 s). TarekAIBrain + brainhub + ollama were gone from the NAS by 23:45 Dec 13
   (~93 GB freed; not by me). Dec 14 he said turn off the swap on the system NVMe: `swap_guard` (see AGREEMENTS).
 - Device names (Dec 17): first sync done by hand: 9 names taken from his sheet onto the NAS + router (Boubyan wired, S24, SAMSUNG TAB, NAS Server, Layan_Tablet, MAMA-Phone2, Aser-NewLaptop, Toshiba-Wifi, Bobo-old-Phone (was «Koki Phone»)), 4 NAS-only devices added as sheet rows 55-58, `sheet_seen` saved. Then a scheduled task «Device names: sheet ↔ NAS sync» (trig_01N7tTw1G4tAiRNyCoMpWmUt, 03:23 / 09:23 / 13:23 / 21:23 Cairo, fresh session each) does the same rule: a sheet cell changed since the last sync = `house rename` by sheet, else the NAS name goes to the sheet, then `sheet_seen`. It needs the Claude Call + Claude Docs connectors added on its page (a cloud session can't grant them).
+- LG 47LA7400 (NetCast 2013, Dec 18, AGREEMENTS «The old LG TV, made useful without new hardware»): it can't become
+  webOS/Android (hardware dead end, verified) — so a portal on its own 2012 browser instead. The NAS serves a plain-HTTP
+  ES5 page on the LAN at `http://<NAS>:FACE_PORT/tv` (`tv_portal.py`) with the cameras as live JPEGs (`/cam/<n>.jpg`,
+  made from RAM on demand, tmpfs only; LAN face only, never the outside door). "First-thing like a native app": set that
+  URL as the browser's home page once + pair the NAS with the TV once (`house lgtv pair` → 6-digit key on screen → he
+  reads it → `house lgtv pair <code>`, kept in `/data/lgtv_key`, never typed in chat), then `watch_lgtv` opens the
+  browser by itself on power-on (8-23, once per power-on), after `house lgtv autolaunch on`. UDAP control on :8080:
+  `house lgtv key N|apps|browser|url|autolaunch on|off`. Casting still works (`house lgtv play|clip`, DLNA). Tests:
+  `LgTvProbe/LgTvDlna/LgTvPortal/LgTvUdap`. Next his side: set the home page + pairing (I need the on-screen key).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
