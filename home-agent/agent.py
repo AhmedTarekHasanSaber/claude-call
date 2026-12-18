@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import base64, glob, hashlib, json, os, re, shutil, socket, subprocess, threading, time, urllib.parse, urllib.request, uuid
+import base64, glob, hashlib, json, os, re, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -7127,6 +7127,93 @@ echo "-- docker root: $(docker info -f '{{.DockerRootDir}}' 2>/dev/null) on $(df
 echo "== containers up and since when"; docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | grep -E 'whasync|tdarr|themerr|ollama|brain' ; echo "-- manual-off: $(tr '\n' ' ' < /volume1/docker/portal/state/manual-off 2>/dev/null)"
 echo "== recording / busy"; uptime; ls /proc | grep -c '^[0-9]' """
 
+LGTV_MAC = "cc:2d:8c:5a:b0:bf"   # the owner's LG 47LA7400 (NetCast 2013); he asked Dec 18 to see how to modernize it on-prem
+LGTV_IP_FILE = "/data/lgtv_ip"
+# NetCast-era service ports worth a read-only knock: 8080 UDAP/ROAP control, 1900 UPnP/DLNA, plus the usual web/media ones
+LGTV_PORTS = [80, 443, 1900, 3000, 3001, 7878, 8001, 8008, 8080, 8888, 9000, 9741, 9742, 36866, 56789]
+
+def _scan_ports(ip, ports, t=1.0):
+    """Read-only TCP connect check of a few ports, all at once (a knock, nothing sent)."""
+    found = []; lock = threading.Lock(); ths = []
+    def one(p):
+        try:
+            s = socket.socket(); s.settimeout(t)
+            if s.connect_ex((ip, p)) == 0:
+                with lock: found.append(p)
+            s.close()
+        except OSError: pass
+    for p in ports:
+        th = threading.Thread(target=one, args=(p,), daemon=True); th.start(); ths.append(th)
+    for th in ths: th.join(t + 0.5)
+    return sorted(found)
+
+def _http_peek(url, t=4):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "UDAP/2.0 Claude-Call"})
+        with urllib.request.urlopen(req, timeout=t) as f:
+            return getattr(f, "status", f.getcode()), f.read(3000).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:   # 401/404 still proves the endpoint is there
+        return e.code, (e.read(600).decode("utf-8", "replace") if hasattr(e, "read") else "")
+    except Exception as e:
+        return None, str(e)[:160]
+
+def _ssdp(ip="", t=3):
+    """UPnP discovery: multicast M-SEARCH, plus a unicast one to the TV (container multicast can be blocked). Read-only."""
+    msg = ("M-SEARCH * HTTP/1.1\r\nHOST:239.255.255.250:1900\r\nMAN:\"ssdp:discover\"\r\nMX:2\r\nST:ssdp:all\r\n\r\n").encode()
+    out = []
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.settimeout(t)
+        try: s.sendto(msg, ("239.255.255.250", 1900))
+        except OSError: pass
+        if ip:
+            try: s.sendto(msg, (ip, 1900))
+            except OSError: pass
+        end = time.time() + t
+        while time.time() < end:
+            try: data, addr = s.recvfrom(2048)
+            except socket.timeout: break
+            except OSError: break
+            if ip and addr[0] != ip: continue
+            out.append({"from": addr[0], "raw": data.decode("utf-8", "replace")[:900]})
+        s.close()
+    except OSError: pass
+    return out
+
+def lgtv_probe(ip_override=""):
+    """Read-only look at the LG TV on the LAN: its IP (from the device list), which ports answer, what UPnP/DLNA it
+    advertises, and whether the legacy UDAP/ROAP control API responds. Sends nothing that changes the TV or pops a
+    key on its screen (pairing is a separate, deliberate step)."""
+    ip = str(ip_override or "").strip()
+    if not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", ip):
+        ip = next((x["ip"] for x in _net_view() if x["mac"] == LGTV_MAC and x.get("ip")), "")
+        if not ip:
+            try: ip = open(LGTV_IP_FILE).read().strip()
+            except OSError: ip = ""
+    res = {"mac": LGTV_MAC.upper(), "ip": ip}
+    if not ip:
+        res["note"] = "الل(TV) مش في جدول الأجهزة (مقفول أو مش على الشبكة). شغّله وجرّب تاني."
+        res["ssdp_lg"] = [r for r in _ssdp() if re.search(r"(?i)\bLG\b|webOS|NetCast", r["raw"])][:5]
+        return res
+    try: open(LGTV_IP_FILE, "w").write(ip)
+    except OSError: pass
+    res["online"] = _up(ip)
+    res["ports"] = _scan_ports(ip, LGTV_PORTS)
+    ss = _ssdp(ip); res["ssdp"] = ss[:8]
+    locs, descs = [], {}
+    for r in ss:
+        m = re.search(r"(?im)^LOCATION:\s*(\S+)", r["raw"])
+        if m: locs.append(m.group(1).strip())
+    for u in list(dict.fromkeys(locs))[:4]:
+        st, body = _http_peek(u); descs[u] = {"status": st, "xml": body[:1600]}
+    res["upnp_desc"] = descs
+    if 8080 in res["ports"]:   # legacy control API: read-only queries only (no pairing/key popup)
+        udap = {}
+        for path in ("/udap/api/data?target=volume_info", "/udap/api/data?target=context_ui_info",
+                     "/roap/api/data?target=volume_info", "/nrdp/1/device_info", "/"):
+            st, body = _http_peek(f"http://{ip}:8080{path}"); udap[path] = {"status": st, "snip": body[:500]}
+        res["udap"] = udap
+    return res
+
 def house_mcp(action, mac="", minutes=0, name="", by=""):
     """For the Claude Call MCP connector: lets Claude check (and test) what the house really did."""
     if action == "diag" and mac and mac != "diag":   # a one-time probe's whole answer, kept in /data/<name>_probe.txt
@@ -7182,6 +7269,9 @@ def house_mcp(action, mac="", minutes=0, name="", by=""):
     if action == "state": return json.dumps(devices_state(), ensure_ascii=False)[:6000]
     if action == "usage": return json.dumps(_usage_view(), ensure_ascii=False)[:8000]
     if action == "net": return json.dumps(_net_view(), ensure_ascii=False)[:8000]
+    if action == "tvprobe":   # read-only look at the LG TV (ports, UPnP/DLNA, legacy UDAP control); mac may be an IP override
+        try: return json.dumps(lgtv_probe(mac), ensure_ascii=False)[:14000]
+        except Exception as e: return f"FAIL {e}"[:400]
     if action == "line": return json.dumps(_netq_info(), ensure_ascii=False)[:4000]
     if action == "events": return json.dumps(_house_events(2), ensure_ascii=False)[:8000]
     if action == "cam_code":   # a camera's code, from the owner through his own connector (HTTPS to the NAS, never ntfy)

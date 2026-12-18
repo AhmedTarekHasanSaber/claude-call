@@ -1909,3 +1909,46 @@ class OneCallPerId(Base):
         src = open(os.path.join(os.path.dirname(__file__), "..", "agent.py"), encoding="utf-8").read()
         body = src[src.index("def power_flow"):src.index("def watch_power")]
         self.assertIn('"id": pid', body); self.assertNotIn('"id": "h-pwr-" + uuid', body)
+
+
+class LgTvProbe(Base):
+    """Dec 18: a read-only look at the owner's LG 47LA7400 (NetCast). It must find open ports, read the UPnP
+    description from an SSDP LOCATION, hit the legacy UDAP API only when 8080 answers, and never need the net
+    when the TV is off (it says so plainly). It must send nothing that changes the TV."""
+    def setUp(self):
+        super().setUp(); agent.LGTV_IP_FILE = os.path.join(self.d, "lgtv_ip")
+
+    def test_scan_ports_sees_a_listening_port(self):
+        srv = agent.socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(1); port = srv.getsockname()[1]
+        try:
+            closed = port + 1
+            found = agent._scan_ports("127.0.0.1", [port, closed], t=0.6)
+            self.assertIn(port, found); self.assertNotIn(closed, found)
+        finally: srv.close()
+
+    def test_off_network_says_so(self):
+        with mock.patch.object(agent, "_net_view", return_value=[]), mock.patch.object(agent, "_ssdp", return_value=[]):
+            r = agent.lgtv_probe()
+        self.assertEqual(r["mac"], agent.LGTV_MAC.upper())
+        self.assertFalse(r.get("ip")); self.assertIn("note", r); self.assertNotIn("ports", r)
+
+    def test_reads_upnp_and_udap_without_changing_the_tv(self):
+        ssdp = [{"from": "10.0.1.9", "raw": "HTTP/1.1 200 OK\r\nLOCATION: http://10.0.1.9:1880/udap.xml\r\nSERVER: LG NetCast\r\n\r\n"}]
+        peeks = {}
+        def fake_peek(url, t=4):
+            peeks[url] = True
+            if url.endswith("udap.xml"): return 200, "<root><device><modelName>47LA7400-TC</modelName></device></root>"
+            return 401, ""   # UDAP data without pairing: present but unauthorized
+        with mock.patch.object(agent, "_net_view", return_value=[{"mac": agent.LGTV_MAC, "ip": "10.0.1.9"}]), \
+             mock.patch.object(agent, "_up", return_value=True), \
+             mock.patch.object(agent, "_scan_ports", return_value=[8080, 1900]), \
+             mock.patch.object(agent, "_ssdp", return_value=ssdp), \
+             mock.patch.object(agent, "_http_peek", side_effect=fake_peek):
+            r = agent.lgtv_probe()
+        self.assertEqual(r["ip"], "10.0.1.9")
+        self.assertIn(8080, r["ports"])
+        self.assertIn("http://10.0.1.9:1880/udap.xml", r["upnp_desc"])
+        self.assertIn("47LA7400", r["upnp_desc"]["http://10.0.1.9:1880/udap.xml"]["xml"])
+        self.assertTrue(any("volume_info" in p for p in r["udap"]))   # queried the control API
+        with open(agent.LGTV_IP_FILE) as fh: self.assertEqual(fh.read().strip(), "10.0.1.9")   # IP remembered
+        self.assertTrue(all("pairing" not in u for u in peeks))   # never asked for a pairing key (no popup on his screen)
