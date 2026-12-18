@@ -7461,6 +7461,46 @@ def lgtv_probe_once():
         diag(f"lgtv-probe ip={r.get('ip') or '-'} ports={r.get('ports') or r.get('note','')}")
     except Exception as e: diag(f"lgtv-probe FAIL {e}")
 
+# --- Local photo screensaver (Dec 18): he wants the Haier (Google TV) to run a screensaver from his UGREEN Photos
+#     album on the NAS, random with no repeat until all are shown, all on-prem (no Google Photos). Google TV's menu only
+#     offers Google Photos / Art Gallery / Custom AI art, so the screensaver is our own DreamService in the Claude TV app,
+#     fed by the NAS over the LAN; the NAS sets it as the TV's screensaver over adb. First: find where UGREEN Photos keeps
+#     the files on the NAS (read-only, bounded so the HDDs barely wake). Kept in /data/photos_probe.txt (`house diag photos`).
+PHOTOS_PROBE = r"""
+echo "== volumes"; ls -1d /volume* 2>/dev/null
+echo "== /volume1 top"; ls -la /volume1 2>/dev/null | head -50
+echo "== /volume2 top"; ls -la /volume2 2>/dev/null | head -50
+echo "== photo-ish dirs (maxdepth 3)"
+find /volume1 /volume2 -maxdepth 3 -type d \( -iname '*photo*' -o -iname '*album*' -o -iname '*picture*' -o -iname '*gallery*' -o -iname '*image*' -o -iname '*相册*' -o -iname '*图片*' \) 2>/dev/null | head -80
+echo "== ugreen photos service/app"
+ps -ef 2>/dev/null | grep -iE 'photo|gallery|album' | grep -v grep | head -20
+echo "== appdata / hidden"; ls -la /volume1/@appdata 2>/dev/null | head -60; ls -1d /volume1/.* 2>/dev/null | head -40
+echo "== photo/media dbs (maxdepth 5)"; find /volume1 -maxdepth 5 -iname '*.db' 2>/dev/null | grep -iE 'photo|media|gallery|album' | head -20
+echo "== image counts in candidate dirs"
+for d in $(find /volume1 /volume2 -maxdepth 4 -type d \( -iname '*photo*' -o -iname '*album*' -o -iname '*picture*' \) 2>/dev/null | head -25); do
+  n=$(find "$d" -maxdepth 6 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.heic' -o -iname '*.webp' \) 2>/dev/null | head -5000 | wc -l)
+  s=$(find "$d" -maxdepth 6 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) 2>/dev/null | head -2 | tr '\n' '|')
+  echo "$n imgs :: $d :: $s"
+done
+"""
+
+def photos_probe_once():
+    """One read-only, bounded look over `ssh nas` to find where UGREEN Photos stores the album files on the NAS, so the
+    screensaver sync reads the right folder. Refreshed on each deploy (skipped if taken in the last 10 min)."""
+    time.sleep(80)
+    try:
+        if time.time() - os.path.getmtime("/data/photos_probe.txt") < 600: return
+    except OSError: pass
+    try:
+        out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", PHOTOS_PROBE],
+                             capture_output=True, text=True, timeout=240).stdout
+    except Exception as e: out = f"probe failed: {e}"
+    txt = time.strftime("%Y-%m-%d %H:%M\n") + out
+    try: open("/data/photos_probe.txt", "w", encoding="utf-8").write(txt)
+    except OSError: pass
+    try: diag("photos-probe: " + " | ".join(l for l in out.splitlines() if "imgs ::" in l)[:300] or "photos-probe done")
+    except Exception: pass
+
 # --- LG TV as a DLNA renderer (it advertises AVTransport + RenderingControl: NetCast 4.0 DMRplus). The NAS pushes it a
 #     video URL and drives play / pause / stop / volume, the same on-prem way the clips reach the other TV. No pairing,
 #     no app on the TV; it just has to be a renderer, which the probe confirmed.
@@ -8654,6 +8694,7 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
+    threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
     threading.Thread(target=watch_lgtv, daemon=True).start()   # Dec 18: open the portal on the LG TV by itself on power-on (only once paired + turned on)
     threading.Thread(target=localai_stop_once, daemon=True).start()
     threading.Thread(target=ollama_probe_once, daemon=True).start()
