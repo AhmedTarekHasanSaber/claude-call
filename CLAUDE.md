@@ -187,14 +187,19 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   (~93 GB freed; not by me). Dec 14 he said turn off the swap on the system NVMe: `swap_guard` (see AGREEMENTS).
 - Device names (Dec 17): first sync done by hand: 9 names taken from his sheet onto the NAS + router (Boubyan wired, S24, SAMSUNG TAB, NAS Server, Layan_Tablet, MAMA-Phone2, Aser-NewLaptop, Toshiba-Wifi, Bobo-old-Phone (was «Koki Phone»)), 4 NAS-only devices added as sheet rows 55-58, `sheet_seen` saved. Then a scheduled task «Device names: sheet ↔ NAS sync» (trig_01N7tTw1G4tAiRNyCoMpWmUt, 03:23 / 09:23 / 13:23 / 21:23 Cairo, fresh session each) does the same rule: a sheet cell changed since the last sync = `house rename` by sheet, else the NAS name goes to the sheet, then `sheet_seen`. It needs the Claude Call + Claude Docs connectors added on its page (a cloud session can't grant them).
 - LG 47LA7400 (NetCast 2013, Dec 18, AGREEMENTS «The old LG TV, made useful without new hardware»): it can't become
-  webOS/Android (hardware dead end, verified) — so a portal on its own 2012 browser instead. The NAS serves a plain-HTTP
-  ES5 page on the LAN at `http://<NAS>:FACE_PORT/tv` (`tv_portal.py`) with the cameras as live JPEGs (`/cam/<n>.jpg`,
-  made from RAM on demand, tmpfs only; LAN face only, never the outside door). "First-thing like a native app": set that
-  URL as the browser's home page once + pair the NAS with the TV once (`house lgtv pair` → 6-digit key on screen → he
-  reads it → `house lgtv pair <code>`, kept in `/data/lgtv_key`, never typed in chat), then `watch_lgtv` opens the
-  browser by itself on power-on (8-23, once per power-on), after `house lgtv autolaunch on`. UDAP control on :8080:
-  `house lgtv key N|apps|browser|url|autolaunch on|off`. Casting still works (`house lgtv play|clip`, DLNA). Tests:
-  `LgTvProbe/LgTvDlna/LgTvPortal/LgTvUdap`. Next his side: set the home page + pairing (I need the on-screen key).
+  webOS/Android and **can't be re-flashed** (locked, signed firmware; no OS exists for its chip — a factory reset just
+  restores the same NetCast). He wasn't happy with a plain portal on the frozen 2012 browser, and (Dec 18) chose: **the
+  NAS renders a modern interface and streams it to the TV as video.** So the "brain" is the NAS, the TV is a screen +
+  remote. `tv_stream.py` + `_TvHub` in agent.py: one ffmpeg composites the cameras (smooth video) into a modern dark
+  frame (rounded windows, shadows, header/footer — a pre-rendered PNG with transparent camera holes, baked base64 in
+  `tv_assets.py` because the image ships only *.py; regenerate with `tools/tv_chrome_gen.py`), as MJPEG kept in RAM. The
+  TV's ES5 page (`/tv2`) shows it full-screen (polls `/tv2/frame.jpg`, or multipart `/tv2/stream.mjpg` with `?s=1`) and
+  draws the text + selection highlight on top (Arabic in the browser, highlight instant). Arrows move the highlight,
+  OK → one camera full, Back → grid (`POST /tv2/view`); ffmpeg runs only while the TV fetches, restarts if it dies.
+  LAN face only, nothing to the disks. The old portal (`/tv`, `tv_portal.py`) stays as a fallback; press **٢** on it to
+  jump to `/tv2`. Pairing + UDAP control unchanged (`house lgtv pair|key|apps|browser|autolaunch`; key in `/data/lgtv_key`,
+  never in chat). Casting clips still works (`house lgtv play|clip`, DLNA). Tests: `LgTvProbe/LgTvDlna/LgTvPortal/LgTvUdap/LgTvStream`.
+  Next: test `/tv2` on the TV with فريدة as eyes (the cloud session can't see the screen), then point `/` at it so it's first-thing.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

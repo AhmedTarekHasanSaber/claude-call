@@ -54,7 +54,7 @@ html,body { width:1280px; height:720px; overflow:hidden; background:#0a0c10; col
   <div class="cams" id="camgrid"><div id="msg">بجيب الكاميرات…</div></div>
 </div>
 <div id="full"><img id="fullimg" src=""><span class="cap" id="fullcap"></span></div>
-<div id="hint">أسهم الريموت للتنقّل · OK يكبّر · رجوع يصغّر</div>
+<div id="hint">أسهم الريموت للتنقّل · OK يكبّر · رجوع يصغّر · اضغط ٢ للشكل الجديد</div>
 
 <script type="text/javascript">
 /* ES5 only. No fetch, no arrow functions, no let/const. */
@@ -128,6 +128,7 @@ function closeFull(){ fullOn = false; fullIdx = -1; document.getElementById("ful
 
 function onKey(e){
   var k = e.keyCode;
+  if(k===50){ location.href = "/tv2"; if(e.preventDefault) e.preventDefault(); return; }  /* "2" → the new NAS-rendered dashboard */
   if(fullOn){
     if(k===13){ closeFull(); }               /* OK toggles back */
     else if(k===461 || k===8 || k===27){ closeFull(); }  /* Back / Backspace / Esc */

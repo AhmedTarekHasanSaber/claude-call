@@ -691,8 +691,31 @@ build it a portal «زي الـ native appz» that shows up first thing, and run
 - Casting still works too (`house lgtv play <url>` / `clip`): it is a DLNA renderer. Dec 18 it set the URI but dropped
   to STOPPED — fixed by sending the DLNA contentFeatures on the protocolInfo and giving Play a longer timeout (NetCast
   delays the Play response while it buffers). Tests: `LgTvProbe`, `LgTvDlna`, `LgTvPortal`, `LgTvUdap`.
+- He wasn't happy with the plain portal and asked (Dec 18): can't we format it and put a better system? No — the set is
+  locked (signed firmware, locked bootloader, no OS exists for its chip; a factory reset only restores the same NetCast).
+  I laid out the real trilemma (pick two of software-only / modern-looking / snappy) and **he chose: the NAS renders a
+  modern interface and streams it to the TV as video.** So the brain moves to the NAS; the TV is just a screen + remote.
+- The live dashboard (`home-agent/tv_stream.py` + `_TvHub` in `agent.py`, route `/tv2`, served Dec 18): ONE ffmpeg
+  composites the cameras (real, smooth video) into a modern dark frame and keeps the latest JPEG in RAM. The frame's
+  modern look (rounded camera windows, soft shadows, header/footer bars) is a **pre-rendered PNG with transparent camera
+  holes**, overlaid on the video by ffmpeg — so the NAS needs no browser and no SVG/Arabic fonts. Those PNGs are baked
+  base64 in `tv_assets.py` (the container image ships only *.py; the Dockerfile `COPY *.py` and the self-update both skip
+  binaries), regenerated offline by `tools/tv_chrome_gen.py` (which rasterises SVG→PNG with a librsvg ffmpeg the NAS
+  doesn't have). The TV's ES5 page shows the stream full-screen (polls `/tv2/frame.jpg`, guaranteed; or multipart
+  `/tv2/stream.mjpg` with `?s=1`, smoother if the 2012 WebKit supports `x-mixed-replace`) and draws the clock, labels,
+  hints and **selection highlight** on top as HTML — so Arabic renders in the browser and the highlight moves instantly
+  with no round-trip. Arrows move the highlight (browser-side), OK → one camera full / Back → grid (`POST /tv2/view`
+  switches the ffmpeg layout). ffmpeg runs **only while the TV is fetching** (stops 12 s after, spares the CPU) and
+  restarts itself if it dies. Everything is in RAM (frames) or the ring tmpfs (chrome); nothing is written to the NVMe.
+  LAN face only (the outside door serves none). The old portal (`/tv`) stays as a fallback; pressing **٢** on it jumps to
+  `/tv2`. Layout maths and the chrome are shared so the PNG windows always line up with the ffmpeg overlay. Test `LgTvStream`.
+- Why not headless Chromium on the NAS (the obvious "render a web app and stream it")? The container is `node:22-bookworm-slim`
+  + apt ffmpeg — no browser, no Pillow, and the .py-only update path can't add system binaries. ffmpeg-composites-a-PNG
+  gives a modern look with what's already there, and true smooth video for the cameras (a browser screenshot loop wouldn't).
 
 ## Breakthroughs (things that took long to find; don't search again)
+- The LG 47LA7400 can't be re-flashed / "formatted to a better system" (he asked Dec 18): locked bootloader, signed LG
+  firmware, no webOS/Android/Linux image exists for its chip; a reset restores the same NetCast. Don't chase it again.
 - LG NetCast (2013) is a hardware dead end: no webOS/Android, 04.28.18 is the final firmware, every root tool is
   webOS-only (Dec 18, verified). Don't re-research "upgrade the LG TV's OS"; work with its browser + DLNA + UDAP.
 - The LG TV is on the LAN by its Wi-Fi MAC (10:08:c1:…), not the wired MAC shown on its screen (CC:2D:…) (Dec 18).
