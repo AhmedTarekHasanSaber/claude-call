@@ -5,6 +5,7 @@ import json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittes
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
+import tv_stream  # noqa: E402
 
 class Base(unittest.TestCase):
     def setUp(self):
@@ -2037,9 +2038,10 @@ class LgTvPortal(Base):
             return r.status, r.read(), r.headers.get("Content-Type", "")
         except urllib.error.HTTPError as e: return e.code, e.read(), e.headers.get("Content-Type", "")
     def test_home_page_served_on_the_lan(self):
-        code, b, ct = self.get("/tv")
-        self.assertEqual(code, 200); self.assertIn("text/html", ct)
-        self.assertIn("البيت".encode(), b); self.assertIn(b"XMLHttpRequest", b)   # the ES5 page the 2012 browser needs
+        for path in ("/tv", "/"):   # "/" too, so the TV address can be just <nas>:<port>
+            code, b, ct = self.get(path)
+            self.assertEqual(code, 200, path); self.assertIn("text/html", ct)
+            self.assertIn("البيت".encode(), b); self.assertIn(b"XMLHttpRequest", b)   # the ES5 page the 2012 browser needs
     def test_camera_list(self):
         with mock.patch.object(agent, "_portal_cams", return_value=[{"name": "Cam2", "label": "البوابة"}]):
             code, b, ct = self.get("/cams.json")
@@ -2057,6 +2059,75 @@ class LgTvPortal(Base):
     def test_a_camera_name_cannot_escape_the_folder(self):
         with mock.patch.object(agent, "_ring_segs", return_value=[]), mock.patch.object(agent, "_cam_rtsp", return_value=""):
             self.assertIsNone(agent._cam_jpeg("../../etc/passwd"))   # no source + name stripped to letters/digits → nothing
+
+
+class LgTvStream(Base):
+    """Dec 18: the live dashboard — the NAS composites the cameras (smooth video) into a modern frame with ffmpeg and
+    streams it to the TV's browser. LAN face only; the frame comes from RAM; the remote's keys switch the layout."""
+    @classmethod
+    def setUpClass(cls):
+        import socket, threading
+        cls.old = (agent.FACE_PORT, agent.OUT_PORT, agent.CLIPS)
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.port = s.getsockname()[1]; s.close()
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.oport = s.getsockname()[1]; s.close()
+        agent.FACE_PORT, agent.OUT_PORT, agent.CLIPS = cls.port, cls.oport, tempfile.mkdtemp()
+        threading.Thread(target=agent.serve_clips, daemon=True).start()
+        threading.Thread(target=agent.serve_clips, args=(True,), daemon=True).start()
+        time.sleep(0.5)
+    @classmethod
+    def tearDownClass(cls):
+        agent.FACE_PORT, agent.OUT_PORT, agent.CLIPS = cls.old
+    def req(self, p, port=None, method="GET"):
+        import urllib.request, urllib.error
+        r = urllib.request.Request(f"http://127.0.0.1:{port or self.port}{p}", method=method)
+        try:
+            resp = urllib.request.urlopen(r, timeout=5)
+            return resp.status, resp.read(), resp.headers.get("Content-Type", "")
+        except urllib.error.HTTPError as e: return e.code, e.read(), e.headers.get("Content-Type", "")
+
+    def test_the_page_is_served_on_the_lan(self):
+        code, b, ct = self.req("/tv2")
+        self.assertEqual(code, 200); self.assertIn("text/html", ct)
+        self.assertIn("البيت".encode(), b); self.assertIn(b"/tv2/frame.jpg", b); self.assertIn(b"XMLHttpRequest", b)
+    def test_cams_json_only_cameras_with_rtsp_and_the_layout(self):
+        cams = [{"name": "Cam2", "label": "البوابة"}, {"name": "Cam9", "label": "بدون بث"}]
+        with mock.patch.object(agent, "_portal_cams", return_value=cams), \
+             mock.patch.object(agent, "_cam_rtsp", side_effect=lambda n: "rtsp://x/1" if n == "Cam2" else ""):
+            code, b, ct = self.req("/tv2/cams.json")
+        j = json.loads(b)
+        self.assertEqual(code, 200)
+        self.assertEqual([c["name"] for c in j["cams"]], ["Cam2"])   # Cam9 has no stream → not shown
+        self.assertEqual(len(j["grid"]), 1); self.assertEqual(len(j["full"]), 4)
+    def test_frame_is_503_until_a_frame_exists_then_200(self):
+        agent._tv_hub.latest, agent._tv_hub.seq = b"", 0
+        self.assertEqual(self.req("/tv2/frame.jpg")[0], 503)
+        agent._tv_hub.latest, agent._tv_hub.seq = b"\xff\xd8\xff\xe0JPG\xff\xd9", 1
+        code, b, ct = self.req("/tv2/frame.jpg")
+        self.assertEqual(code, 200); self.assertIn("image/jpeg", ct); self.assertTrue(b.startswith(b"\xff\xd8"))
+        agent._tv_hub.latest, agent._tv_hub.seq = b"", 0
+    def test_a_remote_key_switches_the_layout(self):
+        self.req("/tv2/view?v=full&cam=Cam2", method="POST")
+        self.assertEqual(agent._tv_hub.want, ("full", "Cam2"))
+        self.req("/tv2/view?v=grid", method="POST")
+        self.assertEqual(agent._tv_hub.want, ("grid", ""))
+    def test_the_outside_door_never_serves_the_dashboard(self):
+        for p in ("/tv2", "/tv2/cams.json", "/tv2/frame.jpg"):
+            self.assertEqual(self.req(p, self.oport)[0], 404)
+        self.assertEqual(self.req("/tv2/view?v=grid", self.oport, "POST")[0], 404)
+
+    def test_layout_maths_and_filter(self):
+        self.assertEqual(len(tv_stream.grid_rects(1)), 1)
+        self.assertEqual(len(tv_stream.grid_rects(3)), 3)
+        for n in (1, 2, 3, 4):
+            rects = tv_stream.grid_rects(n)
+            for (x, y, w, h) in rects:   # every window fits on the 1280x720 screen
+                self.assertTrue(0 <= x and 0 <= y and x + w <= 1280 and y + h <= 720, (n, x, y, w, h))
+            fc = tv_stream.overlay_filter(n)
+            self.assertIn("overlay", fc); self.assertIn("[%d:v]" % (n + 1), fc)   # the chrome input is overlaid last
+    def test_chrome_png_bytes_exist_for_each_layout(self):
+        for n in (1, 2, 3, 4):
+            png = tv_stream.chrome_png(n)
+            self.assertTrue(png.startswith(b"\x89PNG"), n)   # a real PNG rode along in tv_assets.py
 
 
 class LgTvUdap(Base):

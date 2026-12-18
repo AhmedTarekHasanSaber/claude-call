@@ -8,7 +8,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
 import base64, glob, hashlib, json, os, re, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
-import ntfy, signing, mcp_server, router_scripts, tv_portal
+import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
 TITLE = "الـ NAS"
@@ -741,6 +741,122 @@ def _cam_jpeg(cam, maxage=2.3):
     finally:
         lk.release()
 
+# --- the LG TV live dashboard: ffmpeg composites the cameras (smooth video) into a modern frame and streams it to the
+#     TV's browser; the page draws the text/highlight on top. See tv_stream.py. LAN face only; frames live in RAM. ---
+TV2_IDLE = 12   # stop the compositing ffmpeg this many seconds after the TV stops fetching (spare the NAS's CPU)
+TV2_FPS = 10
+
+def _tv2_cams():
+    """Cameras in the live dashboard: those with an RTSP stream (needed for real video), at most 4."""
+    return [c for c in _portal_cams() if _cam_rtsp(c.get("name"))][:4]
+
+class _TvHub:
+    """One ffmpeg composites the chosen cameras + the modern chrome PNG into MJPEG; the latest frame is kept in RAM.
+    It runs only while the TV is fetching, switches layout (grid / one camera full) on the remote's keys, and restarts
+    itself if ffmpeg dies. No disk writes: frames in RAM, chrome in the ring tmpfs."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.want = ("grid", "")        # what the TV asked to see
+        self.view = (None, None)        # what ffmpeg is rendering now
+        self.proc = None
+        self.latest = b""
+        self.seq = 0
+        self.last_fetch = 0.0
+        self._on = False
+    def start(self):
+        with self.lock:
+            if self._on: return
+            self._on = True
+        threading.Thread(target=self._manage, daemon=True).start()
+    def set_view(self, mode, cam=""):
+        with self.lock:
+            self.want = (mode if mode in ("grid", "full") else "grid", cam or "")
+            self.last_fetch = time.time()
+    def frame(self):
+        with self.lock:
+            self.last_fetch = time.time()
+            return self.latest, self.seq
+    def _spawn(self, mode, cam):
+        cams = _tv2_cams()
+        if mode == "full" and cam:
+            cams = [c for c in cams if c.get("name") == cam] or cams[:1]
+        n = len(cams)
+        if n == 0: return None
+        cp = os.path.join(_snap_dir(), "tvchrome_%d.png" % n)
+        try:
+            chrome = tv_stream.chrome_png(n)
+            if chrome:
+                with open(cp, "wb") as f: f.write(chrome)
+            else: cp = ""
+        except OSError: cp = ""
+        cmd = ["nice", "-n", "10", "ffmpeg", "-hide_banner", "-loglevel", "error",
+               "-f", "lavfi", "-i", "color=c=black:s=1280x720:r=%d" % TV2_FPS]
+        for c in cams:
+            cmd += ["-rtsp_transport", "tcp", "-fflags", "nobuffer", "-flags", "low_delay",
+                    "-rw_timeout", "8000000", "-i", _cam_rtsp(c["name"])]
+        if cp:
+            cmd += ["-loop", "1", "-framerate", str(TV2_FPS), "-i", cp]
+            fc = tv_stream.overlay_filter(n)
+        else:   # no chrome available: cameras on black, still usable
+            rects = tv_stream.grid_rects(n) if n != 1 else [tv_stream.full_rect()]
+            fc, last = "", "0:v"
+            for i, (x, y, w, h) in enumerate(rects):
+                fc += "[%d:v]scale=%d:%d[c%d];" % (i + 1, w, h, i)
+            for i, (x, y, w, h) in enumerate(rects):
+                fc += "[%s][c%d]overlay=%d:%d[b%d];" % (last, i, x, y, i); last = "b%d" % i
+            fc += "[%s]format=yuvj420p" % last
+        cmd += ["-filter_complex", fc, "-an", "-sn", "-r", str(TV2_FPS), "-f", "mjpeg", "-q:v", "6", "-"]
+        try:
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+        except Exception as e:
+            cam_log("tv2 ffmpeg failed: " + str(e)[:120]); return None
+        threading.Thread(target=self._read, args=(p,), daemon=True).start()
+        return p
+    def _read(self, p):
+        buf = b""
+        try:
+            while True:
+                chunk = p.stdout.read(65536)
+                if not chunk: break
+                buf += chunk
+                while True:
+                    s = buf.find(b"\xff\xd8")
+                    if s < 0: break
+                    e = buf.find(b"\xff\xd9", s + 2)
+                    if e < 0:
+                        if s > 0: buf = buf[s:]
+                        break
+                    frame = buf[s:e + 2]; buf = buf[e + 2:]
+                    with self.lock:
+                        self.latest = frame; self.seq += 1
+        except Exception: pass
+    def _stop(self):
+        p = self.proc; self.proc = None
+        if not p: return
+        try: p.terminate()
+        except Exception: pass
+        try: p.wait(timeout=2)
+        except Exception:
+            try: p.kill()
+            except Exception: pass
+    def _manage(self):
+        while True:
+            try:
+                with self.lock:
+                    want = self.want; idle = time.time() - self.last_fetch > TV2_IDLE
+                alive = self.proc and self.proc.poll() is None
+                if idle:
+                    if alive: self._stop(); self.view = (None, None)
+                elif want != self.view or not alive:
+                    self._stop()
+                    p = self._spawn(*want)
+                    self.proc = p; self.view = want if p else (None, None)
+            except Exception as ex:
+                print("tvhub", ex, flush=True)
+            time.sleep(0.5)
+
+_tv_hub = _TvHub()
+
 def serve_clips(outside=False):
     import functools, http.server
     os.makedirs(CLIPS, exist_ok=True)
@@ -763,7 +879,7 @@ def serve_clips(outside=False):
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if not outside:   # the LG TV portal and its camera snapshots: on the LAN only, never the outside door
                 p = self.path.split("?")[0]
-                if p == "/tv" or p == "/tv/":
+                if p == "/tv" or p == "/tv/" or p == "/":   # the portal; "/" too so the TV address is just <nas>:<port>
                     try:
                         with open(os.path.join(CLIPS, "tv.html"), "rb") as fh: return self._send(200, fh.read(), "text/html; charset=utf-8")
                     except OSError: return self._send(404, {"error": "no portal"})
@@ -777,6 +893,20 @@ def serve_clips(outside=False):
                             with open(fp, "rb") as fh: return self._send(200, fh.read(), "image/jpeg")
                         except OSError: pass
                     return self._send(503, {"error": "no frame"})
+                if p == "/tv2" or p == "/tv2/":   # the live dashboard (NAS-rendered video + modern frame)
+                    return self._send(200, tv_stream.STREAM_HTML.encode("utf-8"), "text/html; charset=utf-8")
+                if p == "/tv2/cams.json":
+                    cams = _tv2_cams(); n = len(cams)
+                    grid = tv_stream.grid_rects(n) if n != 1 else [tv_stream.full_rect()]
+                    return self._send(200, {"cams": cams, "grid": grid, "full": list(tv_stream.full_rect())})
+                if p == "/tv2/frame.jpg":
+                    _tv_hub.start()
+                    f, _seq = _tv_hub.frame()
+                    if f: return self._send(200, f, "image/jpeg")
+                    return self._send(503, {"error": "warming up"})
+                if p == "/tv2/stream.mjpg":
+                    _tv_hub.start()
+                    return self._tv2_stream()
             if not self.path.startswith("/cc/"):
                 return self._send(404, {"error": "no"}) if outside else super().do_GET()
             try: code, body, ctype = lan_get(self.path)
@@ -788,7 +918,32 @@ def serve_clips(outside=False):
             try: x, y = (int(v) for v in a.split(".")[:2])
             except ValueError: return "lan"
             return "ts" if x == 100 and 64 <= y <= 127 else "lan"
+        def _tv2_stream(self):   # multipart MJPEG: the smooth path if the TV's old browser supports x-mixed-replace
+            self.send_response(200)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=ffcc")
+            self.send_header("Cache-Control", "no-store"); self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            last = -1
+            try:
+                while True:
+                    f, seq = _tv_hub.frame()
+                    if f and seq != last:
+                        last = seq
+                        self.wfile.write(b"--ffcc\r\nContent-Type: image/jpeg\r\n")
+                        self.wfile.write(("Content-Length: %d\r\n\r\n" % len(f)).encode())
+                        self.wfile.write(f); self.wfile.write(b"\r\n")
+                    time.sleep(1.0 / (TV2_FPS * 2))
+            except Exception:
+                return
         def do_POST(self):
+            if not outside and self.path.split("?")[0] == "/tv2/view":   # the remote's keys: switch the dashboard layout
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if n: self.rfile.read(n)
+                except Exception: pass
+                qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+                _tv_hub.start(); _tv_hub.set_view(qs.get("v", "grid"), qs.get("cam", ""))
+                return self._send(200, {"ok": True})
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
@@ -7442,7 +7597,7 @@ def _lgtv_key():
 def _udap_hello(ip, key):
     body = ('<?xml version="1.0" encoding="utf-8"?><envelope><api type="pairing">'
             f'<name>hello</name><value>{re.sub(chr(92) + "D", "", str(key))}</value><port>8080</port></api></envelope>')
-    return _udap_post(ip, "/udap/api/pairing", body)
+    return _udap_post(ip, "/udap/api/pairing", body, t=12)   # NetCast can be slow to answer the pairing handshake
 
 def _udap_ready(ip):
     """Make sure the NAS is paired for this burst of commands: re-send the stored key (cheap, idempotent), cached 90 s."""
