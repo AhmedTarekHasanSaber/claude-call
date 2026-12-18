@@ -12,6 +12,7 @@
 #   youtube <words> | url <link> | type <text>
 #   input <hdmi1|hdmi2|hdmi3|tv>            switch input (if the TV allows it)
 #   timer <minutes> [off|on] | untimer      sleep timer in the background
+#   dream | dreamnow | photos | nophotos | photoset <nas base>   local photo screensaver (UGREEN Photos album)
 # The TV's address is in /data/tv_ip and its MAC in /data/tv_mac (found once from the router's leases).
 D=${TV_DATA:-/data}; IP=$(cat $D/tv_ip 2>/dev/null); MAC=$(cat $D/tv_mac 2>/dev/null)
 [ -n "$IP" ] || { echo "no /data/tv_ip: find the TV in the router's dnsmasq.leases and write its IP there (and the MAC in /data/tv_mac)"; exit 2; }
@@ -222,5 +223,22 @@ case "$cmd" in
     nohup sh -c "sleep $((n*60)); /app/tv.sh $what  # tv-timer" >/data/tv_timer.log 2>&1 &
     echo "timer set: TV $what in $n minute(s), at $(date -d "+$n min" +%H:%M 2>/dev/null)" ;;
   untimer) pkill -f "tv-timer" && echo "timer cancelled" || echo "no timer" ;;
+  dream) connect || exit 1   # make our local photo screensaver the TV's active daydream (Google TV's menu has no local-folder option)
+    a shell settings put secure screensaver_components com.claudecall.tv/.PhotoDream
+    a shell settings put secure screensaver_enabled 1
+    a shell settings put secure screensaver_activate_on_sleep 1
+    a shell settings put secure screensaver_activate_on_dock 1
+    a shell settings put secure screensaver_default_component com.claudecall.tv/.PhotoDream >/dev/null 2>&1
+    echo "screensaver=$(a shell settings get secure screensaver_components | tr -d '\r') on=$(a shell settings get secure screensaver_enabled | tr -d '\r')" ;;
+  photoset) connect || exit 1   # tv photoset <nas base>: tell the app where to fetch the album, then show nothing
+    [ -n "$1" ] || { echo "usage: tv photoset <http://nas:port>"; exit 2; }
+    a shell am start -n com.claudecall.tv/.PhotoActivity --es nasset "$1" --ez setup true >/dev/null 2>&1 && echo "photos base set: $1" ;;
+  photos) connect || exit 1   # tv photos: show the photo screensaver now (the fallback full-screen activity)
+    awake || key KEYCODE_WAKEUP
+    a shell am start -n com.claudecall.tv/.PhotoActivity >/dev/null 2>&1 && echo "photos on" ;;
+  nophotos) connect || exit 1   # tv nophotos: dismiss the fallback screensaver
+    a shell am start -n com.claudecall.tv/.PhotoActivity --es stop 1 >/dev/null 2>&1 && echo "photos off" ;;
+  dreamnow) connect || exit 1   # try to start the daydream now (preview); not every TV allows it (then use `tv photos`)
+    a shell am start -n com.android.systemui/.Somnambulator >/dev/null 2>&1 && echo "dreaming" || echo "couldn't start the daydream; try: tv photos" ;;
   *) sed -n '2,9p' "$0"; exit 2 ;;
 esac

@@ -2279,3 +2279,53 @@ class LgTvUdap(Base):
         with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"), \
              mock.patch.object(agent, "lan_ip", return_value="10.0.3.123"):
             self.assertIn(f"10.0.3.123:{agent.FACE_PORT}/tv", agent.lgtv_cmd("url"))
+
+
+class PhotosScreensaver(Base):
+    """Dec 18: the local photo screensaver on the Haier TV, fed from the UGREEN Photos album on the NAS. The TV gets
+    only ids + a folder caption (base path + filename stripped), never a full path; the version changes with the album."""
+    def setUp(self):
+        super().setUp()
+        agent.PHOTOS_DIR = "/vol/Photos"; agent.PHOTOS_CACHE = os.path.join(self.d, "pc")
+        agent._photos = {"v": "", "at": 0.0, "items": [], "by_id": {}}
+
+    def test_caption_is_the_folder_base_and_filename_stripped(self):
+        self.assertEqual(agent._photos_folder("2013-08-08 My Wedding/IMG_1.jpg"), "2013-08-08 My Wedding")
+        self.assertEqual(agent._photos_folder("a/b/c.jpg"), "a/b")   # nested: the relative folder path
+        self.assertEqual(agent._photos_folder("loose.jpg"), "")      # right in the root: no caption
+
+    def _scan(self, listing):
+        with mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout=listing)):
+            agent._photos_scan()
+
+    def test_scan_builds_the_list_with_captions_and_hides_paths(self):
+        self._scan("\n".join(["/vol/Photos/2013-08-08 My Wedding/IMG_1.jpg",
+                              "/vol/Photos/2013-08-08 My Wedding/IMG_2.jpg",
+                              "/vol/Photos/Sahel/a.png", "/vol/Photos/loose.jpg",
+                              "/vol/other/outside.jpg"]))   # outside the album -> dropped
+        js = agent._photos_list_json()
+        self.assertEqual(len(js["photos"]), 4)
+        self.assertEqual(sorted(p["f"] for p in js["photos"]),
+                         ["", "2013-08-08 My Wedding", "2013-08-08 My Wedding", "Sahel"])
+        for p in js["photos"]:
+            self.assertRegex(p["id"], r"^[0-9a-f]{16}$")
+            self.assertNotIn("/vol/", json.dumps(p, ensure_ascii=False))   # no path leaks to the TV
+        self.assertTrue(js["v"] and js["clock"] is True and js["interval"] == 60)
+
+    def test_version_changes_when_the_album_changes(self):
+        self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/A/2.jpg")
+        v1 = agent._photos_list_json()["v"]
+        self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/A/2.jpg\n/vol/Photos/A/3.jpg")
+        self.assertNotEqual(agent._photos_list_json()["v"], v1)
+
+    def test_img_rejects_bad_ids_without_touching_the_nas(self):
+        with mock.patch.object(agent.subprocess, "run", side_effect=AssertionError("must not reach ssh")):
+            self.assertIsNone(agent._photos_img("../../etc/passwd"))
+            self.assertIsNone(agent._photos_img("not a hex id"))
+            self.assertIsNone(agent._photos_img("deadbeefdeadbeef"))   # hex but unknown id
+
+    def test_tv_setup_skipped_until_the_screensaver_build_is_installed(self):
+        calls = []
+        with mock.patch.object(agent, "tv", lambda *a, **k: calls.append(a) or ("9" if a[0] == "appver" else "")):
+            agent._photos_tv_assert()
+        self.assertEqual([c for c in calls if c[0] == "dream"], [])   # v9 has no PhotoDream: don't set a dead screensaver

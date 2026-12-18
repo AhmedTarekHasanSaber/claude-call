@@ -1,0 +1,346 @@
+package com.claudecall.tv;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The local photo screensaver (he asked Dec 18: «التلفزيون يشغل screen saver من الصور اللي ف البوم الصور ع ال NAS
+ * عشوائي و مفيش صوره تتكرر غير لما الصور كلها تكون اتعرضت … كله local», no Google Photos). The pictures come from the
+ * NAS over the home Wi-Fi (GET /photos/list.json then /photos/img/&lt;id&gt;, already downscaled on the NAS), so nothing
+ * leaves the house and the TV decodes small files. Random order with NO repeat until every photo has shown: the shuffled
+ * queue and position are kept in SharedPreferences, so even when the TV wakes and idles again the cycle carries on
+ * instead of restarting. A soft cross-fade between pictures, and (if asked) a small clock + date in the corner, like the
+ * screensaver he had. Used by both {@link PhotoDream} (the real Android screensaver) and {@link PhotoActivity} (the
+ * fallback the NAS launches if the TV refuses a third-party screensaver).
+ */
+public class PhotoShow extends FrameLayout {
+    static final String TAG = "ClaudeTV";
+    static final int FADE_MS = 1200;
+    static final long LIST_REFRESH_MS = 30 * 60 * 1000;   // re-read the album list every half hour (new photos, settings)
+
+    final Handler h = new Handler(Looper.getMainLooper());
+    final SharedPreferences sp;
+    String nas;
+    final ImageView a, b;
+    boolean showingA;
+    final LinearLayout clockBox;
+    final TextView clockT, dateT, capT;
+
+    final List<String> queue = new ArrayList<>();   // shuffled ids, played in order
+    final Map<String, String> folderOf = new HashMap<>();   // id -> the folder caption to show under that photo (he asked Dec 18)
+    int idx;
+    String listVer = "";
+    int intervalMs = 60000;   // slideshow speed (the NAS sends it; default 1 min, like his old screensaver)
+    boolean clock = true;
+    String lastShown;
+    Bitmap curBmp;
+    boolean running, listTried;
+    int tries;
+
+    public PhotoShow(Context ctx) {
+        super(ctx);
+        sp = ctx.getSharedPreferences("tv", Context.MODE_PRIVATE);
+        nas = sp.getString("nas", null);
+        setBackgroundColor(0xFF0B0E14);   // a deep slate, easy on the eye in a dark room (his look was a dark panel)
+
+        a = frame(); b = frame();
+        addView(a); addView(b);
+        b.setAlpha(0f);
+
+        clockBox = new LinearLayout(ctx);
+        clockBox.setOrientation(LinearLayout.VERTICAL);
+        clockBox.setGravity(Gravity.END);
+        clockT = new TextView(ctx);
+        clockT.setTextColor(Color.WHITE); clockT.setTextSize(52); clockT.setTypeface(Typeface.DEFAULT_BOLD);
+        clockT.setShadowLayer(8, 0, 2, 0xCC000000); clockT.setGravity(Gravity.END);
+        dateT = new TextView(ctx);
+        dateT.setTextColor(0xE6FFFFFF); dateT.setTextSize(20);
+        dateT.setShadowLayer(6, 0, 1, 0xCC000000); dateT.setGravity(Gravity.END);
+        clockBox.addView(clockT, new LinearLayout.LayoutParams(-2, -2));
+        clockBox.addView(dateT, new LinearLayout.LayoutParams(-2, -2));
+        // clock pinned to the bottom-RIGHT (absolute, so an RTL TV locale can't flip it onto the caption)
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.RIGHT);
+        cl.setMargins(0, 0, 54, 46);
+        addView(clockBox, cl);
+
+        // the folder the photo is in, shown under it in the bottom-LEFT, opposite the clock (he asked Dec 18:
+        // «تحت كل صوره اكتب اسم ال parent folder اللي الصوره فيه»; the NAS sends it already stripped of the base path and filename)
+        capT = new TextView(ctx);
+        capT.setTextColor(0xF2FFFFFF); capT.setTextSize(23); capT.setTypeface(Typeface.DEFAULT_BOLD);
+        capT.setShadowLayer(7, 0, 2, 0xD0000000); capT.setGravity(Gravity.LEFT); capT.setMaxLines(2);
+        FrameLayout.LayoutParams capl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.LEFT);
+        capl.setMargins(54, 0, 54, 50);
+        addView(capT, capl);
+        capT.setVisibility(View.GONE);
+    }
+
+    ImageView frame() {
+        ImageView v = new ImageView(getContext());
+        v.setScaleType(ImageView.ScaleType.FIT_CENTER);   // the whole photo, never cropped, on the dark frame
+        v.setLayoutParams(new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        return v;
+    }
+
+    public void start() {
+        if (running) return;
+        running = true;
+        nas = sp.getString("nas", null);
+        restoreQueue();
+        tickClock();
+        loadList();
+        if (!queue.isEmpty()) showNext(); else h.postDelayed(firstTry, 1500);
+    }
+
+    public void stop() {
+        running = false;
+        h.removeCallbacksAndMessages(null);
+        saveQueue();
+    }
+
+    // one retry to get going if the list wasn't ready yet
+    final Runnable firstTry = () -> { if (running && queue.isEmpty()) loadList(); };
+
+    // ---------------- the album list ----------------
+
+    void loadList() {
+        if (nas == null) {
+            if (curBmp == null) showMessage();
+            return;
+        }
+        final String base = nas;
+        new Thread(() -> {
+            String js = fetchText(base + "/photos/list.json");
+            final String got = js;
+            h.post(() -> onList(got));
+        }).start();
+        h.removeCallbacks(reloadList);
+        h.postDelayed(reloadList, LIST_REFRESH_MS);
+    }
+
+    final Runnable reloadList = this::loadList;
+
+    void onList(String js) {
+        if (!running) return;
+        if (js == null) {
+            if (queue.isEmpty()) { showMessage(); h.postDelayed(firstTry, 15000); }
+            return;
+        }
+        List<String> ids = new ArrayList<>();
+        String ver = "";
+        try {
+            JSONObject o = new JSONObject(js);
+            ver = o.optString("v", "");
+            intervalMs = Math.max(5, o.optInt("interval", 60)) * 1000;
+            clock = o.optBoolean("clock", true);
+            clockBox.setVisibility(clock ? View.VISIBLE : View.GONE);
+            JSONArray arr = o.optJSONArray("photos");
+            folderOf.clear();
+            for (int i = 0; arr != null && i < arr.length(); i++) {
+                JSONObject p = arr.optJSONObject(i);
+                String id, f = "";
+                if (p != null) { id = p.optString("id", ""); f = p.optString("f", ""); }   // {id, f} — f is the folder caption
+                else id = arr.optString(i, "");   // tolerate a plain-string list too
+                if (!id.isEmpty()) { ids.add(id); if (!f.isEmpty()) folderOf.put(id, f); }
+            }
+        } catch (Exception e) { Log.w(TAG, "photos list: bad json"); return; }
+        if (ids.isEmpty()) { showMessage(); return; }
+        boolean fresh = !ver.equals(listVer) || queue.isEmpty();
+        // keep playing the current cycle if the album didn't change; otherwise reshuffle the whole album
+        Set<String> have = new HashSet<>(ids);
+        boolean valid = !queue.isEmpty();
+        for (String q : queue) if (!have.contains(q)) { valid = false; break; }
+        if (fresh || !valid) {
+            listVer = ver;
+            reshuffle(ids);
+            saveQueue();
+            if (curBmp == null && running) showNext();
+        } else {
+            listVer = ver;
+        }
+        setCaption(lastShown);   // the folder map is known now: caption the photo already on screen (e.g. after a wake)
+    }
+
+    void reshuffle(List<String> ids) {
+        List<String> q = new ArrayList<>(ids);
+        Collections.shuffle(q);
+        if (lastShown != null && q.size() > 1 && q.get(0).equals(lastShown)) {   // don't repeat the one just shown across a reshuffle
+            q.add(q.remove(0));
+        }
+        queue.clear(); queue.addAll(q); idx = 0;
+    }
+
+    // ---------------- the slideshow ----------------
+
+    void showNext() {
+        h.removeCallbacks(advance);
+        if (!running || queue.isEmpty()) return;
+        if (idx >= queue.size()) reshuffle(new ArrayList<>(queue));   // whole album shown → shuffle again
+        final String id = queue.get(idx);
+        idx++;
+        saveQueue();
+        final String base = nas;
+        new Thread(() -> {
+            final Bitmap bmp = fetchBitmap(base + "/photos/img/" + enc(id));
+            h.post(() -> {
+                if (!running) { if (bmp != null) bmp.recycle(); return; }
+                if (bmp != null) {
+                    lastShown = id;
+                    setCaption(id);
+                    crossfadeTo(bmp);
+                    tries = 0;
+                    h.postDelayed(advance, intervalMs);
+                } else {
+                    // a bad / missing photo: skip to the next one quickly (but don't spin forever)
+                    if (++tries > queue.size() + 2) { showMessage(); h.postDelayed(advance, 15000); }
+                    else h.postDelayed(advance, 400);
+                }
+            });
+        }).start();
+    }
+
+    final Runnable advance = this::showNext;
+
+    void crossfadeTo(Bitmap bmp) {
+        ImageView in = showingA ? b : a, out = showingA ? a : b;
+        in.setImageBitmap(bmp);
+        in.animate().alpha(1f).setDuration(FADE_MS).start();
+        out.animate().alpha(0f).setDuration(FADE_MS).withEndAction(() -> {
+            if (curBmp != null && curBmp != bmp) curBmp.recycle();
+            curBmp = bmp;
+            out.setImageDrawable(null);
+        }).start();
+        showingA = !showingA;
+    }
+
+    void showMessage() {
+        clockBox.setVisibility(View.GONE);
+        capT.setVisibility(View.GONE);
+        // nothing to show yet: stay on the dark frame (quieter than an error splash on a screensaver)
+    }
+
+    // the folder caption under the current photo (empty / unknown folder -> hidden)
+    void setCaption(String id) {
+        String f = id == null ? null : folderOf.get(id);
+        if (f == null || f.isEmpty()) { capT.setText(""); capT.setVisibility(View.GONE); }
+        else { capT.setText(f); capT.setVisibility(View.VISIBLE); }
+    }
+
+    // ---------------- the clock ----------------
+
+    final SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.US);
+    final SimpleDateFormat dmy = new SimpleDateFormat("EEEE، d MMMM", new Locale("ar"));
+    final Runnable clockTick = this::tickClock;
+
+    void tickClock() {
+        if (!running) return;
+        Date now = new Date();
+        clockT.setText(hm.format(now));
+        dateT.setText(dmy.format(now));
+        h.removeCallbacks(clockTick);
+        h.postDelayed(clockTick, 20000);
+    }
+
+    // ---------------- net ----------------
+
+    static String enc(String s) { try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; } }
+
+    String fetchText(String url) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(5000); c.setReadTimeout(8000);
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int k;
+                while ((k = in.read(buf)) > 0) o.write(buf, 0, k);
+                return o.toString("UTF-8");
+            }
+        } catch (Exception e) { Log.w(TAG, "photos fetch " + url.substring(url.lastIndexOf('/') + 1) + ": " + e.getClass().getSimpleName()); return null; }
+        finally { if (c != null) c.disconnect(); }
+    }
+
+    Bitmap fetchBitmap(String url) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(5000); c.setReadTimeout(12000);
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                byte[] buf = new byte[16384]; int k;
+                while ((k = in.read(buf)) > 0) o.write(buf, 0, k);
+                byte[] bytes = o.toByteArray();
+                // downsample to the screen so a big photo never blows up memory (the NAS already sends it small)
+                BitmapFactory.Options op = new BitmapFactory.Options();
+                op.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.length, op);
+                int vw = getWidth() > 0 ? getWidth() : 1920, vh = getHeight() > 0 ? getHeight() : 1080;
+                op.inSampleSize = sample(op.outWidth, op.outHeight, vw, vh);
+                op.inJustDecodeBounds = false;
+                return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, op);
+            }
+        } catch (Throwable e) { Log.w(TAG, "photos img: " + e.getClass().getSimpleName()); return null; }
+        finally { if (c != null) c.disconnect(); }
+    }
+
+    static int sample(int w, int hgt, int rw, int rh) {
+        int s = 1;
+        while (w / s > rw * 2 || hgt / s > rh * 2) s *= 2;
+        return s;
+    }
+
+    // ---------------- the no-repeat cycle, kept across restarts ----------------
+
+    void saveQueue() {
+        try {
+            JSONArray arr = new JSONArray();
+            for (String q : queue) arr.put(q);
+            sp.edit().putString("ss_queue", arr.toString()).putInt("ss_idx", idx)
+                    .putString("ss_ver", listVer).putString("ss_last", lastShown == null ? "" : lastShown).apply();
+        } catch (Exception ignored) {}
+    }
+
+    void restoreQueue() {
+        try {
+            String s = sp.getString("ss_queue", null);
+            if (s == null) return;
+            JSONArray arr = new JSONArray(s);
+            queue.clear();
+            for (int i = 0; i < arr.length(); i++) queue.add(arr.optString(i));
+            idx = Math.max(0, Math.min(sp.getInt("ss_idx", 0), queue.size()));
+            listVer = sp.getString("ss_ver", "");
+            String l = sp.getString("ss_last", ""); lastShown = l.isEmpty() ? null : l;
+        } catch (Exception ignored) {}
+    }
+}

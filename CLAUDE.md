@@ -212,6 +212,25 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   control URLs are found from the SSDP LOCATION (`_lgtv_dlna_urls` → `_dlna_services_from`), not the hardcoded :1521
   that broke casting/volume after a reboot. Tests: `LgTvProbe/LgTvDlna/LgTvDlnaDiscovery/LgTvAct/LgTvPortal/LgTvUdap/LgTvStream`.
   Next: test `/tv2` on the TV with فريدة as eyes (the cloud session can't see the screen), then point `/` at it so it's first-thing.
+- Local photo screensaver on the Haier TV (Dec 18, he asked «التلفزيون يشغل screen saver من الصور اللي ف البوم الصور عال
+  NAS عشوائي و مفيش صوره تتكرر غير لما الصور كلها تكون اتعرضت … كله local», no Google Photos). Google TV's screensaver menu
+  only lists Google Photos / Art Gallery / Custom AI art, so it's our own `DreamService` in the Claude TV app
+  (`tv/`: `PhotoShow` the slideshow, `PhotoDream` the daydream, `PhotoActivity` the fallback the NAS launches on idle),
+  fed by the NAS over the LAN. Album = «Personal Folder/Photos» = `/volume1/@home/Tarek/Photos` (he gave the folder; it's
+  on volume1 NVMe, so reading it never wakes the HDDs; read-only — never change it). The NAS serves it on FACE_PORT, LAN
+  only, never the outside door: `/photos/list.json` = `{v, interval, clock, photos:[{id, f}]}` (`_photos_scan` over
+  `ssh nas find`, id = sha1 of the path under the album, `f` = the folder caption) and `/photos/img/<id>` = the photo
+  downscaled once with ffmpeg (`ssh nas cat | ffmpeg`, ≤1920×1080, q3) into `/data/photos_cache` on NVMe and served from
+  there (`_photos_img`; `photos_loop` refreshes the list hourly). The TV shuffles with NO repeat until the whole album
+  showed, kept in SharedPreferences so the cycle survives wake/restart; soft cross-fade on a dark frame; clock + date
+  bottom-right; and under each photo its album folder name (base path + filename stripped — he asked Dec 18:
+  «تحت كل صوره اكتب اسم ال parent folder … ممسوح منه Personal Folder/Photos و اسم الصوره») bottom-left. The NAS sets our
+  screensaver as the TV's daydream over adb (`tv dream`: `settings put secure screensaver_components
+  com.claudecall.tv/.PhotoDream` + enable; wake-safe) and pushes the album base (`tv photoset <http://nas:FACE_PORT>`);
+  `photos_tv_loop` re-asserts it every 30 min (a TV restart clears it), `_photos_tv_assert` gated on the installed Claude
+  TV versionCode ≥ 10 (the build that carries PhotoDream). Fallback if a TV ignores a third-party daydream: `tv photos`
+  launches PhotoActivity full-screen (`tv nophotos` dismisses it). Tests: `PhotosScreensaver` (test_agent.py). Verify on
+  the real TV with فريدة (screenshots via `tv shot`) once APK 10 installs.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

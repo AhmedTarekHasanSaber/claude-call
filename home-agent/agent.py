@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import base64, glob, hashlib, json, os, re, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+import base64, glob, hashlib, json, os, re, shlex, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -907,6 +907,12 @@ def serve_clips(outside=False):
                 if p == "/tv2/stream.mjpg":
                     _tv_hub.start()
                     return self._tv2_stream()
+                if p == "/photos/list.json":   # the TV photo screensaver's album list (ids + folder captions)
+                    return self._send(200, _photos_list_json())
+                if p.startswith("/photos/img/"):   # one downscaled photo, cached on NVMe
+                    img = _photos_img(urllib.parse.unquote(p[len("/photos/img/"):]))
+                    if img: return self._send(200, img, "image/jpeg", cache="public, max-age=86400")
+                    return self._send(404, {"error": "no photo"})
             if not self.path.startswith("/cc/"):
                 return self._send(404, {"error": "no"}) if outside else super().do_GET()
             try: code, body, ctype = lan_get(self.path)
@@ -2977,6 +2983,9 @@ def _tv_app_ready():
     v = tv("appver", TV_APP)
     ok = v.isdigit() and int(v) >= want
     cam_log(f"Claude TV {want} installed on the TV" if ok else f"Claude TV: install failed ({have or 'none'} there): {out[-160:]}")
+    if ok:
+        try: _photos_tv_assert(force_base=True)   # a fresh build may carry the photo screensaver: set it up while the TV is awake
+        except Exception: pass
     return ok or have > 0
 
 def _tv_app_seen():
@@ -7501,6 +7510,146 @@ def photos_probe_once():
     try: diag("photos-probe: " + " | ".join(l for l in out.splitlines() if "imgs ::" in l)[:300] or "photos-probe done")
     except Exception: pass
 
+# --- serve the UGREEN Photos album to the TV screensaver, on the LAN face only (never the outside door). The originals
+#     live on volume1 (NVMe), so reading them never wakes the HDDs; each photo is downscaled once with ffmpeg into a small
+#     cache on NVMe (/data) and served from there. The TV shuffles with no repeat (PhotoShow.java); the NAS just hands it
+#     the list and the pictures. Under each photo the TV shows the album folder name (base path + filename stripped).
+PHOTOS_DIR = "/volume1/@home/Tarek/Photos"   # UGREEN «Personal Folder/Photos» for Tarek (he gave it Dec 18; read-only)
+PHOTOS_CACHE = "/data/photos_cache"          # downscaled copies on NVMe (volume1); served to the TV so the HDDs stay asleep
+_photos = {"v": "", "at": 0.0, "items": [], "by_id": {}}
+_photos_lock = threading.Lock()
+_photos_img_locks = {}
+
+def _photos_folder(rel):
+    """The caption under a photo: the folder it's in, the base path and the filename stripped (he asked Dec 18:
+    «تحت كل صوره اكتب اسم ال parent folder … ممسوح منه Personal Folder/Photos و اسم الصوره نفسها»). For his one-level
+    albums this is the album name; a deeper layout gives the relative folder path."""
+    return os.path.dirname(rel).strip("/")
+
+def _photos_scan():
+    """Build the id→path manifest from a bounded, read-only `find` over ssh nas (no image reads, so it is cheap and the
+    HDDs don't wake). Skips the recycle bin and @eaDir thumbnails."""
+    find = ("find " + shlex.quote(PHOTOS_DIR) + " -type f "
+            r"\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) "
+            "-not -path '*/#recycle/*' -not -path '*/@eaDir/*' 2>/dev/null | head -8000")
+    try:
+        out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", find],
+                             capture_output=True, text=True, timeout=120).stdout
+    except Exception as e:
+        try: cam_log("photos scan failed: " + str(e)[:120])
+        except Exception: pass
+        return
+    items, by_id = [], {}
+    for line in out.splitlines():
+        p = line.strip()
+        if not p.startswith(PHOTOS_DIR): continue
+        rel = p[len(PHOTOS_DIR):].lstrip("/")
+        if not rel: continue
+        pid = hashlib.sha1(rel.encode("utf-8")).hexdigest()[:16]
+        items.append({"id": pid, "f": _photos_folder(rel)})
+        by_id[pid] = p
+    items.sort(key=lambda x: x["id"])
+    ver = hashlib.sha1("".join(x["id"] for x in items).encode()).hexdigest()[:12]
+    with _photos_lock:
+        _photos.update(items=items, by_id=by_id, v=ver, at=time.time())
+    try: cam_log(f"photos: {len(items)} in the album (v={ver})")
+    except Exception: pass
+
+def _photos_list_json():
+    with _photos_lock:
+        return {"v": _photos["v"], "interval": 60, "clock": True,
+                "photos": [{"id": x["id"], "f": x["f"]} for x in _photos["items"]]}
+
+def _photos_img(pid):
+    """The downscaled JPEG bytes for one photo id, cached on NVMe. None if the id is unknown or the file can't be read."""
+    if not re.fullmatch(r"[0-9a-f]{8,40}", pid or ""): return None
+    with _photos_lock:
+        src = _photos["by_id"].get(pid)
+    if not src: return None
+    os.makedirs(PHOTOS_CACHE, exist_ok=True)
+    cache = os.path.join(PHOTOS_CACHE, pid + ".jpg")
+    try:
+        if os.path.getsize(cache) > 0: return open(cache, "rb").read()
+    except OSError: pass
+    lock = _photos_img_locks.setdefault(pid, threading.Lock())
+    with lock:
+        try:
+            if os.path.getsize(cache) > 0: return open(cache, "rb").read()
+        except OSError: pass
+        try:   # read the original off the NAS host (NVMe) and downscale it here; nothing is written to the HDDs
+            raw = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", "cat -- " + shlex.quote(src)],
+                                 capture_output=True, timeout=60).stdout
+        except Exception as e:
+            try: cam_log("photos read failed: " + str(e)[:100])
+            except Exception: pass
+            return None
+        if not raw or len(raw) < 64 or len(raw) > 64 * 1024 * 1024: return None
+        tmp = cache + ".tmp"
+        try:
+            r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+                                "-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease",
+                                "-q:v", "3", "-f", "image2", tmp], input=raw, capture_output=True, timeout=90)
+            if r.returncode == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0:
+                os.replace(tmp, cache)
+                return open(cache, "rb").read()
+            try: cam_log("photos ffmpeg: " + ((r.stderr or b"").decode(errors="replace")[:120] or "no output"))
+            except Exception: pass
+        except Exception as e:
+            try: cam_log("photos encode failed: " + str(e)[:100])
+            except Exception: pass
+        try: os.remove(tmp)
+        except OSError: pass
+        return None
+
+def photos_loop():
+    """Keep the album manifest fresh (new / removed photos). Only a find, so hourly is plenty; the TV re-reads the list
+    every half hour and reshuffles only when the version changes."""
+    time.sleep(25)
+    while True:
+        try: _photos_scan()
+        except Exception: pass
+        time.sleep(3600)
+
+PHOTOS_TV_MIN = 10   # the Claude TV versionCode that first carries the PhotoDream screensaver + PhotoActivity
+
+def _photos_tv_assert(force_base=False):
+    """Keep the local photo screensaver set on the Haier TV: our DreamService as the active daydream (idempotent
+    `settings put` over adb, which doesn't wake the TV), and the NAS album base pushed to the app. The base push uses
+    `am start`, which can wake the screen, so it's done only when the TV is awake or the base was never set."""
+    try:
+        have = tv("appver", TV_APP).strip()
+        have = int(have) if have.isdigit() else 0
+    except Exception: have = 0
+    if have < PHOTOS_TV_MIN: return   # the app on the TV doesn't have the screensaver build yet
+    try: r = tv("dream")
+    except Exception as e:
+        cam_log("photos: couldn't set the TV screensaver: " + str(e)[:100]); return
+    base = _clips_url()
+    if not base: return
+    try: mark = json.load(open("/data/photos_tv.json"))
+    except Exception: mark = {}
+    awake = False
+    try: awake = tv("status").strip() == "on"
+    except Exception: pass
+    if (force_base or mark.get("base") != base) and (awake or not mark.get("base")):
+        try:
+            tv("photoset", base)
+            json.dump({"base": base, "at": time.time()}, open("/data/photos_tv.json", "w"))
+            cam_log(f"photos: screensaver set on the TV (album base {base}) · {r[:80]}")
+        except Exception as e: cam_log("photos: couldn't push the album base: " + str(e)[:100])
+
+def photos_tv_loop():
+    """Every ~30 min, if the TV is reachable and has the screensaver build, re-assert the daydream (a TV restart clears
+    the secure settings). Cheap and wake-safe (no key press)."""
+    time.sleep(140)
+    while True:
+        try:
+            if _tv_ping():
+                _tv_app_ready()      # make sure the screensaver build (≥10) is installed, even if he never opens cameras-on-TV
+                _photos_tv_assert()  # re-assert the daydream (a TV restart clears the secure settings)
+        except Exception: pass
+        time.sleep(1800)
+
 # --- LG TV as a DLNA renderer (it advertises AVTransport + RenderingControl: NetCast 4.0 DMRplus). The NAS pushes it a
 #     video URL and drives play / pause / stop / volume, the same on-prem way the clips reach the other TV. No pairing,
 #     no app on the TV; it just has to be a renderer, which the probe confirmed.
@@ -8695,6 +8844,8 @@ if __name__ == "__main__":
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
+    threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
+    threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
     threading.Thread(target=watch_lgtv, daemon=True).start()   # Dec 18: open the portal on the LG TV by itself on power-on (only once paired + turned on)
     threading.Thread(target=localai_stop_once, daemon=True).start()
     threading.Thread(target=ollama_probe_once, daemon=True).start()
