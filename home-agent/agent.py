@@ -7333,6 +7333,7 @@ def _lgtv_dlna_urls(ip):
     return _LGTV_DLNA
 
 def _soap(url, service, action, args, t=8):
+    if not url: return None, "مفيش عنوان تحكّم (التلفزيون مقفول أو مش بيرد؟)"   # TV off: no AV/RC control URL — don't hand urllib an empty url (it raises)
     inner = "".join(f"<{k}>{v}</{k}>" for k, v in args.items())
     env = ('<?xml version="1.0" encoding="utf-8"?>'
            '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
@@ -7367,37 +7368,42 @@ def lgtv_play(url, title="Claude", mime="video/mp4", ip=""):
     diag(f"lgtv play {url} -> set {s1} play {s2}")
     return "اتشغّل على الـ LG TV ✓" if s2 == 200 else f"التشغيل فشل: {s2} {b2[:160]}"
 
+def _soap_fail(s, b):   # a clean line for the chat/app: no bare "None " when the TV just isn't answering
+    return (f"{s} " if s else "") + (b[:160] if b else "")
+
 def lgtv_stop(ip=""):
     ip = _lgtv_ip(ip)
     if not ip: return "التلفزيون مش على الشبكة"
-    s, b = _soap(_lgtv_dlna_urls(ip)["av"], AV_SVC, "Stop", {"InstanceID": 0}); return "اتوقف ✓" if s == 200 else f"{s} {b[:160]}"
+    s, b = _soap(_lgtv_dlna_urls(ip)["av"], AV_SVC, "Stop", {"InstanceID": 0}); return "اتوقف ✓" if s == 200 else _soap_fail(s, b)
 
 def lgtv_pause(ip=""):
     ip = _lgtv_ip(ip)
     if not ip: return "التلفزيون مش على الشبكة"
-    s, b = _soap(_lgtv_dlna_urls(ip)["av"], AV_SVC, "Pause", {"InstanceID": 0}); return "وقفت مؤقت ✓" if s == 200 else f"{s} {b[:160]}"
+    s, b = _soap(_lgtv_dlna_urls(ip)["av"], AV_SVC, "Pause", {"InstanceID": 0}); return "وقفت مؤقت ✓" if s == 200 else _soap_fail(s, b)
 
 def lgtv_resume(ip=""):
     ip = _lgtv_ip(ip)
     if not ip: return "التلفزيون مش على الشبكة"
-    s, b = _soap(_lgtv_dlna_urls(ip)["av"], AV_SVC, "Play", {"InstanceID": 0, "Speed": 1}); return "كمّل ✓" if s == 200 else f"{s} {b[:160]}"
+    s, b = _soap(_lgtv_dlna_urls(ip)["av"], AV_SVC, "Play", {"InstanceID": 0, "Speed": 1}); return "كمّل ✓" if s == 200 else _soap_fail(s, b)
 
 def lgtv_volume(v, ip=""):
     ip = _lgtv_ip(ip)
     if not ip: return "التلفزيون مش على الشبكة"
     v = max(0, min(100, int(v)))
     s, b = _soap(_lgtv_dlna_urls(ip)["rc"], RC_SVC, "SetVolume", {"InstanceID": 0, "Channel": "Master", "DesiredVolume": v})
-    return f"الصوت بقى {v} ✓" if s == 200 else f"{s} {b[:160]}"
+    return f"الصوت بقى {v} ✓" if s == 200 else _soap_fail(s, b)
 
 def lgtv_state(ip=""):
     ip = _lgtv_ip(ip)
     if not ip: return "التلفزيون مش على الشبكة"
     u = _lgtv_dlna_urls(ip)
+    if not u["av"]:   # the TV is off / not answering DLNA — say so plainly instead of a broken SOAP line
+        return json.dumps({"ip": ip, "state": "off_or_unreachable", "note": "مقفول أو مش بيرد على DLNA"}, ensure_ascii=False)
     s, b = _soap(u["av"], AV_SVC, "GetTransportInfo", {"InstanceID": 0})
     m = re.search(r"<CurrentTransportState>([^<]+)<", b or "")
     sv, bv = _soap(u["rc"], RC_SVC, "GetVolume", {"InstanceID": 0, "Channel": "Master"})
     mv = re.search(r"<CurrentVolume>([^<]+)<", bv or "")
-    return json.dumps({"ip": ip, "state": m.group(1) if m else f"{s}", "volume": mv.group(1) if mv else None}, ensure_ascii=False)
+    return json.dumps({"ip": ip, "state": m.group(1) if m else "unreachable", "volume": mv.group(1) if mv else None}, ensure_ascii=False)
 
 # --- UDAP control (NetCast's legacy remote API on :8080). One deliberate pairing shows a 6-digit key on the TV; it is
 #     kept on the NAS only and survives reboots. After that the NAS can press remote keys and launch an installed app —

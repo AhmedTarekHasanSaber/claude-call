@@ -1953,6 +1953,15 @@ class LgTvProbe(Base):
         with open(agent.LGTV_IP_FILE) as fh: self.assertEqual(fh.read().strip(), "10.0.1.9")   # IP remembered
         self.assertTrue(all("pairing" not in u for u in peeks))   # never asked for a pairing key (no popup on his screen)
 
+    def test_dlna_when_the_tv_is_off_says_so_and_never_crashes(self):
+        # TV off → no AV/RC control URL. urllib raises on an empty url, so the verbs must not hand it one (Dec 18 fix).
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"), \
+             mock.patch.object(agent, "_lgtv_dlna_urls", return_value={"av": "", "rc": "", "ip": "10.0.3.200", "at": 0}):
+            self.assertEqual(json.loads(agent.lgtv_state())["state"], "off_or_unreachable")
+            for v in ("stop", "pause", "resume", "vol 20"):
+                r = agent.lgtv_cmd(v)
+                self.assertNotIn("None", r); self.assertIn("مفيش عنوان", r)   # clean "TV off" line, no bare None, no raise
+
 
 class LgTvDlna(Base):
     """Dec 18: the LG TV is a DLNA MediaRenderer (NetCast 4.0 DMRplus). The NAS pushes it a video URL and drives
