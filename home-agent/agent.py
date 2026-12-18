@@ -7128,7 +7128,22 @@ echo "== containers up and since when"; docker ps --format '{{.Names}} {{.Status
 echo "== recording / busy"; uptime; ls /proc | grep -c '^[0-9]' """
 
 LGTV_MAC = "cc:2d:8c:5a:b0:bf"   # the owner's LG 47LA7400 (NetCast 2013); he asked Dec 18 to see how to modernize it on-prem
+LGTV_MACS = ("10:08:c1:50:31:29", "cc:2d:8c:5a:b0:bf")   # its Wi-Fi MAC (on the LAN) and its wired MAC (shown on the TV)
 LGTV_IP_FILE = "/data/lgtv_ip"
+
+def _lgtv_ip(ip_override=""):
+    """The LG TV's current IP: an explicit override, else by a known MAC (online first), else by its router name, else
+    the last one we saw."""
+    ip = str(ip_override or "").strip()
+    if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", ip): return ip
+    nv = _net_view()
+    for want_on in (True, False):
+        for x in nv:
+            if x.get("mac") in LGTV_MACS and x.get("ip") and bool(x.get("on")) == want_on: return x["ip"]
+    for x in nv:
+        if x.get("ip") and re.search(r"(?i)^\s*lg[\s\-_]?tv", x.get("name") or x.get("host") or ""): return x["ip"]
+    try: return open(LGTV_IP_FILE).read().strip()
+    except OSError: return ""
 # NetCast-era service ports worth a read-only knock: 8080 UDAP/ROAP control, 1900 UPnP/DLNA, plus the usual web/media ones
 LGTV_PORTS = [80, 443, 1900, 3000, 3001, 7878, 8001, 8008, 8080, 8888, 9000, 9741, 9742, 36866, 56789]
 
@@ -7183,12 +7198,7 @@ def lgtv_probe(ip_override=""):
     """Read-only look at the LG TV on the LAN: its IP (from the device list), which ports answer, what UPnP/DLNA it
     advertises, and whether the legacy UDAP/ROAP control API responds. Sends nothing that changes the TV or pops a
     key on its screen (pairing is a separate, deliberate step)."""
-    ip = str(ip_override or "").strip()
-    if not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", ip):
-        ip = next((x["ip"] for x in _net_view() if x["mac"] == LGTV_MAC and x.get("ip")), "")
-        if not ip:
-            try: ip = open(LGTV_IP_FILE).read().strip()
-            except OSError: ip = ""
+    ip = _lgtv_ip(ip_override)
     res = {"mac": LGTV_MAC.upper(), "ip": ip, "at": time.strftime("%Y-%m-%d %H:%M")}
     if not ip:
         res["note"] = "الـ TV مش في جدول الأجهزة (مقفول أو مش على الشبكة). شغّله وجرّب تاني."
@@ -7231,6 +7241,119 @@ def lgtv_probe_once():
         r = lgtv_probe()
         diag(f"lgtv-probe ip={r.get('ip') or '-'} ports={r.get('ports') or r.get('note','')}")
     except Exception as e: diag(f"lgtv-probe FAIL {e}")
+
+# --- LG TV as a DLNA renderer (it advertises AVTransport + RenderingControl: NetCast 4.0 DMRplus). The NAS pushes it a
+#     video URL and drives play / pause / stop / volume, the same on-prem way the clips reach the other TV. No pairing,
+#     no app on the TV; it just has to be a renderer, which the probe confirmed.
+AV_SVC = "urn:schemas-upnp-org:service:AVTransport:1"
+RC_SVC = "urn:schemas-upnp-org:service:RenderingControl:1"
+_LGTV_DLNA = {"at": 0, "ip": "", "av": "", "rc": ""}
+
+def _xml_esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+def _lgtv_dlna_urls(ip):
+    """The TV's AVTransport / RenderingControl control URLs, from its device description on :1521 (cached 10 min)."""
+    if _LGTV_DLNA["ip"] == ip and _LGTV_DLNA["av"] and time.time() - _LGTV_DLNA["at"] < 600:
+        return _LGTV_DLNA
+    av = rc = ""
+    _, body = _http_peek(f"http://{ip}:1521/", t=5)
+    for blk in re.findall(r"<service>.*?</service>", body or "", re.S):
+        tm = re.search(r"<serviceType>([^<]+)</serviceType>", blk); cm = re.search(r"<controlURL>([^<]+)</controlURL>", blk)
+        if not (tm and cm): continue
+        ctl = cm.group(1).strip()
+        if not ctl.startswith("http"): ctl = f"http://{ip}:1521" + ("" if ctl.startswith("/") else "/") + ctl
+        if "AVTransport" in tm.group(1): av = ctl
+        elif "RenderingControl" in tm.group(1): rc = ctl
+    _LGTV_DLNA.update({"at": time.time(), "ip": ip, "av": av, "rc": rc})
+    return _LGTV_DLNA
+
+def _soap(url, service, action, args, t=8):
+    inner = "".join(f"<{k}>{v}</{k}>" for k, v in args.items())
+    env = ('<?xml version="1.0" encoding="utf-8"?>'
+           '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+           f'<s:Body><u:{action} xmlns:u="{service}">{inner}</u:{action}></s:Body></s:Envelope>')
+    req = urllib.request.Request(url, data=env.encode("utf-8"), method="POST",
+                                 headers={"Content-Type": 'text/xml; charset="utf-8"', "SOAPAction": f'"{service}#{action}"'})
+    try:
+        with urllib.request.urlopen(req, timeout=t) as f: return getattr(f, "status", 200), f.read(4000).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, (e.read(1500).decode("utf-8", "replace") if hasattr(e, "read") else "")
+    except Exception as e:
+        return None, str(e)[:160]
+
+def _didl(url, title, mime="video/mp4"):
+    return ('<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" '
+            'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
+            f'<item id="0" parentID="-1" restricted="1"><dc:title>{_xml_esc(title)}</dc:title>'
+            f'<upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:{mime}:*">{_xml_esc(url)}</res></item></DIDL-Lite>')
+
+def lgtv_play(url, title="Claude", mime="video/mp4", ip=""):
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    u = _lgtv_dlna_urls(ip)
+    if not u["av"]: return "مفيش AVTransport (متأكد إنه الـ LG TV؟)"
+    meta = _xml_esc(_didl(url, title, mime))
+    s1, b1 = _soap(u["av"], AV_SVC, "SetAVTransportURI", {"InstanceID": 0, "CurrentURI": _xml_esc(url), "CurrentURIMetaData": meta})
+    if s1 != 200: return f"بعت الفيديو فشل: {s1} {b1[:160]}"
+    s2, b2 = _soap(u["av"], AV_SVC, "Play", {"InstanceID": 0, "Speed": 1})
+    diag(f"lgtv play {url} -> set {s1} play {s2}")
+    return "اتشغّل على الـ LG TV ✓" if s2 == 200 else f"التشغيل فشل: {s2} {b2[:160]}"
+
+def lgtv_stop(ip=""):
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    s, b = _soap(_lgtv_dlna_urls(ip)["av"], AV_SVC, "Stop", {"InstanceID": 0}); return "اتوقف ✓" if s == 200 else f"{s} {b[:160]}"
+
+def lgtv_pause(ip=""):
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    s, b = _soap(_lgtv_dlna_urls(ip)["av"], AV_SVC, "Pause", {"InstanceID": 0}); return "وقفت مؤقت ✓" if s == 200 else f"{s} {b[:160]}"
+
+def lgtv_resume(ip=""):
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    s, b = _soap(_lgtv_dlna_urls(ip)["av"], AV_SVC, "Play", {"InstanceID": 0, "Speed": 1}); return "كمّل ✓" if s == 200 else f"{s} {b[:160]}"
+
+def lgtv_volume(v, ip=""):
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    v = max(0, min(100, int(v)))
+    s, b = _soap(_lgtv_dlna_urls(ip)["rc"], RC_SVC, "SetVolume", {"InstanceID": 0, "Channel": "Master", "DesiredVolume": v})
+    return f"الصوت بقى {v} ✓" if s == 200 else f"{s} {b[:160]}"
+
+def lgtv_state(ip=""):
+    ip = _lgtv_ip(ip)
+    if not ip: return "التلفزيون مش على الشبكة"
+    u = _lgtv_dlna_urls(ip)
+    s, b = _soap(u["av"], AV_SVC, "GetTransportInfo", {"InstanceID": 0})
+    m = re.search(r"<CurrentTransportState>([^<]+)<", b or "")
+    sv, bv = _soap(u["rc"], RC_SVC, "GetVolume", {"InstanceID": 0, "Channel": "Master"})
+    mv = re.search(r"<CurrentVolume>([^<]+)<", bv or "")
+    return json.dumps({"ip": ip, "state": m.group(1) if m else f"{s}", "volume": mv.group(1) if mv else None}, ensure_ascii=False)
+
+def lgtv_cmd(cmd):
+    """Drive the LG TV over DLNA from a Claude chat / the app. cmd: probe | state | stop | pause | resume |
+    vol <0-100> | play <http url> | clip (push the last camera clip)."""
+    parts = str(cmd or "").split()
+    verb = (parts[0].lower() if parts else "state")
+    arg = cmd.split(None, 1)[1].strip() if len(parts) > 1 else ""
+    if verb == "probe": return json.dumps(lgtv_probe(), ensure_ascii=False)[:14000]
+    if verb == "state": return lgtv_state()
+    if verb == "stop": return lgtv_stop()
+    if verb == "pause": return lgtv_pause()
+    if verb == "resume": return lgtv_resume()
+    if verb in ("vol", "volume"): return lgtv_volume(arg or 0)
+    if verb == "play":
+        if not re.match(r"https?://", arg): return "اكتب: play http://..."
+        return lgtv_play(arg, "Claude")
+    if verb in ("clip", "test"):
+        lc = _last_clip()
+        if not lc: return "مفيش كليبات"
+        ip = _lgtv_ip()
+        if not ip: return "التلفزيون مش على الشبكة"
+        return lgtv_play(f"http://{lan_ip(ip)}:{FACE_PORT}/{lc['name']}", "كليب الكاميرا")
+    return "الأوامر: probe | state | stop | pause | resume | vol N | play <url> | clip"
 
 def house_mcp(action, mac="", minutes=0, name="", by=""):
     """For the Claude Call MCP connector: lets Claude check (and test) what the house really did."""
@@ -7289,6 +7412,9 @@ def house_mcp(action, mac="", minutes=0, name="", by=""):
     if action == "net": return json.dumps(_net_view(), ensure_ascii=False)[:8000]
     if action == "tvprobe":   # read-only look at the LG TV (ports, UPnP/DLNA, legacy UDAP control); mac may be an IP override
         try: return json.dumps(lgtv_probe(mac), ensure_ascii=False)[:14000]
+        except Exception as e: return f"FAIL {e}"[:400]
+    if action == "lgtv":   # drive the LG TV over DLNA: name = probe | state | stop | pause | resume | vol N | play <url> | clip
+        try: return lgtv_cmd(name)
         except Exception as e: return f"FAIL {e}"[:400]
     if action == "line": return json.dumps(_netq_info(), ensure_ascii=False)[:4000]
     if action == "events": return json.dumps(_house_events(2), ensure_ascii=False)[:8000]

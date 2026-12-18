@@ -1952,3 +1952,54 @@ class LgTvProbe(Base):
         self.assertTrue(any("volume_info" in p for p in r["udap"]))   # queried the control API
         with open(agent.LGTV_IP_FILE) as fh: self.assertEqual(fh.read().strip(), "10.0.1.9")   # IP remembered
         self.assertTrue(all("pairing" not in u for u in peeks))   # never asked for a pairing key (no popup on his screen)
+
+
+class LgTvDlna(Base):
+    """Dec 18: the LG TV is a DLNA MediaRenderer (NetCast 4.0 DMRplus). The NAS pushes it a video URL and drives
+    play / volume over UPnP SOAP. These check the command without touching the network."""
+    def setUp(self):
+        super().setUp()
+        self.calls = []
+        def fake_soap(url, service, action, args, t=8):
+            self.calls.append({"url": url, "service": service, "action": action, "args": dict(args)})
+            if action == "GetTransportInfo": return 200, "<CurrentTransportState>PLAYING</CurrentTransportState>"
+            if action == "GetVolume": return 200, "<CurrentVolume>12</CurrentVolume>"
+            return 200, ""
+        self._soap_p = mock.patch.object(agent, "_soap", side_effect=fake_soap); self._soap_p.start()
+        self._urls_p = mock.patch.object(agent, "_lgtv_dlna_urls", return_value={"av": "http://tv:1521/AV", "rc": "http://tv:1521/RC"}); self._urls_p.start()
+    def tearDown(self):
+        self._soap_p.stop(); self._urls_p.stop()
+
+    def test_ip_resolved_by_mac_then_name(self):
+        with mock.patch.object(agent, "_net_view", return_value=[{"mac": "10:08:c1:50:31:29", "ip": "10.0.3.200", "on": True}]):
+            self.assertEqual(agent._lgtv_ip(), "10.0.3.200")
+        with mock.patch.object(agent, "_net_view", return_value=[{"mac": "aa:bb", "name": "LG-TV", "ip": "10.0.3.5", "on": True}]):
+            self.assertEqual(agent._lgtv_ip(), "10.0.3.5")
+        self.assertEqual(agent._lgtv_ip("10.0.9.9"), "10.0.9.9")   # explicit override wins
+
+    def test_play_sets_uri_then_plays_with_the_url(self):
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"):
+            r = agent.lgtv_play("http://nas:8973/clip.mp4", "كليب")
+        self.assertIn("✓", r)
+        acts = [c["action"] for c in self.calls]
+        self.assertEqual(acts[:2], ["SetAVTransportURI", "Play"])
+        seturi = self.calls[0]
+        self.assertEqual(seturi["url"], "http://tv:1521/AV")
+        self.assertIn("http://nas:8973/clip.mp4", seturi["args"]["CurrentURI"])
+        self.assertIn("DIDL-Lite", seturi["args"]["CurrentURIMetaData"])   # metadata sent (LG often needs it)
+
+    def test_clip_pushes_last_clip_url(self):
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"), \
+             mock.patch.object(agent, "_last_clip", return_value={"name": "mix-abc.mp4", "t": "x"}), \
+             mock.patch.object(agent, "lan_ip", return_value="10.0.3.123"):
+            r = agent.lgtv_cmd("clip")
+        self.assertIn("✓", r)
+        self.assertIn(f":{agent.FACE_PORT}/mix-abc.mp4", self.calls[0]["args"]["CurrentURI"])
+
+    def test_volume_and_state(self):
+        with mock.patch.object(agent, "_lgtv_ip", return_value="10.0.3.200"):
+            self.assertIn("30", agent.lgtv_cmd("vol 30"))
+            st = json.loads(agent.lgtv_state())
+        vol = next(c for c in self.calls if c["action"] == "SetVolume")
+        self.assertEqual(vol["args"]["DesiredVolume"], 30); self.assertEqual(vol["service"], agent.RC_SVC)
+        self.assertEqual(st["state"], "PLAYING"); self.assertEqual(st["volume"], "12")
