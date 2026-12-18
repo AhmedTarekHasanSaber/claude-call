@@ -4,7 +4,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
@@ -55,8 +58,9 @@ public class PhotoShow extends FrameLayout {
     String nas;
     final ImageView a, b;
     boolean showingA;
-    final LinearLayout clockBox;
-    final TextView clockT, dateT, capT;
+    final LinearLayout clockBox, wBox;
+    final TextView clockT, dateT, capT, tempT;
+    final WeatherIcon wIcon;
 
     final List<String> queue = new ArrayList<>();   // shuffled ids, played in order
     final Map<String, String> folderOf = new HashMap<>();   // id -> the folder caption to show under that photo (he asked Dec 18)
@@ -85,10 +89,30 @@ public class PhotoShow extends FrameLayout {
         clockT = new TextView(ctx);
         clockT.setTextColor(Color.WHITE); clockT.setTextSize(52); clockT.setTypeface(Typeface.DEFAULT_BOLD);
         clockT.setShadowLayer(8, 0, 2, 0xCC000000); clockT.setGravity(Gravity.END);
+        // the weather (icon + temperature) sits beside the time (he asked Dec 18); the NAS sends it, hidden when offline
+        tempT = new TextView(ctx);
+        tempT.setTextColor(Color.WHITE); tempT.setTextSize(31); tempT.setTypeface(Typeface.DEFAULT_BOLD);
+        tempT.setShadowLayer(7, 0, 2, 0xCC000000);
+        wIcon = new WeatherIcon(ctx);
+        wBox = new LinearLayout(ctx);
+        wBox.setOrientation(LinearLayout.HORIZONTAL);
+        wBox.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(56, 56);
+        iconLp.setMargins(0, 0, 8, 0);
+        wBox.addView(wIcon, iconLp);
+        wBox.addView(tempT, new LinearLayout.LayoutParams(-2, -2));
+        wBox.setVisibility(View.GONE);
+        LinearLayout topRow = new LinearLayout(ctx);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams wBoxLp = new LinearLayout.LayoutParams(-2, -2);
+        wBoxLp.setMargins(0, 0, 22, 0);
+        topRow.addView(wBox, wBoxLp);
+        topRow.addView(clockT, new LinearLayout.LayoutParams(-2, -2));
         dateT = new TextView(ctx);
         dateT.setTextColor(0xE6FFFFFF); dateT.setTextSize(20);
         dateT.setShadowLayer(6, 0, 1, 0xCC000000); dateT.setGravity(Gravity.END);
-        clockBox.addView(clockT, new LinearLayout.LayoutParams(-2, -2));
+        clockBox.addView(topRow, new LinearLayout.LayoutParams(-2, -2));
         clockBox.addView(dateT, new LinearLayout.LayoutParams(-2, -2));
         // clock pinned to the bottom-RIGHT (absolute, so an RTL TV locale can't flip it onto the caption)
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.RIGHT);
@@ -165,6 +189,8 @@ public class PhotoShow extends FrameLayout {
             intervalMs = Math.max(5, o.optInt("interval", 60)) * 1000;
             clock = o.optBoolean("clock", true);
             clockBox.setVisibility(clock ? View.VISIBLE : View.GONE);
+            JSONObject wj = o.optJSONObject("weather");
+            setWeather(wj == null ? "" : wj.optString("t", ""), wj == null ? "" : wj.optString("icon", ""));
             JSONArray arr = o.optJSONArray("photos");
             folderOf.clear();
             for (int i = 0; arr != null && i < arr.length(); i++) {
@@ -274,10 +300,18 @@ public class PhotoShow extends FrameLayout {
         else { capT.setText(f); capT.setVisibility(View.VISIBLE); }
     }
 
+    // the weather beside the clock (he asked Dec 18): the icon + the temperature, hidden when the NAS has no weather
+    void setWeather(String temp, String icon) {
+        if (temp == null || temp.isEmpty()) { wBox.setVisibility(View.GONE); return; }
+        tempT.setText(temp);
+        wIcon.set(icon);
+        wBox.setVisibility(View.VISIBLE);
+    }
+
     // ---------------- the clock ----------------
 
-    final SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.US);
-    final SimpleDateFormat dmy = new SimpleDateFormat("EEEE، d MMMM", new Locale("ar"));
+    final SimpleDateFormat hm = new SimpleDateFormat("h:mm a", Locale.US);         // 12-hour clock (he asked Dec 18)
+    final SimpleDateFormat dmy = new SimpleDateFormat("EEEE, d MMMM", Locale.US);   // the date in English (he asked Dec 18)
     final Runnable clockTick = this::tickClock;
 
     void tickClock() {
@@ -359,5 +393,64 @@ public class PhotoShow extends FrameLayout {
             listVer = sp.getString("ss_ver", "");
             String l = sp.getString("ss_last", ""); lastShown = l.isEmpty() ? null : l;
         } catch (Exception ignored) {}
+    }
+
+    // a small, clean weather glyph drawn to match the dark frame (filled shapes, no bundled assets). The NAS sends the
+    // kind (clear / clearnight / partly / partlynight / cloudy / fog / rain / snow / storm) already resolved day/night.
+    static class WeatherIcon extends View {
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        String kind = "";
+        WeatherIcon(Context c) { super(c); }
+        void set(String k) { k = k == null ? "" : k; if (!k.equals(kind)) { kind = k; invalidate(); } }
+        @Override protected void onDraw(Canvas cv) {
+            if (kind.isEmpty()) return;
+            float w = getWidth(), h = getHeight(), s = Math.min(w, h), cx = w / 2f, cy = h / 2f;
+            p.setStyle(Paint.Style.FILL);
+            p.setShadowLayer(7, 0, 3, 0x99000000);   // keep the glyph readable over a bright photo
+            boolean night = kind.endsWith("night"), sunny = kind.startsWith("clear"), partly = kind.startsWith("partly");
+            if (sunny || partly) {
+                float r = s * (partly ? 0.17f : 0.26f);
+                float lx = partly ? cx - s * 0.16f : cx, ly = partly ? cy - s * 0.16f : cy;
+                if (night) moon(cv, lx, ly, r); else sun(cv, lx, ly, r);
+            }
+            if (!sunny) { p.setColor(kind.equals("fog") ? 0xFFBFC9D6 : 0xFFEAF0F7); cloud(cv, cx, cy + s * 0.06f, s * 0.46f); }
+            if (kind.equals("rain")) { p.setColor(0xFF93BBFF); dots(cv, cx, cy + s * 0.34f, s, 0.045f); }
+            else if (kind.equals("snow")) { p.setColor(0xFFFFFFFF); dots(cv, cx, cy + s * 0.34f, s, 0.05f); }
+            else if (kind.equals("storm")) { p.setColor(0xFFFFD166); bolt(cv, cx, cy + s * 0.28f, s); }
+            else if (kind.equals("fog")) { p.setColor(0xFFBFC9D6); fog(cv, cx, cy + s * 0.30f, s); }
+        }
+        void sun(Canvas cv, float x, float y, float r) {
+            p.setColor(0xFFFFD166);
+            for (int i = 0; i < 8; i++) { double a = Math.PI * i / 4.0; cv.drawCircle((float) (x + Math.cos(a) * r * 1.7), (float) (y + Math.sin(a) * r * 1.7), r * 0.17f, p); }
+            cv.drawCircle(x, y, r, p);
+        }
+        void moon(Canvas cv, float x, float y, float r) {
+            p.setColor(0xFFFFE9A8);
+            Path full = new Path(); full.addCircle(x, y, r, Path.Direction.CW);
+            Path cut = new Path(); cut.addCircle(x + r * 0.55f, y - r * 0.30f, r * 0.95f, Path.Direction.CW);
+            try { full.op(cut, Path.Op.DIFFERENCE); } catch (Throwable ignore) {}
+            cv.drawPath(full, p);
+        }
+        void cloud(Canvas cv, float x, float y, float cw) {
+            float r = cw * 0.30f;
+            cv.drawCircle(x - r * 0.95f, y, r, p);
+            cv.drawCircle(x + r * 0.95f, y, r * 0.85f, p);
+            cv.drawCircle(x, y - r * 0.65f, r * 1.1f, p);
+            cv.drawRoundRect(x - cw / 2f, y - r * 0.15f, x + cw / 2f, y + r, r * 0.6f, r * 0.6f, p);
+        }
+        void dots(Canvas cv, float x, float y, float s, float rf) {
+            for (int i = 0; i < 3; i++) cv.drawCircle(x + (i - 1) * s * 0.17f, y + (i % 2) * s * 0.05f, s * rf, p);
+        }
+        void bolt(Canvas cv, float x, float y, float s) {
+            Path b = new Path();
+            b.moveTo(x + s * 0.06f, y - s * 0.12f); b.lineTo(x - s * 0.10f, y + s * 0.08f); b.lineTo(x + s * 0.01f, y + s * 0.08f);
+            b.lineTo(x - s * 0.05f, y + s * 0.26f); b.lineTo(x + s * 0.14f, y - s * 0.02f); b.lineTo(x + s * 0.03f, y - s * 0.02f); b.close();
+            cv.drawPath(b, p);
+        }
+        void fog(Canvas cv, float x, float y, float s) {
+            p.setStrokeWidth(s * 0.06f); p.setStrokeCap(Paint.Cap.ROUND); p.setStyle(Paint.Style.STROKE);
+            for (int i = 0; i < 3; i++) cv.drawLine(x - s * 0.22f, y + i * s * 0.12f, x + s * 0.22f, y + i * s * 0.12f, p);
+            p.setStyle(Paint.Style.FILL);
+        }
     }
 }

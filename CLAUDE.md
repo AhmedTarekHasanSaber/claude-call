@@ -234,6 +234,15 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   and consumes ⬅/➡, every other key still leaves the screensaver), APK 11. Tests: `PhotosScreensaver` (test_agent.py).
   Installed and confirmed on the TV Dec 18 (Claude TV 10 installed, daydream set, he saw it work). If a photo ever shows
   sideways it's EXIF — tell فريدة to fix the rotation (HEIC is excluded for now).
+  Refinements he asked Dec 18 (APK 12 + list.json): each photo stays 30 s (`interval` in list.json); the folder caption
+  is split «date\nname» on two lines (`_photos_folder`); the clock is 12-hour and the date is in English (`PhotoShow`
+  `h:mm a` / `EEEE, d MMMM`, Locale.US); weather (an icon + the temperature) shows beside the clock — the NAS fetches it
+  from open-meteo (free, no key, not on-prem but weather can't be; `_weather_refresh`/`_weather_info`, cached, in
+  list.json; location defaults to Cairo, `/data/weather_loc.json` {lat,lon} overrides) and `PhotoShow.WeatherIcon` draws
+  it; the TV never calls out, and with no internet the weather just hides. Timing (`tv dream`, he asked Dec 18): the
+  screensaver starts after 2 min with no use (`screen_off_timeout 120000` + `stay_on_while_plugged_in 0` so the screen
+  can idle), runs ~15 min, then the screen turns off (`sleep_timeout 1020000` = 2+15 min). The 2/15-min timing and the
+  look of the weather icon need his eyes on the TV to confirm (the cloud session can't see the screen).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

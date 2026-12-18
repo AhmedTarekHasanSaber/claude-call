@@ -490,6 +490,26 @@ Rules for whoever changes this project (a person or Claude):
   and `finish()`es on any other key — same handling in `PhotoActivity`. ➡ = next, ⬅ = previous (the usual media
   convention; flip the two `KEYCODE_DPAD_*` branches if he wants it reversed). APK 11. If a photo ever shows sideways it's
   EXIF rotation — fix it on the NAS downscale or in `PhotoShow` (HEIC is still excluded from the scan).
+- Screensaver refinements (he asked Dec 18, APK 12 + the NAS list / `tv dream`):
+  · each photo stays 30 s (`interval` in `_photos_list_json`; the TV reads it, nothing to rebuild for the timing).
+  · the folder caption is two lines, date then name (`_photos_folder` splits a leading «YYYY-MM-DD …» into "date\nname";
+    «2013-08-08 My Wedding Ceremonies» → «2013-08-08» / «My Wedding Ceremonies»). He said «اسم الفولدر … تاريخ و اسم …
+    خليهم سطرين مش جنب بعض».
+  · the clock is 12-hour and the date is in English («خلي التوقيت ١٢ h» / «التاريخ بالانجليزي»): `PhotoShow` `hm="h:mm a"`,
+    `dmy="EEEE, d MMMM"`, both `Locale.US`.
+  · weather beside the clock — an icon + the temperature («خلي ال weather info تظهر جنب الساعه، ايكون … و درجه الحراره»).
+    Weather can't be on-prem, so the NAS fetches current temp + code from **open-meteo** (free, keyless, not a paid API —
+    `_weather_refresh` every ~20 min, cached, dropped after 6 h offline), maps the WMO code to a kind
+    (clear/clearnight/partly/partlynight/cloudy/fog/rain/snow/storm) with `is_day`, and sends `weather:{t,icon}` in
+    list.json; the TV never calls out and hides the weather when there's none. `PhotoShow.WeatherIcon` draws the glyph
+    (filled shapes, no assets: sun/crescent via `Path.op`, cloud, drops, flakes, bolt, fog). Location defaults to **Cairo**
+    (`WEATHER_LAT/LON`); `/data/weather_loc.json` {lat,lon} overrides — ask him his city and set it if Cairo is wrong.
+  · timing («screen saver تظهر بعد … دقيقتين، لمده ربع ساعه … و بعدها الشاشه بتقفل»): `tv dream` now also sets
+    `stay_on_while_plugged_in 0` (so the screen is allowed to idle — otherwise it never dreams), `screen_off_timeout
+    120000` (2 min with no use → the daydream starts), and `sleep_timeout 1020000` (screen off ~15 min after it starts =
+    2 + 15). keepnet only touches Wi-Fi/doze, so screen-off here still leaves the TV reachable (WoL + watch_tv_alive).
+  Needs his eyes on the TV to confirm: the 2-min / 15-min timing (sleep_timeout semantics vary by OEM — if the off-time
+  is wrong, tune the number) and the look of the weather icon (send a photo to refine).
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

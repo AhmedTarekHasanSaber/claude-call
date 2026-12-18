@@ -7523,8 +7523,12 @@ _photos_img_locks = {}
 def _photos_folder(rel):
     """The caption under a photo: the folder it's in, the base path and the filename stripped (he asked Dec 18:
     «تحت كل صوره اكتب اسم ال parent folder … ممسوح منه Personal Folder/Photos و اسم الصوره نفسها»). For his one-level
-    albums this is the album name; a deeper layout gives the relative folder path."""
-    return os.path.dirname(rel).strip("/")
+    albums this is the album name; a deeper layout gives the relative folder path. His albums are «<date> <name>»
+    (e.g. «2013-08-08 My Wedding Ceremonies»); he asked Dec 18 for the date and the name on two lines, so a leading
+    date is split onto its own line (sent as "date\\nname"; the TV renders each line on its own)."""
+    f = os.path.dirname(rel).strip("/")
+    m = re.match(r"^(\d{4}(?:[-_.]\d{1,2}){0,2})[ _-]+(\S.*)$", f)
+    return (m.group(1) + "\n" + m.group(2).strip()) if m else f
 
 def _photos_scan():
     """Build the id→path manifest from a bounded, read-only `find` over ssh nas (no image reads, so it is cheap and the
@@ -7557,7 +7561,7 @@ def _photos_scan():
 
 def _photos_list_json():
     with _photos_lock:
-        return {"v": _photos["v"], "interval": 60, "clock": True,
+        return {"v": _photos["v"], "interval": 30, "clock": True, "weather": _weather_info(),
                 "photos": [{"id": x["id"], "f": x["f"]} for x in _photos["items"]]}
 
 def _photos_img(pid):
@@ -7601,12 +7605,66 @@ def _photos_img(pid):
         except OSError: pass
         return None
 
+# ---- weather for the screensaver clock (he asked Dec 18: an icon + the temperature next to the clock) ----
+# Weather can't be produced on-prem, so the NAS fetches it from open-meteo (free, no key, no sign-up — not a paid API),
+# caches it, and hands it to the TV in the album list; the TV itself never calls the internet, and when there's no
+# internet the weather simply doesn't show. Location defaults to Cairo; /data/weather_loc.json {"lat","lon"} overrides.
+WEATHER_LAT, WEATHER_LON = 30.0444, 31.2357
+_weather = {"at": 0.0, "t": "", "icon": ""}
+_weather_lock = threading.Lock()
+
+def _weather_latlon():
+    try:
+        d = json.load(open("/data/weather_loc.json"))
+        return float(d["lat"]), float(d["lon"])
+    except Exception:
+        return WEATHER_LAT, WEATHER_LON
+
+def _weather_kind(code, is_day):
+    c = int(code)
+    if c == 0: return "clear" if is_day else "clearnight"
+    if c in (1, 2): return "partly" if is_day else "partlynight"
+    if c in (45, 48): return "fog"
+    if c in (71, 73, 75, 77, 85, 86): return "snow"
+    if c in (95, 96, 99): return "storm"
+    if 51 <= c <= 82: return "rain"
+    return "cloudy"
+
+def _weather_refresh():
+    """Refresh the cached current weather, at most every 20 min. Keeps the last value through a short outage; clears it
+    after 6 h with no internet so the screensaver never shows a stale temperature."""
+    if time.time() - _weather["at"] < 1200: return
+    lat, lon = _weather_latlon()
+    url = (f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+           "&current=temperature_2m,weather_code,is_day&timezone=auto")
+    try:
+        cur = json.loads(urllib.request.urlopen(url, timeout=15).read().decode())["current"]
+        t = round(float(cur["temperature_2m"]))
+        kind = _weather_kind(cur.get("weather_code", 3), int(cur.get("is_day", 1)))
+        with _weather_lock:
+            _weather.update(at=time.time(), t=f"{t}\u00b0", icon=kind)
+        try: cam_log(f"photos weather: {t}\u00b0 {kind}")
+        except Exception: pass
+    except Exception as e:
+        had = bool(_weather["t"])
+        if time.time() - _weather["at"] > 6 * 3600:
+            with _weather_lock: _weather.update(t="", icon="")
+        if not had:
+            try: cam_log("photos weather: can't reach open-meteo: " + str(e)[:80])
+            except Exception: pass
+
+def _weather_info():
+    with _weather_lock:
+        return {"t": _weather["t"], "icon": _weather["icon"]} if _weather["t"] else {}
+
 def photos_loop():
     """Keep the album manifest fresh (new / removed photos). Only a find, so hourly is plenty; the TV re-reads the list
     every half hour and reshuffles only when the version changes."""
     time.sleep(25)
     warmed = ""
     while True:
+        try: _weather_refresh()
+        except Exception: pass
         try:
             _photos_scan()
             with _photos_lock:
@@ -7651,6 +7709,8 @@ def photos_tv_loop():
     the secure settings). Cheap and wake-safe (no key press)."""
     time.sleep(140)
     while True:
+        try: _weather_refresh()
+        except Exception: pass
         try:
             if _tv_ping():
                 _tv_app_ready()      # make sure the screensaver build (≥10) is installed, even if he never opens cameras-on-TV

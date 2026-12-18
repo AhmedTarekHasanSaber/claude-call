@@ -2288,10 +2288,12 @@ class PhotosScreensaver(Base):
         super().setUp()
         agent.PHOTOS_DIR = "/vol/Photos"; agent.PHOTOS_CACHE = os.path.join(self.d, "pc")
         agent._photos = {"v": "", "at": 0.0, "items": [], "by_id": {}}
+        agent._weather.update(at=0.0, t="", icon="")   # no weather in the tests unless a test sets it
 
     def test_caption_is_the_folder_base_and_filename_stripped(self):
-        self.assertEqual(agent._photos_folder("2013-08-08 My Wedding/IMG_1.jpg"), "2013-08-08 My Wedding")
-        self.assertEqual(agent._photos_folder("a/b/c.jpg"), "a/b")   # nested: the relative folder path
+        # Dec 18: a leading date is split onto its own line (date, then the name) for the two-line caption
+        self.assertEqual(agent._photos_folder("2013-08-08 My Wedding/IMG_1.jpg"), "2013-08-08\nMy Wedding")
+        self.assertEqual(agent._photos_folder("a/b/c.jpg"), "a/b")   # nested, no date: the relative folder path
         self.assertEqual(agent._photos_folder("loose.jpg"), "")      # right in the root: no caption
 
     def _scan(self, listing):
@@ -2306,11 +2308,12 @@ class PhotosScreensaver(Base):
         js = agent._photos_list_json()
         self.assertEqual(len(js["photos"]), 4)
         self.assertEqual(sorted(p["f"] for p in js["photos"]),
-                         ["", "2013-08-08 My Wedding", "2013-08-08 My Wedding", "Sahel"])
+                         ["", "2013-08-08\nMy Wedding", "2013-08-08\nMy Wedding", "Sahel"])
         for p in js["photos"]:
             self.assertRegex(p["id"], r"^[0-9a-f]{16}$")
             self.assertNotIn("/vol/", json.dumps(p, ensure_ascii=False))   # no path leaks to the TV
-        self.assertTrue(js["v"] and js["clock"] is True and js["interval"] == 60)
+        self.assertTrue(js["v"] and js["clock"] is True and js["interval"] == 30)
+        self.assertEqual(js["weather"], {})   # no internet reached in the tests -> weather hides
 
     def test_version_changes_when_the_album_changes(self):
         self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/A/2.jpg")
@@ -2329,3 +2332,16 @@ class PhotosScreensaver(Base):
         with mock.patch.object(agent, "tv", lambda *a, **k: calls.append(a) or ("9" if a[0] == "appver" else "")):
             agent._photos_tv_assert()
         self.assertEqual([c for c in calls if c[0] == "dream"], [])   # v9 has no PhotoDream: don't set a dead screensaver
+
+    def test_weather_kind_maps_codes_and_day_night(self):
+        self.assertEqual(agent._weather_kind(0, 1), "clear")
+        self.assertEqual(agent._weather_kind(0, 0), "clearnight")   # same code, night glyph
+        self.assertEqual(agent._weather_kind(2, 1), "partly")
+        self.assertEqual(agent._weather_kind(2, 0), "partlynight")
+        self.assertIn(agent._weather_kind(61, 1), ("rain",))        # drizzle/rain family
+        self.assertIn(agent._weather_kind(95, 1), ("storm",))
+
+    def test_weather_info_hidden_until_a_reading_lands(self):
+        self.assertEqual(agent._weather_info(), {})                 # nothing fetched yet
+        agent._weather.update(at=1.0, t="21\u00b0", icon="partly")
+        self.assertEqual(agent._weather_info(), {"t": "21\u00b0", "icon": "partly"})

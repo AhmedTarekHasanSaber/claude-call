@@ -1,1 +1,1 @@
-{"versionCode": 11, "notes": "screensaver: the remote's right/left now browse the photos during the screensaver without leaving it (right = next photo, left = previous), keeping the same no-repeat order; any other key still exits"}
+{"versionCode": 12, "notes": "screensaver: 12-hour clock, date in English, the album folder caption split onto two lines (date then name), and weather (an icon + the temperature) shown beside the clock"}

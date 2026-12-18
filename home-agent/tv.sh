@@ -229,7 +229,11 @@ case "$cmd" in
     a shell settings put secure screensaver_activate_on_sleep 1
     a shell settings put secure screensaver_activate_on_dock 1
     a shell settings put secure screensaver_default_component com.claudecall.tv/.PhotoDream >/dev/null 2>&1
-    echo "screensaver=$(a shell settings get secure screensaver_components | tr -d '\r') on=$(a shell settings get secure screensaver_enabled | tr -d '\r')" ;;
+    # he asked Dec 18: show the screensaver after 2 min with no use, run it ~15 min, then turn the screen off.
+    a shell settings put global stay_on_while_plugged_in 0 >/dev/null 2>&1   # let the screen idle (else it never dreams)
+    a shell settings put system screen_off_timeout 120000 >/dev/null 2>&1    # 2 min with no use -> the daydream starts
+    a shell settings put secure sleep_timeout 1020000 >/dev/null 2>&1        # screen off ~15 min after it starts (2 + 15)
+    echo "screensaver=$(a shell settings get secure screensaver_components | tr -d '\r') on=$(a shell settings get secure screensaver_enabled | tr -d '\r') idle=2m off=17m" ;;
   photoset) connect || exit 1   # tv photoset <nas base>: tell the app where to fetch the album, then show nothing
     [ -n "$1" ] || { echo "usage: tv photoset <http://nas:port>"; exit 2; }
     a shell am start -n com.claudecall.tv/.PhotoActivity --es nasset "$1" --ez setup true >/dev/null 2>&1 && echo "photos base set: $1" ;;
