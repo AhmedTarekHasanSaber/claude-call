@@ -3900,6 +3900,60 @@ def _names_over(n):
     """Names from the router / leases with his own on top."""
     return {**(n or {}), **dev_names()}
 
+# The sheet's other columns for a device (he asked Dec 18: «لما اعمل rename الاقي باقية ال fields اللي فال شيت ظاهره زي
+# drop down menu for status»): planned IP (A), MAC type / status (D), decision (F), notes (H). Kept by MAC like the name;
+# "On router now" (E) and "Current IP" (G) are live, from the NAS. The sheet's dropdown options come with its sync (`_opts`).
+SHEET_FIELDS = ("ip", "type", "decision", "issue")
+SHEET_OPTS = {"type": ["Fixed", "Random", "Unknown", "Blocked", "Decommissioned"],
+              "decision": ["Reserve IP", "Reserve IP + No Internet", "Allow (no reservation)", "Block", "Ask", "Decommissioned"]}
+
+def _sheet_row(v):
+    """A sheet entry as {name, ip, type, decision, issue} (older syncs kept only the name)."""
+    return dict(v) if isinstance(v, dict) else {"name": str(v or "")}
+
+def dev_fields(mac, d=None):
+    """The device's sheet columns now: what the app set, else what the sheet held at its last sync."""
+    d = d if d is not None else _dn_load(); mac = str(mac or "").lower()
+    base = _sheet_row((d.get("_sheet") or {}).get(mac)); own = ((d.get(mac) or {}) if isinstance(d.get(mac), dict) else {}).get("f") or {}
+    return {k: str(own[k] if k in own else base.get(k) or "") for k in SHEET_FIELDS}
+
+def _field_opts(d=None):
+    d = d if d is not None else _dn_load(); o = d.get("_opts") or {}
+    return {k: [str(x) for x in (o.get(k) or v)] for k, v in SHEET_OPTS.items()}
+
+def set_dev_fields(mac, fields, by="app"):
+    """His change to a device's sheet columns (from the app's rename sheet, or the sheet itself). Returns words for him."""
+    mac = str(mac or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac): return "مش عارف الجهاز ده (العنوان بتاعه غلط)"
+    if not isinstance(fields, dict): return "مفيش بيانات"
+    with _dn_lock:
+        d = _dn_load(); opts = _field_opts(d); cur = dev_fields(mac, d); new = {}
+        for k, v in fields.items():
+            if k not in SHEET_FIELDS: continue
+            v = re.sub(r"[\x00-\x1f]+", " ", str(v if v is not None else "")).strip()
+            if k in opts and v and v not in opts[k]: return f"«{v}» مش من اختيارات الشيت"
+            if k == "ip" and v and not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", v): return "الـ IP مش مظبوط (زي 192.168.3.20)"
+            if k == "issue": v = v[:300]
+            if v != cur[k]: new[k] = v
+        if not new: return "مفيش حاجة اتغيرت"
+        e = d.get(mac) if isinstance(d.get(mac), dict) else {}
+        e["f"] = {**(e.get("f") or {}), **new}; e["f_at"] = round(time.time()); e["f_by"] = by; d[mac] = e; _dn_save(d)
+        nm = e.get("name") or _usage_names_cached().get(mac) or mac
+    words = {"ip": "الـ IP المحجوز", "type": "الحالة", "decision": "القرار", "issue": "الملاحظات"}
+    said = "، ".join(f"{words[k]} بقى {v or 'فاضي'}" if k != "issue" else "الملاحظات اتغيرت" for k, v in new.items())
+    house_event("rename", f"{nm}: {said}" + ("" if by == "app" else " (من الشيت)" if by == "sheet" else f" ({by})"))
+    diag(f"fields {mac} by {by}: {json.dumps(new, ensure_ascii=False)[:200]}")
+    return "اتحفظ: " + said
+
+def dev_info(mac):
+    """For the app's rename sheet: the name, the sheet's columns, the options of its dropdowns, and what is live."""
+    mac = str(mac or "").strip().lower(); d = _dn_load()
+    x = next((v for v in _net_view() if v["mac"] == mac), {})
+    own = (d.get(mac) or {}).get("name") if isinstance(d.get(mac), dict) else None
+    return {"mac": mac, "name": own or x.get("name") or _usage_names_cached().get(mac) or "",
+            "f": dev_fields(mac, d), "opts": _field_opts(d), "ip_now": x.get("ip") or "", "on": bool(x.get("on")),
+            "sheet_at": d.get("_sheet_at")}
+
 def _router_name_cmd(mac, name):
     """Shell for the router: `name` as the client name of `mac` (custom_clientlist, the router's own device list), and
     as the host name of its address reservation when it has one (dhcp_staticlist; letters, digits and - only there)."""
@@ -3927,7 +3981,8 @@ def rename_device(mac, name, by="app"):
         d = _dn_load(); cur = (d.get(mac) or {}).get("name")
         old = cur or _usage_names_cached().get(mac) or ((_netdev_load().get("devs") or {}).get(mac) or {}).get("host") or mac
         if cur == name: return f"اسمه {name} خلاص"
-        d[mac] = {"name": name, "at": round(time.time()), "by": by, **({"was": old} if old != mac else {})}
+        e = d.get(mac) if isinstance(d.get(mac), dict) else {}
+        d[mac] = {**{k: e[k] for k in ("f", "f_at", "f_by") if k in e}, "name": name, "at": round(time.time()), "by": by, **({"was": old} if old != mac else {})}
         if by == "router": d.setdefault("_router", {})[mac] = name
         _dn_save(d)
     out = ""
@@ -3949,7 +4004,7 @@ def _router_names_check(custom):
         d = _dn_load(); seen = d.get("_router")
         if seen is None:
             d["_router"] = dict(custom); _dn_save(d); return
-        ours = {m: v["name"] for m, v in d.items() if not m.startswith("_") and isinstance(v, dict)}
+        ours = {m: v["name"] for m, v in d.items() if not m.startswith("_") and isinstance(v, dict) and v.get("name")}
         # his change on the router = a name there that differs from what we saw there before (a device the router
         # newly lists is only remembered: its name there may be the old one ours replaced while the router was away)
         changed = [(m, n) for m, n in custom.items() if m in seen and seen[m] != n and ours.get(m) != n and not NAME_BAD.search(n) and 0 < len(n) <= 32]
@@ -7049,14 +7104,32 @@ def house_mcp(action, mac="", minutes=0, name="", by=""):
             x = nv.get(m) or {}
             out.append({"mac": m.upper(), "name": e.get("name") or base.get(m) or x.get("host") or "", "his": bool(e.get("name")),
                         **({"at": time.strftime("%Y-%m-%d %H:%M", time.localtime(e["at"])), "by": e.get("by")} if e.get("at") else {}),
-                        "ip": x.get("ip") or "", "on": bool(x.get("on"))})
-        return json.dumps({"devices": out, "sheet_last_sync": d.get("_sheet") or {}, "sheet_synced_at": d.get("_sheet_at")}, ensure_ascii=False)[:24000]
+                        "ip": x.get("ip") or "", "on": bool(x.get("on")), "f": dev_fields(m, d)})
+        last = {k: _sheet_row(v) for k, v in (d.get("_sheet") or {}).items()}
+        return json.dumps({"devices": out, "sheet_last_sync": last, "sheet_synced_at": d.get("_sheet_at"), "fields": list(SHEET_FIELDS),
+                           "opts": _field_opts(d)}, ensure_ascii=False)[:60000]
+    if action == "fields":   # the sheet's columns of one device from the sheet (by=sheet) or a Claude chat: name = JSON {ip, type, decision, issue}
+        try: f = json.loads(name or "{}")
+        except ValueError: return "name must be a JSON object {ip, type, decision, issue}"
+        return set_dev_fields(mac, f, by="sheet" if by == "sheet" else "claude")
     if action == "rename":   # a name from the sheet (by=sheet) or from a Claude chat
         return rename_device(mac, name, by="sheet" if by == "sheet" else "claude")
     if action == "sheet_seen":   # the names the sheet holds now, after a sync: {MAC: name}
-        try: seen = {str(k).lower(): str(v) for k, v in json.loads(name or "{}").items()}
-        except ValueError: return "name must be a JSON object {MAC: name}"
-        with _dn_lock: d = _dn_load(); d["_sheet"] = seen; d["_sheet_at"] = time.strftime("%Y-%m-%d %H:%M"); _dn_save(d)
+        try: raw = json.loads(name or "{}"); assert isinstance(raw, dict)
+        except (ValueError, AssertionError): return "name must be a JSON object {MAC: name} or {MAC: {name, ip, type, decision, issue}}"
+        opts = raw.pop("_opts", None)
+        seen = {str(k).lower(): ({kk: str(vv if vv is not None else "") for kk, vv in v.items() if kk == "name" or kk in SHEET_FIELDS} if isinstance(v, dict) else str(v))
+                for k, v in raw.items()}
+        with _dn_lock:
+            d = _dn_load(); d["_sheet"] = seen; d["_sheet_at"] = time.strftime("%Y-%m-%d %H:%M")
+            if isinstance(opts, dict): d["_opts"] = {k: [str(x) for x in opts[k]][:20] for k in SHEET_OPTS if isinstance(opts.get(k), list) and opts[k]}
+            # what the app set and the sheet now holds the same is the sheet's again
+            for m, v in seen.items():
+                e = d.get(m)
+                if isinstance(v, dict) and isinstance(e, dict) and e.get("f"):
+                    e["f"] = {k: x for k, x in e["f"].items() if str(v.get(k, "")) != x}
+                    if not e["f"]: e.pop("f", None)
+            _dn_save(d)
         return f"kept {len(seen)} names as the sheet's"
     if action == "state": return json.dumps(devices_state(), ensure_ascii=False)[:6000]
     if action == "usage": return json.dumps(_usage_view(), ensure_ascii=False)[:8000]
@@ -7371,6 +7444,8 @@ def devices(msg):
             ntfy.publish("st", {"id": rid, "kind": "devices", "events": _house_events(int(req.get("days") or 7))}); return
         if op == "blocks":   # «الحاجات الممنوعة»
             ntfy.publish("st", {"id": rid, "kind": "devices", "blocks": blocks_view()}); return
+        if op == "devinfo":   # the rename sheet: name + the sheet's columns (Dec 18)
+            ntfy.publish("st", {"id": rid, "kind": "devices", "devinfo": dev_info(req.get("mac"))}); return
         if op == "net":   # «الأجهزة على الشبكة»
             ntfy.publish("st", {"id": rid, "kind": "devices", "net": _net_view()}); return
         if op == "usage":   # «استهلاك النت» refreshes itself while it is open
@@ -7502,6 +7577,7 @@ def devices(msg):
             elif what == "unblock": res = unblock(str(req.get("id") or ""))
             elif what == "resume": res = resume_device(req.get("mac"), str(req.get("name") or "")[:40])
             elif what == "rename": res = rename_device(req.get("mac"), req.get("name"), by="app")   # a long press on a device (Dec 17)
+            elif what == "devfields": res = set_dev_fields(req.get("mac"), req.get("f") or {}, by="app")   # the sheet's other columns (Dec 18)
             elif what == "sched": res = schedule_device(req.get("mac"), str(req.get("start") or ""), str(req.get("end") or ""), str(req.get("name") or "")[:40])
             elif what == "yas_stop": _yas_req("stop"); res = "ياسمينا سكتت"
             elif what == "yas_cmd": res = yas_command(str(req.get("text") or "وقفي")[:100])

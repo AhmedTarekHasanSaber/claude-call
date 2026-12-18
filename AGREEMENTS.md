@@ -504,6 +504,13 @@ Rules for whoever changes this project (a person or Claude):
   sheet's names after the sync). Rule: a sheet cell that differs from `sheet_last_sync` was changed in the sheet → it goes to
   the NAS (and so the router); otherwise the NAS's name is written into the sheet. A scheduled task does it (see «Where
   things stand» in CLAUDE.md). Tests: `DeviceNames`, `rename_ui.js`.
+- The sheet's other columns show in the same sheet (he said Dec 18: «لما اعمل rename الاقي باقية ال fields اللي فال شيت
+  ظاهره زي drop down menu for status»): «الحالة» (MAC type, D) and «القرار» (Decision, F) as dropdowns with the sheet's own
+  options and colours, «الـ IP المحجوز» (A), «ملاحظات» (Issue, H), and live whether it is on now + its IP now (E / G).
+  Kept by MAC on the NAS (`dev_fields`, `set_dev_fields`, `dev_info`; devices op `devinfo`, act `devfields`; a rename keeps
+  them); synced with the sheet by the same rule as the name (`house` `names` gives `f` per device and `sheet_last_sync` per
+  column, `fields` sets them from the sheet, `sheet_seen` takes {MAC: {name, ip, type, decision, issue}} + `_opts`). A
+  decision is only written down: it does nothing on the router by itself. Tests: `test_sheet_columns_kept_by_mac`, `rename_ui.js`.
 ## On-prem first: the house doesn't hang on anyone's service (he said Dec 16)
 His words: «الهدف بتاعي اني اخلي كل حاجه قدر المستطاع on prem بحيث لو حصل اي ظروف و مثلا اشتراك كلود اتقفل او اتسرق او حتي
 الانترنت قطع . يبقي معظم الخدمات شغاله عادي on prem … مش عايز مثلا github يبقي عائق لانه cicd فوظيفته التطوير فقط».

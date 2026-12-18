@@ -1260,6 +1260,26 @@ class DeviceNames(Base):
         self.assertIn("AA:BB:CC:DD:EE:01", out); self.assertIn("reservation-name-set", out)
         run(agent._router_name_cmd("aa:bb:cc:dd:ee:09", "سماعة"))   # a device the router never named: added
         self.assertTrue(open(os.path.join(nv, "custom_clientlist")).read().endswith("<سماعة>AA:BB:CC:DD:EE:09>0>0>>"))
+    def test_sheet_columns_kept_by_mac(self):
+        """Dec 18: «لما اعمل rename الاقي باقية ال fields اللي فال شيت ظاهره زي drop down menu for status»."""
+        agent.house_mcp("sheet_seen", name=json.dumps({self.MAC.upper(): {"name": "Old-Tab", "ip": "192.168.3.6", "type": "Random", "decision": "Reserve IP", "issue": "kids"},
+                                                        "_opts": {"type": ["Fixed", "Random", "Blocked"], "decision": ["Reserve IP", "Block"]}}))
+        self.assertEqual(agent.dev_fields(self.MAC), {"ip": "192.168.3.6", "type": "Random", "decision": "Reserve IP", "issue": "kids"})
+        r = agent.set_dev_fields(self.MAC, {"type": "Blocked", "decision": "Block", "issue": "kids", "junk": 1})
+        self.assertIn("الحالة بقى Blocked", r); self.assertIn("القرار بقى Block", r)
+        self.assertIn("مش من اختيارات", agent.set_dev_fields(self.MAC, {"decision": "Nuke"}))
+        self.assertIn("IP", agent.set_dev_fields(self.MAC, {"ip": "1.2.3"}))
+        with self.fake("Layan-Tablet>" + self.MAC.upper() + ">0>0>>\n"): agent.rename_device(self.MAC, "Layan-Tablet")
+        f = agent.dev_fields(self.MAC); self.assertEqual((f["type"], f["decision"], f["issue"]), ("Blocked", "Block", "kids"))   # a rename keeps them
+        n = json.loads(agent.house_mcp("names")); dv = next(x for x in n["devices"] if x["mac"] == self.MAC.upper())
+        self.assertEqual(dv["f"]["decision"], "Block"); self.assertEqual(n["sheet_last_sync"][self.MAC]["decision"], "Reserve IP")
+        self.assertEqual(n["opts"]["type"], ["Fixed", "Random", "Blocked"])
+        info = agent.dev_info(self.MAC.upper()); self.assertEqual(info["name"], "Layan-Tablet"); self.assertEqual(info["f"]["type"], "Blocked")
+        # the sync wrote them to the sheet: the sheet holds them now, so they are the sheet's again
+        agent.house_mcp("sheet_seen", name=json.dumps({self.MAC.upper(): {"name": "Layan-Tablet", "ip": "192.168.3.6", "type": "Blocked", "decision": "Block", "issue": "kids"}}))
+        self.assertNotIn("f", agent._dn_load()[self.MAC]); self.assertEqual(agent.dev_fields(self.MAC)["decision"], "Block")
+        self.assertIn("القرار بقى Reserve IP", agent.house_mcp("fields", self.MAC, name=json.dumps({"decision": "Reserve IP"}), by="sheet"))   # from the sheet (its options stay)
+        agent._router_names_check({}); agent._router_names_check({self.MAC: "Layan-Tablet"})   # an entry with fields and no name doesn't break the router check
 
 if __name__ == "__main__":
     unittest.main()

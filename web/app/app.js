@@ -1884,26 +1884,62 @@
   // A device's own name (he said Dec 17 «لما ادوس دوسه طويله علي اسم اي جهاز اقدر اعمله rename … fully sync»): a long press
   // on a device row opens this; the NAS keeps it by MAC (the history stays the device's), puts it on the router, and his
   // «Home Network Devices» sheet takes it at its sync. `Rename.on(box)` = every [data-mac] row in box.
+  // A long press on a device (Dec 17): its name, and (Dec 18, «الاقي باقية ال fields اللي فال شيت ظاهره زي drop down
+  // menu for status») the other columns of his «Home Network Devices» sheet: status (MAC type) and decision as the sheet's
+  // dropdowns, the reserved IP, the notes; the live IP and whether it is on now. All kept on the NAS by MAC and synced.
+  const RN_DEF = { type: ["Fixed", "Random", "Unknown", "Blocked", "Decommissioned"],
+    decision: ["Reserve IP", "Reserve IP + No Internet", "Allow (no reservation)", "Block", "Ask", "Decommissioned"] };
+  const RN_HUE = { Fixed: "gray", Random: "orange", Unknown: "yellow", Blocked: "red", Decommissioned: "dim", "Reserve IP": "green",
+    "Reserve IP + No Internet": "purple", "Allow (no reservation)": "blue", Block: "red", Ask: "yellow" };
   function renameSheet(mac, cur, after) {
     const m = document.createElement("div");
-    m.innerHTML = `<div class="sheet-bg show" id="rnbg"></div><div class="sheet show alwsheet plansheet"><div>
-      <h3>اسم الجهاز <small dir="ltr">${esc(mac.toUpperCase())}</small></h3>
+    const sel = (k) => `<select id="rn_${k}" data-k="${k}" disabled><option value="">—</option>${RN_DEF[k].map((o) => `<option>${esc(o)}</option>`).join("")}</select>`;
+    m.innerHTML = `<div class="sheet-bg show" id="rnbg"></div><div class="sheet show alwsheet plansheet rnsheet"><div>
+      <h3>الجهاز <small dir="ltr">${esc(mac.toUpperCase())}</small></h3>
       <label class="plin"><input id="rnv" autocomplete="off" maxlength="32" placeholder="مثلاً Layan-Tablet" value="${esc(cur || "")}"></label>
       <small class="rhint" id="rnh">الاسم ده هيبقى نفسه في البرنامج والراوتر وشيت الأجهزة، والاستهلاك القديم بتاعه زي ما هو</small>
-      <button class="opt" id="rnok">احفظ الاسم</button>
+      <div class="rnf loading" id="rnf">
+        <div class="rnlive" id="rnlive">بجيب بيانات الشيت…</div>
+        <label class="rnrow"><span>الحالة</span>${sel("type")}</label>
+        <label class="rnrow"><span>القرار</span>${sel("decision")}</label>
+        <label class="rnrow"><span>الـ IP المحجوز</span><input id="rn_ip" data-k="ip" dir="ltr" inputmode="decimal" autocomplete="off" placeholder="192.168.3.x" disabled></label>
+        <label class="rnrow col"><span>ملاحظات</span><textarea id="rn_issue" data-k="issue" rows="3" maxlength="300" dir="auto" disabled></textarea></label>
+      </div>
+      <button class="opt" id="rnok">احفظ</button>
       <button class="opt ghost" id="rnx">رجوع</button></div></div>`;
     document.body.appendChild(m);
     const inp = m.querySelector("#rnv"), hint = m.querySelector("#rnh"), close = () => m.remove();
+    const fl = [...m.querySelectorAll("#rnf [data-k]")], box = m.querySelector("#rnf"), live = m.querySelector("#rnlive");
+    let had = null;   // the columns as the NAS sent them (null = not loaded: only the name is saved)
+    const hue = (el) => { if (el.tagName === "SELECT") el.className = "rnsel" + (RN_HUE[el.value] ? " h-" + RN_HUE[el.value] : ""); };
+    fl.forEach((el) => { hue(el); el.addEventListener("change", () => hue(el)); });
     m.querySelector("#rnbg").onclick = m.querySelector("#rnx").onclick = close;
+    nasDevices({ op: "devinfo", mac }).then((r) => {
+      const d = r.devinfo; if (!d || !m.isConnected) return;
+      ["type", "decision"].forEach((k) => { const el = m.querySelector("#rn_" + k), o = (d.opts && d.opts[k]) || RN_DEF[k], v = (d.f || {})[k] || "";
+        el.innerHTML = `<option value="">—</option>` + [...o, ...(v && !o.includes(v) ? [v] : [])].map((x) => `<option>${esc(x)}</option>`).join(""); });
+      fl.forEach((el) => { el.value = (d.f || {})[el.dataset.k] || ""; el.disabled = false; hue(el); });
+      had = Object.fromEntries(fl.map((el) => [el.dataset.k, el.value]));
+      if (d.name && !inp.value) inp.value = d.name;
+      live.innerHTML = (d.on ? `<b class="on">متوصّل دلوقتي</b>` : `<b>مش متوصّل دلوقتي</b>`) + (d.ip_now ? ` · <span dir="ltr">${esc(d.ip_now)}</span>` : "");
+      box.classList.remove("loading");
+    }).catch(() => { if (m.isConnected) { live.textContent = "مقدرتش أجيب بيانات الشيت دلوقتي، الاسم بس اللي هيتحفظ"; box.classList.add("off"); } });
     const bad = (v) => !v ? "اكتب اسم" : v.length > 32 ? "الاسم أطول من ٣٢ حرف" : /[<>"'`$\\|;&]/.test(v) ? "من غير الرموز دي: < > \" ' ` $ \\ | ; &" : "";
     inp.oninput = () => { const e = bad(inp.value.trim()); hint.className = "rhint" + (e && inp.value ? " bad" : ""); if (e && inp.value) hint.textContent = e; };
     const ok = () => {
       const v = inp.value.replace(/\s+/g, " ").trim(), e = bad(v);
       if (e) { hint.className = "rhint bad"; hint.textContent = e; inp.focus(); return; }
-      close(); if (v === cur) return;
-      Rename.local(mac, v); if (after) after(v);
-      toast("بغيّر الاسم لـ " + v + "…");
-      nasDevices({ op: "act", what: "rename", mac, name: v }).then((r) => { toast(r.result || "✓"); if (after) after(v); })
+      const ipEl = m.querySelector("#rn_ip"), ip = ipEl.value.trim();
+      if (ip && !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { hint.className = "rhint bad"; hint.textContent = "الـ IP مش مظبوط (زي 192.168.3.20)"; ipEl.focus(); return; }
+      const f = {}; if (had) fl.forEach((el) => { const x = el.dataset.k === "issue" ? el.value.trim() : el.value.trim(); if (x !== had[el.dataset.k]) f[el.dataset.k] = x; });
+      close();
+      if (v !== cur) {
+        Rename.local(mac, v); if (after) after(v);
+        toast("بغيّر الاسم لـ " + v + "…");
+        nasDevices({ op: "act", what: "rename", mac, name: v }).then((r) => { toast(r.result || "✓"); if (after) after(v); })
+          .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
+      }
+      if (Object.keys(f).length) nasDevices({ op: "act", what: "devfields", mac, f }).then((r) => toast(r.result || "✓"))
         .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
     };
     m.querySelector("#rnok").onclick = ok; inp.onkeydown = (e) => { if (e.key === "Enter") ok(); };

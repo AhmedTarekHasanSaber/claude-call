@@ -15,7 +15,10 @@ const { chromium } = require('playwright');
       if (u.includes('-hb/json')) return new Response('');
       if (u.includes('-st/json')) { let cmd = {}; try { cmd = JSON.parse(last.command); } catch (e) {}
         if (cmd.op === 'act' && cmd.what === 'rename') net.forEach((x) => { if (x.mac === cmd.mac) x.name = cmd.name; });
-        const body = cmd.op === 'net' ? { net } : cmd.op === 'act' ? { result: 'اسمه بقى ' + cmd.name } : { state };
+        const info = { mac: cmd.mac, name: 'HUAWEI_Tablet', f: { ip: '10.0.0.6', type: 'Random', decision: 'Reserve IP', issue: 'kids tablet' },
+          opts: { type: ['Fixed', 'Random', 'Unknown', 'Blocked', 'Decommissioned'], decision: ['Reserve IP', 'Reserve IP + No Internet', 'Allow (no reservation)', 'Block', 'Ask', 'Decommissioned'] },
+          ip_now: '10.0.0.6', on: true };
+        const body = cmd.op === 'net' ? { net } : cmd.op === 'devinfo' ? { devinfo: info } : cmd.op === 'act' ? { result: cmd.what === 'devfields' ? 'اتحفظ' : 'اسمه بقى ' + cmd.name } : { state };
         return new Response(JSON.stringify({ event: 'message', message: JSON.stringify({ id: last && last.id, kind: 'devices', ...body }) }) + '\n'); }
       return of(u, o);
     };
@@ -28,12 +31,22 @@ const { chromium } = require('playwright');
   if (await p.$('.hostmenu')) errs.push('the long press also opened the device menu');
   const v = await p.$eval('#rnv', (e) => e.value).catch(() => null);
   if (v !== 'HUAWEI_Tablet') errs.push('rename sheet: ' + v);
+  // Dec 18: the sheet's other columns show with it: status / decision as the sheet's dropdowns, reserved IP, notes, live state
+  await p.waitForTimeout(2500);
+  const f = await p.evaluate(() => ({ t: document.querySelector('#rn_type').value, d: document.querySelector('#rn_decision').value,
+    ip: document.querySelector('#rn_ip').value, n: document.querySelector('#rn_issue').value, dis: document.querySelector('#rn_decision').disabled,
+    live: document.querySelector('#rnlive').textContent, cls: document.querySelector('#rn_type').className }));
+  if (f.t !== 'Random' || f.d !== 'Reserve IP' || f.ip !== '10.0.0.6' || f.n !== 'kids tablet' || f.dis) errs.push('sheet columns: ' + JSON.stringify(f));
+  if (!f.live.includes('10.0.0.6') || !f.cls.includes('h-orange')) errs.push('live / colour: ' + JSON.stringify(f));
   await p.screenshot({ path: require('os').tmpdir() + '/cc-rename.png' });
+  await p.selectOption('#rn_decision', 'Block'); await p.fill('#rn_issue', 'kids tablet, blocked at night');
   await p.fill('#rnv', "Layan's"); await p.click('#rnok'); await p.waitForTimeout(300);
   if (!(await p.$eval('#rnh', (e) => e.classList.contains('bad')).catch(() => false))) errs.push("a ' was let through");
   await p.fill('#rnv', '  Layan   Tablet '); await p.click('#rnok'); await p.waitForTimeout(2500);
   const s = await p.evaluate(() => window.__sent.filter((c) => c.what === 'rename'));
   if (s.length !== 1 || s[0].mac !== 'aa:bb:cc:dd:ee:01' || s[0].name !== 'Layan Tablet') errs.push('sent: ' + JSON.stringify(s));
+  const fs = await p.evaluate(() => window.__sent.filter((c) => c.what === 'devfields'));
+  if (fs.length !== 1 || JSON.stringify(fs[0].f) !== JSON.stringify({ decision: 'Block', issue: 'kids tablet, blocked at night' })) errs.push('fields sent: ' + JSON.stringify(fs));
   const shown = await p.$eval('.netrow[data-mac="aa:bb:cc:dd:ee:01"] b', (e) => e.textContent).catch(() => '');
   if (!shown.includes('Layan Tablet')) errs.push('row shows: ' + shown);
   await p.evaluate(() => document.querySelector('.netrow[data-mac="aa:bb:cc:dd:ee:02"]').click()); await p.waitForTimeout(500);

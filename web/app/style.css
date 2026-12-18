@@ -521,6 +521,24 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .plansheet .plin:focus-within{border-color:#6fd3ff;box-shadow:0 0 0 3px rgba(111,211,255,.18)}
 .plansheet .plin input{flex:1;min-width:0;border:0;background:none;color:inherit;font-family:inherit;font-weight:600;font-size:30px;line-height:36px;outline:none;direction:ltr;text-align:right}
 .plansheet .plin span{font-size:18px;line-height:28px;opacity:.7}
+/* the rename sheet's other columns of his «Home Network Devices» sheet (Dec 18): dropdowns coloured like the sheet's */
+.rnsheet .rnf{display:flex;flex-direction:column;gap:8px;margin:16px 0 8px;transition:opacity .3s cubic-bezier(.22,1,.36,1)}
+.rnsheet .rnf.loading .rnrow,.rnsheet .rnf.off .rnrow{opacity:.45}
+.rnsheet .rnlive{font-size:14px;line-height:20px;opacity:.75}
+.rnsheet .rnlive b{font-weight:600}.rnsheet .rnlive b.on{color:var(--ok)}
+.rnsheet .rnrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-radius:16px;background:rgba(var(--fg),.06);border:1px solid rgba(var(--fg),.1)}
+.rnsheet .rnrow.col{flex-direction:column;align-items:stretch}
+.rnsheet .rnrow>span{font-size:14px;line-height:20px;font-weight:500;opacity:.8;flex:none}
+.rnsheet .rnrow input,.rnsheet .rnrow textarea{min-width:0;flex:1;border:0;background:none;color:inherit;font:inherit;font-size:16px;line-height:24px;outline:none}
+.rnsheet .rnrow input{text-align:left}
+.rnsheet .rnrow textarea{resize:vertical;min-height:48px}
+.rnsheet .rnrow:focus-within{border-color:#6fd3ff}
+.rnsheet .rnsel{appearance:none;-webkit-appearance:none;max-width:62%;border:0;border-radius:999px;padding:4px 12px;font:inherit;font-size:14px;line-height:20px;font-weight:600;color:var(--text);background:rgba(var(--fg),.14);direction:ltr;text-overflow:ellipsis}
+.rnsheet .rnsel option{background:#1f1f1f;color:#fff}
+.rnsheet .rnsel.h-gray{background:#5b5b5b}.rnsheet .rnsel.h-dim{background:#3a3a3a;color:#bdbdbd}
+.rnsheet .rnsel.h-orange{background:#b5652a}.rnsheet .rnsel.h-yellow{background:#a8862a}
+.rnsheet .rnsel.h-red{background:#b43f3f}.rnsheet .rnsel.h-green{background:#2f8a4a}
+.rnsheet .rnsel.h-purple{background:#6b55b8}.rnsheet .rnsel.h-blue{background:#2f6fb5}
 .plchips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
 .plchips .pwp{flex:1 0 calc(25% - 8px);background:rgba(var(--fg),.07);border:1px solid transparent;border-radius:12px;padding:8px 4px;color:inherit;font-family:inherit;font-size:16px;font-weight:600}
 .plchips .pwp.on{background:rgba(111,211,255,.16);border-color:#6fd3ff}.plchips .pwp:active{transform:scale(.96)}
