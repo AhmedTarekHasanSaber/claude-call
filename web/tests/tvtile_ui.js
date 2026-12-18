@@ -23,8 +23,7 @@ const { chromium } = require('playwright');
     };
   });
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(1500);
-  await p.evaluate(() => { document.querySelector('.nav [data-t=settings]').click(); }); await p.waitForTimeout(400);
-  await p.evaluate(() => document.querySelector('#devs').click()); await p.waitForTimeout(2500);
+  await p.evaluate(() => document.querySelector('.nav [data-t=devs]').click()); await p.waitForTimeout(2500);
   // the TV is off: a tap opens its options and turns nothing on
   await p.evaluate(() => document.querySelector('[data-tile=tv]').click()); await p.waitForTimeout(600);
   const menu = await p.$$eval('.hostmenu .opt', (a) => a.map((e) => e.textContent));
@@ -54,7 +53,9 @@ const { chromium } = require('playwright');
   // Dec 16: the cameras and the network have their own tabs; «الأجهزة» keeps neither
   const gone = await p.$$eval('[data-tile]', (a) => a.map((e) => e.dataset.tile).filter((t) => /^(cams|camlist|live|usage|net|netq|h:router)$/.test(t)));
   if (gone.length) errs.push('still in the devices page: ' + gone.join(','));
-  await p.evaluate(() => { document.querySelector('#dvdone').click(); document.querySelector('#devs').click(); }); await p.waitForTimeout(2500);
+  // leave the tab and come back so it re-renders with the new state (tv_apps just set)
+  await p.evaluate(() => document.querySelector('.nav [data-t=home]').click()); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('.nav [data-t=devs]').click()); await p.waitForTimeout(2500);
   await p.evaluate(() => document.querySelector('[data-tile=tv]').click()); await p.waitForTimeout(600);
   const apps2 = await p.$$eval('.hostmenu .hmapp', (a) => a.map((e) => e.dataset.app));
   if (apps2.join() !== 'youtube,plex') errs.push('TV apps from the state: ' + apps2.join());
@@ -63,8 +64,7 @@ const { chromium } = require('playwright');
   if (opened.length) errs.push('opened a link: ' + opened.join(','));
   // the TV on: its menu has a volume bar showing what the TV is on now (12 of 15), dragging it sets the TV (he asked Dec 13)
   await p.evaluate(() => { localStorage.setItem("tvOnTest", "1"); localStorage.removeItem("devState"); }); await p.reload(); await p.waitForTimeout(1500);
-  await p.evaluate(() => { document.querySelector('.nav [data-t=settings]').click(); }); await p.waitForTimeout(400);
-  await p.evaluate(() => document.querySelector('#devs').click()); await p.waitForTimeout(2500);
+  await p.evaluate(() => document.querySelector('.nav [data-t=devs]').click()); await p.waitForTimeout(2500);
   await p.evaluate(() => document.querySelector('[data-tile=tv]').click()); await p.waitForTimeout(3000);
   const v0 = await p.evaluate(() => { const r = document.querySelector('#hmvr'); return r && { n: document.querySelector('#hmvn').textContent, max: r.max, val: r.value, dis: r.disabled }; });
   if (!v0 || v0.n !== '12' || v0.max !== '15' || v0.val !== '12' || v0.dis) errs.push('volume bar: ' + JSON.stringify(v0));

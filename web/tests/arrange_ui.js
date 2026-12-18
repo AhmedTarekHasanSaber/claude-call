@@ -17,8 +17,8 @@ const { chromium } = require('playwright');
     };
   });
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(1500);
-  const openDevs = async () => { await p.evaluate(() => { document.querySelector('.nav [data-t=settings]').click(); }); await p.waitForTimeout(400);
-    await p.evaluate(() => document.querySelector('#devs').click()); await p.waitForTimeout(2500); };
+  const openDevs = async () => { await p.evaluate(() => document.querySelector('.nav [data-t=devs]').click()); await p.waitForTimeout(2500); };
+  const reopenDevs = async () => { await p.evaluate(() => document.querySelector('.nav [data-t=home]').click()); await p.waitForTimeout(400); await openDevs(); };
   const order = () => p.$$eval('.dtiles > [data-tile]', (a) => a.map((e) => e.dataset.tile));
   const centre = async (sel) => { const r = await (await p.$(sel)).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
   await openDevs();
@@ -50,7 +50,7 @@ const { chromium } = require('playwright');
   if ((await order()).indexOf('tv') !== 3) errs.push('order lost after a reload: ' + JSON.stringify(await order()));
   // a newer order from the NAS (another phone / a reinstall) wins
   await p.evaluate(() => localStorage.setItem("nasOrderTest", "1")); await p.reload(); await p.waitForTimeout(1500); await openDevs();
-  await p.evaluate(() => document.querySelector('#dvdone') && document.querySelector('#dvdone').click()); await p.waitForTimeout(500); await openDevs();
+  await reopenDevs();
   const nas = await order();
   if (nas[0] !== 'desk' || nas[1] !== 'tv') errs.push('the NAS order did not win: ' + JSON.stringify(nas));
   // the home shortcuts: a long press shakes them too

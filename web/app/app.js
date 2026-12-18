@@ -3348,11 +3348,6 @@
     const voice = localStorage.getItem("voice") || config.voice;
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الإعدادات</h1></div>
-      <div class="sec">الأجهزة</div>
-      <div class="card">
-        <button class="row" id="devs"><div class="ic pro" style="--c1:#3e91ff;--c2:color-mix(in srgb,#3e91ff 62%,#000)">${I.screen}</div>
-          <div class="ri"><b>الأجهزة اللي في البيت</b><small class="wrap">التلفزيون وياسمينا والمكتب والتاجات والكمبيوترات</small></div></button>
-      </div>
       <div class="sec">الصوت</div>
       <div class="card">
         <div class="row" style="padding-bottom:0"><div class="ic pro" style="--c1:var(--accent);--c2:color-mix(in srgb,var(--accent) 62%,#000)">${I.wave}</div><div class="ri"><b>صوت المساعد</b><small>دوس على أي صوت عشان تسمعه</small></div></div>
@@ -3575,7 +3570,6 @@
       i.addEventListener("focus", () => { i.type = "text"; });
       i.addEventListener("blur", () => { i.type = "password"; });
     });
-    on("devs", "onclick", () => devicesSheet());
     on("blocks", "onclick", () => blocksSheet());
   }
 

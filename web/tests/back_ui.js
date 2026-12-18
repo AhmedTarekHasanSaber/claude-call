@@ -30,13 +30,11 @@ const { chromium } = require('playwright');
     const left = await sheets(), home = await p.$('#housecard');
     if (open < 1 || left !== 0 || !home) errs.push(`back from ${sel} (${how}): open ${open}, left ${left}`);
   }
-  // «الأجهزة» opened by itself: a page inside it goes back to it
-  await p.evaluate(() => { document.querySelector('.nav [data-t=settings]').click(); }); await p.waitForTimeout(500);
-  await p.evaluate(() => document.querySelector('#devs').click()); await p.waitForTimeout(2500);
-  await p.evaluate(() => { const t = [...document.querySelectorAll('.devsheet button, .devsheet [data-k]')].find((b) => /الكهربا/.test(b.textContent)); if (t) t.click(); }); await p.waitForTimeout(800);
+  // «الأجهزة» is its own tab now: a page opened from a tile inside it goes back to the devices tab, not out to home
+  await p.evaluate(() => document.querySelector('.nav [data-t=devs]').click()); await p.waitForTimeout(2500);
+  await p.evaluate(() => { const t = document.querySelector('.dtiles [data-tile=power]'); if (t) t.click(); }); await p.waitForTimeout(800);
   const deep = await sheets(); console.log('deep', deep); await p.click('.sheetback button'); await p.waitForTimeout(600);
-  if (deep === 2 && (await sheets()) !== 1) errs.push('inside devices: back did not stay on devices');
-  await p.click('.sheetback button'); await p.waitForTimeout(600);
+  if (deep !== 1 || (await sheets()) !== 0 || !(await p.$('.nav [data-t=devs].on'))) errs.push('inside devices tab: back did not return to the devices tab');
   await p.evaluate(() => document.querySelector('.nav [data-t=home]').click()); await p.waitForTimeout(1200);
   await p.evaluate(() => document.querySelector('#housecard [data-h=usage]').click()); await p.waitForTimeout(2500);
   await p.screenshot({ path: require('os').tmpdir() + '/cc-lines1.png' });

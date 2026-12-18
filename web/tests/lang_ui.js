@@ -33,7 +33,7 @@ const { chromium } = require('playwright');
     await p.screenshot({ path: require('os').tmpdir() + '/cc-en-' + t + '.png' });
   }
   if (!(await p.evaluate(() => window.__cmds.some((c) => /"lang":"en"/.test(c))))) errs.push('the NAS was not told the language');
-  await p.evaluate(() => document.querySelector('#devs').click()); await p.waitForTimeout(2500);
+  await p.evaluate(() => document.querySelector('.nav [data-t=devs]').click()); await p.waitForTimeout(2500);
   const a = await arabic(); if (a.length) errs.push('devices still Arabic: ' + JSON.stringify(a.slice(0, 5)));
   await p.screenshot({ path: require('os').tmpdir() + '/cc-en-devices.png' });
   // numbers in English digits, nothing in Arabic-Indic

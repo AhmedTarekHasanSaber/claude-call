@@ -31,7 +31,7 @@ const { chromium } = require('playwright'); const crypto = require('crypto');
   }, KEY);
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(4000);
   if (!lan.includes('/cc/out/hb')) errs.push('heartbeat not from the NAS: ' + lan.join(','));
-  await p.evaluate(() => (document.querySelector('.nav [data-t=settings]').click(), document.querySelector('#devs').click())); await p.waitForTimeout(3000);
+  await p.evaluate(() => document.querySelector('.nav [data-t=devs]').click()); await p.waitForTimeout(3000);
   if (!lan.includes('/cc/in/cmd')) errs.push('command not sent over the Wi-Fi');
   if (posted.length) errs.push('posted to ntfy: ' + posted.join(','));
   if (!(await p.$('.dtile'))) errs.push('devices page did not load from the NAS');

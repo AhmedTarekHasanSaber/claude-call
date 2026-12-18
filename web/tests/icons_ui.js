@@ -57,7 +57,7 @@ const { chromium } = require('playwright');
   for (let y = 0; y < 8000; y += 600) { await scrollAll(y); await p.waitForTimeout(250); all.push(...await measure('settings@' + y)); }
   await scrollAll(0);
   await p.screenshot({ path: T + 'icons2.png' });
-  await p.click('#devs'); await p.waitForTimeout(2500); await p.screenshot({ path: T + 'icons3.png' });
+  await p.click('.nav [data-t=devs]'); await p.waitForTimeout(2500); await p.screenshot({ path: T + 'icons3.png' });
   for (let y = 0; y < 4000; y += 500) { await scrollAll(y); await p.waitForTimeout(250); all.push(...await measure('devices@' + y)); }
   await p.screenshot({ path: T + 'icons4.png' });
   errs.push(...new Set(all)); console.log(errs.join('\n') || 'no errors'); await b.close();
