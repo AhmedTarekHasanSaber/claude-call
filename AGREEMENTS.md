@@ -529,6 +529,15 @@ Rules for whoever changes this project (a person or Claude):
   the span (every 5 min on the last minutes, day names on the week, Saturdays' dates on the month, month names on 3
   months), and a finger on the chart shows a thin line and «when · ms · highest» there (`pingSvg`, `scrub`; the sheet
   doesn't take that drag). Both charts (last minutes and the periods) share it.
+## A dated chart over the power buttons (he said Dec 18: «اعملي رسم بياني فوق زراير الكهربا بالتواريخ زي اللي في الـ ping»)
+- «الكهربا» now draws, above its week / month / 3 months buttons, a bar chart of the outages on a dated day timeline, so
+  he sees at a glance how long each cut took (`cutsChart` in `powerView`): one bar per cut, its height = how long the cut
+  lasted, placed on the same day axis as the ping chart; tap a bar and it tells him when that cut was and how long it
+  lasted (`scrub`'s `at(e)` snaps to the nearest outage: «<date/time> · <duration>»). A caption says «دوس على أي عمود
+  يقولك الانقطاع ده كان إمتى وأخد وقت قد إيه». It reuses the ping chart's timeline and scrub so both pages feel the same.
+- He also said: «خلّي الانقطاعات في أي رسم بياني باللون الأحمر». Outages are red everywhere now — the ping chart's cut
+  bands (`.pingchart.per rect.cut`, a clearer `rgba(242,68,58,.42)`) and this chart's bars (`.pingchart.cuts rect.cutbar`,
+  solid `--red #f2443a`). `--red` is the one red used; traffic-kind hues never clash with it.
 ## On-prem first: the house doesn't hang on anyone's service (he said Dec 16)
 His words: «الهدف بتاعي اني اخلي كل حاجه قدر المستطاع on prem بحيث لو حصل اي ظروف و مثلا اشتراك كلود اتقفل او اتسرق او حتي
 الانترنت قطع . يبقي معظم الخدمات شغاله عادي on prem … مش عايز مثلا github يبقي عائق لانه cicd فوظيفته التطوير فقط».
@@ -690,7 +699,22 @@ build it a portal «زي الـ native appz» that shows up first thing, and run
   `autolaunch on|off`. Reading a stored key before each burst (`_udap_ready`, cached 90 s).
 - Casting still works too (`house lgtv play <url>` / `clip`): it is a DLNA renderer. Dec 18 it set the URI but dropped
   to STOPPED — fixed by sending the DLNA contentFeatures on the protocolInfo and giving Play a longer timeout (NetCast
-  delays the Play response while it buffers). Tests: `LgTvProbe`, `LgTvDlna`, `LgTvPortal`, `LgTvUdap`.
+  delays the Play response while it buffers).
+- DLNA port discovery (Dec 18): NetCast serves its UPnP device description on a port that **changes between boots**
+  (seen :1521, then :1717 / :1807), so the old hardcoded `:1521` made casting and volume fail the moment the TV
+  rebooted onto another port. Now `_lgtv_dlna_urls(ip)` reads the description URL from the SSDP `LOCATION` header,
+  fetches it (reading enough bytes, `n=20000`, to reach the service list — `_http_peek` gained an `n` budget),
+  and `_dlna_services_from` pulls the AVTransport / RenderingControl `controlURL`s out of it (made absolute against the
+  description's host:port); `:1521` is only a last-resort fallback when no SSDP answer comes. Cached 10 min. Tests:
+  `LgTvDlnaDiscovery`.
+- The «LG TV» tile (Dec 18, in «الأجهزة»): its own tile next to «Haier TV», with everything he can do to the set —
+  افتح الشكل الجديد (`lgtv browser`, opens `/tv2`), ابعت آخر كليب (`clip`), صوت أوطى / أعلى (relative: the NAS reads the
+  volume over DLNA then nudges ±4, since NetCast has no step verb), خلّيه يفتح لوحده / بطّل الفتح التلقائي
+  (`autolaunch on|off`), وقّف العرض (`stop`). Each button sends `devices act what=lgtv v=<verb> [arg=…]`, routed through
+  `lgtv_cmd` on the NAS (relative volume handled in the act branch). Test: `LgTvAct`.
+- The old Haier Android TV tile is renamed «Haier TV» everywhere (the tile, both its on/off menus, and the home
+  «Haier TV» shortcut) now that there are two TVs — a device's name is one name everywhere. Tests: `LgTvProbe`,
+  `LgTvDlna`, `LgTvPortal`, `LgTvUdap`.
 - He wasn't happy with the plain portal and asked (Dec 18): can't we format it and put a better system? No — the set is
   locked (signed firmware, locked bootloader, no OS exists for its chip; a factory reset only restores the same NetCast).
   I laid out the real trilemma (pick two of software-only / modern-looking / snappy) and **he chose: the NAS renders a

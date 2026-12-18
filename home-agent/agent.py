@@ -7381,11 +7381,11 @@ def _scan_ports(ip, ports, t=1.0):
     for th in ths: th.join(t + 0.5)
     return sorted(found)
 
-def _http_peek(url, t=4):
+def _http_peek(url, t=4, n=3000):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "UDAP/2.0 Claude-Call"})
         with urllib.request.urlopen(req, timeout=t) as f:
-            return getattr(f, "status", f.getcode()), f.read(3000).decode("utf-8", "replace")
+            return getattr(f, "status", f.getcode()), f.read(n).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:   # 401/404 still proves the endpoint is there
         return e.code, (e.read(600).decode("utf-8", "replace") if hasattr(e, "read") else "")
     except Exception as e:
@@ -7471,19 +7471,39 @@ _LGTV_DLNA = {"at": 0, "ip": "", "av": "", "rc": ""}
 def _xml_esc(s):
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
-def _lgtv_dlna_urls(ip):
-    """The TV's AVTransport / RenderingControl control URLs, from its device description on :1521 (cached 10 min)."""
-    if _LGTV_DLNA["ip"] == ip and _LGTV_DLNA["av"] and time.time() - _LGTV_DLNA["at"] < 600:
-        return _LGTV_DLNA
+def _dlna_services_from(xml, base):
+    """Pull the AVTransport / RenderingControl control URLs out of a UPnP device description, making each absolute
+    against `base` (scheme://host:port of the description) when the controlURL is relative."""
     av = rc = ""
-    _, body = _http_peek(f"http://{ip}:1521/", t=5)
-    for blk in re.findall(r"<service>.*?</service>", body or "", re.S):
-        tm = re.search(r"<serviceType>([^<]+)</serviceType>", blk); cm = re.search(r"<controlURL>([^<]+)</controlURL>", blk)
+    for blk in re.findall(r"<service>.*?</service>", xml or "", re.S):
+        tm = re.search(r"<serviceType>([^<]+)</serviceType>", blk); cm = re.search(r"<controlURL>([^<]*)</controlURL>", blk)
         if not (tm and cm): continue
         ctl = cm.group(1).strip()
-        if not ctl.startswith("http"): ctl = f"http://{ip}:1521" + ("" if ctl.startswith("/") else "/") + ctl
+        if not ctl: continue
+        if not ctl.startswith("http"): ctl = base + ("" if ctl.startswith("/") else "/") + ctl
         if "AVTransport" in tm.group(1): av = ctl
         elif "RenderingControl" in tm.group(1): rc = ctl
+    return av, rc
+
+def _lgtv_dlna_urls(ip):
+    """The TV's AVTransport / RenderingControl control URLs, read from its UPnP device description (cached 10 min).
+    NetCast serves the description on a port that changes between boots (seen :1521, then :1717 / :1807), so the port
+    is discovered from the SSDP LOCATION rather than hardcoded; :1521 is only a last-resort fallback. The description
+    is longer than a quick peek, so read enough of it (n) to reach the service list."""
+    if _LGTV_DLNA["ip"] == ip and _LGTV_DLNA["av"] and time.time() - _LGTV_DLNA["at"] < 600:
+        return _LGTV_DLNA
+    locs = []
+    for r in _ssdp(ip):
+        m = re.search(r"(?im)^LOCATION:\s*(\S+)", r["raw"])
+        if m and m.group(1).strip() not in locs: locs.append(m.group(1).strip())
+    if not locs: locs = [f"http://{ip}:1521/"]   # no SSDP answer: try the old default port
+    av = rc = ""
+    for loc in locs[:6]:
+        bm = re.match(r"(?i)(https?://[^/]+)", loc); base = bm.group(1) if bm else f"http://{ip}:1521"
+        _, body = _http_peek(loc, t=5, n=20000)
+        a, c = _dlna_services_from(body, base)
+        av = av or a; rc = rc or c
+        if av and rc: break
     _LGTV_DLNA.update({"at": time.time(), "ip": ip, "av": av, "rc": rc})
     return _LGTV_DLNA
 
@@ -8267,6 +8287,14 @@ def devices(msg):
             elif what == "tag_test":
                 n = req.get("name") or ""
                 tag_last.clear(); res = "ياسمينا: " + yasmina_say(tag_phrase(f"Detected movement by {n}") or n)
+            elif what == "lgtv":   # the «LG TV» tile (Dec 18): each button sends a verb, routed through lgtv_cmd
+                v = str(req.get("v") or "state"); arg = str(req.get("arg") or "")
+                if v in ("vol_up", "vol_down"):   # relative volume: read what it's on now over DLNA, then nudge it
+                    try: cur = int((json.loads(lgtv_state()) or {}).get("volume") or 0)
+                    except (ValueError, TypeError): cur = 0
+                    res = lgtv_volume(cur + (4 if v == "vol_up" else -4))
+                else:
+                    res = lgtv_cmd((v + " " + arg).strip())
         print("devices:", op, res[:80], flush=True)
         if op == "act": diag(f"devices act {req.get('what')}: {res[:200]}")
         ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()})

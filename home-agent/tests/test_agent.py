@@ -2015,6 +2015,98 @@ class LgTvDlna(Base):
         self.assertEqual(st["state"], "PLAYING"); self.assertEqual(st["volume"], "12")
 
 
+class LgTvDlnaDiscovery(Base):
+    """Dec 18: NetCast serves its UPnP device description on a port that changes between boots (seen :1521, then
+    :1717 / :1807), so the AVTransport / RenderingControl control URLs are discovered from the SSDP LOCATION, never
+    hardcoded. Before this, :1521 was assumed and casting / volume broke the moment the TV rebooted onto another port."""
+    DESC = ('<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><device>'
+            '<friendlyName>LG TV</friendlyName><serviceList>'
+            '<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>'
+            '<controlURL>/udap/api/AVTransport/control</controlURL></service>'
+            '<service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType>'
+            '<controlURL>RenderingControl/control</controlURL></service>'
+            '<service><serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType>'
+            '<controlURL>/cm/control</controlURL></service></serviceList></device></root>')
+
+    def setUp(self):
+        super().setUp(); agent._LGTV_DLNA.update({"at": 0, "ip": "", "av": "", "rc": ""})
+
+    def test_services_from_makes_relative_urls_absolute(self):
+        av, rc = agent._dlna_services_from(self.DESC, "http://10.0.3.200:1807")
+        self.assertEqual(av, "http://10.0.3.200:1807/udap/api/AVTransport/control")   # leading slash kept once
+        self.assertEqual(rc, "http://10.0.3.200:1807/RenderingControl/control")       # no slash → one added
+
+    def test_services_from_keeps_an_absolute_control_url(self):
+        xml = ("<root><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>"
+               "<controlURL>http://10.0.3.200:9999/AV</controlURL></service></serviceList></root>")
+        av, rc = agent._dlna_services_from(xml, "http://10.0.3.200:1807")
+        self.assertEqual(av, "http://10.0.3.200:9999/AV"); self.assertEqual(rc, "")   # absolute kept as-is; no RC present
+
+    def test_services_from_ignores_empty_or_missing(self):
+        xml = ("<root><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>"
+               "<controlURL></controlURL></service>"                     # empty controlURL → skipped
+               "<service><controlURL>/x/control</controlURL></service></root>")   # no serviceType → skipped
+        self.assertEqual(agent._dlna_services_from(xml, "http://tv:1"), ("", ""))
+
+    def test_urls_discovered_from_the_ssdp_location_port(self):
+        ssdp = [{"from": "10.0.3.200", "raw": "HTTP/1.1 200 OK\r\nLOCATION: http://10.0.3.200:1807/udap_dmr.xml\r\n\r\n"}]
+        peeks = []
+        def fake_peek(url, t=4, n=3000): peeks.append((url, n)); return 200, self.DESC
+        with mock.patch.object(agent, "_ssdp", return_value=ssdp), \
+             mock.patch.object(agent, "_http_peek", side_effect=fake_peek):
+            u = agent._lgtv_dlna_urls("10.0.3.200")
+        self.assertEqual(u["av"], "http://10.0.3.200:1807/udap/api/AVTransport/control")   # :1807, not the old :1521
+        self.assertEqual(u["rc"], "http://10.0.3.200:1807/RenderingControl/control")
+        self.assertEqual(peeks[0][0], "http://10.0.3.200:1807/udap_dmr.xml")   # fetched the LOCATION itself
+        self.assertGreaterEqual(peeks[0][1], 20000)   # read enough bytes to reach the service list (desc > a quick peek)
+
+    def test_falls_back_to_1521_when_no_ssdp_answer(self):
+        with mock.patch.object(agent, "_ssdp", return_value=[]), \
+             mock.patch.object(agent, "_http_peek", return_value=(200, self.DESC)) as hp:
+            u = agent._lgtv_dlna_urls("10.0.3.200")
+        self.assertIn(":1521/", hp.call_args[0][0])                       # last-resort default port tried
+        self.assertTrue(u["av"].startswith("http://10.0.3.200:1521/"))
+
+    def test_result_is_cached_for_ten_minutes(self):
+        ssdp = [{"from": "10.0.3.200", "raw": "LOCATION: http://10.0.3.200:1807/d.xml\r\n"}]
+        with mock.patch.object(agent, "_ssdp", return_value=ssdp) as ss, \
+             mock.patch.object(agent, "_http_peek", return_value=(200, self.DESC)):
+            agent._lgtv_dlna_urls("10.0.3.200"); agent._lgtv_dlna_urls("10.0.3.200")   # twice in a row
+        self.assertEqual(ss.call_count, 1)   # the second is served from cache: no fresh SSDP / fetch
+
+
+class LgTvAct(Base):
+    """Dec 18: the «LG TV» tile's buttons each send `devices act what=lgtv` with a verb (v); the NAS routes it through
+    lgtv_cmd. «صوت أوطى / أعلى» are relative: read the volume now over DLNA, then nudge it ±4 (NetCast has no step verb)."""
+    def setUp(self):
+        super().setUp(); self.cmds = []
+        self._orig = (agent.lgtv_cmd, agent.lgtv_state, agent.lgtv_volume, agent.devices_state)
+        agent.lgtv_cmd = lambda c: (self.cmds.append(c) or "✓ " + c)
+        agent.devices_state = lambda: {"ok": 1}
+    def tearDown(self):
+        agent.lgtv_cmd, agent.lgtv_state, agent.lgtv_volume, agent.devices_state = self._orig
+    def act(self, **extra):
+        agent.devices({"id": "r1", "command": json.dumps({"op": "act", "what": "lgtv", **extra})})
+        return [a for a in self.pub if a and a[0] == "st"][-1][1]
+
+    def test_a_verb_is_routed_through_lgtv_cmd(self):
+        st = self.act(v="browser")
+        self.assertEqual(self.cmds, ["browser"]); self.assertIn("browser", st["result"]); self.assertIn("ok", st["state"])
+    def test_a_verb_with_an_argument(self):
+        self.act(v="autolaunch", arg="on"); self.assertEqual(self.cmds, ["autolaunch on"])
+    def test_default_verb_is_state(self):
+        self.act(); self.assertEqual(self.cmds, ["state"])   # no v → ask the TV's state
+    def test_volume_up_reads_then_nudges_by_four(self):
+        agent.lgtv_state = lambda: json.dumps({"state": "PLAYING", "volume": 12})
+        got = []; agent.lgtv_volume = lambda v: (got.append(v) or f"الصوت {v} ✓")
+        st = self.act(v="vol_up")
+        self.assertEqual(got, [16]); self.assertIn("16", st["result"]); self.assertEqual(self.cmds, [])   # not via lgtv_cmd
+    def test_volume_down_with_no_known_volume_treats_it_as_zero(self):
+        agent.lgtv_state = lambda: json.dumps({"state": "off_or_unreachable"})   # no volume key (TV off)
+        got = []; agent.lgtv_volume = lambda v: (got.append(v) or "x")
+        self.act(v="vol_down"); self.assertEqual(got, [-4])   # 0 - 4, never a crash
+
+
 class LgTvPortal(Base):
     """Dec 18: the portal the LG TV's 2012 browser opens over plain HTTP on the LAN (the home page + live camera JPEGs).
     It is served only on the LAN face, never on the outside door, and a camera name can't escape the snapshot folder."""

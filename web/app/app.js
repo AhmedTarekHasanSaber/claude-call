@@ -92,6 +92,7 @@
     recents: '<svg viewBox="0 0 256 256"><path d="M224,128A96,96,0,0,1,62.11,197.82a8,8,0,1,1,11-11.64A80,80,0,1,0,71.43,71.43C67.9,75,64.58,78.51,61.35,82L77.66,98.34A8,8,0,0,1,72,112H32a8,8,0,0,1-8-8V64a8,8,0,0,1,13.66-5.66L50,70.7c3.22-3.49,6.54-7,10.06-10.55A96,96,0,0,1,224,128ZM128,72a8,8,0,0,0-8,8v48a8,8,0,0,0,3.88,6.86l40,24a8,8,0,1,0,8.24-13.72L136,123.47V80A8,8,0,0,0,128,72Z"/></svg>',
     gear: '<svg viewBox="0 0 256 256"><path d="M216,130.16q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.6,107.6,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.29,107.29,0,0,0-26.25-10.86,8,8,0,0,0-7.06,1.48L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.6,107.6,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></svg>',
     home: '<svg viewBox="0 0 256 256"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></svg>',
+    devices: '<svg viewBox="0 0 256 256"><rect x="40" y="40" width="72" height="72" rx="18"/><rect x="144" y="40" width="72" height="72" rx="18"/><rect x="40" y="144" width="72" height="72" rx="18"/><rect x="144" y="144" width="72" height="72" rx="18"/></svg>',
     bt: '<svg viewBox="0 0 256 256"><path d="M200,176a8,8,0,0,1-3.2,6.4l-64,48A8,8,0,0,1,128,232a8,8,0,0,1-8-8V144L68.8,182.4a8,8,0,0,1-9.6-12.8L114.67,128,59.2,86.4a8,8,0,0,1,9.6-12.8L120,112V32a8,8,0,0,1,12.8-6.4l64,48a8,8,0,0,1,0,12.8L141.33,128l55.47,41.6A8,8,0,0,1,200,176Z"/></svg>',
     tick: '<svg viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>',
     check: '<svg viewBox="0 0 256 256"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM205.66,85.66l-96,96a8,8,0,0,1-11.32,0l-40-40a8,8,0,0,1,11.32-11.32L104,164.69l90.34-90.35a8,8,0,0,1,11.32,11.32Z"/></svg>',
@@ -881,6 +882,7 @@
     else if (tab === "net") body = netTab();
     else if (tab === "callers") body = `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>مين يكلمني</h1></div>
       <p class="hint-p">لكل برنامج اختار يكلمك في إيه، أو اقفله خالص. لو قفلته، طلباته هتفضل على الكمبيوتر بس.</p>${callersCard()}`;
+    else if (tab === "devs") body = "";   // «الأجهزة» tab: devicesSheet draws itself into .home right after the render (below)
     else body = settingsTab(s);
     // a redraw after a tap (a switch, a toggle, a refresh) keeps the page where it was: it jumped to the top before
     // (he asked, Dec 12: «وضع الطيران»). Only a new tab starts at the top.
@@ -896,6 +898,7 @@
         <button data-t="recents" class="${tab === "recents" ? "on" : ""}">${I.recents}<span class="nl">السجل</span></button>
         <button data-t="cams" class="${tab === "cams" ? "on" : ""}"><svg viewBox="0 0 256 256">${DEV_ICONS.camOn}</svg><span class="nl">الكاميرات</span></button>
         <button data-t="net" class="${tab === "net" ? "on" : ""}"><svg viewBox="0 0 256 256">${DEV_ICONS.wifi}</svg><span class="nl">الشبكة</span></button>
+        <button data-t="devs" class="${tab === "devs" ? "on" : ""}">${I.devices}<span class="nl">الأجهزة</span></button>
         <button data-t="callers" class="${tab === "callers" ? "on" : ""}">${I.people}<span class="nl">المتصلين</span></button>
         <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}<span class="nl">الإعدادات</span></button>
       </nav>`;
@@ -903,6 +906,7 @@
     if (tab === "settings") arrangeSettings();
     if (tab === "cams") bindCams();
     if (tab === "net") bindNet();
+    if (tab === "devs") devicesSheet(null, app.querySelector(".home"));   // the devices screen, drawn inside the tab
     app.querySelectorAll(".nav button").forEach((b) => b.onclick = () => { if (tab === b.dataset.t) return; renderHome.from = tab; tab = b.dataset.t; sessionStorage.setItem("tab", tab); renderHome(); });
     // the menu's moves (he sent the Etisalat app's video for them, Dec 12): a bubble slides from the old tab to the new one,
     // the new page comes in from the side it was tapped on, its cards rise one after another
@@ -913,7 +917,7 @@
         if (prev && prev !== cur && !keep) {
           pill.classList.add("still"); place(prev); void pill.offsetWidth; pill.classList.remove("still");
           requestAnimationFrame(() => { place(cur); pill.classList.add("moving"); setTimeout(() => pill.classList.remove("moving"), 420); });
-          const order = ["home", "recents", "cams", "net", "callers", "settings"], dir = order.indexOf(tab) > order.indexOf(from) ? "l" : "r";   // RTL: the next tab is to the left
+          const order = ["home", "recents", "cams", "net", "devs", "callers", "settings"], dir = order.indexOf(tab) > order.indexOf(from) ? "l" : "r";   // RTL: the next tab is to the left
           const hm = app.querySelector(".home"); hm.classList.add("enter", "from-" + dir); setTimeout(() => hm.classList.remove("enter", "from-l", "from-r"), 700);
           cur.classList.add("pop"); setTimeout(() => cur.classList.remove("pop"), 400);
         } else { pill.classList.add("still"); place(cur); requestAnimationFrame(() => pill.classList.remove("still")); }
@@ -1049,7 +1053,7 @@
   // one-tap shortcuts on the home screen for what he does most (each goes straight to the NAS, the answer as a toast)
   const QUICK = [
     ["cams", "الكاميرات على التلفزيون", P.cam], ["clip", "آخر حدث على التلفزيون", P.film], ["desk", "المكتب", P.desk],
-    ["tv", "التلفزيون", P.tv], ["yas", "سكّت ياسمينا", P.mute],
+    ["tv", "Haier TV", P.tv], ["yas", "سكّت ياسمينا", P.mute],
   ];
   // the live view's shortcut is dimmed while the cameras are off on the TV and lit while they show (he said Dec 17
   // «ايكون البث الحي المفروض يبقي مقفول او dimmd و الكاميرات مقفوله»)
@@ -1067,7 +1071,7 @@
     else if (k === "desk") actionMenu("المكتب", "", true, [["الشغل (قعدة)", () => act({ op: "act", what: "desk", args: ["go", "WORKING"] }, "المكتب بيتحرك…")],
       ["الوصول (وقوف)", () => act({ op: "act", what: "desk", args: ["go", "ARRIVING"] }, "المكتب بيتحرك…")],
       ["المشي", () => act({ op: "act", what: "desk", args: ["go", "AWAY"] }, "المكتب بيتحرك…")], ["وقّفه", () => act({ op: "act", what: "desk", args: ["stop"] })]]);
-    else if (k === "tv") actionMenu("التلفزيون", "", true, [["شغّله", () => act({ op: "act", what: "tv_on" }, "بشغّل التلفزيون… ممكن ياخد دقيقة")],
+    else if (k === "tv") actionMenu("Haier TV", "", true, [["شغّله", () => act({ op: "act", what: "tv_on" }, "بشغّل التلفزيون… ممكن ياخد دقيقة")],
       ["وقّف / كمّل اللي شغال", () => act({ op: "act", what: "tv_pause" })],
       { apps: { label: "افتح برنامج (لو التلفزيون مقفول هيفتحه الأول)", list: tvAppList(st), open: (id, name) => act({ op: "act", what: "tv_app", app: id }, `بفتح ${name} على التلفزيون… ممكن ياخد دقيقة`) } },
       { recent: { label: "كمّل اللي كنت بتتفرج عليه (Plex)", load: () => nasDevices({ op: "tv_recent" }).then((b) => b.recent || []),
@@ -2092,8 +2096,8 @@
         .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
     }, risky]));
   }
-  function devicesSheet(then) {   // then: "usage" / "power" opens that page over it at once
-    const sheet = document.createElement("div");
+  function devicesSheet(then, mount) {   // then: "usage"/"power" opens that page over it at once. mount: a page element to
+    const sheet = mount || document.createElement("div");   // draw inside (the «الأجهزة» tab) instead of a full-screen sheet
     // the last state shows at once (kept on the phone); the NAS's fresh answer replaces it a moment later
     let d = null, err = "", busy = "", pend = "", stale = false, old = 0;   // old: the saved copy's time, while the NAS doesn't answer
     try { d = JSON.parse(localStorage.getItem("devState") || "null"); stale = !!d; } catch (e) { d = null; }
@@ -2161,12 +2165,44 @@
         return pingSvg(pg[0][0] - 30, pg[pg.length - 1][0] + 30, pg.map((x) => ({ t: x[0], v: x[1] })), 0,
           () => `الـ ping آخر ${v.length} دقيقة · أعلى ${Math.max(...v)} ms · أقل ${Math.min(...v)} ms`);
       };
+      // «الكهربا»: the outages over the chosen period as red bars (the taller, the longer), on the same date timeline as
+      // the ping chart (he asked Dec 18: «رسم بياني فوق زراير الكهربا بالتواريخ زي اللي عاملهولي فال ping … اعرف الانقطاعات اخدت وقت قد ايه»).
+      // A finger on a bar says exactly when it was and how long (reuses the same scrub as the ping chart, cuts branch).
+      const cutsChart = () => {
+        const now = Date.now() / 1000, t0 = now - per * 86400, t1 = now;
+        const inv = cuts.filter((c) => c.to > t0 && c.from < t1);
+        if (!inv.length) return "";
+        const W = 340, H = 80, X = (t) => Math.max(0, Math.min(W, (t - t0) / (t1 - t0) * W));
+        const longest = Math.max(...inv.map((c) => c.to - c.from), 120);
+        const bars = inv.map((c) => { const x = X(c.from), w = Math.max(3, X(Math.min(c.to, t1)) - x), h = Math.max(7, (c.to - c.from) / longest * (H - 14));
+          return `<rect class="cutbar" x="${x.toFixed(1)}" y="${(H - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>`; }).join("");
+        const span = t1 - t0, ticks = [], dd = new Date(t0 * 1000); dd.setHours(0, 0, 0, 0);
+        for (; dd.getTime() / 1000 < t1; dd.setDate(dd.getDate() + 1)) { const t = dd.getTime() / 1000; if (t <= t0) continue;
+          if (span <= 8 * 86400) ticks.push([t, tl(t, { weekday: "short" }), t + 43200]);
+          else if (span <= 32 * 86400) { if (dd.getDay() === 6) ticks.push([t, tl(t, { day: "numeric", month: "numeric" })]); }
+          else if (dd.getDate() === 1) ticks.push([t, tl(t, { month: "short" })]); }
+        const grid = ticks.map(([t]) => `<line class="tk" x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="0" y2="${H}"/>`).join("");
+        const labs = ticks.filter(([t, , lt]) => (lt || t) < t1 - (t1 - t0) * 0.03).map(([t, l, lt]) => `<small style="left:${(X(lt || t) / W * 100).toFixed(2)}%">${esc(l)}</small>`).join("");
+        chartPts = { t0, t1, step: 86400, cuts: inv.map((c) => ({ t: (c.from + c.to) / 2, from: c.from, to: c.to })) };
+        return `<div class="pingchart per cuts"><div class="pcw" id="pcw"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line class="cbase" x1="0" x2="${W}" y1="${(H - 0.5).toFixed(1)}" y2="${(H - 0.5).toFixed(1)}"/>${grid}${bars}</svg>
+          <i class="pcm" id="pcm"></i><b class="pctip" id="pctip"></b></div><div class="pcx">${labs}</div>
+          <small>دوس على أي عمود يقولك الانقطاع ده كان إمتى وأخد وقت قد إيه</small></div>`;
+      };
       // a finger on the chart: a thin line and «when · how much» at that point (the sheet doesn't take the drag)
       const scrub = () => {
         const w = m.querySelector("#pcw"); if (!w || !chartPts) return;
         const mk = w.querySelector("#pcm"), tip = w.querySelector("#pctip"); let hide = 0;
         const at = (e) => {
           const r = w.getBoundingClientRect(), fx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), c = chartPts, t = c.t0 + fx * (c.t1 - c.t0);
+          if (c.cuts) {   // the power chart: snap to the nearest outage and say when it was and how long it took
+            let bc = null; c.cuts.forEach((x) => { if (!bc || Math.abs(x.t - t) < Math.abs(bc.t - t)) bc = x; });
+            if (!bc) return;
+            const bx = (bc.t - c.t0) / (c.t1 - c.t0) * 100;
+            tip.textContent = tl(bc.from, { weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" }) + " · " + dur(bc.to - bc.from);
+            mk.style.left = bx + "%"; tip.style.left = "0"; const tw = tip.offsetWidth / r.width * 50;
+            tip.style.left = Math.max(tw, Math.min(100 - tw, bx)) + "%"; w.classList.add("on"); clearTimeout(hide);
+            return;
+          }
           let best = null; c.pts.forEach((x) => { if (x.v != null && (!best || Math.abs(x.t - t) < Math.abs(best.t - t))) best = x; });
           if (!best) return;
           const bx = (best.t - c.t0) / (c.t1 - c.t0) * 100;
@@ -2189,7 +2225,7 @@
         m.innerHTML = `<div class="sheet-bg show" id="pwbg"></div><div class="sheet show alwsheet powview"><div>
         <h3>${isNet ? "خط النت" : "الكهربا"} ${isNet ? (p.down ? `<small class="warn">قاطع ${ago(p.down)}</small>` : `<small class="ok">شغال${p.ping != null ? " · " + p.ping + " ms" : ""}${cuts[0] ? " · من غير قطع " + ago(cuts[0].to).replace("من ", "من ") : ""}</small>`)
           : `<small class="ok">شغالة${p.since ? " " + ago(p.since).replace("من", "من غير قطع من") : ""}</small>`}</h3>
-        ${isNet ? (chartPts = null, pingPer() || pingNow()) : ""}
+        ${isNet ? (chartPts = null, pingPer() || pingNow()) : (chartPts = null, cutsChart())}
         <div class="pwstats">${PER.map(([n, l]) => { const x = inDays(n); return `<button class="pwp${n === per ? " on" : ""}" data-per="${n}"><b>${x.length}</b><small>${x.length === 1 ? "قطع واحد" : "مرة قطع"}<br>${l}<br>${x.length ? dur(total(x)) : "—"}</small></button>`; }).join("")}</div>
         <div class="sec">الانقطاعات · ${PER.find((x) => x[0] === per)[1]}</div>
         ${sel.length ? `<div class="card">${sel.map((c) => `<div class="row"><div class="ri"><b>${fmt(c.from)}</b><small>لحد ${new Date(c.to * 1000).toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" })} · ${dur(c.to - c.from)}</small></div></div>`).join("")}</div>`
@@ -2482,12 +2518,15 @@
             <small class="rhint">${t.last ? "آخر حاجة: " + esc(t.last) + " (" + esc((d.cats.find((c) => c[0] === t.last_cat) || ["", t.last_cat])[1]) + ")" : "لسه ماوصلش منه حاجة"}
               · <a href="#" data-try="${i}">جرّب</a></small>
           </div>`).join("") : "";
-      const prev = sheet.querySelector(".devsheet"), top = prev ? prev.scrollTop : 0;   // a tap redraws: stay where he was
-      sheet.innerHTML = `<div class="sheet-bg show" id="dvbg"></div><div class="sheet show alwsheet devsheet"><div>
-        <h3>الأجهزة${stale ? ` <small class="dstale">بيتحدّث…</small>` : ""}</h3>${old ? `<div class="dold">${esc(oldNote())}</div>` : ""}
+      const prev = sheet.querySelector(".devsheet"), top = mount ? sheet.scrollTop : (prev ? prev.scrollTop : 0);   // a tap redraws: stay where he was
+      // «الأجهزة» is now a tab of its own (he asked Dec 18): as a tab it draws inside the page (`mount`), with no sheet
+      // chrome or «تمام»; opened from a button (settings, a home shortcut) it stays the full-screen sheet it always was.
+      const inner = `
+        ${mount ? "" : `<h3>الأجهزة${stale ? ` <small class="dstale">بيتحدّث…</small>` : ""}</h3>`}${old ? `<div class="dold">${esc(oldNote())}</div>` : ""}
         ${!d ? `<div class="empty">${err ? esc(err) : "بجيب الإعدادات من الـ NAS…"}</div>` : `
         <div class="dtiles">
-          ${tile("tv", "التلفزيون", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
+          ${tile("tv", "Haier TV", tvOn(), DEV_ICONS.tv, "#4fb4ff", "#1747b8", tvOn() ? "شغال" : /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة")}
+          ${tile("lgtv", "LG TV", true, DEV_ICONS.tv, "#ff7a52", "#b53417", "الشكل الجديد والكاميرات · دوس للاختيارات")}
           ${tile("spk", "ياسمينا", yasOn(), yasOn() ? DEV_ICONS.spkOn : DEV_ICONS.spkOff, "#34e0b4", "#0a7a6a", yasSub())}
           ${tile("power", "الكهربا", true, DEV_ICONS.bolt, "#ffd84d", "#c98a00", powerSub())}
           ${tile("desk", "المكتب", !!(d.desk && d.desk.h != null && !d.desk.fault), DEV_ICONS.desk, "#c9a27a", "#7a4f2a", deskSub())}
@@ -2499,11 +2538,13 @@
         <div class="dhead"><span>النسخة: ${esc(d.agent || "؟")}</span><small>بيجيب آخر تحديث من GitHub</small></div>
         <div class="pills"><button class="opt small" data-act="nas_update">حدّث الـ NAS</button></div>`}
         ${busy ? `<div class="empty">${esc(busy)}</div>` : ""}
-        <button class="opt" id="dvdone">تمام</button></div></div>`;
-      sheet.querySelector(".devsheet").scrollTop = top;
+        ${mount ? "" : `<button class="opt" id="dvdone">تمام</button>`}`;
+      sheet.innerHTML = mount
+        ? `<div class="oneui-head" style="height:18vh;min-height:120px"><h1>الأجهزة${stale ? ` <small class="dstale">بيتحدّث…</small>` : ""}</h1></div><div class="devsheet devtab"><div>${inner}</div></div>`
+        : `<div class="sheet-bg show" id="dvbg"></div><div class="sheet show alwsheet devsheet"><div>${inner}</div></div>`;
+      if (mount) sheet.scrollTop = top; else sheet.querySelector(".devsheet").scrollTop = top;
       Arrange.on(sheet.querySelector(".dtiles"), "devices", (e) => e.dataset.tile);
-      sheet.querySelector("#dvbg").onclick = close;
-      sheet.querySelector("#dvdone").onclick = close;
+      if (!mount) { sheet.querySelector("#dvbg").onclick = close; sheet.querySelector("#dvdone").onclick = close; }
       if (!d) return;
       const save = (patch, msg) => run({ op: "set", ...patch }, msg || "✓ اتحفظ");
       sheet.querySelectorAll("[data-tile]").forEach((b) => b.onclick = () => {
@@ -2547,8 +2588,22 @@
           open: (id, name) => { d.tv = "on"; pend = "tv"; run({ op: "act", what: "tv_app", app: id }, null, off ? `بفتح التلفزيون وبعده ${name}… ممكن ياخد دقيقة` : `بفتح ${name} على التلفزيون…`); } } });
         // its menu follows what it is now; while the NAS hasn't answered yet (Dec 15 he was stuck on «بجيب حالته» with no
         // menu at all) it opens at once with what works either way: on, pause, his apps (they turn it on), off
+        // the LG TV (the old NetCast one the NAS draws the modern screen for): its own menu, all it can do in one place
+        // (he asked Dec 18). Every item sends one verb to the NAS (act «lgtv»), routed through `lgtv_cmd`.
+        if (t === "lgtv") {
+          actionMenu("LG TV", "الشاشة اللي الـ NAS بيرسمها ويبعتها للتلفزيون", true, [
+            ["افتح الشكل الجديد على التلفزيون", () => run({ op: "act", what: "lgtv", v: "browser" }, null, "بفتح الشكل الجديد على التلفزيون…")],
+            ["ابعت آخر كليب للتلفزيون", () => run({ op: "act", what: "lgtv", v: "clip" }, null, "ببعت آخر كليب للـ LG TV…")],
+            ["صوت أوطى", () => nasDevices({ op: "act", what: "lgtv", v: "vol_down" }).then((b) => b.result || "✓"), false, true],
+            ["صوت أعلى", () => nasDevices({ op: "act", what: "lgtv", v: "vol_up" }).then((b) => b.result || "✓"), false, true],
+            ["خلّيه يفتح لوحده أول ما التلفزيون يشتغل", () => run({ op: "act", what: "lgtv", v: "autolaunch", arg: "on" }, null, "لحظة…")],
+            ["بطّل الفتح التلقائي", () => run({ op: "act", what: "lgtv", v: "autolaunch", arg: "off" }, null, "لحظة…")],
+            ["وقّف العرض على التلفزيون", () => run({ op: "act", what: "lgtv", v: "stop" }, null, "بوقّف العرض…")],
+          ]);
+          return;
+        }
         if (stale && t === "tv") {
-          actionMenu("التلفزيون", "بجيب حالته…", false, [
+          actionMenu("Haier TV", "بجيب حالته…", false, [
             ["شغّله", () => { d.tv = "on"; pend = "tv"; run({ op: "act", what: "tv_on" }, null, "بفتح التلفزيون… ممكن ياخد دقيقة"); }],
             ["وقّف / كمّل اللي شغال", () => run({ op: "act", what: "tv_pause" }, "✓")],
             tvApps(true), tvRecent(),
@@ -2559,14 +2614,14 @@
         // a tap opens the TV's options, on or off; the tile only shows its state (he said Dec 13: «مش عايز مجرد ماضغط
         // علي زرار التلفزيون يشتغل و يطفي، عايز لما ادخل اختار الاوبشنز من جوا»)
         if (t === "tv" && !tvOn()) {
-          actionMenu("التلفزيون", /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة", true, [
+          actionMenu("Haier TV", /asleep|off/.test(d.tv || "") ? "مقفول" : "مش باين على الشبكة", true, [
             ["شغّله", () => { d.tv = "on"; pend = "tv"; run({ op: "act", what: "tv_on" }, null, "بفتح التلفزيون… ممكن ياخد دقيقة"); }],
             tvApps(true), tvRecent(),
           ]);
           return;
         }
         if (t === "tv") {
-          actionMenu("التلفزيون", "شغال", true, [
+          actionMenu("Haier TV", "شغال", true, [
             ["وقّف / كمّل اللي شغال", () => run({ op: "act", what: "tv_pause" }, "✓")],
             { vol: { label: "صوت التلفزيون", get: () => nasDevices({ op: "tv_vol" }).then((b) => b.tvvol), set: (n) => nasDevices({ op: "tv_vol", set: n }).then((b) => b.tvvol) } },
             tvApps(false), tvRecent(),
@@ -2810,7 +2865,7 @@
       try { const b = await nasDevices(cmd); if (b.state) { d = b.state; keep(d); stale = false; } busy = ""; pend = ""; redraw(); toast(okMsg || b.result || "✓"); }
       catch (e) { busy = ""; pend = ""; redraw(); toast("مقدرتش أوصل للـ NAS: " + e.message); }
     };
-    const close = () => sheet.remove();
+    const close = () => { if (!mount) sheet.remove(); };   // the «الأجهزة» tab isn't closed with «تمام»; the nav leaves it
     // the NAS's answer comes while he may be scrolling: redraw when the finger is up; only the «بيتحدّث…» goes if nothing changed
     const redraw = (same) => Sheets.later(() => {
       if (!sheet.isConnected) return;
@@ -2818,7 +2873,7 @@
       if (same) { const t = sheet.querySelector(".dstale"); if (t) t.remove(); return; }
       draw();
     });
-    document.body.appendChild(sheet); draw();
+    if (!mount) document.body.appendChild(sheet); draw();
     // what he tapped opens over it; one that needs the NAS's state and has none saved yet opens when it comes
     let waitThen = "";
     const openThen = () => {

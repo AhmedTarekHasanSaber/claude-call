@@ -26,7 +26,7 @@ const { chromium } = require('playwright');
   });
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(1500);
   const navOk = await p.$$eval('.nav button', (a) => a.map((e) => e.dataset.t).join(','));
-  if (navOk !== 'home,recents,cams,net,callers,settings') errs.push('nav: ' + navOk);
+  if (navOk !== 'home,recents,cams,net,devs,callers,settings') errs.push('nav: ' + navOk);   // «الأجهزة» its own tab (Dec 18)
   const fits = await p.$eval('.nav', (e) => e.getBoundingClientRect().width <= 412);
   if (!fits) errs.push('nav wider than the phone');
   await p.evaluate(() => document.querySelector('.nav [data-t=cams]').click()); await p.waitForTimeout(3500);
