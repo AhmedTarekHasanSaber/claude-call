@@ -942,3 +942,14 @@ html.light .qr.typerow input{color:var(--text)}
 #cm_live.liveon .pro{box-shadow:0 0 0 3px color-mix(in srgb,#ff6b5a 35%,transparent),0 0 16px color-mix(in srgb,#ff6b5a 55%,transparent)}
 .quick button.liveoff span{opacity:.45;filter:grayscale(1)}
 .quick button.liveon span{color:#ff6b5a;filter:drop-shadow(0 0 6px color-mix(in srgb,#ff6b5a 70%,transparent))}
+/* «الشبكة»: each row is its own item (arranged one by one); rows next to each other join into one card */
+.arrbox>.nrow{background:var(--card);border-radius:26px;margin-bottom:14px}
+.arrbox>.nrow:has(+.nrow){border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}
+.arrbox>.nrow+.nrow{border-top-left-radius:0;border-top-right-radius:0}
+html.light .arrbox>.nrow{border-radius:22px;box-shadow:0 1px 2px rgba(60,20,30,.05),0 6px 22px -10px rgba(60,20,30,.18)}
+html.light .arrbox>.nrow:has(+.nrow){border-bottom-left-radius:0;border-bottom-right-radius:0}
+html.light .arrbox>.nrow+.nrow{border-top-left-radius:0;border-top-right-radius:0}
+.arrbox.arranging>.nrow{border-radius:18px!important;margin-bottom:8px!important}
+.arrbox.arranging>.nrow::before{display:none}
+#netarr{padding-top:8px}
+.arrbox.arranging{padding-bottom:96px}   /* the «تم» bar never covers the last row */

@@ -480,7 +480,12 @@ Rules for whoever changes this project (a person or Claude):
   الاستهلاك»: the tabs are الرئيسية · السجل · الكاميرات · الشبكة · المتصلين · الإعدادات (narrower buttons so six fit).
 - «الشبكة» (`netTab` / `bindNet`): the internet lines' bars (`homeLines`), خط النت (`devicesSheet("netq")`), على الشبكة
   (`netView`), استهلاك النت (`devicesSheet("usage")`), الراوتر (`hostMenu("router")`), الحاجات الممنوعة (`blocksSheet`,
-  moved here from the settings); arrangeable (key `net`).
+  moved here from the settings); arrangeable (key `netrows`).
+- Each row moves on its own (Dec 18 «عايز اعرف ارتب كل واحده من دول فالشاشه لوحدها بدل ماهما 2 category ولازم احركه
+  كله علي بعضه bulk»، then «لا شيل ال titles خالص و خليهم كلهم 1 layer»): no titles on this tab; the lines card and
+  each row (`.nrow`, ids line / net / usage / router / blocks) are items of `#netarr`, and the rows show as one card
+  (CSS `:has(+.nrow)` squares the joined corners). While arranging, the box gets room at the bottom so the «تم» bar
+  never covers the last row. Test `nettab_ui.js`.
 - «الأجهزة» has no camera tiles (live, clips, cameras) and no network tiles (usage, on the network, the line, the router):
   TV, Yasmina, power, desk, tags, the computers. Their pages still open through `devicesSheet(then)` from the tabs and
   home; a page that needs the state and has none saved opens when it comes (`waitThen`). Tests: `tvtile_ui.js`

@@ -1209,23 +1209,17 @@
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الشبكة</h1></div>
       <div class="arrbox" id="netarr">
-      ${lines ? `<div data-n="lines"><div class="sec">خطوط النت</div><div class="card netlines">${lines}</div></div>` : ""}
-      <div data-n="main"><div class="sec">النت والواي فاي</div>
-      <div class="card">
-        <button class="row" id="nt_line">${disc(q && q.down ? "#f2443a" : "#3a8dff", svg(DEV_ICONS.globe))}
+      ${lines ? `<div data-n="lines" class="nlines"><div class="card netlines">${lines}</div></div>` : ""}
+        <button class="row nrow" data-n="line" id="nt_line">${disc(q && q.down ? "#f2443a" : "#3a8dff", svg(DEV_ICONS.globe))}
           <div class="ri"><b>خط النت</b><small class="${q && q.down ? "bad" : ""}">${esc(qSub)}</small></div></button>
-        <button class="row" id="nt_net">${disc("#1fbf62", svg(DEV_ICONS.wifi))}
+        <button class="row nrow" data-n="net" id="nt_net">${disc("#1fbf62", svg(DEV_ICONS.wifi))}
           <div class="ri"><b>على الشبكة</b><small>${onN != null ? onN + " أجهزة متوصّلة دلوقتي" : "مين متوصّل بالواي فاي"}</small></div></button>
-        <button class="row" id="nt_usage">${disc("#19a7d6", svg(DEV_ICONS.chart))}
+        <button class="row nrow" data-n="usage" id="nt_usage">${disc("#19a7d6", svg(DEV_ICONS.chart))}
           <div class="ri"><b>استهلاك النت</b><small>${esc(uSub)} · مين بيسحب إيه</small></div></button>
-      </div></div>
-      <div data-n="ctl"><div class="sec">التحكم</div>
-      <div class="card">
-        <button class="row" id="nt_router">${disc("#12a5b8", svg(ICONS.router[2]))}
+        <button class="row nrow" data-n="router" id="nt_router">${disc("#12a5b8", svg(ICONS.router[2]))}
           <div class="ri"><b>الراوتر</b><small>${r ? (r.on ? "شغال · " : "مش باين · ") : ""}ريستارت والاختيارات</small></div></button>
-        <button class="row" id="blocks">${disc("#f2443a", I.lock)}
+        <button class="row nrow" data-n="blocks" id="blocks">${disc("#f2443a", I.lock)}
           <div class="ri"><b>الحاجات الممنوعة</b><small class="wrap">اللي اتوقف في البيت، وترجّع أي حاجة منهم</small></div></button>
-      </div></div>
       </div>`;
   }
   function bindNet() {
@@ -1236,7 +1230,8 @@
     on("nt_router", () => { const r = ((camsState() || {}).hosts || {}).router; if (r) hostMenu("router", r); else toast("لسه مفيش بيانات من الـ NAS"); });
     on("blocks", () => blocksSheet());
     app.querySelectorAll(".netlines [data-h]").forEach((b) => b.onclick = () => devicesSheet("usage"));
-    Arrange.on(app.querySelector("#netarr"), "net", (e) => e.dataset.n);
+    // each row on its own, no titles (Dec 18: «ارتب كل واحده لوحدها»… «شيل ال titles خالص و خليهم كلهم 1 layer»)
+    Arrange.on(app.querySelector("#netarr"), "netrows", (e) => e.dataset.n);
     if (!UsageCache.get() && !bindNet.usage) { bindNet.usage = 1; UsageCache.refresh().then((c) => { bindNet.usage = 0; if (c && tab === "net") renderHome(); }).catch(() => { bindNet.usage = 0; }); }
     if (!bindNet.asked || Date.now() - bindNet.asked > 60000) { bindNet.asked = Date.now();
       nasDevices({ op: "get" }).then((b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} if (tab === "net") renderHome(); } }).catch(() => {}); }
