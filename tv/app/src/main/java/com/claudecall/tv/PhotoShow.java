@@ -87,32 +87,29 @@ public class PhotoShow extends FrameLayout {
         clockBox.setOrientation(LinearLayout.VERTICAL);
         clockBox.setGravity(Gravity.END);
         clockT = new TextView(ctx);
-        clockT.setTextColor(Color.WHITE); clockT.setTextSize(52); clockT.setTypeface(Typeface.DEFAULT_BOLD);
+        clockT.setTextColor(Color.WHITE); clockT.setTextSize(40); clockT.setTypeface(Typeface.DEFAULT_BOLD);
         clockT.setShadowLayer(8, 0, 2, 0xCC000000); clockT.setGravity(Gravity.END);
-        // the weather (icon + temperature) sits beside the time (he asked Dec 18); the NAS sends it, hidden when offline
+        // the weather (icon + temperature) sits above the time (he asked Dec 18); the NAS sends it, hidden when offline
         tempT = new TextView(ctx);
-        tempT.setTextColor(Color.WHITE); tempT.setTextSize(31); tempT.setTypeface(Typeface.DEFAULT_BOLD);
+        tempT.setTextColor(Color.WHITE); tempT.setTextSize(24); tempT.setTypeface(Typeface.DEFAULT_BOLD);
         tempT.setShadowLayer(7, 0, 2, 0xCC000000);
         wIcon = new WeatherIcon(ctx);
         wBox = new LinearLayout(ctx);
         wBox.setOrientation(LinearLayout.HORIZONTAL);
         wBox.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(56, 56);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(44, 44);
         iconLp.setMargins(0, 0, 8, 0);
         wBox.addView(wIcon, iconLp);
         wBox.addView(tempT, new LinearLayout.LayoutParams(-2, -2));
         wBox.setVisibility(View.GONE);
-        LinearLayout topRow = new LinearLayout(ctx);
-        topRow.setOrientation(LinearLayout.HORIZONTAL);
-        topRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams wBoxLp = new LinearLayout.LayoutParams(-2, -2);
-        wBoxLp.setMargins(0, 0, 22, 0);
-        topRow.addView(wBox, wBoxLp);
-        topRow.addView(clockT, new LinearLayout.LayoutParams(-2, -2));
         dateT = new TextView(ctx);
-        dateT.setTextColor(0xE6FFFFFF); dateT.setTextSize(20);
+        dateT.setTextColor(0xE6FFFFFF); dateT.setTextSize(18);
         dateT.setShadowLayer(6, 0, 1, 0xCC000000); dateT.setGravity(Gravity.END);
-        clockBox.addView(topRow, new LinearLayout.LayoutParams(-2, -2));
+        // he asked Dec 18: a smaller clock, the weather above it (stacked: weather / clock / date, right-aligned)
+        LinearLayout.LayoutParams wBoxLp = new LinearLayout.LayoutParams(-2, -2);
+        wBoxLp.gravity = Gravity.END; wBoxLp.setMargins(0, 0, 0, 2);
+        clockBox.addView(wBox, wBoxLp);
+        clockBox.addView(clockT, new LinearLayout.LayoutParams(-2, -2));
         clockBox.addView(dateT, new LinearLayout.LayoutParams(-2, -2));
         // clock pinned to the bottom-RIGHT (absolute, so an RTL TV locale can't flip it onto the caption)
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.RIGHT);

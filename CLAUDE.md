@@ -242,7 +242,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   sideways it's EXIF — tell فريدة to fix the rotation (HEIC is excluded for now).
   Refinements he asked Dec 18 (APK 12 + list.json): each photo stays 30 s (`interval` in list.json); the folder caption
   is split «date\nname» on two lines (`_photos_folder`); the clock is 12-hour and the date is in English (`PhotoShow`
-  `h:mm a` / `EEEE, d MMMM`, Locale.US); weather (an icon + the temperature) shows beside the clock — the NAS fetches it
+  `h:mm a` / `EEEE, d MMMM`, Locale.US); weather (an icon + the temperature) shows above a smaller clock (APK 13) — the NAS fetches it
   from open-meteo (free, no key, not on-prem but weather can't be; `_weather_refresh`/`_weather_info`, cached, in
   list.json; location defaults to Cairo, `/data/weather_loc.json` {lat,lon} overrides) and `PhotoShow.WeatherIcon` draws
   it; the TV never calls out, and with no internet the weather just hides. Timing (`tv dream`, he asked Dec 18): the
