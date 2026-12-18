@@ -54,6 +54,9 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - A device's name is one name everywhere (Dec 17, AGREEMENTS «A device's name is one name everywhere»): a long press
   renames it; the NAS keeps it by MAC (history stays), the router, the app and his «Home Network Devices» sheet follow.
   Any new place that shows device names takes them from the NAS (`_names_over` / `dev_names()`), never its own copy.
+- Never put the cameras on the TV as a test or to push a TV app update (he said Dec 18, after `house live_tv` popped
+  them up uninvited: «الكاميرات اشتغلت لوحدها … مش ده اللي انا عايزه»). A new Claude TV installs by itself
+  (`photos_tv_loop` every 30 min while the TV answers); wait for it, never `live_tv` it.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 
