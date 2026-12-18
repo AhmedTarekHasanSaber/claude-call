@@ -7189,11 +7189,11 @@ def lgtv_probe(ip_override=""):
         if not ip:
             try: ip = open(LGTV_IP_FILE).read().strip()
             except OSError: ip = ""
-    res = {"mac": LGTV_MAC.upper(), "ip": ip}
+    res = {"mac": LGTV_MAC.upper(), "ip": ip, "at": time.strftime("%Y-%m-%d %H:%M")}
     if not ip:
-        res["note"] = "الل(TV) مش في جدول الأجهزة (مقفول أو مش على الشبكة). شغّله وجرّب تاني."
+        res["note"] = "الـ TV مش في جدول الأجهزة (مقفول أو مش على الشبكة). شغّله وجرّب تاني."
         res["ssdp_lg"] = [r for r in _ssdp() if re.search(r"(?i)\bLG\b|webOS|NetCast", r["raw"])][:5]
-        return res
+        return _lgtv_save(res)
     try: open(LGTV_IP_FILE, "w").write(ip)
     except OSError: pass
     res["online"] = _up(ip)
@@ -7212,7 +7212,25 @@ def lgtv_probe(ip_override=""):
                      "/roap/api/data?target=volume_info", "/nrdp/1/device_info", "/"):
             st, body = _http_peek(f"http://{ip}:8080{path}"); udap[path] = {"status": st, "snip": body[:500]}
         res["udap"] = udap
+    return _lgtv_save(res)
+
+def _lgtv_save(res):
+    """Keep the last probe so `house diag lgtv` can read it even before a client knows the tvprobe action."""
+    try: open("/data/lgtv_probe.txt", "w", encoding="utf-8").write(json.dumps(res, ensure_ascii=False, indent=1))
+    except OSError: pass
     return res
+
+def lgtv_probe_once():
+    """One read-only probe a little after the agent starts (so `house diag lgtv` has fresh data after a deploy);
+    skipped if a probe was taken in the last 10 min, to not re-probe on a quick restart."""
+    time.sleep(75)
+    try:
+        if time.time() - os.path.getmtime("/data/lgtv_probe.txt") < 600: return
+    except OSError: pass
+    try:
+        r = lgtv_probe()
+        diag(f"lgtv-probe ip={r.get('ip') or '-'} ports={r.get('ports') or r.get('note','')}")
+    except Exception as e: diag(f"lgtv-probe FAIL {e}")
 
 def house_mcp(action, mac="", minutes=0, name="", by=""):
     """For the Claude Call MCP connector: lets Claude check (and test) what the house really did."""
@@ -8088,6 +8106,7 @@ if __name__ == "__main__":
     threading.Thread(target=cc_version_note, daemon=True).start()
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
+    threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
     threading.Thread(target=localai_stop_once, daemon=True).start()
     threading.Thread(target=ollama_probe_once, daemon=True).start()
     threading.Thread(target=ollama_who_once, daemon=True).start()
