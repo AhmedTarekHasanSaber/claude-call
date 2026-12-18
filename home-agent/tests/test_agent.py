@@ -2287,6 +2287,7 @@ class PhotosScreensaver(Base):
     def setUp(self):
         super().setUp()
         agent.PHOTOS_DIR = "/vol/Photos"; agent.PHOTOS_CACHE = os.path.join(self.d, "pc")
+        agent.PHOTOS_BAD = os.path.join(self.d, "bad.json"); agent._photos_bad = set()
         agent._photos = {"v": "", "at": 0.0, "items": [], "by_id": {}}
         agent._weather.update(at=0.0, t="", icon="")   # no weather in the tests unless a test sets it
 
@@ -2332,6 +2333,23 @@ class PhotosScreensaver(Base):
         with mock.patch.object(agent, "tv", lambda *a, **k: calls.append(a) or ("9" if a[0] == "appver" else "")):
             agent._photos_tv_assert()
         self.assertEqual([c for c in calls if c[0] == "dream"], [])   # v9 has no PhotoDream: don't set a dead screensaver
+
+    def test_a_photo_ffmpeg_cant_decode_is_dropped(self):
+        self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/A/2.jpg")
+        self.assertEqual(len(agent._photos_list_json()["photos"]), 2)
+        bad = agent._photos_list_json()["photos"][0]["id"]; v1 = agent._photos_list_json()["v"]
+        agent._photos_mark_bad(bad)
+        js = agent._photos_list_json()
+        self.assertEqual(len(js["photos"]), 1)                       # the undecodable photo is gone from the album
+        self.assertNotIn(bad, [p["id"] for p in js["photos"]])
+        self.assertNotEqual(js["v"], v1)                             # version changes so the TV reshuffles without it
+        self.assertTrue(os.path.exists(agent.PHOTOS_BAD))            # remembered on disk
+        with mock.patch.object(agent.subprocess, "run", side_effect=AssertionError("must not reach ssh")):
+            self.assertIsNone(agent._photos_img(bad))                # never read or re-encoded again
+        self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/A/2.jpg")       # and a re-scan keeps it out
+        self.assertNotIn(bad, [p["id"] for p in agent._photos_list_json()["photos"]])
+        agent._photos_bad = set(); agent._photos_bad_load()          # the set survives a reload
+        self.assertIn(bad, agent._photos_bad)
 
     def test_weather_kind_maps_codes_and_day_night(self):
         self.assertEqual(agent._weather_kind(0, 1), "clear")

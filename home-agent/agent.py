@@ -7519,6 +7519,26 @@ PHOTOS_CACHE = "/data/photos_cache"          # downscaled copies on NVMe (volume
 _photos = {"v": "", "at": 0.0, "items": [], "by_id": {}}
 _photos_lock = threading.Lock()
 _photos_img_locks = {}
+PHOTOS_BAD = "/data/photos_bad.json"   # ids ffmpeg can't decode (a corrupt file, or a .jpg that's really HEIC): dropped
+_photos_bad = set()
+
+def _photos_bad_load():
+    global _photos_bad
+    try: _photos_bad = set(json.load(open(PHOTOS_BAD)))
+    except (OSError, ValueError): _photos_bad = set()
+
+def _photos_mark_bad(pid):
+    """A photo ffmpeg couldn't decode: drop it from the album the TV sees and never offer it again, so the slideshow
+    keeps only photos that render (no blank frames, no repeated errors). Converges and self-heals as bad files are found."""
+    with _photos_lock:
+        if pid in _photos_bad: return
+        _photos_bad.add(pid)
+        _photos["items"] = [x for x in _photos["items"] if x["id"] != pid]
+        _photos["v"] = hashlib.sha1("".join(x["id"] for x in _photos["items"]).encode()).hexdigest()[:12]
+        try: json.dump(sorted(_photos_bad), open(PHOTOS_BAD, "w"))
+        except OSError: pass
+
+_photos_bad_load()
 
 def _photos_folder(rel):
     """The caption under a photo: the folder it's in, the base path and the filename stripped (he asked Dec 18:
@@ -7550,8 +7570,9 @@ def _photos_scan():
         rel = p[len(PHOTOS_DIR):].lstrip("/")
         if not rel: continue
         pid = hashlib.sha1(rel.encode("utf-8")).hexdigest()[:16]
-        items.append({"id": pid, "f": _photos_folder(rel)})
         by_id[pid] = p
+        if pid in _photos_bad: continue   # ffmpeg couldn't decode it before: keep it out of the TV's list
+        items.append({"id": pid, "f": _photos_folder(rel)})
     items.sort(key=lambda x: x["id"])
     ver = hashlib.sha1("".join(x["id"] for x in items).encode()).hexdigest()[:12]
     with _photos_lock:
@@ -7565,9 +7586,11 @@ def _photos_list_json():
                 "photos": [{"id": x["id"], "f": x["f"]} for x in _photos["items"]]}
 
 def _photos_img(pid):
-    """The downscaled JPEG bytes for one photo id, cached on NVMe. None if the id is unknown or the file can't be read."""
+    """The downscaled JPEG bytes for one photo id, cached on NVMe. None if the id is unknown, already known bad, or the
+    file can't be read. A photo ffmpeg can't decode is marked bad once and then dropped from the album."""
     if not re.fullmatch(r"[0-9a-f]{8,40}", pid or ""): return None
     with _photos_lock:
+        if pid in _photos_bad: return None   # ffmpeg failed on it before: don't read or re-encode it
         src = _photos["by_id"].get(pid)
     if not src: return None
     os.makedirs(PHOTOS_CACHE, exist_ok=True)
@@ -7596,7 +7619,10 @@ def _photos_img(pid):
             if r.returncode == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0:
                 os.replace(tmp, cache)
                 return open(cache, "rb").read()
-            try: cam_log("photos ffmpeg: " + ((r.stderr or b"").decode(errors="replace")[:120] or "no output"))
+            # ffmpeg ran but couldn't decode this file (corrupt, or a .jpg that's really HEIC): drop it from the album
+            err = (r.stderr or b"").decode(errors="replace")[:120] or "no output"
+            _photos_mark_bad(pid)
+            try: cam_log("photos: dropped a photo ffmpeg can't decode (" + err + ")")
             except Exception: pass
         except Exception as e:
             try: cam_log("photos encode failed: " + str(e)[:100])

@@ -465,7 +465,7 @@ Rules for whoever changes this project (a person or Claude):
   NAS launches). Album = «Personal Folder/Photos» = `/volume1/@home/Tarek/Photos` (he gave the folder, Dec 18: «ده فولدر
   الصور اللي تقرا منه من غير ما تغير فيه حاجه»): it is on volume1 NVMe, so reading it never wakes the HDDs, and it is
   **read-only** — the agent reads with `ssh nas find` / `ssh nas cat`, never writes into it. The NAS serves it on
-  FACE_PORT, LAN face only, never the outside door: `/photos/list.json` = `{v, interval:60, clock, photos:[{id, f}]}`
+  FACE_PORT, LAN face only, never the outside door: `/photos/list.json` = `{v, interval:30, clock, weather, photos:[{id, f}]}`
   (`_photos_scan`, id = sha1 of the path under the album so no path leaks, `f` = the folder caption, `#recycle` /
   `@eaDir` excluded) and `/photos/img/<id>` = the photo downscaled once by ffmpeg in-container (`ssh nas cat | ffmpeg`,
   ≤ 1920×1080, q3) into `/data/photos_cache` on NVMe and served from there; the id is validated against path traversal.
@@ -510,6 +510,15 @@ Rules for whoever changes this project (a person or Claude):
     2 + 15). keepnet only touches Wi-Fi/doze, so screen-off here still leaves the TV reachable (WoL + watch_tv_alive).
   Needs his eyes on the TV to confirm: the 2-min / 15-min timing (sleep_timeout semantics vary by OEM — if the off-time
   is wrong, tune the number) and the look of the weather icon (send a photo to refine).
+  · undecodable photos (found Dec 18 in the live `-diag`: «photos ffmpeg: pipe:0: Invalid data found when processing
+    input» repeating on his 8000-photo album): some files are corrupt, or carry a `.jpg` name but HEIC bytes (the
+    in-container ffmpeg has no libheif). `_photos_img` now marks such an id bad in `/data/photos_bad.json`
+    (`_photos_mark_bad`), drops it from `_photos["items"]` and bumps `v` so the TV reshuffles without it; `_photos_scan`
+    keeps bad ids out of the list; a request for a bad id returns None with no ssh/ffmpeg. The TV already skips a missing
+    photo in 400 ms (`PhotoShow.showNext`), so the one-time miss is invisible and never repeats. Only a genuine decode
+    failure marks bad — an ssh read error / timeout does not (it's transient). It self-heals: new bad files are learned
+    as they're first shown. Tests: `test_a_photo_ffmpeg_cant_decode_is_dropped`. (A future option if he wants those
+    photos shown: add libheif/HEIC support to the downscale path.)
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

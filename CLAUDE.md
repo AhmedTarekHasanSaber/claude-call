@@ -221,7 +221,10 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   only, never the outside door: `/photos/list.json` = `{v, interval, clock, photos:[{id, f}]}` (`_photos_scan` over
   `ssh nas find`, id = sha1 of the path under the album, `f` = the folder caption) and `/photos/img/<id>` = the photo
   downscaled once with ffmpeg (`ssh nas cat | ffmpeg`, ≤1920×1080, q3) into `/data/photos_cache` on NVMe and served from
-  there (`_photos_img`; `photos_loop` refreshes the list hourly). The TV shuffles with NO repeat until the whole album
+  there (`_photos_img`; `photos_loop` refreshes the list hourly). A photo ffmpeg can't decode (a corrupt file, or a
+  `.jpg` that's really HEIC — this ffmpeg has no libheif) is remembered bad in `/data/photos_bad.json` (`_photos_mark_bad`)
+  and dropped from the album the TV sees, so the slideshow keeps only photos that render (the TV also skips a missing one
+  in 400 ms; `PhotoShow.showNext`). The TV shuffles with NO repeat until the whole album
   showed, kept in SharedPreferences so the cycle survives wake/restart; soft cross-fade on a dark frame; clock + date
   bottom-right; and under each photo its album folder name (base path + filename stripped — he asked Dec 18:
   «تحت كل صوره اكتب اسم ال parent folder … ممسوح منه Personal Folder/Photos و اسم الصوره») bottom-left. The NAS sets our
