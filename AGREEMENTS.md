@@ -520,6 +520,10 @@ Rules for whoever changes this project (a person or Claude):
   sums each hour (`_ping_keep` → `/data/ping_hist.json`, written once an hour, 93 days; the hour in progress stays in
   memory) and sends `netq.hist` (`_ping_view`). Until there are two steps the last 20 minutes show as before.
   Tests: `test_ping_kept_by_hour_for_the_months`, `netq_ui.js`.
+- A light timeline under it (he said Dec 18: «عايز timeline خفيف كده يظهرلي البينج كده امتي»): faint lines and marks by
+  the span (every 5 min on the last minutes, day names on the week, Saturdays' dates on the month, month names on 3
+  months), and a finger on the chart shows a thin line and «when · ms · highest» there (`pingSvg`, `scrub`; the sheet
+  doesn't take that drag). Both charts (last minutes and the periods) share it.
 ## On-prem first: the house doesn't hang on anyone's service (he said Dec 16)
 His words: «الهدف بتاعي اني اخلي كل حاجه قدر المستطاع on prem بحيث لو حصل اي ظروف و مثلا اشتراك كلود اتقفل او اتسرق او حتي
 الانترنت قطع . يبقي معظم الخدمات شغاله عادي on prem … مش عايز مثلا github يبقي عائق لانه cicd فوظيفته التطوير فقط».

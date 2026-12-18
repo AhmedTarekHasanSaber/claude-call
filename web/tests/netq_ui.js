@@ -36,6 +36,17 @@ const { chromium } = require('playwright');
     if (n === 90) { await p.screenshot({ path: require('os').tmpdir() + '/cc-netq90.png' }); if (!c.includes('بيتسجل من')) errs.push('no «since» on 3 months: ' + c); }
   }
   if (!(await p.$('.pingchart.per rect.cut'))) errs.push('the cut is not on the week chart');
+  // Dec 18: «عايز timeline خفيف كده يظهرلي البينج كده امتي»: marks under the chart (days on the week) and a finger read-out
+  const marks = await p.$$eval('.pingchart .pcx small', (l) => l.map((e) => e.textContent));
+  if (marks.length < 5 || marks.length > 8) errs.push('week marks: ' + JSON.stringify(marks));
+  const bx = await (await p.$('#pcw')).boundingBox();
+  await p.mouse.move(bx.x + bx.width * 0.8, bx.y + bx.height / 2); await p.mouse.down(); await p.waitForTimeout(250);
+  const tip = await p.$eval('#pctip', (e) => e.textContent); const on = await p.$eval('#pcw', (e) => e.classList.contains('on'));
+  await p.screenshot({ path: require('os').tmpdir() + '/cc-netq-tip.png' }); await p.mouse.up();
+  if (!on || !/ms/.test(tip) || !tip.includes('أعلى')) errs.push('finger read-out: ' + on + ' ' + tip);
+  if (!(await p.$('.powview'))) errs.push('the drag on the chart closed the page');
+  for (const [n, re] of [[30, /\S/], [90, /\S/]]) { await p.evaluate((n) => document.querySelector(`[data-per="${n}"]`).click(), n); await p.waitForTimeout(200);
+    const mm = await p.$$eval('.pingchart .pcx small', (l) => l.map((e) => e.textContent)); if (!mm.length || !mm.every((x) => re.test(x))) errs.push(n + ' marks: ' + JSON.stringify(mm)); }
   await b.close(); console.log(errs.join('|') || 'no errors'); return;
   await p.screenshot({ path: require('os').tmpdir() + '/cc-net1.png' });
   await p.evaluate(() => document.querySelector('#ntoff').click()); await p.waitForTimeout(300);

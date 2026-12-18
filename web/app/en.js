@@ -251,6 +251,7 @@ I18N.add({
 "أضعاف العادي": "times usual",
 "أعطال": "Faults",
 "أعلى": "Up",
+"أعلى {}": "highest {}",
 "أعلى {} ms": "Max {} ms",
 "أعلى {} ms{}": "highest {} ms{}",
 "أغيّر مفتاح البيت؟ الـ NAS هيبطل يسمع لحد ما تحط المفتاح الجديد.": "Change the home key? The NAS will stop listening until you add the new key.",

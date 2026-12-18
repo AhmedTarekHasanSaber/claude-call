@@ -2122,24 +2122,71 @@
       const PER = [[7, "الأسبوع ده"], [30, "الشهر ده"], [90, "آخر ٣ شهور"]];
       let per = +(localStorage.getItem(isNet ? "netPer" : "powPer") || 7);
       // the ping over the period picked (he asked Dec 18: «رسم ال ping فوق خليه يتحرك مع ال شهور»): the NAS keeps each hour;
-      // the line is the usual ping of each step (2 h / 6 h / a day), the faint area its highest, red bands the cuts
+      // the line is the usual ping of each step (2 h / 6 h / a day), the faint area its highest, red bands the cuts.
+      // Under it a light timeline (he asked Dec 18: «عايز timeline خفيف كده يظهرلي البينج كده امتي»): times / days / dates
+      // by the span, faint lines at them, and a finger on the chart shows when and how much at that point.
+      let chartPts = null;
+      const tl = (t, o) => new Date(t * 1000).toLocaleString(LOC(), o);
+      const pingSvg = (t0, t1, pts, step, caption) => {   // pts: [{t, v, hi}] by time (v null = nothing kept)
+        const W = 340, H = 80, got = pts.filter((x) => x.v != null).map((x) => x.v);
+        if (got.length < 2) return "";
+        const usual = [...got].sort((a, b) => a - b)[got.length >> 1];
+        const top = Math.max(Math.max(...got) * 1.4, usual * 3, 10), Y = (v) => (H - 4 - Math.min(v, top) / top * (H - 10)).toFixed(1);
+        const X = (t) => Math.max(0, Math.min(W, (t - t0) / (t1 - t0) * W));
+        const line = (key) => { let d = "", on = false; pts.forEach((x) => { if (x[key] == null) { on = false; return; } d += (on ? "L" : "M") + X(x.t).toFixed(1) + "," + Y(x[key]); on = true; }); return d; };
+        let area = "", run = [];
+        const flush = () => { if (run.length > 1) area += "M" + run.map((x) => X(x.t).toFixed(1) + "," + Y(x.hi)).join("L") + "L" + X(run[run.length - 1].t).toFixed(1) + "," + (H - 4) + "L" + X(run[0].t).toFixed(1) + "," + (H - 4) + "Z"; run = []; };
+        pts.forEach((x) => { if (x.hi == null) flush(); else run.push(x); }); flush();
+        const bands = cuts.filter((c) => c.to > t0 && c.from < t1).map((c) => `<rect class="cut" x="${X(c.from).toFixed(1)}" y="0" width="${Math.max(2, X(c.to) - X(c.from)).toFixed(1)}" height="${H}"/>`).join("");
+        // the timeline: minutes for the last minutes, days for a week, dates for a month, months for three
+        const span = t1 - t0, ticks = [];
+        if (span <= 3 * 3600) { const k = span <= 1800 ? 300 : 900; for (let t = Math.ceil(t0 / k) * k; t < t1; t += k) ticks.push([t, tl(t, { hour: "numeric", minute: "2-digit" })]); }
+        else { const d = new Date(t0 * 1000); d.setHours(0, 0, 0, 0);
+          for (; d.getTime() / 1000 < t1; d.setDate(d.getDate() + 1)) { const t = d.getTime() / 1000; if (t <= t0) continue;
+            if (span <= 8 * 86400) ticks.push([t, tl(t, { weekday: "short" }), t + 43200]);   // a day's name in the middle of its day
+            else if (span <= 32 * 86400) { if (d.getDay() === 6) ticks.push([t, tl(t, { day: "numeric", month: "numeric" })]); }
+            else if (d.getDate() === 1) ticks.push([t, tl(t, { month: "short" })]); } }
+        const grid = ticks.map(([t]) => `<line class="tk" x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="0" y2="${H}"/>`).join("");
+        const labs = ticks.filter(([t, l, lt]) => (lt || t) < t1 - (t1 - t0) * 0.03).map(([t, l, lt]) => `<small style="left:${(X(lt || t) / W * 100).toFixed(2)}%">${esc(l)}</small>`).join("");
+        chartPts = { t0, t1, pts, step };
+        return `<div class="pingchart${step ? " per" : ""}"><div class="pcw" id="pcw"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${grid}${bands}<path class="hi" d="${area}"/><path class="md" d="${line("v")}"/></svg>
+          <i class="pcm" id="pcm"></i><b class="pctip" id="pctip"></b></div><div class="pcx">${labs}</div>
+          <small>${caption(usual)}</small></div>`;
+      };
       const pingPer = () => {
         const h = p.hist && p.hist[String(per)]; if (!h || !h.med) return "";
-        const med = h.med, mx = h.max || [], n = med.length, got = med.filter((v) => v != null);
-        if (got.length < 2) return "";
-        const W = 340, H = 80, st = W / (n - 1), usual = [...got].sort((x, y) => x - y)[got.length >> 1];
-        const top = Math.max(Math.max(...got) * 1.4, usual * 3, 10), Y = (v) => (H - 4 - Math.min(v, top) / top * (H - 10)).toFixed(1);
-        const path = (arr) => { let d = "", on = false; arr.forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? "L" : "M") + (i * st).toFixed(1) + "," + Y(v); on = true; }); return d; };
-        const area = (() => { let d = "", run = []; const flush = () => { if (run.length > 1) d += "M" + run.map(([i, v]) => (i * st).toFixed(1) + "," + Y(v)).join("L") + "L" + (run[run.length - 1][0] * st).toFixed(1) + "," + (H - 4) + "L" + (run[0][0] * st).toFixed(1) + "," + (H - 4) + "Z"; run = []; };
-          mx.forEach((v, i) => { if (v == null) flush(); else run.push([i, v]); }); flush(); return d; })();
-        const end = h.from + n * h.step, X = (t) => Math.max(0, Math.min(W, (t - h.from) / (end - h.from) * W));
-        const bands = cuts.filter((c) => c.to > h.from && c.from < end).map((c) => `<rect class="cut" x="${X(c.from).toFixed(1)}" y="0" width="${Math.max(2, X(c.to) - X(c.from)).toFixed(1)}" height="${H}"/>`).join("");
-        const dl = (t) => new Date(t * 1000).toLocaleDateString(LOC(), { day: "numeric", month: "numeric" });
-        const since = p.hist.since && p.hist.since > h.from + h.step ? " · بيتسجل من " + dl(p.hist.since) : "";
-        const hi = Math.max(...mx.filter((v) => v != null));
-        return `<div class="pingchart per"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bands}<path class="hi" d="${area}"/><path class="md" d="${path(med)}"/></svg>
-          <div class="pcx"><small>${dl(h.from + h.step)}</small><small>${dl(end - h.step)}</small></div>
-          <small>الـ ping · ${PER.find((x) => x[0] === per)[1]} · العادي ${usual} ms · أعلى ${hi} ms${since}</small></div>`;
+        const n = h.med.length, pts = h.med.map((v, i) => ({ t: h.from + i * h.step + h.step / 2, v, hi: (h.max || [])[i] }));
+        const hi = Math.max(...(h.max || []).filter((v) => v != null), 0);
+        const since = p.hist.since && p.hist.since > h.from + h.step ? " · بيتسجل من " + tl(p.hist.since, { day: "numeric", month: "numeric" }) : "";
+        return pingSvg(h.from, h.from + n * h.step, pts, h.step, (usual) => `الـ ping · ${PER.find((x) => x[0] === per)[1]} · العادي ${usual} ms · أعلى ${hi} ms${since}`);
+      };
+      const pingNow = () => {
+        const pg = p.pings || []; if (pg.length < 3) return "";
+        const v = pg.map((x) => x[1]);
+        return pingSvg(pg[0][0] - 30, pg[pg.length - 1][0] + 30, pg.map((x) => ({ t: x[0], v: x[1] })), 0,
+          () => `الـ ping آخر ${v.length} دقيقة · أعلى ${Math.max(...v)} ms · أقل ${Math.min(...v)} ms`);
+      };
+      // a finger on the chart: a thin line and «when · how much» at that point (the sheet doesn't take the drag)
+      const scrub = () => {
+        const w = m.querySelector("#pcw"); if (!w || !chartPts) return;
+        const mk = w.querySelector("#pcm"), tip = w.querySelector("#pctip"); let hide = 0;
+        const at = (e) => {
+          const r = w.getBoundingClientRect(), fx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), c = chartPts, t = c.t0 + fx * (c.t1 - c.t0);
+          let best = null; c.pts.forEach((x) => { if (x.v != null && (!best || Math.abs(x.t - t) < Math.abs(best.t - t))) best = x; });
+          if (!best) return;
+          const bx = (best.t - c.t0) / (c.t1 - c.t0) * 100;
+          const when = c.step >= 86400 ? tl(best.t, { weekday: "short", day: "numeric", month: "numeric" })
+            : c.step ? tl(best.t - c.step / 2, { weekday: "short", hour: "numeric" }) + "–" + tl(best.t + c.step / 2, { hour: "numeric" })
+            : tl(best.t, { hour: "numeric", minute: "2-digit" });
+          tip.textContent = when + " · " + best.v + " ms" + (c.step && best.hi != null && best.hi > best.v ? ` · أعلى ${best.hi}` : "");
+          mk.style.left = bx + "%"; tip.style.left = "0"; const tw = tip.offsetWidth / r.width * 50;
+          tip.style.left = Math.max(tw, Math.min(100 - tw, bx)) + "%"; w.classList.add("on"); clearTimeout(hide);
+        };
+        const stop = (e) => e.stopPropagation();
+        w.addEventListener("pointerdown", (e) => { stop(e); try { w.setPointerCapture(e.pointerId); } catch (x) {} at(e); });
+        w.addEventListener("pointermove", (e) => { stop(e); if (e.buttons || e.pointerType !== "mouse" || w.classList.contains("on")) at(e); });
+        ["pointerup", "pointercancel"].forEach((ev) => w.addEventListener(ev, (e) => { stop(e); clearTimeout(hide); hide = setTimeout(() => w.classList.remove("on"), 2500); }));
+        w.addEventListener("touchstart", stop, { passive: true }); w.addEventListener("touchmove", stop, { passive: true });
       };
       const m = document.createElement("div");
       const render = () => {
@@ -2147,17 +2194,14 @@
         m.innerHTML = `<div class="sheet-bg show" id="pwbg"></div><div class="sheet show alwsheet powview"><div>
         <h3>${isNet ? "خط النت" : "الكهربا"} ${isNet ? (p.down ? `<small class="warn">قاطع ${ago(p.down)}</small>` : `<small class="ok">شغال${p.ping != null ? " · " + p.ping + " ms" : ""}${cuts[0] ? " · من غير قطع " + ago(cuts[0].to).replace("من ", "من ") : ""}</small>`)
           : `<small class="ok">شغالة${p.since ? " " + ago(p.since).replace("من", "من غير قطع من") : ""}</small>`}</h3>
-        ${isNet ? pingPer() : ""}
-        ${isNet && !pingPer() && (p.pings || []).length > 2 ? (() => { const v = p.pings.map((x) => x[1]), mx = Math.max(...v, 1), W = 340, H = 46, st = W / (v.length - 1);
-          const pts = v.map((y, i) => `${(i * st).toFixed(1)},${(H - 4 - y / mx * (H - 10)).toFixed(1)}`).join(" ");
-          return `<div class="pingchart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}"/></svg><small>الـ ping آخر ${v.length} دقيقة · أعلى ${mx} ms · أقل ${Math.min(...v)} ms</small></div>`; })() : ""}
+        ${isNet ? (chartPts = null, pingPer() || pingNow()) : ""}
         <div class="pwstats">${PER.map(([n, l]) => { const x = inDays(n); return `<button class="pwp${n === per ? " on" : ""}" data-per="${n}"><b>${x.length}</b><small>${x.length === 1 ? "قطع واحد" : "مرة قطع"}<br>${l}<br>${x.length ? dur(total(x)) : "—"}</small></button>`; }).join("")}</div>
         <div class="sec">الانقطاعات · ${PER.find((x) => x[0] === per)[1]}</div>
         ${sel.length ? `<div class="card">${sel.map((c) => `<div class="row"><div class="ri"><b>${fmt(c.from)}</b><small>لحد ${new Date(c.to * 1000).toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" })} · ${dur(c.to - c.from)}</small></div></div>`).join("")}</div>`
           : `<div class="empty">مفيش انقطاعات في الفترة دي</div>`}
         <small class="rhint">${isNet ? "الراوتر بيبعت ping للنت كل دقيقة (1.1.1.1)؛ دقيقتين من غير رد أو أكتر = قطع، بيتسجل حتى لو الـ NAS واقف." + (p.ping_med != null ? " الـ ping العادي " + p.ping_med + " ms." : "") : "الـ NAS بيسجل القطع لما يقوم بعده (من آخر مرة كان شغال لحد ما رجع)."}</small>
         <button class="opt" id="pwx" style="margin-top:10px">تمام</button></div></div>`;
-        m.querySelector(".powview").scrollTop = top;
+        m.querySelector(".powview").scrollTop = top; scrub();
         m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = +b.dataset.per; localStorage.setItem(isNet ? "netPer" : "powPer", per); native.vibrate(10); render(); });
         m.querySelector("#pwbg").onclick = m.querySelector("#pwx").onclick = () => m.remove();
       };
