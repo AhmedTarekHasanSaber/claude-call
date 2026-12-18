@@ -7605,8 +7605,16 @@ def photos_loop():
     """Keep the album manifest fresh (new / removed photos). Only a find, so hourly is plenty; the TV re-reads the list
     every half hour and reshuffles only when the version changes."""
     time.sleep(25)
+    warmed = ""
     while True:
-        try: _photos_scan()
+        try:
+            _photos_scan()
+            with _photos_lock:
+                v = _photos["v"]; first = _photos["items"][0]["id"] if _photos["items"] else None; n = len(_photos["items"])
+            if first and v != warmed:   # verify the ssh-read + ffmpeg downscale really works on his photos, once per album version
+                got = _photos_img(first)
+                cam_log(f"photos: sample downscale {('ok ' + str(len(got) // 1024) + ' KB') if got else 'FAILED'} · {n} photos")
+                if got: warmed = v
         except Exception: pass
         time.sleep(3600)
 

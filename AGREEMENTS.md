@@ -457,6 +457,31 @@ Rules for whoever changes this project (a person or Claude):
   clips, ⬆ / ⬅ goes back to the camera; a long OK on a camera opens them too. Every way in is logged «clips opened…».
 - The live view's icon (the «الكاميرات» tab's row and the home shortcut) is grey and dimmed while the cameras are off on
   the TV, lit red with a glow while they show (he said Dec 17; the state's `live`). Test: `cams_tab_ui.js`.
+- Claude TV 10 — the local photo screensaver on the Haier TV (he asked Dec 18: «عايز التلفزيون يشغل ال screen saver من
+  الصور اللي ف البوم الصور عال NAS عشوائي و مفيش صوره تتكرر غير لما الصور كلها تكون اتعرضت … مش عايز استعمل google photos …
+  كله local»). Google TV's own screensaver menu lists only Google Photos / Art Gallery / Custom AI art, so it is our own
+  `DreamService` in the Claude TV app, fed by the NAS over the LAN: `PhotoShow` (the slideshow FrameLayout, two
+  cross-fading ImageViews on a dark frame), `PhotoDream` (the daydream), `PhotoActivity` (the full-screen fallback the
+  NAS launches). Album = «Personal Folder/Photos» = `/volume1/@home/Tarek/Photos` (he gave the folder, Dec 18: «ده فولدر
+  الصور اللي تقرا منه من غير ما تغير فيه حاجه»): it is on volume1 NVMe, so reading it never wakes the HDDs, and it is
+  **read-only** — the agent reads with `ssh nas find` / `ssh nas cat`, never writes into it. The NAS serves it on
+  FACE_PORT, LAN face only, never the outside door: `/photos/list.json` = `{v, interval:60, clock, photos:[{id, f}]}`
+  (`_photos_scan`, id = sha1 of the path under the album so no path leaks, `f` = the folder caption, `#recycle` /
+  `@eaDir` excluded) and `/photos/img/<id>` = the photo downscaled once by ffmpeg in-container (`ssh nas cat | ffmpeg`,
+  ≤ 1920×1080, q3) into `/data/photos_cache` on NVMe and served from there; the id is validated against path traversal.
+  Under each photo its album **folder name** only (he asked Dec 18: «تحت كل صوره اكتب اسم ال parent folder … ممسوح منه
+  Personal Folder/Photos و اسم الصوره») = `os.path.dirname(rel)`, bottom-left; clock + date bottom-right (pinned by
+  absolute gravity so RTL can't flip them). The TV shuffles with **no repeat until the whole album showed**, the queue
+  kept in SharedPreferences so the cycle survives wake / restart. The NAS sets our screensaver as the TV's daydream over
+  adb (`tv dream`, wake-safe) and pushes the base URL (`tv photoset`); `photos_tv_loop` (every 30 min) re-asserts it (a
+  TV restart clears it) and installs the APK first if the TV is behind (`_tv_app_ready`), gated on Claude TV versionCode
+  ≥ 10 (`PHOTOS_TV_MIN`, the build carrying PhotoDream). Fallback if a set ignores a third-party daydream: `tv photos`
+  launches PhotoActivity (`tv nophotos` dismisses it, safe whether running or not). `photos_loop` refreshes the list
+  hourly and, once per album version, warms the first photo through the full `ssh + ffmpeg` path and logs the result
+  («photos: sample downscale ok N KB · M photos») so the pipeline is self-verified from the cloud without touching the
+  TV. Build: `android/gradlew -p tv assembleRelease -PversionCode=10`, then bump `dist/tv-version.json` + `dist/claude-tv.apk`.
+  Tests: `PhotosScreensaver` (`home-agent/tests/test_agent.py`). Still to do: see it on the real TV with فريدة
+  (screenshots, `tv shot`) once APK 10 installs — fix EXIF rotation if photos come sideways (HEIC is excluded for now).
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:
