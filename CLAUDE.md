@@ -229,8 +229,11 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   com.claudecall.tv/.PhotoDream` + enable; wake-safe) and pushes the album base (`tv photoset <http://nas:FACE_PORT>`);
   `photos_tv_loop` re-asserts it every 30 min (a TV restart clears it), `_photos_tv_assert` gated on the installed Claude
   TV versionCode ≥ 10 (the build that carries PhotoDream). Fallback if a TV ignores a third-party daydream: `tv photos`
-  launches PhotoActivity full-screen (`tv nophotos` dismisses it). Tests: `PhotosScreensaver` (test_agent.py). Verify on
-  the real TV with فريدة (screenshots via `tv shot`) once APK 10 installs.
+  launches PhotoActivity full-screen (`tv nophotos` dismisses it). The remote browses the photos while the screensaver is
+  up (he asked Dec 18): ➡ next, ⬅ previous, same no-repeat order (`PhotoShow.next/prev`; the Dream is `setInteractive(true)`
+  and consumes ⬅/➡, every other key still leaves the screensaver), APK 11. Tests: `PhotosScreensaver` (test_agent.py).
+  Installed and confirmed on the TV Dec 18 (Claude TV 10 installed, daydream set, he saw it work). If a photo ever shows
+  sideways it's EXIF — tell فريدة to fix the rotation (HEIC is excluded for now).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

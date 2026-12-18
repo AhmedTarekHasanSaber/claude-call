@@ -66,7 +66,7 @@ public class PhotoShow extends FrameLayout {
     boolean clock = true;
     String lastShown;
     Bitmap curBmp;
-    boolean running, listTried;
+    boolean running, listTried, loading;
     int tries;
 
     public PhotoShow(Context ctx) {
@@ -211,9 +211,11 @@ public class PhotoShow extends FrameLayout {
         idx++;
         saveQueue();
         final String base = nas;
+        loading = true;
         new Thread(() -> {
             final Bitmap bmp = fetchBitmap(base + "/photos/img/" + enc(id));
             h.post(() -> {
+                loading = false;
                 if (!running) { if (bmp != null) bmp.recycle(); return; }
                 if (bmp != null) {
                     lastShown = id;
@@ -231,6 +233,21 @@ public class PhotoShow extends FrameLayout {
     }
 
     final Runnable advance = this::showNext;
+
+    // manual browsing from the remote (he asked Dec 18: ➡ / ⬅ step forward / back through the photos instead of
+    // leaving the screensaver). Same shuffled no-repeat order as the auto-advance: forward past the end reshuffles,
+    // back stops at the first of the current shuffle. Ignored while a photo is still loading so quick presses can't race.
+    public void next() {
+        if (!running || queue.isEmpty() || loading) return;
+        showNext();   // shows queue[idx] and re-arms the auto-advance timer
+    }
+
+    public void prev() {
+        if (!running || queue.isEmpty() || loading) return;
+        idx -= 2;              // step back past the photo on screen to the one before it
+        if (idx < 0) idx = 0;  // clamp at the start of the current shuffle
+        showNext();
+    }
 
     void crossfadeTo(Bitmap bmp) {
         ImageView in = showingA ? b : a, out = showingA ? a : b;

@@ -53,8 +53,15 @@ public class PhotoActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
-        // a screensaver: volume keys still work, anything else dismisses it
         int code = e.getKeyCode();
+        // ➡ next photo, ⬅ previous (he asked Dec 18) — browse without leaving the screensaver
+        if (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_LEFT) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && show != null) {
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT) show.next(); else show.prev();
+            }
+            return true;
+        }
+        // volume keys still work, anything else dismisses it
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
                 || code == KeyEvent.KEYCODE_VOLUME_MUTE || code == KeyEvent.KEYCODE_MUTE) {
             return super.dispatchKeyEvent(e);

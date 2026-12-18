@@ -479,9 +479,17 @@ Rules for whoever changes this project (a person or Claude):
   launches PhotoActivity (`tv nophotos` dismisses it, safe whether running or not). `photos_loop` refreshes the list
   hourly and, once per album version, warms the first photo through the full `ssh + ffmpeg` path and logs the result
   («photos: sample downscale ok N KB · M photos») so the pipeline is self-verified from the cloud without touching the
-  TV. Build: `android/gradlew -p tv assembleRelease -PversionCode=10`, then bump `dist/tv-version.json` + `dist/claude-tv.apk`.
-  Tests: `PhotosScreensaver` (`home-agent/tests/test_agent.py`). Still to do: see it on the real TV with فريدة
-  (screenshots, `tv shot`) once APK 10 installs — fix EXIF rotation if photos come sideways (HEIC is excluded for now).
+  TV. Build: `android/gradlew -p tv assembleRelease -PversionCode=N`, then bump `dist/tv-version.json` + `dist/claude-tv.apk`.
+  Tests: `PhotosScreensaver` (`home-agent/tests/test_agent.py`). Installed and confirmed on the real TV Dec 18: the NAS
+  installed Claude TV 10, set the daydream (`screensaver=com.claudecall.tv/.PhotoDream on=1`), and he saw it running.
+  Remote browsing (he asked Dec 18, «لو دوست بالريموت يمين او شمال المفروض يرجع للصور او يتقدم»): while the screensaver is
+  up ➡ shows the next photo and ⬅ the previous, in the same shuffled no-repeat order (`PhotoShow.next()/prev()`; `prev`
+  steps `idx` back past the photo on screen and clamps at the start of the current shuffle; a `loading` guard drops quick
+  presses so overlapping fetches can't race and recycle a visible bitmap). To receive the keys the Dream is now
+  `setInteractive(true)` and overrides `dispatchKeyEvent`: it consumes ⬅/➡ (so they don't dismiss), lets volume through,
+  and `finish()`es on any other key — same handling in `PhotoActivity`. ➡ = next, ⬅ = previous (the usual media
+  convention; flip the two `KEYCODE_DPAD_*` branches if he wants it reversed). APK 11. If a photo ever shows sideways it's
+  EXIF rotation — fix it on the NAS downscale or in `PhotoShow` (HEIC is still excluded from the scan).
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:
