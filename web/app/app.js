@@ -1911,19 +1911,27 @@
     const inp = m.querySelector("#rnv"), hint = m.querySelector("#rnh"), close = () => m.remove();
     const fl = [...m.querySelectorAll("#rnf [data-k]")], box = m.querySelector("#rnf"), live = m.querySelector("#rnlive");
     let had = null;   // the columns as the NAS sent them (null = not loaded: only the name is saved)
+    const touched = new Set();   // what he changed here: a fresher answer never overwrites it
     const hue = (el) => { if (el.tagName === "SELECT") el.className = "rnsel" + (RN_HUE[el.value] ? " h-" + RN_HUE[el.value] : ""); };
-    fl.forEach((el) => { hue(el); el.addEventListener("change", () => hue(el)); });
+    fl.forEach((el) => { hue(el); el.addEventListener("change", () => hue(el)); el.addEventListener("input", () => touched.add(el.dataset.k)); el.addEventListener("change", () => touched.add(el.dataset.k)); });
     m.querySelector("#rnbg").onclick = m.querySelector("#rnx").onclick = close;
+    // the phone's copy first (he said Dec 18: «اعمل cach لبيانات الشيت … عشان مافضلش تجيبها فوقت كبير»), then the NAS's fresh one
+    const fill = (d) => {
+      if (!d || !m.isConnected) return;
+      ["type", "decision"].forEach((k) => { if (touched.has(k)) return; const el = m.querySelector("#rn_" + k), o = (d.opts && d.opts[k]) || RN_DEF[k], v = (d.f || {})[k] || "";
+        el.innerHTML = `<option value="">—</option>` + [...o, ...(v && !o.includes(v) ? [v] : [])].map((x) => `<option>${esc(x)}</option>`).join(""); });
+      had = had || {};
+      fl.forEach((el) => { const k = el.dataset.k; had[k] = (d.f || {})[k] || ""; if (!touched.has(k)) el.value = had[k]; el.disabled = false; hue(el); });
+      box.classList.remove("loading", "off");
+    };
+    const ci = DevInfo.of(mac);
+    if (ci) { fill(ci); live.textContent = ""; }
     nasDevices({ op: "devinfo", mac }).then((r) => {
       const d = r.devinfo; if (!d || !m.isConnected) return;
-      ["type", "decision"].forEach((k) => { const el = m.querySelector("#rn_" + k), o = (d.opts && d.opts[k]) || RN_DEF[k], v = (d.f || {})[k] || "";
-        el.innerHTML = `<option value="">—</option>` + [...o, ...(v && !o.includes(v) ? [v] : [])].map((x) => `<option>${esc(x)}</option>`).join(""); });
-      fl.forEach((el) => { el.value = (d.f || {})[el.dataset.k] || ""; el.disabled = false; hue(el); });
-      had = Object.fromEntries(fl.map((el) => [el.dataset.k, el.value]));
+      fill(d); DevInfo.set(mac, d.f || {}, d.opts);
       if (d.name && !inp.value) inp.value = d.name;
       live.innerHTML = (d.on ? `<b class="on">متوصّل دلوقتي</b>` : `<b>مش متوصّل دلوقتي</b>`) + (d.ip_now ? ` · <span dir="ltr">${esc(d.ip_now)}</span>` : "");
-      box.classList.remove("loading");
-    }).catch(() => { if (m.isConnected) { live.textContent = "مقدرتش أجيب بيانات الشيت دلوقتي، الاسم بس اللي هيتحفظ"; box.classList.add("off"); } });
+    }).catch(() => { if (!m.isConnected || ci) return; live.textContent = "مقدرتش أجيب بيانات الشيت دلوقتي، الاسم بس اللي هيتحفظ"; box.classList.add("off"); });
     const bad = (v) => !v ? "اكتب اسم" : v.length > 32 ? "الاسم أطول من ٣٢ حرف" : /[<>"'`$\\|;&]/.test(v) ? "من غير الرموز دي: < > \" ' ` $ \\ | ; &" : "";
     inp.oninput = () => { const e = bad(inp.value.trim()); hint.className = "rhint" + (e && inp.value ? " bad" : ""); if (e && inp.value) hint.textContent = e; };
     const ok = () => {
@@ -1939,12 +1947,32 @@
         nasDevices({ op: "act", what: "rename", mac, name: v }).then((r) => { toast(r.result || "✓"); if (after) after(v); })
           .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
       }
+      if (Object.keys(f).length) DevInfo.set(mac, f);
       if (Object.keys(f).length) nasDevices({ op: "act", what: "devfields", mac, f }).then((r) => toast(r.result || "✓"))
         .catch((e) => toast("مقدرتش أوصل للـ NAS: " + e.message));
     };
     m.querySelector("#rnok").onclick = ok; inp.onkeydown = (e) => { if (e.key === "Enter") ok(); };
     setTimeout(() => { inp.focus(); inp.select(); }, 250);
   }
+  // The phone's copy of every device's sheet columns (Dec 18): the rename sheet fills at once from it; refreshed from the
+  // NAS (op devinfos) a few seconds after the app opens and every 15 min, and right away after he saves a change here.
+  const DevInfo = {
+    get() { try { return JSON.parse(localStorage.getItem("devInfo") || "null"); } catch (e) { return null; } },
+    put(v) { try { localStorage.setItem("devInfo", JSON.stringify(v)); } catch (e) {} },
+    of(mac) { const c = this.get(); if (!c || !c.devs) return null; const e = c.devs[String(mac).toLowerCase()] || {};
+      return { f: e.f || {}, opts: c.opts, name: e.name }; },
+    set(mac, f, opts) { const c = this.get() || { devs: {} }; c.devs = c.devs || {}; if (opts) c.opts = opts;
+      const e = c.devs[String(mac).toLowerCase()] = c.devs[String(mac).toLowerCase()] || {}; e.f = { ...(e.f || {}), ...f }; this.put(c); },
+    _busy: false,
+    refresh(force) {
+      const c = this.get();
+      if (this._busy || (!force && c && Date.now() / 1000 - (c.got || 0) < 600)) return Promise.resolve(c);
+      this._busy = true;
+      return nasDevices({ op: "devinfos" }).then((r) => { this._busy = false; const v = r && r.devinfos; if (v && v.devs) { v.got = Date.now() / 1000; this.put(v); return v; } return c; })
+        .catch(() => { this._busy = false; return c; });
+    },
+  };
+  setTimeout(() => DevInfo.refresh(), 8000); setInterval(() => DevInfo.refresh(), 15 * 60 * 1000);
   const Rename = {
     // the new name shows at once everywhere on the phone (the NAS's next answers carry it too)
     local(mac, name) {
@@ -2093,13 +2121,34 @@
       // a week, a month, three months: each a button with its number of cuts and how long they lasted; the list shows the one picked
       const PER = [[7, "الأسبوع ده"], [30, "الشهر ده"], [90, "آخر ٣ شهور"]];
       let per = +(localStorage.getItem(isNet ? "netPer" : "powPer") || 7);
+      // the ping over the period picked (he asked Dec 18: «رسم ال ping فوق خليه يتحرك مع ال شهور»): the NAS keeps each hour;
+      // the line is the usual ping of each step (2 h / 6 h / a day), the faint area its highest, red bands the cuts
+      const pingPer = () => {
+        const h = p.hist && p.hist[String(per)]; if (!h || !h.med) return "";
+        const med = h.med, mx = h.max || [], n = med.length, got = med.filter((v) => v != null);
+        if (got.length < 2) return "";
+        const W = 340, H = 80, st = W / (n - 1), usual = [...got].sort((x, y) => x - y)[got.length >> 1];
+        const top = Math.max(Math.max(...got) * 1.4, usual * 3, 10), Y = (v) => (H - 4 - Math.min(v, top) / top * (H - 10)).toFixed(1);
+        const path = (arr) => { let d = "", on = false; arr.forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? "L" : "M") + (i * st).toFixed(1) + "," + Y(v); on = true; }); return d; };
+        const area = (() => { let d = "", run = []; const flush = () => { if (run.length > 1) d += "M" + run.map(([i, v]) => (i * st).toFixed(1) + "," + Y(v)).join("L") + "L" + (run[run.length - 1][0] * st).toFixed(1) + "," + (H - 4) + "L" + (run[0][0] * st).toFixed(1) + "," + (H - 4) + "Z"; run = []; };
+          mx.forEach((v, i) => { if (v == null) flush(); else run.push([i, v]); }); flush(); return d; })();
+        const end = h.from + n * h.step, X = (t) => Math.max(0, Math.min(W, (t - h.from) / (end - h.from) * W));
+        const bands = cuts.filter((c) => c.to > h.from && c.from < end).map((c) => `<rect class="cut" x="${X(c.from).toFixed(1)}" y="0" width="${Math.max(2, X(c.to) - X(c.from)).toFixed(1)}" height="${H}"/>`).join("");
+        const dl = (t) => new Date(t * 1000).toLocaleDateString(LOC(), { day: "numeric", month: "numeric" });
+        const since = p.hist.since && p.hist.since > h.from + h.step ? " · بيتسجل من " + dl(p.hist.since) : "";
+        const hi = Math.max(...mx.filter((v) => v != null));
+        return `<div class="pingchart per"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bands}<path class="hi" d="${area}"/><path class="md" d="${path(med)}"/></svg>
+          <div class="pcx"><small>${dl(h.from + h.step)}</small><small>${dl(end - h.step)}</small></div>
+          <small>الـ ping · ${PER.find((x) => x[0] === per)[1]} · العادي ${usual} ms · أعلى ${hi} ms${since}</small></div>`;
+      };
       const m = document.createElement("div");
       const render = () => {
         const sel = inDays(per), prev = m.querySelector(".powview"), top = prev ? prev.scrollTop : 0;
         m.innerHTML = `<div class="sheet-bg show" id="pwbg"></div><div class="sheet show alwsheet powview"><div>
         <h3>${isNet ? "خط النت" : "الكهربا"} ${isNet ? (p.down ? `<small class="warn">قاطع ${ago(p.down)}</small>` : `<small class="ok">شغال${p.ping != null ? " · " + p.ping + " ms" : ""}${cuts[0] ? " · من غير قطع " + ago(cuts[0].to).replace("من ", "من ") : ""}</small>`)
           : `<small class="ok">شغالة${p.since ? " " + ago(p.since).replace("من", "من غير قطع من") : ""}</small>`}</h3>
-        ${isNet && (p.pings || []).length > 2 ? (() => { const v = p.pings.map((x) => x[1]), mx = Math.max(...v, 1), W = 340, H = 46, st = W / (v.length - 1);
+        ${isNet ? pingPer() : ""}
+        ${isNet && !pingPer() && (p.pings || []).length > 2 ? (() => { const v = p.pings.map((x) => x[1]), mx = Math.max(...v, 1), W = 340, H = 46, st = W / (v.length - 1);
           const pts = v.map((y, i) => `${(i * st).toFixed(1)},${(H - 4 - y / mx * (H - 10)).toFixed(1)}`).join(" ");
           return `<div class="pingchart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}"/></svg><small>الـ ping آخر ${v.length} دقيقة · أعلى ${mx} ms · أقل ${Math.min(...v)} ms</small></div>`; })() : ""}
         <div class="pwstats">${PER.map(([n, l]) => { const x = inDays(n); return `<button class="pwp${n === per ? " on" : ""}" data-per="${n}"><b>${x.length}</b><small>${x.length === 1 ? "قطع واحد" : "مرة قطع"}<br>${l}<br>${x.length ? dur(total(x)) : "—"}</small></button>`; }).join("")}</div>

@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
         ? { id, kind: 'devices', recent: [{ id: 'plex:101', app: 'plex', title: 'The Bear', sub: 'S3 · E4 · Violet', pct: 42, offset: 812000, img: '' },
             { id: 'plex:202', app: 'plex', title: 'Dune: Part Two', sub: '2024', pct: 70, offset: 4200000, img: '' }] } : { id, kind: 'devices', state, result: "✓" };
     window.fetch = async (u, o) => { u = String(u);
-      if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); const c = JSON.parse(j.command || "{}"); window.__lastCmd = c; if (c.what) window.__sent.push(c.what);
+      if (o && o.method === 'POST') { try { const j = JSON.parse(o.body); const c = JSON.parse(j.command || "{}"); if (c.op !== "devinfos") window.__lastCmd = c;   // the phone refreshes its copy of the sheet columns by itself if (c.what) window.__sent.push(c.what);
         if (c.what === 'live_toggle') state.live = !state.live;
         if (c.op === 'tv_vol' && c.set != null) { window.__vset.push(c.set); window.__tvv.v = c.set; }
         asked.push([j.id, c]); if (asked.length > 12) asked.shift(); } catch (e) {} return new Response('{}'); }

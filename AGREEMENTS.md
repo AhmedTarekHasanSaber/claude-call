@@ -511,6 +511,15 @@ Rules for whoever changes this project (a person or Claude):
   them); synced with the sheet by the same rule as the name (`house` `names` gives `f` per device and `sheet_last_sync` per
   column, `fields` sets them from the sheet, `sheet_seen` takes {MAC: {name, ip, type, decision, issue}} + `_opts`). A
   decision is only written down: it does nothing on the router by itself. Tests: `test_sheet_columns_kept_by_mac`, `rename_ui.js`.
+- The phone keeps a copy of every device's columns (he said Dec 18: «اعمل cach لبيانات الشيت و كل شويه sync»): `DevInfo`
+  in app.js (localStorage `devInfo`, devices op `devinfos` = `dev_infos()`), refreshed 8 s after the app opens and every
+  15 min; the rename sheet fills from it at once and then takes the NAS's fresh answer for what he hasn't touched.
+## The ping over the period picked (he said Dec 18: «رسم ال ping فوق خليه يتحرك مع ال شهور»)
+- «خط النت»: the chart follows the week / month / 3 months buttons: each step's usual ping (2 h / 6 h / a day) as the line,
+  its highest as the faint area, the cuts as red bands; «بيتسجل من …» while the history is shorter than the period. The NAS
+  sums each hour (`_ping_keep` → `/data/ping_hist.json`, written once an hour, 93 days; the hour in progress stays in
+  memory) and sends `netq.hist` (`_ping_view`). Until there are two steps the last 20 minutes show as before.
+  Tests: `test_ping_kept_by_hour_for_the_months`, `netq_ui.js`.
 ## On-prem first: the house doesn't hang on anyone's service (he said Dec 16)
 His words: «الهدف بتاعي اني اخلي كل حاجه قدر المستطاع on prem بحيث لو حصل اي ظروف و مثلا اشتراك كلود اتقفل او اتسرق او حتي
 الانترنت قطع . يبقي معظم الخدمات شغاله عادي on prem … مش عايز مثلا github يبقي عائق لانه cicd فوظيفته التطوير فقط».

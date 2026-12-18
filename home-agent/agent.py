@@ -3945,6 +3945,14 @@ def set_dev_fields(mac, fields, by="app"):
     diag(f"fields {mac} by {by}: {json.dumps(new, ensure_ascii=False)[:200]}")
     return "اتحفظ: " + said
 
+def dev_infos():
+    """All devices' sheet columns for the phone's copy: {opts, at, devs: {mac: {name, f}}} (only devices with something)."""
+    d = _dn_load(); out = {}
+    for m in {k for k in d if not k.startswith("_")} | set(d.get("_sheet") or {}):
+        f = dev_fields(m, d); nm = (d.get(m) or {}).get("name") if isinstance(d.get(m), dict) else None
+        if any(f.values()) or nm: out[m] = {"f": f, **({"name": nm} if nm else {})}
+    return {"opts": _field_opts(d), "at": round(time.time()), "sheet_at": d.get("_sheet_at"), "devs": out}
+
 def dev_info(mac):
     """For the app's rename sheet: the name, the sheet's columns, the options of its dropdowns, and what is live."""
     mac = str(mac or "").strip().lower(); d = _dn_load()
@@ -4818,11 +4826,51 @@ def _netcut_update(txt):
                     diag(f"internet cut {m} min from {time.strftime('%F %H:%M', time.localtime(c[0]))}")
     d["cuts"] = sorted(have)[-1000:]   # more than the router keeps (600), so none of its lines looks new again
     pg = [[int(a), int(b)] for a, b in (l.split()[:2] for l in ping.splitlines() if len(l.split()) >= 2) if a.isdigit() and b.isdigit()]
-    if pg: d["ping"] = pg[-20:]
+    if pg: d["ping"] = pg[-20:]; _ping_keep(pg)
     fs = fail.split()
     d["down"] = int(fs[0]) if len(fs) >= 2 and fs[0].isdigit() and fs[1].isdigit() and int(fs[1]) >= 2 else None
     d["at"] = time.time()
     tmp = NETCUTS + ".tmp"; json.dump(d, open(tmp, "w")); os.replace(tmp, NETCUTS)
+
+# The ping over weeks and months (he asked Dec 18: «رسم ال ping فوق خليه يتحرك مع ال شهور»): the router keeps only the last
+# hour, so the NAS sums each hour (median, lowest, highest, how many minutes answered) into PING_HIST, written once an hour
+# (NVMe first: the minutes of the hour in progress stay in memory). 93 days are kept.
+PING_HIST = "/data/ping_hist.json"   # [[hour start, median, min, max, minutes answered], ...]
+_ping_now = {}   # {minute epoch: ms} of hours not closed yet
+
+def _ping_load():
+    try: h = json.load(open(PING_HIST))
+    except (OSError, ValueError): h = []
+    return h if isinstance(h, list) else []
+
+def _ping_keep(pg, now=None):
+    now = now or time.time()
+    for t, ms in pg: _ping_now[int(t) // 60 * 60] = int(ms)
+    cur = int(now) // 3600 * 3600; done = sorted({t // 3600 * 3600 for t in _ping_now if t < cur})
+    if not done: return
+    h = _ping_load(); have = {e[0] for e in h}
+    for hr in done:
+        v = sorted(ms for t, ms in _ping_now.items() if hr <= t < hr + 3600)
+        for t in [t for t in _ping_now if hr <= t < hr + 3600]: del _ping_now[t]
+        if hr not in have and v: h.append([hr, v[len(v) // 2], v[0], v[-1], len(v)])
+    h = sorted(e for e in h if e[0] > now - 93 * 86400)
+    tmp = PING_HIST + ".tmp"; json.dump(h, open(tmp, "w")); os.replace(tmp, PING_HIST)
+
+def _ping_view(now=None):
+    """For the app's chart, per period: the last 7 days in 2-hour steps, 30 days in 6-hour steps, 90 days by day; each
+    step's median (the usual) and highest, null where nothing was kept. `since` = the first hour kept."""
+    now = now or time.time(); h = _ping_load()
+    if not h: return {}
+    out = {"since": h[0][0]}
+    for days, step in ((7, 7200), (30, 21600), (90, 86400)):
+        end = int(now) // step * step + step; start = end - days * 86400; n = days * 86400 // step
+        med, mx = [None] * n, [None] * n; got = {}
+        for e in h:
+            if start <= e[0] < end: got.setdefault((e[0] - start) // step, []).append(e)
+        for i, es in got.items():
+            ms = sorted(e[1] for e in es); med[i] = ms[len(ms) // 2]; mx[i] = max(e[3] for e in es)
+        out[str(days)] = {"from": start, "step": step, "med": med, "max": mx}
+    return out
 
 def _netq_info():
     """For the app's «خط النت»: the cuts (3 months, newest first), the round trip now and its usual value."""
@@ -4831,7 +4879,7 @@ def _netq_info():
     pg = [p[1] for p in d.get("ping") or []]
     return {"cuts": [{"from": a, "to": b} for a, b in (d.get("cuts") or [])[::-1] if time.time() - b < 93 * 86400][:300],
             "ping": pg[-1] if pg else None, "ping_med": sorted(pg)[len(pg) // 2] if pg else None, "down": d.get("down"), "at": d.get("at"),
-            "pings": (d.get("ping") or [])[-20:]}
+            "pings": (d.get("ping") or [])[-20:], "hist": _ping_view()}
 
 NETDEV = "/data/net_devices.json"   # every device ever seen on the home network: {"init": t, "devs": {mac: {ip, host, first, last}}}
 def _netdev_load():
@@ -7446,6 +7494,8 @@ def devices(msg):
             ntfy.publish("st", {"id": rid, "kind": "devices", "blocks": blocks_view()}); return
         if op == "devinfo":   # the rename sheet: name + the sheet's columns (Dec 18)
             ntfy.publish("st", {"id": rid, "kind": "devices", "devinfo": dev_info(req.get("mac"))}); return
+        if op == "devinfos":   # every device's sheet columns at once, kept on the phone (he said Dec 18: «اعمل cach لبيانات الشيت»)
+            ntfy.publish("st", {"id": rid, "kind": "devices", "devinfos": dev_infos()}); return
         if op == "net":   # «الأجهزة على الشبكة»
             ntfy.publish("st", {"id": rid, "kind": "devices", "net": _net_view()}); return
         if op == "usage":   # «استهلاك النت» refreshes itself while it is open

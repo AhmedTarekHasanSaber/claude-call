@@ -9,7 +9,7 @@ import agent  # noqa: E402
 class Base(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
-        for k in ("NETCUTS", "EVENTS", "PAUSED", "SCHED", "NETDEV", "USAGE", "USAGE_NAMES", "IP_NAMES", "WU_BLOCK_LOG", "QUOTA"):
+        for k in ("NETCUTS", "PING_HIST", "EVENTS", "PAUSED", "SCHED", "NETDEV", "USAGE", "USAGE_NAMES", "IP_NAMES", "WU_BLOCK_LOG", "QUOTA"):
             setattr(agent, k, os.path.join(self.d, k.lower()))
         self.diag, self.pub, self.rep = [], [], []
         agent.diag = lambda *a: self.diag.append(a)
@@ -153,6 +153,22 @@ class NetCuts(Base):
         self.assertEqual(sum(e["k"] == "netdown" for e in self.events()), 1)
     def test_down_now(self):
         agent._netcut_update("==ping\n==fail\n123 3\n"); self.assertEqual(agent._netq_info()["down"], 123)
+    def test_ping_kept_by_hour_for_the_months(self):
+        """Dec 18: «رسم ال ping فوق خليه يتحرك مع ال شهور»: each hour summed once it is over, written once an hour."""
+        agent._ping_now.clear(); h0 = (int(time.time()) // 3600 - 3) * 3600
+        agent._ping_keep([[h0 + i * 60, 80 + i] for i in range(60)], now=h0 + 3000)
+        self.assertFalse(os.path.exists(agent.PING_HIST))   # the hour isn't over: nothing written
+        agent._ping_keep([[h0 + 3600 + i * 60, 900] for i in range(30)] + [[h0 + 59 * 60, 139]], now=h0 + 3600 + 1900)
+        self.assertEqual(agent._ping_load(), [[h0, 110, 80, 139, 60]])   # the same minute twice counts once
+        agent._ping_keep([], now=h0 + 7300)
+        self.assertEqual(agent._ping_load()[-1], [h0 + 3600, 900, 900, 900, 30]); self.assertEqual(agent._ping_now, {})
+        v = agent._ping_view(now=h0 + 7300)
+        w = v["7"]; i = (h0 - w["from"]) // w["step"]
+        self.assertEqual(w["step"], 7200); self.assertEqual(len(w["med"]), 84); self.assertEqual(max(x or 0 for x in w["max"]), 900); self.assertIsNotNone(w["med"][i])
+        self.assertEqual(len(v["30"]["med"]), 120); self.assertEqual(len(v["90"]["med"]), 90)
+        self.assertEqual(sum(x is not None for x in v["90"]["med"]), 1 if h0 // 86400 == (h0 + 3600) // 86400 else 2)
+        self.assertEqual(v["since"], h0)
+        json.dump({"cuts": []}, open(agent.NETCUTS, "w")); self.assertIn("hist", agent._netq_info())
 
 class PauseSync(Base):
     def test_newer_local_change_wins(self):
@@ -1275,6 +1291,7 @@ class DeviceNames(Base):
         self.assertEqual(dv["f"]["decision"], "Block"); self.assertEqual(n["sheet_last_sync"][self.MAC]["decision"], "Reserve IP")
         self.assertEqual(n["opts"]["type"], ["Fixed", "Random", "Blocked"])
         info = agent.dev_info(self.MAC.upper()); self.assertEqual(info["name"], "Layan-Tablet"); self.assertEqual(info["f"]["type"], "Blocked")
+        al = agent.dev_infos(); self.assertEqual(al["devs"][self.MAC]["f"]["decision"], "Block"); self.assertIn("Blocked", al["opts"]["type"])
         # the sync wrote them to the sheet: the sheet holds them now, so they are the sheet's again
         agent.house_mcp("sheet_seen", name=json.dumps({self.MAC.upper(): {"name": "Layan-Tablet", "ip": "192.168.3.6", "type": "Blocked", "decision": "Block", "issue": "kids"}}))
         self.assertNotIn("f", agent._dn_load()[self.MAC]); self.assertEqual(agent.dev_fields(self.MAC)["decision"], "Block")
