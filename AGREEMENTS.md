@@ -861,6 +861,23 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   needs comes from his phone app («فريدة», Claude Call) through the NAS, which hands it only to the paired tablet on the
   home Wi-Fi (like the camera links). Today she needs no key at all (weather, cameras, updates come from the NAS); her
   voice later takes the Gemini key the phone app already holds, the same way, never a second copy he has to set.
+- **Talking to the tablet = talking to Farida, with no call** (he said Dec 19, on his phone's hotspot during a power cut:
+  «ادخل عالواي فاي بتاع التابلت و سطبه. انا فضيلك التابلت بالكامل و عايزك عندك كامل التحكم عليه و عندك نفس القوه اللي عند
+  فريده. المفروض لما اكلم التابلت كاني بكلم فريده بالظبط بس مش غير اتصال و بتفاعل اكتر و هيبقي عندها ودان شغاله طول م ال app
+  مفتوح عالتابلت»). So: the tablet's voice is the call's فريدة exactly (the same persona, voice, Egyptian rules and
+  lessons, the same tools and power over the house), but face to face: no ringing, no call screen, her ears on the
+  whole time her app is open, more interactive (her eyes and face react, she can show things and look through the
+  camera). The tablet is emptied for her: cloud Claude has full control of it (commands, updates, her screen), also
+  while the NAS is off. Her persona and tools come from the same code as the call's, never a copy that drifts.
+  He sharpened it the same day (photo of build 1 on the tablet): «عايزها تسمعني و تتفاعل معايا و لما اكلمها تتكلم زي
+  فالمكالمات ب gemini api. اما الاصوات الحاليه فدي تعملها منها لنفسها او عند الحركات زي اللمس و الرج و الحجات دي». So
+  her talk is Gemini Live (the call's API, model and voice); the little sounds she makes now are not speech: she keeps
+  them only for her own moods and for touch, shake and the like, never in place of an answer.
+- **Her updates reach the tablet directly** (a basic rule, he said Dec 19: «عايزك تبعت التحديثات direct بنفس اسلوب فريده
+  اللي عالموبايل لان التعامل مع التابلت ده فال share صعب جدا فدي قاعده اساسيه»). No APK in the chat for the tablet: the
+  new build goes to GitHub's dist/ and Farida takes it herself, like the phone app's OTA: from the NAS on the home
+  Wi-Fi (build 1 already does this), and from build 2 also straight from GitHub raw when the NAS can't be reached
+  (hourly, and at once on a ping from cloud Claude), installed silently once she is device owner.
 - **She goes on the tablet by herself** (he asked Dec 19 «نزله انت اتوماتيك عالتابلت اول النور مايرجع»). Android
   installs nothing over the Wi-Fi unless debugging is open on the tablet, and Huawei's EMUI / HarmonyOS 2-4 has no
   «Wireless debugging» (no pairing code; Huawei says use a cable). The way in is adb on the tablet's 5555, opened by

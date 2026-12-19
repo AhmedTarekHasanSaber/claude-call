@@ -258,8 +258,16 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   `dist/farida-version.json`. The NAS puts her on the tablet by itself (`farida_tablet_loop`: the tablet on the NAS's
   USB, or adb 5555 on the Wi-Fi; Huawei has no Wireless debugging, so USB debugging + one cable to the NAS once), then
   gives her the tablet once she runs (home, camera/mic, device owner if no Huawei ID); `house farida state|install`.
+- Farida's updates go to the tablet DIRECTLY, never as a chat attachment (a basic rule he set Dec 19: «عايزك تبعت
+  التحديثات direct بنفس اسلوب فريده اللي عالموبايل لان التعامل مع التابلت ده فال share صعب جدا»): push `dist/farida.apk`
+  + `dist/farida-version.json` and she takes it herself (build 1: from the NAS's `/farida/app.apk` once `home.app` is
+  newer; from build 2 also straight from GitHub raw dist/ when the NAS is out of reach, hourly + on a ping, silent as
+  device owner, else one «تثبيت» tap on the tablet). Her web parts update without an APK where they can.
 - Farida's settings live in ONE place, his phone app (he said Dec 19): the tablet has no settings of its own; any key
   she needs (the Gemini key for her voice) comes from the phone app through the NAS to the paired tablet only.
+- Talking to the tablet is talking to the call's فريدة (he said Dec 19, AGREEMENTS «Talking to the tablet = talking to
+  Farida»): same persona, voice and tools, no call, ears on while her app is open, more interactive; cloud Claude has
+  full control of the tablet, also with the NAS off.
 - The phone's «الـ NAS مش بيرد» only when the NAS answers nothing at all (Dec 19, AGREEMENTS «The app»): any `/cc/` or
   `-st` answer counts (`House.saw/quiet/checked`), test `nasalive_ui.js`.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
