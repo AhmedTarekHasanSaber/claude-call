@@ -677,7 +677,7 @@
       const url = this.base() + path; ms = ms || 8000;
       if (!this.base()) return Promise.reject(new Error("مش عارف عنوان الـ NAS على شبكة البيت لسه"));
       const parse = (code, text) => { if (code < 200 || code >= 300) throw new Error(code === 403 ? "مفتاح البيت مش مظبوط" : "HTTP " + code); this.at = Date.now();
-        const j = JSON.parse(text || "{}"); Conn.saw(j.via === "ts" || /^http:\/\/100\./.test(url) ? "ts" : "lan"); return j; };
+        const j = JSON.parse(text || "{}"); Conn.saw(j.via === "ts" || /^http:\/\/100\./.test(url) ? "ts" : "lan"); House.saw(); return j; };
       if (!this.served && window.Native && window.Native.lanFetch) return new Promise((res, rej) => {
         const id = "l" + (++this._n), to = setTimeout(() => { delete this._cb[id]; rej(new Error("الـ NAS مارَدّش على شبكة البيت")); }, ms);
         this._cb[id] = (code, text) => { clearTimeout(to); delete this._cb[id]; try { res(parse(code, text)); } catch (e) { rej(e); } };
@@ -710,18 +710,18 @@
     saw(k) { this.t[k] = Date.now(); },
     mode() { const n = Date.now();
       if (n - this.t.lan < 3 * 60e3) return "home";
-      if (n - this.t.ts < 3 * 60e3 || (n - this.t.ntfy < 5 * 60e3 && House.age(House.get()) < 35 * 60)) return "online";
-      return "offline"; },
-    label() { return { home: "Home Mode", online: "Online Mode", offline: "Offline Mode" }[this.mode()]; },
+      if (n - this.t.ts < 3 * 60e3 || (n - this.t.ntfy < 5 * 60e3 && House.quiet(House.get()) < 35 * 60)) return "online";
+      return House.checked() ? "offline" : "checking"; },   // red only after a look at the NAS came back empty
+    label() { return { home: "Home Mode", online: "Online Mode", offline: "Offline Mode", checking: "…" }[this.mode()]; },
     // a tap on the dot: ask the house now (the NAS on the Wi-Fi, else over Tailscale, else ntfy's heartbeat) and say the mode
     async check() {
       if (this.busy) return; this.busy = true; this.t = { lan: 0, ts: 0, ntfy: 0 }; Lan.awayAt = 0;
       try {
         if (Lan.can()) await Lan.req("/cc/ping", null, 6000).catch(() => {});
-        if (this.mode() === "offline") await House.refresh().catch(() => {});
+        if (!/home|online/.test(this.mode())) await House.refresh().catch(() => {});
       } finally { this.busy = false; }
       const st = JSON.parse(native.getState());
-      toast({ home: "Home Mode · على واي فاي البيت، بكلّم الـ NAS جوّه", online: "Online Mode · بره البيت، بكلّم الـ NAS عن طريق النت", offline: "Offline Mode · مش عارف أوصل للبيت دلوقتي" }[this.mode()]
+      toast({ home: "Home Mode · على واي فاي البيت، بكلّم الـ NAS جوّه", online: "Online Mode · بره البيت، بكلّم الـ NAS عن طريق النت", offline: "Offline Mode · مش عارف أوصل للبيت دلوقتي", checking: "بشوف الـ NAS…" }[this.mode()]
         + (st.enabled ? "" : " · الاستقبال مقفول"));
       const h = $("#housecard"); if (h && renderHome.tab === "home") renderHome();
     },
@@ -934,7 +934,7 @@
       const el = $("#st");
       // only the dot, beside the title (he asked, Dec 12); calls not received = a red ring round it (that sign was lost
       // with the words, found Dec 13), a tap turns receiving back on
-      const md = Conn.mode(), cls = `dot cm-${md}${Conn.busy ? " checking" : ""}${st.enabled ? "" : " rxoff"}`;
+      const md = Conn.mode(), cls = `dot cm-${md}${Conn.busy || md === "checking" ? " checking" : ""}${st.enabled ? "" : " rxoff"}`;
       if (el && el.firstChild && el.firstChild.className !== cls) el.firstChild.className = cls;
       else if (el && !el.firstChild) { el.innerHTML = `<button class="${cls}" aria-label="${Conn.label()}"></button>`; el.firstChild.onclick = () => Conn.check(); }
       if (el && el.firstChild) el.firstChild.setAttribute("aria-label", Conn.label() + (st.enabled ? "" : " · استقبال المكالمات مقفول"));
@@ -943,7 +943,7 @@
     const house = () => House.refresh().then(() => { const c = $("#housecard"); if (c && tab === "home" && !Arrange.editing()) { const t = document.createElement("div"); t.innerHTML = houseCard(); c.replaceWith(t.querySelector("#housecard")); bindHouse(); }
       const nw = $("#nightwrap"); if (nw && tab === "home") { const html = nightCard(); if (nw.innerHTML !== html) nw.innerHTML = html; } });
     if (tab === "home") house();
-    refresh(); homeTimer = setInterval(() => { refresh(); if (tab === "home" && ++n % 40 === 0) house(); }, 1500);
+    refresh(); homeTimer = setInterval(() => { refresh(); if (++n % 40 === 0) house(); }, 1500);
     // put the page back once everything drawn now is in place (bindHome / refresh fill parts of it)
     if (keep) { const h = app.querySelector(".home"); h.scrollTop = keep.y;
       const a = keep.id && document.getElementById(keep.id); if (a && h.contains(a)) h.scrollTop += a.getBoundingClientRect().top - keep.top;
@@ -962,8 +962,8 @@
     const endAt = new Date(d); endAt.setHours(Math.floor(end / 60), end % 60, 0, 0); if (endAt > d) endAt.setDate(endAt.getDate() - 1);
     if (sl && h.night.to * 1000 < endAt.getTime() - 60000) { Sleep.push(); return ""; }   // the NAS still counts another night: wait for its next word
     if (h.t < h.night.to - 600) {   // the last word from the NAS came before the night ended: silent (Dec 12) or the night not over yet
-      if (House.age(h) < 2100) return "";
-      return `<div class="card pad nightcard" id="nightcard"><div class="nhead"><b>${P.moon}وانت نايم</b><button id="nightx">×</button></div><div class="nlist"><span>${P.warn}الـ NAS ماكانش بيرد ${agoTxt(House.age(h)).replace("من ", "من ")}، فمعرفش إيه اللي حصل بعدها</span></div></div>`;
+      if (House.quiet(h) < 2100 || !House.checked()) return "";
+      return `<div class="card pad nightcard" id="nightcard"><div class="nhead"><b>${P.moon}وانت نايم</b><button id="nightx">×</button></div><div class="nlist"><span>${P.warn}الـ NAS ماكانش بيرد ${agoTxt(House.quiet(h)).replace("من ", "من ")}، فمعرفش إيه اللي حصل بعدها</span></div></div>`;
     }
     const n = h.night.n || {}, parts = [];
     if (n.cam) parts.push(`${P.cam}${n.cam} ${n.cam === 1 ? "حركة" : "حركات"} على الكاميرات`);
@@ -1014,19 +1014,24 @@
       ${WHATS_NEW.items.map(([i, t, x, a]) => `<button class="nitem" data-new="${a}"><span class="ni">${i}</span><div><b>${t}</b><small>${x}</small></div>${a ? `<span class="chev">‹</span>` : ""}</button>`).join("")}</div>`;
   }
   function houseCard() {
-    const h = House.get(), age = House.age(h), on = age < 2100, probs = h ? h.problems || [] : [];
+    const h = House.get(), age = House.quiet(h), on = age < 2100 || !House.checked(), probs = h ? h.problems || [] : [];
     const st = !h ? `<span class="dot warn"></span><b>لسه مفيش إشارة من الـ NAS</b>`
       : on ? `<span class="dot ok"></span><b>البيت شغال</b><small>آخر إشارة ${agoTxt(age)}</small>`
       : `<span class="dot bad"></span><b>الـ NAS مش بيرد</b><small>آخر إشارة ${agoTxt(age)}</small>`;
-    const uc = UsageCache.get(), tlv = h ? usageLevel(h.today_mb || 0, ((uc && uc.house14) || []).slice(0, -1)) : { cls: "", txt: "" };
+    // an old heartbeat copy: today from the newer usage numbers (by the NAS's own time for them, not when the phone saved
+    // them: a rename or a pause from a call saves the same old numbers again)
+    const uc = UsageCache.get(), fresh = uc && uc.devices && House.age(h) >= 2100 && (+uc.updated || 0) > ((h && h.t) || 0);
+    const mb = fresh ? uc.devices.reduce((a, e) => a + ((e.today || [0])[0] || 0), 0) : h ? h.today_mb || 0 : 0;
+    const tlv = h || fresh ? usageLevel(mb, ((uc && uc.house14) || []).slice(0, -1)) : { cls: "", txt: "" };
     if (tlv.txt) tlv.txt = "النهارده · " + tlv.txt;
     const cut = h && h.last_cut ? agoTxt(Date.now() / 1000 - h.last_cut.to) : "—";
     return `<div class="sec">البيت دلوقتي</div><div class="card pad housecard" id="housecard">
       ${h && !on ? `<button class="halert bad" data-h="devs">${P.warn}<span><b>الـ NAS مش بيرد · آخر إشارة ${agoTxt(age)}</b><small>${h.wd ? "بيتعمله ريستارت لوحده كل ما يسكت ١٠ دقايق (لحد ٣ مرات في الساعة)" : "لو طوّل: Container Manager على الـ NAS ← claude-home ← Restart"}</small></span></button>`
         : on ? "" : `<button class="hstat" data-h="devs">${st}<span class="chev">‹</span></button>`}
+      ${h && on && House.age(h) >= 2100 && age < 2100 ? `<small class="rhint hstale">الأرقام دي ${agoTxt(House.age(h))}، والـ NAS شغال</small>` : ""}
       <!-- no «البيت شغال» line (the dot under the title says it) and the problems are one tile, not a line each (he asked, Dec 12) -->
       <div class="htiles">
-        <button data-h="usage"><b class="${tlv.cls}">${h ? mbTxt(h.today_mb || 0) : "—"}</b><small>${tlv.txt ? tlv.txt : "النت النهارده"}</small></button>
+        <button data-h="usage"><b class="${tlv.cls}">${h || fresh ? mbTxt(mb) : "—"}</b><small>${tlv.txt ? tlv.txt : "النت النهارده"}</small></button>
         <button data-h="issues"><b class="${probs.length ? "warn" : "ok"}">${h ? (probs.length || "✓") : "—"}</b><small>${!h ? "المشاكل" : probs.length ? (probs.length === 1 ? "مشكلة" : "مشاكل") + " في البيت" : "مفيش مشاكل"}</small></button>
         <button data-h="power"><b>${cut}</b><small>آخر قطع كهربا</small></button>
       </div>
@@ -1371,8 +1376,10 @@
   // the house in words, for the voice in a call (house_status)
   function houseStatusText(h, u) {
     if (!h) return "مفيش بيانات من الـ NAS لسه.";
-    const age = House.age(h), out = [];
-    out.push(age < 2100 ? "الـ NAS شغال (آخر إشارة " + agoTxt(age) + ")." : "الـ NAS مش بيرد " + agoTxt(age) + "، فالأرقام دي قديمة.");
+    const age = House.quiet(h), hbAge = House.age(h), out = [];
+    out.push(age >= 2100 ? "الـ NAS مش بيرد " + agoTxt(age) + "، فالأرقام دي قديمة."
+      : hbAge < 2100 ? "الـ NAS شغال (آخر إشارة " + agoTxt(age) + ")."
+      : "الـ NAS شغال (رد " + agoTxt(age) + ")، بس الأرقام دي آخر ما وصلني منه " + agoTxt(hbAge) + "، فممكن تكون اتغيرت.");
     out.push("النت النهارده: " + mbTxt(h.today_mb || 0) + "، والشهر ده من " + (h.month_from || "15") + ": " + mbTxt(h.month_mb || 0) + "."
       + ((h.lines || []).some((x) => x.left != null) ? " " + h.lines.filter((x) => x.left != null).map((x) => x.n + (x.left <= 0 ? " خلص" : " فاضل فيه " + gbTxt(x.left)) + (x.on ? "" : " وواقف")).join("، و") + "."
         : h.quota_gb ? (h.month_mb / 1000 < h.quota_gb ? " فاضل من الباقة (" + h.quota_gb + " جيجا) " + mbTxt(h.quota_gb * 1000 - h.month_mb) + "." : " الباقة (" + h.quota_gb + " جيجا) خلصت.") : ""));
@@ -1523,10 +1530,10 @@
             // an answer over 4 KB (the state with the week's clips) comes as an attachment: read it (it was ignored and the app
             // showed its saved copy from days ago: yesterday's clips, Cam1, the TV tile not answering, Dec 11)
             if (m.attachment && m.attachment.url) { pend.push(m.attachment.url); continue; }
-            const b = JSON.parse(m.message); if (b.id === id) return b; } } catch (e) {}
+            const b = JSON.parse(m.message); if (b.id === id) { House.saw(); return b; } } } catch (e) {}
         }
         while (pend.length) {
-          try { const b = await (await fetch(pend.shift(), { signal: ctl.signal })).json(); if (b && b.id === id) return b; } catch (e) { if (e.name === "AbortError") throw e; }
+          try { const b = await (await fetch(pend.shift(), { signal: ctl.signal })).json(); if (b && b.id === id) { House.saw(); return b; } } catch (e) { if (e.name === "AbortError") throw e; }
         }
       }
     } catch (e) { if (e.name !== "AbortError") throw e; }
@@ -1655,7 +1662,15 @@
   const House = {
     get() { try { return rollHB(JSON.parse(localStorage.getItem("houseHB") || "null")); } catch (e) { return null; } },
     age(h) { return h && h.t ? Date.now() / 1000 - h.t : Infinity; },
-    async refresh() {
+    // the NAS's last sign of life: its heartbeat or ANY answer it gave this phone (/cc/ on the Wi-Fi or Tailscale, an
+    // answer on ntfy, the listener's /cc/out/q read = `lanAt` from a later APK). Dec 19 the card said «مش بيرد · من 16
+    // ساعة» with the NAS fine: it keeps the heartbeat off ntfy while the listener reads it, the card knew only its own copy
+    saw() { try { localStorage.setItem("nasSeen", String(Date.now())); } catch (e) {} },
+    quiet(h) { let s = +localStorage.getItem("nasSeen") || 0; try { s = Math.max(s, +JSON.parse(native.getState()).lanAt || 0); } catch (e) {}
+      return Math.min(House.age(h), (Date.now() - s) / 1000); },
+    doneAt: 0, checked() { return Date.now() - House.doneAt < 120e3; },   // a look at the NAS came back in the last 2 min
+    refresh() { return House._refresh().finally(() => { if (document.visibilityState === "visible") House.doneAt = Date.now(); }); },
+    async _refresh() {
       if (document.visibilityState === "hidden") return House.get();
       const keep = (m) => { const cur = House.get(); if (m.lan) Lan.setBase(m.lan); if (m.ord) Arrange.merge(m.ord);
         if (m.ts && /^http:\/\/100\.[\d.]+:\d+$/.test(m.ts) && window.Native && window.Native.setTsBase) { window.Native.setTsBase(m.ts); localStorage.setItem("tsSeen", "1"); }   // APK 36: away = the NAS over Tailscale
@@ -1672,7 +1687,9 @@
       };
       if (Lan.served) { await viaLan(); return House.get(); }
       // on the home Wi-Fi the heartbeat comes from the NAS itself (no internet); away, from ntfy
-      if (Lan.can() && Date.now() - (Lan.awayAt || 0) > 10 * 60e3) { if (await viaLan()) return House.get(); Lan.awayAt = Date.now(); }
+      // a failed heartbeat read is «away» only when the NAS answered nothing else on the Wi-Fi lately (Dec 19: one refused
+      // read sent every command to ntfy for 10 minutes while the NAS was answering)
+      if (Lan.can() && Date.now() - (Lan.awayAt || 0) > 10 * 60e3) { if (await viaLan()) return House.get(); if (Date.now() - Conn.t.lan > 120e3) Lan.awayAt = Date.now(); }
       try {
         const st = JSON.parse(native.getState());
         if (!st.server || !st.channel) return House.get();
@@ -1696,6 +1713,7 @@
         Lan.offline = 0; HomeLine.draw();
       } catch (e) { Lan.netFail = Date.now(); if (Lan.can()) await viaLan(); else if (Lan.base()) { Lan.offline = Date.now(); HomeLine.draw(); } }
       if (House.age(House.get()) > 35 * 60) await viaLan();   // ntfy answered but the NAS can't reach it (the house's line is down)
+      if (House.quiet(House.get()) > 35 * 60 && Lan.can()) await Lan.req("/cc/ping", null, 6000).catch(() => {});   // ask the NAS itself first, like cc-watch
       return House.get();
     },
   };

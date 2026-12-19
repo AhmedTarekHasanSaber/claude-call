@@ -49,7 +49,7 @@ TOOLS = [
                     "names = every device's name by MAC (his own names first) and what his «Home Network Devices» sheet had at its last sync; "
                     "rename = give a device a name (mac, name; by = sheet when the name comes from the sheet): kept by MAC on the NAS, put on the router, its history stays; "
                     "fields = set a device's other sheet columns (mac; name = JSON {ip, type, decision, issue}; by = sheet when they come from his sheet); "
-                    "farida = «فريدة» on the tablet: name state (paired?, last seen, her build on the tablet / on the NAS, weather time) or pair (forget the paired tablet so the next one that asks pairs); "
+                    "farida = «فريدة» on the tablet: name state (paired?, last seen, her build on the tablet / on the NAS, weather time, the tablet as the NAS's installer knows it: address, model, build on it, what it waits for, the setup steps' answers, device owner), pair (forget the paired tablet so the next one that asks pairs), tablet <ip|mac> (which device is the tablet; - = find it by its name again) or install (look for the tablet now on the NAS's USB and the Wi-Fi over adb and put her newest build on it; the NAS also does this by itself); "
                     "sheet_seen = after syncing the sheet, what it holds now (name = a JSON object {MAC: {name, ip, type, decision, issue}}, optional \"_opts\": its dropdown options {type: [...], decision: [...]}).",
      "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "live_tv", "disk", "usage", "net", "tvprobe", "lgtv", "line", "events", "calls", "brain", "swap", "tailscale", "whasync", "pause", "resume", "cam_code", "diag", "names", "rename", "sheet_seen", "fields", "farida"]},
                                                       "name": {"type": "string", "description": "rename: the new name; fields: JSON {ip, type, decision, issue}; sheet_seen: JSON {MAC: {name, ip, type, decision, issue}}"},
@@ -116,7 +116,7 @@ def house(args):
         return _text(f("cam_code", str(args.get("mac") or "").replace("cam_code:", "", 1)))
     if a in ("pause", "resume"): return _text(f(a, str(args.get("mac") or ""), args.get("minutes") or 0))
     if a == "tvprobe": return _text(f(a, str(args.get("mac") or "")))   # mac optional: an IP override for the LG TV
-    if a == "lgtv": return _text(f(a, "", 0, str(args.get("name") or "")))   # name = probe|state|stop|pause|resume|vol N|play <url>|clip
+    if a in ("lgtv", "farida"): return _text(f(a, "", 0, str(args.get("name") or "")))   # lgtv: probe|state|stop|…; farida: state|pair|tablet <ip|mac>|install
     if a in ("rename", "sheet_seen", "fields"): return _text(f(a, str(args.get("mac") or ""), 0, str(args.get("name") or ""), str(args.get("by") or "")))
     if a == "log" and str(args.get("mac") or "") == "diag": a = "diag"
     if a == "diag": return _text(f(a, "" if str(args.get("mac") or "") == "diag" else str(args.get("mac") or ""), args.get("minutes") or 0))   # mac = a probe's name: its whole answer

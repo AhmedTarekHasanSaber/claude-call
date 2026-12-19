@@ -1483,7 +1483,7 @@ class RelayOpenAtStart(unittest.TestCase):
         real = (agent.RTSP_FILE, agent.cam_log, agent.lan_ip)
         agent.RTSP_FILE, agent.cam_log, agent.lan_ip = os.path.join(d, "r.json"), lambda *a: None, lambda t: "127.0.0.1"
         try:
-            json.dump({"Cam2": f"rtsp://127.0.0.1:{port}/cam2"}, open(agent.RTSP_FILE, "w"))
+            with open(agent.RTSP_FILE, "w") as fh: json.dump({"Cam2": f"rtsp://127.0.0.1:{port}/cam2"}, fh)
             open(os.path.join(d, "tv"), "w").write("10.0.0.9")
             agent._relays_once(os.path.join(d, "tv"))
             self.assertIn(port, agent.RELAYS)
@@ -2414,7 +2414,7 @@ class FaridaTablet(Base):
         self.assertTrue(agent._farida_paired(k1, "10.0.0.40"))                          # first one pairs
         self.assertTrue(agent._farida_paired(k1, "10.0.0.41"))                          # same tablet, new address: still it
         self.assertFalse(agent._farida_paired(k2, "10.0.0.66"))                         # someone else on the Wi-Fi: no
-        self.assertNotIn(k1, open(agent.FARIDA_FILE).read())                            # only its hash is kept
+        with open(agent.FARIDA_FILE) as fh: self.assertNotIn(k1, fh.read())          # only its hash is kept
         agent.farida_cmd("pair")                                                        # he frees the place
         self.assertTrue(agent._farida_paired(k2, "10.0.0.66"))
         self.assertFalse(agent._farida_paired(k1, "10.0.0.40"))
@@ -2423,7 +2423,7 @@ class FaridaTablet(Base):
     def test_cams_go_through_the_relay_like_the_tv(self):
         real = (agent.RTSP_FILE, agent.lan_ip, agent._tv_url)
         agent.RTSP_FILE = os.path.join(self.d, "r.json")
-        json.dump({"Cam3": "rtsp://127.0.0.1:8554/cam3", "Cam2": "rtsp://127.0.0.1:8554/ch1/sub/av_stream"}, open(agent.RTSP_FILE, "w"))
+        with open(agent.RTSP_FILE, "w") as fh: json.dump({"Cam3": "rtsp://127.0.0.1:8554/cam3", "Cam2": "rtsp://127.0.0.1:8554/ch1/sub/av_stream"}, fh)
         agent.lan_ip = lambda ip: "10.0.0.5"
         agent._tv_url = lambda u, lan: u.replace("127.0.0.1:8554", f"{lan}:8555")
         try:
@@ -2461,8 +2461,302 @@ class FaridaTablet(Base):
                 with self.assertRaises(urllib.error.HTTPError) as e:   # no build on the NAS yet
                     urllib.request.urlopen(f"http://127.0.0.1:{port2}/farida/app.apk", timeout=3)
                 self.assertEqual(e.exception.code, 404)
-                open(agent.FARIDA_APK, "wb").write(b"PK" + b"x" * 5000)
+                with open(agent.FARIDA_APK, "wb") as fh: fh.write(b"PK" + b"x" * 5000)
                 got = urllib.request.urlopen(f"http://127.0.0.1:{port2}/farida/app.apk", timeout=3).read()
                 self.assertEqual(len(got), 5002)
+        finally:
+            agent.CLIPS, agent.OUT_PORT, agent.FACE_PORT = old
+
+
+class FaridaInstallsItself(Base):
+    """Dec 19 «نزله انت اتوماتيك عالتابلت اول النور مايرجع»: the NAS puts her on the tablet by itself (the NAS's USB, or adb
+    on the tablet's 5555 over the Wi-Fi), gives her the tablet once she runs, never touches another device, and calls him
+    only when it is stuck on him (9-23, once per reason)."""
+    TAB = "10.0.0.40"
+
+    def setUp(self):
+        super().setUp()
+        agent.FARIDA_TAB = os.path.join(self.d, "tab.json")
+        agent.FARIDA_FILE = os.path.join(self.d, "farida.json")
+        agent.FARIDA_APK, agent.FARIDA_APK_INFO = os.path.join(self.d, "f.apk"), os.path.join(self.d, "f.json")
+        with open(agent.FARIDA_APK, "wb") as fh: fh.write(b"PK" + b"x" * 100)
+        agent._ftab.update(busy=False, usb_t=0.0, skip={}, start_t=0.0, adb_at=0.0)
+        agent._farida_seen.update(t=0.0, ip="", v=0)
+        self.now = time.mktime((2026, 12, 19, 10, 0, 0, 0, 0, -1))   # 10:00: he may be called
+        agent._ftab["boot"] = self.now - 10000
+        self.nv = [{"mac": "aa:00:00:00:00:01", "name": "Layan_Tablet", "host": "HUAWEI_MatePad-77", "ip": "10.0.0.31", "on": True},
+                   {"mac": "aa:00:00:00:00:02", "name": "HUAWEI_MatePad_11-ab", "host": "HUAWEI_MatePad_11-ab", "ip": self.TAB, "on": True},
+                   {"mac": "aa:00:00:00:00:03", "name": "Haier TV", "host": "android-5f", "ip": "10.0.0.20", "on": True},
+                   {"mac": "aa:00:00:00:00:04", "name": "HONOR-old", "host": "HONOR-old", "ip": "10.0.0.44", "on": False}]
+        self.calls, self.on, self.maker, self.serial = [], 0, "HUAWEI", "ABC123"
+        self.state, self.install_says, self.dpm_says = "device", "Performing Streamed Install\nSuccess", "Success: Device owner set to package ComponentInfo{com.claudecall.farida/com.claudecall.farida.Admin}"
+        self.adb_err, self.kind, self.takes, self.apk_v = "", "tablet", True, 1
+
+    def fadb(self, *a, t=30):
+        self.calls.append(a); j = " ".join(a)
+        if a[0] == "connect": return 0, f"connected to {a[1]}"
+        if "get-state" in a: return (0, "device") if self.state == "device" else (1, f"error: device {self.state}")
+        if self.adb_err and a[2:3] == ("shell",): return 1, self.adb_err
+        if "getprop" in j: return 0, f"ro.product.manufacturer={self.maker}\nro.product.model=BAH4-W09\nro.serialno={self.serial}\nro.build.version.sdk=31\nro.build.characteristics={self.kind}\nhw_sc.build.platform.version=4.0.0\nro.build.version.emui=\n"
+        if "dumpsys package" in j: return 0, (f"    versionCode={self.on} minSdk=24 targetSdk=34\n" if self.on else "") + "__ok"
+        if a[2:3] == ("install",):
+            if "Success" in self.install_says and self.takes: self.on = self.apk_v
+            return 0, self.install_says
+        if "set-device-owner" in j: return 0, self.dpm_says
+        if "set-home-activity" in j: return 0, "Success"
+        return 0, ""
+
+    def tick(self, now=None, **kw):
+        opened = kw.get("open", [self.TAB] if kw.get("wifi", True) else [])
+        with mock.patch.object(agent, "_fadb", side_effect=self.fadb), \
+             mock.patch.object(agent, "_scan_ports", side_effect=lambda ip, ports, t=1.0: [5555] if ip in opened else []), \
+             mock.patch.object(agent, "_net_view", return_value=self.nv), \
+             mock.patch.object(agent, "_usb_tablets", return_value=kw.get("usb", [])), \
+             mock.patch.object(agent, "_farida_apk_sync", return_value=kw.get("have", 1)):
+            return agent.farida_tablet_tick(now or self.now, kw.get("asked", False))
+
+    def tab(self): return agent._ftab_load()
+    def put(self, d):
+        with open(agent.FARIDA_TAB, "w") as fh: json.dump(d, fh)
+    def did(self, word): return [c for c in self.calls if word in " ".join(c)]
+
+    def test_candidates_never_take_someone_elses_tablet(self):
+        ips, trusted = agent._farida_candidates({"pin": "10.0.0.50"}, self.nv, self.now)
+        self.assertEqual(ips[0], "10.0.0.50"); self.assertIn("10.0.0.50", trusted)     # what he pinned comes first
+        self.assertIn(self.TAB, ips)                                                     # the router calls it HUAWEI_MatePad
+        self.assertNotIn("10.0.0.31", ips)                                               # he named that one Layan_Tablet: never
+        self.assertNotIn("10.0.0.20", ips); self.assertNotIn("10.0.0.44", ips)           # the TV; an offline one
+        nv = self.nv + [{"mac": "aa:00:00:00:00:05", "name": "فريدة", "host": "android-9a", "ip": "10.0.0.45", "on": True},
+                        {"mac": "aa:00:00:00:00:06", "name": "Layan MatePad", "host": "HUAWEI_MatePad-12", "ip": "10.0.0.46", "on": True}]
+        ips = agent._farida_candidates({}, nv, self.now)[0]
+        self.assertIn("10.0.0.45", ips)                                                  # his own name «فريدة» for it
+        self.assertNotIn("10.0.0.46", ips)                                               # his name for someone else's MatePad: never
+
+    def test_installs_over_wifi_then_takes_the_tablet_once_she_runs(self):
+        self.tick()
+        self.assertEqual(len(self.did("install")), 1)
+        self.assertEqual(self.did("install")[0][:2], ("-s", f"{self.TAB}:5555"))       # the tablet, on our own adb server
+        self.assertIn("-g", self.did("install")[0])                                     # her camera / mic granted with it
+        self.assertTrue(self.did("am start"))                                           # and started
+        t = self.tab(); self.assertEqual((t["v"], t["serial"], t["mac"], t["os"]), (1, "ABC123", "aa:00:00:00:00:02", "4.0.0"))
+        self.assertIn("فريدة اتنزّلت على التابلت (نسخة 1)", [e["x"] for e in self.events()])
+        self.assertFalse(self.did("set-device-owner"))                                  # not before she has shown she runs
+        agent._farida_seen.update(t=self.now, ip=self.TAB, v=1)                         # she asked the NAS from the tablet
+        self.calls.clear()
+        self.assertEqual(self.tick(self.now + 120), 1800)                               # on it, current, set up: rarely now
+        self.assertFalse(self.did("install"))                                           # already there: never again
+        for w in ("set-device-owner", "set-home-activity", "deviceidle", "RUN_ANY_IN_BACKGROUND", "android.permission.CAMERA"):
+            self.assertTrue(self.did(w), w)
+        t = self.tab(); self.assertEqual((t["owner"], t["setup_v"]), ("yes", 1))
+        self.assertIn("فريدة بقت صاحبة التابلت", [e["x"] for e in self.events()])
+        self.calls.clear(); self.tick(self.now + 2000)
+        self.assertFalse(self.did("set-device-owner"))                                  # once per build
+        self.assertEqual(self.rep, [])                                                  # nothing needed him: no call
+
+    def test_a_newer_build_is_put_on_by_adb_too(self):
+        self.on, self.apk_v = 1, 2
+        with mock.patch.object(agent, "_fadb", side_effect=self.fadb), \
+             mock.patch.object(agent, "_scan_ports", side_effect=lambda ip, ports, t=1.0: [5555] if ip == self.TAB else []), \
+             mock.patch.object(agent, "_net_view", return_value=self.nv), mock.patch.object(agent, "_usb_tablets", return_value=[]), \
+             mock.patch.object(agent, "_farida_apk_sync", return_value=2):
+            self.install_says = "Success"; agent.farida_tablet_tick(self.now)
+        self.assertEqual(len(self.did("install")), 1)
+        self.assertEqual([e["x"] for e in self.events()], ["فريدة اتحدّثت على التابلت لنسخة 2"])   # an update, not a first install
+        self.assertEqual(self.tab()["v"], 2)
+
+    def test_another_device_answering_adb_is_left_alone(self):
+        self.maker, self.serial = "samsung", "S24X"
+        self.tick()
+        self.assertFalse(self.did("install")); self.assertFalse(self.did("set-device-owner"))
+        self.assertTrue(any("isn't the tablet" in a[0] for a in self.diag))
+        self.calls.clear(); self.tick(self.now + 300)
+        self.assertFalse(self.calls)                                                    # left alone for a day
+        agent._ftab["skip"].clear(); self.put({"serial": "ABC123"})
+        self.maker, self.serial = "HUAWEI", "OTHER9"                                     # another Huawei once hers is known
+        self.calls.clear(); self.tick(self.now + 600)
+        self.assertFalse(self.did("install"))
+
+    def test_unauthorized_asks_him_to_allow_once_and_only_by_day(self):
+        self.state = "unauthorized"
+        agent._farida_seen.update(t=self.now, ip=self.TAB, v=0)                         # she asks the NAS from there: surely her
+        self.assertEqual(self.tick(), 60)                                               # he is at the tablet: look again soon
+        self.assertEqual(len(self.rep), 1); self.assertIn("السماح", self.rep[0])
+        self.tick(self.now + 300); self.assertEqual(len(self.rep), 1)                    # once in 6 h
+        agent._ftab.update(busy=False, usb_t=0.0, skip={}, start_t=0.0, adb_at=0.0)       # the agent restarts (a deploy)
+        self.tick(self.now + 400); self.assertEqual(len(self.rep), 1)                    # the 6 h are kept in the file: no second call
+        t = self.tab(); t["told"] = {}; self.put(t)
+        night = time.mktime((2026, 12, 19, 23, 30, 0, 0, 0, -1)); agent._ftab["boot"] = night
+        agent._farida_seen.update(t=night, ip=self.TAB, v=0)
+        self.tick(night); self.assertEqual(len(self.rep), 1)                             # never at night
+        self.assertEqual(self.tab()["need"], "allow")
+        self.state = "device"; self.tick(night + 60)
+        self.assertEqual(self.tab()["need"], ""); self.assertTrue(self.did("install"))  # he allowed it: it goes on
+
+    def test_some_other_devices_unauthorized_adb_never_calls_him(self):
+        self.put({"ip": "10.0.0.20"})                                                   # where adb found her once: the TV has it now
+        self.state = "unauthorized"
+        self.tick(open=["10.0.0.20"])
+        self.assertEqual(self.rep, []); self.assertNotEqual(self.tab().get("need"), "allow")
+        self.assertFalse(self.did("install"))
+
+    def test_an_adb_error_is_not_an_answer(self):
+        self.adb_err = "error: closed"
+        self.tick()
+        self.assertFalse(self.did("install")); self.assertEqual(agent._ftab["skip"], {})   # not «not hers», not «not there»
+        self.adb_err = ""
+        self.tick(self.now + 120); self.assertEqual(len(self.did("install")), 1)
+
+    def test_a_build_that_does_not_take_is_not_tried_again(self):
+        self.takes = False                                                               # «Success» but the old build stays
+        self.tick()
+        self.assertEqual(len(self.did("install")), 1); self.assertEqual(self.tab()["bad_v"], 1)
+        self.assertTrue(any("isn't build 1" in a[0] for a in self.diag))
+        self.calls.clear(); self.tick(self.now + 600); self.assertFalse(self.did("install"))
+        self.takes, self.apk_v = True, 2
+        self.calls.clear(); self.tick(self.now + 1200, have=2); self.assertEqual(len(self.did("install")), 1)   # a new build is
+
+    def test_a_reset_tablet_is_set_up_again(self):
+        self.put({"serial": "ABC123", "v": 1, "setup_v": 1, "owner": "yes"})
+        self.on = 0                                                                      # wiped: she is gone from it
+        self.tick()
+        t = self.tab(); self.assertEqual(t["v"], 1); self.assertNotIn("owner", t); self.assertNotIn("setup_v", t)
+        agent._farida_seen.update(t=self.now, ip=self.TAB, v=1)
+        self.calls.clear(); self.tick(self.now + 120)
+        self.assertTrue(self.did("set-device-owner")); self.assertEqual(self.tab()["owner"], "yes")
+
+    def test_the_owner_is_asked_again_with_a_new_build(self):
+        self.put({"serial": "ABC123", "v": 1, "setup_v": 1, "owner": "yes"})
+        self.on, self.apk_v = 1, 2
+        self.dpm_says = ("java.lang.IllegalStateException: Trying to set the device owner (ComponentInfo{com.claudecall.farida/"
+                         "com.claudecall.farida.Admin}), but device owner (ComponentInfo{com.claudecall.farida/com.claudecall.farida.Admin}) is already set.")
+        agent._farida_seen.update(t=self.now, ip=self.TAB, v=2)
+        self.tick(have=2)
+        self.assertTrue(self.did("set-device-owner")); self.assertEqual(self.tab()["owner"], "yes")
+        self.assertNotIn("فريدة بقت صاحبة التابلت", [e["x"] for e in self.events()])  # still hers: no news
+
+    def test_a_refused_install_tells_him_and_waits_a_quarter(self):
+        self.install_says = "Failure [INSTALL_FAILED_ABORTED: User rejected permissions]"
+        self.tick()
+        self.assertEqual(self.tab()["need"], "install"); self.assertIn("ABORTED", self.tab()["err"])
+        self.assertEqual(len(self.rep), 1); self.assertIn("الوضع النقي", self.rep[0])
+        self.calls.clear(); self.tick(self.now + 300); self.assertFalse(self.did("install"))   # not again for 15 min
+        self.install_says = "Success"; self.tick(self.now + 1000)
+        self.assertEqual(self.tab()["v"], 1); self.assertEqual(self.tab()["need"], "")
+
+    def test_the_tablet_on_the_nas_usb_is_installed_and_opened(self):
+        ran = []
+        def fake_run(argv, **kw):
+            ran.append(argv)
+            if argv[:1] == ["ssh"]:
+                return subprocess.CompletedProcess(argv, 0, "usb: maker=HUAWEI\nusb: model=BAH4-W09\nusb: serial=ABC123\nusb: ip=10.0.0.40\n"
+                                                   "usb: on=0\nusb: install Success\nusb: after=1\nusb: tcpip ok\n", "")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        with mock.patch.object(agent.subprocess, "run", side_effect=fake_run):
+            self.on = 1; self.tick(usb=["3-2 12d1 BAH4-W09"], wifi=False)                # 5555 not open yet: the first time
+        sh = ran[0][-1]
+        for w in ("--privileged", "/dev/bus/usb:/dev/bus/usb", "/android:/root/.android", "wait-for-usb-device", "[ 1 -gt", "tcpip 5555", "--net=none"):
+            self.assertIn(w, sh, w)
+        self.assertIn('*tablet*', sh); self.assertIn("[Hh][Uu][Aa][Ww][Ee][Ii]*", sh)  # serial not known yet: only a Huawei / HONOR tablet
+        t = self.tab(); self.assertEqual((t["usb_ip"], t["serial"], t["v"]), (self.TAB, "ABC123", 1))
+        self.assertIn("فريدة اتنزّلت على التابلت (نسخة 1)", [e["x"] for e in self.events()])
+        self.assertFalse(self.did("install"))                                           # the Wi-Fi saw it there: not twice
+        self.assertEqual(self.rep, [])
+
+    def test_the_usb_tablet_not_allowing_us_tells_him(self):
+        with mock.patch.object(agent.subprocess, "run", return_value=subprocess.CompletedProcess([], 3, "usb: not allowed\nABC123 unauthorized usb:3-2\n", "")):
+            self.assertEqual(self.tick(usb=["3-2 12d1 BAH4-W09"], wifi=False), 60)
+        self.assertEqual(len(self.rep), 1); self.assertIn("تصحيح USB", self.rep[0])
+        with mock.patch.object(agent.subprocess, "run") as r:
+            self.tick(self.now + 120, usb=["3-2 12d1 BAH4-W09"], wifi=False)
+        self.assertFalse(r.called)                                                      # the USB is tried every 10 min, not each look
+
+    def test_a_device_on_the_usb_not_asking_to_be_allowed_never_calls_him(self):
+        with mock.patch.object(agent.subprocess, "run", return_value=subprocess.CompletedProcess([], 3, "usb: not allowed\n", "")):
+            self.tick(usb=["3-2 12d1 ELS-NX9"], wifi=False)                              # debugging off: a Huawei phone charging there?
+        self.assertEqual(self.rep, []); self.assertTrue(any("not allowed" in a[0] for a in self.diag))
+
+    def test_another_serial_on_the_usb_never_starts_the_container(self):
+        self.put({"serial": "ABC123"})
+        with mock.patch.object(agent, "_usb_serial", return_value="ZZZ9"), mock.patch.object(agent.subprocess, "run") as r:
+            self.tick(usb=["3-2 12d1 P40"], wifi=False)
+        self.assertFalse(r.called)
+
+    def test_the_nas_own_usb_trouble_never_calls_him(self):
+        for out in ("ssh: Command timed out after 480 seconds", "usb: no image\n", "docker: Error response from daemon: x\n"):
+            agent._ftab["usb_t"] = 0.0
+            with mock.patch.object(agent.subprocess, "run", return_value=subprocess.CompletedProcess([], 2, out, "")):
+                self.tick(usb=["3-2 12d1 BAH4-W09"], wifi=False)
+        self.assertEqual(self.rep, [])                                                  # not his to fix: -diag for cloud Claude
+        self.assertTrue(any("couldn't run adb on the NAS's USB" in a[0] for a in self.diag))
+
+    def test_another_device_on_the_usb_is_left_alone_once_hers_is_known(self):
+        self.put({"serial": "ABC123"})
+        seen = []
+        def fake_run(argv, **kw):
+            seen.append(argv[-1]); return subprocess.CompletedProcess(argv, 4, "usb: maker=HUAWEI\nusb: model=P40\nusb: serial=ZZZ9\nusb: other\n", "")
+        with mock.patch.object(agent.subprocess, "run", side_effect=fake_run):
+            self.tick(usb=["3-2 12d1 P40"], wifi=False)
+        self.assertIn('[ "$S" = "ABC123" ] || other', seen[0])                          # the container itself compares the serial
+        self.assertEqual(self.tab()["serial"], "ABC123"); self.assertNotIn("usb_ip", self.tab())
+        self.assertTrue(any("isn't the tablet: left alone" in a[0] for a in self.diag)); self.assertEqual(self.rep, [])
+
+    def test_a_tablet_left_on_the_usb_as_its_charger_is_reached_over_the_wifi(self):
+        with mock.patch.object(agent.subprocess, "run") as r:
+            self.tick(usb=["3-2 12d1 BAH4-W09"])                                         # 5555 answers: no privileged container
+        self.assertFalse(r.called); self.assertEqual(len(self.did("install")), 1)
+
+    def test_pin_survives_a_look_and_the_tool_passes_the_name(self):
+        self.assertIn("needs an IP", agent.farida_cmd("tablet kitchen"))
+        self.put({"serial": "OLD1", "usb_ip": "10.0.0.9", "mac": "aa:00:00:00:00:09", "ip": "10.0.0.9", "v": 1})
+        stale = self.tab()                                                              # a look that started before he named it
+        agent.farida_cmd("tablet 10.0.0.77")
+        self.assertEqual(self.tab()["pin"], "10.0.0.77")
+        for k in ("serial", "usb_ip", "mac", "ip"): self.assertNotIn(k, self.tab())     # learned again from the device he named
+        agent._ftab_save(dict(stale, v=2))                                              # that look ends: its old device isn't written back
+        self.assertNotIn("serial", self.tab()); self.assertEqual((self.tab()["v"], self.tab()["pin"]), (2, "10.0.0.77"))
+        self.tick()                                                                     # a look never drops his pin
+        self.assertEqual(self.tab()["pin"], "10.0.0.77")
+        agent.farida_cmd("tablet -"); self.assertNotIn("pin", self.tab())
+        st = json.loads(agent.farida_cmd("state")); self.assertIn("tablet", st); self.assertIn("usb", st)
+        import mcp_server
+        got = []
+        old = dict(mcp_server.HOOKS); mcp_server.HOOKS["house"] = lambda *a: got.append(a) or "ok"
+        try: mcp_server.house({"action": "farida", "name": "install"})
+        finally: mcp_server.HOOKS.clear(); mcp_server.HOOKS.update(old)
+        self.assertEqual(got[0][0], "farida"); self.assertEqual(got[0][3], "install")   # it reached the NAS as «install»
+
+    def test_her_build_is_fetched_again_soon_while_the_nas_has_none(self):
+        os.remove(agent.FARIDA_APK)
+        agent._farida_sync["t"] = time.time() - 200
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=OSError("no internet yet")) as u:
+            agent._farida_apk_sync()
+        self.assertTrue(u.called)                                                       # none on the NAS: tried after 2 min
+        with open(agent.FARIDA_APK, "wb") as fh: fh.write(b"PK")
+        with open(agent.FARIDA_APK_INFO, "w") as fh: json.dump({"versionCode": 1}, fh)
+        agent._farida_sync["t"] = time.time() - 200
+        with mock.patch.object(agent.urllib.request, "urlopen") as u:
+            self.assertEqual(agent._farida_apk_sync(), 1)
+        self.assertFalse(u.called)                                                      # one there: every 30 min is enough
+
+    def test_a_browser_on_the_wifi_can_take_her_never_from_outside(self):
+        import socket, urllib.error
+        d = tempfile.mkdtemp(); old = (agent.CLIPS, agent.OUT_PORT, agent.FACE_PORT)
+        ports = []
+        for _ in range(2):
+            s0 = socket.socket(); s0.bind(("127.0.0.1", 0)); ports.append(s0.getsockname()[1]); s0.close()
+        agent.CLIPS, agent.OUT_PORT, agent.FACE_PORT = d, ports[0], ports[1]
+        try:
+            threading.Thread(target=agent.serve_clips, args=(True,), daemon=True).start()
+            threading.Thread(target=agent.serve_clips, args=(False,), daemon=True).start()
+            for p in ports:
+                for _ in range(50):
+                    try: socket.create_connection(("127.0.0.1", p), 0.2).close(); break
+                    except OSError: time.sleep(0.05)
+            r = urllib.request.urlopen(f"http://127.0.0.1:{ports[1]}/f", timeout=3)
+            self.assertEqual(r.headers["Content-Type"], "application/vnd.android.package-archive")
+            self.assertIn('filename="Farida.apk"', r.headers["Content-Disposition"]); self.assertEqual(len(r.read()), 102)
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(f"http://127.0.0.1:{ports[0]}/f", timeout=3)
+            self.assertEqual(e.exception.code, 404)                                     # never through the outside door
         finally:
             agent.CLIPS, agent.OUT_PORT, agent.FACE_PORT = old

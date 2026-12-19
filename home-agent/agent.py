@@ -909,6 +909,8 @@ def serve_clips(outside=False):
                     return self._tv2_stream()
                 if p.startswith("/farida/"):   # «فريدة» on the tablet: her clock's weather, her cameras, her updates
                     return self._farida(p)
+                if p in ("/f", "/f/", "/farida.apk"):   # her app for a browser on the tablet (the first install without a cable)
+                    return self._farida("/farida/app.apk", name="Farida.apk")
                 if p == "/photos/list.json":   # the TV photo screensaver's album list (ids + folder captions)
                     return self._send(200, _photos_list_json())
                 if p.startswith("/photos/img/"):   # one downscaled photo, cached on NVMe
@@ -921,7 +923,7 @@ def serve_clips(outside=False):
             except Exception as e: code, body, ctype = 500, {"error": str(e)[:200]}, None
             if isinstance(body, dict): body["via"] = self._via()
             self._send(code, body, *( [ctype] if ctype else []))
-        def _farida(self, p):
+        def _farida(self, p, name=""):
             ip = self.client_address[0]
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
             if p == "/farida/home.json":
@@ -939,6 +941,7 @@ def serve_clips(outside=False):
                     with open(FARIDA_APK, "rb") as fh:
                         self.send_response(200); self.send_header("Content-Type", "application/vnd.android.package-archive")
                         self.send_header("Content-Length", str(os.fstat(fh.fileno()).st_size)); self.send_header("Cache-Control", "no-store")
+                        if name: self.send_header("Content-Disposition", f'attachment; filename="{name}"')
                         self.end_headers(); shutil.copyfileobj(fh, self.wfile, 1 << 20)
                     return
                 except OSError: return self._send(404, {"error": "no build on the NAS yet"})
@@ -7807,7 +7810,7 @@ def _farida_apk_sync():
     At most every 30 min, only while she asks. Returns the versionCode the NAS holds (0 = none)."""
     try: have = int(json.load(open(FARIDA_APK_INFO)).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
     except (OSError, ValueError): have = 0
-    if time.time() - _farida_sync["t"] < 1800: return have
+    if time.time() - _farida_sync["t"] < (1800 if have else 120): return have   # none yet: soon again (the internet may be back after the NAS)
     _farida_sync["t"] = time.time()
     try:
         want = int(json.loads(urllib.request.urlopen(
@@ -7855,7 +7858,8 @@ def _farida_paired(key, ip):
 
 def _farida_cams(ip):
     """The cameras for her live view, the same links Claude TV gets (the NAS's relay on the home network)."""
-    try: urls = json.load(open(RTSP_FILE)) or {}
+    try:
+        with open(RTSP_FILE) as fh: urls = json.load(fh) or {}
     except (OSError, ValueError): urls = {}
     labels = {c["name"]: c["label"] for c in _portal_cams()}
     pick = sorted([(n, u) for n, u in (urls.items() if isinstance(urls, dict) else []) if u and (not labels or n in labels)],
@@ -7869,7 +7873,21 @@ def _farida_cams(ip):
     return out
 
 def farida_cmd(what):
-    """house farida: state = paired / last seen / builds; pair = forget the paired tablet (the next one to ask pairs)."""
+    """house farida: state = paired / last seen / builds / the tablet as the installer knows it; pair = forget the paired
+    tablet (the next one to ask pairs); tablet <ip|mac|-> = which device is the tablet (- = by its name again);
+    install = look for the tablet now (the NAS's USB, then the Wi-Fi) and put her newest build on it."""
+    what = str(what or "state").strip()
+    if what.startswith("tablet"):
+        x = what[6:].strip().lower()
+        if x in ("", "-", "none", "off"): x = ""
+        elif not (re.fullmatch(r"\d+\.\d+\.\d+\.\d+", x) or re.fullmatch(r"([0-9a-f]{2}:){5}[0-9a-f]{2}", x)):
+            return "tablet needs an IP (10.0.0.5) or a MAC (aa:bb:cc:dd:ee:ff), or - to find it by its name again"
+        _ftab_pin(x); _ftab["skip"].clear()
+        return f"the tablet is {x}" if x else "the tablet is found by its name again"
+    if what == "install":
+        _ftab["skip"].clear(); _ftab["usb_t"] = 0.0
+        threading.Thread(target=farida_tablet_tick, args=(None, True), daemon=True).start()
+        return "looking for the tablet now (the NAS's USB, then the Wi-Fi); `house farida state` in a minute or two says how it went"
     try:
         with open(FARIDA_FILE) as fh: d = json.load(fh)
     except (OSError, ValueError): d = {}
@@ -7883,7 +7901,371 @@ def farida_cmd(what):
     seen = _farida_seen
     return json.dumps({"paired": bool(d.get("key")), "paired_at": d.get("at", ""),
                        "seen_ago_s": int(time.time() - seen["t"]) if seen["t"] else None, "app_on_tablet": seen["v"],
-                       "app_on_nas": apk.get("versionCode", 0), "weather_at": time.strftime("%F %T", time.localtime(_wx["at"])) if _wx["at"] else ""})
+                       "app_on_nas": apk.get("versionCode", 0), "weather_at": time.strftime("%F %T", time.localtime(_wx["at"])) if _wx["at"] else "",
+                       "tablet": _ftab_load(), "usb": _usb_tablets(), "busy": _ftab["busy"]}, ensure_ascii=False)
+
+# ---- she goes on the tablet by herself (Dec 19, he asked «نزله انت اتوماتيك عالتابلت اول النور مايرجع») ----
+# Android installs nothing over the Wi-Fi unless debugging is open on the tablet, and Huawei's EMUI / HarmonyOS 2-4 has
+# no «Wireless debugging» (no pairing code). The way in is adb on the tablet's port 5555, opened by `adb tcpip 5555` over
+# a USB cable: it lasts until the tablet restarts (a power cut of the house doesn't restart a tablet on its battery).
+# Two ways, both by themselves:
+#  - the tablet plugged into the NAS's own USB with «USB debugging» on: a throwaway container of our image with the USB
+#    bus installs her and opens 5555 (he taps «السماح» on the tablet once; the NAS's adb key is the same for good);
+#  - the Wi-Fi: while she isn't on the tablet or is older than the NAS's build, the NAS knocks on the tablet's 5555
+#    and, when it answers, installs her.
+# Once she has asked the NAS from the tablet (so she really runs there) it gives her the rest of the tablet: the camera /
+# mic, the home screen, no Huawei battery killing, and the device owner when the tablet has no account (Huawei ID) on it.
+# He hears from the NAS only when it is stuck on him (a tap on the tablet, Huawei's Pure mode), 9-23, once per reason in
+# 6 h. A browser on the tablet can take her too: http://<NAS>:FACE_PORT/f (the home Wi-Fi only).
+FARIDA_PKG = "com.claudecall.farida"
+FARIDA_TAB = "/data/farida_tablet.json"   # what the NAS knows of the tablet (written only when it changes)
+FARIDA_ADB_PORT = 5038                    # our own adb server: the TV's watcher restarts the default one (5037)
+FARIDA_NAME_RE = re.compile(r"(?i)huawei|matepad|mediapad|harmony|honor|farida|فريدة")   # the router's name for it
+FARIDA_OWN_RE = re.compile(r"(?i)farida|فريدة")   # his own name for a device: only one that says hers («Layan MatePad» never)
+FARIDA_USB_VENDORS = ("12d1", "339b")     # Huawei, HONOR
+FARIDA_HOST_DATA = "/volume1/docker/claude-home/data"   # /data as the NAS itself sees it (for the throwaway container)
+_ftab = {"busy": False, "usb_t": 0.0, "skip": {}, "start_t": 0.0, "adb_at": 0.0, "boot": time.time()}
+_ftab_lock, _ftab_run = threading.Lock(), threading.Lock()
+FARIDA_TELL = {   # said on a call only when the NAS is stuck on him
+    "usb": "التابلت متوصّل بالـ NAS بس مش مسموحلي أكلّمه. على التابلت دوس «السماح» على رسالة تصحيح USB، ولو مفيش رسالة: "
+           "الإعدادات، النظام والتحديثات، خيارات المطور، وشغّل «تصحيح USB» و«السماح بتصحيح ADB في وضع الشحن فقط». وأنا هحاول تاني لوحدي.",
+    "allow": "على التابلت ظهرت رسالة «السماح بتصحيح USB؟». دوس «السماح دايمًا من الكمبيوتر ده» وبعدين «موافق»، وأنا هنزّل فريدة لوحدي.",
+    "install": "حاولت أنزّل فريدة على التابلت وهواوي وقّفت التثبيت. بص على شاشة التابلت: لو بيسألك تثبّت دوس «تثبيت»، ولو بيقول «الوضع النقي» "
+               "اقفل «الحماية المحسّنة» من الإعدادات، النظام والتحديثات، الوضع النقي. وأنا هجرّب تاني لوحدي بعد ربع ساعة.",
+}
+
+def _ftab_load():
+    try:
+        with open(FARIDA_TAB) as fh: d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError): return {}
+
+FARIDA_IDENT = ("serial", "usb_ip", "mac", "ip")   # what the NAS learned about which device is the tablet
+
+def _ftab_save(d):
+    """Only when it changed (NVMe first); the pin is his (`house farida tablet`), never overwritten by a look, and when
+    he named the tablet while a look was going, what that look learned about the old one isn't written back."""
+    with _ftab_lock:
+        cur = _ftab_load(); d = dict(d)
+        if cur.get("pin_at") != d.get("pin_at"):
+            for k in FARIDA_IDENT: d.pop(k, None)
+            if cur.get("pin_at"): d["pin_at"] = cur["pin_at"]
+            else: d.pop("pin_at", None)
+        if cur.get("pin"): d["pin"] = cur["pin"]
+        else: d.pop("pin", None)
+        if d == cur: return
+        with open(FARIDA_TAB + ".tmp", "w") as fh: json.dump(d, fh, ensure_ascii=False)
+        os.replace(FARIDA_TAB + ".tmp", FARIDA_TAB)
+
+def _ftab_pin(x):
+    """He (or cloud Claude) says which device is the tablet: its identity is learned again from it."""
+    with _ftab_lock:
+        d = _ftab_load()
+        for k in FARIDA_IDENT: d.pop(k, None)
+        d["pin_at"] = round(time.time(), 3)
+        if x: d["pin"] = x
+        else: d.pop("pin", None)
+        with open(FARIDA_TAB + ".tmp", "w") as fh: json.dump(d, fh, ensure_ascii=False)
+        os.replace(FARIDA_TAB + ".tmp", FARIDA_TAB)
+
+def _fadb(*args, t=30):
+    """adb on our own server port → (exit code, what it said)."""
+    try:
+        p = subprocess.run(["adb", "-P", str(FARIDA_ADB_PORT), *args], capture_output=True, text=True, errors="replace", timeout=t)
+        return p.returncode, ((p.stdout or "") + (p.stderr or "")).strip()
+    except subprocess.TimeoutExpired: return 124, "timeout"
+    except OSError as e: return 127, str(e)[:200]
+
+def _farida_tell(why, now, d):
+    """A call only when the NAS is stuck on him: once per reason in 6 h, 9-23 (calls only then). When is kept in the
+    tablet's file (`d`, saved by the look), so a restart of the agent doesn't call him again."""
+    told = d.setdefault("told", {})
+    if not 9 <= time.localtime(now).tm_hour < 23 or now - told.get(why, 0) < 6 * 3600: return
+    told[why] = round(now)
+    report(FARIDA_TELL[why], None, "فريدة")
+
+def _usb_tablets():
+    """Huawei / HONOR devices on the NAS's own USB (the container sees the host's /sys)."""
+    out = []
+    for f in sorted(glob.glob("/sys/bus/usb/devices/*/idVendor")):
+        try:
+            with open(f) as fh: v = fh.read().strip().lower()
+        except OSError: continue
+        if v not in FARIDA_USB_VENDORS: continue
+        try:
+            with open(os.path.join(os.path.dirname(f), "product")) as fh: prod = fh.read().strip()
+        except OSError: prod = ""
+        out.append(f"{os.path.basename(os.path.dirname(f))} {v} {prod}".strip())
+    return out
+
+def _usb_serial(name):
+    """The USB serial the kernel read from a device on the NAS's USB (Android's is its ro.serialno); "" = unknown."""
+    try:
+        with open(f"/sys/bus/usb/devices/{os.path.basename(name)}/serial") as fh: return fh.read().strip()
+    except OSError: return ""
+
+def _farida_usb_sh(want, serial=""):
+    """The NAS runs this: a throwaway container of our image with the USB bus and the NAS's adb key waits (3 min) for the
+    tablet to allow it, installs her when the tablet's build is older than `want`, then opens 5555 for the Wi-Fi. Once
+    her serial is known, any other device on the USB is only named, never touched."""
+    serial = serial if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", str(serial or "")) else ""   # it goes into a shell script
+    return r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
+IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null); [ -n "$IMG" ] || { echo "usb: no image"; exit 2; }
+D=%s; APK=; [ -f $D/farida.apk ] && APK="-v $D/farida.apk:/f.apk:ro"
+docker run --rm --privileged --net=none -v /dev/bus/usb:/dev/bus/usb -v $D/android:/root/.android $APK --entrypoint= "$IMG" sh -c '
+A="adb -P 5039"; $A start-server >/dev/null 2>&1
+if ! timeout 180 $A wait-for-usb-device; then echo "usb: not allowed"; $A devices -l | tail -n +2; $A kill-server >/dev/null 2>&1; exit 3; fi
+g() { $A shell getprop "$1" | tr -d "\r"; }
+M=$(g ro.product.manufacturer); echo "usb: maker=$M"; echo "usb: model=$(g ro.product.model)"; S=$(g ro.serialno); echo "usb: serial=$S"
+other() { echo "usb: other"; $A kill-server >/dev/null 2>&1; exit 4; }
+if [ -n "%s" ]; then [ "$S" = "%s" ] || other
+else case "$M" in [Hh][Uu][Aa][Ww][Ee][Ii]*|[Hh][Oo][Nn][Oo][Rr]*) ;; *) other;; esac
+  case "$(g ro.build.characteristics)" in *tablet*) ;; *) other;; esac; fi
+echo "usb: ip=$($A shell ip -4 -o addr show wlan0 | sed -n "s/.* inet \([0-9.]*\).*/\1/p" | head -1)"
+V=$($A shell dumpsys package %s | sed -n "s/.*versionCode=\([0-9]*\).*/\1/p" | head -1); echo "usb: on=${V:-0}"
+if [ %d -gt "${V:-0}" ] && [ -f /f.apk ]; then echo "usb: install $(timeout 240 $A install -r -g /f.apk 2>&1 | tail -1)"
+  V=$($A shell dumpsys package %s | sed -n "s/.*versionCode=\([0-9]*\).*/\1/p" | head -1); echo "usb: after=${V:-0}"; fi
+$A tcpip 5555 >/dev/null 2>&1 && echo "usb: tcpip ok"
+$A kill-server >/dev/null 2>&1' 2>&1""" % (FARIDA_HOST_DATA, serial, serial, FARIDA_PKG, int(want), FARIDA_PKG)
+
+def _farida_usb(d, have, now):
+    """The tablet on the NAS's USB: install her and open its 5555 (he only allows the NAS once on the tablet)."""
+    try:
+        p = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", _farida_usb_sh(have, d.get("serial", ""))], capture_output=True, text=True,
+                           errors="replace", timeout=480)
+        out = (p.stdout or "") + (p.stderr or "")
+    except Exception as e: out = f"ssh: {e}"
+    kv = dict(re.findall(r"(?m)^usb: (maker|model|serial|ip|on|after)=(.*?)\s*$", out))
+    if "usb: not allowed" in out:
+        diag("farida tablet: on the NAS's USB but not allowed: " + out.strip()[-200:].replace("\n", " | "))
+        asks = re.search(r"(?m)^(\S+)\s+unauthorized\b", out)   # USB debugging on, «allow?» on its screen: someone set it up
+        if asks and (not d.get("serial") or asks.group(1) == d["serial"]): _farida_tell("usb", now, d)   # his tablet waiting for his tap
+        return   # debugging off: maybe not the tablet at all (a Huawei phone charging there): -diag only
+    if "usb: other" in out:   # another Huawei / HONOR on the NAS's USB: not hers, left alone
+        diag(f"farida tablet: {kv.get('maker', '')} {kv.get('model', '')} on the NAS's USB isn't the tablet: left alone")
+        return
+    if not kv:   # the NAS's own side (ssh, docker): -diag for cloud Claude, no call
+        diag("farida tablet: couldn't run adb on the NAS's USB: " + out.strip()[-200:].replace("\n", " | "))
+        return
+    if kv.get("serial"): d["serial"] = kv["serial"]
+    if kv.get("model"): d["model"] = kv["model"]
+    if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", kv.get("ip", "")): d["usb_ip"] = kv["ip"]
+    inst = re.search(r"(?m)^usb: install (.*)$", out)
+    if inst:
+        after = int(kv["after"]) if kv.get("after", "").isdigit() else have
+        if "Success" in inst.group(1) and after < have: _farida_bad(d, have, after, "the NAS's USB")
+        elif "Success" in inst.group(1): _farida_installed(d, have, "the NAS's USB", int(kv["on"]) if kv.get("on", "").isdigit() else 0)
+        else:
+            d["need"] = "install"; d["err"] = inst.group(1)[-200:]
+            diag("farida tablet: install over USB refused: " + inst.group(1)[-200:]); _farida_tell("install", now, d)
+    elif kv.get("on", "0").isdigit() and int(kv.get("on", "0")):
+        d["v"] = int(kv["on"])
+        if d["v"] >= have and d.get("need") == "install": d["need"] = ""; d.pop("err", None)   # on it now (he put it on himself)
+    if "usb: tcpip ok" in out: d["tcpip_at"] = round(now)
+    diag(f"farida tablet: USB: {kv.get('maker', '')} {kv.get('model', '')}, on the Wi-Fi at .{kv.get('ip', '?').rsplit('.', 1)[-1]}, "
+         + ("5555 open" if "usb: tcpip ok" in out else "5555 not opened"))
+
+def _farida_installed(d, v, how, was=0):
+    d.update(v=v, need="", installed=1); d.pop("err", None)
+    if not was:   # she wasn't on it (a new tablet, a reset): its set-up and owner went with her
+        d.pop("setup_v", None); d.pop("owner", None)
+    house_event("farida", f"فريدة اتحدّثت على التابلت لنسخة {v}" if was else f"فريدة اتنزّلت على التابلت (نسخة {v})")
+    diag(f"farida tablet: build {v} installed ({how})")
+
+def _farida_bad(d, want, after, how):
+    """The install said Success but the tablet still has an older build: the NAS's APK isn't the build its version file
+    says. That build is never tried again (a new one is); cloud Claude sees why on -diag."""
+    d["bad_v"] = want
+    diag(f"farida tablet: build {want} installed over {how} but the tablet still has {after}: the NAS's APK isn't build {want}")
+
+def _farida_candidates(d, nv, now):
+    """Where the tablet may be, best first: what he pinned (an IP, or a MAC looked up), the address the NAS's USB read
+    from it, where she asks the NAS from, where adb found her before, then devices on the Wi-Fi now that the router or he
+    calls Huawei / MatePad / HONOR / فريدة; a device he named himself only when his name says فريدة / Farida (so his
+    names for others, «Layan_Tablet», «Layan MatePad», never).
+    Returns (addresses, the trusted ones: pinned or read over the USB)."""
+    ips, trusted = [], set()
+    def add(ip, trust=False):
+        ip = str(ip or "")
+        if not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", ip): return
+        if ip not in ips: ips.append(ip)
+        if trust: trusted.add(ip)
+    pin = str(d.get("pin") or "").lower()
+    add(pin, True)
+    for x in nv:
+        if pin and x.get("mac") == pin: add(x.get("ip"), True)
+    add(d.get("usb_ip"), True)
+    if now - _farida_seen["t"] < 900: add(_farida_seen["ip"])
+    for x in nv:
+        if d.get("mac") and x.get("mac") == d["mac"]: add(x.get("ip"))
+    add(d.get("ip"))
+    for ip in _farida_named(nv): add(ip)
+    return ips[:6], trusted
+
+def _farida_named(nv):
+    """Devices on the Wi-Fi now that are called hers: by his own name for it (فريدة / Farida only), else by the router's
+    (Huawei / MatePad / HONOR / فريدة)."""
+    out = []
+    for x in nv:
+        if not x.get("on"): continue
+        name, host = str(x.get("name") or ""), str(x.get("host") or "")
+        own = name if name and name != host else ""   # his own name for it
+        if (FARIDA_OWN_RE.search(own) if own else FARIDA_NAME_RE.search(host)) and x.get("ip"): out.append(x["ip"])
+    return out
+
+def _farida_adb(ip):
+    """adb to ip:5555 → (serial, state): device | unauthorized | closed | offline."""
+    if 5555 not in _scan_ports(ip, [5555], 1.5): return "", "closed"
+    serial = f"{ip}:5555"
+    _fadb("connect", serial, t=15)
+    out = _fadb("-s", serial, "get-state", t=10)[1]
+    if re.search(r"(?m)^device\s*$", out): return serial, "device"
+    if "unauthorized" in out: return serial, "unauthorized"
+    _fadb("disconnect", serial, t=10)
+    return serial, "offline"
+
+def _farida_props(serial):
+    """The device's own names; None = adb didn't answer (an error or a timeout is never read as an answer)."""
+    rc, out = _fadb("-s", serial, "shell", 'for k in ro.product.manufacturer ro.product.model ro.serialno ro.build.version.sdk '
+                    'ro.build.characteristics hw_sc.build.platform.version ro.build.version.emui; do echo "$k=$(getprop $k)"; done', t=15)
+    if rc != 0 or "ro.product.manufacturer=" not in out: return None
+    return dict(re.findall(r"(?m)^([\w.]+)=(.*?)\r?$", out))
+
+def _farida_hers(ip, props, d, trusted, now):
+    """Is the device answering adb at ip the tablet? Once known, by its serial; before that: he pinned it, the NAS's USB
+    read it, she asks the NAS from there, or it is a Huawei / HONOR tablet (a phone never). Never any other device."""
+    ser = props.get("ro.serialno", "")
+    if d.get("serial") and ser: return ser == d["serial"]
+    if ip in trusted: return True
+    if ip == _farida_seen["ip"] and now - _farida_seen["t"] < 900: return True
+    return bool(re.search(r"(?i)huawei|honor", props.get("ro.product.manufacturer", ""))) and "tablet" in props.get("ro.build.characteristics", "")
+
+def _farida_on(serial):
+    """The build of her on the tablet: 0 = not there, None = adb didn't answer (never read as «not there»)."""
+    out = _fadb("-s", serial, "shell", f"dumpsys package {FARIDA_PKG} | grep -m1 versionCode=; echo __ok", t=20)[1]
+    if "__ok" not in out: return None
+    m = re.search(r"versionCode=(\d+)", out)
+    return int(m.group(1)) if m else 0
+
+def _farida_take_over(serial, d):
+    """She runs on the tablet: give her the rest of it, once per build (Android's answers kept short)."""
+    sh = lambda *a: (_fadb("-s", serial, "shell", *a, t=30)[1] or "ok")
+    st = {"camera": sh("pm", "grant", FARIDA_PKG, "android.permission.CAMERA")[-80:],
+          "mic": sh("pm", "grant", FARIDA_PKG, "android.permission.RECORD_AUDIO")[-80:],
+          "home": sh("cmd", "package", "set-home-activity", f"{FARIDA_PKG}/.MainActivity")[-80:],
+          "doze": sh("dumpsys", "deviceidle", "whitelist", "+" + FARIDA_PKG)[-80:],
+          "background": sh("cmd", "appops", "set", FARIDA_PKG, "RUN_ANY_IN_BACKGROUND", "allow")[-80:],
+          "bucket": sh("am", "set-standby-bucket", FARIDA_PKG, "active")[-80:]}
+    # the device owner: «خد full access علي الجهاز»; Android allows it only with no account on the tablet. Asked with each
+    # build, not trusted from the file: Android itself says «already ours» when she still is (a reset tablet has none)
+    out = sh("dpm", "set-device-owner", f"{FARIDA_PKG}/.Admin")
+    newly = "Success" in out
+    if newly or re.search(r"but device owner \(ComponentInfo\{" + re.escape(FARIDA_PKG) + "/", out): d["owner"] = "yes"
+    elif re.search(r"(?i)accounts", out): d["owner"] = "no: an account (Huawei ID) is on the tablet"
+    elif re.search(r"(?i)users", out): d["owner"] = "no: another user or Private Space is on the tablet"
+    else: d["owner"] = "no: " + out[-120:]
+    if newly:
+        house_event("farida", "فريدة بقت صاحبة التابلت")
+        sh("am", "start", "-S", "-n", f"{FARIDA_PKG}/.MainActivity")   # she takes the tablet over as she starts (Owner.apply)
+    st["owner"] = d.get("owner", "")
+    d["steps"] = st
+    diag("farida tablet: set up: " + "; ".join(f"{k}: {str(v)[:60]}" for k, v in st.items()))
+
+def farida_tablet_tick(now=None, asked=False):
+    """One look for the tablet: the NAS's USB, then the Wi-Fi. Returns the seconds until the next look."""
+    if not _ftab_run.acquire(blocking=False): return 60   # a look is already going (the loop or `house farida install`)
+    _ftab["busy"] = True
+    try: return _farida_tick(now or time.time(), asked)
+    finally: _ftab["busy"] = False; _ftab_run.release()
+
+def _farida_tick(now, asked=False):
+    d = _ftab_load(); before = json.dumps(d, sort_keys=True)
+    have = _farida_apk_sync()
+    want = have if have and have != d.get("bad_v") else 0   # a build that didn't take isn't tried again (a newer one is)
+    try: nv = _net_view()
+    except Exception: nv = []
+    usb = _usb_tablets()
+    reached = unauth = False
+    ips, trusted = _farida_candidates(d, nv, now)
+    # where an «allow?» on the tablet is worth a call: his pin, the USB's read, where she asks the NAS from, her own MAC's
+    # address, a device called hers; never a bare old address (DHCP may have given it to some other device)
+    sure = set(trusted) | set(_farida_named(nv))
+    if now - _farida_seen["t"] < 900 and _farida_seen["ip"]: sure.add(_farida_seen["ip"])
+    sure.update(x.get("ip") for x in nv if d.get("mac") and x.get("mac") == d["mac"] and x.get("ip"))
+    try:
+        for ip in ips:
+            if _ftab["skip"].get(ip, 0) > now: continue
+            serial, state = _farida_adb(ip)
+            if state == "closed": continue
+            if state == "unauthorized":
+                if ip not in sure: continue   # some other device's adb: never a call to him about it
+                unauth = True; d["need"] = "allow"; _farida_tell("allow", now, d); break
+            if state != "device": continue
+            props = _farida_props(serial)
+            if props is None: continue   # adb didn't answer properly: not an answer, the next look tries again
+            if not _farida_hers(ip, props, d, trusted, now):
+                _ftab["skip"][ip] = now + 86400; _fadb("disconnect", serial, t=10)
+                diag(f"farida tablet: .{ip.rsplit('.', 1)[-1]} answers adb but isn't the tablet "
+                     f"({props.get('ro.product.manufacturer', '?')} {props.get('ro.product.model', '')})")
+                continue
+            on = _farida_on(serial)
+            if on is None: break   # adb dropped half way: the next look
+            reached = True
+            _ftab["adb_at"] = now   # in memory: the file changes only when what it knows changes (NVMe first)
+            d.update(ip=ip, model=props.get("ro.product.model") or d.get("model", ""),
+                     os=props.get("hw_sc.build.platform.version") or props.get("ro.build.version.emui") or d.get("os", ""))
+            if props.get("ro.serialno"): d["serial"] = props["ro.serialno"]
+            mac = next((x.get("mac") for x in nv if x.get("ip") == ip), "")
+            if mac: d["mac"] = mac
+            if want and on >= want and d.get("need") == "install": d["need"] = ""; d.pop("err", None)   # on it (he put it on)
+            if want and on < want and os.path.exists(FARIDA_APK):
+                rc, out = _fadb("-s", serial, "install", "-r", "-g", FARIDA_APK, t=300)
+                if "Success" in out:
+                    after = _farida_on(serial)
+                    if after is not None and after < want: _farida_bad(d, want, after, "the Wi-Fi")
+                    else:
+                        _farida_installed(d, want, "the Wi-Fi", on); on = want
+                        _fadb("-s", serial, "shell", "am", "start", "-n", f"{FARIDA_PKG}/.MainActivity", t=20); _ftab["start_t"] = now
+                else:
+                    d["need"] = "install"; d["err"] = out[-200:]; _ftab["skip"][ip] = now + 900
+                    diag("farida tablet: install refused: " + out[-200:].replace("\n", " | ")); _farida_tell("install", now, d)
+            if on: d["v"] = on
+            if on and d.get("setup_v") != on:
+                if _farida_seen["ip"] == ip and now - _farida_seen["t"] < 600 and _farida_seen["v"] >= on:
+                    _farida_take_over(serial, d); d["setup_v"] = on   # she asked the NAS from here with this build: she runs
+                elif now - _ftab["start_t"] > 1800:   # installed but not asking: start her (at most every 30 min)
+                    _fadb("-s", serial, "shell", "am", "start", "-n", f"{FARIDA_PKG}/.MainActivity", t=20); _ftab["start_t"] = now
+            break
+        if not unauth and d.get("need") == "allow": d["need"] = ""   # no longer asking (allowed, or gone): no fast looks
+        # the NAS's USB: only when the Wi-Fi didn't reach her and something is still needed (a tablet left on it as its
+        # charger doesn't start a privileged container every look), or he asked (`house farida install`)
+        # once her serial is known, a device on the USB whose serial the kernel reads as another is never touched
+        mine = not d.get("serial") or any(_usb_serial(u.split()[0]) in ("", d["serial"]) for u in usb)
+        if usb and mine and not reached and (asked or (not _farida_current(d, have, want) and now - _ftab["usb_t"] > 600)):
+            _ftab["usb_t"] = now
+            _farida_usb(d, want, now)
+    finally:
+        if json.dumps(d, sort_keys=True) != before: _ftab_save(d)
+    current = _farida_current(d, have, want)
+    if d.get("need") == "allow" or (usb and not current): return 60   # he is at the tablet: look again soon
+    if current: return 1800   # on it, current, set up (plugged into the NAS too: a restart's 5555 comes back from the USB)
+    if now - _farida_seen["t"] < 900 and _farida_seen["v"] >= max(have, 1): return 1800   # she runs current (no adb needed)
+    if now - _ftab["boot"] < 2700: return 120   # the first 45 min after the NAS starts (the power just came back)
+    return 300 if ips else 600
+
+def _farida_current(d, have, want):
+    """On the tablet, the newest build that takes, and set up for it."""
+    target = want or (d.get("v", 0) if have else 0)
+    return bool(target) and d.get("v", 0) >= target and d.get("setup_v") == d.get("v")
+
+def farida_tablet_loop():
+    """Look for the tablet every 2 min for 45 min after the NAS starts, then every 5-10 min while she isn't on it, every
+    30 min once she runs there current (and is set up)."""
+    time.sleep(90)
+    while True:
+        try: wait = farida_tablet_tick()
+        except Exception as e: print("farida tablet:", e, flush=True); wait = 600
+        time.sleep(wait)
 
 def photos_loop():
     """Keep the album manifest fresh (new / removed photos). Only a find, so hourly is plenty; the TV re-reads the list
@@ -9144,6 +9526,7 @@ if __name__ == "__main__":
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
     threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
+    threading.Thread(target=farida_tablet_loop, daemon=True).start()   # Dec 19: «فريدة» goes on the tablet by herself (USB / adb)
     threading.Thread(target=watch_lgtv, daemon=True).start()   # Dec 18: open the portal on the LG TV by itself on power-on (only once paired + turned on)
     threading.Thread(target=localai_stop_once, daemon=True).start()
     threading.Thread(target=ollama_probe_once, daemon=True).start()

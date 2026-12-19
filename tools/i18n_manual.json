@@ -218,5 +218,12 @@
  "مراجعة الـ {}": "{} review",
  "فحص الـ {}": "{} check",
  "آخر فحص {}": "Last check {}",
- "أيوه اعملها": "Yes, do it"
+ "أيوه اعملها": "Yes, do it",
+ "فريدة اتنزّلت على التابلت (نسخة #)": "Farida was installed on the tablet (build #)",
+ "فريدة اتحدّثت على التابلت لنسخة #": "Farida was updated on the tablet to build #",
+ "فريدة بقت صاحبة التابلت": "Farida now runs the tablet",
+ "فريدة": "Farida",
+ "التابلت متوصّل بالـ NAS بس مش مسموحلي أكلّمه. على التابلت دوس «السماح» على رسالة تصحيح USB، ولو مفيش رسالة: الإعدادات، النظام والتحديثات، خيارات المطور، وشغّل «تصحيح USB» و«السماح بتصحيح ADB في وضع الشحن فقط». وأنا هحاول تاني لوحدي.": "The tablet is plugged into the NAS but won't let me talk to it. On the tablet, tap «Allow» on the USB debugging message. If there's no message: Settings, System & updates, Developer options, and turn on «USB debugging» and «Allow ADB debugging in charge only mode». I'll try again by myself.",
+ "على التابلت ظهرت رسالة «السماح بتصحيح USB؟». دوس «السماح دايمًا من الكمبيوتر ده» وبعدين «موافق»، وأنا هنزّل فريدة لوحدي.": "The tablet is showing «Allow USB debugging?». Tap «Always allow from this computer» and then «OK», and I'll install Farida by myself.",
+ "حاولت أنزّل فريدة على التابلت وهواوي وقّفت التثبيت. بص على شاشة التابلت: لو بيسألك تثبّت دوس «تثبيت»، ولو بيقول «الوضع النقي» اقفل «الحماية المحسّنة» من الإعدادات، النظام والتحديثات، الوضع النقي. وأنا هجرّب تاني لوحدي بعد ربع ساعة.": "I tried to install Farida on the tablet and Huawei stopped the install. Look at the tablet's screen: if it asks you to install, tap «Install»; if it says «Pure mode», turn off «Enhanced protection» in Settings, System & updates, Pure mode. I'll try again by myself in a quarter of an hour."
 }

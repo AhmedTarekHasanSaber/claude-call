@@ -452,6 +452,7 @@ label.alw input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#1f
 .housecard .hstat b{font-size:16px}.housecard .hstat small{opacity:.65;margin-inline-start:auto}.housecard .hstat .chev{opacity:.4;font-size:20px}
 .housecard .hstat.off b{color:#f2443a}
 .housecard .rhint.warn{color:#ffab2e;display:block;margin:-4px 2px 10px}
+.housecard .rhint.hstale{display:block;margin:-4px 2px 10px;text-align:start}
 .housecard .htiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .housecard .htiles button{background:rgba(var(--fg),.06);border:0;border-radius:16px;padding:12px 4px;color:inherit;font-family:inherit;text-align:center}
 .housecard .htiles button:active{transform:scale(.96)}

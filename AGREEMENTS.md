@@ -246,6 +246,17 @@ Rules for whoever changes this project (a person or Claude):
   male voice is فريد (`aiName`, `meLine` in every call prompt); the voice sample says «أهلاً، أنا فريدة/فريد. لما أحتاج
   قرار منك هكلمك بالصوت ده، وإنت ترد عليّا عادي كده.» (`sampleText` / `sampleTextMale` in config.json).
 - One app: no separate copy, no address field; inside the house nothing goes out to the internet.
+- **«الـ NAS مش بيرد» only when the NAS really answers nothing** (he said Dec 19 «الرساله دي بتطلع كتير اوي … و مش
+  بتبقي حقيقيه», a screenshot: «آخر إشارة من 16 ساعة», «0 ميجا النت النهارده», with the NAS fine all night). Why: the
+  NAS keeps its heartbeat off ntfy while the phone's listener reads `/cc/out/q` (inside the house nothing goes out), so
+  the page's only heartbeat is its own `/cc/out/hb` read; when that read failed the card judged a copy from the night
+  before and ignored every other answer the NAS gave. Now any answer from the NAS counts (`House.saw()`: every `/cc/`
+  answer on the Wi-Fi or Tailscale, every `-st` answer; the listener's own read too once the APK sends `lanAt`),
+  `House.quiet(h)` = how long since the last sign of life (the banner, the dot, the night card and the voice's
+  house_status all use it), red only after a look at the NAS came back empty (`House.checked()`; meanwhile the dot
+  pulses «…»), the copy is refreshed on every tab (it was only on home), and «النت النهارده» takes today from the newer
+  usage copy when the heartbeat copy is old (it showed 0). Keep the heartbeat off ntfy while he is home. Test:
+  `nasalive_ui.js` (the NAS answers all but `/cc/out/hb`: no banner, no red dot; a NAS that answers nothing: both).
 - «رجوع» lands where the page was opened from. Test: `back_ui.js`.
 - The home dot beside «Claude Call» (no words) says the mode by colour; calls not received = a red ring round it, a
   tap turns receiving back on (`.rxoff`).
@@ -845,6 +856,46 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   tablet, no Huawei ID, and USB debugging on); then `Owner.apply` grants the camera / mic, turns the lock screen off,
   makes her the home app for good and keeps the screen on while charging. Until then: pick her as the Home app and
   allow the camera / mic once. HarmonyOS NEXT can't run an APK at all (HarmonyOS 2–4 can).
+- **One place for settings: his phone** (he said Dec 19 «اي مفاتيح او حاجه تحتاجها ليه تاخدها من برنامج فريده بحيث يبقي
+  ال settings كلها واحده و مركزيه عندي»). The tablet has no settings screen of its own and nothing to type: whatever she
+  needs comes from his phone app («فريدة», Claude Call) through the NAS, which hands it only to the paired tablet on the
+  home Wi-Fi (like the camera links). Today she needs no key at all (weather, cameras, updates come from the NAS); her
+  voice later takes the Gemini key the phone app already holds, the same way, never a second copy he has to set.
+- **She goes on the tablet by herself** (he asked Dec 19 «نزله انت اتوماتيك عالتابلت اول النور مايرجع»). Android
+  installs nothing over the Wi-Fi unless debugging is open on the tablet, and Huawei's EMUI / HarmonyOS 2-4 has no
+  «Wireless debugging» (no pairing code; Huawei says use a cable). The way in is adb on the tablet's 5555, opened by
+  `adb tcpip 5555` over USB: it lasts until the tablet restarts (a power cut of the house doesn't restart a tablet on
+  its battery). `farida_tablet_loop` (every 2 min for 45 min after the NAS starts, then 5-10 min while she isn't on it,
+  30 min once she runs there current):
+  the tablet on the NAS's own USB (vendor 12d1 Huawei / 339b HONOR in /sys) = `ssh nas` runs a throwaway privileged
+  container of our image with /dev/bus/usb and the NAS's adb key (`/data/android`), waits 3 min for «السماح», installs
+  her when older, opens 5555 (`_farida_usb_sh`); over the Wi-Fi it knocks on 5555 of the candidates (his pin, the
+  address read over USB, where she asks the NAS from, where adb found her before, devices the router or HE calls
+  Huawei / MatePad / HONOR / فريدة; a device he named for someone else, like «Layan_Tablet», never) on its own adb
+  server (port 5038: the TV's watcher restarts 5037), checks it is the tablet (its serial once known, else his pin /
+  the USB / her own address / maker HUAWEI or HONOR; anything else is left alone for a day), installs (`-r -g`) when
+  older and starts her. Only after she has asked the NAS from that address with that build (she really runs) it
+  gives her the tablet: camera / mic, home screen, out of doze and Huawei's background limits, and the device owner
+  (`dpm set-device-owner`, needs no account such as a Huawei ID on the tablet; for good, a factory reset undoes it);
+  once per build. A call only when it is stuck on him (allow on the tablet, Huawei's Pure mode / «Monitor apps
+  installed by ADB»), 9-23, once per reason in 6 h. `/data/farida_tablet.json` = what it knows (ip, mac, serial, model,
+  os, v, setup_v, owner, steps, need, err). `house farida state|install|tablet <ip|mac|->`. Logbook: «فريدة اتنزّلت على
+  التابلت (نسخة N)», «… اتحدّثت … لنسخة N», «فريدة بقت صاحبة التابلت». A browser on the tablet takes her from the NAS
+  too: `http://<NAS>:8973/f` (the home Wi-Fi only). His side, once: Settings → About tablet → tap «HarmonyOS version»
+  7 times → Developer options: «USB debugging» on, «Allow ADB debugging in charge only mode» on, «Monitor apps
+  installed by ADB» off → plug the tablet into the NAS → «السماح دايمًا». Test: `FaridaInstallsItself`.
+  Hardened after review (Dec 19): never another device. The USB container acts only on her serial once known, before
+  that only on a Huawei / HONOR **tablet** (ro.build.characteristics), and is not started at all when the kernel reads
+  another serial on the USB, nor when the Wi-Fi reached her (a tablet left on the NAS's USB as its charger). His own
+  name for a device counts only when it says فريدة / Farida («Layan MatePad» never); a device found only by name must
+  be a Huawei / HONOR tablet. An adb error or timeout is never an answer (`_farida_props` / `_farida_on` → None). Calls
+  only for what is really his: «allow» only for a device surely hers (pin, USB, her own address, her MAC, called hers;
+  never a bare old address), «usb» only when adb lists the USB device asking to be allowed (debugging off may be a
+  Huawei phone charging there; the NAS's own ssh / docker failures go to -diag); the 6 h are kept in the file (`told`),
+  so a restart doesn't call again. `house farida tablet …` forgets serial / addresses (learned again; a look running
+  meanwhile can't write them back: `pin_at`). A fresh install (a reset tablet) forgets set-up and owner; the owner is
+  asked again with each build (Android says «already ours»). An install that says Success but leaves an older build
+  marks that build bad (`bad_v`, never retried; a newer one is).
 - What comes next (research, `reports/أفضل الأفكار لتصميم فريدة.md`): her voice with the wake word «فريدة»
   (microWakeWord trained on her name, a second check on the NAS), Gemini Live (free tier ≈ 20 requests a day per project,
   shared with the phone app), faces known on the NAS (YuNet + SFace), MediaPipe in the page only with its telemetry

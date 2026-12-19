@@ -255,7 +255,13 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   allows it): a flip clock like his + the weather + the cameras, her EMO-like eyes small above the clock and full screen
   on a tap. NAS: `/farida/home.json|cams.json|app.apk` (LAN only, cameras only for the paired tablet), `house farida`.
   APK 1 sent Dec 19; build `android/gradlew -p farida assembleRelease -PversionCode=N` → `dist/farida.apk` +
-  `dist/farida-version.json`.
+  `dist/farida-version.json`. The NAS puts her on the tablet by itself (`farida_tablet_loop`: the tablet on the NAS's
+  USB, or adb 5555 on the Wi-Fi; Huawei has no Wireless debugging, so USB debugging + one cable to the NAS once), then
+  gives her the tablet once she runs (home, camera/mic, device owner if no Huawei ID); `house farida state|install`.
+- Farida's settings live in ONE place, his phone app (he said Dec 19): the tablet has no settings of its own; any key
+  she needs (the Gemini key for her voice) comes from the phone app through the NAS to the paired tablet only.
+- The phone's «الـ NAS مش بيرد» only when the NAS answers nothing at all (Dec 19, AGREEMENTS «The app»): any `/cc/` or
+  `-st` answer counts (`House.saw/quiet/checked`), test `nasalive_ui.js`.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
