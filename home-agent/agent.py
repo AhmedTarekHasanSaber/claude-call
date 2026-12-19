@@ -8172,6 +8172,8 @@ def farida_cmd(what):
             return "tablet needs an IP (10.0.0.5) or a MAC (aa:bb:cc:dd:ee:ff), or - to find it by its name again"
         _ftab_pin(x); _ftab["skip"].clear()
         return f"the tablet is {x}" if x else "the tablet is found by its name again"
+    if what in ("logs", "restart"):
+        return _farida_logs(restart=(what == "restart"))
     if what == "install":
         _ftab["skip"].clear(); _ftab["usb_t"] = 0.0
         threading.Thread(target=farida_tablet_tick, args=(None, True), daemon=True).start()
@@ -8415,6 +8417,28 @@ def _farida_adb(ip):
     if "unauthorized" in out: return serial, "unauthorized"
     _fadb("disconnect", serial, t=10)
     return serial, "offline"
+
+def _farida_logs(restart=False):
+    """house farida logs | restart: what her app says on the tablet, over adb on the Wi-Fi (cloud Claude's eyes when her
+    page goes quiet): her build, the WebView's, whether she runs, and the last page / crash lines; addresses masked."""
+    d = _ftab_load(); ip = _farida_seen["ip"] or d.get("ip") or d.get("usb_ip") or ""
+    if not ip: return "no address for the tablet yet"
+    serial, state = _farida_adb(ip)
+    if state != "device": return f"adb on the tablet: {state}"
+    sh = lambda *a, t=30: _fadb("-s", serial, "shell", *a, t=t)[1]
+    if restart:
+        sh("am", "force-stop", FARIDA_PKG); time.sleep(1)
+        sh("am", "start", "-n", f"{FARIDA_PKG}/.MainActivity"); time.sleep(12)
+    out = ["build: " + (re.findall(r"versionCode=(\d+)", sh("dumpsys", "package", FARIDA_PKG)) or ["?"])[0],
+           "running: " + (sh("pidof", FARIDA_PKG).strip() or "no"),
+           "top: " + (re.findall(r"mResumedActivity.*?\{[^}]*?(\S+/\S+)", sh("dumpsys", "activity", "activities")) or ["?"])[0]]
+    for pkg in ("com.huawei.webview", "com.google.android.webview", "com.android.webview"):
+        v = re.findall(r"versionName=(\S+)", sh("dumpsys", "package", pkg))
+        if v: out.append(f"webview {pkg}: {v[0]}")
+    log = sh("logcat", "-d", "-t", "3000", "-v", "time", t=40)
+    keep = [l for l in log.splitlines() if re.search(r"(?i)chromium|console|AndroidRuntime|FATAL|farida|webview", l)]
+    out += [re.sub(r"\b\d{1,3}(\.\d{1,3}){3}\b", "<ip>", l)[:300] for l in keep[-60:]]
+    return "\n".join(out)
 
 def _farida_props(serial):
     """The device's own names; None = adb didn't answer (an error or a timeout is never read as an answer)."""
