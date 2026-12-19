@@ -8450,9 +8450,13 @@ def _farida_take_over(serial, d):
           "bucket": sh("am", "set-standby-bucket", FARIDA_PKG, "active")[-80:]}
     # the device owner: «خد full access علي الجهاز»; Android allows it only with no account on the tablet. Asked with each
     # build, not trusted from the file: Android itself says «already ours» when she still is (a reset tablet has none)
-    out = sh("dpm", "set-device-owner", f"{FARIDA_PKG}/.Admin")
+    # already hers? (Huawei answers a second set-device-owner with a stack trace that hides the reason, Dec 19)
+    pol = sh("dumpsys", "device_policy")
+    m = re.search(r"Device Owner:\s*\n(?:.*\n){0,3}?.*admin=ComponentInfo\{([^/}]+)/", pol)
+    out = "already" if m and m.group(1) == FARIDA_PKG else sh("dpm", "set-device-owner", f"{FARIDA_PKG}/.Admin")
     newly = "Success" in out
-    if newly or re.search(r"but device owner \(ComponentInfo\{" + re.escape(FARIDA_PKG) + "/", out): d["owner"] = "yes"
+    if out == "already": d["owner"] = "yes"
+    elif newly or re.search(r"but device owner \(ComponentInfo\{" + re.escape(FARIDA_PKG) + "/", out): d["owner"] = "yes"
     elif re.search(r"(?i)accounts", out): d["owner"] = "no: an account (Huawei ID) is on the tablet"
     elif re.search(r"(?i)users", out): d["owner"] = "no: another user or Private Space is on the tablet"
     else: d["owner"] = "no: " + out[-120:]
