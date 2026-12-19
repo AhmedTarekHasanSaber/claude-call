@@ -907,6 +907,8 @@ def serve_clips(outside=False):
                 if p == "/tv2/stream.mjpg":
                     _tv_hub.start()
                     return self._tv2_stream()
+                if p.startswith("/farida/"):   # «فريدة» on the tablet: her clock's weather, her cameras, her updates
+                    return self._farida(p)
                 if p == "/photos/list.json":   # the TV photo screensaver's album list (ids + folder captions)
                     return self._send(200, _photos_list_json())
                 if p.startswith("/photos/img/"):   # one downscaled photo, cached on NVMe
@@ -919,6 +921,28 @@ def serve_clips(outside=False):
             except Exception as e: code, body, ctype = 500, {"error": str(e)[:200]}, None
             if isinstance(body, dict): body["via"] = self._via()
             self._send(code, body, *( [ctype] if ctype else []))
+        def _farida(self, p):
+            ip = self.client_address[0]
+            qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            if p == "/farida/home.json":
+                try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0))
+                except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            if p == "/farida/cams.json":   # links that can carry a camera's password: the paired tablet on the Wi-Fi only
+                if self._via() != "lan": return self._send(403, {"error": "home Wi-Fi only"})
+                if not _farida_paired(self.headers.get("X-Farida-Key", ""), ip):
+                    diag(f"farida: refused the cameras to .{ip.rsplit('.', 1)[-1]} (not the paired tablet)")
+                    return self._send(403, {"error": "not paired"})
+                try: return self._send(200, {"cams": _farida_cams(ip)})
+                except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            if p == "/farida/app.apk":
+                try:
+                    with open(FARIDA_APK, "rb") as fh:
+                        self.send_response(200); self.send_header("Content-Type", "application/vnd.android.package-archive")
+                        self.send_header("Content-Length", str(os.fstat(fh.fileno()).st_size)); self.send_header("Cache-Control", "no-store")
+                        self.end_headers(); shutil.copyfileobj(fh, self.wfile, 1 << 20)
+                    return
+                except OSError: return self._send(404, {"error": "no build on the NAS yet"})
+            return self._send(404, {"error": "no"})
         def _via(self):   # how the phone reached us: the app's home dot (he asked, Dec 12: green home Wi-Fi, blue online)
             a = self.client_address[0]
             try: x, y = (int(v) for v in a.split(".")[:2])
@@ -7697,6 +7721,170 @@ def _weather_info():
     with _weather_lock:
         return {"t": _weather["t"], "icon": _weather["icon"]} if _weather["t"] else {}
 
+# ---- «فريدة» on the Huawei tablet (Dec 19, he asked: her screen a desk clock with the weather, and the cameras) ----
+# Everything she needs comes from here on the home Wi-Fi (FACE_PORT, never the outside door); the tablet itself never
+# calls the internet. /farida/home.json = the full weather (fetched from open-meteo, free, no key, only while she asks) +
+# the camera names + the newest app build the NAS holds; /farida/cams.json = the cameras' links for her live view, only
+# for the paired tablet (they can carry a camera's password, like the TV's); /farida/app.apk = her own update.
+FARIDA_FILE = "/data/farida.json"        # {"key": sha256 of the paired tablet's key, "at", "ip"}; no key = the next one pairs
+FARIDA_APK, FARIDA_APK_INFO = "/data/farida.apk", "/data/farida_apk.json"
+_wx = {"at": 0.0, "try": 0.0, "data": None}
+_wx_lock, _farida_lock = threading.Lock(), threading.Lock()
+_farida_seen = {"t": 0.0, "ip": "", "v": 0}
+_farida_sync = {"t": 0.0}
+
+def _wx_num(x, nd=0):
+    try: return round(float(x), nd) if nd else int(round(float(x)))
+    except (TypeError, ValueError): return None
+
+def _wx_shape(d, air=None):
+    """open-meteo's answer → what her clock shows: now, the next 24 hours, the next days (times are the place's own)."""
+    cur = d.get("current") or {}
+    day = int(cur.get("is_day", 1) or 0)
+    code = int(cur.get("weather_code", 3) or 0)
+    now = {"t": _wx_num(cur.get("temperature_2m")), "feels": _wx_num(cur.get("apparent_temperature")),
+           "hum": _wx_num(cur.get("relative_humidity_2m")), "wind": _wx_num(cur.get("wind_speed_10m")),
+           "wdir": _wx_num(cur.get("wind_direction_10m")), "rain": _wx_num(cur.get("precipitation"), 1),
+           "code": code, "kind": _weather_kind(code, day), "day": day, "time": str(cur.get("time") or "")}
+    h = d.get("hourly") or {}
+    times = h.get("time") or []
+    col = lambda k: (h.get(k) or [None] * len(times))
+    t0 = now["time"][:13]
+    start = next((i for i, t in enumerate(times) if str(t)[:13] >= t0), 0) if t0 else 0
+    hours = []
+    for i in range(start, min(start + 24, len(times))):
+        c = col("weather_code")[i]
+        hours.append({"h": str(times[i])[11:16], "t": _wx_num(col("temperature_2m")[i]),
+                      "kind": _weather_kind(c if c is not None else 3, col("is_day")[i] if col("is_day")[i] is not None else 1),
+                      "pop": _wx_num(col("precipitation_probability")[i])})
+    dd = d.get("daily") or {}
+    dcol = lambda k: (dd.get(k) or [None] * len(dd.get("time") or []))
+    days = []
+    for i, dt in enumerate(dd.get("time") or []):
+        c = dcol("weather_code")[i]
+        days.append({"d": str(dt), "hi": _wx_num(dcol("temperature_2m_max")[i]), "lo": _wx_num(dcol("temperature_2m_min")[i]),
+                     "code": int(c if c is not None else 3), "kind": _weather_kind(c if c is not None else 3, 1),
+                     "pop": _wx_num(dcol("precipitation_probability_max")[i]), "uv": _wx_num(dcol("uv_index_max")[i], 1),
+                     "rise": str(dcol("sunrise")[i] or "")[11:16], "set": str(dcol("sunset")[i] or "")[11:16]})
+    out = {"now": now, "hours": hours, "days": days, "tz": d.get("timezone", "")}
+    a = (air or {}).get("current") or {}
+    if a: out["air"] = {"aqi": _wx_num(a.get("us_aqi")), "pm25": _wx_num(a.get("pm2_5")), "pm10": _wx_num(a.get("pm10")), "dust": _wx_num(a.get("dust"))}
+    return out
+
+def _wx_refresh(force=False):
+    """The full weather for her clock, at most every 15 min (a failed try waits 2 min). Kept through a short outage;
+    dropped after 6 h with no internet so she never shows a stale sky."""
+    now = time.time()
+    if not force and (now - _wx["at"] < 900 or now - _wx["try"] < 120): return
+    _wx["try"] = now
+    lat, lon = _weather_latlon()
+    url = (f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+           "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,precipitation"
+           "&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
+           "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max"
+           "&timezone=auto&forecast_days=7")
+    try:
+        d = json.loads(urllib.request.urlopen(url, timeout=15).read().decode())
+        air = None
+        try:   # the dust / air quality (Cairo's khamaseen): a bonus, never a reason to fail
+            air = json.loads(urllib.request.urlopen(f"https://air-quality-api.open-meteo.com/v1/air-quality?latitude={lat}&longitude={lon}"
+                                                    "&current=us_aqi,pm10,pm2_5,dust&timezone=auto", timeout=10).read().decode())
+        except Exception: pass
+        shaped = _wx_shape(d, air)
+        with _wx_lock: _wx.update(at=time.time(), data=shaped)
+        with _weather_lock:   # the TV's screensaver reads the same sky
+            if shaped["now"]["t"] is not None: _weather.update(at=time.time(), t=f"{shaped['now']['t']}\u00b0", icon=shaped["now"]["kind"])
+    except Exception as e:
+        if time.time() - _wx["at"] > 6 * 3600:
+            with _wx_lock: _wx.update(data=None)
+        if not getattr(_wx_refresh, "said", 0):
+            _wx_refresh.said = 1
+            try: cam_log("farida weather: can't reach open-meteo: " + str(e)[:80])
+            except Exception: pass
+
+def _farida_apk_sync():
+    """Her newest build from GitHub's dist/ (like Claude TV's), kept in /data for the tablet to take over the Wi-Fi.
+    At most every 30 min, only while she asks. Returns the versionCode the NAS holds (0 = none)."""
+    try: have = int(json.load(open(FARIDA_APK_INFO)).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
+    except (OSError, ValueError): have = 0
+    if time.time() - _farida_sync["t"] < 1800: return have
+    _farida_sync["t"] = time.time()
+    try:
+        want = int(json.loads(urllib.request.urlopen(
+            f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-version.json?t={int(time.time())}", timeout=20).read())["versionCode"])
+        if want <= have: return have
+        data = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/dist/farida.apk?t={int(time.time())}", timeout=180).read()
+        if not data.startswith(b"PK"): raise ValueError("not an apk")
+        with open(FARIDA_APK + ".tmp", "wb") as f: f.write(data)
+        os.replace(FARIDA_APK + ".tmp", FARIDA_APK)
+        json.dump({"versionCode": want, "at": time.strftime("%F %T"), "size": len(data)}, open(FARIDA_APK_INFO, "w"))
+        cam_log(f"farida: build {want} ready on the NAS for the tablet ({len(data) // 1048576} MB)")
+        return want
+    except Exception as e:
+        cam_log("farida: couldn't take her new build: " + str(e)[:120])
+        return have
+
+def _farida_home(ip, v=0):
+    """Her clock's data. The first ask waits for the weather once; after that it refreshes in the background."""
+    _farida_seen.update(t=time.time(), ip=ip, v=int(v or 0))
+    if _wx["data"] is None: _wx_refresh()
+    else: threading.Thread(target=_wx_refresh, daemon=True).start()
+    threading.Thread(target=_farida_apk_sync, daemon=True).start()
+    try: app = int(json.load(open(FARIDA_APK_INFO)).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
+    except (OSError, ValueError): app = 0
+    with _wx_lock: wx, at = _wx["data"], _wx["at"]
+    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app,
+            "cams": [{"n": c["name"], "l": c["label"]} for c in _portal_cams()]}
+
+def _farida_paired(key, ip):
+    """Trust on first use: the first tablet that asks with its own random key is the one (its hash kept here); any other
+    key is refused, so another device on the Wi-Fi can't read the cameras' links. `house farida pair` frees the place."""
+    key = str(key or "")
+    if not re.fullmatch(r"[0-9a-f]{32,128}", key): return False
+    h = hashlib.sha256(key.encode()).hexdigest()
+    with _farida_lock:
+        try:
+            with open(FARIDA_FILE) as fh: d = json.load(fh)
+        except (OSError, ValueError): d = {}
+        if not d.get("key"):
+            with open(FARIDA_FILE, "w") as fh: json.dump({"key": h, "at": time.strftime("%F %T"), "ip": ip}, fh)
+            diag(f"farida: paired with the tablet at .{str(ip).rsplit('.', 1)[-1]}")
+            return True
+        import hmac
+        return hmac.compare_digest(str(d["key"]), h)
+
+def _farida_cams(ip):
+    """The cameras for her live view, the same links Claude TV gets (the NAS's relay on the home network)."""
+    try: urls = json.load(open(RTSP_FILE)) or {}
+    except (OSError, ValueError): urls = {}
+    labels = {c["name"]: c["label"] for c in _portal_cams()}
+    pick = sorted([(n, u) for n, u in (urls.items() if isinstance(urls, dict) else []) if u and (not labels or n in labels)],
+                  key=lambda x: _cam_key(x[0]))[:MAX_TILES]
+    lan = lan_ip(ip)
+    out = []
+    for n, u in pick:
+        try: u2 = _tv_url(u, lan)
+        except OSError: continue
+        out.append({"n": n, "l": labels.get(n) or n, "lo": u2, "hi": _hi(u2), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1)})
+    return out
+
+def farida_cmd(what):
+    """house farida: state = paired / last seen / builds; pair = forget the paired tablet (the next one to ask pairs)."""
+    try:
+        with open(FARIDA_FILE) as fh: d = json.load(fh)
+    except (OSError, ValueError): d = {}
+    if what == "pair":
+        with _farida_lock:
+            try: os.remove(FARIDA_FILE)
+            except OSError: pass
+        return "the tablet's pairing is open: the first Farida that asks for the cameras pairs"
+    try: apk = json.load(open(FARIDA_APK_INFO))
+    except (OSError, ValueError): apk = {}
+    seen = _farida_seen
+    return json.dumps({"paired": bool(d.get("key")), "paired_at": d.get("at", ""),
+                       "seen_ago_s": int(time.time() - seen["t"]) if seen["t"] else None, "app_on_tablet": seen["v"],
+                       "app_on_nas": apk.get("versionCode", 0), "weather_at": time.strftime("%F %T", time.localtime(_wx["at"])) if _wx["at"] else ""})
+
 def photos_loop():
     """Keep the album manifest fresh (new / removed photos). Only a find, so hourly is plenty; the TV re-reads the list
     every half hour and reshuffles only when the version changes."""
@@ -8126,6 +8314,8 @@ def house_mcp(action, mac="", minutes=0, name="", by=""):
     if action == "lgtv":   # drive the LG TV over DLNA: name = probe | state | stop | pause | resume | vol N | play <url> | clip
         try: return lgtv_cmd(name)
         except Exception as e: return f"FAIL {e}"[:400]
+    if action == "farida":   # «فريدة» on the tablet: name = state | pair (forget the paired tablet; the next one pairs)
+        return farida_cmd(name or "state")
     if action == "line": return json.dumps(_netq_info(), ensure_ascii=False)[:4000]
     if action == "events": return json.dumps(_house_events(2), ensure_ascii=False)[:8000]
     if action == "cam_code":   # a camera's code, from the owner through his own connector (HTTPS to the NAS, never ntfy)

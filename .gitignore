@@ -10,8 +10,14 @@ build/
 home-agent/.env
 home-agent/data/
 ClaudeCall-*.apk
+Farida-*.apk
 home-agent/_version.py
 tv/.gradle/
 tv/build/
 tv/app/build/
 tv/local.properties
+farida/.gradle/
+farida/build/
+farida/app/build/
+farida/local.properties
+research_notes/

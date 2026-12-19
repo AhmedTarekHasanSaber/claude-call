@@ -1,0 +1,293 @@
+// Farida's screen (he asked Dec 19: «ال interface بتاعها يتغير لساعه المكتب و … ال weather condetions او حتي تعرضلي
+// الكاميرات», with a photo of his flip clock). Three places: the clock (a flip clock like his, the date, the weather
+// now and the next hours, her eyes small above it), the weather in full (its own page), and her face (the eyes full
+// screen: a tap on the small eyes). The cameras open natively over it (libVLC, like Claude TV). Everything comes from the
+// house's NAS over the Wi-Fi (https://farida.app/nas/…); the tablet itself never calls the internet.
+(function () {
+  "use strict";
+  const NAT = window.FaridaNative || null;
+  const VER = NAT ? NAT.version() : 0;
+  const $ = (id) => document.getElementById(id);
+  const PH = window.PH || {};
+  const ph = (name) => `<svg viewBox="0 0 256 256" aria-hidden="true">${PH[name] || ""}</svg>`;
+  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const WMO = { 0: "Clear", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Freezing fog",
+    51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
+    61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain", 71: "Light snow", 73: "Snow",
+    75: "Heavy snow", 77: "Snow grains", 80: "Rain showers", 81: "Rain showers", 82: "Heavy showers", 85: "Snow showers",
+    86: "Snow showers", 95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Thunderstorm with hail" };
+  const pad = (n) => String(n).padStart(2, "0");
+  const h12 = (h) => (h % 12) || 12;
+  const ampm = (h) => (h < 12 ? "AM" : "PM");
+  function hm12(s) {   // "16:59" -> "4:59 PM"
+    const m = /^(\d{1,2}):(\d{2})/.exec(s || ""); if (!m) return "—";
+    const h = +m[1]; return `${h12(h)}:${m[2]} ${ampm(h)}`;
+  }
+  function hLabel(s) { const h = +(s || "0").slice(0, 2); return `${h12(h)} ${ampm(h)}`; }
+
+  // ---------------- weather icons (drawn here; each moves a little: rays turn, clouds drift, rain falls)
+  const CLOUD = '<circle cx="22" cy="38" r="9"/><circle cx="33.5" cy="31" r="12"/><circle cx="44.5" cy="38" r="8.5"/><rect x="13" y="36" width="40" height="11" rx="5.5"/>';
+  function rays(cx, cy, r0, r1, w) {
+    let s = "";
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, c = Math.cos(a), d = Math.sin(a);
+      s += `<line x1="${(cx + c * r0).toFixed(1)}" y1="${(cy + d * r0).toFixed(1)}" x2="${(cx + c * r1).toFixed(1)}" y2="${(cy + d * r1).toFixed(1)}"/>`;
+    }
+    return `<g class="spin" stroke="#FFC23A" stroke-width="${w}" stroke-linecap="round">${s}</g>`;
+  }
+  const sun = (cx, cy, r) => rays(cx, cy, r * 1.42, r * 1.85, r * .26) + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#g-sun)"/>`;
+  const moon = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M14 0A16 16 0 1 0 30 22 13 13 0 0 1 14 0z" fill="url(#g-moon)"/></g>`;
+  const stars = '<path class="tw" d="M50 12l1.1 2.4 2.4 1.1-2.4 1.1L50 19l-1.1-2.4-2.4-1.1 2.4-1.1z" fill="#FFF3C4"/><path class="tw" d="M56 26l.8 1.6 1.6.8-1.6.8-.8 1.6-.8-1.6-1.6-.8 1.6-.8z" fill="#FFF3C4"/>';
+  const cloud = (fill, tx, ty, s) => `<g class="drift"><g transform="translate(${tx || 0} ${ty || 0}) scale(${s || 1})" fill="${fill}">${CLOUD}</g></g>`;
+  function wxIcon(kind) {
+    let b;
+    switch (kind) {
+      case "clear": b = sun(32, 32, 12.5); break;
+      case "clearnight": b = moon(15, 14, 1.15) + stars; break;
+      case "partly": b = sun(24, 23, 9.5) + cloud("url(#g-cloud)", 6, 7, .9); break;
+      case "partlynight": b = moon(10, 9, .8) + cloud("url(#g-cloud)", 6, 7, .9); break;
+      case "fog": b = cloud("url(#g-cloud2)", 0, -4) +
+        '<g stroke="#C9D3E0" stroke-width="2.6" stroke-linecap="round"><line class="fogl" x1="14" y1="50" x2="46" y2="50"/><line class="fogl" x1="20" y1="56" x2="52" y2="56"/></g>'; break;
+      case "rain": b = cloud("url(#g-cloud2)", 0, -5) +
+        '<g stroke="#5AB3FF" stroke-width="2.8" stroke-linecap="round"><line class="drop" x1="24" y1="47" x2="22" y2="52"/><line class="drop" x1="33" y1="47" x2="31" y2="52"/><line class="drop" x1="42" y1="47" x2="40" y2="52"/></g>'; break;
+      case "snow": b = cloud("url(#g-cloud2)", 0, -5) +
+        '<g fill="#FFFFFF"><circle class="flake" cx="23" cy="49" r="2"/><circle class="flake" cx="33" cy="49" r="2"/><circle class="flake" cx="43" cy="49" r="2"/></g>'; break;
+      case "storm": b = cloud("url(#g-dark)", 0, -6) + '<path class="flash" d="M34 40l-8 11h6.5l-3.5 9 10.5-13h-6.5l4-7z" fill="#FFD43B"/>'; break;
+      default: b = cloud("url(#g-cloud2)", 7, -5, .78) + cloud("url(#g-cloud)", -2, 3, .95);   // cloudy
+    }
+    return `<svg class="wx" viewBox="0 0 64 64" aria-hidden="true">${b}</svg>`;
+  }
+  window.wxIcon = wxIcon;
+
+  // ---------------- the flip cards: the top half falls, then the new bottom half lands with a small bounce
+  function Card(el) {
+    el.insertAdjacentHTML("afterbegin", '<div class="h t"><span></span></div><div class="h b"><span></span></div><b class="pin l"></b><b class="pin r"></b>');
+    const top = el.querySelector(".h.t span"), bot = el.querySelector(".h.b span");
+    let cur = null;
+    return function set(v, instant) {
+      if (v === cur) return;
+      const old = cur; cur = v;
+      el.querySelectorAll(".flap").forEach((f) => f.remove());
+      if (old === null || instant || document.hidden || !el.animate) { top.textContent = v; bot.textContent = v; return; }
+      top.textContent = v; bot.textContent = old;
+      const ft = document.createElement("div"), fb = document.createElement("div");
+      ft.className = "h t flap"; ft.innerHTML = `<span>${old}</span><i class="shade"></i>`;
+      fb.className = "h b flap"; fb.innerHTML = `<span>${v}</span><i class="shade"></i>`;
+      el.appendChild(ft); el.appendChild(fb);
+      const D = 270;
+      ft.animate([{ transform: "rotateX(0deg)" }, { transform: "rotateX(-90deg)" }], { duration: D, easing: "cubic-bezier(.55,.05,.9,.45)", fill: "forwards" });
+      ft.lastChild.animate([{ opacity: 0 }, { opacity: .6 }], { duration: D, fill: "forwards" });
+      const a = fb.animate([{ transform: "rotateX(90deg)" }, { transform: "rotateX(0deg)" }], { duration: D * 1.3, delay: D, easing: "cubic-bezier(.2,.8,.3,1.14)", fill: "both" });
+      fb.lastChild.animate([{ opacity: .6 }, { opacity: 0 }], { duration: D * 1.3, delay: D, fill: "both" });
+      a.onfinish = () => { bot.textContent = v; ft.remove(); fb.remove(); };
+    };
+  }
+  const setH = Card($("cardH")), setM = Card($("cardM"));
+
+  function tick() {
+    const d = new Date(), h = d.getHours(), m = pad(d.getMinutes());
+    setH(String(h12(h))); setM(m);
+    $("ampm").textContent = ampm(h);
+    $("secs").textContent = pad(d.getSeconds());
+    const ds = `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+    if ($("date").textContent !== ds) $("date").textContent = ds;
+    $("faceClock").textContent = `${h12(h)}:${m}`;
+    setTimeout(tick, 1000 - d.getMilliseconds() + 8);
+  }
+
+  // ---------------- the weather (from the NAS, which asks open-meteo; nothing from the tablet to the internet)
+  let home = null, homeAt = 0;
+  async function loadHome() {
+    let next = 60000;
+    try {
+      const r = await fetch("nas/farida/home.json?v=" + VER, { cache: "no-store" });
+      if (!r.ok) throw new Error("NAS " + r.status);
+      home = await r.json(); homeAt = Date.now();
+      if (home.weather) next = 10 * 60000;
+      if (NAT && home.app > VER) NAT.update(home.app);   // her new build is on the NAS: take it
+    } catch (e) { /* the clock keeps going; the weather shows what it last knew */ }
+    renderWeather();
+    setTimeout(loadHome, next);
+  }
+
+  function tempColor(t) {   // cold blue → mild teal → warm yellow → hot orange → very hot red
+    const st = [[0, [90, 160, 255]], [12, [60, 200, 230]], [20, [120, 220, 150]], [27, [255, 205, 70]], [34, [255, 140, 50]], [42, [255, 70, 60]]];
+    if (t <= st[0][0]) return `rgb(${st[0][1]})`;
+    for (let i = 1; i < st.length; i++) if (t <= st[i][0]) {
+      const a = st[i - 1], b = st[i], k = (t - a[0]) / (b[0] - a[0]);
+      return `rgb(${a[1].map((c, j) => Math.round(c + (b[1][j] - c) * k)).join(",")})`;
+    }
+    return `rgb(${st[st.length - 1][1]})`;
+  }
+  const uvWord = (u) => (u == null ? "" : u < 3 ? "Low" : u < 6 ? "Moderate" : u < 8 ? "High" : u < 11 ? "Very high" : "Extreme");
+  const aqiWord = (a) => (a == null ? "" : a <= 50 ? "Good" : a <= 100 ? "Moderate" : a <= 150 ? "Unhealthy for some" : a <= 200 ? "Unhealthy" : a <= 300 ? "Very unhealthy" : "Hazardous");
+  const humWord = (h) => (h == null ? "" : h >= 70 ? "Humid" : h <= 30 ? "Dry" : "Comfortable");
+  function compass(d) { return d == null ? "" : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((d % 360) + 360) % 360 / 45) % 8]; }
+
+  function renderWeather() {
+    const w = home && home.weather;
+    if (!w || !w.now || w.now.t == null) {
+      const msg = home ? "The weather will show once the NAS reaches it" : "Looking for the house…";
+      $("wnow").innerHTML = `<span class="empty">${ph(home ? "cloud" : "wifi-slash")}${msg}</span>`;
+      $("hours").innerHTML = "";
+      $("wl").innerHTML = `<div class="empty">${ph("cloud")}${msg}</div>`; $("wr").innerHTML = "";
+      return;
+    }
+    const n = w.now, d0 = (w.days || [])[0] || {};
+    const cond = WMO[n.code] || "";
+    const hl = d0.hi != null ? `H ${d0.hi}°  L ${d0.lo}°` : "";
+    $("wnow").innerHTML = `${wxIcon(n.kind)}<b>${n.t}°</b><span><small>${cond}</small><small>${hl}</small></span>`;
+    // the next hours on the clock page: now and the five after it
+    const hrs = (w.hours || []).slice(0, 6);
+    $("hours").innerHTML = hrs.map((h, i) => `<div class="hour${i ? "" : " now"}"><span class="tm">${i ? hLabel(h.h) : "Now"}</span>${wxIcon(h.kind)}` +
+      `<span class="tp">${h.t == null ? "—" : h.t + "°"}</span><span class="pp">${h.pop >= 20 ? h.pop + "%" : ""}</span></div>`).join("");
+
+    // the weather page: now, its details, the next 24 hours, the week
+    const air = w.air || {};
+    const tiles = [
+      ["drop", "Humidity", n.hum != null ? n.hum + "%" : "—", humWord(n.hum)],
+      ["wind", "Wind", n.wind != null ? `<svg viewBox="0 0 256 256" style="transform:rotate(${(n.wdir || 0) + 180}deg)">${PH["arrow-up"] || ""}</svg>${n.wind} km/h` : "—", n.wdir != null ? "From the " + compass(n.wdir) : ""],
+      ["sun-dim", "UV index", d0.uv != null ? String(d0.uv) : "—", uvWord(d0.uv)],
+      ["gauge", "Air", air.aqi != null ? "AQI " + air.aqi : "—", air.aqi != null ? aqiWord(air.aqi) + (air.dust > 50 ? " · dusty" : "") : "No reading"],
+      ["sun-horizon", "Sunrise", hm12(d0.rise), ""],
+      ["moon", "Sunset", hm12(d0.set), ""],
+    ];
+    $("wl").innerHTML = `<div class="big">${wxIcon(n.kind)}<span class="tv">${n.t}°</span></div>` +
+      `<div class="cond">${cond}</div><div class="sub">Feels like ${n.feels != null ? n.feels + "°" : "—"}${hl ? "  ·  " + hl : ""}</div>` +
+      `<div class="tiles">${tiles.map((t) => `<div class="tile"><div class="k">${ph(t[0])}${t[1]}</div><div class="v">${t[2]}</div><div class="s">${t[3] || "&nbsp;"}</div></div>`).join("")}</div>` +
+      `<div class="upd">Updated ${homeAt ? hm12(new Date(homeAt).toTimeString()) : "—"}</div>`;
+    $("wr").innerHTML = `<div class="sect">Next 24 hours</div><svg class="chart" id="chart"></svg>` +
+      `<div class="days"><div class="sect">This week</div>${daysHtml(w.days || [])}</div>`;
+    drawChart((w.hours || []).slice(0, 24));
+  }
+
+  function daysHtml(days) {
+    const lo = Math.min.apply(null, days.map((d) => d.lo).filter((x) => x != null)), hi = Math.max.apply(null, days.map((d) => d.hi).filter((x) => x != null));
+    const span = Math.max(1, hi - lo);
+    return days.slice(0, 7).map((d, i) => {
+      const dt = new Date(d.d + "T12:00:00"), name = i === 0 ? "Today" : DAYS[dt.getDay()].slice(0, 3);
+      const a = ((d.lo - lo) / span * 100).toFixed(1), b = ((d.hi - lo) / span * 100).toFixed(1);
+      return `<div class="day"><span>${name}</span>${wxIcon(d.kind)}<span class="pp">${d.pop >= 20 ? d.pop + "%" : ""}</span>` +
+        `<span class="lo">${d.lo == null ? "" : d.lo + "°"}</span>` +
+        `<div class="bar"><i style="left:${a}%;width:${Math.max(3, b - a)}%;background:linear-gradient(90deg,${tempColor(d.lo)},${tempColor(d.hi)})"></i></div>` +
+        `<span class="hi">${d.hi == null ? "" : d.hi + "°"}</span></div>`;
+    }).join("");
+  }
+
+  function drawChart(hrs) {
+    const svg = $("chart"); if (!svg || hrs.length < 2) return;
+    const W = svg.clientWidth || 800, H = svg.clientHeight || 300;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const ts = hrs.map((h) => (h.t == null ? null : h.t)), ok = ts.filter((t) => t != null);
+    if (!ok.length) return;
+    const mn = Math.min.apply(null, ok), mx = Math.max.apply(null, ok), rng = Math.max(4, mx - mn);
+    const px = 18, x = (i) => px + i * (W - px * 2) / (hrs.length - 1);
+    const yTop = H * .34, yBot = H * .7, y = (t) => yBot - (t - mn) / rng * (yBot - yTop);
+    const pts = hrs.map((h, i) => [x(i), y(h.t == null ? mn : h.t)]);
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {   // a smooth line through every hour (Catmull-Rom as Bézier)
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+    }
+    const base = H * .8;
+    let s = `<path d="${d} L${pts[pts.length - 1][0].toFixed(1)},${base} L${pts[0][0].toFixed(1)},${base} Z" fill="url(#g-area)"/>` +
+      `<path d="${d}" fill="none" stroke="#3cf2e6" stroke-width="3" stroke-linecap="round"/>`;
+    const every = hrs.length > 12 ? 3 : 2;
+    hrs.forEach((h, i) => {
+      if (i % every) return;
+      const [X, Y] = pts[i], ic = 30;
+      s += `<circle cx="${X}" cy="${Y}" r="${i ? 4 : 6}" fill="${i ? "#3cf2e6" : "#fff"}"/>` +
+        `<text class="tmp" x="${X}" y="${Y - 14}" text-anchor="middle">${h.t == null ? "" : h.t + "°"}</text>` +
+        `<g transform="translate(${X - ic / 2} ${Y - 52 - ic / 2})">${wxIcon(h.kind).replace('class="wx"', `class="wx" width="${ic}" height="${ic}"`)}</g>` +
+        `<text class="lbl" x="${X}" y="${H - 6}" text-anchor="middle">${i ? hLabel(h.h) : "Now"}</text>` +
+        (h.pop >= 20 ? `<text class="pop" x="${X}" y="${H - 26}" text-anchor="middle">${h.pop}%</text>` : "");
+    });
+    svg.innerHTML = s;
+  }
+
+  // ---------------- places: the clock, the weather, her face
+  let mode = "face", lastTouch = Date.now();
+  function go(m) {
+    if (m === mode) return;
+    mode = m;
+    $("clock").classList.toggle("on", m === "clock");
+    $("weather").classList.toggle("on", m === "weather");
+    document.body.classList.toggle("face", m === "face");
+    Face.full = m === "face";
+    if (m === "weather" && home) setTimeout(() => drawChart(((home.weather || {}).hours || []).slice(0, 24)), 30);
+    placeFace();
+    lastTouch = Date.now();
+  }
+  window.go = go;
+
+  function placeFace() {   // the one canvas of her eyes: full screen for her face, else shrunk onto the page's spot
+    const box = $("faceBox");
+    if (mode === "face") { box.style.transform = "translate(0px, 0px) scale(1)"; return; }
+    const spot = $(mode === "weather" ? "spotWeather" : "spotClock").getBoundingClientRect();
+    const m = Face.metrics();
+    const s = Math.min(spot.width / m.w, spot.height / m.h);
+    const tx = spot.left + spot.width / 2 - m.cx * s, ty = spot.top + spot.height / 2 - m.cy * s;
+    box.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${s.toFixed(4)})`;
+  }
+  addEventListener("resize", () => { placeFace(); if (mode === "weather") renderWeather(); });
+
+  function toast(t) {
+    const el = $("toast"); el.textContent = t; el.classList.add("on");
+    clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 3400);
+  }
+
+  // taps and swipes
+  $("spotClock").addEventListener("click", () => { go("face"); Face.react("greet"); });
+  $("spotWeather").addEventListener("click", () => { go("face"); Face.react("greet"); });
+  $("wnow").addEventListener("click", () => go("weather"));
+  $("hours").addEventListener("click", () => go("weather"));
+  $("wBack").innerHTML = ph("x-circle");
+  $("wBack").addEventListener("click", () => go("clock"));
+  $("faceClock").addEventListener("click", () => go("clock"));
+  $("camIc").innerHTML = ph("video-camera");
+  $("camsBtn").addEventListener("click", () => { if (NAT && NAT.cams) NAT.cams(); else toast("الكاميرات بتشتغل على التابلت بس"); });
+  let sw = null;
+  addEventListener("pointerdown", (e) => { lastTouch = Date.now(); Face.seen(); sw = { x: e.clientX, y: e.clientY }; }, true);
+  addEventListener("pointerup", (e) => {
+    if (!sw || mode === "face") { sw = null; return; }
+    const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
+    if (Math.abs(dx) < 90 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    if (dx < 0 && mode === "clock") go("weather");
+    else if (dx > 0 && mode === "weather") go("clock");
+  }, true);
+
+  // back to the clock by itself: the weather after a minute untouched, her face after 45 s
+  setInterval(() => {
+    const idle = Date.now() - lastTouch;
+    if (mode === "weather" && idle > 60000) go("clock");
+    if (mode === "face" && idle > 45000 && !(window.Senses && Date.now() - lastTouch < 0)) go("clock");
+  }, 3000);
+
+  // ---------------- light: the tablet's own brightness by the hour and by whether anyone is there
+  let lastB = null;
+  function light() {
+    // asleep = really asleep (closed eyes after a long while with nobody), not the first seconds while she wakes up
+    const h = new Date().getHours(), night = h >= 23 || h < 6, asleep = Face.sleeping && Face.expression === "asleep";
+    document.body.classList.toggle("night", night && !asleep);
+    document.body.classList.toggle("asleep", asleep);
+    if (asleep && mode !== "clock") go("clock");
+    const b = asleep ? (night ? .02 : .08) : night ? .15 : -1;   // -1 = the tablet's own setting
+    if (NAT && NAT.brightness && b !== lastB) { lastB = b; NAT.brightness(b); }
+  }
+  setInterval(light, 4000);
+
+  window.onNativeResume = () => { lastTouch = Date.now(); placeFace(); if (Date.now() - homeAt > 5 * 60000) loadHome(); };
+  window.onNativePause = () => {};
+
+  // ---------------- start: she wakes up big, then takes her place above the clock
+  tick();
+  renderWeather();
+  loadHome();
+  const q = location.search;
+  if (/[?&]page=weather/.test(q)) go("weather");
+  else if (/[?&]page=face/.test(q) || /[?&](demo|face=)/.test(q)) go("face");
+  else setTimeout(() => { if (mode === "face" && Date.now() - lastTouch > 2500) go("clock"); }, 3200);
+  setTimeout(light, 3000);
+})();

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Farida as the tablet's device owner (set once over adb: dpm set-device-owner com.claudecall.farida/.Admin):
+     her own permissions, her own updates with no prompt, the home screen hers, no lock screen. -->
+<device-admin>
+    <uses-policies>
+        <force-lock />
+        <reset-password />
+    </uses-policies>
+</device-admin>

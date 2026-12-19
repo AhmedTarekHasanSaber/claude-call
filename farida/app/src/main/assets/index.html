@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>فريدة</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="face">
+<!-- gradients shared by the weather icons -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="g-sun" cx="40%" cy="38%" r="70%"><stop offset="0" stop-color="#FFE68A"/><stop offset=".6" stop-color="#FFC23A"/><stop offset="1" stop-color="#FF9F1C"/></radialGradient>
+    <linearGradient id="g-moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF6D6"/><stop offset="1" stop-color="#E9D99A"/></linearGradient>
+    <linearGradient id="g-cloud" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="48"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9D3E0"/></linearGradient>
+    <linearGradient id="g-cloud2" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="48"><stop offset="0" stop-color="#C3CCD8"/><stop offset="1" stop-color="#8E99A8"/></linearGradient>
+    <linearGradient id="g-dark" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="48"><stop offset="0" stop-color="#A9B3C1"/><stop offset="1" stop-color="#6E7886"/></linearGradient>
+    <linearGradient id="g-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3cf2e6" stop-opacity=".30"/><stop offset="1" stop-color="#3cf2e6" stop-opacity="0"/></linearGradient>
+  </defs>
+</svg>
+
+<div id="app">
+  <section id="clock" class="page" aria-label="Clock">
+    <div class="eyespot" id="spotClock" role="button" aria-label="Farida"></div>
+    <div class="flip">
+      <div class="card" id="cardH"><i class="ampm" id="ampm">AM</i></div>
+      <div class="card" id="cardM"><i class="secs" id="secs">00</i></div>
+    </div>
+    <div class="info">
+      <div class="date" id="date"></div>
+      <button class="wnow" id="wnow" aria-label="Weather"></button>
+    </div>
+    <div class="strip">
+      <div class="hours" id="hours" role="button" aria-label="Weather"></div>
+      <button class="pill" id="camsBtn"><span class="ic" id="camIc"></span><span>Cameras</span></button>
+    </div>
+  </section>
+
+  <section id="weather" class="page" aria-label="Weather">
+    <div class="eyespot small" id="spotWeather" role="button" aria-label="Farida"></div>
+    <button class="back" id="wBack" aria-label="Back to the clock"></button>
+    <div class="wl" id="wl"></div>
+    <div class="wr" id="wr"></div>
+  </section>
+</div>
+
+<div id="faceBox"><canvas id="face"></canvas></div>
+<button id="faceClock" class="chip" aria-label="Back to the clock"></button>
+<div id="toast" dir="rtl"></div>
+<div id="status"></div>
+
+<script src="icons.js"></script>
+<script src="face.js"></script>
+<script src="senses.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

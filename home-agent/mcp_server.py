@@ -49,8 +49,9 @@ TOOLS = [
                     "names = every device's name by MAC (his own names first) and what his «Home Network Devices» sheet had at its last sync; "
                     "rename = give a device a name (mac, name; by = sheet when the name comes from the sheet): kept by MAC on the NAS, put on the router, its history stays; "
                     "fields = set a device's other sheet columns (mac; name = JSON {ip, type, decision, issue}; by = sheet when they come from his sheet); "
+                    "farida = «فريدة» on the tablet: name state (paired?, last seen, her build on the tablet / on the NAS, weather time) or pair (forget the paired tablet so the next one that asks pairs); "
                     "sheet_seen = after syncing the sheet, what it holds now (name = a JSON object {MAC: {name, ip, type, decision, issue}}, optional \"_opts\": its dropdown options {type: [...], decision: [...]}).",
-     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "live_tv", "disk", "usage", "net", "tvprobe", "lgtv", "line", "events", "calls", "brain", "swap", "tailscale", "whasync", "pause", "resume", "cam_code", "diag", "names", "rename", "sheet_seen", "fields"]},
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["log", "state", "clips_tv", "live_tv", "disk", "usage", "net", "tvprobe", "lgtv", "line", "events", "calls", "brain", "swap", "tailscale", "whasync", "pause", "resume", "cam_code", "diag", "names", "rename", "sheet_seen", "fields", "farida"]},
                                                       "name": {"type": "string", "description": "rename: the new name; fields: JSON {ip, type, decision, issue}; sheet_seen: JSON {MAC: {name, ip, type, decision, issue}}"},
                                                       "by": {"type": "string", "description": "rename: sheet when the name came from his sheet"},
                                                       "mac": {"type": "string", "description": "pause / resume: the device's MAC (from net or usage)"},

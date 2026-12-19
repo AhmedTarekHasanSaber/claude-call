@@ -1,0 +1,106 @@
+// Farida's eyes and ears: the front camera and the mic, read here on the tablet only (nothing leaves the tablet).
+// Eyes: tiny frames (64x48) compared with the last one; where things moved is where a person is: she keeps eye contact
+// with them (mirrored, like a person facing you; smoothed with a 1-euro filter so she doesn't jitter, a little up
+// because the camera sits above her eyes). A sudden big change startles her; a dark, still room puts her to sleep.
+// Ears: the mic's loudness against the room's own hum; a sharp sound startles her, a voice near her makes her listen.
+(function () {
+  "use strict";
+  const sense = { cam: "off", mic: "off", motion: 0, near: 0, level: 0, floor: .01, lum: -1, seenAt: 0 };
+  window.Senses = sense;
+
+  // 1-euro filter: smooth when still, quick when moving (Casiez et al. 2012)
+  function OneEuro(minCut, beta) {
+    let x = null, dx = 0, t0 = 0;
+    const alpha = (cut, dt) => 1 / (1 + 1 / (2 * Math.PI * cut * dt));
+    return (v, t) => {
+      if (x === null) { x = v; t0 = t; return v; }
+      const dt = Math.max(.001, (t - t0) / 1000); t0 = t;
+      const d = (v - x) / dt; dx += alpha(1, dt) * (d - dx);
+      const a = alpha(minCut + beta * Math.abs(dx), dt);
+      x += a * (v - x); return x;
+    };
+  }
+  const fx = OneEuro(.8, .6), fy = OneEuro(.8, .6);
+
+  // ---- camera
+  const FW = 64, FH = 48;
+  const video = document.createElement("video");
+  video.muted = true; video.playsInline = true; video.setAttribute("playsinline", "");
+  const work = document.createElement("canvas"); work.width = FW; work.height = FH;
+  const wctx = work.getContext("2d", { willReadFrequently: true });
+  let prev = null, calmSince = performance.now(), lastStartle = 0;
+
+  async function startCamera() {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 320, height: 240, frameRate: 15 }, audio: false });
+      video.srcObject = s; await video.play(); sense.cam = "on";
+      setInterval(look, 120);
+    } catch (e) { sense.cam = "no (" + (e.name || e) + ")"; setTimeout(startCamera, 30000); }
+  }
+
+  function look() {
+    if (video.readyState < 2) return;
+    wctx.drawImage(video, 0, 0, FW, FH);
+    const px = wctx.getImageData(0, 0, FW, FH).data, g = new Uint8Array(FW * FH);
+    let lum = 0;
+    for (let i = 0, j = 0; i < g.length; i++, j += 4) { g[i] = (px[j] * 3 + px[j + 1] * 6 + px[j + 2]) / 10; lum += g[i]; }
+    lum /= g.length; sense.lum = lum;
+    if (prev) {
+      let n = 0, sx = 0, sy = 0;
+      for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+        const i = y * FW + x;
+        if (Math.abs(g[i] - prev[i]) > 28) { n++; sx += x; sy += y; }
+      }
+      const frac = n / g.length, now = performance.now();
+      sense.motion = frac; sense.near = sense.near * .85 + frac * .15;
+      if (frac > .55 && lum > 20 && now - lastStartle > 8000) {     // the whole picture changed at once: a light, a jump
+        lastStartle = now; if (!Face.sleeping) Face.react("startle"); Face.seen();
+      } else if (frac > .012 && n > 25) {                            // someone moving: that's where they are
+        const mx = sx / n / FW, my = sy / n / FH;
+        Face.attend(fx(-(mx * 2 - 1) * .9, now), fy((my * 2 - 1) * .7 - .18, now));   // mirrored; a bit up (camera above)
+        sense.seenAt = now;
+        if (frac > .03) { Face.seen(); calmSince = now; }
+      }
+      if (lum < 8 && !Face.sleeping && now - calmSince > 20000) Face.set("asleep");   // room dark and still: sleep
+    }
+    prev = g;
+  }
+
+  // ---- mic
+  async function startMic() {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const src = ac.createMediaStreamSource(s), an = ac.createAnalyser();
+      an.fftSize = 1024; src.connect(an);
+      const buf = new Float32Array(an.fftSize);
+      sense.mic = "on";
+      let loudSince = 0, lastLoud = 0;
+      setInterval(() => {
+        if (ac.state === "suspended") ac.resume();
+        an.getFloatTimeDomainData(buf);
+        let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        const rms = Math.sqrt(sum / buf.length), now = performance.now();
+        sense.level = rms;
+        sense.floor = rms < sense.floor ? sense.floor * .9 + rms * .1 : sense.floor * .999 + rms * .001;   // the room's hum
+        const over = rms / Math.max(sense.floor, .002);
+        if (over > 9 && rms > .12 && now - lastLoud > 4000) {        // a bang, a clap, a door
+          lastLoud = now; Face.seen(); Face.react("startle");
+        } else if (over > 3.2 && rms > .02) {                         // someone talking near her
+          if (!loudSince) loudSince = now;
+          if (now - loudSince > 600) { Face.seen(); if (Face.expression === "neutral" || Face.expression === "bored") Face.set("listening", 1500); }
+        } else loudSince = 0;
+      }, 60);
+    } catch (e) { sense.mic = "no (" + (e.name || e) + ")"; setTimeout(startMic, 30000); }
+  }
+
+  // what she senses, shown when the hidden corner is tapped five times
+  setInterval(() => {
+    if (!window.showSenses) return;
+    const v = window.FaridaNative ? FaridaNative.version() : "web", own = window.FaridaNative && FaridaNative.owner() ? " · owner" : "";
+    Face.status(`Farida ${v}${own} · camera ${sense.cam} · mic ${sense.mic}\nmotion ${(sense.motion * 100).toFixed(1)}% · light ${sense.lum.toFixed(0)} · sound ${sense.level.toFixed(3)} (room ${sense.floor.toFixed(3)}) · ${Face.expression}`);
+  }, 300);
+
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { startCamera(); startMic(); }
+  else { sense.cam = sense.mic = "not on this page"; }
+})();

@@ -799,6 +799,61 @@ build it a portal «زي الـ native appz» that shows up first thing, and run
   + apt ffmpeg — no browser, no Pillow, and the .py-only update path can't add system binaries. ffmpeg-composites-a-PNG
   gives a modern look with what's already there, and true smooth video for the cameras (a browser screenshot loop wouldn't).
 
+## «فريدة» on the tablet (he asked Dec 19)
+He formatted his Huawei MatePad for her alone: «زي اليكسا بس اسمه فريده … عين وودان و لسان و شاشه عرض … عيون تعمل
+expressions شبه Emo … خد full access علي الجهاز», «المشروع ده مهم جدا بالنسبالي و عايزه يطلع روعه»; then «ال interface
+بتاعها يتغير لساعه المكتب و … ال weather condetions او حتي تعرضلي الكاميرات», with a photo of his flip clock.
+- The app is `farida/` (package com.claudecall.farida, minSdk 24, the phone app's keystore; build from the repo root
+  `android/gradlew -p farida assembleRelease -PversionCode=N`). A WebView whose page is the APK's own assets at a fake
+  origin `https://farida.app/` (`MainActivity.shouldInterceptRequest`: never `null` for that origin, or the request
+  would go to the real internet); `https://farida.app/nas/<path>` is fetched in Java from the NAS (`Nas.java`: finds it
+  by asking `/cc/ping` across the Wi-Fi /24, no address to type). The tablet itself never calls the internet: the
+  weather and her updates come from the NAS.
+- The screen (`assets/index.html`, `style.css`, `app.js`), three places:
+  the clock = a flip clock like his (Oswald digits, the hour without a leading zero, AM/PM top-left of the hour card,
+  seconds bottom-right of the minute card, the top half falls and the new bottom half lands with a small bounce), the
+  date in English («Saturday, 19 December»), the weather now (icon, temperature, condition, H / L), now + the next 5
+  hours, a «Cameras» button, and her eyes small above the clock;
+  the weather page (a tap on the weather or a swipe left; × or a swipe right back, by itself after a minute): now big,
+  humidity, wind with its direction, UV, air / dust (AQI), sunrise, sunset, the next 24 hours as a curve, the week with
+  a range bar coloured by temperature; the weather icons move a little (rays turn, clouds drift, rain falls);
+  her face full screen (a tap on her small eyes; back by the time chip or after 45 s). She starts in her face (wakes
+  up), then the clock.
+- Her eyes (`face.js`): one shape per eye drawn by us (a superellipse outline sampled across the eye, the lids and the
+  happy ∩ morph on it; EMO's look, never Vector's code (DDL) or RoboEyes (GPL)), a soft glow (a blurred quarter-size
+  copy), springs on every number, a blink every 3–10 s, quick darts, eye contact with short look-aways when the
+  camera sees someone (`senses.js`, 1€ filter), sleepy then asleep when nobody is there (30 min by day, 2 min at
+  night), dark + still = asleep; 24 expressions (happy / joy = ∩ arcs, a wink = one thin arc, sad blue, angry red,
+  love = hearts, dizzy = spirals, …). `?face=<name>` holds one, `?demo` cycles them. Sounds only in her full face.
+- Light: 23:00–06:00 the page dims and the brightness is .15; asleep .08 by day, .02 at night; otherwise the
+  tablet's own setting (`FaridaNative.brightness(-1)` = `BRIGHTNESS_OVERRIDE_NONE`). Never the screen fully off.
+- The NAS (`agent.py` «Farida» section, LAN face only, never the outside door): `/farida/home.json?v=<build>` =
+  `{t, weather, wx_at, app, cams:[{n,l}]}` (`_wx_refresh`: open-meteo now + 24 h + 7 days + air quality, ≥ 15 min apart,
+  dropped after 6 h without internet; the TV screensaver's weather follows it); `/farida/cams.json` = the camera links
+  (relay; they carry passwords) only for the paired tablet: the first tablet that asks with an `X-Farida-Key` header
+  pairs (TOFU, its sha256 in `/data/farida.json`), any other gets 403 and a -diag line; `/farida/app.apk` = her newest
+  build (`dist/farida.apk` + `dist/farida-version.json`, taken from GitHub every 30 min into `/data/farida.apk`).
+  `house farida` = state; `house farida pair` = forget the tablet so the next one that asks pairs. The page's JS never
+  sees a camera link; the Java logs camera names only.
+- Cameras: «Cameras» opens `CamsActivity` (libVLC like Claude TV: every camera over RTSP from the NAS relay, the same
+  grid; a tap = that one full screen with its sound, a swipe = the next one, × closes; closes itself after 10 min).
+- Updates: the page hands `home.app` to `FaridaNative.update(v)`; a newer build streams from the NAS into
+  PackageInstaller (silent once she is device owner, else Android asks once). To ship: build with a higher
+  `-PversionCode`, copy to `dist/farida.apk`, bump `dist/farida-version.json`, push; also send `Farida-N.apk` in the
+  chat for the first install.
+- Full access = device owner: `adb shell dpm set-device-owner com.claudecall.farida/.Admin` (needs no accounts on the
+  tablet, no Huawei ID, and USB debugging on); then `Owner.apply` grants the camera / mic, turns the lock screen off,
+  makes her the home app for good and keeps the screen on while charging. Until then: pick her as the Home app and
+  allow the camera / mic once. HarmonyOS NEXT can't run an APK at all (HarmonyOS 2–4 can).
+- What comes next (research, `reports/أفضل الأفكار لتصميم فريدة.md`): her voice with the wake word «فريدة»
+  (microWakeWord trained on her name, a second check on the NAS), Gemini Live (free tier ≈ 20 requests a day per project,
+  shared with the phone app), faces known on the NAS (YuNet + SFace), MediaPipe in the page only with its telemetry
+  host blocked. Charging limit 70 % and Huawei's keep-alive settings on the tablet.
+- Tests: `FaridaTablet` (test_agent.py: the weather's shape, home.json, the pairing, cameras through the relay, LAN-only
+  routes, the apk); `node farida/tests/page_ui.js` (the screen: wake → clock, the flip clock's 12 hours / AM-PM /
+  seconds / English date, weather now + hours, the weather page and back, her face and back, Cameras → native, the
+  updater offered a newer build, the NAS down, every expression draws).
+
 ## Breakthroughs (things that took long to find; don't search again)
 - The LG 47LA7400 can't be re-flashed / "formatted to a better system" (he asked Dec 18): locked bootloader, signed LG
   firmware, no webOS/Android/Linux image exists for its chip; a reset restores the same NetCast. Don't chase it again.

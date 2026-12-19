@@ -1,0 +1,364 @@
+package com.claudecall.farida;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.GestureDetector;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.videolan.libvlc.LibVLC;
+import org.videolan.libvlc.Media;
+import org.videolan.libvlc.MediaPlayer;
+import org.videolan.libvlc.util.VLCVideoLayout;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * The house's cameras live on Farida's screen (he asked Dec 19: «تعرضلي الكاميرات»), the way Claude TV shows them:
+ * each camera straight over RTSP through the NAS's relay with libVLC, under a second behind, in a grid. Touch: a tap
+ * = that camera alone in its better stream with its sound, a tap again = the grid, a swipe on one camera = the next,
+ * × = back to her clock (also by itself after 10 minutes untouched). The links come from the NAS only for this paired
+ * tablet (they can carry a camera's password): never logged.
+ */
+public class CamsActivity extends Activity {
+    static final String TAG = "Farida";
+    static final int CACHE_MS = 300;
+    static final long IDLE_MS = 10 * 60 * 1000;
+
+    final Handler h = new Handler(Looper.getMainLooper());
+    final List<Tile> tiles = new ArrayList<>();
+    LibVLC vlc;
+    FrameLayout root;
+    TextView msg;
+    int full = -1;
+    final Runnable idle = this::finish;
+
+    class Tile {
+        String name, label, lo, hi, now;
+        FrameLayout box; VLCVideoLayout video; TextView tag, status;
+        MediaPlayer p; boolean seen; int fails;
+        final Runnable retry = () -> open(now);
+        final Runnable stuck = () -> { if (!seen) again("no picture in 12 s"); };
+
+        void open(String url) {
+            now = url;
+            release();
+            p = new MediaPlayer(vlc);
+            p.attachViews(video, null, false, false);
+            p.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
+            Media m = new Media(vlc, Uri.parse(url));
+            m.setHWDecoderEnabled(true, fails < 2);
+            m.addOption(":network-caching=" + CACHE_MS);
+            m.addOption(":rtsp-tcp");
+            p.setMedia(m);
+            m.release();
+            final MediaPlayer me = p;
+            p.setEventListener(ev -> {
+                if (me != p) return;
+                switch (ev.type) {
+                    case MediaPlayer.Event.Vout:
+                        if (ev.getVoutCount() > 0 && !seen) {
+                            seen = true; fails = 0; status.setVisibility(View.GONE); h.removeCallbacks(stuck);
+                            Log.i(TAG, "picture " + name);
+                        }
+                        break;
+                    case MediaPlayer.Event.Playing:
+                    case MediaPlayer.Event.ESAdded: sound(); break;
+                    case MediaPlayer.Event.EncounteredError: again("VLC error"); break;
+                    case MediaPlayer.Event.EndReached: again("the stream ended"); break;
+                }
+            });
+            p.play();
+            p.setVolume(loud() ? 100 : 0);
+            for (int k = 1; k <= 5; k++) h.postDelayed(CamsActivity.this::sound, 1500L * k);
+            h.removeCallbacks(stuck); h.postDelayed(stuck, 12000);
+        }
+
+        void again(String why) {
+            fails++; seen = false;
+            Log.w(TAG, "no picture " + name + ": " + why + " (try " + fails + ")");
+            say(fails > 2 ? "الكاميرا مش بترد، بحاول تاني…" : "بيوصل…");
+            h.removeCallbacks(retry); h.removeCallbacks(stuck);
+            h.postDelayed(retry, Math.min(15000, 2000L * fails));
+        }
+
+        void say(String s) { status.setText(s); status.setVisibility(View.VISIBLE); }
+        boolean loud() { return full >= 0 && tiles.indexOf(this) == full; }
+
+        void release() {
+            h.removeCallbacks(retry); h.removeCallbacks(stuck);
+            if (p != null) { MediaPlayer o = p; p = null; o.setEventListener(null); o.stop(); o.detachViews(); o.release(); }
+        }
+    }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        List<String> base = Arrays.asList("--vout=android_display,any", "--rtsp-tcp", "--network-caching=" + CACHE_MS,
+                "--clock-jitter=0", "--clock-synchro=0", "--drop-late-frames", "--skip-frames", "--no-stats", "--no-sub-autodetect-file");
+        List<String> loud = new ArrayList<>(base);   // the cameras' microphones are quiet: levelled and raised like on the TV
+        loud.addAll(Arrays.asList("--gain=2.5", "--audio-filter=compressor", "--compressor-threshold=-30", "--compressor-ratio=6",
+                "--compressor-knee=6", "--compressor-attack=10", "--compressor-release=150", "--compressor-makeup-gain=18"));
+        try { vlc = new LibVLC(this, new ArrayList<>(loud)); }
+        catch (Throwable t) {
+            List<String> g = new ArrayList<>(base); g.add("--gain=4");
+            vlc = new LibVLC(this, new ArrayList<>(g));
+        }
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        setContentView(root);
+        hideBars();
+        root.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> { if (r - l != or - ol || bt - t != ob - ot) layout(); });
+        msg = text("بجيب الكاميرات من البيت…", 24, false);
+        root.addView(msg, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        addClose();
+        poke();
+        new Thread(() -> {
+            Nas.Res r = Nas.fetch(this, "farida/cams.json", 10000, true);
+            String why = r.code == 0 ? "مش لاقية الـ NAS على الواي فاي"
+                    : r.code == 403 ? "البيت لسه مش عارف التابلت ده: قول لـ Claude «افتح اقتران فريدة»"
+                    : r.code != 200 ? "الـ NAS ماردش بالكاميرات (" + r.code + ")" : null;
+            JSONArray a = null;
+            if (why == null) {
+                try { a = new JSONObject(r.text()).optJSONArray("cams"); } catch (Exception e) { why = "قايمة الكاميرات وصلت بايظة"; }
+            }
+            final JSONArray cams = a; final String w = why;
+            h.post(() -> {
+                if (isFinishing()) return;
+                if (cams == null || cams.length() == 0) { msg.setText(w != null ? w : "مفيش كاميرات في البيت لسه"); return; }
+                msg.setVisibility(View.GONE);
+                build(cams);
+            });
+        }).start();
+    }
+
+    void hideBars() {
+        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    /** Any touch keeps the cameras up another 10 minutes. */
+    void poke() { h.removeCallbacks(idle); h.postDelayed(idle, IDLE_MS); }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent e) { poke(); return super.dispatchTouchEvent(e); }
+
+    void addClose() {
+        TextView x = text("✕", 26, true);
+        x.setGravity(Gravity.CENTER);
+        x.setBackground(round(0x88000000, 0x55FFFFFF, 999));
+        int s = dp(52);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(s, s, Gravity.TOP | Gravity.RIGHT);
+        lp.topMargin = dp(16); lp.rightMargin = dp(16);
+        x.setOnClickListener(v -> finish());
+        root.addView(x, lp);
+        closeBtn = x;
+    }
+    View closeBtn;
+
+    void build(JSONArray a) {
+        for (Tile t : tiles) t.release();
+        tiles.clear(); full = -1;
+        double lagSum = 0; int lagN = 0;
+        for (int k = 0; k < a.length() && k < 9; k++) {
+            JSONObject o = a.optJSONObject(k);
+            if (o == null || o.optString("lo").isEmpty()) continue;
+            Tile t = new Tile();
+            t.name = o.optString("n", "Cam"); t.label = o.optString("l", t.name);
+            t.lo = o.optString("lo"); t.hi = o.optString("hi", t.lo); if (t.hi.isEmpty()) t.hi = t.lo;
+            double lg = o.optDouble("lag", 0); if (lg > 0 && lg < 150) { lagSum += lg; lagN++; }
+            t.box = new FrameLayout(this);
+            t.box.setBackgroundColor(Color.rgb(19, 18, 9));
+            t.video = new VLCVideoLayout(this);
+            t.box.addView(t.video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+            t.tag = new TextView(this);
+            t.tag.setText(t.label.equals(t.name) || t.label.isEmpty() ? t.name : t.name + " · " + t.label);
+            t.tag.setTextColor(Color.WHITE); t.tag.setTypeface(Typeface.DEFAULT_BOLD); t.tag.setBackgroundColor(0x80000000);
+            t.tag.setTextDirection(View.TEXT_DIRECTION_LTR); t.tag.setIncludeFontPadding(false);
+            t.box.addView(t.tag, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
+            t.status = text("بيوصل…", 20, false);
+            t.box.addView(t.status, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+            final Tile me = t;
+            final GestureDetector g = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+                @Override public boolean onDown(MotionEvent e) { return true; }
+                @Override public boolean onSingleTapUp(MotionEvent e) { toggle(tiles.indexOf(me)); return true; }
+                @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                    if (full < 0 || Math.abs(vx) < Math.abs(vy) * 1.5f || Math.abs(vx) < 800) return false;
+                    step(vx < 0 ? 1 : -1); return true;
+                }
+            });
+            t.box.setOnTouchListener((v, e) -> g.onTouchEvent(e));
+            tiles.add(t);
+            root.addView(t.box, 0);
+        }
+        lagMs = lagN > 0 ? Math.round(lagSum / lagN * 1000) : 0;
+        // «LIVE», a red dot that blinks with the clock, and the cameras' own time (the relay's lag taken off), like the TV
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL); bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        bar.setPadding(dp(14), 0, 0, 0); bar.setBackground(round(0x99000000, 0, 12));
+        dot = new View(this);
+        GradientDrawable red = new GradientDrawable(); red.setShape(GradientDrawable.OVAL); red.setColor(0xFFE5322D);
+        dot.setBackground(red);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(12), dp(12)); dl.rightMargin = dp(8);
+        bar.addView(dot, dl);
+        TextView live = new TextView(this);
+        live.setText("LIVE"); live.setTextColor(Color.WHITE); live.setTextSize(18); live.setTypeface(Typeface.DEFAULT_BOLD);
+        live.setLetterSpacing(0.08f);
+        bar.addView(live);
+        clock = new TextView(this);
+        clock.setTextColor(Color.WHITE); clock.setTextSize(18); clock.setTypeface(Typeface.DEFAULT_BOLD);
+        clock.setPadding(dp(10), dp(4), dp(14), dp(4));
+        bar.addView(clock);
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        cl.bottomMargin = dp(14);
+        root.addView(bar, cl);
+        h.removeCallbacks(blink); h.post(blink);
+        if (closeBtn != null) closeBtn.bringToFront();
+        StringBuilder names = new StringBuilder();
+        for (Tile t : tiles) names.append(t.name).append(' ');
+        Log.i(TAG, "showing " + tiles.size() + " camera(s): " + names.toString().trim());
+        layout();
+        root.post(() -> { for (Tile t : tiles) t.open(t.lo); });
+    }
+
+    void tagFit(Tile t, int bw, int bh) {
+        int ph = Math.min(bh, bw * 9 / 16), pw = ph * 16 / 9;
+        float k = ph / 360f;
+        t.tag.setTextSize(TypedValue.COMPLEX_UNIT_PX, 24 * k);
+        int pad = Math.round(7 * k);
+        t.tag.setPadding(pad, pad, pad, pad);
+        FrameLayout.LayoutParams tl = (FrameLayout.LayoutParams) t.tag.getLayoutParams();
+        tl.gravity = Gravity.TOP | Gravity.LEFT;
+        tl.leftMargin = (bw - pw) / 2 + Math.round(12 * k) - pad; tl.topMargin = (bh - ph) / 2 + Math.round(12 * k) - pad;
+        t.tag.setLayoutParams(tl);
+    }
+
+    /** 16:9 boxes as big as the screen allows: 1 = whole screen, 2 = side by side, 3-4 = 2×2, up to 3×3. */
+    void layout() {
+        int W = root.getWidth(), H = root.getHeight();
+        if (W == 0 || H == 0) { root.post(this::layout); return; }
+        int n = tiles.size();
+        if (n == 0) return;
+        if (full >= 0) {
+            for (int k = 0; k < n; k++) {
+                Tile t = tiles.get(k);
+                t.box.setVisibility(k == full ? View.VISIBLE : View.GONE);
+                if (k == full) { t.box.setLayoutParams(new FrameLayout.LayoutParams(W, H)); tagFit(t, W, H); }
+            }
+            return;
+        }
+        int cols = n == 1 ? 1 : n <= 4 ? 2 : 3, rows = (n + cols - 1) / cols, gap = n == 1 ? 0 : dp(4);
+        int cw = (W - gap * (cols - 1)) / cols, ch = cw * 9 / 16;
+        if (ch * rows + gap * (rows - 1) > H) { ch = (H - gap * (rows - 1)) / rows; cw = ch * 16 / 9; }
+        if (n == 1) { cw = W; ch = H; }
+        int x0 = (W - cols * cw - gap * (cols - 1)) / 2, y0 = (H - rows * ch - gap * (rows - 1)) / 2;
+        for (int k = 0; k < n; k++) {
+            int r = k / cols, c = k % cols, inRow = Math.min(cols, n - r * cols);
+            int xr = x0 + (cols - inRow) * (cw + gap) / 2;
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(cw, ch);
+            lp.leftMargin = xr + c * (cw + gap); lp.topMargin = y0 + r * (ch + gap);
+            Tile t = tiles.get(k);
+            t.box.setVisibility(View.VISIBLE);
+            t.box.setLayoutParams(lp);
+            tagFit(t, cw, ch);
+        }
+    }
+
+    void toggle(int k) {
+        if (k < 0 || k >= tiles.size()) return;
+        Tile t = tiles.get(k);
+        if (full < 0) {
+            full = k;
+            for (int j = 0; j < tiles.size(); j++) if (j != k) tiles.get(j).release();
+            layout();
+            if (!t.hi.equals(t.now)) { t.seen = false; t.say("بيوصل…"); t.box.post(() -> t.open(t.hi)); }
+        } else {
+            full = -1;
+            layout();
+            root.post(() -> { for (Tile o : tiles) if (o != t || !t.now.equals(t.lo)) o.open(o.lo); });
+        }
+        sound();
+    }
+
+    /** One camera alone: a swipe shows the next (or the one before). */
+    void step(int d) {
+        int n = tiles.size();
+        if (full < 0 || n < 2) return;
+        Tile was = tiles.get(full);
+        was.release();
+        full = (full + d + n) % n;
+        layout();
+        Tile t = tiles.get(full);
+        t.seen = false; t.say("بيوصل…");
+        t.box.post(() -> t.open(t.hi));
+    }
+
+    void sound() { for (Tile t : tiles) if (t.p != null) t.p.setVolume(t.loud() ? 100 : 0); }
+
+    @Override public void onBackPressed() {
+        if (full >= 0) { toggle(full); return; }
+        super.onBackPressed();
+    }
+
+    @Override protected void onResume() { super.onResume(); hideBars(); }
+
+    @Override protected void onStop() {   // off the screen = nothing pulls the cameras
+        super.onStop();
+        for (Tile t : tiles) t.release();
+        if (!isFinishing()) finish();
+    }
+
+    View dot; TextView clock; long lagMs;
+    final java.text.SimpleDateFormat hms = new java.text.SimpleDateFormat("h:mm:ss a", java.util.Locale.US);
+    final Runnable blink = new Runnable() { @Override public void run() {
+        long now = System.currentTimeMillis() - lagMs, ms = now % 1000;
+        if (clock != null) clock.setText(hms.format(new java.util.Date(now)));
+        if (dot != null) dot.setVisibility(ms < 500 ? View.VISIBLE : View.INVISIBLE);
+        h.postDelayed(this, (ms < 500 ? 500 : 1000) - ms + 5);
+    } };
+
+    @Override protected void onDestroy() {
+        h.removeCallbacks(blink); h.removeCallbacks(idle);
+        super.onDestroy();
+        for (Tile t : tiles) t.release();
+        if (vlc != null) { vlc.release(); vlc = null; }
+    }
+
+    int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    TextView text(String s, int sp, boolean bold) {
+        TextView v = new TextView(this);
+        v.setText(s); v.setTextColor(Color.WHITE); v.setTextSize(sp);
+        if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setPadding(dp(14), dp(6), dp(14), dp(6));
+        v.setShadowLayer(4, 0, 1, Color.BLACK);
+        v.setGravity(Gravity.CENTER);
+        return v;
+    }
+
+    static GradientDrawable round(int fill, int stroke, int radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill); g.setCornerRadius(radius);
+        if (stroke != 0) g.setStroke(2, stroke);
+        return g;
+    }
+}

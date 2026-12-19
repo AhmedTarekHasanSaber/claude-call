@@ -82,6 +82,7 @@ and ship the fix yourself without waiting to be asked.
 ## Tests (run after a change)
 - Phone UI: `sh web/tests/run.sh` (Playwright, fakes the NAS and the phone bridge; each page must end with «no errors», screenshots as cc-*.png in the temp folder).
 - NAS logic: `python3.11 -m unittest discover home-agent/tests`; router scripts under busybox: `sh home-agent/tests/test_router.sh`.
+- Farida's screen (the tablet): `node farida/tests/page_ui.js` («no errors»).
 - Pushes that touch `home-agent/` restart the NAS agent (it deploys each new home-agent commit within 10 min): batch them.
 
 ## Secrets: never commit
@@ -249,6 +250,12 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   screensaver starts after 2 min with no use (`screen_off_timeout 120000` + `stay_on_while_plugged_in 0` so the screen
   can idle), runs ~15 min, then the screen turns off (`sleep_timeout 1020000` = 2+15 min). The 2/15-min timing and the
   look of the weather icon need his eyes on the TV to confirm (the cloud session can't see the screen).
+- «فريدة» on the Huawei MatePad (Dec 19, AGREEMENTS «فريدة on the tablet»): her own app `farida/` (WebView at the
+  fake origin https://farida.app/, NAS proxied at /nas/, libVLC cameras, updates from the NAS, device owner when he
+  allows it): a flip clock like his + the weather + the cameras, her EMO-like eyes small above the clock and full screen
+  on a tap. NAS: `/farida/home.json|cams.json|app.apk` (LAN only, cameras only for the paired tablet), `house farida`.
+  APK 1 sent Dec 19; build `android/gradlew -p farida assembleRelease -PversionCode=N` → `dist/farida.apk` +
+  `dist/farida-version.json`.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

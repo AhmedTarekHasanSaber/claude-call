@@ -2363,3 +2363,106 @@ class PhotosScreensaver(Base):
         self.assertEqual(agent._weather_info(), {})                 # nothing fetched yet
         agent._weather.update(at=1.0, t="21\u00b0", icon="partly")
         self.assertEqual(agent._weather_info(), {"t": "21\u00b0", "icon": "partly"})
+
+
+class FaridaTablet(Base):
+    """Dec 19: «فريدة» on the Huawei tablet. Her clock's weather comes shaped from the NAS (the tablet never calls the
+    internet), the cameras' links only go to the paired tablet on the home Wi-Fi, and `house farida pair` frees it."""
+    SAMPLE = {"timezone": "Africa/Cairo",
+              "current": {"time": "2026-12-19T10:30", "temperature_2m": 18.6, "apparent_temperature": 17.2, "relative_humidity_2m": 61,
+                          "weather_code": 2, "is_day": 1, "wind_speed_10m": 11.4, "wind_direction_10m": 320, "precipitation": 0.0},
+              "hourly": {"time": ["2026-12-19T09:00", "2026-12-19T10:00", "2026-12-19T11:00", "2026-12-19T12:00"],
+                         "temperature_2m": [16.0, 18.1, 19.4, None], "weather_code": [1, 2, 3, None],
+                         "precipitation_probability": [0, 5, 10, None], "is_day": [1, 1, 1, None]},
+              "daily": {"time": ["2026-12-19", "2026-12-20"], "weather_code": [2, 61], "temperature_2m_max": [21.2, 19.0],
+                        "temperature_2m_min": [11.4, 12.0], "sunrise": ["2026-12-19T06:44", "2026-12-20T06:45"],
+                        "sunset": ["2026-12-19T16:59", "2026-12-20T17:00"], "precipitation_probability_max": [5, 60],
+                        "uv_index_max": [3.94, 2.1]}}
+
+    def setUp(self):
+        super().setUp()
+        agent.FARIDA_FILE = os.path.join(self.d, "farida.json")
+        agent.FARIDA_APK, agent.FARIDA_APK_INFO = os.path.join(self.d, "f.apk"), os.path.join(self.d, "f.json")
+        agent._wx.update({"at": 0.0, "try": 0.0, "data": None})
+        agent._weather.update(at=0.0, t="", icon="")
+
+    def test_weather_is_shaped_from_the_current_hour(self):
+        w = agent._wx_shape(self.SAMPLE, {"current": {"us_aqi": 87, "pm2_5": 22.4, "pm10": 61.0, "dust": 40.2}})
+        self.assertEqual(w["now"]["t"], 19); self.assertEqual(w["now"]["feels"], 17); self.assertEqual(w["now"]["kind"], "partly")
+        self.assertEqual([h["h"] for h in w["hours"]], ["10:00", "11:00", "12:00"])   # from the hour we are in, not 09:00
+        self.assertIsNone(w["hours"][-1]["t"])                                         # a missing value stays empty, no crash
+        self.assertEqual(w["days"][1]["kind"], "rain"); self.assertEqual(w["days"][0]["rise"], "06:44")
+        self.assertEqual(w["days"][0]["uv"], 3.9); self.assertEqual(w["air"]["aqi"], 87)
+
+    def test_home_json_carries_the_weather_and_the_screensaver_follows(self):
+        def fake(url, timeout=0):
+            if "air-quality" in url: raise OSError("no air today")
+            return mock.Mock(read=lambda: json.dumps(self.SAMPLE).encode())
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=fake), \
+             mock.patch.object(agent, "_portal_cams", return_value=[{"name": "Cam2", "label": "البوابة"}]), \
+             mock.patch.object(agent, "_farida_apk_sync", return_value=0):
+            h = agent._farida_home("10.0.0.40", 1)
+        self.assertEqual(h["weather"]["now"]["t"], 19)
+        self.assertNotIn("air", h["weather"])                                           # no air data: just left out
+        self.assertEqual(h["cams"], [{"n": "Cam2", "l": "البوابة"}])                    # names only, never a link here
+        self.assertEqual(agent._weather_info(), {"t": "19\u00b0", "icon": "partly"})     # the TV's screensaver reads the same sky
+        self.assertEqual(agent._farida_seen["v"], 1)
+
+    def test_first_tablet_pairs_and_others_are_refused(self):
+        k1, k2 = "a" * 64, "b" * 64
+        self.assertFalse(agent._farida_paired("short", "10.0.0.40"))                    # not a key: never pairs
+        self.assertTrue(agent._farida_paired(k1, "10.0.0.40"))                          # first one pairs
+        self.assertTrue(agent._farida_paired(k1, "10.0.0.41"))                          # same tablet, new address: still it
+        self.assertFalse(agent._farida_paired(k2, "10.0.0.66"))                         # someone else on the Wi-Fi: no
+        self.assertNotIn(k1, open(agent.FARIDA_FILE).read())                            # only its hash is kept
+        agent.farida_cmd("pair")                                                        # he frees the place
+        self.assertTrue(agent._farida_paired(k2, "10.0.0.66"))
+        self.assertFalse(agent._farida_paired(k1, "10.0.0.40"))
+        self.assertTrue(json.loads(agent.farida_cmd("state"))["paired"])
+
+    def test_cams_go_through_the_relay_like_the_tv(self):
+        real = (agent.RTSP_FILE, agent.lan_ip, agent._tv_url)
+        agent.RTSP_FILE = os.path.join(self.d, "r.json")
+        json.dump({"Cam3": "rtsp://127.0.0.1:8554/cam3", "Cam2": "rtsp://127.0.0.1:8554/ch1/sub/av_stream"}, open(agent.RTSP_FILE, "w"))
+        agent.lan_ip = lambda ip: "10.0.0.5"
+        agent._tv_url = lambda u, lan: u.replace("127.0.0.1:8554", f"{lan}:8555")
+        try:
+            with mock.patch.object(agent, "_portal_cams", return_value=[{"name": "Cam2", "label": "البوابة"}, {"name": "Cam3", "label": "Cam3"}]):
+                cams = agent._farida_cams("10.0.0.40")
+        finally:
+            agent.RTSP_FILE, agent.lan_ip, agent._tv_url = real
+        self.assertEqual([c["n"] for c in cams], ["Cam2", "Cam3"])
+        self.assertEqual(cams[0]["lo"], "rtsp://10.0.0.5:8555/ch1/sub/av_stream")
+        self.assertEqual(cams[0]["hi"], "rtsp://10.0.0.5:8555/ch1/main/av_stream")       # one camera alone = its better stream
+        self.assertEqual(cams[0]["l"], "البوابة")
+
+    def test_routes_lan_only_and_cams_need_the_paired_key(self):
+        import socket, urllib.error
+        d = tempfile.mkdtemp(); old = (agent.CLIPS, agent.OUT_PORT, agent.FACE_PORT)
+        s0 = socket.socket(); s0.bind(("127.0.0.1", 0)); port = s0.getsockname()[1]; s0.close()
+        s1 = socket.socket(); s1.bind(("127.0.0.1", 0)); port2 = s1.getsockname()[1]; s1.close()
+        agent.CLIPS, agent.OUT_PORT, agent.FACE_PORT = d, port, port2
+        try:
+            with mock.patch.object(agent, "_farida_cams", return_value=[{"n": "Cam2", "lo": "rtsp://x"}]):
+                threading.Thread(target=agent.serve_clips, args=(True,), daemon=True).start()
+                threading.Thread(target=agent.serve_clips, args=(False,), daemon=True).start()
+                for p in (port, port2):
+                    for _ in range(50):
+                        try: socket.create_connection(("127.0.0.1", p), 0.2).close(); break
+                        except OSError: time.sleep(0.05)
+                with self.assertRaises(urllib.error.HTTPError) as e:   # never through the outside door
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/farida/cams.json", timeout=3)
+                self.assertEqual(e.exception.code, 404)
+                with self.assertRaises(urllib.error.HTTPError) as e:   # no key = no links
+                    urllib.request.urlopen(f"http://127.0.0.1:{port2}/farida/cams.json", timeout=3)
+                self.assertEqual(e.exception.code, 403)
+                rq = urllib.request.Request(f"http://127.0.0.1:{port2}/farida/cams.json", headers={"X-Farida-Key": "c" * 64})
+                self.assertEqual(json.loads(urllib.request.urlopen(rq, timeout=3).read())["cams"][0]["n"], "Cam2")
+                with self.assertRaises(urllib.error.HTTPError) as e:   # no build on the NAS yet
+                    urllib.request.urlopen(f"http://127.0.0.1:{port2}/farida/app.apk", timeout=3)
+                self.assertEqual(e.exception.code, 404)
+                open(agent.FARIDA_APK, "wb").write(b"PK" + b"x" * 5000)
+                got = urllib.request.urlopen(f"http://127.0.0.1:{port2}/farida/app.apk", timeout=3).read()
+                self.assertEqual(len(got), 5002)
+        finally:
+            agent.CLIPS, agent.OUT_PORT, agent.FACE_PORT = old
