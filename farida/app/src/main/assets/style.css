@@ -162,3 +162,7 @@ body.asleep .wx * , body.night .wx * { animation-play-state: paused !important; 
 @keyframes wxtw { 0%, 100% { opacity: .95; } 50% { opacity: .2; } }
 @keyframes wxfog { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
 @media (prefers-reduced-motion: reduce) { .wx * { animation: none !important; } }
+
+/* her build number, small at the bottom left (he asked Dec 19); gone while her eyes are full screen */
+#ver { position: fixed; left: 10px; bottom: 6px; font: 500 12px/16px system-ui, sans-serif; color: #fff; opacity: .32; pointer-events: none; direction: ltr; transition: opacity .3s; z-index: 5; }
+body.face #ver { opacity: 0; }

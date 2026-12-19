@@ -7,6 +7,7 @@
   "use strict";
   const NAT = window.FaridaNative || null;
   const VER = NAT ? NAT.version() : 0;
+  document.getElementById("ver").textContent = "v" + VER;   // her build, bottom left; hidden with her full face
   const $ = (id) => document.getElementById(id);
   const PH = window.PH || {};
   const ph = (name) => `<svg viewBox="0 0 256 256" aria-hidden="true">${PH[name] || ""}</svg>`;
