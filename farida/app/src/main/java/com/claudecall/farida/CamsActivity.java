@@ -50,6 +50,7 @@ public class CamsActivity extends Activity {
     TextView msg;
     int full = -1;
     final Runnable idle = this::finish;
+    static volatile CamsActivity live;   // the open one, so the page can close it by voice
 
     class Tile {
         String name, label, lo, hi, now;
@@ -111,6 +112,7 @@ public class CamsActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        live = this;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         List<String> base = Arrays.asList("--vout=android_display,any", "--rtsp-tcp", "--network-caching=" + CACHE_MS,
@@ -337,6 +339,7 @@ public class CamsActivity extends Activity {
     } };
 
     @Override protected void onDestroy() {
+        if (live == this) live = null;
         h.removeCallbacks(blink); h.removeCallbacks(idle);
         super.onDestroy();
         for (Tile t : tiles) t.release();

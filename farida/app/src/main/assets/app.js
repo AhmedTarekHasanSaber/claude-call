@@ -240,6 +240,7 @@
   }
   async function fetchIn(name, hold) {
     lastTouch = Date.now();
+    if (name !== "cameras") { try { if (NAT && NAT.camsClose) NAT.camsClose(); } catch (e) {} }   // cameras on top: close them first (older builds lack it)
     if (name === "face") {
       if (mode === "face") return true;
       const el = $(mode);

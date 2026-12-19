@@ -225,6 +225,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cams() {   // the cameras live, natively (libVLC), over the clock
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, CamsActivity.class)));
         }
+        @JavascriptInterface public void camsClose() {   // by voice: the cameras go away, back to her
+            runOnUiThread(() -> { CamsActivity c = CamsActivity.live; if (c != null) c.finish(); });
+        }
         @JavascriptInterface public void update(int v) { Updater.offer(MainActivity.this, v); }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
         @JavascriptInterface public int version() {
