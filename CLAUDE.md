@@ -307,6 +307,15 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - Talking to the tablet is talking to the call's فريدة (he said Dec 19, AGREEMENTS «Talking to the tablet = talking to
   Farida»): same persona, voice and tools, no call, ears on while her app is open, more interactive; cloud Claude has
   full control of the tablet, also with the NAS off.
+- Farida reaches the house OUT of it too (build 6, Dec 19, AGREEMENTS «فريدة on the tablet»): Tailscale inside her, the
+  phone's `tsn.aar` referenced by Gradle (no second copy), her own node «farida-tablet», `TsService` in its own `:ts`
+  process on 127.0.0.1:47229 (never in her main process). `Nas.base`: the home Wi-Fi NAS first, else the NAS's Tailscale
+  address (`/cc/ping`'s `ts`, else config.json `nasTailscale`) through `/forward`. One login, nothing typed: while her
+  Tailscale says NeedsLogin a small QR of the login page sits in her corner (`tslogin.js`, `vendor/qrcode.js` MIT) with
+  «امسح الكود ده من موبايلك عشان أفضل معاك برا البيت»; once Running it never shows again (localStorage `tsOk`). The NAS's
+  `_farida_gate` takes the paired key over Tailscale too (never a first pairing from there); the cameras stay home
+  Wi-Fi only. Her state rides home.json (`ts=`), in -diag on a change and in `house farida`. Tests: `test_farida2.py`,
+  page_ui («6b»). Not tried on the real tablet yet; «Disable key expiry» on farida-tablet is his choice.
 - The phone's «الـ NAS مش بيرد» only when the NAS answers nothing at all (Dec 19, AGREEMENTS «The app»): any `/cc/` or
   `-st` answer counts (`House.saw/quiet/checked`), test `nasalive_ui.js`.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);

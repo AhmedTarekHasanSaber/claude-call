@@ -10,5 +10,6 @@ public class BootReceiver extends BroadcastReceiver {
         Intent a = new Intent(c, MainActivity.class);
         a.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try { c.startActivity(a); } catch (Exception ignored) {}
+        Ts.start(c);   // her Tailscale (its own process): reaches the house from outside too
     }
 }

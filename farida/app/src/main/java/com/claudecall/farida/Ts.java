@@ -1,0 +1,80 @@
+package com.claudecall.farida;
+
+import android.content.Context;
+import android.content.Intent;
+import java.io.File;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.file.Files;
+import org.json.JSONObject;
+
+/** Her side of Tailscale (TsService runs it in ":ts"): only HTTP to 127.0.0.1:TsService.CTL, never the library itself.
+ *  base(target) = a 127.0.0.1 port that reaches the NAS's Tailscale address over her tailnet ("" while it can't). */
+final class Ts {
+    static volatile Context app;
+    static volatile String last = "{\"state\":\"Starting\"}";   // the newest /state, for the page (no blocking call from JS)
+    private static volatile String fwdFor = "", fwdBase = "";
+    private static volatile long fwdAt;
+
+    static File dir(Context c) { return new File(c.getFilesDir(), "tsnet"); }
+
+    static void start(Context c) {
+        app = c.getApplicationContext();
+        if (android.os.Build.VERSION.SDK_INT < 26) { last = "{\"state\":\"Broken\",\"err\":\"Android older than 8\"}"; return; }   // tsn.aar's minimum
+        try { app.startService(new Intent(app, TsService.class)); } catch (Throwable ignored) { }
+    }
+
+    static String get(String path, int ms) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL("http://127.0.0.1:" + TsService.CTL + path).openConnection();
+        h.setConnectTimeout(ms); h.setReadTimeout(ms + 3000);
+        try (InputStream in = h.getInputStream()) {
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[4096]; int r;
+            while ((r = in.read(buf)) > 0) b.write(buf, 0, r);
+            return b.toString("UTF-8");
+        } finally { h.disconnect(); }
+    }
+
+    static String crash() {
+        if (app == null) return "";
+        try { String s = new String(Files.readAllBytes(new File(dir(app), "crash.txt").toPath()), "UTF-8").trim(); return s.length() > 600 ? s.substring(0, 600) : s; }
+        catch (Exception e) { return ""; }
+    }
+
+    /** {"state": "Running" | "NeedsLogin" (+ "url": the login page) | "Starting" | "Stopped" | "Broken", ...} */
+    static String state() {
+        if (android.os.Build.VERSION.SDK_INT < 26) return last;
+        String s;
+        try { s = get("/state", 800); }
+        catch (Exception e) {
+            String c = crash();
+            s = c.isEmpty() ? "{\"state\":\"Starting\"}" : "{\"state\":\"Broken\",\"err\":" + JSONObject.quote(c) + "}";
+        }
+        last = s;
+        return s;
+    }
+
+    /** One word for the NAS's log (her heartbeat): Running, NeedsLogin, Starting, Broken… */
+    static String word() {
+        try { return new JSONObject(last).optString("state", ""); } catch (Exception e) { return ""; }
+    }
+
+    static boolean running() {
+        try { return "Running".equals(new JSONObject(state()).optString("state")); } catch (Exception e) { return false; }
+    }
+
+    /** target = "http://100.x.y.z:port" (the NAS on his tailnet) → "http://127.0.0.1:<p>" through her node; "" when
+     *  her Tailscale isn't running. Kept a minute (a restarted :ts has new ports: forgotten on a failure). */
+    static String base(String target) {
+        if (target == null || !target.matches("http://100\\.[0-9.]+:[0-9]+")) return "";
+        if (target.equals(fwdFor) && System.currentTimeMillis() - fwdAt < 60_000) return fwdBase;
+        if (!running()) return "";
+        try {
+            String b = "http://127.0.0.1:" + new JSONObject(get("/forward?t=" + target.substring("http://".length()), 1500)).getInt("port");
+            fwdFor = target; fwdBase = b; fwdAt = System.currentTimeMillis();
+            return b;
+        } catch (Throwable e) { return ""; }
+    }
+
+    static void forgetForward() { fwdAt = 0; }
+}

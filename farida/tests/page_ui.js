@@ -20,7 +20,7 @@ function home(app) {
     weather: { now: { t: 19, feels: 18, hum: 63, wind: 14, wdir: 320, rain: 0, code: 2, kind: 'partly', day: 1, time: '' }, hours, days, tz: 'Africa/Cairo', air: { aqi: 87, dust: 64 } } };
 }
 
-async function open(b, { nas = 'ok', native = false, query = '' } = {}) {
+async function open(b, { nas = 'ok', native = false, query = '', ts = '' } = {}) {
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } });
   const errs = [];
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
@@ -39,8 +39,9 @@ async function open(b, { nas = 'ok', native = false, query = '' } = {}) {
   if (native) await page.addInitScript(() => {
     window.__nat = [];
     window.FaridaNative = { version: () => 1, cams: () => window.__nat.push('cams'), update: (v) => window.__nat.push('update ' + v),
-      owner: () => false, brightness: (v) => window.__nat.push('bright ' + v) };
+      owner: () => false, brightness: (v) => window.__nat.push('bright ' + v), tsState: () => window.__ts || '{"state":"Starting"}' };
   });
+  if (ts) await page.addInitScript((t) => { window.__ts = t; }, ts);
   await page.goto('https://farida.app/index.html' + (query || '?noears'));
   return { page, errs };
 }
@@ -96,6 +97,25 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await down.page.click('#camsBtn'); await down.page.waitForTimeout(300);
   check(await down.page.evaluate(() => document.getElementById('toast').classList.contains('on')), 'outside the tablet, Cameras says so');
   fails.push(...down.errs);
+  // 6b. her Tailscale's one-time login (Dec 19): NeedsLogin = a small QR of the login page + the Arabic line; Running = gone for good
+  const LOGIN = 'https://login.tailscale.com/a/1a2b3c4d5e6f7';
+  const tq = await open(b, { native: true, ts: JSON.stringify({ state: 'NeedsLogin', url: LOGIN }) });
+  await tq.page.waitForTimeout(900);
+  const q1 = await tq.page.evaluate(() => { const e = document.getElementById('tsqr'), r = e && e.getBoundingClientRect();
+    return { on: !!e && e.classList.contains('on') && getComputedStyle(e).opacity > .9, url: TsLogin.url, line: e ? e.querySelector('p').textContent : '',
+      cells: e ? (e.querySelector('path').getAttribute('d').match(/M/g) || []).length : 0, inside: !!r && r.right <= innerWidth && r.bottom <= innerHeight && r.width < innerWidth / 4 }; });
+  check(q1.on && q1.url === LOGIN && q1.cells > 150 && q1.inside, 'NeedsLogin shows a small QR of the login page: ' + JSON.stringify(q1));
+  check(q1.line === 'امسح الكود ده من موبايلك عشان أفضل معاك برا البيت', 'the QR says what to do: ' + q1.line);
+  check(await tq.page.evaluate(() => { const q = qrcode(0, 'M'); q.addData('https://login.tailscale.com/a/1a2b3c4d5e6f7'); q.make();
+    const n = q.getModuleCount(); let k = 0; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) k += q.isDark(r, c);
+    return (document.querySelector('#tsqr path').getAttribute('d').match(/M/g) || []).length === k; }), 'the QR drawn is the login page\'s');
+  await tq.page.evaluate(() => onTs(JSON.stringify({ state: 'Starting' }))); await tq.page.waitForTimeout(100);
+  check(await tq.page.evaluate(() => TsLogin.shown), 'a passing Starting (a slow answer) keeps the QR');
+  await tq.page.evaluate(() => onTs(JSON.stringify({ state: 'Running', ips: ['100.64.0.9'] }))); await tq.page.waitForTimeout(700);
+  check(await tq.page.evaluate(() => !TsLogin.shown && !document.getElementById('tsqr') && localStorage.getItem('tsOk') === '1'), 'Running hides the QR');
+  await tq.page.evaluate((u) => onTs(JSON.stringify({ state: 'NeedsLogin', url: u })), LOGIN); await tq.page.waitForTimeout(300);
+  check(await tq.page.evaluate(() => !TsLogin.shown && !document.getElementById('tsqr')), 'once it ran, the QR never comes back');
+  fails.push(...tq.errs);
   // 7. every expression draws without an error (shy with her blush, heart eyes too)
   const ex = await open(b, { nas: 'down', query: '?face=wink&noears' });
   await ex.page.waitForTimeout(3000);

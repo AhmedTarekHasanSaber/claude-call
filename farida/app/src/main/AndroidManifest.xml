@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- tsn.aar says Android 8 (26): she still installs on 7 (24); Ts.start runs it only from 26 up -->
+    <uses-sdk tools:overrideLibrary="go.tsn.gojni" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -41,6 +43,8 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- Tailscale inside her (tsn.aar) in its own process: a Go crash must never close her -->
+        <service android:name=".TsService" android:exported="false" android:process=":ts" />
         <receiver
             android:name=".Admin"
             android:exported="true"

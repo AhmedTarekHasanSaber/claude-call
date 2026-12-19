@@ -939,6 +939,24 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   (microWakeWord trained on her name, a second check on the NAS), Gemini Live (free tier ≈ 20 requests a day per project,
   shared with the phone app), faces known on the NAS (YuNet + SFace), MediaPipe in the page only with its telemetry
   host blocked. Charging limit 70 % and Huawei's keep-alive settings on the tablet.
+- **She stays his out of the house too** (he asked Dec 19: «حط فيها keys بتاعه tailscale عشان تشتغل و التابلت معايا بره
+  البيت»). Tailscale lives inside her exactly like the phone app («Tailscale lives inside the app»): the same `tsn.aar`
+  (referenced from android/app/libs by Gradle, never a second copy), her own node «farida-tablet», `TsService` in its own
+  `:ts` process (control port 47229, not the phone's 47219; never loaded in her main process; two early deaths = not
+  again until a new build; Android 8+ only), started by MainActivity and BootReceiver. Order: the home Wi-Fi NAS first
+  (`Nas.find`), else the NAS's Tailscale address (what `/cc/ping` says in `ts`, else config.json `nasTailscale`) through
+  `/forward` (`Nas.tsBase`); out of the house she goes to Tailscale at once and looks for the Wi-Fi again in the
+  background. Her page, `nasPost`, the updates from the NAS and her heartbeat all follow it. One login and nothing typed
+  on the tablet, no secret in a chat: while her Tailscale says NeedsLogin a small QR of its login page sits in her
+  corner with «امسح الكود ده من موبايلك عشان أفضل معاك برا البيت» (`tslogin.js`, drawn on the tablet by
+  `vendor/qrcode.js`, MIT); he scans it with his phone and signs in there; once Running it never shows again
+  (localStorage `tsOk`). The NAS (`_farida_gate`): the paired key is enough over Tailscale too (100.64/10), but nobody
+  pairs first from there; a home.json over Tailscale never becomes «where she is» for adb (`_farida_ts`, not
+  `_farida_seen`); her Tailscale state comes with home.json (`ts=`), goes to -diag when it changes and shows in
+  `house farida`. The cameras stay home Wi-Fi only (their relay listens on the LAN address; out of the house she says
+  «الكاميرات بتتفتح على واي فاي البيت بس»). «Disable key expiry» on farida-tablet in the Tailscale admin is his choice.
+  Tests: `Farida2` (test_farida2.py: the gate over Tailscale, home.json over Tailscale), page_ui 6b (the QR on
+  NeedsLogin, gone on Running and never back).
 - Tests: `FaridaTablet` (test_agent.py: the weather's shape, home.json, the pairing, cameras through the relay, LAN-only
   routes, the apk); `node farida/tests/page_ui.js` (the screen: wake → clock, the flip clock's 12 hours / AM-PM /
   seconds / English date, weather now + hours, the weather page and back, her face and back, Cameras → native, the

@@ -60,15 +60,44 @@ class Farida2(unittest.TestCase):
                         ("/farida/cmd", {"id": "x", "text": "y"}), ("/farida/devices", {"op": "get"})):
             self.assertEqual(self.req(p, body, key=None)[0], 403, p)
             self.assertEqual(self.req(p, body, key=OTHER)[0], 403, p)
-        with mock.patch.object(agent, "_via_of", return_value="ts"):   # Tailscale / not the home Wi-Fi: no, even with the key
-            code, b = self.req("/farida/conf.json")
+        with mock.patch.object(agent, "_via_of", return_value="ts"):   # Tailscale: the cameras' links stay home Wi-Fi only
+            code, b = self.req("/farida/cams.json")
             self.assertEqual((code, b["error"]), (403, "home Wi-Fi only"))
-            self.assertEqual(self.req("/farida/cmd", {"id": "x", "text": "y"})[0], 403)
         self.assertTrue(any("refused /farida/conf.json" in d and "not the paired tablet" in d for d in self.diag))
         self.assertTrue(any("not the home Wi-Fi" in d for d in self.diag))
         self.assertEqual(self.req("/farida/nope", {"a": 1})[0], 404)
         self.assertEqual(self.req("/farida/cmd", b"x" * (17 * 1024))[0], 413)   # bodies are size-limited
         self.assertEqual(self.req("/farida/cmd", b"{not json")[0], 400)
+
+    def test_paired_tablet_over_tailscale(self):
+        """Dec 19: she goes out with him and reaches the NAS over her own Tailscale node (farida-tablet, 100.64/10)."""
+        self.assertEqual(agent._via_of("100.101.7.9"), "ts"); self.assertEqual(agent._via_of("192.168.1.30"), "lan")
+        self.assertIsNone(agent._farida_gate("/farida/conf.json", "100.101.7.9", KEY))              # paired: yes
+        self.assertIsNone(agent._farida_gate("/farida/cmd", "100.101.7.9", KEY))
+        self.assertEqual(agent._farida_gate("/farida/hb", "100.101.7.9", OTHER)[0], 403)            # another key: no
+        self.assertEqual(agent._farida_gate("/farida/cams.json", "100.101.7.9", KEY)[1], {"error": "home Wi-Fi only"})
+        self.assertIsNone(agent._farida_gate("/farida/cams.json", "10.0.0.40", KEY))                 # at home: as before
+        os.remove(agent.FARIDA_FILE)                                                                 # nobody paired yet:
+        self.assertEqual(agent._farida_gate("/farida/conf.json", "100.101.7.9", KEY)[0], 403)        # never the first over Tailscale
+        self.assertFalse(os.path.exists(agent.FARIDA_FILE))
+        self.assertIsNone(agent._farida_gate("/farida/conf.json", "10.0.0.40", KEY))                 # the home Wi-Fi pairs
+        with mock.patch.object(agent, "_via_of", side_effect=lambda ip: "ts"):                       # over HTTP too
+            self.assertEqual(self.req("/farida/conf.json")[0], 200)
+            self.assertEqual(self.req("/farida/conf.json", key=OTHER)[0], 403)
+
+    def test_home_over_tailscale_is_not_where_she_is(self):
+        agent._farida_seen.update(t=1.0, ip="10.0.0.40", v=3); agent._farida_ts.update(t=0.0, v=0, state="")
+        with mock.patch.object(agent, "_wx_refresh"), mock.patch.object(agent, "_farida_apk_sync", return_value=0), \
+             mock.patch.object(agent, "_portal_cams", return_value=[]), mock.patch.dict(agent._wx, {"data": {}}):
+            agent._farida_home("100.101.7.9", 6, "NeedsLogin")
+            self.assertEqual((agent._farida_seen["ip"], agent._farida_seen["v"]), ("10.0.0.40", 3))   # adb never knocks on 100.x
+            self.assertEqual((agent._farida_ts["v"], agent._farida_ts["state"]), (6, "NeedsLogin"))
+            agent._farida_home("10.0.0.41", 6, "Running"); agent._farida_home("10.0.0.41", 6, "Running")
+        self.assertEqual(agent._farida_seen["ip"], "10.0.0.41")
+        self.assertEqual([d for d in self.diag if "Tailscale is" in d],
+                         ["farida: her Tailscale is NeedsLogin (asked over ts)", "farida: her Tailscale is Running (asked over lan)"])
+        self.assertEqual(json.loads(agent.farida_cmd("state"))["tailscale"], "Running")
+        agent._farida_seen.update(t=0.0, ip="", v=0)
 
     def test_cams_still_behind_the_same_gate(self):
         with mock.patch.object(agent, "_farida_cams", return_value=[{"n": "Cam2"}]):
@@ -234,8 +263,8 @@ class Farida2(unittest.TestCase):
         for key in (None, OTHER):
             self.assertEqual(self.req("/farida/people", key=key)[0], 403)
             self.assertEqual(self.req("/farida/people", ppl, key=key, method="PUT")[0], 403)
-        with mock.patch.object(agent, "_via_of", return_value="ts"):
-            self.assertEqual(self.req("/farida/people")[0], 403); self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 403)
+        with mock.patch.object(agent, "_via_of", return_value="ts"):   # over Tailscale: only the paired tablet's key too
+            self.assertEqual(self.req("/farida/people", key=OTHER)[0], 403); self.assertEqual(self.req("/farida/people", ppl, key=OTHER, method="PUT")[0], 403)
         self.assertFalse(os.path.exists(agent.FARIDA_PEOPLE))
         self.assertEqual(self.req("/farida/people", b"[" + b" " * (513 * 1024) + b"]", method="PUT")[0], 413)
         self.assertEqual(self.req("/farida/people", b"{nope", method="PUT")[0], 400)

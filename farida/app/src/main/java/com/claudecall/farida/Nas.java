@@ -20,12 +20,34 @@ final class Nas {
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("farida", Context.MODE_PRIVATE); }
 
-    /** The NAS base ("http://a.b.c.d:8973"), found again when the saved one stops answering. "" = not found (yet). */
+    /** The NAS base: the home Wi-Fi first ("http://a.b.c.d:8973", found again when the saved one stops answering), else
+     *  the NAS's Tailscale address through her own node (Dec 19: the tablet goes out with him; Ts). "" = neither. */
     static String base(Context c) {
         String b = prefs(c).getString("nas", "");
         if (!b.isEmpty()) return b;
-        return find(c);
+        String t = tsBase(c);
+        if (t.isEmpty()) return find(c);
+        // out of the house: Tailscale at once, and the Wi-Fi looked at again in the background (home again?)
+        if (System.currentTimeMillis() - lastFind > 3 * 60_000) { final Context a = c.getApplicationContext(); new Thread(() -> find(a)).start(); }
+        return t;
     }
+
+    /** The NAS's address on his tailnet: what the NAS said in /cc/ping ("ts"), else config.json's nasTailscale (the
+     *  phone app's own file, copied into her assets at build time). */
+    static String tsTarget(Context c) {
+        String t = prefs(c).getString("ts", "");
+        if (t.matches("http://100\\.[0-9.]+:[0-9]+")) return t;
+        try (InputStream in = c.getAssets().open("voice/config.json")) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+            while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+            t = new org.json.JSONObject(o.toString("UTF-8")).optString("nasTailscale", "");
+            return t.matches("http://100\\.[0-9.]+:[0-9]+") ? t : "";
+        } catch (Exception e) { return ""; }
+    }
+
+    static String tsBase(Context c) { return Ts.base(tsTarget(c)); }
+
+    static boolean viaTs(String base) { return base.startsWith("http://127.0.0.1:"); }
 
     /** Her own random key (made once): the NAS gives the cameras' links only to the tablet it paired with. */
     static String key(Context c) {
@@ -69,7 +91,13 @@ final class Nas {
                 ex.execute(() -> {
                     if (!found[0].isEmpty()) return;
                     Res r = get(b + "/cc/ping", 1500, null);
-                    if (r.code == 200 && r.text().contains("\"ok\"")) synchronized (found) { if (found[0].isEmpty()) found[0] = b; }
+                    if (r.code == 200 && r.text().contains("\"ok\"")) synchronized (found) {
+                        if (found[0].isEmpty()) found[0] = b;
+                        try {   // the NAS's own Tailscale address, for when she is out of the house
+                            String ts = new org.json.JSONObject(r.text()).optString("ts", "");
+                            if (ts.matches("http://100\\.[0-9.]+:[0-9]+")) prefs(c).edit().putString("ts", ts).apply();
+                        } catch (Exception ignored) { }
+                    }
                 });
             }
             ex.shutdown();
@@ -87,6 +115,7 @@ final class Nas {
 
     static final class Res {
         int code; byte[] body = new byte[0]; String type = "application/json";
+        boolean ts;   // answered (or not) over Tailscale, out of the house
         String text() { try { return new String(body, "UTF-8"); } catch (Exception e) { return ""; } }
     }
 
@@ -149,19 +178,23 @@ final class Nas {
         } finally {
             if (h != null) h.disconnect();
         }
-        if (r.code == 0) forget(c, b);   // the next call looks for the NAS again (a POST is never sent twice by itself)
+        r.ts = viaTs(b);
+        if (r.code == 0) { if (r.ts) Ts.forgetForward(); else forget(c, b); }   // the next call looks again (a POST is never sent twice by itself)
         return r;
     }
 
     /** A path on the NAS (e.g. "farida/home.json?v=1"); looks for the NAS again once when the saved one is gone. */
     static Res fetch(Context c, String path, int timeoutMs, boolean withKey) {
-        String b = base(c);
+        String b = base(c), k = withKey ? key(c) : null;
         if (b.isEmpty()) return new Res();
-        Res r = get(b + "/" + path, timeoutMs, withKey ? key(c) : null);
-        if (r.code == 0) {
+        Res r = get(b + "/" + path, timeoutMs, k);
+        r.ts = viaTs(b);
+        if (r.code == 0 && r.ts) Ts.forgetForward();
+        if (r.code == 0 && !r.ts) {   // the Wi-Fi NAS stopped answering: Tailscale (out of the house?), else look again
             forget(c, b);
-            String b2 = find(c);
-            if (!b2.isEmpty() && !b2.equals(b)) r = get(b2 + "/" + path, timeoutMs, withKey ? key(c) : null);
+            String t = tsBase(c);
+            String b2 = t.isEmpty() ? find(c) : t;
+            if (!b2.isEmpty() && !b2.equals(b)) { r = get(b2 + "/" + path, timeoutMs, k); r.ts = viaTs(b2); }
         }
         return r;
     }

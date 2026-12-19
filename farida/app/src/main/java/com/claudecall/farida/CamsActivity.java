@@ -137,6 +137,7 @@ public class CamsActivity extends Activity {
         new Thread(() -> {
             Nas.Res r = Nas.fetch(this, "farida/cams.json", 10000, true);
             String why = r.code == 0 ? "مش لاقية الـ NAS على الواي فاي"
+                    : r.code == 403 && r.ts ? "الكاميرات بتتفتح على واي فاي البيت بس"   // out of the house (Tailscale): LAN only
                     : r.code == 403 ? "البيت لسه مش عارف التابلت ده: قول لـ Claude «افتح اقتران فريدة»"
                     : r.code != 200 ? "الـ NAS ماردش بالكاميرات (" + r.code + ")" : null;
             JSONArray a = null;

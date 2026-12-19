@@ -932,7 +932,7 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
             if p == "/farida/home.json":
-                try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0))
+                try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", "")))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people"):   # the paired tablet on the Wi-Fi only
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
@@ -7763,6 +7763,7 @@ FARIDA_APK, FARIDA_APK_INFO = "/data/farida.apk", "/data/farida_apk.json"
 _wx = {"at": 0.0, "try": 0.0, "data": None}
 _wx_lock, _farida_lock = threading.Lock(), threading.Lock()
 _farida_seen = {"t": 0.0, "ip": "", "v": 0}
+_farida_ts = {"t": 0.0, "v": 0, "state": ""}   # she asked over Tailscale (outside the house) / her Tailscale's state
 _farida_sync = {"t": 0.0}
 
 def _wx_num(x, nd=0):
@@ -7856,9 +7857,16 @@ def _farida_apk_sync():
         cam_log("farida: couldn't take her new build: " + str(e)[:120])
         return have
 
-def _farida_home(ip, v=0):
-    """Her clock's data. The first ask waits for the weather once; after that it refreshes in the background."""
-    _farida_seen.update(t=time.time(), ip=ip, v=int(v or 0))
+def _farida_home(ip, v=0, ts=""):
+    """Her clock's data. The first ask waits for the weather once; after that it refreshes in the background.
+    From outside the house she asks over her own Tailscale (100.64/10): that address is no tablet on the Wi-Fi, so it
+    never becomes «where she is» for adb (`_farida_seen`); `ts` = her Tailscale's state, said in -diag when it changes."""
+    if _via_of(ip) == "lan": _farida_seen.update(t=time.time(), ip=ip, v=int(v or 0))
+    else: _farida_ts.update(t=time.time(), v=int(v or 0))
+    ts = re.sub(r"[^A-Za-z]", "", str(ts or ""))[:16]
+    if ts and ts != _farida_ts["state"]:
+        _farida_ts["state"] = ts
+        diag(f"farida: her Tailscale is {ts} (asked over {_via_of(ip)})")
     if _wx["data"] is None: _wx_refresh()
     else: threading.Thread(target=_wx_refresh, daemon=True).start()
     threading.Thread(target=_farida_apk_sync, daemon=True).start()
@@ -7868,7 +7876,7 @@ def _farida_home(ip, v=0):
     return {"t": time.time(), "weather": wx, "wx_at": at, "app": app,
             "cams": [{"n": c["name"], "l": c["label"]} for c in _portal_cams()]}
 
-def _farida_paired(key, ip):
+def _farida_paired(key, ip, first=True):
     """Trust on first use: the first tablet that asks with its own random key is the one (its hash kept here); any other
     key is refused, so another device on the Wi-Fi can't read the cameras' links. `house farida pair` frees the place."""
     key = str(key or "")
@@ -7879,6 +7887,7 @@ def _farida_paired(key, ip):
             with open(FARIDA_FILE) as fh: d = json.load(fh)
         except (OSError, ValueError): d = {}
         if not d.get("key"):
+            if not first: return False   # (over Tailscale: never the first to pair)
             with open(FARIDA_FILE, "w") as fh: json.dump({"key": h, "at": time.strftime("%F %T"), "ip": ip}, fh)
             diag(f"farida: paired with the tablet at .{str(ip).rsplit('.', 1)[-1]}")
             return True
@@ -7923,10 +7932,13 @@ def _via_of(ip):   # how a client reached the LAN server: "ts" for Tailscale (10
     return "ts" if x == 100 and 64 <= y <= 127 else "lan"
 
 def _farida_gate(path, ip, key):
-    """None when the paired tablet asks on the home Wi-Fi, else (403, body). The refusal is logged once in 10 min per
-    address and path, with the address's last number only and never the key."""
-    if _via_of(ip) != "lan": why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
-    elif not _farida_paired(key, ip): why, body = "not the paired tablet", {"error": "not paired"}
+    """None when the paired tablet asks on the home Wi-Fi or over Tailscale (her own node «farida-tablet», Dec 19: she
+    goes out of the house with him), else (403, body). Over Tailscale she must be paired already (no first-use pairing
+    from there) and the cameras' links stay home Wi-Fi only (their relay listens on the LAN address alone). The refusal
+    is logged once in 10 min per address and path, with the address's last number only and never the key."""
+    ts = _via_of(ip) != "lan"
+    if ts and path == "/farida/cams.json": why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
+    elif not _farida_paired(key, ip, first=not ts): why, body = "not the paired tablet", {"error": "not paired"}
     else: return None
     k = (ip, path, why)
     if time.time() - _fgate_said.get(k, 0) > 600:
@@ -8148,7 +8160,8 @@ def farida_cmd(what):
     seen = _farida_seen
     return json.dumps({"paired": bool(d.get("key")), "paired_at": d.get("at", ""),
                        "seen_ago_s": int(time.time() - seen["t"]) if seen["t"] else None, "app_on_tablet": seen["v"],
-                       "app_on_nas": apk.get("versionCode", 0), "weather_at": time.strftime("%F %T", time.localtime(_wx["at"])) if _wx["at"] else "",
+                       "app_on_nas": apk.get("versionCode", 0), "tailscale": _farida_ts["state"],
+                       "seen_over_tailscale_ago_s": int(time.time() - _farida_ts["t"]) if _farida_ts["t"] else None, "weather_at": time.strftime("%F %T", time.localtime(_wx["at"])) if _wx["at"] else "",
                        "tablet": _ftab_load(), "usb": _usb_tablets(), "busy": _ftab["busy"]}, ensure_ascii=False)
 
 # ---- she goes on the tablet by herself (Dec 19, he asked «نزله انت اتوماتيك عالتابلت اول النور مايرجع») ----

@@ -44,6 +44,16 @@ public class MainActivity extends Activity {
     final Handler ui = new Handler(Looper.getMainLooper());
     // her own updates: once at start, then hourly (the NAS first; GitHub raw dist/ when the NAS doesn't answer)
     final Runnable upd = new Runnable() { @Override public void run() { Updater.check(MainActivity.this); ui.postDelayed(this, 60 * 60 * 1000); } };
+    // her Tailscale (Dec 19, out of the house): its state goes to the page (the login QR) every 5 s until it runs, then
+    // every minute (a login that expired shows up in her heartbeat to the NAS)
+    final Runnable tsPoll = new Runnable() { @Override public void run() {
+        Ts.start(MainActivity.this);
+        new Thread(() -> {
+            final String st = Ts.state();
+            runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.onTs&&onTs(" + org.json.JSONObject.quote(st) + ")", null); });
+        }).start();
+        ui.postDelayed(this, "Running".equals(Ts.word()) ? 60_000 : 5_000);
+    } };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -91,9 +101,11 @@ public class MainActivity extends Activity {
         if (!hasAll()) askAll();
         web.loadUrl(ORIGIN + "index.html");
         ui.postDelayed(upd, 30000);
+        Ts.start(this);
+        ui.postDelayed(tsPoll, 3000);
     }
 
-    @Override protected void onDestroy() { ui.removeCallbacks(upd); audioMode(false); super.onDestroy(); }
+    @Override protected void onDestroy() { ui.removeCallbacks(upd); ui.removeCallbacks(tsPoll); audioMode(false); super.onDestroy(); }
 
     /** While she talks: the phone call's audio mode + the speaker, so the WebView's echo canceller hears her own voice. */
     void audioMode(boolean on) {
@@ -122,6 +134,7 @@ public class MainActivity extends Activity {
         // Farida 2: her conf (the Gemini key from his phone), the heartbeat and the house's answers: only with her key
         boolean mine = path.startsWith("farida/conf.json") || path.startsWith("farida/hb") || path.startsWith("farida/out")
                 || path.startsWith("farida/people");   // phase 2: her people's backup (names, face numbers, notes)
+        if (path.startsWith("farida/home.json")) path += (path.contains("?") ? "&" : "?") + "ts=" + Ts.word();   // her Tailscale, for the NAS's log
         Nas.Res r = Nas.fetch(this, path, 30000, mine);
         Map<String, String> h = new HashMap<>();
         h.put("Cache-Control", "no-store");
@@ -236,6 +249,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void update(int v) { Updater.offer(MainActivity.this, v); }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
+        @JavascriptInterface public String tsState() { return Ts.last; }   // the newest /state of her Tailscale (no call)
         @JavascriptInterface public int version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
         }
