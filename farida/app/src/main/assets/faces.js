@@ -21,6 +21,7 @@
     state: "off", people: [], tracks: [], seq: 0, enroll: null, police: null, strangers: [], lastCheck: 0, lastEmbed: 0,
     busy: false, dirty: false, dirtySeen: false, pushT: 0, pushedAt: 0, synced: [], greet: {}, here: "", ms: null, checks: 0, embeds: 0,
     worker: null, wait: {}, logs: [], seenSaved: 0, restored: false,
+    lastFace: null, hand: { busy: false, last: 0, near: 0, holder: null, checks: 0, ms: 0, why: "", ready: false, off: false },
   };
   const log = (line) => {
     const s = new Date().toISOString().slice(11, 19) + " " + line;
@@ -140,6 +141,7 @@
       if (!best) { best = { tid: ++S.seq, first: now, pid: null, cand: null, embs: [], unknownN: 0, embAt: 0, greeted: false, policed: false, asked: false }; S.tracks.push(best); }
       used.add(best);
       best.box = { x: f.x, y: f.y, w: f.w, h: f.h }; best.last = now;
+      if (f.lm) { best.lm = f.lm; best.lmAt = now; if (!S.lastFace || f.w >= S.lastFace.w * .6 || now - S.lastFace.at > 2000) S.lastFace = { lm: f.lm, w: f.w, at: now }; }
       best.clear = f.clear != null ? !!f.clear : (f.lm ? C.clear(f, 40) : true);
       if (f.emb) identify(best, f.emb, now);
     }
@@ -175,7 +177,7 @@
 
   // ---- what she does about it
   function speak(kick, why) {
-    const T = window.Talk; if (!T || night()) return false;
+    const T = window.Talk; if (!T || night() || (window.Shush && Shush.silent)) return false;
     if (T.state === "open" && T.S.live) { T.S.live.sayWhenFree(kick); return true; }
     if (T.state === "idle" && !T.why()) { T.open(null, kick, why); return true; }
     return false;
@@ -198,6 +200,7 @@
     const owner = S.tracks.find((t) => t.pid && (byId(t.pid) || {}).role === "owner");
     for (const t of S.tracks) {
       const p = t.pid && byId(t.pid);
+      if (window.Shush && Shush.silent) { t.greeted = t.policed = true; continue; }   // «shh»: no greeting, no police act, no question now, and none the moment she's let go
       if (p && !t.greeted) { t.greeted = true; greet(p, t, now); }
       if (!p && !t.policed && t.unknownN >= 2 && now - t.first >= HOLD_STRANGER && !knownStranger(t)) {
         t.policed = true;
@@ -209,6 +212,7 @@
         } else startPolice(t, now);
       }
     }
+    if (S.police && window.Shush && Shush.silent) endPolice("silent");
     if (S.police) {
       if (now - S.police.at > POLICE_MAX) endPolice("time");
       else if (Face.expression !== "police") Face.set("police", 4000);
@@ -375,8 +379,43 @@
     S.checks++; S.ms = r.ms; if (r.ms.embeds) S.lastEmbed = Date.now();
     return r;
   }
+  // ---- the «shh» gesture (he asked Dec 19: a finger on his lips = she goes silent, see shush.js). The hand models run in the
+  //      same worker, only while a face is in front of her and she isn't silent already: about 1.3 checks a second, 3.5 when a
+  //      hand is near a face's mouth, one every 1.5 s at night; nothing when it's dark, nobody is there or the page is hidden.
+  //      The pose must be held (hands-core Holder: ≥ 4 of the last 6 looks over ≥ 0.8 s, the fingertip still).
+  const hbig = document.createElement("canvas"), hctx = hbig.getContext("2d", { willReadFrequently: true });
+  async function shushTick() {
+    const H = S.hand, Sh = window.Shush, HC = window.HandsCore;
+    if (S.state !== "on" || H.busy || H.off || document.hidden || !Sh || Sh.silent || !Sh.armed || !HC) return;
+    const sn = window.Senses, v = sn && sn.video, now = Date.now();
+    if (!v || v.readyState < 2 || !v.videoWidth || (sn.lum >= 0 && sn.lum < 10)) return;
+    const fresh = S.tracks.filter((t) => t.lm && now - t.lmAt < 1500).map((t) => ({ lm: t.lm }));
+    if (!fresh.length && S.lastFace && now - S.lastFace.at < 4000 && now - S.lastCheck < 6000) fresh.push({ lm: S.lastFace.lm });   // a finger may hide her face a moment
+    if (!fresh.length) { if (H.holder) H.holder.reset(); return; }
+    if (now - H.last < (night() ? 1500 : H.near && now - H.near < 2000 ? 280 : 1000)) return;
+    H.busy = true; H.last = now;
+    try {
+      const fw = Math.min(640, v.videoWidth), fh = Math.round(fw * v.videoHeight / v.videoWidth);
+      if (hbig.width !== fw || hbig.height !== fh) { hbig.width = fw; hbig.height = fh; }
+      hctx.drawImage(v, 0, 0, fw, fh);
+      const full = hctx.getImageData(0, 0, fw, fh).data.buffer;
+      const r = await ask({ op: "shush", full, fw, fh, faces: fresh, base: BASE }, [full]);
+      const x = r.shush; H.checks++; H.ms = x.ms; H.why = x.why;
+      if (x.near) H.near = Date.now();
+      if (!H.holder) H.holder = HC.Holder();
+      if (H.holder.push(Date.now(), x)) { log("shush: held (" + x.deg + "° across " + x.across + ", " + x.ms + " ms)"); Sh.on("gesture"); }
+    } catch (e) { log("shush: " + e.message); H.fails = (H.fails || 0) + 1; if (H.fails >= 5) { H.off = true; log("shush: off (models)"); } }
+    finally { H.busy = false; }
+  }
+  function startShush() {
+    if (S.hand.started) return; S.hand.started = true;
+    if (/[?&]noshush\b/.test(Q)) { S.hand.off = true; return; }
+    setTimeout(() => ask({ op: "hands-init", base: BASE }).then(() => { S.hand.ready = true; log("hand models ready"); }, (e) => { S.hand.off = true; log("hand models: " + e.message); }), 15000);
+    setInterval(shushTick, 150);
+  }
+
   function onModels(m) {
-    if (m.op === "ready") { S.state = "on"; log("models ready" + (S.inPage ? " (in the page)" : "")); return; }
+    if (m.op === "ready") { S.state = "on"; log("models ready" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
     if (m.op === "error" && !m.id) {
       if (!S.inPage) { log("worker: " + m.error + ", trying in the page"); inPage(); return; }
       S.state = "no (" + m.error + ")"; log("models: " + m.error); return;
@@ -415,6 +454,8 @@
     S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync,
     /** tests: a fake feed of faces [{x, y, w, h, score, clear, emb}] as one check */
     inject(list) { process(list || [], Date.now()); },
+    /** tests: one hand check as the tick would do it (a fake worker answer) */
+    shushTick,
     /** tests / checking her on the tablet: a picture (img / canvas) through the real models, without acting on it */
     look(src, embed) { return look(src, src.naturalWidth || src.width, src.naturalHeight || src.height, embed == null ? 4 : embed); },
     get state() { return S.state; }, get people() { return S.people; }, get here() { return S.tracks.length; },

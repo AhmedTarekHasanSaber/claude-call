@@ -1,0 +1,12 @@
+Test pictures for farida/tests/hands_test.js and shush_ui.js («shh» gesture: a finger held over the lips).
+From HaGRID (HAnd Gesture Recognition Image Dataset), Kapitanov, Kvanchiani, Nagaev, Kraynov, Makhliarchuk; as downscaled
+to 384p in the "HaGRID Sample 30k 384p" dataset by Christian Mills (https://huggingface.co/datasets/cj-mills/hagrid-sample-30k-384p).
+Licence: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); the files are used unchanged (only picked, renamed).
+  mute-1..4.jpg   class "mute" (a finger on the lips: the pose Farida must recognize)
+  no-one.jpg, no-one-2.jpg  class "one" (an index finger up, away from the mouth)
+  no-call.jpg     class "call" (a phone-at-the-ear hand)
+  no-palm.jpg     class "palm" (an open hand)
+  no-fist.jpg     class "fist"
+Originals: hagrid-sample-30k-384p/hagrid_30k/train_val_<class>/<uuid>.jpg (the uuid starts with the one in the table below).
+  mute-1 0c3c2242, mute-2 12592164, mute-3 16716109, mute-4 1c09eecb, no-one 15d04e4b, no-one-2 19c3e07a, no-call 049effc2,
+  no-palm 08575a7f, no-fist 030a58b9

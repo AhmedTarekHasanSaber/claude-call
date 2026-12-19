@@ -116,7 +116,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   }
   // 9. her voice (Gemini Live faked) and 10. her face memory: their own files, run from here so this one command checks all of her
   // 10. her face memory (phase 2): the pure parts + the real models in node, then the page with real photos and a fake feed
-  for (const [f, ms] of [['voice_ui.js', 180000], ['faces_test.js', 120000], ['faces_ui.js', 300000]]) {
+  for (const [f, ms] of [['voice_ui.js', 180000], ['faces_test.js', 120000], ['faces_ui.js', 300000], ['hands_test.js', 120000], ['shush_ui.js', 600000]]) {
     const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: ms });
     const out = (r.stdout || '') + (r.stderr || '');
     if (out.trim().split('\n').pop() !== 'no errors') fails.push(f + ': ' + out.trim().slice(-800));

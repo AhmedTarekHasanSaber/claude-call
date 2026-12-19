@@ -944,6 +944,42 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   seconds / English date, weather now + hours, the weather page and back, her face and back, Cameras → native, the
   updater offered a newer build, the NAS down, every expression draws).
 
+- **«شششش»: a finger on his lips = total silence, orange eyes** (he said Dec 19: «لما اعمل الحركة دي ... صباع علي بقي ...
+  تسكتي تماما عشان ممكن اكون في اجتماع ... ولا تتكلمي نهائيا مهما كنتي بتقولي، وتعملي حركة زي شششش، زي سحاب بقك»; later the
+  same day: «لما تسكتي ... لون عينك يتغير ... برتقالي ... عشان اعرف انك فهمتي»). Kept by `shush.js` (`window.Shush`),
+  seen by `faces.js` (`shushTick`), judged by `hands-core.js`, drawn by `face.js` (`Face.silent`, the `shush` look, `zipper`).
+  - Seen ON the tablet, no frame leaves it or is kept: MediaPipe's two hand models as OpenCV Zoo packs them (`vendor/hand-palm.onnx`
+    3.9 MB + `vendor/hand-landmark.onnx` 4.1 MB, Apache-2.0, in `vendor/LICENSES`), run by the same onnxruntime-web worker as
+    her faces (`faces-worker.js` op `shush`, loaded the first time it's needed, not at start-up). BlazePalm finds a hand in the
+    frame, a palm near a face's mouth gets its 21 landmarks; `HandsCore.shush` judges them on the FACE'S axes (mouth width = 1,
+    up = from the mouth to the eyes, so a tilted head or tablet doesn't matter): index straight and long, ≤ 40° off up,
+    ≥ 2 of the other three folded, the tip between a little under the lips and half a mouth above the nose, the finger
+    crossing the lip line within half a mouth width of the middle, a hand the size of a hand at that face. A hand on a chin or
+    cheek, a phone at the ear, a spoon, an open palm, a fist, a finger pointing elsewhere: no. It must be HELD (`Holder`: ≥ 4 of
+    the last 6 looks over ≥ 0.8 s, the fingertip within one mouth width): a flick doesn't count.
+  - Cost: only while a face is in front of her and she isn't silent already, never in the dark / hidden / with nobody there;
+    one look a second, 3.5 a second while a hand is near a face's mouth, one per 1.5 s at night (node: palm 47 ms + landmarks
+    32 ms; the MatePad is slower, not measured). `?noshush` turns it off. Five failed looks in a row turn it off for the session.
+  - Checked on 60 real «mute» photos (HaGRID, CC BY-SA, tests/hands/SOURCES.txt): 82 % of single looks say yes (so a held
+    gesture is certain within a second or two), and 0 of 170 photos of other hand poses (one, call, palm, fist, ok, like, peace,
+    stop, dislike) say yes. Hard negatives with the hand AT the face (chin, eating) are held off by the geometry, not by photos.
+  - Silent = her voice stops mid-word: the Gemini session is closed (`Talk.hush`: its socket and both audio contexts, so nothing
+    queued plays and nothing pending is said), nothing she was about to say survives (the house's news, a greeting), no new
+    session (`Talk.open` refuses; a voice, even a loud one, never wakes her), no greeting / «انت مين؟» / police act, no chirp,
+    siren or reaction sound (`Face.muted`), and the native cameras' sound is off (`FaridaNative.silent`, `MainActivity.silent`).
+    No «shh» sound at all, only the zipper sliding shut under her eyes (about 1 s, then it fades) and the eyes drawing in.
+  - Eyes: `ORANGE` [255,138,0], used by nothing else (cyan normal, coral red = angry, red/blue = police, blue = sad, pink = love).
+    `st.lock` overrides the colour every frame, so it survives blinks, every expression (hearts are drawn orange, police is
+    orange), asleep, the small eyes over the clock, and a restart: it's kept in localStorage (`shushSince`) and orange from the first
+    frame after the app starts. Test: `shush_ui.js`.
+  - Resume = a TOUCH only (a short tap anywhere on her screen, not inside the animation's first 1.5 s). Not his voice (he allowed
+    a safer rule): a meeting is full of voices and her ears can't tell his from the room's; waking her on speech would defeat it.
+    The tap doesn't open a talk («أيوه؟»): the orange goes, she smiles, a soft chirp, and she listens as before. Cloud Claude can
+    end it by clearing `shushSince` and restarting her. No timeout: she stays silent until touched, as he asked.
+  - Tests: `hands_test.js` (the anchors, the letterbox, the decoding, the upright crop and the way back, the pose on synthetic
+    hands incl. a tilted head, the holding rule, the models' shapes + timing), `shush_ui.js` (A: the silence in the page; B: the
+    chain on real photos). Both run from `page_ui.js`. Update to the hand models = change `vendor/*.onnx` and run both.
+
 ## Breakthroughs (things that took long to find; don't search again)
 - The LG 47LA7400 can't be re-flashed / "formatted to a better system" (he asked Dec 18): locked bootloader, signed LG
   firmware, no webOS/Android/Linux image exists for its chip; a reset restores the same NetCast. Don't chase it again.

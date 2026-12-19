@@ -34,6 +34,8 @@ import java.util.Map;
  * the Wi-Fi (found by itself, see Nas), fetched here so the page never needs an http address or the internet.
  */
 public class MainActivity extends Activity {
+    /** the «shh» gesture put her in silence (the page tells us; the page asserts it again at every start) */
+    static volatile boolean silent = false;
     static final String ORIGIN = "https://farida.app/";
     static final int REQ = 7;
     WebView web;
@@ -224,6 +226,10 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void cams() {   // the cameras live, natively (libVLC), over the clock
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, CamsActivity.class)));
+        }
+        @JavascriptInterface public void silent(boolean on) {   // «shh» (shush.js): no sound at all, the cameras' too
+            MainActivity.silent = on;
+            runOnUiThread(() -> { CamsActivity c = CamsActivity.live; if (c != null) c.sound(); });
         }
         @JavascriptInterface public void camsClose() {   // by voice: the cameras go away, back to her
             runOnUiThread(() -> { CamsActivity c = CamsActivity.live; if (c != null) c.finish(); });

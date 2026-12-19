@@ -11,6 +11,7 @@
   const halo = document.createElement("canvas"), hctx = halo.getContext("2d");
   const CAN_FILTER = typeof ctx.filter === "string";
   const CYAN = [60, 242, 230], PINK = [255, 77, 141], RED = [255, 84, 64], BLUE = [96, 190, 255];
+  const ORANGE = [255, 138, 0];   // «silent» (shush.js): no other state uses it (red is coral, police is red / blue, sad blue, love pink)
   let W = 0, H = 0, dpr = 1, hs = .25;
 
   function resize() {
@@ -56,6 +57,8 @@
     wink:        { L: { happy: 1, h: .38, y: -.02 }, R: { happy: .62 } },
     // Farida 2 phase 2: a stranger in front: playful police (stern lids, a cap with a badge, eyes flashing red / blue)
     police:      { lid: .22, tilt: .4, bot: .1, h: .9, cap: 1 },
+    // «shh» (a finger on his lips): the eyes narrow and draw in toward each other, calm
+    shush:       { lid: .46, bot: .2, h: .66, w: 1.08, x: .14, bright: .95 },
   };
   const COLOR = { heart: PINK, love: PINK, angry: RED, furious: RED, sad: BLUE, disappointed: BLUE };
   function target(name) {
@@ -74,7 +77,7 @@
   const st = {
     expr: "neutral", goal: target("asleep"), cur: { L: springs(target("asleep").L), R: springs(target("asleep").R) },
     gaze: { x: spring(0), y: spring(.25) }, gazeGoal: { x: 0, y: .25 },
-    color: CYAN.slice(), colorGoal: CYAN,
+    color: CYAN.slice(), colorGoal: CYAN, lock: null, zip: 0,   // lock: a colour she keeps through every expression (silent = orange)
     blinkAt: 0, nextBlink: performance.now() + 2600, bob: 0, talk: 0, exprUntil: 0, lookUntil: 0,
     shake: 0, sleeping: true, zzz: 0, full: true, squash: 0,
     person: null,   // {x, y, t}: someone the camera sees: eye contact with short look-aways
@@ -104,6 +107,14 @@
     shake() { st.shake = 1; },
     react(kind) { (REACT[kind] || REACT.tap)(); },
     rest() { return restFace(); },
+    /** silent (shush.js): the eyes turn orange and STAY orange through blinks, expressions and screens until she's let go;
+     *  every sound of hers stops (Face.muted). `quiet`: no animation (the app restarted while she was silent). */
+    silent(on, quiet) {
+      Face.muted = !!on; st.lock = on ? ORANGE : null;
+      if (on) { st.colorGoal = ORANGE; if (quiet) st.color = ORANGE.slice(); else { Face.set("shush", 2600); st.zip = performance.now(); } }
+      else { st.zip = 0; st.colorGoal = COLOR[st.expr] || CYAN; }
+    },
+    get isSilent() { return !!st.lock; },
     // a mood she keeps while it holds (sleepy with no voice key, sad with no voice left today); null = her own moods
     base(name) { st.base = name && E[name] ? name : null; if (!st.exprUntil) Face.set(st.base || restFace()); },
     get baseMood() { return st.base || null; },
@@ -117,6 +128,7 @@
   // ---- small sounds (made here, no files): her chirps on touch, on waking, on surprise
   let ac = null;
   function chirp(notes, vol) {
+    if (Face.muted) return;   // silent: not a sound
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === "suspended") ac.resume();
@@ -133,6 +145,7 @@
   // the police siren (a stranger in front): two tones, soft (gain .25), at most 4 s; never at night (faces.js decides)
   Face.sirens = 0;
   Face.siren = (sec) => {
+    if (Face.muted) return;
     sec = Math.min(4, sec || 3.5); Face.sirens++;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -304,6 +317,30 @@
     ctx.restore();
   }
 
+  // the «shh» zip: where her mouth would be, a zipper slides shut from one side to the other (no sound), holds, fades
+  function zipper(cx, below, g, t) {
+    const half = (g.gap + g.bw * .12) * .78, y = below + g.bh * .42, lw = Math.max(3, g.bw * .04);
+    const close = Math.max(0, Math.min(1, (t - .3) / .75)), ease = 1 - Math.pow(1 - close, 3);
+    const a = Math.min(1, t / .25) * (t > 2 ? Math.max(0, 1 - (t - 2) / .7) : 1);
+    const px = -half + 2 * half * ease, gap = (1 - ease) * g.bh * .34, col = ORANGE;
+    ctx.save();
+    ctx.translate(cx, y);
+    ctx.globalAlpha = a; ctx.strokeStyle = rgb(col, 1); ctx.fillStyle = rgb(col, 1); ctx.lineWidth = lw; ctx.lineCap = "round";
+    ctx.shadowColor = rgb(col, 1, .6); ctx.shadowBlur = lw * 3;
+    ctx.beginPath(); ctx.moveTo(-half, 0); ctx.lineTo(px, 0); ctx.stroke();                  // the closed part
+    ctx.lineWidth = lw * .55;
+    for (let x = -half + lw * 1.6; x < px - lw; x += lw * 1.9) { const k = ((x + half) / (lw * 1.9)) | 0; ctx.beginPath(); ctx.moveTo(x, k % 2 ? 0 : -lw * .9); ctx.lineTo(x, k % 2 ? lw * .9 : 0); ctx.stroke(); }   // its teeth
+    if (ease < .999) {                                                                        // the open part: two edges meeting at the tab
+      ctx.lineWidth = lw * .8;
+      ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(half, -gap); ctx.moveTo(px, 0); ctx.lineTo(half, gap); ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    const tw = lw * 2.6, th = lw * 3.6;                                                       // the pull tab
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px - tw / 2, -th / 2, tw, th, lw) : ctx.rect(px - tw / 2, -th / 2, tw, th); ctx.fill();
+    ctx.fillStyle = "#1a0e00"; ctx.beginPath(); ctx.arc(px, 0, lw * .55, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   const rgb = (c, m, a) => `rgba(${Math.min(255, c[0] * m) | 0},${Math.min(255, c[1] * m) | 0},${Math.min(255, c[2] * m) | 0},${a === undefined ? 1 : a})`;
   const mixW = (c, k) => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
 
@@ -333,7 +370,8 @@
     step(st.gaze.y, st.gazeGoal.y, dt, st.sleeping ? 30 : 380, .9);   // one axis a little behind: the move arcs
     const kc = 1 - Math.exp(-dt * 8);
     if (st.expr === "police") st.colorGoal = Math.floor(now / 330) % 2 ? RED : BLUE;   // the flashing light
-    const kc2 = st.expr === "police" ? 1 - Math.exp(-dt * 30) : kc;
+    if (st.lock) st.colorGoal = st.lock;                                                  // silent: orange, whatever she shows
+    const kc2 = st.expr === "police" ? 1 - Math.exp(-dt * 30) : st.lock ? 1 - Math.exp(-dt * 16) : kc;
     for (let i = 0; i < 3; i++) st.color[i] += (st.colorGoal[i] - st.color[i]) * kc2;
     st.bob = Math.max(0, st.bob - dt * 1.6); st.shake = Math.max(0, st.shake - dt * 2.2); st.talk *= Math.exp(-dt * 7);
     st.squash = Math.max(0, st.squash - dt * 1.4);
@@ -397,8 +435,9 @@
         const s = Math.max(e.a, e.b) * 1.25 * (.6 + .4 * e.p.heart) * beat;
         ctx.save();
         ctx.globalAlpha = Math.min(1, e.p.heart);
-        ctx.shadowColor = rgb(PINK, 1, .6); ctx.shadowBlur = g.bw * .14;
-        ctx.fillStyle = rgb(PINK, 1); ctx.fill(heartPath(e.x, e.y, s));
+        const hc = st.lock || PINK;
+        ctx.shadowColor = rgb(hc, 1, .6); ctx.shadowBlur = g.bw * .14;
+        ctx.fillStyle = rgb(hc, 1); ctx.fill(heartPath(e.x, e.y, s));
         ctx.restore();
       }
       if (e.p.blush > .02) {   // pink cheeks under each eye, soft at the edges
@@ -412,6 +451,7 @@
     }
 
     if (eyes[0].p.cap > .02) policeCap(cx, Math.min(eyes[0].y - eyes[0].b, eyes[1].y - eyes[1].b), g, eyes[0].p.cap);
+    if (st.zip) { const t = (now - st.zip) / 1000; if (t > 2.7) st.zip = 0; else zipper(cx, Math.max(eyes[0].y + eyes[0].b, eyes[1].y + eyes[1].b), g, t); }
 
     // z z z while she sleeps
     if (st.sleeping && st.cur.L.lid.v > .85) {

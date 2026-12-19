@@ -284,6 +284,13 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   `/data/farida_people.json` 600; names never in logs or git); the phone's «الناس اللي فريدة تعرفهم» (devices ops
   `farida_people` / `farida_forget`, Wi-Fi only) removes someone and the tablet drops them on its next sync. No face
   picture leaves the tablet. Tests: `faces_test.js`, `faces_ui.js` (run by page_ui), `test_farida2.py`, `farida_tab_ui.js`.
+- Farida goes silent on a finger over his lips (APK 5, Dec 19, AGREEMENTS «شششش»): `shush.js` + `hands-core.js` + `faces.js`
+  `shushTick` (MediaPipe palm + hand-landmark nets via OpenCV Zoo, `vendor/hand-*.onnx`, on the tablet only, the pose judged on
+  the face's own axes and held ≥ 0.8 s): her voice stops mid-word (`Talk.hush` closes the session), no sound of hers at all
+  (`Face.muted`, native `silent`), a zipper closes under her eyes, her eyes are ORANGE (`Face.silent`, `st.lock`) through every
+  expression / screen / restart (localStorage `shushSince`) until a TOUCH resumes her (voice never does: a meeting is full of
+  voices). Tests: `hands_test.js`, `shush_ui.js` (run by `page_ui.js`). Not tried on the real MatePad: the speed of the hand
+  models, the camera's real frames, the zipper's look.
 - Farida's updates install with NO tap at all, any kind of update (a basic rule, Dec 19, AGREEMENTS «Her updates install
   fully by themselves»): device owner (set once over adb by the NAS) or Android 12+ installer-of-record; never a prompt.
 - Farida's updates go to the tablet DIRECTLY, never as a chat attachment (a basic rule he set Dec 19: «عايزك تبعت

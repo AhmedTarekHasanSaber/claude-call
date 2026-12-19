@@ -135,6 +135,7 @@
   // ---- a session
   async function open(from, kick, why0) {
     if (S.state !== "idle") return false;
+    if (window.Shush && Shush.silent) { log("no session: silent (shh)"); return false; }
     const w = mood();
     if (w) { log("no session: " + w); return false; }
     const b = budget(); b.sessions++; saveBudget(b);
@@ -191,6 +192,16 @@
     lastMood = null; mood();
   }
 
+  /** the «shh» gesture (shush.js): stop at once, mid-word. The session's socket and both its audio contexts are closed
+   *  (nothing queued plays), and nothing waiting to be said survives: not the greeting, not the house's news. */
+  function hush() {
+    S.unsaid.length = 0; S.cand = null; S.streaming = false;
+    if (S.live) close("shush");
+    log("hush");
+  }
+  /** touched again: she listens again, saying nothing about what piled up meanwhile */
+  function unhush() { S.unsaid.length = 0; S.cand = null; log("unhush"); }
+
   /** a refusal / drop: quota for today → off till 10:00 Cairo; 1011 / 429 / no answer → back off 1, 2, 5, 10 min */
   function failed(code, reason, quota, wasOpen) {
     reason = String(reason || "");
@@ -236,6 +247,7 @@
     Ears.boost = S.live && S.live.speaking ? 12 : 0;   // her own voice in the room: only a louder voice cuts in
     if (S.state === "open") { pump(); return; }
     if (S.state !== "idle" || !S.cand) return;
+    if (window.Shush && Shush.silent) { S.cand = null; return; }   // silent: a voice (a meeting's) never wakes her
     if (!Ears.speaking) { S.cand = null; return; }
     const need = busyRoom() ? 800 : 500;
     if (Ears.burstMs() < need) return;
@@ -254,7 +266,7 @@
     cv.addEventListener("pointerup", (e) => {
       const d = tapAt; tapAt = null;
       if (!d || !Face.full || Date.now() - d.t > 500 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 25) return;
-      if (S.state === "idle") open(null, "(لمسك وبصلك. قول «أيوه؟» أو كلمة ترحيب قصيرة بس واستنى)", "tap");
+      if (S.state === "idle" && !(window.Shush && (Shush.silent || Shush.justResumed()))) open(null, "(لمسك وبصلك. قول «أيوه؟» أو كلمة ترحيب قصيرة بس واستنى)", "tap");
     });
   }
 
@@ -371,7 +383,7 @@
     mood();
   }, 1000);
 
-  window.Talk = { S, open, close, tool, failed, loadConf, mood, why, pump, dayKey, nextReset, BACKOFF, nasPost, night, get state() { return S.state; } };
+  window.Talk = { S, open, close, hush, unhush, tool, failed, loadConf, mood, why, pump, dayKey, nextReset, BACKOFF, nasPost, night, get state() { return S.state; } };
 
   // ---- start (a reload in the middle of a talk leaves no call audio mode behind)
   try { NAT && NAT.audioMode && NAT.audioMode(false); } catch (e) {}

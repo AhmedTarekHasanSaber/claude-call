@@ -102,7 +102,7 @@ public class CamsActivity extends Activity {
         }
 
         void say(String s) { status.setText(s); status.setVisibility(View.VISIBLE); }
-        boolean loud() { return full >= 0 && tiles.indexOf(this) == full; }
+        boolean loud() { return !MainActivity.silent && full >= 0 && tiles.indexOf(this) == full; }
 
         void release() {
             h.removeCallbacks(retry); h.removeCallbacks(stuck);

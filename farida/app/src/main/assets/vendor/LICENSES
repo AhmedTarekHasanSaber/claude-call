@@ -15,6 +15,12 @@ Farida's face recognition (farida/app/src/main/assets/vendor/), all of it runs o
    scale per block of 256 values and rebuilt by Cast/Mul/Reshape nodes in the graph; the initializers were removed from
    the graph inputs. The network itself is unchanged.
 
+4. hand-palm.onnx = OpenCV Zoo models/palm_detection_mediapipe/palm_detection_mediapipe_2023feb.onnx (unchanged, sha256
+   78ff51c38496b7fc8b8ebdb6cc8c1abb02fa6c38427c6848254cdaba57fcce7c) and hand-landmark.onnx = OpenCV Zoo models/handpose_estimation_mediapipe/handpose_estimation_mediapipe_2023feb.onnx
+   (unchanged, sha256 db0898ae717b76b075d9bf563af315b29562e11f8df5027a1ef07b02bef6d81c): Google's MediaPipe BlazePalm and hand-landmark models, converted by OpenCV Zoo.
+   Apache License 2.0 (the same text as SFace's below). Used only for the «shh» gesture (hands-core.js); the frames stay
+   on the tablet.
+
 ================================================================================================================
 ONNX Runtime: MIT License
 MIT License
