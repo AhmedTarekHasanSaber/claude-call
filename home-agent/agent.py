@@ -6253,6 +6253,20 @@ def lines_seed_1216():
         diag(f"lines seed 1216: {v['unit']} factor {f}, left {left} GB (router counted {raw_used:.2f} this month)")
     except Exception as e: diag(f"lines seed 1216 failed: {e}")
 
+def lines_seed_1219():
+    """Dec 19 he sent the 225 GB line's app again: 157.55 GB left of 225 (renews Jan 15; an unused one-time 5 GB extra
+    besides). Once: his reading as the line's anchor (_set_line also learns the factor from it)."""
+    mark = "/data/lines_seed_1219"
+    if os.path.exists(mark) or time.strftime("%Y-%m-%d") > "2026-12-20": return
+    time.sleep(55)
+    try:
+        v = next((x for x in _lines_view() if "225" in x["name"] or x.get("gb") == 225), None)
+        if not v: diag("lines seed 1219: no 225 line"); return
+        _set_line(v["unit"], {"left": 157.55})
+        open(mark, "w").write(time.ctime())
+        diag(f"lines seed 1219: {v['unit']} (225) left 157.55 GB, factor {_quota()['lines'][v['unit']].get('factor')}")
+    except Exception as e: diag(f"lines seed 1219 failed: {e}")
+
 def topup_seed_once():
     """Dec 12: the line's data ran out at 04:45 (the line monitor saw it down till 10:05) and he recharged 20 GB till the
     next 15th. The house had used today's 1.51 GB by then (the heartbeat at 04:47), so the top-up starts from there."""
@@ -8983,6 +8997,7 @@ if __name__ == "__main__":
     threading.Thread(target=cam_audio_probe_once, daemon=True).start()   # Dec 15: the clips have no sound
     threading.Thread(target=lines_seed_once, daemon=True).start()
     threading.Thread(target=nasnet_probe_once, daemon=True).start()   # Dec 16: what on the NAS pulls from Microsoft / Google
+    threading.Thread(target=lines_seed_1219, daemon=True).start()   # Dec 19: 225 line has 157.55 GB
     threading.Thread(target=lines_seed_1216, daemon=True).start()   # Dec 16: the 225 line's app vs the router   # Dec 13: 140 finished, 225 has 14.81 GB
     threading.Thread(target=topup_seed_once, daemon=True).start()   # Dec 12: 20 GB recharged till the 15th   # the app's copy for the house without internet   # new versions come by themselves (the owner asked)   # «Claude Call» connector for Claude chats
     commands()
