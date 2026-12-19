@@ -335,6 +335,9 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   while she speaks; cuts counted in the heartbeat (`cut`). Tests: `wake_ui.js` (gap-free chunks, all of the above).
 - Farida's updates install with NO tap at all, any kind of update (a basic rule, Dec 19, AGREEMENTS «Her updates install
   fully by themselves»): device owner (set once over adb by the NAS) or Android 12+ installer-of-record; never a prompt.
+  Huawei refused device owner (EMUI 10.1, Android 10), so from build 9 her own accessibility service `AutoTap` presses
+  «تثبيت» for HER pending update only (the NAS turns it on over adb: WRITE_SECURE_SETTINGS, `_farida_autotap`; `tap` in
+  her report, `steps.autotap` in `house farida state`); never widen what it may press (AGREEMENTS).
 - Farida's updates go to the tablet DIRECTLY, never as a chat attachment (a basic rule he set Dec 19: «عايزك تبعت
   التحديثات direct بنفس اسلوب فريده اللي عالموبايل لان التعامل مع التابلت ده فال share صعب جدا»): push `dist/farida.apk`
   + `dist/farida-version.json` and she takes it herself (build 1: from the NAS's `/farida/app.apk` once `home.app` is

@@ -40,6 +40,11 @@ async function open(b, nas, query) {
   // the name check (Dec 19 wake gate): a short generateContent that writes the burst down; here it says what nas.said says
   await page.route('https://generativelanguage.googleapis.com/**', (route) => {
     nas.checks = (nas.checks || 0) + 1;
+    // build 9: a model that only works thinking refuses a budget of 0 (nas.thinkingRefused); the check tries it once more without
+    let gc = {}; try { gc = JSON.parse(route.request().postData() || '{}').generationConfig || {}; } catch (e) {}
+    nas.bodies = (nas.bodies || []).concat([gc.thinkingConfig ? 'budget' : 'plain']);
+    if (nas.thinkingRefused && gc.thinkingConfig) return route.fulfill({ status: 400, contentType: 'application/json',
+      body: JSON.stringify({ error: { code: 400, message: 'Budget 0 is invalid. This model only works in thinking mode.', status: 'INVALID_ARGUMENT' } }) });
     const said = nas.said == null ? 'يا فريدة' : nas.said;
     if (nas.checkFail) return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ text: said, called: false }) }] } }] }) });
@@ -113,10 +118,13 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   check(nas.checks >= 1 && (await ws(page)).length === 0, 'speech without her name: checked, no session: ' + nas.checks + ' / ' + (await ws(page)).length);
   check(await page.evaluate(() => !Talk.awake && Talk.eyeMode() === 'idle'), 'still idle');
   // 2. her name → a session, eyes wide open (attentive), the prompt knows he called her
-  nas.said = 'يا فريدة الساعة كام';
+  nas.said = 'يا فريدة الساعة كام'; nas.thinkingRefused = true; nas.bodies = [];
   const c0 = nas.checks;
   await say(page, 900); await page.waitForTimeout(400);
   check((await ws(page)).length === 1 && nas.checks > c0, 'her name opens one session');
+  check(nas.bodies[0] === 'budget' && nas.bodies[1] === 'plain' && await page.evaluate(() => Talk.CHECK.plain['gemini-2.5-flash-lite'] === true),
+    'a model that refuses a thinking budget of 0: the same model again without it, remembered: ' + JSON.stringify(nas.bodies));
+  nas.thinkingRefused = false;
   check(/لسه نادالك باسمك/.test(await sys(page)), 'the prompt says he called her');
   check(await page.evaluate(() => Talk.awake && ['attentive', 'thinking'].includes(Face.state) && Face.expression !== 'asleep'), 'awake: her eyes open (attentive/thinking): ' + await page.evaluate(() => Face.state));
   // 3. thinking while she waits for Gemini, speaking while her voice plays; the chunks back to back on the clock

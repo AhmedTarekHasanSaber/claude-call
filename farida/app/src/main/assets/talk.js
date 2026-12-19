@@ -32,7 +32,8 @@
   const BUDGET = { sessions: 40, audioMin: 90 };   // our own daily cap (Google doesn't publish the free tier's Live minutes per key)
   const IDLE_MS = 9000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
   // the name check (a short generateContent on the burst's sound)
-  const CHECK = { models: ["gemini-2.5-flash-lite", "gemini-2.5-flash"], gapMs: 1000, lonelyGapMs: 6000, perDay: 600, perMin: 12, winFrames: 175, minMs: 300,
+  // build 9: Google's «-latest» names after the dated ones, so a retired model never silences her (a 404 tries the next)
+  const CHECK = { models: ["gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"], plain: {}, gapMs: 1000, lonelyGapMs: 6000, perDay: 600, perMin: 12, winFrames: 175, minMs: 300,
     timeout: 9000, maxWins: 4, errRunMax: 3 };
   /** her name in a transcript: فريدة / فريده / فاريدة / فريد (his male voice), Farida / Fareeda / Frida / Farid */
   const norm = (t) => String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
@@ -456,14 +457,23 @@
     const ask = `Recording from a room in an Egyptian home (Egyptian Arabic, maybe some English). The home assistant is called «${nm}» (${lat}). ` +
       `Write what is said, in the letters of its language, and whether someone says her name «${nm}» (calls her, e.g. «يا ${nm}» or «${nm} …»). ` +
       `Answer JSON only: {"text": "...", "called": true or false}. No clear words: {"text": "", "called": false}.`;
-    const body = JSON.stringify({ contents: [{ role: "user", parts: [{ inlineData: { mimeType: "audio/wav", data: wavB64(pcm) } }, { text: ask }] }],
-      generationConfig: { temperature: 0, maxOutputTokens: 200, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } } });
+    const parts = [{ inlineData: { mimeType: "audio/wav", data: wavB64(pcm) } }, { text: ask }];
+    const fast = { temperature: 0, maxOutputTokens: 200, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } };
+    // build 9: a model that only works thinking (a «latest» name Google moved) refuses a budget of 0 with a 400 that says
+    // so: the same model once more without it (room for its thoughts), remembered for the day so it costs one try
+    const plain = { temperature: 0, maxOutputTokens: 2048, responseMimeType: "application/json" };
     for (const m of CHECK.models) {
-      const ac = new AbortController(), to = setTimeout(() => ac.abort(), CHECK.timeout);
-      let r;
-      try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(S.conf.key)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: ac.signal }); }
-      catch (e) { throw Object.assign(new Error("no internet"), { code: 0 }); }
-      finally { clearTimeout(to); }
+      let r, g = CHECK.plain[m] ? plain : fast;
+      for (;;) {
+        const ac = new AbortController(), to = setTimeout(() => ac.abort(), CHECK.timeout);
+        try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(S.conf.key)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: g }), signal: ac.signal }); }
+        catch (e) { throw Object.assign(new Error("no internet"), { code: 0 }); }
+        finally { clearTimeout(to); }
+        if (r.status !== 400 || g === plain) break;
+        let why = ""; try { why = await r.clone().text(); } catch (e) {}
+        if (!/thinking/i.test(why)) break;
+        CHECK.plain[m] = true; g = plain;
+      }
       if (r.status === 404 || (r.status === 400 && m !== CHECK.models[CHECK.models.length - 1])) continue;
       if (!r.ok) {
         let why = ""; try { why = await r.text(); } catch (e) {}

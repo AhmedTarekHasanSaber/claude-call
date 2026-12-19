@@ -44,7 +44,7 @@ final class Updater {
     /** the installer's answer (UpdateReceiver): a failure lets the same build be tried again at the next offer */
     static void installerSaid(Context c, int status, String msg) {
         if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_PENDING_USER_ACTION) return;
-        prefs(c).edit().putLong("upd_t", 0).apply();
+        prefs(c).edit().putLong("upd_t", 0).remove("ask_t").apply();
         lastTry = 0;
         state = "installer " + status;
         // what it refused is never handed over again: the next try downloads afresh (a part from another build stays out)
@@ -185,13 +185,19 @@ final class Updater {
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                 s.fsync(out);
             }
+            // AutoTap answers the installer's «تثبيت» only for this: her own build v, handed over just now
+            prefs(c).edit().putInt("ask_v", v).putLong("ask_t", System.currentTimeMillis()).commit();
+            AutoTap.tapState = AutoTap.keepOn(c);
             Intent done = new Intent(c, UpdateReceiver.class);
             int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             s.commit(PendingIntent.getBroadcast(c, id, done, fl).getIntentSender());
             ok = true;
             Log.i(TAG, "update " + v + " handed to the installer");
         } finally {
-            if (!ok) try { pi.abandonSession(id); } catch (Exception ignored) { }
+            if (!ok) {
+                try { pi.abandonSession(id); } catch (Exception ignored) { }
+                prefs(c).edit().remove("ask_t").apply();   // nothing of hers waits: AutoTap must not answer anything now
+            }
         }
     }
 }

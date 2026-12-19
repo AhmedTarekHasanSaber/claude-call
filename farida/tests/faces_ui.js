@@ -220,6 +220,11 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(k.length === 1 && /انت مين/.test(k[0]) && /meet/.test(k[0]) && /انت مين/.test(await noteText(page)), 'she asks «انت مين؟» (on her screen; in words when called)');
   await talk(page);   // someone calls her: the question goes into that talk
   check(/انت مين/.test(await page.evaluate(() => window.__ws[window.__ws.length - 1].sent[0].setup.systemInstruction.parts[0].text)), 'the police question in her talk');
+  // build 9: a face she doesn't know in front is never the owner: «افتكري …» from a stranger isn't filed under him
+  await toolCall(page, 'remember', { fact: 'عنده اجتماع الساعة تلاتة' }); await page.waitForTimeout(200);
+  ps = await people(page);
+  check(/مش عارفة مين قدامي/.test(((await lastResp(page, 'remember')) || {}).result || '') && !ps.find((p) => p.role === 'owner').notes.some((x) => /اجتماع/.test(x)),
+    'a stranger in front: remember files nothing under the owner');
   await toolCall(page, 'meet', { name: 'Test Guest' }); await page.waitForTimeout(300);
   const mr = await lastResp(page, 'meet');
   ps = await people(page);
@@ -259,6 +264,20 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(await page.evaluate(() => Face.sirens === 1 && !Faces.S.police), 'the owner in front: no police');
   check(k.length === 1 && /مين ضيفه/.test(k[0]), 'she asks him who his guest is (when he calls her): ' + JSON.stringify(k));
   await talk(page);
+  // build 9: «افتكري …» goes under the BIGGEST face (the one talking to her), only when she knows it: the owner further
+  // back and a new face nearer = filed under nobody; the owner nearest = under him
+  const both = (ow, kw) => page.evaluate(([ow, kw, o, k]) => Faces.inject([Object.assign(box(200), { w: ow, h: Math.round(ow * 1.2), emb: faceOf(o) }),
+    Object.assign(box(700), { w: kw, h: Math.round(kw * 1.2), emb: faceOf(k) })]), [ow, kw, OWNER, KID]);
+  for (let i = 0; i < 7; i++) { await both(110, 250); await page.waitForTimeout(300); }
+  await toolCall(page, 'remember', { fact: 'عنده دكتور الساعة خمسة' }); await page.waitForTimeout(200);
+  ps = await people(page);
+  const rr = (await lastResp(page, 'remember')) || {};
+  check(/مش عارفة مين قدامي/.test(rr.result || '') && rr.scheduling === 'WHEN_IDLE' && !ps.find((p) => p.role === 'owner').notes.some((x) => /دكتور/.test(x)),
+    'the owner further back, a new face nearer: remember files nothing under him, and she says so: ' + JSON.stringify(rr));
+  for (let i = 0; i < 7; i++) { await both(250, 110); await page.waitForTimeout(300); }
+  await toolCall(page, 'remember', { fact: 'عنده دكتور الساعة خمسة' }); await page.waitForTimeout(200);
+  ps = await people(page);
+  check(ps.find((p) => p.role === 'owner').notes.some((x) => /دكتور/.test(x)), 'the owner nearest: remember files it under him');
   // a new face saying the owner's name does not become the owner
   await toolCall(page, 'meet', { name: 'يا كابتن' }); await page.waitForTimeout(300);
   ps = await people(page);

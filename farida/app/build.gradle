@@ -15,7 +15,9 @@ android {
         targetSdk 34
         versionCode vc
         versionName "1.${vc}"
-        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }   // tablet chips only: keeps the APK small
+        // 64-bit ARM only (build 9): the MatePad runs her 64-bit (her Tailscale, libgojni.so, exists only for arm64-v8a
+        // and reached Running on it, Dec 19 23:15), so the 32-bit libVLC was ~20 MB of every update for nothing
+        ndk { abiFilters 'arm64-v8a' }
     }
     signingConfigs {
         release {

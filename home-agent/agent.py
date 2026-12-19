@@ -8554,6 +8554,7 @@ def _farida_logs(restart=False):
     if restart:
         sh("am", "force-stop", FARIDA_PKG); time.sleep(1)
         sh("am", "start", "-n", f"{FARIDA_PKG}/.MainActivity"); time.sleep(12)
+        _farida_autotap(sh)   # Android drops a force-stopped app's accessibility service from its list
     out = ["build: " + (re.findall(r"versionCode=(\d+)", sh("dumpsys", "package", FARIDA_PKG)) or ["?"])[0],
            "running: " + (sh("pidof", FARIDA_PKG).strip() or "no"),
            "top: " + (re.findall(r"mResumedActivity.*?\{[^}]*?(\S+/\S+)", sh("dumpsys", "activity", "activities")) or ["?"])[0]]
@@ -8588,6 +8589,31 @@ def _farida_on(serial):
     m = re.search(r"versionCode=(\d+)", out)
     return int(m.group(1)) if m else 0
 
+FARIDA_AUTOTAP = f"{FARIDA_PKG}/{FARIDA_PKG}.AutoTap"   # her accessibility service (build 9): confirms her own updates only
+
+def _farida_autotap(sh):
+    """Turn her AutoTap on in the tablet's accessibility settings, keeping every service already there. → on | already |
+    what Android said. The list is read back, so «on» means the tablet really has it."""
+    names = lambda raw: [x for x in raw.strip().split(":") if x and x not in ("null", "ok") and "/" in x]
+    mine = lambda x: x.lower() in (FARIDA_AUTOTAP.lower(), f"{FARIDA_PKG}/.autotap")
+    # only a real answer is read as the list: «null», nothing («ok» from the take-over's sh) or names; a timeout, a
+    # «Failure calling service» while system_server restarts, «Killed»… would otherwise read as an empty list and drop
+    # every other service of the tablet (TalkBack…)
+    svc = r"[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+"   # one service: package/class
+    ok = lambda raw: re.fullmatch(rf"null|ok|(?:{svc})(?::{svc})*:?|", raw.strip()) is not None
+    cur = sh("settings", "get", "secure", "enabled_accessibility_services")
+    if not ok(cur): return "no: " + cur.strip()[-80:]
+    have = names(cur)
+    was = any(mine(x) for x in have)
+    if not was:
+        val = ":".join(have + [FARIDA_AUTOTAP])
+        if not re.fullmatch(r"[A-Za-z0-9_.$/:]+", val): return "no: an odd service name on the tablet"
+        sh("settings", "put", "secure", "enabled_accessibility_services", "'" + val + "'")
+    sh("settings", "put", "secure", "accessibility_enabled", "1")
+    after = sh("settings", "get", "secure", "enabled_accessibility_services")
+    if not ok(after) or not any(mine(x) for x in names(after)): return "no: the tablet didn't keep it"
+    return "already" if was else "on"
+
 def _farida_take_over(serial, d):
     """She runs on the tablet: give her the rest of it, once per build (Android's answers kept short)."""
     sh = lambda *a: (_fadb("-s", serial, "shell", *a, t=30)[1] or "ok")
@@ -8596,7 +8622,15 @@ def _farida_take_over(serial, d):
           "home": sh("cmd", "package", "set-home-activity", f"{FARIDA_PKG}/.MainActivity")[-80:],
           "doze": sh("dumpsys", "deviceidle", "whitelist", "+" + FARIDA_PKG)[-80:],
           "background": sh("cmd", "appops", "set", FARIDA_PKG, "RUN_ANY_IN_BACKGROUND", "allow")[-80:],
-          "bucket": sh("am", "set-standby-bucket", FARIDA_PKG, "active")[-80:]}
+          "bucket": sh("am", "set-standby-bucket", FARIDA_PKG, "active")[-80:],
+          # her updates with NO tap (Huawei refused the device owner, Dec 20; his rule: «من غير اي تدخل مني مهما كان نوع
+          # التحديث»): she may install her own builds (no «unknown sources» screen), «display over apps» lets her come
+          # back to the front by herself (Android 10's background-start rule), WRITE_SECURE_SETTINGS lets her keep
+          # AutoTap on, and AutoTap answers the installer's «تثبيت» for her own pending update only (build 9+)
+          "source": sh("cmd", "appops", "set", FARIDA_PKG, "REQUEST_INSTALL_PACKAGES", "allow")[-80:],
+          "overlay": sh("cmd", "appops", "set", FARIDA_PKG, "SYSTEM_ALERT_WINDOW", "allow")[-80:],
+          "secure": sh("pm", "grant", FARIDA_PKG, "android.permission.WRITE_SECURE_SETTINGS")[-80:]}
+    st["autotap"] = _farida_autotap(sh)
     # the device owner: «خد full access علي الجهاز»; Android allows it only with no account on the tablet. Asked with each
     # build, not trusted from the file: Android itself says «already ours» when she still is (a reset tablet has none)
     # already hers? (Huawei answers a second set-device-owner with a stack trace that hides the reason, Dec 19)
@@ -8612,6 +8646,7 @@ def _farida_take_over(serial, d):
     if newly:
         house_event("farida", "فريدة بقت صاحبة التابلت")
         sh("am", "start", "-S", "-n", f"{FARIDA_PKG}/.MainActivity")   # she takes the tablet over as she starts (Owner.apply)
+        st["autotap"] = _farida_autotap(sh)   # -S force-stops her, and Android drops her AutoTap from its list then
     st["owner"] = d.get("owner", "")
     d["steps"] = st
     diag("farida tablet: set up: " + "; ".join(f"{k}: {str(v)[:60]}" for k, v in st.items()))

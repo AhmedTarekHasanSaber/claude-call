@@ -167,25 +167,29 @@ const tapFace = (page) => page.mouse.click(640, 400);
     }
     window.__feedImg = img;
   }, name);
-  const runCase = async (name, wantSilent, maxMs) => {
+  // the time of day is fixed per case (build 9: at night the gesture could never be held, and this test passed or failed
+  // by the clock it ran at): «day» / «night» force faces.js's night()
+  const runCase = async (name, wantSilent, maxMs, when) => {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
-    const { page, errs } = await open(b, ctx, '?noears');
+    const { page, errs } = await open(b, ctx, '?noears&' + (when || 'day'));
     await page.waitForFunction(() => window.Faces && Faces.state === 'on', null, { timeout: 60000 });
     await feed(page, name);
     const t0 = Date.now(); let silent = false;
     while (Date.now() - t0 < maxMs) { silent = await page.evaluate(() => Shush.silent); if (silent) break; await page.waitForTimeout(400); }
     const st = await page.evaluate(() => ({ checks: Faces.S.hand.checks, ms: Faces.S.hand.ms, why: Faces.S.hand.why, near: Faces.S.hand.near > 0, off: Faces.S.hand.off, tracks: Faces.S.tracks.length, logs: Faces.S.logs.slice(-4) }));
     const took = ((Date.now() - t0) / 1000).toFixed(1);
-    check(silent === wantSilent, `${name}: silent=${silent}, wanted ${wantSilent} (${took}s) ${JSON.stringify(st)}`);
+    check(silent === wantSilent, `${name} (${when || 'day'}): silent=${silent}, wanted ${wantSilent} (${took}s) ${JSON.stringify(st)}`);
     check(st.checks >= (wantSilent ? 2 : 3), `${name}: the hand check ran (${st.checks})`);
     if (wantSilent) check(isOrange(await (async () => { await page.waitForTimeout(900); return eyeColour(page); })()), `${name}: her eyes went orange`);
-    console.log(`  ${name.padEnd(12)} silent=${silent} after ${took}s; hand checks ${st.checks}, last ${st.ms} ms, "${st.why}"`);
+    console.log(`  ${name.padEnd(12)} ${(when || 'day').padEnd(5)} silent=${silent} after ${took}s; hand checks ${st.checks}, last ${st.ms} ms, "${st.why}"`);
     check(errs.length === 0, `${name} errors: ` + errs.join(' | '));
     await ctx.close();
   };
   await runCase('mute-1.jpg', true, 40000);
   await runCase('mute-3.jpg', true, 30000);
+  await runCase('mute-1.jpg', true, 40000, 'night');   // a finger on his lips works at night too
   for (const n of ['no-one.jpg', 'no-call.jpg', 'no-palm.jpg', 'no-fist.jpg']) await runCase(n, false, 9000);
+  await runCase('no-call.jpg', false, 9000, 'night');
 
   await b.close();
   if (fails.length) { console.log('FAILED:\n' + fails.map((f) => ' - ' + f).join('\n')); process.exit(1); }

@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- granted only by the NAS over adb (pm grant): she keeps AutoTap on by herself if the tablet ever drops it -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- «صوريني» before Android 10 (from 10 on the MediaStore needs nothing) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -46,6 +48,18 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- her updates with no tap (Huawei refused the device owner): confirms ONLY her own pending update in Android's
+             installer; hears only the installer's windows (xml/autotap.xml); turned on by the NAS over adb -->
+        <service
+            android:name=".AutoTap"
+            android:exported="true"
+            android:label="فريدة: تحديثاتها لوحدها"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/autotap" />
+        </service>
         <!-- Tailscale inside her (tsn.aar) in its own process: a Go crash must never close her -->
         <service android:name=".TsService" android:exported="false" android:process=":ts" />
         <receiver

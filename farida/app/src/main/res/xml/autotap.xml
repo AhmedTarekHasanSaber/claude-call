@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AutoTap: hears only Android's package installer and Huawei AppGallery's install check (never her own page, so her
+     WebView never builds an accessibility tree, and never another app); it taps only her own pending update, in the
+     AppGallery check only its one «continue» id (AutoTap.java). Phone Manager is left out: it has «تحديث» buttons of its own. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/autotap_desc"
+    android:packageNames="com.android.packageinstaller,com.google.android.packageinstaller,com.huawei.android.packageinstaller,com.huawei.appmarket"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="250" />

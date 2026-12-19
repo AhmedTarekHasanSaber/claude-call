@@ -888,6 +888,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   learns the name, then greets that person by name next time; (3) her face answers the moment: «هاتي بوسة» → shy
   (blushing), «بحبك» → heart eyes, and so on. Tracked files never hold the real names she learns (they stay on the
   tablet / NAS).
+  What she remembers goes under the person IN FRONT only (build 9, Dec 20; he takes her to work): a face she doesn't
+  know is never taken for the owner, so «افتكري …» from a colleague files nothing under his name (`faces.js` `front()`:
+  a known face, else nobody; with nobody in front the owner only if she saw him in the last 10 min). Test: `faces_ui.js`.
 - **Her updates reach the tablet directly** (a basic rule, he said Dec 19: «عايزك تبعت التحديثات direct بنفس اسلوب فريده
   اللي عالموبايل لان التعامل مع التابلت ده فال share صعب جدا فدي قاعده اساسيه»). No APK in the chat for the tablet: the
   new build goes to GitHub's dist/ and Farida takes it herself, like the phone app's OTA: from the NAS on the home
@@ -900,6 +903,19 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   NAS also installs over adb whenever the tablet's adb answers. So the one remaining step is the one-time adb (USB
   debugging + one cable to the NAS, `farida_tablet_loop`), after which no update ever asks him; web parts never ask.
   Any new update path must keep this: never a prompt on the tablet once she is device owner.
+  Huawei REFUSED the device owner (Dec 19, `HwDevicePolicyManagerService` with a hidden reason), so from build 9 (Dec 20)
+  the no-tap path is **AutoTap**, her own accessibility service (`AutoTap.java`, `res/xml/autotap.xml`): it hears ONLY
+  Android's installer and Huawei's install checks (`packageNames`, never her own page, so her WebView never builds an
+  accessibility tree; never another app), and taps ONLY the install / update / continue button (its id, else its exact
+  words, never «إلغاء») on a dialog that names her, while an update of HERS waits (`ask_v` / `ask_t` set by Updater just
+  before the installer asks, 15 min, newer than the running build). The NAS turns it on over adb with the rest of her
+  set-up (`_farida_take_over`: `source` = REQUEST_INSTALL_PACKAGES allow (no «unknown sources» screen), `overlay` =
+  SYSTEM_ALERT_WINDOW allow (she comes back to the front by herself: Android 10's background-start rule), `secure` =
+  WRITE_SECURE_SETTINGS (she keeps AutoTap on herself, `AutoTap.keepOn` at every start), `autotap` = the accessibility
+  list, every other service kept); her report says `tap` on | listed | turned on | off | err. So: ONE adb session (the
+  tablet on the NAS's USB once, or its 5555 open) and every later update, at home or away, needs no tap. Without it
+  (`tap: off`) Android still asks «تثبيت». Test: `test_farida_owner.py` (NoTapUpdates). Never widen AutoTap's packages
+  or words; anything it would tap must be her own update.
 - **She goes on the tablet by herself** (he asked Dec 19 «نزله انت اتوماتيك عالتابلت اول النور مايرجع»). Android
   installs nothing over the Wi-Fi unless debugging is open on the tablet, and Huawei's EMUI / HarmonyOS 2-4 has no
   «Wireless debugging» (no pairing code; Huawei says use a cable). The way in is adb on the tablet's 5555, opened by
@@ -960,7 +976,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - **She speaks only when called by her name** (he said Dec 19: «متتكلمش غير لما حد يرد عليها باسمها فريده»). Her ears
   listen all the time but nothing reaches Gemini Live until «فريدة» is heard (فريده / فاريدة / فريد with the male voice /
   Farida, `Talk.nameIn`). Kept by `talk.js`: each burst of speech (its first 3.5 s, then each next 3.5 s, at most 4) is
-  written down by one short generateContent call on the same key (gemini-2.5-flash-lite, then 2.5-flash; ≤ 600 a day,
+  written down by one short generateContent call on the same key (gemini-2.5-flash-lite, then flash-lite-latest,
+  2.5-flash, flash-latest (build 9: the «latest» names keep her hearing when Google retires a model); a model that
+  refuses a thinking budget of 0 is asked once more without it and remembered (`CHECK.plain`); ≤ 600 a day,
   1 a second, 1 per 6 s when nobody is in front of her; never a Live session); only her name opens a Live session, fed
   from that burst so it hears the name and the question. Why not a keyword model on the tablet: none exists for her name
   in Egyptian Arabic and there are no recordings of it to train one; this costs no Live session per voice in the room.
@@ -1028,8 +1046,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     cheek, a phone at the ear, a spoon, an open palm, a fist, a finger pointing elsewhere: no. It must be HELD (`Holder`: ≥ 4 of
     the last 6 looks over ≥ 0.8 s, the fingertip within one mouth width): a flick doesn't count.
   - Cost: only while a face is in front of her and she isn't silent already, never in the dark / hidden / with nobody there;
-    one look a second, 3.5 a second while a hand is near a face's mouth, one per 1.5 s at night (node: palm 47 ms + landmarks
-    32 ms; the MatePad is slower, not measured). `?noshush` turns it off. Five failed looks in a row turn it off for the session.
+    one look a second, 3.5 a second while a hand is near a face's mouth (day AND night), one per 1.5 s at night otherwise
+    (node: palm 47 ms + landmarks 32 ms; the MatePad is slower, not measured). `?noshush` turns it off. Five failed looks in
+    a row turn it off for the session. Fixed in build 9: at night (23:00-06:00) the 1.5 s cadence also applied with a hand
+    near the mouth, and the Holder keeps only the last 3 s, so 4 looks never fit: the gesture could NOT work at night (found
+    because `shush_ui.js` failed when run after 23:00; it now forces `?day` / `?night` per case and has night cases).
   - Checked on 60 real «mute» photos (HaGRID, CC BY-SA, tests/hands/SOURCES.txt): 82 % of single looks say yes (so a held
     gesture is certain within a second or two), and 0 of 170 photos of other hand poses (one, call, palm, fist, ok, like, peace,
     stop, dislike) say yes. Hard negatives with the hand AT the face (chin, eating) are held off by the geometry, not by photos.

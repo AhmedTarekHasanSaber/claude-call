@@ -1,0 +1,260 @@
+package com.claudecall.farida;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * Her updates install with NO tap (a basic rule he set Dec 19: «انا عايز التثبيت يبقي اتوماتيكي بالكامل … من غير اي
+ * تدخل مني مهما كان نوع التحديث»). Huawei refused her the device owner (HwDevicePolicyManagerService), so Android asks
+ * «تثبيت» for each update of hers. This accessibility service answers that one question for him, and nothing else:
+ *  - it hears only Android's package installer (and the one «continue» button of Huawei's AppGallery install check):
+ *    packageNames in xml/autotap.xml; it reads only the window an installer event came from, never her own window (so
+ *    her WebView never builds an accessibility tree for it) and never another app's;
+ *  - it taps only while an update of HERS is waiting (Updater: handed to the installer in the last 15 min, newer than
+ *    the build running) and only on a dialog that names her («فريدة» / Farida) and says nothing of uninstalling /
+ *    removing / deleting;
+ *  - only the install / update / continue button (its id AND its words), and only when exactly one such button is there;
+ *    never «إلغاء», never anything else.
+ * The NAS turns it on over adb with the rest of her set-up (settings secure enabled_accessibility_services, and
+ * WRITE_SECURE_SETTINGS so she turns it back on herself if the tablet ever drops it, e.g. after a force-stop: keepOn).
+ * Nothing is read into a log or sent anywhere: no text of the screen leaves the tablet. A bound accessibility service
+ * also lets her come back to the front by herself after an update or a restart (Android 10's background-start exemption).
+ */
+public class AutoTap extends AccessibilityService {
+    static final String TAG = "Farida";
+    static final String SHORT = "com.claudecall.farida/.AutoTap";
+    static final String LONG = "com.claudecall.farida/com.claudecall.farida.AutoTap";
+    static volatile String tapState = "-";   // for her report (Diag.dev): on (bound) | listed | turned on | off | err
+    static volatile boolean connected;       // the system has bound it (onServiceConnected .. onUnbind)
+    /** the positive button of Android's installer dialogs (AOSP 9: ok_button; 10+: the alert's button1) */
+    static final Pattern IDS = Pattern.compile("(?i).*:id/(ok_button|button1|install_button|confirm_button|btn_install|continue_button|positive_button)$");
+    /** Huawei AppGallery's install check (EMUI 11+, maybe not on 10): ONLY this id there, never words (its page lists other
+     *  apps with their own «تثبيت» buttons) */
+    static final String GALLERY = "com.huawei.appmarket";
+    static final Pattern GALLERY_ID = Pattern.compile("^com\\.huawei\\.appmarket:id/hidden_card_install_button_continue$");
+    /** its words (exact, after normalizing): install / update / continue, in Arabic and English */
+    static final Pattern WORDS = Pattern.compile("(?i)^(تثبيت|تحديث|تثبيت التحديث|تثبيت علي اي حال|تثبيت علي كل حال|التثبيت علي اي حال|"
+            + "متابعه التثبيت|متابعه|استمرار|install|update|install update|install anyway|continue installation|"
+            + "continue installing|continue install|continue)$");
+    static final Pattern NEVER = Pattern.compile("(?i)(الغاء|cancel|uninstall|حذف|delete|deny|رفض|لا$|no$|block|حظر)");
+    /** a window that says any of these is never confirmed, whatever its buttons say */
+    static final Pattern VETO = Pattern.compile("(?i)(الغاء التثبيت|ازاله|حذف|مسح البيانات|uninstall|remove|delete|clear data)");
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private int tries;
+    private long lastTap;
+    private volatile int win = -1;           // the installer window the last event came from
+
+    /** an update of hers is waiting for the installer's question (Updater marks it as it hands the file over) */
+    static boolean waiting(Context c) {
+        SharedPreferences p = Nas.prefs(c);
+        long t = p.getLong("ask_t", 0);
+        return t > 0 && System.currentTimeMillis() - t < 15 * 60_000L && p.getInt("ask_v", 0) > Updater.mine(c);
+    }
+
+    @Override protected void onServiceConnected() {
+        connected = true; tapState = "on";
+        // switched on (by the NAS, by her keepOn, by hand) while the installer's question is already up: a dialog that
+        // just sits there sends no more events, so look once now
+        if (waiting(this)) { tries = 0; ui.removeCallbacks(look); ui.postDelayed(look, 500); }
+    }
+
+    @Override public boolean onUnbind(Intent i) {
+        connected = false; tapState = "unbound"; ui.removeCallbacks(look);
+        return super.onUnbind(i);
+    }
+
+    @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e == null || e.getPackageName() == null || !ours(e.getPackageName().toString())) return;
+        if (!waiting(this)) return;
+        win = e.getWindowId();
+        tries = 0;
+        ui.removeCallbacks(look);
+        ui.postDelayed(look, 350);
+    }
+
+    /** look at the installer's dialog; the button may still be disabled (Android enables it a moment after it shows) */
+    private final Runnable look = new Runnable() {
+        @Override public void run() {
+            if (!waiting(AutoTap.this)) return;
+            long since = System.currentTimeMillis() - lastTap;
+            // just tapped: a second screen (Huawei: «متابعة» then the real «تثبيت») or a tap the dialog ignored is
+            // looked at again once the guard against a double tap is over, never dropped
+            if (since < 2500) { ui.removeCallbacks(this); ui.postDelayed(this, 2600 - since); return; }
+            boolean done = false;
+            try { done = tapOnce(); } catch (Throwable t) { Log.w(TAG, "autotap: " + t); }
+            if (done) { tries = 0; ui.postDelayed(this, 2600); return; }
+            if (++tries < 24) ui.postDelayed(this, 600);
+        }
+    };
+
+    private boolean tapOnce() {
+        AccessibilityNodeInfo root = installerRoot();
+        if (root == null) return false;
+        String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
+        if (!ours(pkg) || !namesHer(root) || vetoed(root)) return false;
+        AccessibilityNodeInfo b = button(root, GALLERY.equals(pkg));
+        if (b == null || !b.isEnabled()) return false;
+        boolean ok = b.isClickable() && b.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        AccessibilityNodeInfo up = b.getParent();
+        if (!ok && up != null && up.isClickable() && up.isEnabled()) ok = up.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        if (!ok) return false;
+        lastTap = System.currentTimeMillis();
+        int v = Nas.prefs(this).getInt("ask_v", 0);
+        // kept synchronously: the install replaces her process in a moment; her next build says it at start (MainActivity)
+        Nas.prefs(this).edit().putLong("tap_at", lastTap).putInt("tap_v", v).commit();
+        Diag.add("update " + v + ": confirmed by herself (AutoTap)");
+        return true;
+    }
+
+    /** the window the installer's event came from (by its id: never a walk through every window, which would read hers);
+     *  without an event (just connected), the active window only while her own activity isn't in front */
+    private AccessibilityNodeInfo installerRoot() {
+        try {
+            List<AccessibilityWindowInfo> ws = getWindows();
+            if (ws != null && win >= 0) for (AccessibilityWindowInfo w : ws) if (w.getId() == win) return w.getRoot();
+        } catch (Throwable ignored) { }
+        if (!MainActivity.inFront) {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r != null && r.getPackageName() != null && ours(r.getPackageName().toString())) return r;
+        }
+        return null;
+    }
+
+    static boolean ours(String p) {
+        return p != null && (p.contains("packageinstaller") || p.equals(GALLERY));
+    }
+
+    /** the dialog is about her (her label in it): never a question about any other app */
+    static boolean namesHer(AccessibilityNodeInfo root) {
+        for (String w : new String[]{"فريدة", "فريده", "Farida"}) {
+            List<AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByText(w);
+            if (l != null && !l.isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /** the window speaks of uninstalling / removing / deleting: never confirmed */
+    static boolean vetoed(AccessibilityNodeInfo root) {
+        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+        q.add(root);
+        int seen = 0;
+        while (!q.isEmpty() && seen++ < 400) {
+            AccessibilityNodeInfo n = q.poll();
+            if (n == null) continue;
+            if (VETO.matcher(norm(n.getText())).find() || VETO.matcher(norm(n.getContentDescription())).find()) return true;
+            for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) q.add(c); }
+        }
+        return false;
+    }
+
+    static String norm(CharSequence s) {
+        if (s == null) return "";
+        return s.toString()
+                .replaceAll("[\\u064B-\\u0652\\u0640\\u061C\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF]", "")   // harakat, tatweel, bidi / zero-width marks
+                .replace('\u00A0', ' ')
+                .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+                .replaceAll("\\s+", " ").trim();
+    }
+
+    /** a node's own words, else its children's (a button drawn as a box holding a label) */
+    static String wordsOf(AccessibilityNodeInfo n) {
+        String w = norm(n.getText() != null ? n.getText() : n.getContentDescription());
+        if (!w.isEmpty()) return w;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n.getChildCount() && i < 4; i++) {
+            AccessibilityNodeInfo c = n.getChild(i);
+            if (c == null) continue;
+            String cw = norm(c.getText() != null ? c.getText() : c.getContentDescription());
+            if (!cw.isEmpty()) b.append(b.length() > 0 ? " " : "").append(cw);
+        }
+        return b.toString().trim();
+    }
+
+    /** the positive button, only when there is exactly one: by its id AND its words (install / update / continue), else
+     *  a clickable node whose words are exactly those. In AppGallery's check only its one «continue» id. A breadth-first
+     *  walk of at most 400 nodes. */
+    static AccessibilityNodeInfo button(AccessibilityNodeInfo root, boolean gallery) {
+        List<AccessibilityNodeInfo> byId = new ArrayList<>(), byWords = new ArrayList<>();
+        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+        q.add(root);
+        int seen = 0;
+        while (!q.isEmpty() && seen++ < 400) {
+            AccessibilityNodeInfo n = q.poll();
+            if (n == null) continue;
+            String words = wordsOf(n);
+            boolean no = !words.isEmpty() && NEVER.matcher(words).find();
+            String id = n.getViewIdResourceName();
+            boolean took = false;
+            if (gallery) {
+                if (!no && id != null && GALLERY_ID.matcher(id).matches() && (words.isEmpty() || WORDS.matcher(words).matches())) took = byId.add(n);
+            } else {
+                boolean yes = !no && !words.isEmpty() && WORDS.matcher(words).matches();
+                if (yes && id != null && IDS.matcher(id).matches()) took = byId.add(n);
+                else if (yes && n.getText() != null && (n.isClickable() || (n.getParent() != null && n.getParent().isClickable()))) took = byWords.add(n);
+            }
+            if (took) continue;   // a button's own insides (its label) are not a second button
+            for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) q.add(c); }
+        }
+        if (byId.size() == 1) return byId.get(0);
+        if (byId.isEmpty() && byWords.size() == 1) return byWords.get(0);
+        return null;   // none, or more than one: never a guess
+    }
+
+    @Override public void onInterrupt() { }
+
+    // ---- kept on (the NAS turns it on over adb; with WRITE_SECURE_SETTINGS she puts it back herself)
+
+    static boolean listed(String cur) {
+        if (cur == null) return false;
+        for (String x : cur.split(":")) if (x.equalsIgnoreCase(SHORT) || x.equalsIgnoreCase(LONG)) return true;
+        return false;
+    }
+
+    /** the system has it bound now (what «on» means in her report; the setting alone isn't enough) */
+    static boolean bound(Context c) {
+        if (connected) return true;
+        try {
+            AccessibilityManager am = (AccessibilityManager) c.getSystemService(Context.ACCESSIBILITY_SERVICE);
+            if (am == null) return false;
+            for (AccessibilityServiceInfo i : am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK))
+                if (i.getId() != null && listed(i.getId())) return true;
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    /** → on (bound) | listed (in the setting, not bound yet) | turned on | off (not allowed to turn it on: the NAS does it
+     *  over adb) | err. Android drops it from the list when the app is force-stopped (house farida restart, am start -S),
+     *  so this runs at every start. */
+    static String keepOn(Context c) {
+        try {
+            ContentResolver r = c.getContentResolver();
+            String cur = Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            boolean in = listed(cur), on = Settings.Secure.getInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1;
+            if (in && on) return bound(c) ? "on" : "listed";
+            if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != PackageManager.PERMISSION_GRANTED) return in ? "listed" : "off";
+            if (!in) Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                    cur == null || cur.isEmpty() || "null".equals(cur) ? LONG : cur + ":" + LONG);
+            Settings.Secure.putInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+            return "turned on";
+        } catch (Throwable t) { Log.w(TAG, "autotap keepOn: " + t); return "err"; }
+    }
+}

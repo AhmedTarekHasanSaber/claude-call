@@ -44,6 +44,7 @@ import java.util.Map;
 public class MainActivity extends Activity {
     /** the «shh» gesture put her in silence (the page tells us; the page asserts it again at every start) */
     static volatile boolean silent = false;
+    static volatile boolean inFront = false;   // her activity is resumed (AutoTap never reads the active window then: it would be hers)
     static final String ORIGIN = "https://farida.app/";
     static final int REQ = 7;
     WebView web;
@@ -227,6 +228,13 @@ public class MainActivity extends Activity {
         String crash = Nas.prefs(this).getString("crash", "");
         if (!crash.isEmpty()) { Diag.add("app crashed last time: " + crash); Nas.prefs(this).edit().remove("crash").apply(); }
         Owner.apply(this);
+        AutoTap.tapState = AutoTap.keepOn(this);   // her updates confirm themselves (Huawei refused the device owner)
+        long tapAt = Nas.prefs(this).getLong("tap_at", 0);
+        if (tapAt > 0) {
+            int tv = Nas.prefs(this).getInt("tap_v", 0);
+            Diag.add(tv == Updater.mine(this) ? "update " + tv + " installed with no tap (AutoTap)" : "AutoTap tapped for " + tv + " but she runs " + Updater.mine(this));
+            Nas.prefs(this).edit().remove("tap_at").remove("tap_v").apply();
+        }
         immersive();
         if (!hasAll()) askAll();
         web.loadUrl(ORIGIN + "index.html");
@@ -369,8 +377,8 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
-    @Override protected void onResume() { super.onResume(); fullBright(); web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
-    @Override protected void onPause() { web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); inFront = true; fullBright(); web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+    @Override protected void onPause() { inFront = false; web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
     @Override public void onBackPressed() { /* her tablet: back does nothing */ }
 
     class Bridge {

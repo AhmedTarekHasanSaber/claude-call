@@ -293,9 +293,14 @@
   }
 
   // ---- her tools (voice-tablet.js declares them; talk.js routes them here)
-  function front() {   // the person in front: the biggest known face, else the owner
-    const t = S.tracks.filter((x) => x.pid && byId(x.pid)).sort((a, b) => b.box.w - a.box.w)[0];
-    return (t && byId(t.pid)) || S.people.find((p) => p.role === "owner") || null;
+  function front() {   // the person in front: the BIGGEST face (the one talking to her), when she knows it
+    // build 9: a face she doesn't know is nobody's: a colleague's facts never go under his name, also when he sits
+    // further back in the same picture; with nobody in front, the owner only when she saw him in the last 10 minutes
+    // (he talks to her from across the room)
+    const t = S.tracks.slice().sort((a, b) => b.box.w - a.box.w)[0];
+    if (t) return (t.pid && byId(t.pid)) || null;
+    const o = S.people.find((p) => p.role === "owner");
+    return o && Date.now() / 1000 - (o.seen_at || 0) < 600 ? o : null;
   }
   function tool(name, a) {
     a = a || {};
@@ -320,7 +325,7 @@
     }
     if (name === "remember" || name === "forget") {
       const p = front();
-      if (!p) return { result: "مش عارفة مين قدامي، ومفيش صاحب بيت متعرّف لسه.", scheduling: "SILENT" };
+      if (!p) return { result: "مش عارفة مين قدامي دلوقتي، فمسجّلتش حاجة. لو عايز أفتكرها: بصّ لي ثانية وقولها تاني، ولو حد جديد قولّي اسمه الأول.", scheduling: "WHEN_IDLE" };
       if (name === "remember") {
         const r = C.addFact(p.notes || [], a.fact);
         if (r.added) { p.notes = r.notes; changed(p); log("remembered a fact (" + p.notes.length + ")"); }
@@ -409,7 +414,8 @@
   }
   // ---- the «shh» gesture (he asked Dec 19: a finger on his lips = she goes silent, see shush.js). The hand models run in the
   //      same worker, only while a face is in front of her and she isn't silent already: about 1.3 checks a second, 3.5 when a
-  //      hand is near a face's mouth, one every 1.5 s at night; nothing when it's dark, nobody is there or the page is hidden.
+  //      hand is near a face's mouth (day or night), else one every 1.5 s at night; nothing when it's dark, nobody is there
+  //      or the page is hidden.
   //      The pose must be held (hands-core Holder: ≥ 4 of the last 6 looks over ≥ 0.8 s, the fingertip still).
   const hbig = document.createElement("canvas"), hctx = hbig.getContext("2d", { willReadFrequently: true });
   async function shushTick() {
@@ -420,7 +426,9 @@
     const fresh = S.tracks.filter((t) => t.lm && now - t.lmAt < 1500).map((t) => ({ lm: t.lm }));
     if (!fresh.length && S.lastFace && now - S.lastFace.at < 4000 && now - S.lastCheck < 6000) fresh.push({ lm: S.lastFace.lm });   // a finger may hide her face a moment
     if (!fresh.length) { if (H.holder) H.holder.reset(); return; }
-    if (now - H.last < (night() ? 1500 : H.near && now - H.near < 2000 ? 280 : 1000)) return;
+    // a hand near a mouth is looked at quickly day AND night: the Holder wants 4 looks within 3 s, so the night's 1.5 s
+    // cadence alone could never hold the pose (build 9: the gesture didn't work 23:00-06:00)
+    if (now - H.last < (H.near && now - H.near < 2000 ? 280 : night() ? 1500 : 1000)) return;
     H.busy = true; H.last = now;
     try {
       const fw = Math.min(640, v.videoWidth), fh = Math.round(fw * v.videoHeight / v.videoWidth);
