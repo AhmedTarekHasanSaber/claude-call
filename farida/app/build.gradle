@@ -38,6 +38,19 @@ android {
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
+// Farida 2: her voice is the call's فريدة, the very same files as the phone app (never a copy kept in git): live.js (the
+// Gemini Live engine), voice-core.js (persona + tools) and config.json (models, voice) are copied from web/app into the
+// APK's assets voice/ at build time (served at https://farida.app/voice/…).
+def voiceOut = layout.buildDirectory.dir('generated/voice-assets')
+def webApp = file('../../web/app')
+tasks.register('copyVoiceCore', Copy) {
+    from(webApp) { include 'live.js', 'voice-core.js', 'config.json' }
+    into(voiceOut.map { it.dir('voice') })
+    doFirst { if (!new File(webApp, 'live.js').exists()) throw new GradleException('web/app/live.js is missing') }
+}
+android.sourceSets.main.assets.srcDir(voiceOut)
+preBuild.dependsOn 'copyVoiceCore'
+
 // libVLC for the cameras, the same as Claude TV (Media3 refuses the outdoor camera's empty sprop-parameter-sets, Dec 13)
 dependencies {
     implementation 'org.videolan.android:libvlc-all:3.6.0'

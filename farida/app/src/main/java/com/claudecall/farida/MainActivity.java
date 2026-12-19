@@ -4,6 +4,11 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -32,7 +37,11 @@ public class MainActivity extends Activity {
     static final String ORIGIN = "https://farida.app/";
     static final int REQ = 7;
     WebView web;
-    PermissionRequest pending;
+    final java.util.List<PermissionRequest> pending = new java.util.ArrayList<>();
+    long askedAt; boolean asking;   // Android was asked lately: answer the page from what it allowed instead of asking every 30 s
+    final Handler ui = new Handler(Looper.getMainLooper());
+    // her own updates: once at start, then hourly (the NAS first; GitHub raw dist/ when the NAS doesn't answer)
+    final Runnable upd = new Runnable() { @Override public void run() { Updater.check(MainActivity.this); ui.postDelayed(this, 60 * 60 * 1000); } };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -68,8 +77,10 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest r) {
-                if (hasAll()) r.grant(r.getResources());
-                else { pending = r; askAll(); }
+                if (hasAll()) { r.grant(r.getResources()); return; }
+                pending.add(r);
+                if (asking) return;   // Android's question is on screen: answered with its result
+                if (System.currentTimeMillis() - askedAt < 10 * 60 * 1000) answerPending(); else askAll();
             }
         });
         setContentView(web);
@@ -77,12 +88,38 @@ public class MainActivity extends Activity {
         immersive();
         if (!hasAll()) askAll();
         web.loadUrl(ORIGIN + "index.html");
+        ui.postDelayed(upd, 30000);
+    }
+
+    @Override protected void onDestroy() { ui.removeCallbacks(upd); audioMode(false); super.onDestroy(); }
+
+    /** While she talks: the phone call's audio mode + the speaker, so the WebView's echo canceller hears her own voice. */
+    void audioMode(boolean on) {
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (am == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                if (on) {
+                    am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                    for (AudioDeviceInfo d : am.getAvailableCommunicationDevices())
+                        if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) { am.setCommunicationDevice(d); break; }
+                } else {
+                    am.clearCommunicationDevice();
+                    am.setMode(AudioManager.MODE_NORMAL);
+                }
+            } else {
+                am.setMode(on ? AudioManager.MODE_IN_COMMUNICATION : AudioManager.MODE_NORMAL);
+                am.setSpeakerphoneOn(on);
+            }
+        } catch (Exception e) { Log.w("Farida", "audio mode: " + e); }
     }
 
     /** A page request for the NAS, answered from the NAS over the Wi-Fi (never the cameras' links: those stay native). */
     WebResourceResponse nas(String path) {
         if (path.startsWith("farida/cams.json")) return none(403);
-        Nas.Res r = Nas.fetch(this, path, 30000, false);
+        // Farida 2: her conf (the Gemini key from his phone), the heartbeat and the house's answers: only with her key
+        boolean mine = path.startsWith("farida/conf.json") || path.startsWith("farida/hb") || path.startsWith("farida/out");
+        Nas.Res r = Nas.fetch(this, path, 30000, mine);
         Map<String, String> h = new HashMap<>();
         h.put("Cache-Control", "no-store");
         h.put("Access-Control-Allow-Origin", "*");
@@ -113,23 +150,42 @@ public class MainActivity extends Activity {
         return "application/octet-stream";
     }
 
+    boolean has(String perm) { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED; }
+
     boolean hasAll() {
         if (Build.VERSION.SDK_INT < 23) return true;
         return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** Grant each waiting page request what Android allowed (the mic without the camera still lets her hear); never
+     *  crash on a refusal: the page just goes on without it. */
+    void answerPending() {
+        for (PermissionRequest p : new java.util.ArrayList<>(pending)) {
+            try {
+                java.util.List<String> ok = new java.util.ArrayList<>();
+                for (String res : p.getResources()) {
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) && has(Manifest.permission.RECORD_AUDIO)) ok.add(res);
+                    else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) && has(Manifest.permission.CAMERA)) ok.add(res);
+                }
+                if (ok.isEmpty()) p.deny(); else p.grant(ok.toArray(new String[0]));
+            } catch (Exception e) { Log.w("Farida", "permission: " + e); }
+        }
+        pending.clear();
+    }
+
     void askAll() {
+        askedAt = System.currentTimeMillis();
+        if (Build.VERSION.SDK_INT >= 23) asking = true;
         if (Build.VERSION.SDK_INT >= 23)
             requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQ);
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] g) {
         if (code != REQ) return;
-        if (pending != null) {
-            if (hasAll()) pending.grant(pending.getResources()); else pending.deny();
-            pending = null;
-        } else if (hasAll()) web.reload();   // the page asked before Android did: start its camera / mic again
+        asking = false;
+        if (!pending.isEmpty()) answerPending();
+        else if (hasAll()) web.reload();   // the page asked before Android did: start its camera / mic again
     }
 
     void immersive() {
@@ -145,6 +201,22 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() { /* her tablet: back does nothing */ }
 
     class Bridge {
+        /** A POST to the NAS (the WebView can't hand a request body to shouldInterceptRequest): the answer comes back
+         *  on window.__nasCb(id, code, body). Only her own two paths. */
+        @JavascriptInterface public void nasPost(final String id, final String path, final String json) {
+            final boolean ok = "farida/cmd".equals(path) || "farida/devices".equals(path);
+            new Thread(() -> {
+                Nas.Res r = ok ? Nas.post(MainActivity.this, path, json, "farida/devices".equals(path) ? 130000 : 15000) : new Nas.Res();
+                if (!ok) r.code = 403;
+                final String js = "window.__nasCb&&__nasCb(" + org.json.JSONObject.quote(id) + "," + r.code + "," + org.json.JSONObject.quote(r.text()) + ")";
+                runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+            }).start();
+        }
+        @JavascriptInterface public void audioMode(boolean on) { runOnUiThread(() -> MainActivity.this.audioMode(on)); }
+        @JavascriptInterface public void log(String line) { Log.i("Farida", "page: " + String.valueOf(line).replaceAll("AIza[0-9A-Za-z_\\-]{20,}", "<key>")); }
+        @JavascriptInterface public boolean hasMic() {
+            return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        }
         @JavascriptInterface public void cams() {   // the cameras live, natively (libVLC), over the clock
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, CamsActivity.class)));
         }

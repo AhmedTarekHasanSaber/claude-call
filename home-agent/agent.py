@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import base64, glob, hashlib, json, os, re, shlex, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+import base64, collections, glob, hashlib, json, os, re, shlex, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -84,11 +84,16 @@ def _run_claude(prompt: str, resume: str = None, mode: str = "command"):
 REPORT_QUIET, REPORT_MAX = 20, 60   # reports that come together make ONE call (the owner: many calls at once got mixed up)
 _rep = {"q": [], "t0": 0.0, "last": 0.0, "lock": threading.Lock(), "th": None}
 
-def report(text: str, session_id: str, title: str = TITLE):
+def _spoken(text):
     # a report sometimes carries a written part and then «الخلاصة بالصوت»: only the spoken part goes on the call
+    text = str(text or "")
     m = re.search(r"الخلاصة بالصوت\W*\n?(.+)$", text, re.S)
     if m and len(m.group(1).strip()) > 20: text = m.group(1).strip()
-    text = re.sub(r"\*\*|__|`|^#+\s*", "", text, flags=re.M)   # no markdown read out loud
+    return re.sub(r"\*\*|__|`|^#+\s*", "", text, flags=re.M)   # no markdown read out loud
+
+def report(text: str, session_id: str, title: str = TITLE):
+    text = _spoken(text)
+    if _farida_listens(): _farida_out_add("report", text.strip())   # فريدة on the tablet hears the house too (the call still rings)
     with _rep["lock"]:
         now = time.time()
         if not _rep["q"]: _rep["t0"] = now
@@ -929,12 +934,16 @@ def serve_clips(outside=False):
             if p == "/farida/home.json":
                 try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
-            if p == "/farida/cams.json":   # links that can carry a camera's password: the paired tablet on the Wi-Fi only
-                if self._via() != "lan": return self._send(403, {"error": "home Wi-Fi only"})
-                if not _farida_paired(self.headers.get("X-Farida-Key", ""), ip):
-                    diag(f"farida: refused the cameras to .{ip.rsplit('.', 1)[-1]} (not the paired tablet)")
-                    return self._send(403, {"error": "not paired"})
-                try: return self._send(200, {"cams": _farida_cams(ip)})
+            if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out"):   # the paired tablet on the Wi-Fi only
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
+                if no: return self._send(*no)
+                try:
+                    if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
+                    if p == "/farida/conf.json": return self._send(200, _farida_conf())
+                    if p == "/farida/hb": return self._send(200, _farida_hb())
+                    try: since = float(qs.get("since") or 0)
+                    except ValueError: since = 0.0
+                    return self._send(200, _farida_out(since))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if p == "/farida/app.apk":
                 try:
@@ -947,10 +956,21 @@ def serve_clips(outside=False):
                 except OSError: return self._send(404, {"error": "no build on the NAS yet"})
             return self._send(404, {"error": "no"})
         def _via(self):   # how the phone reached us: the app's home dot (he asked, Dec 12: green home Wi-Fi, blue online)
-            a = self.client_address[0]
-            try: x, y = (int(v) for v in a.split(".")[:2])
-            except ValueError: return "lan"
-            return "ts" if x == 100 and 64 <= y <= 127 else "lan"
+            return _via_of(self.client_address[0])
+        def _farida_post(self, p):   # Farida 2: her commands and the devices page's JSON, the paired tablet on the Wi-Fi only
+            ip = self.client_address[0]
+            try: n = int(self.headers.get("Content-Length") or 0)
+            except ValueError: n = -1
+            if p not in ("/farida/cmd", "/farida/devices"): return self._send(404, {"error": "no"})
+            if n < 0 or n > 16 * 1024: return self._send(413, {"error": "too big"})
+            raw = self.rfile.read(n) if n else b""
+            no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+            if no: return self._send(*no)
+            try: obj = json.loads(raw or b"{}")
+            except ValueError: return self._send(400, {"error": "not json"})
+            try: code, body = (farida_cmd_in if p == "/farida/cmd" else farida_devices_in)(obj)
+            except Exception as e: code, body = 500, {"error": str(e)[:200]}
+            self._send(code, body)
         def _tv2_stream(self):   # multipart MJPEG: the smooth path if the TV's old browser supports x-mixed-replace
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=ffcc")
@@ -977,6 +997,7 @@ def serve_clips(outside=False):
                 qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
                 _tv_hub.start(); _tv_hub.set_view(qs.get("v", "grid"), qs.get("cam", ""))
                 return self._send(200, {"ok": True})
+            if not outside and self.path.startswith("/farida/"): return self._farida_post(self.path.split("?")[0])
             if not self.path.startswith("/cc/in/"): return self._send(404, {"error": "no"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
@@ -6461,8 +6482,12 @@ def watch_faces():
             print("faces:", e, flush=True)
         time.sleep(10)
 
-def handle(prompt: str, resume: str = None):
+def handle(prompt: str, resume: str = None, origin: str = None, cid: str = ""):
     result, sid = run_claude(prompt, resume)
+    if origin == "farida":   # her own command (POST /farida/cmd): the answer goes to her (/farida/out), not a call to his phone,
+        _farida_out_add("answer", _spoken(result), cid)
+        if _farida_listens(): return
+        diag(f"farida cmd {cid}: she isn't listening, the answer rings the phone")   # (her app closed meanwhile: not lost)
     report(result, sid or resume)
 
 ALWAYS_FILE = "/data/always.json"
@@ -7872,6 +7897,119 @@ def _farida_cams(ip):
         out.append({"n": n, "l": labels.get(n) or n, "lo": u2, "hi": _hi(u2), "lag": round(RING_LAG.get(n, 0) + LIVE_TV_EXTRA, 1)})
     return out
 
+# ---- Farida 2, phase 1 (Dec 19): she talks like the call's فريدة, face to face, through the NAS ----
+# All on FACE_PORT, the home Wi-Fi only, and only for the paired tablet (X-Farida-Key, like /farida/cams.json):
+#   GET  /farida/conf.json   → {"key","voice","lang","call","v"}: what the phone app sent over the Wi-Fi (its Gemini key,
+#                              the voice, the language, the name he likes to be called); v bumps on each change
+#   GET  /farida/hb          → the newest heartbeat (the phone's /cc/out/hb) + "u": the usage view the phone would have
+#   POST /farida/cmd         {"id","text","said"} → the same as the phone's dial-call send_command (a text command for
+#                              Claude); its answer comes back on /farida/out, not as a call to his phone
+#   POST /farida/devices     the JSON of a phone's «devices» command → the same handler, answered here (the -st JSON)
+#   GET  /farida/out?since=  → [{"id","t","kind":"answer"|"report","text"}]: answers to her commands, and the house's
+#                              reports while she listens (polled in the last 2 min); RAM only, 30 min
+FARIDA_CONF = "/data/farida_conf.json"   # mode 600; written only when it changes (NVMe first)
+FARIDA_OUT_KEEP, FARIDA_LISTENS = 1800, 120
+_fout = {"q": collections.deque(maxlen=200), "polled": 0.0, "ids": {}, "lock": threading.Lock()}
+_fgate_said = {}
+_fhb_u = {"t": 0.0, "u": None}
+
+def _via_of(ip):   # how a client reached the LAN server: "ts" for Tailscale (100.64/10), else the home Wi-Fi
+    try: x, y = (int(v) for v in str(ip).split(".")[:2])
+    except ValueError: return "lan"
+    return "ts" if x == 100 and 64 <= y <= 127 else "lan"
+
+def _farida_gate(path, ip, key):
+    """None when the paired tablet asks on the home Wi-Fi, else (403, body). The refusal is logged once in 10 min per
+    address and path, with the address's last number only and never the key."""
+    if _via_of(ip) != "lan": why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
+    elif not _farida_paired(key, ip): why, body = "not the paired tablet", {"error": "not paired"}
+    else: return None
+    k = (ip, path, why)
+    if time.time() - _fgate_said.get(k, 0) > 600:
+        _fgate_said[k] = time.time()
+        diag(f"farida: refused {path[:24]} to .{str(ip).rsplit('.', 1)[-1]} ({why})")
+    return 403, body
+
+def _farida_conf():
+    try:
+        with open(FARIDA_CONF, encoding="utf-8") as fh: c = json.load(fh)
+        if not isinstance(c, dict): c = {}
+    except (OSError, ValueError): c = {}
+    return {"key": str(c.get("key") or ""), "voice": str(c.get("voice") or "Kore"), "lang": "en" if c.get("lang") == "en" else "ar",
+            "call": str(c.get("call") or ""), "v": int(c.get("v") or 0) if str(c.get("v") or 0).isdigit() else 0}
+
+def _farida_conf_set(conf):
+    """The phone's settings for her (only ever from the phone over the Wi-Fi). An empty key clears the key. Returns the
+    version she will see; the file is written only when something changed."""
+    conf = conf if isinstance(conf, dict) else {}
+    key = str(conf.get("key") or "").strip()
+    if key and not re.fullmatch(r"[A-Za-z0-9_\-.]{10,200}", key): raise ValueError("مفتاح Gemini شكله مش مظبوط")
+    new = {"key": key, "voice": re.sub(r"[^A-Za-z]", "", str(conf.get("voice") or ""))[:30] or "Kore",
+           "lang": "en" if conf.get("lang") == "en" else "ar", "call": re.sub(r"[\x00-\x1f<>\"]", "", str(conf.get("call") or "")).strip()[:40]}
+    with _farida_lock:
+        cur = _farida_conf()
+        if all(cur[k] == new[k] for k in new): return cur["v"], False
+        new["v"] = cur["v"] + 1
+        tmp = FARIDA_CONF + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh: json.dump(new, fh, ensure_ascii=False)
+        os.chmod(tmp, 0o600); os.replace(tmp, FARIDA_CONF)
+    diag(f"farida conf v{new['v']}: key {'set' if key else 'cleared'}, voice {new['voice']}, {new['lang']}")
+    return new["v"], True
+
+def _farida_listens():
+    return time.time() - _fout["polled"] < FARIDA_LISTENS
+
+def _farida_out_add(kind, text, cid=""):
+    with _fout["lock"]:
+        _fout["q"].append({"id": str(cid or ""), "t": time.time(), "kind": kind, "text": str(text or "")[:2500]})
+
+def _farida_out(since):
+    now = time.time()
+    with _fout["lock"]:
+        _fout["polled"] = now
+        while _fout["q"] and now - _fout["q"][0]["t"] > FARIDA_OUT_KEEP: _fout["q"].popleft()
+        return [dict(x) for x in _fout["q"] if x["t"] > since]
+
+def _his_words(c, said):
+    """The phone's send_command (app.js): his own words go along with the model's request, the same sentence."""
+    his = re.sub(r"\s+", " ", str(said or "").strip())
+    return f"{c}\n(كلامه زي ما اتكتب أوتوماتيك، ممكن تكون فيه كلمات متسمعة غلط فاعتمد على الطلب اللي فوق لو اختلفوا: «{his[-600:]}»)" if his and his not in c else c
+
+def farida_cmd_in(obj):
+    """POST /farida/cmd: what the phone's dial-call send_command makes the NAS do (a text command → handle()), with the
+    tablet as its origin. → (code, body) at once; a repeat of the same id runs once."""
+    if not isinstance(obj, dict): return 400, {"error": "not json"}
+    cid, text = str(obj.get("id") or "")[:80], str(obj.get("text") or "").strip()[:4000]
+    if not cid or not text: return 400, {"error": "id and text needed"}
+    now = time.time()
+    with _fout["lock"]:
+        for k in [k for k, t in _fout["ids"].items() if now - t > FARIDA_OUT_KEEP]: _fout["ids"].pop(k, None)
+        if cid in _fout["ids"]: return 200, {"ok": True, "id": cid, "dup": True}
+        _fout["ids"][cid] = now
+    threading.Thread(target=handle, args=(_his_words(text, obj.get("said")),), kwargs={"origin": "farida", "cid": cid}, daemon=True).start()
+    diag(f"farida cmd {cid}"); return 200, {"ok": True, "id": cid}
+
+def farida_devices_in(obj):
+    """POST /farida/devices: the phone's «devices» command run by the same handler; its -st answer comes back here."""
+    if not isinstance(obj, dict): return 400, {"error": "not json"}
+    rid = "f-dev-" + uuid.uuid4().hex[:10]; got, ev = {}, threading.Event()
+    def out(p):
+        if isinstance(p, dict) and p.get("id") == rid: got.update(p); ev.set()   # (the desk's «-go» stays out)
+    threading.Thread(target=devices, args=({"id": rid, "kind": "devices", "command": json.dumps(obj, ensure_ascii=False), "_farida": True},),
+                     kwargs={"out": out}, daemon=True).start()
+    if not ev.wait(120 if obj.get("op") == "act" else 25): return 504, {"id": rid, "kind": "devices", "error": "الـ NAS لسه مارَدّش"}
+    return 200, got
+
+def _farida_hb():
+    items = ntfy.kept("hb", 0)
+    hb = dict(items[-1]["m"]) if items and isinstance(items[-1]["m"], dict) else {}
+    if time.time() - _fhb_u["t"] > 120:
+        try: _fhb_u.update(u=_usage_view(), t=time.time())
+        except Exception as e: _fhb_u.update(u=None, t=time.time()); print("farida hb usage:", e, flush=True)
+    hb["u"] = _fhb_u["u"]
+    return hb
+
 def farida_cmd(what):
     """house farida: state = paired / last seen / builds / the tablet as the installer knows it; pair = forget the paired
     tablet (the next one to ask pairs); tablet <ip|mac|-> = which device is the tablet (- = by its name again);
@@ -8979,49 +9117,57 @@ def tv_vol_set(n):
     else: diag(line)
     return v
 
-def devices(msg):
+def devices(msg, out=None):
     rid = msg["id"]; res = ""
+    st = out or (lambda p: ntfy.publish("st", p))   # out: the tablet's POST /farida/devices takes the answer itself
     try:
         req = json.loads(msg["command"]); op = req.get("op")
+        if req.get("set") == "farida_conf":   # the phone's settings for فريدة on the tablet (its Gemini key): the home Wi-Fi only
+            if not msg.get("_lan") or msg.get("_farida"):
+                diag("farida conf refused: not on the Wi-Fi")
+                st({"id": rid, "kind": "devices", "error": "إعدادات فريدة بتتبعت للـ NAS على واي فاي البيت بس"}); return
+            v, changed = _farida_conf_set(req.get("conf"))
+            st({"id": rid, "kind": "devices", "result": "✓ إعدادات فريدة وصلت للـ NAS" if changed else "✓ إعدادات فريدة زي ما هي على الـ NAS",
+                "farida_conf": {"v": v, "key": bool(_farida_conf()["key"])}, "state": devices_state()}); return
         if op == "desk_peek":   # the app's desk view polls this while the desk moves: just its height, fast
             r = subprocess.run(["python3", "/app/desk.py", "json"], capture_output=True, text=True, timeout=30)
             try: dk = json.loads(r.stdout.strip().splitlines()[-1]); _deskst.update(v=dk, t=time.time())
             except (ValueError, IndexError): dk = None
-            ntfy.publish("st", {"id": rid, "kind": "devices", "desk": dk, **({} if dk else {"error": (r.stderr or "المكتب مارَدّش").strip()[-150:]})}); return
+            st({"id": rid, "kind": "devices", "desk": dk, **({} if dk else {"error": (r.stderr or "المكتب مارَدّش").strip()[-150:]})}); return
         if op == "tv_recent":   # «كمّل اللي كنت بتتفرج عليه» in the TV's menu (Dec 15): his Plex Continue Watching
             try: items = plex_recent()
             except Exception as e: items = []; diag(f"plex recent: {_mask(str(e))[:150]}")
-            ntfy.publish("st", {"id": rid, "kind": "devices", "recent": items}); return
+            st({"id": rid, "kind": "devices", "recent": items}); return
         if op == "tv_vol":   # the TV menu's volume bar (he asked Dec 13): set it if asked, then what the TV says it is now
             lv = req.get("set")
             if isinstance(lv, (int, float)) and not isinstance(lv, bool) and 0 <= lv <= 100:
                 v = tv_vol_set(lv)
-                if v == "skip": ntfy.publish("st", {"id": rid, "kind": "devices", "tvvol": None}); return   # a newer set answers
-                ntfy.publish("st", {"id": rid, "kind": "devices", "tvvol": v, **({} if v else {"error": "التلفزيون مارَدّش على الصوت"})}); return
+                if v == "skip": st({"id": rid, "kind": "devices", "tvvol": None}); return   # a newer set answers
+                st({"id": rid, "kind": "devices", "tvvol": v, **({} if v else {"error": "التلفزيون مارَدّش على الصوت"})}); return
             v = _tv_vol_read()
-            ntfy.publish("st", {"id": rid, "kind": "devices", "tvvol": v, **({} if v else {"error": "التلفزيون مارَدّش على الصوت"})}); return
+            st({"id": rid, "kind": "devices", "tvvol": v, **({} if v else {"error": "التلفزيون مارَدّش على الصوت"})}); return
         if op == "check":   # the settings' gold bar asks this while «فحص شامل» runs
-            ntfy.publish("st", {"id": rid, "kind": "devices", "check": check_view()}); return
+            st({"id": rid, "kind": "devices", "check": check_view()}); return
         if op == "tvq":   # the clips page asks this while events he picked play: now / waiting / done
-            ntfy.publish("st", {"id": rid, "kind": "devices", "tvq": tvq_view()}); return
+            st({"id": rid, "kind": "devices", "tvq": tvq_view()}); return
         if op == "events":   # «سجل البيت»
-            ntfy.publish("st", {"id": rid, "kind": "devices", "events": _house_events(int(req.get("days") or 7))}); return
+            st({"id": rid, "kind": "devices", "events": _house_events(int(req.get("days") or 7))}); return
         if op == "blocks":   # «الحاجات الممنوعة»
-            ntfy.publish("st", {"id": rid, "kind": "devices", "blocks": blocks_view()}); return
+            st({"id": rid, "kind": "devices", "blocks": blocks_view()}); return
         if op == "devinfo":   # the rename sheet: name + the sheet's columns (Dec 18)
-            ntfy.publish("st", {"id": rid, "kind": "devices", "devinfo": dev_info(req.get("mac"))}); return
+            st({"id": rid, "kind": "devices", "devinfo": dev_info(req.get("mac"))}); return
         if op == "devinfos":   # every device's sheet columns at once, kept on the phone (he said Dec 18: «اعمل cach لبيانات الشيت»)
-            ntfy.publish("st", {"id": rid, "kind": "devices", "devinfos": dev_infos()}); return
+            st({"id": rid, "kind": "devices", "devinfos": dev_infos()}); return
         if op == "net":   # «الأجهزة على الشبكة»
-            ntfy.publish("st", {"id": rid, "kind": "devices", "net": _net_view()}); return
+            st({"id": rid, "kind": "devices", "net": _net_view()}); return
         if op == "usage":   # «استهلاك النت» refreshes itself while it is open
-            ntfy.publish("st", {"id": rid, "kind": "devices", "usage": _usage_view(req.get("day"))}); return
+            st({"id": rid, "kind": "devices", "usage": _usage_view(req.get("day"))}); return
         if op == "cam_code":   # a camera's verification code, typed in the app and sent only over the home Wi-Fi / Tailscale
             n, code = str(req.get("cam") or ""), str(req.get("code") or "").strip()
             if not re.fullmatch(r"Cam\w{1,8}", n) or not re.fullmatch(r"[A-Za-z0-9]{4,32}", code): raise ValueError("الكود مش مظبوط (حروف وأرقام بس)")
             if not msg.get("_lan"): raise ValueError("الكود بيتبعت على واي فاي البيت بس")
             _cam_code_save(n, code)
-            ntfy.publish("st", {"id": rid, "kind": "devices", "result": f"✓ كود {n} اتحفظ على الـ NAS", "state": devices_state()}); return
+            st({"id": rid, "kind": "devices", "result": f"✓ كود {n} اتحفظ على الـ NAS", "state": devices_state()}); return
         if op == "set":
             if req.get("app_diag"): diag("app: " + str(req["app_diag"])[:400])   # e.g. why the phone's translation fails (Dec 17)
             if req.get("lang") in ("ar", "en"):   # the app's language (Dec 16): what the NAS writes to him follows it
@@ -9109,7 +9255,7 @@ def devices(msg):
                         if ln.startswith("@posted"):
                             try: mo = json.loads(ln.split(" ", 2)[2])
                             except (ValueError, IndexError): mo = {}
-                            ntfy.publish("st", {"id": rid + "-go", "kind": "devices", "go": {"motion": mo}})
+                            st({"id": rid + "-go", "kind": "devices", "go": {"motion": mo}})
                         elif ln.startswith("@learned"): diag("desk " + ln.strip()[1:])
                         else: out.append(ln)
                     pr.wait(); killer.cancel()
@@ -9118,8 +9264,8 @@ def devices(msg):
                 if args and args[0] == "go" and len(args) > 1:
                     house_event("desk", "المكتب راح لـ" + {"WORKING": "الشغل", "ARRIVING": "الوصول", "AWAY": "المشي"}.get(args[1], args[1] + " سم"))
                 print("devices: desk", args, res[:80], flush=True); diag(f"desk {args} from {h0} took {t0} s: {res[:200]}")
-                if req.get("state"): _deskst["t"] = 0; ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()}); return
-                ntfy.publish("st", {"id": rid, "kind": "devices", "result": res}); return
+                if req.get("state"): _deskst["t"] = 0; st({"id": rid, "kind": "devices", "result": res, "state": devices_state()}); return
+                st({"id": rid, "kind": "devices", "result": res}); return
             elif what == "live_phone": res = live_start(on_tv=False)
             elif what == "clip_tv":   # an event on the TV (the one he picked, else the last), the same way a new one plays (film paused and resumed after)
                 want = os.path.basename(str(req.get("name") or ""))
@@ -9166,10 +9312,10 @@ def devices(msg):
                     res = lgtv_cmd((v + " " + arg).strip())
         print("devices:", op, res[:80], flush=True)
         if op == "act": diag(f"devices act {req.get('what')}: {res[:200]}")
-        ntfy.publish("st", {"id": rid, "kind": "devices", "result": res, "state": devices_state()})
+        st({"id": rid, "kind": "devices", "result": res, "state": devices_state()})
     except Exception as e:
         print("devices:", e, flush=True)
-        ntfy.publish("st", {"id": rid, "kind": "devices", "error": str(e)[:200]})
+        st({"id": rid, "kind": "devices", "error": str(e)[:200]})
 
 _check = {"busy": False, "step": 0, "of": 10, "label": "", "t0": 0.0, "claude_t0": 0.0, "last_claude": 300.0, "done_at": 0.0, "ok": None}
 CHECK_STEPS = ("الـ NAS", "الراوتر", "الأجهزة", "التلفزيون", "ياسمينا", "المكتب", "الكود", "المكالمات", "اللوجات")

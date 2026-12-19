@@ -1,0 +1,41 @@
+[
+ {
+  "functionDeclarations": [
+   {
+    "name": "submit_answer",
+    "description": "سجّل قرار المستخدم النهائي. نادِها أول ما يبقى قراره واضح.",
+    "parameters": {
+     "type": "OBJECT",
+     "properties": {
+      "decision": {
+       "type": "STRING",
+       "enum": [
+        "approve",
+        "approve_always",
+        "deny",
+        "instructions"
+       ],
+       "description": "approve = وافق المرة دي، approve_always = وافق وقال متسألنيش تاني على ده (بس لو الاختيار ده موجود)، deny = رفض، instructions = عايز حاجة مختلفة أو شروط"
+      },
+      "answer": {
+       "type": "STRING",
+       "description": "رد المستخدم: كلامه أو ملخص دقيق لتعليماته"
+      }
+     },
+     "required": [
+      "decision",
+      "answer"
+     ]
+    }
+   },
+   {
+    "name": "end_call",
+    "description": "اقفل المكالمة لو المستخدم طلب يقفل من غير قرار.",
+    "parameters": {
+     "type": "OBJECT",
+     "properties": {}
+    }
+   }
+  ]
+ }
+]

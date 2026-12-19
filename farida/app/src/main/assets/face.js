@@ -24,13 +24,17 @@
   // ---- expressions. Per eye: w/h size, sq squareness (0 round .. 1 square), lid top lid (0 open .. 1 shut), tilt its
   //      slant (+ the inner side lower = angry, - = sad), bend its curve, bot bottom lid, btilt its slant, happy the arch
   //      (^), y a lift (- up), x a shift toward the nose, bright, and two special looks: heart and spin (dizzy).
-  const BASE = { w: 1, h: 1, sq: .62, lid: 0, tilt: 0, bend: 0, bot: 0, btilt: 0, happy: 0, y: 0, x: 0, bright: 1, heart: 0, spin: 0 };
+  const BASE = { w: 1, h: 1, sq: .62, lid: 0, tilt: 0, bend: 0, bot: 0, btilt: 0, happy: 0, y: 0, x: 0, bright: 1, heart: 0, spin: 0, blush: 0 };
   const E = {
     neutral:     {},
     happy:       { happy: .85, h: .96, y: -.03 },
     joy:         { happy: 1, h: 1.04, w: 1.06, y: -.07 },
     pleased:     { happy: .5, lid: .12, h: .92 },
     love:        { heart: 1 },
+    heart:       { heart: 1 },
+    shy:         { happy: .62, lid: .16, h: .8, w: .94, y: .1, x: .04, blush: 1, bright: .95 },   // «هاتي بوسة»: shy, blushing
+    blush:       { happy: .35, lid: .1, h: .9, y: .05, blush: 1 },
+    excited:     { happy: 1, h: 1.08, w: 1.1, y: -.08, bright: 1.1 },
     sad:         { lid: .3, tilt: -.55, bend: .2, h: .86, y: .08, bright: .82 },
     disappointed:{ lid: .44, tilt: -.18, h: .86, y: .07, bright: .9 },
     worried:     { lid: .18, tilt: -.4, bot: .08, w: .94, h: .96 },
@@ -51,7 +55,7 @@
     confused:    { L: { lid: .26, tilt: -.25 }, R: { lid: .04, h: 1.06 } },
     wink:        { L: { happy: 1, h: .38, y: -.02 }, R: { happy: .62 } },
   };
-  const COLOR = { love: PINK, angry: RED, furious: RED, sad: BLUE, disappointed: BLUE };
+  const COLOR = { heart: PINK, love: PINK, angry: RED, furious: RED, sad: BLUE, disappointed: BLUE };
   function target(name) {
     const e = E[name] || E.neutral, mk = (side) => Object.assign({}, BASE, e, e[side] || {});
     return { L: mk("L"), R: mk("R") };
@@ -81,6 +85,7 @@
     get sleeping() { return st.sleeping; },
     set(name, ms) {   // show an expression (for ms, then back to the resting face)
       if (!E[name]) return;
+      if (name === "shy") Face.look(.55, .55, ms || 2500);   // she looks down and aside
       st.expr = name; st.goal = target(name);
       st.colorGoal = COLOR[name] || CYAN;
       st.exprUntil = ms ? performance.now() + ms : 0;
@@ -97,6 +102,10 @@
     shake() { st.shake = 1; },
     react(kind) { (REACT[kind] || REACT.tap)(); },
     rest() { return restFace(); },
+    // a mood she keeps while it holds (sleepy with no voice key, sad with no voice left today); null = her own moods
+    base(name) { st.base = name && E[name] ? name : null; if (!st.exprUntil) Face.set(st.base || restFace()); },
+    get baseMood() { return st.base || null; },
+    moods() { return Object.keys(E); },
     status(text) { const s = document.getElementById("status"); if (s) { s.textContent = text; s.classList.toggle("on", !!text); } },
     set full(v) { st.full = !!v; }, get full() { return st.full; },
     // where the eyes sit on the canvas (CSS px), so the page can shrink them into a corner of the clock
@@ -144,6 +153,7 @@
   let lastSeen = performance.now();
   Face.seen = () => { const was = st.sleeping; lastSeen = performance.now(); if (was) { st.sleeping = false; REACT.wake(); } };
   function restFace() {
+    if (st.base) return st.base;
     const idle = (performance.now() - lastSeen) / 1000, h = new Date().getHours(), night = h >= 23 || h < 7;
     if (idle > (night ? 120 : 1800)) return "asleep";
     if (idle > (night ? 30 : 600)) return "sleepy";
@@ -352,6 +362,13 @@
         ctx.shadowColor = rgb(PINK, 1, .6); ctx.shadowBlur = g.bw * .14;
         ctx.fillStyle = rgb(PINK, 1); ctx.fill(heartPath(e.x, e.y, s));
         ctx.restore();
+      }
+      if (e.p.blush > .02) {   // pink cheeks under each eye, soft at the edges
+        const bx = e.x - e.side * e.a * .12, by = e.y + Math.max(e.b, g.bh * .32) * 1.08, rx = e.a * .62, ry = Math.max(4, g.bh * .085);
+        const gr = ctx.createRadialGradient(bx, by, 0, bx, by, rx);
+        gr.addColorStop(0, rgb(PINK, 1, .62 * Math.min(1, e.p.blush))); gr.addColorStop(1, rgb(PINK, 1, 0));
+        ctx.save(); ctx.fillStyle = gr; ctx.translate(bx, by); ctx.scale(1, ry / rx); ctx.translate(-bx, -by);
+        ctx.beginPath(); ctx.arc(bx, by, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
       if (e.p.spin > .02) spiral(e.x, e.y, Math.min(e.a, e.b) * .95, (rot += dt * 7 * .5) * e.side, g.bw * .07, rgb(col, 1), Math.min(1, e.p.spin));
     }

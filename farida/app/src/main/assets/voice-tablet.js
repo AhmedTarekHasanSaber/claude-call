@@ -1,0 +1,112 @@
+// Farida 2: the call's فريدة, face to face on the tablet (he said Dec 19: talking to the tablet = talking to the call's
+// فريدة exactly: same persona, voice, tools and power over the house, but no call). This file only REFRAMES the phone's
+// own prompt (window.FaridaVoice from web/app/voice-core.js, copied into the APK at build time, never a copy here):
+// a list of exact [from, to] swaps of the call framing, a header and a footer with the tablet's rules, and her two
+// tablet tools (show_screen, face). A `from` that is no longer in the phone's prompt is reported by missing(), and the
+// tests fail, so a phone edit can't leave call framing on the tablet.
+(function () {
+  "use strict";
+  const FV = () => window.FaridaVoice || null;
+
+  // the call framing → face to face (each `from` copied from dialPrompt / EGY / meLine)
+  const REPLACE = [
+    ["صاحب التليفون اتصل بيك عشان يطلب حاجة تتعمل في البيت:",
+      "صاحب البيت بيكلمك وش لوش (إنت على التابلت اللي في البيت، مفيش مكالمة)، وممكن يطلب حاجة تتعمل في البيت:"],
+    ["0. إنت اللي بترد على مكالمته، مش إنت اللي بتتصل: ماتبدأش بـ«ألو» ولا «بقولك إيه» ولا أي فتحة شكلها إنك إنت اللي طالبه. لو استغرب أو قال «إنت بتكلمني ليه؟» (يمكن داس على الزرار بالغلط)، قوله بهدوء «إنت اللي اتصلت بالبيت، تحب أعملك حاجة؟»، ولو قال لأ ودّعه ونادِ end_call.",
+      "0. مفيش مكالمة: هو قدامك في البيت وإنت سامعاه من التابلت. ماتبدأش الكلام من نفسك، ورد بس لما يكلمك هو. لو الكلام مش ليك (بيكلم حد تاني، أو تلفزيون، أو أغنية) اسكت خالص ونادِ end_call من غير ولا كلمة."],
+    ["هو اللي متصل بيك: ماتعتذرش إنك بتزعجه أو قاطعته.", "هو اللي بيكلمك: ماتعتذرش إنك بتزعجه أو قاطعته."],
+    ["في مكالمة المكتب", "في كلام المكتب"],
+    ["زي واحد قاهري بيكلم صاحبه في التليفون", "زي واحد قاهري بيكلم صاحبه وش لوش"],
+    ["السمع: هو بيكلمك من موبايل وممكن يكون بعيد عنه أو حواليه دوشة.",
+      "السمع: هو بيكلمك في الأوضة وممكن يكون بعيد عن التابلت أو حواليه دوشة أو تلفزيون شغال."],
+    ["صاحب التليفون", "صاحب البيت"],
+  ];
+
+  const MOODS = ["happy", "joy", "excited", "pleased", "love", "shy", "sad", "angry", "surprised", "sleepy", "thinking",
+    "curious", "wink", "dizzy", "scared", "suspicious", "listening", "neutral"];
+  const TABLET_TOOLS = [
+    { name: "show_screen", description: "هاتي شاشة على التابلت وإنتي بتتكلمي: الساعة والتاريخ (clock)، الطقس (weather)، الكاميرات (cameras)، أو رجّعي وشّك (face). قولي كلمة صغيرة زي «ثانية أجيبهالك» وناديها على طول؛ ماتوصفيش اللي بيحصل على الشاشة.",
+      parameters: { type: "OBJECT", properties: { name: { type: "STRING", enum: ["clock", "weather", "cameras", "face"] } }, required: ["name"] } },
+    { name: "face", description: "غيّري تعبير عينيك على التابلت حسب الموقف، من غير ما تقولي إنك بتعملي كده: «هاتي بوسة» = shy، «بحبك» أو كلام حلو = love، فرحانة = happy أو joy، زعلانة = sad، اتخضيتي = surprised، بتفكري = thinking، نعسانة = sleepy، متغاظة = angry.",
+      parameters: { type: "OBJECT", properties: { mood: { type: "STRING", enum: MOODS } }, required: ["mood"] } },
+  ];
+
+  const LOCK = "RESPOND IN EGYPTIAN ARABIC. YOU MUST RESPOND UNMISTAKABLY IN EGYPTIAN ARABIC.";
+  function header(name) {
+    return `(إنت ${name} على التابلت اللي في البيت: ليك وش (عينين على الشاشة) وودان مفتوحة، ومفيش مكالمة خالص. الكلام ده وش لوش.)`;
+  }
+  function footer(call) {
+    return `قواعد التابلت (أهم من أي كلام عن المكالمة فوق):
+- مفيش مكالمة: ماتقولش «ألو» ولا «اتصلت» ولا «المكالمة»، وأي كلام فوق عن المكالمة معناه الكلام اللي بينكم دلوقتي.
+- ماتتكلمش غير لما حد يكلمك. لو هو اللي بدأ، رد على كلامه على طول من غير مقدمة ولا تحية طويلة. لو الكلام مش ليك (تلفزيون، ناس بتتكلم مع بعض، أغنية) اسكت خالص ونادِ end_call.
+- ${call ? `ناديه «${call}» (ده الاسم اللي بيحب تناديه بيه)، في التحية أو مرة كل شوية، مش في كل جملة.` : "لو حب يقولك يحب تناديه بإيه، ناديه بيه."}
+- end_call هنا معناها إنك خلصت الكلام وهترجع تسمع بس (ودّعه بكلمة لو هو ودّعك، وبعدين ناديها).
+- عينيك بتعبّر: نادِ face على طول في المواقف (بوسة = shy، «بحبك» = love، فرحة = happy، زعل = sad، مفاجأة = surprised) من غير ما تقول إنك بتعمل كده.
+- لو طلب الساعة أو التاريخ أو الطقس أو الكاميرات، نادِ show_screen وقول كلمة صغيرة بس؛ ولما يقول «خلاص» أو «رجّعي وشك» نادِ show_screen بـ face.
+- أصواتك الصغيرة (الزقزقة) مش كلام: إنت بتتكلم بصوتك بس.`;
+  }
+
+  function apply(sys) { for (const [a, b] of REPLACE) sys = sys.split(a).join(b); return sys; }
+  function missing(voice) {
+    const fv = FV(); if (!fv) return REPLACE.map((r) => r[0]);
+    const p = fv.dialPrompt(voice);
+    return REPLACE.filter(([a]) => !p.includes(a)).map((r) => r[0]);
+  }
+  function name(voice) {
+    const fv = FV();
+    if (fv && fv.aiName) return fv.aiName(voice);
+    return fv && fv.isFemale && !fv.isFemale(voice) ? "فريد" : "فريدة";
+  }
+  function english(sys, voice) {
+    const fv = FV(), nm = (fv && fv.isFemale && !fv.isFemale(voice)) ? "Farid" : "Farida";
+    if (fv && typeof fv.withLang === "function") { try { const r = fv.withLang(sys, voice, true); if (typeof r === "string" && r) return r; } catch (e) {} }
+    if (fv && typeof fv.LANG_EN === "function" && fv.EGY && fv.ENG) return fv.LANG_EN(nm) + "\n\n" + sys.split(fv.EGY).join(fv.ENG) + "\n\n" + fv.LANG_EN(nm);
+    return sys;
+  }
+
+  /** the system prompt: the phone's dial prompt for this voice, face to face */
+  function prompt(voice, lang, call) {
+    const fv = FV(); if (!fv || !fv.dialPrompt) return "";
+    const nm = name(voice);
+    let sys = header(nm) + "\n\n" + apply(fv.dialPrompt(voice)) + "\n\n" + footer(String(call || "").trim());
+    if (lang === "en") return english(sys, voice);
+    return LOCK + "\n\n" + sys + "\n\n" + LOCK;
+  }
+
+  /** DIAL_TOOLS (unchanged, the phone's) + her tablet tools; on the newer Live models the house tools block */
+  function tools(model) {
+    const fv = FV(), dial = fv && fv.DIAL_TOOLS && fv.DIAL_TOOLS[0] ? fv.DIAL_TOOLS[0].functionDeclarations : [];
+    const newer = /gemini-4-live|live-1/.test(model || "");
+    const decl = dial.map((d) => newer ? Object.assign({}, d, { behavior: "BLOCKING" }) : d)
+      .concat(TABLET_TOOLS.map((d) => newer ? Object.assign({}, d, { behavior: "NON_BLOCKING" }) : d));
+    return [{ functionDeclarations: decl }];
+  }
+
+  /** setup fields per model, deep-merged by live.js (opts.setupExtra) */
+  function setupExtra(model, lang) {
+    const x = {
+      tools: tools(model),
+      realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: "START_SENSITIVITY_HIGH", endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
+        prefixPaddingMs: 300, silenceDurationMs: 800 }, activityHandling: "START_OF_ACTIVITY_INTERRUPTS" },
+      contextWindowCompression: { triggerTokens: "16000", slidingWindow: { targetTokens: "8000" } },
+    };
+    if (/gemini-4-live|live-1/.test(model || "")) {
+      x.generationConfig = { speechConfig: { languageCode: lang === "en" ? "en-US" : "ar" }, mediaResolution: "MEDIA_RESOLUTION_LOW" };
+    }
+    return x;
+  }
+
+  // what she shows/says about herself (Egyptian Arabic)
+  const TEXT = {
+    noKey: "صوتي لسه مش شغال: مفتاح Gemini لازم ييجي من برنامجك على الموبايل (فريدة على التابلت)",
+    noCore: "صوتي لسه مش جاهز في النسخة دي",
+    noMic: "مش سامعاك: المايك مقفول عليّا",
+    quotaDay: "صوتي خلص النهارده، هيرجع الساعة ١٠ الصبح",
+    backoff: (m) => "صوتي تعبان شوية، هرجع أتكلم كمان " + (m <= 1 ? "دقيقة" : m === 2 ? "دقيقتين" : String(m).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]) + " دقايق"),
+    budget: "اتكلمنا كتير النهارده، صوتي هيرجع الساعة ١٠ الصبح",
+    night: "",
+  };
+
+  window.FaridaTablet = { API: 1, prompt, tools, setupExtra, REPLACE, TABLET_TOOLS, MOODS, TEXT, missing, apply };
+  if (window.FaridaVoice) window.FaridaVoice.tablet = window.FaridaTablet;
+})();

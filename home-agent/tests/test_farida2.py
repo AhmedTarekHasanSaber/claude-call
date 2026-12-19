@@ -1,0 +1,202 @@
+"""Farida 2, phase 1 (Dec 19): the tablet talks like the call's فريدة through the NAS's LAN server.
+python3.11 -W error::ResourceWarning -m unittest home-agent/tests/test_farida2.py"""
+from unittest import mock
+import json, os, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
+import agent  # noqa: E402
+
+# other test classes replace these for good; ours run on the real ones (taken before any test ran)
+REAL = {k: getattr(agent, k) for k in ("report", "diag", "handle", "devices", "devices_state")}
+REAL_PUBLISH = agent.ntfy.publish
+KEY, OTHER, GEMINI = "a" * 64, "b" * 64, "AIzaTESTKEY0123456789abcdefghijkl"
+
+
+class Farida2(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.port = s.getsockname()[1]; s.close()
+        old = (agent.FACE_PORT, agent.CLIPS)
+        agent.FACE_PORT, agent.CLIPS = cls.port, tempfile.mkdtemp()
+        threading.Thread(target=agent.serve_clips, daemon=True).start()
+        for _ in range(100):
+            try: socket.create_connection(("127.0.0.1", cls.port), 0.2).close(); break
+            except OSError: time.sleep(0.05)
+        agent.FACE_PORT, agent.CLIPS = old
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.saved = {k: getattr(agent, k) for k in ("FARIDA_FILE", "FARIDA_CONF")}
+        agent.FARIDA_FILE, agent.FARIDA_CONF = os.path.join(self.d, "farida.json"), os.path.join(self.d, "farida_conf.json")
+        self.diag, self.pub = [], []
+        for k, v in REAL.items(): setattr(agent, k, v)
+        agent.diag = lambda *a: self.diag.append(" ".join(map(str, a)))
+        agent.ntfy.publish = lambda *a, **k: self.pub.append(a)
+        agent.devices_state = lambda: {"cams": [], "tv": "on"}
+        agent._fout["q"].clear(); agent._fout["ids"].clear(); agent._fout["polled"] = 0.0; agent._fgate_said.clear()
+        agent._rep["q"] = []
+        self.assertTrue(agent._farida_paired(KEY, "10.0.0.40"))   # the tablet pairs first
+        self.diag.clear()
+
+    def tearDown(self):
+        for k, v in self.saved.items(): setattr(agent, k, v)
+        for k, v in REAL.items(): setattr(agent, k, v)
+        agent.ntfy.publish = REAL_PUBLISH
+        agent._rep["q"] = []
+
+    def req(self, path, body=None, key=KEY):
+        h = {"X-Farida-Key": key} if key else {}
+        data = None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
+        r = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, headers=h, method="GET" if data is None else "POST")
+        try:
+            with urllib.request.urlopen(r, timeout=10) as resp: return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            with e: return e.code, json.loads(e.read() or b"{}")
+
+    # -- the gate --
+    def test_gate_not_paired_and_not_lan(self):
+        for p, body in (("/farida/conf.json", None), ("/farida/hb", None), ("/farida/out?since=0", None),
+                        ("/farida/cmd", {"id": "x", "text": "y"}), ("/farida/devices", {"op": "get"})):
+            self.assertEqual(self.req(p, body, key=None)[0], 403, p)
+            self.assertEqual(self.req(p, body, key=OTHER)[0], 403, p)
+        with mock.patch.object(agent, "_via_of", return_value="ts"):   # Tailscale / not the home Wi-Fi: no, even with the key
+            code, b = self.req("/farida/conf.json")
+            self.assertEqual((code, b["error"]), (403, "home Wi-Fi only"))
+            self.assertEqual(self.req("/farida/cmd", {"id": "x", "text": "y"})[0], 403)
+        self.assertTrue(any("refused /farida/conf.json" in d and "not the paired tablet" in d for d in self.diag))
+        self.assertTrue(any("not the home Wi-Fi" in d for d in self.diag))
+        self.assertEqual(self.req("/farida/nope", {"a": 1})[0], 404)
+        self.assertEqual(self.req("/farida/cmd", b"x" * (17 * 1024))[0], 413)   # bodies are size-limited
+        self.assertEqual(self.req("/farida/cmd", b"{not json")[0], 400)
+
+    def test_cams_still_behind_the_same_gate(self):
+        with mock.patch.object(agent, "_farida_cams", return_value=[{"n": "Cam2"}]):
+            self.assertEqual(self.req("/farida/cams.json")[1]["cams"][0]["n"], "Cam2")
+            self.assertEqual(self.req("/farida/cams.json", key=OTHER)[0], 403)
+
+    # -- conf from the phone, over the Wi-Fi only --
+    def phone_set(self, conf, lan=True, mid="c-dev-1"):
+        m = {"id": mid, "kind": "devices", "command": json.dumps({"op": "set", "set": "farida_conf", "conf": conf})}
+        if lan: m["_lan"] = True
+        agent.devices(m)
+        return self.pub[-1][1]
+
+    def test_conf_round_trip_and_version(self):
+        self.assertEqual(self.req("/farida/conf.json")[1], {"key": "", "voice": "Kore", "lang": "ar", "call": "", "v": 0})
+        a = self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})
+        self.assertEqual(a["farida_conf"], {"v": 1, "key": True}); self.assertIn("state", a)
+        self.assertEqual(self.req("/farida/conf.json")[1], {"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة", "v": 1})
+        self.assertEqual(os.stat(agent.FARIDA_CONF).st_mode & 0o777, 0o600)
+        m0 = os.stat(agent.FARIDA_CONF).st_mtime_ns; time.sleep(0.02)
+        self.assertEqual(self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})["farida_conf"]["v"], 1)
+        self.assertEqual(os.stat(agent.FARIDA_CONF).st_mtime_ns, m0)   # nothing changed: not written again (NVMe first)
+        self.assertEqual(self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "en", "call": "حمادة"})["farida_conf"]["v"], 2)
+        self.assertEqual(self.phone_set({"key": "", "voice": "Aoede", "lang": "en", "call": "حمادة"})["farida_conf"], {"v": 3, "key": False})
+        self.assertEqual(self.req("/farida/conf.json")[1]["key"], "")   # an empty key clears it
+        self.assertIn("error", self.phone_set({"key": "bad key; rm -rf"}))
+        self.assertNotIn(GEMINI, json.dumps(self.diag, ensure_ascii=False) + json.dumps(self.pub[:-1], ensure_ascii=False))   # never in a log / an answer
+
+    def test_conf_refused_from_ntfy_and_from_the_tablet(self):
+        a = self.phone_set({"key": GEMINI}, lan=False)
+        self.assertIn("error", a); self.assertFalse(os.path.exists(agent.FARIDA_CONF))
+        self.assertIn("farida conf refused: not on the Wi-Fi", self.diag)
+        # the ntfy stream drops a smuggled "_lan" before on_cmd (commands()), so a signed ntfy message is refused too
+        ts = int(time.time() * 1000); cmd = json.dumps({"op": "set", "set": "farida_conf", "conf": {"key": GEMINI}})
+        msg = {"id": "c-dev-2", "kind": "devices", "command": cmd, "ts": ts, "sig": agent.signing.sign("c-dev-2", ts, cmd), "_lan": True}
+        with mock.patch.object(agent.ntfy, "stream", return_value=iter([msg])), mock.patch.object(agent, "devices") as dv:
+            agent.commands(); time.sleep(0.2)
+        self.assertNotIn("_lan", dv.call_args[0][0])
+        code, b = self.req("/farida/devices", {"op": "set", "set": "farida_conf", "conf": {"key": GEMINI}})   # the tablet can't set its own
+        self.assertEqual(code, 200); self.assertIn("error", b); self.assertFalse(os.path.exists(agent.FARIDA_CONF))
+        self.assertNotIn(GEMINI, json.dumps(self.diag))
+
+    def test_conf_through_the_lan_post_path(self):
+        ts = int(time.time() * 1000); cmd = json.dumps({"op": "set", "set": "farida_conf", "conf": {"key": GEMINI, "call": "أحمد"}})
+        obj = {"id": "c-dev-3", "kind": "devices", "command": cmd, "ts": ts, "sig": agent.signing.sign("c-dev-3", ts, cmd)}
+        r = urllib.request.Request(f"http://127.0.0.1:{self.port}/cc/in/cmd", data=json.dumps(obj).encode(), method="POST")
+        with urllib.request.urlopen(r, timeout=5) as resp: self.assertEqual(resp.status, 200)
+        for _ in range(50):
+            if os.path.exists(agent.FARIDA_CONF): break
+            time.sleep(0.05)
+        self.assertEqual(self.req("/farida/conf.json")[1]["call"], "أحمد")
+
+    # -- commands: the same handler as the phone's dial-call send_command --
+    def test_cmd_reaches_the_phones_handler(self):
+        calls = []
+        agent.handle = lambda *a, **k: calls.append((a, k))
+        ts = int(time.time() * 1000)
+        self.assertTrue(agent.on_cmd({"id": "c-1", "command": "افتح التلفزيون", "ts": ts, "sig": agent.signing.sign("c-1", ts, "افتح التلفزيون")}))
+        code, b = self.req("/farida/cmd", {"id": "u-1", "text": "افتح التلفزيون", "said": "افتح   التلفزيون يا فريدة"})
+        self.assertEqual((code, b), (200, {"ok": True, "id": "u-1"}))
+        self.assertEqual(self.req("/farida/cmd", {"id": "u-1", "text": "افتح التلفزيون"})[1].get("dup"), True)   # a retry runs once
+        self.assertEqual(self.req("/farida/cmd", {"id": "", "text": "x"})[0], 400)
+        for _ in range(50):
+            if len(calls) >= 2: break
+            time.sleep(0.05)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0], (("افتح التلفزيون",), {}))   # the phone's: unchanged
+        self.assertEqual(calls[1][1], {"origin": "farida", "cid": "u-1"})
+        self.assertEqual(calls[1][0][0], "افتح التلفزيون\n(كلامه زي ما اتكتب أوتوماتيك، ممكن تكون فيه كلمات متسمعة غلط فاعتمد على الطلب اللي فوق لو اختلفوا: «افتح التلفزيون يا فريدة»)")
+        self.assertEqual(agent._his_words("افتح التلفزيون يا فريدة", "التلفزيون"), "افتح التلفزيون يا فريدة")   # his words already in it
+
+    def test_answers_to_her_not_to_the_phone(self):
+        rep = []
+        agent.report = lambda t, *a: rep.append(t)
+        with mock.patch.object(agent, "run_claude", return_value=("**تمام** فتحت التلفزيون", "s1")):
+            agent._farida_out(0)   # she listens
+            agent.handle("افتح التلفزيون", origin="farida", cid="u-2")
+            self.assertEqual(rep, [])
+            agent._fout["polled"] = time.time() - 300   # her app closed meanwhile: the phone gets it too (not lost)
+            agent.handle("اقفل التلفزيون", origin="farida", cid="u-3")
+            self.assertEqual(rep, ["**تمام** فتحت التلفزيون"])
+            agent.handle("حاجة من الموبايل")   # the phone's own: a call as always
+            self.assertEqual(len(rep), 2)
+        items = agent._farida_out(0)
+        self.assertEqual([(x["id"], x["kind"], x["text"]) for x in items][:2], [("u-2", "answer", "تمام فتحت التلفزيون"), ("u-3", "answer", "تمام فتحت التلفزيون")])
+
+    def test_out_keeps_recent_items_and_reports_while_she_listens(self):
+        agent.report("تقرير قبل ما تسمع", None)
+        self.assertEqual(self.req("/farida/out?since=0")[1], [])   # she wasn't listening then
+        agent._farida_out_add("answer", "قديمة", "u-old"); agent._fout["q"][-1]["t"] = time.time() - 31 * 60
+        agent._farida_out_add("answer", "تمام", "u-9")
+        agent.report("الكهربا رجعت", None)   # she polled just now: the house's report is hers too
+        code, items = self.req("/farida/out?since=0")
+        self.assertEqual(code, 200)
+        self.assertEqual([(x["id"], x["kind"], x["text"]) for x in items], [("u-9", "answer", "تمام"), ("", "report", "الكهربا رجعت")])
+        self.assertEqual(self.req(f"/farida/out?since={items[0]['t']}")[1][0]["kind"], "report")   # since = only newer
+        self.assertEqual(self.req(f"/farida/out?since={time.time() + 5}")[1], [])
+        self.assertEqual(agent._rep["q"][-1][0], "الكهربا رجعت")   # the call to his phone still goes
+
+    # -- devices: the same handler, answered here --
+    def test_devices_answers_the_state(self):
+        code, b = self.req("/farida/devices", {"op": "get"})
+        self.assertEqual(code, 200)
+        self.assertEqual((b["kind"], b["state"]), ("devices", {"cams": [], "tv": "on"})); self.assertTrue(b["id"].startswith("f-dev-"))
+        self.assertEqual(self.pub, [])   # nothing to ntfy: the answer is hers
+        with mock.patch.object(agent, "_usage_view", return_value={"devices": [], "x": 1}):
+            self.assertEqual(self.req("/farida/devices", {"op": "usage"})[1]["usage"], {"devices": [], "x": 1})
+        seen = []
+        agent.devices = lambda m, out=None: (seen.append(m), out({"id": m["id"] + "-go", "go": {}}), out({"id": m["id"], "kind": "devices", "result": "ok"}))
+        code, b = self.req("/farida/devices", {"op": "act", "what": "desk", "args": ["status"]})
+        self.assertEqual(b["result"], "ok"); self.assertEqual(json.loads(seen[0]["command"])["what"], "desk")
+        self.assertTrue(seen[0]["_farida"]); self.assertNotIn("_lan", seen[0])
+
+    def test_hb_is_the_phones_heartbeat_plus_usage(self):
+        agent.ntfy.keep("hb", {"t": 1.0, "agent": "old"}); agent.ntfy.keep("hb", {"t": 2.0, "agent": "abc1234", "problems": []})
+        agent._fhb_u.update(t=0.0, u=None)
+        with mock.patch.object(agent, "_usage_view", return_value={"devices": [{"name": "TV"}]}):
+            code, b = self.req("/farida/hb")
+        self.assertEqual(code, 200)
+        self.assertEqual(b, {"t": 2.0, "agent": "abc1234", "problems": [], "u": {"devices": [{"name": "TV"}]}})
+
+    def test_no_key_in_diag(self):
+        self.phone_set({"key": GEMINI, "call": "أحمد"})
+        self.req("/farida/conf.json", key=OTHER); self.req("/farida/conf.json")
+        with mock.patch.object(agent, "_via_of", return_value="ts"): self.req("/farida/hb")
+        allx = json.dumps(self.diag, ensure_ascii=False)
+        self.assertNotIn(GEMINI, allx); self.assertNotIn(OTHER, allx); self.assertNotIn(KEY, allx)
+        self.assertTrue(self.diag)
+
+
+if __name__ == "__main__":
+    unittest.main()

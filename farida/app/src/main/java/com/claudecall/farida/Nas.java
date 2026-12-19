@@ -116,6 +116,40 @@ final class Nas {
         return r;
     }
 
+    /** A JSON POST to the NAS (Farida 2: /farida/cmd, /farida/devices), with her key. code 0 = no answer. */
+    static Res post(Context c, String path, String json, int timeoutMs) {
+        String b = base(c);
+        Res r = new Res();
+        if (b.isEmpty()) return r;
+        HttpURLConnection h = null;
+        try {
+            byte[] body = (json == null ? "{}" : json).getBytes("UTF-8");
+            h = (HttpURLConnection) new URL(b + "/" + path).openConnection();
+            h.setConnectTimeout(Math.min(timeoutMs, 4000)); h.setReadTimeout(timeoutMs);
+            h.setUseCaches(false); h.setDoOutput(true); h.setRequestMethod("POST");
+            h.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            h.setRequestProperty("X-Farida-Key", key(c));
+            h.setFixedLengthStreamingMode(body.length);
+            try (java.io.OutputStream o = h.getOutputStream()) { o.write(body); }
+            r.code = h.getResponseCode();
+            if (h.getContentType() != null) r.type = h.getContentType();
+            InputStream in = r.code < 400 ? h.getInputStream() : h.getErrorStream();
+            if (in != null) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                byte[] buf = new byte[16384]; int n;
+                while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                in.close();
+                r.body = o.toByteArray();
+            }
+        } catch (Exception e) {
+            r.code = 0;
+        } finally {
+            if (h != null) h.disconnect();
+        }
+        if (r.code == 0) forget(c, b);   // the next call looks for the NAS again (a POST is never sent twice by itself)
+        return r;
+    }
+
     /** A path on the NAS (e.g. "farida/home.json?v=1"); looks for the NAS again once when the saved one is gone. */
     static Res fetch(Context c, String path, int timeoutMs, boolean withKey) {
         String b = base(c);

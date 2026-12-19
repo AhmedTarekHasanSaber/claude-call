@@ -31,8 +31,27 @@
     return u.buffer;
   }
 
+  // deep merge for opts.setupExtra: objects merge, anything else (arrays, `tools`) replaces
+  function merge(a, b) {
+    const o = Object.assign({}, a);
+    for (const k of Object.keys(b || {})) {
+      const v = b[k];
+      if (v === undefined) continue;
+      if (v === null) { delete o[k]; continue; }
+      o[k] = k !== "tools" && v && typeof v === "object" && !Array.isArray(v) && o[k] && typeof o[k] === "object" && !Array.isArray(o[k]) ? merge(o[k], v) : v;
+    }
+    return o;
+  }
+
   class GeminiLive {
-    /** opts: {key, models[], voice, system, tools, onText(role,text), onLevel(who,v), onTool(call)->result, onTurnDone(), onError(msg), onReady()} */
+    /** opts: {key, models[], voice, system, tools, onText(role,text), onLevel(who,v), onTool(call)->result, onTurnDone(), onError(msg), onReady()}
+     *  Opt-ins (all off by default; the phone uses none of them, the tablet does):
+     *  external: true = no getUserMedia here: the host feeds 16 kHz PCM16 with feed(buf) (one shared mic, a pre-roll)
+     *  kick: null = begin() sends no opening text (he already spoke: the pre-roll is his turn)
+     *  setupExtra(model) -> object deep-merged into the setup (a null value deletes a key; `tools` replaces)
+     *  onTool may return {result, scheduling} (e.g. "SILENT") instead of a string
+     *  resume: a session-resumption handle ("" = ask for handles without one); onResumeHandle(handle) gets the new ones
+     *  onUsage(usageMetadata), url: the WebSocket endpoint instead of the key URL, micBoost: the gain instead of localStorage */
     constructor(opts) { this.o = opts; this.muted = !!opts.startMuted; this.sources = []; this.closed = false; }
 
     /** Opens the Gemini session without touching mic/speaker (can run while the phone is still ringing). */
@@ -53,6 +72,7 @@
     prime() {
       if (this.closed || !this.ws || this.ws.readyState !== 1 || this.primed) return;
       this.held = []; this.primed = true;
+      if (this.o.kick === null) return;
       this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(هو رفع السماعة دلوقتي ولسه ماقالش ولا كلمة. ابدأ إنت الكلام بصوتك على طول وقول الرسالة.)" }] }], turnComplete: true } }));
     }
     async begin() {
@@ -82,38 +102,46 @@
         bare.forEach((m) => this._handle(m));
         return true;
       }
+      if (this.o.kick === null) return true;   // no opening: he spoke first (opts.kick null)
       this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: this.o.kick || "(هو رفع السماعة دلوقتي ولسه ماقالش ولا كلمة. ابدأ إنت الكلام بصوتك على طول وقول الرسالة.)" }] }], turnComplete: true } }));
       return true;
     }
     /** what came back, for a call that stayed silent */
     diag() { return { model: this.model, primed: !!this.primed, held: this.heldN || 0, helloSec: this.heldSec || 0, helloRms: this.heldRms || 0, helloBad: !!this.heldBad, reprimes: this.reprimes || 0, toolsWhilePrimed: this.toolsWhilePrimed || 0, msgs: this.msgs || 0, last: this.lastKeys || "", ws: this.ws ? this.ws.readyState : -1, ctx: this.outCtx ? this.outCtx.state : "" }; }
     async start() { return (await this.connect()) && (await this.begin()); }
+    /** external mic (opts.external): one 16 kHz PCM16 chunk (ArrayBuffer / Int16Array) from the host; false = not sent */
+    feed(pcm) {
+      const buf = pcm && pcm.buffer && !(pcm instanceof ArrayBuffer) ? pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength) : pcm;
+      this.micChunks = (this.micChunks || 0) + 1;
+      if (!buf || this.muted || !this.ready || !this.ws || this.ws.readyState !== 1) return false;
+      this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(buf), mimeType: "audio/pcm;rate=16000" } } }));
+      this._keep(buf);
+      return true;
+    }
+    /** the Live API's «the mic stopped» (local silence): it ends his turn; the next feed() starts the audio again */
+    endAudio() {
+      if (this.ready && this.ws && this.ws.readyState === 1) { try { this.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); return true; } catch (e) {} }
+      return false;
+    }
     /** ms of model audio still queued to play. */
     get remainingMs() { return this.outCtx ? Math.max(0, (this.nextTime - this.outCtx.currentTime) * 1000) : 0; }
 
     async _audio() {
-      this.inCtx = new AudioContext({ sampleRate: 16000 });
+      if (!this.o.external) this.inCtx = new AudioContext({ sampleRate: 16000 });
       this.outCtx = new AudioContext({ sampleRate: 24000 });
       this.outGain = this.outCtx.createGain(); this.outGain.gain.value = 1.0;
       this.analyser = this.outCtx.createAnalyser(); this.analyser.fftSize = 256;
       this.outGain.connect(this.analyser); this.analyser.connect(this.outCtx.destination);
       this.nextTime = 0;
+      if (this.o.external) { this._levelLoop(); return; }   // the host owns the mic and calls feed()
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: {
         echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, voiceIsolation: true } });
       const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
       await this.inCtx.audioWorklet.addModule(url);
       const src = this.inCtx.createMediaStreamSource(this.stream);
       this.node = new AudioWorkletNode(this.inCtx, "mic");
-      // clean + lift the voice before Gemini hears it: cut rumble, even out loud/quiet, then boost.
-      // Quiet or far-away speech (phone on the table, speaker on) was the main reason it missed words.
-      const hp = this.inCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 90;
-      const comp = this.inCtx.createDynamicsCompressor();
-      comp.threshold.value = -42; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
-      // 2.2 on top of the phone's own gain and the compressor clipped loud words, and the speech-to-text got them wrong
-      const lift = this.inCtx.createGain(); lift.gain.value = +(localStorage.getItem("micBoost2") || 1.6);
-      const limit = this.inCtx.createDynamicsCompressor();   // a ceiling: nothing reaches Gemini clipped
-      limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.1;
-      src.connect(hp); hp.connect(comp); comp.connect(lift); lift.connect(limit); limit.connect(this.node);
+      const chain = GeminiLive.micChain(this.inCtx, this.o.micBoost != null ? +this.o.micBoost : +(localStorage.getItem("micBoost2") || 1.6));
+      src.connect(chain.input); chain.output.connect(this.node);
       this.node.port.onmessage = (e) => {
         if (e.data.rms !== undefined) {
           this.micMax = Math.max(this.micMax || 0, e.data.rms);
@@ -130,14 +158,36 @@
       this._levelLoop();
     }
 
+    /** The voice clean-up before Gemini hears it (shared: the tablet's own mic goes through the same chain).
+     *  Returns {input, output} nodes on ctx. */
+    static micChain(ctx, boost) {
+      // clean + lift the voice before Gemini hears it: cut rumble, even out loud/quiet, then boost.
+      // Quiet or far-away speech (phone on the table, speaker on) was the main reason it missed words.
+      const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 90;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -42; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
+      // 2.2 on top of the phone's own gain and the compressor clipped loud words, and the speech-to-text got them wrong
+      const lift = ctx.createGain(); lift.gain.value = boost == null ? 1.6 : boost;
+      const limit = ctx.createDynamicsCompressor();   // a ceiling: nothing reaches Gemini clipped
+      limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.1;
+      hp.connect(comp); comp.connect(lift); lift.connect(limit);
+      return { input: hp, output: limit };
+    }
+
+    _setup(model, s) {
+      if (this.o.resume != null) s.sessionResumption = this.o.resume ? { handle: this.o.resume } : {};
+      if (this.o.setupExtra) { const x = this.o.setupExtra(model); if (x) s = merge(s, x); }
+      return s;
+    }
+
     _connect(model) {
       return new Promise((resolve) => {
         let settled = false;
         const done = (v) => { if (!settled) { settled = true; resolve(v); } };
         this.ready = false;
-        const ws = this.ws = new WebSocket(WS + encodeURIComponent(this.o.key));
+        const ws = this.ws = new WebSocket(this.o.url || WS + encodeURIComponent(this.o.key));
         const timer = setTimeout(() => { try { ws.close(); } catch (e) {} done(false); }, 12000);
-        ws.onopen = () => ws.send(JSON.stringify({ setup: {
+        ws.onopen = () => ws.send(JSON.stringify({ setup: this._setup(model, {
           model: "models/" + model,
           generationConfig: { responseModalities: ["AUDIO"],
             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: this.o.voice } } } },
@@ -147,7 +197,7 @@
           realtimeInputConfig: { automaticActivityDetection: {
             startOfSpeechSensitivity: "START_SENSITIVITY_HIGH", endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
             prefixPaddingMs: 300, silenceDurationMs: 850 } }   // 1100 felt slow: it answered long after he stopped
-        } }));
+        }) }));
         ws.onmessage = async (ev) => {
           const txt = typeof ev.data === "string" ? ev.data : await ev.data.text();
           let m; try { m = JSON.parse(txt); } catch (e) { return; }
@@ -228,6 +278,8 @@
         return;
       }
       if (m.goAway) this.o.onGoAway && this.o.onGoAway(m.goAway);
+      if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.newHandle && m.sessionResumptionUpdate.resumable !== false && this.o.onResumeHandle) this.o.onResumeHandle(m.sessionResumptionUpdate.newHandle);
+      if (m.usageMetadata && this.o.onUsage) this.o.onUsage(m.usageMetadata);
       const sc = m.serverContent;
       if (sc) {
         if (sc.interrupted) this._flush();
@@ -250,6 +302,10 @@
         // a tool may answer later (a Promise: the desk moves, then says where it stopped)
         Promise.all(m.toolCall.functionCalls.map(async (fc) => {
           let result; try { result = await this.o.onTool(fc); } catch (e) { result = "حصلت مشكلة: " + (e && e.message || e); }
+          if (result && typeof result === "object" && "result" in result) {   // {result, scheduling} (opt-in: the phone returns text)
+            const r = { result: result.result || "ok" }; if (result.scheduling) r.scheduling = result.scheduling;
+            return { id: fc.id, name: fc.name, response: r };
+          }
           return { id: fc.id, name: fc.name, response: { result: result || "ok" } };
         })).then((responses) => { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); });
       }

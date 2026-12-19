@@ -1,5 +1,5 @@
 {
-  "version": 267,
+  "version": 268,
   "files": [
     "app/app.js",
     "app/config.json",
@@ -9,6 +9,7 @@
     "app/index.html",
     "app/live.js",
     "app/style.css",
+    "app/voice-core.js",
     "index.html",
     "samples/index.json"
   ]

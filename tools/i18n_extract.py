@@ -113,7 +113,10 @@ def from_py(path):
 
 def main():
     units = []
-    units += from_js(os.path.join(ROOT, "web/app/app.js"), stop="  const TOOLS = [{ functionDeclarations: [")
+    # app.js up to the router (the call's prompts and tools moved to voice-core.js on Dec 19: prompts are not UI); of
+    # voice-core.js only its top, the number/time words the app's screens show too
+    units += from_js(os.path.join(ROOT, "web/app/app.js"), stop="  // ---------- router ----------")
+    units += from_js(os.path.join(ROOT, "web/app/voice-core.js"), stop="  // ---- voice-core: prompts and tool texts below (prompts are not UI) ----")
     units += from_js(os.path.join(ROOT, "web/app/live.js"))
     units += from_py(os.path.join(ROOT, "home-agent/agent.py"))
     seen, out = set(), []

@@ -1,3 +1,5 @@
+// Farida 2 (he said Dec 19): her FACE is home; the clock, the weather and the cameras are «gadget» screens she brings
+// in with a little fetch animation when he asks by voice (FaridaUI.show, from talk.js), and takes back after a while.
 // Farida's screen (he asked Dec 19: «ال interface بتاعها يتغير لساعه المكتب و … ال weather condetions او حتي تعرضلي
 // الكاميرات», with a photo of his flip clock). Three places: the clock (a flip clock like his, the date, the weather
 // now and the next hours, her eyes small above it), the weather in full (its own page), and her face (the eyes full
@@ -208,8 +210,8 @@
     svg.innerHTML = s;
   }
 
-  // ---------------- places: the clock, the weather, her face
-  let mode = "face", lastTouch = Date.now();
+  // ---------------- places: her face (home), and the «gadget» screens she brings in: the clock, the weather, the cameras
+  let mode = "face", lastTouch = Date.now(), holdUntil = 0;
   function go(m) {
     if (m === mode) return;
     mode = m;
@@ -222,6 +224,67 @@
     lastTouch = Date.now();
   }
   window.go = go;
+
+  // Farida 2 (he said Dec 19): she FETCHES a screen when he asks by voice: her eyes look where it comes from, a little
+  // hop, then the screen flies in from that side with a bounce while her eyes shrink onto it; back to her face the
+  // screen falls back into her eyes. Resolves once it is in place.
+  const FROM = { clock: [-.75, -.65], weather: [.75, -.7], cameras: [.9, .05] };
+  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  let showing = Promise.resolve();
+  function show(name, opts) {
+    name = { date: "clock", time: "clock", camera: "cameras", cams: "cameras", home: "face" }[name] || name;
+    if (!["clock", "weather", "cameras", "face"].includes(name)) return Promise.resolve(false);
+    const hold = (opts && opts.hold) || (name === "weather" ? 75000 : 120000);
+    showing = showing.then(() => fetchIn(name, hold)).catch(() => false);
+    return showing;
+  }
+  async function fetchIn(name, hold) {
+    lastTouch = Date.now();
+    if (name === "face") {
+      if (mode === "face") return true;
+      const el = $(mode);
+      UI.lastAnim = { name: "face", from: mode };
+      if (el && el.animate) { const s = $(mode === "weather" ? "spotWeather" : "spotClock").getBoundingClientRect();
+        el.style.transformOrigin = `${s.left + s.width / 2}px ${s.top + s.height / 2}px`;
+        await anim(el, [{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.08)", opacity: 0 }], 420, "cubic-bezier(.5,0,.75,0)");
+        el.style.opacity = "0"; setTimeout(() => { el.style.opacity = ""; el.style.transformOrigin = ""; }, 700); }
+      go("face"); Face.set("pleased", 1400); Face.bounce();
+      return true;
+    }
+    if (mode !== "face") go("face");   // from one screen to another: through her face, so she fetches the new one
+    const [lx, ly] = FROM[name];
+    UI.lastAnim = { name: name, from: lx < 0 ? "left" : "right" };
+    Face.set("curious", 1200); Face.look(lx, ly, 1100);
+    await pause(420);
+    Face.bounce();
+    if (name === "cameras") {
+      const card = $("fetchCard");
+      card.className = "on cams"; card.innerHTML = ph("video-camera");
+      await anim(card, [{ transform: `translate(${lx * 46}vw, ${ly * 40}vh) scale(.1) rotate(${lx * 30}deg)`, opacity: 0 },
+        { transform: "translate(0,0) scale(1.08) rotate(0)", opacity: 1, offset: .75 }, { transform: "scale(1)", opacity: 1 }], 620, "cubic-bezier(.2,.8,.3,1.1)");
+      Face.set("happy", 1400);
+      if (NAT && NAT.cams) { NAT.cams(); setTimeout(() => card.classList.remove("on"), 900); }
+      else { toast("الكاميرات بتشتغل على التابلت بس"); setTimeout(() => card.classList.remove("on"), 1600); }
+      return true;
+    }
+    holdUntil = Date.now() + hold;
+    go(name);
+    const el = $(name);
+    if (el && el.animate) {
+      el.style.transformOrigin = `${(lx + 1) * 50}% ${(ly + 1) * 50}%`;
+      await anim(el, [{ transform: `translate(${lx * 30}vw, ${ly * 30}vh) scale(.12) rotate(${lx * 14}deg)`, opacity: 0 },
+        { transform: "translate(0,0) scale(1.04) rotate(0)", opacity: 1, offset: .72 }, { transform: "none", opacity: 1 }], 700, "cubic-bezier(.2,.8,.3,1.1)");
+    }
+    Face.set("happy", 1500);
+    return true;
+  }
+  function anim(el, frames, ms, easing) {
+    return new Promise((ok) => {
+      try { const a = el.animate(frames, { duration: ms, easing: easing }); a.onfinish = () => ok(); a.oncancel = () => ok(); setTimeout(ok, ms + 200); }
+      catch (e) { ok(); }
+    });
+  }
+  const UI = window.FaridaUI = { show, go, get mode() { return mode; }, lastAnim: null };
 
   function placeFace() {   // the one canvas of her eyes: full screen for her face, else shrunk onto the page's spot
     const box = $("faceBox");
@@ -240,8 +303,8 @@
   }
 
   // taps and swipes
-  $("spotClock").addEventListener("click", () => { go("face"); Face.react("greet"); });
-  $("spotWeather").addEventListener("click", () => { go("face"); Face.react("greet"); });
+  $("spotClock").addEventListener("click", () => { show("face"); Face.react("greet"); });
+  $("spotWeather").addEventListener("click", () => { show("face"); Face.react("greet"); });
   $("wnow").addEventListener("click", () => go("weather"));
   $("hours").addEventListener("click", () => go("weather"));
   $("wBack").innerHTML = ph("x-circle");
@@ -249,6 +312,7 @@
   $("faceClock").addEventListener("click", () => go("clock"));
   $("camIc").innerHTML = ph("video-camera");
   $("camsBtn").addEventListener("click", () => { if (NAT && NAT.cams) NAT.cams(); else toast("الكاميرات بتشتغل على التابلت بس"); });
+  window.toast = toast;
   let sw = null;
   addEventListener("pointerdown", (e) => { lastTouch = Date.now(); Face.seen(); sw = { x: e.clientX, y: e.clientY }; }, true);
   addEventListener("pointerup", (e) => {
@@ -259,11 +323,11 @@
     else if (dx > 0 && mode === "weather") go("clock");
   }, true);
 
-  // back to the clock by itself: the weather after a minute untouched, her face after 45 s
+  // back to her face by itself (her face is home): a screen she brought stays while he wants it, then she takes it back
   setInterval(() => {
-    const idle = Date.now() - lastTouch;
-    if (mode === "weather" && idle > 60000) go("clock");
-    if (mode === "face" && idle > 45000 && !(window.Senses && Date.now() - lastTouch < 0)) go("clock");
+    const idle = Date.now() - Math.max(lastTouch, holdUntil - 60000);
+    if (mode === "weather" && idle > 60000) show("face");
+    if (mode === "clock" && idle > 90000) show("face");
   }, 3000);
 
   // ---------------- light: the tablet's own brightness by the hour and by whether anyone is there
@@ -273,22 +337,21 @@
     const h = new Date().getHours(), night = h >= 23 || h < 6, asleep = Face.sleeping && Face.expression === "asleep";
     document.body.classList.toggle("night", night && !asleep);
     document.body.classList.toggle("asleep", asleep);
-    if (asleep && mode !== "clock") go("clock");
+    if (asleep && mode !== "face") go("face");   // asleep: on her face, the screen dimmed
     const b = asleep ? (night ? .02 : .08) : night ? .15 : -1;   // -1 = the tablet's own setting
     if (NAT && NAT.brightness && b !== lastB) { lastB = b; NAT.brightness(b); }
   }
   setInterval(light, 4000);
 
-  window.onNativeResume = () => { lastTouch = Date.now(); placeFace(); if (Date.now() - homeAt > 5 * 60000) loadHome(); };
+  window.onNativeResume = () => { lastTouch = Date.now(); placeFace(); if (Date.now() - homeAt > 5 * 60000) loadHome(); $("fetchCard").classList.remove("on"); };
   window.onNativePause = () => {};
 
-  // ---------------- start: she wakes up big, then takes her place above the clock
+  // ---------------- start: she wakes up on her face (her home); ?page=clock|weather opens a screen (for checking)
   tick();
   renderWeather();
   loadHome();
   const q = location.search;
   if (/[?&]page=weather/.test(q)) go("weather");
-  else if (/[?&]page=face/.test(q) || /[?&](demo|face=)/.test(q)) go("face");
-  else setTimeout(() => { if (mode === "face" && Date.now() - lastTouch > 2500) go("clock"); }, 3200);
+  else if (/[?&]page=clock/.test(q)) go("clock");
   setTimeout(light, 3000);
 })();

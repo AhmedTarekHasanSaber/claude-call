@@ -4,6 +4,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
+const WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');   // voice/* = web/app/{live.js, voice-core.js, config.json} (copied by Gradle)
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', txt: 'text/plain' };
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -31,8 +32,8 @@ async function open(b, { nas = 'ok', native = false, query = '' } = {}) {
       if (p === 'nas/farida/home.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(home(2)) });
       return route.fulfill({ status: 404, body: '' });
     }
-    const f = path.join(ASSETS, p);
-    if (!f.startsWith(ASSETS) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
+    const base = p.startsWith('voice/') ? WEBAPP : ASSETS, f = path.join(base, p.replace(/^voice\//, ''));
+    if (!f.startsWith(base) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
     route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
   });
   if (native) await page.addInitScript(() => {
@@ -40,7 +41,7 @@ async function open(b, { nas = 'ok', native = false, query = '' } = {}) {
     window.FaridaNative = { version: () => 1, cams: () => window.__nat.push('cams'), update: (v) => window.__nat.push('update ' + v),
       owner: () => false, brightness: (v) => window.__nat.push('bright ' + v) };
   });
-  await page.goto('https://farida.app/index.html' + query);
+  await page.goto('https://farida.app/index.html' + (query || '?noears'));
   return { page, errs };
 }
 
@@ -49,12 +50,15 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
 
 (async () => {
   const b = await chromium.launch();
-  // 1. she wakes up big, then takes her place above the clock
+  // 1. her face is home (Farida 2): she wakes up big and stays; the clock is a screen she fetches
   const { page, errs } = await open(b, { native: true });
   await page.waitForTimeout(800);
   check(await page.evaluate(() => document.body.classList.contains('face') && Face.full), 'starts with her face full screen');
   await page.waitForTimeout(3600);
-  check(await page.evaluate(() => document.getElementById('clock').classList.contains('on') && !document.body.classList.contains('face') && !Face.full), 'then the clock');
+  check(await page.evaluate(() => document.body.classList.contains('face') && Face.full && FaridaUI.mode === 'face'), 'her face stays home');
+  check(await page.evaluate(() => getComputedStyle(document.getElementById('ver')).opacity === '0'), 'the version hides on her full face');
+  await page.evaluate(() => FaridaUI.show('clock')); await page.waitForTimeout(400);
+  check(await page.evaluate(() => document.getElementById('clock').classList.contains('on') && !document.body.classList.contains('face') && !Face.full && FaridaUI.lastAnim.name === 'clock'), 'she brings the clock in');
   // 2. the flip clock: 12-hour, no leading zero, AM/PM, seconds, the date in English
   const c = await page.evaluate(() => ({ h: document.querySelector('#cardH .h.t span').textContent, m: document.querySelector('#cardM .h.t span').textContent,
     ap: document.getElementById('ampm').textContent, s: document.getElementById('secs').textContent, d: document.getElementById('date').textContent, hour: new Date().getHours() }));
@@ -87,17 +91,35 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   // 6. no NAS: the clock still runs and says it is looking, no errors
   const down = await open(b, { nas: 'down' });
   await down.page.waitForTimeout(4500);
+  await down.page.evaluate(() => FaridaUI.go('clock')); await down.page.waitForTimeout(600);
   check(await down.page.evaluate(() => /Looking for the house/.test(document.getElementById('wnow').textContent) && document.querySelector('#cardM .h.t span').textContent.length === 2), 'NAS down: clock + «Looking for the house»');
   await down.page.click('#camsBtn'); await down.page.waitForTimeout(300);
   check(await down.page.evaluate(() => document.getElementById('toast').classList.contains('on')), 'outside the tablet, Cameras says so');
   fails.push(...down.errs);
-  // 7. every expression draws without an error
-  const ex = await open(b, { nas: 'down', query: '?face=wink' });
+  // 7. every expression draws without an error (shy with her blush, heart eyes too)
+  const ex = await open(b, { nas: 'down', query: '?face=wink&noears' });
   await ex.page.waitForTimeout(3000);
-  for (const n of ['happy', 'joy', 'pleased', 'love', 'sad', 'angry', 'surprised', 'sleepy', 'asleep', 'dizzy', 'thinking', 'curious', 'scared', 'suspicious', 'listening'])
+  for (const n of ['happy', 'joy', 'pleased', 'love', 'heart', 'shy', 'blush', 'excited', 'sad', 'angry', 'surprised', 'sleepy', 'asleep', 'dizzy', 'thinking', 'curious', 'scared', 'suspicious', 'listening'])
     await ex.page.evaluate((n) => Face.set(n), n), await ex.page.waitForTimeout(120);
+  check(await ex.page.evaluate(() => { Face.set('shy'); return Face.expression === 'shy' && Face.moods().includes('love'); }), 'shy and heart eyes are moods');
   fails.push(...ex.errs);
   await b.close();
+  // 8. the tablet prompt only reframes the phone's: every swap's text must still be in the phone's dial prompt
+  {
+    const vm = require('vm'), w = {}; w.window = w; vm.createContext(w);
+    vm.runInContext(fs.readFileSync(path.join(WEBAPP, 'voice-core.js'), 'utf8'), w);
+    vm.runInContext(fs.readFileSync(path.join(ASSETS, 'voice-tablet.js'), 'utf8'), w);
+    for (const v of ['Kore', 'Puck']) { const m = w.FaridaTablet.missing(v); check(!m.length, `voice-tablet swaps missing from the phone prompt (${v}): ${m.join(' | ').slice(0, 200)}`); }
+    const p = w.FaridaTablet.prompt('Kore', 'ar', '');
+    check(!/صاحب التليفون|بيكلمك من موبايل|إنت اللي بترد على مكالمته/.test(p), 'no call framing left in the tablet prompt');
+    check(/^LANGUAGE:/.test(w.FaridaTablet.prompt('Puck', 'en', '')), 'English through the phone\'s withLang');
+  }
+  // 9. her voice (Gemini Live faked): its own file, run from here so this one command checks all of her
+  {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'voice_ui.js')], { encoding: 'utf8', timeout: 180000 });
+    const out = (r.stdout || '') + (r.stderr || '');
+    if (out.trim().split('\n').pop() !== 'no errors') fails.push('voice_ui.js: ' + out.trim().slice(-800));
+  }
   if (fails.length) { console.log('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('no errors');
 })();

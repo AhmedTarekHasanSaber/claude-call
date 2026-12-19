@@ -66,7 +66,30 @@
     prev = g;
   }
 
-  // ---- mic
+  // ---- mic: the loudness against the room's hum. Farida 2: ears.js holds the one mic; its frames come here (every
+  //      60 ms) with the same startle / listening rules, so the page never opens two mics
+  let loudSince = 0, lastLoud = 0;
+  function hear(rms) {
+    const now = performance.now();
+    sense.level = rms;
+    sense.floor = rms < sense.floor ? sense.floor * .9 + rms * .1 : sense.floor * .999 + rms * .001;   // the room's hum
+    const over = rms / Math.max(sense.floor, .002);
+    if (over > 9 && rms > .12 && now - lastLoud > 4000) {        // a bang, a clap, a door
+      lastLoud = now; Face.seen(); Face.react("startle");
+    } else if (over > 3.2 && rms > .02) {                         // someone talking near her
+      if (!loudSince) loudSince = now;
+      if (now - loudSince > 600) { Face.seen(); if (Face.expression === "neutral" || Face.expression === "bored") Face.set("listening", 1500); }
+    } else loudSince = 0;
+  }
+  function earsMic() {
+    sense.mic = "ears";
+    let sq = 0, k = 0;
+    Ears.on("frame", () => {
+      sq += Ears.level * Ears.level; k++;
+      if (k === 3) { hear(Math.sqrt(sq / 3)); sq = 0; k = 0; }
+      sense.mic = Ears.state === "on" ? "on" : Ears.state;
+    });
+  }
   async function startMic() {
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
@@ -101,6 +124,6 @@
     Face.status(`Farida ${v}${own} · camera ${sense.cam} · mic ${sense.mic}\nmotion ${(sense.motion * 100).toFixed(1)}% · light ${sense.lum.toFixed(0)} · sound ${sense.level.toFixed(3)} (room ${sense.floor.toFixed(3)}) · ${Face.expression}`);
   }, 300);
 
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { startCamera(); startMic(); }
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { startCamera(); if (window.Ears) earsMic(); else startMic(); }
   else { sense.cam = sense.mic = "not on this page"; }
 })();

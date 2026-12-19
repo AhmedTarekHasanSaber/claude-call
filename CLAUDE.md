@@ -162,7 +162,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   once, a picture counts as activity (no silent hang-up), the call may go 15 min while showing. APK 38 also asks for the
   camera permission (`WebActivity.onPermissionRequest` waits for Android's answer). Test: `show_ui.js`.
 - «المزيد» in a call: change the voice mid-call (reconnects with resume). Mic chain: gain 1.6 + limiter (2.2 clipped), turn end after 850 ms silence. Calls with no sound: the ringback stops on Claude's sound, not its words (the words can come seconds earlier); the speaker context is resumed if paused; no audio 10 s after answering = drop that session and open a fresh Gemini one, still silent 9 s later = the phone's own voice (the robotic one he hates, last resort); every call is logged even with nothing on screen, `tl` is its timeline (answered, gemini on, ai text/sound, silent, tool, submit, phone voice, finish, in seconds); the `-log` entry's `noSound` says what each silent session got back (model, primed, held, msgs, last keys, ws, ctx); the `-log` entry's `audio` has chunks / firstMs / ctx to see why.
-- Every finished call is reviewed from the `-log` topic; lessons go into `STYLE_NOTES` in `web/app/app.js`.
+- Every finished call is reviewed from the `-log` topic; lessons go into `STYLE_NOTES` in `web/app/voice-core.js`.
   The NAS keeps every call's `-log` entry in `/data/calls/<YYYY-MM>.jsonl` (ntfy keeps 12 h only) and sends a call with a problem to `-diag` as `call-issue` (`call_issues`: no sound, no audio played, phone voice, hung up before speaking, short silent report, Gemini error, drops, gaps). The log is read every minute; a call he made that broke before anything was done (`_lost_request`: dial, his words, nothing sent, an issue) is handed to Claude on the NAS at once (`handle`) to do what he asked, check it and tell him. end_call before anything was said or heard is refused (17:36 usage call hung up silently). The ollama load on the NAS is the owner's TarekAIBrain (`llm_queue.py` cron every 5 min, `nas_status.py` polls it): on purpose.
 - NAS agent (`home-agent/`): updates itself from GitHub every 10 min (compiles the new .py first with the NAS Python 3.11,
   rolls back if the container does not stay up); «حدّث الـ NAS» does the same now. After 20 min of jobs back to back the update goes anyway (`nas_update(force=True)`; Dec 13 the refusal inside `nas_update` held it 2 h). Keep it Python 3.11 compatible. Before deploying, `_verify` also imports agent.py from a folder holding only the *.py files (as the image has them): Dec 12 a version that read a `router/` folder at start crash-looped all night, and the rollback failed (data/ not writable by the update script, so deployed_sha stayed wrong). Now the way back is `RUNNING` (the code in use), and at start `check_rollback` marks a version that didn't stay up as bad (`/data/bad_shas.json`, not auto-retried). Rescue: after 10 min up the agent copies its *.py to `/data/good` (`save_good_once`); `entrypoint.sh` runs the agent as a child (forwarding SIGTERM so a stop stays clean) and, when it dies within 2 min, runs that copy instead (`/tmp/rescue`, `/data/rescue.log`); the rescued agent sees it isn't the deployed version and marks it bad.
@@ -262,6 +262,18 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   is a full «gadget» screen (clock/date, weather, cameras, …) she fetches with an animation when asked by voice, no
   buttons; she recognizes the owner and calls him by his chosen name, remembers talks, meets strangers with a police
   act until they give a name, then greets them; her face reacts (kiss → shy, «بحبك» → heart eyes).
+- Farida 2 phase 1 (APK 2, Dec 19): her persona/tools are `web/app/voice-core.js` (`window.FaridaVoice`, moved verbatim
+  from app.js; call-review lessons now go into `STYLE_NOTES` THERE; `prompt_snap_ui.js` keeps the prompts byte-identical,
+  change fixtures only with `UPDATE_SNAP=1` when meant; `tool_ui.js` keeps tool answers word for word). The farida Gradle
+  build copies live.js + voice-core.js + config.json into assets/voice/ (no copy in git). Tablet: `voice-tablet.js`
+  (face-to-face wrapper, 7 exact swaps checked by page_ui), `ears.js` (one mic, AEC, 8 s pre-roll, VAD), `talk.js`
+  (Gemini Live sessions, tools via NAS, 40 sessions/90 min a day, 1011 backoff 1/2/5/10 min), `FaridaUI.show` (screens
+  fetched with an animation, back to her face after 60-90 s), moods shy/blush/heart/excited; POSTs go through
+  `FaridaNative.nasPost`. NAS: `/farida/conf.json|hb|out` GET, `/farida/cmd|devices` POST, one gate `_farida_gate`
+  (LAN + paired, like cams.json); conf in `/data/farida_conf.json` (600) from the phone's «فريدة على التابلت» row, ONLY
+  via LAN `/cc/in/cmd` (`_lan`); her command's answer goes to her `/farida/out`, to the phone only if she hasn't polled
+  for 2 min. Tests: `test_farida2.py`, `farida_tab_ui.js`, `live_opts_ui.js`, `farida/tests/voice_ui.js` (run by page_ui).
+  Not yet measured on the MatePad: echo, 16 kHz audio, the VAD thresholds. Phase 2: knowing faces, memory, police act.
 - Farida's updates go to the tablet DIRECTLY, never as a chat attachment (a basic rule he set Dec 19: «عايزك تبعت
   التحديثات direct بنفس اسلوب فريده اللي عالموبايل لان التعامل مع التابلت ده فال share صعب جدا»): push `dist/farida.apk`
   + `dist/farida-version.json` and she takes it herself (build 1: from the NAS's `/farida/app.apk` once `home.app` is

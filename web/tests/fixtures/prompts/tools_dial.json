@@ -1,0 +1,122 @@
+[
+ {
+  "functionDeclarations": [
+   {
+    "name": "send_command",
+    "description": "ابعت طلب المستخدم لمساعد البيت (Claude على الـ NAS) عشان ينفذه.",
+    "parameters": {
+     "type": "OBJECT",
+     "properties": {
+      "command": {
+       "type": "STRING",
+       "description": "الطلب بكلامه هو وبكل تفاصيله (إمتى، كام، أنهي)، بالعربي المصري زي ما قاله، من غير تلخيص ولا كلام إنجليزي"
+      }
+     },
+     "required": [
+      "command"
+     ]
+    }
+   },
+   {
+    "name": "desk",
+    "description": "مكتبه اللي في الشغل (مكتب كهربا بيطلع وينزل). لطلبات المكتب استخدم دي على طول بدل send_command. بترجع لما المكتب يقف وتقول وقف على كام.",
+    "parameters": {
+     "type": "OBJECT",
+     "properties": {
+      "action": {
+       "type": "STRING",
+       "enum": [
+        "up",
+        "down",
+        "work",
+        "height",
+        "stop",
+        "status"
+       ],
+       "description": "up = ارفع المكتب (وضع الوصول)، down = نزّله (وضع المشي)، work = ظبطه للشغل / أنا في الشغل (وضع الشغل)، height = ارتفاع معيّن بالسنتي في cm، stop = وقّفه، status = هو على كام دلوقتي"
+      },
+      "cm": {
+       "type": "NUMBER",
+       "description": "الارتفاع بالسنتي من ٦٨ لـ ١٣٣، مع height بس. لو قال «علّيه ٥ سم» أو «نزّله شوية» اعمل status الأول واحسب الرقم من ارتفاعه دلوقتي"
+      }
+     },
+     "required": [
+      "action"
+     ]
+    }
+   },
+   {
+    "name": "house_status",
+    "description": "حالة البيت دلوقتي على طول من غير ما تبعت طلب: النت النهارده والشهر ده ومين بيسحب وفي إيه، المشاكل المفتوحة، آخر قطع كهربا، آخر حاجة حصلت، والـ NAS شغال ولا لأ. استخدمها لأسئلة زي «مين بيسحب نت؟» «استهلكنا كام؟» «النور قطع امتى؟» «فيه مشاكل؟» بدل send_command.",
+    "parameters": {
+     "type": "OBJECT",
+     "properties": {}
+    }
+   },
+   {
+    "name": "device_internet",
+    "description": "اقطع النت عن جهاز في البيت أو رجّعهوله، أو اعرف هو مقطوع ولا لأ (الراوتر بيعملها على طول). لطلبات زي «اقطع النت عن التابلت ساعة» «رجّع النت للتلفزيون» استخدم دي بدل send_command. لو مش عارف اسم الجهاز بالظبط ابعت اللي قاله وهترجعلك قايمة الأسماء.",
+    "parameters": {
+     "type": "OBJECT",
+     "properties": {
+      "device": {
+       "type": "STRING",
+       "description": "اسم الجهاز زي ما هو في القايمة (غالبا إنجليزي زي Galaxy-Tab أو DESKTOP-…)، أو زي ما قاله لو لسه معاكش القايمة"
+      },
+      "action": {
+       "type": "STRING",
+       "enum": [
+        "pause",
+        "resume",
+        "status",
+        "schedule",
+        "unschedule"
+       ],
+       "description": "pause = اقطع النت دلوقتي، resume = رجّعه، status = هو مقطوع ولا لأ، schedule = اقطعه كل يوم من from لـ until (الراوتر بيعملها لوحده)، unschedule = شيل الجدول ده"
+      },
+      "from": {
+       "type": "STRING",
+       "description": "مع schedule: من الساعة كام كل يوم HH:MM ٢٤ ساعة، زي 23:00"
+      },
+      "minutes": {
+       "type": "NUMBER",
+       "description": "مع pause: كام دقيقة (ساعة = 60). صفر أو من غيرها = لحد ما يرجّعه هو"
+      },
+      "until": {
+       "type": "STRING",
+       "description": "مع pause بدل minutes، أو مع schedule: لحد الساعة كام بصيغة HH:MM ٢٤ ساعة، زي «لحد الصبح» = 07:00"
+      }
+     },
+     "required": [
+      "device",
+      "action"
+     ]
+    }
+   },
+   {
+    "name": "reply_house",
+    "description": "رده على سؤال البيت (الـ NAS) اللي قلتهوله في المكالمة دي. استخدمها بدل send_command لما يكون بيرد على سؤال البيت.",
+    "parameters": {
+     "type": "OBJECT",
+     "properties": {
+      "answer": {
+       "type": "STRING",
+       "description": "رده بكلامه هو بالظبط، بالمصري"
+      }
+     },
+     "required": [
+      "answer"
+     ]
+    }
+   },
+   {
+    "name": "end_call",
+    "description": "اقفل المكالمة لو المستخدم مش عايز حاجة.",
+    "parameters": {
+     "type": "OBJECT",
+     "properties": {}
+    }
+   }
+  ]
+ }
+]
