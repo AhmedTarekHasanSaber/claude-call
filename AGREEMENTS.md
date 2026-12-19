@@ -873,6 +873,21 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   فالمكالمات ب gemini api. اما الاصوات الحاليه فدي تعملها منها لنفسها او عند الحركات زي اللمس و الرج و الحجات دي». So
   her talk is Gemini Live (the call's API, model and voice); the little sounds she makes now are not speech: she keeps
   them only for her own moods and for touch, shake and the like, never in place of an answer.
+- **Farida is a living someone, her home is her face, her screens come when asked** (he said Dec 19, answering how to
+  build Farida 2): «الزراير و الضغط علي حجات فالبرنامج بتاع فريده مش افضل اسلوب فبفكر اخليها زي نظام ال gadget فالساعه يعني
+  كانها شاشات كتير كل شاشه لوظيفه و انا ممكن ابقي ارتبهم بعدين شاشه مثلا للكاميرات و شاشه للساعه و التاريخ و هكذا بس ال
+  Home screen تفضل لفريده و حركاتها و لما اطلب منها حاجه تعمل animation لذيذ كانها بتجيب مثلا الشاشات دي عندها و بعدها
+  اشوفها كامله. انا عايز احس انها شخص كامل عايش معايا و بيتفاعل يعني مثلا اول ماتشوفني تعرف اني انا … ال owner بتاعها و
+  تناديني بالاسم اللي احبه مثلا و تفتكر الكلام و تسمعه و لو شافت حد جديد تساله انت مين و تعمل حركات تفاعليه بقه تتناسب مع
+  المواقف يعني لو حد غريب تعمل نفسها بوليس و في سارينه و كده لحد ماتعرف اسمه و بعد كده لما تشوفه تسلم عليه هوا كمان. حد
+  قالها هاتي بوسه تتكسف. قالها بحبك او اي حاجه كده مثلا تعمل عنيها قلوب و هكذا». So: (1) no buttons to drive her:
+  her home screen is her face and her moves; every function is its own screen (a «gadget»: the clock and date, the
+  weather, the cameras, …) that she brings in with a playful animation when he asks for it (by voice), shown full,
+  in an order he can arrange later; (2) she knows people: she recognizes the owner on sight and calls him by the name
+  he likes, remembers what was said; a new face gets «انت مين؟» with a playful police act (siren, flashing) until she
+  learns the name, then greets that person by name next time; (3) her face answers the moment: «هاتي بوسة» → shy
+  (blushing), «بحبك» → heart eyes, and so on. Tracked files never hold the real names she learns (they stay on the
+  tablet / NAS).
 - **Her updates reach the tablet directly** (a basic rule, he said Dec 19: «عايزك تبعت التحديثات direct بنفس اسلوب فريده
   اللي عالموبايل لان التعامل مع التابلت ده فال share صعب جدا فدي قاعده اساسيه»). No APK in the chat for the tablet: the
   new build goes to GitHub's dist/ and Farida takes it herself, like the phone app's OTA: from the NAS on the home

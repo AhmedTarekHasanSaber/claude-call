@@ -258,6 +258,10 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   `dist/farida-version.json`. The NAS puts her on the tablet by itself (`farida_tablet_loop`: the tablet on the NAS's
   USB, or adb 5555 on the Wi-Fi; Huawei has no Wireless debugging, so USB debugging + one cable to the NAS once), then
   gives her the tablet once she runs (home, camera/mic, device owner if no Huawei ID); `house farida state|install`.
+- Farida 2's shape (he said Dec 19, AGREEMENTS «Farida is a living someone…»): her home screen = her face; each function
+  is a full «gadget» screen (clock/date, weather, cameras, …) she fetches with an animation when asked by voice, no
+  buttons; she recognizes the owner and calls him by his chosen name, remembers talks, meets strangers with a police
+  act until they give a name, then greets them; her face reacts (kiss → shy, «بحبك» → heart eyes).
 - Farida's updates go to the tablet DIRECTLY, never as a chat attachment (a basic rule he set Dec 19: «عايزك تبعت
   التحديثات direct بنفس اسلوب فريده اللي عالموبايل لان التعامل مع التابلت ده فال share صعب جدا»): push `dist/farida.apk`
   + `dist/farida-version.json` and she takes it herself (build 1: from the NAS's `/farida/app.apk` once `home.app` is
