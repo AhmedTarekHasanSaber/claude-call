@@ -57,7 +57,8 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(await page.evaluate(() => document.body.classList.contains('face') && Face.full), 'starts with her face full screen');
   await page.waitForTimeout(3600);
   check(await page.evaluate(() => document.body.classList.contains('face') && Face.full && FaridaUI.mode === 'face'), 'her face stays home');
-  check(await page.evaluate(() => getComputedStyle(document.getElementById('ver')).opacity === '0'), 'the version hides on her full face');
+  // build 8: her build number shows on her full face too (he said Dec 20 «فريدة مفتوحة ومش مكتوب version»; it was hidden there)
+  check(await page.evaluate(() => /^v\d+$/.test(document.getElementById('ver').textContent) && +getComputedStyle(document.getElementById('ver')).opacity > .1), 'her build number shows on her full face');
   await page.evaluate(() => FaridaUI.show('clock')); await page.waitForTimeout(400);
   check(await page.evaluate(() => document.getElementById('clock').classList.contains('on') && !document.body.classList.contains('face') && !Face.full && FaridaUI.lastAnim.name === 'clock'), 'she brings the clock in');
   // 2. the flip clock: 12-hour, no leading zero, AM/PM, seconds, the date in English
@@ -134,9 +135,9 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(!/صاحب التليفون|بيكلمك من موبايل|إنت اللي بترد على مكالمته/.test(p), 'no call framing left in the tablet prompt');
     check(/^LANGUAGE:/.test(w.FaridaTablet.prompt('Puck', 'en', '')), 'English through the phone\'s withLang');
   }
-  // 9. her voice (Gemini Live faked), 10. her face memory, 11. the silence, 12. the wake gate / sleep / eyes (wake_ui): their own files, run from here so this one command checks all of her
+  // 9. her voice (Gemini Live faked), 10. her face memory, 11. the silence, 12. the wake gate / sleep / eyes (wake_ui), 13. build 8 (an old WebView, her errors to the NAS, the lamp, the room's light, drawings, animations, eyes that never race; build8_ui): their own files, run from here so this one command checks all of her
   // 10. her face memory (phase 2): the pure parts + the real models in node, then the page with real photos and a fake feed
-  for (const [f, ms] of [['voice_ui.js', 180000], ['faces_test.js', 120000], ['faces_ui.js', 300000], ['hands_test.js', 120000], ['shush_ui.js', 600000], ['wake_ui.js', 300000]]) {
+  for (const [f, ms] of [['voice_ui.js', 180000], ['faces_test.js', 120000], ['faces_ui.js', 300000], ['hands_test.js', 120000], ['shush_ui.js', 600000], ['wake_ui.js', 400000], ['build8_ui.js', 300000]]) {
     const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: ms });
     const out = (r.stdout || '') + (r.stderr || '');
     if (out.trim().split('\n').pop() !== 'no errors') fails.push(f + ': ' + out.trim().slice(-800));

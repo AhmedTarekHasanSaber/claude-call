@@ -352,5 +352,108 @@ class Farida2(unittest.TestCase):
         self.assertNotIn("سامي", allx); self.assertNotIn("ضيف", allx)
         self.assertTrue(any("farida_people refused: not on the Wi-Fi" in d for d in self.diag))
 
+    # -- build 8: her own reports (page errors, WebView, device) and her control channel while adb is closed --
+    def reset_diag(self):
+        agent._fdiag["lines"].clear(); agent._fdiag["seen"].clear(); agent._fdiag["said"].clear(); agent._fdiag["dev"] = {}
+        agent._fdiag["t"] = 0.0; agent._fdiag["ctl"].update(seq=0, cmd="", t=0.0, ack=0, ack_t=0.0)
+
+    def test_diag_reports_masked_in_state(self):
+        """«فريده بكلمها مش بترد» with adb closed: her failures reach the NAS by themselves, masked, one -diag per new error."""
+        self.reset_diag()
+        dev = {"v": 8, "wv": "83.0.4103.106", "wvpkg": "com.huawei.webview", "sdk": 29, "rel": "10", "net": "cellular", "bat": 64,
+               "chg": 0, "owner": 1, "home": 1, "lux": 120, "name": "Samir", "ip": "10.0.0.40"}
+        errs = ["page: TypeError: x.at is not a function @ https://farida.app/talk.js:12 key=AIzaTESTKEY0123456789abcdefghijkl",
+                "page: TypeError: x.at is not a function @ https://farida.app/talk.js:12 key=AIzaTESTKEY0123456789abcdefghijkl",
+                "console error: fetch http://192.168.1.20:8973/farida/home.json?k=abcdef failed from aa:bb:cc:dd:ee:ff",
+                "watchdog: the page never said ready within 60 s"]
+        code, b = self.req("/farida/diag", {"dev": dev, "errors": errs})
+        self.assertEqual(code, 200); self.assertEqual(b["ctl"], {"seq": 0, "cmd": ""})
+        st = json.loads(agent.farida_cmd("state"))
+        # what came from her report (the state's other parts, e.g. the tablet the NAS found on its USB, are not hers)
+        mine = {k: st[k] for k in ("page_errors", "webview", "owner_app", "home_app", "device")}
+        allx = json.dumps(mine, ensure_ascii=False) + json.dumps(self.diag, ensure_ascii=False)
+        for secret in ("AIzaTEST", "192.168.1.20", "aa:bb:cc:dd:ee:ff", "abcdef", "Samir", "10.0.0.40"): self.assertNotIn(secret, allx)
+        self.assertEqual(st["webview"], "com.huawei.webview 83.0.4103.106")
+        self.assertEqual((st["owner_app"], st["home_app"], st["device"]["net"], st["device"]["bat"], st["device"]["sdk"]), ("1", "1", "cellular", "64", "29"))
+        self.assertNotIn("name", st["device"])
+        self.assertEqual(len(st["page_errors"]), 3)                         # the repeat right after is one line (x2)
+        self.assertTrue(st["page_errors"][0].endswith("(x2)"), st["page_errors"])
+        self.assertIn("<key>", st["page_errors"][0]); self.assertIn("<ip>", st["page_errors"][1]); self.assertIn("<mac>", st["page_errors"][1])
+        self.assertEqual(len([d for d in self.diag if d.startswith("farida page:")]), 3)   # one per distinct error
+        self.assertEqual(len([d for d in self.diag if d.startswith("farida app:")]), 1)    # what she runs on, said once
+        self.req("/farida/diag", {"dev": dict(dev, wv="114.0.1"), "errors": errs[:1]})
+        self.assertEqual(len([d for d in self.diag if d.startswith("farida page:")]), 3)   # seen already: no new -diag line
+        self.assertIn("webview com.huawei.webview 114.0.1", [d for d in self.diag if d.startswith("farida app:")][-1])
+        for i in range(40): agent.farida_diag_in({"errors": [f"page: error kind {chr(65 + i % 26)}{i}x"]})
+        self.assertLessEqual(len([d for d in self.diag if d.startswith("farida page:")]), 12)   # ≤ 12 an hour
+        self.assertEqual(len(json.loads(agent.farida_cmd("state"))["page_errors"]), 30)          # the last 30 lines
+
+    def test_diag_answer_says_where_the_nas_is(self):
+        """Away (Tailscale) she learns the NAS's home Wi-Fi address from her report's answer: no Wi-Fi is searched for it."""
+        self.reset_diag()
+        with mock.patch.object(agent, "_clips_url", return_value="http://10.9.8.7:8973"):
+            code, b = self.req("/farida/diag", {"dev": {"net": "wifi", "via": "ts", "mob": 12}, "errors": []})
+        self.assertEqual(code, 200); self.assertEqual(b.get("lan"), "http://10.9.8.7:8973")
+        st = json.loads(agent.farida_cmd("state"))
+        self.assertEqual((st["device"]["via"], st["device"]["mob"]), ("ts", "12"))
+        self.assertEqual(self.req("/farida/diag", {"errors": []}, key=OTHER)[0], 403)   # never to anyone else
+
+    def test_diag_gate_and_size(self):
+        self.reset_diag()
+        self.assertEqual(self.req("/farida/diag", {"errors": ["x"]}, key=OTHER)[0], 403)
+        self.assertEqual(self.req("/farida/diag", {"errors": ["x" * 9000]})[0], 413)
+        with mock.patch.object(agent, "_via_of", side_effect=lambda ip: "ts"):                     # out of the house: Tailscale
+            self.assertEqual(self.req("/farida/diag", {"dev": {"net": "cellular"}, "errors": []})[0], 200)
+        self.assertEqual(json.loads(agent.farida_cmd("state"))["device"], {"net": "cellular"})
+
+    def test_reload_and_restart_through_her_channel(self):
+        """Out of the house the NAS can't adb her: reload / restart go through her own reports' answer, once, then acked."""
+        self.reset_diag()
+        self.assertIn("reload sent", agent.farida_cmd("reload"))
+        code, b = self.req("/farida/diag", {"errors": []})
+        self.assertEqual(b["ctl"], {"seq": 1, "cmd": "reload"})
+        self.assertEqual(self.req("/farida/diag", {"errors": [], "ack": 1})[1]["ctl"], {"seq": 1, "cmd": ""})   # done once
+        st = json.loads(agent.farida_cmd("state"))["ctl"]
+        self.assertEqual((st["pending"], st["acked"]), ("", 1))
+        with mock.patch.object(agent, "_farida_logs", return_value="adb on the tablet: offline"):
+            out = agent.farida_cmd("restart")
+        self.assertIn("own channel", out)
+        self.assertEqual(self.req("/farida/diag", {"errors": [], "ack": 1})[1]["ctl"], {"seq": 2, "cmd": "restart"})
+        with mock.patch.object(agent, "_farida_logs", return_value="build: 8\nrunning: 1234"):          # at home adb does it
+            self.assertEqual(agent.farida_cmd("restart"), "build: 8\nrunning: 1234")
+        agent.farida_diag_in({"errors": ["page: boom"], "dev": {"wv": "83"}})
+        with mock.patch.object(agent, "_farida_logs", return_value="no address for the tablet yet"):
+            out = agent.farida_cmd("logs")
+        self.assertIn("page: boom", out); self.assertIn('"wv": "83"', out)
+        self.assertRaises(ValueError, agent.farida_ctl, "rm -rf")
+
+    def test_talk_heartbeat_new_keys(self):
+        agent._farida_hbt.update(t=0.0, fc={}, tk={})
+        agent._farida_hb_in("", "wake:idle,gst:ok,gok:12,gno:30,gnil:2,gms:850,ears:on,lux:3,room:dark,lamp:off,anim:9,drw:1,conf:cache,nas:ts,evil:x")
+        tk = json.loads(agent.farida_cmd("state"))["heartbeat"]["talk"]
+        self.assertEqual((tk["gst"], tk["gok"], tk["ears"], tk["lux"], tk["room"], tk["conf"], tk["nas"]), ("ok", "12", "on", "3", "dark", "cache", "ts"))
+        self.assertNotIn("evil", tk)
+        agent._farida_hbt.update(t=0.0, fc={}, tk={})
+
+    def test_apk_resumes_and_says_its_sha(self):
+        """Mobile data (Dec 20): her 65 MB update resumes where it stopped, and she can check it before installing."""
+        saved = (agent.FARIDA_APK, agent.FARIDA_APK_INFO)
+        agent.FARIDA_APK, agent.FARIDA_APK_INFO = os.path.join(self.d, "f.apk"), os.path.join(self.d, "f.json")
+        try:
+            data = b"PK" + bytes(range(256)) * 40
+            open(agent.FARIDA_APK, "wb").write(data)
+            json.dump({"versionCode": 8, "sha256": "ab" * 32}, open(agent.FARIDA_APK_INFO, "w"))
+            r = urllib.request.Request(f"http://127.0.0.1:{self.port}/farida/app.apk", headers={"Range": "bytes=1000-"})
+            with urllib.request.urlopen(r, timeout=10) as resp:
+                self.assertEqual(resp.status, 206); self.assertEqual(resp.read(), data[1000:])
+                self.assertEqual(resp.headers["Content-Range"], f"bytes 1000-{len(data) - 1}/{len(data)}")
+                self.assertEqual((resp.headers["X-Farida-Version"], resp.headers["X-Sha256"]), ("8", "ab" * 32))
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/farida/app.apk", timeout=10) as resp:
+                self.assertEqual(resp.status, 200); self.assertEqual(resp.read(), data)
+            r = urllib.request.Request(f"http://127.0.0.1:{self.port}/farida/app.apk", headers={"Range": f"bytes={len(data)}-"})
+            with self.assertRaises(urllib.error.HTTPError) as e: urllib.request.urlopen(r, timeout=10)
+            self.assertEqual(e.exception.code, 416); self.assertEqual(e.exception.headers["X-Sha256"], "ab" * 32); e.exception.close()   # she checks the copy she has
+        finally: agent.FARIDA_APK, agent.FARIDA_APK_INFO = saved
+
 if __name__ == "__main__":
     unittest.main()

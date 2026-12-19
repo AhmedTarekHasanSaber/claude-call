@@ -58,6 +58,8 @@
   addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
   addEventListener("pointerup", (e) => {
     const d = down; down = null;
+    // build 8: taps on her drawing pad / the X-O board are for the game, never her «silent» double tap
+    if (e.target && e.target.closest && e.target.closest("[data-nodbl]")) { lastTap = null; return; }
     if (!d || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 30) return;
     const now = Date.now(), p = lastTap;
     lastTap = { t: now, x: e.clientX, y: e.clientY };

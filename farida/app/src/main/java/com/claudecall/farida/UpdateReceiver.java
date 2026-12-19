@@ -15,6 +15,7 @@ public class UpdateReceiver extends BroadcastReceiver {
             if (ask != null) { ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(ask); }
         } else {
             Log.i("Farida", "update: status " + st + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            Updater.installerSaid(c, st, i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));   // a failure: try again later
         }
     }
 }

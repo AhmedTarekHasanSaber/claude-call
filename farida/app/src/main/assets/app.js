@@ -8,8 +8,8 @@
 (function () {
   "use strict";
   const NAT = window.FaridaNative || null;
-  const VER = NAT ? NAT.version() : 0;
-  document.getElementById("ver").textContent = "v" + VER;   // her build, bottom left; hidden with her full face
+  let VER = 0; try { VER = NAT ? NAT.version() : 0; } catch (e) {}
+  { const ve = document.getElementById("ver"); if (ve) ve.textContent = "v" + VER; }   // her build, bottom left, always (build 8: on her face too)
   const $ = (id) => document.getElementById(id);
   const PH = window.PH || {};
   const ph = (name) => `<svg viewBox="0 0 256 256" aria-hidden="true">${PH[name] || ""}</svg>`;
@@ -100,7 +100,10 @@
   }
 
   // ---------------- the weather (from the NAS, which asks open-meteo; nothing from the tablet to the internet)
+  // build 8: the last home.json is kept on the tablet, so the weather still shows when the NAS can't be reached (the
+  // tablet at his work on mobile data, the NAS restarting); never the cameras
   let home = null, homeAt = 0;
+  try { const c = JSON.parse(localStorage.getItem("faridaHome") || "null"); if (c && c.weather && c.at && Date.now() - c.at < 36 * 3600000) { home = { weather: c.weather, app: 0 }; homeAt = c.at; } } catch (e) {}
   /** her heartbeat rides home.json (Dec 19): the face pipeline (`fc`: camera, models, scores; no names, no pictures)
    *  and the talk (`tk`: her state, today's minutes, checks) as k:v pairs; the NAS shows them in `house farida state` */
   function hbPairs(o) {
@@ -113,19 +116,36 @@
     try { tk = window.Talk && Talk.hb ? Talk.hb() : null; } catch (e) {}
     const wv = (/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1] || "0";
     if (fc) fc.wv = wv;
+    // build 8: the room's light (room.js), the lamp (lamp.js), her little animations (fx.js) and drawings (draw.js)
+    const more = (k, f) => { try { const v = f(); if (v != null) (tk || (tk = {}))[k] = v; } catch (e) {} };
+    more("lux", () => window.Room ? Room.hb().lux : null); more("room", () => window.Room ? Room.hb().room : null);
+    more("lamp", () => window.Lamp ? (Lamp.dark ? "off" : "on") : null);
+    more("anim", () => window.Fx ? Fx.count : null); more("drw", () => window.Draw ? Draw.count : null);
     return "&fc=" + encodeURIComponent(hbPairs(fc)) + "&tk=" + encodeURIComponent(hbPairs(tk));
   };
+  let homeBusy = false, homeT = 0, homeFails = 0;
   async function loadHome() {
+    if (homeBusy) return;
+    homeBusy = true; clearTimeout(homeT);
     let next = 60000;
     try {
-      const r = await fetch("nas/farida/home.json?v=" + VER + window.faridaHb(), { cache: "no-store" });
+      // 20 s at most: over mobile data + Tailscale an answer can be slow, but never a hang that stops her heartbeat
+      const ac = window.AbortController ? new AbortController() : null, to = ac ? setTimeout(() => ac.abort(), 20000) : 0;
+      let r;
+      try { r = await fetch("nas/farida/home.json?v=" + VER + window.faridaHb(), { cache: "no-store", signal: ac ? ac.signal : undefined }); }
+      finally { clearTimeout(to); }
       if (!r.ok) throw new Error("NAS " + r.status);
-      home = await r.json(); homeAt = Date.now();
-      if (home.weather) next = 5 * 60000;   // (also her heartbeat: every 5 min)
-      if (NAT && home.app > VER) NAT.update(home.app);   // her new build is on the NAS: take it
-    } catch (e) { /* the clock keeps going; the weather shows what it last knew */ }
-    renderWeather();
-    setTimeout(loadHome, next);
+      const h = await r.json();
+      if (h && typeof h === "object") {
+        home = h; homeAt = Date.now(); homeFails = 0;
+        if (home.weather) { next = 5 * 60000; try { localStorage.setItem("faridaHome", JSON.stringify({ weather: home.weather, at: homeAt })); } catch (e) {} }   // (also her heartbeat: every 5 min)
+        if (NAT && home.app > VER) NAT.update(home.app);   // her new build is on the NAS: take it
+      }
+    } catch (e) {   // the clock keeps going; the weather shows what it last knew
+      homeFails++; next = Math.min(5 * 60000, 60000 * homeFails);
+    } finally { homeBusy = false; }
+    try { renderWeather(); } catch (e) { window.FaridaDiag && FaridaDiag.add("weather", e); }
+    homeT = setTimeout(loadHome, next);
   }
 
   function tempColor(t) {   // cold blue → mild teal → warm yellow → hot orange → very hot red
@@ -299,7 +319,9 @@
       catch (e) { ok(); }
     });
   }
-  const UI = window.FaridaUI = { show, go, get mode() { return mode; }, lastAnim: null };
+  const UI = window.FaridaUI = { show, go, get mode() { return mode; }, lastAnim: null,
+    /** the weather now (fx.js: rain / snow / sun / hot / cold), from the NAS or the tablet's last copy */
+    get weather() { return home && home.weather && home.weather.now ? home.weather : null; } };
 
   function placeFace() {   // the one canvas of her eyes: full screen for her face, else shrunk onto the page's spot
     const box = $("faceBox");
@@ -345,28 +367,33 @@
     if (mode === "clock" && idle > 90000) show("face");
   }, 3000);
 
-  // ---------------- light: the tablet's own brightness by the hour and by whether anyone is there
-  let lastB = null;
+  // ---------------- light (build 8, he said Dec 20: «انا عايز الشاشه منوره علي اخرها علي طول حتي لو هيا نايمه»): the
+  //      screen is ALWAYS at full brightness, asleep too; night and sleep are DRAWN by the page (lamp.js turns the
+  //      room's light off around her closed eyes), never by dimming the screen
+  let brightAt = 0;
+  function bright() { brightAt = Date.now(); try { NAT && NAT.brightness && NAT.brightness(1); } catch (e) {} }
   function light() {
     // asleep = really asleep (closed eyes after a long while with nobody), not the first seconds while she wakes up
     const h = new Date().getHours(), night = h >= 23 || h < 6, asleep = Face.sleeping && Face.expression === "asleep";
     document.body.classList.toggle("night", night && !asleep);
     document.body.classList.toggle("asleep", asleep);
-    if (asleep && mode !== "face") go("face");   // asleep: on her face, the screen dimmed
-    const b = asleep ? (night ? .02 : .08) : night ? .15 : -1;   // -1 = the tablet's own setting
-    if (NAT && NAT.brightness && b !== lastB) { lastB = b; NAT.brightness(b); }
+    if (asleep && mode !== "face") go("face");   // asleep: on her face
+    if (Date.now() - brightAt > 10 * 60000) bright();
   }
   setInterval(light, 4000);
 
-  window.onNativeResume = () => { lastTouch = Date.now(); placeFace(); if (Date.now() - homeAt > 5 * 60000) loadHome(); $("fetchCard").classList.remove("on"); };
+  window.onNativeResume = () => { lastTouch = Date.now(); placeFace(); bright(); if (Date.now() - homeAt > 5 * 60000) loadHome(); $("fetchCard").classList.remove("on"); };
   window.onNativePause = () => {};
 
   // ---------------- start: she wakes up on her face (her home); ?page=clock|weather opens a screen (for checking)
   tick();
   renderWeather();
   loadHome();
+  // her first heartbeat left before her ears / talk / faces were up (an empty `tk`); the second one, 25 s in, has them all
+  setTimeout(loadHome, 25000);
   const q = location.search;
   if (/[?&]page=weather/.test(q)) go("weather");
   else if (/[?&]page=clock/.test(q)) go("clock");
+  bright();
   setTimeout(light, 3000);
 })();

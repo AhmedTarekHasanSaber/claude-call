@@ -188,7 +188,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(/اللي قدامك دلوقتي: يا كابتن \(صاحب البيت\)/.test(sys), 'who is in front in her prompt');
   check(/خلاص عرفتك يا يا كابتن/.test(sys) && (await pend(page)).length === 0, 'what waited is in her next talk');
   const names = await page.evaluate(() => window.__ws[window.__ws.length - 1].sent[0].setup.tools[0].functionDeclarations.map((d) => d.name).join(','));
-  check(/,meet,remember,forget,who_is_here,take_photo$/.test(names), 'her new tools: ' + names);
+  check(/,meet,remember,forget,who_is_here,take_photo(,|$)/.test(names), 'her new tools: ' + names);
   // remember / forget about the owner (in front)
   await toolCall(page, 'remember', { fact: 'عنده ماتش كورة يوم الخميس' }); await page.waitForTimeout(200);
   check(((await lastResp(page, 'remember')) || {}).scheduling === 'SILENT', 'remember answers SILENT');

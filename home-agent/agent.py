@@ -946,13 +946,27 @@ def serve_clips(outside=False):
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
-            if p == "/farida/app.apk":
+            if p == "/farida/app.apk":   # resumable (Range: bytes=N-) with its build and sha256: mobile data never takes it twice
                 try:
                     with open(FARIDA_APK, "rb") as fh:
-                        self.send_response(200); self.send_header("Content-Type", "application/vnd.android.package-archive")
-                        self.send_header("Content-Length", str(os.fstat(fh.fileno()).st_size)); self.send_header("Cache-Control", "no-store")
+                        size = os.fstat(fh.fileno()).st_size
+                        try: info = json.load(open(FARIDA_APK_INFO))
+                        except (OSError, ValueError): info = {}
+                        m = re.fullmatch(r"bytes=(\d+)-", str(self.headers.get("Range") or "").strip())
+                        start = int(m.group(1)) if m else 0
+                        if start >= size > 0:   # she has it all: say which build / sha it is, so she can check her copy
+                            self.send_response(416); self.send_header("Content-Range", f"bytes */{size}"); self.send_header("Content-Length", "0")
+                            if info.get("versionCode"): self.send_header("X-Farida-Version", str(info["versionCode"]))
+                            if re.fullmatch(r"[0-9a-f]{64}", str(info.get("sha256") or "")): self.send_header("X-Sha256", info["sha256"])
+                            self.end_headers(); return
+                        self.send_response(206 if start else 200); self.send_header("Content-Type", "application/vnd.android.package-archive")
+                        self.send_header("Content-Length", str(size - start)); self.send_header("Cache-Control", "no-store")
+                        self.send_header("Accept-Ranges", "bytes")
+                        if start: self.send_header("Content-Range", f"bytes {start}-{size - 1}/{size}")
+                        if info.get("versionCode"): self.send_header("X-Farida-Version", str(info["versionCode"]))
+                        if re.fullmatch(r"[0-9a-f]{64}", str(info.get("sha256") or "")): self.send_header("X-Sha256", info["sha256"])
                         if name: self.send_header("Content-Disposition", f'attachment; filename="{name}"')
-                        self.end_headers(); shutil.copyfileobj(fh, self.wfile, 1 << 20)
+                        self.end_headers(); fh.seek(start); shutil.copyfileobj(fh, self.wfile, 1 << 20)
                     return
                 except OSError: return self._send(404, {"error": "no build on the NAS yet"})
             return self._send(404, {"error": "no"})
@@ -962,14 +976,15 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             try: n = int(self.headers.get("Content-Length") or 0)
             except ValueError: n = -1
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people"): return self._send(404, {"error": "no"})
-            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 16 * 1024): return self._send(413, {"error": "too big"})
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag"): return self._send(404, {"error": "no"})
+            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else FARIDA_DIAG_MAX if p == "/farida/diag" else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
             if no: return self._send(*no)
             try: obj = json.loads(raw or b"{}")
             except ValueError: return self._send(400, {"error": "not json"})
-            try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in}[p](obj)
+            try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
+                               "/farida/diag": farida_diag_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
@@ -7768,7 +7783,8 @@ _farida_sync = {"t": 0.0}
 # her heartbeat (Dec 19, rides home.json): the face pipeline (`fc`) and the talk (`tk`) as k:v pairs. Only how they run:
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
 _FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv")
-_FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr")
+_FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
+               "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas")
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
 
 def _farida_pairs(raw, keys):
@@ -7792,6 +7808,98 @@ def _farida_hb_in(fc, tk):
 def _farida_hb_view():
     if not _farida_hbt["t"]: return None
     return {"ago_s": int(time.time() - _farida_hbt["t"]), "faces": _farida_hbt["fc"], "talk": _farida_hbt["tk"]}
+
+# ---- her own reports (build 8, Dec 20): «فريده بكلمها مش بترد» and build 7's page went quiet with adb closed, so her
+# failures reach the NAS by themselves for good: the page's errors (window.onerror, unhandled promise refusals), the
+# WebView's console errors / warnings and a «the page never said ready» watchdog, all from the app itself, plus the
+# WebView / Android versions and the device (network type, battery, charging, device owner, default HOME, room light).
+# POST /farida/diag (the paired tablet, home Wi-Fi or Tailscale; ≤ 8 KB): {"dev": {...}, "errors": ["…"], "ack": n}.
+# RAM only (NVMe first): the last 30 lines; one -diag line per new distinct error (≤ 12 an hour). Never a name, a key,
+# an address or a picture: keys, IPs and MACs are masked here again. The answer carries her control channel: «house
+# farida reload|restart» while adb can't reach her (out of the house on mobile data) = {"ctl": {"seq", "cmd"}}; she
+# does it once and acks the seq on her next report.
+FARIDA_DIAG_MAX = 8 * 1024
+_FDIAG_DEV = ("v", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
+              "scr", "bright", "page", "upd", "via", "mob")
+_fdiag = {"t": 0.0, "lines": collections.deque(maxlen=30), "seen": {}, "said": collections.deque(maxlen=12), "dev": {},
+          "ctl": {"seq": int(time.time()), "cmd": "", "t": 0.0, "ack": 0, "ack_t": 0.0}, "lock": threading.Lock()}
+# (the count starts from the clock, so a NAS restart never reuses a number she already did)
+
+def _fdiag_mask(line):
+    """One report line made safe for logs: keys, tokens in URLs, IPv4 addresses and MACs masked, control chars out."""
+    s = str(line or "")
+    s = re.sub(r"AIza[0-9A-Za-z_\-]{20,}", "<key>", s)
+    s = re.sub(r"(?i)(^|[^A-Za-z0-9_])((?:key|k|token|sig|auth|access_token|secret|password|pass)[\"']?\s*[=:]\s*[\"']?)[^<&\s\"',;)}\]][^&\s\"',;)}\]]*", r"\1\2<x>", s)
+    s = re.sub(r"(?i)(x-farida-key|authorization)\s*[:=]\s*\S+", r"\1: <x>", s)
+    s = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "<ip>", s)
+    s = re.sub(r"\b(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\b", "<mac>", s)
+    s = re.sub(r"\b[0-9a-f]{32,}\b", "<hex>", s)
+    s = re.sub(r"[\x00-\x1f\x7f]+", " ", s).strip()
+    return s[:300]
+
+def farida_diag_in(obj):
+    """POST /farida/diag: her report. → (code, body with her pending control command)."""
+    if not isinstance(obj, dict): return 400, {"error": "not json"}
+    now = time.time()
+    d = obj.get("dev") if isinstance(obj.get("dev"), dict) else {}
+    dev = {k: re.sub(r"[^A-Za-z0-9 ._/:%+()\-]", "", str(d[k]))[:40] for k in _FDIAG_DEV if k in d and d[k] is not None}
+    errs = obj.get("errors") if isinstance(obj.get("errors"), list) else []
+    new = []
+    with _fdiag["lock"]:
+        for k in [k for k, t in _fdiag["seen"].items() if now - t > 86400]: _fdiag["seen"].pop(k, None)
+        for raw in errs[:40]:
+            if not isinstance(raw, str): continue
+            m = _fdiag_mask(raw)
+            if not m: continue
+            key = re.sub(r"\d+", "#", m)[:160]
+            last = _fdiag["lines"][-1] if _fdiag["lines"] else None
+            if last and last["k"] == key: last["n"] += 1; last["t"] = round(now)
+            else: _fdiag["lines"].append({"t": round(now), "e": m, "n": 1, "k": key})
+            if key not in _fdiag["seen"]: new.append(m)
+            _fdiag["seen"][key] = now
+        _fdiag["t"] = now
+        if dev:
+            old = _fdiag["dev"]
+            _fdiag["dev"] = dev
+        else: old = None
+        c = _fdiag["ctl"]
+        try: ack = int(obj.get("ack") or 0)
+        except (TypeError, ValueError): ack = 0
+        if c["cmd"] and ack >= c["seq"]: c.update(cmd="", ack=ack, ack_t=now)
+        elif c["cmd"] and now - c["t"] > 6 * 3600: c.update(cmd="")   # nobody took it in 6 h: dropped
+        ctl = {"seq": c["seq"], "cmd": c["cmd"]}
+        said = _fdiag["said"]
+        while said and now - said[0] > 3600: said.popleft()
+        room = max(0, said.maxlen - len(said))
+        for _ in new[:room]: said.append(now)
+    for m in new[:room]: diag("farida page: " + m)
+    if dev and old is not None:
+        if (old.get("wv"), old.get("owner"), old.get("home")) != (dev.get("wv"), dev.get("owner"), dev.get("home")):
+            diag(f"farida app: build {dev.get('v', '?')}, webview {dev.get('wvpkg', '?')} {dev.get('wv', '?')}, android {dev.get('rel', '?')} "
+                 f"(sdk {dev.get('sdk', '?')}), owner {dev.get('owner', '?')}, home {dev.get('home', '?')}, net {dev.get('net', '?')}")
+    # the NAS's own address on the home Wi-Fi (only to the paired tablet: this answer is gated): she learns it over
+    # Tailscale too, so she never has to search a Wi-Fi for it (his office's Wi-Fi may use the same numbers as home)
+    out = {"ok": True, "ctl": ctl}
+    try: lan = _clips_url()
+    except Exception: lan = ""
+    if lan: out["lan"] = lan
+    return 200, out
+
+def farida_ctl(cmd):
+    """Queue «reload» (her page again) or «restart» (her whole app) for her next report (≤ ~2 min). → the seq."""
+    if cmd not in ("reload", "restart"): raise ValueError("reload or restart")
+    with _fdiag["lock"]:
+        c = _fdiag["ctl"]; c.update(seq=c["seq"] + 1, cmd=cmd, t=time.time())
+        return c["seq"]
+
+def _farida_diag_view():
+    with _fdiag["lock"]:
+        c = dict(_fdiag["ctl"])
+        return {"ago_s": int(time.time() - _fdiag["t"]) if _fdiag["t"] else None,
+                "lines": [time.strftime("%H:%M:%S ", time.localtime(x["t"])) + x["e"] + (f" (x{x['n']})" if x["n"] > 1 else "") for x in _fdiag["lines"]],
+                "dev": dict(_fdiag["dev"]),
+                "ctl": {"seq": c["seq"], "pending": c["cmd"], "acked": c["ack"],
+                        "acked_ago_s": int(time.time() - c["ack_t"]) if c["ack_t"] else None}}
 
 def _wx_num(x, nd=0):
     try: return round(float(x), nd) if nd else int(round(float(x)))
@@ -7870,14 +7978,17 @@ def _farida_apk_sync():
     if time.time() - _farida_sync["t"] < (1800 if have else 120): return have   # none yet: soon again (the internet may be back after the NAS)
     _farida_sync["t"] = time.time()
     try:
-        want = int(json.loads(urllib.request.urlopen(
-            f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-version.json?t={int(time.time())}", timeout=20).read())["versionCode"])
+        vj = json.loads(urllib.request.urlopen(
+            f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-version.json?t={int(time.time())}", timeout=20).read())
+        want, sha = int(vj["versionCode"]), str(vj.get("sha256") or "").lower()
         if want <= have: return have
         data = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/dist/farida.apk?t={int(time.time())}", timeout=180).read()
         if not data.startswith(b"PK"): raise ValueError("not an apk")
+        got = hashlib.sha256(data).hexdigest()
+        if sha and got != sha: raise ValueError(f"sha256 mismatch for build {want} (GitHub's cache still old?)")
         with open(FARIDA_APK + ".tmp", "wb") as f: f.write(data)
         os.replace(FARIDA_APK + ".tmp", FARIDA_APK)
-        json.dump({"versionCode": want, "at": time.strftime("%F %T"), "size": len(data)}, open(FARIDA_APK_INFO, "w"))
+        json.dump({"versionCode": want, "at": time.strftime("%F %T"), "size": len(data), "sha256": got}, open(FARIDA_APK_INFO, "w"))
         cam_log(f"farida: build {want} ready on the NAS for the tablet ({len(data) // 1048576} MB)")
         return want
     except Exception as e:
@@ -8173,7 +8284,18 @@ def farida_cmd(what):
         _ftab_pin(x); _ftab["skip"].clear()
         return f"the tablet is {x}" if x else "the tablet is found by its name again"
     if what in ("logs", "restart"):
-        return _farida_logs(restart=(what == "restart"))
+        out = _farida_logs(restart=(what == "restart"))
+        if out.startswith(("adb on the tablet", "no address")):   # adb closed (out of the house, no cable): her own channel
+            v = _farida_diag_view()
+            if what == "restart":
+                seq = farida_ctl("restart")
+                return f"{out}; restart sent through her own channel instead (#{seq}), she takes it at her next report (≤ ~2 min)"
+            return out + "\n(her own reports instead, " + (f"{v['ago_s']} s ago" if v["ago_s"] is not None else "none yet") + ")\n" + \
+                json.dumps(v["dev"], ensure_ascii=False) + "\n" + "\n".join(v["lines"][-30:])
+        return out
+    if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
+        seq = farida_ctl("reload")
+        return f"reload sent to her (#{seq}); she takes it at her next report (≤ ~2 min) — `house farida state` → ctl"
     if what == "install":
         _ftab["skip"].clear(); _ftab["usb_t"] = 0.0
         threading.Thread(target=farida_tablet_tick, args=(None, True), daemon=True).start()
@@ -8188,12 +8310,15 @@ def farida_cmd(what):
         return "the tablet's pairing is open: the first Farida that asks for the cameras pairs"
     try: apk = json.load(open(FARIDA_APK_INFO))
     except (OSError, ValueError): apk = {}
-    seen = _farida_seen
+    seen, dv = _farida_seen, _farida_diag_view()
     return json.dumps({"paired": bool(d.get("key")), "paired_at": d.get("at", ""),
                        "seen_ago_s": int(time.time() - seen["t"]) if seen["t"] else None, "app_on_tablet": seen["v"],
                        "app_on_nas": apk.get("versionCode", 0), "tailscale": _farida_ts["state"],
                        "seen_over_tailscale_ago_s": int(time.time() - _farida_ts["t"]) if _farida_ts["t"] else None, "weather_at": time.strftime("%F %T", time.localtime(_wx["at"])) if _wx["at"] else "",
                        "heartbeat": _farida_hb_view(),
+                       "page_errors": dv["lines"], "webview": " ".join(x for x in (dv["dev"].get("wvpkg", ""), dv["dev"].get("wv", "")) if x),
+                       "owner_app": dv["dev"].get("owner", ""), "home_app": dv["dev"].get("home", ""), "device": dv["dev"],
+                       "report_ago_s": dv["ago_s"], "ctl": dv["ctl"],
                        "tablet": _ftab_load(), "usb": _usb_tablets(), "busy": _ftab["busy"]}, ensure_ascii=False)
 
 # ---- she goes on the tablet by herself (Dec 19, he asked «نزله انت اتوماتيك عالتابلت اول النور مايرجع») ----

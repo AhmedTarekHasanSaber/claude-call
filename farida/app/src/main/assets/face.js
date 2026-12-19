@@ -64,6 +64,12 @@
     // someone looks at her (a face in front, faces.js): a touch wider and brighter, a hint of a smile
     perky:       { w: 1.05, h: 1.06, happy: .22, y: -.02, bright: 1.06 },
     tired:       { lid: .52, bot: .1, tilt: -.16, y: .1, h: .88, bright: .62 },
+    // fx.js's little animations (Dec 20 «خليها تتعلم انيميشن كتير»): a yawn, a stretch, a squint before a sneeze
+    yawn:        { lid: .06, h: 1.32, w: .86, sq: .28, y: -.06 },
+    stretchW:    { w: 1.3, h: .7, sq: .7, y: .02 },
+    stretchH:    { w: .8, h: 1.3, sq: .42, y: -.07 },
+    squint:      { lid: .52, bot: .34, h: .9, w: 1.05, tilt: .1 },
+    giggle:      { happy: 1, h: .9, w: 1.05, y: -.05 },
   };
   const COLOR = { heart: PINK, love: PINK, angry: RED, furious: RED, sad: BLUE, disappointed: BLUE };
   function target(name) {
@@ -71,13 +77,30 @@
     return { L: mk("L"), R: mk("R") };
   }
 
-  // springs: every number eases to its goal with a little overshoot (alive, not mechanical)
+  // springs: every number eases to its goal with a little overshoot (alive, not mechanical).
+  // Dec 20 («عينها بتقعد تجري فالشاشه بسرعه كانها قطار», mostly right after updates): one explicit step of a stiff spring
+  // over a long frame is UNSTABLE: the gaze spring (k 520) grew ×1.9 per frame once frames took ≥ 37 ms (the tablet busy
+  // after an update: the face models compiling in the page), so her eyes swung side to side, wider each frame, off the
+  // screen and back. Now every spring moves in sub-steps of ≤ 8 ms (stable for any frame time), a value that isn't a
+  // finite number is put back, and each one stays inside its range.
+  const SUB = .008;
   function spring(v) { return { v: v, s: 0 }; }
   function springs(p) { const o = {}; for (const k in p) o[k] = spring(p[k]); return o; }
-  function step(sp, goal, dt, k, z) {
-    const a = k * (goal - sp.v) - 2 * z * Math.sqrt(k) * sp.s;
-    sp.s += a * dt; sp.v += sp.s * dt;
+  function step(sp, goal, dt, k, z, lo, hi) {
+    if (!isFinite(goal)) goal = isFinite(sp.v) ? sp.v : 0;
+    if (!isFinite(sp.v) || !isFinite(sp.s)) { sp.v = goal; sp.s = 0; }
+    const n = Math.min(12, Math.max(1, Math.ceil(dt / SUB))), h = dt / n, c = 2 * z * Math.sqrt(k);
+    for (let i = 0; i < n; i++) {
+      const a = k * (goal - sp.v) - c * sp.s;
+      sp.s += a * h; sp.v += sp.s * h;
+    }
+    if (lo != null) { if (sp.v < lo) { sp.v = lo; if (sp.s < 0) sp.s = 0; } else if (sp.v > hi) { sp.v = hi; if (sp.s > 0) sp.s = 0; } }
   }
+  const GAZE_MAX = 1.15;   // the eyes never look further than this (their box on the screen)
+  const clampG = (v) => (isFinite(v) ? Math.max(-GAZE_MAX, Math.min(GAZE_MAX, v)) : 0);
+  // each shape number's range (the lids, the size…): a spring may overshoot a little, never fly away
+  const RANGE = { w: [.15, 1.6], h: [.04, 1.7], sq: [0, 1], lid: [0, 1.05], tilt: [-1.2, 1.2], bend: [-1, 1], bot: [0, 1.05], btilt: [-1.2, 1.2],
+    happy: [0, 1.1], y: [-.5, .5], x: [-.5, .5], bright: [0, 1.4], heart: [0, 1.2], spin: [0, 1.2], blush: [0, 1.2], cap: [0, 1.2] };
 
   const st = {
     expr: "neutral", goal: target("asleep"), cur: { L: springs(target("asleep").L), R: springs(target("asleep").R) },
@@ -88,7 +111,9 @@
     shake: 0, sleeping: true, zzz: 0, full: true, squash: 0,
     person: null,   // {x, y, t}: someone the camera sees: eye contact with short look-aways
     away: 0, nextAway: 0,
+    shift: { x: spring(0), y: spring(0) }, shiftGoal: { x: 0, y: 0 }, lastEyes: null, lastDt: 0,
   };
+  let loops = 0;   // only ONE animation loop ever runs (a second start after a resume / an update is refused)
 
   // ---- the public face
   const Face = window.Face = {
@@ -103,10 +128,20 @@
       if (name === "asleep") st.sleeping = true; else if (st.sleeping && name !== "sleepy") st.sleeping = false;
     },
     look(x, y, ms) {  // x, y in -1 .. 1 (right / down positive)
+      if (!isFinite(x) || !isFinite(y)) return;
       st.gazeGoal.x = Math.max(-1, Math.min(1, x)); st.gazeGoal.y = Math.max(-1, Math.min(1, y));
-      st.lookUntil = performance.now() + (ms || 1500);
+      st.lookUntil = performance.now() + Math.min(20000, ms || 1500);
     },
-    attend(x, y) { st.person = { x: x, y: y, t: performance.now() }; },   // where a person is (camera), -1 .. 1
+    attend(x, y) {   // where a person is (camera), -1 .. 1 (a face box of 0 size / before the video has a size = ignored)
+      if (!isFinite(x) || !isFinite(y)) return;
+      st.person = { x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)), t: performance.now() };
+    },
+    /** the whole face slides sideways (-1 .. 1 of half the screen): room for a drawing, a peek from the side */
+    shift(x, y) { st.shiftGoal.x = isFinite(x) ? Math.max(-1.4, Math.min(1.4, x)) : 0; st.shiftGoal.y = isFinite(y) ? Math.max(-1, Math.min(1, y || 0)) : 0; },
+    /** where the eyes are on the screen now (CSS px): fx.js draws its little animations around them */
+    eyes() { return st.lastEyes; },
+    /** tests: the gaze, the eye centres and the frame time of the last frames */
+    debug() { return { gaze: [st.gaze.x.v, st.gaze.y.v], goal: [st.gazeGoal.x, st.gazeGoal.y], eyes: st.lastEyes, dt: st.lastDt, loops: loops, W: W, H: H }; },
     get person() { return st.person; },
     talk(level) { st.talk = Math.max(st.talk, Math.min(1, level)); },
     blink() { st.blinkAt = performance.now(); },
@@ -122,6 +157,10 @@
       else { st.zip = 0; st.colorGoal = COLOR[st.expr] || CYAN; }
     },
     get isSilent() { return !!st.lock; },
+    /** build 8: her lids stay shut for `ms` (lamp.js: she wakes in the dark, her eyes open when the light comes on);
+     *  her state changes at once underneath, only the drawing waits. 0 = open now. */
+    holdShut(ms) { st.shutUntil = ms > 0 ? performance.now() + Math.min(4000, ms) : 0; },
+    get shut() { return performance.now() < (st.shutUntil || 0); },
     /** her state, so he can read it at a glance (he said Dec 19 «عايز تعابير العيون تفهمني الحاله بتاعتها»):
      *  asleep (closed, slow breathing, z z z; a voice or a face doesn't open them: only her name or a touch),
      *  idle (her own life), attentive (she heard her name: wide open, a strong glow), thinking (waiting for Gemini:
@@ -266,6 +305,7 @@
       } else {
         st.gazeGoal.x = p.x + (Math.random() - .5) * .04; st.gazeGoal.y = p.y + (Math.random() - .5) * .04;   // tiny darts
       }
+      st.gazeGoal.x = clampG(st.gazeGoal.x); st.gazeGoal.y = clampG(st.gazeGoal.y);
       return;
     }
     if (now > nextDart) {
@@ -406,20 +446,31 @@
     return [1, 1];
   }
 
-  let last = performance.now(), rot = 0;
+  let last = performance.now(), rot = 0, SHUT = null;
   function frame(now) {
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    // a frame after a pause (the app in the background, an update, a busy tablet) counts as 50 ms at most; a clock that
+    // went back counts as nothing
+    const raw = (now - last) / 1000; last = now;
+    const dt = isFinite(raw) ? Math.max(0, Math.min(.05, raw)) : .016;
+    st.lastDt = dt;
     idle(now);
-    const keys = Object.keys(BASE);
+    const keys = Object.keys(BASE), shut = now < (st.shutUntil || 0), goal = shut ? (SHUT || (SHUT = target("asleep"))) : st.goal;
     for (const s of ["L", "R"]) for (const key of keys) {
-      const fast = key === "heart" || key === "spin";
-      step(st.cur[s][key], st.goal[s][key], dt, fast ? 260 : 190, fast ? 1 : .62);
+      const fast = key === "heart" || key === "spin", r = RANGE[key];
+      step(st.cur[s][key], goal[s][key], dt, fast ? 260 : 190, fast ? 1 : .62, r ? r[0] : null, r ? r[1] : null);
     }
     // the gaze jumps (a saccade: fast and firm), and a big jump squashes the eyes a moment (a mini-blink)
+    st.gazeGoal.x = clampG(st.gazeGoal.x); st.gazeGoal.y = clampG(st.gazeGoal.y);
     const jump = Math.hypot(st.gazeGoal.x - st.gaze.x.v, st.gazeGoal.y - st.gaze.y.v);
     if (jump > .35 && !st.sleeping) st.squash = Math.max(st.squash, .14);
-    step(st.gaze.x, st.gazeGoal.x, dt, st.sleeping ? 30 : 520, .9);
-    step(st.gaze.y, st.gazeGoal.y, dt, st.sleeping ? 30 : 380, .9);   // one axis a little behind: the move arcs
+    const gx0 = st.gaze.x.v, gy0 = st.gaze.y.v;
+    step(st.gaze.x, st.gazeGoal.x, dt, st.sleeping ? 30 : 520, .9, -GAZE_MAX, GAZE_MAX);
+    step(st.gaze.y, st.gazeGoal.y, dt, st.sleeping ? 30 : 380, .9, -GAZE_MAX, GAZE_MAX);   // one axis a little behind: the move arcs
+    // a real saccade is fast, but never a blur across the screen: at most ~9 eye-widths a second
+    const MAXV = 9 * Math.max(dt, .001);
+    if (Math.abs(st.gaze.x.v - gx0) > MAXV) { st.gaze.x.v = gx0 + Math.sign(st.gaze.x.v - gx0) * MAXV; st.gaze.x.s *= .5; }
+    if (Math.abs(st.gaze.y.v - gy0) > MAXV) { st.gaze.y.v = gy0 + Math.sign(st.gaze.y.v - gy0) * MAXV; st.gaze.y.s *= .5; }
+    step(st.shift.x, st.shiftGoal.x, dt, 90, .85, -1.5, 1.5); step(st.shift.y, st.shiftGoal.y, dt, 90, .85, -1, 1);
     const kc = 1 - Math.exp(-dt * 8);
     if (st.expr === "police") st.colorGoal = Math.floor(now / 330) % 2 ? RED : BLUE;   // the flashing light
     else if (st.tint) st.colorGoal = st.tint;                                            // offline: grey, whatever she shows
@@ -431,14 +482,15 @@
     st.squash = Math.max(0, st.squash - dt * 1.4);
 
     let bk = [1, 1];
-    if (st.blinkAt) { const t = (now - st.blinkAt) / 1000; if (t > .46) st.blinkAt = 0; else bk = blinkAt(t); }
+    if (st.blinkAt && !shut) { const t = (now - st.blinkAt) / 1000; if (t > .46) st.blinkAt = 0; else bk = blinkAt(t); }
     const breathe = st.sleeping ? Math.sin(now / 1100) * .016 : Math.sin(now / 1900) * .006;
     const hop = -Math.sin(st.bob * Math.PI * 3) * st.bob * H * .035 - st.talk * H * .022;   // her voice lifts the eyes
     const jig = Math.sin(now / 28) * st.shake * W * .012;
     const g = geom(), gx = st.gaze.x.v, gy = st.gaze.y.v;
     // a slow drift of the whole face over minutes: the screen never holds one picture
     const drift = st.full ? { x: Math.sin(now / 97000) * W * .012, y: Math.sin(now / 71000) * H * .012 } : { x: 0, y: 0 };
-    const cx = W / 2 + gx * W * .085 + jig + drift.x, cy = g.cy + gy * H * .1 + hop + breathe * H + drift.y;
+    const sx = st.shift.x.v * W * .5, sy = st.shift.y.v * H * .5;
+    const cx = W / 2 + gx * W * .085 + jig + drift.x + sx, cy = g.cy + gy * H * .1 + hop + breathe * H + drift.y + sy;
     const vscale = 1 + Math.max(-.1, Math.min(.08, -gy * .08));   // looking up = a touch bigger, down = smaller
     const talkH = 1 - st.talk * .2, sq = 1 - st.squash;
 
@@ -455,6 +507,7 @@
       const ex = cx + side * g.gap - side * p.x * g.bw * .5, ey = cy + p.y * g.bh;
       eyes.push({ side: side, p: p, x: ex, y: ey, a: a, b: b, path: eyePath(ex, ey, a, b, p, side, bk[0] * sq, bk[1]) });
     }
+    st.lastEyes = eyes.map((e) => ({ x: e.x, y: e.y, a: e.a, b: e.b, side: e.side }));
     const special = Math.max(eyes[0].p.heart, eyes[0].p.spin);
     const plainA = Math.max(0, Math.min(1, 1 - special));
     // the halo: the same shapes, small and blurred, under the eyes
@@ -517,7 +570,15 @@
         ctx.fillText("z", cx + g.gap * 1.45 + t * W * .06, cy - H * .12 - t * H * .2);
       }
     }
-    requestAnimationFrame(frame);
+    requestAnimationFrame(safeFrame);
+  }
+  /** a frame that throws must not stop her eyes for good: the next frame tries again */
+  function safeFrame(now) {
+    try { frame(now); }
+    catch (e) {
+      requestAnimationFrame(safeFrame);
+      if (!safeFrame.said) { safeFrame.said = 1; try { window.FaridaDiag && FaridaDiag.add("face frame", e); } catch (x) {} }
+    }
   }
 
   // ---- touch (full face only; the clock handles a tap on the small eyes): a tap makes her happy, a long press =
@@ -555,7 +616,7 @@
   });
 
   setTimeout(() => REACT.wake(), 400);   // she wakes up when the page opens
-  requestAnimationFrame(frame);
+  if (!window.__faridaEyesLoop) { window.__faridaEyesLoop = true; loops++; requestAnimationFrame(safeFrame); }
 
   // a demo for checking the faces: ?demo cycles them; ?face=<name> holds one
   const q = location.search;

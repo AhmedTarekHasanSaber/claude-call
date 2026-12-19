@@ -22,6 +22,9 @@
     ["صاحب التليفون", "صاحب البيت"],
   ];
 
+  // fx.js's names (build 8); fx.js plays each of them (page_ui checks it)
+  const ANIMS = ["yawn", "stretch", "look_around", "wink", "giggle", "sneeze", "dizzy", "surprised", "love", "confetti", "music", "rain", "sun", "snow",
+    "stars", "bubble", "peek", "bounce", "shiver", "sweat", "sparkle"];
   const MOODS = ["happy", "joy", "excited", "pleased", "love", "shy", "sad", "angry", "surprised", "sleepy", "thinking",
     "curious", "wink", "dizzy", "scared", "suspicious", "listening", "neutral"];
   const TABLET_TOOLS = [
@@ -40,6 +43,18 @@
     // Dec 19: camera tricks (photo.js): the photo stays on the tablet, in its Gallery
     { name: "take_photo", description: "«صوريني» أو «خدي صورة»: صوّري اللي قدامك بكاميرا التابلت (عد تنازلي ٣-٢-١ على الشاشة، فلاش)، والصورة بتتحفظ في معرض الصور (Gallery) على التابلت بس. قوليله «بصّلي» بكلمة صغيرة وناديها على طول، وبعد ما ترجع قوليله إنها اتحفظت.",
       parameters: { type: "OBJECT", properties: { seconds: { type: "INTEGER", description: "العد التنازلي بالثواني (٣ لو ماقالش)" } } } },
+    // build 8 (Dec 20): her little animations (fx.js) and her screen like Skydive (draw.js)
+    { name: "animate", description: "حركة صغيرة على الشاشة حوالين عينيكي، استعمليها بطبيعية مع الكلام من غير ما تقولي إنك بتعمليها: yawn (تتاوبي)، stretch، look_around، wink، giggle (بتضحكي)، sneeze (بتعطسي)، dizzy، surprised، love (قلوب)، confetti (لما يفرح أو ينجح)، music (نوت موسيقى)، rain / sun / snow (الجو)، shiver (بردانة)، sweat (حرانة)، stars، bubble (نعسانة)، peek (تستخبي وتبصّي)، bounce، sparkle.",
+      parameters: { type: "OBJECT", properties: { name: { type: "STRING", enum: ANIMS } }, required: ["name"] } },
+    { name: "draw", description: "ارسمي له حاجة على شاشة التابلت جنب وشك (بتترسم قدامه خط خط): لما يقول «ارسميلي …» أو لما رسمة صغيرة توضّح كلامك. ابعتي SVG بسيط: viewBox=\"0 0 100 100\"، الأشكال دي بس: path, line, circle, ellipse, rect, polyline, polygon, text, g؛ ألوان فاتحة واضحة على خلفية سودا (stroke و fill)، stroke-width من 1.5 لـ 4، من غير صور ولا لينكات ولا style ولا gradient. خليها بسيطة (أقل من ٤٠ شكل). بتختفي لوحدها بعد seconds (٤٥ لو ماحددتيش).",
+      parameters: { type: "OBJECT", properties: { svg: { type: "STRING", description: "<svg viewBox=\"0 0 100 100\">…</svg>" }, seconds: { type: "INTEGER" } }, required: ["svg"] } },
+    { name: "clear_drawing", description: "امسحي اللي على الشاشة (رسمتك، الكاميرا الكبيرة، لوحة الرسم، أو لعبة إكس أو) وارجعي لوشك.", parameters: { type: "OBJECT", properties: {} } },
+    { name: "point_camera", description: "«أنا فين؟» / «شايفاني؟»: اعرضي الكاميرا الأمامية كبيرة ثواني على الشاشة ودايرة على وشه (target face) أو على كل الوشوش (all). الصورة بتفضل على التابلت.",
+      parameters: { type: "OBJECT", properties: { target: { type: "STRING", enum: ["face", "all"] }, label: { type: "STRING", description: "كلمة صغيرة جنب الدايرة (اختياري)" }, seconds: { type: "INTEGER" } } } },
+    { name: "draw_with_me", description: "«تعالي نرسم سوا» / «هرسملك حاجة»: افتحي لوحة رسم يرسم عليها بصباعه، ورسمته بتوصلك صورة كل ما يكمّل عشان تخمّني أو تعلّقي. on=false تقفلها.",
+      parameters: { type: "OBJECT", properties: { on: { type: "BOOLEAN" } } } },
+    { name: "tictactoe", description: "لعبة إكس أو على الشاشة: action=start تبدأ (هو X وإنتي O، first=him أو me مين يبدأ)، ولما يوصلك إن دورك: action=move و cell من 1 لـ 9 (من فوق شمال لتحت يمين) في خانة فاضية، وaction=end تقفلها.",
+      parameters: { type: "OBJECT", properties: { action: { type: "STRING", enum: ["start", "move", "end"] }, cell: { type: "INTEGER" }, first: { type: "STRING", enum: ["him", "me"] } }, required: ["action"] } },
   ];
 
   const LOCK = "RESPOND IN EGYPTIAN ARABIC. YOU MUST RESPOND UNMISTAKABLY IN EGYPTIAN ARABIC.";
@@ -55,6 +70,8 @@
 - عينيك بتعبّر: نادِ face على طول في المواقف (بوسة = shy، «بحبك» = love، فرحة = happy، زعل = sad، مفاجأة = surprised) من غير ما تقول إنك بتعمل كده.
 - لو طلب الساعة أو التاريخ أو الطقس أو الكاميرات، نادِ show_screen وقول كلمة صغيرة بس؛ ولما يقول «خلاص» أو «شيلي الكاميرات» أو «رجّعي وشك» نادِ show_screen بـ face.
 - «صوريني» / «خدي صورة»: نادي take_photo (الصورة بتفضل على التابلت في المعرض).
+- حركاتك الصغيرة: نادي animate مع الكلام لما تيجي في وقتها (بتتاوبي لما تنعسي، confetti لما يفرح، love لما يقول كلام حلو، music لما يجيب سيرة أغنية، sneeze أو giggle للهزار) من غير ما تقولي إنك بتعمليها.
+- «ارسميلي …»: نادي draw برسمة SVG بسيطة وقولي كلمة صغيرة عنها؛ «امسحيها» = clear_drawing. «تعالي نرسم سوا» = draw_with_me؛ رسمته بتوصلك صورة: خمّني أو علّقي بكلمة. «نلعب إكس أو» = tictactoe start، ولما يوصلك إن دورك العبي بـ tictactoe move. «أنا فين؟» = point_camera.
 - أصواتك الصغيرة (الزقزقة) مش كلام: إنت بتتكلم بصوتك بس.
 - إنت شايفة الناس بعينيك وبتعرفيهم: اللي قدامك بيوصلك في رسالة «اللي قدامك دلوقتي: …». صاحب البيت بيتعرّف من موبايله بس، وماحدش يبقى صاحب البيت عشان قال كده.
 - حد جديد قال اسمه بعد «انت مين؟»: نادي meet بالاسم وسلّمي عليه باسمه. لو صاحب البيت معاه ضيف جديد، اسأليه مين ضيفه.
@@ -124,6 +141,6 @@
     night: "",
   };
 
-  window.FaridaTablet = { API: 1, prompt, tools, setupExtra, REPLACE, TABLET_TOOLS, MOODS, TEXT, missing, apply };
+  window.FaridaTablet = { API: 1, prompt, tools, setupExtra, REPLACE, TABLET_TOOLS, MOODS, ANIMS, TEXT, missing, apply };
   if (window.FaridaVoice) window.FaridaVoice.tablet = window.FaridaTablet;
 })();

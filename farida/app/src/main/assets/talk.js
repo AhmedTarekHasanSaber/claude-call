@@ -32,10 +32,11 @@
   const BUDGET = { sessions: 40, audioMin: 90 };   // our own daily cap (Google doesn't publish the free tier's Live minutes per key)
   const IDLE_MS = 9000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
   // the name check (a short generateContent on the burst's sound)
-  const CHECK = { models: ["gemini-2.5-flash-lite", "gemini-2.5-flash"], gapMs: 1000, lonelyGapMs: 6000, perDay: 600, winFrames: 175, minMs: 300, timeout: 7000, maxWins: 4 };
+  const CHECK = { models: ["gemini-2.5-flash-lite", "gemini-2.5-flash"], gapMs: 1000, lonelyGapMs: 6000, perDay: 600, perMin: 12, winFrames: 175, minMs: 300,
+    timeout: 9000, maxWins: 4, errRunMax: 3 };
   /** her name in a transcript: فريدة / فريده / فاريدة / فريد (his male voice), Farida / Fareeda / Frida / Farid */
   const norm = (t) => String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
-  const nameIn = (t) => /فا?ريد/.test(norm(t)) || /\b(farida|fareeda|fareda|faridah|frida|farid|fareed)\b/.test(norm(t));
+  const nameIn = (t) => /فا?ريد/.test(norm(t)) || /\b(farida|fareeda|fareda|faridah|frida|frieda|freeda|fryda|fareedah|farid|fareed|faried)\b/.test(norm(t));
   const BYE = /مع السلامه|باي باي|\bbye\b|goodbye|تصبحي? علي خير|في امان الله/;
 
   const S = {
@@ -49,6 +50,9 @@
     awake: false, asleep: false, gated: false, gateText: "", held: [], play0: null, drops: 0, onWake: [], aiTurn: "",
     turnAt: 0, toolN: 0, netDown: false, checkOff: 0, lastCheck: 0, checking: 0, checks: 0, called: 0, checkErr: "",
     idleMs: IDLE_MS, cuts: 0, barge: null, lastEnd: "", countFrom: 0,
+    // build 8: the gate's health for her heartbeat (ok / not her / empty transcripts / errors in a row / median ms), the
+    // checks of the last minute, a burst waiting for its turn, where her settings came from (nas | cache | none)
+    gate: { ok: 0, no: 0, nil: 0, ms: [], errRun: 0, st: "-" }, checkTimes: [], queued: null, confSrc: "none", sleepWhy: "",
   };
   const log = (line) => {
     const s = new Date().toISOString().slice(11, 19) + " " + line;
@@ -125,16 +129,26 @@
   const nasDevices = (obj) => nasPost("farida/devices", obj, 130000);
 
   // ---- her settings from his phone app (through the NAS); the key stays in memory only
+  // Dec 20 (he takes her to work on mobile data): her settings are KEPT on the tablet (her own storage, never in a log)
+  // and refreshed from the NAS whenever it answers (home Wi-Fi, else her Tailscale), so she talks with the NAS out of reach
+  const CONF_KEY = "faridaConf";
+  function confCached() {
+    try { const c = JSON.parse(localStorage.getItem(CONF_KEY) || "null"); return c && typeof c.key === "string" ? c : null; } catch (e) { return null; }
+  }
   async function loadConf() {
     let next = 60000;   // a minute: «عرّفها عليّا» on his phone (conf.enroll) is good for 3 min
     try {
-      const c = await nasGet("farida/conf.json", 8000);
+      const c = await nasGet("farida/conf.json", 15000);
       const had = S.conf && S.conf.key;
       S.conf = { key: String(c.key || ""), voice: String(c.voice || S.voice), lang: c.lang === "en" ? "en" : "ar", call: String(c.call || ""), v: +c.v || 0, enroll: +c.enroll || 0 };
+      try { localStorage.setItem(CONF_KEY, JSON.stringify(Object.assign({}, S.conf, { enroll: 0, at: Date.now() }))); } catch (e) {}
       if (window.Faces) Faces.onConf(S.conf);
-      S.confAt = Date.now(); S.confErr = "";
+      S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas";
       if (!!had !== !!S.conf.key) log("conf v" + S.conf.v + ": key " + (S.conf.key ? "set" : "none"));
-    } catch (e) { S.confErr = e.code === 403 ? "not paired" : "no nas"; next = 30000; }
+    } catch (e) {
+      S.confErr = e.code === 403 ? "not paired" : "no nas"; next = 30000;
+      if (!S.conf) { const c = confCached(); if (c) { S.conf = c; S.confSrc = "cache"; log("conf from the tablet's own copy (the NAS: " + S.confErr + ")"); } }
+    }
     mood();
     clearTimeout(loadConf.t); loadConf.t = setTimeout(loadConf, next);
   }
@@ -161,7 +175,7 @@
   function health() {
     const w = why(); if (w && w !== "wait") return w;
     if (S.netDown || navigator.onLine === false) return "net";
-    if (S.conf && S.confErr && Date.now() - (S.nasSeen || 0) > 3 * 60000) return "nas";
+    if (S.conf && !S.conf.key && S.confErr && Date.now() - (S.nasSeen || 0) > 3 * 60000) return "nas";
     return "";
   }
   let lastMood = null;
@@ -193,7 +207,17 @@
     if (h && h !== "backoff") return "offline";
     return S.asleep ? "asleep" : "idle";
   }
-  function eyes() { try { window.Face && Face.mode && Face.mode(eyeMode()); } catch (e) {} }
+  function eyes() {
+    try {
+      if (!window.Face || !Face.mode) return;
+      const m = eyeMode();
+      // build 8: «offline» (no key / NAS / internet / mic) is a COLOUR over her sleep, not instead of it: asleep and
+      // offline = lids shut and grey (the lamp still goes out), awake and offline = open and grey (Face keeps a doze
+      // under "offline", so the lids are put right first)
+      if (m === "offline" && !!S.asleep !== !!Face.dozing) Face.mode(S.asleep ? "asleep" : "idle");
+      Face.mode(m);
+    } catch (e) {}
+  }
 
   // ---- a session
   /** o.gated: the fallback (no name check possible): the session listens, her answers held until she hears her name */
@@ -399,13 +423,16 @@
       if (Ears.n - c.checkedTo >= CHECK.winFrames + 20 && c.wins < CHECK.maxWins) check(c, Math.max(c.from, c.checkedTo - 25), Ears.n);
       return;
     }
-    // the fallback without the check: a gated Live session (her answers held until her name), never at night
+    // the fallback without the check: a gated Live session (her answers held until her name). Dec 20: she must never
+    // stay deaf because of it: someone seen in the last 2 min, or a clear voice near her, is enough (at night only with
+    // someone seen)
     const need = busyRoom() ? 800 : 500;
     if (Ears.burstMs() < need) return;
     S.cand = null;
-    if (night()) { log("night: only a tap or her name"); return; }
-    const sn = window.Senses;
-    if (sn && sn.cam === "on" && performance.now() - (sn.seenAt || -1e9) > 20000) { log("a voice, nobody in front of her"); return; }
+    const sn = window.Senses, seenAgo = sn && sn.cam === "on" ? performance.now() - (sn.seenAt || -1e9) : 0;
+    const someone = (window.Faces && Faces.here > 0) || seenAgo < 120000, near = Ears.db > Ears.floorDb + 18;
+    if (night() && !someone) { log("night: only a tap or her name"); return; }
+    if (!someone && !near) { log("a voice, nobody in front of her"); return; }
     open(c.from, null, "speech", { gated: true });
   }
 
@@ -430,7 +457,7 @@
       `Write what is said, in the letters of its language, and whether someone says her name «${nm}» (calls her, e.g. «يا ${nm}» or «${nm} …»). ` +
       `Answer JSON only: {"text": "...", "called": true or false}. No clear words: {"text": "", "called": false}.`;
     const body = JSON.stringify({ contents: [{ role: "user", parts: [{ inlineData: { mimeType: "audio/wav", data: wavB64(pcm) } }, { text: ask }] }],
-      generationConfig: { temperature: 0, maxOutputTokens: 120, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } } });
+      generationConfig: { temperature: 0, maxOutputTokens: 200, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } } });
     for (const m of CHECK.models) {
       const ac = new AbortController(), to = setTimeout(() => ac.abort(), CHECK.timeout);
       let r;
@@ -438,35 +465,69 @@
       catch (e) { throw Object.assign(new Error("no internet"), { code: 0 }); }
       finally { clearTimeout(to); }
       if (r.status === 404 || (r.status === 400 && m !== CHECK.models[CHECK.models.length - 1])) continue;
-      if (!r.ok) throw Object.assign(new Error("http " + r.status), { code: r.status });
+      if (!r.ok) {
+        let why = ""; try { why = await r.text(); } catch (e) {}
+        throw Object.assign(new Error("http " + r.status), { code: r.status, daily: /per.?day|PerDay|daily/i.test(why) });
+      }
       const j = await r.json(), txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map((p) => p.text || "").join("");
       let o = {}; try { o = JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch (e) { o = { text: txt, called: false }; }
       return { text: String(o.text || ""), called: o.called === true };
     }
     throw Object.assign(new Error("no model"), { code: 404 });
   }
-  async function check(c, from, to) {
-    c.wins++; c.checkedTo = to;
-    const now = Date.now(), sn = window.Senses;
+  /** when the next check may run (ms from now): the gap after the last one, and ≤ 12 in any minute */
+  function checkWait(now) {
+    const sn = window.Senses;
     const lonely = sn && sn.cam === "on" && performance.now() - (sn.seenAt || -1e9) > 60000 && !(window.Faces && Faces.here);
-    if (now - S.lastCheck < (lonely ? CHECK.lonelyGapMs : CHECK.gapMs)) { log("check: too soon"); return; }
-    S.lastCheck = now; S.checks++;
+    S.checkTimes = S.checkTimes.filter((t) => now - t < 60000);
+    let w = Math.max(0, S.lastCheck + (lonely ? CHECK.lonelyGapMs : CHECK.gapMs) - now);
+    if (S.checkTimes.length >= CHECK.perMin) w = Math.max(w, S.checkTimes[0] + 60000 - now);
+    return w;
+  }
+  function check(c, from, to) {
+    c.wins++; c.checkedTo = to;
+    const now = Date.now(), w = checkWait(now);
+    if (w <= 0 && !S.queued) return runCheck(c, from, to);
+    // too soon: the burst waits for its turn (a newer window of the same burst joins it, ≤ 7 s of sound)
+    const q = S.queued;
+    if (q && q.c === c) { q.to = to; q.from = Math.max(q.from, to - 350); }
+    else S.queued = { c, from, to };
+    log("check: waits " + Math.round(w) + " ms");
+    clearTimeout(check.t); check.t = setTimeout(nextQueued, Math.max(50, w));
+  }
+  function nextQueued() {
+    const q = S.queued; if (!q) return;
+    const w = checkWait(Date.now());
+    if (w > 0) { clearTimeout(check.t); check.t = setTimeout(nextQueued, w); return; }
+    S.queued = null;
+    if (S.state !== "idle" || (window.Shush && Shush.silent) || !useChecks()) return;
+    runCheck(q.c, q.from, q.to);
+  }
+  async function runCheck(c, from, to) {
+    const now = Date.now();
+    S.lastCheck = now; S.checks++; S.checkTimes.push(now);
     const b = budget(); b.checks++; saveBudget(b);
     const pcm = Ears.frames(Math.max(from, Ears.oldest()), to);
     S.checking++;
     let r;
-    try { r = await nameCheck(pcm); S.netDown = false; S.checkErr = ""; }
+    const G = S.gate;
+    try { r = await nameCheck(pcm); S.netDown = false; S.checkErr = ""; G.errRun = 0; G.st = "ok"; }
     catch (e) {
       S.checkErr = String(e.code != null ? e.code : e.message);
+      G.errRun++; G.st = "e" + S.checkErr;
       if (e.code === 0) { S.netDown = true; S.checkOff = Date.now() + 30000; }
-      else if (e.code === 429) S.checkOff = Date.now() + 5 * 60000;
+      else if (e.code === 429) S.checkOff = Date.now() + (e.daily ? 30 * 60000 : 60000);   // the minute's share: back in a minute
       else S.checkOff = Date.now() + 30 * 60000;   // no such model / a refused key: the gated fallback meanwhile
+      if (G.errRun >= CHECK.errRunMax) S.checkOff = Math.max(S.checkOff, Date.now() + 10 * 60000);   // failing again and again: never deaf
       log("check failed (" + S.checkErr + "): the gated fallback for now");
+      if (G.errRun === CHECK.errRunMax) { try { window.FaridaDiag && FaridaDiag.add("name check", "failed " + G.errRun + "x (" + S.checkErr + "): the gated Live path for 10 min"); } catch (x) {} }
       mood();
       return;
     } finally { S.checking--; }
     const called = r.called || nameIn(r.text);
-    log("check: " + (called ? "her name" : "not her") + " (" + (Date.now() - now) + " ms)");
+    const ms = Date.now() - now; G.ms.push(ms); if (G.ms.length > 21) G.ms.shift();
+    if (called) G.ok++; else if (!r.text.trim()) G.nil++; else G.no++;
+    log("check: " + (called ? "her name" : r.text.trim() ? "not her" : "no words") + " (" + ms + " ms)");
     if (!called || S.state !== "idle" || (window.Shush && Shush.silent)) return;
     if (S.cand === c) S.cand = null;
     S.called++;
@@ -540,6 +601,7 @@
     if (fc.name === "face") {
       const m = MOOD_ALIAS[a.mood] || a.mood;
       if (Face.moods().includes(m)) { Face.set(m, m === "love" || m === "shy" ? 4500 : 3000); if (m === "love" || m === "joy" || m === "happy") Face.bounce(); }
+      if ((m === "love" || m === "heart") && window.Fx) Fx.play("love", { why: "«بحبك»" });   // build 8: hearts float up
       return { result: "ok", scheduling: "SILENT" };
     }
     if (fc.name === "show_screen" || fc.name === "show") {
@@ -551,9 +613,14 @@
       const r = window.Photo ? await Photo.take(a.seconds) : { ok: false, say: "الكاميرا مش جاهزة" };
       return { result: (r.ok ? "ok: " : "ماتصورتش: ") + r.say + ". قوليله ده في كلمة صغيرة." };
     }
-    if (fc.name === "take_photo") {
-      const r = window.Photo ? await Photo.take(a.seconds) : { ok: false, say: "الكاميرا مش جاهزة" };
-      return { result: (r.ok ? "ok: " : "ماتصورتش: ") + r.say + ". قوليله ده في كلمة صغيرة." };
+    // build 8 (Dec 20): her little animations (fx.js), drawing on her screen like Skydive, his drawings, a game (draw.js)
+    if (fc.name === "animate") {
+      const r = window.Fx ? Fx.play(a.name, { tool: true }) : false;
+      return { result: r ? "ok" : "مش موجودة. الموجود: " + (window.Fx ? Fx.names.join(", ") : "-"), scheduling: "SILENT" };
+    }
+    if (["draw", "clear_drawing", "point_camera", "draw_with_me", "tictactoe"].includes(fc.name)) {
+      if (!window.Draw) return { result: "الرسم مش شغال على التابلت دلوقتي." };
+      return await Draw.tool(fc.name, a, S.live);
     }
     if (["meet", "remember", "forget", "who_is_here"].includes(fc.name)) {
       const r = window.Faces ? Faces.tool(fc.name, a) : null;
@@ -624,19 +691,35 @@
   }, 1000);
   setInterval(eyes, 200);
 
-  /** her heartbeat to the NAS (home.json `tk=`): the talk side, no words, no names */
+  /** her heartbeat to the NAS (home.json `tk=`): the talk side, no words, no names. Build 8: the name check's health
+   *  (gst ok | e<code> | -, its answers: her name / not her / no words, the median ms), her ears, where her settings
+   *  came from (nas | cache | none) and whether the NAS answered lately */
   function hb() {
-    const m = minutes();
+    const m = minutes(), G = S.gate, ms = G.ms.slice().sort((x, y) => x - y);
+    const ears = !window.Ears ? "none" : Ears.state === "on" ? "on-" + (Ears.tap || "?") + (Ears.why ? "-warn" : "") : String(Ears.state).replace(/[^A-Za-z]+/g, "-").slice(0, 20);
     return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of, ses: m.sessions, chk: m.checks, call: S.called, drop: S.drops, cut: S.cuts,
-      gate: useChecks() ? "check" : "live", cerr: S.checkErr || "-" };
+      gate: useChecks() ? "check" : "live", cerr: S.checkErr || "-", gst: G.st, gok: G.ok, gno: G.no, gnil: G.nil, gms: ms.length ? ms[ms.length >> 1] : -1,
+      ears: ears, conf: S.conf ? S.confSrc + (S.conf.key ? "" : "-nokey") : "none", nas: S.nasSeen ? (Date.now() - S.nasSeen < 6 * 60000 ? "ok" : "old") : "none" };
+  }
+  /** the room's light (room.js): the lights went off = she sleeps (the lamp animation, lamp.js); on again = she wakes.
+   *  Never in a talk, never while silent (the double tap / «شششش» stays as it is). */
+  function sleep(why) {
+    if (S.state !== "idle" || S.asleep || (window.Shush && Shush.silent)) return false;
+    S.asleep = true; S.sleepWhy = why || ""; log("asleep (" + (why || "?") + ")"); eyes(); return true;
+  }
+  function wakeUp(why) {
+    if (!S.asleep || S.state !== "idle" || (window.Shush && Shush.silent)) return false;
+    S.asleep = false; S.sleepWhy = ""; log("awake (" + (why || "?") + ")"); eyes(); return true;
   }
 
   window.Talk = { S, open, close, hush, unhush, tool, failed, loadConf, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
-    social, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, get state() { return S.state; }, get awake() { return S.awake; } };
+    social, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, sleep, wakeUp, check, checkWait,
+    get state() { return S.state; }, get awake() { return S.awake; }, get asleep() { return S.asleep; } };
 
   // ---- start (a reload in the middle of a talk leaves no call audio mode behind)
   try { NAT && NAT.audioMode && NAT.audioMode(false); } catch (e) {}
-  loadConfig().then(loadConf);
+  { const c = confCached(); if (c) { S.conf = c; S.confSrc = "cache"; } }   // she can talk at once, the NAS refreshes it
+  loadConfig().then(loadConf, loadConf);
   if (window.Ears) { Ears.on("start", onStart); Ears.on("end", onEnd); Ears.on("frame", onFrame); }
   minutes();
   tapHook();

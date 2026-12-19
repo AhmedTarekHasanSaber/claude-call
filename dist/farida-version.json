@@ -1,5 +1,5 @@
 {
-  "versionCode": 7,
-  "sha256": "6f7b6e0f4fe5d7c71c9aff497f3982400f387d6838ceeb5b7b31fd4ba36c2996",
-  "notes": "Farida 7: she speaks only when called by her name (فريدة); goodbye or silence closes her eyes; the eyes show her state (asleep, attentive, thinking, speaking, offline grey); double tap = silent; talk-minutes counter; smoother voice; face recognition without SIMD + heartbeat; camera peek; «صوريني» saves a photo to the Gallery; comes back by itself after a reboot or update."
+  "versionCode": 8,
+  "sha256": "6b395bb02165ab28b3951b814f9308be0dc6241b2b954b0b21220c389a9ce99d",
+  "notes": "Farida 8: her errors reach the NAS by themselves (page errors, WebView version, device; house farida state / logs / reload / restart); starts on an old WebView (polyfills, mic fallbacks); her build number shows on her face; the screen stays at full brightness, her sleep and wake are a lamp with a pull cord, also when the room's light goes off / on (light sensor); she draws on the screen (draw / clear_drawing), draws with you (a finger pad she sees), plays X-O, shows you where you are on the camera; 21 animations (animate tool, hearts for «بحبك»); her eyes no longer race; works away from home on mobile data (Tailscale, settings and weather kept on the tablet, resumable updates)."
 }

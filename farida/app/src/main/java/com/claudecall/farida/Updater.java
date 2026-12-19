@@ -3,41 +3,64 @@ package com.claudecall.farida;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
 import android.util.Log;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Farida 2: when the NAS can't be reached (a power cut, the phone's hotspot), she looks at GitHub raw dist/ herself, at
- * start and then hourly (MainActivity): dist/farida-version.json → a newer versionCode → dist/farida.apk into the same
- * installer, its sha256 checked while it streams when the version file carries one (a mismatch abandons the install).
- *
- * Her updates come from the NAS over the Wi-Fi (the NAS takes the newest build from GitHub's dist/ by itself):
- * downloaded into Android's installer. As the device owner it installs with no prompt; otherwise Android asks once
- * (the first time, to let Farida install apps), then a tap on «تثبيت».
+ * Her own updates, from the NAS first (home Wi-Fi, or her own Tailscale out of the house), else GitHub raw dist/.
+ * Build 8 (Dec 20, he takes the tablet to work on mobile data): the APK (~65 MB) is downloaded into a file of hers
+ * that RESUMES where it stopped (Range), checked against its sha256 (the NAS's X-Sha256 header or dist/farida-version.json),
+ * and only then handed to Android's installer; a build already handed over is not downloaded again (6 h, unless the
+ * installer said it failed), so mobile data never takes the same build twice. As the device owner it installs with no
+ * prompt; otherwise Android asks once, then a tap on «تثبيت».
  */
 final class Updater {
     static final String TAG = "Farida";
     static volatile boolean busy;
     static volatile long lastTry;
+    static volatile String state = "-";   // for her report: the last thing the updater did
 
     static int mine(Context c) {
         try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
     }
 
+    static SharedPreferences prefs(Context c) { return Nas.prefs(c); }
+
+    /** a build handed to the installer lately (and not refused since): never downloaded again for 6 h */
+    static boolean handedLately(Context c, int v) {
+        return prefs(c).getInt("upd_v", 0) == v && System.currentTimeMillis() - prefs(c).getLong("upd_t", 0) < 6 * 3600_000L;
+    }
+
+    /** the installer's answer (UpdateReceiver): a failure lets the same build be tried again at the next offer */
+    static void installerSaid(Context c, int status, String msg) {
+        if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_PENDING_USER_ACTION) return;
+        prefs(c).edit().putLong("upd_t", 0).apply();
+        lastTry = 0;
+        state = "installer " + status;
+        // what it refused is never handed over again: the next try downloads afresh (a part from another build stays out)
+        File[] l = c.getFilesDir().listFiles();
+        if (l != null) for (File f : l) if (f.getName().startsWith("update-") && f.getName().endsWith(".apk")) f.delete();
+        Diag.add("update: the installer said " + status + " " + (msg == null ? "" : msg));
+    }
+
     /** The NAS holds build `v`: take it when newer (one try every 20 min at most). */
     static void offer(Context c, int v) {
-        if (v <= mine(c) || busy || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
+        if (v <= mine(c) || busy || handedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
         busy = true; lastTry = System.currentTimeMillis();
         final Context app = c.getApplicationContext();
         new Thread(() -> {
             try { install(app, v); }
-            catch (Exception e) { Log.w(TAG, "update " + v + ": " + e); }
+            catch (Exception e) { state = "nas: " + e.getMessage(); Log.w(TAG, "update " + v + ": " + e); Diag.add("update " + v + " from the NAS: " + e.getMessage()); }
             finally { busy = false; }
         }).start();
     }
@@ -50,14 +73,15 @@ final class Updater {
      *  answer, GitHub raw dist/. */
     static void check(Context c) {
         final Context app = c.getApplicationContext();
+        cleanup(app);
         if (busy || System.currentTimeMillis() - lastGit < 50 * 60 * 1000) return;
         lastGit = System.currentTimeMillis();
         new Thread(() -> {
             try {
-                Nas.Res r = Nas.fetch(app, "farida/home.json", 8000, false);
+                Nas.Res r = Nas.fetch(app, "farida/home.json", 15000, false);
                 if (r.code == 200) return;   // the NAS is there: its home.json carries her new build (the page asks)
                 HttpURLConnection h = (HttpURLConnection) new URL(RAW + "farida-version.json?t=" + System.currentTimeMillis() / 60000).openConnection();
-                h.setConnectTimeout(8000); h.setReadTimeout(15000); h.setUseCaches(false);
+                h.setConnectTimeout(10000); h.setReadTimeout(20000); h.setUseCaches(false);
                 if (h.getResponseCode() != 200) { h.disconnect(); return; }
                 java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
                 try (InputStream in = h.getInputStream()) { byte[] b = new byte[4096]; int n; while ((n = in.read(b)) > 0 && o.size() < 65536) o.write(b, 0, n); }
@@ -65,10 +89,14 @@ final class Updater {
                 org.json.JSONObject j = new org.json.JSONObject(o.toString("UTF-8"));
                 int v = j.optInt("versionCode", 0);
                 String sha = j.optString("sha256", "").toLowerCase();
-                if (v <= mine(app) || v == badGit || busy) return;
+                if (v <= mine(app) || v == badGit || busy || handedLately(app, v)) return;
                 busy = true;
-                try { download(app, v, RAW + "farida.apk", sha); Log.i(TAG, "update " + v + " from GitHub handed to the installer"); }
-                catch (Exception e) { Log.w(TAG, "update " + v + " from GitHub: " + e); if (String.valueOf(e.getMessage()).startsWith("sha256")) badGit = v; }
+                try { fetchAndInstall(app, v, RAW + "farida.apk", sha); }
+                catch (Exception e) {
+                    state = "git: " + e.getMessage();
+                    Log.w(TAG, "update " + v + " from GitHub: " + e); Diag.add("update " + v + " from GitHub: " + e.getMessage());
+                    if (String.valueOf(e.getMessage()).startsWith("sha256")) badGit = v;
+                }
                 finally { busy = false; }
             } catch (Exception e) { Log.w(TAG, "update check: " + e); }
         }).start();
@@ -77,16 +105,74 @@ final class Updater {
     static void install(Context c, int v) throws Exception {
         String base = Nas.base(c);
         if (base.isEmpty()) throw new Exception("no NAS");
-        download(c, v, base + "/farida/app.apk", "");
+        fetchAndInstall(c, v, base + "/farida/app.apk", "");
     }
 
-    /** url → the installer (sha256 hex checked when given: a mismatch abandons the session, nothing is installed). */
-    static void download(Context c, int v, String url, String sha) throws Exception {
-        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setConnectTimeout(8000); h.setReadTimeout(60000);
-        if (h.getResponseCode() != 200) throw new Exception("answered " + h.getResponseCode());
-        long size = h.getContentLengthLong();
+    static File file(Context c, int v) { return new File(c.getFilesDir(), "update-" + v + ".apk"); }
+
+    /** older downloads (her own build or older) go: 65 MB each */
+    static void cleanup(Context c) {
+        int me = mine(c);
+        File[] l = c.getFilesDir().listFiles();
+        if (l == null) return;
+        for (File f : l) {
+            String n = f.getName();
+            if (!n.startsWith("update-") || !n.endsWith(".apk")) continue;
+            try { if (Integer.parseInt(n.substring(7, n.length() - 4)) <= me) f.delete(); } catch (Exception ignored) { }
+        }
+    }
+
+    /** url → a file of hers (resumed where it stopped), its sha256 checked, then the installer. */
+    static void fetchAndInstall(Context c, int v, String url, String sha) throws Exception {
+        File f = file(c, v);
+        String headerSha = download(url, f);
+        if (sha.isEmpty()) sha = headerSha;
+        String got = sha256(f);
+        if (!sha.isEmpty() && !got.equals(sha)) { f.delete(); throw new Exception("sha256 mismatch for " + v); }
+        state = "install " + v;
+        installFile(c, v, f);
+        prefs(c).edit().putInt("upd_v", v).putLong("upd_t", System.currentTimeMillis()).apply();
+    }
+
+    /** Download into f, resuming a part already there (Range: bytes=N-). → the server's X-Sha256 ("" if none). */
+    static String download(String url, File f) throws Exception {
+        for (int round = 0; round < 3; round++) {
+            long have = f.exists() ? f.length() : 0;
+            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+            h.setConnectTimeout(15000); h.setReadTimeout(60000); h.setUseCaches(false);
+            if (have > 0) h.setRequestProperty("Range", "bytes=" + have + "-");
+            try {
+                int code = h.getResponseCode();
+                String sha = String.valueOf(h.getHeaderField("X-Sha256") == null ? "" : h.getHeaderField("X-Sha256")).toLowerCase();
+                if (code == 416 && have > 0) return sha;                       // all of it is here already
+                boolean append = code == 206 && have > 0;
+                if (code != 200 && code != 206) throw new Exception("answered " + code);
+                long total = append ? have + h.getContentLengthLong() : h.getContentLengthLong();
+                state = "download " + (have > 0 && append ? "resumed at " + (have >> 20) + " MB" : "from 0");
+                long got = append ? have : 0;
+                try (InputStream in = h.getInputStream(); OutputStream out = new FileOutputStream(f, append)) {
+                    byte[] buf = new byte[1 << 16]; int n;
+                    while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); got += n; }
+                } catch (java.io.IOException e) {
+                    if (round == 2) throw e;
+                    state = "download cut at " + (got >> 20) + " MB"; Thread.sleep(5000); continue;   // the next round resumes
+                }
+                if (total > 0 && got != total) { if (round == 2) throw new Exception("short download " + got + "/" + total); continue; }
+                return sha;
+            } finally { h.disconnect(); }
+        }
+        throw new Exception("download failed");
+    }
+
+    static String sha256(File f) throws Exception {
         java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(f)) { byte[] b = new byte[1 << 16]; int n; while ((n = in.read(b)) > 0) md.update(b, 0, n); }
+        StringBuilder hx = new StringBuilder();
+        for (byte x : md.digest()) hx.append(String.format("%02x", x));
+        return hx.toString();
+    }
+
+    static void installFile(Context c, int v, File f) throws Exception {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         sp.setAppPackageName(c.getPackageName());
@@ -94,16 +180,10 @@ final class Updater {
         int id = pi.createSession(sp);
         boolean ok = false;
         try (PackageInstaller.Session s = pi.openSession(id)) {
-            try (InputStream in = h.getInputStream(); OutputStream out = s.openWrite("farida.apk", 0, size)) {
-                byte[] buf = new byte[1 << 16]; int n; long got = 0;
-                while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); md.update(buf, 0, n); got += n; }
+            try (InputStream in = new FileInputStream(f); OutputStream out = s.openWrite("farida.apk", 0, f.length())) {
+                byte[] buf = new byte[1 << 16]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                 s.fsync(out);
-                if (size > 0 && got != size) throw new Exception("short download " + got + "/" + size);
-            }
-            if (!sha.isEmpty()) {
-                StringBuilder hx = new StringBuilder();
-                for (byte x : md.digest()) hx.append(String.format("%02x", x));
-                if (!hx.toString().equals(sha)) throw new Exception("sha256 mismatch for " + v);
             }
             Intent done = new Intent(c, UpdateReceiver.class);
             int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
@@ -111,7 +191,6 @@ final class Updater {
             ok = true;
             Log.i(TAG, "update " + v + " handed to the installer");
         } finally {
-            h.disconnect();
             if (!ok) try { pi.abandonSession(id); } catch (Exception ignored) { }
         }
     }

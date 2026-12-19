@@ -54,6 +54,15 @@ final class Owner {
             home.addCategory(Intent.CATEGORY_HOME); home.addCategory(Intent.CATEGORY_DEFAULT);
             dpm.addPersistentPreferredActivity(me, home, new ComponentName(a, MainActivity.class));
             dpm.setGlobalSetting(me, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "7");   // AC, USB and wireless
+            // Dec 20 he said: her screen at full brightness ALWAYS, never dark while her app is open (even asleep; her
+            // sleep is drawn in the page): no adaptive brightness to dim her, brightness at the top, and no early screen-off
+            if (Build.VERSION.SDK_INT >= 28) {
+                try {
+                    dpm.setSystemSetting(me, Settings.System.SCREEN_BRIGHTNESS_MODE, "0");
+                    dpm.setSystemSetting(me, Settings.System.SCREEN_BRIGHTNESS, "255");
+                    dpm.setSystemSetting(me, Settings.System.SCREEN_OFF_TIMEOUT, "1800000");
+                } catch (Throwable t) { Log.w(TAG, "screen settings: " + t); Diag.add("owner screen settings: " + t); }
+            }
             home(a);
             Log.i(TAG, "device owner: permissions, home, no lock screen, stay on");
         } catch (Throwable t) {

@@ -97,37 +97,66 @@
       for (let i = 0; i < ch.length; i++) { this.b[this.n++] = ch[i]; if (this.n === this.b.length) { this.port.postMessage(this.b.slice(0)); this.n = 0; } }
       return true; } }
   registerProcessor('ears-tap', EarsTap);`;
-  let ctx = null, retry = 0;
+  let ctx = null, retry = 0, forceScript = false, curStream = null;
   async function start() {
     if (Ears.state === "on" || Ears.state === "starting") return;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { Ears.state = "no (not on this page)"; return; }
     Ears.state = "starting";
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-      try { ctx = new AudioContext({ sampleRate: RATE }); } catch (e) { ctx = new AudioContext(); }   // some WebViews refuse 16 kHz
+      const stream = curStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      const AC = window.AudioContext || window.webkitAudioContext;
+      // Dec 20 (she didn't answer on the real tablet; old WebViews): a 16 kHz context may be refused, or refuse the mic's
+      // stream («different sample-rate»): then the tablet's own rate, resampled here (feed)
+      let src = null;
+      try { ctx = new AC({ sampleRate: RATE }); src = ctx.createMediaStreamSource(stream); }
+      catch (e) {
+        Ears.why = "16k: " + (e.name || e);
+        try { ctx && ctx.close && ctx.close(); } catch (x) {}
+        ctx = new AC(); src = ctx.createMediaStreamSource(stream);
+      }
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
-      const src = ctx.createMediaStreamSource(stream);
-      const GL = window.GeminiLive, chain = GL && GL.micChain ? GL.micChain(ctx) : null;
+      const GL = window.GeminiLive;
+      let chain = null; try { chain = GL && GL.micChain ? GL.micChain(ctx) : null; } catch (e) { chain = null; }
       if (chain) src.connect(chain.input);
       const out = chain ? chain.output : src, rate = ctx.sampleRate;
-      if (ctx.audioWorklet) {
-        await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
-        const node = new AudioWorkletNode(ctx, "ears-tap");
-        node.port.onmessage = (e) => feed(e.data, rate);
-        out.connect(node);
-      } else {   // old WebView: the deprecated processor still works
+      // the tap must be pulled by the destination (through a silent gain): some WebViews never run a node that leads nowhere
+      const mute = ctx.createGain(); mute.gain.value = 0; mute.connect(ctx.destination);
+      let tapped = false;
+      if (ctx.audioWorklet && window.AudioWorkletNode && !forceScript && !/[?&]noworklet\b/.test(location.search)) {
+        try {
+          await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
+          const node = new AudioWorkletNode(ctx, "ears-tap");
+          node.port.onmessage = (e) => feed(e.data, rate);
+          out.connect(node); node.connect(mute); tapped = true; Ears.tap = "worklet";
+        } catch (e) { Ears.why = "worklet: " + (e.name || e); }
+      }
+      if (!tapped) {   // old WebView (or the worklet refused): the deprecated processor still works
         const sp = ctx.createScriptProcessor(2048, 1, 1);
         sp.onaudioprocess = (e) => feed(e.inputBuffer.getChannelData(0).slice(0), rate);
-        const mute = ctx.createGain(); mute.gain.value = 0;
-        out.connect(sp); sp.connect(mute); mute.connect(ctx.destination);
+        out.connect(sp); sp.connect(mute); Ears.tap = "script";
       }
+      Ears.rate = rate;
       stream.getAudioTracks().forEach((t) => t.addEventListener("ended", () => { Ears.state = "no (mic ended)"; setTimeout(start, 5000); }));
       Ears.state = "on"; retry = 0;
       setInterval(() => { if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {}); }, 5000);
     } catch (e) {
       Ears.state = "no (" + (e.name || e) + ")";   // no mic permission: she just doesn't hear; tried again later
+      try { window.FaridaDiag && FaridaDiag.add("ears", e); } catch (x) {}
       setTimeout(start, Math.min(300000, 30000 * Math.pow(2, retry++)));
     }
   }
+  // a mic that says «on» but gives no frames (a WebView that never runs the tap) is said once in her report
+  let lastN = -1, still = 0;
+  setInterval(() => {
+    if (Ears.state !== "on") { still = 0; return; }
+    still = Ears.n === lastN ? still + 1 : 0; lastN = Ears.n;
+    if (still === 2) { Ears.why = "no frames (" + (Ears.tap || "?") + ")"; try { window.FaridaDiag && FaridaDiag.add("ears", "the mic gives no sound frames (" + (Ears.tap || "?") + ", " + (Ears.rate || "?") + " Hz)"); } catch (x) {} }
+    if (still === 3 && Ears.tap === "worklet") {   // the worklet never runs here: the old processor instead
+      forceScript = true; still = 0;
+      try { curStream && curStream.getTracks().forEach((t) => t.stop()); } catch (x) {}
+      try { ctx && ctx.close(); } catch (x) {}
+      Ears.state = "off"; start();
+    }
+  }, 5000);
   if (!/[?&]noears/.test(location.search)) setTimeout(start, 300);
 })();

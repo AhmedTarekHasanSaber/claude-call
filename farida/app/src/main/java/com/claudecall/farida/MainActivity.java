@@ -2,6 +2,14 @@ package com.claudecall.farida;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.RenderProcessGoneDetail;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioDeviceInfo;
@@ -55,11 +63,115 @@ public class MainActivity extends Activity {
         ui.postDelayed(this, "Running".equals(Ts.word()) ? 60_000 : 5_000);
     } };
 
+    // ---- build 8 (Dec 20): her failures reach the NAS by themselves (Diag), the page's «I'm up» watchdog, her control
+    //      channel (reload / restart from the NAS while adb can't reach her), the room's light, the screen always full
+    volatile boolean pageReady; volatile float lux = -1; volatile long luxSentAt; volatile float luxSent = -2;
+    final long upSince = System.currentTimeMillis();
+    int autoReloads;
+    /** one background thread for the whole process (a recreated page doesn't leave one behind) */
+    static final java.util.concurrent.ExecutorService bg = java.util.concurrent.Executors.newSingleThreadExecutor();
+    volatile long diagAt, diagSoonAt;
+    SensorManager sensors; SensorEventListener light;
+    /** her report to the NAS: every 2 min (a few hundred bytes), and ~5 s after a new error (≥ 20 s apart) */
+    final Runnable diag = new Runnable() { @Override public void run() {
+        ui.removeCallbacks(this);
+        diagAt = System.currentTimeMillis();
+        final boolean ready = pageReady; final float lx = lux;
+        final int ack = Nas.prefs(MainActivity.this).getInt("ctl_seq", 0);
+        bg.execute(() -> {
+            String[] ctl = Diag.send(MainActivity.this, ready, lx, upSince, ack);
+            if (ctl != null) runOnUiThread(() -> control(ctl));
+        });
+        ui.postDelayed(this, 120_000);
+    } };
+    int soonN; long soonFrom;
+    final Runnable diagCheck = new Runnable() { @Override public void run() {   // a new line waits ≤ ~5 s, never < 20 s apart,
+        long now = System.currentTimeMillis();                                  // ≤ 10 such early reports an hour (mobile data)
+        if (now - soonFrom > 3_600_000) { soonFrom = now; soonN = 0; }
+        if (Diag.added > diagAt && now - diagAt > 20_000 && soonN < 10) { soonN++; diag.run(); }
+        ui.postDelayed(this, 5_000);
+    } };
+    /** the page never said it was up: reported, and loaded once more (once per start of the app) */
+    final Runnable watchdog = new Runnable() { @Override public void run() {
+        if (pageReady) return;
+        Diag.add("watchdog: the page never said ready within 60 s (webview " + Diag.webview(MainActivity.this)[1] + ")");
+        diag.run();
+        if (autoReloads++ < 1 && web != null) { web.loadUrl(ORIGIN + "index.html"); ui.postDelayed(this, 60_000); }
+    } };
+    /** the page's cheap native feed (FaridaNative.diag()): battery, network + how the NAS is reached, mobile data today;
+     *  made on the background thread every 30 s, so the bridge only hands back a string (never a blocking call) */
+    volatile String feed = "{}", netType = "?", wvName = "? ?";
+    final Runnable feedTick = new Runnable() { @Override public void run() {
+        final float lx = lux;
+        bg.execute(() -> {
+            feed = Diag.feed(MainActivity.this, lx); netType = Diag.net(MainActivity.this);
+            String[] w = Diag.webview(MainActivity.this); wvName = w[0] + " " + w[1];
+        });
+        ui.postDelayed(this, 30_000);
+    } };
+    /** the room's light to the page (room.js decides sleep / wake with hysteresis): at most once a second, on a change */
+    final Runnable luxPush = new Runnable() { @Override public void run() {
+        float v = lux;
+        if (v >= 0 && web != null && (Math.abs(v - luxSent) > Math.max(1f, luxSent * .1f) || System.currentTimeMillis() - luxSentAt > 15_000)) {
+            luxSent = v; luxSentAt = System.currentTimeMillis();
+            web.evaluateJavascript("window.onLux&&onLux(" + v + ")", null);
+        }
+        ui.postDelayed(this, 1_000);
+    } };
+
+    /** a command from the NAS (house farida reload | restart), done once: its number is kept and acked in the next report */
+    void control(String[] ctl) {
+        try {
+            int seq = Integer.parseInt(ctl[0]); String cmd = ctl[1];
+            int done = Nas.prefs(this).getInt("ctl_seq", 0);
+            if (seq < done) { Nas.prefs(this).edit().putInt("ctl_seq", seq).apply(); return; }   // the NAS restarted: its count starts again
+            if (cmd.isEmpty() || seq == done) return;
+            Nas.prefs(this).edit().putInt("ctl_seq", seq).commit();
+            Log.i("Farida", "control " + seq + ": " + cmd);
+            if ("reload".equals(cmd)) { pageReady = false; web.loadUrl(ORIGIN + "index.html"); ui.postDelayed(diag, 15_000); ui.postDelayed(watchdog, 60_000); }
+            else if ("restart".equals(cmd)) restartApp();
+        } catch (Exception e) { Log.w("Farida", "control: " + e); }
+    }
+
+    /** her whole app again: an alarm opens her in 1.5 s, then this process ends (she is HOME too: Android brings her back) */
+    void restartApp() {
+        try {
+            Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            PendingIntent pi = PendingIntent.getActivity(this, 9, i, PendingIntent.FLAG_CANCEL_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+            if (am != null) am.set(AlarmManager.RTC, System.currentTimeMillis() + 1500, pi);
+        } catch (Exception e) { Log.w("Farida", "restart alarm: " + e); }
+        ui.postDelayed(() -> { finishAffinity(); android.os.Process.killProcess(android.os.Process.myPid()); }, 300);
+    }
+
+    /** the screen at its full brightness, always (he said Dec 20: never dark while her app is open, even asleep; her
+     *  sleep is drawn in the page, never by dimming): the window's own brightness = 1.0 overrides adaptive brightness */
+    void fullBright() {
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        if (lp.screenBrightness != 1f) { lp.screenBrightness = 1f; getWindow().setAttributes(lp); }
+    }
+
+    void startLight() {
+        try {
+            sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
+            Sensor s = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
+            if (s == null) { Diag.add("no light sensor"); return; }
+            light = new SensorEventListener() {
+                @Override public void onSensorChanged(SensorEvent e) { if (e.values != null && e.values.length > 0) lux = e.values[0]; }
+                @Override public void onAccuracyChanged(Sensor x, int a) { }
+            };
+            sensors.registerListener(light, s, SensorManager.SENSOR_DELAY_NORMAL);
+            ui.postDelayed(luxPush, 2_000);
+        } catch (Throwable t) { Diag.add("light sensor: " + t); }
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        fullBright();
+        if (!crashHooked) { crashHooked = true; Thread.setDefaultUncaughtExceptionHandler(crashTo(getApplicationContext(), Thread.getDefaultUncaughtExceptionHandler())); }
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);
         WebSettings s = web.getSettings();
@@ -69,6 +181,12 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.addJavascriptInterface(new Bridge(), "FaridaNative");
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {   // the page's process died: a new page
+                Diag.add("webview renderer gone (" + (Build.VERSION.SDK_INT >= 26 && d != null && d.didCrash() ? "crash" : "killed") + ")");
+                Nas.prefs(MainActivity.this).edit().putLong("rendererGone", System.currentTimeMillis()).apply();
+                recreate();
+                return true;
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
                 if (!u.startsWith(ORIGIN)) return null;
@@ -88,6 +206,16 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(ConsoleMessage m) {   // the WebView's errors / warnings → her report
+                try {
+                    ConsoleMessage.MessageLevel lv = m.messageLevel();
+                    if (lv == ConsoleMessage.MessageLevel.ERROR || lv == ConsoleMessage.MessageLevel.WARNING) {
+                        String src = String.valueOf(m.sourceId()); src = src.substring(src.lastIndexOf('/') + 1);
+                        Diag.add("console " + (lv == ConsoleMessage.MessageLevel.ERROR ? "error" : "warn") + ": " + m.message() + " @" + src + ":" + m.lineNumber());
+                    }
+                } catch (Throwable ignored) { }
+                return super.onConsoleMessage(m);
+            }
             @Override public void onPermissionRequest(PermissionRequest r) {
                 if (hasAll()) { r.grant(r.getResources()); return; }
                 pending.add(r);
@@ -96,6 +224,8 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        String crash = Nas.prefs(this).getString("crash", "");
+        if (!crash.isEmpty()) { Diag.add("app crashed last time: " + crash); Nas.prefs(this).edit().remove("crash").apply(); }
         Owner.apply(this);
         immersive();
         if (!hasAll()) askAll();
@@ -103,9 +233,35 @@ public class MainActivity extends Activity {
         ui.postDelayed(upd, 30000);
         Ts.start(this);
         ui.postDelayed(tsPoll, 3000);
+        ui.postDelayed(watchdog, 60_000);
+        ui.postDelayed(feedTick, 3_000);
+        ui.postDelayed(diag, 20_000);
+        ui.postDelayed(diagCheck, 25_000);
+        startLight();
+        long gone = Nas.prefs(this).getLong("rendererGone", 0);
+        if (gone > 0 && System.currentTimeMillis() - gone < 60_000) Diag.add("started again after the webview renderer died");
     }
 
-    @Override protected void onDestroy() { ui.removeCallbacks(upd); ui.removeCallbacks(tsPoll); audioMode(false); super.onDestroy(); }
+    /** her own crash (Java) goes into the report of her next start before Android ends her */
+    static boolean crashHooked;
+    static Thread.UncaughtExceptionHandler crashTo(final android.content.Context app, final Thread.UncaughtExceptionHandler then) {
+        return (t, e) -> {
+            try {
+                StackTraceElement[] st = e.getStackTrace();
+                Nas.prefs(app).edit().putString("crash", e + (st.length > 0 ? " @" + st[0] : "")).commit();
+            } catch (Throwable ignored) { }
+            if (then != null) then.uncaughtException(t, e);
+        };
+    }
+
+    @Override protected void onDestroy() {
+        ui.removeCallbacks(upd); ui.removeCallbacks(tsPoll); ui.removeCallbacks(diag); ui.removeCallbacks(diagCheck);
+        ui.removeCallbacks(watchdog); ui.removeCallbacks(luxPush); ui.removeCallbacks(feedTick);
+        try { if (sensors != null && light != null) sensors.unregisterListener(light); } catch (Throwable ignored) { }
+        audioMode(false);
+        try { if (web != null) { web.removeJavascriptInterface("FaridaNative"); web.destroy(); } } catch (Throwable ignored) { }
+        super.onDestroy();
+    }
 
     /** While she talks: the phone call's audio mode + the speaker, so the WebView's echo canceller hears her own voice. */
     void audioMode(boolean on) {
@@ -213,7 +369,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+    @Override protected void onResume() { super.onResume(); fullBright(); web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
     @Override protected void onPause() { web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
     @Override public void onBackPressed() { /* her tablet: back does nothing */ }
 
@@ -258,12 +414,23 @@ public class MainActivity extends Activity {
         @JavascriptInterface public int version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
         }
-        @JavascriptInterface public void brightness(float v) {   // dim the screen at night / asleep; below 0 = the tablet's own setting
-            runOnUiThread(() -> {
-                WindowManager.LayoutParams lp = getWindow().getAttributes();
-                lp.screenBrightness = v < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : Math.max(0.01f, Math.min(1f, v));
-                getWindow().setAttributes(lp);
-            });
+        /** (build ≤ 7 dimmed the screen at night / asleep.) Dec 20 he said: the screen at full brightness ALWAYS, also
+         *  while she sleeps; her night and sleep are drawn in the page. Whatever the page asks, the window stays at 1.0. */
+        @JavascriptInterface public void brightness(float v) { runOnUiThread(MainActivity.this::fullBright); }
+        /** the page is up (index.html's last script): the 60 s watchdog stands down */
+        @JavascriptInterface public void ready(String info) {
+            if (!pageReady) Log.i("Farida", "page ready: " + Diag.mask(String.valueOf(info)));
+            pageReady = true;
         }
+        /** the page's own errors (window.onerror, unhandled promise refusals, a subsystem that failed to start) */
+        @JavascriptInterface public void pageError(String line) { Diag.add("page: " + line); }
+        /** her report now (the page found something worth saying, or a test) */
+        @JavascriptInterface public void diagNow() { runOnUiThread(() -> { if (System.currentTimeMillis() - diagAt > 10_000) diag.run(); }); }
+        @JavascriptInterface public float lux() { return lux; }
+        @JavascriptInterface public String net() { return netType; }        // (cached, like everything a bridge call returns)
+        @JavascriptInterface public String webview() { return wvName; }
+        /** build 8: battery {level, charging, plugged, temp}, net {type wifi|cell|eth|none, via lan|ts|none}, mob (bytes
+         *  over mobile data today), lux: the cached JSON (made every 30 s off the UI thread; nothing computed here) */
+        @JavascriptInterface public String diag() { return feed; }
     }
 }

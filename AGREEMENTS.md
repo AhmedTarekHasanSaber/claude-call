@@ -1050,7 +1050,84 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     hands incl. a tilted head, the holding rule, the models' shapes + timing), `shush_ui.js` (A: the silence in the page; B: the
     chain on real photos). Both run from `page_ui.js`. Update to the hand models = change `vendor/*.onnx` and run both.
 
+- **Build 8 (Dec 20, the night he said «فريده بكلمها مش بترد», «فريدة مفتوحة ومش مكتوب version» and asked for the rest
+  below).** What broke build 7, as far as could be seen without the tablet (adb closed): her build number was hidden by
+  CSS on her full face (`body.face #ver {opacity:0}`, and her face is her home: certain); `heartbeat: null` = her first
+  home.json went before her parts were up and the NAS keeps the heartbeat in RAM only (likely); the silence itself was
+  not proven: an old WebView's mic path (a 16 kHz AudioContext refusing the mic, no AudioWorklet) or the name check's
+  fallback are the likely ones; both are covered now and, above all, any failure is reported (next item).
+- **Her errors always reach the NAS** (nobody could see why she was silent): the page's FIRST script (plain ES5 in
+  `index.html`) writes her build number and sets `FaridaDiag`: every error, unhandled promise, file that didn't load and
+  part missing at the end goes masked (keys, `key=` / `token=` / `secret`…, addresses, MACs) to `FaridaNative.pageError`
+  → `Diag.java` (a ring ≤ 4 KB with Android, the WebView package + version, net type, via lan / ts, battery, charging,
+  mobile MB today, lux, Tailscale, owner / home app) → POST `/farida/diag` every 2 min and at once on a new error → the
+  NAS keeps ~30 lines in RAM, one -diag per new distinct error, and `house farida state` shows `page_errors`, `webview`,
+  `owner_app`, `home_app`, `device`, `report_ago_s`. `house farida logs|reload|restart`: the NAS hands the command in
+  her next /farida/diag answer (adb as the fallback). A 60 s watchdog: no `FaridaNative.ready` from the page → one reload,
+  then a report. Each part is its own `<script>`, so one that fails stops nothing else (`FaridaDiag.need` leaves a
+  stand-in; her ears and voice never wait on her eyes). A crashed renderer → the page comes back by itself.
+- **Old WebViews start her too**: `polyfills.js` (ES5) adds what Chrome < 90 lacks (`at`, `flat`, `replaceAll`,
+  `Object.fromEntries`, `Promise.allSettled/any`, `structuredClone`, `AbortSignal.timeout`, `randomUUID`…); her ears: a
+  refused 16 kHz context → the default rate + resampling, no AudioWorklet → the old ScriptProcessor, a mic that gives no
+  frames for ~10 s is reported and a silent worklet is swapped for the old processor (`Ears.why`, `Ears.tap`). Her heartbeat says the name check's health (`gst`, `gok`, `gno`, `gnil`, `gms`) and
+  `ears`. Test `build8_ui.js` A deletes the modern APIs before the page runs (a real old Chromium isn't run here).
+- **Her build number shows on her face**, small and faint at the bottom left, with today's talk minutes.
+- **The screen is ALWAYS at full brightness, even asleep** (he said Dec 19 «عايز الشاشه منوره علي اخرها علي طول حتي لو
+  هيا نايمه»): `FaridaNative.brightness(1)` at start, on resume, every 10 min; the window at 1.0 and, as device owner,
+  the system brightness 255 in manual mode; her window keeps the screen on. Nothing of hers dims it; sleep is DRAWN.
+- **The lamp: she sleeps and wakes by its pull cord** (he said Dec 19 «ممكن تعمل انيميشن كده كان في لمبه بتشد منها خيط
+  تنور و تطفي و بعد كده تتسحب فوق تاني و تختفي و يفضل وشها»): `lamp.js`. Sleep: a lit bulb comes down on its cord, her
+  eyes look up at it, she tugs its string (a click), it flickers and goes out, the room turns night blue with a few stars
+  (`#night`, `body.lightsout`), the bulb is pulled back up and gone, her sleeping face stays. Wake: the dark bulb comes
+  down, a tug, it lights, the light spreads, her eyes open, the bulb goes back up. ~3 s each (`Lamp.last.steps`); woken
+  while the bulb is still coming down = no dark at all. Every sleep / wake of hers goes through it (goodbye, her name, a
+  tap, the room). `?nolamp` turns it off. Test `build8_ui.js` D.
+- **The room's light puts her to sleep and wakes her** (he said Dec 19 «لما مستشعر النور يطفي المفروض تعمل انيميشن
+  انها هتنام و تشد فتله اللمبه و تنام و لما النور يشتغل تعمل العكس من مستشعر الاضاءه»): the tablet's light sensor
+  (`MainActivity`, `FaridaNative.lux()`, pushed each second to `onLux`) → `room.js`: dark = under 5 lux for 20 s → she
+  sleeps with the lamp (never in a talk: after it; never while silent); light = over 25 lux for 5 s after the room was
+  dark → she wakes with the lamp (from a goodbye's sleep too: the light coming on is the reverse of it going off; a light
+  room that stays light never wakes her, her name does); 5-25 lux changes nothing; no reading for 2 min changes nothing.
+  `lux` / `room` in her heartbeat. Offline is a colour over her sleep, not instead of it: asleep with no internet / key /
+  NAS = shut and grey, the lamp still goes out. Test `build8_ui.js` E.
+- **Skydive-like: she draws and plays with him** (he said Dec 19 «عايزها تبقي فيها من امكانيات sky dive زي انها ممكن
+  ترسملي حجات عاشاشه و تتفاعل معايا»), `draw.js`, tools in `voice-tablet.js`: `draw` (she writes an SVG;
+  `Draw.sanitize` keeps only shapes, paths, text and gradients: no script, events, links, images, styles, `url(`,
+  foreignObject; ≤ 300 elements; drawn stroke by stroke beside her face, gone after 45 s or `clear_drawing`);
+  `draw_with_me` (a pad for his finger; what he drew goes to her as ONE JPEG, at most every 4 s, through
+  `GeminiLive.sendImage`, and she guesses / comments); `tictactoe` (X-O: he taps, she plays by the tool, by herself when
+  the talk is over); `point_camera` («أنا فين؟»: the front camera big on HER screen with a ring on his face and a label;
+  the picture never leaves the tablet, no camera frames to Gemini). Taps on the board / pad are never her double-tap
+  silence (`[data-nodbl]`). Test `build8_ui.js` F.
+- **Many animations** (he said Dec 19 «خليها تتعلم انيميشن متير عالشاشه»): `fx.js`, 21 on one canvas (yawn, stretch,
+  look_around, wink, giggle, sneeze, dizzy, surprised, love, confetti, music, rain, sun, snow, stars, bubble, peek, bounce,
+  shiver, sweat, sparkle), an animation loop only while one plays; tool `animate` (with what she says), «بحبك» = hearts;
+  idle she does one by herself every 45-150 s (rain when it rains, music when the room is loud), never in a talk, silent
+  or asleep. `?nofx` turns the idle ones off. Test `build8_ui.js` G.
+- **Her eyes stay in place, never race** (he said Dec 19 «فريده عينها بتقعد تجري فالشاشه بسرعه كانها قطار بيعدي … صلح
+  حركه العيون و حدودها», mostly after updates). The cause: her gaze springs (stiffness 520 / 380) were stepped once per
+  frame with up to 50 ms; with frames ≥ ~37 ms apart (the tablet busy after an update: models loading, the WebView
+  compiling) that step is unstable and the eyes swung wider every frame, across the screen. Now: ≤ 8 ms sub-steps, a frame
+  counts 50 ms at most, every target clamped (gaze ≤ 1.15), NaN / Infinity ignored (a bad face box can't throw them), a
+  speed limit, ONE animation loop (`window.__faridaEyesLoop`). Test `build8_ui.js` H (slow frames, a 2.5 s pause, NaN
+  boxes, far targets: on the screen, a bounded move per frame, one loop).
+- **She works away from home on mobile data** (he said Dec 19 «هاخد التابلت معايا بكره الشغل و هيشتغل بره البيت عال data
+  عشان نكمل تطوير هناك»): her settings (the Gemini key) are kept on the tablet (`localStorage faridaConf`), so she talks
+  with the NAS out of reach; the weather's last copy (≤ 36 h); home vs away = where the NAS last answered (`Nas.via` lan /
+  ts), never "on some Wi-Fi": the saved LAN address is tried only on a network whose /24 is the NAS's and with no LAN
+  failure there in 10 min, else Tailscale; no LAN scan on a foreign Wi-Fi while the Tailscale address is known (the NAS
+  tells her its LAN address in the /farida/diag answer); the cameras stay home-only; updates resume where they stopped
+  (Range) and are checked (sha256), never downloaded twice; nothing streams except a Live talk. `FaridaNative.diag()` is a
+  cached JSON feed for the page ({bat {level, charging, plugged, temp}, net {type wifi|cell|none, via lan|ts|none}, mob =
+  mobile MB today, lux}); bridge methods return cached values only, never a network call (it would block the page).
+
 ## Breakthroughs (things that took long to find; don't search again)
+- Farida's eyes "racing" (Dec 20): an explicit spring step of up to 50 ms is unstable for her stiff gaze springs once
+  frames are ≥ ~37 ms apart (a busy tablet after an update): the swing grows every frame. Sub-step springs (≤ 8 ms).
+- A WebView bridge method (`@JavascriptInterface`) blocks the page's JS thread until it returns: never a network call or
+  a LAN scan in one; cache in the background and return the cached value (Dec 20).
+- "On Wi-Fi" is not "home": an office or café Wi-Fi has a private /24 too. Home = the network whose /24 is the NAS's
+  LAN address (the NAS tells her) and where the NAS last answered over the LAN (Dec 20).
 - The LG 47LA7400 can't be re-flashed / "formatted to a better system" (he asked Dec 18): locked bootloader, signed LG
   firmware, no webOS/Android/Linux image exists for its chip; a reset restores the same NetCast. Don't chase it again.
 - LG NetCast (2013) is a hardware dead end: no webOS/Android, 04.28.18 is the final firmware, every root tool is

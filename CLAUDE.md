@@ -59,6 +59,10 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
   (`photos_tv_loop` every 30 min while the TV answers); wait for it, never `live_tv` it.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
+- فريدة (the tablet, Dec 19, AGREEMENTS «فريدة on the tablet», build 8): her screen is ALWAYS at full brightness, even
+  asleep (her sleep is drawn: the lamp's pull cord, also when the room's light goes off / on); her eyes stay in place and
+  never race; her build number always shows; any failure of hers reaches the NAS by itself (`house farida state`
+  `page_errors`); she works away from home on mobile data (Tailscale, her settings kept on the tablet).
 
 ## Shipping a new APK to the owner's phone (always do it this way)
 Links to GitHub, ntfy or anywhere else do NOT download on the owner's phone.
@@ -310,7 +314,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
 - A DOUBLE TAP anywhere = silent at once, another double tap = back (he said Dec 19: a meeting / a phone call); a single
   tap waits 330 ms (`Shush.doubleSoon`) and never ends the silence. The finger-on-lips gesture still turns it on.
 - Her talk minutes per day (he asked Dec 19): open-session minutes from local midnight, «النهارده: ١٢ من ٩٠ دقيقة» by
-  her build number (`#mins`, hidden with her full face), in her heartbeat (`tk`) and `house farida state`. The 90 min /
+  her build number (`#mins`; both faint on her full face too since build 8), in her heartbeat (`tk`) and `house farida state`. The 90 min /
   40 sessions are OUR cap: Google publishes no per-key free-tier Live minutes.
 - Her heartbeat rides home.json every 5 min (`fc` faces: cam, frames, lum, mdl, ort simd|plain, checks, det age, ppl,
   own, own_n, own_sc, sc median/max, wv; `tk` talk: wake, why, min, of, ses, chk, call, drop, cut, gate, cerr): no
@@ -356,6 +360,15 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   page_ui («6b»). Not tried on the real tablet yet; «Disable key expiry» on farida-tablet is his choice.
 - The phone's «الـ NAS مش بيرد» only when the NAS answers nothing at all (Dec 19, AGREEMENTS «The app»): any `/cc/` or
   `-st` answer counts (`House.saw/quiet/checked`), test `nasalive_ui.js`.
+- Farida build 8 (Dec 20, he said «فريده بكلمها مش بترد», AGREEMENTS «فريدة on the tablet» → Build 8): her errors reach
+  the NAS by themselves (`FaridaDiag` in index.html → `FaridaNative.pageError` → `Diag.java` → POST `/farida/diag` every
+  2 min, masked; `house farida state` `page_errors` / `webview` / `owner_app` / `home_app` / `device`; `house farida
+  logs|reload|restart` through her own channel, adb as the fallback); `polyfills.js` + ears fallbacks for an old WebView;
+  full brightness always; `lamp.js` (pull-cord sleep / wake), `room.js` (light sensor: < 5 lux 20 s = sleep, > 25 lux 5 s =
+  wake), `fx.js` (21 animations, tool `animate`), `draw.js` (tools `draw` / `clear_drawing` / `draw_with_me` / `tictactoe`
+  / `point_camera`, SVG sanitized), eye springs sub-stepped (they raced on slow frames), away on mobile data (`Nas.via`,
+  home = the NAS's /24, `faridaConf` cached, resumable updates, `FaridaNative.diag()` cached feed). Test: `build8_ui.js`
+  (run by page_ui). Not tried on the MatePad yet: the WebView's real version, the light sensor's values, the lamp's look.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
