@@ -293,6 +293,10 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   device owner, else one «تثبيت» tap on the tablet). Her web parts update without an APK where they can.
 - Farida's settings live in ONE place, his phone app (he said Dec 19): the tablet has no settings of its own; any key
   she needs (the Gemini key for her voice) comes from the phone app through the NAS to the paired tablet only.
+  It is the SAME Gemini key as the calls, no separate one (he said Dec 19 «مش عايز مفتاح منفصل ل فريده هوا نفس مفتاح gemini
+  اللي شغال فوق»), and it goes BY ITSELF (`FaridaTab.auto`: 20 s after start and every 10 min, when never sent or
+  changed), over the home Wi-Fi or Tailscale (both private, `/cc/in/cmd`), never ntfy; a stale NAS address after a power
+  cut → `Lan.find(true)` once. The button stays only to send now.
 - Talking to the tablet is talking to the call's فريدة (he said Dec 19, AGREEMENTS «Talking to the tablet = talking to
   Farida»): same persona, voice and tools, no call, ears on while her app is open, more interactive; cloud Claude has
   full control of the tablet, also with the NAS off.

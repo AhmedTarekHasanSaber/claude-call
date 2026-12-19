@@ -731,6 +731,8 @@
   window.Conn = Conn;
   window.__lanCb = (id, code, text) => { const f = Lan._cb[id]; if (f) f(code, text); };
   setTimeout(() => Lan.find(), 1500);
+  // Farida's settings go to the NAS by themselves (no button needed, he said Dec 19)
+  setTimeout(() => { const go = () => FaridaTab.auto(); go(); setInterval(go, 10 * 60e3); }, 20000);
   // APK 36: the NAS's Tailscale address before any heartbeat came (away from home with ntfy shut, Dec 12); the heartbeat's `ts` replaces it
   cfgReady.then(() => { const t = config.nasTailscale; if (t && /^http:\/\/100\.[\d.]+:\d+$/.test(t) && window.Native && window.Native.setTsBase && !localStorage.getItem("tsSeen")) window.Native.setTsBase(t); });
   if (Lan.served) {   // opened from the NAS in a browser: the house key comes in the link's #k= (never sent to any server)
@@ -3075,17 +3077,27 @@
   // Gemini key, the voice, the language and the name he likes to be called, as a signed devices command over the home
   // Wi-Fi ONLY (never ntfy, never Tailscale: the key doesn't leave the house); the NAS keeps them for the paired tablet
   const FaridaTab = {
-    OFF: "إعدادات فريدة بتتبعت للـ NAS على واي فاي البيت بس. افتح البرنامج وانت في البيت وجرّب تاني",
+    OFF: "مش لاقي الـ NAS دلوقتي. هبعت إعدادات فريدة لوحدي أول ما ألاقيه",
     call() { return (localStorage.getItem("faridaCall") || "").trim(); },
     conf() { return { key: (native.getGeminiKey() || "").trim(), voice: curVoice(), lang: I18.en() ? "en" : "ar", call: this.call() }; },
     // what was sent, without the key itself (a short hash of it): «changed since» shows without keeping the key here
     print(c) { let h = 5381; for (const ch of c.key) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return [h.toString(36), c.voice, c.lang, c.call].join("|"); },
     sentAt() { return +localStorage.getItem("faridaSentAt") || 0; },
     changed() { return this.sentAt() > 0 && localStorage.getItem("faridaSent") !== this.print(this.conf()); },
-    // on the home Wi-Fi = the NAS answers /cc/ping and says it came on the LAN (not Tailscale, not ntfy)
+    // the NAS answers straight (home Wi-Fi or Tailscale, both private; never ntfy). He said Dec 19: no separate key and
+    // no step for him: the same Gemini key goes by itself. A stale address after a power cut → look for the NAS again once.
     async home() {
-      if (!Lan.can() || /^http:\/\/100\./.test(Lan.base())) return false;
-      try { return (await Lan.req("/cc/ping", null, 4000)).via === "lan"; } catch (e) { return false; }
+      const ping = async () => { try { return !!(await Lan.req("/cc/ping", null, 4000)); } catch (e) { return false; } };
+      if (Lan.can() && await ping()) return true;
+      if (!(window.Native && window.Native.findNas) || Lan.served) return false;
+      Lan.find(true); await new Promise((r) => setTimeout(r, 7000));
+      return Lan.can() && ping();
+    },
+    // by itself (he said Dec 19): at start and every 10 min, when the key / voice / name changed or never went
+    async auto() {
+      if (this.busy || this._auto) return; const c = this.conf();
+      if (!c.key || (this.sentAt() && !this.changed())) return;
+      this._auto = 1; try { await this.send(); } catch (e) {} finally { this._auto = 0; }
     },
     // one signed devices command straight to the NAS on the Wi-Fi: no ntfy fallback here (Home.publish has one)
     async lan(cmd, off) {
@@ -3106,7 +3118,7 @@
       return b.result || "✓ إعدادات فريدة وصلت للـ NAS";
     },
     // the people she knows (names, who they are, how many pictures; no faces): from the NAS's copy of her list, the Wi-Fi only
-    PPL_OFF: "قايمة الناس اللي فريدة تعرفهم بتتفتح على واي فاي البيت بس. افتح البرنامج وانت في البيت",
+    PPL_OFF: "مش لاقي الـ NAS دلوقتي. جرّب تاني بعد شوية",
     async people() { return (await this.lan({ op: "farida_people" }, this.PPL_OFF)).farida_people || []; },
     async forget(id) { const b = await this.lan({ op: "farida_forget", id }, this.PPL_OFF); return [b.result || "✓ فريدة هتنساه", b.farida_people || []]; },
     ROLE: { owner: "صاحبها", family: "من البيت", guest: "ضيف" },
@@ -3117,9 +3129,9 @@
     },
     line() {
       const t = this.sentAt();
-      if (!t) return { cls: "", txt: "مفتاح Gemini والصوت واللغة واسمك بيروحوا للتابلت عن طريق الـ NAS (على واي فاي البيت بس)" };
+      if (!t) return { cls: "", txt: "نفس مفتاح Gemini اللي فوق والصوت واسمك بيروحوا لفريدة لوحدهم عن طريق الـ NAS" };
       const when = new Date(t).toLocaleString(LOC(), { weekday: "long", hour: "numeric", minute: "2-digit" });
-      return this.changed() ? { cls: "warn", txt: "اتغيّرت حاجة من آخر مرة (" + when + "): دوس عشان تبعتها" } : { cls: "ok", txt: "اتبعتت للـ NAS ✓ " + when };
+      return this.changed() ? { cls: "warn", txt: "اتغيّرت حاجة من آخر مرة (" + when + "): هتتبعت لوحدها أول ما الـ NAS يرد" } : { cls: "ok", txt: "وصلت لفريدة ✓ " + when };
     },
   };
   function connSheet() {   // server, channel, house key and the copy buttons, in one sheet

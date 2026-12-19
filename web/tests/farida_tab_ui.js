@@ -18,6 +18,7 @@ async function run(b, mode) {
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(mode + ': ' + m.text()); });
   await p.exposeFunction('nasLan', (url, body) => {
     const u = new URL(url), now = Date.now() / 1000; lan.push(u.pathname);
+    if (mode === 'away') return [0, ''];   // away with Tailscale off: the NAS can't be reached at all
     const via = mode === 'ts' ? 'ts' : 'lan';
     const sig = (id, ts, t) => crypto.createHmac('sha256', KEY).update(`${id}|${ts}|${t}`).digest('hex');
     if (u.pathname === '/cc/ping') return [200, JSON.stringify({ ok: true, agent: 'abc1234', t: now, via })];
@@ -58,69 +59,69 @@ async function run(b, mode) {
   await p.click('#conn'); await p.waitForTimeout(500);
   if (!(await p.$('#fcall')) || !(await p.$('#ftab'))) { errs.push(mode + ': no «فريدة على التابلت» row in «الاتصال ومساعد البيت»'); await p.close(); return errs; }
   const before = await p.textContent('#ftabst');
-  if (!/على واي فاي البيت بس/.test(before)) errs.push(mode + ': the row should say it goes on the home Wi-Fi only: ' + before);
+  if (!/نفس مفتاح Gemini اللي فوق/.test(before)) errs.push(mode + ': the row should say it is the same Gemini key, sent by itself: ' + before);
   await p.fill('#fcall', 'يا باشا'); await p.dispatchEvent('#fcall', 'change');
   if ((await p.evaluate(() => localStorage.getItem('faridaCall'))) !== 'يا باشا') errs.push(mode + ': the name was not kept');
   posted.length = 0; cmds.length = 0;
-  await p.click('#ftab'); await p.waitForTimeout(mode === 'lan' ? 2500 : 1500);
+  await p.click('#ftab'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
   const st = await p.textContent('#ftabst');
   const conf = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.set === 'farida_conf');
-  if (mode === 'lan') {
-    if (conf.length !== 1) errs.push('lan: farida_conf sent ' + conf.length + ' times over the Wi-Fi');
+  if (mode !== 'away') {
+    if (conf.length !== 1) errs.push(mode + ': farida_conf sent ' + conf.length + ' times');
     else { const c = conf[0].conf;
-      if (c.key !== GKEY || c.voice !== 'Kore' || c.lang !== 'ar' || c.call !== 'يا باشا') errs.push('lan: wrong conf ' + JSON.stringify(Object.assign({}, c, { key: c.key === GKEY ? 'ok' : 'WRONG' })));
-      if (!/^c-dev-/.test(cmds[cmds.length - 1].id) || cmds[cmds.length - 1].kind !== 'devices') errs.push('lan: not a devices command'); }
-    if (!/اتبعتت للـ NAS ✓/.test(st)) errs.push('lan: the row does not say it was sent: ' + st);
-    if (/AIza/.test(await p.evaluate(() => JSON.stringify(localStorage)))) errs.push('lan: the Gemini key was kept in localStorage');
+      if (c.key !== GKEY || c.voice !== 'Kore' || c.lang !== 'ar' || c.call !== 'يا باشا') errs.push(mode + ': wrong conf ' + JSON.stringify(Object.assign({}, c, { key: c.key === GKEY ? 'ok' : 'WRONG' })));
+      if (!/^c-dev-/.test(cmds[cmds.length - 1].id) || cmds[cmds.length - 1].kind !== 'devices') errs.push(mode + ': not a devices command'); }
+    if (!/وصلت لفريدة ✓/.test(st)) errs.push(mode + ': the row does not say it was sent: ' + st);
+    if (/AIza/.test(await p.evaluate(() => JSON.stringify(localStorage)))) errs.push(mode + ': the Gemini key was kept in localStorage');
     // a change after sending shows on the row
     await p.fill('#fcall', 'يا معلم'); await p.dispatchEvent('#fcall', 'change'); await p.waitForTimeout(200);
-    if (!/اتغيّرت حاجة/.test(await p.textContent('#ftabst'))) errs.push('lan: a change after sending is not shown');
+    if (!/اتغيّرت حاجة/.test(await p.textContent('#ftabst'))) errs.push(mode + ': a change after sending is not shown');
   } else {
     if (conf.length) errs.push(mode + ': farida_conf was sent off the home Wi-Fi');
     if (posted.some((x) => /farida_conf/.test(x))) errs.push(mode + ': farida_conf went to ntfy');
-    if (!/واي فاي البيت بس/.test(st)) errs.push(mode + ': no clear refusal on the row: ' + st);
+    if (!/مش لاقي الـ NAS/.test(st)) errs.push(mode + ': no clear refusal on the row: ' + st);
     if (await p.evaluate(() => localStorage.getItem('faridaSentAt'))) errs.push(mode + ': marked as sent');
   }
   // phase 2: «عرّفها عليّا» and her people
   if (!(await p.$('#fenroll')) || !(await p.$('#fpplget'))) errs.push(mode + ': no «عرّفها عليّا» / «الناس اللي فريدة تعرفهم» rows');
   else {
     cmds.length = 0; posted.length = 0;
-    await p.click('#fenroll'); await p.waitForTimeout(mode === 'lan' ? 2500 : 1500);
+    await p.click('#fenroll'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
     const en = cmds.map((c) => JSON.parse(c.command)), est = await p.textContent('#fenrollst');
     const ec = en.filter((c) => c.set === 'farida_conf');
-    if (mode === 'lan') {
-      if (ec.length !== 1) errs.push('lan: enroll sent ' + ec.length + ' times');
+    if (mode !== 'away') {
+      if (ec.length !== 1) errs.push(mode + ': enroll sent ' + ec.length + ' times');
       else { const c = ec[0].conf;
-        if (!(Math.abs(c.enroll - Date.now() / 1000) < 10)) errs.push('lan: enroll is not now: ' + c.enroll);
-        if (c.key !== GKEY || c.call !== 'يا معلم') errs.push('lan: enroll without the conf'); }
-      if (!/بص للتابلت دلوقتي/.test(est)) errs.push('lan: enroll does not say «بص للتابلت دلوقتي»: ' + est);
+        if (!(Math.abs(c.enroll - Date.now() / 1000) < 10)) errs.push(mode + ': enroll is not now: ' + c.enroll);
+        if (c.key !== GKEY || c.call !== 'يا معلم') errs.push(mode + ': enroll without the conf'); }
+      if (!/بص للتابلت دلوقتي/.test(est)) errs.push(mode + ': enroll does not say «بص للتابلت دلوقتي»: ' + est);
     } else {
       if (ec.length) errs.push(mode + ': enroll sent off the home Wi-Fi');
-      if (!/واي فاي البيت بس/.test(est)) errs.push(mode + ': enroll: no clear refusal: ' + est);
+      if (!/مش لاقي الـ NAS/.test(est)) errs.push(mode + ': enroll: no clear refusal: ' + est);
     }
     cmds.length = 0;
-    await p.click('#fpplget'); await p.waitForTimeout(mode === 'lan' ? 2500 : 1500);
+    await p.click('#fpplget'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
     const rows = await p.$$eval('#fppl .fprow', (rs) => rs.map((r) => [r.querySelector('b').textContent, r.querySelector('small').textContent, r.querySelector('b').hasAttribute('data-noi18n')]));
-    if (mode === 'lan') {
-      if (cmds.filter((c) => JSON.parse(c.command).op === 'farida_people').length !== 1) errs.push('lan: farida_people not asked once: ' + cmds.map((c) => c.command).join(', '));
+    if (mode !== 'away') {
+      if (cmds.filter((c) => JSON.parse(c.command).op === 'farida_people').length !== 1) errs.push(mode + ': farida_people not asked once: ' + cmds.map((c) => c.command).join(', '));
       if (rows.length !== 2 || rows[0][0] !== 'سامي تجربة' || !/صاحبها/.test(rows[0][1]) || !/4 صور/.test(rows[0][1]) || !/فاكرة 3 حاجة/.test(rows[0][1]) || !/ضيف/.test(rows[1][1]) || !rows[0][2])
-        errs.push('lan: the people list is wrong: ' + JSON.stringify(rows));
-      if (!/فريدة تعرف 2/.test(await p.textContent('#fpplst'))) errs.push('lan: the count is not shown');
+        errs.push(mode + ': the people list is wrong: ' + JSON.stringify(rows));
+      if (!/فريدة تعرف 2/.test(await p.textContent('#fpplst'))) errs.push(mode + ': the count is not shown');
       // forget: cancelled = nothing sent; accepted = farida_forget {id}, the row goes
       cmds.length = 0;
       p.once('dialog', (d) => d.dismiss()); await p.click('#fppl .fpforget[data-fid=p2]'); await p.waitForTimeout(400);
-      if (cmds.some((c) => /farida_/.test(c.command))) errs.push('lan: a cancelled forget was sent');
+      if (cmds.some((c) => /farida_/.test(c.command))) errs.push(mode + ': a cancelled forget was sent');
       let said = ''; p.once('dialog', (d) => { said = d.message(); d.accept(); });
       await p.click('#fppl .fpforget[data-fid=p2]'); await p.waitForTimeout(2500);
       const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || ''));
-      if (f.length !== 1 || f[0].op !== 'farida_forget' || f[0].id !== 'p2') errs.push('lan: forget not sent right: ' + JSON.stringify(f));
-      if (!/ضيف تجربة/.test(said) || !/هتنساه/.test(said)) errs.push('lan: the confirm does not name him: ' + said);
+      if (f.length !== 1 || f[0].op !== 'farida_forget' || f[0].id !== 'p2') errs.push(mode + ': forget not sent right: ' + JSON.stringify(f));
+      if (!/ضيف تجربة/.test(said) || !/هتنساه/.test(said)) errs.push(mode + ': the confirm does not name him: ' + said);
       const left = await p.$$eval('#fppl .fprow b', (bs) => bs.map((b) => b.textContent));
-      if (JSON.stringify(left) !== '["سامي تجربة"]') errs.push('lan: the forgotten one is still listed: ' + left);
+      if (JSON.stringify(left) !== '["سامي تجربة"]') errs.push(mode + ': the forgotten one is still listed: ' + left);
     } else {
       if (cmds.some((c) => /farida_/.test(c.command))) errs.push(mode + ': the people list was asked off the home Wi-Fi');
       if (rows.length) errs.push(mode + ': people listed off the home Wi-Fi');
-      if (!/واي فاي البيت بس/.test(await p.textContent('#fpplst'))) errs.push(mode + ': people: no clear refusal');
+      if (!/مش لاقي الـ NAS/.test(await p.textContent('#fpplst'))) errs.push(mode + ': people: no clear refusal');
     }
     if (posted.some((x) => /farida_(people|forget|conf)/.test(x))) errs.push(mode + ': farida went to ntfy');
   }
