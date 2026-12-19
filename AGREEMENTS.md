@@ -914,8 +914,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   WRITE_SECURE_SETTINGS (she keeps AutoTap on herself, `AutoTap.keepOn` at every start), `autotap` = the accessibility
   list, every other service kept); her report says `tap` on | listed | turned on | off | err. So: ONE adb session (the
   tablet on the NAS's USB once, or its 5555 open) and every later update, at home or away, needs no tap. Without it
-  (`tap: off`) Android still asks «تثبيت». Test: `test_farida_owner.py` (NoTapUpdates). Never widen AutoTap's packages
-  or words; anything it would tap must be her own update.
+  (`tap: off`) Android still asks «تثبيت». When it gives up on a dialog (24 looks) her report (-diag, `page_errors`)
+  says once per update «AutoTap pressed nothing (why; the dialog's view ids, each + install words / ! cancel words / ?
+  other / · none)», never the dialog's words (`AutoTap.shape`): that is how its match gets fixed from afar on the real
+  EMUI dialog. Test: `test_farida_owner.py` (NoTapUpdates). Never widen AutoTap's packages or words; anything it would
+  tap must be her own update.
 - **She goes on the tablet by herself** (he asked Dec 19 «نزله انت اتوماتيك عالتابلت اول النور مايرجع»). Android
   installs nothing over the Wi-Fi unless debugging is open on the tablet, and Huawei's EMUI / HarmonyOS 2-4 has no
   «Wireless debugging» (no pairing code; Huawei says use a cable). The way in is adb on the tablet's 5555, opened by

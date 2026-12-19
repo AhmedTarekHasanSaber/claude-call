@@ -35,7 +35,8 @@ import java.util.regex.Pattern;
  *    never «إلغاء», never anything else.
  * The NAS turns it on over adb with the rest of her set-up (settings secure enabled_accessibility_services, and
  * WRITE_SECURE_SETTINGS so she turns it back on herself if the tablet ever drops it, e.g. after a force-stop: keepOn).
- * Nothing is read into a log or sent anywhere: no text of the screen leaves the tablet. A bound accessibility service
+ * Nothing is read into a log or sent anywhere: no text of the screen leaves the tablet (when it presses nothing, her report
+ * says why with the dialog's view ids and a mark per button, never its words: `shape`). A bound accessibility service
  * also lets her come back to the front by herself after an update or a restart (Android 10's background-start exemption).
  */
 public class AutoTap extends AccessibilityService {
@@ -61,6 +62,8 @@ public class AutoTap extends AccessibilityService {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private int tries;
     private long lastTap;
+    private String why = "";                 // why the last look pressed nothing (ids and reasons only, never the screen's words)
+    private long toldFor;                    // the waiting update (its ask_t) already told to the NAS as not pressed
     private volatile int win = -1;           // the installer window the last event came from
 
     /** an update of hers is waiting for the installer's question (Updater marks it as it hands the file over) */
@@ -102,21 +105,27 @@ public class AutoTap extends AccessibilityService {
             boolean done = false;
             try { done = tapOnce(); } catch (Throwable t) { Log.w(TAG, "autotap: " + t); }
             if (done) { tries = 0; ui.postDelayed(this, 2600); return; }
-            if (++tries < 24) ui.postDelayed(this, 600);
+            if (++tries < 24) { ui.postDelayed(this, 600); return; }
+            // gave up on this dialog: say why once per update, so the NAS (and cloud Claude) can fix the match from afar
+            long t = Nas.prefs(AutoTap.this).getLong("ask_t", 0);
+            if (t != toldFor) { toldFor = t; Diag.add("update " + Nas.prefs(AutoTap.this).getInt("ask_v", 0) + ": AutoTap pressed nothing (" + why + ")"); }
         }
     };
 
     private boolean tapOnce() {
         AccessibilityNodeInfo root = installerRoot();
-        if (root == null) return false;
+        if (root == null) { why = "no installer window"; return false; }
         String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
-        if (!ours(pkg) || !namesHer(root) || vetoed(root)) return false;
+        if (!ours(pkg)) { why = "not the installer: " + pkg; return false; }
+        if (!namesHer(root)) { why = "doesn't name her; " + shape(root); return false; }
+        if (vetoed(root)) { why = "vetoed; " + shape(root); return false; }
         AccessibilityNodeInfo b = button(root, GALLERY.equals(pkg));
-        if (b == null || !b.isEnabled()) return false;
+        if (b == null) { why = "no single button; " + shape(root); return false; }
+        if (!b.isEnabled()) { why = "button disabled; " + shape(root); return false; }
         boolean ok = b.isClickable() && b.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         AccessibilityNodeInfo up = b.getParent();
         if (!ok && up != null && up.isClickable() && up.isEnabled()) ok = up.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-        if (!ok) return false;
+        if (!ok) { why = "click refused; " + shape(root); return false; }
         lastTap = System.currentTimeMillis();
         int v = Nas.prefs(this).getInt("ask_v", 0);
         // kept synchronously: the install replaces her process in a moment; her next build says it at start (MainActivity)
@@ -217,6 +226,30 @@ public class AutoTap extends AccessibilityService {
         if (byId.size() == 1) return byId.get(0);
         if (byId.isEmpty() && byWords.size() == 1) return byWords.get(0);
         return null;   // none, or more than one: never a guess
+    }
+
+    /** the dialog's shape for her report: the package, then each clickable / id'd node as its id's name with + (install /
+     *  update / continue words), ! (cancel-like words), ? (other words), «·» (no words); never the words themselves */
+    static String shape(AccessibilityNodeInfo root) {
+        StringBuilder b = new StringBuilder(String.valueOf(root.getPackageName()));
+        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+        q.add(root);
+        int seen = 0, n = 0;
+        while (!q.isEmpty() && seen++ < 400 && n < 14) {
+            AccessibilityNodeInfo x = q.poll();
+            if (x == null) continue;
+            String id = x.getViewIdResourceName();
+            if (x.isClickable() || (id != null && id.contains(":id/") && x.getText() != null)) {
+                String w = wordsOf(x);
+                String mark = w.isEmpty() ? "·" : WORDS.matcher(w).matches() ? "+" : NEVER.matcher(w).find() ? "!" : "?";
+                int k = id == null ? -1 : id.indexOf(":id/");
+                b.append(' ').append(id == null ? "(no id)" : k < 0 ? id : id.substring(k + 4)).append(mark)
+                        .append(x.isClickable() ? "" : "(label)").append(x.isEnabled() ? "" : "(off)");
+                n++;
+            }
+            for (int i = 0; i < x.getChildCount(); i++) { AccessibilityNodeInfo c = x.getChild(i); if (c != null) q.add(c); }
+        }
+        return b.toString();
     }
 
     @Override public void onInterrupt() { }
