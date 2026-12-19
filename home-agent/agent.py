@@ -8261,7 +8261,9 @@ IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null); [ -n "$IMG
 D=%s; APK=; [ -f $D/farida.apk ] && APK="-v $D/farida.apk:/f.apk:ro"
 docker run --rm --privileged --net=none -v /dev/bus/usb:/dev/bus/usb -v $D/android:/root/.android $APK --entrypoint= "$IMG" sh -c '
 A="adb -P 5039"; $A start-server >/dev/null 2>&1
-if ! timeout 180 $A wait-for-usb-device; then echo "usb: not allowed"; $A devices -l | tail -n +2; $A kill-server >/dev/null 2>&1; exit 3; fi
+if ! timeout 180 $A wait-for-usb-device; then echo "usb: not allowed"; $A devices -l | tail -n +2
+  for i in /sys/bus/usb/devices/*:*; do [ "$(cat ${i%%:*}/idVendor 2>/dev/null)" = 12d1 ] && echo "if $(cat $i/bInterfaceClass)/$(cat $i/bInterfaceSubClass)/$(cat $i/bInterfaceProtocol) pid=$(cat ${i%%:*}/idProduct)"; done
+  $A kill-server >/dev/null 2>&1; exit 3; fi
 g() { $A shell getprop "$1" | tr -d "\r"; }
 M=$(g ro.product.manufacturer); echo "usb: maker=$M"; echo "usb: model=$(g ro.product.model)"; S=$(g ro.serialno); echo "usb: serial=$S"
 other() { echo "usb: other"; $A kill-server >/dev/null 2>&1; exit 4; }
