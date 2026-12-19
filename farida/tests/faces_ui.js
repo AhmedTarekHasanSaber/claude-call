@@ -72,6 +72,7 @@ async function open(b, nas, query) {
   return { page, errs };
 }
 
+const ws = (page) => page.evaluate(() => window.__ws.length);
 const kicks = (page) => page.evaluate(() => window.__ws.map((w) => { const k = w.sent.find((m) => m.clientContent); return k ? k.clientContent.turns[0].parts[0].text : ''; }));
 const saidInto = (page) => page.evaluate(() => window.__ws.flatMap((w) => w.sent.filter((m) => m.realtimeInput && m.realtimeInput.text).map((m) => m.realtimeInput.text)));
 const toolCall = (page, name, args) => page.evaluate(([name, args]) => { window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'c-' + name, name, args }] } }); }, [name, args]);
@@ -83,6 +84,11 @@ const lastResp = async (page, name) => {
 /** a face (or faces) in front for ms, one check every 300 ms (as the camera would) */
 async function hold(page, list, ms) { for (let t = 0; t < ms; t += 300) { await page.evaluate((l) => sight(l), list); await page.waitForTimeout(300); } }
 const leave = async (page) => { await page.evaluate(() => Faces.inject([])); await page.waitForTimeout(1700); await page.evaluate(() => Faces.inject([])); };
+// Dec 19: she speaks only when called by her name, so what she'd say on sight waits for her next talk (Talk.S.onWake)
+const pend = (page) => page.evaluate(() => Talk.S.onWake.map((x) => x.kick));
+const greets = (page) => page.evaluate(() => Faces.S.logs.filter((l) => / greet \(/.test(l)).length);
+const noteText = (page) => page.evaluate(() => document.getElementById('note').textContent);
+const talk = async (page) => { await page.evaluate(() => Talk.open(null, '(test)', 'test')); await page.waitForTimeout(300); };
 const people = (page) => page.evaluate(() => Faces.people.map((p) => ({ id: p.id, name: p.name, role: p.role, n: p.emb.length, notes: p.notes.slice(), seen_at: p.seen_at })));
 
 const fails = [];
@@ -133,6 +139,22 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     fails.push(...errs); await b2.close();
   }
 
+  // A3. a WebView without WebAssembly SIMD (Huawei's may be older than Chrome 91): the plain 1.18 build runs the same models
+  {
+    const nas = { conf: { key: '', voice: 'Kore', lang: 'ar', call: '', v: 1 }, people: [], puts: [] };
+    const { page, errs } = await open(b, nas, '?noears&day&ortplain');
+    await page.waitForFunction(() => Faces.state === 'on' || /^no/.test(Faces.state), null, { timeout: 90000 });
+    const r = await page.evaluate(async () => {
+      const img = (f) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'testpics/' + f; });
+      const a = await Faces.look(await img('p1-a.jpg')), b2 = await Faces.look(await img('p1-b.jpg')), g = await Faces.look(await img('group.jpg'));
+      return { st: Faces.state, ort: Faces.S.ort, n: [a.faces.length, b2.faces.length, g.faces.length], same: FacesCore.cosine(a.faces[0].emb, b2.faces[0].emb), ms: a.ms, status: Faces.status() };
+    });
+    check(r.st === 'on' && r.ort === 'plain' && r.n.join() === '1,1,4' && r.same >= .363, 'no SIMD: the plain build finds and knows the same faces: ' + JSON.stringify(r));
+    check(r.status.mdl === 'ok' && r.status.ort === 'plain' && typeof r.status.checks === 'number', 'the heartbeat says which build runs: ' + JSON.stringify(r.status));
+    console.log('plain wasm (no SIMD): ' + JSON.stringify(r.ms) + ' same ' + r.same.toFixed(3));
+    fails.push(...errs); await page.close();
+  }
+
   // B. the fake feed
   const nas = { conf: { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا كابتن', v: 3 }, people: [], puts: [] };
   const { page, errs } = await open(b, nas, '?nofaces&noears&day');
@@ -145,12 +167,13 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   nas.conf = Object.assign({}, nas.conf, { enroll: Math.floor(Date.now() / 1000), v: 4 });
   await page.evaluate(() => Talk.loadConf()); await page.waitForTimeout(300);
   check(await page.evaluate(() => !!Faces.S.enroll), 'conf.enroll: she looks for him');
-  await hold(page, [[OWNER, 500]], 2100);
+  await hold(page, [[OWNER, 500]], 3000);
   let ps = await people(page);
   check(ps.length === 1 && ps[0].role === 'owner' && ps[0].name === 'يا كابتن' && ps[0].n >= 1, 'the owner enrolled from conf.enroll: ' + JSON.stringify(ps));
   check(await page.evaluate(() => Faces.S.enroll === null && Face.sirens === 0), 'no police for him');
   await page.waitForTimeout(400);
-  check((await kicks(page)).some((k) => /خلاص عرفتك يا يا كابتن/.test(k)), 'she says «خلاص عرفتك يا <call>»: ' + JSON.stringify(await kicks(page)));
+  check((await ws(page)) === 0 && (await pend(page)).some((k) => /خلاص عرفتك يا يا كابتن/.test(k)) && /خلاص عرفتك يا يا كابتن/.test(await noteText(page)),
+    'enrolled: «خلاص عرفتك يا <call>» on her screen, said at her next talk (no talk opened by itself): ' + JSON.stringify(await pend(page)));
   await page.waitForTimeout(5500);
   check(nas.puts.length >= 1 && nas.puts[nas.puts.length - 1][0].role === 'owner' && nas.puts[nas.puts.length - 1][0].emb[0].length === 128, 'backed up to the NAS (PUT farida/people)');
   check(await page.evaluate(() => window.__nat.includes('post farida/people')), 'the backup went through the native bridge');
@@ -159,12 +182,13 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(await page.evaluate(() => Faces.S.enroll === null), 'the same enroll once');
   await page.evaluate(() => Talk.close('test'));
 
-  // 2. who is in front goes into her prompt at the start of a talk
-  await page.evaluate(() => Talk.open(null, '(test)', 'test')); await page.waitForTimeout(300);
+  // 2. who is in front goes into her prompt at the start of a talk (and what she had to say meanwhile)
+  await talk(page);
   let sys = await page.evaluate(() => window.__ws[window.__ws.length - 1].sent[0].setup.systemInstruction.parts[0].text);
   check(/اللي قدامك دلوقتي: يا كابتن \(صاحب البيت\)/.test(sys), 'who is in front in her prompt');
+  check(/خلاص عرفتك يا يا كابتن/.test(sys) && (await pend(page)).length === 0, 'what waited is in her next talk');
   const names = await page.evaluate(() => window.__ws[window.__ws.length - 1].sent[0].setup.tools[0].functionDeclarations.map((d) => d.name).join(','));
-  check(/,meet,remember,forget,who_is_here$/.test(names), 'her new tools: ' + names);
+  check(/,meet,remember,forget,who_is_here,take_photo$/.test(names), 'her new tools: ' + names);
   // remember / forget about the owner (in front)
   await toolCall(page, 'remember', { fact: 'عنده ماتش كورة يوم الخميس' }); await page.waitForTimeout(200);
   check(((await lastResp(page, 'remember')) || {}).scheduling === 'SILENT', 'remember answers SILENT');
@@ -175,24 +199,27 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   // 3. greeting: back after ≥ 30 min away → once; back again soon → no second greeting
   await leave(page);
   await page.evaluate(() => { const o = Faces.people[0]; o.seen_at = Date.now() / 1000 - 31 * 60; Faces.S.greet[o.id] = Date.now() - 31 * 60000; });
-  let n0 = (await kicks(page)).length;
+  let n0 = await greets(page);
   await hold(page, [[OWNER, 500]], 900);
-  let k = await kicks(page);
-  check(k.length === n0 + 1 && /يا كابتن/.test(k[k.length - 1]) && /سلّمي عليه/.test(k[k.length - 1]), 'greeted by name after 30 min away: ' + JSON.stringify(k.slice(n0)));
-  await page.evaluate(() => Talk.close('test'));
+  let k = await pend(page);
+  check((await greets(page)) === n0 + 1 && /يا كابتن/.test(k[k.length - 1]) && /سلّمي عليه/.test(k[k.length - 1]) && /أهلاً يا يا كابتن/.test(await noteText(page)),
+    'greeted by name after 30 min away (on her screen, said when he calls her): ' + JSON.stringify(k));
+  check(await page.evaluate(() => Face.expression === 'joy'), 'his face → joy: ' + await page.evaluate(() => Face.expression));
   await leave(page);
   await page.evaluate(() => { Faces.people[0].seen_at = Date.now() / 1000 - 40 * 60; });   // away long, but greeted 1 min ago
   await hold(page, [[OWNER, 500]], 900);
-  check((await kicks(page)).length === n0 + 1, 'not more than once per 30 min');
+  check((await greets(page)) === n0 + 1, 'not more than once per 30 min');
   await leave(page);
 
   // 4. a stranger held 2 s → the police act (siren, police eyes) and «انت مين؟»; meet(name) → a guest
-  n0 = (await kicks(page)).length;
+  await page.evaluate(() => { Talk.S.onWake = []; });
   await hold(page, [[GUEST, 500]], 2700);
   const pol = await page.evaluate(() => ({ sirens: Face.sirens, expr: Face.expression, police: !!Faces.S.police }));
   check(pol.sirens === 1 && pol.expr === 'police' && pol.police, 'the police act: ' + JSON.stringify(pol));
-  k = await kicks(page);
-  check(k.length === n0 + 1 && /انت مين/.test(k[k.length - 1]) && /meet/.test(k[k.length - 1]), 'she asks «انت مين؟»');
+  k = await pend(page);
+  check(k.length === 1 && /انت مين/.test(k[0]) && /meet/.test(k[0]) && /انت مين/.test(await noteText(page)), 'she asks «انت مين؟» (on her screen; in words when called)');
+  await talk(page);   // someone calls her: the question goes into that talk
+  check(/انت مين/.test(await page.evaluate(() => window.__ws[window.__ws.length - 1].sent[0].setup.systemInstruction.parts[0].text)), 'the police question in her talk');
   await toolCall(page, 'meet', { name: 'Test Guest' }); await page.waitForTimeout(300);
   const mr = await lastResp(page, 'meet');
   ps = await people(page);
@@ -207,10 +234,11 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await leave(page);
   // the guest comes back after 30 min: greeted by name, no police
   await page.evaluate(() => { const p = Faces.people.find((x) => x.name === 'Test Guest'); p.seen_at = Date.now() / 1000 - 45 * 60; Faces.S.greet[p.id] = Date.now() - 45 * 60000; });
-  n0 = (await kicks(page)).length;
+  await page.evaluate(() => { Talk.S.onWake = []; });
   await hold(page, [[GUEST, 500]], 2700);
-  k = await kicks(page);
-  check(k.length === n0 + 1 && /Test Guest/.test(k[k.length - 1]) && /سلّمي/.test(k[k.length - 1]) && await page.evaluate(() => Face.sirens === 1), 'the guest greeted by name next time: ' + JSON.stringify(k.slice(n0)));
+  k = await pend(page);
+  check(k.length === 1 && /Test Guest/.test(k[0]) && /سلّمي/.test(k[0]) && await page.evaluate(() => Face.sirens === 1), 'the guest greeted by name next time: ' + JSON.stringify(k));
+  await talk(page);
   // his context in the next talk: his name, guest, his notes
   sys = await page.evaluate(() => window.__ws[window.__ws.length - 1].sent[0].setup.systemInstruction.parts[0].text);
   check(/اللي قدامك دلوقتي: Test Guest \(ضيف\)/.test(sys) && /الشاي بالنعناع/.test(sys), 'the guest and his notes in her prompt');
@@ -225,12 +253,12 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(last.length === 2 && last.find((p) => p.role === 'owner').notes[0] === 'عنده ماتش كورة يوم الخميس' && last.every((p) => p.emb.every((e) => e.length === 128)), 'the NAS backup has both, with notes');
 
   // 5. the owner with a new face: no police, she asks him who his guest is; meet makes the new one a guest
-  n0 = (await kicks(page)).length;
-  await page.evaluate(() => { Faces.S.greet[Faces.people.find((p) => p.role === 'owner').id] = Date.now(); });
+  await page.evaluate(() => { Talk.S.onWake = []; Faces.S.greet[Faces.people.find((p) => p.role === 'owner').id] = Date.now(); });
   await hold(page, [[OWNER, 200], [KID, 700]], 2700);
-  k = await kicks(page);
+  k = await pend(page);
   check(await page.evaluate(() => Face.sirens === 1 && !Faces.S.police), 'the owner in front: no police');
-  check(k.length === n0 + 1 && /مين ضيفه/.test(k[k.length - 1]), 'she asks him who his guest is: ' + JSON.stringify(k.slice(n0)));
+  check(k.length === 1 && /مين ضيفه/.test(k[0]), 'she asks him who his guest is (when he calls her): ' + JSON.stringify(k));
+  await talk(page);
   // a new face saying the owner's name does not become the owner
   await toolCall(page, 'meet', { name: 'يا كابتن' }); await page.waitForTimeout(300);
   ps = await people(page);

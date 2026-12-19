@@ -1,7 +1,7 @@
 """Farida 2, phase 1 (Dec 19): the tablet talks like the call's فريدة through the NAS's LAN server.
 python3.11 -W error::ResourceWarning -m unittest home-agent/tests/test_farida2.py"""
 from unittest import mock
-import json, os, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
+import json, os, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
@@ -98,6 +98,29 @@ class Farida2(unittest.TestCase):
                          ["farida: her Tailscale is NeedsLogin (asked over ts)", "farida: her Tailscale is Running (asked over lan)"])
         self.assertEqual(json.loads(agent.farida_cmd("state"))["tailscale"], "Running")
         agent._farida_seen.update(t=0.0, ip="", v=0)
+
+    def test_heartbeat_faces_and_talk_in_state(self):
+        """Dec 19: her face pipeline + talk ride home.json (fc / tk) and show in `house farida state`; no names, no
+        stray keys, values cut to plain tokens; a change of camera / models goes to -diag once."""
+        agent._farida_hbt.update(t=0.0, fc={}, tk={})
+        fc = "cam:on,frames:1200,lum:84,mdl:ok,ort:plain,det:3,ppl:2,own:1,own_n:7,own_sc:0.52,sc:0.31/0.6,wv:83,name:Tarek,err:x<script>"
+        tk = "wake:asleep,why:-,min:12,of:90,ses:5,chk:40,call:3,drop:1,cut:0,gate:check,cerr:-"
+        with mock.patch.object(agent, "_wx_refresh"), mock.patch.object(agent, "_farida_apk_sync", return_value=0), \
+             mock.patch.object(agent, "_portal_cams", return_value=[]), mock.patch.dict(agent._wx, {"data": {}}):
+            st, _ = self.req("/farida/home.json?v=7&ts=Running&fc=" + urllib.parse.quote(fc) + "&tk=" + urllib.parse.quote(tk), key=None)
+            self.assertEqual(st, 200)
+            agent._farida_home("10.0.0.40", 7, "Running", fc, tk)   # the same again: no second -diag line
+        hb = json.loads(agent.farida_cmd("state"))["heartbeat"]
+        self.assertLess(hb["ago_s"], 5)
+        self.assertEqual(hb["faces"]["cam"], "on"); self.assertEqual(hb["faces"]["ort"], "plain"); self.assertEqual(hb["faces"]["own_n"], "7")
+        self.assertEqual(hb["faces"]["sc"], "0.31/0.6"); self.assertEqual(hb["faces"]["err"], "xscript")
+        self.assertNotIn("name", hb["faces"]); self.assertNotIn("Tarek", json.dumps(hb))
+        self.assertEqual(hb["talk"]["min"], "12"); self.assertEqual(hb["talk"]["of"], "90"); self.assertEqual(hb["talk"]["wake"], "asleep")
+        self.assertEqual(len([d for d in self.diag if d.startswith("farida faces:")]), 1)
+        agent._farida_home("10.0.0.40", 7, "Running", fc.replace("cam:on", "cam:denied"), "")
+        self.assertIn("camera denied", [d for d in self.diag if d.startswith("farida faces:")][-1])
+        self.assertEqual(json.loads(agent.farida_cmd("state"))["heartbeat"]["talk"]["min"], "12")   # an empty tk keeps the last
+        agent._farida_hbt.update(t=0.0, fc={}, tk={})
 
     def test_cams_still_behind_the_same_gate(self):
         with mock.patch.object(agent, "_farida_cams", return_value=[{"n": "Cam2"}]):

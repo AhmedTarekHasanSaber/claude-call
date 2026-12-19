@@ -1,1 +1,5 @@
-{"versionCode": 6, "sha256": "0e3b4fd1d35aa22be4222795d70b668066a96484187e3abcee6ca7820182aa75", "notes": "Farida 6: Tailscale inside her (node farida-tablet): she reaches the house out of it too; one QR login on her screen"}
+{
+  "versionCode": 7,
+  "sha256": "6f7b6e0f4fe5d7c71c9aff497f3982400f387d6838ceeb5b7b31fd4ba36c2996",
+  "notes": "Farida 7: she speaks only when called by her name (فريدة); goodbye or silence closes her eyes; the eyes show her state (asleep, attentive, thinking, speaking, offline grey); double tap = silent; talk-minutes counter; smoother voice; face recognition without SIMD + heartbeat; camera peek; «صوريني» saves a photo to the Gallery; comes back by itself after a reboot or update."
+}

@@ -25,6 +25,20 @@ final class Owner {
         return dpm != null && dpm.isDeviceOwnerApp(c.getPackageName());
     }
 
+    /** her HOME for good (the tablet's launcher, persistent: survives her updates and restarts); also from BootReceiver */
+    static void home(Context c) {
+        if (!is(c)) return;
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);
+            ComponentName me = new ComponentName(c, Admin.class);
+            IntentFilter home = new IntentFilter(Intent.ACTION_MAIN);
+            home.addCategory(Intent.CATEGORY_HOME); home.addCategory(Intent.CATEGORY_DEFAULT);
+            dpm.addPersistentPreferredActivity(me, home, new ComponentName(c, MainActivity.class));
+            if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29)   // her photos' folder before the MediaStore
+                dpm.setPermissionGrantState(me, c.getPackageName(), Manifest.permission.WRITE_EXTERNAL_STORAGE, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+        } catch (Throwable t) { Log.w(TAG, "home: " + t); }
+    }
+
     static void apply(Activity a) {
         if (!is(a)) return;
         DevicePolicyManager dpm = (DevicePolicyManager) a.getSystemService(Context.DEVICE_POLICY_SERVICE);
@@ -40,6 +54,7 @@ final class Owner {
             home.addCategory(Intent.CATEGORY_HOME); home.addCategory(Intent.CATEGORY_DEFAULT);
             dpm.addPersistentPreferredActivity(me, home, new ComponentName(a, MainActivity.class));
             dpm.setGlobalSetting(me, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "7");   // AC, USB and wireless
+            home(a);
             Log.i(TAG, "device owner: permissions, home, no lock screen, stay on");
         } catch (Throwable t) {
             Log.w(TAG, "device owner setup: " + t);

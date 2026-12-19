@@ -5,7 +5,7 @@
 // Ears: the mic's loudness against the room's own hum; a sharp sound startles her, a voice near her makes her listen.
 (function () {
   "use strict";
-  const sense = { cam: "off", mic: "off", motion: 0, near: 0, level: 0, floor: .01, lum: -1, seenAt: 0, video: null };
+  const sense = { cam: "off", mic: "off", motion: 0, near: 0, level: 0, floor: .01, lum: -1, seenAt: 0, video: null, frames: 0 };
   window.Senses = sense;
 
   // 1-euro filter: smooth when still, quick when moving (Casiez et al. 2012)
@@ -26,6 +26,10 @@
   const FW = 64, FH = 48;
   const video = document.createElement("video");
   video.muted = true; video.playsInline = true; video.setAttribute("playsinline", "");
+  // in the page (1 px, invisible, never display:none): some Android WebViews stop decoding a video that isn't in the
+  // document, and then every frame her face models read would be the first one (or black)
+  video.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:.01;pointer-events:none;z-index:-1";
+  (document.body || document.documentElement).appendChild(video);
   sense.video = video;   // faces.js reads its frames too (640x480: a face across the room still has ~40 px)
   const work = document.createElement("canvas"); work.width = FW; work.height = FH;
   const wctx = work.getContext("2d", { willReadFrequently: true });
@@ -41,7 +45,7 @@
 
   function look() {
     if (video.readyState < 2) return;
-    wctx.drawImage(video, 0, 0, FW, FH);
+    wctx.drawImage(video, 0, 0, FW, FH); sense.frames++;
     const px = wctx.getImageData(0, 0, FW, FH).data, g = new Uint8Array(FW * FH);
     let lum = 0;
     for (let i = 0, j = 0; i < g.length; i++, j += 4) { g[i] = (px[j] * 3 + px[j + 1] * 6 + px[j + 2]) / 10; lum += g[i]; }
@@ -79,7 +83,8 @@
       lastLoud = now; Face.seen(); Face.react("startle");
     } else if (over > 3.2 && rms > .02) {                         // someone talking near her
       if (!loudSince) loudSince = now;
-      if (now - loudSince > 600) { Face.seen(); if (Face.expression === "neutral" || Face.expression === "bored") Face.set("listening", 1500); }
+      // a voice alone no longer makes her look «listening» (Dec 19: «listening» = she heard her NAME, talk.js decides)
+      if (now - loudSince > 600) { Face.seen(); if (!window.Talk && (Face.expression === "neutral" || Face.expression === "bored")) Face.set("listening", 1500); }
     } else loudSince = 0;
   }
   function earsMic() {

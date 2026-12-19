@@ -11,6 +11,7 @@
   const halo = document.createElement("canvas"), hctx = halo.getContext("2d");
   const CAN_FILTER = typeof ctx.filter === "string";
   const CYAN = [60, 242, 230], PINK = [255, 77, 141], RED = [255, 84, 64], BLUE = [96, 190, 255];
+  const GREY = [150, 162, 178];   // something she needs is missing (no internet, no Gemini key, no NAS, no mic): tired and grey
   const ORANGE = [255, 138, 0];   // «silent» (shush.js): no other state uses it (red is coral, police is red / blue, sad blue, love pink)
   let W = 0, H = 0, dpr = 1, hs = .25;
 
@@ -59,6 +60,10 @@
     police:      { lid: .22, tilt: .4, bot: .1, h: .9, cap: 1 },
     // «shh» (a finger on his lips): the eyes narrow and draw in toward each other, calm
     shush:       { lid: .46, bot: .2, h: .66, w: 1.08, x: .14, bright: .95 },
+    // she can't work (no internet / key / NAS / mic): heavy lids, low, dim (and grey, Face.mode("offline"))
+    // someone looks at her (a face in front, faces.js): a touch wider and brighter, a hint of a smile
+    perky:       { w: 1.05, h: 1.06, happy: .22, y: -.02, bright: 1.06 },
+    tired:       { lid: .52, bot: .1, tilt: -.16, y: .1, h: .88, bright: .62 },
   };
   const COLOR = { heart: PINK, love: PINK, angry: RED, furious: RED, sad: BLUE, disappointed: BLUE };
   function target(name) {
@@ -77,7 +82,8 @@
   const st = {
     expr: "neutral", goal: target("asleep"), cur: { L: springs(target("asleep").L), R: springs(target("asleep").R) },
     gaze: { x: spring(0), y: spring(.25) }, gazeGoal: { x: 0, y: .25 },
-    color: CYAN.slice(), colorGoal: CYAN, lock: null, zip: 0,   // lock: a colour she keeps through every expression (silent = orange)
+    color: CYAN.slice(), colorGoal: CYAN, lock: null, zip: 0,
+    mode: "idle", doze: false, tint: null, glow: 0, glowGoal: 0,   // her state at a glance (Face.mode, talk.js decides)   // lock: a colour she keeps through every expression (silent = orange)
     blinkAt: 0, nextBlink: performance.now() + 2600, bob: 0, talk: 0, exprUntil: 0, lookUntil: 0,
     shake: 0, sleeping: true, zzz: 0, full: true, squash: 0,
     person: null,   // {x, y, t}: someone the camera sees: eye contact with short look-aways
@@ -101,6 +107,7 @@
       st.lookUntil = performance.now() + (ms || 1500);
     },
     attend(x, y) { st.person = { x: x, y: y, t: performance.now() }; },   // where a person is (camera), -1 .. 1
+    get person() { return st.person; },
     talk(level) { st.talk = Math.max(st.talk, Math.min(1, level)); },
     blink() { st.blinkAt = performance.now(); },
     bounce() { st.bob = 1; },
@@ -115,6 +122,44 @@
       else { st.zip = 0; st.colorGoal = COLOR[st.expr] || CYAN; }
     },
     get isSilent() { return !!st.lock; },
+    /** her state, so he can read it at a glance (he said Dec 19 «عايز تعابير العيون تفهمني الحاله بتاعتها»):
+     *  asleep (closed, slow breathing, z z z; a voice or a face doesn't open them: only her name or a touch),
+     *  idle (her own life), attentive (she heard her name: wide open, a strong glow), thinking (waiting for Gemini:
+     *  looking up and aside, drifting a little), speaking (the eyes bounce with her voice), offline (something she needs
+     *  is missing: tired and GREY), quota (no voice left today: sad blue). Silent (orange) stays on top of all of them. */
+    mode(m) {
+      if (!MODES.includes(m) || m === st.mode) return;
+      const was = st.mode, now = performance.now(); st.mode = m;
+      st.tint = m === "offline" ? GREY : null;
+      if (!st.tint) st.colorGoal = COLOR[st.expr] || CYAN;
+      st.glowGoal = m === "attentive" ? 1 : m === "speaking" ? .5 : m === "thinking" ? .4 : 0;
+      if (m === "asleep" || (m === "offline" && st.doze)) {   // the lids come down slowly, then asleep (restFace)
+        if (m === "asleep") st.base = null;
+        if (!st.doze || m === "asleep") { st.doze = true; if (!st.sleeping) { Face.set("sleepy", 1100); chirp([[520, 300, .5]], .05); } }
+        if (m === "offline") st.base = "tired";
+        return;
+      }
+      const woke = st.doze || st.sleeping;
+      st.doze = false; lastSeen = now;
+      st.base = { attentive: "listening", thinking: "thinking", offline: "tired", quota: "sad" }[m] || null;
+      if (woke && m !== "offline" && m !== "quota") {   // her eyes open: a blink, wide a moment, then the state
+        st.sleeping = false; Face.blink(); Face.set("surprised", 450); Face.bounce();
+        chirp([[400, 900, .16]], .08);
+        return;
+      }
+      if (!st.exprUntil || was === "asleep") Face.set(st.base || restFace());
+    },
+    get state() { return st.mode; },
+    /** a face is in front of her (faces.js): her resting look perks up while someone looks at her */
+    someone(on) {
+      on = !!on; if (on) lastSeen = performance.now();
+      if (on === st.someone) return;
+      st.someone = on;
+      if (!st.exprUntil && !st.doze && !st.sleeping && !st.base) Face.set(restFace());
+    },
+    get dozing() { return st.doze; },
+    get tint() { return st.tint ? "grey" : ""; },
+    get glow() { return st.glow; },
     // a mood she keeps while it holds (sleepy with no voice key, sad with no voice left today); null = her own moods
     base(name) { st.base = name && E[name] ? name : null; if (!st.exprUntil) Face.set(st.base || restFace()); },
     get baseMood() { return st.base || null; },
@@ -160,6 +205,7 @@
   };
 
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const MODES = ["asleep", "idle", "attentive", "thinking", "speaking", "offline", "quota"];
   const REACT = {
     tap() { Face.set(pick(["happy", "joy", "pleased", "wink"]), 1800); Face.bounce(); if (st.full) chirp([[620, 900, .09], [900, 1250, .11]]); },
     pet() { Face.set("pleased", 1500); },
@@ -181,9 +227,11 @@
   // ---- the resting face for now: night = sleepy, nobody for long = asleep, else neutral (lids open at rest: lowered
   //      lids at rest read as unfriendly)
   let lastSeen = performance.now();
-  Face.seen = () => { const was = st.sleeping; lastSeen = performance.now(); if (was) { st.sleeping = false; REACT.wake(); } };
+  Face.seen = () => { const was = st.sleeping; lastSeen = performance.now(); if (was && !st.doze) { st.sleeping = false; REACT.wake(); } };
   function restFace() {
+    if (st.doze) return "asleep";   // she said goodbye: asleep until her name or a touch
     if (st.base) return st.base;
+    if (st.someone) return "perky";
     const idle = (performance.now() - lastSeen) / 1000, h = new Date().getHours(), night = h >= 23 || h < 7;
     if (idle > (night ? 120 : 1800)) return "asleep";
     if (idle > (night ? 30 : 600)) return "sleepy";
@@ -207,6 +255,10 @@
     }
     const p = st.person && now - st.person.t < 2500 ? st.person : null;
     if (now < st.lookUntil) return;
+    if (st.mode === "thinking" && !st.sleeping) {   // waiting for her answer: up and aside, drifting a little
+      st.gazeGoal.x = .46 + Math.sin(now / 640) * .09; st.gazeGoal.y = -.52 + Math.sin(now / 470) * .07;
+      return;
+    }
     if (p && !st.sleeping) {   // someone there: look at them, with a short look away every ~7 s (like people listening)
       if (now > st.nextAway) { st.away = now + 900 + Math.random() * 500; st.nextAway = now + 5500 + Math.random() * 4000; nextDart = 0; }
       if (now < st.away) {
@@ -370,7 +422,9 @@
     step(st.gaze.y, st.gazeGoal.y, dt, st.sleeping ? 30 : 380, .9);   // one axis a little behind: the move arcs
     const kc = 1 - Math.exp(-dt * 8);
     if (st.expr === "police") st.colorGoal = Math.floor(now / 330) % 2 ? RED : BLUE;   // the flashing light
+    else if (st.tint) st.colorGoal = st.tint;                                            // offline: grey, whatever she shows
     if (st.lock) st.colorGoal = st.lock;                                                  // silent: orange, whatever she shows
+    st.glow += (st.glowGoal - st.glow) * (1 - Math.exp(-dt * 5));
     const kc2 = st.expr === "police" ? 1 - Math.exp(-dt * 30) : st.lock ? 1 - Math.exp(-dt * 16) : kc;
     for (let i = 0; i < 3; i++) st.color[i] += (st.colorGoal[i] - st.color[i]) * kc2;
     st.bob = Math.max(0, st.bob - dt * 1.6); st.shake = Math.max(0, st.shake - dt * 2.2); st.talk *= Math.exp(-dt * 7);
@@ -379,7 +433,7 @@
     let bk = [1, 1];
     if (st.blinkAt) { const t = (now - st.blinkAt) / 1000; if (t > .46) st.blinkAt = 0; else bk = blinkAt(t); }
     const breathe = st.sleeping ? Math.sin(now / 1100) * .016 : Math.sin(now / 1900) * .006;
-    const hop = -Math.sin(st.bob * Math.PI * 3) * st.bob * H * .035;
+    const hop = -Math.sin(st.bob * Math.PI * 3) * st.bob * H * .035 - st.talk * H * .022;   // her voice lifts the eyes
     const jig = Math.sin(now / 28) * st.shake * W * .012;
     const g = geom(), gx = st.gaze.x.v, gy = st.gaze.y.v;
     // a slow drift of the whole face over minutes: the screen never holds one picture
@@ -408,12 +462,12 @@
       const blur = g.bw * .1 * hs;
       hctx.setTransform(1, 0, 0, 1, 0, 0); hctx.clearRect(0, 0, halo.width, halo.height);
       hctx.setTransform(hs, 0, 0, hs, 0, 0);
-      if (CAN_FILTER) hctx.filter = `blur(${Math.max(1.5, blur).toFixed(1)}px)`;
+      if (CAN_FILTER) hctx.filter = `blur(${Math.max(1.5, blur * (1 + st.glow * .6)).toFixed(1)}px)`;
       hctx.fillStyle = rgb(col, eyes[0].p.bright);
       for (const e of eyes) hctx.fill(e.path);
       if (CAN_FILTER) hctx.filter = "none";
       ctx.save();
-      ctx.globalAlpha = .62 * plainA;
+      ctx.globalAlpha = Math.min(1, (.62 + st.glow * .38) * plainA);
       ctx.drawImage(halo, 0, 0, W, H);
       ctx.restore();
     }
@@ -480,7 +534,8 @@
     if (moved > 120) { clearTimeout(holdT); REACT.pet(); moved = 0; down.done = true; }
     Face.look((e.clientX / W) * 2 - 1, (e.clientY / H) * 2 - 1, 1200);
   });
-  const up = () => { clearTimeout(holdT); if (down && !down.done && st.full) REACT.tap(); down = null; };
+  // a single tap waits 330 ms: two taps are the «silent» double tap (shush.js), which makes no sound at all
+  const up = () => { clearTimeout(holdT); if (down && !down.done && st.full) setTimeout(() => { if (!(window.Shush && (Shush.doubleSoon() || Shush.silent))) REACT.tap(); }, 330); down = null; };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", () => { clearTimeout(holdT); down = null; });
 
   // a hidden corner: five taps on the top-left show what she senses (for checking her)

@@ -166,6 +166,21 @@ body.asleep .wx * , body.night .wx * { animation-play-state: paused !important; 
 /* her build number, small at the bottom left (he asked Dec 19); gone while her eyes are full screen */
 #ver { position: fixed; left: 10px; bottom: 6px; font: 500 12px/16px system-ui, sans-serif; color: #fff; opacity: .32; pointer-events: none; direction: ltr; transition: opacity .3s; z-index: 5; }
 body.face #ver { opacity: 0; }
+/* the talk minutes of today (he asked Dec 19), next to the build number, hidden with her full face like it */
+#mins { position: fixed; left: 52px; bottom: 6px; font: 500 12px/16px Manrope, system-ui, sans-serif; color: #fff; opacity: .32; pointer-events: none; transition: opacity .3s; z-index: 5; }
+body.face #mins { opacity: 0; }
+/* the front camera, small and mirrored, while she works out who is in front (faces.js) */
+#campeek { position: fixed; left: 2.4vh; top: 2.4vh; width: 22vh; height: 16.5vh; border-radius: 2.2vh; overflow: hidden; z-index: 8;
+  opacity: 0; transform: scale(.85); transition: opacity .35s, transform .35s; pointer-events: none; box-shadow: 0 0 0 2px rgba(60, 242, 230, .55), 0 0 3vh rgba(60, 242, 230, .25); background: #000; }
+#campeek.on { opacity: 1; transform: none; }
+#campeek.enroll { box-shadow: 0 0 0 3px rgba(255, 210, 90, .85), 0 0 3vh rgba(255, 210, 90, .35); }
+#campeek video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+/* «صوريني»: the 3-2-1 and the flash (photo.js) */
+#countdown { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.6); font: 700 30vh/1 Manrope, system-ui, sans-serif; color: #3cf2e6;
+  text-shadow: 0 0 6vh rgba(60, 242, 230, .6); opacity: 0; transition: opacity .2s, transform .25s; pointer-events: none; z-index: 11; }
+#countdown.on { opacity: .9; transform: translate(-50%, -50%) scale(1); }
+#flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 12; transition: opacity .35s; }
+#flash.on { opacity: .95; transition: none; }
 
 /* Farida 2: the card she fetches for the cameras (they open natively right after), her status line, her ears' light */
 #fetchCard { position: fixed; left: 50%; top: 50%; width: 30vh; height: 30vh; margin: -15vh 0 0 -15vh; border-radius: 4vh;

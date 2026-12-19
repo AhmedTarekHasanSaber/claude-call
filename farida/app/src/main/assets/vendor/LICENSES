@@ -3,6 +3,9 @@ Farida's face recognition (farida/app/src/main/assets/vendor/), all of it runs o
 1. ONNX Runtime Web 1.22.0 (npm onnxruntime-web@1.22.0, files dist/ort.wasm.min.js, dist/ort-wasm-simd-threaded.mjs,
    dist/ort-wasm-simd-threaded.wasm, unchanged). MIT License, below. Its third-party notices: ORT-ThirdPartyNotices.txt
    (https://github.com/microsoft/onnxruntime/blob/v1.22.0/ThirdPartyNotices.txt).
+   ort-plain/ = ONNX Runtime Web 1.18.0 (npm onnxruntime-web@1.18.0, files dist/ort.wasm.min.js and dist/ort-wasm.wasm,
+   unchanged): the build without WebAssembly SIMD, used only when the tablet's WebView has no SIMD (1.22 needs it).
+   MIT License, below; the same third-party notices.
 
 2. yunet.onnx = OpenCV Zoo models/face_detection_yunet/face_detection_yunet_2026may.onnx (unchanged; the 2023mar model
    re-exported by the zoo with dynamic height/width), sha256 ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0.

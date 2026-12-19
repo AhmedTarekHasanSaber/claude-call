@@ -37,7 +37,7 @@ class AgreementsKeepTheirTests(unittest.TestCase):
         text = open(os.path.join(root, "AGREEMENTS.md"), encoding="utf-8").read()
         py = "".join(open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(HERE, "*.py")))
         for js in set(re.findall(r"`(\w+_ui\.js)`", text)):
-            self.assertTrue(os.path.exists(os.path.join(root, "web", "tests", js)), js)
+            self.assertTrue(any(os.path.exists(os.path.join(root, d, "tests", js)) for d in ("web", "farida")), js)   # the phone's or Farida's tablet tests
         named = " ".join(re.findall(r"Tests?:(.*?)(?:\.\s|\n\n|$)", text, re.S))   # the tests are the names after «Test:» / «Tests:», not every class
         for cls in set(re.findall(r"`([A-Z][a-z]\w*)`", named)):
             if cls in ("JOBS",): continue

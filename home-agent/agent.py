@@ -932,7 +932,7 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
             if p == "/farida/home.json":
-                try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", "")))
+                try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", "")))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people"):   # the paired tablet on the Wi-Fi only
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
@@ -7765,6 +7765,33 @@ _wx_lock, _farida_lock = threading.Lock(), threading.Lock()
 _farida_seen = {"t": 0.0, "ip": "", "v": 0}
 _farida_ts = {"t": 0.0, "v": 0, "state": ""}   # she asked over Tailscale (outside the house) / her Tailscale's state
 _farida_sync = {"t": 0.0}
+# her heartbeat (Dec 19, rides home.json): the face pipeline (`fc`) and the talk (`tk`) as k:v pairs. Only how they run:
+# never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
+_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv")
+_FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr")
+_farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
+
+def _farida_pairs(raw, keys):
+    out = {}
+    for part in str(raw or "")[:800].split(","):
+        k, _, v = part.partition(":")
+        k = k.strip()
+        if k in keys: out[k] = re.sub(r"[^A-Za-z0-9._/-]", "", v)[:24]
+    return out
+
+def _farida_hb_in(fc, tk):
+    """Her heartbeat in: kept in memory (no disk); a change of camera / models / talk gate goes to -diag."""
+    f, t = _farida_pairs(fc, _FARIDA_FC), _farida_pairs(tk, _FARIDA_TK)
+    if not f and not t: return
+    old = _farida_hbt["fc"]
+    if f and (f.get("cam"), f.get("mdl"), f.get("ort")) != (old.get("cam"), old.get("mdl"), old.get("ort")):
+        try: diag(f"farida faces: camera {f.get('cam', '?')}, models {f.get('mdl', '?')} {f.get('ort', '')}, webview {f.get('wv', '?')}, known {f.get('ppl', '?')} (owner {f.get('own', '?')})")
+        except Exception: pass
+    _farida_hbt.update(t=time.time(), fc=f or old, tk=t or _farida_hbt["tk"])
+
+def _farida_hb_view():
+    if not _farida_hbt["t"]: return None
+    return {"ago_s": int(time.time() - _farida_hbt["t"]), "faces": _farida_hbt["fc"], "talk": _farida_hbt["tk"]}
 
 def _wx_num(x, nd=0):
     try: return round(float(x), nd) if nd else int(round(float(x)))
@@ -7857,12 +7884,14 @@ def _farida_apk_sync():
         cam_log("farida: couldn't take her new build: " + str(e)[:120])
         return have
 
-def _farida_home(ip, v=0, ts=""):
+def _farida_home(ip, v=0, ts="", fc="", tk=""):
     """Her clock's data. The first ask waits for the weather once; after that it refreshes in the background.
     From outside the house she asks over her own Tailscale (100.64/10): that address is no tablet on the Wi-Fi, so it
     never becomes «where she is» for adb (`_farida_seen`); `ts` = her Tailscale's state, said in -diag when it changes."""
     if _via_of(ip) == "lan": _farida_seen.update(t=time.time(), ip=ip, v=int(v or 0))
     else: _farida_ts.update(t=time.time(), v=int(v or 0))
+    try: _farida_hb_in(fc, tk)
+    except Exception: pass
     ts = re.sub(r"[^A-Za-z]", "", str(ts or ""))[:16]
     if ts and ts != _farida_ts["state"]:
         _farida_ts["state"] = ts
@@ -8162,6 +8191,7 @@ def farida_cmd(what):
                        "seen_ago_s": int(time.time() - seen["t"]) if seen["t"] else None, "app_on_tablet": seen["v"],
                        "app_on_nas": apk.get("versionCode", 0), "tailscale": _farida_ts["state"],
                        "seen_over_tailscale_ago_s": int(time.time() - _farida_ts["t"]) if _farida_ts["t"] else None, "weather_at": time.strftime("%F %T", time.localtime(_wx["at"])) if _wx["at"] else "",
+                       "heartbeat": _farida_hb_view(),
                        "tablet": _ftab_load(), "usb": _usb_tablets(), "busy": _ftab["busy"]}, ensure_ascii=False)
 
 # ---- she goes on the tablet by herself (Dec 19, he asked «نزله انت اتوماتيك عالتابلت اول النور مايرجع») ----

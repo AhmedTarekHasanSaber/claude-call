@@ -1,28 +1,51 @@
 // Farida 2, phase 2: her face models, off the page's thread (her eyes never stutter while she looks). onnxruntime-web
-// (wasm, 1 thread) runs YuNet on a small copy of the camera frame (≤ 320 px wide) and, when the page asks, SFace on up
+// (wasm, 1 thread; the SIMD 1.22 build, else the plain 1.18 one) runs YuNet on a small copy of the camera frame (≤ 320 px wide) and, when the page asks, SFace on up
 // to N clear faces cut from the full frame. Frames come in, numbers go out; nothing leaves the tablet from here.
 // If a worker can't start in the WebView, faces.js loads this same file in the page (window.FacesModels; slower: the
 // eyes may pause a moment while a face is read).
 /* global ort, FacesCore */
 (function () {
 "use strict";
-let det = null, rec = null, palm = null, hand = null, handBase = "";
+let det = null, rec = null, palm = null, hand = null, handBase = "", which = "";
 
 const inWorker = typeof importScripts === "function";
 function script(src) { return new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.appendChild(s); }); }
 
-async function init(base) {
-  if (inWorker) importScripts(base + "vendor/ort.wasm.min.js", base + "faces-core.js");
-  else if (!self.ort) await script(base + "vendor/ort.wasm.min.js");
-  ort.env.wasm.numThreads = 1;
+// WebAssembly SIMD (wasm-feature-detect's test module). onnxruntime-web 1.22 ships only a SIMD build; an older
+// Android WebView (Huawei's EMUI 10 one may be < Chrome 91) can't compile it. Then the 1.18 build without SIMD
+// (vendor/ort-plain/) runs the same models, slower, on one thread.
+function simd() {
+  try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); }
+  catch (e) { return false; }
+}
+async function loadOrt(base, plain) {
+  const src = base + (plain ? "vendor/ort-plain/ort.wasm.min.js" : "vendor/ort.wasm.min.js");
+  self.ort = undefined;
+  if (inWorker) importScripts(src); else await script(src);
+  ort.env.wasm.numThreads = 1;   // no SharedArrayBuffer in her WebView (no cross-origin isolation): never threads
   ort.env.wasm.proxy = false;
   ort.env.logLevel = "error";
-  ort.env.wasm.wasmPaths = base + "vendor/";
-  const load = async (f) => { const r = await fetch(base + "vendor/" + f); if (!r.ok) throw new Error(f + " " + r.status); return new Uint8Array(await r.arrayBuffer()); };
-  det = await ort.InferenceSession.create(await load("yunet.onnx"), { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-  rec = await ort.InferenceSession.create(await load("sface.onnx"), { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+  if (plain) { ort.env.wasm.simd = false; ort.env.wasm.wasmPaths = base + "vendor/ort-plain/"; }
+  else ort.env.wasm.wasmPaths = base + "vendor/";
 }
+const opts = () => ({ executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+const model = async (base, f) => { const r = await fetch(base + "vendor/" + f); if (!r.ok) throw new Error(f + " " + r.status); return new Uint8Array(await r.arrayBuffer()); };
 
+async function init(base, force) {
+  if (inWorker) importScripts(base + "faces-core.js");
+  const plainFirst = force === "plain" || !simd();
+  let err = null;
+  for (const plain of plainFirst ? [true] : [false, true]) {
+    try {
+      await loadOrt(base, plain);
+      det = await ort.InferenceSession.create(await model(base, "yunet.onnx"), opts());
+      rec = await ort.InferenceSession.create(await model(base, "sface.onnx"), opts());
+      which = plain ? "plain" : "simd";
+      return which;
+    } catch (e) { err = e; det = rec = null; }
+  }
+  throw err || new Error("no models");
+}
 async function check(m) {
   const t0 = performance.now();
   const small = new Uint8ClampedArray(m.small), full = new Uint8ClampedArray(m.full);
@@ -50,10 +73,8 @@ async function check(m) {
 async function loadHands(base) {
   if (palm && hand) return;
   if (inWorker) importScripts(base + "hands-core.js"); else if (!self.HandsCore) await script(base + "hands-core.js");
-  const load = async (f) => { const r = await fetch(base + "vendor/" + f); if (!r.ok) throw new Error(f + " " + r.status); return new Uint8Array(await r.arrayBuffer()); };
-  const o = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
-  palm = await ort.InferenceSession.create(await load("hand-palm.onnx"), o);
-  hand = await ort.InferenceSession.create(await load("hand-landmark.onnx"), o);
+  palm = await ort.InferenceSession.create(await model(base, "hand-palm.onnx"), opts());
+  hand = await ort.InferenceSession.create(await model(base, "hand-landmark.onnx"), opts());
 }
 async function shushCheck(m) {
   await loadHands(m.base || handBase);
@@ -86,7 +107,7 @@ async function shushCheck(m) {
 
 async function handle(m, reply) {
   try {
-    if (m.op === "init") { handBase = m.base; await init(m.base); reply({ op: "ready" }); return; }
+    if (m.op === "init") { handBase = m.base; const w = await init(m.base, m.ort); reply({ op: "ready", ort: w, simd: simd() }); return; }
     if (m.op === "hands-init") { await loadHands(m.base || handBase); reply({ op: "result", id: m.id }); return; }
     if (m.op === "shush") { const r = await shushCheck(m); reply({ op: "result", id: m.id, shush: r }); return; }
     if (m.op === "check") { const r = await check(m); reply({ op: "result", id: m.id, faces: r.faces, ms: r.ms }); return; }

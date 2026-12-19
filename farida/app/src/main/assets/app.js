@@ -101,13 +101,27 @@
 
   // ---------------- the weather (from the NAS, which asks open-meteo; nothing from the tablet to the internet)
   let home = null, homeAt = 0;
+  /** her heartbeat rides home.json (Dec 19): the face pipeline (`fc`: camera, models, scores; no names, no pictures)
+   *  and the talk (`tk`: her state, today's minutes, checks) as k:v pairs; the NAS shows them in `house farida state` */
+  function hbPairs(o) {
+    if (!o) return "";
+    return Object.keys(o).map((k) => k + ":" + String(o[k]).replace(/[^A-Za-z0-9._\/-]/g, "").slice(0, 24)).join(",");
+  }
+  window.faridaHb = () => {
+    let fc = null, tk = null;
+    try { fc = window.Faces && Faces.status ? Faces.status() : null; } catch (e) {}
+    try { tk = window.Talk && Talk.hb ? Talk.hb() : null; } catch (e) {}
+    const wv = (/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1] || "0";
+    if (fc) fc.wv = wv;
+    return "&fc=" + encodeURIComponent(hbPairs(fc)) + "&tk=" + encodeURIComponent(hbPairs(tk));
+  };
   async function loadHome() {
     let next = 60000;
     try {
-      const r = await fetch("nas/farida/home.json?v=" + VER, { cache: "no-store" });
+      const r = await fetch("nas/farida/home.json?v=" + VER + window.faridaHb(), { cache: "no-store" });
       if (!r.ok) throw new Error("NAS " + r.status);
       home = await r.json(); homeAt = Date.now();
-      if (home.weather) next = 10 * 60000;
+      if (home.weather) next = 5 * 60000;   // (also her heartbeat: every 5 min)
       if (NAT && home.app > VER) NAT.update(home.app);   // her new build is on the NAS: take it
     } catch (e) { /* the clock keeps going; the weather shows what it last knew */ }
     renderWeather();

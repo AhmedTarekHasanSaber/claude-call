@@ -38,6 +38,12 @@ async function open(b, nas, query) {
     if (!f.startsWith(base) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
     route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
   });
+  // the name check (Dec 19 wake gate): a short generateContent that writes the burst down; here it says what nas.said says
+  await page.route('https://generativelanguage.googleapis.com/**', (route) => {
+    nas.checks = (nas.checks || 0) + 1;
+    const said = nas.said == null ? 'يا فريدة' : nas.said;
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ text: said, called: false }) }] } }] }) });
+  });
   await page.addInitScript(() => {
     window.__nat = [];
     window.FaridaNative = { version: () => 2, cams: () => window.__nat.push('cams'), update: (v) => window.__nat.push('update ' + v), owner: () => false,
@@ -92,7 +98,8 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     const { page, errs } = await open(b, nas);
     await page.waitForTimeout(1500);
     const st = await page.evaluate(() => ({ why: Talk.why(), base: Face.baseMood, note: document.getElementById('note').textContent, on: document.getElementById('note').classList.contains('on') }));
-    check(st.why === 'nokey' && st.base === 'sleepy' && st.on && /برنامجك على الموبايل/.test(st.note), 'no key → sleepy + the phone-app line: ' + JSON.stringify(st));
+    check(st.why === 'nokey' && st.base === 'tired' && st.on && /برنامجك على الموبايل/.test(st.note), 'no key → tired + the phone-app line: ' + JSON.stringify(st));
+    check(await page.evaluate(() => Face.state === 'offline' && Face.tint === 'grey'), 'no key: her eyes are grey (offline)');
     await silenceFor(page, 600); await feed(page, 'speech', 900); await silenceFor(page, 300);
     check((await ws(page)).length === 0, 'no key: his voice opens no session');
     fails.push(...errs); await page.close();
@@ -122,14 +129,14 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await page.waitForTimeout(300);
   await silenceFor(page, 1800);
   const w0 = await ws(page);
-  check(w0.length === 1, 'speech opens one session: ' + w0.length);
+  check(w0.length === 1 && nas.checks >= 1, 'speech with her name opens one session (after the name check): ' + w0.length + ' / checks ' + nas.checks);
   const s0 = (await sock(page, 0)) || [];
   const setup = (s0[0] || {}).setup || {};
   const sys = ((setup.systemInstruction || {}).parts || [{}])[0].text || '';
   check(/وش لوش/.test(sys) && /يا باشا/.test(sys) && !/صاحب التليفون اتصل بيك/.test(sys) && /EGYPTIAN ARABIC/.test(sys), 'the tablet prompt (face to face, his name)');
   check(setup.generationConfig && setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Kore', 'the voice from his phone');
   const names = ((setup.tools || [{}])[0].functionDeclarations || []).map((d) => d.name).join(',');
-  check(names === 'send_command,desk,house_status,device_internet,reply_house,end_call,show_screen,face,meet,remember,forget,who_is_here', 'the call tools + hers: ' + names);
+  check(names === 'send_command,desk,house_status,device_internet,reply_house,end_call,show_screen,face,meet,remember,forget,who_is_here,take_photo', 'the call tools + hers: ' + names);
   check(/key=test-key-not-real-0000/.test((await ws(page))[0].url), 'the key from the NAS conf');
   check(!s0.some((m) => m.clientContent), 'she does not speak first when he spoke');
   const audio = s0.filter((m) => m.realtimeInput && m.realtimeInput.audio).map((m) => { const bin = atob(m.realtimeInput.audio.data); return bin.length / 2; });

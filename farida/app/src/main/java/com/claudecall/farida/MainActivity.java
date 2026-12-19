@@ -232,6 +232,11 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
             }).start();
         }
+        /** «صوريني» (photo.js): a JPEG (base64) into the tablet's Gallery, Pictures/Farida. Stays on the tablet. */
+        @JavascriptInterface public String savePhoto(String b64) {
+            try { return Photos.save(MainActivity.this, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); }
+            catch (Throwable t) { Log.w("Farida", "photo: " + t); return "err " + t.getClass().getSimpleName(); }
+        }
         @JavascriptInterface public void audioMode(boolean on) { runOnUiThread(() -> MainActivity.this.audioMode(on)); }
         @JavascriptInterface public void log(String line) { Log.i("Farida", "page: " + String.valueOf(line).replaceAll("AIza[0-9A-Za-z_\\-]{20,}", "<key>")); }
         @JavascriptInterface public boolean hasMic() {

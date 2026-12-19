@@ -957,6 +957,58 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   «الكاميرات بتتفتح على واي فاي البيت بس»). «Disable key expiry» on farida-tablet in the Tailscale admin is his choice.
   Tests: `Farida2` (test_farida2.py: the gate over Tailscale, home.json over Tailscale), page_ui 6b (the QR on
   NeedsLogin, gone on Running and never back).
+- **She speaks only when called by her name** (he said Dec 19: «متتكلمش غير لما حد يرد عليها باسمها فريده»). Her ears
+  listen all the time but nothing reaches Gemini Live until «فريدة» is heard (فريده / فاريدة / فريد with the male voice /
+  Farida, `Talk.nameIn`). Kept by `talk.js`: each burst of speech (its first 3.5 s, then each next 3.5 s, at most 4) is
+  written down by one short generateContent call on the same key (gemini-2.5-flash-lite, then 2.5-flash; ≤ 600 a day,
+  1 a second, 1 per 6 s when nobody is in front of her; never a Live session); only her name opens a Live session, fed
+  from that burst so it hears the name and the question. Why not a keyword model on the tablet: none exists for her name
+  in Egyptian Arabic and there are no recordings of it to train one; this costs no Live session per voice in the room.
+  When the check can't run (refused, no such model, 429, no internet to it) she falls back to a GATED Live session: her
+  answers are held (never played), no tool runs, and what wasn't for her is dropped unless the live transcript holds
+  her name; the last 10 sessions of the day are kept for her name. Once called, the talk goes on without the name.
+  What she used to say on sight (a greeting by name, «انت مين؟», «خلاص عرفتك يا …», the house's late answers) shows on
+  her screen and eyes and is SAID in her next talk (`Talk.social`, 10 min). Test: `wake_ui.js`.
+- **Goodbye = her eyes close, her name = they open** (he said Dec 19: «لما تخلص كلام و تقول مع السلامه المفروض تغمض
+  عنيها او تنام ولما تصحي تفتح»). A talk ends on end_call, on her own «مع السلامة», or ~9 s after her last word with
+  nothing from him (he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام»); the session closes and she sleeps
+  (lids come down, slow breathing, z z z) and stays asleep — a face or a sound doesn't open them — until her name or a
+  tap. The next talk resumes the session's handle, so she keeps the context. Test: `wake_ui.js`.
+- **Her eyes always say her state** (he said Dec 19: «عايز تعابير العيون تفهمني الحاله بتاعتها»), `Face.mode`: asleep;
+  idle (her own life); attentive = she heard her name (wide, a strong glow); thinking = waiting for Gemini (looking up
+  and aside, drifting); speaking (the eyes lift with her voice); offline = something she needs is missing (no internet,
+  no Gemini key, no NAS, no mic): GREY and tired, with one short line under them; quota = sad blue; silent stays ORANGE
+  over all of them. When someone LOOKS at her (he said «ولما ابصلها المفروض تعبيراتها تختلف») her eyes find the face's
+  box and follow it (mirrored), she perks up; his own face recognized = joy. Test: `wake_ui.js`.
+- **A double tap = silent, another double tap = back** (he said Dec 19: «لما المس الشاشه لمستين تدخل silent mode لحد
+  مالمسها مرتين تاني … ممكن اكون فاجتماع او مكالمه»). The same silence as «شششش» (orange, no sound, the session closed at
+  once, her name ignored, kept over a restart). A single tap never ends it, and waits 330 ms so a double tap never opens
+  a talk (`Shush.doubleSoon`). Tests: `shush_ui.js`, `wake_ui.js`.
+- **Her talk minutes, counted** (he asked Dec 19: «اعملها عداد بعدد دقايق الكلام عشان اعرف ممكن اكلمها كام دقيقه كل
+  يوم»): the minutes Live sessions were open today (from local midnight), small by her build number «النهارده: ١٢ من ٩٠
+  دقيقة» (`#mins`, hidden with her full face), in her heartbeat and `house farida state`. 90 min / 40 sessions a day is
+  our own cap: Google publishes no free-tier Live minutes per key. Tests: `wake_ui.js`, `Farida2`.
+- **Her voice doesn't cut** (he said Dec 19 «الكلام اللي بيقطع»): her own voice in the mic made Gemini's barge-in cut
+  her. While she speaks a burst goes to Gemini only if 18 dB over the room and held ≥ 0.7 s; her chunks start after a
+  0.35 s cushion and play back to back on the AudioContext clock; the face checks slow down while she speaks; each cut
+  is counted (`cut` in the heartbeat). Test: `wake_ui.js` (gap-free scheduling).
+- **Recognition is fixed for the real tablet and watched** (he said Dec 19: «لسه موضوع انها تتعرف عالاشخاص مش شغال»):
+  onnxruntime-web 1.22 needs WebAssembly SIMD; a WebView without it now runs `vendor/ort-plain/` (1.18, no SIMD), one
+  thread always; the camera video sits in the page so the WebView keeps decoding it; «عرّفها عليّا» takes 2.5 s and
+  3 clear looks; the owner keeps up to 12 looks of his face, learned when she's sure (≥ .45). Her heartbeat (`fc` on
+  home.json every 5 min: camera ok/denied, models ok/err + which build, last face seen, people known, owner set, the
+  owner's looks and score, the median / max match scores, the WebView version; no names, no pictures) shows in `house
+  farida state` so cloud Claude tunes it from the real camera. While she works out who someone is, the front camera
+  shows mirrored in a small rounded window (top-left, gone 3 s after). Tests: `faces_ui.js`, `Farida2`.
+- **«صوريني»** (he asked Dec 19: «اقولها صوريني … تقوم واخده صوره و حطاها فال galary»): the tool `take_photo`
+  (`photo.js`): a 3-2-1 on her screen with her eyes, the front camera at its full size a moment, a flash, saved to the
+  tablet's Gallery (Pictures/Farida, `FaridaNative.savePhoto`); the photo never leaves the tablet. More camera tricks
+  go in `window.Photo`. Test: `wake_ui.js`.
+- **She comes back by herself as the tablet's main app** (he said Dec 19: «المفروض لما التابلت يفتح او يتحمل update ترجع
+  تشتغل تاني automatic لانها التطبيق الرئيسي التابلت»): she is the persistent HOME (device owner,
+  `addPersistentPreferredActivity`, asserted again at every boot / update by `Owner.home`), and `BootReceiver`
+  (BOOT_COMPLETED, QUICKBOOT_POWERON, MY_PACKAGE_REPLACED) starts her: a device owner is exempt from Android 10's
+  background-start rule; no lock task.
 - Tests: `FaridaTablet` (test_agent.py: the weather's shape, home.json, the pairing, cameras through the relay, LAN-only
   routes, the apk); `node farida/tests/page_ui.js` (the screen: wake → clock, the flip clock's 12 hours / AM-PM /
   seconds / English date, weather now + hours, the weather page and back, her face and back, Cameras → native, the
@@ -990,7 +1042,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     `st.lock` overrides the colour every frame, so it survives blinks, every expression (hearts are drawn orange, police is
     orange), asleep, the small eyes over the clock, and a restart: it's kept in localStorage (`shushSince`) and orange from the first
     frame after the app starts. Test: `shush_ui.js`.
-  - Resume = a TOUCH only (a short tap anywhere on her screen, not inside the animation's first 1.5 s). Not his voice (he allowed
+  - Resume = a DOUBLE TAP only (Dec 19, he changed it: a single tap no longer resumes her; a double tap also turns it on). Not his voice (he allowed
     a safer rule): a meeting is full of voices and her ears can't tell his from the room's; waking her on speech would defeat it.
     The tap doesn't open a talk («أيوه؟»): the orange goes, she smiles, a soft chirp, and she listens as before. Cloud Claude can
     end it by clearing `shushSince` and restarting her. No timeout: she stays silent until touched, as he asked.

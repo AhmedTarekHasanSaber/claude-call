@@ -7,7 +7,9 @@
 //   - her eyes turn ORANGE and stay orange through blinks, expressions and screens (Face.silent), and a zipper slides shut
 //     under them (no sound). Orange is used by nothing else of hers;
 //   - it survives a restart (localStorage), because he may still be in his meeting.
-// She talks again only when he TOUCHES her (a tap anywhere on her screen): a voice can't wake her. A meeting is full of
+// Dec 19 he added: «لما المس الشاشه لمستين تدخل silent mode لحد مالمسها مرتين تاني» (a meeting, a phone call): a DOUBLE TAP
+// anywhere on her screen turns the silence on at once, and only another double tap turns it off.
+// She talks again only when he double-taps her: a voice can't wake her, nor a single tap. A meeting is full of
 // voices, her ears can't tell his from the room's, and the ears were what she'd have to wake up with. (He allowed another
 // rule if it's much safer: this is.) Touching her doesn't make her speak: the orange goes, she smiles, and she listens again.
 (function () {
@@ -47,14 +49,23 @@
   };
   /** a touch just ended her silence: a tap on her face must not also open a talk with «أيوه؟» */
   S.justResumed = () => Date.now() - S.lastOff < 700;
+  /** a double tap just happened (or the first of two may be followed by a second): single-tap actions wait 330 ms and ask */
+  S.lastDouble = 0;
+  S.doubleSoon = () => Date.now() - S.lastDouble < 700;
 
-  // ---- a deliberate tap (short, hardly moved) anywhere on her screen resumes her; the first 1.5 s are the animation's own
-  let down = null;
+  // ---- a DOUBLE tap (two short, still taps ≤ 350 ms apart, near each other) anywhere on her screen = silent on / off
+  let down = null, lastTap = null, lastToggle = 0;
   addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
   addEventListener("pointerup", (e) => {
     const d = down; down = null;
-    if (!S.silent || !d || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 30 || Date.now() - S.shownAt < 1500) return;
-    S.off("touch");
+    if (!d || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 30) return;
+    const now = Date.now(), p = lastTap;
+    lastTap = { t: now, x: e.clientX, y: e.clientY };
+    if (!p || now - p.t > 350 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 90) return;
+    lastTap = null;
+    if (now - lastToggle < 900) return;   // a third tap isn't a second toggle
+    lastToggle = now; S.lastDouble = now;
+    if (S.silent) S.off("double tap"); else S.on("double tap");
   }, true);
 
   // ---- the app restarted while she was silent: still silent, orange before the first frame

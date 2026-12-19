@@ -14,14 +14,16 @@
   const C = window.FacesCore;
   const NAT = window.FaridaNative || null;
   const Q = location.search;
-  const GREET_MS = 30 * 60000, HOLD_OWNER = 1500, HOLD_STRANGER = 2000, TRACK_LOST = 1500, POLICE_MAX = 60000;
+  const OWNER_MAX = 12, OWNER_LEARN = .45;   // the owner keeps up to 12 looks of his face, learned when she's sure (≥ .45)
+  const GREET_MS = 30 * 60000, HOLD_OWNER = 2500, HOLD_STRANGER = 2000, TRACK_LOST = 1500, POLICE_MAX = 60000;
   const ROLE = { owner: "صاحب البيت", family: "من العيلة", guest: "ضيف" };
   const subs = { here: [], change: [] };
   const S = {
     state: "off", people: [], tracks: [], seq: 0, enroll: null, police: null, strangers: [], lastCheck: 0, lastEmbed: 0,
     busy: false, dirty: false, dirtySeen: false, pushT: 0, pushedAt: 0, synced: [], greet: {}, here: "", ms: null, checks: 0, embeds: 0,
     worker: null, wait: {}, logs: [], seenSaved: 0, restored: false,
-    lastFace: null, hand: { busy: false, last: 0, near: 0, holder: null, checks: 0, ms: 0, why: "", ready: false, off: false },
+    lastFace: null, scores: [], ownScore: -1, fw: 640, fh: 480, peekAt: 0, preview: null, prevShown: false, prevSince: 0,
+    hand: { busy: false, last: 0, near: 0, holder: null, checks: 0, ms: 0, why: "", ready: false, off: false },
   };
   const log = (line) => {
     const s = new Date().toISOString().slice(11, 19) + " " + line;
@@ -146,18 +148,36 @@
       if (f.emb) identify(best, f.emb, now);
     }
     for (const t of S.tracks.slice()) if (now - t.last > TRACK_LOST) gone(t, now);
+    lookAt(now);
     think(now);
+    previewTick(now);
+  }
+  /** he looks at her (Dec 19 «ولما ابصلها المفروض تعبيراتها تختلف»): her eyes find the biggest face and follow it
+   *  (mirrored, like a person facing you), and she perks up when a face appears; his own face = joy (faces think()) */
+  function lookAt(now) {
+    const t = S.tracks.slice().sort((a, b) => b.box.w - a.box.w)[0];
+    if (window.Face && Face.someone) Face.someone(!!t);
+    if (!t || !window.Face) return;
+    const cx = (t.box.x + t.box.w / 2) / S.fw, cy = (t.box.y + t.box.h * .4) / S.fh;
+    Face.attend(-(cx * 2 - 1) * .9, (cy * 2 - 1) * .7 - .12);
+    if (t.first === t.last && now - S.peekAt > 20000 && !Face.dozing && !(window.Shush && Shush.silent)) {   // a new face in front: she perks up
+      S.peekAt = now; if (!Face.sleeping) { Face.set("curious", 900); Face.bounce(); }
+    }
   }
   function identify(t, emb, now) {
     t.embAt = now; S.embeds++;
-    if (t.clear) { t.embs.push(emb); if (t.embs.length > 5) t.embs.shift(); }
+    if (t.clear) { t.embs.push(emb); if (t.embs.length > 6) t.embs.shift(); }
     const m = C.match(emb, S.people);
+    // the scores she sees (no names): cloud Claude tunes the thresholds from the tablet's real camera (heartbeat `sc`)
+    if (t.clear && m.score > -1) { S.scores.push(Math.round(m.score * 100) / 100); if (S.scores.length > 40) S.scores.shift(); if (m.near && m.near.role === "owner") S.ownScore = Math.round(m.score * 100) / 100; }
     if (m.person) {
       // sure: a strong match, or the same person twice running (a family likeness sits near the line)
       if (m.score >= .42 || t.cand === m.person.id) {
         const was = t.pid; t.pid = m.person.id; t.unknownN = 0;
         if (was !== t.pid) seen(t, m.person, now, true);
-        if (m.score >= .5 && t.clear && C.addEmb(m.person, emb)) changed(m.person);   // learns how they look today
+        // learns how they look today (the light, the angle): the owner keeps up to 12 looks, others 5
+        const own = m.person.role === "owner";
+        if (t.clear && m.score >= (own ? OWNER_LEARN : .5) && C.addEmb(m.person, emb, own ? OWNER_MAX : C.MAX_EMB)) changed(m.person);
       }
       t.cand = m.person.id;
     } else { t.cand = null; if (t.clear) t.unknownN++; if (t.pid && m.score < .25) t.pid = null; }
@@ -175,12 +195,12 @@
     if (S.police && S.police.tid === t.tid) endPolice("gone");
   }
 
-  // ---- what she does about it
+  // ---- what she does about it. She speaks only when someone calls her by her name (he said Dec 19: «متتكلمش غير لما حد
+  //      يرد عليها باسمها فريده»): inside a talk she says it now; otherwise her eyes show it and she says it the moment
+  //      she's called (Talk.social keeps it for her next wake, 10 min at most). Never a session opened from here.
   function speak(kick, why) {
     const T = window.Talk; if (!T || night() || (window.Shush && Shush.silent)) return false;
-    if (T.state === "open" && T.S.live) { T.S.live.sayWhenFree(kick); return true; }
-    if (T.state === "idle" && !T.why()) { T.open(null, kick, why); return true; }
-    return false;
+    return T.social ? T.social(kick, why) : false;
   }
   function note(text, ms) {
     const el = document.getElementById("note"); if (!el) return;
@@ -193,7 +213,7 @@
       if (now > S.enroll.until) { S.enroll = null; log("enroll: timed out"); }
       else if (S.tracks.length === 1) {
         const t = S.tracks[0];
-        if (t.clear && now - t.first >= HOLD_OWNER && t.embs.length >= 2) enrollOwner(t, now);
+        if (t.clear && now - t.first >= HOLD_OWNER && t.embs.length >= 3) enrollOwner(t, now);
         return;
       } else return;
     }
@@ -201,7 +221,11 @@
     for (const t of S.tracks) {
       const p = t.pid && byId(t.pid);
       if (window.Shush && Shush.silent) { t.greeted = t.policed = true; continue; }   // «shh»: no greeting, no police act, no question now, and none the moment she's let go
-      if (p && !t.greeted) { t.greeted = true; greet(p, t, now); }
+      if (p && !t.greeted) {
+        t.greeted = true;
+        if (p.role === "owner" && !(window.Face && Face.dozing)) { Face.set("joy", 1800); Face.bounce(); }   // it's him
+        greet(p, t, now);
+      }
       if (!p && !t.policed && t.unknownN >= 2 && now - t.first >= HOLD_STRANGER && !knownStranger(t)) {
         t.policed = true;
         if (night()) { Face.set("suspicious", 2500); log("stranger at night: a look only"); }
@@ -231,7 +255,9 @@
     if (night()) { Face.set("happy", 2500); return; }
     Face.set("joy", 2500); Face.bounce();
     const n = display(p);
-    speak(`(${n} لسه ظهر قدامك ${p.role === "owner" ? "(ده صاحب البيت)" : ""} وبقاله فترة مش هنا. سلّمي عليه باسمه «${n}» في جملة قصيرة ودودة بالمصري، وماتسأليش أسئلة كتير.)`, "greet");
+    if (!speak(`(${n} لسه ظهر قدامك ${p.role === "owner" ? "(ده صاحب البيت)" : ""} وبقاله فترة مش هنا. سلّمي عليه باسمه «${n}» في جملة قصيرة ودودة بالمصري، وماتسأليش أسئلة كتير.)`, "greet")) {
+      note("أهلاً يا " + n, 6000); Face.chirp && Face.chirp([[620, 900, .09], [900, 1250, .11]], .1);
+    }
   }
   function enrollOwner(t, now) {
     const call = String(conf().call || "").trim() || "صاحبي";
@@ -243,7 +269,7 @@
       for (const f of was.notes || []) o.notes = C.addFact(o.notes, f).notes;
       S.people = S.people.filter((p) => p !== was); drop(was.id);
     }
-    for (const e of t.embs) C.addEmb(o, e);
+    for (const e of t.embs) C.addEmb(o, e, OWNER_MAX);
     t.pid = o.id; t.greeted = true; t.cand = o.id; S.greet[o.id] = now; saveGreet();
     S.enroll = null;
     changed(o);
@@ -251,13 +277,13 @@
     Face.set("joy", 3500); Face.bounce();
     Face.chirp && Face.chirp([[500, 700, .12], [700, 1000, .12], [1000, 1400, .16]], .13);
     const said = speak(`(صاحب البيت لسه معرّفك على وشه من موبايله. قوليله بفرحة بالظبط: «خلاص عرفتك يا ${call}» وبعدين استني.)`, "enroll");
-    if (!said) note("خلاص عرفتك يا " + call, 6000);
+    if (!said) note("خلاص عرفتك يا " + call, 12000);
   }
   function startPolice(t, now) {
     S.police = { tid: t.tid, at: now };
     Face.set("police", 4000); Face.siren && Face.siren(3.5);
     log("police act");
-    speak("(فيه حد غريب قدامك إنتي مش عارفاه. اعملي نفسك بوليس بهزار وخفة دم (من غير تخويف، ولو طفل خليكي لطيفة خالص): اسأليه «انت مين؟». أول ما يقول اسمه نادي meet بالاسم ده.)", "police");
+    if (!speak("(فيه حد غريب قدامك إنتي مش عارفاه. اعملي نفسك بوليس بهزار وخفة دم (من غير تخويف، ولو طفل خليكي لطيفة خالص): اسأليه «انت مين؟». أول ما يقول اسمه نادي meet بالاسم ده.)", "police")) note("انت مين؟ نادي «فريدة» وقولّي اسمك", 8000);
   }
   function endPolice(why) {
     if (!S.police) return;
@@ -353,6 +379,7 @@
     const sn = window.Senses, v = sn && sn.video, now = Date.now();
     if (!v || v.readyState < 2 || !v.videoWidth) return;
     const enrolling = !!S.enroll;
+    if (!enrolling && window.Talk && Talk.S.live && Talk.S.live.speaking && now - S.lastCheck < 2500) return;   // she speaks: fewer looks
     if (!enrolling) {
       const motion = performance.now() - (sn.seenAt || -1e9) < 4000, someone = S.tracks.length > 0;
       if (!motion && !someone) return;                                                     // nobody there: no checks
@@ -365,18 +392,19 @@
       const need = enrolling || !S.tracks.length || S.tracks.some((t) => !t.pid || now - t.embAt > 5000);
       const r = await look(v, v.videoWidth, v.videoHeight, need && now - S.lastEmbed > 900 ? (enrolling ? 1 : 2) : 0);
       process(r.faces, Date.now());
-    } catch (e) { log("check: " + e.message); }
+    } catch (e) { log("check: " + e.message); S.err = String(e.message || e).slice(0, 120); S.checkErrs = (S.checkErrs || 0) + 1; }
     finally { S.busy = false; }
   }
   /** one picture through the models: faces in its (≤ 640 px) coordinates, with the numbers of up to `embed` clear ones */
   async function look(src, w, h, embed) {
     const fw = Math.min(640, w), fh = Math.round(fw * h / w);
+    S.fw = fw; S.fh = fh;
     const sw = Math.min(320, fw), sh = Math.round(sw * fh / fw);
     if (big.width !== fw || big.height !== fh) { big.width = fw; big.height = fh; small.width = sw; small.height = sh; }
     bctx.drawImage(src, 0, 0, fw, fh); sctx.drawImage(src, 0, 0, sw, sh);
     const full = bctx.getImageData(0, 0, fw, fh).data.buffer, sm = sctx.getImageData(0, 0, sw, sh).data.buffer;
     const r = await ask({ op: "check", full, small: sm, fw, fh, sw, sh, embed }, [full, sm]);
-    S.checks++; S.ms = r.ms; if (r.ms.embeds) S.lastEmbed = Date.now();
+    S.checks++; S.ms = r.ms; if (r.ms.embeds) S.lastEmbed = Date.now(); if (r.faces && r.faces.length) S.lastDet = Date.now();
     return r;
   }
   // ---- the «shh» gesture (he asked Dec 19: a finger on his lips = she goes silent, see shush.js). The hand models run in the
@@ -415,14 +443,15 @@
   }
 
   function onModels(m) {
-    if (m.op === "ready") { S.state = "on"; log("models ready" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
+    if (m.op === "ready") { S.state = "on"; S.ort = m.ort || ""; S.simd = !!m.simd; log("models ready (" + S.ort + ")" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
     if (m.op === "error" && !m.id) {
+      S.err = String(m.error || "").slice(0, 120);
       if (!S.inPage) { log("worker: " + m.error + ", trying in the page"); inPage(); return; }
       S.state = "no (" + m.error + ")"; log("models: " + m.error); return;
     }
     const f = S.wait[m.id]; if (f) { delete S.wait[m.id]; f(m); }
   }
-  const BASE = new URL("./", location.href).href;
+  const BASE = new URL("./", location.href).href, ORT = /[?&]ortplain\b/.test(Q) ? "plain" : "";
   /** no worker in this WebView: the same models in the page */
   function inPage() {
     if (S.inPage) return; S.inPage = true;
@@ -430,7 +459,7 @@
     const go = () => {
       const M = window.FacesModels; if (!M) { S.state = "no (models)"; return; }
       S.worker = { postMessage: (m) => { setTimeout(() => M.handle(m, onModels), 0); } };
-      S.worker.postMessage({ op: "init", base: BASE });
+      S.worker.postMessage({ op: "init", base: BASE, ort: ORT });
     };
     if (window.FacesModels) return go();
     const sc = document.createElement("script"); sc.src = "faces-worker.js"; sc.onload = go; sc.onerror = () => { S.state = "no (models)"; };
@@ -443,9 +472,32 @@
       const w = S.worker = new Worker("faces-worker.js");
       w.onmessage = (e) => onModels(e.data || {});
       w.onerror = (e) => { log("worker: " + (e.message || "error")); inPage(); };
-      w.postMessage({ op: "init", base: BASE });
+      w.postMessage({ op: "init", base: BASE, ort: ORT });
     } catch (e) { log("worker: " + e.message); inPage(); }
   }
+
+  // ---- while she's working out who someone is, the front camera live in a small rounded window (mirrored), so he sees
+  //      where he is in the picture (he asked Dec 19); gone once she knows them, or 3 s after the last face. Visual only:
+  //      the picture never leaves the tablet.
+  function previewTick(now) {
+    const trying = !!S.enroll || S.tracks.some((t) => !t.pid && now - t.first < 20000);
+    if (trying) S.prevSince = now;
+    const want = S.state === "on" && (trying || (S.prevShown && now - S.prevSince < 3000 && S.tracks.some((t) => !t.pid)));
+    if (want === S.prevShown) return;
+    S.prevShown = want;
+    let el = document.getElementById("campeek");
+    if (want && !el) {
+      el = document.createElement("div"); el.id = "campeek";
+      const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.autoplay = true;
+      el.appendChild(v); document.body.appendChild(el);
+    }
+    if (!el) return;
+    const v = el.querySelector("video"), src = window.Senses && Senses.video && Senses.video.srcObject;
+    if (want && src && v.srcObject !== src) { v.srcObject = src; v.play().catch(() => {}); }
+    el.classList.toggle("on", want);
+    el.classList.toggle("enroll", !!S.enroll);
+  }
+  setInterval(() => { if (S.prevShown) previewTick(Date.now()); }, 500);
 
   // every minute: who's still in front keeps their «seen» time fresh
   setInterval(() => { const now = Date.now(); for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p) seen(t, p, now, false); } }, 60000);
@@ -459,6 +511,16 @@
     /** tests / checking her on the tablet: a picture (img / canvas) through the real models, without acting on it */
     look(src, embed) { return look(src, src.naturalWidth || src.width, src.naturalHeight || src.height, embed == null ? 4 : embed); },
     get state() { return S.state; }, get people() { return S.people; }, get here() { return S.tracks.length; },
+    /** the face pipeline for her heartbeat to the NAS (`house farida state`): no names, no pictures, only how it runs */
+    status() {
+      const sn = window.Senses || {}, now = Date.now();
+      const cam = /^on/.test(sn.cam || "") ? "on" : /NotAllowed|Permission|Security/.test(sn.cam || "") ? "denied" : /^no/.test(sn.cam || "") ? "err" : "none";
+      const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
+      return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
+        checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore,
+        sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-" };
+    },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },
     ready: null,
   };

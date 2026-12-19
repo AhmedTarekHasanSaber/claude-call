@@ -2,8 +2,8 @@
 // is let go; no sound of hers at all, no matter what she was saying; a zip-the-lips animation, no «shh» sound).
 // The tablet page in Chromium, the NAS, the native bridge and Gemini Live faked.
 // A: the silence itself: the voice stops mid-word (the session is closed), no new session, no greeting / police act / chirp /
-//    siren, eyes orange through expressions (even hearts and police), blinks, screens and a restart of the app, a tap resumes
-//    her (and only a tap: not a voice, not within the animation) and the orange goes.
+//    siren, eyes orange through expressions (even hearts and police), blinks, screens and a restart of the app, a DOUBLE tap
+//    resumes her (not a single tap, not a voice) and the orange goes; a double tap also turns it on.
 // B: the whole chain on real photos (tests/hands/SOURCES.txt) played to the page as its camera (canvas → video): the real
 //    models see a finger held on the lips and she goes silent; an index finger up elsewhere, a phone hand, an open palm, a
 //    fist don't make her silent.
@@ -128,22 +128,25 @@ const tapFace = (page) => page.mouse.click(640, 400);
     check(isOrange(await eyeColour(page)), 'orange right after the restart: ' + await eyeColour(page));
     await page.waitForTimeout(2500);
     check(await page.evaluate(() => { const o0 = window.__osc; Face.chirp([[500, 700, .1]]); return window.__osc === o0; }), 'no sound after the restart either');
-    // a tap inside the animation does nothing; a deliberate tap later resumes her, without a talk
+    // Dec 19: a single tap never ends the silence; a DOUBLE tap does (and a double tap turns it on), without a talk
     await page.evaluate(() => { Shush.silent = false; Shush.on('gesture'); }); await page.waitForTimeout(300);
     await tapFace(page); await page.waitForTimeout(200);
     check(await page.evaluate(() => Shush.silent), 'a tap inside the animation does not end the silence');
     await page.waitForTimeout(1500);
+    await tapFace(page); await page.waitForTimeout(500);
+    check(await page.evaluate(() => Shush.silent), 'a single tap does not end the silence');
     const osc2 = await page.evaluate(() => window.__osc);
-    await tapFace(page); await page.waitForTimeout(300);
+    await page.mouse.dblclick(640, 400); await page.waitForTimeout(400);
     const t = await page.evaluate(() => ({ silent: Shush.silent, face: Face.isSilent, muted: Face.muted, nat: window.__nat.slice(-1)[0], stored: localStorage.getItem('shushSince'),
       logs: Talk.S.logs.filter((l) => /open \(/.test(l)), state: Talk.state }));
-    check(!t.silent && !t.face && !t.muted && t.nat === 'silent false' && !t.stored, 'a tap resumes her: ' + JSON.stringify(t));
-    check(t.logs.length === 0 && t.state === 'idle', 'the tap that resumes her opens no talk: ' + JSON.stringify(t));
+    check(!t.silent && !t.face && !t.muted && t.nat === 'silent false' && !t.stored, 'a double tap resumes her: ' + JSON.stringify(t));
+    check(t.logs.length === 0 && t.state === 'idle', 'the double tap that resumes her opens no talk: ' + JSON.stringify(t));
     await page.waitForTimeout(1500);
     check(isCyan(await eyeColour(page)), 'the orange goes: ' + await eyeColour(page));
     check(await page.evaluate(() => { const o0 = window.__osc; Face.chirp([[500, 700, .1]]); return window.__osc > o0; }), 'her sounds are back');
-    // and she can go silent again
-    await page.evaluate(() => Shush.on('gesture')); await page.waitForTimeout(900);
+    // and she can go silent again, by a double tap too
+    await page.waitForTimeout(400);
+    await page.mouse.dblclick(640, 400); await page.waitForTimeout(900);
     check(isOrange(await eyeColour(page)) && await page.evaluate(() => Shush.silent), 'silent again');
     check(errs.length === 0, 'A errors: ' + errs.join(' | '));
     await ctx.close();

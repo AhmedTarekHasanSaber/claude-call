@@ -288,9 +288,47 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   `shushTick` (MediaPipe palm + hand-landmark nets via OpenCV Zoo, `vendor/hand-*.onnx`, on the tablet only, the pose judged on
   the face's own axes and held ≥ 0.8 s): her voice stops mid-word (`Talk.hush` closes the session), no sound of hers at all
   (`Face.muted`, native `silent`), a zipper closes under her eyes, her eyes are ORANGE (`Face.silent`, `st.lock`) through every
-  expression / screen / restart (localStorage `shushSince`) until a TOUCH resumes her (voice never does: a meeting is full of
-  voices). Tests: `hands_test.js`, `shush_ui.js` (run by `page_ui.js`). Not tried on the real MatePad: the speed of the hand
+  expression / screen / restart (localStorage `shushSince`) until a DOUBLE TAP resumes her (Dec 19; voice never does: a meeting
+  is full of voices). Tests: `hands_test.js`, `shush_ui.js` (run by `page_ui.js`). Not tried on the real MatePad: the speed of the hand
   models, the camera's real frames, the zipper's look.
+- Farida speaks ONLY when called by her name (he said Dec 19: «متتكلمش غير لما حد يرد عليها باسمها فريده», AGREEMENTS
+  «She speaks only when called by her name»): `talk.js` wake gate. Each speech burst (first 3.5 s, then each 3.5 s
+  window, ≤ 4) goes to a short generateContent name check (gemini-2.5-flash-lite then 2.5-flash, the same key, ≤ 600 a
+  day, 1/s, 1 per 6 s with nobody in front); only «فريدة» (فريده / فاريدة / فريد / Farida…, `Talk.nameIn`) opens a Live
+  session, fed from that burst. Check refused / no model / 429 → the GATED Live fallback (answers held, tools refused,
+  dropped unless the live transcript has her name; 10 sessions kept for her name). Awake = no name needed until goodbye.
+  Greetings by face, «انت مين؟», «خلاص عرفتك», the house's late answers: on her screen / eyes now, SAID at her next
+  talk (`Talk.social` → `S.onWake`, 10 min). No local keyword spotter: none exists for her name in Egyptian Arabic.
+- Goodbye = her eyes close, her name = they open (he said Dec 19): end_call, her own «مع السلامة» (`turnDone`) or
+  ~9 s of quiet after her last word (`S.idleMs`; he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام») close the
+  session and she SLEEPS (`Face.mode("asleep")`, `Face.dozing`: a face or a sound doesn't open them); her name or a tap
+  opens them. The next talk resumes the session handle (context kept). Minutes count only while a session is open.
+- Her eyes always show her state (he said Dec 19 «عايز تعابير العيون تفهمني الحاله بتاعتها»): `Face.mode` asleep /
+  idle / attentive (heard her name: wide + strong glow) / thinking (up-aside, drifting) / speaking (eyes lift with her
+  voice) / offline (GREY + tired: no internet, key, NAS, mic) / quota (sad blue); silent stays ORANGE over all. A face in
+  front = her eyes follow its box (mirrored) and she perks up (`perky`); his face recognized = joy.
+- A DOUBLE TAP anywhere = silent at once, another double tap = back (he said Dec 19: a meeting / a phone call); a single
+  tap waits 330 ms (`Shush.doubleSoon`) and never ends the silence. The finger-on-lips gesture still turns it on.
+- Her talk minutes per day (he asked Dec 19): open-session minutes from local midnight, «النهارده: ١٢ من ٩٠ دقيقة» by
+  her build number (`#mins`, hidden with her full face), in her heartbeat (`tk`) and `house farida state`. The 90 min /
+  40 sessions are OUR cap: Google publishes no per-key free-tier Live minutes.
+- Her heartbeat rides home.json every 5 min (`fc` faces: cam, frames, lum, mdl, ort simd|plain, checks, det age, ppl,
+  own, own_n, own_sc, sc median/max, wv; `tk` talk: wake, why, min, of, ses, chk, call, drop, cut, gate, cerr): no
+  names, no pictures; `house farida state` → `heartbeat`; a camera/model change → -diag.
+- Face recognition fixes (Dec 19): onnxruntime-web 1.22 needs WebAssembly SIMD; a WebView without it (Huawei EMUI 10
+  may be < Chrome 91) now loads `vendor/ort-plain/` (1.18, no SIMD, MIT), one thread, never SharedArrayBuffer; the camera
+  video sits in the page (1 px) so the WebView keeps decoding it; enrollment needs 2.5 s and 3 clear looks; the owner
+  keeps up to 12 looks, learned at ≥ .45; scores go to the heartbeat to tune thresholds from the real camera. While she
+  works out who someone is, the front camera shows mirrored in a small rounded window top-left (`#campeek`). His side:
+  press «عرّفها عليّا» on his phone and look at her for 3 s (needed once if `own:0` in the heartbeat).
+- «صوريني» (he asked Dec 19): tool `take_photo` (`photo.js`): 3-2-1 on screen, the camera at its full size a moment, a
+  flash, saved to the tablet's Gallery Pictures/Farida (`FaridaNative.savePhoto` → `Photos.java`); never to the NAS.
+- She comes back by herself after a restart or ANY update as the tablet's main app (he said Dec 19): `BootReceiver`
+  (BOOT_COMPLETED, QUICKBOOT_POWERON, MY_PACKAGE_REPLACED) re-asserts the persistent HOME (`Owner.home`) and starts her
+  (device owner = exempt from Android 10's background-start rule); no lock task.
+- Her voice cutting (Dec 19 «الكلام اللي بيقطع»): her echo made the server's barge-in cut her; now while she speaks
+  a burst reaches Gemini only if 18 dB over the room and held ≥ 0.7 s; a 0.35 s cushion; face checks every 2.5 s
+  while she speaks; cuts counted in the heartbeat (`cut`). Tests: `wake_ui.js` (gap-free chunks, all of the above).
 - Farida's updates install with NO tap at all, any kind of update (a basic rule, Dec 19, AGREEMENTS «Her updates install
   fully by themselves»): device owner (set once over adb by the NAS) or Android 12+ installer-of-record; never a prompt.
 - Farida's updates go to the tablet DIRECTLY, never as a chat attachment (a basic rule he set Dec 19: «عايزك تبعت
