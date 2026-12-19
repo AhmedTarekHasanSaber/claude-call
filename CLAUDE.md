@@ -284,6 +284,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   `/data/farida_people.json` 600; names never in logs or git); the phone's «الناس اللي فريدة تعرفهم» (devices ops
   `farida_people` / `farida_forget`, Wi-Fi only) removes someone and the tablet drops them on its next sync. No face
   picture leaves the tablet. Tests: `faces_test.js`, `faces_ui.js` (run by page_ui), `test_farida2.py`, `farida_tab_ui.js`.
+- Farida's updates install with NO tap at all, any kind of update (a basic rule, Dec 19, AGREEMENTS «Her updates install
+  fully by themselves»): device owner (set once over adb by the NAS) or Android 12+ installer-of-record; never a prompt.
 - Farida's updates go to the tablet DIRECTLY, never as a chat attachment (a basic rule he set Dec 19: «عايزك تبعت
   التحديثات direct بنفس اسلوب فريده اللي عالموبايل لان التعامل مع التابلت ده فال share صعب جدا»): push `dist/farida.apk`
   + `dist/farida-version.json` and she takes it herself (build 1: from the NAS's `/farida/app.apk` once `home.app` is

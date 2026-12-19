@@ -893,6 +893,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   new build goes to GitHub's dist/ and Farida takes it herself, like the phone app's OTA: from the NAS on the home
   Wi-Fi (build 1 already does this), and from build 2 also straight from GitHub raw when the NAS can't be reached
   (hourly, and at once on a ping from cloud Claude), installed silently once she is device owner.
+- **Her updates install fully by themselves, whatever the update** (a basic rule, he said Dec 19: «انا عايز التثبيت يبقي
+  اتوماتيكي بالكامل دي قاعده اساسيه من غير اي تدخل مني مهما كان نوع التحديث»). Android lets an app install with no tap
+  only as device owner (Owner.java: `dpm set-device-owner`, once, over adb, no accounts on the tablet) or, on Android 12+,
+  when it is already the installer of record of itself (`USER_ACTION_NOT_REQUIRED`, Updater) — both are in the APK; the
+  NAS also installs over adb whenever the tablet's adb answers. So the one remaining step is the one-time adb (USB
+  debugging + one cable to the NAS, `farida_tablet_loop`), after which no update ever asks him; web parts never ask.
+  Any new update path must keep this: never a prompt on the tablet once she is device owner.
 - **She goes on the tablet by herself** (he asked Dec 19 «نزله انت اتوماتيك عالتابلت اول النور مايرجع»). Android
   installs nothing over the Wi-Fi unless debugging is open on the tablet, and Huawei's EMUI / HarmonyOS 2-4 has no
   «Wireless debugging» (no pairing code; Huawei says use a cable). The way in is adb on the tablet's 5555, opened by
