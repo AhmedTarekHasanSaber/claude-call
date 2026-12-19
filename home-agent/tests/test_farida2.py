@@ -26,8 +26,9 @@ class Farida2(unittest.TestCase):
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
-        self.saved = {k: getattr(agent, k) for k in ("FARIDA_FILE", "FARIDA_CONF")}
+        self.saved = {k: getattr(agent, k) for k in ("FARIDA_FILE", "FARIDA_CONF", "FARIDA_PEOPLE")}
         agent.FARIDA_FILE, agent.FARIDA_CONF = os.path.join(self.d, "farida.json"), os.path.join(self.d, "farida_conf.json")
+        agent.FARIDA_PEOPLE = os.path.join(self.d, "farida_people.json")
         self.diag, self.pub = [], []
         for k, v in REAL.items(): setattr(agent, k, v)
         agent.diag = lambda *a: self.diag.append(" ".join(map(str, a)))
@@ -44,10 +45,10 @@ class Farida2(unittest.TestCase):
         agent.ntfy.publish = REAL_PUBLISH
         agent._rep["q"] = []
 
-    def req(self, path, body=None, key=KEY):
+    def req(self, path, body=None, key=KEY, method=None):
         h = {"X-Farida-Key": key} if key else {}
         data = None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
-        r = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, headers=h, method="GET" if data is None else "POST")
+        r = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, headers=h, method=method or ("GET" if data is None else "POST"))
         try:
             with urllib.request.urlopen(r, timeout=10) as resp: return resp.status, json.loads(resp.read())
         except urllib.error.HTTPError as e:
@@ -82,10 +83,10 @@ class Farida2(unittest.TestCase):
         return self.pub[-1][1]
 
     def test_conf_round_trip_and_version(self):
-        self.assertEqual(self.req("/farida/conf.json")[1], {"key": "", "voice": "Kore", "lang": "ar", "call": "", "v": 0})
+        self.assertEqual(self.req("/farida/conf.json")[1], {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0})
         a = self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})
         self.assertEqual(a["farida_conf"], {"v": 1, "key": True}); self.assertIn("state", a)
-        self.assertEqual(self.req("/farida/conf.json")[1], {"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة", "v": 1})
+        self.assertEqual(self.req("/farida/conf.json")[1], {"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة", "enroll": 0, "forget": [], "v": 1})
         self.assertEqual(os.stat(agent.FARIDA_CONF).st_mode & 0o777, 0o600)
         m0 = os.stat(agent.FARIDA_CONF).st_mtime_ns; time.sleep(0.02)
         self.assertEqual(self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})["farida_conf"]["v"], 1)
@@ -197,6 +198,107 @@ class Farida2(unittest.TestCase):
         self.assertNotIn(GEMINI, allx); self.assertNotIn(OTHER, allx); self.assertNotIn(KEY, allx)
         self.assertTrue(self.diag)
 
+
+    # -- phase 2: the people she knows (backed up from the tablet), «عرّفها عليّا», the phone's list --
+    def person(self, pid, name, role="guest", embs=3, notes=()):
+        return {"id": pid, "name": name, "role": role, "emb": [[((i * 7 + j) % 200 - 100) / 1000.123456 for j in range(128)] for i in range(embs)],
+                "seen_at": 1766150000.5, "met_at": 1766000000, "notes": list(notes)}
+
+    def phone_op(self, obj, lan=True, mid="c-dev-p"):
+        m = {"id": mid, "kind": "devices", "command": json.dumps(obj)}
+        if lan: m["_lan"] = True
+        agent.devices(m)
+        return self.pub[-1][1]
+
+    def test_people_round_trip(self):
+        self.assertEqual(self.req("/farida/people"), (200, []))   # nothing yet: the tablet keeps her own
+        ppl = [self.person("p1", "سامي تجربة", "owner", 4, ["بيحب الشاي بالنعناع"]), self.person("p2", "ضيف تجربة", notes=[])]
+        code, b = self.req("/farida/people", ppl, method="PUT")
+        self.assertEqual((code, b), (200, {"ok": True, "n": 2, "changed": True, "forget": []}))
+        self.assertEqual(os.stat(agent.FARIDA_PEOPLE).st_mode & 0o777, 0o600)
+        code, got = self.req("/farida/people")
+        self.assertEqual(code, 200); self.assertEqual([p["name"] for p in got], ["سامي تجربة", "ضيف تجربة"])
+        self.assertEqual(len(got[0]["emb"]), 4); self.assertEqual(len(got[0]["emb"][0]), 128)
+        self.assertTrue(all(len(repr(x).split(".")[-1]) <= 4 for x in got[0]["emb"][0]))   # 4 decimals
+        self.assertEqual(got[0]["emb"][0][0], round(ppl[0]["emb"][0][0], 4)); self.assertEqual(got[0]["notes"], ["بيحب الشاي بالنعناع"])
+        m0 = os.stat(agent.FARIDA_PEOPLE).st_mtime_ns; time.sleep(0.02)
+        self.assertEqual(self.req("/farida/people", got)[1]["changed"], False)   # POST works too; same list: not written again
+        self.assertEqual(os.stat(agent.FARIDA_PEOPLE).st_mtime_ns, m0)
+        self.assertEqual(self.req("/farida/people", {"people": got[:1]}, method="PUT")[1]["n"], 1)   # {"people": [...]} too
+        allx = json.dumps(self.diag, ensure_ascii=False)
+        self.assertNotIn("سامي", allx); self.assertNotIn("ضيف", allx); self.assertNotIn("النعناع", allx)
+        self.assertTrue(any("farida people: 2 kept (1 owner, 1 notes)" in d for d in self.diag))
+
+    def test_people_gate_size_and_shape(self):
+        ppl = [self.person("p1", "سامي تجربة", "owner")]
+        for key in (None, OTHER):
+            self.assertEqual(self.req("/farida/people", key=key)[0], 403)
+            self.assertEqual(self.req("/farida/people", ppl, key=key, method="PUT")[0], 403)
+        with mock.patch.object(agent, "_via_of", return_value="ts"):
+            self.assertEqual(self.req("/farida/people")[0], 403); self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 403)
+        self.assertFalse(os.path.exists(agent.FARIDA_PEOPLE))
+        self.assertEqual(self.req("/farida/people", b"[" + b" " * (513 * 1024) + b"]", method="PUT")[0], 413)
+        self.assertEqual(self.req("/farida/people", b"{nope", method="PUT")[0], 400)
+        self.assertEqual(self.req("/farida/nope", ppl, method="PUT")[0], 404)
+        bad = [{"x": 1}, [dict(ppl[0], role="king")], [dict(ppl[0], id="../x")], [dict(ppl[0], name="")],
+               [dict(ppl[0], emb=[[0.1] * 127])], [dict(ppl[0], emb=[[0.1] * 128] * 9)], [dict(ppl[0], emb=[["a"] * 128])],
+               [dict(ppl[0], notes="x")], [dict(ppl[0], seen_at="yesterday")], [dict(ppl[0], seen_at=1766150000000)], ppl + ppl,
+               [self.person(f"p{i}", "x", embs=0) for i in range(101)]]
+        for b in bad:
+            code, body = self.req("/farida/people", b, method="PUT")
+            self.assertEqual(code, 400, json.dumps(b)[:80]); self.assertIn("error", body)
+        self.assertFalse(os.path.exists(agent.FARIDA_PEOPLE))
+        many = self.req("/farida/people", [self.person("p1", "x", notes=[f"حاجة {i}" for i in range(50)])], method="PUT")
+        self.assertEqual(many[0], 200)
+        notes = self.req("/farida/people")[1][0]["notes"]
+        self.assertEqual((len(notes), notes[0], notes[-1]), (40, "حاجة 10", "حاجة 49"))   # ≤ 40, the oldest dropped
+        big = [self.person(f"p{i}", "x", embs=5, notes=["حاجة قصيرة"] * 40) for i in range(60)]   # 60 people × 5 pictures, 4 decimals: fits
+        for p in big: p["emb"] = [[round(x, 4) for x in e] for e in p["emb"]]
+        self.assertEqual(self.req("/farida/people", json.dumps(big, ensure_ascii=False, separators=(",", ":")).encode(), method="PUT")[0], 200)
+
+    def test_enroll_in_the_conf(self):
+        now = int(time.time())
+        a = self.phone_set({"key": GEMINI, "call": "يا باشا", "enroll": now})
+        self.assertEqual(a["farida_conf"]["v"], 1)
+        c = self.req("/farida/conf.json")[1]; self.assertEqual((c["enroll"], c["call"], c["v"]), (now, "يا باشا", 1))
+        self.assertEqual(self.phone_set({"key": GEMINI, "call": "يا باشا"})["farida_conf"]["v"], 1)   # a plain send keeps it, no bump
+        self.assertEqual(self.req("/farida/conf.json")[1]["enroll"], now)
+        self.assertEqual(self.phone_set({"key": GEMINI, "call": "يا باشا", "enroll": now + 5})["farida_conf"]["v"], 2)   # pressed again: v bumps
+        self.phone_set({"key": GEMINI, "call": "يا باشا", "enroll": now - 86400})   # the phone's clock a day off: the NAS's own time
+        self.assertLessEqual(abs(self.req("/farida/conf.json")[1]["enroll"] - time.time()), 5)
+        self.assertIn("error", self.phone_set({"key": GEMINI, "enroll": "soon"}))
+        self.assertEqual(self.phone_set({"key": GEMINI, "call": "يا باشا", "enroll": now}, lan=False).get("error")[:8], "إعدادات ")   # never from ntfy
+        self.assertNotIn(GEMINI, json.dumps(self.diag))
+
+    def test_phone_list_and_forget(self):
+        self.req("/farida/people", [self.person("p1", "سامي تجربة", "owner", 4, ["أ", "ب"]), self.person("p2", "ضيف تجربة", embs=2)], method="PUT")
+        a = self.phone_op({"op": "farida_people"})
+        self.assertEqual(a["farida_people"], [
+            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2},
+            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0}])
+        self.assertNotIn("emb", json.dumps(a))
+        v0 = self.req("/farida/conf.json")[1]["v"]
+        a = self.phone_op({"op": "farida_forget", "id": "p2"})
+        self.assertEqual(a["result"], "✓ فريدة هتنساه"); self.assertEqual([p["id"] for p in a["farida_people"]], ["p1"])
+        c = self.req("/farida/conf.json")[1]; self.assertEqual((c["forget"], c["v"]), (["p2"], v0 + 1))   # the tablet drops him too
+        self.assertEqual(os.stat(agent.FARIDA_PEOPLE).st_mode & 0o777, 0o600)
+        # the tablet's next backup still has him (it hadn't seen the conf yet): he stays out, and she's told
+        code, b = self.req("/farida/people", [self.person("p1", "سامي تجربة", "owner", 4, ["أ", "ب"]), self.person("p2", "ضيف تجربة", embs=2)], method="PUT")
+        self.assertEqual((b["n"], b["forget"]), (1, ["p2"])); self.assertEqual([p["id"] for p in self.req("/farida/people")[1]], ["p1"])
+        self.assertEqual(self.phone_op({"op": "farida_forget", "id": "p2"})["result"], "✓ مش في القايمة خلاص")
+        self.assertEqual(self.req("/farida/conf.json")[1]["v"], v0 + 1)   # already forgotten: no bump
+        self.assertIn("error", self.phone_op({"op": "farida_forget", "id": "../etc"}))
+        # the conf from the phone afterwards keeps the forget list
+        self.phone_set({"key": GEMINI, "call": "x"}); self.assertEqual(self.req("/farida/conf.json")[1]["forget"], ["p2"])
+        # names: the Wi-Fi only (not ntfy, not the tablet's own devices path)
+        for lan in (False,):
+            for op in ({"op": "farida_people"}, {"op": "farida_forget", "id": "p1"}):
+                self.assertIn("error", self.phone_op(op, lan=lan)); self.assertNotIn("farida_people", self.pub[-1][1])
+        code, b = self.req("/farida/devices", {"op": "farida_forget", "id": "p1"})
+        self.assertIn("error", b); self.assertEqual([p["id"] for p in self.req("/farida/people")[1]], ["p1"])
+        allx = json.dumps(self.diag, ensure_ascii=False)
+        self.assertNotIn("سامي", allx); self.assertNotIn("ضيف", allx)
+        self.assertTrue(any("farida_people refused: not on the Wi-Fi" in d for d in self.diag))
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,276 @@
+// Farida 2, phase 2: she knows people (he said Dec 19). The tablet page in Chromium, the NAS, the native bridge and
+// Gemini Live faked. A: the real models in the page's worker on public-domain photos (tests/faces/SOURCES.txt): the same
+// person on two days matches, another person doesn't, a group of four has him once. B: a fake face feed (Faces.inject,
+// made-up names, synthetic face numbers): the owner only from his phone's conf.enroll; a greeting once per 30 min; a
+// stranger → the police act (siren, police eyes) → meet(name) → greeted by name next time; remember / forget stored per
+// person and backed up (PUT farida/people); who is in front in her prompt; the owner with a guest = no police; at
+// night no siren and no talk; an empty tablet restores from the NAS and drops whom his phone removed.
+// Run: node farida/tests/faces_ui.js   (also run by page_ui.js; prints «no errors»)
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
+const WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');
+const PICS = path.join(__dirname, 'faces');
+const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm', jpg: 'image/jpeg' };
+const KEY = 'test-key-not-real-0000';
+
+async function open(b, nas, query) {
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  const errs = [];
+  page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/502|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  await page.route('https://farida.app/**', async (route) => {
+    const req = route.request(), u = new URL(req.url());
+    const p = decodeURIComponent(u.pathname).replace(/^\//, '') || 'index.html';
+    if (p.startsWith('nas/')) {
+      const q = p.slice(4);
+      if (q === 'farida/people') {
+        if (req.method() === 'PUT') { const body = JSON.parse(req.postData() || '[]'); nas.puts.push(body); nas.people = body; return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); }
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.people) });
+      }
+      if (req.method() === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+      if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.conf) });
+      if (q === 'farida/out') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      if (q === 'farida/home.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000, app: 1 }) });
+      return route.fulfill({ status: 404, body: '{}' });
+    }
+    let base = ASSETS, f;
+    if (p.startsWith('voice/')) { base = WEBAPP; f = path.join(base, p.slice(6)); }
+    else if (p.startsWith('testpics/')) { base = PICS; f = path.join(base, p.slice(9)); }
+    else f = path.join(base, p);
+    if (!f.startsWith(base) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
+    route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
+  });
+  await page.addInitScript(() => {
+    window.__nat = [];
+    window.FaridaNative = { version: () => 3, cams: () => {}, update: () => {}, owner: () => false, brightness: () => {}, log: () => {},
+      audioMode: () => {},
+      nasPost: (id, p, json) => {   // the real bridge: Java, PUT for farida/people
+        window.__nat.push('post ' + p);
+        fetch('nas/' + p, { method: p === 'farida/people' ? 'PUT' : 'POST', body: json }).then(async (r) => window.__nasCb(id, r.status, await r.text()));
+      } };
+    window.__ws = [];
+    class FakeWS {
+      constructor(url) { this.url = url; this.sent = []; this.readyState = 0; window.__ws.push(this); setTimeout(() => { this.readyState = 1; this.onopen && this.onopen(); }, 10); }
+      send(d) { const m = JSON.parse(d); this.sent.push(m); if (m.setup) setTimeout(() => this.recv({ setupComplete: {} }), 15); }
+      recv(m) { this.onmessage && this.onmessage({ data: JSON.stringify(m) }); }
+      shut(code, reason) { this.readyState = 3; this.onclose && this.onclose({ code, reason }); }
+      close() { if (this.readyState !== 3) this.shut(1000, ''); }
+    }
+    window.WebSocket = FakeWS;
+    // synthetic face numbers: a person = a seeded direction, each sighting a little noise around it
+    window.faceOf = (seed, noise) => {
+      let s = seed * 7919 + 1; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647) - .5;
+      const v = Array.from({ length: 128 }, r), n = Array.from({ length: 128 }, () => (Math.random() - .5) * (noise == null ? .25 : noise));
+      const x = v.map((a, i) => a + n[i] * Math.hypot(...v) / Math.sqrt(128) * 2); const k = Math.hypot(...x); return x.map((a) => a / k);
+    };
+    window.box = (x) => ({ x, y: 120, w: 160, h: 190, score: .95, clear: true });
+    window.sight = (list) => Faces.inject(list.map(([seed, x, emb]) => Object.assign(box(x), emb === false ? {} : { emb: faceOf(seed) })));
+  });
+  await page.goto('https://farida.app/index.html' + query);
+  await page.evaluate(() => Faces.ready);
+  return { page, errs };
+}
+
+const kicks = (page) => page.evaluate(() => window.__ws.map((w) => { const k = w.sent.find((m) => m.clientContent); return k ? k.clientContent.turns[0].parts[0].text : ''; }));
+const saidInto = (page) => page.evaluate(() => window.__ws.flatMap((w) => w.sent.filter((m) => m.realtimeInput && m.realtimeInput.text).map((m) => m.realtimeInput.text)));
+const toolCall = (page, name, args) => page.evaluate(([name, args]) => { window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'c-' + name, name, args }] } }); }, [name, args]);
+const lastResp = async (page, name) => {
+  const s = await page.evaluate(() => window.__ws[window.__ws.length - 1].sent);
+  const r = s.filter((m) => m.toolResponse).map((m) => m.toolResponse.functionResponses[0]).filter((x) => x.name === name);
+  return r.length ? r[r.length - 1].response : null;
+};
+/** a face (or faces) in front for ms, one check every 300 ms (as the camera would) */
+async function hold(page, list, ms) { for (let t = 0; t < ms; t += 300) { await page.evaluate((l) => sight(l), list); await page.waitForTimeout(300); } }
+const leave = async (page) => { await page.evaluate(() => Faces.inject([])); await page.waitForTimeout(1700); await page.evaluate(() => Faces.inject([])); };
+const people = (page) => page.evaluate(() => Faces.people.map((p) => ({ id: p.id, name: p.name, role: p.role, n: p.emb.length, notes: p.notes.slice(), seen_at: p.seen_at })));
+
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); };
+
+(async () => {
+  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+
+  // A. the real models in the page's worker, on real photos
+  {
+    const nas = { conf: { key: '', voice: 'Kore', lang: 'ar', call: '', v: 1 }, people: [], puts: [] };
+    const { page, errs } = await open(b, nas, '?noears&day');
+    await page.waitForFunction(() => Faces.state === 'on' || /^no/.test(Faces.state), null, { timeout: 60000 });
+    const st = await page.evaluate(() => Faces.state);
+    check(st === 'on', 'the models load in the worker: ' + st);
+    if (st === 'on') {
+      const r = await page.evaluate(async () => {
+        const img = (f) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'testpics/' + f; });
+        const out = {};
+        for (const f of ['p1-a.jpg', 'p1-b.jpg', 'p2-a.jpg', 'group.jpg']) { const x = await Faces.look(await img(f)); out[f] = { faces: x.faces.map((q) => ({ w: Math.round(q.w), emb: q.emb || null, clear: q.clear })), ms: x.ms }; }
+        const C = FacesCore, e = (f, i) => out[f].faces[i || 0].emb;
+        return { n: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.faces.length])), ms: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.ms])),
+          same: C.cosine(e('p1-a.jpg'), e('p1-b.jpg')), other: C.cosine(e('p1-a.jpg'), e('p2-a.jpg')), other2: C.cosine(e('p1-b.jpg'), e('p2-a.jpg')),
+          group: out['group.jpg'].faces.map((q) => q.emb ? +C.cosine(q.emb, e('p1-a.jpg')).toFixed(3) : null) };
+      });
+      check(r.n['p1-a.jpg'] === 1 && r.n['p1-b.jpg'] === 1 && r.n['p2-a.jpg'] === 1 && r.n['group.jpg'] === 4, 'faces found: ' + JSON.stringify(r.n));
+      check(r.same >= .363, 'the same person on two days matches: ' + r.same.toFixed(3));
+      check(r.other < .363 && r.other2 < .363, 'another person does not: ' + r.other.toFixed(3) + ' / ' + r.other2.toFixed(3));
+      check(r.group.filter((x) => x != null && x >= .363).length === 1, 'the group has him once: ' + JSON.stringify(r.group));
+      console.log('in Chromium (worker, 1 wasm thread): ' + Object.entries(r.ms).map(([k, v]) => `${k} detect ${v.det} ms, all ${v.all} ms for ${v.embeds} faces`).join('; ') +
+        ` · same ${r.same.toFixed(3)}, other ${r.other.toFixed(3)}/${r.other2.toFixed(3)}, group ${JSON.stringify(r.group)}`);
+    }
+    fails.push(...errs); await page.close();
+  }
+
+  // A2. a WebView without workers: the same models in the page
+  {
+    const nas = { conf: { key: '', voice: 'Kore', lang: 'ar', call: '', v: 1 }, people: [], puts: [] };
+    const b2 = await b.newContext();
+    await b2.addInitScript(() => { delete window.Worker; });
+    const { page, errs } = await open({ newPage: (o) => b2.newPage(o) }, nas, '?noears&day');
+    await page.waitForFunction(() => Faces.state === 'on' || /^no/.test(Faces.state), null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const i = new Image(); await new Promise((ok) => { i.onload = ok; i.src = 'testpics/p1-a.jpg'; });
+      const x = await Faces.look(i); return { st: Faces.state, inPage: Faces.S.inPage, n: x.faces.length, e: !!(x.faces[0] && x.faces[0].emb) };
+    });
+    check(r.st === 'on' && r.inPage && r.n === 1 && r.e, 'no worker: the models run in the page: ' + JSON.stringify(r));
+    fails.push(...errs); await b2.close();
+  }
+
+  // B. the fake feed
+  const nas = { conf: { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا كابتن', v: 3 }, people: [], puts: [] };
+  const { page, errs } = await open(b, nas, '?nofaces&noears&day');
+  await page.waitForTimeout(1200);
+  const OWNER = 11, GUEST = 22, KID = 33;
+
+  // 1. nobody is the owner by being in front, nor before his phone says so: a face alone = a stranger (police)
+  check((await people(page)).length === 0, 'starts with nobody');
+  // the owner from his phone: conf.enroll (now) → the next clear single face held 1.5 s
+  nas.conf = Object.assign({}, nas.conf, { enroll: Math.floor(Date.now() / 1000), v: 4 });
+  await page.evaluate(() => Talk.loadConf()); await page.waitForTimeout(300);
+  check(await page.evaluate(() => !!Faces.S.enroll), 'conf.enroll: she looks for him');
+  await hold(page, [[OWNER, 500]], 2100);
+  let ps = await people(page);
+  check(ps.length === 1 && ps[0].role === 'owner' && ps[0].name === 'يا كابتن' && ps[0].n >= 1, 'the owner enrolled from conf.enroll: ' + JSON.stringify(ps));
+  check(await page.evaluate(() => Faces.S.enroll === null && Face.sirens === 0), 'no police for him');
+  await page.waitForTimeout(400);
+  check((await kicks(page)).some((k) => /خلاص عرفتك يا يا كابتن/.test(k)), 'she says «خلاص عرفتك يا <call>»: ' + JSON.stringify(await kicks(page)));
+  await page.waitForTimeout(5500);
+  check(nas.puts.length >= 1 && nas.puts[nas.puts.length - 1][0].role === 'owner' && nas.puts[nas.puts.length - 1][0].emb[0].length === 128, 'backed up to the NAS (PUT farida/people)');
+  check(await page.evaluate(() => window.__nat.includes('post farida/people')), 'the backup went through the native bridge');
+  // an old enroll (or the same one again) does nothing
+  await page.evaluate(() => Talk.loadConf()); await page.waitForTimeout(300);
+  check(await page.evaluate(() => Faces.S.enroll === null), 'the same enroll once');
+  await page.evaluate(() => Talk.close('test'));
+
+  // 2. who is in front goes into her prompt at the start of a talk
+  await page.evaluate(() => Talk.open(null, '(test)', 'test')); await page.waitForTimeout(300);
+  let sys = await page.evaluate(() => window.__ws[window.__ws.length - 1].sent[0].setup.systemInstruction.parts[0].text);
+  check(/اللي قدامك دلوقتي: يا كابتن \(صاحب البيت\)/.test(sys), 'who is in front in her prompt');
+  const names = await page.evaluate(() => window.__ws[window.__ws.length - 1].sent[0].setup.tools[0].functionDeclarations.map((d) => d.name).join(','));
+  check(/,meet,remember,forget,who_is_here$/.test(names), 'her new tools: ' + names);
+  // remember / forget about the owner (in front)
+  await toolCall(page, 'remember', { fact: 'عنده ماتش كورة يوم الخميس' }); await page.waitForTimeout(200);
+  check(((await lastResp(page, 'remember')) || {}).scheduling === 'SILENT', 'remember answers SILENT');
+  await toolCall(page, 'who_is_here', {}); await page.waitForTimeout(200);
+  check(/يا كابتن/.test(((await lastResp(page, 'who_is_here')) || {}).result || '') && /ماتش كورة/.test(((await lastResp(page, 'who_is_here')) || {}).result), 'who_is_here: him and what she knows');
+  await page.evaluate(() => Talk.close('test'));
+
+  // 3. greeting: back after ≥ 30 min away → once; back again soon → no second greeting
+  await leave(page);
+  await page.evaluate(() => { const o = Faces.people[0]; o.seen_at = Date.now() / 1000 - 31 * 60; Faces.S.greet[o.id] = Date.now() - 31 * 60000; });
+  let n0 = (await kicks(page)).length;
+  await hold(page, [[OWNER, 500]], 900);
+  let k = await kicks(page);
+  check(k.length === n0 + 1 && /يا كابتن/.test(k[k.length - 1]) && /سلّمي عليه/.test(k[k.length - 1]), 'greeted by name after 30 min away: ' + JSON.stringify(k.slice(n0)));
+  await page.evaluate(() => Talk.close('test'));
+  await leave(page);
+  await page.evaluate(() => { Faces.people[0].seen_at = Date.now() / 1000 - 40 * 60; });   // away long, but greeted 1 min ago
+  await hold(page, [[OWNER, 500]], 900);
+  check((await kicks(page)).length === n0 + 1, 'not more than once per 30 min');
+  await leave(page);
+
+  // 4. a stranger held 2 s → the police act (siren, police eyes) and «انت مين؟»; meet(name) → a guest
+  n0 = (await kicks(page)).length;
+  await hold(page, [[GUEST, 500]], 2700);
+  const pol = await page.evaluate(() => ({ sirens: Face.sirens, expr: Face.expression, police: !!Faces.S.police }));
+  check(pol.sirens === 1 && pol.expr === 'police' && pol.police, 'the police act: ' + JSON.stringify(pol));
+  k = await kicks(page);
+  check(k.length === n0 + 1 && /انت مين/.test(k[k.length - 1]) && /meet/.test(k[k.length - 1]), 'she asks «انت مين؟»');
+  await toolCall(page, 'meet', { name: 'Test Guest' }); await page.waitForTimeout(300);
+  const mr = await lastResp(page, 'meet');
+  ps = await people(page);
+  const g = ps.find((p) => p.name === 'Test Guest');
+  check(g && g.role === 'guest' && g.n >= 1 && mr && mr.scheduling !== 'SILENT' && /Test Guest/.test(mr.result), 'meet(name) → a guest: ' + JSON.stringify([g, mr]));
+  check(await page.evaluate(() => !Faces.S.police && Face.expression === 'joy'), 'the police act ends with a friendly face');
+  // remember about the guest in front: under the guest, not the owner
+  await toolCall(page, 'remember', { fact: 'بيحب الشاي بالنعناع' }); await page.waitForTimeout(200);
+  ps = await people(page);
+  check(ps.find((p) => p.name === 'Test Guest').notes.includes('بيحب الشاي بالنعناع') && !ps.find((p) => p.role === 'owner').notes.some((x) => /الشاي/.test(x)), 'remember: under the person in front');
+  await page.evaluate(() => Talk.close('test'));
+  await leave(page);
+  // the guest comes back after 30 min: greeted by name, no police
+  await page.evaluate(() => { const p = Faces.people.find((x) => x.name === 'Test Guest'); p.seen_at = Date.now() / 1000 - 45 * 60; Faces.S.greet[p.id] = Date.now() - 45 * 60000; });
+  n0 = (await kicks(page)).length;
+  await hold(page, [[GUEST, 500]], 2700);
+  k = await kicks(page);
+  check(k.length === n0 + 1 && /Test Guest/.test(k[k.length - 1]) && /سلّمي/.test(k[k.length - 1]) && await page.evaluate(() => Face.sirens === 1), 'the guest greeted by name next time: ' + JSON.stringify(k.slice(n0)));
+  // his context in the next talk: his name, guest, his notes
+  sys = await page.evaluate(() => window.__ws[window.__ws.length - 1].sent[0].setup.systemInstruction.parts[0].text);
+  check(/اللي قدامك دلوقتي: Test Guest \(ضيف\)/.test(sys) && /الشاي بالنعناع/.test(sys), 'the guest and his notes in her prompt');
+  // forget with the guest in front
+  await toolCall(page, 'forget', { fact: 'الشاي بالنعناع' }); await page.waitForTimeout(200);
+  ps = await people(page);
+  check(!ps.find((p) => p.name === 'Test Guest').notes.length && ps.find((p) => p.role === 'owner').notes.length === 1 && ((await lastResp(page, 'forget')) || {}).scheduling === 'SILENT', 'forget: his fact only');
+  await page.evaluate(() => Talk.close('test'));
+  await leave(page);
+  await page.waitForTimeout(5500);
+  const last = nas.puts[nas.puts.length - 1] || [];
+  check(last.length === 2 && last.find((p) => p.role === 'owner').notes[0] === 'عنده ماتش كورة يوم الخميس' && last.every((p) => p.emb.every((e) => e.length === 128)), 'the NAS backup has both, with notes');
+
+  // 5. the owner with a new face: no police, she asks him who his guest is; meet makes the new one a guest
+  n0 = (await kicks(page)).length;
+  await page.evaluate(() => { Faces.S.greet[Faces.people.find((p) => p.role === 'owner').id] = Date.now(); });
+  await hold(page, [[OWNER, 200], [KID, 700]], 2700);
+  k = await kicks(page);
+  check(await page.evaluate(() => Face.sirens === 1 && !Faces.S.police), 'the owner in front: no police');
+  check(k.length === n0 + 1 && /مين ضيفه/.test(k[k.length - 1]), 'she asks him who his guest is: ' + JSON.stringify(k.slice(n0)));
+  // a new face saying the owner's name does not become the owner
+  await toolCall(page, 'meet', { name: 'يا كابتن' }); await page.waitForTimeout(300);
+  ps = await people(page);
+  check(ps.filter((p) => p.role === 'owner').length === 1 && ps.find((p) => p.role === 'guest' && p.name === 'يا كابتن') && /مش صاحب البيت/.test(((await lastResp(page, 'meet')) || {}).result || ''), 'saying his name makes no one the owner');
+  await page.evaluate(() => Talk.close('test'));
+  fails.push(...errs); await page.close();
+
+  // 6. night: a stranger → no siren, no talk, a suspicious look; a known face → a happy look only
+  {
+    const n2 = { conf: { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا كابتن', v: 3 }, puts: [],
+      people: [{ id: 'own-1', name: 'يا كابتن', role: 'owner', emb: [], seen_at: 0, met_at: 0, notes: [] }] };
+    const { page: p2, errs: e2 } = await open(b, n2, '?nofaces&noears&night');
+    await p2.waitForTimeout(800);
+    await p2.evaluate(() => { const o = Faces.people[0] || null; if (o) o.emb = [faceOf(11, 0)]; });
+    await hold(p2, [[GUEST, 500]], 2700);
+    const st = await p2.evaluate(() => ({ sirens: Face.sirens, ws: window.__ws.length, expr: Face.expression, police: !!Faces.S.police }));
+    check(st.sirens === 0 && st.ws === 0 && !st.police && st.expr === 'suspicious', 'night: no siren, no talk: ' + JSON.stringify(st));
+    await leave(p2);
+    await hold(p2, [[11, 500]], 900);
+    const st2 = await p2.evaluate(() => ({ ws: window.__ws.length, expr: Face.expression }));
+    check(st2.ws === 0 && st2.expr === 'happy', 'night: the owner gets a happy look, no words: ' + JSON.stringify(st2));
+    fails.push(...e2); await p2.close();
+  }
+
+  // 7. an empty tablet restores from the NAS; whom his phone removed on the NAS goes here too
+  {
+    const n3 = { conf: { key: '', voice: 'Kore', lang: 'ar', call: '', v: 1 }, puts: [], people: [
+      { id: 'r-1', name: 'Test Owner', role: 'owner', emb: [Array(128).fill(.0884)], seen_at: 1, met_at: 1, notes: ['fact one'] },
+      { id: 'r-2', name: 'Test Guest 2', role: 'guest', emb: [Array(128).fill(-.0884)], seen_at: 1, met_at: 1, notes: [] }] };
+    const { page: p3, errs: e3 } = await open(b, n3, '?nofaces&noears&day');
+    await p3.waitForTimeout(800);
+    check((await people(p3)).map((p) => p.id).join(',') === 'r-1,r-2', 'restored from the NAS');
+    n3.people = n3.people.slice(0, 1);   // his phone's «انسى» (farida_forget) on the NAS
+    await p3.evaluate(() => Faces.sync()); await p3.waitForTimeout(500);
+    check((await people(p3)).map((p) => p.id).join(',') === 'r-1', 'removed on the NAS → removed here: ' + (await people(p3)).map((p) => p.id));
+    check(n3.puts.length === 0, 'nothing pushed back when nothing changed');
+    fails.push(...e3); await p3.close();
+  }
+
+  await b.close();
+  if (fails.length) { console.log('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
+  console.log('no errors');
+})();

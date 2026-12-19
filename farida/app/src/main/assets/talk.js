@@ -44,7 +44,7 @@
     return b;
   }
   function saveBudget(b) { try { localStorage.setItem("talkBudget", JSON.stringify(b)); } catch (e) {} }
-  const night = () => { if (/[?&]day\b/.test(location.search)) return false; const h = new Date().getHours(); return h >= 23 || h < 6; };
+  const night = () => { if (/[?&]night\b/.test(location.search)) return true; if (/[?&]day\b/.test(location.search)) return false; const h = new Date().getHours(); return h >= 23 || h < 6; };
 
   // ---- the NAS
   async function nasGet(path, ms) {
@@ -59,13 +59,14 @@
   let nasSeq = 0;
   const nasWait = {};
   window.__nasCb = (id, code, body) => { const w = nasWait[id]; if (w) { delete nasWait[id]; w(code, body); } };
-  /** POST through the native bridge (the WebView can't proxy a request body); a browser without it uses fetch */
+  /** POST through the native bridge (the WebView can't proxy a request body); a browser without it uses fetch.
+   *  farida/people (her people's backup, faces.js) is a PUT: the bridge picks the method by the path. */
   function nasPost(path, obj, ms) {
     const json = JSON.stringify(obj);
     const done = (code, body) => {
       let b = null; try { b = JSON.parse(body || "null"); } catch (e) {}
       if (code === 0 || code === 502) throw new Error("الـ NAS مش بيرد");
-      if (code >= 400) throw new Error((b && b.error) || ("NAS " + code));
+      if (code >= 400) { const e = new Error((b && b.error) || ("NAS " + code)); e.code = code; throw e; }
       S.nasSeen = Date.now();
       return b || {};
     };
@@ -77,18 +78,19 @@
         NAT.nasPost(id, path, json);
       });
     }
-    return fetch("nas/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: json })
+    return fetch("nas/" + path, { method: path === "farida/people" ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: json })
       .then(async (r) => done(r.status, await r.text()), () => done(0, ""));
   }
   const nasDevices = (obj) => nasPost("farida/devices", obj, 130000);
 
   // ---- her settings from his phone app (through the NAS); the key stays in memory only
   async function loadConf() {
-    let next = 5 * 60000;
+    let next = 60000;   // a minute: «عرّفها عليّا» on his phone (conf.enroll) is good for 3 min
     try {
       const c = await nasGet("farida/conf.json", 8000);
       const had = S.conf && S.conf.key;
-      S.conf = { key: String(c.key || ""), voice: String(c.voice || S.voice), lang: c.lang === "en" ? "en" : "ar", call: String(c.call || ""), v: +c.v || 0 };
+      S.conf = { key: String(c.key || ""), voice: String(c.voice || S.voice), lang: c.lang === "en" ? "en" : "ar", call: String(c.call || ""), v: +c.v || 0, enroll: +c.enroll || 0 };
+      if (window.Faces) Faces.onConf(S.conf);
       S.confAt = Date.now(); S.confErr = "";
       if (!!had !== !!S.conf.key) log("conf v" + S.conf.v + ": key " + (S.conf.key ? "set" : "none"));
     } catch (e) { S.confErr = e.code === 403 ? "not paired" : "no nas"; next = 30000; }
@@ -142,7 +144,7 @@
     Face.set("listening", 4000); dot("cloud");
     const fresh = S.handle && Date.now() - S.handleAt < HANDLE_MS;
     const live = S.live = new GeminiLive({
-      key: c.key, models: S.models, voice: voice, system: t.prompt(voice, c.lang, c.call), tools: t.tools(""),
+      key: c.key, models: S.models, voice: voice, system: t.prompt(voice, c.lang, c.call) + here(), tools: t.tools(""),
       external: true, kick: kick == null ? null : kick, resume: fresh ? S.handle : "",
       setupExtra: (m) => t.setupExtra(m, c.lang),
       onResumeHandle: (h) => { S.handle = h; S.handleAt = Date.now(); },
@@ -170,6 +172,13 @@
     const un = S.unsaid.splice(0); un.forEach((x) => live.sayWhenFree(x));
     return true;
   }
+
+  // who is in front (faces.js): in her prompt at the start, and a short note when it changes during a talk
+  function here() { const x = window.Faces ? Faces.context() : ""; return x ? "\n\n(من عينيك على التابلت، دي معلومة ليك مش كلام تقوليه:)\n" + x : ""; }
+  if (window.Faces) Faces.on("here", (x) => {
+    if (S.state !== "open" || !S.live) return;
+    S.live.sayWhenFree("(معلومة من عينيك، ماترديش عليها بكلام: " + (x || "مفيش حد قدامك دلوقتي") + ")", "here");
+  });
 
   function close(why0) {
     const live = S.live; if (!live) return;
@@ -298,6 +307,10 @@
       const ok = window.FaridaUI ? await FaridaUI.show(n) : false;
       return { result: ok ? "ok: الشاشة قدامه دلوقتي" : "الشاشة دي مش موجودة. الموجود: clock, weather, cameras, face.", scheduling: "SILENT" };
     }
+    if (["meet", "remember", "forget", "who_is_here"].includes(fc.name)) {
+      const r = window.Faces ? Faces.tool(fc.name, a) : null;
+      return r || { result: "عينيك مش شغالة دلوقتي." };
+    }
     const fv = FV();
     if (fc.name === "house_status") {
       const quick = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("slow")), ms))]);
@@ -358,7 +371,7 @@
     mood();
   }, 1000);
 
-  window.Talk = { S, open, close, tool, failed, loadConf, mood, why, pump, dayKey, nextReset, BACKOFF, get state() { return S.state; } };
+  window.Talk = { S, open, close, tool, failed, loadConf, mood, why, pump, dayKey, nextReset, BACKOFF, nasPost, night, get state() { return S.state; } };
 
   // ---- start (a reload in the middle of a talk leaves no call audio mode behind)
   try { NAT && NAT.audioMode && NAT.audioMode(false); } catch (e) {}

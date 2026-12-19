@@ -4,11 +4,16 @@
 //    answer read from /cc/out/st, the row says when it was sent; nothing to ntfy.
 // 2) over Tailscale (via "ts"): refused in Egyptian Arabic, nothing sent anywhere.
 // 3) no NAS address at all (away, ntfy only): refused, nothing posted to ntfy.
+// Phase 2: «عرّفها عليّا» sends the same conf + enroll (now, epoch s) on the Wi-Fi only and says «بص للتابلت دلوقتي»;
+// «الناس اللي فريدة تعرفهم» lists her people (devices op farida_people) and forgets one (farida_forget {id}) after a
+// confirm; a cancelled confirm sends nothing; names are not translated (data-noi18n); off the Wi-Fi: refused, nothing sent.
 const { chromium } = require('playwright'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24), GKEY = 'AIzaTest_key-1234567890';
 async function run(b, mode) {
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
   const errs = [], lan = [], posted = [], cmds = [];
+  let people = [{ id: 'p1', name: 'سامي تجربة', role: 'owner', pics: 4, seen_at: Date.now() / 1000 - 600, met_at: 1766000000, notes: 3 },
+    { id: 'p2', name: 'ضيف تجربة', role: 'guest', pics: 2, seen_at: Date.now() / 1000 - 30 * 86400, met_at: 1766000000, notes: 0 }];
   p.on('pageerror', (e) => errs.push(mode + ': ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(mode + ': ' + m.text()); });
   await p.exposeFunction('nasLan', (url, body) => {
@@ -20,8 +25,12 @@ async function run(b, mode) {
       const topic = u.pathname.split('/')[3], q = u.searchParams;
       if (sig(q.get('id'), q.get('ts'), 'out:' + topic) !== q.get('sig')) return [403, '{}'];
       const last = cmds[cmds.length - 1];
-      const items = topic === 'st' && last ? [{ t: now, m: JSON.parse(last.command).set === 'farida_conf'
+      const lc = last ? JSON.parse(last.command) : {};
+      if (lc.op === 'farida_forget') people = people.filter((x) => x.id !== lc.id);
+      const items = topic === 'st' && last ? [{ t: now, m: lc.set === 'farida_conf'
         ? { id: last.id, kind: 'devices', result: '✓ إعدادات فريدة وصلت للـ NAS', farida_conf: { v: 3, key: true } }
+        : lc.op === 'farida_people' ? { id: last.id, kind: 'devices', farida_people: people }
+        : lc.op === 'farida_forget' ? { id: last.id, kind: 'devices', result: '✓ فريدة هتنساه', farida_people: people }
         : { id: last.id, kind: 'devices', state: { problems: [] } } }] : [];
       return [200, JSON.stringify({ t: now, items, via })];
     }
@@ -72,6 +81,50 @@ async function run(b, mode) {
     if (!/واي فاي البيت بس/.test(st)) errs.push(mode + ': no clear refusal on the row: ' + st);
     if (await p.evaluate(() => localStorage.getItem('faridaSentAt'))) errs.push(mode + ': marked as sent');
   }
+  // phase 2: «عرّفها عليّا» and her people
+  if (!(await p.$('#fenroll')) || !(await p.$('#fpplget'))) errs.push(mode + ': no «عرّفها عليّا» / «الناس اللي فريدة تعرفهم» rows');
+  else {
+    cmds.length = 0; posted.length = 0;
+    await p.click('#fenroll'); await p.waitForTimeout(mode === 'lan' ? 2500 : 1500);
+    const en = cmds.map((c) => JSON.parse(c.command)), est = await p.textContent('#fenrollst');
+    const ec = en.filter((c) => c.set === 'farida_conf');
+    if (mode === 'lan') {
+      if (ec.length !== 1) errs.push('lan: enroll sent ' + ec.length + ' times');
+      else { const c = ec[0].conf;
+        if (!(Math.abs(c.enroll - Date.now() / 1000) < 10)) errs.push('lan: enroll is not now: ' + c.enroll);
+        if (c.key !== GKEY || c.call !== 'يا معلم') errs.push('lan: enroll without the conf'); }
+      if (!/بص للتابلت دلوقتي/.test(est)) errs.push('lan: enroll does not say «بص للتابلت دلوقتي»: ' + est);
+    } else {
+      if (ec.length) errs.push(mode + ': enroll sent off the home Wi-Fi');
+      if (!/واي فاي البيت بس/.test(est)) errs.push(mode + ': enroll: no clear refusal: ' + est);
+    }
+    cmds.length = 0;
+    await p.click('#fpplget'); await p.waitForTimeout(mode === 'lan' ? 2500 : 1500);
+    const rows = await p.$$eval('#fppl .fprow', (rs) => rs.map((r) => [r.querySelector('b').textContent, r.querySelector('small').textContent, r.querySelector('b').hasAttribute('data-noi18n')]));
+    if (mode === 'lan') {
+      if (cmds.filter((c) => JSON.parse(c.command).op === 'farida_people').length !== 1) errs.push('lan: farida_people not asked once: ' + cmds.map((c) => c.command).join(', '));
+      if (rows.length !== 2 || rows[0][0] !== 'سامي تجربة' || !/صاحبها/.test(rows[0][1]) || !/4 صور/.test(rows[0][1]) || !/فاكرة 3 حاجة/.test(rows[0][1]) || !/ضيف/.test(rows[1][1]) || !rows[0][2])
+        errs.push('lan: the people list is wrong: ' + JSON.stringify(rows));
+      if (!/فريدة تعرف 2/.test(await p.textContent('#fpplst'))) errs.push('lan: the count is not shown');
+      // forget: cancelled = nothing sent; accepted = farida_forget {id}, the row goes
+      cmds.length = 0;
+      p.once('dialog', (d) => d.dismiss()); await p.click('#fppl .fpforget[data-fid=p2]'); await p.waitForTimeout(400);
+      if (cmds.some((c) => /farida_/.test(c.command))) errs.push('lan: a cancelled forget was sent');
+      let said = ''; p.once('dialog', (d) => { said = d.message(); d.accept(); });
+      await p.click('#fppl .fpforget[data-fid=p2]'); await p.waitForTimeout(2500);
+      const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || ''));
+      if (f.length !== 1 || f[0].op !== 'farida_forget' || f[0].id !== 'p2') errs.push('lan: forget not sent right: ' + JSON.stringify(f));
+      if (!/ضيف تجربة/.test(said) || !/هتنساه/.test(said)) errs.push('lan: the confirm does not name him: ' + said);
+      const left = await p.$$eval('#fppl .fprow b', (bs) => bs.map((b) => b.textContent));
+      if (JSON.stringify(left) !== '["سامي تجربة"]') errs.push('lan: the forgotten one is still listed: ' + left);
+    } else {
+      if (cmds.some((c) => /farida_/.test(c.command))) errs.push(mode + ': the people list was asked off the home Wi-Fi');
+      if (rows.length) errs.push(mode + ': people listed off the home Wi-Fi');
+      if (!/واي فاي البيت بس/.test(await p.textContent('#fpplst'))) errs.push(mode + ': people: no clear refusal');
+    }
+    if (posted.some((x) => /farida_(people|forget|conf)/.test(x))) errs.push(mode + ': farida went to ntfy');
+  }
+  await p.evaluate(() => { const e = document.querySelector('#fenroll'); if (e) e.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(300);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-tab-' + mode + '.png') });
   await p.close();
   return errs;

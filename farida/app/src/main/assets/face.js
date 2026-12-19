@@ -24,7 +24,7 @@
   // ---- expressions. Per eye: w/h size, sq squareness (0 round .. 1 square), lid top lid (0 open .. 1 shut), tilt its
   //      slant (+ the inner side lower = angry, - = sad), bend its curve, bot bottom lid, btilt its slant, happy the arch
   //      (^), y a lift (- up), x a shift toward the nose, bright, and two special looks: heart and spin (dizzy).
-  const BASE = { w: 1, h: 1, sq: .62, lid: 0, tilt: 0, bend: 0, bot: 0, btilt: 0, happy: 0, y: 0, x: 0, bright: 1, heart: 0, spin: 0, blush: 0 };
+  const BASE = { w: 1, h: 1, sq: .62, lid: 0, tilt: 0, bend: 0, bot: 0, btilt: 0, happy: 0, y: 0, x: 0, bright: 1, heart: 0, spin: 0, blush: 0, cap: 0 };
   const E = {
     neutral:     {},
     happy:       { happy: .85, h: .96, y: -.03 },
@@ -54,6 +54,8 @@
     curious:     { L: { h: .86, lid: .1 }, R: { h: 1.1, w: 1.04, y: -.03 } },
     confused:    { L: { lid: .26, tilt: -.25 }, R: { lid: .04, h: 1.06 } },
     wink:        { L: { happy: 1, h: .38, y: -.02 }, R: { happy: .62 } },
+    // Farida 2 phase 2: a stranger in front: playful police (stern lids, a cap with a badge, eyes flashing red / blue)
+    police:      { lid: .22, tilt: .4, bot: .1, h: .9, cap: 1 },
   };
   const COLOR = { heart: PINK, love: PINK, angry: RED, furious: RED, sad: BLUE, disappointed: BLUE };
   function target(name) {
@@ -128,6 +130,21 @@
     } catch (e) { /* no sound: fine */ }
   }
   Face.chirp = chirp;
+  // the police siren (a stranger in front): two tones, soft (gain .25), at most 4 s; never at night (faces.js decides)
+  Face.sirens = 0;
+  Face.siren = (sec) => {
+    sec = Math.min(4, sec || 3.5); Face.sirens++;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === "suspended") ac.resume();
+      const t0 = ac.currentTime + .02, o = ac.createOscillator(), g = ac.createGain();
+      o.type = "triangle";
+      for (let t = 0, i = 0; t < sec; t += .45, i++) o.frequency.setValueAtTime(i % 2 ? 650 : 950, t0 + t);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.25, t0 + .08);
+      g.gain.setValueAtTime(.25, t0 + sec - .3); g.gain.linearRampToValueAtTime(0, t0 + sec);
+      o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + sec + .05);
+    } catch (e) { /* no sound: fine */ }
+  };
 
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const REACT = {
@@ -268,6 +285,25 @@
     ctx.stroke(); ctx.restore();
   }
 
+  // the police cap above her eyes: a navy crown, a black visor and a gold badge (drawn, no picture)
+  function policeCap(cx, top, g, k) {
+    const w = (g.gap + g.bw * .6) * 1.15, h = g.bh * .42, base = top - g.bh * .08;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, k);
+    ctx.translate(cx, base - (1 - k) * g.bh * .3);
+    ctx.fillStyle = "#1d2f6b";
+    ctx.beginPath();
+    ctx.moveTo(-w * .78, 0); ctx.lineTo(-w, -h * .95); ctx.quadraticCurveTo(0, -h * 1.45, w, -h * .95); ctx.lineTo(w * .78, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#0b1022";
+    ctx.beginPath(); ctx.ellipse(0, 0, w * .9, h * .2, 0, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = "#26387e"; ctx.fillRect(-w * .8, -h * .22, w * 1.6, h * .2);
+    ctx.fillStyle = "#f5c542"; ctx.shadowColor = "rgba(245,197,66,.7)"; ctx.shadowBlur = h * .25;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? h * .14 : h * .32, a = -Math.PI / 2 + i * Math.PI / 5; ctx.lineTo(Math.cos(a) * r, -h * .62 + Math.sin(a) * r); }
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
   const rgb = (c, m, a) => `rgba(${Math.min(255, c[0] * m) | 0},${Math.min(255, c[1] * m) | 0},${Math.min(255, c[2] * m) | 0},${a === undefined ? 1 : a})`;
   const mixW = (c, k) => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
 
@@ -296,7 +332,9 @@
     step(st.gaze.x, st.gazeGoal.x, dt, st.sleeping ? 30 : 520, .9);
     step(st.gaze.y, st.gazeGoal.y, dt, st.sleeping ? 30 : 380, .9);   // one axis a little behind: the move arcs
     const kc = 1 - Math.exp(-dt * 8);
-    for (let i = 0; i < 3; i++) st.color[i] += (st.colorGoal[i] - st.color[i]) * kc;
+    if (st.expr === "police") st.colorGoal = Math.floor(now / 330) % 2 ? RED : BLUE;   // the flashing light
+    const kc2 = st.expr === "police" ? 1 - Math.exp(-dt * 30) : kc;
+    for (let i = 0; i < 3; i++) st.color[i] += (st.colorGoal[i] - st.color[i]) * kc2;
     st.bob = Math.max(0, st.bob - dt * 1.6); st.shake = Math.max(0, st.shake - dt * 2.2); st.talk *= Math.exp(-dt * 7);
     st.squash = Math.max(0, st.squash - dt * 1.4);
 
@@ -372,6 +410,8 @@
       }
       if (e.p.spin > .02) spiral(e.x, e.y, Math.min(e.a, e.b) * .95, (rot += dt * 7 * .5) * e.side, g.bw * .07, rgb(col, 1), Math.min(1, e.p.spin));
     }
+
+    if (eyes[0].p.cap > .02) policeCap(cx, Math.min(eyes[0].y - eyes[0].b, eyes[1].y - eyes[1].b), g, eyes[0].p.cap);
 
     // z z z while she sleeps
     if (st.sleeping && st.cur.L.lid.v > .85) {

@@ -117,7 +117,10 @@ final class Nas {
     }
 
     /** A JSON POST to the NAS (Farida 2: /farida/cmd, /farida/devices), with her key. code 0 = no answer. */
-    static Res post(Context c, String path, String json, int timeoutMs) {
+    static Res post(Context c, String path, String json, int timeoutMs) { return post(c, path, json, timeoutMs, "POST"); }
+
+    /** The same with another method (PUT /farida/people, phase 2). */
+    static Res post(Context c, String path, String json, int timeoutMs, String method) {
         String b = base(c);
         Res r = new Res();
         if (b.isEmpty()) return r;
@@ -126,7 +129,7 @@ final class Nas {
             byte[] body = (json == null ? "{}" : json).getBytes("UTF-8");
             h = (HttpURLConnection) new URL(b + "/" + path).openConnection();
             h.setConnectTimeout(Math.min(timeoutMs, 4000)); h.setReadTimeout(timeoutMs);
-            h.setUseCaches(false); h.setDoOutput(true); h.setRequestMethod("POST");
+            h.setUseCaches(false); h.setDoOutput(true); h.setRequestMethod(method);
             h.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             h.setRequestProperty("X-Farida-Key", key(c));
             h.setFixedLengthStreamingMode(body.length);

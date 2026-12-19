@@ -1,0 +1,429 @@
+// Farida 2, phase 2: she knows people (he said Dec 19: «اول ماتشوفني تعرف اني انا … ال owner بتاعها و تناديني بالاسم اللي
+// احبه و تفتكر الكلام … و لو شافت حد جديد تساله انت مين … لو حد غريب تعمل نفسها بوليس و في سارينه … لحد ماتعرف اسمه و بعد كده
+// لما تشوفه تسلم عليه هوا كمان»). Faces are recognized here on the tablet (faces-worker.js: YuNet + SFace), only while the
+// camera sees motion or someone (≤ 3 checks a second, one embedding a second at most, slower at night, none in the dark
+// or when nobody is there). People and what she remembers about them live in IndexedDB, backed up to the NAS
+// (nas/farida/people, GET through the page's NAS proxy, PUT through FaridaNative.nasPost); a face picture never leaves
+// the tablet, only its 128 numbers go to the NAS backup. Real names never go to the log (counts only).
+//  - the OWNER is set only from his phone (conf.enroll): the next clear single face held ≥ 1.5 s within 3 min.
+//  - a known face after ≥ 30 min away: greeted by name (once per 30 min; at night only a happy look).
+//  - an unknown face held ≥ 2 s: the police act (red/blue eyes, a cap, a soft siren, not at night), then «انت مين؟»;
+//    meet(name) makes them a guest; with the owner in front she asks him who his guest is instead.
+(function () {
+  "use strict";
+  const C = window.FacesCore;
+  const NAT = window.FaridaNative || null;
+  const Q = location.search;
+  const GREET_MS = 30 * 60000, HOLD_OWNER = 1500, HOLD_STRANGER = 2000, TRACK_LOST = 1500, POLICE_MAX = 60000;
+  const ROLE = { owner: "صاحب البيت", family: "من العيلة", guest: "ضيف" };
+  const subs = { here: [], change: [] };
+  const S = {
+    state: "off", people: [], tracks: [], seq: 0, enroll: null, police: null, strangers: [], lastCheck: 0, lastEmbed: 0,
+    busy: false, dirty: false, dirtySeen: false, pushT: 0, pushedAt: 0, synced: [], greet: {}, here: "", ms: null, checks: 0, embeds: 0,
+    worker: null, wait: {}, logs: [], seenSaved: 0, restored: false,
+  };
+  const log = (line) => {
+    const s = new Date().toISOString().slice(11, 19) + " " + line;
+    S.logs.push(s); if (S.logs.length > 200) S.logs.shift();
+    try { NAT && NAT.log && NAT.log("faces: " + line); } catch (e) {}
+  };
+  const night = () => /[?&]night\b/.test(Q) ? true : /[?&]day\b/.test(Q) ? false : ((h) => h >= 23 || h < 6)(new Date().getHours());
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "p-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+  const conf = () => (window.Talk && Talk.S.conf) || {};
+  const display = (p) => (p.role === "owner" && conf().call) || p.name;
+  const byId = (id) => S.people.find((p) => p.id === id) || null;
+  function emit(evt, a) { for (const f of subs[evt] || []) { try { f(a); } catch (e) { console.warn("faces " + evt, e); } } }
+  try { S.greet = JSON.parse(localStorage.getItem("facesGreet") || "{}") || {}; } catch (e) {}
+  try { S.synced = JSON.parse(localStorage.getItem("facesSynced") || "[]") || []; } catch (e) {}
+  const saveGreet = () => { try { localStorage.setItem("facesGreet", JSON.stringify(S.greet)); } catch (e) {} };
+
+  // ---- the store: IndexedDB on the tablet
+  let dbp = null;
+  function db() {
+    if (!dbp) dbp = new Promise((ok, no) => {
+      const r = indexedDB.open("farida-faces", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("people", { keyPath: "id" });
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    });
+    return dbp;
+  }
+  async function idb(mode, fn) {
+    const d = await db();
+    return new Promise((ok, no) => { const tx = d.transaction("people", mode), st = tx.objectStore("people"); const r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); });
+  }
+  const clean = (p) => ({ id: String(p.id), name: String(p.name || "").slice(0, 40), role: ROLE[p.role] ? p.role : "guest",
+    emb: (p.emb || []).filter((e) => Array.isArray(e) && e.length === 128).slice(-C.MAX_EMB).map((e) => C.round4(e)),
+    seen_at: +p.seen_at || 0, met_at: +p.met_at || 0, notes: (p.notes || []).map(String).slice(-C.MAX_NOTES) });
+  async function save(p) { try { await idb("readwrite", (st) => st.put(clean(p))); } catch (e) { log("store: " + e); } }
+  async function drop(id) { try { await idb("readwrite", (st) => st.delete(id)); } catch (e) {} }
+  async function loadStore() {
+    try { S.people = ((await idb("readonly", (st) => st.getAll())) || []).map(clean); } catch (e) { S.people = []; log("store: " + e); }
+  }
+  /** something about the people changed: the store now, the NAS backup in 5 s (seen times alone: every 30 min) */
+  function changed(p, seenOnly) {
+    if (p) save(p);
+    if (seenOnly) S.dirtySeen = true; else S.dirty = true;
+    clearTimeout(S.pushT);
+    if (S.dirty) S.pushT = setTimeout(push, 5000);
+    emit("change");
+  }
+
+  // ---- the NAS backup: GET nas/farida/people (the page's proxy adds her key), PUT through the bridge
+  function nasPut(arr) {
+    if (window.Talk && Talk.nasPost) return Talk.nasPost("farida/people", arr, 30000).then(() => 200, (e) => (e && e.code) || 0);
+    return fetch("nas/farida/people", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(arr) }).then((r) => r.status, () => 0);
+  }
+  async function nasGet() {
+    const r = await fetch("nas/farida/people", { cache: "no-store" });
+    if (!r.ok) throw new Error("NAS " + r.status);
+    const b = await r.json();
+    const arr = Array.isArray(b) ? b : b && Array.isArray(b.people) ? b.people : null;
+    if (!arr) throw new Error("bad");
+    return arr.filter((p) => p && p.id).map(clean);
+  }
+  function backupList() {
+    let list = S.people.map(clean);
+    // ≤ 512 KB: the guests not seen for longest go first
+    while (JSON.stringify(list).length > 500000 && list.some((p) => p.role === "guest")) {
+      const g = list.filter((p) => p.role === "guest").sort((a, b) => a.seen_at - b.seen_at)[0];
+      list = list.filter((p) => p !== g);
+    }
+    return list;
+  }
+  async function push() {
+    clearTimeout(S.pushT);
+    if (!S.dirty && !S.dirtySeen) return;
+    try { dropRemoved(await nasGet()); } catch (e) { /* the NAS answers the PUT or not */ }   // never bring back whom his phone removed
+    const list = backupList();
+    S.dirty = S.dirtySeen = false;
+    const code = await nasPut(list);
+    if (code >= 200 && code < 300) {
+      S.pushedAt = Date.now(); S.synced = list.map((p) => p.id);
+      try { localStorage.setItem("facesSynced", JSON.stringify(S.synced)); } catch (e) {}
+      log("backup: " + list.length + " people");
+    } else { S.dirty = true; S.pushT = setTimeout(push, 120000); log("backup failed " + code); }
+  }
+  /** people backed up before and now missing on the NAS were removed by his phone (farida_forget): off here too */
+  function dropRemoved(remote) {
+    const ids = new Set(remote.map((p) => p.id)); let n = 0;
+    for (const p of S.people.slice()) if (S.synced.includes(p.id) && !ids.has(p.id)) {
+      S.people = S.people.filter((x) => x !== p); drop(p.id); n++;
+      for (const t of S.tracks) if (t.pid === p.id) t.pid = null;
+    }
+    return n;
+  }
+  /** the NAS's copy: fills an empty store (a new tablet / a wiped app), takes the people his phone removed off here too */
+  async function sync() {
+    clearTimeout(sync.t); sync.t = setTimeout(sync, 5 * 60000);
+    let remote;
+    try { remote = await nasGet(); } catch (e) { return; }
+    let n = 0;
+    if (!S.people.length && remote.length) {
+      S.people = remote; for (const p of remote) save(p);
+      S.synced = remote.map((p) => p.id); try { localStorage.setItem("facesSynced", JSON.stringify(S.synced)); } catch (e) {}
+      log("restored " + remote.length + " people from the NAS"); emit("change"); return;
+    }
+    n += dropRemoved(remote);
+    for (const p of remote) if (!byId(p.id)) { S.people.push(p); save(p); n++; }
+    if (n) { log("sync: " + n + " changed from the NAS"); emit("change"); }
+    S.synced = remote.map((p) => p.id); try { localStorage.setItem("facesSynced", JSON.stringify(S.synced)); } catch (e) {}
+    if (S.dirty || (S.dirtySeen && Date.now() - S.pushedAt > 30 * 60000)) { S.dirty = true; push(); }
+  }
+
+  // ---- what she sees: tracks of faces across checks (by overlap), each with who it is once she's sure
+  function process(faces, now) {
+    now = now || Date.now();
+    const used = new Set();
+    for (const f of faces) {
+      let best = null, bi = .25;
+      for (const t of S.tracks) { if (used.has(t)) continue; const v = C.iou(t.box, f); if (v > bi) { bi = v; best = t; } }
+      if (!best) { best = { tid: ++S.seq, first: now, pid: null, cand: null, embs: [], unknownN: 0, embAt: 0, greeted: false, policed: false, asked: false }; S.tracks.push(best); }
+      used.add(best);
+      best.box = { x: f.x, y: f.y, w: f.w, h: f.h }; best.last = now;
+      best.clear = f.clear != null ? !!f.clear : (f.lm ? C.clear(f, 40) : true);
+      if (f.emb) identify(best, f.emb, now);
+    }
+    for (const t of S.tracks.slice()) if (now - t.last > TRACK_LOST) gone(t, now);
+    think(now);
+  }
+  function identify(t, emb, now) {
+    t.embAt = now; S.embeds++;
+    if (t.clear) { t.embs.push(emb); if (t.embs.length > 5) t.embs.shift(); }
+    const m = C.match(emb, S.people);
+    if (m.person) {
+      // sure: a strong match, or the same person twice running (a family likeness sits near the line)
+      if (m.score >= .42 || t.cand === m.person.id) {
+        const was = t.pid; t.pid = m.person.id; t.unknownN = 0;
+        if (was !== t.pid) seen(t, m.person, now, true);
+        if (m.score >= .5 && t.clear && C.addEmb(m.person, emb)) changed(m.person);   // learns how they look today
+      }
+      t.cand = m.person.id;
+    } else { t.cand = null; if (t.clear) t.unknownN++; if (t.pid && m.score < .25) t.pid = null; }
+  }
+  function seen(t, p, now, fresh) {
+    const prev = (p.seen_at || 0) * 1000;
+    p.seen_at = Math.floor(now / 1000);
+    if (fresh) { t.away = now - prev; changed(p, true); if (now - S.seenSaved > 60000) S.seenSaved = now; }
+  }
+  function gone(t, now) {
+    S.tracks = S.tracks.filter((x) => x !== t);
+    const p = t.pid && byId(t.pid);
+    if (p) { p.seen_at = Math.floor(t.last / 1000); save(p); }
+    else if (t.embs.length) { S.strangers.push({ emb: t.embs[t.embs.length - 1], at: now }); S.strangers = S.strangers.filter((s) => now - s.at < 10 * 60000).slice(-10); }
+    if (S.police && S.police.tid === t.tid) endPolice("gone");
+  }
+
+  // ---- what she does about it
+  function speak(kick, why) {
+    const T = window.Talk; if (!T || night()) return false;
+    if (T.state === "open" && T.S.live) { T.S.live.sayWhenFree(kick); return true; }
+    if (T.state === "idle" && !T.why()) { T.open(null, kick, why); return true; }
+    return false;
+  }
+  function note(text, ms) {
+    const el = document.getElementById("note"); if (!el) return;
+    el.textContent = text; el.classList.add("on");
+    clearTimeout(note.t); note.t = setTimeout(() => { if (el.textContent === text) { el.textContent = ""; el.classList.remove("on"); } }, ms || 5000);
+  }
+  function think(now) {
+    // the owner, from his phone: the next clear single face held ≥ 1.5 s
+    if (S.enroll) {
+      if (now > S.enroll.until) { S.enroll = null; log("enroll: timed out"); }
+      else if (S.tracks.length === 1) {
+        const t = S.tracks[0];
+        if (t.clear && now - t.first >= HOLD_OWNER && t.embs.length >= 2) enrollOwner(t, now);
+        return;
+      } else return;
+    }
+    const owner = S.tracks.find((t) => t.pid && (byId(t.pid) || {}).role === "owner");
+    for (const t of S.tracks) {
+      const p = t.pid && byId(t.pid);
+      if (p && !t.greeted) { t.greeted = true; greet(p, t, now); }
+      if (!p && !t.policed && t.unknownN >= 2 && now - t.first >= HOLD_STRANGER && !knownStranger(t)) {
+        t.policed = true;
+        if (night()) { Face.set("suspicious", 2500); log("stranger at night: a look only"); }
+        else if (owner) {
+          t.asked = true; Face.set("curious", 3000);
+          speak("(صاحب البيت قدامك ومعاه حد جديد إنتي مش عارفاه. اسأليه بهزار وخفة دم مين ضيفه ده، ولما تعرفي اسم الضيف نادي meet بالاسم ده.)", "guest");
+          log("a new face with the owner: asked who");
+        } else startPolice(t, now);
+      }
+    }
+    if (S.police) {
+      if (now - S.police.at > POLICE_MAX) endPolice("time");
+      else if (Face.expression !== "police") Face.set("police", 4000);
+    }
+    const here = context();
+    if (here !== S.here) { S.here = here; emit("here", here); }
+  }
+  function knownStranger(t) {
+    const e = t.embs[t.embs.length - 1]; if (!e) return false;
+    return S.strangers.some((s) => C.cosine(s.emb, e) >= C.SAME);   // the same stranger stepped out and back: no second act
+  }
+  function greet(p, t, now) {
+    if (now - (S.greet[p.id] || 0) < GREET_MS || (t.away != null && t.away < GREET_MS)) return;
+    S.greet[p.id] = now; saveGreet();
+    log("greet (" + p.role + ")" + (night() ? " at night: a look" : ""));
+    if (night()) { Face.set("happy", 2500); return; }
+    Face.set("joy", 2500); Face.bounce();
+    const n = display(p);
+    speak(`(${n} لسه ظهر قدامك ${p.role === "owner" ? "(ده صاحب البيت)" : ""} وبقاله فترة مش هنا. سلّمي عليه باسمه «${n}» في جملة قصيرة ودودة بالمصري، وماتسأليش أسئلة كتير.)`, "greet");
+  }
+  function enrollOwner(t, now) {
+    const call = String(conf().call || "").trim() || "صاحبي";
+    let o = S.people.find((p) => p.role === "owner");
+    const was = t.cand && byId(t.cand);
+    if (!o) { o = { id: uid(), name: call, role: "owner", emb: [], met_at: Math.floor(now / 1000), seen_at: Math.floor(now / 1000), notes: [] }; S.people.push(o); }
+    o.emb = []; o.name = call;
+    if (was && was !== o && was.role !== "owner") {   // she had met him as a guest: one person now
+      for (const f of was.notes || []) o.notes = C.addFact(o.notes, f).notes;
+      S.people = S.people.filter((p) => p !== was); drop(was.id);
+    }
+    for (const e of t.embs) C.addEmb(o, e);
+    t.pid = o.id; t.greeted = true; t.cand = o.id; S.greet[o.id] = now; saveGreet();
+    S.enroll = null;
+    changed(o);
+    log("owner enrolled (" + o.emb.length + " faces)");
+    Face.set("joy", 3500); Face.bounce();
+    Face.chirp && Face.chirp([[500, 700, .12], [700, 1000, .12], [1000, 1400, .16]], .13);
+    const said = speak(`(صاحب البيت لسه معرّفك على وشه من موبايله. قوليله بفرحة بالظبط: «خلاص عرفتك يا ${call}» وبعدين استني.)`, "enroll");
+    if (!said) note("خلاص عرفتك يا " + call, 6000);
+  }
+  function startPolice(t, now) {
+    S.police = { tid: t.tid, at: now };
+    Face.set("police", 4000); Face.siren && Face.siren(3.5);
+    log("police act");
+    speak("(فيه حد غريب قدامك إنتي مش عارفاه. اعملي نفسك بوليس بهزار وخفة دم (من غير تخويف، ولو طفل خليكي لطيفة خالص): اسأليه «انت مين؟». أول ما يقول اسمه نادي meet بالاسم ده.)", "police");
+  }
+  function endPolice(why) {
+    if (!S.police) return;
+    S.police = null; log("police over (" + why + ")");
+    Face.set(why === "met" ? "joy" : "pleased", 3000);
+    if (why === "met") Face.bounce();
+  }
+
+  // ---- her tools (voice-tablet.js declares them; talk.js routes them here)
+  function front() {   // the person in front: the biggest known face, else the owner
+    const t = S.tracks.filter((x) => x.pid && byId(x.pid)).sort((a, b) => b.box.w - a.box.w)[0];
+    return (t && byId(t.pid)) || S.people.find((p) => p.role === "owner") || null;
+  }
+  function tool(name, a) {
+    a = a || {};
+    if (name === "meet") {
+      const nm = String(a.name || "").replace(/^\s*(انا|أنا|اسمي)\s+/, "").replace(/[«»"]/g, "").trim().slice(0, 40);
+      if (!nm) return { result: "قولي الاسم اللي قاله بس." };
+      const pol = S.police && S.tracks.find((x) => x.tid === S.police.tid);
+      const t = pol || S.tracks.filter((x) => !x.pid && x.embs.length).sort((a2, b) => b.box.w - a2.box.w)[0];
+      if (!t || !t.embs.length) return { result: "مش شايفة وش حد جديد قدامي دلوقتي. خليه يبص للتابلت ثانية وبعدين نادي meet تاني." };
+      const now = Date.now(), o = S.people.find((p) => p.role === "owner");
+      let p = S.people.find((x) => x.role !== "owner" && C.sameName(x.name, nm));
+      const ownerName = o && (C.sameName(nm, o.name) || C.sameName(nm, conf().call));
+      if (!p) { p = { id: uid(), name: nm, role: "guest", emb: [], met_at: Math.floor(now / 1000), seen_at: Math.floor(now / 1000), notes: [] }; S.people.push(p); }
+      for (const e of t.embs) C.addEmb(p, e);
+      t.pid = p.id; t.cand = p.id; t.greeted = true; S.greet[p.id] = now; saveGreet();
+      changed(p); endPolice("met");
+      Face.chirp && Face.chirp([[620, 900, .09], [900, 1250, .11]]);
+      log("met a guest (" + S.people.length + " people)");
+      return { result: `ok: اتعرفتي عليه واسمه ${nm}، وهتعرفيه وتسلّمي عليه باسمه بعد كده.` +
+        (ownerName ? " بس خدي بالك: ده مش صاحب البيت حتى لو اسمه زيه، صاحب البيت بيتعرّف من موبايله بس." : "") +
+        " قوليله أهلاً باسمه بفرحة في جملة قصيرة وسيبك من دور البوليس." };
+    }
+    if (name === "remember" || name === "forget") {
+      const p = front();
+      if (!p) return { result: "مش عارفة مين قدامي، ومفيش صاحب بيت متعرّف لسه.", scheduling: "SILENT" };
+      if (name === "remember") {
+        const r = C.addFact(p.notes || [], a.fact);
+        if (r.added) { p.notes = r.notes; changed(p); log("remembered a fact (" + p.notes.length + ")"); }
+        return { result: r.added ? "ok" : "ok: كنتي فاكراها", scheduling: "SILENT" };
+      }
+      let r = C.forgetFact(p.notes || [], a.fact), q = p;
+      if (!r.removed) { const o = S.people.find((x) => x.role === "owner"); if (o && o !== p) { const r2 = C.forgetFact(o.notes || [], a.fact); if (r2.removed) { r = r2; q = o; } } }
+      if (r.removed) { q.notes = r.notes; changed(q); log("forgot " + r.removed + " fact(s)"); }
+      return { result: r.removed ? "ok: اتشالت" : "مكانتش متسجلة عندك", scheduling: "SILENT" };
+    }
+    if (name === "who_is_here") return { result: context() || "مش شايفة حد قدامي دلوقتي." };
+    return null;
+  }
+
+  /** who is in front now, for her talk: «اللي قدامك دلوقتي: <name> (<role>)» + what she knows about them */
+  function context() {
+    const seenP = [], lines = [];
+    for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p && !seenP.includes(p)) seenP.push(p); }
+    const unknown = S.tracks.filter((t) => !t.pid).length;
+    for (const p of seenP) {
+      lines.push(`اللي قدامك دلوقتي: ${display(p)} (${ROLE[p.role] || p.role})`);
+      const n = (p.notes || []).slice(-15);
+      if (n.length) lines.push(`حاجات تعرفيها عن ${display(p)}: ${n.join("؛ ")}`);
+    }
+    if (unknown) lines.push(seenP.length ? `ومعاه ${unknown === 1 ? "حد" : unknown + " ناس"} إنتي مش عارفاه${unknown === 1 ? "" : "م"}` : `قدامك ${unknown === 1 ? "حد" : unknown + " ناس"} إنتي مش عارفاه${unknown === 1 ? "" : "م"}`);
+    return lines.join("\n");
+  }
+
+  /** his phone pressed «عرّفها عليّا»: conf.enroll (epoch s); within 3 min she takes the next clear face as him */
+  function onConf(c) {
+    const e = +(c && c.enroll) || 0; if (!e) return;
+    let seenE = 0; try { seenE = +localStorage.getItem("facesEnroll") || 0; } catch (x) {}
+    if (e <= seenE) return;
+    try { localStorage.setItem("facesEnroll", String(e)); } catch (x) {}
+    const age = Date.now() / 1000 - e;
+    if (age > 180 || age < -600) { log("enroll: too old"); return; }
+    S.enroll = { at: e, until: Date.now() + 180000 - Math.max(0, age) * 1000 };
+    for (const t of S.tracks) t.first = Date.now();   // held from now on
+    log("enroll: looking for him");
+    Face.set("curious", 3000); Face.bounce();
+  }
+
+  // ---- the camera → the worker (≤ 3 checks a second, only while someone may be there)
+  const big = document.createElement("canvas"), small = document.createElement("canvas");
+  const bctx = big.getContext("2d", { willReadFrequently: true }), sctx = small.getContext("2d", { willReadFrequently: true });
+  function ask(msg, transfer) {
+    return new Promise((ok, no) => {
+      const id = ++S.seq; msg.id = id;
+      const t = setTimeout(() => { delete S.wait[id]; no(new Error("worker timeout")); }, 15000);
+      S.wait[id] = (m) => { clearTimeout(t); if (m.op === "error") no(new Error(m.error)); else ok(m); };
+      S.worker.postMessage(msg, transfer || []);
+    });
+  }
+  async function tick() {
+    if (S.state !== "on" || S.busy || document.hidden) return;
+    const sn = window.Senses, v = sn && sn.video, now = Date.now();
+    if (!v || v.readyState < 2 || !v.videoWidth) return;
+    const enrolling = !!S.enroll;
+    if (!enrolling) {
+      const motion = performance.now() - (sn.seenAt || -1e9) < 4000, someone = S.tracks.length > 0;
+      if (!motion && !someone) return;                                                     // nobody there: no checks
+      if (sn.lum >= 0 && sn.lum < 10) { if (S.tracks.length) process([], now); return; }  // dark room
+      const gap = night() ? 2000 : !motion ? 1000 : 333;
+      if (now - S.lastCheck < gap) return;
+    } else if (now - S.lastCheck < 333) return;
+    S.lastCheck = now; S.busy = true;
+    try {
+      const need = enrolling || !S.tracks.length || S.tracks.some((t) => !t.pid || now - t.embAt > 5000);
+      const r = await look(v, v.videoWidth, v.videoHeight, need && now - S.lastEmbed > 900 ? (enrolling ? 1 : 2) : 0);
+      process(r.faces, Date.now());
+    } catch (e) { log("check: " + e.message); }
+    finally { S.busy = false; }
+  }
+  /** one picture through the models: faces in its (≤ 640 px) coordinates, with the numbers of up to `embed` clear ones */
+  async function look(src, w, h, embed) {
+    const fw = Math.min(640, w), fh = Math.round(fw * h / w);
+    const sw = Math.min(320, fw), sh = Math.round(sw * fh / fw);
+    if (big.width !== fw || big.height !== fh) { big.width = fw; big.height = fh; small.width = sw; small.height = sh; }
+    bctx.drawImage(src, 0, 0, fw, fh); sctx.drawImage(src, 0, 0, sw, sh);
+    const full = bctx.getImageData(0, 0, fw, fh).data.buffer, sm = sctx.getImageData(0, 0, sw, sh).data.buffer;
+    const r = await ask({ op: "check", full, small: sm, fw, fh, sw, sh, embed }, [full, sm]);
+    S.checks++; S.ms = r.ms; if (r.ms.embeds) S.lastEmbed = Date.now();
+    return r;
+  }
+  function onModels(m) {
+    if (m.op === "ready") { S.state = "on"; log("models ready" + (S.inPage ? " (in the page)" : "")); return; }
+    if (m.op === "error" && !m.id) {
+      if (!S.inPage) { log("worker: " + m.error + ", trying in the page"); inPage(); return; }
+      S.state = "no (" + m.error + ")"; log("models: " + m.error); return;
+    }
+    const f = S.wait[m.id]; if (f) { delete S.wait[m.id]; f(m); }
+  }
+  const BASE = new URL("./", location.href).href;
+  /** no worker in this WebView: the same models in the page */
+  function inPage() {
+    if (S.inPage) return; S.inPage = true;
+    try { S.worker && S.worker.terminate(); } catch (e) {}
+    const go = () => {
+      const M = window.FacesModels; if (!M) { S.state = "no (models)"; return; }
+      S.worker = { postMessage: (m) => { setTimeout(() => M.handle(m, onModels), 0); } };
+      S.worker.postMessage({ op: "init", base: BASE });
+    };
+    if (window.FacesModels) return go();
+    const sc = document.createElement("script"); sc.src = "faces-worker.js"; sc.onload = go; sc.onerror = () => { S.state = "no (models)"; };
+    document.head.appendChild(sc);
+  }
+  function startWorker() {
+    S.state = "loading";
+    setInterval(tick, 111);
+    try {
+      const w = S.worker = new Worker("faces-worker.js");
+      w.onmessage = (e) => onModels(e.data || {});
+      w.onerror = (e) => { log("worker: " + (e.message || "error")); inPage(); };
+      w.postMessage({ op: "init", base: BASE });
+    } catch (e) { log("worker: " + e.message); inPage(); }
+  }
+
+  // every minute: who's still in front keeps their «seen» time fresh
+  setInterval(() => { const now = Date.now(); for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p) seen(t, p, now, false); } }, 60000);
+
+  window.Faces = {
+    S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync,
+    /** tests: a fake feed of faces [{x, y, w, h, score, clear, emb}] as one check */
+    inject(list) { process(list || [], Date.now()); },
+    /** tests / checking her on the tablet: a picture (img / canvas) through the real models, without acting on it */
+    look(src, embed) { return look(src, src.naturalWidth || src.width, src.naturalHeight || src.height, embed == null ? 4 : embed); },
+    get state() { return S.state; }, get people() { return S.people; }, get here() { return S.tracks.length; },
+    counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },
+    ready: null,
+  };
+  window.Faces.ready = loadStore().then(() => { S.restored = true; sync(); });
+  if (!/[?&]nofaces\b/.test(Q) && C && window.indexedDB) {
+    if (window.Worker) startWorker(); else { S.state = "loading"; setInterval(tick, 111); inPage(); }
+  }
+  else S.state = C ? "fed" : "no (core)";
+})();

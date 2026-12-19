@@ -124,6 +124,8 @@
     book: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M240,56V200a8,8,0,0,1-8,8H160a24,24,0,0,0-24,23.94,7.9,7.9,0,0,1-5.12,7.55A8,8,0,0,1,120,232a24,24,0,0,0-24-24H24a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H88a32,32,0,0,1,32,32v87.73a8.17,8.17,0,0,0,7.47,8.25,8,8,0,0,0,8.53-8V80a32,32,0,0,1,32-32h64A8,8,0,0,1,240,56Z"/></svg>',
     nas: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208,40H48A16,16,0,0,0,32,56v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40ZM180,92a12,12,0,1,1,12-12A12,12,0,0,1,180,92Z"/><path d="M208,136H48a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V152A16,16,0,0,0,208,136Zm-28,52a12,12,0,1,1,12-12A12,12,0,0,1,180,188Z"/></svg>',
     phone: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M176,16H80A24,24,0,0,0,56,40V216a24,24,0,0,0,24,24h96a24,24,0,0,0,24-24V40A24,24,0,0,0,176,16ZM80,32h96a8,8,0,0,1,8,8v8H72V40A8,8,0,0,1,80,32Zm96,192H80a8,8,0,0,1-8-8v-8H184v8A8,8,0,0,1,176,224Z"/></svg>',
+    scan: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,40V76a8,8,0,0,1-16,0V48H180a8,8,0,0,1,0-16h36A8,8,0,0,1,224,40Zm-8,132a8,8,0,0,0-8,8v28H180a8,8,0,0,0,0,16h36a8,8,0,0,0,8-8V180A8,8,0,0,0,216,172ZM76,208H48V180a8,8,0,0,0-16,0v36a8,8,0,0,0,8,8H76a8,8,0,0,0,0-16ZM40,84a8,8,0,0,0,8-8V48H76a8,8,0,0,0,0-16H40a8,8,0,0,0-8,8V76A8,8,0,0,0,40,84Zm88,116a72,72,0,1,1,72-72A72.08,72.08,0,0,1,128,200Zm-24-72a12,12,0,1,0-12-12A12,12,0,0,0,104,128Zm54,18.71a8,8,0,0,0-11.29-.71c-3.81,3.37-12,6-18.71,6s-14.9-2.63-18.71-6a8,8,0,1,0-10.58,12c7.83,6.91,20.35,10,29.29,10s21.46-3.09,29.29-10A8,8,0,0,0,158,146.71ZM164,116a12,12,0,1,0-12,12A12,12,0,0,0,164,116Z"/></svg>',   // Phosphor scan-smiley (fill)
+    trash: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM112,168a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm0-120H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8Z"/></svg>',   // Phosphor trash (fill)
     tablet: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M192,24H64A24,24,0,0,0,40,48V208a24,24,0,0,0,24,24H192a24,24,0,0,0,24-24V48A24,24,0,0,0,192,24ZM64,40H192a8,8,0,0,1,8,8v8H56V48A8,8,0,0,1,64,40ZM192,216H64a8,8,0,0,1-8-8v-8H200v8A8,8,0,0,1,192,216Z"/></svg>',
     laptop: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232,168h-8V72a24,24,0,0,0-24-24H56A24,24,0,0,0,32,72v96H24a8,8,0,0,0-8,8v16a24,24,0,0,0,24,24H216a24,24,0,0,0,24-24V176A8,8,0,0,0,232,168ZM112,72h32a8,8,0,0,1,0,16H112a8,8,0,0,1,0-16ZM224,192a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8v-8H224Z"/></svg>',
     plug: '<svg class="ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M237.66,77.66,203.31,112l26.35,26.34a8,8,0,0,1-11.32,11.32L212,143.31l-53,53a40,40,0,0,1-56.57,0L86.75,180.57,37.66,229.66a8,8,0,0,1-11.32-11.32l49.09-49.09L59.72,153.54a40,40,0,0,1,0-56.57l53-53-6.35-6.34a8,8,0,0,1,11.32-11.32L144,52.69l34.34-34.35a8,8,0,1,1,11.32,11.32L155.31,64,192,100.69l34.34-34.35a8,8,0,0,1,11.32,11.32Z"/></svg>',
@@ -3085,16 +3087,33 @@
       if (!Lan.can() || /^http:\/\/100\./.test(Lan.base())) return false;
       try { return (await Lan.req("/cc/ping", null, 4000)).via === "lan"; } catch (e) { return false; }
     },
-    async send() {
-      if (!(await this.home())) throw new Error(this.OFF);
-      const c = this.conf(), id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), since = Math.floor(Date.now() / 1000) - 2;
-      const obj = { id, kind: "devices", command: JSON.stringify({ set: "farida_conf", conf: c }) };
+    // one signed devices command straight to the NAS on the Wi-Fi: no ntfy fallback here (Home.publish has one)
+    async lan(cmd, off) {
+      if (!(await this.home())) throw new Error(off || this.OFF);
+      const id = "c-dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), since = Math.floor(Date.now() / 1000) - 2;
+      const obj = { id, kind: "devices", command: JSON.stringify(cmd) };
       obj.ts = Date.now(); obj.sig = await Home.sign(id, obj.ts, obj.command);
-      await Lan.req("/cc/in/cmd", obj, 8000); Lan.sent[id] = 1;   // straight to the NAS: no ntfy fallback here (Home.publish has one)
+      await Lan.req("/cc/in/cmd", obj, 8000); Lan.sent[id] = 1;
       const b = await Lan.waitSt(id, since, 25000);
       if (b.error) throw new Error(b.error);
+      return b;
+    },
+    // enroll (phase 2, «عرّفها عليّا»): the time he pressed it; the tablet takes the next clear face it sees in 3 min as his
+    async send(enroll) {
+      const c = this.conf(); if (enroll) c.enroll = Math.floor(Date.now() / 1000);
+      const b = await this.lan({ set: "farida_conf", conf: c });
       localStorage.setItem("faridaSentAt", String(Date.now())); localStorage.setItem("faridaSent", this.print(c));
       return b.result || "✓ إعدادات فريدة وصلت للـ NAS";
+    },
+    // the people she knows (names, who they are, how many pictures; no faces): from the NAS's copy of her list, the Wi-Fi only
+    PPL_OFF: "قايمة الناس اللي فريدة تعرفهم بتتفتح على واي فاي البيت بس. افتح البرنامج وانت في البيت",
+    async people() { return (await this.lan({ op: "farida_people" }, this.PPL_OFF)).farida_people || []; },
+    async forget(id) { const b = await this.lan({ op: "farida_forget", id }, this.PPL_OFF); return [b.result || "✓ فريدة هتنساه", b.farida_people || []]; },
+    ROLE: { owner: "صاحبها", family: "من البيت", guest: "ضيف" },
+    pline(p) {
+      const t = (+p.seen_at || 0) * 1000, old = Date.now() - t > 6 * 864e5;
+      const when = t ? new Date(t).toLocaleString(LOC(), old ? { day: "numeric", month: "short" } : { weekday: "long", hour: "numeric", minute: "2-digit" }) : "";
+      return [this.ROLE[p.role] || "ضيف", (+p.pics || 0) + " صور", "فاكرة " + (+p.notes || 0) + " حاجة عنه", when ? "آخر مرة شافته " + when : ""].filter(Boolean).join(" · ");
     },
     line() {
       const t = this.sentAt();
@@ -3127,7 +3146,12 @@
         <div class="row"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.people}</div>
           <div class="ri"><b>تحب تتنده بإيه</b><input id="fcall" maxlength="40" placeholder="مثلاً: يا باشا" value="${esc(FaridaTab.call())}"></div></div>
         <button class="row" id="ftab"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${P.tablet}</div>
-          <div class="ri"><b>فريدة على التابلت</b><small class="wrap" id="ftabst"></small></div></button></div>
+          <div class="ri"><b>فريدة على التابلت</b><small class="wrap" id="ftabst"></small></div></button>
+        <button class="row" id="fenroll"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${P.scan}</div>
+          <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button></div>
+      <div class="sec">الناس اللي فريدة تعرفهم</div><div class="card" id="fppl">
+        <button class="row" id="fpplget"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.people}</div>
+          <div class="ri"><b>الناس اللي فريدة تعرفهم</b><small class="wrap" id="fpplst">دوس عشان تشوفهم (على واي فاي البيت بس)</small></div></button></div>
       <div class="sec">مساعد البيت</div><div class="card">
         <button class="row" id="hcopy"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.home}</div>
           <div class="ri"><b>انسخ إعدادات الـ NAS</b><small class="wrap">فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
@@ -3189,6 +3213,40 @@
       ftDraw({ cls: "", txt: "ببعتها للـ NAS…" });
       try { toast(await FaridaTab.send()); ftDraw(); }
       catch (e) { ftDraw({ cls: "warn", txt: e.message }); toast(e.message); }
+      finally { FaridaTab.busy = false; }
+    });
+    on("fenroll", "onclick", async () => {
+      if (FaridaTab.busy) return; FaridaTab.busy = true;
+      if (q("fcall")) localStorage.setItem("faridaCall", q("fcall").value.trim().slice(0, 40));
+      const st = (cls, txt) => { const e = q("fenrollst"); if (e) { e.className = "wrap " + cls; e.textContent = txt; } };
+      st("", "ببعت للـ NAS…");
+      try { await FaridaTab.send(true); ftDraw(); st("ok", "بص للتابلت دلوقتي: في خلال ٣ دقايق هتحفظ وشّك"); toast("بص للتابلت دلوقتي"); }
+      catch (e) { st("warn", e.message); toast(e.message); }
+      finally { FaridaTab.busy = false; }
+    });
+    // her people: one row each (his names stay as he wrote them: no translating), forget = asks first
+    const pplDraw = (list) => {
+      const card = q("fppl"); if (!card) return;
+      card.querySelectorAll(".fprow").forEach((e) => e.remove());
+      const ps = q("fpplst"); ps.className = "wrap ok";
+      ps.textContent = list.length ? "فريدة تعرف " + list.length + " (دوس تاني عشان تحدّث)" : "فريدة لسه ماتعرفش حد. دوس «عرّفها عليّا» الأول";
+      card.insertAdjacentHTML("beforeend", list.map((p) => `<div class="row fprow"><div class="ic pro" style="--c1:${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"};--c2:color-mix(in srgb,${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"} 62%,#000)">${I.people}</div>
+        <div class="ri"><b data-noi18n dir="auto">${esc(p.name || "")}</b><small class="wrap">${esc(FaridaTab.pline(p))}</small></div>
+        <button class="opt small fpforget" data-fid="${esc(p.id || "")}" style="width:auto;flex:none;margin:0;padding:8px 12px;border-radius:14px" aria-label="انساه">${P.trash}</button></div>`).join(""));
+      card.querySelectorAll(".fpforget").forEach((b) => { b.onclick = async () => {
+        const p = list.find((x) => x.id === b.dataset.fid); if (!p || FaridaTab.busy) return;
+        if (!confirm(p.name + "\n" + tr("فريدة هتنساه خالص: صوره واللي فاكراه عنه. أكمّل؟"))) return;
+        FaridaTab.busy = true; b.disabled = true;
+        try { const [msg, rest] = await FaridaTab.forget(p.id); toast(msg); pplDraw(rest); }
+        catch (e) { toast(e.message); b.disabled = false; }
+        finally { FaridaTab.busy = false; }
+      }; });
+    };
+    on("fpplget", "onclick", async () => {
+      if (FaridaTab.busy) return; FaridaTab.busy = true;
+      const ps = q("fpplst"); ps.className = "wrap"; ps.textContent = "بجيب القايمة من الـ NAS…";
+      try { pplDraw(await FaridaTab.people()); }
+      catch (e) { ps.className = "wrap warn"; ps.textContent = e.message; toast(e.message); }
       finally { FaridaTab.busy = false; }
     });
     on("copy", "onclick", () => { saveConn(); native.copy(`export CLAUDE_CALL_SERVER=${q("srv").value}\nexport CLAUDE_CALL_CHANNEL=${q("ch").value}`); toast("اتنسخ ✓"); });

@@ -5,7 +5,7 @@
 // Ears: the mic's loudness against the room's own hum; a sharp sound startles her, a voice near her makes her listen.
 (function () {
   "use strict";
-  const sense = { cam: "off", mic: "off", motion: 0, near: 0, level: 0, floor: .01, lum: -1, seenAt: 0 };
+  const sense = { cam: "off", mic: "off", motion: 0, near: 0, level: 0, floor: .01, lum: -1, seenAt: 0, video: null };
   window.Senses = sense;
 
   // 1-euro filter: smooth when still, quick when moving (Casiez et al. 2012)
@@ -26,13 +26,14 @@
   const FW = 64, FH = 48;
   const video = document.createElement("video");
   video.muted = true; video.playsInline = true; video.setAttribute("playsinline", "");
+  sense.video = video;   // faces.js reads its frames too (640x480: a face across the room still has ~40 px)
   const work = document.createElement("canvas"); work.width = FW; work.height = FH;
   const wctx = work.getContext("2d", { willReadFrequently: true });
   let prev = null, calmSince = performance.now(), lastStartle = 0;
 
   async function startCamera() {
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 320, height: 240, frameRate: 15 }, audio: false });
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 640, height: 480, frameRate: 15 }, audio: false });
       video.srcObject = s; await video.play(); sense.cam = "on";
       setInterval(look, 120);
     } catch (e) { sense.cam = "no (" + (e.name || e) + ")"; setTimeout(startCamera, 30000); }
@@ -121,7 +122,9 @@
   setInterval(() => {
     if (!window.showSenses) return;
     const v = window.FaridaNative ? FaridaNative.version() : "web", own = window.FaridaNative && FaridaNative.owner() ? " · owner" : "";
-    Face.status(`Farida ${v}${own} · camera ${sense.cam} · mic ${sense.mic}\nmotion ${(sense.motion * 100).toFixed(1)}% · light ${sense.lum.toFixed(0)} · sound ${sense.level.toFixed(3)} (room ${sense.floor.toFixed(3)}) · ${Face.expression}`);
+    const fc = window.Faces ? Faces.counts() : null, fs = window.Faces ? Faces.S : null;
+    const faces = fc ? ` · faces ${Faces.state} ${fc.people} known${fc.owner ? " +owner" : ""}, ${fc.here} here (${fc.known} known)${fs.ms ? ` ${fs.ms.det}/${fs.ms.all} ms` : ""}` : "";
+    Face.status(`Farida ${v}${own} · camera ${sense.cam} · mic ${sense.mic}${faces}\nmotion ${(sense.motion * 100).toFixed(1)}% · light ${sense.lum.toFixed(0)} · sound ${sense.level.toFixed(3)} (room ${sense.floor.toFixed(3)}) · ${Face.expression}`);
   }, 300);
 
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { startCamera(); if (window.Ears) earsMic(); else startMic(); }

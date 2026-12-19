@@ -118,7 +118,8 @@ public class MainActivity extends Activity {
     WebResourceResponse nas(String path) {
         if (path.startsWith("farida/cams.json")) return none(403);
         // Farida 2: her conf (the Gemini key from his phone), the heartbeat and the house's answers: only with her key
-        boolean mine = path.startsWith("farida/conf.json") || path.startsWith("farida/hb") || path.startsWith("farida/out");
+        boolean mine = path.startsWith("farida/conf.json") || path.startsWith("farida/hb") || path.startsWith("farida/out")
+                || path.startsWith("farida/people");   // phase 2: her people's backup (names, face numbers, notes)
         Nas.Res r = Nas.fetch(this, path, 30000, mine);
         Map<String, String> h = new HashMap<>();
         h.put("Cache-Control", "no-store");
@@ -140,7 +141,8 @@ public class MainActivity extends Activity {
 
     static String mime(String p) {
         if (p.endsWith(".html")) return "text/html";
-        if (p.endsWith(".js")) return "application/javascript";
+        if (p.endsWith(".js") || p.endsWith(".mjs")) return "application/javascript";
+        if (p.endsWith(".wasm")) return "application/wasm";   // onnxruntime-web compiles it streaming only with this type
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".json")) return "application/json";
         if (p.endsWith(".svg")) return "image/svg+xml";
@@ -202,11 +204,14 @@ public class MainActivity extends Activity {
 
     class Bridge {
         /** A POST to the NAS (the WebView can't hand a request body to shouldInterceptRequest): the answer comes back
-         *  on window.__nasCb(id, code, body). Only her own two paths. */
+         *  on window.__nasCb(id, code, body). Only her own paths: farida/cmd and farida/devices (POST), and farida/people
+         *  (PUT: the backup of the people she knows, phase 2). */
         @JavascriptInterface public void nasPost(final String id, final String path, final String json) {
-            final boolean ok = "farida/cmd".equals(path) || "farida/devices".equals(path);
+            final boolean people = "farida/people".equals(path);
+            final boolean ok = "farida/cmd".equals(path) || "farida/devices".equals(path) || people;
             new Thread(() -> {
-                Nas.Res r = ok ? Nas.post(MainActivity.this, path, json, "farida/devices".equals(path) ? 130000 : 15000) : new Nas.Res();
+                Nas.Res r = ok ? Nas.post(MainActivity.this, path, json, "farida/devices".equals(path) ? 130000 : people ? 30000 : 15000,
+                        people ? "PUT" : "POST") : new Nas.Res();
                 if (!ok) r.code = 403;
                 final String js = "window.__nasCb&&__nasCb(" + org.json.JSONObject.quote(id) + "," + r.code + "," + org.json.JSONObject.quote(r.text()) + ")";
                 runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });

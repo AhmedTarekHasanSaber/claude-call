@@ -1,0 +1,156 @@
+// Farida 2, phase 2: the pure part of her face memory (no DOM, no timers): used by the page (faces.js), by its worker
+// (faces-worker.js) and by the node tests. YuNet (OpenCV Zoo, MIT) finds faces and their 5 landmarks; each face is
+// aligned to SFace's 112x112 template with a similarity transform (the same as OpenCV's FaceRecognizerSF::alignCrop) and
+// SFace (OpenCV Zoo, Apache-2.0) turns it into 128 numbers; two faces are the same person when the cosine of their
+// numbers is ≥ 0.363 (SFace's published threshold). People's facts (remember / forget) are short lines, deduped.
+(function (root) {
+  "use strict";
+  const SAME = 0.363;                       // SFace cosine threshold (OpenCV Zoo)
+  const STRIDES = [8, 16, 32];
+  const TEMPLATE = [[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366], [41.5493, 92.3655], [70.7299, 92.2041]];
+  const MAX_EMB = 5, MAX_NOTES = 40;
+
+  // ---- YuNet: an RGBA frame → the network's input (BGR, 0..255, NCHW), padded right/bottom to multiples of 32
+  function detectInput(rgba, w, h) {
+    const pw = Math.ceil(w / 32) * 32, ph = Math.ceil(h / 32) * 32, plane = pw * ph;
+    const out = new Float32Array(3 * plane);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const s = (y * w + x) * 4, d = y * pw + x;
+      out[d] = rgba[s + 2]; out[plane + d] = rgba[s + 1]; out[2 * plane + d] = rgba[s];
+    }
+    return { data: out, pw, ph };
+  }
+
+  /** YuNet's 12 outputs (cls/obj/bbox/kps × strides 8, 16, 32) → faces [{x, y, w, h, score, lm: [x0,y0 … x4,y4]}] */
+  function decode(out, pw, ph, minScore, nmsIou, topK) {
+    minScore = minScore == null ? .75 : minScore;
+    const faces = [];
+    for (const s of STRIDES) {
+      const cls = out["cls_" + s], obj = out["obj_" + s], bbox = out["bbox_" + s], kps = out["kps_" + s];
+      const cols = pw / s, rows = ph / s;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const i = r * cols + c;
+        const cs = Math.min(1, Math.max(0, cls[i])), os = Math.min(1, Math.max(0, obj[i])), score = Math.sqrt(cs * os);
+        if (score < minScore) continue;
+        const cx = (c + bbox[i * 4]) * s, cy = (r + bbox[i * 4 + 1]) * s;
+        const bw = Math.exp(bbox[i * 4 + 2]) * s, bh = Math.exp(bbox[i * 4 + 3]) * s;
+        const lm = [];
+        for (let n = 0; n < 5; n++) lm.push((kps[i * 10 + 2 * n] + c) * s, (kps[i * 10 + 2 * n + 1] + r) * s);
+        faces.push({ x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh, score, lm });
+      }
+    }
+    return nms(faces, nmsIou == null ? .3 : nmsIou, topK || 10);
+  }
+
+  function iou(a, b) {
+    const x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y), x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
+    const i = Math.max(0, x2 - x1) * Math.max(0, y2 - y1), u = a.w * a.h + b.w * b.h - i;
+    return u > 0 ? i / u : 0;
+  }
+  function nms(faces, th, topK) {
+    faces.sort((a, b) => b.score - a.score);
+    const keep = [];
+    for (const f of faces) { if (keep.length >= topK) break; if (keep.every((k) => iou(k, f) <= th)) keep.push(f); }
+    return keep;
+  }
+
+  /** the least-squares similarity (rotation, one scale, shift) taking src points to dst points: [a, b, tx, ty] with
+   *  x' = a·x − b·y + tx, y' = b·x + a·y + ty (Umeyama without reflection, as OpenCV's alignCrop) */
+  function similarity(src, dst) {
+    const n = src.length; let sx = 0, sy = 0, dx = 0, dy = 0;
+    for (let i = 0; i < n; i++) { sx += src[i][0]; sy += src[i][1]; dx += dst[i][0]; dy += dst[i][1]; }
+    sx /= n; sy /= n; dx /= n; dy /= n;
+    let num1 = 0, num2 = 0, den = 0;
+    for (let i = 0; i < n; i++) {
+      const px = src[i][0] - sx, py = src[i][1] - sy, qx = dst[i][0] - dx, qy = dst[i][1] - dy;
+      num1 += px * qx + py * qy; num2 += px * qy - py * qx; den += px * px + py * py;
+    }
+    const a = den ? num1 / den : 1, b = den ? num2 / den : 0;
+    return [a, b, dx - (a * sx - b * sy), dy - (b * sx + a * sy)];
+  }
+  const lmPoints = (lm) => [0, 1, 2, 3, 4].map((k) => [lm[2 * k], lm[2 * k + 1]]);
+
+  /** the face cut out and aligned: 112x112 RGB bytes, bilinear (OpenCV warpAffine INTER_LINEAR, black outside) */
+  function align(rgba, w, h, lm) {
+    const [a, b, tx, ty] = similarity(lmPoints(lm), TEMPLATE), k = a * a + b * b;
+    const out = new Uint8ClampedArray(112 * 112 * 3);
+    for (let y = 0; y < 112; y++) for (let x = 0; x < 112; x++) {
+      const u = x - tx, v = y - ty;
+      const X = (a * u + b * v) / k, Y = (-b * u + a * v) / k;   // the inverse map: where this pixel comes from
+      const x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, o = (y * 112 + x) * 3;
+      for (let ch = 0; ch < 3; ch++) {
+        const p = (xx, yy) => (xx < 0 || yy < 0 || xx >= w || yy >= h) ? 0 : rgba[(yy * w + xx) * 4 + ch];
+        out[o + ch] = (p(x0, y0) * (1 - fx) + p(x0 + 1, y0) * fx) * (1 - fy) + (p(x0, y0 + 1) * (1 - fx) + p(x0 + 1, y0 + 1) * fx) * fy;
+      }
+    }
+    return out;
+  }
+  /** SFace's input: RGB (blobFromImage swapRB on OpenCV's BGR), 0..255, NCHW */
+  function embedInput(rgb112) {
+    const plane = 112 * 112, out = new Float32Array(3 * plane);
+    for (let i = 0; i < plane; i++) { out[i] = rgb112[i * 3]; out[plane + i] = rgb112[i * 3 + 1]; out[2 * plane + i] = rgb112[i * 3 + 2]; }
+    return out;
+  }
+
+  function unit(v) { let n = 0; for (const x of v) n += x * x; n = Math.sqrt(n) || 1; return Array.from(v, (x) => x / n); }
+  function cosine(a, b) { let d = 0, na = 0, nb = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; } return na && nb ? d / Math.sqrt(na * nb) : 0; }
+  const round4 = (v) => Array.from(v, (x) => Math.round(x * 1e4) / 1e4);
+
+  /** the person this face is: {person, score} (person null when below SAME); best over each person's 3-5 faces */
+  function match(emb, people, th) {
+    th = th == null ? SAME : th;
+    let best = null, bs = -1;
+    for (const p of people || []) for (const e of p.emb || []) { const s = cosine(emb, e); if (s > bs) { bs = s; best = p; } }
+    return { person: bs >= th ? best : null, score: bs, near: best };
+  }
+  /** one more face of a person: kept when it adds something (not a near copy), at most 5, the oldest learned dropped
+   *  (the first one, from when they met, stays) */
+  function addEmb(person, emb, max) {
+    max = max || MAX_EMB;
+    person.emb = person.emb || [];
+    if (person.emb.some((e) => cosine(e, emb) > .97)) return false;
+    person.emb.push(round4(unit(emb)));
+    while (person.emb.length > max) person.emb.splice(1, 1);
+    return true;
+  }
+  /** is this face good enough to learn or judge: big enough, sure enough, looking at her (yaw from the nose) */
+  function clear(f, minW) {
+    if (!f || f.score < .8 || f.w < (minW || 40)) return false;
+    const ex = (f.lm[0] + f.lm[2]) / 2, d = Math.hypot(f.lm[2] - f.lm[0], f.lm[3] - f.lm[1]);
+    return d > 0 && Math.abs(f.lm[4] - ex) / d < .35;
+  }
+
+  // ---- facts about a person (remember / forget): short lines, the same fact once, at most 40 (oldest dropped)
+  const norm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .replace(/[«»"'.,!?؟،:;()\-]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  const words = (s) => norm(s).split(" ").filter((w) => w.length > 1);
+  function overlap(a, b) {
+    const A = new Set(words(a)), B = new Set(words(b)); if (!A.size || !B.size) return 0;
+    let n = 0; for (const w of A) if (B.has(w)) n++;
+    return n / Math.min(A.size, B.size);
+  }
+  function addFact(notes, fact) {
+    const f = String(fact || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!f) return { notes, added: false };
+    const nf = norm(f);
+    // the same fact (or one inside the other): the newer wording replaces it, moved to the end
+    const i = notes.findIndex((n) => { const nn = norm(n); return nn === nf || nn.includes(nf) || nf.includes(nn); });
+    const out = notes.slice();
+    if (i >= 0) { if (norm(out[i]) === nf) return { notes: out, added: false }; out.splice(i, 1); }
+    out.push(f);
+    while (out.length > MAX_NOTES) out.shift();
+    return { notes: out, added: true };
+  }
+  function forgetFact(notes, fact) {
+    const nf = norm(fact); if (!nf) return { notes, removed: 0 };
+    let keep = notes.filter((n) => { const nn = norm(n); return !(nn === nf || nn.includes(nf) || nf.includes(nn)); });
+    if (keep.length === notes.length) keep = notes.filter((n) => overlap(n, fact) < .6);   // said in other words
+    return { notes: keep, removed: notes.length - keep.length };
+  }
+  const sameName = (a, b) => norm(a) === norm(b) && !!norm(a);
+
+  const api = { SAME, TEMPLATE, MAX_EMB, MAX_NOTES, detectInput, decode, nms, iou, similarity, align, embedInput, unit, cosine, round4,
+    match, addEmb, clear, addFact, forgetFact, norm, sameName, lmPoints };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  root.FacesCore = api;
+})(typeof self !== "undefined" ? self : this);

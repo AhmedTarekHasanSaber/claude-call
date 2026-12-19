@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
 const WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');   // voice/* = web/app/{live.js, voice-core.js, config.json} (copied by Gradle)
-const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', txt: 'text/plain' };
+const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', txt: 'text/plain', wasm: 'application/wasm' };
 const pad = (n) => String(n).padStart(2, '0');
 
 function home(app) {
@@ -114,11 +114,12 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(!/صاحب التليفون|بيكلمك من موبايل|إنت اللي بترد على مكالمته/.test(p), 'no call framing left in the tablet prompt');
     check(/^LANGUAGE:/.test(w.FaridaTablet.prompt('Puck', 'en', '')), 'English through the phone\'s withLang');
   }
-  // 9. her voice (Gemini Live faked): its own file, run from here so this one command checks all of her
-  {
-    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'voice_ui.js')], { encoding: 'utf8', timeout: 180000 });
+  // 9. her voice (Gemini Live faked) and 10. her face memory: their own files, run from here so this one command checks all of her
+  // 10. her face memory (phase 2): the pure parts + the real models in node, then the page with real photos and a fake feed
+  for (const [f, ms] of [['voice_ui.js', 180000], ['faces_test.js', 120000], ['faces_ui.js', 300000]]) {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: ms });
     const out = (r.stdout || '') + (r.stderr || '');
-    if (out.trim().split('\n').pop() !== 'no errors') fails.push('voice_ui.js: ' + out.trim().slice(-800));
+    if (out.trim().split('\n').pop() !== 'no errors') fails.push(f + ': ' + out.trim().slice(-800));
   }
   if (fails.length) { console.log('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('no errors');

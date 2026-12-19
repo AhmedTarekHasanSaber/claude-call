@@ -877,7 +877,7 @@ def serve_clips(outside=False):
             self.wfile.write(b)
         def do_OPTIONS(self):
             self.send_response(204); self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST"); self.send_header("Access-Control-Allow-Headers", "Content-Type"); self.end_headers()
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT"); self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Farida-Key"); self.end_headers()
         def do_GET(self):
             if self.path.split("?")[0] == "/clips.json" and not outside:   # Claude TV's clips screen (v8): the same list as the phone's
                 try: return self._send(200, {"clips": [{k: c.get(k) for k in ("name", "t", "dur", "cams", "night", "mix")} for c in _clips_list()]})
@@ -934,13 +934,14 @@ def serve_clips(outside=False):
             if p == "/farida/home.json":
                 try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
-            if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out"):   # the paired tablet on the Wi-Fi only
+            if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people"):   # the paired tablet on the Wi-Fi only
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
                 if no: return self._send(*no)
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
                     if p == "/farida/conf.json": return self._send(200, _farida_conf())
                     if p == "/farida/hb": return self._send(200, _farida_hb())
+                    if p == "/farida/people": return self._send(200, _farida_people())
                     try: since = float(qs.get("since") or 0)
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
@@ -961,16 +962,19 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             try: n = int(self.headers.get("Content-Length") or 0)
             except ValueError: n = -1
-            if p not in ("/farida/cmd", "/farida/devices"): return self._send(404, {"error": "no"})
-            if n < 0 or n > 16 * 1024: return self._send(413, {"error": "too big"})
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people"): return self._send(404, {"error": "no"})
+            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
             if no: return self._send(*no)
             try: obj = json.loads(raw or b"{}")
             except ValueError: return self._send(400, {"error": "not json"})
-            try: code, body = (farida_cmd_in if p == "/farida/cmd" else farida_devices_in)(obj)
+            try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             self._send(code, body)
+        def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
+            if not outside and self.path.split("?")[0] == "/farida/people": return self._farida_post("/farida/people")
+            return self._send(404, {"error": "no"})
         def _tv2_stream(self):   # multipart MJPEG: the smooth path if the TV's old browser supports x-mixed-replace
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=ffcc")
@@ -7935,8 +7939,10 @@ def _farida_conf():
         with open(FARIDA_CONF, encoding="utf-8") as fh: c = json.load(fh)
         if not isinstance(c, dict): c = {}
     except (OSError, ValueError): c = {}
+    num = lambda x: int(x or 0) if str(x or 0).isdigit() else 0
     return {"key": str(c.get("key") or ""), "voice": str(c.get("voice") or "Kore"), "lang": "en" if c.get("lang") == "en" else "ar",
-            "call": str(c.get("call") or ""), "v": int(c.get("v") or 0) if str(c.get("v") or 0).isdigit() else 0}
+            "call": str(c.get("call") or ""), "enroll": num(c.get("enroll")),
+            "forget": [str(x) for x in c.get("forget") or [] if isinstance(x, str)][-50:], "v": num(c.get("v"))}
 
 def _farida_conf_set(conf):
     """The phone's settings for her (only ever from the phone over the Wi-Fi). An empty key clears the key. Returns the
@@ -7946,16 +7952,31 @@ def _farida_conf_set(conf):
     if key and not re.fullmatch(r"[A-Za-z0-9_\-.]{10,200}", key): raise ValueError("مفتاح Gemini شكله مش مظبوط")
     new = {"key": key, "voice": re.sub(r"[^A-Za-z]", "", str(conf.get("voice") or ""))[:30] or "Kore",
            "lang": "en" if conf.get("lang") == "en" else "ar", "call": re.sub(r"[\x00-\x1f<>\"]", "", str(conf.get("call") or "")).strip()[:40]}
+    # «عرّفها عليّا» (phase 2): the phone's time he pressed it; the tablet takes the next clear face as his within 3 min.
+    # A phone clock more than 10 min off the NAS's is replaced by the NAS's own time (her 3-min window must hold).
+    enroll = conf.get("enroll")
+    if enroll is not None:
+        try: enroll = int(float(enroll))
+        except (TypeError, ValueError): raise ValueError("وقت التعريف مش مظبوط")
+        if enroll > 0 and abs(enroll - time.time()) > 600: enroll = int(time.time())
     with _farida_lock:
         cur = _farida_conf()
+        new["enroll"] = cur["enroll"] if enroll is None else max(0, enroll)   # a plain send keeps the last one (old by then)
+        new["forget"] = cur["forget"]
         if all(cur[k] == new[k] for k in new): return cur["v"], False
         new["v"] = cur["v"] + 1
-        tmp = FARIDA_CONF + ".tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh: json.dump(new, fh, ensure_ascii=False)
-        os.chmod(tmp, 0o600); os.replace(tmp, FARIDA_CONF)
-    diag(f"farida conf v{new['v']}: key {'set' if key else 'cleared'}, voice {new['voice']}, {new['lang']}")
+        _farida_conf_write(new)
+    diag(f"farida conf v{new['v']}: key {'set' if key else 'cleared'}, voice {new['voice']}, {new['lang']}" + (", enroll" if enroll else ""))
     return new["v"], True
+
+def _farida_conf_write(new):   # (under _farida_lock) mode 600, atomic
+    _write600(FARIDA_CONF, new)
+
+def _write600(path, obj):
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh: json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
+    os.chmod(tmp, 0o600); os.replace(tmp, path)
 
 def _farida_listens():
     return time.time() - _fout["polled"] < FARIDA_LISTENS
@@ -8009,6 +8030,94 @@ def _farida_hb():
         except Exception as e: _fhb_u.update(u=None, t=time.time()); print("farida hb usage:", e, flush=True)
     hb["u"] = _fhb_u["u"]
     return hb
+
+# ---- Farida 2, phase 2 (Dec 19): the people she knows, backed up from the tablet ----
+# The faces are recognized on the tablet (YuNet + SFace in her page); her store (IndexedDB) is copied here so a reset
+# tablet gets them back:
+#   GET /farida/people         → [{"id","name","role":"owner"|"family"|"guest","emb":[[128 floats]],"seen_at","met_at","notes":[…]}]
+#   PUT|POST /farida/people    the same list (≤ 512 KB) → {"ok", "n", "changed", "forget": [ids dropped]}
+# Same gate as the rest (the paired tablet on the home Wi-Fi). /data/farida_people.json mode 600, written only on a change.
+# Real names never reach a log: diag says counts only. The phone sees the list (no embeddings) and can forget someone
+# (devices ops farida_people / farida_forget, the Wi-Fi only); a forgotten id goes into /farida/conf.json "forget" (v
+# bumps) so the tablet drops it too, and a backup still carrying it is stripped of it here.
+FARIDA_PEOPLE = "/data/farida_people.json"
+FARIDA_PEOPLE_MAX, FARIDA_PEOPLE_N, FARIDA_EMB_N, FARIDA_NOTES_N = 512 * 1024, 100, 8, 40
+
+def _farida_people():
+    try:
+        with open(FARIDA_PEOPLE, encoding="utf-8") as fh: v = json.load(fh)
+        return v if isinstance(v, list) else []
+    except (OSError, ValueError): return []
+
+def _farida_people_check(lst):
+    """The tablet's list, checked and made tidy (floats to 4 decimals). Raises ValueError (English: it's the tablet's code
+    that reads it) on a wrong shape."""
+    if isinstance(lst, dict) and isinstance(lst.get("people"), list): lst = lst["people"]
+    if not isinstance(lst, list): raise ValueError("a list of people expected")
+    if len(lst) > FARIDA_PEOPLE_N: raise ValueError(f"more than {FARIDA_PEOPLE_N} people")
+    out, ids = [], set()
+    def num(x, k):
+        if x is None: return 0
+        if isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x < 1e11: return round(float(x), 3)
+        raise ValueError(f"{k}: a time in epoch seconds")
+    for i, p in enumerate(lst):
+        if not isinstance(p, dict): raise ValueError(f"person {i}: not an object")
+        pid = p.get("id")
+        if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", pid): raise ValueError(f"person {i}: bad id")
+        if pid in ids: raise ValueError(f"person {i}: the same id twice")
+        ids.add(pid)
+        name = re.sub(r"[\x00-\x1f<>\"]", "", str(p.get("name") or "")).strip()[:60]
+        if not isinstance(p.get("name"), str) or not name: raise ValueError(f"person {i}: no name")
+        if p.get("role") not in ("owner", "family", "guest"): raise ValueError(f"person {i}: role owner|family|guest")
+        emb = p.get("emb") or []
+        if not isinstance(emb, list) or len(emb) > FARIDA_EMB_N: raise ValueError(f"person {i}: emb = up to {FARIDA_EMB_N} lists")
+        clean = []
+        for e in emb:
+            if not isinstance(e, list) or len(e) != 128 or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and -10 <= x <= 10 for x in e):
+                raise ValueError(f"person {i}: each emb is 128 numbers")
+            clean.append([round(float(x), 4) for x in e])
+        notes = p.get("notes") or []
+        if not isinstance(notes, list) or not all(isinstance(n, str) for n in notes): raise ValueError(f"person {i}: notes = a list of texts")
+        notes = [re.sub(r"[\x00-\x1f]", " ", n).strip()[:200] for n in notes]
+        out.append({"id": pid, "name": name, "role": p["role"], "emb": clean, "seen_at": num(p.get("seen_at"), "seen_at"),
+                    "met_at": num(p.get("met_at"), "met_at"), "notes": [n for n in notes if n][-FARIDA_NOTES_N:]})
+    return out
+
+def _farida_people_put(lst):
+    """→ (n, changed, dropped ids): the list kept (people forgotten from the phone stay out)."""
+    lst = _farida_people_check(lst)
+    with _farida_lock:
+        gone = set(_farida_conf()["forget"])
+        dropped = [p["id"] for p in lst if p["id"] in gone]
+        lst = [p for p in lst if p["id"] not in gone]
+        if lst == _farida_people(): return len(lst), False, dropped
+        _write600(FARIDA_PEOPLE, lst)
+    diag(f"farida people: {len(lst)} kept ({sum(p['role'] == 'owner' for p in lst)} owner, {sum(len(p['notes']) for p in lst)} notes)"
+         + (f", {len(dropped)} forgotten left out" if dropped else ""))
+    return len(lst), True, dropped
+
+def farida_people_in(obj):
+    """PUT/POST /farida/people (the gate already passed)."""
+    try: n, changed, dropped = _farida_people_put(obj)
+    except ValueError as e: return 400, {"error": str(e)[:200]}
+    return 200, {"ok": True, "n": n, "changed": changed, "forget": dropped}
+
+def _farida_people_view():
+    """For the phone's list: no embeddings, the notes counted only."""
+    return [{"id": p.get("id"), "name": p.get("name"), "role": p.get("role"), "pics": len(p.get("emb") or []),
+             "seen_at": p.get("seen_at") or 0, "met_at": p.get("met_at") or 0, "notes": len(p.get("notes") or [])} for p in _farida_people()]
+
+def _farida_forget(pid):
+    """The phone's «انساه»: out of the backup now, and into conf "forget" (v bumps) so the tablet drops him too. → found"""
+    if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", pid): raise ValueError("مين؟ الاسم ده مش في القايمة")
+    with _farida_lock:
+        lst = _farida_people(); keep = [p for p in lst if p.get("id") != pid]
+        if len(keep) != len(lst): _write600(FARIDA_PEOPLE, keep)
+        c = _farida_conf()
+        if pid not in c["forget"]:
+            c["forget"] = (c["forget"] + [pid])[-50:]; c["v"] += 1; _farida_conf_write(c)
+    diag(f"farida people: one forgotten from the phone ({len(keep)} left)")
+    return len(keep) != len(lst)
 
 def farida_cmd(what):
     """house farida: state = paired / last seen / builds / the tablet as the installer knows it; pair = forget the paired
@@ -9129,6 +9238,15 @@ def devices(msg, out=None):
             v, changed = _farida_conf_set(req.get("conf"))
             st({"id": rid, "kind": "devices", "result": "✓ إعدادات فريدة وصلت للـ NAS" if changed else "✓ إعدادات فريدة زي ما هي على الـ NAS",
                 "farida_conf": {"v": v, "key": bool(_farida_conf()["key"])}, "state": devices_state()}); return
+        if op in ("farida_people", "farida_forget"):   # the people فريدة knows (phase 2): their names, so the home Wi-Fi only
+            if not msg.get("_lan") or msg.get("_farida"):
+                diag(f"{op} refused: not on the Wi-Fi")
+                st({"id": rid, "kind": "devices", "error": "قايمة الناس اللي فريدة تعرفهم بتتفتح على واي فاي البيت بس"}); return
+            res = ""
+            if op == "farida_forget":
+                try: res = "✓ فريدة هتنساه" if _farida_forget(req.get("id")) else "✓ مش في القايمة خلاص"
+                except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            st({"id": rid, "kind": "devices", "farida_people": _farida_people_view(), **({"result": res} if res else {})}); return
         if op == "desk_peek":   # the app's desk view polls this while the desk moves: just its height, fast
             r = subprocess.run(["python3", "/app/desk.py", "json"], capture_output=True, text=True, timeout=30)
             try: dk = json.loads(r.stdout.strip().splitlines()[-1]); _deskst.update(v=dk, t=time.time())

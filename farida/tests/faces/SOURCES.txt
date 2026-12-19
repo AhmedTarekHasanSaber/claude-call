@@ -1,0 +1,6 @@
+Test pictures for farida/tests (face recognition). All public domain: official White House photographs, works of the
+U.S. federal government (17 U.S.C. § 105), as marked on Wikimedia Commons. Cropped / downscaled for the tests.
+p1-a.jpg   https://commons.wikimedia.org/wiki/File:President_Barack_Obama.jpg          (person 1)
+p1-b.jpg   https://commons.wikimedia.org/wiki/File:Official_portrait_of_Barack_Obama.jpg (person 1, another day)
+p2-a.jpg   https://commons.wikimedia.org/wiki/File:Joe_Biden_presidential_portrait.jpg   (person 2)
+group.jpg  https://commons.wikimedia.org/wiki/File:Barack_Obama_family_portrait_2011.jpg (four people, person 1 among them)

@@ -274,6 +274,16 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   via LAN `/cc/in/cmd` (`_lan`); her command's answer goes to her `/farida/out`, to the phone only if she hasn't polled
   for 2 min. Tests: `test_farida2.py`, `farida_tab_ui.js`, `live_opts_ui.js`, `farida/tests/voice_ui.js` (run by page_ui).
   Not yet measured on the MatePad: echo, 16 kHz audio, the VAD thresholds. Phase 2: knowing faces, memory, police act.
+- Farida phase 2 (APK 3, Dec 19): faces are recognized ON the tablet (YuNet 2026may + SFace repacked by
+  `farida/tools/sface_pack.py`, onnxruntime-web 1.22 wasm in a worker, licences in assets/vendor/LICENSES; `faces.js`,
+  `faces-core.js`, `faces-worker.js`): same person ≥ 0.363, named only at ≥ 0.42 or twice ≥ 0.363 (a child sits near her
+  father), checks only with motion / someone in front. The OWNER only from his phone («عرّفها عليّا» → `conf.enroll`, the
+  next single clear face within 3 min). Greeting by name after ≥ 30 min away (a look only 23-06); an unknown face held
+  ≥ 2 s by day = police act (cap, red/blue eyes, siren ≤ 4 s) + «انت مين؟», `meet(name)` makes a guest; tools meet /
+  remember / forget / who_is_here. People live in IndexedDB, backed up at `/farida/people` (GET/PUT, gate, ≤ 512 KB,
+  `/data/farida_people.json` 600; names never in logs or git); the phone's «الناس اللي فريدة تعرفهم» (devices ops
+  `farida_people` / `farida_forget`, Wi-Fi only) removes someone and the tablet drops them on its next sync. No face
+  picture leaves the tablet. Tests: `faces_test.js`, `faces_ui.js` (run by page_ui), `test_farida2.py`, `farida_tab_ui.js`.
 - Farida's updates go to the tablet DIRECTLY, never as a chat attachment (a basic rule he set Dec 19: «عايزك تبعت
   التحديثات direct بنفس اسلوب فريده اللي عالموبايل لان التعامل مع التابلت ده فال share صعب جدا»): push `dist/farida.apk`
   + `dist/farida-version.json` and she takes it herself (build 1: from the NAS's `/farida/app.apk` once `home.app` is

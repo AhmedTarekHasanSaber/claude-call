@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
 const WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');
-const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json' };
+const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm' };
 const KEY = 'test-key-not-real-0000';
 
 async function open(b, nas, query) {
@@ -129,7 +129,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(/وش لوش/.test(sys) && /يا باشا/.test(sys) && !/صاحب التليفون اتصل بيك/.test(sys) && /EGYPTIAN ARABIC/.test(sys), 'the tablet prompt (face to face, his name)');
   check(setup.generationConfig && setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Kore', 'the voice from his phone');
   const names = ((setup.tools || [{}])[0].functionDeclarations || []).map((d) => d.name).join(',');
-  check(names === 'send_command,desk,house_status,device_internet,reply_house,end_call,show_screen,face', 'the call tools + hers: ' + names);
+  check(names === 'send_command,desk,house_status,device_internet,reply_house,end_call,show_screen,face,meet,remember,forget,who_is_here', 'the call tools + hers: ' + names);
   check(/key=test-key-not-real-0000/.test((await ws(page))[0].url), 'the key from the NAS conf');
   check(!s0.some((m) => m.clientContent), 'she does not speak first when he spoke');
   const audio = s0.filter((m) => m.realtimeInput && m.realtimeInput.audio).map((m) => { const bin = atob(m.realtimeInput.audio.data); return bin.length / 2; });
