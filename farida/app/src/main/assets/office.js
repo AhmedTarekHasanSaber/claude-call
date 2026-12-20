@@ -474,7 +474,7 @@
     if (!d || typeof d !== "object") return;
     var t = now(), raw = feedRaw();
     if (d.net) step(classify(d, raw && raw.net), t);
-    if (d.data && d.data.rxtx != null) dataReading(num(d.data.rxtx), t, raw ? num(raw.t) || 0 : 0);
+    if (d.data && (d.data.all != null || d.data.rxtx != null)) dataReading(num(d.data.all != null ? d.data.all : d.data.rxtx), t, raw ? num(raw.t) || 0 : 0);
     showData();
   }
   function onMinute() {
@@ -498,7 +498,7 @@
     houseOk: function () { return !away() || ownerAgo(now()) <= CFG.houseMs; },
     /** extra: the «Cameras» button refused at work (a card that says why) */
     camsNo: camsNo,
-    /** extra: mobile data today, bytes; dataText() «داتا النهارده: ٨٥ ميجا»; mbText(bytes); dataDays() {day: bytes} */
+    /** extra: data today, bytes (build 18: all she used, Wi-Fi + mobile; mobile only on an older APK); dataText() «داتا النهارده: ٨٥ ميجا»; mbText(bytes); dataDays() {day: bytes} */
     dataToday: function () { return dataToday(now()); },
     dataText: function () { return dataText(); },
     mbText: mbText,
@@ -511,7 +511,7 @@
     feed: function (d, raw, t) {
       t = t == null ? now() : t;
       if (d && d.net) step(classify(d, raw && raw.net), t);
-      if (d && d.data && d.data.rxtx != null) dataReading(num(d.data.rxtx), t, raw ? num(raw.t) || 0 : 0);
+      if (d && d.data && (d.data.all != null || d.data.rxtx != null)) dataReading(num(d.data.all != null ? d.data.all : d.data.rxtx), t, raw ? num(raw.t) || 0 : 0);
       showData();
       return st.place;
     },

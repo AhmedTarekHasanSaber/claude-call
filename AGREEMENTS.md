@@ -1265,6 +1265,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   or silent; once per smile, 20 s at least between two. Heartbeat `fc.sm` = how many today since start. Tests:
   `smile_test.js` (core), `build9_ui.js` H. Not measured yet on the MatePad's camera: the 0.085 threshold may need tuning
   from `sm` and what he says.
+- **Build 18 (Dec 20): her data chip counts everything she used today** («مطلعالي ٠ ميجا داتا … مش بتحسب سحبت انترنت
+  النهارده قد ايه»): it counted mobile data only, so at home on the Wi-Fi it said ٠. Now `Diag.allToday` = her app's own
+  bytes (TrafficStats by her uid: page, cameras, updates, her Tailscale; Wi-Fi + mobile) per local day (`Diag.today`,
+  restart-safe), in the feed as `all` and in her report as `device.all` (MB); `plug.js` passes `data.all`, `office.js`
+  shows it (mobile `rxtx` only on an older APK); `body.js` still says the MOBILE data. Tests: `office_test.js`, `plug_test.js`.
 - **Her own tab on the phone** (he said Dec 20 «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير
   بتاعتها … هيبقي فيه حجات كتير»): bottom menu «فريدة» right after «الأجهزة» (`tab === "farida"`, `faridaTab()` +
   `bindFarida(root)`): «تحب تتنده بإيه», «فريدة على التابلت», «عرّفها عليّا», «الناس اللي فريدة تعرفهم» (moved out of

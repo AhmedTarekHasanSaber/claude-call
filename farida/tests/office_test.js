@@ -62,7 +62,7 @@ function load(opts) {
     if (extra.at != null) n.at = extra.at;
     if (extra.h24 != null) n.h24 = extra.h24;
     mob = extra.mob != null ? extra.mob : mob + 1;   // a new value each time (plug passes the same feed on only once a minute)
-    feedBox.raw = { bat: { level: 70, charging: true, plugged: "ac", temp: 30 }, net: n, mob: mob, lux: 40, t: extra.t != null ? extra.t : 0 };
+    feedBox.raw = { bat: { level: 70, charging: true, plugged: "ac", temp: 30 }, net: n, mob: mob, all: extra.all, lux: 40, t: extra.t != null ? extra.t : 0 };
     P.emit("native", feedBox.raw);
     return O.place();
   }
@@ -445,6 +445,9 @@ async function main() {
       ["٠ ميجا", "٨٥ ميجا", "٢٫٤ ميجا", "١٠ ميجا", "١٥٠ ميجا", "١٫٢ جيجا"], "the words: ٠ / ٨٥ / ٢٫٤ / ١٠ / ١٥٠ ميجا, ١٫٢ جيجا");
     r.feed("cell/ts", { mob: 89128960 });
     eq([O.dataToday(), O.dataText()], [89128960, "داتا النهارده: ٨٥ ميجا"], "dataToday() = 89128960 → «داتا النهارده: ٨٥ ميجا»");
+    // build 18: on the Wi-Fi the mobile count stays 0; what she used in all (Wi-Fi + mobile) is what shows
+    { const r2 = load({ ls: makeLS() }); r2.feed("wifi/lan", { mob: 0, all: 150 * MB });
+      eq([r2.O.dataToday(), r2.O.dataText()], [150 * MB, "داتا النهارده: ١٥٠ ميجا"], "Wi-Fi: all she used counts, not the mobile 0"); }
     ok(r.P.contextFacts()[1] === "إنتي في البيت", "one reading: still home");
     r.tick(30 * S); r.feed("cell/ts", { mob: 89128960 + MB });
     ok(/^إنتي في الشغل على الموبايل داتا، وصرفنا ٨٦ ميجا داتا النهارده، وحواليكي زمايله/.test(r.P.contextFacts()[1]), "her prompt: «إنتي في الشغل على الموبايل داتا» + today's data: " + r.P.contextFacts()[1]);

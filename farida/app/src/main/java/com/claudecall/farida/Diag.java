@@ -148,6 +148,7 @@ final class Diag {
             d.put("tap", AutoTap.tapState);   // on | listed | turned on | off (the NAS turns it on over adb) | err
             d.put("via", Nas.via);   // how the NAS was reached last: lan | ts | none
             long mob = mobileToday(a); if (mob >= 0) d.put("mob", mob / (1024 * 1024));   // MB over mobile data today
+            long all = allToday(a); if (all >= 0) d.put("all", all / (1024 * 1024));   // MB she used today, Wi-Fi + mobile
         } catch (Throwable t) { Log.w(TAG, "diag dev: " + t); }
         return d;
     }
@@ -157,16 +158,30 @@ final class Diag {
         try {
             long rx = android.net.TrafficStats.getMobileRxBytes(), tx = android.net.TrafficStats.getMobileTxBytes();
             if (rx < 0 || tx < 0) return -1;
-            long cur = rx + tx;
-            android.content.SharedPreferences p = Nas.prefs(c);
-            String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
-            long base = p.getLong("mob_base", -1), last = p.getLong("mob_last", -1), acc = p.getLong("mob_acc", 0);
-            if (!day.equals(p.getString("mob_day", "")) || base < 0) { base = cur; last = cur; acc = 0; }
-            else if (cur < last) { acc += Math.max(0, last - base); base = 0; }   // the tablet restarted: its counter began again
-            if (cur != last || !day.equals(p.getString("mob_day", "")))
-                p.edit().putString("mob_day", day).putLong("mob_base", base).putLong("mob_last", cur).putLong("mob_acc", acc).apply();
-            return acc + Math.max(0, cur - base);
+            return today(c, "mob", rx + tx);
         } catch (Throwable t) { return -1; }
+    }
+    /** everything SHE pulled and sent since local midnight, Wi-Fi and mobile data (her app's own counter: her page, the
+     *  cameras, updates, her Tailscale; he said Dec 20 «مطلعالي ٠ ميجا داتا … مش بتحسب سحبت انترنت النهارده قد ايه») */
+    static long allToday(Context c) {
+        try {
+            int uid = android.os.Process.myUid();
+            long rx = android.net.TrafficStats.getUidRxBytes(uid), tx = android.net.TrafficStats.getUidTxBytes(uid);
+            if (rx < 0 || tx < 0) return -1;
+            return today(c, "all", rx + tx);
+        } catch (Throwable t) { return -1; }
+    }
+    /** a since-boot counter → today's part (a baseline per local day; a restart mid-day keeps what was counted) */
+    static synchronized long today(Context c, String k, long cur) {
+        android.content.SharedPreferences p = Nas.prefs(c);
+        String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
+        long base = p.getLong(k + "_base", -1), last = p.getLong(k + "_last", -1), acc = p.getLong(k + "_acc", 0);
+        boolean newDay = !day.equals(p.getString(k + "_day", ""));
+        if (newDay || base < 0) { base = cur; last = cur; acc = 0; }
+        else if (cur < last) { acc += Math.max(0, last - base); base = 0; }   // the tablet restarted: its counter began again
+        if (cur != last || newDay)
+            p.edit().putString(k + "_day", day).putLong(k + "_base", base).putLong(k + "_last", cur).putLong(k + "_acc", acc).apply();
+        return acc + Math.max(0, cur - base);
     }
 
     /** the page's cheap native feed (build 8; FaridaNative.diag(), computed on a background thread every 30 s and kept):
@@ -190,6 +205,7 @@ final class Diag {
             String n = net(c);
             o.put("net", new JSONObject().put("type", "cellular".equals(n) ? "cell" : n).put("via", Nas.via));
             o.put("mob", mobileToday(c));
+            o.put("all", allToday(c));
             o.put("lux", lux < 0 ? -1 : Math.round(lux));
             o.put("t", System.currentTimeMillis());
         } catch (Throwable t) { Log.w(TAG, "feed: " + t); }

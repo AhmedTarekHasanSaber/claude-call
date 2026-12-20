@@ -236,6 +236,8 @@
     else if (typeof n === "string" && n) out.net = { type: netWord(n), via: "none" };
     x = num(o.data && typeof o.data === "object" ? o.data.rxtx : o.mob);
     if (x != null && x >= 0) out.data = { rxtx: Math.round(x) };
+    x = num(o.data && typeof o.data === "object" ? o.data.all : o.all);   // build 18: everything she used today (Wi-Fi + mobile)
+    if (x != null && x >= 0) { out.data = out.data || {}; out.data.all = Math.round(x); }
     return out.battery || out.net || out.data ? out : null;
   }
 

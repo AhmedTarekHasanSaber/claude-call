@@ -473,6 +473,8 @@ async function main() {
     T += 1000; win.onNativeFeed({ bat: { level: 20, plugged: 2, temp: 30 }, net: { type: "none", via: "none" }, mob: -1 });
     eq(nats[nats.length - 1].battery, { level: 20, charging: true, plugged: "usb", temp: 30 }, "window.onNativeFeed (Java's push); charging follows plugged");
     ok(nats[nats.length - 1].net.type === "none" && nats[nats.length - 1].data.rxtx === 999, "mob -1 keeps the last data");
+    T += 1000; P.emit("native", { mob: 0, all: 5000, net: { type: "wifi", via: "lan" } });
+    eq(P.latest.native.data, { rxtx: 0, all: 5000 }, "build 18: all (Wi-Fi + mobile) rides next to the mobile count");
     const lateN = [];
     P.on("native", (d) => lateN.push(d));
     await sleep(10);
