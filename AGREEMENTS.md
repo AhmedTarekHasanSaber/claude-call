@@ -1463,6 +1463,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   (6) Above the bottom-right clock, same size and transparency: a weather icon + the temperature. (7) What he draws with
   his finger she understands and plays with or answers. (8) The top-right dot = farida mobile's Conn dot (green Home,
   blue Online, red Offline).
+- **The tablet's wallpaper = her two glowing cyan eyes on black** (he sent the picture Dec 20 night: «لما تخلص كل اللي
+  فوق ابقي حط دي خلفيه عالتابلت»): `farida/app/src/main/res/drawable-nodpi/farida_wallpaper.png`, set as the home AND
+  lock wallpaper by the app itself (WallpaperManager, SET_WALLPAPER) once, after the asks above ship.
 - **Her own tab on the phone** (he said Dec 20 «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير
   بتاعتها … هيبقي فيه حجات كتير»): bottom menu «فريدة» right after «الأجهزة» (`tab === "farida"`, `faridaTab()` +
   `bindFarida(root)`): «تحب تتنده بإيه», «فريدة على التابلت», «عرّفها عليّا», «الناس اللي فريدة تعرفهم» (moved out of
