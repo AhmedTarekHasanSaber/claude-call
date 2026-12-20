@@ -168,6 +168,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // build 23, his kill switch (Quit.java): closed by him = only his tap on her icon (or her home screen) opens her
+        // again, and that clears the mark; anything else that starts her meanwhile finds her closed and goes
+        if (Quit.stay(this, getIntent())) { finishAndRemoveTask(); return; }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
@@ -295,10 +298,13 @@ public class MainActivity extends Activity {
     /** A page request for the NAS, answered from the NAS over the Wi-Fi (never the cameras' links: those stay native). */
     WebResourceResponse nas(String path) {
         if (path.startsWith("farida/cams.json")) return none(403);
+        // build 22: an event's video plays natively (ClipActivity, home Wi-Fi only), never whole into the page's memory
+        if (path.startsWith("farida/event/") && path.split("\\?", 2)[0].endsWith(".mp4")) return none(403);
         // Farida 2: her conf (the Gemini key from his phone), the heartbeat and the house's answers: only with her key
         boolean mine = path.startsWith("farida/conf.json") || path.startsWith("farida/hb") || path.startsWith("farida/out")
                 || path.startsWith("farida/people")   // phase 2: her people's backup (names, face numbers, notes)
-                || path.startsWith("farida/mind.json");   // build 20: her memory (what she learned about each person)
+                || path.startsWith("farida/mind.json")   // build 20: her memory (what she learned about each person)
+                || path.startsWith("farida/events") || path.startsWith("farida/event/");   // build 22: who the cameras saw (seen.js)
         if (path.startsWith("farida/home.json")) path += (path.contains("?") ? "&" : "?") + "ts=" + Ts.word();   // her Tailscale, for the NAS's log
         Nas.Res r = Nas.fetch(this, path, 30000, mine);
         Map<String, String> h = new HashMap<>();
@@ -386,16 +392,23 @@ public class MainActivity extends Activity {
         /** A POST to the NAS (the WebView can't hand a request body to shouldInterceptRequest): the answer comes back
          *  on window.__nasCb(id, code, body). Only her own paths: farida/cmd and farida/devices (POST), and farida/people
          *  (PUT: the backup of the people she knows, phase 2). */
-        @JavascriptInterface public void nasPost(final String id, final String path, final String json) {
+        @JavascriptInterface public void nasPost(final String id, final String path, final String json) { nasPost(id, path, json, 0); }
+        /** build 23: the answer comes back on window.__nasCb(id, code, body, err): code = the NAS's HTTP status, 0 = no
+         *  way to it / it broke before any answer, -1 = no answer in time (it may have arrived; never sent again); err =
+         *  why, with no address or key. waitMs = how long the page waits (its own timer): Java gives up 1.5 s before it,
+         *  so the page hears why instead of its timer's guess (0 = each path's own time). */
+        @JavascriptInterface public void nasPost(final String id, final String path, final String json, final int waitMs) {
             final boolean people = "farida/people".equals(path);
             final boolean hear = "farida/hear".equals(path);   // build 20: her ears on the NAS
             final boolean mind = "farida/talk".equals(path) || "farida/mind".equals(path);   // build 20: her memory
             final boolean ok = "farida/cmd".equals(path) || "farida/devices".equals(path) || people || hear || mind;
+            final int most = "farida/devices".equals(path) ? 130000 : people ? 30000 : hear || mind ? 20000 : 15000;
+            final int ms = waitMs > 0 ? Math.max(3000, Math.min(most, waitMs - 1500)) : most;
             new Thread(() -> {
-                Nas.Res r = ok ? Nas.post(MainActivity.this, path, json, "farida/devices".equals(path) ? 130000 : people ? 30000 : hear || mind ? 20000 : 15000,
-                        people ? "PUT" : "POST") : new Nas.Res();
-                if (!ok) r.code = 403;
-                final String js = "window.__nasCb&&__nasCb(" + org.json.JSONObject.quote(id) + "," + r.code + "," + org.json.JSONObject.quote(r.text()) + ")";
+                Nas.Res r = ok ? Nas.post(MainActivity.this, path, json, ms, people ? "PUT" : "POST") : new Nas.Res();
+                if (!ok) { r.code = 403; r.err = "not her path"; }
+                final String js = "window.__nasCb&&__nasCb(" + org.json.JSONObject.quote(id) + "," + r.code + "," + org.json.JSONObject.quote(r.text())
+                        + "," + org.json.JSONObject.quote(r.err == null ? "" : r.err) + ")";
                 runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
             }).start();
         }
@@ -445,13 +458,37 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cams() {   // the cameras live, natively (libVLC), over the clock
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, CamsActivity.class)));
         }
-        @JavascriptInterface public void silent(boolean on) {   // «shh» (shush.js): no sound at all, the cameras' too
+        @JavascriptInterface public void silent(boolean on) {   // «shh» (shush.js): no sound at all, the cameras' and the clips' too
             MainActivity.silent = on;
-            runOnUiThread(() -> { CamsActivity c = CamsActivity.live; if (c != null) c.sound(); });
+            runOnUiThread(() -> {
+                CamsActivity c = CamsActivity.live; if (c != null) c.sound();
+                ClipActivity v = ClipActivity.live; if (v != null) v.sound();
+            });
         }
-        @JavascriptInterface public void camsClose() {   // by voice: the cameras go away, back to her
-            runOnUiThread(() -> { CamsActivity c = CamsActivity.live; if (c != null) c.finish(); });
+        @JavascriptInterface public void camsClose() {   // by voice: the cameras (or a clip) go away, back to her
+            runOnUiThread(() -> {
+                CamsActivity c = CamsActivity.live; if (c != null) c.finish();
+                ClipActivity v = ClipActivity.live; if (v != null) v.finish();
+            });
         }
+        /** build 22: who the house's cameras saw, as VIDEO while she is at home (seen.js; he asked Dec 20: «ولو جوه البيت
+         *  تعرضلي الفيديو»): {"items": [{"id", "label", "time", "from", "till"}, ≤ 3], "sound": false} → ClipActivity
+         *  (libVLC), each clip from the home-LAN NAS only. → "ok" (the player is starting) or a short reason: "bad",
+         *  "busy" (a clip or the cameras are up, or her page isn't in front), "not home". Never any network here. */
+        @JavascriptInterface public String clip(String json) {
+            if (ClipActivity.parse(json) == null) return "bad";
+            if (ClipActivity.busy() || CamsActivity.live != null || !inFront) return "busy";
+            if (!ClipActivity.home(MainActivity.this, Nas.prefs(MainActivity.this).getString("nas", ""))) return "not home";
+            ClipActivity.starting();
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(MainActivity.this, ClipActivity.class).putExtra("json", json)); }
+                catch (Throwable t) { ClipActivity.startAt = 0; Log.w("Farida", "clip start: " + t.getClass().getSimpleName()); }
+            });
+            return "ok";
+        }
+        /** how the last clip player ended ("" until one did): {"ids", "ok", "why", "played", "at"}; the page reads it when
+         *  she resumes and shows the still instead when ok is false */
+        @JavascriptInterface public String clipResult() { return ClipActivity.lastResult; }
         @JavascriptInterface public void update(int v) { Updater.offer(MainActivity.this, v); }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
         @JavascriptInterface public String tsState() { return Ts.last; }   // the newest /state of her Tailscale (no call)
@@ -476,5 +513,15 @@ public class MainActivity extends Activity {
         /** build 8: battery {level, charging, plugged, temp}, net {type wifi|cell|eth|none, via lan|ts|none}, mob (bytes
          *  over mobile data today), lux: the cached JSON (made every 30 s off the UI thread; nothing computed here) */
         @JavascriptInterface public String diag() { return feed; }
+        /** build 23, his hidden kill switch (a long press on her build number, app.js): her app closes until he taps her
+         *  icon, the tablet restarts or an update installs (Quit.java). Her own timers stop first so nothing restarts a
+         *  part of her while she goes. */
+        @JavascriptInterface public void quit() {
+            runOnUiThread(() -> {
+                ui.removeCallbacks(upd); ui.removeCallbacks(tsPoll); ui.removeCallbacks(diag); ui.removeCallbacks(diagCheck);
+                ui.removeCallbacks(watchdog); ui.removeCallbacks(feedTick); ui.removeCallbacks(luxPush);
+                Quit.now(MainActivity.this, upSince, lux);
+            });
+        }
     }
 }

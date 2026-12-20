@@ -1,22 +1,37 @@
 // Farida 2: her ears (he said Dec 19: «عايزها تسمعني و تتفاعل معايا»). The ONE mic of the page while her app is open
 // (senses.js reads its loudness from here instead of opening its own), with the WebView's echo cancellation, noise
 // suppression and gain control. Everything stays on the tablet: 20 ms frames (320 samples at 16 kHz, through the
-// phone's own clean-up chain GeminiLive.micChain) go into an 8 s ring buffer, and a small energy + zero-crossing VAD
+// phone's own clean-up chain GeminiLive.micChain) go into a 15 s ring buffer, and a small energy + zero-crossing VAD
 // (design §4) says when someone speaks. talk.js opens a Gemini Live session on that and sends the pre-roll first,
 // so the words said before the session was up are not lost. Nothing is sent anywhere from here.
+// Build 23 (Dec 20, he said she answers one call in ten, and late): the chain lifts a quiet room by ~23 dB and a loud
+// voice by much less, so his voice 16 dB over an office's noise came out ~7.5 dB over it, under the VAD's +9, and his
+// call opened no burst. The mic's level BEFORE the chain now rides beside every frame (the same tap, a second input;
+// never a second capture of the mic) with its own slow floor (Ears.rawDb, rawFloor, near), and a burst also starts on
+// it. The ring holds 15 s (8 s were gone before a slow check came back), and a sample that isn't a number is silence
+// (one NaN made the VAD's floor NaN for good: she was deaf until a reload).
 (function () {
   "use strict";
-  const RATE = 16000, FRAME = 320, RING = 400;   // 20 ms frames, 8 s
+  const RATE = 16000, FRAME = 320, RING = 750;   // 20 ms frames, 15 s
+  // build 23: a burst on the level before the chain = 12 dB over its own floor on 8 of the last 10 frames, never under
+  // -68 dBFS (a mic that gave digital zeros has a floor of -100: its faintest hiss is no voice); near = 15 dB over
+  const RAW_UP = 12, RAW_MIN = -68, NEAR_UP = 15;
   const ring = new Array(RING);                  // Int16Array frames; frame #n lives at n % RING
+  const rawPw = new Float32Array(RING).fill(-1); // frame #n's mean square before the chain, at n % RING (-1 = not known)
   const subs = { start: [], end: [], frame: [] };
-  let acc = new Float32Array(0), resamplePos = 0, srcRate = RATE;
-  const vad = { floor: null, hist: [], speech: false, startN: 0, lastSpeechN: 0 };
+  let acc = new Float32Array(0), rs = { rate: RATE, pos: 0, tail: 0, lp: null };   // the frames being cut, the resampler
+  let rawNext = 0, srcGen = 0, srcN = 0, pushWin = null;   // the frame the next pre-chain level is for; this mic's start
+  const vad = { floor: null, hist: [], rfloor: null, rhist: [], lastRaw: -1, lastRawN: -9, speech: false, startN: 0, lastSpeechN: 0, by: { post: 0, raw: 0 } };
 
   const Ears = window.Ears = {
     state: "off",          // off | on | no (<reason>)
     n: 0,                  // frames heard so far (the next frame's number)
+    RING,                  // frames the ring holds (750 = 15 s)
     level: 0, floor: .01,  // linear rms of the last frame / the room's hum (for senses.js)
     db: -100, floorDb: -60,
+    rawFloor: null,        // build 23: the room's hum BEFORE the chain (dBFS; null until that level comes)
+    rawTap: "",            // how it comes: worklet | script | same (no chain: one signal) | push | "" (it doesn't)
+    bad: 0,                // samples that weren't numbers (heard as silence)
     speaking: false, lastSpeech: 0, boost: 0,   // boost: extra dB needed while she talks (her own voice in the room)
     on(evt, fn) { (subs[evt] || []).push(fn); },
     /** frames [from, to) joined (clamped to what the ring still holds) */
@@ -28,23 +43,134 @@
       return out;
     },
     oldest() { return Math.max(0, Ears.n - RING + 1); },
-    /** test / fallback hook: Float32 samples at `rate` go through the same path as the mic */
-    push(samples, rate) { feed(samples, rate || RATE); },
+    /** build 23: the mean level (dBFS, of the mean power) of frames [from, to) BEFORE the clean-up chain, over those
+     *  whose level is known (clamped to the ring); null when none is */
+    rawDb(from, to) {
+      // (levels may come a few frames before their frames: the oldest slots already hold those newer levels)
+      from = Math.max(Math.floor(from) || 0, Ears.oldest(), rawNext - RING + 1);
+      to = Math.min(to == null ? Ears.n : Math.floor(to), Ears.n, rawNext);
+      let s = 0, k = 0;
+      for (let i = from; i < to; i++) { const p = rawPw[i % RING]; if (p >= 0) { s += p; k++; } }
+      return k ? 10 * Math.log10(Math.max(s / k, 1e-10)) : null;
+    },
+    /** a voice near her: frames [from, to) 15 dB or more over the room before the chain (false while that isn't known) */
+    near(from, to) { const d = Ears.rawDb(from, to); return d !== null && Ears.rawFloor !== null && d >= Ears.rawFloor + NEAR_UP; },
+    /** her ears in numbers (her heartbeat, tests): the VAD's floor and the pre-chain one (dB), how the pre-chain level
+     *  comes, the bursts the VAD opened and those only the pre-chain level opened, the samples that weren't numbers */
+    stats() {
+      return { vf: Math.round(Ears.floorDb), rf: Ears.rawFloor === null ? null : Math.round(Ears.rawFloor), raw: Ears.rawTap || "-",
+        post: vad.by.post, rawOnly: vad.by.raw, bad: Ears.bad };
+    },
+    /** test / fallback hook: Float32 samples at `rate` go through the same path as the mic. raw = the same moment before
+     *  the chain: left out = the samples themselves (nothing in between), null = not known */
+    push(samples, rate, raw) {
+      rate = rate > 0 ? +rate : RATE;
+      if (!pushWin || pushWin.rate !== rate || Ears.rawTap !== "push") { restart(rate); pushWin = windower(rate); Ears.rawTap = "push"; }
+      rawIn(pushWin.take(samples.length, raw === undefined ? samples : raw));
+      feed(samples, rate);
+    },
     start,
+    /** tests only: the VAD's inner state (a floor can be spoiled on purpose) and where the pre-chain levels are */
+    _t: () => ({ vad, rawNext, pos: rs.pos, gen: srcGen, worklet: WORKLET }),
   };
 
   function emit(evt, a) { for (const f of subs[evt]) { try { f(a); } catch (e) { console.warn("ears " + evt, e); } } }
+  // a warning for her report: added after what is there (build8_ui reads «16k…» first), each once
+  function warn(m) { const w = Ears.why || ""; if (w.indexOf(m) < 0) Ears.why = w ? w + "; " + m : m; }
 
-  // the mic's samples (any rate) → 16 kHz 20 ms frames (a linear resampler: the Huawei WebView may refuse 16 kHz)
+  // a new source (the mic opened again, another rate, the test hook): the frames being cut and the resampler start
+  // afresh, and the next pre-chain level belongs to the next frame
+  function restart(rate) {
+    srcGen++; acc = new Float32Array(0); rs = { rate: rate, pos: 0, tail: 0, lp: null };
+    rawNext = Ears.n; srcN = Ears.n;
+  }
+
+  // the level before the chain, per 20 ms of the source's own samples (mean square; -1 = not known). Its windows end
+  // where a 16 kHz frame ends after the resampler (it needs one sample more than half the step), so window k is frame k.
+  // The same code runs inside the worklet (its text goes there), so it uses nothing from outside.
+  function windower(rate) {
+    const W = rate / 50, lag = Math.max(0, Math.ceil(rate / 16000) - 2);
+    let edge = W - lag, c = 0, s = 0, m = 0, unk = false;
+    return {
+      rate: rate,
+      take(len, raw) {
+        const out = [];
+        for (let i = 0; i < len; i++) {
+          let v = raw && i < raw.length ? raw[i] : NaN;
+          if (!raw || i >= raw.length) unk = true; else if (!(v > -Infinity && v < Infinity)) v = 0;
+          if (!unk) { s += v * v; m++; }
+          c++;
+          if (c >= edge) { out.push(unk || !m ? -1 : s / m); s = 0; m = 0; unk = false; edge += W; }
+        }
+        return out;
+      },
+    };
+  }
+
+  // pre-chain levels come in order, one per frame from rawNext on; far from the frames (a source that stalled or ran
+  // ahead) = they start again at the next frame, and what was skipped is «not known»
+  function rawIn(levels) {
+    for (let k = 0; k < levels.length; k++) {
+      if (rawNext < Ears.n - 50) { for (let i = Math.max(rawNext, Ears.n - RING); i < Ears.n; i++) rawPw[i % RING] = -1; rawNext = Ears.n; }
+      else if (rawNext > Ears.n + 50) rawNext = Ears.n;
+      const p = levels[k];
+      rawPw[rawNext % RING] = p >= 0 && p < Infinity ? p : -1; rawNext++;
+    }
+  }
+
+  // a sample that isn't a number is silence (said once in her report)
+  function clean(x) {
+    let y = null;
+    for (let i = 0; i < x.length; i++) {
+      const v = x[i];
+      if (!(v > -Infinity && v < Infinity)) {
+        if (!y) y = Float32Array.from(x);
+        y[i] = 0; Ears.bad++;
+        if (Ears.bad === 1) { try { window.FaridaDiag && FaridaDiag.add("ears", "the mic gave samples that are not numbers"); } catch (e) {} }
+      }
+    }
+    return y || x;
+  }
+
+  // before going down to 16 kHz: a 4th-order low-pass at 7.2 kHz (two biquads), so a 12 kHz hiss doesn't fold into the
+  // voice's band. Its state is checked: one bad number must not stay in it.
+  function lowpass(x, rate) {
+    if (!rs.lp) {
+      rs.lp = [0.5412, 1.3066].map((q) => {
+        const w = 2 * Math.PI * 7200 / rate, cs = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al;
+        return { b0: (1 - cs) / 2 / a0, b1: (1 - cs) / a0, b2: (1 - cs) / 2 / a0, a1: -2 * cs / a0, a2: (1 - al) / a0, z1: 0, z2: 0 };
+      });
+    }
+    const y = new Float32Array(x.length);
+    for (let i = 0; i < x.length; i++) {
+      let v = x[i];
+      for (const f of rs.lp) { const o = f.b0 * v + f.z1; f.z1 = f.b1 * v - f.a1 * o + f.z2; f.z2 = f.b2 * v - f.a2 * o; v = o; }
+      y[i] = v;
+    }
+    for (const f of rs.lp) {
+      if (!(Math.abs(f.z1) < 1e6 && Math.abs(f.z2) < 1e6)) { f.z1 = 0; f.z2 = 0; }
+      if (Math.abs(f.z1) < 1e-25) f.z1 = 0; if (Math.abs(f.z2) < 1e-25) f.z2 = 0;
+    }
+    return y;
+  }
+
+  // the mic's samples (any rate) → 16 kHz 20 ms frames (a linear resampler: the Huawei WebView may refuse 16 kHz).
+  // A point between two chunks takes the previous chunk's last sample (it read x[-1] = NaN before build 23).
   function feed(x, rate) {
-    if (rate !== srcRate) { srcRate = rate; resamplePos = 0; acc = new Float32Array(0); }
-    let y = x;
-    if (rate !== RATE) {
-      const step = rate / RATE, out = [];
-      let p = resamplePos;
-      while (p < x.length - 1) { const i = Math.floor(p), f = p - i; out.push(x[i] * (1 - f) + x[i + 1] * f); p += step; }
-      resamplePos = p - x.length;
-      y = Float32Array.from(out);
+    if (rate !== rs.rate) restart(rate);
+    let y = clean(x);
+    if (rate !== RATE && y.length) {
+      if (rate > RATE) y = lowpass(y, rate);
+      const step = rate / RATE, L = y.length;
+      let p = rs.pos;
+      const out = new Float32Array(Math.max(0, Math.ceil((L - 1 - p) / step)) + 1);
+      let k = 0;
+      while (p < L - 1) {
+        const i = Math.floor(p), f = p - i, a = i < 0 ? rs.tail : y[i];
+        out[k++] = a * (1 - f) + y[i + 1] * f; p += step;
+      }
+      rs.pos = p - L; rs.tail = y[L - 1];
+      y = out.subarray(0, k);
     }
     const all = new Float32Array(acc.length + y.length); all.set(acc); all.set(y, acc.length);
     let o = 0;
@@ -52,34 +178,53 @@
     acc = all.slice(o);
   }
 
+  const dB = (p) => 10 * Math.log10(Math.max(p, 1e-10));
   function frame(f) {
     const pcm = new Int16Array(FRAME);
     let sq = 0, zc = 0, prev = 0;
     for (let i = 0; i < FRAME; i++) {
-      const s = Math.max(-1, Math.min(1, f[i]));
+      const v = f[i], s = v > 1 ? 1 : v < -1 ? -1 : v === v ? v : 0;
       pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff; sq += s * s;
       if (i && (s >= 0) !== (prev >= 0)) zc++; prev = s;
     }
     const n = Ears.n;
     ring[n % RING] = pcm; Ears.n = n + 1;
     const rms = Math.sqrt(sq / FRAME), db = 20 * Math.log10(Math.max(rms, 1e-5)), zcr = zc / FRAME;
+    const boost = +Ears.boost || 0, zok = zcr >= .02 && zcr <= .35;
     Ears.level = rms; Ears.db = db;
-    // the room's floor (dB): down fast, up slow
-    if (vad.floor === null) vad.floor = Math.min(db, -45);
+    // the room's floor (dB): down fast, up slow; a floor that isn't a number starts again from this frame
+    if (vad.floor === null || !isFinite(vad.floor)) vad.floor = Math.min(db, -45);
     vad.floor += (db < vad.floor ? .1 : .002) * (db - vad.floor);
     Ears.floorDb = vad.floor; Ears.floor = Math.pow(10, vad.floor / 20);
-    const sp = db > vad.floor + 9 + Ears.boost && db > -50 && zcr >= .02 && zcr <= .35;
+    const sp = db > vad.floor + 9 + boost && db > -50 && zok;
+    // the same before the chain: its own floor, only from levels that came for this frame (a missing one borrows the
+    // last for 2 frames at most, and never moves the floor: a level that stopped coming mid-word kept him «speaking»
+    // for good, the burst never ended)
+    const known = n < rawNext && rawPw[n % RING] >= 0, p = known ? rawPw[n % RING] : n - vad.lastRawN <= 2 ? vad.lastRaw : -1;
+    const rdb = p >= 0 ? dB(p) : null;
+    if (vad.rfloor !== null && !isFinite(vad.rfloor)) vad.rfloor = null;
+    if (known && isFinite(rdb)) {
+      vad.lastRaw = p; vad.lastRawN = n;
+      if (vad.rfloor === null) vad.rfloor = Math.min(rdb, -45);
+      vad.rfloor += (rdb < vad.rfloor ? .1 : .002) * (rdb - vad.rfloor);
+    }
+    Ears.rawFloor = vad.rfloor;
+    const spRaw = rdb !== null && vad.rfloor !== null && rdb >= vad.rfloor + RAW_UP + boost && rdb > RAW_MIN && zok;
     vad.hist.push(sp ? n : -1); if (vad.hist.length > 10) vad.hist.shift();
-    if (sp) vad.lastSpeechN = n;
+    vad.rhist.push(spRaw ? n : -1); if (vad.rhist.length > 10) vad.rhist.shift();
+    if (sp || spRaw) vad.lastSpeechN = n;
     if (!vad.speech) {
-      const hits = vad.hist.filter((x) => x >= 0);
-      if (hits.length >= 8) {   // 160 of the last 200 ms are speech: someone talks; the pre-roll starts 400 ms before
+      const hits = vad.hist.filter((x) => x >= 0), rhits = vad.rhist.filter((x) => x >= 0);
+      const byPost = hits.length >= 8, byRaw = rhits.length >= 8;
+      if (byPost || byRaw) {   // 160 of the last 200 ms are speech: someone talks; the pre-roll starts 400 ms before
         vad.speech = true; Ears.speaking = true; Ears.lastSpeech = Date.now();
-        vad.startN = Math.max(Ears.oldest(), hits[0] - 20);
-        emit("start", { from: vad.startN, at: n });
+        const first = Math.min(byPost ? hits[0] : Infinity, byRaw ? rhits[0] : Infinity);
+        vad.startN = Math.max(Ears.oldest(), first - 20);
+        if (byPost) vad.by.post++; else vad.by.raw++;
+        emit("start", { from: vad.startN, at: n, by: byPost && byRaw ? "both" : byPost ? "post" : "raw" });
       }
     } else {
-      if (sp) Ears.lastSpeech = Date.now();
+      if (sp || spRaw) Ears.lastSpeech = Date.now();
       if (n - vad.lastSpeechN >= 20) {   // 400 ms hangover
         vad.speech = false; Ears.speaking = false;
         const ms = (vad.lastSpeechN - vad.startN - 20 + 1) * 20;
@@ -91,10 +236,15 @@
   Ears.burstMs = () => vad.speech ? (Ears.n - 1 - vad.startN - 20 + 1) * 20 : 0;
 
   // ---- the mic
-  const WORKLET = `class EarsTap extends AudioWorkletProcessor {
-    constructor(){ super(); this.b = new Float32Array(2048); this.n = 0; }
+  // input 0 = after the chain (the frames), input 1 = the mic before it (only its level per frame goes out)
+  const WORKLET = `const windower = ${windower.toString()};
+  class EarsTap extends AudioWorkletProcessor {
+    constructor(){ super(); this.b = new Float32Array(2048); this.n = 0; this.r = []; this.w = windower(sampleRate); }
     process(inputs){ const ch = inputs[0] && inputs[0][0]; if (!ch) return true;
-      for (let i = 0; i < ch.length; i++) { this.b[this.n++] = ch[i]; if (this.n === this.b.length) { this.port.postMessage(this.b.slice(0)); this.n = 0; } }
+      const raw = inputs[1] && inputs[1][0];
+      const lv = this.w.take(ch.length, raw && raw.length === ch.length ? raw : null);
+      for (let i = 0; i < lv.length; i++) this.r.push(lv[i]);
+      for (let i = 0; i < ch.length; i++) { this.b[this.n++] = ch[i]; if (this.n === this.b.length) { this.port.postMessage({ a: this.b.slice(0), r: this.r }); this.r = []; this.n = 0; } }
       return true; } }
   registerProcessor('ears-tap', EarsTap);`;
   let ctx = null, retry = 0, forceScript = false, curStream = null;
@@ -110,7 +260,7 @@
       let src = null;
       try { ctx = new AC({ sampleRate: RATE }); src = ctx.createMediaStreamSource(stream); }
       catch (e) {
-        Ears.why = "16k: " + (e.name || e);
+        warn("16k: " + (e.name || e));
         try { ctx && ctx.close && ctx.close(); } catch (x) {}
         ctx = new AC(); src = ctx.createMediaStreamSource(stream);
       }
@@ -119,21 +269,52 @@
       let chain = null; try { chain = GL && GL.micChain ? GL.micChain(ctx) : null; } catch (e) { chain = null; }
       if (chain) src.connect(chain.input);
       const out = chain ? chain.output : src, rate = ctx.sampleRate;
+      restart(rate); pushWin = null; Ears.rawTap = "";
+      const gen = srcGen, rawName = chain ? "" : "same";
       // the tap must be pulled by the destination (through a silent gain): some WebViews never run a node that leads nowhere
       const mute = ctx.createGain(); mute.gain.value = 0; mute.connect(ctx.destination);
       let tapped = false;
+      const onBlock = (d) => {
+        if (gen !== srcGen) return;   // an old mic's last blocks
+        if (d && d.a) { if (d.r) rawIn(d.r); feed(d.a, rate); } else feed(d, rate);
+      };
       if (ctx.audioWorklet && window.AudioWorkletNode && !forceScript && !/[?&]noworklet\b/.test(location.search)) {
         try {
           await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
-          const node = new AudioWorkletNode(ctx, "ears-tap");
-          node.port.onmessage = (e) => feed(e.data, rate);
-          out.connect(node); node.connect(mute); tapped = true; Ears.tap = "worklet";
-        } catch (e) { Ears.why = "worklet: " + (e.name || e); }
+          let node = null;
+          try {   // two inputs: the second hears the mic before the chain (the same source node: no second capture)
+            node = new AudioWorkletNode(ctx, "ears-tap", { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [1] });
+            out.connect(node, 0, 0); src.connect(node, 0, 1); Ears.rawTap = rawName || "worklet";
+          } catch (e) {
+            warn("raw: " + (e.name || e));
+            try { node && node.disconnect(); } catch (x) {}
+            node = new AudioWorkletNode(ctx, "ears-tap"); out.connect(node);
+          }
+          node.port.onmessage = (e) => onBlock(e.data);
+          node.connect(mute); tapped = true; Ears.tap = "worklet";
+        } catch (e) { warn("worklet: " + (e.name || e)); }
       }
       if (!tapped) {   // old WebView (or the worklet refused): the deprecated processor still works
-        const sp = ctx.createScriptProcessor(2048, 1, 1);
-        sp.onaudioprocess = (e) => feed(e.inputBuffer.getChannelData(0).slice(0), rate);
-        out.connect(sp); sp.connect(mute); Ears.tap = "script";
+        let sp = null;
+        try {   // two channels in: 0 = after the chain, 1 = before it
+          const mg = ctx.createChannelMerger(2);
+          out.connect(mg, 0, 0); src.connect(mg, 0, 1);
+          sp = ctx.createScriptProcessor(2048, 2, 1);
+          const win = windower(rate);
+          sp.onaudioprocess = (e) => {
+            if (gen !== srcGen) return;
+            const b = e.inputBuffer, a = b.getChannelData(0).slice(0);
+            rawIn(win.take(a.length, b.numberOfChannels > 1 ? b.getChannelData(1) : null));
+            feed(a, rate);
+          };
+          mg.connect(sp); Ears.rawTap = rawName || "script";
+        } catch (e) {
+          warn("raw: " + (e.name || e)); Ears.rawTap = "";
+          sp = ctx.createScriptProcessor(2048, 1, 1);
+          sp.onaudioprocess = (e) => { if (gen === srcGen) feed(e.inputBuffer.getChannelData(0).slice(0), rate); };
+          out.connect(sp);
+        }
+        sp.connect(mute); Ears.tap = "script";
       }
       Ears.rate = rate;
       stream.getAudioTracks().forEach((t) => t.addEventListener("ended", () => { Ears.state = "no (mic ended)"; setTimeout(start, 5000); }));
@@ -145,12 +326,14 @@
       setTimeout(start, Math.min(300000, 30000 * Math.pow(2, retry++)));
     }
   }
-  // a mic that says «on» but gives no frames (a WebView that never runs the tap) is said once in her report
+  // a mic that says «on» but gives no frames (a WebView that never runs the tap) is said once in her report; so is a
+  // pre-chain level that never comes (rawDb stays null, near false: she still hears through the VAD)
   let lastN = -1, still = 0;
   setInterval(() => {
     if (Ears.state !== "on") { still = 0; return; }
     still = Ears.n === lastN ? still + 1 : 0; lastN = Ears.n;
-    if (still === 2) { Ears.why = "no frames (" + (Ears.tap || "?") + ")"; try { window.FaridaDiag && FaridaDiag.add("ears", "the mic gives no sound frames (" + (Ears.tap || "?") + ", " + (Ears.rate || "?") + " Hz)"); } catch (x) {} }
+    if (still === 2) { warn("no frames (" + (Ears.tap || "?") + ")"); try { window.FaridaDiag && FaridaDiag.add("ears", "the mic gives no sound frames (" + (Ears.tap || "?") + ", " + (Ears.rate || "?") + " Hz)"); } catch (x) {} }
+    if (Ears.rawTap && Ears.n - srcN > 250 && Ears.rawDb(Ears.n - 250, Ears.n) === null) warn("raw: no level (" + Ears.rawTap + ")");
     if (still === 3 && Ears.tap === "worklet") {   // the worklet never runs here: the old processor instead
       forceScript = true; still = 0;
       try { curStream && curStream.getTracks().forEach((t) => t.stop()); } catch (x) {}

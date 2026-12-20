@@ -1,0 +1,262 @@
+// Farida build 22 (seen.js, he asked Dec 20: «وانا بره البيت لو تم رصد شخص فريده توريني صوره من الكاميرا عالشاشه للحظه
+// اللي فيها الشخص / ولو جوه البيت تعرضلي الفيديو») on her whole page in Chromium (Playwright): index.html from the APK's
+// assets at its fake origin, the NAS (nas/farida/events, nas/farida/event/<id>.jpg) and the native bridge faked.
+//   A. away (office.js: mobile data): a new event without his face → a card with no picture; his face → its still
+//      flies in (a real JPEG, decoded); a tap → back into her eyes; three more (one still missing: 404) → a grid with
+//      «+١», the missing one keeps its place and time, never a page error; his face gone: a card again, and his tap on
+//      it opens its still;
+//   B. at home: a fresh event with its clip → FaridaNative.clip gets the agreed JSON; the player says nothing played
+//      (onNativePause / onNativeResume) → the still instead; her heartbeat carries sn:; her tool show_camera_event; a
+//      video never starts under a screen (her still by voice, the weather): the screen goes first (app.js's way back to
+//      her face closes what plays over the page).
+// Screenshots: SHOT=<dir> (default: the OS temp dir). Run: node farida/tests/seen_ui.js (also run by page_ui.js;
+// prints «no errors»)
+const { chromium } = require('playwright');
+const fs = require('fs'), os = require('os'), path = require('path');
+const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
+const WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');
+const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm' };
+const SHOT = process.env.SHOT || os.tmpdir();
+const pad = (n) => String(n).padStart(2, '0');
+
+function homeJson() {
+  const now = new Date(), hours = [], days = [];
+  for (let i = 0; i < 24; i++) hours.push({ h: pad((now.getHours() + i) % 24) + ':00', t: 18, kind: 'partly', pop: 0 });
+  for (let i = 0; i < 7; i++) { const d = new Date(now.getTime() + i * 86400000); days.push({ d: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, hi: 21, lo: 12, code: 2, kind: 'partly', pop: 0 }); }
+  return { t: Date.now() / 1000, app: 22, weather: { now: { t: 18, feels: 18, hum: 60, wind: 8, wdir: 10, code: 2, kind: 'partly', day: 1 }, hours, days } };
+}
+
+/** the NAS: its events (t / at on its own clock), their stills; `missing` ids answer 404 */
+function makeNas(jpg) {
+  const nas = { events: [], missing: new Set(), n: 0, asked: [], jpgAsked: [] };
+  nas.add = (label, agoS, extra) => {
+    const id = 'c0ffee' + pad(++nas.n).padStart(6, '0'), now = Date.now() / 1000;
+    nas.events.push(Object.assign({ id, t: now + nas.n * 0.001, at: now - agoS, cam: 'Cam2', label, jpg: true, vid: false, from: 0, till: 0 }, extra || {}));
+    return id;
+  };
+  nas.route = (q, search, route) => {
+    if (q === 'farida/events') {
+      nas.asked.push(search);
+      const since = +(new URLSearchParams(search).get('since') || 0);
+      const items = nas.events.filter((e) => e.t > since).sort((a, b) => a.t - b.t).slice(-20);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ now: Date.now() / 1000, items }) });
+    }
+    const m = /^farida\/event\/([0-9a-f]{12})\.jpg$/.exec(q);
+    if (m) {
+      nas.jpgAsked.push(m[1]);
+      if (nas.missing.has(m[1]) || !nas.events.some((e) => e.id === m[1])) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"gone"}' });
+      return route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpg[nas.events.findIndex((e) => e.id === m[1]) % jpg.length] });
+    }
+    return null;
+  };
+  return nas;
+}
+
+async function open(b, nas, place) {
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: 'Africa/Cairo' });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/502|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  await page.route('https://farida.app/**', async (route) => {
+    const req = route.request(), u = new URL(req.url());
+    const p = decodeURIComponent(u.pathname).replace(/^\//, '') || 'index.html';
+    if (p.startsWith('nas/')) {
+      const q = p.slice(4);
+      if (req.method() === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+      if (q === 'farida/home.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(homeJson()) });
+      const r = nas.route(q, u.search, route);
+      if (r) return r;
+      return route.fulfill({ status: 404, body: '{}' });
+    }
+    const base = p.startsWith('voice/') ? WEBAPP : ASSETS, f = path.join(base, p.replace(/^voice\//, ''));
+    if (!f.startsWith(base) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
+    route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
+  });
+  await page.addInitScript((place) => {
+    window.__perr = []; window.__clips = []; window.__clipModes = []; window.__clipAnswer = 'ok'; window.__clipResult = '';
+    const net = place === 'home' ? { type: 'wifi', via: 'lan', at: Date.now(), h24: true } : { type: 'cell', via: 'ts' };
+    window.FaridaNative = { version: () => 22, diag: () => JSON.stringify({ bat: { level: 80, charging: true, plugged: 'ac', temp: 31 }, net: Object.assign({}, net, place === 'home' ? { at: Date.now() } : {}), mob: 0, lux: -1, t: Date.now() }),
+      cams: () => {}, update: () => {}, owner: () => false, brightness: () => {}, log: () => {}, audioMode: () => {}, silent: () => {}, savePhoto: () => 'ok',
+      pageError: (l) => window.__perr.push(l), ready: () => {}, lux: () => -1, diagNow: () => {}, tsState: () => '{"state":"Running"}',
+      clip: (json) => { window.__clips.push(json); window.__clipModes.push(window.FaridaUI ? FaridaUI.mode : '?'); return window.__clipAnswer; }, clipResult: () => window.__clipResult };
+    try {
+      if (!sessionStorage.getItem('seenT')) {
+        sessionStorage.setItem('seenT', '1');
+        const t = Date.now();
+        localStorage.setItem('officePlace', JSON.stringify(place === 'home'
+          ? { place: 'home', prev: 'home', since: t - 3600000, foreign: false, type: 'wifi', via: 'lan', lastAt: t, lanSureAt: t, jolt: 0, outAt: 0 }
+          : { place: 'away', prev: 'away', since: t - 3600000, foreign: false, type: 'cell', via: 'ts', lastAt: t, lanSureAt: 0, jolt: t - 3600000, outAt: t }));
+        // today's morning moment already ran (morning.js takes the stage at his first face of the day, also at 15:30)
+        localStorage.setItem('morning', JSON.stringify({ said: '2026-12-20', card: '2026-12-20', talk: '2026-12-20' }));
+      }
+    } catch (e) {}
+  }, place);
+  await page.goto('https://farida.app/index.html?noears&nofx&day');
+  await page.waitForTimeout(1500);
+  // a fixed afternoon (15:30 Cairo, ticking): far from a prayer's calm minutes (its morning: seeded as done above)
+  await page.evaluate(() => { const t0 = Date.now(), base = new Date(2026, 11, 20, 15, 30).getTime(); FaridaPlug.clock = () => new Date(base + Date.now() - t0); });
+  return { ctx, page, errs };
+}
+
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); else if (process.env.VERBOSE) console.log('ok  ' + what.slice(0, 300)); };
+async function until(page, fn, ms) {
+  for (let t = 0; t < ms; t += 150) { if (await page.evaluate(fn)) return true; await page.waitForTimeout(150); }
+  return false;
+}
+const view = (page) => page.evaluate(() => {
+  const s = document.getElementById('screen-seen'), tiles = s ? Array.prototype.slice.call(s.querySelectorAll('.sntile')) : [];
+  return { mode: FaridaUI.mode, shown: FaridaPlug.shown(), on: !!(s && s.classList.contains('on')), title: s ? s.querySelector('.snt').textContent : '',
+    more: s ? s.querySelector('.snmore').textContent : '', state: FaridaSeen.state(),
+    tiles: tiles.map((t) => { const im = t.querySelector('img.snimg'), r = t.getBoundingClientRect();
+      return { label: t.querySelector('.snl').textContent, time: t.querySelector('.snw').textContent, pic: t.classList.contains('pic'), w: im ? im.naturalWidth : 0,
+        box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }; }) };
+});
+const diag = (page) => page.evaluate(() => ({ perr: window.__perr.slice(), plug: FaridaPlug.errors.slice(), ring: FaridaDiag.ring.filter((l) => /load:|seen|promise/.test(l)) }));
+
+(async () => {
+  const b = await chromium.launch();
+  // real JPEGs (a gate, someone at it), made by the browser itself
+  const scratch = await b.newPage();
+  const jpg = [];
+  for (const [sky, coat] of [['#33506b', '#c0392b'], ['#4a3b2b', '#2e86c1'], ['#28343c', '#27ae60']]) {
+    jpg.push(Buffer.from(await scratch.evaluate(([sky, coat]) => {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d');
+      const gr = g.createLinearGradient(0, 0, 0, 360); gr.addColorStop(0, sky); gr.addColorStop(1, '#111'); g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
+      g.fillStyle = '#6d6d6d'; g.fillRect(60, 90, 220, 270); g.fillRect(360, 90, 220, 270);
+      g.strokeStyle = '#2b2b2b'; g.lineWidth = 6; for (let x = 80; x < 280; x += 28) { g.beginPath(); g.moveTo(x, 100); g.lineTo(x, 350); g.stroke(); }
+      g.fillStyle = '#e0b48a'; g.beginPath(); g.arc(320, 170, 26, 0, Math.PI * 2); g.fill();
+      g.fillStyle = coat; g.fillRect(292, 200, 56, 110); g.fillStyle = '#222'; g.fillRect(296, 310, 20, 48); g.fillRect(324, 310, 20, 48);
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '16px monospace'; g.fillText('CAM2  2026-12-20', 16, 24);
+      return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+    }, [sky, coat]), 'base64'));
+  }
+  await scratch.close();
+  check(jpg.every((x) => x.length > 2000 && x[0] === 0xff && x[1] === 0xd8), 'test JPEGs made');
+
+  // ===== A. away: a card without his face; his face → the still; a grid with «+N»
+  {
+    const nas = makeNas(jpg);
+    const { ctx, page, errs } = await open(b, nas, 'away');
+    check(await page.evaluate(() => !!window.FaridaSeen && !FaridaSeen.stub && Office.place() === 'away' && !Office.houseOk()), 'A: seen.js loaded; away, no face yet: ' +
+      JSON.stringify(await page.evaluate(() => [!!window.FaridaSeen, Office.place(), Office.houseOk()])));
+    const e1 = nas.add('البوابة', 20);
+    await page.evaluate(() => FaridaSeen.poll());
+    await page.waitForTimeout(400);
+    const card = await page.evaluate(() => { const c = document.querySelector('.plugcard.on'); return c ? c.textContent : ''; });
+    check(/الكاميرا شافت حد/.test(card) && /عند البوابة الساعة [٠-٩]+:[٠-٩]{2} م/.test(card) && /دوس عشان تشوف/.test(card), 'A: no face: the card «الكاميرا شافت حد / عند البوابة الساعة … / دوس عشان تشوف»: ' + card);
+    let v = await view(page);
+    check(v.shown === '' && v.mode === 'face' && v.state.why === 'his face' && nas.jpgAsked.length === 0, 'A: no picture without his face: ' + JSON.stringify([v.shown, v.mode, v.state.why, nas.jpgAsked]));
+    await page.screenshot({ path: path.join(SHOT, 'seen_card.png') });
+    // his face
+    await page.evaluate(() => FaridaPlug.emit('seen', { who: 'owner', pid: 'o1' }));
+    check(await until(page, () => FaridaUI.mode === 'seen', 8000), 'A: his face: the still comes by itself: ' + JSON.stringify((await view(page)).state));
+    await page.waitForTimeout(1600);
+    v = await view(page);
+    check(v.on && v.title === 'الكاميرا شافت حد' && v.tiles.length === 1 && v.tiles[0].label === 'البوابة' && /^[٠-٩]+:[٠-٩]{2} م$/.test(v.tiles[0].time),
+      'A: the still screen: its title, the place and time: ' + JSON.stringify(v).slice(0, 600));
+    check(!!v.tiles[0] && v.tiles[0].pic && v.tiles[0].w === 640, 'A: the real picture decoded and shown: ' + JSON.stringify(v.tiles[0]));
+    check(!!v.tiles[0] && v.tiles[0].box[2] > 1000 && v.tiles[0].box[3] > 500, 'A: one still: the whole screen under her eyes: ' + JSON.stringify(v.tiles[0] && v.tiles[0].box));
+    check(nas.jpgAsked.indexOf(e1) >= 0, 'A: its still asked at nas/farida/event/<id>.jpg');
+    check(await page.evaluate(() => !document.querySelector('.plugcard.on')), 'A: its picture came: the card «دوس عشان تشوف» went (it sat over the still)');
+    await page.screenshot({ path: path.join(SHOT, 'seen_one.png') });
+    // a tap: back into her eyes, the object URL revoked
+    await page.mouse.click(640, 560);
+    check(await until(page, () => FaridaUI.mode === 'face' && FaridaPlug.shown() === '', 3000), 'A: a tap: back to her face');
+    check(await page.evaluate(() => document.querySelectorAll('#screen-seen .sntile').length === 0), 'A: its tiles gone');
+    // three more within 90 s (one still missing) and an older one
+    nas.add('الجنينة', 400);
+    const e2 = nas.add('الجراج', 50), e3 = nas.add('البوابة', 30), e4 = nas.add('السطح', 10);
+    nas.missing.add(e3);
+    await page.evaluate(() => FaridaSeen.poll());
+    check(await until(page, () => FaridaUI.mode === 'seen', 8000), 'A: three more (his face a moment ago): the screen: ' + JSON.stringify((await view(page)).state));
+    await page.waitForTimeout(1600);
+    v = await view(page);
+    check(v.tiles.length === 3 && v.tiles.map((t) => t.label).join(',') === 'السطح,البوابة,الجراج' && v.more === '+١', 'A: a grid, newest first, «+١»: ' + JSON.stringify(v).slice(0, 700));
+    const byLabel = {}; v.tiles.forEach((t) => { byLabel[t.label] = t; });
+    check(v.tiles.length === 3 && byLabel['السطح'].pic && byLabel['الجراج'].pic && !byLabel['البوابة'].pic && byLabel['البوابة'].time, 'A: the missing still (404): its place and time only: ' + JSON.stringify(v.tiles));
+    check(v.tiles.length === 3 && v.tiles[0].box[0] > v.tiles[1].box[0] && v.tiles[2].box[1] > v.tiles[0].box[1], 'A: 2x2 from the right, the third below: ' + JSON.stringify(v.tiles.map((t) => t.box)));
+    await page.screenshot({ path: path.join(SHOT, 'seen_grid.png') });
+    // his face gone (2 min on her clock): the next event is a card again; a tap on it (his deliberate tap) opens its still
+    await page.mouse.click(640, 560);
+    check(await until(page, () => FaridaUI.mode === 'face' && FaridaPlug.shown() === '', 3000), 'A: a tap: back to her face (2)');
+    await page.evaluate(() => { const c0 = FaridaPlug.clock, k = 120000; FaridaPlug.clock = () => new Date(c0().getTime() + k); });
+    check(await page.evaluate(() => !Office.houseOk()), 'A: his face 2 min ago: not his house now');
+    const e5 = nas.add('الجراج', 5);
+    await page.evaluate(() => FaridaSeen.poll());
+    check(await until(page, () => !!document.querySelector('.plugcard.on') && /عند الجراج/.test(document.querySelector('.plugcard.on').textContent), 3000), 'A: no face: a card again');
+    const box = await page.evaluate(() => { const r = document.querySelector('.plugcard.on').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await page.mouse.click(box[0], box[1]);
+    check(await until(page, () => FaridaUI.mode === 'seen', 6000), 'A: a tap on the card: its still: ' + JSON.stringify((await view(page)).state));
+    await page.waitForTimeout(1200);
+    v = await view(page);
+    check(v.tiles.length === 1 && v.tiles[0].label === 'الجراج' && v.tiles[0].pic && await page.evaluate(() => !document.querySelector('.plugcard.on')),
+      'A: the card\'s event, its picture, the card gone: ' + JSON.stringify(v.tiles));
+    check(nas.jpgAsked.indexOf(e5) >= 0, 'A: its still asked after the tap');
+    const d = await diag(page);
+    check(errs.length === 0 && d.perr.length === 0 && d.plug.length === 0 && d.ring.length === 0, 'A: no errors (a missing still is no page error): ' + JSON.stringify([errs, d]).slice(0, 800));
+    void e2; void e4;
+    await ctx.close();
+  }
+
+  // ===== B. at home: the video; nothing played → the still; her heartbeat, her tool
+  {
+    const nas = makeNas(jpg);
+    const { ctx, page, errs } = await open(b, nas, 'home');
+    check(await page.evaluate(() => Office.place() === 'home'), 'B: at home');
+    const v1 = nas.add('البوابة', 20, { vid: true, from: 2, till: 8.5 });
+    await page.evaluate(() => FaridaSeen.poll());
+    check(await until(page, () => window.__clips.length === 1, 6000), 'B: a fresh event with its clip: FaridaNative.clip: ' + JSON.stringify(await page.evaluate(() => FaridaSeen.state())));
+    const sent = await page.evaluate(() => window.__clips[0]);
+    let o = null; try { o = JSON.parse(sent); } catch (e) { o = null; }
+    check(o && Object.keys(o).join(',') === 'items,sound' && o.sound === false && o.items.length === 1 && Object.keys(o.items[0]).join(',') === 'id,label,time,from,till' &&
+      o.items[0].id === v1 && o.items[0].label === 'البوابة' && /^[٠-٩]+:[٠-٩]{2} [صم]$/.test(o.items[0].time) && o.items[0].from === 2 && o.items[0].till === 8.5, 'B: the agreed JSON: ' + sent);
+    check(await page.evaluate(() => FaridaPlug.shown() === '' && FaridaSeen.state().run.phase === 'clip'), 'B: no still while the video plays');
+    // the player: nothing played
+    await page.evaluate((id) => { window.onNativePause(); window.__clipResult = JSON.stringify({ ids: [id], ok: false, why: 'no picture', played: 0, at: Date.now() }); window.onNativeResume(); }, v1);
+    check(await until(page, () => FaridaUI.mode === 'seen', 6000), 'B: nothing played: the still instead');
+    await page.waitForTimeout(1500);
+    const v = await view(page);
+    check(v.tiles.length === 1 && v.tiles[0].pic && v.tiles[0].w === 640 && v.tiles[0].label === 'البوابة', 'B: its still: ' + JSON.stringify(v.tiles));
+    const hb = await page.evaluate(() => decodeURIComponent(window.faridaHb()));
+    check(/sn:g1-s1-v0-f1-c0/.test(hb), 'B: her heartbeat carries sn: ' + hb);
+    await page.mouse.click(640, 560);
+    await until(page, () => FaridaUI.mode === 'face', 3000);
+    // her tool: the newest again (a fresh clip at home: the video)
+    check(await page.evaluate(() => FaridaPlug.has('show_camera_event') && FaridaPlug.isHouse('show_camera_event')), 'B: her tool show_camera_event (a house tool)');
+    const r = await page.evaluate(() => FaridaPlug.run({ name: 'show_camera_event', args: {} }));
+    check(r && /^آخر مرة الكاميرات شافت حد: عند البوابة الساعة/.test(r.result) && /الفيديو/.test(r.result) && await page.evaluate(() => window.__clips.length === 2), 'B: her tool: the video again: ' + JSON.stringify(r));
+    await page.evaluate((id) => { window.onNativePause(); window.__clipResult = JSON.stringify({ ids: [id], ok: true, why: '', played: 1, at: Date.now() }); window.onNativeResume(); }, v1);
+    check(await until(page, () => !FaridaSeen.state().run && /-v1-/.test(FaridaSeen.hb()), 4000), 'B: the player played it: ' + await page.evaluate(() => FaridaSeen.hb()));
+    // her still screen up (by voice) and a fresh clip comes: the screen goes first (app.js's way back to her face closes
+    // whatever plays over the page, so a video never starts under a screen app.js will take back), then the video
+    await page.evaluate(() => FaridaPlug.showScreen('seen'));
+    check(await until(page, () => FaridaUI.mode === 'seen', 6000), 'B: by voice: her still screen');
+    const v2 = nas.add('الجراج', 10, { vid: true, from: 1, till: 6 });
+    await page.evaluate(() => FaridaSeen.poll());
+    check(await until(page, () => window.__clips.length === 3, 8000), 'B: then the video: ' + JSON.stringify(await page.evaluate(() => [FaridaUI.mode, FaridaSeen.state()])));
+    const modes = await page.evaluate(() => window.__clipModes.slice());
+    check(modes.length === 3 && modes.every((m) => m === 'face'), 'B: every video started on her face, never under a screen: ' + JSON.stringify(modes));
+    await page.evaluate((id) => { window.onNativePause(); window.__clipResult = JSON.stringify({ ids: [id], ok: true, why: '', played: 1, at: Date.now() }); window.onNativeResume(); }, v2);
+    check(await until(page, () => !FaridaSeen.state().run, 4000), 'B: that video over');
+    // her tool while the weather is up (by voice: app.js takes it back after a minute, closing what plays over the page):
+    // the weather goes first, then the video on her face
+    await page.evaluate(() => FaridaUI.show('weather'));
+    check(await until(page, () => FaridaUI.mode === 'weather', 6000), 'B: the weather by voice');
+    const r2 = await page.evaluate(() => FaridaPlug.run({ name: 'show_camera_event', args: {} }));
+    check(r2 && /الفيديو/.test(r2.result), 'B: her tool over the weather: the video: ' + JSON.stringify(r2));
+    check(await until(page, () => window.__clips.length === 4, 8000), 'B: her tool over the weather: then the video: ' + JSON.stringify(await page.evaluate(() => [FaridaUI.mode, FaridaSeen.state()])));
+    const modes2 = await page.evaluate(() => window.__clipModes.slice());
+    check(modes2.length === 4 && modes2[3] === 'face', 'B: her tool\'s video started on her face, not under the weather: ' + JSON.stringify(modes2));
+    await page.evaluate((id) => { window.onNativePause(); window.__clipResult = JSON.stringify({ ids: [id], ok: true, why: '', played: 1, at: Date.now() }); window.onNativeResume(); }, v2);
+    check(await until(page, () => !FaridaSeen.state().run, 4000), 'B: her tool\'s video over');
+    const d = await diag(page);
+    check(errs.length === 0 && d.perr.length === 0 && d.plug.length === 0 && d.ring.length === 0, 'B: no errors: ' + JSON.stringify([errs, d]).slice(0, 800));
+    await ctx.close();
+  }
+
+  await b.close();
+  if (fails.length) { console.log('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
+  console.log('no errors');
+})().catch((e) => { console.log('FAIL: crashed: ' + (e && e.stack || e)); process.exit(1); });

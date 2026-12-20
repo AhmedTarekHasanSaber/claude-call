@@ -182,6 +182,9 @@ final class Nas {
     static final class Res {
         int code; byte[] body = new byte[0]; String type = "application/json";
         boolean ts;   // answered (or not) over Tailscale, out of the house
+        /** build 23 (POSTs): the body may have reached the NAS (so it is never sent again); why it failed, in words
+         *  with no address, port or key in them ("" when it answered) */
+        boolean sent; String err = "";
         String text() { try { return new String(body, "UTF-8"); } catch (Exception e) { return ""; } }
     }
 
@@ -211,24 +214,70 @@ final class Nas {
         return r;
     }
 
-    /** A JSON POST to the NAS (Farida 2: /farida/cmd, /farida/devices), with her key. code 0 = no answer. */
+    /** A JSON POST to the NAS (Farida 2: /farida/cmd, /farida/devices), with her key. code = the HTTP status, 0 = no
+     *  answer (it couldn't reach the NAS, or broke before any answer), -1 = no answer in time (it may have arrived). */
     static Res post(Context c, String path, String json, int timeoutMs) { return post(c, path, json, timeoutMs, "POST"); }
 
-    /** The same with another method (PUT /farida/people, phase 2). */
+    /** The same with another method (PUT /farida/people, phase 2). A POST is never sent twice, with one exception (build
+     *  23, Dec 20: at the office the tablet sees a Wi-Fi with the house's numbers, and her POSTs to the house's Wi-Fi
+     *  address went nowhere): when the home Wi-Fi address couldn't even be connected to (nothing was sent) and the NAS
+     *  has a Tailscale way, it is sent once that way, within the same time. A read timeout (-1) is never sent again:
+     *  the NAS may be working on it. */
     static Res post(Context c, String path, String json, int timeoutMs, String method) {
         String b = base(c);
+        long end = System.currentTimeMillis() + Math.max(1000, timeoutMs);   // (after base(): a search of the Wi-Fi can take 20 s)
+        Res r;
+        if (b.isEmpty()) { r = new Res(); r.err = "no way to the NAS"; saw(r); return r; }
+        byte[] body;
+        try { body = (json == null ? "{}" : json).getBytes("UTF-8"); } catch (Exception e) { body = new byte[0]; }
+        r = send(b, path, body, end, method, key(c));
+        r.ts = viaTs(b);
+        if (r.code <= 0 && r.ts) Ts.forgetForward();
+        // only a Wi-Fi address that couldn't be reached counts as failed here (then Tailscale for 10 min); one that took
+        // the POST and was slow to answer works (a long job of the NAS's must not send her «away»)
+        if (r.code == 0 && !r.ts) lanFailed(c);
+        if (r.code == 0 && !r.sent && !r.ts) {
+            String t = tsBase(c);
+            if (!t.isEmpty() && !t.equals(b) && end - System.currentTimeMillis() > 2000) {
+                String why = r.err;
+                r = send(t, path, body, end, method, key(c));
+                r.ts = true;
+                // a slow answer (-1) came through Tailscale: the way works, only the NAS was slow (not a miss of her node)
+                if (r.code <= 0) Ts.forgetForward();
+                if (r.code == 0) Ts.missed(); else Ts.reached();
+                if (r.code <= 0) r.err = "wifi: " + why + " | ts: " + r.err;
+            }
+        }
+        saw(r);
+        return r;
+    }
+
+    /** One POST to one base, by phases: 0 connecting (nothing sent), 1 sending the body (it may have gone), 2 waiting for
+     *  and reading the answer. Android's HttpURLConnection says a connect timeout as SocketTimeoutException too, so the
+     *  phase, not the exception's class, tells a read timeout. */
+    private static Res send(String b, String path, byte[] body, long end, String method, String key) {
         Res r = new Res();
-        if (b.isEmpty()) return r;
         HttpURLConnection h = null;
+        int stage = 0;
+        final java.util.concurrent.atomic.AtomicBoolean cut = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.TimerTask stop = null;
         try {
-            byte[] body = (json == null ? "{}" : json).getBytes("UTF-8");
+            int left = (int) Math.max(1000, end - System.currentTimeMillis());
             h = (HttpURLConnection) new URL(b + "/" + path).openConnection();
-            h.setConnectTimeout(Math.min(timeoutMs, 4000)); h.setReadTimeout(timeoutMs);
+            // the read timeout counts per read and starts after a connect that may itself take 4 s: the deadline is kept
+            // by cutting the connection at it (else the page's own timer ran out first and never heard why)
+            final HttpURLConnection hh = h;
+            stop = new java.util.TimerTask() { @Override public void run() { cut.set(true); try { hh.disconnect(); } catch (Throwable ignored) { } } };
+            CUT.schedule(stop, left);
+            h.setConnectTimeout(Math.min(left, 4000)); h.setReadTimeout(left);
             h.setUseCaches(false); h.setDoOutput(true); h.setRequestMethod(method);
             h.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-            h.setRequestProperty("X-Farida-Key", key(c));
+            h.setRequestProperty("X-Farida-Key", key);
             h.setFixedLengthStreamingMode(body.length);
+            h.connect();
+            stage = 1; r.sent = true;
             try (java.io.OutputStream o = h.getOutputStream()) { o.write(body); }
+            stage = 2;
             r.code = h.getResponseCode();
             if (h.getContentType() != null) r.type = h.getContentType();
             InputStream in = r.code < 400 ? h.getInputStream() : h.getErrorStream();
@@ -239,15 +288,35 @@ final class Nas {
                 in.close();
                 r.body = o.toByteArray();
             }
+            if (cut.get()) throw new java.net.SocketTimeoutException("deadline");   // (a cut read may end like the body's end)
         } catch (Exception e) {
-            r.code = 0;
+            // a read timeout, or the deadline once the body may have gone = -1 (it may be worked on); before that = 0
+            boolean timeout = stage >= 1 && cut.get() || stage == 2 && e instanceof java.net.SocketTimeoutException;
+            if (r.code <= 0 || timeout) { r.code = timeout ? -1 : 0; r.body = new byte[0]; }   // (answered, then the body broke: the status stays)
+            r.err = (stage == 0 ? "connect " : stage == 1 ? "send " : "answer ") + (cut.get() ? "deadline " : "") + why(e);
         } finally {
+            if (stop != null) stop.cancel();
             if (h != null) h.disconnect();
         }
-        r.ts = viaTs(b);
-        if (r.code == 0) { if (r.ts) Ts.forgetForward(); else lanFailed(c); }   // the next call goes the other way (a POST is never sent twice by itself)
-        saw(r);
         return r;
+    }
+
+    /** one daemon thread that cuts a POST at its deadline (Timer tasks are tiny: a disconnect) */
+    private static final java.util.Timer CUT = new java.util.Timer("nas-deadline", true);
+
+    /** An exception in a few words for her page and her report: its class and message with no address, port, URL or key */
+    static String why(Throwable e) {
+        String m = e.getMessage() == null ? "" : e.getMessage();
+        m = m.replaceAll("[a-z]+://\\S+", "<url>")
+             .replaceAll("AIza[0-9A-Za-z_\\-]{10,}", "<key>")
+             .replaceAll("/?\\b\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?\\b", "<addr>")
+             .replaceAll("\\[?\\b[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){2,7}\\]?(:\\d+)?", "<addr>")
+             .replaceAll("\\(port \\d+\\)", "(port)")
+             .replaceAll("\\bport \\d+", "port")
+             .replaceAll("[0-9A-Za-z_\\-]{24,}", "<x>")
+             .replaceAll("\\s+", " ").trim();
+        String s = e.getClass().getSimpleName() + (m.isEmpty() ? "" : ": " + m);
+        return s.length() > 140 ? s.substring(0, 140) : s;
     }
 
     /** A path on the NAS (e.g. "farida/home.json?v=1"); looks for the NAS again once when the saved one is gone. */

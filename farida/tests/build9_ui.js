@@ -110,7 +110,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const conf = { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3 };
-  const PARTS = ['FaridaPlug', 'Office', 'Prayer', 'Moments', 'Body', 'FaridaMorning', 'FaridaWhatsNew', 'FaridaTie', 'FaridaAlive'];
+  const PARTS = ['FaridaPlug', 'Office', 'Prayer', 'Moments', 'Body', 'FaridaMorning', 'FaridaWhatsNew', 'FaridaTie', 'FaridaAlive', 'FaridaSeen'];
 
   // ===== A. an old WebView: every part loads, no error, the update 8 → 9 seen
   {
@@ -185,6 +185,10 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   await toolCall(page, 'house_status', {}); await page.waitForTimeout(600);
   const hs = await lastResp(page, 'house_status');
   check(hs && !/^\s*$/.test(JSON.stringify(hs)) && await page.evaluate(() => !window.__nat.some((x) => /^post farida\/cmd/.test(x))), 'C: away, his face not seen: house_status refused, nothing sent: ' + JSON.stringify(hs).slice(0, 200));
+  // build 23: at work a name check needs someone around (a face in the last 2 min, or a voice right at her); the office's
+  // refusals ride her heartbeat (`pol`)
+  const pl = await page.evaluate(() => ({ near: FaridaPlug.policy('namecheck', { gated: false, burst: 'x1', first: true, near: true }), pol: Office.pol(), hb: Talk.hb().pol, refund: Office.refund('x1') }));
+  check(pl.near === true && /^nf\d+\.nt\d+$/.test(pl.pol) && pl.hb === pl.pol && pl.refund === true, 'C: away, a voice right at her may be checked; the office\'s refusals in her heartbeat: ' + JSON.stringify(pl));
   await page.evaluate(() => Talk.close('test'));
   await page.waitForTimeout(500);
 

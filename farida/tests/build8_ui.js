@@ -191,7 +191,8 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     'D: sleep = the bulb down, a tug, a flicker, the light off, the bulb up (≈2.5-3.5 s): ' + JSON.stringify(ls));
   check(await page.evaluate(() => window.__bright.every((v) => v >= 1)), 'D: asleep, still full brightness');
   check(await page.evaluate(() => Talk.wakeUp('test') && Face.state === 'idle' && !Face.dozing && Face.shut), 'D: Talk.wakeUp → awake at once, her lids held shut in the dark');
-  await page.waitForTimeout(2900);
+  await page.waitForTimeout(1000);   // the wake chain is ~2.7 s of animations: wait for its end (a loaded machine is slower)
+  await page.waitForFunction(() => !Lamp.busy, null, { timeout: 6000 }).catch(() => {});
   const lw = await page.evaluate(() => ({ dark: Lamp.dark, steps: Lamp.last && Lamp.last.steps, night: +getComputedStyle(document.getElementById('night')).opacity, shut: Face.shut, out: document.body.classList.contains('lightsout') }));
   check(!lw.dark && !lw.out && lw.night < .05 && !lw.shut && JSON.stringify(lw.steps) === '["down","tug","on","up"]', 'D: wake = the bulb down, a tug, the light on, eyes open, the bulb up: ' + JSON.stringify(lw));
   // a wake in the middle of falling asleep: no darkness at all, the bulb just goes back

@@ -7,9 +7,12 @@
 //     in one sentence, that they're his only;
 //  2. a new face gets no police act and no siren (policy "police"): happy eyes, a waving hand and «أهلاً، أنا فريدة»
 //     instead, once per person per day;
-//  3. a name check (talk.js's REST call on a burst of speech) only with a face in front in the last 20 s, ≤ 40 an hour
-//     (policy "namecheck"); the gated-Live fallback only with HIS face in front in the last 20 s, ≤ 2 an hour, so office
-//     chatter never opens a session;
+//  3. a name check (talk.js sends a burst of speech to her ears) only with someone around: a face in front in the last
+//     2 min, or a voice right at her (a near-field burst); one token per burst (its first window takes it, the later
+//     windows of the same burst ride on it, a burst dropped before it was sent gets it back), 150 an hour (15 at once) on
+//     a Wi-Fi, 40 an hour (8 at once) on mobile data (policy "namecheck"; refusals counted for her heartbeat, `pol`);
+//     the gated-Live fallback only with HIS face in front in the last 20 s, ≤ 2 an hour, so office chatter never opens a
+//     session;
 //  4. today's mobile data (build 8's Diag.mobileToday() through the feed) small next to the talk minutes (#mins), a total
 //     per day kept on the tablet; her prompt knows the place (context "place", order 20);
 //  5. no loud mood sound: policy "sounds" says no to siren / police / loud kinds, and Face.siren stays quiet.
@@ -27,9 +30,11 @@
   var KEY_PLACE = "officePlace", KEY_DATA = "officeData", KEY_HI = "officeHi";
   var CFG = {
     houseMs: 60000,             // the house's tools: his face in front in the last 60 s
-    checkFaceMs: 20000,         // a name check: a face in front in the last 20 s
-    checksPerHour: 40,          // ... at most 40 in any hour (8 at once, then one more every 112 s)
+    checkFaceMs: 120000,        // a name check: a face in front in the last 2 min (or a voice right at her)
+    checksPerHour: 40,          // ... on mobile data at most 40 in any hour (8 at once, then one more every 112 s)
     checksBurst: 8,
+    wifiPerHour: 150,           // ... on a Wi-Fi 150 (15 at once): her ears are on the NAS, no data is paid for
+    wifiBurst: 15,
     gatedOwnerMs: 20000,        // the gated-Live fallback: only with HIS face in the last 20 s
     gatedPerHour: 2,            // ... at most 2 in any hour
     switchN: 2,                 // readings that agree before the place changes
@@ -427,8 +432,10 @@
     return helloOk(tid, t);
   }
 
-  // ---------------------------------------------------------------- 3. name checks: only with a face in front, rationed
-  var checkB = null, gatedB = null, chatterAt = 0;
+  // ---------------------------------------------------------------- 3. name checks: only with someone around, rationed
+  var checkB = {}, gatedB = null, chatterAt = 0;
+  var held = {}, heldIds = [];          // burst id -> the bucket its token came from (given back if it was never sent)
+  var pol = { nf: 0, nt: 0 };           // refusals: nobody around / no token left (her heartbeat, `pol`)
   function bucket(perHour, burst) {   // ≤ perHour in ANY hour: burst at once, the rest spread over the hour
     burst = Math.max(1, Math.min(burst, perHour));
     return { cap: burst, rate: Math.max(0, perHour - burst) / 3600000, n: burst, at: 0 };
@@ -441,21 +448,52 @@
     return true;
   }
   function chatter(t) {   // rationed while HE is in front: tell him how to reach her (a tap), at most once per 30 min
-    if ((chatterAt && t >= chatterAt && t - chatterAt < CFG.chatterCardMs) || ownerAgo(t) > CFG.checkFaceMs || silent() || night()) return;
+    if ((chatterAt && t >= chatterAt && t - chatterAt < CFG.chatterCardMs) || ownerAgo(t) > CFG.gatedOwnerMs || silent() || night()) return;
     chatterAt = t;
     card({ icon: icon(ICON.tap), title: "الكلام كتير حواليّا", lines: ["بوفّر الداتا: لو مسمعتكش المس وشّي"], ms: 7000 });
   }
+  /** the bucket of the line she's on: a Wi-Fi costs nothing, mobile data is his */
+  function checkBucket() {
+    var wifi = st.type === "wifi", k = wifi ? "wifi" : "cell";
+    return checkB[k] || (checkB[k] = wifi ? bucket(CFG.wifiPerHour, CFG.wifiBurst) : bucket(CFG.checksPerHour, CFG.checksBurst));
+  }
+  /** info: {gated, burst (id of the burst of speech), first (its first window asks), near (a voice right at her)} */
   function namecheck(info) {
     if (!away()) return true;
     var t = now();
-    if (info && info.gated) {   // the gated-Live fallback: never on office chatter, only with HIS face just now
-      if (ownerAgo(t) > CFG.gatedOwnerMs) return false;
-      return take(gatedB || (gatedB = bucket(CFG.gatedPerHour, 1)), t);
+    info = info || {};
+    if (info.gated) {   // the gated-Live fallback: never on office chatter, only with HIS face just now
+      if (ownerAgo(t) > CFG.gatedOwnerMs) { pol.nf++; return false; }
+      if (take(gatedB || (gatedB = bucket(CFG.gatedPerHour, 1)), t)) return true;
+      pol.nt++;
+      return false;
     }
-    if (facesWork() && anyAgo(t) > CFG.checkFaceMs) return false;   // nobody in front: the talk around her isn't for her
-    if (take(checkB || (checkB = bucket(CFG.checksPerHour, CFG.checksBurst)), t)) return true;
+    // nobody around and no voice right at her: the talk around her isn't for her (no face pipeline: never deaf, the cap only)
+    if (facesWork() && anyAgo(t) > CFG.checkFaceMs && !info.near) { pol.nf++; return false; }
+    var id = info.burst != null ? String(info.burst) : "";
+    if (id && info.first === false && held[id]) return true;   // a later window of a burst that has its token
+    var b = checkBucket();
+    if (take(b, t)) {
+      if (id) {
+        if (!held[id]) heldIds.push(id);
+        held[id] = b;
+        while (heldIds.length > 40) delete held[heldIds.shift()];
+      }
+      return true;
+    }
+    pol.nt++;
     chatter(t);
     return false;
+  }
+  /** talk.js: this burst was dropped before any of it was sent: its token goes back */
+  function refund(id) {
+    id = id != null ? String(id) : "";
+    var b = held[id];
+    if (!b) return false;
+    delete held[id];
+    for (var i = 0; i < heldIds.length; i++) if (heldIds[i] === id) { heldIds.splice(i, 1); break; }
+    b.n = Math.min(b.cap, b.n + 1);
+    return true;
   }
 
   // ---------------------------------------------------------------- 5. no loud sound at work
@@ -520,7 +558,11 @@
         lastAt: st.lastAt, lanSureAt: st.lanSureAt, jolt: st.jolt, cand: run.cand, candN: run.candN, unsure: run.unsure,
         hellos: hiCount, helloDay: hi.n, owner: !!mem.ownerName };
     },
-    hello: hello
+    hello: hello,
+    /** talk.js: a burst whose first window took a token was never sent (dropped stale, or nothing could hear): give it back */
+    refund: refund,
+    /** her heartbeat (`pol`): the name checks refused so far, «nf<N>.nt<N>» (nf: nobody around, nt: no token left) */
+    pol: function () { return "nf" + pol.nf + ".nt" + pol.nt; }
   };
 
   // ---------------------------------------------------------------- start (never throws)

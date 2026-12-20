@@ -34,13 +34,24 @@
   // fallback stays at 40, so a runaway loop still stops and the minutes still hold
   const BUDGET = { sessions: 120, gated: 40, audioMin: 90 };
   const IDLE_MS = 9000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
-  // the name check (a short generateContent on the burst's sound)
-  // build 9: Google's «-latest» names after the dated ones, so a retired model never silences her (a 404 tries the next)
-  const CHECK = { models: ["gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"], plain: {}, gapMs: 1000, lonelyGapMs: 6000, perDay: 600, perMin: 12, winFrames: 175, minMs: 300,
-    timeout: 9000, maxWins: 4, errRunMax: 3 };
-  /** her name in a transcript: فريدة / فريده / فاريدة / فريد (his male voice), Farida / Fareeda / Frida / Farid */
+  // the name check: her ears on the NAS first (farida/hear), Google's generateContent only while they're really off.
+  // Build 23 (Dec 20, «بنادي عليها مش بتسمع»): the first window goes after ~2 s of a burst (100 frames), the next every
+  // 3.5 s (175 frames) with 1.5 s (75) of the one before, for as long as the burst lasts; one request in flight at a time,
+  // the next `gapMs` after the last ANSWER, one waiting slot that keeps the best window; a window older than 6 s is dropped.
+  // The models: Google's «-latest» names first (a retired dated name never silences her), the NAS's conf may name others
+  // (conf.models.check); a 404 skips a model for the day, a 400 tries it once without the optional fields, then skips it.
+  const CHECK = { models: ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"], plain: {}, gapMs: 400, lonelyGapMs: 6000, perDay: 600, perMin: 12, googleGapMs: 1000,
+    firstFrames: 100, winFrames: 175, overlap: 75, minMs: 300, maxAgeMs: 6000, mergeMax: 300, hearMs: 8000, timeout: 9000, errRunMax: 3 };
+  const MODEL_RE = /^[a-z0-9][a-z0-9.-]{2,80}$/;
+  const CHECK_MODELS = CHECK.models.slice();
+  /** her name in a transcript: فريدة / فريده / فاريدة / فريد (his male voice), Farida / Fareeda / Frida / Farid.
+   *  Build 23: with «يا» in front the NAS's ears may write it short or bent (يا فردة / يافريده / يا فارده, ya freda), so
+   *  «يا» + ف-ر-د counts; a bare فرد / أفراد / فردة (a word of its own) doesn't. */
   const norm = (t) => String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
-  const nameIn = (t) => /فا?ريد/.test(norm(t)) || /\b(farida|fareeda|fareda|faridah|frida|frieda|freeda|fryda|fareedah|farid|fareed|faried)\b/.test(norm(t));
+  const nameIn = (t) => { const s = norm(t); return /فا?ريد/.test(s) || /(^|[^\u0600-\u06FF])يا ?ف[اي]?ر[اي]?د/.test(s) ||
+    /\b(farida|fareeda|fareda|faridah|frida|frieda|freeda|fryda|fareedah|farid|fareed|faried)\b/.test(s) || /\bya ?f[aeiy]{0,2}r[aeiy]{0,2}d/.test(s); };
+  /** a ف-ر-د shaped word that wasn't taken as her name (counted for her heartbeat, `nm`: is her name being missed?) */
+  const nearMiss = (t) => /ف\S{0,2}ر\S{0,2}د/.test(norm(t));
   const BYE = /مع السلامه|باي باي|\bbye\b|goodbye|تصبحي? علي خير|في امان الله/;
 
   const S = {
@@ -58,6 +69,10 @@
     // build 8: the gate's health for her heartbeat (ok / not her / empty transcripts / errors in a row / median ms), the
     // checks of the last minute, a burst waiting for its turn, where her settings came from (nas | cache | none)
     gate: { ok: 0, no: 0, nil: 0, ms: [], errRun: 0, st: "-" }, checkTimes: [], queued: null, confSrc: "none", sleepWhy: "",
+    // build 23: the last window a policy refused (checked after all if a face comes within 5 s), Google's own pause (away:
+    // an hour after a timeout / 429), ف-ر-د words not taken as her name, deaf (nothing can hear her name), the last try
+    // to open while backing off, the page's start (her heartbeat's `pup`)
+    refused: null, gOffUntil: 0, nm: 0, deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
   };
   const log = (line) => {
     const s = new Date().toISOString().slice(11, 19) + " " + line;
@@ -79,9 +94,12 @@
   // (counted apart: Dec 20 the fallback used all 40 while Google's check was refused, and her name opened nothing all day)
   function budget() {
     let b; try { b = JSON.parse(localStorage.getItem("talkBudget") || "null"); } catch (e) { b = null; }
-    if (!b || b.day !== localDay()) b = { day: localDay(), sessions: 0, gated: 0, audioMs: 0, openMs: 0, checks: 0, v: 2 };
+    if (!b || b.day !== localDay()) b = { day: localDay(), sessions: 0, gated: 0, audioMs: 0, openMs: 0, checks: 0, v: 2, gfix: 1 };
     if (b.v !== 2) { b.gated = b.sessions || 0; b.sessions = 0; b.v = 2; }   // an older build's count: it was the fallback's
     b.openMs = b.openMs || 0; b.checks = b.checks || 0; b.gated = b.gated || 0;
+    // build 23, once: Dec 20 the fallback's 40 were used up by office chatter while her ears were refused, so today's
+    // fallback was gone (and with it her last way to hear her name): that day's count starts again, one time only
+    if (!b.gfix) { if (b.gated >= BUDGET.gated) { b.gated = 0; try { log("the fallback's count of today starts again (once)"); } catch (e) {} } b.gfix = 1; saveBudget(b); }
     return b;
   }
   /** the open session's time so far goes into today's count (every second while open, and when it closes) */
@@ -111,28 +129,50 @@
   }
   let nasSeq = 0;
   const nasWait = {};
-  window.__nasCb = (id, code, body) => { const w = nasWait[id]; if (w) { delete nasWait[id]; w(code, body); } };
+  // the bridge's answer (build 23): code = the HTTP status, 0 = never reached the NAS (or the line broke before an
+  // answer), -1 = it took the request but no answer came in time; err = a short reason. An older APK calls with 3 args.
+  window.__nasCb = (id, code, body, err) => { const w = nasWait[id]; if (w) { delete nasWait[id]; w(code, body, err); } };
+  /** a failed POST as an Error: e.code (-1 / 0 / HTTP status), e.kind "timeout" | "unreachable" | "http", e.why */
+  function nasErr(code, b, err) {
+    if (code === -1) return Object.assign(new Error("الـ NAS اتأخر في الرد"), { code: -1, kind: "timeout", why: String(err || "").slice(0, 80) });
+    if (!(code > 0)) return Object.assign(new Error("الـ NAS مش بيرد"), { code: 0, kind: "unreachable", why: String(err || "").slice(0, 80) });
+    return Object.assign(new Error(code === 502 ? "الـ NAS مش بيرد" : (b && b.error) || ("NAS " + code)), { code: code, kind: "http" });
+  }
+  /** build 23: the bridge is told how long the page waits (Java gives up 1.5 s before, and says why); an older APK has
+   *  only the 3-argument call (a wrong count throws): that one from then on */
+  let nat4 = true;
+  function natPost(id, path, json, waitMs) {
+    if (nat4) { try { NAT.nasPost(id, path, json, Math.round(waitMs)); return; } catch (e) { nat4 = false; } }
+    NAT.nasPost(id, path, json);
+  }
   /** POST through the native bridge (the WebView can't proxy a request body); a browser without it uses fetch.
-   *  farida/people (her people's backup, faces.js) is a PUT: the bridge picks the method by the path. */
-  function nasPost(path, obj, ms) {
+   *  farida/people (her people's backup, faces.js) is a PUT: the bridge picks the method by the path.
+   *  o.grace: how long after `ms` the page stops waiting itself (the bridge's own timeout comes first; default 5 s);
+   *  o.late(code): the bridge answered after the page stopped waiting (the NAS is alive, only slow). */
+  function nasPost(path, obj, ms, o) {
+    o = o || {};
     const json = JSON.stringify(obj);
-    const done = (code, body) => {
+    const done = (code, body, err) => {
       let b = null; try { b = JSON.parse(body || "null"); } catch (e) {}
-      if (code === 0 || code === 502) throw new Error("الـ NAS مش بيرد");
-      if (code >= 400) { const e = new Error((b && b.error) || ("NAS " + code)); e.code = code; throw e; }
+      if (!(code >= 200 && code < 400)) throw nasErr(code, b, err);
       S.nasSeen = Date.now();
       return b || {};
     };
     if (NAT && NAT.nasPost) {
       return new Promise((ok, no) => {
         const id = "p" + (++nasSeq) + "-" + Date.now();
-        const t = setTimeout(() => { delete nasWait[id]; no(new Error("الـ NAS مارَدّش")); }, (ms || 30000) + 5000);
-        nasWait[id] = (code, body) => { clearTimeout(t); try { ok(done(code, body)); } catch (e) { no(e); } };
-        NAT.nasPost(id, path, json);
+        const t = setTimeout(() => {   // the last resort: the bridge never called back
+          nasWait[id] = (code) => { if (code > 0) S.nasSeen = Date.now(); try { o.late && o.late(code); } catch (e) {} };
+          setTimeout(() => { delete nasWait[id]; }, 120000);
+          no(nasErr(-1, null, "no answer from the bridge"));
+        }, (ms || 30000) + (o.grace != null ? o.grace : 5000));
+        nasWait[id] = (code, body, err) => { clearTimeout(t); try { ok(done(code, body, err)); } catch (e) { no(e); } };
+        try { natPost(id, path, json, (ms || 30000) + (o.grace != null ? o.grace : 5000)); } catch (e) { clearTimeout(t); delete nasWait[id]; no(nasErr(0, null, e.message)); }
       });
     }
-    return fetch("nas/" + path, { method: path === "farida/people" ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: json })
-      .then(async (r) => done(r.status, await r.text()), () => done(0, ""));
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), (ms || 30000) + (o.grace != null ? o.grace : 5000));
+    return fetch("nas/" + path, { method: path === "farida/people" ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: json, signal: ac.signal })
+      .then(async (r) => { clearTimeout(t); return done(r.status, await r.text()); }, (e) => { clearTimeout(t); return done(e && e.name === "AbortError" ? -1 : 0, "", e && e.message); });
   }
   const nasDevices = (obj) => nasPost("farida/devices", obj, 130000);
 
@@ -147,15 +187,18 @@
     let next = 60000;   // a minute: «عرّفها عليّا» on his phone (conf.enroll) is good for 3 min
     try {
       const c = await nasGet("farida/conf.json", 15000);
-      const had = S.conf && S.conf.key;
-      S.conf = { key: String(c.key || ""), voice: String(c.voice || S.voice), lang: c.lang === "en" ? "en" : "ar", call: String(c.call || ""), v: +c.v || 0, enroll: +c.enroll || 0 };
+      const had = S.conf && S.conf.key, oldKey = S.conf ? S.conf.key : null;
+      S.conf = { key: String(c.key || ""), voice: String(c.voice || S.voice), lang: c.lang === "en" ? "en" : "ar", call: String(c.call || ""), v: +c.v || 0, enroll: +c.enroll || 0,
+        models: c.models && typeof c.models === "object" ? c.models : null, hear: c.hear && typeof c.hear === "object" ? { v: +c.hear.v || 0 } : null };
+      if (oldKey != null && oldKey !== S.conf.key) skipClear();   // a new key: every model gets its chance again
+      applyModels();
       try { localStorage.setItem(CONF_KEY, JSON.stringify(Object.assign({}, S.conf, { enroll: 0, at: Date.now() }))); } catch (e) {}
       if (window.Faces) Faces.onConf(S.conf);
       S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas";
       if (!!had !== !!S.conf.key) log("conf v" + S.conf.v + ": key " + (S.conf.key ? "set" : "none"));
     } catch (e) {
       S.confErr = e.code === 403 ? "not paired" : "no nas"; next = 30000;
-      if (!S.conf) { const c = confCached(); if (c) { S.conf = c; S.confSrc = "cache"; log("conf from the tablet's own copy (the NAS: " + S.confErr + ")"); } }
+      if (!S.conf) { const c = confCached(); if (c) { S.conf = c; S.confSrc = "cache"; applyModels(); log("conf from the tablet's own copy (the NAS: " + S.confErr + ")"); } }
     }
     mood();
     clearTimeout(loadConf.t); loadConf.t = setTimeout(loadConf, next);
@@ -165,7 +208,31 @@
       const r = await fetch("voice/config.json", { cache: "no-store" });
       if (r.ok) { const c = await r.json(); if (Array.isArray(c.models) && c.models.length) S.models = c.models; if (c.voice) S.voice = c.voice; }
     } catch (e) { /* the defaults */ }
+    S.liveBase = S.models.slice();
+    applyModels();
   }
+  /** build 23: the NAS's conf may name the models (conf.models {check: [], live: [], at}): the check's list replaces ours
+   *  when it holds a valid name; the Live models are the phone's config.json list, then the conf's extras */
+  function modelList(l) { return Array.isArray(l) ? l.filter((m) => typeof m === "string" && MODEL_RE.test(m)).slice(0, 8) : []; }
+  function applyModels() {
+    const m = (S.conf && S.conf.models) || {}, chk = modelList(m.check), live = modelList(m.live);
+    CHECK.models = chk.length ? chk : CHECK_MODELS.slice();
+    const base = S.liveBase || S.models;
+    S.models = Array.from(new Set(base.concat(live)));
+  }
+  // a model Google refused for good (404 no such model, a 400 twice) waits for the next day (her own storage, by day)
+  const SKIP_KEY = "faridaSkip";
+  function skipped() {
+    let o = null; try { o = JSON.parse(localStorage.getItem(SKIP_KEY) || "null"); } catch (e) { o = null; }
+    return o && o.day === localDay() && o.m && typeof o.m === "object" ? o.m : {};
+  }
+  function skipModel(m, why) {
+    const s = skipped(); s[m] = why;
+    try { localStorage.setItem(SKIP_KEY, JSON.stringify({ day: localDay(), m: s })); } catch (e) {}
+    log("check: " + m + " skipped for today (" + why + ")");
+  }
+  function skipClear() { try { localStorage.removeItem(SKIP_KEY); } catch (e) {} }
+  const checkModels = () => { const s = skipped(); return CHECK.models.filter((m) => !s[m]); };
 
   // ---- can she talk now? her face and the line under it say why not (never anything that looks broken)
   function why() {
@@ -182,10 +249,26 @@
   }
   /** what's wrong for her eyes: why() + no internet (Gemini unreachable) + the NAS lost after she had her conf */
   function health() {
-    const w = why(); if (w && w !== "wait") return w;
+    const w = why();
+    if (w === "backoff" && deafNow()) return "deaf";
+    if (w && w !== "wait") return w;
     if (S.netDown || navigator.onLine === false) return "net";
     if (S.conf && !S.conf.key && S.confErr && Date.now() - (S.nasSeen || 0) > 3 * 60000) return "nas";
+    if (deafNow()) return "deaf";
     return "";
+  }
+  /** build 23 (Dec 20 «بنادي عليها مش بتسمع»): nothing can hear her name now: her ears on the NAS are off, Google's check
+   *  can't run, and the gated fallback would be refused. Her eyes go grey and the line says a tap still reaches her. */
+  function deafNow() {
+    if (!S.conf || !window.Ears || /[?&]nocheck\b/.test(location.search) || (window.Shush && Shush.silent)) return false;
+    return !earsOn() && !googleOk() && !gatedOk();
+  }
+  /** the gated Live fallback could open now (its count, no backoff, at work only with HIS face in the last 20 s) */
+  function gatedOk() {
+    if (!S.conf || !S.conf.key || why()) return false;
+    if (budget().gated >= BUDGET.gated) return false;
+    try { if (window.Office && Office.place && Office.place() !== "home" && !(Office.ownerSeenAgo() <= 20000)) return false; } catch (e) {}
+    return true;
   }
   let lastMood = null;
   function mood() {
@@ -199,6 +282,7 @@
     else if (h === "nas") note(TX.noNas || "");
     else if (h === "net") note(TX.noNet || "");
     else if (h === "nomic") note(TX.noMic);
+    else if (h === "deaf") note(TX.deaf || "المسني عشان أسمعك");
     else if (h === "day" || h === "budget" || h === "talks") { note(h === "day" ? TX.quotaDay : h === "talks" ? (TX.talks || TX.budget) : TX.budget); Face.chirp && Face.chirp([[600, 380, .35]], .1); }
     else if (h === "backoff") { Face.set("sad", 2500); note(TX.backoff ? TX.backoff(Math.max(1, Math.round((S.offUntil - Date.now()) / 60000))) : ""); Face.chirp && Face.chirp([[600, 380, .35]], .1); }
     else note("");
@@ -235,8 +319,10 @@
     if (S.state !== "idle") return false;
     if (window.Shush && Shush.silent) { log("no session: silent (shh)"); return false; }
     const w = mood();
-    if (w) { log("no session: " + w); return false; }
+    if (w && !(o.pastBackoff && w === "backoff")) { log("no session: " + w); return false; }   // build 23: her name may try once a minute while backing off
     const b = budget();
+    // the backoff hides the day's minutes / talks in why(): her name past a backoff still keeps them
+    if (o.pastBackoff && (b.openMs >= BUDGET.audioMin * 60000 || b.sessions >= BUDGET.sessions)) { log("no session: today's minutes / talks are used"); return false; }
     if (o.gated && (b.gated >= BUDGET.gated || (b.gated >= BUDGET.gated - GATE_RESERVE && !(window.Faces && Faces.here)))) { log("no gated session: today's are used"); return false; }
     if (o.gated) b.gated++; else b.sessions++;
     saveBudget(b);
@@ -288,6 +374,7 @@
     await live.begin();
     if (S.live !== live) return false;
     S.state = "open"; S.fails = Math.min(S.fails, 1); S.netDown = false; S.countFrom = Date.now();
+    if (S.offWhy === "backoff") { S.offUntil = 0; S.offWhy = ""; }   // build 23: her name got through while backing off: Live works again
     log("open: " + live.model);
     pump();
     poll();
@@ -325,6 +412,7 @@
   function wake(how) {
     if (S.awake && !S.gated) return;
     S.gated = false; S.awake = true; S.asleep = false; S.called++;
+    faceCall("heard");   // build 23: her eyes say she heard her name
     log("awake: " + how);
     const h = S.held.splice(0); if (S.play0) h.forEach((d) => S.play0(d));
     const live = S.live;
@@ -383,7 +471,9 @@
   /** the «shh» gesture (shush.js): stop at once, mid-word. The session's socket and both its audio contexts are closed
    *  (nothing queued plays), and nothing waiting to be said survives: not the greeting, not the house's news. */
   function hush() {
-    S.unsaid.length = 0; S.onWake.length = 0; S.cand = null; S.streaming = false;
+    S.unsaid.length = 0; S.onWake.length = 0; S.streaming = false; S.refused = null;
+    if (Q.slot) { const w = Q.slot; Q.slot = null; giveBack(w.c); }
+    dropCand();
     if (S.live) close("shush");
     log("hush");
   }
@@ -422,7 +512,7 @@
 
   // ---- engagement. Inside a talk: his bursts go on to Gemini (while SHE speaks, only a clearly louder one held ≥ 0.7 s:
   //      her own voice coming back through the mic must never cut her off, Dec 19 «الكلام اللي بيقطع»).
-  //      Outside a talk: the name check on each burst; only her name opens a session (the wake gate).
+  //      Outside a talk: the name check on the burst's windows; only her name opens a session (the wake gate).
   const herVoice = () => !!(S.live && (S.live.speaking || S.live.remainingMs > 0 || Date.now() - S.aiAt < 400));
   function onStart(ev) {
     if (S.state === "open") {   // inside a talk: any burst goes on
@@ -431,13 +521,19 @@
       S.lastAct = Date.now();
       return;
     }
-    S.cand = { from: ev.from, at: ev.at, wins: 0, checkedTo: ev.from };
+    // a burst: its first window after ~2 s, then every 3.5 s (build 23)
+    S.cand = { id: "b" + (++S.bursts) + "-" + (Date.now() % 1e8).toString(36), from: ev.from, at: ev.at, next: ev.from + CHECK.firstFrames, lastTo: ev.from,
+      wins: 0, token: false, sent: false, ended: false };
   }
   function onEnd(ev) {
     S.barge = null;
     const c = S.cand;
-    if (!c || S.state !== "idle" || (window.Shush && Shush.silent) || !useChecks()) return;
-    if (ev.ms >= CHECK.minMs && ev.to - c.checkedTo >= 15) check(c, Math.max(c.from, c.checkedTo - 25), ev.to);
+    if (!c || !c.id) return;
+    c.ended = true;
+    // the burst's last words (after its last window, or the whole of a short one)
+    if (S.state === "idle" && !(window.Shush && Shush.silent) && useChecks() && ev.ms >= CHECK.minMs && ev.to - 20 - c.lastTo >= 15)
+      makeWin(c, c.wins ? Math.max(c.from, c.lastTo - CHECK.overlap) : c.from, ev.to);
+    giveBack(c);
   }
   function busyRoom() { const f = S.speechFrames; return f.length > 3000 && f.filter(Boolean).length / f.length > .7; }
   function onFrame() {
@@ -450,11 +546,14 @@
       pump(); return;
     }
     if (S.state !== "idle" || !S.cand) return;
-    if (window.Shush && Shush.silent) { S.cand = null; return; }   // silent: a voice (a meeting's) never wakes her
+    if (window.Shush && Shush.silent) { dropCand(); return; }   // silent: a voice (a meeting's) never wakes her
     if (!Ears.speaking) { S.cand = null; return; }
     const c = S.cand;
-    if (useChecks()) {   // a long burst: each 3.5 s window is checked (a TV's talk: one check per window, capped)
-      if (Ears.n - c.checkedTo >= CHECK.winFrames + 20 && c.wins < CHECK.maxWins) check(c, Math.max(c.from, c.checkedTo - 25), Ears.n);
+    if (useChecks()) {   // a long burst: a window every 3.5 s for as long as it lasts (a TV's talk too: one request at a time)
+      if (c.id && Ears.n >= c.next) {
+        makeWin(c, c.wins ? Math.max(c.from, c.lastTo - CHECK.overlap) : c.from, Ears.n);
+        c.next = Ears.n + CHECK.winFrames;
+      }
       return;
     }
     // the fallback without the check: a gated Live session (her answers held until her name). Dec 20: she must never
@@ -464,46 +563,284 @@
     if (Ears.burstMs() < need) return;
     S.cand = null;
     const sn = window.Senses, seenAgo = sn && sn.cam === "on" ? performance.now() - (sn.seenAt || -1e9) : 0;
-    const someone = (window.Faces && Faces.here > 0) || seenAgo < 120000, near = Ears.db > Ears.floorDb + 18;
+    const someone = (window.Faces && Faces.here > 0) || seenAgo < 120000, near = nearOf(c.from, Ears.n);
     if (night() && !someone) { log("night: only a tap or her name"); return; }
     if (!someone && !near) { log("a voice, nobody in front of her"); return; }
     if (window.FaridaPlug && !FaridaPlug.policy("namecheck", { gated: true })) { log("no gated talk: a plug policy"); return; }   // build 9
     open(c.from, null, "speech", { gated: true });
   }
 
-  // ---- the name check: the burst's sound → a short Gemini call that writes it down → her name or not
+  // ---- the name check: the burst's sound → written down → her name or not
   // build 20 (Dec 20, «بنادي عليها مش بتسمع اسمها»): her ears on the NAS (faster-whisper, farida/hear) write the burst
-  // down first: no tokens, no Google quota. Gemini's check is only the fallback while the NAS's ears don't answer.
-  const EARS = { ok: 0, fail: 0, offUntil: 0, last: 0 };
+  // down first: no tokens, no Google quota. Gemini's check is only the fallback while the NAS's ears are really off.
+  // Build 23: a slow answer while the NAS answered in the last 2 min is the NAS being busy, never deafness; an unreachable
+  // NAS gets one more try a second later; «ears down» (503) turns them off for a minute only the second time in a row.
+  const EARS = { ok: 0, fail: 0, offUntil: 0, last: 0, v: 0, noUlaw: false, run503: 0, unreach: 0 };
   const earsOn = () => !/[?&]nohear\b/.test(location.search) && Date.now() >= EARS.offUntil;   // ?nohear: tests of Google's check
+  /** the request queue: ONE farida/hear (or Google check) in flight, one window waiting (the best), dropped = `qd` */
+  const Q = { busy: null, slot: null, lastAnswer: 0, qd: 0, t: 0 };
+  /** may a window be sent now? (her ears, or Google's check while they're off; also while backing off: only a refused
+   *  key, no settings, the daily quota or silence stop the checks) */
   function useChecks() {
-    if (/[?&]nocheck\b/.test(location.search) || !S.conf || why()) return false;
-    if (earsOn()) return true;
-    if (!S.conf.key) return false;
-    return Date.now() >= S.checkOff && budget().checks < CHECK.perDay;
+    if (/[?&]nocheck\b/.test(location.search) || !S.conf) return false;
+    const w = why(); if (w && w !== "backoff") return false;
+    return earsOn() || googleOk();
   }
-  function pcmB64(pcm) {
-    const u = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.length * 2); let bin = "";
+  /** Google's check may run now (a key, not paused, today's share, a model not skipped for the day) */
+  function googleOk() {
+    if (/[?&]nocheck\b/.test(location.search) || !S.conf || !S.conf.key) return false;
+    const now = Date.now();
+    return now >= S.checkOff && now >= S.gOffUntil && budget().checks < CHECK.perDay && checkModels().length > 0;
+  }
+  /** how she hears her name right now (her heartbeat's `gate`): ears | google | live (the gated fallback) | deaf */
+  function hearPath() {
+    if (!S.conf) return "-";
+    if (earsOn()) return "ears";
+    if (googleOk()) return "google";
+    return gatedOk() ? "live" : "deaf";
+  }
+  const placeAway = () => { try { return !!(window.Office && Office.place && Office.place() !== "home"); } catch (e) { return false; } };
+  const faceNow = () => !!(window.Faces && Faces.here > 0);
+  /** a voice right at her (ears.js: the raw level ≥ the room's + 15 dB); an older ears.js: the window's loud frames
+   *  (its 90th percentile) 18 dB over the room. With no level before the chain (the raw tap couldn't be made, or it
+   *  isn't known yet) near() is always false: the old test then, or "near" would never pass */
+  function nearOf(from, to) {
+    if (!window.Ears) return false;
+    try {
+      if (typeof Ears.near === "function" && (typeof Ears.rawDb !== "function" || (Ears.rawFloor != null && Ears.rawDb(from, to) !== null))) return !!Ears.near(from, to);
+    } catch (e) {}
+    try {
+      const pcm = Ears.frames(from, to), n = Math.floor(pcm.length / 320), db = [];
+      for (let i = 0; i < n; i++) { let sq = 0; for (let k = i * 320, e = k + 320; k < e; k++) { const v = pcm[k] / 32768; sq += v * v; } db.push(20 * Math.log10(Math.max(Math.sqrt(sq / 320), 1e-5))); }
+      if (!db.length) return false;
+      db.sort((a, b) => a - b);
+      return db[Math.floor(db.length * .9)] > Ears.floorDb + 18;
+    } catch (e) { return false; }
+  }
+  /** her face says what her ears do (face.js; an older face.js has none of these) */
+  function faceCall(f, arg) { try { const F = window.Face; if (F && typeof F[f] === "function") F[f](arg); } catch (e) {} }
+
+  function makeWin(c, from, to) {
+    c.wins++; c.lastTo = to;
+    const w = { c, from, to, at: Date.now(), near: nearOf(from, to), face: faceNow() };
+    offer(w);
+  }
+  /** the office's policy is asked BEFORE the window counts as checked; a refused one waits 5 s for a face (one slot) */
+  function offer(w) {
+    const c = w.c;
+    if (window.Shush && Shush.silent) return false;
+    const plug = window.FaridaPlug;
+    if (plug && !plug.policy("namecheck", { gated: false, burst: c.id, first: !c.token, near: !!w.near })) {
+      if (!c.token) refund(c);   // another policy said no after the office gave a token
+      S.refused = w; w.refusedAt = Date.now();
+      log("no name check: a plug policy");   // build 9
+      return false;
+    }
+    c.token = true;
+    enqueue(w);
+    return true;
+  }
+  const rank = (w) => (w.near ? 2 : 0) + (w.face ? 1 : 0);
+  function enqueue(w) {
+    const s = Q.slot;
+    if (s && s.c === w.c && !s.again) {   // the same burst: one window, the newest sound (≤ 6 s of it)
+      s.to = w.to; s.from = Math.max(s.from, w.to - CHECK.mergeMax); s.near = s.near || w.near; s.face = s.face || w.face; s.at = w.at;
+    } else if (s) {   // one slot: the better one stays (a voice at her > a face in front > the newer)
+      Q.qd++;
+      if (rank(w) >= rank(s)) { Q.slot = w; log("check: a newer window takes the slot"); giveBack(s.c); }
+      else { log("check: a window dropped (the waiting one is better)"); giveBack(w.c); }
+    } else Q.slot = w;
+    kick();
+  }
+  /** a window is still worth sending: in the ring and its last sound ≤ 6 s ago */
+  function fresh(w) {
+    const age = Math.max((Ears.n - w.to) * 20, Date.now() - w.at);
+    return age <= CHECK.maxAgeMs && w.to > Ears.oldest() + 15;
+  }
+  /** a burst that holds the office's token and never got a window sent: the token goes back (once it can't be sent) */
+  function giveBack(c) {
+    if (!c || !c.token || c.sent || !c.ended || (Q.slot && Q.slot.c === c) || (Q.busy && Q.busy.c === c)) return;
+    refund(c);
+  }
+  /** the burst being heard is let go mid-way (silence, «shh»): it never ends for onEnd, so its unsent token goes back here */
+  function dropCand() { const c = S.cand; S.cand = null; if (c && c.id) { c.ended = true; giveBack(c); } }
+  function refund(c) { c.token = false; try { if (window.Office && typeof Office.refund === "function") Office.refund(c.id); } catch (e) {} }
+  function isLonely() {
+    const sn = window.Senses;
+    return !!(sn && sn.cam === "on" && performance.now() - (sn.seenAt || -1e9) > 60000 && !(window.Faces && Faces.here));
+  }
+  /** when the waiting window may go (ms from now): `gapMs` after the last answer (6 s with nobody around and no voice at
+   *  her), and Google's own pace while it is Google's turn */
+  function hearWait(now, w) {
+    let t = Q.lastAnswer + (!w.near && isLonely() ? CHECK.lonelyGapMs : CHECK.gapMs) - now;
+    if (!earsOn()) t = Math.max(t, checkWait(now, w.near));
+    return Math.max(t, (w.notBefore || 0) - now);
+  }
+  function kick() {
+    clearTimeout(Q.t);
+    if (Q.busy || !Q.slot) return;
+    const w = Q.slot;
+    if (S.state !== "idle" || (window.Shush && Shush.silent)) { Q.slot = null; giveBack(w.c); return; }   // a talk / silence: not needed
+    if (!fresh(w)) { Q.slot = null; Q.qd++; log("check: a window got too old, dropped"); giveBack(w.c); return; }
+    const t = hearWait(Date.now(), w);
+    if (t > 0) { Q.t = setTimeout(kick, Math.max(30, t)); return; }
+    Q.slot = null;
+    run(w);
+  }
+  /** once more, later: only the same window once, only while fresh and nothing newer waits */
+  function requeue(w, ms) {
+    if (w.again || Q.slot || !fresh(w)) return false;
+    w.again = true; w.notBefore = Date.now() + (ms || 0); Q.slot = w;
+    return true;
+  }
+  async function run(w) {
+    const c = w.c, t0 = Date.now();
+    Q.busy = w; c.sent = true;
+    const cut = trimWin(Math.max(w.from, Ears.oldest()), w.to);
+    const perk = !!w.near;   // a voice right at her: she pricks up her ears while it's being checked
+    if (perk) faceCall("perk", true);
+    S.checking++;
+    let r = null;
+    try { r = await hearOnce(w, cut.pcm); }
+    catch (e) { r = null; log("check: " + String((e && e.message) || e).slice(0, 80)); }
+    finally { S.checking--; Q.busy = null; Q.lastAnswer = Date.now(); }
+    const called = !!r && heard(r, Date.now() - t0);
+    if (perk && !called) faceCall("perk", false);
+    if (called) wakeByName(c, w);
+    kick();
+  }
+  /** one window to whoever can hear it: her ears, or Google's check while they're really off. null = nothing came. */
+  async function hearOnce(w, pcm) {
+    if (earsOn()) {
+      try { return await earsCheck(pcm, w); }
+      catch (e) {
+        if (earsFailed(e, w) !== "off" || !googleOk()) return null;
+        log("ears off: this window goes to Google's check");
+      }
+    }
+    if (!googleOk()) return null;
+    const t = checkWait(Date.now(), w.near);
+    if (t > 0) { requeue(w, t); return null; }
+    try { const r = await googleCheck(pcm); S.netDown = false; return r; }
+    catch (e) { googleFailed(e); return null; }
+  }
+  /** the answer: her name or not (her heartbeat's gok / gno / gnil, the median ms, `nm`) */
+  function heard(r, ms) {
+    const G = S.gate, text = String(r.text || ""), raw = String(r.raw || "");
+    const called = r.name === true || nameIn(raw) || nameIn(text);
+    S.checkErr = ""; G.errRun = 0; G.st = "ok";
+    G.ms.push(ms); if (G.ms.length > 21) G.ms.shift();
+    if (called) G.ok++; else if (!text.trim() && !raw.trim()) G.nil++; else G.no++;
+    if (!called && (nearMiss(raw) || nearMiss(text))) S.nm++;
+    log("check: " + (called ? "her name" : text.trim() ? "not her" : "no words") + " (" + ms + " ms, " + (r.local ? "ears" : "google") + ")");
+    return called;
+  }
+  /** her name: her eyes say she heard (before the session is even asked for), the talk opens from just before it */
+  function wakeByName(c, w) {
+    if (S.state !== "idle" || (window.Shush && Shush.silent)) return;
+    if (S.cand === c) S.cand = null;
+    const bo = why() === "backoff";
+    if (bo) {   // backing off: one try a minute (a failure keeps the backoff going)
+      if (Date.now() - S.backoffTry < 60000) { log("her name, while backing off (tried " + Math.round((Date.now() - S.backoffTry) / 1000) + " s ago)"); return; }
+      S.backoffTry = Date.now();
+    }
+    S.called++;
+    faceCall("heard");
+    open(Math.max(Ears.oldest(), c.from, w.from - 50), null, "her name", bo ? { pastBackoff: true } : undefined);
+  }
+
+  // ---- her ears on the NAS
+  function b64(u) {
+    let bin = "";
     for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
     return btoa(bin);
   }
-  async function earsCheck(pcm, nm) {
+  function pcmB64(pcm) { return b64(new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.length * 2)); }
+  /** G.711 mu-law (8 bits a sample: half of pcm16 on her line; the NAS's ears know it from hear v2) */
+  function ulaw(pcm) {
+    const u = new Uint8Array(pcm.length);
+    for (let i = 0; i < pcm.length; i++) {
+      let s = pcm[i], sign = 0;
+      if (s < 0) { s = -s; sign = 0x80; }
+      if (s > 32635) s = 32635;
+      s += 0x84;
+      let exp = 7;
+      for (let m = 0x4000; (s & m) === 0 && exp > 0; m >>= 1) exp--;
+      u[i] = ~(sign | (exp << 4) | ((s >> (exp + 3)) & 0x0f)) & 0xff;
+    }
+    return u;
+  }
+  const useUlaw = () => !EARS.noUlaw && (EARS.v >= 2 || !!(S.conf && S.conf.hear && S.conf.hear.v >= 2));
+  /** the window without its clear silence at both ends (0.3 s kept each side, never under 1.5 s): less to send and to write */
+  function trimWin(from, to) {
+    const pcm = window.Ears ? Ears.frames(from, to) : new Int16Array(0), n = Math.floor(pcm.length / 320);
+    from = to - n;
+    if (n <= 75) return { from, to, pcm };
+    const fl = (window.Ears && isFinite(Ears.floorDb) ? Ears.floorDb : -60) + 3;
+    const loud = (i) => { let sq = 0; for (let k = i * 320, e = k + 320; k < e; k++) { const v = pcm[k] / 32768; sq += v * v; } return 20 * Math.log10(Math.max(Math.sqrt(sq / 320), 1e-5)) >= fl; };
+    let a = 0, b = n - 1;
+    while (a < n && !loud(a)) a++;
+    if (a >= n) return { from, to, pcm };
+    while (b > a && !loud(b)) b--;
+    let s = Math.max(0, a - 15), e = Math.min(n, b + 16);
+    if (e - s < 75) { s = Math.max(0, Math.min(s - ((75 - (e - s)) >> 1), n - 75)); e = Math.min(n, s + 75); }
+    return { from: from + s, to: from + e, pcm: pcm.subarray(s * 320, e * 320) };
+  }
+  async function earsCheck(pcm, w) {
     const M = window.Mind, keep = !!(M && M.keepHeard());   // build 20: at home her ears also feed her memory (the NAS keeps the words in memory only)
-    const r = await nasPost("farida/hear", { pcm: pcmB64(pcm instanceof Int16Array ? pcm : Int16Array.from(pcm)), hot: nm, keep, who: keep ? M.whoIds() : [] }, 15000);
+    const u = useUlaw();
+    const body = u ? { ulaw: b64(ulaw(pcm)), fmt: "ulaw" } : { pcm: pcmB64(pcm instanceof Int16Array ? pcm : Int16Array.from(pcm)) };
+    Object.assign(body, { hot: aiName(), keep, who: keep ? M.whoIds() : [], wait: CHECK.hearMs });
+    w.ulaw = u;
+    const t0 = Date.now();
+    const r = await nasPost("farida/hear", body, CHECK.hearMs, { grace: 1500, late: (code) => { if (code > 0) EARS.last = Date.now(); } });
+    EARS.last = Date.now(); EARS.run503 = 0; EARS.unreach = 0;
+    S.emx.push(Date.now() - t0); if (S.emx.length > 20) S.emx.shift();
+    if (r && +r.v >= 2) EARS.v = 2;
+    else if (u) { EARS.noUlaw = true; EARS.v = 0; log("ears: mu-law not taken by this NAS, pcm16 from now on"); }
+    if (r && r.stale) { Q.qd++; log("ears: the NAS took it too late (stale)"); return null; }
     // an answer with no written words in it (an older NAS that doesn't know farida/hear yet) is no hearing: Gemini's check
     if (!r || typeof r.text !== "string") throw Object.assign(new Error("the NAS's ears gave no words"), { code: 502 });
-    EARS.ok++; EARS.last = Date.now();
-    return { text: r.text, called: false, local: true };
+    EARS.ok++;
+    // away her NAS is reached over the internet (Tailscale): its answer says the line works, so a «no internet» left by
+    // Google's check is over (else her eyes stayed grey while she heard fine); at home the LAN says nothing about it
+    if (S.netDown && placeAway()) { S.netDown = false; mood(); }
+    return { text: r.text, raw: typeof r.raw === "string" ? r.raw : "", name: r.name === true, local: true };
   }
+  /** what a failed farida/hear means: "busy" (the NAS is there, only slow: never deafness), "retry" (this window once
+   *  more), "off" (her ears are off a while: Google's check may take this window) */
+  function earsFailed(e, w) {
+    const now = Date.now(), code = e && e.code;
+    let out;
+    EARS.fail++;
+    if (code === -1 || code === 504) {   // no answer in time / the NAS says it's busy
+      S.eto++;
+      if (code === 504 || now - EARS.last < 120000) out = requeue(w, 0) ? "retry" : "busy";
+      else { EARS.offUntil = now + 30000; out = "off"; }
+    } else if (code === 0) {   // never reached: once more a second later, then off for 30 s
+      S.eer++; EARS.unreach++;
+      if (EARS.unreach < 2) out = requeue(w, 1000) ? "retry" : "busy";
+      else { EARS.unreach = 0; EARS.offUntil = now + 30000; out = "off"; }
+    } else if (code === 503) {   // her ears are down or starting: off for a minute the second time in a row
+      S.eer++; EARS.run503++;
+      if (EARS.run503 >= 2) { EARS.run503 = 0; EARS.offUntil = now + 60000; out = "off"; } else out = "busy";
+    } else if (code === 400 && w.ulaw) {   // this NAS doesn't take mu-law after all: pcm16, the same window once more
+      S.eer++; EARS.noUlaw = true; EARS.v = 0; out = requeue(w, 0) ? "retry" : "busy";
+    } else {   // no such endpoint / no words / an error of the NAS: off for 2 min, Google's check meanwhile
+      S.eer++; EARS.offUntil = now + 2 * 60000; out = "off";
+    }
+    log("ears on the NAS: " + String((e && e.message) || e).slice(0, 80) + " (" + code + "): " + out);
+    return out;
+  }
+
+  // ---- Google's check (only while her ears are off)
   function wavB64(pcm) {
     const n = pcm.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
     const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
     w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
     v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
     new Int16Array(buf, 44).set(pcm);
-    const u = new Uint8Array(buf); let bin = "";
-    for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
-    return btoa(bin);
+    return b64(new Uint8Array(buf));
   }
   // build 12: the check's POST goes through Java when it can (FaridaNative.gemPost): the MatePad's WebView fetch to
   // Google failed every time (status 0, Dec 20). The answer looks like a fetch Response (status, ok, text, json, clone).
@@ -515,121 +852,93 @@
     return new Promise((ok, no) => {
       const id = "g" + (++GEM.n);
       const resp = (code, text) => ({ status: code, ok: code >= 200 && code < 300, text: () => Promise.resolve(text), json: () => Promise.resolve(JSON.parse(text)), clone() { return resp(code, text); } });
-      GEM.cb[id] = (code, text, err) => code ? ok(resp(code, text || "")) : no(Object.assign(new Error(err || "no answer"), { name: "native" }));
+      GEM.cb[id] = (code, text, err) => code > 0 ? ok(resp(code, text || "")) : no(Object.assign(new Error(err || "no answer"), { name: code === -1 ? "AbortError" : "native" }));
       if (signal) signal.addEventListener("abort", () => { if (GEM.cb[id]) { delete GEM.cb[id]; no(Object.assign(new Error("timeout"), { name: "AbortError" })); } });
       try { N.gemPost(id, url, body, CHECK.timeout); } catch (e) { delete GEM.cb[id]; no(e); }
     });
   }
-  async function nameCheck(pcm) {
-    const nm = aiName(), lat = nm === "فريد" ? "Farid" : "Farida";
-    if (earsOn()) {
-      try { return await earsCheck(pcm, nm); }
-      catch (e) {
-        EARS.fail++; EARS.offUntil = Date.now() + (e.code ? 2 * 60000 : 30000);
-        log("ears on the NAS: " + String((e && e.message) || e).slice(0, 80) + ": Gemini's check meanwhile");
-        if (!S.conf.key) throw Object.assign(new Error("ears down, no key"), { code: 0 });
-      }
-    }
+  async function googleCheck(pcm) {
+    const now = Date.now();
+    S.lastCheck = now; S.checks++; S.checkTimes.push(now);
     { const b = budget(); b.checks++; saveBudget(b); }   // build 20: only Google's checks count to its daily share, the NAS's ears are free
+    const nm = aiName(), lat = nm === "فريد" ? "Farid" : "Farida";
     const ask = `Recording from a room in an Egyptian home (Egyptian Arabic, maybe some English). The home assistant is called «${nm}» (${lat}). ` +
       `Write what is said, in the letters of its language, and whether someone says her name «${nm}» (calls her, e.g. «يا ${nm}» or «${nm} …»). ` +
       `Answer JSON only: {"text": "...", "called": true or false}. No clear words: {"text": "", "called": false}.`;
     const parts = [{ inlineData: { mimeType: "audio/wav", data: wavB64(pcm) } }, { text: ask }];
     const fast = { temperature: 0, maxOutputTokens: 200, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } };
-    // build 9: a model that only works thinking (a «latest» name Google moved) refuses a budget of 0 with a 400 that says
-    // so: the same model once more without it (room for its thoughts), remembered for the day so it costs one try
+    // build 9: a model that only works thinking refuses a budget of 0 with a 400: the same model once more without the
+    // optional fields (room for its thoughts), remembered for the day; build 23: a 400 again = that model is skipped today
     const plain = { temperature: 0, maxOutputTokens: 2048, responseMimeType: "application/json" };
     const fails = []; let last429 = null;
-    for (const m of CHECK.models) {
-      let r, g = CHECK.plain[m] ? plain : fast;
+    for (const m of checkModels()) {
+      let r, g = CHECK.plain[m] ? plain : fast, why = "";
       for (;;) {
-        const ac = new AbortController(), to = setTimeout(() => ac.abort(), CHECK.timeout);
+        const ac = new AbortController(), to = setTimeout(() => ac.abort(), CHECK.timeout + 1500);   // Java's own timeout comes first
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(S.conf.key)}`;
         const body = JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: g });
         try { r = await gemPost(url, body, ac.signal); }
-        catch (e) { throw Object.assign(new Error("no internet: " + String((e && (e.name + " " + e.message)) || e).slice(0, 120)), { code: 0 }); }
+        catch (e) { throw Object.assign(new Error("no internet: " + String((e && (e.name + " " + e.message)) || e).slice(0, 120)), { code: 0, timeout: !!(e && e.name === "AbortError") }); }
         finally { clearTimeout(to); }
-        if (r.status !== 400 || g === plain) break;
-        let why = ""; try { why = await r.clone().text(); } catch (e) {}
-        if (!/thinking/i.test(why)) break;
+        if (r.status !== 400) break;
+        why = ""; try { why = String(await r.clone().text()).replace(/\s+/g, " "); } catch (e) {}
+        if (/api.?key/i.test(why)) break;   // a refused key, not the model
+        if (g === plain) { skipModel(m, "400"); break; }
         CHECK.plain[m] = true; g = plain;
       }
       if (!r.ok) {
         // build 15: every model's refusal is kept (the 429 named only the last one, Dec 20), and a 429 on one model tries
         // the next (each model has its own free quota)
-        let why = ""; try { why = await r.text(); } catch (e) {}
-        why = String(why).replace(/\s+/g, " ");
+        if (r.status !== 400) { why = ""; try { why = String(await r.text()).replace(/\s+/g, " "); } catch (e) {} }
         fails.push(m.replace(/^gemini-/, "") + ":" + r.status + (r.status === 404 ? "" : " " + why.slice(0, 70)));
-        if (r.status === 429) { last429 = last429 || { daily: /per.?day|PerDay|daily/i.test(why) }; if (m !== CHECK.models[CHECK.models.length - 1]) continue; }
-        else if (r.status === 404 || (r.status === 400 && m !== CHECK.models[CHECK.models.length - 1])) continue;
-        const code = last429 ? 429 : r.status;
-        throw Object.assign(new Error("http " + fails.join(" | ")), { code, daily: !!(last429 && last429.daily) });
+        if (r.status === 404) { skipModel(m, "404"); continue; }
+        if (r.status === 429) { last429 = last429 || { daily: /per.?day|PerDay|daily/i.test(why) }; continue; }
+        if (r.status === 400 && !/api.?key/i.test(why)) continue;   // skipped for today: the next one
+        throw Object.assign(new Error("http " + fails.join(" | ")), { code: r.status, key: r.status === 403 || /api.?key/i.test(why) });
       }
       const j = await r.json(), txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map((p) => p.text || "").join("");
       let o = {}; try { o = JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch (e) { o = { text: txt, called: false }; }
-      return { text: String(o.text || ""), called: o.called === true };
+      return { text: String(o.text || ""), raw: "", name: o.called === true, local: false };
     }
     if (last429) throw Object.assign(new Error("http " + fails.join(" | ")), { code: 429, daily: last429.daily });
     throw Object.assign(new Error("no model: " + fails.join(" | ")), { code: 404 });
   }
-  /** when the next check may run (ms from now): the gap after the last one, and ≤ 12 in any minute */
-  function checkWait(now) {
-    const sn = window.Senses;
-    const lonely = sn && sn.cam === "on" && performance.now() - (sn.seenAt || -1e9) > 60000 && !(window.Faces && Faces.here);
+  function googleFailed(e) {
+    const G = S.gate, now = Date.now(), away = placeAway();
+    S.checkErr = String(e.code != null ? e.code : e.message);
+    S.checkWhy = String(e.message || "").slice(0, 400);   // build 12: the real reason, for her report
+    G.errRun++; G.st = "e" + S.checkErr;
+    if (e.code === 0) {
+      // build 23: the NAS answered in the last 2 min = the line works, only Google didn't: not «no internet»
+      if (now - Math.max(S.nasSeen || 0, EARS.last || 0) > 120000) S.netDown = true;
+      S.checkOff = now + 30000;
+      if (away && e.timeout) S.gOffUntil = now + 3600000;   // at work a slow Google costs his data for nothing: an hour
+    } else if (e.code === 429) {
+      S.checkOff = now + (e.daily ? 30 * 60000 : 60000);   // the minute's share: back in a minute
+      if (away) S.gOffUntil = now + 3600000;
+    } else S.checkOff = now + 30 * 60000;   // no model left today / a refused key
+    if (G.errRun >= CHECK.errRunMax) S.checkOff = Math.max(S.checkOff, now + 10 * 60000);
+    const path = hearPath();
+    log("check failed (" + S.checkErr + "): now " + path);
+    if (G.errRun === CHECK.errRunMax) {
+      const next = { ears: "her ears on the NAS", google: "Google's check", live: "the gated Live fallback", deaf: "nothing (a tap still opens a talk)" }[path] || path;
+      try { window.FaridaDiag && FaridaDiag.add("name check", "Google's check failed " + G.errRun + "x (" + S.checkErr + (S.checkWhy ? " " + S.checkWhy : "") + "): her name is heard now by " + next); } catch (x) {}
+    }
+    mood();
+  }
+  /** when Google's next check may run (ms from now): 1 s after the last one (6 s with nobody around and no voice at her),
+   *  and ≤ 12 in any minute */
+  function checkWait(now, near) {
     S.checkTimes = S.checkTimes.filter((t) => now - t < 60000);
-    let w = Math.max(0, S.lastCheck + (lonely ? CHECK.lonelyGapMs : CHECK.gapMs) - now);
+    let w = Math.max(0, S.lastCheck + (!near && isLonely() ? CHECK.lonelyGapMs : CHECK.googleGapMs) - now);
     if (S.checkTimes.length >= CHECK.perMin) w = Math.max(w, S.checkTimes[0] + 60000 - now);
     return w;
   }
-  function check(c, from, to) {
-    c.wins++; c.checkedTo = to;
-    if (window.FaridaPlug && !FaridaPlug.policy("namecheck", { gated: false })) { log("no name check: a plug policy"); return; }   // build 9
-    const now = Date.now(), w = checkWait(now);
-    if (w <= 0 && !S.queued) return runCheck(c, from, to);
-    // too soon: the burst waits for its turn (a newer window of the same burst joins it, ≤ 7 s of sound)
-    const q = S.queued;
-    if (q && q.c === c) { q.to = to; q.from = Math.max(q.from, to - 350); }
-    else S.queued = { c, from, to };
-    log("check: waits " + Math.round(w) + " ms");
-    clearTimeout(check.t); check.t = setTimeout(nextQueued, Math.max(50, w));
-  }
-  function nextQueued() {
-    const q = S.queued; if (!q) return;
-    const w = checkWait(Date.now());
-    if (w > 0) { clearTimeout(check.t); check.t = setTimeout(nextQueued, w); return; }
-    S.queued = null;
-    if (S.state !== "idle" || (window.Shush && Shush.silent) || !useChecks()) return;
-    runCheck(q.c, q.from, q.to);
-  }
-  async function runCheck(c, from, to) {
-    const now = Date.now();
-    S.lastCheck = now; S.checks++; S.checkTimes.push(now);
-    const pcm = Ears.frames(Math.max(from, Ears.oldest()), to);
-    S.checking++;
-    let r;
-    const G = S.gate;
-    try { r = await nameCheck(pcm); S.netDown = false; S.checkErr = ""; G.errRun = 0; G.st = "ok"; }
-    catch (e) {
-      S.checkErr = String(e.code != null ? e.code : e.message);
-      S.checkWhy = String(e.message || "").slice(0, 400);   // build 12: the real reason, for her report
-      G.errRun++; G.st = "e" + S.checkErr;
-      if (e.code === 0) { S.netDown = true; S.checkOff = Date.now() + 30000; }
-      else if (e.code === 429) S.checkOff = Date.now() + (e.daily ? 30 * 60000 : 60000);   // the minute's share: back in a minute
-      else S.checkOff = Date.now() + 30 * 60000;   // no such model / a refused key: the gated fallback meanwhile
-      if (G.errRun >= CHECK.errRunMax) S.checkOff = Math.max(S.checkOff, Date.now() + 10 * 60000);   // failing again and again: never deaf
-      log("check failed (" + S.checkErr + "): the gated fallback for now");
-      if (G.errRun === CHECK.errRunMax) { try { window.FaridaDiag && FaridaDiag.add("name check", "failed " + G.errRun + "x (" + S.checkErr + (S.checkWhy ? " " + S.checkWhy : "") + "): the gated Live path for 10 min"); } catch (x) {} }
-      mood();
-      return;
-    } finally { S.checking--; }
-    const called = r.called || nameIn(r.text);
-    const ms = Date.now() - now; G.ms.push(ms); if (G.ms.length > 21) G.ms.shift();
-    if (called) G.ok++; else if (!r.text.trim()) G.nil++; else G.no++;
-    log("check: " + (called ? "her name" : r.text.trim() ? "not her" : "no words") + " (" + ms + " ms)");
-    if (!called || S.state !== "idle" || (window.Shush && Shush.silent)) return;
-    if (S.cand === c) S.cand = null;
-    S.called++;
-    open(Math.max(from, Ears.oldest()), null, "her name");
+  /** tests / by hand: one window [from, to) of the ring offered as a burst's (the policy first, then the queue) */
+  function check(from, to, o) {
+    o = o || {};
+    const c = { id: "t" + (++S.bursts), from, next: Infinity, lastTo: to, wins: 1, token: false, sent: false, ended: true };
+    return offer({ c, from, to, at: Date.now(), near: o.near != null ? !!o.near : nearOf(from, to), face: faceNow() });
   }
 
   // a tap on her face: she wakes for him and says a short «أيوه؟»
@@ -791,10 +1100,25 @@
     }
     if (S.offUntil && S.offUntil <= Date.now()) { S.offUntil = 0; S.offWhy = ""; }
     mood(); minutes();
+    // build 23: deaf (nothing can hear her name) shows on her face; how she hears it goes to her log / the NAS on a change
+    // (no internet hides it in health(): away with the NAS unreachable too she hears nothing, the sign shows it)
+    const hh = health(), deaf = hh === "deaf" || (hh === "net" && deafNow());
+    if (deaf !== S.deaf) {
+      S.deaf = deaf; faceCall("deaf", deaf);
+      log(deaf ? "deaf: nothing can hear her name (a tap still works)" : "hearing again");
+      // only deafness is a failure for the NAS's report (her errors); a change of the way she hears is in her log
+      if (deaf) { try { window.FaridaDiag && FaridaDiag.add("hearing", "deaf: her ears on the NAS are off, Google's check can't run, the gated fallback is refused (a tap still works)"); } catch (x) {} }
+    }
+    const path = hearPath();
+    if (path !== S.path) { const was = S.path; S.path = path; if (was && was !== "-") log("her name is heard by: " + path + " (was " + was + ")"); }
   }, 1000);
   let plugSpeaking = false;   // build 9 (plug.js): "speaking" {on} on each change of her voice in a talk opened by her name
   setInterval(() => {
     eyes();
+    // build 23: a window a policy refused (nobody around at work) is checked after all when a face comes within 5 s
+    const rf = S.refused;
+    if (rf && (Date.now() - rf.refusedAt > 5000 || rf.again)) S.refused = null;
+    else if (rf && faceNow() && S.state === "idle") { S.refused = null; rf.again = true; rf.face = true; offer(rf); }
     const sp = !!(S.live && S.awake && !S.gated && (S.live.speaking || S.live.remainingMs > 0));
     if (sp !== plugSpeaking) { plugSpeaking = sp; if (window.FaridaPlug) FaridaPlug.emit("speaking", { on: sp }); }
   }, 200);
@@ -806,9 +1130,17 @@
     const m = minutes(), G = S.gate, ms = G.ms.slice().sort((x, y) => x - y);
     const ears = !window.Ears ? "none" : Ears.state === "on" ? "on-" + (Ears.tap || "?") + (Ears.why ? "-warn" : "") : String(Ears.state).replace(/[^A-Za-z]+/g, "-").slice(0, 20);
     return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of, ses: m.sessions, gses: budget().gated, chk: m.checks, call: S.called, drop: S.drops, cut: S.cuts,
-      gate: useChecks() ? "check" : "live", cerr: S.checkErr || "-", gst: G.st, gok: G.ok, gno: G.no, gnil: G.nil, gms: ms.length ? ms[ms.length >> 1] : -1, hear: EARS.ok + "/" + EARS.fail + (earsOn() ? "" : "off"),
+      gate: hearPath(), cerr: S.checkErr || "-", gst: G.st, gok: G.ok, gno: G.no, gnil: G.nil, gms: ms.length ? ms[ms.length >> 1] : -1, hear: EARS.ok + "/" + EARS.fail + (earsOn() ? "" : "off"),
       mind: window.Mind ? ((m) => m.f + "/" + m.h + "/" + m.s + (m.q ? "-q" + m.q : "") + (m.err ? "-e" : ""))(Mind.status()) : "-",
-      ears: ears, conf: S.conf ? S.confSrc + (S.conf.key ? "" : "-nokey") : "none", nas: S.nasSeen ? (Date.now() - S.nasSeen < 6 * 60000 ? "ok" : "old") : "none" };
+      ears: ears, conf: S.conf ? S.confSrc + (S.conf.key ? "" : "-nokey") : "none", nas: S.nasSeen ? (Date.now() - S.nasSeen < 6 * 60000 ? "ok" : "old") : "none",
+      // build 23: the office's refusals (nf: nobody around, nt: no token), windows dropped, her ears' timeouts / errors,
+      // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
+      // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
+      pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm };
+  }
+  function polText() {
+    try { const p = window.Office && typeof Office.pol === "function" ? String(Office.pol()) : "-"; return p.replace(/[^A-Za-z0-9._/-]/g, "").slice(0, 24) || "-"; } catch (e) { return "-"; }
   }
   /** the room's light (room.js): the lights went off = she sleeps (the lamp animation, lamp.js); on again = she wakes.
    *  Never in a talk, never while silent (the double tap / «شششش» stays as it is). */
@@ -832,6 +1164,8 @@
   };
   window.Talk = { S, open, close, hush, unhush, tool, failed, loadConf, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
     social, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, sleep, wakeUp, check, checkWait,
+    // build 23: the wake pipeline, for tests and her report
+    Q, EARS, nearMiss, nearOf, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,
     get state() { return S.state; }, get awake() { return S.awake; }, get asleep() { return S.asleep; } };
 
   // ---- start (a reload in the middle of a talk leaves no call audio mode behind)

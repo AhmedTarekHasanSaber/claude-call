@@ -76,6 +76,105 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   check(C.sameName('أحمد', 'احمد') && !C.sameName('', ''), 'names: Arabic spellings');
 }
 
+// ---- 5b. build 22: the owner's looks (faces.js in a sandbox): a new enrollment ADDS looks (it wiped them), up to 24, the
+//      least used / oldest go first; he's learned from a look named twice running (.363 path) at ≥ .40, else ≥ .45;
+//      never looser, owner only; the NAS backup carries ≤ 12 looks a person and no use counts
+{
+  const vm = require('vm');
+  const puts = [];
+  const nop = () => {};
+  const FaceStub = new Proxy({ dozing: false, sleeping: false }, { get: (t, k) => (k in t ? t[k] : nop) });
+  const sb = {
+    console, Math, JSON, Date, Promise, Array, Object, String, Number, Set, Map, Error, isFinite, URL,
+    location: { search: '?nofaces', href: 'https://farida.app/index.html?nofaces' },
+    localStorage: { _: {}, getItem(k) { return this._[k] == null ? null : this._[k]; }, setItem(k, v) { this._[k] = String(v); }, removeItem(k) { delete this._[k]; } },
+    document: { createElement: () => ({ getContext: () => ({}) }), getElementById: () => null, head: { appendChild: nop }, hidden: false },
+    setTimeout: () => 0, clearTimeout: nop, setInterval: () => 0, clearInterval: nop,
+    crypto: { randomUUID: () => 'p-' + Math.random().toString(36).slice(2) },
+    indexedDB: { open() { throw new Error('no idb in node'); } },
+    fetch: (url, o) => { if (o && o.method === 'PUT') { puts.push(JSON.parse(o.body)); return Promise.resolve({ ok: true, status: 200 }); } return Promise.resolve({ ok: false, status: 404 }); },
+    Face: FaceStub,
+  };
+  sb.window = sb; sb.self = sb; sb.globalThis = sb;
+  vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(A, 'faces-core.js'), 'utf8'), sb);
+  vm.runInContext(fs.readFileSync(path.join(A, 'faces.js'), 'utf8'), sb);
+  const F = sb.Faces, S = F.S;
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - .5; };
+  const randU = () => C.unit(Array.from({ length: 128 }, rnd));
+  /** a unit vector at cosine c from u (and about orthogonal to everything else) */
+  const at = (u, c) => { const w = randU(), d = C.cosine(w, u); const o = C.unit(w.map((x, i) => x - d * u[i])); return C.unit(u.map((x, i) => c * x + Math.sqrt(1 - c * c) * o[i])); };
+  const box = (emb) => [{ x: 100, y: 80, w: 120, h: 120, score: .95, clear: true, emb: emb }];
+  const owner = (embs) => ({ id: 'own-1', name: 'X', role: 'owner', emb: embs.map((e) => C.round4(e)), seen_at: 1, met_at: 1, notes: [] });
+  let T = 1e12;
+  const reset = (people) => { S.people = people; S.tracks = []; S.learnAt = {}; S.enroll = null; T += 10 * 60000; };
+  const look = (emb) => { T += 300; F.process(box(emb), T); };
+
+  // a. enrollment appends: 12 home looks kept, today's added
+  const home = Array.from({ length: 12 }, randU), o = owner(home);
+  reset([o]);
+  S.enroll = { at: 1, until: 0 };
+  const today = [randU(), randU(), randU(), randU()];
+  T += 300; F.process(box(today[0]), T);
+  for (let i = 1; i < 4; i++) { T += 1000; F.process(box(today[i]), T); }
+  const ow = S.people.find((p) => p.role === 'owner');
+  check(S.enroll === null && ow.emb.length === 16, 'enroll appends: ' + ow.emb.length + ' looks, enroll ' + JSON.stringify(S.enroll));
+  check(home.every((h) => ow.emb.some((e) => C.cosine(e, h) > .999)), 'enroll keeps his 12 home looks');
+  check(today.slice(1).every((h) => ow.emb.some((e) => C.cosine(e, h) > .999)), 'enroll adds today\'s looks');
+  check(S.people.filter((p) => p.role === 'owner').length === 1, 'one owner');
+
+  // b. the cap: 24; the least used / oldest go, never his first look nor the new ones
+  const many = Array.from({ length: 24 }, randU), o2 = owner(many);
+  o2.use = many.map((e, i) => (i === 5 || i === 9 ? 0 : 10));
+  reset([o2]);
+  S.enroll = { at: 1, until: 0 };
+  const fresh = [randU(), randU(), randU(), randU()];
+  T += 300; F.process(box(fresh[0]), T);
+  for (let i = 1; i < 4; i++) { T += 1000; F.process(box(fresh[i]), T); }
+  const o2b = S.people.find((p) => p.role === 'owner');
+  check(o2b.emb.length === 24, 'owner capped at 24: ' + o2b.emb.length);
+  check(C.cosine(o2b.emb[0], many[0]) > .999, 'his first look stays');
+  check(!o2b.emb.some((e) => C.cosine(e, many[5]) > .999) && !o2b.emb.some((e) => C.cosine(e, many[9]) > .999), 'the least used went first');
+  check(fresh.slice(1).every((h) => o2b.emb.some((e) => C.cosine(e, h) > .999)), 'the new looks stay');
+  check(o2b.use.length === o2b.emb.length, 'use counts stay side by side');
+
+  // c. learning: twice running ≥ .363 then ≥ .40 = learned; single .43 = not; twice .38/.39 = not; guests never below .5
+  const learnCase = (role, first, second) => {
+    const u = randU(), p = owner([u]); p.role = role; if (role !== 'owner') delete p.use;
+    reset([p]);
+    look(at(u, first)); look(at(u, second));
+    return p.emb.length - 1;
+  };
+  check(learnCase('owner', .38, .41) === 1, 'owner: twice (.38 then .41) learns');
+  check(learnCase('owner', .405, .405) === 1, 'owner: twice at .40 learns');
+  check(learnCase('owner', .38, .39) === 0, 'owner: twice but .39 < .40: not learned');
+  check(learnCase('owner', .30, .43) === 0, 'owner: once at .43 (named, < .45): not learned');
+  check(learnCase('owner', .30, .46) === 1, 'owner: once at .46: learned');
+  check(learnCase('guest', .38, .41) === 0 && learnCase('guest', .38, .48) === 0, 'guest: twice .41 / .48: not learned (≥ .5 only)');
+  check(learnCase('guest', .38, .52) === 1, 'guest: .52 learned');
+
+  // d. naming itself is unchanged: once at .40 isn't named (< .42), twice ≥ .363 is
+  {
+    const u = randU(), p = owner([u]); reset([p]);
+    look(at(u, .40));
+    check(!S.tracks[0].pid, 'once at .40: not named');
+    look(at(u, .37));
+    check(S.tracks[0].pid === p.id, 'twice ≥ .363: named');
+  }
+
+  // e. the NAS backup: ≤ 12 looks a person, his first + the most used, no use counts
+  {
+    const looks = Array.from({ length: 24 }, randU), p = owner(looks);
+    p.use = looks.map((e, i) => (i >= 12 ? 50 + i : i));
+    F.ready.then(() => { reset([p]); S.dirty = true; return F.push(); }).then(() => {   // after her store load (it sets the list)
+      const sent = puts[puts.length - 1] || [], so = sent.find((x) => x.role === 'owner');
+      check(so && so.emb.length === 12 && !('use' in so), 'backup: owner ≤ 12 looks, no use: ' + (so && so.emb.length));
+      check(so && C.cosine(so.emb[0], looks[0]) > .999 && looks.slice(13).every((h) => so.emb.some((e) => C.cosine(e, h) > .999)), 'backup: his first + the 11 most used');
+      check(sent.every((x) => x.emb.length <= 12), 'backup: nobody over 12');
+    }).catch((e) => check(false, 'backup: ' + e));
+  }
+}
 // ---- 6. the real models (vendored), on synthetic pictures; the time of one check
 (async () => {
   const ort = require(path.join(A, 'vendor', 'ort.wasm.min.js'));

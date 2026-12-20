@@ -355,7 +355,8 @@ async function main() {
     ok(all.indexOf(NAME) < 0, "no name kept");
   }
 
-  // ---- 5. name checks: a face in front in the last 20 s, ≤ 40 an hour; the gated fallback only with his face
+  // ---- 5. name checks: someone around (a face in the last 2 min, or a voice right at her), one token per burst, ≤ 40 an
+  //      hour on mobile data (150 on a Wi-Fi); the gated fallback only with his face
   {
     const faces = { state: "on", here: 0 };
     const { P, O, feed, tick, cards, win } = load({ faces });
@@ -369,7 +370,10 @@ async function main() {
     ok(P.policy("namecheck", { gated: false }) === true, "a face 10 s ago: a check");
     ok(P.policy("namecheck", { gated: true }) === false, "but no gated session (not his face)");
     tick(15 * S);
-    ok(P.policy("namecheck", { gated: false }) === false, "25 s ago: no check");
+    ok(P.policy("namecheck", { gated: false }) === true, "25 s ago: still a check (someone around in the last 2 min)");
+    tick(100 * S);
+    ok(P.policy("namecheck", { gated: false }) === false, "2 min 5 s ago: no check");
+    ok(P.policy("namecheck", { gated: false, near: true }) === true, "but a voice right at her (near-field burst): a check");
     faces.here = 1;
     ok(P.policy("namecheck", { gated: false }) === true, "a face in front right now (Faces.here): a check");
     faces.here = 0;
@@ -377,7 +381,8 @@ async function main() {
     P.emit("seen", { who: "stranger", pid: "t4" });
     let n = 0;
     for (let i = 0; i < 20; i++) if (P.policy("namecheck", { gated: false })) n++;
-    ok(n >= 5 && n <= 7, "a burst: the rest of the 8 (" + n + ", 2 were used above)");
+    ok(n >= 3 && n <= 5, "a burst: the rest of the 8 (" + n + ", 4 were used above)");
+    ok(/^nf\d+\.nt\d+$/.test(O.pol()) && /^nf4\./.test(O.pol()) && +O.pol().split(".nt")[1] >= 15, "refusals counted by reason for her heartbeat: " + O.pol());
     tick(60 * S); P.emit("seen", { who: "stranger", pid: "t4" });
     ok(P.policy("namecheck", { gated: false }) === false, "60 s later: still none");
     tick(60 * S); P.emit("seen", { who: "stranger", pid: "t4" });
@@ -422,6 +427,35 @@ async function main() {
     r2.feed("cell/ts"); r2.tick(30 * S); r2.feed("cell/ts");
     ok(r2.P.policy("namecheck", { gated: false }) === true, "no face pipeline: a check (within the cap)");
     ok(r2.P.policy("namecheck", { gated: true }) === false, "no face pipeline: no gated session");
+  }
+  // one token per burst: its first window takes it, its later windows ride on it, a burst never sent gets it back
+  {
+    const faces = { state: "on", here: 1 };
+    const { P, O, feed, tick } = load({ faces });
+    feed("cell/ts"); tick(30 * S); feed("cell/ts");
+    ok(O.away(), "away on mobile data");
+    let n = 0;
+    for (let i = 0; i < 8; i++) if (P.policy("namecheck", { gated: false, burst: "b" + i, first: true, near: false })) n++;
+    eq(n, 8, "8 bursts at once on mobile data");
+    ok(P.policy("namecheck", { gated: false, burst: "b9", first: true }) === false, "a 9th burst: no token");
+    ok(P.policy("namecheck", { gated: false, burst: "b3", first: false }) === true, "a later window of a burst that has its token: yes, no new token");
+    ok(O.refund("b3") === true && O.refund("b3") === false, "a burst dropped unsent gives its token back, once");
+    ok(O.refund("nope") === false, "an unknown burst gives nothing back");
+    ok(P.policy("namecheck", { gated: false, burst: "b10", first: true }) === true, "the token given back is used by the next burst");
+    ok(P.policy("namecheck", { gated: false, burst: "b11", first: true }) === false, "and only that one");
+    ok(P.policy("namecheck", { gated: false, burst: "b11", first: false }) === false, "a later window of a burst that never got a token: asks the bucket (none)");
+    // a Wi-Fi at the office: 15 at once, 150 an hour
+    const r = load({ faces });
+    r.feed("wifi/ts"); r.tick(30 * S); r.feed("wifi/ts"); r.tick(12 * M); r.feed("wifi/ts"); r.tick(1 * M); r.feed("wifi/ts");
+    ok(r.O.away() && r.O.state().type === "wifi", "away on the office's Wi-Fi (Tailscale only): " + r.O.place() + " " + r.O.state().type);
+    let w = 0;
+    for (let i = 0; i < 30; i++) if (r.P.policy("namecheck", { gated: false, burst: "w" + i, first: true })) w++;
+    eq(w, 15, "a Wi-Fi: 15 bursts at once");
+    const okAt = [];
+    for (let i = 0; i < 2 * 360; i++) { r.tick(10 * S); if (r.P.policy("namecheck", { gated: false, burst: "x" + i, first: true })) okAt.push(r.clock.t); }
+    let worst = 0;
+    okAt.forEach((t0, i) => { let k = 0; for (let j = i; j < okAt.length && okAt[j] < t0 + H; j++) k++; worst = Math.max(worst, k); });
+    ok(worst <= 150 && worst >= 130, "≤ 150 bursts in any hour on a Wi-Fi (the worst hour: " + worst + ")");
   }
 
   // ---- 6. sounds: no siren / police / loud kinds away

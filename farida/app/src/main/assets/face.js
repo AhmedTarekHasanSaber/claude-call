@@ -11,8 +11,13 @@
   const halo = document.createElement("canvas"), hctx = halo.getContext("2d");
   const CAN_FILTER = typeof ctx.filter === "string";
   const CYAN = [60, 242, 230], PINK = [255, 77, 141], RED = [255, 84, 64], BLUE = [96, 190, 255];
-  const GREY = [150, 162, 178];   // something she needs is missing (no internet, no Gemini key, no NAS, no mic): tired and grey
+  // something she needs is missing (no internet, no Gemini key, no NAS, no mic). Build 22 (he said Dec 20 «لو ال connection
+  // واقع مثلا يبقي شكلها تعبانه او sick»): not only grey any more but ill, a pale grey-green (Face.tint still says "grey")
+  const SICK = [150, 178, 142];
   const ORANGE = [255, 138, 0];   // «silent» (shush.js): no other state uses it (red is coral, police is red / blue, sad blue, love pink)
+  // build 22 (he said Dec 20 «عايزها لما تكون سمعتني تعابير عينها تبقي مختلفه عشان اعرف انها تمام»): her name heard =
+  // a VIOLET flash, a colour she shows for nothing else (never orange = silent, never the sick grey-green)
+  const VIOLET = [178, 92, 255];
   let W = 0, H = 0, dpr = 1, hs = .25;
 
   function resize() {
@@ -63,7 +68,10 @@
     // she can't work (no internet / key / NAS / mic): heavy lids, low, dim (and grey, Face.mode("offline"))
     // someone looks at her (a face in front, faces.js): a touch wider and brighter, a hint of a smile
     perky:       { w: 1.05, h: 1.06, happy: .22, y: -.02, bright: 1.06 },
-    tired:       { lid: .52, bot: .1, tilt: -.16, y: .1, h: .88, bright: .62 },
+    // build 22 (C10 «شكلها تعبانه او sick»): ill, not just sleepy: heavy UNEVEN lids drooping to the outer side, low, dim
+    tired:       { L: { lid: .5, tilt: -.24, bot: .08, h: .86, y: .1, bright: .7 }, R: { lid: .64, tilt: -.32, bot: .12, h: .8, y: .14, bright: .7 } },
+    // build 22 (C9): her name heard: big and round a moment (Face.heard draws it over whatever she shows, with a violet flash)
+    heard:       { w: 1.16, h: 1.22, sq: .18, y: -.05, bright: 1.25 },
     // fx.js's little animations (Dec 20 «خليها تتعلم انيميشن كتير»): a yawn, a stretch, a squint before a sneeze
     yawn:        { lid: .06, h: 1.32, w: .86, sq: .28, y: -.06 },
     stretchW:    { w: 1.3, h: .7, sq: .7, y: .02 },
@@ -76,6 +84,7 @@
     const e = E[name] || E.neutral, mk = (side) => Object.assign({}, BASE, e, e[side] || {});
     return { L: mk("L"), R: mk("R") };
   }
+  const HEARD = target("heard"), HEARD_S = 1.1;   // the heard look lasts 1.1 s (its violet flash ~0.6-0.9 s)
 
   // springs: every number eases to its goal with a little overshoot (alive, not mechanical).
   // Dec 20 («عينها بتقعد تجري فالشاشه بسرعه كانها قطار», mostly right after updates): one explicit step of a stiff spring
@@ -112,6 +121,8 @@
     person: null,   // {x, y, t}: someone the camera sees: eye contact with short look-aways
     away: 0, nextAway: 0,
     shift: { x: spring(0), y: spring(0) }, shiftGoal: { x: 0, y: 0 }, lastEyes: null, lastDt: 0,
+    // build 22 cues (talk.js calls them): perk = she's checking if that was her name; heard = it was; deaf = her ears are off
+    perkUntil: 0, heardAt: 0, heardLast: 0, hopped: false, deafOn: false, deafK: 0, sickK: 0, shiverAt: 0, shiverNext: 0, sweatAt: 0, dbg: null,
   };
   let loops = 0;   // only ONE animation loop ever runs (a second start after a resume / an update is refused)
 
@@ -141,7 +152,8 @@
     /** where the eyes are on the screen now (CSS px): fx.js draws its little animations around them */
     eyes() { return st.lastEyes; },
     /** tests: the gaze, the eye centres and the frame time of the last frames */
-    debug() { return { gaze: [st.gaze.x.v, st.gaze.y.v], goal: [st.gazeGoal.x, st.gazeGoal.y], eyes: st.lastEyes, dt: st.lastDt, loops: loops, W: W, H: H }; },
+    debug() { return { gaze: [st.gaze.x.v, st.gaze.y.v], goal: [st.gazeGoal.x, st.gazeGoal.y], eyes: st.lastEyes, dt: st.lastDt, loops: loops, W: W, H: H,
+      color: st.color.map(Math.round), glow: st.glow, mode: st.mode, f: st.dbg }; },
     get person() { return st.person; },
     talk(level) { st.talk = Math.max(st.talk, Math.min(1, level)); },
     blink() { st.blinkAt = performance.now(); },
@@ -165,11 +177,12 @@
      *  asleep (closed, slow breathing, z z z; a voice or a face doesn't open them: only her name or a touch),
      *  idle (her own life), attentive (she heard her name: wide open, a strong glow), thinking (waiting for Gemini:
      *  looking up and aside, drifting a little), speaking (the eyes bounce with her voice), offline (something she needs
-     *  is missing: tired and GREY), quota (no voice left today: sad blue). Silent (orange) stays on top of all of them. */
+     *  is missing: build 22 = SICK: heavy uneven lids, slow heavy blinks, a slight sway, pale grey-green, a small
+     *  thermometer; Face.tint still says "grey"), quota (no voice left today: sad blue). Silent (orange) stays on top. */
     mode(m) {
       if (!MODES.includes(m) || m === st.mode) return;
       const was = st.mode, now = performance.now(); st.mode = m;
-      st.tint = m === "offline" ? GREY : null;
+      st.tint = m === "offline" ? SICK : null;
       if (!st.tint) st.colorGoal = COLOR[st.expr] || CYAN;
       st.glowGoal = m === "attentive" ? 1 : m === "speaking" ? .5 : m === "thinking" ? .4 : 0;
       if (m === "asleep" || (m === "offline" && st.doze)) {   // the lids come down slowly, then asleep (restFace)
@@ -189,6 +202,25 @@
       if (!st.exprUntil || was === "asleep") Face.set(st.base || restFace());
     },
     get state() { return st.mode; },
+    /** build 22 (contract D): she's checking whether what she heard was her name. Awake: her eyes open a touch wider
+     *  and glow a little (springs, nothing races); asleep / dozing: one eye peeks open. Off by itself after 4 s. */
+    perk(on) { st.perkUntil = on && !st.lock ? performance.now() + 4000 : 0; },
+    get perked() { return performance.now() < st.perkUntil; },
+    /** build 22 (C9: he wants to KNOW she heard him): a quick double blink, then her eyes jump big and round with a
+     *  VIOLET flash and rings (a colour she shows for nothing else), ~0.6 s; from asleep too. Only a look: her state
+     *  stays whatever talk.js sets (call it before / with Face.mode("attentive")). Silent: nothing (returns false).
+     *  The lamp's held lids (build 8: waking in the dark, her eyes open only when the light comes on) win: the look
+     *  waits for them and plays as they open (5 s at most, then it's dropped). */
+    heard() {
+      if (st.lock) return false;
+      const now = performance.now();
+      st.heardAt = st.heardLast = now; st.hopped = false; st.perkUntil = 0; lastSeen = now;
+      return true;
+    },
+    get hearing() { return st.heardAt > 0; },
+    /** build 22: her ears are off (no mic / the hearing is down): a small crossed-ear sign under her eyes until deaf(false) */
+    deaf(on) { st.deafOn = !!on; },
+    get deafSign() { return st.deafOn; },
     /** a face is in front of her (faces.js): her resting look perks up while someone looks at her */
     someone(on) {
       on = !!on; if (on) lastSeen = performance.now();
@@ -292,8 +324,9 @@
       else if (!st.sleeping && Math.random() < (st.full ? .35 : .18)) Face.set(pick(["curious", "pleased", "thinking", "happy"]), 1600 + Math.random() * 1600);
     }
     if (!st.sleeping && now > st.nextBlink) {
-      st.blinkAt = now; st.nextBlink = now + 3000 + Math.random() * 7000;
-      if (Math.random() < .15) setTimeout(() => (st.blinkAt = performance.now()), 420);   // a double blink now and then
+      // sick (offline): fewer blinks, and each one slow and heavy (frame), never a quick double
+      st.blinkAt = now; st.nextBlink = now + (st.tint ? 4500 + Math.random() * 6000 : 3000 + Math.random() * 7000);
+      if (!st.tint && Math.random() < .15) setTimeout(() => (st.blinkAt = performance.now()), 420);   // a double blink now and then
     }
     const p = st.person && now - st.person.t < 2500 ? st.person : null;
     if (now < st.lookUntil) return;
@@ -436,6 +469,62 @@
     ctx.restore();
   }
 
+  // ---- build 22 cues, drawn
+  // heard: two violet rings swell out of each eye and fade (~0.7 s)
+  function heardRings(eyes, g, hT) {
+    ctx.save();
+    ctx.strokeStyle = rgb(VIOLET, 1); ctx.shadowColor = rgb(VIOLET, 1, .7); ctx.shadowBlur = g.bw * .05;
+    for (let i = 0; i < 2; i++) {
+      const k = (hT - .3 - i * .15) / .6;
+      if (k <= 0 || k >= 1) continue;
+      ctx.globalAlpha = (1 - k) * .85; ctx.lineWidth = Math.max(2, g.bw * .035 * (1 - k * .5));
+      const sc = 1.1 + k * .55;
+      for (const e of eyes) { ctx.beginPath(); ctx.ellipse(e.x, e.y, e.a * sc, e.b * sc, 0, 0, Math.PI * 2); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  // sick: a small thermometer by her screen-right eye, and now and then a sweat drop by the other (awake only)
+  function sickProps(eyes, g, now, dozy) {
+    const eR = eyes[1], eL = eyes[0], k = st.sickK * (dozy ? .55 : 1), L = g.bh * .36, w = L * .2, r = L * .15;
+    ctx.save();
+    ctx.globalAlpha = k;
+    ctx.translate(eR.x + eR.a * .92, eR.y + Math.max(eR.b, g.bh * .25) * .5); ctx.rotate(.42);
+    ctx.fillStyle = "rgba(236,242,238,.9)";                                  // the glass
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.rect(-w / 2, -L, w, L); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -L, w / 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgb(255,86,70)";                                         // the red inside
+    ctx.beginPath(); ctx.arc(0, 0, r * .66, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.rect(-w * .22, -L * .72, w * .44, L * .72); ctx.fill();
+    ctx.restore();
+    if (dozy) return;
+    const ph = ((now - st.sweatAt) / 1000) / 5.5;                             // a drop every ~5.5 s, seen ~2 s
+    if (ph > 1) st.sweatAt = now - Math.random() * 1500;
+    if (ph < 0 || ph > .38) return;
+    const t = ph / .38, rr = g.bh * .045, x = eL.x - eL.a * .98, y = eL.y - eL.b * .55 + t * g.bh * .12;
+    ctx.save();
+    ctx.globalAlpha = st.sickK * Math.sin(t * Math.PI) * .85; ctx.fillStyle = "rgb(170,214,255)";
+    ctx.beginPath(); ctx.moveTo(x, y - rr * 2); ctx.quadraticCurveTo(x + rr * 1.05, y - rr * .4, x + rr, y);
+    ctx.arc(x, y, rr, 0, Math.PI); ctx.quadraticCurveTo(x - rr * 1.05, y - rr * .4, x, y - rr * 2); ctx.fill();
+    ctx.restore();
+  }
+  // deaf: a small crossed-out ear (Phosphor «ear-slash», bold, MIT) under her screen-left eye, soft
+  const EAR_SLASH = "M216.88,207.93a12,12,0,1,1-17.76,16.14l-33.35-36.68A28.39,28.39,0,0,1,160,188a28,28,0,0,1-28-28,45.87,45.87,0,0,1,.85-8.82L97.08,111.83A12,12,0,0,1,76,104a52,52,0,0,1,1.75-13.43L65.52,77.11A67.7,67.7,0,0,0,60,104c0,25,7.58,32.3,16.35,40.76S96,163.71,96,188a32,32,0,0,0,32,32c9,0,16.19-3.7,22.75-11.64a12,12,0,0,1,18.5,15.28C158.09,237.15,144.21,244,128,244a56.06,56.06,0,0,1-56-56c0-14.09-4.63-18.56-12.31-26C49.13,151.86,36,139.19,36,104A91.3,91.3,0,0,1,48.25,58.12l-9.13-10A12,12,0,1,1,56.88,31.93ZM99.34,42.31A67.39,67.39,0,0,1,128,36a68.07,68.07,0,0,1,68,68,12,12,0,0,0,24,0A92,92,0,0,0,89.21,20.56,12,12,0,0,0,99.34,42.31Zm65.09,81a11.54,11.54,0,0,0,2.72.32,12,12,0,0,0,11.68-9.29A45.34,45.34,0,0,0,180,104a52.06,52.06,0,0,0-52-52c-1.7,0-3.42.08-5.11.25a12,12,0,0,0,2.33,23.89c.92-.09,1.86-.14,2.78-.14a28,28,0,0,1,28,28,21.66,21.66,0,0,1-.54,4.88A12,12,0,0,0,164.43,123.28Z";
+  let earPath = null;
+  function deafSign(e, g, col) {
+    const s = g.bw * .24, x = e.x, y = e.y + Math.max(e.b, g.bh * .3) + s * .75;
+    ctx.save();
+    ctx.globalAlpha = .8 * Math.min(1, st.deafK); ctx.fillStyle = rgb(mixW(col, .5), 1);
+    try {
+      earPath = earPath || new Path2D(EAR_SLASH);
+      ctx.translate(x - s / 2, y - s / 2); ctx.scale(s / 256, s / 256); ctx.fill(earPath);
+    } catch (err) {   // no Path2D from text: a plain circle with a slash
+      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.max(2, s * .1);
+      ctx.beginPath(); ctx.arc(x, y, s * .4, 0, Math.PI * 2); ctx.moveTo(x - s * .3, y - s * .3); ctx.lineTo(x + s * .3, y + s * .3); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   const rgb = (c, m, a) => `rgba(${Math.min(255, c[0] * m) | 0},${Math.min(255, c[1] * m) | 0},${Math.min(255, c[2] * m) | 0},${a === undefined ? 1 : a})`;
   const mixW = (c, k) => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
 
@@ -457,7 +546,22 @@
     const dt = isFinite(raw) ? Math.max(0, Math.min(.05, raw)) : .016;
     st.lastDt = dt;
     idle(now);
-    const keys = Object.keys(BASE), shut = now < (st.shutUntil || 0), goal = shut ? (SHUT || (SHUT = target("asleep"))) : st.goal;
+    // build 22 cues: heard (her name: 1.1 s over whatever she shows), perk (checking: 4 s), sick (offline)
+    const shut = now < (st.shutUntil || 0);
+    // the lamp holds her lids (the light isn't on yet): the heard look waits and starts as they open
+    if (st.heardAt && shut) st.heardAt = now - st.heardLast < 5000 ? now : 0;
+    let hT = st.heardAt && !shut ? (now - st.heardAt) / 1000 : -1;
+    if (hT > HEARD_S) { st.heardAt = 0; hT = -1; }
+    const hearing = hT >= 0, dozy = st.sleeping || st.doze, perk = !hearing && now < st.perkUntil && !st.lock;
+    const keys = Object.keys(BASE);
+    let goal = shut ? (SHUT || (SHUT = target("asleep"))) : hearing ? HEARD : st.goal;
+    if (perk && !shut) {   // a copy of the goal, a little changed (springs carry it: nothing jumps)
+      goal = { L: Object.assign({}, goal.L), R: Object.assign({}, goal.R) };
+      if (dozy) goal.L.lid = Math.min(goal.L.lid, .66);   // asleep: one eye (screen-left) peeks open a little
+      else for (const s of ["L", "R"]) { goal[s].w *= 1.09; goal[s].h *= 1.07; }
+    }
+    st.sickK += ((st.tint ? 1 : 0) - st.sickK) * (1 - Math.exp(-dt * 2.5));
+    st.deafK += ((st.deafOn ? 1 : 0) - st.deafK) * (1 - Math.exp(-dt * 6));
     for (const s of ["L", "R"]) for (const key of keys) {
       const fast = key === "heart" || key === "spin", r = RANGE[key];
       step(st.cur[s][key], goal[s][key], dt, fast ? 260 : 190, fast ? 1 : .62, r ? r[0] : null, r ? r[1] : null);
@@ -478,14 +582,20 @@
     if (st.expr === "police") st.colorGoal = Math.floor(now / 330) % 2 ? RED : BLUE;   // the flashing light
     else if (st.tint) st.colorGoal = st.tint;                                            // offline: grey, whatever she shows
     if (st.lock) st.colorGoal = st.lock;                                                  // silent: orange, whatever she shows
-    st.glow += (st.glowGoal - st.glow) * (1 - Math.exp(-dt * 5));
-    const kc2 = st.expr === "police" ? 1 - Math.exp(-dt * 30) : st.lock ? 1 - Math.exp(-dt * 16) : kc;
-    for (let i = 0; i < 3; i++) st.color[i] += (st.colorGoal[i] - st.color[i]) * kc2;
+    const glowGoal = Math.max(st.glowGoal, hearing && hT > .3 ? 1 : 0, perk && !dozy ? .45 : 0);
+    st.glow += (glowGoal - st.glow) * (1 - Math.exp(-dt * (hearing ? 12 : 5)));
+    // her name heard: a violet flash (fast in, eased back out after ~0.9 s); silent's orange always wins
+    const flash = hearing && hT > .03 && hT < .9 && !st.lock, cg = flash ? VIOLET : st.colorGoal;
+    const kc2 = flash ? 1 - Math.exp(-dt * 22) : st.expr === "police" ? 1 - Math.exp(-dt * 30) : st.lock ? 1 - Math.exp(-dt * 16) : kc;
+    for (let i = 0; i < 3; i++) st.color[i] += (cg[i] - st.color[i]) * kc2;
     st.bob = Math.max(0, st.bob - dt * 1.6); st.shake = Math.max(0, st.shake - dt * 2.2); st.talk *= Math.exp(-dt * 7);
     st.squash = Math.max(0, st.squash - dt * 1.4);
 
     let bk = [1, 1];
-    if (st.blinkAt && !shut) { const t = (now - st.blinkAt) / 1000; if (t > .46) st.blinkAt = 0; else bk = blinkAt(t); }
+    const slow = 1 + 1.2 * st.sickK;   // sick: a blink takes ~2.2× as long (heavy lids)
+    if (st.blinkAt && !shut) { const t = (now - st.blinkAt) / 1000; if (t > .46 * slow) st.blinkAt = 0; else bk = blinkAt(t / slow); }
+    if (hearing && hT < .4) bk = blinkAt((hT % .2) / .2 * .46);            // heard: a quick double blink first…
+    if (hearing && hT >= .36 && !st.hopped) { st.hopped = true; st.bob = 1; }   // …then the eyes jump big and round
     const breathe = st.sleeping ? Math.sin(now / 1100) * .016 : Math.sin(now / 1900) * .006;
     const hop = -Math.sin(st.bob * Math.PI * 3) * st.bob * H * .035 - st.talk * H * .022;   // her voice lifts the eyes
     const jig = Math.sin(now / 28) * st.shake * W * .012;
@@ -493,7 +603,15 @@
     // a slow drift of the whole face over minutes: the screen never holds one picture
     const drift = st.full ? { x: Math.sin(now / 97000) * W * .012, y: Math.sin(now / 71000) * H * .012 } : { x: 0, y: 0 };
     const sx = st.shift.x.v * W * .5, sy = st.shift.y.v * H * .5;
-    const cx = W / 2 + gx * W * .085 + jig + drift.x + sx, cy = g.cy + gy * H * .1 + hop + breathe * H + drift.y + sy;
+    // sick: a slow slight sway (and now and then a tiny shiver); asleep she lies still
+    let sway = 0, tilt = 0;
+    if (st.sickK > .01 && !st.sleeping) {
+      if (!st.shiverNext) st.shiverNext = now + 3000;
+      if (now > st.shiverNext) { st.shiverAt = now; st.shiverNext = now + 7000 + Math.random() * 7000; }
+      const sh = (now - st.shiverAt) / 1000, shiver = sh < .6 ? Math.sin(now / 22) * .012 * (1 - sh / .6) : 0;
+      sway = Math.sin(now / 1500) * W * .005 * st.sickK; tilt = (Math.sin(now / 1900) * .035 + shiver) * st.sickK;
+    }
+    const cx = W / 2 + gx * W * .085 + jig + drift.x + sx + sway, cy = g.cy + gy * H * .1 + hop + breathe * H + drift.y + sy;
     const vscale = 1 + Math.max(-.1, Math.min(.08, -gy * .08));   // looking up = a touch bigger, down = smaller
     const talkH = 1 - st.talk * .2, sq = 1 - st.squash;
 
@@ -511,6 +629,11 @@
       eyes.push({ side: side, p: p, x: ex, y: ey, a: a, b: b, path: eyePath(ex, ey, a, b, p, side, bk[0] * sq, bk[1]) });
     }
     st.lastEyes = eyes.map((e) => ({ x: e.x, y: e.y, a: e.a, b: e.b, side: e.side }));
+    const opening = (p) => Math.max(0, 1 - Math.min(1, p.lid) - Math.min(1, p.bot) * .5) * p.h * bk[0] * sq;
+    st.dbg = { lid: [eyes[0].p.lid, eyes[1].p.lid], open: [opening(eyes[0].p), opening(eyes[1].p)],
+      shape: { w: eyes[0].p.w, h: eyes[0].p.h, sq: eyes[0].p.sq }, cue: { perk: perk, heard: hT, deaf: st.deafK, sick: st.sickK },
+      tilt: tilt, sway: sway, centre: [cx, cy], blink: bk[0] };
+    if (tilt) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt); ctx.translate(-cx, -cy); }
     const special = Math.max(eyes[0].p.heart, eyes[0].p.spin);
     const plainA = Math.max(0, Math.min(1, 1 - special));
     // the halo: the same shapes, small and blurred, under the eyes
@@ -533,7 +656,8 @@
         // light brightest near where she looks (the hotspot), darker toward the edges
         const hx = e.x + gx * e.a * .35, hy = e.y + gy * e.b * .3 - e.b * .15;
         const gr = ctx.createRadialGradient(hx, hy, 0, hx, hy, Math.max(e.a, e.b) * 1.35);
-        gr.addColorStop(0, rgb(mixW(col, .45), br)); gr.addColorStop(.5, rgb(col, br)); gr.addColorStop(1, rgb(col, br * .62));
+        const fk = hearing ? Math.max(0, 1 - Math.abs(hT - .45) / .3) : 0;   // heard: the light flares a moment
+        gr.addColorStop(0, rgb(mixW(col, .45 + .35 * fk), br)); gr.addColorStop(.5, rgb(col, br * (1 + .2 * fk))); gr.addColorStop(1, rgb(col, br * .62));
         ctx.save();
         ctx.globalAlpha = plainA;
         if (!CAN_FILTER) { ctx.shadowColor = rgb(col, br, .55); ctx.shadowBlur = g.bw * .16; }
@@ -561,12 +685,16 @@
       }
       if (e.p.spin > .02) spiral(e.x, e.y, Math.min(e.a, e.b) * .95, (rot += dt * 7 * .5) * e.side, g.bw * .07, rgb(col, 1), Math.min(1, e.p.spin));
     }
+    if (hearing && hT > .3 && !st.lock) heardRings(eyes, g, hT);
+    if (st.sickK > .05) sickProps(eyes, g, now, dozy);
+    if (tilt) ctx.restore();
+    if (st.deafK > .02) deafSign(eyes[0], g, col);
 
     if (eyes[0].p.cap > .02) policeCap(cx, Math.min(eyes[0].y - eyes[0].b, eyes[1].y - eyes[1].b), g, eyes[0].p.cap);
     if (st.zip) { const t = (now - st.zip) / 1000; if (t > 2.7) st.zip = 0; else zipper(cx, Math.max(eyes[0].y + eyes[0].b, eyes[1].y + eyes[1].b), g, t); }
 
     // z z z while she sleeps
-    if (st.sleeping && st.cur.L.lid.v > .85) {
+    if (st.sleeping && Math.max(st.cur.L.lid.v, st.cur.R.lid.v) > .85) {
       st.zzz = (st.zzz + dt * .32) % 1;
       for (let i = 0; i < 3; i++) {
         const t = (st.zzz + i / 3) % 1, a = Math.sin(t * Math.PI) * .7;

@@ -124,6 +124,7 @@
     more("lamp", () => window.Lamp ? (Lamp.dark ? "off" : "on") : null);
     more("anim", () => window.Fx ? Fx.count : null); more("drw", () => window.Draw ? Draw.count : null);
     more("plc", () => window.Office ? Office.hb() : null);   // build 9 (office.js): home | away | offline | offline-out
+    more("sn", () => window.FaridaSeen ? FaridaSeen.hb() : null);   // build 22 (seen.js): the cameras' events got / stills / videos / failed / cards
     return "&fc=" + encodeURIComponent(hbPairs(fc)) + "&tk=" + encodeURIComponent(hbPairs(tk));
   };
   let homeBusy = false, homeT = 0, homeFails = 0;
@@ -367,7 +368,11 @@
   });
   window.toast = toast;
   let sw = null;
-  addEventListener("pointerdown", (e) => { lastTouch = Date.now(); Face.seen(); sw = { x: e.clientX, y: e.clientY }; }, true);
+  addEventListener("pointerdown", (e) => {
+    lastTouch = Date.now();
+    if (e.target && e.target.closest && e.target.closest("#ver")) { sw = null; return; }   // build 23: his hidden kill switch, not a touch that wakes her (below)
+    Face.seen(); sw = { x: e.clientX, y: e.clientY };
+  }, true);
   addEventListener("pointerup", (e) => {
     if (!sw || mode === "face") { sw = null; return; }
     const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
@@ -375,6 +380,97 @@
     if (dx < 0 && mode === "clock") go("weather");
     else if (dx > 0 && mode === "weather") go("clock");
   }, true);
+
+  // ---------------- build 23, his hidden kill switch (he said Dec 20: «لما ادوس دوسه طويله عال version number يقفل ال app ك
+  //      hidden kill switch»): press and hold her build number 1.5 s. A thin ring fills round the number while he holds
+  //      (let go earlier = nothing at all); at the end her eyes close quickly and FaridaNative.quit() closes her app until
+  //      he taps her icon, the tablet restarts or an update installs (Quit.java). It is never her single tap (wake / talk:
+  //      those live on her face's canvas, the number sits above it) nor the «silent» double tap (data-nodbl, shush.js),
+  //      and silent mode doesn't stop it. No sound (rule R23): only the ring and her eyes.
+  const KILL_MS = 1500;
+  const kill = { held: 0, quit: 0 };
+  UI.kill = kill;
+  (function killSwitch() {
+    const ve = $("ver"); if (!ve) return;
+    ve.setAttribute("data-nodbl", "1");
+    // the number's chip takes touches (the strip lets them through to her face); a wider invisible pad round it so a
+    // finger finds it, the chip itself stays exactly where it shows
+    const css = document.createElement("style"); css.id = "verHoldCss";
+    css.textContent = "#strip>#ver{position:relative;pointer-events:auto;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}" +
+      "#strip>#ver::after{content:'';position:absolute;left:-12px;right:-18px;top:-16px;bottom:-4px}" +
+      "#verRing{position:fixed;z-index:9;pointer-events:none;opacity:0;transition:opacity .25s;overflow:visible}#verRing.on{opacity:1}" +
+      "#verRing rect{fill:none;stroke-width:2.5;stroke-linecap:round}#verRing .trk{stroke:rgba(255,255,255,.16)}" +
+      "#verRing .arc{stroke:#3cf2e6;transition:stroke-dashoffset .25s ease-out}#verRing.done .arc{stroke:#fff}";
+    document.head.appendChild(css);
+    const NS = "http://www.w3.org/2000/svg";
+    const ring = document.createElementNS(NS, "svg"); ring.id = "verRing"; ring.setAttribute("aria-hidden", "true");
+    const trk = document.createElementNS(NS, "rect"); trk.setAttribute("class", "trk");
+    const arc = document.createElementNS(NS, "rect"); arc.setAttribute("class", "arc");
+    ring.appendChild(trk); ring.appendChild(arc); document.body.appendChild(ring);
+    let P = 0, timer = 0, at = null;
+    function place() {   // the ring hugs the chip, 4 px out, a pill like it
+      const r = ve.getBoundingClientRect(), m = 4, w = r.width + 2 * m, h = r.height + 2 * m, rx = h / 2;
+      ring.style.left = (r.left - m - 2) + "px"; ring.style.top = (r.top - m - 2) + "px";
+      ring.setAttribute("width", w + 4); ring.setAttribute("height", h + 4);
+      [trk, arc].forEach((el) => { el.setAttribute("x", 2); el.setAttribute("y", 2); el.setAttribute("width", w); el.setAttribute("height", h); el.setAttribute("rx", rx); });
+      P = 2 * (w + h) - 8 * rx + 2 * Math.PI * rx;
+      arc.style.strokeDasharray = P.toFixed(1) + " " + P.toFixed(1);
+    }
+    function start(e) {
+      if (kill.quit || timer || (e.button != null && e.button > 0) || e.isPrimary === false) return;
+      e.stopPropagation(); e.preventDefault();
+      at = { x: e.clientX, y: e.clientY };
+      try { ve.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
+      place();
+      ring.classList.remove("done");
+      arc.style.transition = "none"; arc.style.strokeDashoffset = P.toFixed(1);
+      void ring.getBoundingClientRect();
+      arc.style.transition = "stroke-dashoffset " + KILL_MS + "ms linear";
+      arc.style.strokeDashoffset = "0";
+      ring.classList.add("on");
+      kill.held = Date.now();
+      timer = setTimeout(fire, KILL_MS);
+    }
+    function letGo() {   // let go (or slid away) before the end: nothing happens, the ring runs back
+      if (!timer) return;
+      clearTimeout(timer); timer = 0; at = null; kill.held = 0;   // (the capture stays till his finger lifts: that lift is ours, not her face's tap)
+      arc.style.transition = "stroke-dashoffset .25s ease-out"; arc.style.strokeDashoffset = P.toFixed(1);
+      ring.classList.remove("on");
+    }
+    function fire() {
+      timer = 0; at = null; kill.held = 0;
+      ring.classList.add("done");
+      setTimeout(() => ring.classList.remove("on"), 600);
+      quitNow();
+    }
+    ve.addEventListener("pointerdown", start);
+    ve.addEventListener("pointermove", (e) => { if (timer && at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 40) letGo(); });
+    ve.addEventListener("pointerup", (e) => { e.stopPropagation(); letGo(); });
+    ve.addEventListener("pointercancel", letGo);
+    ve.addEventListener("lostpointercapture", letGo);
+    ve.addEventListener("contextmenu", (e) => e.preventDefault());
+    ve.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no text selection / long-press menu
+    ve.addEventListener("click", (e) => e.stopPropagation());
+  })();
+  // her eyes close quickly (only the drawing: no sleep, no lamp, no chirp) and the app goes. If the native side can't
+  // (an old build, an error), her eyes open again and he can try once more.
+  let shutT = 0;
+  function quitNow() {
+    if (kill.quit) return;
+    kill.quit = Date.now();
+    try { NAT && NAT.log && NAT.log("kill switch: held her build number"); } catch (e) { /* fine */ }
+    try { if (window.Talk && Talk.hush) Talk.hush(); } catch (e) { /* fine */ }
+    Face.holdShut(4000);
+    shutT = setInterval(() => Face.holdShut(4000), 3000);
+    setTimeout(() => {
+      let ok = false;
+      try { if (NAT && typeof NAT.quit === "function") { NAT.quit(); ok = true; } } catch (e) { /* below */ }
+      if (!ok) { reopen(); return; }
+      // still here 10 s later: the native side didn't close her: eyes open, he may try again
+      setTimeout(() => { if (kill.quit) { reopen(); try { window.FaridaDiag && FaridaDiag.add("kill switch: still open 10 s after quit()"); } catch (e) { /* fine */ } } }, 10000);
+    }, 350);
+  }
+  function reopen() { clearInterval(shutT); shutT = 0; Face.holdShut(0); kill.quit = 0; }
 
   // back to her face by itself (her face is home): a screen she brought stays while he wants it, then she takes it back
   setInterval(() => {

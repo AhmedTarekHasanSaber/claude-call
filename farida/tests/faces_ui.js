@@ -352,6 +352,46 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     fails.push(...e3); await p3.close();
   }
 
+  // 8. build 22 (L10): a new «عرّفها عليّا» ADDS his looks (it wiped the 12 she had learned at home); up to 24 kept; the
+  //    NAS backup carries ≤ 12 a person; he's learned from a look named twice running when it scores ≥ .40 (else ≥ .45)
+  {
+    const n4 = { conf: { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا كابتن', v: 3 }, puts: [], people: [] };
+    const { page: p4, errs: e4 } = await open(b, n4, '?nofaces&noears&day');
+    await p4.waitForTimeout(800);
+    await p4.evaluate(() => {
+      window.unitV = (v) => { const k = Math.hypot(...v); return v.map((x) => x / k); };
+      window.at = (u, c) => { const w = faceOf(Math.floor(Math.random() * 1e6) + 5000, 0), d = FacesCore.cosine(w, u); const o = unitV(w.map((x, i) => x - d * u[i]));
+        return unitV(u.map((x, i) => c * x + Math.sqrt(1 - c * c) * o[i])); };
+      Faces.S.people.push({ id: 'own-8', name: 'يا كابتن', role: 'owner', emb: Array.from({ length: 12 }, (_, i) => faceOf(100 + i, 0)), seen_at: 1, met_at: 1, notes: [] });
+    });
+    n4.conf = Object.assign({}, n4.conf, { enroll: Math.floor(Date.now() / 1000), v: 4 });
+    await p4.evaluate(() => Talk.loadConf()); await p4.waitForTimeout(300);
+    check(await p4.evaluate(() => !!Faces.S.enroll), '8: conf.enroll again: she looks for him');
+    await hold(p4, [[44, 500]], 3000);
+    const r = await p4.evaluate(() => { const os = Faces.people.filter((p) => p.role === 'owner'), o = os[0];
+      return { owners: os.length, n: o.emb.length, enr: Faces.S.enroll, home: Array.from({ length: 12 }, (_, i) => faceOf(100 + i, 0)).every((h) => o.emb.some((e) => FacesCore.cosine(e, h) > .999)),
+        today: o.emb.filter((e) => FacesCore.cosine(e, faceOf(44, 0)) > .8).length }; });
+    check(r.owners === 1 && r.enr === null && r.n > 12 && r.n <= 24 && r.home && r.today >= 1, '8: enroll appends (home looks kept, today\'s added, ≤ 24): ' + JSON.stringify(r));
+    await p4.waitForTimeout(5500);
+    const last = n4.puts[n4.puts.length - 1] || [], so = last.find((p) => p.role === 'owner');
+    check(so && so.emb.length <= 12 && !('use' in so), '8: the NAS backup carries ≤ 12 of his looks, no use counts: ' + (so ? so.emb.length : 'none'));
+    // the learning rule, with made-up numbers at a known score from one look
+    const learn = async (a, c) => {
+      await leave(p4);
+      return p4.evaluate(([a, c]) => {
+        const o = Faces.people.find((p) => p.role === 'owner'), u = faceOf(77, 0);
+        o.emb = [u]; o.use = [0]; Faces.S.learnAt = {};
+        Faces.inject([Object.assign(box(400), { emb: at(u, a) })]); Faces.inject([Object.assign(box(400), { emb: at(u, c) })]);
+        return o.emb.length - 1;
+      }, [a, c]);
+    };
+    check((await learn(.38, .41)) === 1, '8: named twice (.38 → .41): a new look learned');
+    check((await learn(.38, .39)) === 0, '8: twice but .39: not learned');
+    check((await learn(.30, .43)) === 0, '8: once at .43: named, not learned (< .45)');
+    check((await learn(.30, .47)) === 1, '8: once at .47: learned');
+    fails.push(...e4); await p4.close();
+  }
+
   await b.close();
   if (fails.length) { console.log('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('no errors');

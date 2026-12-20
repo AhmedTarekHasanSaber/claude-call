@@ -15,6 +15,12 @@ import android.util.Log;
 public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         Log.i("Farida", "start after " + (i == null ? "?" : i.getAction()));
+        // build 23: a restart or an update of hers ends his kill switch (Quit.java): she comes back as always
+        String act = i == null ? "" : String.valueOf(i.getAction());
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(act)) Quit.clear(c, "an update");
+        else if (Intent.ACTION_BOOT_COMPLETED.equals(act) || Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(act)
+                || "android.intent.action.QUICKBOOT_POWERON".equals(act)) Quit.clear(c, "a restart");
+        else if (Quit.closed(c)) return;   // (it is exported: any other broadcast doesn't open her while he closed her)
         Owner.home(c);   // her HOME for good again (a factory-fresh update path can't drop it)
         Intent a = new Intent(c, MainActivity.class);
         a.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);

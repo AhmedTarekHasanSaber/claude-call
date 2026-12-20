@@ -14,7 +14,11 @@
   const C = window.FacesCore;
   const NAT = window.FaridaNative || null;
   const Q = location.search;
-  const OWNER_MAX = 12, OWNER_LEARN = .45;   // the owner keeps up to 12 looks of his face, learned when she's sure (≥ .45)
+  // the owner's looks of his face. Build 22 (he said «مش بتعرفني» after a new enrollment wiped what she had learned): a
+  // new «عرّفها عليّا» ADDS looks, she keeps up to 24 (the least used and oldest go first), and she learns a new one when
+  // she's sure (≥ .45) or when she named him twice running and this look still scores ≥ .40 (never looser, owner only)
+  const OWNER_MAX = 24, OWNER_LEARN = .45, OWNER_LEARN_TWICE = .40, KEEP_NEW = 4;
+  const NAS_EMB = 12;   // the NAS takes at most 12 looks a person (FARIDA_EMB_N): the backup carries his 12 most used
   const GREET_MS = 30 * 60000, HOLD_OWNER = 2500, HOLD_STRANGER = 2000, TRACK_LOST = 1500, POLICE_MAX = 60000;
   const ROLE = { owner: "صاحب البيت", family: "من العيلة", guest: "ضيف" };
   const subs = { here: [], change: [], face: [], gone: [] };
@@ -54,11 +58,55 @@
     const d = await db();
     return new Promise((ok, no) => { const tx = d.transaction("people", mode), st = tx.objectStore("people"); const r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); });
   }
-  const clean = (p) => ({ id: String(p.id), name: String(p.name || "").slice(0, 40), role: ROLE[p.role] ? p.role : "guest",
-    emb: (p.emb || []).filter((e) => Array.isArray(e) && e.length === 128).slice(-(p.role === "owner" ? OWNER_MAX : C.MAX_EMB)).map((e) => C.round4(e)),   // build 18: his 12 looks are backed up, not 5
-    seen_at: +p.seen_at || 0, met_at: +p.met_at || 0, notes: (p.notes || []).map(String).slice(-C.MAX_NOTES),
-    // build 16: what HE wrote about them on his phone («مين ده», «تتعامل معاه ازاي»), and when (his newer words win)
-    who: String(p.who || "").slice(0, 200), how: String(p.how || "").slice(0, 300), info_at: +p.info_at || 0 });
+  function clean(p) {
+    const own = p.role === "owner", max = own ? OWNER_MAX : C.MAX_EMB, use = Array.isArray(p.use) ? p.use : [];
+    let emb = [], u = [];
+    (p.emb || []).forEach((e, i) => { if (Array.isArray(e) && e.length === 128) { emb.push(C.round4(e)); u.push(+use[i] || 0); } });
+    emb = emb.slice(-max); u = u.slice(-max);
+    const o = { id: String(p.id), name: String(p.name || "").slice(0, 40), role: ROLE[p.role] ? p.role : "guest", emb: emb,
+      seen_at: +p.seen_at || 0, met_at: +p.met_at || 0, notes: (p.notes || []).map(String).slice(-C.MAX_NOTES),
+      // build 16: what HE wrote about them on his phone («مين ده», «تتعامل معاه ازاي»), and when (his newer words win)
+      who: String(p.who || "").slice(0, 200), how: String(p.how || "").slice(0, 300), info_at: +p.info_at || 0 };
+    if (own) o.use = u;   // build 22: how often each of his looks named him (kept on the tablet only)
+    return o;
+  }
+  // ---- the owner's looks (build 22): each with a use count, kept side by side with emb
+  function useOf(o) { o.use = Array.isArray(o.use) ? o.use : []; while (o.use.length < o.emb.length) o.use.push(0); o.use.length = o.emb.length; return o.use; }
+  /** add looks to the owner (near copies skipped); over OWNER_MAX the least used goes, the oldest of a tie, never his
+   *  first look nor the ones just added. → how many were added */
+  function ownerAdd(o, embs) {
+    o.emb = o.emb || []; useOf(o);
+    let n = 0;
+    for (const e of embs) {
+      if (!Array.isArray(e) || e.length !== 128 || o.emb.some((x) => C.cosine(x, e) > .97)) continue;
+      o.emb.push(C.round4(C.unit(e))); o.use.push(0); n++;
+    }
+    const keep = Math.max(n, KEEP_NEW);
+    while (o.emb.length > OWNER_MAX) {
+      let bi = -1;
+      for (let i = 1; i < o.emb.length - keep; i++) if (bi < 0 || o.use[i] < o.use[bi]) bi = i;
+      if (bi < 0) bi = 1;
+      o.emb.splice(bi, 1); o.use.splice(bi, 1);
+    }
+    return n;
+  }
+  /** he was named: the look closest to this face gets a use (the counts halve now and then, so old habits fade) */
+  function ownerUse(o, emb) {
+    const u = useOf(o); let bi = -1, bs = -2;
+    o.emb.forEach((e, i) => { const c = C.cosine(e, emb); if (c > bs) { bs = c; bi = i; } });
+    if (bi < 0) return;
+    u[bi]++;
+    if (u[bi] > 5000) for (let i = 0; i < u.length; i++) u[i] = Math.floor(u[i] / 2);
+  }
+  /** what the NAS keeps of a person: no use counts; the owner's first look + his 11 most used (the newest of a tie) */
+  function nasCopy(p) {
+    const o = Object.assign({}, p); delete o.use;
+    if (p.role === "owner" && p.emb.length > NAS_EMB) {
+      const u = p.use || [], idx = p.emb.map((e, i) => i).slice(1).sort((a, b) => (u[b] || 0) - (u[a] || 0) || b - a).slice(0, NAS_EMB - 1);
+      o.emb = [0].concat(idx.sort((a, b) => a - b)).map((i) => p.emb[i]);
+    }
+    return o;
+  }
   /** his phone's newer «مين ده / دوره / تتعامل معاه ازاي» onto the tablet's own copy → changed */
   function takeInfo(remote) {
     let n = 0;
@@ -97,7 +145,7 @@
     return arr.filter((p) => p && p.id).map(clean);
   }
   function backupList() {
-    let list = S.people.map(clean);
+    let list = S.people.map((p) => nasCopy(clean(p)));
     // ≤ 512 KB: the guests not seen for longest go first
     while (JSON.stringify(list).length > 500000 && list.some((p) => p.role === "guest")) {
       const g = list.filter((p) => p.role === "guest").sort((a, b) => a.seen_at - b.seen_at)[0];
@@ -186,7 +234,8 @@
     if (t.clear && m.score > -1) { S.scores.push(Math.round(m.score * 100) / 100); if (S.scores.length > 40) S.scores.shift(); if (m.near && m.near.role === "owner") S.ownScore = Math.round(m.score * 100) / 100; }
     if (m.person) {
       // sure: a strong match, or the same person twice running (a family likeness sits near the line)
-      if (m.score >= .42 || t.cand === m.person.id) {
+      const twice = t.cand === m.person.id;
+      if (m.score >= .42 || twice) {
         const was = t.pid; t.pid = m.person.id; t.unknownN = 0;
         if (was !== t.pid) seen(t, m.person, now, true);
         // learns how they look today (the light, the angle): the owner keeps up to 12 looks, others 5
@@ -194,7 +243,10 @@
         // build 16: one new look per person every 2 min at most, and kept with the 30-min backup of seen times (Dec 20 the
         // NAS got her whole list every ~10 s: a fresh look each check, written to its NVMe each time)
         const la = S.learnAt || (S.learnAt = {});
-        if (t.clear && m.score >= (own ? OWNER_LEARN : .5) && now - (la[m.person.id] || 0) > 120000 && C.addEmb(m.person, emb, own ? OWNER_MAX : C.MAX_EMB)) { la[m.person.id] = now; changed(m.person, true); }
+        if (own) ownerUse(m.person, emb);
+        // build 22: the owner also from a look named twice running (the .363 path) that still scores ≥ .40
+        const bar = own ? (twice ? OWNER_LEARN_TWICE : OWNER_LEARN) : .5;
+        if (t.clear && m.score >= bar && now - (la[m.person.id] || 0) > 120000 && (own ? ownerAdd(m.person, [emb]) : C.addEmb(m.person, emb, C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); }
       }
       t.cand = m.person.id;
     } else { t.cand = null; if (t.clear) t.unknownN++; if (t.pid && m.score < .25) t.pid = null; }
@@ -286,16 +338,17 @@
     let o = S.people.find((p) => p.role === "owner");
     const was = t.cand && byId(t.cand);
     if (!o) { o = { id: uid(), name: call, role: "owner", emb: [], met_at: Math.floor(now / 1000), seen_at: Math.floor(now / 1000), notes: [] }; S.people.push(o); }
-    o.emb = []; o.name = call;
+    o.name = call; o.emb = o.emb || [];   // build 22: a new enrollment ADDS his looks of today (it wiped them before)
+    const had = o.emb.length;
     if (was && was !== o && was.role !== "owner") {   // she had met him as a guest: one person now
       for (const f of was.notes || []) o.notes = C.addFact(o.notes, f).notes;
       S.people = S.people.filter((p) => p !== was); drop(was.id);
     }
-    for (const e of t.embs) C.addEmb(o, e, OWNER_MAX);
+    const added = ownerAdd(o, t.embs);
     t.pid = o.id; t.greeted = true; t.cand = o.id; S.greet[o.id] = now; saveGreet();
     S.enroll = null; pend(0);
     changed(o);
-    log("owner enrolled (" + o.emb.length + " faces)");
+    log("owner enrolled (" + o.emb.length + " faces: " + had + " kept, " + added + " new)");
     Face.set("joy", 3500); Face.bounce();
     Face.chirp && Face.chirp([[500, 700, .12], [700, 1000, .12], [1000, 1400, .16]], .13);
     const said = speak(`(صاحب البيت لسه معرّفك على وشه من موبايله. قوليله بفرحة بالظبط: «خلاص عرفتك يا ${call}» وبعدين استني.)`, "enroll");

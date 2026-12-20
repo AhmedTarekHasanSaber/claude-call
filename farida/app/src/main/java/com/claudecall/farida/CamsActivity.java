@@ -114,6 +114,7 @@ public class CamsActivity extends Activity {
         super.onCreate(b);
         live = this;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        overLock();   // build 22: on Android 10 only the top activity keeps a lock screen covered (like ClipActivity)
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         List<String> base = Arrays.asList("--vout=android_display,any", "--rtsp-tcp", "--network-caching=" + CACHE_MS,
                 "--clock-jitter=0", "--clock-synchro=0", "--drop-late-frames", "--skip-frames", "--no-stats", "--no-sub-autodetect-file");
@@ -364,5 +365,11 @@ public class CamsActivity extends Activity {
         g.setColor(fill); g.setCornerRadius(radius);
         if (stroke != 0) g.setStroke(2, stroke);
         return g;
+    }
+
+    @SuppressWarnings("deprecation")   // FLAG_SHOW_WHEN_LOCKED: only before Android 8.1 (setShowWhenLocked is 27+)
+    void overLock() {
+        if (android.os.Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
     }
 }
