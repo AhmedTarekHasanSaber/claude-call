@@ -459,15 +459,30 @@
   }
 
   function onModels(m) {
-    if (m.op === "ready") { S.state = "on"; S.ort = m.ort || ""; S.simd = !!m.simd; log("models ready (" + S.ort + ")" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
+    if (m.op === "ready") { guardDone(); S.state = "on"; S.ort = m.ort || ""; S.simd = !!m.simd; log("models ready (" + S.ort + ")" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
     if (m.op === "error" && !m.id) {
       S.err = String(m.error || "").slice(0, 120);
       if (!S.inPage) { log("worker: " + m.error + ", trying in the page"); inPage(); return; }
-      S.state = "no (" + m.error + ")"; log("models: " + m.error); return;
+      guardDone(); S.state = "no (" + m.error + ")"; log("models: " + m.error); return;
     }
     const f = S.wait[m.id]; if (f) { delete S.wait[m.id]; f(m); }
   }
-  const BASE = new URL("./", location.href).href, ORT = /[?&]ortplain\b/.test(Q) ? "plain" : "";
+  const BASE = new URL("./", location.href).href;
+  let ORT = /[?&]ortplain\b/.test(Q) ? "plain" : "";
+  // build 10: on the MatePad (WebView 92) her page's renderer crashed twice while the face models loaded (Dec 20). A load
+  // that never finished = a crash: the next start takes the plain (no-SIMD) runtime, and if that crashed too, no face
+  // models for 6 h (her voice, eyes and everything else keep going). localStorage "ortTry" = {m, at} while loading.
+  const GUARD_MS = 6 * 3600000;
+  function guardRead() { try { const g = JSON.parse(localStorage.getItem("ortTry") || "null"); return g && Date.now() - g.at < GUARD_MS ? g : null; } catch (e) { return null; } }
+  function guardSet(m) { try { localStorage.setItem("ortTry", JSON.stringify({ m: m, at: Date.now() })); } catch (e) {} }
+  function guardDone() { try { localStorage.removeItem("ortTry"); } catch (e) {} }
+  /** "" = go (ORT set), else why the models stay off now */
+  function guardPick() {
+    const g = guardRead();
+    if (!g) { guardSet(ORT || "simd"); return ""; }
+    if (g.m !== "plain") { ORT = "plain"; guardSet("plain"); log("models: the last load never finished (a crash?): the plain runtime now"); return ""; }
+    return "off (crashed while loading)";
+  }
   /** no worker in this WebView: the same models in the page */
   function inPage() {
     if (S.inPage) return; S.inPage = true;
@@ -482,8 +497,10 @@
     document.head.appendChild(sc);
   }
   function startWorker() {
-    S.state = "loading";
     setInterval(tick, 111);
+    const no = guardPick();
+    if (no) { S.state = no; S.err = no; log("models: " + no + ", not now"); if (window.FaridaDiag) try { FaridaDiag.add("faces", "models " + no); } catch (e) {} return; }
+    S.state = "loading";
     try {
       const w = S.worker = new Worker("faces-worker.js");
       w.onmessage = (e) => onModels(e.data || {});

@@ -1,5 +1,5 @@
 {
-  "versionCode": 10,
-  "sha256": "cca061b711a6545a986af7c2eefaf8f414d177902e2ec904a532b884e56773b2",
-  "notes": "Farida 10: at work she wears a tie under her eyes (it drops in, she tightens the knot); back home she loosens it and it falls off. Plus all of build 9."
+  "versionCode": 11,
+  "sha256": "d8ab2f49c0b054da06dd5173563c5120e1105d51be2abf8f38ac28e52b2d8db0",
+  "notes": "Farida 11: a face-model load that crashed her page (seen twice on the MatePad's WebView 92) is not repeated: the next start uses the plain runtime, and after a second crash the face models stay off for 6 h while everything else keeps working. Plus the tie at work (10) and all of build 9."
 }

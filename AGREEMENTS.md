@@ -1190,6 +1190,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   "home" = she loosens it, it swings and falls, she looks relieved. Visual only, no sound; kept across a restart
   (`tieOn`); hidden while a screen covers her face. Home needs a FRESH LAN answer from the NAS (office.js), so the tie
   comes off a minute or so after the NAS answers on the house's Wi-Fi. Test `build9_ui.js` E.
+- **Face models never crash her page twice** (Dec 20, first morning on build 9: `house farida state` showed «webview
+  renderer gone (crash)» at 07:16 and 07:28, the models stuck at «loading»): faces.js marks a load in localStorage
+  `ortTry` {m, at}; a start that finds the mark (the load never finished) takes the plain no-SIMD runtime, and if
+  that one didn't finish either, no face models for 6 h (voice, eyes, everything else go on; `mdl` says «off (crashed
+  while loading)»). A finished or failed load clears the mark. Also seen then: the tablet became device owner
+  (setup v9) and AutoTap was on, so updates now install with no tap at all.
 - **His ideas for her come one by one** (he said Dec 20 «هفضل كل فتره كل مايجي فدماغي حركات ل فريده تعملها هقولك
   عليها»): each one is built as its own small part through `FaridaPlug` (never into talk.js), gets a line in
   `WHATS_NEW[versionCode]` so she shows it to him after the update, a check in a test, and an entry here. Ideas he gives
