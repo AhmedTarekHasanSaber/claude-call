@@ -85,7 +85,30 @@ final class Nas {
     private static boolean lanFailedHere(Context c) {
         return System.currentTimeMillis() - lanFailAt < 10 * 60_000 && netId(c).equals(lanFailNet);
     }
-    static void lanFailed(Context c) { lanFailAt = System.currentTimeMillis(); lanFailNet = netId(c); }
+    static void lanFailed(Context c) { lanFailAt = System.currentTimeMillis(); lanFailNet = netId(c); comeback(c); }
+
+    /** build 22 (Dec 20, «وانا فالبيت المفروض الاتصال يكون افضل … زي farida mobile app»): one Wi-Fi miss at home sent her
+     *  to Tailscale for 10 min. Now, while she is on the house's /24 after a miss, a cheap /cc/ping to the Wi-Fi address
+     *  every 60 s (one thread at most) clears the miss the moment it answers: at home she is back on the Wi-Fi within a
+     *  minute. It stops when it answered, the 10 min are over, or she left the house's network. */
+    private static final java.util.concurrent.atomic.AtomicBoolean BACK = new java.util.concurrent.atomic.AtomicBoolean();
+    private static void comeback(Context c0) {
+        final Context c = c0.getApplicationContext() != null ? c0.getApplicationContext() : c0;
+        if (!BACK.compareAndSet(false, true)) return;
+        Thread t = new Thread(() -> {
+            try {
+                while (true) {
+                    try { Thread.sleep(60_000); } catch (InterruptedException e) { return; }
+                    String b = prefs(c).getString("nas", "");
+                    if (lanFailAt == 0 || !lanFailedHere(c) || b.isEmpty() || !onNetOf(c, b)) return;
+                    if (get(b + "/cc/ping", 1500, null).code == 200) { lanFailAt = 0; android.util.Log.i("Farida", "nas: the Wi-Fi address answers again"); return; }
+                }
+            } catch (Throwable ignored) {
+            } finally { BACK.set(false); }
+        }, "nas-comeback");
+        t.setDaemon(true);
+        t.start();
+    }
 
     /** the NAS said where it is on the house's Wi-Fi (its answer to her report, which comes over Tailscale too) */
     static void learnLan(Context c, String lan) {

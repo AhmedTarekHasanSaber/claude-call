@@ -727,7 +727,10 @@
   /** the answer: her name or not (her heartbeat's gok / gno / gnil, the median ms, `nm`) */
   function heard(r, ms) {
     const G = S.gate, text = String(r.text || ""), raw = String(r.raw || "");
-    const called = r.name === true || nameIn(raw) || nameIn(text);
+    // build 22: the NAS's ears (hear v2) give their own verdict, after their no-speech / bare-name guards: only it wakes
+    // her (a babble clip came back raw «فريدة», name false). raw stays for the log and the near-miss count only. An answer
+    // without v (an older NAS, or Google's check) keeps the written words' test.
+    const called = r.local && +r.v >= 2 ? r.name === true : r.name === true || nameIn(text);
     S.checkErr = ""; G.errRun = 0; G.st = "ok";
     G.ms.push(ms); if (G.ms.length > 21) G.ms.shift();
     if (called) G.ok++; else if (!text.trim() && !raw.trim()) G.nil++; else G.no++;
@@ -790,7 +793,7 @@
     const M = window.Mind, keep = !!(M && M.keepHeard());   // build 20: at home her ears also feed her memory (the NAS keeps the words in memory only)
     const u = useUlaw();
     const body = u ? { ulaw: b64(ulaw(pcm)), fmt: "ulaw" } : { pcm: pcmB64(pcm instanceof Int16Array ? pcm : Int16Array.from(pcm)) };
-    Object.assign(body, { hot: aiName(), keep, who: keep ? M.whoIds() : [], wait: CHECK.hearMs });
+    Object.assign(body, { v: 2, hot: aiName(), keep, who: keep ? M.whoIds() : [], wait: CHECK.hearMs });
     w.ulaw = u;
     const t0 = Date.now();
     const r = await nasPost("farida/hear", body, CHECK.hearMs, { grace: 1500, late: (code) => { if (code > 0) EARS.last = Date.now(); } });
@@ -805,7 +808,7 @@
     // away her NAS is reached over the internet (Tailscale): its answer says the line works, so a «no internet» left by
     // Google's check is over (else her eyes stayed grey while she heard fine); at home the LAN says nothing about it
     if (S.netDown && placeAway()) { S.netDown = false; mood(); }
-    return { text: r.text, raw: typeof r.raw === "string" ? r.raw : "", name: r.name === true, local: true };
+    return { text: r.text, raw: typeof r.raw === "string" ? r.raw : "", name: r.name === true, v: +r.v || 0, local: true };
   }
   /** what a failed farida/hear means: "busy" (the NAS is there, only slow: never deafness), "retry" (this window once
    *  more), "off" (her ears are off a while: Google's check may take this window) */

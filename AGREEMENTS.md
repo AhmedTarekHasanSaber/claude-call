@@ -1410,6 +1410,19 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - `house farida` name "mind" (counts only) / "digest" (now). Heartbeat `tk.mind` = facts/house/self[-qN][-e].
   - Tests: `test_farida2.py` (talk → digest → memory, failure keeps the talk, due, deletes, restart, models),
     `mind_test.js`, `wake_ui.js` 12, `farida_tab_ui.js`.
+- **Build 22 (Dec 20 evening, at home): her name every time, her looks, a better line at home** (his asks above, first
+  group): the wake pipeline is never deaf, one `farida/hear` in flight, the first window after ~2 s, sent as mu-law (`hf`
+  u|p in her heartbeat; `vf` = her VAD floor in dB). She wakes ONLY on the NAS ears' verdict `name: true` when the answer
+  has `v >= 2` (the body says `v: 2`); the raw words are for the log and the near-miss count `nm` only (a babble clip came
+  back raw «فريدة» with name false and woke her before). An answer with no `v` (an older NAS) or Google's check keeps
+  `Talk.nameIn(text)` (`talk.js` `heard`). Looks: `Face.heard` the moment her name is confirmed, `Face.perk` while a check
+  runs, a SICK look when the connection is down. Hidden kill switch: a long press on her build number closes her app
+  (`Quit.java`) until he opens her icon, the tablet restarts or an update installs. Person events from the cameras: a
+  still away, the clip at home (`ClipActivity`). At home (`Nas.java`): a read timeout (-1) never counts as a Wi-Fi miss;
+  after a real miss, while she is on the house's /24, `/cc/ping` to the Wi-Fi address every 60 s (one thread) clears the
+  miss when it answers, so she is back on the Wi-Fi within a minute instead of 10 min on Tailscale. NAS: `_FARIDA_TK`
+  keeps `hf`. Tests: `wake_ui.js` (raw «فريدة» + name false wakes nothing), `wake2_test.js`, `eyes_ui.js`, `quit_ui.js`,
+  `seen_ui.js`, `test_heartbeat_build23_keys`.
 - **Her own tab on the phone** (he said Dec 20 «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير
   بتاعتها … هيبقي فيه حجات كتير»): bottom menu «فريدة» right after «الأجهزة» (`tab === "farida"`, `faridaTab()` +
   `bindFarida(root)`): «تحب تتنده بإيه», «فريدة على التابلت», «عرّفها عليّا», «الناس اللي فريدة تعرفهم» (moved out of

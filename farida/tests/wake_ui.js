@@ -408,11 +408,16 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     await say(p3, 900); await p3.waitForTimeout(500);
     check((await ws(p3)).length === 0 && await p3.evaluate((x) => Talk.S.nm === x + 1 && Talk.hb().nm === x + 1, nm0), 'a ف-ر-د word that isn\'t her name: no talk, counted (nm)');
     await fo();
-    n3.hearFn = () => ({ body: answer({ text: 'تعالي هنا', raw: 'يا فرده تعالي هنا' }) });
+    // build 22: raw «فريدة» with name: false (a babble clip) wakes nothing: only the NAS's verdict does (v >= 2)
+    n3.hearFn = () => ({ body: answer({ text: '', raw: 'فريدة', name: false }) });
+    await say(p3, 900); await p3.waitForTimeout(600);
+    check((await ws(p3)).length === 0 && !(await p3.evaluate(() => Talk.awake)), 'raw «فريدة» but name: false (the NAS\'s guards said no): no talk');
+    await fo();
+    n3.hearFn = () => ({ body: answer({ text: 'تعالي هنا', raw: 'يا فرده تعالي هنا', name: true }) });
     await say(p3, 900); await p3.waitForTimeout(600);
     const f1 = await fo();
     check((await ws(p3)).length === 1 && await p3.evaluate(() => Talk.awake) && f1.includes('heard::ws0') && f1.indexOf('heard::ws0') > f1.findIndex((x) => /^perk:true/.test(x)),
-      'her name in what the NAS heard raw («يا فرده»): her face says she heard BEFORE the session opens, then a talk: ' + JSON.stringify(f1));
+      'the NAS says it is her name («يا فرده»): her face says she heard BEFORE the session opens, then a talk: ' + JSON.stringify(f1));
     await p3.evaluate(() => Talk.close('test')); await p3.waitForTimeout(300);
     n3.hearFn = () => ({ body: answer({ text: '', raw: '', name: true }) });
     await say(p3, 900); await p3.waitForTimeout(600);
@@ -476,7 +481,7 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     await p3.evaluate(() => { localStorage.removeItem('faridaSkip'); const bud = Talk.budget(); bud.gated = 0; localStorage.setItem('talkBudget', JSON.stringify(bud)); });
 
     // f: backing off (a 1011): her name is still heard; one try a minute, a failure keeps the backoff
-    n3.hearFn = () => ({ body: answer({ text: 'يا فريدة', raw: 'يا فريدة' }) });
+    n3.hearFn = () => ({ body: answer({ text: 'يا فريدة', raw: 'يا فريدة', name: true }) });
     await p3.evaluate(() => { Talk.S.offUntil = Date.now() + 120000; Talk.S.offWhy = 'backoff'; Talk.S.fails = 1; window.__wsMode = '1011'; });
     n0 = n3.hears.length; const w0 = (await ws(p3)).length;
     await say(p3, 900); await p3.waitForTimeout(700);

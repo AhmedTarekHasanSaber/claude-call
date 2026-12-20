@@ -299,6 +299,10 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   (`/data/farida_mind.json`), used in her talks; the phone's «فريدة» tab shows and deletes them. `house farida` "ears",
   "ears start", "mind", "digest". Build 21: her talks and the gated fallback count apart (`gses`), so refused checks
   can't eat her talks; the NAS takes only a HIGHER versionCode, so a fix after a push is always a new build number.
+- Farida build 22 (Dec 20, AGREEMENTS «Build 22»): wakes only on the NAS ears' `name` (hear v2, `v: 2` in the body),
+  mu-law to her ears (`hf`), heard / perk / sick eyes, a hidden kill switch (long press on the build number, `Quit.java`),
+  camera person events (still away, clip at home), and at home a `/cc/ping` every 60 s after a Wi-Fi miss brings her back
+  on the Wi-Fi within a minute (`Nas.comeback`).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
