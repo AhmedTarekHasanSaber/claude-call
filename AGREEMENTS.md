@@ -1455,6 +1455,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - 22.2 (versionCode 24, Dec 21 00:30, read on 23: the NAS ears said «unsure» in 97 of 173 checks, `nm` 25 against 4
     wakes): her name in the raw words of an «unsure» answer wakes her only with a voice right at her (`near`) or a face
     in front; the TV's babble has neither (`talk.js` `heard`, counted `nu`; test `wake_ui.js`).
+  - 22.3 (versionCode 25, Dec 21 night): the minutes count ONLY real talk (his voice or hers, `talk.js` `countOpen`; the
+    open time in all stays as `oall`), his ask «الدقايق تتحسب علي الكلام الحقيقي بس»; why each talk opened is in her
+    heartbeat (`sw` n name / t tap / g gated / o other) to find the rest of the waste. The kill switch fired by accident
+    4 times in 4 min: now a 3 s hold arms it (white ring, her eyes ask), only lifting the finger then quits; sliding away
+    or resting 5 s more = nothing (`app.js`; test `quit_ui.js`).
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the

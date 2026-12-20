@@ -443,6 +443,14 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     await p3.waitForTimeout(300);
     await say(p3, 900); await p3.waitForTimeout(700);
     check((await ws(p3)).length === 3 && await p3.evaluate(() => Talk.S.nu === 1 && Talk.hb().nu === 1), 'an «unsure» «يا فريدة» with a face in front: a talk, counted (nu)');
+    // 22.3: the minutes count only real talk: an open talk where nobody speaks doesn't spend them (openAll does)
+    const m0 = await p3.evaluate(() => { const b = Talk.budget(); return { o: b.openMs, a: b.openAll || 0 }; });
+    await p3.evaluate(() => { Talk.S.idleMs = 60000; }); await silenceFor(p3, 1500);
+    const m0b = await p3.evaluate(() => { const b = Talk.budget(); return { o: b.openMs, a: b.openAll || 0 }; });
+    await silenceFor(p3, 3500);
+    const m1 = await p3.evaluate(() => { const b = Talk.budget(); return { o: b.openMs, a: b.openAll || 0, st: Talk.state, sw: Talk.hb().sw, why: { str: Talk.S.streaming, sp: Talk.S.live && Talk.S.live.speaking, rem: Talk.S.live && Talk.S.live.remainingMs, ai: Date.now() - Talk.S.aiAt, ls: Date.now() - Ears.lastSpeech } }; });
+    check(m1.st === 'open' && m1.o - m0b.o < 1200 && m1.a - m0b.a >= 2500 && /^n\d+\.t\d+\.g\d+\.o\d+$/.test(m1.sw), '22.3: 3.5 s open in silence: the minutes barely move, the open time does; sw says why talks opened: ' + JSON.stringify({ m0, m0b, m1 }));
+    await p3.evaluate(() => { Talk.S.idleMs = 2500; });
     await p3.evaluate(() => { Talk.close('test'); Faces.inject([]); Object.assign(Ears, window.__ear); }); await p3.waitForTimeout(400);
     // an older NAS (no v in its answer) after mu-law: pcm16 from then on
     n3.hearFn = () => ({ body: { text: 'كلام', ms: 120 } });

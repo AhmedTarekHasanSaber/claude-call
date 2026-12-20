@@ -387,8 +387,11 @@
   //      he taps her icon, the tablet restarts or an update installs (Quit.java). It is never her single tap (wake / talk:
   //      those live on her face's canvas, the number sits above it) nor the «silent» double tap (data-nodbl, shush.js),
   //      and silent mode doesn't stop it. No sound (rule R23): only the ring and her eyes.
-  const KILL_MS = 1500;
-  const kill = { held: 0, quit: 0 };
+  // build 22.3 (Dec 21 00:08-00:12 it fired 4 times in 4 min, each reopened within a minute: too easy to hit): 3 s, then
+  // the ring turns white and her eyes ask «sure?»; only lifting his finger THEN quits (sliding away, or resting there
+  // 5 s more, = nothing)
+  const KILL_MS = 3000, ARMED_MS = 5000;
+  const kill = { held: 0, quit: 0, armed: 0 };
   UI.kill = kill;
   (function killSwitch() {
     const ve = $("ver"); if (!ve) return;
@@ -416,8 +419,9 @@
       P = 2 * (w + h) - 8 * rx + 2 * Math.PI * rx;
       arc.style.strokeDasharray = P.toFixed(1) + " " + P.toFixed(1);
     }
+    let armT = 0;
     function start(e) {
-      if (kill.quit || timer || (e.button != null && e.button > 0) || e.isPrimary === false) return;
+      if (kill.quit || timer || kill.armed || (e.button != null && e.button > 0) || e.isPrimary === false) return;
       e.stopPropagation(); e.preventDefault();
       at = { x: e.clientX, y: e.clientY };
       try { ve.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
@@ -432,22 +436,35 @@
       timer = setTimeout(fire, KILL_MS);
     }
     function letGo() {   // let go (or slid away) before the end: nothing happens, the ring runs back
+      if (kill.armed) { disarm(); return; }
       if (!timer) return;
       clearTimeout(timer); timer = 0; at = null; kill.held = 0;   // (the capture stays till his finger lifts: that lift is ours, not her face's tap)
       arc.style.transition = "stroke-dashoffset .25s ease-out"; arc.style.strokeDashoffset = P.toFixed(1);
       ring.classList.remove("on");
     }
-    function fire() {
-      timer = 0; at = null; kill.held = 0;
+    function fire() {   // the ring is full: armed, her eyes ask; his lift quits
+      timer = 0; kill.held = 0; kill.armed = Date.now();
       ring.classList.add("done");
+      try { Face.set("surprised", ARMED_MS); } catch (x) { /* fine */ }
+      armT = setTimeout(disarm, ARMED_MS);
+    }
+    function disarm() {   // slid away or rested on it: nothing
+      clearTimeout(armT); armT = 0; kill.armed = 0; at = null;
+      arc.style.transition = "stroke-dashoffset .25s ease-out"; arc.style.strokeDashoffset = P.toFixed(1);
+      ring.classList.remove("on", "done");
+    }
+    function lift(e) {
+      e.stopPropagation();
+      if (!kill.armed) { letGo(); return; }
+      clearTimeout(armT); armT = 0; kill.armed = 0; at = null;
       setTimeout(() => ring.classList.remove("on"), 600);
       quitNow();
     }
     ve.addEventListener("pointerdown", start);
-    ve.addEventListener("pointermove", (e) => { if (timer && at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 40) letGo(); });
-    ve.addEventListener("pointerup", (e) => { e.stopPropagation(); letGo(); });
+    ve.addEventListener("pointermove", (e) => { if ((timer || kill.armed) && at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 40) letGo(); });
+    ve.addEventListener("pointerup", lift);
     ve.addEventListener("pointercancel", letGo);
-    ve.addEventListener("lostpointercapture", letGo);
+    ve.addEventListener("lostpointercapture", (e) => { if (!kill.armed) letGo(); });
     ve.addEventListener("contextmenu", (e) => e.preventDefault());
     ve.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no text selection / long-press menu
     ve.addEventListener("click", (e) => e.stopPropagation());

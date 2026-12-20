@@ -145,21 +145,30 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
   await page.mouse.move(v.cx + 120, v.cy - 120, { steps: 4 }); await page.waitForTimeout(1400); await page.mouse.up(); await page.waitForTimeout(300);
   check(await quits(page) === 0, 'sliding away while holding = nothing');
 
-  // 5. 1.6 s: quit once, her eyes closed, no talk, not silent, no sleep (no lamp, no chirp)
-  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(800);
+  // 5 (22.3: it fired by accident 4 times in 4 min). 1.6 s = nothing now; 3.2 s then sliding away = nothing; 3.2 s then
+  //    resting 5 s more = nothing; 3.2 s then lifting = quit once, her eyes closed, no talk, not silent, no sleep
+  await hold(page, 1700, v); await page.waitForTimeout(400);
+  check(await quits(page) === 0, '22.3: a 1.7 s hold no longer quits');
+  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(3300);
+  check(await page.evaluate(() => FaridaUI.kill.armed > 0 && document.getElementById('verRing').classList.contains('done')), '22.3: 3 s = armed (white ring), not quit yet');
+  await page.mouse.move(v.cx + 120, v.cy - 120, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(400);
+  check(await quits(page) === 0 && await page.evaluate(() => !FaridaUI.kill.armed), '22.3: armed, then slid away: nothing');
+  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(3300 + 5300); await page.mouse.up(); await page.waitForTimeout(400);
+  check(await quits(page) === 0, '22.3: armed, then resting there 5 s more: nothing');
+  await page.mouse.move(v.cx, v.cy); await page.mouse.down(); await page.waitForTimeout(1500);
   const rm = await ringState(page);
   check(rm.on && rm.off > 0 && rm.off < rm.P * .75, 'the ring half full mid-hold: ' + JSON.stringify(rm));
-  await page.waitForTimeout(800); await page.mouse.up(); await page.waitForTimeout(500);
+  await page.waitForTimeout(1800); await page.mouse.up(); await page.waitForTimeout(500);
   const q = await page.evaluate(() => ({ shut: Face.shut, silent: Shush.silent, sleeping: Face.sleeping, state: Talk.state }));
-  check(await quits(page) === 1, '1.6 s hold calls quit() once: ' + await quits(page));
+  check(await quits(page) === 1, '3.3 s hold then lifting calls quit() once: ' + await quits(page));
   check(q.shut && !q.silent && !q.sleeping && q.state === 'idle' && await wsN(page) === n0, 'her eyes closed, no talk, not silent, not asleep: ' + JSON.stringify(q));
   check(await page.evaluate(() => document.getElementById('verRing').classList.contains('done')), 'the ring full at the end');
-  await hold(page, 1700, v); await page.waitForTimeout(300);
+  await hold(page, 3400, v); await page.waitForTimeout(300);
   check(await quits(page) === 1, 'a second hold while she closes: still one quit');
   // the native side didn't close her (the fake): 10 s later her eyes open and he can try again
   await page.waitForTimeout(10500);
   check(await page.evaluate(() => !Face.shut && !FaridaUI.kill.quit), 'still here 10 s after quit(): eyes open again');
-  await hold(page, 1700, v); await page.waitForTimeout(600);
+  await hold(page, 3400, v); await page.waitForTimeout(600);
   check(await quits(page) === 2, 'then a new hold quits again');
   check(await page.evaluate(() => window.__faceTaps) === 0, 'no press on the number reached her face (no single tap / talk): ' + await page.evaluate(() => window.__faceTaps));
   check(errs.length === 0, 'page errors: ' + errs.join(' | '));
@@ -171,7 +180,7 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
   await p2.evaluate(() => Shush.on('test')); await p2.waitForTimeout(1200);
   check(await p2.evaluate(() => Shush.silent), 'silent on (page 2)');
   const v2 = await ver(p2);
-  await hold(p2, 1600, v2); await p2.waitForTimeout(500);
+  await hold(p2, 3400, v2); await p2.waitForTimeout(500);
   check(await quits(p2) === 1 && await p2.evaluate(() => Shush.silent && Face.shut) && await wsN(p2) === 0, 'silent mode: the hold quits once, still silent, no talk');
   check(b2.errs.length === 0, 'page errors (silent): ' + b2.errs.join(' | '));
 

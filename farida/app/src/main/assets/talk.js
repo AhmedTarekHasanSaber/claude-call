@@ -103,9 +103,17 @@
     return b;
   }
   /** the open session's time so far goes into today's count (every second while open, and when it closes) */
+  // build 22.3 (he said Dec 20 night: «الدقايق تتحسب علي الكلام الحقيقي بس»): only while someone talks: his voice (a burst
+  // going on, or speech in the last 2 s) or hers (speaking, audio still queued, or a word in the last 2 s); the open but
+  // silent time is free. The real open time stays in `openAll` for her heartbeat (`oall`, minutes)
   function countOpen() {
     if (!S.live || !S.countFrom) return;
-    const now = Date.now(), b = budget(); b.openMs += now - S.countFrom; S.countFrom = now; saveBudget(b);
+    const now = Date.now(), b = budget(), dt = Math.max(0, Math.min(now - S.countFrom, 5000));
+    const talking = S.streaming || (S.live.speaking || S.live.remainingMs > 0) || now - (S.aiAt || 0) < 2000 ||
+      (window.Ears && now - (Ears.lastSpeech || 0) < 2000);
+    if (talking) b.openMs += dt;
+    b.openAll = (b.openAll || 0) + dt;
+    S.countFrom = now; saveBudget(b);
   }
   const arDigits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
   /** «١٢ من ٩٠ دقيقة كلام» (small, bottom left by her build number; hidden with her full face) */
@@ -325,6 +333,8 @@
     if (o.pastBackoff && (b.openMs >= BUDGET.audioMin * 60000 || b.sessions >= BUDGET.sessions)) { log("no session: today's minutes / talks are used"); return false; }
     if (o.gated && (b.gated >= BUDGET.gated || (b.gated >= BUDGET.gated - GATE_RESERVE && !(window.Faces && Faces.here)))) { log("no gated session: today's are used"); return false; }
     if (o.gated) b.gated++; else b.sessions++;
+    const rk = o.gated ? "g" : why0 === "tap" ? "t" : why0 === "her name" ? "n" : "o";   // 22.3: why each talk opened (heartbeat `sw`)
+    b.sw = b.sw || {}; b.sw[rk] = (b.sw[rk] || 0) + 1;
     saveBudget(b);
     const t = T(), c = S.conf, voice = c.voice || S.voice;
     S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; S.ownerSaid = ""; S.sentCmds = [];
@@ -1157,7 +1167,8 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm, oq: S.oq, nu: S.nu };
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm, oq: S.oq, nu: S.nu,
+      sw: ((w) => ["n", "t", "g", "o"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000) };
   }
   function polText() {
     try { const p = window.Office && typeof Office.pol === "function" ? String(Office.pol()) : "-"; return p.replace(/[^A-Za-z0-9._/-]/g, "").slice(0, 24) || "-"; } catch (e) { return "-"; }

@@ -1134,10 +1134,10 @@ class Farida2(unittest.TestCase):
     def test_heartbeat_build23_keys(self):
         agent._farida_hbt.update(t=0.0, fc={}, tk={}); self.addCleanup(agent._farida_hbt.update, t=0.0, fc={}, tk={})
         agent._farida_hb_in("cam:ok,sm:3,evil:1",
-                            "pol:2,qd:1,eto:0,eer:1,emx:900,pup:1,vf:-52,hf:u,oq:3,nu:1,sil:2,nm:4,plc:away,ear:v2,hrs:5,sn:7,evil:x,plc2:y")
+                            "pol:2,qd:1,eto:0,eer:1,emx:900,pup:1,vf:-52,hf:u,oq:3,nu:1,sw:n3.t40.g0.o0,oall:52,sil:2,nm:4,plc:away,ear:v2,hrs:5,sn:7,evil:x,plc2:y")
         hb = json.loads(agent.farida_cmd("state"))["heartbeat"]
         self.assertEqual(hb["faces"], {"cam": "ok", "sm": "3"})
-        self.assertEqual(hb["talk"], {"pol": "2", "qd": "1", "eto": "0", "eer": "1", "emx": "900", "pup": "1", "vf": "-52", "hf": "u", "oq": "3", "nu": "1", "sil": "2", "nm": "4",
+        self.assertEqual(hb["talk"], {"pol": "2", "qd": "1", "eto": "0", "eer": "1", "emx": "900", "pup": "1", "vf": "-52", "hf": "u", "oq": "3", "nu": "1", "sw": "n3.t40.g0.o0", "oall": "52", "sil": "2", "nm": "4",
                                       "plc": "away", "ear": "v2", "hrs": "5", "sn": "7"})
 
 
