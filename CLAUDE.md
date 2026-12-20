@@ -382,6 +382,11 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   a time (Dec 20): each = a small `FaridaPlug` part + a `WHATS_NEW` line + a test + AGREEMENTS (list «His ideas for her»).
 - Farida build 17 (Dec 20): `smile.js`, she smiles back when he smiles at her. The phone app has her own bottom tab «فريدة»
   next to «الأجهزة» (her rows moved out of «الاتصال ومساعد البيت»); her future phone things go there (AGREEMENTS).
+- Farida build 20 (Dec 20, AGREEMENTS «Build 20»): her EARS are on the NAS (`farida-ears` container, faster-whisper
+  `small`, `farida/hear`): her name no longer needs Google's quota; her MIND (`mind.js` + NAS `mind_digest`): her talks and,
+  at home, what she overhears become facts / bond / things to ask per person, the house's facts and her own personality
+  (`/data/farida_mind.json`), used in her talks; the phone's «فريدة» tab shows and deletes them. `house farida` "ears",
+  "ears start", "mind", "digest".
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

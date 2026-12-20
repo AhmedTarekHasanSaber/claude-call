@@ -30,6 +30,11 @@ class Farida2(unittest.TestCase):
         agent.FARIDA_FILE, agent.FARIDA_CONF = os.path.join(self.d, "farida.json"), os.path.join(self.d, "farida_conf.json")
         agent.FARIDA_PEOPLE = os.path.join(self.d, "farida_people.json")
         agent._FARIDA_MEM.update(list=None, dirty=False, wrote=0.0)
+        self.saved.update({k: getattr(agent, k) for k in ("FARIDA_MIND", "FARIDA_MIND_PENDING", "EARS_PORT")})
+        agent.FARIDA_MIND, agent.FARIDA_MIND_PENDING = os.path.join(self.d, "farida_mind.json"), os.path.join(self.d, "farida_mind_pending.json")
+        agent._mind.update(talks=[], heard=[], store=None, dirty=False, last=0.0, day="", n_day=0, off_until=0.0, err="", model="", res="",
+                           talk_end=0.0, night="", loaded=False)
+        agent._ears.update(ok=False, t=0.0, start=time.time(), starts=0, n=0, fail=0, ms=[], err="", model="", down=0.0)
         self.diag, self.pub = [], []
         for k, v in REAL.items(): setattr(agent, k, v)
         agent.diag = lambda *a: self.diag.append(" ".join(map(str, a)))
@@ -363,8 +368,8 @@ class Farida2(unittest.TestCase):
         self.req("/farida/people", [self.person("p1", "سامي تجربة", "owner", 4, ["أ", "ب"]), self.person("p2", "ضيف تجربة", embs=2)], method="PUT")
         a = self.phone_op({"op": "farida_people"})
         self.assertEqual(a["farida_people"], [
-            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2, "who": "", "how": ""},
-            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0, "who": "", "how": ""}])
+            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2, "talks": 0, "who": "", "how": ""},
+            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0, "talks": 0, "who": "", "how": ""}])
         self.assertNotIn("emb", json.dumps(a))
         v0 = self.req("/farida/conf.json")[1]["v"]
         a = self.phone_op({"op": "farida_forget", "id": "p2"})
@@ -491,6 +496,197 @@ class Farida2(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as e: urllib.request.urlopen(r, timeout=10)
             self.assertEqual(e.exception.code, 416); self.assertEqual(e.exception.headers["X-Sha256"], "ab" * 32); e.exception.close()   # she checks the copy she has
         finally: agent.FARIDA_APK, agent.FARIDA_APK_INFO = saved
+
+    # -- build 20: her ears on the NAS and her memory --
+    def fake_ears(self, text):
+        """a stand-in for the farida-ears container on a free port: answers /ping and /hear with `text`"""
+        import http.server
+        got = []
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def _send(self, o):
+                b = json.dumps(o, ensure_ascii=False).encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+            def do_GET(self): self._send({"model": "small", "n": 0})
+            def do_POST(self):
+                got.append(json.loads(self.rfile.read(int(self.headers["Content-Length"])))); self._send({"text": text, "ms": 1234})
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
+        agent.EARS_PORT = srv.server_address[1]
+        return got
+
+    def test_hear_on_the_nas(self):
+        """Dec 20 «بنادي عليها مش بتسمع اسمها»: her burst is written down on the NAS; kept (in memory) only when she says keep"""
+        import base64
+        pcm = base64.b64encode(b"\x01\x00" * 16000).decode()
+        self.assertEqual(self.req("/farida/hear", {"pcm": pcm}, key=OTHER)[0], 403)   # the paired tablet only
+        self.assertEqual(self.req("/farida/hear", {"pcm": pcm})[0], 503)            # her ears aren't up: she falls back
+        got = self.fake_ears("يا فريدة أنا بحب المانجا")
+        code, b = self.req("/farida/hear", {"pcm": pcm, "hot": "فريدة", "keep": False, "who": ["p1"]})
+        self.assertEqual((code, b["text"], b["ms"]), (200, "يا فريدة أنا بحب المانجا", 1234))
+        self.assertEqual((got[0]["hot"], got[0]["pcm"] == pcm), ("فريدة", True))
+        self.assertEqual(agent._mind["heard"], [])                                   # not kept: at work / at night / silent
+        self.req("/farida/hear", {"pcm": pcm, "keep": True, "who": ["p1", "bad id!"]})
+        self.assertEqual([(h["t"], h["who"]) for h in agent._mind["heard"]], [("يا فريدة أنا بحب المانجا", ["p1"])])
+        self.assertFalse(os.path.exists(agent.FARIDA_MIND))                          # memory only, never the disk
+        self.assertFalse(any("مانجا" in d for d in self.diag))                       # words never in a log
+        self.assertEqual(agent._ears_view()["heard"], 2)
+        self.assertEqual(self.req("/farida/hear", b"x" * (800 * 1024))[0], 413)
+
+    def test_ears_start_rules(self):
+        """her ears' container: never made with too little RAM free (no swap pressure on the NAS); one that runs but doesn't
+        answer yet (installing faster-whisper / fetching the model) is left alone; a changed ears.py or an hour silent
+        makes it again, with no swap and a whole-or-nothing install"""
+        saved = agent.EARS_DIR; agent.EARS_DIR = os.path.join(self.d, "ears"); self.addCleanup(setattr, agent, "EARS_DIR", saved)
+        agent.EARS_PORT = 1   # nothing answers there
+        runs = []
+        def run(cmd, **kw):
+            runs.append(cmd[-1])
+            return mock.Mock(stdout="running, not answering yet" if '[ "0" != 1 ]' in cmd[-1] else "3f2a9c", stderr="")
+        free = [500]
+        with mock.patch.object(agent.subprocess, "run", side_effect=run), mock.patch.object(agent, "_mem_free_mb", side_effect=lambda: free[0]):
+            agent._ears["start"] = 0.0
+            self.assertFalse(agent.ears_ensure())
+            self.assertEqual((runs, agent._ears["starts"]), ([], 0))                  # 500 MB free: not started
+            self.assertIn("500 MB", agent._ears["err"])
+            self.assertTrue(os.path.exists(os.path.join(agent.EARS_DIR, "ears.py")))
+            free[0] = 4000; agent._ears["start"] = 0.0
+            agent.ears_ensure()
+            self.assertEqual(len(runs), 1); self.assertIn('[ "0" != 1 ]', runs[0])     # running: left alone (installing)
+            self.assertIn("installing", agent._ears["err"])
+            agent.ears_ensure()
+            self.assertEqual(len(runs), 1)                                             # at most every 20 min
+            agent._ears.update(start=0.0, down=time.time() - 3700)
+            agent.ears_ensure()
+            self.assertEqual(len(runs), 2); self.assertIn('[ "1" != 1 ]', runs[1])     # an hour silent: made again
+            for part in ("--memory 1400m --memory-swap 1400m", "--cpu-shares 512", "/ears/py.new", "touch /ears/py.new/.ok",
+                         "D=/volume1/docker/claude-home/data/ears", "-v $D:/ears"):   # volume1 = the NVMe, never the HDDs
+                self.assertIn(part, runs[1])
+            self.assertTrue(any("farida ears: started" in d for d in self.diag))
+            self.assertEqual(agent.farida_cmd("ears restart") and len(runs), 3)          # «ears restart»: made again now
+            self.assertIn('[ "1" != 1 ]', runs[2])
+
+    def mind_people(self):
+        ppl = [self.person("p1", "سامي تجربة", "owner", 2, ["بيحب الشاي بالنعناع"]), self.person("p2", "ضيف تجربة", notes=[])]
+        self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)
+        return ppl
+
+    def test_talk_digest_remembers(self):
+        """he said Dec 20 «ليه فريده مش بتفتكر حاجه عني … طور الجزء ده كويس»: a talk → facts, bond, ask, house, her self"""
+        self.mind_people()
+        talk = {"who": ["p1", "zz"], "place": "home", "mins": 2.5, "lines": [{"r": "he", "t": "أنا عندي اجتماع مهم يوم الخميس"},
+                {"r": "she", "t": "ربنا معاك يا باشا"}, {"r": "x", "t": "ignored"}]}
+        self.assertEqual(self.req("/farida/talk", talk, key=OTHER)[0], 403)
+        self.assertEqual(self.req("/farida/talk", talk), (200, {"ok": True, "kept": True}))
+        self.assertEqual(self.req("/farida/talk", {"lines": [{"r": "she", "t": "أهلاً"}]}), (200, {"ok": True, "kept": False}))   # only her words: nothing
+        self.assertEqual(agent._mind["talks"][0]["who"], ["p1"])                     # someone she doesn't know: left out
+        st = agent._mind_store()["people"]["p1"]
+        self.assertEqual((st["talks"], st["mins"]), (1, 2.5))
+        seen = {}
+        def gem(prompt, schema):
+            seen["p"] = prompt
+            return {"people": [{"id": "p1", "add": ["عنده اجتماع مهم يوم الخميس", "بيحب الشاي بالنعناع"], "drop": [],
+                                "bond": ["بيحب الهزار", "بيحب الردود القصيرة"], "ask": ["عمل إيه في الاجتماع"]},
+                               {"id": "nobody", "add": ["x y z"]}],
+                    "house": {"add": ["العيلة بتتغدى سوا يوم الجمعة"]}, "self": {"add": ["بقيت بحب أشجّعه قبل الشغل"]}}
+        with mock.patch.object(agent, "_gem_json", side_effect=gem):
+            r = agent.mind_digest(force=True)
+        self.assertIn("+1 facts for 1 people", r)   # the tea fact was already a note of hers: not twice
+        self.assertIn("سامي تجربة", seen["p"]); self.assertIn("أنا عندي اجتماع مهم", seen["p"]); self.assertIn("بيحب الشاي بالنعناع", seen["p"])
+        self.assertEqual(agent._mind["talks"], [])                                   # digested: gone from memory
+        self.assertEqual(os.stat(agent.FARIDA_MIND).st_mode & 0o777, 0o600)
+        v = agent._farida_mind_view()
+        self.assertEqual(v["people"]["p1"]["facts"], ["عنده اجتماع مهم يوم الخميس"])
+        self.assertEqual(v["people"]["p1"]["bond"], ["بيحب الهزار", "بيحب الردود القصيرة"])
+        self.assertEqual(v["people"]["p1"]["ask"], ["عمل إيه في الاجتماع"])
+        self.assertEqual((v["house"], v["self"]), (["العيلة بتتغدى سوا يوم الجمعة"], ["بقيت بحب أشجّعه قبل الشغل"]))
+        self.assertNotIn("nobody", v["people"])
+        self.assertFalse(any("اجتماع" in d or "سامي" in d for d in self.diag))       # counts only in the log
+        code, got = self.req("/farida/mind.json")
+        self.assertEqual((code, got["people"]["p1"]["talks"]), (200, 1))
+        self.assertEqual(self.req("/farida/mind.json", key=OTHER)[0], 403)
+        view = {p["id"]: p for p in agent._farida_people_view()}
+        self.assertEqual((view["p1"]["notes"], view["p1"]["talks"]), (2, 1))       # the phone: her note + the new fact
+
+    def test_digest_failure_keeps_the_talk(self):
+        self.mind_people()
+        self.req("/farida/talk", {"who": ["p1"], "lines": [{"r": "he", "t": "بحب الكورة"}]})
+        with mock.patch.object(agent, "_gem_json", side_effect=RuntimeError("quota flash-latest:429")):
+            self.assertTrue(agent.mind_digest(force=True).startswith("failed"))
+        self.assertEqual(len(agent._mind["talks"]), 1)                               # waits for the next try
+        self.assertGreater(agent._mind["off_until"], time.time() + 3500)            # a used-up quota: an hour later
+        self.assertEqual(agent._mind_due(), "")
+
+    def test_digest_due(self):
+        self.mind_people()
+        agent._farida_conf_write({**agent._farida_conf(), "key": GEMINI})
+        now = time.time()
+        self.req("/farida/talk", {"who": ["p1"], "lines": [{"r": "he", "t": "بحب الكورة"}]})
+        self.assertEqual(agent._mind_due(now), "")                                   # a moment after the talk: not yet
+        self.assertEqual(agent._mind_due(now + 200), "talk")
+        agent._mind["last"] = now; self.assertEqual(agent._mind_due(now + 200), "")  # 20 min between two
+        agent._mind["talks"] = []
+        for i in range(12): agent._mind_heard(f"كلام رقم {i} في البيت", ["p1"], now)
+        self.assertEqual(agent._mind_due(now + 600), "")
+        self.assertEqual(agent._mind_due(now + 3 * 3600 + 1), "heard")
+
+    def test_her_tools_and_his_deletes(self):
+        """her remember / forget write to her memory; a fact he removes on his phone stays out (the tablet's copy too)"""
+        self.mind_people()
+        self.assertEqual(self.req("/farida/mind", {"add": {"pid": "p1", "fact": "بيحب الكشري"}})[1]["changed"], True)
+        self.assertEqual(self.req("/farida/mind", {"add": {"pid": "nobody", "fact": "x"}})[0], 404)
+        self.assertEqual(self.req("/farida/mind", {"add": {"pid": "self", "fact": "بحب الأغاني القديمة"}})[0], 200)
+        f = agent._mind_facts_of("p1")
+        self.assertEqual(sorted(x["t"] for x in f["facts"]), sorted(["بيحب الكشري", "بيحب الشاي بالنعناع"]))
+        b = self.phone_op({"op": "farida_fact_del", "id": "p1", "fact": "بيحب الشاي بالنعناع"})
+        self.assertEqual(b["result"], "✓ فريدة نسيت دي")
+        self.assertEqual([x["t"] for x in b["farida_facts"]["facts"]], ["بيحب الكشري"])
+        self.assertEqual(json.load(open(agent.FARIDA_PEOPLE))[0]["notes"], [])       # off the NAS's copy of her notes
+        ppl = [self.person("p1", "سامي تجربة", "owner", 2, ["بيحب الشاي بالنعناع"])]   # her next backup still has it
+        self.req("/farida/people", ppl, method="PUT")
+        self.assertEqual(json.load(open(agent.FARIDA_PEOPLE))[0]["notes"], [])       # stays out
+        self.assertIn({"pid": "p1", "t": "بيحب الشاي بالنعناع"}, self.req("/farida/mind.json")[1]["gone"])   # the tablet drops it too
+        with mock.patch.object(agent, "_gem_json", return_value={"people": [{"id": "p1", "add": ["بيحب الشاي بالنعناع"]}]}):
+            agent._mind["talks"] = [{"at": time.time(), "who": ["p1"], "place": "home", "lines": [{"r": "he", "t": "x"}]}]
+            agent.mind_digest(force=True)
+        self.assertEqual([x["t"] for x in agent._mind_facts_of("p1")["facts"]], ["بيحب الكشري"])   # not back by itself
+        b = self.phone_op({"op": "farida_mind"})["farida_mind"]
+        self.assertEqual(b["self"], ["بحب الأغاني القديمة"])
+        b = self.phone_op({"op": "farida_mind_del", "what": "self", "fact": "بحب الأغاني القديمة"})
+        self.assertEqual(b["farida_mind"]["self"], [])
+        self.assertIn("واي فاي البيت", self.phone_op({"op": "farida_mind"}, lan=False)["error"])
+        self.assertEqual(self.req("/farida/mind", {"forget": {"pid": "p1", "fact": "الكشري"}})[1]["changed"], True)
+
+    def test_mind_waits_across_a_restart(self):
+        self.mind_people()
+        self.req("/farida/talk", {"who": ["p1"], "lines": [{"r": "he", "t": "بحب الكورة"}]})
+        agent._mind_heard("كلام في البيت عن السفر", ["p1"])
+        agent._mind_pending_save()
+        self.assertEqual(os.stat(agent.FARIDA_MIND_PENDING).st_mode & 0o777, 0o600)
+        agent._mind.update(talks=[], heard=[], loaded=False)
+        agent._mind_pending_load()
+        self.assertEqual((len(agent._mind["talks"]), len(agent._mind["heard"])), (1, 1))
+        self.assertFalse(os.path.exists(agent.FARIDA_MIND_PENDING))                  # read back and deleted
+
+    def test_gem_json_tries_the_models(self):
+        agent._farida_conf_write({**agent._farida_conf(), "key": GEMINI})
+        calls = []
+        class R:
+            def __init__(self, b): self.b = b
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self, *a): return self.b
+        def op(req, timeout=0):
+            calls.append(req.full_url.split("/models/")[1].split(":")[0])
+            if len(calls) == 1: raise urllib.error.HTTPError(req.full_url, 404, "gone", {}, None)
+            if len(calls) == 2: raise urllib.error.HTTPError(req.full_url, 429, "quota", {}, None)
+            return R(json.dumps({"candidates": [{"content": {"parts": [{"text": "thinking", "thought": True}, {"text": "{\"people\": []}"}]}}]}).encode())
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=op):
+            self.assertEqual(agent._gem_json("x", agent.MIND_SCHEMA), {"people": []})
+        self.assertEqual(calls, agent.MIND_MODELS[:3]); self.assertEqual(agent._mind["model"], agent.MIND_MODELS[2])
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=lambda req, timeout=0: (_ for _ in ()).throw(urllib.error.HTTPError(req.full_url, 429, "q", {}, None))):
+            with self.assertRaises(RuntimeError) as e: agent._gem_json("x", agent.MIND_SCHEMA)
+        self.assertTrue(str(e.exception).startswith("quota")); self.assertNotIn(GEMINI, str(e.exception))
 
 if __name__ == "__main__":
     unittest.main()

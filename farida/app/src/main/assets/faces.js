@@ -353,12 +353,14 @@
       if (name === "remember") {
         const r = C.addFact(p.notes || [], a.fact);
         if (r.added) { p.notes = r.notes; changed(p); log("remembered a fact (" + p.notes.length + ")"); }
+        if (window.Mind) Mind.remember(p.id, a.fact);   // build 20: into her memory on the NAS too
         return { result: r.added ? "ok" : "ok: كنتي فاكراها", scheduling: "SILENT" };
       }
       let r = C.forgetFact(p.notes || [], a.fact), q = p;
       // build 9 (office.js): at work, a colleague in front never takes his facts away
       if (!r.removed && !(window.Office && Office.away())) { const o = S.people.find((x) => x.role === "owner"); if (o && o !== p) { const r2 = C.forgetFact(o.notes || [], a.fact); if (r2.removed) { r = r2; q = o; } } }
       if (r.removed) { q.notes = r.notes; changed(q); log("forgot " + r.removed + " fact(s)"); }
+      if (window.Mind) Mind.forget(q.id, a.fact);   // build 20: what the NAS learned from talks forgets it too
       return { result: r.removed ? "ok: اتشالت" : "مكانتش متسجلة عندك", scheduling: "SILENT" };
     }
     if (name === "who_is_here") return { result: context() || "مش شايفة حد قدامي دلوقتي." };
@@ -380,6 +382,7 @@
     for (const p of seenP) {
       lines.push(`اللي قدامك دلوقتي: ${display(p)} (${ROLE[p.role] || p.role})`);
       const ab = infoLine(p); if (ab) lines.push(ab);
+      if (window.Mind) { for (const l of Mind.about(p, display(p))) lines.push(l); continue; }   // build 20: her memory (mind.js)
       const n = (p.notes || []).slice(-15);
       if (n.length) lines.push(`حاجات تعرفيها عن ${display(p)}: ${n.join("؛ ")}`);
     }
@@ -575,6 +578,10 @@
 
   window.Faces = {
     S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync,
+    /** build 20 (mind.js): the people she knows in front now (ids; no names) */
+    presentIds() { const out = []; for (const t of S.tracks) if (t.pid && byId(t.pid) && !out.includes(t.pid)) out.push(t.pid); return out; },
+    /** build 20 (mind.js): a fact he removed on his phone, off her own notes → removed */
+    dropNote(pid, fact) { const p = byId(pid); if (!p || !(p.notes || []).length) return false; const r = C.forgetFact(p.notes, fact); if (!r.removed) return false; p.notes = r.notes; changed(p); log("a note he removed: off"); return true; },
     /** tests: a fake feed of faces [{x, y, w, h, score, clear, emb}] as one check */
     inject(list) { process(list || [], Date.now()); },
     /** tests: one hand check as the tick would do it (a fake worker answer) */

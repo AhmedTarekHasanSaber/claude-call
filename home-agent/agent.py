@@ -934,7 +934,7 @@ def serve_clips(outside=False):
             if p == "/farida/home.json":
                 try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", "")))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
-            if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people"):   # the paired tablet on the Wi-Fi only
+            if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people", "/farida/mind.json"):   # the paired tablet on the Wi-Fi only
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
                 if no: return self._send(*no)
                 try:
@@ -942,6 +942,7 @@ def serve_clips(outside=False):
                     if p == "/farida/conf.json": return self._send(200, _farida_conf())
                     if p == "/farida/hb": return self._send(200, _farida_hb())
                     if p == "/farida/people": return self._send(200, _farida_people())
+                    if p == "/farida/mind.json": return self._send(200, _farida_mind_view())
                     try: since = float(qs.get("since") or 0)
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
@@ -976,15 +977,16 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             try: n = int(self.headers.get("Content-Length") or 0)
             except ValueError: n = -1
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag"): return self._send(404, {"error": "no"})
-            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else FARIDA_DIAG_MAX if p == "/farida/diag" else 16 * 1024): return self._send(413, {"error": "too big"})
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind"): return self._send(404, {"error": "no"})
+            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p == "/farida/hear"
+                             else 160 * 1024 if p == "/farida/talk" else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
             if no: return self._send(*no)
             try: obj = json.loads(raw or b"{}")
             except ValueError: return self._send(400, {"error": "not json"})
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
-                               "/farida/diag": farida_diag_in}[p](obj)
+                               "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
@@ -7784,7 +7786,7 @@ _farida_sync = {"t": 0.0}
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
 _FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv")
 _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
-               "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas")
+               "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind")
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
 
 def _farida_pairs(raw, keys):
@@ -8268,7 +8270,7 @@ def _farida_people_check(lst):
 
 def _farida_people_put(lst):
     """→ (n, changed, dropped ids): the list kept (people forgotten from the phone stay out)."""
-    lst = _farida_people_check(lst)
+    lst = _mind_strip_gone(_farida_people_check(lst))   # build 20: a note he removed on his phone stays out
     with _farida_lock:
         gone = set(_farida_conf()["forget"])
         dropped = [p["id"] for p in lst if p["id"] in gone]
@@ -8298,10 +8300,14 @@ def farida_people_in(obj):
     return 200, {"ok": True, "n": n, "changed": changed, "forget": dropped}
 
 def _farida_people_view():
-    """For the phone's list: no embeddings, the notes counted only."""
-    return [{"id": p.get("id"), "name": p.get("name"), "role": p.get("role"), "pics": len(p.get("emb") or []),
-             "seen_at": p.get("seen_at") or 0, "met_at": p.get("met_at") or 0, "notes": len(p.get("notes") or []),
-             "who": p.get("who") or "", "how": p.get("how") or ""} for p in _farida_people()]
+    """For the phone's list: no embeddings; what she remembers counted (her tool's notes + her mind, build 20)."""
+    out = []
+    for p in _farida_people():
+        n, talks = _mind_count(p.get("id"), p.get("notes") or [])
+        out.append({"id": p.get("id"), "name": p.get("name"), "role": p.get("role"), "pics": len(p.get("emb") or []),
+                    "seen_at": p.get("seen_at") or 0, "met_at": p.get("met_at") or 0, "notes": n, "talks": talks,
+                    "who": p.get("who") or "", "how": p.get("how") or ""})
+    return out
 
 def _farida_person_set(pid, who, how, role):
     """The phone's «مين ده / دوره / تتعامل معاه ازاي» for one person (build 16); the tablet takes it at its next sync."""
@@ -8349,6 +8355,14 @@ def farida_cmd(what):
             return out + "\n(her own reports instead, " + (f"{v['ago_s']} s ago" if v["ago_s"] is not None else "none yet") + ")\n" + \
                 json.dumps(v["dev"], ensure_ascii=False) + "\n" + "\n".join(v["lines"][-30:])
         return out
+    if what in ("mind", "memory"):   # build 20: her memory, counts only (no names, no words)
+        return json.dumps(_mind_state(), ensure_ascii=False)
+    if what in ("mind digest", "digest"):   # build 20: turn what waits into memory now
+        return mind_digest(force=True)
+    if what in ("ears", "ears start", "ears restart"):   # build 20: her ears' container (faster-whisper on the NAS)
+        if what == "ears restart": _ears["down"] = 1.0   # made again even while it runs (stuck)
+        if what != "ears": _ears["start"] = 0.0; ears_ensure()
+        return json.dumps(_ears_view(), ensure_ascii=False)
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")
         return f"reload sent to her (#{seq}); she takes it at her next report (≤ ~2 min) — `house farida state` → ctl"
@@ -8375,7 +8389,597 @@ def farida_cmd(what):
                        "page_errors": dv["lines"], "webview": " ".join(x for x in (dv["dev"].get("wvpkg", ""), dv["dev"].get("wv", "")) if x),
                        "owner_app": dv["dev"].get("owner", ""), "home_app": dv["dev"].get("home", ""), "device": dv["dev"],
                        "report_ago_s": dv["ago_s"], "ctl": dv["ctl"],
-                       "tablet": _ftab_load(), "usb": _usb_tablets(), "busy": _ftab["busy"]}, ensure_ascii=False)
+                       "tablet": _ftab_load(), "usb": _usb_tablets(), "busy": _ftab["busy"], "ears": _ears_view()}, ensure_ascii=False)
+
+# ---- her ears on the NAS (Dec 20, he said «فريده بنادي عليها مش بتسمع اسمها»): Google's free generateContent quota was
+# used up (429 on every model, 404 on the retired ones), so the name check never answered and the gated Live fallback
+# spent her 40 sessions. Now each speech burst is written down HERE by faster-whisper (MIT, Arabic, CPU int8) in its own
+# small container «farida-ears» (python:3.11-slim, host network, 127.0.0.1 only, memory capped), and the tablet looks
+# for her name in the words. On-prem: no tokens, no internet. Nothing is kept: no audio, no text, no logs of words.
+EARS_PORT = int(os.environ.get("FARIDA_EARS_PORT", "8977"))
+EARS_DIR, EARS_HOST_DIR = "/data/ears", "/volume1/docker/claude-home/data/ears"
+EARS_MODEL = os.environ.get("FARIDA_EARS_MODEL", "small")
+FARIDA_HEAR_MAX = 768 * 1024
+EARS_PY = r'''# farida-ears: speech -> words (faster-whisper), 127.0.0.1 only; keeps nothing (written by the claude-home agent)
+import base64, http.server, json, os, sys, threading, time
+sys.path.insert(0, "/ears/py")
+import numpy as np
+from faster_whisper import WhisperModel
+PORT = int(os.environ.get("EARS_PORT", "8977"))
+NAME = os.environ.get("EARS_MODEL", "small")
+M = WhisperModel(NAME, device="cpu", compute_type="int8", cpu_threads=int(os.environ.get("EARS_THREADS", "4")), download_root="/ears/models")
+LOCK = threading.Lock()
+ST = {"n": 0, "ms": 0, "model": NAME, "up": time.time()}
+def hear(pcm, hot):
+    a = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
+    if a.size < 1600: return {"text": "", "ms": 0}
+    t0 = time.time()
+    with LOCK:
+        segs, _ = M.transcribe(a, language="ar", beam_size=1, best_of=1, temperature=0.0, without_timestamps=True,
+                               condition_on_previous_text=False, vad_filter=False, hotwords=hot or None)
+        out = []
+        for s in segs:
+            if s.no_speech_prob > 0.7 or s.avg_logprob < -1.2: continue
+            out.append(s.text.strip())
+    ms = int((time.time() - t0) * 1000)
+    ST["n"] += 1; ST["ms"] = ms
+    return {"text": " ".join(out).strip(), "ms": ms}
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, code, obj):
+        b = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
+        self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        if self.path == "/ping": return self._send(200, ST)
+        self._send(404, {"error": "no"})
+    def do_POST(self):
+        if self.path != "/hear": return self._send(404, {"error": "no"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            o = json.loads(self.rfile.read(n) or b"{}")
+            pcm = base64.b64decode(o.get("pcm") or "")
+            self._send(200, hear(pcm, str(o.get("hot") or "")[:40]))
+        except Exception as e:
+            self._send(500, {"error": str(e)[:200]})
+http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+'''
+# One ssh: a container that runs but doesn't answer yet is installing / fetching the model: left alone unless __FORCE__
+# (ears.py changed, or silent for an hour). The install goes to py.new and becomes py only once whole (a cut install
+# never leaves a half one behind); --memory-swap = --memory: her ears never swap; cpu-shares: the cameras win the CPU.
+EARS_RUN = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
+D=__DIR__
+if [ "__FORCE__" != 1 ] && [ "$(docker inspect -f '{{.State.Running}}' farida-ears 2>/dev/null)" = true ]; then echo "running, not answering yet"; exit 0; fi
+docker rm -f farida-ears >/dev/null 2>&1
+docker run -d --name farida-ears --restart unless-stopped --network host --memory 1400m --memory-swap 1400m --cpus 3 --cpu-shares 512 \
+  -e EARS_PORT=__PORT__ -e EARS_MODEL=__MODEL__ -e EARS_THREADS=3 -e PIP_NO_CACHE_DIR=1 -e HF_HUB_DISABLE_TELEMETRY=1 -v $D:/ears python:3.11-slim \
+  sh -c '[ -f /ears/py/.ok ] || { rm -rf /ears/py /ears/py.new && pip install -q --target /ears/py.new faster-whisper==1.1.1 requests && touch /ears/py.new/.ok && mv /ears/py.new /ears/py; }; exec python -u /ears/ears.py' 2>&1 | tail -2
+"""
+EARS_MIN_FREE_MB = 1800   # her ears take ~0.9 GB: started only with this much RAM free (never swap pressure on the NAS)
+_ears = {"ok": False, "t": 0.0, "start": 0.0, "starts": 0, "n": 0, "fail": 0, "ms": [], "err": "", "model": "", "down": 0.0}
+
+def _mem_free_mb():
+    try:
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemAvailable:"): return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError): pass
+    return None
+
+def _ears_ping(timeout=2):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{EARS_PORT}/ping", timeout=timeout) as r: o = json.load(r)
+        _ears.update(ok=True, t=time.time(), model=str(o.get("model", ""))); return True
+    except Exception: _ears["ok"] = False; return False
+
+def ears_ensure():
+    """Her ears' container runs (looked at again at most every 20 min: the first start installs faster-whisper and
+    fetches the model once, onto volume1 NVMe; after that nothing is written). Not started with too little RAM free."""
+    if _ears_ping(): _ears["down"] = 0.0; return True
+    now = time.time()
+    if not _ears["down"]: _ears["down"] = now
+    if now - _ears["start"] < 20 * 60: return False
+    _ears["start"] = now
+    try:
+        os.makedirs(EARS_DIR, exist_ok=True)
+        p = os.path.join(EARS_DIR, "ears.py")
+        try: same = open(p, encoding="utf-8").read() == EARS_PY
+        except OSError: same = False
+        if not same:
+            with open(p + ".tmp", "w", encoding="utf-8") as fh: fh.write(EARS_PY)
+            os.replace(p + ".tmp", p)
+        force = not same or now - _ears["down"] > 60 * 60
+        free = _mem_free_mb()
+        if force and free is not None and free < EARS_MIN_FREE_MB:
+            _ears["err"] = f"only {free} MB RAM free"; diag(f"farida ears: not started, only {free} MB RAM free (needs {EARS_MIN_FREE_MB})"); return False
+        _ears["starts"] += 1
+        if force: _ears["down"] = now
+        cmd = (EARS_RUN.replace("__DIR__", EARS_HOST_DIR).replace("__PORT__", str(EARS_PORT)).replace("__FORCE__", "1" if force else "0")
+               .replace("__MODEL__", re.sub(r"[^a-z0-9.\-]", "", EARS_MODEL)))
+        out = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", cmd], capture_output=True, text=True, errors="replace", timeout=120)
+        said = (out.stdout + out.stderr).strip()[-120:]
+        if "running, not answering" not in said: diag(f"farida ears: started ({said})")
+        else: _ears["err"] = "starting (installing / fetching the model)"
+    except Exception as e:
+        _ears["err"] = str(e)[:120]; diag(f"farida ears: start failed: {e}")
+    return False
+
+def ears_loop():
+    time.sleep(60)
+    while True:
+        try: ears_ensure()
+        except Exception as e: diag(f"farida ears: {e}")
+        time.sleep(300)
+
+def farida_hear_in(obj):
+    """POST /farida/hear {pcm: base64 16 kHz mono int16, hot}: her burst → {text, ms}. Never kept, never logged."""
+    if not isinstance(obj, dict) or not obj.get("pcm"): return 400, {"error": "no sound"}
+    if not _ears["ok"] and not _ears_ping(1): return 503, {"error": "ears not up"}
+    body = json.dumps({"pcm": str(obj["pcm"]), "hot": str(obj.get("hot") or "")[:40]}).encode()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{EARS_PORT}/hear", data=body, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=20) as r: o = json.load(r)
+    except Exception as e:
+        _ears["fail"] += 1; _ears["err"] = str(e)[:120]; _ears["ok"] = False
+        return 503, {"error": "ears: " + str(e)[:80]}
+    _ears["n"] += 1; _ears["ms"] = (_ears["ms"] + [int(o.get("ms") or 0)])[-21:]
+    text = str(o.get("text") or "")[:400]
+    if obj.get("keep") is True and text.strip(): _mind_heard(text, obj.get("who"))   # at home: what she heard waits for her digest (memory only)
+    return 200, {"text": text, "ms": int(o.get("ms") or 0)}
+
+def _ears_view():
+    ms = sorted(_ears["ms"])
+    return {"up": _ears["ok"], "model": _ears["model"], "heard": _ears["n"], "fails": _ears["fail"], "starts": _ears["starts"],
+            "ms_median": ms[len(ms) // 2] if ms else None, "err": _ears["err"]}
+
+# ---- her mind (build 20, Dec 20; he said «ليه فريده مش بتفتكر حاجه عني ولا بتسمعني عشان تغذي البروفايل بتاعي بمعلومات اكتر
+# عني ولا بتستغل كلامي معاها انها تطور شخصيتها بالاشخاص و بكل فرد بتكلمه ؟ طور الجزء ده كويس»). Her memory had only the
+# `remember` tool, which the voice model almost never called: «فاكرة 0 حاجة عنه». Now:
+#  - every finished talk (his words and hers, who was in front, home or work) comes here (POST /farida/talk), and at home
+#    what her ears write down around her (/farida/hear with keep) too. They wait in MEMORY only (≤ 24 h; on a restart
+#    they are kept in /data/farida_mind_pending.json and read back + deleted at start). No sound is ever kept.
+#  - a digest (one short Gemini text call from the NAS with her key: a few minutes after a talk, every 3 h for what she
+#    heard, once at night) turns them into: facts per person, how she is with each one (bond), things to ask them next
+#    time, the house's facts, and her own personality growing (self). /data/farida_mind.json (600), written after a
+#    digest or a change only.
+#  - the tablet reads it (GET /farida/mind.json) into what she knows about whoever is in front and her prompt; her
+#    remember / forget tools write here too (POST /farida/mind); his phone shows and deletes every fact.
+# Names and words never reach a log: diag says counts only.
+FARIDA_MIND, FARIDA_MIND_PENDING = "/data/farida_mind.json", "/data/farida_mind_pending.json"
+MIND_FACTS_N, MIND_BOND_N, MIND_ASK_N, MIND_HOUSE_N, MIND_SELF_N, MIND_GONE_N = 40, 8, 3, 30, 15, 200
+MIND_DAY_MAX, MIND_TALK_WAIT, MIND_TALK_GAP, MIND_HEARD_GAP = 12, 150, 20 * 60, 3 * 3600
+MIND_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
+_PID = re.compile(r"[A-Za-z0-9_\-]{1,64}")
+_mind = {"lock": threading.RLock(), "talks": [], "heard": [], "store": None, "dirty": False, "last": 0.0, "day": "", "n_day": 0,
+         "off_until": 0.0, "err": "", "model": "", "res": "", "talk_end": 0.0, "night": "", "loaded": False}
+
+def _mind_norm(t):
+    t = re.sub(r"[\u064B-\u0652\u0640]", "", str(t or ""))
+    t = re.sub(r"[أإآٱ]", "ا", t).replace("ة", "ه").replace("ى", "ي")
+    return re.sub(r"\s+", " ", re.sub(r"[\u00ab\u00bb\"'.,!?\u061f\u060c:;()\-]", " ", t)).strip().lower()
+
+def _mind_same(a, b):
+    na, nb = _mind_norm(a), _mind_norm(b)
+    if not na or not nb: return False
+    if na == nb or na in nb or nb in na: return True
+    A, B = {w for w in na.split() if len(w) > 1}, {w for w in nb.split() if len(w) > 1}
+    return bool(A and B) and len(A & B) / min(len(A), len(B)) >= .75 and min(len(A), len(B)) >= 3
+
+def _mind_txt(x, n=200):
+    return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f<>]", " ", str(x or ""))).strip()[:n]
+
+def _mind_blank():
+    return {"people": {}, "house": [], "self": [], "gone": [], "digests": 0, "at": 0}
+
+def _mind_store():
+    """the mind (in memory once read)"""
+    if _mind["store"] is None:
+        try:
+            with open(FARIDA_MIND, encoding="utf-8") as fh: s = json.load(fh)
+            if not isinstance(s, dict): s = _mind_blank()
+        except (OSError, ValueError): s = _mind_blank()
+        for k, v in _mind_blank().items(): s.setdefault(k, v)
+        _mind["store"] = s
+    return _mind["store"]
+
+def _mind_save(force=True):
+    s = _mind_store()
+    if not force: _mind["dirty"] = True; return
+    _write600(FARIDA_MIND, s); _mind["dirty"] = False
+
+def _mind_person(s, pid):
+    p = s["people"].get(pid)
+    if not isinstance(p, dict):
+        p = s["people"][pid] = {"facts": [], "bond": [], "ask": [], "talks": 0, "mins": 0.0, "first": 0, "last": 0}
+    for k, v in (("facts", []), ("bond", []), ("ask", []), ("talks", 0), ("mins", 0.0), ("first", 0), ("last", 0)): p.setdefault(k, v)
+    return p
+
+def _mind_add(lst, text, src, cap, now=None):
+    """a fact into a list of {t, at, src}: the same (or one inside the other) is replaced by the newer words. → added"""
+    t = _mind_txt(text)
+    if len(t) < 3: return False
+    for i, f in enumerate(lst):
+        if _mind_same(f.get("t"), t):
+            if _mind_norm(f.get("t")) == _mind_norm(t): return False
+            lst.pop(i); break
+    lst.append({"t": t, "at": int(now or time.time()), "src": src})
+    while len(lst) > cap: lst.pop(0)
+    return True
+
+def _mind_drop(lst, text):
+    n = len(lst); lst[:] = [f for f in lst if not _mind_same(f.get("t"), text)]
+    return n - len(lst)
+
+def _mind_gone(s, pid, text):
+    s["gone"] = [g for g in s["gone"] if time.time() - g.get("at", 0) < 30 * 86400][-(MIND_GONE_N - 1):]
+    s["gone"].append({"pid": pid, "t": _mind_txt(text), "at": int(time.time())})
+
+def _mind_people_names():
+    """id → (name as she says it, role, his words) for the people she knows (owner first)"""
+    call = _farida_conf().get("call") or ""
+    out = {}
+    for p in sorted(_farida_people(), key=lambda x: (x.get("role") != "owner", x.get("role") != "family", -(x.get("seen_at") or 0))):
+        pid = p.get("id")
+        if not isinstance(pid, str): continue
+        out[pid] = {"name": (call if p.get("role") == "owner" and call else p.get("name") or ""), "role": p.get("role"),
+                    "who": p.get("who") or "", "how": p.get("how") or "", "notes": p.get("notes") or [], "seen_at": p.get("seen_at") or 0}
+    return out
+
+def _mind_ids(x, known=None):
+    ids = [i for i in (x if isinstance(x, list) else []) if isinstance(i, str) and _PID.fullmatch(i)][:6]
+    return [i for i in ids if known is None or i in known]
+
+def farida_talk_in(obj):
+    """POST /farida/talk {lines: [{r: he|she, t}], who: [ids in front], place: home|office, mins}: a finished talk."""
+    if not isinstance(obj, dict): return 400, {"error": "not json"}
+    lines = []
+    for l in (obj.get("lines") if isinstance(obj.get("lines"), list) else [])[:240]:
+        if not isinstance(l, dict) or l.get("r") not in ("he", "she"): continue
+        t = _mind_txt(l.get("t"), 600)
+        if t: lines.append({"r": l["r"], "t": t})
+    if not any(l["r"] == "he" for l in lines): return 200, {"ok": True, "kept": False}
+    try: mins = max(0.0, min(60.0, float(obj.get("mins") or 0)))
+    except (TypeError, ValueError): mins = 0.0
+    now = time.time()
+    with _mind["lock"]:
+        known = _mind_people_names()
+        who = _mind_ids(obj.get("who"), known)
+        place = "office" if obj.get("place") == "office" else "home"
+        _mind["talks"].append({"at": now, "who": who, "place": place, "lines": lines})
+        _mind["talks"] = [x for x in _mind["talks"] if now - x["at"] < 86400][-60:]
+        _mind["talk_end"] = now
+        s = _mind_store()
+        for pid in who:
+            p = _mind_person(s, pid); p["talks"] += 1; p["mins"] = round(p["mins"] + mins, 1); p["last"] = int(now)
+            if not p["first"]: p["first"] = int(now)
+        _mind_save(force=False)
+    return 200, {"ok": True, "kept": True}
+
+def _mind_heard(text, who, now=None):
+    """her ears wrote something down at home (keep): in memory until the next digest (≤ 24 h)"""
+    t = _mind_txt(text, 400)
+    if len(t) < 4: return
+    now = now or time.time()
+    with _mind["lock"]:
+        _mind["heard"].append({"at": now, "who": _mind_ids(who), "t": t})
+        _mind["heard"] = [x for x in _mind["heard"] if now - x["at"] < 86400][-1500:]
+
+def farida_mind_in(obj):
+    """POST /farida/mind {add: {pid, fact}} | {forget: {pid, fact}}: her remember / forget tools (pid "house" / "self" too)."""
+    if not isinstance(obj, dict): return 400, {"error": "not json"}
+    act = "add" if isinstance(obj.get("add"), dict) else "forget" if isinstance(obj.get("forget"), dict) else ""
+    if not act: return 400, {"error": "add or forget"}
+    a = obj[act]; pid, fact = a.get("pid"), _mind_txt(a.get("fact"))
+    if not isinstance(pid, str) or not _PID.fullmatch(pid) or not fact: return 400, {"error": "pid and fact"}
+    with _mind["lock"]:
+        s = _mind_store()
+        if pid in ("house", "self"):
+            lst, cap = s[pid], MIND_HOUSE_N if pid == "house" else MIND_SELF_N
+        else:
+            if pid not in _mind_people_names(): return 404, {"error": "not someone she knows"}
+            lst, cap = _mind_person(s, pid)["facts"], MIND_FACTS_N
+        n = _mind_add(lst, fact, "tool", cap) if act == "add" else _mind_drop(lst, fact)
+        if act == "forget": _mind_gone(s, pid, fact)
+        if n or act == "forget": s["at"] = int(time.time()); _mind_save()
+    diag(f"farida mind: {'a fact kept' if act == 'add' else 'a fact forgotten'} by her tool")
+    return 200, {"ok": True, "changed": bool(n)}
+
+def _farida_mind_view():
+    """GET /farida/mind.json for the tablet: what she knows per person id, the house, herself, and what was removed."""
+    with _mind["lock"]:
+        s = _mind_store(); now = time.time()
+        ppl = {}
+        for pid, p in s["people"].items():
+            p = _mind_person(s, pid)
+            ppl[pid] = {"facts": [f["t"] for f in p["facts"]], "bond": list(p["bond"]),
+                        "ask": [a["t"] for a in p["ask"] if a.get("until", 0) > now], "talks": p["talks"], "mins": p["mins"],
+                        "first": p["first"], "last": p["last"]}
+        return {"people": ppl, "house": [f["t"] for f in s["house"]], "self": [f["t"] for f in s["self"]],
+                "gone": [{"pid": g["pid"], "t": g["t"]} for g in s["gone"]], "at": s.get("at", 0)}
+
+def _mind_facts_of(pid):
+    """the phone: everything she remembers about one person (her tool's notes from the tablet + the mind)"""
+    names = _mind_people_names(); info = names.get(pid)
+    if not info: raise ValueError("مش لاقياه في القايمة: حدّث القايمة وجرّب تاني")
+    with _mind["lock"]:
+        s = _mind_store(); p = _mind_person(s, pid) if pid in s["people"] else None
+        facts = [{"t": f["t"], "at": f.get("at", 0), "src": f.get("src", "")} for f in (p["facts"] if p else [])]
+        for n in info["notes"]:
+            if not any(_mind_same(n, f["t"]) for f in facts) and not any(g["pid"] == pid and _mind_same(g["t"], n) for g in s["gone"]):
+                facts.append({"t": n, "at": 0, "src": "tool"})
+        now = time.time()
+        return {"id": pid, "facts": facts, "bond": list(p["bond"]) if p else [],
+                "ask": [a["t"] for a in (p["ask"] if p else []) if a.get("until", 0) > now],
+                "talks": p["talks"] if p else 0, "mins": p["mins"] if p else 0, "first": p["first"] if p else 0}
+
+def _mind_count(pid, notes):
+    with _mind["lock"]:
+        s = _mind_store(); p = s["people"].get(pid) or {}
+        facts = [f.get("t") for f in p.get("facts") or []]
+        extra = [n for n in notes or [] if not any(_mind_same(n, f) for f in facts) and not any(g["pid"] == pid and _mind_same(g["t"], n) for g in s["gone"])]
+        return len(facts) + len(extra), int(p.get("talks") or 0)
+
+def _mind_fact_del(pid, text, kind="facts"):
+    """the phone's delete: a fact / bond line / ask of a person, or a line of the house / herself. → removed"""
+    text = _mind_txt(text)
+    if not text: raise ValueError("مفيش حاجة أشيلها")
+    with _mind["lock"]:
+        s = _mind_store(); n = 0
+        if pid in ("house", "self"): n = _mind_drop(s[pid], text)
+        else:
+            if not isinstance(pid, str) or not _PID.fullmatch(pid): raise ValueError("مين؟ الاسم ده مش في القايمة")
+            p = _mind_person(s, pid)
+            if kind == "bond": b = len(p["bond"]); p["bond"] = [x for x in p["bond"] if not _mind_same(x, text)]; n = b - len(p["bond"])
+            elif kind == "ask": n = _mind_drop(p["ask"], text)
+            else:
+                n = _mind_drop(p["facts"], text)
+                with _farida_lock:   # her tool's notes from the tablet: off the NAS copy too (the tablet drops them at its next sync)
+                    lst = _farida_people(); q = next((x for x in lst if x.get("id") == pid), None)
+                    if q and q.get("notes"):
+                        keep = [x for x in q["notes"] if not _mind_same(x, text)]
+                        if len(keep) != len(q["notes"]): n += len(q["notes"]) - len(keep); q["notes"] = keep; _farida_people_save(lst)
+        _mind_gone(s, pid, text); s["at"] = int(time.time()); _mind_save()
+    diag(f"farida mind: {n} line(s) removed from the phone")
+    return n
+
+def _mind_phone_view():
+    """the phone's «شخصية فريدة وذاكرتها»: herself, the house, and how her learning goes (no transcripts)"""
+    with _mind["lock"]:
+        s = _mind_store()
+        return {"self": [f["t"] for f in s["self"]], "house": [f["t"] for f in s["house"]], "digests": s.get("digests", 0),
+                "at": s.get("at", 0), "last": int(_mind["last"]), "err": _mind["err"][:120], "waiting": len(_mind["talks"]) + len(_mind["heard"]),
+                "facts": sum(len(_mind_person(s, k)["facts"]) for k in list(s["people"]))}
+
+def _mind_strip_gone(lst):
+    """a people backup still carrying a note the phone removed: without it"""
+    with _mind["lock"]:
+        gone = list(_mind_store()["gone"])
+    if not gone: return lst
+    for p in lst:
+        g = [x["t"] for x in gone if x.get("pid") == p.get("id")]
+        if g and p.get("notes"): p["notes"] = [n for n in p["notes"] if not any(_mind_same(n, t) for t in g)]
+    return lst
+
+# ---- the digest: what was said → what she remembers
+MIND_ASK = """You are the long-term memory of «فريدة» (Farida), a warm, witty Egyptian home companion living on a tablet in an
+Egyptian home. Below: the people she knows (with what she already remembers about each), herself, the house, and new
+material: her talks with people (what they said to her and what she answered) and, at home, speech her ears wrote down
+around her (automatic transcription: words may be wrong; the people "in front" are who her camera saw, not always the
+speaker). Update her memory so she knows each person better and grows her own personality from these talks.
+
+Rules:
+1. people[].add: new facts about a KNOWN person (use their id), only when the material clearly says them about that
+   person: likes and dislikes, food and drinks, family and friends (names and relation), work and studies, daily routine,
+   plans and dates, places they go, health they mention, opinions, how they feel lately, anything they asked her to
+   remember. One short Egyptian Arabic sentence each, about them in the third person, without their name
+   (e.g. "بيحب القهوة من غير سكر", "عنده اجتماع مهم يوم الخميس"). At most 8 per person. Never repeat what she already
+   remembers (unless it changed).
+2. Never keep: passwords, codes, PIN or card / bank numbers, exact addresses or locations, anything from TV, radio,
+   songs, videos or ads (heard speech that sounds like a show, news or lyrics is not people), anything about strangers
+   she doesn't know, guesses. Commands to the house (turn on the TV...) are not facts, unless they show a routine.
+3. Heard speech: attribute it to a person only when the words make it clear (e.g. "أنا ..." with only one known person
+   in front); a general fact about the household goes to house; otherwise skip it.
+4. people[].drop: facts she remembers that the new material shows are wrong or outdated (copy their exact text).
+5. people[].bond: how she is with this person, learned from how their talks went: the tone that works (joking,
+   gentle, short answers...), jokes and nicknames between them, what makes them laugh, what annoys them. Give the FULL
+   new list (at most 8 short Egyptian lines, from her point of view, e.g. "بيحب الهزار وبيضحك لما بقلّده") only when it
+   should change; otherwise an empty list (= keep as is).
+6. people[].ask: at most 2 short things she could naturally ask them next time ("عمل إيه في الاجتماع"), only from what
+   they said; empty if none.
+7. self.add: her own personality growing from these talks, from her point of view, in Egyptian Arabic: tastes she
+   picked up, running jokes, what she learned about herself, how she likes to talk with this family (at most 3 new
+   lines). self.drop: her lines that no longer fit. She stays warm, playful and kind, and always respects the house.
+8. house.add: facts about the household in general (who lives here, family plans, routines), at most 5; house.drop:
+   outdated ones.
+9. Nothing worth remembering: empty lists. Output JSON only, in the schema."""
+
+MIND_SCHEMA = {"type": "OBJECT", "properties": {
+    "people": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
+        "id": {"type": "STRING"}, "add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "bond": {"type": "ARRAY", "items": {"type": "STRING"}}, "ask": {"type": "ARRAY", "items": {"type": "STRING"}}}, "required": ["id"]}},
+    "house": {"type": "OBJECT", "properties": {"add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}}}},
+    "self": {"type": "OBJECT", "properties": {"add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}}}}},
+    "required": ["people"]}
+
+def _mind_prompt(talks, heard):
+    names = _mind_people_names(); s = _mind_store(); now = time.time()
+    role = {"owner": "صاحب البيت", "family": "من البيت", "guest": "ضيف"}
+    seen = {pid for x in talks + heard for pid in x["who"]}
+    pl = []
+    for pid, i in names.items():
+        if not (i["role"] in ("owner", "family") or pid in seen or now - (i["seen_at"] or 0) < 30 * 86400): continue
+        p = s["people"].get(pid) or {}
+        facts = [f.get("t") for f in p.get("facts") or []] + [n for n in i["notes"] if not any(_mind_same(n, f.get("t")) for f in p.get("facts") or [])]
+        pl.append(f"- id={pid} · {i['name']} · {role.get(i['role'], 'ضيف')}"
+                  + (f" · صاحب البيت قال عنه: {i['who']}" if i["who"] else "") + (f" · وقال تتعاملي معاه: {i['how']}" if i["how"] else "")
+                  + (f" · اتكلمتوا {p.get('talks')} مرة" if p.get("talks") else "")
+                  + "\n  remembers: " + ("؛ ".join(facts[-MIND_FACTS_N:]) or "-")
+                  + "\n  bond: " + ("؛ ".join(p.get("bond") or []) or "-")
+                  + "\n  ask: " + ("؛ ".join(a.get("t", "") for a in p.get("ask") or [] if a.get("until", 0) > now) or "-"))
+        if len(pl) >= 20: break
+    nm = lambda ids: "، ".join(names[i]["name"] for i in ids if i in names) or "مفيش حد معروف"
+    hm = lambda t: time.strftime("%a %H:%M", time.localtime(t))
+    mat = []
+    for x in talks:
+        mat.append(f"[talk {hm(x['at'])} · in front: {nm(x['who'])} · {'at work' if x['place'] == 'office' else 'at home'}]\n"
+                   + "\n".join(("هو: " if l["r"] == "he" else "فريدة: ") + l["t"] for l in x["lines"]))
+    for x in heard:
+        mat.append(f"[heard at home {hm(x['at'])} · in front: {nm(x['who'])}] {x['t']}")
+    body = (MIND_ASK + "\n\nPEOPLE SHE KNOWS:\n" + ("\n".join(pl) or "-")
+            + "\n\nHERSELF (self): " + ("؛ ".join(f["t"] for f in s["self"]) or "-")
+            + "\nTHE HOUSE (house): " + ("؛ ".join(f["t"] for f in s["house"]) or "-")
+            + "\n\nNEW MATERIAL:\n" + "\n\n".join(mat))
+    return body[-60000:] if len(body) > 60000 else body
+
+def _gem_json(prompt, schema, timeout=90):
+    """one Gemini text call with her key (the same key as the calls); → parsed JSON. Tries the models in turn (a retired
+    one answers 404, a used-up one 429). The key never reaches a log."""
+    key = _farida_conf().get("key") or ""
+    if not key: raise RuntimeError("no key")
+    order = ([_mind["model"]] if _mind["model"] in MIND_MODELS else []) + [m for m in MIND_MODELS if m != _mind["model"]]
+    fails, q429 = [], False
+    for m in order:
+        body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                           "generationConfig": {"temperature": 0.3, "maxOutputTokens": 8192, "responseMimeType": "application/json",
+                                                "responseSchema": schema}}).encode()
+        req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key=" + urllib.parse.quote(key),
+                                     data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r: j = json.load(r)
+        except urllib.error.HTTPError as e:
+            fails.append(f"{m.replace('gemini-', '')}:{e.code}"); q429 = q429 or e.code == 429
+            continue
+        except Exception as e:
+            raise RuntimeError("no answer: " + type(e).__name__)
+        parts = (((j.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+        txt = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        try: out = json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", txt.strip()))
+        except ValueError: fails.append(f"{m.replace('gemini-', '')}:bad json"); continue
+        _mind["model"] = m
+        return out
+    raise RuntimeError(("quota " if q429 else "") + " | ".join(fails))
+
+def _mind_apply(res, now=None):
+    """the digest's answer into the mind. → counts"""
+    now = now or time.time()
+    s = _mind_store(); names = _mind_people_names(); c = {"facts": 0, "drop": 0, "bond": 0, "ask": 0, "house": 0, "self": 0, "people": 0}
+    if not isinstance(res, dict): return c
+    strs = lambda v, n: [_mind_txt(x) for x in (v if isinstance(v, list) else []) if isinstance(x, str) and _mind_txt(x)][:n]
+    for e in res.get("people") if isinstance(res.get("people"), list) else []:
+        if not isinstance(e, dict) or e.get("id") not in names: continue
+        p = _mind_person(s, e["id"]); touched = False
+        for t in strs(e.get("drop"), 10): n = _mind_drop(p["facts"], t); c["drop"] += n; touched |= bool(n)
+        for t in strs(e.get("add"), 8):
+            if any(g["pid"] == e["id"] and _mind_same(g["t"], t) for g in s["gone"]): continue   # he removed it: not back by itself
+            if any(_mind_same(n, t) for n in names[e["id"]]["notes"]): continue   # her own note (the remember tool) has it
+            if _mind_add(p["facts"], t, "talk", MIND_FACTS_N, now): c["facts"] += 1; touched = True
+        b = strs(e.get("bond"), MIND_BOND_N)
+        if b and b != p["bond"]: p["bond"] = b; c["bond"] += 1; touched = True
+        for t in strs(e.get("ask"), 2):
+            p["ask"] = [a for a in p["ask"] if a.get("until", 0) > now and not _mind_same(a.get("t"), t)]
+            p["ask"].append({"t": t, "until": int(now + 3 * 86400)}); p["ask"] = p["ask"][-MIND_ASK_N:]; c["ask"] += 1; touched = True
+        c["people"] += touched
+    for k, cap, lim in (("house", MIND_HOUSE_N, 5), ("self", MIND_SELF_N, 3)):
+        e = res.get(k) if isinstance(res.get(k), dict) else {}
+        for t in strs(e.get("drop"), 10): c["drop"] += _mind_drop(s[k], t)
+        for t in strs(e.get("add"), lim):
+            if any(g["pid"] == k and _mind_same(g["t"], t) for g in s["gone"]): continue
+            c[k] += _mind_add(s[k], t, "talk", cap, now)
+    s["digests"] = s.get("digests", 0) + 1; s["at"] = int(now)
+    return c
+
+def mind_digest(force=False):
+    """turn what waits into memory now (one Gemini call). → a short result line (counts only)"""
+    with _mind["lock"]:
+        talks, heard = list(_mind["talks"]), list(_mind["heard"])
+        if not talks and not heard: return "nothing waiting"
+        day = time.strftime("%F")
+        if _mind["day"] != day: _mind["day"], _mind["n_day"] = day, 0
+        if not force and _mind["n_day"] >= MIND_DAY_MAX: return "today's digests are used"
+        _mind["n_day"] += 1; _mind["last"] = time.time()
+        prompt = _mind_prompt(talks, heard)
+    try: res = _gem_json(prompt, MIND_SCHEMA)
+    except Exception as e:
+        msg = str(e)[:160]
+        with _mind["lock"]:
+            _mind["err"] = msg; _mind["off_until"] = time.time() + (3600 if msg.startswith("quota") else 1800)
+        diag(f"farida mind: digest failed ({msg}); {len(talks)} talks + {len(heard)} heard lines wait")
+        return "failed: " + msg
+    with _mind["lock"]:
+        c = _mind_apply(res)
+        took_t, took_h = {id(x) for x in talks}, {id(x) for x in heard}
+        _mind["talks"] = [x for x in _mind["talks"] if id(x) not in took_t]
+        _mind["heard"] = [x for x in _mind["heard"] if id(x) not in took_h]
+        _mind["err"] = ""; _mind_save()
+    r = (f"+{c['facts']} facts for {c['people']} people, -{c['drop']}, {c['bond']} bond, {c['ask']} ask, +{c['house']} house, "
+         f"+{c['self']} self (from {len(talks)} talks, {len(heard)} heard lines, {_mind['model'].replace('gemini-', '')})")
+    _mind["res"] = r
+    diag("farida mind: " + r)
+    return r
+
+def _mind_due(now=None):
+    now = now or time.time()
+    if now < _mind["off_until"] or not _farida_conf().get("key"): return ""
+    t = time.localtime(now)
+    with _mind["lock"]:
+        if _mind["talks"] and now - _mind["talk_end"] >= MIND_TALK_WAIT and now - _mind["last"] >= MIND_TALK_GAP: return "talk"
+        if len(_mind["heard"]) >= 12 and now - _mind["last"] >= MIND_HEARD_GAP: return "heard"
+        if (_mind["talks"] or _mind["heard"]) and t.tm_hour == 23 and t.tm_min >= 30 and _mind["night"] != time.strftime("%F", t):
+            _mind["night"] = time.strftime("%F", t); return "night"
+        if _mind["heard"] and now - _mind["heard"][0]["at"] > 20 * 3600: return "old"
+    return ""
+
+def _mind_pending_save():
+    """at exit (an update restarts the agent): what waits for its digest, and the counters, so nothing is lost"""
+    with _mind["lock"]:
+        if _mind["dirty"] and _mind["store"] is not None:
+            try: _mind_save()
+            except Exception: pass
+        if _mind["talks"] or _mind["heard"]:
+            try: _write600(FARIDA_MIND_PENDING, {"talks": _mind["talks"], "heard": _mind["heard"], "at": time.time()})
+            except Exception: pass
+
+def _mind_pending_load():
+    with _mind["lock"]:
+        if _mind["loaded"]: return
+        _mind["loaded"] = True
+        try:
+            with open(FARIDA_MIND_PENDING, encoding="utf-8") as fh: d = json.load(fh)
+        except (OSError, ValueError): d = None
+        try: os.remove(FARIDA_MIND_PENDING)
+        except OSError: pass
+        if not isinstance(d, dict): return
+        now = time.time()
+        _mind["talks"] = [x for x in d.get("talks") or [] if isinstance(x, dict) and now - x.get("at", 0) < 86400] + _mind["talks"]
+        _mind["heard"] = [x for x in d.get("heard") or [] if isinstance(x, dict) and now - x.get("at", 0) < 86400] + _mind["heard"]
+        if _mind["talks"]: _mind["talk_end"] = max(x.get("at", 0) for x in _mind["talks"])
+
+try:
+    import atexit as _ae2; _ae2.register(lambda: _mind_pending_save())
+except Exception: pass
+
+def farida_mind_loop():
+    _mind_pending_load()
+    time.sleep(90)
+    while True:
+        try:
+            why = _mind_due()
+            if why: mind_digest()
+            elif _mind["dirty"] and time.time() - _mind["last"] > 1800:
+                with _mind["lock"]: _mind_save()
+        except Exception as e: diag(f"farida mind: {e}")
+        time.sleep(60)
+
+def _mind_state():
+    """house farida mind: counts only (no names, no words)"""
+    with _mind["lock"]:
+        s = _mind_store(); now = time.time()
+        return {"people": {pid[:6]: {"facts": len(p.get("facts") or []), "bond": len(p.get("bond") or []),
+                                     "ask": sum(1 for a in p.get("ask") or [] if a.get("until", 0) > now), "talks": p.get("talks", 0), "mins": p.get("mins", 0)}
+                           for pid, p in s["people"].items()},
+                "house": len(s["house"]), "self": len(s["self"]), "gone": len(s["gone"]), "digests": s.get("digests", 0),
+                "waiting": {"talks": len(_mind["talks"]), "heard": len(_mind["heard"])}, "today": _mind["n_day"],
+                "last": time.strftime("%F %T", time.localtime(_mind["last"])) if _mind["last"] else "", "result": _mind["res"],
+                "err": _mind["err"], "model": _mind["model"], "ears": _ears_view()}
 
 # ---- she goes on the tablet by herself (Dec 19, he asked «نزله انت اتوماتيك عالتابلت اول النور مايرجع») ----
 # Android installs nothing over the Wi-Fi unless debugging is open on the tablet, and Huawei's EMUI / HarmonyOS 2-4 has
@@ -9527,6 +10131,20 @@ def devices(msg, out=None):
             v, changed = _farida_conf_set(req.get("conf"))
             st({"id": rid, "kind": "devices", "result": "✓ إعدادات فريدة وصلت للـ NAS" if changed else "✓ إعدادات فريدة زي ما هي على الـ NAS",
                 "farida_conf": {"v": v, "key": bool(_farida_conf()["key"])}, "state": devices_state()}); return
+        if op in ("farida_facts", "farida_fact_del", "farida_mind", "farida_mind_del"):   # build 20: what she remembers (the home Wi-Fi only)
+            if not msg.get("_lan") or msg.get("_farida"):
+                diag(f"{op} refused: not on the Wi-Fi")
+                st({"id": rid, "kind": "devices", "error": "ذاكرة فريدة بتتفتح على واي فاي البيت بس"}); return
+            try:
+                if op in ("farida_fact_del", "farida_mind_del"):
+                    pid = req.get("id") if op == "farida_fact_del" else ("self" if req.get("what") == "self" else "house")
+                    n = _mind_fact_del(pid, req.get("fact"), req.get("kind") or "facts")
+                    res = "✓ فريدة نسيت دي" if n else "✓ مكانتش فاكراها خلاص"
+                else: res = ""
+                if op in ("farida_facts", "farida_fact_del"):
+                    st({"id": rid, "kind": "devices", "farida_facts": _mind_facts_of(req.get("id")), **({"result": res} if res else {})}); return
+                st({"id": rid, "kind": "devices", "farida_mind": _mind_phone_view(), **({"result": res} if res else {})}); return
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
         if op in ("farida_people", "farida_forget", "farida_person"):   # the people فريدة knows (phase 2): their names, so the home Wi-Fi only
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
@@ -10082,6 +10700,8 @@ if __name__ == "__main__":
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
     threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
+    threading.Thread(target=ears_loop, daemon=True).start()   # Dec 20: her name heard on the NAS (faster-whisper), no tokens
+    threading.Thread(target=farida_mind_loop, daemon=True).start()   # Dec 20: what she hears and says becomes her memory
     threading.Thread(target=farida_tablet_loop, daemon=True).start()   # Dec 19: «فريدة» goes on the tablet by herself (USB / adb)
     threading.Thread(target=watch_lgtv, daemon=True).start()   # Dec 18: open the portal on the LG TV by itself on power-on (only once paired + turned on)
     threading.Thread(target=localai_stop_once, daemon=True).start()

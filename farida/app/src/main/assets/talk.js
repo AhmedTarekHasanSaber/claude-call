@@ -51,6 +51,7 @@
     awake: false, asleep: false, gated: false, gateText: "", held: [], play0: null, drops: 0, onWake: [], aiTurn: "",
     turnAt: 0, toolN: 0, netDown: false, checkOff: 0, lastCheck: 0, checking: 0, checks: 0, called: 0, checkErr: "",
     idleMs: IDLE_MS, cuts: 0, barge: null, lastEnd: "", countFrom: 0,
+    tr: [], trWho: [], trPlace: "home",   // build 20: the talk going on, for her memory (mind.js)
     // build 8: the gate's health for her heartbeat (ok / not her / empty transcripts / errors in a row / median ms), the
     // checks of the last minute, a burst waiting for its turn, where her settings came from (nas | cache | none)
     gate: { ok: 0, no: 0, nil: 0, ms: [], errRun: 0, st: "-" }, checkTimes: [], queued: null, confSrc: "none", sleepWhy: "",
@@ -235,18 +236,23 @@
     S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; S.ownerSaid = ""; S.sentCmds = [];
     S.streaming = from != null; S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
     S.gated = !!o.gated; S.gateText = ""; S.held = []; S.aiTurn = ""; S.turnAt = 0; S.barge = null;
+    S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home";   // build 20: the talk for her memory
     if (!S.gated) { S.awake = true; S.asleep = false; }
     eyes(); dot(S.gated ? "listen" : "cloud");
     const fresh = S.handle && Date.now() - S.handleAt < HANDLE_MS;
     const plug = window.FaridaPlug, plugLater = plug && !S.gated ? plug.laterHint() : null;   // build 9 (plug.js): what waited for her name
     const extra = S.gated ? gateNote(aiName(voice)) : awakeNote(why0) + socialNote() + (plugLater ? plugLater.text : "");
     const live = S.live = new GeminiLive({
-      key: c.key, models: S.models, voice: voice, system: t.prompt(voice, c.lang, c.call) + here() + (plug ? plug.contextLine() : "") + extra, tools: t.tools(""),
+      key: c.key, models: S.models, voice: voice, system: t.prompt(voice, c.lang, c.call) + here() + (plug ? plug.contextLine() : "") + (window.Mind ? Mind.note() : "") + extra, tools: t.tools(""),
       external: true, kick: kick == null ? null : kick, resume: fresh ? S.handle : "",
       setupExtra: (m) => t.setupExtra(m, c.lang),
       onResumeHandle: (h) => { S.handle = h; S.handleAt = Date.now(); },
       onText: (role, txt) => {
         if (S.live !== live) return;
+        if (window.MindCore) {   // build 20: what was said, for her memory (sent when the talk ends, only if she was awake)
+          MindCore.addLine(S.tr, role === "me" ? "he" : "she", txt, Date.now());
+          if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
+        }
         if (role === "me") {
           S.ownerSaid += txt; if (txt.trim()) S.heard = true; S.lastAct = Date.now();
           if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); }
@@ -350,6 +356,11 @@
     const live = S.live; if (!live) return;
     countOpen(); S.countFrom = 0;
     const wasAwake = S.awake;
+    // build 20: a talk she was awake for goes to her memory (his words and hers, who was in front, home or work)
+    if (wasAwake && why0 !== "shush" && window.Mind && S.tr && S.tr.length) {
+      try { Mind.talked({ lines: S.tr, who: S.trWho, place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000 }); } catch (e) { log("mind: " + e.message); }
+    }
+    S.tr = [];
     S.live = null; S.state = "idle"; S.streaming = false; S.gated = false; S.held = []; S.awake = false; S.barge = null; S.lastEnd = why0;
     if (wasAwake && why0 !== "shush") S.asleep = true;   // the talk is over: her eyes close until her name
     try { live.stop(); } catch (e) {}
@@ -453,9 +464,28 @@
   }
 
   // ---- the name check: the burst's sound → a short Gemini call that writes it down → her name or not
+  // build 20 (Dec 20, «بنادي عليها مش بتسمع اسمها»): her ears on the NAS (faster-whisper, farida/hear) write the burst
+  // down first: no tokens, no Google quota. Gemini's check is only the fallback while the NAS's ears don't answer.
+  const EARS = { ok: 0, fail: 0, offUntil: 0, last: 0 };
+  const earsOn = () => !/[?&]nohear\b/.test(location.search) && Date.now() >= EARS.offUntil;   // ?nohear: tests of Google's check
   function useChecks() {
-    if (/[?&]nocheck\b/.test(location.search) || !S.conf || !S.conf.key || why()) return false;
+    if (/[?&]nocheck\b/.test(location.search) || !S.conf || why()) return false;
+    if (earsOn()) return true;
+    if (!S.conf.key) return false;
     return Date.now() >= S.checkOff && budget().checks < CHECK.perDay;
+  }
+  function pcmB64(pcm) {
+    const u = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.length * 2); let bin = "";
+    for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  async function earsCheck(pcm, nm) {
+    const M = window.Mind, keep = !!(M && M.keepHeard());   // build 20: at home her ears also feed her memory (the NAS keeps the words in memory only)
+    const r = await nasPost("farida/hear", { pcm: pcmB64(pcm instanceof Int16Array ? pcm : Int16Array.from(pcm)), hot: nm, keep, who: keep ? M.whoIds() : [] }, 15000);
+    // an answer with no written words in it (an older NAS that doesn't know farida/hear yet) is no hearing: Gemini's check
+    if (!r || typeof r.text !== "string") throw Object.assign(new Error("the NAS's ears gave no words"), { code: 502 });
+    EARS.ok++; EARS.last = Date.now();
+    return { text: r.text, called: false, local: true };
   }
   function wavB64(pcm) {
     const n = pcm.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
@@ -484,6 +514,15 @@
   }
   async function nameCheck(pcm) {
     const nm = aiName(), lat = nm === "فريد" ? "Farid" : "Farida";
+    if (earsOn()) {
+      try { return await earsCheck(pcm, nm); }
+      catch (e) {
+        EARS.fail++; EARS.offUntil = Date.now() + (e.code ? 2 * 60000 : 30000);
+        log("ears on the NAS: " + String((e && e.message) || e).slice(0, 80) + ": Gemini's check meanwhile");
+        if (!S.conf.key) throw Object.assign(new Error("ears down, no key"), { code: 0 });
+      }
+    }
+    { const b = budget(); b.checks++; saveBudget(b); }   // build 20: only Google's checks count to its daily share, the NAS's ears are free
     const ask = `Recording from a room in an Egyptian home (Egyptian Arabic, maybe some English). The home assistant is called «${nm}» (${lat}). ` +
       `Write what is said, in the letters of its language, and whether someone says her name «${nm}» (calls her, e.g. «يا ${nm}» or «${nm} …»). ` +
       `Answer JSON only: {"text": "...", "called": true or false}. No clear words: {"text": "", "called": false}.`;
@@ -557,7 +596,6 @@
   async function runCheck(c, from, to) {
     const now = Date.now();
     S.lastCheck = now; S.checks++; S.checkTimes.push(now);
-    const b = budget(); b.checks++; saveBudget(b);
     const pcm = Ears.frames(Math.max(from, Ears.oldest()), to);
     S.checking++;
     let r;
@@ -760,7 +798,8 @@
     const m = minutes(), G = S.gate, ms = G.ms.slice().sort((x, y) => x - y);
     const ears = !window.Ears ? "none" : Ears.state === "on" ? "on-" + (Ears.tap || "?") + (Ears.why ? "-warn" : "") : String(Ears.state).replace(/[^A-Za-z]+/g, "-").slice(0, 20);
     return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of, ses: m.sessions, chk: m.checks, call: S.called, drop: S.drops, cut: S.cuts,
-      gate: useChecks() ? "check" : "live", cerr: S.checkErr || "-", gst: G.st, gok: G.ok, gno: G.no, gnil: G.nil, gms: ms.length ? ms[ms.length >> 1] : -1,
+      gate: useChecks() ? "check" : "live", cerr: S.checkErr || "-", gst: G.st, gok: G.ok, gno: G.no, gnil: G.nil, gms: ms.length ? ms[ms.length >> 1] : -1, hear: EARS.ok + "/" + EARS.fail + (earsOn() ? "" : "off"),
+      mind: window.Mind ? ((m) => m.f + "/" + m.h + "/" + m.s + (m.q ? "-q" + m.q : "") + (m.err ? "-e" : ""))(Mind.status()) : "-",
       ears: ears, conf: S.conf ? S.confSrc + (S.conf.key ? "" : "-nokey") : "none", nas: S.nasSeen ? (Date.now() - S.nasSeen < 6 * 60000 ? "ok" : "old") : "none" };
   }
   /** the room's light (room.js): the lights went off = she sleeps (the lamp animation, lamp.js); on again = she wakes.

@@ -1276,6 +1276,45 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   pushed every 10 min (was 30) and the NAS keeps such soft changes in memory (`_FARIDA_MEM`, `_farida_people_save(soft)`),
   writing them to the NVMe at most every 30 min (and at exit); any other change is written at once. Test:
   `test_people_new_looks_kept_in_memory`.
+- **Build 20 (Dec 20): she hears her name on the NAS** («فريده بنادي عليها مش بتسمع اسمها»): Google's free name check
+  was used up (generateContent 429 / 404 on every model, `gok 0`), so the gated Live fallback burned 39 of her 40
+  sessions and she stopped answering. Now her EARS are on the NAS: `farida-ears`, a Docker container the agent starts by
+  itself (`ears_ensure` / `ears_loop`, `EARS_RUN`: python:3.11-slim + faster-whisper 1.1.1 (MIT), model `small` int8 on
+  the CPU, `--memory 1400m --cpus 3`, host network on 127.0.0.1:8977 only, everything under
+  `/volume1/docker/claude-home/data/ears` (NVMe; the model downloads once), logs nothing). The tablet posts each speech
+  burst (16 kHz PCM, base64) to `farida/hear` (`FaridaNative.nasPost` whitelist `hear`; LAN or Tailscale, the same gate);
+  the NAS answers `{text, ms}` (~1.5-1.8 s for 3-5 s of speech, hot word «فريدة»); `Talk.nameIn` decides. No tokens, no
+  Google quota, no daily cap on these; Gemini's check is only the fallback while the NAS's ears don't answer (2 min, or
+  30 s on no answer) and only it counts to `CHECK.perDay`. An answer without `text` (an older NAS) = Gemini's check.
+  `house farida` name "ears" / "ears start"; `state` → `ears` (up, model, heard, fails, ms_median); heartbeat `tk.hear` =
+  ok/fail[off]. Tests: `test_hear_on_the_nas`, `wake_ui.js` 12 (`?nohear` keeps a page test on Google's check).
+- **Build 20 (Dec 20): she remembers and grows** («ليه فريده مش بتفتكر حاجه عني ولا بتسمعني عشان تغذي البروفايل بتاعي
+  بمعلومات اكتر عني ولا بتستغل كلامي معاها انها تطور شخصيتها بالاشخاص و بكل فرد بتكلمه ؟ طور الجزء ده كويس»; his
+  screen said «فاكرة 0 حاجة عنه»: her memory was only her `remember` tool, which the voice almost never called). Her mind:
+  - The tablet (`mind.js`, `MindCore` + `Mind`): every talk she was awake for (his words and hers from the Live
+    transcripts, who was in front, home or work, minutes) → `farida/talk` when it ends (queued on the tablet when the NAS
+    can't take it, ≤ 6 / 200 KB); at home by day (not at work, not 0-7, not while silent) what her ears write down is kept
+    too (`keep` + `who` on `farida/hear`). Her remember / forget tools also reach the NAS (`farida/mind`).
+  - The NAS (`farida_talk_in`, `_mind_heard`, `mind_digest`): talks and overheard words (24 h, ≤ 1500 lines) wait in
+    memory; only across a restart of the agent they wait in `/data/farida_mind_pending.json` (600, written at exit, read
+    back and deleted at start); never in a log. A digest (Gemini
+    text with HER key, JSON schema, `MIND_MODELS` tried in turn; ≤ 12 a day; after a talk 150 s of quiet, else every 20
+    min, overheard material every 3 h, and 23:30) turns them into `/data/farida_mind.json` (600): per person facts (≤ 40),
+    bond (how she is with him, ≤ 8), things to ask next time (≤ 3, with an end date), talks / minutes / first / last;
+    house facts (≤ 30); her own personality (`self`, ≤ 15). Never kept: passwords, codes, addresses, TV / songs / ads,
+    strangers, guesses (`MIND_ASK`). A failed digest keeps the material (+1 h on quota, else +30 min).
+  - Back on the tablet: `nas/farida/mind.json` every 5 min (kept in localStorage for away): faces.js puts what she knows
+    about whoever is in front into her talk (`Mind.about`: facts, bond, asks, how long they know each other); talk.js puts
+    her personality and the house into her prompt (`Mind.note`; at work only her personality). voice-tablet.js tells her
+    to use it naturally, ask follow-ups, match the closeness, never say she records.
+  - The phone (tab «فريدة», home Wi-Fi only): a tap on a person also lists what she remembers (facts / «إزاي هي معاه» /
+    «هتسأله عن», talks), each line with a trash (`farida_facts`, `farida_fact_del` {id, fact, kind}); «شخصية فريدة
+    وذاكرتها» shows her learning, personality and the house's facts, each removable (`farida_mind`, `farida_mind_del`).
+    A removed line goes to `gone` and never comes back (not from a digest, not from an old tablet backup:
+    `_mind_strip_gone`); the tablet drops it from her own notes (`Faces.dropNote`).
+  - `house farida` name "mind" (counts only) / "digest" (now). Heartbeat `tk.mind` = facts/house/self[-qN][-e].
+  - Tests: `test_farida2.py` (talk → digest → memory, failure keeps the talk, due, deletes, restart, models),
+    `mind_test.js`, `wake_ui.js` 12, `farida_tab_ui.js`.
 - **Her own tab on the phone** (he said Dec 20 «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير
   بتاعتها … هيبقي فيه حجات كتير»): bottom menu «فريدة» right after «الأجهزة» (`tab === "farida"`, `faridaTab()` +
   `bindFarida(root)`): «تحب تتنده بإيه», «فريدة على التابلت», «عرّفها عليّا», «الناس اللي فريدة تعرفهم» (moved out of

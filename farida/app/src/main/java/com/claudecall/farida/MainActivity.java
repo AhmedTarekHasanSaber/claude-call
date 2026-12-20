@@ -297,7 +297,8 @@ public class MainActivity extends Activity {
         if (path.startsWith("farida/cams.json")) return none(403);
         // Farida 2: her conf (the Gemini key from his phone), the heartbeat and the house's answers: only with her key
         boolean mine = path.startsWith("farida/conf.json") || path.startsWith("farida/hb") || path.startsWith("farida/out")
-                || path.startsWith("farida/people");   // phase 2: her people's backup (names, face numbers, notes)
+                || path.startsWith("farida/people")   // phase 2: her people's backup (names, face numbers, notes)
+                || path.startsWith("farida/mind.json");   // build 20: her memory (what she learned about each person)
         if (path.startsWith("farida/home.json")) path += (path.contains("?") ? "&" : "?") + "ts=" + Ts.word();   // her Tailscale, for the NAS's log
         Nas.Res r = Nas.fetch(this, path, 30000, mine);
         Map<String, String> h = new HashMap<>();
@@ -387,9 +388,11 @@ public class MainActivity extends Activity {
          *  (PUT: the backup of the people she knows, phase 2). */
         @JavascriptInterface public void nasPost(final String id, final String path, final String json) {
             final boolean people = "farida/people".equals(path);
-            final boolean ok = "farida/cmd".equals(path) || "farida/devices".equals(path) || people;
+            final boolean hear = "farida/hear".equals(path);   // build 20: her ears on the NAS
+            final boolean mind = "farida/talk".equals(path) || "farida/mind".equals(path);   // build 20: her memory
+            final boolean ok = "farida/cmd".equals(path) || "farida/devices".equals(path) || people || hear || mind;
             new Thread(() -> {
-                Nas.Res r = ok ? Nas.post(MainActivity.this, path, json, "farida/devices".equals(path) ? 130000 : people ? 30000 : 15000,
+                Nas.Res r = ok ? Nas.post(MainActivity.this, path, json, "farida/devices".equals(path) ? 130000 : people ? 30000 : hear || mind ? 20000 : 15000,
                         people ? "PUT" : "POST") : new Nas.Res();
                 if (!ok) r.code = 403;
                 final String js = "window.__nasCb&&__nasCb(" + org.json.JSONObject.quote(id) + "," + r.code + "," + org.json.JSONObject.quote(r.text()) + ")";

@@ -23,12 +23,20 @@ async function open(b, nas, query) {
       if (req.method() === 'POST') {
         const body = JSON.parse(req.postData() || '{}'); nas.posts.push({ path: q, body });
         if (q === 'farida/cmd') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, id: body.id }) });
+        // build 20: her ears on the NAS (faster-whisper) and her memory (the talks, her remember / forget)
+        if (q === 'farida/hear') {
+          (nas.hears = nas.hears || []).push(body);
+          if (nas.hearDown) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"her ears on the NAS are starting"}' });
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: nas.heard || '', ms: 140 }) });
+        }
+        if (q === 'farida/talk' || q === 'farida/mind') { (nas.talks = nas.talks || []).push({ path: q, body }); return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); }
         if (q === 'farida/devices') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body.op === 'net'
           ? { net: [{ mac: 'aa:01', name: 'Kid-Phone', on: true }, { mac: 'aa:02', name: 'DESKTOP-PC1' }] } : { result: '✓ تم' }) });
         return route.fulfill({ status: 404, body: '{}' });
       }
       if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.conf) });
       if (q === 'farida/hb') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.hb) });
+      if (q === 'farida/mind.json' && nas.mind) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.mind) });
       if (q === 'farida/out') { const since = +u.searchParams.get('since') || 0; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.out.filter((x) => x.t > since)) }); }
       if (q === 'farida/home.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000, app: 1 }) });
       return route.fulfill({ status: 404, body: '{}' });
@@ -78,7 +86,7 @@ async function open(b, nas, query) {
   if (query === '?day') await page.addInitScript(() => {   // Android said no to the mic and the camera
     navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' }));
   });
-  await page.goto('https://farida.app/index.html' + (query || '?noears&day'));
+  await page.goto('https://farida.app/index.html' + (query || '?noears&nohear&day'));
   return { page, errs };
 }
 
@@ -217,14 +225,15 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     Senses.video.srcObject = c.captureStream(10); await Senses.video.play();
   });
   await say(page, 900); await page.waitForTimeout(500);
-  const posts0 = nas.posts.length;
+  const others = () => nas.posts.filter((x) => !/^farida\/(talk|mind|hear)$/.test(x.path)).length;
+  const posts0 = others();
   await page.evaluate(() => window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'p1', name: 'take_photo', args: {} }] } }));
   await page.waitForTimeout(900);
   check(await page.evaluate(() => document.getElementById('countdown').classList.contains('on') && /[٣٢١]/.test(document.getElementById('countdown').textContent)), 'the countdown is on her screen');
   await page.waitForTimeout(3500);
   const ph = await page.evaluate(() => ({ photos: window.__photos.slice(), last: Photo.last, resp: JSON.stringify((window.__ws[window.__ws.length - 1].sent.filter((m) => m.toolResponse).pop() || {}).toolResponse || {}) }));
   check(ph.photos.length === 1 && ph.photos[0] > 1000 && ph.last && /^ok/.test(ph.last.saved) && /اتحفظت/.test(ph.resp), 'the photo saved to the Gallery: ' + JSON.stringify(ph).slice(0, 300));
-  check(nas.posts.length === posts0, 'the photo never goes to the NAS');
+  check(others() === posts0 && !nas.posts.some((x) => /\/9j\//.test(JSON.stringify(x.body))), 'the photo never goes to the NAS');
   await page.evaluate(() => Talk.close('test'));
 
   // 11. someone looks at her: her eyes follow the face's box (mirrored); a stranger → the small camera window; it goes after
@@ -238,6 +247,44 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   check(await page.evaluate(() => !EyeMirror.on), 'nobody for a few seconds: the reflection goes');
 
   fails.push(...errs);
+
+  // 12. build 20 (Dec 20, «بنادي عليها مش بتسمع اسمها»: Google's free check was used up): her ears on the NAS
+  // (farida/hear, faster-whisper) write each burst down first, no Gemini check, no tokens; at home by day what they hear is
+  // kept for her memory (keep + who); a talk she was awake for goes to farida/talk (his words and hers); her personality
+  // and the house from her memory are in her prompt; the NAS's ears down → Google's check meanwhile
+  {
+    const n2 = { conf: { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3 }, posts: [], out: [], hb: { t: Date.now() / 1000 }, said: 'كلام عادي', heard: 'الجو حلو النهارده', checks: 0,
+      mind: { people: {}, house: ['في البيت قطة اسمها لولي'], self: ['بتحب الهزار الخفيف'], gone: [], at: Date.now() / 1000 } };
+    const { page: p2, errs: e2 } = await open(b, n2, '?noears&day');
+    await p2.waitForTimeout(1500);
+    await p2.evaluate(async () => { Talk.S.idleMs = 2500; await Mind.sync(); });
+    await say(p2, 900); await p2.waitForTimeout(400);
+    const h1 = n2.hears || [], hb1 = h1[0] || {};
+    check(h1.length >= 1 && n2.checks === 0 && (await ws(p2)).length === 0, 'a voice without her name: written down by the NAS, no Google check, no talk: ' + JSON.stringify({ hears: h1.length, checks: n2.checks }));
+    check(hb1.hot === 'فريدة' && typeof hb1.pcm === 'string' && hb1.pcm.length > 20000 && hb1.keep === true && Array.isArray(hb1.who),
+      'the burst as 16 kHz PCM, her name as the hot word, kept for her memory at home by day: ' + JSON.stringify({ hot: hb1.hot, n: (hb1.pcm || '').length, keep: hb1.keep, who: hb1.who }));
+    n2.heard = 'يا فريدة الساعة كام';
+    await say(p2, 900); await p2.waitForTimeout(500);
+    check((await ws(p2)).length === 1 && n2.checks === 0 && await p2.evaluate(() => Talk.awake), 'her name written down on the NAS → a talk, still no Google check: ' + JSON.stringify({ ws: (await ws(p2)).length, checks: n2.checks }));
+    const sys2 = await sys(p2);
+    check(/الهزار الخفيف/.test(sys2) && /لولي/.test(sys2), 'her personality and the house from her memory are in her prompt');
+    await recv(p2, { serverContent: { inputTranscription: { text: 'يا فريدة الساعة كام' } } });
+    await chunk(p2);
+    await recv(p2, { serverContent: { outputTranscription: { text: 'الساعة' } } });
+    await recv(p2, { serverContent: { outputTranscription: { text: ' خمسة ونص' }, turnComplete: true } });
+    await p2.waitForTimeout(200);
+    await p2.evaluate(() => Talk.close('test')); await p2.waitForTimeout(600);
+    const tk = (n2.talks || []).filter((x) => x.path === 'farida/talk').map((x) => x.body);
+    check(tk.length === 1 && tk[0].place === 'home' && JSON.stringify(tk[0].lines) === JSON.stringify([{ r: 'he', t: 'يا فريدة الساعة كام' }, { r: 'she', t: 'الساعة خمسة ونص' }]),
+      'the talk she was awake for goes to her memory on the NAS: ' + JSON.stringify(tk).slice(0, 300));
+    n2.hearDown = true; n2.said = 'كلام عادي';
+    await p2.waitForTimeout(6500);   // one check per 6 s with nobody in front of her
+    await say(p2, 900); await p2.waitForTimeout(600);
+    const hd = await p2.evaluate(() => Talk.hb().hear);
+    check(n2.checks >= 1 && /\/1off$/.test(hd), 'the NAS\'s ears down: Google\'s check meanwhile, her heartbeat says so: ' + JSON.stringify({ checks: n2.checks, hear: hd }));
+    fails.push(...e2);
+    await p2.close();
+  }
   await b.close();
   if (fails.length) { console.log('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('no errors');
