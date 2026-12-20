@@ -538,6 +538,8 @@
         ctx.fillStyle = gr; ctx.fill(e.path);
         ctx.restore();
       }
+      // build 15: while she works out who someone is, he shows mirrored inside her eyes (mirror.js)
+      if (window.EyeMirror && (EyeMirror.on || EyeMirror.level > 0) && plainA > .5) { try { EyeMirror.paint(ctx, e, e.path, col); } catch (x) {} }
       if (e.p.heart > .02) {
         const beat = 1 + Math.pow(Math.max(0, Math.sin(now / 160)), 6) * .08;
         const s = Math.max(e.a, e.b) * 1.25 * (.6 + .4 * e.p.heart) * beat;

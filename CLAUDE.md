@@ -323,7 +323,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   may be < Chrome 91) now loads `vendor/ort-plain/` (1.18, no SIMD, MIT), one thread, never SharedArrayBuffer; the camera
   video sits in the page (1 px) so the WebView keeps decoding it; enrollment needs 2.5 s and 3 clear looks; the owner
   keeps up to 12 looks, learned at ≥ .45; scores go to the heartbeat to tune thresholds from the real camera. While she
-  works out who someone is, the front camera shows mirrored in a small rounded window top-left (`#campeek`). His side:
+  works out who someone is, he shows mirrored INSIDE her eyes (build 15, `mirror.js`; the `#campeek` window is gone). His side:
   press «عرّفها عليّا» on his phone and look at her for 3 s (needed once if `own:0` in the heartbeat).
 - «صوريني» (he asked Dec 19): tool `take_photo` (`photo.js`): 3-2-1 on screen, the camera at its full size a moment, a
   flash, saved to the tablet's Gallery Pictures/Farida (`FaridaNative.savePhoto` → `Photos.java`); never to the NAS.

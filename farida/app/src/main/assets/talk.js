@@ -492,6 +492,7 @@
     // build 9: a model that only works thinking (a «latest» name Google moved) refuses a budget of 0 with a 400 that says
     // so: the same model once more without it (room for its thoughts), remembered for the day so it costs one try
     const plain = { temperature: 0, maxOutputTokens: 2048, responseMimeType: "application/json" };
+    const fails = []; let last429 = null;
     for (const m of CHECK.models) {
       let r, g = CHECK.plain[m] ? plain : fast;
       for (;;) {
@@ -506,16 +507,23 @@
         if (!/thinking/i.test(why)) break;
         CHECK.plain[m] = true; g = plain;
       }
-      if (r.status === 404 || (r.status === 400 && m !== CHECK.models[CHECK.models.length - 1])) continue;
       if (!r.ok) {
+        // build 15: every model's refusal is kept (the 429 named only the last one, Dec 20), and a 429 on one model tries
+        // the next (each model has its own free quota)
         let why = ""; try { why = await r.text(); } catch (e) {}
-        throw Object.assign(new Error("http " + r.status + " " + m + ": " + String(why).replace(/\s+/g, " ").slice(0, 140)), { code: r.status, daily: /per.?day|PerDay|daily/i.test(why) });
+        why = String(why).replace(/\s+/g, " ");
+        fails.push(m.replace(/^gemini-/, "") + ":" + r.status + (r.status === 404 ? "" : " " + why.slice(0, 70)));
+        if (r.status === 429) { last429 = last429 || { daily: /per.?day|PerDay|daily/i.test(why) }; if (m !== CHECK.models[CHECK.models.length - 1]) continue; }
+        else if (r.status === 404 || (r.status === 400 && m !== CHECK.models[CHECK.models.length - 1])) continue;
+        const code = last429 ? 429 : r.status;
+        throw Object.assign(new Error("http " + fails.join(" | ")), { code, daily: !!(last429 && last429.daily) });
       }
       const j = await r.json(), txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map((p) => p.text || "").join("");
       let o = {}; try { o = JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch (e) { o = { text: txt, called: false }; }
       return { text: String(o.text || ""), called: o.called === true };
     }
-    throw Object.assign(new Error("no model"), { code: 404 });
+    if (last429) throw Object.assign(new Error("http " + fails.join(" | ")), { code: 429, daily: last429.daily });
+    throw Object.assign(new Error("no model: " + fails.join(" | ")), { code: 404 });
   }
   /** when the next check may run (ms from now): the gap after the last one, and ≤ 12 in any minute */
   function checkWait(now) {
@@ -557,7 +565,7 @@
     try { r = await nameCheck(pcm); S.netDown = false; S.checkErr = ""; G.errRun = 0; G.st = "ok"; }
     catch (e) {
       S.checkErr = String(e.code != null ? e.code : e.message);
-      S.checkWhy = String(e.message || "").slice(0, 220);   // build 12: the real reason, for her report
+      S.checkWhy = String(e.message || "").slice(0, 400);   // build 12: the real reason, for her report
       G.errRun++; G.st = "e" + S.checkErr;
       if (e.code === 0) { S.netDown = true; S.checkOff = Date.now() + 30000; }
       else if (e.code === 429) S.checkOff = Date.now() + (e.daily ? 30 * 60000 : 60000);   // the minute's share: back in a minute

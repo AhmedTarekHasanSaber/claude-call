@@ -531,31 +531,16 @@
     } catch (e) { log("worker: " + e.message); inPage(); }
   }
 
-  // ---- while she's working out who someone is, the front camera live in a small rounded window (mirrored), so he sees
-  //      where he is in the picture (he asked Dec 19); gone once she knows them, or 3 s after the last face. Visual only:
-  //      the picture never leaves the tablet.
+  // ---- while she's working out who someone is, he sees himself mirrored INSIDE her eyes (build 15, he said Dec 20
+  //      «بدل ماتفتح الكاميرا ف window ممكن تخلي صورتي تنعكس فعنيها»; was a small window top-left, `#campeek`), gold-ringed
+  //      while she learns his face; gone once she knows them, or 3 s after the last face. Visual only (mirror.js).
   function previewTick(now) {
     const trying = !!S.enroll || S.tracks.some((t) => !t.pid && now - t.first < 20000);
     if (trying) S.prevSince = now;
     const want = S.state === "on" && (trying || (S.prevShown && now - S.prevSince < 3000 && S.tracks.some((t) => !t.pid)));
-    if (want === S.prevShown) return;
+    const k = want ? (S.enroll ? 2 : 1) : 0;
     S.prevShown = want;
-    let el = document.getElementById("campeek");
-    if (want && !el) {
-      el = document.createElement("div"); el.id = "campeek";
-      const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.autoplay = true;
-      el.appendChild(v); document.body.appendChild(el);
-    }
-    if (!el) return;
-    const v = el.querySelector("video"), src = window.Senses && Senses.video && Senses.video.srcObject;
-    if (want && src && v.srcObject !== src) { v.srcObject = src; v.play().catch(() => {}); }
-    // build 12: a hidden preview lets go of the camera and leaves the page (Huawei's WebView kept drawing its video as a
-    // black box over her eye after it faded out, Dec 20)
-    clearTimeout(previewTick.off);
-    if (want) el.style.display = "";
-    else previewTick.off = setTimeout(() => { if (!S.prevShown) { try { v.srcObject = null; } catch (e) {} el.style.display = "none"; } }, 450);
-    el.classList.toggle("on", want);
-    el.classList.toggle("enroll", !!S.enroll);
+    if (k !== S.prevK && window.EyeMirror) { S.prevK = k; EyeMirror.show(want, !!S.enroll); }
   }
   setInterval(() => { if (S.prevShown) previewTick(Date.now()); }, 500);
 

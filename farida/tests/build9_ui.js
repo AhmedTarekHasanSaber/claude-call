@@ -223,6 +223,30 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   check(al.wave === 1 && al.fx1 === 'byebye' && al.slide === 1, 'F: a wave gets «باي باي» back, a hand just moving across does not: ' + JSON.stringify(al));
   check(al.bored === 1 && /^(puff|knock|yawn|stretch|peek|look_around|dizzy)$/.test(al.fx2) && al.names === 4, 'F: alone 10 min → a bored act: ' + JSON.stringify(al));
 
+  // ===== G (build 15). he shows mirrored INSIDE her eyes while she works out who he is; no camera window, no <video> added
+  const mir = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d');
+    const st = c.captureStream(15), v = document.createElement('video'); v.muted = true; v.srcObject = st; v.play();
+    const iv = setInterval(() => { g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 240); g.fillStyle = '#000'; g.fillRect(0, 0, 160, 240); }, 60);
+    const old = Senses.video; Senses.video = v; Face.dozing = false; Face.mode('idle');
+    await new Promise((r) => setTimeout(r, 400));
+    const vids = document.querySelectorAll('video').length;
+    EyeMirror.show(true, true); const f0 = EyeMirror.frames;
+    await new Promise((r) => setTimeout(r, 700));
+    const out = { on: EyeMirror.on, gold: EyeMirror.gold, frames: EyeMirror.frames - f0, eyes: (Face.eyes() || []).length, box: !!document.getElementById('campeek'), vids: document.querySelectorAll('video').length - vids };
+    out.level = +EyeMirror.level.toFixed(2);
+    EyeMirror.show(false); clearInterval(iv); Senses.video = old;
+    await new Promise((r) => setTimeout(r, 900));
+    out.off = !EyeMirror.on && EyeMirror.level === 0;
+    return out;
+  });
+  if (process.env.MSHOT) {
+    await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d'); const v = document.createElement('video'); v.muted = true; v.srcObject = c.captureStream(15); v.play(); window.__mi = setInterval(() => { g.fillStyle = '#c96'; g.fillRect(0, 0, 320, 240); g.fillStyle = '#ffe0c0'; g.beginPath(); g.ellipse(160, 110, 60, 80, 0, 0, 7); g.fill(); g.fillStyle = '#222'; g.fillRect(120, 90, 20, 10); g.fillRect(180, 90, 20, 10); }, 60); Senses.video = v; if (window.Lamp) Lamp.wake(); Face.holdShut(0); Face.mode('idle'); Face.mode('attentive'); Face.seen(); Face.someone(true); setTimeout(() => { Face.holdShut(0); Face.set('happy', 9000); }, 300); window.__ms = setInterval(() => Face.seen(), 200); EyeMirror.show(true, true); });
+    await page.waitForTimeout(2500); await page.screenshot({ path: process.env.MSHOT });
+    await page.evaluate(() => { clearInterval(window.__mi); clearInterval(window.__ms); EyeMirror.show(false); }); await page.waitForTimeout(600);
+  }
+  check(mir.on && mir.gold && mir.frames >= 4 && mir.eyes === 2 && mir.level > .8 && !mir.box && mir.vids === 0 && mir.off, 'G: he is drawn inside her eyes, gold while learning, gone after: ' + JSON.stringify(mir));
+
   fails.push(...errs);
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));

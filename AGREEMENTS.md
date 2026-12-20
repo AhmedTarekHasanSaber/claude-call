@@ -1229,6 +1229,17 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   The bottom-left row (he said «حلو كمعلومات بس محتاج يتظبط كشكل», photo): `#strip` holds the build number, the talk
   minutes («١١ من ٩٠ دقيقة كلام» with a mic, «النهارده» no longer twice) and at work the data («٠ ميجا داتا» with the
   briefcase) as equal quiet chips on one line. Test: `build9_ui.js` E.
+- **Build 15 (Dec 20): he sees himself in her eyes.** He said «بدل ماتفتح الكاميرا ف window ممكن تخلي صورتي تنعكس
+  فعنيها فابقي عارف انها شيفاني». The small camera window (`#campeek`, a `<video>` in the page) is gone: while she works
+  out who someone is (an unknown face trying, or «عرّفها عليّا»), face.js paints the front camera, mirrored, INSIDE each
+  eye's own shape (`mirror.js` `EyeMirror.paint`, clipped to the eye path so it follows lids, blinks and moods), tinted
+  with her colour and a light on top; while she learns his face each eye has a gold ring. It fades in / out (~0.3 s),
+  gone 3 s after the last unknown face. No `<video>` element is added, nothing leaves the tablet. Tests: `build9_ui.js`
+  G (drawn, gold, gone, no window, no video), `wake_ui.js` 11.
+  Her report of Dec 20 09:50 (build 14 running, `own:1` his face known at .66, models native): every name check failed
+  with «429 gemini-flash-latest … exceeded your current quota» (`gok:0`): a 429 stopped at the model that said it and
+  the reason named only the last model. Now a 429 tries the next model, and the reason lists each model's answer
+  («2.5-flash-lite:429 … | flash-lite-latest:404 | …») so the next report says which quota is spent.
 - **Don't ask him what is already written here** (he said Dec 20 «انت بتضيع context مهم دايما»): at work she is on
   MOBILE DATA (Dec 19 «هيشتغل بره البيت عال data»), cloud Claude has full control of her (no tests on his side unless
   nothing else can tell), and every reply is مصري. Read this file before asking him anything about her.

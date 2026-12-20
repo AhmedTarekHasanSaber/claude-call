@@ -231,11 +231,11 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   await page.evaluate(() => { Faces.S.state = 'on'; Face.mode('idle'); });
   await page.evaluate(() => Faces.inject([{ x: 40, y: 100, w: 160, h: 190, score: .95, clear: true }]));   // on the frame's left
   await page.waitForTimeout(150);
-  const pr = await page.evaluate(() => ({ p: Face.person, peek: !!document.getElementById('campeek') && document.getElementById('campeek').classList.contains('on') }));
+  const pr = await page.evaluate(() => ({ p: Face.person, peek: !!window.EyeMirror && EyeMirror.on, box: !document.getElementById('campeek') }));
   check(pr.p && pr.p.x > .3, 'her eyes go to the face (mirrored: frame left → her right): ' + JSON.stringify(pr.p));
-  check(pr.peek, 'trying to know someone: the small camera window shows');
+  check(pr.peek && pr.box, 'trying to know someone: he shows inside her eyes (no camera window): ' + JSON.stringify(pr));
   await page.waitForTimeout(1700); await page.evaluate(() => Faces.inject([])); await page.waitForTimeout(3800);
-  check(await page.evaluate(() => !document.getElementById('campeek').classList.contains('on')), 'nobody for a few seconds: the window goes');
+  check(await page.evaluate(() => !EyeMirror.on), 'nobody for a few seconds: the reflection goes');
 
   fails.push(...errs);
   await b.close();

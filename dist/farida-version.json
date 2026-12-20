@@ -1,5 +1,5 @@
 {
- "versionCode": 14,
- "sha256": "456d1b170913a6bb7a2a3b56a9f9521eede5cbaeeb1004341553645bb304e01f",
- "notes": "Face and hand models run in Android's own ONNX Runtime (the WebView's wasm runtimes crashed its renderer); bottom-left build / minutes / data as one row of chips"
+ "versionCode": 15,
+ "sha256": "7c00ba3f99c8b48426431cde69395d95907dae5ec91f13f2a4683836728fdc3a",
+ "notes": "He sees himself mirrored inside her eyes while she works out who he is (no camera window); the name check tries the next model on a 429 and reports every model's refusal"
 }
