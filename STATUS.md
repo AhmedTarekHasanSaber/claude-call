@@ -147,7 +147,9 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   «تحت كل صوره اكتب اسم ال parent folder … ممسوح منه Personal Folder/Photos و اسم الصوره») bottom-left. The NAS sets our
   screensaver as the TV's daydream over adb (`tv dream`: `settings put secure screensaver_components
   com.claudecall.tv/.PhotoDream` + enable; wake-safe) and pushes the album base (`tv photoset <http://nas:FACE_PORT>`);
-  `photos_tv_loop` re-asserts it every 30 min (a TV restart clears it), `_photos_tv_assert` gated on the installed Claude
+  `photos_tv_loop` re-asserts it every 30 min (a TV restart clears it) and pushes the base again after every NAS start
+  (Dec 20 fix, Claude TV 14: the TV retries the list every 20 s and says «مش قادر أوصل للـ NAS» instead of going silent;
+  -diag «photos: the TV last read the album N min ago»; AGREEMENTS «it went silent»), `_photos_tv_assert` gated on the installed Claude
   TV versionCode ≥ 10 (the build that carries PhotoDream). Fallback if a TV ignores a third-party daydream: `tv photos`
   launches PhotoActivity full-screen (`tv nophotos` dismisses it). The remote browses the photos while the screensaver is
   up (he asked Dec 18): ➡ next, ⬅ previous, same no-repeat order (`PhotoShow.next/prev`; the Dream is `setInteractive(true)`

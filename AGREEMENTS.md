@@ -559,6 +559,19 @@ Rules for whoever changes this project (a person or Claude):
     failure marks bad — an ssh read error / timeout does not (it's transient). It self-heals: new bad files are learned
     as they're first shown. Tests: `test_a_photo_ffmpeg_cant_decode_is_dropped`. (A future option if he wants those
     photos shown: add libheif/HEIC support to the downscale path.)
+  · it went silent (Dec 20 21:35, «كان شغال و زي الفل وقف . مبقاش يعرض صور»: the TV showed only our clock + date on a
+    flat screen, no weather, no photo, no caption) ✓. Why: the TV never read the list (no weather) and `PhotoShow` gave
+    up quietly: a failed list read with a saved queue waited 30 min, each photo that didn't load skipped on (5 s timeouts
+    through 7988 photos = hours) before anything showed, and the NAS pushed the album base only once ever (two NAS
+    restarts that evening; during the ~30 s after a start the list was empty, read as «no photos»). How (Claude TV 14 +
+    the NAS): the TV retries the list every 20 s (re-reading the saved NAS address) whatever is queued, 3 photos in a
+    row that don't load = the NAS is away: hold that photo, show «مش قادر أوصل للـ NAS… هحاول تاني لوحدي» top-centre,
+    pick up again the moment the list comes; an empty list retries; the NAS answers 503 to the list until its first scan,
+    re-pushes the base after every start once the TV is awake (`_photos_tv["need_base"]`, 5-min checks until done), and
+    keeps when the TV last read the list (`?tv=<build>&fail=N`, -diag «photos: the TV last read the album …», «reached
+    the album again after N»). PREVENT: never let the screensaver stop retrying while it shows nothing; read -diag's «TV
+    last read» line first. Tests: `test_album_base_pushed_again_after_each_nas_start`, `test_the_tv_reading_the_list_is_kept`,
+    `test_tv_screensaver_never_gives_up_when_the_nas_is_away`.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

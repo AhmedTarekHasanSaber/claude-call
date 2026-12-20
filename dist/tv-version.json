@@ -1,1 +1,1 @@
-{"versionCode": 13, "notes": "screensaver: smaller clock, the weather (icon + temperature) above it"}
+{"versionCode": 14, "notes": "screensaver: never goes silent when the NAS is away: retries the list every 20 s, holds the photo, a small Arabic line"}

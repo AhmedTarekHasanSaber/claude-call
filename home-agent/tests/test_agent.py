@@ -2334,6 +2334,48 @@ class PhotosScreensaver(Base):
             agent._photos_tv_assert()
         self.assertEqual([c for c in calls if c[0] == "dream"], [])   # v9 has no PhotoDream: don't set a dead screensaver
 
+    def _assert_tv(self, awake, mark=None):
+        agent.PHOTOS_TV_MARK = os.path.join(self.d, "ptv.json")
+        if mark: json.dump({"base": mark}, open(agent.PHOTOS_TV_MARK, "w"))
+        calls = []
+        def tv(*a, **k):
+            calls.append(a)
+            return {"appver": "14", "status": "on" if awake else "off", "dream": "ok"}.get(a[0], "")
+        with mock.patch.object(agent, "tv", tv), mock.patch.object(agent, "_clips_url", return_value="http://nas:8973"):
+            agent._photos_tv_assert()
+        return [c for c in calls if c[0] == "photoset"]
+
+    def test_album_base_pushed_again_after_each_nas_start(self):
+        # Dec 20: the screensaver went silent; the base was pushed once ever. Now after each NAS start it's pushed again
+        # (when the TV is awake), even though the saved mark says it's the same base, and only once.
+        agent._photos_tv["need_base"] = True
+        self.assertEqual(self._assert_tv(awake=False, mark="http://nas:8973"), [])   # asleep: never wake it for this
+        self.assertTrue(agent._photos_tv["need_base"])                              # ...so it's still owed
+        self.assertEqual(self._assert_tv(awake=True, mark="http://nas:8973"), [("photoset", "http://nas:8973")])
+        self.assertFalse(agent._photos_tv["need_base"])
+        self.assertEqual(self._assert_tv(awake=True, mark="http://nas:8973"), [])    # once per start, not every loop
+
+    def test_the_tv_reading_the_list_is_kept(self):
+        agent._photos_tv.update(read_at=0.0, ver=0)
+        with mock.patch.object(agent, "cam_log", lambda l: self.diag.append(l)):
+            agent._photos_tv_read("10.0.0.9", "/photos/list.json?tv=14&fail=0")
+            self.assertEqual(agent._photos_tv["ver"], 14); self.assertGreater(agent._photos_tv["read_at"], 0)
+            self.assertEqual(self.diag, [])
+            agent._photos_tv_read("10.0.0.9", "/photos/list.json?tv=14&fail=3")   # back after a gap: said in the log
+        self.assertTrue(any("again after 3" in str(x) for x in self.diag))
+        agent._photos_tv_read("10.0.0.9", "/photos/list.json?tv=x")             # junk never breaks the server
+        self.assertEqual(agent._photos_tv["ver"], 0)
+
+    def test_tv_screensaver_never_gives_up_when_the_nas_is_away(self):
+        # Dec 20: PhotoShow returned for good when the list failed with a saved queue, skipped through 7988 photos on
+        # 5 s timeouts, and said nothing. The TV code must retry the list, stop skipping, and show an Arabic line.
+        src = open(os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "java", "com",
+                                "claudecall", "tv", "PhotoShow.java"), encoding="utf-8").read()
+        self.assertIn("retryLater();", src.split("void onList(String js) {")[1].split("List<String> ids")[0])
+        self.assertIn("FAIL_STOP", src.split("void showNext()")[1])
+        self.assertIn("مش قادر أوصل للـ NAS", src)
+        self.assertIn('sp.getString("nas", null)', src.split("void retryNow()")[1][:200])   # re-reads the address
+
     def test_a_photo_ffmpeg_cant_decode_is_dropped(self):
         self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/A/2.jpg")
         self.assertEqual(len(agent._photos_list_json()["photos"]), 2)

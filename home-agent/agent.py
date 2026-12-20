@@ -919,6 +919,9 @@ def serve_clips(outside=False):
                 if p in ("/f", "/f/", "/farida.apk"):   # her app for a browser on the tablet (the first install without a cable)
                     return self._farida("/farida/app.apk", name="Farida.apk")
                 if p == "/photos/list.json":   # the TV photo screensaver's album list (ids + folder captions)
+                    _photos_tv_read(self.client_address[0], self.path)
+                    if not _photos["at"]:   # just restarted, not scanned yet: 503 so the TV retries (an empty list read as «no photos»)
+                        return self._send(503, {"error": "warming up"})
                     return self._send(200, _photos_list_json())
                 if p.startswith("/photos/img/"):   # one downscaled photo, cached on NVMe
                     img = _photos_img(urllib.parse.unquote(p[len("/photos/img/"):]))
@@ -7699,6 +7702,19 @@ def _photos_scan():
     try: cam_log(f"photos: {len(items)} in the album (v={ver})")
     except Exception: pass
 
+_photos_tv = {"read_at": 0.0, "ip": "", "ver": 0, "need_base": True}   # need_base: push the album base again after each NAS start
+
+def _photos_tv_read(ip, path):
+    """The TV read the album list (Dec 20: the screensaver went silent and nothing on the NAS showed the TV had stopped
+    reading). Keep when / which build; a read after failures (fail=N) means it was cut off and got back by itself."""
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(path).query))
+    try: ver, fail = int(q.get("tv") or 0), int(q.get("fail") or 0)
+    except ValueError: ver, fail = 0, 0
+    _photos_tv.update(read_at=time.time(), ip=ip, ver=ver)
+    if fail:
+        try: cam_log(f"photos: the TV reached the album again after {fail} photos that didn't load")
+        except Exception: pass
+
 def _photos_list_json():
     with _photos_lock:
         return {"v": _photos["v"], "interval": 30, "clock": True, "weather": _weather_info(),
@@ -10051,6 +10067,7 @@ def photos_loop():
         except Exception: pass
         time.sleep(3600)
 
+PHOTOS_TV_MARK = "/data/photos_tv.json"   # the album base last pushed to the TV
 PHOTOS_TV_MIN = 10   # the Claude TV versionCode that first carries the PhotoDream screensaver + PhotoActivity
 
 def _photos_tv_assert(force_base=False):
@@ -10067,15 +10084,19 @@ def _photos_tv_assert(force_base=False):
         cam_log("photos: couldn't set the TV screensaver: " + str(e)[:100]); return
     base = _clips_url()
     if not base: return
-    try: mark = json.load(open("/data/photos_tv.json"))
+    try: mark = json.load(open(PHOTOS_TV_MARK))
     except Exception: mark = {}
     awake = False
     try: awake = tv("status").strip() == "on"
     except Exception: pass
+    # after each NAS start the base is pushed again once the TV is awake (Dec 20: the screensaver stopped and only the
+    # first push ever happened; the TV's saved address can be overwritten or lost), and whenever it changed
+    force_base = force_base or _photos_tv["need_base"]
     if (force_base or mark.get("base") != base) and (awake or not mark.get("base")):
         try:
             tv("photoset", base)
-            json.dump({"base": base, "at": time.time()}, open("/data/photos_tv.json", "w"))
+            json.dump({"base": base, "at": time.time()}, open(PHOTOS_TV_MARK, "w"))
+            _photos_tv["need_base"] = False
             cam_log(f"photos: screensaver set on the TV (album base {base}) · {r[:80]}")
         except Exception as e: cam_log("photos: couldn't push the album base: " + str(e)[:100])
 
@@ -10091,7 +10112,10 @@ def photos_tv_loop():
                 _tv_app_ready()      # make sure the screensaver build (≥10) is installed, even if he never opens cameras-on-TV
                 _photos_tv_assert()  # re-assert the daydream (a TV restart clears the secure settings)
         except Exception: pass
-        time.sleep(1800)
+        ra = _photos_tv["read_at"]
+        diag("photos: the TV last read the album " + (f"{int((time.time() - ra) // 60)} min ago (build {_photos_tv['ver'] or '?'})" if ra else "not since the NAS started"))
+        # until the base is pushed (the TV was asleep), look again every 5 min, not 30
+        time.sleep(300 if _photos_tv["need_base"] else 1800)
 
 # --- LG TV as a DLNA renderer (it advertises AVTransport + RenderingControl: NetCast 4.0 DMRplus). The NAS pushes it a
 #     video URL and drives play / pause / stop / volume, the same on-prem way the clips reach the other TV. No pairing,

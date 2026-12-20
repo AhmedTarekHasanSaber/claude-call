@@ -52,6 +52,8 @@ public class PhotoShow extends FrameLayout {
     static final String TAG = "ClaudeTV";
     static final int FADE_MS = 1200;
     static final long LIST_REFRESH_MS = 30 * 60 * 1000;   // re-read the album list every half hour (new photos, settings)
+    static final long RETRY_MS = 20000;   // while the NAS doesn't answer: try the list (and the saved address) again this often
+    static final int FAIL_STOP = 3;       // this many photos in a row that don't load = the NAS isn't reachable, not a bad photo
 
     final Handler h = new Handler(Looper.getMainLooper());
     final SharedPreferences sp;
@@ -59,7 +61,7 @@ public class PhotoShow extends FrameLayout {
     final ImageView a, b;
     boolean showingA;
     final LinearLayout clockBox, wBox;
-    final TextView clockT, dateT, capT, tempT;
+    final TextView clockT, dateT, capT, tempT, msgT;
     final WeatherIcon wIcon;
 
     final List<String> queue = new ArrayList<>();   // shuffled ids, played in order
@@ -70,13 +72,17 @@ public class PhotoShow extends FrameLayout {
     boolean clock = true;
     String lastShown;
     Bitmap curBmp;
-    boolean running, listTried, loading;
-    int tries;
+    boolean running, listTried, loading, listOk;
+    final int appVer;   // sent with the list read so the NAS sees which build is asking
+    int tries, failRun;   // failRun: photos in a row that didn't load (Dec 20: it went silent for good when the NAS didn't answer)
 
     public PhotoShow(Context ctx) {
         super(ctx);
         sp = ctx.getSharedPreferences("tv", Context.MODE_PRIVATE);
         nas = sp.getString("nas", null);
+        int v = 0;
+        try { v = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode; } catch (Exception ignored) {}
+        appVer = v;
         setBackgroundColor(0xFF0B0E14);   // a deep slate, easy on the eye in a dark room (his look was a dark panel)
 
         a = frame(); b = frame();
@@ -125,6 +131,16 @@ public class PhotoShow extends FrameLayout {
         capl.setMargins(54, 0, 54, 50);
         addView(capT, capl);
         capT.setVisibility(View.GONE);
+
+        // a small Arabic line when the NAS can't be reached (Dec 20: it showed only the clock on a flat screen and
+        // never said why, and never tried again); it hides itself the moment a photo shows
+        msgT = new TextView(ctx);
+        msgT.setTextColor(0xCCFFFFFF); msgT.setTextSize(18);
+        msgT.setShadowLayer(6, 0, 1, 0xCC000000); msgT.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams ml = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        ml.setMargins(54, 46, 54, 0);
+        addView(msgT, ml);
+        msgT.setVisibility(View.GONE);
     }
 
     ImageView frame() {
@@ -153,16 +169,33 @@ public class PhotoShow extends FrameLayout {
     // one retry to get going if the list wasn't ready yet
     final Runnable firstTry = () -> { if (running && queue.isEmpty()) loadList(); };
 
+    // the NAS didn't answer: keep trying (re-reading the saved address too: the NAS pushes it again after it restarts)
+    // until the list comes back, then pick the slideshow up again. Never gives up while the screensaver is on.
+    final Runnable retry = this::retryNow;
+
+    void retryNow() {
+        if (!running) return;
+        nas = sp.getString("nas", null);
+        loadList();
+    }
+
+    void retryLater() {
+        h.removeCallbacks(retry);
+        h.postDelayed(retry, RETRY_MS);
+    }
+
     // ---------------- the album list ----------------
 
     void loadList() {
         if (nas == null) {
             if (curBmp == null) showMessage();
+            showOffline();
+            retryLater();
             return;
         }
         final String base = nas;
         new Thread(() -> {
-            String js = fetchText(base + "/photos/list.json");
+            String js = fetchText(base + "/photos/list.json?tv=" + appVer + "&fail=" + failRun);
             final String got = js;
             h.post(() -> onList(got));
         }).start();
@@ -175,7 +208,12 @@ public class PhotoShow extends FrameLayout {
     void onList(String js) {
         if (!running) return;
         if (js == null) {
-            if (queue.isEmpty()) { showMessage(); h.postDelayed(firstTry, 15000); }
+            // the NAS didn't answer (restarting, the TV's Wi-Fi asleep, a wrong address): say so and try again soon,
+            // whatever is queued (it used to wait 30 min when a saved queue existed, and the photos never came back)
+            listOk = false;
+            if (queue.isEmpty()) showMessage();
+            if (curBmp == null || failRun >= FAIL_STOP) showOffline();
+            retryLater();
             return;
         }
         List<String> ids = new ArrayList<>();
@@ -197,8 +235,10 @@ public class PhotoShow extends FrameLayout {
                 else id = arr.optString(i, "");   // tolerate a plain-string list too
                 if (!id.isEmpty()) { ids.add(id); if (!f.isEmpty()) folderOf.put(id, f); }
             }
-        } catch (Exception e) { Log.w(TAG, "photos list: bad json"); return; }
-        if (ids.isEmpty()) { showMessage(); return; }
+        } catch (Exception e) { Log.w(TAG, "photos list: bad json"); retryLater(); return; }
+        if (ids.isEmpty()) { if (curBmp == null) showMessage(); retryLater(); return; }   // the NAS just started: not scanned yet
+        listOk = true;
+        h.removeCallbacks(retry);
         boolean fresh = !ver.equals(listVer) || queue.isEmpty();
         // keep playing the current cycle if the album didn't change; otherwise reshuffle the whole album
         Set<String> have = new HashSet<>(ids);
@@ -212,6 +252,7 @@ public class PhotoShow extends FrameLayout {
         } else {
             listVer = ver;
         }
+        if (failRun >= FAIL_STOP || (curBmp == null && !loading)) { failRun = 0; tries = 0; showNext(); }   // back after a gap
         setCaption(lastShown);   // the folder map is known now: caption the photo already on screen (e.g. after a wake)
     }
 
@@ -244,11 +285,20 @@ public class PhotoShow extends FrameLayout {
                     lastShown = id;
                     setCaption(id);
                     crossfadeTo(bmp);
-                    tries = 0;
+                    tries = 0; failRun = 0;
+                    hideOffline();
+                    if (clock) clockBox.setVisibility(View.VISIBLE);
                     h.postDelayed(advance, intervalMs);
+                } else if (++failRun >= FAIL_STOP) {
+                    // several in a row: it's the NAS, not the photo. Don't burn through the album (it took hours of
+                    // 5 s timeouts before); hold this photo, say so, and retry the list until the NAS answers
+                    idx = Math.max(0, idx - 1);
+                    saveQueue();
+                    showOffline();
+                    retryLater();
                 } else {
                     // a bad / missing photo: skip to the next one quickly (but don't spin forever)
-                    if (++tries > queue.size() + 2) { showMessage(); h.postDelayed(advance, 15000); }
+                    if (++tries > queue.size() + 2) { showMessage(); retryLater(); }
                     else h.postDelayed(advance, 400);
                 }
             });
@@ -289,6 +339,13 @@ public class PhotoShow extends FrameLayout {
         capT.setVisibility(View.GONE);
         // nothing to show yet: stay on the dark frame (quieter than an error splash on a screensaver)
     }
+
+    void showOffline() {
+        msgT.setText(nas == null ? "مستني عنوان الـ NAS… هحاول تاني لوحدي" : "مش قادر أوصل للـ NAS… هحاول تاني لوحدي");
+        msgT.setVisibility(View.VISIBLE);
+    }
+
+    void hideOffline() { msgT.setVisibility(View.GONE); }
 
     // the folder caption under the current photo (empty / unknown folder -> hidden)
     void setCaption(String id) {
