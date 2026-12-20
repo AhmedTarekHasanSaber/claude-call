@@ -423,6 +423,16 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     await say(p3, 900); await p3.waitForTimeout(600);
     check((await ws(p3)).length === 2, 'the NAS says name: true: a talk');
     await p3.evaluate(() => Talk.close('test')); await p3.waitForTimeout(300);
+    // build 22.1: today's minutes used up: her ears still check, her name = «heard» eyes + the line, no talk, counted (oq)
+    await fo();
+    const bq = await p3.evaluate(() => { const b = Talk.budget(); const keep = JSON.stringify(b); b.openMs = 91 * 60000; localStorage.setItem('talkBudget', JSON.stringify(b)); return keep; });
+    const nq = n3.hears.length;
+    await say(p3, 900); await p3.waitForTimeout(700);
+    const oq = await p3.evaluate(() => ({ oq: Talk.S.oq, hb: Talk.hb().oq, note: document.getElementById('note').textContent, eyes: Talk.eyeMode() }));
+    const fq = await fo();
+    check(n3.hears.length > nq && (await ws(p3)).length === 2 && oq.oq === 1 && oq.hb === 1 && /دقايق/.test(oq.note) && oq.eyes === 'quota' && fq.some((x) => /^heard/.test(x)),
+      'minutes used up: her name is still heard (heard eyes, the line says why), no talk, counted: ' + JSON.stringify({ oq, fq }));
+    await p3.evaluate((k) => localStorage.setItem('talkBudget', k), bq); await p3.waitForTimeout(1200);
     // an older NAS (no v in its answer) after mu-law: pcm16 from then on
     n3.hearFn = () => ({ body: { text: 'كلام', ms: 120 } });
     await say(p3, 900); await p3.waitForTimeout(500);

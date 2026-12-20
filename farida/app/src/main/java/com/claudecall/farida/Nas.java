@@ -101,7 +101,7 @@ final class Nas {
                     try { Thread.sleep(60_000); } catch (InterruptedException e) { return; }
                     String b = prefs(c).getString("nas", "");
                     if (lanFailAt == 0 || !lanFailedHere(c) || b.isEmpty() || !onNetOf(c, b)) return;
-                    if (get(b + "/cc/ping", 1500, null).code == 200) { lanFailAt = 0; android.util.Log.i("Farida", "nas: the Wi-Fi address answers again"); return; }
+                    if (get(b + "/cc/ping", 1500, null).code == 200) { lanFailAt = 0; lanAt = System.currentTimeMillis(); android.util.Log.i("Farida", "nas: the Wi-Fi address answers again"); return; }
                 }
             } catch (Throwable ignored) {
             } finally { BACK.set(false); }
@@ -121,7 +121,10 @@ final class Nas {
         lanFailAt = 0;
     }
 
-    static void saw(Res r) { if (r.code > 0) { via = r.ts ? "ts" : "lan"; viaAt = System.currentTimeMillis(); } else if (System.currentTimeMillis() - viaAt > 10 * 60_000) via = "none"; }
+    static void saw(Res r) { if (r.code > 0) { via = r.ts ? "ts" : "lan"; viaAt = System.currentTimeMillis(); if (!r.ts) lanAt = viaAt; } else if (System.currentTimeMillis() - viaAt > 10 * 60_000) via = "none"; }
+    /** build 22.1: the last time the NAS answered on the house's Wi-Fi address (a request or the comeback ping): the
+     *  page's place (office.js, the feed's net.at) stays home while it is fresh, even if her requests go over Tailscale */
+    static volatile long lanAt;
 
     /** The NAS's address on his tailnet: what the NAS said in /cc/ping ("ts"), else config.json's nasTailscale (the
      *  phone app's own file, copied into her assets at build time). */

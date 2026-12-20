@@ -77,7 +77,7 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
 }
 
 // ---- 5b. build 22: the owner's looks (faces.js in a sandbox): a new enrollment ADDS looks (it wiped them), up to 24, the
-//      least used / oldest go first; he's learned from a look named twice running (.363 path) at ≥ .40, else ≥ .45;
+//      least used / oldest go first; named twice running needs ≥ .40 and he's learned only at ≥ .45 (22.1);
 //      never looser, owner only; the NAS backup carries ≤ 12 looks a person and no use counts
 {
   const vm = require('vm');
@@ -146,9 +146,11 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
     look(at(u, first)); look(at(u, second));
     return p.emb.length - 1;
   };
-  check(learnCase('owner', .38, .41) === 1, 'owner: twice (.38 then .41) learns');
-  check(learnCase('owner', .405, .405) === 1, 'owner: twice at .40 learns');
-  check(learnCase('owner', .38, .39) === 0, 'owner: twice but .39 < .40: not learned');
+  // build 22.1: a stranger near the line was learned into the owner: twice running learns only at ≥ .45 too
+  check(learnCase('owner', .38, .41) === 0, 'owner: twice (.38 then .41): not learned (22.1)');
+  check(learnCase('owner', .41, .44) === 0, 'owner: twice at .41 / .44: not learned (22.1)');
+  check(learnCase('owner', .38, .46) === 1, 'owner: twice then .46: learned');
+  check(learnCase('owner', .38, .39) === 0, 'owner: twice but .39: not learned');
   check(learnCase('owner', .30, .43) === 0, 'owner: once at .43 (named, < .45): not learned');
   check(learnCase('owner', .30, .46) === 1, 'owner: once at .46: learned');
   check(learnCase('guest', .38, .41) === 0 && learnCase('guest', .38, .48) === 0, 'guest: twice .41 / .48: not learned (≥ .5 only)');
@@ -160,7 +162,9 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
     look(at(u, .40));
     check(!S.tracks[0].pid, 'once at .40: not named');
     look(at(u, .37));
-    check(S.tracks[0].pid === p.id, 'twice ≥ .363: named');
+    check(!S.tracks[0].pid, 'twice but .37 < .40: not named (22.1, a stranger near the line)');
+    look(at(u, .405));
+    check(S.tracks[0].pid === p.id, 'twice ≥ .40: named');
   }
 
   // e. the NAS backup: ≤ 12 looks a person, his first + the most used, no use counts

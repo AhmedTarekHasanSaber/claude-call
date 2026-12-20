@@ -203,7 +203,7 @@ final class Diag {
             }
             o.put("bat", bat);
             String n = net(c);
-            o.put("net", new JSONObject().put("type", "cellular".equals(n) ? "cell" : n).put("via", Nas.via));
+            o.put("net", new JSONObject().put("type", "cellular".equals(n) ? "cell" : n).put("via", Nas.via).put("at", Nas.lanAt));
             o.put("mob", mobileToday(c));
             o.put("all", allToday(c));
             o.put("lux", lux < 0 ? -1 : Math.round(lux));

@@ -17,7 +17,10 @@
   // the owner's looks of his face. Build 22 (he said «مش بتعرفني» after a new enrollment wiped what she had learned): a
   // new «عرّفها عليّا» ADDS looks, she keeps up to 24 (the least used and oldest go first), and she learns a new one when
   // she's sure (≥ .45) or when she named him twice running and this look still scores ≥ .40 (never looser, owner only)
-  const OWNER_MAX = 24, OWNER_LEARN = .45, OWNER_LEARN_TWICE = .40, KEEP_NEW = 4;
+  // build 22.1 (Dec 20 «لما بتشوف حد غريب مش بتميزه»): a stranger near the .363 line was named twice running and his look
+  // learned into the owner at .40, so he matched the owner ever more easily: naming twice running now needs ≥ .40, and
+  // the owner learns only when she is sure (≥ .45, the twice path no looser)
+  const OWNER_MAX = 24, OWNER_LEARN = .45, OWNER_LEARN_TWICE = .45, KEEP_NEW = 4, TWICE_MIN = .40;
   const NAS_EMB = 12;   // the NAS takes at most 12 looks a person (FARIDA_EMB_N): the backup carries his 12 most used
   const GREET_MS = 30 * 60000, HOLD_OWNER = 2500, HOLD_STRANGER = 2000, TRACK_LOST = 1500, POLICE_MAX = 60000;
   const ROLE = { owner: "صاحب البيت", family: "من العيلة", guest: "ضيف" };
@@ -235,7 +238,7 @@
     if (m.person) {
       // sure: a strong match, or the same person twice running (a family likeness sits near the line)
       const twice = t.cand === m.person.id;
-      if (m.score >= .42 || twice) {
+      if (m.score >= .42 || (twice && m.score >= TWICE_MIN)) {
         const was = t.pid; t.pid = m.person.id; t.unknownN = 0;
         if (was !== t.pid) seen(t, m.person, now, true);
         // learns how they look today (the light, the angle): the owner keeps up to 12 looks, others 5

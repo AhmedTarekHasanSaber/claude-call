@@ -303,6 +303,9 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   mu-law to her ears (`hf`), heard / perk / sick eyes, a hidden kill switch (long press on the build number, `Quit.java`),
   camera person events (still away, clip at home), and at home a `/cc/ping` every 60 s after a Wi-Fi miss brings her back
   on the Wi-Fi within a minute (`Nas.comeback`).
+- Farida build 22.1 (versionCode 23, AGREEMENTS «Build 22.1»): her name heard with the minutes used up (`oq`), room
+  talk not for her ends a talk after 40 s, `net.at` keeps her «home» while the house's Wi-Fi address answers, naming
+  twice running ≥ .40 and the owner learns only ≥ .45.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

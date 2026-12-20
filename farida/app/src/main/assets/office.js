@@ -187,6 +187,12 @@
       var fresh = r.at ? t - r.at <= CFG.lanFreshMs && r.at > outBefore : !run.unsure || t - run.lanFrom >= CFG.lanConfirmMs;
       if (fresh) { st.lanSureAt = Math.max(st.lanSureAt, r.at || t); run.unsure = false; }
       eff = fresh || st.place === "home" ? "home" : "";
+    } else if (tsOnly && r.at && t - r.at <= CFG.lanFreshMs) {
+      // build 22.1 (Dec 20 at home: her requests went over Tailscale all evening, she took the house for the office and
+      // greeted strangers with the office's waving hand): the house's Wi-Fi address answered lately (Java's net.at, the
+      // comeback ping too), so it is the house
+      st.lanSureAt = Math.max(st.lanSureAt, r.at); run.unsure = false;
+      eff = "home";
     } else if (tsOnly) {
       var moved = !st.lanSureAt || st.jolt > st.lanSureAt || t - run.tsFrom >= CFG.tsConfirmMs;
       eff = moved || st.prev === "away" ? "away" : "home";

@@ -248,6 +248,15 @@ async function main() {
     r.tick(30 * S); r.feed("wifi/ts", { h24: true }); r.tick(30 * S); r.feed("wifi/ts", { h24: true });
     eq(r.O.place(), "home", "the house's numbers + Tailscale with no other sign: a LAN hiccup, home");
   }
+  {   // build 22.1: at home her requests went over Tailscale all evening (she took the house for the office); Java's net.at
+      // (the house's Wi-Fi address answered, the comeback ping) keeps her home however long; with no fresh answer: away
+    const r = load();
+    r.feed("wifi/lan"); r.tick(30 * S); r.feed("wifi/lan");
+    for (let i = 0; i < 50; i++) { const t = r.tick(30 * S); r.feed("wifi/ts", { at: t - 50 * S }); }
+    eq([r.O.place(), r.events.length], ["home", 0], "25 min over Tailscale while the house's Wi-Fi address answers: home");
+    for (let i = 0; i < 30; i++) { r.tick(30 * S); r.feed("wifi/ts", { at: T0 }); }
+    eq(r.O.place(), "away", "the Wi-Fi address stopped answering, Tailscale only for 15 min: away");
+  }
   {   // a brand-new install that never saw the house's LAN, on a Wi-Fi with Tailscale: away; a reload keeps the place
     const ls = makeLS();
     let r = load({ ls });
@@ -552,6 +561,13 @@ async function main() {
     ok(r.O.place() === "home", "(the other page is untouched)");
   }
 
+  {   // build 22.1 (Dec 20 «حركه الايد اللي بتعمل باي باي القديمه الوحشه رجعت»): the agreed wave back is build 16's hand in
+      // HER colour (fx.js byebye: herColor + handPath), never build 13's gold cartoon hand; at home she is never "away", so
+      // the office's waving-hand card (office.js hello) never greets a stranger there
+    const fx = fs.readFileSync(path.join(__dirname, "..", "app", "src", "main", "assets", "fx.js"), "utf8");
+    const bb = (fx.match(/byebye: \{[\s\S]*?\} \},/) || [""])[0];
+    ok(/herColor\(\)/.test(bb) && /handPath\(s\)/.test(bb) && !/GOLD/.test(bb), "the wave back is her own hand in her colour (build 16), not the gold one");
+  }
   console.log(fails ? fails + " failed, " + passes + " passed" : "no errors (" + passes + " checks)");
   process.exit(fails ? 1 : 0);
 }

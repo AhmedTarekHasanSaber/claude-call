@@ -33,7 +33,7 @@
   // her real talks (opened by her name, a tap, the house) may be many in a day (the whole family calls her), the gated
   // fallback stays at 40, so a runaway loop still stops and the minutes still hold
   const BUDGET = { sessions: 120, gated: 40, audioMin: 90 };
-  const IDLE_MS = 9000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
+  const ROOM_MS = 40000, IDLE_MS = 9000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
   // the name check: her ears on the NAS first (farida/hear), Google's generateContent only while they're really off.
   // Build 23 (Dec 20, «بنادي عليها مش بتسمع»): the first window goes after ~2 s of a burst (100 frames), the next every
   // 3.5 s (175 frames) with 1.5 s (75) of the one before, for as long as the burst lasts; one request in flight at a time,
@@ -72,7 +72,7 @@
     // build 23: the last window a policy refused (checked after all if a face comes within 5 s), Google's own pause (away:
     // an hour after a timeout / 429), ف-ر-د words not taken as her name, deaf (nothing can hear her name), the last try
     // to open while backing off, the page's start (her heartbeat's `pup`)
-    refused: null, gOffUntil: 0, nm: 0, deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
+    refused: null, gOffUntil: 0, nm: 0, oq: 0, deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
   };
   const log = (line) => {
     const s = new Date().toISOString().slice(11, 19) + " " + line;
@@ -583,9 +583,14 @@
    *  key, no settings, the daily quota or silence stop the checks) */
   function useChecks() {
     if (/[?&]nocheck\b/.test(location.search) || !S.conf) return false;
-    const w = why(); if (w && w !== "backoff") return false;
+    const w = why();
+    // build 22.1 (Dec 20 23:15 «لسه مش بتسمع اسمها»): today's minutes / talks over must never make her deaf: her ears on
+    // the NAS are free, they keep checking; her name then shows she heard and says why she can't talk (wakeByName)
+    if (overQuota(w)) return earsOn();
+    if (w && w !== "backoff") return false;
     return earsOn() || googleOk();
   }
+  const overQuota = (w) => w === "budget" || w === "talks";
   /** Google's check may run now (a key, not paused, today's share, a model not skipped for the day) */
   function googleOk() {
     if (/[?&]nocheck\b/.test(location.search) || !S.conf || !S.conf.key) return false;
@@ -742,6 +747,11 @@
   function wakeByName(c, w) {
     if (S.state !== "idle" || (window.Shush && Shush.silent)) return;
     if (S.cand === c) S.cand = null;
+    if (overQuota(why())) {   // build 22.1: heard, but today's talk is used up: her eyes say she heard, the line says why
+      S.oq++; faceCall("heard"); lastMood = null; mood();
+      log("her name, but today's " + (why() === "talks" ? "talks" : "minutes") + " are used (" + S.oq + ")");
+      return;
+    }
     const bo = why() === "backoff";
     if (bo) {   // backing off: one try a minute (a failure keeps the backoff going)
       if (Date.now() - S.backoffTry < 60000) { log("her name, while backing off (tried " + Math.round((Date.now() - S.backoffTry) / 1000) + " s ago)"); return; }
@@ -1003,7 +1013,7 @@
       if (S.gated) { log("tool while not called: " + fc.name); return { result: "(محدش ناداكي باسمك: ماتعمليش حاجة وماتقوليش ولا كلمة، وكمّلي سماع بس)", scheduling: "SILENT" }; }
     }
     S.toolN++;
-    try { return await runTool(fc); } finally { S.toolN--; S.lastAct = Date.now(); }
+    try { return await runTool(fc); } finally { S.toolN--; S.lastAct = S.lastTool = Date.now(); }
   }
   async function runTool(fc) {
     const a = fc.args || {};
@@ -1098,6 +1108,9 @@
       const last = Math.max(S.lastAct, S.aiAt, window.Ears ? Ears.lastSpeech : 0);
       const busy = (S.live && (S.live.speaking || S.live.remainingMs > 0)) || S.toolN > 0 || S.streaming;
       if (!busy && Date.now() - last > S.idleMs) close(S.gated ? "nobody called her" : "quiet");
+      // build 22.1: Dec 20 she used 92 min in 72 talks (64 by her name, many from babble): talk in the room kept each
+      // one open. She hasn't said a word for 40 s though people talk: it isn't for her, the talk ends
+      else if (!S.gated && !busy && Date.now() - Math.max(S.aiAt, S.openedAt, S.lastTool || 0) > ROOM_MS) close("room talk, not for her");
       else if (Date.now() - S.openedAt > CAP_MS) close("10 min");
       else if (S.gated && Date.now() - S.openedAt > GATED_CAP_MS) close("gated 3 min");
     }
@@ -1140,7 +1153,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm };
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm, oq: S.oq };
   }
   function polText() {
     try { const p = window.Office && typeof Office.pol === "function" ? String(Office.pol()) : "-"; return p.replace(/[^A-Za-z0-9._/-]/g, "").slice(0, 24) || "-"; } catch (e) { return "-"; }

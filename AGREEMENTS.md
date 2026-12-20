@@ -1435,6 +1435,23 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   miss when it answers, so she is back on the Wi-Fi within a minute instead of 10 min on Tailscale. NAS: `_FARIDA_TK`
   keeps `hf`. Tests: `wake_ui.js` (raw «فريدة» + name false wakes nothing), `wake2_test.js`, `eyes_ui.js`, `quit_ui.js`,
   `seen_ui.js`, `test_heartbeat_build23_keys`.
+- **Build 22.1 (versionCode 23, Dec 20 23:15, at home: «لسه مش بتسمع اسمها … لما بتشوف حد غريب مش بتميزه … حركه الايد
+  اللي بتعمل باي باي القديمه الوحشه رجعت … اتاخرت تاني فالفهم و التفاعل»)**:
+  - Out of minutes is never deaf: today's 90 min / 120 talks over, her ears on the NAS keep checking (Google's check
+    does not); her name = `Face.heard` + the line «خلّصنا دقايق الكلام…», no talk (a tap is refused too: the minutes
+    stay the limit), counted `oq` in her heartbeat (`talk.js` `useChecks` / `wakeByName`; test `wake_ui.js`).
+  - The waste: Dec 20 she used 92 min in 72 talks (64 by her name, many from babble before build 22): talk in the room
+    kept each one open up to 10 min. A talk where she said nothing for 40 s (`ROOM_MS`) while people talk ends.
+  - She took the house for the office: her requests went over Tailscale all evening (build 21's 10-min Wi-Fi miss, again
+    and again), and 12 min of «Wi-Fi + Tailscale» = away: strangers got the office's waving-hand card (office.js
+    `hello`, the «old hand» he saw) instead of the police act, name checks were rationed. Now Java's feed has `net.at`
+    (the last time the house's Wi-Fi address answered, the comeback ping too, `Nas.lanAt`): fresh = home
+    (`office.js` step; test `office_test.js`). The agreed wave back (fx.js `byebye`, build 16, her colour) is pinned by
+    `office_test.js`.
+  - A stranger near the line was named twice running at .363 and learned into the owner at .40: naming twice running
+    needs ≥ .40 (`TWICE_MIN`), the owner learns only at ≥ .45 (`faces.js`; test `faces_test.js`). By design: by day the
+    police act, 23-06 a look only, with him in front she asks him who; the new-face blink + flash is build 23.
+  - Drawing: the chain works (`build8_ui.js`); she drew nothing because no talk could open (the minutes).
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the
