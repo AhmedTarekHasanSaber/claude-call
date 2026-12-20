@@ -55,7 +55,7 @@
     return new Promise((ok, no) => { const tx = d.transaction("people", mode), st = tx.objectStore("people"); const r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); });
   }
   const clean = (p) => ({ id: String(p.id), name: String(p.name || "").slice(0, 40), role: ROLE[p.role] ? p.role : "guest",
-    emb: (p.emb || []).filter((e) => Array.isArray(e) && e.length === 128).slice(-C.MAX_EMB).map((e) => C.round4(e)),
+    emb: (p.emb || []).filter((e) => Array.isArray(e) && e.length === 128).slice(-(p.role === "owner" ? OWNER_MAX : C.MAX_EMB)).map((e) => C.round4(e)),   // build 18: his 12 looks are backed up, not 5
     seen_at: +p.seen_at || 0, met_at: +p.met_at || 0, notes: (p.notes || []).map(String).slice(-C.MAX_NOTES),
     // build 16: what HE wrote about them on his phone («مين ده», «تتعامل معاه ازاي»), and when (his newer words win)
     who: String(p.who || "").slice(0, 200), how: String(p.how || "").slice(0, 300), info_at: +p.info_at || 0 });
@@ -73,7 +73,8 @@
   async function loadStore() {
     try { S.people = ((await idb("readonly", (st) => st.getAll())) || []).map(clean); } catch (e) { S.people = []; log("store: " + e); }
   }
-  /** something about the people changed: the store now, the NAS backup in 5 s (seen times alone: every 30 min) */
+  /** something about the people changed: the store now, the NAS backup in 5 s (new looks / seen times: every 10 min; the
+   *  NAS keeps those in its memory and writes them to its disk at most every 30 min) */
   function changed(p, seenOnly) {
     if (p) save(p);
     if (seenOnly) S.dirtySeen = true; else S.dirty = true;
@@ -142,7 +143,7 @@
     for (const p of remote) if (!byId(p.id)) { S.people.push(p); save(p); n++; }
     if (n) { log("sync: " + n + " changed from the NAS"); emit("change"); }
     S.synced = remote.map((p) => p.id); try { localStorage.setItem("facesSynced", JSON.stringify(S.synced)); } catch (e) {}
-    if (S.dirty || (S.dirtySeen && Date.now() - S.pushedAt > 30 * 60000)) { S.dirty = true; push(); }
+    if (S.dirty || (S.dirtySeen && Date.now() - S.pushedAt > 10 * 60000)) { S.dirty = true; push(); }
   }
 
   // ---- what she sees: tracks of faces across checks (by overlap), each with who it is once she's sure

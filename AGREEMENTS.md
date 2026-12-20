@@ -1270,6 +1270,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   bytes (TrafficStats by her uid: page, cameras, updates, her Tailscale; Wi-Fi + mobile) per local day (`Diag.today`,
   restart-safe), in the feed as `all` and in her report as `device.all` (MB); `plug.js` passes `data.all`, `office.js`
   shows it (mobile `rxtx` only on an older APK); `body.js` still says the MOBILE data. Tests: `office_test.js`, `plug_test.js`.
+- **Build 19 (Dec 20): the phone shows what she really learned** (he saw «5 صور» and an old «آخر مرة شافته» and thought
+  she takes no new pictures / doesn't use the camera; the tablet had 12 looks of him): the backup cut every person to 5
+  looks (`clean` used `MAX_EMB`), now the owner's 12 go (`OWNER_MAX`; NAS `FARIDA_EMB_N` 12); new looks / seen times are
+  pushed every 10 min (was 30) and the NAS keeps such soft changes in memory (`_FARIDA_MEM`, `_farida_people_save(soft)`),
+  writing them to the NVMe at most every 30 min (and at exit); any other change is written at once. Test:
+  `test_people_new_looks_kept_in_memory`.
 - **Her own tab on the phone** (he said Dec 20 «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير
   بتاعتها … هيبقي فيه حجات كتير»): bottom menu «فريدة» right after «الأجهزة» (`tab === "farida"`, `faridaTab()` +
   `bindFarida(root)`): «تحب تتنده بإيه», «فريدة على التابلت», «عرّفها عليّا», «الناس اللي فريدة تعرفهم» (moved out of

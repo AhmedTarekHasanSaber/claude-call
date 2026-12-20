@@ -8193,13 +8193,38 @@ def _farida_hb():
 # (devices ops farida_people / farida_forget, the Wi-Fi only); a forgotten id goes into /farida/conf.json "forget" (v
 # bumps) so the tablet drops it too, and a backup still carrying it is stripped of it here.
 FARIDA_PEOPLE = "/data/farida_people.json"
-FARIDA_PEOPLE_MAX, FARIDA_PEOPLE_N, FARIDA_EMB_N, FARIDA_NOTES_N = 512 * 1024, 100, 8, 40
+FARIDA_PEOPLE_MAX, FARIDA_PEOPLE_N, FARIDA_EMB_N, FARIDA_NOTES_N = 512 * 1024, 100, 12, 40   # build 18: his 12 looks
+
+# build 18: new looks and seen times come every 10 min now (the phone showed 5 looks and an old «last seen»); they live in
+# memory and reach the NVMe at most every 30 min (`_farida_people_save(soft=True)`); any other change is written at once
+_FARIDA_MEM = {"list": None, "dirty": False, "wrote": 0.0}
 
 def _farida_people():
+    if _FARIDA_MEM["list"] is not None: return json.loads(json.dumps(_FARIDA_MEM["list"]))
     try:
         with open(FARIDA_PEOPLE, encoding="utf-8") as fh: v = json.load(fh)
         return v if isinstance(v, list) else []
     except (OSError, ValueError): return []
+
+def _farida_people_save(lst, soft=False):
+    _FARIDA_MEM["list"] = json.loads(json.dumps(lst))
+    if soft and time.time() - _FARIDA_MEM["wrote"] < 1800: _FARIDA_MEM["dirty"] = True; return False
+    _write600(FARIDA_PEOPLE, lst); _FARIDA_MEM["wrote"] = time.time(); _FARIDA_MEM["dirty"] = False
+    return True
+
+def _farida_people_flush():
+    """the soft changes held in memory go to the disk (every 30 min from the tablet's own pushes, and at exit)"""
+    with _farida_lock:
+        if _FARIDA_MEM["dirty"] and _FARIDA_MEM["list"] is not None: _farida_people_save(_FARIDA_MEM["list"])
+
+try:
+    import atexit as _ae; _ae.register(lambda: _farida_people_flush())
+except Exception: pass
+
+def _farida_soft(a, b):
+    """only looks (emb) and seen times differ"""
+    strip = lambda L: [{k: v for k, v in p.items() if k not in ("emb", "seen_at")} for p in L]
+    return strip(a) == strip(b)
 
 def _farida_txt(x, n):
     return re.sub(r"[\x00-\x1f<>]", " ", str(x or "")).strip()[:n]
@@ -8255,8 +8280,13 @@ def _farida_people_put(lst):
             if o and (o.get("info_at") or 0) > (p.get("info_at") or 0):
                 p.update(who=o.get("who", ""), how=o.get("how", ""), info_at=o.get("info_at") or 0)
                 if o.get("role") in ("family", "guest") and p["role"] != "owner": p["role"] = o["role"]
-        if lst == _farida_people(): return len(lst), False, dropped
-        _write600(FARIDA_PEOPLE, lst)
+        cur = _farida_people()
+        if lst == cur: return len(lst), False, dropped
+        soft = _farida_soft(lst, cur) and len(lst) == len(cur)
+        wrote = _farida_people_save(lst, soft=soft)
+    if soft:
+        if wrote: diag(f"farida people: new looks / seen times written ({len(lst)})")
+        return len(lst), True, dropped
     diag(f"farida people: {len(lst)} kept ({sum(p['role'] == 'owner' for p in lst)} owner, {sum(len(p['notes']) for p in lst)} notes)"
          + (f", {len(dropped)} forgotten left out" if dropped else ""))
     return len(lst), True, dropped
@@ -8281,7 +8311,7 @@ def _farida_person_set(pid, who, how, role):
         if not p: raise ValueError("مش لاقياه في القايمة: حدّث القايمة وجرّب تاني")
         p["who"], p["how"], p["info_at"] = _farida_txt(who, 200), _farida_txt(how, 300), round(time.time(), 3)
         if role in ("family", "guest") and p.get("role") != "owner": p["role"] = role
-        _write600(FARIDA_PEOPLE, lst)
+        _farida_people_save(lst)
     diag("farida people: his words about one person saved from the phone")
     return True
 
@@ -8290,7 +8320,7 @@ def _farida_forget(pid):
     if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", pid): raise ValueError("مين؟ الاسم ده مش في القايمة")
     with _farida_lock:
         lst = _farida_people(); keep = [p for p in lst if p.get("id") != pid]
-        if len(keep) != len(lst): _write600(FARIDA_PEOPLE, keep)
+        if len(keep) != len(lst): _farida_people_save(keep)
         c = _farida_conf()
         if pid not in c["forget"]:
             c["forget"] = (c["forget"] + [pid])[-50:]; c["v"] += 1; _farida_conf_write(c)

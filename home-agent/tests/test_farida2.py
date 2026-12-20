@@ -29,6 +29,7 @@ class Farida2(unittest.TestCase):
         self.saved = {k: getattr(agent, k) for k in ("FARIDA_FILE", "FARIDA_CONF", "FARIDA_PEOPLE")}
         agent.FARIDA_FILE, agent.FARIDA_CONF = os.path.join(self.d, "farida.json"), os.path.join(self.d, "farida_conf.json")
         agent.FARIDA_PEOPLE = os.path.join(self.d, "farida_people.json")
+        agent._FARIDA_MEM.update(list=None, dirty=False, wrote=0.0)
         self.diag, self.pub = [], []
         for k, v in REAL.items(): setattr(agent, k, v)
         agent.diag = lambda *a: self.diag.append(" ".join(map(str, a)))
@@ -262,6 +263,23 @@ class Farida2(unittest.TestCase):
         agent.devices(m)
         return self.pub[-1][1]
 
+    def test_people_new_looks_kept_in_memory(self):
+        """build 18: his 12 looks reach the NAS; new looks / seen times alone wait in memory ≤ 30 min before the NVMe"""
+        ppl = [self.person("p1", "سامي تجربة", "owner", 12, [])]
+        self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)
+        self.assertEqual(len(json.load(open(agent.FARIDA_PEOPLE))[0]["emb"]), 12)
+        m0 = os.stat(agent.FARIDA_PEOPLE).st_mtime_ns; time.sleep(0.02)
+        ppl2 = [self.person("p1", "سامي تجربة", "owner", 11, [])]; ppl2[0]["seen_at"] = 1797760000
+        self.assertEqual(self.req("/farida/people", ppl2, method="PUT")[1]["changed"], True)
+        self.assertEqual(os.stat(agent.FARIDA_PEOPLE).st_mtime_ns, m0)   # not on the disk yet
+        view = agent._farida_people_view()
+        self.assertEqual((view[0]["pics"], view[0]["seen_at"]), (11, 1797760000))   # but the phone sees it now
+        agent._farida_people_flush()
+        self.assertEqual(len(json.load(open(agent.FARIDA_PEOPLE))[0]["emb"]), 11)
+        agent._FARIDA_MEM["wrote"] = time.time() - 1801; ppl2[0]["seen_at"] = 1797760100
+        self.req("/farida/people", ppl2, method="PUT")
+        self.assertEqual(json.load(open(agent.FARIDA_PEOPLE))[0]["seen_at"], 1797760100)   # 30 min on: written
+
     def test_people_round_trip(self):
         self.assertEqual(self.req("/farida/people"), (200, []))   # nothing yet: the tablet keeps her own
         ppl = [self.person("p1", "سامي تجربة", "owner", 4, ["بيحب الشاي بالنعناع"]), self.person("p2", "ضيف تجربة", notes=[])]
@@ -312,7 +330,7 @@ class Farida2(unittest.TestCase):
         self.assertEqual(self.req("/farida/people", b"{nope", method="PUT")[0], 400)
         self.assertEqual(self.req("/farida/nope", ppl, method="PUT")[0], 404)
         bad = [{"x": 1}, [dict(ppl[0], role="king")], [dict(ppl[0], id="../x")], [dict(ppl[0], name="")],
-               [dict(ppl[0], emb=[[0.1] * 127])], [dict(ppl[0], emb=[[0.1] * 128] * 9)], [dict(ppl[0], emb=[["a"] * 128])],
+               [dict(ppl[0], emb=[[0.1] * 127])], [dict(ppl[0], emb=[[0.1] * 128] * 13)], [dict(ppl[0], emb=[["a"] * 128])],
                [dict(ppl[0], notes="x")], [dict(ppl[0], seen_at="yesterday")], [dict(ppl[0], seen_at=1766150000000)], ppl + ppl,
                [self.person(f"p{i}", "x", embs=0) for i in range(101)]]
         for b in bad:
