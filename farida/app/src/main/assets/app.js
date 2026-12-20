@@ -90,6 +90,7 @@
 
   function tick() {
     const d = new Date(), h = d.getHours(), m = pad(d.getMinutes());
+    if (window.FaridaPlug) FaridaPlug.emit("minute", { now: d });   // build 9 (plug passes it once per minute; it ticks by itself too)
     setH(String(h12(h))); setM(m);
     $("ampm").textContent = ampm(h);
     $("secs").textContent = pad(d.getSeconds());
@@ -104,6 +105,7 @@
   // tablet at his work on mobile data, the NAS restarting); never the cameras
   let home = null, homeAt = 0;
   try { const c = JSON.parse(localStorage.getItem("faridaHome") || "null"); if (c && c.weather && c.at && Date.now() - c.at < 36 * 3600000) { home = { weather: c.weather, app: 0 }; homeAt = c.at; } } catch (e) {}
+  if (home && window.FaridaPlug) FaridaPlug.emit("home", home);   // build 9 (sticky: a part loaded later still gets it)
   /** her heartbeat rides home.json (Dec 19): the face pipeline (`fc`: camera, models, scores; no names, no pictures)
    *  and the talk (`tk`: her state, today's minutes, checks) as k:v pairs; the NAS shows them in `house farida state` */
   function hbPairs(o) {
@@ -121,6 +123,7 @@
     more("lux", () => window.Room ? Room.hb().lux : null); more("room", () => window.Room ? Room.hb().room : null);
     more("lamp", () => window.Lamp ? (Lamp.dark ? "off" : "on") : null);
     more("anim", () => window.Fx ? Fx.count : null); more("drw", () => window.Draw ? Draw.count : null);
+    more("plc", () => window.Office ? Office.hb() : null);   // build 9 (office.js): home | away | offline | offline-out
     return "&fc=" + encodeURIComponent(hbPairs(fc)) + "&tk=" + encodeURIComponent(hbPairs(tk));
   };
   let homeBusy = false, homeT = 0, homeFails = 0;
@@ -138,6 +141,7 @@
       const h = await r.json();
       if (h && typeof h === "object") {
         home = h; homeAt = Date.now(); homeFails = 0;
+        if (window.FaridaPlug) FaridaPlug.emit("home", home);   // build 9 (plug.js)
         if (home.weather) { next = 5 * 60000; try { localStorage.setItem("faridaHome", JSON.stringify({ weather: home.weather, at: homeAt })); } catch (e) {} }   // (also her heartbeat: every 5 min)
         if (NAT && home.app > VER) NAT.update(home.app);   // her new build is on the NAS: take it
       }
@@ -251,6 +255,7 @@
     mode = m;
     $("clock").classList.toggle("on", m === "clock");
     $("weather").classList.toggle("on", m === "weather");
+    if (window.FaridaPlug) { if (FaridaPlug.screenSpec(m)) FaridaPlug.showScreen(m, { ui: true }); else FaridaPlug.hideScreen({ ui: true }); }   // build 9
     document.body.classList.toggle("face", m === "face");
     Face.full = m === "face";
     if (m === "weather" && home) setTimeout(() => drawChart(((home.weather || {}).hours || []).slice(0, 24)), 30);
@@ -263,12 +268,17 @@
   // hop, then the screen flies in from that side with a bounce while her eyes shrink onto it; back to her face the
   // screen falls back into her eyes. Resolves once it is in place.
   const FROM = { clock: [-.75, -.65], weather: [.75, -.7], cameras: [.9, .05] };
+  // build 9 (plug.js): a part's screen (FaridaPlug.screen) is fetched, shown and taken back like hers
+  const plugSpec = (m) => (window.FaridaPlug ? FaridaPlug.screenSpec(m) : null);
+  const pageEl = (m) => { const sp = plugSpec(m); return sp ? sp.el : $(m); };
+  const spotEl = (m) => { const sp = plugSpec(m); return sp ? sp.el.querySelector(".eyespot") || sp.el : $(m === "weather" ? "spotWeather" : "spotClock"); };
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
   let showing = Promise.resolve();
   function show(name, opts) {
     name = { date: "clock", time: "clock", camera: "cameras", cams: "cameras", home: "face" }[name] || name;
-    if (!["clock", "weather", "cameras", "face"].includes(name)) return Promise.resolve(false);
-    const hold = (opts && opts.hold) || (name === "weather" ? 75000 : 120000);
+    const sp = plugSpec(name);   // build 9: a part's screen, with its own hold
+    if (!["clock", "weather", "cameras", "face"].includes(name) && !sp) return Promise.resolve(false);
+    const hold = (opts && opts.hold) || (sp ? sp.hold : name === "weather" ? 75000 : 120000);
     showing = showing.then(() => fetchIn(name, hold)).catch(() => false);
     return showing;
   }
@@ -277,9 +287,9 @@
     if (name !== "cameras") { try { if (NAT && NAT.camsClose) NAT.camsClose(); } catch (e) {} }   // cameras on top: close them first (older builds lack it)
     if (name === "face") {
       if (mode === "face") return true;
-      const el = $(mode);
+      const el = pageEl(mode);
       UI.lastAnim = { name: "face", from: mode };
-      if (el && el.animate) { const s = $(mode === "weather" ? "spotWeather" : "spotClock").getBoundingClientRect();
+      if (el && el.animate) { const s = spotEl(mode).getBoundingClientRect();
         el.style.transformOrigin = `${s.left + s.width / 2}px ${s.top + s.height / 2}px`;
         await anim(el, [{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.08)", opacity: 0 }], 420, "cubic-bezier(.5,0,.75,0)");
         el.style.opacity = "0"; setTimeout(() => { el.style.opacity = ""; el.style.transformOrigin = ""; }, 700); }
@@ -287,7 +297,7 @@
       return true;
     }
     if (mode !== "face") go("face");   // from one screen to another: through her face, so she fetches the new one
-    const [lx, ly] = FROM[name];
+    const [lx, ly] = FROM[name] || plugSpec(name).from;
     UI.lastAnim = { name: name, from: lx < 0 ? "left" : "right" };
     Face.set("curious", 1200); Face.look(lx, ly, 1100);
     await pause(420);
@@ -304,7 +314,7 @@
     }
     holdUntil = Date.now() + hold;
     go(name);
-    const el = $(name);
+    const el = pageEl(name);
     if (el && el.animate) {
       el.style.transformOrigin = `${(lx + 1) * 50}% ${(ly + 1) * 50}%`;
       await anim(el, [{ transform: `translate(${lx * 30}vw, ${ly * 30}vh) scale(.12) rotate(${lx * 14}deg)`, opacity: 0 },
@@ -326,7 +336,7 @@
   function placeFace() {   // the one canvas of her eyes: full screen for her face, else shrunk onto the page's spot
     const box = $("faceBox");
     if (mode === "face") { box.style.transform = "translate(0px, 0px) scale(1)"; return; }
-    const spot = $(mode === "weather" ? "spotWeather" : "spotClock").getBoundingClientRect();
+    const spot = spotEl(mode).getBoundingClientRect();
     const m = Face.metrics();
     const s = Math.min(spot.width / m.w, spot.height / m.h);
     const tx = spot.left + spot.width / 2 - m.cx * s, ty = spot.top + spot.height / 2 - m.cy * s;
@@ -342,13 +352,19 @@
   // taps and swipes
   $("spotClock").addEventListener("click", () => { show("face"); Face.react("greet"); });
   $("spotWeather").addEventListener("click", () => { show("face"); Face.react("greet"); });
+  document.addEventListener("click", (e) => {   // build 9: her small eyes on a part's screen, tapped = back to her face (like the clock's)
+    if (plugSpec(mode) && e.target && e.target.closest && e.target.closest(".plugscreen .eyespot")) { show("face"); Face.react("greet"); }
+  });
   $("wnow").addEventListener("click", () => go("weather"));
   $("hours").addEventListener("click", () => go("weather"));
   $("wBack").innerHTML = ph("x-circle");
   $("wBack").addEventListener("click", () => go("clock"));
   $("faceClock").addEventListener("click", () => go("clock"));
   $("camIc").innerHTML = ph("video-camera");
-  $("camsBtn").addEventListener("click", () => { if (NAT && NAT.cams) NAT.cams(); else toast("الكاميرات بتشتغل على التابلت بس"); });
+  $("camsBtn").addEventListener("click", () => {
+    if (window.Office && !Office.houseOk()) { Office.camsNo(); return; }   // build 9 (office.js): at work, the house's cameras only with his face
+    if (NAT && NAT.cams) NAT.cams(); else toast("الكاميرات بتشتغل على التابلت بس");
+  });
   window.toast = toast;
   let sw = null;
   addEventListener("pointerdown", (e) => { lastTouch = Date.now(); Face.seen(); sw = { x: e.clientX, y: e.clientY }; }, true);
@@ -365,6 +381,7 @@
     const idle = Date.now() - Math.max(lastTouch, holdUntil - 60000);
     if (mode === "weather" && idle > 60000) show("face");
     if (mode === "clock" && idle > 90000) show("face");
+    if (plugSpec(mode) && Date.now() > holdUntil && Date.now() - lastTouch > Math.min(20000, plugSpec(mode).hold)) show("face");   // build 9: a part's screen after its hold (a touch keeps it a while)
   }, 3000);
 
   // ---------------- light (build 8, he said Dec 20: «انا عايز الشاشه منوره علي اخرها علي طول حتي لو هيا نايمه»): the
@@ -382,8 +399,8 @@
   }
   setInterval(light, 4000);
 
-  window.onNativeResume = () => { lastTouch = Date.now(); placeFace(); bright(); if (Date.now() - homeAt > 5 * 60000) loadHome(); $("fetchCard").classList.remove("on"); };
-  window.onNativePause = () => {};
+  window.onNativeResume = () => { lastTouch = Date.now(); placeFace(); bright(); if (Date.now() - homeAt > 5 * 60000) loadHome(); $("fetchCard").classList.remove("on"); if (window.FaridaPlug) FaridaPlug.emit("resume"); };
+  window.onNativePause = () => { if (window.FaridaPlug) FaridaPlug.emit("pause"); };
 
   // ---------------- start: she wakes up on her face (her home); ?page=clock|weather opens a screen (for checking)
   tick();

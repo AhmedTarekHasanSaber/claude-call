@@ -238,9 +238,10 @@
     if (!S.gated) { S.awake = true; S.asleep = false; }
     eyes(); dot(S.gated ? "listen" : "cloud");
     const fresh = S.handle && Date.now() - S.handleAt < HANDLE_MS;
-    const extra = S.gated ? gateNote(aiName(voice)) : awakeNote(why0) + socialNote();
+    const plug = window.FaridaPlug, plugLater = plug && !S.gated ? plug.laterHint() : null;   // build 9 (plug.js): what waited for her name
+    const extra = S.gated ? gateNote(aiName(voice)) : awakeNote(why0) + socialNote() + (plugLater ? plugLater.text : "");
     const live = S.live = new GeminiLive({
-      key: c.key, models: S.models, voice: voice, system: t.prompt(voice, c.lang, c.call) + here() + extra, tools: t.tools(""),
+      key: c.key, models: S.models, voice: voice, system: t.prompt(voice, c.lang, c.call) + here() + (plug ? plug.contextLine() : "") + extra, tools: t.tools(""),
       external: true, kick: kick == null ? null : kick, resume: fresh ? S.handle : "",
       setupExtra: (m) => t.setupExtra(m, c.lang),
       onResumeHandle: (h) => { S.handle = h; S.handleAt = Date.now(); },
@@ -276,7 +277,14 @@
     log("open: " + live.model);
     pump();
     poll();
-    if (!S.gated) { const un = S.unsaid.splice(0); un.forEach((x) => live.sayWhenFree(x)); }
+    if (!S.gated) {
+      const un = houseOk() ? S.unsaid.splice(0) : []; un.forEach((x) => live.sayWhenFree(x));
+      if (plug) {   // build 9: what the first turn's hint held is taken now; anything newer (or a gated start woken while opening) follows
+        if (plugLater) plugLater.done();
+        const more = plug.laterHint(); if (more.n) { live.sayWhenFree(more.text.trim(), "plug-later"); more.done(); }
+        plug.emit("open", { why: why0 || "speech" });
+      }
+    }
     return true;
   }
 
@@ -307,8 +315,13 @@
     const h = S.held.splice(0); if (S.play0) h.forEach((d) => S.play0(d));
     const live = S.live;
     if (live) {
-      S.unsaid.splice(0).forEach((x) => live.sayWhenFree(x));
+      if (houseOk()) S.unsaid.splice(0).forEach((x) => live.sayWhenFree(x));   // build 9 (office.js): at work, the house's news only with his face
       const sn = socialNote(); if (sn) live.sayWhenFree(sn.trim(), "social");
+      const plug = window.FaridaPlug;   // build 9 (plug.js): what waited for her name; only on an open socket (else open() says it)
+      if (plug && S.state === "open") {
+        const lh = plug.laterHint(); if (lh.n) { live.sayWhenFree(lh.text.trim(), "plug-later"); lh.done(); }
+        plug.emit("open", { why: how });
+      }
     }
     eyes(); dot("cloud");
   }
@@ -345,6 +358,7 @@
     if (window.Ears) Ears.boost = 0;
     log("close (" + why0 + ")" + (live.audioIn ? " audio " + live.audioIn : "") + (wasAwake && why0 !== "shush" ? ", asleep" : ""));
     lastMood = null; mood(); minutes();
+    if (window.FaridaPlug) FaridaPlug.emit("close", { why: why0 });   // build 9 (plug.js)
   }
 
   /** the «shh» gesture (shush.js): stop at once, mid-word. The session's socket and both its audio contexts are closed
@@ -434,6 +448,7 @@
     const someone = (window.Faces && Faces.here > 0) || seenAgo < 120000, near = Ears.db > Ears.floorDb + 18;
     if (night() && !someone) { log("night: only a tap or her name"); return; }
     if (!someone && !near) { log("a voice, nobody in front of her"); return; }
+    if (window.FaridaPlug && !FaridaPlug.policy("namecheck", { gated: true })) { log("no gated talk: a plug policy"); return; }   // build 9
     open(c.from, null, "speech", { gated: true });
   }
 
@@ -496,6 +511,7 @@
   }
   function check(c, from, to) {
     c.wins++; c.checkedTo = to;
+    if (window.FaridaPlug && !FaridaPlug.policy("namecheck", { gated: false })) { log("no name check: a plug policy"); return; }   // build 9
     const now = Date.now(), w = checkWait(now);
     if (w <= 0 && !S.queued) return runCheck(c, from, to);
     // too soon: the burst waits for its turn (a newer window of the same burst joins it, ≤ 7 s of sound)
@@ -585,7 +601,8 @@
     const say = it.kind === "answer"
       ? `(البيت رد على طلبه: «${text}». قوله الرد ده بالمصري في جملة أو اتنين، من غير ما تقول إنك قريته من رسالة.)`
       : `(البيت بيقول: «${text}». لو ده يهمه قوله في جملة قصيرة بالمصري.)`;
-    if (S.state === "open" && S.awake && S.live) { S.live.sayWhenFree(say); S.lastAct = Date.now(); return; }
+    // build 9 (office.js): at work the one talking to her may be a colleague: the house's news waits for his face
+    if (S.state === "open" && S.awake && S.live && houseOk()) { S.live.sayWhenFree(say); S.lastAct = Date.now(); return; }
     // she speaks only when called by her name: kept for her next talk, her eyes show something came
     S.unsaid.push(say); if (S.unsaid.length > 5) S.unsaid.shift();
     Face.set("curious", 2500);
@@ -608,6 +625,10 @@
     const a = fc.args || {};
     S.lastAct = Date.now();
     log("tool " + fc.name);
+    const plug = window.FaridaPlug;   // build 9 (plug.js): the parts' tools; the parts' guards before any of her own
+    if (plug && plug.has(fc.name)) return await plug.run(fc);
+    const blocked = plug ? plug.check(fc) : null;
+    if (blocked) return blocked;
     if (fc.name === "face") {
       const m = MOOD_ALIAS[a.mood] || a.mood;
       if (Face.moods().includes(m)) { Face.set(m, m === "love" || m === "shy" ? 4500 : 3000); if (m === "love" || m === "joy" || m === "happy") Face.bounce(); }
@@ -617,7 +638,7 @@
     if (fc.name === "show_screen" || fc.name === "show") {
       const n = a.name || a.what;
       const ok = window.FaridaUI ? await FaridaUI.show(n) : false;
-      return { result: ok ? "ok: الشاشة قدامه دلوقتي" : "الشاشة دي مش موجودة. الموجود: clock, weather, cameras, face.", scheduling: "SILENT" };
+      return { result: ok ? "ok: الشاشة قدامه دلوقتي" : "الشاشة دي مش موجودة. الموجود: " + ["clock", "weather", "cameras", "face"].concat(window.FaridaPlug ? FaridaPlug.screens() : []).join(", ") + ".", scheduling: "SILENT" };
     }
     if (fc.name === "take_photo") {
       const r = window.Photo ? await Photo.take(a.seconds) : { ok: false, say: "الكاميرا مش جاهزة" };
@@ -699,7 +720,12 @@
     if (S.offUntil && S.offUntil <= Date.now()) { S.offUntil = 0; S.offWhy = ""; }
     mood(); minutes();
   }, 1000);
-  setInterval(eyes, 200);
+  let plugSpeaking = false;   // build 9 (plug.js): "speaking" {on} on each change of her voice in a talk opened by her name
+  setInterval(() => {
+    eyes();
+    const sp = !!(S.live && S.awake && !S.gated && (S.live.speaking || S.live.remainingMs > 0));
+    if (sp !== plugSpeaking) { plugSpeaking = sp; if (window.FaridaPlug) FaridaPlug.emit("speaking", { on: sp }); }
+  }, 200);
 
   /** her heartbeat to the NAS (home.json `tk=`): the talk side, no words, no names. Build 8: the name check's health
    *  (gst ok | e<code> | -, its answers: her name / not her / no words, the median ms), her ears, where her settings
@@ -722,6 +748,15 @@
     S.asleep = false; S.sleepWhy = ""; log("awake (" + (why || "?") + ")"); eyes(); return true;
   }
 
+  /** build 9 (office.js): at work the house's news wait for his face in front; a broken office.js never stops her voice */
+  function houseOk() { try { return !window.Office || Office.houseOk() !== false; } catch (e) { return true; } }
+
+  // build 9 (plug.js): FaridaPlug.say(text) inside a talk opened by her name goes to her now; false = not now (plug keeps it
+  // for his next «فريدة»). Never opens a session.
+  if (window.FaridaPlug) FaridaPlug.sayHook = (text, key) => {
+    if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
+    S.live.sayWhenFree(text, key ? "plug-" + key : undefined); S.lastAct = Date.now(); return true;
+  };
   window.Talk = { S, open, close, hush, unhush, tool, failed, loadConf, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
     social, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, sleep, wakeUp, check, checkWait,
     get state() { return S.state; }, get awake() { return S.awake; }, get asleep() { return S.asleep; } };

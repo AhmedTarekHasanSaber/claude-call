@@ -1,0 +1,197 @@
+// Farida build 9 (Dec 20): the parts on her whole page, as the tablet loads them (index.html, the integrated assets), with
+// the NAS, the native bridge, the name check and Gemini Live faked:
+//   A. an OLD WebView: plug.js and every part (office, prayer, moments, body, morning, what's new) load, nothing missing,
+//      no error; plug sees the update 8 → 9;  B. her tools in a talk: the parts' tools are declared and answer
+//      (prayer_times, how_are_you, whats_new);  C. office mode: mobile data → away; the house's tools refused without his
+//      face; no police act;  D. the what's-new gift opens at the first face after the update.
+// Run: node farida/tests/build9_ui.js   (also run by page_ui.js; prints «no errors»)
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
+const WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');
+const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm' };
+const KEY = 'test-key-not-real-0000';
+const OLD_UA = 'Mozilla/5.0 (Linux; Android 10; AGS3-L09; HMSCore 6.6.0.312) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/74.0.3729.186 Safari/537.36';
+
+const pad = (n) => String(n).padStart(2, '0');
+function homeJson(code, t) {
+  const now = new Date(), hours = [], days = [];
+  for (let i = 0; i < 24; i++) hours.push({ h: pad((now.getHours() + i) % 24) + ':00', t: t, kind: 'rain', pop: 60 });
+  for (let i = 0; i < 7; i++) { const d = new Date(now.getTime() + i * 86400000); days.push({ d: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, hi: t + 2, lo: t - 3, code: code, kind: 'rain', pop: 50 }); }
+  return { t: Date.now() / 1000, app: 8, weather: { now: { t: t, feels: t, hum: 70, wind: 10, wdir: 10, code: code, kind: 'rain', day: 1 }, hours, days } };
+}
+
+async function open(ctx, nas, query) {
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/502|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  await page.route('https://farida.app/**', async (route) => {
+    const req = route.request(), u = new URL(req.url());
+    const p = decodeURIComponent(u.pathname).replace(/^\//, '') || 'index.html';
+    if (p.startsWith('nas/')) {
+      const q = p.slice(4);
+      if (nas.down) return route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"no nas"}' });
+      if (req.method() === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+      if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.conf) });
+      if (q === 'farida/hb') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000 }) });
+      if (q === 'farida/out') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      if (q === 'farida/home.json') { nas.homes = (nas.homes || []).concat([u.search]); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(homeJson(nas.code || 63, nas.temp || 14)) }); }
+      return route.fulfill({ status: 404, body: '{}' });
+    }
+    const base = p.startsWith('voice/') ? WEBAPP : ASSETS, f = path.join(base, p.replace(/^voice\//, ''));
+    if (!f.startsWith(base) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
+    route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
+  });
+  await page.route('https://generativelanguage.googleapis.com/**', (route) => {
+    nas.checks = (nas.checks || 0) + 1;
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ text: nas.said == null ? 'يا فريدة' : nas.said, called: false }) }] } }] }) });
+  });
+  await page.addInitScript(() => {
+    window.__nat = []; window.__bright = []; window.__perr = []; window.__ready = [];
+    window.FaridaNative = { version: () => (window.__ver || 9), diag: () => JSON.stringify(window.__feed || { bat: { level: 80, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan' }, mob: 0, lux: -1, t: Date.now() }), savePhoto: () => 'ok', cams: () => {}, update: (v) => window.__nat.push('update ' + v), owner: () => false,
+      brightness: (v) => window.__bright.push(v), log: () => {}, audioMode: () => {}, silent: (on) => window.__nat.push('silent ' + on),
+      pageError: (l) => window.__perr.push(l), ready: (i) => window.__ready.push(i), lux: () => -1, diagNow: () => {},
+      nasPost: (id, p, json) => { fetch('nas/' + p, { method: 'POST', body: json }).then(async (r) => window.__nasCb(id, r.status, await r.text())); } };
+    window.__ws = [];
+    class FakeWS {
+      constructor(url) { this.url = url; this.sent = []; this.readyState = 0; window.__ws.push(this); setTimeout(() => { this.readyState = 1; this.onopen && this.onopen(); }, 10); }
+      send(d) { const m = JSON.parse(d); this.sent.push(m); if (m.setup) setTimeout(() => this.recv({ setupComplete: {} }), 15); }
+      recv(m) { this.onmessage && this.onmessage({ data: JSON.stringify(m) }); }
+      shut(code, reason) { this.readyState = 3; this.onclose && this.onclose({ code, reason }); }
+      close() { if (this.readyState !== 3) this.shut(1000, ''); }
+    }
+    window.WebSocket = FakeWS;
+    window.__starts = [];
+    const st0 = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when) { window.__starts.push(when || 0); return st0.apply(this, arguments); };
+  });
+  await page.goto('https://farida.app/index.html' + (query == null ? '?noears' : query));
+  return { page, errs };
+}
+
+// an old Android WebView: what Chrome 74 doesn't have, gone before the first script; AudioWorklet missing; a 16 kHz
+// AudioContext that refuses the mic ("different sample-rate", what old WebViews said)
+function oldWebView() {
+  const del = (o, k) => { try { delete o[k]; } catch (e) {} try { if (k in o) Object.defineProperty(o, k, { value: undefined, configurable: true, writable: true }); } catch (e) {} };
+  del(Array.prototype, 'at'); del(String.prototype, 'at'); del(Array.prototype, 'flat'); del(Array.prototype, 'flatMap');
+  del(Array.prototype, 'findLast'); del(Array.prototype, 'findLastIndex'); del(String.prototype, 'replaceAll');
+  del(Object, 'fromEntries'); del(Object, 'hasOwn'); del(Promise, 'allSettled'); del(Promise, 'any');
+  del(window, 'structuredClone'); del(AbortSignal, 'timeout'); del(window, 'queueMicrotask'); del(window, 'requestIdleCallback');
+  try { Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined, configurable: true }); } catch (e) {}
+  del(window, 'AudioWorkletNode');
+  try { Object.defineProperty(BaseAudioContext.prototype, 'audioWorklet', { get() { return undefined; }, configurable: true }); } catch (e) {}
+  const AC = window.AudioContext;
+  window.AudioContext = function (o) {
+    const c = new AC(o);
+    if (o && o.sampleRate) c.createMediaStreamSource = () => { throw new DOMException('Connecting AudioNodes from AudioContexts with different sample-rate is currently not supported.', 'NotSupportedError'); };
+    return c;
+  };
+  window.AudioContext.prototype = AC.prototype;
+  window.__old = true;
+}
+
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); else if (process.env.VERBOSE) console.log('ok  ' + what.slice(0, 400)); };
+const feed = (page, kind, ms) => page.evaluate(([kind, ms]) => {
+  const n = Math.round(16 * ms), x = new Float32Array(n);
+  for (let i = 0; i < n; i++) x[i] = kind === 'speech' ? .22 * Math.sin(i * 2 * Math.PI * 180 / 16000) + .08 * Math.sin(i * 2 * Math.PI * 540 / 16000) + (Math.random() - .5) * .01 : (Math.random() - .5) * .002;
+  Ears.push(x, 16000);
+}, [kind, ms]);
+async function silenceFor(page, ms) { for (let t = 0; t < ms; t += 100) { await feed(page, 'silence', 100); await page.waitForTimeout(100); } }
+const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 'speech', ms || 900); await silenceFor(page, 900); };
+const nws = (page) => page.evaluate(() => window.__ws.length);
+const toolCall = (page, name, args) => page.evaluate(([name, args]) => window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'c-' + name + Math.random(), name, args }] } }), [name, args]);
+const lastResp = async (page, name) => page.evaluate((name) => { const w = window.__ws[window.__ws.length - 1]; const r = w.sent.filter((m) => m.toolResponse).map((m) => m.toolResponse.functionResponses[0]).filter((x) => x.name === name); return r.length ? r[r.length - 1].response : null; }, name);
+const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array(n); for (let i = 0; i < n; i++) a[i] = Math.round(8000 * Math.sin(i * 2 * Math.PI * 220 / 24000));
+  let bin = ''; const u = new Uint8Array(a.buffer); for (let i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]);
+  window.__ws[window.__ws.length - 1].recv({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: btoa(bin) } }] } } }); });
+
+(async () => {
+  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  const conf = { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3 };
+  const PARTS = ['FaridaPlug', 'Office', 'Prayer', 'Moments', 'Body', 'FaridaMorning', 'FaridaWhatsNew'];
+
+  // ===== A. an old WebView: every part loads, no error, the update 8 → 9 seen
+  {
+    const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, userAgent: OLD_UA, timezoneId: 'Africa/Cairo' });
+    await ctx.addInitScript(oldWebView);
+    await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('b9t')) { sessionStorage.setItem('b9t', '1'); localStorage.setItem('plugVer', '8'); } } catch (e) {} });
+    const nas = { conf };
+    const { page, errs } = await open(ctx, nas, '?noears&day');
+    await page.waitForTimeout(3000);
+    const st = await page.evaluate((PARTS) => ({ ready: FaridaDiag.ready, miss: FaridaDiag.miss, gone: PARTS.filter((n) => !window[n] || window[n].stub),
+      up: FaridaPlug.updated, perr: window.__perr.slice(), perrs: FaridaPlug.errors.slice(), ver: document.getElementById('ver').textContent }), PARTS);
+    check(st.ready && st.miss.length === 0 && st.gone.length === 0, 'A: an old WebView: plug and every part loaded: ' + JSON.stringify(st));
+    check(st.up && st.up.from === 8 && st.up.to === 9 && st.ver === 'v9', 'A: the update 8 → 9 is seen, v9 on her face: ' + JSON.stringify([st.up, st.ver]));
+    check(errs.length === 0 && st.perr.length === 0 && st.perrs.length === 0, 'A: no errors: ' + JSON.stringify(errs.concat(st.perr, st.perrs)).slice(0, 800));
+    await ctx.close();
+  }
+
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['camera', 'microphone'], timezoneId: 'Africa/Cairo' });
+  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('b9t')) { sessionStorage.setItem('b9t', '1'); localStorage.setItem('plugVer', '8'); } } catch (e) {} });
+  const nas = { conf };
+  const { page, errs } = await open(ctx, nas, '?noears&nofx&day');
+  await page.waitForTimeout(2500);
+  // a fixed day clock (10:30 Cairo, ticking): far from a prayer time's 3 calm minutes, which hold the gift back by design
+  await page.evaluate(() => { const t0 = Date.now(), base = new Date(2026, 11, 20, 10, 30).getTime(); FaridaPlug.clock = () => new Date(base + Date.now() - t0);
+    Talk.S.idleMs = 60000; if (window.FaridaWhatsNew) FaridaWhatsNew.pace = 0.05; });
+
+  // ===== D. the gift: the first face after the update → the box, then the card «اتعلمت حاجات جديدة!» with build 9's lines
+  await page.evaluate(() => FaridaPlug.emit('seen', { who: 'stranger', pid: null }));
+  let gift = null;
+  let sawBox = false;
+  for (let i = 0; i < 60 && !(gift && gift.items >= 3); i++) {
+    await page.waitForTimeout(250);
+    gift = await page.evaluate(() => ({ box: !!document.querySelector('.wngift'), card: !!document.querySelector('.wncard'),
+      head: (document.querySelector('.wncard') || {}).textContent || '', items: document.querySelectorAll('.wnitem').length,
+      text: Array.prototype.map.call(document.querySelectorAll('.wnitem'), (x) => x.textContent).join(' | '), why: FaridaWhatsNew.blocked(), runs: FaridaWhatsNew.runs, shows: FaridaWhatsNew.shows, shown: FaridaPlug.shown(), mode: (window.FaridaUI || {}).mode, on: (document.getElementById('screen-whatsnew') || {className: ''}).className, log: FaridaWhatsNew.log.slice(-6) }));
+    sawBox = sawBox || gift.box;
+  }
+  check(gift && /اتعلمت حاجات جديدة/.test(gift.head + gift.text) && /في الشغل بهدى/.test(gift.text), 'D: the first face after the update: the gift opens into its card with build 9\'s lines: ' + JSON.stringify(gift).slice(0, 1200));
+  await page.evaluate(() => { const c = document.querySelector('.wncard'); if (c) c.click(); });
+  await page.waitForTimeout(800);
+
+  // ===== B. her name → a talk; the parts' tools are declared and answer
+  nas.said = 'يا فريدة';
+  await say(page, 900); await page.waitForTimeout(600);
+  check(await nws(page) === 1, 'B: her name opens a talk');
+  const decl = await page.evaluate(() => { const s = window.__ws[0].sent.find((m) => m.setup); return ((s.setup.tools || [])[0] || {}).functionDeclarations.map((d) => d.name); });
+  for (const t of ['prayer_times', 'how_are_you', 'whats_new', 'house_status', 'remember'])
+    check(decl.indexOf(t) >= 0, 'B: her tools include ' + t + ': ' + decl.join(','));
+  check(new Set(decl).size === decl.length, 'B: no tool declared twice');
+  const sys = await page.evaluate(() => { const s = window.__ws[0].sent.find((m) => m.setup); return JSON.stringify(s.setup.systemInstruction || ''); });
+  check(/الساعة/.test(sys), 'B: her prompt knows the time (plug\'s time line)');
+  await toolCall(page, 'prayer_times', { which: 'next' }); await page.waitForTimeout(400);
+  const pr = await lastResp(page, 'prayer_times');
+  check(pr && /الفجر|الضهر|الظهر|العصر|المغرب|العشا/.test(JSON.stringify(pr)), 'B: prayer_times answers in Arabic: ' + JSON.stringify(pr).slice(0, 200));
+  await toolCall(page, 'how_are_you', {}); await page.waitForTimeout(400);
+  const hw = await lastResp(page, 'how_are_you');
+  check(hw && /٨٠|80|بطارية|البطارية|بشحن|بتشحن/.test(JSON.stringify(hw)), 'B: how_are_you knows her battery: ' + JSON.stringify(hw).slice(0, 200));
+  await toolCall(page, 'whats_new', {}); await page.waitForTimeout(400);
+  const wn = await lastResp(page, 'whats_new');
+  check(wn && /في الشغل بهدى/.test(JSON.stringify(wn)), 'B: whats_new lists build 9: ' + JSON.stringify(wn).slice(0, 200));
+
+  // ===== C. office mode: mobile data → away (two readings ≥ 5 s apart); the house's tools refused without his face;
+  // no police act. (He is not in front: plug saw no owner.)
+  await page.evaluate(() => { window.__feed = { bat: { level: 64, charging: false, plugged: '', temp: 33 }, net: { type: 'cell', via: 'ts' }, mob: 85 * 1048576, lux: -1, t: Date.now() };
+    window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
+  await page.waitForTimeout(5600);
+  // a second reading that differs (plug passes the same feed on only once a minute: in real life away comes within ~1 min)
+  await page.evaluate(() => { window.__feed.t = Date.now(); window.__feed.bat.level = 63; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
+  await page.waitForTimeout(600);
+  const off = await page.evaluate(() => ({ away: Office.away(), police: FaridaPlug.policy('police', { tid: 1 }), st: Office.state ? Office.state() : null }));
+  check(off.away === true && off.police === false, 'C: mobile data → away, no police act: ' + JSON.stringify(off).slice(0, 300));
+  await toolCall(page, 'house_status', {}); await page.waitForTimeout(600);
+  const hs = await lastResp(page, 'house_status');
+  check(hs && !/^\s*$/.test(JSON.stringify(hs)) && await page.evaluate(() => !window.__nat.some((x) => /^post farida\/cmd/.test(x))), 'C: away, his face not seen: house_status refused, nothing sent: ' + JSON.stringify(hs).slice(0, 200));
+  await page.evaluate(() => Talk.close('test'));
+  await page.waitForTimeout(500);
+
+  fails.push(...errs);
+  const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
+  check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));
+  await b.close();
+  if (fails.length) { console.log('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
+  console.log('no errors');
+})();

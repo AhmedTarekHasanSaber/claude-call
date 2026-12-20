@@ -93,7 +93,7 @@
     },
     /** the end of the page: who started, who didn't; the native side waits for this (its 60 s watchdog) */
     started: function () {
-      var miss = [], want = ["Face", "Shush", "GeminiLive", "FaridaVoice", "FaridaTablet", "Ears", "Senses", "FaridaUI", "Lamp", "Faces", "Photo", "Fx", "Draw", "Room", "Talk"];
+      var miss = [], want = ["Face", "Shush", "FaridaPlug", "GeminiLive", "FaridaVoice", "FaridaTablet", "Ears", "Senses", "FaridaUI", "Lamp", "Faces", "Photo", "Fx", "Draw", "Room", "Talk"];
       for (var i = 0; i < want.length; i++) if (!window[want[i]] || window[want[i]].stub) miss.push(want[i]);
       if (miss.length) D.add("start", "missing: " + miss.join(","));
       D.ready = true; D.miss = miss;
@@ -120,6 +120,24 @@
         rest: function () { return "neutral"; }, moods: function () { return []; },
         metrics: function () { var W = innerWidth, H = innerHeight; return { cx: W / 2, cy: H / 2, w: W / 3, h: H / 5, W: W, H: H }; } };
     },
+    // build 9: plug.js didn't load (an old WebView, a broken file): the parts and the hooks still run, with nothing plugged in
+    FaridaPlug: function () {
+      var no = function () { return false; }, nul = function () { return null; }, none = function () { return []; }, txt = function () { return ""; };
+      var rm = function () { return noop; }, sil = function () { return !!(window.Shush && Shush.silent); };
+      var nig = function () { var h = new Date().getHours(); return h >= 23 || h < 6; };
+      return { stub: true, API: 1, errors: [], houseTools: ["send_command", "desk", "device_internet", "house_status"], latest: {}, updated: null,
+        sayHook: null, toolMs: 6000, tool: no, untool: no, decls: none, has: no, run: nul, guard: rm, check: nul,
+        isHouse: function (n) { return ["send_command", "desk", "device_internet", "house_status"].indexOf(n) >= 0; },
+        screen: no, screens: none, screenSpec: nul, showScreen: no, hideScreen: txt, shown: txt, show: function () { return Promise.resolve(false); },
+        hide: no, screensText: txt, screenDecl: function (d) { return d; }, context: no, contextFacts: none, contextLine: txt, timeText: txt,
+        later: no, takeLater: none, peekLater: none, dropLater: no, laterHint: function () { return { n: 0, text: "", done: noop }; },
+        on: rm, off: no, emit: function () { return 0; }, policy: function (n, f) { return typeof f === "function" ? noop : true; },
+        soundOk: function (k) { return !sil() && (k === "alarm" || !nig()); }, silent: sil, night: nig, open: no,
+        clock: function () { return new Date(); }, now: function () { return new Date(); }, ver: function () { return v; },
+        native: nul, err: function (e, w) { D.add("plug", e, w); }, ui: function (f) { try { f(); } catch (e) {} }, card: nul, closeCard: no,
+        digits: function (s) { return String(s == null ? "" : s).replace(/[0-9]/g, function (c) { return "٠١٢٣٤٥٦٧٨٩".charAt(+c); }); },
+        say: no, lastSeen: function () { return 0; }, present: none, sweep: function () { return 0; }, tick: noop, start: no, stop: no };
+    },
   };
 })();
 </script>
@@ -129,6 +147,8 @@
 <script>FaridaDiag.need("Face", "face.js");</script>
 <script src="hands-core.js"></script>
 <script src="shush.js"></script>
+<script src="plug.js"></script>
+<script>FaridaDiag.need("FaridaPlug", "plug.js");</script>
 <script src="voice/live.js"></script>
 <script src="voice/voice-core.js"></script>
 <script src="voice-tablet.js"></script>
@@ -142,6 +162,18 @@
 <script src="fx.js"></script>
 <script src="draw.js"></script>
 <script src="room.js"></script>
+<script src="prayer.js"></script>
+<script>FaridaDiag.need("Prayer", "prayer.js");</script>
+<script src="office.js"></script>
+<script>FaridaDiag.need("Office", "office.js");</script>
+<script src="moments.js"></script>
+<script>FaridaDiag.need("Moments", "moments.js");</script>
+<script src="body.js"></script>
+<script>FaridaDiag.need("Body", "body.js");</script>
+<script src="morning.js"></script>
+<script>FaridaDiag.need("FaridaMorning", "morning.js");</script>
+<script src="whatsnew.js"></script>
+<script>FaridaDiag.need("FaridaWhatsNew", "whatsnew.js");</script>
 <script src="talk.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="tslogin.js"></script>

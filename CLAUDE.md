@@ -372,6 +372,12 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   / `point_camera`, SVG sanitized), eye springs sub-stepped (they raced on slow frames), away on mobile data (`Nas.via`,
   home = the NAS's /24, `faridaConf` cached, resumable updates, `FaridaNative.diag()` cached feed). Test: `build8_ui.js`
   (run by page_ui). Not tried on the MatePad yet: the WebView's real version, the light sensor's values, the lamp's look.
+- Farida build 9 (Dec 20, AGREEMENTS «فريدة on the tablet» → Build 9): `plug.js` (her plug-in core: every new part adds
+  tools / screens / prompt facts / things to say at his next «فريدة» / policies through `FaridaPlug`, never straight into
+  talk.js), `office.js` (away = the office: no police act, house tools only with his face in front), `prayer.js` (times +
+  Hijri on the tablet, 3 calm minutes), `body.js` + `moments.js` (battery = tummy, heat, weather), `morning.js` («صباح
+  الفل»), `whatsnew.js` (a gift after each update: edit `WHATS_NEW[versionCode]` with every build). Tests: `build9_ui.js`
+  + each part's `*_test.js` (run by page_ui). Not shipped: timers (new sound needs his OK), lists, memory.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

@@ -109,8 +109,10 @@
   function tools(model) {
     const fv = FV(), dial = fv && fv.DIAL_TOOLS && fv.DIAL_TOOLS[0] ? fv.DIAL_TOOLS[0].functionDeclarations : [];
     const newer = /gemini-4-live|live-1/.test(model || "");
+    const plug = window.FaridaPlug;   // build 9 (plug.js): the parts' screens join show_screen; their tools come after hers
+    const tab = plug ? TABLET_TOOLS.map((d) => d.name === "show_screen" ? plug.screenDecl(d) : d).concat(plug.decls()) : TABLET_TOOLS;
     const decl = dial.map((d) => newer ? Object.assign({}, d, { behavior: "BLOCKING" }) : d)
-      .concat(TABLET_TOOLS.map((d) => newer ? Object.assign({}, d, { behavior: "NON_BLOCKING" }) : d));
+      .concat(tab.map((d) => newer ? Object.assign({}, d, { behavior: "NON_BLOCKING" }) : d));
     return [{ functionDeclarations: decl }];
   }
 

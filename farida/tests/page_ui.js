@@ -137,10 +137,13 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   }
   // 9. her voice (Gemini Live faked), 10. her face memory, 11. the silence, 12. the wake gate / sleep / eyes (wake_ui), 13. build 8 (an old WebView, her errors to the NAS, the lamp, the room's light, drawings, animations, eyes that never race; build8_ui): their own files, run from here so this one command checks all of her
   // 10. her face memory (phase 2): the pure parts + the real models in node, then the page with real photos and a fake feed
-  for (const [f, ms] of [['voice_ui.js', 180000], ['faces_test.js', 120000], ['faces_ui.js', 300000], ['hands_test.js', 120000], ['shush_ui.js', 600000], ['wake_ui.js', 400000], ['build8_ui.js', 300000]]) {
-    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: ms });
+  // 14. build 9 (the plug core and its parts: office, prayer, body / moments, morning, what's new; build9_ui) and each part's own test in node (Cairo time)
+  const CAIRO = { TZ: 'Africa/Cairo' };
+  for (const [f, ms, env] of [['voice_ui.js', 180000], ['faces_test.js', 120000], ['faces_ui.js', 300000], ['hands_test.js', 120000], ['shush_ui.js', 600000], ['wake_ui.js', 400000], ['build8_ui.js', 300000],
+    ['build9_ui.js', 300000], ['plug_test.js', 120000, CAIRO], ['office_test.js', 120000, CAIRO], ['prayer_test.js', 120000, CAIRO], ['morning_test.js', 120000, CAIRO], ['body_test.js', 120000, CAIRO]]) {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: ms, env: env ? Object.assign({}, process.env, env) : process.env });
     const out = (r.stdout || '') + (r.stderr || '');
-    if (out.trim().split('\n').pop() !== 'no errors') fails.push(f + ': ' + out.trim().slice(-800));
+    if (!/^no errors\b/.test(out.trim().split('\n').pop())) fails.push(f + ': ' + out.trim().slice(-800));
   }
   if (fails.length) { console.log('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('no errors');

@@ -1,0 +1,537 @@
+// office.js: «فريدة» at his office (build 9, ideas.md #7). She knows where she is from plug.js's "native" event (build 8's
+// FaridaNative.diag(): net {type, via}): "home" = the NAS answers on the house's own Wi-Fi, "away" = mobile data or the NAS
+// only over Tailscale, "offline" = no NAS. Any Wi-Fi is NOT home: only the NAS answering on it is. The place changes after
+// two readings that agree, and is kept on the tablet. Away from home five things change; at home nothing does:
+//  1. the house's tools (send_command, desk, device_internet, house_status, a part's {house: true} tool, the cameras
+//     screen) run only when HIS face was in front in the last 60 s (a FaridaPlug guard); otherwise she says, politely and
+//     in one sentence, that they're his only;
+//  2. a new face gets no police act and no siren (policy "police"): happy eyes, a waving hand and «أهلاً، أنا فريدة»
+//     instead, once per person per day;
+//  3. a name check (talk.js's REST call on a burst of speech) only with a face in front in the last 20 s, ≤ 40 an hour
+//     (policy "namecheck"); the gated-Live fallback only with HIS face in front in the last 20 s, ≤ 2 an hour, so office
+//     chatter never opens a session;
+//  4. today's mobile data (build 8's Diag.mobileToday() through the feed) small next to the talk minutes (#mins), a total
+//     per day kept on the tablet; her prompt knows the place (context "place", order 20);
+//  5. no loud mood sound: policy "sounds" says no to siren / police / loud kinds, and Face.siren stays quiet.
+// Privacy: his chosen name comes from plug's "seen" event and lives in memory only (never stored, logged or sent). A new
+// face's 128 numbers (for «once per person per day») stay in memory, today only. Nothing here talks to the network.
+// Plain ES5 on purpose (the tablet's old WebView); loading never throws; no interval of its own (plug's events drive it).
+(function () {
+  "use strict";
+  var W = window;
+  if (W.Office && W.Office.API) return;   // loaded twice: the first one stays
+
+  var P = W.FaridaPlug && typeof W.FaridaPlug === "object" ? W.FaridaPlug : null;
+  var LIVE = !!(P && !P.stub);   // without plug.js (its stand-in) office mode is off: she behaves as at home
+  var AR = "٠١٢٣٤٥٦٧٨٩";
+  var KEY_PLACE = "officePlace", KEY_DATA = "officeData", KEY_HI = "officeHi";
+  var CFG = {
+    houseMs: 60000,             // the house's tools: his face in front in the last 60 s
+    checkFaceMs: 20000,         // a name check: a face in front in the last 20 s
+    checksPerHour: 40,          // ... at most 40 in any hour (8 at once, then one more every 112 s)
+    checksBurst: 8,
+    gatedOwnerMs: 20000,        // the gated-Live fallback: only with HIS face in the last 20 s
+    gatedPerHour: 2,            // ... at most 2 in any hour
+    switchN: 2,                 // readings that agree before the place changes
+    readGapMs: 5000,            // readings closer than this are one
+    pauseMs: 5 * 60000,         // no reading this long: she slept or was closed, so she may have been carried somewhere
+    lanFreshMs: 3 * 60000,      // a LAN answer (its time from Java, when the feed has it) counts this long
+    lanConfirmMs: 3 * 60000,    // without that time, after a pause: the LAN must hold this long to mean home
+    tsConfirmMs: 12 * 60000,    // Wi-Fi + Tailscale with no sign of a move: this long (a LAN hiccup at home lasts ≤ 10 min)
+    hiGapMs: 2 * 60000,         // the hello: at most one per 2 min (a group walking in gets one)
+    hiMax: 40,                  // ... and 40 a day
+    hiDelayMs: 600,             // after faces.js's curious look
+    chatterCardMs: 30 * 60000,  // «الكلام كتير حواليّا»: at most once per 30 min, only with him in front
+    keepDays: 14                // the data total per day
+  };
+  var LOUD = { siren: 1, police: 1, loud: 1 };
+  // Phosphor Icons (MIT), fill weight
+  var ICON = {
+    briefcase: "M152,112a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h32A8,8,0,0,1,152,112Zm80-40V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56H80V48a24,24,0,0,1,24-24h48a24,24,0,0,1,24,24v8h40A16,16,0,0,1,232,72ZM96,56h64V48a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8Zm120,57.61V72H40v41.61A184,184,0,0,0,128,136,184,184,0,0,0,216,113.61Z",
+    wave: "M219.31,98.46A88,88,0,1,1,67.08,186.77h0L26.15,115.88a16,16,0,0,1,27.69-16L72.4,132a8,8,0,0,0,13.86-8L47,56A16,16,0,0,1,74.69,40L114,108a8,8,0,1,0,13.85-8l-30-52a16,16,0,0,1,27.71-16L166,102.12A48.25,48.25,0,0,0,152,136a47.59,47.59,0,0,0,9.6,28.8,8,8,0,1,0,12.79-9.61A32,32,0,0,1,181,110.26a8,8,0,0,0,2.17-10.43L171.71,80a16,16,0,0,1,27.71-16l19.89,34.46Zm-29.37-57A43.74,43.74,0,0,1,216.74,62l.33.57a8,8,0,0,0,13.86-8L230.6,54a59.64,59.64,0,0,0-36.54-28,8,8,0,0,0-4.12,15.46ZM79.58,225.72A103.58,103.58,0,0,1,53.93,196a8,8,0,0,0-13.86,8,119.56,119.56,0,0,0,29.6,34.28,8,8,0,0,0,9.91-12.56Z",
+    house: "M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z",
+    camOff: "M256,80.23v95.45a8.33,8.33,0,0,1-3.86,7.17,8,8,0,0,1-8.58-.19l-33.78-22.52a4,4,0,0,1-1.78-3.33V99.19a4,4,0,0,1,1.78-3.32l33.78-22.53a8,8,0,0,1,9.73.66A8.23,8.23,0,0,1,256,80.23ZM53.92,34.62A8,8,0,1,0,42.08,45.38L51.73,56H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H182.64l19.44,21.38a8,8,0,1,0,11.84-10.76ZM185,155.07a4,4,0,0,0,7-2.7V72a16,16,0,0,0-16-16H104a4,4,0,0,0-3,6.69Z",
+    tap: "M64,64a48,48,0,0,1,96,0,8,8,0,0,1-16,0,32,32,0,0,0-64,0,8,8,0,0,1-16,0Zm143.23,56c-8.61.4-15.23,7.82-15.23,16.43v7.28a8.17,8.17,0,0,1-7.47,8.25,8,8,0,0,1-8.53-8V120.45c0-8.61-6.62-16-15.23-16.43A16,16,0,0,0,144,120v15.73a8.17,8.17,0,0,1-7.47,8.25,8,8,0,0,1-8.53-8V64.45c0-8.61-6.62-16-15.23-16.43A16,16,0,0,0,96,64V183.74a8.19,8.19,0,0,1-6.72,8.16l-.12,0a6.09,6.09,0,0,1-6-3.09l-21-36.44c-4.3-7.46-13.74-10.57-21.4-6.62A16,16,0,0,0,34.15,168L65.1,228.05A8,8,0,0,0,72,232H208a8,8,0,0,0,7.16-4.42c.36-.72,8.84-15.06,8.84-40.65V136A16,16,0,0,0,207.23,120Z"
+  };
+
+  // ---------------------------------------------------------------- small helpers
+  function str(v) { return v == null ? "" : String(v); }
+  function num(v) {
+    var n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? +v : NaN;
+    return isFinite(n) ? n : null;
+  }
+  function report(e, where) {
+    try { if (P && typeof P.err === "function") P.err(e, "office" + (where ? " " + where : "")); } catch (x) {}
+  }
+  function now() {
+    try {
+      if (P && typeof P.now === "function") { var d = P.now(), t = d && typeof d.getTime === "function" ? d.getTime() : NaN; if (isFinite(t)) return t; }
+    } catch (e) {}
+    return Date.now();
+  }
+  function store() { try { return W.localStorage || null; } catch (e) { return null; } }
+  function load(key) {
+    var ls = store();
+    if (!ls) return null;
+    try { var s = ls.getItem(key), o = s ? JSON.parse(s) : null; return o && typeof o === "object" ? o : null; } catch (e) { return null; }
+  }
+  function keep(key, o) {
+    var ls = store();
+    if (!ls) return false;
+    try { ls.setItem(key, JSON.stringify(o)); return true; } catch (e) { return false; }
+  }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dayKey(t) { var d = new Date(t); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function midnight(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function digits(s) { return str(s).replace(/[0-9]/g, function (c) { return AR.charAt(+c); }); }
+  function later(fn, ms) { return setTimeout(function () { try { fn(); } catch (e) { report(e, "later"); } }, ms); }
+  function silent() { try { return !!(P && P.silent()); } catch (e) { return false; } }
+  function night() { try { return !!(P && P.night()); } catch (e) { return false; } }
+  function card(o) { try { return P && typeof P.card === "function" ? P.card(o) : null; } catch (e) { report(e, "card"); return null; } }
+  function icon(d) { return '<svg viewBox="0 0 256 256" aria-hidden="true"><path d="' + d + '"/></svg>'; }
+
+  // ---------------------------------------------------------------- who was in front (plug's "seen"; names in memory only)
+  var mem = { ownerName: "", ownerAt: 0, anyAt: 0 };
+  function plugSeen(who) {
+    try { return P && typeof P.lastSeen === "function" ? +P.lastSeen(who) || 0 : 0; } catch (e) { return 0; }
+  }
+  function ownerAgo(t) {
+    var l = Math.max(mem.ownerAt, plugSeen("owner"));
+    return l > 0 ? Math.max(0, t - l) : Infinity;
+  }
+  function anyAgo(t) {
+    var F = W.Faces;
+    try { if (F && !F.stub && +F.here > 0) return 0; } catch (e) {}   // a face in front right now
+    var l = Math.max(mem.anyAt, plugSeen());
+    return l > 0 ? Math.max(0, t - l) : Infinity;
+  }
+  /** her face pipeline runs (faces.js "on", or "fed" by a test): without it nobody is ever "seen" */
+  function facesWork() {
+    var F = W.Faces;
+    try { return !!(F && !F.stub && (F.state === "on" || F.state === "fed")); } catch (e) { return false; }
+  }
+  function onSeen(d) {
+    if (!d || typeof d !== "object") return;
+    var t = now();
+    mem.anyAt = t;
+    if (d.who === "owner") {
+      mem.ownerAt = t;
+      if (typeof d.name === "string" && d.name.trim()) mem.ownerName = d.name.trim().slice(0, 40);
+    }
+  }
+
+  // ---------------------------------------------------------------- the place
+  var PLACES = { home: 1, away: 1, offline: 1 };
+  var st = (function () {
+    var o = load(KEY_PLACE) || {}, place = PLACES[o.place] ? o.place : "home";
+    return {
+      place: place, prev: place === "offline" ? (o.prev === "away" ? "away" : "home") : place, since: num(o.since) || 0,
+      foreign: place === "offline" && o.foreign === true, type: str(o.type), via: str(o.via), lastAt: num(o.lastAt) || 0,
+      lanSureAt: num(o.lanSureAt) || 0, jolt: num(o.jolt) || 0, outAt: num(o.outAt) || 0
+    };
+  })();
+  // memory only: the candidate place, the runs of LAN / Tailscale readings, «a LAN word may be stale» (after a pause, or a
+  // start long after her last reading: Java's word on the NAS can be older than the page)
+  var run = { cand: "", candN: 0, candAt: 0, lanFrom: 0, tsFrom: 0, unsure: !(st.lastAt && Math.abs(now() - st.lastAt) < CFG.pauseMs), savedAt: 0 };
+
+  function away() {
+    if (!LIVE) return false;
+    if (st.place === "away") return true;
+    if (st.place !== "offline") return false;
+    return st.foreign || st.prev === "away";   // no NAS: where she was last decides (mobile data is never home)
+  }
+  function savePlace(force, t) {
+    if (!force && t - run.savedAt < 60000 && t >= run.savedAt) return;
+    run.savedAt = t;
+    keep(KEY_PLACE, { place: st.place, prev: st.prev, since: st.since, foreign: st.foreign, type: st.type, via: st.via,
+      lastAt: st.lastAt, lanSureAt: st.lanSureAt, jolt: st.jolt, outAt: st.outAt });
+  }
+  function feedRaw() {   // the feed as Java made it: the optional fields plug's mapping leaves out (net.at, net.h24, t)
+    try { var r = P && typeof P.native === "function" ? P.native("diag") : null; return r && typeof r === "object" ? r : null; } catch (e) { return null; }
+  }
+  /** one reading: d = the "native" event's {net: {type, via}}, x = the raw net ({at, h24} when Java gives them) */
+  function classify(d, x) {
+    var n = d && d.net;
+    if (!n || typeof n !== "object") return null;
+    var type = n.type === "cell" || n.type === "none" ? n.type : "wifi";
+    var via = n.via === "lan" || n.via === "ts" ? n.via : "none";
+    x = x && typeof x === "object" ? x : null;
+    var h24 = x && typeof x.h24 === "boolean" ? x.h24 : null, at = x ? num(x.at) : null;
+    var foreign = type === "cell" || h24 === false;   // mobile data, or a Wi-Fi without the house's numbers: never home
+    var cls = type === "none" || via === "none" ? "offline" : foreign ? "away" : via === "lan" ? "home" : "away";
+    return { cls: cls, type: type, via: via, foreign: foreign, at: at && at > 0 ? at : 0 };
+  }
+  function step(r, t) {
+    if (!r) return false;
+    var wasPlace = st.place, wasAway = away();
+    var gap = st.lastAt ? t - st.lastAt : Infinity;
+    if (gap >= CFG.pauseMs) {   // she slept or was closed: she may have been carried; no run goes across the pause
+      run.unsure = true; run.lanFrom = 0; run.tsFrom = 0;
+      if (st.lastAt) st.jolt = Math.max(st.jolt, t);
+    }
+    st.lastAt = t; st.type = r.type; st.via = r.via;
+    if (r.foreign || r.type === "none") st.jolt = Math.max(st.jolt, t);   // mobile data or no network at all: she may be on the move
+    var outBefore = st.outAt;
+    if (r.cls !== "home") st.outAt = t;
+    if (r.cls === "home") { if (!run.lanFrom) run.lanFrom = t; } else run.lanFrom = 0;
+    var tsOnly = r.cls === "away" && !r.foreign;   // a Wi-Fi with the NAS over Tailscale: another Wi-Fi, or a LAN hiccup at home
+    if (tsOnly) { if (!run.tsFrom) run.tsFrom = t; } else run.tsFrom = 0;
+    var eff;
+    if (r.cls === "home") {
+      // the NAS answered on the house's Wi-Fi: only a fresh answer counts (after a pause the word can be the house's old one)
+      var fresh = r.at ? t - r.at <= CFG.lanFreshMs && r.at > outBefore : !run.unsure || t - run.lanFrom >= CFG.lanConfirmMs;
+      if (fresh) { st.lanSureAt = Math.max(st.lanSureAt, r.at || t); run.unsure = false; }
+      eff = fresh || st.place === "home" ? "home" : "";
+    } else if (tsOnly) {
+      var moved = !st.lanSureAt || st.jolt > st.lanSureAt || t - run.tsFrom >= CFG.tsConfirmMs;
+      eff = moved || st.prev === "away" ? "away" : "home";
+    } else eff = r.cls;
+    if (eff === "offline" && st.place === "offline") st.foreign = st.foreign || r.foreign;
+    if (eff === st.place) { run.cand = ""; run.candN = 0; }
+    else if (eff) {
+      if (run.cand !== eff) { run.cand = eff; run.candN = 1; run.candAt = t; }
+      else if (t - run.candAt >= CFG.readGapMs || t < run.candAt) { run.candN++; run.candAt = t; }
+      if (run.candN >= CFG.switchN) {
+        st.place = eff; st.since = t; run.cand = ""; run.candN = 0;
+        if (eff !== "offline") st.prev = eff;
+        st.foreign = eff === "offline" && r.foreign;
+      }
+    }
+    if (st.place !== wasPlace || away() !== wasAway) changed(wasPlace, wasAway, t);
+    else savePlace(false, t);
+    return true;
+  }
+  function changed(from, wasAway, t) {
+    savePlace(true, t);
+    var a = away();
+    try { if (P && typeof P.emit === "function") P.emit("place", { place: st.place, from: from, away: a }); } catch (e) { report(e, "emit"); }
+    showData();
+    if (a !== wasAway && !silent() && !night()) {   // what changed, on her screen (never at night: a network blip is no news)
+      if (a) card({ icon: icon(ICON.briefcase), title: "وضع الشغل", lines: ["من غير سارينة، وحاجات البيت ليك إنت بس"], ms: 6000 });
+      else if (st.place === "home") card({ icon: icon(ICON.house), title: "رجعنا البيت", lines: ["كل حاجة رجعت زي ما كانت"], ms: 5000 });
+    }
+  }
+
+  // ---------------------------------------------------------------- mobile data today (bytes, per local day)
+  var DAY_RE = /^\d{4}-\d\d-\d\d$/;
+  var data = (function () {
+    var o = load(KEY_DATA) || {}, days = o.days && typeof o.days === "object" ? o.days : {}, clean = {}, k;
+    for (k in days) if (days.hasOwnProperty(k) && DAY_RE.test(k) && num(days[k]) != null && days[k] >= 0) clean[k] = Math.round(days[k]);
+    return { day: DAY_RE.test(str(o.day)) ? o.day : "", last: num(o.last) || 0, carry: num(o.carry) || 0, at: num(o.at) || 0, days: clean, savedAt: 0 };
+  })();
+  function trimDays() {
+    var ks = Object.keys(data.days).sort();
+    while (ks.length > CFG.keepDays) delete data.days[ks.shift()];
+  }
+  function saveData(force, t) {
+    if (!force && t - data.savedAt < 60000 && t >= data.savedAt) return;
+    data.savedAt = t;
+    keep(KEY_DATA, { day: data.day, last: data.last, carry: data.carry, at: data.at, days: data.days });
+  }
+  /** b = the feed's mobile bytes today (Java keeps them per local day), t = now, tf = the feed's own time (Java's, or 0) */
+  var lastTf = 0;
+  function dataReading(b, t, tf) {
+    if (b == null || b < 0) return false;
+    if (tf && lastTf && tf < lastTf) return false;   // an older feed than one already counted
+    if (tf) lastTf = tf;
+    b = Math.round(b);
+    var when = tf && Math.abs(t - tf) <= 10 * 60000 ? Math.min(tf, t) : t, day = dayKey(when), newDay = false;
+    // no feed time: in the first 2 minutes of a day, a value that didn't drop is still yesterday's (made before midnight)
+    if (!tf && data.day && day > data.day && when - midnight(when) < 2 * 60000 && data.last > 0 && b >= data.last &&
+      data.day === dayKey(midnight(when) - 1)) day = data.day;
+    if (!data.day || day > data.day) {
+      if (data.day) data.days[data.day] = Math.max(data.days[data.day] || 0, data.carry + data.last);
+      data.day = day; data.last = b; data.carry = 0; newDay = true;
+    } else if (day === data.day) {
+      if (b < data.last) data.carry += data.last;   // the native count began again in the middle of the day: keep what was
+      data.last = b;
+    } else data.days[day] = Math.max(data.days[day] || 0, b);   // a late reading of an earlier day
+    data.at = t;
+    data.days[data.day] = data.carry + data.last;
+    trimDays();
+    saveData(newDay, t);
+    return true;
+  }
+  function dataToday(t) { return data.day && data.day === dayKey(t) ? data.carry + data.last : 0; }
+  function dec(x) {
+    var i = Math.floor(x), f = Math.round((x - i) * 10);
+    if (f >= 10) { i++; f = 0; }
+    return digits(i) + (f ? "٫" + digits(f) : "");
+  }
+  /** «٨٥ ميجا», «٢٫٤ ميجا», «١٫٢ جيجا» */
+  function mbText(b) {
+    var mb = Math.max(0, +b || 0) / 1048576;
+    if (mb >= 1000) return dec(Math.round(mb / 1024 * 10) / 10) + " جيجا";
+    if (mb >= 10) return digits(Math.round(mb)) + " ميجا";
+    return dec(Math.round(mb * 10) / 10) + " ميجا";
+  }
+  function dataText(t) { return "داتا النهارده: " + mbText(dataToday(t == null ? now() : t)); }
+
+  // ---------------------------------------------------------------- the counter on the screen (next to #mins, away only)
+  var CSS = "#officeData{position:fixed;left:64px;bottom:6px;display:none;font:500 12px/16px Manrope,system-ui,sans-serif;color:#fff;" +
+    "opacity:.32;pointer-events:none;z-index:7;white-space:nowrap;direction:rtl;transition:opacity .3s}" +   // under #status (8), over the night (6)
+    "body.face #officeData{opacity:.26}#officeData.on{display:block}" +
+    "#officeData svg{display:inline-block;width:12px;height:12px;fill:#fff;vertical-align:-2px;margin-left:4px}" +
+    ".plugcard.officehi .pcic svg{transform-origin:70% 90%;animation:officewave 2.4s ease-in-out 1}" +
+    "@keyframes officewave{0%,100%{transform:rotate(0)}15%{transform:rotate(18deg)}30%{transform:rotate(-8deg)}" +
+    "45%{transform:rotate(18deg)}60%{transform:rotate(-6deg)}75%{transform:rotate(12deg)}}";
+  var dataEl = null, minsLen = -1;
+  function doc() { return W.document && W.document.body ? W.document : null; }
+  function css() {
+    var d = doc();
+    if (!d || d.getElementById("officeStyle")) return;
+    var s = d.createElement("style");
+    s.id = "officeStyle";
+    s.textContent = CSS;
+    (d.head || d.documentElement).appendChild(s);
+  }
+  function placeData() {   // right after #mins («النهارده: ١٢ من ٩٠ دقيقة»), on the same line
+    var d = doc(), m = d && d.getElementById("mins"), x = 52;
+    if (!dataEl) return;
+    if (m && m.textContent) {
+      try { var r = m.getBoundingClientRect(); if (r.width > 0) x = r.right; } catch (e) {}
+      minsLen = m.textContent.length;
+    }
+    dataEl.style.left = Math.round(x + 12) + "px";
+  }
+  function watchMins() {   // talk.js rewrites #mins every second: move only when its length changed
+    try {
+      var d = doc(), m = d && d.getElementById("mins");
+      if (!m || typeof W.MutationObserver !== "function") return;
+      new W.MutationObserver(function () {
+        if (dataEl && away() && m.textContent.length !== minsLen) placeData();
+      }).observe(m, { childList: true, characterData: true, subtree: true });
+    } catch (e) { report(e, "mins"); }
+  }
+  function showData() {
+    var d = doc(), on = away();
+    if (!d || (!dataEl && !on)) return;
+    if (!dataEl) {
+      css();
+      dataEl = d.createElement("div");
+      dataEl.id = "officeData";
+      dataEl.setAttribute("dir", "rtl");
+      dataEl.setAttribute("aria-hidden", "true");
+      dataEl.innerHTML = icon(ICON.briefcase) + "<span></span>";
+      d.body.appendChild(dataEl);
+      watchMins();
+      try { W.addEventListener("resize", function () { if (dataEl && away()) placeData(); }); } catch (e) {}
+    }
+    if (on) { dataEl.lastChild.textContent = dataText(); placeData(); }
+    if (on) dataEl.classList.add("on"); else dataEl.classList.remove("on");
+  }
+
+  // ---------------------------------------------------------------- her prompt: where she is (context "place", order 20)
+  var AWAY_NOTE = "، وحواليكي زمايله: خليكي هادية ومؤدبة، وحاجات البيت ليه هو بس";
+  function placeFact() {
+    if (st.place === "home") return "إنتي في البيت";
+    var mb = st.type === "cell" ? "، وصرفنا " + mbText(dataToday(now())) + " داتا النهارده" : "";
+    if (st.place === "away") return (st.type === "cell" ? "إنتي في الشغل على الموبايل داتا" : "إنتي في الشغل على واي فاي هناك") + mb + AWAY_NOTE;
+    if (away()) return "إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي" + mb + AWAY_NOTE;
+    return "إنتي في البيت بس مش واصلة لجهاز البيت دلوقتي";
+  }
+
+  // ---------------------------------------------------------------- 1. the house is his: a guard on every tool call
+  function isHouseCall(fc, info) {
+    if (info && info.house) return true;
+    try {
+      if (P && typeof P.isHouse === "function" && P.isHouse(fc.name)) return true;
+      if (P && P.houseTools && P.houseTools.indexOf(fc.name) >= 0) return true;
+    } catch (e) {}
+    if (fc.name === "show_screen" || fc.name === "show") {
+      var a = fc.args && typeof fc.args === "object" ? fc.args : {};
+      return /^(cameras|camera|cams)$/i.test(str(a.name || a.what).trim());
+    }
+    return false;
+  }
+  function houseNo() {
+    var who = mem.ownerName ? "لـ" + mem.ownerName : "لصاحب البيت";
+    return "(حاجات البيت دي بعملها " + who + " بس، وهو مش قدامي دلوقتي: اعتذري بلطف في جملة واحدة قصيرة ومتعمليهاش. " +
+      "ولو هو اللي بيكلمك، قوليله يبصّلك ثانية ويطلبها تاني)";
+  }
+  function guard(fc, info) {
+    if (!fc || typeof fc.name !== "string" || !away() || !isHouseCall(fc, info)) return null;
+    if (ownerAgo(now()) <= CFG.houseMs) return null;
+    return { result: houseNo() };
+  }
+  /** the clock page's «Cameras» button at work without his face (app.js asks Office.houseOk() first): a card, no cameras */
+  function camsNo() {
+    card({ icon: icon(ICON.camOff), title: "الكاميرات لصاحب البيت بس", lines: ["لو إنت هو: بُصّ لي ثانية ودوس تاني"], ms: 5000 });
+    return true;
+  }
+
+  // ---------------------------------------------------------------- 2. a new face: a friendly hello, no police act
+  var hi = (function () { var o = load(KEY_HI) || {}; return { day: str(o.day), n: num(o.n) || 0, at: num(o.at) || 0, tids: {}, looks: [] }; })();
+  function trackLook(tid) {   // the new face's last 128 numbers (faces.js keeps them on its track), a copy, memory only
+    try {
+      var F = W.Faces, l = F && F.S && F.S.tracks;
+      if (!tid || !l || !l.length) return null;
+      for (var i = 0; i < l.length; i++) {
+        if (String(l[i].tid) !== tid) continue;
+        var e = l[i].embs, x = e && e.length ? e[e.length - 1] : null;
+        return x && x.length ? Array.prototype.slice.call(x) : null;
+      }
+    } catch (e2) {}
+    return null;
+  }
+  function greetedLook(look) {
+    try {
+      var C = W.Faces && W.Faces.C;
+      if (!C || typeof C.cosine !== "function") return false;
+      var th = typeof C.SAME === "number" ? C.SAME : 0.363;
+      for (var i = 0; i < hi.looks.length; i++) if (C.cosine(hi.looks[i], look) >= th) return true;
+    } catch (e) {}
+    return false;
+  }
+  /** once per person per day (the track, or the same face back later), one per 2 min, 40 a day */
+  function helloOk(tid, t) {
+    var day = dayKey(t);
+    if (hi.day !== day) { hi.day = day; hi.n = 0; hi.at = 0; hi.tids = {}; hi.looks = []; }
+    if (silent()) return false;
+    if (tid && hi.tids[tid]) return false;
+    var look = trackLook(tid);
+    if (look && greetedLook(look)) { if (tid) hi.tids[tid] = 1; return false; }
+    if (hi.n >= CFG.hiMax || (hi.at && t >= hi.at && t - hi.at < CFG.hiGapMs)) return false;
+    hi.n++; hi.at = t;
+    if (tid) hi.tids[tid] = 1;
+    if (look) { hi.looks.push(look); if (hi.looks.length > 60) hi.looks.shift(); }
+    keep(KEY_HI, { day: hi.day, n: hi.n, at: hi.at });
+    return true;
+  }
+  function herName() {
+    try {
+      var FV = W.FaridaVoice, T = W.Talk, v = T && T.S && T.S.conf ? T.S.conf.voice : undefined;
+      return FV && typeof FV.aiName === "function" && FV.aiName(v) === "فريد" ? "فريد" : "فريدة";
+    } catch (e) { return "فريدة"; }
+  }
+  var hiCount = 0;
+  function hello() {
+    if (silent()) return null;
+    var F = W.Face;
+    try { if (F && !F.stub && !F.sleeping) { F.set("happy", 3500); if (typeof F.bounce === "function") F.bounce(); } } catch (e) { report(e, "eyes"); }
+    // never his name on the screen at work: the name she calls him by may be a nickname, and colleagues read it
+    var nm = herName(), lines = [(nm === "فريد" ? "مساعد " : "مساعدة ") + "صاحب المكتب"];
+    try { if (P && typeof P.has === "function" && P.has("leave_message")) lines.push("لو عايز تسيبله رسالة قول «" + nm + "» وقولها"); } catch (e2) {}
+    var el = card({ icon: icon(ICON.wave), title: "أهلاً، أنا " + nm, lines: lines, ms: 7000 });
+    if (el && el.classList) { css(); el.classList.add("officehi"); }   // the hand in it waves once
+    hiCount++;
+    return el;
+  }
+  function police(info) {
+    if (!away()) return true;   // home: the police act as always (R22)
+    var t = now(), tid = info && info.tid != null ? String(info.tid) : "";
+    if (helloOk(tid, t)) later(hello, CFG.hiDelayMs);
+    return false;
+  }
+
+  // ---------------------------------------------------------------- 3. name checks: only with a face in front, rationed
+  var checkB = null, gatedB = null, chatterAt = 0;
+  function bucket(perHour, burst) {   // ≤ perHour in ANY hour: burst at once, the rest spread over the hour
+    burst = Math.max(1, Math.min(burst, perHour));
+    return { cap: burst, rate: Math.max(0, perHour - burst) / 3600000, n: burst, at: 0 };
+  }
+  function take(b, t) {
+    if (b.at && t > b.at) b.n = Math.min(b.cap, b.n + (t - b.at) * b.rate);
+    b.at = t;
+    if (b.n < 1 - 1e-9) return false;
+    b.n -= 1;
+    return true;
+  }
+  function chatter(t) {   // rationed while HE is in front: tell him how to reach her (a tap), at most once per 30 min
+    if ((chatterAt && t >= chatterAt && t - chatterAt < CFG.chatterCardMs) || ownerAgo(t) > CFG.checkFaceMs || silent() || night()) return;
+    chatterAt = t;
+    card({ icon: icon(ICON.tap), title: "الكلام كتير حواليّا", lines: ["بوفّر الداتا: لو مسمعتكش المس وشّي"], ms: 7000 });
+  }
+  function namecheck(info) {
+    if (!away()) return true;
+    var t = now();
+    if (info && info.gated) {   // the gated-Live fallback: never on office chatter, only with HIS face just now
+      if (ownerAgo(t) > CFG.gatedOwnerMs) return false;
+      return take(gatedB || (gatedB = bucket(CFG.gatedPerHour, 1)), t);
+    }
+    if (facesWork() && anyAgo(t) > CFG.checkFaceMs) return false;   // nobody in front: the talk around her isn't for her
+    if (take(checkB || (checkB = bucket(CFG.checksPerHour, CFG.checksBurst)), t)) return true;
+    chatter(t);
+    return false;
+  }
+
+  // ---------------------------------------------------------------- 5. no loud sound at work
+  function sounds(info) { return !(away() && info && LOUD[str(info.kind).toLowerCase()]); }
+  function wrapSiren() {   // faces.js's police act is the siren's only caller (policy "police"); this is the safety net
+    var F = W.Face;
+    if (!F || F.stub || typeof F.siren !== "function" || F.siren.office) return false;
+    var orig = F.siren, w = function () { if (away()) return undefined; return orig.apply(F, arguments); };
+    w.office = true;
+    F.siren = w;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- events
+  function onNative(d) {
+    if (!d || typeof d !== "object") return;
+    var t = now(), raw = feedRaw();
+    if (d.net) step(classify(d, raw && raw.net), t);
+    if (d.data && d.data.rxtx != null) dataReading(num(d.data.rxtx), t, raw ? num(raw.t) || 0 : 0);
+    showData();
+  }
+  function onMinute() {
+    showData();   // a new day starts at ٠, and the counter follows #mins
+    if (data.day) saveData(false, now());
+  }
+
+  // ---------------------------------------------------------------- the API
+  W.Office = {
+    API: 1,
+    cfg: CFG,
+    /** "home" | "away" | "offline" */
+    place: function () { return LIVE ? st.place : "home"; },
+    /** away from home: "away", or "offline" with the last place (or mobile data) out of the house */
+    away: away,
+    /** ms since his face was last in front (Infinity: not since she started) */
+    ownerSeenAgo: function () { return ownerAgo(now()); },
+    /** extra: ms since any face was in front (0 = one is there now) */
+    someoneSeenAgo: function () { return anyAgo(now()); },
+    /** extra: the house's things may go to whoever is in front now (home, or his face in the last 60 s) */
+    houseOk: function () { return !away() || ownerAgo(now()) <= CFG.houseMs; },
+    /** extra: the «Cameras» button refused at work (a card that says why) */
+    camsNo: camsNo,
+    /** extra: mobile data today, bytes; dataText() «داتا النهارده: ٨٥ ميجا»; mbText(bytes); dataDays() {day: bytes} */
+    dataToday: function () { return dataToday(now()); },
+    dataText: function () { return dataText(); },
+    mbText: mbText,
+    dataDays: function () { var o = {}, k; for (k in data.days) if (data.days.hasOwnProperty(k)) o[k] = data.days[k]; return o; },
+    /** extra: her heartbeat word (app.js `more("plc", …)`): home | away | offline | offline-out */
+    hb: function () { return st.place === "offline" && away() ? "offline-out" : st.place; },
+    /** extra: the fact her prompt gets */
+    fact: placeFact,
+    /** tests / checking her: one reading by hand ({net: {type, via}, data: {rxtx}}, raw {net: {at, h24}, t}, time ms) */
+    feed: function (d, raw, t) {
+      t = t == null ? now() : t;
+      if (d && d.net) step(classify(d, raw && raw.net), t);
+      if (d && d.data && d.data.rxtx != null) dataReading(num(d.data.rxtx), t, raw ? num(raw.t) || 0 : 0);
+      showData();
+      return st.place;
+    },
+    state: function () {
+      return { place: st.place, prev: st.prev, away: away(), since: st.since, foreign: st.foreign, type: st.type, via: st.via,
+        lastAt: st.lastAt, lanSureAt: st.lanSureAt, jolt: st.jolt, cand: run.cand, candN: run.candN, unsure: run.unsure,
+        hellos: hiCount, helloDay: hi.n, owner: !!mem.ownerName };
+    },
+    hello: hello
+  };
+
+  // ---------------------------------------------------------------- start (never throws)
+  try {
+    if (LIVE) {
+      P.context("place", placeFact, 20);
+      P.guard(guard);
+      P.policy("police", police);
+      P.policy("namecheck", namecheck);
+      P.policy("sounds", sounds);
+      P.on("native", onNative);
+      P.on("seen", onSeen);
+      P.on("minute", onMinute);
+      P.ui(function () { wrapSiren(); showData(); });
+    }
+  } catch (e) { report(e, "start"); }
+})();

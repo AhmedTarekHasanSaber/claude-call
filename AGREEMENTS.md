@@ -1145,7 +1145,49 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   cached JSON feed for the page ({bat {level, charging, plugged, temp}, net {type wifi|cell|none, via lan|ts|none}, mob =
   mobile MB today, lux}); bridge methods return cached values only, never a network call (it would block the page).
 
+- **Build 9 (Dec 20, the night he said «راجع كل عيوب فريدة … وضيف من عندك … لما اصحى عايزك تبهرني»; he takes her to
+  work that day).** New parts, each its own `<script>` after `room.js` (one that fails stops nothing; `FaridaDiag.need`):
+  - **`plug.js`, her plug-in core**: every new part registers through `FaridaPlug` only: voice tools (`tool`, guarded:
+    a part can't take her own tools' names), gadget screens (`screen` / `showScreen`, fetched by her eyes through app.js),
+    facts for her prompt (`context`), things to say at his NEXT «فريدة» (`later`, R1: she never speaks first), events
+    (open / close / speaking / seen / gone / minute / native / update / place / prayer / morning …) and policies
+    (`policy("namecheck" | "police" | "sounds" | "greet")`: any part's explicit false says no). It sees an update itself
+    (localStorage `plugVer` vs `FaridaNative.version()` → event "update" {from, to}). The native feed is normalised and
+    an identical reading within ~1 min is dropped. Talk / voice-tablet / app / faces / face changed by a few lines each
+    (hooks). New parts plug in here; never wire a part straight into talk.js again.
+  - **`office.js`, away from home = the office** (place from the native feed: home = the NAS answers on the house's
+    Wi-Fi; away = mobile data / the NAS only over Tailscale; 2 agreeing readings ≥ 5 s apart, so within ~1 min). Away:
+    the house's tools (send_command, desk, device_internet, house_status, the cameras) only with HIS face in front in
+    the last 60 s, else one polite sentence that they're his; a new face gets NO police act and no siren but a wave and
+    «أهلاً، أنا فريدة» (once per person per day); a colleague never takes his facts away (`forget`); the name check
+    only with a face in front, ≤ 40 an hour, the gated-Live fallback only with his face (office chatter never opens a
+    talk); no loud mood sounds; today's mobile MB small by her minutes. At home nothing changes.
+  - **`prayer.js`**: prayer times computed on the tablet (EGAS: Fajr 19.5°, Isha 17.5°, Shafi'i Asr; checked to the
+    minute against EGAS's Cairo table), the Hijri date (Umm al-Qura when the WebView has it, else tabular; `hijriAdjust`),
+    tool `prayer_times`, screen "prayer", a line under the clock's date, and at each prayer time 3 calm minutes (none of
+    her sounds, no police act, no greeting, a soft crescent). Never an adhan, never a word on her own.
+  - **`body.js` + `moments.js`**: her battery is her tummy (under 20 % off the charger: hungry eyes and the battery under
+    them; plugged in: she eats a bolt; full: «شبعت!»), the battery's heat (sweat / steam over 42 °C), the weather on her
+    skin (cold shiver, hot sweat, an umbrella before rain, a sneeze in dust; ≤ 1 per 2 h, someone in front, never at
+    night), tool `how_are_you` («عاملة إيه؟»). Props are Phosphor fill icons beside her eyes; NOTHING dims (R12).
+  - **`morning.js`**: the first time HIS face is seen after 05:00: a yawn, a stretch, a sun behind her eyes and a card
+    «صباح الفل يا <his name>» (date + Hijri, the weather + one word of advice, the next prayer, the minutes left, a warm
+    line; «مساء الفل» from 13:00); what she says waits for his «فريدة». Strangers never start it.
+  - **`whatsnew.js`**: after every update, the first face she sees gets a gift box beside her eyes that opens into
+    «اتعلمت حاجات جديدة!» with that build's lines (`WHATS_NEW[versionCode]`: **edit it with every build**, ≤ 6 short
+    Egyptian lines in her voice, the most striking first); tool `whats_new`; it waits for night, silence, a talk, another
+    screen, the 3 prayer-calm minutes and the morning card.
+  - Not in build 9 (written, not shipped): `timers.js` (alarms / timers / reminders: its new alarm tune is a NEW sound,
+    R23 needs his OK, and its page test failed 6 checks), lists, memory, messages, seasons, rock-paper-scissors.
+  - Tests: `build9_ui.js` (A: an old WebView loads every part, update 8 → 9 and «v9»; B: the parts' tools declared once
+    and answering; C: away within a minute, no police, house_status refused; D: the gift opens with build 9's lines; it
+    sets a fixed day clock, because the real one can fall in a prayer's calm minutes) and each part's own node test
+    (`plug_test.js`, `office_test.js`, `prayer_test.js`, `morning_test.js`, `body_test.js`, Cairo time; `ACORN=` /
+    `PHOSPHOR=` add the syntax and icon checks); all run from `page_ui.js`.
+
 ## Breakthroughs (things that took long to find; don't search again)
+- A Farida page test that depends on the time of day must set `FaridaPlug.clock`: the real clock can fall inside a
+  prayer's 3 calm minutes (build 9's gift test failed at 05:13 Cairo, just after Fajr) (Dec 20).
 - Farida's eyes "racing" (Dec 20): an explicit spring step of up to 50 ms is unstable for her stiff gaze springs once
   frames are ≥ ~37 ms apart (a busy tablet after an update): the swing grows every frame. Sub-step springs (≤ 8 ms).
 - A WebView bridge method (`@JavascriptInterface`) blocks the page's JS thread until it returns: never a network call or

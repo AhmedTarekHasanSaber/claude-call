@@ -220,6 +220,10 @@
     const owner = S.tracks.find((t) => t.pid && (byId(t.pid) || {}).role === "owner");
     for (const t of S.tracks) {
       const p = t.pid && byId(t.pid);
+      if (window.FaridaPlug) {   // build 9 (plug.js): who is in front, for the parts; the name stays on the tablet, in memory
+        if (p) FaridaPlug.emit("seen", { who: p.role === "owner" ? "owner" : "known", name: display(p), pid: p.id });
+        else if (t.unknownN >= 2 && now - t.first >= HOLD_STRANGER) FaridaPlug.emit("seen", { who: "stranger", pid: "t" + t.tid });
+      }
       if (window.Shush && Shush.silent) { t.greeted = t.policed = true; continue; }   // «shh»: no greeting, no police act, no question now, and none the moment she's let go
       if (p && !t.greeted) {
         t.greeted = true;
@@ -233,7 +237,8 @@
           t.asked = true; Face.set("curious", 3000);
           speak("(صاحب البيت قدامك ومعاه حد جديد إنتي مش عارفاه. اسأليه بهزار وخفة دم مين ضيفه ده، ولما تعرفي اسم الضيف نادي meet بالاسم ده.)", "guest");
           log("a new face with the owner: asked who");
-        } else startPolice(t, now);
+        } else if (!window.FaridaPlug || FaridaPlug.policy("police", { tid: t.tid })) startPolice(t, now);
+        else { Face.set("curious", 2500); log("a new face: no police act (a plug policy)"); }
       }
     }
     if (S.police && window.Shush && Shush.silent) endPolice("silent");
@@ -252,7 +257,7 @@
     if (now - (S.greet[p.id] || 0) < GREET_MS || (t.away != null && t.away < GREET_MS)) return;
     S.greet[p.id] = now; saveGreet();
     log("greet (" + p.role + ")" + (night() ? " at night: a look" : ""));
-    if (night()) { Face.set("happy", 2500); return; }
+    if (night() || (window.FaridaPlug && !FaridaPlug.policy("greet", { role: p.role }))) { Face.set("happy", 2500); return; }   // build 9: a part's calm minutes (prayer.js): a look, no greeting
     Face.set("joy", 2500); Face.bounce();
     const n = display(p);
     if (!speak(`(${n} لسه ظهر قدامك ${p.role === "owner" ? "(ده صاحب البيت)" : ""} وبقاله فترة مش هنا. سلّمي عليه باسمه «${n}» في جملة قصيرة ودودة بالمصري، وماتسأليش أسئلة كتير.)`, "greet")) {
@@ -300,7 +305,9 @@
     const t = S.tracks.slice().sort((a, b) => b.box.w - a.box.w)[0];
     if (t) return (t.pid && byId(t.pid)) || null;
     const o = S.people.find((p) => p.role === "owner");
-    return o && Date.now() / 1000 - (o.seen_at || 0) < 600 ? o : null;
+    // build 9 (office.js): at work, only when she saw him in the last minute (a colleague out of her sight may be talking)
+    const keep = window.Office && Office.away() ? 60 : 600;
+    return o && Date.now() / 1000 - (o.seen_at || 0) < keep ? o : null;
   }
   function tool(name, a) {
     a = a || {};
@@ -332,7 +339,8 @@
         return { result: r.added ? "ok" : "ok: كنتي فاكراها", scheduling: "SILENT" };
       }
       let r = C.forgetFact(p.notes || [], a.fact), q = p;
-      if (!r.removed) { const o = S.people.find((x) => x.role === "owner"); if (o && o !== p) { const r2 = C.forgetFact(o.notes || [], a.fact); if (r2.removed) { r = r2; q = o; } } }
+      // build 9 (office.js): at work, a colleague in front never takes his facts away
+      if (!r.removed && !(window.Office && Office.away())) { const o = S.people.find((x) => x.role === "owner"); if (o && o !== p) { const r2 = C.forgetFact(o.notes || [], a.fact); if (r2.removed) { r = r2; q = o; } } }
       if (r.removed) { q.notes = r.notes; changed(q); log("forgot " + r.removed + " fact(s)"); }
       return { result: r.removed ? "ok: اتشالت" : "مكانتش متسجلة عندك", scheduling: "SILENT" };
     }

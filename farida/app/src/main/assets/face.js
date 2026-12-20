@@ -213,6 +213,7 @@
   let ac = null;
   function chirp(notes, vol) {
     if (Face.muted) return;   // silent: not a sound
+    if (window.FaridaPlug && !FaridaPlug.policy("sounds", { kind: "chirp" })) return;   // build 9: a part's quiet time (prayer.js's calm minutes)
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === "suspended") ac.resume();
