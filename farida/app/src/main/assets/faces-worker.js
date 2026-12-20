@@ -91,6 +91,8 @@ async function shushCheck(m) {
     if (F.w >= 8 && Math.abs(c[0]) <= 2.6 && c[1] >= -4 && c[1] <= F.noseUp + 2) { near.push({ p, f }); break; }
   }
   const out = { ok: false, why: palms.length ? (near.length ? "no pose" : "no hand near a face") : "no hand", near: near.length, hands: 0 };
+  // build 13: where the open palms are (0..1 of the frame), for a wave «باي باي» (wave.js)
+  out.palms = palms.slice(0, 2).map((p) => ({ x: (p.x1 + p.x2) / 2 / m.fw, y: (p.y1 + p.y2) / 2 / m.fh, s: (p.x2 - p.x1) / m.fw }));
   for (const { p, f } of near.slice(0, 2)) {
     const c = H.handCrop(full, m.fw, m.fh, p);
     const r = await hand.run({ input_1: new ort.Tensor("float32", c.data, [1, H.HAND, H.HAND, 3]) });

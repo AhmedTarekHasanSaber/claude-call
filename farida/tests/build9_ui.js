@@ -110,7 +110,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const conf = { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3 };
-  const PARTS = ['FaridaPlug', 'Office', 'Prayer', 'Moments', 'Body', 'FaridaMorning', 'FaridaWhatsNew', 'FaridaTie'];
+  const PARTS = ['FaridaPlug', 'Office', 'Prayer', 'Moments', 'Body', 'FaridaMorning', 'FaridaWhatsNew', 'FaridaTie', 'FaridaAlive'];
 
   // ===== A. an old WebView: every part loads, no error, the update 8 → 9 seen
   {
@@ -198,6 +198,27 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   await page.waitForTimeout(3000);
   const tie2 = await page.evaluate(() => ({ place: Office.place(), worn: FaridaTie.worn, cls: document.getElementById('tie').className, offs: FaridaTie.offs, kept: localStorage.getItem('tieOn') }));
   check(tie2.place === 'home' && !tie2.worn && tie2.cls === '' && tie2.offs === 1 && tie2.kept === '0', 'E: home again → the tie comes off: ' + JSON.stringify(tie2));
+
+  // ===== F (build 13). a wave → «باي باي» back; left alone 10 min → bored acts; back at the desk → happy
+  const al = await page.evaluate(() => {
+    const out = {};
+    if (Face.dozing || Face.sleeping) try { Face.mode('idle'); } catch (e) {}
+    if (window.Lamp) Lamp.busy = false;   // the lamp's pull may still be moving from E
+    const t = Date.now(), xs = [.45, .58, .44, .59, .45];
+    xs.forEach((x, i) => Wave.push(t + i * 260, [{ x, y: .4, s: .2 }]));
+    out.wave = FaridaAlive.waves; out.fx1 = Fx.last && Fx.last.name;
+    [.4, .45, .5, .55].forEach((x, i) => Wave.push(t + 20000 + i * 260, [{ x, y: .4, s: .2 }]));
+    out.slide = FaridaAlive.waves;
+    const c0 = FaridaPlug.clock; FaridaPlug.clock = () => new Date(c0().getTime() + 11 * 60000);
+    FaridaAlive.tick(); out.bored = FaridaAlive.bored; out.fx2 = Fx.last && Fx.last.name;
+    out.st = FaridaAlive.status();
+    FaridaPlug.clock = c0;
+    out.names = ['puff', 'knock', 'byebye', 'welcome'].filter((n) => Fx.names.indexOf(n) >= 0).length;
+    out.busy = { doz: Face.dozing, ui: window.FaridaUI && FaridaUI.mode, talk: window.Talk && Talk.state, sil: window.Shush && Shush.silent };
+    return out;
+  });
+  check(al.wave === 1 && al.fx1 === 'byebye' && al.slide === 1, 'F: a wave gets «باي باي» back, a hand just moving across does not: ' + JSON.stringify(al));
+  check(al.bored === 1 && /^(puff|knock|yawn|stretch|peek|look_around|dizzy)$/.test(al.fx2) && al.names === 4, 'F: alone 10 min → a bored act: ' + JSON.stringify(al));
 
   fails.push(...errs);
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));

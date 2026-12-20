@@ -1,5 +1,5 @@
 {
- "versionCode": 12,
- "sha256": "65ea81d814b188d83543b866d847bec5793d85a62e50dab103b2720e54141323",
- "notes": "Name check over Java (the WebView fetch to Google failed), Tailscale restarts after a network change or 3 misses, camera preview no longer leaves a black box over her eye"
+ "versionCode": 13,
+ "sha256": "e3db36d87e70f8cdd86158e13c731b9b6a9fd4dd9b22325a7bcb0d50640f14d1",
+ "notes": "Alive: waves bye back, bored acts after 10 min alone (puff, knock...), happy when he comes back to the desk; enrollment survives a crash and waits for the models; name-check errors carry Google's reason"
 }

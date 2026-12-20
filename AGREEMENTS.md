@@ -1211,6 +1211,14 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   report), her Tailscale (`:ts`) is started fresh on a new network or after 3 misses over it (`Ts.restart`, ≤ 1 per
   5 min, logged «tailscale: started again»), and the camera preview (`#campeek`) lets go of its video when hidden: the
   Huawei WebView drew it as a black box over her left eye (his photo).
+- **Build 13 (Dec 20): alive** (his ideas above, now built): `alive.js` (`FaridaAlive`, `window.Wave`): a wave of his
+  hand (the palms faces-worker now returns with each hand look; ≥ 2 side-to-side turns of ≥ 4 % of the frame in 3 s) →
+  Fx `byebye`; nobody talks to / touches her for 10 min → a bored act (Fx `puff` blows, `knock` taps the glass twice from
+  inside, yawn, stretch, peek…, again every 8-12 min); nobody in front for 3 min then someone → Fx `welcome` (+ sparkle
+  when it's him). «عرّفها عليّا» is kept across a crash (localStorage `facesEnrollPending`, ≤ 30 min) and its 3 minutes
+  start when the face models are ready. Test: `build9_ui.js` F. Seen at 08:47 on 11: she reached the NAS over
+  Tailscale from the office, but BOTH face runtimes crashed her WebView renderer while loading (models off for 6 h), and
+  the name check now gets 429 from Google (its reason is in her report from 13).
 - **Don't ask him what is already written here** (he said Dec 20 «انت بتضيع context مهم دايما»): at work she is on
   MOBILE DATA (Dec 19 «هيشتغل بره البيت عال data»), cloud Claude has full control of her (no tests on his side unless
   nothing else can tell), and every reply is مصري. Read this file before asking him anything about her.

@@ -509,7 +509,7 @@
       if (r.status === 404 || (r.status === 400 && m !== CHECK.models[CHECK.models.length - 1])) continue;
       if (!r.ok) {
         let why = ""; try { why = await r.text(); } catch (e) {}
-        throw Object.assign(new Error("http " + r.status), { code: r.status, daily: /per.?day|PerDay|daily/i.test(why) });
+        throw Object.assign(new Error("http " + r.status + " " + m + ": " + String(why).replace(/\s+/g, " ").slice(0, 140)), { code: r.status, daily: /per.?day|PerDay|daily/i.test(why) });
       }
       const j = await r.json(), txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map((p) => p.text || "").join("");
       let o = {}; try { o = JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch (e) { o = { text: txt, called: false }; }
@@ -557,7 +557,7 @@
     try { r = await nameCheck(pcm); S.netDown = false; S.checkErr = ""; G.errRun = 0; G.st = "ok"; }
     catch (e) {
       S.checkErr = String(e.code != null ? e.code : e.message);
-      S.checkWhy = String(e.message || "").slice(0, 160);   // build 12: the real reason, for her report
+      S.checkWhy = String(e.message || "").slice(0, 220);   // build 12: the real reason, for her report
       G.errRun++; G.st = "e" + S.checkErr;
       if (e.code === 0) { S.netDown = true; S.checkOff = Date.now() + 30000; }
       else if (e.code === 429) S.checkOff = Date.now() + (e.daily ? 30 * 60000 : 60000);   // the minute's share: back in a minute

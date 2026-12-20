@@ -1,5 +1,5 @@
 // Farida build 8 (he said Dec 20: «خليها تتعلم انيميشن كتير عالشاشه»): her little animations, around her eyes, in their
-// style (soft light on black, her cyan, round shapes). 21 of them:
+// style (soft light on black, her cyan, round shapes). 21 of them (+ puff, knock, byebye, welcome in build 13):
 //   life:    yawn, stretch, look_around, wink, giggle, sneeze, dizzy, surprised, peek, bounce, sparkle
 //   feeling: love (hearts), confetti, music (notes)
 //   weather: rain, sun, snow, shiver (cold), sweat (hot)
@@ -130,10 +130,42 @@
     sparkle: { dur: 1600, start(o) { const f = F(); f.set("pleased", 1400); o.e = eyes(); o.p = Array.from({ length: 12 }, (_, i) => ({ d: R(0, .45), side: i % 2 ? 1 : -1, a: R(0, Math.PI * 2), r: R(1.1, 1.7), s: R(7, 15) })); },
       draw(o, t) { for (const p of o.p) { const k = Math.max(0, (t - p.d) / (1 - p.d)); if (!k) continue; const e = o.e[p.side < 0 ? 0 : 1];
         ctx.fillStyle = `rgba(${CYAN},${bump(k)})`; spark(e.x + Math.cos(p.a) * e.a * p.r, e.y + Math.sin(p.a) * e.b * p.r * .8, p.s * bump(k)); } } },
+    // ---- build 13 (he said Dec 20: bored when left alone; «باي باي» back; happy to see him again)
+    // puff: cheeks fill (eyes squeeze up), then a long blow of air to the side, little swirls drifting off
+    puff: { dur: 3200, start(o) { const f = F(); f.set("squint", 1200); f.look(0, .2, 1100); o.e = eyes(); o.side = Math.random() < .5 ? -1 : 1;
+        at(1200, () => { f.set("pleased", 1600); f.look(o.side * .5, .1, 1200); }); at(2700, () => f.blink()); },
+      draw(o, t) { const m = mid(o.e);
+        if (t < .37) { const k = ease(t / .37); for (const side of [-1, 1]) glowDot(m.x + side * m.s * 2.2, m.y + m.s * 1.2, m.s * (.25 + .55 * k), PINK, .35 * k); return; }
+        const k = (t - .37) / .63, x0 = m.x + o.side * m.s * .2, y0 = m.y + m.s * 1.35;
+        ctx.strokeStyle = `rgba(${CYAN},${.8 * (1 - k)})`; ctx.lineWidth = 3; ctx.lineCap = "round";
+        for (let i = 0; i < 4; i++) { const d = ease(Math.min(1, k * 1.4 - i * .12)); if (d <= 0) continue;
+          const x = x0 + o.side * d * m.s * (2.2 + i * .5), y = y0 + (i - 1.5) * m.s * .22, r = m.s * (.12 + .1 * d);
+          ctx.beginPath(); ctx.moveTo(x0 + o.side * d * m.s * .6, y); ctx.lineTo(x - o.side * r, y); ctx.arc(x, y - r, r, Math.PI / 2, Math.PI / 2 + o.side * Math.PI * 1.5, o.side < 0); ctx.stroke(); } } },
+    // knock: she leans to the glass and knocks twice from inside (two rings + a soft tick each), «انت فين؟»
+    knock: { dur: 2600, start(o) { const f = F(); f.set("curious", 2400); f.shift(0, -.1); o.e = eyes(); o.x = R(.35, .65); o.y = R(.3, .5);
+        for (const ms of [600, 950]) at(ms, () => { f.shake && f.shake(); try { f.chirp && !f.muted && f.chirp([[180, 150, .05]], .12); } catch (e) {} });
+        at(2000, () => { f.shift(0, 0); f.look(0, 0, 500); }); },
+      draw(o, t, ms) { const x = W * o.x, y = H * o.y;
+        for (const k0 of [600, 950]) { const k = (ms - k0) / 900; if (k <= 0 || k >= 1) continue;
+          ctx.strokeStyle = `rgba(255,255,255,${.7 * (1 - k)})`; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(x, y, 10 + k * Math.min(W, H) * .12, 0, Math.PI * 2); ctx.stroke();
+          glowDot(x, y, 26 * (1 - k), "255,255,255", .5 * (1 - k)); } } },
+    // byebye: happy closed eyes and a little glowing hand waving under them
+    byebye: { dur: 3000, start(o) { const f = F(); f.set("happy", 2800); f.bounce(); o.e = eyes(); },
+      draw(o, t, ms) { const m = mid(o.e), a = bump(t) * 1.2, x = m.x + m.s * 1.9, y = m.y + m.s * 1.55, s = m.s * .55, rot = Math.sin(ms / 140) * .45;
+        ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = `rgba(${GOLD},${Math.min(1, a)})`;
+        ctx.beginPath(); ctx.ellipse(0, 0, s * .55, s * .6, 0, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 4; i++) { const fx = (i - 1.5) * s * .28; ctx.beginPath(); ctx.ellipse(fx, -s * .75, s * .11, s * .32, (i - 1.5) * .12, 0, Math.PI * 2); ctx.fill(); }
+        ctx.beginPath(); ctx.ellipse(s * .6, -s * .1, s * .1, s * .28, .9, 0, Math.PI * 2); ctx.fill(); } },
+    // welcome: he came back to the desk: eyes jump wide, then joy, sparkles round them
+    welcome: { dur: 2400, start(o) { const f = F(); f.set("surprised", 450); at(450, () => { f.set("joy", 1800); f.bounce(); at(350, () => f.bounce()); });
+        o.e = eyes(); o.p = Array.from({ length: 14 }, (_, i) => ({ d: R(.15, .5), side: i % 2 ? 1 : -1, a: R(0, Math.PI * 2), r: R(1.2, 1.9), s: R(8, 16) })); },
+      draw(o, t) { for (const p of o.p) { const k = Math.max(0, (t - p.d) / (1 - p.d)); if (!k) continue; const e = o.e[p.side < 0 ? 0 : 1];
+        ctx.fillStyle = `rgba(${GOLD},${bump(k)})`; spark(e.x + Math.cos(p.a) * e.a * p.r, e.y + Math.sin(p.a) * e.b * p.r * .8, p.s * bump(k)); } } },
   };
   X.names = Object.keys(LIB);
   const ALIAS = { yawning: "yawn", hearts: "love", heart: "love", notes: "music", dance: "music", party: "confetti", celebrate: "confetti",
-    cold: "shiver", hot: "sweat", star: "stars", night: "stars", sunny: "sun", snowing: "snow", raining: "rain", hide: "peek" };
+    cold: "shiver", hot: "sweat", star: "stars", night: "stars", sunny: "sun", snowing: "snow", raining: "rain", hide: "peek", blow: "puff", bye: "byebye", wave: "byebye", knock_knock: "knock", hello: "welcome" };
 
   // ---- the one loop (only while something plays)
   let looping = false;

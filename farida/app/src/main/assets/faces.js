@@ -210,7 +210,7 @@
   function think(now) {
     // the owner, from his phone: the next clear single face held ≥ 1.5 s
     if (S.enroll) {
-      if (now > S.enroll.until) { S.enroll = null; log("enroll: timed out"); }
+      if (S.enroll.until && now > S.enroll.until) { S.enroll = null; pend(0); log("enroll: timed out"); }
       else if (S.tracks.length === 1) {
         const t = S.tracks[0];
         if (t.clear && now - t.first >= HOLD_OWNER && t.embs.length >= 3) enrollOwner(t, now);
@@ -276,7 +276,7 @@
     }
     for (const e of t.embs) C.addEmb(o, e, OWNER_MAX);
     t.pid = o.id; t.greeted = true; t.cand = o.id; S.greet[o.id] = now; saveGreet();
-    S.enroll = null;
+    S.enroll = null; pend(0);
     changed(o);
     log("owner enrolled (" + o.emb.length + " faces)");
     Face.set("joy", 3500); Face.bounce();
@@ -369,12 +369,25 @@
     if (e <= seenE) return;
     try { localStorage.setItem("facesEnroll", String(e)); } catch (x) {}
     const age = Date.now() / 1000 - e;
-    if (age > 180 || age < -600) { log("enroll: too old"); return; }
-    S.enroll = { at: e, until: Date.now() + 180000 - Math.max(0, age) * 1000 };
-    for (const t of S.tracks) t.first = Date.now();   // held from now on
-    log("enroll: looking for him");
-    Face.set("curious", 3000); Face.bounce();
+    if (age > ENROLL_WAIT || age < -600) { log("enroll: too old"); return; }
+    startEnroll(e);
   }
+  // build 13 (Dec 20: he pressed «عرّفها عليّا» while her models were still loading, the page crashed, and she never
+  // learned him): the request is kept (localStorage, ≤ 30 min) across a crash / restart, and its 3 minutes start only
+  // once the face models are ready.
+  const ENROLL_WAIT = 1800;
+  function pend(e) { try { e ? localStorage.setItem("facesEnrollPending", String(e)) : localStorage.removeItem("facesEnrollPending"); } catch (x) {} }
+  function startEnroll(e) {
+    pend(e);
+    S.enroll = { at: e, until: S.state === "on" ? Date.now() + 180000 : 0 };
+    for (const t of S.tracks) t.first = Date.now();   // held from now on
+    log("enroll: looking for him" + (S.enroll.until ? "" : " (once the models are ready)"));
+    try { Face.set("curious", 3000); Face.bounce(); } catch (x) {}
+  }
+  setTimeout(() => {   // a request from before a crash / restart
+    let e = 0; try { e = +localStorage.getItem("facesEnrollPending") || 0; } catch (x) {}
+    if (e && Date.now() / 1000 - e < ENROLL_WAIT && !S.enroll) startEnroll(e); else if (e) pend(0);
+  }, 0);
 
   // ---- the camera → the worker (≤ 3 checks a second, only while someone may be there)
   const big = document.createElement("canvas"), small = document.createElement("canvas");
@@ -436,7 +449,7 @@
     if (!fresh.length) { if (H.holder) H.holder.reset(); return; }
     // a hand near a mouth is looked at quickly day AND night: the Holder wants 4 looks within 3 s, so the night's 1.5 s
     // cadence alone could never hold the pose (build 9: the gesture didn't work 23:00-06:00)
-    if (now - H.last < (H.near && now - H.near < 2000 ? 280 : night() ? 1500 : 1000)) return;
+    if (now - H.last < ((H.near && now - H.near < 2000) || (H.palmAt && now - H.palmAt < 3000) ? 260 : night() ? 1500 : 1000)) return;
     H.busy = true; H.last = now;
     try {
       const fw = Math.min(640, v.videoWidth), fh = Math.round(fw * v.videoHeight / v.videoWidth);
@@ -446,6 +459,8 @@
       const r = await ask({ op: "shush", full, fw, fh, faces: fresh, base: BASE }, [full]);
       const x = r.shush; H.checks++; H.ms = x.ms; H.why = x.why;
       if (x.near) H.near = Date.now();
+      if (x.palms && x.palms.length) H.palmAt = Date.now();   // build 13: a hand up: look quickly, it may be waving
+      try { window.Wave && Wave.push(Date.now(), x.palms || []); } catch (e) {}
       if (!H.holder) H.holder = HC.Holder();
       if (H.holder.push(Date.now(), x)) { log("shush: held (" + x.deg + "° across " + x.across + ", " + x.ms + " ms)"); Sh.on("gesture"); }
     } catch (e) { log("shush: " + e.message); H.fails = (H.fails || 0) + 1; if (H.fails >= 5) { H.off = true; log("shush: off (models)"); } }
@@ -459,7 +474,7 @@
   }
 
   function onModels(m) {
-    if (m.op === "ready") { guardDone(); S.state = "on"; S.ort = m.ort || ""; S.simd = !!m.simd; log("models ready (" + S.ort + ")" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
+    if (m.op === "ready") { guardDone(); S.state = "on"; if (S.enroll && !S.enroll.until) { S.enroll.until = Date.now() + 180000; log("enroll: models ready, looking for him now"); } S.ort = m.ort || ""; S.simd = !!m.simd; log("models ready (" + S.ort + ")" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
     if (m.op === "error" && !m.id) {
       S.err = String(m.error || "").slice(0, 120);
       if (!S.inPage) { log("worker: " + m.error + ", trying in the page"); inPage(); return; }
