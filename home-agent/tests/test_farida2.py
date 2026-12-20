@@ -1,7 +1,7 @@
 """Farida 2, phase 1 (Dec 19): the tablet talks like the call's فريدة through the NAS's LAN server.
 python3.11 -W error::ResourceWarning -m unittest home-agent/tests/test_farida2.py"""
 from unittest import mock
-import io, json, os, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
+import io, json, os, shutil, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
@@ -9,7 +9,12 @@ import agent  # noqa: E402
 # other test classes replace these for good; ours run on the real ones (taken before any test ran)
 REAL = {k: getattr(agent, k) for k in ("report", "diag", "handle", "devices", "devices_state")}
 REAL_PUBLISH = agent.ntfy.publish
+REAL_PROBE, REAL_RUN = agent._probe, agent.subprocess.run
 KEY, OTHER, GEMINI = "a" * 64, "b" * 64, "AIzaTESTKEY0123456789abcdefghijkl"
+
+
+def jload(path):   # a JSON file read and closed (the run is -W error::ResourceWarning clean)
+    with open(path, encoding="utf-8") as fh: return json.load(fh)
 
 
 class Farida2(unittest.TestCase):
@@ -34,7 +39,14 @@ class Farida2(unittest.TestCase):
         agent.FARIDA_MIND, agent.FARIDA_MIND_PENDING = os.path.join(self.d, "farida_mind.json"), os.path.join(self.d, "farida_mind_pending.json")
         agent._mind.update(talks=[], heard=[], store=None, dirty=False, last=0.0, day="", n_day=0, off_until=0.0, err="", model="", res="",
                            talk_end=0.0, night="", loaded=False)
-        agent._ears.update(ok=False, t=0.0, start=time.time(), starts=0, n=0, fail=0, ms=[], err="", model="", down=0.0)
+        agent._ears.update(ok=False, t=0.0, start=time.time(), starts=0, n=0, fail=0, ms=[], err="", model="", down=0.0,
+                           ver="", v=0, ctx=0, redo="", why={}, q=[], db=[], names=0, v1=0, retry=0)
+        # build 23: her Gemini models from Google's list: a file in the temp folder, never the network in a test
+        self.saved["GMODELS_FILE"] = agent.GMODELS_FILE; agent.GMODELS_FILE = os.path.join(self.d, "gemini_models.json")
+        agent._gmod.update({"check": [], "live": [], "at": 0, "file": None, "loaded": False, "try": 0.0, "busy": False, "err": ""})
+        self.gfetch = []
+        self.gpatch = mock.patch.object(agent, "_gmod_fetch", side_effect=lambda key, timeout=30: self.gfetch.append(key) or (None, "offline in tests"))
+        self.gpatch.start(); self.addCleanup(self.gpatch.stop)
         self.diag, self.pub = [], []
         for k, v in REAL.items(): setattr(agent, k, v)
         agent.diag = lambda *a: self.diag.append(" ".join(map(str, a)))
@@ -140,11 +152,16 @@ class Farida2(unittest.TestCase):
         agent.devices(m)
         return self.pub[-1][1]
 
+    def conf_json(self):   # /farida/conf.json without build 23's "models" / "hear" (checked on their own)
+        c = self.req("/farida/conf.json")[1]
+        self.assertEqual((set(c["models"]), c["hear"]), ({"check", "live", "at"}, {"v": 2}))
+        return {k: v for k, v in c.items() if k not in ("models", "hear")}
+
     def test_conf_round_trip_and_version(self):
-        self.assertEqual(self.req("/farida/conf.json")[1], {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0})
+        self.assertEqual(self.conf_json(), {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0})
         a = self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})
         self.assertEqual(a["farida_conf"], {"v": 1, "key": True}); self.assertIn("state", a)
-        self.assertEqual(self.req("/farida/conf.json")[1], {"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة", "enroll": 0, "forget": [], "v": 1})
+        self.assertEqual(self.conf_json(), {"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة", "enroll": 0, "forget": [], "v": 1})
         self.assertEqual(os.stat(agent.FARIDA_CONF).st_mode & 0o777, 0o600)
         m0 = os.stat(agent.FARIDA_CONF).st_mtime_ns; time.sleep(0.02)
         self.assertEqual(self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})["farida_conf"]["v"], 1)
@@ -272,7 +289,7 @@ class Farida2(unittest.TestCase):
         """build 18: his 12 looks reach the NAS; new looks / seen times alone wait in memory ≤ 30 min before the NVMe"""
         ppl = [self.person("p1", "سامي تجربة", "owner", 12, [])]
         self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)
-        self.assertEqual(len(json.load(open(agent.FARIDA_PEOPLE))[0]["emb"]), 12)
+        self.assertEqual(len(jload(agent.FARIDA_PEOPLE)[0]["emb"]), 12)
         m0 = os.stat(agent.FARIDA_PEOPLE).st_mtime_ns; time.sleep(0.02)
         ppl2 = [self.person("p1", "سامي تجربة", "owner", 11, [])]; ppl2[0]["seen_at"] = 1797760000
         self.assertEqual(self.req("/farida/people", ppl2, method="PUT")[1]["changed"], True)
@@ -280,10 +297,10 @@ class Farida2(unittest.TestCase):
         view = agent._farida_people_view()
         self.assertEqual((view[0]["pics"], view[0]["seen_at"]), (11, 1797760000))   # but the phone sees it now
         agent._farida_people_flush()
-        self.assertEqual(len(json.load(open(agent.FARIDA_PEOPLE))[0]["emb"]), 11)
+        self.assertEqual(len(jload(agent.FARIDA_PEOPLE)[0]["emb"]), 11)
         agent._FARIDA_MEM["wrote"] = time.time() - 1801; ppl2[0]["seen_at"] = 1797760100
         self.req("/farida/people", ppl2, method="PUT")
-        self.assertEqual(json.load(open(agent.FARIDA_PEOPLE))[0]["seen_at"], 1797760100)   # 30 min on: written
+        self.assertEqual(jload(agent.FARIDA_PEOPLE)[0]["seen_at"], 1797760100)   # 30 min on: written
 
     def test_people_round_trip(self):
         self.assertEqual(self.req("/farida/people"), (200, []))   # nothing yet: the tablet keeps her own
@@ -483,8 +500,8 @@ class Farida2(unittest.TestCase):
         agent.FARIDA_APK, agent.FARIDA_APK_INFO = os.path.join(self.d, "f.apk"), os.path.join(self.d, "f.json")
         try:
             data = b"PK" + bytes(range(256)) * 40
-            open(agent.FARIDA_APK, "wb").write(data)
-            json.dump({"versionCode": 8, "sha256": "ab" * 32}, open(agent.FARIDA_APK_INFO, "w"))
+            with open(agent.FARIDA_APK, "wb") as fh: fh.write(data)
+            with open(agent.FARIDA_APK_INFO, "w") as fh: json.dump({"versionCode": 8, "sha256": "ab" * 32}, fh)
             r = urllib.request.Request(f"http://127.0.0.1:{self.port}/farida/app.apk", headers={"Range": "bytes=1000-"})
             with urllib.request.urlopen(r, timeout=10) as resp:
                 self.assertEqual(resp.status, 206); self.assertEqual(resp.read(), data[1000:])
@@ -657,10 +674,10 @@ class Farida2(unittest.TestCase):
         b = self.phone_op({"op": "farida_fact_del", "id": "p1", "fact": "بيحب الشاي بالنعناع"})
         self.assertEqual(b["result"], "✓ فريدة نسيت دي")
         self.assertEqual([x["t"] for x in b["farida_facts"]["facts"]], ["بيحب الكشري"])
-        self.assertEqual(json.load(open(agent.FARIDA_PEOPLE))[0]["notes"], [])       # off the NAS's copy of her notes
+        self.assertEqual(jload(agent.FARIDA_PEOPLE)[0]["notes"], [])       # off the NAS's copy of her notes
         ppl = [self.person("p1", "سامي تجربة", "owner", 2, ["بيحب الشاي بالنعناع"])]   # her next backup still has it
         self.req("/farida/people", ppl, method="PUT")
-        self.assertEqual(json.load(open(agent.FARIDA_PEOPLE))[0]["notes"], [])       # stays out
+        self.assertEqual(jload(agent.FARIDA_PEOPLE)[0]["notes"], [])       # stays out
         self.assertIn({"pid": "p1", "t": "بيحب الشاي بالنعناع"}, self.req("/farida/mind.json")[1]["gone"])   # the tablet drops it too
         with mock.patch.object(agent, "_gem_json", return_value={"people": [{"id": "p1", "add": ["بيحب الشاي بالنعناع"]}]}):
             agent._mind["talks"] = [{"at": time.time(), "who": ["p1"], "place": "home", "lines": [{"r": "he", "t": "x"}]}]
@@ -715,6 +732,845 @@ class Farida2(unittest.TestCase):
             return str(e.exception)
         self.assertTrue(per(agent.MIND_MODELS).startswith("quota day (limit 20) "))
         self.assertTrue(per(agent.MIND_MODELS[1:]).startswith("quota (limit 20) "))   # one per minute: try again sooner
+
+
+    # -- build 23: her ears v2 (ears.py redeployed when it changes; mu-law; why / name; the name rule here) --
+    def ears_srv(self, ping, post):
+        """a stand-in farida-ears: GET /ping answers ping() (a dict, or None = a 500), POST /hear answers post(body) =
+        (code, dict), or "drop" = the connection closed with no answer"""
+        import http.server
+        got = []
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def _send(self, code, o):
+                b = json.dumps(o, ensure_ascii=False).encode(); self.send_response(code); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+            def do_GET(self):
+                o = ping()
+                self._send(200, o) if o is not None else self._send(500, {"error": "x"})
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"]))); got.append(body)
+                r = post(body)
+                if r == "drop": self.close_connection = True; return
+                self._send(*r)
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
+        agent.EARS_PORT = srv.server_address[1]
+        return got
+
+    def test_ears_redeploys_a_changed_script(self):
+        """Dec 20: the agent wrote a new ears.py but the old container kept answering, so it never ran: the container says
+        which ears.py it runs (/ping ver) and one that runs another is made again, once per version; «ears restart» always"""
+        saved = agent.EARS_DIR; agent.EARS_DIR = os.path.join(self.d, "ears"); self.addCleanup(setattr, agent, "EARS_DIR", saved)
+        ping = {"model": "small", "n": 3}   # build 20's ears.py: no ver / v
+        self.ears_srv(lambda: ping, lambda b: (200, {}))
+        runs, free = [], [1000]
+        def run(cmd, **kw):
+            runs.append(cmd[-1]); return mock.Mock(stdout="9c1e5d", stderr="")
+        with mock.patch.object(agent.subprocess, "run", side_effect=run), mock.patch.object(agent, "_mem_free_mb", side_effect=lambda: free[0]):
+            agent._ears["start"] = 0.0
+            self.assertFalse(agent.ears_ensure())
+            self.assertEqual(len(runs), 1); self.assertIn('[ "1" != 1 ]', runs[0])   # made again now (1000 MB: the old one gives its 900 back)
+            with open(os.path.join(agent.EARS_DIR, "ears.py"), "rb") as fh:
+                self.assertEqual(agent.hashlib.sha256(fh.read()).hexdigest()[:12], agent.EARS_VER)   # what its /ping will say
+            self.assertTrue(any("farida ears: started" in d and "older ears.py (v1, now " + agent.EARS_VER in d for d in self.diag))
+            self.assertEqual((agent._ears["redo"], agent._ears["ok"]), (agent.EARS_VER, False))
+            agent._ears["start"] = 0.0
+            self.assertTrue(agent.ears_ensure())                                       # still the old one: not again (once per deploy)
+            self.assertEqual(len(runs), 1); self.assertIn("still an older", agent._ears["err"])
+            ping.update(v=2, ver=agent.EARS_VER, ctx=1500)
+            self.assertTrue(agent.ears_ensure()); self.assertEqual(len(runs), 1)       # this ears.py: left alone
+            v = agent._ears_view()
+            self.assertEqual((v["up"], v["v"], v["ctx"], v["ver_ok"]), (True, 2, 1500, True))
+            self.assertEqual(json.loads(agent.farida_cmd("ears restart"))["starts"], 2)
+            self.assertEqual(len(runs), 2); self.assertIn('[ "1" != 1 ]', runs[1])   # «ears restart»: made again even while it answers
+            free[0] = 800
+            agent.farida_cmd("ears restart")
+            self.assertEqual(len(runs), 2); self.assertIn("800 MB", agent._ears["err"])   # never with too little RAM free
+            ping.update(ver="0123456789ab"); free[0] = 4000; agent._ears.update(start=time.time(), redo="")
+            agent.ears_ensure()
+            self.assertEqual(len(runs), 2)                                             # (a start at most every 20 min)
+            agent._ears["start"] = 0.0; agent.ears_ensure()
+            self.assertEqual(len(runs), 3); self.assertIn("older ears.py (0123456789ab", self.diag[-1])
+        # two at once (her loop and «house farida ears …»): one docker run, the other returns at once
+        with agent._ears_lock:
+            with mock.patch.object(agent.subprocess, "run", side_effect=AssertionError("ran")):
+                self.assertEqual(agent.ears_ensure(force=True), agent._ears["ok"])
+
+    def test_hear_v2_answer(self):
+        """build 23: mu-law in, the queue's wait in, and an answer that says why it holds no words"""
+        import base64
+        ul = base64.b64encode(bytes(range(256)) * 20).decode()
+        ping = {"model": "small", "v": 1}
+        ans = {"v": 2, "text": "يافردة تعالي", "raw": "يافردة تعالي", "why": "ok", "nsp": 0.1234, "alp": -0.5, "cr": 1.2, "db": -31,
+               "len": 1.44, "ms": 800, "q": 12}
+        got = self.ears_srv(lambda: ping, lambda b: (200, ans))
+        self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw"}), (503, {"error": "ears not up (an older one: no mu-law yet)"}))
+        self.assertEqual(got, [])                                                      # an older container never gets mu-law
+        ping.update(v=2, ver=agent.EARS_VER)
+        code, b = self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "wait": 4000, "v": 2})
+        self.assertEqual(code, 200)
+        self.assertEqual(b, {"v": 2, "text": "يافردة تعالي", "raw": "يافردة تعالي", "name": True, "why": "ok", "nsp": 0.12, "alp": -0.5,
+                             "cr": 1.2, "db": -31, "len": 1.4, "ms": 800, "q": 12})
+        self.assertEqual((got[-1]["fmt"], got[-1]["ulaw"], got[-1]["hot"]), ("ulaw", ul, "فريدة")); self.assertNotIn("pcm", got[-1])
+        self.assertTrue(0 < got[-1]["wait"] <= 4000)                                   # what she still waits when it gets there
+        self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "hot": "فريدة"})[1]["text"], "يافردة تعالي فريدة")   # an older tablet: its own test finds her
+        self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "hot": "فريد"})[1]["text"], "يافردة تعالي فريد")     # his male voice's name
+        ans.update(text="الجو حلو النهارده", raw="الجو حلو النهارده")
+        b = self.req("/farida/hear", {"ulaw": ul, "hot": "فريدة"})[1]
+        self.assertEqual((b["text"], b["name"]), ("الجو حلو النهارده", False))
+        ans.update(text="فريدة.", raw="فريدة.", alp=-1.3)                                 # a lone unsure «فريدة»: the hot word copied into chatter
+        b = self.req("/farida/hear", {"ulaw": ul, "v": 2})[1]
+        self.assertEqual((b["text"], b["raw"], b["name"], b["why"]), ("", "فريدة.", False, "unsure"))
+        ans.update(alp=-0.6)
+        self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "v": 2})[1]["name"], True)
+        ans.clear(); ans.update(v=2, text="", raw="", why="stale", stale=True, db=-40, len=2.0, ms=0, q=3100)
+        b = self.req("/farida/hear", {"pcm": base64.b64encode(b"\x00\x01" * 800).decode(), "wait": 3000, "v": 2})[1]
+        self.assertEqual((b["why"], b["stale"], b["name"], b["q"]), ("stale", True, False, 3100))
+        ans.clear(); ans.update(why="loop", text="", raw="ها ها ها ها", nsp=0.05, alp=-0.2, cr=3.1, ms=900, q=0, db="loud", len=True)
+        b = self.req("/farida/hear", {"pcm": base64.b64encode(b"\x00\x01" * 800).decode(), "v": 2})[1]
+        self.assertEqual((b["why"], b["text"], b["cr"], b["db"], b["len"]), ("loop", "", 3.1, None, None))   # odd numbers: left out
+        self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "fmt": "alaw"}), (400, {"error": "unknown fmt"}))
+        self.assertEqual(self.req("/farida/hear", {"fmt": "ulaw"}), (400, {"error": "no sound"}))
+        v = agent._ears_view()
+        self.assertEqual(v["why"], {"ok": 5, "unsure": 1, "stale": 1, "loop": 1})
+        self.assertEqual((v["heard"], v["names"], v["v1_text"], v["fails"]), (8, 4, 2, 0))
+        self.assertEqual((v["ms_median"], v["q_median"], v["db_median"]), (800, 12, -31))
+        self.assertEqual(agent._ears["ms"], [800] * 6 + [900])                         # a stale one has no decode time
+        self.assertFalse(any("فرد" in d or "الجو" in d for d in self.diag))             # words never in a log
+        self.assertEqual(json.loads(agent.farida_cmd("ears"))["why"]["stale"], 1)
+
+    def test_hear_passes_its_errors_and_retries_a_drop(self):
+        import base64
+        pcm = base64.b64encode(b"\x01\x00" * 4000).decode()
+        st = {"n": 0, "up": True}
+        def post(b):
+            st["n"] += 1
+            if st["n"] == 1: return "drop"                                            # the container dropped it, no answer
+            if st["n"] == 3: return (400, {"error": "not base64"})
+            if st["n"] == 4: return (500, {"error": "boom"})
+            return (200, {"v": 2, "text": "فريدة", "raw": "فريدة", "why": "ok", "alp": -0.3, "ms": 700, "q": 0})
+        got = self.ears_srv(lambda: {"model": "small", "v": 2, "ver": agent.EARS_VER} if st["up"] else None, post)
+        code, b = self.req("/farida/hear", {"pcm": pcm, "v": 2})
+        self.assertEqual((code, b["name"], len(got), agent._ears["retry"]), (200, True, 2, 1))   # once more: answered
+        self.assertEqual(self.req("/farida/hear", {"pcm": "@@@@", "v": 2}), (400, {"error": "not base64"}))   # her request: said as it is
+        code, b = self.req("/farida/hear", {"pcm": pcm, "v": 2})
+        self.assertEqual((code, b["error"]), (503, "ears: HTTP Error 500"))
+        self.assertEqual((agent._ears["fail"], agent._ears["ok"]), (1, False))
+        st.update(n=0, up=False); agent._ears["ok"] = True
+        with mock.patch.object(agent, "ears_ensure") as ee:
+            code, b = self.req("/farida/hear", {"pcm": pcm, "v": 2})
+            for _ in range(50):
+                if ee.called: break
+                time.sleep(0.02)
+        self.assertEqual(code, 503); self.assertEqual(len(got), 5)                     # it doesn't answer again: no second try,
+        self.assertTrue(ee.called)                                                      # its container is looked at (in the background)
+        self.assertEqual(agent._ears_view()["retries"], 2)
+
+    def test_name_rule(self):
+        """her name, decided on the NAS: the tablet's own test, plus «يا» + a quick فردة / فاردة; never a bare فرد"""
+        for t in ("فريدة", "فريده", "فاريدة", "يا فريد", "فَرِيدَة", "فريـــدة تعالي", "يافردة", "يا فردة", "يا فاردة", "يا فريده!",
+                  "Farida", "hey FAREEDA", "صباح الخير يافريدة", "يا فرده"):
+            self.assertTrue(agent._ears_name(t), t)
+        for t in ("فرد", "أفراد العيلة", "فردة الشبشب", "فايدة", "يا فايدة", "الفريق كسب", "الجريدة", "يا فردوس", "قضايا فردية",
+                  "فرديه", "يا فريق", "", None, "farid0"):
+            self.assertFalse(agent._ears_name(t), t)
+        self.assertFalse(agent._ears_v1_hit("يافردة")); self.assertTrue(agent._ears_v1_hit("فاريده"))   # what an older tablet misses
+        for t, bare in (("فريدة", True), ("يا فريدة!", True), ("فريد.", True), ("فريدة تعالي", False), ("يافردة", False), ("", False)):
+            self.assertEqual(agent._ears_bare(t), bare, t)
+
+    def ears_py(self):
+        """EARS_PY run here as a module (not __main__: no faster-whisper, no server), with a stand-in model"""
+        ns = {"__name__": "ears_test"}
+        exec(compile(agent.EARS_PY, "ears.py", "exec"), ns)
+        calls = []
+        class Seg:
+            def __init__(self, text, nsp, alp, cr): self.text, self.no_speech_prob, self.avg_logprob, self.compression_ratio = text, nsp, alp, cr
+        class M:
+            segs = [("يا فريدة", 0.05, -0.3, 1.1)]
+            def transcribe(self, audio, **kw):
+                calls.append((len(audio), kw)); return iter([Seg(*s) for s in M.segs]), None
+        ns["M"], ns["audio"] = M(), lambda a: a
+        return ns, M, calls
+
+    @staticmethod
+    def lin2ulaw(x):   # the standard G.711 encoder (a test's own; the tablet sends this)
+        sign = 0x80 if x < 0 else 0
+        x = min(-x if x < 0 else x, 32635) + 0x84
+        exp, mask = 7, 0x4000
+        while exp > 0 and not (x & mask): exp -= 1; mask >>= 1
+        return ~(sign | (exp << 4) | ((x >> (exp + 3)) & 0x0F)) & 0xFF
+
+    def test_ears_py_sound_in(self):
+        import array, base64, math
+        ns, _, _ = self.ears_py()
+        U = ns["ULAW"]
+        self.assertEqual(len(U), 256)
+        self.assertEqual((U[0x00], U[0x80], U[0xFF], U[0x7F]), (-32124, 32124, 0, 0))
+        x = [int(9000 * math.sin(2 * math.pi * 440 * i / 16000)) for i in range(16000)]
+        a = ns["samples"]({"ulaw": base64.b64encode(bytes(self.lin2ulaw(v) for v in x)).decode(), "fmt": "ulaw"})
+        self.assertEqual(len(a), 16000)
+        self.assertTrue(all(abs(d - v) <= max(8, abs(v) / 16) for d, v in zip(a, x)))   # mu-law's own step only
+        pcm = array.array("h", x[:500])
+        if sys.byteorder == "big": pcm.byteswap()
+        self.assertEqual(list(ns["samples"]({"pcm": base64.b64encode(pcm.tobytes()).decode()})), x[:500])   # v1: pcm, no fmt
+        Bad = ns["Bad"]
+        for o in ({"pcm": "@@@@"}, {"pcm": base64.b64encode(b"\x01\x02\x03").decode()}, {"ulaw": "AAAA", "fmt": "alaw"},
+                  {"fmt": "ulaw"}, {"pcm": ""}, {"pcm": 5}, {"ulaw": base64.b64encode(bytes(30 * 16000 + 1)).decode(), "fmt": "ulaw"},
+                  {"ulaw": "AA=A", "fmt": "ulaw"}):
+            self.assertRaises(Bad, ns["samples"], o)
+        self.assertEqual(len(ns["samples"]({"ulaw": base64.b64encode(bytes(30 * 16000)).decode(), "fmt": "ulaw"})), 480000)   # 30 s: fine
+        db = ns["db_of"]
+        self.assertEqual((db(array.array("h", [0] * 100)), db(array.array("h")), db(array.array("h", [32767, -32767] * 50)),
+                          db(array.array("h", [3277, -3277] * 50))), (-99, -99, 0, -20))
+
+    def test_ears_py_judge(self):
+        ns, _, _ = self.ears_py()
+        j = ns["judge"]
+        self.assertEqual(j([("فريدة", 0.1, -0.4, 1.1)]), ("ok", "فريدة", "فريدة", {"nsp": 0.1, "alp": -0.4, "cr": 1.1}))
+        self.assertEqual(j([("آه", 0.65, -1.1, 1.0)])[:3], ("quiet", "", "آه"))           # whisper's own no-speech rule
+        self.assertEqual(j([("آه", 0.75, -0.5, 1.0)])[0], "unsure")
+        self.assertEqual(j([("آه", 0.2, -1.3, 1.0)])[0], "unsure")
+        self.assertEqual(j([("ها ها ها ها ها", 0.1, -0.3, 3.0)])[:2], ("loop", ""))
+        self.assertEqual(j([(" ", 0.1, -0.3, 1.0)])[:2], ("none", ""))
+        self.assertEqual(j([]), ("none", "", "", {"nsp": None, "alp": None, "cr": None}))
+        why, text, raw, num = j([("يا فريدة", 0.1, -0.2, 1.0), ("ها ها ها", 0.1, -0.1, 2.9), ("تعالي", 0.2, -0.6, 1.3)])
+        self.assertEqual((why, text, raw, num), ("ok", "يا فريدة تعالي", "يا فريدة ها ها ها تعالي", {"nsp": 0.2, "alp": -0.6, "cr": 1.3}))
+        self.assertEqual(j([("آه", 0.75, -0.5, 1.0), ("لا لا لا", 0.1, -0.3, 2.5), ("x", 0.65, -1.1, 1)])[0], "loop")
+        self.assertEqual(j([("x", 0.65, -1.1, 1), ("y", 0.75, -0.5, 1.0)])[0], "unsure")
+        self.assertEqual(j([("x", 0.65, -1.1, float("nan"))])[3]["cr"], None)
+
+    def test_ears_py_hear(self):
+        import array, base64
+        ns, M, calls = self.ears_py()
+        pcm = lambda n: base64.b64encode(array.array("h", [1000, -1000] * (n // 2)).tobytes()).decode()
+        a = ns["hear"]({"pcm": pcm(16000), "hot": "فريدة"}, time.time())
+        self.assertEqual(set(a), {"v", "text", "raw", "why", "nsp", "alp", "cr", "db", "len", "ms", "q"})
+        self.assertEqual((a["v"], a["text"], a["why"], a["len"], a["db"], a["alp"]), (2, "يا فريدة", "ok", 1.0, -30, -0.3))
+        n, kw = calls[-1]
+        self.assertEqual(n, 16000)
+        for k, v in (("max_new_tokens", 64), ("no_speech_threshold", None), ("beam_size", 1), ("temperature", 0.0), ("language", "ar"),
+                     ("hotwords", "فريدة"), ("condition_on_previous_text", False), ("without_timestamps", True), ("vad_filter", False)):
+            self.assertEqual(kw[k], v, k)
+        self.assertEqual(ns["hear"]({"pcm": pcm(1000)}, time.time())["why"], "none"); self.assertEqual(len(calls), 1)   # < 0.1 s: not decoded
+        st = ns["hear"]({"pcm": pcm(16000), "wait": 2000}, time.time() - 1.0)       # waited 1 s, she waits 2 s: past wait − 1.5 s
+        self.assertEqual((st["why"], st.get("stale"), st["text"], len(calls)), ("stale", True, "", 1)); self.assertGreaterEqual(st["q"], 1000)
+        self.assertEqual(ns["ST"]["stale"], 1)
+        self.assertEqual(ns["hear"]({"pcm": pcm(16000), "wait": 3000}, time.time())["why"], "ok")
+        self.assertEqual(ns["hear"]({"pcm": pcm(16000), "wait": True}, time.time() - 5)["why"], "ok")   # not a number: no wait
+        held = threading.Event()
+        def hold():
+            with ns["LOCK"]: held.set(); time.sleep(0.3)
+        th = threading.Thread(target=hold); th.start(); held.wait(2)
+        q = ns["hear"]({"pcm": pcm(16000)}, time.time())["q"]; th.join()
+        self.assertGreaterEqual(q, 200)                                                 # the queue's wait, measured
+        M.segs = [("ها ها ها ها", 0.02, -0.2, 3.4)]
+        self.assertEqual(ns["hear"]({"pcm": pcm(16000)}, time.time())[ "why"], "loop")
+        self.assertRaises(ns["Bad"], ns["hear"], {"pcm": "!!"}, time.time())
+        # the 15 s window: nothing without faster-whisper 1.1.1, out of range = nothing; a decode that fails in it = whisper's own 30 s
+        self.assertEqual((ns["ctx_patch"](1500), ns["ctx_patch"](4000)), (0, 0))
+        boom = [True]
+        real = M.transcribe
+        def flaky(self, audio, **kw):
+            if boom: boom.pop(); raise RuntimeError("encoder shape")
+            return real(self, audio, **kw)
+        M.transcribe = flaky; ns["CTX"] = 1500
+        self.assertEqual(ns["hear"]({"pcm": pcm(16000)}, time.time())["why"], "loop"); self.assertEqual(ns["CTX"], 0)
+
+    def test_ears_py_server(self):
+        import base64, http.server
+        ns, M, calls = self.ears_py()
+        ns["MAX_BODY"] = 4096
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ns["H"])
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        def post(data):
+            r = urllib.request.Request(base + "/hear", data=data, headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(r, timeout=10) as resp: return resp.status, json.loads(resp.read())
+            except urllib.error.HTTPError as e:
+                with e: return e.code, json.loads(e.read())
+        with urllib.request.urlopen(base + "/ping", timeout=10) as r: p = json.load(r)
+        self.assertEqual((p["v"], p["ctx"], p["n"]), (2, 0, 0)); self.assertIn("ver", p)
+        ul = base64.b64encode(bytes([0xFF, 0x80] * 1000)).decode()
+        code, a = post(json.dumps({"ulaw": ul, "fmt": "ulaw", "hot": "فريدة"}).encode())
+        self.assertEqual((code, a["why"], a["text"], a["db"]), (200, "ok", "يا فريدة", -3))   # 0 / 32124 by turns
+        self.assertEqual(post(b"not json"), (400, {"error": "not json"}))
+        self.assertEqual(post(b"[1, 2]"), (400, {"error": "not an object"}))
+        self.assertEqual(post(json.dumps({"ulaw": "%%%", "fmt": "ulaw"}).encode()), (400, {"error": "not base64"}))
+        self.assertEqual(post(b"{" + b" " * 5000 + b"}")[0], 413)
+        M.transcribe = lambda self, audio, **kw: (_ for _ in ()).throw(RuntimeError("model gone"))
+        self.assertEqual(post(json.dumps({"ulaw": ul, "fmt": "ulaw"}).encode()), (500, {"error": "model gone"}))
+
+    # -- build 23: her Gemini models, picked on the NAS from Google's own list --
+    LISTING = {"models": [
+        {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent", "countTokens"]},
+        {"name": "models/gemini-2.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-2.0-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-flash-lite-latest", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-flash-latest", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-2.5-flash-preview-09-2025", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-2.5-flash-lite-preview-09-2025", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-3-flash-preview", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-2.5-flash-preview-tts", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-2.5-flash-image", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-2.0-flash-exp-image-generation", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-embedding-001", "supportedGenerationMethods": ["embedContent"]},
+        {"name": "models/gemini-2.5-pro", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-2.0-flash-lite-001", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-2.5-flash-native-audio-preview-09-2025", "supportedGenerationMethods": ["bidiGenerateContent"]},
+        {"name": "models/gemini-live-2.5-flash-preview", "supportedGenerationMethods": ["bidiGenerateContent"]},
+        {"name": "models/gemini-2.0-flash-live-001", "supportedGenerationMethods": ["bidiGenerateContent", "generateContent"]},
+        {"name": "models/Gemini Flash; rm -rf /", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["bidiGenerateContent"]},
+        {"name": "models/gemini-9-flash\n", "supportedGenerationMethods": ["generateContent"]},
+        {"name": "models/gemini-flash-x", "supportedGenerationMethods": "generateContent"},
+        {"bad": 1}, "models/gemini-4-flash", None]}
+
+    def test_models_picked_from_googles_list(self):
+        p = agent._gmod_pick(self.LISTING)
+        self.assertEqual(p["check"], ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash-lite-preview-09-2025",
+                                      "gemini-2.0-flash-lite", "gemini-flash-latest", "gemini-3-flash-preview"])   # ≤ 4 lite while 2 others are there
+        self.assertEqual(p["live"], ["gemini-2.5-flash-native-audio-preview-09-2025", "gemini-live-2.5-flash-preview", "gemini-2.0-flash-live-001"])
+        lite = [{"name": f"models/gemini-2.{i}-flash-lite", "supportedGenerationMethods": ["generateContent"]} for i in range(8)]
+        self.assertEqual(agent._gmod_pick({"models": lite})["check"], [f"gemini-2.{i}-flash-lite" for i in (7, 6, 5, 4, 3, 2)])
+        one = [{"name": "gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]}]   # (no «models/»: taken as it is)
+        self.assertEqual(agent._gmod_pick({"models": lite + one})["check"], [f"gemini-2.{i}-flash-lite" for i in (7, 6, 5, 4, 3)] + ["gemini-2.5-flash"])
+        for bad in ({"error": {"code": 400}}, [], None, {"models": "x"}):
+            self.assertIsNone(agent._gmod_pick(bad))
+        self.assertEqual(agent._gmod_pick({"models": []}), {"check": [], "live": []})
+        self.assertEqual(agent._gmod_ok(["a-b", "a-b", "Bad Name", 5, "x" * 90, "gemini-2.5-flash"] + [f"m-{i}" for i in range(9)]),
+                         ["a-b", "gemini-2.5-flash", "m-0", "m-1", "m-2", "m-3"])
+
+    def test_models_fetch_pages_and_never_says_the_key(self):
+        key = GEMINI + "/+&"
+        pages = [dict(self.LISTING, nextPageToken="pg 2"), {"models": [{"name": "models/gemini-9-flash-lite", "supportedGenerationMethods": ["generateContent"]}]}]
+        urls = []
+        class R(io.BytesIO):
+            pass
+        def op(url, timeout=0):
+            urls.append(url); return R(json.dumps(pages[len(urls) - 1]).encode())
+        self.gpatch.stop()   # (the setUp stand-in off: the real reader, on a stand-in urlopen)
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=op):
+            got, why = agent._gmod_fetch(key)
+        self.assertEqual(why, ""); self.assertEqual(got["check"][0], "gemini-flash-lite-latest"); self.assertIn("gemini-9-flash-lite", got["check"])
+        self.assertTrue(urls[0].startswith("https://generativelanguage.googleapis.com/v1beta/models?key=" + urllib.parse.quote(key, safe="") + "&pageSize=1000"))
+        self.assertTrue(urls[1].endswith("&pageToken=pg%202"))
+        def http_err(url, timeout=0): raise urllib.error.HTTPError(url, 400, "API key not valid " + url, {}, io.BytesIO(b"{}"))
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=http_err):
+            self.assertEqual(agent._gmod_fetch(key), (None, "HTTP 400"))
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=OSError("down " + key)):
+            self.assertEqual(agent._gmod_fetch(key), (None, "OSError"))
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=lambda url, timeout=0: R(b'{"error": 1}')):
+            self.assertEqual(agent._gmod_fetch(key), (None, "not a list of models"))
+
+    def test_models_refresh_writes_only_a_change(self):
+        """daily, with the house's key; RAM first, /data/gemini_models.json only when the lists change; a failure keeps
+        the last good lists, says its kind once, waits an hour; the key is never in a log, the file or the state"""
+        self.assertFalse(agent.gemini_models_refresh())                                 # no key from the phone yet: nothing asked
+        self.assertEqual((self.gfetch, agent._gmod["err"]), ([], "no Gemini key from the phone yet"))
+        self.phone_set({"key": GEMINI}); self.diag.clear()
+        res = [(agent._gmod_pick(self.LISTING), "")]
+        self.gpatch.stop()
+        n = []
+        def fetch(key, timeout=30):
+            n.append(key); return res[0]
+        p = mock.patch.object(agent, "_gmod_fetch", side_effect=fetch); p.start(); self.addCleanup(p.stop)
+        self.assertTrue(agent.gemini_models_refresh())
+        self.assertEqual(n, [GEMINI])
+        on_disk = jload(agent.GMODELS_FILE)
+        self.assertEqual((on_disk["check"][0], on_disk["live"][0]), ("gemini-flash-lite-latest", "gemini-2.5-flash-native-audio-preview-09-2025"))
+        self.assertEqual(len(self.diag), 1); self.assertTrue(self.diag[0].startswith("farida models: check gemini-flash-lite-latest"))
+        m0 = os.stat(agent.GMODELS_FILE).st_mtime_ns
+        self.assertFalse(agent.gemini_models_refresh()); self.assertEqual(len(n), 1)     # a day apart
+        agent._gmod.update({"at": 1, "try": 0.0}); time.sleep(0.02)
+        self.assertTrue(agent.gemini_models_refresh()); self.assertEqual(len(n), 2)
+        self.assertEqual(os.stat(agent.GMODELS_FILE).st_mtime_ns, m0); self.assertEqual(len(self.diag), 1)   # the same lists: not written, not said
+        res[0] = (None, "HTTP 429"); agent._gmod.update({"at": 1, "try": 0.0})
+        self.assertTrue(agent.gemini_models_refresh())
+        self.assertEqual(agent._gmod_view()["check"][0], "gemini-flash-lite-latest")    # the last good ones stay
+        self.assertEqual(self.diag[-1], "farida models: Google's list not read (HTTP 429); the last good ones stay")
+        self.assertFalse(agent.gemini_models_refresh()); self.assertEqual(len(n), 3)     # a failed read waits an hour
+        agent._gmod["try"] = 0.0; agent.gemini_models_refresh(); self.assertEqual((len(n), len(self.diag)), (4, 2))   # the same failure: said once
+        res[0] = ({"check": ["gemini-2.5-flash"], "live": []}, ""); agent._gmod["try"] = 0.0
+        agent.gemini_models_refresh()
+        self.assertEqual(jload(agent.GMODELS_FILE)["check"], ["gemini-2.5-flash"]); self.assertEqual(agent._gmod["err"], "")
+        # a restart: the file's lists until Google is asked again
+        agent._gmod.update({"check": [], "live": [], "at": 0, "file": None, "loaded": False})
+        self.assertEqual(agent._gmod_view()["check"], ["gemini-2.5-flash"])
+        st = json.loads(agent.farida_cmd("state"))["gemini_models"]
+        self.assertEqual((st["check"], st["err"]), (["gemini-2.5-flash"], "")); self.assertIsInstance(st["tried_ago_s"], int)
+        everything = json.dumps(self.diag) + json.dumps(st) + json.dumps(jload(agent.GMODELS_FILE))
+        self.assertNotIn(GEMINI, everything)
+        with open(agent.GMODELS_FILE, "w") as fh: fh.write('{"check": ["ok-model", "rm -rf /"], "live": "x", "at": "soon"}')
+        agent._gmod.update({"loaded": False})
+        self.assertEqual(agent._gmod_view(), {"check": ["ok-model"], "live": [], "at": 0})   # a damaged file: only plain names
+
+    def test_conf_json_never_waits_for_google(self):
+        self.phone_set({"key": GEMINI})
+        go, n = threading.Event(), []
+        def slow(key, timeout=30):
+            n.append(1); go.wait(5); return agent._gmod_pick(self.LISTING), ""
+        self.gpatch.stop()
+        p = mock.patch.object(agent, "_gmod_fetch", side_effect=slow); p.start(); self.addCleanup(p.stop)
+        t0 = time.time()
+        a, b = self.req("/farida/conf.json")[1], self.req("/farida/conf.json")[1]
+        self.assertLess(time.time() - t0, 3)
+        self.assertEqual((a["models"], b["hear"]), ({"check": [], "live": [], "at": 0}, {"v": 2}))
+        go.set()
+        for _ in range(100):
+            if not agent._gmod["busy"] and agent._gmod["check"]: break
+            time.sleep(0.02)
+        self.assertEqual(len(n), 1)                                                     # two asks: one read
+        c = self.req("/farida/conf.json")[1]["models"]
+        self.assertEqual((c["check"][0], c["live"][0]), ("gemini-flash-lite-latest", "gemini-2.5-flash-native-audio-preview-09-2025"))
+        self.assertLessEqual(abs(c["at"] - time.time()), 5)
+        self.assertEqual(len(n), 1)
+
+    def test_heartbeat_build23_keys(self):
+        agent._farida_hbt.update(t=0.0, fc={}, tk={}); self.addCleanup(agent._farida_hbt.update, t=0.0, fc={}, tk={})
+        agent._farida_hb_in("cam:ok,sm:3,evil:1",
+                            "pol:2,qd:1,eto:0,eer:1,emx:900,pup:1,vf:3,sil:2,nm:4,plc:away,ear:v2,hrs:5,sn:7,evil:x,plc2:y")
+        hb = json.loads(agent.farida_cmd("state"))["heartbeat"]
+        self.assertEqual(hb["faces"], {"cam": "ok", "sm": "3"})
+        self.assertEqual(hb["talk"], {"pol": "2", "qd": "1", "eto": "0", "eer": "1", "emx": "900", "pup": "1", "vf": "3", "sil": "2", "nm": "4",
+                                      "plc": "away", "ear": "v2", "hrs": "5", "sn": "7"})
+
+
+class FaridaEvents(unittest.TestCase):
+    """Build 22 (Dec 20, he said «وانا بره البيت لو تم رصد شخص فريده توريني صوره من الكاميرا عالشاشه للحظه اللي فيها
+    الشخص / ولو جوه البيت تعرضلي الفيديو»): the cameras' person events for her screen. A still of the moment comes over the
+    home Wi-Fi and Tailscale, the clip itself over the home Wi-Fi only; RAM only; a clip's name never leaves the NAS."""
+    JPG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00" + bytes(range(256)) * 8 + b"\xff\xd9"
+    KEYS = {"id", "t", "at", "cam", "label", "jpg", "vid", "from", "till"}
+    CLIP = b"\x00\x00\x00\x18ftypmp42" + bytes(range(256)) * 1200   # > 256 KB: more than one chunk on the way out
+
+    @classmethod
+    def setUpClass(cls):
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); cls.port = s.getsockname()[1]; s.close()
+        old = (agent.FACE_PORT, agent.CLIPS)
+        agent.FACE_PORT, agent.CLIPS = cls.port, tempfile.mkdtemp()
+        threading.Thread(target=agent.serve_clips, daemon=True).start()
+        for _ in range(100):
+            try: socket.create_connection(("127.0.0.1", cls.port), 0.2).close(); break
+            except OSError: time.sleep(0.05)
+        agent.FACE_PORT, agent.CLIPS = old
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.d, True)
+        self.clips = os.path.join(self.d, "clips"); os.makedirs(self.clips)
+        saved = {k: getattr(agent, k) for k in ("FARIDA_FILE", "CLIPS", "FEV_OFF", "MOTION_DONE", "diag", "cam_log")}
+        self.addCleanup(lambda: [setattr(agent, k, v) for k, v in saved.items()])
+        agent.FARIDA_FILE = os.path.join(self.d, "farida.json")
+        agent.CLIPS, agent.FEV_OFF = self.clips, os.path.join(self.d, "farida_ev_off")
+        agent.MOTION_DONE = os.path.join(self.d, "rec_motion.done")   # absent: All-day recording
+        self.diag, self.logs, self.ff = [], [], []
+        agent.diag = lambda *a: self.diag.append(" ".join(map(str, a)))
+        agent.cam_log = lambda line: self.logs.append(str(line))
+        agent._fev["q"].clear(); agent._fev.update(asked=0.0, via="", add=0, dup=0, old=0, err=0, last_t=0.0, said=0.0)
+        agent._fout["q"].clear(); agent._fout["polled"] = 0.0; agent._fgate_said.clear()
+        self.real, self.still, self.dur = False, self.JPG, 75.0
+        for p in (mock.patch.object(agent, "_probe", side_effect=self.fake_probe),
+                  mock.patch.object(agent, "_portal_cams", return_value=[{"name": "Cam2", "label": "البوابة"}, {"name": "Cam3", "label": "الجنينة"}]),
+                  mock.patch.object(agent.subprocess, "run", side_effect=self.fake_run)):
+            p.start(); self.addCleanup(p.stop)
+        self.assertTrue(agent._farida_paired(KEY, "10.0.0.40"))   # the tablet pairs first
+        self.diag.clear()
+
+    def fake_probe(self, fp):   # ffprobe: the clip's length (self.dur; 0 = unknown)
+        if self.real: return REAL_PROBE(fp)
+        return {"duration": str(self.dur)} if self.dur and os.path.exists(fp) else {}
+
+    def fake_run(self, cmd, *a, **k):   # ffmpeg's still: self.still on its stdout, or a failure that names the clip
+        if self.real or not (isinstance(cmd, list) and "ffmpeg" in cmd): return REAL_RUN(cmd, *a, **k)
+        self.ff.append(cmd)
+        if self.still: return mock.Mock(returncode=0, stdout=self.still, stderr=b"")
+        return mock.Mock(returncode=1, stdout=b"", stderr=b"[in] /x/clips/Cam2-20261220-secret.mp4: Invalid data found when processing input\n")
+
+    def clip(self, name, cam="Cam2", data=None, **meta):
+        """a clip and its json as the face script leaves them in the clips folder (start: 2 min ago unless given)"""
+        meta.setdefault("start", time.time() - 120)
+        with open(os.path.join(self.clips, name), "wb") as fh: fh.write(data or self.CLIP)
+        with open(os.path.join(self.clips, name[:-4] + ".json"), "w", encoding="utf-8") as fh: json.dump(dict(meta, camera=cam), fh)
+        return meta["start"]
+
+    def get(self, path, key=KEY):
+        r = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", headers={"X-Farida-Key": key} if key else {})
+        try:
+            with urllib.request.urlopen(r, timeout=10) as resp: return resp.status, resp.headers, resp.read()
+        except urllib.error.HTTPError as e:
+            with e: return e.code, e.headers, e.read()
+
+    def feed(self, since=0, key=KEY):
+        code, _, b = self.get(f"/farida/events?since={since}", key)
+        return code, json.loads(b)
+
+    # -- the item: its moment, where the person shows in the clip, the still --
+    def test_an_event_clip_becomes_one_item(self):
+        S = time.time() - 100
+        self.clip("Cam2-a.mp4", "Cam2", start=S, end=S + 72, event=S + 30, event_end=S + 42, **{"from": "memory"})   # memory_clip's json
+        self.assertEqual(agent._farida_ev_add("Cam2-a.mp4"), "add")
+        x = agent._fev["q"][-1]
+        self.assertEqual((x["cam"], x["label"], x["at"], x["from"], x["till"], x["img"]), ("Cam2", "البوابة", round(S + 30, 2), 27.0, 48.0, self.JPG))
+        cmd = self.ff[-1]
+        self.assertEqual(cmd[:6], ["nice", "-n", "12", "ffmpeg", "-v", "error"])
+        self.assertEqual(cmd[cmd.index("-ss") + 1], "31.00")                          # a second into the moment
+        self.assertEqual(cmd[cmd.index("-i") + 1], os.path.join(self.clips, "Cam2-a.mp4"))
+        self.assertEqual(cmd[cmd.index("-i") + 2:], ["-frames:v", "1", "-vf", "scale=1280:-2", "-q:v", "5", "-f", "mjpeg", "pipe:1"])   # into memory
+        self.assertEqual(sorted(os.listdir(self.clips)), ["Cam2-a.json", "Cam2-a.mp4"])   # nothing written for it
+        self.assertEqual(self.logs, [f"farida event: Cam2 at {time.strftime('%H:%M:%S', time.localtime(S + 30))}, still 2 KB"])
+        self.assertEqual((agent._fev["add"], agent._fev["err"], self.diag), (1, 0, []))
+
+        def one(name, cam="Cam3", dur=75.0, **meta):   # → (at, from, till, the still's second)
+            agent._fev["q"].clear(); self.dur = dur
+            self.clip(name, cam, **meta)
+            self.assertEqual(agent._farida_ev_add(name), "add", name)
+            x = agent._fev["q"][-1]; cmd = self.ff[-1]
+            return x["at"], x["from"], x["till"], float(cmd[cmd.index("-ss") + 1])
+        S = time.time() - 300
+        self.assertEqual(one("Cam3-b.mp4", start=S), (round(S + 30, 2), 27.0, 42.0, 31.0))                    # All-day: CLIP_PRE into it
+        self.assertEqual(one("Cam3-c.mp4", dur=20.0, start=S), (round(S + 10, 2), 7.0, 20.0, 11.0))           # a short one: its middle
+        self.assertEqual(one("Cam3-d.mp4", dur=0, start=S), (round(S + 30, 2), 27.0, 57.0, 31.0))             # no length known: 30 s
+        self.assertEqual(one("Cam3-e.mp4", dur=0, start=S, end=S + 50), (round(S + 25, 2), 22.0, 37.0, 26.0))  # the length from its json
+        self.assertEqual(one("Cam3-f.mp4", dur=300.0, start=S, event=S + 30, event_end=S + 200), (round(S + 30, 2), 27.0, 87.0, 31.0))   # ≤ 60 s
+        self.assertEqual(one("Cam3-g.mp4", start=S, event=S + 100), (round(S + 100, 2), 60.0, 75.0, 37.5))    # past its end: the last seconds
+        with open(agent.MOTION_DONE, "w") as fh: fh.write("x")
+        self.assertEqual(one("Cam3-h.mp4", start=S), (round(S + 3, 2), 0.0, 15.0, 4.0))                       # motion only: it starts with it
+        self.assertEqual(agent._fev["q"][-1]["label"], "الجنينة")
+        self.assertEqual(one("Cam9-i.mp4", "Cam9", start=S) and agent._fev["q"][-1]["label"], "")             # no label known
+        with mock.patch.object(agent, "_portal_cams", side_effect=OSError("cameras.json")):                   # the labels failing never stops it
+            self.assertEqual(one("Cam2-j.mp4", "Cam2", start=S)[0], round(S + 3, 2))
+        self.assertEqual(agent._fev["q"][-1]["label"], "")
+
+    # -- the feed: the video only on the home Wi-Fi --
+    def test_feed_vid_only_on_the_home_wifi(self):
+        self.clip("Cam2-20261220-140211.mp4", "Cam2", event=time.time() - 60)
+        agent._farida_ev_add("Cam2-20261220-140211.mp4")
+        code, b = self.feed()
+        self.assertEqual((code, len(b["items"])), (200, 1)); it = b["items"][0]
+        self.assertEqual(set(b), {"now", "items"}); self.assertEqual(set(it), self.KEYS)
+        self.assertEqual((it["cam"], it["label"], it["jpg"], it["vid"]), ("Cam2", "البوابة", True, True))
+        self.assertRegex(it["id"], r"^[0-9a-f]{12}$")
+        self.assertLessEqual(it["t"], b["now"]); self.assertLess(abs(b["now"] - time.time()), 5)
+        self.assertEqual(agent._fev["via"], "lan"); self.assertGreater(agent._fev["asked"], 0)
+        with mock.patch.object(agent, "_via_of", return_value="ts"):                  # away: the same item, the still only
+            code, b2 = self.feed()
+        self.assertEqual((code, b2["items"][0]["vid"], b2["items"][0]["jpg"], b2["items"][0]["id"]), (200, False, True, it["id"]))
+        self.assertEqual(agent._fev["via"], "ts")
+        raw = json.dumps([b, b2], ensure_ascii=False)
+        self.assertNotIn("20261220-140211", raw); self.assertNotIn("mp4", raw)        # the clip's name never leaves the NAS
+        os.remove(os.path.join(self.clips, "Cam2-20261220-140211.mp4"))
+        self.assertEqual(self.feed()[1]["items"][0]["vid"], False)                    # the clip gone: no video, the still stays
+
+    def test_still_and_clip_by_id(self):
+        self.clip("Cam2-20261220-140211.mp4", "Cam2", event=time.time() - 60)
+        agent._farida_ev_add("Cam2-20261220-140211.mp4")
+        eid = self.feed()[1]["items"][0]["id"]
+        code, h, b = self.get(f"/farida/event/{eid}.jpg")
+        self.assertEqual((code, h["Content-Type"], h["Cache-Control"], b), (200, "image/jpeg", "no-store", self.JPG))
+        with mock.patch.object(agent, "_via_of", return_value="ts"):
+            self.assertEqual(self.get(f"/farida/event/{eid}.jpg")[::2], (200, self.JPG))   # the still comes away from home too
+            code, _, b = self.get(f"/farida/event/{eid}.mp4")
+            self.assertEqual((code, json.loads(b)), (403, {"error": "home Wi-Fi only"}))   # the clip never, like cams.json
+        code, h, b = self.get(f"/farida/event/{eid}.mp4")
+        self.assertEqual((code, h["Content-Type"], h["Content-Length"], h["Cache-Control"]), (200, "video/mp4", str(len(self.CLIP)), "no-store"))
+        self.assertEqual(b, self.CLIP); self.assertIsNone(h["Content-Disposition"])
+        self.assertTrue(any("refused /farida/event.mp4" in d and "not the home Wi-Fi" in d for d in self.diag), self.diag)
+        for key in (None, OTHER):                                                     # not hers: nothing
+            for kind in ("jpg", "mp4"):
+                code, _, b = self.get(f"/farida/event/{eid}.{kind}", key=key)
+                self.assertEqual((code, json.loads(b)), (403, {"error": "not paired"}))
+            self.assertEqual(self.feed(key=key), (403, {"error": "not paired"}))
+        for kind in ("jpg", "mp4"):                                                   # an id she doesn't have
+            code, _, b = self.get(f"/farida/event/{'0' * 12}.{kind}")
+            self.assertEqual((code, json.loads(b)), (404, {"error": "no such event"}))
+        for p in (f"/farida/event/{eid}.png", f"/farida/event/G{eid[1:]}.jpg", f"/farida/event/{eid}0.jpg", "/farida/event/x.jpg",
+                  "/farida/event/../events", "/farida/eventz"):                        # not a path at all: as before
+            code, _, b = self.get(p)
+            self.assertEqual((code, json.loads(b)), (404, {"error": "no"}), p)
+        os.remove(os.path.join(self.clips, "Cam2-20261220-140211.mp4"))
+        code, _, b = self.get(f"/farida/event/{eid}.mp4")
+        self.assertEqual((code, json.loads(b)), (404, {"error": "the clip is gone"}))
+        self.assertEqual(self.get(f"/farida/event/{eid}.jpg")[0], 200)
+
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs /proc")
+    def test_clip_cut_off_midway_is_quiet_and_closed(self):
+        """she stops the video / leaves the Wi-Fi mid-download: no error on the NAS, the file closed at once (not by GC)"""
+        import warnings
+        big = os.path.realpath(os.path.join(self.clips, "Cam2-big.mp4"))
+        self.clip("Cam2-big.mp4", "Cam2", data=b"\x00" * (8 << 20), event=time.time() - 60)   # more than the sockets hold
+        agent._farida_ev_add("Cam2-big.mp4")
+        eid, errs = agent._fev["q"][0]["id"], []
+        def is_open():
+            for fd in os.listdir("/proc/self/fd"):
+                try:
+                    if os.readlink(f"/proc/self/fd/{fd}") == big: return True
+                except OSError: pass
+            return False
+        with warnings.catch_warnings(record=True) as w, \
+             mock.patch("socketserver.BaseServer.handle_error", lambda srv, req, addr: errs.append(sys.exc_info()[1])):
+            warnings.simplefilter("always")
+            c = socket.socket(); c.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096); c.connect(("127.0.0.1", self.port))
+            try:
+                c.sendall(f"GET /farida/event/{eid}.mp4 HTTP/1.0\r\nX-Farida-Key: {KEY}\r\n\r\n".encode())
+                got = b""
+                while b"\r\n\r\n" not in got or len(got) < 2048:   # the headers and the clip's first bytes: it is streaming
+                    part = c.recv(4096)
+                    if not part: break
+                    got += part
+                self.assertTrue(got.startswith(b"HTTP/1.0 200")); self.assertTrue(is_open())
+            finally: c.close()   # gone mid-way, the rest still coming
+            for _ in range(250):
+                if not is_open(): break
+                time.sleep(0.02)
+            self.assertFalse(is_open())
+            time.sleep(0.2)
+        self.assertEqual(errs, [])
+        self.assertEqual([str(x.message) for x in w if issubclass(x.category, ResourceWarning)], [])
+
+    def test_refusals_logged_once_per_kind_not_per_id(self):
+        for cam in ("Cam2", "Cam3"):
+            self.clip(f"{cam}-x.mp4", cam, event=time.time() - 60); agent._farida_ev_add(f"{cam}-x.mp4")
+        ids = [x["id"] for x in agent._fev["q"]] + ["0" * 12]
+        for eid in ids + ids: self.assertEqual(self.get(f"/farida/event/{eid}.jpg", key=OTHER)[0], 403)
+        self.assertEqual([k for k in agent._fgate_said if k[1].startswith("/farida/event")], [("127.0.0.1", "/farida/event.jpg", "not the paired tablet")])
+        self.assertEqual(len([d for d in self.diag if "refused /farida/event" in d]), 1)
+
+    def test_no_still_is_503_and_said_once_an_hour(self):
+        self.still = None
+        self.clip("Cam2-20261220-secret.mp4", "Cam2", event=time.time() - 60)
+        self.assertEqual(agent._farida_ev_add("Cam2-20261220-secret.mp4"), "add")   # still on her list: the clip at home, a card away
+        it = self.feed()[1]["items"][0]
+        self.assertEqual((it["jpg"], it["vid"]), (False, True))
+        code, _, b = self.get(f"/farida/event/{it['id']}.jpg")
+        self.assertEqual((code, json.loads(b)), (503, {"error": "no still"}))
+        self.assertEqual(self.get(f"/farida/event/{it['id']}.mp4")[0], 200)
+        self.assertTrue(self.logs[-1].endswith(", no still"), self.logs)
+        said = [d for d in self.diag if d.startswith("farida events:")]
+        self.assertEqual(len(said), 1); self.assertIn("no still of Cam2: ffmpeg exit 1: [in] /x/clips/<clip>: Invalid data", said[0])
+        self.clip("Cam3-20261220-secret.mp4", "Cam3", event=time.time() - 60); agent._farida_ev_add("Cam3-20261220-secret.mp4")
+        self.assertEqual(len([d for d in self.diag if d.startswith("farida events:")]), 1)   # once an hour at most
+        self.assertEqual((agent._fev["add"], agent._fev["err"]), (2, 2))
+        self.still = b"<html>not a picture</html>"                                    # not a JPEG: no still either
+        self.clip("Cam9-x.mp4", "Cam9", event=time.time() - 60); agent._farida_ev_add("Cam9-x.mp4")
+        self.still = b"\xff\xd8" + b"\x00" * (1000 * 1000)                            # 1 MB or more: not kept
+        self.clip("Cam8-x.mp4", "Cam8", event=time.time() - 60); agent._farida_ev_add("Cam8-x.mp4")
+        self.assertEqual([x["jpg"] for x in self.feed()[1]["items"]], [False] * 4)
+        allx = json.dumps(self.diag + self.logs, ensure_ascii=False)
+        self.assertNotIn("secret", allx); self.assertNotIn(".mp4", allx)
+
+    def test_since_oldest_first_and_caps(self):
+        base = time.time() - 3 * 3600
+        for i in range(3):                                                            # three events a minute apart
+            self.clip(f"Cam2-{i:02d}.mp4", "Cam2", start=base + 60 * i)
+            self.assertEqual(agent._farida_ev_add(f"Cam2-{i:02d}.mp4"), "add")
+        code, b = self.feed(0)
+        ts = [x["t"] for x in b["items"]]
+        self.assertEqual((code, len(ts), ts, len(set(ts))), (200, 3, sorted(ts), 3))  # oldest first, t strictly increasing
+        self.assertEqual([x["at"] for x in b["items"]], [round(base + 60 * i + 30, 2) for i in range(3)])
+        self.assertEqual([x["id"] for x in self.feed(ts[0])[1]["items"]], [x["id"] for x in b["items"][1:]])   # since = only newer
+        self.assertEqual(self.feed(b["now"])[1]["items"], [])                         # since = the last now: nothing again
+        for bad in ("", "x", "nan"): self.assertEqual(len(self.feed(bad)[1]["items"]), 3, bad)   # unreadable = everything kept
+        for i in range(3, 45):
+            self.clip(f"Cam2-{i:02d}.mp4", "Cam2", start=base + 60 * i); agent._farida_ev_add(f"Cam2-{i:02d}.mp4")
+        self.assertEqual(len(agent._fev["q"]), 40)                                    # ≤ 40 kept
+        items = self.feed(0)[1]["items"]
+        self.assertEqual([x["at"] for x in items], [round(base + 60 * i + 30, 2) for i in range(25, 45)])   # the newest 20, oldest first
+        self.assertEqual(len(self.feed(b["now"])[1]["items"]), 20)
+        ts = [x["t"] for x in agent._fev["q"]]
+        self.assertTrue(all(a < b for a, b in zip(ts, ts[1:])))
+
+    def test_now_is_the_nas_clock_and_t_only_goes_up(self):
+        """«now» is the NAS's clock (her offset for each event's age comes from it), also after that clock stepped back;
+        t only goes up, so her cursor (the newest t she got) still finds what comes next"""
+        self.clip("Cam2-a.mp4", "Cam2", event=time.time() - 60); agent._farida_ev_add("Cam2-a.mp4")
+        self.assertLess(abs(self.feed()[1]["now"] - time.time()), 2)
+        ahead = time.time() + 3600                                                    # the clock went back an hour since
+        agent._fev["q"][0]["t"] = agent._fev["last_t"] = ahead
+        code, b = self.feed(ahead)
+        self.assertEqual((code, b["items"]), (200, [])); self.assertLess(abs(b["now"] - time.time()), 2)   # not an hour ahead
+        self.clip("Cam3-b.mp4", "Cam3", event=time.time() - 30); agent._farida_ev_add("Cam3-b.mp4")
+        items = self.feed(ahead)[1]["items"]
+        self.assertEqual([x["cam"] for x in items], ["Cam3"]); self.assertGreater(items[0]["t"], ahead)   # her cursor finds it
+        self.assertEqual([x["cam"] for x in self.feed(0)[1]["items"]], ["Cam2", "Cam3"])
+
+    def test_one_item_per_event_of_a_camera(self):
+        S = time.time() - 600
+        self.clip("Cam2-a.mp4", "Cam2", start=S, event=S + 30)
+        self.clip("Cam2-b.mp4", "Cam2", start=S + 10, event=S + 70)                  # 40 s on: the same event (its face and person clips)
+        self.clip("Cam3-c.mp4", "Cam3", start=S, event=S + 31)                        # another camera then: its own
+        self.clip("Cam2-d.mp4", "Cam2", start=S + 60, event=S + 120)                  # 90 s on: a new one
+        self.assertEqual([agent._farida_ev_add(n) for n in ("Cam2-a.mp4", "Cam2-b.mp4", "Cam3-c.mp4", "Cam2-d.mp4")], ["add", "dup", "add", "add"])
+        self.assertEqual(len(self.ff), 3)                                             # a repeat costs no ffmpeg
+        self.assertEqual(json.loads(agent.farida_cmd("events"))["dup"], 1)
+        agent._fev["q"].clear(); S = time.time() - 300                                # one batch out of time order: a face clip,
+        self.clip("face_Cam2-1.mp4", "Cam2", start=S + 70, event=S + 100)            # another event's person clip, then
+        self.clip("person_Cam2-1.mp4", "Cam2", start=S - 30, event=S)                 # the person clip of the first event
+        self.clip("person_Cam2-2.mp4", "Cam2", start=S + 71, event=S + 101)
+        agent.farida_ev_batch(["face_Cam2-1.mp4", "person_Cam2-1.mp4", "person_Cam2-2.mp4", "face_Cam2-1.mp4"])
+        self.assertEqual(sorted(x["at"] for x in agent._fev["q"]), [round(S, 2), round(S + 100, 2)])   # each event once
+
+    def test_six_hours_then_gone(self):
+        self.clip("Cam2-a.mp4", "Cam2", event=time.time() - 60); agent._farida_ev_add("Cam2-a.mp4")
+        eid = agent._fev["q"][0]["id"]
+        agent._fev["q"][0]["t"] = time.time() - 6 * 3600 - 5                          # added over 6 h ago
+        self.assertEqual(self.get(f"/farida/event/{eid}.jpg")[0], 404)
+        self.assertEqual(self.get(f"/farida/event/{eid}.mp4")[0], 404)
+        self.assertEqual(self.feed()[1]["items"], [])
+        self.assertEqual(json.loads(agent.farida_cmd("events"))["kept"], 0)
+        self.clip("Cam3-b.mp4", "Cam3", event=time.time() - 60); agent._farida_ev_add("Cam3-b.mp4")
+        agent._fev["q"][0]["t"] = time.time() - 6 * 3600 - 5
+        self.clip("Cam2-c.mp4", "Cam2", event=time.time() - 30); agent._farida_ev_add("Cam2-c.mp4")   # an add prunes too
+        self.assertEqual([x["cam"] for x in agent._fev["q"]], ["Cam2"])
+        S = time.time() - 7 * 3600                                                    # a backlog after a restart: hours-old
+        self.clip("Cam3-old.mp4", "Cam3", start=S, event=S + 30); n = len(self.ff)   # moments never reach her screen
+        self.assertEqual(agent._farida_ev_add("Cam3-old.mp4"), "old")
+        self.assertEqual((len(agent._fev["q"]), len(self.ff), agent._fev["old"]), (1, n, 1))
+
+    def test_kill_switch(self):
+        self.clip("Cam2-a.mp4", "Cam2", event=time.time() - 60); agent._farida_ev_add("Cam2-a.mp4")
+        v = json.loads(agent.farida_cmd("events off"))
+        self.assertTrue(os.path.exists(agent.FEV_OFF)); self.assertEqual((v["off"], v["kept"]), (True, 0))   # her screen empties too
+        self.clip("Cam3-b.mp4", "Cam3", event=time.time() - 30); n = len(self.ff)
+        agent.farida_ev_batch(["Cam3-b.mp4"])
+        self.assertEqual((len(agent._fev["q"]), len(self.ff), self.feed()[1]["items"]), (0, n, []))   # nothing made, nothing served
+        v = json.loads(agent.farida_cmd("events on"))
+        self.assertFalse(os.path.exists(agent.FEV_OFF)); self.assertFalse(v["off"])
+        agent.farida_ev_batch(["Cam3-b.mp4"])
+        self.assertEqual(len(self.feed()[1]["items"]), 1)
+        eid = agent._fev["q"][0]["id"]; self.assertEqual([self.get(f"/farida/event/{eid}.{k}")[0] for k in ("jpg", "mp4")], [200, 200])
+        with open(agent.FEV_OFF, "w") as fh: fh.write("by hand")                      # the file alone is enough
+        self.assertEqual(self.feed()[1]["items"], [])
+        self.assertEqual([self.get(f"/farida/event/{eid}.{k}")[0] for k in ("jpg", "mp4")], [404, 404])   # nothing served either
+        self.assertTrue(json.loads(agent.farida_cmd("events"))["off"])
+        self.assertEqual(agent.farida_cmd("events maybe"), "events takes off or on (nothing = the counts)")
+        self.assertIn("farida events: off (the kill switch)", self.diag); self.assertIn("farida events: on", self.diag)
+
+    def test_reading_the_feed_is_not_listening(self):
+        """polling /farida/out marks her as listening (the house's reports then go to her, not to his phone): this never does"""
+        self.clip("Cam2-a.mp4", "Cam2", event=time.time() - 60); agent._farida_ev_add("Cam2-a.mp4")
+        for _ in range(3): self.assertEqual(self.feed()[0], 200)
+        with mock.patch.object(agent, "_via_of", return_value="ts"): self.assertEqual(self.feed()[0], 200)
+        self.assertEqual(self.get(f"/farida/event/{agent._fev['q'][0]['id']}.jpg")[0], 200)
+        self.assertEqual((agent._fout["polled"], agent._farida_listens(), len(agent._fout["q"])), (0.0, False, 0))
+
+    def test_house_farida_events_counts_only(self):
+        self.assertEqual(json.loads(agent.farida_cmd("events")), {"kept": 0, "with_still": 0, "newest_min": None, "asked_s": None, "via": "",
+                                                                  "add": 0, "dup": 0, "old": 0, "err": 0, "off": False})
+        self.clip("Cam2-20261220-140211.mp4", "Cam2", event=time.time() - 60); agent._farida_ev_add("Cam2-20261220-140211.mp4")
+        self.still = None
+        self.clip("Cam3-20261220-140215.mp4", "Cam3", event=time.time() - 50); agent._farida_ev_add("Cam3-20261220-140215.mp4")
+        self.clip("Cam2-20261220-140230.mp4", "Cam2", event=time.time() - 40); agent._farida_ev_add("Cam2-20261220-140230.mp4")   # the same event
+        self.feed()
+        out = agent.farida_cmd("  events  ")
+        v = json.loads(out)
+        self.assertEqual((v["kept"], v["with_still"], v["add"], v["dup"], v["err"], v["via"], v["off"]), (2, 1, 2, 1, 1, "lan", False))
+        self.assertLessEqual(v["asked_s"], 2); self.assertLess(v["newest_min"], 1)
+        for no in ("20261220", "mp4", "JFIF", "\\u00ff"): self.assertNotIn(no, out)   # no clip's name, no picture
+        self.assertEqual(json.loads(agent.farida_cmd("state"))["events"]["kept"], 2)
+
+    def test_batch_never_raises(self):
+        self.clip("Cam2-ok.mp4", "Cam2", event=time.time() - 60)
+        for name, body in (("Cam2-bad.json", "{not json"), ("Cam2-list.json", "[1, 2]"), ("Cam2-noclip.json", '{"camera": "Cam2"}')):
+            with open(os.path.join(self.clips, name), "w") as fh: fh.write(body)
+        for name in ("Cam2-bad.mp4", "Cam2-list.mp4", "Cam2-nojson.mp4"):
+            with open(os.path.join(self.clips, name), "wb") as fh: fh.write(b"x")
+        bad = [None, 5, "", "  ", "../farida.json", "../x.mp4", "a/b.mp4", "a b.mp4", "x.mp4.txt", "Cam2-missing.mp4",
+               "Cam2-bad.mp4", "Cam2-list.mp4", "Cam2-nojson.mp4", "Cam2-noclip.mp4", b"Cam2-ok.mp4", {"x": 1}]
+        agent.farida_ev_batch(bad)
+        for odd in (None, 7, "Cam2-ok", [None]): agent.farida_ev_batch(odd)
+        self.assertEqual((len(agent._fev["q"]), agent._fev["err"]), (0, 5))           # the five broken ones are counted, never raised
+        with mock.patch.object(agent, "_probe", side_effect=RuntimeError("ffprobe went away")):
+            agent.farida_ev_batch(["Cam2-ok.mp4"])                                    # a failure inside one: counted too
+        self.assertEqual((len(agent._fev["q"]), agent._fev["err"]), (0, 6))
+        th = threading.Thread(target=agent.farida_ev_batch, args=(bad + ["Cam2-ok.mp4"],)); th.start(); th.join(10)   # as watch_faces runs it
+        self.assertFalse(th.is_alive()); self.assertEqual(len(agent._fev["q"]), 1)
+        self.assertEqual(len([d for d in self.diag if d.startswith("farida events:")]), 1)   # said once an hour
+        self.assertNotIn("Cam2-", json.dumps(self.diag + self.logs))                  # no clip's name in a log
+
+    def test_watch_faces_hands_each_batch_to_its_own_thread(self):
+        """the 10-s loop never waits for her stills: after the memory cuts, one thread per new batch, whatever the TV and
+        do-not-disturb do; none with the switch off"""
+        class StopLoop(BaseException): pass
+        real_sleep = time.sleep
+        def sleep(s):   # the loop's own 10 s ends the test; any other sleep (another thread, subprocess) is real
+            if s == 10 and threading.current_thread() is threading.main_thread(): raise StopLoop()
+            real_sleep(s)
+        script = os.path.join(self.d, "face_events.sh")
+        with open(script, "w") as fh: fh.write("printf 'Cam2-1.mp4\\nCam3-2.mp4\\n'\n")
+        stubs = {k: mock.Mock() for k in ("serve_clips", "face_setup", "person_setup", "meta_setup", "preroll_setup", "live_setup",
+                                          "labels_setup", "range_setup", "holistic_test", "direct_relay_setup", "motion_setup",
+                                          "hosts_setup", "memory_clip", "face_on_guard", "mix_only_round", "clip_round")}
+        got, hold = [], threading.Event()
+        def batch(names):
+            got.append((names, stubs["memory_clip"].call_count, threading.current_thread() is threading.main_thread()))
+            hold.wait(10)   # a slow ffmpeg
+        def once():
+            t0 = time.time()
+            with self.assertRaises(StopLoop): agent.watch_faces()
+            return time.time() - t0
+        with mock.patch.multiple(agent, FACE_SCRIPT=script, CAM_FILE=os.path.join(self.d, "no-cameras.json"),
+                                 FACE_ON_FILE=os.path.join(self.d, "no-face_tv.on"), mix_q=[], clip_seen=[0.0], farida_ev_batch=batch,
+                                 _window_set=lambda: True, _ring_ok=lambda: False, **stubs), \
+             mock.patch.object(agent.time, "sleep", side_effect=sleep):
+            try:
+                self.assertLess(once(), 5)                                            # round again without waiting for her batch
+                for _ in range(200):
+                    if got: break
+                    real_sleep(0.02)
+                self.assertEqual(got, [(["Cam2-1.mp4", "Cam3-2.mp4"], 2, False)])    # after both memory cuts, in its own thread
+                self.assertTrue(stubs["face_on_guard"].called)
+                with open(agent.FEV_OFF, "w") as fh: fh.write("x")                    # the kill switch: no thread at all
+                once(); real_sleep(0.2)
+                self.assertEqual(len(got), 1)
+                os.remove(agent.FEV_OFF)                                              # no thread to be had: the TV's round goes on
+                real_start, n = threading.Thread.start, stubs["face_on_guard"].call_count
+                def start(th):
+                    if getattr(th, "_target", None) is batch: raise RuntimeError("can't start new thread")
+                    return real_start(th)
+                with mock.patch.object(threading.Thread, "start", start): once()
+                self.assertEqual((len(got), stubs["face_on_guard"].call_count, agent._fev["err"]), (1, n + 1, 1))
+                self.assertTrue(any("no thread for 2 new clips: RuntimeError" in d for d in self.diag), self.diag)
+            finally: hold.set()
+
+    def test_not_on_the_outside_door(self):
+        self.clip("Cam2-a.mp4", "Cam2", event=time.time() - 60); agent._farida_ev_add("Cam2-a.mp4")
+        eid = agent._fev["q"][0]["id"]
+        s0 = socket.socket(); s0.bind(("127.0.0.1", 0)); port = s0.getsockname()[1]; s0.close()
+        old = agent.OUT_PORT; agent.OUT_PORT = port
+        try:
+            threading.Thread(target=agent.serve_clips, args=(True,), daemon=True).start()
+            for _ in range(100):
+                try: socket.create_connection(("127.0.0.1", port), 0.2).close(); break
+                except OSError: time.sleep(0.05)
+        finally: agent.OUT_PORT = old
+        for p in ("/farida/events?since=0", f"/farida/event/{eid}.jpg", f"/farida/event/{eid}.mp4"):
+            r = urllib.request.Request(f"http://127.0.0.1:{port}{p}", headers={"X-Farida-Key": KEY})
+            with self.assertRaises(urllib.error.HTTPError) as e: urllib.request.urlopen(r, timeout=5)
+            self.assertEqual(e.exception.code, 404, p); e.exception.close()
+
+    def test_heartbeat_says_her_events(self):
+        agent._farida_hbt.update(t=0.0, fc={}, tk={})
+        agent._farida_hb_in("", "wake:idle,sn:g12-s3-v1-f0-c2")
+        self.assertEqual(json.loads(agent.farida_cmd("state"))["heartbeat"]["talk"]["sn"], "g12-s3-v1-f0-c2")
+        agent._farida_hbt.update(t=0.0, fc={}, tk={})
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "no ffmpeg here (the NAS has it)")
+    def test_real_ffmpeg_still_in_memory(self):
+        self.real = True
+        fp = os.path.join(self.clips, "Cam2-real.mp4")
+        r = REAL_RUN(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=8:size=640x360:rate=10", "-pix_fmt", "yuv420p", fp],
+                     capture_output=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-300:])
+        S = time.time() - 60
+        with open(fp[:-4] + ".json", "w") as fh: json.dump({"camera": "Cam2", "start": S, "event": S + 2, "event_end": S + 4}, fh)
+        self.assertEqual(agent._farida_ev_add("Cam2-real.mp4"), "add")
+        x = agent._fev["q"][-1]
+        self.assertEqual(x["img"][:2], b"\xff\xd8"); self.assertLess(len(x["img"]), 1000 * 1000)
+        self.assertEqual((x["from"], x["till"]), (0.0, 8.0))
+        self.assertEqual(sorted(os.listdir(self.clips)), ["Cam2-real.json", "Cam2-real.mp4"])   # the still never touched the disk
+        self.assertEqual(self.get(f"/farida/event/{x['id']}.jpg")[::2], (200, x["img"]))
 
 if __name__ == "__main__":
     unittest.main()

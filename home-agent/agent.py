@@ -934,24 +934,34 @@ def serve_clips(outside=False):
             if p == "/farida/home.json":
                 try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", "")))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
-            if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people", "/farida/mind.json"):   # the paired tablet on the Wi-Fi only
+            if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people", "/farida/mind.json", "/farida/events"):   # the paired tablet on the Wi-Fi only
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
                 if no: return self._send(*no)
                 try:
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
-                    if p == "/farida/conf.json": return self._send(200, _farida_conf())
+                    if p == "/farida/conf.json": return self._send(200, _farida_conf_out())   # (+ her Gemini models, hear v2: build 23)
                     if p == "/farida/hb": return self._send(200, _farida_hb())
                     if p == "/farida/people": return self._send(200, _farida_people())
                     if p == "/farida/mind.json": return self._send(200, _farida_mind_view())
+                    if p == "/farida/events": return self._send(200, _farida_events(qs.get("since"), ip))   # build 22 (never /farida/out's «she listens»)
                     try: since = float(qs.get("since") or 0)
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            ev = re.fullmatch(r"/farida/event/([0-9a-f]{12})\.(jpg|mp4)", p)
+            if ev:   # build 22: a person event's still (Wi-Fi + Tailscale) or its clip (home Wi-Fi only); one gate path per kind, not per id
+                no = _farida_gate("/farida/event." + ev.group(2), ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                it = _fev_get(ev.group(1))
+                if not it: return self._send(404, {"error": "no such event"})
+                if ev.group(2) == "mp4": return self._fev_mp4(it["name"])
+                return self._send(200, it["img"], "image/jpeg") if it["img"] else self._send(503, {"error": "no still"})
             if p == "/farida/app.apk":   # resumable (Range: bytes=N-) with its build and sha256: mobile data never takes it twice
                 try:
                     with open(FARIDA_APK, "rb") as fh:
                         size = os.fstat(fh.fileno()).st_size
-                        try: info = json.load(open(FARIDA_APK_INFO))
+                        try:
+                            with open(FARIDA_APK_INFO) as fi: info = json.load(fi)
                         except (OSError, ValueError): info = {}
                         m = re.fullmatch(r"bytes=(\d+)-", str(self.headers.get("Range") or "").strip())
                         start = int(m.group(1)) if m else 0
@@ -971,6 +981,19 @@ def serve_clips(outside=False):
                     return
                 except OSError: return self._send(404, {"error": "no build on the NAS yet"})
             return self._send(404, {"error": "no"})
+        def _fev_mp4(self, name):   # build 22: a person event's whole clip for her native player (one plain GET, no Range)
+            try: fh = open(os.path.join(CLIPS, name), "rb")
+            except OSError: return self._send(404, {"error": "the clip is gone"})
+            try:
+                size = os.fstat(fh.fileno()).st_size   # (the file opened once: a copy replacing it meanwhile can't change what goes)
+                self.send_response(200); self.send_header("Content-Type", "video/mp4"); self.send_header("Content-Length", str(size))
+                self.send_header("Cache-Control", "no-store"); self.end_headers()
+                while True:
+                    b = fh.read(256 * 1024)
+                    if not b: break
+                    self.wfile.write(b)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError): pass   # she stopped it / left the Wi-Fi
+            finally: fh.close()
         def _via(self):   # how the phone reached us: the app's home dot (he asked, Dec 12: green home Wi-Fi, blue online)
             return _via_of(self.client_address[0])
         def _farida_post(self, p):   # Farida 2: her commands and the devices page's JSON, the paired tablet on the Wi-Fi only
@@ -6480,6 +6503,13 @@ def watch_faces():
                 for n in names:   # the 30 s before the event from memory (the recording may start with the motion)
                     try: memory_clip(n)
                     except Exception as e: cam_log(f"camera memory: {n}: {e}")
+                if names and not os.path.exists(FEV_OFF):   # build 22: her screen (a still away, the clip at home), whatever the TV / do-not-disturb do; its own thread, this loop never waits
+                    try: threading.Thread(target=farida_ev_batch, args=(list(names),), daemon=True).start()
+                    except Exception as e:   # (no thread to be had: her events miss this batch, never the TV's round below)
+                        try:
+                            with _fev["lock"]: _fev["err"] += 1
+                            _fev_fail(f"no thread for {len(names)} new clips: {type(e).__name__}")
+                        except Exception: pass
                 face_on_guard()
                 quiet = names and os.path.exists(FACE_ON_FILE) and dnd_now() == "all"
                 if quiet: cam_log(f"{len(names)} new clips: not on the TV (do not disturb), kept for «الكليبات»")
@@ -7784,14 +7814,17 @@ _farida_ts = {"t": 0.0, "v": 0, "state": ""}   # she asked over Tailscale (outsi
 _farida_sync = {"t": 0.0}
 # her heartbeat (Dec 19, rides home.json): the face pipeline (`fc`) and the talk (`tk`) as k:v pairs. Only how they run:
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
-_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv")
+_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv",
+              "sm")   # sm: her smiles back today (build 17)
 _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
-               "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses")
+               "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn",   # sn: her person events (build 22)
+               "pol", "qd", "eto", "eer", "emx", "pup", "vf", "sil", "nm",   # build 23: her talk's newer counters (numbers / short tokens)
+               "plc", "ear", "hrs")   # plc: where she is (office.js: home | away | offline | offline-out; sent since build 9, kept from build 23)
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
 
 def _farida_pairs(raw, keys):
     out = {}
-    for part in str(raw or "")[:800].split(","):
+    for part in str(raw or "")[:1600].split(","):   # (build 23: more keys; ≤ ~45 pairs of ≤ 24 characters)
         k, _, v = part.partition(":")
         k = k.strip()
         if k in keys: out[k] = re.sub(r"[^A-Za-z0-9._/-]", "", v)[:24]
@@ -8077,9 +8110,10 @@ def _farida_gate(path, ip, key):
     """None when the paired tablet asks on the home Wi-Fi or over Tailscale (her own node «farida-tablet», Dec 19: she
     goes out of the house with him), else (403, body). Over Tailscale she must be paired already (no first-use pairing
     from there) and the cameras' links stay home Wi-Fi only (their relay listens on the LAN address alone). The refusal
-    is logged once in 10 min per address and path, with the address's last number only and never the key."""
+    is logged once in 10 min per address and path, with the address's last number only and never the key.
+    A person event's clip (build 22, "/farida/event.mp4": one path for every id) stays home Wi-Fi only too."""
     ts = _via_of(ip) != "lan"
-    if ts and path == "/farida/cams.json": why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
+    if ts and path in ("/farida/cams.json", "/farida/event.mp4"): why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
     elif not _farida_paired(key, ip, first=not ts): why, body = "not the paired tablet", {"error": "not paired"}
     else: return None
     k = (ip, path, why)
@@ -8087,6 +8121,167 @@ def _farida_gate(path, ip, key):
         _fgate_said[k] = time.time()
         diag(f"farida: refused {path[:24]} to .{str(ip).rsplit('.', 1)[-1]} ({why})")
     return 403, body
+
+# ---- build 22 (Dec 20, he said «وانا بره البيت لو تم رصد شخص فريده توريني صوره من الكاميرا عالشاشه للحظه اللي فيها
+# الشخص / ولو جوه البيت تعرضلي الفيديو»): the cameras' person / face events on her screen. Each new event clip that
+# watch_faces() collects becomes one item here, in RAM only (NVMe first: nothing is written per event): its moment, its
+# camera, a still of that moment (JPEG bytes in memory, never a file) and where in the clip the person shows
+# (from..till). Away (Tailscale) she shows the still; at home she plays the clip natively, fetched from the home Wi-Fi
+# only (like the cameras' links). A clip's file name never leaves the NAS: she knows an event by its random id.
+#   GET /farida/events?since=<t>  → {"now", "items": [{"id","t","at","cam","label","jpg","vid","from","till"}]}: what was
+#                                   added after t (NAS time; 0 = all kept), oldest first, the newest 20 at most
+#   GET /farida/event/<id>.jpg    → the still (404 unknown / expired, 503 no still)       home Wi-Fi + Tailscale
+#   GET /farida/event/<id>.mp4    → the whole clip (404 unknown / gone)                    home Wi-Fi only
+# ≤ 40 items, ≤ 6 h. It never touches /farida/out's «she listens». `house farida events` = counts only; `events off|on`
+# = FEV_OFF, the kill switch (off = nothing collected, nothing served).
+FEV_OFF = "/data/farida_ev_off"
+FEV_KEEP, FEV_MAX, FEV_FEED, FEV_DUP, FEV_JPG_MAX = 6 * 3600, 40, 20, 45, 1000 * 1000
+_fev = {"q": collections.deque(maxlen=FEV_MAX), "asked": 0.0, "via": "", "add": 0, "dup": 0, "old": 0, "err": 0,
+        "last_t": 0.0, "said": 0.0, "lock": threading.Lock()}
+_FEV_NAME = re.compile(r"[A-Za-z0-9_.-]+\.mp4")
+
+def _fev_num(x):   # a time from a clip's json: plain seconds, else None (NaN / inf / text / ms fail)
+    try: v = float(x)
+    except (TypeError, ValueError, OverflowError): return None
+    return v if 0 < v < 1e11 else None
+
+def _fev_prune(now):   # (under _fev["lock"]) items older than 6 h go; the deque is in the order of t
+    q = _fev["q"]
+    while q and now - q[0]["t"] > FEV_KEEP: q.popleft()
+
+def _fev_dup(cam, at):
+    """(under the lock) a kept item of that camera is the same event (≤ 45 s apart). Any of them, not only the newest:
+    the same for clips in time order, and clips of one batch may come out of it (a face clip, another event's, then
+    the person clip of the first: the newest alone let that one in twice)."""
+    return any(x["cam"] == cam and abs(x["at"] - at) <= FEV_DUP for x in _fev["q"])
+
+def _fev_fail(why):
+    """A failure says why on -diag, once an hour at most; a clip's name is masked (they never leave the NAS)."""
+    now = time.time()
+    with _fev["lock"]:
+        if now - _fev["said"] < 3600: return
+        _fev["said"] = now
+    diag("farida events: " + re.sub(r"[^\s/'\"]*\.mp4", "<clip>", str(why))[:200])
+
+def _fev_still(fp, off):
+    """One JPEG of the clip at `off` s, through a pipe into memory (never a file). → (bytes, "") or (b"", why)"""
+    try:
+        r = subprocess.run(["nice", "-n", "12", "ffmpeg", "-v", "error", "-ss", f"{max(0.0, off):.2f}", "-i", fp, "-frames:v", "1",
+                            "-vf", "scale=1280:-2", "-q:v", "5", "-f", "mjpeg", "pipe:1"], capture_output=True, timeout=20)
+    except Exception as e: return b"", f"ffmpeg: {type(e).__name__}"
+    b = r.stdout if isinstance(r.stdout, bytes) else b""
+    if b[:2] == b"\xff\xd8" and len(b) < FEV_JPG_MAX: return b, ""
+    err = (r.stderr if isinstance(r.stderr, bytes) else b"").decode("utf-8", "replace").strip().splitlines()
+    return b"", (f"ffmpeg exit {r.returncode}: " if r.returncode else "ffmpeg: ") + \
+        (err[-1][:120] if err else f"{len(b)} bytes, not a JPEG under 1 MB" if b else "no picture")
+
+def _farida_ev_add(name):
+    """One new event clip (a name the face script gave watch_faces) → one item for her screen. → "add", "dup" (the same
+    event of that camera is kept already), "old" (its moment is over 6 h ago: a backlog after a restart is never «someone
+    is here» on her screen), "err" (no clip / no json / a json that can't be read) or "" (not a clip's name). Holds the
+    lock only around the deque, never around ffprobe / ffmpeg."""
+    name = str(name if name is not None else "").strip()
+    if not _FEV_NAME.fullmatch(name): return ""
+    fp = os.path.join(CLIPS, name); jp = fp[:-4] + ".json"
+    try:
+        with open(jp, encoding="utf-8") as fh: m = json.load(fh)
+        if not isinstance(m, dict): raise ValueError("its json is no object")
+        mt = os.path.getmtime(fp)   # (the clip itself is there)
+    except (OSError, ValueError) as e:
+        with _fev["lock"]: _fev["err"] += 1
+        _fev_fail(f"a clip or its json is missing / unreadable ({type(e).__name__})"); return "err"
+    cam = re.sub(r"[^\w .-]", "", str(m.get("camera") or ""))[:40]
+    start, end, ev, ev_end = (_fev_num(m.get(k)) for k in ("start", "end", "event", "event_end"))
+    try: dur = float(_probe(fp).get("duration") or 0)
+    except (TypeError, ValueError, OverflowError): dur = 0.0
+    if not 0 < dur < 86400: dur = 0.0   # (NaN fails too)
+    if not dur and start and end and end > start: dur = end - start
+    if not start: start = mt - (dur or CLIP_PRE + CLIP_POST)   # (every json has it since meta_setup; else as clip_meta)
+    if ev is None:   # the moment: a motion-only recording starts with it, an All-day one CLIP_PRE before it
+        ev = start + (3 if os.path.exists(MOTION_DONE) else CLIP_PRE)
+        if dur and start + dur / 2 < ev: ev = start + dur / 2
+    now = time.time()
+    with _fev["lock"]:
+        _fev_prune(now)
+        if now - ev > FEV_KEEP: _fev["old"] += 1; return "old"
+        if _fev_dup(cam, ev): _fev["dup"] += 1; return "dup"
+    frm = max(0.0, ev - start - 3)   # the clip from 3 s before the moment ...
+    if dur:
+        if frm > dur - 5: frm = max(0.0, dur - 15)   # (a moment at / past the clip's end: its last seconds)
+        till = min(dur, max(frm + 15, (ev_end or ev) - start + 6), frm + 60)   # ... to 6 s after the event (15..60 s)
+    else: till = frm + 30
+    off = max(0.0, ev - start + 1.0)   # the still: a second into the moment (the middle when that is past the end)
+    if dur and off >= dur: off = dur / 2
+    img, why = _fev_still(fp, off)
+    try: label = next((str(c.get("label") or "") for c in _portal_cams() if c.get("name") == cam), "")
+    except Exception: label = ""
+    with _fev["lock"]:
+        now = time.time(); _fev_prune(now)
+        if _fev_dup(cam, ev): _fev["dup"] += 1; return "dup"   # (another batch took the same event meanwhile)
+        t = max(now, _fev["last_t"] + 0.001); _fev["last_t"] = t
+        eid = uuid.uuid4().hex[:12]
+        while any(x["id"] == eid for x in _fev["q"]): eid = uuid.uuid4().hex[:12]
+        _fev["q"].append({"id": eid, "t": t, "at": round(ev, 2), "cam": cam, "label": label, "from": round(frm, 2),
+                          "till": round(till, 2), "img": img, "name": name})
+        _fev["add"] += 1
+        if not img: _fev["err"] += 1
+    cam_log(f"farida event: {cam or 'a camera'} at {time.strftime('%H:%M:%S', time.localtime(ev))}, "
+            + (f"still {max(1, round(len(img) / 1024))} KB" if img else "no still"))
+    if not img: _fev_fail(f"no still of {cam or 'a camera'}: {why}")
+    return "add"
+
+def farida_ev_batch(names):
+    """watch_faces' new clips → her events, in their own thread (the 10-s loop never waits for ffprobe / ffmpeg).
+    Never raises: a bad name is skipped, a failure is counted and said (once an hour)."""
+    try:
+        for n in list(names or []):
+            if os.path.exists(FEV_OFF): return
+            try: _farida_ev_add(n)
+            except Exception as e:
+                with _fev["lock"]: _fev["err"] += 1
+                _fev_fail(f"{type(e).__name__}: {e}")
+    except Exception as e:
+        try: _fev_fail(f"batch: {type(e).__name__}")
+        except Exception: pass
+
+def _fev_pub(x, lan):   # what she may see of an item: never its clip's name, never the bytes
+    return {"id": x["id"], "t": x["t"], "at": x["at"], "cam": x["cam"], "label": x["label"], "jpg": bool(x["img"]),
+            "vid": bool(lan and os.path.isfile(os.path.join(CLIPS, x["name"]))), "from": x["from"], "till": x["till"]}
+
+def _farida_events(since, ip):
+    """GET /farida/events: the items added after `since` (NAS time, 0 = all kept), oldest first, the newest 20 at most.
+    vid only for a read on the home Wi-Fi while the clip is still there. «now» is never older than an item already
+    served, and an item added later is always newer than it, so since=now misses nothing and repeats nothing; except
+    after the NAS's clock stepped back (more than 5 s behind the newest t): then «now» is the clock itself (her clock
+    offset, so each event's age, comes from it), while t still only goes up (her cursor is the newest t she got)."""
+    try: since = float(since or 0)
+    except (TypeError, ValueError, OverflowError): since = 0.0
+    if since != since: since = 0.0
+    via = _via_of(ip); off = os.path.exists(FEV_OFF); now = time.time()
+    with _fev["lock"]:
+        _fev_prune(now)
+        _fev["asked"], _fev["via"] = now, via
+        if _fev["last_t"] - now < 5: now = max(now, _fev["last_t"]); _fev["last_t"] = now
+        items = [] if off else [x for x in _fev["q"] if x["t"] > since][-FEV_FEED:]
+    return {"now": now, "items": [_fev_pub(x, via == "lan") for x in items]}
+
+def _fev_get(eid):   # one item by its id (a copy), None when unknown, expired or the kill switch is on (nothing served)
+    if os.path.exists(FEV_OFF): return None
+    with _fev["lock"]:
+        _fev_prune(time.time())
+        return next((dict(x) for x in _fev["q"] if x["id"] == eid), None)
+
+def _fev_view():
+    """`house farida events`: counts only (never a clip's name, a picture or a camera link)."""
+    now = time.time()
+    with _fev["lock"]:
+        _fev_prune(now); q = list(_fev["q"])
+        v = {"kept": len(q), "with_still": sum(1 for x in q if x["img"]),
+             "newest_min": round((now - q[-1]["t"]) / 60, 1) if q else None,
+             "asked_s": int(now - _fev["asked"]) if _fev["asked"] else None, "via": _fev["via"],
+             "add": _fev["add"], "dup": _fev["dup"], "old": _fev["old"], "err": _fev["err"]}
+    v["off"] = os.path.exists(FEV_OFF)
+    return v
 
 def _farida_conf():
     try:
@@ -8131,6 +8326,159 @@ def _write600(path, obj):
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh: json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
     os.chmod(tmp, 0o600); os.replace(tmp, path)
+
+# ---- her Gemini models (build 23, Dec 20): the tablet named Google's models itself (the name check's
+# gemini-2.5-flash-lite …, Live's native-audio …), so a model Google retired or renamed silenced her until a new APK.
+# Now the NAS reads Google's list once a day (and at start when it knows none) with the house's Gemini key (the one it
+# keeps for her in /data/farida_conf.json) and picks hers; GET /farida/conf.json hands them to her as
+# "models": {"check": [...], "live": [...], "at": epoch s} (empty lists, at 0 = none known yet: her own defaults).
+# RAM + one small file (/data/gemini_models.json, written only when the lists change: a day apart at least); no internet
+# = the last good lists; conf.json never waits for Google (a background thread). The key, and the URL that carries it,
+# never reach a log: a failure says only its kind or its HTTP code.
+GMODELS_FILE = "/data/gemini_models.json"
+GMODELS_DAY, GMODELS_RETRY, GMODELS_MAX = 86400, 3600, 6
+_gmod = {"check": [], "live": [], "at": 0, "file": None, "loaded": False, "try": 0.0, "busy": False, "err": "", "lock": threading.Lock()}
+_GMOD_NAME = re.compile(r"[a-z0-9][a-z0-9.-]{2,80}")
+_GMOD_NOT_TEXT = ("tts", "image", "embedding", "live", "audio")   # a check writes text (exp-image is «image»)
+
+def _gmod_ok(names):   # a list from Google or from our file: plain model names only, no repeats, ≤ 6
+    out = []
+    for n in names if isinstance(names, list) else []:
+        if isinstance(n, str) and _GMOD_NAME.fullmatch(n) and n not in out: out.append(n)
+    return out[:GMODELS_MAX]
+
+def _gmod_ver(n):   # gemini-2.5-flash → 2.5; an alias with no number (gemini-flash-latest) → 0
+    m = re.search(r"(?:^|-)(\d+(?:\.\d+)?)(?=-|$)", n)
+    return float(m.group(1)) if m else 0.0
+
+def _gmod_pick(listing):
+    """Google's ListModels JSON → {"check": [...], "live": [...]}, or None when it holds no list of models. Names lose
+    «models/» and must be /^[a-z0-9][a-z0-9.-]{2,80}$/. check (her name check while the NAS's ears are down):
+    generateContent models with «flash» in the name that write text (not tts / image / embedding / live / audio),
+    flash-lite first, then the «-latest» aliases (Google moves them along), then the newest version, a stable one before
+    its previews; at most 6, of them at most 4 flash-lite while 2 others are there (each model has its own free quota).
+    live (her talks): bidiGenerateContent models, native-audio first, then the newest; at most 6."""
+    models = listing.get("models") if isinstance(listing, dict) else None
+    if not isinstance(models, list): return None
+    seen, check, live = set(), [], []
+    for i, m in enumerate(models):
+        if not isinstance(m, dict): continue
+        n = str(m.get("name") or "")
+        n = n[7:] if n.startswith("models/") else n
+        how = m.get("supportedGenerationMethods")
+        if n in seen or not _GMOD_NAME.fullmatch(n) or not isinstance(how, list): continue
+        seen.add(n)
+        pre = 1 if re.search(r"preview|(?:^|-)exp", n) else 0
+        if "generateContent" in how and "flash" in n and not any(x in n for x in _GMOD_NOT_TEXT):
+            check.append(((0 if "flash-lite" in n else 1, 0 if n.endswith("-latest") else 1, -_gmod_ver(n), pre, i), n))
+        if "bidiGenerateContent" in how:
+            live.append(((0 if "native-audio" in n else 1, -_gmod_ver(n), pre, i), n))
+    check = [n for _, n in sorted(check)]
+    lite, rest = [n for n in check if "flash-lite" in n], [n for n in check if "flash-lite" not in n]
+    return {"check": (lite[:GMODELS_MAX - min(2, len(rest))] + rest)[:GMODELS_MAX], "live": [n for _, n in sorted(live)][:GMODELS_MAX]}
+
+def _gmod_fetch(key, timeout=30):
+    """One read of Google's model list (≤ 3 pages). → (the pick, "") or (None, why): why is a kind or an HTTP code only."""
+    models, tok = [], ""
+    for _ in range(3):
+        url = ("https://generativelanguage.googleapis.com/v1beta/models?key=" + urllib.parse.quote(key, safe="") + "&pageSize=1000"
+               + ("&pageToken=" + urllib.parse.quote(tok, safe="") if tok else ""))
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as r: o = json.load(r)
+        except urllib.error.HTTPError as e:
+            e.close(); return None, f"HTTP {e.code}"
+        except Exception as e: return None, type(e).__name__
+        if not isinstance(o, dict) or not isinstance(o.get("models"), list): return None, "not a list of models"
+        models += o["models"]
+        tok = str(o.get("nextPageToken") or "")
+        if not tok: break
+    return _gmod_pick({"models": models}), ""
+
+def _gmod_load():   # (under _gmod["lock"]) the last good lists from the file, once
+    if _gmod["loaded"]: return
+    _gmod["loaded"] = True
+    try:
+        with open(GMODELS_FILE, encoding="utf-8") as fh: d = json.load(fh)
+    except (OSError, ValueError): return
+    if not isinstance(d, dict): return
+    at = d.get("at")
+    _gmod.update(check=_gmod_ok(d.get("check")), live=_gmod_ok(d.get("live")),
+                 at=int(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and 0 < at < 4e9 else 0)
+    _gmod["file"] = (_gmod["check"], _gmod["live"])
+
+def _gmod_due(now):   # (under the lock) none known, or a day since the last good list; a failed read waits an hour
+    if _gmod["busy"] or now - _gmod["try"] < GMODELS_RETRY: return False
+    return not (_gmod["check"] or _gmod["live"]) or now - _gmod["at"] >= GMODELS_DAY
+
+def gemini_models_refresh(claimed=False):
+    """When due: Google's list, read with the house's Gemini key → her models (RAM; the file only when they changed).
+    Never raises. → True when Google was asked. claimed = the caller already marked it busy (_gmod_kick)."""
+    now = time.time()
+    if not claimed:
+        with _gmod["lock"]:
+            _gmod_load()
+            if not _gmod_due(now): return False
+            _gmod["busy"] = True
+    try:
+        key = _farida_conf().get("key") or ""
+        if not key: _gmod["err"] = "no Gemini key from the phone yet"; return False
+        _gmod["try"] = now
+        got, why = _gmod_fetch(key)
+        if got is not None and not (got["check"] or got["live"]): got, why = None, "none of hers in Google's list"
+        if got is None:
+            if why != _gmod["err"]: diag(f"farida models: Google's list not read ({why}); the last good ones stay")
+            _gmod["err"] = why; return True
+        with _gmod["lock"]:
+            new = (got["check"], got["live"]) != (_gmod["check"], _gmod["live"])
+            _gmod.update(check=got["check"], live=got["live"], at=int(now), err="")
+            write = (got["check"], got["live"]) != _gmod["file"]
+        if write:   # (NVMe first: only a change, and a good read is a day apart at least)
+            tmp = GMODELS_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh: json.dump({"check": got["check"], "live": got["live"], "at": int(now)}, fh)
+            os.replace(tmp, GMODELS_FILE)
+            _gmod["file"] = (got["check"], got["live"])
+        if new: diag("farida models: check " + ", ".join(got["check"]) + " | live " + ", ".join(got["live"]))
+        return True
+    except Exception as e:
+        _gmod["err"] = type(e).__name__; return True
+    finally: _gmod["busy"] = False
+
+def _gmod_kick(has_key):
+    """/farida/conf.json was asked: Google's list read in the background when due (conf.json never waits for it)"""
+    if not has_key: return
+    with _gmod["lock"]:
+        _gmod_load()
+        if not _gmod_due(time.time()): return
+        _gmod["busy"] = True   # (taken here: two quick asks never start two reads)
+    try: threading.Thread(target=gemini_models_refresh, args=(True,), daemon=True).start()
+    except Exception: _gmod["busy"] = False
+
+def _gmod_view():
+    """her models as /farida/conf.json gives them: {"check": [...], "live": [...], "at": epoch s of the last good read}"""
+    with _gmod["lock"]:
+        _gmod_load()
+        return {"check": list(_gmod["check"]), "live": list(_gmod["live"]), "at": int(_gmod["at"])}
+
+def _gmod_state():   # `house farida state`: the lists, when, and the last failure's kind (never the key)
+    v = _gmod_view()
+    v.update(err=_gmod["err"], tried_ago_s=int(time.time() - _gmod["try"]) if _gmod["try"] else None)
+    return v
+
+def gemini_models_loop():
+    time.sleep(90)   # (after the start's rush)
+    while True:
+        try: gemini_models_refresh()
+        except Exception: pass
+        time.sleep(1800)
+
+def _farida_conf_out():
+    """GET /farida/conf.json: her settings from the phone + (build 23) "models": her Gemini models, picked here from
+    Google's list (never waits for Google), and "hear": {"v": 2} (her ears on the NAS take mu-law and `wait`, and say
+    `name` / `why`: farida_hear_in)"""
+    c = _farida_conf()
+    _gmod_kick(bool(c["key"]))
+    c["models"], c["hear"] = _gmod_view(), {"v": 2}
+    return c
 
 def _farida_listens():
     return time.time() - _fout["polled"] < FARIDA_LISTENS
@@ -8336,8 +8684,23 @@ def _farida_forget(pid):
 def farida_cmd(what):
     """house farida: state = paired / last seen / builds / the tablet as the installer knows it; pair = forget the paired
     tablet (the next one to ask pairs); tablet <ip|mac|-> = which device is the tablet (- = by its name again);
-    install = look for the tablet now (the NAS's USB, then the Wi-Fi) and put her newest build on it."""
+    install = look for the tablet now (the NAS's USB, then the Wi-Fi) and put her newest build on it;
+    events = her person events (build 22), counts only; events off|on = the kill switch (/data/farida_ev_off)."""
     what = str(what or "state").strip()
+    if what == "events" or what.startswith("events "):   # build 22: counts only, never a clip's name or a picture
+        x = what[6:].strip().lower()
+        if x == "off":
+            try:
+                with open(FEV_OFF, "w") as fh: fh.write(time.strftime("%F %T") + "\n")
+            except OSError as e: return f"couldn't turn them off: {e}"
+            with _fev["lock"]: _fev["q"].clear()   # nothing more on her screen either
+            diag("farida events: off (the kill switch)")
+        elif x == "on":
+            try: os.remove(FEV_OFF)
+            except OSError: pass
+            diag("farida events: on")
+        elif x: return "events takes off or on (nothing = the counts)"
+        return json.dumps(_fev_view(), ensure_ascii=False)
     if what.startswith("tablet"):
         x = what[6:].strip().lower()
         if x in ("", "-", "none", "off"): x = ""
@@ -8370,8 +8733,8 @@ def farida_cmd(what):
         except Exception as e: said = f"couldn't ask the NAS: {e}"
         return json.dumps(_ears_view(), ensure_ascii=False) + "\n" + said
     if what in ("ears", "ears start", "ears restart"):   # build 20: her ears' container (faster-whisper on the NAS)
-        if what == "ears restart": _ears["down"] = 1.0   # made again even while it runs (stuck)
-        if what != "ears": _ears["start"] = 0.0; ears_ensure()
+        if what == "ears start": _ears["start"] = 0.0; ears_ensure()   # now (not 20 min after the last start); a running one stays
+        elif what == "ears restart": ears_ensure(force=True)   # build 23: really made again, even while it answers (stuck)
         return json.dumps(_ears_view(), ensure_ascii=False)
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")
@@ -8399,7 +8762,8 @@ def farida_cmd(what):
                        "page_errors": dv["lines"], "webview": " ".join(x for x in (dv["dev"].get("wvpkg", ""), dv["dev"].get("wv", "")) if x),
                        "owner_app": dv["dev"].get("owner", ""), "home_app": dv["dev"].get("home", ""), "device": dv["dev"],
                        "report_ago_s": dv["ago_s"], "ctl": dv["ctl"],
-                       "tablet": _ftab_load(), "usb": _usb_tablets(), "busy": _ftab["busy"], "ears": _ears_view()}, ensure_ascii=False)
+                       "tablet": _ftab_load(), "usb": _usb_tablets(), "busy": _ftab["busy"], "ears": _ears_view(), "events": _fev_view(),
+                       "gemini_models": _gmod_state()}, ensure_ascii=False)
 
 # ---- her ears on the NAS (Dec 20, he said «فريده بنادي عليها مش بتسمع اسمها»): Google's free generateContent quota was
 # used up (429 on every model, 404 on the retired ones), so the name check never answered and the gated Live fallback
@@ -8410,30 +8774,131 @@ EARS_PORT = int(os.environ.get("FARIDA_EARS_PORT", "8977"))
 EARS_DIR, EARS_HOST_DIR = "/data/ears", "/volume1/docker/claude-home/data/ears"
 EARS_MODEL = os.environ.get("FARIDA_EARS_MODEL", "small")
 FARIDA_HEAR_MAX = 768 * 1024
-EARS_PY = r'''# farida-ears: speech -> words (faster-whisper), 127.0.0.1 only; keeps nothing (written by the claude-home agent)
-import base64, http.server, json, os, sys, threading, time
-sys.path.insert(0, "/ears/py")
-import numpy as np
-from faster_whisper import WhisperModel
-PORT = int(os.environ.get("EARS_PORT", "8977"))
-NAME = os.environ.get("EARS_MODEL", "small")
-M = WhisperModel(NAME, device="cpu", compute_type="int8", cpu_threads=int(os.environ.get("EARS_THREADS", "4")), download_root="/ears/models")
+EARS_PY = r'''# farida-ears v2: speech -> words (faster-whisper), 127.0.0.1 only; keeps nothing (written by the claude-home agent)
+# v2 (build 23, Dec 20; measured on 1528 clips): every answer says why it holds no words (numbers only, never words: why
+# nsp alp cr db len ms q); a decode stops at 64 tokens and a looping one (compression > 2.4) is dropped; the encoder
+# looks at a 15 s window instead of whisper's 30 s (EARS_CTX; on faster-whisper 1.1.1 only, else nothing changes); the
+# sound may come as mu-law; a burst that waited in the queue past what the tablet still waits is not written down.
+import array, base64, binascii, hashlib, http.server, json, math, operator, os, sys, threading, time
+RATE, MAX_S, MAX_BODY = 16000, 30, 1024 * 1024
 LOCK = threading.Lock()
-ST = {"n": 0, "ms": 0, "model": NAME, "up": time.time()}
-def hear(pcm, hot):
-    a = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
-    if a.size < 1600: return {"text": "", "ms": 0}
-    t0 = time.time()
+M, CTX = None, 0   # the model and the encoder window in mel frames (0 = whisper's own 30 s); set below
+ST = {"v": 2, "ver": "", "model": "", "ctx": 0, "n": 0, "ms": 0, "q": 0, "stale": 0, "up": time.time()}
+
+class Bad(ValueError): pass   # the request itself is wrong: a 400, never the ears' fault
+
+def _ulaw(b):   # one G.711 mu-law byte -> a 16-bit sample (the standard decoder)
+    b = ~b & 0xFF
+    t = (((b & 0x0F) << 3) + 0x84) << ((b & 0x70) >> 4)
+    return 0x84 - t if b & 0x80 else t - 0x84
+ULAW = [_ulaw(i) for i in range(256)]
+
+def samples(o):
+    """the request's sound -> int16 samples, 16 kHz mono: {pcm: base64 int16 LE} (v1) or {ulaw: base64 mu-law, fmt: "ulaw"}"""
+    fmt = o.get("fmt") or "pcm"
+    if fmt not in ("pcm", "ulaw"): raise Bad("unknown fmt")
+    s = o.get(fmt)
+    if not isinstance(s, str) or not s: raise Bad("no sound")
+    try: b = base64.b64decode(s, validate=True)
+    except (binascii.Error, ValueError): raise Bad("not base64")
+    if fmt == "pcm" and len(b) % 2: raise Bad("not 16-bit pcm")
+    if len(b) // (2 if fmt == "pcm" else 1) > MAX_S * RATE: raise Bad("over 30 s")
+    a = array.array("h")
+    if fmt == "ulaw": a.extend(map(ULAW.__getitem__, b))
+    else:
+        a.frombytes(b)
+        if sys.byteorder == "big": a.byteswap()
+    return a
+
+def db_of(a):   # the burst's loudness: RMS in dBFS, a whole number (-99 = digital silence)
+    e = sum(map(operator.mul, a, a)) / len(a) if len(a) else 0
+    return max(-99, round(10 * math.log10(e / 1073741824.0))) if e else -99
+
+def _num(x):
+    return round(x, 2) if isinstance(x, (int, float)) and math.isfinite(x) else None
+
+def judge(segs):
+    """the decoded segments [(text, no_speech_prob, avg_logprob, compression_ratio)] -> (why, the kept words, all the
+    words, the numbers of the segment that decided). why: ok | quiet (whisper's own no-speech rule, which transcribe()
+    applies by itself) | unsure (the ears' filter since build 20) | loop (a repetition loop) | none (no words at all)"""
+    rows, kept, raw = [], [], []
+    for t, nsp, alp, cr in segs:
+        t = str(t or "").strip()
+        if t: raw.append(t)
+        if nsp > 0.6 and alp <= -1.0: w = "quiet"
+        elif nsp > 0.7 or alp < -1.2: w = "unsure"
+        elif cr > 2.4: w = "loop"
+        elif not t: w = "none"
+        else: w = "ok"; kept.append(t)
+        rows.append((w, nsp, alp, cr))
+    if kept: why, pick = "ok", min((r for r in rows if r[0] == "ok"), key=lambda r: r[2])   # (the least sure of the kept)
+    else:
+        why = next((w for w in ("loop", "unsure", "quiet") if any(r[0] == w for r in rows)), "none")
+        pick = next((r for r in rows if r[0] == why), None)
+    num = {"nsp": _num(pick[1]), "alp": _num(pick[2]), "cr": _num(pick[3])} if pick else {"nsp": None, "alp": None, "cr": None}
+    return why, " ".join(kept), " ".join(raw), num
+
+def audio(a):   # int16 samples -> the float32 array whisper takes (numpy: in the container; the tests put a stand-in here)
+    import numpy as np
+    return np.frombuffer(a, dtype=np.int16).astype(np.float32) / 32768.0
+
+def _decode(a, hot):
+    segs, _ = M.transcribe(audio(a), language="ar", beam_size=1, best_of=1, temperature=0.0, without_timestamps=True,
+                           condition_on_previous_text=False, vad_filter=False, hotwords=hot or None, max_new_tokens=64,
+                           no_speech_threshold=None)   # (its no-speech rule is judged in judge(): why «quiet»)
+    return [(s.text, float(s.no_speech_prob), float(s.avg_logprob), float(s.compression_ratio)) for s in segs]
+
+def decode(a, hot):   # (under LOCK) a 15 s window that fails on this faster-whisper is given up for its own 30 s
+    try: return _decode(a, hot)
+    except Exception:
+        if not CTX: raise
+        ctx_off(); return _decode(a, hot)
+
+def ctx_patch(want):
+    """the 15 s encoder window: faster-whisper 1.1.1 pads every burst to 30 s in transcribe() (transcribe.py pads each
+    window with its module's pad_or_trim); a burst that fits in `want` mel frames is padded to `want` instead (measured:
+    ~2.8 s -> ~1.1 s a check on the NAS, the same recall). Only on 1.1.1 with that very function, else nothing."""
+    global CTX
+    try:
+        import faster_whisper, faster_whisper.transcribe as FT
+        from faster_whisper.audio import pad_or_trim as pot
+        if not 1000 <= want < 3000 or getattr(faster_whisper, "__version__", "") != "1.1.1" or FT.pad_or_trim is not pot: return 0
+        FT.pad_or_trim = lambda x, length=3000, **k: pot(x, want if x.shape[-1] <= want else length, **k)
+        CTX = want
+    except Exception: CTX = 0
+    return CTX
+
+def ctx_off():   # back to whisper's own 30 s
+    global CTX
+    try:
+        import faster_whisper.transcribe as FT
+        from faster_whisper.audio import pad_or_trim as pot
+        FT.pad_or_trim = pot
+    except Exception: pass
+    CTX = 0
+
+def hear(o, t_in):
+    """one burst (the request's JSON) -> the answer; t_in = when the request came in. Raises Bad for a wrong request.
+    {v: 2, text: the kept words, raw: all the words, why, nsp, alp, cr, db, len: s, ms: the decode alone, q: ms waited
+    for the lock} (+ stale: true: it waited past `wait` - 1.5 s, the ms the tablet still waits, so it isn't decoded)"""
+    a = samples(o)
+    hot = str(o.get("hot") or "")[:40]
+    wait = o.get("wait")
+    wait = int(wait) if isinstance(wait, (int, float)) and not isinstance(wait, bool) and 0 < wait < 3600000 else 0
+    ans = {"v": 2, "text": "", "raw": "", "why": "none", "nsp": None, "alp": None, "cr": None, "db": db_of(a),
+           "len": round(len(a) / RATE, 1), "ms": 0, "q": 0}
+    if len(a) < 1600: return ans   # under 0.1 s: nothing to write down
     with LOCK:
-        segs, _ = M.transcribe(a, language="ar", beam_size=1, best_of=1, temperature=0.0, without_timestamps=True,
-                               condition_on_previous_text=False, vad_filter=False, hotwords=hot or None)
-        out = []
-        for s in segs:
-            if s.no_speech_prob > 0.7 or s.avg_logprob < -1.2: continue
-            out.append(s.text.strip())
-    ms = int((time.time() - t0) * 1000)
-    ST["n"] += 1; ST["ms"] = ms
-    return {"text": " ".join(out).strip(), "ms": ms}
+        t0 = time.time(); ans["q"] = max(0, int((t0 - t_in) * 1000))
+        if wait and ans["q"] > wait - 1500:
+            ST["stale"] += 1; ans.update(stale=True, why="stale"); return ans
+        segs = decode(a, hot)
+        ans["ms"] = int((time.time() - t0) * 1000)
+    why, text, raw, num = judge(segs)
+    ans.update(num, why=why, text=text, raw=raw)
+    ST["n"] += 1; ST["ms"], ST["q"] = ans["ms"], ans["q"]
+    return ans
+
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def _send(self, code, obj):
@@ -8441,18 +8906,35 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
         self.end_headers(); self.wfile.write(b)
     def do_GET(self):
-        if self.path == "/ping": return self._send(200, ST)
+        if self.path == "/ping": return self._send(200, dict(ST, ctx=CTX))
         self._send(404, {"error": "no"})
     def do_POST(self):
+        t_in = time.time()
         if self.path != "/hear": return self._send(404, {"error": "no"})
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            o = json.loads(self.rfile.read(n) or b"{}")
-            pcm = base64.b64decode(o.get("pcm") or "")
-            self._send(200, hear(pcm, str(o.get("hot") or "")[:40]))
-        except Exception as e:
-            self._send(500, {"error": str(e)[:200]})
-http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+            o = json.loads(self.rfile.read(n) or b"{}") if 0 <= n <= MAX_BODY else None
+        except ValueError: return self._send(400, {"error": "not json"})
+        if o is None: return self._send(413, {"error": "too big"})
+        if not isinstance(o, dict): return self._send(400, {"error": "not an object"})
+        try: ans = hear(o, t_in)
+        except Bad as e: return self._send(400, {"error": str(e)})
+        except Exception as e: return self._send(500, {"error": str(e)[:200]})
+        self._send(200, ans)
+
+if __name__ == "__main__":
+    sys.path.insert(0, "/ears/py")
+    with open(__file__, "rb") as fh: ST["ver"] = hashlib.sha256(fh.read()).hexdigest()[:12]   # the agent compares it with its own
+    from faster_whisper import WhisperModel
+    ST["model"] = os.environ.get("EARS_MODEL", "small")
+    M = WhisperModel(ST["model"], device="cpu", compute_type="int8", cpu_threads=int(os.environ.get("EARS_THREADS", "4")), download_root="/ears/models")
+    try: ctx_patch(int(os.environ.get("EARS_CTX", "1500")))
+    except ValueError: pass
+    if CTX:   # the window tried once on 1 s of silence: any error = whisper's own 30 s
+        try:
+            with LOCK: _decode(array.array("h", bytes(2 * RATE)), "")
+        except Exception: ctx_off()
+    http.server.ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("EARS_PORT", "8977"))), H).serve_forever()
 '''
 # One ssh: a container that runs but doesn't answer yet is installing / fetching the model: left alone unless __FORCE__
 # (ears.py changed, or silent for an hour). The install goes to py.new and becomes py only once whole (a cut install
@@ -8466,7 +8948,15 @@ docker run -d --name farida-ears --restart unless-stopped --network host --memor
   sh -c '[ -f /ears/py/.ok ] || { rm -rf /ears/py /ears/py.new && pip install -q --target /ears/py.new faster-whisper==1.1.1 requests && touch /ears/py.new/.ok && mv /ears/py.new /ears/py; }; exec python -u /ears/ears.py' 2>&1 | tail -2
 """
 EARS_MIN_FREE_MB = 1800   # her ears take ~0.9 GB: started only with this much RAM free (never swap pressure on the NAS)
-_ears = {"ok": False, "t": 0.0, "start": 0.0, "starts": 0, "n": 0, "fail": 0, "ms": [], "err": "", "model": "", "down": 0.0}
+EARS_RSS_MB = 900         # what an answering one gives back first when it is made again (build 23)
+# build 23: the container says which ears.py it runs (/ping «ver»: the first 12 hex of its sha256). Before, ears_ensure
+# returned as soon as the old one answered, so a changed EARS_PY never reached the NAS; now one that answers with another
+# ears.py is made again, once per version (10-20 s of «ears not up» on her side, once per deploy).
+EARS_VER = hashlib.sha256(EARS_PY.encode("utf-8")).hexdigest()[:12]
+EARS_WHY = ("ok", "quiet", "unsure", "loop", "none", "stale")
+_ears = {"ok": False, "t": 0.0, "start": 0.0, "starts": 0, "n": 0, "fail": 0, "ms": [], "err": "", "model": "", "down": 0.0,
+         "ver": "", "v": 0, "ctx": 0, "redo": "", "why": {}, "q": [], "db": [], "names": 0, "v1": 0, "retry": 0}
+_ears_lock = threading.Lock()   # one ears_ensure at a time (its loop, «house farida ears …», a dropped answer): never two docker runs
 
 def _mem_free_mb():
     try:
@@ -8475,39 +8965,64 @@ def _mem_free_mb():
     except (OSError, ValueError, IndexError): pass
     return None
 
+def _ears_num(x, lo, hi, nd=None):
+    """a number in [lo, hi] from the ears' answer or her request (rounded to nd places; a whole number when nd is None),
+    else None: never a bool, a text, NaN or inf"""
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or not lo <= x <= hi: return None
+    return int(x) if nd is None else round(x, nd)
+
 def _ears_ping(timeout=2):
+    """her ears answer? (and say which ears.py runs: «ver», «v», the encoder window «ctx»)"""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{EARS_PORT}/ping", timeout=timeout) as r: o = json.load(r)
-        _ears.update(ok=True, t=time.time(), model=str(o.get("model", ""))); return True
+        if not isinstance(o, dict): raise ValueError("not an object")
+        _ears.update(ok=True, t=time.time(), model=str(o.get("model", ""))[:20], ver=re.sub(r"[^0-9a-f]", "", str(o.get("ver") or ""))[:16],
+                     v=_ears_num(o.get("v"), 1, 99) or 1, ctx=_ears_num(o.get("ctx"), 0, 3000) or 0)
+        return True
     except Exception: _ears["ok"] = False; return False
 
-def ears_ensure():
-    """Her ears' container runs (looked at again at most every 20 min: the first start installs faster-whisper and
-    fetches the model once, onto volume1 NVMe; after that nothing is written). Not started with too little RAM free."""
-    if _ears_ping(): _ears["down"] = 0.0; return True
+def ears_ensure(force=False):
+    """Her ears' container runs THIS ears.py (looked at every 5 min; a start at most every 20 min: the first one
+    installs faster-whisper and fetches the model once, onto volume1 NVMe; after that nothing is written). Not started
+    with too little RAM free. One that answers with another ears.py is made again once per version (build 23); force
+    («house farida ears restart») makes it again now, even while it answers."""
+    if not _ears_lock.acquire(blocking=False): return _ears["ok"]   # (another thread is at it)
+    try: return _ears_ensure(force)
+    finally: _ears_lock.release()
+
+def _ears_ensure(force):
+    up = _ears_ping()
+    old = up and _ears["ver"] != EARS_VER
+    if up and not old and not force: _ears["down"] = 0.0; return True
     now = time.time()
-    if not _ears["down"]: _ears["down"] = now
-    if now - _ears["start"] < 20 * 60: return False
+    if up: _ears["down"] = 0.0
+    elif not _ears["down"]: _ears["down"] = now
+    if old and not force and _ears["redo"] == EARS_VER:   # made again for this version already and still the old one: once per deploy
+        _ears["err"] = "still an older ears.py after it was made again"; return True
+    if not force and now - _ears["start"] < 20 * 60: return up
     _ears["start"] = now
     try:
         os.makedirs(EARS_DIR, exist_ok=True)
         p = os.path.join(EARS_DIR, "ears.py")
-        try: same = open(p, encoding="utf-8").read() == EARS_PY
+        try:
+            with open(p, encoding="utf-8") as fh: same = fh.read() == EARS_PY
         except OSError: same = False
         if not same:
             with open(p + ".tmp", "w", encoding="utf-8") as fh: fh.write(EARS_PY)
             os.replace(p + ".tmp", p)
-        force = not same or now - _ears["down"] > 60 * 60
-        free = _mem_free_mb()
-        if force and free is not None and free < EARS_MIN_FREE_MB:
-            _ears["err"] = f"only {free} MB RAM free"; diag(f"farida ears: not started, only {free} MB RAM free (needs {EARS_MIN_FREE_MB})"); return False
+        hard = force or old or not same or (not up and now - _ears["down"] > 60 * 60)
+        free, need = _mem_free_mb(), EARS_MIN_FREE_MB - (EARS_RSS_MB if up else 0)   # (an answering one gives its RAM back first)
+        if hard and free is not None and free < need:
+            _ears["err"] = f"only {free} MB RAM free"; diag(f"farida ears: not started, only {free} MB RAM free (needs {need})"); return up
         _ears["starts"] += 1
-        if force: _ears["down"] = now
-        cmd = (EARS_RUN.replace("__DIR__", EARS_HOST_DIR).replace("__PORT__", str(EARS_PORT)).replace("__FORCE__", "1" if force else "0")
+        if old: _ears["redo"] = EARS_VER
+        if hard: _ears.update(down=now, ok=False)
+        cmd = (EARS_RUN.replace("__DIR__", EARS_HOST_DIR).replace("__PORT__", str(EARS_PORT)).replace("__FORCE__", "1" if hard else "0")
                .replace("__MODEL__", re.sub(r"[^a-z0-9.\-]", "", EARS_MODEL)))
         out = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", cmd], capture_output=True, text=True, errors="replace", timeout=120)
         said = (out.stdout + out.stderr).strip()[-120:]
-        if "running, not answering" not in said: diag(f"farida ears: started ({said})")
+        if "running, not answering" not in said:
+            diag(f"farida ears: started ({said})" + (f"; it ran an older ears.py ({_ears['ver'] or 'v1'}, now {EARS_VER})" if old else ""))
         else: _ears["err"] = "starting (installing / fetching the model)"
     except Exception as e:
         _ears["err"] = str(e)[:120]; diag(f"farida ears: start failed: {e}")
@@ -8520,26 +9035,108 @@ def ears_loop():
         except Exception as e: diag(f"farida ears: {e}")
         time.sleep(300)
 
+# her name, decided HERE (build 23: one place, a fix needs no APK), on the tablet's own normalisation (harakat and
+# tatweel out, أإآٱ→ا, ة→ه, ى→ي, lower case): /فا?ريد/ (فريدة / فريده / فاريدة / فريد for his male voice) or Farida in
+# Latin letters, as the tablet has always looked; or «يا» (a word of its own) then, with or without a space,
+# ف[اي]?ر[اي]?د(ه) ending the word: «يافردة», «يا فاردة» (how whisper writes a quick call). A bare فرد / أفراد / فردة /
+# فايدة / فريق / جريدة without «يا» is not her (nor «يا فايدة», «يا فردوس», «قضايا فردية»).
+_EARS_LAT = re.compile(r"\b(farida|fareeda|fareda|faridah|frida|frieda|freeda|fryda|fareedah|farid|fareed|faried)\b")
+_EARS_YA = re.compile(r"(?<!\w)يا\s*ف[اي]?ر[اي]?ده?(?!\w)")
+_EARS_BARE = re.compile(r"(?:يا\s*)?فا?ريده?")
+
+def _ears_norm(t):
+    t = re.sub(r"[\u064B-\u0652\u0640]", "", str(t or ""))
+    return re.sub(r"[أإآٱ]", "ا", t).replace("ة", "ه").replace("ى", "ي").lower()
+
+def _ears_v1_hit(t):   # the tablet's own test (talk.js nameIn, builds ≤ 22): what an older tablet wakes on
+    n = _ears_norm(t)
+    return bool(re.search(r"فا?ريد", n) or _EARS_LAT.search(n))
+
+def _ears_name(t):
+    return _ears_v1_hit(t) or bool(_EARS_YA.search(_ears_norm(t)))
+
+def _ears_bare(t):   # the words are ONLY her name (فريدة / فريده / فريد / يا فريدة), punctuation aside
+    return bool(_EARS_BARE.fullmatch(" ".join(re.sub(r"[^\w\s]", " ", _ears_norm(t)).split())))
+
+def _ears_dropped(e):   # the container closed the connection with no answer («Remote end closed connection without response»)
+    for x in (e, getattr(e, "reason", None)):
+        if isinstance(x, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)) or "Remote end closed connection" in str(x or ""): return True
+    return False
+
 def farida_hear_in(obj):
-    """POST /farida/hear {pcm: base64 16 kHz mono int16, hot}: her burst → {text, ms}. Never kept, never logged."""
-    if not isinstance(obj, dict) or not obj.get("pcm"): return 400, {"error": "no sound"}
+    """POST /farida/hear (build 20; v2 build 23): her burst → what her ears on the NAS made of it. Never kept (except
+    `keep` at home: the words wait in memory for her digest), never logged.
+    In:  {pcm: base64 int16 LE} or {ulaw: base64 G.711 mu-law, fmt: "ulaw"}, 16 kHz mono, ≤ 30 s; hot: her name as her
+         voice says it (فريدة / فريد); wait: the ms she still waits (optional); v: 2 = she reads `name` (else `text`
+         carries her name for an older tablet's own test); keep, who.
+    Out: {v: 2, text: the kept words, raw: all the words, name: her name was called, why: ok | quiet | unsure | loop |
+         none | stale, nsp, alp, cr, db: dBFS, len: s, ms: the decode alone, q: ms in the queue} (+ stale: true);
+         400 = her request is wrong, 503 = her ears are down (she falls back)."""
+    t0 = time.time()
+    if not isinstance(obj, dict): return 400, {"error": "no sound"}
+    fmt = obj.get("fmt") or ("ulaw" if obj.get("ulaw") and not obj.get("pcm") else "pcm")
+    if fmt not in ("pcm", "ulaw"): return 400, {"error": "unknown fmt"}
+    snd = obj.get(fmt)
+    if not snd or not isinstance(snd, str): return 400, {"error": "no sound"}
+    hot, wait = str(obj.get("hot") or "")[:40], _ears_num(obj.get("wait"), 1, 3600000)
     if not _ears["ok"] and not _ears_ping(1): return 503, {"error": "ears not up"}
-    body = json.dumps({"pcm": str(obj["pcm"]), "hot": str(obj.get("hot") or "")[:40]}).encode()
-    try:
-        req = urllib.request.Request(f"http://127.0.0.1:{EARS_PORT}/hear", data=body, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=20) as r: o = json.load(r)
-    except Exception as e:
-        _ears["fail"] += 1; _ears["err"] = str(e)[:120]; _ears["ok"] = False
-        return 503, {"error": "ears: " + str(e)[:80]}
-    _ears["n"] += 1; _ears["ms"] = (_ears["ms"] + [int(o.get("ms") or 0)])[-21:]
+    if fmt == "ulaw" and _ears["v"] < 2 and not (_ears_ping(1) and _ears["v"] >= 2):   # (an older container, until it is made again)
+        return 503, {"error": "ears not up (an older one: no mu-law yet)"}
+    o = None
+    for again in (False, True):
+        body = {fmt: snd, "fmt": fmt, "hot": hot}
+        if wait: body["wait"] = max(1, wait - int((time.time() - t0) * 1000))   # what she still waits when it gets there
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{EARS_PORT}/hear", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=20) as r: o = json.load(r)
+            break
+        except urllib.error.HTTPError as e:
+            with e:
+                try: eo = json.load(e)
+                except Exception: eo = None
+            if e.code in (400, 413):   # her request, not her ears: said as it is
+                return e.code, {"error": str((eo.get("error") if isinstance(eo, dict) else "") or "bad sound")[:80]}
+            err = f"HTTP Error {e.code}"
+        except Exception as e:
+            if not again and _ears_dropped(e):   # the container dropped it with no answer: once more when it answers again
+                _ears["retry"] += 1
+                if _ears_ping(2): continue
+                threading.Thread(target=ears_ensure, daemon=True).start()   # (it doesn't: ears_ensure's rules, never in her request)
+            err = str(e)[:120]
+        _ears["fail"] += 1; _ears["err"] = err; _ears["ok"] = False
+        return 503, {"error": "ears: " + err[:80]}
+    o = o if isinstance(o, dict) else {}
     text = str(o.get("text") or "")[:400]
-    if obj.get("keep") is True and text.strip(): _mind_heard(text, obj.get("who"))   # at home: what she heard waits for her digest (memory only)
-    return 200, {"text": text, "ms": int(o.get("ms") or 0)}
+    raw = str(o["raw"] if isinstance(o.get("raw"), str) else text)[:400]   # (an older container: its words are all it says)
+    stale = o.get("stale") is True
+    why = "stale" if stale else o.get("why") if o.get("why") in EARS_WHY else "ok" if text.strip() else "none"
+    alp = _ears_num(o.get("alp"), -1000, 1000, 2)
+    if why == "ok" and alp is not None and alp < -1.0 and _ears_bare(text):   # a lone, unsure «فريدة»: chatter copying the hot word
+        text, why = "", "unsure"
+    name = not stale and _ears_name(text)
+    ans = {"v": 2, "text": text, "raw": raw, "name": name, "why": why, "nsp": _ears_num(o.get("nsp"), 0, 1, 2), "alp": alp,
+           "cr": _ears_num(o.get("cr"), 0, 1000, 2), "db": _ears_num(o.get("db"), -120, 0), "len": _ears_num(o.get("len"), 0, 3600, 1),
+           "ms": _ears_num(o.get("ms"), 0, 3600000) or 0, "q": _ears_num(o.get("q"), 0, 3600000)}
+    if stale: ans["stale"] = True
+    if name and (_ears_num(obj.get("v"), 0, 99) or 1) < 2 and not _ears_v1_hit(text):   # an older tablet tests `text` itself
+        ans["text"] = (text + " " + (hot if _ears_v1_hit(hot) else "فريدة")).strip(); _ears["v1"] += 1
+    _ears["n"] += 1; _ears["why"][why] = _ears["why"].get(why, 0) + 1; _ears["names"] += int(name)
+    if not stale: _ears["ms"] = (_ears["ms"] + [ans["ms"]])[-21:]
+    if ans["q"] is not None: _ears["q"] = (_ears["q"] + [ans["q"]])[-21:]
+    if ans["db"] is not None: _ears["db"] = (_ears["db"] + [ans["db"]])[-21:]
+    if obj.get("keep") is True and text.strip(): _mind_heard(text, obj.get("who"))   # at home: her words wait for her digest (memory only)
+    return 200, ans
 
 def _ears_view():
-    ms = sorted(_ears["ms"])
+    """`house farida ears` / state: numbers only, never words. up, which ears.py runs (ver: the container's; ver_ok: it is
+    this agent's), ctx: its encoder window in mel frames (0 = whisper's own 30 s), answers per why, names: answers with
+    her name, v1_text: her name added to an older tablet's text, retries after a dropped connection, the medians of the
+    last 21 (ms: the decode alone, q: the queue, db: the burst's loudness)."""
+    med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None
     return {"up": _ears["ok"], "model": _ears["model"], "heard": _ears["n"], "fails": _ears["fail"], "starts": _ears["starts"],
-            "ms_median": ms[len(ms) // 2] if ms else None, "err": _ears["err"]}
+            "ms_median": med(_ears["ms"]), "q_median": med(_ears["q"]), "db_median": med(_ears["db"]), "why": dict(_ears["why"]),
+            "names": _ears["names"], "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
+            "ver": _ears["ver"], "ver_ok": bool(_ears["ver"]) and _ears["ver"] == EARS_VER, "err": _ears["err"]}
 
 # ---- her mind (build 20, Dec 20; he said «ليه فريده مش بتفتكر حاجه عني ولا بتسمعني عشان تغذي البروفايل بتاعي بمعلومات اكتر
 # عني ولا بتستغل كلامي معاها انها تطور شخصيتها بالاشخاص و بكل فرد بتكلمه ؟ طور الجزء ده كويس»). Her memory had only the
@@ -10727,6 +11324,7 @@ if __name__ == "__main__":
     threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
     threading.Thread(target=ears_loop, daemon=True).start()   # Dec 20: her name heard on the NAS (faster-whisper), no tokens
+    threading.Thread(target=gemini_models_loop, daemon=True).start()   # build 23: her Gemini models from Google's list, once a day
     threading.Thread(target=farida_mind_loop, daemon=True).start()   # Dec 20: what she hears and says becomes her memory
     threading.Thread(target=farida_tablet_loop, daemon=True).start()   # Dec 19: «فريدة» goes on the tablet by herself (USB / adb)
     threading.Thread(target=watch_lgtv, daemon=True).start()   # Dec 18: open the portal on the LG TV by itself on power-on (only once paired + turned on)
