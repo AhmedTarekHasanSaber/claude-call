@@ -1311,7 +1311,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     min, overheard material every 3 h, and 23:30) turns them into `/data/farida_mind.json` (600): per person facts (≤ 40),
     bond (how she is with him, ≤ 8), things to ask next time (≤ 3, with an end date), talks / minutes / first / last;
     house facts (≤ 30); her own personality (`self`, ≤ 15). Never kept: passwords, codes, addresses, TV / songs / ads,
-    strangers, guesses (`MIND_ASK`). A failed digest keeps the material (+1 h on quota, else +30 min).
+    strangers, guesses (`MIND_ASK`). A failed digest keeps the material (+1 h on quota, else +30 min) and isn't counted in
+    the 12 (build 21); a 429 whose quota is per DAY on every model (`quota day (limit N)`) waits for Google's reset
+    (midnight in California = 08:00 UTC, `_gem_day_reset`): Dec 20 her key's free text quota was used up by the name checks.
   - Back on the tablet: `nas/farida/mind.json` every 5 min (kept in localStorage for away): faces.js puts what she knows
     about whoever is in front into her talk (`Mind.about`: facts, bond, asks, how long they know each other); talk.js puts
     her personality and the house into her prompt (`Mind.note`; at work only her personality). voice-tablet.js tells her

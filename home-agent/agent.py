@@ -8846,7 +8846,7 @@ def _gem_json(prompt, schema, timeout=90):
     key = _farida_conf().get("key") or ""
     if not key: raise RuntimeError("no key")
     order = ([_mind["model"]] if _mind["model"] in MIND_MODELS else []) + [m for m in MIND_MODELS if m != _mind["model"]]
-    fails, q429 = [], False
+    fails, q429, q_min, limits = [], False, False, set()
     for m in order:
         body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                            "generationConfig": {"temperature": 0.3, "maxOutputTokens": 8192, "responseMimeType": "application/json",
@@ -8856,7 +8856,13 @@ def _gem_json(prompt, schema, timeout=90):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r: j = json.load(r)
         except urllib.error.HTTPError as e:
-            fails.append(f"{m.replace('gemini-', '')}:{e.code}"); q429 = q429 or e.code == 429
+            fails.append(f"{m.replace('gemini-', '')}:{e.code}")
+            if e.code == 429:   # build 21: Google says which quota: per day (wait for its reset) or per minute
+                q429 = True
+                try: said = e.read(8192).decode("utf-8", "replace")
+                except Exception: said = ""
+                if "PerDay" not in said: q_min = True
+                limits.update(re.findall(r"limit: (\d+)", said)[:1])
             continue
         except Exception as e:
             raise RuntimeError("no answer: " + type(e).__name__)
@@ -8866,7 +8872,14 @@ def _gem_json(prompt, schema, timeout=90):
         except ValueError: fails.append(f"{m.replace('gemini-', '')}:bad json"); continue
         _mind["model"] = m
         return out
-    raise RuntimeError(("quota " if q429 else "") + " | ".join(fails))
+    head = ("quota day " if q429 and not q_min else "quota " if q429 else "") + (f"(limit {'/'.join(sorted(limits))}) " if limits else "")
+    raise RuntimeError(head + " | ".join(fails))
+
+def _gem_day_reset(now=None):
+    """when Google's free daily quota comes back: midnight in California = 08:00 UTC (an hour late in its summer time)"""
+    now = now or time.time()
+    t = (int(now) // 86400) * 86400 + 8 * 3600
+    return (t if t > now else t + 86400) + 120
 
 def _mind_apply(res, now=None):
     """the digest's answer into the mind. → counts"""
@@ -8911,7 +8924,10 @@ def mind_digest(force=False):
     except Exception as e:
         msg = str(e)[:160]
         with _mind["lock"]:
-            _mind["err"] = msg; _mind["off_until"] = time.time() + (3600 if msg.startswith("quota") else 1800)
+            _mind["n_day"] = max(0, _mind["n_day"] - 1)   # build 21: a digest that didn't happen doesn't use one of today's
+            _mind["err"] = msg
+            _mind["off_until"] = (_gem_day_reset() if msg.startswith("quota day") else
+                                  time.time() + (3600 if msg.startswith("quota") else 1800))
         diag(f"farida mind: digest failed ({msg}); {len(talks)} talks + {len(heard)} heard lines wait")
         return "failed: " + msg
     with _mind["lock"]:

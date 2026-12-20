@@ -1,7 +1,7 @@
 """Farida 2, phase 1 (Dec 19): the tablet talks like the call's فريدة through the NAS's LAN server.
 python3.11 -W error::ResourceWarning -m unittest home-agent/tests/test_farida2.py"""
 from unittest import mock
-import json, os, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
+import io, json, os, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
@@ -625,6 +625,13 @@ class Farida2(unittest.TestCase):
         self.assertEqual(len(agent._mind["talks"]), 1)                               # waits for the next try
         self.assertGreater(agent._mind["off_until"], time.time() + 3500)            # a used-up quota: an hour later
         self.assertEqual(agent._mind_due(), "")
+        self.assertEqual(agent._mind["n_day"], 0)                                    # build 21: a failed digest isn't one of today's
+        with mock.patch.object(agent, "_gem_json", side_effect=RuntimeError("quota day (limit 20) flash-latest:429")):
+            agent.mind_digest(force=True)
+        reset = agent._mind["off_until"]                                             # Google's daily quota: wait for its reset
+        self.assertEqual(time.gmtime(reset - 120)[3:6], (8, 0, 0)); self.assertLess(reset - time.time(), 86400 + 200)
+        self.assertEqual(agent._gem_day_reset(86400 * 100 + 7 * 3600), 86400 * 100 + 8 * 3600 + 120)
+        self.assertEqual(agent._gem_day_reset(86400 * 100 + 9 * 3600), 86400 * 101 + 8 * 3600 + 120)
 
     def test_digest_due(self):
         self.mind_people()
@@ -696,6 +703,18 @@ class Farida2(unittest.TestCase):
         with mock.patch.object(agent.urllib.request, "urlopen", side_effect=lambda req, timeout=0: (_ for _ in ()).throw(urllib.error.HTTPError(req.full_url, 429, "q", {}, None))):
             with self.assertRaises(RuntimeError) as e: agent._gem_json("x", agent.MIND_SCHEMA)
         self.assertTrue(str(e.exception).startswith("quota")); self.assertNotIn(GEMINI, str(e.exception))
+        def per(day_for):   # build 21: Google's 429 says which quota; all per day = «quota day», with its limit
+            def op(req, timeout=0):
+                m = req.full_url.split("/models/")[1].split(":")[0]
+                q = "GenerateRequestsPerDayPerProjectPerModel-FreeTier" if m in day_for else "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"
+                body = json.dumps({"error": {"code": 429, "message": "Quota exceeded for metric: x, limit: 20, model: " + m,
+                                             "details": [{"violations": [{"quotaId": q}]}]}}).encode()
+                raise urllib.error.HTTPError(req.full_url, 429, "q", {}, io.BytesIO(body))
+            with mock.patch.object(agent.urllib.request, "urlopen", side_effect=op):
+                with self.assertRaises(RuntimeError) as e: agent._gem_json("x", agent.MIND_SCHEMA)
+            return str(e.exception)
+        self.assertTrue(per(agent.MIND_MODELS).startswith("quota day (limit 20) "))
+        self.assertTrue(per(agent.MIND_MODELS[1:]).startswith("quota (limit 20) "))   # one per minute: try again sooner
 
 if __name__ == "__main__":
     unittest.main()
