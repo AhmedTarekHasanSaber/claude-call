@@ -49,6 +49,20 @@
     g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
+  /** her eye colour now ("r,g,b"), her cyan before the face draws */
+  function herColor() { const f = F(), c = f && f.color; return Array.isArray(c) && c.length === 3 ? c.map((v) => Math.round(v)).join(",") : CYAN; }
+  const mixW = (c, k) => c.split(",").map((v) => Math.round(+v + (255 - +v) * k)).join(",");
+  /** a soft rounded hand, wrist at (0, 0), fingers up (s = its height), filled piece by piece in the current fillStyle */
+  function handPath(s) {
+    const cap = (x, y, w, h, r) => { ctx.save(); ctx.translate(x, y); ctx.rotate(r || 0); ctx.beginPath(); ctx.arc(0, 0, w / 2, 0, Math.PI, false);
+      ctx.lineTo(-w / 2, -h); ctx.arc(0, -h, w / 2, Math.PI, 0, false); ctx.closePath(); ctx.fill(); ctx.restore(); };
+    ctx.beginPath();
+    const r = s * .2, x0 = -s * .38, x1 = s * .38, y0 = -s * .62, y1 = 0;   // the palm, a soft rounded block
+    ctx.moveTo(x0 + r, y0); ctx.arcTo(x1, y0, x1, y1, r); ctx.arcTo(x1, y1, x0, y1, r * 1.4); ctx.arcTo(x0, y1, x0, y0, r * 1.4); ctx.arcTo(x0, y0, x1, y0, r); ctx.closePath(); ctx.fill();
+    const fw = s * .17, F4 = [[-.27, .3, -.12], [-.09, .4, -.04], [.09, .38, .04], [.27, .28, .12]];
+    for (const [fx, fh, fr] of F4) cap(fx * s, y0 + s * .08, fw, fh * s, fr);
+    cap(x1 - s * .1, -s * .2, fw * 1.05, s * .3, .85);   // the thumb
+  }
   const at = (ms, fn) => setTimeout(() => { try { fn(); } catch (e) {} }, ms);
 
   // ---- the library: dur (ms), start(o) once (her face), draw(o, t 0..1, ms) each frame (optional)
@@ -150,13 +164,19 @@
           ctx.strokeStyle = `rgba(255,255,255,${.7 * (1 - k)})`; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.arc(x, y, 10 + k * Math.min(W, H) * .12, 0, Math.PI * 2); ctx.stroke();
           glowDot(x, y, 26 * (1 - k), "255,255,255", .5 * (1 - k)); } } },
-    // byebye: happy closed eyes and a little glowing hand waving under them
-    byebye: { dur: 3000, start(o) { const f = F(); f.set("happy", 2800); f.bounce(); o.e = eyes(); },
-      draw(o, t, ms) { const m = mid(o.e), a = bump(t) * 1.2, x = m.x + m.s * 1.9, y = m.y + m.s * 1.55, s = m.s * .55, rot = Math.sin(ms / 140) * .45;
-        ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = `rgba(${GOLD},${Math.min(1, a)})`;
-        ctx.beginPath(); ctx.ellipse(0, 0, s * .55, s * .6, 0, 0, Math.PI * 2); ctx.fill();
-        for (let i = 0; i < 4; i++) { const fx = (i - 1.5) * s * .28; ctx.beginPath(); ctx.ellipse(fx, -s * .75, s * .11, s * .32, (i - 1.5) * .12, 0, Math.PI * 2); ctx.fill(); }
-        ctx.beginPath(); ctx.ellipse(s * .6, -s * .1, s * .1, s * .28, .9, 0, Math.PI * 2); ctx.fill(); } },
+    // byebye (build 16, he said the first hand «مش متناسق معاها»): a hand in HER light, her eye colour with the same
+    // soft glow and lit centre as her eyes, rounded like them, rising beside her eye and waving from the wrist
+    byebye: { dur: 3200, start(o) { const f = F(); f.set("happy", 3000); f.bounce(); o.e = eyes(); o.col = herColor(); },
+      draw(o, t, ms) { const e = o.e[1], s = Math.max(40, Math.min(e.b * 1.05, H * .2)), inT = ease(t / .18), outT = ease((t - .82) / .18),
+          k = inT * (1 - outT), x = Math.min(W - s * .9, e.x + e.a * 1.55), y = e.y + e.b * .55 + (1 - k) * s * .5;
+        if (k < .01) return;
+        const rot = Math.sin(ms / 170) * .38 * Math.min(1, t / .25), c = o.col;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(k, k); ctx.globalAlpha = k;
+        glowDot(0, -s * .75, s * 1.25, c, .28);
+        const g = ctx.createRadialGradient(-s * .1, -s * .9, 0, 0, -s * .7, s * 1.1);
+        g.addColorStop(0, `rgb(${mixW(c, .45)})`); g.addColorStop(.55, `rgb(${c})`); g.addColorStop(1, `rgb(${c.split(",").map((v) => Math.round(v * .72)).join(",")})`);
+        ctx.fillStyle = g; handPath(s);
+        ctx.restore(); } },
     // welcome: he came back to the desk: eyes jump wide, then joy, sparkles round them
     welcome: { dur: 2400, start(o) { const f = F(); f.set("surprised", 450); at(450, () => { f.set("joy", 1800); f.bounce(); at(350, () => f.bounce()); });
         o.e = eyes(); o.p = Array.from({ length: 14 }, (_, i) => ({ d: R(.15, .5), side: i % 2 ? 1 : -1, a: R(0, Math.PI * 2), r: R(1.2, 1.9), s: R(8, 16) })); },

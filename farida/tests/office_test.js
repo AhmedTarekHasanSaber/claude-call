@@ -314,76 +314,43 @@ async function main() {
     ok(P.errors.join("\n").indexOf(NAME) < 0, "no name in plug's errors");
   }
 
-  // ---- 4. a new face: no police act away; a friendly hello once per person per day
+  // ---- 4. a new face away (build 16): the playful police act once per person a day, the siren short
   {
     const look = (i) => { const a = new Array(128).fill(0); a[i] = 1; a[(i + 1) % 128] = 0.2; return a; };
     const tracks = [];
     const faces = { state: "on", here: 0, S: { tracks }, C: { SAME: 0.363, cosine(a, b) { let d = 0, na = 0, nb = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; } return d / Math.sqrt(na * nb); } } };
-    let sirens = 0;
-    const face = { sirens: 0, expression: "neutral", set(n) { this.expression = n; }, bounce() { this.bounced = (this.bounced || 0) + 1; }, siren() { sirens++; this.sirens++; } };
+    const secs = [];
+    const face = { sirens: 0, expression: "neutral", set(n) { this.expression = n; }, bounce() {}, siren(sec) { secs.push(sec); } };
     const ls = makeLS();
-    const { P, O, feed, tick, at, cards, win } = load({ faces, face, ls });
-    O.cfg.hiDelayMs = 0;
-    ok(win.Face.siren !== face.siren || win.Face.siren.office, "Face.siren is wrapped (the safety net)");
+    const { P, O, feed, tick, at, win } = load({ faces, face, ls });
+    ok(win.Face.siren !== face.siren || win.Face.siren.office, "Face.siren is wrapped");
     ok(P.policy("police", { tid: 1 }) === true, "home: the police act goes on (R22)");
     win.Face.siren(3.5);
-    ok(sirens === 1, "home: the siren sounds as always");
+    eq(secs, [3.5], "home: the siren as always");
     feed("cell/ts"); tick(30 * S); feed("cell/ts");
     tracks.push({ tid: 5, embs: [look(3)] });
-    ok(P.policy("police", { tid: 5 }) === false, "away: no police act");
-    await sleep(20);
-    eq([O.state().hellos, win.Face.expression, win.Face.bounced], [1, "happy", 1], "a hello: happy eyes, a bounce");
-    const c = cards[cards.length - 1];
-    ok(c && c.title === "أهلاً، أنا فريدة" && c.lines[0] === "مساعدة صاحب المكتب" && /hand|<svg/.test(c.icon) && c.ms === 7000, "the card «أهلاً، أنا فريدة», «مساعدة صاحب المكتب»: " + JSON.stringify(c && [c.title, c.lines]));
+    ok(P.policy("police", { tid: 5 }) === true, "away: a new face gets the police act");
     win.Face.siren(3.5);
-    ok(sirens === 1, "away: Face.siren stays quiet");
-    ok(P.policy("police", { tid: 5 }) === false, "the same face again: no police");
-    await sleep(10);
-    eq(O.state().hellos, 1, "and no second hello for the same face");
+    eq(secs[1], 1.8, "away: the siren is short (1.8 s)");
+    ok(P.policy("police", { tid: 5 }) === false, "the same face again: no second act");
     tick(3 * M);
-    tracks.push({ tid: 9, embs: [look(40), look(3).map((v) => v * 0.9 + 0.01)] });   // the same person back later (a new track)
-    ok(P.policy("police", { tid: 9 }) === false, "back later (a new track): no police");
-    await sleep(10);
-    eq(O.state().hellos, 1, "the same person (the same look) today: no second hello");
+    tracks.push({ tid: 9, embs: [look(40), look(3).map((v) => v * 0.9 + 0.01)] });
+    ok(P.policy("police", { tid: 9 }) === false, "the same person back later today (a new track): no act");
     tracks.push({ tid: 10, embs: [look(70)] });
-    P.emit("seen", { who: "owner", name: NAME, pid: "p1" });
-    ok(P.policy("police", { tid: 10 }) === false, "another new face: no police");
-    await sleep(10);
-    eq(O.state().hellos, 2, "another person: a hello");
-    eq(cards[cards.length - 1].lines[0], "مساعدة صاحب المكتب", "his name is never on the screen at work (a nickname, colleagues read it)");
+    ok(P.policy("police", { tid: 10 }) === true, "another new face: its act");
     tracks.push({ tid: 11, embs: [look(90)] });
     tick(30 * S);
-    P.policy("police", { tid: 11 }); await sleep(10);
-    eq(O.state().hellos, 2, "a third new face 30 s later: no hello (one per 2 min: a group gets one)");
+    ok(P.policy("police", { tid: 11 }) === false, "a third new face 30 s later: none (one per 2 min)");
     tick(3 * M);
     tracks.push({ tid: 12, embs: [look(90)] });
-    P.policy("police", { tid: 12 }); await sleep(10);
-    eq(O.state().hellos, 3, "that face back 3 min later (it never got one): its hello");
-    // the next day: the same person gets one again
+    ok(P.policy("police", { tid: 12 }) === true, "that face back 3 min later: its act");
     at(cairo(2026, 12, 21, 9, 30));
     tracks.push({ tid: 13, embs: [look(3)] });
-    P.policy("police", { tid: 13 }); await sleep(10);
-    eq(O.state().hellos, 4, "the next day: a hello again");
-    eq(JSON.parse(ls.getItem("officeHi")), { day: "2026-12-21", n: 1, at: cairo(2026, 12, 21, 9, 30) }, "kept: the day and the count, no face, no name");
-    // silent: no hello (faces.js asks nothing while silent anyway)
+    ok(P.policy("police", { tid: 13 }) === true, "the next day: again");
     win.Shush = { silent: true };
     tick(5 * M); tracks.push({ tid: 14, embs: [look(110)] });
-    ok(P.policy("police", { tid: 14 }) === false, "silent: no police either");
-    await sleep(10);
-    eq(O.state().hellos, 4, "silent: no hello");
+    ok(P.policy("police", { tid: 14 }) === false, "silent: no police");
     win.Shush = { silent: false };
-    // «فريد» (his male voice): «أهلاً، أنا فريد», «مساعد …»
-    win.FaridaVoice = { aiName: () => "فريد" };
-    tick(5 * M); tracks.push({ tid: 15, embs: [look(120)] });
-    P.policy("police", { tid: 15 }); await sleep(10);
-    ok(cards[cards.length - 1].title === "أهلاً، أنا فريد" && cards[cards.length - 1].lines[0] === "مساعد صاحب المكتب", "his male voice: «أهلاً، أنا فريد», «مساعد صاحب المكتب»");
-    delete win.FaridaVoice;
-    // a part that keeps messages (#8): the second line
-    P.tool({ name: "leave_message", description: "سيبي رسالة" }, () => "ok");
-    tick(5 * M); tracks.push({ tid: 16, embs: [look(20)] });
-    P.policy("police", { tid: 16 }); await sleep(10);
-    eq(cards[cards.length - 1].lines, ["مساعدة صاحب المكتب", "لو عايز تسيبله رسالة قول «فريدة» وقولها"], "with leave_message: how to leave him one");
-    ok(cards.every((x) => JSON.stringify(x).indexOf(NAME) < 0), "his name was on no card");
     let all = ""; ls._m.forEach((v, k) => { all += k + "=" + v + "\n"; });
     ok(all.indexOf(NAME) < 0, "no name kept");
   }

@@ -980,7 +980,8 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 237, items: [
+  const WHATS_NEW = { v: 238, items: [
+    [I.people, "قول لفريدة مين ده", "من الإعدادات، الاتصال ومساعد البيت: دوس على أي اسم في الناس اللي فريدة تعرفهم واكتب مين ده ودوره وتتعامل معاه إزاي", ""],
     [P.lock, "Tailscale جوه البرنامج", "مش محتاج برنامج Tailscale يفضل فاتح: من «الإعدادات ← الاتصال ومساعد البيت» سجّل دخول مرة واحدة، والبرنامج يوصل للبيت من بره لوحده (نسخة التطبيق 42)", ""],
     [P.hand, "رتّب البرنامج على مزاجك", "دوس على أي أيقونة أو كارت ضغطة طويلة: الحاجات تتهز زي الآيفون، اسحب كل واحدة لمكانها ودوس «تم». الترتيب بيتحفظ على الموبايل والـ NAS", ""],
     [P.chart, "الجيجات الباقية في كل خط", "جنب النسبة بقى مكتوب باقي كام جيجا من الباقة، زي أبلكيشن اتصالات", ""],
@@ -3121,6 +3122,8 @@
     PPL_OFF: "مش لاقي الـ NAS دلوقتي. جرّب تاني بعد شوية",
     async people() { return (await this.lan({ op: "farida_people" }, this.PPL_OFF)).farida_people || []; },
     async forget(id) { const b = await this.lan({ op: "farida_forget", id }, this.PPL_OFF); return [b.result || "✓ فريدة هتنساه", b.farida_people || []]; },
+    // build 16 (he asked Dec 20): what he says about someone, «مين ده / دوره / تتعامل معاه ازاي»; فريدة takes it at her next sync
+    async about(id, who, how, role) { const b = await this.lan({ op: "farida_person", id, who, how, role }, this.PPL_OFF); return [b.result || "✓ فريدة هتعرف ده عنه", b.farida_people || []]; },
     ROLE: { owner: "صاحبها", family: "من البيت", guest: "ضيف" },
     pline(p) {
       const t = (+p.seen_at || 0) * 1000, old = Date.now() - t > 6 * 864e5;
@@ -3239,12 +3242,31 @@
     // her people: one row each (his names stay as he wrote them: no translating), forget = asks first
     const pplDraw = (list) => {
       const card = q("fppl"); if (!card) return;
-      card.querySelectorAll(".fprow").forEach((e) => e.remove());
+      card.querySelectorAll(".fprow, .fpedit").forEach((e) => e.remove());
       const ps = q("fpplst"); ps.className = "wrap ok";
       ps.textContent = list.length ? "فريدة تعرف " + list.length + " (دوس تاني عشان تحدّث)" : "فريدة لسه ماتعرفش حد. دوس «عرّفها عليّا» الأول";
       card.insertAdjacentHTML("beforeend", list.map((p) => `<div class="row fprow"><div class="ic pro" style="--c1:${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"};--c2:color-mix(in srgb,${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"} 62%,#000)">${I.people}</div>
-        <div class="ri"><b data-noi18n dir="auto">${esc(p.name || "")}</b><small class="wrap">${esc(FaridaTab.pline(p))}</small></div>
+        <div class="ri fpabout" data-fid="${esc(p.id || "")}" role="button"><b data-noi18n dir="auto">${esc(p.name || "")}</b>${p.who ? `<small class="wrap" data-noi18n dir="auto">${esc(p.who)}</small>` : ""}<small class="wrap">${esc(FaridaTab.pline(p))}</small><small class="wrap fphint">${p.how ? esc(tr("بتتعامل معاه: ")) + `<span data-noi18n dir="auto">${esc(p.how)}</span>` : esc(tr("دوس تكتب مين ده وتتعامل معاه إزاي"))}</small></div>
         <button class="opt small fpforget" data-fid="${esc(p.id || "")}" style="width:auto;flex:none;margin:0;padding:8px 12px;border-radius:14px" aria-label="انساه">${P.trash}</button></div>`).join(""));
+      card.querySelectorAll(".fpabout").forEach((r) => { r.onclick = () => {
+        const p = list.find((x) => x.id === r.dataset.fid); if (!p || FaridaTab.busy) return;
+        const row = r.closest(".fprow"); if (row.nextElementSibling && row.nextElementSibling.classList.contains("fpedit")) { row.nextElementSibling.remove(); return; }
+        card.querySelectorAll(".fpedit").forEach((e) => e.remove());
+        const own = p.role === "owner";
+        row.insertAdjacentHTML("afterend", `<div class="row fpedit" style="flex-direction:column;align-items:stretch;gap:8px">
+          <label><small>مين ده</small><input class="fpwho" maxlength="200" dir="auto" placeholder="مثلاً: زميلي في الشغل" value="${esc(p.who || "")}"></label>
+          ${own ? "" : `<label><small>دوره</small><select class="fprole"><option value="family"${p.role === "family" ? " selected" : ""}>من البيت</option><option value="guest"${p.role !== "family" ? " selected" : ""}>ضيف</option></select></label>`}
+          <label><small>تتعامل معاه إزاي لما تشوفه</small><textarea class="fphow" maxlength="300" rows="2" dir="auto" placeholder="مثلاً: سلّمي عليه وهزّري معاه عن الكورة">${esc(p.how || "")}</textarea></label>
+          <button class="opt fpsave" style="margin:0">احفظ</button></div>`);
+        const ed = row.nextElementSibling;
+        ed.querySelector(".fpsave").onclick = async () => {
+          if (FaridaTab.busy) return; FaridaTab.busy = true;
+          const rl = ed.querySelector(".fprole");
+          try { const [msg, rest] = await FaridaTab.about(p.id, ed.querySelector(".fpwho").value.trim(), ed.querySelector(".fphow").value.trim(), rl ? rl.value : p.role); toast(msg); FaridaTab.busy = false; pplDraw(rest); }
+          catch (e) { toast(e.message); }
+          finally { FaridaTab.busy = false; }
+        };
+      }; });
       card.querySelectorAll(".fpforget").forEach((b) => { b.onclick = async () => {
         const p = list.find((x) => x.id === b.dataset.fid); if (!p || FaridaTab.busy) return;
         if (!confirm(p.name + "\n" + tr("فريدة هتنساه خالص: صوره واللي فاكراه عنه. أكمّل؟"))) return;

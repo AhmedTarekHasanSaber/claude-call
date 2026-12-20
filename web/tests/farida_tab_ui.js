@@ -28,10 +28,12 @@ async function run(b, mode) {
       const last = cmds[cmds.length - 1];
       const lc = last ? JSON.parse(last.command) : {};
       if (lc.op === 'farida_forget') people = people.filter((x) => x.id !== lc.id);
+      if (lc.op === 'farida_person') people = people.map((x) => x.id === lc.id ? Object.assign({}, x, { who: lc.who, how: lc.how, role: x.role === 'owner' ? 'owner' : lc.role }) : x);
       const items = topic === 'st' && last ? [{ t: now, m: lc.set === 'farida_conf'
         ? { id: last.id, kind: 'devices', result: '✓ إعدادات فريدة وصلت للـ NAS', farida_conf: { v: 3, key: true } }
         : lc.op === 'farida_people' ? { id: last.id, kind: 'devices', farida_people: people }
         : lc.op === 'farida_forget' ? { id: last.id, kind: 'devices', result: '✓ فريدة هتنساه', farida_people: people }
+        : lc.op === 'farida_person' ? { id: last.id, kind: 'devices', result: '✓ فريدة هتعرف ده عنه', farida_people: people }
         : { id: last.id, kind: 'devices', state: { problems: [] } } }] : [];
       return [200, JSON.stringify({ t: now, items, via })];
     }
@@ -107,6 +109,19 @@ async function run(b, mode) {
       if (rows.length !== 2 || rows[0][0] !== 'سامي تجربة' || !/صاحبها/.test(rows[0][1]) || !/4 صور/.test(rows[0][1]) || !/فاكرة 3 حاجة/.test(rows[0][1]) || !/ضيف/.test(rows[1][1]) || !rows[0][2])
         errs.push(mode + ': the people list is wrong: ' + JSON.stringify(rows));
       if (!/فريدة تعرف 2/.test(await p.textContent('#fpplst'))) errs.push(mode + ': the count is not shown');
+      // build 16: his words about someone: a tap on the name opens «مين ده / دوره / تتعامل معاه ازاي», save sends farida_person
+      cmds.length = 0;
+      await p.click('#fppl .fpabout[data-fid=p2]'); await p.waitForTimeout(300);
+      await p.fill('#fppl .fpedit .fpwho', 'زميلي في الشغل'); await p.fill('#fppl .fpedit .fphow', 'هزّري معاه عن الكورة');
+      await p.selectOption('#fppl .fpedit .fprole', 'family');
+      await p.click('#fppl .fpedit .fpsave'); await p.waitForTimeout(2500);
+      const fa = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_person');
+      if (fa.length !== 1 || fa[0].id !== 'p2' || fa[0].who !== 'زميلي في الشغل' || fa[0].how !== 'هزّري معاه عن الكورة' || fa[0].role !== 'family') errs.push(mode + ': his words not sent right: ' + JSON.stringify(fa));
+      const ab = await p.$eval('#fppl .fpabout[data-fid=p2]', (r) => r.textContent);
+      if (!/زميلي في الشغل/.test(ab) || !/الكورة/.test(ab) || await p.$('#fppl .fpedit')) errs.push(mode + ': his words not shown on the row: ' + ab);
+      await p.click('#fppl .fpabout[data-fid=p1]'); await p.waitForTimeout(200);
+      if (await p.$('#fppl .fpedit .fprole')) errs.push(mode + ': the owner\'s role can be changed');
+      await p.click('#fppl .fpabout[data-fid=p1]'); await p.waitForTimeout(200);
       // forget: cancelled = nothing sent; accepted = farida_forget {id}, the row goes
       cmds.length = 0;
       p.once('dialog', (d) => d.dismiss()); await p.click('#fppl .fpforget[data-fid=p2]'); await p.waitForTimeout(400);

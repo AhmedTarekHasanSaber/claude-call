@@ -1240,6 +1240,23 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   with «429 gemini-flash-latest … exceeded your current quota» (`gok:0`): a 429 stopped at the model that said it and
   the reason named only the last model. Now a 429 tries the next model, and the reason lists each model's answer
   («2.5-flash-lite:429 … | flash-lite-latest:404 | …») so the next report says which quota is spent.
+- **Build 16 (Dec 20)**, his notes on v14 at work:
+  - The wave back (`fx.js` `byebye`): the gold cartoon hand was «مش احسن حاجه … مش متناسق معاها». Now a soft rounded hand
+    in HER eye colour (`Face.color`), lit centre and halo like her eyes, rising beside her right eye and waving from the wrist.
+  - The reflection also shows the first 4 s of ANY face (he is known in a moment, so before it barely showed).
+  - Bottom left: build / minutes / data one over the other (a column); her clock chip in the bottom right corner
+    («رتب الحجات اللي تحت عالشمال فوق بعض … الساعه تحت يمين خالص»). Test: `build9_ui.js` E.
+  - The police act at work too («فين انها تعمل سارينه بوليس بهزار لما تشوف حد غريب و تتعرف علي اسمه و تسجله»): a new face
+    at the office gets the playful act + «انت مين؟» once per person a day (the hello's gate), the siren 1.8 s; then `meet`.
+    The «أهلاً، أنا فريدة» card no longer comes from the police policy. Test: `office_test.js` 4, `build9_ui.js` C.
+  - His words about each person («الاسماء تبقي ظاهره علي farida mobile و كل اسم اعرفها مين ده و دوره ايه و تتصرف معاه
+    ازاي»): «الناس اللي فريدة تعرفهم» on the phone: a tap on a name opens «مين ده» / «دوره» (من البيت / ضيف; the owner's
+    stays) / «تتعامل معاه إزاي لما تشوفه», saved by devices op `farida_person` into `/data/farida_people.json` (`who`,
+    `how`, `info_at`; never in diag); the NAS keeps them over an older tablet backup; the tablet takes them at its sync
+    (`takeInfo`) and says them in her greeting and in «who is in front» (`infoLine`). Tests: `test_farida2.py`
+    `test_people_his_words_from_the_phone`, `farida_tab_ui.js`.
+  - Her people backup went to the NAS every ~10 s (a new look learned each check = a write to the NVMe each time): one new
+    look per person per 2 min, backed up with the 30-min seen-times push.
 - **Don't ask him what is already written here** (he said Dec 20 «انت بتضيع context مهم دايما»): at work she is on
   MOBILE DATA (Dec 19 «هيشتغل بره البيت عال data»), cloud Claude has full control of her (no tests on his side unless
   nothing else can tell), and every reply is مصري. Read this file before asking him anything about her.

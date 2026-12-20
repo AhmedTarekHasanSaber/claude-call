@@ -419,11 +419,12 @@
     hiCount++;
     return el;
   }
+  // build 16 (he said Dec 20 «فين انها تعمل سارينه بوليس بهزار لما تشوف حد غريب و تتعرف علي اسمه»): at work too a new
+  // face gets the playful police act and «انت مين؟», once per person a day (the same gate as the hello), the siren short
   function police(info) {
     if (!away()) return true;   // home: the police act as always (R22)
     var t = now(), tid = info && info.tid != null ? String(info.tid) : "";
-    if (helloOk(tid, t)) later(hello, CFG.hiDelayMs);
-    return false;
+    return helloOk(tid, t);
   }
 
   // ---------------------------------------------------------------- 3. name checks: only with a face in front, rationed
@@ -462,7 +463,7 @@
   function wrapSiren() {   // faces.js's police act is the siren's only caller (policy "police"); this is the safety net
     var F = W.Face;
     if (!F || F.stub || typeof F.siren !== "function" || F.siren.office) return false;
-    var orig = F.siren, w = function () { if (away()) return undefined; return orig.apply(F, arguments); };
+    var orig = F.siren, w = function (sec) { if (away()) return orig.call(F, Math.min(1.8, sec || 1.8)); return orig.apply(F, arguments); };   // build 16: short at work
     w.office = true;
     F.siren = w;
     return true;

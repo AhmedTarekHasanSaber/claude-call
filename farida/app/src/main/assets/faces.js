@@ -56,7 +56,18 @@
   }
   const clean = (p) => ({ id: String(p.id), name: String(p.name || "").slice(0, 40), role: ROLE[p.role] ? p.role : "guest",
     emb: (p.emb || []).filter((e) => Array.isArray(e) && e.length === 128).slice(-C.MAX_EMB).map((e) => C.round4(e)),
-    seen_at: +p.seen_at || 0, met_at: +p.met_at || 0, notes: (p.notes || []).map(String).slice(-C.MAX_NOTES) });
+    seen_at: +p.seen_at || 0, met_at: +p.met_at || 0, notes: (p.notes || []).map(String).slice(-C.MAX_NOTES),
+    // build 16: what HE wrote about them on his phone («مين ده», «تتعامل معاه ازاي»), and when (his newer words win)
+    who: String(p.who || "").slice(0, 200), how: String(p.how || "").slice(0, 300), info_at: +p.info_at || 0 });
+  /** his phone's newer «مين ده / دوره / تتعامل معاه ازاي» onto the tablet's own copy → changed */
+  function takeInfo(remote) {
+    let n = 0;
+    for (const r of remote) { const p = S.people.find((x) => x.id === r.id);
+      if (!p || !(+r.info_at > (+p.info_at || 0))) continue;
+      p.who = r.who || ""; p.how = r.how || ""; p.info_at = +r.info_at; if (r.role && r.role !== "owner" && p.role !== "owner") p.role = r.role;
+      save(p); n++; }
+    return n;
+  }
   async function save(p) { try { await idb("readwrite", (st) => st.put(clean(p))); } catch (e) { log("store: " + e); } }
   async function drop(id) { try { await idb("readwrite", (st) => st.delete(id)); } catch (e) {} }
   async function loadStore() {
@@ -96,7 +107,7 @@
   async function push() {
     clearTimeout(S.pushT);
     if (!S.dirty && !S.dirtySeen) return;
-    try { dropRemoved(await nasGet()); } catch (e) { /* the NAS answers the PUT or not */ }   // never bring back whom his phone removed
+    try { const rm = await nasGet(); dropRemoved(rm); takeInfo(rm); } catch (e) { /* the NAS answers the PUT or not */ }   // never bring back whom his phone removed
     const list = backupList();
     S.dirty = S.dirtySeen = false;
     const code = await nasPut(list);
@@ -127,6 +138,7 @@
       log("restored " + remote.length + " people from the NAS"); emit("change"); return;
     }
     n += dropRemoved(remote);
+    n += takeInfo(remote);
     for (const p of remote) if (!byId(p.id)) { S.people.push(p); save(p); n++; }
     if (n) { log("sync: " + n + " changed from the NAS"); emit("change"); }
     S.synced = remote.map((p) => p.id); try { localStorage.setItem("facesSynced", JSON.stringify(S.synced)); } catch (e) {}
@@ -177,7 +189,10 @@
         if (was !== t.pid) seen(t, m.person, now, true);
         // learns how they look today (the light, the angle): the owner keeps up to 12 looks, others 5
         const own = m.person.role === "owner";
-        if (t.clear && m.score >= (own ? OWNER_LEARN : .5) && C.addEmb(m.person, emb, own ? OWNER_MAX : C.MAX_EMB)) changed(m.person);
+        // build 16: one new look per person every 2 min at most, and kept with the 30-min backup of seen times (Dec 20 the
+        // NAS got her whole list every ~10 s: a fresh look each check, written to its NVMe each time)
+        const la = S.learnAt || (S.learnAt = {});
+        if (t.clear && m.score >= (own ? OWNER_LEARN : .5) && now - (la[m.person.id] || 0) > 120000 && C.addEmb(m.person, emb, own ? OWNER_MAX : C.MAX_EMB)) { la[m.person.id] = now; changed(m.person, true); }
       }
       t.cand = m.person.id;
     } else { t.cand = null; if (t.clear) t.unknownN++; if (t.pid && m.score < .25) t.pid = null; }
@@ -259,8 +274,8 @@
     log("greet (" + p.role + ")" + (night() ? " at night: a look" : ""));
     if (night() || (window.FaridaPlug && !FaridaPlug.policy("greet", { role: p.role }))) { Face.set("happy", 2500); return; }   // build 9: a part's calm minutes (prayer.js): a look, no greeting
     Face.set("joy", 2500); Face.bounce();
-    const n = display(p);
-    if (!speak(`(${n} لسه ظهر قدامك ${p.role === "owner" ? "(ده صاحب البيت)" : ""} وبقاله فترة مش هنا. سلّمي عليه باسمه «${n}» في جملة قصيرة ودودة بالمصري، وماتسأليش أسئلة كتير.)`, "greet")) {
+    const n = display(p), about = infoLine(p);
+    if (!speak(`(${n} لسه ظهر قدامك ${p.role === "owner" ? "(ده صاحب البيت)" : ""} وبقاله فترة مش هنا.${about ? " " + about : ""} سلّمي عليه باسمه «${n}» في جملة قصيرة ودودة بالمصري${p.how ? " وبالطريقة اللي صاحب البيت قالها" : ""}، وماتسأليش أسئلة كتير.)`, "greet")) {
       note("أهلاً يا " + n, 6000); Face.chirp && Face.chirp([[620, 900, .09], [900, 1250, .11]], .1);
     }
   }
@@ -348,6 +363,13 @@
     return null;
   }
 
+  /** what he wrote about them on his phone, in her words (build 16) */
+  function infoLine(p) {
+    const a = [];
+    if (p.who) a.push(`صاحب البيت قال إن ${display(p)}: ${p.who}`);
+    if (p.how) a.push(`وقال تتعاملي معاه كده: ${p.how}`);
+    return a.join(". ");
+  }
   /** who is in front now, for her talk: «اللي قدامك دلوقتي: <name> (<role>)» + what she knows about them */
   function context() {
     const seenP = [], lines = [];
@@ -355,6 +377,7 @@
     const unknown = S.tracks.filter((t) => !t.pid).length;
     for (const p of seenP) {
       lines.push(`اللي قدامك دلوقتي: ${display(p)} (${ROLE[p.role] || p.role})`);
+      const ab = infoLine(p); if (ab) lines.push(ab);
       const n = (p.notes || []).slice(-15);
       if (n.length) lines.push(`حاجات تعرفيها عن ${display(p)}: ${n.join("؛ ")}`);
     }
@@ -535,7 +558,8 @@
   //      «بدل ماتفتح الكاميرا ف window ممكن تخلي صورتي تنعكس فعنيها»; was a small window top-left, `#campeek`), gold-ringed
   //      while she learns his face; gone once she knows them, or 3 s after the last face. Visual only (mirror.js).
   function previewTick(now) {
-    const trying = !!S.enroll || S.tracks.some((t) => !t.pid && now - t.first < 20000);
+    // build 16: also the first 4 s of ANY face (him too: she knows him in a moment, and he wants to see she saw him)
+    const trying = !!S.enroll || S.tracks.some((t) => (!t.pid && now - t.first < 20000) || now - t.first < 4000);
     if (trying) S.prevSince = now;
     const want = S.state === "on" && (trying || (S.prevShown && now - S.prevSince < 3000 && S.tracks.some((t) => !t.pid)));
     const k = want ? (S.enroll ? 2 : 1) : 0;

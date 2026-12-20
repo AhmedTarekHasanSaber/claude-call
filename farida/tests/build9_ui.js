@@ -180,8 +180,8 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   // a second reading that differs (plug passes the same feed on only once a minute: in real life away comes within ~1 min)
   await page.evaluate(() => { window.__feed.t = Date.now(); window.__feed.bat.level = 63; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
   await page.waitForTimeout(600);
-  const off = await page.evaluate(() => ({ away: Office.away(), police: FaridaPlug.policy('police', { tid: 1 }), st: Office.state ? Office.state() : null }));
-  check(off.away === true && off.police === false, 'C: mobile data → away, no police act: ' + JSON.stringify(off).slice(0, 300));
+  const off = await page.evaluate(() => ({ away: Office.away(), police: FaridaPlug.policy('police', { tid: 1 }), again: FaridaPlug.policy('police', { tid: 1 }), st: Office.state ? Office.state() : null }));
+  check(off.away === true && off.police === true && off.again === false, 'C: mobile data → away, a new face still gets the playful police act once a day (build 16): ' + JSON.stringify(off).slice(0, 300));
   await toolCall(page, 'house_status', {}); await page.waitForTimeout(600);
   const hs = await lastResp(page, 'house_status');
   check(hs && !/^\s*$/.test(JSON.stringify(hs)) && await page.evaluate(() => !window.__nat.some((x) => /^post farida\/cmd/.test(x))), 'C: away, his face not seen: house_status refused, nothing sent: ' + JSON.stringify(hs).slice(0, 200));
@@ -192,8 +192,10 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   await page.waitForTimeout(2300);
   const tie1 = await page.evaluate(() => { const t = document.getElementById('tie'), r = t && t.getBoundingClientRect(); return { worn: FaridaTie.worn, cls: t && t.className, w: r && r.width, h: r && r.height, top: r && r.top, vis: t && t.style.visibility }; });
   if (process.env.SHOT) { await page.evaluate(() => { const d = document.getElementById('officeData'); if (d) d.classList.add('on'); }); await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT, clip: { x: 0, y: 680, width: 520, height: 120 } }); await page.screenshot({ path: process.env.SHOT.replace('.png', '-full.png') }); }
-  const strip = await page.evaluate(() => { const s = document.getElementById('strip'), kids = s ? [...s.children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => { const r = c.getBoundingClientRect(); return { id: c.id, t: c.textContent, top: Math.round(r.top), h: Math.round(r.height) }; }) : []; return kids; });
-  check(strip.length >= 3 && strip.every((k) => k.top === strip[0].top && k.h === strip[0].h) && /^v\d+/.test(strip[0].t) && /دقيقة كلام$/.test(strip[1].t) && /ميجا داتا$/.test(strip[2].t), 'E: the bottom row: build, minutes, data as same-size chips on one line: ' + JSON.stringify(strip));
+  const strip = await page.evaluate(() => { const s = document.getElementById('strip'), kids = s ? [...s.children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => { const r = c.getBoundingClientRect(); return { id: c.id, t: c.textContent, top: Math.round(r.top), left: Math.round(r.left), h: Math.round(r.height) }; }) : []; const fc = document.getElementById('faceClock').getBoundingClientRect(); kids.clock = { r: Math.round(innerWidth - fc.right), b: Math.round(innerHeight - fc.bottom) }; return { kids, clock: kids.clock }; });
+  { const k = strip.kids;
+  check(k.length >= 3 && k.every((c, i) => c.left === k[0].left && c.h === k[0].h && (!i || c.top > k[i - 1].top)) && /^v\d+/.test(k[0].t) && /دقيقة كلام$/.test(k[1].t) && /ميجا داتا$/.test(k[2].t), 'E: bottom left: build, minutes, data as same-size chips one over the other: ' + JSON.stringify(k));
+  check(strip.clock.r >= 0 && strip.clock.r < 30 && strip.clock.b < 30, 'E: her clock sits in the bottom right corner: ' + JSON.stringify(strip.clock)); }
   check(tie1.worn && /\bon\b/.test(tie1.cls) && tie1.w > 10 && tie1.h > 30 && tie1.vis !== 'hidden', 'E: away → she wears a tie: ' + JSON.stringify(tie1));
   await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan', at: FaridaPlug.now().getTime(), h24: true }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
   await page.waitForTimeout(5600);
@@ -240,6 +242,11 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     out.off = !EyeMirror.on && EyeMirror.level === 0;
     return out;
   });
+  if (process.env.HSHOT) {
+    await page.evaluate(() => { if (window.Lamp) Lamp.wake(); Face.holdShut(0); Face.mode('idle'); Face.seen(); Face.someone(true); });
+    await page.waitForTimeout(1500); await page.evaluate(() => Fx.play('byebye')); await page.waitForTimeout(1100); await page.screenshot({ path: process.env.HSHOT });
+    await page.waitForTimeout(2500);
+  }
   if (process.env.MSHOT) {
     await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d'); const v = document.createElement('video'); v.muted = true; v.srcObject = c.captureStream(15); v.play(); window.__mi = setInterval(() => { g.fillStyle = '#c96'; g.fillRect(0, 0, 320, 240); g.fillStyle = '#ffe0c0'; g.beginPath(); g.ellipse(160, 110, 60, 80, 0, 0, 7); g.fill(); g.fillStyle = '#222'; g.fillRect(120, 90, 20, 10); g.fillRect(180, 90, 20, 10); }, 60); Senses.video = v; if (window.Lamp) Lamp.wake(); Face.holdShut(0); Face.mode('idle'); Face.mode('attentive'); Face.seen(); Face.someone(true); setTimeout(() => { Face.holdShut(0); Face.set('happy', 9000); }, 300); window.__ms = setInterval(() => Face.seen(), 200); EyeMirror.show(true, true); });
     await page.waitForTimeout(2500); await page.screenshot({ path: process.env.MSHOT });

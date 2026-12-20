@@ -8201,6 +8201,9 @@ def _farida_people():
         return v if isinstance(v, list) else []
     except (OSError, ValueError): return []
 
+def _farida_txt(x, n):
+    return re.sub(r"[\x00-\x1f<>]", " ", str(x or "")).strip()[:n]
+
 def _farida_people_check(lst):
     """The tablet's list, checked and made tidy (floats to 4 decimals). Raises ValueError (English: it's the tablet's code
     that reads it) on a wrong shape."""
@@ -8231,8 +8234,11 @@ def _farida_people_check(lst):
         notes = p.get("notes") or []
         if not isinstance(notes, list) or not all(isinstance(n, str) for n in notes): raise ValueError(f"person {i}: notes = a list of texts")
         notes = [re.sub(r"[\x00-\x1f]", " ", n).strip()[:200] for n in notes]
+        who, how = p.get("who") or "", p.get("how") or ""
+        if not isinstance(who, str) or not isinstance(how, str): raise ValueError(f"person {i}: who / how = texts")
         out.append({"id": pid, "name": name, "role": p["role"], "emb": clean, "seen_at": num(p.get("seen_at"), "seen_at"),
-                    "met_at": num(p.get("met_at"), "met_at"), "notes": [n for n in notes if n][-FARIDA_NOTES_N:]})
+                    "met_at": num(p.get("met_at"), "met_at"), "notes": [n for n in notes if n][-FARIDA_NOTES_N:],
+                    "who": _farida_txt(who, 200), "how": _farida_txt(how, 300), "info_at": num(p.get("info_at"), "info_at")})
     return out
 
 def _farida_people_put(lst):
@@ -8242,6 +8248,13 @@ def _farida_people_put(lst):
         gone = set(_farida_conf()["forget"])
         dropped = [p["id"] for p in lst if p["id"] in gone]
         lst = [p for p in lst if p["id"] not in gone]
+        # build 16: what he wrote on his phone (who / how / role) stays when the tablet's copy is older
+        have = {p.get("id"): p for p in _farida_people()}
+        for p in lst:
+            o = have.get(p["id"])
+            if o and (o.get("info_at") or 0) > (p.get("info_at") or 0):
+                p.update(who=o.get("who", ""), how=o.get("how", ""), info_at=o.get("info_at") or 0)
+                if o.get("role") in ("family", "guest") and p["role"] != "owner": p["role"] = o["role"]
         if lst == _farida_people(): return len(lst), False, dropped
         _write600(FARIDA_PEOPLE, lst)
     diag(f"farida people: {len(lst)} kept ({sum(p['role'] == 'owner' for p in lst)} owner, {sum(len(p['notes']) for p in lst)} notes)"
@@ -8257,7 +8270,20 @@ def farida_people_in(obj):
 def _farida_people_view():
     """For the phone's list: no embeddings, the notes counted only."""
     return [{"id": p.get("id"), "name": p.get("name"), "role": p.get("role"), "pics": len(p.get("emb") or []),
-             "seen_at": p.get("seen_at") or 0, "met_at": p.get("met_at") or 0, "notes": len(p.get("notes") or [])} for p in _farida_people()]
+             "seen_at": p.get("seen_at") or 0, "met_at": p.get("met_at") or 0, "notes": len(p.get("notes") or []),
+             "who": p.get("who") or "", "how": p.get("how") or ""} for p in _farida_people()]
+
+def _farida_person_set(pid, who, how, role):
+    """The phone's «مين ده / دوره / تتعامل معاه ازاي» for one person (build 16); the tablet takes it at its next sync."""
+    if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", pid): raise ValueError("مين؟ الاسم ده مش في القايمة")
+    with _farida_lock:
+        lst = _farida_people(); p = next((x for x in lst if x.get("id") == pid), None)
+        if not p: raise ValueError("مش لاقياه في القايمة: حدّث القايمة وجرّب تاني")
+        p["who"], p["how"], p["info_at"] = _farida_txt(who, 200), _farida_txt(how, 300), round(time.time(), 3)
+        if role in ("family", "guest") and p.get("role") != "owner": p["role"] = role
+        _write600(FARIDA_PEOPLE, lst)
+    diag("farida people: his words about one person saved from the phone")
+    return True
 
 def _farida_forget(pid):
     """The phone's «انساه»: out of the backup now, and into conf "forget" (v bumps) so the tablet drops him too. → found"""
@@ -9471,13 +9497,16 @@ def devices(msg, out=None):
             v, changed = _farida_conf_set(req.get("conf"))
             st({"id": rid, "kind": "devices", "result": "✓ إعدادات فريدة وصلت للـ NAS" if changed else "✓ إعدادات فريدة زي ما هي على الـ NAS",
                 "farida_conf": {"v": v, "key": bool(_farida_conf()["key"])}, "state": devices_state()}); return
-        if op in ("farida_people", "farida_forget"):   # the people فريدة knows (phase 2): their names, so the home Wi-Fi only
+        if op in ("farida_people", "farida_forget", "farida_person"):   # the people فريدة knows (phase 2): their names, so the home Wi-Fi only
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
                 st({"id": rid, "kind": "devices", "error": "قايمة الناس اللي فريدة تعرفهم بتتفتح على واي فاي البيت بس"}); return
             res = ""
             if op == "farida_forget":
                 try: res = "✓ فريدة هتنساه" if _farida_forget(req.get("id")) else "✓ مش في القايمة خلاص"
+                except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            if op == "farida_person":
+                try: _farida_person_set(req.get("id"), req.get("who"), req.get("how"), req.get("role")); res = "✓ فريدة هتعرف ده عنه"
                 except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
             st({"id": rid, "kind": "devices", "farida_people": _farida_people_view(), **({"result": res} if res else {})}); return
         if op == "desk_peek":   # the app's desk view polls this while the desk moves: just its height, fast

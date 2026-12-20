@@ -197,6 +197,8 @@
       if (!st.exprUntil && !st.doze && !st.sleeping && !st.base) Face.set(restFace());
     },
     get dozing() { return st.doze; },
+    /** her eye colour now [r, g, b] (fx.js draws in it) */
+    get color() { return st.color.slice(); },
     get tint() { return st.tint ? "grey" : ""; },
     get glow() { return st.glow; },
     // a mood she keeps while it holds (sleepy with no voice key, sad with no voice left today); null = her own moods

@@ -281,6 +281,25 @@ class Farida2(unittest.TestCase):
         self.assertNotIn("سامي", allx); self.assertNotIn("ضيف", allx); self.assertNotIn("النعناع", allx)
         self.assertTrue(any("farida people: 2 kept (1 owner, 1 notes)" in d for d in self.diag))
 
+    def test_people_his_words_from_the_phone(self):
+        """build 16: «مين ده / دوره / تتعامل معاه ازاي» from his phone, kept over an older tablet copy, never in diag"""
+        ppl = [self.person("p1", "سامي تجربة", "owner"), self.person("p2", "ضيف تجربة")]
+        self.req("/farida/people", ppl, method="PUT")
+        b = self.phone_op({"op": "farida_person", "id": "p2", "who": "زميلي في الشغل", "how": "هزّري معاه عن الكورة", "role": "family"})
+        self.assertNotIn("error", b, b)
+        v = {p["id"]: p for p in b["farida_people"]}
+        self.assertEqual((v["p2"]["who"], v["p2"]["how"], v["p2"]["role"]), ("زميلي في الشغل", "هزّري معاه عن الكورة", "family"))
+        self.assertEqual(self.phone_op({"op": "farida_person", "id": "p1", "who": "انا", "how": "", "role": "guest"})["farida_people"][0]["role"], "owner")
+        # the tablet's backup without his words (an older copy) keeps them; the tablet then takes them on GET
+        self.req("/farida/people", ppl, method="PUT")
+        got = {p["id"]: p for p in self.req("/farida/people")[1]}
+        self.assertEqual((got["p2"]["who"], got["p2"]["role"]), ("زميلي في الشغل", "family"))
+        self.assertGreater(got["p2"]["info_at"], 0)
+        self.assertIn("error", self.phone_op({"op": "farida_person", "id": "nobody", "who": "x"}))
+        self.assertIn("error", self.phone_op({"op": "farida_person", "id": "p2", "who": "x"}, lan=False))
+        allx = json.dumps(self.diag, ensure_ascii=False)
+        self.assertNotIn("زميلي", allx); self.assertNotIn("الكورة", allx)
+
     def test_people_gate_size_and_shape(self):
         ppl = [self.person("p1", "سامي تجربة", "owner")]
         for key in (None, OTHER):
@@ -326,8 +345,8 @@ class Farida2(unittest.TestCase):
         self.req("/farida/people", [self.person("p1", "سامي تجربة", "owner", 4, ["أ", "ب"]), self.person("p2", "ضيف تجربة", embs=2)], method="PUT")
         a = self.phone_op({"op": "farida_people"})
         self.assertEqual(a["farida_people"], [
-            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2},
-            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0}])
+            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2, "who": "", "how": ""},
+            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0, "who": "", "how": ""}])
         self.assertNotIn("emb", json.dumps(a))
         v0 = self.req("/farida/conf.json")[1]["v"]
         a = self.phone_op({"op": "farida_forget", "id": "p2"})
