@@ -1292,6 +1292,14 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the house's readings (heartbeat, usage, lines, devices on the network, power, cameras, desk, TVs) on the tablet,
     refreshed in the background (on the home Wi-Fi often, away more sparingly), so a question is answered at once from
     what she holds (with how old it is when it is not fresh), then refreshed (build 23).
+  - «عايزها تبقي اذكي و تتعلم حركات جديده لوحدها … تتعرف عالشخصيات و تسلم عليهم و ترحب بيهم باللي يناسب بروفايلهم … و لو
+    شافتني بعمل حركه الكاميرا بايدي او بقولها صوريني تاخدلي صوره بحركه الفلاش … عايز كل يوم تتعلم من نفسها حركات جديده
+    كده»: (a) her greeting of a known person fits that person's profile (role, how to treat them, what she knows and wants
+    to ask), several together in one greeting; (b) a «camera» hand gesture (his fingers framing a picture) or «صوريني» =
+    she takes his photo with her flash look (the existing take_photo path: 3-2-1, flash, Gallery only); (c) every day
+    she learns new moves by herself: a daily step (on the NAS, with the day's digest) composes new expressions /
+    animations from her own building blocks (eyes, fx, draw), checked against limits (no new sound without his OK, never
+    racing eyes, brightness rules) and kept as data she can use, with the new ones listed in the phone's «فريدة» tab.
 - **Build 12 (Dec 20, at his office):** she never reached the house after he left (07:39, nothing over Tailscale though
   her node said Running), and she never heard her name: every name check failed with status 0, at home too (the
   WebView's `fetch` to generativelanguage.googleapis.com; Google's CORS answer for https://farida.app is fine). Now the
