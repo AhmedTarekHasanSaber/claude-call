@@ -319,21 +319,26 @@
       const f = new Float32Array(pcm.length);
       for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
       const buf = this.outCtx.createBuffer(1, f.length, 24000);
-      buf.copyToChannel(f, 0);
       const s = this.outCtx.createBufferSource();
       s.buffer = buf; s.connect(this.outGain);
       const now = this.outCtx.currentTime;
       // jitter cushion: a late chunk (nextTime already passed) means a gap you hear as a cut; each one mid-turn
       // makes the cushion bigger for the rest of the call, so a shaky network cuts once instead of all the time
-      this.cushion = this.cushion || 0.3;
+      // it starts at what the last calls needed (saved on the phone), so a shaky network doesn't cut again each call
+      if (!this.cushionSet) { this.cushionSet = true; this.cushion = Math.max(this.cushion || 0, GeminiLive.savedCushion()); }
       let t = this.nextTime;
       if (!(t > now + 0.02)) {
-        if (this.nextTime && now - this.nextTime < 1.5) { this.gaps = (this.gaps || 0) + 1; this.cushion = Math.min(0.8, this.cushion + 0.15); }
+        if (this.nextTime && now - this.nextTime < 1.5) { this.gaps = (this.gaps || 0) + 1; this.cushion = Math.min(1, this.cushion + 0.15); }
         t = now + this.cushion;
+        for (let i = 0; i < 120 && i < f.length; i++) f[i] *= i / 120;   // starting after a silence: 5 ms fade-in, no click
       }
+      buf.copyToChannel(f, 0);
       s.start(t); this.nextTime = t + buf.duration;
       this.sources.push(s);
       s.onended = () => { this.sources = this.sources.filter((x) => x !== s); };
+    }
+    static savedCushion() {
+      try { const v = parseFloat(localStorage.getItem("cushion")); return isFinite(v) ? Math.min(1, Math.max(0.45, v)) : 0.45; } catch (e) { return 0.45; }
     }
     _flush() { this.sources.forEach((s) => { try { s.stop(); } catch (e) {} }); this.sources = []; this.nextTime = 0; }
     get speaking() { return this.sources.length > 0; }
@@ -387,6 +392,7 @@
       // says nothing about the mic: it doesn't overwrite the last call's (Dec 15 such ones showed «المايك مكانش بيوصل
       // صوت» for good); a session that got Claude's voice / heard him marks Gemini / the mic as fine again
       try {
+        if (this.cushionSet && !this.closed) localStorage.setItem("cushion", String(Math.max(0.45, this.gaps ? this.cushion : this.cushion - 0.05)));
         if (this.audioIn) localStorage.setItem("lastGeminiOk", String(Date.now()));
         if (this.heard) localStorage.setItem("lastMicOk", String(Date.now()));
         let prev = null; try { prev = JSON.parse(localStorage.getItem("lastCallDiag") || "null"); } catch (e) {}
