@@ -1185,6 +1185,17 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     (`plug_test.js`, `office_test.js`, `prayer_test.js`, `morning_test.js`, `body_test.js`, Cairo time; `ACORN=` /
     `PHOSPHOR=` add the syntax and icon checks); all run from `page_ui.js`.
 
+- **Build 10 (Dec 20): a tie at work** (he said «تعرف اللوكيشن بتاعها و لو انا فالشغل تعلق جرافته و لما نروح البيت تقلع
+  الجرافته»): `tie.js`. office.js's "place" → "away" = a tie drops in under her eyes, she tightens the knot and bounces;
+  "home" = she loosens it, it swings and falls, she looks relieved. Visual only, no sound; kept across a restart
+  (`tieOn`); hidden while a screen covers her face. Home needs a FRESH LAN answer from the NAS (office.js), so the tie
+  comes off a minute or so after the NAS answers on the house's Wi-Fi. Test `build9_ui.js` E.
+- **His ideas for her come one by one** (he said Dec 20 «هفضل كل فتره كل مايجي فدماغي حركات ل فريده تعملها هقولك
+  عليها»): each one is built as its own small part through `FaridaPlug` (never into talk.js), gets a line in
+  `WHATS_NEW[versionCode]` so she shows it to him after the update, a check in a test, and an entry here. Ideas he gives
+  that wait go to the list below.
+  - Waiting: (none yet)
+
 ## Breakthroughs (things that took long to find; don't search again)
 - A Farida page test that depends on the time of day must set `FaridaPlug.clock`: the real clock can fall inside a
   prayer's 3 calm minutes (build 9's gift test failed at 05:13 Cairo, just after Fajr) (Dec 20).

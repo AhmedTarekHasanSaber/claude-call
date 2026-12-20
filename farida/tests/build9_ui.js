@@ -110,7 +110,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const conf = { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3 };
-  const PARTS = ['FaridaPlug', 'Office', 'Prayer', 'Moments', 'Body', 'FaridaMorning', 'FaridaWhatsNew'];
+  const PARTS = ['FaridaPlug', 'Office', 'Prayer', 'Moments', 'Body', 'FaridaMorning', 'FaridaWhatsNew', 'FaridaTie'];
 
   // ===== A. an old WebView: every part loads, no error, the update 8 → 9 seen
   {
@@ -187,6 +187,17 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   check(hs && !/^\s*$/.test(JSON.stringify(hs)) && await page.evaluate(() => !window.__nat.some((x) => /^post farida\/cmd/.test(x))), 'C: away, his face not seen: house_status refused, nothing sent: ' + JSON.stringify(hs).slice(0, 200));
   await page.evaluate(() => Talk.close('test'));
   await page.waitForTimeout(500);
+
+  // ===== E (build 10). at work she wears a tie under her eyes; back home she takes it off
+  await page.waitForTimeout(2300);
+  const tie1 = await page.evaluate(() => { const t = document.getElementById('tie'), r = t && t.getBoundingClientRect(); return { worn: FaridaTie.worn, cls: t && t.className, w: r && r.width, h: r && r.height, top: r && r.top, vis: t && t.style.visibility }; });
+  check(tie1.worn && /\bon\b/.test(tie1.cls) && tie1.w > 10 && tie1.h > 30 && tie1.vis !== 'hidden', 'E: away → she wears a tie: ' + JSON.stringify(tie1));
+  await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan', at: FaridaPlug.now().getTime(), h24: true }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
+  await page.waitForTimeout(5600);
+  await page.evaluate(() => { window.__feed.t = Date.now(); window.__feed.net.at = FaridaPlug.now().getTime(); window.__feed.bat.level = 64; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
+  await page.waitForTimeout(3000);
+  const tie2 = await page.evaluate(() => ({ place: Office.place(), worn: FaridaTie.worn, cls: document.getElementById('tie').className, offs: FaridaTie.offs, kept: localStorage.getItem('tieOn') }));
+  check(tie2.place === 'home' && !tie2.worn && tie2.cls === '' && tie2.offs === 1 && tie2.kept === '0', 'E: home again → the tie comes off: ' + JSON.stringify(tie2));
 
   fails.push(...errs);
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));

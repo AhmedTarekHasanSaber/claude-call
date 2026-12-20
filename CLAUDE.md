@@ -378,6 +378,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   Hijri on the tablet, 3 calm minutes), `body.js` + `moments.js` (battery = tummy, heat, weather), `morning.js` («صباح
   الفل»), `whatsnew.js` (a gift after each update: edit `WHATS_NEW[versionCode]` with every build). Tests: `build9_ui.js`
   + each part's `*_test.js` (run by page_ui). Not shipped: timers (new sound needs his OK), lists, memory.
+- Farida build 10 (Dec 20): `tie.js` = a tie under her eyes at work, off at home. He'll keep sending ideas for her one at
+  a time (Dec 20): each = a small `FaridaPlug` part + a `WHATS_NEW` line + a test + AGREEMENTS (list «His ideas for her»).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

@@ -551,7 +551,7 @@ const noErr = (pg, what) => eq(pg.P.errors, [], what + ": plug errors");
     eq(N.pending().vers, [10, 9], "8 → 10: 10 and 9");
     const lines = N.linesFor(8, 10);
     eq(lines.length, 6, "six lines at most");
-    ok(!N.table[10] && lines[0] !== N.table[9][0] && lines[1] === N.table[9][0], "build 10 (no lines) first with the generic line, then 9's");
+    ok(N.table[10] ? lines[0] === N.table[10][0] && lines.indexOf(N.table[9][0]) === N.table[10].length : lines[0] !== N.table[9][0] && lines[1] === N.table[9][0], "build 10 first (its lines, or the generic line), then 9's");
     eq(N.linesFor(0, 9), N.table[9].slice(0, 6), "linesFor(0, 9)");
     eq(N.linesFor(9, 9), [], "linesFor(9, 9): nothing");
     eq(N.linesFor(10, 9), [], "linesFor(10, 9): nothing");

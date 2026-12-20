@@ -1,5 +1,5 @@
 {
-  "versionCode": 9,
-  "sha256": "411cd2715dfb7f05bac2cbc3104d5c17ca7eea222171d62a867bbd0018086c58",
-  "notes": "Farida 9: a plug-in core every new part plugs into; office mode away from home (no police act or siren for new faces, a wave and a hello instead; the house's tools only with the owner's face in front; no loud sounds; today's mobile data by her minutes); prayer times computed on the tablet + the Hijri date (prayer_times, a prayer screen, 3 calm minutes at each prayer time); her body: battery as her tummy, battery heat, the weather on her skin (how_are_you); a good-morning card the first time she sees him each day; a what's-new gift after every update (whats_new); updates install with no tap (AutoTap, once the NAS turns it on); the shush gesture works at night; smaller (arm64 only)."
+  "versionCode": 10,
+  "sha256": "cca061b711a6545a986af7c2eefaf8f414d177902e2ec904a532b884e56773b2",
+  "notes": "Farida 10: at work she wears a tie under her eyes (it drops in, she tightens the knot); back home she loosens it and it falls off. Plus all of build 9."
 }
