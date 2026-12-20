@@ -305,7 +305,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   on the Wi-Fi within a minute (`Nas.comeback`).
 - Farida build 22.1 (versionCode 23, AGREEMENTS «Build 22.1»): her name heard with the minutes used up (`oq`), room
   talk not for her ends a talk after 40 s, `net.at` keeps her «home» while the house's Wi-Fi address answers, naming
-  twice running ≥ .40 and the owner learns only ≥ .45.
+  twice running ≥ .40 and the owner learns only ≥ .45. 22.2 (versionCode 24): an «unsure» name from the NAS ears wakes
+  her with a near voice or a face in front (`nu`).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

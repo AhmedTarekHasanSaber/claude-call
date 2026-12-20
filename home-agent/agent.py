@@ -7840,7 +7840,7 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn",   # sn: her person events (build 22)
                "pol", "qd", "eto", "eer", "emx", "pup", "vf", "sil", "nm",   # build 23: her talk's newer counters (numbers / short tokens)
                "hf",   # build 22: the sound she sends her ears (u = mu-law, p = pcm16); vf is her VAD floor in dB
-               "oq",   # build 22.1: her name heard after today's minutes / talks were used up
+               "oq", "nu",   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "plc", "ear", "hrs")   # plc: where she is (office.js: home | away | offline | offline-out; sent since build 9, kept from build 23)
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
 

@@ -433,6 +433,17 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     check(n3.hears.length > nq && (await ws(p3)).length === 2 && oq.oq === 1 && oq.hb === 1 && /دقايق/.test(oq.note) && oq.eyes === 'quota' && fq.some((x) => /^heard/.test(x)),
       'minutes used up: her name is still heard (heard eyes, the line says why), no talk, counted: ' + JSON.stringify({ oq, fq }));
     await p3.evaluate((k) => localStorage.setItem('talkBudget', k), bq); await p3.waitForTimeout(1200);
+    // build 22.1: an «unsure» answer with her name in the raw words: nobody in front → nothing; a face in front → a talk (nu)
+    n3.hearFn = () => ({ body: answer({ text: '', raw: 'يا فريدة', name: false, why: 'unsure' }) });
+    await p3.evaluate(() => { window.__ear = { near: Ears.near, rawDb: Ears.rawDb, rawFloor: Ears.rawFloor }; Ears.near = () => false; Ears.rawDb = () => -40; Ears.rawFloor = -60; });   // a voice from across the room
+    await say(p3, 900); await p3.waitForTimeout(700);
+    const nu0 = await p3.evaluate(() => ({ nu: Talk.S.nu, here: Faces.here, st: Talk.state, log: Talk.S.logs.slice(-4) }));
+    check((await ws(p3)).length === 2 && nu0.nu === 0, 'an «unsure» «يا فريدة» with nobody in front (the TV): no talk: ' + JSON.stringify(nu0) + ' ws ' + (await ws(p3)).length);
+    await p3.evaluate(() => { Faces.S.state = 'on'; Faces.inject([{ x: 200, y: 100, w: 160, h: 190, score: .95, clear: true }]); });
+    await p3.waitForTimeout(300);
+    await say(p3, 900); await p3.waitForTimeout(700);
+    check((await ws(p3)).length === 3 && await p3.evaluate(() => Talk.S.nu === 1 && Talk.hb().nu === 1), 'an «unsure» «يا فريدة» with a face in front: a talk, counted (nu)');
+    await p3.evaluate(() => { Talk.close('test'); Faces.inject([]); Object.assign(Ears, window.__ear); }); await p3.waitForTimeout(400);
     // an older NAS (no v in its answer) after mu-law: pcm16 from then on
     n3.hearFn = () => ({ body: { text: 'كلام', ms: 120 } });
     await say(p3, 900); await p3.waitForTimeout(500);

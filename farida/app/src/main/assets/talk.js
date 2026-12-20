@@ -72,7 +72,7 @@
     // build 23: the last window a policy refused (checked after all if a face comes within 5 s), Google's own pause (away:
     // an hour after a timeout / 429), ف-ر-د words not taken as her name, deaf (nothing can hear her name), the last try
     // to open while backing off, the page's start (her heartbeat's `pup`)
-    refused: null, gOffUntil: 0, nm: 0, oq: 0, deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
+    refused: null, gOffUntil: 0, nm: 0, oq: 0, nu: 0, deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
   };
   const log = (line) => {
     const s = new Date().toISOString().slice(11, 19) + " " + line;
@@ -709,7 +709,7 @@
     try { r = await hearOnce(w, cut.pcm); }
     catch (e) { r = null; log("check: " + String((e && e.message) || e).slice(0, 80)); }
     finally { S.checking--; Q.busy = null; Q.lastAnswer = Date.now(); }
-    const called = !!r && heard(r, Date.now() - t0);
+    const called = !!r && heard(r, Date.now() - t0, w);
     if (perk && !called) faceCall("perk", false);
     if (called) wakeByName(c, w);
     kick();
@@ -730,12 +730,16 @@
     catch (e) { googleFailed(e); return null; }
   }
   /** the answer: her name or not (her heartbeat's gok / gno / gnil, the median ms, `nm`) */
-  function heard(r, ms) {
+  function heard(r, ms, w) {
     const G = S.gate, text = String(r.text || ""), raw = String(r.raw || "");
     // build 22: the NAS's ears (hear v2) give their own verdict, after their no-speech / bare-name guards: only it wakes
     // her (a babble clip came back raw «فريدة», name false). raw stays for the log and the near-miss count only. An answer
     // without v (an older NAS, or Google's check) keeps the written words' test.
-    const called = r.local && +r.v >= 2 ? r.name === true : r.name === true || nameIn(text);
+    let called = r.local && +r.v >= 2 ? r.name === true : r.name === true || nameIn(text);
+    // build 22.1 (Dec 21 00:30: the ears said «unsure» in 97 of 173, nm 25 against 4 wakes: a call from across the room
+    // was dropped with the TV's babble): her name in the raw words of an «unsure» answer wakes her only with a voice
+    // right at her or a face in front (the TV's babble has neither), counted `nu`
+    if (!called && r.local && +r.v >= 2 && r.why === "unsure" && nameIn(raw) && w && (w.near || w.face)) { called = true; S.nu++; }
     S.checkErr = ""; G.errRun = 0; G.st = "ok";
     G.ms.push(ms); if (G.ms.length > 21) G.ms.shift();
     if (called) G.ok++; else if (!text.trim() && !raw.trim()) G.nil++; else G.no++;
@@ -818,7 +822,7 @@
     // away her NAS is reached over the internet (Tailscale): its answer says the line works, so a «no internet» left by
     // Google's check is over (else her eyes stayed grey while she heard fine); at home the LAN says nothing about it
     if (S.netDown && placeAway()) { S.netDown = false; mood(); }
-    return { text: r.text, raw: typeof r.raw === "string" ? r.raw : "", name: r.name === true, v: +r.v || 0, local: true };
+    return { text: r.text, raw: typeof r.raw === "string" ? r.raw : "", name: r.name === true, v: +r.v || 0, why: typeof r.why === "string" ? r.why : "", local: true };
   }
   /** what a failed farida/hear means: "busy" (the NAS is there, only slow: never deafness), "retry" (this window once
    *  more), "off" (her ears are off a while: Google's check may take this window) */
@@ -1153,7 +1157,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm, oq: S.oq };
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm, oq: S.oq, nu: S.nu };
   }
   function polText() {
     try { const p = window.Office && typeof Office.pol === "function" ? String(Office.pol()) : "-"; return p.replace(/[^A-Za-z0-9._/-]/g, "").slice(0, 24) || "-"; } catch (e) { return "-"; }

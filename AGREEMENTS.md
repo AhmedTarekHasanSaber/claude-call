@@ -1452,6 +1452,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     needs ≥ .40 (`TWICE_MIN`), the owner learns only at ≥ .45 (`faces.js`; test `faces_test.js`). By design: by day the
     police act, 23-06 a look only, with him in front she asks him who; the new-face blink + flash is build 23.
   - Drawing: the chain works (`build8_ui.js`); she drew nothing because no talk could open (the minutes).
+  - 22.2 (versionCode 24, Dec 21 00:30, read on 23: the NAS ears said «unsure» in 97 of 173 checks, `nm` 25 against 4
+    wakes): her name in the raw words of an «unsure» answer wakes her only with a voice right at her (`near`) or a face
+    in front; the TV's babble has neither (`talk.js` `heard`, counted `nu`; test `wake_ui.js`).
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the
