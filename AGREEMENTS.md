@@ -1463,6 +1463,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   (6) Above the bottom-right clock, same size and transparency: a weather icon + the temperature. (7) What he draws with
   his finger she understands and plays with or answers. (8) The top-right dot = farida mobile's Conn dot (green Home,
   blue Online, red Offline).
+- **She knows where she is and acts the part** (he said Dec 20 night: «المفروض يعرف اللوكيشن لوحده و علي اساسه يلبس
+  جرافته ويعرف انه بيقابل زملاء شغل او يبقي فالبيت مع العيال مثلا عندي و يهزر»): she finds home vs work by herself
+  (the house's network / `net.at`, never asking him). At work she wears a tie drawn under her eyes, is polite and
+  short with his colleagues, and keeps the work rules (house tools only with HIS face). At home there's no tie; she is
+  playful and jokes with him and the kids, in a kid-safe way. The look changes with a move when the place changes.
 - **The tablet's wallpaper = her two glowing cyan eyes on black** (he sent the picture Dec 20 night: «لما تخلص كل اللي
   فوق ابقي حط دي خلفيه عالتابلت»): `farida/app/src/main/res/drawable-nodpi/farida_wallpaper.png`, set as the home AND
   lock wallpaper by the app itself (WallpaperManager, SET_WALLPAPER) once, after the asks above ship.
