@@ -1,4 +1,4 @@
-// «فريدة على التابلت» in «الاتصال ومساعد البيت» (Farida 2, Dec 19): the name he likes and the button that sends her
+// «فريدة على التابلت» in her own tab «فريدة» (Farida 2, Dec 19; its own tab Dec 20): the name he likes and the button that sends her
 // settings (Gemini key, voice, language, name) to the NAS as a signed devices command, over the home Wi-Fi ONLY.
 // 1) on the Wi-Fi (the NAS's /cc/ping says via "lan"): one signed POST /cc/in/cmd with {set: "farida_conf", conf}, the
 //    answer read from /cc/out/st, the row says when it was sent; nothing to ntfy.
@@ -57,11 +57,17 @@ async function run(b, mode) {
       : k === 'getQuestion' ? () => '' : k === 'tagWatchAllowed' ? () => true : () => undefined });
   }, [KEY, GKEY, mode]);
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
+  // Dec 20: her things moved from «الاتصال ومساعد البيت» to her own tab «فريدة» in the bottom menu, next to «الأجهزة»
   await p.click('.nav [data-t=settings]'); await p.waitForTimeout(500);
   await p.click('#conn'); await p.waitForTimeout(500);
-  if (!(await p.$('#fcall')) || !(await p.$('#ftab'))) { errs.push(mode + ': no «فريدة على التابلت» row in «الاتصال ومساعد البيت»'); await p.close(); return errs; }
+  if (await p.$('#fcall') || await p.$('#ftab') || await p.$('#fpplget')) errs.push(mode + ': her rows are still in «الاتصال ومساعد البيت»');
+  await p.click('#cnx'); await p.waitForTimeout(500);
+  const navOrder = await p.$$eval('.nav button', (bs) => bs.map((b) => b.dataset.t));
+  if (navOrder.indexOf('farida') !== navOrder.indexOf('devs') + 1) errs.push(mode + ': «فريدة» is not next to «الأجهزة» in the menu: ' + navOrder);
+  await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
+  if (!(await p.$('#fcall')) || !(await p.$('#ftab'))) { errs.push(mode + ': no «فريدة على التابلت» row in her tab'); await p.close(); return errs; }
   const before = await p.textContent('#ftabst');
-  if (!/نفس مفتاح Gemini اللي فوق/.test(before)) errs.push(mode + ': the row should say it is the same Gemini key, sent by itself: ' + before);
+  if (!/نفس مفتاح Gemini بتاع المكالمات/.test(before)) errs.push(mode + ': the row should say it is the same Gemini key, sent by itself: ' + before);
   await p.fill('#fcall', 'يا باشا'); await p.dispatchEvent('#fcall', 'change');
   if ((await p.evaluate(() => localStorage.getItem('faridaCall'))) !== 'يا باشا') errs.push(mode + ': the name was not kept');
   posted.length = 0; cmds.length = 0;

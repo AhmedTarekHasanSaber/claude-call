@@ -886,6 +886,7 @@
     else if (tab === "net") body = netTab();
     else if (tab === "callers") body = `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>مين يكلمني</h1></div>
       <p class="hint-p">لكل برنامج اختار يكلمك في إيه، أو اقفله خالص. لو قفلته، طلباته هتفضل على الكمبيوتر بس.</p>${callersCard()}`;
+    else if (tab === "farida") body = faridaTab();
     else if (tab === "devs") body = "";   // «الأجهزة» tab: devicesSheet draws itself into .home right after the render (below)
     else body = settingsTab(s);
     // a redraw after a tap (a switch, a toggle, a refresh) keeps the page where it was: it jumped to the top before
@@ -903,6 +904,7 @@
         <button data-t="cams" class="${tab === "cams" ? "on" : ""}"><svg viewBox="0 0 256 256">${DEV_ICONS.camOn}</svg><span class="nl">الكاميرات</span></button>
         <button data-t="net" class="${tab === "net" ? "on" : ""}"><svg viewBox="0 0 256 256">${DEV_ICONS.wifi}</svg><span class="nl">الشبكة</span></button>
         <button data-t="devs" class="${tab === "devs" ? "on" : ""}">${I.devices}<span class="nl">الأجهزة</span></button>
+        <button data-t="farida" class="${tab === "farida" ? "on" : ""}"><svg viewBox="0 0 256 256">${FARIDA_ICON}</svg><span class="nl">فريدة</span></button>
         <button data-t="callers" class="${tab === "callers" ? "on" : ""}">${I.people}<span class="nl">المتصلين</span></button>
         <button data-t="settings" class="${tab === "settings" ? "on" : ""}">${I.gear}<span class="nl">الإعدادات</span></button>
       </nav>`;
@@ -910,6 +912,7 @@
     if (tab === "settings") arrangeSettings();
     if (tab === "cams") bindCams();
     if (tab === "net") bindNet();
+    if (tab === "farida") bindFarida(app.querySelector(".home"));
     if (tab === "devs") devicesSheet(null, app.querySelector(".home"));   // the devices screen, drawn inside the tab
     app.querySelectorAll(".nav button").forEach((b) => b.onclick = () => { if (tab === b.dataset.t) return; renderHome.from = tab; tab = b.dataset.t; sessionStorage.setItem("tab", tab); renderHome(); });
     // the menu's moves (he sent the Etisalat app's video for them, Dec 12): a bubble slides from the old tab to the new one,
@@ -921,7 +924,7 @@
         if (prev && prev !== cur && !keep) {
           pill.classList.add("still"); place(prev); void pill.offsetWidth; pill.classList.remove("still");
           requestAnimationFrame(() => { place(cur); pill.classList.add("moving"); setTimeout(() => pill.classList.remove("moving"), 420); });
-          const order = ["home", "recents", "cams", "net", "devs", "callers", "settings"], dir = order.indexOf(tab) > order.indexOf(from) ? "l" : "r";   // RTL: the next tab is to the left
+          const order = ["home", "recents", "cams", "net", "devs", "farida", "callers", "settings"], dir = order.indexOf(tab) > order.indexOf(from) ? "l" : "r";   // RTL: the next tab is to the left
           const hm = app.querySelector(".home"); hm.classList.add("enter", "from-" + dir); setTimeout(() => hm.classList.remove("enter", "from-l", "from-r"), 700);
           cur.classList.add("pop"); setTimeout(() => cur.classList.remove("pop"), 400);
         } else { pill.classList.add("still"); place(cur); requestAnimationFrame(() => pill.classList.remove("still")); }
@@ -980,8 +983,9 @@
       ${parts.length ? `<div class="nlist">${parts.map((x) => `<span>${x}</span>`).join("")}</div><small>دوس تشوف التفاصيل في سجل البيت</small>` : `<div class="nlist"><span>${P.ok}الليلة عدّت هادية، مفيش حاجة حصلت</span></div>`}</div>`;
   }
   // «الجديد»: what was added (once per batch of versions), each item opens its page
-  const WHATS_NEW = { v: 238, items: [
-    [I.people, "قول لفريدة مين ده", "من الإعدادات، الاتصال ومساعد البيت: دوس على أي اسم في الناس اللي فريدة تعرفهم واكتب مين ده ودوره وتتعامل معاه إزاي", ""],
+  const WHATS_NEW = { v: 239, items: [
+    [I.people, "فريدة ليها تاب لوحدها", "زرار فريدة في المنيو اللي تحت جنب الأجهزة فيه كل حاجاتها: التابلت وعرّفها عليّا والناس اللي تعرفهم", "farida"],
+    [I.people, "قول لفريدة مين ده", "من تاب فريدة: دوس على أي اسم في الناس اللي فريدة تعرفهم واكتب مين ده ودوره وتتعامل معاه إزاي", "farida"],
     [P.lock, "Tailscale جوه البرنامج", "مش محتاج برنامج Tailscale يفضل فاتح: من «الإعدادات ← الاتصال ومساعد البيت» سجّل دخول مرة واحدة، والبرنامج يوصل للبيت من بره لوحده (نسخة التطبيق 42)", ""],
     [P.hand, "رتّب البرنامج على مزاجك", "دوس على أي أيقونة أو كارت ضغطة طويلة: الحاجات تتهز زي الآيفون، اسحب كل واحدة لمكانها ودوس «تم». الترتيب بيتحفظ على الموبايل والـ NAS", ""],
     [P.chart, "الجيجات الباقية في كل خط", "جنب النسبة بقى مكتوب باقي كام جيجا من الباقة، زي أبلكيشن اتصالات", ""],
@@ -3132,31 +3136,16 @@
     },
     line() {
       const t = this.sentAt();
-      if (!t) return { cls: "", txt: "نفس مفتاح Gemini اللي فوق والصوت واسمك بيروحوا لفريدة لوحدهم عن طريق الـ NAS" };
+      if (!t) return { cls: "", txt: "نفس مفتاح Gemini بتاع المكالمات والصوت واسمك بيروحوا لفريدة لوحدهم عن طريق الـ NAS" };
       const when = new Date(t).toLocaleString(LOC(), { weekday: "long", hour: "numeric", minute: "2-digit" });
       return this.changed() ? { cls: "warn", txt: "اتغيّرت حاجة من آخر مرة (" + when + "): هتتبعت لوحدها أول ما الـ NAS يرد" } : { cls: "ok", txt: "وصلت لفريدة ✓ " + when };
     },
   };
-  function connSheet() {   // server, channel, house key and the copy buttons, in one sheet
-    let s = {}; try { s = JSON.parse(native.getState()); } catch (e) {}
-    const m = document.createElement("div");
-    const hasTs = !!(window.Native && window.Native.tsState);   // APK 40: Tailscale inside the app (Dec 15)
-    m.innerHTML = `<div class="sheet-bg show" id="cnbg"></div><div class="sheet show alwsheet"><div><h3>الاتصال ومساعد البيت</h3>
-      ${hasTs ? `<div class="sec">Tailscale جوه البرنامج</div><div class="card">
-        <button class="row" id="tsrow"><div class="ic pro" id="tsic" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.lock}</div>
-          <div class="ri"><b>الوصول للبيت من بره</b><small class="wrap" id="tsst">بيبدأ…</small></div></button></div>` : ""}
-      <div class="sec">الاتصال</div><div class="card">
-        <div class="row"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.server}</div>
-          <div class="ri"><b>السيرفر</b><input id="srv" value="${esc(s.server || "")}"></div></div>
-        <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
-          <div class="ri"><b>القناة (سرية)</b><small>دوس عليها عشان تبان</small><input id="ch" class="secret" type="password" autocomplete="off" value="${esc(s.channel || "")}"></div></div>
-        <button class="row" id="copy"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.copy}</div>
-          <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button></div>
-      <div class="sec">صوت المكالمات (Gemini)</div><div class="card">
-        <div class="row"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.key}</div>
-          <div class="ri"><b>مفتاح Gemini</b><input id="gk" class="secret" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"><small id="gkst" class="wrap"></small></div></div>
-        <button class="row" id="getkey"><div class="ic pro" style="--c1:var(--blue);--c2:color-mix(in srgb,var(--blue) 62%,#000)">${I.spark}</div>
-          <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button></div>
+  // «فريدة» tab (he asked Dec 20: «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير بتاعتها … هيبقي فيه
+  // حجات كتير»): everything of hers lives here (moved out of «الاتصال ومساعد البيت»); her next things go here too.
+  const FARIDA_ICON = '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM92,96a12,12,0,1,1-12,12A12,12,0,0,1,92,96Zm82.92,60c-10.29,17.79-27.39,28-46.92,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.08-20a8,8,0,1,1,13.84,8ZM164,120a12,12,0,1,1,12-12A12,12,0,0,1,164,120Z"/>';
+  function faridaTab() {
+    return `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>فريدة</h1></div>
       <div class="sec">فريدة على التابلت</div><div class="card">
         <div class="row"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.people}</div>
           <div class="ri"><b>تحب تتنده بإيه</b><input id="fcall" maxlength="40" placeholder="مثلاً: يا باشا" value="${esc(FaridaTab.call())}"></div></div>
@@ -3166,59 +3155,11 @@
           <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button></div>
       <div class="sec">الناس اللي فريدة تعرفهم</div><div class="card" id="fppl">
         <button class="row" id="fpplget"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.people}</div>
-          <div class="ri"><b>الناس اللي فريدة تعرفهم</b><small class="wrap" id="fpplst">دوس عشان تشوفهم (على واي فاي البيت بس)</small></div></button></div>
-      <div class="sec">مساعد البيت</div><div class="card">
-        <button class="row" id="hcopy"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.home}</div>
-          <div class="ri"><b>انسخ إعدادات الـ NAS</b><small class="wrap">فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
-        <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
-          <div class="ri"><b>مفتاح البيت</b><input id="hsec" class="secret" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
-        <button class="row" id="hnew"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.key}</div>
-          <div class="ri"><b>غيّر مفتاح البيت</b><small class="wrap">لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button></div>
-      <button class="opt" id="cnx" style="margin-top:10px">تمام</button></div></div>`;
-    document.body.appendChild(m);
-    const q = (id) => m.querySelector("#" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
-    const saveConn = () => native.saveSettings(q("srv").value, q("ch").value);
-    const close = () => { m.remove(); renderHome(); };
-    on("cnbg", "onclick", close); on("cnx", "onclick", close);
-    // Tailscale inside the app: logged in = the app reaches the NAS from anywhere by itself, no Tailscale app needed;
-    // not yet = one login in Tailscale's page (opens in the browser), then it stays
-    if (hasTs) {
-      const tsDraw = () => {
-        if (!m.isConnected) return;
-        let t = {}; try { t = JSON.parse(window.Native.tsState()); } catch (e) {}
-        const st = q("tsst"), ic = q("tsic"), col = t.state === "Running" ? "var(--green)" : t.state === "NeedsLogin" ? "#ff9f0a" : "#5a5a60";
-        ic.style.setProperty("--c1", col); ic.style.setProperty("--c2", `color-mix(in srgb,${col} 62%,#000)`);
-        st.className = "wrap " + (t.state === "Running" ? "ok" : t.state === "NeedsLogin" ? "warn" : "");
-        st.textContent = t.state === "Running" ? "متوصّل ✓ البرنامج بيكلّم البيت من أي حتة لوحده" + (t.name ? " · " + t.name.split(".")[0] : "")
-          : t.state === "NeedsLogin" ? (t.url ? "دوس هنا وسجّل دخول بحساب Tailscale بتاعك مرة واحدة" : "بيجهّز صفحة الدخول…")
-          : t.state === "Broken" ? "وقف (برنامج Tailscale العادي هو اللي شغال دلوقتي). دوس تجرّب تاني · صوّر ده لـ Claude: " + String(t.err || "").slice(0, 300) : "بيبدأ…";
-        setTimeout(tsDraw, 2000);
-      };
-      tsDraw();
-      on("tsrow", "onclick", () => { let t = {}; try { t = JSON.parse(window.Native.tsState()); } catch (e) {}
-        if (t.state === "NeedsLogin" && t.url) { window.Native.tsLogin(); toast("سجّل دخول في الصفحة اللي اتفتحت، وارجع هنا"); }
-        else if (t.state === "Running") toast("شغال ✓ مش محتاج برنامج Tailscale تاني");
-        else if (t.state === "Broken" && window.Native.tsRetry) { window.Native.tsRetry(); toast("بجرّب تاني…"); } });
-    }
-    on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
-    // the key is tried at once (Dec 12: after a reinstall calls fell to the phone's robotic voice and nothing said why)
-    const tryKey = async () => {
-      const k = (native.getGeminiKey() || "").trim(), out = q("gkst"); if (!out) return;
-      if (!k) { out.textContent = "من غيره المكالمات بصوت الموبايل الآلي"; out.className = "wrap warn"; return; }
-      out.textContent = "بجرّب المفتاح…"; out.className = "wrap";
-      try {
-        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(k)), j = await r.json().catch(() => ({}));
-        const msg = (j.error && j.error.message) || "";
-        if (!r.ok) { out.className = "wrap bad"; out.textContent = r.status === 429 || /quota|exhaust/i.test(msg) ? "المفتاح شغال بس حده النهارده خلص" : /api key not valid|invalid/i.test(msg) || r.status === 400 ? "المفتاح ده مش صحيح: انسخه تاني كامل من aistudio" : r.status === 403 ? "المفتاح مقفول أو الخدمة مش متفعّلة عليه (" + msg.slice(0, 60) + ")" : "Gemini رد بـ " + r.status + ": " + msg.slice(0, 80); return; }
-        const live = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("bidiGenerateContent")).map((m) => m.name.replace(/^models\//, ""));
-        const ok = (config.models || []).filter((m) => live.includes(m));
-        out.className = ok.length ? "wrap ok" : "wrap bad";
-        out.textContent = ok.length ? "المفتاح شغال ✓ والصوت الحلو متاح (" + ok[0] + ")" : "المفتاح شغال بس موديلات الصوت مش متاحة عليه: " + (live.slice(0, 3).join("، ") || "ولا واحد");
-      } catch (e) { out.className = "wrap warn"; out.textContent = "مقدرتش أوصل لـ Gemini: " + (e.message || e); }
-    };
-    on("gk", "onchange", () => { native.setGeminiKey(q("gk").value.trim()); toast("اتحفظ ✓"); tryKey(); });
-    tryKey();
-    on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
+          <div class="ri"><b>الناس اللي فريدة تعرفهم</b><small class="wrap" id="fpplst">دوس عشان تشوفهم (على واي فاي البيت بس)</small></div></button></div>`;
+  }
+  function bindFarida(root) {
+    if (!root) return;
+    const q = (id) => root.querySelector("#" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
     const ftDraw = (l) => { const e = q("ftabst"); if (!e) return; l = l || FaridaTab.line(); e.className = "wrap " + l.cls; e.textContent = l.txt; };
     ftDraw();
     on("fcall", "onchange", () => { localStorage.setItem("faridaCall", q("fcall").value.trim().slice(0, 40)); toast("اتحفظ ✓"); ftDraw(); });
@@ -3283,6 +3224,79 @@
       catch (e) { ps.className = "wrap warn"; ps.textContent = e.message; toast(e.message); }
       finally { FaridaTab.busy = false; }
     });
+  }
+  function connSheet() {   // server, channel, house key and the copy buttons, in one sheet
+    let s = {}; try { s = JSON.parse(native.getState()); } catch (e) {}
+    const m = document.createElement("div");
+    const hasTs = !!(window.Native && window.Native.tsState);   // APK 40: Tailscale inside the app (Dec 15)
+    m.innerHTML = `<div class="sheet-bg show" id="cnbg"></div><div class="sheet show alwsheet"><div><h3>الاتصال ومساعد البيت</h3>
+      ${hasTs ? `<div class="sec">Tailscale جوه البرنامج</div><div class="card">
+        <button class="row" id="tsrow"><div class="ic pro" id="tsic" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>الوصول للبيت من بره</b><small class="wrap" id="tsst">بيبدأ…</small></div></button></div>` : ""}
+      <div class="sec">الاتصال</div><div class="card">
+        <div class="row"><div class="ic pro" style="--c1:#5a5a60;--c2:color-mix(in srgb,#5a5a60 62%,#000)">${I.server}</div>
+          <div class="ri"><b>السيرفر</b><input id="srv" value="${esc(s.server || "")}"></div></div>
+        <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>القناة (سرية)</b><small>دوس عليها عشان تبان</small><input id="ch" class="secret" type="password" autocomplete="off" value="${esc(s.channel || "")}"></div></div>
+        <button class="row" id="copy"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.copy}</div>
+          <div class="ri"><b>انسخ إعدادات الكمبيوتر</b><small>للـ hook والسكريبت</small></div></button></div>
+      <div class="sec">صوت المكالمات (Gemini)</div><div class="card">
+        <div class="row"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.key}</div>
+          <div class="ri"><b>مفتاح Gemini</b><input id="gk" class="secret" type="password" placeholder="الصق المفتاح هنا" value="${esc(native.getGeminiKey())}"><small id="gkst" class="wrap"></small></div></div>
+        <button class="row" id="getkey"><div class="ic pro" style="--c1:var(--blue);--c2:color-mix(in srgb,var(--blue) 62%,#000)">${I.spark}</div>
+          <div class="ri"><b>هات مفتاح مجاني</b><small>aistudio.google.com</small></div></button></div>
+      <div class="sec">مساعد البيت</div><div class="card">
+        <button class="row" id="hcopy"><div class="ic pro" style="--c1:var(--green);--c2:color-mix(in srgb,var(--green) 62%,#000)">${I.home}</div>
+          <div class="ri"><b>انسخ إعدادات الـ NAS</b><small class="wrap">فيها مفتاح البيت السري: حطها في docker-compose على الـ NAS بس</small></div></button>
+        <div class="row"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.lock}</div>
+          <div class="ri"><b>مفتاح البيت</b><input id="hsec" class="secret" type="password" placeholder="الصق مفتاح البيت" value="${esc(Home.secret())}"></div></div>
+        <button class="row" id="hnew"><div class="ic pro" style="--c1:#f2443a;--c2:color-mix(in srgb,#f2443a 62%,#000)">${I.key}</div>
+          <div class="ri"><b>غيّر مفتاح البيت</b><small class="wrap">لو حسيت إنه اتسرّب. لازم تنسخه للـ NAS تاني</small></div></button></div>
+      <button class="opt" id="cnx" style="margin-top:10px">تمام</button></div></div>`;
+    document.body.appendChild(m);
+    const q = (id) => m.querySelector("#" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
+    const saveConn = () => native.saveSettings(q("srv").value, q("ch").value);
+    const close = () => { m.remove(); renderHome(); };
+    on("cnbg", "onclick", close); on("cnx", "onclick", close);
+    // Tailscale inside the app: logged in = the app reaches the NAS from anywhere by itself, no Tailscale app needed;
+    // not yet = one login in Tailscale's page (opens in the browser), then it stays
+    if (hasTs) {
+      const tsDraw = () => {
+        if (!m.isConnected) return;
+        let t = {}; try { t = JSON.parse(window.Native.tsState()); } catch (e) {}
+        const st = q("tsst"), ic = q("tsic"), col = t.state === "Running" ? "var(--green)" : t.state === "NeedsLogin" ? "#ff9f0a" : "#5a5a60";
+        ic.style.setProperty("--c1", col); ic.style.setProperty("--c2", `color-mix(in srgb,${col} 62%,#000)`);
+        st.className = "wrap " + (t.state === "Running" ? "ok" : t.state === "NeedsLogin" ? "warn" : "");
+        st.textContent = t.state === "Running" ? "متوصّل ✓ البرنامج بيكلّم البيت من أي حتة لوحده" + (t.name ? " · " + t.name.split(".")[0] : "")
+          : t.state === "NeedsLogin" ? (t.url ? "دوس هنا وسجّل دخول بحساب Tailscale بتاعك مرة واحدة" : "بيجهّز صفحة الدخول…")
+          : t.state === "Broken" ? "وقف (برنامج Tailscale العادي هو اللي شغال دلوقتي). دوس تجرّب تاني · صوّر ده لـ Claude: " + String(t.err || "").slice(0, 300) : "بيبدأ…";
+        setTimeout(tsDraw, 2000);
+      };
+      tsDraw();
+      on("tsrow", "onclick", () => { let t = {}; try { t = JSON.parse(window.Native.tsState()); } catch (e) {}
+        if (t.state === "NeedsLogin" && t.url) { window.Native.tsLogin(); toast("سجّل دخول في الصفحة اللي اتفتحت، وارجع هنا"); }
+        else if (t.state === "Running") toast("شغال ✓ مش محتاج برنامج Tailscale تاني");
+        else if (t.state === "Broken" && window.Native.tsRetry) { window.Native.tsRetry(); toast("بجرّب تاني…"); } });
+    }
+    on("srv", "onchange", saveConn); on("ch", "onchange", saveConn);
+    // the key is tried at once (Dec 12: after a reinstall calls fell to the phone's robotic voice and nothing said why)
+    const tryKey = async () => {
+      const k = (native.getGeminiKey() || "").trim(), out = q("gkst"); if (!out) return;
+      if (!k) { out.textContent = "من غيره المكالمات بصوت الموبايل الآلي"; out.className = "wrap warn"; return; }
+      out.textContent = "بجرّب المفتاح…"; out.className = "wrap";
+      try {
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(k)), j = await r.json().catch(() => ({}));
+        const msg = (j.error && j.error.message) || "";
+        if (!r.ok) { out.className = "wrap bad"; out.textContent = r.status === 429 || /quota|exhaust/i.test(msg) ? "المفتاح شغال بس حده النهارده خلص" : /api key not valid|invalid/i.test(msg) || r.status === 400 ? "المفتاح ده مش صحيح: انسخه تاني كامل من aistudio" : r.status === 403 ? "المفتاح مقفول أو الخدمة مش متفعّلة عليه (" + msg.slice(0, 60) + ")" : "Gemini رد بـ " + r.status + ": " + msg.slice(0, 80); return; }
+        const live = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("bidiGenerateContent")).map((m) => m.name.replace(/^models\//, ""));
+        const ok = (config.models || []).filter((m) => live.includes(m));
+        out.className = ok.length ? "wrap ok" : "wrap bad";
+        out.textContent = ok.length ? "المفتاح شغال ✓ والصوت الحلو متاح (" + ok[0] + ")" : "المفتاح شغال بس موديلات الصوت مش متاحة عليه: " + (live.slice(0, 3).join("، ") || "ولا واحد");
+      } catch (e) { out.className = "wrap warn"; out.textContent = "مقدرتش أوصل لـ Gemini: " + (e.message || e); }
+    };
+    on("gk", "onchange", () => { native.setGeminiKey(q("gk").value.trim()); toast("اتحفظ ✓"); tryKey(); });
+    tryKey();
+    on("getkey", "onclick", () => native.openUrl("https://aistudio.google.com/app/apikey"));
     on("copy", "onclick", () => { saveConn(); native.copy(`export CLAUDE_CALL_SERVER=${q("srv").value}\nexport CLAUDE_CALL_CHANNEL=${q("ch").value}`); toast("اتنسخ ✓"); });
     on("hcopy", "onclick", () => { saveConn(); native.copy(`CLAUDE_CALL_SERVER=${q("srv").value}\nCLAUDE_CALL_CHANNEL=${q("ch").value}\nCLAUDE_CALL_HOME_SECRET=${Home.secret()}`); toast("اتنسخ ✓ ابعته للـ NAS بس"); });
     on("hsec", "onchange", () => {
@@ -3631,7 +3645,7 @@
     on("newwrap", "onclick", (e) => {
       if (e.target.closest("#newx")) { localStorage.setItem("newSeen", String(WHATS_NEW.v)); $("#newwrap").innerHTML = ""; return; }
       const b = e.target.closest("[data-new]"); if (!b || !b.dataset.new) return; native.vibrate(10);
-      const a = b.dataset.new; if (a === "lan") connSheet(); else if (a === "net") netView(); else if (a === "log") houseLog(); else devicesSheet(a === "plan" ? "usage" : a); });
+      const a = b.dataset.new; if (a === "farida") { tab = "farida"; sessionStorage.setItem("tab", tab); renderHome(); } else if (a === "lan") connSheet(); else if (a === "net") netView(); else if (a === "log") houseLog(); else devicesSheet(a === "plan" ? "usage" : a); });
     on("quick", "onclick", (e) => { const b = e.target.closest("[data-q]"); if (b) { native.vibrate(15); quickAct(b.dataset.q); } });
     on("recf", "onclick", (e) => { const b = e.target.closest("[data-f]"); if (b) { recFilter = b.dataset.f; renderHome(); } });
     on("recs", "onclick", (e) => { const r = e.target.closest(".rec"); if (r && r.dataset.i !== "") recSheet(recShown[+r.dataset.i]); });

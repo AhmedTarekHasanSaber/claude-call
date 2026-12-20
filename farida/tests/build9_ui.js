@@ -254,6 +254,20 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   }
   check(mir.on && mir.gold && mir.frames >= 4 && mir.eyes === 2 && mir.level > .8 && !mir.box && mir.vids === 0 && mir.off, 'G: he is drawn inside her eyes, gold while learning, gone after: ' + JSON.stringify(mir));
 
+  // ===== H (build 17). he smiles at her → her eyes smile back
+  const sm = await page.evaluate(async () => {
+    if (window.Lamp) Lamp.wake(); Face.holdShut(0); Face.mode('idle');
+    const pts = (mw, md) => [170, 200, 230, 200, 200, 235, 200 - mw / 2, 200 + md, 200 + mw / 2, 200 + md];
+    const box = { x: 150, y: 150, w: 100, h: 130, score: .9, clear: true };
+    const n0 = Smile.n; let t = Date.now();
+    for (let i = 0; i < 10; i++) { t += 333; Faces.process([Object.assign({ lm: pts(48, 62) }, box)], t); }
+    const before = Face.expression;
+    for (let i = 0; i < 4; i++) { t += 333; Faces.process([Object.assign({ lm: pts(57, 58) }, box)], t); }
+    const r = { before, after: Face.expression, n: Smile.n - n0, hb: (Faces.report ? Faces.report() : {}).sm };
+    Faces.process([], t + 60000);
+    return r;
+  });
+  check(sm.n === 1 && sm.before !== 'happy' && (sm.after === 'happy' || sm.after === 'joy'), 'H: he smiles at her → she smiles back once: ' + JSON.stringify(sm));
   fails.push(...errs);
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));

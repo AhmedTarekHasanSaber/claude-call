@@ -1257,6 +1257,19 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     `test_people_his_words_from_the_phone`, `farida_tab_ui.js`.
   - Her people backup went to the NAS every ~10 s (a new look learned each check = a write to the NVMe each time): one new
     look per person per 2 min, backed up with the 30-min seen-times push.
+- **Build 17 (Dec 20): she smiles back** («المفروض لما اضحكلها تضحكلي»): `smile.js` (`SmileCore` + `Smile`). faces.js
+  hands every tracked face to it (`Faces.on("face")` / `"gone"`) with YuNet's 5 points; a smile = the mouth wider against
+  the eyes and its corners lifted, on the face's own axes, against THAT face's resting look (30th percentile of its
+  recent resting looks; remembered per person while she knows him, so a smile counts at once on a new track), held 3 of
+  4 looks within 1.6 s, face turned to her. Answer: joy + a bounce for him, happy for others; no sound; not while asleep
+  or silent; once per smile, 20 s at least between two. Heartbeat `fc.sm` = how many today since start. Tests:
+  `smile_test.js` (core), `build9_ui.js` H. Not measured yet on the MatePad's camera: the 0.085 threshold may need tuning
+  from `sm` and what he says.
+- **Her own tab on the phone** (he said Dec 20 «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير
+  بتاعتها … هيبقي فيه حجات كتير»): bottom menu «فريدة» right after «الأجهزة» (`tab === "farida"`, `faridaTab()` +
+  `bindFarida(root)`): «تحب تتنده بإيه», «فريدة على التابلت», «عرّفها عليّا», «الناس اللي فريدة تعرفهم» (moved out of
+  «الاتصال ومساعد البيت»). Every new phone thing of hers goes in this tab. Test: `farida_tab_ui.js` (opens
+  `.nav [data-t=farida]`, checks she is next to «الأجهزة» and gone from the connection sheet).
 - **Don't ask him what is already written here** (he said Dec 20 «انت بتضيع context مهم دايما»): at work she is on
   MOBILE DATA (Dec 19 «هيشتغل بره البيت عال data»), cloud Claude has full control of her (no tests on his side unless
   nothing else can tell), and every reply is مصري. Read this file before asking him anything about her.

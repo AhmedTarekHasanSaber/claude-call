@@ -380,6 +380,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   + each part's `*_test.js` (run by page_ui). Not shipped: timers (new sound needs his OK), lists, memory.
 - Farida build 10 (Dec 20): `tie.js` = a tie under her eyes at work, off at home. He'll keep sending ideas for her one at
   a time (Dec 20): each = a small `FaridaPlug` part + a `WHATS_NEW` line + a test + AGREEMENTS (list «His ideas for her»).
+- Farida build 17 (Dec 20): `smile.js`, she smiles back when he smiles at her. The phone app has her own bottom tab «فريدة»
+  next to «الأجهزة» (her rows moved out of «الاتصال ومساعد البيت»); her future phone things go there (AGREEMENTS).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

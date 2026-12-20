@@ -17,7 +17,7 @@
   const OWNER_MAX = 12, OWNER_LEARN = .45;   // the owner keeps up to 12 looks of his face, learned when she's sure (≥ .45)
   const GREET_MS = 30 * 60000, HOLD_OWNER = 2500, HOLD_STRANGER = 2000, TRACK_LOST = 1500, POLICE_MAX = 60000;
   const ROLE = { owner: "صاحب البيت", family: "من العيلة", guest: "ضيف" };
-  const subs = { here: [], change: [] };
+  const subs = { here: [], change: [], face: [], gone: [] };
   const S = {
     state: "off", people: [], tracks: [], seq: 0, enroll: null, police: null, strangers: [], lastCheck: 0, lastEmbed: 0,
     busy: false, dirty: false, dirtySeen: false, pushT: 0, pushedAt: 0, synced: [], greet: {}, here: "", ms: null, checks: 0, embeds: 0,
@@ -158,6 +158,7 @@
       if (f.lm) { best.lm = f.lm; best.lmAt = now; if (!S.lastFace || f.w >= S.lastFace.w * .6 || now - S.lastFace.at > 2000) S.lastFace = { lm: f.lm, w: f.w, at: now }; }
       best.clear = f.clear != null ? !!f.clear : (f.lm ? C.clear(f, 40) : true);
       if (f.emb) identify(best, f.emb, now);
+      if (f.lm && subs.face.length) { const p = best.pid && byId(best.pid); emit("face", { tid: best.tid, lm: f.lm, clear: best.clear, pid: best.pid, owner: !!(p && p.role === "owner"), now }); }   // smile.js
     }
     for (const t of S.tracks.slice()) if (now - t.last > TRACK_LOST) gone(t, now);
     lookAt(now);
@@ -203,7 +204,7 @@
     if (fresh) { t.away = now - prev; changed(p, true); if (now - S.seenSaved > 60000) S.seenSaved = now; }
   }
   function gone(t, now) {
-    S.tracks = S.tracks.filter((x) => x !== t);
+    S.tracks = S.tracks.filter((x) => x !== t); emit("gone", t.tid);
     const p = t.pid && byId(t.pid);
     if (p) { p.seen_at = Math.floor(t.last / 1000); save(p); }
     else if (t.embs.length) { S.strangers.push({ emb: t.embs[t.embs.length - 1], at: now }); S.strangers = S.strangers.filter((s) => now - s.at < 10 * 60000).slice(-10); }
@@ -587,7 +588,7 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore,
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1,
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-" };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },
