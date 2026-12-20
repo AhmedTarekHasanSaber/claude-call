@@ -40,6 +40,7 @@ Rules for whoever changes this project (a person or Claude):
 - «فريدة» on the tablet
 - Breakthroughs
 - Saving tokens
+- Projects and threads
 
 ## Cameras and clips on the TV
 - **The event almost live, with its sound** (Dec 15 «الاحداث… بتتاخر… ٤ دقايق… خلي الحدث almost live… الصوت لسه
@@ -1446,3 +1447,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - Measured Dec 20 (token-usage report): one session ran 16 days (9,710 steps, ~245k tokens re-read per step) = about
   two thirds of the use; workflows' subagents about a third. Rules: a new session per task; workflows only for big
   builds, routine / read-only agents on Sonnet or Haiku.
+
+## Projects and threads (he said Dec 20: «تعمل تحت مشروع فريده thread لكل مشروع … اللي يحتاج حاجه من مشروع التاني يقراها ميبوظهاش»)
+- His main chat stays one; each project's work and context run in its own thread (a Claude session titled
+  «فريدة · <project>», created from the main chat and briefed there). A thread reads only its project's section of
+  STATUS.md / AGREEMENTS.md and its files; it may READ another project's files, never change them; a change another
+  project needs is asked for in that project's thread.
+- Projects and their files (`PROJECTS.md` has the full map): farida-tablet (`farida/`, dist/farida*), farida-mobile
+  (`web/`, `android/`, dist/claude-call.apk), cameras, network, desk (`home-agent/desk.py`), screensaver (`tv/` Photo*,
+  the NAS's photos code), tvs (`tv/` the rest, tv_stream.py, tv_portal.py, LG), nas-core (the agent's own loop, update,
+  watchdog). `home-agent/agent.py` is shared: a thread edits only its project's functions there and runs the whole NAS
+  suite before pushing; it never pushes a half-done change to main (a branch until it ships).
+- Why (his words): «مشروع ال screen saver كان شغال و زي الفل وقف . مبقاش يعرض صور» while other parts were changed; and
+  each thread uses fewer tokens since it carries only its project.

@@ -1,0 +1,18 @@
+# Projects (one thread each; see CLAUDE.md «Projects and threads»)
+
+| Project | Owns (may change) | Tests that must pass |
+|---|---|---|
+| farida-tablet | `farida/`, `dist/farida.apk`, `dist/farida-version.json`; in agent.py the `farida_*` / `/farida/*` code and EARS_PY | `farida/tests/page_ui.js` («no errors»), `test_farida2.py` |
+| farida-mobile (phone app) | `web/`, `android/`, `dist/claude-call.apk`, `dist/version.json`, `tools/i18n_*` | `sh web/tests/run.sh` |
+| cameras | agent.py: cameras, clips, ring / memory, split screens, live view, events; `tv/` LiveActivity / ClipsActivity | `test_agent.py` camera / clip classes |
+| network | `home-agent/router_scripts.py`; agent.py: usage, names, blocks, pauses, lines, router health, Wi-Fi | `test_agent.py`, `test_ntfy_budget.py`, `test_router.sh` |
+| desk | `home-agent/desk.py`; agent.py desk act | desk tests in `test_agent.py` |
+| screensaver | `tv/` PhotoShow / PhotoDream / PhotoActivity, `dist/tv-version.json` (shared with tvs); agent.py `_photos_*`, `photos_*`, weather | `PhotosScreensaver` in `test_agent.py` |
+| tvs | `tv/` the rest, `home-agent/tv_stream.py`, `tv_portal.py`, `tv_assets.py`; agent.py TV / LG code | `LgTv*`, TV classes in `test_agent.py` |
+| nas-core | agent.py update / rollback / watchdog / heartbeat / ntfy, `entrypoint.sh`, `mcp_server.py` | the whole NAS suite |
+
+Shared: `home-agent/agent.py` (one file): edit only your project's functions, run the whole NAS suite
+(`python3.11 -m unittest discover home-agent/tests`) before pushing. `web/app/voice-core.js` is shared by
+farida-mobile and farida-tablet (the tablet copies it at build time): change it only from farida-mobile, with
+`prompt_snap_ui.js` / `tool_ui.js` and the tablet's `voice_ui.js` passing. `tv/` builds one APK for screensaver and tvs:
+bump `dist/tv-version.json` from the thread that ships, after both projects' tests pass.

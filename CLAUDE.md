@@ -92,6 +92,17 @@ and ship the fix yourself without waiting to be asked.
 ## Secrets: never commit
 The ntfy channel, the Gemini key, the home secret, and the keystore password.
 
+## Projects and threads (he said Dec 20: «تعمل تحت مشروع فريده thread لكل مشروع … اللي يحتاج حاجه من مشروع التاني يقراها ميبوظهاش»)
+- His main chat stays one; each project's work and context run in its own thread (a Claude session titled
+  «فريدة · <project>», created from the main chat and briefed there). A thread reads only its project's section of
+  STATUS.md / AGREEMENTS.md and its files; it may READ another project's files, never change them; a change another
+  project needs is asked for in that project's thread.
+- Projects and their files (`PROJECTS.md` has the full map): farida-tablet (`farida/`, dist/farida*), farida-mobile
+  (`web/`, `android/`, dist/claude-call.apk), cameras, network, desk (`home-agent/desk.py`), screensaver (`tv/` Photo*,
+  the NAS's photos code), tvs (`tv/` the rest, tv_stream.py, tv_portal.py, LG), nas-core (the agent's own loop, update,
+  watchdog). `home-agent/agent.py` is shared: a thread edits only its project's functions there and runs the whole NAS
+  suite before pushing; it never pushes a half-done change to main (a branch until it ships).
+
 ## Saving tokens (he said Dec 20: «البروجيكت ده بيسحب tokens اسرع م الطبيعي», AGREEMENTS «Saving tokens»)
 - A new session per task (not one session for days); long history lives in files, not in the chat.
 - This file holds only rules. How each part works today is in `STATUS.md` (grep the part you touch, don't read it all);
