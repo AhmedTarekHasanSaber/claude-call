@@ -29,7 +29,10 @@
   const $ = (id) => document.getElementById(id);
   const MODELS = ["gemini-2.5-flash-native-audio-preview-12-2025"];
   const BACKOFF = [1, 2, 5, 10];   // minutes, after 1011 / 429
-  const BUDGET = { sessions: 40, audioMin: 90 };   // our own daily cap (Google doesn't publish the free tier's Live minutes per key)
+  // our own daily caps (Google doesn't publish the free tier's Live minutes per key). The minutes are the real limit; build 21:
+  // her real talks (opened by her name, a tap, the house) may be many in a day (the whole family calls her), the gated
+  // fallback stays at 40, so a runaway loop still stops and the minutes still hold
+  const BUDGET = { sessions: 120, gated: 40, audioMin: 90 };
   const IDLE_MS = 9000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
   // the name check (a short generateContent on the burst's sound)
   // build 9: Google's «-latest» names after the dated ones, so a retired model never silences her (a 404 tries the next)
@@ -72,10 +75,13 @@
   // her own daily count (he asked Dec 19 for a counter of the minutes he can talk to her): from local midnight, the
   // minutes Live sessions were OPEN (what really uses the quota), the sessions, and the name checks
   const localDay = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date(t || Date.now()));
+  // build 20: `sessions` = her real talks (her name, a tap, the house), `gated` = the listening-only fallback's sessions
+  // (counted apart: Dec 20 the fallback used all 40 while Google's check was refused, and her name opened nothing all day)
   function budget() {
     let b; try { b = JSON.parse(localStorage.getItem("talkBudget") || "null"); } catch (e) { b = null; }
-    if (!b || b.day !== localDay()) b = { day: localDay(), sessions: 0, audioMs: 0, openMs: 0, checks: 0 };
-    b.openMs = b.openMs || 0; b.checks = b.checks || 0;
+    if (!b || b.day !== localDay()) b = { day: localDay(), sessions: 0, gated: 0, audioMs: 0, openMs: 0, checks: 0, v: 2 };
+    if (b.v !== 2) { b.gated = b.sessions || 0; b.sessions = 0; b.v = 2; }   // an older build's count: it was the fallback's
+    b.openMs = b.openMs || 0; b.checks = b.checks || 0; b.gated = b.gated || 0;
     return b;
   }
   /** the open session's time so far goes into today's count (every second while open, and when it closes) */
@@ -170,7 +176,8 @@
     if (window.Ears && /^no \((NotAllowed|Permission|Security)/.test(Ears.state)) return "nomic";
     if (S.offUntil > Date.now()) return S.offWhy;
     const b = budget();
-    if (b.sessions >= BUDGET.sessions || b.openMs >= BUDGET.audioMin * 60000) return "budget";
+    if (b.openMs >= BUDGET.audioMin * 60000) return "budget";
+    if (b.sessions >= BUDGET.sessions) return "talks";   // build 21: the count, not the minutes (Dec 20 it said the minutes were over at 29 of 90)
     return "";
   }
   /** what's wrong for her eyes: why() + no internet (Gemini unreachable) + the NAS lost after she had her conf */
@@ -192,7 +199,7 @@
     else if (h === "nas") note(TX.noNas || "");
     else if (h === "net") note(TX.noNet || "");
     else if (h === "nomic") note(TX.noMic);
-    else if (h === "day" || h === "budget") { note(h === "day" ? TX.quotaDay : TX.budget); Face.chirp && Face.chirp([[600, 380, .35]], .1); }
+    else if (h === "day" || h === "budget" || h === "talks") { note(h === "day" ? TX.quotaDay : h === "talks" ? (TX.talks || TX.budget) : TX.budget); Face.chirp && Face.chirp([[600, 380, .35]], .1); }
     else if (h === "backoff") { Face.set("sad", 2500); note(TX.backoff ? TX.backoff(Math.max(1, Math.round((S.offUntil - Date.now()) / 60000))) : ""); Face.chirp && Face.chirp([[600, 380, .35]], .1); }
     else note("");
     return w;
@@ -205,7 +212,7 @@
       return "attentive";
     }
     const h = health();
-    if (h === "day" || h === "budget") return "quota";
+    if (h === "day" || h === "budget" || h === "talks") return "quota";
     if (h && h !== "backoff") return "offline";
     return S.asleep ? "asleep" : "idle";
   }
@@ -230,8 +237,9 @@
     const w = mood();
     if (w) { log("no session: " + w); return false; }
     const b = budget();
-    if (o.gated && b.sessions >= BUDGET.sessions - GATE_RESERVE && !(window.Faces && Faces.here)) { log("no gated session: the last ones are kept for her name"); return false; }
-    b.sessions++; saveBudget(b);
+    if (o.gated && (b.gated >= BUDGET.gated || (b.gated >= BUDGET.gated - GATE_RESERVE && !(window.Faces && Faces.here)))) { log("no gated session: today's are used"); return false; }
+    if (o.gated) b.gated++; else b.sessions++;
+    saveBudget(b);
     const t = T(), c = S.conf, voice = c.voice || S.voice;
     S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; S.ownerSaid = ""; S.sentCmds = [];
     S.streaming = from != null; S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
@@ -797,7 +805,7 @@
   function hb() {
     const m = minutes(), G = S.gate, ms = G.ms.slice().sort((x, y) => x - y);
     const ears = !window.Ears ? "none" : Ears.state === "on" ? "on-" + (Ears.tap || "?") + (Ears.why ? "-warn" : "") : String(Ears.state).replace(/[^A-Za-z]+/g, "-").slice(0, 20);
-    return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of, ses: m.sessions, chk: m.checks, call: S.called, drop: S.drops, cut: S.cuts,
+    return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of, ses: m.sessions, gses: budget().gated, chk: m.checks, call: S.called, drop: S.drops, cut: S.cuts,
       gate: useChecks() ? "check" : "live", cerr: S.checkErr || "-", gst: G.st, gok: G.ok, gno: G.no, gnil: G.nil, gms: ms.length ? ms[ms.length >> 1] : -1, hear: EARS.ok + "/" + EARS.fail + (earsOn() ? "" : "off"),
       mind: window.Mind ? ((m) => m.f + "/" + m.h + "/" + m.s + (m.q ? "-q" + m.q : "") + (m.err ? "-e" : ""))(Mind.status()) : "-",
       ears: ears, conf: S.conf ? S.confSrc + (S.conf.key ? "" : "-nokey") : "none", nas: S.nasSeen ? (Date.now() - S.nasSeen < 6 * 60000 ? "ok" : "old") : "none" };

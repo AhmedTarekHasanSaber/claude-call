@@ -1,1 +1,1 @@
-{"versionCode": 20, "sha256": "0200dcc3ad89aa47cbde1a354ffdb889089fa174b584338109c93c6d9307bd90", "notes": "Farida 20: she hears her name on the NAS (faster-whisper), remembers her talks and grows her personality"}
+{"versionCode": 21, "sha256": "fb345e00281d5befaf1e2d08815bc9e42366562aac1713f5b892b410f19b8214", "notes": "Build 21: her real talks and the gated fallback have their own daily counts (talks 120, fallback 40), so refused name checks can't use up her talks; her screen says whether the minutes or the talks are over; build 20's NAS ears and memory included."}

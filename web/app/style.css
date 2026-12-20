@@ -956,3 +956,9 @@ html.light .arrbox>.nrow+.nrow{border-top-left-radius:0;border-top-right-radius:
 .arrbox.arranging>.nrow::before{display:none}
 #netarr{padding-top:8px}
 .arrbox.arranging{padding-bottom:96px}   /* the «تم» bar never covers the last row */
+/* build 20: Farida's memory on the phone (a line of what she remembers, its own small trash button) */
+.fpmem{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.fmsec{font-size:13px;color:var(--accent);font-weight:600;margin-top:6px}
+.fmline{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.45}
+.fmline>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.fmline .opt.small{width:auto;flex:none;margin:0;padding:6px 10px;border-radius:12px;font-size:13px}

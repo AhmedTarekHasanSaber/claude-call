@@ -14,6 +14,11 @@ async function run(b, mode) {
   const errs = [], lan = [], posted = [], cmds = [];
   let people = [{ id: 'p1', name: 'سامي تجربة', role: 'owner', pics: 4, seen_at: Date.now() / 1000 - 600, met_at: 1766000000, notes: 3 },
     { id: 'p2', name: 'ضيف تجربة', role: 'guest', pics: 2, seen_at: Date.now() / 1000 - 30 * 86400, met_at: 1766000000, notes: 0 }];
+  // build 20: what she remembers (the NAS's farida_facts / farida_mind) and his deletes
+  const mem = { p1: { id: 'p1', facts: [{ t: 'بيحب القهوة من غير سكر', at: 1766000000, src: 'talk' }, { t: 'عنده اجتماع مهم يوم الخميس', at: 1766100000, src: 'talk' }],
+    bond: ['بيحب الهزار وبيضحك لما بقلّده'], ask: ['الاجتماع بتاع الخميس عمل فيه إيه'], talks: 5, mins: 12.4, first: 1766000000 },
+    p2: { id: 'p2', facts: [], bond: [], ask: [], talks: 0, mins: 0, first: 0 } };
+  const mind = { self: ['بقيت بحب الهزار الخفيف مع أهل البيت', 'بسأل عن الناس لما يغيبوا'], house: ['في البيت قطة اسمها لولي'], digests: 3, facts: 7, waiting: 2, err: '', at: 1766100000, last: 1766100000 };
   p.on('pageerror', (e) => errs.push(mode + ': ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(mode + ': ' + m.text()); });
   await p.exposeFunction('nasLan', (url, body) => {
@@ -29,11 +34,17 @@ async function run(b, mode) {
       const lc = last ? JSON.parse(last.command) : {};
       if (lc.op === 'farida_forget') people = people.filter((x) => x.id !== lc.id);
       if (lc.op === 'farida_person') people = people.map((x) => x.id === lc.id ? Object.assign({}, x, { who: lc.who, how: lc.how, role: x.role === 'owner' ? 'owner' : lc.role }) : x);
+      if (lc.op === 'farida_fact_del' && mem[lc.id]) { const m = mem[lc.id], k = lc.kind || 'facts'; m[k] = m[k].filter((x) => (x.t || x) !== lc.fact); }
+      if (lc.op === 'farida_mind_del') mind[lc.what] = mind[lc.what].filter((x) => x !== lc.fact);
       const items = topic === 'st' && last ? [{ t: now, m: lc.set === 'farida_conf'
         ? { id: last.id, kind: 'devices', result: '✓ إعدادات فريدة وصلت للـ NAS', farida_conf: { v: 3, key: true } }
         : lc.op === 'farida_people' ? { id: last.id, kind: 'devices', farida_people: people }
         : lc.op === 'farida_forget' ? { id: last.id, kind: 'devices', result: '✓ فريدة هتنساه', farida_people: people }
         : lc.op === 'farida_person' ? { id: last.id, kind: 'devices', result: '✓ فريدة هتعرف ده عنه', farida_people: people }
+        : lc.op === 'farida_facts' ? { id: last.id, kind: 'devices', farida_facts: mem[lc.id] }
+        : lc.op === 'farida_fact_del' ? { id: last.id, kind: 'devices', result: '✓ فريدة نسيت دي', farida_facts: mem[lc.id] }
+        : lc.op === 'farida_mind' ? { id: last.id, kind: 'devices', farida_mind: mind }
+        : lc.op === 'farida_mind_del' ? { id: last.id, kind: 'devices', result: '✓ فريدة نسيت دي', farida_mind: mind }
         : { id: last.id, kind: 'devices', state: { problems: [] } } }] : [];
       return [200, JSON.stringify({ t: now, items, via })];
     }
@@ -131,20 +142,62 @@ async function run(b, mode) {
       // forget: cancelled = nothing sent; accepted = farida_forget {id}, the row goes
       cmds.length = 0;
       p.once('dialog', (d) => d.dismiss()); await p.click('#fppl .fpforget[data-fid=p2]'); await p.waitForTimeout(400);
-      if (cmds.some((c) => /farida_/.test(c.command))) errs.push(mode + ': a cancelled forget was sent');
+      if (cmds.some((c) => /farida_(forget|person)/.test(c.command))) errs.push(mode + ': a cancelled forget was sent');
       let said = ''; p.once('dialog', (d) => { said = d.message(); d.accept(); });
       await p.click('#fppl .fpforget[data-fid=p2]'); await p.waitForTimeout(2500);
-      const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || ''));
+      const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_(forget|person)$/.test(c.op || ''));
       if (f.length !== 1 || f[0].op !== 'farida_forget' || f[0].id !== 'p2') errs.push(mode + ': forget not sent right: ' + JSON.stringify(f));
       if (!/ضيف تجربة/.test(said) || !/هتنساه/.test(said)) errs.push(mode + ': the confirm does not name him: ' + said);
       const left = await p.$$eval('#fppl .fprow b', (bs) => bs.map((b) => b.textContent));
       if (JSON.stringify(left) !== '["سامي تجربة"]') errs.push(mode + ': the forgotten one is still listed: ' + left);
+      // build 20: a tap on someone also shows everything she remembers about him (facts, how she is with him, what to ask
+      // him, how much they talked), each line with its own trash: one tap = she forgets that line (farida_fact_del)
+      cmds.length = 0;
+      await p.click('#fppl .fpabout[data-fid=p1]'); await p.waitForTimeout(2500);
+      const mm = await p.$$eval('#fppl .fpedit .fpmem', (bs) => bs.map((b) => ({ txt: b.textContent, lines: [...b.querySelectorAll('.fmline')].map((l) => [l.querySelector('span').textContent, l.querySelector('span').hasAttribute('data-noi18n'), l.querySelector('.fmdel').dataset.k]) })));
+      const m0 = mm[0] || { txt: '', lines: [] };
+      if (cmds.filter((c) => JSON.parse(c.command).op === 'farida_facts' && JSON.parse(c.command).id === 'p1').length !== 1) errs.push(mode + ': farida_facts not asked once for him');
+      if (m0.lines.length !== 4 || m0.lines[0][0] !== 'عنده اجتماع مهم يوم الخميس' || m0.lines[1][2] !== 'facts' || m0.lines[2][2] !== 'bond' || m0.lines[3][2] !== 'ask' || !m0.lines.every((l) => l[1])
+        || !/اتكلمت معاه 5 مرة/.test(m0.txt) || !/حوالي 12 دقيقة/.test(m0.txt) || !/اللي فاكراه عنه/.test(m0.txt) || !/إزاي هي معاه/.test(m0.txt) || !/هتسأله عن/.test(m0.txt))
+        errs.push(mode + ': what she remembers about him is wrong: ' + JSON.stringify(m0));
+      if (!/فاكرة 2 حاجة/.test(await p.$eval('#fppl .fpabout[data-fid=p1]', (r) => r.textContent))) errs.push(mode + ': his row does not count what she really remembers');
+      cmds.length = 0;
+      await p.click('#fppl .fpedit .fmdel[data-t="بيحب القهوة من غير سكر"]'); await p.waitForTimeout(2500);
+      const fd = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_fact_del');
+      if (fd.length !== 1 || fd[0].id !== 'p1' || fd[0].fact !== 'بيحب القهوة من غير سكر' || fd[0].kind !== 'facts') errs.push(mode + ': the delete not sent right: ' + JSON.stringify(fd));
+      const after = await p.$$eval('#fppl .fpedit .fpmem .fmline span', (ss) => ss.map((x) => x.textContent));
+      if (after.includes('بيحب القهوة من غير سكر') || after.length !== 3) errs.push(mode + ': the forgotten line is still shown: ' + JSON.stringify(after));
+      if (!/فاكرة 1 حاجة/.test(await p.$eval('#fppl .fpabout[data-fid=p1]', (r) => r.textContent))) errs.push(mode + ': his count did not follow the delete');
+      await p.evaluate(() => document.querySelector('#fppl .fpedit').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300);
+      await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-mem-' + mode + '.png') });
     } else {
       if (cmds.some((c) => /farida_/.test(c.command))) errs.push(mode + ': the people list was asked off the home Wi-Fi');
       if (rows.length) errs.push(mode + ': people listed off the home Wi-Fi');
       if (!/مش لاقي الـ NAS/.test(await p.textContent('#fpplst'))) errs.push(mode + ': people: no clear refusal');
     }
-    if (posted.some((x) => /farida_(people|forget|conf)/.test(x))) errs.push(mode + ': farida went to ntfy');
+    // build 20: «شخصية فريدة وذاكرتها»: how her learning goes, her personality and the house's facts, each removable
+    if (!(await p.$('#fmindget'))) errs.push(mode + ': no «شخصية فريدة وذاكرتها» row');
+    else {
+      cmds.length = 0;
+      await p.click('#fmindget'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
+      const ms = await p.textContent('#fmindst'), ml = await p.$$eval('#fmind .fmline', (ls) => ls.map((l) => [l.querySelector('span').textContent, l.querySelector('.fmdel').dataset.k]));
+      if (mode !== 'away') {
+        if (!/اتعلمت من كلامكم 3 مرة/.test(ms) || !/فاكرة 7 حاجة عن الناس/.test(ms) || !/مستنية تتعلم من 2/.test(ms)) errs.push(mode + ': her learning line is wrong: ' + ms);
+        if (JSON.stringify(ml) !== JSON.stringify([['بقيت بحب الهزار الخفيف مع أهل البيت', 'self'], ['بسأل عن الناس لما يغيبوا', 'self'], ['في البيت قطة اسمها لولي', 'house']])) errs.push(mode + ': her personality / the house are wrong: ' + JSON.stringify(ml));
+        cmds.length = 0;
+        await p.click('#fmind .fmdel[data-t="بسأل عن الناس لما يغيبوا"]'); await p.waitForTimeout(2500);
+        const md = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_mind_del');
+        if (md.length !== 1 || md[0].what !== 'self' || md[0].fact !== 'بسأل عن الناس لما يغيبوا') errs.push(mode + ': the personality delete not sent right: ' + JSON.stringify(md));
+        const ml2 = await p.$$eval('#fmind .fmline span', (ss) => ss.map((x) => x.textContent));
+        if (ml2.length !== 2 || ml2.includes('بسأل عن الناس لما يغيبوا')) errs.push(mode + ': the removed personality line is still shown: ' + JSON.stringify(ml2));
+        await p.evaluate(() => document.querySelector('#fmind').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300);
+        await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-mind-' + mode + '.png') });
+      } else {
+        if (cmds.some((c) => /farida_mind/.test(c.command)) || ml.length) errs.push(mode + ': her memory was opened off the home Wi-Fi');
+        if (!/مش لاقي الـ NAS/.test(ms)) errs.push(mode + ': her memory: no clear refusal: ' + ms);
+      }
+    }
+    if (posted.some((x) => /farida_(people|forget|conf|facts|fact_del|mind)/.test(x))) errs.push(mode + ': farida went to ntfy');
   }
   await p.evaluate(() => { const e = document.querySelector('#fenroll'); if (e) e.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(300);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-tab-' + mode + '.png') });

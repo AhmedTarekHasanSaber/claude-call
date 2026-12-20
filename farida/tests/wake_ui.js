@@ -258,6 +258,28 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     const { page: p2, errs: e2 } = await open(b, n2, '?noears&day');
     await p2.waitForTimeout(1500);
     await p2.evaluate(async () => { Talk.S.idleMs = 2500; await Mind.sync(); });
+    // Dec 20 the listening-only fallback used all 40 sessions and her name opened nothing all day: an older build's count
+    // was the fallback's, so her real talks start again from 0 (the fallback keeps its own count and cap)
+    const mig = await p2.evaluate(() => {
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+      localStorage.setItem('talkBudget', JSON.stringify({ day, sessions: 40, audioMs: 0, openMs: 29 * 60000, checks: 83 }));
+      const b = Talk.budget(); return { s: b.sessions, g: b.gated, why: Talk.hb().why, gses: Talk.hb().gses };
+    });
+    check(mig.s === 0 && mig.g === 40 && !/budget|talks/.test(mig.why) && mig.gses === 40, 'an older build\'s 40 sessions were the fallback\'s: her name can open a talk today: ' + JSON.stringify(mig));
+    // build 21 (he saw «خلّصنا دقايق الكلام» at 29 of 90 minutes): the screen says which one is over, minutes or talks
+    const lim = await p2.evaluate(() => {
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()), out = {};
+      const put = (o) => localStorage.setItem('talkBudget', JSON.stringify(Object.assign({ day, sessions: 0, gated: 0, audioMs: 0, openMs: 0, checks: 0, v: 2 }, o)));
+      const read = () => { Talk.mood(); return { why: Talk.why(), eyes: Talk.eyeMode(), note: document.getElementById('note').textContent }; };
+      put({ sessions: 40, openMs: 29 * 60000 }); out.forty = read();
+      put({ sessions: Talk.BUDGET.sessions, openMs: 29 * 60000 }); out.talks = read();
+      put({ sessions: 3, openMs: 90 * 60000 }); out.mins = read();
+      put({ sessions: 0, gated: 40, openMs: 29 * 60000 }); out.back = read();   // as the migration left it (a talk below makes it 1)
+      return out;
+    });
+    check(lim.forty.why === '' && lim.talks.why === 'talks' && /اتكلمنا كتير/.test(lim.talks.note) && !/دقايق/.test(lim.talks.note) && lim.talks.eyes === 'quota'
+      && lim.mins.why === 'budget' && /دقايق الكلام/.test(lim.mins.note) && lim.back.why === '' && lim.back.eyes !== 'quota',
+      'the count of talks and the minutes say each their own words, 40 talks no longer stop her: ' + JSON.stringify(lim));
     await say(p2, 900); await p2.waitForTimeout(400);
     const h1 = n2.hears || [], hb1 = h1[0] || {};
     check(h1.length >= 1 && n2.checks === 0 && (await ws(p2)).length === 0, 'a voice without her name: written down by the NAS, no Google check, no talk: ' + JSON.stringify({ hears: h1.length, checks: n2.checks }));
@@ -266,6 +288,7 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     n2.heard = 'يا فريدة الساعة كام';
     await say(p2, 900); await p2.waitForTimeout(500);
     check((await ws(p2)).length === 1 && n2.checks === 0 && await p2.evaluate(() => Talk.awake), 'her name written down on the NAS → a talk, still no Google check: ' + JSON.stringify({ ws: (await ws(p2)).length, checks: n2.checks }));
+    check(await p2.evaluate(() => Talk.budget().sessions === 1 && Talk.budget().gated === 40), 'a talk by her name counts as a real talk, not the fallback\'s');
     const sys2 = await sys(p2);
     check(/الهزار الخفيف/.test(sys2) && /لولي/.test(sys2), 'her personality and the house from her memory are in her prompt');
     await recv(p2, { serverContent: { inputTranscription: { text: 'يا فريدة الساعة كام' } } });

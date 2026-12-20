@@ -271,7 +271,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   change fixtures only with `UPDATE_SNAP=1` when meant; `tool_ui.js` keeps tool answers word for word). The farida Gradle
   build copies live.js + voice-core.js + config.json into assets/voice/ (no copy in git). Tablet: `voice-tablet.js`
   (face-to-face wrapper, 7 exact swaps checked by page_ui), `ears.js` (one mic, AEC, 8 s pre-roll, VAD), `talk.js`
-  (Gemini Live sessions, tools via NAS, 40 sessions/90 min a day, 1011 backoff 1/2/5/10 min), `FaridaUI.show` (screens
+  (Gemini Live sessions, tools via NAS, 90 min a day; from build 21 120 talks + 40 fallback sessions, 1011 backoff 1/2/5/10 min), `FaridaUI.show` (screens
   fetched with an animation, back to her face after 60-90 s), moods shy/blush/heart/excited; POSTs go through
   `FaridaNative.nasPost`. NAS: `/farida/conf.json|hb|out` GET, `/farida/cmd|devices` POST, one gate `_farida_gate`
   (LAN + paired, like cams.json); conf in `/data/farida_conf.json` (600) from the phone's «فريدة على التابلت» row, ONLY
@@ -315,7 +315,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   tap waits 330 ms (`Shush.doubleSoon`) and never ends the silence. The finger-on-lips gesture still turns it on.
 - Her talk minutes per day (he asked Dec 19): open-session minutes from local midnight, «النهارده: ١٢ من ٩٠ دقيقة» by
   her build number (`#mins`; both faint on her full face too since build 8), in her heartbeat (`tk`) and `house farida state`. The 90 min /
-  40 sessions are OUR cap: Google publishes no per-key free-tier Live minutes.
+  120 talks / 40 fallback sessions are OUR caps: Google publishes no per-key free-tier Live minutes.
 - Her heartbeat rides home.json every 5 min (`fc` faces: cam, frames, lum, mdl, ort simd|plain, checks, det age, ppl,
   own, own_n, own_sc, sc median/max, wv; `tk` talk: wake, why, min, of, ses, chk, call, drop, cut, gate, cerr): no
   names, no pictures; `house farida state` → `heartbeat`; a camera/model change → -diag.
@@ -386,7 +386,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   `small`, `farida/hear`): her name no longer needs Google's quota; her MIND (`mind.js` + NAS `mind_digest`): her talks and,
   at home, what she overhears become facts / bond / things to ask per person, the house's facts and her own personality
   (`/data/farida_mind.json`), used in her talks; the phone's «فريدة» tab shows and deletes them. `house farida` "ears",
-  "ears start", "mind", "digest".
+  "ears start", "mind", "digest". Build 21: her talks and the gated fallback count apart (`gses`), so refused checks
+  can't eat her talks; the NAS takes only a HIGHER versionCode, so a fix after a push is always a new build number.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

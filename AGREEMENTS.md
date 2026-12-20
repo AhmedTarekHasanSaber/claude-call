@@ -1288,6 +1288,15 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   30 s on no answer) and only it counts to `CHECK.perDay`. An answer without `text` (an older NAS) = Gemini's check.
   `house farida` name "ears" / "ears start"; `state` → `ears` (up, model, heard, fails, ms_median); heartbeat `tk.hear` =
   ok/fail[off]. Tests: `test_hear_on_the_nas`, `wake_ui.js` 12 (`?nohear` keeps a page test on Google's check).
+  Build 21 (same day; he saw on her screen «خلّصنا دقايق الكلام بتاعة النهارده، صوتي هيرجع بكرة» while her minutes were
+  29 of 90): her real talks and the gated fallback have their own counts (`talkBudget` v2: `sessions` = talks opened by
+  her name / a tap / the house, cap 120 a day; `gated` = the fallback's, cap 40, 10 kept for her name), so a day of
+  refused checks can never again use up her talks (Dec 20 the fallback had all 40 by 13:00, `why: budget`). The minutes
+  (90) stay the real limit. Her screen says which one is over: minutes = `budget` (that line), talks = `talks`
+  («اتكلمنا كتير أوي النهارده، هرجع أرد عليك بكرة»). An older record is moved to `gated` once; heartbeat `gses`.
+  The NAS takes a build only when its versionCode is higher (`_farida_apk_sync`): a rebuild with the same number never
+  reaches her, so a fix after a push is a new build. `house farida` "ears log" = docker's view of her ears + its last
+  lines. Test: `wake_ui.js` 12 (migration, which limit says what, a talk by her name counts as a real talk).
 - **Build 20 (Dec 20): she remembers and grows** («ليه فريده مش بتفتكر حاجه عني ولا بتسمعني عشان تغذي البروفايل بتاعي
   بمعلومات اكتر عني ولا بتستغل كلامي معاها انها تطور شخصيتها بالاشخاص و بكل فرد بتكلمه ؟ طور الجزء ده كويس»; his
   screen said «فاكرة 0 حاجة عنه»: her memory was only her `remember` tool, which the voice almost never called). Her mind:
