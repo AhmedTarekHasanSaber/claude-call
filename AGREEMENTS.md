@@ -4,7 +4,7 @@ The owner said, Dec 13: «بعد ما سيبتك لوحدك تطور ال app…
 اعمل .md file فيه ال break through اللي بنوصله فاي تطوير عشان مش كل مره نبدا م الصفر».
 
 Rules for whoever changes this project (a person or Claude):
-1. Read this file before touching code. Every line here is something he asked for and agreed. Changing or removing
+1. Read the index below, then every section your change touches, before touching code (Dec 20, to save tokens: not the whole file). Every line here is something he asked for and agreed. Changing or removing
    one is only allowed when he asks for it in his own words; then update the line here in the same commit.
 2. A new agreement goes here at once, with where it lives in the code and the test that keeps it.
 3. Each agreement has a test. A change that breaks a test here is a bug, not a cleanup: fix the change.
@@ -12,6 +12,34 @@ Rules for whoever changes this project (a person or Claude):
    (`home-agent/tests/test_no_shadow.py`). That is how the split screens were lost on Dec 12.
 5. Before finishing a batch of work: run the NAS tests and the UI tests, and read this list once more against what
    changed.
+
+
+## Index (grep the heading)
+- Cameras and clips on the TV
+- Usage names he can read and block
+- Internet lines and plans
+- The app
+- Calls
+- TarekAIBrain leaves the NAS
+- No swap on the small system NVMe
+- The phone's own problems clear like the house's
+- The split screen's sound follows the motion
+- The «الكاميرات» tab and Claude TV's clips
+- «الشبكة» tab; «الأجهزة» keeps only the house's devices
+- A device's name is one name everywhere
+- The ping over the period picked
+- A dated chart over the power buttons
+- On-prem first: the house doesn't hang on anyone's service
+- The app in English
+- Callers' colours
+- The TV's menu
+- Tailscale on the NAS stays on
+- Tailscale lives inside the app
+- Repair, not reports
+- The old LG TV, made useful without new hardware
+- «فريدة» on the tablet
+- Breakthroughs
+- Saving tokens
 
 ## Cameras and clips on the TV
 - **The event almost live, with its sound** (Dec 15 «الاحداث… بتتاخر… ٤ دقايق… خلي الحدث almost live… الصوت لسه
@@ -972,8 +1000,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   (localStorage `tsOk`). The NAS (`_farida_gate`): the paired key is enough over Tailscale too (100.64/10), but nobody
   pairs first from there; a home.json over Tailscale never becomes «where she is» for adb (`_farida_ts`, not
   `_farida_seen`); her Tailscale state comes with home.json (`ts=`), goes to -diag when it changes and shows in
-  `house farida`. The cameras stay home Wi-Fi only (their relay listens on the LAN address; out of the house she says
-  «الكاميرات بتتفتح على واي فاي البيت بس»). «Disable key expiry» on farida-tablet in the Tailscale admin is his choice.
+  `house farida`. The cameras' live view stays home Wi-Fi only (their relay listens on the LAN address; out of the house
+  she says «الكاميرات بتتفتح على واي فاي البيت بس»); from build 22 a person event's STILL comes over Tailscale too (he
+  asked Dec 20), its video stays home-only (see «Build 22»). «Disable key expiry» on farida-tablet in the Tailscale admin is his choice.
   Tests: `Farida2` (test_farida2.py: the gate over Tailscale, home.json over Tailscale), page_ui 6b (the QR on
   NeedsLogin, gone on Running and never back).
 - **She speaks only when called by her name** (he said Dec 19: «متتكلمش غير لما حد يرد عليها باسمها فريده»). Her ears
@@ -1140,7 +1169,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   with the NAS out of reach; the weather's last copy (≤ 36 h); home vs away = where the NAS last answered (`Nas.via` lan /
   ts), never "on some Wi-Fi": the saved LAN address is tried only on a network whose /24 is the NAS's and with no LAN
   failure there in 10 min, else Tailscale; no LAN scan on a foreign Wi-Fi while the Tailscale address is known (the NAS
-  tells her its LAN address in the /farida/diag answer); the cameras stay home-only; updates resume where they stopped
+  tells her its LAN address in the /farida/diag answer); the cameras' live view stays home-only (a person event's still,
+  ~100 KB a picture, is the one camera thing that comes out, build 22; never its video); updates resume where they stopped
   (Range) and are checked (sha256), never downloaded twice; nothing streams except a Live talk. `FaridaNative.diag()` is a
   cached JSON feed for the page ({bat {level, charging, plugged, temp}, net {type wifi|cell|none, via lan|ts|none}, mob =
   mobile MB today, lux}); bridge methods return cached values only, never a network call (it would block the page).
@@ -1158,7 +1188,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - **`office.js`, away from home = the office** (place from the native feed: home = the NAS answers on the house's
     Wi-Fi; away = mobile data / the NAS only over Tailscale; 2 agreeing readings ≥ 5 s apart, so within ~1 min). Away:
     the house's tools (send_command, desk, device_internet, house_status, the cameras) only with HIS face in front in
-    the last 60 s, else one polite sentence that they're his; a new face gets NO police act and no siren but a wave and
+    the last 60 s, else one polite sentence that they're his (a person event's still, build 22: at once with his face,
+    else a card with no picture that a tap opens); a new face gets NO police act and no siren but a wave and
     «أهلاً، أنا فريدة» (once per person per day); a colleague never takes his facts away (`forget`); the name check
     only with a face in front, ≤ 40 an hour, the gated-Live fallback only with his face (office chatter never opens a
     talk); no loud mood sounds; today's mobile MB small by her minutes. At home nothing changes.
@@ -1204,6 +1235,45 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     someone is in front or not; recognizing him keeps failing (she knew him once, then never again); she must feel
     ALIVE: left alone she gets bored and every ~10 min does something on her own (puffs her cheeks / blows, knocks
     twice on the screen from inside, …).
+- **His asks of Dec 20 evening (at home; build 22 answers the first group, build 23/24 the rest)** («انا فالبيت و فريده
+  تابلت كمان و لسه في مشاكل / فريده مش بترد . مره اه و ١٠ لا و مش مظبوطه / … حاسسها ادراكها بيتاخر»):
+  - She must answer her name EVERY time and fast (build 22: the wake pipeline is never deaf, single flight, the first
+    window after ~2 s, a fuzzy name match, the office rule fixed; the NAS ears return raw words + their own name test).
+  - «عايزها لما تكون سمعتني تعابير عينها تبقي مختلفه عشان اعرف انها تمام»: a distinct «I heard you» look the moment her
+    name is confirmed (`Face.heard`), a softer «I hear a voice» while a check runs (`Face.perk`) (build 22).
+  - «لو ال connection واقع مثلا يبقي شكلها تعبانه او sick»: offline = a clearly SICK look, not just grey (build 22).
+  - «لما ادوس دوسه طويله عال version number يقفل ال app ك hidden kill switch»: holding her build number closes her app;
+    she is no longer the home until he opens her icon, the tablet restarts or an update installs (build 22).
+  - «وانا فالبيت المفروض الاتصال يكون افضل من كده زي farida mobile app»: at home every request takes the Wi-Fi first.
+  - «عايز كل شخص تتعرف عليه تحط صورته جنبه فال farida mobile app بحيث اقولها اسمه و تتعامل معاه ازاي» and (same night)
+    «لما تتعرف علي وش حد جديد تقفل و تفتح عنيها و تضرب فلاش كانها بتصوره و تاخد صورته فعلا و تخليها ايكون علي برنامج farida
+    mobile و تكتب جنبه الاسم لو عرفته او غير معروف لحد ماتعرف هوا مين او تتعرف عليه او انا اغيره م ال app و تبدا تبني له
+    بروفايل للتعامل»: a NEW face = her eyes shut and open and a camera flash (visual only, no new sound), a small face
+    photo really taken and kept as that person's icon in the phone's «فريدة» tab, with the name or «غير معروف» until she
+    learns it (meet) or he renames it there; she builds the person's profile (mind) from then on. This CHANGES the old
+    «no face picture leaves the tablet»: a small face icon per person now goes to the NAS (paired, LAN / Tailscale) and to
+    his phone app only (build 23).
+  - «لما تشوف اي حد تعرفه تسلم عليه باسمه ولو اكتر من حد تسلم عليهم مع بعض»: she greets people she knows ALOUD by name,
+    several together; his explicit exception to «she speaks only when called by her name» (build 23).
+  - «لما ادوس عالكاميرات من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال bandwidth»: away,
+    the cameras come as live stills (refreshed pictures) instead of video; changes «the cameras' live view stays home
+    Wi-Fi only» for stills only (build 23).
+  - «عايزها تتعلم من نفس كلام farida mobile عشان تطور بسرعه»: her mind also learns from his calls with the phone app
+    (the NAS's call logs) (build 23).
+  - «عايزها تعتمد اكتر علي ال processing الداخلي عشان تبقي اسرع فالعمليات المتعلقه بالتفاعل زي التعرف عالوشوش و الكلام»
+    and «انا مفضي التابلت ده تماما للمشروع ده فممكن تنزل عليه اي ai model يبقي local و يساعدك عالتابلت تبقي اسرع . و فحاله
+    انقطاع الاتصال برضو هيبقي مفيد جدا»: the tablet is HERS; any local AI model may be installed on it (faces already run
+    natively). Next: an on-device spotter for her name (no NAS / internet in the loop, learns his voice from the calls the
+    NAS ears confirm), then local speech for short commands when the connection is down (build 24).
+  - «اتاكد انها عندها كامل قدرات farida mobile يعني ينفع تتحكم فكل الاجهزه و تقرا كل الارقام و القياسات من كل الاجهزه
+    بجانب قدراتها الجديده»: the tablet keeps EVERY tool of the phone's فريدة (DIAL_TOOLS through voice-core.js, the same
+    file, checked by voice_ui / page_ui) plus her own; the only limit is the office rule (house tools only with his face in
+    front in the last 60 s). After build 22 each tool is tried read-only against the real NAS (usage, net, power, cameras,
+    desk, TVs, Yasmina) and any empty / wrong answer is fixed.
+  - «يفضل برضو تعمل caching لكل قرايات الاجهزه و البيت بحيث لما تتسال تبقي الاجابه جاهزه عندها local علي طول»: she keeps
+    the house's readings (heartbeat, usage, lines, devices on the network, power, cameras, desk, TVs) on the tablet,
+    refreshed in the background (on the home Wi-Fi often, away more sparingly), so a question is answered at once from
+    what she holds (with how old it is when it is not fresh), then refreshed (build 23).
 - **Build 12 (Dec 20, at his office):** she never reached the house after he left (07:39, nothing over Tailscale though
   her node said Running), and she never heard her name: every name check failed with status 0, at home too (the
   WebView's `fetch` to generativelanguage.googleapis.com; Google's CORS answer for https://farida.app is fine). Now the
@@ -1366,3 +1436,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   whole tarball only if the staged files can't be read. ~0.6 MB the first time, then a few KB. Test
   `UpdateTakesOnlyItsFiles`. Never download the whole repo from the NAS again (dist/ holds the APKs).
 - The NAS doesn't update while one of its Claude jobs runs (`JOBS[0]` in `nas_update`): a fix can wait for it.
+
+## Saving tokens (he said Dec 20)
+- «البروجيكت ده بيسحب tokens اسرع م الطبيعي … استعمل كل قدراتك و ال سكيلز اللي عندك انها توفر tokens و كمان اربطه بال
+  dynabook»; he agreed («موافق على التلاته») to: (1) CLAUDE.md holds rules only (88 KB → 12 KB), the status bullets live
+  in `STATUS.md` (read the part you need), this file is read through its index; (2) the NAS's own Claude jobs run on
+  Sonnet (naming on Haiku), at most 15 turns, text jobs on the Dynabook's ollama when it answers; (3) the device-names
+  sheet sync runs once a day instead of four times.
+- Measured Dec 20 (token-usage report): one session ran 16 days (9,710 steps, ~245k tokens re-read per step) = about
+  two thirds of the use; workflows' subagents about a third. Rules: a new session per task; workflows only for big
+  builds, routine / read-only agents on Sonnet or Haiku.

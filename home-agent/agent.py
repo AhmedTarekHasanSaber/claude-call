@@ -13,7 +13,8 @@ import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
 TITLE = "الـ NAS"
 WHO = {"source": "nas", "icon": "🗄️"}
-MAX_TURNS = os.environ.get("AGENT_MAX_TURNS", "40")
+MAX_TURNS = os.environ.get("AGENT_MAX_TURNS", "15")   # Dec 20 (he asked to save tokens): was 40
+AGENT_MODEL = os.environ.get("AGENT_MODEL", "sonnet")   # the NAS's own jobs; naming uses "haiku" (AGREEMENTS «Saving tokens»)
 sessions = {}  # report id -> claude session id
 lock = threading.Lock()
 
@@ -48,14 +49,15 @@ LANG_EN_RULE = ("\n\nLANGUAGE (overrides the Arabic rule above): the owner now r
 JOBS = [0]   # Claude jobs running now: an update from the «الأجهزة» page waits for 0 (the restart would kill them)
 _JOBS_LOCK = threading.Lock()   # many threads count up and down: an unlocked += could leave it stuck above 0 (no updates ever)
 
-def run_claude(prompt: str, resume: str = None, mode: str = "command"):
+def run_claude(prompt: str, resume: str = None, mode: str = "command", model: str = None, turns: str = None):
     with _JOBS_LOCK: JOBS[0] += 1
-    try: return _run_claude(prompt, resume, mode)
+    try: return _run_claude(prompt, resume, mode, model, turns)
     finally:
         with _JOBS_LOCK: JOBS[0] -= 1
 
-def _run_claude(prompt: str, resume: str = None, mode: str = "command"):
-    cmd = ["claude", "-p", prompt + VOICE_RULES + (LANG_EN_RULE if owner_lang() == "en" else ""), "--output-format", "json", "--max-turns", MAX_TURNS]
+def _run_claude(prompt: str, resume: str = None, mode: str = "command", model: str = None, turns: str = None):
+    cmd = ["claude", "-p", prompt + VOICE_RULES + (LANG_EN_RULE if owner_lang() == "en" else ""), "--output-format", "json",
+           "--max-turns", str(turns or MAX_TURNS), "--model", model or AGENT_MODEL]
     if resume:
         cmd += ["--resume", resume]
     print("claude:", prompt[:120], "resume" if resume else "", flush=True)
@@ -5281,7 +5283,7 @@ def name_new_things():
                           "You may look an address or name up with dig, nslookup or host only (no whois, no curl, nothing else, change nothing). If it can't be told, give "
                           "the owner's plain name and «(مش واضح)». Answer with ONE line of JSON only: {key: name}.\n"
                           + json.dumps(ask, ensure_ascii=False))
-                res, _ = run_claude(prompt, mode="report")
+                res, _ = run_claude(prompt, mode="report", model="haiku", turns="8")
                 m = re.search(r"\{.*\}", res or "", re.S)
                 got = json.loads(m.group(0)) if m else {}
                 for k, v in got.items():
