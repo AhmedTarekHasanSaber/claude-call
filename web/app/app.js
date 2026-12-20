@@ -4691,5 +4691,20 @@
     if (document.visibilityState === "visible" && !location.hash.startsWith("#call")) renderHome();
   });
   onNGlobal("ui-updated", () => { if (!location.hash.startsWith("#call")) location.reload(); });
+  // a new UI while the app stays open (Dec 20: he didn't see the new «فريدة» tab; the phone only looked for a new UI when
+  // the app came back to the front): every 10 min, and when it comes to the front, ask GitHub's manifest; a newer one =
+  // the app takes it and reloads (the native side never reloads during a call)
+  { let last = 0;
+    const look = async () => {
+      if (document.visibilityState !== "visible" || location.hash.startsWith("#call") || Date.now() - last < 9 * 60000) return;
+      last = Date.now();
+      try {
+        const have = (JSON.parse(native.getState()) || {}).uiVersion;
+        if (!(have >= 0) || !window.Native || !window.Native.refreshUi) return;
+        const m = await (await fetch("https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/web/manifest.json?t=" + Date.now(), { cache: "no-store" })).json();
+        if (m && m.version > have) window.Native.refreshUi();
+      } catch (e) {}
+    };
+    setInterval(look, 60000); document.addEventListener("visibilitychange", look); setTimeout(look, 30000); }
   cfgReady.then(route);
 })();

@@ -1270,6 +1270,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   `bindFarida(root)`): «تحب تتنده بإيه», «فريدة على التابلت», «عرّفها عليّا», «الناس اللي فريدة تعرفهم» (moved out of
   «الاتصال ومساعد البيت»). Every new phone thing of hers goes in this tab. Test: `farida_tab_ui.js` (opens
   `.nav [data-t=farida]`, checks she is next to «الأجهزة» and gone from the connection sheet).
+  A new UI reaches the phone while the app stays open too: every 10 min (and when it comes to the front) the page asks
+  GitHub's manifest and calls `Native.refreshUi()` when it is newer (he didn't see the tab: the phone only looked on resume).
 - **Don't ask him what is already written here** (he said Dec 20 «انت بتضيع context مهم دايما»): at work she is on
   MOBILE DATA (Dec 19 «هيشتغل بره البيت عال data»), cloud Claude has full control of her (no tests on his side unless
   nothing else can tell), and every reply is مصري. Read this file before asking him anything about her.
