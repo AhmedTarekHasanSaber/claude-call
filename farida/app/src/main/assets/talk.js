@@ -467,6 +467,21 @@
     for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
     return btoa(bin);
   }
+  // build 12: the check's POST goes through Java when it can (FaridaNative.gemPost): the MatePad's WebView fetch to
+  // Google failed every time (status 0, Dec 20). The answer looks like a fetch Response (status, ok, text, json, clone).
+  const GEM = { n: 0, cb: {} };
+  window.__gemCb = function (id, code, body, err) { const f = GEM.cb[id]; if (f) { delete GEM.cb[id]; f(code, body, err); } };
+  function gemPost(url, body, signal) {
+    const N = window.FaridaNative;
+    if (!N || typeof N.gemPost !== "function") return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal });
+    return new Promise((ok, no) => {
+      const id = "g" + (++GEM.n);
+      const resp = (code, text) => ({ status: code, ok: code >= 200 && code < 300, text: () => Promise.resolve(text), json: () => Promise.resolve(JSON.parse(text)), clone() { return resp(code, text); } });
+      GEM.cb[id] = (code, text, err) => code ? ok(resp(code, text || "")) : no(Object.assign(new Error(err || "no answer"), { name: "native" }));
+      if (signal) signal.addEventListener("abort", () => { if (GEM.cb[id]) { delete GEM.cb[id]; no(Object.assign(new Error("timeout"), { name: "AbortError" })); } });
+      try { N.gemPost(id, url, body, CHECK.timeout); } catch (e) { delete GEM.cb[id]; no(e); }
+    });
+  }
   async function nameCheck(pcm) {
     const nm = aiName(), lat = nm === "فريد" ? "Farid" : "Farida";
     const ask = `Recording from a room in an Egyptian home (Egyptian Arabic, maybe some English). The home assistant is called «${nm}» (${lat}). ` +
@@ -481,8 +496,10 @@
       let r, g = CHECK.plain[m] ? plain : fast;
       for (;;) {
         const ac = new AbortController(), to = setTimeout(() => ac.abort(), CHECK.timeout);
-        try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(S.conf.key)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: g }), signal: ac.signal }); }
-        catch (e) { throw Object.assign(new Error("no internet"), { code: 0 }); }
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(S.conf.key)}`;
+        const body = JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: g });
+        try { r = await gemPost(url, body, ac.signal); }
+        catch (e) { throw Object.assign(new Error("no internet: " + String((e && (e.name + " " + e.message)) || e).slice(0, 120)), { code: 0 }); }
         finally { clearTimeout(to); }
         if (r.status !== 400 || g === plain) break;
         let why = ""; try { why = await r.clone().text(); } catch (e) {}
@@ -540,13 +557,14 @@
     try { r = await nameCheck(pcm); S.netDown = false; S.checkErr = ""; G.errRun = 0; G.st = "ok"; }
     catch (e) {
       S.checkErr = String(e.code != null ? e.code : e.message);
+      S.checkWhy = String(e.message || "").slice(0, 160);   // build 12: the real reason, for her report
       G.errRun++; G.st = "e" + S.checkErr;
       if (e.code === 0) { S.netDown = true; S.checkOff = Date.now() + 30000; }
       else if (e.code === 429) S.checkOff = Date.now() + (e.daily ? 30 * 60000 : 60000);   // the minute's share: back in a minute
       else S.checkOff = Date.now() + 30 * 60000;   // no such model / a refused key: the gated fallback meanwhile
       if (G.errRun >= CHECK.errRunMax) S.checkOff = Math.max(S.checkOff, Date.now() + 10 * 60000);   // failing again and again: never deaf
       log("check failed (" + S.checkErr + "): the gated fallback for now");
-      if (G.errRun === CHECK.errRunMax) { try { window.FaridaDiag && FaridaDiag.add("name check", "failed " + G.errRun + "x (" + S.checkErr + "): the gated Live path for 10 min"); } catch (x) {} }
+      if (G.errRun === CHECK.errRunMax) { try { window.FaridaDiag && FaridaDiag.add("name check", "failed " + G.errRun + "x (" + S.checkErr + (S.checkWhy ? " " + S.checkWhy : "") + "): the gated Live path for 10 min"); } catch (x) {} }
       mood();
       return;
     } finally { S.checking--; }

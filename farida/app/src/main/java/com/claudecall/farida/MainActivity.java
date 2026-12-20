@@ -396,6 +396,36 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
             }).start();
         }
+        /** build 12: the name check's POST to Gemini from Java (Dec 20: the WebView's fetch to Google failed every time
+         *  on the MatePad, status 0, at home and away). Only generativelanguage.googleapis.com; the answer comes back on
+         *  window.__gemCb(id, code, body, err). Never blocks the page (a thread of its own). */
+        @JavascriptInterface public void gemPost(final String id, final String url, final String json, final int timeoutMs) {
+            new Thread(() -> {
+                int code = 0; String body = "", err = "";
+                java.net.HttpURLConnection h = null;
+                try {
+                    if (!url.startsWith("https://generativelanguage.googleapis.com/")) throw new SecurityException("host");
+                    byte[] b = json.getBytes("UTF-8");
+                    h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    int t = Math.max(3000, Math.min(timeoutMs, 30000));
+                    h.setConnectTimeout(t); h.setReadTimeout(t); h.setDoOutput(true); h.setRequestMethod("POST");
+                    h.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    h.setFixedLengthStreamingMode(b.length);
+                    try (java.io.OutputStream o = h.getOutputStream()) { o.write(b); }
+                    code = h.getResponseCode();
+                    java.io.InputStream in = code < 400 ? h.getInputStream() : h.getErrorStream();
+                    if (in != null) {
+                        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[16384]; int n;
+                        while ((n = in.read(buf)) > 0 && o.size() < 1 << 20) o.write(buf, 0, n);
+                        in.close(); body = o.toString("UTF-8");
+                    }
+                } catch (Throwable e) {
+                    code = 0; err = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()).replaceAll("AIza[0-9A-Za-z_\\-]{20,}", "<key>");
+                } finally { if (h != null) h.disconnect(); }
+                final String js = "window.__gemCb&&__gemCb(" + org.json.JSONObject.quote(id) + "," + code + "," + org.json.JSONObject.quote(body) + "," + org.json.JSONObject.quote(err) + ")";
+                runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+            }).start();
+        }
         /** «صوريني» (photo.js): a JPEG (base64) into the tablet's Gallery, Pictures/Farida. Stays on the tablet. */
         @JavascriptInterface public String savePhoto(String b64) {
             try { return Photos.save(MainActivity.this, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); }

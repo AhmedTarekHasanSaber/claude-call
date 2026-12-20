@@ -527,6 +527,11 @@
     if (!el) return;
     const v = el.querySelector("video"), src = window.Senses && Senses.video && Senses.video.srcObject;
     if (want && src && v.srcObject !== src) { v.srcObject = src; v.play().catch(() => {}); }
+    // build 12: a hidden preview lets go of the camera and leaves the page (Huawei's WebView kept drawing its video as a
+    // black box over her eye after it faded out, Dec 20)
+    clearTimeout(previewTick.off);
+    if (want) el.style.display = "";
+    else previewTick.off = setTimeout(() => { if (!S.prevShown) { try { v.srcObject = null; } catch (e) {} el.style.display = "none"; } }, 450);
     el.classList.toggle("on", want);
     el.classList.toggle("enroll", !!S.enroll);
   }

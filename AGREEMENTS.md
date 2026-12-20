@@ -1200,7 +1200,20 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   عليها»): each one is built as its own small part through `FaridaPlug` (never into talk.js), gets a line in
   `WHATS_NEW[versionCode]` so she shows it to him after the update, a check in a test, and an entry here. Ideas he gives
   that wait go to the list below.
-  - Waiting: (none yet)
+  - Waiting (he said Dec 20, all at once): «باي باي» back when he waves bye (a wave with the hand); she must know when
+    someone is in front or not; recognizing him keeps failing (she knew him once, then never again); she must feel
+    ALIVE: left alone she gets bored and every ~10 min does something on her own (puffs her cheeks / blows, knocks
+    twice on the screen from inside, …).
+- **Build 12 (Dec 20, at his office):** she never reached the house after he left (07:39, nothing over Tailscale though
+  her node said Running), and she never heard her name: every name check failed with status 0, at home too (the
+  WebView's `fetch` to generativelanguage.googleapis.com; Google's CORS answer for https://farida.app is fine). Now the
+  check's POST goes through Java (`FaridaNative.gemPost` → `window.__gemCb`, only that host, its real error in her
+  report), her Tailscale (`:ts`) is started fresh on a new network or after 3 misses over it (`Ts.restart`, ≤ 1 per
+  5 min, logged «tailscale: started again»), and the camera preview (`#campeek`) lets go of its video when hidden: the
+  Huawei WebView drew it as a black box over her left eye (his photo).
+- **Don't ask him what is already written here** (he said Dec 20 «انت بتضيع context مهم دايما»): at work she is on
+  MOBILE DATA (Dec 19 «هيشتغل بره البيت عال data»), cloud Claude has full control of her (no tests on his side unless
+  nothing else can tell), and every reply is مصري. Read this file before asking him anything about her.
 
 ## Breakthroughs (things that took long to find; don't search again)
 - A Farida page test that depends on the time of day must set `FaridaPlug.clock`: the real clock can fall inside a

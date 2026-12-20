@@ -36,6 +36,7 @@ final class Nas {
      *  him; Ts); a search of the Wi-Fi only when there is no Tailscale at all (the first setup at home). "" = neither.
      *  Called on background threads only (never from a JS bridge method: a search can take 20 s). */
     static String base(Context c) {
+        try { Ts.netIs(netId(c)); } catch (Throwable ignored) { }
         String b = prefs(c).getString("nas", "");
         if (!b.isEmpty() && prefs(c).getString("home24", "").isEmpty()) {   // (builds ≤ 7 saved only the address)
             String p24 = net24(b);
@@ -258,13 +259,15 @@ final class Nas {
         if (b.isEmpty()) { saw(new Res()); return new Res(); }
         Res r = get(b + "/" + path, timeoutMs, k);
         r.ts = viaTs(b);
-        if (r.code == 0 && r.ts) Ts.forgetForward();
+        if (r.code == 0 && r.ts) { Ts.forgetForward(); Ts.missed(); }
+        else if (r.ts) Ts.reached();
         if (r.code == 0 && !r.ts) {   // the Wi-Fi NAS didn't answer: Tailscale (out of the house?), else look on this Wi-Fi
             lanFailed(c);
             String t = tsBase(c);
             String b2 = t;
             if (t.isEmpty()) { forget(c, b); b2 = find(c); }
-            if (!b2.isEmpty() && !b2.equals(b)) { r = get(b2 + "/" + path, timeoutMs, k); r.ts = viaTs(b2); }
+            if (!b2.isEmpty() && !b2.equals(b)) { r = get(b2 + "/" + path, timeoutMs, k); r.ts = viaTs(b2); if (r.ts) { if (r.code == 0) Ts.missed(); else Ts.reached(); } }
+            else if (t.isEmpty() && Ts.running()) Ts.missed();   // Running, yet no way to the NAS through it
         }
         saw(r);
         return r;
