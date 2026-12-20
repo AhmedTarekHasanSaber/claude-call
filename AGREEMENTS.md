@@ -1435,6 +1435,17 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   miss when it answers, so she is back on the Wi-Fi within a minute instead of 10 min on Tailscale. NAS: `_FARIDA_TK`
   keeps `hf`. Tests: `wake_ui.js` (raw «فريدة» + name false wakes nothing), `wake2_test.js`, `eyes_ui.js`, `quit_ui.js`,
   `seen_ui.js`, `test_heartbeat_build23_keys`.
+- **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
+  (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
+  face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the
+  open-but-silent time; after every talk a review like the phone calls' (`STYLE_NOTES`) improves her so minutes aren't
+  wasted; a local model on the tablet helps (build 24). (3) Every faridaphone ability and permission is hers too (same
+  tools, same reads of every device and number). (4) The internet-usage counter vanished, like other things: find every
+  regression against older builds and bring them back, each pinned by a test. (5) Touch = expressions: a stroke on the
+  top = petting her head, a stroke on the bottom = tickling, a tap on top = a knock on her head, and many more.
+  (6) Above the bottom-right clock, same size and transparency: a weather icon + the temperature. (7) What he draws with
+  his finger she understands and plays with or answers. (8) The top-right dot = farida mobile's Conn dot (green Home,
+  blue Online, red Offline).
 - **Her own tab on the phone** (he said Dec 20 «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير
   بتاعتها … هيبقي فيه حجات كتير»): bottom menu «فريدة» right after «الأجهزة» (`tab === "farida"`, `faridaTab()` +
   `bindFarida(root)`): «تحب تتنده بإيه», «فريدة على التابلت», «عرّفها عليّا», «الناس اللي فريدة تعرفهم» (moved out of
