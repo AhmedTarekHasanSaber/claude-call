@@ -565,6 +565,15 @@ class Farida2(unittest.TestCase):
             self.assertTrue(any("farida ears: started" in d for d in self.diag))
             self.assertEqual(agent.farida_cmd("ears restart") and len(runs), 3)          # «ears restart»: made again now
             self.assertIn('[ "1" != 1 ]', runs[2])
+        # «ears log»: what docker says about it and its last lines, read-only; a NAS that can't be asked is said, not raised
+        with mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout="running restarts=0\nDownloading model.bin", stderr="")) as r:
+            out = agent.farida_cmd("ears log")
+        self.assertIn('"up"', out); self.assertIn("Downloading model.bin", out)
+        for part in ("docker inspect", "docker logs --tail 30 farida-ears", "/volume1/docker/claude-home/data/ears/models"):
+            self.assertIn(part, r.call_args[0][0][-1])
+        self.assertNotIn("docker run", r.call_args[0][0][-1]); self.assertNotIn("rm -", r.call_args[0][0][-1])
+        with mock.patch.object(agent.subprocess, "run", side_effect=OSError("no ssh")):
+            self.assertIn("couldn't ask the NAS", agent.farida_cmd("ears log"))
 
     def mind_people(self):
         ppl = [self.person("p1", "سامي تجربة", "owner", 2, ["بيحب الشاي بالنعناع"]), self.person("p2", "ضيف تجربة", notes=[])]

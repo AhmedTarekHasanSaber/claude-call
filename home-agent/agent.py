@@ -7786,7 +7786,7 @@ _farida_sync = {"t": 0.0}
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
 _FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv")
 _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
-               "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind")
+               "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses")
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
 
 def _farida_pairs(raw, keys):
@@ -8359,6 +8359,16 @@ def farida_cmd(what):
         return json.dumps(_mind_state(), ensure_ascii=False)
     if what in ("mind digest", "digest"):   # build 20: turn what waits into memory now
         return mind_digest(force=True)
+    if what == "ears log":   # build 21: her ears' container as docker sees it, and its last lines (pip, the model, python; never words)
+        cmd = ("export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin; "
+               "docker inspect -f '{{.State.Status}} restarts={{.RestartCount}} started={{.State.StartedAt}} exit={{.State.ExitCode}}' farida-ears 2>&1; "
+               f"du -sm {EARS_HOST_DIR}/py {EARS_HOST_DIR}/py.new {EARS_HOST_DIR}/models 2>/dev/null; ls -a {EARS_HOST_DIR}/py/.ok 2>&1; "
+               "docker logs --tail 30 farida-ears 2>&1 | cut -c1-220")
+        try:
+            out = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", cmd], capture_output=True, text=True, errors="replace", timeout=60)
+            said = (out.stdout + out.stderr)[-3500:]
+        except Exception as e: said = f"couldn't ask the NAS: {e}"
+        return json.dumps(_ears_view(), ensure_ascii=False) + "\n" + said
     if what in ("ears", "ears start", "ears restart"):   # build 20: her ears' container (faster-whisper on the NAS)
         if what == "ears restart": _ears["down"] = 1.0   # made again even while it runs (stuck)
         if what != "ears": _ears["start"] = 0.0; ears_ensure()
