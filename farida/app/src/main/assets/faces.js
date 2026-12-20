@@ -513,6 +513,13 @@
   }
   function startWorker() {
     setInterval(tick, 111);
+    // build 14: Android's own ONNX Runtime when her app has it (FaridaNative.onnxRun): in the page, no wasm at all
+    const NATIVE = !/[?&]ortweb\b/.test(Q) && window.FaridaNative && typeof FaridaNative.onnxRun === "function";
+    if (NATIVE) {
+      const g = guardRead();
+      if (g && g.m === "native") { S.state = "off (crashed while loading)"; S.err = S.state; log("models: native load never finished, not now"); try { FaridaDiag.add("faces", "native models never finished loading"); } catch (e) {} return; }
+      ORT = "native"; guardSet("native"); S.state = "loading"; inPage(); return;
+    }
     const no = guardPick();
     if (no) { S.state = no; S.err = no; log("models: " + no + ", not now"); if (window.FaridaDiag) try { FaridaDiag.add("faces", "models " + no); } catch (e) {} return; }
     S.state = "loading";

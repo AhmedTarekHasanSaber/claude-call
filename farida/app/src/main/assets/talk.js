@@ -83,10 +83,10 @@
     const now = Date.now(), b = budget(); b.openMs += now - S.countFrom; S.countFrom = now; saveBudget(b);
   }
   const arDigits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
-  /** «النهارده: ١٢ من ٩٠ دقيقة» (small, bottom left by her build number; hidden with her full face) */
+  /** «١٢ من ٩٠ دقيقة كلام» (small, bottom left by her build number; hidden with her full face) */
   function minutes() {
     const b = budget(), used = Math.ceil(b.openMs / 60000);
-    const el = $("mins"); if (el) el.textContent = "النهارده: " + arDigits(used) + " من " + arDigits(BUDGET.audioMin) + " دقيقة";
+    const el = $("mins"); if (el) el.textContent = arDigits(used) + " من " + arDigits(BUDGET.audioMin) + " دقيقة كلام";   // build 14: a chip (#strip), «النهارده» once is enough
     return { min: used, of: BUDGET.audioMin, sessions: b.sessions, max: BUDGET.sessions, checks: b.checks };
   }
   function saveBudget(b) { try { localStorage.setItem("talkBudget", JSON.stringify(b)); } catch (e) {} }

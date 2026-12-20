@@ -1,5 +1,5 @@
 {
- "versionCode": 13,
- "sha256": "e3db36d87e70f8cdd86158e13c731b9b6a9fd4dd9b22325a7bcb0d50640f14d1",
- "notes": "Alive: waves bye back, bored acts after 10 min alone (puff, knock...), happy when he comes back to the desk; enrollment survives a crash and waits for the models; name-check errors carry Google's reason"
+ "versionCode": 14,
+ "sha256": "456d1b170913a6bb7a2a3b56a9f9521eede5cbaeeb1004341553645bb304e01f",
+ "notes": "Face and hand models run in Android's own ONNX Runtime (the WebView's wasm runtimes crashed its renderer); bottom-left build / minutes / data as one row of chips"
 }

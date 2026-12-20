@@ -191,6 +191,9 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   // ===== E (build 10). at work she wears a tie under her eyes; back home she takes it off
   await page.waitForTimeout(2300);
   const tie1 = await page.evaluate(() => { const t = document.getElementById('tie'), r = t && t.getBoundingClientRect(); return { worn: FaridaTie.worn, cls: t && t.className, w: r && r.width, h: r && r.height, top: r && r.top, vis: t && t.style.visibility }; });
+  if (process.env.SHOT) { await page.evaluate(() => { const d = document.getElementById('officeData'); if (d) d.classList.add('on'); }); await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT, clip: { x: 0, y: 680, width: 520, height: 120 } }); await page.screenshot({ path: process.env.SHOT.replace('.png', '-full.png') }); }
+  const strip = await page.evaluate(() => { const s = document.getElementById('strip'), kids = s ? [...s.children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => { const r = c.getBoundingClientRect(); return { id: c.id, t: c.textContent, top: Math.round(r.top), h: Math.round(r.height) }; }) : []; return kids; });
+  check(strip.length >= 3 && strip.every((k) => k.top === strip[0].top && k.h === strip[0].h) && /^v\d+/.test(strip[0].t) && /دقيقة كلام$/.test(strip[1].t) && /ميجا داتا$/.test(strip[2].t), 'E: the bottom row: build, minutes, data as same-size chips on one line: ' + JSON.stringify(strip));
   check(tie1.worn && /\bon\b/.test(tie1.cls) && tie1.w > 10 && tie1.h > 30 && tie1.vis !== 'hidden', 'E: away → she wears a tie: ' + JSON.stringify(tie1));
   await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan', at: FaridaPlug.now().getTime(), h24: true }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
   await page.waitForTimeout(5600);

@@ -56,6 +56,7 @@ preBuild.dependsOn 'copyVoiceCore'
 // libVLC for the cameras, the same as Claude TV (Media3 refuses the outdoor camera's empty sprop-parameter-sets, Dec 13)
 dependencies {
     implementation 'org.videolan.android:libvlc-all:3.6.0'
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.20.0'   // build 14: her face / hand models natively (MIT)
     // Tailscale inside her (Dec 19: the tablet goes out of the house): the phone app's own tsnet build, referenced, never
     // a second copy in git (android/tsn, gomobile; runs only in TsService's ":ts" process)
     implementation files('../../android/app/libs/tsn.aar')

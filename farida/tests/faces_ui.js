@@ -14,8 +14,28 @@ const PICS = path.join(__dirname, 'faces');
 const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm', jpg: 'image/jpeg' };
 const KEY = 'test-key-not-real-0000';
 
-async function open(b, nas, query) {
+async function open(b, nas, query, nativeOnnx) {
   const page = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  // build 14: a stand-in for FaridaNative.onnxLoad / onnxRun (Java's ONNX Runtime on the tablet): the same models run by
+  // onnxruntime-web here, behind the same base64 / JSON bridge format, so the page's native path is checked end to end
+  if (nativeOnnx) await page.addInitScript(() => {
+    const S = {}; let web = null;
+    const b64f = (a) => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+    const f32 = (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Float32Array(u.buffer); };
+    async function ortWeb() {
+      if (web) return web;
+      const keep = window.ort;
+      await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'vendor/ort.wasm.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      web = window.ort; window.ort = keep; web.env.wasm.numThreads = 1; web.env.wasm.wasmPaths = location.origin + '/vendor/'; return web;
+    }
+    window.__onnx = { loads: [], runs: 0 };
+    window.__onnxBridge = {
+      onnxLoad: async (name) => { const o = await ortWeb(); const m = new Uint8Array(await (await fetch('vendor/' + name)).arrayBuffer()); S[name] = await o.InferenceSession.create(m); window.__onnx.loads.push(name); return JSON.stringify({ inputs: S[name].inputNames, outputs: S[name].outputNames }); },
+      onnxRun: async (name, feeds) => { const o = await ortWeb(), f = JSON.parse(feeds), inp = {}; for (const k in f) inp[k] = new o.Tensor('float32', f32(f[k].b64), f[k].dims);
+        const r = await S[name].run(inp), out = {}; for (const k in r) out[k] = { dims: r[k].dims, b64: b64f(r[k].data) }; window.__onnx.runs++; return JSON.stringify(out); },
+    };
+    let fn; Object.defineProperty(window, 'FaridaNative', { configurable: true, get: () => fn, set: (v) => { fn = Object.assign(v, window.__onnxBridge); } });
+  });
   const errs = [];
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/502|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
@@ -152,6 +172,21 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(r.st === 'on' && r.ort === 'plain' && r.n.join() === '1,1,4' && r.same >= .363, 'no SIMD: the plain build finds and knows the same faces: ' + JSON.stringify(r));
     check(r.status.mdl === 'ok' && r.status.ort === 'plain' && typeof r.status.checks === 'number', 'the heartbeat says which build runs: ' + JSON.stringify(r.status));
     console.log('plain wasm (no SIMD): ' + JSON.stringify(r.ms) + ' same ' + r.same.toFixed(3));
+    fails.push(...errs); await page.close();
+  }
+
+  // A4 (build 14). the models through Android's own ONNX Runtime (FaridaNative.onnxLoad / onnxRun), no wasm in the page
+  {
+    const nas = { conf: { key: '', voice: 'Kore', lang: 'ar', call: '', v: 1 }, people: [], puts: [] };
+    const { page, errs } = await open(b, nas, '?noears&day', true);
+    await page.waitForFunction(() => Faces.state === 'on' || /^no|off/.test(Faces.state), null, { timeout: 90000 });
+    const r = await page.evaluate(async () => {
+      const img = (f) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'testpics/' + f; });
+      const a = await Faces.look(await img('p1-a.jpg')), b2 = await Faces.look(await img('p1-b.jpg')), g = await Faces.look(await img('group.jpg'));
+      return { st: Faces.state, ort: Faces.S.ort, inPage: Faces.S.inPage, n: [a.faces.length, b2.faces.length, g.faces.length], same: a.faces[0] && b2.faces[0] ? FacesCore.cosine(a.faces[0].emb, b2.faces[0].emb) : 0, onnx: window.__onnx, guard: localStorage.getItem('ortTry') };
+    });
+    check(r.st === 'on' && r.ort === 'native' && r.inPage && r.n.join() === '1,1,4' && r.same >= .363 && r.onnx.loads.join() === 'yunet.onnx,sface.onnx' && r.onnx.runs > 3 && !r.guard,
+      'native ONNX Runtime: the same faces found and known, no wasm guard left: ' + JSON.stringify(r));
     fails.push(...errs); await page.close();
   }
 

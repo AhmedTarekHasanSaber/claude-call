@@ -29,10 +29,38 @@ async function loadOrt(base, plain) {
   else ort.env.wasm.wasmPaths = base + "vendor/";
 }
 const opts = () => ({ executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-const model = async (base, f) => { const r = await fetch(base + "vendor/" + f); if (!r.ok) throw new Error(f + " " + r.status); return new Uint8Array(await r.arrayBuffer()); };
+// build 14: Android's own ONNX Runtime through the page's bridge (FaridaNative.onnxLoad / onnxRun), in the page only:
+// both onnxruntime-web builds crashed the MatePad's WebView renderer while loading (Dec 20). The same steps, the same
+// models; float32 tensors go across as base64.
+function b64f(a) { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function f32b64(b) { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Float32Array(u.buffer); }
+function nativeOrt() {
+  const N = self.FaridaNative;
+  function Tensor(type, data, dims) { this.type = type; this.data = data instanceof Float32Array ? data : new Float32Array(data); this.dims = dims; }
+  return { native: true, Tensor, env: { wasm: {} },
+    InferenceSession: { create: async (name) => {
+      const r = await N.onnxLoad(String(name));   // a string from the bridge (a test may give a promise)
+      if (!r || r.indexOf("err") === 0) throw new Error("native " + name + ": " + r);
+      return { run: async (feeds) => {
+        const f = {}; for (const k in feeds) f[k] = { dims: feeds[k].dims, b64: b64f(feeds[k].data) };
+        const o = JSON.parse(await N.onnxRun(String(name), JSON.stringify(f)));
+        if (o.err) throw new Error("native run " + name + ": " + o.err);
+        const out = {}; for (const k in o) out[k] = { data: f32b64(o[k].b64), dims: o[k].dims };
+        return out;
+      } };
+    } } };
+}
+const isNative = () => !!(self.ort && self.ort.native);
+const model = async (base, f) => { if (isNative()) return f; const r = await fetch(base + "vendor/" + f); if (!r.ok) throw new Error(f + " " + r.status); return new Uint8Array(await r.arrayBuffer()); };
 
 async function init(base, force) {
   if (inWorker) importScripts(base + "faces-core.js");
+  if (force === "native" && !inWorker && self.FaridaNative && self.FaridaNative.onnxRun) {
+    self.ort = nativeOrt();
+    det = await ort.InferenceSession.create(await model(base, "yunet.onnx"), opts());
+    rec = await ort.InferenceSession.create(await model(base, "sface.onnx"), opts());
+    which = "native"; return which;
+  }
   const plainFirst = force === "plain" || !simd();
   let err = null;
   for (const plain of plainFirst ? [true] : [false, true]) {
@@ -109,7 +137,7 @@ async function shushCheck(m) {
 
 async function handle(m, reply) {
   try {
-    if (m.op === "init") { handBase = m.base; const w = await init(m.base, m.ort); reply({ op: "ready", ort: w, simd: simd() }); return; }
+    if (m.op === "init") { handBase = m.base; const w = await init(m.base, m.ort); reply({ op: "ready", ort: w, simd: w === "native" ? false : simd() }); return; }
     if (m.op === "hands-init") { await loadHands(m.base || handBase); reply({ op: "result", id: m.id }); return; }
     if (m.op === "shush") { const r = await shushCheck(m); reply({ op: "result", id: m.id, shush: r }); return; }
     if (m.op === "check") { const r = await check(m); reply({ op: "result", id: m.id, faces: r.faces, ms: r.ms }); return; }

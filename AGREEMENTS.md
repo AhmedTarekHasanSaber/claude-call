@@ -1219,6 +1219,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   start when the face models are ready. Test: `build9_ui.js` F. Seen at 08:47 on 11: she reached the NAS over
   Tailscale from the office, but BOTH face runtimes crashed her WebView renderer while loading (models off for 6 h), and
   the name check now gets 429 from Google (its reason is in her report from 13).
+- **Build 14 (Dec 20): her face models run natively.** On the MatePad both onnxruntime-web builds (SIMD 1.22 and plain
+  1.18) crashed the Huawei WebView's renderer while loading, again and again (08:27-08:33 at the office, models off for
+  6 h), so she never knew anyone. Now `Onnx.java` (com.microsoft.onnxruntime:onnxruntime-android 1.20.0, MIT, +6.6 MB)
+  runs YuNet / SFace / the hand models; faces-worker.js keeps every step and only `session.run` goes over the bridge
+  (`FaridaNative.onnxLoad` / `onnxRun`, float32 as base64 JSON), in the page (ORT "native"). A native load that never
+  finished = off for 6 h (guard m "native"). `?ortweb` forces the old wasm path. Test: `faces_ui.js` A4 (the same
+  photos through a stand-in bridge: 1,1,4 faces, same person ≥ .363).
+  The bottom-left row (he said «حلو كمعلومات بس محتاج يتظبط كشكل», photo): `#strip` holds the build number, the talk
+  minutes («١١ من ٩٠ دقيقة كلام» with a mic, «النهارده» no longer twice) and at work the data («٠ ميجا داتا» with the
+  briefcase) as equal quiet chips on one line. Test: `build9_ui.js` E.
 - **Don't ask him what is already written here** (he said Dec 20 «انت بتضيع context مهم دايما»): at work she is on
   MOBILE DATA (Dec 19 «هيشتغل بره البيت عال data»), cloud Claude has full control of her (no tests on his side unless
   nothing else can tell), and every reply is مصري. Read this file before asking him anything about her.

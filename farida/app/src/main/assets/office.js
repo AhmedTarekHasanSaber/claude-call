@@ -268,9 +268,11 @@
   function dataText(t) { return "داتا النهارده: " + mbText(dataToday(t == null ? now() : t)); }
 
   // ---------------------------------------------------------------- the counter on the screen (next to #mins, away only)
+  // build 14: a chip in her bottom-left row (#strip) when there is one, else on its own after #mins
   var CSS = "#officeData{position:fixed;left:64px;bottom:6px;display:none;font:500 12px/16px Manrope,system-ui,sans-serif;color:#fff;" +
     "opacity:.32;pointer-events:none;z-index:7;white-space:nowrap;direction:rtl;transition:opacity .3s}" +   // under #status (8), over the night (6)
     "body.face #officeData{opacity:.26}#officeData.on{display:block}" +
+    "#strip > #officeData{display:none}#strip > #officeData.on{display:flex}" +
     "#officeData svg{display:inline-block;width:12px;height:12px;fill:#fff;vertical-align:-2px;margin-left:4px}" +
     ".plugcard.officehi .pcic svg{transform-origin:70% 90%;animation:officewave 2.4s ease-in-out 1}" +
     "@keyframes officewave{0%,100%{transform:rotate(0)}15%{transform:rotate(18deg)}30%{transform:rotate(-8deg)}" +
@@ -313,11 +315,11 @@
       dataEl.setAttribute("dir", "rtl");
       dataEl.setAttribute("aria-hidden", "true");
       dataEl.innerHTML = icon(ICON.briefcase) + "<span></span>";
-      d.body.appendChild(dataEl);
-      watchMins();
-      try { W.addEventListener("resize", function () { if (dataEl && away()) placeData(); }); } catch (e) {}
+      var strip = d.getElementById("strip");
+      if (strip) strip.appendChild(dataEl); else { d.body.appendChild(dataEl); watchMins(); }
+      try { W.addEventListener("resize", function () { if (dataEl && away() && !strip) placeData(); }); } catch (e) {}
     }
-    if (on) { dataEl.lastChild.textContent = dataText(); placeData(); }
+    if (on) { dataEl.lastChild.textContent = dataEl.parentNode && dataEl.parentNode.id === "strip" ? mbText(dataToday(now())) + " داتا" : dataText(); if (!(dataEl.parentNode && dataEl.parentNode.id === "strip")) placeData(); }
     if (on) dataEl.classList.add("on"); else dataEl.classList.remove("on");
   }
 

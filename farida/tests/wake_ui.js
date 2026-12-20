@@ -150,9 +150,9 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   check(await page.evaluate(() => Face.dozing && Face.expression === 'asleep'), 'asleep: motion doesn\'t open her eyes: ' + await page.evaluate(() => Face.expression));
   // 5. the minutes counter: open time only, today, on her screen and in her heartbeat
   const mn = await page.evaluate(() => ({ ms: Talk.budget().openMs, txt: document.getElementById('mins').textContent }));
-  check(mn.ms > 1500 && /النهارده: .* من ٩٠ دقيقة/.test(mn.txt), 'the open minutes are counted: ' + JSON.stringify(mn));
+  check(mn.ms > 1500 && /^.* من ٩٠ دقيقة كلام$/.test(mn.txt), 'the open minutes are counted: ' + JSON.stringify(mn));
   await page.evaluate(() => { const b = Talk.budget(); b.openMs = 12 * 60000; localStorage.setItem('talkBudget', JSON.stringify(b)); Talk.minutes(); });
-  check(await page.evaluate(() => document.getElementById('mins').textContent === 'النهارده: ١٢ من ٩٠ دقيقة' && Talk.hb().min === 12 && Talk.hb().of === 90), '«النهارده: ١٢ من ٩٠ دقيقة»');
+  check(await page.evaluate(() => document.getElementById('mins').textContent === '١٢ من ٩٠ دقيقة كلام' && Talk.hb().min === 12 && Talk.hb().of === 90), '«النهارده: ١٢ من ٩٠ دقيقة»');
   check(await page.evaluate(() => { document.body.classList.add('face'); const o = getComputedStyle(document.getElementById('mins')).opacity; return o; }) !== null, 'mins element');
   const hbs = await page.evaluate(() => decodeURIComponent(window.faridaHb()));
   check(/fc=cam:\w+,/.test(hbs) && /mdl:/.test(hbs) && /sc:/.test(hbs) && /tk=wake:asleep,/.test(hbs) && /min:12,of:90/.test(hbs), 'her heartbeat carries the faces and the talk: ' + hbs);
