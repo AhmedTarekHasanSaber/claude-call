@@ -7641,7 +7641,9 @@ PHOTOS_CACHE = "/data/photos_cache"          # downscaled copies on NVMe (volume
 _photos = {"v": "", "at": 0.0, "items": [], "by_id": {}}
 _photos_lock = threading.Lock()
 _photos_img_locks = {}
-PHOTOS_BAD = "/data/photos_bad.json"   # ids ffmpeg can't decode (a corrupt file, or a .jpg that's really HEIC): dropped
+PHOTOS_BAD = "/data/photos_bad2.json"   # ids ffmpeg can't decode (a corrupt file, or a .jpg that's really HEIC): dropped
+# (bad2, Dec 20: photos with a second frame inside (motion / burst JPEGs) were wrongly dropped as «Cannot write more
+#  than one file» before `-frames:v 1`; the old list is left behind so those come back, real bad ones are relearned)
 _photos_bad = set()
 
 def _photos_bad_load():
@@ -7750,7 +7752,7 @@ def _photos_img(pid):
         try:
             r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
                                 "-vf", "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease",
-                                "-q:v", "3", "-f", "image2", tmp], input=raw, capture_output=True, timeout=90)
+                                "-frames:v", "1", "-q:v", "3", "-f", "image2", tmp], input=raw, capture_output=True, timeout=90)
             if r.returncode == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0:
                 os.replace(tmp, cache)
                 return open(cache, "rb").read()

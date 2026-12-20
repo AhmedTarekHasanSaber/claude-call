@@ -572,6 +572,10 @@ Rules for whoever changes this project (a person or Claude):
     the album again after N»). PREVENT: never let the screensaver stop retrying while it shows nothing; read -diag's «TV
     last read» line first. Tests: `test_album_base_pushed_again_after_each_nas_start`, `test_the_tv_reading_the_list_is_kept`,
     `test_tv_screensaver_never_gives_up_when_the_nas_is_away`.
+    Checked live 22:59: «photos: the TV last read the album 6 min ago (build 14)». Same evening the -diag showed good
+    photos dropped as «Cannot write more than one file with the same name» (a JPEG with a second frame inside, motion /
+    burst): ✓ the downscale writes one frame (`-frames:v 1`), the bad list moved to `/data/photos_bad2.json` so those
+    come back (truly bad ones are relearned with one quick skip). Test `test_downscale_writes_one_frame`.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

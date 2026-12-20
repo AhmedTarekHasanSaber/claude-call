@@ -2376,6 +2376,20 @@ class PhotosScreensaver(Base):
         self.assertIn("مش قادر أوصل للـ NAS", src)
         self.assertIn('sp.getString("nas", null)', src.split("void retryNow()")[1][:200])   # re-reads the address
 
+    def test_downscale_writes_one_frame(self):
+        # Dec 20: a JPEG with a second frame inside made ffmpeg's image2 fail («Cannot write more than one file») and a
+        # good photo was dropped as bad. One frame only.
+        self._scan("/vol/Photos/A/1.jpg")
+        pid = agent._photos_list_json()["photos"][0]["id"]; seen = []
+        def run(cmd, **k):
+            seen.append(cmd)
+            if cmd[0] == "ssh": return mock.Mock(returncode=0, stdout=b"\xff\xd8" + b"j" * 200)
+            open(cmd[-1], "wb").write(b"\xff\xd8small"); return mock.Mock(returncode=0, stderr=b"")
+        with mock.patch.object(agent.subprocess, "run", run):
+            self.assertTrue(agent._photos_img(pid))
+        ff = [c for c in seen if "ffmpeg" in c][0]
+        self.assertEqual(ff[ff.index("-frames:v") + 1], "1")
+
     def test_a_photo_ffmpeg_cant_decode_is_dropped(self):
         self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/A/2.jpg")
         self.assertEqual(len(agent._photos_list_json()["photos"]), 2)
