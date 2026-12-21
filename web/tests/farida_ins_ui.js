@@ -6,7 +6,7 @@
 const { chromium } = require('playwright'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24);
 const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: false, net: 'wifi', screen: 'on', silent: 0, asleep: 0, mode: 'idle' },
-  today: { talks: 7, of_talks: 9, minutes: 70, of_minutes: 90, opened: { name: 4, tap: 2, greet: 1, other: 0 }, name_ok: 5, name_no: 1, spot_hits: 3,
+  today: { talks: 7, of_talks: 120, minutes: 70, of_minutes: 90, opened: { name: 4, tap: 2, greet: 1, other: 0 }, name_ok: 5, name_no: 1, spot_hits: 3,
     missed: 3, written: 2, cuts: { his_turn: 2, over_her: 1, echo: 0 }, reconnects: 1 },
   spot: { pos: 40, neg: 12, armed: true, recall: 0.82 }, moves: { learned: 6, names: ['نطة الفرحة', 'غمزة'] }, anims: 14, sky: 'sunny',
   people: { known: 3, unknown: 1 }, ears: { heard: 20, ok: 16, unsure: 4, median_ms: 640 },
@@ -57,7 +57,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (cards.join() !== 'ctl,today,learn,tune,probs') errs.push('cards: ' + cards);
   if ((await p.$eval('#farr', (e) => e.dataset.arr)) !== 'farida') errs.push('her cards are not arrangeable');
   const txt = await p.$eval('#farr', (e) => e.innerText);
-  for (const w of ['نسخة 36', 'في البيت', 'البطارية 15٪', 'اتكلمت 7 مرة من 9', '70 دقيقة كلام من 90 في اليوم', 'ناديتها ومارديتش', 'بتلقطه 82٪', 'اتعلمت 6 حركة', 'نطة الفرحة', 'mic busy', 'tts timeout', 'تعرف 3'])
+  for (const w of ['نسخة 36', 'في البيت', 'البطارية 15٪', 'اتكلمت 7 مرة (الحد 120)', '70 من 90 دقيقة كلام النهارده', 'ناديتها ومارديتش', 'بتلقطه 82٪', 'اتعلمت 6 حركة', 'نطة الفرحة', 'mic busy', 'tts timeout', 'تعرف 3'])
     if (!txt.includes(w)) errs.push('missing «' + w + '»');
   if (!(await p.$('[data-fc=ctl] small.bad'))) errs.push('a 15% battery not charging is not red');
   if (!(await p.$('[data-fc=today] small.bad'))) errs.push('3 missed is not red');

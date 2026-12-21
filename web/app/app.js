@@ -3255,8 +3255,8 @@
     const mins = N(td.minutes) ? +td.minutes : null, ofm = N(td.of_minutes) ? +td.of_minutes : null, mr = mins != null && ofm ? mins / ofm : 0;
     const op = td.opened || {}, cuts = td.cuts || {};
     const today = [
-      N(td.talks) ? row("#2fb3c6", I.msg, "اتكلمت " + td.talks + " مرة" + (N(td.of_talks) ? " من " + td.of_talks : ""),
-        mins != null ? line(mr >= .9 ? "bad" : mr >= .7 ? "warn" : "ok", Math.round(mins) + " دقيقة كلام" + (ofm ? " من " + Math.round(ofm) + " في اليوم" : ""))
+      N(td.talks) ? row("#2fb3c6", I.msg, "اتكلمت " + td.talks + " مرة" + (N(td.of_talks) ? " (الحد " + td.of_talks + ")" : ""),   // of_talks = her daily cap (120), not an average
+        mins != null ? line(mr >= .9 ? "bad" : mr >= .7 ? "warn" : "ok", (ofm ? Math.round(mins) + " من " + Math.round(ofm) + " دقيقة كلام النهارده" : Math.round(mins) + " دقيقة كلام"))
           + (ofm ? `<div class="fbar"><i class="${mr >= .9 ? "bad" : mr >= .7 ? "warn" : "ok"}" style="width:${Math.min(100, Math.round(mr * 100))}%"></i></div>` : "") : "") : "",
       [op.name, op.tap, op.greet, op.other].some(N) ? row("#e0559b", I.mic, "صحيت على إيه",
         line("", ["اسمها " + (+op.name || 0), "لمسة " + (+op.tap || 0), "سلام " + (+op.greet || 0), "غيره " + (+op.other || 0)].join(" · "))) : "",
