@@ -1793,6 +1793,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     talks, sleeps / dozes, or her drawing pad is up; the old «music» notes (fx.js, loud room 25 s) skip while she
     dances. Heartbeat tk `bt` = dances . last bpm → insights `dance` → his phone «رقصت على أغنية N مرة»; his switch
     «ترقص لما تسمع أغنية» (tune `dance`, on). Tests beat_test.js, touch_ui 15, farida_ins_ui, test_farida2.
+    Also in 48 (gaze.js, joint attention, Breazeal & Scassellati 2000): when the face in front of her turns to one
+    side and holds it (yaw from YuNet's 5 points on the eyes' own axis ≥ .22, 3 looks in 1.6 s), she glances the same
+    way (his right = the screen's right as he sees it; the face frames are the raw camera image) with a curious look,
+    and looks back when he faces her again (< .1). 15 s at least between two; never asleep / dozing / drawing /
+    dancing. Looks only. Heartbeat fc `gz` → insights `gaze` → his phone «بصّت معاك ناحية ما بصيت N مرة». Tests
+    gaze_test.js, touch_ui 16. The side is from the maths, not seen on the tablet yet: if she looks the wrong way,
+    flip the return in GazeCore.feed.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

@@ -178,6 +178,16 @@ async function open(b, ctx, query) {
     return { afterTalk, on, bpm, n, bobbing, off };
   });
   check(!bt.afterTalk && bt.on && Math.abs(bt.bpm - 120) <= 4 && bt.n === 1 && bt.bobbing && !bt.off, '15: a song = she dances, talk does not, the switch stops her: ' + JSON.stringify(bt));
+  // 16. night 1: he turns his head to his right and holds it: she glances to the screen's right (gaze.js), then back
+  await wait(1500);
+  const gz = await page.evaluate(async () => {
+    const face = (yaw) => [270, 200, 330, 200, 300 + yaw * 60, 230, 278, 255, 322, 255], t = Date.now();
+    [-.4, -.42, -.38, -.4].forEach((y, i) => Gaze.feed({ tid: 77, lm: face(y), now: t + i * 400 }));
+    const r = { n: Gaze.n, last: Gaze.last, ex: Face.expression };
+    Gaze.feed({ tid: 77, lm: face(0), now: t + 2000 });
+    return r;
+  });
+  check(gz.n === 1 && gz.last === 'right' && gz.ex === 'curious', '16: a held turn of his head = she looks that way: ' + JSON.stringify(gz));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
   const off = await page.evaluate(async ([x, y]) => {

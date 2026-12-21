@@ -987,6 +987,7 @@ I18N.add({
 "بص للتابلت دلوقتي": "Look at the tablet now",
 "بص للتابلت دلوقتي: في خلال ٣ دقايق هتحفظ وشّك": "Look at the tablet now: within 3 minutes she'll learn your face",
 "بصلّحها": "Fixing it",
+"بصّت معاك ناحية ما بصيت": "looked where you looked",
 "بطارية": "Battery",
 "بطاريتها قربت تخلص": "Its battery is almost empty",
 "بطّل الفتح التلقائي": "Turn off auto-open",
