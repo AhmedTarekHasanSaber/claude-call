@@ -136,7 +136,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(/وش لوش/.test(sys) && /يا باشا/.test(sys) && !/صاحب التليفون اتصل بيك/.test(sys) && !/EGYPTIAN ARABIC/.test(sys), 'the tablet prompt (face to face, his name; 24.12: the phone\'s prompt with no extra lock)');
   check(setup.generationConfig && setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Kore', 'the voice from his phone');
   const names = ((setup.tools || [{}])[0].functionDeclarations || []).map((d) => d.name).join(',');
-  check(names === 'show_screen,face,meet,remember,forget,who_is_here,take_photo,animate,draw,clear_drawing,point_camera,draw_with_me,tictactoe,make_faces,tv_cameras,cartoon,prayer_times,how_are_you,whats_new,send_command,desk,house_status,device_internet,reply_house,end_call', 'hers first (24.9), then the call tools (+ build 9 parts\' through FaridaPlug): ' + names);
+  check(names === 'show_screen,face,meet,remember,forget,who_is_here,take_photo,animate,draw,clear_drawing,point_camera,draw_with_me,tictactoe,rps,count_fingers,make_faces,tv_cameras,cartoon,prayer_times,how_are_you,whats_new,send_command,desk,house_status,device_internet,reply_house,end_call', 'hers first (24.9), then the call tools (+ build 9 parts\' through FaridaPlug): ' + names);
   check(/key=test-key-not-real-0000/.test((await ws(page))[0].url), 'the key from the NAS conf');
   check(!s0.some((m) => m.clientContent), 'she does not speak first when he spoke');
   const audio = s0.filter((m) => m.realtimeInput && m.realtimeInput.audio).map((m) => { const bin = atob(m.realtimeInput.audio.data); return bin.length / 2; });
