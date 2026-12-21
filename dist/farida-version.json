@@ -1,1 +1,1 @@
-{"versionCode": 41, "sha256": "d04b1165be4ef5714a5c9538644189698eee734ff558efd51062a99c44d46b0d", "notes": "24.12: the phone's voice pipeline (no extra VAD / flags / lock), TV and cartoon commands go to the house, hang counter; with 24.10/24.11"}
+{"versionCode": 42, "sha256": "cab3733493d8608752cc2df6a333f8ac0bfa48ee9e06a00a6b2430481f6cd9ab", "notes": "24.13-24.17: older looks get pictures, front camera only, learn a face from his phone + detective lens, minutes chip mutes the mic, move a look to the right person"}
