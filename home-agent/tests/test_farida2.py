@@ -768,6 +768,22 @@ class Farida2(unittest.TestCase):
         self.assertFalse(agent._mind_from_call({"lines": [{"who": "assistant", "text": "ألو؟"}, {"who": "owner", "text": "<noise>"}]}))
         self.assertEqual(len(agent._mind["talks"]), 1)
 
+    def test_gem_json_slow_model_tries_next(self):
+        """24.4: a model that times out hands over to the next one (the digest failed twice on a slow model)"""
+        calls = []
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        def op(req, timeout=0):
+            calls.append(req.full_url.split("/models/")[1].split(":")[0])
+            if len(calls) == 1: raise socket.timeout("timed out")
+            return R(json.dumps({"candidates": [{"content": {"parts": [{"text": '{"ok": 1}'}]}}]}).encode())
+        with mock.patch.object(agent, "_farida_conf", return_value={"key": "AIzaTESTKEY"}), \
+             mock.patch.object(agent.urllib.request, "urlopen", side_effect=op), mock.patch.dict(agent._mind, {"model": ""}):
+            self.assertEqual(agent._gem_json("hi", {"type": "object"}), {"ok": 1})
+        self.assertEqual(len(calls), 2)
+        self.assertNotEqual(calls[0], calls[1])
+
     def test_heartbeat_keeps_newer_keys(self):
         """build 24 / 24.3 / 24.4: the tablet's offline voice, offline answers, silent written answers, the sky reach the NAS"""
         t = agent._farida_pairs("tts:ar-xa.ok,ofl:2.1.1,oby:nas,silw:3,sky:rain.4.0,zzz:1", agent._FARIDA_TK)

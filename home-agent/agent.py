@@ -9657,6 +9657,10 @@ def _gem_json(prompt, schema, timeout=90):
                 limits.update(re.findall(r"limit: (\d+)", said)[:1])
             continue
         except Exception as e:
+            # 24.4 (Dec 21: «digest failed (no answer: TimeoutError)» twice): a slow model (a long think) is not a dead
+            # internet: the next (lighter) model gets its turn; anything else (no network) stops here
+            if isinstance(e, (socket.timeout, TimeoutError)) or "timed out" in str(e):
+                fails.append(f"{m.replace('gemini-', '')}:timeout"); continue
             raise RuntimeError("no answer: " + type(e).__name__)
         parts = (((j.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
         txt = "".join(p.get("text", "") for p in parts if not p.get("thought"))
