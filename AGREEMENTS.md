@@ -1726,6 +1726,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   no wake, no talk, no greeting, no ears sent to the NAS, no camera checks, nothing turns the screen back on (no
   update install, no event) until he turns the screen on; then she wakes as normal. Her own full-brightness rule
   never turns the screen back on after his press.
+- **The tablet talks exactly like the phone** (he said Dec 21: the same ask from the phone is «احلي بكتير وواقعي و
+  تفاعلي اكتر»; «شغلي زوتوبيا» failed several times on the tablet and worked the first time on the phone): her talk on
+  the tablet uses the phone's own voice pipeline, unchanged: `web/app/voice-core.js`, the same Live model, voice,
+  audio rate and format, prompt, `STYLE_NOTES` and tools. Anything tablet-only (ears gate, face, minutes) wraps it and
+  never replaces it. Test: the tablet's session setup equals the phone's (model, voice, tools, prompt core).
 - **The tablet's wallpaper = her two glowing cyan eyes on black** (he sent the picture Dec 20 night: «لما تخلص كل اللي
   فوق ابقي حط دي خلفيه عالتابلت»): `farida/app/src/main/res/drawable-nodpi/farida_wallpaper.png`, set as the home AND
   lock wallpaper by the app itself (WallpaperManager, SET_WALLPAPER) once, after the asks above ship.
