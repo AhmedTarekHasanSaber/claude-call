@@ -1293,6 +1293,7 @@ I18N.add({
 "رسالة": "Message",
 "رسالة للبيت": "Message to the house",
 "رسالة مكتوبة": "Text message",
+"رسمة فهمتها": "drawings she understood",
 "رصيد Gemini النهارده": "Gemini credit today",
 "رفضت المكالمة": "Call declined",
 "رفع": "Uploads",

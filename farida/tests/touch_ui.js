@@ -118,6 +118,22 @@ async function open(b, ctx, query) {
   });
   const p10 = await page.evaluate(() => ({ ex: Face.expression, n: Face.counts.spin }));
   check(p10.ex === 'dizzy' && p10.n === 1, '9: round and round = dizzy: ' + JSON.stringify(p10));
+  // 11. night 1: a heart drawn with his finger on her face = love; a star = awe; a pat stroke stays a pat
+  await wait(3000);
+  const drawn = async (name, scale) => page.evaluate(([name, scale]) => {
+    const raw = Shapes._raw[name], pts = [];
+    for (let i = 1; i < raw.length; i++) for (let k = 0; k < 6; k++) pts.push([raw[i - 1][0] + (raw[i][0] - raw[i - 1][0]) * k / 6, raw[i - 1][1] + (raw[i][1] - raw[i - 1][1]) * k / 6]);
+    const P = pts.map(([x, y]) => [640 + x * scale, 400 + y * scale]);
+    __pt('pointerdown', 61, P[0][0], P[0][1]); for (const [x, y] of P) __pt('pointermove', 61, x, y); __pt('pointerup', 61, P[P.length - 1][0], P[P.length - 1][1]);
+    return { ex: Face.expression, d: Face.counts.draw, last: Face.lastShape };
+  }, [name, scale]);
+  const h1 = await drawn('heart', 14);
+  await wait(3200);
+  const h2 = await drawn('star', 2.4);
+  check(h1.ex === 'love' && h1.last === 'heart' && h2.ex === 'awe' && h2.d === 2, '11: a heart = love, a star = awe: ' + JSON.stringify([h1, h2]));
+  await wait(3000);
+  const pt = await page.evaluate(() => { const c0 = Face.counts.draw; __pt('pointerdown', 71, 400, 400); for (let i = 0; i < 6; i++) { __pt('pointermove', 71, 800, 404); __pt('pointermove', 71, 400, 398); } __pt('pointerup', 71, 400, 400); return { ex: Face.expression, d: Face.counts.draw - c0 }; });
+  check(pt.d === 0 && pt.ex === 'pleased', '11: a pat back and forth stays a pat: ' + JSON.stringify(pt));
   // 10. a real double tap still makes her silent (the old rule holds)
   await wait(3000);
   await page.evaluate(() => { __tap(200, 700); });
@@ -128,7 +144,7 @@ async function open(b, ctx, query) {
   check(p11, '10: a real double tap is still «silent»');
   const hb = await page.evaluate(() => (window.Faces && Faces.status) ? Faces.status().tch : null);
   const c = await page.evaluate(() => Face.counts);
-  check(c.eye === 3 && c.peek === 2 && c.pinch === 2 && c.spin === 1 && (hb === null || /^\d+\/\d+\/\d+\/3\/2\/2\/1$/.test(hb)), 'heartbeat tch: ' + hb + ' ' + JSON.stringify(c));
+  check(c.eye === 3 && c.peek === 2 && c.pinch === 2 && c.spin === 1 && c.draw === 2 && (hb === null || /^\d+\/\d+\/\d+\/3\/2\/2\/1\/2$/.test(hb)), 'heartbeat tch: ' + hb + ' ' + JSON.stringify(c));
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   await b.close();
   if (fails.length) { console.log(fails.join('\n')); process.exit(1); }

@@ -8168,7 +8168,7 @@ def farida_insights():
         "name_ok": num(tk.get("gok")), "name_no": num(tk.get("gno")), "spot_hits": spn[0], "missed": spn[4],
         "written": num(tk.get("silw")), "cuts": {"his_turn": cw[0], "over_her": cw[1], "echo": cw[2]}, "reconnects": num(tk.get("rty")), "warm": dict(zip(("made", "used", "dropped"), _dots(tk.get("wrm"), 3))), "lat_ms": dict(zip(("connect", "first_sound", "after_him"), [None if x is not None and x < 0 else x for x in _dots(tk.get("lat"), 3)])),
         "hangs": dict(zip(("real", "late", "nudged", "saved"), _dots(tk.get("hgk"), 4))),   # night 1
-        "touch": dict(zip(("head", "tickle", "knock", "eye", "peek", "pinch", "spin"), _dots(fc.get("tch"), 7))),   # night 1
+        "touch": dict(zip(("head", "tickle", "knock", "eye", "peek", "pinch", "spin", "draw"), _dots(fc.get("tch"), 8))),   # night 1
         "spot": {"pos": sp[0], "neg": sp[1], "armed": bool(sp[3]) if sp[3] is not None else None, "recall": spl[1]},
         "moves": {"learned": len(mv), "names": [m.get("title") or m.get("name") for m in mv[-5:] if isinstance(m, dict)]}, "anims": num(tk.get("anim")),
         "sky": (str(tk.get("sky") or "").split(".") or [None])[0] or None,

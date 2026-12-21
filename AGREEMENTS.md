@@ -1760,6 +1760,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     since 24.22: the phone said «(الحد 120)»). Test farida_ins_ui.js, test_farida2 `test_insights_numbers_only`.
     (5) two unnamed people who are one guest are joined (faces.js `sameGuest`, in `mergeUnknowns`): two looks ≥ SAME
     or one ≥ .45, the older kept (stricter than joining a known name). Test faces_ui.js «one guest kept twice».
+    24.25 (versionCode 47, night of Dec 21, his ask of Dec 20 «اللي برسمه بصباعي تفهمه»): one big clear stroke of his
+    finger on her full face is known ON the tablet, no internet (shapes.js: the $1 Unistroke Recognizer, Wobbrock et al.
+    2007, written from the paper; templates by maths, both ways round): heart = love eyes + the love show, star = awe +
+    sparkle, tick = happy, circle = surprised + bubble, smile = giggle. Pats / tickles stay (a drawing must be ≥ 260 px
+    long, ≥ 120 × 45 px; round shapes not flat); a spin now needs the finger at about one distance from her middle
+    (rMax/rMin < 1.8). Heartbeat fc `tch` gets an 8th number (drawings); his phone shows «رسمة فهمتها». Tests:
+    shapes_test.js, touch_ui.js 11, farida_ins_ui.js.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

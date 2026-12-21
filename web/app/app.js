@@ -3353,7 +3353,7 @@
           [a != null ? "بترد بعد كلامك في " + sec(a) : "", N(l.first_sound) ? "أول صوت بعد اسمها " + sec(+l.first_sound) : ""].filter(Boolean).join(" · "))
           + line(real >= 3 ? "warn" : "ok", real ? "سكتت بعد كلامك " + real + " مرة · فاقت لوحدها " + (+h.saved || 0) : "ولا مرة سكتت بعد كلامك")); })(),
       // night 1: his touches on her face by kind
-      (() => { const t = td.touch || {}, k = [["head", "طبطبة"], ["tickle", "زغزغة"], ["knock", "خبطة"], ["eye", "نكزة في عينها"], ["peek", "استغماية"], ["pinch", "صباعين"], ["spin", "دوّخة"]];
+      (() => { const t = td.touch || {}, k = [["head", "طبطبة"], ["tickle", "زغزغة"], ["knock", "خبطة"], ["eye", "نكزة في عينها"], ["peek", "استغماية"], ["pinch", "صباعين"], ["spin", "دوّخة"], ["draw", "رسمة فهمتها"]];
         const got = k.filter(([x]) => +t[x] > 0);
         return got.length ? row("#e0559b", I.spark, "لعبتوا معاها", line("ok", got.map(([x, l]) => l + " " + t[x]).join(" · "))) : ""; })(),
       [cuts.his_turn, cuts.over_her, cuts.echo].some(N) || N(td.reconnects) ? row("#5a5a60", I.repeat, "اتقطع كلامها",

@@ -321,6 +321,17 @@
     pinch() { Face.set("squint", 1400); Face.shake(); Face.counts.pinch++; },
     // a finger going round and round her = she gets dizzy
     spin() { Face.set("dizzy", 2600); Face.counts.spin++; },
+    // night 1: a drawing of his on her face, known on the tablet (shapes.js): she answers it with her eyes and a little show
+    shape(name) {
+      Face.counts.draw = (Face.counts.draw || 0) + 1; Face.lastShape = name;
+      const fx = (n) => { try { window.Fx && Fx.play(n, { why: "drawn" }); } catch (e) {} };
+      // (the little show first: some of them set a look of their own, hers for the drawing comes after)
+      if (name === "heart") { fx("love"); Face.set("love", 2800); Face.bounce(); }
+      else if (name === "star") { fx("sparkle"); Face.set("awe", 2200); }
+      else if (name === "tick") { Face.set("happy", 1600); Face.bounce(); }
+      else if (name === "circle") { fx("bubble"); Face.set("surprised", 1400); }
+      else if (name === "smile") { fx("giggle"); }
+    },
   };
 
   // ---- the resting face for now: night = sleepy, nobody for long = asleep, else neutral (lids open at rest: lowered
@@ -765,7 +776,7 @@
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); multi.at = performance.now();
     if (ptrs.size >= 3 || wide(e)) { clearTimeout(holdT); if (down) down.done = true; peekStart(); return; }
     if (ptrs.size === 2) { clearTimeout(holdT); if (down) down.done = true; multi.d0 = dist2(); return; }
-    down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), ang: null, turn: 0 }; moved = 0; Face.seen();
+    down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), ang: null, turn: 0, pts: [[e.clientX, e.clientY]] }; moved = 0; Face.seen();
     holdT = setTimeout(() => { if (down && ptrs.size === 1) { REACT.hold(); down.done = true; } }, 700);
   });
   cv.addEventListener("pointermove", (e) => {
@@ -780,11 +791,14 @@
     }
     if (!down) return;
     moved += Math.hypot(e.clientX - down.x, e.clientY - down.y); down.x = e.clientX; down.y = e.clientY;
+    if (down.pts.length < 600) down.pts.push([e.clientX, e.clientY]);
     // round and round her middle: 1½ turns = dizzy (once per stroke)
     const cy0 = (st.lastEyes && st.lastEyes[0] ? st.lastEyes[0].y : H / 2), ang = Math.atan2(e.clientY - cy0, e.clientX - W / 2);
-    if (down.ang != null && Math.hypot(e.clientX - W / 2, e.clientY - cy0) > 60) { let d = ang - down.ang; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; down.turn += d; }
+    const rad = Math.hypot(e.clientX - W / 2, e.clientY - cy0);
+    if (down.ang != null && rad > 60) { let d = ang - down.ang; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; down.turn += d; down.rMin = Math.min(down.rMin || rad, rad); down.rMax = Math.max(down.rMax || 0, rad); }
     down.ang = ang;
-    if (!down.spun && Math.abs(down.turn) > Math.PI * 3) { down.spun = true; down.done = true; clearTimeout(holdT); REACT.spin(); return; }
+    // round and round at about one distance (a star's points go in and out: that's a drawing, not a spin)
+    if (!down.spun && Math.abs(down.turn) > Math.PI * 3 && down.rMax / Math.max(1, down.rMin) < 1.8) { down.spun = true; down.done = true; clearTimeout(holdT); REACT.spin(); return; }
     if (moved > 120 && !down.spun) {   // build 23: a stroke on the top third = her head, on the bottom third = tickles, the middle = pleased
       clearTimeout(holdT); const y = down.y0 / H;
       if (!down.zone || performance.now() - down.zoneAt > 1500) { (y < .33 ? REACT.head : y > .67 ? REACT.tickle : REACT.pet)(); down.zoneAt = performance.now(); down.zone = 1; }
@@ -797,6 +811,11 @@
     clearTimeout(holdT); ptrs.delete(e.pointerId);
     if (ptrs.size === 0 && (multi.peek || multi.d0)) { multiEnd(); down = null; return; }
     if (ptrs.size) return;
+    // night 1: one stroke that is a drawing (a heart, a star, a tick, a circle, a smile): she answers the drawing
+    if (down && !down.spun && st.full && down.pts.length >= 12 && performance.now() - down.t < 5000 && window.Shapes) {
+      let r = null; try { r = Shapes.match(down.pts); } catch (x) { r = null; }
+      if (r) { REACT.shape(r.name); down = null; return; }
+    }
     if (down && !down.done && st.full && performance.now() - multi.at < 4000 && performance.now() - down.t < 700) {
       const top = down.y0 / H < .25, side = eyeAt(down.x0, down.y0);
       setTimeout(() => { if (!(window.Shush && (Shush.doubleSoon() || Shush.silent))) (side ? () => REACT.poke(side) : top ? REACT.knock : REACT.tap)(); }, 330);
