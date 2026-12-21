@@ -1298,6 +1298,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     key `fpmerge`) and «اسم جديد» last; a known name, tapped or typed (أ/ا, ى/ي, ة/ه and spaces alike, like the tablet), shows «الاتنين هيبقوا شخص
     واحد…»; save sends that name (`FaridaTab.about`), the tablet merges the photos (`takeInfo` → `mergeInto`, faces.js)
     and the unk leaves the list. Test: `web/tests/farida_tab_ui.js` (p4).
+  - «عايز تحكمات اكتر اقدر اعملها من farida mobile … insights اكتر علي farida tablet» (Dec 21): her tab has «فريدة دلوقتي»;
+    a tap loads `farida_insights` (home Wi-Fi only) into five cards he arranges (`Arrange` key `farida`): her state + quick
+    commands (silent, sleep / wake, say, photo, show clock / weather / cameras / face → `farida_act {cmd, arg}`, then
+    «مستنية التابلت» → «عملتها ✓» from `acts`), today (talks, minutes of the day with a bar, what woke her, name heard,
+    missed, written, cuts), learning (her name spot, ears, moves, people, offline voice), her settings (`farida_tune`, only
+    what changed, batched 0.7 s) and her problems (last errors, reload / restart, restart asks first). Any null field just
+    doesn't show. NAS / tablet side: the farida-tablet thread. Test: `web/tests/farida_ins_ui.js`.
   - «لما تشوف اي حد تعرفه تسلم عليه باسمه ولو اكتر من حد تسلم عليهم مع بعض»: she greets people she knows ALOUD by name,
     several together; his explicit exception to «she speaks only when called by her name» (build 23).
   - «لما ادوس عالكاميرات من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال bandwidth»: away,

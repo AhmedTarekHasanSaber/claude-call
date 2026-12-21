@@ -3169,6 +3169,11 @@
     async factDel(id, fact, kind) { const b = await this.lan({ op: "farida_fact_del", id, fact, kind }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_facts || {}]; },
     async mind() { return (await this.lan({ op: "farida_mind" }, this.PPL_OFF)).farida_mind || {}; },
     async mindDel(what, fact) { const b = await this.lan({ op: "farida_mind_del", what, fact }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_mind || {}]; },
+    // Dec 21 (he asked: «عايز تحكمات اكتر … و insights اكتر علي farida tablet»): her state and today's numbers, her settings
+    // (farida_tune) and one-shot commands (farida_act), the home Wi-Fi only like the rest of hers
+    async insights() { return (await this.lan({ op: "farida_insights" }, this.PPL_OFF)).farida_insights || {}; },
+    async tune(t) { const b = await this.lan({ op: "farida_tune", tune: t }, this.PPL_OFF); return [b.result || "✓ فريدة هتاخد الإعدادات في خلال دقيقة", b.farida_insights || null]; },
+    async act(cmd, arg) { const b = await this.lan(Object.assign({ op: "farida_act", cmd }, arg ? { arg } : {}), this.PPL_OFF); return [b.result || "✓ اتبعت لفريدة", b.farida_act || {}]; },
     ROLE: { owner: "صاحبها", family: "من البيت", guest: "ضيف" },
     pline(p) {
       const t = (+p.seen_at || 0) * 1000, old = Date.now() - t > 6 * 864e5;
@@ -3195,6 +3200,10 @@
           <div class="ri"><b>فريدة على التابلت</b><small class="wrap" id="ftabst"></small></div></button>
         <button class="row" id="fenroll"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${P.scan}</div>
           <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button></div>
+      <div class="sec">فريدة دلوقتي</div><div class="card" id="fins">
+        <button class="row" id="finsget"><div class="ic pro" style="--c1:#34c759;--c2:color-mix(in srgb,#34c759 62%,#000)">${P.chart}</div>
+          <div class="ri"><b>حالتها والتحكم فيها</b><small class="wrap" id="finsst">دوس تشوف حالتها وأرقام النهارده وتتحكم فيها (على واي فاي البيت بس)</small></div></button></div>
+      <div class="arrbox" id="farr"></div>
       <div class="sec">الناس اللي فريدة تعرفهم</div><div class="card" id="fppl">
         <button class="row" id="fpplget"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.people}</div>
           <div class="ri"><b>الناس اللي فريدة تعرفهم</b><small class="wrap" id="fpplst">دوس عشان تشوفهم (على واي فاي البيت بس)</small></div></button></div>
@@ -3207,6 +3216,92 @@
     if (!lines.length) return "";
     return `<div class="fmsec">${esc(tr(title))}</div>` + lines.map((t) => `<div class="fmline"><span data-noi18n dir="auto">${esc(t)}</span>
       <button class="opt small fmdel" data-k="${kind}" data-t="${esc(t)}" aria-label="انسي دي">${P.trash}</button></div>`).join("");
+  }
+  // Dec 21: «فريدة دلوقتي», five cards he can arrange (long press): her state + quick commands, today in numbers, what she
+  // learned, her settings, her problems. Colours mean what they mean everywhere: green fine, amber above the usual, red
+  // needs him, always with words. Any field may be null (the tablet didn't send it): that line just doesn't show.
+  const FI = {
+    num: (x) => x != null && x !== "" && isFinite(+x),
+    ago(s) { s = Math.max(0, +s || 0); return s < 90 ? "دلوقتي" : s < 3600 ? "من " + Math.round(s / 60) + " دقيقة" : s < 86400 ? "من " + Math.round(s / 3600) + " ساعة" : "من " + Math.round(s / 86400) + " يوم"; },
+    PLACE: { home: ["ok", "في البيت"], away: ["ok", "بره البيت (Tailscale)"], offline: ["bad", "مش متصلة"] },
+    NET: { wifi: "واي فاي", mobile: "داتا الموبايل", cell: "داتا الموبايل", none: "من غير نت" },
+    MODE: { idle: "مستنية حد يناديها", listening: "بتسمع", talking: "بتتكلم", thinking: "بتفكر", asleep: "نايمة", sleep: "نايمة", silent: "صامتة" },
+    SHOW: [["clock", "الساعة"], ["weather", "الجو"], ["cameras", "الكاميرات"], ["face", "وشّها"]],
+    ACT: { silent_on: "تسكت", silent_off: "ترجّع صوتها", sleep: "تنام", wake: "تصحى", say: "تقول", show: "تفتح شاشة", photo: "تصوّر", reload: "تفتح الصفحة تاني", restart: "تفتح البرنامج من الأول", moves_now: "حركة جديدة" },
+    TUNE: { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true },
+    acts(d) { const a = d.acts; return Array.isArray(a) ? a : a && typeof a === "object" ? Object.entries(a).map(([id, v]) => Object.assign({ id }, v)) : []; },
+  };
+  function faridaCards(d) {
+    const tb = d.tablet || d, td = d.today || d, N = FI.num;
+    const line = (cls, txt) => txt ? `<small class="wrap ${cls}">${esc(txt)}</small>` : "";
+    const row = (c, ic, b, smalls, id) => `<div class="row"${id ? ` id="${id}"` : ""}><div class="ic pro" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">${ic}</div><div class="ri"><b>${esc(b)}</b>${smalls}</div></div>`;
+    // 1) her state now + quick commands
+    const pl = FI.PLACE[tb.place] || ["", ""], old = N(tb.seen_ago_s) && tb.seen_ago_s > 600;
+    const st1 = [N(tb.v) ? "نسخة " + tb.v : "", pl[1], N(tb.seen_ago_s) ? "آخر إشارة " + FI.ago(tb.seen_ago_s) : ""].filter(Boolean).join(" · ");
+    const batCls = N(tb.bat) && !tb.chg ? (tb.bat < 20 ? "bad" : tb.bat < 40 ? "warn" : "ok") : "ok";
+    const st2 = [N(tb.bat) ? "البطارية " + Math.round(tb.bat) + "٪" + (tb.chg ? " وبتشحن" : "") : "", tb.net ? (FI.NET[tb.net] || String(tb.net)) : ""].filter(Boolean).join(" · ");
+    const st3 = [tb.screen === "off" ? "الشاشة مطفية" : tb.screen === "on" ? "الشاشة شغالة" : "", +tb.silent ? "صامتة" : "", +tb.asleep ? "نايمة" : ""].filter(Boolean).join(" · ");
+    const chip = (cmd, label, arg) => `<button class="chip fact" data-cmd="${cmd}"${arg ? ` data-arg="${arg}"` : ""}>${esc(label)}</button>`;
+    const ctl = row("#6d5ce8", P.tablet, "التابلت", line(tb.place === "offline" ? "bad" : old ? "warn" : pl[0], st1) + line(batCls, st2) + line(tb.screen === "off" ? "warn" : "", st3)
+      + line("", FI.MODE[tb.mode] || ""))
+      + `<div class="fqa"><div class="chips">${+tb.silent ? chip("silent_off", "رجّعي صوتها") : chip("silent_on", "اسكتي")}${+tb.asleep ? chip("wake", "اصحي") : chip("sleep", "نامي")}
+          <button class="chip" id="fsayopen">قولي حاجة</button>${chip("photo", "صوّري")}</div>
+        <div class="fsay" hidden><input id="fsaytxt" maxlength="200" dir="auto" placeholder="اكتب اللي تقوله بصوتها"><button class="chip" id="fsaygo">قولي</button></div>
+        <small class="fqh">ورّيها:</small><div class="chips">${FI.SHOW.map(([k, l]) => chip("show", l, k)).join("")}</div>
+        <small class="wrap" id="factst"></small></div>`;
+    // 2) today in numbers
+    const mins = N(td.minutes) ? +td.minutes : null, ofm = N(td.of_minutes) ? +td.of_minutes : null, mr = mins != null && ofm ? mins / ofm : 0;
+    const op = td.opened || {}, cuts = td.cuts || {};
+    const today = [
+      N(td.talks) ? row("#2fb3c6", I.msg, "اتكلمت " + td.talks + " مرة" + (N(td.of_talks) ? " من " + td.of_talks : ""),
+        mins != null ? line(mr >= .9 ? "bad" : mr >= .7 ? "warn" : "ok", Math.round(mins) + " دقيقة كلام" + (ofm ? " من " + Math.round(ofm) + " في اليوم" : ""))
+          + (ofm ? `<div class="fbar"><i class="${mr >= .9 ? "bad" : mr >= .7 ? "warn" : "ok"}" style="width:${Math.min(100, Math.round(mr * 100))}%"></i></div>` : "") : "") : "",
+      [op.name, op.tap, op.greet, op.other].some(N) ? row("#e0559b", I.mic, "صحيت على إيه",
+        line("", ["اسمها " + (+op.name || 0), "لمسة " + (+op.tap || 0), "سلام " + (+op.greet || 0), "غيره " + (+op.other || 0)].join(" · "))) : "",
+      N(td.name_ok) || N(td.name_no) || N(td.spot_hits) ? row("#f39b26", I.wave, "سمعت اسمها",
+        line(+td.name_no > +td.name_ok ? "warn" : "ok", ["صح " + (+td.name_ok || 0), "غلط " + (+td.name_no || 0), N(td.spot_hits) ? "من التابلت نفسه " + td.spot_hits : ""].filter(Boolean).join(" · "))) : "",
+      N(td.missed) ? row("#f2443a", P.warn, "ناديتها ومارديتش", line(+td.missed >= 3 ? "bad" : +td.missed ? "warn" : "ok", +td.missed ? td.missed + " مرة النهارده" : "ولا مرة النهارده")) : "",
+      N(td.written) ? row("#5a5a60", I.text, "ردت كتابة وهي صامتة", line("", td.written + " مرة")) : "",
+      [cuts.his_turn, cuts.over_her, cuts.echo].some(N) || N(td.reconnects) ? row("#5a5a60", I.repeat, "اتقطع كلامها",
+        line(+cuts.echo > 2 || +td.reconnects > 2 ? "warn" : "", ["انت قاطعتها " + (+cuts.his_turn || 0), "حد اتكلم فوقها " + (+cuts.over_her || 0), "صدى صوتها " + (+cuts.echo || 0)].join(" · "))
+        + (N(td.reconnects) ? line(+td.reconnects > 2 ? "warn" : "", "الاتصال رجع " + td.reconnects + " مرة") : "")) : "",
+    ].filter(Boolean).join("") || `<div class="row"><div class="ri"><small class="wrap">لسه مفيش أرقام النهارده</small></div></div>`;
+    // 3) what she learned
+    const sp = d.spot || {}, mv = d.moves || {}, ears = d.ears || {}, ppl = d.people || {};
+    const learn = [
+      [sp.pos, sp.neg, sp.recall].some(N) || sp.armed != null ? row("#e0559b", I.mic, "اسمها",
+        line(sp.armed ? "ok" : "warn", (sp.armed ? "بتصحى على اسمها من التابلت نفسه" : "لسه بتتعلم تصحى على اسمها لوحدها")
+          + (N(sp.recall) ? " · بتلقطه " + Math.round(+sp.recall <= 1 ? sp.recall * 100 : sp.recall) + "٪" : ""))
+        + line("", "اتعلمته من " + (+sp.pos || 0) + " مرة صح و" + (+sp.neg || 0) + " مرة غلط")) : "",
+      [ears.heard, ears.ok, ears.unsure, ears.median_ms].some(N) ? row("#2fb3c6", I.wave, "ودنها على الـ NAS",
+        line(+ears.unsure > +ears.ok ? "warn" : "ok", ["سمعت " + (+ears.heard || 0), "متأكدة " + (+ears.ok || 0), "مش متأكدة " + (+ears.unsure || 0)].join(" · "))
+        + (N(ears.median_ms) ? line(+ears.median_ms > 1500 ? "warn" : "", "بترد في " + (+ears.median_ms / 1000).toFixed(1) + " ثانية") : "")) : "",
+      N(mv.learned) || N(d.anims) ? row("#f39b26", I.spark, "حركاتها",
+        line("", [N(mv.learned) ? "اتعلمت " + mv.learned + " حركة" : "", N(d.anims) ? "عملت " + d.anims + " النهارده" : ""].filter(Boolean).join(" · "))
+        + (Array.isArray(mv.names) && mv.names.length ? `<small class="wrap" data-noi18n dir="auto">${esc(mv.names.slice(-5).join(" · "))}</small>` : "")) : "",
+      N(ppl.known) || N(ppl.unknown) ? row("#6d5ce8", I.people, "الناس", line(+ppl.unknown ? "warn" : "ok", "تعرف " + (+ppl.known || 0) + (+ppl.unknown ? " · فيه " + ppl.unknown + " لسه ماتعرفش اسمهم" : ""))) : "",
+      d.tts != null ? row("#34c759", I.speaker, "صوتها من غير نت", line(d.tts ? "ok" : "warn", d.tts ? "فيه صوت عربي على التابلت: بتتكلم حتى لو النت فصل" : "مفيش صوت عربي على التابلت: من غير نت هترد كتابة بس")) : "",
+      d.sky ? row("#2fb3c6", P.sun, "الجو ورا عينيها", `<small class="wrap" data-noi18n dir="auto">${esc(String(d.sky))}</small>`) : "",
+    ].filter(Boolean).join("") + `<div class="fqa"><div class="chips">${chip("moves_now", "ألّفيلها حركة جديدة دلوقتي")}</div></div>`;
+    // 4) her settings
+    const t = Object.assign({}, FI.TUNE, d.tune || {});
+    const seg = (k, opts) => `<div class="chips" data-tk="${k}">${opts.map(([v, l]) => `<button class="chip ${t[k] === v ? "on" : ""}" data-tv="${v}">${esc(l)}</button>`).join("")}</div>`;
+    const sw = (k) => `<button class="dsw ${t[k] ? "on" : ""}" data-tk="${k}" aria-pressed="${!!t[k]}"></button>`;
+    const rng = (k, min, max, step, label, unit) => `<div class="hmvol ftr" data-tk="${k}"><div class="hmvh"><span>${esc(label)}</span><span><b data-vn>${t[k]}</b> ${esc(unit)}</span></div>
+        <div class="hmvr"><input type="range" min="${min}" max="${max}" step="${step}" value="${t[k]}" style="--p:${100 * (t[k] - min) / (max - min)}%" aria-label="${esc(label)}"></div></div>`;
+    const swr = (k, b, s) => `<div class="row fsw"><div class="ri"><b>${esc(b)}</b><small class="wrap">${esc(s)}</small></div>${sw(k)}</div>`;
+    const tune = `<div class="ftune">${rng("idle_s", 8, 60, 1, "الكلام يفضل مفتوح بعد آخر كلمة", "ثانية")}${rng("minutes", 30, 240, 10, "أقصى كلام في اليوم", "دقيقة")}
+      <small class="fqh">قد إيه سهل تقاطعها</small>${seg("barge", [["soft", "صعب"], ["normal", "عادي"], ["hard", "سهل"]])}
+      <small class="fqh">حركاتها لوحدها</small>${seg("anims", [["few", "قليلة"], ["normal", "عادي"], ["many", "كتير"]])}</div>
+      ${swr("spot", "تصحى على اسمها من التابلت", "أسرع، من غير ما تستنى الـ NAS")}${swr("greet", "تسلّم بصوتها على اللي تعرفهم", "لما تشوف حد تعرفه تقوله أهلاً باسمه")}${swr("sky", "خلفية الجو ورا عينيها", "السما بتتغير مع الجو بره")}`;
+    // 5) her problems
+    const errs = Array.isArray(d.errors) ? d.errors.slice(-8) : [];
+    const probs = (errs.length ? errs.map((e) => { const tx = typeof e === "string" ? e : (e.t || e.msg || e.m || ""), at = typeof e === "object" && N(e.at) ? new Date(e.at * 1000).toLocaleString(LOC(), { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+      return `<div class="fmline"><span data-noi18n dir="auto">${at ? `<b>${esc(at)}</b> ` : ""}${esc(String(tx))}</span></div>`; }).join("")
+      : `<div class="row"><div class="ri"><small class="wrap ok">مفيش مشاكل ✓</small></div></div>`)
+      + `<div class="fqa"><div class="chips">${chip("reload", "افتحي الصفحة تاني")}${chip("restart", "افتحي البرنامج من الأول")}</div></div>`;
+    const sec = (k, title, body) => `<div data-fc="${k}"><div class="sec">${esc(title)}</div><div class="card fcard">${body}</div></div>`;
+    return sec("ctl", "حالتها والتحكم", ctl) + sec("today", "النهارده", today) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", tune) + sec("probs", "مشاكلها", probs);
   }
   function bindFarida(root) {
     if (!root) return;
@@ -3341,6 +3436,75 @@
       catch (e) { ps.className = "wrap warn"; ps.textContent = e.message; toast(e.message); }
       finally { FaridaTab.busy = false; }
     });
+    // Dec 21: «فريدة دلوقتي» (her state, today, learning, settings, problems); its own busy flag so her people stay usable
+    let fins = null, lastAct = null, tunePart = {}, tuneT = 0;
+    const finsSt = (cls, txt) => { const e = q("finsst"); if (e) { e.className = "wrap " + cls; e.textContent = txt; } };
+    const actDraw = () => {
+      const e = q("factst"); if (!e || !lastAct) return;
+      const a = FI.acts(fins || {}).find((x) => x.id === lastAct.id), done = a && a.done;
+      e.className = "wrap " + (done ? "ok" : "");
+      e.textContent = "بعتّلها " + (FI.ACT[lastAct.cmd] || lastAct.cmd) + ": " + (done ? "عملتها ✓" : "مستنية التابلت ياخدها");
+    };
+    const finsDraw = (d) => {
+      fins = d; const box = q("farr"); if (!box) return;
+      box.innerHTML = faridaCards(d);
+      Arrange.on(box, "farida", (e) => e.dataset.fc || null);   // he arranges her cards his way (long press)
+      finsSt("ok", "اتحدّث " + new Date().toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" }) + " (دوس تاني عشان تحدّث)");
+      actDraw(); bindCards(box);
+    };
+    const load = async (quiet) => {
+      if (FaridaTab.ibusy) return; FaridaTab.ibusy = true;
+      if (!quiet) finsSt("", "بجيب حالتها من الـ NAS…");
+      try { finsDraw(await FaridaTab.insights()); }
+      catch (e) { if (!quiet) { finsSt("warn", e.message); toast(e.message); } }
+      finally { FaridaTab.ibusy = false; }
+    };
+    const runAct = async (cmd, arg) => {
+      if (FaridaTab.ibusy) return; FaridaTab.ibusy = true;
+      const e = q("factst"); if (e) { e.className = "wrap"; e.textContent = "ببعت لفريدة…"; }
+      try {
+        const [msg, a] = await FaridaTab.act(cmd, arg); toast(msg);
+        lastAct = { id: a.id, cmd }; actDraw();
+        setTimeout(() => { if (root.isConnected && q("farr")) load(true); }, 20000);   // she takes it in ~20 s: show done
+      } catch (er) { if (e) { e.className = "wrap warn"; e.textContent = er.message; } toast(er.message); }
+      finally { FaridaTab.ibusy = false; }
+    };
+    const sendTune = (part) => {
+      Object.assign(tunePart, part); clearTimeout(tuneT);
+      tuneT = setTimeout(async () => {
+        if (FaridaTab.ibusy) { tuneT = setTimeout(() => sendTune({}), 800); return; }
+        const t = tunePart; tunePart = {}; FaridaTab.ibusy = true;
+        try { const [msg, nd] = await FaridaTab.tune(t); toast(msg); if (nd) fins = nd; else if (fins) fins.tune = Object.assign({}, fins.tune || {}, t); }
+        catch (er) { toast(er.message); Object.assign(tunePart, t, tunePart); }
+        finally { FaridaTab.ibusy = false; }
+      }, 700);
+    };
+    function bindCards(box) {
+      const editing = () => Arrange.editing && Arrange.editing();
+      box.querySelectorAll(".fact").forEach((b) => { b.onclick = () => {
+        if (editing()) return;
+        if (b.dataset.cmd === "restart" && !confirm(tr("فريدة هتقفل وتفتح من الأول (حوالي دقيقة). أكمّل؟"))) return;
+        runAct(b.dataset.cmd, b.dataset.arg || "");
+      }; });
+      const so = box.querySelector("#fsayopen"), fs = box.querySelector(".fsay");
+      if (so && fs) so.onclick = () => { if (editing()) return; fs.hidden = !fs.hidden; if (!fs.hidden) box.querySelector("#fsaytxt").focus(); };
+      const sg = box.querySelector("#fsaygo");
+      if (sg) sg.onclick = () => { const v = box.querySelector("#fsaytxt").value.trim().slice(0, 200); if (!v) { toast("اكتب اللي تقوله الأول"); return; } runAct("say", v); };
+      box.querySelectorAll(".ftr").forEach((w) => {
+        const r = w.querySelector("input"), k = w.dataset.tk, n = w.querySelector("[data-vn]");
+        const show = () => { n.textContent = r.value; r.style.setProperty("--p", (100 * (r.value - r.min) / (r.max - r.min)) + "%"); };
+        r.oninput = show; r.onchange = () => { show(); sendTune({ [k]: +r.value }); };
+      });
+      box.querySelectorAll(".ftune .chips[data-tk]").forEach((g) => g.querySelectorAll(".chip").forEach((c) => { c.onclick = () => {
+        if (editing() || c.classList.contains("on")) return;
+        g.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); sendTune({ [g.dataset.tk]: c.dataset.tv });
+      }; }));
+      box.querySelectorAll(".dsw[data-tk]").forEach((s) => { s.onclick = () => {
+        if (editing()) return; const v = !s.classList.contains("on");
+        s.classList.toggle("on", v); s.setAttribute("aria-pressed", String(v)); sendTune({ [s.dataset.tk]: v });
+      }; });
+    }
+    on("finsget", "onclick", () => load(false));
   }
   function connSheet() {   // server, channel, house key and the copy buttons, in one sheet
     let s = {}; try { s = JSON.parse(native.getState()); } catch (e) {}

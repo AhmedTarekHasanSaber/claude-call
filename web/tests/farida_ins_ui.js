@@ -1,0 +1,96 @@
+// «فريدة دلوقتي» in her tab (Dec 21, he asked: «عايز تحكمات اكتر … و insights اكتر علي farida tablet»): five cards he can
+// arrange (state + quick commands, today, learning, settings, problems) from the NAS's farida_insights, her settings sent as
+// farida_tune (only what changed, batched), one-shot commands as farida_act {cmd, arg}; the home Wi-Fi only (a signed
+// devices command), nothing to ntfy. Colours: a low battery not charging is red, 3 missed calls red, with words.
+// Fields may be null: the cards still draw. A command shows «عملتها ✓» once the tablet marks it done.
+const { chromium } = require('playwright'); const crypto = require('crypto');
+const KEY = 'cd'.repeat(24);
+const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: false, net: 'wifi', screen: 'on', silent: 0, asleep: 0, mode: 'idle' },
+  today: { talks: 7, of_talks: 9, minutes: 70, of_minutes: 90, opened: { name: 4, tap: 2, greet: 1, other: 0 }, name_ok: 5, name_no: 1, spot_hits: 3,
+    missed: 3, written: 2, cuts: { his_turn: 2, over_her: 1, echo: 0 }, reconnects: 1 },
+  spot: { pos: 40, neg: 12, armed: true, recall: 0.82 }, moves: { learned: 6, names: ['نطة الفرحة', 'غمزة'] }, anims: 14, sky: 'sunny',
+  people: { known: 3, unknown: 1 }, ears: { heard: 20, ok: 16, unsure: 4, median_ms: 640 },
+  errors: [{ at: 1766300000, t: 'mic busy' }, 'tts timeout'], tts: true, tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
+(async () => {
+  const b = await chromium.launch(); const errs = [];
+  const p = await b.newPage({ viewport: { width: 412, height: 915 } });
+  const cmds = [], posted = []; let ins = JSON.parse(JSON.stringify(FULL)), actN = 0;
+  p.on('pageerror', (e) => errs.push(e.message));
+  p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  await p.exposeFunction('nasLan', (url, body) => {
+    const u = new URL(url), now = Date.now() / 1000;
+    const sig = (id, ts, t) => crypto.createHmac('sha256', KEY).update(`${id}|${ts}|${t}`).digest('hex');
+    if (u.pathname === '/cc/ping') return [200, JSON.stringify({ ok: true, agent: 'abc1234', t: now, via: 'lan' })];
+    if (u.pathname.startsWith('/cc/out/')) {
+      const topic = u.pathname.split('/')[3], q = u.searchParams;
+      if (sig(q.get('id'), q.get('ts'), 'out:' + topic) !== q.get('sig')) return [403, '{}'];
+      const last = cmds[cmds.length - 1], lc = last ? JSON.parse(last.command) : {};
+      let m = { id: last && last.id, kind: 'devices', state: { problems: [] } };
+      if (lc.op === 'farida_insights') m = { id: last.id, kind: 'devices', farida_insights: ins };
+      if (lc.op === 'farida_tune') { ins.tune = Object.assign({}, ins.tune, lc.tune); m = { id: last.id, kind: 'devices', result: '✓ فريدة هتاخد الإعدادات في خلال دقيقة', farida_insights: ins }; }
+      if (lc.op === 'farida_act') { const id = 'a' + (++actN); ins.acts = [{ id, cmd: lc.cmd, done: true }]; m = { id: last.id, kind: 'devices', result: '✓ اتبعت لفريدة', farida_act: { id, cmd: lc.cmd, done: false } }; }
+      return [200, JSON.stringify({ t: now, items: topic === 'st' && last ? [{ t: now, m }] : [], via: 'lan' })];
+    }
+    if (u.pathname === '/cc/in/cmd') { const o = JSON.parse(body); if (sig(o.id, o.ts, o.command) !== o.sig) return [403, '{}']; cmds.push(o); return [200, '{"ok":true}']; }
+    return [404, '{}'];
+  });
+  await p.exposeFunction('ntfyPost', (u, body) => { posted.push(u + ' ' + body); });
+  await p.addInitScript(([KEY]) => {
+    localStorage.setItem('homeSecret', KEY); localStorage.setItem('lanBase', 'http://10.0.0.5:8973');
+    const of = window.fetch.bind(window);
+    window.fetch = (u, o) => { u = String(u); if (u.includes('ntfy.sh')) { if (o && o.method === 'POST') window.ntfyPost(u, String(o.body || '')); return Promise.resolve(new Response('')); }
+      if (u.includes('generativelanguage')) return Promise.resolve(new Response('{"models":[]}')); return of(u, o); };
+    window.Native = new Proxy({}, { get: (_, k) => k === 'lanFetch' ? (id, url, body) => window.nasLan(url, body).then(([c, t]) => window.__lanCb(id, c, t))
+      : k === 'getState' ? () => JSON.stringify({ server: 'https://ntfy.sh', channel: 'cc-test1234567890abcd', enabled: true, status: 'متصل ✅', versionCode: 44, uiVersion: 1, queue: 0, hasGeminiKey: true })
+      : k === 'getGeminiKey' ? () => '' : k === 'getLanBase' ? () => ''
+      : k === 'getCallers' || k === 'getRules' ? () => '{}' : k === 'takeBlocked' ? () => '[]' : k === 'getWaiting' ? () => '' : k === 'isAirplane' ? () => false
+      : k === 'getQuestion' ? () => '' : k === 'tagWatchAllowed' ? () => true : () => undefined });
+  }, [KEY]);
+  await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
+  await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
+  const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
+  if (!(await p.$('#finsget'))) errs.push('no «فريدة دلوقتي» row');
+  await p.click('#finsget'); await p.waitForTimeout(1500);
+  if (last().op !== 'farida_insights') errs.push('no farida_insights asked: ' + JSON.stringify(last()));
+  const cards = await p.$$eval('#farr > [data-fc]', (es) => es.map((e) => e.dataset.fc));
+  if (cards.join() !== 'ctl,today,learn,tune,probs') errs.push('cards: ' + cards);
+  if ((await p.$eval('#farr', (e) => e.dataset.arr)) !== 'farida') errs.push('her cards are not arrangeable');
+  const txt = await p.$eval('#farr', (e) => e.innerText);
+  for (const w of ['نسخة 36', 'في البيت', 'البطارية 15٪', 'اتكلمت 7 مرة من 9', '70 دقيقة كلام من 90 في اليوم', 'ناديتها ومارديتش', 'بتلقطه 82٪', 'اتعلمت 6 حركة', 'نطة الفرحة', 'mic busy', 'tts timeout', 'تعرف 3'])
+    if (!txt.includes(w)) errs.push('missing «' + w + '»');
+  if (!(await p.$('[data-fc=ctl] small.bad'))) errs.push('a 15% battery not charging is not red');
+  if (!(await p.$('[data-fc=today] small.bad'))) errs.push('3 missed is not red');
+  // quick commands
+  await p.click('.fact[data-cmd=silent_on]'); await p.waitForTimeout(1200);
+  if (last().op !== 'farida_act' || last().cmd !== 'silent_on') errs.push('silent: ' + JSON.stringify(last()));
+  if (!/مستنية التابلت/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('no «waiting» after a command');
+  await p.click('#fsayopen'); await p.fill('#fsaytxt', 'أهلاً يا جماعة'); await p.click('#fsaygo'); await p.waitForTimeout(1200);
+  if (last().cmd !== 'say' || last().arg !== 'أهلاً يا جماعة') errs.push('say: ' + JSON.stringify(last()));
+  await p.click('.fact[data-cmd=show][data-arg=weather]'); await p.waitForTimeout(1200);
+  if (last().cmd !== 'show' || last().arg !== 'weather') errs.push('show: ' + JSON.stringify(last()));
+  let n = cmds.filter((c) => /farida_/.test(c.command)).length; p.once('dialog', (d) => d.dismiss()); await p.click('.fact[data-cmd=restart]'); await p.waitForTimeout(600);
+  if (cmds.filter((c) => /farida_/.test(c.command)).length !== n) errs.push('a cancelled restart still went');
+  p.once('dialog', (d) => d.accept()); await p.click('.fact[data-cmd=restart]'); await p.waitForTimeout(1200);
+  if (last().cmd !== 'restart') errs.push('restart: ' + JSON.stringify(last()));
+  // a refresh shows it done
+  await p.click('#finsget'); await p.waitForTimeout(1500);
+  if (!/عملتها ✓/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('a done command does not say «عملتها ✓»');
+  // settings: only what changed, batched
+  await p.$eval('.ftr[data-tk=idle_s] input', (r) => { r.value = 25; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); });
+  await p.click('.dsw[data-tk=greet]'); await p.click('.chips[data-tk=barge] .chip[data-tv=hard]'); await p.waitForTimeout(1800);
+  const tn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_tune');
+  if (tn.length !== 1 || JSON.stringify(tn[0].tune) !== JSON.stringify({ idle_s: 25, greet: false, barge: 'hard' })) errs.push('tune: ' + JSON.stringify(tn));
+  // the tablet sent almost nothing: still draws
+  await p.evaluate(() => document.querySelector('#finsget').scrollIntoView({ block: 'center' }));
+  ins = { tablet: { place: 'offline', seen_ago_s: 7200 }, today: {}, tune: null, acts: null };
+  await p.click('#finsget'); await p.waitForTimeout(1500);
+  const t2 = await p.$eval('#farr', (e) => e.innerText);
+  if (!/مش متصلة/.test(t2) || !/من 2 ساعة/.test(t2) || !/مفيش مشاكل/.test(t2)) errs.push('a nearly empty answer: ' + t2.slice(0, 200));
+  if (posted.some((x) => /farida_/.test(x))) errs.push('farida went to ntfy');
+  ins = JSON.parse(JSON.stringify(FULL)); await p.click('#finsget'); await p.waitForTimeout(1500);
+  await p.evaluate(() => document.querySelector('#farr').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ins.png') });
+  await p.evaluate(() => document.querySelector('[data-fc=tune]').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ins2.png') });
+  console.log(errs.join('\n') || 'no errors'); await b.close();
+})();
