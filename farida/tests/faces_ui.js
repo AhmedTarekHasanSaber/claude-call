@@ -479,7 +479,8 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     const sd = await p9.evaluate(() => ({ e: Face.expression, n: Faces.status().sad }));
     check(sd.e === 'sad' && sd.n === 1, '9: he left after a while: a sad look: ' + JSON.stringify(sd));
     // build 23: touch by place: a stroke on top = her head, on the bottom = tickles, a tap on top = a knock (looks only)
-    const tc = await p9.evaluate(async () => { Face.react('head'); const a = Face.expression; await new Promise((r) => setTimeout(r, 300)); Face.react('tickle'); const b = Face.expression;
+    const tc = await p9.evaluate(async () => { if (window.FaridaMorning) FaridaMorning.stop();   // 24.9: awake after the talk (he's in front), so the morning card would land on the knock
+      Face.react('head'); const a = Face.expression; await new Promise((r) => setTimeout(r, 300)); Face.react('tickle'); const b = Face.expression;
       Face.react('knock'); await new Promise((r) => setTimeout(r, 400)); return { a, b, c: Face.expression, n: Face.counts }; });
     check(['love', 'pleased', 'shy'].includes(tc.a) && tc.b === 'giggle' && tc.c === 'squint' && tc.n.head === 1 && tc.n.tickle === 1 && tc.n.knock === 1, '9: head / tickle / knock: ' + JSON.stringify(tc));
     fails.push(...e9); await p9.close();
