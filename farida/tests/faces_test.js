@@ -153,7 +153,7 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   check(learnCase('owner', .38, .39) === 0, 'owner: twice but .39: not learned');
   check(learnCase('owner', .30, .43) === 0, 'owner: once at .43 (named, < .45): not learned');
   check(learnCase('owner', .30, .46) === 1, 'owner: once at .46: learned');
-  check(learnCase('guest', .38, .41) === 0 && learnCase('guest', .38, .48) === 0, 'guest: twice .41 / .48: not learned (≥ .5 only)');
+  check(learnCase('guest', .38, .41) === 0 && learnCase('guest', .38, .48) === 1 && learnCase('guest', .38, .43) === 0, 'guest with few looks: .48 learned, .41 / .43 not (24.8: ≥ .44 below 8 looks)');
   check(learnCase('guest', .38, .52) === 1, 'guest: .52 learned');
 
   // d. naming itself is unchanged: once at .40 isn't named (< .42), twice ≥ .363 is

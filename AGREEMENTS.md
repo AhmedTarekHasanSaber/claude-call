@@ -1668,6 +1668,24 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     localStorage) and acks it in her heartbeat `act`. The words of «say» are never logged. The screens are the
     farida-mobile thread's (tab «فريدة»). Tests: test_farida2 (Wi-Fi only, tune clamp / no rewrite, acts once + ack,
     insights), build9_ui I9.
+    24.8 (versionCode 39, Dec 21, «فريده تابلت بترد ببطئ شديد و مش بتتعرف عالناس الجديده بسرعه»): (1) a warm Live
+    session: when a voice right at her (or a face in front) goes to her NAS's name check, the Live session connects at
+    the same time (her prompt for «her name»), so her name opens a talk already connected, like the phone's call that
+    connects while it rings (`warmUp` / `dropWarm`: unused = closed after 12 s, ≤ 1 per 15 s, ≤ 80 a day, never while
+    silent / asleep / at night / out of minutes, never when something waits to be said in her first answer). Heartbeat
+    `wrm` made.used.dropped and `lat` = medians: connect ms . her first sound after her name ms (insights warm / lat_ms).
+    (2) faces: a new face is kept after 3 clear looks / 2.5 s (was 4 / 4 s); a face she doesn't know is looked at every
+    0.55 s (was 0.9); someone with < 8 looks learns a sure look (≥ .44, was .5) every 30 s (was 2 min). The owner's
+    rules are unchanged. Tests: build9_ui I10, test_farida2 (insights).
+    24.9 (versionCode 39, same day: «كل ماحد يقولها اعملي حاجه او اتفاعلي معايا تقول (بعته) … عرضت تلعب اكس او و مظهرش
+    حاجه عالشاشه … بتنام كتير … مش عارفه تتفاعل و تعمل اشكال بوشها مع الاطفال»): she sent anything asked of her to the
+    house (send_command → «اتبعت»). Now her tablet tools are declared FIRST, send_command's description says «للبيت بس»,
+    the footer says her face / screen / games / drawings / photo are hers to do, and a send_command whose text is about
+    them (`tabletAsk`: إكس أو → tictactoe, ارسم → draw, صوريني → take_photo, وش / اتفاعل / اطفال → make_faces, الساعة / الجو
+    → show_screen; anything with التلفزيون stays the house's) is NOT posted: she is told the tool to call (`nsc`). A new
+    tool `make_faces` (funny / cute / surprised / scary / crazy / copy: ~5 s of eye moods + animations, `mfc`) and a
+    footer rule to play with children. After a talk her eyes close only when nobody was seen in the last 2 min, and open
+    again when someone comes in front. Tests: build9_ui I11, faces_test (guests learn ≥ .44 below 8 looks).
     24.5b (versionCode 36): `FacesCore.sameName` ignores spaces too (and diacritics, أ/ا ى/ي ة/ه as before), the same rule as his phone's picker (farida-mobile UI 279), so what the phone says will join, the tablet joins.
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her

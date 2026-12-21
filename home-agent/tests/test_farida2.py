@@ -1378,6 +1378,9 @@ class Farida2(unittest.TestCase):
         self.assertEqual((i["cuts"], i["place"], i["sky"], i["tts"], i["silent"], i["asleep"]), ({"his_turn": 2, "over_her": 1, "echo": 0}, "home", "rain", True, 0, 0))
         self.assertEqual(i["moves"], {"learned": 1, "names": ["غمزة"]})
         self.assertEqual(i["people"], {"known": 0, "unknown": 0})
+        agent._farida_hb_in("", "wrm:5.3.2,lat:120.1900")
+        i = self.ctl_op({"op": "farida_insights"})["farida_insights"]
+        self.assertEqual((i["warm"], i["lat_ms"]), ({"made": 5, "used": 3, "dropped": 2}, {"connect": 120, "first_sound": 1900}))
         json.dumps(i)
 
 

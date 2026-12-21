@@ -115,7 +115,7 @@ async function open(b, nas, query) {
   if (query === '?day') await page.addInitScript(() => {   // Android said no to the mic and the camera
     navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' }));
   });
-  await page.goto('https://farida.app/index.html' + (query || '?noears&nohear&day'));
+  await page.goto('https://farida.app/index.html' + (query || '?noears&nohear&day&nowarm'));
   return { page, errs };
 }
 
@@ -290,7 +290,7 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   {
     const n2 = { conf: { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3 }, posts: [], out: [], hb: { t: Date.now() / 1000 }, said: 'كلام عادي', heard: 'الجو حلو النهارده', checks: 0,
       mind: { people: {}, house: ['في البيت قطة اسمها لولي'], self: ['بتحب الهزار الخفيف'], gone: [], at: Date.now() / 1000 } };
-    const { page: p2, errs: e2 } = await open(b, n2, '?noears&day');
+    const { page: p2, errs: e2 } = await open(b, n2, '?noears&day&nowarm');
     await p2.waitForTimeout(1500);
     await p2.evaluate(async () => { Talk.S.idleMs = 2500; await Mind.sync(); });
     // Dec 20 the listening-only fallback used all 40 sessions and her name opened nothing all day: an older build's count
@@ -366,7 +366,7 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     const n3 = { conf: { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3, hear: { v: 2 } }, posts: [], out: [], hb: { t: Date.now() / 1000 }, said: 'كلام عادي', checks: 0 };
     const answer = (o) => Object.assign({ v: 2, text: '', raw: '', name: false, ms: 300, q: 0, stale: false }, o);
     n3.hearFn = () => ({ ms: 1500, body: answer({ text: 'بنتكلم عن الشغل', raw: 'بنتكلم عن الشغل' }) });
-    const { page: p3, errs: e3 } = await open(b, n3, '?noears&day');
+    const { page: p3, errs: e3 } = await open(b, n3, '?noears&day&nowarm');
     await p3.waitForTimeout(1500);
     await p3.evaluate(() => {
       Talk.S.idleMs = 2500;
@@ -628,7 +628,7 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
       posts: [], out: [], hb: { t: Date.now() / 1000 }, checks: 0 };
     n4.googleFn = (m, gc) => m === 'm-one-404' ? { status: 404 } : m === 'm-two-400' ? { status: 400, message: 'Request contains an invalid argument.' }
       : m === 'm-three-429' ? { status: 429, message: 'Resource has been exhausted (per minute)' } : { status: 200, text: 'كلام عادي' };
-    const { page: p4, errs: e4 } = await open(b, n4, '?noears&nohear&day');
+    const { page: p4, errs: e4 } = await open(b, n4, '?noears&nohear&day&nowarm');
     await p4.waitForTimeout(1500);
     const ml = await p4.evaluate(() => ({ check: Talk.CHECK.models.slice(), live: Talk.S.models.slice() }));
     check(JSON.stringify(ml.check) === JSON.stringify(['m-one-404', 'm-two-400', 'm-three-429', 'm-four-ok']) && ml.live[ml.live.length - 1] === 'gemini-live-extra' && !ml.live.includes('BAD/x') && ml.live.length >= 2,

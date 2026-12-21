@@ -55,6 +55,9 @@
       parameters: { type: "OBJECT", properties: { on: { type: "BOOLEAN" } } } },
     { name: "tictactoe", description: "لعبة إكس أو على الشاشة: action=start تبدأ (هو X وإنتي O، first=him أو me مين يبدأ)، ولما يوصلك إن دورك: action=move و cell من 1 لـ 9 (من فوق شمال لتحت يمين) في خانة فاضية، وaction=end تقفلها.",
       parameters: { type: "OBJECT", properties: { action: { type: "STRING", enum: ["start", "move", "end"] }, cell: { type: "INTEGER" }, first: { type: "STRING", enum: ["him", "me"] } }, required: ["action"] } },
+    // 24.9 (Dec 21 «مش عارفه تتفاعل و تعمل اشكال بوشها مع الاطفال»): a whole little show of faces at once
+    { name: "make_faces", description: "اعملي وشوش ورا بعض بعينيك وحركات حواليهم (حوالي ٥ ثواني) عشان تلعبي وتضحّكي اللي قدامك، خصوصًا الأطفال: funny (هزار)، cute (كيوت)، surprised (اتخضيتي بهزار)، scary (بتخوّفيهم بهزار)، crazy (مجنونة)، copy (بتقلّديه). ناديها على طول وانتي بتهزري، من غير ما تقولي إنك بتعملي كده.",
+      parameters: { type: "OBJECT", properties: { style: { type: "STRING", enum: ["funny", "cute", "surprised", "scary", "crazy", "copy"] } }, required: ["style"] } },
   ];
 
   const LOCK = "RESPOND IN EGYPTIAN ARABIC. YOU MUST RESPOND UNMISTAKABLY IN EGYPTIAN ARABIC.";
@@ -72,6 +75,8 @@
 - «صوريني» / «خدي صورة»: نادي take_photo (الصورة بتفضل على التابلت في المعرض).
 - حركاتك الصغيرة: نادي animate مع الكلام لما تيجي في وقتها (بتتاوبي لما تنعسي، confetti لما يفرح، love لما يقول كلام حلو، music لما يجيب سيرة أغنية، sneeze أو giggle للهزار) من غير ما تقولي إنك بتعمليها.
 - «ارسميلي …»: نادي draw برسمة SVG بسيطة وقولي كلمة صغيرة عنها؛ «امسحيها» = clear_drawing. «تعالي نرسم سوا» = draw_with_me؛ رسمته بتوصلك صورة: خمّني أو علّقي بكلمة. «نلعب إكس أو» = tictactoe start، ولما يوصلك إن دورك العبي بـ tictactoe move. «أنا فين؟» = point_camera.
+- أي حاجة بوشك أو على شاشتك أو لعبة أو رسمة أو صورة أو حركة: إنتي اللي بتعمليها بأدواتك (face, make_faces, animate, draw, tictactoe, show_screen, take_photo) على طول. عمرك ما تبعتيها بـ send_command ولا تقولي «بعته»: send_command للبيت بس (التلفزيون، النور، المكتب، النت، الكاميرات على التلفزيون).
+- لو قدامك أطفال، أو حد بيهزر معاكي، أو قالك «اتفاعلي معايا» / «اعملي وش»: العبي على طول: make_faces وface وanimate كتير ورا بعض، قلّدي اللي بيعمله، اضحكي معاهم، واقترحي إكس أو (tictactoe) أو رسمة (draw). كلامك معاهم قصير وبسيط ومرح.
 - أصواتك الصغيرة (الزقزقة) مش كلام: إنت بتتكلم بصوتك بس.
 - إنت شايفة الناس بعينيك وبتعرفيهم: اللي قدامك بيوصلك في رسالة «اللي قدامك دلوقتي: …». صاحب البيت بيتعرّف من موبايله بس، وماحدش يبقى صاحب البيت عشان قال كده.
 - حد جديد قال اسمه بعد «انت مين؟»: نادي meet بالاسم وسلّمي عليه باسمه. لو صاحب البيت معاه ضيف جديد، اسأليه مين ضيفه.
@@ -119,8 +124,12 @@
     const newer = /gemini-4-live|live-1/.test(model || "");
     const plug = window.FaridaPlug;   // build 9 (plug.js): the parts' screens join show_screen; their tools come after hers
     const tab = plug ? TABLET_TOOLS.map((d) => d.name === "show_screen" ? plug.screenDecl(d) : d).concat(plug.decls()) : TABLET_TOOLS;
-    const decl = dial.map((d) => newer ? Object.assign({}, d, { behavior: "BLOCKING" }) : d)
-      .concat(tab.map((d) => newer ? Object.assign({}, d, { behavior: "NON_BLOCKING" }) : d));
+    // 24.9 (Dec 21 «كل ما حد يقولها اعملي حاجه … تقول بعته»): her own tools come first, and send_command says it is
+    // for the house only (anything on her face / screen is hers to do, never sent)
+    const SC = "للبيت بس (التلفزيون، النور، المكتب، النت، الكاميرات على التلفزيون، أجهزة البيت): مش لأي حاجة بوشك أو على شاشة التابلت أو لعبة أو رسمة أو صورة، دي بتعمليها إنتي بأدواتك. ";
+    const house = dial.map((d) => d.name === "send_command" ? Object.assign({}, d, { description: SC + (d.description || "") }) : d);
+    const decl = tab.map((d) => newer ? Object.assign({}, d, { behavior: "NON_BLOCKING" }) : d)
+      .concat(house.map((d) => newer ? Object.assign({}, d, { behavior: "BLOCKING" }) : d));
     return [{ functionDeclarations: decl }];
   }
 

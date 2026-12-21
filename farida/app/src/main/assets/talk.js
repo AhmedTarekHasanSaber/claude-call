@@ -408,6 +408,50 @@
   }
 
   // ---- a session
+  /** the Live session with her handlers (24.8: made at once, or ahead while her NAS still checks her name: warmUp) */
+  function makeLive(t, c, voice, system, kick, fresh) {
+    const live = new GeminiLive({
+      key: c.key, models: S.models, voice: voice, system: system, tools: t.tools(""),
+      external: true, kick: kick == null ? null : kick, resume: fresh ? S.handle : "",
+      setupExtra: (m) => t.setupExtra(m, c.lang),
+      onResumeHandle: (h) => { S.handle = h; S.handleAt = Date.now(); },
+      onText: (role, txt) => {
+        if (S.live !== live) return;
+        if (window.MindCore) {   // build 20: what was said, for her memory (sent when the talk ends, only if she was awake)
+          MindCore.addLine(S.tr, role === "me" ? "he" : "she", txt, Date.now());
+          if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
+        }
+        if (role === "me") {
+          S.ownerSaid += txt; if (txt.trim()) S.heard = true; S.lastAct = Date.now();
+          if (!S.gated && /[\p{L}]/u.test(txt) && (S.aiAt > S.openedAt || moreThanName(S.ownerSaid))) S.real = true;   // build 22.4: he answered her
+          if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); }
+        } else if (!S.gated) { S.aiAt = Date.now(); S.aiTurn += txt; }
+      },
+      onLevel: (who, v) => { if (S.live !== live) return; if (who === "ai" && v > .01 && !S.gated) { S.aiAt = Date.now(); if (S.firstAt) { latAdd("a", Date.now() - S.firstAt); S.firstAt = 0; } Face.talk(Math.min(1, v * 6)); } },
+      onTool: (fc) => tool(fc),
+      onTurnDone: () => { if (S.live !== live) return; S.lastAct = Date.now(); if (S.gated) gateTurnDone(live); else turnDone(live); },
+      onError: (e) => { if (S.live === live) failed(e.code, e.reason, e.quota, true); },
+      onUsage: (u) => { S.tokens = (u && u.totalTokenCount) || S.tokens; },
+    });
+    // her voice (Dec 19 «الكلام اللي بيقطع»): a 0.35 s cushion before the first chunk (the tablet's WebView is slower than
+    // a phone), then chunks back to back on the AudioContext clock (live.js); a cut (the server's barge-in) is counted.
+    // While the session is GATED her answers wait here, never played.
+    live.cushion = 0.35;
+    const play0 = S.play0 = live._play.bind(live);
+    live._play = (d) => { if (S.gated && S.live === live) { S.held.push(d); if (S.held.length > 600) S.held.shift(); } else play0(d); };
+    const flush0 = live._flush.bind(live);
+    // 24.5 (Dec 21 «بتقطع كلامها»): why each cut: his voice was still going to Gemini (w), he talked over her (b), or
+    // nothing of his was sent (n: her own echo / the room); heartbeat `cutw` = w.b.n
+    live._flush = () => {
+      if (live.sources.length) {
+        S.cuts++; const k = S.streaming ? (Date.now() - S.bargeAt < 3000 ? "b" : "w") : "n"; S.cutWhy[k]++;
+        log("her voice cut (interrupted: " + (k === "w" ? "his turn was still going" : k === "b" ? "he talked over her" : "nothing of his sent") + ")");
+      }
+      flush0();
+    };
+    return live;
+  }
+  const sysOf = (t, c, voice, plug) => t.prompt(voice, c.lang, c.call) + here() + (plug ? plug.contextLine() : "") + (window.Mind ? Mind.note() : "");
   /** o.gated: the fallback (no name check possible): the session listens, her answers held until she hears her name */
   async function open(from, kick, why0, o) {
     o = o || {};
@@ -438,54 +482,24 @@
     eyes(); dot(S.gated ? "listen" : "cloud");
     const fresh = S.handle && Date.now() - S.handleAt < HANDLE_MS;
     const plug = window.FaridaPlug, plugLater = plug && !S.gated ? plug.laterHint() : null;   // build 9 (plug.js): what waited for her name
+    const hadSocial = S.onWake.some((x) => Date.now() - x.at < 10 * 60000);   // 24.8: a warm session doesn't carry these
     const extra = S.gated ? gateNote(aiName(voice)) : awakeNote(why0) + socialNote() + (plugLater ? plugLater.text : "");
-    const live = S.live = new GeminiLive({
-      key: c.key, models: S.models, voice: voice, system: t.prompt(voice, c.lang, c.call) + here() + (plug ? plug.contextLine() : "") + (window.Mind ? Mind.note() : "") + extra, tools: t.tools(""),
-      external: true, kick: kick == null ? null : kick, resume: fresh ? S.handle : "",
-      setupExtra: (m) => t.setupExtra(m, c.lang),
-      onResumeHandle: (h) => { S.handle = h; S.handleAt = Date.now(); },
-      onText: (role, txt) => {
-        if (S.live !== live) return;
-        if (window.MindCore) {   // build 20: what was said, for her memory (sent when the talk ends, only if she was awake)
-          MindCore.addLine(S.tr, role === "me" ? "he" : "she", txt, Date.now());
-          if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
-        }
-        if (role === "me") {
-          S.ownerSaid += txt; if (txt.trim()) S.heard = true; S.lastAct = Date.now();
-          if (!S.gated && /[\p{L}]/u.test(txt) && (S.aiAt > S.openedAt || moreThanName(S.ownerSaid))) S.real = true;   // build 22.4: he answered her
-          if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); }
-        } else if (!S.gated) { S.aiAt = Date.now(); S.aiTurn += txt; }
-      },
-      onLevel: (who, v) => { if (who === "ai" && v > .01 && !S.gated) { S.aiAt = Date.now(); Face.talk(Math.min(1, v * 6)); } },
-      onTool: (fc) => tool(fc),
-      onTurnDone: () => { if (S.live !== live) return; S.lastAct = Date.now(); if (S.gated) gateTurnDone(live); else turnDone(live); },
-      onError: (e) => { if (S.live === live) failed(e.code, e.reason, e.quota, true); },
-      onUsage: (u) => { S.tokens = (u && u.totalTokenCount) || S.tokens; },
-    });
-    // her voice (Dec 19 «الكلام اللي بيقطع»): a 0.35 s cushion before the first chunk (the tablet's WebView is slower than
-    // a phone), then chunks back to back on the AudioContext clock (live.js); a cut (the server's barge-in) is counted.
-    // While the session is GATED her answers wait here, never played.
-    live.cushion = 0.35;
-    const play0 = S.play0 = live._play.bind(live);
-    live._play = (d) => { if (S.gated && S.live === live) { S.held.push(d); if (S.held.length > 600) S.held.shift(); } else play0(d); };
-    const flush0 = live._flush.bind(live);
-    // 24.5 (Dec 21 «بتقطع كلامها»): why each cut: his voice was still going to Gemini (w), he talked over her (b), or
-    // nothing of his was sent (n: her own echo / the room); heartbeat `cutw` = w.b.n
-    live._flush = () => {
-      if (live.sources.length) {
-        S.cuts++; const k = S.streaming ? (Date.now() - S.bargeAt < 3000 ? "b" : "w") : "n"; S.cutWhy[k]++;
-        log("her voice cut (interrupted: " + (k === "w" ? "his turn was still going" : k === "b" ? "he talked over her" : "nothing of his sent") + ")");
-      }
-      flush0();
-    };
+    // 24.8: her name heard and a session already connected for it (warmUp) while the NAS checked: taken as it is
+    const wm = S.warm, take = !!(wm && !S.gated && why0 === "her name" && !S.spotYes && !hadSocial && !(plugLater && plugLater.n) && Date.now() - wm.at < WARM_MS);
+    if (wm && !take) dropWarm("not taken (" + (why0 || "speech") + ")");
+    if (take) S.warm = null;
+    const live = S.live = take ? wm.live : makeLive(t, c, voice, sysOf(t, c, voice, plug) + extra, kick, fresh);
     log("open (" + (why0 || "speech") + ")" + (S.gated ? " gated" : "") + (fresh ? " resume" : ""));
     try { NAT && NAT.audioMode && NAT.audioMode(true); } catch (e) {}
-    const ok = await live.connect();
+    const t0 = Date.now();
+    const ok = take ? (wm.ok != null ? wm.ok : await wm.p) : await live.connect();
+    if (take) { S.warmUsed++; log("open: the warm session (connected " + (wm.ok ? "already" : "while waiting") + ")"); }
     if (S.live !== live) return false;
     if (!ok) { failed(0, live.lastError || "", live.quotaHit, false); return false; }
     await live.begin();
     if (S.live !== live) return false;
     S.state = "open"; S.fails = Math.min(S.fails, 1); S.netDown = false; S.countFrom = S.readyAt = Date.now();
+    latAdd("c", Date.now() - t0); S.firstAt = why0 === "her name" ? Date.now() : 0;   // 24.8: how long the connect took / her first sound
     if (S.offWhy === "backoff") { S.offUntil = 0; S.offWhy = ""; }   // build 23: her name got through while backing off: Live works again
     log("open: " + live.model);
     pump();
@@ -582,7 +596,8 @@
     }
     S.tr = [];
     S.live = null; S.state = "idle"; S.streaming = false; S.gated = false; S.held = []; S.awake = false; S.barge = null; S.lastEnd = why0;
-    if (wasAwake && why0 !== "shush") S.asleep = true;   // the talk is over: her eyes close until her name
+    // the talk is over: her eyes close until her name; 24.9 («بتنام كتير»): not while someone is in front (seen ≤ 2 min)
+    if (wasAwake && why0 !== "shush" && !faceNow() && !seenWithin(120000)) { S.asleep = true; S.sleepWhy = "talk over"; }
     try { live.stop(); } catch (e) {}
     if (live.audioIn > 0) S.fails = 0;
     try { NAT && NAT.audioMode && NAT.audioMode(false); } catch (e) {}
@@ -789,10 +804,42 @@
   /** her face says what her ears do (face.js; an older face.js has none of these) */
   function faceCall(f, arg) { try { const F = window.Face; if (F && typeof F[f] === "function") F[f](arg); } catch (e) {} }
 
+  // ---- 24.8 (Dec 21, «فريدة تابلت بترد ببطئ شديد»): a voice right at her (or a face in front) is being checked by her
+  //      NAS (~1 s): the Live session connects at the same time, so her name opens a talk that is already connected (the
+  //      phone's call is connected before he answers, too). Unused = closed after 12 s; ≤ 1 per 15 s, ≤ 80 a day; never
+  //      while silent / asleep / out of minutes. Heartbeat `wrm` = made.used.dropped, `lat` = connect ms . first sound ms.
+  const WARM_MS = 12000, WARM_GAP = 15000, WARM_MAX = 80;
+  const NOWARM = /[?&]nowarm\b/.test(location.search);   // tests that count her sessions
+  S.warm = null; S.warmN = 0; S.warmUsed = 0; S.warmDrop = 0; S.lat = { c: [], a: [] };
+  function latAdd(k, ms) { const l = S.lat[k]; l.push(Math.round(ms)); if (l.length > 12) l.shift(); }
+  const med = (l) => { if (!l.length) return -1; const x = l.slice().sort((a, b) => a - b); return x[Math.floor(x.length / 2)]; };
+  function warmUp(w) {
+    if (NOWARM) return false;
+    if (S.warm || S.state !== "idle" || !S.conf || !S.conf.key || !T() || typeof GeminiLive === "undefined") return false;
+    if ((window.Shush && Shush.silent) || window.FaridaAsleep || why() || night() || !(w.near || w.face) || Date.now() - (S.warmAt || 0) < WARM_GAP) return false;
+    if (S.onWake.some((x) => Date.now() - x.at < 10 * 60000)) return false;   // something waits to be said: a fresh open carries it
+    try { const pl = window.FaridaPlug && FaridaPlug.laterHint(); if (pl && pl.n) return false; } catch (e) {}
+    const b = budget();
+    if (b.openMs >= BUDGET.audioMin * 60000 || b.sessions >= BUDGET.sessions || (b.warm || 0) >= WARM_MAX) return false;
+    b.warm = (b.warm || 0) + 1; saveBudget(b);
+    const t = T(), c = S.conf, voice = c.voice || S.voice, plug = window.FaridaPlug, fresh = S.handle && Date.now() - S.handleAt < HANDLE_MS;
+    const live = makeLive(t, c, voice, sysOf(t, c, voice, plug) + awakeNote("her name"), null, fresh);
+    const wm = S.warm = { live, at: Date.now(), ok: null };
+    S.warmAt = Date.now(); S.warmN++;
+    wm.p = live.connect().then((ok) => (wm.ok = !!ok), () => (wm.ok = false));
+    setTimeout(() => { if (S.warm === wm) dropWarm("unused"); }, WARM_MS);
+    return true;
+  }
+  function dropWarm(why) {
+    const wm = S.warm; if (!wm) return;
+    S.warm = null; S.warmDrop++;
+    try { wm.live.closed = true; wm.live.stop(); } catch (e) {}
+    log("warm session closed: " + why);
+  }
   function makeWin(c, from, to) {
     c.wins++; c.lastTo = to;
     const w = { c, from, to, at: Date.now(), near: nearOf(from, to), face: faceNow() };
-    offer(w);
+    if (offer(w)) { try { warmUp(w); } catch (e) { log("warm: " + e.message); } }
   }
   /** the office's policy is asked BEFORE the window counts as checked; a refused one waits 5 s for a face (one slot) */
   function offer(w) {
@@ -1377,6 +1424,35 @@
     if (!S.gated) S.real = true;   // build 22.4: something was asked of her: a real talk
     try { return await runTool(fc); } finally { S.toolN--; S.lastAct = S.lastTool = Date.now(); }
   }
+  /** 24.9: what a «command» asks of the tablet itself (her face, screen, games, drawings, photo) → her tool's name, or "" */
+  function tabletAsk(c) {
+    const t = String(c || "");
+    if (/اكس ?او|إكس ?أو|x ?o\b|tic.?tac/i.test(t)) return "tictactoe";
+    if (/ارسم|رسمة|ترسم|نرسم/.test(t)) return "draw";
+    if (/صوّ?ر(ني|ي|ينا|نا)|خدي صورة|selfie|سيلفي/.test(t)) return "take_photo";
+    if (/وش|وشوش|تعبير|عين(ي|ك|يكي)|ضحك|تضحك|اضحك|هزار|تهزر|اطفال|أطفال|العيال|تفاعل|اتفاعل|حرك(ة|ات)|ترقص|ارقص|بوسة|غمز/.test(t) && !/تلفزيون|التي ?في|tv/i.test(t)) return "make_faces";
+    if (/الساعة|الطقس|الجو\b|التاريخ/.test(t) && !/تلفزيون|tv/i.test(t)) return "show_screen";
+    return "";
+  }
+  const FACES = {
+    funny: [["wink", "wink"], ["dizzy", "dizzy"], ["happy", "giggle"], ["surprised", "peek"], ["joy", "bounce"]],
+    cute: [["shy", "sparkle"], ["love", "love"], ["pleased", "bounce"], ["wink", "stars"], ["happy", "sparkle"]],
+    surprised: [["surprised", "surprised"], ["scared", "shiver"], ["surprised", "peek"], ["joy", "giggle"]],
+    scary: [["suspicious", "look_around"], ["angry", "shiver"], ["scared", "peek"], ["surprised", "surprised"], ["joy", "giggle"]],
+    crazy: [["dizzy", "dizzy"], ["excited", "confetti"], ["wink", "sneeze"], ["surprised", "stars"], ["dizzy", "giggle"], ["joy", "bounce"]],
+    copy: [["curious", "look_around"], ["listening", "peek"], ["wink", "wink"], ["happy", "giggle"]],
+  };
+  function makeFaces(style) {
+    const seq = FACES[style] || FACES.funny, F = window.Face;
+    if (!F) return { result: "وشك مش جاهز دلوقتي." };
+    const moods = F.moods ? F.moods() : [];
+    seq.forEach(([m, fx], i) => setTimeout(() => {
+      try { if (moods.includes(m)) F.set(m, 1100); if (F.bounce && i % 2) F.bounce(); } catch (e) {}
+      try { if (fx && window.Fx) Fx.play(fx, { tool: true }); } catch (e) {}
+    }, i * 950));
+    S.faces = (S.faces || 0) + 1;
+    return { result: "ok", scheduling: "SILENT" };
+  }
   async function runTool(fc) {
     const a = fc.args || {};
     S.lastAct = Date.now();
@@ -1401,6 +1477,7 @@
       return { result: (r.ok ? "ok: " : "ماتصورتش: ") + r.say + ". قوليله ده في كلمة صغيرة." };
     }
     // build 8 (Dec 20): her little animations (fx.js), drawing on her screen like Skydive, his drawings, a game (draw.js)
+    if (fc.name === "make_faces") return makeFaces(a.style);
     if (fc.name === "animate") {
       const r = window.Fx ? Fx.play(a.name, { tool: true }) : false;
       return { result: r ? "ok" : "مش موجودة. الموجود: " + (window.Fx ? Fx.names.join(", ") : "-"), scheduling: "SILENT" };
@@ -1425,6 +1502,8 @@
     }
     if (fc.name === "send_command") {
       const c = String(a.command || "").trim();
+      const mine = tabletAsk(c);   // 24.9: something on her own face / screen: hers to do, never sent to the house
+      if (mine) { S.notSent = (S.notSent || 0) + 1; log("send_command kept: " + mine); return { result: "ماتبعتيش ده للبيت: ده على التابلت وإنتي اللي بتعمليه. نادي " + mine + " دلوقتي على طول، وماتقوليش «بعته»." }; }
       if (fv.sameRequest(S.sentCmds, c)) return fv.CMD_DUP;
       const id = uuid(), said = S.ownerSaid.trim().replace(/\s+/g, " ");
       try { await nasPost("farida/cmd", { id: id, text: c, said: said }, 15000); }
@@ -1521,7 +1600,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), lat: med(S.lat.c) + "." + med(S.lat.a), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
@@ -1543,6 +1622,12 @@
     S.asleep = false; S.sleepWhy = ""; log("awake (" + (why || "?") + ")"); eyes(); return true;
   }
 
+  // 24.9: asleep after a talk (or her name not heard for long) and someone comes in front: her eyes open (no sound)
+  setInterval(() => {
+    if (!S.asleep || S.sleepWhy !== "talk over" || S.state !== "idle" || (window.Shush && Shush.silent) || window.FaridaAsleep) return;
+    if (faceNow()) { S.asleep = false; S.sleepWhy = ""; log("awake (someone in front)"); eyes(); }
+  }, 2000);
+
   /** build 9 (office.js): at work the house's news wait for his face in front; a broken office.js never stops her voice */
   function houseOk() { try { return !window.Office || Office.houseOk() !== false; } catch (e) { return true; } }
 
@@ -1552,7 +1637,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     S.live.sayWhenFree(text, key ? "plug-" + key : undefined); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
+  window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, makeFaces, warmUp, dropWarm, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

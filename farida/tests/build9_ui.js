@@ -403,6 +403,43 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     Talk.close('test'); return r;
   });
   check(sy.opened === 1 && sy.why === 'phone' && sy.words && sy.idle === 15000 && sy.sky === true && sy.fx === 1, 'I9: «say» from his phone opens a talk with his words; an empty tune = the defaults: ' + JSON.stringify(sy));
+  // I10. 24.8 («بترد ببطئ شديد»): a voice at her while the NAS checks her name: the Live session connects AT ONCE (warm);
+  //      her name then opens a talk on it (no second connect); one warm per 15 s; a tap drops an unused one
+  nas.conf = Object.assign({}, conf, { tune: {}, acts: [] });
+  const wa = await page.evaluate(async () => {
+    const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.state = 'idle'; S.asleep = false; S.warmAt = 0; S.onWake = [];
+    await Talk.loadConf();
+    const n0 = window.__ws.length, r = { made: Talk.warmUp({ near: true, face: false }) };
+    r.again = Talk.warmUp({ near: true, face: false });
+    for (let i = 0; i < 30 && S.warm && S.warm.ok == null; i++) await new Promise((ok) => setTimeout(ok, 100));
+    r.ok = S.warm && S.warm.ok; r.ws1 = window.__ws.length - n0;
+    await Talk.open(Ears.n, null, 'her name');
+    r.ws2 = window.__ws.length - n0; r.st = S.state; r.used = S.warmUsed; r.hb = Talk.hb().wrm; r.lat = Talk.hb().lat;
+    Talk.close('test'); S.state = 'idle'; S.warmAt = 0;
+    Talk.warmUp({ near: false, face: true }); const w2 = S.warm && S.warm.live;
+    await Talk.open(null, null, 'tap'); r.dropped = S.warmDrop; r.w2closed = !!(w2 && w2.closed); r.ws3 = window.__ws.length - n0;
+    Talk.close('test');
+    r.far = (S.warmAt = 0, Talk.warmUp({ near: false, face: false }));
+    return r;
+  });
+  check(wa.made && !wa.again && wa.ok && wa.ws1 === 1 && wa.ws2 === 1 && wa.st === 'open' && wa.used >= 1 && /^\d+\.1\.\d+$/.test(wa.hb) && !wa.far, 'I10: her name opens on the warm session: ' + JSON.stringify(wa));
+  check(wa.dropped >= 1 && wa.w2closed && wa.ws3 === 3, 'I10: a tap drops the unused warm session: ' + JSON.stringify(wa));
+  // I11. 24.9 («كل ما حد يقولها اعملي حاجه … تقول بعته»، «اكس او و مظهرش حاجه»، «مش عارفه تعمل اشكال بوشها مع الاطفال»):
+  //      her own tools come first; send_command is for the house only and a «command» about her face / screen / game is
+  //      kept on the tablet (not posted) with the tool to call; make_faces plays a little show
+  const tl = await page.evaluate(async () => {
+    const d = FaridaTablet.tools('gemini-2.5-flash-native-audio-latest')[0].functionDeclarations, names = d.map((x) => x.name);
+    const sc = d.find((x) => x.name === 'send_command') || {};
+    const asks = ['نلعب اكس او', 'ارسميلي قطة', 'اعملي وش مضحك للعيال', 'اتفاعلي معايا', 'صوريني', 'افتحي التلفزيون', 'اطفي النور'].map((t) => Talk.tabletAsk(t));
+    const n0 = (window.__posts || []).length;
+    const r = await Talk.tool({ name: 'send_command', args: { command: 'نلعب اكس او على الشاشة' } });
+    const fx0 = Fx.count; const mf = Talk.makeFaces('funny'); await new Promise((ok) => setTimeout(ok, 2200));
+    return { first: names[0], mfIdx: names.indexOf('make_faces'), scIdx: names.indexOf('send_command'), house: /للبيت بس/.test(sc.description || ''), asks,
+      res: JSON.stringify(r), mf: mf.result, fx: Fx.count - fx0, hb: [Talk.hb().nsc, Talk.hb().mfc] };
+  });
+  check(tl.first !== 'desk' && tl.mfIdx >= 0 && tl.mfIdx < tl.scIdx && tl.house, 'I11: her tools first, send_command for the house only: ' + JSON.stringify(tl));
+  check(JSON.stringify(tl.asks) === JSON.stringify(['tictactoe', 'draw', 'make_faces', 'make_faces', 'take_photo', '', '']) && /tictactoe/.test(tl.res) && !/بعت/.test(tl.res.replace('ماتبعتيش', '').replace('«بعته»', '')), 'I11: a game / a face asked as a «command» is hers: ' + JSON.stringify(tl));
+  check(tl.mf === 'ok' && tl.fx >= 2 && tl.hb[0] >= 1 && tl.hb[1] >= 1, 'I11: make_faces plays a show: ' + JSON.stringify(tl));
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));
   await b.close();

@@ -103,7 +103,7 @@
     // a new face right after his went (he turned away / looked down and the box jumped) that still looks a bit like him
     return (t.ownSc || -1) >= .19 && t.first - (S.ownerLostAt || 0) < 6000;
   }
-  function newOk(t, now) { return (t.top || -1) < .3 && t.unknownN >= 4 && now - t.first >= 4000 && !ownerAngle(t, now); }
+  function newOk(t, now) { return (t.top || -1) < .3 && t.unknownN >= 3 && now - t.first >= 2500 && !ownerAngle(t, now); }   // 24.8: 3 looks / 2.5 s (was 4 / 4 s)
   function snapLook() {
     if (night() || (window.Shush && Shush.silent) || window.FaridaAsleep || (window.Face && Face.dozing)) return false;
     try { Face.holdShut(380); } catch (e) {}
@@ -368,8 +368,11 @@
         const la = S.learnAt || (S.learnAt = {});
         if (own) ownerUse(m.person, emb);
         // build 22: the owner also from a look named twice running (the .363 path) that still scores ≥ .40
-        const bar = own ? (twice ? OWNER_LEARN_TWICE : OWNER_LEARN) : .5;
-        if (t.clear && m.score >= bar && now - (la[m.person.id] || 0) > 120000 && (own ? ownerAdd(m.person, [emb]) : C.addEmb(m.person, emb, C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); }
+        // 24.8 (Dec 21 «مش بتتعرف عالناس الجديده بسرعه»): someone new (< 8 looks) learns from a sure look (≥ .44, was .5)
+        // every 30 s (was 2 min), so a guest named a minute ago is known from other angles soon; then as before
+        const fewLooks = !own && (m.person.emb || []).length < 8;
+        const bar = own ? (twice ? OWNER_LEARN_TWICE : OWNER_LEARN) : fewLooks ? .44 : .5;
+        if (t.clear && m.score >= bar && now - (la[m.person.id] || 0) > (fewLooks ? 30000 : 120000) && (own ? ownerAdd(m.person, [emb]) : C.addEmb(m.person, emb, C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); }
       }
       t.cand = m.person.id;
     } else { t.cand = null; if (t.clear) t.unknownN++; if (t.pid && m.score < .25) t.pid = null; }
@@ -670,7 +673,8 @@
     S.lastCheck = now; S.busy = true;
     try {
       const need = enrolling || !S.tracks.length || S.tracks.some((t) => !t.pid || now - t.embAt > 5000);
-      const r = await look(v, v.videoWidth, v.videoHeight, need && now - S.lastEmbed > 900 ? (enrolling ? 1 : 2) : 0);
+      const gapE = S.tracks.some((t) => !t.pid) ? 550 : 900;   // 24.8: a face she doesn't know yet: looks more often
+      const r = await look(v, v.videoWidth, v.videoHeight, need && now - S.lastEmbed > gapE ? (enrolling ? 1 : 2) : 0);
       process(r.faces, Date.now());
     } catch (e) { log("check: " + e.message); S.err = String(e.message || e).slice(0, 120); S.checkErrs = (S.checkErrs || 0) + 1; }
     finally { S.busy = false; }
