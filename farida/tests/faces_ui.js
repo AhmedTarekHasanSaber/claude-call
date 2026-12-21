@@ -452,6 +452,9 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
       return { j, gone: !Faces.people.some((p) => p.id === 'unk-him'), same: Faces.people.length === ppl, grew: o.emb.length >= n0 };
     });
     check(mg.j === 1 && mg.gone && mg.same && mg.grew, '24.1: an unnamed face of his is joined to him: ' + JSON.stringify(mg));
+    // night 1: the greeting fits the time of day and the first time today
+    const gw = await p4.evaluate(() => [Faces.greetWhen([{ _firstToday: true }]), Faces.greetWhen([{ _firstToday: false }])]);
+    check(/الوقت دلوقتي (الصبح|الضهر|بالليل)/.test(gw[0]) && /صباح الخير \/ مساء الخير/.test(gw[0]) && /نورت/.test(gw[1]), 'night 1: the greeting knows the time and the first time today: ' + JSON.stringify(gw));
     // night 1: two unnamed people who are one guest become one (the older kept); a different guest stays apart
     const dg = await p4.evaluate(() => {
       const P = (id, emb, at) => ({ id, name: 'غير معروف', unk: 1, role: 'guest', emb, seen_at: at, met_at: at, notes: [] });

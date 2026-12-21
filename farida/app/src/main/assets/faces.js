@@ -597,6 +597,8 @@
   }
   function greet(p, t, now) {
     if (now - (S.greet[p.id] || 0) < GREET_MS || (t.away != null && t.away < GREET_MS)) return;
+    const prev = S.greet[p.id] || 0;
+    (S.firstToday || (S.firstToday = {}))[p.id] = !prev || new Date(prev).toDateString() !== new Date(now).toDateString();   // night 1: the first time today
     S.greet[p.id] = now; saveGreet();
     log("greet (" + p.role + ")" + (night() ? " at night: a look" : ""));
     if (night() || (window.FaridaPlug && !FaridaPlug.policy("greet", { role: p.role }))) { Face.set("happy", 2500); return; }   // build 9: a part's calm minutes (prayer.js): a look, no greeting
@@ -613,10 +615,17 @@
     else if ((p.notes || []).length) a.push(`حاجات تعرفيها عن ${n}: ${p.notes.slice(-3).join("؛ ")}`);
     return a.join(". ");
   }
+  // night 1 (Dec 21, «greeting by profile»): the greeting fits the time of day and whether it's the first time today
+  // (a «صباح الخير» in the morning, «نورت» back in the evening), from the tablet's own clock; no name kept here
+  function greetWhen(q) {
+    const h = new Date().getHours(), part = h < 12 ? "الصبح" : h < 17 ? "الضهر" : "بالليل";
+    const first = q.every((p) => p._firstToday || (S.firstToday || {})[p.id]);
+    return `(الوقت دلوقتي ${part}${first ? "، ودي أول مرة تشوفيه النهارده: تحية اليوم اللي تناسب الوقت (صباح الخير / مساء الخير)" : "، وشفتيه قبل كده النهارده: ترحيب برجوعه زي «نورت» من غير صباح الخير تاني"})`;
+  }
   function greetNow() {
     const q = (S.greetQ || []).splice(0); if (!q.length) return;
     const ns = q.map(display), who = ns.length === 1 ? ns[0] : ns.slice(0, -1).join("، ") + " و" + ns[ns.length - 1];
-    const prof = q.map(profileOf).filter(Boolean).join(". ");
+    const prof = q.map(profileOf).filter(Boolean).join(". ") + (greetWhen(q) ? ". " + greetWhen(q) : "");
     const kick = q.length === 1
       ? `(${who} لسه ظهر قدامك ${q[0].role === "owner" ? "(ده صاحب البيت)" : ""} وبقاله فترة مش هنا.${prof ? " " + prof + "." : ""} سلّمي عليه باسمه «${who}» في جملة قصيرة ودودة بالمصري تناسبه${q[0].how ? " وبالطريقة اللي صاحب البيت قالها" : ""}، وماتسأليش أسئلة كتير.)`
       : `(قدامك دلوقتي ${who} مع بعض وبقالهم فترة مش هنا.${prof ? " " + prof + "." : ""} سلّمي عليهم كلهم مع بعض بأساميهم في جملة واحدة قصيرة ودودة بالمصري، بما يناسب كل واحد فيهم، وماتسأليش أسئلة كتير.)`;
@@ -990,7 +999,7 @@
     dropNote(pid, fact) { const p = byId(pid); if (!p || !(p.notes || []).length) return false; const r = C.forgetFact(p.notes, fact); if (!r.removed) return false; p.notes = r.notes; changed(p); log("a note he removed: off"); return true; },
     /** tests: a fake feed of faces [{x, y, w, h, score, clear, emb}] as one check */
     inject(list) { process(list || [], Date.now()); },
-    mergeUnknowns,
+    mergeUnknowns, greetWhen,
     /** tests: one hand check as the tick would do it (a fake worker answer) */
     shushTick,
     /** tests / checking her on the tablet: a picture (img / canvas) through the real models, without acting on it */

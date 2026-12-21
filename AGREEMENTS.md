@@ -1772,6 +1772,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     His phone's switches for the night's new things (tune `nudge`, `touch`, both on by default): «تفوق لوحدها لو سكتت»
     (the hang nudge) and «ألعاب اللمس على وشها» (off = only the old tap / stroke / hold / knock). Tests farida_ins_ui,
     touch_ui 12, build9_ui I15, test_farida2 tune.
+    Her greeting aloud by name fits the time of day and the first time today (faces.js `greetWhen`: morning /
+    afternoon / night; first today = صباح الخير / مساء الخير, again = «نورت»). Test faces_ui.js.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY
