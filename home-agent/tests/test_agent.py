@@ -1401,8 +1401,19 @@ class OneMachineTwoCards(Base):
         self.assertEqual(nas[0]["macs"], ["6c:1f:f7:a9:5d:14", "6c:1f:f7:a9:5d:13"])
         self.assertEqual(nas[0]["today"][1][0], ["GitHub", 900.0])
         self.assertEqual(nas[0]["d14"][-1], 1607)
+        # Dec 21: the chart drags back through every kept day; at least the 14, today last, the same numbers
+        self.assertEqual(v["daysall"][-14:], v["days14"]); self.assertEqual(nas[0]["dall"][-1], 1607); self.assertEqual(len(v["houseall"]), len(v["daysall"]))
         # random phone addresses next to each other are never merged
         self.assertEqual(len([e for e in v["devices"] if e["name"].startswith("Phone")]), 2)
+
+    def test_chart_reaches_back_two_months(self):
+        import datetime as dt
+        t = dt.date.today(); old = (t - dt.timedelta(days=40)).isoformat(); gone = (t - dt.timedelta(days=80)).isoformat()
+        json.dump({"names": {"a6:00:00:00:00:01": "Phone"}, "days": {old: {"a6:00:00:00:00:01": [3000e6, 0]}, gone: {"a6:00:00:00:00:01": [1e9, 0]},
+                   t.isoformat(): {"a6:00:00:00:00:01": [5e6, 0]}}}, open(agent.USAGE, "w"))
+        v = agent._usage_view()
+        self.assertEqual(v["daysall"][0], (t - dt.timedelta(days=61)).isoformat()); self.assertEqual(len(v["daysall"]), 62)
+        self.assertEqual(v["houseall"][v["daysall"].index(old)], 3000)
 
     def test_unclear_addresses_kept(self):
         names = {"1.2.3.4": ["", "", "CLOUDFLARENET", time.time()], "5.6.7.8": ["www.youtube.com", "", "", time.time()]}

@@ -5692,9 +5692,17 @@ def _usage_view(day=None):
     # the last 14 days, house total and per device (MB), for the page's chart
     days14 = [time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400)) for i in range(13, -1, -1)]
     house14 = [round(sum(a + b for a, b in (ud.get(dd) or {}).values()) / 1e6) for dd in days14]
+    # Dec 21 he asked to drag the chart back through the past: every day still kept (62), oldest first; d14 stays as it was
+    import datetime as _dt
+    kept = [d for d in sorted(ud) if d <= days14[-1]][-62:]
+    d0 = min(_dt.date.fromisoformat(kept[0]), _dt.date.fromisoformat(days14[0])) if kept else _dt.date.fromisoformat(days14[0])
+    d1 = _dt.date.fromisoformat(days14[-1])
+    daysall = [(d1 - _dt.timedelta(days=i)).isoformat() for i in range(min(61, (d1 - d0).days), -1, -1)]   # every day, gaps as 0
+    houseall = [round(sum(a + b for a, b in (ud.get(dd) or {}).values()) / 1e6) for dd in daysall]
     for e in out:
         e["d14"] = [round(sum(sum((ud.get(dd) or {}).get(m, [0, 0])) for m in e.get("macs", [e["mac"]])) / 1e6) for dd in days14]
-    return {"from": m0, "week_from": wk0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
+        e["dall"] = [round(sum(sum((ud.get(dd) or {}).get(m, [0, 0])) for m in e.get("macs", [e["mac"]])) / 1e6) for dd in daysall]
+    return {"from": m0, "week_from": wk0, "names_from": first, "updated": upd, "days14": days14, "house14": house14, "daysall": daysall, "houseall": houseall, "devices": [e for e in out if (e.get("month") or [0])[0] >= 1][:30], "wu_blocked": wu,
             "quota_gb": _plan_gb()[0], "plan_gb": _quota().get("gb") or 0, "topup": _plan_gb()[1], "month_total_gb": _month_total_gb(u),
             "lines": _lines_view(), "cats": LABEL_CAT}
 

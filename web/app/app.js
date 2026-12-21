@@ -2282,7 +2282,7 @@
       const PER = [["today", "النهارده"], ["week", "الأسبوع ده"], ["month", "الشهر ده"]];   // the week from Sunday (he asked, Dec 12; was «امبارح»)
       let per = localStorage.getItem("usePer") || "today", open = null; if (per === "yday" || per === "day") per = "week";
       // a tap on a day's bar (he asked, Dec 12): that day's numbers from the NAS, shown like a period (per "day")
-      let pick = null, dayMap = null;
+      let pick = null, dayMap = null, chartX = null;
       const dayLab = () => pick ? new Date(pick + "T12:00").toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "numeric" }) : "";
       const PERX = () => per === "day" ? PER.concat([["day", dayLab()]]) : PER;
       const m = document.createElement("div");
@@ -2306,18 +2306,22 @@
         const proj = (t) => { if (!u.from) return ""; const a = new Date(u.from + "T00:00"), b = new Date(a); b.setMonth(b.getMonth() + 1);
           const at = (u.updated ? u.updated * 1000 : 0) || UsageCache.at() || Date.now(), done = (at - a) / 864e5, all = (b - a) / 864e5;
           return done >= 2 && done <= all && t > 0 ? sz(t / done * all) : ""; };
+        // the days drawn: every day the NAS still keeps (Dec 21 he asked to drag back through them: «اشد الرسمه يمين و
+        // شمال عشان اجيب ال history»), 14 in view, today at the end; a line and the month's name where a month starts
         const chart = () => {
-          const days = u.days14 || [], dev = open && (u.devices || []).find((e) => e.mac === open);
-          const vals = dev ? dev.d14 || [] : u.house14 || [];
-          if (!days.length || !vals.some((v) => v > 0)) return "";
-          const max = Math.max(...vals), W = 360, H = 120, bw = W / vals.length;
+          const long = (u.daysall || []).length > (u.days14 || []).length, days = long ? u.daysall : u.days14 || [], dev = open && (u.devices || []).find((e) => e.mac === open);
+          const vals = dev ? (long && dev.dall ? dev.dall : dev.d14 || []) : (long ? u.houseall : u.house14) || [];
+          if (!days.length || vals.length !== days.length || !vals.some((v) => v > 0)) return "";
+          const max = Math.max(...vals), bw = 360 / 14, W = bw * vals.length, H = 120;
+          const marks = days.map((d, i) => /-01$/.test(d) && i ? `<line x1="${i * bw}" x2="${i * bw}" y1="0" y2="${H - 14}" class="mline"></line><text x="${i * bw + 3}" y="9" class="mon">${new Date(d + "T12:00").toLocaleDateString(LOC(), { month: "short" })}</text>` : "").join("");
           const bars = vals.map((v, i) => { const h = Math.max(2, Math.round(v / max * (H - 34))), x = i * bw + 3, y = H - 16 - h;
             const lab = new Date(days[i] + "T12:00").toLocaleDateString(LOC(), { weekday: "narrow" });
-            return `<rect x="${i * bw}" y="0" width="${bw}" height="${H}" fill="transparent" data-day="${days[i]}"></rect><rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" pointer-events="none" class="${usageLevel(v, vals.slice(0, i)).cls} ${i === vals.length - 1 ? "today" : ""}${per === "day" && days[i] === pick ? " pick" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
+            return `<rect x="${i * bw}" y="0" width="${bw}" height="${H}" fill="transparent" data-day="${days[i]}"></rect><rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" pointer-events="none" class="${usageLevel(v, vals.slice(Math.max(0, i - 13), i)).cls} ${i === vals.length - 1 ? "today" : ""}${per === "day" && days[i] === pick ? " pick" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
               ${i === vals.indexOf(max) ? `<text x="${x + (bw - 6) / 2}" y="${y - 4}" class="mx">${sz(v)}</text>` : ""}<text x="${x + (bw - 6) / 2}" y="${H - 3}" class="dl">${lab}</text>`; }).join("");
-          const avg = vals.slice(0, -1).reduce((a, v) => a + v, 0) / Math.max(1, vals.length - 1);
-          return `<div class="uschart"><div class="usct"><b>${dev ? esc(dev.name) : "البيت كله"}</b><small>آخر ١٤ يوم · المتوسط ${sz(avg)} في اليوم · دوس على يوم تشوف تفاصيله</small></div>
-            <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}</svg></div>`;
+          const last = vals.slice(-15, -1), avg = last.reduce((a, v) => a + v, 0) / Math.max(1, last.length);
+          // no device name on top (he said Dec 21 «شيل كلمه NAS»): the open row under it already says whose it is
+          return `<div class="uschart"><div class="usct">${dev ? "" : "<b>البيت كله</b>"}<small>${long ? "اسحب يمين وشمال تشوف اللي فات" : "آخر ١٤ يوم"} · المتوسط ${sz(avg)} في اليوم · دوس على يوم تشوف تفاصيله</small></div>
+            <div class="usscroll" dir="ltr"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:${(vals.length / 14 * 100).toFixed(2)}%">${marks}${bars}</svg></div></div>`;
         };
         const mix = () => { const by = {}; let all = 0;
           list.forEach((e) => { const [tot, labs] = e[per]; let k = 0; labs.forEach((x) => { const c = catOf(u, x[0]); by[c] = (by[c] || 0) + x[1]; k += x[1]; });
@@ -2355,6 +2359,9 @@
           <small class="rhint">الإجمالي من عدّاد الراوتر نفسه، والأسماء من المواقع اللي كل جهاز كلّمها (بتتحدّث كل ٣ دقايق).</small>
           <button class="opt" id="usx" style="margin-top:10px">تمام</button></div></div>`;
         m.querySelector(".useview").scrollTop = top;
+        const usx = m.querySelector(".usscroll");   // the chart opens on today; a redraw keeps where he dragged it
+        if (usx) { const go = () => { usx.scrollLeft = chartX == null ? usx.scrollWidth : chartX; }; go(); requestAnimationFrame(go); setTimeout(go, 450);
+          usx.onscroll = () => { if (usx.scrollWidth > usx.clientWidth) chartX = usx.scrollLeft; }; }
         Rename.on(m, (mac) => { const d = (u.devices || []).find((x) => x.mac === mac); return d ? d.name : ""; },
           () => { const c = UsageCache.get(); if (c) u = c; if (m.isConnected) Sheets.later(render); });
         m.querySelectorAll("[data-per]").forEach((b) => b.onclick = () => { per = b.dataset.per; localStorage.setItem("usePer", per); native.vibrate(10); render(); });

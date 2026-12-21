@@ -415,6 +415,7 @@ I18N.add({
 "اسحب كل واحدة لمكانها ودوس «تم»": "drag each one into place and tap “Done”",
 "اسحب للرد": "Swipe to answer",
 "اسحب للرفض": "Swipe to decline",
+"اسحب يمين وشمال تشوف اللي فات": "Drag left and right to see the past",
 "اسكت واستنى رده": "stay quiet and wait for his reply",
 "اسم الجهاز": "Device name",
 "اسم جديد": "New name",
