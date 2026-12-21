@@ -213,6 +213,17 @@ async function open(b, ctx, query) {
     Faces.handsOnce = h0; return { a: a.result, txt, b: b.result };
   });
   check(/شايفة 3 صوابع/.test(cf.a) && /٣/.test(cf.txt) && /مشفتش إيده/.test(cf.b), '18: count fingers: ' + JSON.stringify(cf));
+  // 19. night 1: at the start of her turn she looks away a moment (gaze aversion), then back at him
+  const av = await page.evaluate(async () => {
+    Face.mode('attentive'); for (let i = 0; i < 12; i++) { Face.attend(0, 0); await new Promise((ok) => setTimeout(ok, 50)); }
+    const before = Face.debug().goal.slice(), n0 = Face.aversions || 0;
+    Face.mode('speaking'); const out = [];
+    for (let i = 0; i < 14; i++) { Face.attend(0, 0); await new Promise((ok) => setTimeout(ok, 100)); out.push(Face.debug().goal.slice()); }
+    Face.mode('idle');
+    const off = out.some(([x, y]) => Math.abs(x) > .3 || Math.abs(y) > .2);
+    return { before, off, n: (Face.aversions || 0) - n0 };
+  });
+  check(av.off && av.n === 1, '19: her turn starts with a look away: ' + JSON.stringify(av));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
   const off = await page.evaluate(async ([x, y]) => {

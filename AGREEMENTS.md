@@ -1818,6 +1818,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     tablet): ~1.4 s of hand looks, hands-core `fingersUp` per hand (the four fingers straight + the thumb straight and
     away from the index's root), both hands added, the most seen count shown big in Arabic digits and returned to her.
     Tests thumb_test.js (fingersUp), touch_ui 18.
+    And her eyes while she talks (face.js, Andrist et al. HRI 2014 «Conversational Gaze Aversion»; Kendon 1967): her
+    turn starts with a short look away (planning), then back at him; while she speaks she looks away every ~3.5–6 s
+    (0.7–1.2 s), while she listens every ~5.5–9.5 s, as before. `Face.aversions` counts the turn starts. touch_ui 19.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

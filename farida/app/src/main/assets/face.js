@@ -185,6 +185,9 @@
     mode(m) {
       if (!MODES.includes(m) || m === st.mode) return;
       const was = st.mode, now = performance.now(); st.mode = m;
+      // night 1 (Andrist et al. HRI 2014; Kendon 1967): a speaker looks away as she starts her turn (planning), then
+      // back at him; a listener holds the eye more. So her turn starts with a short look-away (Face.aversions counts)
+      if (m === "speaking" && was !== "speaking") { st.nextAway = now + 150; Face.aversions = (Face.aversions || 0) + 1; }
       st.tint = m === "offline" ? SICK : null;
       if (!st.tint) st.colorGoal = COLOR[st.expr] || CYAN;
       st.glowGoal = m === "attentive" ? 1 : m === "speaking" ? .5 : m === "thinking" ? .4 : 0;
@@ -377,7 +380,8 @@
       return;
     }
     if (p && !st.sleeping) {   // someone there: look at them, with a short look away every ~7 s (like people listening)
-      if (now > st.nextAway) { st.away = now + 900 + Math.random() * 500; st.nextAway = now + 5500 + Math.random() * 4000; nextDart = 0; }
+      // she looks away more while she speaks (every ~3.5–6 s) than while she listens (~5.5–9.5 s)
+      if (now > st.nextAway) { const spk = st.mode === "speaking"; st.away = now + (spk ? 700 : 900) + Math.random() * 500; st.nextAway = now + (spk ? 3500 + Math.random() * 2500 : 5500 + Math.random() * 4000); nextDart = 0; }
       if (now < st.away) {
         if (!nextDart) { nextDart = 1; st.gazeGoal.x = p.x + (Math.random() < .5 ? -.45 : .45); st.gazeGoal.y = p.y + (Math.random() < .6 ? -.3 : .25); }
       } else {
