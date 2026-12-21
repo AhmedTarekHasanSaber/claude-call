@@ -28,7 +28,8 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
       let m = { id: last && last.id, kind: 'devices', state: { problems: [] } };
       if (lc.op === 'farida_insights') m = { id: last.id, kind: 'devices', farida_insights: ins };
       if (lc.op === 'farida_tune') { ins.tune = Object.assign({}, ins.tune, lc.tune); m = { id: last.id, kind: 'devices', result: '✓ فريدة هتاخد الإعدادات في خلال دقيقة', farida_insights: ins }; }
-      if (lc.op === 'farida_act') { const id = 'a' + (++actN); ins.acts = [{ id, cmd: lc.cmd, done: true }]; m = { id: last.id, kind: 'devices', result: '✓ اتبعت لفريدة', farida_act: { id, cmd: lc.cmd, done: false } }; }
+      if (lc.op === 'farida_act' && lc.cmd === 'say' && lc.arg === 'bad') m = { id: last.id, kind: 'devices', error: 'say needs arg' };
+      else if (lc.op === 'farida_act') { const id = 'a' + (++actN); if (!/reload|restart/.test(lc.cmd)) ins.acts = [{ id, cmd: lc.cmd, done: true }]; m = { id: last.id, kind: 'devices', result: '✓ اتبعت لفريدة', farida_act: { id, cmd: lc.cmd, done: false } }; }
       return [200, JSON.stringify({ t: now, items: topic === 'st' && last ? [{ t: now, m }] : [], via: 'lan' })];
     }
     if (u.pathname === '/cc/in/cmd') { const o = JSON.parse(body); if (sig(o.id, o.ts, o.command) !== o.sig) return [403, '{}']; cmds.push(o); return [200, '{"ok":true}']; }
@@ -68,13 +69,17 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (last().cmd !== 'say' || last().arg !== 'أهلاً يا جماعة') errs.push('say: ' + JSON.stringify(last()));
   await p.click('.fact[data-cmd=show][data-arg=weather]'); await p.waitForTimeout(1200);
   if (last().cmd !== 'show' || last().arg !== 'weather') errs.push('show: ' + JSON.stringify(last()));
+  // a refresh shows it done
+  await p.click('#finsget'); await p.waitForTimeout(1500);
+  if (!/عملتها ✓/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('a done command does not say «عملتها ✓»');
+  // the NAS's English error reads in Arabic
+  await p.click('#fsayopen'); await p.fill('#fsaytxt', 'bad'); await p.click('#fsaygo'); await p.waitForTimeout(1200);
+  if (!/فريدة مقبلتش الأمر ده/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('an English error is shown as is');
   let n = cmds.filter((c) => /farida_/.test(c.command)).length; p.once('dialog', (d) => d.dismiss()); await p.click('.fact[data-cmd=restart]'); await p.waitForTimeout(600);
   if (cmds.filter((c) => /farida_/.test(c.command)).length !== n) errs.push('a cancelled restart still went');
   p.once('dialog', (d) => d.accept()); await p.click('.fact[data-cmd=restart]'); await p.waitForTimeout(1200);
   if (last().cmd !== 'restart') errs.push('restart: ' + JSON.stringify(last()));
-  // a refresh shows it done
-  await p.click('#finsget'); await p.waitForTimeout(1500);
-  if (!/عملتها ✓/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('a done command does not say «عملتها ✓»');
+  if (!/اتبعت لفريدة/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('restart does not say it was sent');
   // settings: only what changed, batched
   await p.$eval('.ftr[data-tk=idle_s] input', (r) => { r.value = 25; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); });
   await p.click('.dsw[data-tk=greet]'); await p.click('.chips[data-tk=barge] .chip[data-tv=hard]'); await p.waitForTimeout(1800);

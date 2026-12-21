@@ -3225,10 +3225,12 @@
     ago(s) { s = Math.max(0, +s || 0); return s < 90 ? "دلوقتي" : s < 3600 ? "من " + Math.round(s / 60) + " دقيقة" : s < 86400 ? "من " + Math.round(s / 3600) + " ساعة" : "من " + Math.round(s / 86400) + " يوم"; },
     PLACE: { home: ["ok", "في البيت"], away: ["ok", "بره البيت (Tailscale)"], offline: ["bad", "مش متصلة"] },
     NET: { wifi: "واي فاي", mobile: "داتا الموبايل", cell: "داتا الموبايل", none: "من غير نت" },
-    MODE: { idle: "مستنية حد يناديها", listening: "بتسمع", talking: "بتتكلم", thinking: "بتفكر", asleep: "نايمة", sleep: "نايمة", silent: "صامتة" },
+    MODE: { awake: "صاحية", idle: "مستنية حد يناديها", listening: "بتسمع", talking: "بتتكلم", thinking: "بتفكر", asleep: "نايمة", sleep: "نايمة", silent: "صامتة" },
     SHOW: [["clock", "الساعة"], ["weather", "الجو"], ["cameras", "الكاميرات"], ["face", "وشّها"]],
     ACT: { silent_on: "تسكت", silent_off: "ترجّع صوتها", sleep: "تنام", wake: "تصحى", say: "تقول", show: "تفتح شاشة", photo: "تصوّر", reload: "تفتح الصفحة تاني", restart: "تفتح البرنامج من الأول", moves_now: "حركة جديدة" },
     TUNE: { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true },
+    // the NAS answers a wrong value in English: he reads Arabic only
+    arErr: (m, ar) => /[\u0600-\u06FF]/.test(m || "") ? m : ar,
     acts(d) { const a = d.acts; return Array.isArray(a) ? a : a && typeof a === "object" ? Object.entries(a).map(([id, v]) => Object.assign({ id }, v)) : []; },
   };
   function faridaCards(d) {
@@ -3464,9 +3466,11 @@
       const e = q("factst"); if (e) { e.className = "wrap"; e.textContent = "ببعت لفريدة…"; }
       try {
         const [msg, a] = await FaridaTab.act(cmd, arg); toast(msg);
+        // reload / restart go on her old channel and never show in acts: «اتبعت» is all there is to say
+        if (cmd === "reload" || cmd === "restart") { lastAct = null; if (e) { e.className = "wrap ok"; e.textContent = msg; } return; }
         lastAct = { id: a.id, cmd }; actDraw();
         setTimeout(() => { if (root.isConnected && q("farr")) load(true); }, 20000);   // she takes it in ~20 s: show done
-      } catch (er) { if (e) { e.className = "wrap warn"; e.textContent = er.message; } toast(er.message); }
+      } catch (er) { const m = FI.arErr(er.message, "فريدة مقبلتش الأمر ده"); if (e) { e.className = "wrap warn"; e.textContent = m; } toast(m); }
       finally { FaridaTab.ibusy = false; }
     };
     const sendTune = (part) => {
@@ -3475,7 +3479,7 @@
         if (FaridaTab.ibusy) { tuneT = setTimeout(() => sendTune({}), 800); return; }
         const t = tunePart; tunePart = {}; FaridaTab.ibusy = true;
         try { const [msg, nd] = await FaridaTab.tune(t); toast(msg); if (nd) fins = nd; else if (fins) fins.tune = Object.assign({}, fins.tune || {}, t); }
-        catch (er) { toast(er.message); Object.assign(tunePart, t, tunePart); }
+        catch (er) { const m = FI.arErr(er.message, "فريدة مقبلتش الإعداد ده"); toast(m); if (m === er.message) Object.assign(tunePart, t, tunePart); }
         finally { FaridaTab.ibusy = false; }
       }, 700);
     };
