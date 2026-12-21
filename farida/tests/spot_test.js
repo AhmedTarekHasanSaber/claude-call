@@ -1,0 +1,65 @@
+// Build 24: her own name spotter (spot-core.js, faces-worker.js spotFeed). In node: (1) it learns a «name» from bursts
+// labelled by her NAS (synthetic 96-number embeddings: every «her name» burst holds the name's look among other speech),
+// arms only with enough of both, catches a new call and stays quiet on other speech; a wrong wake raises the line; it
+// survives a save / load in 1-byte numbers. (2) The two real models (vendor/oww-*.onnx): their shapes, 8 mel frames per
+// 80 ms, one embedding per step, the time. Run: node farida/tests/spot_test.js  (also run by page_ui.js)
+const fs = require('fs'), path = require('path');
+const A = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
+const C = require(path.join(A, 'spot-core.js'));
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); };
+let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const gauss = () => { let s = 0; for (let i = 0; i < 6; i++) s += rnd(); return s - 3; };
+const vec = (base, noise) => Array.from({ length: 96 }, (_, i) => (base ? base[i] : 0) + gauss() * noise);
+const NAME = vec(null, 1), NAME2 = vec(null, 1);   // her name's look, and a second piece of it
+const speech = () => vec(null, 1);                  // any other speech
+const call = () => { const b = []; for (let i = 0; i < 6; i++) b.push(speech()); b.push(vec(NAME, .35), vec(NAME2, .35)); for (let i = 0; i < 8; i++) b.push(speech()); return b; };
+const other = () => Array.from({ length: 16 }, speech);
+
+{
+  const M = C.Model(null);
+  for (let i = 0; i < 5; i++) M.add(call(), true);
+  for (let i = 0; i < 25; i++) M.add(other(), false);
+  M.build();
+  check(!M.armed, 'not armed with 5 calls: ' + JSON.stringify(M.stats()));
+  M.add(call(), true); M.add(call(), true); M.add(call(), true); M.build();
+  check(M.armed, 'armed with 8 calls and 25 others: ' + JSON.stringify(M.stats()));
+  check(M.hit(vec(NAME, .35), vec(NAME2, .35)), 'a new call is caught: ' + M.score(vec(NAME, .35), vec(NAME2, .35)) + ' line ' + M.line);
+  let fa = 0; for (let i = 0; i < 300; i++) if (M.hit(speech(), speech())) fa++;
+  check(fa === 0, 'other speech never wakes her: ' + fa + ' of 300');
+  check(!M.hit(vec(NAME, .35), speech()), 'one look alone is not enough (two in a row)');
+  const line = M.line, near = [vec(NAME, .9), vec(NAME2, .9)];
+  M.wrongWake([speech(), ...near, speech(), speech()]); M.build();
+  check(M.line >= line && M.wrong === 1, 'a wrong wake is learnt: the line stays or goes up ' + line + ' → ' + M.line);
+  const saved = JSON.parse(JSON.stringify(M.save())), M2 = C.Model(saved);
+  check(M2.pos.length === M.pos.length && M2.neg.length === M.neg.length && Math.abs(M2.line - M.line) < .02 && M2.armed === M.armed, 'save / load keeps it: ' + JSON.stringify(M2.stats()));
+  check(JSON.stringify(saved).length < 600000, 'what she keeps is small: ' + JSON.stringify(saved).length + ' bytes');
+  check(!JSON.stringify(saved).match(/[\u0600-\u06FF]/), 'no words kept');
+  check(!C.Model(null).hit(vec(NAME, .3), vec(NAME2, .3)), 'an empty model never fires');
+  const t0 = Date.now(); M.build(); console.log('learning (8 calls, 26 others): ' + (Date.now() - t0) + ' ms');
+}
+
+(async () => {
+  const ort = require(path.join(A, 'vendor', 'ort.wasm.min.js'));
+  ort.env.wasm.numThreads = 1; ort.env.logLevel = 'error'; ort.env.wasm.wasmPaths = path.join(A, 'vendor') + path.sep;
+  // the worker's own code, its spotFeed, on node's ort
+  global.self = global; global.ort = ort; global.handBase = '';
+  const src = fs.readFileSync(path.join(A, 'faces-worker.js'), 'utf8');
+  const sf = src.slice(src.indexOf('const SP = {'), src.indexOf('async function handle('));
+  const model = async (b, f) => new Uint8Array(fs.readFileSync(path.join(A, 'vendor', f)));
+  const opts = () => ({ executionProviders: ['wasm'] });
+  const spotFeed = new Function('ort', 'model', 'opts', 'handBase', sf + '; return spotFeed;')(ort, model, opts, '');
+  const a = new Float32Array(1280 * 15); for (let i = 0; i < a.length; i++) a[i] = Math.sin(i / 9) * 4000 * (i % 3000 < 1500 ? 1 : .2);
+  let t0 = Date.now(); const out = await spotFeed({ a: a.buffer, reset: true });
+  const ms = (Date.now() - t0) / 15;
+  check(out.length === 15, '15 steps → 15 answers: ' + out.length);
+  const got = out.filter(Boolean);
+  check(out.slice(0, 8).every((e) => e === null) && got.length >= 5, 'the first ~0.76 s fill the mel window, then one embedding a step: ' + got.length);
+  check(got.every((e) => e.length === 96 && e.every(Number.isFinite)), 'embeddings of 96 numbers');
+  const more = await spotFeed({ a: new Float32Array(1280 * 2).buffer, reset: false });
+  check(more.length === 2 && more.every(Boolean), 'a stream goes on without a reset');
+  console.log('timing (node, 1 wasm thread): ' + ms.toFixed(1) + ' ms an 80 ms step');
+  check(ms < 60, 'fast enough: ' + ms);
+  if (fails.length) { console.log('FAILS:\n' + fails.join('\n')); process.exit(1); }
+  console.log('no errors');
+})().catch((e) => { console.log('FAILS: ' + e.stack); process.exit(1); });

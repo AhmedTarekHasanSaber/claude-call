@@ -1,0 +1,92 @@
+// Build 24 (he said Dec 21: «عايزك تنزل local model عالتابلت … تتجاوب فجزء من الثانيه اول مايسمعوا اسمهم»): her own
+// name spotter, the pure part (node tests: spot_test.js). It learns «فريدة» from her house itself: every burst her NAS's
+// ears already judged (her name / not her) leaves its embeddings here (openWakeWord's speech embedding, 96 numbers per
+// 80 ms, made on the tablet: faces-worker.js spotFeed). No sound and no words are kept: only these numbers, 1 byte each.
+//  · templates: the embeddings of «her name» bursts that look alike ACROSS those bursts (her name is in every one, the
+//    rest of what was said isn't) and unlike anything in «not her» bursts;
+//  · a score = the best cosine to a template; two looks in a row (160 ms) must both pass the line;
+//  · the line = above every «not her» burst she kept (+ a margin), checked leaving each «her name» burst out: she only
+//    trusts herself (armed) with ≥ 6 «her name» and ≥ 20 «not her» bursts, catching ≥ half of hers that way.
+// Her NAS still checks every burst she woke on: a «not her» from it is learnt at once (the line goes up).
+(function (root) {
+  "use strict";
+  const DIM = 96, MAX_POS = 30, MAX_NEG = 100, PER_BAG = 24, NEG_RANK = 800, MARGIN = .03, MIN_LINE = .55;
+
+  function unit(v) { let s = 0; for (let i = 0; i < v.length; i++) s += v[i] * v[i]; s = Math.sqrt(s) || 1; const o = new Float32Array(v.length); for (let i = 0; i < v.length; i++) o[i] = v[i] / s; return o; }
+  function q8(v) { const u = unit(v), o = new Int8Array(u.length); for (let i = 0; i < u.length; i++) o[i] = Math.max(-127, Math.min(127, Math.round(u[i] * 127))); return o; }
+  function f8(q) { const o = new Float32Array(q.length); for (let i = 0; i < q.length; i++) o[i] = q[i] / 127; return unit(o); }
+  function cos(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  /** ≤ PER_BAG embeddings of a burst, evenly picked */
+  function thin(list) {
+    list = list.filter(Boolean);
+    if (list.length <= PER_BAG) return list;
+    const o = []; for (let i = 0; i < PER_BAG; i++) o.push(list[Math.floor(i * list.length / PER_BAG)]);
+    return o;
+  }
+  function pack(q) { let s = ""; for (let i = 0; i < q.length; i++) s += String.fromCharCode(q[i] & 255); return typeof btoa === "function" ? btoa(s) : Buffer.from(s, "binary").toString("base64"); }
+  function unpack(b) { const s = typeof atob === "function" ? atob(b) : Buffer.from(b, "base64").toString("binary"), o = new Int8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = (s.charCodeAt(i) << 24) >> 24; return o; }
+
+  function Model(saved) {
+    const M = { pos: [], neg: [], tpl: [], tplBag: [], line: 1, armed: false, recall: 0, wrong: 0, built: 0 };
+    if (saved && Array.isArray(saved.pos)) {
+      M.pos = saved.pos.map((b) => b.map((x) => f8(unpack(x))));
+      M.neg = (saved.neg || []).map((b) => b.map((x) => f8(unpack(x))));
+      M.wrong = +saved.wrong || 0;
+    }
+    /** a burst the NAS judged: its embeddings (arrays of 96, nulls skipped) and whether it was her name */
+    M.add = function (embs, called) {
+      const bag = thin(embs || []).map((e) => f8(q8(e)));
+      if (bag.length < 3) return false;
+      const to = called ? M.pos : M.neg;
+      to.push(bag); if (to.length > (called ? MAX_POS : MAX_NEG)) to.shift();
+      M.dirty = true; return true;
+    };
+    function best(e, tpl, skipBag) { let b = -1; for (let i = 0; i < tpl.length; i++) if (M.tplBag[i] !== skipBag) { const c = cos(e, tpl[i]); if (c > b) b = c; } return b; }
+    /** a burst's score: the best two looks in a row (both must pass), templates of `skipBag` left out */
+    function bagScore(bag, skipBag) {
+      let s = -1, prev = -1;
+      for (const e of bag) { const c = best(e, M.tpl, skipBag); s = Math.max(s, Math.min(prev, c)); prev = c; }
+      return s;
+    }
+    M.build = function () {
+      M.built++; M.dirty = false;
+      const P = M.pos, all = [].concat.apply([], M.neg), N = all.length <= NEG_RANK ? all : all.filter((_, i) => i % Math.ceil(all.length / NEG_RANK) === 0);
+      M.tpl = []; M.tplBag = [];
+      if (P.length < 2) { M.armed = false; M.line = 1; return; }
+      P.forEach((bag, bi) => {
+        const ranked = bag.map((e) => {
+          let across = 0;   // how alike it is to the other «her name» bursts (the mean of each one's best)
+          P.forEach((o, oi) => { if (oi !== bi) { let m = -1; for (const x of o) m = Math.max(m, cos(e, x)); across += m; } });
+          across /= P.length - 1;
+          let neg = -1; for (const x of N) neg = Math.max(neg, cos(e, x));
+          return { e, k: across - Math.max(neg, 0) * .9 };
+        }).filter((r) => r.k > 0).sort((a, b) => b.k - a.k).slice(0, 3);
+        for (const r of ranked) { M.tpl.push(r.e); M.tplBag.push(bi); }
+      });
+      let negTop = -1; for (const bag of M.neg) negTop = Math.max(negTop, bagScore(bag, -1));
+      M.line = Math.max(MIN_LINE, negTop + MARGIN);
+      const ps = P.map((bag, bi) => bagScore(bag, bi));
+      M.recall = ps.length ? ps.filter((s) => s >= M.line).length / ps.length : 0;
+      M.armed = P.length >= 6 && M.neg.length >= 20 && M.recall >= .5 && M.tpl.length > 0;
+    };
+    /** one look: the score of the last two embeddings (null until there are two) */
+    M.score = function (prev, cur) { if (!prev || !cur || !M.tpl.length) return -1; return Math.min(best(unit(prev), M.tpl, -2), best(unit(cur), M.tpl, -2)); };
+    M.hit = (prev, cur) => M.armed && M.score(prev, cur) >= M.line;
+    /** she woke on a burst that the NAS then said wasn't her name: learnt like any «not her», counted */
+    M.wrongWake = function (embs) { M.wrong++; return M.add(embs, false); };
+    M.save = () => ({ pos: M.pos.map((b) => b.map((e) => pack(q8(e)))), neg: M.neg.map((b) => b.map((e) => pack(q8(e)))), wrong: M.wrong });
+    /** what build() found, to carry from a worker (spot.js learns off the page's thread) */
+    M.built0 = () => ({ tpl: M.tpl.map((e) => Array.from(e)), tplBag: M.tplBag, line: M.line, recall: M.recall, armed: M.armed });
+    M.apply = (r) => { M.tpl = r.tpl.map((e) => Float32Array.from(e)); M.tplBag = r.tplBag; M.line = r.line; M.recall = r.recall; M.armed = r.armed; M.dirty = false; M.built++; };
+    M.stats = () => ({ p: M.pos.length, n: M.neg.length, t: M.tpl.length, line: +M.line.toFixed(3), rec: +M.recall.toFixed(2), armed: M.armed, wrong: M.wrong });
+    if (M.pos.length) M.build();
+    return M;
+  }
+  const api = { Model, unit, cos, q8, f8, pack, unpack, DIM };
+  root.SpotCore = api;
+  // in a worker: one learning a message ({saved} in, what it found out)
+  if (typeof importScripts === "function" && typeof window === "undefined" && typeof onmessage !== "undefined") {
+    onmessage = (ev) => { try { const M = Model(ev.data.saved); M.build(); postMessage({ ok: true, r: M.built0() }); } catch (e) { postMessage({ ok: false, err: String(e) }); } };
+  }
+  if (typeof module === "object" && module.exports) module.exports = api;
+})(typeof self !== "undefined" ? self : this);

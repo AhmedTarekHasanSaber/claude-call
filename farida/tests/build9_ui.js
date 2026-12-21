@@ -296,6 +296,20 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return { n, has: Fx.names.includes('l_happy_hop'), play: Fx.play('l_happy_hop', { tool: true }) }; });
   check(lm.n === 1 && lm.has && lm.play, 'I3: a learned move: ' + JSON.stringify(lm));
   fails.push(...errs);
+  // I4. build 24: her own ears: a name spotted on the tablet opens a talk at once (why: her name), told she said «نعم؟»
+  //     when her kept clip is there; her heartbeat carries sp / spl / spn
+  const sp = await page.evaluate(async () => {
+    const S = Talk.S; if (window.Lamp) Lamp.wake();
+    const hb0 = (window.FaridaTalkHb || (() => null))();
+    S.cand = { id: 'bx', from: Ears.n - 30, at: Ears.n - 30, next: 1e9, lastTo: Ears.n - 30, wins: 0, token: false, sent: false, ended: false };
+    const st0 = S.state;
+    Spot._fire({ n: Ears.n, burst: S.cand.from });
+    await new Promise((r) => setTimeout(r, 300));
+    return { st0, st: S.state, why: S.openWhy, spot: S.spot, has: typeof Spot.stats === 'function', stats: Spot.stats(), logs: S.logs.slice(-6).join(' | '), };
+  });
+  check(sp.st0 === 'idle' && sp.st !== 'idle' && sp.why === 'her name' && sp.spot === 1, 'I4: her own ears open a talk: ' + JSON.stringify(sp));
+  check(/heard on the tablet/.test(sp.logs), 'I4: her log says how she heard: ' + sp.logs);
+  await page.evaluate(() => { try { Talk.close('test'); } catch (e) {} });
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));
   await b.close();

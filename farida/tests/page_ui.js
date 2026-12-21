@@ -139,7 +139,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   // 10. her face memory (phase 2): the pure parts + the real models in node, then the page with real photos and a fake feed
   // 14. build 9 (the plug core and its parts: office, prayer, body / moments, morning, what's new; build9_ui) and each part's own test in node (Cairo time)
   const CAIRO = { TZ: 'Africa/Cairo' };
-  for (const [f, ms, env] of [['voice_ui.js', 180000], ['faces_test.js', 120000], ['faces_ui.js', 300000], ['hands_test.js', 120000], ['shush_ui.js', 600000], ['wake_ui.js', 400000], ['build8_ui.js', 300000],
+  for (const [f, ms, env] of [['voice_ui.js', 180000], ['faces_test.js', 120000], ['faces_ui.js', 300000], ['hands_test.js', 120000], ['spot_test.js', 120000], ['shush_ui.js', 600000], ['wake_ui.js', 400000], ['build8_ui.js', 300000],
     ['build9_ui.js', 300000], ['plug_test.js', 120000, CAIRO], ['office_test.js', 120000, CAIRO], ['prayer_test.js', 120000, CAIRO], ['morning_test.js', 120000, CAIRO], ['body_test.js', 120000, CAIRO], ['smile_test.js', 60000], ['mind_test.js', 60000], ['seen_test.js', 120000, CAIRO], ['seen_ui.js', 180000],
     ['ears_test.js', 120000], ['wake2_test.js', 120000], ['eyes_ui.js', 300000], ['quit_ui.js', 300000]]) {
     const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: ms, env: env ? Object.assign({}, process.env, env) : process.env });

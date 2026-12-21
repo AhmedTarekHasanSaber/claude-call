@@ -131,22 +131,45 @@ async function shushCheck(m) {
     if (s.ok || !out.fw) { out.ok = s.ok; out.why = s.why; out.fw = s.fw; out.tipPx = s.tipPx; out.deg = s.deg; out.tip = s.tip; out.across = s.across; }
     if (s.ok) break;
   }
-  // build 23: the «camera» gesture: two palms at the face's height, each read once (only when no «shh» was seen)
-  if (!out.ok && palms.length >= 2 && m.faces.length) {
-    const f = m.faces[0], F = f.lm && f.lm.length >= 10 ? H.faceFrame(f.lm) : null;
-    const at = F && F.w >= 8 ? palms.filter((p) => { const c = F.at([(p.x1 + p.x2) / 2, (p.y1 + p.y2) / 2]); return Math.abs(c[0]) <= 7 && c[1] >= -4 && c[1] <= F.noseUp + 5; }).slice(0, 2) : [];
-    if (at.length === 2) {
-      const hs = [];
-      for (const p of at) {
-        const c = H.handCrop(full, m.fw, m.fh, p);
-        const r = await hand.run({ input_1: new ort.Tensor("float32", c.data, [1, H.HAND, H.HAND, 3]) });
-        if (r.Identity_1.data[0] >= .7) hs.push(H.handDecode(r.Identity.data, c));
-      }
-      const cf = hs.length === 2 ? H.cameraFrame(f, hs[0], hs[1]) : { ok: false, why: "hands unsure" };
-      out.cam = { ok: cf.ok, why: cf.why, tipPx: cf.tipPx, fw: cf.fw };
+  // build 23.1: the «camera» gesture, in front of his eye: each palm (≤ 2) read, with or without a face (his hands hide it)
+  if (!out.ok && palms.length) {
+    const f = m.faces.find((x) => x.lm && x.lm.length >= 10) || null, hs = [];
+    for (const p of palms.slice(0, 2)) {
+      const c = H.handCrop(full, m.fw, m.fh, p);
+      const r = await hand.run({ input_1: new ort.Tensor("float32", c.data, [1, H.HAND, H.HAND, 3]) });
+      if (r.Identity_1.data[0] >= .6) hs.push(H.handDecode(r.Identity.data, c));
     }
+    const cf = hs.length ? H.camera(f, hs) : { ok: false, why: "hands unsure", n: 0 };
+    out.cam = { ok: cf.ok, why: cf.why, tipPx: cf.tipPx, fw: cf.fw };
   }
   out.ms = Math.round(performance.now() - t0); out.msPalm = Math.round(tPalm);
+  return out;
+}
+
+/** build 24 (he said Dec 21 «local model عالتابلت … تتجاوب فجزء من الثانيه اول ماتسمع اسمها»): her own name spotter.
+ *  openWakeWord's two small models (vendor/oww-mel.onnx, vendor/oww-emb.onnx, Apache-2.0) on the same runtime as her
+ *  faces: 80 ms of sound (1280 samples at 16 kHz, int16 scale) in → 8 mel frames (+ the 480 samples before as context)
+ *  → one 96-number embedding of the last 0.76 s. Nothing leaves the tablet; spot-core.js learns her name from them. */
+const SP = { mel: null, emb: null, tail: new Float32Array(480), mels: [] };
+async function spotFeed(m) {
+  if (!SP.mel) {
+    SP.mel = await ort.InferenceSession.create(await model(m.base || handBase, "oww-mel.onnx"), opts());
+    SP.emb = await ort.InferenceSession.create(await model(m.base || handBase, "oww-emb.onnx"), opts());
+  }
+  if (m.reset) { SP.tail = new Float32Array(480); SP.mels = []; }
+  const a = new Float32Array(m.a), out = [];
+  for (let o = 0; o + 1280 <= a.length; o += 1280) {
+    const x = new Float32Array(1760); x.set(SP.tail, 0); x.set(a.subarray(o, o + 1280), 480);
+    SP.tail = a.slice(o + 800, o + 1280);
+    const r = await SP.mel.run({ input: new ort.Tensor("float32", x, [1, 1760]) });
+    const d = r.output.data;
+    for (let i = 0; i + 32 <= d.length; i += 32) { const f = new Float32Array(32); for (let k = 0; k < 32; k++) f[k] = d[i + k] / 10 + 2; SP.mels.push(f); }
+    if (SP.mels.length > 76) SP.mels.splice(0, SP.mels.length - 76);
+    if (SP.mels.length < 76) { out.push(null); continue; }
+    const w = new Float32Array(76 * 32); SP.mels.forEach((f, i) => w.set(f, i * 32));
+    const e = await SP.emb.run({ input_1: new ort.Tensor("float32", w, [1, 76, 32, 1]) });
+    out.push(Array.from(e.conv2d_19.data));
+  }
   return out;
 }
 
@@ -154,6 +177,7 @@ async function handle(m, reply) {
   try {
     if (m.op === "init") { handBase = m.base; const w = await init(m.base, m.ort); reply({ op: "ready", ort: w, simd: w === "native" ? false : simd() }); return; }
     if (m.op === "hands-init") { await loadHands(m.base || handBase); reply({ op: "result", id: m.id }); return; }
+    if (m.op === "spot") { const e = await spotFeed(m); reply({ op: "result", id: m.id, emb: e }); return; }
     if (m.op === "shush") { const r = await shushCheck(m); reply({ op: "result", id: m.id, shush: r }); return; }
     if (m.op === "check") { const r = await check(m); reply({ op: "result", id: m.id, faces: r.faces, ms: r.ms }); return; }
   } catch (err) { reply({ op: "error", id: m.id, error: String((err && err.message) || err).slice(0, 200) }); }

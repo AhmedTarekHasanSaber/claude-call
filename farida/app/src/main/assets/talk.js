@@ -72,13 +72,14 @@
     // build 23: the last window a policy refused (checked after all if a face comes within 5 s), Google's own pause (away:
     // an hour after a timeout / 429), ف-ر-د words not taken as her name, deaf (nothing can hear her name), the last try
     // to open while backing off, the page's start (her heartbeat's `pup`)
-    refused: null, gOffUntil: 0, nm: 0, oq: 0, nu: 0, real: false, openWhy: "", nr: 0, wc: 0, nrAt: [], offN: 0, deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
+    refused: null, spot: 0, spw: 0, spotSaid: 0, spotC: null, spotYes: false, gOffUntil: 0, nm: 0, oq: 0, nu: 0, real: false, openWhy: "", nr: 0, wc: 0, nrAt: [], offN: 0, deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
   };
   const log = (line) => {
     const s = new Date().toISOString().slice(11, 19) + " " + line;
     S.logs.push(s); if (S.logs.length > 300) S.logs.shift();
     try { NAT && NAT.log && NAT.log("talk: " + line); } catch (e) {}
   };
+  window.FaridaLog = log;   // build 24: spot.js writes to her log too
 
   // ---- the line under her eyes, and her ears' light
   function note(text) { clearTimeout(note.t); const el = $("note"); if (!el) return; el.textContent = text || ""; el.classList.toggle("on", !!text); }
@@ -434,6 +435,7 @@
   }
   function awakeNote(why0) {
     if (why0 === "greet") return "\n\n(إنتي اللي بدأتي الكلام: شفتي حد تعرفيه قدامك، سلّمي عليه وبس. لو رد عليكي كمّلي معاه عادي، ولو ماردش اسكتي.)";
+    if (why0 === "her name" && S.spotYes) return "\n\n(لسه نادالك باسمك وإنتي قلتيله «نعم؟» بصوتك خلاص. لو قال اسمك بس، متقوليش حاجة واستني كلامه؛ لو طلب حاجة ردّي عليها على طول. بعد كده الكلام بينكم عادي من غير ما يقول اسمك تاني، لحد ما يودّعك أو يسكت.)";
     return why0 === "tap" ? "" : "\n\n(لسه نادالك باسمك: ردّي عليه على طول. بعد كده الكلام بينكم عادي من غير ما يقول اسمك تاني، لحد ما يودّعك أو يسكت.)";
   }
   /** what happened while she couldn't talk (a greeting by name, «انت مين؟», «خلاص عرفتك»): said in her first answer */
@@ -581,6 +583,7 @@
   }
   function onEnd(ev) {
     S.barge = null;
+    if (S.spotC && S.spotC.from === ev.from) spotVerify(S.spotC, ev.to);
     const c = S.cand;
     if (!c || !c.id) return;
     c.ended = true;
@@ -769,6 +772,7 @@
     catch (e) { r = null; log("check: " + String((e && e.message) || e).slice(0, 80)); }
     finally { S.checking--; Q.busy = null; Q.lastAnswer = Date.now(); }
     const called = !!r && heard(r, Date.now() - t0, w);
+    if (r && window.Spot) { try { Spot.label(cut.from, w.to, called); } catch (e) {} }   // build 24: her own ears learn from it
     if (perk && !called) faceCall("perk", false);
     if (called) wakeByName(c, w);
     else if (writing() && S.state === "idle" && S.lastHeardText && /\p{L}/u.test(S.lastHeardText)) writeTalk(S.lastHeardText, false);   // 22.5: the written talk goes on without her name
@@ -839,6 +843,41 @@
     open(Math.max(Ears.oldest(), c.from, w.from - 50), null, "her name", bo ? { pastBackoff: true } : undefined);
   }
 
+
+  // ---- build 24 (Dec 21, «local model عالتابلت … تتجاوب فجزء من الثانيه اول مايسمعوا اسمهم»): her own ears
+  //      (spot.js) heard her name on the tablet: she wakes at once from the burst's start, says «نعم؟» in her own kept
+  //      voice if he stops after her name, and her NAS still checks that burst (a «not her» is learnt, counted `spw`).
+  function spotWake(hit) {
+    const c = S.cand;
+    if (!c || S.state !== "idle" || Math.abs(c.from - hit.burst) > 25 || (window.Shush && Shush.silent) || window.FaridaAsleep) return;
+    const voice = (S.conf && S.conf.voice) || S.voice;
+    S.spot++; S.spotC = { from: c.from, at: Date.now(), n: hit.n };
+    S.spotYes = !!(window.Spot && Spot.hasYes(voice));
+    S.wakeText = "";
+    log("her name, heard on the tablet (" + Math.round((hit.n - c.from) * 20) + " ms into the burst)");
+    wakeByName(c, { from: c.from, to: Ears.n });
+    const said = S.spotYes;
+    S.spotYes = false;
+    if (!said || S.state === "idle") return;
+    // «نعم؟» only when he stopped after her name (a whole ask goes straight to her answer)
+    const t0 = Date.now(), look = () => {
+      if (S.state === "idle" || Date.now() - t0 > 1200) return;
+      if (Ears.speaking) return void setTimeout(look, 100);
+      if (Spot.yes()) { S.spotSaid++; S.aiAt = Date.now() + 700; }
+    };
+    setTimeout(look, 250);
+  }
+  /** the burst she woke on, to her NAS's ears anyway: her own ears learn either way */
+  async function spotVerify(sc, to) {
+    S.spotC = null;
+    if (!earsOn() || !window.Spot) return;
+    try {
+      const cut = trimWin(Math.max(sc.from, Ears.oldest()), to), r = await earsCheck(cut.pcm, { from: sc.from, to, near: true, at: Date.now() });
+      if (!r) return;
+      if (r.name) Spot.label(cut.from, to, true);
+      else { S.spw++; Spot.wrongWake(cut.from, to); log("her own ears were wrong: the NAS heard «" + String(r.text || "").slice(0, 30) + "»"); }
+    } catch (e) { /* the NAS couldn't: nothing learnt */ }
+  }
 
   // ---- 22.5 (Dec 21, «لو الصوت بايظ تكتبلي الكلام تحت بنفس الطريقه دي ك نوع تاني من التواصل»): when her voice can't
   //      (today's minutes / talks used, Google's daily voice quota, Live backing off) she still hears him (her NAS ears'
@@ -1325,7 +1364,10 @@
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
       vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
-      sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n };
+      sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
+      // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
+      // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
+      ...((s) => s ? { sp: [s.p, s.n, s.t, s.armed ? 1 : 0, s.yes ? 1 : 0].join("."), spl: [s.line, s.rec, s.ms].join("/"), spn: [s.hits, S.spot, S.spw, S.spotSaid].join(".") } : { sp: "-" })(window.Spot ? Spot.stats() : null) };
   }
   function polText() {
     try { const p = window.Office && typeof Office.pol === "function" ? String(Office.pol()) : "-"; return p.replace(/[^A-Za-z0-9._/-]/g, "").slice(0, 24) || "-"; } catch (e) { return "-"; }
@@ -1361,6 +1403,15 @@
   { const c = confCached(); if (c) { S.conf = c; S.confSrc = "cache"; } }   // she can talk at once, the NAS refreshes it
   loadConfig().then(loadConf, loadConf);
   if (window.Ears) { Ears.on("start", onStart); Ears.on("end", onEnd); Ears.on("frame", onFrame); }
+  if (window.Spot) {   // build 24: her own ears
+    Spot.when = () => S.state === "idle";
+    Spot.onHit(spotWake);
+    setTimeout(function yes() {   // her «نعم؟» once, in her call voice (kept on the tablet after that)
+      const c = S.conf;
+      if (c && c.key && !(window.Shush && Shush.silent)) Spot.makeYes(c.key, c.voice || S.voice, ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]);
+      if (!Spot.hasYes((c && c.voice) || S.voice)) setTimeout(yes, 30 * 60000);
+    }, 90000);
+  }
   minutes();
   tapHook();
 })();

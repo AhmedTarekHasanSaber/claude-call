@@ -318,6 +318,10 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   the «camera» hand gesture → a photo (`cameraFrame`); away the cameras as stills (`/farida/still/<cam>.jpg`), her mind
   learns from his calls and reviews her own talks («درس:»), the house's readings cached on the tablet, a new move a night
   (`moves_learn`, `/farida/moves.json`, `Fx.learn`), the wallpaper set once.
+  22.9 (versionCode 31): the camera gesture in front of his eye (`HandsCore.camera`: two L hands, face hidden or not, or
+  one L at an eye); heartbeat `camn`, `camw`.
+  Build 24 p1 (versionCode 31): her own name spotter on the tablet (`spot.js`/`spot-core.js`, vendor/oww-*.onnx), learns
+  «فريدة» from the NAS-judged bursts, wakes at once when armed (`spotWake`), «نعم؟» in her kept voice; heartbeat sp/spl/spn.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

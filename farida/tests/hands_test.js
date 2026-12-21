@@ -27,6 +27,17 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   check(!H.cameraFrame(face, L(0), L(0)).ok, 'camera gesture: both hands in one place: no');
   const low = L(1).map(([x, y]) => [x, y + 400, 0]);
   check(!H.cameraFrame(face, L(0), low).ok, 'camera gesture: a hand far below the face: no');
+  // build 23.1: in front of his eye (he said «قدام عيني»): his hands hide his face
+  const sh = (h, dx, dy) => h.map(([x, y]) => [x + dx, y + dy, 0]);
+  check(H.camera(null, [L(0), L(1)]).ok, 'camera 23.1: two L hands, no face seen: ' + JSON.stringify(H.camera(null, [L(0), L(1)])));
+  check(H.camera(face, [sh(L(0), 60, -60), sh(L(1), -60, -60)]).ok, 'camera 23.1: two L hands close, over the eyes');
+  const atEye = sh(L(0), 100, -80);   // the L's corner at his left eye
+  check(H.camera(face, [atEye]).ok, 'camera 23.1: one L hand at the eye: ' + JSON.stringify(H.camera(face, [atEye])));
+  check(!H.camera(face, [L(0)].map((h) => sh(h, -150, 250))).ok, 'camera 23.1: one L hand far from the eye: no');
+  check(!H.camera(null, [L(0)]).ok, 'camera 23.1: one L hand and no face: no');
+  check(!H.camera(face, [L(0), L(0)]).ok, 'camera 23.1: one hand read twice: no');
+  check(!H.camera(face, [open, sh(open, 300, 0)]).ok, 'camera 23.1: two open hands (a wave): no');
+  check(!H.camera(face, [L(0), sh(L(1), 3000, 0)]).ok, 'camera 23.1: hands far apart: no');
 }
 // ---- 1. the anchors: 2016, cell centres, 2 per cell on 24x24 then 6 per cell on 12x12 (checked against OpenCV Zoo's list)
 {

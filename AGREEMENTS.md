@@ -1540,6 +1540,27 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       her memory). The wallpaper (her eyes on black) is set once as home + lock (`MainActivity.wallpaperOnce`,
       SET_WALLPAPER, prefs `wallpaperV`). Tests: NAS `test_cams_stills_away`, `test_mind_learns_from_calls`,
       `test_moves_learned_nightly`; `build9_ui.js` I2 / I3; `web/tests/farida_tab_ui.js` (moves, calls).
+  - 22.9 (versionCode 31, Dec 21, «لما بعمل بايدي صوره كاميرا قدام عيني مش بتفهم انها المفروض تاخد صوره»): the camera
+    gesture as he does it, IN FRONT OF HIS EYE (`HandsCore.camera`): two «L» hands near each other or apart, his face
+    seen or hidden behind them, or one «L» hand with its corner at an eye; palms anywhere are read (≤ 2), the hand check
+    keeps going while palms are up even with no face (up to 10 s on his last face). Held 0.8 s → `Photo.take(3)`.
+    Heartbeat `camn` (ok/looks), `camw` (why not). Test `hands_test.js` 0 (23.1 cases).
+  - Build 24 part 1 (versionCode 31, Dec 21, «عايزك تنزل local model عالتابلت … تتجاوب فجزء من الثانيه اول مايسمعوا
+    اسمهم»; he chose on the phone «ابدأ بالاتنين»: her own name spotter + her «نعم؟»): faces were already on the tablet.
+    · `spot.js` + `spot-core.js`: openWakeWord's mel + speech-embedding models (vendor/oww-*.onnx, Apache-2.0, ~2.4 MB)
+      on her faces' runtime (faces-worker.js `spotFeed`, native ORT on the MatePad), only while someone speaks and no
+      talk is open: one 96-number embedding every 80 ms. It LEARNS «فريدة» from every burst her NAS judged (her name /
+      not her): templates = what her name bursts share and the others don't; the line sits over every «not her» burst;
+      armed only with ≥ 6 names, ≥ 20 others and ≥ half of hers caught (leave-one-out). Kept: only these numbers, 1 byte
+      each (localStorage "spotModel"); never sound or words. Learning runs in a Worker (the page in the fallback).
+    · armed + two looks in a row over the line → `spotWake` opens the talk at once from the burst's start (~1 s after
+      the word, not 3+); her NAS still checks that burst: «not her» = learnt at once (`spw`), «her name» = learnt.
+    · «نعم؟» in her own voice: made once by Gemini's TTS in her call voice (localStorage "spotYes", needs no internet
+      after), played only when he stops after her name; the talk is told she said it (a bare name → she waits).
+    · heartbeat `sp` (names.others.templates.armed.yes), `spl` (line/catch share/ms a step), `spn` (hits.wakes.wrong.
+      نعم said). Tests: `spot_test.js` (learning, arming, no false wakes, save/load, the real models), build9_ui I4.
+    · next (part 2, his third point): understanding and answering from the house when the internet is down (the NAS's
+      whisper + the Dynabook's ollama + an offline voice).
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the

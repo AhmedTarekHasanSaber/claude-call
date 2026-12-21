@@ -594,6 +594,8 @@
   // ---- the camera → the worker (≤ 3 checks a second, only while someone may be there)
   const big = document.createElement("canvas"), small = document.createElement("canvas");
   const bctx = big.getContext("2d", { willReadFrequently: true }), sctx = small.getContext("2d", { willReadFrequently: true });
+  /** build 24: her name spotter's sound → embeddings (faces-worker.js spotFeed), on her face models' runtime */
+  window.FacesSpot = (a, reset) => S.state === "on" ? ask({ op: "spot", a: a.buffer, reset: !!reset, base: BASE }, [a.buffer]).then((r) => r.emb) : Promise.reject(new Error("models not ready"));
   function ask(msg, transfer) {
     return new Promise((ok, no) => {
       const id = ++S.seq; msg.id = id;
@@ -647,8 +649,10 @@
     const sn = window.Senses, v = sn && sn.video, now = Date.now();
     if (!v || v.readyState < 2 || !v.videoWidth || (sn.lum >= 0 && sn.lum < 10)) return;
     const fresh = S.tracks.filter((t) => t.lm && now - t.lmAt < 1500).map((t) => ({ lm: t.lm }));
-    if (!fresh.length && S.lastFace && now - S.lastFace.at < 4000 && now - S.lastCheck < 6000) fresh.push({ lm: S.lastFace.lm });   // a finger may hide her face a moment
-    if (!fresh.length) { if (H.holder) H.holder.reset(); return; }
+    const handsUp = H.palmAt && now - H.palmAt < 4000;
+    if (!fresh.length && S.lastFace && now - S.lastFace.at < (handsUp ? 10000 : 4000) && now - S.lastCheck < 12000) fresh.push({ lm: S.lastFace.lm });   // a finger / his hands may hide her face a moment
+    // build 23.1: his hands in front of his eyes (the camera) hide his face: while palms are up, keep looking without one
+    if (!fresh.length && !handsUp && !(S.tracks.length || (S.lastFace && now - S.lastFace.at < 30000))) { if (H.holder) H.holder.reset(); return; }
     // a hand near a mouth is looked at quickly day AND night: the Holder wants 4 looks within 3 s, so the night's 1.5 s
     // cadence alone could never hold the pose (build 9: the gesture didn't work 23:00-06:00)
     if (now - H.last < ((H.near && now - H.near < 2000) || (H.palmAt && now - H.palmAt < 3000) ? 260 : night() ? 1500 : 1000)) return;
@@ -664,7 +668,7 @@
       if (x.palms && x.palms.length) H.palmAt = Date.now();   // build 13: a hand up: look quickly, it may be waving
       try { window.Wave && Wave.push(Date.now(), x.palms || []); } catch (e) {}
       if (!H.camHolder) H.camHolder = HC.Holder();   // build 23: the «camera» gesture held → her photo with the flash
-      if (x.cam) H.camWhy = x.cam.why;
+      if (x.cam) { H.camWhy = x.cam.why; H.camN = (H.camN || 0) + 1; if (x.cam.ok) H.camOk = (H.camOk || 0) + 1; }
       if (H.camHolder.push(Date.now(), x.cam || { ok: false }) && window.Photo && !Photo.busy && now - (H.camAt || 0) > 20000 && !window.FaridaAsleep) {
         H.camAt = Date.now(); H.cams = (H.cams || 0) + 1; log("camera gesture: held, a photo");
         Photo.take(3).then((r) => { try { const el = document.getElementById("note"); if (el && r) { el.textContent = r.ok ? "اتصوّرت ✓" : r.say; el.classList.add("on"); setTimeout(() => { el.textContent = ""; el.classList.remove("on"); }, 4000); } } catch (e) {} });
@@ -777,7 +781,7 @@
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
         here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length,
-        sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", camg: S.hand.cams || 0 };
+        sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },
     ready: null,

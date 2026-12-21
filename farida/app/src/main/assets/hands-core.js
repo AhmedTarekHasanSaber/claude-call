@@ -196,6 +196,32 @@
     return r;
   }
 
+  /** build 23.1 (he said «لما بعمل بايدي صوره كاميرا قدام عيني مش بتفهم»): the camera as he really does it, IN FRONT OF
+   *  HIS EYE: two «L» hands making a frame (near each other or apart, with or without his face seen: the hands hide it),
+   *  or one «L» hand at an eye (his face seen in the last seconds). → {ok, why, tipPx, fw, n} */
+  function camera(face, hands) {
+    const r = { ok: false, why: "", n: hands ? hands.length : 0 };
+    hands = (hands || []).filter(Boolean);
+    if (!hands.length) { r.why = "no hand"; return r; }
+    const L = hands.map(frameL), good = hands.filter((h, i) => L[i].ok);
+    if (good.length >= 2) {
+      const a = good[0], b = good[1], la = dist(a[5], a[8]), lb = dist(b[5], b[8]), len = (la + lb) / 2;
+      const dx = Math.abs(a[5][0] - b[5][0]), dy = Math.abs(a[5][1] - b[5][1]);
+      if (dx < .25 * len && dy < .25 * len) { r.why = "one hand twice"; return r; }
+      if (Math.hypot(dx, dy) > 7 * len) { r.why = "hands far apart"; return r; }
+      r.ok = true; r.why = "ok 2"; r.fw = len * 1.6;
+      r.tipPx = [(a[5][0] + b[5][0]) / 2, (a[5][1] + b[5][1]) / 2]; return r;
+    }
+    if (good.length === 1 && face && face.lm) {
+      const h = good[0], len = dist(h[5], h[8]), lm = face.lm, F = faceFrame(lm);
+      const corner = [(h[4][0] + h[8][0] + h[5][0]) / 3, (h[4][1] + h[8][1] + h[5][1]) / 3];
+      const eye = Math.min(dist(corner, [lm[0], lm[1]]), dist(corner, [lm[2], lm[3]]));
+      if (F.w >= 8 && eye <= Math.max(2.5 * F.w, 1.2 * len)) { r.ok = true; r.why = "ok 1"; r.fw = len * 1.6; r.tipPx = corner; return r; }
+      r.why = "one L not at the eye"; return r;
+    }
+    r.why = "not L: " + L.map((x) => x.why).join(" / "); return r;
+  }
+
   /** the gesture must be held: ≥ 4 of the last 6 looks said yes, over ≥ 0.8 s, and the fingertip stayed within one mouth
    *  width of where it was. push(t ms, shush result) → true the moment it counts. */
   function Holder(opts) {
@@ -216,6 +242,6 @@
     };
   }
 
-  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, cameraFrame, Holder, iou };
+  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, cameraFrame, camera, Holder, iou };
   if (typeof module === "object" && module.exports) module.exports = api; else root.HandsCore = api;
 })(typeof self !== "undefined" ? self : this);
