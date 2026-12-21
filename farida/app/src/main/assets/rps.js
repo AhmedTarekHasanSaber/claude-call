@@ -43,7 +43,7 @@
       if (!his) {
         show("<div style='font-size:.55em'>مشفتش إيدك</div>"); face((F) => F.set("confused", 2000));
         setTimeout(() => show(""), 2600);
-        return { result: `مشفتش إيده قدام الكاميرا (أو مكانتش واضحة). إنتي كنتي هتلعبي ${AR[mine]}. قوليله يرفع إيده قدام عينيكي أوضح ونلعب تاني.` };
+        return { result: `مشفتش إيده قدام الكاميرا (أو مكانتش واضحة). إنتي كنتي هتلعبي ${AR[mine]}. قوليله يرفع إيده قدام عينيكي أوضح ونلعب تاني.`, say: "مشفتش إيدك، ارفعها قدام عينيا ونلعب تاني" };
       }
       const res = his === mine ? "tie" : BEATS[mine] === his ? "me" : "him";
       R.last = res; if (res === "me") R.wins++; else if (res === "him") R.losses++; else R.ties++;
@@ -53,7 +53,8 @@
       else face((F) => F.set("surprised", 1500));
       setTimeout(() => show(""), 3200);
       const who = res === "tie" ? "تعادل" : res === "me" ? "إنتي كسبتي" : "هو كسب";
-      return { result: `هو لعب ${AR[his]} وإنتي ${AR[mine]}: ${who}. (النتيجة لحد دلوقتي: إنتي ${R.wins}، هو ${R.losses}، تعادل ${R.ties}.) قوليله النتيجة بالمصري بخفة دم في جملة، واسأليه لو عايز دور تاني.` };
+      const say = `إنت ${AR[his]} وأنا ${AR[mine]}، ${res === "tie" ? "تعادل!" : res === "me" ? "كسبتك!" : "كسبتني!"}`;
+      return { say, result: `هو لعب ${AR[his]} وإنتي ${AR[mine]}: ${who}. (النتيجة لحد دلوقتي: إنتي ${R.wins}، هو ${R.losses}، تعادل ${R.ties}.) قوليله النتيجة بالمصري بخفة دم في جملة، واسأليه لو عايز دور تاني.` };
     } finally { R.busy = false; }
   }
   R.tool = async (a) => {
@@ -76,11 +77,11 @@
         await R.wait(100);
       }
       const ks = Object.keys(seen); R.counts++;
-      if (!ks.length) { show("<div style='font-size:.55em'>مشفتش إيدك</div>"); setTimeout(() => show(""), 2400); return { result: "مشفتش إيده قدام كاميرتك. قوليله يرفع إيده قدام عينيكي أوضح وتعدّي تاني." }; }
+      if (!ks.length) { show("<div style='font-size:.55em'>مشفتش إيدك</div>"); setTimeout(() => show(""), 2400); return { result: "مشفتش إيده قدام كاميرتك. قوليله يرفع إيده قدام عينيكي أوضح وتعدّي تاني.", say: "مشفتش إيدك، ارفعها قدام عينيا" }; }
       const n = +ks.sort((a, b) => seen[b] - seen[a])[0];
       show(`<div style='font-size:1.6em'>${arNum(n)}</div>`); face((F) => { F.set("happy", 1800); F.bounce(); });
       setTimeout(() => show(""), 2600);
-      return { result: `شايفة ${n} ${n === 1 ? "صباع" : n === 2 ? "صباعين" : "صوابع"} مرفوعين${hands > 1 ? " (بإيدين)" : ""}. قوليله العدد بالمصري، ولو طفل شجّعيه.` };
+      return { say: `إنت رافع ${n} ${n === 1 ? "صباع" : n === 2 ? "صباعين" : "صوابع"}`, result: `شايفة ${n} ${n === 1 ? "صباع" : n === 2 ? "صباعين" : "صوابع"} مرفوعين${hands > 1 ? " (بإيدين)" : ""}. قوليله العدد بالمصري، ولو طفل شجّعيه.` };
     } finally { R.busy = false; }
   };
   R._show = show; R._read = readHand;

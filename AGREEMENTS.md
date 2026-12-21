@@ -1821,6 +1821,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     And her eyes while she talks (face.js, Andrist et al. HRI 2014 «Conversational Gaze Aversion»; Kendon 1967): her
     turn starts with a short look away (planning), then back at him; while she speaks she looks away every ~3.5–6 s
     (0.7–1.2 s), while she listens every ~5.5–9.5 s, as before. `Face.aversions` counts the turn starts. touch_ui 19.
+    24.27 (versionCode 49, night of Dec 21): her hand games with NO internet. /farida/think answers «حجرة ورقة مقص» /
+    «كام صباع» with {text: "", tool: rps | count_fingers}; the tablet (talk.js `LOCAL_TOOLS`) plays it on its own and
+    shows + says (the tablet's voice, never while silent) the game's own short line (`say` in rps.js results). Only
+    these local tools ever run from the house's answer. Tests test_farida2 think_games_offline, build9_ui I5b.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

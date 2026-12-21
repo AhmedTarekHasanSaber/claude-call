@@ -1143,6 +1143,13 @@
         const calls = parts.filter((p) => p.functionCall), text = parts.map((p) => p.text || "").join("").trim();
         if (text) showWritten(text);
         if (text && WR.local && !(window.Shush && Shush.silent)) { try { NAT && NAT.tts && NAT.tts(text.replace(/[*_#`«»]/g, "")) && S.oflSaid++; } catch (e) {} }   // build 24 p3: aloud with the tablet's own voice
+        if (WR.local && calls.length && calls.every((p) => LOCAL_TOOLS.includes(p.functionCall.name))) {   // night 1: a game with no internet
+          for (const p of calls) {
+            let r; try { r = await tool({ id: uuid(), name: p.functionCall.name, args: p.functionCall.args || {} }); } catch (e) { r = null; }
+            const say = r && r.say; if (say) { showWritten(say); if (!(window.Shush && Shush.silent)) { try { NAT && NAT.tts && NAT.tts(say) && S.oflSaid++; } catch (e) {} } }
+          }
+          S.oflGames = (S.oflGames || 0) + 1; break;
+        }
         if (!calls.length || WR.local) break;
         const resp = [];
         for (const p of calls) {
@@ -1172,12 +1179,15 @@
   /** build 24 p3: an answer from the house when Google can't be reached: her NAS (farida/think) understands the words its
    *  ears wrote and answers from what it knows (time, the house, the line) or the Dynabook's model; the same shape as
    *  Gemini's answer (text only), so writeTalk goes on the same way */
+  const LOCAL_TOOLS = ["rps", "count_fingers"];
   async function houseAsk() {
     const turns = WR.turns.filter((t) => t.parts && t.parts.some((p) => p.text)).slice(-8)
       .map((t) => ({ r: t.role === "model" ? "m" : "u", t: t.parts.map((p) => p.text || "").join(" ").slice(0, 400) }));
     const r = await nasPost("farida/think", { turns, name: aiName(), call: (S.conf && S.conf.call) || "", place: placeAway() ? "away" : "home" }, 30000);
     if (!r || typeof r.text !== "string") throw Object.assign(new Error("the house gave no answer"), { code: 503 });
     WR.local = true; S.oflOk++; S.oflBy = String(r.by || "").replace(/[^a-z0-9]/gi, "").slice(0, 12);
+    // night 1: her own games need no internet: the house names one, she plays it here (LOCAL_TOOLS)
+    if (LOCAL_TOOLS.includes(r.tool)) return { candidates: [{ content: { role: "model", parts: [{ functionCall: { name: r.tool, args: { action: "play" } } }] } }] };
     return { candidates: [{ content: { role: "model", parts: [{ text: r.text }] } }] };
   }
   async function writeAsk(sys, decl) {

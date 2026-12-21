@@ -9902,6 +9902,10 @@ def farida_think_in(obj):
     said = turns[-1]["t"][:400]
     name = re.sub(r"[^\w\s\u0600-\u06FF]", "", str(obj.get("name") or "فريدة"))[:20] or "فريدة"
     call = re.sub(r"[^\w\s\u0600-\u06FF]", "", str(obj.get("call") or ""))[:20]
+    # night 1: her games on the tablet need no internet: the house only says which one, the tablet plays it
+    sg = re.sub(r"[\u064b-\u0652\u0640]", "", said).replace("ة", "ه").replace("أ", "ا")
+    if re.search(r"حجره\s*(و\s*)?ورقه|ورقه\s*(و\s*)?مقص", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "rps", "by": "nas"}
+    if re.search(r"كام\s*(صباع|صوابع)|عدي\s*صوابع", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "count_fingers", "by": "nas"}
     r = _farida_rule(said, call)
     if r: _flm["rule"] += 1; return 200, {"text": r, "by": "nas"}
     host, model = _dyna_llm()

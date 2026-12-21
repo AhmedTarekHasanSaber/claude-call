@@ -827,6 +827,14 @@ class Farida2(unittest.TestCase):
             self.assertEqual((c, r["by"]), (200, "none")); self.assertIn("النت فاصل", r["text"])
         self.assertTrue(agent._flm["rule"] >= 3 and agent._flm["ok"] == 1 and agent._flm["none"] == 1)
 
+    def test_think_games_offline(self):
+        """night 1: «حجرة ورقة مقص» / «أنا رافع كام صباع» with no internet: the house names the tablet's own game"""
+        for said, tool in (("يلا نلعب حجرة ورقة مقص", "rps"), ("فريدة أنا رافع كام صباع", "count_fingers")):
+            code, r = agent.farida_think_in({"turns": [{"r": "u", "t": said}]})
+            self.assertEqual((code, r.get("tool"), r.get("text")), (200, tool, ""), said)
+        code, r = agent.farida_think_in({"turns": [{"r": "u", "t": "الساعة كام"}]})
+        self.assertNotIn("tool", r)
+
     def test_think_more_rules(self):
         """night 1: the house answers more by itself, no internet and no Dynabook: greetings, thanks, how she is, who
         she is, good night, a sum (digits, Arabic digits or words), a clean joke; nothing else is caught"""

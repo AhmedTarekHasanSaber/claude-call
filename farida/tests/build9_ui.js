@@ -32,7 +32,7 @@ async function open(ctx, nas, query) {
     if (p.startsWith('nas/')) {
       const q = p.slice(4);
       if (nas.down) return route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"no nas"}' });
-      if (req.method() === 'POST' && q === 'farida/think') { nas.think = (nas.think || []).concat([JSON.parse(req.postData() || '{}')]); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'الساعة 3:20 العصر يا كابتن.', by: 'nas' }) }); }
+      if (req.method() === 'POST' && q === 'farida/think') { nas.think = (nas.think || []).concat([JSON.parse(req.postData() || '{}')]); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.thinkTool ? { text: '', tool: nas.thinkTool, by: 'nas' } : { text: 'الساعة 3:20 العصر يا كابتن.', by: 'nas' }) }); }
       if (req.method() === 'POST' && q === 'farida/hear' && nas.hearName) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'فريدة الساعة كام', raw: 'فريدة الساعة كام', name: true, v: 2, why: 'ok' }) });
       if (req.method() === 'POST' && q === 'farida/devices') {   // 24.11: her children's films from the house's Plex, the cameras on the TV
         const o = JSON.parse(req.postData() || '{}'); nas.devs = (nas.devs || []).concat([o]);
@@ -339,6 +339,20 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   check(ofl5.ofl === 1 && ofl5.ok === 1 && ofl5.by === 'nas' && ofl5.ws === 0, 'I5: no internet: the house answers, no Live session: ' + JSON.stringify(ofl5));
   check(ofl5.tts.length === 1 && /الساعة 3:20/.test(ofl5.tts[0]) && /الساعة/.test(ofl5.note), 'I5: written under her eyes and said aloud by the tablet: ' + JSON.stringify(ofl5));
   check(nas.think && nas.think.length === 1 && nas.think[0].turns.slice(-1)[0].t === 'فريدة الساعة كام' && nas.think[0].turns.slice(-1)[0].r === 'u', 'I5: the NAS got his words: ' + JSON.stringify(nas.think));
+  // I5b. night 1: «حجرة ورقة مقص» with no internet: the house names the game, she plays it on the tablet and says it
+  nas.thinkTool = 'rps';
+  const og = await page.evaluate(async () => {
+    const S = Talk.S; S.state = 'idle'; Talk.WR.busy = false; window.__nat = window.__nat.filter((x) => !/^tts /.test(x));
+    const h0 = Faces.handsOnce, r0 = Math.random; Faces.handsOnce = async () => ({ rps: 'paper' }); Math.random = () => 0.1;
+    S.cand = { id: 'bg', from: Ears.n - 30, at: Ears.n - 30, next: 1e9, lastTo: Ears.n - 30, wins: 0, token: false, sent: false, ended: false };
+    S.wakeText = 'فريدة يلا نلعب حجرة ورقة مقص';
+    Spot._fire({ n: Ears.n, burst: S.cand.from });
+    for (let i = 0; i < 60 && !window.__nat.some((x) => /^tts /.test(x)); i++) await new Promise((r) => setTimeout(r, 150));
+    Faces.handsOnce = h0; Math.random = r0;
+    return { tts: window.__nat.filter((x) => /^tts /.test(x)), games: S.oflGames || 0, n: Rps.n };
+  });
+  nas.thinkTool = null;
+  check(og.games === 1 && og.tts.length === 1 && /إنت ورقة وأنا حجرة، كسبتني/.test(og.tts[0]), 'I5b: a game with no internet, played on the tablet: ' + JSON.stringify(og));
   nas.noNet = false; await page.evaluate(() => { Talk.S.netDown = false; });
   // I6. 24.3 («double click … تسكت لكن مش تبطل تسمع او حتي تكتب عالشاشه»): silent = no sound: her name still heard,
   //     the answer WRITTEN under her eyes, no Live session, nothing aloud
