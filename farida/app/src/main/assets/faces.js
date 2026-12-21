@@ -3,8 +3,9 @@
 // لما تشوفه تسلم عليه هوا كمان»). Faces are recognized here on the tablet (faces-worker.js: YuNet + SFace), only while the
 // camera sees motion or someone (≤ 3 checks a second, one embedding a second at most, slower at night, none in the dark
 // or when nobody is there). People and what she remembers about them live in IndexedDB, backed up to the NAS
-// (nas/farida/people, GET through the page's NAS proxy, PUT through FaridaNative.nasPost); a face picture never leaves
-// the tablet, only its 128 numbers go to the NAS backup. Real names never go to the log (counts only).
+// (nas/farida/people, GET through the page's NAS proxy, PUT through FaridaNative.nasPost); his 128 numbers go to the NAS
+// backup, and (build 23, Dec 21: «صور اللي بتعرفهم … ك ايكون») one small face picture per person (96 px JPEG ≤ 8 KB,
+// `icon`) for his phone's list: only to the NAS and his phone app, never git or a log. Real names never go to the log.
 //  - the OWNER is set only from his phone (conf.enroll): the next clear single face held ≥ 1.5 s within 3 min.
 //  - a known face after ≥ 30 min away: greeted by name (once per 30 min; at night only a happy look).
 //  - an unknown face held ≥ 2 s: the police act (red/blue eyes, a cap, a soft siren, not at night), then «انت مين؟»;
@@ -61,6 +62,32 @@
     const d = await db();
     return new Promise((ok, no) => { const tx = d.transaction("people", mode), st = tx.objectStore("people"); const r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); });
   }
+  // build 23: his phone's round icon of each person, cut from her own camera (the sharpest clear, frontal, sure look)
+  const ICON_PX = 96, ICON_MAX = 11500, ICON_MS = 6 * 3600000;
+  function iconOf(t) {
+    const v = window.Senses && Senses.video;
+    if (!v || !v.videoWidth || !t.box || !S.fw) return "";
+    const sx = v.videoWidth / S.fw, sy = v.videoHeight / S.fh, b = t.box;
+    const side = Math.min(v.videoWidth, v.videoHeight, Math.max(b.w * sx, b.h * sy) * 1.4);
+    const cx = (b.x + b.w / 2) * sx, cy = (b.y + b.h * .45) * sy;
+    const x0 = Math.max(0, Math.min(v.videoWidth - side, cx - side / 2)), y0 = Math.max(0, Math.min(v.videoHeight - side, cy - side / 2));
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = ICON_PX;
+      const g = c.getContext("2d"); g.translate(ICON_PX, 0); g.scale(-1, 1);   // as he sees himself in her (a mirror)
+      g.drawImage(v, x0, y0, side, side, 0, 0, ICON_PX, ICON_PX);
+      for (const q of [.72, .55, .4]) { const u = c.toDataURL("image/jpeg", q), d = u.slice(u.indexOf(",") + 1); if (d.length <= ICON_MAX) return d; }
+    } catch (e) {}
+    return "";
+  }
+  /** a new icon: none yet, older than 6 h, or a clearly better look (10 min apart at least) */
+  function iconCheck(t, p, score, now) {
+    if (!t.clear || score < .5) return;
+    const at = (+p.icon_at || 0) * 1000;
+    if (p.icon && now - at < ICON_MS && !(score > (+p.icon_sc || 0) + .06 && now - at > 600000)) return;
+    const ic = iconOf(t); if (!ic) return;
+    p.icon = ic; p.icon_at = Math.floor(now / 1000); p.icon_sc = Math.round(score * 100) / 100; S.icons = (S.icons || 0) + 1;
+    changed(p, true);
+  }
   function clean(p) {
     const own = p.role === "owner", max = own ? OWNER_MAX : C.MAX_EMB, use = Array.isArray(p.use) ? p.use : [];
     let emb = [], u = [];
@@ -70,6 +97,7 @@
       seen_at: +p.seen_at || 0, met_at: +p.met_at || 0, notes: (p.notes || []).map(String).slice(-C.MAX_NOTES),
       // build 16: what HE wrote about them on his phone («مين ده», «تتعامل معاه ازاي»), and when (his newer words win)
       who: String(p.who || "").slice(0, 200), how: String(p.how || "").slice(0, 300), info_at: +p.info_at || 0 };
+    if (typeof p.icon === "string" && p.icon.length <= ICON_MAX && /^[A-Za-z0-9+/=]+$/.test(p.icon)) { o.icon = p.icon; o.icon_at = +p.icon_at || 0; o.icon_sc = +p.icon_sc || 0; }
     if (own) o.use = u;   // build 22: how often each of his looks named him (kept on the tablet only)
     return o;
   }
@@ -149,8 +177,8 @@
   }
   function backupList() {
     let list = S.people.map((p) => nasCopy(clean(p)));
-    // ≤ 512 KB: the guests not seen for longest go first
-    while (JSON.stringify(list).length > 500000 && list.some((p) => p.role === "guest")) {
+    // ≤ 1.4 MB (build 23: with their icons): the guests not seen for longest go first
+    while (JSON.stringify(list).length > 1400000 && list.some((p) => p.role === "guest")) {
       const g = list.filter((p) => p.role === "guest").sort((a, b) => a.seen_at - b.seen_at)[0];
       list = list.filter((p) => p !== g);
     }
@@ -241,6 +269,7 @@
       if (m.score >= .42 || (twice && m.score >= TWICE_MIN)) {
         const was = t.pid; t.pid = m.person.id; t.unknownN = 0;
         if (was !== t.pid) seen(t, m.person, now, true);
+        iconCheck(t, m.person, m.score, now);   // build 23: his phone's icon of them
         // learns how they look today (the light, the angle): the owner keeps up to 12 looks, others 5
         const own = m.person.role === "owner";
         // build 16: one new look per person every 2 min at most, and kept with the 30-min backup of seen times (Dec 20 the
@@ -652,7 +681,7 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1,
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length,
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-" };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },

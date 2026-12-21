@@ -12,7 +12,8 @@ const KEY = 'cd'.repeat(24), GKEY = 'AIzaTest_key-1234567890';
 async function run(b, mode) {
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
   const errs = [], lan = [], posted = [], cmds = [];
-  let people = [{ id: 'p1', name: 'سامي تجربة', role: 'owner', pics: 4, seen_at: Date.now() / 1000 - 600, met_at: 1766000000, notes: 3 },
+  const ICON1 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCABgAGADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDVoooriO8KKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD//2Q==';   // build 23: a person's face icon (a plain test picture)
+  let people = [{ id: 'p1', icon: ICON1, name: 'سامي تجربة', role: 'owner', pics: 4, seen_at: Date.now() / 1000 - 600, met_at: 1766000000, notes: 3 },
     { id: 'p2', name: 'ضيف تجربة', role: 'guest', pics: 2, seen_at: Date.now() / 1000 - 30 * 86400, met_at: 1766000000, notes: 0 }];
   // build 20: what she remembers (the NAS's farida_facts / farida_mind) and his deletes
   const mem = { p1: { id: 'p1', facts: [{ t: 'بيحب القهوة من غير سكر', at: 1766000000, src: 'talk' }, { t: 'عنده اجتماع مهم يوم الخميس', at: 1766100000, src: 'talk' }],
@@ -126,6 +127,9 @@ async function run(b, mode) {
       if (rows.length !== 2 || rows[0][0] !== 'سامي تجربة' || !/صاحبها/.test(rows[0][1]) || !/4 صور/.test(rows[0][1]) || !/فاكرة 3 حاجة/.test(rows[0][1]) || !/ضيف/.test(rows[1][1]) || !rows[0][2])
         errs.push(mode + ': the people list is wrong: ' + JSON.stringify(rows));
       if (!/فريدة تعرف 2/.test(await p.textContent('#fpplst'))) errs.push(mode + ': the count is not shown');
+      // build 23: his face from her camera in the round icon (a plain glyph when she has no picture of them)
+      const ics = await p.$$eval('#fppl .fprow .ic', (cs) => cs.map((c) => { const im = c.querySelector('img'); return im ? [im.src.slice(0, 23), im.naturalWidth] : ['glyph', !!c.querySelector('svg')]; }));
+      if (ics[0][0] !== 'data:image/jpeg;base64,' || !(ics[0][1] > 0) || ics[1][0] !== 'glyph' || !ics[1][1]) errs.push(mode + ': the face icons are wrong: ' + JSON.stringify(ics));
       // build 16: his words about someone: a tap on the name opens «مين ده / دوره / تتعامل معاه ازاي», save sends farida_person
       cmds.length = 0;
       await p.click('#fppl .fpabout[data-fid=p2]'); await p.waitForTimeout(300);

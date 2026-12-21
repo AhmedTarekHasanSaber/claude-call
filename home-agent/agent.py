@@ -7834,7 +7834,7 @@ _farida_ts = {"t": 0.0, "v": 0, "state": ""}   # she asked over Tailscale (outsi
 _farida_sync = {"t": 0.0}
 # her heartbeat (Dec 19, rides home.json): the face pipeline (`fc`) and the talk (`tk`) as k:v pairs. Only how they run:
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
-_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv",
+_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic",
               "sm")   # sm: her smiles back today (build 17)
 _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn",   # sn: her person events (build 22)
@@ -8567,7 +8567,8 @@ def _farida_hb():
 # (devices ops farida_people / farida_forget, the Wi-Fi only); a forgotten id goes into /farida/conf.json "forget" (v
 # bumps) so the tablet drops it too, and a backup still carrying it is stripped of it here.
 FARIDA_PEOPLE = "/data/farida_people.json"
-FARIDA_PEOPLE_MAX, FARIDA_PEOPLE_N, FARIDA_EMB_N, FARIDA_NOTES_N = 512 * 1024, 100, 12, 40   # build 18: his 12 looks
+FARIDA_PEOPLE_MAX, FARIDA_PEOPLE_N, FARIDA_EMB_N, FARIDA_NOTES_N = 1536 * 1024, 100, 12, 40   # build 18: his 12 looks; build 23: + icons
+FARIDA_ICON_MAX = 11500   # build 23: one 96 px face JPEG per person (base64), for his phone only
 
 # build 18: new looks and seen times come every 10 min now (the phone showed 5 looks and an old «last seen»); they live in
 # memory and reach the NVMe at most every 30 min (`_farida_people_save(soft=True)`); any other change is written at once
@@ -8597,7 +8598,7 @@ except Exception: pass
 
 def _farida_soft(a, b):
     """only looks (emb) and seen times differ"""
-    strip = lambda L: [{k: v for k, v in p.items() if k not in ("emb", "seen_at")} for p in L]
+    strip = lambda L: [{k: v for k, v in p.items() if k not in ("emb", "seen_at", "icon", "icon_at", "icon_sc")} for p in L]   # (a new icon: soft too)
     return strip(a) == strip(b)
 
 def _farida_txt(x, n):
@@ -8635,9 +8636,15 @@ def _farida_people_check(lst):
         notes = [re.sub(r"[\x00-\x1f]", " ", n).strip()[:200] for n in notes]
         who, how = p.get("who") or "", p.get("how") or ""
         if not isinstance(who, str) or not isinstance(how, str): raise ValueError(f"person {i}: who / how = texts")
-        out.append({"id": pid, "name": name, "role": p["role"], "emb": clean, "seen_at": num(p.get("seen_at"), "seen_at"),
-                    "met_at": num(p.get("met_at"), "met_at"), "notes": [n for n in notes if n][-FARIDA_NOTES_N:],
-                    "who": _farida_txt(who, 200), "how": _farida_txt(how, 300), "info_at": num(p.get("info_at"), "info_at")})
+        row = {"id": pid, "name": name, "role": p["role"], "emb": clean, "seen_at": num(p.get("seen_at"), "seen_at"),
+               "met_at": num(p.get("met_at"), "met_at"), "notes": [n for n in notes if n][-FARIDA_NOTES_N:],
+               "who": _farida_txt(who, 200), "how": _farida_txt(how, 300), "info_at": num(p.get("info_at"), "info_at")}
+        ic = p.get("icon")   # build 23: a small JPEG of their face (left out quietly when it isn't one)
+        if isinstance(ic, str) and 0 < len(ic) <= FARIDA_ICON_MAX and re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", ic):
+            try: ok = base64.b64decode(ic, validate=True)[:3] == b"\xff\xd8\xff"
+            except Exception: ok = False
+            if ok: row.update(icon=ic, icon_at=num(p.get("icon_at"), "icon_at"), icon_sc=round(float(p.get("icon_sc") or 0), 2) if isinstance(p.get("icon_sc"), (int, float)) and not isinstance(p.get("icon_sc"), bool) and 0 <= p.get("icon_sc") <= 1 else 0)
+        out.append(row)
     return out
 
 def _farida_people_put(lst):
@@ -8678,7 +8685,7 @@ def _farida_people_view():
         n, talks = _mind_count(p.get("id"), p.get("notes") or [])
         out.append({"id": p.get("id"), "name": p.get("name"), "role": p.get("role"), "pics": len(p.get("emb") or []),
                     "seen_at": p.get("seen_at") or 0, "met_at": p.get("met_at") or 0, "notes": n, "talks": talks,
-                    "who": p.get("who") or "", "how": p.get("how") or ""})
+                    "who": p.get("who") or "", "how": p.get("how") or "", "icon": p.get("icon") or ""})
     return out
 
 def _farida_person_set(pid, who, how, role):

@@ -91,6 +91,8 @@ def _post(suffix: str, payload: dict, title: str = ""):
     if not allowed(suffix):
         print("publish held back (ntfy daily limit):", suffix, budget(), flush=True)
         return False
+    if isinstance(payload, dict) and isinstance(payload.get("farida_people"), list):   # build 23: faces never leave the house
+        payload = dict(payload, farida_people=[{k: v for k, v in p.items() if k != "icon"} if isinstance(p, dict) else p for p in payload["farida_people"]])
     data = json.dumps(payload, ensure_ascii=False).encode()
     req = urllib.request.Request(f"{SERVER}/{CHANNEL}-{suffix}", data=data, method="POST")
     if title:

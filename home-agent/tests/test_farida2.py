@@ -302,6 +302,34 @@ class Farida2(unittest.TestCase):
         self.req("/farida/people", ppl2, method="PUT")
         self.assertEqual(jload(agent.FARIDA_PEOPLE)[0]["seen_at"], 1797760100)   # 30 min on: written
 
+    def test_people_icons(self):
+        """build 23: each person's small face JPEG reaches his phone's list; a bad one is left out; a new one waits in memory
+        (NVMe); never in a log, and never in what could go out to ntfy"""
+        import base64
+        jpg = base64.b64encode(b"\xff\xd8\xff\xe0" + b"\x01" * 3000).decode()
+        ppl = [self.person("p1", "سامي تجربة", "owner"), self.person("p2", "ضيف تجربة")]
+        ppl[0].update(icon=jpg, icon_at=1797760000, icon_sc=.81); ppl[1].update(icon="bm90IGEganBn", icon_at=1)   # p2: not a JPEG
+        self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)
+        view = {p["id"]: p for p in agent._farida_people_view()}
+        self.assertEqual((view["p1"]["icon"], view["p2"]["icon"]), (jpg, ""))
+        self.assertEqual(self.req("/farida/people")[1][0]["icon"], jpg)                  # a reset tablet gets it back
+        m0 = os.stat(agent.FARIDA_PEOPLE).st_mtime_ns; time.sleep(0.02)
+        ppl[0].update(icon=base64.b64encode(b"\xff\xd8\xff\xe1" + b"\x02" * 2000).decode(), icon_at=1797760900)
+        self.assertTrue(self.req("/farida/people", ppl, method="PUT")[1]["changed"])
+        self.assertEqual(os.stat(agent.FARIDA_PEOPLE).st_mtime_ns, m0)                   # a new icon alone: soft (memory)
+        ppl[0]["icon"] = "A" * (agent.FARIDA_ICON_MAX + 4)                                 # too big: left out, the rest kept
+        self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)
+        self.assertEqual(agent._farida_people_view()[0]["icon"], "")
+        self.assertFalse(any(jpg[:40] in d for d in self.diag))
+        import ntfy
+        sent = []
+        class R:
+            def read(self): return b""
+        with mock.patch.object(ntfy.urllib.request, "urlopen", side_effect=lambda req, timeout=0: sent.append(req.data) or R()), \
+             mock.patch.object(ntfy, "allowed", return_value=True):
+            ntfy._post("st", {"id": "x", "kind": "devices", "farida_people": [{"id": "p1", "name": "n", "icon": jpg}]})
+        self.assertTrue(sent); self.assertNotIn(b"icon", sent[0])
+
     def test_people_round_trip(self):
         self.assertEqual(self.req("/farida/people"), (200, []))   # nothing yet: the tablet keeps her own
         ppl = [self.person("p1", "سامي تجربة", "owner", 4, ["بيحب الشاي بالنعناع"]), self.person("p2", "ضيف تجربة", notes=[])]
@@ -348,7 +376,7 @@ class Farida2(unittest.TestCase):
         with mock.patch.object(agent, "_via_of", return_value="ts"):   # over Tailscale: only the paired tablet's key too
             self.assertEqual(self.req("/farida/people", key=OTHER)[0], 403); self.assertEqual(self.req("/farida/people", ppl, key=OTHER, method="PUT")[0], 403)
         self.assertFalse(os.path.exists(agent.FARIDA_PEOPLE))
-        try: big = self.req("/farida/people", b"[" + b" " * (513 * 1024) + b"]", method="PUT")[0]
+        try: big = self.req("/farida/people", b"[" + b" " * (1537 * 1024) + b"]", method="PUT")[0]
         except (BrokenPipeError, ConnectionResetError, urllib.error.URLError): big = 413   # the NAS refused it and closed before the body was all sent
         self.assertEqual(big, 413)
         self.assertEqual(self.req("/farida/people", b"{nope", method="PUT")[0], 400)
@@ -387,8 +415,8 @@ class Farida2(unittest.TestCase):
         self.req("/farida/people", [self.person("p1", "سامي تجربة", "owner", 4, ["أ", "ب"]), self.person("p2", "ضيف تجربة", embs=2)], method="PUT")
         a = self.phone_op({"op": "farida_people"})
         self.assertEqual(a["farida_people"], [
-            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2, "talks": 0, "who": "", "how": ""},
-            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0, "talks": 0, "who": "", "how": ""}])
+            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2, "talks": 0, "who": "", "how": "", "icon": ""},
+            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0, "talks": 0, "who": "", "how": "", "icon": ""}])
         self.assertNotIn("emb", json.dumps(a))
         v0 = self.req("/farida/conf.json")[1]["v"]
         a = self.phone_op({"op": "farida_forget", "id": "p2"})

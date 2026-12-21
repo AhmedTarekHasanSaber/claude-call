@@ -1484,6 +1484,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     chatter, him at his desk). Now the NAS ALWAYS hears an «unsure» name again without the hot word and alone decides
     `name` (`unsure_yes` when it was really said); the tablet's rescue is gone for a v2 NAS. Tests: wake_ui (unsure + a
     face = no talk), NAS `test_hear_strict_night_noise`.
+  - 22.6 (versionCode 28, Dec 21, his ask again with a screenshot of the generic glyphs): each person's REAL face in his
+    phone's «الناس اللي فريدة تعرفهم»: the tablet cuts a 96 px JPEG (≤ 8 KB) from a sure, clear look (score ≥ .5; a new
+    one after 6 h or a clearly better look; `faces.js` `iconCheck`, heartbeat `ic` / `pic`), sends it as `icon` in its
+    people backup; the NAS checks it is a JPEG and keeps it like a seen time (memory first, off the NVMe), the phone
+    row draws it (`app.js` `pplDraw`, the glyph when none). The picture goes ONLY to the NAS and his phone on the
+    Wi-Fi: never git, logs, or ntfy (`ntfy._post` drops `icon`). Tests: NAS `test_people_icons`, `faces_ui.js` 23,
+    `web/tests/farida_tab_ui.js`. Not yet: an unknown face's crop as «غير معروف».
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the

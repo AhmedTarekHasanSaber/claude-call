@@ -390,6 +390,20 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check((await learn(.38, .39)) === 0, '8: twice but .39: not learned');
     check((await learn(.30, .43)) === 0, '8: once at .43: named, not learned (< .45)');
     check((await learn(.30, .47)) === 1, '8: once at .47: learned');
+    // build 23 (Dec 21: «صور اللي بتعرفهم … ك ايكون»): a sure, clear look cuts his phone's round icon (96 px JPEG ≤ 8 KB)
+    await leave(p4);
+    const ic = await p4.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 480; const g = c.getContext('2d');
+      g.fillStyle = '#c89678'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#333'; g.fillRect(300, 150, 60, 80);
+      c.videoWidth = 640; c.videoHeight = 480; window.__realVideo = Senses.video; Senses.video = c;
+      const o = Faces.people.find((p) => p.role === 'owner'), u = faceOf(77, 0); o.emb = [u]; delete o.icon;
+      Faces.inject([Object.assign(box(400), { emb: at(u, .3) })]);
+      const low = !!o.icon;
+      Faces.inject([Object.assign(box(400), { emb: at(u, .62) })]);
+      const r = { low, has: !!o.icon, len: (o.icon || '').length, jpg: atob((o.icon || '').slice(0, 8)).charCodeAt(0) === 0xff, hb: Faces.status().pic };
+      Senses.video = window.__realVideo; return r;
+    });
+    check(!ic.low && ic.has && ic.len > 100 && ic.len <= 11500 && ic.jpg && ic.hb >= 1, '23: a sure clear look gives him a face icon (a low one does not): ' + JSON.stringify(ic));
     fails.push(...e4); await p4.close();
   }
 
