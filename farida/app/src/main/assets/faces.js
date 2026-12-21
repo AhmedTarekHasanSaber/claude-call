@@ -873,6 +873,25 @@
   //      or the page is hidden.
   //      The pose must be held (hands-core Holder: ≥ 4 of the last 6 looks over ≥ 0.8 s, the fingertip still).
   const hbig = document.createElement("canvas"), hctx = hbig.getContext("2d", { willReadFrequently: true });
+  /** night 1 (rps.js): one look at his hands now, whatever else is going on → the worker's answer ({rps, thumb, …}) or
+   *  null (no camera / no hand models / busy too long). Nothing is kept. */
+  async function handsOnce() {
+    const H = S.hand, sn = window.Senses, v = sn && sn.video;
+    if (S.state !== "on" || H.off || !H.ready || !v || v.readyState < 2 || !v.videoWidth) return null;
+    for (let i = 0; i < 20 && H.busy; i++) await new Promise((ok) => setTimeout(ok, 50));
+    if (H.busy) return null;
+    H.busy = true;
+    try {
+      const fw = Math.min(640, v.videoWidth), fh = Math.round(fw * v.videoHeight / v.videoWidth);
+      if (hbig.width !== fw || hbig.height !== fh) { hbig.width = fw; hbig.height = fh; }
+      hctx.drawImage(v, 0, 0, fw, fh);
+      const full = hctx.getImageData(0, 0, fw, fh).data.buffer, now = Date.now();
+      const fresh = S.tracks.filter((t) => t.lm && now - t.lmAt < 1500).map((t) => ({ lm: t.lm }));
+      const r = await ask({ op: "shush", full, fw, fh, faces: fresh, base: BASE }, [full]);
+      return r.shush || null;
+    } catch (e) { log("hands once: " + e.message); return null; }
+    finally { H.busy = false; }
+  }
   async function shushTick() {
     const H = S.hand, Sh = window.Shush, HC = window.HandsCore;
     if (S.state !== "on" || H.busy || H.off || document.hidden || !Sh || Sh.silent || !Sh.armed || !HC) return;
@@ -1015,7 +1034,7 @@
     inject(list) { process(list || [], Date.now()); },
     mergeUnknowns, greetWhen,
     /** tests: one hand check as the tick would do it (a fake worker answer) */
-    shushTick,
+    shushTick, handsOnce,
     /** tests / checking her on the tablet: a picture (img / canvas) through the real models, without acting on it */
     look(src, embed) { return look(src, src.naturalWidth || src.width, src.naturalHeight || src.height, embed == null ? 4 : embed); },
     get state() { return S.state; }, get people() { return S.people; }, get here() { return S.tracks.length; },

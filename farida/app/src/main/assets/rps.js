@@ -1,0 +1,65 @@
+// rps.js: «حجرة ورقة مقص» with his hand in front of her camera (night 1, Dec 21, his ask «ركز علي التفاعل علي الشاشه»).
+// Gemini's tool `rps` (voice-tablet.js) starts a round: the three words count down big on her screen (no sound: she
+// says them herself in the talk if she likes), then for ~1.5 s her hand models (faces.js handsOnce → hands-core rpsOf,
+// on the tablet, nothing kept) read his hand: a fist = rock, an open hand = paper, two fingers = scissors. Her own
+// pick is random, shown beside his; her eyes win (joy + confetti), lose (sad, then a laugh) or tie (surprised). The
+// tool's answer tells her both picks and who won, so she says it in her own words. Looks only; taps never count as
+// her «silent» double tap (data-nodbl).
+(function () {
+  "use strict";
+  const W = window, AR = { rock: "حجرة", paper: "ورقة", scissors: "مقص" }, BEATS = { rock: "scissors", paper: "rock", scissors: "paper" };
+  const R = W.Rps = { busy: false, n: 0, wins: 0, losses: 0, ties: 0, last: null, pick: null, read: null, wait: (ms) => new Promise((ok) => setTimeout(ok, ms)) };
+  let box = null;
+  function show(html) {
+    if (!box) {
+      box = document.createElement("div"); box.id = "rps"; box.setAttribute("data-nodbl", "1");
+      box.style.cssText = "position:fixed;left:0;right:0;bottom:8%;text-align:center;font:700 9vh Manrope,'Noto Sans Arabic',sans-serif;color:#7fe3ff;z-index:40;pointer-events:none;transition:opacity .32s cubic-bezier(.5,0,.75,0);direction:rtl;text-shadow:0 0 24px rgba(127,227,255,.35)";
+      document.body.appendChild(box);
+    }
+    box.innerHTML = html; box.style.opacity = html ? "1" : "0";
+  }
+  const face = (fn) => { try { W.Face && fn(W.Face); } catch (e) {} };
+  const fx = (n) => { try { W.Fx && W.Fx.play(n, { why: "rps" }); } catch (e) {} };
+  /** his hand over the next ~1.6 s: the most seen of rock / paper / scissors, or null */
+  async function readHand(ms) {
+    const seen = { rock: 0, paper: 0, scissors: 0 }, end = Date.now() + (ms || 1600);
+    while (Date.now() < end) {
+      let x = null; try { x = W.Faces && W.Faces.handsOnce ? await W.Faces.handsOnce() : null; } catch (e) { x = null; }
+      if (x && x.rps && seen[x.rps] != null) seen[x.rps]++;
+      await R.wait(120);
+    }
+    const best = Object.keys(seen).sort((a, b) => seen[b] - seen[a])[0];
+    return seen[best] ? best : null;
+  }
+  /** one round → {result} for the talk */
+  async function round() {
+    if (R.busy) return { result: "اللعبة شغالة فعلاً، استني الدور ده يخلص." };
+    R.busy = true;
+    try {
+      face((F) => F.set("excited", 2600));
+      for (const w of ["حجرة…", "ورقة…", "مقص!"]) { show(w); face((F) => F.bounce()); await R.wait(700); }
+      const his = await readHand(1600), mine = ["rock", "paper", "scissors"][Math.floor(Math.random() * 3)];
+      R.read = his; R.pick = mine; R.n++;
+      if (!his) {
+        show("<div style='font-size:.55em'>مشفتش إيدك</div>"); face((F) => F.set("confused", 2000));
+        setTimeout(() => show(""), 2600);
+        return { result: `مشفتش إيده قدام الكاميرا (أو مكانتش واضحة). إنتي كنتي هتلعبي ${AR[mine]}. قوليله يرفع إيده قدام عينيكي أوضح ونلعب تاني.` };
+      }
+      const res = his === mine ? "tie" : BEATS[mine] === his ? "me" : "him";
+      R.last = res; if (res === "me") R.wins++; else if (res === "him") R.losses++; else R.ties++;
+      show(`<div style='font-size:.5em;opacity:.8'>إنت: ${AR[his]} · أنا: ${AR[mine]}</div><div>${res === "tie" ? "تعادل!" : res === "me" ? "كسبت!" : "كسبتني!"}</div>`);
+      if (res === "me") { face((F) => { F.set("joy", 2200); F.bounce(); }); fx("confetti"); }
+      else if (res === "him") { face((F) => F.set("sad", 1300)); setTimeout(() => face((F) => { F.set("giggle", 1600); F.bounce(); }), 1300); }
+      else face((F) => F.set("surprised", 1500));
+      setTimeout(() => show(""), 3200);
+      const who = res === "tie" ? "تعادل" : res === "me" ? "إنتي كسبتي" : "هو كسب";
+      return { result: `هو لعب ${AR[his]} وإنتي ${AR[mine]}: ${who}. (النتيجة لحد دلوقتي: إنتي ${R.wins}، هو ${R.losses}، تعادل ${R.ties}.) قوليله النتيجة بالمصري بخفة دم في جملة، واسأليه لو عايز دور تاني.` };
+    } finally { R.busy = false; }
+  }
+  R.tool = async (a) => {
+    a = a || {};
+    if (a.action === "end") { show(""); const t = `خلصنا: إنتي ${R.wins}، هو ${R.losses}، تعادل ${R.ties}.`; R.wins = R.losses = R.ties = 0; return { result: t }; }
+    return await round();
+  };
+  R._show = show; R._read = readHand;
+})();

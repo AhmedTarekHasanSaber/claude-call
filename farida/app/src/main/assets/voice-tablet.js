@@ -55,6 +55,9 @@
       parameters: { type: "OBJECT", properties: { on: { type: "BOOLEAN" } } } },
     { name: "tictactoe", description: "لعبة إكس أو على الشاشة: action=start تبدأ (هو X وإنتي O، first=him أو me مين يبدأ)، ولما يوصلك إن دورك: action=move و cell من 1 لـ 9 (من فوق شمال لتحت يمين) في خانة فاضية، وaction=end تقفلها.",
       parameters: { type: "OBJECT", properties: { action: { type: "STRING", enum: ["start", "move", "end"] }, cell: { type: "INTEGER" }, first: { type: "STRING", enum: ["him", "me"] } }, required: ["action"] } },
+    // night 1: rock / paper / scissors with his hand in front of her camera (rps.js)
+    { name: "rps", description: "لعبة «حجرة ورقة مقص» بإيده قدام كاميرتك: action=play دور واحد (الكلمات بتظهر على شاشتك وبعدين بتشوفي إيده وتختاري إنتي، والنتيجة بترجعلك تقوليها)، action=end تقفلي اللعبة وتقولي المجموع. قبل أول دور قوليله يجهّز إيده قدام عينيكي.",
+      parameters: { type: "OBJECT", properties: { action: { type: "STRING", enum: ["play", "end"] } }, required: ["action"] } },
     // 24.9 (Dec 21 «مش عارفه تتفاعل و تعمل اشكال بوشها مع الاطفال»): a whole little show of faces at once
     { name: "make_faces", description: "اعملي وشوش ورا بعض بعينيك وحركات حواليهم (حوالي ٥ ثواني) عشان تلعبي وتضحّكي اللي قدامك، خصوصًا الأطفال: funny (هزار)، cute (كيوت)، surprised (اتخضيتي بهزار)، scary (بتخوّفيهم بهزار)، crazy (مجنونة)، copy (بتقلّديه)، silly (تطلّعي لسانك)، party (بالونات وصواريخ)، peekaboo (بيكابو: تغطي عينيكي وتفتحي «بخ!»). ناديها على طول وانتي بتهزري، من غير ما تقولي إنك بتعملي كده.",
       parameters: { type: "OBJECT", properties: { style: { type: "STRING", enum: ["funny", "cute", "surprised", "scary", "crazy", "copy", "silly", "party", "peekaboo"] } }, required: ["style"] } },

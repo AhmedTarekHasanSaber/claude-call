@@ -144,6 +144,7 @@ async function shushCheck(m) {
     // night 1: a thumbs-up («تمام») from either hand
     const tu = hs.map((h) => H.thumbUp(h)), tg = tu.find((x) => x.ok) || tu[0];
     if (tg) out.thumb = { ok: tg.ok, why: tg.why, tipPx: tg.tipPx, fw: tg.fw };
+    out.rps = hs.map((h) => H.rpsOf(h)).find(Boolean) || null;   // night 1: rock / paper / scissors (rps.js)
   }
   out.ms = Math.round(performance.now() - t0); out.msPalm = Math.round(tPalm);
   return out;

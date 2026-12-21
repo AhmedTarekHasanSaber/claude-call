@@ -245,6 +245,21 @@
     r.ok = true; r.why = "ok"; r.tipPx = [th[0], th[1]]; r.fw = size; return r;
   }
 
+  /** night 1: rock / paper / scissors from one hand → "rock" | "paper" | "scissors" | null (unsure). A finger is
+   *  folded when its tip is nearer the wrist than its middle joint, straight when clearly farther. The thumb doesn't count. */
+  function rpsOf(hand) {
+    if (!hand || hand.length < 21) return null;
+    const W = hand[0], st = [[8, 6], [12, 10], [16, 14], [20, 18]].map(([tip, pip]) => {
+      const a = dist(hand[tip], W), b = dist(hand[pip], W);
+      return a < 1.12 * b ? "in" : a > 1.3 * b ? "out" : "?";
+    });
+    const n = (v) => st.filter((x) => x === v).length;
+    if (n("in") === 4) return "rock";
+    if (n("out") === 4) return "paper";
+    if (st[0] === "out" && st[1] === "out" && st[2] === "in" && st[3] === "in") return "scissors";
+    return null;
+  }
+
   /** the gesture must be held: ≥ 4 of the last 6 looks said yes, over ≥ 0.8 s, and the fingertip stayed within one mouth
    *  width of where it was. push(t ms, shush result) → true the moment it counts. */
   function Holder(opts) {
@@ -265,6 +280,6 @@
     };
   }
 
-  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, cameraFrame, camera, thumbUp, Holder, iou };
+  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, cameraFrame, camera, thumbUp, rpsOf, Holder, iou };
   if (typeof module === "object" && module.exports) module.exports = api; else root.HandsCore = api;
 })(typeof self !== "undefined" ? self : this);

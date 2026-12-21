@@ -7940,7 +7940,7 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps
                "gq",   # 24.22: Google's own limit today: min.open-min.talks.code.daily.HHMM.refusals
                "hng",   # 24.12: talks that hung (no answer 8 s after his words) . the Live model she talks on
-               "hgk", "bt",   # night 1: bt = her dances to a song (beat.js) . its last bpm; hgk: those hangs by kind: real . late transcript (no hang) . nudged . saved by the nudge
+               "hgk", "bt", "rp",   # night 1: rp = rounds of rock / paper / scissors; bt = her dances to a song (beat.js) . its last bpm; hgk: those hangs by kind: real . late transcript (no hang) . nudged . saved by the nudge
                "kid",   # 24.11: children's films played . posters shown . posters tapped . cameras on the TV by her
                "nsc", "mfc",   # 24.9: «commands» kept on the tablet (hers to do, not sent to the house); make_faces shows
                "wrm", "lat",   # 24.8: warm sessions made.used.dropped; medians: connect ms . her first sound after her name ms
@@ -8173,6 +8173,7 @@ def farida_insights():
         "dance": dict(zip(("n", "bpm"), _dots(tk.get("bt"), 2))),   # night 1: she danced to a song
         "gaze": _dots(fc.get("gz"), 1)[0],   # night 1: she looked where he looked
         "thumbs": _dots(fc.get("thb"), 1)[0],   # night 1: his thumbs-up she answered
+        "rps": _dots(tk.get("rp"), 1)[0],   # night 1: rounds of rock / paper / scissors
         "spot": {"pos": sp[0], "neg": sp[1], "armed": bool(sp[3]) if sp[3] is not None else None, "recall": spl[1], "line": spl[0], "neg_top": spl[3], "pos_mid": spl[4]},
         "moves": {"learned": len(mv), "names": [m.get("title") or m.get("name") for m in mv[-5:] if isinstance(m, dict)]}, "anims": num(tk.get("anim")),
         "sky": (str(tk.get("sky") or "").split(".") or [None])[0] or None,

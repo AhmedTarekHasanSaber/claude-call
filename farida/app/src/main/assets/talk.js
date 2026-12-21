@@ -1504,6 +1504,7 @@
   function tabletAsk(c) {
     const t = String(c || "");
     if (/اكس ?او|إكس ?أو|x ?o\b|tic.?tac/i.test(t)) return "tictactoe";
+    if (/حجر[ةه]\s*ورق[ةه]|ورق[ةه]\s*مقص|rock.?paper/i.test(t)) return "rps";
     if (/كرتون|كارتون|cartoon/i.test(t)) return "cartoon";   // 24.11: Plex through her own tool (posters on her screen)
     if (/كاميرا|كاميرات|البث/.test(t) && /تلفزيون|التي ?في|tv/i.test(t)) return "tv_cameras";
     if (/ارسم|رسمة|ترسم|نرسم/.test(t)) return "draw";
@@ -1618,6 +1619,7 @@
       const r = window.Fx ? Fx.play(a.name, { tool: true }) : false;
       return { result: r ? "ok" : "مش موجودة. الموجود: " + (window.Fx ? Fx.names.join(", ") : "-"), scheduling: "SILENT" };
     }
+    if (fc.name === "rps") return window.Rps ? await Rps.tool(a) : { result: "اللعبة مش شغالة على التابلت دلوقتي." };   // night 1
     if (["draw", "clear_drawing", "point_camera", "draw_with_me", "tictactoe"].includes(fc.name)) {
       if (!window.Draw) return { result: "الرسم مش شغال على التابلت دلوقتي." };
       return await Draw.tool(fc.name, a, S.live);
@@ -1738,7 +1740,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hgk: [S.hk.real, S.hk.late, S.hk.nudged, S.hk.saved].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hgk: [S.hk.real, S.hk.late, S.hk.nudged, S.hk.saved].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: window.Rps ? Rps.n : 0, hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said

@@ -189,6 +189,21 @@ async function open(b, ctx, query) {
     return r;
   });
   check(gz.n === 1 && gz.last === 'right' && gz.ex === 'curious', '16: a held turn of his head = she looks that way: ' + JSON.stringify(gz));
+  // 17. night 1: rock / paper / scissors (rps.js): the words count down, his hand is read, her pick, who won
+  await wait(1500);
+  const rp = await page.evaluate(async () => {
+    const h0 = Faces.handsOnce, r0 = Math.random; let asked = 0;
+    Faces.handsOnce = async () => { asked++; return { rps: asked % 4 ? 'paper' : null }; };
+    Math.random = () => 0.1;   // she plays rock
+    const t = Talk.S.live; const a = await Rps.tool({ action: 'play' });
+    const box = document.getElementById('rps'), txt = box ? box.innerText : '';
+    Faces.handsOnce = async () => null; const b = await Rps.tool({ action: 'play' });
+    Faces.handsOnce = h0; Math.random = r0;
+    const e = await Rps.tool({ action: 'end' });
+    return { a: a.result, txt, b: b.result, e: e.result, asked, nodbl: box && box.getAttribute('data-nodbl') };
+  });
+  check(/هو لعب ورقة وإنتي حجرة: هو كسب/.test(rp.a) && /إنت: ورقة · أنا: حجرة/.test(rp.txt) && /كسبتني/.test(rp.txt) && /مشفتش إيده/.test(rp.b) && /هو 1/.test(rp.e) && rp.asked >= 3 && rp.nodbl === '1',
+    '17: rock paper scissors: ' + JSON.stringify(rp));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
   const off = await page.evaluate(async ([x, y]) => {

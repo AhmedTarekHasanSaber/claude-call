@@ -27,4 +27,11 @@ ok(T({ k: .4 }).ok, 'small (far from her) is still one');
 for (const [nm, o] of [['an open palm', { fingers: 'open' }], ['an «L»', { fingers: 'L' }], ['a plain fist', { thumb: 'in' }], ['a thumb down', { thumb: 'down' }], ['a thumb sideways', { thumb: 'side' }], ['tilted too far', { rot: 1 }]])
   ok(!T(o).ok, nm + ' is not a thumbs-up: ' + JSON.stringify(T(o)));
 ok(!H.thumbUp(null).ok, 'no hand');
+// night 1: rock / paper / scissors (rps.js)
+{ const sc = hand({ thumb: 'in' }); [[5, 6, 7, 8], [9, 10, 11, 12]].forEach(([b, p1, p2, t], i) => { const x = sc[b][0]; sc[p1] = [x, 120]; sc[p2] = [x, 100]; sc[t] = [x, 82]; });
+  const R = H.rpsOf;
+  ok(R(hand({ thumb: 'in' })) === 'rock' && R(hand({ thumb: 'up' })) === 'rock', 'a fist = rock');
+  ok(R(hand({ fingers: 'open', thumb: 'side' })) === 'paper', 'an open hand = paper');
+  ok(R(sc) === 'scissors', 'two fingers = scissors: ' + R(sc));
+  ok(R(hand({ fingers: 'L' })) === null && R(null) === null, 'one finger / nothing = unsure'); }
 console.log(fails.length ? 'FAIL\n- ' + fails.join('\n- ') : 'no errors'); process.exit(fails.length ? 1 : 0);

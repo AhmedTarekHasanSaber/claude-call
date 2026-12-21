@@ -1808,6 +1808,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     held (3 of 5 looks over 0.5 s) = her eyes say «تمام» back (happy + sparkle); in an open talk a short word too;
     20 s between two; never while asleep or silent. A thumb straight and up (≤ 40°), standing out past a fist of all
     four fingers. Heartbeat fc `thb` → insights `thumbs` → his phone «ردّت على «تمام» بإيدك N مرة». Test thumb_test.js.
+    Also in 48: «حجرة ورقة مقص» (rps.js, Gemini tool `rps` play / end in voice-tablet.js; «حجرة ورقة» in a
+    send_command stays on the tablet): the three words count down big on her screen (no sound), then ~1.6 s of hand
+    looks (faces.js `handsOnce` → hands-core `rpsOf`: 4 fingers folded = rock, 4 straight = paper, index + middle =
+    scissors; the most seen wins); her pick random; her eyes win / lose / tie; the tool's answer gives both picks, who
+    won and the score so she says it. No hand seen = she says so. Heartbeat tk `rp` → insights `rps` → his phone
+    «حجرة ورقة مقص N دور». Tests thumb_test.js (rpsOf), touch_ui 17.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY
