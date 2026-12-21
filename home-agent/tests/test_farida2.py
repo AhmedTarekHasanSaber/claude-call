@@ -55,6 +55,7 @@ class Farida2(unittest.TestCase):
         agent.devices_state = lambda: {"cams": [], "tv": "on"}
         agent._fout["q"].clear(); agent._fout["ids"].clear(); agent._fout["polled"] = 0.0; agent._fgate_said.clear()
         agent._rep["q"] = []
+        agent._fact["q"].clear(); agent._fact.update(id=0, done=0)
         self.assertTrue(agent._farida_paired(KEY, "10.0.0.40"))   # the tablet pairs first
         self.diag.clear()
 
@@ -156,7 +157,8 @@ class Farida2(unittest.TestCase):
     def conf_json(self):   # /farida/conf.json without build 23's "models" / "hear" (checked on their own)
         c = self.req("/farida/conf.json")[1]
         self.assertEqual((set(c["models"]), c["hear"]), ({"check", "live", "at"}, {"v": 2}))
-        return {k: v for k, v in c.items() if k not in ("models", "hear")}
+        self.assertIsInstance(c["tune"], dict); self.assertIsInstance(c["acts"], list)   # 24.7 (checked on their own)
+        return {k: v for k, v in c.items() if k not in ("models", "hear", "tune", "acts")}
 
     def test_conf_round_trip_and_version(self):
         self.assertEqual(self.conf_json(), {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0})
@@ -1325,6 +1327,59 @@ class Farida2(unittest.TestCase):
         self.assertEqual(hb["talk"], {"pol": "2", "qd": "1", "eto": "0", "eer": "1", "emx": "900", "pup": "1", "vf": "-52", "hf": "u", "oq": "3", "nu": "1", "sw": "n3.t40.g0.o0", "oall": "52", "nr": "4", "wc": "2", "off": "1", "offn": "2", "wr": "3", "wrl": "5", "wre": "-", "sil": "2", "nm": "4",
                                       "plc": "away", "ear": "v2", "hrs": "5", "sn": "7"})
 
+    # -- 24.7 (Dec 21): his phone tunes her, sends her commands and reads what she does (the home Wi-Fi only) --
+    def ctl_op(self, obj, lan=True):
+        m = {"id": "c-dev-x", "kind": "devices", "command": json.dumps(obj)}
+        if lan: m["_lan"] = True
+        agent.devices(m)
+        return self.pub[-1][1]
+
+    def test_wifi_only(self):
+        for o in ({"op": "farida_insights"}, {"op": "farida_tune", "tune": {"idle_s": 20}}, {"op": "farida_act", "cmd": "photo"}):
+            self.assertIn("error", self.ctl_op(o, lan=False))
+        self.assertFalse(os.path.exists(agent.FARIDA_CONF)); self.assertEqual(agent._farida_acts_out(), [])
+
+    def test_tune_clamped_kept_and_written_on_change_only(self):
+        a = self.ctl_op({"op": "farida_tune", "tune": {"idle_s": 99, "barge": "soft", "sky": 0, "zzz": 1, "minutes": 10}})
+        self.assertIn("خلال دقيقة", a["result"])
+        self.assertEqual(a["farida_insights"]["tune"], {"idle_s": 60, "barge": "soft", "sky": False, "minutes": 30})
+        self.assertEqual(os.stat(agent.FARIDA_CONF).st_mode & 0o777, 0o600)
+        m0 = os.stat(agent.FARIDA_CONF).st_mtime_ns; time.sleep(0.02)
+        self.assertIn("زي ما هي", self.ctl_op({"op": "farida_tune", "tune": {"idle_s": 60}})["result"])
+        self.assertEqual(os.stat(agent.FARIDA_CONF).st_mtime_ns, m0)   # nothing changed: not written (NVMe first)
+        self.assertIn("error", self.ctl_op({"op": "farida_tune", "tune": {"barge": "wild"}}))
+        self.phone_set({"key": GEMINI, "call": "يا باشا"})   # his key / voice saved after: the tune stays
+        c = self.req("/farida/conf.json")[1]
+        self.assertEqual((c["tune"]["idle_s"], c["key"]), (60, GEMINI))
+
+    def test_acts_reach_her_once_and_the_heartbeat_acks(self):
+        a = self.ctl_op({"op": "farida_act", "cmd": "say", "arg": "  ازيك   يا ستي  "})
+        self.assertEqual((a["farida_act"], a["result"]), ({"id": 1, "cmd": "say", "done": False}, "✓ اتبعت لفريدة"))
+        self.ctl_op({"op": "farida_act", "cmd": "show", "arg": "weather"})
+        for bad in ({"cmd": "dance"}, {"cmd": "say", "arg": ""}, {"cmd": "show", "arg": "tv"}):
+            self.assertIn("error", self.ctl_op(dict(bad, op="farida_act")))
+        self.assertEqual(self.req("/farida/conf.json")[1]["acts"],
+                         [{"id": 1, "cmd": "say", "arg": "ازيك يا ستي"}, {"id": 2, "cmd": "show", "arg": "weather"}])
+        self.assertFalse(any("ازيك" in d for d in self.diag))   # never her words in the logs
+        st, _ = self.req("/farida/home.json?v=38&tk=" + urllib.parse.quote("act:1"), key=None)
+        self.assertEqual(st, 200)
+        self.assertEqual([x["id"] for x in self.req("/farida/conf.json")[1]["acts"]], [2])
+        self.assertEqual([(x["id"], x["done"]) for x in self.ctl_op({"op": "farida_insights"})["farida_insights"]["acts"]], [(1, True), (2, False)])
+        with mock.patch.object(agent, "farida_ctl") as ctl:
+            self.ctl_op({"op": "farida_act", "cmd": "restart"}); ctl.assert_called_once_with("restart")
+        self.assertEqual([x["cmd"] for x in agent._farida_acts_out()], ["show"])   # reload / restart ride her ctl, not acts
+
+    def test_insights_numbers_only(self):
+        agent._farida_hb_in("", "ses:7,min:12,of:90,sw:n4.t2.g0.o1.h1,gok:5,gno:3,spn:4.0.0.0.2,cutw:2.1.0,rty:1,sil:0,wake:awake,sky:rain.2.0,plc:home,tts:ar-xa.ok")
+        with open(agent.FARIDA_MOVES, "w", encoding="utf-8") as fh: json.dump([{"name": "wink", "title": "غمزة"}], fh)
+        i = self.ctl_op({"op": "farida_insights"})["farida_insights"]
+        self.assertEqual((i["talks"], i["minutes"], i["of_minutes"], i["opened"]), (7, 12, 90, {"name": 4, "tap": 2, "greet": 1, "other": 1}))
+        self.assertEqual((i["name_ok"], i["name_no"], i["spot_hits"], i["missed"], i["reconnects"]), (5, 3, 4, 2, 1))
+        self.assertEqual((i["cuts"], i["place"], i["sky"], i["tts"], i["silent"], i["asleep"]), ({"his_turn": 2, "over_her": 1, "echo": 0}, "home", "rain", True, 0, 0))
+        self.assertEqual(i["moves"], {"learned": 1, "names": ["غمزة"]})
+        self.assertEqual(i["people"], {"known": 0, "unknown": 0})
+        json.dumps(i)
+
 
 class FaridaEvents(unittest.TestCase):
     """Build 22 (Dec 20, he said «وانا بره البيت لو تم رصد شخص فريده توريني صوره من الكاميرا عالشاشه للحظه اللي فيها
@@ -1363,6 +1418,7 @@ class FaridaEvents(unittest.TestCase):
                   mock.patch.object(agent, "_portal_cams", return_value=[{"name": "Cam2", "label": "البوابة"}, {"name": "Cam3", "label": "الجنينة"}]),
                   mock.patch.object(agent.subprocess, "run", side_effect=self.fake_run)):
             p.start(); self.addCleanup(p.stop)
+        agent._fact["q"].clear(); agent._fact.update(id=0, done=0)
         self.assertTrue(agent._farida_paired(KEY, "10.0.0.40"))   # the tablet pairs first
         self.diag.clear()
 

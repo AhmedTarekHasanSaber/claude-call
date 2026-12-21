@@ -7869,6 +7869,7 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "oq", "nu", "sw", "oall", "nr", "wc", "wr", "wrl", "wre",   # 22.5 wr/wrl/wre: written talks, lines, last error; 22.4: talks closed with no reply, her name refused after 3 unanswered
                "off", "offn", "hc", "hcn", "sp", "spl", "spn",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
+               "act",   # 24.7: the last of his phone's commands she carried out (farida_act ids)
                "rty",   # 24.6: talks that dropped (or failed to connect) and came back at once
                "cutw",   # 24.5: why her voice was cut: his turn still going . he talked over her . nothing of his sent
                "tts", "ofl", "oby", "silw",   # build 24 p3: the tablet's offline voice, answers with no internet (asked.ok.said, by), 24.3: names answered in writing while silent
@@ -7888,6 +7889,7 @@ def _farida_hb_in(fc, tk):
     """Her heartbeat in: kept in memory (no disk); a change of camera / models / talk gate goes to -diag."""
     f, t = _farida_pairs(fc, _FARIDA_FC), _farida_pairs(tk, _FARIDA_TK)
     if not f and not t: return
+    if t.get("act"): _farida_act_done(t["act"])
     old = _farida_hbt["fc"]
     if f and (f.get("cam"), f.get("mdl"), f.get("ort")) != (old.get("cam"), old.get("mdl"), old.get("ort")):
         try: diag(f"farida faces: camera {f.get('cam', '?')}, models {f.get('mdl', '?')} {f.get('ort', '')}, webview {f.get('wv', '?')}, known {f.get('ppl', '?')} (owner {f.get('own', '?')})")
@@ -7980,6 +7982,123 @@ def farida_ctl(cmd):
     with _fdiag["lock"]:
         c = _fdiag["ctl"]; c.update(seq=c["seq"] + 1, cmd=cmd, t=time.time())
         return c["seq"]
+
+# ---- 24.7 (Dec 21, he said «عايز تحكمات اكتر اقدر اعملها من farida mobile … امكانيات و تحكم و insights اكتر علي farida
+# tablet»): his phone (the home Wi-Fi only, like her settings) tunes her (`tune`, kept with her conf, written only when
+# it changes), sends her one-off commands (`acts`, RAM only, ≤ 20, 10 min; she reads them with her conf every ~20 s and
+# says in her heartbeat `act` the last she did) and reads what she does (`farida_insights`, numbers only, no words).
+FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft", "normal", "hard"), "anims": ("few", "normal", "many"),
+               "sky": True, "spot": True, "greet": True}
+FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now")
+_fact = {"q": collections.deque(maxlen=20), "id": 0, "done": 0, "lock": threading.Lock()}
+
+def _tune_clean(t, base=None):
+    """his phone's tune → the clean one (unknown keys dropped, numbers clamped, choices checked); over `base`"""
+    out = dict(base or {})
+    if not isinstance(t, dict): return out
+    for k, spec in FARIDA_TUNE.items():
+        if k not in t or t[k] is None: continue
+        v = t[k]
+        if isinstance(spec, bool): out[k] = bool(v)
+        elif isinstance(spec[0], int):
+            try: out[k] = int(max(spec[0], min(spec[1], float(v))))
+            except (TypeError, ValueError): raise ValueError(f"{k}: a number")
+        elif v in spec: out[k] = v
+        else: raise ValueError(f"{k}: one of {', '.join(spec)}")
+    return out
+
+def _farida_tune():
+    try:
+        with open(FARIDA_CONF, encoding="utf-8") as fh: c = json.load(fh)
+        return _tune_clean(c.get("tune") if isinstance(c, dict) else None)
+    except (OSError, ValueError): return {}
+
+def _farida_tune_set(t):
+    """→ (the tune now, changed); the file is written only when it changes (the NVMe first)"""
+    with _farida_lock:
+        try:
+            with open(FARIDA_CONF, encoding="utf-8") as fh: c = json.load(fh)
+            if not isinstance(c, dict): c = {}
+        except (OSError, ValueError): c = {}
+        old = _tune_clean(c.get("tune"))
+        new = _tune_clean(t, old)
+        if new == old: return new, False
+        c["tune"] = new; c["v"] = int(c.get("v") or 0) + 1
+        _farida_conf_write(c)
+    diag("farida tune from his phone: " + ", ".join(f"{k} {v}" for k, v in sorted(new.items())))
+    return new, True
+
+def farida_act(cmd, arg=None):
+    """one command from his phone → {id, cmd, done}. reload / restart go through her ctl; moves_now runs here"""
+    if cmd not in FARIDA_ACTS: raise ValueError("cmd: one of " + ", ".join(FARIDA_ACTS))
+    a = ""
+    if cmd == "say":
+        a = re.sub(r"\s+", " ", str(arg or "")).strip()[:200]
+        if not a: raise ValueError("say: the words")
+    elif cmd == "show":
+        a = str(arg or "")
+        if a not in ("clock", "weather", "cameras", "face"): raise ValueError("show: clock, weather, cameras or face")
+    if cmd in ("reload", "restart"):
+        farida_ctl(cmd)
+    if cmd == "moves_now":
+        threading.Thread(target=lambda: moves_learn(force=True), daemon=True).start()
+    with _fact["lock"]:
+        _fact["id"] += 1
+        it = {"id": _fact["id"], "cmd": cmd, "arg": a, "t": time.time()}
+        if cmd not in ("reload", "restart", "moves_now"): _fact["q"].append(it)
+    diag(f"farida act from his phone: {cmd}")   # (never the words of «say»)
+    return {"id": it["id"], "cmd": cmd, "done": cmd == "moves_now"}
+
+def _farida_acts_out():
+    """the commands still waiting for her (≤ 10 min old, after the last she did)"""
+    now = time.time()
+    with _fact["lock"]:
+        return [{"id": x["id"], "cmd": x["cmd"], "arg": x["arg"]} for x in _fact["q"] if x["id"] > _fact["done"] and now - x["t"] < 600]
+
+def _farida_act_done(v):
+    try: n = int(str(v or "0").split(".")[0])
+    except ValueError: return
+    with _fact["lock"]:
+        if 0 < n <= _fact["id"] and n > _fact["done"]: _fact["done"] = n
+
+def _dots(v, n):
+    """«a.b.c» → n numbers (None where missing)"""
+    xs = str(v or "").replace("/", ".").split(".")
+    out = []
+    for i in range(n):
+        try: out.append(float(xs[i]) if "." in xs[i] else int(xs[i]))
+        except (IndexError, ValueError): out.append(None)
+    return out
+
+def farida_insights():
+    """for his phone: what she does, numbers only (no names, no words)"""
+    hb = _farida_hbt; fc, tk = dict(hb.get("fc") or {}), dict(hb.get("tk") or {})
+    dv = _farida_diag_view(); dev = dv.get("dev") or {}
+    num = lambda x: int(x) if str(x if x is not None else "").lstrip("-").isdigit() else None
+    sw = {k[0]: num(k[1:]) for k in str(tk.get("sw") or "").split(".") if k[:1] in "ntgoh" and k[1:].isdigit()}
+    spn, cw, sp, spl = _dots(tk.get("spn"), 5), _dots(tk.get("cutw"), 3), _dots(tk.get("sp"), 5), _dots(tk.get("spl"), 3)
+    ppl = _farida_people()
+    mv = _farida_moves()
+    ev = _ears_view()
+    seen = int(time.time() - hb["t"]) if hb.get("t") else None
+    with _fact["lock"]:
+        acts = [{"id": x["id"], "cmd": x["cmd"], "done": x["id"] <= _fact["done"]} for x in list(_fact["q"])[-6:]]
+    return {
+        "v": num(dev.get("v")), "seen_ago_s": seen, "place": tk.get("plc") or None, "bat": num(dev.get("bat")),
+        "chg": str(dev.get("chg")) == "1" if dev.get("chg") is not None else None, "net": str(dev.get("net"))[:16] if dev.get("net") else None,
+        "screen": None if tk.get("off") is None else ("off" if tk.get("off") == "1" else "on"),
+        "silent": num(tk.get("sil")), "asleep": 1 if tk.get("wake") == "asleep" else 0 if tk.get("wake") else None, "mode": tk.get("wake") or None,
+        "talks": num(tk.get("ses")), "of_talks": 120, "minutes": num(tk.get("min")), "of_minutes": num(tk.get("of")),
+        "opened": {"name": sw.get("n"), "tap": sw.get("t"), "greet": sw.get("h"), "other": sw.get("o")},
+        "name_ok": num(tk.get("gok")), "name_no": num(tk.get("gno")), "spot_hits": spn[0], "missed": spn[4],
+        "written": num(tk.get("silw")), "cuts": {"his_turn": cw[0], "over_her": cw[1], "echo": cw[2]}, "reconnects": num(tk.get("rty")),
+        "spot": {"pos": sp[0], "neg": sp[1], "armed": bool(sp[3]) if sp[3] is not None else None, "recall": spl[1]},
+        "moves": {"learned": len(mv), "names": [m.get("title") or m.get("name") for m in mv[-5:] if isinstance(m, dict)]}, "anims": num(tk.get("anim")),
+        "sky": (str(tk.get("sky") or "").split(".") or [None])[0] or None,
+        "people": {"known": sum(1 for p in ppl if isinstance(p, dict) and not p.get("unk")), "unknown": sum(1 for p in ppl if isinstance(p, dict) and p.get("unk"))},
+        "ears": {"heard": ev.get("heard"), "ok": (ev.get("why") or {}).get("ok"), "unsure": (ev.get("why") or {}).get("unsure"), "median_ms": ev.get("ms_median")},
+        "errors": list(dv.get("lines") or [])[-8:], "tts": (str(tk.get("tts") or "").startswith("ar")) if tk.get("tts") else None,
+        "tune": _farida_tune(), "acts": acts}
 
 def _farida_diag_view():
     with _fdiag["lock"]:
@@ -8376,6 +8495,9 @@ def _farida_conf_set(conf):
     return new["v"], True
 
 def _farida_conf_write(new):   # (under _farida_lock) mode 600, atomic
+    if "tune" not in new:   # 24.7: his tune stays when the key / voice / enroll change
+        t = _farida_tune()
+        if t: new = dict(new, tune=t)
     _write600(FARIDA_CONF, new)
 
 def _write600(path, obj):
@@ -8535,6 +8657,7 @@ def _farida_conf_out():
     c = _farida_conf()
     _gmod_kick(bool(c["key"]))
     c["models"], c["hear"] = _gmod_view(), {"v": 2}
+    c["tune"], c["acts"] = _farida_tune(), _farida_acts_out()   # 24.7: his phone's tune and commands
     return c
 
 def _farida_listens():
@@ -11044,6 +11167,20 @@ def devices(msg, out=None):
             v, changed = _farida_conf_set(req.get("conf"))
             st({"id": rid, "kind": "devices", "result": "✓ إعدادات فريدة وصلت للـ NAS" if changed else "✓ إعدادات فريدة زي ما هي على الـ NAS",
                 "farida_conf": {"v": v, "key": bool(_farida_conf()["key"])}, "state": devices_state()}); return
+        if op in ("farida_insights", "farida_tune", "farida_act"):   # 24.7: his phone's controls and insights on her (the home Wi-Fi only)
+            if not msg.get("_lan") or msg.get("_farida"):
+                diag(f"{op} refused: not on the Wi-Fi")
+                st({"id": rid, "kind": "devices", "error": "التحكم في فريدة من واي فاي البيت بس"}); return
+            try:
+                if op == "farida_act":
+                    a = farida_act(req.get("cmd"), req.get("arg"))
+                    st({"id": rid, "kind": "devices", "farida_act": a, "result": "✓ اتبعت لفريدة"}); return
+                res = ""
+                if op == "farida_tune":
+                    _t, changed = _farida_tune_set(req.get("tune"))
+                    res = "✓ فريدة هتاخد الإعدادات في خلال دقيقة" if changed else "✓ الإعدادات زي ما هي"
+                st({"id": rid, "kind": "devices", "farida_insights": farida_insights(), **({"result": res} if res else {})}); return
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
         if op in ("farida_facts", "farida_fact_del", "farida_mind", "farida_mind_del"):   # build 20: what she remembers (the home Wi-Fi only)
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")

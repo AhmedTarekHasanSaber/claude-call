@@ -297,7 +297,7 @@
   let nextIdle = Date.now() + R(45000, 90000);
   setInterval(() => {
     if (!X.idleOn || Date.now() < nextIdle) return;
-    nextIdle = Date.now() + R(45000, 150000);
+    nextIdle = Date.now() + R(45000, 150000) * (X.idleScale || 1);   // 24.7: his phone's «anims» (few 2.5×, many .45×)
     if (!quietNow()) return;
     const n = idlePick();
     if (n && X.play(n, { why: "idle" })) lastBy[n] = Date.now();

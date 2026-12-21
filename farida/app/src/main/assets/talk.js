@@ -33,7 +33,8 @@
   // her real talks (opened by her name, a tap, the house) may be many in a day (the whole family calls her), the gated
   // fallback stays at 40, so a runaway loop still stops and the minutes still hold
   const BUDGET = { sessions: 120, gated: 40, audioMin: 90 };
-  const ROOM_MS = 40000, NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 15000, BARGE_DB = 12, BARGE_MS = 450, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
+  let BARGE_DB = 12, BARGE_MS = 450;   // 24.7: his phone's «barge» (soft 8 dB / 300 ms, normal 12 / 450, hard 18 / 700)
+  const ROOM_MS = 40000, NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 15000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
   // the name check: her ears on the NAS first (farida/hear), Google's generateContent only while they're really off.
   // Build 23 (Dec 20, «بنادي عليها مش بتسمع»): the first window goes after ~2 s of a burst (100 frames), the next every
   // 3.5 s (175 frames) with 1.5 s (75) of the one before, for as long as the burst lasts; one request in flight at a time,
@@ -217,7 +218,7 @@
     try { const c = JSON.parse(localStorage.getItem(CONF_KEY) || "null"); return c && typeof c.key === "string" ? c : null; } catch (e) { return null; }
   }
   async function loadConf() {
-    let next = 60000;   // a minute: «عرّفها عليّا» on his phone (conf.enroll) is good for 3 min
+    let next = 20000;   // 24.7: 20 s (his phone's commands come this way; «عرّفها عليّا» is good for 3 min)
     try {
       const c = await nasGet("farida/conf.json", 15000);
       const had = S.conf && S.conf.key, oldKey = S.conf ? S.conf.key : null;
@@ -225,16 +226,75 @@
         models: c.models && typeof c.models === "object" ? c.models : null, hear: c.hear && typeof c.hear === "object" ? { v: +c.hear.v || 0 } : null };
       if (oldKey != null && oldKey !== S.conf.key) skipClear();   // a new key: every model gets its chance again
       applyModels();
-      try { localStorage.setItem(CONF_KEY, JSON.stringify(Object.assign({}, S.conf, { enroll: 0, at: Date.now() }))); } catch (e) {}
+      try { localStorage.setItem(CONF_KEY, JSON.stringify(Object.assign({}, S.conf, { enroll: 0, at: Date.now(), tune: c.tune || null }))); } catch (e) {}
       if (window.Faces) Faces.onConf(S.conf);
+      applyTune(c.tune); runActs(c.acts);   // 24.7
       S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas";
       if (!!had !== !!S.conf.key) log("conf v" + S.conf.v + ": key " + (S.conf.key ? "set" : "none"));
     } catch (e) {
       S.confErr = e.code === 403 ? "not paired" : "no nas"; next = 30000;
-      if (!S.conf) { const c = confCached(); if (c) { S.conf = c; S.confSrc = "cache"; applyModels(); log("conf from the tablet's own copy (the NAS: " + S.confErr + ")"); } }
+      if (!S.conf) { const c = confCached(); if (c) { S.conf = c; S.confSrc = "cache"; applyModels(); applyTune(c.tune); log("conf from the tablet's own copy (the NAS: " + S.confErr + ")"); } }
     }
     mood();
     clearTimeout(loadConf.t); loadConf.t = setTimeout(loadConf, next);
+  }
+  // ---- 24.7 (Dec 21, «عايز تحكمات اكتر اقدر اعملها من farida mobile»): his phone's tune (conf.tune, kept on the
+  //      tablet with her conf) and his one-off commands (conf.acts: each done once, the last id kept here and sent back
+  //      in the heartbeat `act`). The words of «say» are never logged.
+  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true };
+  const BARGES = { soft: [8, 300], normal: [12, 450], hard: [18, 700] };
+  S.tune = Object.assign({}, TUNE0);
+  function applyTune(t) {
+    const n = Object.assign({}, TUNE0, t && typeof t === "object" ? t : {});
+    n.idle_s = Math.max(8, Math.min(60, Math.round(+n.idle_s) || 15)); n.minutes = Math.max(30, Math.min(240, Math.round(+n.minutes) || 90));
+    if (!BARGES[n.barge]) n.barge = "normal";
+    if (!["few", "normal", "many"].includes(n.anims)) n.anims = "normal";
+    n.sky = n.sky !== false; n.spot = n.spot !== false; n.greet = n.greet !== false;
+    const was = JSON.stringify(S.tune); S.tune = n;
+    S.idleMs = n.idle_s * 1000; BARGE_DB = BARGES[n.barge][0]; BARGE_MS = BARGES[n.barge][1]; BUDGET.audioMin = n.minutes;
+    try { if (window.FaridaSky) FaridaSky.on = n.sky && !/[?&]nosky\b/.test(location.search); } catch (e) {}
+    try { if (window.Fx) Fx.idleScale = n.anims === "few" ? 2.5 : n.anims === "many" ? .45 : 1; } catch (e) {}
+    if (was !== JSON.stringify(n)) { log("tune: idle " + n.idle_s + " s, barge " + n.barge + ", " + n.minutes + " min, sky " + n.sky + ", anims " + n.anims + ", spot " + n.spot + ", greet " + n.greet); try { minutes(); } catch (e) {} }
+  }
+  const ACT_KEY = "faridaActDone";
+  S.actDone = (() => { try { return +localStorage.getItem(ACT_KEY) || 0; } catch (e) { return 0; } })();
+  S.acts = 0;
+  function runActs(list) {
+    if (!Array.isArray(list)) return;
+    for (const a of list) {
+      const id = +(a && a.id) || 0;
+      if (id <= S.actDone) continue;
+      S.actDone = id; S.acts++;
+      try { localStorage.setItem(ACT_KEY, String(id)); } catch (e) {}
+      let ok = false;
+      try { ok = doAct(String(a.cmd || ""), String(a.arg || "")); } catch (e) { log("act " + a.cmd + ": " + e.message); }
+      log("his phone: " + a.cmd + (ok ? "" : " (not now)"));
+    }
+  }
+  function doAct(cmd, arg) {
+    const Sh = window.Shush, UI = window.FaridaUI;
+    if (cmd === "silent_on") return !!(Sh && (Sh.silent || (Sh.on("phone"), true)));
+    if (cmd === "silent_off") return !!(Sh && (!Sh.silent || (Sh.off("phone"), true)));
+    if (cmd === "sleep") {
+      if (S.state !== "idle") close("his phone");
+      try { if (window.Lamp && Lamp.enabled) Lamp.sleep(); } catch (e) {}
+      return sleep("phone");
+    }
+    if (cmd === "wake") {
+      try { if (window.Lamp && Lamp.enabled && Lamp.dark) Lamp.wake(); } catch (e) {}
+      const ok = wakeUp("phone"); try { Face.set("happy", 1500); } catch (e) {} return ok || !S.asleep;
+    }
+    if (cmd === "say") {
+      const t = arg.replace(/[\u0000-\u001f«»]/g, " ").trim().slice(0, 200);
+      if (!t) return false;
+      const kick = "(طارق بعتلك من موبايله تقولي الكلام ده بصوتك دلوقتي بالظبط من غير ما تزوّدي عليه، وبعدها اسكتي: «" + t + "»)";
+      if (S.state === "open" && S.live) { S.live.sayWhenFree(kick, "phone"); return true; }
+      if (S.state !== "idle") return false;
+      open(null, kick, "phone").catch(() => {}); return true;
+    }
+    if (cmd === "show") { if (!UI || !["clock", "weather", "cameras", "face"].includes(arg)) return false; UI.show ? UI.show(arg) : UI.go(arg); return true; }
+    if (cmd === "photo") { if (!window.Photo || Photo.busy) return false; Photo.take(3).catch(() => {}); return true; }
+    return false;
   }
   async function loadConfig() {
     try {
@@ -468,6 +528,7 @@
   async function hello(kick) {
     if (S.state === "open" && S.awake && S.live) { S.live.sayWhenFree(kick, "greet"); return true; }
     if (S.state !== "idle" || writing() || window.FaridaAsleep || night()) return false;
+    if (S.tune.greet === false) return false;   // 24.7: his phone turned her greetings aloud off
     try { return !!(await open(null, kick, "greet")); } catch (e) { return false; }
   }
   /** the gated session heard her name: her held answer plays, the talk goes on as a normal one */
@@ -916,6 +977,7 @@
   function spotWake(hit) {
     const c = S.cand;
     if (!c || S.state !== "idle" || Math.abs(c.from - hit.burst) > 25 || (window.Shush && Shush.silent) || window.FaridaAsleep) return;
+    if (S.tune.spot === false) return;   // 24.7: his phone turned her own ears' wake off (they still learn; the NAS still hears her name)
     const voice = (S.conf && S.conf.voice) || S.voice;
     S.spot++; S.spotC = { from: c.from, at: Date.now(), n: hit.n };
     S.spotYes = !!(window.Spot && Spot.hasYes(voice));
@@ -1459,7 +1521,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
@@ -1490,7 +1552,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     S.live.sayWhenFree(text, key ? "plug-" + key : undefined); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
+  window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

@@ -326,6 +326,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   ollama) in writing + the tablet's offline voice (`Speak.java`); one person per face (`mergeUnknowns`, `ownerAngle`, `newOk`).
   24.2 (versionCode 33): the photo's countdown ring + the whole screen white before / during the picture (`#flash.full`).
   24.3 (versionCode 33): silent = no sound only; her name still heard, answered in writing (`silw`).
+  24.7 (versionCode 38): his phone controls her (`farida_insights` / `farida_tune` / `farida_act`, Wi-Fi only); conf.json carries `tune` + `acts`, polled every 20 s, acked by heartbeat `act`.
   24.6 (versionCode 37): a talk streams the mic all the time like the call (Gemini's VAD), barge 12 dB / 0.45 s, a drop reconnects once (`rty`), idle 15 s, the sentCmds reset bug fixed, no call hello face to face.
   24.5 (versionCode 35): learned moves reach her (key on moves.json), 3 a night; the name spotter centred + missed calls learnt from his tap (`miss`); `cutw` why her voice is cut.
   24.4 (versionCode 34): the sky behind her eyes from the weather (`sky.js`: moon phase, sun, clouds, rain, snow, wind, lightning, heat / cold), her eyes react a moment (`sky` heartbeat).

@@ -1647,6 +1647,17 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     voice-tablet.js rewrites that line. Not done yet (next): the phone's betterWords re-transcription of his words,
     echo-mute after send_command, a warm connection while her name is checked. Tests: voice_ui (streams in the quiet),
     build9_ui I8 (reconnect, the reset), wake_ui (her echo still not sent).
+    24.7 (versionCode 38, Dec 21, «عايز تحكمات اكتر اقدر اعملها من farida mobile … امكانيات و تحكم و insights اكتر علي
+    farida tablet»): three phone ops on the NAS (the home Wi-Fi only, like farida_conf): `farida_insights` (numbers only:
+    her state, today's talks / minutes / name heard / missed / cuts / reconnects, the spotter, moves, sky, people counts,
+    ears, last 8 errors, the tune, his last commands), `farida_tune` (idle_s 8-60, barge soft|normal|hard = 8/12/18 dB,
+    minutes 30-240, sky, anims few|normal|many, spot, greet; kept in farida_conf.json as `tune`, written only on a
+    change, kept when his key / voice change) and `farida_act` (silent_on/off, sleep/wake with the lamp, say ≤ 200
+    chars, show clock|weather|cameras|face, photo; reload/restart through her ctl; moves_now on the NAS). Commands sit in
+    RAM ≤ 10 min (≤ 20) and ride conf.json `acts`; she polls her conf every 20 s, runs each id once (kept in
+    localStorage) and acks it in her heartbeat `act`. The words of «say» are never logged. The screens are the
+    farida-mobile thread's (tab «فريدة»). Tests: test_farida2 (Wi-Fi only, tune clamp / no rewrite, acts once + ack,
+    insights), build9_ui I9.
     24.5b (versionCode 36): `FacesCore.sameName` ignores spaces too (and diacritics, أ/ا ى/ي ة/ه as before), the same rule as his phone's picker (farida-mobile UI 279), so what the phone says will join, the tablet joins.
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her

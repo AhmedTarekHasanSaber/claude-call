@@ -377,6 +377,32 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   });
   check(rc.opened === 1 && rc.why === 'reconnect' && rc.retries === 1 && rc.kept === 1 && rc.kick && !rc.off, 'I8: a dropped talk comes back once with its context: ' + JSON.stringify(rc));
   check(rc.second === 'backoff' && rc.fresh === 0, 'I8: a second drop backs off; a new talk has no «already sent»: ' + JSON.stringify(rc));
+  // I9. 24.7 («عايز تحكمات اكتر … من farida mobile»): his phone's tune reaches her with her conf (idle, barge, minutes,
+  //     sky, anims, greetings) and his commands run ONCE each (silent, show, say), the last id kept and sent back (`act`)
+  nas.conf = Object.assign({}, conf, { tune: { idle_s: 25, barge: 'hard', minutes: 120, sky: false, anims: 'few', greet: false },
+    acts: [{ id: 3, cmd: 'silent_on', arg: '' }, { id: 4, cmd: 'show', arg: 'weather' }] });
+  const ct = await page.evaluate(async () => {
+    const S = Talk.S; Shush.off('test'); S.state = 'idle'; S.asleep = false;
+    await Talk.loadConf();
+    const r = { idle: S.idleMs, min: Talk.BUDGET.audioMin, sky: FaridaSky.on, fx: Fx.idleScale, sil: Shush.silent, done: S.actDone, kept: localStorage.getItem('faridaActDone') };
+    for (let i = 0; i < 30 && FaridaUI.mode !== 'weather'; i++) await new Promise((ok) => setTimeout(ok, 100));
+    r.mode = FaridaUI.mode; r.hello = await Talk.hello('(سلّمي)');
+    Shush.off('test'); const n0 = S.acts; await Talk.loadConf(); r.again = S.acts - n0;   // the same ids: not again
+    r.hb = Talk.hb().act;
+    return r;
+  });
+  check(ct.idle === 25000 && ct.min === 120 && ct.sky === false && ct.fx === 2.5 && ct.hello === false, 'I9: his tune is applied: ' + JSON.stringify(ct));
+  check(ct.sil === true && ct.mode === 'weather' && ct.done === 4 && ct.kept === '4' && ct.again === 0 && ct.hb === 4, 'I9: his commands run once, acked: ' + JSON.stringify(ct));
+  nas.conf = Object.assign({}, conf, { tune: {}, acts: [{ id: 5, cmd: 'say', arg: 'العشا جاهز' }] });
+  const sy = await page.evaluate(async () => {
+    const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.state = 'idle'; S.asleep = false;
+    const n0 = window.__ws.length; await Talk.loadConf();
+    for (let i = 0; i < 40 && !(window.__ws.length > n0 && S.state === 'open'); i++) await new Promise((r) => setTimeout(r, 100));
+    const w = window.__ws[window.__ws.length - 1], said = JSON.stringify(w ? w.sent : []);
+    const r = { opened: window.__ws.length - n0, why: S.openWhy, words: /العشا جاهز/.test(said), idle: S.idleMs, sky: FaridaSky.on, fx: Fx.idleScale };
+    Talk.close('test'); return r;
+  });
+  check(sy.opened === 1 && sy.why === 'phone' && sy.words && sy.idle === 15000 && sy.sky === true && sy.fx === 1, 'I9: «say» from his phone opens a talk with his words; an empty tune = the defaults: ' + JSON.stringify(sy));
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));
   await b.close();
