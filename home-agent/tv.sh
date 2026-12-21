@@ -12,7 +12,7 @@
 #   youtube <words> | url <link> | type <text>
 #   input <hdmi1|hdmi2|hdmi3|tv>            switch input (if the TV allows it)
 #   timer <minutes> [off|on] | untimer      sleep timer in the background
-#   dream | dreamnow | photos | nophotos | photoset <nas base>   local photo screensaver (UGREEN Photos album)
+#   dream | dreamnow | photos | nophotos | photoset <nas base> | photodiag   local photo screensaver (UGREEN Photos album)
 # The TV's address is in /data/tv_ip and its MAC in /data/tv_mac (found once from the router's leases).
 D=${TV_DATA:-/data}; IP=$(cat $D/tv_ip 2>/dev/null); MAC=$(cat $D/tv_mac 2>/dev/null)
 [ -n "$IP" ] || { echo "no /data/tv_ip: find the TV in the router's dnsmasq.leases and write its IP there (and the MAC in /data/tv_mac)"; exit 2; }
@@ -233,7 +233,27 @@ case "$cmd" in
     a shell settings put global stay_on_while_plugged_in 0 >/dev/null 2>&1   # let the screen idle (else it never dreams)
     a shell settings put system screen_off_timeout 120000 >/dev/null 2>&1    # 2 min with no use -> the daydream starts
     a shell settings put secure sleep_timeout 1020000 >/dev/null 2>&1        # screen off ~15 min after it starts (2 + 15)
-    echo "screensaver=$(a shell settings get secure screensaver_components | tr -d '\r') on=$(a shell settings get secure screensaver_enabled | tr -d '\r') idle=2m off=17m" ;;
+    # Dec 21: the TV pinged the NAS fine while our app couldn't open a single connection to it (the screensaver said
+    # «مش قادر أوصل للـ NAS», the live view after a wake showed nothing): Android cuts an app's own network on standby /
+    # doze / app-standby / background-data rules, not the shell's. Exempt Claude TV from every one of them.
+    P=com.claudecall.tv
+    U=$(a shell pm list packages -U $P 2>/dev/null | tr -d '\r' | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)
+    a shell dumpsys deviceidle whitelist +$P >/dev/null 2>&1
+    a shell cmd appops set $P RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1
+    a shell cmd appops set $P RUN_IN_BACKGROUND allow >/dev/null 2>&1
+    a shell am set-standby-bucket $P active >/dev/null 2>&1
+    [ -n "$U" ] && a shell cmd netpolicy add restrict-background-whitelist $U >/dev/null 2>&1
+    a shell cmd power set-low-power-standby-enabled false >/dev/null 2>&1   # Google TV's standby network cut (Android 13+)
+    echo "screensaver=$(a shell settings get secure screensaver_components | tr -d '\r') on=$(a shell settings get secure screensaver_enabled | tr -d '\r') idle=2m off=17m net-exempt uid=${U:-?}" ;;
+  photodiag) connect || exit 1   # read-only: why Claude TV may not reach the NAS (its network rules + its own last lines)
+    P=com.claudecall.tv
+    U=$(a shell pm list packages -U $P 2>/dev/null | tr -d '\r' | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)
+    echo "android=$(a shell getprop ro.build.version.release | tr -d '\r') uid=${U:-?} bucket=$(a shell am get-standby-bucket $P 2>/dev/null | tr -d '\r')"
+    echo "idle-whitelist: $(a shell dumpsys deviceidle whitelist 2>/dev/null | tr -d '\r' | grep -c $P) idle-state: $(a shell dumpsys deviceidle get deep 2>/dev/null | tr -d '\r')/$(a shell dumpsys deviceidle get light 2>/dev/null | tr -d '\r')"
+    echo "lps: $(a shell dumpsys power 2>/dev/null | tr -d '\r' | grep -i -m3 'low.power.standby' | tr -s ' ' | tr '\n' ';')"
+    [ -n "$U" ] && echo "netpolicy: $(a shell dumpsys netpolicy 2>/dev/null | tr -d '\r' | grep -E "UID=$U\b|uid=$U\b" | head -3 | tr -s ' ' | tr '\n' ';')"
+    echo "dreaming: $(a shell dumpsys dreams 2>/dev/null | tr -d '\r' | grep -i -m2 -E 'mCurrentDream|dreaming' | tr -s ' ' | tr '\n' ';')"
+    echo "app lines:"; a shell logcat -d -t 400 -s ClaudeTV 2>/dev/null | tr -d '\r' | grep -i photos | tail -8 ;;
   photoset) connect || exit 1   # tv photoset <nas base>: tell the app where to fetch the album, then show nothing
     [ -n "$1" ] || { echo "usage: tv photoset <http://nas:port>"; exit 2; }
     a shell am start -n com.claudecall.tv/.PhotoActivity --es nasset "$1" --ez setup true >/dev/null 2>&1 && echo "photos base set: $1" ;;

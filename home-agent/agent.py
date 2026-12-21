@@ -7730,7 +7730,7 @@ def _photos_scan():
     try: cam_log(f"photos: {len(items)} in the album (v={ver})")
     except Exception: pass
 
-_photos_tv = {"read_at": 0.0, "ip": "", "ver": 0, "need_base": True}   # need_base: push the album base again after each NAS start
+_photos_tv = {"read_at": 0.0, "ip": "", "ver": 0, "need_base": True, "started": time.time(), "checked": 0.0}   # need_base: push the album base again after each NAS start
 
 def _photos_tv_read(ip, path):
     """The TV read the album list (Dec 20: the screensaver went silent and nothing on the NAS showed the TV had stopped
@@ -10487,6 +10487,24 @@ def _photos_tv_assert(force_base=False):
             cam_log(f"photos: screensaver set on the TV (album base {base}) · {r[:80]}")
         except Exception as e: cam_log("photos: couldn't push the album base: " + str(e)[:100])
 
+PHOTOS_TV_STALE = 45 * 60   # the TV re-reads the list every 30 min while the screensaver shows (every 20 s when it can't)
+
+def _photos_tv_check():
+    """Dec 21: the TV pinged the NAS but Claude TV couldn't open a connection to it (Android cuts an app's own network on
+    standby / doze rules; the shell's ping isn't cut). When the TV is awake and hasn't read the album for a while, set
+    the screensaver again (`tv dream` also exempts the app from those rules) and put the TV's own view of it in -diag
+    (`tv photodiag`: its network rules for our app + the app's last lines), at most once an hour."""
+    now = time.time()
+    seen = _photos_tv["read_at"] or _photos_tv.get("started", now)
+    if now - seen < PHOTOS_TV_STALE or now - _photos_tv.get("checked", 0) < 3600: return False
+    if tv("status").strip() != "on": return False
+    _photos_tv["checked"] = now
+    r = tv("dream")
+    d = tv("photodiag", t=60)
+    diag("photos: the TV hasn't read the album for " + (f"{int((now - seen) // 60)} min" if _photos_tv["read_at"] else "since the NAS started")
+         + f"; set again: {r[-80:]} · TV says: " + d.replace("\n", " | ")[:700])
+    return True
+
 def photos_tv_loop():
     """Every ~30 min, if the TV is reachable and has the screensaver build, re-assert the daydream (a TV restart clears
     the secure settings). Cheap and wake-safe (no key press)."""
@@ -10501,6 +10519,8 @@ def photos_tv_loop():
         except Exception: pass
         ra = _photos_tv["read_at"]
         diag("photos: the TV last read the album " + (f"{int((time.time() - ra) // 60)} min ago (build {_photos_tv['ver'] or '?'})" if ra else "not since the NAS started"))
+        try: _photos_tv_check()
+        except Exception as e: diag("photos check: " + str(e)[:100])
         # until the base is pushed (the TV was asleep), look again every 5 min, not 30
         time.sleep(300 if _photos_tv["need_base"] else 1800)
 

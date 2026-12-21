@@ -2387,6 +2387,26 @@ class PhotosScreensaver(Base):
         self.assertIn("مش قادر أوصل للـ NAS", src)
         self.assertIn('sp.getString("nas", null)', src.split("void retryNow()")[1][:200])   # re-reads the address
 
+    def test_tv_that_stopped_reading_is_exempted_and_asked_why(self):
+        # Dec 21: the TV pinged the NAS but Claude TV couldn't connect (Android's per-app network cut). An awake TV that
+        # hasn't read the album for 45 min gets `tv dream` (exempts the app) and `tv photodiag` into -diag, hourly at most.
+        calls = []
+        def tv(*a, **k):
+            calls.append(a[0]); return {"status": "on", "dream": "net-exempt uid=10123", "photodiag": "android=11\napp lines:"}.get(a[0], "")
+        agent._photos_tv.update(read_at=time.time() - 3600, checked=0.0)
+        with mock.patch.object(agent, "tv", tv):
+            self.assertTrue(agent._photos_tv_check())
+            self.assertFalse(agent._photos_tv_check())                 # once an hour
+        self.assertEqual(calls, ["status", "dream", "photodiag"])
+        self.assertTrue(any("net-exempt" in str(x) and "android=11" in str(x) for x in self.diag))
+        agent._photos_tv.update(read_at=time.time() - 60, checked=0.0); calls.clear()
+        with mock.patch.object(agent, "tv", tv):
+            self.assertFalse(agent._photos_tv_check())                 # reading fine: nothing
+        agent._photos_tv.update(read_at=time.time() - 3600, checked=0.0)
+        with mock.patch.object(agent, "tv", lambda *a, **k: calls.append(a[0]) or "off"):
+            self.assertFalse(agent._photos_tv_check())                 # TV asleep: never woken for this
+        self.assertEqual(calls, ["status"])
+
     def test_downscale_writes_one_frame(self):
         # Dec 20: a JPEG with a second frame inside made ffmpeg's image2 fail («Cannot write more than one file») and a
         # good photo was dropped as bad. One frame only.

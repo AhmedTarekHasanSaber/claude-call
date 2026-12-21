@@ -586,6 +586,16 @@ Rules for whoever changes this project (a person or Claude):
     photos dropped as «Cannot write more than one file with the same name» (a JPEG with a second frame inside, motion /
     burst): ✓ the downscale writes one frame (`-frames:v 1`), the bad list moved to `/data/photos_bad2.json` so those
     come back (truly bad ones are relearned with one quick skip). Test `test_downscale_writes_one_frame`.
+  · Dec 21 17:39 (his photo): the line «مش قادر أوصل للـ NAS» showed (the Dec 20 fix doing its job), so it was a
+    real cut. -diag: the TV pinged the NAS («ping-ok», adb's shell) yet Claude TV read nothing since the NAS's 17:15
+    start, and the live view right after the TV woke at 17:34 showed no picture either: Android cut the APP's own
+    network (doze / app standby / background data / Google TV's low-power standby act per app; the shell isn't cut).
+    ✓ How: `tv dream` (run after every NAS start and on the 30-min checks) also exempts com.claudecall.tv from all of
+    them (deviceidle whitelist, appops RUN_ANY_IN_BACKGROUND, standby bucket active, netpolicy background whitelist,
+    low-power standby off); `_photos_tv_check`: an awake TV that hasn't read the album for 45 min gets `tv dream` again
+    and `tv photodiag` (its rules for our app, dreaming, the app's last «photos» lines) in -diag, hourly at most.
+    PREVENT: when it says «مش قادر أوصل», read -diag «the TV hasn't read the album … TV says:» first. Test
+    `test_tv_that_stopped_reading_is_exempted_and_asked_why`.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:
