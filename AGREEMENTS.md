@@ -785,6 +785,11 @@ His words: «الهدف بتاعي اني اخلي كل حاجه قدر المس
 - One login only: «الإعدادات ← الاتصال ومساعد البيت ← Tailscale جوه البرنامج», tap, sign in with his Tailscale
   account. The login stays in the app's files. To stop it expiring, «Disable key expiry» on farida-phone in the
   Tailscale admin (his choice, not done by me).
+- Away from home the page waits for the slow route (Dec 21: at work on mobile data, 3 hours of «الـ NAS مش بيرد» and
+  «مش لاقي الـ NAS» while the NAS was fine): the APK's `Lan.fetch` tries the Wi-Fi address, then its own Tailscale over
+  a relay, ~10 s; the page's `Lan.req` gave up at 4–8 s, and since the APK's listener kept reading the NAS, the NAS
+  kept its heartbeat off ntfy. `Lan.req` now waits max(ms + 12 s, 20 s) unless the NAS answered on the home Wi-Fi in
+  the last 3 min. Test: `web/tests/away_slow_ui.js`.
 
 ## Repair, not reports
 - Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the

@@ -30,7 +30,7 @@ const { chromium } = require('playwright'); const crypto = require('crypto');
   let [b, p] = await open(false);
   for (const t of [500, 4000, 25000]) { await p.waitForTimeout(t); const s = await look(p);
     if (s.alert) errs.push(`NAS alive, banner shown (${t} ms)`); if (/cm-offline/.test(s.dot)) errs.push(`NAS alive, red dot (${t} ms)`); }
-  await b.close(); [b, p] = await open(true); await p.waitForTimeout(35000);   // really silent: then it must say so
+  await b.close(); [b, p] = await open(true); await p.waitForTimeout(50000);   // really silent: then it must say so (Dec 21: away, each look waits 20 s)
   const s = await look(p); if (!s.alert || !/cm-offline/.test(s.dot)) errs.push('NAS silent, no banner / red dot: ' + JSON.stringify(s));
   await b.close(); console.log(errs.join('|') || 'no errors');
 })();

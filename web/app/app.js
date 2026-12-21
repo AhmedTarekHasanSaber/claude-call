@@ -678,6 +678,12 @@
     req(path, body, ms) {
       const url = this.base() + path; ms = ms || 8000;
       if (!this.base()) return Promise.reject(new Error("مش عارف عنوان الـ NAS على شبكة البيت لسه"));
+      // away from the home Wi-Fi the APK's Lan.fetch tries the Wi-Fi address (1.5 s), asks its own Tailscale for a port
+      // and goes through it (8 s read): on mobile data over a relay (DERP) that is several seconds more than on the
+      // Wi-Fi. Dec 21 the 4–8 s here gave up for 3 hours while the NAS answered the APK's listener every 5 s (and so
+      // kept its heartbeat off ntfy): the banner said «مش بيرد» and the Farida tab «مش لاقي الـ NAS». So: the page waits
+      // as long as the APK's own route can take, unless the NAS answered on the home Wi-Fi in the last 3 min.
+      if (!this.served && Date.now() - Conn.t.lan > 3 * 60e3) ms = Math.max(ms + 12000, 20000);
       const parse = (code, text) => { if (code < 200 || code >= 300) throw new Error(code === 403 ? "مفتاح البيت مش مظبوط" : "HTTP " + code); this.at = Date.now();
         const j = JSON.parse(text || "{}"); Conn.saw(j.via === "ts" || /^http:\/\/100\./.test(url) ? "ts" : "lan"); House.saw(); return j; };
       if (!this.served && window.Native && window.Native.lanFetch) return new Promise((res, rej) => {
@@ -1664,14 +1670,16 @@
       const keep = (m) => { const cur = House.get(); if (m.lan) Lan.setBase(m.lan); if (m.ord) Arrange.merge(m.ord);
         if (m.ts && /^http:\/\/100\.[\d.]+:\d+$/.test(m.ts) && window.Native && window.Native.setTsBase) { window.Native.setTsBase(m.ts); localStorage.setItem("tsSeen", "1"); }   // APK 36: away = the NAS over Tailscale
         if (!cur || typeof cur.t !== "number" || m.t >= cur.t) localStorage.setItem("houseHB", JSON.stringify(m)); };
+      let lanNo = 0;   // the NAS answered nothing in this look already: don't wait for it twice more (Dec 21: 20 s each away)
       const viaLan = async () => {   // no internet: the heartbeat from the NAS itself on the home Wi-Fi
-        if (!Lan.can()) return;
+        if (!Lan.can() || lanNo) return;
         try { const ms = (await Lan.out("hb", Date.now() / 1000 - 2400)).filter((m) => m && typeof m.t === "number"); if (ms.length) keep(ms[ms.length - 1]); HomeLine.draw(); return true; } catch (e) {
           // the NAS answered but refused the key (a reinstall makes a new random one): say it once, where to fix it
           // the saved address doesn't answer (the NAS moved): look for it again on the Wi-Fi, at most every 5 min
           if (!/مفتاح/.test(e.message) && window.Native && window.Native.findNas && Date.now() - (Lan.refindAt || 0) > 5 * 60e3) {
             Lan.refindAt = Date.now(); Lan.find(true); }
           if (/مفتاح/.test(e.message) && !Lan.keyTold) { Lan.keyTold = 1; toast("الـ NAS رافض مفتاح البيت: حط المفتاح القديم في «الإعدادات ← الاتصال ومساعد البيت»"); }
+          else lanNo = 1;
           return false; }
       };
       if (Lan.served) { await viaLan(); return House.get(); }
