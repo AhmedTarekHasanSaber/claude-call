@@ -147,7 +147,8 @@
     if (keep.length === notes.length) keep = notes.filter((n) => overlap(n, fact) < .6);   // said in other words
     return { notes: keep, removed: notes.length - keep.length };
   }
-  const sameName = (a, b) => norm(a) === norm(b) && !!norm(a);
+  // 24.5: spaces don't count either («عبد الله» = «عبدالله»), the same as his phone's picker (farida-mobile UI 279)
+  const sameName = (a, b) => { const x = norm(a).replace(/ /g, ""), y = norm(b).replace(/ /g, ""); return !!x && x === y; };
 
   const api = { SAME, TEMPLATE, MAX_EMB, MAX_NOTES, detectInput, decode, nms, iou, similarity, align, embedInput, unit, cosine, round4,
     match, addEmb, clear, addFact, forgetFact, norm, sameName, lmPoints };

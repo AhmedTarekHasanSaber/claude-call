@@ -73,7 +73,7 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   const f = C.forgetFact(n, 'ماتش الكورة يوم الخميس');
   check(f.removed === 1 && !f.notes.some((x) => /ماتش/.test(x)), 'forget in other words');
   check(C.forgetFact(n, 'حاجة مش موجودة خالص').removed === 0, 'forget: nothing when nothing matches');
-  check(C.sameName('أحمد', 'احمد') && !C.sameName('', ''), 'names: Arabic spellings');
+  check(C.sameName('أحمد', 'احمد') && !C.sameName('', '') && C.sameName('عبد الله', 'عبدالله') && C.sameName('فريدة', 'فريده') && C.sameName('مُنى', 'منى') && !C.sameName('منى', 'مني محمد'), 'names: Arabic spellings, spaces (as his phone picker)');
 }
 
 // ---- 5b. build 22: the owner's looks (faces.js in a sandbox): a new enrollment ADDS looks (it wiped them), up to 24, the

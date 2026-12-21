@@ -1614,6 +1614,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     still going . he talked over her . nothing of his sent), to fix the right one next. (4) his phone: an unnamed face
     gets a picker of known names (+ «اسم جديد»); picking one joins them (asked of the farida-mobile thread; the tablet's
     `takeInfo` join is from 24.1). (5) the NAS's memory digest tries the next model when one is too slow.
+    24.5b (versionCode 36): `FacesCore.sameName` ignores spaces too (and diacritics, أ/ا ى/ي ة/ه as before), the same rule as his phone's picker (farida-mobile UI 279), so what the phone says will join, the tablet joins.
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the
