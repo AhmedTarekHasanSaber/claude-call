@@ -3236,7 +3236,7 @@
         memOf(ed.querySelector(".fpmem"), p, row);
         const nm = ed.querySelector(".fpname"), mg = ed.querySelector(".fpmerge"), chips = ed.querySelector(".fpchips");
         if (nm && mg) {
-          const same = (x) => String(x || "").trim().toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ");
+          const same = (x) => String(x || "").trim().toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, "");   // spaces too, like the tablet (C.sameName): «عبد الله» = «عبدالله»
           const look = () => { const v = same(nm.value); mg.hidden = !v || !known.some((k) => same(k.name) === v);
             chips.querySelectorAll(".fpchip[data-n]").forEach((c) => c.classList.toggle("on", !!v && same(c.dataset.n) === v)); };
           nm.oninput = look;

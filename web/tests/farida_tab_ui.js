@@ -180,7 +180,9 @@ async function run(b, mode) {
       if ((await p.inputValue('#fppl .fpedit .fpname')) !== 'سامي تجربة' || !(await p.isVisible('#fppl .fpedit .fpmerge'))) errs.push(mode + ': a chip did not fill the name / say they become one');
       await p.click('#fppl .fpedit .fpnew'); await p.waitForTimeout(200);
       if ((await p.inputValue('#fppl .fpedit .fpname')) !== '' || await p.isVisible('#fppl .fpedit .fpmerge')) errs.push(mode + ': «اسم جديد» did not clear the name');
-      await p.fill('#fppl .fpedit .fpname', ' سامى  تجربه '); await p.waitForTimeout(200);
+      await p.fill('#fppl .fpedit .fpname', ' سامى تجربه ');
+      if (!(await p.isVisible('#fppl .fpedit .fpmerge'))) errs.push(mode + ': a typed known name does not say they become one');
+      await p.fill('#fppl .fpedit .fpname', 'سامىتجربه'); await p.waitForTimeout(200);
       if (!(await p.isVisible('#fppl .fpedit .fpmerge'))) errs.push(mode + ': a typed known name does not say they become one');
       await p.fill('#fppl .fpedit .fpname', 'سامي تجربة'); await p.click('#fppl .fpedit .fpsave'); await p.waitForTimeout(2500);
       const fm = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_person');
