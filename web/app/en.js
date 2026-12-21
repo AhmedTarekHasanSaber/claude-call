@@ -1296,6 +1296,7 @@ I18N.add({
 "رده وصل للبيت": "His reply reached the house",
 "ردّ بالصوت": "Reply by voice",
 "ردّ عليه": "Reply to it",
+"ردّت على «تمام» بإيدك": "answered your thumbs-up",
 "رسالة": "Message",
 "رسالة للبيت": "Message to the house",
 "رسالة مكتوبة": "Text message",

@@ -8,7 +8,7 @@ const KEY = 'cd'.repeat(24);
 const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: false, net: 'wifi', screen: 'on', silent: 0, asleep: 0, mode: 'idle' },
   today: { talks: 7, of_talks: 120, minutes: 70, of_minutes: 90, opened: { name: 4, tap: 2, greet: 1, other: 0 }, name_ok: 5, name_no: 1, spot_hits: 3,
     missed: 3, written: 2, cuts: { his_turn: 2, over_her: 1, echo: 0 }, reconnects: 1,
-    lat_ms: { connect: 900, first_sound: 1500, after_him: 2100 }, hangs: { real: 3, late: 5, nudged: 2, saved: 1 }, dance: { n: 2, bpm: 118 }, gaze: 3, touch: { head: 2, tickle: 0, knock: 1, eye: 3, peek: 1, pinch: 0, spin: 0, draw: 2 } },
+    lat_ms: { connect: 900, first_sound: 1500, after_him: 2100 }, hangs: { real: 3, late: 5, nudged: 2, saved: 1 }, dance: { n: 2, bpm: 118 }, gaze: 3, thumbs: 2, touch: { head: 2, tickle: 0, knock: 1, eye: 3, peek: 1, pinch: 0, spin: 0, draw: 2 } },
   spot: { pos: 40, neg: 12, armed: true, recall: 0.82 }, moves: { learned: 6, names: ['نطة الفرحة', 'غمزة'] }, anims: 14, sky: 'sunny',
   people: { known: 3, unknown: 1 }, ears: { heard: 20, ok: 16, unsure: 4, median_ms: 640 },
   errors: [{ at: 1766300000, t: 'mic busy' }, 'tts timeout'], tts: true, tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
@@ -62,7 +62,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
     if (!txt.includes(w)) errs.push('missing «' + w + '»');
   // night 1 (Dec 21): how fast she answers, the times she went silent and came back, and his touches by kind
   for (const w of ['سرعة ردها', 'بترد بعد كلامك في 2.1 ثانية', 'أول صوت بعد اسمها 1.5 ثانية', 'سكتت بعد كلامك 3 مرة · فاقت لوحدها 1',
-    'لعبتوا معاها', 'طبطبة 2 · خبطة 1 · نكزة في عينها 3 · استغماية 1 · رسمة فهمتها 2', 'رقصت على أغنية 2 مرة', 'بصّت معاك ناحية ما بصيت 3 مرة']) if (!txt.includes(w)) errs.push('night 1: missing «' + w + '»');
+    'لعبتوا معاها', 'طبطبة 2 · خبطة 1 · نكزة في عينها 3 · استغماية 1 · رسمة فهمتها 2', 'رقصت على أغنية 2 مرة', 'بصّت معاك ناحية ما بصيت 3 مرة', 'ردّت على «تمام» بإيدك 2 مرة']) if (!txt.includes(w)) errs.push('night 1: missing «' + w + '»');
   if (/زغزغة 0|دوّخة/.test(await p.$eval('[data-fc=today]', (e) => e.innerText))) errs.push('night 1: a touch kind at 0 is shown');
   if (!(await p.$('[data-fc=ctl] small.bad'))) errs.push('a 15% battery not charging is not red');
   if (!(await p.$('[data-fc=today] small.bad'))) errs.push('3 missed is not red');

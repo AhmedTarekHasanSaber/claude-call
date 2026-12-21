@@ -1,0 +1,30 @@
+// Night 1: a thumbs-up («تمام») from the 21 hand points (hands-core thumbUp): a fist with the thumb straight up is one,
+// also a little tilted or smaller; an open palm, an «L», a plain fist, a thumb down or sideways are not.
+// Run: node farida/tests/thumb_test.js
+const H = require('../app/src/main/assets/hands-core.js');
+const fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
+// a right hand facing the camera, wrist at the bottom: fingers' mcp / pip / dip / tip; folded = tips back near the palm
+function hand({ thumb = 'up', fingers = 'folded', rot = 0, k = 1 } = {}) {
+  const p = Array(21);
+  p[0] = [100, 200];
+  const xs = [82, 94, 106, 118];
+  xs.forEach((x, i) => { const b = 5 + i * 4;
+    p[b] = [x, 150];
+    if (fingers === 'open' || (fingers === 'L' && i === 0)) { p[b + 1] = [x, 120]; p[b + 2] = [x, 100]; p[b + 3] = [x, 82]; }
+    else { p[b + 1] = [x, 132]; p[b + 2] = [x, 145]; p[b + 3] = [x, 160]; } });
+  p[1] = [84, 188]; p[2] = [72, 170];
+  if (thumb === 'up') { p[3] = [70, 142]; p[4] = [69, 112]; }
+  else if (thumb === 'down') { p[3] = [72, 196]; p[4] = [73, 226]; }
+  else if (thumb === 'side') { p[3] = [46, 168]; p[4] = [20, 167]; }
+  else { p[3] = [84, 160]; p[4] = [96, 158]; }   // across the fist
+  const c = Math.cos(rot), s = Math.sin(rot);
+  return p.map(([x, y]) => [100 + k * ((x - 100) * c - (y - 200) * s), 200 + k * ((x - 100) * s + (y - 200) * c)]);
+}
+const T = (o) => H.thumbUp(hand(o));
+ok(T({}).ok, 'a thumbs-up: ' + JSON.stringify(T({})));
+ok(T({ rot: .35 }).ok && T({ rot: -.35 }).ok, 'a little tilted is still one: ' + JSON.stringify([T({ rot: .35 }), T({ rot: -.35 })]));
+ok(T({ k: .4 }).ok, 'small (far from her) is still one');
+for (const [nm, o] of [['an open palm', { fingers: 'open' }], ['an «L»', { fingers: 'L' }], ['a plain fist', { thumb: 'in' }], ['a thumb down', { thumb: 'down' }], ['a thumb sideways', { thumb: 'side' }], ['tilted too far', { rot: 1 }]])
+  ok(!T(o).ok, nm + ' is not a thumbs-up: ' + JSON.stringify(T(o)));
+ok(!H.thumbUp(null).ok, 'no hand');
+console.log(fails.length ? 'FAIL\n- ' + fails.join('\n- ') : 'no errors'); process.exit(fails.length ? 1 : 0);

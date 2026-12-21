@@ -222,6 +222,29 @@
     r.why = "not L: " + L.map((x) => x.why).join(" / "); return r;
   }
 
+  /** night 1 (Dec 21): a thumbs-up («تمام»): the thumb straight and pointing up in the picture (≤ 40° off; the tablet
+   *  stands upright), its tip past the whole fist, all four fingers folded (a fist under it). An open palm, an
+   *  «L» (index straight) or a plain fist is not one. → {ok, why, tipPx, fw} */
+  function thumbUp(hand) {
+    const r = { ok: false, why: "" };
+    if (!hand || hand.length < 21) { r.why = "no hand"; return r; }
+    const W = hand[0], th = hand[4], tb = hand[2], ip = hand[3], size = dist(W, hand[9]);
+    if (!(size > 4)) { r.why = "tiny"; return r; }
+    let curled = 0;
+    for (const [tip, pip] of [[8, 6], [12, 10], [16, 14], [20, 18]]) if (dist(hand[tip], W) < 1.12 * dist(hand[pip], W)) curled++;
+    r.curled = curled;
+    if (curled < 4) { r.why = "fingers open (" + curled + ")"; return r; }
+    if (dist(tb, th) < .5 * size) { r.why = "thumb short / in"; return r; }
+    if (dist(tb, th) < .85 * (dist(tb, ip) + dist(ip, th))) { r.why = "thumb bent"; return r; }
+    const dx = th[0] - tb[0], dy = th[1] - tb[1], deg = Math.acos(Math.max(-1, Math.min(1, -dy / (Math.hypot(dx, dy) || 1)))) * 180 / Math.PI;
+    r.deg = Math.round(deg);
+    if (deg > 40) { r.why = "thumb leans " + r.deg + "°"; return r; }
+    // its tip stands out past the whole fist, along the thumb's own line (a tilted hand is fine)
+    const ux = dx / (Math.hypot(dx, dy) || 1), uy = dy / (Math.hypot(dx, dy) || 1), along = (q) => (q[0] - tb[0]) * ux + (q[1] - tb[1]) * uy;
+    for (let i = 5; i < 21; i++) if (along(hand[i]) > along(th) - .15 * size) { r.why = "thumb not on top"; return r; }
+    r.ok = true; r.why = "ok"; r.tipPx = [th[0], th[1]]; r.fw = size; return r;
+  }
+
   /** the gesture must be held: ≥ 4 of the last 6 looks said yes, over ≥ 0.8 s, and the fingertip stayed within one mouth
    *  width of where it was. push(t ms, shush result) → true the moment it counts. */
   function Holder(opts) {
@@ -242,6 +265,6 @@
     };
   }
 
-  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, cameraFrame, camera, Holder, iou };
+  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, cameraFrame, camera, thumbUp, Holder, iou };
   if (typeof module === "object" && module.exports) module.exports = api; else root.HandsCore = api;
 })(typeof self !== "undefined" ? self : this);

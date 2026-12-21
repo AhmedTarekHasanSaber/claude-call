@@ -141,6 +141,9 @@ async function shushCheck(m) {
     }
     const cf = hs.length ? H.camera(f, hs) : { ok: false, why: "hands unsure", n: 0 };
     out.cam = { ok: cf.ok, why: cf.why, tipPx: cf.tipPx, fw: cf.fw };
+    // night 1: a thumbs-up («تمام») from either hand
+    const tu = hs.map((h) => H.thumbUp(h)), tg = tu.find((x) => x.ok) || tu[0];
+    if (tg) out.thumb = { ok: tg.ok, why: tg.why, tipPx: tg.tipPx, fw: tg.fw };
   }
   out.ms = Math.round(performance.now() - t0); out.msPalm = Math.round(tPalm);
   return out;

@@ -1804,6 +1804,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     2.5 × the quiet room), so a clock's tick or a beeping device never makes her dance (beat_test); no new mic frames
     (mic closed, asleep) or a moment she may not dance = the window starts again; she is put back on the beat every
     second; the 15 s between two glances are for everyone (a face lost and found is a new track).
+    Also in 48 (hands-core `thumbUp`, the same hand models as «shh» / the camera gesture, on the tablet): a thumbs-up
+    held (3 of 5 looks over 0.5 s) = her eyes say «تمام» back (happy + sparkle); in an open talk a short word too;
+    20 s between two; never while asleep or silent. A thumb straight and up (≤ 40°), standing out past a fist of all
+    four fingers. Heartbeat fc `thb` → insights `thumbs` → his phone «ردّت على «تمام» بإيدك N مرة». Test thumb_test.js.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

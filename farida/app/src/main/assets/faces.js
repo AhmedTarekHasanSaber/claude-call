@@ -903,6 +903,17 @@
         H.camAt = Date.now(); H.cams = (H.cams || 0) + 1; log("camera gesture: held, a photo");
         Photo.take(3).then((r) => { try { const el = document.getElementById("note"); if (el && r) { el.textContent = r.ok ? "اتصوّرت ✓" : r.say; el.classList.add("on"); setTimeout(() => { el.textContent = ""; el.classList.remove("on"); }, 4000); } } catch (e) {} });
       }
+      // night 1: a thumbs-up («تمام») held a moment: her eyes say «تمام» back (looks only; in an open talk, a word)
+      if (!H.thumbHolder) H.thumbHolder = HC.Holder({ need: 3, of: 5, span: 500 });
+      if (x.thumb && H.thumbHolder.push(Date.now(), x.thumb) && now - (H.thumbAt || 0) > 20000 && !window.FaridaAsleep) {
+        H.thumbAt = Date.now(); H.thumbs = (H.thumbs || 0) + 1; log("thumbs-up: held");
+        try {
+          const F = window.Face; if (F && !F.sleeping) { F.set("happy", 2200); F.bounce(); window.Fx && Fx.play("sparkle", { why: "thumb" }); }
+          const T = window.Talk && Talk.S;
+          if (T && T.state === "open" && !T.gated && T.live && !T.live.closed && T.live.sayWhenFree && !(window.Shush && Shush.silent))
+            T.live.sayWhenFree("(معلومة من شاشتك: رفعلك صباعه الكبير، يعني «تمام». ردي بكلمة صغيرة بالمصري.)", "thumb");
+        } catch (e) {}
+      }
       if (!H.holder) H.holder = HC.Holder();
       if (H.holder.push(Date.now(), x)) { log("shush: held (" + x.deg + "° across " + x.across + ", " + x.ms + " ms)"); Sh.on("gesture"); }
     } catch (e) { log("shush: " + e.message); H.fails = (H.fails || 0) + 1; if (H.fails >= 5) { H.off = true; log("shush: off (models)"); } }
@@ -1015,7 +1026,7 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, gz: window.Gaze ? Gaze.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? [Face.counts.head, Face.counts.tickle, Face.counts.knock, Face.counts.eye || 0, Face.counts.peek || 0, Face.counts.pinch || 0, Face.counts.spin || 0, Face.counts.draw || 0].join("/") : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, gz: window.Gaze ? Gaze.n : -1, thb: S.hand.thumbs || 0, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? [Face.counts.head, Face.counts.tickle, Face.counts.knock, Face.counts.eye || 0, Face.counts.peek || 0, Face.counts.pinch || 0, Face.counts.spin || 0, Face.counts.draw || 0].join("/") : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", cf: window.Senses ? Senses.facing + "." + (Senses.backRefused || 0) : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },
