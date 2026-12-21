@@ -1718,6 +1718,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     null = no picture), `farida_pic_del` {id, k}: the look (numbers + picture) leaves the list, its key goes into the
     person's `drop` (≤ 40) so a later backup never brings it back and the tablet drops it too (`applyDrops`, heartbeat
     `lp` sent.dropped.waiting); the last look is refused («امسح الشخص نفسه»). Tests: test_farida2 (pictures), build9_ui I12.
+    24.13 (versionCode 42, Dec 21, his phone showed «من غير صورة» on all 5 looks of ليان and 12 of طارق: «الصور مش
+    بتظهر»): looks learned before build 40 never had a picture. Now when she knows someone again (clear, ≥ .5) the
+    stored look nearest this face (≥ .6) with no picture gets this one (`picFill`, one per person each 20 s); the keys
+    with a picture are kept on the tablet (`faridaPicK`, ≤ 800); the NAS writes each once. Heartbeat `lp` gained a 4th
+    number (filled). Test: build9_ui I12b.
     24.12 (versionCode 41, Dec 21, from the main chat, TOP PRIORITY: the phone's voice is «احلي بكتير وواقعي و تفاعلي
     اكتر», «شغلي زوتوبيا» failed several times on the tablet and worked first time on the phone, «بيعلق كتير اوي»): the
     tablet already ran the phone's live.js + voice-core.js (the same model list from config.json, the same voice from his

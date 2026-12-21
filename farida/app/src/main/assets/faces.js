@@ -252,11 +252,42 @@
     try {
       while (S.picQ.length) {
         const x = S.picQ[0];
-        try { await Talk.nasPost("farida/pic", x, 20000); S.picsSent++; }
+        try { await Talk.nasPost("farida/pic", x, 20000); S.picsSent++; picHas(x.k, true); }
         catch (e) { if (!(e && e.code >= 400 && e.code < 500)) { setTimeout(picFlush, 120000); return; } }   // a refused one is dropped
         S.picQ.shift();
       }
     } finally { S.picBusy = false; }
+  }
+  // 24.13 (Dec 21, his phone showed «من غير صورة» on every look of ليان and طارق): the looks learned before build 40 had
+  // no picture. When she knows someone again (a sure, clear look), the stored look nearest to this face (≥ .6) that has
+  // no picture yet gets this one, one every 20 s per person, until each has its picture. The keys with a picture on the
+  // NAS are remembered on the tablet (`faridaPicK`, ≤ 800 keys; the NAS writes each once anyway).
+  const PICK = "faridaPicK";
+  let picK = null;
+  function picHas(k, add) {
+    if (!picK) { try { picK = new Set(JSON.parse(localStorage.getItem(PICK) || "[]")); } catch (e) { picK = new Set(); } }
+    if (!add) return picK.has(k);
+    picK.add(k);
+    try { localStorage.setItem(PICK, JSON.stringify([...picK].slice(-800))); } catch (e) {}
+    return true;
+  }
+  function picFill(p, emb, t) {
+    if (!p || !p.emb || !emb || !t) return false;
+    const fa = S.fillAt || (S.fillAt = {}), now = Date.now();
+    if (now - (fa[p.id] || 0) < 20000) return false;
+    const queued = new Set(S.picQ.map((x) => x.k));
+    let best = null, bs = .6;
+    for (const e of p.emb) {
+      const k = C.lookKey(e); if (picHas(k) || queued.has(k)) continue;
+      const sc = C.cosine(e, emb); if (sc >= bs) { bs = sc; best = k; }
+    }
+    if (!best) return false;
+    const img = picOf(t); if (!img) return false;
+    fa[p.id] = now; S.picsFilled = (S.picsFilled || 0) + 1;
+    S.picQ.push({ id: p.id, k: best, at: Math.floor(now / 1000), img });
+    if (S.picQ.length > 40) S.picQ.splice(0, S.picQ.length - 40);
+    picFlush();
+    return true;
   }
   /** the NAS's list: the looks his phone removed (`drop` keys) go here too */
   function applyDrops(remote) {
@@ -430,6 +461,7 @@
         const fewLooks = !own && (m.person.emb || []).length < 8;
         const bar = own ? (twice ? OWNER_LEARN_TWICE : OWNER_LEARN) : fewLooks ? .44 : .5;
         if (t.clear && m.score >= bar && now - (la[m.person.id] || 0) > (fewLooks ? 30000 : 120000) && (own ? ownerAdd(m.person, [emb]) : C.addEmb(m.person, emb, C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); lookPics(m.person, 1, t); }
+        else if (t.clear && m.score >= .5) picFill(m.person, emb, t);   // 24.13: an older look without its picture gets this one
       }
       t.cand = m.person.id;
     } else { t.cand = null; if (t.clear) t.unknownN++; if (t.pid && m.score < .25) t.pid = null; }
@@ -873,7 +905,7 @@
   setInterval(() => { const now = Date.now(); for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p) seen(t, p, now, false); } }, 60000);
 
   window.Faces = {
-    S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy,
+    S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy, picFill,
     /** build 20 (mind.js): the people she knows in front now (ids; no names) */
     presentIds() { const out = []; for (const t of S.tracks) if (t.pid && byId(t.pid) && !out.includes(t.pid)) out.push(t.pid); return out; },
     /** build 20 (mind.js): a fact he removed on his phone, off her own notes → removed */
@@ -893,7 +925,7 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length,
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },

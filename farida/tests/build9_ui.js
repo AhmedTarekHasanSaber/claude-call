@@ -487,7 +487,26 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return r;
   });
   check(lk.keys.length === 3 && new Set(lk.keys).size === 3 && lk.same && /^[a-z0-9]+$/.test(lk.keys[0]) && JSON.stringify(lk.cp) === JSON.stringify(lk.keys), 'I12: each look has a steady key, sent with the backup: ' + JSON.stringify(lk));
-  check(lk.n1 === 1 && JSON.stringify(lk.left) === JSON.stringify([lk.keys[0], lk.keys[2]]) && lk.last === 1 && /^\d+\.\d+\.\d+$/.test(lk.lp), 'I12: a look removed on his phone goes from her too, never the last: ' + JSON.stringify(lk));
+  check(lk.n1 === 1 && JSON.stringify(lk.left) === JSON.stringify([lk.keys[0], lk.keys[2]]) && lk.last === 1 && /^\d+\.\d+\.\d+\.\d+$/.test(lk.lp), 'I12: a look removed on his phone goes from her too, never the last: ' + JSON.stringify(lk));
+  // I12b. 24.13 (his phone showed «من غير صورة» on every look learned before build 40): knowing someone again fills the
+  //       nearest look without a picture (one each 20 s), never one that has its picture already
+  const pf = await page.evaluate(async () => {
+    const C = Faces.C, e = (n) => C.round4(C.unit(Array.from({ length: 128 }, (_, i) => Math.sin(i * n + n))));
+    const p = { id: 'pp-12b', name: 'تجربة', role: 'guest', emb: [e(1), e(2), e(3)], notes: [] };
+    const v = Senses.video, r = { vw: v && v.videoWidth, fw: Faces.S.fw };
+    const t = { box: { x: 10, y: 10, w: 60, h: 60 }, clear: true };
+    const posted = []; const np = Talk.nasPost; Talk.nasPost = async (path, x) => { posted.push(x.k); return { ok: true }; };
+    try {
+      r.a = Faces.picFill(p, e(2), t); await new Promise((ok) => setTimeout(ok, 50));
+      r.again = Faces.picFill(p, e(2), t);                  // within 20 s: not again
+      Faces.S.fillAt['pp-12b'] = 0;
+      r.b = Faces.picFill(p, e(2), t); await new Promise((ok) => setTimeout(ok, 50));   // e(2)'s look has its picture: the next nearest only if ≥ .6
+      r.far = C.cosine(e(2), e(1)) < .6 && C.cosine(e(2), e(3)) < .6;
+    } finally { Talk.nasPost = np; }
+    r.posted = posted; r.k2 = C.lookKey(e(2)); r.lp = Faces.status().lp;
+    return r;
+  });
+  check(pf.a === true && pf.again === false && JSON.stringify(pf.posted) === JSON.stringify([pf.k2]) && (pf.far ? pf.b === false : true) && /\.\d+$/.test(pf.lp), 'I12b: an older look gets its picture when she knows him again: ' + JSON.stringify(pf));
   // I13. 24.11 («تشغل البث الحي للكاميرات عالتلفزيون … فيلم كارتون للاولاد … علي plex … و تطلعلهم صور من الافلام … الحركات
   //      … للاطفال»): her tools reach the NAS; posters on her screen (a tap plays it), pictures one after the other; the
   //      children's animations play; a «command» about cartoons / the cameras on the TV is hers
