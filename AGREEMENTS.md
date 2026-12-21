@@ -1476,6 +1476,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   (the house's network / `net.at`, never asking him). At work she wears a tie drawn under her eyes, is polite and
   short with his colleagues, and keeps the work rules (house tools only with HIS face). At home there's no tie; she is
   playful and jokes with him and the kids, in a kid-safe way. The look changes with a move when the place changes.
+- **When her voice can't (minutes used, Live down), she talks in writing** (he said Dec 21 morning, photo of «اتكلمنا كتير
+  أوي النهارده، هرجع أرد عليك بكرة» left on her screen: «لو الصوت بايظ تكتبلي الكلام تحت بنفس الطريقه دي ك نوع تاني من
+  التواصل بدل ماهي سايبه جمله كده شكلها وحش»): no stuck sentence on the screen. She still hears him (the NAS ears' words)
+  and answers in written lines under her eyes, in the same subtitle style, from a text model (no voice minutes), with
+  the same tools; the lines come and go like talk. Her voice comes back by itself when it can.
 - **The tablet's wallpaper = her two glowing cyan eyes on black** (he sent the picture Dec 20 night: «لما تخلص كل اللي
   فوق ابقي حط دي خلفيه عالتابلت»): `farida/app/src/main/res/drawable-nodpi/farida_wallpaper.png`, set as the home AND
   lock wallpaper by the app itself (WallpaperManager, SET_WALLPAPER) once, after the asks above ship.
