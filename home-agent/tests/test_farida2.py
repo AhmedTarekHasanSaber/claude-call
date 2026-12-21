@@ -768,6 +768,41 @@ class Farida2(unittest.TestCase):
         self.assertFalse(agent._mind_from_call({"lines": [{"who": "assistant", "text": "ألو؟"}, {"who": "owner", "text": "<noise>"}]}))
         self.assertEqual(len(agent._mind["talks"]), 1)
 
+    def test_think_without_internet(self):
+        """build 24 p3 («تفهم وترد من غير نت»): the NAS answers what it knows by itself, else the Dynabook's ollama, else
+        an honest line; the Dynabook found from hosts.json, its model picked, a dead one says so once in -diag."""
+        hosts = os.path.join(self.d, "hosts.json")
+        with open(hosts, "w", encoding="utf-8") as fh: json.dump({"dynabook": {"name": "الداينابوك", "ip": "10.0.0.9"}}, fh)
+        agent._flm.update(host="", model="", at=0.0, ok=0, fail=0, rule=0, none=0)
+        said = []
+        class R(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): self.close()
+        def fake(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            said.append(url)
+            if url.endswith("/api/tags"): return R(json.dumps({"models": [{"name": "llama3:8b"}, {"name": "qwen2.5:3b"}]}).encode())
+            body = json.loads(req.data)
+            self.assertEqual(body["model"], "qwen2.5:3b"); self.assertEqual(body["messages"][0]["role"], "system")
+            self.assertIn("مصري", body["messages"][0]["content"]); self.assertEqual(body["messages"][-1]["content"], "احكيلي نكتة")
+            return R(json.dumps({"message": {"content": "<think>x</think>مرة واحد بلدياتنا…"}}).encode())
+        with mock.patch.object(agent, "HOSTS_FILE", hosts), mock.patch.object(agent.urllib.request, "urlopen", fake), mock.patch.object(agent, "diag", lambda *a, **k: None):
+            c, r = agent.farida_think_in({"turns": [{"r": "u", "t": "فريدة الساعة كام"}], "call": "يا كابتن"})
+            self.assertEqual((c, r["by"]), (200, "nas")); self.assertIn("الساعة", r["text"])
+            c, r = agent.farida_think_in({"turns": [{"r": "u", "t": "النهارده ايه"}]})
+            self.assertEqual(r["by"], "nas"); self.assertRegex(r["text"], "النهارده (الاتنين|التلات|الأربع|الخميس|الجمعة|السبت|الحد)")
+            self.assertEqual(agent.farida_think_in({"turns": [{"r": "u", "t": "النت فاصل ليه"}]})[1]["by"], "nas")
+            c, r = agent.farida_think_in({"turns": [{"r": "u", "t": "ازيك"}, {"r": "m", "t": "تمام"}, {"r": "u", "t": "احكيلي نكتة"}]})
+            self.assertEqual((c, r["by"]), (200, "dynabook")); self.assertEqual(r["text"], "مرة واحد بلدياتنا…")
+            self.assertTrue(any("10.0.0.9:11434/api/tags" in u for u in said))
+            self.assertEqual(agent.farida_think_in({"turns": [{"r": "m", "t": "x"}]})[0], 400)
+        def dead(req, timeout=0): raise OSError("no route")
+        agent._flm.update(at=0.0)
+        with mock.patch.object(agent, "HOSTS_FILE", hosts), mock.patch.object(agent.urllib.request, "urlopen", dead), mock.patch.object(agent, "diag", lambda *a, **k: None):
+            c, r = agent.farida_think_in({"turns": [{"r": "u", "t": "احكيلي نكتة"}]})
+            self.assertEqual((c, r["by"]), (200, "none")); self.assertIn("النت فاصل", r["text"])
+        self.assertTrue(agent._flm["rule"] >= 3 and agent._flm["ok"] == 1 and agent._flm["none"] == 1)
+
     def test_moves_learned_nightly(self):
         """build 23: one new move a night from her own blocks; a bad step / an unknown look / a sound is left out; ≤ 8 s;
         a name she has is refused; served to the tablet; listed for his phone; not before 22:00, once a day"""

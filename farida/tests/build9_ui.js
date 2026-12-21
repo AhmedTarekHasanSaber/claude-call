@@ -32,6 +32,8 @@ async function open(ctx, nas, query) {
     if (p.startsWith('nas/')) {
       const q = p.slice(4);
       if (nas.down) return route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"no nas"}' });
+      if (req.method() === 'POST' && q === 'farida/think') { nas.think = (nas.think || []).concat([JSON.parse(req.postData() || '{}')]); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'الساعة 3:20 العصر يا كابتن.', by: 'nas' }) }); }
+      if (req.method() === 'POST' && q === 'farida/hear' && nas.hearName) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'فريدة الساعة كام', raw: 'فريدة الساعة كام', name: true, v: 2, why: 'ok' }) });
       if (req.method() === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
       if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.conf) });
       if (q === 'farida/hb') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000 }) });
@@ -46,6 +48,7 @@ async function open(ctx, nas, query) {
     route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
   });
   await page.route('https://generativelanguage.googleapis.com/**', (route) => {
+    if (nas.noNet) return route.abort('internetdisconnected');
     nas.checks = (nas.checks || 0) + 1;
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ text: nas.said == null ? 'يا فريدة' : nas.said, called: false }) }] } }] }) });
   });
@@ -54,6 +57,7 @@ async function open(ctx, nas, query) {
     window.FaridaNative = { version: () => (window.__ver || 9), diag: () => JSON.stringify(window.__feed || { bat: { level: 80, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan' }, mob: 0, lux: -1, t: Date.now() }), savePhoto: () => 'ok', cams: () => {}, update: (v) => window.__nat.push('update ' + v), owner: () => false,
       brightness: (v) => window.__bright.push(v), log: () => {}, audioMode: () => {}, silent: (on) => window.__nat.push('silent ' + on),
       pageError: (l) => window.__perr.push(l), ready: (i) => window.__ready.push(i), lux: () => -1, diagNow: () => {},
+      tts: (t) => { window.__nat.push('tts ' + t); return true; }, ttsState: () => 'ar@com.test.tts',
       nasPost: (id, p, json) => { fetch('nas/' + p, { method: 'POST', body: json }).then(async (r) => window.__nasCb(id, r.status, await r.text())); } };
     window.__ws = [];
     class FakeWS {
@@ -310,6 +314,23 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   check(sp.st0 === 'idle' && sp.st !== 'idle' && sp.why === 'her name' && sp.spot === 1, 'I4: her own ears open a talk: ' + JSON.stringify(sp));
   check(/heard on the tablet/.test(sp.logs), 'I4: her log says how she heard: ' + sp.logs);
   await page.evaluate(() => { try { Talk.close('test'); } catch (e) {} });
+  // I5. build 24 p3 («تفهم وترد من غير نت»): no internet, her name heard: Google doesn't answer the quick look, so the
+  //     house answers (farida/think) in her written lines and ALOUD with the tablet's own voice; no Live session opens
+  nas.noNet = true; nas.hearName = true;
+  await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan' }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
+  await page.waitForTimeout(800);
+  const ofl5 = await page.evaluate(async () => {
+    const S = Talk.S; S.netDown = true; S.state = 'idle'; Talk.EARS.offUntil = 0; const eo = Talk.EARS.offUntil; const ws0 = window.__ws.length;
+    S.cand = { id: 'by', from: Ears.n - 30, at: Ears.n - 30, next: 1e9, lastTo: Ears.n - 30, wins: 0, token: false, sent: false, ended: false };
+    S.wakeText = 'فريدة الساعة كام';
+    Spot._fire({ n: Ears.n, burst: S.cand.from });
+    for (let i = 0; i < 40 && !window.__nat.some((x) => /^tts /.test(x)); i++) await new Promise((r) => setTimeout(r, 150));
+    return { tts: window.__nat.filter((x) => /^tts /.test(x)), note: (document.getElementById('note') || {}).textContent || '', ws: window.__ws.length - ws0, ofl: S.ofl, place: Office.place(), nd: S.netDown, ok: S.oflOk, by: S.oflBy, logs: S.logs.slice(-5).join(' | ') };
+  });
+  check(ofl5.ofl === 1 && ofl5.ok === 1 && ofl5.by === 'nas' && ofl5.ws === 0, 'I5: no internet: the house answers, no Live session: ' + JSON.stringify(ofl5));
+  check(ofl5.tts.length === 1 && /الساعة 3:20/.test(ofl5.tts[0]) && /الساعة/.test(ofl5.note), 'I5: written under her eyes and said aloud by the tablet: ' + JSON.stringify(ofl5));
+  check(nas.think && nas.think.length === 1 && nas.think[0].turns.slice(-1)[0].t === 'فريدة الساعة كام' && nas.think[0].turns.slice(-1)[0].r === 'u', 'I5: the NAS got his words: ' + JSON.stringify(nas.think));
+  nas.noNet = false; await page.evaluate(() => { Talk.S.netDown = false; });
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));
   await b.close();

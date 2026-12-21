@@ -416,11 +416,23 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     await p4.evaluate(() => { const c = document.createElement('canvas'); c.width = 640; c.height = 480; c.getContext('2d').fillRect(0, 0, 640, 480);
       c.videoWidth = 640; c.videoHeight = 480; window.__realVideo = Senses.video; Senses.video = c;
       window.__fl = 0; new MutationObserver(() => { const f = document.getElementById('flash'); if (f && f.className === 'on') window.__fl++; }).observe(document.body, { subtree: true, childList: true, attributes: true }); });
-    await hold(p4, [[555, 400]], 2700); await p4.waitForTimeout(700);
+    await p4.evaluate(() => { Faces.S.ownerLostAt = 0; });
+    await hold(p4, [[555, 400]], 4800); await p4.waitForTimeout(700);
     const nf = await p4.evaluate(() => { const u = Faces.people.filter((p) => p.unk); return { n: u.length, name: u[0] && u[0].name, icon: !!(u[0] && u[0].icon), fl: window.__fl, st: Faces.status(), id: u[0] && u[0].id }; });
     check(nf.n === 1 && nf.name === 'غير معروف' && nf.icon && nf.fl >= 1 && nf.st.snp === 1 && nf.st.unk === 1, '23: a new face: kept as «غير معروف» with its icon, her flash: ' + JSON.stringify(Object.assign({}, nf, { st: undefined, snp: nf.st.snp })));
     await leave(p4); await hold(p4, [[555, 400]], 1500);
     check(await p4.evaluate(() => Faces.people.filter((p) => p.unk).length === 1 && Faces.S.snaps === 1), '23: the same face again: no second entry, no second flash');
+    // build 24.1 (Dec 21 «اتعرفت عليا ك ٣ اشخاص مختلفين»): he was just named and he alone is in front at an angle: no new face
+    await leave(p4); await p4.evaluate(() => { Faces.S.ownerLostAt = Date.now(); });
+    for (let k = 0; k < 16; k++) {   // his face turned: .22 like his look (under the line), right where his face just went
+      await p4.evaluate(() => { const u = Faces.people.find((p) => p.role === 'owner').emb[0], r = faceOf(4242 + Math.floor(Math.random() * 9), 0);
+        let d = 0; for (let i = 0; i < 128; i++) d += r[i] * u[i]; const o = r.map((v, i) => v - d * u[i]), no = Math.hypot(...o);
+        Faces.inject([Object.assign(box(400), { emb: u.map((v, i) => .22 * v + Math.sqrt(1 - .0484) * o[i] / no) })]); });
+      await p4.waitForTimeout(300);
+    }
+    check(await p4.evaluate(() => Faces.people.filter((p) => p.unk).length === 1 && Faces.S.snaps === 1), '24.1: him at an angle right after he was named: no «غير معروف»');
+    await leave(p4); await p4.evaluate(() => { Faces.S.ownerLostAt = 0; });
+    await hold(p4, [[555, 400]], 1500);
     await talk(p4);
     await toolCall(p4, 'meet', { name: 'كريم' }); await p4.waitForTimeout(300);
     const mt = await p4.evaluate((id) => { const p = Faces.people.find((x) => x.id === id); return p && { name: p.name, unk: !!p.unk, at: +p.name_at > 0, n: Faces.people.length }; }, nf.id);
@@ -432,6 +444,20 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     if (kp) { kp.name = 'كريم سامي'; kp.name_at = Math.floor(Date.now() / 1000) + 60; }
     await p4.evaluate(() => Faces.sync()); await p4.waitForTimeout(600);
     check(await p4.evaluate((id) => (Faces.people.find((x) => x.id === id) || {}).name === 'كريم سامي', nf.id), '23: his phone\'s newer name reaches her');
+    // build 24.1: an unnamed face that is really him is joined to him (one look ≥ SAME), at start / every 10 min
+    const mg = await p4.evaluate(() => {
+      const o = Faces.people.find((p) => p.role === 'owner'), n0 = o.emb.length, ppl = Faces.people.length;
+      Faces.S.people.push({ id: 'unk-him', name: 'غير معروف', unk: 1, role: 'guest', emb: [faceOf(77, .02)], seen_at: 1, met_at: 1, notes: [] });
+      const j = Faces.mergeUnknowns();
+      return { j, gone: !Faces.people.some((p) => p.id === 'unk-him'), same: Faces.people.length === ppl, grew: o.emb.length >= n0 };
+    });
+    check(mg.j === 1 && mg.gone && mg.same && mg.grew, '24.1: an unnamed face of his is joined to him: ' + JSON.stringify(mg));
+    // his phone gives an unnamed face his own name: joined to him (one person)
+    await p4.evaluate(() => { Faces.S.people.push({ id: 'unk-2', name: 'غير معروف', unk: 1, role: 'guest', emb: [faceOf(999, 0)], seen_at: 1, met_at: 1, notes: [] }); });
+    n4.people = JSON.parse(JSON.stringify(n4.puts[n4.puts.length - 1] || []));
+    n4.people.push({ id: 'unk-2', name: (await p4.evaluate(() => Faces.people.find((p) => p.role === 'owner').name)), name_at: Math.floor(Date.now() / 1000) + 90, role: 'guest', emb: [], notes: [], seen_at: 1, met_at: 1 });
+    await p4.evaluate(() => Faces.sync()); await p4.waitForTimeout(600);
+    check(await p4.evaluate(() => !Faces.people.some((p) => p.id === 'unk-2')), '24.1: his phone naming an unnamed face with his name joins it to him');
     await p4.evaluate(() => { Senses.video = window.__realVideo; Talk.close('test'); });
     fails.push(...e4); await p4.close();
   }

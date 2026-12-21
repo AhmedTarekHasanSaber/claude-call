@@ -94,6 +94,16 @@
   // only, no sound; none at night / silent / asleep). meet(name) or his phone names them later. At most UNK_MAX such
   // people: the one not seen for longest goes first.
   const UNK_NAME = "غير معروف", UNK_MAX = 12;
+  /** build 24.1: the face in front is most likely him at an angle: he alone in front, named in the last 30 s, or this
+   *  very track once came near him */
+  function ownerAngle(t, now) {
+    const o = S.people.find((x) => x.role === "owner");
+    if (!o) return false;
+    if (t.everOwner || (t.ownSc || -1) >= .26) return true;   // this very face was him, or came near him
+    // a new face right after his went (he turned away / looked down and the box jumped) that still looks a bit like him
+    return (t.ownSc || -1) >= .19 && t.first - (S.ownerLostAt || 0) < 6000;
+  }
+  function newOk(t, now) { return (t.top || -1) < .3 && t.unknownN >= 4 && now - t.first >= 4000 && !ownerAngle(t, now); }
   function snapLook() {
     if (night() || (window.Shush && Shush.silent) || window.FaridaAsleep || (window.Face && Face.dozing)) return false;
     try { Face.holdShut(380); } catch (e) {}
@@ -117,8 +127,41 @@
     while (unk.length > UNK_MAX) { const o = unk.shift(); S.people = S.people.filter((x) => x !== o); drop(o.id); for (const x of S.tracks) if (x.pid === o.id) x.pid = null; }
     S.snaps = (S.snaps || 0) + 1;
     changed(p);
+    if (mergeUnknowns() && !byId(p.id)) return null;   // it was someone she knows after all
     log("a new face: kept without a name (" + S.people.filter((x) => x.unk).length + " unnamed)" + (snapLook() ? ", the flash" : ", quietly"));
     return p;
+  }
+  // build 24.1 (Dec 21, his screenshot: «اتعرفت عليا ك ٣ اشخاص مختلفين»): his face at an angle (looking down, turned)
+  // scored under the line twice and was kept as «غير معروف». Now (1) one unnamed person = one named person when any of
+  // their looks is ≥ SAME to the other's (checked at start, after each new face and every 10 min; the owner too: his
+  // own looks taken in), (2) his phone naming an unnamed one with a name she knows (his own too) joins them, (3) no new
+  // face while the face in front came near someone she knows (≥ .28 once on that track), or he alone was named in the
+  // last 30 s, and only after ≥ 4 s and 4 unsure looks.
+  function mergeInto(u, p) {
+    if (!u || !p || u === p) return;
+    if (p.role === "owner") ownerAdd(p, (u.emb || []).slice(0, 4)); else for (const e of u.emb || []) C.addEmb(p, e);
+    for (const f of u.notes || []) p.notes = C.addFact(p.notes || [], f).notes;
+    if (u.icon && !p.icon) { p.icon = u.icon; p.icon_at = u.icon_at; p.icon_sc = u.icon_sc; }
+    p.seen_at = Math.max(+p.seen_at || 0, +u.seen_at || 0);
+    S.people = S.people.filter((x) => x !== u); drop(u.id);
+    for (const x of S.tracks) { if (x.pid === u.id) x.pid = p.id; if (x.cand === u.id) x.cand = p.id; }
+    S.merged = (S.merged || 0) + 1; (S.joined || (S.joined = new Set())).add(u.id);
+    changed(p);
+  }
+  function samePerson(a, b) {
+    for (const x of a.emb || []) for (const y of b.emb || []) if (C.cosine(x, y) >= C.SAME) return true;
+    return false;
+  }
+  /** unnamed people that are really someone she knows: joined (→ how many) */
+  function mergeUnknowns() {
+    let n = 0;
+    for (const u of S.people.filter((x) => x.unk && x.role !== "owner")) {
+      const named = S.people.filter((x) => x !== u && !x.unk);
+      const p = named.find((x) => x.role === "owner" && samePerson(u, x)) || named.find((x) => samePerson(u, x));
+      if (p) { mergeInto(u, p); n++; }
+    }
+    if (n) log("joined " + n + " unnamed face(s) to people she knows");
+    return n;
   }
   function clean(p) {
     const own = p.role === "owner", max = own ? OWNER_MAX : C.MAX_EMB, use = Array.isArray(p.use) ? p.use : [];
@@ -181,6 +224,12 @@
       save(p); n++; }
     for (const r of remote) { const p = S.people.find((x) => x.id === r.id);   // build 23: the name he gave on his phone
       if (!p || p.role === "owner" || !(+r.name_at > (+p.name_at || 0)) || !r.name) continue;
+      if (p.unk && !r.unk) {   // build 24.1: an unnamed face given a name she already knows (his own too): one person
+        const o = S.people.find((x) => x.role === "owner");
+        const k = S.people.find((x) => x !== p && !x.unk && x.role !== "owner" && C.sameName(x.name, r.name)) ||
+          (o && (C.sameName(r.name, o.name) || C.sameName(r.name, conf().call)) ? o : null);
+        if (k) { mergeInto(p, k); n++; log("a name from his phone: joined to someone she knows"); continue; }
+      }
       p.name = r.name; p.name_at = +r.name_at; if (r.unk) p.unk = 1; else delete p.unk;
       save(p); n++; log("a name from his phone"); }
     return n;
@@ -257,7 +306,7 @@
     }
     n += dropRemoved(remote);
     n += takeInfo(remote);
-    for (const p of remote) if (!byId(p.id)) { S.people.push(p); save(p); n++; }
+    for (const p of remote) if (!byId(p.id) && !(S.joined && S.joined.has(p.id))) { S.people.push(p); save(p); n++; }   // 24.1: one she joined stays joined
     if (n) { log("sync: " + n + " changed from the NAS"); emit("change"); }
     S.synced = remote.map((p) => p.id); try { localStorage.setItem("facesSynced", JSON.stringify(S.synced)); } catch (e) {}
     if (S.dirty || (S.dirtySeen && Date.now() - S.pushedAt > 10 * 60000)) { S.dirty = true; push(); }
@@ -299,6 +348,9 @@
     t.embAt = now; S.embeds++;
     if (t.clear) { t.embs.push(emb); if (t.embs.length > 6) t.embs.shift(); }
     const m = C.match(emb, S.people);
+    if (m.near && !m.near.unk && m.score > (t.top || -1)) t.top = m.score;
+    { const o = S.people.find((x) => x.role === "owner");   // how like him this face is, on average over its looks
+      if (o && (o.emb || []).length) { let b = -1; for (const e of o.emb) b = Math.max(b, C.cosine(e, emb)); t.ownN = (t.ownN || 0) + 1; t.ownSc = t.ownN === 1 ? b : t.ownSc + (b - t.ownSc) / Math.min(t.ownN, 6); } }   // build 24.1: how near someone she knows it came
     // the scores she sees (no names): cloud Claude tunes the thresholds from the tablet's real camera (heartbeat `sc`)
     if (t.clear && m.score > -1) { S.scores.push(Math.round(m.score * 100) / 100); if (S.scores.length > 40) S.scores.shift(); if (m.near && m.near.role === "owner") S.ownScore = Math.round(m.score * 100) / 100; }
     if (m.person) {
@@ -306,6 +358,7 @@
       const twice = t.cand === m.person.id;
       if (m.score >= .42 || (twice && m.score >= TWICE_MIN)) {
         const was = t.pid; t.pid = m.person.id; t.unknownN = 0;
+        if (m.person.role === "owner") { S.ownerSeenAt = now; t.everOwner = true; }
         if (was !== t.pid) seen(t, m.person, now, true);
         iconCheck(t, m.person, m.score, now);   // build 23: his phone's icon of them
         // learns how they look today (the light, the angle): the owner keeps up to 12 looks, others 5
@@ -327,6 +380,7 @@
     if (fresh) { t.away = now - prev; changed(p, true); if (now - S.seenSaved > 60000) S.seenSaved = now; }
   }
   function gone(t, now) {
+    { const gp = t.pid && byId(t.pid); if (t.everOwner || (gp && gp.role === "owner")) S.ownerLostAt = now; }   // build 24.1
     S.tracks = S.tracks.filter((x) => x !== t); emit("gone", t.tid);
     const p = t.pid && byId(t.pid);
     if (p) { p.seen_at = Math.floor(t.last / 1000); save(p); }
@@ -384,11 +438,12 @@
         if (p.role === "owner" && !(window.Face && Face.dozing)) { Face.set("joy", 1800); Face.bounce(); }   // it's him
         greet(p, t, now);
       }
-      if (!p && !t.policed && t.unknownN >= 2 && now - t.first >= HOLD_STRANGER && !knownStranger(t)) {
+      if (!p && !t.policed && t.unknownN >= 2 && now - t.first >= HOLD_STRANGER && !knownStranger(t) && !ownerAngle(t, now)) {
         t.policed = true;
-        if (t.clear && t.embs.length >= 2) newFace(t, now);   // build 23: kept, with the flash
         askWho(t, now, owner);
       }
+      // build 23: kept, with the flash (24.1: only a face clearly nobody she knows, held ≥ 4 s)
+      if (!p && t.policed && !t.snapped && t.clear && t.embs.length >= 2 && newOk(t, now)) newFace(t, now);
     }
     if (S.police && window.Shush && Shush.silent) endPolice("silent");
     if (S.police) {
@@ -503,12 +558,7 @@
       const ownerName = o && (C.sameName(nm, o.name) || C.sameName(nm, conf().call));
       const u = t.pid && byId(t.pid), wasUnk = !!(u && u.unk);
       if (u && u.unk && !p) { p = u; p.name = nm; delete p.unk; p.name_at = Math.floor(now / 1000); }   // build 23: the face she kept gets its name
-      else if (u && u.unk) {   // she already knew that name: one person (the unnamed looks, icon and notes go to them)
-        for (const e of u.emb || []) C.addEmb(p, e);
-        for (const f of u.notes || []) p.notes = C.addFact(p.notes || [], f).notes;
-        if (u.icon && !p.icon) { p.icon = u.icon; p.icon_at = u.icon_at; p.icon_sc = u.icon_sc; }
-        S.people = S.people.filter((x) => x !== u); drop(u.id);
-      }
+      else if (u && u.unk) mergeInto(u, p);   // she already knew that name: one person (the unnamed looks, icon and notes go to them)
       if (!p) { p = { id: uid(), name: nm, role: "guest", emb: [], met_at: Math.floor(now / 1000), seen_at: Math.floor(now / 1000), notes: [], name_at: Math.floor(now / 1000) }; S.people.push(p); }
       if (!p.icon) { const ic = iconOf(t); if (ic) { p.icon = ic; p.icon_at = Math.floor(now / 1000); p.icon_sc = 0; } }
       for (const e of t.embs) C.addEmb(p, e);
@@ -768,6 +818,7 @@
     dropNote(pid, fact) { const p = byId(pid); if (!p || !(p.notes || []).length) return false; const r = C.forgetFact(p.notes, fact); if (!r.removed) return false; p.notes = r.notes; changed(p); log("a note he removed: off"); return true; },
     /** tests: a fake feed of faces [{x, y, w, h, score, clear, emb}] as one check */
     inject(list) { process(list || [], Date.now()); },
+    mergeUnknowns,
     /** tests: one hand check as the tick would do it (a fake worker answer) */
     shushTick,
     /** tests / checking her on the tablet: a picture (img / canvas) through the real models, without acting on it */
@@ -780,13 +831,14 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length,
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0,
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },
     ready: null,
   };
-  window.Faces.ready = loadStore().then(() => { S.restored = true; sync(); });
+  window.Faces.ready = loadStore().then(() => { S.restored = true; mergeUnknowns(); sync(); });
+  setInterval(() => { try { mergeUnknowns(); } catch (e) {} }, 10 * 60000);
   if (!/[?&]nofaces\b/.test(Q) && C && window.indexedDB) {
     if (window.Worker) startWorker(); else { S.state = "loading"; setInterval(tick, 111); inPage(); }
   }

@@ -72,7 +72,7 @@
     // build 23: the last window a policy refused (checked after all if a face comes within 5 s), Google's own pause (away:
     // an hour after a timeout / 429), ف-ر-د words not taken as her name, deaf (nothing can hear her name), the last try
     // to open while backing off, the page's start (her heartbeat's `pup`)
-    refused: null, spot: 0, spw: 0, spotSaid: 0, spotC: null, spotYes: false, gOffUntil: 0, nm: 0, oq: 0, nu: 0, real: false, openWhy: "", nr: 0, wc: 0, nrAt: [], offN: 0, deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
+    refused: null, ofl: 0, oflOk: 0, oflSaid: 0, oflBy: "", spot: 0, spw: 0, spotSaid: 0, spotC: null, spotYes: false, gOffUntil: 0, nm: 0, oq: 0, nu: 0, real: false, openWhy: "", nr: 0, wc: 0, nrAt: [], offN: 0, deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
   };
   const log = (line) => {
     const s = new Date().toISOString().slice(11, 19) + " " + line;
@@ -313,7 +313,7 @@
     if (h === "nokey") note(TX.noKey);
     else if (h === "core") note(TX.noCore);
     else if (h === "nas") note(TX.noNas || "");
-    else if (h === "net") note(TX.noNet || "");
+    else if (h === "net") { if (!WR.showing) note(earsOn() && !placeAway() ? "النت فاصل، بس ناديني وهرد عليك من جوه البيت" : TX.noNet || ""); }   // build 24 p3: the house still answers
     else if (h === "nomic") note(TX.noMic);
     else if (h === "deaf") note(TX.deaf || "المسني عشان أسمعك");
     // 22.5 (Dec 21, a photo of «اتكلمنا كتير أوي النهارده…» stuck under her eyes): her voice's limits are said once,
@@ -833,6 +833,25 @@
       log("her name, but today's " + (why() === "talks" ? "talks" : "minutes") + " are used (" + S.oq + ")");
       return;
     }
+    // build 24 p3 (Dec 21 «كمّل الجزء التالت: تفهم وترد من غير نت»): no internet but her NAS hears her: a quick look
+    // whether Google answers again; if not she answers from the house (houseAsk: the NAS + the Dynabook's model), in
+    // her written lines AND aloud with the tablet's own offline voice when it has Arabic
+    if (S.netDown && earsOn() && !placeAway()) {
+      faceCall("heard");
+      const said = S.wakeText; S.wakeText = "";
+      const from = Math.max(Ears.oldest(), c.from, w.from - 50);
+      netProbe().then(async (up) => {
+        if (up) { S.netDown = false; mood(); S.called++; open(from, null, "her name"); return; }
+        S.ofl++; log("her name, no internet: she answers from the house (" + S.ofl + ")");
+        let words = said;
+        if (!words) {   // woken by her own ears (spot.js): his words once he stops, from her NAS's ears
+          for (let i = 0; i < 40 && Ears.speaking; i++) await new Promise((r) => setTimeout(r, 200));
+          try { const cut = trimWin(from, Ears.n), r = await earsCheck(cut.pcm, { from, to: Ears.n, near: true, at: Date.now() }); words = (r && (r.text || r.raw)) || ""; } catch (e) {}
+        }
+        writeTalk(words, true);
+      });
+      return;
+    }
     const bo = why() === "backoff";
     if (bo) {   // backing off: one try a minute (a failure keeps the backoff going)
       if (Date.now() - S.backoffTry < 60000) { log("her name, while backing off (tried " + Math.round((Date.now() - S.backoffTry) / 1000) + " s ago)"); return; }
@@ -912,7 +931,8 @@
         WR.turns.push({ role: "model", parts });
         const calls = parts.filter((p) => p.functionCall), text = parts.map((p) => p.text || "").join("").trim();
         if (text) showWritten(text);
-        if (!calls.length) break;
+        if (text && WR.local) { try { NAT && NAT.tts && NAT.tts(text.replace(/[*_#`«»]/g, "")) && S.oflSaid++; } catch (e) {} }   // build 24 p3: aloud with the tablet's own voice
+        if (!calls.length || WR.local) break;
         const resp = [];
         for (const p of calls) {
           const fc = { id: p.functionCall.id || uuid(), name: p.functionCall.name, args: p.functionCall.args || {} };
@@ -932,7 +952,30 @@
     }
     return true;
   }
+  /** build 24 p3: does Google answer at all now? (2.5 s) */
+  async function netProbe() {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 2500);
+    try { await fetch("https://generativelanguage.googleapis.com/", { method: "HEAD", mode: "no-cors", cache: "no-store", signal: ac.signal }); return true; }
+    catch (e) { return false; } finally { clearTimeout(to); }
+  }
+  /** build 24 p3: an answer from the house when Google can't be reached: her NAS (farida/think) understands the words its
+   *  ears wrote and answers from what it knows (time, the house, the line) or the Dynabook's model; the same shape as
+   *  Gemini's answer (text only), so writeTalk goes on the same way */
+  async function houseAsk() {
+    const turns = WR.turns.filter((t) => t.parts && t.parts.some((p) => p.text)).slice(-8)
+      .map((t) => ({ r: t.role === "model" ? "m" : "u", t: t.parts.map((p) => p.text || "").join(" ").slice(0, 400) }));
+    const r = await nasPost("farida/think", { turns, name: aiName(), call: (S.conf && S.conf.call) || "", place: placeAway() ? "away" : "home" }, 30000);
+    if (!r || typeof r.text !== "string") throw Object.assign(new Error("the house gave no answer"), { code: 503 });
+    WR.local = true; S.oflOk++; S.oflBy = String(r.by || "").replace(/[^a-z0-9]/gi, "").slice(0, 12);
+    return { candidates: [{ content: { role: "model", parts: [{ text: r.text }] } }] };
+  }
   async function writeAsk(sys, decl) {
+    WR.local = false;
+    if (S.netDown && earsOn()) return houseAsk();
+    try { return await writeAsk0(sys, decl); }
+    catch (e) { if ((e.code === 0 || S.netDown) && earsOn()) { S.netDown = true; return houseAsk(); } throw e; }
+  }
+  async function writeAsk0(sys, decl) {
     const fails = [];
     for (const m of checkModels()) {
       const g = CHECK.plain[m] ? { temperature: .7, maxOutputTokens: 1024 } : { temperature: .7, maxOutputTokens: 300, thinkingConfig: { thinkingBudget: 0 } };
@@ -1367,6 +1410,8 @@
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
+      // build 24 p3: talks with no internet (woken, answered by the house, said aloud), who answered, her offline voice
+      ofl: S.ofl + "." + S.oflOk + "." + S.oflSaid, oby: S.oflBy || "-", tts: (() => { try { return NAT && NAT.ttsState ? String(NAT.ttsState()).slice(0, 24) : "-"; } catch (e) { return "-"; } })(),
       ...((s) => s ? { sp: [s.p, s.n, s.t, s.armed ? 1 : 0, s.yes ? 1 : 0].join("."), spl: [s.line, s.rec, s.ms].join("/"), spn: [s.hits, S.spot, S.spw, S.spotSaid].join(".") } : { sp: "-" })(window.Spot ? Spot.stats() : null) };
   }
   function polText() {
@@ -1392,7 +1437,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     S.live.sayWhenFree(text, key ? "plug-" + key : undefined); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { S, WR, writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
+  window.Talk = { S, WR, EARS, writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

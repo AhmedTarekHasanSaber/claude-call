@@ -1020,7 +1020,7 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             try: n = int(self.headers.get("Content-Length") or 0)
             except ValueError: n = -1
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind"): return self._send(404, {"error": "no"})
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think"): return self._send(404, {"error": "no"})
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p == "/farida/hear"
                              else 160 * 1024 if p == "/farida/talk" else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
@@ -1029,7 +1029,8 @@ def serve_clips(outside=False):
             try: obj = json.loads(raw or b"{}")
             except ValueError: return self._send(400, {"error": "not json"})
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
-                               "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in}[p](obj)
+                               "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
+                               "/farida/think": farida_think_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
@@ -7851,7 +7852,7 @@ _farida_ts = {"t": 0.0, "v": 0, "state": ""}   # she asked over Tailscale (outsi
 _farida_sync = {"t": 0.0}
 # her heartbeat (Dec 19, rides home.json): the face pipeline (`fc`) and the talk (`tk`) as k:v pairs. Only how they run:
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
-_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic", "snp", "unk", "gra", "sad", "tch", "camg", "camn", "camw",
+_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic", "snp", "unk", "gra", "sad", "tch", "camg", "camn", "camw", "mrg",
               "sm")   # sm: her smiles back today (build 17)
 _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn",   # sn: her person events (build 22)
@@ -8817,7 +8818,7 @@ def farida_cmd(what):
     seen, dv = _farida_seen, _farida_diag_view()
     return json.dumps({"paired": bool(d.get("key")), "paired_at": d.get("at", ""),
                        "seen_ago_s": int(time.time() - seen["t"]) if seen["t"] else None, "app_on_tablet": seen["v"],
-                       "app_on_nas": apk.get("versionCode", 0), "tailscale": _farida_ts["state"],
+                       "app_on_nas": apk.get("versionCode", 0), "think": {k: v for k, v in _flm.items() if k in ("model", "ok", "fail", "rule", "none", "ms")}, "tailscale": _farida_ts["state"],
                        "seen_over_tailscale_ago_s": int(time.time() - _farida_ts["t"]) if _farida_ts["t"] else None, "weather_at": time.strftime("%F %T", time.localtime(_wx["at"])) if _wx["at"] else "",
                        "heartbeat": _farida_hb_view(),
                        "page_errors": dv["lines"], "webview": " ".join(x for x in (dv["dev"].get("wvpkg", ""), dv["dev"].get("wv", "")) if x),
@@ -9317,6 +9318,92 @@ def _mind_people_names():
 def _mind_ids(x, known=None):
     ids = [i for i in (x if isinstance(x, list) else []) if isinstance(i, str) and _PID.fullmatch(i)][:6]
     return [i for i in ids if known is None or i in known]
+
+# ---- build 24 part 3 (he said Dec 21 «كمّل الجزء التالت: تفهم وترد من غير نت»): with no internet she still answers.
+# Her NAS's ears already write his words (whisper, on the LAN); /farida/think answers them from the house: what the NAS
+# knows by itself (the time, the date, the weather it last read, the internet line), else the Dynabook's own model
+# (ollama, on the LAN, when it answers), else a short honest line. Nothing is kept; no paid service; nothing leaves the
+# house. The ollama on the NAS stays off (his rule): only the Dynabook's.
+FARIDA_LLM_MODELS = ("qwen2.5", "qwen3", "gemma", "llama3", "aya", "mistral")
+_flm = {"host": "", "model": "", "at": 0.0, "ok": 0, "fail": 0, "rule": 0, "none": 0, "ms": 0}
+
+def _dyna_llm():
+    """(base url, model) of the Dynabook's ollama, checked at most every 10 min; ("", "") when it doesn't answer."""
+    if time.time() - _flm["at"] < 600: return (_flm["host"], _flm["model"])
+    _flm["at"] = time.time(); _flm["host"] = _flm["model"] = ""
+    try:
+        with open(HOSTS_FILE, encoding="utf-8") as fh: hs = json.load(fh)
+    except (OSError, ValueError): hs = {}
+    ips = [str((v or {}).get("ip") or "") for k, v in (hs.items() if isinstance(hs, dict) else []) if "dyna" in str(k).lower() or "داينا" in str((v or {}).get("name", ""))]
+    ips += [x for x in (os.environ.get("FARIDA_LLM_HOST", ""),) if x]
+    for ip in [x for x in ips if re.fullmatch(r"[0-9.]{7,15}|[a-z0-9.-]{1,60}", x)]:
+        base = f"http://{ip}:11434"
+        try:
+            with urllib.request.urlopen(base + "/api/tags", timeout=3) as rq: tags = json.loads(rq.read()).get("models") or []
+            names = [str(m.get("name") or "") for m in tags]
+            pick = next((n for pref in FARIDA_LLM_MODELS for n in names if n.lower().startswith(pref)), names[0] if names else "")
+            if pick:
+                if (base, pick) != (_flm.get("was_host"), _flm.get("was_model")): diag(f"farida think: the Dynabook's model answers ({pick})")
+                _flm.update(host=base, model=pick, was_host=base, was_model=pick); break
+        except Exception: continue
+    return (_flm["host"], _flm["model"])
+
+_AR_DAYS = ("الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت", "الحد")
+_AR_MONTHS = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+
+def _farida_rule(said, call=""):
+    """What the NAS can answer by itself (Egyptian, short); None when it can't."""
+    s = re.sub(r"[\u064b-\u0652\u0640]", "", str(said or "")).replace("أ", "ا").replace("إ", "ا").replace("ة", "ه")
+    lt = time.localtime(); you = f" يا {call}" if call else ""
+    if re.search(r"الساعه\s*(كام|كم)|كام\s*الساعه|الوقت\s*كام", s):
+        h = lt.tm_hour % 12 or 12; part = "الصبح" if lt.tm_hour < 12 else "الضهر" if lt.tm_hour < 15 else "العصر" if lt.tm_hour < 18 else "بالليل"
+        return f"الساعة {h}:{lt.tm_min:02d} {part}{you}."
+    if re.search(r"النهارده\s*(ايه|كام|يوم)|التاريخ|انهي\s*يوم|يوم\s*ايه", s):
+        return f"النهارده {_AR_DAYS[lt.tm_wday]} {lt.tm_mday} {_AR_MONTHS[lt.tm_mon - 1]}{you}."
+    if re.search(r"الجو|الطقس|(^|\s)(حر|برد)(\s|$)|درجه\s*الحراره", s):
+        with _wx_lock: wx = _wx["data"]
+        try:
+            t = wx["now"]["t"]
+            if t is not None: return f"الجو دلوقتي {t} درجة{you}، ده آخر اللي قريته قبل ما النت يفصل."
+        except Exception: pass
+        return "مش عارفة الجو دلوقتي، النت فاصل ومقرتوش من بدري."
+    if re.search(r"النت|الانترنت|الواي\s*فاي|الراوتر", s):
+        return f"النت فاصل دلوقتي{you}، بس أنا شغالة من جوه البيت وسامعاك. أول ما يرجع هقدر أعمل كل حاجة تاني."
+    if re.search(r"(انتي|انت)\s*(سامعاني|معايا|هنا)|سامعاني", s):
+        return f"أيوه سامعاك{you}، النت فاصل بس أنا معاك من جوه البيت."
+    return None
+
+def farida_think_in(obj):
+    """POST /farida/think {turns: [{r: u|m, t}], name, call, place}: her answer from the house (no internet): {text, by}."""
+    if not isinstance(obj, dict): return 400, {"error": "not json"}
+    turns = [t for t in (obj.get("turns") if isinstance(obj.get("turns"), list) else [])[-8:]
+             if isinstance(t, dict) and t.get("r") in ("u", "m") and isinstance(t.get("t"), str)]
+    if not turns or turns[-1]["r"] != "u": return 400, {"error": "no words"}
+    said = turns[-1]["t"][:400]
+    name = re.sub(r"[^\w\s\u0600-\u06FF]", "", str(obj.get("name") or "فريدة"))[:20] or "فريدة"
+    call = re.sub(r"[^\w\s\u0600-\u06FF]", "", str(obj.get("call") or ""))[:20]
+    r = _farida_rule(said, call)
+    if r: _flm["rule"] += 1; return 200, {"text": r, "by": "nas"}
+    host, model = _dyna_llm()
+    if host:
+        sysp = (f"إنتي {name}، مساعدة البيت بتتكلمي مصري عامي بس، بنت لطيفة ودمها خفيف. النت فاصل دلوقتي فإنتي بتردي من جوه البيت: "
+                "ردّي في جملة أو اتنين قصيرين بالمصري، من غير إيموجي ولا رموز ولا إنجليزي. لو طلب حاجة محتاجة نت (يوتيوب، أخبار، مكالمة، "
+                "الكاميرات من بره) قوليله بلطف إنها هترجع أول ما النت يرجع. ماتألفيش معلومات." + (f" بتناديه «{call}»." if call else ""))
+        msgs = [{"role": "system", "content": sysp}] + [{"role": "assistant" if t["r"] == "m" else "user", "content": t["t"][:400]} for t in turns]
+        t0 = time.time()
+        try:
+            body = json.dumps({"model": model, "messages": msgs, "stream": False, "options": {"num_predict": 120, "temperature": .6}, "keep_alive": "10m"}).encode()
+            req = urllib.request.Request(host + "/api/chat", data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=25) as rq: out = json.loads(rq.read())
+            text = re.sub(r"<think>.*?</think>", "", str((out.get("message") or {}).get("content") or ""), flags=re.S).strip()
+            if text:
+                _flm["ok"] += 1; _flm["ms"] = int((time.time() - t0) * 1000)
+                return 200, {"text": text[:400], "by": "dynabook"}
+        except Exception as e:
+            _flm["fail"] += 1; _flm["at"] = 0.0
+            if _flm["fail"] in (1, 5, 20): diag(f"farida think: the Dynabook's model didn't answer: {str(e)[:80]}")
+    _flm["none"] += 1
+    return 200, {"text": f"النت فاصل دلوقتي{(' يا ' + call) if call else ''}، فمش قادرة أجاوب على دي. اسألني على الساعة أو التاريخ أو الجو، أو استنى النت يرجع.", "by": "none"}
 
 def farida_talk_in(obj):
     """POST /farida/talk {lines: [{r: he|she, t}], who: [ids in front], place: home|office, mins}: a finished talk."""

@@ -233,6 +233,7 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { Diag.add("screen receiver: " + t); }
         fullBright();
         wallpaperOnce(getApplicationContext());
+        try { Speak.init(getApplicationContext()); } catch (Throwable t) {}   // build 24 p3: her offline voice, ready early
         if (!crashHooked) { crashHooked = true; Thread.setDefaultUncaughtExceptionHandler(crashTo(getApplicationContext(), Thread.getDefaultUncaughtExceptionHandler())); }
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);
@@ -509,6 +510,10 @@ public class MainActivity extends Activity {
             try { return Photos.save(MainActivity.this, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); }
             catch (Throwable t) { Log.w("Farida", "photo: " + t); return "err " + t.getClass().getSimpleName(); }
         }
+        /** build 24 p3: her voice with no internet (Speak.java): the tablet's own speech engine */
+        @JavascriptInterface public String ttsState() { Speak.init(MainActivity.this); return Speak.state(); }
+        @JavascriptInterface public boolean tts(String text) { Speak.init(MainActivity.this); return Speak.say(String.valueOf(text)); }
+        @JavascriptInterface public void ttsStop() { Speak.stop(); }
         @JavascriptInterface public void audioMode(boolean on) { runOnUiThread(() -> MainActivity.this.audioMode(on)); }
         @JavascriptInterface public void log(String line) { Log.i("Farida", "page: " + String.valueOf(line).replaceAll("AIza[0-9A-Za-z_\\-]{20,}", "<key>")); }
         @JavascriptInterface public boolean hasMic() {

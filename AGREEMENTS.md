@@ -1559,8 +1559,21 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       after), played only when he stops after her name; the talk is told she said it (a bare name → she waits).
     · heartbeat `sp` (names.others.templates.armed.yes), `spl` (line/catch share/ms a step), `spn` (hits.wakes.wrong.
       نعم said). Tests: `spot_test.js` (learning, arming, no false wakes, save/load, the real models), build9_ui I4.
-    · next (part 2, his third point): understanding and answering from the house when the internet is down (the NAS's
-      whisper + the Dynabook's ollama + an offline voice).
+  - Build 24 part 3 (versionCode 32, Dec 21, «كمّل الجزء التالت: تفهم وترد من غير نت»): with no internet (Gemini
+    unreachable, `S.netDown`) and her NAS's ears on (home Wi-Fi), her name → a 2.5 s look whether Google answers again
+    (`netProbe`); if not, her NAS's ears write his words and `houseAsk` → POST /farida/think: the NAS answers what it
+    knows itself (`_farida_rule`: the time, the date, the weather it last read, the internet line, «سامعاني؟»), else the
+    Dynabook's ollama (hosts.json «dynabook», qwen2.5 first, 25 s, `keep_alive` 10 m; never the NAS's ollama), else an
+    honest line. Her answer: her written lines AND aloud by the tablet's own offline voice (`Speak.java`, Android
+    TextToSpeech, Arabic when it has it; `tts` in her heartbeat says which). Nothing kept; no paid service; nothing
+    leaves the house. Heartbeat `ofl` (woken.answered.said), `oby` (nas | dynabook | none); `house farida state`
+    `think` {model, ok, fail, rule, none, ms}. Tests: test_farida2 `test_think_without_internet`, build9_ui I5.
+  - 24.1 (versionCode 32, his screenshot Dec 21 «اتعرفت عليا ك ٣ اشخاص مختلفين»): his face at an angle was kept as two
+    «غير معروف». Now: a track that was him once (`everOwner`), or looks like him on average (`ownSc` ≥ .26; ≥ .19 when it
+    starts within 6 s of his face going), never becomes a stranger / a new face; a new face only after ≥ 4 s and 4
+    unsure looks with nobody known near (`newOk`); unnamed people that match a named one (any look ≥ SAME) are joined
+    to them (`mergeUnknowns`: at start, after a new face, every 10 min; `mrg` in the heartbeat); his phone naming an
+    unnamed face with a name she knows (his own too) joins them. Tests: faces_ui 24.1.
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the
