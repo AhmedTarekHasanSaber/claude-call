@@ -808,7 +808,7 @@ class Farida2(unittest.TestCase):
             if url.endswith("/api/tags"): return R(json.dumps({"models": [{"name": "llama3:8b"}, {"name": "qwen2.5:3b"}]}).encode())
             body = json.loads(req.data)
             self.assertEqual(body["model"], "qwen2.5:3b"); self.assertEqual(body["messages"][0]["role"], "system")
-            self.assertIn("مصري", body["messages"][0]["content"]); self.assertEqual(body["messages"][-1]["content"], "احكيلي نكتة")
+            self.assertIn("مصري", body["messages"][0]["content"]); self.assertEqual(body["messages"][-1]["content"], "احكيلي عن الفضاء")
             return R(json.dumps({"message": {"content": "<think>x</think>مرة واحد بلدياتنا…"}}).encode())
         with mock.patch.object(agent, "HOSTS_FILE", hosts), mock.patch.object(agent.urllib.request, "urlopen", fake), mock.patch.object(agent, "diag", lambda *a, **k: None):
             c, r = agent.farida_think_in({"turns": [{"r": "u", "t": "فريدة الساعة كام"}], "call": "يا كابتن"})
@@ -816,16 +816,28 @@ class Farida2(unittest.TestCase):
             c, r = agent.farida_think_in({"turns": [{"r": "u", "t": "النهارده ايه"}]})
             self.assertEqual(r["by"], "nas"); self.assertRegex(r["text"], "النهارده (الاتنين|التلات|الأربع|الخميس|الجمعة|السبت|الحد)")
             self.assertEqual(agent.farida_think_in({"turns": [{"r": "u", "t": "النت فاصل ليه"}]})[1]["by"], "nas")
-            c, r = agent.farida_think_in({"turns": [{"r": "u", "t": "ازيك"}, {"r": "m", "t": "تمام"}, {"r": "u", "t": "احكيلي نكتة"}]})
+            c, r = agent.farida_think_in({"turns": [{"r": "u", "t": "ازيك"}, {"r": "m", "t": "تمام"}, {"r": "u", "t": "احكيلي عن الفضاء"}]})
             self.assertEqual((c, r["by"]), (200, "dynabook")); self.assertEqual(r["text"], "مرة واحد بلدياتنا…")
             self.assertTrue(any("10.0.0.9:11434/api/tags" in u for u in said))
             self.assertEqual(agent.farida_think_in({"turns": [{"r": "m", "t": "x"}]})[0], 400)
         def dead(req, timeout=0): raise OSError("no route")
         agent._flm.update(at=0.0)
         with mock.patch.object(agent, "HOSTS_FILE", hosts), mock.patch.object(agent.urllib.request, "urlopen", dead), mock.patch.object(agent, "diag", lambda *a, **k: None):
-            c, r = agent.farida_think_in({"turns": [{"r": "u", "t": "احكيلي نكتة"}]})
+            c, r = agent.farida_think_in({"turns": [{"r": "u", "t": "احكيلي عن الفضاء"}]})
             self.assertEqual((c, r["by"]), (200, "none")); self.assertIn("النت فاصل", r["text"])
         self.assertTrue(agent._flm["rule"] >= 3 and agent._flm["ok"] == 1 and agent._flm["none"] == 1)
+
+    def test_think_more_rules(self):
+        """night 1: the house answers more by itself, no internet and no Dynabook: greetings, thanks, how she is, who
+        she is, good night, a sum (digits, Arabic digits or words), a clean joke; nothing else is caught"""
+        R = lambda q: agent._farida_rule(q, "كابتن")
+        self.assertIn("8", R("تلاتة زائد خمسة")); self.assertIn("56", R("٧ في ٨")); self.assertIn("4.5", R("9 ÷ 2"))
+        self.assertIn("-2", R("سبعة ناقص تسعة")); self.assertIn("صفر", R("10 على 0"))
+        self.assertIn("صباح النور", R("صباح الخير يا فريدة")); self.assertIn("وعليكم السلام", R("السلام عليكم"))
+        self.assertIn("العفو", R("شكرا يا فريدة")); self.assertIn("كويسة", R("عاملة ايه")); self.assertIn("فريدة", R("انتي مين"))
+        self.assertIn("من أهله", R("تصبحي على خير")); self.assertTrue(R("قوليلي نكتة").startswith("مرة"))
+        for q in ("انا في البيت", "عندي 3 و 4 سنين", "شغلي فيلم", "احكيلي عن الفضاء"): self.assertIsNone(R(q), q)
+        for q in ("صباح الخير", "شكرا", "قوليلي نكتة"): self.assertNotRegex(R(q), r"(^|\s)سلام(\s|$|[.،!])")
 
     def test_moves_learned_nightly(self):
         """build 23: one new move a night from her own blocks; a bad step / an unknown look / a sound is left out; ≤ 8 s;
@@ -1381,7 +1393,14 @@ class Farida2(unittest.TestCase):
         self.assertEqual(i["people"], {"known": 0, "unknown": 0})
         agent._farida_hb_in("", "wrm:5.3.2,lat:120.1900")
         i = self.ctl_op({"op": "farida_insights"})["farida_insights"]
-        self.assertEqual((i["warm"], i["lat_ms"]), ({"made": 5, "used": 3, "dropped": 2}, {"connect": 120, "first_sound": 1900}))
+        self.assertEqual((i["warm"], i["lat_ms"]), ({"made": 5, "used": 3, "dropped": 2}, {"connect": 120, "first_sound": 1900, "after_him": None}))
+        self.assertIsNone(i["of_talks"])   # 24.22: no cap of ours
+        # night 1: hangs by kind and his touches by kind; a -1 latency is «none», not a number
+        agent._farida_hb_in("tch:1/2/3/4/5/6/7", "lat:900.-1.2100,hgk:3.5.2.1")
+        i = self.ctl_op({"op": "farida_insights"})["farida_insights"]
+        self.assertEqual(i["lat_ms"], {"connect": 900, "first_sound": None, "after_him": 2100})
+        self.assertEqual(i["hangs"], {"real": 3, "late": 5, "nudged": 2, "saved": 1})
+        self.assertEqual(i["touch"], {"head": 1, "tickle": 2, "knock": 3, "eye": 4, "peek": 5, "pinch": 6, "spin": 7})
         json.dumps(i)
 
 

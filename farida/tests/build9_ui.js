@@ -472,6 +472,20 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   const zc = (nas.posts || []).filter((x) => x.path === 'farida/cmd').map((x) => x.body && x.body.text);
   check(eq.keys === 'contextWindowCompression,tools' && eq.dialSame && eq.noFlags && eq.core && !eq.lock, 'I14: her session set up as the phone\'s: ' + JSON.stringify(eq));
   check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 3, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
+  // I15. night 1 (Dec 21, `hng` 10 and no measured reply): a late transcript is not a hang; a real one gets ONE nudge
+  const hk = await page.evaluate(async () => {
+    const S = Talk.S, said = [], now = Date.now(), live = { remainingMs: 0, closed: false, say: (t) => said.push(t) };
+    S.hk = { real: 0, late: 0, nudged: 0, saved: 0 };
+    S.herDoneAt = now - 9000; S.aiAt = now - 9500; S.meFirst = now - 8500; S.meAt = now - 8100; S.meWords = 'ايه الجو';
+    Talk.hangKind(live);                                   // late: his words' transcript came 0.5 s after her turn
+    S.herDoneAt = now - 20000; S.aiAt = now - 20000; S.meFirst = now - 9000; S.meWords = 'شغلي الكرتون يا فريدة';
+    Talk.hangKind(live);                                   // real: nudged once
+    S.meWords = 'اه'; Talk.hangKind(live);                 // real but one word: counted, not nudged
+    S.aiAt = now - 60000; S.meWords = 'الماتش النهارده الساعة تسعة'; Talk.hangKind(live);   // a TV a minute after she spoke, no name: not nudged
+    S.aiAt = Date.now() + 10; await new Promise((ok) => setTimeout(ok, 700));
+    return { hk: Talk.hb().hgk, said };
+  });
+  check(hk.hk === '3.1.1.1' && hk.said.length === 1 && /ردي عليه/.test(hk.said[0]) && /فاسكتي/.test(hk.said[0]), 'I15: a late transcript is no hang, a real one nudged once: ' + JSON.stringify(hk));
   // I12. 24.10 («يفتحلي الصور اللي اخدها للشخص ده … و يسمحلي امسح منهم»): each look carries its key to the NAS (lk), and a
   //      look his phone removed (the NAS's `drop`) goes from her too, never the last one
   const lk = await page.evaluate(() => {

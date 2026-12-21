@@ -3345,6 +3345,17 @@
         line(+td.name_no > +td.name_ok ? "warn" : "ok", ["صح " + (+td.name_ok || 0), "غلط " + (+td.name_no || 0), N(td.spot_hits) ? "من التابلت نفسه " + td.spot_hits : ""].filter(Boolean).join(" · "))) : "",
       N(td.missed) ? row("#f2443a", P.warn, "ناديتها ومارديتش", line(+td.missed >= 3 ? "bad" : +td.missed ? "warn" : "ok", +td.missed ? td.missed + " مرة النهارده" : "ولا مرة النهارده")) : "",
       N(td.written) ? row("#5a5a60", I.text, "ردت كتابة وهي صامتة", line("", td.written + " مرة")) : "",
+      // night 1 (Dec 21 «سرعه الرد»): how fast she answers after his words, and the times nothing came (and what she did)
+      (() => { const l = td.lat_ms || {}, h = td.hangs || {}, sec = (ms) => (ms / 1000).toFixed(1) + " ثانية";
+        if (![l.after_him, l.first_sound, h.real, h.late].some(N)) return "";
+        const a = N(l.after_him) ? +l.after_him : null, real = +h.real || 0;
+        return row("#2fb3c6", I.clock, "سرعة ردها", line(a == null ? "" : a > 4000 ? "bad" : a > 2500 ? "warn" : "ok",
+          [a != null ? "بترد بعد كلامك في " + sec(a) : "", N(l.first_sound) ? "أول صوت بعد اسمها " + sec(+l.first_sound) : ""].filter(Boolean).join(" · "))
+          + line(real >= 3 ? "warn" : "ok", real ? "سكتت بعد كلامك " + real + " مرة · فاقت لوحدها " + (+h.saved || 0) : "ولا مرة سكتت بعد كلامك")); })(),
+      // night 1: his touches on her face by kind
+      (() => { const t = td.touch || {}, k = [["head", "طبطبة"], ["tickle", "زغزغة"], ["knock", "خبطة"], ["eye", "نكزة في عينها"], ["peek", "استغماية"], ["pinch", "صباعين"], ["spin", "دوّخة"]];
+        const got = k.filter(([x]) => +t[x] > 0);
+        return got.length ? row("#e0559b", I.spark, "لعبتوا معاها", line("ok", got.map(([x, l]) => l + " " + t[x]).join(" · "))) : ""; })(),
       [cuts.his_turn, cuts.over_her, cuts.echo].some(N) || N(td.reconnects) ? row("#5a5a60", I.repeat, "اتقطع كلامها",
         line(+cuts.echo > 2 || +td.reconnects > 2 ? "warn" : "", ["انت قاطعتها " + (+cuts.his_turn || 0), "حد اتكلم فوقها " + (+cuts.over_her || 0), "صدى صوتها " + (+cuts.echo || 0)].join(" · "))
         + (N(td.reconnects) ? line(+td.reconnects > 2 ? "warn" : "", "الاتصال رجع " + td.reconnects + " مرة") : "")) : "",

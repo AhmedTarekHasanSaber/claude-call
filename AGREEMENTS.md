@@ -1742,6 +1742,24 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     lens (mirror.js): while she works out a face, her right eye is a magnifying glass (rim + handle, the face zoomed
     and searched, a light sweeping), flashing gold when she knows them. Heartbeat fc `lrn`. Tests: test_farida2
     (learn), build9_ui I16. The phone's screens for it are the farida-mobile thread's.
+    24.24 (versionCode 46, night of Dec 21, the night thread; he asked 22:40 «ركز علي التفاعل علي الشاشه … و سرعه الرد»):
+    (1) a «hang» told apart (talk.js `hangKind`): his words' transcript that came within 1.5 s of her turn's end (or while
+    her voice still played) is LATE, not a hang; a REAL hang (he spoke after she was done, ≥ 2 words, 8 s and nothing)
+    gets ONE text nudge «ردي عليه دلوقتي … بالمصري وباختصار» (never silent / asleep). Heartbeat tk `hgk` =
+    real.late.nudged.saved. Test build9_ui I15. (2) more touches on her full face, looks only, no new sound (face.js):
+    a poke in one eye shuts that eye (`ouchL/ouchR`; 3 pokes in 10 s = cross a moment, then a wink); his palm (3+
+    fingers or one touch wider than ~70 px) = peekaboo: eyes held shut while it stays, «بخ!» surprised → joy when it
+    goes; two fingers spread = awe, pinched = squint; a finger circling her 1½ turns = dizzy. A palm / two fingers are
+    never her «silent» double tap (shush.js). Heartbeat fc `tch` = head/tickle/knock/eye/peek/pinch/spin. Test touch_ui.js.
+    (3) the house answers more by itself with no internet (agent.py `_farida_rule_more`): good morning / evening, «السلام
+    عليكم», thanks, how she is, who she is, good night, a sum for the kids (digits, Arabic digits or number words), a
+    clean joke; her written answer waits for Google 15 s (8 s after a voice failure in the last 5 min) before the house.
+    Test test_farida2 `test_think_more_rules`. (4) his phone's «فريدة» tab, card «النهارده»: «سرعة ردها» (after his
+    words, first sound after her name, the hangs and the ones she came back from) and «لعبتوا معاها» (touches by kind,
+    only those above 0); `farida_insights` gives `lat_ms.after_him`, `hangs`, `touch`, and `of_talks` null (no cap
+    since 24.22: the phone said «(الحد 120)»). Test farida_ins_ui.js, test_farida2 `test_insights_numbers_only`.
+    (5) two unnamed people who are one guest are joined (faces.js `sameGuest`, in `mergeUnknowns`): two looks ≥ SAME
+    or one ≥ .45, the older kept (stricter than joining a known name). Test faces_ui.js «one guest kept twice».
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

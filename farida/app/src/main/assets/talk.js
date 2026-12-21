@@ -429,7 +429,7 @@
           if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
         }
         if (role === "me") {
-          if (txt.trim()) S.meAt = Date.now();   // 24.12: when his words last came (her reply time and the hangs count from here)
+          if (txt.trim()) { if (!S.meAt) { S.meFirst = Date.now(); S.meWords = ""; } S.meAt = Date.now(); S.meWords = (S.meWords || "") + txt; }   // 24.12: when his words last came (her reply time and the hangs count from here)
           S.ownerSaid += txt; if (txt.trim()) S.heard = true; S.lastAct = Date.now();
           if (!S.gated && /[\p{L}]/u.test(txt) && (S.aiAt > S.openedAt || moreThanName(S.ownerSaid))) S.real = true;   // build 22.4: he answered her
           if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); }
@@ -438,7 +438,7 @@
       onLevel: (who, v) => { if (S.live !== live) return; if (who === "ai" && v > .01 && !S.gated) { S.aiAt = Date.now(); if (S.firstAt) { latAdd("a", Date.now() - S.firstAt); S.firstAt = 0; }
         if (S.meAt && !S.gated) { latAdd("r", Date.now() - S.meAt); S.meAt = 0; } Face.talk(Math.min(1, v * 6)); } },
       onTool: async (fc) => { S.toolBusy = (S.toolBusy || 0) + 1; S.meAt = 0; try { return await tool(fc); } finally { S.toolBusy--; } },
-      onTurnDone: () => { if (S.live !== live) return; S.lastAct = Date.now(); if (S.gated) gateTurnDone(live); else turnDone(live); },
+      onTurnDone: () => { if (S.live !== live) return; S.lastAct = Date.now(); S.herDoneAt = Date.now(); if (S.gated) gateTurnDone(live); else turnDone(live); },
       onError: (e) => { if (S.live === live) failed(e.code, e.reason, e.quota, true); },
       onUsage: (u) => { S.tokens = (u && u.totalTokenCount) || S.tokens; },
     });
@@ -666,6 +666,7 @@
       return;
     }
     if (!wasOpen && !quota && (code === 0 || code === 1006) && !/quota|key|permission|denied/i.test(reason)) S.netDown = true;   // no answer at all: no internet
+    if (!quota && !daily) S.netSlowAt = Date.now();   // night 1: her written answers go to the house sooner for 5 min
     if (daily) { S.offUntil = nextReset(); S.offWhy = "day"; }
     else { const m = BACKOFF[Math.min(S.fails, BACKOFF.length - 1)]; S.fails++; S.offUntil = Date.now() + m * 60000; S.offWhy = "backoff"; }
     close("failed " + code);
@@ -837,8 +838,28 @@
   // heartbeat `hng` hangs.model; `lat` gained her reply time after his last words (third number)
   setInterval(() => {
     if (S.state !== "open" || S.gated || !S.meAt || S.toolBusy) return;
-    if (Date.now() - S.meAt > 8000) { S.hangs++; log("hang: no answer 8 s after his words (" + (S.live && S.live.model) + ")"); S.meAt = 0; }
+    if (Date.now() - S.meAt > 8000) { S.hangs++; log("hang: no answer 8 s after his words (" + (S.live && S.live.model) + ")"); hangKind(S.live); S.meAt = 0; }
   }, 1000);
+  // night 1 (Dec 21, `hng` 10 with no measured reply): a «hang» is one of two things. LATE = the transcript of his words
+  // came after her answer was already done (within 1.5 s of her turn's end, or while her voice still played): no hang
+  // at all. REAL = he spoke after she was done and nothing came: she gets ONE nudge (as text, the way the phone nudges
+  // an empty first turn) to answer what he just said; `saved` = her voice came within 8 s of it. Heartbeat `hgk` =
+  // real.late.nudged.saved. Never while silent / asleep / a tool runs; once per his sentence.
+  S.hk = { real: 0, late: 0, nudged: 0, saved: 0 };
+  function hangKind(live) {
+    const first = S.meFirst || S.meAt, words = norm(S.meWords || "");
+    const late = (S.herDoneAt && first - S.herDoneAt < 1500 && first >= S.herDoneAt) || (S.aiAt && S.aiAt >= first - 500) || (live && live.remainingMs > 150);
+    if (late) { S.hk.late++; return; }
+    S.hk.real++;
+    if (!live || live.closed || (window.Shush && Shush.silent) || window.FaridaAsleep || words.split(/\s+/).filter((w) => /[\p{L}]/u.test(w)).length < 2) return;
+    // only when it was surely to her: her name in it, or she was talking with him a moment ago (a TV in the room while
+    // her ears stay open is not a hang to fix: the footer tells her to keep quiet then)
+    if (!(nameIn(S.meWords || "") || (S.aiAt && first - S.aiAt < 15000))) return;
+    S.hk.nudged++; log("hang: nudged");
+    const at = Date.now();
+    try { live.say("(لو الكلام اللي لسه قاله كان ليكي ومردتيش، ردي عليه دلوقتي بصوتك بالمصري وباختصار. لو مش ليكي (تلفزيون أو ناس بتتكلم مع بعض) فاسكتي.)"); } catch (e) { return; }
+    const t = setInterval(() => { if (S.aiAt > at) { S.hk.saved++; clearInterval(t); } else if (Date.now() - at > 8000) clearInterval(t); }, 500);
+  }
   function latAdd(k, ms) { const l = S.lat[k]; l.push(Math.round(ms)); if (l.length > 12) l.shift(); }
   const med = (l) => { if (!l.length) return -1; const x = l.slice().sort((a, b) => a - b); return x[Math.floor(x.length / 2)]; };
   function warmUp(w) {
@@ -1167,7 +1188,7 @@
       const g = CHECK.plain[m] ? { temperature: .7, maxOutputTokens: 1024 } : { temperature: .7, maxOutputTokens: 300, thinkingConfig: { thinkingBudget: 0 } };
       const body = { systemInstruction: { parts: [{ text: sys }] }, contents: WR.turns, generationConfig: g };
       if (decl.length) body.tools = [{ functionDeclarations: decl }];
-      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 20000);
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), S.netSlowAt && Date.now() - S.netSlowAt < 5 * 60000 ? 8000 : 15000);   // night 1: a slow line goes to the house sooner
       let r;
       try { r = await gemPost(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(S.conf.key)}`, JSON.stringify(body), ac.signal); }
       catch (e) { throw Object.assign(new Error("no internet"), { code: 0 }); }
@@ -1712,7 +1733,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hgk: [S.hk.real, S.hk.late, S.hk.nudged, S.hk.saved].join("."), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
@@ -1749,7 +1770,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     S.live.sayWhenFree(text, key ? "plug-" + key : undefined); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, makeFaces, cartoon, warmUp, dropWarm, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
+  window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, makeFaces, cartoon, hangKind, warmUp, dropWarm, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

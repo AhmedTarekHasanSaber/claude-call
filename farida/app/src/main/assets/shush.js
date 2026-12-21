@@ -57,9 +57,13 @@
   S.doubleSoon = () => Date.now() - S.lastDouble < 700;
 
   // ---- a DOUBLE tap (two short, still taps ≤ 350 ms apart, near each other) anywhere on her screen = silent on / off
-  let down = null, lastTap = null, lastToggle = 0;
-  addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+  let down = null, lastTap = null, lastToggle = 0, fingers = 0, multiAt = 0;
+  // night 1: his palm over her (peekaboo) or two fingers are never a «silent» double tap
+  addEventListener("pointerdown", (e) => { fingers++; if (fingers > 1) { multiAt = Date.now(); lastTap = null; } down = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+  addEventListener("pointercancel", () => { fingers = Math.max(0, fingers - 1); down = null; }, true);
   addEventListener("pointerup", (e) => {
+    fingers = Math.max(0, fingers - 1);
+    if (fingers > 0 || Date.now() - multiAt < 900 || (e.pointerType === "touch" && (e.width || 0) > 70)) { down = null; lastTap = null; return; }
     const d = down; down = null;
     // build 8: taps on her drawing pad / the X-O board are for the game, never her «silent» double tap
     if (e.target && e.target.closest && e.target.closest("[data-nodbl]")) { lastTap = null; return; }

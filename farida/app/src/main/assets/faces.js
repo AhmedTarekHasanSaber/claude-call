@@ -161,8 +161,21 @@
       const p = named.find((x) => x.role === "owner" && samePerson(u, x)) || named.find((x) => samePerson(u, x));
       if (p) { mergeInto(u, p); n++; }
     }
-    if (n) log("joined " + n + " unnamed face(s) to people she knows");
+    // night 1 (Dec 21 «دمج المكرر»): two unnamed people who are one guest (the same face kept twice, on two visits)
+    // become one, the older kept; stricter than for a known name: two looks agree, or one agrees strongly (≥ .45)
+    const unk = S.people.filter((x) => x.unk && x.role !== "owner").sort((a, b) => (a.met_at || 0) - (b.met_at || 0));
+    for (let i = 0; i < unk.length; i++) for (let j = unk.length - 1; j > i; j--) {
+      const a = unk[i], b = unk[j];
+      if (!a || !b || !byId(a.id) || !byId(b.id) || !sameGuest(a, b)) continue;
+      mergeInto(b, a); unk.splice(j, 1); n++; S.dupes = (S.dupes || 0) + 1;
+    }
+    if (n) log("joined " + n + " unnamed face(s) to people she knows / to each other");
     return n;
+  }
+  function sameGuest(a, b) {
+    let hits = 0, top = -1;
+    for (const x of a.emb || []) for (const y of b.emb || []) { const c = C.cosine(x, y); if (c >= C.SAME) hits++; if (c > top) top = c; }
+    return hits >= 2 || top >= .45;
   }
   function clean(p) {
     const own = p.role === "owner", max = own ? OWNER_MAX : C.MAX_EMB, use = Array.isArray(p.use) ? p.use : [];
@@ -990,7 +1003,7 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? [Face.counts.head, Face.counts.tickle, Face.counts.knock, Face.counts.eye || 0, Face.counts.peek || 0, Face.counts.pinch || 0, Face.counts.spin || 0].join("/") : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", cf: window.Senses ? Senses.facing + "." + (Senses.backRefused || 0) : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },

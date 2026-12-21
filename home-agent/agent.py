@@ -7940,6 +7940,7 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps
                "gq",   # 24.22: Google's own limit today: min.open-min.talks.code.daily.HHMM.refusals
                "hng",   # 24.12: talks that hung (no answer 8 s after his words) . the Live model she talks on
+               "hgk",   # night 1: those hangs by kind: real . late transcript (no hang) . nudged . saved by the nudge
                "kid",   # 24.11: children's films played . posters shown . posters tapped . cameras on the TV by her
                "nsc", "mfc",   # 24.9: «commands» kept on the tablet (hers to do, not sent to the house); make_faces shows
                "wrm", "lat",   # 24.8: warm sessions made.used.dropped; medians: connect ms . her first sound after her name ms
@@ -8162,10 +8163,12 @@ def farida_insights():
         "chg": str(dev.get("chg")) == "1" if dev.get("chg") is not None else None, "net": str(dev.get("net"))[:16] if dev.get("net") else None,
         "screen": None if tk.get("off") is None else ("off" if tk.get("off") == "1" else "on"),
         "silent": num(tk.get("sil")), "asleep": 1 if tk.get("wake") == "asleep" else 0 if tk.get("wake") else None, "mode": tk.get("wake") or None,
-        "talks": num(tk.get("ses")), "of_talks": 120, "minutes": num(tk.get("min")), "of_minutes": num(tk.get("of")),
+        "talks": num(tk.get("ses")), "of_talks": None, "minutes": num(tk.get("min")), "of_minutes": num(tk.get("of")),   # 24.22: of_talks None: no cap of ours any more
         "opened": {"name": sw.get("n"), "tap": sw.get("t"), "greet": sw.get("h"), "other": sw.get("o")},
         "name_ok": num(tk.get("gok")), "name_no": num(tk.get("gno")), "spot_hits": spn[0], "missed": spn[4],
-        "written": num(tk.get("silw")), "cuts": {"his_turn": cw[0], "over_her": cw[1], "echo": cw[2]}, "reconnects": num(tk.get("rty")), "warm": dict(zip(("made", "used", "dropped"), _dots(tk.get("wrm"), 3))), "lat_ms": dict(zip(("connect", "first_sound"), _dots(tk.get("lat"), 2))),
+        "written": num(tk.get("silw")), "cuts": {"his_turn": cw[0], "over_her": cw[1], "echo": cw[2]}, "reconnects": num(tk.get("rty")), "warm": dict(zip(("made", "used", "dropped"), _dots(tk.get("wrm"), 3))), "lat_ms": dict(zip(("connect", "first_sound", "after_him"), [None if x is not None and x < 0 else x for x in _dots(tk.get("lat"), 3)])),
+        "hangs": dict(zip(("real", "late", "nudged", "saved"), _dots(tk.get("hgk"), 4))),   # night 1
+        "touch": dict(zip(("head", "tickle", "knock", "eye", "peek", "pinch", "spin"), _dots(fc.get("tch"), 7))),   # night 1
         "spot": {"pos": sp[0], "neg": sp[1], "armed": bool(sp[3]) if sp[3] is not None else None, "recall": spl[1]},
         "moves": {"learned": len(mv), "names": [m.get("title") or m.get("name") for m in mv[-5:] if isinstance(m, dict)]}, "anims": num(tk.get("anim")),
         "sky": (str(tk.get("sky") or "").split(".") or [None])[0] or None,
@@ -9831,6 +9834,56 @@ def _farida_rule(said, call=""):
         return f"النت فاصل دلوقتي{you}، بس أنا شغالة من جوه البيت وسامعاك. أول ما يرجع هقدر أعمل كل حاجة تاني."
     if re.search(r"(انتي|انت)\s*(سامعاني|معايا|هنا)|سامعاني", s):
         return f"أيوه سامعاك{you}، النت فاصل بس أنا معاك من جوه البيت."
+    return _farida_rule_more(s, you)
+
+# night 1 (Dec 21, the owner's ask «استغلال ال resources المحليه … لو الانترنت قطع او بطئ»): more of what the house can
+# answer by itself, in Egyptian, short: greetings and thanks, how she is, who she is, good night, a sum for the kids, a
+# clean joke. Never «سلام» alone (his rule for the voice).
+_FARIDA_JOKES = (
+    "مرة واحد بيسأل صاحبه: إنت بتعرف تعوم؟ قاله: لأ. قاله: أمال لابس مايوه ليه؟ قاله: عشان أنا بعرف ألبس!",
+    "مرة نملة اتجوزت فيل، تاني يوم الفيل مات، النملة قعدت تعيط: هقضي عمري كله أدفن فيه!",
+    "مرة واحد بخيل وقع منه جنيه في البحر، نط وراه، طلع ومعاه سمكة وقال: كده أحسن، كسبت غدا!",
+    "مرة كتكوت دخل مدرسة، المدرّس سأله: اسمك إيه؟ قاله: كتكوت. قاله: واسم أبوك؟ قاله: كتكوت كبير!",
+    "مرة واحد قال لمراته: أنا حاسس إني نحلة. قالتله: ليه؟ قالها: أصلي شغّال من الصبح وبطني بتزنّ!",
+    "مرة واحد اشترى ساعة مية، رجعها تاني يوم، قالوله فيها إيه؟ قالهم: كل ما أبصلها ألاقيها ناشفة!",
+)
+_AR_NUMS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+_AR_WORDNUMS = tuple((w, n) for n, ws in enumerate((("صفر",), ("واحد", "واحده"), ("اتنين", "اثنين"), ("تلاته", "ثلاثه", "تلات"),
+    ("اربعه", "اربع"), ("خمسه", "خمس"), ("سته", "ست"), ("سبعه", "سبع"), ("تمانيه", "ثمانيه", "تمن"), ("تسعه", "تسع"),
+    ("عشره", "عشر"), ("حداشر",), ("اتناشر",), ("تلتاشر",), ("اربعتاشر",), ("خمستاشر",), ("ستاشر",), ("سبعتاشر",),
+    ("تمنتاشر",), ("تسعتاشر",), ("عشرين",))) for w in ws)
+
+def _farida_sum(s):
+    """«٣ زائد ٥» / «كام في كام» / «10 ÷ 2»: the answer said in digits, or None."""
+    t = s.translate(_AR_NUMS)
+    for w, n in _AR_WORDNUMS: t = re.sub(r"(^|\s)" + w + r"(?=\s|$)", r"\g<1>" + str(n), t)
+    m = re.search(r"(\d{1,6}(?:\.\d+)?)\s*(\+|-|×|x|\*|÷|/|زائد|زايد|ناقص|في|ضرب|ضرب في|على|علي|قسمه|قسمه على)\s*(\d{1,6}(?:\.\d+)?)", t)
+    if not m: return None
+    a, op, b = float(m.group(1)), m.group(2), float(m.group(3))
+    if op in ("+", "زائد", "زايد"): r = a + b
+    elif op in ("-", "ناقص"): r = a - b
+    elif op in ("×", "x", "*", "في", "ضرب", "ضرب في"): r = a * b
+    else:
+        if b == 0: return "مفيش قسمة على صفر، دي حتى الآلة الحاسبة بتزعل منها!"
+        r = a / b
+    r = int(r) if abs(r - round(r)) < 1e-9 else round(r, 2)
+    fa = lambda x: int(x) if x == int(x) else x
+    return f"{fa(a)} {'زائد' if op in ('+', 'زائد', 'زايد') else op if op in ('-', '×', '*', '÷', '/') else op} {fa(b)} يطلعوا {r}."
+
+def _farida_rule_more(s, you):
+    if re.search(r"[0-9٠-٩]|زائد|زايد|ناقص|ضرب|قسمه|(^|\s)(في|على)\s", s):
+        r = _farida_sum(s)
+        if r: return r
+    if re.search(r"صباح\s*الخير", s): return f"صباح النور{you}! النت فاصل شوية بس أنا صاحية ومعاك."
+    if re.search(r"مساء\s*الخير", s): return f"مساء النور{you}! النت فاصل بس أنا معاك من جوه البيت."
+    if re.search(r"السلام\s*عليكم", s): return f"وعليكم السلام ورحمة الله{you}."
+    if re.search(r"تصبحي\s*على\s*خير|تصبحي\s*علي\s*خير|انا\s*(هنام|رايح\s*انام)", s): return f"وانت من أهله{you}، نوم الهنا."
+    if re.search(r"(^|\s)(شكرا|متشكر|متشكرين|ميرسي|تسلمي)", s): return f"العفو{you}، تحت أمرك."
+    if re.search(r"(ازيك|عامله\s*ايه|اخبارك|عاملة\s*ايه|انتي\s*كويسه)", s):
+        return f"أنا كويسة الحمد لله{you}، النت بس فاصل فأنا شغالة من جوه البيت. وانت عامل إيه؟"
+    if re.search(r"(انتي|انت)\s*مين|اسمك\s*ايه", s): return "أنا فريدة، مساعدة البيت. النت فاصل دلوقتي بس لسه بقدر أرد على حاجات بسيطة."
+    if re.search(r"نكته|نكت|ضحكيني|حاجه\s*تضحك", s):
+        return _FARIDA_JOKES[int(time.time() // 60) % len(_FARIDA_JOKES)]
     return None
 
 def farida_think_in(obj):

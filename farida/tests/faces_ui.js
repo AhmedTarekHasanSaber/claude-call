@@ -452,6 +452,15 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
       return { j, gone: !Faces.people.some((p) => p.id === 'unk-him'), same: Faces.people.length === ppl, grew: o.emb.length >= n0 };
     });
     check(mg.j === 1 && mg.gone && mg.same && mg.grew, '24.1: an unnamed face of his is joined to him: ' + JSON.stringify(mg));
+    // night 1: two unnamed people who are one guest become one (the older kept); a different guest stays apart
+    const dg = await p4.evaluate(() => {
+      const P = (id, emb, at) => ({ id, name: 'غير معروف', unk: 1, role: 'guest', emb, seen_at: at, met_at: at, notes: [] });
+      Faces.S.people.push(P('g-old', [faceOf(3131, 0), faceOf(3131, .01)], 10), P('g-new', [faceOf(3131, .02), faceOf(3131, .015)], 20), P('g-other', [faceOf(4242, 0)], 15));
+      const j = Faces.mergeUnknowns(), ids = Faces.people.map((p) => p.id);
+      return { j, ids, old: ids.includes('g-old'), gone: !ids.includes('g-new'), other: ids.includes('g-other'), n: ((Faces.people.find((p) => p.id === 'g-old') || {}).emb || []).length, unk: Faces.people.filter((p) => p.unk).map((p) => p.id + ':' + p.met_at) };
+    });
+    check(dg.j === 1 && dg.old && dg.gone && dg.other && dg.n >= 2, 'night 1: one guest kept twice is joined, another guest stays: ' + JSON.stringify(dg));
+    await p4.evaluate(() => { Faces.S.people = Faces.S.people.filter((p) => !/^g-/.test(p.id)); });
     // his phone gives an unnamed face his own name: joined to him (one person)
     await p4.evaluate(() => { Faces.S.people.push({ id: 'unk-2', name: 'غير معروف', unk: 1, role: 'guest', emb: [faceOf(999, 0)], seen_at: 1, met_at: 1, notes: [] }); });
     n4.people = JSON.parse(JSON.stringify(n4.puts[n4.puts.length - 1] || []));

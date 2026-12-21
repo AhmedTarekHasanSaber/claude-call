@@ -1,0 +1,136 @@
+// Night 1 (Dec 21, the owner's ask «ركز علي التفاعل علي الشاشه»): more touches on her full face, looks only (no new
+// sound): a poke in one eye shuts that eye (three in 10 s: cross a moment), his palm over her = peekaboo (eyes shut while
+// it stays, «بخ!» when it goes), two fingers spread = awe / pinched = squint, a finger circling her = dizzy. A palm or
+// two fingers are never her «silent» double tap. Heartbeat `tch` = head/tickle/knock/eye/peek/pinch/spin.
+// Run: node farida/tests/touch_ui.js   (also run by page_ui.js; prints «no errors»)
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
+const WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');
+const PICS = path.join(__dirname, 'hands');
+const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm', jpg: 'image/jpeg' };
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); };
+
+async function open(b, ctx, query) {
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/502|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  await page.route('https://farida.app/**', async (route) => {
+    const u = new URL(route.request().url()), p = decodeURIComponent(u.pathname).replace(/^\//, '') || 'index.html';
+    if (p.startsWith('nas/')) {
+      const q = p.slice(4);
+      if (q === 'farida/people') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ key: 'test-key-not-real-0000', voice: 'Kore', lang: 'ar', call: '', v: 1 }) });
+      if (q === 'farida/out') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      if (q === 'farida/home.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000, app: 1 }) });
+      return route.fulfill({ status: 404, body: '{}' });
+    }
+    let base = ASSETS, f;
+    if (p.startsWith('voice/')) { base = WEBAPP; f = path.join(base, p.slice(6)); }
+    else if (p.startsWith('testpics/')) { base = PICS; f = path.join(base, p.slice(9)); }
+    else f = path.join(base, p);
+    if (!f.startsWith(base) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: '' });
+    route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
+  });
+  await page.addInitScript(() => {
+    window.__nat = []; window.__osc = 0; window.__ctx = 0;
+    window.FaridaNative = { version: () => 3, cams: () => {}, update: () => {}, owner: () => false, brightness: () => {}, log: () => {},
+      audioMode: () => {}, silent: (on) => window.__nat.push('silent ' + on), nasPost: () => {} };
+    const AC = window.AudioContext;   // every sound she makes goes through a context's oscillator: count them
+    if (AC) { const co = AC.prototype.createOscillator; AC.prototype.createOscillator = function () { window.__osc++; return co.apply(this, arguments); }; }
+    window.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() { this.readyState = 3; } };
+  });
+  await page.goto('https://farida.app/index.html' + (query || '?noears&nofaces'));
+  return { page, errs };
+}
+
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+  const { page, errs } = await open(b, ctx);
+  await page.waitForFunction(() => window.Face && Face.eyes && Face.eyes() && Face.eyes().length === 2, null, { timeout: 20000 });
+  await page.waitForTimeout(3500);   // her wake-up look is over
+  await page.evaluate(() => {
+    Face.full = true;
+    const cv = document.getElementById('face');
+    window.__pt = (type, id, x, y, w) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, pointerType: 'touch', width: w || 10, height: w || 10, bubbles: true, isPrimary: id === 1 }));
+    window.__tap = (x, y) => { __pt('pointerdown', 1, x, y); __pt('pointerup', 1, x, y); };
+  });
+  const wait = (ms) => page.waitForTimeout(ms);
+  // 1. a poke in the screen-left eye
+  const eye = await page.evaluate(() => Face.eyes().find((e) => e.side < 0));
+  await page.evaluate(([x, y]) => __tap(x, y), [eye.x, eye.y]);
+  await wait(450);
+  const p1 = await page.evaluate(() => ({ ex: Face.expression, c: Object.assign({}, Face.counts) }));
+  check(p1.ex === 'ouchL' && p1.c.eye === 1, '1: a poke in her left eye shuts that eye: ' + JSON.stringify(p1));
+  // 2. three pokes in 10 s: cross a moment
+  for (let i = 0; i < 2; i++) { await wait(1200); await page.evaluate(([x, y]) => __tap(x, y), [eye.x, eye.y]); }
+  await wait(1500);
+  const p2 = await page.evaluate(() => Face.expression);
+  check(p2 === 'angry', '2: three pokes = cross: ' + p2);
+  await wait(2500);
+  // 3. a tap away from her eyes (the middle) is still the old happy tap, not a poke
+  await page.evaluate(() => __tap(640, 760));
+  await wait(450);
+  const p3 = await page.evaluate(() => ({ ex: Face.expression, eye: Face.counts.eye }));
+  check(['happy', 'joy', 'pleased', 'wink'].includes(p3.ex) && p3.eye === 3, '3: a tap off her eyes is the old tap: ' + JSON.stringify(p3));
+  // 4. peekaboo: three fingers (a palm) on her, then off; never her «silent» double tap
+  await wait(2000);
+  await page.evaluate(() => { __pt('pointerdown', 11, 500, 300); __pt('pointerdown', 12, 640, 320); __pt('pointerdown', 13, 780, 300); });
+  await wait(600);
+  const p4 = await page.evaluate(() => ({ t: Face.touches(), open: Face.debug().f.open }));
+  await wait(2200);   // held past one refresh of the shut lids
+  const p4b = await page.evaluate(() => Face.debug().f.open);
+  await page.evaluate(() => { __pt('pointerup', 11, 500, 300); __pt('pointerup', 12, 640, 320); __pt('pointerup', 13, 780, 300); });
+  await wait(300);
+  const p5 = await page.evaluate(() => ({ ex: Face.expression, peek: Face.counts.peek, silent: !!(window.Shush && Shush.silent) }));
+  check(p4.t.peek && p4.open[0] < .15 && p4b[0] < .15, '4: her eyes shut under his palm: ' + JSON.stringify([p4, p4b]));
+  check(p5.ex === 'surprised' && p5.peek === 1 && !p5.silent, '5: the palm away = «بخ!», not silent: ' + JSON.stringify(p5));
+  await wait(1200);
+  const p6 = await page.evaluate(() => Face.expression);
+  check(p6 === 'joy', '6: then joy: ' + p6);
+  // 7. a wide single touch (the flat of his hand) is a peekaboo too
+  await wait(1500);
+  await page.evaluate(() => __pt('pointerdown', 21, 640, 400, 120)); await wait(300);
+  await page.evaluate(() => __pt('pointerup', 21, 640, 400, 120)); await wait(200);
+  const p7 = await page.evaluate(() => ({ peek: Face.counts.peek, silent: !!(window.Shush && Shush.silent) }));
+  check(p7.peek === 2 && !p7.silent, '7: the flat of his hand = peekaboo: ' + JSON.stringify(p7));
+  // 8. two fingers spread apart = awe; pinched together = squint
+  await wait(2500);
+  await page.evaluate(() => { __pt('pointerdown', 31, 600, 400); __pt('pointerdown', 32, 680, 400); __pt('pointermove', 31, 450, 400); __pt('pointermove', 32, 830, 400); });
+  const p8 = await page.evaluate(() => Face.expression);
+  await page.evaluate(() => { __pt('pointerup', 31, 450, 400); __pt('pointerup', 32, 830, 400); });
+  await wait(2000);
+  await page.evaluate(() => { __pt('pointerdown', 41, 400, 400); __pt('pointerdown', 42, 880, 400); __pt('pointermove', 41, 600, 400); __pt('pointermove', 42, 680, 400); });
+  const p9 = await page.evaluate(() => ({ ex: Face.expression, n: Face.counts.pinch, silent: !!(window.Shush && Shush.silent) }));
+  await page.evaluate(() => { __pt('pointerup', 41, 600, 400); __pt('pointerup', 42, 680, 400); });
+  check(p8 === 'awe' && p9.ex === 'squint' && p9.n === 2 && !p9.silent, '8: spread = awe, pinch = squint: ' + JSON.stringify([p8, p9]));
+  // 9. a finger going round her twice = dizzy
+  await wait(2000);
+  await page.evaluate(() => {
+    const e = Face.eyes()[0], cy = e.y, R = 260;
+    __pt('pointerdown', 51, 640 + R, cy);
+    for (let a = 0; a <= Math.PI * 4; a += Math.PI / 12) __pt('pointermove', 51, 640 + R * Math.cos(a), cy + R * Math.sin(a));
+    __pt('pointerup', 51, 640 + R, cy);
+  });
+  const p10 = await page.evaluate(() => ({ ex: Face.expression, n: Face.counts.spin }));
+  check(p10.ex === 'dizzy' && p10.n === 1, '9: round and round = dizzy: ' + JSON.stringify(p10));
+  // 10. a real double tap still makes her silent (the old rule holds)
+  await wait(3000);
+  await page.evaluate(() => { __tap(200, 700); });
+  await wait(150);
+  await page.evaluate(() => { __tap(205, 702); });
+  await wait(300);
+  const p11 = await page.evaluate(() => !!(window.Shush && Shush.silent));
+  check(p11, '10: a real double tap is still «silent»');
+  const hb = await page.evaluate(() => (window.Faces && Faces.status) ? Faces.status().tch : null);
+  const c = await page.evaluate(() => Face.counts);
+  check(c.eye === 3 && c.peek === 2 && c.pinch === 2 && c.spin === 1 && (hb === null || /^\d+\/\d+\/\d+\/3\/2\/2\/1$/.test(hb)), 'heartbeat tch: ' + hb + ' ' + JSON.stringify(c));
+  check(!errs.length, 'page errors: ' + errs.join(' | '));
+  await b.close();
+  if (fails.length) { console.log(fails.join('\n')); process.exit(1); }
+  console.log('no errors');
+})().catch((e) => { console.log('crash: ' + (e && e.stack || e)); process.exit(1); });

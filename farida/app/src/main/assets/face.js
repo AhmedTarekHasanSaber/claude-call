@@ -53,6 +53,9 @@
     sleepy:      { lid: .58, bot: .05, y: .06, bright: .78 },
     asleep:      { lid: .93, y: .12, bright: .5 },
     dizzy:       { spin: 1 },
+    // night 1 (Dec 21, «التفاعل على الشاشة»): a finger poked into one eye: that eye squeezes shut, the other pops wide
+    ouchL:       { L: { lid: .9, bot: .34, h: .72, tilt: .3 }, R: { w: 1.12, h: 1.18, sq: .34, y: -.04 } },
+    ouchR:       { L: { w: 1.12, h: 1.18, sq: .34, y: -.04 }, R: { lid: .9, bot: .34, h: .72, tilt: .3 } },
     bored:       { lid: .48, bot: .12, y: .06 },
     listening:   { w: 1.05, h: 1.07, sq: .55 },
     focused:     { lid: .24, bot: .2, w: 1.05 },
@@ -260,7 +263,7 @@
       }
     } catch (e) { /* no sound: fine */ }
   }
-  Face.counts = { head: 0, tickle: 0, knock: 0 };   // build 23: his touches by place (heartbeat `tch`)
+  Face.counts = { head: 0, tickle: 0, knock: 0, eye: 0, peek: 0, pinch: 0, spin: 0 };   // build 23: his touches by place (heartbeat `tch`); night 1: + eye pokes / peekaboo / two fingers / circles
   Face.chirp = chirp;
   // the police siren (a stranger in front): two tones, soft (gain .25), at most 4 s; never at night (faces.js decides)
   Face.sirens = 0;
@@ -280,6 +283,7 @@
   };
 
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  let pokes = [];
   const MODES = ["asleep", "idle", "attentive", "thinking", "speaking", "offline", "quota"];
   const REACT = {
     tap() { Face.set(pick(["happy", "joy", "pleased", "wink"]), 1800); Face.bounce(); if (st.full) chirp([[620, 900, .09], [900, 1250, .11]]); },
@@ -302,6 +306,21 @@
     no() { Face.set("suspicious", 1500); Face.shake(); },
     think() { Face.set("thinking", 4000); Face.look(.45, -.55, 4000); },
     dizzy() { Face.set("dizzy", 2600); },
+    // ---- night 1 (Dec 21): more touches, looks only (no new sound: a new sound needs his OK)
+    // a poke in one eye: «آه!» that eye shut, the other wide; three pokes in 10 s and she's cross a moment, then a wink
+    poke(side) {
+      const now = performance.now(); pokes = pokes.filter((t) => now - t < 10000); pokes.push(now); Face.counts.eye++;
+      Face.set(side < 0 ? "ouchL" : "ouchR", 900); Face.shake();
+      if (pokes.length >= 3) { pokes = []; setTimeout(() => Face.set("angry", 1100), 900); setTimeout(() => Face.set("wink", 1100), 2000); }
+    },
+    // peekaboo: his palm over her (3+ fingers or a wide touch) closes her eyes while it stays; taken away = «بخ!» surprised, then joy
+    peekIn() { Face.holdShut(4000); },
+    peekOut() { Face.holdShut(0); Face.blink(); Face.set("surprised", 700); setTimeout(() => { Face.set("joy", 1600); Face.bounce(); }, 700); Face.counts.peek++; },
+    // two fingers: spread = her eyes grow (awe), pinched = squished small
+    spread() { Face.set("awe", 1600); Face.bounce(); Face.counts.pinch++; },
+    pinch() { Face.set("squint", 1400); Face.shake(); Face.counts.pinch++; },
+    // a finger going round and round her = she gets dizzy
+    spin() { Face.set("dizzy", 2600); Face.counts.spin++; },
   };
 
   // ---- the resting face for now: night = sleepy, nobody for long = asleep, else neutral (lids open at rest: lowered
@@ -723,15 +742,50 @@
   // ---- touch (full face only; the clock handles a tap on the small eyes): a tap makes her happy, a long press =
   //      love, stroking = pleased, and the eyes follow the finger
   let down = null, holdT = 0, moved = 0;
+  // night 1: every finger on her (pointer id → place): a palm (3+ fingers, or one touch wider than ~3 fingers) = peekaboo,
+  // two fingers = a pinch / spread, a finger circling her = dizzy, a tap on an eye = a poke in that eye
+  const ptrs = new Map(), multi = { peek: false, peekT: 0, d0: 0, done: false, at: 0 };
+  const dist2 = () => { const a = [...ptrs.values()]; return a.length < 2 ? 0 : Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); };
+  const wide = (e) => e.pointerType === "touch" && (e.width || 0) > 70 && (e.height || 0) > 70;
+  function peekStart() {
+    if (multi.peek) return; multi.peek = true; REACT.peekIn();
+    clearInterval(multi.peekT); multi.peekT = setInterval(() => { if (multi.peek) REACT.peekIn(); else clearInterval(multi.peekT); }, 1500);
+  }
+  function multiEnd() {
+    if (multi.peek) { multi.peek = false; clearInterval(multi.peekT); REACT.peekOut(); }
+    multi.d0 = 0; multi.done = false;
+  }
+  Face.touches = () => ({ fingers: ptrs.size, peek: multi.peek });
+  function eyeAt(x, y) {
+    for (const e of st.lastEyes || []) { const dx = (x - e.x) / Math.max(20, e.a * 1.25), dy = (y - e.y) / Math.max(20, e.b * 1.35); if (dx * dx + dy * dy <= 1) return e.side; }
+    return 0;
+  }
   cv.addEventListener("pointerdown", (e) => {
     if (!st.full) return;
-    down = { x: e.clientX, y: e.clientY, y0: e.clientY, t: performance.now() }; moved = 0; Face.seen();
-    holdT = setTimeout(() => { if (down) { REACT.hold(); down.done = true; } }, 700);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); multi.at = performance.now();
+    if (ptrs.size >= 3 || wide(e)) { clearTimeout(holdT); if (down) down.done = true; peekStart(); return; }
+    if (ptrs.size === 2) { clearTimeout(holdT); if (down) down.done = true; multi.d0 = dist2(); return; }
+    down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), ang: null, turn: 0 }; moved = 0; Face.seen();
+    holdT = setTimeout(() => { if (down && ptrs.size === 1) { REACT.hold(); down.done = true; } }, 700);
   });
   cv.addEventListener("pointermove", (e) => {
-    if (!down || !st.full) return;
+    if (!st.full) return;
+    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (multi.peek) return;
+    if (ptrs.size === 2) {
+      if (multi.done || !multi.d0) return;
+      const r = dist2() / multi.d0;
+      if (r > 1.45) { multi.done = true; REACT.spread(); } else if (r < .62) { multi.done = true; REACT.pinch(); }
+      return;
+    }
+    if (!down) return;
     moved += Math.hypot(e.clientX - down.x, e.clientY - down.y); down.x = e.clientX; down.y = e.clientY;
-    if (moved > 120) {   // build 23: a stroke on the top third = her head, on the bottom third = tickles, the middle = pleased
+    // round and round her middle: 1½ turns = dizzy (once per stroke)
+    const cy0 = (st.lastEyes && st.lastEyes[0] ? st.lastEyes[0].y : H / 2), ang = Math.atan2(e.clientY - cy0, e.clientX - W / 2);
+    if (down.ang != null && Math.hypot(e.clientX - W / 2, e.clientY - cy0) > 60) { let d = ang - down.ang; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; down.turn += d; }
+    down.ang = ang;
+    if (!down.spun && Math.abs(down.turn) > Math.PI * 3) { down.spun = true; down.done = true; clearTimeout(holdT); REACT.spin(); return; }
+    if (moved > 120 && !down.spun) {   // build 23: a stroke on the top third = her head, on the bottom third = tickles, the middle = pleased
       clearTimeout(holdT); const y = down.y0 / H;
       if (!down.zone || performance.now() - down.zoneAt > 1500) { (y < .33 ? REACT.head : y > .67 ? REACT.tickle : REACT.pet)(); down.zoneAt = performance.now(); down.zone = 1; }
       moved = 0; down.done = true;
@@ -739,8 +793,17 @@
     Face.look((e.clientX / W) * 2 - 1, (e.clientY / H) * 2 - 1, 1200);
   });
   // a single tap waits 330 ms: two taps are the «silent» double tap (shush.js), which makes no sound at all
-  const up = () => { clearTimeout(holdT); if (down && !down.done && st.full) { const top = down.y0 / H < .25; setTimeout(() => { if (!(window.Shush && (Shush.doubleSoon() || Shush.silent))) (top ? REACT.knock : REACT.tap)(); }, 330); } down = null; };
-  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", () => { clearTimeout(holdT); down = null; });
+  const up = (e) => {
+    clearTimeout(holdT); ptrs.delete(e.pointerId);
+    if (ptrs.size === 0 && (multi.peek || multi.d0)) { multiEnd(); down = null; return; }
+    if (ptrs.size) return;
+    if (down && !down.done && st.full && performance.now() - multi.at < 4000 && performance.now() - down.t < 700) {
+      const top = down.y0 / H < .25, side = eyeAt(down.x0, down.y0);
+      setTimeout(() => { if (!(window.Shush && (Shush.doubleSoon() || Shush.silent))) (side ? () => REACT.poke(side) : top ? REACT.knock : REACT.tap)(); }, 330);
+    }
+    down = null;
+  };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", (e) => { clearTimeout(holdT); ptrs.delete(e.pointerId); if (!ptrs.size) { multiEnd(); down = null; } });
 
   // a hidden corner: five taps on the top-left show what she senses (for checking her)
   let corner = [];
