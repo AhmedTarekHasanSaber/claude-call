@@ -1742,6 +1742,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     lens (mirror.js): while she works out a face, her right eye is a magnifying glass (rim + handle, the face zoomed
     and searched, a light sweeping), flashing gold when she knows them. Heartbeat fc `lrn`. Tests: test_farida2
     (learn), build9_ui I16. The phone's screens for it are the farida-mobile thread's.
+    24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
+    house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
+    cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY
+    read a test sentence with 0 word errors (Whisper small) vs 20% for the EGY Specialized model; a longer two-clip
+    reference made it worse (the reference text leaked in). Rejected: Piper Kareem / Emirati, MMS-ara (robotic, male);
+    voices 1, 2, 3, 5. Speed: ~25 s of 4 CPU cores for a short sentence, so it needs a GPU: the Dynabook (the NAS has no
+    room: 7.7 GB RAM mostly used). Keep looking for a smoother voice. The samples live outside git.
     24.22 (versionCode 45, Dec 21 22:15, he said: «ارفع الحد بتاع الصوت عالتابلت لحد ما جيميناي نفسه يرفض الرد بحيث نعرف
     حد gemini»): no cap of ours (talks or minutes: `CAP = false` in talk.js); only Google's own quota refusal stops her
     voice. Its first refusal of the day is kept (`faridaGQ`): heartbeat `gq` = real-talk min . open min . talks . code .
