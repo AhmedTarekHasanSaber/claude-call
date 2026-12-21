@@ -554,10 +554,12 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     r.lrn = Faces.status().lrn;
     EyeMirror.show(true, true); EyeMirror.box = { x: .3, y: .2, w: .25, h: .3 };
     const n0 = EyeMirror.lensN; await new Promise((ok) => setTimeout(ok, 700)); r.lens = EyeMirror.lensN - n0;
+    if (window.__lshot) { Face.set('curious'); await new Promise((ok) => setTimeout(ok, 1500)); }
     EyeMirror.show(false); EyeMirror.box = null; S.tracks = keep;
     if (p) S.people = S.people.filter((x) => x !== p);
     return r;
   });
+  if (process.env.LSHOT) { await page.evaluate(() => { window.__lshot = 1; EyeMirror.show(true, true); EyeMirror.box = { x: .3, y: .2, w: .3, h: .35 }; }); await page.waitForTimeout(1200); await page.screenshot({ path: process.env.LSHOT }); await page.evaluate(() => { EyeMirror.found(); }); await page.waitForTimeout(250); await page.screenshot({ path: process.env.LSHOT.replace('.png', '-found.png') }); await page.evaluate(() => { EyeMirror.show(false); EyeMirror.box = null; }); }
   check(me.waiting && me.made && me.lrn >= 1, 'I16: «اتعرفي على وشه» from his phone: ' + JSON.stringify(me));
   check(me.lens > 0, 'I16: the detective lens is drawn: ' + JSON.stringify(me));
   // I17. 24.17 («اعمل move لصوره من شخص لشخص تاني صح»): a look the NAS lists in the right person's `got` joins them here

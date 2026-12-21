@@ -33,7 +33,7 @@
     const k = Math.max(w / v.videoWidth, h / v.videoHeight) * 1.1, vw = v.videoWidth * k, vh = v.videoHeight * k;
     const lens = e.side > 0 && M.box && M.box.w > 0, t = performance.now() / 1000;
     ctx.save(); ctx.translate(e.x, e.y); ctx.scale(-1, 1);
-    ctx.globalAlpha = .8 * M.level;
+    ctx.globalAlpha = (lens ? .95 : .8) * M.level;
     if (lens) {   // the face, zoomed, the glass drifting over it (eyes, nose, mouth) like a detective searching
       const b = M.box, side = Math.max(b.w * v.videoWidth, b.h * v.videoHeight) * 1.25;
       const cx = (b.x + b.w / 2) * v.videoWidth + Math.sin(t * 1.7) * side * .12, cy = (b.y + b.h / 2) * v.videoHeight + Math.sin(t * 1.1 + 1) * side * .1;
@@ -43,11 +43,11 @@
     ctx.restore();
     if (lens) {   // the light sweeping down the glass
       const y = e.y - e.b + ((t * .6) % 1) * e.b * 2, g2 = ctx.createLinearGradient(0, y - e.b * .18, 0, y + e.b * .18);
-      g2.addColorStop(0, "rgba(255,240,200,0)"); g2.addColorStop(.5, "rgba(255,240,200,.35)"); g2.addColorStop(1, "rgba(255,240,200,0)");
+      g2.addColorStop(0, "rgba(225,238,255,0)"); g2.addColorStop(.5, "rgba(225,238,255,.22)"); g2.addColorStop(1, "rgba(225,238,255,0)");
       ctx.globalAlpha = M.level; ctx.fillStyle = g2; ctx.fillRect(e.x - e.a, y - e.b * .18, e.a * 2, e.b * .36);
     }
     // her own colour over it (a glassy tint) and a light along the top: it reads as her eye, not a screen
-    ctx.globalAlpha = .34 * M.level; ctx.fillStyle = "rgb(" + col.map((c) => Math.round(c)).join(",") + ")"; ctx.fill(path);
+    ctx.globalAlpha = (lens ? .1 : .34) * M.level; ctx.fillStyle = "rgb(" + col.map((c) => Math.round(c)).join(",") + ")"; ctx.fill(path);
     const gr = ctx.createLinearGradient(0, e.y - e.b, 0, e.y);
     gr.addColorStop(0, "rgba(255,255,255,.32)"); gr.addColorStop(1, "rgba(255,255,255,0)");
     ctx.globalAlpha = M.level; ctx.fillStyle = gr; ctx.fill(path);
@@ -57,18 +57,42 @@
       ctx.shadowColor = "rgba(255,210,90,.6)"; ctx.shadowBlur = e.a * .15; ctx.stroke(path); ctx.restore();
     }
     if (e.side > 0 && M.box && M.box.w > 0) {   // the magnifying glass: rim + handle, around this eye
-      const r = Math.max(e.a, e.b) * 1.12, sw = Math.sin(performance.now() / 1000 * 1.4) * .08, fl = Math.max(0, 1 - (performance.now() - foundAt) / 900);
+      // 24.19 (Dec 21 «شكل العدسه مش حلو اوي ظبط الوانها»): polished silver, a graphite handle, her own colour as a thin
+      // inner line, cool glass; found = a soft green glow (green = fine), not the brown / gold of 24.15
+      const now = performance.now(), r = Math.max(e.a, e.b) * 1.1, sw = Math.sin(now / 1000 * 1.4) * .06, fl = Math.max(0, 1 - (now - foundAt) / 1100);
+      const her = "rgb(" + col.map((c) => Math.round(c)).join(",") + ")";
       ctx.save(); ctx.globalAlpha = M.level; ctx.translate(e.x, e.y); ctx.rotate(sw);
-      const ang = Math.PI / 4, hx = Math.cos(ang) * r, hy = Math.sin(ang) * r;
-      ctx.lineCap = "round"; ctx.strokeStyle = "#5a3a1e"; ctx.lineWidth = r * .26;
-      ctx.beginPath(); ctx.moveTo(hx * 1.04, hy * 1.04); ctx.lineTo(hx * 1.95, hy * 1.95); ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth = r * .07;
-      ctx.beginPath(); ctx.moveTo(hx * 1.1 - r * .05, hy * 1.1); ctx.lineTo(hx * 1.85 - r * .05, hy * 1.85); ctx.stroke();
-      ctx.lineWidth = r * .14; ctx.strokeStyle = fl > 0 ? "rgba(255," + Math.round(200 + 55 * fl) + ",90,1)" : "#b8862f";
-      ctx.shadowColor = "rgba(255,210,90," + (.35 + .5 * fl) + ")"; ctx.shadowBlur = r * (.15 + .4 * fl);
+      const ang = Math.PI / 4, ux = Math.cos(ang), uy = Math.sin(ang);
+      // the handle: graphite, rounded, a soft light along it, a silver collar where it meets the rim
+      const h0 = r * 1.12, h1 = r * 1.95, hw = r * .2;
+      const hg = ctx.createLinearGradient(-uy * hw, ux * hw, uy * hw, -ux * hw);
+      hg.addColorStop(0, "#2a2f38"); hg.addColorStop(.45, "#4a5160"); hg.addColorStop(1, "#1c2027");
+      ctx.lineCap = "round"; ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = r * .12; ctx.shadowOffsetY = r * .04;
+      ctx.strokeStyle = hg; ctx.lineWidth = hw;
+      ctx.beginPath(); ctx.moveTo(ux * h0, uy * h0); ctx.lineTo(ux * h1, uy * h1); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = "rgba(255,255,255,.16)"; ctx.lineWidth = hw * .22;
+      ctx.beginPath(); ctx.moveTo(ux * (h0 + r * .08) - uy * hw * .2, uy * (h0 + r * .08) + ux * hw * .2); ctx.lineTo(ux * (h1 - r * .06) - uy * hw * .2, uy * (h1 - r * .06) + ux * hw * .2); ctx.stroke();
+      ctx.lineCap = "butt"; ctx.strokeStyle = "#c9d0da"; ctx.lineWidth = hw * 1.25;
+      ctx.beginPath(); ctx.moveTo(ux * (r * 1.02), uy * (r * 1.02)); ctx.lineTo(ux * (r * 1.16), uy * (r * 1.16)); ctx.stroke();
+      // the rim: polished silver (light from the top left), a dark edge outside, her colour inside
+      const rg = ctx.createLinearGradient(-r, -r, r, r);
+      rg.addColorStop(0, "#f4f6fa"); rg.addColorStop(.35, "#b9c1cd"); rg.addColorStop(.6, "#e3e7ee"); rg.addColorStop(1, "#7d8796");
+      ctx.shadowColor = fl > 0 ? "rgba(120,220,170," + (.75 * fl) + ")" : "rgba(0,0,0,.3)"; ctx.shadowBlur = r * (fl > 0 ? .45 * fl + .1 : .1);
+      ctx.strokeStyle = rg; ctx.lineWidth = r * .12;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = r * .05;
-      ctx.beginPath(); ctx.arc(0, 0, r * .82, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(20,24,30,.55)"; ctx.lineWidth = r * .02;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.065, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = M.level * .7; ctx.strokeStyle = fl > 0 ? "rgba(120,220,170,.95)" : her; ctx.lineWidth = r * .025;
+      ctx.beginPath(); ctx.arc(0, 0, r * .935, 0, Math.PI * 2); ctx.stroke();
+      // the glass: a faint cool tint and a curved light at the top left
+      ctx.globalAlpha = M.level;
+      ctx.fillStyle = "rgba(200,225,255,.06)"; ctx.beginPath(); ctx.arc(0, 0, r * .93, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = r * .045; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(0, 0, r * .78, Math.PI * 1.12, Math.PI * 1.38); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = r * .025;
+      ctx.beginPath(); ctx.arc(0, 0, r * .78, Math.PI * 1.45, Math.PI * 1.52); ctx.stroke();
       ctx.restore();
       M.lensN++;
     }
