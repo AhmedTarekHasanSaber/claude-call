@@ -175,6 +175,7 @@
       if (st.lastAt) st.jolt = Math.max(st.jolt, t);
     }
     st.lastAt = t; st.type = r.type; st.via = r.via;
+    conn(r.via);
     if (r.foreign || r.type === "none") st.jolt = Math.max(st.jolt, t);   // mobile data or no network at all: she may be on the move
     var outBefore = st.outAt;
     if (r.cls !== "home") st.outAt = t;
@@ -334,14 +335,30 @@
     if (on) dataEl.classList.add("on"); else dataEl.classList.remove("on");
   }
 
+  // ---------------------------------------------------------------- build 23: the top-right dot = farida mobile's Conn dot
+  // (he said Dec 20 «النقطه اللي فوق يمين تبقي زي ال Conn dot بتاع farida mobile»): green = the NAS on the house's Wi-Fi,
+  // blue = the NAS over Tailscale (online), red = no NAS (offline)
+  var connEl = null, connVia = "";
+  function conn(via) {
+    var d = doc(); if (!d || !d.body) return;
+    try {
+      if (!connEl) { connEl = d.getElementById("conn"); if (!connEl) { connEl = d.createElement("div"); connEl.id = "conn"; connEl.setAttribute("aria-hidden", "true"); d.body.appendChild(connEl); } }
+      via = via === "lan" ? "home" : via === "ts" ? "online" : "offline";
+      if (via !== connVia) { connVia = via; connEl.className = via; }
+    } catch (e) { report(e, "conn"); }
+  }
+
   // ---------------------------------------------------------------- her prompt: where she is (context "place", order 20)
-  var AWAY_NOTE = "، وحواليكي زمايله: خليكي هادية ومؤدبة، وحاجات البيت ليه هو بس";
+  // build 23 (Dec 20 «يعرف انه بيقابل زملاء شغل او يبقي فالبيت مع العيال … و يهزر»): at work polite and SHORT; at home
+  // playful with him and the kids, kid-safe
+  var AWAY_NOTE = "، وحواليكي زمايله: خليكي هادية ومؤدبة وردودك قصيرة ومحترمة (إنتي لابسة الكرافتة)، من غير هزار تقيل، وحاجات البيت ليه هو بس";
+  var HOME_NOTE = "، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)";
   function placeFact() {
-    if (st.place === "home") return "إنتي في البيت";
+    if (st.place === "home") return "إنتي في البيت" + HOME_NOTE;
     var mb = st.type === "cell" ? "، وصرفنا " + mbText(dataToday(now())) + " داتا النهارده" : "";
     if (st.place === "away") return (st.type === "cell" ? "إنتي في الشغل على الموبايل داتا" : "إنتي في الشغل على واي فاي هناك") + mb + AWAY_NOTE;
     if (away()) return "إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي" + mb + AWAY_NOTE;
-    return "إنتي في البيت بس مش واصلة لجهاز البيت دلوقتي";
+    return "إنتي في البيت بس مش واصلة لجهاز البيت دلوقتي" + HOME_NOTE;
   }
 
   // ---------------------------------------------------------------- 1. the house is his: a guard on every tool call
@@ -528,6 +545,7 @@
 
   // ---------------------------------------------------------------- the API
   W.Office = {
+    conn: function () { return connVia; },
     API: 1,
     cfg: CFG,
     /** "home" | "away" | "offline" */

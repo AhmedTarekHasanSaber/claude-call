@@ -223,6 +223,44 @@
   };
   X.stop = function () { X.playing = []; kick(); };
 
+  // ---- build 23 (Dec 20 «عايز كل يوم تتعلم من نفسها حركات جديده»): moves she learned by herself. The NAS composes a new
+  // one each night from her own building blocks (her expressions, where she looks, a bounce / shake / blink; no sound, no
+  // racing eyes) and checks it; here each is played step by step as "l_<name>" and joins her idle life now and then.
+  X.learned = [];
+  const MOVE_OK = { e: /^[a-z]{2,20}$/ };
+  X.learn = function (list) {
+    const f = F(), moods = f && f.moods ? f.moods() : [];
+    for (const k of Object.keys(LIB)) if (k.indexOf("l_") === 0) delete LIB[k];
+    X.learned = [];
+    for (const m of (Array.isArray(list) ? list : []).slice(-30)) {
+      if (!m || !/^[a-z0-9_]{3,24}$/.test(m.name || "") || !Array.isArray(m.steps) || !m.steps.length) continue;
+      const steps = m.steps.slice(0, 8).filter((s) => s && MOVE_OK.e.test(s.e || "") && moods.indexOf(s.e) >= 0 && s.e !== "police" && s.e !== "shush")
+        .map((s) => ({ e: s.e, ms: Math.max(200, Math.min(2500, +s.ms || 600)), x: isFinite(+s.x) ? Math.max(-1, Math.min(1, +s.x)) : null, y: isFinite(+s.y) ? Math.max(-1, Math.min(1, +s.y)) : null, b: !!s.b, k: !!s.k, bl: !!s.bl }));
+      if (!steps.length) continue;
+      const dur = Math.min(8000, steps.reduce((a, s) => a + s.ms, 0)), name = "l_" + m.name;
+      LIB[name] = { dur: dur, learned: true, start() {
+        let t = 0;
+        for (const s of steps) {
+          at(t, () => { const g = F(); if (!g) return; g.set(s.e, s.ms + 150); if (s.x != null || s.y != null) g.look(s.x || 0, s.y || 0, s.ms); if (s.b) g.bounce(); if (s.k) g.shake(); if (s.bl) g.blink(); });
+          t += s.ms; if (t >= dur) break;
+        }
+      } };
+      X.learned.push({ name: name, title: String(m.title || "").slice(0, 30), when: m.when || "any" });
+    }
+    X.names = Object.keys(LIB);
+    return X.learned.length;
+  };
+  function loadMoves() {
+    try { const c = JSON.parse(localStorage.getItem("fxMoves") || "null"); if (c && c.moves) X.learn(c.moves); } catch (e) {}
+    fetch("nas/farida/moves.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((b) => {
+      if (!b || !Array.isArray(b.moves)) return;
+      const n = X.learn(b.moves); note("learned moves: " + n);
+      try { localStorage.setItem("fxMoves", JSON.stringify({ at: Date.now(), moves: b.moves })); } catch (e) {}
+    }).catch(() => {});
+  }
+  X.loadMoves = loadMoves;
+  setTimeout(loadMoves, 30000); setInterval(loadMoves, 6 * 3600000);
+
   // ---- by themselves: idle life at natural intervals, the weather, a song in the room
   const lastBy = {};
   function quietNow() {
@@ -250,6 +288,7 @@
     if (f.dozing || f.sleeping) return Math.random() < .5 ? "bubble" : late && Math.random() < .5 ? "stars" : null;
     const wx = weatherPick();
     if (wx && Date.now() - (lastBy[wx] || 0) > 20 * 60000 && Math.random() < .3) return wx;
+    if (X.learned.length && Math.random() < .2) return X.learned[Math.floor(Math.random() * X.learned.length)].name;   // build 23
     const pool = [["yawn", late ? 4 : 1], ["stretch", 1.5], ["look_around", 3], ["wink", 2], ["giggle", 1.5], ["peek", 1.5], ["bounce", 1.5], ["sparkle", 2], ["sneeze", .4], ["surprised", .5]];
     let sum = 0; for (const p of pool) sum += p[1];
     let r = Math.random() * sum; for (const p of pool) { r -= p[1]; if (r <= 0) return p[0]; }

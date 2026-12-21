@@ -1505,6 +1505,34 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     newer `name_at` wins both ways (NAS `_farida_people_put`, tablet `takeInfo`). An unnamed face is still nobody's for
     «افتكري» (`front()`), and plugs see it as a stranger. ≤ 12 unnamed (the one unseen longest goes). Heartbeat `snp` /
     `unk`. Tests: NAS `test_people_unnamed`, `faces_ui.js` 23 (new face), `web/tests/farida_tab_ui.js` (p3).
+  - 22.8 (versionCode 30, Dec 21, «كمل بقيه الحجات اللي كنت طالبها كلها»), the face part of the lists above:
+    · a known face back after ≥ 30 min is greeted ALOUD now (his exception): `Talk.hello` = inside an open talk, else a
+      short talk of her own (why "greet", `sw` h; nobody answers = closed 7 s after her words, 0 minutes); everyone who
+      shows up within 1.2 s is greeted together in one line by name, the line fitting each (his «مين ده / تتعامل معاه
+      ازاي» + up to 3 lines of her memory, `profileOf`); at night / silent / asleep it waits for her name as before.
+      Heartbeat `gra`. · he was with her ≥ 20 s and walks away → a sad look 4 s later (no sound, ≤ 1 per 10 min, `sad`).
+    · touch by place (`face.js` REACT head / tickle / knock, `tch` h/t/k): a stroke on the top third = petting her head
+      (love / pleased / shy, eyes up), on the bottom third = tickles (giggle + a wiggle), a tap on the top quarter = a knock
+      (shut, squint, then dizzy / wink); no new sounds. · the weather now (icon + temperature) above her clock chip,
+      the same chip (`#faceWx`, a tap = the weather page). · the top-right dot = the phone's Conn dot (`#conn`, office.js
+      `conn`): green = the NAS on the home Wi-Fi, blue = over Tailscale, red = no NAS; her talk dot moved left of it.
+    · her place in her prompt: at work polite and SHORT (the tie on), at home playful, joking with him and the kids,
+      always kid-safe (office.js `HOME_NOTE` / `AWAY_NOTE`). · the «camera» hand gesture: two «L» hands framing a
+      picture at the face (`hands-core.js` `frameL` / `cameraFrame`, read in the worker only when two palms are at the
+      face), held (Holder) → `Photo.take(3)` with the flash (≤ 1 per 20 s, `camg`). Tests: `faces_ui.js` 3 / 4 / 9,
+      `build9_ui.js` I, `hands_test.js` 0, `office_test.js`.
+    · the house part, same build: away, «Cameras» = each camera as a still refreshed every 4 s (`app.js` `stills()`,
+      NAS `/farida/stills.json` + `/farida/still/<cam>.jpg` through the gate, Wi-Fi + Tailscale, `_cam_jpeg` from RAM;
+      cams.json stays home only); her mind learns from his phone calls too (`_mind_from_call` in `_take_call_log`, filed
+      under the owner); after each talk the digest also reviews HER like a call review: ≤ 2 lessons «درس: …» in her self
+      (they reach her prompt); the house's readings kept on the tablet (`talk.js` houseCache: the heartbeat every 3 min at
+      home / 12 away, the devices every 5 / 30, never asleep; `house_status` answers at once when ≤ 90 s old, `hc`/`hcn`);
+      one new move a night after 22:00 (`moves_learn`: Gemini composes 2-8 steps of her own expressions / looks / bounce /
+      shake / blink, checked by `_move_check`, ≤ 8 s, no sound, ≤ 30 kept in /data/farida_moves.json, one small write a
+      night; `/farida/moves.json`; fx.js `Fx.learn` plays them as `l_<name>` in her idle life; listed on his phone under
+      her memory). The wallpaper (her eyes on black) is set once as home + lock (`MainActivity.wallpaperOnce`,
+      SET_WALLPAPER, prefs `wallpaperV`). Tests: NAS `test_cams_stills_away`, `test_mind_learns_from_calls`,
+      `test_moves_learned_nightly`; `build9_ui.js` I2 / I3; `web/tests/farida_tab_ui.js` (moves, calls).
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the

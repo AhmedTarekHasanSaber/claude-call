@@ -260,6 +260,7 @@
       }
     } catch (e) { /* no sound: fine */ }
   }
+  Face.counts = { head: 0, tickle: 0, knock: 0 };   // build 23: his touches by place (heartbeat `tch`)
   Face.chirp = chirp;
   // the police siren (a stranger in front): two tones, soft (gain .25), at most 4 s; never at night (faces.js decides)
   Face.sirens = 0;
@@ -283,6 +284,11 @@
   const REACT = {
     tap() { Face.set(pick(["happy", "joy", "pleased", "wink"]), 1800); Face.bounce(); if (st.full) chirp([[620, 900, .09], [900, 1250, .11]]); },
     pet() { Face.set("pleased", 1500); },
+    // build 23 (Dec 20 «مسحه من فوق يبقي بطبطب علي راسها، من تحت يبقي بزغزغها، تاتش من فوق خبطه علي دماغها»): where he
+    // touches her means something (looks only, the same soft sounds she already had)
+    head() { Face.set(pick(["love", "pleased", "shy"]), 2000); Face.look(0, -.7, 1600); Face.counts.head++; },
+    tickle() { Face.set("giggle", 1800); Face.shake(); Face.counts.tickle++; },
+    knock() { Face.holdShut(260); setTimeout(() => { Face.set("squint", 900); Face.shake(); }, 260); setTimeout(() => Face.set(pick(["dizzy", "wink"]), 1200), 1200); Face.counts.knock++; },
     hold() { Face.set("love", 2600); Face.bounce(); if (st.full) chirp([[500, 700, .12], [700, 1000, .12], [1000, 1400, .16]], .13); },
     startle() { Face.set("surprised", 1300); Face.shake(); if (st.full) chirp([[1300, 700, .12]], .12); },
     wake() {
@@ -719,17 +725,21 @@
   let down = null, holdT = 0, moved = 0;
   cv.addEventListener("pointerdown", (e) => {
     if (!st.full) return;
-    down = { x: e.clientX, y: e.clientY, t: performance.now() }; moved = 0; Face.seen();
+    down = { x: e.clientX, y: e.clientY, y0: e.clientY, t: performance.now() }; moved = 0; Face.seen();
     holdT = setTimeout(() => { if (down) { REACT.hold(); down.done = true; } }, 700);
   });
   cv.addEventListener("pointermove", (e) => {
     if (!down || !st.full) return;
     moved += Math.hypot(e.clientX - down.x, e.clientY - down.y); down.x = e.clientX; down.y = e.clientY;
-    if (moved > 120) { clearTimeout(holdT); REACT.pet(); moved = 0; down.done = true; }
+    if (moved > 120) {   // build 23: a stroke on the top third = her head, on the bottom third = tickles, the middle = pleased
+      clearTimeout(holdT); const y = down.y0 / H;
+      if (!down.zone || performance.now() - down.zoneAt > 1500) { (y < .33 ? REACT.head : y > .67 ? REACT.tickle : REACT.pet)(); down.zoneAt = performance.now(); down.zone = 1; }
+      moved = 0; down.done = true;
+    }
     Face.look((e.clientX / W) * 2 - 1, (e.clientY / H) * 2 - 1, 1200);
   });
   // a single tap waits 330 ms: two taps are the «silent» double tap (shush.js), which makes no sound at all
-  const up = () => { clearTimeout(holdT); if (down && !down.done && st.full) setTimeout(() => { if (!(window.Shush && (Shush.doubleSoon() || Shush.silent))) REACT.tap(); }, 330); down = null; };
+  const up = () => { clearTimeout(holdT); if (down && !down.done && st.full) { const top = down.y0 / H < .25; setTimeout(() => { if (!(window.Shush && (Shush.doubleSoon() || Shush.silent))) (top ? REACT.knock : REACT.tap)(); }, 330); } down = null; };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", () => { clearTimeout(holdT); down = null; });
 
   // a hidden corner: five taps on the top-left show what she senses (for checking her)

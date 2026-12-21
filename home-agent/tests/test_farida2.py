@@ -35,7 +35,8 @@ class Farida2(unittest.TestCase):
         agent.FARIDA_FILE, agent.FARIDA_CONF = os.path.join(self.d, "farida.json"), os.path.join(self.d, "farida_conf.json")
         agent.FARIDA_PEOPLE = os.path.join(self.d, "farida_people.json")
         agent._FARIDA_MEM.update(list=None, dirty=False, wrote=0.0)
-        self.saved.update({k: getattr(agent, k) for k in ("FARIDA_MIND", "FARIDA_MIND_PENDING", "EARS_PORT")})
+        self.saved.update({k: getattr(agent, k) for k in ("FARIDA_MIND", "FARIDA_MIND_PENDING", "EARS_PORT", "FARIDA_MOVES")})
+        agent.FARIDA_MOVES = os.path.join(self.d, "farida_moves.json")
         agent.FARIDA_MIND, agent.FARIDA_MIND_PENDING = os.path.join(self.d, "farida_mind.json"), os.path.join(self.d, "farida_mind_pending.json")
         agent._mind.update(talks=[], heard=[], store=None, dirty=False, last=0.0, day="", n_day=0, off_until=0.0, err="", model="", res="",
                            talk_end=0.0, night="", loaded=False)
@@ -754,6 +755,43 @@ class Farida2(unittest.TestCase):
         self.assertEqual((len(agent._mind["talks"]), len(agent._mind["heard"])), (1, 1))
         self.assertFalse(os.path.exists(agent.FARIDA_MIND_PENDING))                  # read back and deleted
 
+    def test_mind_learns_from_calls(self):
+        """build 23: a call with the phone's فريدة is a talk for her memory, filed under the owner; a call where he said
+        nothing, or only noise, is not"""
+        self.mind_people()
+        agent._mind.update(talks=[], heard=[])
+        d = {"id": "c1", "ts": 1797800000000, "kind": "decision", "seconds": 30,
+             "lines": [{"who": "assistant", "text": "أهلاً"}, {"who": "owner", "text": "عايز أحجز ماتش الخميس"}, {"who": "owner", "text": "<noise>"}]}
+        self.assertTrue(agent._mind_from_call(d))
+        t = agent._mind["talks"][-1]
+        self.assertEqual((t["who"], t["place"], [l["r"] for l in t["lines"]]), (["p1"], "home", ["she", "he"]))
+        self.assertFalse(agent._mind_from_call({"lines": [{"who": "assistant", "text": "ألو؟"}, {"who": "owner", "text": "<noise>"}]}))
+        self.assertEqual(len(agent._mind["talks"]), 1)
+
+    def test_moves_learned_nightly(self):
+        """build 23: one new move a night from her own blocks; a bad step / an unknown look / a sound is left out; ≤ 8 s;
+        a name she has is refused; served to the tablet; listed for his phone; not before 22:00, once a day"""
+        mv = {"name": "Happy Hop", "title": "نطة الفرحة", "when": "happy", "steps": [
+            {"e": "joy", "ms": 900, "b": True}, {"e": "police", "ms": 500}, {"e": "wink", "ms": 99999, "x": 3, "bl": True},
+            {"e": "giggle", "ms": 3000, "k": True}, {"e": "love", "ms": 2500}]}
+        night = time.struct_time((2026, 12, 21, 22, 30, 0, 0, 355, -1))
+        with mock.patch.object(agent, "_gem_json", return_value=mv) as g, mock.patch.object(agent.time, "localtime", return_value=night):
+            agent._moves["day"] = ""
+            m = agent.moves_learn()
+            self.assertIsNone(agent.moves_learn())                                         # once a night
+        self.assertEqual(g.call_count, 1)
+        self.assertEqual(m["name"], "happy_hop"); self.assertEqual([s["e"] for s in m["steps"]], ["joy", "wink", "giggle"])
+        self.assertEqual(m["steps"][1], {"e": "wink", "ms": 2500, "x": 1.0, "bl": True})   # clamped
+        self.assertLessEqual(sum(s["ms"] for s in m["steps"]), 8000)
+        self.assertIsNone(agent._move_check(mv, {"happy_hop"}))                             # a name she has
+        self.assertEqual(self.req("/farida/moves.json")[1]["moves"][0]["name"], "happy_hop")
+        self.assertEqual(agent._mind_phone_view()["moves"][0]["t"], "نطة الفرحة")
+        with mock.patch.object(agent, "_gem_json", return_value=mv) as g2:
+            agent._moves["day"] = ""
+            with mock.patch.object(agent.time, "localtime", return_value=time.struct_time((2026, 12, 22, 14, 0, 0, 1, 356, -1))):
+                self.assertIsNone(agent.moves_learn())                                     # not in the day
+        self.assertEqual(g2.call_count, 0)
+
     def test_gem_json_tries_the_models(self):
         agent._farida_conf_write({**agent._farida_conf(), "key": GEMINI})
         calls = []
@@ -1353,6 +1391,20 @@ class FaridaEvents(unittest.TestCase):
         self.assertNotIn("20261220-140211", raw); self.assertNotIn("mp4", raw)        # the clip's name never leaves the NAS
         os.remove(os.path.join(self.clips, "Cam2-20261220-140211.mp4"))
         self.assertEqual(self.feed()[1]["items"][0]["vid"], False)                    # the clip gone: no video, the still stays
+
+    def test_cams_stills_away(self):
+        """build 23: away, her «Cameras» = each camera as a still (Wi-Fi AND Tailscale; cams.json stays home only); an
+        unknown camera 404; a stranger's key 403"""
+        jp = os.path.join(self.tmp if hasattr(self, "tmp") else os.path.dirname(self.clips), "snap_Cam2.jpg")
+        with open(jp, "wb") as fh: fh.write(self.JPG)
+        with mock.patch.object(agent, "_portal_cams", return_value=[{"name": "Cam2", "label": "البوابة"}]), \
+             mock.patch.object(agent, "_cam_jpeg", return_value=jp), mock.patch.object(agent, "_via_of", return_value="ts"):
+            code, h, b = self.get("/farida/stills.json")
+            self.assertEqual((code, json.loads(b)), (200, {"cams": [{"n": "Cam2", "l": "البوابة"}], "every": agent.FARIDA_STILL_EVERY}))
+            self.assertEqual(self.get("/farida/still/Cam2.jpg")[::2], (200, self.JPG))
+            self.assertEqual(self.get("/farida/still/Cam9.jpg")[0], 404)
+            self.assertEqual(self.get("/farida/still/Cam2.jpg", key="nope")[0], 403)
+            self.assertEqual(self.get("/farida/cams.json")[0], 403)
 
     def test_still_and_clip_by_id(self):
         self.clip("Cam2-20261220-140211.mp4", "Cam2", event=time.time() - 60)

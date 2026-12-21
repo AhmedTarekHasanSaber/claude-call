@@ -129,6 +129,11 @@ body.face .chip { opacity: 1; transform: translateX(-50%); pointer-events: auto;
 /* build 16 (he said «خلي الساعه تحت يمين خالص»): her clock chip sits in the bottom right corner */
 #faceClock { left: auto; right: 12px; bottom: 10px; transform: translateY(2vh); }
 body.face #faceClock { transform: none; }
+/* build 23: the weather now (icon + temperature) just above her clock chip: the same size and look */
+#faceWx { left: auto; right: 12px; bottom: calc(10px + 6.6vh); transform: translateY(2vh); display: flex; align-items: center; gap: .8vh; }
+body.face #faceWx { transform: none; }
+#faceWx:empty { display: none; }
+#faceWx svg { width: 3.6vh; height: 3.6vh; margin: -.6vh 0; }
 
 #toast { position: fixed; left: 50%; top: 4vh; transform: translateX(-50%) translateY(-1vh); opacity: 0; z-index: 7;
   font: 600 2.6vh/1.4 sans-serif; padding: 1.4vh 2.6vh; border-radius: 1.6vh; background: #161616; border: 1px solid #2a2a2a;
@@ -254,7 +259,22 @@ body.lightsout #night i { animation-play-state: running; }
 #note.say.on { opacity: .95; color: #c9f1ed; font-size: 3vh; }
 /* on her face the time chip sits there: the note goes just above it (build 8: they were written over each other) */
 body.face #note { bottom: 11.5vh; }
-#ears { position: fixed; right: 14px; top: 12px; width: 9px; height: 9px; border-radius: 50%; background: #3cf2e6;
+/* build 23: away, the cameras as live stills (#stills, app.js stills()) */
+#stills { position: fixed; inset: 0; z-index: 20; background: #000; opacity: 0; transition: opacity .42s cubic-bezier(.22,1,.36,1); padding: 2vh; }
+#stills.on { opacity: 1; }
+#stills .x { position: absolute; top: 1.4vh; right: 1.4vh; width: 6vh; height: 6vh; border: 0; background: none; color: #ddd; z-index: 2; }
+#stills .x svg { width: 100%; height: 100%; }
+#stills .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4vh; height: 100%; }
+#stills figure { margin: 0; position: relative; background: #111; border-radius: 1.4vh; overflow: hidden; }
+#stills img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+#stills img.ok { opacity: 1; }
+#stills figcaption { position: absolute; left: 1vh; bottom: 1vh; font: 600 2vh/1 Manrope, sans-serif; color: #fff; background: rgba(0,0,0,.5); padding: .6vh 1.2vh; border-radius: 1vh; }
+/* build 23: the top-right dot = the phone app's Conn dot (green home, blue online over Tailscale, red offline) */
+#conn { position: fixed; right: 14px; top: 12px; width: 9px; height: 9px; border-radius: 50%; z-index: 6; pointer-events: none;
+  opacity: .8; background: #f2443a; transition: background .4s; }
+#conn.home { background: #3fd07a; } #conn.online { background: #3d8bff; } #conn.offline { background: #f2443a; }
+body.asleep #conn { opacity: .35; }
+#ears { position: fixed; right: 30px; top: 12px; width: 9px; height: 9px; border-radius: 50%; background: #3cf2e6;
   opacity: 0; transition: opacity .4s, box-shadow .4s; z-index: 6; pointer-events: none; }
 #ears.listen { opacity: .25; }
 #ears.cloud { opacity: .95; box-shadow: 0 0 10px 3px rgba(60, 242, 230, .7); }

@@ -35,6 +35,8 @@ async function open(ctx, nas, query) {
       if (req.method() === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
       if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.conf) });
       if (q === 'farida/hb') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000 }) });
+      if (q === 'farida/stills.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cams: [{ n: 'Cam2', l: 'البوابة' }, { n: 'Cam3', l: 'الجنينة' }], every: 2 }) });
+      if (/^farida\/still\/Cam\d\.jpg$/.test(q)) { nas.stills = (nas.stills || 0) + 1; return route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==', 'base64') }); }
       if (q === 'farida/out') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
       if (q === 'farida/home.json') { nas.homes = (nas.homes || []).concat([u.search]); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(homeJson(nas.code || 63, nas.temp || 14)) }); }
       return route.fulfill({ status: 404, body: '{}' });
@@ -272,6 +274,27 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return r;
   });
   check(sm.n === 1 && sm.before !== 'happy' && (sm.after === 'happy' || sm.after === 'joy'), 'H: he smiles at her → she smiles back once: ' + JSON.stringify(sm));
+  // I. build 23: the weather above her clock chip; the top-right dot = the phone's Conn dot (green home, blue online, red off)
+  const wxc = await page.evaluate(() => { const w = document.getElementById('faceWx'); return { svg: !!(w && w.querySelector('svg')), t: w ? w.textContent : '' }; });
+  check(wxc.svg && /14°/.test(wxc.t), 'I: the weather above her clock: ' + JSON.stringify(wxc));
+  const dots = [];
+  for (const via of ['lan', 'ts', 'none']) {
+    await page.evaluate((via) => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: via === 'none' ? 'none' : 'wifi', via }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); }, via);
+    await page.waitForTimeout(100);
+    dots.push(await page.evaluate(() => (document.getElementById('conn') || {}).className || ''));
+  }
+  check(dots.join() === 'home,online,offline', 'I: the Conn dot: ' + dots.join());
+  // I2. away (blue): «Cameras» = live stills refreshed from the NAS, × closes them; at home it would be the native player
+  await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'cell', via: 'ts' }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); Stills.show(); });
+  await page.waitForTimeout(2600);
+  const stl = await page.evaluate(() => { const b = document.getElementById('stills'); return b ? { figs: b.querySelectorAll('figure').length, ok: b.querySelectorAll('img.ok').length, cap: b.querySelector('figcaption').textContent } : null; });
+  check(stl && stl.figs === 2 && stl.ok === 2 && stl.cap === 'البوابة' && nas.stills >= 4, 'I2: away, the cameras as refreshed stills: ' + JSON.stringify(stl) + ' fetched ' + nas.stills);
+  await page.evaluate(() => document.querySelector('#stills .x').click()); await page.waitForTimeout(600);
+  check(await page.evaluate(() => !document.getElementById('stills')), 'I2: × closes the stills');
+  // I3. the moves she taught herself: learned from the NAS's data, a bad step left out, playable by name
+  const lm = await page.evaluate(() => { const n = Fx.learn([{ name: 'happy_hop', title: 'نطة', steps: [{ e: 'joy', ms: 400, b: true }, { e: 'nosuch', ms: 300 }, { e: 'wink', ms: 400 }] }, { name: 'bad name!', steps: [] }]);
+    return { n, has: Fx.names.includes('l_happy_hop'), play: Fx.play('l_happy_hop', { tool: true }) }; });
+  check(lm.n === 1 && lm.has && lm.play, 'I3: a learned move: ' + JSON.stringify(lm));
   fails.push(...errs);
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));

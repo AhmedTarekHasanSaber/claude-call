@@ -101,7 +101,7 @@ async function main() {
     ok(O.ownerSeenAgo() === Infinity, "his face: not seen yet = Infinity");
     eq(P.errors, [], "no plug errors at load");
     const facts = P.contextFacts();
-    ok(facts.length === 2 && facts[1] === "إنتي في البيت", "the prompt's facts: the time, then «إنتي في البيت»: " + JSON.stringify(facts));
+    ok(facts.length === 2 && facts[1] === "إنتي في البيت، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)", "the prompt's facts: the time, then «إنتي في البيت»: " + JSON.stringify(facts));
     ok(P.contextLine().indexOf("إنتي في البيت") > 0, "and the context line has it");
   }
   // a hostile WebView: localStorage throws; no plug at all; plug's stand-in
@@ -491,7 +491,7 @@ async function main() {
     // build 18: on the Wi-Fi the mobile count stays 0; what she used in all (Wi-Fi + mobile) is what shows
     { const r2 = load({ ls: makeLS() }); r2.feed("wifi/lan", { mob: 0, all: 150 * MB });
       eq([r2.O.dataToday(), r2.O.dataText()], [150 * MB, "داتا النهارده: ١٥٠ ميجا"], "Wi-Fi: all she used counts, not the mobile 0"); }
-    ok(r.P.contextFacts()[1] === "إنتي في البيت", "one reading: still home");
+    ok(r.P.contextFacts()[1] === "إنتي في البيت، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)", "one reading: still home");
     r.tick(30 * S); r.feed("cell/ts", { mob: 89128960 + MB });
     ok(/^إنتي في الشغل على الموبايل داتا، وصرفنا ٨٦ ميجا داتا النهارده، وحواليكي زمايله/.test(r.P.contextFacts()[1]), "her prompt: «إنتي في الشغل على الموبايل داتا» + today's data: " + r.P.contextFacts()[1]);
     // the day rolls over: a feed made before midnight (no feed time) is yesterday's; then the native count starts again
@@ -530,13 +530,13 @@ async function main() {
   // ---- 8. the prompt's fact in each place; the heartbeat word
   {
     const { P, O, feed, tick } = load();
-    feed("wifi/lan"); eq([P.contextFacts()[1], O.hb()], ["إنتي في البيت", "home"], "home");
+    feed("wifi/lan"); eq([P.contextFacts()[1], O.hb()], ["إنتي في البيت، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)", "home"], "home");
     tick(30 * S); feed("wifi/none"); tick(30 * S); feed("wifi/none");
-    eq([P.contextFacts()[1], O.hb()], ["إنتي في البيت بس مش واصلة لجهاز البيت دلوقتي", "offline"], "home, the NAS doesn't answer");
+    eq([P.contextFacts()[1], O.hb()], ["إنتي في البيت بس مش واصلة لجهاز البيت دلوقتي، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)", "offline"], "home, the NAS doesn't answer");
     tick(30 * S); feed("cell/none"); tick(30 * S); feed("cell/none");
     ok(/^إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي، وصرفنا [٠-٩]+ ميجا داتا النهارده، وحواليكي زمايله/.test(P.contextFacts()[1]) && O.hb() === "offline-out", "out, no NAS: " + P.contextFacts()[1]);
     tick(30 * S); feed("wifi/ts"); tick(30 * S); feed("wifi/ts");
-    ok(/^إنتي في الشغل على واي فاي هناك، وحواليكي زمايله: خليكي هادية ومؤدبة، وحاجات البيت ليه هو بس$/.test(P.contextFacts()[1]) && O.hb() === "away", "the office Wi-Fi: " + P.contextFacts()[1]);
+    ok(/^إنتي في الشغل على واي فاي هناك، وحواليكي زمايله: خليكي هادية ومؤدبة وردودك قصيرة ومحترمة \(إنتي لابسة الكرافتة\)، من غير هزار تقيل، وحاجات البيت ليه هو بس$/.test(P.contextFacts()[1]) && O.hb() === "away", "the office Wi-Fi: " + P.contextFacts()[1]);
     ok(P.contextLine().indexOf("دي معلومة ليكي مش كلام تقوليه") > 0, "inside plug's context line");
   }
 

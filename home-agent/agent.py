@@ -939,6 +939,10 @@ def serve_clips(outside=False):
             if p == "/farida/home.json":
                 try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", "")))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                return self._send(200, {"moves": _farida_moves()})
             if p in ("/farida/cams.json", "/farida/conf.json", "/farida/hb", "/farida/out", "/farida/people", "/farida/mind.json", "/farida/events"):   # the paired tablet on the Wi-Fi only
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))   # (camera links can carry a password; conf = his Gemini key)
                 if no: return self._send(*no)
@@ -953,6 +957,17 @@ def serve_clips(outside=False):
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            sm = re.fullmatch(r"/farida/still/([A-Za-z0-9_\-]{1,40})\.jpg", p)
+            if sm or p == "/farida/stills.json":   # build 23: away, the cameras as live stills (home Wi-Fi + Tailscale)
+                no = _farida_gate("/farida/still", ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                if not sm: return self._send(200, {"cams": [{"n": c["name"], "l": c["label"]} for c in _portal_cams()], "every": FARIDA_STILL_EVERY})
+                if sm.group(1) not in [c["name"] for c in _portal_cams()]: return self._send(404, {"error": "no such camera"})
+                fp = _cam_jpeg(sm.group(1), maxage=FARIDA_STILL_EVERY - .5)
+                if not fp: return self._send(503, {"error": "no picture now"})
+                try:
+                    with open(fp, "rb") as fh: return self._send(200, fh.read(), "image/jpeg")
+                except OSError: return self._send(503, {"error": "no picture now"})
             ev = re.fullmatch(r"/farida/event/([0-9a-f]{12})\.(jpg|mp4)", p)
             if ev:   # build 22: a person event's still (Wi-Fi + Tailscale) or its clip (home Wi-Fi only); one gate path per kind, not per id
                 no = _farida_gate("/farida/event." + ev.group(2), ip, self.headers.get("X-Farida-Key", ""))
@@ -4603,6 +4618,8 @@ def _take_call_log(d):
     os.makedirs(CALLS_DIR, exist_ok=True)
     with open(CALLS_DIR + "/" + time.strftime("%Y-%m") + ".jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps(d, ensure_ascii=False) + "\n")
+    try: _mind_from_call(d)   # build 23: the tablet's فريدة learns from his calls too
+    except Exception as e: diag(f"mind: a call not taken ({type(e).__name__})")
     bad = call_issues(d)
     lost = _lost_request(d, bad)
     if lost:   # he asked for something and the call broke: the house finishes it by itself and tells him
@@ -7834,14 +7851,14 @@ _farida_ts = {"t": 0.0, "v": 0, "state": ""}   # she asked over Tailscale (outsi
 _farida_sync = {"t": 0.0}
 # her heartbeat (Dec 19, rides home.json): the face pipeline (`fc`) and the talk (`tk`) as k:v pairs. Only how they run:
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
-_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic", "snp", "unk",
+_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic", "snp", "unk", "gra", "sad", "tch", "camg",
               "sm")   # sm: her smiles back today (build 17)
 _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn",   # sn: her person events (build 22)
                "pol", "qd", "eto", "eer", "emx", "pup", "vf", "sil", "nm",   # build 23: her talk's newer counters (numbers / short tokens)
                "hf",   # build 22: the sound she sends her ears (u = mu-law, p = pcm16); vf is her VAD floor in dB
                "oq", "nu", "sw", "oall", "nr", "wc", "wr", "wrl", "wre",   # 22.5 wr/wrl/wre: written talks, lines, last error; 22.4: talks closed with no reply, her name refused after 3 unanswered
-               "off", "offn",   # 22.5: the screen is off by his power press (1) and how many times it went off/on
+               "off", "offn", "hc", "hcn",   # build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "plc", "ear", "hrs")   # plc: where she is (office.js: home | away | offline | offline-out; sent since build 9, kept from build 23)
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
@@ -8159,6 +8176,9 @@ def _farida_gate(path, ip, key):
 # ≤ 40 items, ≤ 6 h. It never touches /farida/out's «she listens». `house farida events` = counts only; `events off|on`
 # = FEV_OFF, the kill switch (off = nothing collected, nothing served).
 FEV_OFF = "/data/farida_ev_off"
+# build 23 (Dec 20 «لما ادوس عالكاميرات من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال
+# bandwidth»): away, her «Cameras» shows each camera as a still refreshed every few seconds (`_cam_jpeg`, 640 px, RAM only)
+FARIDA_STILL_EVERY = 4
 FEV_KEEP, FEV_MAX, FEV_FEED, FEV_DUP, FEV_JPG_MAX = 6 * 3600, 40, 20, 45, 1000 * 1000
 _fev = {"q": collections.deque(maxlen=FEV_MAX), "asked": 0.0, "via": "", "add": 0, "dup": 0, "old": 0, "err": 0,
         "last_t": 0.0, "said": 0.0, "lock": threading.Lock()}
@@ -9324,6 +9344,24 @@ def farida_talk_in(obj):
         _mind_save(force=False)
     return 200, {"ok": True, "kept": True}
 
+def _mind_from_call(d):
+    """build 23 (Dec 20 «عايزها تتعلم من نفس كلام farida mobile عشان تطور بسرعه»): a call with the phone's فريدة is a talk
+    for her memory too: what he said and what she answered, filed under the owner (the call is always him), at home.
+    Only a call where he said something; at most 240 lines; nothing written to the disk here (the digest does that)."""
+    lines = []
+    for x in (d.get("lines") if isinstance(d.get("lines"), list) else [])[-240:]:
+        if not isinstance(x, dict) or "<noise>" in str(x.get("text", "")): continue
+        t = _mind_txt(x.get("text"), 600)
+        if t: lines.append({"r": "he" if x.get("who") == "owner" else "she", "t": t})
+    if not any(l["r"] == "he" for l in lines): return False
+    owner = next((p.get("id") for p in _farida_people() if p.get("role") == "owner"), None)
+    now = time.time()
+    with _mind["lock"]:
+        _mind["talks"].append({"at": now, "who": [owner] if owner else [], "place": "home", "lines": lines, "call": 1})
+        _mind["talks"] = [x for x in _mind["talks"] if now - x["at"] < 86400][-60:]
+        _mind["talk_end"] = now; _mind["calls"] = _mind.get("calls", 0) + 1
+    return True
+
 def _mind_heard(text, who, now=None):
     """her ears wrote something down at home (keep): in memory until the next digest (≤ 24 h)"""
     t = _mind_txt(text, 400)
@@ -9416,7 +9454,8 @@ def _mind_phone_view():
     with _mind["lock"]:
         s = _mind_store()
         return {"self": [f["t"] for f in s["self"]], "house": [f["t"] for f in s["house"]], "digests": s.get("digests", 0),
-                "at": s.get("at", 0), "last": int(_mind["last"]), "err": _mind["err"][:120], "waiting": len(_mind["talks"]) + len(_mind["heard"]),
+                "at": s.get("at", 0), "last": int(_mind["last"]), "err": _mind["err"][:120], "waiting": len(_mind["talks"]) + len(_mind["heard"]), "calls": _mind.get("calls", 0),
+                "moves": [{"t": m["title"], "at": m.get("at", 0)} for m in _farida_moves()[-5:]][::-1], "moves_n": len(_farida_moves()),
                 "facts": sum(len(_mind_person(s, k)["facts"]) for k in list(s["people"]))}
 
 def _mind_strip_gone(lst):
@@ -9458,6 +9497,10 @@ Rules:
 7. self.add: her own personality growing from these talks, from her point of view, in Egyptian Arabic: tastes she
    picked up, running jokes, what she learned about herself, how she likes to talk with this family (at most 3 new
    lines). self.drop: her lines that no longer fit. She stays warm, playful and kind, and always respects the house.
+   Also review how SHE did in these talks, like a coach after a phone call (build 23: «بعد كل كلام review يحسّنها عشان
+   الدقايق ماتضيعش»): where she talked too long, misunderstood, repeated herself, asked needless questions, wasted his
+   minutes or missed what he wanted. Add at most 2 lessons to self.add, each starting with «درس: » (e.g. «درس: لما يسأل
+   سؤال قصير أرد في جملة واحدة»), and drop lessons that no longer apply. No lesson when she did well.
 8. house.add: facts about the household in general (who lives here, family plans, routines), at most 5; house.drop:
    outdated ones.
 9. Nothing worth remembering: empty lists. Output JSON only, in the schema."""
@@ -9652,8 +9695,77 @@ def farida_mind_loop():
             if why: mind_digest()
             elif _mind["dirty"] and time.time() - _mind["last"] > 1800:
                 with _mind["lock"]: _mind_save()
+            try: moves_learn()
+            except Exception as e: diag(f"farida moves: {type(e).__name__}")
         except Exception as e: diag(f"farida mind: {e}")
         time.sleep(60)
+
+# ---- build 23 (Dec 20 «كل يوم تتعلم من نفسها حركات جديده»): one new move a night, composed by Gemini from her own
+# building blocks (her expressions, where she looks, a bounce / shake / blink: no sound, never racing eyes), checked here,
+# kept ≤ 30 in /data/farida_moves.json (one small write a night), served to the tablet (/farida/moves.json, Wi-Fi +
+# Tailscale) and listed on his phone (her mind view).
+FARIDA_MOVES = "/data/farida_moves.json"
+MOVE_EXPR = ("neutral", "happy", "joy", "pleased", "love", "heart", "shy", "blush", "excited", "sad", "disappointed", "worried",
+             "surprised", "awe", "sleepy", "dizzy", "bored", "listening", "focused", "suspicious", "thinking", "curious",
+             "confused", "wink", "perky", "yawn", "squint", "giggle")
+MOVE_SCHEMA = {"type": "OBJECT", "properties": {"name": {"type": "STRING"}, "title": {"type": "STRING"}, "when": {"type": "STRING"},
+    "steps": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {"e": {"type": "STRING"}, "ms": {"type": "NUMBER"},
+        "x": {"type": "NUMBER"}, "y": {"type": "NUMBER"}, "b": {"type": "BOOLEAN"}, "k": {"type": "BOOLEAN"}, "bl": {"type": "BOOLEAN"}},
+        "required": ["e", "ms"]}}}, "required": ["name", "title", "steps"]}
+_moves = {"day": "", "err": "", "n": 0}
+
+def _farida_moves():
+    try:
+        with open(FARIDA_MOVES, encoding="utf-8") as fh: m = json.load(fh)
+        return m if isinstance(m, list) else []
+    except (OSError, ValueError): return []
+
+def _move_check(m, have=()):
+    """a move from the model → the clean move, or None (bad shape / a name she has / nothing left)"""
+    if not isinstance(m, dict): return None
+    name = re.sub(r"[^a-z0-9_]", "", str(m.get("name") or "").lower().replace(" ", "_").replace("-", "_"))[:24]
+    if len(name) < 3 or name in have: return None
+    steps, total = [], 0
+    for s in (m.get("steps") if isinstance(m.get("steps"), list) else [])[:8]:
+        if not isinstance(s, dict) or s.get("e") not in MOVE_EXPR: continue
+        try: ms = int(max(200, min(2500, float(s.get("ms") or 600))))
+        except (TypeError, ValueError): continue
+        if total + ms > 8000: break
+        st = {"e": s["e"], "ms": ms}
+        for k in ("x", "y"):
+            v = s.get(k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool): st[k] = round(max(-1.0, min(1.0, float(v))), 2)
+        for k in ("b", "k", "bl"):
+            if s.get(k) is True: st[k] = True
+        steps.append(st); total += ms
+    if len(steps) < 2: return None
+    when = m.get("when") if m.get("when") in ("bored", "happy", "greet", "any") else "any"
+    return {"name": name, "title": _farida_txt(m.get("title"), 30) or name, "when": when, "steps": steps, "at": int(time.time())}
+
+def moves_learn(force=False):
+    """once a night (after 22:00): a new move. → the move or None"""
+    day = time.strftime("%F")
+    if not force and (_moves["day"] == day or time.localtime().tm_hour < 22): return None
+    _moves["day"] = day
+    have = _farida_moves()
+    with _mind["lock"]: me = [f["t"] for f in _mind_store()["self"]][-6:]
+    prompt = ("إنتي بتألّفي حركة جديدة لـ«فريدة»: عينين مضيئين على شاشة تابلت، شخصية مصرية دافية وخفيفة الدم. الحركة خطوات (من 2 لـ 8)، "
+              "كل خطوة تعبير من دول بس: " + ", ".join(MOVE_EXPR) + "، ومدتها ms من 200 لـ 2500 (كله ≤ 8000)، واختياري: x و y من -1 لـ 1 "
+              "(فين تبص)، b = نطة، k = هزة، bl = رمشة. من غير صوت. ماتكرريش حركة من دول: " + ", ".join(m["name"] for m in have[-30:]) + ". "
+              "name بالإنجليزي snake_case قصير، title بالمصري (كلمتين أو تلاتة)، when: bored أو happy أو greet أو any. "
+              + ("حاجات عنها: " + "؛ ".join(me) if me else ""))
+    try: res = _gem_json(prompt, MOVE_SCHEMA)
+    except Exception as e:
+        _moves["err"] = f"{type(e).__name__}: {str(e)[:80]}"; diag(f"farida moves: none tonight ({_moves['err']})"); return None
+    mv = _move_check(res, {m["name"] for m in have})
+    if not mv: _moves["err"] = "a bad move"; diag("farida moves: the model's move was left out"); return None
+    have = (have + [mv])[-30:]
+    tmp = FARIDA_MOVES + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh: json.dump(have, fh, ensure_ascii=False)
+    os.chmod(tmp, 0o600); os.replace(tmp, FARIDA_MOVES)
+    _moves["n"] += 1; _moves["err"] = ""
+    diag(f"farida moves: learned one ({len(have)} kept, {len(mv['steps'])} steps)")
+    return mv
 
 def _mind_state():
     """house farida mind: counts only (no names, no words)"""

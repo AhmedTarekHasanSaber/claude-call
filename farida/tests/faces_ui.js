@@ -235,11 +235,15 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await leave(page);
   await page.evaluate(() => { const o = Faces.people[0]; o.seen_at = Date.now() / 1000 - 31 * 60; Faces.S.greet[o.id] = Date.now() - 31 * 60000; });
   let n0 = await greets(page);
+  const w0 = await ws(page);
   await hold(page, [[OWNER, 500]], 900);
-  let k = await pend(page);
-  check((await greets(page)) === n0 + 1 && /يا كابتن/.test(k[k.length - 1]) && /سلّمي عليه/.test(k[k.length - 1]) && /أهلاً يا يا كابتن/.test(await noteText(page)),
-    'greeted by name after 30 min away (on her screen, said when he calls her): ' + JSON.stringify(k));
   check(await page.evaluate(() => Face.expression === 'joy'), 'his face → joy: ' + await page.evaluate(() => Face.expression));
+  await page.waitForTimeout(1500);
+  let k = await kicks(page);
+  // build 23: his exception: a greeting is said ALOUD now (a short talk of her own, why "greet"), not held for her name
+  check((await greets(page)) === n0 + 1 && (await ws(page)) === w0 + 1 && /يا كابتن/.test(k[k.length - 1]) && /سلّمي عليه/.test(k[k.length - 1]) && await page.evaluate(() => Faces.status().gra === 1 && /إنتي اللي بدأتي/.test(window.__ws[window.__ws.length - 1].sent[0].setup.systemInstruction.parts[0].text)),
+    'greeted ALOUD by name after 30 min away: ' + JSON.stringify(k.slice(-1)));
+  await page.evaluate(() => Talk.close('test'));
   await leave(page);
   await page.evaluate(() => { Faces.people[0].seen_at = Date.now() / 1000 - 40 * 60; });   // away long, but greeted 1 min ago
   await hold(page, [[OWNER, 500]], 900);
@@ -275,9 +279,10 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   // the guest comes back after 30 min: greeted by name, no police
   await page.evaluate(() => { const p = Faces.people.find((x) => x.name === 'Test Guest'); p.seen_at = Date.now() / 1000 - 45 * 60; Faces.S.greet[p.id] = Date.now() - 45 * 60000; });
   await page.evaluate(() => { Talk.S.onWake = []; });
-  await hold(page, [[GUEST, 500]], 2700);
-  k = await pend(page);
-  check(k.length === 1 && /Test Guest/.test(k[0]) && /سلّمي/.test(k[0]) && await page.evaluate(() => Face.sirens === 1), 'the guest greeted by name next time: ' + JSON.stringify(k));
+  await hold(page, [[GUEST, 500]], 2700); await page.waitForTimeout(1500);
+  k = await kicks(page);
+  check(/Test Guest/.test(k[k.length - 1]) && /سلّمي/.test(k[k.length - 1]) && await page.evaluate(() => Face.sirens === 1 && Talk.state !== 'idle'), 'the guest greeted ALOUD by name next time: ' + JSON.stringify(k.slice(-1)));
+  await page.evaluate(() => Talk.close('test'));
   await talk(page);
   // his context in the next talk: his name, guest, his notes
   sys = await page.evaluate(() => window.__ws[window.__ws.length - 1].sent[0].setup.systemInstruction.parts[0].text);
@@ -429,6 +434,29 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(await p4.evaluate((id) => (Faces.people.find((x) => x.id === id) || {}).name === 'كريم سامي', nf.id), '23: his phone\'s newer name reaches her');
     await p4.evaluate(() => { Senses.video = window.__realVideo; Talk.close('test'); });
     fails.push(...e4); await p4.close();
+  }
+
+  // 9. build 23: two people she knows show up together → ONE greeting aloud with both names
+  {
+    const n9 = { conf: { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا كابتن', v: 3 }, puts: [], people: [
+      { id: 'own-9', name: 'يا كابتن', role: 'owner', emb: [], seen_at: 1, met_at: 1, notes: [] },
+      { id: 'g-9', name: 'Test Guest 9', role: 'guest', emb: [], seen_at: 1, met_at: 1, notes: [], who: 'صاحبه من الكلية' }] };
+    const { page: p9, errs: e9 } = await open(b, n9, '?nofaces&noears&day');
+    await p9.waitForTimeout(800);
+    await p9.evaluate(() => { Faces.people.find((p) => p.id === 'own-9').emb = [faceOf(31, 0)]; Faces.people.find((p) => p.id === 'g-9').emb = [faceOf(32, 0)]; });
+    await hold(p9, [[31, 200], [32, 700]], 1200); await p9.waitForTimeout(1700);
+    const k9 = await kicks(p9);
+    check(k9.length === 1 && /يا كابتن/.test(k9[0]) && /Test Guest 9/.test(k9[0]) && /كلهم مع بعض/.test(k9[0]) && /صاحبه من الكلية/.test(k9[0]), '9: two people together: one greeting aloud with both names and what he wrote: ' + JSON.stringify(k9));
+        // build 23 (Dec 20 «تزعل لما يمشي»): he was with her ≥ 20 s and walks away → a sad look 4 s later (a look only)
+    await p9.evaluate(() => { Talk.close('test'); const t = Date.now() + 30000; Faces.process([Object.assign(box(200), { emb: faceOf(31) })], t); Faces.process([], t + 2000); });
+    await p9.waitForTimeout(4500);
+    const sd = await p9.evaluate(() => ({ e: Face.expression, n: Faces.status().sad }));
+    check(sd.e === 'sad' && sd.n === 1, '9: he left after a while: a sad look: ' + JSON.stringify(sd));
+    // build 23: touch by place: a stroke on top = her head, on the bottom = tickles, a tap on top = a knock (looks only)
+    const tc = await p9.evaluate(async () => { Face.react('head'); const a = Face.expression; await new Promise((r) => setTimeout(r, 300)); Face.react('tickle'); const b = Face.expression;
+      Face.react('knock'); await new Promise((r) => setTimeout(r, 400)); return { a, b, c: Face.expression, n: Face.counts }; });
+    check(['love', 'pleased', 'shy'].includes(tc.a) && tc.b === 'giggle' && tc.c === 'squint' && tc.n.head === 1 && tc.n.tickle === 1 && tc.n.knock === 1, '9: head / tickle / knock: ' + JSON.stringify(tc));
+    fails.push(...e9); await p9.close();
   }
 
   await b.close();

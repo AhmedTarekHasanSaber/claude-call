@@ -330,6 +330,15 @@
     S.tracks = S.tracks.filter((x) => x !== t); emit("gone", t.tid);
     const p = t.pid && byId(t.pid);
     if (p) { p.seen_at = Math.floor(t.last / 1000); save(p); }
+    // build 23 (Dec 20 «تزعل لما يمشي»): he was with her ≥ 20 s and walked away: a sad look if he's still gone 4 s later
+    // (a look only, no sound; not at night / silent / asleep; once per 10 min)
+    if (p && p.role === "owner" && t.last - t.first >= 20000 && now - (S.sadAt || 0) > 600000) {
+      clearTimeout(S.sadT);
+      S.sadT = setTimeout(() => {
+        if (S.tracks.some((x) => x.pid === p.id) || night() || (window.Shush && Shush.silent) || window.FaridaAsleep || !window.Face) return;
+        S.sadAt = Date.now(); S.sads = (S.sads || 0) + 1; Face.set("sad", 2800); log("he left: sad");
+      }, 4000);
+    }
     else if (t.embs.length) { S.strangers.push({ emb: t.embs[t.embs.length - 1], at: now }); S.strangers = S.strangers.filter((s) => now - s.at < 10 * 60000).slice(-10); }
     if (S.police && S.police.tid === t.tid) endPolice("gone");
   }
@@ -409,10 +418,31 @@
     log("greet (" + p.role + ")" + (night() ? " at night: a look" : ""));
     if (night() || (window.FaridaPlug && !FaridaPlug.policy("greet", { role: p.role }))) { Face.set("happy", 2500); return; }   // build 9: a part's calm minutes (prayer.js): a look, no greeting
     Face.set("joy", 2500); Face.bounce();
-    const n = display(p), about = infoLine(p);
-    if (!speak(`(${n} لسه ظهر قدامك ${p.role === "owner" ? "(ده صاحب البيت)" : ""} وبقاله فترة مش هنا.${about ? " " + about : ""} سلّمي عليه باسمه «${n}» في جملة قصيرة ودودة بالمصري${p.how ? " وبالطريقة اللي صاحب البيت قالها" : ""}، وماتسأليش أسئلة كتير.)`, "greet")) {
-      note("أهلاً يا " + n, 6000); Face.chirp && Face.chirp([[620, 900, .09], [900, 1250, .11]], .1);
-    }
+    // build 23: said ALOUD (his exception), and everyone who shows up within ~1.2 s is greeted together in one line
+    S.greetQ = (S.greetQ || []).filter((x) => x !== p); S.greetQ.push(p);
+    clearTimeout(S.greetT); S.greetT = setTimeout(greetNow, 1200);
+  }
+  /** what she knows of someone, for a greeting that fits them (his words + her memory, a few lines) */
+  function profileOf(p) {
+    const n = display(p), a = [];
+    const il = infoLine(p); if (il) a.push(il);
+    if (window.Mind) { try { for (const l of Mind.about(p, n).slice(0, 3)) a.push(l); } catch (e) {} }
+    else if ((p.notes || []).length) a.push(`حاجات تعرفيها عن ${n}: ${p.notes.slice(-3).join("؛ ")}`);
+    return a.join(". ");
+  }
+  function greetNow() {
+    const q = (S.greetQ || []).splice(0); if (!q.length) return;
+    const ns = q.map(display), who = ns.length === 1 ? ns[0] : ns.slice(0, -1).join("، ") + " و" + ns[ns.length - 1];
+    const prof = q.map(profileOf).filter(Boolean).join(". ");
+    const kick = q.length === 1
+      ? `(${who} لسه ظهر قدامك ${q[0].role === "owner" ? "(ده صاحب البيت)" : ""} وبقاله فترة مش هنا.${prof ? " " + prof + "." : ""} سلّمي عليه باسمه «${who}» في جملة قصيرة ودودة بالمصري تناسبه${q[0].how ? " وبالطريقة اللي صاحب البيت قالها" : ""}، وماتسأليش أسئلة كتير.)`
+      : `(قدامك دلوقتي ${who} مع بعض وبقالهم فترة مش هنا.${prof ? " " + prof + "." : ""} سلّمي عليهم كلهم مع بعض بأساميهم في جملة واحدة قصيرة ودودة بالمصري، بما يناسب كل واحد فيهم، وماتسأليش أسئلة كتير.)`;
+    S.greetsAloud = S.greetsAloud || 0;
+    const T = window.Talk, can = T && T.hello && !night() && !(window.Shush && Shush.silent) && !window.FaridaAsleep;
+    Promise.resolve(can ? T.hello(kick) : false).then((ok) => {
+      if (ok) { S.greetsAloud++; log("greeted aloud (" + q.length + ")"); return; }
+      if (!speak(kick, "greet")) { note("أهلاً يا " + who, 6000); Face.chirp && Face.chirp([[620, 900, .09], [900, 1250, .11]], .1); }
+    });
   }
   function enrollOwner(t, now) {
     const call = String(conf().call || "").trim() || "صاحبي";
@@ -633,6 +663,12 @@
       if (x.near) H.near = Date.now();
       if (x.palms && x.palms.length) H.palmAt = Date.now();   // build 13: a hand up: look quickly, it may be waving
       try { window.Wave && Wave.push(Date.now(), x.palms || []); } catch (e) {}
+      if (!H.camHolder) H.camHolder = HC.Holder();   // build 23: the «camera» gesture held → her photo with the flash
+      if (x.cam) H.camWhy = x.cam.why;
+      if (H.camHolder.push(Date.now(), x.cam || { ok: false }) && window.Photo && !Photo.busy && now - (H.camAt || 0) > 20000 && !window.FaridaAsleep) {
+        H.camAt = Date.now(); H.cams = (H.cams || 0) + 1; log("camera gesture: held, a photo");
+        Photo.take(3).then((r) => { try { const el = document.getElementById("note"); if (el && r) { el.textContent = r.ok ? "اتصوّرت ✓" : r.say; el.classList.add("on"); setTimeout(() => { el.textContent = ""; el.classList.remove("on"); }, 4000); } } catch (e) {} });
+      }
       if (!H.holder) H.holder = HC.Holder();
       if (H.holder.push(Date.now(), x)) { log("shush: held (" + x.deg + "° across " + x.across + ", " + x.ms + " ms)"); Sh.on("gesture"); }
     } catch (e) { log("shush: " + e.message); H.fails = (H.fails || 0) + 1; if (H.fails >= 5) { H.off = true; log("shush: off (models)"); } }
@@ -740,8 +776,8 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, unk: S.people.filter((p) => p.unk).length,
-        sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-" };
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length,
+        sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", camg: S.hand.cams || 0 };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },
     ready: null,

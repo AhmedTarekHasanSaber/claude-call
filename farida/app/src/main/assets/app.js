@@ -174,11 +174,14 @@
       $("wnow").innerHTML = `<span class="empty">${ph(home ? "cloud" : "wifi-slash")}${msg}</span>`;
       $("hours").innerHTML = "";
       $("wl").innerHTML = `<div class="empty">${ph("cloud")}${msg}</div>`; $("wr").innerHTML = "";
+      $("faceWx").innerHTML = "";
       return;
     }
     const n = w.now, d0 = (w.days || [])[0] || {};
     const cond = WMO[n.code] || "";
     const hl = d0.hi != null ? `H ${d0.hi}°  L ${d0.lo}°` : "";
+    // build 23 (Dec 20 «فوق الساعه اللي تحت يمين بنفس الحجم و الشفافيه: ايكون الطقس و درجه الحراره»)
+    $("faceWx").innerHTML = `${wxIcon(n.kind)}<span>${n.t}°</span>`;
     $("wnow").innerHTML = `${wxIcon(n.kind)}<b>${n.t}°</b><span><small>${cond}</small><small>${hl}</small></span>`;
     // the next hours on the clock page: now and the five after it
     const hrs = (w.hours || []).slice(0, 6);
@@ -309,7 +312,8 @@
       await anim(card, [{ transform: `translate(${lx * 46}vw, ${ly * 40}vh) scale(.1) rotate(${lx * 30}deg)`, opacity: 0 },
         { transform: "translate(0,0) scale(1.08) rotate(0)", opacity: 1, offset: .75 }, { transform: "scale(1)", opacity: 1 }], 620, "cubic-bezier(.2,.8,.3,1.1)");
       Face.set("happy", 1400);
-      if (NAT && NAT.cams) { NAT.cams(); setTimeout(() => card.classList.remove("on"), 900); }
+      if (window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { stills(); setTimeout(() => card.classList.remove("on"), 900); }   // build 23: away = stills
+      else if (NAT && NAT.cams) { NAT.cams(); setTimeout(() => card.classList.remove("on"), 900); }
       else { toast("الكاميرات بتشتغل على التابلت بس"); setTimeout(() => card.classList.remove("on"), 1600); }
       return true;
     }
@@ -361,11 +365,36 @@
   $("wBack").innerHTML = ph("x-circle");
   $("wBack").addEventListener("click", () => go("clock"));
   $("faceClock").addEventListener("click", () => go("clock"));
+  $("faceWx").addEventListener("click", () => go("weather"));
   $("camIc").innerHTML = ph("video-camera");
   $("camsBtn").addEventListener("click", () => {
     if (window.Office && !Office.houseOk()) { Office.camsNo(); return; }   // build 9 (office.js): at work, the house's cameras only with his face
+    if (window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { stills(); return; }   // build 23: away = live stills
     if (NAT && NAT.cams) NAT.cams(); else toast("الكاميرات بتشتغل على التابلت بس");
   });
+  /** build 23 (Dec 20 «من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال bandwidth»): away from
+   *  home her «Cameras» is each camera as a still, refreshed every few seconds from the NAS over Tailscale; × or 3 minutes
+   *  closes it, and the screen going off stops it. Nothing is kept on the tablet. */
+  async function stills() {
+    let box = $("stills");
+    if (box) return;
+    let list = null, every = 4;
+    try { const r = await fetch("nas/farida/stills.json", { cache: "no-store" }); if (r.ok) { const b = await r.json(); list = b.cams || []; every = Math.max(2, +b.every || 4); } } catch (e) {}
+    if (!list || !list.length) { toast("مش واصلة لكاميرات البيت دلوقتي"); return; }
+    box = document.createElement("div"); box.id = "stills";
+    box.innerHTML = `<button class="x" aria-label="Close">${ph("x-circle")}</button><div class="grid">` +
+      list.slice(0, 6).map((c) => `<figure><img alt="" data-n="${encodeURIComponent(c.n)}"><figcaption>${(c.l || c.n).replace(/[<>&]/g, "")}</figcaption></figure>`).join("") + "</div>";
+    document.body.appendChild(box);
+    requestAnimationFrame(() => box.classList.add("on"));
+    S_stills.n = (S_stills.n || 0) + 1;
+    const imgs = [...box.querySelectorAll("img")];
+    const load = () => { if (window.FaridaAsleep) return close("asleep"); imgs.forEach((im) => { const u = "nas/farida/still/" + im.dataset.n + ".jpg?t=" + Date.now(); const n = new Image(); n.onload = () => { im.src = u; im.classList.add("ok"); }; n.src = u; }); };
+    const t = setInterval(load, every * 1000), end = setTimeout(() => close("time"), 180000);
+    function close() { clearInterval(t); clearTimeout(end); box.classList.remove("on"); setTimeout(() => box.remove(), 400); }
+    box.querySelector(".x").addEventListener("click", close);
+    load();
+  }
+  const S_stills = window.Stills = { show: () => stills() };
   window.toast = toast;
   let sw = null;
   addEventListener("pointerdown", (e) => {

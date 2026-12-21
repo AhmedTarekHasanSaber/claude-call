@@ -3272,9 +3272,12 @@
       const bits = [(+d.digests ? "اتعلمت من كلامكم " + d.digests + " مرة" : "لسه ماتعلمتش من كلامكم"), "فاكرة " + (+d.facts || 0) + " حاجة عن الناس"];
       if (+d.waiting) bits.push("مستنية تتعلم من " + d.waiting + " حاجة اتقالت");
       if (d.err) bits.push("آخر مرة ماعرفتش تتعلم وهتحاول تاني لوحدها");
+      if (+d.calls) bits.push("بتتعلم من مكالماتك كمان");
       st.className = "wrap ok"; st.textContent = bits.map((x) => tr(x)).join(" · ");
       card.insertAdjacentHTML("beforeend", `<div class="row fmbox" style="flex-direction:column;align-items:stretch;gap:6px">` +
-        (self.length ? memLines("شخصيتها", self, "self") : `<small class="wrap">شخصيتها لسه بتتكون. كل ما تتكلموا معاها بتكبر</small>`) + memLines("حاجات تعرفها عن البيت", house, "house") + `</div>`);
+        (self.length ? memLines("شخصيتها", self, "self") : `<small class="wrap">شخصيتها لسه بتتكون. كل ما تتكلموا معاها بتكبر</small>`) + memLines("حاجات تعرفها عن البيت", house, "house") +
+        // build 23: the moves she taught herself (one a night)
+        ((d.moves || []).length ? `<small class="wrap fmoves"><b>${esc(tr("حركات اتعلمتها لوحدها"))} (${+d.moves_n || d.moves.length}):</b> <span data-noi18n dir="auto">${d.moves.map((m) => esc(m.t || "")).join(" · ")}</span></small>` : "") + `</div>`);
       card.querySelectorAll(".fmbox .fmdel").forEach((b) => { b.onclick = async () => {
         if (FaridaTab.busy) return; FaridaTab.busy = true; b.disabled = true;
         try { const [msg, nd] = await FaridaTab.mindDel(b.dataset.k, b.dataset.t); toast(msg); mindDraw(nd); }

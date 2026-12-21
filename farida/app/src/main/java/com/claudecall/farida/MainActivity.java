@@ -200,6 +200,24 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { Diag.add("light sensor: " + t); }
     }
 
+    /** build 23 (he sent the picture Dec 20 night: «لما تخلص كل اللي فوق ابقي حط دي خلفيه عالتابلت»): her two glowing eyes
+     *  on black as the tablet's home AND lock wallpaper, set once by the app itself (a mark in her prefs; v1 = this picture) */
+    static void wallpaperOnce(final Context c) {
+        final android.content.SharedPreferences p = Nas.prefs(c);
+        if (p.getInt("wallpaperV", 0) >= 1) return;
+        new Thread(() -> {
+            try {
+                android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(c);
+                if (Build.VERSION.SDK_INT >= 24) {
+                    try (InputStream in = c.getResources().openRawResource(R.drawable.farida_wallpaper)) { wm.setStream(in, null, true, android.app.WallpaperManager.FLAG_SYSTEM); }
+                    try (InputStream in = c.getResources().openRawResource(R.drawable.farida_wallpaper)) { wm.setStream(in, null, true, android.app.WallpaperManager.FLAG_LOCK); }
+                } else wm.setResource(R.drawable.farida_wallpaper);
+                p.edit().putInt("wallpaperV", 1).apply();
+                Diag.add("wallpaper: set (home + lock)");
+            } catch (Throwable t) { Diag.add("wallpaper: " + t); }
+        }, "wallpaper").start();
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         // build 23, his kill switch (Quit.java): closed by him = only his tap on her icon (or her home screen) opens her
@@ -214,6 +232,7 @@ public class MainActivity extends Activity {
             registerReceiver(screen, f);
         } catch (Throwable t) { Diag.add("screen receiver: " + t); }
         fullBright();
+        wallpaperOnce(getApplicationContext());
         if (!crashHooked) { crashHooked = true; Thread.setDefaultUncaughtExceptionHandler(crashTo(getApplicationContext(), Thread.getDefaultUncaughtExceptionHandler())); }
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);

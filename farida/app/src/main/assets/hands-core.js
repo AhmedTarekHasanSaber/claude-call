@@ -162,6 +162,40 @@
     return r;
   }
 
+  /** build 23 (Dec 20 «لو شافتني بعمل حركه الكاميرا بايدي … تاخدلي صوره بحركه الفلاش»): one hand as an «L»: the index
+   *  straight, the thumb out at about a right angle to it, at least two of the other three folded → {ok, why} */
+  function frameL(hand) {
+    const r = { ok: false, why: "" };
+    const W = hand[0], T = hand[8], B = hand[5], th = hand[4], tb = hand[2];
+    const len = dist(B, T); if (!(len > 4)) { r.why = "tiny"; return r; }
+    if (dist(W, T) < 1.45 * dist(W, B)) { r.why = "index bent"; return r; }
+    if (dist(th, B) < .6 * len) { r.why = "thumb in"; return r; }
+    let curled = 0;
+    for (const [tip, pip] of [[12, 10], [16, 14], [20, 18]]) if (dist(hand[tip], W) < 1.12 * dist(hand[pip], W)) curled++;
+    if (curled < 2) { r.why = "fingers open"; return r; }
+    const a = [T[0] - B[0], T[1] - B[1]], b = [th[0] - tb[0], th[1] - tb[1]];
+    const deg = Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / ((Math.hypot(a[0], a[1]) * Math.hypot(b[0], b[1])) || 1)))) * 180 / Math.PI;
+    r.deg = Math.round(deg);
+    if (deg < 50 || deg > 130) { r.why = "thumb angle " + r.deg; return r; }
+    r.ok = true; r.why = "ok"; r.len = len; return r;
+  }
+  /** the «camera» gesture: TWO hands, each an «L», at the face's height, side by side (a frame around a picture), the hands
+   *  the size of hands at that face. → {ok, why, tipPx (the frame's middle), fw (a still-ness unit for the Holder)} */
+  function cameraFrame(face, h1, h2) {
+    const r = { ok: false, why: "" };
+    if (!face || !face.lm || !h1 || !h2) { r.why = "two hands needed"; return r; }
+    const F = faceFrame(face.lm); if (!(F.w >= 8)) { r.why = "face too small"; return r; }
+    const a = frameL(h1), b = frameL(h2);
+    if (!a.ok || !b.ok) { r.why = "not L: " + (a.ok ? "" : a.why) + (b.ok ? "" : " / " + b.why); return r; }
+    if (a.len < .55 * F.w || a.len > 4 * F.w || b.len < .55 * F.w || b.len > 4 * F.w) { r.why = "hand size"; return r; }
+    const ca = F.at(h1[5]), cb = F.at(h2[5]);
+    if (Math.abs(ca[0] - cb[0]) < 1.2) { r.why = "hands together"; return r; }
+    if (Math.abs(ca[1] - cb[1]) > 4 || Math.max(ca[1], cb[1]) < -3 || Math.min(ca[1], cb[1]) > F.noseUp + 4) { r.why = "not at the face"; return r; }
+    r.ok = true; r.why = "ok"; r.fw = F.w * 2.5;
+    r.tipPx = [(h1[5][0] + h2[5][0]) / 2, (h1[5][1] + h2[5][1]) / 2];
+    return r;
+  }
+
   /** the gesture must be held: ≥ 4 of the last 6 looks said yes, over ≥ 0.8 s, and the fingertip stayed within one mouth
    *  width of where it was. push(t ms, shush result) → true the moment it counts. */
   function Holder(opts) {
@@ -182,6 +216,6 @@
     };
   }
 
-  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, Holder, iou };
+  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, cameraFrame, Holder, iou };
   if (typeof module === "object" && module.exports) module.exports = api; else root.HandsCore = api;
 })(typeof self !== "undefined" ? self : this);

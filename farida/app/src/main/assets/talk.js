@@ -190,6 +190,23 @@
       .then(async (r) => { clearTimeout(t); return done(r.status, await r.text()); }, (e) => { clearTimeout(t); return done(e && e.name === "AbortError" ? -1 : 0, "", e && e.message); });
   }
   const nasDevices = (obj) => nasPost("farida/devices", obj, 130000);
+  // build 23 (Dec 20 «يفضل برضو تعمل caching لكل قرايات الاجهزه و البيت بحيث لما تتسال تبقي الاجابه جاهزه عندها local علي
+  // طول»): the house's readings (its heartbeat: power, lines, usage, cameras, desk, TVs; and the devices on the network)
+  // are kept on the tablet (localStorage, ≤ 24 h) and refreshed in the background: every 3 min on the home Wi-Fi, every
+  // 12 min away (data), never while the screen is off. A question is answered at once from what she holds when it's
+  // fresh, else after ≤ 1.5 s with how old it is.
+  const HC = { home: [3 * 60000, 5 * 60000], away: [12 * 60000, 30 * 60000], keep: 24 * 3600000, n: 0, fails: 0 };
+  try { const c = JSON.parse(localStorage.getItem("houseCache") || "null"); if (c && Date.now() - (c.at || 0) < HC.keep) { if (c.hb) { S.hb = c.hb; S.hbAt = c.hbAt || 0; } if (c.devs) { S.devs = c.devs; S.devsAt = c.devsAt || 0; } } } catch (e) {}
+  function cacheSave() { try { localStorage.setItem("houseCache", JSON.stringify({ at: Date.now(), hb: S.hb || null, hbAt: S.hbAt || 0, devs: S.devs || null, devsAt: S.devsAt || 0 })); } catch (e) {} }
+  async function cacheTick() {
+    if (window.FaridaAsleep || document.hidden) return;
+    const away = !!(window.Office && Office.conn && Office.conn() && Office.conn() !== "home"), w = away ? HC.away : HC.home, now = Date.now();
+    let got = false;
+    if (now - (S.hbAt || 0) >= w[0]) { try { const h = await nasGet("farida/hb", 8000); if (h) { S.hb = h; S.hbAt = Date.now(); got = true; } } catch (e) { HC.fails++; } }
+    if (now - (S.devsAt || 0) >= w[1]) { try { const b = await nasDevices({ op: "net" }); if (Array.isArray(b.net)) { S.devs = b.net; S.devsAt = Date.now(); got = true; } } catch (e) { HC.fails++; } }
+    if (got) { HC.n++; cacheSave(); }
+  }
+  setTimeout(() => { cacheTick(); setInterval(cacheTick, 60000); }, 20000);
 
   // ---- her settings from his phone app (through the NAS); the key stays in memory only
   // Dec 20 (he takes her to work on mobile data): her settings are KEPT on the tablet (her own storage, never in a log)
@@ -343,7 +360,7 @@
     if (o.pastBackoff && (b.openMs >= BUDGET.audioMin * 60000 || b.sessions >= BUDGET.sessions)) { log("no session: today's minutes / talks are used"); return false; }
     if (o.gated && (b.gated >= BUDGET.gated || (b.gated >= BUDGET.gated - GATE_RESERVE && !(window.Faces && Faces.here)))) { log("no gated session: today's are used"); return false; }
     if (o.gated) b.gated++; else b.sessions++;
-    const rk = o.gated ? "g" : why0 === "tap" ? "t" : why0 === "her name" ? "n" : "o";   // 22.3: why each talk opened (heartbeat `sw`)
+    const rk = o.gated ? "g" : why0 === "tap" ? "t" : why0 === "her name" ? "n" : why0 === "greet" ? "h" : "o";   // 22.3: why each talk opened (heartbeat `sw`)
     b.sw = b.sw || {}; b.sw[rk] = (b.sw[rk] || 0) + 1;
     saveBudget(b);
     const t = T(), c = S.conf, voice = c.voice || S.voice;
@@ -416,6 +433,7 @@
     return `\n\n(مهم جدًا: إنتي في البيت والناس بتتكلم حواليكي، وممكن تلفزيون شغال. ماتردّيش ولا تقولي ولا كلمة ولا تنادي أي أداة غير لما حد يناديكي باسمك «${nm}». لو الكلام مش ليكي اسكتي خالص. بعد ما يناديكي كمّلي الكلام معاه عادي من غير ما يحتاج يقول اسمك تاني.)`;
   }
   function awakeNote(why0) {
+    if (why0 === "greet") return "\n\n(إنتي اللي بدأتي الكلام: شفتي حد تعرفيه قدامك، سلّمي عليه وبس. لو رد عليكي كمّلي معاه عادي، ولو ماردش اسكتي.)";
     return why0 === "tap" ? "" : "\n\n(لسه نادالك باسمك: ردّي عليه على طول. بعد كده الكلام بينكم عادي من غير ما يقول اسمك تاني، لحد ما يودّعك أو يسكت.)";
   }
   /** what happened while she couldn't talk (a greeting by name, «انت مين؟», «خلاص عرفتك»): said in her first answer */
@@ -429,6 +447,14 @@
     S.onWake = S.onWake.filter((x) => (!key || x.key !== key) && Date.now() - x.at < 10 * 60000);
     S.onWake.push({ kick, key, at: Date.now() }); if (S.onWake.length > 4) S.onWake.shift();
     return false;
+  }
+  /** build 23 (Dec 20 «لما تشوف اي حد تعرفه تسلم عليه باسمه ولو اكتر من حد تسلم عليهم مع بعض»): his one exception to «she
+   *  speaks only when called»: a greeting is said ALOUD now: inside a talk when one is open, else a short talk of her own
+   *  (why "greet"; nobody answers = closed 7 s after her words, 0 minutes, 22.4). → true when it is being said */
+  async function hello(kick) {
+    if (S.state === "open" && S.awake && S.live) { S.live.sayWhenFree(kick, "greet"); return true; }
+    if (S.state !== "idle" || writing() || window.FaridaAsleep || night()) return false;
+    try { return !!(await open(null, kick, "greet")); } catch (e) { return false; }
   }
   /** the gated session heard her name: her held answer plays, the talk goes on as a normal one */
   function wake(how) {
@@ -1193,7 +1219,10 @@
     const fv = FV();
     if (fc.name === "house_status") {
       const quick = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("slow")), ms))]);
-      try { S.hb = await quick(nasGet("farida/hb", 3000), 3000); S.hbAt = Date.now(); } catch (e) { /* what she last knew */ }
+      // build 23: fresh (≤ 90 s) = at once; else the NAS for ≤ 1.5 s (3 s with nothing held), then what she holds
+      if (!(S.hb && Date.now() - (S.hbAt || 0) < 90000)) {
+        try { S.hb = await quick(nasGet("farida/hb", 3000), S.hb ? 1500 : 3000); S.hbAt = Date.now(); cacheSave(); } catch (e) { /* what she last knew */ }
+      }
       const h = S.hb, age = h && h.t ? Date.now() / 1000 - h.t : Infinity;
       return fv.houseStatusText(h, h ? h.u : null, { quiet: Math.min(age, (Date.now() - (S.nasSeen || 0)) / 1000), age: age }) + fv.HOUSE_SAY;
     }
@@ -1218,7 +1247,7 @@
     if (fc.name === "device_internet") {
       // the device list from the NAS's «على الشبكة» (the tablet keeps no usage cache of its own)
       if (!S.devs || Date.now() - S.devsAt > 3 * 60000) {
-        try { const b = await nasDevices({ op: "net" }); if (Array.isArray(b.net)) { S.devs = b.net; S.devsAt = Date.now(); } } catch (e) {}
+        try { const b = await nasDevices({ op: "net" }); if (Array.isArray(b.net)) { S.devs = b.net; S.devsAt = Date.now(); cacheSave(); } } catch (e) {}
       }
       const r = fv.netPick(fv.netList(S.devs || [], null, false), a, { now: new Date(), loc: "ar-EG" });
       if (r.say) return r.say;
@@ -1296,7 +1325,7 @@
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
       vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
-      sw: ((w) => ["n", "t", "g", "o"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000) };
+      sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n };
   }
   function polText() {
     try { const p = window.Office && typeof Office.pol === "function" ? String(Office.pol()) : "-"; return p.replace(/[^A-Za-z0-9._/-]/g, "").slice(0, 24) || "-"; } catch (e) { return "-"; }
@@ -1322,7 +1351,7 @@
     S.live.sayWhenFree(text, key ? "plug-" + key : undefined); S.lastAct = Date.now(); return true;
   };
   window.Talk = { S, WR, writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
-    social, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, sleep, wakeUp, check, checkWait,
+    social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,
     get state() { return S.state; }, get awake() { return S.awake; }, get asleep() { return S.asleep; } };

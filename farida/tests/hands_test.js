@@ -11,6 +11,23 @@ const fails = [];
 const check = (ok, what) => { if (!ok) fails.push(what); };
 const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
 
+// ---- 0. build 23: the «camera» gesture: two «L» hands framing a picture at the face (synthetic landmarks)
+{
+  const face = { lm: [300, 200, 340, 200, 320, 225, 305, 250, 335, 250] };
+  const L = (mx) => {   // mx = mirror around x = 320 (the other hand)
+    const p = [[200, 300], [210, 290], [220, 280], [235, 280], [250, 280], [200, 260], [200, 240], [200, 225], [200, 210],
+      [195, 265], [193, 250], [195, 262], [197, 275], [190, 268], [188, 254], [190, 266], [192, 278], [186, 272], [184, 260], [186, 270], [188, 282]];
+    return p.map(([x, y]) => [mx ? 640 - x : x, y, 0]);
+  };
+  const open = L(0).map((q, i) => i >= 9 && i % 4 === 0 ? [q[0], q[1] - 120, 0] : q);   // the other fingers out
+  const r = H.cameraFrame(face, L(0), L(1));
+  check(H.frameL(L(0)).ok && r.ok && r.tipPx && near(r.tipPx[0], 320, 1), 'camera gesture: two L hands at the face: ' + JSON.stringify(r));
+  check(!H.cameraFrame(face, L(0), null).ok, 'camera gesture: one hand is not it');
+  check(!H.cameraFrame(face, L(0), open).ok, 'camera gesture: an open hand is not an L');
+  check(!H.cameraFrame(face, L(0), L(0)).ok, 'camera gesture: both hands in one place: no');
+  const low = L(1).map(([x, y]) => [x, y + 400, 0]);
+  check(!H.cameraFrame(face, L(0), low).ok, 'camera gesture: a hand far below the face: no');
+}
 // ---- 1. the anchors: 2016, cell centres, 2 per cell on 24x24 then 6 per cell on 12x12 (checked against OpenCV Zoo's list)
 {
   const a = H.anchors();

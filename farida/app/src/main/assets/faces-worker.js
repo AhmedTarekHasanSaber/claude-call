@@ -131,6 +131,21 @@ async function shushCheck(m) {
     if (s.ok || !out.fw) { out.ok = s.ok; out.why = s.why; out.fw = s.fw; out.tipPx = s.tipPx; out.deg = s.deg; out.tip = s.tip; out.across = s.across; }
     if (s.ok) break;
   }
+  // build 23: the «camera» gesture: two palms at the face's height, each read once (only when no «shh» was seen)
+  if (!out.ok && palms.length >= 2 && m.faces.length) {
+    const f = m.faces[0], F = f.lm && f.lm.length >= 10 ? H.faceFrame(f.lm) : null;
+    const at = F && F.w >= 8 ? palms.filter((p) => { const c = F.at([(p.x1 + p.x2) / 2, (p.y1 + p.y2) / 2]); return Math.abs(c[0]) <= 7 && c[1] >= -4 && c[1] <= F.noseUp + 5; }).slice(0, 2) : [];
+    if (at.length === 2) {
+      const hs = [];
+      for (const p of at) {
+        const c = H.handCrop(full, m.fw, m.fh, p);
+        const r = await hand.run({ input_1: new ort.Tensor("float32", c.data, [1, H.HAND, H.HAND, 3]) });
+        if (r.Identity_1.data[0] >= .7) hs.push(H.handDecode(r.Identity.data, c));
+      }
+      const cf = hs.length === 2 ? H.cameraFrame(f, hs[0], hs[1]) : { ok: false, why: "hands unsure" };
+      out.cam = { ok: cf.ok, why: cf.why, tipPx: cf.tipPx, fw: cf.fw };
+    }
+  }
   out.ms = Math.round(performance.now() - t0); out.msPalm = Math.round(tPalm);
   return out;
 }

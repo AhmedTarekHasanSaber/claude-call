@@ -482,7 +482,7 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     const m0b = await p3.evaluate(() => { const b = Talk.budget(); return { o: b.openMs, a: b.openAll || 0 }; });
     await silenceFor(p3, 3500);
     const m1 = await p3.evaluate(() => { const b = Talk.budget(); return { o: b.openMs, a: b.openAll || 0, st: Talk.state, sw: Talk.hb().sw, why: { str: Talk.S.streaming, sp: Talk.S.live && Talk.S.live.speaking, rem: Talk.S.live && Talk.S.live.remainingMs, ai: Date.now() - Talk.S.aiAt, ls: Date.now() - Ears.lastSpeech } }; });
-    check(m1.st === 'open' && m1.o - m0b.o < 1200 && m1.a - m0b.a >= 2500 && /^n\d+\.t\d+\.g\d+\.o\d+$/.test(m1.sw), '22.3: 3.5 s open in silence: the minutes barely move, the open time does; sw says why talks opened: ' + JSON.stringify({ m0, m0b, m1 }));
+    check(m1.st === 'open' && m1.o - m0b.o < 1200 && m1.a - m0b.a >= 2500 && /^n\d+\.t\d+\.g\d+\.o\d+\.h\d+$/.test(m1.sw), '22.3: 3.5 s open in silence: the minutes barely move, the open time does; sw says why talks opened: ' + JSON.stringify({ m0, m0b, m1 }));
     await p3.evaluate(() => { Talk.S.idleMs = 2500; });
     await p3.evaluate(() => { Talk.close('test'); Faces.inject([]); Object.assign(Ears, window.__ear); }); await p3.waitForTimeout(400);
     // 22.4 (Dec 21: «انا كنت نايم، ازاي اتكلمت و انا نايم ٧٨ دقيقه»): nobody seen for 10 min → her request says strict

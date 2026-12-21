@@ -19,7 +19,7 @@ async function run(b, mode) {
   const mem = { p1: { id: 'p1', facts: [{ t: 'بيحب القهوة من غير سكر', at: 1766000000, src: 'talk' }, { t: 'عنده اجتماع مهم يوم الخميس', at: 1766100000, src: 'talk' }],
     bond: ['بيحب الهزار وبيضحك لما بقلّده'], ask: ['الاجتماع بتاع الخميس عمل فيه إيه'], talks: 5, mins: 12.4, first: 1766000000 },
     p2: { id: 'p2', facts: [], bond: [], ask: [], talks: 0, mins: 0, first: 0 } };
-  const mind = { self: ['بقيت بحب الهزار الخفيف مع أهل البيت', 'بسأل عن الناس لما يغيبوا'], house: ['في البيت قطة اسمها لولي'], digests: 3, facts: 7, waiting: 2, err: '', at: 1766100000, last: 1766100000 };
+  const mind = { self: ['بقيت بحب الهزار الخفيف مع أهل البيت', 'بسأل عن الناس لما يغيبوا'], house: ['في البيت قطة اسمها لولي'], digests: 3, facts: 7, waiting: 2, err: '', at: 1766100000, last: 1766100000, calls: 2, moves: [{ t: 'نطة الفرحة', at: 1766100000 }], moves_n: 1 };
   p.on('pageerror', (e) => errs.push(mode + ': ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(mode + ': ' + m.text()); });
   await p.exposeFunction('nasLan', (url, body) => {
@@ -197,6 +197,7 @@ async function run(b, mode) {
       cmds.length = 0;
       await p.click('#fmindget'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
       const ms = await p.textContent('#fmindst'), ml = await p.$$eval('#fmind .fmline', (ls) => ls.map((l) => [l.querySelector('span').textContent, l.querySelector('.fmdel').dataset.k]));
+      if (mode !== 'away') { const mv = await p.textContent('#fmind .fmoves').catch(() => ''); if (!/نطة الفرحة/.test(mv) || !/\(1\)/.test(mv) || !/مكالماتك/.test(ms)) errs.push(mode + ': her learned moves / calls not shown: ' + mv + ' | ' + ms); }
       if (mode !== 'away') {
         if (!/اتعلمت من كلامكم 3 مرة/.test(ms) || !/فاكرة 7 حاجة عن الناس/.test(ms) || !/مستنية تتعلم من 2/.test(ms)) errs.push(mode + ': her learning line is wrong: ' + ms);
         if (JSON.stringify(ml) !== JSON.stringify([['بقيت بحب الهزار الخفيف مع أهل البيت', 'self'], ['بسأل عن الناس لما يغيبوا', 'self'], ['في البيت قطة اسمها لولي', 'house']])) errs.push(mode + ': her personality / the house are wrong: ' + JSON.stringify(ml));
