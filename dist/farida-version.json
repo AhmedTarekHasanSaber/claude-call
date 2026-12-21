@@ -1,1 +1,1 @@
-{"versionCode": 40, "sha256": "5a310b73f9089d6d6c562bd971ee1e2fdfc0f1ab604a599ce7229abfc08991a1", "notes": "24.10/24.11: look pictures to his phone; cameras on the TV, Plex cartoons with posters and pictures, kids animations"}
+{"versionCode": 41, "sha256": "d04b1165be4ef5714a5c9538644189698eee734ff558efd51062a99c44d46b0d", "notes": "24.12: the phone's voice pipeline (no extra VAD / flags / lock), TV and cartoon commands go to the house, hang counter; with 24.10/24.11"}
