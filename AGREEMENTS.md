@@ -1742,6 +1742,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     lens (mirror.js): while she works out a face, her right eye is a magnifying glass (rim + handle, the face zoomed
     and searched, a light sweeping), flashing gold when she knows them. Heartbeat fc `lrn`. Tests: test_farida2
     (learn), build9_ui I16. The phone's screens for it are the farida-mobile thread's.
+    24.22 (versionCode 45, Dec 21 22:15, he said: «ارفع الحد بتاع الصوت عالتابلت لحد ما جيميناي نفسه يرفض الرد بحيث نعرف
+    حد gemini»): no cap of ours (talks or minutes: `CAP = false` in talk.js); only Google's own quota refusal stops her
+    voice. Its first refusal of the day is kept (`faridaGQ`): heartbeat `gq` = real-talk min . open min . talks . code .
+    daily . HHMM . refusals. Google's daily refusal («day») now keeps her ears on the NAS and her written answers, like
+    the old caps did. The minutes chip shows «١٢ دقيقة كلام» (no «من ٩٠»). Test: wake_ui (900 talks / 300 min still talk; a
+    daily refusal kept).
     24.21 (versionCode 44, Dec 21 21:45, he said: «فريده عالتابلت ملهاش صوت و بتكتب بس»): she wasn't broken: her own cap
     of 120 talks a day was used by 21:00 (91 by her name, 23 taps) with only 38 of 90 minutes, so she answered in
     writing (22.5), and the tablet's own voice has no Arabic. The cap is 400 now; the minutes (real talk only, 22.3)

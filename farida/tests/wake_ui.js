@@ -188,12 +188,12 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   check(await page.evaluate(() => Face.dozing && Face.expression === 'asleep'), 'asleep: motion doesn\'t open her eyes: ' + await page.evaluate(() => Face.expression));
   // 5. the minutes counter: open time only, today, on her screen and in her heartbeat
   const mn = await page.evaluate(() => ({ ms: Talk.budget().openMs, txt: document.getElementById('mins').textContent }));
-  check(mn.ms > 1500 && /^.* من ٩٠ دقيقة كلام$/.test(mn.txt), 'the open minutes are counted: ' + JSON.stringify(mn));
+  check(mn.ms > 1500 && /^[٠-٩]+ دقيقة كلام$/.test(mn.txt), 'the open minutes are counted: ' + JSON.stringify(mn));
   await page.evaluate(() => { const b = Talk.budget(); b.openMs = 12 * 60000; localStorage.setItem('talkBudget', JSON.stringify(b)); Talk.minutes(); });
-  check(await page.evaluate(() => document.getElementById('mins').textContent === '١٢ من ٩٠ دقيقة كلام' && Talk.hb().min === 12 && Talk.hb().of === 90), '«النهارده: ١٢ من ٩٠ دقيقة»');
+  check(await page.evaluate(() => document.getElementById('mins').textContent === '١٢ دقيقة كلام' && Talk.hb().min === 12 && Talk.hb().of === '-'), '«١٢ دقيقة كلام» (24.22: no cap of ours)');
   check(await page.evaluate(() => { document.body.classList.add('face'); const o = getComputedStyle(document.getElementById('mins')).opacity; return o; }) !== null, 'mins element');
   const hbs = await page.evaluate(() => decodeURIComponent(window.faridaHb()));
-  check(/fc=cam:\w+,/.test(hbs) && /mdl:/.test(hbs) && /sc:/.test(hbs) && /tk=wake:asleep,/.test(hbs) && /min:12,of:90/.test(hbs), 'her heartbeat carries the faces and the talk: ' + hbs);
+  check(/fc=cam:\w+,/.test(hbs) && /mdl:/.test(hbs) && /sc:/.test(hbs) && /tk=wake:asleep,/.test(hbs) && /min:12,of:-,/.test(hbs) && /gq:-,/.test(hbs), 'her heartbeat carries the faces and the talk: ' + hbs);
   // 6. her name again → her eyes open; her «مع السلامة» ends the talk and she sleeps
   await say(page, 900); await page.waitForTimeout(500);
   check((await ws(page)).length === 2 && await page.evaluate(() => !Face.dozing && Talk.awake), 'her name wakes her (eyes open)');
@@ -319,11 +319,21 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
       put({ sessions: Talk.BUDGET.sessions, openMs: 29 * 60000 }); out.talks = read();
       put({ sessions: 3, openMs: 90 * 60000 }); out.mins = read();
       put({ sessions: 0, gated: 40, openMs: 29 * 60000 }); out.back = read();   // as the migration left it (a talk below makes it 1)
+      localStorage.setItem('talkF224', '1');   // (Dec 21's one-off restart must not touch this)
+      put({ sessions: 900, openMs: 300 * 60000 }); out.lots = read(); out.chip = document.getElementById('mins').textContent; out.m = Talk.minutes(); out.cap = Talk.CAP;
+      // 24.22: only Google's own refusal stops her voice, and what it was is kept for her heartbeat
+      const s0 = { u: Talk.S.offUntil, w: Talk.S.offWhy };
+      Talk.failed(1011, 'Quota exceeded for metric: requests per day', true, false);
+      out.gq = Talk.gqGet(); out.gqWhy = Talk.why(); out.hb = Talk.hb ? (Talk.hb().gq || '') : '';
+      Talk.S.offUntil = s0.u; Talk.S.offWhy = s0.w; localStorage.removeItem('faridaGQ');
+      put({ sessions: 0, gated: 40, openMs: 29 * 60000 });
       return out;
     });
-    check(lim.forty.why === '' && lim.talks.why === 'talks' && /اتكلمنا كتير/.test(lim.talks.note) && !/دقايق/.test(lim.talks.note) && lim.talks.eyes === 'quota'
-      && lim.mins.why === 'budget' && /دقايق الكلام/.test(lim.mins.note) && lim.back.why === '' && lim.back.eyes !== 'quota',
-      'the count of talks and the minutes say each their own words, 40 talks no longer stop her: ' + JSON.stringify(lim));
+    check(lim.cap === false && lim.forty.why === '' && lim.talks.why === '' && lim.mins.why === '' && lim.lots.why === '' && lim.lots.eyes !== 'quota'
+      && lim.back.why === '' && lim.back.eyes !== 'quota' && /^[٠-٩]+ دقيقة كلام$/.test(lim.chip) && lim.m.of === null,
+      '24.22: no cap of ours: 900 talks and 300 minutes still talk, the chip shows the minutes alone: ' + JSON.stringify(lim));
+    check(lim.gq && lim.gq.min === 300 && lim.gq.ses === 900 && lim.gq.code === 1011 && lim.gq.d === 1 && /^\d{4}$/.test(lim.gq.at) && lim.gqWhy === 'day',
+      "24.22: Google's own refusal stops her and is kept (minutes, talks, code, time): " + JSON.stringify({ gq: lim.gq, why: lim.gqWhy, hb: lim.hb }));
     const g0 = await p2.evaluate(() => Talk.budget().gated);
     await say(p2, 900); await p2.waitForTimeout(400);
     const h1 = n2.hears || [], hb1 = h1[0] || {};
@@ -437,13 +447,13 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     await p3.evaluate(() => Talk.close('test')); await p3.waitForTimeout(300);
     // build 22.1: today's minutes used up: her ears still check, her name = «heard» eyes + the line, no talk, counted (oq)
     await fo();
-    const bq = await p3.evaluate(() => { const b = Talk.budget(); const keep = JSON.stringify(b); b.openMs = 91 * 60000; localStorage.setItem('talkBudget', JSON.stringify(b)); return keep; });
+    const bq = await p3.evaluate(() => { const b = Talk.budget(); const keep = JSON.stringify(b); b.openMs = 91 * 60000; localStorage.setItem('talkBudget', JSON.stringify(b)); Talk.S.offUntil = Talk.nextReset(); Talk.S.offWhy = 'day'; return keep; });   // 24.22: no cap of ours: Google's own daily refusal
     const nq = n3.hears.length;
     await say(p3, 900); await p3.waitForTimeout(700);
     const oq = await p3.evaluate(() => ({ oq: Talk.S.oq, hb: Talk.hb().oq, note: document.getElementById('note').textContent, eyes: Talk.eyeMode() }));
     const fq = await fo();
     check(n3.hears.length > nq && (await ws(p3)).length === 2 && oq.oq === 1 && oq.hb === 1 && oq.eyes === 'quota' && fq.some((x) => /^heard/.test(x)),
-      'minutes used up: her name is still heard (heard eyes), no voice talk, counted: ' + JSON.stringify({ oq, fq }));
+      'Google refused for the day: her name is still heard (heard eyes), no voice talk, counted: ' + JSON.stringify({ oq, fq }));
     // 22.5 (Dec 21, «لو الصوت بايظ تكتبلي الكلام تحت»): she answers in writing: his words after her name go to a text model,
     // her lines show under her eyes and go; he goes on without her name; a tool works; no line is left behind
     await p3.waitForTimeout(400);
@@ -465,7 +475,7 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     const wr2 = await p3.evaluate(() => ({ note: document.getElementById('note').textContent, on: document.getElementById('note').classList.contains('on'), sh: Talk.WR.showing }));
     check(!wr2.on && !wr2.note && !wr2.sh, '22.5: her written lines go, nothing stuck under her eyes: ' + JSON.stringify(wr2));
     n3.writeFn = null; await p3.evaluate(() => { Talk.WR.at = 0; });
-    await p3.evaluate((k) => localStorage.setItem('talkBudget', k), bq); await p3.waitForTimeout(1200);
+    await p3.evaluate((k) => { localStorage.setItem('talkBudget', k); Talk.S.offUntil = 0; Talk.S.offWhy = ''; }, bq); await p3.waitForTimeout(1200);
     // build 22.1: an «unsure» answer with her name in the raw words: nobody in front → nothing; a face in front → a talk (nu)
     n3.hearFn = () => ({ body: answer({ text: '', raw: 'يا فريدة', name: false, why: 'unsure' }) });
     await p3.evaluate(() => { window.__ear = { near: Ears.near, rawDb: Ears.rawDb, rawFloor: Ears.rawFloor }; Ears.near = () => false; Ears.rawDb = () => -40; Ears.rawFloor = -60; });   // a voice from across the room

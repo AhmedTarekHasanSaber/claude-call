@@ -35,6 +35,10 @@
   // 24.21 (Dec 21 21:45 «فريده عالتابلت ملهاش صوت و بتكتب بس»): 120 talks were used by 21:00 with 38 of 90 minutes, so
   // she went to writing only; the minutes are what costs (only real talk counts, 22.3), the count is a guard: 400
   const BUDGET = { sessions: 400, gated: 40, audioMin: 90 };
+  // 24.22 (Dec 21 22:15, he said: «ارفع الحد بتاع الصوت عالتابلت لحد ما جيميناي نفسه يرفض الرد بحيث نعرف حد gemini»):
+  // no cap of ours (talks or minutes); only Google's own refusal stops her voice, and when it does she keeps what it
+  // was (the minutes / talks so far, the code, the time: `gq` in her heartbeat), so we learn Gemini's real limit
+  const CAP = false;
   let BARGE_DB = 12, BARGE_MS = 450;   // 24.7: his phone's «barge» (soft 8 dB / 300 ms, normal 12 / 450, hard 18 / 700)
   const ROOM_MS = 40000, NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 15000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
   // the name check: her ears on the NAS first (farida/hear), Google's generateContent only while they're really off.
@@ -131,8 +135,8 @@
   function minutes() {
     const b = budget(), used = Math.ceil(b.openMs / 60000);
     const el = $("mins");
-    if (el) { const off = !!(window.Ears && Ears.muted); el.classList.toggle("off", off); el.textContent = off ? "المايك مقفول" : arDigits(used) + " من " + arDigits(BUDGET.audioMin) + " دقيقة كلام"; }   // build 14: a chip (#strip), «النهارده» once is enough
-    return { min: used, of: BUDGET.audioMin, sessions: b.sessions, max: BUDGET.sessions, checks: b.checks };
+    if (el) { const off = !!(window.Ears && Ears.muted); el.classList.toggle("off", off); el.textContent = off ? "المايك مقفول" : CAP ? arDigits(used) + " من " + arDigits(BUDGET.audioMin) + " دقيقة كلام" : arDigits(used) + " دقيقة كلام"; }   // build 14: a chip (#strip), «النهارده» once is enough
+    return { min: used, of: CAP ? BUDGET.audioMin : null, sessions: b.sessions, max: CAP ? BUDGET.sessions : null, checks: b.checks };
   }
   function saveBudget(b) { try { localStorage.setItem("talkBudget", JSON.stringify(b)); } catch (e) {} }
   const night = () => { if (/[?&]night\b/.test(location.search)) return true; if (/[?&]day\b/.test(location.search)) return false; const h = new Date().getHours(); return h >= 23 || h < 6; };
@@ -339,8 +343,8 @@
     if (window.Ears && /^no \((NotAllowed|Permission|Security)/.test(Ears.state)) return "nomic";
     if (S.offUntil > Date.now()) return S.offWhy;
     const b = budget();
-    if (b.openMs >= BUDGET.audioMin * 60000) return "budget";
-    if (b.sessions >= BUDGET.sessions) return "talks";   // build 21: the count, not the minutes (Dec 20 it said the minutes were over at 29 of 90)
+    if (CAP && b.openMs >= BUDGET.audioMin * 60000) return "budget";
+    if (CAP && b.sessions >= BUDGET.sessions) return "talks";   // build 21: the count, not the minutes (Dec 20 it said the minutes were over at 29 of 90)
     return "";
   }
   /** what's wrong for her eyes: why() + no internet (Gemini unreachable) + the NAS lost after she had her conf */
@@ -629,11 +633,24 @@
   /** touched again: she listens again, saying nothing about what piled up meanwhile */
   function unhush() { S.unsaid.length = 0; S.cand = null; log("unhush"); }
 
+  /** 24.22: Google refused for its quota: today's minutes (real talk) and talks then, the code, the time («22:05»);
+   *  the first refusal of the day stays (and how many came), kept on the tablet by day */
+  const GQ_KEY = "faridaGQ";
+  function gqGet() { try { const o = JSON.parse(localStorage.getItem(GQ_KEY) || "null"); return o && o.day === localDay() ? o : null; } catch (e) { return null; } }
+  function gqKeep(code, daily) {
+    const b = budget(), o = gqGet() || { day: localDay(), min: Math.ceil(b.openMs / 60000), all: Math.round((b.openAll || 0) / 60000), ses: b.sessions,
+      code: +code || 0, d: daily ? 1 : 0, at: new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" }).format(new Date()).replace(":", ""), n: 0 };
+    o.n++; try { localStorage.setItem(GQ_KEY, JSON.stringify(o)); } catch (e) {}
+    log("Google's own limit: " + o.min + " min (" + o.all + " open), " + o.ses + " talks, " + o.code + (o.d ? " daily" : "") + " (" + o.n + ")");
+  }
+  /** her heartbeat's `gq`: min.all.ses.code.daily.HHMM.n, or - */
+  function gqBeat() { const o = gqGet(); return o ? [o.min, o.all, o.ses, o.code, o.d, o.at, o.n].join(".") : "-"; }
   /** a refusal / drop: quota for today → off till 10:00 Cairo; 1011 / 429 / no answer → back off 1, 2, 5, 10 min */
   function failed(code, reason, quota, wasOpen) {
     reason = String(reason || "");
     log("failed " + code + " " + reason.slice(0, 80) + (quota ? " quota" : ""));
     const daily = /per.?day|daily|PerDay|RPD|requests per day/i.test(reason);
+    if (quota || daily) gqKeep(code, daily);   // 24.22: Google's own limit, kept
     if (code === 1007 && S.handle) { S.handle = ""; }   // a stale resumption: the next one starts fresh
     if (code === 1000 || (wasOpen && code === 1006 && !quota)) { close("closed " + code); return; }
     // 24.6 (like the phone's call: reconnect / retry before giving up): a talk dropped by Google (1011 …) or a connect
@@ -769,7 +786,7 @@
     if (w && w !== "backoff") return false;
     return earsOn() || googleOk();
   }
-  const overQuota = (w) => w === "budget" || w === "talks";
+  const overQuota = (w) => w === "budget" || w === "talks" || w === "day";   // 24.22: Google's own daily refusal too: her ears on the NAS still hear her name, she answers in writing
   /** Google's check may run now (a key, not paused, today's share, a model not skipped for the day) */
   function googleOk() {
     if (/[?&]nocheck\b/.test(location.search) || !S.conf || !S.conf.key) return false;
@@ -1687,7 +1704,7 @@
   function hb() {
     const m = minutes(), G = S.gate, ms = G.ms.slice().sort((x, y) => x - y);
     const ears = !window.Ears ? "none" : Ears.state === "on" ? "on-" + (Ears.tap || "?") + (Ears.why ? "-warn" : "") : String(Ears.state).replace(/[^A-Za-z]+/g, "-").slice(0, 20);
-    return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of, ses: m.sessions, gses: budget().gated, chk: m.checks, call: S.called, drop: S.drops, rty: S.retries || 0, cut: S.cuts, cutw: [S.cutWhy.w, S.cutWhy.b, S.cutWhy.n].join("."),
+    return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of == null ? "-" : m.of, ses: m.sessions, gq: gqBeat(), gses: budget().gated, chk: m.checks, call: S.called, drop: S.drops, rty: S.retries || 0, cut: S.cuts, cutw: [S.cutWhy.w, S.cutWhy.b, S.cutWhy.n].join("."),
       gate: hearPath(), cerr: S.checkErr || "-", gst: G.st, gok: G.ok, gno: G.no, gnil: G.nil, gms: ms.length ? ms[ms.length >> 1] : -1, hear: EARS.ok + "/" + EARS.fail + (earsOn() ? "" : "off"),
       mind: window.Mind ? ((m) => m.f + "/" + m.h + "/" + m.s + (m.q ? "-q" + m.q : "") + (m.err ? "-e" : ""))(Mind.status()) : "-",
       ears: ears, conf: S.conf ? S.confSrc + (S.conf.key ? "" : "-nokey") : "none", nas: S.nasSeen ? (Date.now() - S.nasSeen < 6 * 60000 ? "ok" : "old") : "none",
@@ -1733,7 +1750,7 @@
     S.live.sayWhenFree(text, key ? "plug-" + key : undefined); S.lastAct = Date.now(); return true;
   };
   window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, makeFaces, cartoon, warmUp, dropWarm, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
-    social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, sleep, wakeUp, check, checkWait,
+    social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,
     get state() { return S.state; }, get awake() { return S.awake; }, get asleep() { return S.asleep; } };
