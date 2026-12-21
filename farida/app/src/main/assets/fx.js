@@ -288,7 +288,7 @@
     if (f.dozing || f.sleeping) return Math.random() < .5 ? "bubble" : late && Math.random() < .5 ? "stars" : null;
     const wx = weatherPick();
     if (wx && Date.now() - (lastBy[wx] || 0) > 20 * 60000 && Math.random() < .3) return wx;
-    if (X.learned.length && Math.random() < .2) return X.learned[Math.floor(Math.random() * X.learned.length)].name;   // build 23
+    if (X.learned.length && Math.random() < .35) return X.learned[Math.floor(Math.random() * X.learned.length)].name;   // build 23
     const pool = [["yawn", late ? 4 : 1], ["stretch", 1.5], ["look_around", 3], ["wink", 2], ["giggle", 1.5], ["peek", 1.5], ["bounce", 1.5], ["sparkle", 2], ["sneeze", .4], ["surprised", .5]];
     let sum = 0; for (const p of pool) sum += p[1];
     let r = Math.random() * sum; for (const p of pool) { r -= p[1]; if (r <= 0) return p[0]; }

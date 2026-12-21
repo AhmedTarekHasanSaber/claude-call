@@ -1597,6 +1597,18 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     come back (Face.set with a time, NO sound): a weather change, a lightning flash (≤ 1 in 90 s), and every 30-45 min;
     never in a talk / drawing / lamp / fx / asleep. Stops drawing while she sleeps or the page is hidden; ~12 fps only
     when something falls, else ~6. Heartbeat `sky` = kind.reacts.flashes. Test `sky_ui.js` (in page_ui).
+  - 24.5 (versionCode 35, Dec 21: «ال animation لسه مفيهوش حركات كتير زي ماتوقعت انها تتعلمه لوحدها» and «لسه في مشاكل
+    فالتواصل» → «كله مع بعض»: cut off mid-sentence, not answering her name, late / not understanding):
+    (1) her learned moves never reached her since build 23: the page asked /farida/moves.json without her key (the NAS
+    refused, «refused /farida/moves.json … not the paired tablet» in -diag); MainActivity now adds it. The NAS makes up
+    to 3 a night (`MOVES_NIGHT`, 20 min apart) until 30; her idle picks a learned one 35% of the time (was 20%).
+    (2) her name spotter (spot-core.js) CENTRES every embedding on the house's own sound (`mu`): raw speech embeddings
+    all look alike, so on the tablet the line sat at 1 and recall 0 (never armed). A «not her» waits 10 s: a tap right
+    after a voice at her (`near`) = a missed call, learnt as her name (`Spot.missed`, heartbeat spn 5th = miss). She keeps
+    learning while silent (waking on it stays off while silent). (3) each cut of her voice says why (`cutw` = his turn
+    still going . he talked over her . nothing of his sent), to fix the right one next. (4) his phone: an unnamed face
+    gets a picker of known names (+ «اسم جديد»); picking one joins them (asked of the farida-mobile thread; the tablet's
+    `takeInfo` join is from 24.1). (5) the NAS's memory digest tries the next model when one is too slow.
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the

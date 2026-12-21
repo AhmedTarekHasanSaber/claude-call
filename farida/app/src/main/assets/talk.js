@@ -64,7 +64,7 @@
     // the wake gate (Dec 19)
     awake: false, asleep: false, gated: false, gateText: "", held: [], play0: null, drops: 0, onWake: [], aiTurn: "",
     turnAt: 0, toolN: 0, netDown: false, checkOff: 0, lastCheck: 0, checking: 0, checks: 0, called: 0, checkErr: "",
-    idleMs: IDLE_MS, noReplyMs: NOREPLY_MS, cuts: 0, barge: null, lastEnd: "", countFrom: 0,
+    idleMs: IDLE_MS, noReplyMs: NOREPLY_MS, cuts: 0, cutWhy: { w: 0, b: 0, n: 0 }, bargeAt: 0, barge: null, lastEnd: "", countFrom: 0,
     tr: [], trWho: [], trPlace: "home",   // build 20: the talk going on, for her memory (mind.js)
     // build 8: the gate's health for her heartbeat (ok / not her / empty transcripts / errors in a row / median ms), the
     // checks of the last minute, a burst waiting for its turn, where her settings came from (nas | cache | none)
@@ -405,7 +405,15 @@
     const play0 = S.play0 = live._play.bind(live);
     live._play = (d) => { if (S.gated && S.live === live) { S.held.push(d); if (S.held.length > 600) S.held.shift(); } else play0(d); };
     const flush0 = live._flush.bind(live);
-    live._flush = () => { if (live.sources.length) { S.cuts++; log("her voice cut (interrupted)"); } flush0(); };
+    // 24.5 (Dec 21 «بتقطع كلامها»): why each cut: his voice was still going to Gemini (w), he talked over her (b), or
+    // nothing of his was sent (n: her own echo / the room); heartbeat `cutw` = w.b.n
+    live._flush = () => {
+      if (live.sources.length) {
+        S.cuts++; const k = S.streaming ? (Date.now() - S.bargeAt < 3000 ? "b" : "w") : "n"; S.cutWhy[k]++;
+        log("her voice cut (interrupted: " + (k === "w" ? "his turn was still going" : k === "b" ? "he talked over her" : "nothing of his sent") + ")");
+      }
+      flush0();
+    };
     log("open (" + (why0 || "speech") + ")" + (S.gated ? " gated" : "") + (fresh ? " resume" : ""));
     try { NAT && NAT.audioMode && NAT.audioMode(true); } catch (e) {}
     const ok = await live.connect();
@@ -598,7 +606,7 @@
     Ears.boost = herVoice() ? 18 : 0;   // her own voice in the room: only a much louder voice counts
     if (S.state === "open") {
       if (S.barge && !S.streaming && Ears.speaking && Ears.burstMs() >= 700) {   // he talks over her: he wins
-        S.streaming = true; S.sendFrom = Math.max(S.sendFrom, S.barge.from); S.barge = null; S.lastAct = Date.now(); log("he talks over her");
+        S.streaming = true; S.sendFrom = Math.max(S.sendFrom, S.barge.from); S.barge = null; S.bargeAt = Date.now(); S.lastAct = Date.now(); log("he talks over her");
       }
       pump(); return;
     }
@@ -772,7 +780,7 @@
     catch (e) { r = null; log("check: " + String((e && e.message) || e).slice(0, 80)); }
     finally { S.checking--; Q.busy = null; Q.lastAnswer = Date.now(); }
     const called = !!r && heard(r, Date.now() - t0, w);
-    if (r && window.Spot) { try { Spot.label(cut.from, w.to, called); } catch (e) {} }   // build 24: her own ears learn from it
+    if (r && window.Spot) { try { if (!called && Spot.nearNext) Spot.nearNext(!!w.near); Spot.label(cut.from, w.to, called); } catch (e) {} }   // build 24: her own ears learn from it
     if (perk && !called) faceCall("perk", false);
     if (called) wakeByName(c, w);
     else if (writing() && S.state === "idle" && S.lastHeardText && /\p{L}/u.test(S.lastHeardText)) writeTalk(S.lastHeardText, false);   // 22.5: the written talk goes on without her name
@@ -1221,7 +1229,11 @@
       clearTimeout(tapHook.t);
       tapHook.t = setTimeout(() => {
         if (window.Shush && (Shush.silent || Shush.justResumed() || Shush.doubleSoon())) return;
-        if (S.state === "idle") open(null, "(لمسك وبصلك. قول «أيوه؟» أو كلمة ترحيب قصيرة بس واستنى)", "tap");
+        if (S.state === "idle") {
+          // 24.5: a tap right after a voice at her that the NAS called «not her»: he had called her (learnt, `miss`)
+          try { if (window.Spot && Spot.missed && Spot.missed(8000)) S.miss = (S.miss || 0) + 1; } catch (e) {}
+          open(null, "(لمسك وبصلك. قول «أيوه؟» أو كلمة ترحيب قصيرة بس واستنى)", "tap");
+        }
       }, 330);
     });
   }
@@ -1407,7 +1419,7 @@
   function hb() {
     const m = minutes(), G = S.gate, ms = G.ms.slice().sort((x, y) => x - y);
     const ears = !window.Ears ? "none" : Ears.state === "on" ? "on-" + (Ears.tap || "?") + (Ears.why ? "-warn" : "") : String(Ears.state).replace(/[^A-Za-z]+/g, "-").slice(0, 20);
-    return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of, ses: m.sessions, gses: budget().gated, chk: m.checks, call: S.called, drop: S.drops, cut: S.cuts,
+    return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of, ses: m.sessions, gses: budget().gated, chk: m.checks, call: S.called, drop: S.drops, cut: S.cuts, cutw: [S.cutWhy.w, S.cutWhy.b, S.cutWhy.n].join("."),
       gate: hearPath(), cerr: S.checkErr || "-", gst: G.st, gok: G.ok, gno: G.no, gnil: G.nil, gms: ms.length ? ms[ms.length >> 1] : -1, hear: EARS.ok + "/" + EARS.fail + (earsOn() ? "" : "off"),
       mind: window.Mind ? ((m) => m.f + "/" + m.h + "/" + m.s + (m.q ? "-q" + m.q : "") + (m.err ? "-e" : ""))(Mind.status()) : "-",
       ears: ears, conf: S.conf ? S.confSrc + (S.conf.key ? "" : "-nokey") : "none", nas: S.nasSeen ? (Date.now() - S.nasSeen < 6 * 60000 ? "ok" : "old") : "none",
@@ -1421,7 +1433,7 @@
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
       // build 24 p3: talks with no internet (woken, answered by the house, said aloud), who answered, her offline voice
       ofl: S.ofl + "." + S.oflOk + "." + S.oflSaid, oby: S.oflBy || "-", tts: (() => { try { return NAT && NAT.ttsState ? String(NAT.ttsState()).slice(0, 24) : "-"; } catch (e) { return "-"; } })(),
-      ...((s) => s ? { sp: [s.p, s.n, s.t, s.armed ? 1 : 0, s.yes ? 1 : 0].join("."), spl: [s.line, s.rec, s.ms].join("/"), spn: [s.hits, S.spot, S.spw, S.spotSaid].join(".") } : { sp: "-" })(window.Spot ? Spot.stats() : null) };
+      ...((s) => s ? { sp: [s.p, s.n, s.t, s.armed ? 1 : 0, s.yes ? 1 : 0].join("."), spl: [s.line, s.rec, s.ms].join("/"), spn: [s.hits, S.spot, S.spw, S.spotSaid, s.miss || 0].join(".") } : { sp: "-" })(window.Spot ? Spot.stats() : null) };
   }
   function polText() {
     try { const p = window.Office && typeof Office.pol === "function" ? String(Office.pol()) : "-"; return p.replace(/[^A-Za-z0-9._/-]/g, "").slice(0, 24) || "-"; } catch (e) { return "-"; }

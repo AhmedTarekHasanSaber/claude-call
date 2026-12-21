@@ -786,8 +786,8 @@ class Farida2(unittest.TestCase):
 
     def test_heartbeat_keeps_newer_keys(self):
         """build 24 / 24.3 / 24.4: the tablet's offline voice, offline answers, silent written answers, the sky reach the NAS"""
-        t = agent._farida_pairs("tts:ar-xa.ok,ofl:2.1.1,oby:nas,silw:3,sky:rain.4.0,zzz:1", agent._FARIDA_TK)
-        self.assertEqual(t, {"tts": "ar-xa.ok", "ofl": "2.1.1", "oby": "nas", "silw": "3", "sky": "rain.4.0"})
+        t = agent._farida_pairs("tts:ar-xa.ok,ofl:2.1.1,oby:nas,silw:3,sky:rain.4.0,cutw:2.1.0,zzz:1", agent._FARIDA_TK)
+        self.assertEqual(t, {"tts": "ar-xa.ok", "ofl": "2.1.1", "oby": "nas", "silw": "3", "sky": "rain.4.0", "cutw": "2.1.0"})
 
     def test_think_without_internet(self):
         """build 24 p3 («تفهم وترد من غير نت»): the NAS answers what it knows by itself, else the Dynabook's ollama, else
@@ -832,10 +832,13 @@ class Farida2(unittest.TestCase):
             {"e": "giggle", "ms": 3000, "k": True}, {"e": "love", "ms": 2500}]}
         night = time.struct_time((2026, 12, 21, 22, 30, 0, 0, 355, -1))
         with mock.patch.object(agent, "_gem_json", return_value=mv) as g, mock.patch.object(agent.time, "localtime", return_value=night):
-            agent._moves["day"] = ""
+            agent._moves.update(day="", at=0.0)
             m = agent.moves_learn()
-            self.assertIsNone(agent.moves_learn())                                         # once a night
-        self.assertEqual(g.call_count, 1)
+            self.assertIsNone(agent.moves_learn())                                         # 20 min apart
+            agent._moves["at"] -= 1300; self.assertIsNone(agent.moves_learn())           # the same name again: refused
+            agent._moves["at"] -= 1300; agent.moves_learn()
+            agent._moves["at"] -= 1300; self.assertIsNone(agent.moves_learn())           # 3 tries a night at most
+        self.assertEqual(g.call_count, 3)
         self.assertEqual(m["name"], "happy_hop"); self.assertEqual([s["e"] for s in m["steps"]], ["joy", "wink", "giggle"])
         self.assertEqual(m["steps"][1], {"e": "wink", "ms": 2500, "x": 1.0, "bl": True})   # clamped
         self.assertLessEqual(sum(s["ms"] for s in m["steps"]), 8000)

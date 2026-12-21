@@ -343,6 +343,20 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     Shush.off('test'); return r;
   });
   check(sil.silw === 1 && sil.ws === 0 && sil.lines >= 1 && sil.tts === 0 && sil.st === 'idle', 'I6: silent: she still hears her name and answers in writing, no sound: ' + JSON.stringify(sil));
+  // I7. 24.5: a voice right at her that the NAS called «not her», then his tap within 8 s = he had called her: that burst
+  //     is learnt as her name (not as «not her»), counted (miss); a far voice or a late tap isn't; her ears learn while silent
+  const ms = await page.evaluate(async () => {
+    const Sp = Spot, M = Sp.model, p0 = M.pos.length, n0 = M.neg.length;
+    const e = () => Array.from({ length: 96 }, () => Math.random() - .5);
+    const embs = [e(), e(), e(), e()];
+    const was = Sp.embsOf; Sp.embsOf = () => embs;
+    Sp.nearNext(true); Sp.label(1, 2, false);
+    const caught = Sp.missed(8000), again = Sp.missed(8000);
+    Sp.nearNext(false); Sp.label(1, 2, false); const far = Sp.missed(8000);
+    Sp.embsOf = was;
+    return { caught, again, far, pos: M.pos.length - p0, neg: M.neg.length - n0, miss: Sp.stats().miss };
+  });
+  check(ms.caught && !ms.again && !ms.far && ms.pos === 1 && ms.neg === 0 && ms.miss === 1, 'I7: a missed call is learnt as her name: ' + JSON.stringify(ms));
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));
   await b.close();

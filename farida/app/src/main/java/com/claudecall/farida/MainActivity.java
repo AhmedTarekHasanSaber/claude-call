@@ -364,7 +364,8 @@ public class MainActivity extends Activity {
         boolean mine = path.startsWith("farida/conf.json") || path.startsWith("farida/hb") || path.startsWith("farida/out")
                 || path.startsWith("farida/people")   // phase 2: her people's backup (names, face numbers, notes)
                 || path.startsWith("farida/mind.json")   // build 20: her memory (what she learned about each person)
-                || path.startsWith("farida/events") || path.startsWith("farida/event/");   // build 22: who the cameras saw (seen.js)
+                || path.startsWith("farida/events") || path.startsWith("farida/event/")   // build 22: who the cameras saw (seen.js)
+                || path.startsWith("farida/moves.json");   // 24.5: the moves she learned (asked with no key since build 23: always refused)
         if (path.startsWith("farida/home.json")) path += (path.contains("?") ? "&" : "?") + "ts=" + Ts.word();   // her Tailscale, for the NAS's log
         Nas.Res r = Nas.fetch(this, path, 30000, mine);
         Map<String, String> h = new HashMap<>();

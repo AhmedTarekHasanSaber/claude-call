@@ -7861,6 +7861,7 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "oq", "nu", "sw", "oall", "nr", "wc", "wr", "wrl", "wre",   # 22.5 wr/wrl/wre: written talks, lines, last error; 22.4: talks closed with no reply, her name refused after 3 unanswered
                "off", "offn", "hc", "hcn", "sp", "spl", "spn",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
+               "cutw",   # 24.5: why her voice was cut: his turn still going . he talked over her . nothing of his sent
                "tts", "ofl", "oby", "silw",   # build 24 p3: the tablet's offline voice, answers with no internet (asked.ok.said, by), 24.3: names answered in writing while silent
                "sky",   # 24.4 (sky.js): the sky behind her eyes . her eye reactions to it . lightning flashes
                "plc", "ear", "hrs")   # plc: where she is (office.js: home | away | offline | offline-out; sent since build 9, kept from build 23)
@@ -9805,7 +9806,10 @@ MOVE_SCHEMA = {"type": "OBJECT", "properties": {"name": {"type": "STRING"}, "tit
     "steps": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {"e": {"type": "STRING"}, "ms": {"type": "NUMBER"},
         "x": {"type": "NUMBER"}, "y": {"type": "NUMBER"}, "b": {"type": "BOOLEAN"}, "k": {"type": "BOOLEAN"}, "bl": {"type": "BOOLEAN"}},
         "required": ["e", "ms"]}}}, "required": ["name", "title", "steps"]}
-_moves = {"day": "", "err": "", "n": 0}
+_moves = {"day": "", "err": "", "n": 0, "today": 0, "at": 0.0}
+# 24.5 (Dec 21 «ال animation لسه مفيهوش حركات كتير زي ماتوقعت انها تتعلمه لوحدها»): up to 3 tries a night, 20 min apart
+# (one Gemini call each), until 30 are kept; and the tablet now really gets them (its key on /farida/moves.json, APK 35)
+MOVES_NIGHT, MOVES_GAP = 3, 1200
 
 def _farida_moves():
     try:
@@ -9836,10 +9840,11 @@ def _move_check(m, have=()):
     return {"name": name, "title": _farida_txt(m.get("title"), 30) or name, "when": when, "steps": steps, "at": int(time.time())}
 
 def moves_learn(force=False):
-    """once a night (after 22:00): a new move. → the move or None"""
+    """at night (after 22:00): a new move, up to MOVES_NIGHT tries a night, MOVES_GAP apart. → the move or None"""
     day = time.strftime("%F")
-    if not force and (_moves["day"] == day or time.localtime().tm_hour < 22): return None
-    _moves["day"] = day
+    if _moves["day"] != day: _moves.update(day=day, today=0)
+    if not force and (time.localtime().tm_hour < 22 or _moves["today"] >= MOVES_NIGHT or time.time() - _moves["at"] < MOVES_GAP): return None
+    _moves["today"] += 1; _moves["at"] = time.time()
     have = _farida_moves()
     with _mind["lock"]: me = [f["t"] for f in _mind_store()["self"]][-6:]
     prompt = ("إنتي بتألّفي حركة جديدة لـ«فريدة»: عينين مضيئين على شاشة تابلت، شخصية مصرية دافية وخفيفة الدم. الحركة خطوات (من 2 لـ 8)، "

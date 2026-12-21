@@ -39,6 +39,26 @@ const other = () => Array.from({ length: 16 }, speech);
   const t0 = Date.now(); M.build(); console.log('learning (8 calls, 26 others): ' + (Date.now() - t0) + ' ms');
 }
 
+// 24.5: real speech embeddings share a big common part (cosine ~.9 between any two): without centring every «not her»
+// scored like her name (the tablet's line 1, recall 0, Dec 21). Centred on the house's sound, she arms and catches it.
+{
+  const COMMON = vec(null, 4), off = (v) => v.map((x, i) => x + COMMON[i]);
+  const callC = () => call().map(off), otherC = () => other().map(off);
+  const raw = (a, b) => { const u = C.unit(a), w = C.unit(b); return C.cos(u, w); };
+  check(raw(otherC()[0], otherC()[1]) > .8, 'the common part makes any two alike: ' + raw(otherC()[0], otherC()[1]).toFixed(2));
+  const M = C.Model(null);
+  for (let i = 0; i < 10; i++) M.add(callC(), true);
+  for (let i = 0; i < 60; i++) M.add(otherC(), false);
+  M.build();
+  check(M.armed && M.line < .95, 'centred: armed, a real line: ' + JSON.stringify(M.stats()));
+  check(M.hit(off(vec(NAME, .35)), off(vec(NAME2, .35))), 'centred: a new call is caught');
+  let fa = 0; for (let i = 0; i < 300; i++) if (M.hit(off(speech()), off(speech()))) fa++;
+  check(fa <= 1, 'centred: other speech does not wake her: ' + fa + ' of 300');
+  const M2 = C.Model(JSON.parse(JSON.stringify(M.save())));
+  const r = JSON.parse(JSON.stringify(M.built0())), M3 = C.Model(null); M3.apply(r);
+  check(M3.hit(off(vec(NAME, .35)), off(vec(NAME2, .35))) && M2.armed, 'the centre travels with what a worker learnt (built0 / apply) and a reload');
+}
+
 (async () => {
   const ort = require(path.join(A, 'vendor', 'ort.wasm.min.js'));
   ort.env.wasm.numThreads = 1; ort.env.logLevel = 'error'; ort.env.wasm.wasmPaths = path.join(A, 'vendor') + path.sep;

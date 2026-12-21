@@ -13,7 +13,7 @@
   const log = (m) => { try { window.FaridaLog ? FaridaLog("spot: " + m) : console.log("spot: " + m); } catch (e) {} };
   let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
   const M = C.Model(saved);
-  const S = { on: false, next: 0, stop: 0, embs: [], busy: false, hits: 0, fired: -1, ms: [], err: "", fails: 0, saveT: 0, buildT: 0, yes: null, yesBusy: false, yesN: 0 };
+  const S = { pend: [], miss: 0, nearNext: false, on: false, next: 0, stop: 0, embs: [], busy: false, hits: 0, fired: -1, ms: [], err: "", fails: 0, saveT: 0, buildT: 0, yes: null, yesBusy: false, yesN: 0 };
   try { S.yes = JSON.parse(localStorage.getItem(YES) || "null"); } catch (e) {}
   const subs = [];
   const Spot = window.Spot = {
@@ -23,10 +23,28 @@
     _fire(hit) { for (const f of subs) { try { f(hit); } catch (x) {} } },   // tests
     /** the embeddings of frames [from, to] (their 80 ms ends inside) */
     embsOf(from, to) { return S.embs.filter((x) => x.n >= from && x.n <= to + STEP).map((x) => x.e); },
-    /** a burst the NAS judged */
-    label(from, to, called) { if (M.add(Spot.embsOf(from, to), !!called)) later(); },
+    /** a burst the NAS judged. 24.5: a «not her» waits 10 s before it is learnt: he may tap her right after (missed) */
+    label(from, to, called) {
+      const embs = Spot.embsOf(from, to);
+      if (called) { if (M.add(embs, true)) later(); return; }
+      if (embs.length < 3) return;
+      S.pend.push({ embs, at: Date.now(), near: !!S.nearNext }); S.nearNext = false;
+      setTimeout(flushPend, 10500);
+    },
+    /** 24.5 (Dec 21 «مش بترد لما اناديها»): he tapped her a few seconds after a voice right at her that the NAS called
+     *  «not her»: he had called her. That burst is learnt as her name (not as «not her»), counted (`miss`) */
+    missed(withinMs) {
+      const now = Date.now(), lim = withinMs || 8000;
+      const p = S.pend.filter((x) => x.near && now - x.at <= lim).pop();
+      if (!p) return false;
+      S.pend = S.pend.filter((x) => x !== p); S.miss++;
+      if (M.add(p.embs, true)) later();
+      log("a missed call learnt as her name (" + S.miss + ")");
+      return true;
+    },
+    nearNext(on) { S.nearNext = !!on; },
     wrongWake(from, to) { M.wrongWake(Spot.embsOf(from, to)); later(); log("a wrong wake learnt (" + M.wrong + ")"); },
-    stats() { const s = M.stats(), ms = S.ms.slice().sort((a, b) => a - b); return Object.assign(s, { hits: S.hits, ms: ms.length ? ms[ms.length >> 1] : -1, err: S.err, yes: !!(S.yes && S.yes.b64) }); },
+    stats() { const s = M.stats(), ms = S.ms.slice().sort((a, b) => a - b); return Object.assign(s, { miss: S.miss, hits: S.hits, ms: ms.length ? ms[ms.length >> 1] : -1, err: S.err, yes: !!(S.yes && S.yes.b64) }); },
     /** her «نعم؟» in her own voice, made once (Gemini's speech model, her call voice), then kept on the tablet */
     async makeYes(key, voice, models) {
       if (S.yesBusy || !key || !voice || !window.VoiceSample || (S.yes && S.yes.voice === voice && S.yes.b64) || S.yesN >= 3) return false;
@@ -43,6 +61,13 @@
     hasYes: (voice) => !!(S.yes && S.yes.b64 && (!voice || S.yes.voice === voice)),
     yes(onEnd) { if (!Spot.hasYes() || !window.VoiceSample) return false; try { VoiceSample.play(S.yes.b64, onEnd); return true; } catch (e) { return false; } },
   };
+  function flushPend() {
+    const now = Date.now(), old = S.pend.filter((x) => now - x.at >= 10000);
+    if (!old.length) return;
+    S.pend = S.pend.filter((x) => now - x.at < 10000);
+    let n = 0; for (const x of old) n += M.add(x.embs, false) ? 1 : 0;
+    if (n) later();
+  }
   function later() {
     clearTimeout(S.saveT); S.saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(M.save())); } catch (e) {} }, 5000);
     if (!S.buildT) S.buildT = setTimeout(() => {   // learning is heavy-ish: once in a while, never inside a burst
@@ -88,7 +113,8 @@
     }, (e) => { S.err = String((e && e.message) || e).slice(0, 40); if (++S.fails > 20) { S.on = false; } })
       .then(() => { S.busy = false; pump(); });
   }
-  function ready() { return !window.FaridaAsleep && !document.hidden && !(window.Shush && Shush.silent) && Spot.when(); }
+  // 24.5: also while she is silent (24.3: no sound only): she keeps learning her name; talk.js doesn't wake on it then
+  function ready() { return !window.FaridaAsleep && !document.hidden && Spot.when(); }
   if (window.Ears) {
     Ears.on("start", (ev) => {
       if (!ready()) return;
