@@ -107,7 +107,7 @@
       return true;
     }
     /** what came back, for a call that stayed silent */
-    diag() { return { model: this.model, primed: !!this.primed, held: this.heldN || 0, helloSec: this.heldSec || 0, helloRms: this.heldRms || 0, helloBad: !!this.heldBad, reprimes: this.reprimes || 0, toolsWhilePrimed: this.toolsWhilePrimed || 0, msgs: this.msgs || 0, last: this.lastKeys || "", ws: this.ws ? this.ws.readyState : -1, ctx: this.outCtx ? this.outCtx.state : "" }; }
+    diag() { return { model: this.model, primed: !!this.primed, held: this.heldN || 0, helloSec: this.heldSec || 0, helloRms: this.heldRms || 0, helloBad: !!this.heldBad, reprimes: this.reprimes || 0, toolsWhilePrimed: this.toolsWhilePrimed || 0, repeatsDropped: this.repeatsDropped || 0, msgs: this.msgs || 0, last: this.lastKeys || "", ws: this.ws ? this.ws.readyState : -1, ctx: this.outCtx ? this.outCtx.state : "" }; }
     async start() { return (await this.connect()) && (await this.begin()); }
     /** external mic (opts.external): one 16 kHz PCM16 chunk (ArrayBuffer / Int16Array) from the host; false = not sent */
     feed(pcm) {
@@ -248,12 +248,20 @@
         if (m.toolCall && m.toolCall.functionCalls) {
         if (!this.busy) this._uttEnd();
           this.toolsWhilePrimed = (this.toolsWhilePrimed || 0) + 1;
-          const responses = m.toolCall.functionCalls.map((fc) => ({ id: fc.id, name: fc.name, response: { result:
-            "هو لسه ماردش، التليفون لسه بيرن. ماتسجلش رد ولا تعمل حاجة: قول الكلام اللي معاك بصوتك من أوله، بالمصري، وبعدين استنى رده." } }));
+          // Dec 21 (a call that said the message twice): the hello is already held (real speech), so «say it from the start» made it say it all again.
+          // Tell it it was said, and drop whatever it says after (the rest of the turn it is in still comes).
+          const said = (this.heldSamples || 0) >= 14400 && (this.heldN4 ? Math.sqrt(this.heldSq / this.heldN4) : 0) > 0.004;
+          if (said) { if (this.heldTurnDone) this.dropRepeat = true; else this.dropNextTurn = true; this.repeatsDropped = this.repeatsDropped || 0; }
+          const result = said ? "إنت قلت الكلام اللي معاك خلاص. ماتعيدوش ولا تلخصه ولا تقول حاجة دلوقتي. اسكت واستنى رده."
+            : "هو لسه ماردش، التليفون لسه بيرن. ماتسجلش رد ولا تعمل حاجة: قول الكلام اللي معاك بصوتك من أوله، بالمصري، وبعدين استنى رده.";
+          const responses = m.toolCall.functionCalls.map((fc) => ({ id: fc.id, name: fc.name, response: { result } }));
           if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
           return;
         }
+        const scd = m.serverContent;
+        if (this.dropRepeat && scd) { this.repeatsDropped = (this.repeatsDropped || 0) + 1; return; }   // a repeat of the message: never joins the held hello
         this.held.push(m);
+        if (scd && scd.turnComplete) { this.heldTurnDone = true; if (this.dropNextTurn) { this.dropNextTurn = false; this.dropRepeat = true; } }
         // he asked Dec 13 «قبل المكالمه ماتبتدي تتاكد ان الصوت سليم و تكون عامل buffer لل greeting»: the phone rings
         // only once the WHOLE hello is here (or 4 s of it) and it is real sound; a hello with no sound is asked again once
         const sc0 = m.serverContent, pp = (sc0 && sc0.modelTurn && sc0.modelTurn.parts) || [];

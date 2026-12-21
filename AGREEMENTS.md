@@ -397,6 +397,13 @@ Rules for whoever changes this project (a person or Claude):
   Have a good day!» before submit_answer and the same again after the tool's «ودّعه»: once it has answered him after his
   words (≥ 15 characters, or a goodbye; `BYE` knows English goodbyes now) the submit ends the call when its words have
   played and tells it to say nothing.
+- **Said twice, again** (Dec 21, call mcp-d2a5568e00cc4eed, 139 s): the model called submit_answer at 18.5 s before he said a
+  word; the refusal text «don't repeat» was not enough, Gemini repeated the whole message. Now `app.js` (the `!onlyBye()`
+  refusal): once what is queued has played, `live.silenced` + `echoMute` hold the model's further sound and words until he
+  speaks (his transcription unmutes; 25 s at most). `live.js`, a tool call while the hello is held: real speech already
+  held → «you said it, wait for him», and what the model says after it (a repeat) is dropped, never joins the held hello
+  (`repeatsDropped` in `diag()`); nothing said yet keeps «say it from the start». Test `twice_ui.js`.
+  Known, not changed: the call logs show «words failed: 404» (a gemini-2.5 model used for his words is gone).
 
 ## TarekAIBrain leaves the NAS (he said Dec 13)
 - «وقف ال olama اللي عال nas و خلي المشروع بتاع tarek brain يتنقل تاني لل dynabook لوحده من غير ال mac»: the ollama

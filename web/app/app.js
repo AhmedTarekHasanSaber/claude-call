@@ -4824,7 +4824,13 @@
                 if (onlyBye() && live) { const l = live; setTimeout(() => { if (l === live && onlyBye() && Date.now() - lastNudge > 3000) { lastNudge = Date.now(); mark("nudge: say it now"); l.say("(ابدأ دلوقتي: قول له الرسالة اللي معاك بصوتك من أولها، بالمصري، وبعدين اسكت واستنى رده.)"); } }, 500); }
                 // it already said the message (the held hello is the whole report): «say it first» made it say it all
                 // again (he said Dec 17 «لسه في كلام بيتعاد فالمكالمه»)
-                if (!onlyBye()) return "هو لسه ماردش بكلمة. إنت قلت الكلام اللي معاك خلاص: ماتعيدوش ولا تلخصه ولا تقول حاجة دلوقتي. اسكت واستنى رده، وبعدين سجّل اللي هو قاله.";
+                // Dec 21 (a call that said it twice anyway): the words in the tool result are not enough, so after what is queued has played
+                // its further sound and words are muted until he speaks (echoMute: his words unmute it; 25 s at most)
+                if (!onlyBye()) {
+                  if (live) { const l = live; setTimeout(() => { if (l !== live || heard || echoMute) return; l.silenced = true; echoMute = true; mark("repeat muted");
+                    clearTimeout(echoH); echoH = setTimeout(() => { if (echoMute) { echoMute = false; l.silenced = false; } }, 25000); }, l.remainingMs + 50); }
+                  return "هو لسه ماردش بكلمة. إنت قلت الكلام اللي معاك خلاص: ماتعيدوش ولا تلخصه ولا تقول حاجة دلوقتي. اسكت واستنى رده، وبعدين سجّل اللي هو قاله.";
+                }
                 return "هو لسه ماردش بكلمة (ولو قلت «مع السلامة» غلط، ماتودعش دلوقتي). ماتسجلش رد مكانه: قول الكلام اللي معاك الأول بصوتك، واستنى هو يرد، وسجّل اللي هو قاله.";
               }
               submit(a2.answer || "", a2.decision || "", "voice");
