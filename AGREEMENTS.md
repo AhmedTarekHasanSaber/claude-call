@@ -259,6 +259,12 @@ Rules for whoever changes this project (a person or Claude):
   line's app teaches the ratio (`factor` per line in quota.json, the mean of the last and the new one, 0.7-1.15, not
   from a recharge, needs 1.5 GB counted), and what is left counts down with it (`_lines_view`, `_line_counted`).
   `lines_seed_1216` set his Dec 16 reading. Test `LineFactor`.
+- When the plans run out (he asked Dec 21: «سطر يوضح ان بنفس معدل الاستهلاك ده مجموع الباقات هيكفي لحد يوم كام»):
+  under the lines in «الشبكة» (not on the home card), `linesPace`: all the lines' «باقي» together ÷ the pace since the
+  bill day = the day they run out; before the next renewal = amber «بالمعدل ده الباقات هتخلص يوم …، قبل التجديد بـ … يوم»,
+  else green «هتكفّي لحد التجديد يوم … ويفضل حوالي … جيجا». The pace is what the lines lost (plan − left; his numbers
+  from the operator's app are the truest, he sends them to make it exact), the router's house count only when a plan
+  is unknown. Test: `web/tests/lpace_ui.js`.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم

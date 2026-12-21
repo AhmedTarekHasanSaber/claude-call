@@ -963,3 +963,6 @@ html.light .arrbox>.nrow+.nrow{border-top-left-radius:0;border-top-right-radius:
 .fmline>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .fmline .opt.small{width:auto;flex:none;margin:0;padding:6px 10px;border-radius:12px;font-size:13px}
 .fpchip.on { background: var(--blue); color: #fff; }
+.hlines .lpace{display:block;margin-top:10px;font-size:12.5px;line-height:1.5}
+.hlines .lpace.ok{color:var(--green)}
+.hlines .lpace.warn{color:#f39b26}

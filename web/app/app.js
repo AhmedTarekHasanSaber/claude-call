@@ -1058,7 +1058,25 @@
   }
   // under «النت النهارده»: a bar per internet line that shrinks as its plan goes, with the % left (he asked, Dec 12);
   // each line is counted on its own router port (its gateway), so it is what really went through that line
-  function homeLines(h, uc) {
+  // he asked Dec 21 («سطر يوضح ان بنفس معدل الاستهلاك ده مجموع الباقات هيكفي لحد يوم كام»): what is left on all the lines
+  // together ÷ the house's use a day since the bill day = the day it runs out at this pace; enough till the next
+  // renewal = green with what stays, else amber with the day. Needs a day of the month counted and every line's «باقي».
+  function linesPace(ls, uc) {
+    if (!uc || !uc.from || !ls.length || ls.some((x) => x.left == null)) return "";
+    const left = ls.reduce((a, x) => a + Math.max(0, x.left), 0);
+    // what the lines themselves lost since the bill day (his numbers from the operator's app, counted down by the NAS) is
+    // the truest pace (he sends them «عشان تعلي دقتك»); the router's own count of the house only when a plan is unknown
+    const fromLines = ls.every((x) => x.gb > 0) ? ls.reduce((a, x) => a + Math.max(0, x.gb - x.left), 0) : null;
+    const used = fromLines > 0 ? fromLines : uc.month_total_gb != null ? uc.month_total_gb : (uc.devices || []).reduce((a, e) => a + ((e.month || [0])[0] || 0), 0) / 1000;
+    const a = new Date(uc.from + "T00:00"), now = Date.now(), done = (now - a) / 864e5, next = new Date(a); next.setMonth(next.getMonth() + 1);
+    if (!(done >= 1) || !(used > 0)) return "";
+    const rate = used / done, end = new Date(now + left / rate * 864e5);
+    const day = (d) => d.toLocaleDateString(LOC(), { day: "numeric", month: "long", numberingSystem: "latn" });
+    if (left <= 0) return "";
+    if (end >= next) return `<small class="lpace ok">بالمعدل ده الباقات هتكفّي لحد التجديد يوم ${day(next)} ويفضل حوالي ${Math.floor(left - rate * (next - now) / 864e5)} جيجا</small>`;
+    return `<small class="lpace warn">بالمعدل ده الباقات هتخلص يوم ${day(end)}، قبل التجديد بـ ${Math.ceil((next - end) / 864e5)} يوم</small>`;
+  }
+  function homeLines(h, uc, pace) {
     const full = (uc && uc.lines) || [], hb = (h && h.lines) || [];
     const ls = full.length ? full.map((x) => { const L = lineLeft(x); return { n: x.name, on: x.on, left: L.left, gb: L.base, guess: L.guess, gw: x.gw || ((hb.find((y) => y.n === x.name) || {}).gw), role: x.role }; })
       : hb.map((x) => ({ n: x.n, on: x.on, left: x.left, gb: x.gb, gw: x.gw }));
@@ -1067,7 +1085,7 @@
       const pc = x.left == null || !x.gb ? null : Math.max(0, Math.min(100, x.left / x.gb * 100)), cls = pc == null ? "" : pc <= 0 ? "bad" : pc <= 20 ? "warn" : "ok";
       return `<div class="hln"><div class="hlt"><span><i class="lndot ${x.on ? "on" : ""}"></i>${esc(x.n)}${x.gw ? ` <em dir="ltr">${esc(x.gw)}</em>` : ""}</span>
         ${pc == null ? `<b>اكتب الفاضل ‹</b>` : pc <= 0 ? `<b class="bad">خلص</b>` : leftHtml(x.left, x.gb, pc, x.guess, cls)}</div>
-        <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div></div>`; }).join("")}</button>`;
+        <div class="pbar"><i class="${cls}" style="width:${pc == null ? 0 : pc.toFixed(1)}%"></i></div></div>`; }).join("")}${pace ? linesPace(ls, uc) : ""}</button>`;
   }
   // one-tap shortcuts on the home screen for what he does most (each goes straight to the NAS, the answer as a toast)
   const QUICK = [
@@ -1228,7 +1246,7 @@
     const today = uc && uc.devices ? uc.devices.reduce((a, e) => a + ((e.today || [0])[0] || 0), 0) : null;
     const uSub = month == null ? "بجيب الأرقام…" : (today ? "النهارده " + sz(today) + " · " : "") + "الشهر ده " + sz(month);
     const onN = h && h.net_on != null ? h.net_on : null, r = (d.hosts || {}).router;
-    const lines = homeLines(h, uc);
+    const lines = homeLines(h, uc, true);
     return `
       <div class="oneui-head" style="height:22vh;min-height:150px"><h1>الشبكة</h1></div>
       <div class="arrbox" id="netarr">
