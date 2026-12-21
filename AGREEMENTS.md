@@ -1344,6 +1344,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     `farida_learn {name, who, how, role}`), and in a person's panel «اتعرفي على وشه» (`farida_learn {id}`, not his own: that is
     «عرّفها عليّا»); then the person stands in front of the tablet within 3 min. Delete = the trash on the row, their way of
     dealing = the panel. Test: `web/tests/farida_pics_ui.js`.
+  - «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح» (Dec 21): the big picture view has
+    «انقلها لـ…» next to «امسحها»: the people she knows (not this one) as chips, a pick sends `farida_pic_move {id, k, to}` and
+    the picture leaves here; the last one is kept (move the rest, then delete the person). Test: `farida_pics_ui.js`.
   - «لما تشوف اي حد تعرفه تسلم عليه باسمه ولو اكتر من حد تسلم عليهم مع بعض»: she greets people she knows ALOUD by name,
     several together; his explicit exception to «she speaks only when called by her name» (build 23).
   - «لما ادوس عالكاميرات من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال bandwidth»: away,

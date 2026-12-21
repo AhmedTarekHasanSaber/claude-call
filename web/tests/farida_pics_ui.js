@@ -10,7 +10,8 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
   const cmds = [], posted = [], outs = [];
   let pics = [{ k: 'a', img: JPG, at: 1766300000 }, { k: 'b', img: JPG, at: 1766310000 }, { k: null, img: null, at: null }];
-  const people = [{ id: 'p1', name: 'ليان تجربة', role: 'family', pics: 3, icon: JPG.repeat(1), seen_at: Date.now() / 1000 - 60, notes: 1 }];
+  const people = [{ id: 'p1', name: 'ليان تجربة', role: 'family', pics: 3, icon: JPG.repeat(1), seen_at: Date.now() / 1000 - 60, notes: 1 },
+    { id: 'p2', name: 'سامي تجربة', role: 'guest', pics: 1, seen_at: Date.now() / 1000 - 60, notes: 0 }];
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await p.exposeFunction('nasLan', (url, body) => {
@@ -29,6 +30,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
       if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
         m = { id: last.id, kind: 'devices', result: '✓ فريدة مستنية ' + (lc.name || 'ليان تجربة') + ' يقف قدامها (٣ دقايق)', farida_people: people }; }
+      if (lc.op === 'farida_pic_move') { pics = pics.filter((x) => x.k !== lc.k); m = { id: last.id, kind: 'devices', result: '✓ الصورة اتنقلت، وفريدة هتعرفه صح', farida_pics: { id: lc.id, pics } }; }
       if (lc.op === 'farida_pics') m = { id: last.id, kind: 'devices', farida_pics: { id: lc.id, pics } };
       if (lc.op === 'farida_pic_del') { pics = pics.filter((x) => x.k !== lc.k); m = { id: last.id, kind: 'devices', result: '✓ فريدة شالت الصورة دي', farida_pics: { id: lc.id, pics } }; }
       outs.push({ t: now, m }); return [200, '{"ok":true}'];
@@ -80,6 +82,21 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   await p.click('.fpics .fpth[data-i="0"]'); await p.waitForTimeout(700); n = fc();
   await p.click('#fpbdel'); await p.waitForTimeout(600);
   if (fc() !== n) errs.push('the last picture was sent for deleting');
+  // move a picture to the right person (farida_pic_move)
+  if (await p.$('.fpbig')) { await p.click('.sheetback button'); await p.waitForTimeout(500); }
+  if (await p.$('.fpics')) { await p.click('.sheetback button'); await p.waitForTimeout(600); }
+  pics = [{ k: 'm1', img: JPG, at: 1766300000 }, { k: 'm2', img: JPG, at: 1766310000 }];
+  await p.click('#fppl .fpface[data-fid=p1]'); await p.waitForSelector('.fpics .fpth', { timeout: 20000 }).catch(() => {});
+  await p.click('.fpics .fpth[data-i="1"]'); await p.waitForTimeout(700);
+  await p.click('#fpbmove'); await p.waitForTimeout(300);
+  const tos = await p.$$eval('.fpto .chip', (cs) => cs.map((c) => c.dataset.to));
+  if (tos.join() !== 'p2') errs.push('move offers: ' + tos);
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-move.png') });
+  await p.click('.fpto .chip[data-to=p2]'); await p.waitForTimeout(1500);
+  if (last().op !== 'farida_pic_move' || last().id !== 'p1' || last().k !== 'm2' || last().to !== 'p2') errs.push('move: ' + JSON.stringify(last()));
+  if ((await p.$$('.fpbig .fpslide')).length !== 1 || (await p.$$('.fpics .fpth')).length !== 1) errs.push('the moved picture is still here');
+  n = fc(); await p.click('#fpbmove'); await p.waitForTimeout(400);
+  if (fc() !== n || !(await p.$eval('.fpto', (e) => e.hidden))) errs.push('the last picture can be moved');
   // «ضيف حد» and «اتعرفي على وشه» (farida_learn)
   await p.click('.sheetback button').catch(() => {}); await p.waitForTimeout(500);
   if (await p.$('.fpbig')) await p.click('.sheetback button'); await p.waitForTimeout(400);

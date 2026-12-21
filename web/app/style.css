@@ -1004,3 +1004,7 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fpedit label small{opacity:.75;font-size:12.5px}
 .fpedit input,.fpedit textarea,.fpedit select{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(var(--fg),.14);background:rgba(var(--fg),.06);color:var(--text);font:inherit;font-size:15px}
 .fpedit textarea{resize:vertical;min-height:64px}
+.fpbig .fpbtns{display:flex;gap:10px;margin-top:12px}.fpbig .fpbtns .opt{flex:1;margin:0}
+.fpbig .fpmove{display:flex;align-items:center;justify-content:center;gap:8px}.fpbig .fpmove svg{width:20px;height:20px}
+.fpbig .fpbtns .fpdel{margin-top:0}
+.fpbig .fpto{margin-top:12px}.fpbig .fpto .chips{padding:0;margin:6px 0 0}

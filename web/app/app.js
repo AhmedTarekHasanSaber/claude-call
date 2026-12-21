@@ -3173,6 +3173,8 @@
     async factDel(id, fact, kind) { const b = await this.lan({ op: "farida_fact_del", id, fact, kind }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_facts || {}]; },
     // Dec 21: the pictures she took of one person (one per look she keeps), and taking one away for good (its look too)
     async pics(id) { return (await this.lan({ op: "farida_pics", id }, this.PPL_OFF)).farida_pics || {}; },
+    // Dec 21 (he asked: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح»)
+    async picMove(id, k, to) { const b = await this.lan({ op: "farida_pic_move", id, k, to }, this.PPL_OFF); return [b.result || "✓ الصورة اتنقلت، وفريدة هتعرفه صح", b.farida_pics || {}]; },
     async picDel(id, k) { const b = await this.lan({ op: "farida_pic_del", id, k }, this.PPL_OFF); return [b.result || "✓ فريدة شالت الصورة دي", b.farida_pics || {}]; },
     async mind() { return (await this.lan({ op: "farida_mind" }, this.PPL_OFF)).farida_mind || {}; },
     async mindDel(what, fact) { const b = await this.lan({ op: "farida_mind_del", what, fact }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_mind || {}]; },
@@ -3229,7 +3231,7 @@
   // so the swipe never closes the page), each with «امسح الصورة دي» (asks first). «رجوع» from the big view lands on the
   // grid, from the grid on her tab. The home Wi-Fi only, like the rest of hers. NAS / tablet side: farida_pics / farida_pic_del.
   const JPG = /^[A-Za-z0-9+/]{40,400000}={0,2}$/;
-  function picsSheet(p) {
+  function picsSheet(p, people) {
     const nm = p.unk ? tr("غير معروف") : p.name || "";
     const m = document.createElement("div");
     m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fpics"><div><h3><span data-noi18n dir="auto">${esc(nm)}</span></h3>
@@ -3249,16 +3251,37 @@
       v.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fpbig"><div><h3><span data-noi18n dir="auto">${esc(nm)}</span> <small id="fpbn"></small></h3>
         <div class="fpstrip" dir="ltr">${pics.map((x) => `<div class="fpslide">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}</div>`).join("")}</div>
         <small class="wrap" id="fpbw"></small>
-        <button class="opt fpdel" id="fpbdel">${P.trash} امسح الصورة دي</button></div></div>`;
+        <div class="fpbtns"><button class="opt fpmove" id="fpbmove">${I.people} انقلها لـ…</button><button class="opt fpdel" id="fpbdel">${P.trash} امسحها</button></div>
+        <div class="fpto" hidden><small class="wrap">دي صورة مين؟</small><div class="chips">${(people || []).filter((x) => x.id !== p.id).map((x) =>
+          `<button class="chip" data-to="${esc(x.id)}"${x.unk ? "" : " data-noi18n"} dir="auto">${esc(x.unk ? tr("غير معروف") : x.name || "")}</button>`).join("")}</div></div></div></div>`;
       document.body.appendChild(v);
       const strip = v.querySelector(".fpstrip");
       const cur = () => Math.max(0, Math.min(pics.length - 1, Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth))));
       const label = () => { const i = cur(), x = pics[i]; v.querySelector("#fpbn").textContent = pics.length ? (i + 1) + " من " + pics.length : "";
         v.querySelector("#fpbw").textContent = x && x.at ? "اتصوّرت " + when(x.at) : "";
-        v.querySelector("#fpbdel").disabled = !x || x.k == null; };
+        v.querySelector("#fpbdel").disabled = v.querySelector("#fpbmove").disabled = !x || x.k == null; };
       const go = () => { strip.scrollLeft = at * strip.clientWidth; label(); };
       go(); requestAnimationFrame(go);
       strip.onscroll = label;
+      // move: the people she knows (not this one) as chips; a pick sends it, the picture leaves here and shows under them
+      const to = v.querySelector(".fpto");
+      v.querySelector("#fpbmove").onclick = () => {
+        const x = pics[cur()]; if (!x || x.k == null) return;
+        if (pics.length === 1) { toast("دي آخر صورة ليه: لو كله غلط، انقل الصور للشخص الصح وامسحه هو"); return; }
+        if (!to.querySelector(".chip")) { toast("فريدة مش عارفة حد تاني تنقلها له"); return; }
+        to.hidden = !to.hidden;
+      };
+      to.querySelectorAll(".chip").forEach((c) => { c.onclick = async () => {
+        const i = cur(), x = pics[i]; if (!x || x.k == null || FaridaTab.busy) return;
+        FaridaTab.busy = true; c.disabled = true;
+        try {
+          const [msg, d] = await FaridaTab.picMove(p.id, x.k, c.dataset.to); toast(msg); draw(d); to.hidden = true;
+          if (!pics.length) { v.remove(); return; }
+          const sl = strip.children[i]; if (sl) sl.remove();
+          at = Math.min(i, pics.length - 1); go();
+        } catch (er) { toast(/[\u0600-\u06FF]/.test(er.message) ? er.message : tr("فريدة مقبلتش تنقل الصورة دي")); }
+        finally { FaridaTab.busy = false; c.disabled = false; if (v.isConnected) label(); }
+      }; });
       v.querySelector("#fpbdel").onclick = async (e) => {
         const i = cur(), x = pics[i]; if (!x || x.k == null || FaridaTab.busy) return;
         if (pics.length === 1) { toast("دي آخر صورة ليه: لو عايز تمسحه خالص امسح الشخص نفسه"); return; }   // the NAS keeps the last look
@@ -3422,7 +3445,7 @@
       };
       // Dec 21 (he asked: «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح منهم»)
       card.querySelectorAll(".fpface").forEach((f) => { f.onclick = () => {
-        const p = list.find((x) => x.id === f.dataset.fid); if (p && !(Arrange.editing && Arrange.editing())) picsSheet(p);
+        const p = list.find((x) => x.id === f.dataset.fid); if (p && !(Arrange.editing && Arrange.editing())) picsSheet(p, list);
       }; });
       card.querySelectorAll(".fpabout").forEach((r) => { r.onclick = () => {
         const p = list.find((x) => x.id === r.dataset.fid); if (!p || FaridaTab.busy) return;
