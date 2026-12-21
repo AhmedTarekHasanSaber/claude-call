@@ -598,6 +598,7 @@
   function close(why0) {
     const live = S.live; if (!live) return;
     countOpen(); S.countFrom = 0;
+    S.meAt = 0; S.meWords = ""; S.meFirst = 0; S.herDoneAt = 0;   // night 1 (review): his words never carry into the next talk (no stale hang / nudge)
     const wasAwake = S.awake;
     if (why0 === "no reply") { S.nr++; if (S.openWhy === "her name") { S.nrAt.push(Date.now()); S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); } }
     // build 20: a talk she was awake for goes to her memory (his words and hers, who was in front, home or work)
@@ -1443,6 +1444,7 @@
       clearTimeout(tapHook.t);
       tapHook.t = setTimeout(() => {
         if (window.Shush && (Shush.silent || Shush.justResumed() || Shush.doubleSoon())) return;
+        if (Face.gestureAt && Date.now() - Face.gestureAt < 1500) return;   // night 1 (review): a palm / two fingers / a drawing never opens a talk
         if (S.state === "idle") {
           // 24.5: a tap right after a voice at her that the NAS called «not her»: he had called her (learnt, `miss`)
           try { if (window.Spot && Spot.missed && Spot.missed(8000)) S.miss = (S.miss || 0) + 1; } catch (e) {}

@@ -1774,6 +1774,15 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     touch_ui 12, build9_ui I15, test_farida2 tune.
     Her greeting aloud by name fits the time of day and the first time today (faces.js `greetWhen`: morning /
     afternoon / night; first today = صباح الخير / مساء الخير, again = «نورت»). Test faces_ui.js.
+    In an open talk a drawing is also told to her in words (face.js → `sayWhenFree(…, "drawn")`, one short word
+    about it); she never opens a talk for it (touch_ui 13). Review fixes (night 1, cycle 11): his words never carry
+    into the next talk (`close()` clears meAt / meWords, no stale nudge); a palm, two fingers or a drawing never open
+    a talk (`Face.gestureAt`, touch_ui 14); a lost pointerup never sticks (the first finger resets the counts, face.js
+    and shush.js); a stroke that travelled is never half of the «silent» double tap; smile / tick must be the right
+    way up (shapes.js `upright`, so a pat over her head is not a smile); two unnamed guests merge only on two
+    different looks each side and never while both are in front of her (faces_ui); the offline sum rounds (0.57 × 100
+    = 57), «نكتب» is not «نكتة», a compound number word («خمسه وعشرين») is left alone; `spl` splits on «/» only and
+    the insights show the spotter's line / top «not her» / middle «her name» (`spot.line/neg_top/pos_mid`).
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

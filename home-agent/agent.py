@@ -8137,9 +8137,9 @@ def _farida_act_done(v):
     with _fact["lock"]:
         if 0 < n <= _fact["id"] and n > _fact["done"]: _fact["done"] = n
 
-def _dots(v, n):
-    """«a.b.c» → n numbers (None where missing)"""
-    xs = str(v or "").replace("/", ".").split(".")
+def _dots(v, n, sep=None):
+    """«a.b.c» → n numbers (None where missing); `sep` for a field whose numbers have decimals («.55/0.5/…»)"""
+    xs = str(v or "").split(sep) if sep else str(v or "").replace("/", ".").split(".")
     out = []
     for i in range(n):
         try: out.append(float(xs[i]) if "." in xs[i] else int(xs[i]))
@@ -8152,7 +8152,7 @@ def farida_insights():
     dv = _farida_diag_view(); dev = dv.get("dev") or {}
     num = lambda x: int(x) if str(x if x is not None else "").lstrip("-").isdigit() else None
     sw = {k[0]: num(k[1:]) for k in str(tk.get("sw") or "").split(".") if k[:1] in "ntgoh" and k[1:].isdigit()}
-    spn, cw, sp, spl = _dots(tk.get("spn"), 5), _dots(tk.get("cutw"), 3), _dots(tk.get("sp"), 5), _dots(tk.get("spl"), 3)
+    spn, cw, sp, spl = _dots(tk.get("spn"), 5), _dots(tk.get("cutw"), 3), _dots(tk.get("sp"), 5), _dots(tk.get("spl"), 5, "/")
     ppl = _farida_people()
     mv = _farida_moves()
     ev = _ears_view()
@@ -8170,7 +8170,7 @@ def farida_insights():
         "written": num(tk.get("silw")), "cuts": {"his_turn": cw[0], "over_her": cw[1], "echo": cw[2]}, "reconnects": num(tk.get("rty")), "warm": dict(zip(("made", "used", "dropped"), _dots(tk.get("wrm"), 3))), "lat_ms": dict(zip(("connect", "first_sound", "after_him"), [None if x is not None and x < 0 else x for x in _dots(tk.get("lat"), 3)])),
         "hangs": dict(zip(("real", "late", "nudged", "saved"), _dots(tk.get("hgk"), 4))),   # night 1
         "touch": dict(zip(("head", "tickle", "knock", "eye", "peek", "pinch", "spin", "draw"), _dots(fc.get("tch"), 8))),   # night 1
-        "spot": {"pos": sp[0], "neg": sp[1], "armed": bool(sp[3]) if sp[3] is not None else None, "recall": spl[1]},
+        "spot": {"pos": sp[0], "neg": sp[1], "armed": bool(sp[3]) if sp[3] is not None else None, "recall": spl[1], "line": spl[0], "neg_top": spl[3], "pos_mid": spl[4]},
         "moves": {"learned": len(mv), "names": [m.get("title") or m.get("name") for m in mv[-5:] if isinstance(m, dict)]}, "anims": num(tk.get("anim")),
         "sky": (str(tk.get("sky") or "").split(".") or [None])[0] or None,
         "people": {"known": sum(1 for p in ppl if isinstance(p, dict) and not p.get("unk")), "unknown": sum(1 for p in ppl if isinstance(p, dict) and p.get("unk"))},
@@ -9860,6 +9860,8 @@ def _farida_sum(s):
     for w, n in _AR_WORDNUMS: t = re.sub(r"(^|\s)" + w + r"(?=\s|$)", r"\g<1>" + str(n), t)
     m = re.search(r"(\d{1,6}(?:\.\d+)?)\s*(\+|-|×|x|\*|÷|/|زائد|زايد|ناقص|في|ضرب|ضرب في|على|علي|قسمه|قسمه على)\s*(\d{1,6}(?:\.\d+)?)", t)
     if not m: return None
+    # «١٠ ناقص خمسه وعشرين»: only «خمسه» became a number: a compound number word is not ours to guess
+    if re.match(r"\s*و\s*(عشر|تلات|ثلاث|اربع|أربع|خمس|ست|سبع|تمان|ثمان|تسع|مي|مية|ميه)", t[m.end():]) or re.search(r"(عشر|تلات|اربع|خمس|ست|سبع|تمان|تسع)\S*\s+و\s*$", t[:m.start()]): return None
     a, op, b = float(m.group(1)), m.group(2), float(m.group(3))
     if op in ("+", "زائد", "زايد"): r = a + b
     elif op in ("-", "ناقص"): r = a - b
@@ -9867,7 +9869,7 @@ def _farida_sum(s):
     else:
         if b == 0: return "مفيش قسمة على صفر، دي حتى الآلة الحاسبة بتزعل منها!"
         r = a / b
-    r = int(r) if abs(r - round(r)) < 1e-9 else round(r, 2)
+    r = int(round(r)) if abs(r - round(r)) < 1e-9 else round(r, 2)
     fa = lambda x: int(x) if x == int(x) else x
     return f"{fa(a)} {'زائد' if op in ('+', 'زائد', 'زايد') else op if op in ('-', '×', '*', '÷', '/') else op} {fa(b)} يطلعوا {r}."
 
@@ -9883,7 +9885,7 @@ def _farida_rule_more(s, you):
     if re.search(r"(ازيك|عامله\s*ايه|اخبارك|عاملة\s*ايه|انتي\s*كويسه)", s):
         return f"أنا كويسة الحمد لله{you}، النت بس فاصل فأنا شغالة من جوه البيت. وانت عامل إيه؟"
     if re.search(r"(انتي|انت)\s*مين|اسمك\s*ايه", s): return "أنا فريدة، مساعدة البيت. النت فاصل دلوقتي بس لسه بقدر أرد على حاجات بسيطة."
-    if re.search(r"نكته|نكت|ضحكيني|حاجه\s*تضحك", s):
+    if re.search(r"(^|\s)(نكته|نكت|نكتة)(\s|$)|ضحكيني|حاجه\s*تضحك", s):
         return _FARIDA_JOKES[int(time.time() // 60) % len(_FARIDA_JOKES)]
     return None
 

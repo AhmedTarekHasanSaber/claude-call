@@ -134,6 +134,30 @@ async function open(b, ctx, query) {
   await wait(3000);
   const pt = await page.evaluate(() => { const c0 = Face.counts.draw; __pt('pointerdown', 71, 400, 400); for (let i = 0; i < 6; i++) { __pt('pointermove', 71, 800, 404); __pt('pointermove', 71, 400, 398); } __pt('pointerup', 71, 400, 400); return { ex: Face.expression, d: Face.counts.draw - c0 }; });
   check(pt.d === 0 && pt.ex === 'pleased', '11: a pat back and forth stays a pat: ' + JSON.stringify(pt));
+  // 13. night 1: a drawing during an open talk: she is told to say a word about it; with no talk open she is told nothing
+  await wait(3200);
+  const tk = await page.evaluate(() => {
+    const said = [], S = Talk.S, was = { state: S.state, live: S.live, gated: S.gated };
+    S.state = 'open'; S.gated = false; S.live = { closed: false, sayWhenFree: (t, k) => said.push(k + ':' + t) };
+    const raw = Shapes._raw.heart, P = [];
+    for (let i = 1; i < raw.length; i++) for (let k = 0; k < 6; k++) P.push([640 + 14 * (raw[i - 1][0] + (raw[i][0] - raw[i - 1][0]) * k / 6), 400 + 14 * (raw[i - 1][1] + (raw[i][1] - raw[i - 1][1]) * k / 6)]);
+    __pt('pointerdown', 91, P[0][0], P[0][1]); for (const [x, y] of P) __pt('pointermove', 91, x, y); __pt('pointerup', 91, P[P.length - 1][0], P[P.length - 1][1]);
+    const open = said.slice();
+    S.state = 'idle'; S.live = null;
+    __pt('pointerdown', 92, P[0][0], P[0][1]); for (const [x, y] of P) __pt('pointermove', 92, x, y); __pt('pointerup', 92, P[P.length - 1][0], P[P.length - 1][1]);
+    Object.assign(S, was);
+    return { open, after: said.length, ex: Face.expression, sil: !!(window.Shush && Shush.silent), st: S.state, aw: S.awake };
+  });
+  check(tk.open.length === 1 && /^drawn:/.test(tk.open[0]) && /قلب/.test(tk.open[0]) && tk.after === 1, '13: a drawing in an open talk is told to her, never without one: ' + JSON.stringify(tk));
+  // 14. review: a quick palm (one wide touch) is peekaboo, never a tap that opens a talk («أيوه؟» at night)
+  await wait(3200);
+  const pa = await page.evaluate(async () => {
+    const S = Talk.S, st0 = S.state; S.state = 'idle';
+    __pt('pointerdown', 1, 640, 400, 120); __pt('pointerup', 1, 640, 400, 120);
+    await new Promise((ok) => setTimeout(ok, 600));
+    const r = { st: S.state }; S.state = st0; return r;
+  });
+  check(pa.st === 'idle', '14: a quick palm never opens a talk: ' + JSON.stringify(pa));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
   const off = await page.evaluate(async ([x, y]) => {
@@ -155,7 +179,7 @@ async function open(b, ctx, query) {
   check(p11, '10: a real double tap is still «silent»');
   const hb = await page.evaluate(() => (window.Faces && Faces.status) ? Faces.status().tch : null);
   const c = await page.evaluate(() => Face.counts);
-  check(c.eye === 3 && c.peek === 2 && c.pinch === 2 && c.spin === 1 && c.draw === 2 && (hb === null || /^\d+\/\d+\/\d+\/3\/2\/2\/1\/2$/.test(hb)), 'heartbeat tch: ' + hb + ' ' + JSON.stringify(c));
+  check(c.eye === 3 && c.peek === 3 && c.pinch === 2 && c.spin === 1 && c.draw === 4 && (hb === null || /^\d+\/\d+\/\d+\/3\/3\/2\/1\/4$/.test(hb)), 'heartbeat tch: ' + hb + ' ' + JSON.stringify(c));
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   await b.close();
   if (fails.length) { console.log(fails.join('\n')); process.exit(1); }

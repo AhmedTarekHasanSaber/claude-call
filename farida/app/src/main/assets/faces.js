@@ -173,9 +173,12 @@
     return n;
   }
   function sameGuest(a, b) {
-    let hits = 0, top = -1;
-    for (const x of a.emb || []) for (const y of b.emb || []) { const c = C.cosine(x, y); if (c >= C.SAME) hits++; if (c > top) top = c; }
-    return hits >= 2 || top >= .45;
+    // review: two DIFFERENT looks on each side must agree (one look against two near-copies of the other is not two),
+    // and two people in front of her at the same moment are never one
+    if (S.tracks.some((t) => t.pid === a.id) && S.tracks.some((t) => t.pid === b.id)) return false;
+    const ia = new Set(), ib = new Set(); let top = -1;
+    (a.emb || []).forEach((x, i) => (b.emb || []).forEach((y, j) => { const c = C.cosine(x, y); if (c >= C.SAME) { ia.add(i); ib.add(j); } if (c > top) top = c; }));
+    return (ia.size >= 2 && ib.size >= 2) || top >= .45;
   }
   function clean(p) {
     const own = p.role === "owner", max = own ? OWNER_MAX : C.MAX_EMB, use = Array.isArray(p.use) ? p.use : [];

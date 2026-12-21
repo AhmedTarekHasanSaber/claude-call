@@ -78,6 +78,15 @@
     var b = box(pts), L = pathLen(pts);
     return L >= 260 && Math.max(b.w, b.h) >= 120 && Math.min(b.w, b.h) >= 45;
   }
+  /** a smile is a U (both ends high, the low point between them); a tick's low point is left of its middle and one
+   *  end is its top right. Screen y grows down. */
+  function upright(name, pts, b) {
+    var lo = 0; for (var i = 1; i < pts.length; i++) if (pts[i][1] > pts[lo][1]) lo = i;
+    var a = pts[0], z = pts[pts.length - 1], maxY = b.y + b.h;
+    if (name === "smile") return a[1] < maxY - .3 * b.h && z[1] < maxY - .3 * b.h && Math.abs(a[0] - z[0]) > .6 * b.w && lo > 2 && lo < pts.length - 3;
+    var tr = function (p) { return p[1] <= b.y + .4 * b.h && p[0] >= b.x + .6 * b.w; };
+    return pts[lo][0] < b.x + .72 * b.w && (tr(a) || tr(z));
+  }
   /** points [[x, y] …] → {name, score} or null (under the line, or not a drawing) */
   function match(pts, line) {
     if (!ok(pts)) return null;
@@ -87,9 +96,11 @@
     // a heart, a star and a circle are round-ish shapes: a long flat stroke is never one of them
     var b = box(pts), flat = Math.min(b.w, b.h) / Math.max(b.w, b.h);
     if ((best === "heart" || best === "star" || best === "circle") && flat < .45) return null;
+    // night 1 (review): $1 ignores which way up: a frown-shaped pat over her head or an L swipe matched smile / tick
+    if ((best === "smile" || best === "tick") && !upright(best, pts, b)) return null;
     return score >= (line || .8) ? { name: best, score: Math.round(score * 1000) / 1000 } : null;
   }
-  var api = { match: match, ok: ok, names: Object.keys(RAW), _raw: RAW, _norm: norm, N: N };
+  var api = { match: match, ok: ok, upright: upright, names: Object.keys(RAW), _raw: RAW, _norm: norm, N: N };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Shapes = api;
 })(typeof window !== "undefined" ? window : this);

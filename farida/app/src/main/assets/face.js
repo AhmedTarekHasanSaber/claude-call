@@ -324,6 +324,12 @@
     // night 1: a drawing of his on her face, known on the tablet (shapes.js): she answers it with her eyes and a little show
     shape(name) {
       Face.counts.draw = (Face.counts.draw || 0) + 1; Face.lastShape = name;
+      // night 1: in a talk that is already open she says a word about it (she never opens a talk by herself for it)
+      try {
+        const TK = window.Talk, S = TK && TK.S, what = { heart: "قلب", star: "نجمة", tick: "علامة صح", circle: "دايرة", smile: "وش بيضحك" }[name];
+        if (what && S && S.state === "open" && !S.gated && S.live && !S.live.closed && S.live.sayWhenFree && !(window.Shush && Shush.silent))
+          S.live.sayWhenFree("(معلومة من شاشتك: رسملك " + what + " بصباعه على وشك دلوقتي. علّقي بكلمة صغيرة لطيفة بالمصري.)", "drawn");
+      } catch (e) {}
       const fx = (n) => { try { window.Fx && Fx.play(n, { why: "drawn" }); } catch (e) {} };
       // (the little show first: some of them set a look of their own, hers for the drawing comes after)
       if (name === "heart") { fx("love"); Face.set("love", 2800); Face.bounce(); }
@@ -773,12 +779,14 @@
     for (const e of st.lastEyes || []) { const dx = (x - e.x) / Math.max(20, e.a * 1.25), dy = (y - e.y) / Math.max(20, e.b * 1.35); if (dx * dx + dy * dy <= 1) return e.side; }
     return 0;
   }
+  const gest = () => { Face.gestureAt = Date.now(); };
   cv.addEventListener("pointerdown", (e) => {
     if (!st.full) return;
+    if (e.isPrimary && ptrs.size) { ptrs.clear(); multiEnd(); }   // night 1 (review): a lost pointerup never leaves fingers «down» for good
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); multi.at = performance.now();
-    if (games() && (ptrs.size >= 3 || wide(e))) { clearTimeout(holdT); if (down) down.done = true; peekStart(); return; }
-    if (ptrs.size >= 2 && !games()) { clearTimeout(holdT); if (down) down.done = true; return; }
-    if (ptrs.size === 2) { clearTimeout(holdT); if (down) down.done = true; multi.d0 = dist2(); return; }
+    if (games() && (ptrs.size >= 3 || wide(e))) { gest(); clearTimeout(holdT); if (down) down.done = true; peekStart(); return; }
+    if (ptrs.size >= 2 && !games()) { gest(); clearTimeout(holdT); if (down) down.done = true; return; }
+    if (ptrs.size === 2) { gest(); clearTimeout(holdT); if (down) down.done = true; multi.d0 = dist2(); return; }
     down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), ang: null, turn: 0, pts: [[e.clientX, e.clientY]] }; moved = 0; Face.seen();
     holdT = setTimeout(() => { if (down && ptrs.size === 1) { REACT.hold(); down.done = true; } }, 700);
   });
@@ -817,7 +825,7 @@
     // night 1: one stroke that is a drawing (a heart, a star, a tick, a circle, a smile): she answers the drawing
     if (down && !down.spun && st.full && games() && down.pts.length >= 12 && performance.now() - down.t < 5000 && window.Shapes) {
       let r = null; try { r = Shapes.match(down.pts); } catch (x) { r = null; }
-      if (r) { REACT.shape(r.name); down = null; return; }
+      if (r) { gest(); REACT.shape(r.name); down = null; return; }
     }
     if (down && !down.done && st.full && performance.now() - multi.at < 4000 && performance.now() - down.t < 700) {
       const top = down.y0 / H < .25, side = games() ? eyeAt(down.x0, down.y0) : 0;

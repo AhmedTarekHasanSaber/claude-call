@@ -464,6 +464,16 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     });
     check(dg.j === 1 && dg.old && dg.gone && dg.other && dg.n >= 2, 'night 1: one guest kept twice is joined, another guest stays: ' + JSON.stringify(dg));
     await p4.evaluate(() => { Faces.S.people = Faces.S.people.filter((p) => !/^g-/.test(p.id)); });
+    // review: two unnamed people in front of her at the same moment are never one, however alike
+    const dt = await p4.evaluate(() => {
+      const P = (id, emb, at) => ({ id, name: 'غير معروف', unk: 1, role: 'guest', emb, seen_at: at, met_at: at, notes: [] });
+      Faces.S.people.push(P('g-a', [faceOf(3131, 0), faceOf(3131, .01)], 10), P('g-b', [faceOf(3131, .02), faceOf(3131, .015)], 20));
+      const tr = [{ tid: 9001, pid: 'g-a', box: [0, 0, 1, 1], embs: [] }, { tid: 9002, pid: 'g-b', box: [2, 2, 1, 1], embs: [] }]; Faces.S.tracks.push(...tr);
+      const j = Faces.mergeUnknowns(), ids = Faces.people.map((p) => p.id);
+      Faces.S.tracks = Faces.S.tracks.filter((t) => !tr.includes(t)); Faces.S.people = Faces.S.people.filter((p) => !/^g-/.test(p.id));
+      return { j, a: ids.includes('g-a'), b: ids.includes('g-b') };
+    });
+    check(dt.j === 0 && dt.a && dt.b, 'review: two guests in front of her together stay two: ' + JSON.stringify(dt));
     // his phone gives an unnamed face his own name: joined to him (one person)
     await p4.evaluate(() => { Faces.S.people.push({ id: 'unk-2', name: 'غير معروف', unk: 1, role: 'guest', emb: [faceOf(999, 0)], seen_at: 1, met_at: 1, notes: [] }); });
     n4.people = JSON.parse(JSON.stringify(n4.puts[n4.puts.length - 1] || []));

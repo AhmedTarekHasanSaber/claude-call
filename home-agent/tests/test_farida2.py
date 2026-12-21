@@ -836,7 +836,9 @@ class Farida2(unittest.TestCase):
         self.assertIn("صباح النور", R("صباح الخير يا فريدة")); self.assertIn("وعليكم السلام", R("السلام عليكم"))
         self.assertIn("العفو", R("شكرا يا فريدة")); self.assertIn("كويسة", R("عاملة ايه")); self.assertIn("فريدة", R("انتي مين"))
         self.assertIn("من أهله", R("تصبحي على خير")); self.assertTrue(R("قوليلي نكتة").startswith("مرة"))
-        for q in ("انا في البيت", "عندي 3 و 4 سنين", "شغلي فيلم", "احكيلي عن الفضاء"): self.assertIsNone(R(q), q)
+        for q in ("انا في البيت", "عندي 3 و 4 سنين", "شغلي فيلم", "احكيلي عن الفضاء", "عايز نكتب رسالة", "١٠ ناقص خمسه وعشرين"): self.assertIsNone(R(q), q)
+        self.assertIn("يطلعوا 57.", R("0.57 في 100")); self.assertIn("يطلعوا 410.", R("4.1 في 100"))   # review: rounded, not cut
+        self.assertEqual(agent._dots(".55/0.5/33/.41/-", 5, "/"), [0.55, 0.5, 33, 0.41, None])   # spl has decimals: split on «/» only
         for q in ("صباح الخير", "شكرا", "قوليلي نكتة"): self.assertNotRegex(R(q), r"(^|\s)سلام(\s|$|[.،!])")
 
     def test_moves_learned_nightly(self):

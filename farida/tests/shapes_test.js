@@ -24,6 +24,10 @@ ok(S.match(hand([[500, 700], [520, 640], [505, 700], [525, 650]], { scale: 1, dx
 const scrib = []; for (let i = 0; i < 25; i++) scrib.push([400 + rnd() * 400, 200 + rnd() * 400]);
 const sr = S.match(hand(scrib, { scale: 1, dx: 0, dy: 0, jitter: 0 }));
 ok(sr === null, 'a scribble is not a drawing: ' + JSON.stringify(sr));
+// review: $1 ignores which way up: a frown-shaped pat over her head, a sideways arc and an L swipe are not smile / tick
+const frown = R.smile.map(([x, y]) => [x, -y]), side = R.smile.map(([x, y]) => [y, x]);
+for (const [nm, p] of [['frown', frown], ['sideways arc', side], ['L swipe', [[0, 0], [0, 100], [100, 100]]], ['upside-down tick', R.tick.map(([x, y]) => [x, -y])]])
+  for (const rev of [false, true]) { const r = S.match(hand(p, { scale: 3, rev, jitter: 6 })); ok(!r || (r.name !== 'smile' && r.name !== 'tick'), nm + ' rev=' + rev + ' is not a smile / tick: ' + JSON.stringify(r)); }
 ok(S.match(null) === null && S.match([[1, 1]]) === null, 'nothing / one point: null');
 const t0 = Date.now(); for (let i = 0; i < 50; i++) S.match(hand(R.circle, { scale: 3 })); const ms = (Date.now() - t0) / 50;
 ok(ms < 30, 'fast enough on a phone-class CPU (here ' + ms.toFixed(1) + ' ms)');

@@ -59,7 +59,9 @@
   // ---- a DOUBLE tap (two short, still taps ≤ 350 ms apart, near each other) anywhere on her screen = silent on / off
   let down = null, lastTap = null, lastToggle = 0, fingers = 0, multiAt = 0;
   // night 1: his palm over her (peekaboo) or two fingers are never a «silent» double tap
-  addEventListener("pointerdown", (e) => { fingers++; if (fingers > 1) { multiAt = Date.now(); lastTap = null; } down = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+  addEventListener("pointerdown", (e) => { if (e.isPrimary) fingers = 0; fingers++; if (fingers > 1) { multiAt = Date.now(); lastTap = null; } down = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+  // a stroke that travelled (a drawing that ends where it started) is never a tap
+  addEventListener("pointermove", (e) => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 30) down.far = true; }, true);
   addEventListener("pointercancel", () => { fingers = Math.max(0, fingers - 1); down = null; }, true);
   addEventListener("pointerup", (e) => {
     fingers = Math.max(0, fingers - 1);
@@ -67,7 +69,7 @@
     const d = down; down = null;
     // build 8: taps on her drawing pad / the X-O board are for the game, never her «silent» double tap
     if (e.target && e.target.closest && e.target.closest("[data-nodbl]")) { lastTap = null; return; }
-    if (!d || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 30) return;
+    if (!d || d.far || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 30) return;
     const now = Date.now(), p = lastTap;
     lastTap = { t: now, x: e.clientX, y: e.clientY };
     if (!p || now - p.t > 350 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 90) return;
