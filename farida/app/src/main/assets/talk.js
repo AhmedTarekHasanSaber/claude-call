@@ -422,13 +422,15 @@
           if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
         }
         if (role === "me") {
+          if (txt.trim()) S.meAt = Date.now();   // 24.12: when his words last came (her reply time and the hangs count from here)
           S.ownerSaid += txt; if (txt.trim()) S.heard = true; S.lastAct = Date.now();
           if (!S.gated && /[\p{L}]/u.test(txt) && (S.aiAt > S.openedAt || moreThanName(S.ownerSaid))) S.real = true;   // build 22.4: he answered her
           if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); }
         } else if (!S.gated) { S.aiAt = Date.now(); S.aiTurn += txt; }
       },
-      onLevel: (who, v) => { if (S.live !== live) return; if (who === "ai" && v > .01 && !S.gated) { S.aiAt = Date.now(); if (S.firstAt) { latAdd("a", Date.now() - S.firstAt); S.firstAt = 0; } Face.talk(Math.min(1, v * 6)); } },
-      onTool: (fc) => tool(fc),
+      onLevel: (who, v) => { if (S.live !== live) return; if (who === "ai" && v > .01 && !S.gated) { S.aiAt = Date.now(); if (S.firstAt) { latAdd("a", Date.now() - S.firstAt); S.firstAt = 0; }
+        if (S.meAt && !S.gated) { latAdd("r", Date.now() - S.meAt); S.meAt = 0; } Face.talk(Math.min(1, v * 6)); } },
+      onTool: async (fc) => { S.toolBusy = (S.toolBusy || 0) + 1; S.meAt = 0; try { return await tool(fc); } finally { S.toolBusy--; } },
       onTurnDone: () => { if (S.live !== live) return; S.lastAct = Date.now(); if (S.gated) gateTurnDone(live); else turnDone(live); },
       onError: (e) => { if (S.live === live) failed(e.code, e.reason, e.quota, true); },
       onUsage: (u) => { S.tokens = (u && u.totalTokenCount) || S.tokens; },
@@ -501,7 +503,7 @@
     S.state = "open"; S.fails = Math.min(S.fails, 1); S.netDown = false; S.countFrom = S.readyAt = Date.now();
     latAdd("c", Date.now() - t0); S.firstAt = why0 === "her name" ? Date.now() : 0;   // 24.8: how long the connect took / her first sound
     if (S.offWhy === "backoff") { S.offUntil = 0; S.offWhy = ""; }   // build 23: her name got through while backing off: Live works again
-    log("open: " + live.model);
+    log("open: " + live.model); S.lastModel = live.model;
     pump();
     poll();
     if (!S.gated) {
@@ -810,7 +812,13 @@
   //      while silent / asleep / out of minutes. Heartbeat `wrm` = made.used.dropped, `lat` = connect ms . first sound ms.
   const WARM_MS = 12000, WARM_GAP = 15000, WARM_MAX = 80;
   const NOWARM = /[?&]nowarm\b/.test(location.search);   // tests that count her sessions
-  S.warm = null; S.warmN = 0; S.warmUsed = 0; S.warmDrop = 0; S.lat = { c: [], a: [] };
+  S.warm = null; S.warmN = 0; S.warmUsed = 0; S.warmDrop = 0; S.lat = { c: [], a: [], r: [] }; S.hangs = 0;
+  // 24.12 (Dec 21 «بيعلق كتير اوي»): a hang = his words came, then 8 s with no sound of hers and no tool running;
+  // heartbeat `hng` hangs.model; `lat` gained her reply time after his last words (third number)
+  setInterval(() => {
+    if (S.state !== "open" || S.gated || !S.meAt || S.toolBusy) return;
+    if (Date.now() - S.meAt > 8000) { S.hangs++; log("hang: no answer 8 s after his words (" + (S.live && S.live.model) + ")"); S.meAt = 0; }
+  }, 1000);
   function latAdd(k, ms) { const l = S.lat[k]; l.push(Math.round(ms)); if (l.length > 12) l.shift(); }
   const med = (l) => { if (!l.length) return -1; const x = l.slice().sort((a, b) => a - b); return x[Math.floor(x.length / 2)]; };
   function warmUp(w) {
@@ -1562,8 +1570,10 @@
     }
     if (fc.name === "send_command") {
       const c = String(a.command || "").trim();
-      const mine = tabletAsk(c);   // 24.9: something on her own face / screen: hers to do, never sent to the house
-      if (mine) { S.notSent = (S.notSent || 0) + 1; log("send_command kept: " + mine); return { result: "ماتبعتيش ده للبيت: ده على التابلت وإنتي اللي بتعمليه. نادي " + mine + " دلوقتي على طول، وماتقوليش «بعته»." }; }
+      // 24.9: something on her own face / screen: hers to do, never sent to the house. 24.12: the TV (a film, cartoons, the
+      // cameras on it) goes to the house like from his phone («شغلي زوتوبيا» failed on her and worked on the phone)
+      const mine = tabletAsk(c);
+      if (mine && mine !== "cartoon" && mine !== "tv_cameras") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: " + mine); return { result: "ماتبعتيش ده للبيت: ده على التابلت وإنتي اللي بتعمليه. نادي " + mine + " دلوقتي على طول، وماتقوليش «بعته»." }; }
       if (fv.sameRequest(S.sentCmds, c)) return fv.CMD_DUP;
       const id = uuid(), said = S.ownerSaid.trim().replace(/\s+/g, " ");
       try { await nasPost("farida/cmd", { id: id, text: c, said: said }, 15000); }
@@ -1660,7 +1670,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), lat: med(S.lat.c) + "." + med(S.lat.a), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said

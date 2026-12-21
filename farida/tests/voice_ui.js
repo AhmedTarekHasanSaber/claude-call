@@ -133,7 +133,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   const s0 = (await sock(page, 0)) || [];
   const setup = (s0[0] || {}).setup || {};
   const sys = ((setup.systemInstruction || {}).parts || [{}])[0].text || '';
-  check(/وش لوش/.test(sys) && /يا باشا/.test(sys) && !/صاحب التليفون اتصل بيك/.test(sys) && /EGYPTIAN ARABIC/.test(sys), 'the tablet prompt (face to face, his name)');
+  check(/وش لوش/.test(sys) && /يا باشا/.test(sys) && !/صاحب التليفون اتصل بيك/.test(sys) && !/EGYPTIAN ARABIC/.test(sys), 'the tablet prompt (face to face, his name; 24.12: the phone\'s prompt with no extra lock)');
   check(setup.generationConfig && setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Kore', 'the voice from his phone');
   const names = ((setup.tools || [{}])[0].functionDeclarations || []).map((d) => d.name).join(',');
   check(names === 'show_screen,face,meet,remember,forget,who_is_here,take_photo,animate,draw,clear_drawing,point_camera,draw_with_me,tictactoe,make_faces,tv_cameras,cartoon,prayer_times,how_are_you,whats_new,send_command,desk,house_status,device_internet,reply_house,end_call', 'hers first (24.9), then the call tools (+ build 9 parts\' through FaridaPlug): ' + names);

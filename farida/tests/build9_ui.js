@@ -449,6 +449,29 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   check(tl.first !== 'desk' && tl.mfIdx >= 0 && tl.mfIdx < tl.scIdx && tl.house, 'I11: her tools first, send_command for the house only: ' + JSON.stringify(tl));
   check(JSON.stringify(tl.asks) === JSON.stringify(['tictactoe', 'draw', 'make_faces', 'make_faces', 'take_photo', '', '']) && /tictactoe/.test(tl.res) && !/بعت/.test(tl.res.replace('ماتبعتيش', '').replace('«بعته»', '')), 'I11: a game / a face asked as a «command» is hers: ' + JSON.stringify(tl));
   check(tl.mf === 'ok' && tl.fx >= 2 && tl.hb[0] >= 1 && tl.hb[1] >= 1, 'I11: make_faces plays a show: ' + JSON.stringify(tl));
+  // I14. 24.12 (the main chat: the phone's voice is «احلي بكتير وواقعي و تفاعلي اكتر»، «شغلي زوتوبيا» failed on her and
+  //      worked on the phone, «بيعلق كتير اوي»): her session is set up as the phone's (live.js's own setup: model list,
+  //      voice, VAD, transcription; the phone's dial prompt; the phone's tools with their descriptions), only her tools
+  //      and the sliding window added; a film / cartoons / the cameras on the TV go to the house like from his phone
+  const eq = await page.evaluate(async () => {
+    const r = {}, FV = window.FaridaVoice || window.FV || null;
+    const x = FaridaTablet.setupExtra('gemini-2.5-flash-native-audio-preview-12-2025', 'ar');
+    r.keys = Object.keys(x).sort().join(',');
+    const d = x.tools[0].functionDeclarations, dial = (window.FaridaVoice || {}).DIAL_TOOLS[0].functionDeclarations;
+    r.dialSame = dial.every((t) => { const m = d.find((y) => y.name === t.name); return m && !m.behavior && JSON.stringify(m.parameters) === JSON.stringify(t.parameters) && (m.description || '').endsWith(t.description || ''); });
+    r.noFlags = d.every((y) => !y.behavior);
+    const p = FaridaTablet.prompt('Aoede', 'ar', ''), core = FaridaTablet.apply(FaridaVoice.dialPrompt('Aoede'));
+    r.core = core.split('\n').filter((l) => l.length > 30 && !/المرة دي/.test(l)).every((l) => p.includes(l));   // the hello / goodbye line is picked at random each time r.lock = /RESPOND IN EGYPTIAN/.test(p);
+    r.models = JSON.stringify(Talk.S.models.slice(0, 3));
+    window.__posts = []; Talk.S.sentCmds = [];
+    r.z = JSON.stringify(await Talk.tool({ name: 'send_command', args: { command: 'شغّل كرتون زوتوبيا على التلفزيون' } }));
+    r.c = JSON.stringify(await Talk.tool({ name: 'send_command', args: { command: 'شغلي الكاميرات على التلفزيون' } }));
+    r.h = Talk.hb().hng; r.lat = Talk.hb().lat;
+    return r;
+  });
+  const zc = (nas.posts || []).filter((x) => x.path === 'farida/cmd').map((x) => x.body && x.body.text);
+  check(eq.keys === 'contextWindowCompression,tools' && eq.dialSame && eq.noFlags && eq.core && !eq.lock, 'I14: her session set up as the phone\'s: ' + JSON.stringify(eq));
+  check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 3, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
   // I12. 24.10 («يفتحلي الصور اللي اخدها للشخص ده … و يسمحلي امسح منهم»): each look carries its key to the NAS (lk), and a
   //      look his phone removed (the NAS's `drop`) goes from her too, never the last one
   const lk = await page.evaluate(() => {

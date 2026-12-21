@@ -328,6 +328,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   ollama) in writing + the tablet's offline voice (`Speak.java`); one person per face (`mergeUnknowns`, `ownerAngle`, `newOk`).
   24.2 (versionCode 33): the photo's countdown ring + the whole screen white before / during the picture (`#flash.full`).
   24.3 (versionCode 33): silent = no sound only; her name still heard, answered in writing (`silw`).
+  24.12 (versionCode 41): the phone's pipeline: setupExtra = tools + sliding window only (no VAD / flags / lock); TV / cartoon commands go to the house; tk `hng` hangs.model, `lat` c.a.r.
   24.11 (versionCode 40): kids: tools `tv_cameras` (act live_on/off) and `cartoon` → ops `farida_kids` / `farida_kid_pics` / `farida_kid_play` (Plex children's items, RAM 6 h), `kids.js` posters + slideshow, 6 new Fx animations, tk `kid`.
   24.10 (versionCode 40): look pictures: tablet → POST /farida/pic (/data/farida_pics/<k>.jpg), `lk` keys in the backup, phone ops `farida_pics` / `farida_pic_del` (`drop` keys, `lp`).
   24.9 (versionCode 39): her own tools first, a face / game / drawing «command» stays on the tablet (`nsc`), `make_faces` (`mfc`), no sleep after a talk while someone is in front.

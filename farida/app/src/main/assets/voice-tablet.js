@@ -121,7 +121,7 @@
     const nm = name(voice);
     let sys = header(nm) + "\n\n" + apply(fv.dialPrompt(voice)) + "\n\n" + footer(String(call || "").trim());
     if (lang === "en") return english(sys, voice);
-    return LOCK + "\n\n" + sys + "\n\n" + LOCK;
+    return sys;   // 24.12: no extra English lock around it: the phone's dial prompt as it is (his «احلي بكتير وواقعي»)
   }
 
   /** DIAL_TOOLS (unchanged, the phone's) + her tablet tools; on the newer Live models the house tools block */
@@ -134,23 +134,18 @@
     // for the house only (anything on her face / screen is hers to do, never sent)
     const SC = "للبيت بس (التلفزيون، النور، المكتب، النت، الكاميرات على التلفزيون، أجهزة البيت): مش لأي حاجة بوشك أو على شاشة التابلت أو لعبة أو رسمة أو صورة، دي بتعمليها إنتي بأدواتك. ";
     const house = dial.map((d) => d.name === "send_command" ? Object.assign({}, d, { description: SC + (d.description || "") }) : d);
-    const decl = tab.map((d) => newer ? Object.assign({}, d, { behavior: "NON_BLOCKING" }) : d)
-      .concat(house.map((d) => newer ? Object.assign({}, d, { behavior: "BLOCKING" }) : d));
+    void newer;   // 24.12: no behavior flags: the phone's tools are sent as they are
+    const decl = tab.concat(house);
     return [{ functionDeclarations: decl }];
   }
 
   /** setup fields per model, deep-merged by live.js (opts.setupExtra) */
   function setupExtra(model, lang) {
-    const x = {
-      tools: tools(model),
-      realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: "START_SENSITIVITY_HIGH", endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
-        prefixPaddingMs: 300, silenceDurationMs: 800 }, activityHandling: "START_OF_ACTIVITY_INTERRUPTS" },
-      contextWindowCompression: { triggerTokens: "16000", slidingWindow: { targetTokens: "8000" } },
-    };
-    if (/gemini-4-live|live-1/.test(model || "")) {
-      x.generationConfig = { speechConfig: { languageCode: lang === "en" ? "en-US" : "ar" }, mediaResolution: "MEDIA_RESOLUTION_LOW" };
-    }
-    return x;
+    // 24.12 (Dec 21, the main chat: the phone's voice is «احلي بكتير وواقعي و تفاعلي اكتر»; the tablet must talk with the
+    // phone's exact pipeline): live.js's own setup as the phone sends it (model, voice, VAD, transcription); only her
+    // tools are added, and the sliding window (a face-to-face talk runs longer than a 4-minute call)
+    void lang;
+    return { tools: tools(model), contextWindowCompression: { triggerTokens: "16000", slidingWindow: { targetTokens: "8000" } } };
   }
 
   // what she shows/says about herself (Egyptian Arabic)

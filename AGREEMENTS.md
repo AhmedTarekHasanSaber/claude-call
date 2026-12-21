@@ -1708,6 +1708,17 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     null = no picture), `farida_pic_del` {id, k}: the look (numbers + picture) leaves the list, its key goes into the
     person's `drop` (≤ 40) so a later backup never brings it back and the tablet drops it too (`applyDrops`, heartbeat
     `lp` sent.dropped.waiting); the last look is refused («امسح الشخص نفسه»). Tests: test_farida2 (pictures), build9_ui I12.
+    24.12 (versionCode 41, Dec 21, from the main chat, TOP PRIORITY: the phone's voice is «احلي بكتير وواقعي و تفاعلي
+    اكتر», «شغلي زوتوبيا» failed several times on the tablet and worked first time on the phone, «بيعلق كتير اوي»): the
+    tablet already ran the phone's live.js + voice-core.js (the same model list from config.json, the same voice from his
+    phone, the same dial prompt and DIAL_TOOLS); what differed was hers on top: her own VAD (silence 800 ms +
+    activityHandling), behavior flags on newer models, a speech languageCode, and an English «RESPOND IN EGYPTIAN ARABIC»
+    lock around the prompt. All gone: `setupExtra` = her tools + the sliding window only, so live.js's setup is the
+    phone's. «زوتوبيا»: 24.9's guard took every «كرتون» / cameras-on-TV command as hers and refused send_command (v39 had
+    no cartoon tool, so nothing happened); now those go to the house like from his phone (only her face / screen / games
+    stay hers). Hangs measured: heartbeat `hng` = hangs (his words, then 8 s with no sound of hers and no tool running)
+    . the Live model; `lat` gained a third number, her reply time after his last words. Test: build9_ui I14 (setup =
+    the phone's, «زوتوبيا» and the cameras reach farida/cmd), voice_ui (no lock).
     24.11 (versionCode 40, Dec 21, he said: «طور فريده تاخد اوامر زي انها تشغل البث الحي للكاميرات عالتلفزيون او انها تشغل
     فيلم كارتون للاولاد فالبيت علي برنامج plex سواء عشوائي او من اختيارهم و تتفاعل معاهم و تطلعلهم صور … و طور من الحركات
     و الانيميشن اللي بتعملهم بوشها بالذات للاطفال»): her tool `tv_cameras` {on} → op act live_on / live_off (only when he
