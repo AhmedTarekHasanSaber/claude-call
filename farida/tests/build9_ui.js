@@ -440,6 +440,22 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   check(tl.first !== 'desk' && tl.mfIdx >= 0 && tl.mfIdx < tl.scIdx && tl.house, 'I11: her tools first, send_command for the house only: ' + JSON.stringify(tl));
   check(JSON.stringify(tl.asks) === JSON.stringify(['tictactoe', 'draw', 'make_faces', 'make_faces', 'take_photo', '', '']) && /tictactoe/.test(tl.res) && !/بعت/.test(tl.res.replace('ماتبعتيش', '').replace('«بعته»', '')), 'I11: a game / a face asked as a «command» is hers: ' + JSON.stringify(tl));
   check(tl.mf === 'ok' && tl.fx >= 2 && tl.hb[0] >= 1 && tl.hb[1] >= 1, 'I11: make_faces plays a show: ' + JSON.stringify(tl));
+  // I12. 24.10 («يفتحلي الصور اللي اخدها للشخص ده … و يسمحلي امسح منهم»): each look carries its key to the NAS (lk), and a
+  //      look his phone removed (the NAS's `drop`) goes from her too, never the last one
+  const lk = await page.evaluate(() => {
+    const C = Faces.C, e = (n) => C.round4(C.unit(Array.from({ length: 128 }, (_, i) => Math.sin(i * n + n))));
+    const p = { id: 'pp-12', name: 'تجربة', role: 'guest', emb: [e(1), e(2), e(3)], notes: [] };
+    Faces.S.people.push(p);
+    const keys = p.emb.map(C.lookKey), cp = Faces.nasCopy(p);
+    const n1 = Faces.applyDrops([{ id: 'pp-12', drop: [keys[1]] }]);
+    const left = p.emb.map(C.lookKey);
+    Faces.applyDrops([{ id: 'pp-12', drop: [keys[0], keys[2]] }]);
+    const r = { keys, same: C.lookKey(e(2)) === keys[1], cp: cp.lk, n1, left, last: p.emb.length, lp: Faces.status().lp };
+    Faces.S.people = Faces.S.people.filter((x) => x !== p);
+    return r;
+  });
+  check(lk.keys.length === 3 && new Set(lk.keys).size === 3 && lk.same && /^[a-z0-9]+$/.test(lk.keys[0]) && JSON.stringify(lk.cp) === JSON.stringify(lk.keys), 'I12: each look has a steady key, sent with the backup: ' + JSON.stringify(lk));
+  check(lk.n1 === 1 && JSON.stringify(lk.left) === JSON.stringify([lk.keys[0], lk.keys[2]]) && lk.last === 1 && /^\d+\.\d+\.\d+$/.test(lk.lp), 'I12: a look removed on his phone goes from her too, never the last: ' + JSON.stringify(lk));
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));
   await b.close();

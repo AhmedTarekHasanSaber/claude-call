@@ -37,6 +37,7 @@ class Farida2(unittest.TestCase):
         agent._FARIDA_MEM.update(list=None, dirty=False, wrote=0.0)
         self.saved.update({k: getattr(agent, k) for k in ("FARIDA_MIND", "FARIDA_MIND_PENDING", "EARS_PORT", "FARIDA_MOVES")})
         agent.FARIDA_MOVES = os.path.join(self.d, "farida_moves.json")
+        self.saved["FARIDA_PICS"] = agent.FARIDA_PICS; agent.FARIDA_PICS = os.path.join(self.d, "farida_pics")
         agent.FARIDA_MIND, agent.FARIDA_MIND_PENDING = os.path.join(self.d, "farida_mind.json"), os.path.join(self.d, "farida_mind_pending.json")
         agent._mind.update(talks=[], heard=[], store=None, dirty=False, last=0.0, day="", n_day=0, off_until=0.0, err="", model="", res="",
                            talk_end=0.0, night="", loaded=False)
@@ -1382,6 +1383,38 @@ class Farida2(unittest.TestCase):
         i = self.ctl_op({"op": "farida_insights"})["farida_insights"]
         self.assertEqual((i["warm"], i["lat_ms"]), ({"made": 5, "used": 3, "dropped": 2}, {"connect": 120, "first_sound": 1900}))
         json.dumps(i)
+
+
+    # -- 24.10 (Dec 21): his phone sees a person's look pictures and removes one --
+    def test_look_pictures_list_and_remove(self):
+        import base64 as b64
+        jpg = b64.b64encode(b"\xff\xd8\xff\xe0" + b"x" * 300).decode()
+        p = self.person("p1", "سامي تجربة", "guest", 3, []); p["lk"] = ["la1", "la2", "la3"]
+        self.assertEqual(self.req("/farida/people", [p], method="PUT")[0], 200)
+        self.assertEqual(agent._farida_people()[0]["lk"], ["la1", "la2", "la3"])
+        for k in ("la1", "la2"): self.assertEqual(self.req("/farida/pic", {"id": "p1", "k": k, "at": 1, "img": jpg})[0], 200)
+        self.assertEqual(self.req("/farida/pic", {"id": "p1", "k": "la1", "img": "bm90IGEganBn"})[0], 400)       # not a JPEG
+        self.assertEqual(self.req("/farida/pic", {"id": "p1", "k": "../x", "img": jpg})[0], 400)                 # a bad key
+        self.assertEqual(self.req("/farida/pic", {"id": "p1", "k": "la1", "img": jpg}, key=OTHER)[0], 403)      # not her
+        self.assertEqual(oct(os.stat(os.path.join(agent.FARIDA_PICS, "la1.jpg")).st_mode & 0o777), "0o600")
+        self.assertIn("error", self.ctl_op({"op": "farida_pics", "id": "p1"}, lan=False))
+        a = self.ctl_op({"op": "farida_pics", "id": "p1"})["farida_pics"]
+        self.assertEqual([(x["k"], bool(x["img"])) for x in a["pics"]], [("la1", True), ("la2", True), ("la3", False)])
+        r = self.ctl_op({"op": "farida_pic_del", "id": "p1", "k": "la2"})
+        self.assertEqual(r["result"], "✓ فريدة شالت الصورة دي")
+        self.assertEqual([x["k"] for x in r["farida_pics"]["pics"]], ["la1", "la3"])
+        self.assertFalse(os.path.exists(os.path.join(agent.FARIDA_PICS, "la2.jpg")))
+        q = agent._farida_people()[0]; self.assertEqual((len(q["emb"]), q["lk"], q["drop"]), (2, ["la1", "la3"], ["la2"]))
+        # the tablet's next backup still holds that look: it stays out; its picture isn't taken again
+        self.assertEqual(self.req("/farida/people", [p], method="PUT")[0], 200)
+        q = agent._farida_people()[0]; self.assertEqual((len(q["emb"]), q["lk"]), (2, ["la1", "la3"]))
+        self.assertTrue(self.req("/farida/pic", {"id": "p1", "k": "la2", "img": jpg})[1].get("dropped"))
+        self.assertFalse(os.path.exists(os.path.join(agent.FARIDA_PICS, "la2.jpg")))
+        self.ctl_op({"op": "farida_pic_del", "id": "p1", "k": "la1"})
+        self.assertIn("آخر صورة", self.ctl_op({"op": "farida_pic_del", "id": "p1", "k": "la3"})["error"])   # the last one stays
+        self.assertIn("error", self.ctl_op({"op": "farida_pic_del", "id": "p1", "k": "nope"}))
+        agent._farida_forget("p1")
+        self.assertEqual(os.listdir(agent.FARIDA_PICS), [])   # his pictures went with him
 
 
 class FaridaEvents(unittest.TestCase):

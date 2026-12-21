@@ -327,6 +327,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   ollama) in writing + the tablet's offline voice (`Speak.java`); one person per face (`mergeUnknowns`, `ownerAngle`, `newOk`).
   24.2 (versionCode 33): the photo's countdown ring + the whole screen white before / during the picture (`#flash.full`).
   24.3 (versionCode 33): silent = no sound only; her name still heard, answered in writing (`silw`).
+  24.10 (versionCode 40): look pictures: tablet → POST /farida/pic (/data/farida_pics/<k>.jpg), `lk` keys in the backup, phone ops `farida_pics` / `farida_pic_del` (`drop` keys, `lp`).
   24.9 (versionCode 39): her own tools first, a face / game / drawing «command» stays on the tablet (`nsc`), `make_faces` (`mfc`), no sleep after a talk while someone is in front.
   24.8 (versionCode 39): a warm Live session connects while the NAS checks her name (`wrm`, `lat`); new faces kept after 3 looks / 2.5 s, guests learn faster.
   24.7 (versionCode 38): his phone controls her (`farida_insights` / `farida_tune` / `farida_act`, Wi-Fi only); conf.json carries `tune` + `acts`, polled every 20 s, acked by heartbeat `act`.

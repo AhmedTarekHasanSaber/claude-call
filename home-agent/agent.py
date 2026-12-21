@@ -1020,8 +1020,8 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             try: n = int(self.headers.get("Content-Length") or 0)
             except ValueError: n = -1
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think"): return self._send(404, {"error": "no"})
-            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p == "/farida/hear"
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic"): return self._send(404, {"error": "no"})
+            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p == "/farida/hear"
                              else 160 * 1024 if p == "/farida/talk" else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
@@ -1030,7 +1030,7 @@ def serve_clips(outside=False):
             except ValueError: return self._send(400, {"error": "not json"})
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
-                               "/farida/think": farida_think_in}[p](obj)
+                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
@@ -7861,7 +7861,8 @@ _farida_sync = {"t": 0.0}
 # her heartbeat (Dec 19, rides home.json): the face pipeline (`fc`) and the talk (`tk`) as k:v pairs. Only how they run:
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
 _FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic", "snp", "unk", "gra", "sad", "tch", "camg", "camn", "camw", "mrg",
-              "sm")   # sm: her smiles back today (build 17)
+              "sm",   # sm: her smiles back today (build 17)
+              "lp")   # 24.10: look pictures sent . looks removed from his phone . pictures waiting
 _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn",   # sn: her person events (build 22)
                "pol", "qd", "eto", "eer", "emx", "pup", "vf", "sil", "nm",   # build 23: her talk's newer counters (numbers / short tokens)
@@ -8756,11 +8757,13 @@ except Exception: pass
 
 def _farida_soft(a, b):
     """only looks (emb) and seen times differ"""
-    strip = lambda L: [{k: v for k, v in p.items() if k not in ("emb", "seen_at", "icon", "icon_at", "icon_sc")} for p in L]   # (a new icon: soft too)
+    strip = lambda L: [{k: v for k, v in p.items() if k not in ("emb", "lk", "seen_at", "icon", "icon_at", "icon_sc")} for p in L]   # (a new icon: soft too)
     return strip(a) == strip(b)
 
 def _farida_txt(x, n):
     return re.sub(r"[\x00-\x1f<>]", " ", str(x or "")).strip()[:n]
+
+_LOOK_K = re.compile(r"[a-z0-9]{2,24}")
 
 def _farida_people_check(lst):
     """The tablet's list, checked and made tidy (floats to 4 decimals). Raises ValueError (English: it's the tablet's code
@@ -8797,6 +8800,8 @@ def _farida_people_check(lst):
         row = {"id": pid, "name": name, "role": p["role"], "emb": clean, "seen_at": num(p.get("seen_at"), "seen_at"),
                "met_at": num(p.get("met_at"), "met_at"), "notes": [n for n in notes if n][-FARIDA_NOTES_N:],
                "who": _farida_txt(who, 200), "how": _farida_txt(how, 300), "info_at": num(p.get("info_at"), "info_at")}
+        lk = p.get("lk")   # 24.10: each look's key (its picture), aligned with emb
+        if isinstance(lk, list) and len(lk) == len(clean) and all(isinstance(k, str) and _LOOK_K.fullmatch(k) for k in lk): row["lk"] = list(lk)
         if p.get("unk") and p["role"] != "owner": row["unk"] = 1   # build 23: a face she kept with no name yet («غير معروف»)
         if p.get("name_at"): row["name_at"] = num(p.get("name_at"), "name_at")
         ic = p.get("icon")   # build 23: a small JPEG of their face (left out quietly when it isn't one)
@@ -8818,6 +8823,11 @@ def _farida_people_put(lst):
         have = {p.get("id"): p for p in _farida_people()}
         for p in lst:
             o = have.get(p["id"])
+            if o and o.get("drop"):   # 24.10: looks he removed on his phone stay out (until the tablet drops them too)
+                p["drop"] = list(o["drop"])
+                if p.get("lk"):
+                    keep = [i for i, k in enumerate(p["lk"]) if k not in p["drop"]]
+                    if keep and len(keep) != len(p["lk"]): p["emb"], p["lk"] = [p["emb"][i] for i in keep], [p["lk"][i] for i in keep]
             if o and (o.get("info_at") or 0) > (p.get("info_at") or 0):
                 p.update(who=o.get("who", ""), how=o.get("how", ""), info_at=o.get("info_at") or 0)
                 if o.get("role") in ("family", "guest") and p["role"] != "owner": p["role"] = o["role"]
@@ -8868,12 +8878,88 @@ def _farida_person_set(pid, who, how, role, name=None):
     diag("farida people: his words about one person saved from the phone")
     return True
 
+# ---- 24.10 (Dec 21, he asked on his phone: «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي
+# امسح منهم عشان لو في صور مش مناسبه»): the tablet sends a picture of each look she keeps (POST /farida/pic, once, a
+# 192 px JPEG ≤ 30 KB), filed by the look's key in FARIDA_PICS (one small write per new look, never rewritten). His
+# phone (the home Wi-Fi only) lists a person's pictures (`farida_pics`) and removes one (`farida_pic_del`): the look
+# (picture + numbers) goes from the list, its key is kept in the person's `drop` (≤ 40) so the tablet drops it too and
+# it is never put back. The last look of a person stays (removing the person is «انساه»).
+FARIDA_PICS = "/data/farida_pics"
+FARIDA_PIC_MAX = 40000
+
+def _pic_path(k):
+    if not isinstance(k, str) or not _LOOK_K.fullmatch(k): raise ValueError("bad picture key")
+    return os.path.join(FARIDA_PICS, k + ".jpg")
+
+def _pic_rm(k):
+    try: os.remove(_pic_path(k))
+    except (OSError, ValueError): pass
+
+def farida_pic_in(obj):
+    """POST /farida/pic {id, k, at, img} (the gate already passed)"""
+    if not isinstance(obj, dict): return 400, {"error": "an object expected"}
+    pid, k, img = obj.get("id"), obj.get("k"), obj.get("img")
+    if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", pid): return 400, {"error": "bad id"}
+    try: path = _pic_path(k)
+    except ValueError as e: return 400, {"error": str(e)}
+    if not isinstance(img, str) or not 0 < len(img) <= FARIDA_PIC_MAX or not re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", img): return 400, {"error": "img: a JPEG in base64"}
+    try: raw = base64.b64decode(img, validate=True)
+    except Exception: return 400, {"error": "img: a JPEG in base64"}
+    if raw[:3] != b"\xff\xd8\xff": return 400, {"error": "img: a JPEG in base64"}
+    with _farida_lock:
+        for p in _farida_people():
+            if p.get("id") == pid and k in (p.get("drop") or []): return 200, {"ok": True, "dropped": True}   # removed by him
+    if os.path.exists(path): return 200, {"ok": True, "had": True}   # the same look: never written again
+    try:
+        os.makedirs(FARIDA_PICS, exist_ok=True)
+        tmp = path + ".tmp"
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as fh: fh.write(raw)
+        os.replace(tmp, path)
+    except OSError as e: return 500, {"error": str(e)[:80]}
+    return 200, {"ok": True}
+
+def _farida_pics(pid):
+    for p in _farida_people():
+        if p.get("id") != pid: continue
+        lk, out = p.get("lk") or [], []
+        for k in lk:
+            img, at = None, None
+            try:
+                path = _pic_path(k)
+                with open(path, "rb") as fh: img = base64.b64encode(fh.read()).decode()
+                at = int(os.path.getmtime(path))
+            except (OSError, ValueError): pass
+            out.append({"k": k, "img": img, "at": at})
+        if not lk: out = [{"k": None, "img": None, "at": None} for _ in p.get("emb") or []]
+        return {"id": pid, "pics": out}
+    raise ValueError("مين؟ الشخص ده مش في القايمة")
+
+def _farida_pic_del(pid, k):
+    if not isinstance(pid, str) or not isinstance(k, str): raise ValueError("which picture?")
+    with _farida_lock:
+        lst = _farida_people()
+        p = next((x for x in lst if x.get("id") == pid), None)
+        if not p: raise ValueError("مين؟ الشخص ده مش في القايمة")
+        lk = p.get("lk") or []
+        if k not in lk: raise ValueError("الصورة دي مش موجودة")
+        if len(lk) <= 1: raise ValueError("دي آخر صورة ليه: لو عايز تمسحه خالص امسح الشخص نفسه")
+        i = lk.index(k)
+        p["emb"] = [e for j, e in enumerate(p.get("emb") or []) if j != i]; p["lk"] = [x for j, x in enumerate(lk) if j != i]
+        p["drop"] = ((p.get("drop") or []) + [k])[-40:]
+        _farida_people_save(lst)
+    _pic_rm(k)
+    diag(f"farida people: one look removed from the phone ({len(p['lk'])} left)")
+    return _farida_pics(pid)
+
 def _farida_forget(pid):
     """The phone's «انساه»: out of the backup now, and into conf "forget" (v bumps) so the tablet drops him too. → found"""
     if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", pid): raise ValueError("مين؟ الاسم ده مش في القايمة")
     with _farida_lock:
         lst = _farida_people(); keep = [p for p in lst if p.get("id") != pid]
         if len(keep) != len(lst): _farida_people_save(keep)
+        for p in lst:
+            if p.get("id") == pid:
+                for k in p.get("lk") or []: _pic_rm(k)   # 24.10: his pictures go with him
         c = _farida_conf()
         if pid not in c["forget"]:
             c["forget"] = (c["forget"] + [pid])[-50:]; c["v"] += 1; _farida_conf_write(c)
@@ -11189,6 +11275,14 @@ def devices(msg, out=None):
             v, changed = _farida_conf_set(req.get("conf"))
             st({"id": rid, "kind": "devices", "result": "✓ إعدادات فريدة وصلت للـ NAS" if changed else "✓ إعدادات فريدة زي ما هي على الـ NAS",
                 "farida_conf": {"v": v, "key": bool(_farida_conf()["key"])}, "state": devices_state()}); return
+        if op in ("farida_pics", "farida_pic_del"):   # 24.10: a person's look pictures on his phone (the home Wi-Fi only)
+            if not msg.get("_lan") or msg.get("_farida"):
+                diag(f"{op} refused: not on the Wi-Fi")
+                st({"id": rid, "kind": "devices", "error": "صور فريدة بتتفتح على واي فاي البيت بس"}); return
+            try:
+                if op == "farida_pics": st({"id": rid, "kind": "devices", "farida_pics": _farida_pics(req.get("id"))}); return
+                st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_del(req.get("id"), req.get("k")), "result": "✓ فريدة شالت الصورة دي"}); return
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
         if op in ("farida_insights", "farida_tune", "farida_act"):   # 24.7: his phone's controls and insights on her (the home Wi-Fi only)
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")

@@ -113,6 +113,13 @@
     while (person.emb.length > max) person.emb.splice(1, 1);
     return true;
   }
+  /** 24.10: a look's key: FNV-1a of its stored numbers (round4 + unit, as kept), base 36. The NAS files its picture by it */
+  function lookKey(e) {
+    const s = (e || []).join(",");
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return "l" + h.toString(36) + (e && e.length ? Math.round(Math.abs(e[0]) * 1e4).toString(36) : "0");
+  }
   /** is this face good enough to learn or judge: big enough, sure enough, looking at her (yaw from the nose) */
   function clear(f, minW) {
     if (!f || f.score < .8 || f.w < (minW || 40)) return false;
@@ -151,7 +158,7 @@
   const sameName = (a, b) => { const x = norm(a).replace(/ /g, ""), y = norm(b).replace(/ /g, ""); return !!x && x === y; };
 
   const api = { SAME, TEMPLATE, MAX_EMB, MAX_NOTES, detectInput, decode, nms, iou, similarity, align, embedInput, unit, cosine, round4,
-    match, addEmb, clear, addFact, forgetFact, norm, sameName, lmPoints };
+    match, addEmb, lookKey, clear, addFact, forgetFact, norm, sameName, lmPoints };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.FacesCore = api;
 })(typeof self !== "undefined" ? self : this);

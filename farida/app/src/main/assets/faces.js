@@ -120,6 +120,7 @@
     t.snapped = true;
     const p = { id: uid(), name: UNK_NAME, unk: 1, role: "guest", emb: [], met_at: Math.floor(now / 1000), seen_at: Math.floor(now / 1000), notes: [] };
     for (const e of t.embs) C.addEmb(p, e);
+    lookPics(p, p.emb.length, t);   // 24.10
     const ic = iconOf(t);
     if (ic) { p.icon = ic; p.icon_at = Math.floor(now / 1000); p.icon_sc = 0; S.icons = (S.icons || 0) + 1; }   // a better look replaces it later
     S.people.push(p); t.pid = p.id; t.cand = p.id; t.greeted = true; S.greet[p.id] = now; saveGreet();
@@ -208,12 +209,68 @@
   }
   /** what the NAS keeps of a person: no use counts; the owner's first look + his 11 most used (the newest of a tie) */
   function nasCopy(p) {
-    const o = Object.assign({}, p); delete o.use;
+    const o = Object.assign({}, p); delete o.use; delete o.drop;
     if (p.role === "owner" && p.emb.length > NAS_EMB) {
       const u = p.use || [], idx = p.emb.map((e, i) => i).slice(1).sort((a, b) => (u[b] || 0) - (u[a] || 0) || b - a).slice(0, NAS_EMB - 1);
       o.emb = [0].concat(idx.sort((a, b) => a - b)).map((i) => p.emb[i]);
     }
+    o.lk = (o.emb || []).map(C.lookKey);   // 24.10: each look's key (its picture on the NAS)
     return o;
+  }
+  // ---- 24.10 (Dec 21, «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده … و يسمحلي امسح منهم»): a picture with each
+  //      look she keeps (192 px JPEG, ≤ 30 KB) goes to her NAS once (POST farida/pic, filed by the look's key); a look he
+  //      removed on his phone comes back in the NAS's list as the person's `drop` keys: off here too (never learnt again)
+  const PIC_PX = 192, PIC_MAX = 30000;
+  S.picQ = []; S.picsSent = 0; S.picsDropped = 0;
+  function picOf(t) {
+    const v = window.Senses && Senses.video;
+    if (!v || !v.videoWidth || !t || !t.box || !S.fw) return "";
+    const sx = v.videoWidth / S.fw, sy = v.videoHeight / S.fh, b = t.box;
+    const side = Math.min(v.videoWidth, v.videoHeight, Math.max(b.w * sx, b.h * sy) * 1.6);
+    const cx = (b.x + b.w / 2) * sx, cy = (b.y + b.h * .45) * sy;
+    const x0 = Math.max(0, Math.min(v.videoWidth - side, cx - side / 2)), y0 = Math.max(0, Math.min(v.videoHeight - side, cy - side / 2));
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = PIC_PX;
+      const g = c.getContext("2d"); g.translate(PIC_PX, 0); g.scale(-1, 1);
+      g.drawImage(v, x0, y0, side, side, 0, 0, PIC_PX, PIC_PX);
+      for (const q of [.75, .6, .45]) { const u = c.toDataURL("image/jpeg", q), d = u.slice(u.indexOf(",") + 1); if (d.length <= PIC_MAX) return d; }
+    } catch (e) {}
+    return "";
+  }
+  /** the last n looks of p were just added from track t: their picture to the NAS */
+  function lookPics(p, n, t) {
+    if (!p || !n || !t || !p.emb || !p.emb.length) return;
+    const img = picOf(t); if (!img) return;
+    const at = Math.floor(Date.now() / 1000);
+    for (const e of p.emb.slice(-n)) S.picQ.push({ id: p.id, k: C.lookKey(e), at, img });
+    if (S.picQ.length > 40) S.picQ.splice(0, S.picQ.length - 40);
+    picFlush();
+  }
+  async function picFlush() {
+    if (S.picBusy || !S.picQ.length || !(window.Talk && Talk.nasPost)) return;
+    S.picBusy = true;
+    try {
+      while (S.picQ.length) {
+        const x = S.picQ[0];
+        try { await Talk.nasPost("farida/pic", x, 20000); S.picsSent++; }
+        catch (e) { if (!(e && e.code >= 400 && e.code < 500)) { setTimeout(picFlush, 120000); return; } }   // a refused one is dropped
+        S.picQ.shift();
+      }
+    } finally { S.picBusy = false; }
+  }
+  /** the NAS's list: the looks his phone removed (`drop` keys) go here too */
+  function applyDrops(remote) {
+    let n = 0;
+    for (const r of remote || []) {
+      const d = r && Array.isArray(r.drop) ? r.drop : [];
+      const p = d.length && S.people.find((x) => x.id === r.id);
+      if (!p || !p.emb) continue;
+      let m = 0;
+      for (let i = p.emb.length - 1; i >= 0; i--) if (p.emb.length > 1 && d.includes(C.lookKey(p.emb[i]))) { p.emb.splice(i, 1); if (p.use) p.use.splice(i, 1); m++; }
+      if (m) { n += m; changed(p); }
+    }
+    if (n) { S.picsDropped += n; log("looks removed from his phone: " + n); }
+    return n;
   }
   /** his phone's newer «مين ده / دوره / تتعامل معاه ازاي» onto the tablet's own copy → changed */
   function takeInfo(remote) {
@@ -274,7 +331,7 @@
   async function push() {
     clearTimeout(S.pushT);
     if (!S.dirty && !S.dirtySeen) return;
-    try { const rm = await nasGet(); dropRemoved(rm); takeInfo(rm); } catch (e) { /* the NAS answers the PUT or not */ }   // never bring back whom his phone removed
+    try { const rm = await nasGet(); dropRemoved(rm); applyDrops(rm); takeInfo(rm); } catch (e) { /* the NAS answers the PUT or not */ }   // never bring back whom his phone removed
     const list = backupList();
     S.dirty = S.dirtySeen = false;
     const code = await nasPut(list);
@@ -304,7 +361,7 @@
       S.synced = remote.map((p) => p.id); try { localStorage.setItem("facesSynced", JSON.stringify(S.synced)); } catch (e) {}
       log("restored " + remote.length + " people from the NAS"); emit("change"); return;
     }
-    n += dropRemoved(remote);
+    n += dropRemoved(remote); n += applyDrops(remote);   // 24.10
     n += takeInfo(remote);
     for (const p of remote) if (!byId(p.id) && !(S.joined && S.joined.has(p.id))) { S.people.push(p); save(p); n++; }   // 24.1: one she joined stays joined
     if (n) { log("sync: " + n + " changed from the NAS"); emit("change"); }
@@ -372,7 +429,7 @@
         // every 30 s (was 2 min), so a guest named a minute ago is known from other angles soon; then as before
         const fewLooks = !own && (m.person.emb || []).length < 8;
         const bar = own ? (twice ? OWNER_LEARN_TWICE : OWNER_LEARN) : fewLooks ? .44 : .5;
-        if (t.clear && m.score >= bar && now - (la[m.person.id] || 0) > (fewLooks ? 30000 : 120000) && (own ? ownerAdd(m.person, [emb]) : C.addEmb(m.person, emb, C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); }
+        if (t.clear && m.score >= bar && now - (la[m.person.id] || 0) > (fewLooks ? 30000 : 120000) && (own ? ownerAdd(m.person, [emb]) : C.addEmb(m.person, emb, C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); lookPics(m.person, 1, t); }
       }
       t.cand = m.person.id;
     } else { t.cand = null; if (t.clear) t.unknownN++; if (t.pid && m.score < .25) t.pid = null; }
@@ -514,6 +571,7 @@
       S.people = S.people.filter((p) => p !== was); drop(was.id);
     }
     const added = ownerAdd(o, t.embs);
+    lookPics(o, added, t);   // 24.10
     t.pid = o.id; t.greeted = true; t.cand = o.id; S.greet[o.id] = now; saveGreet();
     S.enroll = null; pend(0);
     changed(o);
@@ -564,7 +622,7 @@
       else if (u && u.unk) mergeInto(u, p);   // she already knew that name: one person (the unnamed looks, icon and notes go to them)
       if (!p) { p = { id: uid(), name: nm, role: "guest", emb: [], met_at: Math.floor(now / 1000), seen_at: Math.floor(now / 1000), notes: [], name_at: Math.floor(now / 1000) }; S.people.push(p); }
       if (!p.icon) { const ic = iconOf(t); if (ic) { p.icon = ic; p.icon_at = Math.floor(now / 1000); p.icon_sc = 0; } }
-      for (const e of t.embs) C.addEmb(p, e);
+      { const n0 = (p.emb || []).length; for (const e of t.embs) C.addEmb(p, e); lookPics(p, Math.max(0, (p.emb || []).length - n0) || 1, t); }   // 24.10
       t.pid = p.id; t.cand = p.id; t.greeted = true; S.greet[p.id] = now; saveGreet();
       changed(p); endPolice("met");
       Face.chirp && Face.chirp([[620, 900, .09], [900, 1250, .11]]);
@@ -815,7 +873,7 @@
   setInterval(() => { const now = Date.now(); for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p) seen(t, p, now, false); } }, 60000);
 
   window.Faces = {
-    S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync,
+    S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy,
     /** build 20 (mind.js): the people she knows in front now (ids; no names) */
     presentIds() { const out = []; for (const t of S.tracks) if (t.pid && byId(t.pid) && !out.includes(t.pid)) out.push(t.pid); return out; },
     /** build 20 (mind.js): a fact he removed on his phone, off her own notes → removed */
@@ -835,7 +893,7 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0,
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length,
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },

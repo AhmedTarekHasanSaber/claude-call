@@ -462,8 +462,9 @@ public class MainActivity extends Activity {
             final boolean people = "farida/people".equals(path);
             final boolean hear = "farida/hear".equals(path);   // build 20: her ears on the NAS
             final boolean mind = "farida/talk".equals(path) || "farida/mind".equals(path);   // build 20: her memory
-            final boolean ok = "farida/cmd".equals(path) || "farida/devices".equals(path) || people || hear || mind;
-            final int most = "farida/devices".equals(path) ? 130000 : people ? 30000 : hear || mind ? 20000 : 15000;
+            final boolean pic = "farida/pic".equals(path);   // 24.10: a picture of a look she kept (his phone shows them)
+            final boolean ok = "farida/cmd".equals(path) || "farida/devices".equals(path) || people || hear || mind || pic;
+            final int most = "farida/devices".equals(path) ? 130000 : people ? 30000 : hear || mind || pic ? 20000 : 15000;
             final int ms = waitMs > 0 ? Math.max(3000, Math.min(most, waitMs - 1500)) : most;
             new Thread(() -> {
                 Nas.Res r = ok ? Nas.post(MainActivity.this, path, json, ms, people ? "PUT" : "POST") : new Nas.Res();

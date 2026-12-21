@@ -1691,6 +1691,14 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     tool `make_faces` (funny / cute / surprised / scary / crazy / copy: ~5 s of eye moods + animations, `mfc`) and a
     footer rule to play with children. After a talk her eyes close only when nobody was seen in the last 2 min, and open
     again when someone comes in front. Tests: build9_ui I11, faces_test (guests learn ≥ .44 below 8 looks).
+    24.10 (versionCode 40, Dec 21, asked of the farida-mobile thread: «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص
+    ده اقلب فيهم و يسمحلي امسح منهم عشان لو في صور مش مناسبه»): each look she keeps has a key (`FacesCore.lookKey`, a
+    hash of its stored numbers) sent with the backup as `lk` (aligned with emb); its picture (192 px JPEG ≤ 30 KB) goes
+    once to POST /farida/pic (Java allows the path) and is filed as /data/farida_pics/<k>.jpg (mode 600, written once,
+    never rewritten; a person's go with «انساه»). Phone ops (Wi-Fi only): `farida_pics` {id} → pics [{k, img, at}] (img
+    null = no picture), `farida_pic_del` {id, k}: the look (numbers + picture) leaves the list, its key goes into the
+    person's `drop` (≤ 40) so a later backup never brings it back and the tablet drops it too (`applyDrops`, heartbeat
+    `lp` sent.dropped.waiting); the last look is refused («امسح الشخص نفسه»). Tests: test_farida2 (pictures), build9_ui I12.
     24.5b (versionCode 36): `FacesCore.sameName` ignores spaces too (and diacritics, أ/ا ى/ي ة/ه as before), the same rule as his phone's picker (farida-mobile UI 279), so what the phone says will join, the tablet joins.
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
