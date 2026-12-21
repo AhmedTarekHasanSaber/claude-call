@@ -1233,6 +1233,7 @@ I18N.add({
 "دوسة الزرار": "Button press",
 "دي آخر صورة ليه": "This is the last picture",
 "دي آخر صورة ليه: فريدة مش هتعرفه تاني لحد ما تشوفه من جديد. أمسحها؟": "This is the last picture: Farida won't know them until she sees them again. Delete it?",
+"دي آخر صورة ليه: لو عايز تمسحه خالص امسح الشخص نفسه": "This is their last picture: to remove them completely, delete the person",
 "دي آخر نسخة محفوظة": "This is the last saved copy",
 "دي آخر نسخة من": "This is the latest copy from",
 "دي آخر نسخة من {}، الـ NAS مش بيرد دلوقتي": "This is the last copy from {}; the NAS isn't answering now",

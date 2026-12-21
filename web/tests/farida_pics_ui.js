@@ -9,7 +9,7 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
   const cmds = [], posted = [], outs = [];
-  let pics = [{ k: 'a', img: JPG, at: 1766300000 }, { k: 'b', img: JPG, at: 1766310000 }, { k: 'c', img: null, at: 0 }];
+  let pics = [{ k: 'a', img: JPG, at: 1766300000 }, { k: 'b', img: JPG, at: 1766310000 }, { k: null, img: null, at: null }];
   const people = [{ id: 'p1', name: 'ليان تجربة', role: 'family', pics: 3, icon: JPG.repeat(1), seen_at: Date.now() / 1000 - 60, notes: 1 }];
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
@@ -68,6 +68,16 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   if (await p.$('.fpbig') || !(await p.$('.fpics'))) errs.push('back from the big view did not land on the grid');
   await p.click('.sheetback button'); await p.waitForTimeout(700);
   if (await p.$('.fpics') || !(await p.$('.nav [data-t=farida].on'))) errs.push('back from the grid did not land on her tab');
+  // an old look with no key: shown, its delete off; the last one is never sent
+  await p.click('#fppl .fpface[data-fid=p1]'); await p.waitForSelector('.fpics .fpth', { timeout: 20000 }).catch(() => {});
+  await p.click('.fpics .fpth[data-i="1"]'); await p.waitForTimeout(700);
+  if (!(await p.$eval('#fpbdel', (e) => e.disabled))) errs.push('an old look (k null) can be deleted');
+  await p.click('.sheetback button'); await p.waitForTimeout(600);
+  pics = [{ k: 'z', img: null, at: null }]; await p.click('.sheetback button'); await p.waitForTimeout(600);
+  await p.click('#fppl .fpface[data-fid=p1]'); await p.waitForSelector('.fpics .fpth', { timeout: 20000 }).catch(() => {});
+  await p.click('.fpics .fpth[data-i="0"]'); await p.waitForTimeout(700); n = fc();
+  await p.click('#fpbdel'); await p.waitForTimeout(600);
+  if (fc() !== n) errs.push('the last picture was sent for deleting');
   if (posted.some((x) => /farida_/.test(x))) errs.push('farida went to ntfy');
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

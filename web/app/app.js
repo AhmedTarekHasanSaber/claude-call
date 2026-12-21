@@ -3234,7 +3234,7 @@
     let pics = [];
     const when = (at) => at ? new Date(at * 1000).toLocaleString(LOC(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
     const draw = (d) => {
-      pics = (Array.isArray(d.pics) ? d.pics : []).filter((x) => x && x.k != null);
+      pics = (Array.isArray(d.pics) ? d.pics : []).filter((x) => x && typeof x === "object");   // k null = an old look: shown, never deleted
       const st = m.querySelector("#fpxst"), g = m.querySelector("#fpxg"); if (!st) return;
       st.className = "wrap"; st.textContent = pics.length ? "فريدة واخدة " + pics.length + " صورة. دوس على صورة تكبّرها وتقلّب فيهم" : "مفيش صور محفوظة ليه";
       g.innerHTML = pics.map((x, i) => `<button class="fpth" data-i="${i}">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}</button>`).join("");
@@ -3243,28 +3243,30 @@
     const bigView = (at) => {
       const v = document.createElement("div");
       v.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fpbig"><div><h3><span data-noi18n dir="auto">${esc(nm)}</span> <small id="fpbn"></small></h3>
-        <div class="fpstrip" dir="ltr">${pics.map((x) => `<div class="fpslide" data-k="${esc(String(x.k))}">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}</div>`).join("")}</div>
+        <div class="fpstrip" dir="ltr">${pics.map((x) => `<div class="fpslide">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}</div>`).join("")}</div>
         <small class="wrap" id="fpbw"></small>
         <button class="opt fpdel" id="fpbdel">${P.trash} امسح الصورة دي</button></div></div>`;
       document.body.appendChild(v);
       const strip = v.querySelector(".fpstrip");
       const cur = () => Math.max(0, Math.min(pics.length - 1, Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth))));
       const label = () => { const i = cur(), x = pics[i]; v.querySelector("#fpbn").textContent = pics.length ? (i + 1) + " من " + pics.length : "";
-        v.querySelector("#fpbw").textContent = x && x.at ? "اتصوّرت " + when(x.at) : ""; };
+        v.querySelector("#fpbw").textContent = x && x.at ? "اتصوّرت " + when(x.at) : "";
+        v.querySelector("#fpbdel").disabled = !x || x.k == null; };
       const go = () => { strip.scrollLeft = at * strip.clientWidth; label(); };
       go(); requestAnimationFrame(go);
       strip.onscroll = label;
       v.querySelector("#fpbdel").onclick = async (e) => {
-        const i = cur(), x = pics[i]; if (!x || FaridaTab.busy) return;
-        if (!confirm(tr(pics.length === 1 ? "دي آخر صورة ليه: فريدة مش هتعرفه تاني لحد ما تشوفه من جديد. أمسحها؟" : "فريدة هتنسى الصورة دي خالص. أمسحها؟"))) return;
+        const i = cur(), x = pics[i]; if (!x || x.k == null || FaridaTab.busy) return;
+        if (pics.length === 1) { toast("دي آخر صورة ليه: لو عايز تمسحه خالص امسح الشخص نفسه"); return; }   // the NAS keeps the last look
+        if (!confirm(tr("فريدة هتنسى الصورة دي خالص. أمسحها؟"))) return;
         FaridaTab.busy = true; e.currentTarget.disabled = true;
         try {
           const [msg, d] = await FaridaTab.picDel(p.id, x.k); toast(msg); draw(d);
           if (!pics.length) { v.remove(); return; }
-          strip.querySelector(`.fpslide[data-k="${CSS.escape(String(x.k))}"]`)?.remove();
+          const sl = strip.children[i]; if (sl) sl.remove();
           at = Math.min(i, pics.length - 1); go();
         } catch (er) { toast(/[\u0600-\u06FF]/.test(er.message) ? er.message : tr("فريدة مقبلتش تمسح الصورة دي")); }
-        finally { FaridaTab.busy = false; const b = v.querySelector("#fpbdel"); if (b) b.disabled = false; }
+        finally { FaridaTab.busy = false; if (v.isConnected) label(); }
       };
     };
     FaridaTab.pics(p.id).then(draw).catch((e) => { const st = m.querySelector("#fpxst"); if (st) { st.className = "wrap warn"; st.textContent = e.message; } });
