@@ -333,6 +333,9 @@
   let lastN = -1, still = 0;
   setInterval(() => {
     if (Ears.state !== "on") { still = 0; return; }
+    // 24.18 (Dec 21 20:25: asleep, the frames stopped by design, this took it for a dead worklet and moved her to the old
+    // processor for good, «on-script-warn»): asleep or his mic closed (24.16) = no frames on purpose, never a fault
+    if (window.FaridaAsleep || Ears.muted) { still = 0; lastN = Ears.n; return; }
     still = Ears.n === lastN ? still + 1 : 0; lastN = Ears.n;
     if (still === 2) { warn("no frames (" + (Ears.tap || "?") + ")"); try { window.FaridaDiag && FaridaDiag.add("ears", "the mic gives no sound frames (" + (Ears.tap || "?") + ", " + (Ears.rate || "?") + " Hz)"); } catch (x) {} }
     if (Ears.rawTap && Ears.n - srcN > 250 && Ears.rawDb(Ears.n - 250, Ears.n) === null) warn("raw: no level (" + Ears.rawTap + ")");

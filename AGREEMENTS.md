@@ -1737,6 +1737,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     lens (mirror.js): while she works out a face, her right eye is a magnifying glass (rim + handle, the face zoomed
     and searched, a light sweeping), flashing gold when she knows them. Heartbeat fc `lrn`. Tests: test_farida2
     (learn), build9_ui I16. The phone's screens for it are the farida-mobile thread's.
+    24.18 (versionCode 43, Dec 21): her ears' watchdog took the frames stopping while asleep (and, from 24.16, while his
+    tap closed her mic) for a dead worklet and moved her to the old ScriptProcessor for good (20:25 «on-script-warn»):
+    asleep / muted now reset it. Test: build9_ui I15 (16 s closed, the tap stays).
     24.17 (versionCode 42, Dec 21, he said: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص
     تاني صح»): phone op `farida_pic_move` {id, k, to} (Wi-Fi only): the look (numbers + picture) leaves the wrong
     person (its key in their `drop`, the tablet drops it) and joins the right one (`got` [{k, e}] ≤ 40 + emb/lk); a

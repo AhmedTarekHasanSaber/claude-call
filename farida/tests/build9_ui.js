@@ -528,10 +528,13 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     const d0 = Ears.mutedDrop; Ears.feed ? 0 : 0;
     await new Promise((ok) => setTimeout(ok, 400)); r.dropped = Ears.mutedDrop - d0 >= 0; r.kept = localStorage.getItem('faridaMicOff');
     r.hb1 = Talk.hb().mut; r.state = Talk.S.state === st0 || Talk.S.state === 'idle';
+    const tap0 = Ears.tap, why0 = Ears.why || ''; await new Promise((ok) => setTimeout(ok, 16000));   // 24.18: closed on purpose: never taken for a dead mic
+    r.tapSame = Ears.tap === tap0 && !/no frames/.test((Ears.why || '').replace(why0, ''));
     el.click(); await new Promise((ok) => setTimeout(ok, 200));
     r.on = !Ears.muted && !el.classList.contains('off') && /دقيقة/.test(el.textContent) && !localStorage.getItem('faridaMicOff'); r.hb2 = Talk.hb().mut;
     return r;
   });
+  check(mu.tapSame, 'I15: a closed mic is not a dead mic (the worklet stays): ' + JSON.stringify(mu));
   check(mu.off && mu.cls && mu.txt === 'المايك مقفول' && mu.pe === 'auto' && mu.kept === '1' && mu.hb1 === '1.1' && mu.state, 'I15: a tap closes her mic: ' + JSON.stringify(mu));
   check(mu.on && mu.hb2 === '0.2', 'I15: a tap opens it again: ' + JSON.stringify(mu));
   // I16. 24.15 («زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص … عدسه كده كانها محقق»): conf.meet makes her
