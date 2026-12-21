@@ -3159,6 +3159,10 @@
     // the people she knows (names, who they are, how many pictures; no faces): from the NAS's copy of her list, the Wi-Fi only
     PPL_OFF: "مش لاقي الـ NAS دلوقتي. جرّب تاني بعد شوية",
     async people() { return (await this.lan({ op: "farida_people" }, this.PPL_OFF)).farida_people || []; },
+    // Dec 21 (he asked: «عايز اقدر اضيف اشخاص … و يبقي في زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص»):
+    // {id} = learn the face of someone she knows again; {name, who, how, role} = someone new; she takes the next clear face
+    // that isn't his within 3 min. The owner's face is «عرّفها عليّا» only.
+    async learn(o) { const b = await this.lan(Object.assign({ op: "farida_learn" }, o), this.PPL_OFF); return [b.result || "✓ فريدة مستنياه يقف قدامها (٣ دقايق)", b.farida_people || null]; },
     async forget(id) { const b = await this.lan({ op: "farida_forget", id }, this.PPL_OFF); return [b.result || "✓ فريدة هتنساه", b.farida_people || []]; },
     // build 16 (he asked Dec 20): what he says about someone, «مين ده / دوره / تتعامل معاه ازاي»; فريدة takes it at her next sync
     async about(id, who, how, role, name) { const b = await this.lan({ op: "farida_person", id, who, how, role, ...(name ? { name } : {}) }, this.PPL_OFF); return [b.result || "✓ فريدة هتعرف ده عنه", b.farida_people || []]; },
@@ -3385,12 +3389,37 @@
     // her people: one row each (his names stay as he wrote them: no translating), forget = asks first
     const pplDraw = (list) => {
       const card = q("fppl"); if (!card) return;
-      card.querySelectorAll(".fprow, .fpedit").forEach((e) => e.remove());
+      card.querySelectorAll(".fprow, .fpedit, .fpaddrow").forEach((e) => e.remove());
       const ps = q("fpplst"); ps.className = "wrap ok";
       ps.textContent = list.length ? "فريدة تعرف " + list.length + " (دوس تاني عشان تحدّث)" : "فريدة لسه ماتعرفش حد. دوس «عرّفها عليّا» الأول";
       card.insertAdjacentHTML("beforeend", list.map((p) => `<div class="row fprow"><div class="ic pro fpface" data-fid="${esc(p.id || "")}" role="button" aria-label="${esc(tr("صوره"))}" style="--c1:${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"};--c2:color-mix(in srgb,${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"} 62%,#000)">${/^[A-Za-z0-9+/]{40,11500}={0,2}$/.test(p.icon || "") ? `<img class="fpic" alt="" src="data:image/jpeg;base64,${p.icon}" style="width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block">` : I.people}</div>
         <div class="ri fpabout" data-fid="${esc(p.id || "")}" role="button">${p.unk ? `<b class="fpunk" style="opacity:.75">${esc(tr("غير معروف"))}</b>` : `<b data-noi18n dir="auto">${esc(p.name || "")}</b>`}${p.who ? `<small class="wrap" data-noi18n dir="auto">${esc(p.who)}</small>` : ""}<small class="wrap">${esc(FaridaTab.pline(p))}</small><small class="wrap fphint">${p.unk ? esc(tr("فريدة لسه ماتعرفش اسمه: دوس واكتبه")) : p.how ? esc(tr("بتتعامل معاه: ")) + `<span data-noi18n dir="auto">${esc(p.how)}</span>` : esc(tr("دوس تكتب مين ده وتتعامل معاه إزاي"))}</small></div>
         <button class="opt small fpforget" data-fid="${esc(p.id || "")}" style="width:auto;flex:none;margin:0;padding:8px 12px;border-radius:14px" aria-label="انساه">${P.trash}</button></div>`).join(""));
+      // Dec 21: «ضيف حد»: name, who, family / guest, how; then she learns the face that stands in front of her
+      card.insertAdjacentHTML("beforeend", `<button class="row fpaddrow" id="fpadd"><div class="ic pro" style="--c1:#34c759;--c2:color-mix(in srgb,#34c759 62%,#000)">${P.scan}</div>
+        <div class="ri"><b>ضيف حد</b><small class="wrap">اكتب اسمه ومين ده، وبعدين يقف قدام التابلت عشان فريدة تعرف وشه</small></div></button>`);
+      card.querySelector("#fpadd").onclick = () => {
+        const old = card.querySelector(".fpaddf"); if (old) { old.remove(); return; }
+        card.querySelectorAll(".fpedit").forEach((e) => e.remove());
+        card.querySelector("#fpadd").insertAdjacentHTML("afterend", `<div class="row fpedit fpaddf" style="flex-direction:column;align-items:stretch;gap:8px">
+          <label><small>اسمه</small><input class="fpname" maxlength="40" dir="auto" placeholder="اكتب اسمه"></label>
+          <label><small>مين ده</small><input class="fpwho" maxlength="200" dir="auto" placeholder="مثلاً: زميلي في الشغل"></label>
+          <label><small>دوره</small><select class="fprole"><option value="family">من البيت</option><option value="guest" selected>ضيف</option></select></label>
+          <label><small>تتعامل معاه إزاي لما تشوفه</small><textarea class="fphow" maxlength="300" rows="2" dir="auto" placeholder="مثلاً: سلّمي عليه وهزّري معاه عن الكورة"></textarea></label>
+          <button class="opt fpaddgo" style="margin:0">${P.scan} ضيفه وخلي فريدة تتعرف على وشه</button><small class="wrap fpaddst">بعد ما تدوس، خليه يقف قدام التابلت في خلال ٣ دقايق</small></div>`);
+        const f = card.querySelector(".fpaddf"); f.querySelector(".fpname").focus();
+        f.querySelector(".fpaddgo").onclick = async () => {
+          const name = f.querySelector(".fpname").value.trim();
+          if (!name) { toast("اكتب اسمه الأول"); f.querySelector(".fpname").focus(); return; }
+          if (FaridaTab.busy) return; FaridaTab.busy = true; const go = f.querySelector(".fpaddgo"); go.disabled = true;
+          try {
+            const [msg, rest] = await FaridaTab.learn({ name, who: f.querySelector(".fpwho").value.trim(), how: f.querySelector(".fphow").value.trim(), role: f.querySelector(".fprole").value });
+            toast(msg); const st = f.querySelector(".fpaddst"); st.className = "wrap ok fpaddst"; st.textContent = msg;
+            if (rest) { FaridaTab.busy = false; pplDraw(rest); }
+          } catch (e) { toast(e.message); go.disabled = false; }
+          finally { FaridaTab.busy = false; }
+        };
+      };
       // Dec 21 (he asked: «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح منهم»)
       card.querySelectorAll(".fpface").forEach((f) => { f.onclick = () => {
         const p = list.find((x) => x.id === f.dataset.fid); if (p && !(Arrange.editing && Arrange.editing())) picsSheet(p);
@@ -3411,6 +3440,7 @@
           ${own ? "" : `<label><small>دوره</small><select class="fprole"><option value="family"${p.role === "family" ? " selected" : ""}>من البيت</option><option value="guest"${p.role !== "family" ? " selected" : ""}>ضيف</option></select></label>`}
           <label><small>تتعامل معاه إزاي لما تشوفه</small><textarea class="fphow" maxlength="300" rows="2" dir="auto" placeholder="مثلاً: سلّمي عليه وهزّري معاه عن الكورة">${esc(p.how || "")}</textarea></label>
           <button class="opt fpsave" style="margin:0">احفظ</button>
+          ${own || p.unk ? "" : `<button class="opt fplearn" style="margin:0">${P.scan} اتعرفي على وشه</button><small class="wrap fplearnh">خليه يقف قدام التابلت في خلال ٣ دقايق</small>`}
           <div class="fpmem"><small class="wrap">بجيب اللي فاكراه عنه…</small></div></div>`);
         const ed = row.nextElementSibling;
         memOf(ed.querySelector(".fpmem"), p, row);
@@ -3426,6 +3456,13 @@
           Arrange.on(chips, "fpmerge", (e) => e.dataset.n || null);   // he arranges them his way, «اسم جديد» stays last
           chips.appendChild(chips.querySelector(".fpnew"));
         }
+        const lb = ed.querySelector(".fplearn");
+        if (lb) lb.onclick = async () => {
+          if (FaridaTab.busy) return; FaridaTab.busy = true; lb.disabled = true;
+          try { const [msg, rest] = await FaridaTab.learn({ id: p.id }); toast(msg); const h = ed.querySelector(".fplearnh"); if (h) { h.className = "wrap ok fplearnh"; h.textContent = msg; } if (rest) { FaridaTab.busy = false; } }
+          catch (e) { toast(e.message); }
+          finally { FaridaTab.busy = false; lb.disabled = false; }
+        };
         ed.querySelector(".fpsave").onclick = async () => {
           if (FaridaTab.busy) return; FaridaTab.busy = true;
           const rl = ed.querySelector(".fprole");

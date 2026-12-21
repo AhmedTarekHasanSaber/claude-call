@@ -27,6 +27,8 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
       const last = o, lc = JSON.parse(o.command);
       let m = { id: last && last.id, kind: 'devices', state: { problems: [] } };
       if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
+      if (lc.op === 'farida_learn') { if (lc.name) people.push({ id: 'p9', name: lc.name, role: lc.role, pics: 0, notes: 0, who: lc.who, how: lc.how });
+        m = { id: last.id, kind: 'devices', result: '✓ فريدة مستنية ' + (lc.name || 'ليان تجربة') + ' يقف قدامها (٣ دقايق)', farida_people: people }; }
       if (lc.op === 'farida_pics') m = { id: last.id, kind: 'devices', farida_pics: { id: lc.id, pics } };
       if (lc.op === 'farida_pic_del') { pics = pics.filter((x) => x.k !== lc.k); m = { id: last.id, kind: 'devices', result: '✓ فريدة شالت الصورة دي', farida_pics: { id: lc.id, pics } }; }
       outs.push({ t: now, m }); return [200, '{"ok":true}'];
@@ -78,6 +80,23 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   await p.click('.fpics .fpth[data-i="0"]'); await p.waitForTimeout(700); n = fc();
   await p.click('#fpbdel'); await p.waitForTimeout(600);
   if (fc() !== n) errs.push('the last picture was sent for deleting');
+  // «ضيف حد» and «اتعرفي على وشه» (farida_learn)
+  await p.click('.sheetback button').catch(() => {}); await p.waitForTimeout(500);
+  if (await p.$('.fpbig')) await p.click('.sheetback button'); await p.waitForTimeout(400);
+  if (await p.$('.fpics')) await p.click('.sheetback button'); await p.waitForTimeout(600);
+  await p.click('#fppl .fpabout[data-fid=p1]'); await p.waitForTimeout(400);
+  await p.click('.fplearn'); await p.waitForTimeout(1500);
+  if (last().op !== 'farida_learn' || last().id !== 'p1' || last().name) errs.push('learn face: ' + JSON.stringify(last()));
+  await p.click('#fpadd'); await p.waitForTimeout(300);
+  n = fc(); await p.click('.fpaddgo'); await p.waitForTimeout(400);
+  if (fc() !== n) errs.push('an add with no name still went');
+  await p.fill('.fpaddf .fpname', 'مازن'); await p.fill('.fpaddf .fpwho', 'ابن خالته'); await p.fill('.fpaddf .fphow', 'هزّري معاه');
+  await p.selectOption('.fpaddf .fprole', 'family');
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-add.png') });
+  await p.click('.fpaddgo'); await p.waitForTimeout(1500);
+  const L = last(); if (L.op !== 'farida_learn' || L.name !== 'مازن' || L.who !== 'ابن خالته' || L.how !== 'هزّري معاه' || L.role !== 'family' || L.id) errs.push('add: ' + JSON.stringify(L));
+  if (!(await p.$('#fppl .fpabout[data-fid=p9]'))) errs.push('the new person is not in the list');
+  if (await p.$('.fpabout[data-fid=p9] + * .fplearn')) {}
   if (posted.some((x) => /farida_/.test(x))) errs.push('farida went to ntfy');
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();

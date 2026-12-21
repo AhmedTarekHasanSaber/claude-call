@@ -1339,6 +1339,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     tap opens them big, swiped sideways (scroll-snap, the swipe never closes the page); «امسح الصورة دي» asks first and sends
     `farida_pic_del {id, k}`; an old look (k null) shows with its delete off; the last one is kept (delete the person). «رجوع»: big → grid → her tab. NAS / tablet
     side: the farida-tablet thread. Test: `web/tests/farida_pics_ui.js`.
+  - «عايز اقدر اضيف اشخاص او امسحهم من الموبايل app و احطلهم شخصيات فالتعامل و يبقي في زرار عند الشخصيه ادوس عليه عشان
+    فريده تتعرف علي وش الشخص» (Dec 21): under her people «ضيف حد» (name required, who, family / guest, how →
+    `farida_learn {name, who, how, role}`), and in a person's panel «اتعرفي على وشه» (`farida_learn {id}`, not his own: that is
+    «عرّفها عليّا»); then the person stands in front of the tablet within 3 min. Delete = the trash on the row, their way of
+    dealing = the panel. Test: `web/tests/farida_pics_ui.js`.
   - «لما تشوف اي حد تعرفه تسلم عليه باسمه ولو اكتر من حد تسلم عليهم مع بعض»: she greets people she knows ALOUD by name,
     several together; his explicit exception to «she speaks only when called by her name» (build 23).
   - «لما ادوس عالكاميرات من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال bandwidth»: away,

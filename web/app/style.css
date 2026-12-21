@@ -997,3 +997,10 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fpbig h3 small{font-size:13px;font-weight:400;opacity:.7;margin-inline-start:6px}
 .fpbig .fpdel{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;color:var(--bad)}
 .fpbig .fpdel svg{width:20px;height:20px}
+/* Dec 21: «ضيف حد» / «اتعرفي على وشه» */
+.fpedit .fplearn,.fpedit .fpaddgo{display:flex;align-items:center;justify-content:center;gap:8px}
+.fpedit .fplearn svg,.fpedit .fpaddgo svg{width:20px;height:20px}
+.fpedit label{display:flex;flex-direction:column;gap:4px}
+.fpedit label small{opacity:.75;font-size:12.5px}
+.fpedit input,.fpedit textarea,.fpedit select{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(var(--fg),.14);background:rgba(var(--fg),.06);color:var(--text);font:inherit;font-size:15px}
+.fpedit textarea{resize:vertical;min-height:64px}
