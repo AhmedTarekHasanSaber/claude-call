@@ -113,6 +113,12 @@ const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8
   await p.click('.fpaddgo'); await p.waitForTimeout(1500);
   const L = last(); if (L.op !== 'farida_learn' || L.name !== 'مازن' || L.who !== 'ابن خالته' || L.how !== 'هزّري معاه' || L.role !== 'family' || L.id) errs.push('add: ' + JSON.stringify(L));
   if (!(await p.$('#fppl .fpabout[data-fid=p9]'))) errs.push('the new person is not in the list');
+  // a person with no face yet (pics 0, no icon) shows fine and is offered when moving a picture
+  if (!/0 صور/.test(await p.$eval('#fppl .fpabout[data-fid=p9]', (e) => e.innerText))) errs.push('a person with no pictures does not say 0');
+  pics = [{ k: 'n1', img: JPG, at: 1766300000 }, { k: 'n2', img: JPG, at: 1766310000 }];
+  await p.click('#fppl .fpface[data-fid=p1]'); await p.waitForSelector('.fpics .fpth', { timeout: 20000 }).catch(() => {});
+  await p.click('.fpics .fpth[data-i="0"]'); await p.waitForTimeout(600);
+  if (!(await p.$('.fpto .chip[data-to=p9]'))) errs.push('the new person is not offered when moving a picture');
   if (await p.$('.fpabout[data-fid=p9] + * .fplearn')) {}
   if (posted.some((x) => /farida_/.test(x))) errs.push('farida went to ntfy');
   console.log(errs.join('\n') || 'no errors'); await b.close();

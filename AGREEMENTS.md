@@ -1346,7 +1346,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   - «عايز اقدر اضيف اشخاص او امسحهم من الموبايل app و احطلهم شخصيات فالتعامل و يبقي في زرار عند الشخصيه ادوس عليه عشان
     فريده تتعرف علي وش الشخص» (Dec 21): under her people «ضيف حد» (name required, who, family / guest, how →
     `farida_learn {name, who, how, role}`), and in a person's panel «اتعرفي على وشه» (`farida_learn {id}`, not his own: that is
-    «عرّفها عليّا»); then the person stands in front of the tablet within 3 min. Delete = the trash on the row, their way of
+    «عرّفها عليّا»); «ضيف حد» adds them at once with no face (he said «شيل الوجه من شروط الاضافه», NAS 24.20): their face comes later from
+    «اتعرفي على وشه», a picture moved to them, or saying their name in front of her. Delete = the trash on the row, their way of
     dealing = the panel. Test: `web/tests/farida_pics_ui.js`.
   - «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح» (Dec 21): the big picture view has
     «انقلها لـ…» next to «امسحها»: the people she knows (not this one) as chips, a pick sends `farida_pic_move {id, k, to}` and

@@ -3420,7 +3420,7 @@
         <button class="opt small fpforget" data-fid="${esc(p.id || "")}" style="width:auto;flex:none;margin:0;padding:8px 12px;border-radius:14px" aria-label="انساه">${P.trash}</button></div>`).join(""));
       // Dec 21: «ضيف حد»: name, who, family / guest, how; then she learns the face that stands in front of her
       card.insertAdjacentHTML("beforeend", `<button class="row fpaddrow" id="fpadd"><div class="ic pro" style="--c1:#34c759;--c2:color-mix(in srgb,#34c759 62%,#000)">${P.scan}</div>
-        <div class="ri"><b>ضيف حد</b><small class="wrap">اكتب اسمه ومين ده، وبعدين يقف قدام التابلت عشان فريدة تعرف وشه</small></div></button>`);
+        <div class="ri"><b>ضيف حد</b><small class="wrap">اكتب اسمه ومين ده وتتعامل معاه إزاي، ووشه تعرّفهولها بعدين</small></div></button>`);
       card.querySelector("#fpadd").onclick = () => {
         const old = card.querySelector(".fpaddf"); if (old) { old.remove(); return; }
         card.querySelectorAll(".fpedit").forEach((e) => e.remove());
@@ -3429,7 +3429,7 @@
           <label><small>مين ده</small><input class="fpwho" maxlength="200" dir="auto" placeholder="مثلاً: زميلي في الشغل"></label>
           <label><small>دوره</small><select class="fprole"><option value="family">من البيت</option><option value="guest" selected>ضيف</option></select></label>
           <label><small>تتعامل معاه إزاي لما تشوفه</small><textarea class="fphow" maxlength="300" rows="2" dir="auto" placeholder="مثلاً: سلّمي عليه وهزّري معاه عن الكورة"></textarea></label>
-          <button class="opt fpaddgo" style="margin:0">${P.scan} ضيفه وخلي فريدة تتعرف على وشه</button><small class="wrap fpaddst">بعد ما تدوس، خليه يقف قدام التابلت في خلال ٣ دقايق</small></div>`);
+          <button class="opt fpaddgo" style="margin:0">${P.scan} ضيفه</button><small class="wrap fpaddst">هيتضاف على طول. وشه تعرّفهولها بعدين من «اتعرفي على وشه» في كارته، أو تنقله صورة من حد تاني، أو تقولها اسمه وهو قدامها</small></div>`);
         const f = card.querySelector(".fpaddf"); f.querySelector(".fpname").focus();
         f.querySelector(".fpaddgo").onclick = async () => {
           const name = f.querySelector(".fpname").value.trim();
