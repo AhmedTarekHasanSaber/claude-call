@@ -63,7 +63,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   // night 1 (Dec 21): how fast she answers, the times she went silent and came back, and his touches by kind
   for (const w of ['سرعة ردها', 'بترد بعد كلامك في 2.1 ثانية', 'أول صوت بعد اسمها 1.5 ثانية', 'سكتت بعد كلامك 3 مرة · فاقت لوحدها 1',
     'لعبتوا معاها', 'طبطبة 2 · خبطة 1 · نكزة في عينها 3 · استغماية 1 · رسمة فهمتها 2']) if (!txt.includes(w)) errs.push('night 1: missing «' + w + '»');
-  if (/زغزغة 0|دوّخة/.test(txt)) errs.push('night 1: a touch kind at 0 is shown');
+  if (/زغزغة 0|دوّخة/.test(await p.$eval('[data-fc=today]', (e) => e.innerText))) errs.push('night 1: a touch kind at 0 is shown');
   if (!(await p.$('[data-fc=ctl] small.bad'))) errs.push('a 15% battery not charging is not red');
   if (!(await p.$('[data-fc=today] small.bad'))) errs.push('3 missed is not red');
   // quick commands
@@ -87,9 +87,9 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (!/اتبعت لفريدة/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('restart does not say it was sent');
   // settings: only what changed, batched
   await p.$eval('.ftr[data-tk=idle_s] input', (r) => { r.value = 25; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); });
-  await p.click('.dsw[data-tk=greet]'); await p.click('.chips[data-tk=barge] .chip[data-tv=hard]'); await p.waitForTimeout(1800);
+  await p.click('.dsw[data-tk=greet]'); await p.click('.chips[data-tk=barge] .chip[data-tv=hard]'); await p.click('.dsw[data-tk=nudge]'); await p.click('.dsw[data-tk=touch]'); await p.waitForTimeout(1800);
   const tn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_tune');
-  if (tn.length !== 1 || JSON.stringify(tn[0].tune) !== JSON.stringify({ idle_s: 25, greet: false, barge: 'hard' })) errs.push('tune: ' + JSON.stringify(tn));
+  if (tn.length !== 1 || JSON.stringify(tn[0].tune) !== JSON.stringify({ idle_s: 25, greet: false, barge: 'hard', nudge: false, touch: false })) errs.push('tune: ' + JSON.stringify(tn));
   // the tablet sent almost nothing: still draws
   await p.evaluate(() => document.querySelector('#finsget').scrollIntoView({ block: 'center' }));
   ins = { tablet: { place: 'offline', seen_ago_s: 7200 }, today: {}, tune: null, acts: null };

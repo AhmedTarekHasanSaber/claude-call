@@ -486,9 +486,11 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     S.meWords = 'اه'; Talk.hangKind(live);                 // real but one word: counted, not nudged
     S.aiAt = now - 60000; S.meWords = 'الماتش النهارده الساعة تسعة'; Talk.hangKind(live);   // a TV a minute after she spoke, no name: not nudged
     S.aiAt = Date.now() + 10; await new Promise((ok) => setTimeout(ok, 700));
+    Talk.applyTune({ nudge: false }); S.aiAt = Date.now() - 20000; S.meFirst = Date.now() - 9000; S.herDoneAt = Date.now() - 20000; S.meWords = 'يا فريدة شغلي الكرتون'; Talk.hangKind(live);   // his phone turned the nudge off
+    Talk.applyTune({ nudge: true });
     return { hk: Talk.hb().hgk, said };
   });
-  check(hk.hk === '3.1.1.1' && hk.said.length === 1 && /ردي عليه/.test(hk.said[0]) && /فاسكتي/.test(hk.said[0]), 'I15: a late transcript is no hang, a real one nudged once: ' + JSON.stringify(hk));
+  check(hk.hk === '4.1.1.1' && hk.said.length === 1 && /ردي عليه/.test(hk.said[0]) && /فاسكتي/.test(hk.said[0]), 'I15: a late transcript is no hang, a real one nudged once: ' + JSON.stringify(hk));
   // I12. 24.10 («يفتحلي الصور اللي اخدها للشخص ده … و يسمحلي امسح منهم»): each look carries its key to the NAS (lk), and a
   //      look his phone removed (the NAS's `drop`) goes from her too, never the last one
   const lk = await page.evaluate(() => {

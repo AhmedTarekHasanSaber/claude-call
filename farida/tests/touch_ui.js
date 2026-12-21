@@ -134,6 +134,17 @@ async function open(b, ctx, query) {
   await wait(3000);
   const pt = await page.evaluate(() => { const c0 = Face.counts.draw; __pt('pointerdown', 71, 400, 400); for (let i = 0; i < 6; i++) { __pt('pointermove', 71, 800, 404); __pt('pointermove', 71, 400, 398); } __pt('pointerup', 71, 400, 400); return { ex: Face.expression, d: Face.counts.draw - c0 }; });
   check(pt.d === 0 && pt.ex === 'pleased', '11: a pat back and forth stays a pat: ' + JSON.stringify(pt));
+  // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
+  await wait(3000);
+  const off = await page.evaluate(async ([x, y]) => {
+    const c0 = Object.assign({}, Face.counts); Talk.applyTune({ touch: false });
+    __tap(x, y); await new Promise((ok) => setTimeout(ok, 450)); const ex = Face.expression;
+    __pt('pointerdown', 81, 500, 300); __pt('pointerdown', 82, 640, 320); __pt('pointerdown', 83, 780, 300);
+    const peek = Face.touches().peek; __pt('pointerup', 81, 500, 300); __pt('pointerup', 82, 640, 320); __pt('pointerup', 83, 780, 300);
+    Talk.applyTune({ touch: true });
+    return { ex, peek, eye: Face.counts.eye - c0.eye, on: Face.touchGames };
+  }, [eye.x, eye.y]);
+  check(['happy', 'joy', 'pleased', 'wink'].includes(off.ex) && !off.peek && off.eye === 0 && off.on === true, '12: touch games off = the old taps only: ' + JSON.stringify(off));
   // 10. a real double tap still makes her silent (the old rule holds)
   await wait(3000);
   await page.evaluate(() => { __tap(200, 700); });

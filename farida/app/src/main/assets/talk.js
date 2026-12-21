@@ -248,7 +248,7 @@
   // ---- 24.7 (Dec 21, «عايز تحكمات اكتر اقدر اعملها من farida mobile»): his phone's tune (conf.tune, kept on the
   //      tablet with her conf) and his one-off commands (conf.acts: each done once, the last id kept here and sent back
   //      in the heartbeat `act`). The words of «say» are never logged.
-  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true };
+  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true };
   const BARGES = { soft: [8, 300], normal: [12, 450], hard: [18, 700] };
   S.tune = Object.assign({}, TUNE0);
   function applyTune(t) {
@@ -256,7 +256,8 @@
     n.idle_s = Math.max(8, Math.min(60, Math.round(+n.idle_s) || 15)); n.minutes = Math.max(30, Math.min(240, Math.round(+n.minutes) || 90));
     if (!BARGES[n.barge]) n.barge = "normal";
     if (!["few", "normal", "many"].includes(n.anims)) n.anims = "normal";
-    n.sky = n.sky !== false; n.spot = n.spot !== false; n.greet = n.greet !== false;
+    n.sky = n.sky !== false; n.spot = n.spot !== false; n.greet = n.greet !== false; n.nudge = n.nudge !== false; n.touch = n.touch !== false;
+    try { if (window.Face) Face.touchGames = n.touch; } catch (e) {}   // night 1: his phone can turn her touch games off
     const was = JSON.stringify(S.tune); S.tune = n;
     S.idleMs = n.idle_s * 1000; BARGE_DB = BARGES[n.barge][0]; BARGE_MS = BARGES[n.barge][1]; BUDGET.audioMin = n.minutes;
     try { if (window.FaridaSky) FaridaSky.on = n.sky && !/[?&]nosky\b/.test(location.search); } catch (e) {}
@@ -855,6 +856,7 @@
     // only when it was surely to her: her name in it, or she was talking with him a moment ago (a TV in the room while
     // her ears stay open is not a hang to fix: the footer tells her to keep quiet then)
     if (!(nameIn(S.meWords || "") || (S.aiAt && first - S.aiAt < 15000))) return;
+    if (S.tune && S.tune.nudge === false) return;   // his phone turned the nudge off
     S.hk.nudged++; log("hang: nudged");
     const at = Date.now();
     try { live.say("(لو الكلام اللي لسه قاله كان ليكي ومردتيش، ردي عليه دلوقتي بصوتك بالمصري وباختصار. لو مش ليكي (تلفزيون أو ناس بتتكلم مع بعض) فاسكتي.)"); } catch (e) { return; }

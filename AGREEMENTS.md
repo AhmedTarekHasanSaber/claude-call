@@ -1769,6 +1769,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     shapes_test.js, touch_ui.js 11, farida_ins_ui.js.
     Also (alive.js `welcomeKind`): her welcome when he is back in front grows with his time away: < 30 min the
     welcome, 30 min – 3 h the welcome then love eyes, ≥ 3 h balloons (looks only). Test build9_ui I16.
+    His phone's switches for the night's new things (tune `nudge`, `touch`, both on by default): «تفوق لوحدها لو سكتت»
+    (the hang nudge) and «ألعاب اللمس على وشها» (off = only the old tap / stroke / hold / knock). Tests farida_ins_ui,
+    touch_ui 12, build9_ui I15, test_farida2 tune.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

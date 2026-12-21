@@ -1361,6 +1361,8 @@ class Farida2(unittest.TestCase):
         self.assertIn("زي ما هي", self.ctl_op({"op": "farida_tune", "tune": {"idle_s": 60}})["result"])
         self.assertEqual(os.stat(agent.FARIDA_CONF).st_mtime_ns, m0)   # nothing changed: not written (NVMe first)
         self.assertIn("error", self.ctl_op({"op": "farida_tune", "tune": {"barge": "wild"}}))
+        t = self.ctl_op({"op": "farida_tune", "tune": {"nudge": 0, "touch": False}})["farida_insights"]["tune"]   # night 1
+        self.assertEqual((t["nudge"], t["touch"]), (False, False))
         self.phone_set({"key": GEMINI, "call": "يا باشا"})   # his key / voice saved after: the tune stays
         c = self.req("/farida/conf.json")[1]
         self.assertEqual((c["tune"]["idle_s"], c["key"]), (60, GEMINI))
