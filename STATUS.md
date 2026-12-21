@@ -309,7 +309,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   her with a near voice or a face in front (`nu`). 22.3 (versionCode 25): minutes only for real talk (`oall` = all open
   time), `sw` why talks opened, the kill switch = 3 s hold + lift. 22.4 (versionCode 26): strict name hearing with nobody
   seen for 10 min (heard again on the NAS without the hot word, `strict_no`), a talk nobody answers closes in 7 s and
-  costs 0 (`nr`), 3 unanswered in an hour = her name waits for a face or a touch (`wc`).
+  costs 0 (`nr`), 3 unanswered in an hour = her name waits for a face or a touch (`wc`). 22.5 (versionCode 27): his power press = full sleep (`off`),
+  written answers when her voice can't (`wr`), the voice-limit line never stays.
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

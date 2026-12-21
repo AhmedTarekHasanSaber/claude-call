@@ -485,7 +485,7 @@
     });
   }
   async function tick() {
-    if (S.state !== "on" || S.busy || document.hidden) return;
+    if (S.state !== "on" || S.busy || document.hidden || window.FaridaAsleep) return;   // 22.5: asleep: no face checks
     const sn = window.Senses, v = sn && sn.video, now = Date.now();
     if (!v || v.readyState < 2 || !v.videoWidth) return;
     const enrolling = !!S.enroll;

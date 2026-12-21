@@ -56,6 +56,7 @@ final class Updater {
     /** The NAS holds build `v`: take it when newer (one try every 20 min at most). */
     static void offer(Context c, int v) {
         if (v <= mine(c) || busy || handedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
+        if (MainActivity.screenOff || !MainActivity.interactive(c)) { state = "waits: the screen is off"; return; }   // 22.5: installing restarts her: later
         busy = true; lastTry = System.currentTimeMillis();
         final Context app = c.getApplicationContext();
         new Thread(() -> {

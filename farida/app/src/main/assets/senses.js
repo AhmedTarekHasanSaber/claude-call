@@ -44,7 +44,7 @@
   }
 
   function look() {
-    if (video.readyState < 2) return;
+    if (video.readyState < 2 || window.FaridaAsleep) return;   // 22.5: asleep: no eyes
     wctx.drawImage(video, 0, 0, FW, FH); sense.frames++;
     const px = wctx.getImageData(0, 0, FW, FH).data, g = new Uint8Array(FW * FH);
     let lum = 0;

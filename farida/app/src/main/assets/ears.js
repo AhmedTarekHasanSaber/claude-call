@@ -157,6 +157,7 @@
   // the mic's samples (any rate) → 16 kHz 20 ms frames (a linear resampler: the Huawei WebView may refuse 16 kHz).
   // A point between two chunks takes the previous chunk's last sample (it read x[-1] = NaN before build 23).
   function feed(x, rate) {
+    if (window.FaridaAsleep) return;   // 22.5: his power press: her ears hear nothing until the screen is on
     if (rate !== rs.rate) restart(rate);
     let y = clean(x);
     if (rate !== RATE && y.length) {

@@ -56,6 +56,13 @@ async function open(b, nas, query) {
   });
   // the name check (Dec 19 wake gate): a short generateContent that writes the burst down; here it says what nas.said says
   await page.route('https://generativelanguage.googleapis.com/**', (route) => {
+    // 22.5: her written answers (a systemInstruction + the talk so far): nas.writeFn(body) → the model's parts
+    let wb = null; try { wb = JSON.parse(route.request().postData() || '{}'); } catch (e) {}
+    if (wb && wb.systemInstruction) {
+      (nas.writes = nas.writes || []).push(wb);
+      const parts = nas.writeFn ? nas.writeFn(wb) : [{ text: 'تمام' }];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { role: 'model', parts } }] }) });
+    }
     nas.checks = (nas.checks || 0) + 1;
     // build 23: nas.googleFn(model, generationConfig) → {status, message} per model (404 / 400 / 429 …), else the default
     const model = (route.request().url().match(/models\/([^:]+):/) || [])[1] || '';
@@ -430,8 +437,29 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     await say(p3, 900); await p3.waitForTimeout(700);
     const oq = await p3.evaluate(() => ({ oq: Talk.S.oq, hb: Talk.hb().oq, note: document.getElementById('note').textContent, eyes: Talk.eyeMode() }));
     const fq = await fo();
-    check(n3.hears.length > nq && (await ws(p3)).length === 2 && oq.oq === 1 && oq.hb === 1 && /دقايق/.test(oq.note) && oq.eyes === 'quota' && fq.some((x) => /^heard/.test(x)),
-      'minutes used up: her name is still heard (heard eyes, the line says why), no talk, counted: ' + JSON.stringify({ oq, fq }));
+    check(n3.hears.length > nq && (await ws(p3)).length === 2 && oq.oq === 1 && oq.hb === 1 && oq.eyes === 'quota' && fq.some((x) => /^heard/.test(x)),
+      'minutes used up: her name is still heard (heard eyes), no voice talk, counted: ' + JSON.stringify({ oq, fq }));
+    // 22.5 (Dec 21, «لو الصوت بايظ تكتبلي الكلام تحت»): she answers in writing: his words after her name go to a text model,
+    // her lines show under her eyes and go; he goes on without her name; a tool works; no line is left behind
+    await p3.waitForTimeout(400);
+    const wN = (n3.writes || []).length;
+    check(wN >= 1 && n3.writes[wN - 1].contents[0].role === 'user' && /صوتك مش شغال/.test(n3.writes[wN - 1].systemInstruction.parts[0].text), '22.5: minutes used: her name → a written talk (a text model, not Live): ' + wN);
+    await p3.evaluate(() => { const ws0 = document.getElementById('note'); ws0.__seen = []; new MutationObserver(() => ws0.__seen.push(ws0.textContent)).observe(ws0, { childList: true, characterData: true, subtree: true }); });
+    n3.writeFn = (b) => { const last = b.contents[b.contents.length - 1]; if (last.parts[0].functionResponse) return [{ text: 'الأوضة نورت.' }];
+      return [{ text: 'الجو حلو النهارده. عايز حاجة تانية؟' }]; };
+    n3.hearFn = () => ({ body: answer({ text: 'الجو عامل ايه النهارده', raw: 'الجو عامل ايه النهارده', name: false }) });
+    await say(p3, 900); await p3.waitForTimeout(1500);
+    const wr1 = await p3.evaluate(() => ({ seen: document.getElementById('note').__seen.slice(), say: document.getElementById('note').classList.contains('say'), hb: Talk.hb().wr, ws: window.__ws.length }));
+    check((n3.writes || []).length === wN + 1 && wr1.seen.includes('الجو حلو النهارده.') && wr1.ws === 2, '22.5: his words without her name go on in writing, her line shows: ' + JSON.stringify(wr1));
+    n3.writeFn = (b) => { const last = b.contents[b.contents.length - 1]; if (last.parts[0].functionResponse) return [{ text: 'خلاص.' }];
+      return [{ functionCall: { name: 'house_status', args: {} } }]; };
+    await say(p3, 900); await p3.waitForTimeout(2500);
+    const wl = n3.writes[n3.writes.length - 1].contents;
+    check(wl[wl.length - 1].parts[0].functionResponse && wl[wl.length - 1].parts[0].functionResponse.name === 'house_status', '22.5: a tool in writing: called and its answer sent back');
+    await p3.waitForTimeout(12000);
+    const wr2 = await p3.evaluate(() => ({ note: document.getElementById('note').textContent, on: document.getElementById('note').classList.contains('on'), sh: Talk.WR.showing }));
+    check(!wr2.on && !wr2.note && !wr2.sh, '22.5: her written lines go, nothing stuck under her eyes: ' + JSON.stringify(wr2));
+    n3.writeFn = null; await p3.evaluate(() => { Talk.WR.at = 0; });
     await p3.evaluate((k) => localStorage.setItem('talkBudget', k), bq); await p3.waitForTimeout(1200);
     // build 22.1: an «unsure» answer with her name in the raw words: nobody in front → nothing; a face in front → a talk (nu)
     n3.hearFn = () => ({ body: answer({ text: '', raw: 'يا فريدة', name: false, why: 'unsure' }) });
@@ -442,7 +470,12 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     await p3.evaluate(() => { Faces.S.state = 'on'; Faces.inject([{ x: 200, y: 100, w: 160, h: 190, score: .95, clear: true }]); });
     await p3.waitForTimeout(300);
     await say(p3, 900); await p3.waitForTimeout(700);
-    check((await ws(p3)).length === 3 && await p3.evaluate(() => Talk.S.nu === 1 && Talk.hb().nu === 1), 'an «unsure» «يا فريدة» with a face in front: a talk, counted (nu)');
+    // 22.5 (Dec 21 at work: office chatter woke her 3 times with him in front): an «unsure» name from the NAS's v2 ears
+    // never wakes her, a face or not (the NAS hears it again itself and says name: true when it was really said)
+    check((await ws(p3)).length === 2 && await p3.evaluate(() => Talk.S.nu === 0), '22.5: an «unsure» «يا فريدة» with a face in front: still no talk');
+    n3.hearFn = () => ({ body: answer({ text: 'يا فريدة', raw: 'يا فريدة', name: true }) });
+    await say(p3, 900); await p3.waitForTimeout(700);
+    check((await ws(p3)).length === 3, 'her name (the NAS sure): a talk');
     // 22.3: the minutes count only real talk: an open talk where nobody speaks doesn't spend them (openAll does)
     const m0 = await p3.evaluate(() => { const b = Talk.budget(); return { o: b.openMs, a: b.openAll || 0 }; });
     await p3.evaluate(() => { Talk.S.idleMs = 60000; Talk.S.noReplyMs = 60000; }); await silenceFor(p3, 1500);
@@ -491,6 +524,22 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     const rr1 = await p3.evaluate(() => Talk.budget().openMs);
     check(rr0.real && rr1 - rr0.o >= 800, '22.4: he answered her: a real talk, his words count: ' + JSON.stringify({ rr0, rr1 }));
     await p3.evaluate(() => { Talk.close('test'); Faces.inject([]); Talk.S.idleMs = 2500; Talk.S.noReplyMs = 7000; }); await silenceFor(p3, 3000);
+    // 22.5 (Dec 21, «لما ادوس علي زرار الباور و اقفل الشاشه المفروض تنام لحد مافتح الشاشه تاني»): his power press = asleep
+    n3.hearFn = () => ({ body: answer({ text: 'يا فريدة', raw: 'يا فريدة', name: true }) });
+    await say(p3, 900); await p3.waitForTimeout(500);
+    const so0 = await p3.evaluate(() => Talk.state);
+    await p3.evaluate(() => window.onScreen(0)); await p3.waitForTimeout(300);
+    const so1 = await p3.evaluate(() => ({ st: Talk.state, end: Talk.S.lastEnd, off: Talk.hb().off, fr: window.Senses ? Senses.frames : -1 }));
+    const hOff = n3.hears.length, wOff = (await ws(p3)).length;
+    await say(p3, 900); await p3.waitForTimeout(900);
+    const so2 = await p3.evaluate(async () => ({ st: Talk.state, fr: window.Senses ? Senses.frames : -1, opened: await Talk.open(null, null, 'tap') }));
+    await p3.waitForTimeout(300);
+    check(so0 !== 'idle' && so1.st === 'idle' && so1.end === 'screen off' && so1.off === 1 && n3.hears.length === hOff && (await ws(p3)).length === wOff && so2.st === 'idle' && so2.opened === false && so2.fr === so1.fr,
+      '22.5: screen off: the talk ends, nothing heard, sent, seen or opened: ' + JSON.stringify({ so0, so1, so2, sent: n3.hears.length - hOff }));
+    await p3.evaluate(() => window.onScreen(1)); await silenceFor(p3, 600);
+    await say(p3, 900); await p3.waitForTimeout(600);
+    check(n3.hears.length > hOff && await p3.evaluate(() => Talk.hb().off === 0 && Talk.hb().offn === 1), '22.5: screen on: she hears again');
+    await p3.evaluate(() => { if (Talk.S.live) Talk.close('test'); }); await silenceFor(p3, 3000);
     // an older NAS (no v in its answer) after mu-law: pcm16 from then on
     n3.hearFn = () => ({ body: { text: 'كلام', ms: 120 } });
     await say(p3, 900); await p3.waitForTimeout(500);

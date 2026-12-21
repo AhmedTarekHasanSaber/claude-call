@@ -250,6 +250,8 @@ body.lightsout #night i { animation-play-state: running; }
 #note { position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); max-width: 80vw; text-align: center;
   font: 500 2.6vh/1.5 Manrope, system-ui, sans-serif; color: #9fd9d4; opacity: 0; transition: opacity .6s; z-index: 6; pointer-events: none; }
 #note.on { opacity: .75; }
+/* 22.5: her written answers (her voice can't): the same line, read easily, coming and going like talk */
+#note.say.on { opacity: .95; color: #c9f1ed; font-size: 3vh; }
 /* on her face the time chip sits there: the note goes just above it (build 8: they were written over each other) */
 body.face #note { bottom: 11.5vh; }
 #ears { position: fixed; right: 14px; top: 12px; width: 9px; height: 9px; border-radius: 50%; background: #3cf2e6;

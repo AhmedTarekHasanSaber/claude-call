@@ -1470,6 +1470,20 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     (3) 3 talks her name opened with no answer within the hour, nobody in front: her name opens nothing (`wc`) until a
     face or a touch. Tests: `wake_ui.js` (strict, no reply = 0 min, the cap, a real reply counts), NAS
     `test_hear_strict_night_noise` (a night of hum → no name).
+  - 22.5 (versionCode 27, Dec 21): (1) his power press = she sleeps for real (`MainActivity.offNow` on SCREEN_OFF /
+    SCREEN_ON / USER_PRESENT): the music stream muted, cameras / clips closed, no FLAG_TURN_SCREEN_ON, no update
+    install (`Updater.offer` waits), and the page's `FaridaAsleep` stops her ears (`ears.js feed`), eyes (`senses.js`,
+    `faces.js`), talk and moments; heartbeat `off` / `offn`. (2) her voice can't (minutes / talks used, Google's daily
+    voice quota, Live backing off): she answers in WRITING (`talk.js` `writeTalk`): his words from her NAS ears go to the
+    name check's text model with her prompt and tools, her lines show under her eyes (`#note.say`) and go; he goes on
+    without her name for 45 s; the voice-limit line flashes 6 s and never stays (`flashNote`); heartbeat `wr` / `wrl` /
+    `wre`. Tests: `wake_ui.js` (screen off → nothing heard, sent, seen or opened; on → back; minutes used → a written
+    talk, a tool, nothing stuck).
+    (3) she spoke with nobody calling her (he said at work: «بتتكلم من غير مايطلب منها ولا حد ينادي عليها … تسمع ٢٤ ساعه
+    عادي … بس متتكلمش غير لما حد ينادي عليها»): 3 talks came from 22.2's «unsure name + a face in front» rescue (office
+    chatter, him at his desk). Now the NAS ALWAYS hears an «unsure» name again without the hot word and alone decides
+    `name` (`unsure_yes` when it was really said); the tablet's rescue is gone for a v2 NAS. Tests: wake_ui (unsure + a
+    face = no talk), NAS `test_hear_strict_night_noise`.
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the

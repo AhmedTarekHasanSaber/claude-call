@@ -514,6 +514,8 @@
 
   window.onNativeResume = () => { lastTouch = Date.now(); placeFace(); bright(); if (Date.now() - homeAt > 5 * 60000) loadHome(); $("fetchCard").classList.remove("on"); if (window.FaridaPlug) FaridaPlug.emit("resume"); };
   window.onNativePause = () => { if (window.FaridaPlug) FaridaPlug.emit("pause"); };
+  // 22.5: his power press: her moments / pop-ups stop as when she is paused, and come back with the screen
+  if (window.FaridaScreen) FaridaScreen.on((on) => { if (window.FaridaPlug) FaridaPlug.emit(on ? "resume" : "pause"); if (on) window.onNativeResume(); });
 
   // ---------------- start: she wakes up on her face (her home); ?page=clock|weather opens a screen (for checking)
   tick();

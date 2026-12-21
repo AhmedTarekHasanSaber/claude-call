@@ -7840,7 +7840,8 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn",   # sn: her person events (build 22)
                "pol", "qd", "eto", "eer", "emx", "pup", "vf", "sil", "nm",   # build 23: her talk's newer counters (numbers / short tokens)
                "hf",   # build 22: the sound she sends her ears (u = mu-law, p = pcm16); vf is her VAD floor in dB
-               "oq", "nu", "sw", "oall", "nr", "wc",   # 22.4: talks closed with no reply, her name refused after 3 unanswered
+               "oq", "nu", "sw", "oall", "nr", "wc", "wr", "wrl", "wre",   # 22.5 wr/wrl/wre: written talks, lines, last error; 22.4: talks closed with no reply, her name refused after 3 unanswered
+               "off", "offn",   # 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "plc", "ear", "hrs")   # plc: where she is (office.js: home | away | offline | offline-out; sent since build 9, kept from build 23)
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
@@ -9145,7 +9146,11 @@ def farida_hear_in(obj):
     # build 22.4 (Dec 21 morning, «انا كنت نايم، ازاي اتكلمت و انا نايم ٧٨ دقيقه»): overnight in a dark room the hot word made
     # whisper write «فريدة» into a fan's hum 475 times. With nobody seen in front of her lately (strict: her request says so;
     # a tablet that doesn't say is strict), her name must be heard AGAIN without the hot word, else it wasn't said
-    if (name or (why == "unsure" and _ears_name(raw))) and hot and obj.get("strict") is not False:
+    # 22.5 (Dec 21 at work, «بتتكلم من غير مايطلب منها ولا حد ينادي عليها»): an «unsure» answer with her name in its words
+    # is ALWAYS heard again (also with him in front: office chatter woke her 3 times through the tablet's «unsure + a face»
+    # rescue); heard again = her name (said twice is said), else it is out of the words the tablet sees
+    unsure_name = why == "unsure" and _ears_name(raw)
+    if hot and ((name and obj.get("strict") is not False) or unsure_name):
         c2, o2 = _ears_ask(fmt, snd, "", 0, t0)
         t2 = str(o2.get("text") or "")[:400] if c2 == 200 else ""
         r2 = str(o2.get("raw") or t2)[:400] if c2 == 200 else ""
@@ -9153,6 +9158,8 @@ def farida_hear_in(obj):
             text, raw, name = t2, r2, False
             if why == "ok": why = "unsure"
             _ears["strict_no"] = _ears.get("strict_no", 0) + 1
+        elif unsure_name and not stale:
+            name, text = True, (t2 or r2); _ears["unsure_yes"] = _ears.get("unsure_yes", 0) + 1
     ans = {"v": 2, "text": text, "raw": raw, "name": name, "why": why, "nsp": _ears_num(o.get("nsp"), 0, 1, 2), "alp": alp,
            "cr": _ears_num(o.get("cr"), 0, 1000, 2), "db": _ears_num(o.get("db"), -120, 0), "len": _ears_num(o.get("len"), 0, 3600, 1),
            "ms": _ears_num(o.get("ms"), 0, 3600000) or 0, "q": _ears_num(o.get("q"), 0, 3600000)}
@@ -9174,7 +9181,7 @@ def _ears_view():
     med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None
     return {"up": _ears["ok"], "model": _ears["model"], "heard": _ears["n"], "fails": _ears["fail"], "starts": _ears["starts"],
             "ms_median": med(_ears["ms"]), "q_median": med(_ears["q"]), "db_median": med(_ears["db"]), "why": dict(_ears["why"]),
-            "names": _ears["names"], "strict_no": _ears.get("strict_no", 0), "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
+            "names": _ears["names"], "strict_no": _ears.get("strict_no", 0), "unsure_yes": _ears.get("unsure_yes", 0), "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
             "ver": _ears["ver"], "ver_ok": bool(_ears["ver"]) and _ears["ver"] == EARS_VER, "err": _ears["err"]}
 
 # ---- her mind (build 20, Dec 20; he said «ليه فريده مش بتفتكر حاجه عني ولا بتسمعني عشان تغذي البروفايل بتاعي بمعلومات اكتر

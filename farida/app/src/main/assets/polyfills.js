@@ -66,3 +66,20 @@
   if (typeof G.requestIdleCallback !== "function") G.requestIdleCallback = function (f) { return setTimeout(function () { f({ didTimeout: false, timeRemaining: function () { return 8; } }); }, 30); };
   if (typeof G.cancelIdleCallback !== "function") G.cancelIdleCallback = function (h) { clearTimeout(h); };
 })();
+
+// build 22.5 (Dec 21, «لما ادوس علي زرار الباور و اقفل الشاشه المفروض تنام لحد مافتح الشاشه تاني»): his power press =
+// she sleeps for real (MainActivity.offNow → onScreen(0 / 1)): her ears, eyes and talk stop until the screen is on again
+(function () {
+  var off = false;
+  try { off = !!(window.FaridaNative && FaridaNative.screenOn && !FaridaNative.screenOn()); } catch (e) {}
+  var subs = [];
+  window.FaridaAsleep = off;
+  window.FaridaScreen = { on: function (f) { subs.push(f); }, n: 0, at: 0 };
+  window.onScreen = function (on) {
+    var was = window.FaridaAsleep;
+    window.FaridaAsleep = !on;
+    if (was === window.FaridaAsleep) return;
+    window.FaridaScreen.n++; window.FaridaScreen.at = Date.now();
+    for (var i = 0; i < subs.length; i++) { try { subs[i](!!on); } catch (e) {} }
+  };
+})();

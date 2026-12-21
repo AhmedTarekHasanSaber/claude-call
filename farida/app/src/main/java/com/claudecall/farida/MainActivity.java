@@ -10,7 +10,11 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.RenderProcessGoneDetail;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.PowerManager;
 import android.content.pm.PackageManager;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -44,6 +48,36 @@ import java.util.Map;
 public class MainActivity extends Activity {
     /** the «shh» gesture put her in silence (the page tells us; the page asserts it again at every start) */
     static volatile boolean silent = false;
+    /** build 22.5 (Dec 21, «لما ادوس علي زرار الباور و اقفل الشاشه المفروض تنام لحد مافتح الشاشه تاني»): his power press
+     *  = she sleeps for real until the screen is on again: no sound (music stream muted), no ears / camera / talk (the
+     *  page's sleep()), nothing turns the screen on (no FLAG_TURN_SCREEN_ON, no update install, no cameras or clips) */
+    static volatile boolean screenOff = false;
+    boolean mutedByOff = false;
+    final BroadcastReceiver screen = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String a = String.valueOf(i.getAction());
+            if (Intent.ACTION_SCREEN_OFF.equals(a)) offNow(true);
+            else if (Intent.ACTION_SCREEN_ON.equals(a) || Intent.ACTION_USER_PRESENT.equals(a)) offNow(false);
+        }
+    };
+    void offNow(boolean off) {
+        if (off == screenOff && (off || !mutedByOff)) return;
+        screenOff = off;
+        Diag.add(off ? "screen off: asleep" : "screen on: awake");
+        if (off) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am != null) {
+                if (off && !am.isStreamMute(AudioManager.STREAM_MUSIC)) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); mutedByOff = true; }
+                else if (!off && mutedByOff) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); mutedByOff = false; }
+            }
+        } catch (Throwable t) { Diag.add("screen mute: " + t); }
+        if (off) { CamsActivity cm = CamsActivity.live; if (cm != null) cm.finish(); ClipActivity v = ClipActivity.live; if (v != null) v.finish(); }
+        if (web != null) web.evaluateJavascript("window.onScreen&&onScreen(" + (off ? 0 : 1) + ")", null);
+    }
+    static boolean interactive(Context c) {
+        try { PowerManager pm = (PowerManager) c.getSystemService(POWER_SERVICE); return pm == null || pm.isInteractive(); } catch (Throwable t) { return true; }
+    }
     static volatile boolean inFront = false;   // her activity is resumed (AutoTap never reads the active window then: it would be hers)
     static final String ORIGIN = "https://farida.app/";
     static final int REQ = 7;
@@ -171,9 +205,14 @@ public class MainActivity extends Activity {
         // build 23, his kill switch (Quit.java): closed by him = only his tap on her icon (or her home screen) opens her
         // again, and that clears the mark; anything else that starts her meanwhile finds her closed and goes
         if (Quit.stay(this, getIntent())) { finishAndRemoveTask(); return; }
+        screenOff = !interactive(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-                | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+                | (screenOff ? 0 : WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON));
+        try {
+            IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_SCREEN_ON); f.addAction(Intent.ACTION_USER_PRESENT);
+            registerReceiver(screen, f);
+        } catch (Throwable t) { Diag.add("screen receiver: " + t); }
         fullBright();
         if (!crashHooked) { crashHooked = true; Thread.setDefaultUncaughtExceptionHandler(crashTo(getApplicationContext(), Thread.getDefaultUncaughtExceptionHandler())); }
         web = new WebView(this);
@@ -268,6 +307,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         ui.removeCallbacks(upd); ui.removeCallbacks(tsPoll); ui.removeCallbacks(diag); ui.removeCallbacks(diagCheck);
         ui.removeCallbacks(watchdog); ui.removeCallbacks(luxPush); ui.removeCallbacks(feedTick);
+        try { unregisterReceiver(screen); } catch (Throwable ignored) { }
         try { if (sensors != null && light != null) sensors.unregisterListener(light); } catch (Throwable ignored) { }
         audioMode(false);
         try { if (web != null) { web.removeJavascriptInterface("FaridaNative"); web.destroy(); } } catch (Throwable ignored) { }
@@ -456,6 +496,7 @@ public class MainActivity extends Activity {
             return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         }
         @JavascriptInterface public void cams() {   // the cameras live, natively (libVLC), over the clock
+            if (screenOff) return;   // 22.5: asleep: nothing turns the screen on
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, CamsActivity.class)));
         }
         @JavascriptInterface public void silent(boolean on) {   // «shh» (shush.js): no sound at all, the cameras' and the clips' too
@@ -477,6 +518,7 @@ public class MainActivity extends Activity {
          *  "busy" (a clip or the cameras are up, or her page isn't in front), "not home". Never any network here. */
         @JavascriptInterface public String clip(String json) {
             if (ClipActivity.parse(json) == null) return "bad";
+            if (screenOff) return "asleep";   // 22.5: his power press: nothing turns the screen on
             if (ClipActivity.busy() || CamsActivity.live != null || !inFront) return "busy";
             if (!ClipActivity.home(MainActivity.this, Nas.prefs(MainActivity.this).getString("nas", ""))) return "not home";
             ClipActivity.starting();
@@ -490,6 +532,8 @@ public class MainActivity extends Activity {
          *  she resumes and shows the still instead when ok is false */
         @JavascriptInterface public String clipResult() { return ClipActivity.lastResult; }
         @JavascriptInterface public void update(int v) { Updater.offer(MainActivity.this, v); }
+        /** 22.5: the screen is on (his power press turned it off = she sleeps) */
+        @JavascriptInterface public boolean screenOn() { return !screenOff; }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }
         @JavascriptInterface public String tsState() { return Ts.last; }   // the newest /state of her Tailscale (no call)
         @JavascriptInterface public int version() {
