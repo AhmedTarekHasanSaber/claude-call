@@ -307,7 +307,9 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   talk not for her ends a talk after 40 s, `net.at` keeps her «home» while the house's Wi-Fi address answers, naming
   twice running ≥ .40 and the owner learns only ≥ .45. 22.2 (versionCode 24): an «unsure» name from the NAS ears wakes
   her with a near voice or a face in front (`nu`). 22.3 (versionCode 25): minutes only for real talk (`oall` = all open
-  time), `sw` why talks opened, the kill switch = 3 s hold + lift.
+  time), `sw` why talks opened, the kill switch = 3 s hold + lift. 22.4 (versionCode 26): strict name hearing with nobody
+  seen for 10 min (heard again on the NAS without the hot word, `strict_no`), a talk nobody answers closes in 7 s and
+  costs 0 (`nr`), 3 unanswered in an hour = her name waits for a face or a touch (`wc`).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

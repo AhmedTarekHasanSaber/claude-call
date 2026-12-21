@@ -33,7 +33,7 @@
   // her real talks (opened by her name, a tap, the house) may be many in a day (the whole family calls her), the gated
   // fallback stays at 40, so a runaway loop still stops and the minutes still hold
   const BUDGET = { sessions: 120, gated: 40, audioMin: 90 };
-  const ROOM_MS = 40000, IDLE_MS = 9000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
+  const ROOM_MS = 40000, NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 9000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
   // the name check: her ears on the NAS first (farida/hear), Google's generateContent only while they're really off.
   // Build 23 (Dec 20, «بنادي عليها مش بتسمع»): the first window goes after ~2 s of a burst (100 frames), the next every
   // 3.5 s (175 frames) with 1.5 s (75) of the one before, for as long as the burst lasts; one request in flight at a time,
@@ -64,7 +64,7 @@
     // the wake gate (Dec 19)
     awake: false, asleep: false, gated: false, gateText: "", held: [], play0: null, drops: 0, onWake: [], aiTurn: "",
     turnAt: 0, toolN: 0, netDown: false, checkOff: 0, lastCheck: 0, checking: 0, checks: 0, called: 0, checkErr: "",
-    idleMs: IDLE_MS, cuts: 0, barge: null, lastEnd: "", countFrom: 0,
+    idleMs: IDLE_MS, noReplyMs: NOREPLY_MS, cuts: 0, barge: null, lastEnd: "", countFrom: 0,
     tr: [], trWho: [], trPlace: "home",   // build 20: the talk going on, for her memory (mind.js)
     // build 8: the gate's health for her heartbeat (ok / not her / empty transcripts / errors in a row / median ms), the
     // checks of the last minute, a burst waiting for its turn, where her settings came from (nas | cache | none)
@@ -72,7 +72,7 @@
     // build 23: the last window a policy refused (checked after all if a face comes within 5 s), Google's own pause (away:
     // an hour after a timeout / 429), ف-ر-د words not taken as her name, deaf (nothing can hear her name), the last try
     // to open while backing off, the page's start (her heartbeat's `pup`)
-    refused: null, gOffUntil: 0, nm: 0, oq: 0, nu: 0, deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
+    refused: null, gOffUntil: 0, nm: 0, oq: 0, nu: 0, real: false, openWhy: "", nr: 0, wc: 0, nrAt: [], deaf: false, backoffTry: 0, bursts: 0, startAt: Date.now(), eto: 0, eer: 0, emx: [], path: "",
   };
   const log = (line) => {
     const s = new Date().toISOString().slice(11, 19) + " " + line;
@@ -99,6 +99,11 @@
     b.openMs = b.openMs || 0; b.checks = b.checks || 0; b.gated = b.gated || 0;
     // build 23, once: Dec 20 the fallback's 40 were used up by office chatter while her ears were refused, so today's
     // fallback was gone (and with it her last way to hear her name): that day's count starts again, one time only
+    // build 22.4, once: Dec 21's count was a night of hum while he slept (78 min, 120 talks): that day starts again
+    if (b.day === "2026-12-21" && b.sessions >= 100 && b.openMs >= 70 * 60000 && !localStorage.getItem("talkF224")) {
+      b.openMs = 0; b.sessions = 0; b.sw = {}; localStorage.setItem("talkF224", "1"); saveBudget(b);
+      try { log("Dec 21's count (a night of hum) starts again (once)"); } catch (e) {}
+    }
     if (!b.gfix) { if (b.gated >= BUDGET.gated) { b.gated = 0; try { log("the fallback's count of today starts again (once)"); } catch (e) {} } b.gfix = 1; saveBudget(b); }
     return b;
   }
@@ -111,7 +116,7 @@
     const now = Date.now(), b = budget(), dt = Math.max(0, Math.min(now - S.countFrom, 5000));
     const talking = S.streaming || (S.live.speaking || S.live.remainingMs > 0) || now - (S.aiAt || 0) < 2000 ||
       (window.Ears && now - (Ears.lastSpeech || 0) < 2000);
-    if (talking) b.openMs += dt;
+    if (talking && S.real) b.openMs += dt;   // build 22.4: only once he answered her (or asked for something): her hello to a hum is free
     b.openAll = (b.openAll || 0) + dt;
     S.countFrom = now; saveBudget(b);
   }
@@ -337,7 +342,8 @@
     b.sw = b.sw || {}; b.sw[rk] = (b.sw[rk] || 0) + 1;
     saveBudget(b);
     const t = T(), c = S.conf, voice = c.voice || S.voice;
-    S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; S.ownerSaid = ""; S.sentCmds = [];
+    S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; S.real = why0 === "her name" && moreThanName(S.wakeText); S.openWhy = why0 || ""; S.wakeText = "";
+    if (why0 === "tap") S.nrAt = [];   // his touch: someone is here, her name is trusted again S.ownerSaid = ""; S.sentCmds = [];
     S.streaming = from != null; S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
     S.gated = !!o.gated; S.gateText = ""; S.held = []; S.aiTurn = ""; S.turnAt = 0; S.barge = null;
     S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home";   // build 20: the talk for her memory
@@ -359,6 +365,7 @@
         }
         if (role === "me") {
           S.ownerSaid += txt; if (txt.trim()) S.heard = true; S.lastAct = Date.now();
+          if (!S.gated && /[\p{L}]/u.test(txt) && (S.aiAt > S.openedAt || moreThanName(S.ownerSaid))) S.real = true;   // build 22.4: he answered her
           if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); }
         } else if (!S.gated) { S.aiAt = Date.now(); S.aiTurn += txt; }
       },
@@ -462,6 +469,7 @@
     const live = S.live; if (!live) return;
     countOpen(); S.countFrom = 0;
     const wasAwake = S.awake;
+    if (why0 === "no reply") { S.nr++; if (S.openWhy === "her name") { S.nrAt.push(Date.now()); S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); } }
     // build 20: a talk she was awake for goes to her memory (his words and hers, who was in front, home or work)
     if (wasAwake && why0 !== "shush" && window.Mind && S.tr && S.tr.length) {
       try { Mind.talked({ lines: S.tr, who: S.trWho, place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000 }); } catch (e) { log("mind: " + e.message); }
@@ -616,6 +624,11 @@
   }
   const placeAway = () => { try { return !!(window.Office && Office.place && Office.place() !== "home"); } catch (e) { return false; } };
   const faceNow = () => !!(window.Faces && Faces.here > 0);
+  /** build 22.4: someone was seen in front in the last `ms` (her eyes' last sight of a person) */
+  const seenWithin = (ms) => { const sn = window.Senses; return !!(sn && sn.cam === "on" && performance.now() - (sn.seenAt || -1e9) < ms); };
+  const STRICT_MS = 10 * 60000;   // nobody seen for 10 min: the NAS hears her name again without the hot word (strict)
+  /** his first words hold more than her name («فريدة، الجو ايه؟»): a real ask even before she answers */
+  const moreThanName = (t) => String(t || "").replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x && x !== "يا" && !nameIn(x)).length >= 2;
   /** a voice right at her (ears.js: the raw level ≥ the room's + 15 dB); an older ears.js: the window's loud frames
    *  (its 90th percentile) 18 dB over the room. With no level before the chain (the raw tap couldn't be made, or it
    *  isn't known yet) near() is always false: the old test then, or "near" would never pass */
@@ -749,7 +762,8 @@
     // build 22.1 (Dec 21 00:30: the ears said «unsure» in 97 of 173, nm 25 against 4 wakes: a call from across the room
     // was dropped with the TV's babble): her name in the raw words of an «unsure» answer wakes her only with a voice
     // right at her or a face in front (the TV's babble has neither), counted `nu`
-    if (!called && r.local && +r.v >= 2 && r.why === "unsure" && nameIn(raw) && w && (w.near || w.face)) { called = true; S.nu++; }
+    if (!called && r.local && +r.v >= 2 && r.why === "unsure" && nameIn(raw) && w && (w.face || (w.near && seenWithin(120000)))) { called = true; S.nu++; }
+    if (called) S.wakeText = text || raw;   // build 22.4: «فريدة الساعة كام» is a real ask from its first words
     S.checkErr = ""; G.errRun = 0; G.st = "ok";
     G.ms.push(ms); if (G.ms.length > 21) G.ms.shift();
     if (called) G.ok++; else if (!text.trim() && !raw.trim()) G.nil++; else G.no++;
@@ -761,6 +775,13 @@
   function wakeByName(c, w) {
     if (S.state !== "idle" || (window.Shush && Shush.silent)) return;
     if (S.cand === c) S.cand = null;
+    // build 22.4: 3 talks her name opened that nobody answered within the hour, and nobody in front: her name is not
+    // trusted until a face or a touch (a night's hum can't spend her day)
+    S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000);
+    if (S.nrAt.length >= NR_CAP) {
+      if (faceNow() || seenWithin(60000)) S.nrAt = [];
+      else { S.wc++; log("her name, but " + S.nrAt.length + " talks went unanswered this hour: a face or a touch first (" + S.wc + ")"); return; }
+    }
     if (overQuota(why())) {   // build 22.1: heard, but today's talk is used up: her eyes say she heard, the line says why
       S.oq++; faceCall("heard"); lastMood = null; mood();
       log("her name, but today's " + (why() === "talks" ? "talks" : "minutes") + " are used (" + S.oq + ")");
@@ -817,7 +838,7 @@
     const M = window.Mind, keep = !!(M && M.keepHeard());   // build 20: at home her ears also feed her memory (the NAS keeps the words in memory only)
     const u = useUlaw();
     const body = u ? { ulaw: b64(ulaw(pcm)), fmt: "ulaw" } : { pcm: pcmB64(pcm instanceof Int16Array ? pcm : Int16Array.from(pcm)) };
-    Object.assign(body, { v: 2, hot: aiName(), keep, who: keep ? M.whoIds() : [], wait: CHECK.hearMs });
+    Object.assign(body, { v: 2, hot: aiName(), strict: !(faceNow() || seenWithin(STRICT_MS)), keep, who: keep ? M.whoIds() : [], wait: CHECK.hearMs });
     w.ulaw = u;
     const t0 = Date.now();
     const r = await nasPost("farida/hear", body, CHECK.hearMs, { grace: 1500, late: (code) => { if (code > 0) EARS.last = Date.now(); } });
@@ -1027,6 +1048,7 @@
       if (S.gated) { log("tool while not called: " + fc.name); return { result: "(محدش ناداكي باسمك: ماتعمليش حاجة وماتقوليش ولا كلمة، وكمّلي سماع بس)", scheduling: "SILENT" }; }
     }
     S.toolN++;
+    if (!S.gated) S.real = true;   // build 22.4: something was asked of her: a real talk
     try { return await runTool(fc); } finally { S.toolN--; S.lastAct = S.lastTool = Date.now(); }
   }
   async function runTool(fc) {
@@ -1122,6 +1144,9 @@
       const last = Math.max(S.lastAct, S.aiAt, window.Ears ? Ears.lastSpeech : 0);
       const busy = (S.live && (S.live.speaking || S.live.remainingMs > 0)) || S.toolN > 0 || S.streaming;
       if (!busy && Date.now() - last > S.idleMs) close(S.gated ? "nobody called her" : "quiet");
+      // build 22.4 (Dec 21: 78 min «while I was asleep»): nobody answered her within 7 s of her last word (the room's hum
+      // doesn't keep it open): the talk ends, and it cost nothing
+      else if (!S.gated && !S.real && !busy && Date.now() - Math.max(S.openedAt, S.aiAt, S.lastTool || 0) > S.noReplyMs) close("no reply");
       // build 22.1: Dec 20 she used 92 min in 72 talks (64 by her name, many from babble): talk in the room kept each
       // one open. She hasn't said a word for 40 s though people talk: it isn't for her, the talk ends
       else if (!S.gated && !busy && Date.now() - Math.max(S.aiAt, S.openedAt, S.lastTool || 0) > ROOM_MS) close("room talk, not for her");
@@ -1167,7 +1192,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm, oq: S.oq, nu: S.nu,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc,
       sw: ((w) => ["n", "t", "g", "o"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000) };
   }
   function polText() {

@@ -445,19 +445,58 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     check((await ws(p3)).length === 3 && await p3.evaluate(() => Talk.S.nu === 1 && Talk.hb().nu === 1), 'an «unsure» «يا فريدة» with a face in front: a talk, counted (nu)');
     // 22.3: the minutes count only real talk: an open talk where nobody speaks doesn't spend them (openAll does)
     const m0 = await p3.evaluate(() => { const b = Talk.budget(); return { o: b.openMs, a: b.openAll || 0 }; });
-    await p3.evaluate(() => { Talk.S.idleMs = 60000; }); await silenceFor(p3, 1500);
+    await p3.evaluate(() => { Talk.S.idleMs = 60000; Talk.S.noReplyMs = 60000; }); await silenceFor(p3, 1500);
     const m0b = await p3.evaluate(() => { const b = Talk.budget(); return { o: b.openMs, a: b.openAll || 0 }; });
     await silenceFor(p3, 3500);
     const m1 = await p3.evaluate(() => { const b = Talk.budget(); return { o: b.openMs, a: b.openAll || 0, st: Talk.state, sw: Talk.hb().sw, why: { str: Talk.S.streaming, sp: Talk.S.live && Talk.S.live.speaking, rem: Talk.S.live && Talk.S.live.remainingMs, ai: Date.now() - Talk.S.aiAt, ls: Date.now() - Ears.lastSpeech } }; });
     check(m1.st === 'open' && m1.o - m0b.o < 1200 && m1.a - m0b.a >= 2500 && /^n\d+\.t\d+\.g\d+\.o\d+$/.test(m1.sw), '22.3: 3.5 s open in silence: the minutes barely move, the open time does; sw says why talks opened: ' + JSON.stringify({ m0, m0b, m1 }));
     await p3.evaluate(() => { Talk.S.idleMs = 2500; });
     await p3.evaluate(() => { Talk.close('test'); Faces.inject([]); Object.assign(Ears, window.__ear); }); await p3.waitForTimeout(400);
+    // 22.4 (Dec 21: «انا كنت نايم، ازاي اتكلمت و انا نايم ٧٨ دقيقه»): nobody seen for 10 min → her request says strict
+    await p3.evaluate(() => { if (window.Senses) Senses.seenAt = -1e9; });
+    n3.hearFn = () => ({ body: answer({ text: 'لا' }) });
+    await say(p3, 900); await p3.waitForTimeout(500);
+    const st0 = n3.hears[n3.hears.length - 1];
+    check(st0.strict === true, '22.4: nobody seen lately: the NAS is asked to hear her name again without the hot word (strict): ' + st0.strict);
+    await p3.evaluate(() => { Faces.S.state = 'on'; Faces.inject([{ x: 200, y: 100, w: 160, h: 190, score: .95, clear: true }]); }); await p3.waitForTimeout(300);
+    await say(p3, 900); await p3.waitForTimeout(500);
+    check(n3.hears[n3.hears.length - 1].strict === false, '22.4: a face in front: not strict');
+    await p3.evaluate(() => { Faces.inject([]); if (window.Senses) Senses.seenAt = -1e9; }); await p3.waitForTimeout(300);
+    // 22.4: her name with nobody answering: closed within ~7 s of her last word, nothing counted, counted as nr
+    n3.hearFn = () => ({ body: answer({ text: 'يا فريدة', raw: 'يا فريدة', name: true }) });
+    await p3.evaluate(() => { Talk.S.idleMs = 60000; Talk.S.noReplyMs = 2500; });
+    const r0 = await p3.evaluate(() => ({ o: Talk.budget().openMs, nr: Talk.S.nr, n: 0 }));
+    const wsA = (await ws(p3)).length;
+    await say(p3, 900); await p3.waitForTimeout(400);
+    const opened = (await ws(p3)).length === wsA + 1;
+    await feed(p3, 'speech', 1200);   // a fan's hum the VAD takes for speech: it neither keeps her open nor counts
+    await silenceFor(p3, 3500); await p3.waitForTimeout(600);
+    const r1 = await p3.evaluate(() => ({ o: Talk.budget().openMs, nr: Talk.S.nr, st: Talk.state, end: Talk.S.lastEnd, hb: Talk.hb().nr }));
+    check(opened && r1.st === 'idle' && r1.end === 'no reply' && r1.o === r0.o && r1.nr === r0.nr + 1 && r1.hb === r1.nr,
+      '22.4: a wake nobody answers: closed fast, 0 counted: ' + JSON.stringify({ opened, r0, r1 }));
+    // 22.4: three unanswered in the hour, nobody in front: her name opens nothing more (wc) until a face
+    await p3.evaluate(() => { Talk.S.nrAt = [Date.now() - 1000, Date.now() - 2000, Date.now() - 3000]; });
+    const wsB = (await ws(p3)).length, wc0 = await p3.evaluate(() => Talk.S.wc);
+    await say(p3, 900); await p3.waitForTimeout(600);
+    const wc1 = await p3.evaluate(() => ({ wc: Talk.S.wc, hb: Talk.hb().wc, st: Talk.state }));
+    check((await ws(p3)).length === wsB && wc1.wc === wc0 + 1 && wc1.hb === wc1.wc && wc1.st === 'idle', '22.4: 3 unanswered this hour: her name opens nothing: ' + JSON.stringify(wc1));
+    await p3.evaluate(() => { Faces.S.state = 'on'; Faces.inject([{ x: 200, y: 100, w: 160, h: 190, score: .95, clear: true }]); }); await p3.waitForTimeout(300);
+    await say(p3, 900); await p3.waitForTimeout(500);
+    check((await ws(p3)).length === wsB + 1 && await p3.evaluate(() => Talk.S.nrAt.length === 0), '22.4: a face in front: her name is trusted again');
+    // 22.4: he answers her: the talk is real, his words count
+    await p3.evaluate(() => { Talk.S.aiAt = Date.now(); });
+    await recv(p3, { serverContent: { inputTranscription: { text: 'الجو عامل ايه النهارده' } } });
+    const rr0 = await p3.evaluate(() => ({ real: Talk.S.real, o: Talk.budget().openMs }));
+    await feed(p3, 'speech', 2000); await p3.waitForTimeout(1300);
+    const rr1 = await p3.evaluate(() => Talk.budget().openMs);
+    check(rr0.real && rr1 - rr0.o >= 800, '22.4: he answered her: a real talk, his words count: ' + JSON.stringify({ rr0, rr1 }));
+    await p3.evaluate(() => { Talk.close('test'); Faces.inject([]); Talk.S.idleMs = 2500; Talk.S.noReplyMs = 7000; }); await silenceFor(p3, 3000);
     // an older NAS (no v in its answer) after mu-law: pcm16 from then on
     n3.hearFn = () => ({ body: { text: 'كلام', ms: 120 } });
     await say(p3, 900); await p3.waitForTimeout(500);
     await say(p3, 900); await p3.waitForTimeout(500);
     const hv = (n3.hears || []).slice(-2);
-    check(hv[0].fmt === 'ulaw' && typeof hv[1].pcm === 'string' && !hv[1].ulaw && await p3.evaluate(() => Talk.hb().hf === 'p'), 'an answer without v after mu-law: back to pcm16: ' + JSON.stringify(hv.map((x) => x.fmt || 'pcm')));
+    check(hv[0].fmt === 'ulaw' && typeof hv[1].pcm === 'string' && !hv[1].ulaw && await p3.evaluate(() => Talk.hb().hf === 'p'), 'an answer without v after mu-law: back to pcm16: ' + JSON.stringify(hv.map((x) => x.fmt || 'pcm')) + ' ' + n3.hears.length + ' ' + JSON.stringify(await p3.evaluate(() => ({ st: Talk.state, logs: Talk.S.logs.slice(-8) }))));
 
     // c: no answer in time (-1) while the NAS answered a moment ago = busy, not deaf: the same window once more
     let n0 = n3.hears.length;

@@ -811,14 +811,14 @@ class Farida2(unittest.TestCase):
         self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw"}), (503, {"error": "ears not up (an older one: no mu-law yet)"}))
         self.assertEqual(got, [])                                                      # an older container never gets mu-law
         ping.update(v=2, ver=agent.EARS_VER)
-        code, b = self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "wait": 4000, "v": 2})
+        code, b = self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "wait": 4000, "v": 2, "strict": False})
         self.assertEqual(code, 200)
         self.assertEqual(b, {"v": 2, "text": "يافردة تعالي", "raw": "يافردة تعالي", "name": True, "why": "ok", "nsp": 0.12, "alp": -0.5,
                              "cr": 1.2, "db": -31, "len": 1.4, "ms": 800, "q": 12})
         self.assertEqual((got[-1]["fmt"], got[-1]["ulaw"], got[-1]["hot"]), ("ulaw", ul, "فريدة")); self.assertNotIn("pcm", got[-1])
         self.assertTrue(0 < got[-1]["wait"] <= 4000)                                   # what she still waits when it gets there
-        self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "hot": "فريدة"})[1]["text"], "يافردة تعالي فريدة")   # an older tablet: its own test finds her
-        self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "hot": "فريد"})[1]["text"], "يافردة تعالي فريد")     # his male voice's name
+        self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "hot": "فريدة", "strict": False})[1]["text"], "يافردة تعالي فريدة")   # an older tablet: its own test finds her
+        self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "hot": "فريد", "strict": False})[1]["text"], "يافردة تعالي فريد")     # his male voice's name
         ans.update(text="الجو حلو النهارده", raw="الجو حلو النهارده")
         b = self.req("/farida/hear", {"ulaw": ul, "hot": "فريدة"})[1]
         self.assertEqual((b["text"], b["name"]), ("الجو حلو النهارده", False))
@@ -842,6 +842,30 @@ class Farida2(unittest.TestCase):
         self.assertEqual(agent._ears["ms"], [800] * 6 + [900])                         # a stale one has no decode time
         self.assertFalse(any("فرد" in d or "الجو" in d for d in self.diag))             # words never in a log
         self.assertEqual(json.loads(agent.farida_cmd("ears"))["why"]["stale"], 1)
+
+    def test_hear_strict_night_noise(self):
+        """build 22.4: a night of a fan's hum that whisper writes as «فريدة» only with the hot word: no name, ever"""
+        import base64
+        ul = base64.b64encode(bytes(range(256)) * 20).decode()
+        def post(b):   # the hot word makes the hum «فريدة»; without it, nothing (or a word that isn't her)
+            if b.get("hot"): return (200, {"v": 2, "text": "فريدة", "raw": "فريدة", "why": "ok", "alp": -0.4, "ms": 700, "q": 0, "db": -33})
+            return (200, {"v": 2, "text": "", "raw": "شكرا", "why": "unsure", "alp": -1.5, "ms": 650, "q": 0, "db": -33})
+        got = self.ears_srv(lambda: {"model": "small", "v": 2, "ver": agent.EARS_VER}, post)
+        for _ in range(30):   # a night: her request says strict, or (build ≤ 22.3) says nothing
+            b = self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": True})[1]
+            self.assertEqual((b["name"], b["why"]), (False, "unsure")); self.assertNotIn("فريد", b["raw"])
+            self.assertFalse(self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2})[1]["name"])
+        self.assertEqual(agent._ears_view()["strict_no"], 60); self.assertEqual(agent._ears_view()["names"], 0)
+        self.assertEqual(got[-1]["hot"], "")                                            # the second listen: no hot word
+        # someone in front (strict false): the hot word's answer as before, one listen only
+        n = len(got)
+        self.assertTrue(self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": False})[1]["name"])
+        self.assertEqual(len(got), n + 1)
+        # really called at night: heard again without the hot word, she wakes
+        got2 = self.ears_srv(lambda: {"model": "small", "v": 2, "ver": agent.EARS_VER},
+                             lambda b: (200, {"v": 2, "text": "يا فريدة", "raw": "يا فريدة", "why": "ok", "alp": -0.3, "ms": 700, "q": 0}))
+        self.assertTrue(self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": True})[1]["name"])
+        self.assertEqual([g["hot"] for g in got2], ["فريدة", ""])
 
     def test_hear_passes_its_errors_and_retries_a_drop(self):
         import base64
@@ -1134,10 +1158,10 @@ class Farida2(unittest.TestCase):
     def test_heartbeat_build23_keys(self):
         agent._farida_hbt.update(t=0.0, fc={}, tk={}); self.addCleanup(agent._farida_hbt.update, t=0.0, fc={}, tk={})
         agent._farida_hb_in("cam:ok,sm:3,evil:1",
-                            "pol:2,qd:1,eto:0,eer:1,emx:900,pup:1,vf:-52,hf:u,oq:3,nu:1,sw:n3.t40.g0.o0,oall:52,sil:2,nm:4,plc:away,ear:v2,hrs:5,sn:7,evil:x,plc2:y")
+                            "pol:2,qd:1,eto:0,eer:1,emx:900,pup:1,vf:-52,hf:u,oq:3,nu:1,sw:n3.t40.g0.o0,oall:52,nr:4,wc:2,sil:2,nm:4,plc:away,ear:v2,hrs:5,sn:7,evil:x,plc2:y")
         hb = json.loads(agent.farida_cmd("state"))["heartbeat"]
         self.assertEqual(hb["faces"], {"cam": "ok", "sm": "3"})
-        self.assertEqual(hb["talk"], {"pol": "2", "qd": "1", "eto": "0", "eer": "1", "emx": "900", "pup": "1", "vf": "-52", "hf": "u", "oq": "3", "nu": "1", "sw": "n3.t40.g0.o0", "oall": "52", "sil": "2", "nm": "4",
+        self.assertEqual(hb["talk"], {"pol": "2", "qd": "1", "eto": "0", "eer": "1", "emx": "900", "pup": "1", "vf": "-52", "hf": "u", "oq": "3", "nu": "1", "sw": "n3.t40.g0.o0", "oall": "52", "nr": "4", "wc": "2", "sil": "2", "nm": "4",
                                       "plc": "away", "ear": "v2", "hrs": "5", "sn": "7"})
 
 

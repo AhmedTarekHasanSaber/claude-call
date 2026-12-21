@@ -1460,6 +1460,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     heartbeat (`sw` n name / t tap / g gated / o other) to find the rest of the waste. The kill switch fired by accident
     4 times in 4 min: now a 3 s hold arms it (white ring, her eyes ask), only lifting the finger then quits; sliding away
     or resting 5 s more = nothing (`app.js`; test `quit_ui.js`).
+  - 22.4 (versionCode 26, Dec 21 morning, «انا كنت نايم، ازاي اتكلمت و انا نايم ٧٨ دقيقه»): overnight in a dark room
+    the NAS ears wrote «فريدة» into the room's hum 475 times (the hot word prompts whisper), 38 talks opened. Now:
+    (1) nobody seen in front for 10 min = `strict`: the NAS hears a name hit AGAIN without the hot word, and only a
+    name heard both times wakes her (`agent.py` `farida_hear_in`, `strict_no` in `house farida ears`; a tablet that
+    doesn't say is strict); the «unsure» rescue needs a face (or a near voice with someone seen in 2 min).
+    (2) a talk nobody answers ends 7 s after her last word (`no reply`, heartbeat `nr`) and costs 0: the minutes count
+    only a REAL talk: his first words hold more than her name, he answered her, or a tool ran (`S.real`).
+    (3) 3 talks her name opened with no answer within the hour, nobody in front: her name opens nothing (`wc`) until a
+    face or a touch. Tests: `wake_ui.js` (strict, no reply = 0 min, the cap, a real reply counts), NAS
+    `test_hear_strict_night_noise` (a night of hum → no name).
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the

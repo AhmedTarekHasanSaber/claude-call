@@ -7840,7 +7840,8 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn",   # sn: her person events (build 22)
                "pol", "qd", "eto", "eer", "emx", "pup", "vf", "sil", "nm",   # build 23: her talk's newer counters (numbers / short tokens)
                "hf",   # build 22: the sound she sends her ears (u = mu-law, p = pcm16); vf is her VAD floor in dB
-               "oq", "nu", "sw", "oall",   # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
+               "oq", "nu", "sw", "oall", "nr", "wc",   # 22.4: talks closed with no reply, her name refused after 3 unanswered
+                 # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "plc", "ear", "hrs")   # plc: where she is (office.js: home | away | offline | offline-out; sent since build 9, kept from build 23)
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
 
@@ -9085,25 +9086,8 @@ def _ears_dropped(e):   # the container closed the connection with no answer («
         if isinstance(x, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)) or "Remote end closed connection" in str(x or ""): return True
     return False
 
-def farida_hear_in(obj):
-    """POST /farida/hear (build 20; v2 build 23): her burst → what her ears on the NAS made of it. Never kept (except
-    `keep` at home: the words wait in memory for her digest), never logged.
-    In:  {pcm: base64 int16 LE} or {ulaw: base64 G.711 mu-law, fmt: "ulaw"}, 16 kHz mono, ≤ 30 s; hot: her name as her
-         voice says it (فريدة / فريد); wait: the ms she still waits (optional); v: 2 = she reads `name` (else `text`
-         carries her name for an older tablet's own test); keep, who.
-    Out: {v: 2, text: the kept words, raw: all the words, name: her name was called, why: ok | quiet | unsure | loop |
-         none | stale, nsp, alp, cr, db: dBFS, len: s, ms: the decode alone, q: ms in the queue} (+ stale: true);
-         400 = her request is wrong, 503 = her ears are down (she falls back)."""
-    t0 = time.time()
-    if not isinstance(obj, dict): return 400, {"error": "no sound"}
-    fmt = obj.get("fmt") or ("ulaw" if obj.get("ulaw") and not obj.get("pcm") else "pcm")
-    if fmt not in ("pcm", "ulaw"): return 400, {"error": "unknown fmt"}
-    snd = obj.get(fmt)
-    if not snd or not isinstance(snd, str): return 400, {"error": "no sound"}
-    hot, wait = str(obj.get("hot") or "")[:40], _ears_num(obj.get("wait"), 1, 3600000)
-    if not _ears["ok"] and not _ears_ping(1): return 503, {"error": "ears not up"}
-    if fmt == "ulaw" and _ears["v"] < 2 and not (_ears_ping(1) and _ears["v"] >= 2):   # (an older container, until it is made again)
-        return 503, {"error": "ears not up (an older one: no mu-law yet)"}
+def _ears_ask(fmt, snd, hot, wait, t0):
+    """one burst to the container -> (200, its answer) or (code, the error for her)"""
     o = None
     for again in (False, True):
         body = {fmt: snd, "fmt": fmt, "hot": hot}
@@ -9127,7 +9111,29 @@ def farida_hear_in(obj):
             err = str(e)[:120]
         _ears["fail"] += 1; _ears["err"] = err; _ears["ok"] = False
         return 503, {"error": "ears: " + err[:80]}
-    o = o if isinstance(o, dict) else {}
+    return 200, (o if isinstance(o, dict) else {})
+
+def farida_hear_in(obj):
+    """POST /farida/hear (build 20; v2 build 23): her burst → what her ears on the NAS made of it. Never kept (except
+    `keep` at home: the words wait in memory for her digest), never logged.
+    In:  {pcm: base64 int16 LE} or {ulaw: base64 G.711 mu-law, fmt: "ulaw"}, 16 kHz mono, ≤ 30 s; hot: her name as her
+         voice says it (فريدة / فريد); wait: the ms she still waits (optional); v: 2 = she reads `name` (else `text`
+         carries her name for an older tablet's own test); keep, who.
+    Out: {v: 2, text: the kept words, raw: all the words, name: her name was called, why: ok | quiet | unsure | loop |
+         none | stale, nsp, alp, cr, db: dBFS, len: s, ms: the decode alone, q: ms in the queue} (+ stale: true);
+         400 = her request is wrong, 503 = her ears are down (she falls back)."""
+    t0 = time.time()
+    if not isinstance(obj, dict): return 400, {"error": "no sound"}
+    fmt = obj.get("fmt") or ("ulaw" if obj.get("ulaw") and not obj.get("pcm") else "pcm")
+    if fmt not in ("pcm", "ulaw"): return 400, {"error": "unknown fmt"}
+    snd = obj.get(fmt)
+    if not snd or not isinstance(snd, str): return 400, {"error": "no sound"}
+    hot, wait = str(obj.get("hot") or "")[:40], _ears_num(obj.get("wait"), 1, 3600000)
+    if not _ears["ok"] and not _ears_ping(1): return 503, {"error": "ears not up"}
+    if fmt == "ulaw" and _ears["v"] < 2 and not (_ears_ping(1) and _ears["v"] >= 2):   # (an older container, until it is made again)
+        return 503, {"error": "ears not up (an older one: no mu-law yet)"}
+    code, o = _ears_ask(fmt, snd, hot, wait, t0)
+    if code != 200: return code, o
     text = str(o.get("text") or "")[:400]
     raw = str(o["raw"] if isinstance(o.get("raw"), str) else text)[:400]   # (an older container: its words are all it says)
     stale = o.get("stale") is True
@@ -9136,6 +9142,17 @@ def farida_hear_in(obj):
     if why == "ok" and alp is not None and alp < -1.0 and _ears_bare(text):   # a lone, unsure «فريدة»: chatter copying the hot word
         text, why = "", "unsure"
     name = not stale and _ears_name(text)
+    # build 22.4 (Dec 21 morning, «انا كنت نايم، ازاي اتكلمت و انا نايم ٧٨ دقيقه»): overnight in a dark room the hot word made
+    # whisper write «فريدة» into a fan's hum 475 times. With nobody seen in front of her lately (strict: her request says so;
+    # a tablet that doesn't say is strict), her name must be heard AGAIN without the hot word, else it wasn't said
+    if (name or (why == "unsure" and _ears_name(raw))) and hot and obj.get("strict") is not False:
+        c2, o2 = _ears_ask(fmt, snd, "", 0, t0)
+        t2 = str(o2.get("text") or "")[:400] if c2 == 200 else ""
+        r2 = str(o2.get("raw") or t2)[:400] if c2 == 200 else ""
+        if not (_ears_name(t2) or _ears_name(r2)):   # (no hot word to copy: her name even in its unsure words is her name)
+            text, raw, name = t2, r2, False
+            if why == "ok": why = "unsure"
+            _ears["strict_no"] = _ears.get("strict_no", 0) + 1
     ans = {"v": 2, "text": text, "raw": raw, "name": name, "why": why, "nsp": _ears_num(o.get("nsp"), 0, 1, 2), "alp": alp,
            "cr": _ears_num(o.get("cr"), 0, 1000, 2), "db": _ears_num(o.get("db"), -120, 0), "len": _ears_num(o.get("len"), 0, 3600, 1),
            "ms": _ears_num(o.get("ms"), 0, 3600000) or 0, "q": _ears_num(o.get("q"), 0, 3600000)}
@@ -9157,7 +9174,7 @@ def _ears_view():
     med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None
     return {"up": _ears["ok"], "model": _ears["model"], "heard": _ears["n"], "fails": _ears["fail"], "starts": _ears["starts"],
             "ms_median": med(_ears["ms"]), "q_median": med(_ears["q"]), "db_median": med(_ears["db"]), "why": dict(_ears["why"]),
-            "names": _ears["names"], "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
+            "names": _ears["names"], "strict_no": _ears.get("strict_no", 0), "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
             "ver": _ears["ver"], "ver_ok": bool(_ears["ver"]) and _ears["ver"] == EARS_VER, "err": _ears["err"]}
 
 # ---- her mind (build 20, Dec 20; he said «ليه فريده مش بتفتكر حاجه عني ولا بتسمعني عشان تغذي البروفايل بتاعي بمعلومات اكتر
