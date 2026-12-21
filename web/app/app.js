@@ -3220,8 +3220,13 @@
         const row = r.closest(".fprow"); if (row.nextElementSibling && row.nextElementSibling.classList.contains("fpedit")) { row.nextElementSibling.remove(); return; }
         card.querySelectorAll(".fpedit").forEach((e) => e.remove());
         const own = p.role === "owner";
+        // Dec 21 (he asked): an unnamed face can take the name of someone she knows (himself too): the tablet then puts
+        // both together (`takeInfo` → `mergeInto` in farida faces.js), so she knows him better; the list drops the unk
+        const known = p.unk ? list.filter((x) => !x.unk && x.name) : [];
         row.insertAdjacentHTML("afterend", `<div class="row fpedit" style="flex-direction:column;align-items:stretch;gap:8px">
           ${own ? "" : `<label><small>اسمه</small><input class="fpname" maxlength="40" dir="auto" placeholder="اكتب اسمه" value="${p.unk ? "" : esc(p.name || "")}"></label>`}
+          ${p.unk && known.length ? `<small>ده حد فريدة عارفاه؟</small><div class="fpchips" style="display:flex;flex-wrap:wrap;gap:6px">${known.map((k) => `<button class="opt small fpchip" data-n="${esc(k.name)}" data-noi18n dir="auto" style="width:auto;flex:none;margin:0;padding:6px 12px;border-radius:14px">${esc(k.name)}</button>`).join("")}<button class="opt small fpchip fpnew" style="width:auto;flex:none;margin:0;padding:6px 12px;border-radius:14px">اسم جديد</button></div>
+          <small class="wrap fpmerge ok" hidden>الاتنين هيبقوا شخص واحد وصورهم هتتجمع عشان فريدة تعرفه أحسن</small>` : ""}
           <label><small>مين ده</small><input class="fpwho" maxlength="200" dir="auto" placeholder="مثلاً: زميلي في الشغل" value="${esc(p.who || "")}"></label>
           ${own ? "" : `<label><small>دوره</small><select class="fprole"><option value="family"${p.role === "family" ? " selected" : ""}>من البيت</option><option value="guest"${p.role !== "family" ? " selected" : ""}>ضيف</option></select></label>`}
           <label><small>تتعامل معاه إزاي لما تشوفه</small><textarea class="fphow" maxlength="300" rows="2" dir="auto" placeholder="مثلاً: سلّمي عليه وهزّري معاه عن الكورة">${esc(p.how || "")}</textarea></label>
@@ -3229,6 +3234,18 @@
           <div class="fpmem"><small class="wrap">بجيب اللي فاكراه عنه…</small></div></div>`);
         const ed = row.nextElementSibling;
         memOf(ed.querySelector(".fpmem"), p, row);
+        const nm = ed.querySelector(".fpname"), mg = ed.querySelector(".fpmerge"), chips = ed.querySelector(".fpchips");
+        if (nm && mg) {
+          const same = (x) => String(x || "").trim().toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ");
+          const look = () => { const v = same(nm.value); mg.hidden = !v || !known.some((k) => same(k.name) === v);
+            chips.querySelectorAll(".fpchip[data-n]").forEach((c) => c.classList.toggle("on", !!v && same(c.dataset.n) === v)); };
+          nm.oninput = look;
+          chips.querySelectorAll(".fpchip").forEach((c) => { c.onclick = () => {
+            if (Arrange.editing()) return;
+            nm.value = c.dataset.n || ""; look(); if (!c.dataset.n) nm.focus(); }; });
+          Arrange.on(chips, "fpmerge", (e) => e.dataset.n || null);   // he arranges them his way, «اسم جديد» stays last
+          chips.appendChild(chips.querySelector(".fpnew"));
+        }
         ed.querySelector(".fpsave").onclick = async () => {
           if (FaridaTab.busy) return; FaridaTab.busy = true;
           const rl = ed.querySelector(".fprole");

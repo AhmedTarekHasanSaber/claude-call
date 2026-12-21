@@ -1283,6 +1283,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     learns it (meet) or he renames it there; she builds the person's profile (mind) from then on. This CHANGES the old
     «no face picture leaves the tablet»: a small face icon per person now goes to the NAS (paired, LAN / Tailscale) and to
     his phone app only (build 23).
+  - «لما اجي اختار ليهم اسم لو مش معروف ممكن اختار اسم جديد او اسم حد موجود اصلا فيدمج الملفين بتوع الصور عشان يتعرف
+    عليه احسن» (Dec 21): an «غير معروف» row opened in the phone shows chips of everyone she knows (him too, arrangeable,
+    key `fpmerge`) and «اسم جديد» last; a known name, tapped or typed (أ/ا, ى/ي, ة/ه alike), shows «الاتنين هيبقوا شخص
+    واحد…»; save sends that name (`FaridaTab.about`), the tablet merges the photos (`takeInfo` → `mergeInto`, faces.js)
+    and the unk leaves the list. Test: `web/tests/farida_tab_ui.js` (p4).
   - «لما تشوف اي حد تعرفه تسلم عليه باسمه ولو اكتر من حد تسلم عليهم مع بعض»: she greets people she knows ALOUD by name,
     several together; his explicit exception to «she speaks only when called by her name» (build 23).
   - «لما ادوس عالكاميرات من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال bandwidth»: away,

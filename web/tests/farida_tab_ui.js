@@ -166,6 +166,26 @@ async function run(b, mode) {
       const fn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_person');
       if (fn.length !== 1 || fn[0].id !== 'p3' || fn[0].name !== 'كريم تجربة') errs.push(mode + ': the name was not sent: ' + JSON.stringify(fn));
       people = people.filter((x) => x.id !== 'p3');
+      // Dec 21 (he asked): an unnamed face can take the name of someone she knows (him too): chips of her people + «اسم جديد»;
+      // a known name (tapped or typed) says the two become one; save sends that name, the tablet puts them together
+      people.push({ id: 'p4', name: 'غير معروف', unk: true, role: 'guest', pics: 2, seen_at: Date.now() / 1000 - 60, met_at: 1766000000, notes: 0 });
+      await p.click('#fpplget'); await p.waitForTimeout(2500);
+      cmds.length = 0;
+      await p.click('#fppl .fpabout[data-fid=p4]'); await p.waitForTimeout(300);
+      const ch = await p.$$eval('#fppl .fpedit .fpchip', (cs) => cs.map((c) => c.textContent));
+      const kn = people.filter((x) => !x.unk).map((x) => x.name);
+      if (JSON.stringify(ch.slice(0, -1)) !== JSON.stringify(kn) || ch[ch.length - 1] !== (mode === 'en' ? 'New name' : 'اسم جديد')) errs.push(mode + ': the name chips are wrong: ' + JSON.stringify(ch));
+      if (await p.isVisible('#fppl .fpedit .fpmerge')) errs.push(mode + ': «they become one» shows before a name');
+      await p.click('#fppl .fpedit .fpchip[data-n="سامي تجربة"]'); await p.waitForTimeout(200);
+      if ((await p.inputValue('#fppl .fpedit .fpname')) !== 'سامي تجربة' || !(await p.isVisible('#fppl .fpedit .fpmerge'))) errs.push(mode + ': a chip did not fill the name / say they become one');
+      await p.click('#fppl .fpedit .fpnew'); await p.waitForTimeout(200);
+      if ((await p.inputValue('#fppl .fpedit .fpname')) !== '' || await p.isVisible('#fppl .fpedit .fpmerge')) errs.push(mode + ': «اسم جديد» did not clear the name');
+      await p.fill('#fppl .fpedit .fpname', ' سامى  تجربه '); await p.waitForTimeout(200);
+      if (!(await p.isVisible('#fppl .fpedit .fpmerge'))) errs.push(mode + ': a typed known name does not say they become one');
+      await p.fill('#fppl .fpedit .fpname', 'سامي تجربة'); await p.click('#fppl .fpedit .fpsave'); await p.waitForTimeout(2500);
+      const fm = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_person');
+      if (fm.length !== 1 || fm[0].id !== 'p4' || fm[0].name !== 'سامي تجربة') errs.push(mode + ': the merge name was not sent: ' + JSON.stringify(fm));
+      people = people.filter((x) => x.id !== 'p4');
       // build 20: a tap on someone also shows everything she remembers about him (facts, how she is with him, what to ask
       // him, how much they talked), each line with its own trash: one tap = she forgets that line (farida_fact_del)
       cmds.length = 0;

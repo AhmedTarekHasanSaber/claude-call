@@ -962,3 +962,4 @@ html.light .arrbox>.nrow+.nrow{border-top-left-radius:0;border-top-right-radius:
 .fmline{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.45}
 .fmline>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .fmline .opt.small{width:auto;flex:none;margin:0;padding:6px 10px;border-radius:12px;font-size:13px}
+.fpchip.on { background: var(--blue); color: #fff; }
