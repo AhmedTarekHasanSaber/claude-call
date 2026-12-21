@@ -265,6 +265,9 @@ Rules for whoever changes this project (a person or Claude):
   else green «هتكفّي لحد التجديد يوم … ويفضل حوالي … جيجا». The pace is what the lines lost (plan − left; his numbers
   from the operator's app are the truest, he sends them to make it exact), the router's house count only when a plan
   is unknown. Test: `web/tests/lpace_ui.js`.
+- The daily report says per line when it runs out (he asked Dec 21 by voice: «لو فضلت بنفس المعدل الباقة هتخلص يوم كام»):
+  `_line_runout` in `watch_usage` (19:00 «استهلاك النت»): left, pace (last up to 7 complete days of the cycle × factor, 2 days
+  at least), the day it runs out or «هتكفّي لحد التجديد»; a standby line under 0.5 GB/day is skipped. Test `LineRunout`.
 - The usage chart (he said Dec 21: «شيل كلمه Nas … اشد الرسمه يمين و شمال عشان اجيب ال history … علم علامه عند كل بداية شهر»):
   no device name over it; it drags left/right through every day the NAS keeps (62, `_usage_view` `daysall` /
   `houseall` / `dall`), opens on today and keeps where he dragged across refreshes; a dashed line + the month name at

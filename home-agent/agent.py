@@ -6455,6 +6455,27 @@ def check_quota(u):
             break
     q["sent"] = sent; _quota_save(q)
 
+def _line_runout(ln, days, today=None):
+    """One sentence for the daily report: what is left on a line, its daily pace (last up to 7 complete days of this cycle,
+    router bytes x factor) and the day it runs out, or that it lasts to the renewal. None = nothing to say."""
+    import datetime as _dt
+    left = ln.get("left_gb")
+    if not ln.get("gb") or left is None: return None
+    td = today or _dt.date.today(); name = ln.get("name") or ""
+    if left <= 0: return f"{name} خلص."
+    first = _dt.date.fromisoformat(_cycle_from(int(ln.get("day") or 15), time.mktime(td.timetuple())))
+    ks = sorted(k for k in (days or {}) if first <= _dt.date.fromisoformat(k) < td)[-7:]
+    if len(ks) < 2:
+        return None if ln.get("role") == "standby" else f"{name} فاضل فيه {round(left, 1)} جيجا، بس لسه مفيش أيام كفاية أحسب المعدل."
+    rate = sum(days[k] for k in ks) / len(ks) * float(ln.get("factor") or 1.0) / 1e9
+    if ln.get("role") == "standby" and rate < 0.5: return None
+    m = first.month % 12 + 1; y = first.year + (first.month == 12)
+    ren = _dt.date(y, m, min(int(ln.get("day") or 15), 28))
+    head = f"{name} فاضل فيه {round(left, 1)} جيجا وبتستهلك حوالي {round(rate)} جيجا في اليوم"
+    end = td + _dt.timedelta(days=int(left / rate)) if rate > 0 else None
+    if end is None or end >= ren: return f"{head}، فهتكفّي لحد التجديد يوم {ren.day}/{ren.month}."
+    return f"{head}، فهتخلص حوالي يوم {end.day}/{end.month}."
+
 def watch_usage():
     """The owner asked (Dec 10): a call every day at 19:00 with the internet used this month (from the 15th) and the
     top 5 devices in GB. Hourly: keep each day's per-device numbers."""
@@ -6500,6 +6521,12 @@ def watch_usage():
                     if top: txt += (f" من الـ {round(top['gb'])} جيجا اللي شحنتها فاضل {round(qg - tb['total_gb'], 1)} جيجا." if tb["total_gb"] < qg else f" الـ {round(top['gb'])} جيجا اللي شحنتها خلصوا.")
                     elif qg: txt += (f" من الباقة ({round(qg)} جيجا) فاضل {round(qg - tb['total_gb'], 1)} جيجا." if tb["total_gb"] < qg else f" الباقة ({round(qg)} جيجا) خلصت.")
                 except Exception as e: print("usage names in call:", e, flush=True)
+                try:   # per line: what is left, the daily pace and the day it runs out
+                    wd = (json.load(open(WAN)).get("days") or {})
+                    for ln in _lines_view():
+                        sn = _line_runout(ln, wd.get(ln["unit"]) or {})
+                        if sn: txt += " " + sn
+                except Exception as e: print("usage runout:", e, flush=True)
                 report(txt, None, "استهلاك النت")
                 ntfy.publish("diag", {"probe": "usage-day", **tb})
                 open(mark, "w").write(today)   # only once it went

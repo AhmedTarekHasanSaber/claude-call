@@ -2880,3 +2880,18 @@ class FaridaInstallsItself(Base):
             self.assertEqual(e.exception.code, 404)                                     # never through the outside door
         finally:
             agent.CLIPS, agent.OUT_PORT, agent.FACE_PORT = old
+
+
+class LineRunout(unittest.TestCase):
+    def test_runout(self):
+        import datetime as dt
+        td = dt.date(2026, 12, 21)
+        days = {f"2026-12-{d}": 14e9 for d in range(15, 21)}
+        ln = {"name": "خط الـ 225 جيجا", "gb": 225, "left_gb": 127.6, "day": 15, "factor": 1.0, "role": "active"}
+        r = agent._line_runout(ln, days, td)
+        self.assertIn("127.6", r); self.assertIn("30/12", r)
+        self.assertIn("15/1", agent._line_runout({**ln, "left_gb": 900}, days, td))
+        self.assertIn("خلص", agent._line_runout({**ln, "left_gb": 0}, days, td))
+        self.assertIn("مفيش أيام كفاية", agent._line_runout(ln, {"2026-12-20": 1e9}, td))
+        self.assertIsNone(agent._line_runout({**ln, "role": "standby"}, {"2026-12-19": 1e8, "2026-12-20": 1e8}, td))
+        self.assertIsNone(agent._line_runout({**ln, "left_gb": None}, days, td))
