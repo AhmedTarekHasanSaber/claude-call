@@ -62,6 +62,8 @@ public class PhotoActivity extends Activity {
             return true;
         }
         // volume keys still work, anything else dismisses it
+        // OK twice = hide this photo for good; OK once = leave, as before (he asked Dec 21)
+        if (show != null && show.okKey(e, this::finish)) return true;
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
                 || code == KeyEvent.KEYCODE_VOLUME_MUTE || code == KeyEvent.KEYCODE_MUTE) {
             return super.dispatchKeyEvent(e);

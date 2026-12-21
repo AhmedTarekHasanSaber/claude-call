@@ -2299,6 +2299,7 @@ class PhotosScreensaver(Base):
         super().setUp()
         agent.PHOTOS_DIR = "/vol/Photos"; agent.PHOTOS_CACHE = os.path.join(self.d, "pc")
         agent.PHOTOS_BAD = os.path.join(self.d, "bad.json"); agent._photos_bad = set()
+        agent.PHOTOS_HIDDEN = os.path.join(self.d, "hidden.json"); agent._photos_hidden = set()
         agent._photos = {"v": "", "at": 0.0, "items": [], "by_id": {}}
         agent._weather.update(at=0.0, t="", icon="")   # no weather in the tests unless a test sets it
 
@@ -2406,6 +2407,23 @@ class PhotosScreensaver(Base):
         with mock.patch.object(agent, "tv", lambda *a, **k: calls.append(a[0]) or "off"):
             self.assertFalse(agent._photos_tv_check())                 # TV asleep: never woken for this
         self.assertEqual(calls, ["status"])
+
+    def test_ok_twice_hides_a_photo_for_good(self):
+        # Dec 21 he asked: OK twice on a photo = never show it again, like a block list
+        self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/A/2.jpg")
+        js = agent._photos_list_json(); pid = js["photos"][0]["id"]; v1 = js["v"]
+        self.assertFalse(agent._photos_hide("../x"))                   # junk ids refused
+        self.assertTrue(agent._photos_hide(pid))
+        js = agent._photos_list_json()
+        self.assertNotIn(pid, [p["id"] for p in js["photos"]]); self.assertNotEqual(js["v"], v1)
+        self.assertEqual(json.load(open(agent.PHOTOS_HIDDEN)), [pid])  # kept for good
+        agent._photos_hidden = set(); agent._photos_hidden_load()      # a NAS restart + rescan: still hidden
+        self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/A/2.jpg")
+        self.assertEqual(len(agent._photos_list_json()["photos"]), 1)
+        self.assertTrue(agent._photos_hide(pid))                       # the TV resending it is fine (it waits for ok)
+        src = open(os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "java", "com",
+                                "claudecall", "tv", "PhotoShow.java"), encoding="utf-8").read()
+        self.assertIn("/photos/hide/", src); self.assertIn("now - okAt < 600", src)
 
     def test_downscale_writes_one_frame(self):
         # Dec 20: a JPEG with a second frame inside made ffmpeg's image2 fail («Cannot write more than one file») and a

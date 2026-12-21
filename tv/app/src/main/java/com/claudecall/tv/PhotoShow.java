@@ -239,21 +239,116 @@ public class PhotoShow extends FrameLayout {
         if (ids.isEmpty()) { if (curBmp == null) showMessage(); retryLater(); return; }   // the NAS just started: not scanned yet
         listOk = true;
         h.removeCallbacks(retry);
-        boolean fresh = !ver.equals(listVer) || queue.isEmpty();
-        // keep playing the current cycle if the album didn't change; otherwise reshuffle the whole album
-        Set<String> have = new HashSet<>(ids);
-        boolean valid = !queue.isEmpty();
-        for (String q : queue) if (!have.contains(q)) { valid = false; break; }
-        if (fresh || !valid) {
-            listVer = ver;
+        Set<String> wait = hideWait();
+        if (!wait.isEmpty()) { ids.removeAll(wait); sendHides(); }   // hidden here but the NAS didn't hear it yet: keep them out
+        if (ids.isEmpty()) return;
+        if (queue.isEmpty()) {
             reshuffle(ids);
-            saveQueue();
-            if (curBmp == null && running) showNext();
-        } else {
-            listVer = ver;
+        } else if (!ver.equals(listVer)) {
+            // the album changed (a photo hidden / dropped / added): keep the cycle he's in (Dec 21: a hide used to
+            // reshuffle all 8000 and the no-repeat cycle started over); drop what's gone, mix the new ones into the rest
+            merge(ids);
         }
+        listVer = ver;
+        saveQueue();
+        if (curBmp == null && running && !loading) showNext();
         if (failRun >= FAIL_STOP || (curBmp == null && !loading)) { failRun = 0; tries = 0; showNext(); }   // back after a gap
         setCaption(lastShown);   // the folder map is known now: caption the photo already on screen (e.g. after a wake)
+    }
+
+    void merge(List<String> ids) {
+        Set<String> have = new HashSet<>(ids), inQ = new HashSet<>(queue);
+        List<String> q = new ArrayList<>();
+        int newIdx = 0;
+        for (int i = 0; i < queue.size(); i++) {
+            String id = queue.get(i);
+            if (!have.contains(id)) continue;
+            q.add(id);
+            if (i < idx) newIdx++;
+        }
+        List<String> fresh = new ArrayList<>();
+        for (String id : ids) if (!inQ.contains(id)) fresh.add(id);
+        java.util.Random r = new java.util.Random();
+        for (String id : fresh) q.add(newIdx + r.nextInt(q.size() - newIdx + 1), id);   // only into the not-yet-shown part
+        queue.clear(); queue.addAll(q); idx = newIdx;
+    }
+
+    // ---------------- hide a photo for good (he asked Dec 21: «لما ادوس علي الصوره ب ok مرتين متظهرش تاني») ----------------
+
+    long okAt;
+    Runnable exitAction;
+    final Runnable okExit = this::okExitNow;
+    void okExitNow() { if (exitAction != null) exitAction.run(); }
+
+    /** OK / Enter on the remote: one press leaves the screensaver as before (after a short wait for a second press);
+     *  two presses within 0.6 s hide the photo on screen for good. True = the key was handled here. */
+    public boolean okKey(android.view.KeyEvent e, Runnable exit) {
+        int c = e.getKeyCode();
+        if (c != android.view.KeyEvent.KEYCODE_DPAD_CENTER && c != android.view.KeyEvent.KEYCODE_ENTER
+                && c != android.view.KeyEvent.KEYCODE_NUMPAD_ENTER && c != android.view.KeyEvent.KEYCODE_BUTTON_A) return false;
+        if (e.getAction() != android.view.KeyEvent.ACTION_DOWN || e.getRepeatCount() > 0) return true;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - okAt < 600) {
+            okAt = 0;
+            h.removeCallbacks(okExit);
+            hideCurrent();
+        } else {
+            okAt = now;
+            exitAction = exit;
+            h.removeCallbacks(okExit);
+            h.postDelayed(okExit, 600);
+        }
+        return true;
+    }
+
+    void hideCurrent() {
+        final String id = lastShown;
+        if (id == null || loading) return;
+        int at = queue.indexOf(id);
+        if (at >= 0) { queue.remove(at); if (at < idx) idx--; }
+        Set<String> wait = hideWait(); wait.add(id);
+        sp.edit().putString("ss_hide_wait", new JSONArray(wait).toString()).apply();
+        saveQueue();
+        note("تمام، الصورة دي مش هتظهر تاني");
+        sendHides();
+        lastShown = null;
+        showNext();
+    }
+
+    Set<String> hideWait() {
+        Set<String> w = new HashSet<>();
+        try { JSONArray a = new JSONArray(sp.getString("ss_hide_wait", "[]")); for (int i = 0; i < a.length(); i++) w.add(a.optString(i)); }
+        catch (Exception ignored) {}
+        w.remove("");
+        return w;
+    }
+
+    // tell the NAS (it keeps the hidden list for good and drops them from the album); kept on the TV until it hears
+    void sendHides() {
+        final String base = nas;
+        final Set<String> w = hideWait();
+        if (base == null || w.isEmpty()) return;
+        new Thread(() -> {
+            for (String id : w) {
+                String r = fetchText(base + "/photos/hide/" + enc(id));
+                if (r != null && r.contains("\"ok\"")) h.post(() -> {
+                    Set<String> now = hideWait(); now.remove(id);
+                    sp.edit().putString("ss_hide_wait", new JSONArray(now).toString()).apply();
+                });
+            }
+        }).start();
+    }
+
+    final Runnable noteOff = () -> { if (failRun < FAIL_STOP) hideOffline(); };
+
+    long noteUntil;
+
+    void note(String t) {
+        noteUntil = android.os.SystemClock.uptimeMillis() + 3500;
+        msgT.setText(t);
+        msgT.setVisibility(View.VISIBLE);
+        h.removeCallbacks(noteOff);
+        h.postDelayed(noteOff, 3500);
     }
 
     void reshuffle(List<String> ids) {
@@ -286,7 +381,7 @@ public class PhotoShow extends FrameLayout {
                     setCaption(id);
                     crossfadeTo(bmp);
                     tries = 0; failRun = 0;
-                    hideOffline();
+                    if (android.os.SystemClock.uptimeMillis() > noteUntil) hideOffline();   // a «hidden» note stays its 3.5 s
                     if (clock) clockBox.setVisibility(View.VISIBLE);
                     h.postDelayed(advance, intervalMs);
                 } else if (++failRun >= FAIL_STOP) {

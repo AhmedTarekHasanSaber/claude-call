@@ -1,1 +1,1 @@
-{"versionCode": 14, "notes": "screensaver: never goes silent when the NAS is away: retries the list every 20 s, holds the photo, a small Arabic line"}
+{"versionCode": 15, "notes": "screensaver: OK twice on a photo hides it for good; a change in the album keeps the no-repeat cycle"}

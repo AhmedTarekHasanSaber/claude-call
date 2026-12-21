@@ -596,6 +596,15 @@ Rules for whoever changes this project (a person or Claude):
     and `tv photodiag` (its rules for our app, dreaming, the app's last «photos» lines) in -diag, hourly at most.
     PREVENT: when it says «مش قادر أوصل», read -diag «the TV hasn't read the album … TV says:» first. Test
     `test_tv_that_stopped_reading_is_exempted_and_asked_why`.
+    Checked: at 18:37 that day «photos: the TV last read the album 0 min ago (build 14)».
+  · OK twice hides a photo for good (he asked Dec 21: «لما ادوس علي الصوره ب ok مرتين متظهرش تاني كانها block list»),
+    Claude TV 15: OK / Enter once still leaves the screensaver (0.6 s later, waiting for a second press); twice within
+    0.6 s = the photo on screen is hidden: «تمام، الصورة دي مش هتظهر تاني» for 3.5 s, the next photo comes, and the TV
+    sends `/photos/hide/<id>` (LAN door only) and keeps the id until the NAS answers ok (`ss_hide_wait`). The NAS keeps
+    the ids in `/data/photos_hidden.json` (written only on a hide) and leaves them out of every scan; the original files
+    are never touched. A change in the album no longer reshuffles all 8000: the TV keeps its no-repeat cycle, drops what
+    is gone and mixes new photos into the part not shown yet (`PhotoShow.merge`). No undo button yet: to bring one back,
+    remove its id from that file. Test `test_ok_twice_hides_a_photo_for_good`.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

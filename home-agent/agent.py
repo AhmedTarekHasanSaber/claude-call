@@ -923,6 +923,9 @@ def serve_clips(outside=False):
                     if not _photos["at"]:   # just restarted, not scanned yet: 503 so the TV retries (an empty list read as «no photos»)
                         return self._send(503, {"error": "warming up"})
                     return self._send(200, _photos_list_json())
+                if p.startswith("/photos/hide/"):   # OK twice on the TV: this photo never again (LAN door only)
+                    ok = _photos_hide(urllib.parse.unquote(p[len("/photos/hide/"):]))
+                    return self._send(200 if ok else 400, {"ok": True} if ok else {"error": "bad id"})
                 if p.startswith("/photos/img/"):   # one downscaled photo, cached on NVMe
                     img = _photos_img(urllib.parse.unquote(p[len("/photos/img/"):]))
                     if img: return self._send(200, img, "image/jpeg", cache="public, max-age=86400")
@@ -7690,6 +7693,35 @@ def _photos_mark_bad(pid):
 
 _photos_bad_load()
 
+PHOTOS_HIDDEN = "/data/photos_hidden.json"   # photos he hid from the TV (OK twice on the remote, Dec 21): never shown again
+_photos_hidden = set()
+
+def _photos_hidden_load():
+    global _photos_hidden
+    try: _photos_hidden = set(json.load(open(PHOTOS_HIDDEN)))
+    except (OSError, ValueError): _photos_hidden = set()
+
+def _photos_hide(pid):
+    """He pressed OK twice on a photo («متظهرش تاني كانها block list», Dec 21): keep its id in the hidden list for good
+    (a few bytes, written only when he hides one) and drop it from the album the TV sees. The original is never touched."""
+    if not re.fullmatch(r"[0-9a-f]{8,40}", pid or ""): return False
+    with _photos_lock:
+        if pid not in _photos_hidden:
+            _photos_hidden.add(pid)
+            try: json.dump(sorted(_photos_hidden), open(PHOTOS_HIDDEN, "w"))
+            except OSError: pass
+            fresh = True
+        else: fresh = False
+        _photos["items"] = [x for x in _photos["items"] if x["id"] != pid]
+        _photos["v"] = hashlib.sha1("".join(x["id"] for x in _photos["items"]).encode()).hexdigest()[:12]
+        n = len(_photos_hidden)
+    if fresh:
+        try: cam_log(f"photos: he hid a photo on the TV ({n} hidden)")
+        except Exception: pass
+    return True
+
+_photos_hidden_load()
+
 def _photos_folder(rel):
     """The caption under a photo: the folder it's in, the base path and the filename stripped (he asked Dec 18:
     «تحت كل صوره اكتب اسم ال parent folder … ممسوح منه Personal Folder/Photos و اسم الصوره نفسها»). For his one-level
@@ -7722,6 +7754,7 @@ def _photos_scan():
         pid = hashlib.sha1(rel.encode("utf-8")).hexdigest()[:16]
         by_id[pid] = p
         if pid in _photos_bad: continue   # ffmpeg couldn't decode it before: keep it out of the TV's list
+        if pid in _photos_hidden: continue   # he hid it (OK twice on the TV)
         items.append({"id": pid, "f": _photos_folder(rel)})
     items.sort(key=lambda x: x["id"])
     ver = hashlib.sha1("".join(x["id"] for x in items).encode()).hexdigest()[:12]
