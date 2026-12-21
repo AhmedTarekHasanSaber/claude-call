@@ -786,8 +786,8 @@ class Farida2(unittest.TestCase):
 
     def test_heartbeat_keeps_newer_keys(self):
         """build 24 / 24.3 / 24.4: the tablet's offline voice, offline answers, silent written answers, the sky reach the NAS"""
-        t = agent._farida_pairs("tts:ar-xa.ok,ofl:2.1.1,oby:nas,silw:3,sky:rain.4.0,cutw:2.1.0,zzz:1", agent._FARIDA_TK)
-        self.assertEqual(t, {"tts": "ar-xa.ok", "ofl": "2.1.1", "oby": "nas", "silw": "3", "sky": "rain.4.0", "cutw": "2.1.0"})
+        t = agent._farida_pairs("tts:ar-xa.ok,ofl:2.1.1,oby:nas,silw:3,sky:rain.4.0,cutw:2.1.0,rty:1,zzz:1", agent._FARIDA_TK)
+        self.assertEqual(t, {"tts": "ar-xa.ok", "ofl": "2.1.1", "oby": "nas", "silw": "3", "sky": "rain.4.0", "cutw": "2.1.0", "rty": "1"})
 
     def test_think_without_internet(self):
         """build 24 p3 («تفهم وترد من غير نت»): the NAS answers what it knows by itself, else the Dynabook's ollama, else

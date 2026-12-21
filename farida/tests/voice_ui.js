@@ -145,8 +145,10 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   const first = s0.find((m) => m.realtimeInput && m.realtimeInput.audio);
   const firstRms = (() => { if (!first) return 1; const bin = Buffer.from(first.realtimeInput.audio.data, 'base64'), a = new Int16Array(bin.buffer, bin.byteOffset, bin.length / 2); let s = 0; for (const v of a) s += (v / 32768) ** 2; return Math.sqrt(s / a.length); })();
   check(sent >= 16000 * 1.3 && firstRms < .05, `pre-roll first, then his words: ${sent} samples, first chunk rms ${firstRms.toFixed(3)}`);
+  // 24.6: like the phone's call, the mic goes on to Gemini in the quiet too (its own VAD ends his turn): no local
+  // audioStreamEnd in a real talk, and the quiet after his words is sent
   const iEnd = s0.findIndex((m) => m.realtimeInput && m.realtimeInput.audioStreamEnd);
-  check(iEnd > 0 && !s0.slice(iEnd + 1).some((m) => m.realtimeInput && m.realtimeInput.audio), 'audioStreamEnd after 1.2 s of quiet, nothing after');
+  check(iEnd < 0 && sent >= 16000 * 2.2, 'the mic streams on in the quiet (no local end of his turn): ' + sent + ' samples, end at ' + iEnd);
   check(await page.evaluate(() => window.__nat.includes('audio true') && document.getElementById('ears').className === 'cloud'), 'audio mode on + her cyan ear while the talk is open');
   check(onset > 0, 'ears counted frames');
 

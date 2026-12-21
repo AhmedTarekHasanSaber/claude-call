@@ -1624,6 +1624,22 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     still going . he talked over her . nothing of his sent), to fix the right one next. (4) his phone: an unnamed face
     gets a picker of known names (+ «اسم جديد»); picking one joins them (asked of the farida-mobile thread; the tablet's
     `takeInfo` join is from 24.1). (5) the NAS's memory digest tries the next model when one is too slow.
+  - 24.6 (versionCode 37, Dec 21, from his main chat: «فريدة التابلت أضعف بكتير في كل حاجة من فريدة الموبايل … قارن نقطة نقطة
+    وطوّرها لحد ما تبقى على الأقل في مستوى الموبايل»). The same Live engine, persona, prompt and models (live.js,
+    voice-core.js, config.json are copied into the APK); what made her weaker was around them, in talk.js:
+    (1) the mic went to Gemini only in local bursts, ended by a 1.2 s local tail + audioStreamEnd (a pause cut his turn,
+    the answer waited for it): now, in a real talk, the mic streams ALL the time like the call, Gemini's VAD ends his
+    turn (`pumpAll`); her own voice is still never sent (echo) unless he talks over her; the gated fallback is as before.
+    (2) barge-in needed +18 dB held 0.7 s: now +12 dB, 0.45 s (`BARGE_DB`, `BARGE_MS`), his words from the start of it.
+    (3) a dropped talk (1011 …) or a failed connect backed off 1-10 min: now it comes back once at once (1.5 s, the
+    same context by her resume handle, «كمّل من مكان ما كنا»), a second within a minute backs off (`rty`).
+    (4) IDLE 9 → 15 s; «no reply» counts from when she was ready, not from the start of a slow connect.
+    (5) BUG since build 9: `S.ownerSaid = ""; S.sentCmds = []` sat inside a comment, so a request repeated in a later
+    talk got «اتبعت قبل كده»: now reset each talk (not on a reconnect).
+    (6) the phone's vibe() hello / goodbye for the call («ادخل بترحيب…») contradicted «answer at once» face to face:
+    voice-tablet.js rewrites that line. Not done yet (next): the phone's betterWords re-transcription of his words,
+    echo-mute after send_command, a warm connection while her name is checked. Tests: voice_ui (streams in the quiet),
+    build9_ui I8 (reconnect, the reset), wake_ui (her echo still not sent).
     24.5b (versionCode 36): `FacesCore.sameName` ignores spaces too (and diacritics, أ/ا ى/ي ة/ه as before), the same rule as his phone's picker (farida-mobile UI 279), so what the phone says will join, the tablet joins.
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her

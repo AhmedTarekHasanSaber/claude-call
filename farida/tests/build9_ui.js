@@ -357,6 +357,26 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return { caught, again, far, pos: M.pos.length - p0, neg: M.neg.length - n0, miss: Sp.stats().miss };
   });
   check(ms.caught && !ms.again && !ms.far && ms.pos === 1 && ms.neg === 0 && ms.miss === 1, 'I7: a missed call is learnt as her name: ' + JSON.stringify(ms));
+  // I8. 24.6 (the tablet vs the phone): a talk Google drops (1011) comes back once at once with its context (resume),
+  //     told to go on; a second drop within a minute backs off. A new talk starts with no command «already sent».
+  const rc = await page.evaluate(async () => {
+    const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.retryAt = 0;
+    S.state = 'idle'; await Talk.open(null, null, 'tap');
+    for (let i = 0; i < 40 && S.state !== 'open'; i++) await new Promise((r) => setTimeout(r, 100));
+    S.sentCmds = ['x']; S.ownerSaid = 'y';
+    const n0 = window.__ws.length, r0 = S.retries || 0;
+    Talk.failed(1011, 'internal', false, true);
+    for (let i = 0; i < 40 && !(window.__ws.length > n0 && S.state === 'open'); i++) await new Promise((r) => setTimeout(r, 100));
+    const w = window.__ws[window.__ws.length - 1], setup = (w.sent.find((m) => m.setup) || {}).setup || {};
+    const kick = JSON.stringify(w.sent.filter((m) => m.clientContent || m.realtimeInput && m.realtimeInput.text));
+    const back = { opened: window.__ws.length - n0, st: S.state, why: S.openWhy, retries: (S.retries || 0) - r0, kept: S.sentCmds.length, kick: /قطع ثانية/.test(kick), off: S.offUntil };
+    Talk.failed(1011, 'internal', false, true);
+    back.second = S.offWhy; S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; Talk.close('test');
+    S.sentCmds = ['x']; await Talk.open(null, null, 'tap'); back.fresh = S.sentCmds.length; Talk.close('test');
+    return back;
+  });
+  check(rc.opened === 1 && rc.why === 'reconnect' && rc.retries === 1 && rc.kept === 1 && rc.kick && !rc.off, 'I8: a dropped talk comes back once with its context: ' + JSON.stringify(rc));
+  check(rc.second === 'backoff' && rc.fresh === 0, 'I8: a second drop backs off; a new talk has no «already sent»: ' + JSON.stringify(rc));
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));
   await b.close();

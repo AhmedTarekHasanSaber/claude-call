@@ -1,1 +1,1 @@
-{"versionCode": 36, "sha256": "ed684a7b0b57f00277744645435c48cdb1c2022245294ca6049a250e84733dbd", "notes": "24.5b: a name picked on his phone joins the unnamed face to that person even with a space more or less"}
+{"versionCode": 37, "sha256": "4722a0360945d87a213aef922bab46409693867071fae0972d3df7f5717d74f5", "notes": "24.6: a talk like the phone's call: the mic streams all the time (Gemini's VAD), easier barge-in, a dropped talk reconnects once, idle 15 s, the repeated-request bug fixed"}

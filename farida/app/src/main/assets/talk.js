@@ -33,7 +33,7 @@
   // her real talks (opened by her name, a tap, the house) may be many in a day (the whole family calls her), the gated
   // fallback stays at 40, so a runaway loop still stops and the minutes still hold
   const BUDGET = { sessions: 120, gated: 40, audioMin: 90 };
-  const ROOM_MS = 40000, NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 9000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
+  const ROOM_MS = 40000, NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 15000, BARGE_DB = 12, BARGE_MS = 450, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
   // the name check: her ears on the NAS first (farida/hear), Google's generateContent only while they're really off.
   // Build 23 (Dec 20, «بنادي عليها مش بتسمع»): the first window goes after ~2 s of a burst (100 frames), the next every
   // 3.5 s (175 frames) with 1.5 s (75) of the one before, for as long as the burst lasts; one request in flight at a time,
@@ -365,8 +365,12 @@
     b.sw = b.sw || {}; b.sw[rk] = (b.sw[rk] || 0) + 1;
     saveBudget(b);
     const t = T(), c = S.conf, voice = c.voice || S.voice;
-    S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; S.real = why0 === "her name" && moreThanName(S.wakeText); S.openWhy = why0 || ""; S.wakeText = "";
-    if (why0 === "tap") S.nrAt = [];   // his touch: someone is here, her name is trusted again S.ownerSaid = ""; S.sentCmds = [];
+    S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; S.real = (why0 === "her name" && moreThanName(S.wakeText)) || why0 === "reconnect"; S.openWhy = why0 || ""; S.wakeText = "";
+    if (why0 === "tap") S.nrAt = [];   // his touch: someone is here, her name is trusted again
+    // 24.6: each talk starts with no command sent yet (the reset sat inside the comment above since build 9, so a request
+    // repeated in a later talk was refused as «already sent», the phone's sentCmds is per call too)
+    if (why0 !== "reconnect") { S.ownerSaid = ""; S.sentCmds = []; }
+    S.readyAt = 0; S.herBarge = false;
     S.streaming = from != null; S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
     S.gated = !!o.gated; S.gateText = ""; S.held = []; S.aiTurn = ""; S.turnAt = 0; S.barge = null;
     S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home";   // build 20: the talk for her memory
@@ -421,7 +425,7 @@
     if (!ok) { failed(0, live.lastError || "", live.quotaHit, false); return false; }
     await live.begin();
     if (S.live !== live) return false;
-    S.state = "open"; S.fails = Math.min(S.fails, 1); S.netDown = false; S.countFrom = Date.now();
+    S.state = "open"; S.fails = Math.min(S.fails, 1); S.netDown = false; S.countFrom = S.readyAt = Date.now();
     if (S.offWhy === "backoff") { S.offUntil = 0; S.offWhy = ""; }   // build 23: her name got through while backing off: Live works again
     log("open: " + live.model);
     pump();
@@ -551,15 +555,32 @@
     const daily = /per.?day|daily|PerDay|RPD|requests per day/i.test(reason);
     if (code === 1007 && S.handle) { S.handle = ""; }   // a stale resumption: the next one starts fresh
     if (code === 1000 || (wasOpen && code === 1006 && !quota)) { close("closed " + code); return; }
+    // 24.6 (like the phone's call: reconnect / retry before giving up): a talk dropped by Google (1011 …) or a connect
+    // that failed comes back once at once (1.5 s, the same context through her resume handle); only a second failure
+    // within a minute backs off
+    if (!quota && !daily && Date.now() - (S.retryAt || 0) > 60000 && S.openWhy !== "gated" && !S.gated && code !== 1007 &&
+        !(code === 0 && !wasOpen && /network|fetch|offline/i.test(reason))) {
+      S.retryAt = Date.now(); S.retries = (S.retries || 0) + 1;
+      const k = wasOpen ? "(الكلام قطع ثانية ورجع: كمّل من مكان ما كنا من غير ما تقول إنه قطع، ولو كان دوره هو استنى بس)" : null;
+      const why0 = S.openWhy;
+      close("failed " + code + ", once more");
+      setTimeout(() => { if (S.state === "idle") open(null, k, wasOpen ? "reconnect" : why0 || "retry"); }, 1500);
+      return;
+    }
     if (!wasOpen && !quota && (code === 0 || code === 1006) && !/quota|key|permission|denied/i.test(reason)) S.netDown = true;   // no answer at all: no internet
     if (daily) { S.offUntil = nextReset(); S.offWhy = "day"; }
     else { const m = BACKOFF[Math.min(S.fails, BACKOFF.length - 1)]; S.fails++; S.offUntil = Date.now() + m * 60000; S.offWhy = "backoff"; }
     close("failed " + code);
   }
 
-  // his voice to Gemini: from the pre-roll on, until 1.2 s of local silence (then audioStreamEnd)
+  // his voice to Gemini. 24.6 (Dec 21, the tablet vs the phone: «بتقطع كلامه / بترد متأخر»): in a real talk the mic goes
+  // to Gemini ALL the time, silence included, like the phone's call, and Gemini's own VAD decides when he is done (a
+  // pause in his sentence no longer ends his turn, and no 1.2 s local tail before she answers). Only her own voice is
+  // held back (the echo of her speaker must not cut her): while she speaks nothing is sent unless he talks over her.
+  // A gated session (the fallback with no name check) keeps the old way: his bursts only, until 1.2 s of quiet.
   function pump() {
     const live = S.live;
+    if (live && S.state === "open" && !S.gated && window.Ears) return pumpAll(live);
     if (!live || S.state !== "open" || !S.streaming || !window.Ears) return;
     const n = Ears.n; let from = Math.max(S.sendFrom, Ears.oldest());
     const quiet = !Ears.speaking && Date.now() - Ears.lastSpeech > STREAM_TAIL_MS;
@@ -572,6 +593,17 @@
     S.sendFrom = from;
     if (sent) { const b = budget(); b.audioMs += sent * 20; saveBudget(b); }
     if (quiet) { live.endAudio(); S.streaming = false; S.turnAt = Date.now(); log("his turn sent"); }
+  }
+  function pumpAll(live) {
+    const n = Ears.n, her = herVoice();
+    if (!her) S.herBarge = false;
+    if (her && !S.herBarge) { S.sendFrom = n; return; }   // her echo: dropped, never sent
+    let from = Math.max(S.sendFrom, Ears.oldest()), sent = 0;
+    while (n - from >= 5) { if (live.feed(Ears.frames(from, from + 5))) sent += 5; from += 5; }
+    S.sendFrom = from;
+    if (sent) { const b = budget(); b.audioMs += sent * 20; saveBudget(b); }
+    // his turn, as the room's ears hear it (for her «thinking» eyes and the idle clock; nothing is ended here)
+    if (S.streaming && !Ears.speaking && Date.now() - Ears.lastSpeech > STREAM_TAIL_MS) { S.streaming = false; S.turnAt = Date.now(); log("his turn (heard)"); }
   }
 
   // ---- engagement. Inside a talk: his bursts go on to Gemini (while SHE speaks, only a clearly louder one held ≥ 0.7 s:
@@ -603,10 +635,10 @@
   function busyRoom() { const f = S.speechFrames; return f.length > 3000 && f.filter(Boolean).length / f.length > .7; }
   function onFrame() {
     S.speechFrames.push(Ears.speaking ? 1 : 0); if (S.speechFrames.length > 6000) S.speechFrames.shift();   // 120 s
-    Ears.boost = herVoice() ? 18 : 0;   // her own voice in the room: only a much louder voice counts
+    Ears.boost = herVoice() ? BARGE_DB : 0;   // her own voice in the room: only a clearly louder voice counts (24.6: 18 → 12 dB, 700 → 450 ms)
     if (S.state === "open") {
-      if (S.barge && !S.streaming && Ears.speaking && Ears.burstMs() >= 700) {   // he talks over her: he wins
-        S.streaming = true; S.sendFrom = Math.max(S.sendFrom, S.barge.from); S.barge = null; S.bargeAt = Date.now(); S.lastAct = Date.now(); log("he talks over her");
+      if (S.barge && !S.streaming && Ears.speaking && Ears.burstMs() >= BARGE_MS) {   // he talks over her: he wins
+        S.streaming = true; S.herBarge = true; S.sendFrom = S.gated ? Math.max(S.sendFrom, S.barge.from) : Math.max(Ears.oldest(), S.barge.from); S.barge = null; S.bargeAt = Date.now(); S.lastAct = Date.now(); log("he talks over her");
       }
       pump(); return;
     }
@@ -1381,7 +1413,7 @@
       if (!busy && Date.now() - last > S.idleMs) close(S.gated ? "nobody called her" : "quiet");
       // build 22.4 (Dec 21: 78 min «while I was asleep»): nobody answered her within 7 s of her last word (the room's hum
       // doesn't keep it open): the talk ends, and it cost nothing
-      else if (!S.gated && !S.real && !busy && Date.now() - Math.max(S.openedAt, S.aiAt, S.lastTool || 0) > S.noReplyMs) close("no reply");
+      else if (!S.gated && !S.real && !busy && Date.now() - Math.max(S.readyAt || Date.now(), S.aiAt, S.lastTool || 0) > S.noReplyMs) close("no reply");   // 24.6: from when she was ready (a slow connect isn't his silence)
       // build 22.1: Dec 20 she used 92 min in 72 talks (64 by her name, many from babble): talk in the room kept each
       // one open. She hasn't said a word for 40 s though people talk: it isn't for her, the talk ends
       else if (!S.gated && !busy && Date.now() - Math.max(S.aiAt, S.openedAt, S.lastTool || 0) > ROOM_MS) close("room talk, not for her");
@@ -1419,7 +1451,7 @@
   function hb() {
     const m = minutes(), G = S.gate, ms = G.ms.slice().sort((x, y) => x - y);
     const ears = !window.Ears ? "none" : Ears.state === "on" ? "on-" + (Ears.tap || "?") + (Ears.why ? "-warn" : "") : String(Ears.state).replace(/[^A-Za-z]+/g, "-").slice(0, 20);
-    return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of, ses: m.sessions, gses: budget().gated, chk: m.checks, call: S.called, drop: S.drops, cut: S.cuts, cutw: [S.cutWhy.w, S.cutWhy.b, S.cutWhy.n].join("."),
+    return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of, ses: m.sessions, gses: budget().gated, chk: m.checks, call: S.called, drop: S.drops, rty: S.retries || 0, cut: S.cuts, cutw: [S.cutWhy.w, S.cutWhy.b, S.cutWhy.n].join("."),
       gate: hearPath(), cerr: S.checkErr || "-", gst: G.st, gok: G.ok, gno: G.no, gnil: G.nil, gms: ms.length ? ms[ms.length >> 1] : -1, hear: EARS.ok + "/" + EARS.fail + (earsOn() ? "" : "off"),
       mind: window.Mind ? ((m) => m.f + "/" + m.h + "/" + m.s + (m.q ? "-q" + m.q : "") + (m.err ? "-e" : ""))(Mind.status()) : "-",
       ears: ears, conf: S.conf ? S.confSrc + (S.conf.key ? "" : "-nokey") : "none", nas: S.nasSeen ? (Date.now() - S.nasSeen < 6 * 60000 ? "ok" : "old") : "none",

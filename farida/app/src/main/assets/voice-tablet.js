@@ -80,7 +80,13 @@
 - شخصيتك بتكبر مع الناس: لو وصلك «شخصيتك اللي اتكونت…» فدي إنتي، اتكلمي بيها.`;
   }
 
-  function apply(sys) { for (const [a, b] of REPLACE) sys = sys.split(a).join(b); return sys; }
+  // 24.6: the phone's vibe() picks a hello and a goodbye for the CALL («ادخل بترحيب…», «اسأله على حاله…»); face to face
+  // she answers what he said at once (the footer), so that line becomes that (it contradicted the footer before)
+  const VIBE = /المرة دي: [^\n]*?\. وفي الآخر ([^\n]*?)\. التحية والوداع/;
+  function apply(sys) {
+    for (const [a, b] of REPLACE) sys = sys.split(a).join(b);
+    return sys.replace(VIBE, "المرة دي: رد على كلامه على طول من غير تحية ولا مقدمة. ولو هو ودّعك $1. الوداع");
+  }
   function missing(voice) {
     const fv = FV(); if (!fv) return REPLACE.map((r) => r[0]);
     const p = fv.dialPrompt(voice);
