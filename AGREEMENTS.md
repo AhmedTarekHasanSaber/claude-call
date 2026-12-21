@@ -1587,6 +1587,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     eyes (`writeTalk`, its note says she is silent for his meeting: no sound, no tool with sound unless he asks), never
     a Live session, never aloud (not the offline voice either). Orange eyes, a double tap to end it, kept over a restart:
     all as before. Heartbeat `silw` (names answered in writing while silent). Test build9_ui I6.
+  - 24.4 (versionCode 34, Dec 21: «خلي farida تبقي متاثره بحراره الجو و يبقي الخلفيه عندها فيها effects خفيفه اوي بتدل عالجو
+    / ليل نهار شمس قمر هلال سحب رياح تلج مطره رعد برق / و تتاثر بيهم و تغير شكل عيونها لحظه كده و ترجع تاني و التاثيرات
+    تفضل فالخلفيه»): `sky.js` (`FaridaSky`), one canvas UNDER her eyes (z 1), only on her face, very faint (alpha ≤ ~.4),
+    from the NAS weather (`FaridaUI.weather`, nothing to the internet): night = twinkling stars + the moon in today's
+    real phase (crescent / half / full, from a known new moon); day = a warm sun glow along its arc (sunrise → sunset);
+    clouds by cover (darker in a storm), fog bands, rain slanted by the wind, snow, wind streaks (≥ 20 km/h), a storm's
+    faint lightning; hot (≥ 32°) a warm haze from below, cold (≤ 12°) a frosty blue edge. Her eyes react a moment and
+    come back (Face.set with a time, NO sound): a weather change, a lightning flash (≤ 1 in 90 s), and every 30-45 min;
+    never in a talk / drawing / lamp / fx / asleep. Stops drawing while she sleeps or the page is hidden; ~12 fps only
+    when something falls, else ~6. Heartbeat `sky` = kind.reacts.flashes. Test `sky_ui.js` (in page_ui).
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the

@@ -199,6 +199,10 @@ body.face #strip { opacity: .42; }
 body.lightsout #night i { animation-play-state: running; }
 @keyframes ntw { 0%, 100% { opacity: .12; } 50% { opacity: .8; } }
 
+/* ---- 24.4 the sky behind her eyes (sky.js): very faint, under everything, only on her face ---- */
+#sky { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 1; pointer-events: none; opacity: 1; transition: opacity .42s cubic-bezier(.22,1,.36,1); }
+body:not(.face) #sky { opacity: 0; transition: opacity .32s cubic-bezier(.5,0,.75,0); }
+
 /* ---- her little animations (fx.js): one canvas over her face, only while something plays ---- */
 #fx { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 7; pointer-events: none; display: none; }
 #fx.on { display: block; }

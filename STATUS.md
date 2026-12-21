@@ -326,6 +326,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   ollama) in writing + the tablet's offline voice (`Speak.java`); one person per face (`mergeUnknowns`, `ownerAngle`, `newOk`).
   24.2 (versionCode 33): the photo's countdown ring + the whole screen white before / during the picture (`#flash.full`).
   24.3 (versionCode 33): silent = no sound only; her name still heard, answered in writing (`silw`).
+  24.4 (versionCode 34): the sky behind her eyes from the weather (`sky.js`: moon phase, sun, clouds, rain, snow, wind, lightning, heat / cold), her eyes react a moment (`sky` heartbeat).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings
