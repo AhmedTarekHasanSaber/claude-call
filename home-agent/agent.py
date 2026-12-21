@@ -7927,7 +7927,9 @@ _farida_sync = {"t": 0.0}
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
 _FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic", "snp", "unk", "gra", "sad", "tch", "camg", "camn", "camw", "mrg",
               "sm",   # sm: her smiles back today (build 17)
-              "lp")   # 24.10: look pictures sent . looks removed from his phone . pictures waiting
+              "lp",   # 24.10: look pictures sent . looks removed from his phone . pictures waiting (24.13: . filled)
+              "lrn",   # 24.15: faces learned from his phone's «اتعرفي على وشه»
+              "cf")   # 24.14: the camera open (front / back / ?) . back cameras refused
 _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn",   # sn: her person events (build 22)
                "pol", "qd", "eto", "eer", "emx", "pup", "vf", "sil", "nm",   # build 23: her talk's newer counters (numbers / short tokens)
@@ -7935,6 +7937,7 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "oq", "nu", "sw", "oall", "nr", "wc", "wr", "wrl", "wre",   # 22.5 wr/wrl/wre: written talks, lines, last error; 22.4: talks closed with no reply, her name refused after 3 unanswered
                "off", "offn", "hc", "hcn", "sp", "spl", "spn",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
+               "mut",   # 24.16: her mic closed by his tap (1/0) . taps
                "hng",   # 24.12: talks that hung (no answer 8 s after his words) . the Live model she talks on
                "kid",   # 24.11: children's films played . posters shown . posters tapped . cameras on the TV by her
                "nsc", "mfc",   # 24.9: «commands» kept on the tablet (hers to do, not sent to the house); make_faces shows
@@ -8537,7 +8540,16 @@ def _farida_conf():
     num = lambda x: int(x or 0) if str(x or 0).isdigit() else 0
     return {"key": str(c.get("key") or ""), "voice": str(c.get("voice") or "Kore"), "lang": "en" if c.get("lang") == "en" else "ar",
             "call": str(c.get("call") or ""), "enroll": num(c.get("enroll")),
-            "forget": [str(x) for x in c.get("forget") or [] if isinstance(x, str)][-50:], "v": num(c.get("v"))}
+            "forget": [str(x) for x in c.get("forget") or [] if isinstance(x, str)][-50:], "v": num(c.get("v")),
+            "meet": _meet_clean(c.get("meet"))}
+
+def _meet_clean(m):
+    """24.15: his phone's «اتعرفي على وشه» for someone (not him): {at, id, name, who, how, role} or None"""
+    if not isinstance(m, dict) or not str(m.get("at") or "").isdigit(): return None
+    pid = str(m.get("id") or "")
+    if pid and not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", pid): return None
+    return {"at": int(m["at"]), "id": pid, "name": re.sub(r"[\x00-\x1f<>\"]", "", str(m.get("name") or "")).strip()[:40],
+            "who": _farida_txt(m.get("who"), 200), "how": _farida_txt(m.get("how"), 300), "role": "family" if m.get("role") == "family" else "guest"}
 
 def _farida_conf_set(conf):
     """The phone's settings for her (only ever from the phone over the Wi-Fi). An empty key clears the key. Returns the
@@ -8557,7 +8569,7 @@ def _farida_conf_set(conf):
     with _farida_lock:
         cur = _farida_conf()
         new["enroll"] = cur["enroll"] if enroll is None else max(0, enroll)   # a plain send keeps the last one (old by then)
-        new["forget"] = cur["forget"]
+        new["forget"], new["meet"] = cur["forget"], cur["meet"]
         if all(cur[k] == new[k] for k in new): return cur["v"], False
         new["v"] = cur["v"] + 1
         _farida_conf_write(new)
@@ -8928,6 +8940,26 @@ def _farida_people_view():
                     "seen_at": p.get("seen_at") or 0, "met_at": p.get("met_at") or 0, "notes": n, "talks": talks,
                     "who": p.get("who") or "", "how": p.get("how") or "", "icon": p.get("icon") or "", "unk": bool(p.get("unk"))})
     return out
+
+def _farida_learn(pid=None, name=None, who=None, how=None, role=None):
+    """24.15 (Dec 21, he said: «عايز اقدر اضيف اشخاص او امسحهم من الموبايل app و احطلهم شخصيات فالتعامل و يبقي في زرار
+    عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص»): his phone's «اتعرفي على وشه» for someone she knows (pid) or
+    someone new (name + who they are + how to treat them): conf.meet; within 3 min the tablet takes the next clear face
+    held 1.5 s (never his own) as that person. → the name"""
+    with _farida_lock:
+        if pid:
+            if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", pid): raise ValueError("مين؟ الاسم ده مش في القايمة")
+            p = next((x for x in _farida_people() if x.get("id") == pid), None)
+            if not p: raise ValueError("مش لاقياه في القايمة: حدّث القايمة وجرّب تاني")
+            if p.get("role") == "owner": raise ValueError("وشك إنت بيتعرّف من «عرّفها عليّا»")
+            m = {"at": int(time.time()), "id": pid, "name": p.get("name") or "", "who": p.get("who") or "", "how": p.get("how") or "", "role": p.get("role")}
+        else:
+            nm = re.sub(r"[\x00-\x1f<>\"]", "", str(name or "")).strip()[:40]
+            if not nm: raise ValueError("اكتب اسمه الأول")
+            m = {"at": int(time.time()), "id": "", "name": nm, "who": who, "how": how, "role": role}
+        c = _farida_conf(); c["meet"] = _meet_clean(m); c["v"] += 1; _farida_conf_write(c)
+    diag("farida people: his phone asked her to learn a face (" + ("someone she knows" if pid else "someone new") + ")")
+    return c["meet"]["name"]
 
 def _farida_person_set(pid, who, how, role, name=None):
     """The phone's «مين ده / دوره / تتعامل معاه ازاي» for one person (build 16); the tablet takes it at its next sync.
@@ -11479,13 +11511,16 @@ def devices(msg, out=None):
                     st({"id": rid, "kind": "devices", "farida_facts": _mind_facts_of(req.get("id")), **({"result": res} if res else {})}); return
                 st({"id": rid, "kind": "devices", "farida_mind": _mind_phone_view(), **({"result": res} if res else {})}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
-        if op in ("farida_people", "farida_forget", "farida_person"):   # the people فريدة knows (phase 2): their names, so the home Wi-Fi only
+        if op in ("farida_people", "farida_forget", "farida_person", "farida_learn"):   # the people فريدة knows (phase 2): their names, so the home Wi-Fi only
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
                 st({"id": rid, "kind": "devices", "error": "قايمة الناس اللي فريدة تعرفهم بتتفتح على واي فاي البيت بس"}); return
             res = ""
             if op == "farida_forget":
                 try: res = "✓ فريدة هتنساه" if _farida_forget(req.get("id")) else "✓ مش في القايمة خلاص"
+                except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            if op == "farida_learn":   # 24.15: «اتعرفي على وشه» (someone she knows: id; someone new: name, who, how, role)
+                try: res = "✓ فريدة مستنية " + _farida_learn(req.get("id"), req.get("name"), req.get("who"), req.get("how"), req.get("role")) + " يقف قدامها (٣ دقايق)"
                 except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
             if op == "farida_person":
                 try: _farida_person_set(req.get("id"), req.get("who"), req.get("how"), req.get("role"), req.get("name")); res = "✓ فريدة هتعرف ده عنه"

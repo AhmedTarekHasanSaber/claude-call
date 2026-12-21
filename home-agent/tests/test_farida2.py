@@ -159,7 +159,7 @@ class Farida2(unittest.TestCase):
         c = self.req("/farida/conf.json")[1]
         self.assertEqual((set(c["models"]), c["hear"]), ({"check", "live", "at"}, {"v": 2}))
         self.assertIsInstance(c["tune"], dict); self.assertIsInstance(c["acts"], list)   # 24.7 (checked on their own)
-        return {k: v for k, v in c.items() if k not in ("models", "hear", "tune", "acts")}
+        return {k: v for k, v in c.items() if k not in ("models", "hear", "tune", "acts") and not (k == "meet" and v is None)}   # 24.15: meet only once asked
 
     def test_conf_round_trip_and_version(self):
         self.assertEqual(self.conf_json(), {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0})
@@ -1386,6 +1386,23 @@ class Farida2(unittest.TestCase):
 
 
     # -- 24.10 (Dec 21): his phone sees a person's look pictures and removes one --
+    def test_learn_a_face_from_his_phone(self):
+        # 24.15: «زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص»: someone new (name + his words) or someone she
+        # knows goes to conf.meet for the tablet; Wi-Fi only; never the owner; a phone settings save keeps it
+        self.assertIn("error", self.ctl_op({"op": "farida_learn", "name": "سلمى"}, lan=False))
+        a = self.ctl_op({"op": "farida_learn", "name": "سلمى", "who": "بنت أخته", "how": "بهزار", "role": "family"})
+        self.assertIn("سلمى", a["result"])
+        m = agent._farida_conf()["meet"]
+        self.assertEqual((m["id"], m["name"], m["who"], m["how"], m["role"]), ("", "سلمى", "بنت أخته", "بهزار", "family"))
+        self.assertIn("error", self.ctl_op({"op": "farida_learn", "name": " "}))
+        self.assertIn("error", self.ctl_op({"op": "farida_learn", "id": "nobody"}))
+        p = self.person("p9", "عمر تجربة", "guest", 3, []); o = self.person("o1", "طارق", "owner", 3, [])
+        self.assertEqual(self.req("/farida/people", [p, o], method="PUT")[0], 200)
+        self.ctl_op({"op": "farida_learn", "id": "p9"}); self.assertEqual(agent._farida_conf()["meet"]["id"], "p9")
+        self.assertIn("error", self.ctl_op({"op": "farida_learn", "id": "o1"}))
+        agent._farida_conf_set({"key": "AIzaTESTKEY0000", "voice": "Kore"})
+        self.assertEqual(agent._farida_conf()["meet"]["id"], "p9")
+
     def test_kids_from_plex_list_pictures_play(self):
         # 24.11: his Plex's children's films for her (genre / rating / a kids library), posters, pictures, one played on the TV
         from unittest import mock

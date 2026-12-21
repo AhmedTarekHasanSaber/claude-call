@@ -35,9 +35,41 @@
   const wctx = work.getContext("2d", { willReadFrequently: true });
   let prev = null, calmSince = performance.now(), lastStartle = 0;
 
+  // 24.14 (Dec 21, he said «فريده المفروض تستعمل دايما الكاميرا الاماميه فقط للتعرف علي الناس و الوشوش مش الخلفيه ابدا»):
+  // the FRONT camera only. «facingMode: user» was a wish the WebView may skip, so: ask for it exactly, then check what
+  // opened (the track's facingMode, else its name); a back camera is closed at once and the front one opened by its id.
+  // Heartbeat `cf` = what is open (front / back / ? unknown) . how many times a back one was refused.
+  const FRONT = /front|facing front|user|selfie|أمام/i, BACK = /back|rear|environment|facing back|خلف/i;
+  function facing(s) {
+    const t = s && s.getVideoTracks()[0]; if (!t) return "?";
+    const st = t.getSettings ? t.getSettings() : {};
+    if (st.facingMode === "user") return "front";
+    if (st.facingMode === "environment") return "back";
+    return BACK.test(t.label || "") ? "back" : FRONT.test(t.label || "") ? "front" : "?";
+  }
+  const stop = (s) => { try { s.getTracks().forEach((t) => t.stop()); } catch (e) {} };
+  async function frontStream() {
+    const want = { width: 640, height: 480, frameRate: 15 };
+    let s = null;
+    try { s = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: { exact: "user" } }, want), audio: false }); }
+    catch (e) { s = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: "user" }, want), audio: false }); }
+    if (facing(s) !== "back") return s;
+    sense.backRefused++;
+    const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+    const cur = s.getVideoTracks()[0].getSettings().deviceId;
+    const front = all.find((d) => FRONT.test(d.label || "") && !BACK.test(d.label || "")) || all.find((d) => d.deviceId !== cur && !BACK.test(d.label || ""));
+    stop(s);
+    if (!front) throw Object.assign(new Error("no front camera"), { name: "NoFront" });
+    s = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ deviceId: { exact: front.deviceId } }, want), audio: false });
+    if (facing(s) === "back") { stop(s); throw Object.assign(new Error("only the back camera opened"), { name: "BackOnly" }); }
+    return s;
+  }
+  sense.backRefused = 0; sense.facing = "-";
+  sense._front = frontStream; sense._facing = facing;   // for the tests
   async function startCamera() {
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 640, height: 480, frameRate: 15 }, audio: false });
+      const s = await frontStream();
+      sense.facing = facing(s);
       video.srcObject = s; await video.play(); sense.cam = "on";
       setInterval(look, 120);
     } catch (e) { sense.cam = "no (" + (e.name || e) + ")"; setTimeout(startCamera, 30000); }

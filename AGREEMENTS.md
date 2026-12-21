@@ -1718,6 +1718,28 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     null = no picture), `farida_pic_del` {id, k}: the look (numbers + picture) leaves the list, its key goes into the
     person's `drop` (≤ 40) so a later backup never brings it back and the tablet drops it too (`applyDrops`, heartbeat
     `lp` sent.dropped.waiting); the last look is refused («امسح الشخص نفسه»). Tests: test_farida2 (pictures), build9_ui I12.
+    24.15 (versionCode 42, Dec 21, he said: «عايز اقدر اضيف اشخاص او امسحهم من الموبايل app و احطلهم شخصيات فالتعامل و
+    يبقي في زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص … ولما تيجي تتعرف علي وش حد لازم تطلع عدسه كده
+    كانها محقق و بتبص علي وش اللي بتتعرف عليه»): NAS op `farida_learn` (Wi-Fi only) {id} for someone she knows or
+    {name, who, how, role} for someone new → conf.meet {at, id, name, who, how, role} (kept by a settings save; never
+    the owner: his face is «عرّفها عليّا»). The tablet (faces.js `startEnroll(at, meet)`, `enrollMeet`): within 3 min
+    the next clear single face held 2.5 s that is NOT his (≥ .45 to his looks = «ده إنت، خلّي … يقف قدامي») becomes
+    that person (new: made with his words; known: looks added; an unnamed face of theirs joined), pictures sent, «خلاص
+    عرفتك يا …». Remove = the existing «انساه» (`farida_forget`); the way to treat them = `farida_person` who/how. The
+    lens (mirror.js): while she works out a face, her right eye is a magnifying glass (rim + handle, the face zoomed
+    and searched, a light sweeping), flashing gold when she knows them. Heartbeat fc `lrn`. Tests: test_farida2
+    (learn), build9_ui I16. The phone's screens for it are the farida-mobile thread's.
+    24.16 (versionCode 42, Dec 21, he said: «لما ادوس علي اللي تحت الشمال تحت اللي فيه عدد الدقايق و المايك يعمل mute
+    للميكروفون بحيث فريده متسمعش حاجه … و كل مادوس تقفل او تفتح المايك»): a tap on #mins toggles `Ears.muted` (ears.js
+    drops every frame: no name, no talk, nothing to Gemini or the NAS), kept across a restart (`faridaMicOff`), an open
+    talk ends; the chip says «المايك مقفول» in amber with a crossed mic; the chip keeps its size (a wider tap area).
+    Heartbeat `mut` closed.taps. Test: build9_ui I15.
+    24.14 (versionCode 42, Dec 21, he said: «فريده المفروض تستعمل دايما الكاميرا الاماميه فثط للتعرف علي الناس و الوشوش
+    مش الخلفيه ابدا … الكاميرا الخلفيه ملهاش استعمال تقريبا الا لو طلب منها عكس كده»): `senses.js` asked for
+    facingMode «user» as a wish only. Now `frontStream`: facingMode exact user (the wish only if the WebView refuses
+    exact), then checks what opened (the track's facingMode, else its label); a back camera is closed at once and the
+    front one opened by its deviceId; only the back one = no camera (retried in 30 s), never the back. Heartbeat `cf` =
+    front / back / ? . back ones refused. Test: build9_ui I12c. No use of the back camera exists; one would need his ask.
     24.13 (versionCode 42, Dec 21, his phone showed «من غير صورة» on all 5 looks of ليان and 12 of طارق: «الصور مش
     بتظهر»): looks learned before build 40 never had a picture. Now when she knows someone again (clear, ≥ .5) the
     stored look nearest this face (≥ .6) with no picture gets this one (`picFill`, one per person each 20 s); the keys

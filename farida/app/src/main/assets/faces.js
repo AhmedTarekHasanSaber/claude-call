@@ -446,6 +446,7 @@
       const twice = t.cand === m.person.id;
       if (m.score >= .42 || (twice && m.score >= TWICE_MIN)) {
         const was = t.pid; t.pid = m.person.id; t.unknownN = 0;
+        if (!was && window.EyeMirror && EyeMirror.found) EyeMirror.found();   // 24.15: the lens flashes: found
         if (m.person.role === "owner") { S.ownerSeenAt = now; t.everOwner = true; }
         if (was !== t.pid) seen(t, m.person, now, true);
         iconCheck(t, m.person, m.score, now);   // build 23: his phone's icon of them
@@ -507,7 +508,11 @@
       if (S.enroll.until && now > S.enroll.until) { S.enroll = null; pend(0); log("enroll: timed out"); }
       else if (S.tracks.length === 1) {
         const t = S.tracks[0];
-        if (t.clear && now - t.first >= HOLD_OWNER && t.embs.length >= 3) enrollOwner(t, now);
+        if (t.clear && now - t.first >= HOLD_OWNER && t.embs.length >= 3) {
+          if (!S.enroll.meet) enrollOwner(t, now);
+          else if (isOwnerFace(t)) { if (now - (S.enroll.toldAt || 0) > 15000) { S.enroll.toldAt = now; note("ده إنت، خلّي " + S.enroll.meet.name + " يقف قدامي", 6000); } t.first = now; }
+          else enrollMeet(t, now);
+        }
         return;
       } else return;
     }
@@ -613,6 +618,33 @@
     const said = speak(`(صاحب البيت لسه معرّفك على وشه من موبايله. قوليله بفرحة بالظبط: «خلاص عرفتك يا ${call}» وبعدين استني.)`, "enroll");
     if (!said) note("خلاص عرفتك يا " + call, 12000);
   }
+  // 24.15 (Dec 21 «زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص»): his phone named someone (conf.meet);
+  // the next clear single face held 2.5 s that isn't his becomes that person (their looks added; someone new is made
+  // with his words about them); the lens shows while she looks (mirror.js)
+  function isOwnerFace(t) {
+    const o = S.people.find((p) => p.role === "owner"); if (!o || !o.emb || !o.emb.length) return false;
+    let best = 0; for (const e of t.embs.slice(-3)) for (const f of o.emb) best = Math.max(best, C.cosine(e, f));
+    return best >= .45;
+  }
+  function enrollMeet(t, now) {
+    const m = S.enroll.meet, at = Math.floor(now / 1000);
+    let p = (m.id && byId(m.id)) || S.people.find((x) => x.role !== "owner" && !x.unk && C.sameName(x.name, m.name));
+    if (!p) { p = { id: m.id || uid(), name: m.name, role: m.role || "guest", emb: [], met_at: at, seen_at: at, notes: [], name_at: at }; S.people.push(p); }
+    if (m.who || m.how) { p.who = m.who || p.who || ""; p.how = m.how || p.how || ""; p.info_at = at; }
+    const was = t.cand && byId(t.cand);
+    if (was && was !== p && was.unk) mergeInto(was, p);   // she had kept this face unnamed: one person now
+    const n0 = (p.emb || []).length;
+    for (const e of t.embs) C.addEmb(p, e, C.MAX_EMB);
+    lookPics(p, Math.max(1, p.emb.length - n0), t);
+    t.pid = p.id; t.cand = p.id; t.greeted = true; S.greet[p.id] = now; saveGreet();
+    S.enroll = null; pend(0); S.learned = (S.learned || 0) + 1;
+    changed(p);
+    log("learned a face from his phone (" + p.emb.length + " looks)");
+    Face.set("joy", 3500); Face.bounce();
+    if (window.EyeMirror && EyeMirror.found) EyeMirror.found();
+    const said = speak(`(صاحب البيت طلب منك من موبايله تتعرفي على وش ${p.name}، وده اللي قدامك دلوقتي. قوليله بفرحة: «خلاص عرفتك يا ${p.name}» وبعدين استني.)`, "enroll");
+    if (!said) note("خلاص عرفتك يا " + p.name, 12000);
+  }
   function startPolice(t, now) {
     S.police = { tid: t.tid, at: now };
     Face.set("police", 4000); Face.siren && Face.siren(3.5);
@@ -709,6 +741,16 @@
 
   /** his phone pressed «عرّفها عليّا»: conf.enroll (epoch s); within 3 min she takes the next clear face as him */
   function onConf(c) {
+    const m = c && c.meet;   // 24.15: someone else's face, asked from his phone
+    if (m && +m.at && m.name) {
+      let seenM = 0; try { seenM = +localStorage.getItem("facesMeet") || 0; } catch (x) {}
+      if (+m.at > seenM) {
+        try { localStorage.setItem("facesMeet", String(m.at)); } catch (x) {}
+        const age = Date.now() / 1000 - m.at;
+        if (age <= 600 && age > -600) startEnroll(+m.at, { id: m.id || "", name: String(m.name), who: m.who || "", how: m.how || "", role: m.role || "guest" });
+        else log("meet: too old");
+      }
+    }
     const e = +(c && c.enroll) || 0; if (!e) return;
     let seenE = 0; try { seenE = +localStorage.getItem("facesEnroll") || 0; } catch (x) {}
     if (e <= seenE) return;
@@ -722,11 +764,12 @@
   // once the face models are ready.
   const ENROLL_WAIT = 1800;
   function pend(e) { try { e ? localStorage.setItem("facesEnrollPending", String(e)) : localStorage.removeItem("facesEnrollPending"); } catch (x) {} }
-  function startEnroll(e) {
-    pend(e);
-    S.enroll = { at: e, until: S.state === "on" ? Date.now() + 180000 : 0 };
+  function startEnroll(e, meet) {
+    if (!meet) pend(e);   // someone else's face isn't kept across a restart (asked again from his phone)
+    S.enroll = { at: e, until: S.state === "on" ? Date.now() + 180000 : 0, meet: meet || null };
     for (const t of S.tracks) t.first = Date.now();   // held from now on
-    log("enroll: looking for him" + (S.enroll.until ? "" : " (once the models are ready)"));
+    log("enroll: looking for " + (meet ? "someone his phone named" : "him") + (S.enroll.until ? "" : " (once the models are ready)"));
+    if (meet) note("بصّلي يا " + meet.name + " عشان أعرفك", 8000);
     try { Face.set("curious", 3000); Face.bounce(); } catch (x) {}
   }
   setTimeout(() => {   // a request from before a crash / restart
@@ -897,6 +940,10 @@
     const want = S.state === "on" && (trying || (S.prevShown && now - S.prevSince < 3000 && S.tracks.some((t) => !t.pid)));
     const k = want ? (S.enroll ? 2 : 1) : 0;
     S.prevShown = want;
+    if (window.EyeMirror) {   // 24.15: the lens looks at the face she is working out (the one his phone named, or a new one)
+      const t = want && (S.enroll ? S.tracks[0] : S.tracks.find((x) => !x.pid) || S.tracks[0]);
+      EyeMirror.box = t && t.box && S.fw ? { x: t.box.x / S.fw, y: t.box.y / S.fh, w: t.box.w / S.fw, h: t.box.h / S.fh } : null;
+    }
     if (k !== S.prevK && window.EyeMirror) { S.prevK = k; EyeMirror.show(want, !!S.enroll); }
   }
   setInterval(() => { if (S.prevShown) previewTick(Date.now()); }, 500);
@@ -925,8 +972,8 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
-        sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: S.learned || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
+        sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", cf: window.Senses ? Senses.facing + "." + (Senses.backRefused || 0) : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },
     ready: null,

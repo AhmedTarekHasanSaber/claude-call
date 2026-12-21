@@ -23,7 +23,7 @@
   let rawNext = 0, srcGen = 0, srcN = 0, pushWin = null;   // the frame the next pre-chain level is for; this mic's start
   const vad = { floor: null, hist: [], rfloor: null, rhist: [], lastRaw: -1, lastRawN: -9, speech: false, startN: 0, lastSpeechN: 0, by: { post: 0, raw: 0 } };
 
-  const Ears = window.Ears = {
+  const Ears = window.Ears = { muted: false, mutedDrop: 0,
     state: "off",          // off | on | no (<reason>)
     n: 0,                  // frames heard so far (the next frame's number)
     RING,                  // frames the ring holds (750 = 15 s)
@@ -158,6 +158,7 @@
   // A point between two chunks takes the previous chunk's last sample (it read x[-1] = NaN before build 23).
   function feed(x, rate) {
     if (window.FaridaAsleep) return;   // 22.5: his power press: her ears hear nothing until the screen is on
+    if (Ears.muted) { Ears.mutedDrop++; return; }   // 24.16: his tap on the mic chip: nothing heard at all
     if (rate !== rs.rate) restart(rate);
     let y = clean(x);
     if (rate !== RATE && y.length) {

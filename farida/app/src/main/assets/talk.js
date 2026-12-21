@@ -128,7 +128,8 @@
   /** «١٢ من ٩٠ دقيقة كلام» (small, bottom left by her build number; hidden with her full face) */
   function minutes() {
     const b = budget(), used = Math.ceil(b.openMs / 60000);
-    const el = $("mins"); if (el) el.textContent = arDigits(used) + " من " + arDigits(BUDGET.audioMin) + " دقيقة كلام";   // build 14: a chip (#strip), «النهارده» once is enough
+    const el = $("mins");
+    if (el) { const off = !!(window.Ears && Ears.muted); el.classList.toggle("off", off); el.textContent = off ? "المايك مقفول" : arDigits(used) + " من " + arDigits(BUDGET.audioMin) + " دقيقة كلام"; }   // build 14: a chip (#strip), «النهارده» once is enough
     return { min: used, of: BUDGET.audioMin, sessions: b.sessions, max: BUDGET.sessions, checks: b.checks };
   }
   function saveBudget(b) { try { localStorage.setItem("talkBudget", JSON.stringify(b)); } catch (e) {} }
@@ -1367,6 +1368,28 @@
   }
 
   // a tap on her face: she wakes for him and says a short «أيوه؟»
+  // 24.16 (Dec 21, he said: «لما ادوس علي اللي تحت الشمال … اللي فيه عدد الدقايق و المايك يعمل mute للميكروفون بحيث
+  // فريده متسمعش حاجه … و كل ما ادوس تقفل او تفتح المايك»): a tap on the minutes chip closes her mic (her ears take
+  // nothing: no name, no talk, nothing to Gemini or the NAS) and a tap opens it again; kept across a restart
+  // (`faridaMicOff`); a talk open at that moment ends. Heartbeat `mut` = closed now (1/0) . taps today.
+  const MUTE_KEY = "faridaMicOff";
+  function micMute(off, quiet) {
+    if (!window.Ears) return false;
+    Ears.muted = !!off; S.mutN = (S.mutN || 0) + (quiet ? 0 : 1);
+    try { off ? localStorage.setItem(MUTE_KEY, "1") : localStorage.removeItem(MUTE_KEY); } catch (e) {}
+    if (off && S.state !== "idle") close("mic closed");
+    minutes();
+    if (!quiet) { log("mic " + (off ? "closed" : "opened") + " by a tap"); note(off ? "قفلت المايك: مش هسمع حاجة لحد ما تدوس تاني" : "فتحت المايك: رجعت أسمع"); try { Face.set(off ? "sleepy" : "curious", 1500); } catch (e) {} }
+    return true;
+  }
+  function muteHook() {
+    const el = $("mins"); if (!el || el._mute) return; el._mute = 1;
+    try { if (localStorage.getItem(MUTE_KEY) === "1") micMute(true, true); } catch (e) {}
+    const stop = (e) => { e.stopPropagation(); };
+    el.addEventListener("pointerdown", stop); el.addEventListener("pointerup", stop);
+    el.addEventListener("click", (e) => { e.stopPropagation(); micMute(!(window.Ears && Ears.muted)); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", muteHook); else setTimeout(muteHook, 0);
   let tapAt = null;
   function tapHook() {
     const cv = $("face"); if (!cv) return;
@@ -1670,7 +1693,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said

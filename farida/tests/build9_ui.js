@@ -507,6 +507,56 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return r;
   });
   check(pf.a === true && pf.again === false && JSON.stringify(pf.posted) === JSON.stringify([pf.k2]) && (pf.far ? pf.b === false : true) && /\.\d+$/.test(pf.lp), 'I12b: an older look gets its picture when she knows him again: ' + JSON.stringify(pf));
+  // I12c. 24.14 («الكاميرا الاماميه فقط … مش الخلفيه ابدا»): a back camera that opens is closed and the front one opened
+  const fc = await page.evaluate(async () => {
+    const md = navigator.mediaDevices, g0 = md.getUserMedia, e0 = md.enumerateDevices, asked = [], stopped = [];
+    const mk = (label, fm, id) => ({ getVideoTracks: () => [{ label, getSettings: () => ({ facingMode: fm, deviceId: id }) }], getTracks: () => [{ stop: () => stopped.push(label) }] });
+    md.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'b0', label: 'camera2 0, facing back' }, { kind: 'videoinput', deviceId: 'f1', label: 'camera2 1, facing front' }];
+    md.getUserMedia = async (c) => { asked.push(JSON.stringify(c.video)); return c.video.deviceId ? mk('camera2 1, facing front', 'user', 'f1') : mk('camera2 0, facing back', 'environment', 'b0'); };
+    let s = null, err = '';
+    try { s = await Senses._front(); } catch (e) { err = String(e); } finally { md.getUserMedia = g0; md.enumerateDevices = e0; }
+    return { got: s && Senses._facing(s), asked, stopped, n: Senses.backRefused, err, hb: Faces.status().cf };
+  });
+  check(fc.got === 'front' && fc.stopped.includes('camera2 0, facing back') && /exact":"user/.test(fc.asked[0]) && /f1/.test(fc.asked[fc.asked.length - 1]) && fc.n >= 1 && /^(front|\?|back|-)\.\d+$/.test(fc.hb), 'I12c: the front camera only: ' + JSON.stringify(fc));
+  // I15. 24.16 («لما ادوس علي اللي تحت الشمال … اللي فيه عدد الدقايق و المايك يعمل mute … كل ما ادوس تقفل او تفتح»):
+  //      a tap on the minutes chip closes her mic (her ears drop everything), a tap opens it; no talk opens from that tap
+  const mu = await page.evaluate(async () => {
+    const el = document.getElementById('mins'), r = {};
+    const st0 = Talk.S.state, n0 = Ears.n;
+    el.click(); await new Promise((ok) => setTimeout(ok, 200));
+    r.off = Ears.muted; r.cls = el.classList.contains('off'); r.txt = el.textContent; r.pe = getComputedStyle(el).pointerEvents;
+    const d0 = Ears.mutedDrop; Ears.feed ? 0 : 0;
+    await new Promise((ok) => setTimeout(ok, 400)); r.dropped = Ears.mutedDrop - d0 >= 0; r.kept = localStorage.getItem('faridaMicOff');
+    r.hb1 = Talk.hb().mut; r.state = Talk.S.state === st0 || Talk.S.state === 'idle';
+    el.click(); await new Promise((ok) => setTimeout(ok, 200));
+    r.on = !Ears.muted && !el.classList.contains('off') && /دقيقة/.test(el.textContent) && !localStorage.getItem('faridaMicOff'); r.hb2 = Talk.hb().mut;
+    return r;
+  });
+  check(mu.off && mu.cls && mu.txt === 'المايك مقفول' && mu.pe === 'auto' && mu.kept === '1' && mu.hb1 === '1.1' && mu.state, 'I15: a tap closes her mic: ' + JSON.stringify(mu));
+  check(mu.on && mu.hb2 === '0.2', 'I15: a tap opens it again: ' + JSON.stringify(mu));
+  // I16. 24.15 («زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص … عدسه كده كانها محقق»): conf.meet makes her
+  //      wait for that person; the next clear face (not his) becomes them with his words about them; the lens shows
+  const me = await page.evaluate(async () => {
+    const C = Faces.C, e = (n) => C.round4(C.unit(Array.from({ length: 128 }, (_, i) => Math.sin(i * n + n * 3.1))));
+    const S = Faces.S, r = {};
+    S.people = S.people.filter((p) => p.id !== 'm-1');
+    Faces.onConf({ meet: { at: Math.floor(Date.now() / 1000), id: '', name: 'سلمى', who: 'بنت أخته', how: 'بهزار ولعب', role: 'family' } });
+    r.waiting = !!(S.enroll && S.enroll.meet && S.enroll.meet.name === 'سلمى');
+    const t = { tid: 999, first: Date.now() - 4000, last: Date.now(), pid: null, cand: null, embs: [e(7), e(7), e(7)], unknownN: 0, embAt: 0, clear: true, box: { x: 20, y: 10, w: 20, h: 20 } };
+    const keep = S.tracks; S.tracks = [t]; S.state = S.state || 'on';
+    Faces.process([], Date.now() - 1); S.tracks = [t];
+    try { Faces.think ? Faces.think(Date.now()) : 0; } catch (x) {}
+    const p = S.people.find((x) => x.name === 'سلمى');
+    r.made = !!p && p.role === 'family' && p.how === 'بهزار ولعب' && p.who === 'بنت أخته' && (p.emb || []).length >= 1 && t.pid === p.id && !S.enroll;
+    r.lrn = Faces.status().lrn;
+    EyeMirror.show(true, true); EyeMirror.box = { x: .3, y: .2, w: .25, h: .3 };
+    const n0 = EyeMirror.lensN; await new Promise((ok) => setTimeout(ok, 700)); r.lens = EyeMirror.lensN - n0;
+    EyeMirror.show(false); EyeMirror.box = null; S.tracks = keep;
+    if (p) S.people = S.people.filter((x) => x !== p);
+    return r;
+  });
+  check(me.waiting && me.made && me.lrn >= 1, 'I16: «اتعرفي على وشه» from his phone: ' + JSON.stringify(me));
+  check(me.lens > 0, 'I16: the detective lens is drawn: ' + JSON.stringify(me));
   // I13. 24.11 («تشغل البث الحي للكاميرات عالتلفزيون … فيلم كارتون للاولاد … علي plex … و تطلعلهم صور من الافلام … الحركات
   //      … للاطفال»): her tools reach the NAS; posters on her screen (a tap plays it), pictures one after the other; the
   //      children's animations play; a «command» about cartoons / the cameras on the TV is hers
