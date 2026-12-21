@@ -275,30 +275,14 @@ public class PhotoShow extends FrameLayout {
 
     // ---------------- hide a photo for good (he asked Dec 21: «لما ادوس علي الصوره ب ok مرتين متظهرش تاني») ----------------
 
-    long okAt;
-    Runnable exitAction;
-    final Runnable okExit = this::okExitNow;
-    void okExitNow() { if (exitAction != null) exitAction.run(); }
-
-    /** OK / Enter on the remote: one press leaves the screensaver as before (after a short wait for a second press);
-     *  two presses within 0.6 s hide the photo on screen for good. True = the key was handled here. */
-    public boolean okKey(android.view.KeyEvent e, Runnable exit) {
+    /** The 0 key on the remote hides the photo on screen for good, in one press, and the screensaver stays (he asked
+     *  Dec 21: «بدل زرار Ok خليه رقم 0 … من مره يعمل بلوك … ميوقفش ال screen saver»; OK leaves as before).
+     *  True = the key was handled here. */
+    public boolean blockKey(android.view.KeyEvent e) {
         int c = e.getKeyCode();
-        if (c != android.view.KeyEvent.KEYCODE_DPAD_CENTER && c != android.view.KeyEvent.KEYCODE_ENTER
-                && c != android.view.KeyEvent.KEYCODE_NUMPAD_ENTER && c != android.view.KeyEvent.KEYCODE_BUTTON_A) return false;
-        if (e.getAction() != android.view.KeyEvent.ACTION_DOWN || e.getRepeatCount() > 0) return true;
-        long now = android.os.SystemClock.uptimeMillis();
-        if (now - okAt < 600) {
-            okAt = 0;
-            h.removeCallbacks(okExit);
-            hideCurrent();
-        } else {
-            okAt = now;
-            exitAction = exit;
-            h.removeCallbacks(okExit);
-            h.postDelayed(okExit, 600);
-        }
-        return true;
+        if (c != android.view.KeyEvent.KEYCODE_0 && c != android.view.KeyEvent.KEYCODE_NUMPAD_0) return false;
+        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) hideCurrent();
+        return true;   // down and up both consumed, so the screensaver never closes on it
     }
 
     void hideCurrent() {

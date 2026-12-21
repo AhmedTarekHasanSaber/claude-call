@@ -2423,8 +2423,8 @@ class PhotosScreensaver(Base):
             self.assertFalse(agent._photos_tv_check())                 # TV asleep: never woken for this
         self.assertEqual(calls, ["status"])
 
-    def test_ok_twice_hides_a_photo_for_good(self):
-        # Dec 21 he asked: OK twice on a photo = never show it again, like a block list
+    def test_key_0_hides_a_photo_for_good(self):
+        # Dec 21 he asked: one press of 0 on a photo = never show it again, like a block list (was OK twice)
         self._scan("/vol/Photos/A/1.jpg\n/vol/Photos/A/2.jpg")
         js = agent._photos_list_json(); pid = js["photos"][0]["id"]; v1 = js["v"]
         self.assertFalse(agent._photos_hide("../x"))                   # junk ids refused
@@ -2438,7 +2438,7 @@ class PhotosScreensaver(Base):
         self.assertTrue(agent._photos_hide(pid))                       # the TV resending it is fine (it waits for ok)
         src = open(os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "java", "com",
                                 "claudecall", "tv", "PhotoShow.java"), encoding="utf-8").read()
-        self.assertIn("/photos/hide/", src); self.assertIn("now - okAt < 600", src)
+        self.assertIn("/photos/hide/", src); self.assertIn("KEYCODE_0", src); self.assertNotIn("okKey", src)
 
     def test_downscale_writes_one_frame(self):
         # Dec 20: a JPEG with a second frame inside made ffmpeg's image2 fail («Cannot write more than one file») and a

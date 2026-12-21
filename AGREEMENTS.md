@@ -614,7 +614,11 @@ Rules for whoever changes this project (a person or Claude):
     the ids in `/data/photos_hidden.json` (written only on a hide) and leaves them out of every scan; the original files
     are never touched. A change in the album no longer reshuffles all 8000: the TV keeps its no-repeat cycle, drops what
     is gone and mixes new photos into the part not shown yet (`PhotoShow.merge`). No undo button yet: to bring one back,
-    remove its id from that file. Test `test_ok_twice_hides_a_photo_for_good`.
+    remove its id from that file. Test `test_key_0_hides_a_photo_for_good`.
+    Changed the same day, Claude TV 16 (he said «بدل زرار Ok خليه رقم 0 … من مره يعمل بلوك و طبعا ميوقفش ال screen
+    saver»): the key is 0 (`KEYCODE_0` / `NUMPAD_0`), ONE press hides the photo, and the screensaver stays (both down and
+    up consumed, `PhotoShow.blockKey`); OK is back to leaving at once, like every other key. Checked live on TV 15 first:
+    «photos: he hid a photo on the TV (2 hidden)» 19:27-19:28.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

@@ -30,8 +30,8 @@ public class PhotoDream extends DreamService {
             }
             return true;   // consume down and up so the screensaver stays up
         }
-        // OK twice = hide this photo for good; OK once = leave, as before (he asked Dec 21)
-        if (show != null && show.okKey(e, this::finish)) return true;
+        // 0 = hide this photo for good, the screensaver stays (he asked Dec 21); OK and the rest leave, as before
+        if (show != null && show.blockKey(e)) return true;
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
                 || code == KeyEvent.KEYCODE_VOLUME_MUTE || code == KeyEvent.KEYCODE_MUTE) {
             return super.dispatchKeyEvent(e);   // volume keeps working

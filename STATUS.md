@@ -151,7 +151,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   (Dec 20 fix, Claude TV 14: the TV retries the list every 20 s and says «مش قادر أوصل للـ NAS» instead of going silent;
   -diag «photos: the TV last read the album N min ago»; AGREEMENTS «it went silent»; Dec 21: `tv dream` exempts the app
   from Android's per-app network cuts, `tv photodiag` + `_photos_tv_check` when the TV stops reading),
-  OK twice on the remote hides the photo for good (Claude TV 15, `/photos/hide/<id>` → `/data/photos_hidden.json`), `_photos_tv_assert` gated on the installed Claude
+  The 0 key on the remote hides the photo for good in one press, the screensaver stays (Claude TV 16, `/photos/hide/<id>` → `/data/photos_hidden.json`), `_photos_tv_assert` gated on the installed Claude
   TV versionCode ≥ 10 (the build that carries PhotoDream). Fallback if a TV ignores a third-party daydream: `tv photos`
   launches PhotoActivity full-screen (`tv nophotos` dismisses it). The remote browses the photos while the screensaver is
   up (he asked Dec 18): ➡ next, ⬅ previous, same no-repeat order (`PhotoShow.next/prev`; the Dream is `setInteractive(true)`
