@@ -985,3 +985,15 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fcard .fmline{padding:8px 14px;border-bottom:1px solid rgba(var(--fg),.06);font-size:13px}
 .fcard .fmline b{opacity:.7;font-weight:600}
 .fcard .chip.on{background:var(--accent);color:var(--text)}
+/* Dec 21: a person's pictures: a grid, then big one by one (swiped sideways, snap) with «امسح الصورة دي» */
+.fprow .fpface{cursor:pointer}
+.fpics .fpgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.fpics .fpth{aspect-ratio:1;border:0;padding:0;border-radius:14px;overflow:hidden;background:rgba(var(--fg),.08);color:inherit;font:inherit;font-size:12px}
+.fpics .fpth img,.fpbig .fpslide img{width:100%;height:100%;object-fit:cover;display:block}
+.fpbig .fpstrip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:18px;margin:10px 0 8px}
+.fpbig .fpstrip::-webkit-scrollbar{display:none}
+.fpbig .fpslide{flex:0 0 100%;aspect-ratio:1;scroll-snap-align:center;background:rgba(var(--fg),.08);display:flex;align-items:center;justify-content:center}
+.fpbig .fpslide img{object-fit:contain}
+.fpbig h3 small{font-size:13px;font-weight:400;opacity:.7;margin-inline-start:6px}
+.fpbig .fpdel{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;color:var(--bad)}
+.fpbig .fpdel svg{width:20px;height:20px}

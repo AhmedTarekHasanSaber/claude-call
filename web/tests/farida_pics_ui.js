@@ -1,0 +1,73 @@
+// A person's pictures (Dec 21, he asked: «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح
+// منهم عشان لو في صور مش مناسبه»): a tap on a face in «الناس اللي فريدة تعرفهم» asks farida_pics {id} (home Wi-Fi, signed),
+// shows them in a grid; a tap opens them big, swiped sideways one by one; «امسح الصورة دي» asks first, then sends
+// farida_pic_del {id, k} and the picture leaves the grid and the big view; «رجوع» from the big view lands on the grid.
+const { chromium } = require('playwright'); const crypto = require('crypto');
+const KEY = 'cd'.repeat(24);
+const JPG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
+(async () => {
+  const b = await chromium.launch(); const errs = [];
+  const p = await b.newPage({ viewport: { width: 412, height: 915 } });
+  const cmds = [], posted = [], outs = [];
+  let pics = [{ k: 'a', img: JPG, at: 1766300000 }, { k: 'b', img: JPG, at: 1766310000 }, { k: 'c', img: null, at: 0 }];
+  const people = [{ id: 'p1', name: 'ليان تجربة', role: 'family', pics: 3, icon: JPG.repeat(1), seen_at: Date.now() / 1000 - 60, notes: 1 }];
+  p.on('pageerror', (e) => errs.push(e.message));
+  p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  await p.exposeFunction('nasLan', (url, body) => {
+    const u = new URL(url), now = Date.now() / 1000;
+    const sig = (id, ts, t) => crypto.createHmac('sha256', KEY).update(`${id}|${ts}|${t}`).digest('hex');
+    if (u.pathname === '/cc/ping') return [200, JSON.stringify({ ok: true, agent: 'abc1234', t: now, via: 'lan' })];
+    if (u.pathname.startsWith('/cc/out/')) {
+      const topic = u.pathname.split('/')[3], q = u.searchParams;
+      if (sig(q.get('id'), q.get('ts'), 'out:' + topic) !== q.get('sig')) return [403, '{}'];
+      return [200, JSON.stringify({ t: now, items: topic === 'st' ? outs.slice(-12) : [], via: 'lan' })];
+    }
+    if (u.pathname === '/cc/in/cmd') {
+      const o = JSON.parse(body); if (sig(o.id, o.ts, o.command) !== o.sig) return [403, '{}']; cmds.push(o);
+      const last = o, lc = JSON.parse(o.command);
+      let m = { id: last && last.id, kind: 'devices', state: { problems: [] } };
+      if (lc.op === 'farida_people') m = { id: last.id, kind: 'devices', farida_people: people };
+      if (lc.op === 'farida_pics') m = { id: last.id, kind: 'devices', farida_pics: { id: lc.id, pics } };
+      if (lc.op === 'farida_pic_del') { pics = pics.filter((x) => x.k !== lc.k); m = { id: last.id, kind: 'devices', result: '✓ فريدة شالت الصورة دي', farida_pics: { id: lc.id, pics } }; }
+      outs.push({ t: now, m }); return [200, '{"ok":true}'];
+    }
+    return [404, '{}'];
+  });
+  await p.exposeFunction('ntfyPost', (u, body) => { posted.push(u + ' ' + body); });
+  await p.addInitScript(([KEY]) => {
+    localStorage.setItem('homeSecret', KEY); localStorage.setItem('lanBase', 'http://10.0.0.5:8973');
+    const of = window.fetch.bind(window);
+    window.fetch = (u, o) => { u = String(u); if (u.includes('ntfy.sh')) { if (o && o.method === 'POST') window.ntfyPost(u, String(o.body || '')); return Promise.resolve(new Response('')); }
+      if (u.includes('generativelanguage')) return Promise.resolve(new Response('{"models":[]}')); return of(u, o); };
+    window.Native = new Proxy({}, { get: (_, k) => k === 'lanFetch' ? (id, url, body) => window.nasLan(url, body).then(([c, t]) => window.__lanCb(id, c, t))
+      : k === 'getState' ? () => JSON.stringify({ server: 'https://ntfy.sh', channel: 'cc-test1234567890abcd', enabled: true, status: 'متصل ✅', versionCode: 44, uiVersion: 1, queue: 0, hasGeminiKey: true })
+      : k === 'getGeminiKey' ? () => '' : k === 'getLanBase' ? () => ''
+      : k === 'getCallers' || k === 'getRules' ? () => '{}' : k === 'takeBlocked' ? () => '[]' : k === 'getWaiting' ? () => '' : k === 'isAirplane' ? () => false
+      : k === 'getQuestion' ? () => '' : k === 'tagWatchAllowed' ? () => true : () => undefined });
+  }, [KEY]);
+  await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
+  await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
+  const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
+  await p.click('#fpplget'); await p.waitForTimeout(1500);
+  await p.click('#fppl .fpface[data-fid=p1]'); await p.waitForSelector('.fpics .fpth', { timeout: 20000 }).catch(() => {});
+  if (last().op !== 'farida_pics' || last().id !== 'p1') errs.push('no farida_pics asked: ' + JSON.stringify(last()));
+  if ((await p.$$('.fpics .fpth')).length !== 3) errs.push('the grid has ' + (await p.$$('.fpics .fpth')).length + ' pictures');
+  if (!/3 صورة/.test(await p.$eval('#fpxst', (e) => e.textContent))) errs.push('no count');
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-pics.png') });
+  await p.click('.fpics .fpth[data-i="1"]'); await p.waitForTimeout(800);
+  if (!/2 من 3/.test(await p.$eval('#fpbn', (e) => e.textContent))) errs.push('big view not on the tapped one: ' + await p.$eval('#fpbn', (e) => e.textContent));
+  await p.$eval('.fpstrip', (s) => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(400);
+  if (!/1 من 3/.test(await p.$eval('#fpbn', (e) => e.textContent))) errs.push('a swipe does not move to the next');
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-pics2.png') });
+  const fc = () => cmds.filter((c) => /farida_/.test(c.command)).length; let n = fc(); p.once('dialog', (d) => d.dismiss()); await p.click('#fpbdel'); await p.waitForTimeout(500);
+  if (fc() !== n) errs.push('a cancelled delete still went');
+  p.once('dialog', (d) => d.accept()); await p.click('#fpbdel'); await p.waitForTimeout(1500);
+  if (last().op !== 'farida_pic_del' || last().k !== 'a' || last().id !== 'p1') errs.push('delete: ' + JSON.stringify(last()));
+  if ((await p.$$('.fpbig .fpslide')).length !== 2 || (await p.$$('.fpics .fpth')).length !== 2) errs.push('the deleted picture is still shown');
+  await p.click('.sheetback button'); await p.waitForTimeout(700);
+  if (await p.$('.fpbig') || !(await p.$('.fpics'))) errs.push('back from the big view did not land on the grid');
+  await p.click('.sheetback button'); await p.waitForTimeout(700);
+  if (await p.$('.fpics') || !(await p.$('.nav [data-t=farida].on'))) errs.push('back from the grid did not land on her tab');
+  if (posted.some((x) => /farida_/.test(x))) errs.push('farida went to ntfy');
+  console.log(errs.join('\n') || 'no errors'); await b.close();
+})();

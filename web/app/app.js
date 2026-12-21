@@ -3167,6 +3167,9 @@
     // her own personality and the house; any line can be removed for good (the NAS keeps it out). The home Wi-Fi only.
     async facts(id) { return (await this.lan({ op: "farida_facts", id }, this.PPL_OFF)).farida_facts || {}; },
     async factDel(id, fact, kind) { const b = await this.lan({ op: "farida_fact_del", id, fact, kind }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_facts || {}]; },
+    // Dec 21: the pictures she took of one person (one per look she keeps), and taking one away for good (its look too)
+    async pics(id) { return (await this.lan({ op: "farida_pics", id }, this.PPL_OFF)).farida_pics || {}; },
+    async picDel(id, k) { const b = await this.lan({ op: "farida_pic_del", id, k }, this.PPL_OFF); return [b.result || "✓ فريدة شالت الصورة دي", b.farida_pics || {}]; },
     async mind() { return (await this.lan({ op: "farida_mind" }, this.PPL_OFF)).farida_mind || {}; },
     async mindDel(what, fact) { const b = await this.lan({ op: "farida_mind_del", what, fact }, this.PPL_OFF); return [b.result || "✓ فريدة نسيت دي", b.farida_mind || {}]; },
     // Dec 21 (he asked: «عايز تحكمات اكتر … و insights اكتر علي farida tablet»): her state and today's numbers, her settings
@@ -3216,6 +3219,55 @@
     if (!lines.length) return "";
     return `<div class="fmsec">${esc(tr(title))}</div>` + lines.map((t) => `<div class="fmline"><span data-noi18n dir="auto">${esc(t)}</span>
       <button class="opt small fmdel" data-k="${kind}" data-t="${esc(t)}" aria-label="انسي دي">${P.trash}</button></div>`).join("");
+  }
+  // Dec 21: a person's pictures (he asked: «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح
+  // منهم عشان لو في صور مش مناسبه»): a grid; a tap opens them big over it, swiped sideways one by one (a scroll-snap strip,
+  // so the swipe never closes the page), each with «امسح الصورة دي» (asks first). «رجوع» from the big view lands on the
+  // grid, from the grid on her tab. The home Wi-Fi only, like the rest of hers. NAS / tablet side: farida_pics / farida_pic_del.
+  const JPG = /^[A-Za-z0-9+/]{40,400000}={0,2}$/;
+  function picsSheet(p) {
+    const nm = p.unk ? tr("غير معروف") : p.name || "";
+    const m = document.createElement("div");
+    m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fpics"><div><h3><span data-noi18n dir="auto">${esc(nm)}</span></h3>
+      <p class="wrap" id="fpxst">بجيب صوره من الـ NAS…</p><div class="fpgrid" id="fpxg"></div></div></div>`;
+    document.body.appendChild(m);
+    let pics = [];
+    const when = (at) => at ? new Date(at * 1000).toLocaleString(LOC(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+    const draw = (d) => {
+      pics = (Array.isArray(d.pics) ? d.pics : []).filter((x) => x && x.k != null);
+      const st = m.querySelector("#fpxst"), g = m.querySelector("#fpxg"); if (!st) return;
+      st.className = "wrap"; st.textContent = pics.length ? "فريدة واخدة " + pics.length + " صورة. دوس على صورة تكبّرها وتقلّب فيهم" : "مفيش صور محفوظة ليه";
+      g.innerHTML = pics.map((x, i) => `<button class="fpth" data-i="${i}">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}</button>`).join("");
+      g.querySelectorAll(".fpth").forEach((b) => { b.onclick = () => bigView(+b.dataset.i); });
+    };
+    const bigView = (at) => {
+      const v = document.createElement("div");
+      v.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fpbig"><div><h3><span data-noi18n dir="auto">${esc(nm)}</span> <small id="fpbn"></small></h3>
+        <div class="fpstrip" dir="ltr">${pics.map((x) => `<div class="fpslide" data-k="${esc(String(x.k))}">${JPG.test(x.img || "") ? `<img alt="" src="data:image/jpeg;base64,${x.img}">` : `<span>${esc(tr("من غير صورة"))}</span>`}</div>`).join("")}</div>
+        <small class="wrap" id="fpbw"></small>
+        <button class="opt fpdel" id="fpbdel">${P.trash} امسح الصورة دي</button></div></div>`;
+      document.body.appendChild(v);
+      const strip = v.querySelector(".fpstrip");
+      const cur = () => Math.max(0, Math.min(pics.length - 1, Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth))));
+      const label = () => { const i = cur(), x = pics[i]; v.querySelector("#fpbn").textContent = pics.length ? (i + 1) + " من " + pics.length : "";
+        v.querySelector("#fpbw").textContent = x && x.at ? "اتصوّرت " + when(x.at) : ""; };
+      const go = () => { strip.scrollLeft = at * strip.clientWidth; label(); };
+      go(); requestAnimationFrame(go);
+      strip.onscroll = label;
+      v.querySelector("#fpbdel").onclick = async (e) => {
+        const i = cur(), x = pics[i]; if (!x || FaridaTab.busy) return;
+        if (!confirm(tr(pics.length === 1 ? "دي آخر صورة ليه: فريدة مش هتعرفه تاني لحد ما تشوفه من جديد. أمسحها؟" : "فريدة هتنسى الصورة دي خالص. أمسحها؟"))) return;
+        FaridaTab.busy = true; e.currentTarget.disabled = true;
+        try {
+          const [msg, d] = await FaridaTab.picDel(p.id, x.k); toast(msg); draw(d);
+          if (!pics.length) { v.remove(); return; }
+          strip.querySelector(`.fpslide[data-k="${CSS.escape(String(x.k))}"]`)?.remove();
+          at = Math.min(i, pics.length - 1); go();
+        } catch (er) { toast(/[\u0600-\u06FF]/.test(er.message) ? er.message : tr("فريدة مقبلتش تمسح الصورة دي")); }
+        finally { FaridaTab.busy = false; const b = v.querySelector("#fpbdel"); if (b) b.disabled = false; }
+      };
+    };
+    FaridaTab.pics(p.id).then(draw).catch((e) => { const st = m.querySelector("#fpxst"); if (st) { st.className = "wrap warn"; st.textContent = e.message; } });
   }
   // Dec 21: «فريدة دلوقتي», five cards he can arrange (long press): her state + quick commands, today in numbers, what she
   // learned, her settings, her problems. Colours mean what they mean everywhere: green fine, amber above the usual, red
@@ -3334,9 +3386,13 @@
       card.querySelectorAll(".fprow, .fpedit").forEach((e) => e.remove());
       const ps = q("fpplst"); ps.className = "wrap ok";
       ps.textContent = list.length ? "فريدة تعرف " + list.length + " (دوس تاني عشان تحدّث)" : "فريدة لسه ماتعرفش حد. دوس «عرّفها عليّا» الأول";
-      card.insertAdjacentHTML("beforeend", list.map((p) => `<div class="row fprow"><div class="ic pro" style="--c1:${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"};--c2:color-mix(in srgb,${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"} 62%,#000)">${/^[A-Za-z0-9+/]{40,11500}={0,2}$/.test(p.icon || "") ? `<img class="fpic" alt="" src="data:image/jpeg;base64,${p.icon}" style="width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block">` : I.people}</div>
+      card.insertAdjacentHTML("beforeend", list.map((p) => `<div class="row fprow"><div class="ic pro fpface" data-fid="${esc(p.id || "")}" role="button" aria-label="${esc(tr("صوره"))}" style="--c1:${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"};--c2:color-mix(in srgb,${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"} 62%,#000)">${/^[A-Za-z0-9+/]{40,11500}={0,2}$/.test(p.icon || "") ? `<img class="fpic" alt="" src="data:image/jpeg;base64,${p.icon}" style="width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block">` : I.people}</div>
         <div class="ri fpabout" data-fid="${esc(p.id || "")}" role="button">${p.unk ? `<b class="fpunk" style="opacity:.75">${esc(tr("غير معروف"))}</b>` : `<b data-noi18n dir="auto">${esc(p.name || "")}</b>`}${p.who ? `<small class="wrap" data-noi18n dir="auto">${esc(p.who)}</small>` : ""}<small class="wrap">${esc(FaridaTab.pline(p))}</small><small class="wrap fphint">${p.unk ? esc(tr("فريدة لسه ماتعرفش اسمه: دوس واكتبه")) : p.how ? esc(tr("بتتعامل معاه: ")) + `<span data-noi18n dir="auto">${esc(p.how)}</span>` : esc(tr("دوس تكتب مين ده وتتعامل معاه إزاي"))}</small></div>
         <button class="opt small fpforget" data-fid="${esc(p.id || "")}" style="width:auto;flex:none;margin:0;padding:8px 12px;border-radius:14px" aria-label="انساه">${P.trash}</button></div>`).join(""));
+      // Dec 21 (he asked: «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح منهم»)
+      card.querySelectorAll(".fpface").forEach((f) => { f.onclick = () => {
+        const p = list.find((x) => x.id === f.dataset.fid); if (p && !(Arrange.editing && Arrange.editing())) picsSheet(p);
+      }; });
       card.querySelectorAll(".fpabout").forEach((r) => { r.onclick = () => {
         const p = list.find((x) => x.id === r.dataset.fid); if (!p || FaridaTab.busy) return;
         const row = r.closest(".fprow"); if (row.nextElementSibling && row.nextElementSibling.classList.contains("fpedit")) { row.nextElementSibling.remove(); return; }

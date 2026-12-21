@@ -1315,6 +1315,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     missed, written, cuts), learning (her name spot, ears, moves, people, offline voice), her settings (`farida_tune`, only
     what changed, batched 0.7 s) and her problems (last errors, reload / restart, restart asks first). Any null field just
     doesn't show. NAS / tablet side: the farida-tablet thread. Test: `web/tests/farida_ins_ui.js`.
+  - «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح منهم عشان لو في صور مش مناسبه» (Dec 21):
+    a tap on a face in her people list opens their pictures (`farida_pics {id}` → {id, pics:[{k, img, at}]}) as a grid; a
+    tap opens them big, swiped sideways (scroll-snap, the swipe never closes the page); «امسح الصورة دي» asks first (the
+    last one says she won't know them) and sends `farida_pic_del {id, k}`. «رجوع»: big → grid → her tab. NAS / tablet
+    side: the farida-tablet thread. Test: `web/tests/farida_pics_ui.js`.
   - «لما تشوف اي حد تعرفه تسلم عليه باسمه ولو اكتر من حد تسلم عليهم مع بعض»: she greets people she knows ALOUD by name,
     several together; his explicit exception to «she speaks only when called by her name» (build 23).
   - «لما ادوس عالكاميرات من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال bandwidth»: away,
