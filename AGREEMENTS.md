@@ -1741,6 +1741,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     lens (mirror.js): while she works out a face, her right eye is a magnifying glass (rim + handle, the face zoomed
     and searched, a light sweeping), flashing gold when she knows them. Heartbeat fc `lrn`. Tests: test_farida2
     (learn), build9_ui I16. The phone's screens for it are the farida-mobile thread's.
+    24.20 (NAS only, Dec 21, he said: «حاولت اكتر من مره اضيف شخص من ال app مش بيتضاف / شيل الوجه من شروط الاضافه»):
+    «ضيفه» from his phone puts the person on the NAS's list at once with no face (`ph` + id, kept until the tablet's
+    backup carries them; the same name twice = one person); the tablet takes them at its next sync. Her face comes
+    later from «اتعرفي على وشه» on their card, a picture moved from someone else (`farida_pic_move`), or her own
+    «meet» when he names them to her in a talk (it joins the same name). Test: test_learn_a_face_from_his_phone.
     24.19 (versionCode 44, Dec 21, he said: «شكل العدسه مش حلو اوي ظبط الوانها»): the detective lens is polished silver
     (light from the top left) with a graphite handle and a silver collar, a thin inner line in her own eye colour, cool
     clear glass (her tint .1 inside it, so the face keeps its own colours), a cool white sweep; found = a soft green

@@ -8920,6 +8920,9 @@ def _farida_people_put(lst):
                 p["name"], p["name_at"] = o["name"], o["name_at"]
                 if o.get("unk"): p["unk"] = 1
                 else: p.pop("unk", None)
+        # 24.20: someone he added on his phone (no face yet) stays until the tablet's backup carries them
+        inc = {p["id"] for p in lst}
+        lst += [o for o in have.values() if o.get("ph") and o.get("id") not in inc and o.get("id") not in gone]
         cur = _farida_people()
         if lst == cur: return len(lst), False, dropped
         soft = _farida_soft(lst, cur) and len(lst) == len(cur)
@@ -8962,7 +8965,17 @@ def _farida_learn(pid=None, name=None, who=None, how=None, role=None):
         else:
             nm = re.sub(r"[\x00-\x1f<>\"]", "", str(name or "")).strip()[:40]
             if not nm: raise ValueError("اكتب اسمه الأول")
-            m = {"at": int(time.time()), "id": "", "name": nm, "who": who, "how": how, "role": role}
+            # 24.20 (Dec 21, he said: «شيل الوجه من شروط الاضافه»): the person is on the list NOW, with no face yet
+            # (`ph`: made on his phone, kept until the tablet's backup carries them); her face comes later from
+            # «اتعرفي على وشه», a picture moved from someone else, or her own «meet» when he names them to her
+            lst = _farida_people(); now = int(time.time())
+            p = next((x for x in lst if x.get("role") != "owner" and not x.get("unk") and _kids_norm(x.get("name")) == _kids_norm(nm)), None)
+            if not p:
+                p = {"id": "ph" + uuid.uuid4().hex[:12], "name": nm, "role": "family" if role == "family" else "guest", "emb": [], "lk": [],
+                     "seen_at": 0, "met_at": now, "notes": [], "who": _farida_txt(who, 200), "how": _farida_txt(how, 300),
+                     "info_at": now, "name_at": now, "ph": 1}
+                lst.append(p); _farida_people_save(lst)
+            m = {"at": now, "id": p["id"], "name": p["name"], "who": who, "how": how, "role": role}
         c = _farida_conf(); c["meet"] = _meet_clean(m); c["v"] += 1; _farida_conf_write(c)
     diag("farida people: his phone asked her to learn a face (" + ("someone she knows" if pid else "someone new") + ")")
     return c["meet"]["name"]
@@ -11551,7 +11564,7 @@ def devices(msg, out=None):
                 try: res = "✓ فريدة هتنساه" if _farida_forget(req.get("id")) else "✓ مش في القايمة خلاص"
                 except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
             if op == "farida_learn":   # 24.15: «اتعرفي على وشه» (someone she knows: id; someone new: name, who, how, role)
-                try: res = "✓ فريدة مستنية " + _farida_learn(req.get("id"), req.get("name"), req.get("who"), req.get("how"), req.get("role")) + " يقف قدامها (٣ دقايق)"
+                try: res = ("✓ اتضاف، و" if not req.get("id") else "✓ ") + "فريدة مستنية " + _farida_learn(req.get("id"), req.get("name"), req.get("who"), req.get("how"), req.get("role")) + " يقف قدامها (٣ دقايق)"
                 except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
             if op == "farida_person":
                 try: _farida_person_set(req.get("id"), req.get("who"), req.get("how"), req.get("role"), req.get("name")); res = "✓ فريدة هتعرف ده عنه"

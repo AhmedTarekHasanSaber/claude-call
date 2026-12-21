@@ -1415,11 +1415,24 @@ class Farida2(unittest.TestCase):
         a = self.ctl_op({"op": "farida_learn", "name": "سلمى", "who": "بنت أخته", "how": "بهزار", "role": "family"})
         self.assertIn("سلمى", a["result"])
         m = agent._farida_conf()["meet"]
-        self.assertEqual((m["id"], m["name"], m["who"], m["how"], m["role"]), ("", "سلمى", "بنت أخته", "بهزار", "family"))
+        # 24.20 («شيل الوجه من شروط الاضافه»): she is on the list at once, no face needed
+        self.assertTrue(m["id"].startswith("ph"))
+        self.assertEqual((m["name"], m["who"], m["how"], m["role"]), ("سلمى", "بنت أخته", "بهزار", "family"))
+        v = [x for x in a["farida_people"] if x["id"] == m["id"]]
+        self.assertEqual((len(v), v[0]["name"], v[0]["pics"], v[0]["role"]), (1, "سلمى", 0, "family"))
+        sid = m["id"]
+        self.ctl_op({"op": "farida_learn", "name": "سلمى"})   # the same name again: the same person
+        self.assertEqual(sum(x.get("name") == "سلمى" for x in agent._farida_people()), 1)
         self.assertIn("error", self.ctl_op({"op": "farida_learn", "name": " "}))
         self.assertIn("error", self.ctl_op({"op": "farida_learn", "id": "nobody"}))
         p = self.person("p9", "عمر تجربة", "guest", 3, []); o = self.person("o1", "طارق", "owner", 3, [])
-        self.assertEqual(self.req("/farida/people", [p, o], method="PUT")[0], 200)
+        self.assertEqual(self.req("/farida/people", [p, o], method="PUT")[0], 200)   # a tablet backup without her yet
+        self.assertIn(sid, [x["id"] for x in agent._farida_people()])
+        s = dict(self.person(sid, "سلمى", "family", 0, []), emb=[])
+        self.assertEqual(self.req("/farida/people", [p, o, s], method="PUT")[0], 200)   # the tablet has her now
+        self.assertFalse([x for x in agent._farida_people() if x.get("ph")])
+        self.ctl_op({"op": "farida_forget", "id": sid}); self.assertEqual(self.req("/farida/people", [p, o], method="PUT")[0], 200)
+        self.assertNotIn(sid, [x["id"] for x in agent._farida_people()])
         self.ctl_op({"op": "farida_learn", "id": "p9"}); self.assertEqual(agent._farida_conf()["meet"]["id"], "p9")
         self.assertIn("error", self.ctl_op({"op": "farida_learn", "id": "o1"}))
         agent._farida_conf_set({"key": "AIzaTESTKEY0000", "voice": "Kore"})
