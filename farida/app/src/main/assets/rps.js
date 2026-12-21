@@ -84,5 +84,37 @@
       return { say: `إنت رافع ${n} ${n === 1 ? "صباع" : n === 2 ? "صباعين" : "صوابع"}`, result: `شايفة ${n} ${n === 1 ? "صباع" : n === 2 ? "صباعين" : "صوابع"} مرفوعين${hands > 1 ? " (بإيدين)" : ""}. قوليله العدد بالمصري، ولو طفل شجّعيه.` };
     } finally { R.busy = false; }
   };
+  // ---- «استغماية»: she shuts her eyes and counts to ten on her screen while he hides, then looks around for him; his
+  //      face back in front of her (Faces.here) = «لقيتك!» (joy + confetti). Looks + words on her screen only; if the
+  //      talk is still open she is told, so she can say it. At most 90 s of looking.
+  R.hides = 0; R.hiding = false;
+  R.hide = async (o) => {
+    if (R.busy || R.hiding) return { result: "اللعبة شغالة فعلاً." };
+    R.hiding = true; R.hides++;
+    const count = (o && o.count) || 10, step = (o && o.step) || 1000, look = (o && o.look) || 90000;
+    (async () => {
+      try {
+        for (let i = 1; i <= count; i++) { face((F) => F.holdShut(step + 400)); show(arNum(i)); await R.wait(step); }
+        face((F) => F.holdShut(0)); show("<div style='font-size:.6em'>جاهز ولا لأ؟ جاية!</div>");
+        face((F) => { F.blink(); F.set("curious", 2500); });
+        await R.wait(1200);
+        const end = Date.now() + look; let dir = 1, found = false;
+        while (Date.now() < end && R.hiding) {
+          if (W.Faces && W.Faces.here > 0) { found = true; break; }
+          face((F) => F.look(dir * .7, (Math.random() - .5) * .5, 1100)); dir = -dir;
+          await R.wait(1200);
+        }
+        if (found) {
+          show("لقيتك!"); face((F) => { F.set("joy", 2400); F.bounce(); }); fx("confetti");
+          const T = W.Talk && W.Talk.S;
+          if (T && T.state === "open" && T.live && !T.live.closed && T.live.sayWhenFree && !(W.Shush && W.Shush.silent))
+            T.live.sayWhenFree("(معلومة من شاشتك: لقيتيه في الاستغماية! قوليله «لقيتك!» بفرحة.)", "hide-found");
+          R.lastHide = "found";
+        } else { show("<div style='font-size:.6em'>استخبيت حلو أوي!</div>"); face((F) => F.set("surprised", 1800)); R.lastHide = "lost"; }
+        setTimeout(() => show(""), 2600);
+      } finally { R.hiding = false; face((F) => F.holdShut(0)); }
+    })();
+    return { say: `يلا استخبى! هعدّ لحد ${arNum(count)}`, result: `غمّضتي وبتعدّي لحد ${count} على شاشتك، وبعدين هتدوري عليه بعينيكي ولما وشه يبان قدامك هتلاقيه. قوليله «يلا استخبى!» بس.` };
+  };
   R._show = show; R._read = readHand;
 })();

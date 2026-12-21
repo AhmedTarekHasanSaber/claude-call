@@ -224,6 +224,19 @@ async function open(b, ctx, query) {
     return { before, off, n: (Face.aversions || 0) - n0 };
   });
   check(av.off && av.n === 1, '19: her turn starts with a look away: ' + JSON.stringify(av));
+  // 20. night 1: hide and seek (rps.js hide): eyes shut while she counts, then she looks; his face back = «لقيتك!»
+  const hs = await page.evaluate(async () => {
+    const d = Object.getOwnPropertyDescriptor(Faces, 'here'); let here = 0;
+    Object.defineProperty(Faces, 'here', { get: () => here, configurable: true });
+    const a = await Rps.hide({ count: 3, step: 120, look: 5000 });
+    await new Promise((ok) => setTimeout(ok, 150)); const shut = Face.shut;
+    await new Promise((ok) => setTimeout(ok, 1800)); here = 1;
+    for (let i = 0; i < 20 && Rps.hiding; i++) await new Promise((ok) => setTimeout(ok, 150));
+    const txt = (document.getElementById('rps') || {}).innerText || '';
+    Object.defineProperty(Faces, 'here', d);
+    return { say: a.say, shut, found: Rps.lastHide, txt, hiding: Rps.hiding };
+  });
+  check(/استخبى/.test(hs.say) && hs.shut && hs.found === 'found' && /لقيتك/.test(hs.txt) && !hs.hiding, '20: hide and seek: ' + JSON.stringify(hs));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
   const off = await page.evaluate(async ([x, y]) => {

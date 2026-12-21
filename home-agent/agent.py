@@ -9906,6 +9906,7 @@ def farida_think_in(obj):
     sg = re.sub(r"[\u064b-\u0652\u0640]", "", said).replace("ة", "ه").replace("أ", "ا")
     if re.search(r"حجره\s*(و\s*)?ورقه|ورقه\s*(و\s*)?مقص", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "rps", "by": "nas"}
     if re.search(r"كام\s*(صباع|صوابع)|عدي\s*صوابع", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "count_fingers", "by": "nas"}
+    if re.search(r"استغمايه|نستخبى", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "hide_seek", "by": "nas"}
     r = _farida_rule(said, call)
     if r: _flm["rule"] += 1; return 200, {"text": r, "by": "nas"}
     host, model = _dyna_llm()

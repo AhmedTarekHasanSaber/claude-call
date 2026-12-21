@@ -1179,7 +1179,7 @@
   /** build 24 p3: an answer from the house when Google can't be reached: her NAS (farida/think) understands the words its
    *  ears wrote and answers from what it knows (time, the house, the line) or the Dynabook's model; the same shape as
    *  Gemini's answer (text only), so writeTalk goes on the same way */
-  const LOCAL_TOOLS = ["rps", "count_fingers"];
+  const LOCAL_TOOLS = ["rps", "count_fingers", "hide_seek"];
   async function houseAsk() {
     const turns = WR.turns.filter((t) => t.parts && t.parts.some((p) => p.text)).slice(-8)
       .map((t) => ({ r: t.role === "model" ? "m" : "u", t: t.parts.map((p) => p.text || "").join(" ").slice(0, 400) }));
@@ -1516,6 +1516,7 @@
     if (/اكس ?او|إكس ?أو|x ?o\b|tic.?tac/i.test(t)) return "tictactoe";
     if (/حجر[ةه]\s*ورق[ةه]|ورق[ةه]\s*مقص|rock.?paper/i.test(t)) return "rps";
     if (/كام\s*صباع|كام\s*صوابع|عدّ?ي\s*صوابع/.test(t)) return "count_fingers";
+    if (/استغماي[ةه]|استخبى|نستخبى/.test(t)) return "hide_seek";
     if (/كرتون|كارتون|cartoon/i.test(t)) return "cartoon";   // 24.11: Plex through her own tool (posters on her screen)
     if (/كاميرا|كاميرات|البث/.test(t) && /تلفزيون|التي ?في|tv/i.test(t)) return "tv_cameras";
     if (/ارسم|رسمة|ترسم|نرسم/.test(t)) return "draw";
@@ -1632,6 +1633,7 @@
     }
     if (fc.name === "rps") return window.Rps ? await Rps.tool(a) : { result: "اللعبة مش شغالة على التابلت دلوقتي." };   // night 1
     if (fc.name === "count_fingers") return window.Rps ? await Rps.count() : { result: "عينيا مش شغالة دلوقتي." };   // night 1
+    if (fc.name === "hide_seek") return window.Rps ? await Rps.hide() : { result: "اللعبة مش شغالة دلوقتي." };   // night 1
     if (["draw", "clear_drawing", "point_camera", "draw_with_me", "tictactoe"].includes(fc.name)) {
       if (!window.Draw) return { result: "الرسم مش شغال على التابلت دلوقتي." };
       return await Draw.tool(fc.name, a, S.live);

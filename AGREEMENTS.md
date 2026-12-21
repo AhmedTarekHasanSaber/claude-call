@@ -1825,6 +1825,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     «كام صباع» with {text: "", tool: rps | count_fingers}; the tablet (talk.js `LOCAL_TOOLS`) plays it on its own and
     shows + says (the tablet's voice, never while silent) the game's own short line (`say` in rps.js results). Only
     these local tools ever run from the house's answer. Tests test_farida2 think_games_offline, build9_ui I5b.
+    And «استغماية» (Gemini tool `hide_seek`, rps.js `hide`, also with no internet): her eyes shut while she counts to
+    ten big on her screen, «جاهز ولا لأ؟ جاية!», then she looks side to side up to 90 s; a face in front of her
+    (Faces.here) = «لقيتك!» (joy + confetti; told to her if the talk is still open), else «استخبيت حلو أوي!». Looks and
+    words on the screen only. Tests touch_ui 20, voice_ui (her tools), test_farida2.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY
