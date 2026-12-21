@@ -1363,8 +1363,8 @@ class Farida2(unittest.TestCase):
         self.assertIn("زي ما هي", self.ctl_op({"op": "farida_tune", "tune": {"idle_s": 60}})["result"])
         self.assertEqual(os.stat(agent.FARIDA_CONF).st_mtime_ns, m0)   # nothing changed: not written (NVMe first)
         self.assertIn("error", self.ctl_op({"op": "farida_tune", "tune": {"barge": "wild"}}))
-        t = self.ctl_op({"op": "farida_tune", "tune": {"nudge": 0, "touch": False}})["farida_insights"]["tune"]   # night 1
-        self.assertEqual((t["nudge"], t["touch"]), (False, False))
+        t = self.ctl_op({"op": "farida_tune", "tune": {"nudge": 0, "touch": False, "dance": False}})["farida_insights"]["tune"]   # night 1
+        self.assertEqual((t["nudge"], t["touch"], t["dance"]), (False, False, False))
         self.phone_set({"key": GEMINI, "call": "يا باشا"})   # his key / voice saved after: the tune stays
         c = self.req("/farida/conf.json")[1]
         self.assertEqual((c["tune"]["idle_s"], c["key"]), (60, GEMINI))
@@ -1400,11 +1400,12 @@ class Farida2(unittest.TestCase):
         self.assertEqual((i["warm"], i["lat_ms"]), ({"made": 5, "used": 3, "dropped": 2}, {"connect": 120, "first_sound": 1900, "after_him": None}))
         self.assertIsNone(i["of_talks"])   # 24.22: no cap of ours
         # night 1: hangs by kind and his touches by kind; a -1 latency is «none», not a number
-        agent._farida_hb_in("tch:1/2/3/4/5/6/7/8", "lat:900.-1.2100,hgk:3.5.2.1")
+        agent._farida_hb_in("tch:1/2/3/4/5/6/7/8", "lat:900.-1.2100,hgk:3.5.2.1,bt:2.118")
         i = self.ctl_op({"op": "farida_insights"})["farida_insights"]
         self.assertEqual(i["lat_ms"], {"connect": 900, "first_sound": None, "after_him": 2100})
         self.assertEqual(i["hangs"], {"real": 3, "late": 5, "nudged": 2, "saved": 1})
         self.assertEqual(i["touch"], {"head": 1, "tickle": 2, "knock": 3, "eye": 4, "peek": 5, "pinch": 6, "spin": 7, "draw": 8})
+        self.assertEqual(i["dance"], {"n": 2, "bpm": 118})   # night 1: she danced to a song
         json.dumps(i)
 
 

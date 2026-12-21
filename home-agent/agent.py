@@ -7940,7 +7940,7 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps
                "gq",   # 24.22: Google's own limit today: min.open-min.talks.code.daily.HHMM.refusals
                "hng",   # 24.12: talks that hung (no answer 8 s after his words) . the Live model she talks on
-               "hgk",   # night 1: those hangs by kind: real . late transcript (no hang) . nudged . saved by the nudge
+               "hgk", "bt",   # night 1: bt = her dances to a song (beat.js) . its last bpm; hgk: those hangs by kind: real . late transcript (no hang) . nudged . saved by the nudge
                "kid",   # 24.11: children's films played . posters shown . posters tapped . cameras on the TV by her
                "nsc", "mfc",   # 24.9: «commands» kept on the tablet (hers to do, not sent to the house); make_faces shows
                "wrm", "lat",   # 24.8: warm sessions made.used.dropped; medians: connect ms . her first sound after her name ms
@@ -8064,7 +8064,7 @@ def farida_ctl(cmd):
 # says in her heartbeat `act` the last she did) and reads what she does (`farida_insights`, numbers only, no words).
 FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft", "normal", "hard"), "anims": ("few", "normal", "many"),
                "sky": True, "spot": True, "greet": True,
-               "nudge": True, "touch": True}   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
+               "nudge": True, "touch": True, "dance": True}   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
 FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now")
 _fact = {"q": collections.deque(maxlen=20), "id": 0, "done": 0, "lock": threading.Lock()}
 
@@ -8170,6 +8170,7 @@ def farida_insights():
         "written": num(tk.get("silw")), "cuts": {"his_turn": cw[0], "over_her": cw[1], "echo": cw[2]}, "reconnects": num(tk.get("rty")), "warm": dict(zip(("made", "used", "dropped"), _dots(tk.get("wrm"), 3))), "lat_ms": dict(zip(("connect", "first_sound", "after_him"), [None if x is not None and x < 0 else x for x in _dots(tk.get("lat"), 3)])),
         "hangs": dict(zip(("real", "late", "nudged", "saved"), _dots(tk.get("hgk"), 4))),   # night 1
         "touch": dict(zip(("head", "tickle", "knock", "eye", "peek", "pinch", "spin", "draw"), _dots(fc.get("tch"), 8))),   # night 1
+        "dance": dict(zip(("n", "bpm"), _dots(tk.get("bt"), 2))),   # night 1: she danced to a song
         "spot": {"pos": sp[0], "neg": sp[1], "armed": bool(sp[3]) if sp[3] is not None else None, "recall": spl[1], "line": spl[0], "neg_top": spl[3], "pos_mid": spl[4]},
         "moves": {"learned": len(mv), "names": [m.get("title") or m.get("name") for m in mv[-5:] if isinstance(m, dict)]}, "anims": num(tk.get("anim")),
         "sky": (str(tk.get("sky") or "").split(".") or [None])[0] or None,

@@ -1786,6 +1786,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     His phone's «اسمها» row (faridaCards, learn) says, while her own spotter is not armed, why: her name clearer than
     any other sound (pos_mid > neg_top: «ممكن تصحى عليه لو الحد نزل (محتاج موافقتك)») or still mixed up. Lowering the
     line is HIS call (a false wake = her talking at night). Test farida_ins_ui.
+    24.26 (versionCode 48, night of Dec 21): a song in the room = she dances: her eyes bob on its beat for up to 45 s,
+    then 5 min rest (beat.js, looks only, NO sound, on the tablet only). The mic's 20 ms level (ears.js) → log envelope
+    → onsets → each second the autocorrelation of the last 8 s over 60–176 BPM (Scheirer 1998 / Ellis 2007); the lag
+    must agree at twice itself too (score ≥ .3 for 4 s running). Speech / TV talk score under .1. Never while she
+    talks, sleeps / dozes, or her drawing pad is up; the old «music» notes (fx.js, loud room 25 s) skip while she
+    dances. Heartbeat tk `bt` = dances . last bpm → insights `dance` → his phone «رقصت على أغنية N مرة»; his switch
+    «ترقص لما تسمع أغنية» (tune `dance`, on). Tests beat_test.js, touch_ui 15, farida_ins_ui, test_farida2.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

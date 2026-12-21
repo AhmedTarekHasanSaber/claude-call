@@ -158,6 +158,26 @@ async function open(b, ctx, query) {
     const r = { st: S.state }; S.state = st0; return r;
   });
   check(pa.st === 'idle', '14: a quick palm never opens a talk: ' + JSON.stringify(pa));
+  // 15. night 1: a song in the room (beat.js): after 4 s of a steady beat she dances (eyes bob on it, no sound); speech
+  // does not; his phone's switch «ترقص لما تسمع أغنية» off stops her
+  await wait(1500);
+  const bt = await page.evaluate(async () => {
+    const S = Talk.S, st0 = S.state; S.state = 'idle';
+    const feed = (gen, secs) => { for (let i = 0; i < secs * Beat.FPS; i++) Beat._c.push(gen(i / Beat.FPS)); };
+    let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const talk = () => { let next = 0, until = 0, amp = 0; return (t) => { if (t >= next) { next = t + .14 + rnd() * .2; until = t + .08 + rnd() * .1; amp = .1 + rnd() * .3; } return (t < until ? amp : 0) + .01 + .01 * rnd(); }; };
+    const sp = talk(); feed(sp, 9); for (let k = 0; k < 6; k++) { feed(sp, 1); Beat._every(); }
+    const afterTalk = Beat.on;
+    const song = (t) => { const ph = t % .5; return .05 + .5 * Math.exp(-ph * 18) + .02 * rnd(); };
+    feed(song, 9); for (let k = 0; k < 6; k++) { feed(song, 1); Beat._every(); }
+    const on = Beat.on, bpm = Beat.bpm, n = Beat.n;
+    await new Promise((ok) => setTimeout(ok, 1300));
+    const bobbing = Beat.on;
+    Talk.applyTune({ dance: false }); const off = Beat.on; Talk.applyTune({ dance: true });
+    S.state = st0;
+    return { afterTalk, on, bpm, n, bobbing, off };
+  });
+  check(!bt.afterTalk && bt.on && Math.abs(bt.bpm - 120) <= 4 && bt.n === 1 && bt.bobbing && !bt.off, '15: a song = she dances, talk does not, the switch stops her: ' + JSON.stringify(bt));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
   const off = await page.evaluate(async ([x, y]) => {

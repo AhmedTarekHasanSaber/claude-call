@@ -358,7 +358,7 @@
     if (!E || E.state !== "on" || !isFinite(E.floorDb)) { loudFor = 0; return; }
     base = base == null ? E.floorDb : Math.min(E.floorDb, base + .02);   // the quiet room, creeping up slowly
     loudFor = E.floorDb > base + 12 && E.floorDb > -50 ? loudFor + 1 : 0;
-    if (loudFor >= 25 && Date.now() - lastMusic > 10 * 60000 && X.idleOn && quietNow() && !F().dozing) {
+    if (loudFor >= 25 && Date.now() - lastMusic > 10 * 60000 && X.idleOn && quietNow() && !F().dozing && !(window.Beat && Beat.on)) {
       lastMusic = Date.now(); loudFor = 0; X.play("music", { why: "song in the room" });
     }
   }, 1000);
