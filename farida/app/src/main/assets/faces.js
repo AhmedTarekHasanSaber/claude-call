@@ -289,6 +289,24 @@
     picFlush();
     return true;
   }
+  /** 24.17 (Dec 21 «اعمل move لصوره من شخص لشخص تاني صح»): looks his phone moved to the right person (`got` [{k, e}])
+   *  join them here (the wrong one drops it through `drop`); her match for that face is the right one from then on */
+  function applyGot(remote) {
+    let n = 0;
+    for (const r of remote || []) {
+      const g = r && Array.isArray(r.got) ? r.got : [];
+      const p = g.length && S.people.find((x) => x.id === r.id);
+      if (!p) continue;
+      const have = new Set((p.emb || []).map(C.lookKey)); let m = 0;
+      for (const x of g) {
+        if (!x || !Array.isArray(x.e) || have.has(x.k)) continue;
+        p.emb = p.emb || []; p.emb.push(x.e); if (p.use) p.use.push(0); have.add(x.k); m++;
+        picHas(x.k, true);   // its picture is on the NAS already
+      }
+      if (m) { n += m; S.moved = (S.moved || 0) + m; changed(p); log("a look moved here from his phone"); }
+    }
+    return n;
+  }
   /** the NAS's list: the looks his phone removed (`drop` keys) go here too */
   function applyDrops(remote) {
     let n = 0;
@@ -362,7 +380,7 @@
   async function push() {
     clearTimeout(S.pushT);
     if (!S.dirty && !S.dirtySeen) return;
-    try { const rm = await nasGet(); dropRemoved(rm); applyDrops(rm); takeInfo(rm); } catch (e) { /* the NAS answers the PUT or not */ }   // never bring back whom his phone removed
+    try { const rm = await nasGet(); dropRemoved(rm); applyDrops(rm); applyGot(rm); takeInfo(rm); } catch (e) { /* the NAS answers the PUT or not */ }   // never bring back whom his phone removed
     const list = backupList();
     S.dirty = S.dirtySeen = false;
     const code = await nasPut(list);
@@ -392,7 +410,7 @@
       S.synced = remote.map((p) => p.id); try { localStorage.setItem("facesSynced", JSON.stringify(S.synced)); } catch (e) {}
       log("restored " + remote.length + " people from the NAS"); emit("change"); return;
     }
-    n += dropRemoved(remote); n += applyDrops(remote);   // 24.10
+    n += dropRemoved(remote); n += applyDrops(remote); n += applyGot(remote);   // 24.10, 24.17
     n += takeInfo(remote);
     for (const p of remote) if (!byId(p.id) && !(S.joined && S.joined.has(p.id))) { S.people.push(p); save(p); n++; }   // 24.1: one she joined stays joined
     if (n) { log("sync: " + n + " changed from the NAS"); emit("change"); }
@@ -952,7 +970,7 @@
   setInterval(() => { const now = Date.now(); for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p) seen(t, p, now, false); } }, 60000);
 
   window.Faces = {
-    S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy, picFill,
+    S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy, picFill, applyGot,
     /** build 20 (mind.js): the people she knows in front now (ids; no names) */
     presentIds() { const out = []; for (const t of S.tracks) if (t.pid && byId(t.pid) && !out.includes(t.pid)) out.push(t.pid); return out; },
     /** build 20 (mind.js): a fact he removed on his phone, off her own notes → removed */
@@ -972,7 +990,7 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: S.learned || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? Face.counts.head + "/" + Face.counts.tickle + "/" + Face.counts.knock : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", cf: window.Senses ? Senses.facing + "." + (Senses.backRefused || 0) : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },

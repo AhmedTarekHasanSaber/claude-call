@@ -557,6 +557,18 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   });
   check(me.waiting && me.made && me.lrn >= 1, 'I16: «اتعرفي على وشه» from his phone: ' + JSON.stringify(me));
   check(me.lens > 0, 'I16: the detective lens is drawn: ' + JSON.stringify(me));
+  // I17. 24.17 («اعمل move لصوره من شخص لشخص تاني صح»): a look the NAS lists in the right person's `got` joins them here
+  const mv = await page.evaluate(() => {
+    const C = Faces.C, e = (n) => C.round4(C.unit(Array.from({ length: 128 }, (_, i) => Math.cos(i * n + n))));
+    const p = { id: 'mv-1', name: 'تجربة', role: 'guest', emb: [e(1)], notes: [] };
+    Faces.S.people.push(p);
+    const k = C.lookKey(e(5));
+    const n1 = Faces.applyGot([{ id: 'mv-1', got: [{ k, e: e(5) }] }]), n2 = Faces.applyGot([{ id: 'mv-1', got: [{ k, e: e(5) }] }]);
+    const r = { n1, n2, has: p.emb.map(C.lookKey).includes(k), lrn: Faces.status().lrn };
+    Faces.S.people = Faces.S.people.filter((x) => x !== p);
+    return r;
+  });
+  check(mv.n1 === 1 && mv.n2 === 0 && mv.has && /\.\d+$/.test(mv.lrn), 'I17: a moved look joins the right person once: ' + JSON.stringify(mv));
   // I13. 24.11 («تشغل البث الحي للكاميرات عالتلفزيون … فيلم كارتون للاولاد … علي plex … و تطلعلهم صور من الافلام … الحركات
   //      … للاطفال»): her tools reach the NAS; posters on her screen (a tap plays it), pictures one after the other; the
   //      children's animations play; a «command» about cartoons / the cameras on the TV is hers

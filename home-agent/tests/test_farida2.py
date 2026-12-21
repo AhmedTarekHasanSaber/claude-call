@@ -1386,6 +1386,28 @@ class Farida2(unittest.TestCase):
 
 
     # -- 24.10 (Dec 21): his phone sees a person's look pictures and removes one --
+    def test_move_a_look_to_the_right_person(self):
+        # 24.17 «اعمل move لصوره من شخص لشخص تاني صح»: out of the wrong one (drop), into the right one (got) until the
+        # tablet has it; a tablet backup before that never loses it; the last look stays
+        p = self.person("p1", "سامي تجربة", "guest", 3, []); p["lk"] = ["la1", "la2", "la3"]
+        q = self.person("p2", "عمر تجربة", "guest", 2, []); q["lk"] = ["lb1", "lb2"]
+        self.assertEqual(self.req("/farida/people", [p, q], method="PUT")[0], 200)
+        self.assertIn("error", self.ctl_op({"op": "farida_pic_move", "id": "p1", "k": "la2", "to": "p2"}, lan=False))
+        r = self.ctl_op({"op": "farida_pic_move", "id": "p1", "k": "la2", "to": "p2"})
+        self.assertIn("اتنقلت", r["result"]); self.assertEqual([x["k"] for x in r["farida_pics"]["pics"]], ["la1", "la3"])
+        lst = {x["id"]: x for x in agent._farida_people()}
+        e2 = p["emb"][1]
+        self.assertEqual((lst["p1"]["lk"], lst["p1"]["drop"], lst["p2"]["lk"], lst["p2"]["got"][0]["k"]), (["la1", "la3"], ["la2"], ["lb1", "lb2", "la2"], "la2"))
+        self.req("/farida/people", [p, q], method="PUT")   # the tablet's old copy: la2 still with p1, not yet with p2
+        lst = {x["id"]: x for x in agent._farida_people()}
+        self.assertEqual((lst["p1"]["lk"], lst["p2"]["lk"]), (["la1", "la3"], ["lb1", "lb2", "la2"]))
+        q2 = dict(q, emb=q["emb"] + [e2], lk=["lb1", "lb2", "la2"]); p2 = dict(p, emb=[p["emb"][0], p["emb"][2]], lk=["la1", "la3"])
+        self.req("/farida/people", [p2, q2], method="PUT")   # the tablet has it now: `got` is done
+        self.assertNotIn("got", {x["id"]: x for x in agent._farida_people()}["p2"])
+        self.assertIn("error", self.ctl_op({"op": "farida_pic_move", "id": "p1", "k": "la1", "to": "p1"}))
+        self.ctl_op({"op": "farida_pic_move", "id": "p1", "k": "la1", "to": "p2"})
+        self.assertIn("error", self.ctl_op({"op": "farida_pic_move", "id": "p1", "k": "la3", "to": "p2"}))   # the last look
+
     def test_learn_a_face_from_his_phone(self):
         # 24.15: «زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص»: someone new (name + his words) or someone she
         # knows goes to conf.meet for the tablet; Wi-Fi only; never the owner; a phone settings save keeps it

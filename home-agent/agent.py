@@ -8907,6 +8907,12 @@ def _farida_people_put(lst):
                 if p.get("lk"):
                     keep = [i for i, k in enumerate(p["lk"]) if k not in p["drop"]]
                     if keep and len(keep) != len(p["lk"]): p["emb"], p["lk"] = [p["emb"][i] for i in keep], [p["lk"][i] for i in keep]
+            if o and o.get("got"):   # 24.17: looks he moved to this person stay theirs until the tablet has them too
+                lk = p.get("lk")
+                p["got"] = [g for g in o["got"] if lk is None or g["k"] not in lk]   # the tablet has it now: done
+                if not p["got"]: p.pop("got")
+                for g in (p.get("got") or [] if lk is not None else []):   # (a tablet before 24.10 sends no keys: it gets them later)
+                    if g["k"] not in (p.get("drop") or []) and len(p.get("emb") or []) < FARIDA_EMB_N: p.setdefault("emb", []).append(g["e"]); lk.append(g["k"])
             if o and (o.get("info_at") or 0) > (p.get("info_at") or 0):
                 p.update(who=o.get("who", ""), how=o.get("how", ""), info_at=o.get("info_at") or 0)
                 if o.get("role") in ("family", "guest") and p["role"] != "owner": p["role"] = o["role"]
@@ -9048,6 +9054,29 @@ def _farida_pic_del(pid, k):
         _farida_people_save(lst)
     _pic_rm(k)
     diag(f"farida people: one look removed from the phone ({len(p['lk'])} left)")
+    return _farida_pics(pid)
+
+def _farida_pic_move(pid, k, to):
+    """24.17 (Dec 21, he said: «فريده سعات بتتعرف عالناس غلط فخلي في option اعمل move لصوره من شخص لشخص تاني صح»):
+    one look (its numbers + picture) from one person to the right one: out of the first (its key in their `drop`, so
+    the tablet drops it), into the other (`got` [{k, e}] ≤ 40, so the tablet adds it and a backup never loses it).
+    The picture file stays (it is keyed by the look). The last look of a person stays (remove the person instead)."""
+    if not all(isinstance(x, str) for x in (pid, k, to)) or pid == to: raise ValueError("انقلها لمين؟")
+    with _farida_lock:
+        lst = _farida_people()
+        p = next((x for x in lst if x.get("id") == pid), None); q = next((x for x in lst if x.get("id") == to), None)
+        if not p or not q: raise ValueError("مين؟ الشخص ده مش في القايمة")
+        lk = p.get("lk") or []
+        if k not in lk: raise ValueError("الصورة دي مش موجودة")
+        if len(lk) <= 1: raise ValueError("دي آخر صورة ليه: لو كله غلط، انقل الصور للشخص الصح وامسحه هو")
+        i = lk.index(k); e = (p.get("emb") or [])[i]
+        p["emb"] = [x for j, x in enumerate(p.get("emb") or []) if j != i]; p["lk"] = [x for j, x in enumerate(lk) if j != i]
+        p["drop"] = ((p.get("drop") or []) + [k])[-40:]
+        q["drop"] = [x for x in q.get("drop") or [] if x != k]
+        q["got"] = ([g for g in q.get("got") or [] if g.get("k") != k] + [{"k": k, "e": e}])[-40:]
+        if q.get("lk") is not None and len(q["lk"]) == len(q.get("emb") or []): q["emb"].append(e); q["lk"].append(k)
+        _farida_people_save(lst)
+    diag("farida people: one look moved to another person from the phone")
     return _farida_pics(pid)
 
 # ---- 24.11 (Dec 21, he said: «تشغل فيلم كارتون للاولاد فالبيت علي برنامج plex سواء عشوائي او من اختيارهم و تتفاعل
@@ -11475,12 +11504,14 @@ def devices(msg, out=None):
                 if op == "farida_kid_pics": st({"id": rid, "kind": "devices", "farida_kid_pics": farida_kid_pics(req.get("key"))}); return
                 r = farida_kid_play(req.get("key")); st({"id": rid, "kind": "devices", "result": r, "ok": r.startswith("✓")}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
-        if op in ("farida_pics", "farida_pic_del"):   # 24.10: a person's look pictures on his phone (the home Wi-Fi only)
+        if op in ("farida_pics", "farida_pic_del", "farida_pic_move"):   # 24.10: a person's look pictures on his phone (the home Wi-Fi only)
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
                 st({"id": rid, "kind": "devices", "error": "صور فريدة بتتفتح على واي فاي البيت بس"}); return
             try:
                 if op == "farida_pics": st({"id": rid, "kind": "devices", "farida_pics": _farida_pics(req.get("id"))}); return
+                if op == "farida_pic_move":   # 24.17: {id, k, to}
+                    st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_move(req.get("id"), req.get("k"), req.get("to")), "result": "✓ الصورة اتنقلت، وفريدة هتعرفه صح"}); return
                 st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_del(req.get("id"), req.get("k")), "result": "✓ فريدة شالت الصورة دي"}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
         if op in ("farida_insights", "farida_tune", "farida_act"):   # 24.7: his phone's controls and insights on her (the home Wi-Fi only)
