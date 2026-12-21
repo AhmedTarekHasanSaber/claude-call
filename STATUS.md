@@ -324,6 +324,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   «فريدة» from the NAS-judged bursts, wakes at once when armed (`spotWake`), «نعم؟» in her kept voice; heartbeat sp/spl/spn.
   Build 24 p3 + 24.1 (versionCode 32): no internet → the house answers (`houseAsk` → /farida/think: rules, the Dynabook's
   ollama) in writing + the tablet's offline voice (`Speak.java`); one person per face (`mergeUnknowns`, `ownerAngle`, `newOk`).
+  24.2 (versionCode 33): the photo's countdown ring + the whole screen white before / during the picture (`#flash.full`).
+  24.3 (versionCode 33): silent = no sound only; her name still heard, answered in writing (`silw`).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

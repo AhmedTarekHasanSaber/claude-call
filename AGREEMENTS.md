@@ -1574,6 +1574,19 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     unsure looks with nobody known near (`newOk`); unnamed people that match a named one (any look ≥ SAME) are joined
     to them (`mergeUnknowns`: at start, after a new face, every 10 min; `mrg` in the heartbeat); his phone naming an
     unnamed face with a name she knows (his own too) joins them. Tests: faces_ui 24.1.
+  - 24.2 (versionCode 33, Dec 21, «لما بتصورني المفروض تعمل count down من ٣ ارقام بشكل حلو و بعدها تضرب فلاش الشاشه كلها
+    ابيض علي 100% brightness عشان تنور وشي وهيا بتصور»): `Photo.take`: a ring that empties each second around a big
+    white number popping in (٣ ٢ ١, in the middle), the camera switched to its full size during the count; then the
+    WHOLE screen pure white (`#flash.full`, opacity 1, over everything; the screen is always at 100 %) for 0.35 s BEFORE
+    the picture and during it, so it lights his face; then the white fades. Every photo (his «صوريني», the camera hand
+    gesture). Found on the way: a stray CSS block left from the removed `#campeek` (build 15) had swallowed the
+    countdown's rule since Dec 20 (it sat in the corner); removed, and wake_ui checks the countdown is centred.
+  - 24.3 (versionCode 33, Dec 21, he CHANGED the silence: «عايز لما بعمل double click عالشاشه يبقي معناه ان فريده تسكت لكن
+    مش تبطل تسمع او حتي تكتب عالشاشه … كل الموضوع بس تبقي silent عشان لو انا فاجتماع»): silent (double tap, «shh») =
+    NO SOUND only. Her NAS's ears still check her name while silent; her name → `wakeByName` answers in WRITING under her
+    eyes (`writeTalk`, its note says she is silent for his meeting: no sound, no tool with sound unless he asks), never
+    a Live session, never aloud (not the offline voice either). Orange eyes, a double tap to end it, kept over a restart:
+    all as before. Heartbeat `silw` (names answered in writing while silent). Test build9_ui I6.
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the

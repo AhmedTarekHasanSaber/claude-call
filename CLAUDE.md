@@ -128,7 +128,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   never `live_tv` as a test.
 - Farida (the tablet): full brightness always; her build number always shows; her failures reach the NAS by themselves
   (`house farida state` `page_errors`); she speaks only when called «فريدة» or tapped (greeting people she knows aloud
-  by name is his exception, build 23); a double tap = silent; her updates go to the tablet directly (dist/farida.apk +
+  by name is his exception, build 23); a double tap = silent (no sound only: she still hears her name and answers in writing, 24.3); her updates go to the tablet directly (dist/farida.apk +
   dist/farida-version.json, a HIGHER versionCode), install with no tap; her settings live in his phone app only, the
   same Gemini key as the calls; at work the house's tools and cameras only with HIS face in front in the last 60 s;
   names she learns never in git or logs (counts only); a new sound needs his OK; each idea of his = a `FaridaPlug` part

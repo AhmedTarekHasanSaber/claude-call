@@ -331,6 +331,18 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   check(ofl5.tts.length === 1 && /الساعة 3:20/.test(ofl5.tts[0]) && /الساعة/.test(ofl5.note), 'I5: written under her eyes and said aloud by the tablet: ' + JSON.stringify(ofl5));
   check(nas.think && nas.think.length === 1 && nas.think[0].turns.slice(-1)[0].t === 'فريدة الساعة كام' && nas.think[0].turns.slice(-1)[0].r === 'u', 'I5: the NAS got his words: ' + JSON.stringify(nas.think));
   nas.noNet = false; await page.evaluate(() => { Talk.S.netDown = false; });
+  // I6. 24.3 («double click … تسكت لكن مش تبطل تسمع او حتي تكتب عالشاشه»): silent = no sound: her name still heard,
+  //     the answer WRITTEN under her eyes, no Live session, nothing aloud
+  const sil = await page.evaluate(async () => {
+    const S = Talk.S; Shush.on('test'); S.state = 'idle'; Talk.WR.busy = false; window.__nat = window.__nat.filter((x) => !/^tts /.test(x));
+    const ws0 = window.__ws.length, c = { id: 'bz', from: Ears.n - 30, at: Ears.n - 30, next: 1e9, lastTo: Ears.n - 30, wins: 0, token: false, sent: false, ended: false };
+    S.wakeText = 'فريدة فكريني بالاجتماع';
+    Talk._wake(c, { from: c.from, to: Ears.n });
+    for (let i = 0; i < 30 && !Talk.WR.lines; i++) await new Promise((r) => setTimeout(r, 150));
+    const r = { silw: S.silw, ws: window.__ws.length - ws0, lines: Talk.WR.lines || 0, tts: window.__nat.filter((x) => /^tts /.test(x)).length, st: S.state, silent: Shush.silent };
+    Shush.off('test'); return r;
+  });
+  check(sil.silw === 1 && sil.ws === 0 && sil.lines >= 1 && sil.tts === 0 && sil.st === 'idle', 'I6: silent: she still hears her name and answers in writing, no sound: ' + JSON.stringify(sil));
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));
   await b.close();

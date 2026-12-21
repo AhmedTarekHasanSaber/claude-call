@@ -237,14 +237,26 @@ body.lightsout #night i { animation-play-state: running; }
 #ttt.her .cell:not([data-v="X"]):not([data-v="O"]) { opacity: .6; }
 #ttt .win { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 #ttt .win line { stroke: #ff5ca0; stroke-width: 9; stroke-linecap: round; }
-/* the front camera, small and mirrored, while she works out who is in front (faces.js) */
-  opacity: 0; transform: scale(.85); transition: opacity .35s, transform .35s; pointer-events: none; box-shadow: 0 0 0 2px rgba(60, 242, 230, .55), 0 0 3vh rgba(60, 242, 230, .25); background: #000; }
 /* «صوريني»: the 3-2-1 and the flash (photo.js) */
-#countdown { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.6); font: 700 30vh/1 Manrope, system-ui, sans-serif; color: #3cf2e6;
-  text-shadow: 0 0 6vh rgba(60, 242, 230, .6); opacity: 0; transition: opacity .2s, transform .25s; pointer-events: none; z-index: 11; }
-#countdown.on { opacity: .9; transform: translate(-50%, -50%) scale(1); }
+/* build 24.2: the countdown = a ring emptying each second around a big number popping in; the flash = the whole
+   screen pure white (#flash.full) while the picture is taken, then it fades */
+#countdown { position: fixed; left: 50%; top: 50%; width: 46vh; height: 46vh; transform: translate(-50%, -50%) scale(.7);
+  opacity: 0; transition: opacity .25s, transform .42s cubic-bezier(.22,1,.36,1); pointer-events: none; z-index: 11;
+  display: flex; align-items: center; justify-content: center; border-radius: 50%; background: radial-gradient(circle, rgba(8,20,22,.78) 55%, rgba(8,20,22,0) 72%); }
+#countdown.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#countdown svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+#countdown circle { fill: none; stroke-width: 5; }
+#countdown .bg { stroke: rgba(60, 242, 230, .16); }
+#countdown .arc { stroke: #3cf2e6; stroke-linecap: round; stroke-dasharray: 276.5; stroke-dashoffset: 0; filter: drop-shadow(0 0 1.2vh rgba(60,242,230,.7)); }
+#countdown.tick .arc { animation: cdRing 1s linear forwards; }
+#countdown b { font: 700 26vh/1 Manrope, system-ui, sans-serif; color: #fff; text-shadow: 0 0 5vh rgba(60, 242, 230, .8); }
+#countdown b.pop { animation: cdPop .42s cubic-bezier(.22,1,.36,1); }
+@keyframes cdRing { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 276.5; } }
+@keyframes cdPop { 0% { transform: scale(1.7); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 12; transition: opacity .35s; }
 #flash.on { opacity: .95; transition: none; }
+#flash.full { opacity: 1; transition: none; z-index: 100; }
+#flash.fade { opacity: 0; transition: opacity .5s cubic-bezier(.5,0,.75,0); z-index: 100; }
 
 /* Farida 2: the card she fetches for the cameras (they open natively right after), her status line, her ears' light */
 #fetchCard { position: fixed; left: 50%; top: 50%; width: 30vh; height: 30vh; margin: -15vh 0 0 -15vh; border-radius: 4vh;

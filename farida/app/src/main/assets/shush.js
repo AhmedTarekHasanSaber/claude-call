@@ -12,6 +12,9 @@
 // She talks again only when he double-taps her: a voice can't wake her, nor a single tap. A meeting is full of
 // voices, her ears can't tell his from the room's, and the ears were what she'd have to wake up with. (He allowed another
 // rule if it's much safer: this is.) Touching her doesn't make her speak: the orange goes, she smiles, and she listens again.
+// 24.3 (Dec 21, he changed it: «double click … تسكت لكن مش تبطل تسمع او حتي تكتب عالشاشه … كل الموضوع بس تبقي silent عشان لو
+// انا فاجتماع»): silent = NO SOUND only. She keeps hearing her name (the NAS's ears) and answers in WRITING under her
+// eyes (talk.js wakeByName → writeTalk, never aloud, never a Live session); everything else above stays.
 (function () {
   "use strict";
   const NAT = window.FaridaNative || null, KEY = "shushSince";

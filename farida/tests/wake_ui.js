@@ -4,7 +4,7 @@
 // the native bridge, the name check and Gemini Live faked.
 // Run: node farida/tests/wake_ui.js   (also run by page_ui.js; prints «no errors»)
 const { chromium } = require('playwright');
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), os = require('os');
 const ASSETS = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
 const WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');
 const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm' };
@@ -258,9 +258,14 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   const others = () => nas.posts.filter((x) => !/^farida\/(talk|mind|hear)$/.test(x.path)).length;
   const posts0 = others();
   await page.evaluate(() => window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'p1', name: 'take_photo', args: {} }] } }));
+  await page.evaluate(() => { window.__fl = []; new MutationObserver(() => { const f = document.getElementById('flash'); if (f) window.__fl.push(f.className); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    const g = HTMLCanvasElement.prototype.toDataURL; HTMLCanvasElement.prototype.toDataURL = function () { window.__fl.push('grab:' + ((document.getElementById('flash') || {}).className || '')); return g.apply(this, arguments); }; });
   await page.waitForTimeout(900);
-  check(await page.evaluate(() => document.getElementById('countdown').classList.contains('on') && /[٣٢١]/.test(document.getElementById('countdown').textContent)), 'the countdown is on her screen');
-  await page.waitForTimeout(3500);
+  check(await page.evaluate(() => document.getElementById('countdown').classList.contains('on') && /[٣٢١]/.test(document.getElementById('countdown').textContent) && !!document.querySelector('#countdown svg .arc') && document.querySelector('#countdown b').className === 'pop' && getComputedStyle(document.getElementById('countdown')).position === 'fixed' && Math.abs(document.getElementById('countdown').getBoundingClientRect().left + document.getElementById('countdown').getBoundingClientRect().width / 2 - innerWidth / 2) < 4), 'the countdown is on her screen, in the middle (a ring and a number popping in; Dec 20-21 a stray CSS line had sent it to the corner)');
+  await page.screenshot({ path: path.join(os.tmpdir(), 'cc-farida-countdown.png') });
+  await page.waitForTimeout(3700);
+  const fl = await page.evaluate(() => window.__fl.slice());
+  check(fl.includes('grab:full') && fl.indexOf('full') < fl.indexOf('grab:full') && fl.includes('fade'), 'the whole screen white BEFORE and during the picture, then it fades: ' + JSON.stringify(fl.slice(0, 12)));
   const ph = await page.evaluate(() => ({ photos: window.__photos.slice(), last: Photo.last, resp: JSON.stringify((window.__ws[window.__ws.length - 1].sent.filter((m) => m.toolResponse).pop() || {}).toolResponse || {}) }));
   check(ph.photos.length === 1 && ph.photos[0] > 1000 && ph.last && /^ok/.test(ph.last.saved) && /اتحفظت/.test(ph.resp), 'the photo saved to the Gallery: ' + JSON.stringify(ph).slice(0, 300));
   check(others() === posts0 && !nas.posts.some((x) => /\/9j\//.test(JSON.stringify(x.body))), 'the photo never goes to the NAS');
