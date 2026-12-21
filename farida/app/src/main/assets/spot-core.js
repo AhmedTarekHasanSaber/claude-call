@@ -77,6 +77,8 @@
       let negTop = -1; for (const bag of NB) negTop = Math.max(negTop, bagScore(bag, -1));
       M.line = Math.max(MIN_LINE, negTop + MARGIN);
       const ps = P.map((bag, bi) => bagScore(bag, bi));
+      // night 1 (recall 0 at the floor line .55 on the tablet): what the two sides really score, for her heartbeat
+      M.negTop = negTop; M.posMed = ps.length ? ps.slice().sort((a, b) => a - b)[Math.floor(ps.length / 2)] : -1;
       M.recall = ps.length ? ps.filter((s) => s >= M.line).length / ps.length : 0;
       M.armed = P.length >= 6 && M.neg.length >= 20 && M.recall >= .5 && M.tpl.length > 0;
     };
@@ -87,9 +89,10 @@
     M.wrongWake = function (embs) { M.wrong++; return M.add(embs, false); };
     M.save = () => ({ pos: M.pos.map((b) => b.map((e) => pack(q8(e)))), neg: M.neg.map((b) => b.map((e) => pack(q8(e)))), wrong: M.wrong });
     /** what build() found, to carry from a worker (spot.js learns off the page's thread) */
-    M.built0 = () => ({ mu: M.mu ? Array.from(M.mu) : null, tpl: M.tpl.map((e) => Array.from(e)), tplBag: M.tplBag, line: M.line, recall: M.recall, armed: M.armed });
-    M.apply = (r) => { M.mu = r.mu ? Float32Array.from(r.mu) : null; M.tpl = r.tpl.map((e) => Float32Array.from(e)); M.tplBag = r.tplBag; M.line = r.line; M.recall = r.recall; M.armed = r.armed; M.dirty = false; M.built++; };
-    M.stats = () => ({ p: M.pos.length, n: M.neg.length, t: M.tpl.length, line: +M.line.toFixed(3), rec: +M.recall.toFixed(2), armed: M.armed, wrong: M.wrong });
+    M.built0 = () => ({ mu: M.mu ? Array.from(M.mu) : null, tpl: M.tpl.map((e) => Array.from(e)), tplBag: M.tplBag, line: M.line, recall: M.recall, armed: M.armed, negTop: M.negTop, posMed: M.posMed });
+    M.apply = (r) => { M.mu = r.mu ? Float32Array.from(r.mu) : null; M.tpl = r.tpl.map((e) => Float32Array.from(e)); M.tplBag = r.tplBag; M.line = r.line; M.recall = r.recall; M.armed = r.armed; M.negTop = r.negTop; M.posMed = r.posMed; M.dirty = false; M.built++; };
+    M.stats = () => ({ p: M.pos.length, n: M.neg.length, t: M.tpl.length, line: +M.line.toFixed(3), rec: +M.recall.toFixed(2), armed: M.armed, wrong: M.wrong,
+      nt: M.negTop == null ? -1 : +(+M.negTop).toFixed(3), pm: M.posMed == null ? -1 : +(+M.posMed).toFixed(3) });
     if (M.pos.length) M.build();
     return M;
   }

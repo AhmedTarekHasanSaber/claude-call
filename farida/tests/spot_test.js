@@ -24,6 +24,7 @@ const other = () => Array.from({ length: 16 }, speech);
   check(!M.armed, 'not armed with 5 calls: ' + JSON.stringify(M.stats()));
   M.add(call(), true); M.add(call(), true); M.add(call(), true); M.build();
   check(M.armed, 'armed with 8 calls and 25 others: ' + JSON.stringify(M.stats()));
+  { const st = M.stats(); check(st.nt > -1 && st.pm > st.nt && st.pm >= st.line, 'night 1: her heartbeat gets the top «not her» and the middle «her name» scores: ' + JSON.stringify(st)); }
   check(M.hit(vec(NAME, .35), vec(NAME2, .35)), 'a new call is caught: ' + M.score(vec(NAME, .35), vec(NAME2, .35)) + ' line ' + M.line);
   let fa = 0; for (let i = 0; i < 300; i++) if (M.hit(speech(), speech())) fa++;
   check(fa === 0, 'other speech never wakes her: ' + fa + ' of 300');
