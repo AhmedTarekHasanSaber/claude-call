@@ -1742,6 +1742,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     lens (mirror.js): while she works out a face, her right eye is a magnifying glass (rim + handle, the face zoomed
     and searched, a light sweeping), flashing gold when she knows them. Heartbeat fc `lrn`. Tests: test_farida2
     (learn), build9_ui I16. The phone's screens for it are the farida-mobile thread's.
+    24.21 (versionCode 44, Dec 21 21:45, he said: «فريده عالتابلت ملهاش صوت و بتكتب بس»): she wasn't broken: her own cap
+    of 120 talks a day was used by 21:00 (91 by her name, 23 taps) with only 38 of 90 minutes, so she answered in
+    writing (22.5), and the tablet's own voice has no Arabic. The cap is 400 now; the minutes (real talk only, 22.3)
+    stay the limit. shush_ui reads her colour from the eye that isn't the lens (24.19's clear glass).
     24.20 (NAS only, Dec 21, he said: «حاولت اكتر من مره اضيف شخص من ال app مش بيتضاف / شيل الوجه من شروط الاضافه»):
     «ضيفه» from his phone puts the person on the NAS's list at once with no face (`ph` + id, kept until the tablet's
     backup carries them; the same name twice = one person); the tablet takes them at its next sync. Her face comes

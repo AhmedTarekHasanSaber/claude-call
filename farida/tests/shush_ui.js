@@ -52,10 +52,17 @@ async function open(b, ctx, query) {
 }
 
 /** the average colour of the bright, opaque pixels on her canvas (the eyes): [r, g, b] or null when nothing is lit */
+// 24.19: while a face she doesn't know is in front, one eye is the detective lens (clear glass, a silver rim): her colour
+// is read from the other eye then
 const eyeColour = (page) => page.evaluate(() => {
   const cv = document.getElementById('face'), c = cv.getContext('2d'), d = c.getImageData(0, 0, cv.width, cv.height).data;
+  const M = window.EyeMirror, E = (window.Face && Face.eyes && Face.eyes()) || [];
+  const lens = M && M.level > .02 && M.box && M.box.w > 0 && E.find((e) => e.side > 0);
+  const k = cv.width / cv.getBoundingClientRect().width;
   let r = 0, g = 0, b = 0, n = 0;
-  for (let i = 0; i < d.length; i += 16) { if (d[i + 3] > 240 && d[i] + d[i + 1] + d[i + 2] > 330) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } }
+  for (let i = 0; i < d.length; i += 16) {
+    if (lens) { const px = (i / 4) % cv.width, py = Math.floor(i / 4 / cv.width); if (Math.hypot(px / k - lens.x, py / k - lens.y) < Math.max(lens.a, lens.b) * 2.1) continue; }
+    if (d[i + 3] > 240 && d[i] + d[i + 1] + d[i + 2] > 330) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } }
   return n > 30 ? [r / n, g / n, b / n].map(Math.round) : null;
 });
 const isOrange = (c) => !!c && c[0] > 170 && c[2] < 110 && c[1] / c[0] > .45 && c[1] / c[0] < .8;   // dimmed by an expression (sad .82) is still orange

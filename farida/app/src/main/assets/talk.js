@@ -32,7 +32,9 @@
   // our own daily caps (Google doesn't publish the free tier's Live minutes per key). The minutes are the real limit; build 21:
   // her real talks (opened by her name, a tap, the house) may be many in a day (the whole family calls her), the gated
   // fallback stays at 40, so a runaway loop still stops and the minutes still hold
-  const BUDGET = { sessions: 120, gated: 40, audioMin: 90 };
+  // 24.21 (Dec 21 21:45 «فريده عالتابلت ملهاش صوت و بتكتب بس»): 120 talks were used by 21:00 with 38 of 90 minutes, so
+  // she went to writing only; the minutes are what costs (only real talk counts, 22.3), the count is a guard: 400
+  const BUDGET = { sessions: 400, gated: 40, audioMin: 90 };
   let BARGE_DB = 12, BARGE_MS = 450;   // 24.7: his phone's «barge» (soft 8 dB / 300 ms, normal 12 / 450, hard 18 / 700)
   const ROOM_MS = 40000, NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 15000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
   // the name check: her ears on the NAS first (farida/hear), Google's generateContent only while they're really off.
