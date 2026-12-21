@@ -21,6 +21,7 @@
       var y = ((lm[4] - mx) * ex + (lm[5] - my) * ey) / (d * d);
       return y > -1.2 && y < 1.2 ? y : null;
     },
+    last: -1e9,   // the last glance, for everyone (a face lost and found again is a new track; two people share it)
     make: function () { return { recent: [], side: 0, at: -1e9, n: 0 }; },
     /** one look → "left" / "right" (the SCREEN side to glance at) the moment a held turn starts, "back" when he faces
      *  her again after one, else null */
@@ -35,8 +36,8 @@
       var neg = 0, pos = 0;
       for (var i = 0; i < m.recent.length; i++) { if (m.recent[i].y <= -Core.ON) neg++; else if (m.recent[i].y >= Core.ON) pos++; }
       var side = neg >= 3 ? -1 : pos >= 3 ? 1 : 0;
-      if (!side || now - m.at < Core.GAP) return null;
-      m.side = side; m.at = now; m.n++;
+      if (!side || now - Core.last < Core.GAP) return null;
+      m.side = side; m.at = now; m.n++; Core.last = now;
       // his right (yaw < 0) is the image's left; on her screen, as he sees it, his right is the screen's right
       return side < 0 ? "right" : "left";
     }

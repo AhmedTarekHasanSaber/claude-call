@@ -18,6 +18,11 @@ for (const bpm of [72, 96, 120, 128, 150]) {
 for (let k = 0; k < 6; k++) { const r = run(speech()); ok(!r || r.score < B.LINE, 'speech ' + k + ' is not a song: ' + JSON.stringify(r)); }
 ok(run(() => .01 + .002 * rnd()) === null || run(() => .01 + .002 * rnd()).score < B.LINE, 'a quiet room is not a song');
 const claps = (t) => (([1.2, 1.7, 5.3].some((c) => t >= c && t < c + .06)) ? .6 : .01) + .003 * rnd();
+// review: a quiet clock's tick and a beeping device are periodic too, but quiet and empty between: not songs
+const tick = (t) => ((t % 1) < .03 ? .006 : 0) + .002 * rnd(), beep = (t) => ((t % .5) < .08 ? .05 : 0) + .002 * rnd();
+for (const [nm, g] of [['a clock tick', tick], ['a beeping device', beep]]) { const r = run(g); ok(!r || r.score < B.LINE, nm + ' is not a song: ' + JSON.stringify(r)); }
+// a song quieter than the room's hum ×2.5 between its beats is not one either (the floor given)
+{ const c = B.core(); for (let i = 0; i < 10 * B.FPS; i++) c.push(song(120)(i / B.FPS)); ok(c.look(.05) === null && c.look(.001) !== null, 'the room\'s floor counts'); c.reset(); ok(c.n === 0, 'reset empties the window'); }
 const rc = run(claps); ok(!rc || rc.score < B.LINE, 'three claps are not a song: ' + JSON.stringify(rc));
 // the phase: the next beat predicted lands on a kick
 { const bpm = 120, c = B.core(); let i = 0; for (; i < 9 * B.FPS + 7; i++) c.push(song(bpm)(i / B.FPS)); const r = c.look();

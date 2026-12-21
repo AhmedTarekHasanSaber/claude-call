@@ -1800,6 +1800,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     dancing. Looks only. Heartbeat fc `gz` → insights `gaze` → his phone «بصّت معاك ناحية ما بصيت N مرة». Tests
     gaze_test.js, touch_ui 16. The side is from the maths, not seen on the tablet yet: if she looks the wrong way,
     flip the return in GazeCore.feed.
+    Review fixes (cycle 15): a song must be loud (mean ≥ .012 rms) and full between its beats (30th percentile ≥
+    2.5 × the quiet room), so a clock's tick or a beeping device never makes her dance (beat_test); no new mic frames
+    (mic closed, asleep) or a moment she may not dance = the window starts again; she is put back on the beat every
+    second; the 15 s between two glances are for everyone (a face lost and found is a new track).
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

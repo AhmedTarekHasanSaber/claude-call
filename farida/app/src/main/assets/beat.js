@@ -10,19 +10,26 @@
   const FPS = 50, WIN = 8 * FPS, LAG0 = 17, LAG1 = 50;   // 8 s; lags 0.34–1.0 s
 
   function core() {
-    const env = [], ons = [];
+    const env = [], ons = [], lv = [];
     let lastMean = null;
     const c = {
       /** one frame's level (linear rms) */
       push(level) {
         const e = Math.log(Math.max(1e-5, level));
         const k = env.length, m = k >= 3 ? (env[k - 1] + env[k - 2] + env[k - 3]) / 3 : e;
-        env.push(e); ons.push(Math.max(0, e - m));
-        if (env.length > WIN) { env.shift(); ons.shift(); }
+        env.push(e); ons.push(Math.max(0, e - m)); lv.push(level);
+        if (env.length > WIN) { env.shift(); ons.shift(); lv.shift(); }
       },
-      /** {score, lag, bpm, phase} over the window, or null when it is not full yet / silent */
-      look() {
+      /** forget the window (her mic was closed / she slept: what's in it is old) */
+      reset() { env.length = 0; ons.length = 0; lv.length = 0; },
+      /** {score, lag, bpm, phase} over the window, or null when it is not full yet / not loud like a song.
+       *  floor = the quiet room's level (linear rms). A song is loud AND full between its beats: a clock's tick or a
+       *  beeping device is periodic too, but quiet and empty between (review, night 1) */
+      look(floor) {
         const n = ons.length; if (n < WIN) return null;
+        const sl = lv.slice().sort((a, b) => a - b), p30 = sl[Math.floor(.3 * n)];
+        let lm = 0; for (const v of lv) lm += v; lm /= n;
+        if (lm < B.LOUD || p30 < Math.max(.004, (floor || 0) * 2.5)) return null;
         let mean = 0; for (const v of ons) mean += v; mean /= n;
         if (mean < 1e-3) return null;
         const o = ons.map((v) => v - mean);
@@ -46,13 +53,13 @@
     return c;
   }
 
-  const B = { core, FPS, WIN, LINE: .3, on: false, bpm: 0, n: 0, last: null, log: [] };
+  const B = { core, FPS, WIN, LINE: .3, LOUD: .012, on: false, bpm: 0, n: 0, last: null, log: [] };
   if (typeof module !== "undefined" && module.exports) { module.exports = B; return; }
   root.Beat = B;
 
   // ---- the page: Ears' frames in, her dance out
   const c = core();
-  let goodFor = 0, badFor = 0, beatT = null, danceUntil = 0, restUntil = 0, side = 1;
+  let goodFor = 0, badFor = 0, beatT = null, danceUntil = 0, restUntil = 0, side = 1, lastN = -1, quiet = null;
   const DANCE_MS = 45000, REST_MS = 5 * 60000;
   const may = () => {
     const F = window.Face; if (!F || !F.full || F.sleeping || F.dozing || window.FaridaAsleep) return false;
@@ -72,19 +79,23 @@
     try { Face.bounce(); side = -side; Face.look(side * .35, -.1, Math.round(B.lagMs * .9)); } catch (e) {}
     beatT = setTimeout(tick, B.lagMs);
   }
+  const aim = (r) => { clearTimeout(beatT); beatT = setTimeout(tick, Math.max(30, ((r.lag - r.phase) % r.lag) * 1000 / FPS)); };
   function start(r) {
     B.on = true; B.n++; B.bpm = r.bpm; B.lagMs = r.lag * 1000 / FPS; danceUntil = Date.now() + DANCE_MS;
     B.log.push("dance " + r.bpm + " bpm " + r.score); if (B.log.length > 20) B.log.shift();
     try { Face.set("happy", 2000); window.Fx && Fx.play("music", { why: "beat" }); } catch (e) {}
-    // the next beat: the phase counts frames back from now
-    const wait = ((r.lag - r.phase) % r.lag) * 1000 / FPS;
-    clearTimeout(beatT); beatT = setTimeout(tick, Math.max(30, wait));
+    aim(r);   // the next beat: the phase counts frames back from now
   }
   function every() {
-    const r = c.look(); B.last = r;
+    // no new frames (her mic closed, she slept) or she may not dance now: the window is old, start again
+    const E = window.Ears, n = E ? E.n : 0;
+    if (n === lastN || !may()) { c.reset(); goodFor = 0; lastN = n; if (B.on && !may()) stop("busy"); return; }
+    lastN = n;
+    if (E && isFinite(E.floorDb)) { const f = Math.pow(10, E.floorDb / 20); quiet = quiet == null ? f : Math.min(f, quiet * 1.005); }   // the quiet room, creeping up slowly
+    const r = c.look(quiet); B.last = r;
     if (!r) { goodFor = 0; if (B.on && ++badFor >= 3) stop("quiet"); return; }
     if (r.score >= B.LINE) { goodFor++; badFor = 0; } else { goodFor = 0; badFor++; }
-    if (B.on) { if (badFor >= 4) stop("no beat"); else { B.bpm = r.bpm; B.lagMs = r.lag * 1000 / FPS; } return; }
+    if (B.on) { if (badFor >= 4) stop("no beat"); else if (r.score >= B.LINE) { B.bpm = r.bpm; B.lagMs = r.lag * 1000 / FPS; aim(r); } return; }   // back on the beat each second
     if (goodFor >= 4 && Date.now() > restUntil && B.enabled !== false && may()) start(r);
   }
   function hook() {

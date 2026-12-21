@@ -166,10 +166,11 @@ async function open(b, ctx, query) {
     const feed = (gen, secs) => { for (let i = 0; i < secs * Beat.FPS; i++) Beat._c.push(gen(i / Beat.FPS)); };
     let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const talk = () => { let next = 0, until = 0, amp = 0; return (t) => { if (t >= next) { next = t + .14 + rnd() * .2; until = t + .08 + rnd() * .1; amp = .1 + rnd() * .3; } return (t < until ? amp : 0) + .01 + .01 * rnd(); }; };
-    const sp = talk(); feed(sp, 9); for (let k = 0; k < 6; k++) { feed(sp, 1); Beat._every(); }
+    const ev = () => { Ears.n = (Ears.n || 0) + 50; Beat._every(); };
+    const sp = talk(); ev(); feed(sp, 9); for (let k = 0; k < 6; k++) { feed(sp, 1); ev(); }
     const afterTalk = Beat.on;
     const song = (t) => { const ph = t % .5; return .05 + .5 * Math.exp(-ph * 18) + .02 * rnd(); };
-    feed(song, 9); for (let k = 0; k < 6; k++) { feed(song, 1); Beat._every(); }
+    feed(song, 9); for (let k = 0; k < 6; k++) { feed(song, 1); ev(); }
     const on = Beat.on, bpm = Beat.bpm, n = Beat.n;
     await new Promise((ok) => setTimeout(ok, 1300));
     const bobbing = Beat.on;
