@@ -1481,6 +1481,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   التواصل بدل ماهي سايبه جمله كده شكلها وحش»): no stuck sentence on the screen. She still hears him (the NAS ears' words)
   and answers in written lines under her eyes, in the same subtitle style, from a text model (no voice minutes), with
   the same tools; the lines come and go like talk. Her voice comes back by itself when it can.
+- **The power button = she sleeps for real** (he said Dec 21: «لما ادوس علي زرار الباور و اقفل الشاشه المفروض تنام لحد
+  مافتح الشاشه تاني و متعملش اي اصوات ولا تستجيب لحاجه لحد ماشغل الشاشه»): screen off by HIS power press → no sound,
+  no wake, no talk, no greeting, no ears sent to the NAS, no camera checks, nothing turns the screen back on (no
+  update install, no event) until he turns the screen on; then she wakes as normal. Her own full-brightness rule
+  never turns the screen back on after his press.
 - **The tablet's wallpaper = her two glowing cyan eyes on black** (he sent the picture Dec 20 night: «لما تخلص كل اللي
   فوق ابقي حط دي خلفيه عالتابلت»): `farida/app/src/main/res/drawable-nodpi/farida_wallpaper.png`, set as the home AND
   lock wallpaper by the app itself (WallpaperManager, SET_WALLPAPER) once, after the asks above ship.
