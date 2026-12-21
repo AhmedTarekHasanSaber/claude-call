@@ -3366,7 +3366,11 @@
       [sp.pos, sp.neg, sp.recall].some(N) || sp.armed != null ? row("#e0559b", I.mic, "اسمها",
         line(sp.armed ? "ok" : "warn", (sp.armed ? "بتصحى على اسمها من التابلت نفسه" : "لسه بتتعلم تصحى على اسمها لوحدها")
           + (N(sp.recall) ? " · بتلقطه " + Math.round(+sp.recall <= 1 ? sp.recall * 100 : sp.recall) + "٪" : ""))
-        + line("", "اتعلمته من " + (+sp.pos || 0) + " مرة صح و" + (+sp.neg || 0) + " مرة غلط")) : "",
+        + line("", "اتعلمته من " + (+sp.pos || 0) + " مرة صح و" + (+sp.neg || 0) + " مرة غلط")
+        // night 1: why she doesn't wake by herself yet, from her own scores (top «not her» vs the middle of «her name»)
+        + (!sp.armed && N(sp.neg_top) && N(sp.pos_mid) ? line(+sp.pos_mid > +sp.neg_top ? "warn" : "",
+          +sp.pos_mid > +sp.neg_top ? "اسمك عندها أوضح من أي صوت تاني: ممكن تصحى عليه لو الحد نزل (محتاج موافقتك)"
+            : "لسه بتلخبط اسمك مع أصوات تانية في البيت، محتاجة تسمعه أكتر") : "")) : "",
       [ears.heard, ears.ok, ears.unsure, ears.median_ms].some(N) ? row("#2fb3c6", I.wave, "ودنها على الـ NAS",
         line(+ears.unsure > +ears.ok ? "warn" : "ok", ["سمعت " + (+ears.heard || 0), "متأكدة " + (+ears.ok || 0), "مش متأكدة " + (+ears.unsure || 0)].join(" · "))
         + (N(ears.median_ms) ? line(+ears.median_ms > 1500 ? "warn" : "", "بترد في " + (+ears.median_ms / 1000).toFixed(1) + " ثانية") : "")) : "",

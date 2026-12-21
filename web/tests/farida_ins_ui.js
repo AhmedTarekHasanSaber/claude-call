@@ -97,6 +97,12 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   const t2 = await p.$eval('#farr', (e) => e.innerText);
   if (!/مش متصلة/.test(t2) || !/من 2 ساعة/.test(t2) || !/مفيش مشاكل/.test(t2)) errs.push('a nearly empty answer: ' + t2.slice(0, 200));
   if (posted.some((x) => /farida_/.test(x))) errs.push('farida went to ntfy');
+  // night 1: her own name spotter not armed: why, in words, from her scores
+  for (const [spt, want] of [[{ pos: 30, neg: 100, armed: false, recall: 0, neg_top: 0.41, pos_mid: 0.5 }, 'ممكن تصحى عليه لو الحد نزل'], [{ pos: 30, neg: 100, armed: false, recall: 0, neg_top: 0.6, pos_mid: 0.5 }, 'لسه بتلخبط اسمك']]) {
+    ins = JSON.parse(JSON.stringify(FULL)); ins.spot = spt; await p.click('#finsget'); await p.waitForTimeout(1500);
+    const tl = await p.$eval('[data-fc=learn]', (e) => e.innerText);
+    if (!tl.includes(want) || !tl.includes('بتلقطه 0٪')) errs.push('night 1 spot: missing «' + want + '»: ' + tl.slice(0, 160));
+  }
   ins = JSON.parse(JSON.stringify(FULL)); await p.click('#finsget'); await p.waitForTimeout(1500);
   await p.evaluate(() => document.querySelector('#farr').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ins.png') });

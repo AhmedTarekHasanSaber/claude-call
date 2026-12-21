@@ -1783,6 +1783,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     different looks each side and never while both are in front of her (faces_ui); the offline sum rounds (0.57 × 100
     = 57), «نكتب» is not «نكتة», a compound number word («خمسه وعشرين») is left alone; `spl` splits on «/» only and
     the insights show the spotter's line / top «not her» / middle «her name» (`spot.line/neg_top/pos_mid`).
+    His phone's «اسمها» row (faridaCards, learn) says, while her own spotter is not armed, why: her name clearer than
+    any other sound (pos_mid > neg_top: «ممكن تصحى عليه لو الحد نزل (محتاج موافقتك)») or still mixed up. Lowering the
+    line is HIS call (a false wake = her talking at night). Test farida_ins_ui.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY
