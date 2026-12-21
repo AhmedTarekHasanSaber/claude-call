@@ -88,6 +88,38 @@
     p.icon = ic; p.icon_at = Math.floor(now / 1000); p.icon_sc = Math.round(score * 100) / 100; S.icons = (S.icons || 0) + 1;
     changed(p, true);
   }
+  // build 23 (Dec 20 «لما تتعرف علي وش حد جديد تقفل و تفتح عنيها و تضرب فلاش كانها بتصوره و تاخد صورته فعلا و تخليها ايكون
+  // … و تكتب جنبه الاسم لو عرفته او غير معروف لحد ماتعرف هوا مين … او انا اغيره م ال app»): a NEW clear face held ≥ 2 s
+  // is kept as a person with no name (`unk`, «غير معروف») and its icon; her eyes shut and open and a white flash (a look
+  // only, no sound; none at night / silent / asleep). meet(name) or his phone names them later. At most UNK_MAX such
+  // people: the one not seen for longest goes first.
+  const UNK_NAME = "غير معروف", UNK_MAX = 12;
+  function snapLook() {
+    if (night() || (window.Shush && Shush.silent) || window.FaridaAsleep || (window.Face && Face.dozing)) return false;
+    try { Face.holdShut(380); } catch (e) {}
+    setTimeout(() => {
+      try { Face.blink(); Face.set("surprised", 700); } catch (e) {}
+      let fl = document.getElementById("flash");
+      if (!fl) { fl = document.createElement("div"); fl.id = "flash"; document.body.appendChild(fl); }
+      fl.className = "on"; setTimeout(() => { fl.className = ""; }, 380);
+    }, 420);
+    return true;
+  }
+  function newFace(t, now) {
+    if (t.pid || t.snapped || !t.embs.length) return null;
+    t.snapped = true;
+    const p = { id: uid(), name: UNK_NAME, unk: 1, role: "guest", emb: [], met_at: Math.floor(now / 1000), seen_at: Math.floor(now / 1000), notes: [] };
+    for (const e of t.embs) C.addEmb(p, e);
+    const ic = iconOf(t);
+    if (ic) { p.icon = ic; p.icon_at = Math.floor(now / 1000); p.icon_sc = 0; S.icons = (S.icons || 0) + 1; }   // a better look replaces it later
+    S.people.push(p); t.pid = p.id; t.cand = p.id; t.greeted = true; S.greet[p.id] = now; saveGreet();
+    const unk = S.people.filter((x) => x.unk && x.role !== "owner").sort((a, b) => (a.seen_at || 0) - (b.seen_at || 0));
+    while (unk.length > UNK_MAX) { const o = unk.shift(); S.people = S.people.filter((x) => x !== o); drop(o.id); for (const x of S.tracks) if (x.pid === o.id) x.pid = null; }
+    S.snaps = (S.snaps || 0) + 1;
+    changed(p);
+    log("a new face: kept without a name (" + S.people.filter((x) => x.unk).length + " unnamed)" + (snapLook() ? ", the flash" : ", quietly"));
+    return p;
+  }
   function clean(p) {
     const own = p.role === "owner", max = own ? OWNER_MAX : C.MAX_EMB, use = Array.isArray(p.use) ? p.use : [];
     let emb = [], u = [];
@@ -97,6 +129,8 @@
       seen_at: +p.seen_at || 0, met_at: +p.met_at || 0, notes: (p.notes || []).map(String).slice(-C.MAX_NOTES),
       // build 16: what HE wrote about them on his phone («مين ده», «تتعامل معاه ازاي»), and when (his newer words win)
       who: String(p.who || "").slice(0, 200), how: String(p.how || "").slice(0, 300), info_at: +p.info_at || 0 };
+    if (p.unk && p.role !== "owner") o.unk = 1;   // build 23: a face she met without a name («غير معروف» on his phone)
+    if (+p.name_at) o.name_at = +p.name_at;     // when the name was last given (meet here, or his phone): the newer wins
     if (typeof p.icon === "string" && p.icon.length <= ICON_MAX && /^[A-Za-z0-9+/=]+$/.test(p.icon)) { o.icon = p.icon; o.icon_at = +p.icon_at || 0; o.icon_sc = +p.icon_sc || 0; }
     if (own) o.use = u;   // build 22: how often each of his looks named him (kept on the tablet only)
     return o;
@@ -145,6 +179,10 @@
       if (!p || !(+r.info_at > (+p.info_at || 0))) continue;
       p.who = r.who || ""; p.how = r.how || ""; p.info_at = +r.info_at; if (r.role && r.role !== "owner" && p.role !== "owner") p.role = r.role;
       save(p); n++; }
+    for (const r of remote) { const p = S.people.find((x) => x.id === r.id);   // build 23: the name he gave on his phone
+      if (!p || p.role === "owner" || !(+r.name_at > (+p.name_at || 0)) || !r.name) continue;
+      p.name = r.name; p.name_at = +r.name_at; if (r.unk) p.unk = 1; else delete p.unk;
+      save(p); n++; log("a name from his phone"); }
     return n;
   }
   async function save(p) { try { await idb("readwrite", (st) => st.put(clean(p))); } catch (e) { log("store: " + e); } }
@@ -322,10 +360,16 @@
     for (const t of S.tracks) {
       const p = t.pid && byId(t.pid);
       if (window.FaridaPlug) {   // build 9 (plug.js): who is in front, for the parts; the name stays on the tablet, in memory
-        if (p) FaridaPlug.emit("seen", { who: p.role === "owner" ? "owner" : "known", name: display(p), pid: p.id });
+        if (p && !p.unk) FaridaPlug.emit("seen", { who: p.role === "owner" ? "owner" : "known", name: display(p), pid: p.id });
+        else if (p) FaridaPlug.emit("seen", { who: "stranger", pid: "t" + t.tid });
         else if (t.unknownN >= 2 && now - t.first >= HOLD_STRANGER) FaridaPlug.emit("seen", { who: "stranger", pid: "t" + t.tid });
       }
       if (window.Shush && Shush.silent) { t.greeted = t.policed = true; continue; }   // «shh»: no greeting, no police act, no question now, and none the moment she's let go
+      if (p && p.unk && !t.greeted) {   // build 23: someone she met before without a name: ask again (once per 30 min)
+        t.greeted = true;
+        if (now - (S.greet[p.id] || 0) >= GREET_MS && !t.policed) { S.greet[p.id] = now; saveGreet(); t.policed = true; askWho(t, now, owner); }
+        continue;
+      }
       if (p && !t.greeted) {
         t.greeted = true;
         if (p.role === "owner" && !(window.Face && Face.dozing)) { Face.set("joy", 1800); Face.bounce(); }   // it's him
@@ -333,13 +377,8 @@
       }
       if (!p && !t.policed && t.unknownN >= 2 && now - t.first >= HOLD_STRANGER && !knownStranger(t)) {
         t.policed = true;
-        if (night()) { Face.set("suspicious", 2500); log("stranger at night: a look only"); }
-        else if (owner) {
-          t.asked = true; Face.set("curious", 3000);
-          speak("(صاحب البيت قدامك ومعاه حد جديد إنتي مش عارفاه. اسأليه بهزار وخفة دم مين ضيفه ده، ولما تعرفي اسم الضيف نادي meet بالاسم ده.)", "guest");
-          log("a new face with the owner: asked who");
-        } else if (!window.FaridaPlug || FaridaPlug.policy("police", { tid: t.tid })) startPolice(t, now);
-        else { Face.set("curious", 2500); log("a new face: no police act (a plug policy)"); }
+        if (t.clear && t.embs.length >= 2) newFace(t, now);   // build 23: kept, with the flash
+        askWho(t, now, owner);
       }
     }
     if (S.police && window.Shush && Shush.silent) endPolice("silent");
@@ -349,6 +388,16 @@
     }
     const here = context();
     if (here !== S.here) { S.here = here; emit("here", here); }
+  }
+  /** a face she has no name for: the owner in front = she asks him who his guest is; alone = the playful police act */
+  function askWho(t, now, owner) {
+    if (night()) { Face.set("suspicious", 2500); log("stranger at night: a look only"); }
+    else if (owner) {
+      t.asked = true; Face.set("curious", 3000);
+      speak("(صاحب البيت قدامك ومعاه حد جديد إنتي مش عارفاه. اسأليه بهزار وخفة دم مين ضيفه ده، ولما تعرفي اسم الضيف نادي meet بالاسم ده.)", "guest");
+      log("a new face with the owner: asked who");
+    } else if (!window.FaridaPlug || FaridaPlug.policy("police", { tid: t.tid })) startPolice(t, now);
+    else { Face.set("curious", 2500); log("a new face: no police act (a plug policy)"); }
   }
   function knownStranger(t) {
     const e = t.embs[t.embs.length - 1]; if (!e) return false;
@@ -405,7 +454,7 @@
     // further back in the same picture; with nobody in front, the owner only when she saw him in the last 10 minutes
     // (he talks to her from across the room)
     const t = S.tracks.slice().sort((a, b) => b.box.w - a.box.w)[0];
-    if (t) return (t.pid && byId(t.pid)) || null;
+    if (t) { const p = t.pid && byId(t.pid); return p && !p.unk ? p : null; }   // build 23: an unnamed face is still nobody's
     const o = S.people.find((p) => p.role === "owner");
     // build 9 (office.js): at work, only when she saw him in the last minute (a colleague out of her sight may be talking)
     const keep = window.Office && Office.away() ? 60 : 600;
@@ -417,17 +466,26 @@
       const nm = String(a.name || "").replace(/^\s*(انا|أنا|اسمي)\s+/, "").replace(/[«»"]/g, "").trim().slice(0, 40);
       if (!nm) return { result: "قولي الاسم اللي قاله بس." };
       const pol = S.police && S.tracks.find((x) => x.tid === S.police.tid);
-      const t = pol || S.tracks.filter((x) => !x.pid && x.embs.length).sort((a2, b) => b.box.w - a2.box.w)[0];
+      const t = pol || S.tracks.filter((x) => (!x.pid || (byId(x.pid) || {}).unk) && x.embs.length).sort((a2, b) => b.box.w - a2.box.w)[0];
       if (!t || !t.embs.length) return { result: "مش شايفة وش حد جديد قدامي دلوقتي. خليه يبص للتابلت ثانية وبعدين نادي meet تاني." };
       const now = Date.now(), o = S.people.find((p) => p.role === "owner");
-      let p = S.people.find((x) => x.role !== "owner" && C.sameName(x.name, nm));
+      let p = S.people.find((x) => x.role !== "owner" && !x.unk && C.sameName(x.name, nm));
       const ownerName = o && (C.sameName(nm, o.name) || C.sameName(nm, conf().call));
-      if (!p) { p = { id: uid(), name: nm, role: "guest", emb: [], met_at: Math.floor(now / 1000), seen_at: Math.floor(now / 1000), notes: [] }; S.people.push(p); }
+      const u = t.pid && byId(t.pid), wasUnk = !!(u && u.unk);
+      if (u && u.unk && !p) { p = u; p.name = nm; delete p.unk; p.name_at = Math.floor(now / 1000); }   // build 23: the face she kept gets its name
+      else if (u && u.unk) {   // she already knew that name: one person (the unnamed looks, icon and notes go to them)
+        for (const e of u.emb || []) C.addEmb(p, e);
+        for (const f of u.notes || []) p.notes = C.addFact(p.notes || [], f).notes;
+        if (u.icon && !p.icon) { p.icon = u.icon; p.icon_at = u.icon_at; p.icon_sc = u.icon_sc; }
+        S.people = S.people.filter((x) => x !== u); drop(u.id);
+      }
+      if (!p) { p = { id: uid(), name: nm, role: "guest", emb: [], met_at: Math.floor(now / 1000), seen_at: Math.floor(now / 1000), notes: [], name_at: Math.floor(now / 1000) }; S.people.push(p); }
+      if (!p.icon) { const ic = iconOf(t); if (ic) { p.icon = ic; p.icon_at = Math.floor(now / 1000); p.icon_sc = 0; } }
       for (const e of t.embs) C.addEmb(p, e);
       t.pid = p.id; t.cand = p.id; t.greeted = true; S.greet[p.id] = now; saveGreet();
       changed(p); endPolice("met");
       Face.chirp && Face.chirp([[620, 900, .09], [900, 1250, .11]]);
-      log("met a guest (" + S.people.length + " people)");
+      log("met a guest (" + S.people.length + " people" + (wasUnk ? ", was unnamed" : "") + ")");
       return { result: `ok: اتعرفتي عليه واسمه ${nm}، وهتعرفيه وتسلّمي عليه باسمه بعد كده.` +
         (ownerName ? " بس خدي بالك: ده مش صاحب البيت حتى لو اسمه زيه، صاحب البيت بيتعرّف من موبايله بس." : "") +
         " قوليله أهلاً باسمه بفرحة في جملة قصيرة وسيبك من دور البوليس." };
@@ -465,6 +523,7 @@
     for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p && !seenP.includes(p)) seenP.push(p); }
     const unknown = S.tracks.filter((t) => !t.pid).length;
     for (const p of seenP) {
+      if (p.unk) { lines.push("قدامك حد شفتيه قبل كده بس لسه ماتعرفيش اسمه: اسأليه اسمه، ولما يقوله نادي meet بالاسم ده."); continue; }
       lines.push(`اللي قدامك دلوقتي: ${display(p)} (${ROLE[p.role] || p.role})`);
       const ab = infoLine(p); if (ab) lines.push(ab);
       if (window.Mind) { for (const l of Mind.about(p, display(p))) lines.push(l); continue; }   // build 20: her memory (mind.js)
@@ -681,7 +740,7 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length,
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, unk: S.people.filter((p) => p.unk).length,
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-" };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },

@@ -1490,7 +1490,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     people backup; the NAS checks it is a JPEG and keeps it like a seen time (memory first, off the NVMe), the phone
     row draws it (`app.js` `pplDraw`, the glyph when none). The picture goes ONLY to the NAS and his phone on the
     Wi-Fi: never git, logs, or ntfy (`ntfy._post` drops `icon`). Tests: NAS `test_people_icons`, `faces_ui.js` 23,
-    `web/tests/farida_tab_ui.js`. Not yet: an unknown face's crop as «غير معروف».
+    `web/tests/farida_tab_ui.js`.
+  - 22.7 (versionCode 29, Dec 21, «كمّل على الحاجات اللي بعدها»): a NEW face (clear, held ≥ 2 s, not one seen in the
+    last 10 min) is KEPT as a person with no name (`unk`, name «غير معروف», its icon cut then; `faces.js` `newFace`):
+    her eyes shut and open and a white flash (`snapLook`, a look only, no sound; none at night / silent / asleep /
+    dozing); then, as before, she asks the owner who his guest is or does the police act. Seen again later (≥ 30 min):
+    she asks again, no new entry, no new flash. meet(name) names that same person (merged into one already called so);
+    his phone names them too: «اسمه» in the person's edit (not the owner's) → `farida_person` `name` → `name_at`; the
+    newer `name_at` wins both ways (NAS `_farida_people_put`, tablet `takeInfo`). An unnamed face is still nobody's for
+    «افتكري» (`front()`), and plugs see it as a stranger. ≤ 12 unnamed (the one unseen longest goes). Heartbeat `snp` /
+    `unk`. Tests: NAS `test_people_unnamed`, `faces_ui.js` 23 (new face), `web/tests/farida_tab_ui.js` (p3).
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her
   face events, never a new sound without his OK). (2) Talk minutes count ONLY real talk (his voice or hers), never the

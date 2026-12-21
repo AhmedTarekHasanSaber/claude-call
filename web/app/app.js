@@ -3128,7 +3128,7 @@
     async people() { return (await this.lan({ op: "farida_people" }, this.PPL_OFF)).farida_people || []; },
     async forget(id) { const b = await this.lan({ op: "farida_forget", id }, this.PPL_OFF); return [b.result || "✓ فريدة هتنساه", b.farida_people || []]; },
     // build 16 (he asked Dec 20): what he says about someone, «مين ده / دوره / تتعامل معاه ازاي»; فريدة takes it at her next sync
-    async about(id, who, how, role) { const b = await this.lan({ op: "farida_person", id, who, how, role }, this.PPL_OFF); return [b.result || "✓ فريدة هتعرف ده عنه", b.farida_people || []]; },
+    async about(id, who, how, role, name) { const b = await this.lan({ op: "farida_person", id, who, how, role, ...(name ? { name } : {}) }, this.PPL_OFF); return [b.result || "✓ فريدة هتعرف ده عنه", b.farida_people || []]; },
     // build 20 (he asked Dec 20: «ليه فريده مش بتفتكر حاجه عني … طور الجزء ده كويس»): what she remembers about one person
     // (her own notes + what the NAS learned from their talks: facts, how she is with him, what to ask him next time) and
     // her own personality and the house; any line can be removed for good (the NAS keeps it out). The home Wi-Fi only.
@@ -3205,7 +3205,7 @@
       const ps = q("fpplst"); ps.className = "wrap ok";
       ps.textContent = list.length ? "فريدة تعرف " + list.length + " (دوس تاني عشان تحدّث)" : "فريدة لسه ماتعرفش حد. دوس «عرّفها عليّا» الأول";
       card.insertAdjacentHTML("beforeend", list.map((p) => `<div class="row fprow"><div class="ic pro" style="--c1:${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"};--c2:color-mix(in srgb,${p.role === "owner" ? "#e0559b" : p.role === "family" ? "#6d5ce8" : "#5a5a60"} 62%,#000)">${/^[A-Za-z0-9+/]{40,11500}={0,2}$/.test(p.icon || "") ? `<img class="fpic" alt="" src="data:image/jpeg;base64,${p.icon}" style="width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block">` : I.people}</div>
-        <div class="ri fpabout" data-fid="${esc(p.id || "")}" role="button"><b data-noi18n dir="auto">${esc(p.name || "")}</b>${p.who ? `<small class="wrap" data-noi18n dir="auto">${esc(p.who)}</small>` : ""}<small class="wrap">${esc(FaridaTab.pline(p))}</small><small class="wrap fphint">${p.how ? esc(tr("بتتعامل معاه: ")) + `<span data-noi18n dir="auto">${esc(p.how)}</span>` : esc(tr("دوس تكتب مين ده وتتعامل معاه إزاي"))}</small></div>
+        <div class="ri fpabout" data-fid="${esc(p.id || "")}" role="button">${p.unk ? `<b class="fpunk" style="opacity:.75">${esc(tr("غير معروف"))}</b>` : `<b data-noi18n dir="auto">${esc(p.name || "")}</b>`}${p.who ? `<small class="wrap" data-noi18n dir="auto">${esc(p.who)}</small>` : ""}<small class="wrap">${esc(FaridaTab.pline(p))}</small><small class="wrap fphint">${p.unk ? esc(tr("فريدة لسه ماتعرفش اسمه: دوس واكتبه")) : p.how ? esc(tr("بتتعامل معاه: ")) + `<span data-noi18n dir="auto">${esc(p.how)}</span>` : esc(tr("دوس تكتب مين ده وتتعامل معاه إزاي"))}</small></div>
         <button class="opt small fpforget" data-fid="${esc(p.id || "")}" style="width:auto;flex:none;margin:0;padding:8px 12px;border-radius:14px" aria-label="انساه">${P.trash}</button></div>`).join(""));
       card.querySelectorAll(".fpabout").forEach((r) => { r.onclick = () => {
         const p = list.find((x) => x.id === r.dataset.fid); if (!p || FaridaTab.busy) return;
@@ -3213,6 +3213,7 @@
         card.querySelectorAll(".fpedit").forEach((e) => e.remove());
         const own = p.role === "owner";
         row.insertAdjacentHTML("afterend", `<div class="row fpedit" style="flex-direction:column;align-items:stretch;gap:8px">
+          ${own ? "" : `<label><small>اسمه</small><input class="fpname" maxlength="40" dir="auto" placeholder="اكتب اسمه" value="${p.unk ? "" : esc(p.name || "")}"></label>`}
           <label><small>مين ده</small><input class="fpwho" maxlength="200" dir="auto" placeholder="مثلاً: زميلي في الشغل" value="${esc(p.who || "")}"></label>
           ${own ? "" : `<label><small>دوره</small><select class="fprole"><option value="family"${p.role === "family" ? " selected" : ""}>من البيت</option><option value="guest"${p.role !== "family" ? " selected" : ""}>ضيف</option></select></label>`}
           <label><small>تتعامل معاه إزاي لما تشوفه</small><textarea class="fphow" maxlength="300" rows="2" dir="auto" placeholder="مثلاً: سلّمي عليه وهزّري معاه عن الكورة">${esc(p.how || "")}</textarea></label>
@@ -3223,14 +3224,14 @@
         ed.querySelector(".fpsave").onclick = async () => {
           if (FaridaTab.busy) return; FaridaTab.busy = true;
           const rl = ed.querySelector(".fprole");
-          try { const [msg, rest] = await FaridaTab.about(p.id, ed.querySelector(".fpwho").value.trim(), ed.querySelector(".fphow").value.trim(), rl ? rl.value : p.role); toast(msg); FaridaTab.busy = false; pplDraw(rest); }
+          try { const [msg, rest] = await FaridaTab.about(p.id, ed.querySelector(".fpwho").value.trim(), ed.querySelector(".fphow").value.trim(), rl ? rl.value : p.role, ((ed.querySelector(".fpname") || {}).value || "").trim()); toast(msg); FaridaTab.busy = false; pplDraw(rest); }
           catch (e) { toast(e.message); }
           finally { FaridaTab.busy = false; }
         };
       }; });
       card.querySelectorAll(".fpforget").forEach((b) => { b.onclick = async () => {
         const p = list.find((x) => x.id === b.dataset.fid); if (!p || FaridaTab.busy) return;
-        if (!confirm(p.name + "\n" + tr("فريدة هتنساه خالص: صوره واللي فاكراه عنه. أكمّل؟"))) return;
+        if (!confirm((p.unk ? tr("غير معروف") : p.name) + "\n" + tr("فريدة هتنساه خالص: صوره واللي فاكراه عنه. أكمّل؟"))) return;
         FaridaTab.busy = true; b.disabled = true;
         try { const [msg, rest] = await FaridaTab.forget(p.id); toast(msg); pplDraw(rest); }
         catch (e) { toast(e.message); b.disabled = false; }

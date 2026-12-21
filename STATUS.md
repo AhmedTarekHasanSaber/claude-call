@@ -311,7 +311,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   seen for 10 min (heard again on the NAS without the hot word, `strict_no`), a talk nobody answers closes in 7 s and
   costs 0 (`nr`), 3 unanswered in an hour = her name waits for a face or a touch (`wc`). 22.5 (versionCode 27): his power press = full sleep (`off`),
   written answers when her voice can't (`wr`), the voice-limit line never stays. 22.6 (versionCode 28): each person's face icon
-  in the phone's people list (`icon`, NAS + phone only).
+  in the phone's people list (`icon`, NAS + phone only). 22.7 (versionCode 29): a new face is kept as «غير معروف» with its
+  icon and her flash (`unk`, `newFace`), named later by meet or his phone («اسمه», `name_at`, the newer wins).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.
 - SmartThings tags: the API has no tag movement, so the phone (APK 27, notification access) forwards SmartThings

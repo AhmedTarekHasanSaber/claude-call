@@ -330,6 +330,26 @@ class Farida2(unittest.TestCase):
             ntfy._post("st", {"id": "x", "kind": "devices", "farida_people": [{"id": "p1", "name": "n", "icon": jpg}]})
         self.assertTrue(sent); self.assertNotIn(b"icon", sent[0])
 
+    def test_people_unnamed(self):
+        """build 23: a face she kept with no name shows as unknown on his phone; his name for them wins over the tablet's
+        older copy (and the tablet's later meet wins over his older one); the owner's name never changes from here"""
+        ppl = [self.person("p1", "سامي تجربة", "owner"), self.person("p2", "غير معروف")]
+        ppl[1].update(unk=1); ppl[0].update(unk=1)                                       # the owner is never unnamed
+        self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)
+        view = {p["id"]: p for p in agent._farida_people_view()}
+        self.assertEqual((view["p1"]["unk"], view["p2"]["unk"]), (False, True))
+        agent._farida_person_set("p2", "", "", "guest", "  كريم تجربة ")
+        agent._farida_person_set("p1", "", "", "guest", "غيره")
+        view = {p["id"]: p for p in agent._farida_people_view()}
+        self.assertEqual((view["p2"]["name"], view["p2"]["unk"], view["p1"]["name"]), ("كريم تجربة", False, "سامي تجربة"))
+        self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)          # the tablet's older copy
+        view = {p["id"]: p for p in agent._farida_people_view()}
+        self.assertEqual((view["p2"]["name"], view["p2"]["unk"]), ("كريم تجربة", False))
+        ppl[1].update(name="كريم بجد", name_at=time.time() + 60); ppl[1].pop("unk")         # she met him later
+        self.req("/farida/people", ppl, method="PUT")
+        self.assertEqual({p["id"]: p for p in agent._farida_people_view()}["p2"]["name"], "كريم بجد")
+        self.assertFalse(any("كريم" in d for d in self.diag))                            # names never in a log
+
     def test_people_round_trip(self):
         self.assertEqual(self.req("/farida/people"), (200, []))   # nothing yet: the tablet keeps her own
         ppl = [self.person("p1", "سامي تجربة", "owner", 4, ["بيحب الشاي بالنعناع"]), self.person("p2", "ضيف تجربة", notes=[])]
@@ -415,8 +435,8 @@ class Farida2(unittest.TestCase):
         self.req("/farida/people", [self.person("p1", "سامي تجربة", "owner", 4, ["أ", "ب"]), self.person("p2", "ضيف تجربة", embs=2)], method="PUT")
         a = self.phone_op({"op": "farida_people"})
         self.assertEqual(a["farida_people"], [
-            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2, "talks": 0, "who": "", "how": "", "icon": ""},
-            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0, "talks": 0, "who": "", "how": "", "icon": ""}])
+            {"id": "p1", "name": "سامي تجربة", "role": "owner", "pics": 4, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 2, "talks": 0, "who": "", "how": "", "icon": "", "unk": False},
+            {"id": "p2", "name": "ضيف تجربة", "role": "guest", "pics": 2, "seen_at": 1766150000.5, "met_at": 1766000000, "notes": 0, "talks": 0, "who": "", "how": "", "icon": "", "unk": False}])
         self.assertNotIn("emb", json.dumps(a))
         v0 = self.req("/farida/conf.json")[1]["v"]
         a = self.phone_op({"op": "farida_forget", "id": "p2"})

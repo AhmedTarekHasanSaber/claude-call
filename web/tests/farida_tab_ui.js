@@ -154,6 +154,18 @@ async function run(b, mode) {
       if (!/ضيف تجربة/.test(said) || !/هتنساه/.test(said)) errs.push(mode + ': the confirm does not name him: ' + said);
       const left = await p.$$eval('#fppl .fprow b', (bs) => bs.map((b) => b.textContent));
       if (JSON.stringify(left) !== '["سامي تجربة"]') errs.push(mode + ': the forgotten one is still listed: ' + left);
+      // build 23: a face she kept with no name shows «غير معروف» (never a raw name); a tap lets him write its name (sent as name)
+      people.push({ id: 'p3', name: 'غير معروف', unk: true, role: 'guest', pics: 1, seen_at: Date.now() / 1000 - 60, met_at: 1766000000, notes: 0 });
+      await p.click('#fpplget'); await p.waitForTimeout(2500);
+      const u3 = await p.$eval('#fppl .fpabout[data-fid=p3]', (r) => [r.querySelector('b').textContent, r.querySelector('b').hasAttribute('data-noi18n'), r.textContent]).catch(() => null);
+      if (!u3 || u3[0] !== (mode === 'en' ? 'Unknown' : 'غير معروف') || u3[1]) errs.push(mode + ': an unnamed face is not «غير معروف»: ' + JSON.stringify(u3));
+      cmds.length = 0;
+      await p.click('#fppl .fpabout[data-fid=p3]'); await p.waitForTimeout(300);
+      if ((await p.inputValue('#fppl .fpedit .fpname').catch(() => 'x')) !== '') errs.push(mode + ': the name box is not empty for an unnamed face');
+      await p.fill('#fppl .fpedit .fpname', 'كريم تجربة'); await p.click('#fppl .fpedit .fpsave'); await p.waitForTimeout(2500);
+      const fn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_person');
+      if (fn.length !== 1 || fn[0].id !== 'p3' || fn[0].name !== 'كريم تجربة') errs.push(mode + ': the name was not sent: ' + JSON.stringify(fn));
+      people = people.filter((x) => x.id !== 'p3');
       // build 20: a tap on someone also shows everything she remembers about him (facts, how she is with him, what to ask
       // him, how much they talked), each line with its own trash: one tap = she forgets that line (farida_fact_del)
       cmds.length = 0;

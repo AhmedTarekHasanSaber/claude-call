@@ -404,6 +404,30 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
       Senses.video = window.__realVideo; return r;
     });
     check(!ic.low && ic.has && ic.len > 100 && ic.len <= 11500 && ic.jpg && ic.hb >= 1, '23: a sure clear look gives him a face icon (a low one does not): ' + JSON.stringify(ic));
+    // build 23 (Dec 20 «لما تتعرف علي وش حد جديد تقفل و تفتح عنيها و تضرب فلاش … غير معروف لحد ماتعرف هوا مين … او انا اغيره
+    // م ال app»): a new face held 2 s is kept unnamed with its icon and the flash; meet names that same person; a name
+    // from his phone (newer) reaches her
+    await leave(p4);
+    await p4.evaluate(() => { const c = document.createElement('canvas'); c.width = 640; c.height = 480; c.getContext('2d').fillRect(0, 0, 640, 480);
+      c.videoWidth = 640; c.videoHeight = 480; window.__realVideo = Senses.video; Senses.video = c;
+      window.__fl = 0; new MutationObserver(() => { const f = document.getElementById('flash'); if (f && f.className === 'on') window.__fl++; }).observe(document.body, { subtree: true, childList: true, attributes: true }); });
+    await hold(p4, [[555, 400]], 2700); await p4.waitForTimeout(700);
+    const nf = await p4.evaluate(() => { const u = Faces.people.filter((p) => p.unk); return { n: u.length, name: u[0] && u[0].name, icon: !!(u[0] && u[0].icon), fl: window.__fl, st: Faces.status(), id: u[0] && u[0].id }; });
+    check(nf.n === 1 && nf.name === 'غير معروف' && nf.icon && nf.fl >= 1 && nf.st.snp === 1 && nf.st.unk === 1, '23: a new face: kept as «غير معروف» with its icon, her flash: ' + JSON.stringify(Object.assign({}, nf, { st: undefined, snp: nf.st.snp })));
+    await leave(p4); await hold(p4, [[555, 400]], 1500);
+    check(await p4.evaluate(() => Faces.people.filter((p) => p.unk).length === 1 && Faces.S.snaps === 1), '23: the same face again: no second entry, no second flash');
+    await talk(p4);
+    await toolCall(p4, 'meet', { name: 'كريم' }); await p4.waitForTimeout(300);
+    const mt = await p4.evaluate((id) => { const p = Faces.people.find((x) => x.id === id); return p && { name: p.name, unk: !!p.unk, at: +p.name_at > 0, n: Faces.people.length }; }, nf.id);
+    check(mt && mt.name === 'كريم' && !mt.unk && mt.at, '23: meet names the face she kept (the same person): ' + JSON.stringify(mt));
+    await p4.waitForTimeout(5500);
+    n4.people = JSON.parse(JSON.stringify(n4.puts[n4.puts.length - 1] || []));
+    const kp = n4.people.find((p) => p.id === nf.id);
+    check(kp && kp.name === 'كريم' && !kp.unk, '23: the NAS backup has the name');
+    if (kp) { kp.name = 'كريم سامي'; kp.name_at = Math.floor(Date.now() / 1000) + 60; }
+    await p4.evaluate(() => Faces.sync()); await p4.waitForTimeout(600);
+    check(await p4.evaluate((id) => (Faces.people.find((x) => x.id === id) || {}).name === 'كريم سامي', nf.id), '23: his phone\'s newer name reaches her');
+    await p4.evaluate(() => { Senses.video = window.__realVideo; Talk.close('test'); });
     fails.push(...e4); await p4.close();
   }
 

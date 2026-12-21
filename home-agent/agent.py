@@ -7834,7 +7834,7 @@ _farida_ts = {"t": 0.0, "v": 0, "state": ""}   # she asked over Tailscale (outsi
 _farida_sync = {"t": 0.0}
 # her heartbeat (Dec 19, rides home.json): the face pipeline (`fc`) and the talk (`tk`) as k:v pairs. Only how they run:
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
-_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic",
+_FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic", "snp", "unk",
               "sm")   # sm: her smiles back today (build 17)
 _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn",   # sn: her person events (build 22)
@@ -8639,6 +8639,8 @@ def _farida_people_check(lst):
         row = {"id": pid, "name": name, "role": p["role"], "emb": clean, "seen_at": num(p.get("seen_at"), "seen_at"),
                "met_at": num(p.get("met_at"), "met_at"), "notes": [n for n in notes if n][-FARIDA_NOTES_N:],
                "who": _farida_txt(who, 200), "how": _farida_txt(how, 300), "info_at": num(p.get("info_at"), "info_at")}
+        if p.get("unk") and p["role"] != "owner": row["unk"] = 1   # build 23: a face she kept with no name yet («غير معروف»)
+        if p.get("name_at"): row["name_at"] = num(p.get("name_at"), "name_at")
         ic = p.get("icon")   # build 23: a small JPEG of their face (left out quietly when it isn't one)
         if isinstance(ic, str) and 0 < len(ic) <= FARIDA_ICON_MAX and re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", ic):
             try: ok = base64.b64decode(ic, validate=True)[:3] == b"\xff\xd8\xff"
@@ -8661,6 +8663,10 @@ def _farida_people_put(lst):
             if o and (o.get("info_at") or 0) > (p.get("info_at") or 0):
                 p.update(who=o.get("who", ""), how=o.get("how", ""), info_at=o.get("info_at") or 0)
                 if o.get("role") in ("family", "guest") and p["role"] != "owner": p["role"] = o["role"]
+            if o and p["role"] != "owner" and (o.get("name_at") or 0) > (p.get("name_at") or 0) and o.get("name"):   # build 23: his name for them
+                p["name"], p["name_at"] = o["name"], o["name_at"]
+                if o.get("unk"): p["unk"] = 1
+                else: p.pop("unk", None)
         cur = _farida_people()
         if lst == cur: return len(lst), False, dropped
         soft = _farida_soft(lst, cur) and len(lst) == len(cur)
@@ -8685,17 +8691,21 @@ def _farida_people_view():
         n, talks = _mind_count(p.get("id"), p.get("notes") or [])
         out.append({"id": p.get("id"), "name": p.get("name"), "role": p.get("role"), "pics": len(p.get("emb") or []),
                     "seen_at": p.get("seen_at") or 0, "met_at": p.get("met_at") or 0, "notes": n, "talks": talks,
-                    "who": p.get("who") or "", "how": p.get("how") or "", "icon": p.get("icon") or ""})
+                    "who": p.get("who") or "", "how": p.get("how") or "", "icon": p.get("icon") or "", "unk": bool(p.get("unk"))})
     return out
 
-def _farida_person_set(pid, who, how, role):
-    """The phone's «مين ده / دوره / تتعامل معاه ازاي» for one person (build 16); the tablet takes it at its next sync."""
+def _farida_person_set(pid, who, how, role, name=None):
+    """The phone's «مين ده / دوره / تتعامل معاه ازاي» for one person (build 16); the tablet takes it at its next sync.
+    build 23: «اسمه» too (not the owner's: his comes from «تناديك بإيه»); a face kept unnamed gets its name."""
     if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", pid): raise ValueError("مين؟ الاسم ده مش في القايمة")
     with _farida_lock:
         lst = _farida_people(); p = next((x for x in lst if x.get("id") == pid), None)
         if not p: raise ValueError("مش لاقياه في القايمة: حدّث القايمة وجرّب تاني")
         p["who"], p["how"], p["info_at"] = _farida_txt(who, 200), _farida_txt(how, 300), round(time.time(), 3)
         if role in ("family", "guest") and p.get("role") != "owner": p["role"] = role
+        nm = re.sub(r"[\x00-\x1f<>\"]", "", str(name or "")).strip()[:40]
+        if nm and p.get("role") != "owner" and (nm != p.get("name") or p.get("unk")):
+            p["name"], p["name_at"] = nm, round(time.time(), 3); p.pop("unk", None)
         _farida_people_save(lst)
     diag("farida people: his words about one person saved from the phone")
     return True
@@ -10838,7 +10848,7 @@ def devices(msg, out=None):
                 try: res = "✓ فريدة هتنساه" if _farida_forget(req.get("id")) else "✓ مش في القايمة خلاص"
                 except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
             if op == "farida_person":
-                try: _farida_person_set(req.get("id"), req.get("who"), req.get("how"), req.get("role")); res = "✓ فريدة هتعرف ده عنه"
+                try: _farida_person_set(req.get("id"), req.get("who"), req.get("how"), req.get("role"), req.get("name")); res = "✓ فريدة هتعرف ده عنه"
                 except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
             st({"id": rid, "kind": "devices", "farida_people": _farida_people_view(), **({"result": res} if res else {})}); return
         if op == "desk_peek":   # the app's desk view polls this while the desk moves: just its height, fast
