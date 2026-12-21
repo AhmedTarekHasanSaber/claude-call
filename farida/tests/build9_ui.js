@@ -472,6 +472,9 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   const zc = (nas.posts || []).filter((x) => x.path === 'farida/cmd').map((x) => x.body && x.body.text);
   check(eq.keys === 'contextWindowCompression,tools' && eq.dialSame && eq.noFlags && eq.core && !eq.lock, 'I14: her session set up as the phone\'s: ' + JSON.stringify(eq));
   check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 3, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
+  // I16. night 1: her welcome grows with how long he was away
+  const wk = await page.evaluate(() => [2 * 60000, 10 * 60000, 45 * 60000, 3 * 3600000 + 1].map((ms) => FaridaAlive.welcomeKind(ms)));
+  check(JSON.stringify(wk) === JSON.stringify(['welcome', 'welcome', 'missed', 'balloons']), 'I16: her welcome grows with his time away: ' + JSON.stringify(wk));
   // I15. night 1 (Dec 21, `hng` 10 and no measured reply): a late transcript is not a hang; a real one gets ONE nudge
   const hk = await page.evaluate(async () => {
     const S = Talk.S, said = [], now = Date.now(), live = { remainingMs: 0, closed: false, say: (t) => said.push(t) };

@@ -72,12 +72,24 @@
     try { if (P && P.shown && P.shown()) return true; } catch (e) { /* fine */ }
     return false;
   }
-  function welcome(why) {
+  // night 1 (Dec 21, «happy to see him»): the longer he was away, the bigger her joy: a few minutes = the welcome; half an
+  // hour or more = the welcome, then love eyes (she missed him); three hours or more (back from work, the morning) =
+  // balloons. Looks and her shows only (no new sound).
+  A.welcomeKind = function (away) { return away >= 3 * 3600000 ? "balloons" : away >= 30 * 60000 ? "missed" : "welcome"; };
+  function welcome(why, away) {
     var t = now();
     if (t - A.lastAct < 60000 && A.last === "welcome") return;
-    A.welcomes++; A.last = "welcome"; A.lastAct = t; touched();
-    note("welcome (" + why + ")");
-    try { if (W.Fx) Fx.play("welcome", { why: why }); } catch (e) { report(e, "welcome"); }
+    var k = A.welcomeKind(away || 0);
+    A.welcomes++; A.last = "welcome"; A.lastAct = t; A.lastKind = k; touched();
+    note("welcome (" + why + ", " + k + ")");
+    try {
+      if (!W.Fx) return;
+      if (k === "balloons") Fx.play("balloons", { why: why });
+      else {
+        Fx.play("welcome", { why: why });
+        if (k === "missed") setTimeout(function () { try { if (!busy() && W.Face) { Face.set("love", 2200); Face.bounce(); } } catch (e) { /* fine */ } }, 2500);
+      }
+    } catch (e) { report(e, "welcome"); }
   }
   var BORED = [["puff", 3], ["knock", 3], ["yawn", 1.5], ["stretch", 1], ["peek", 1.5], ["look_around", 1], ["dizzy", .5]];
   function boredPick(prev) {
@@ -91,7 +103,7 @@
     try {
       var t = now(), here = someone();
       if (W.Talk && Talk.state && Talk.state !== "idle") touched();
-      if (here && !A.present && lastSeen && t - lastSeen > AWAY_MS && !busy()) welcome("back at the desk");
+      if (here && !A.present && lastSeen && t - lastSeen > AWAY_MS && !busy()) welcome("back at the desk", t - lastSeen);
       A.present = here; if (here) lastSeen = t;
       if (busy()) return;
       if (!nextBored) nextBored = lastTouch + BORED_MS;

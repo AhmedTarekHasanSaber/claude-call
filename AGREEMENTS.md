@@ -1767,6 +1767,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     long, ≥ 120 × 45 px; round shapes not flat); a spin now needs the finger at about one distance from her middle
     (rMax/rMin < 1.8). Heartbeat fc `tch` gets an 8th number (drawings); his phone shows «رسمة فهمتها». Tests:
     shapes_test.js, touch_ui.js 11, farida_ins_ui.js.
+    Also (alive.js `welcomeKind`): her welcome when he is back in front grows with his time away: < 30 min the
+    welcome, 30 min – 3 h the welcome then love eyes, ≥ 3 h balloons (looks only). Test build9_ui I16.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY
