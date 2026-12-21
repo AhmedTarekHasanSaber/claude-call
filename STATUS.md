@@ -328,6 +328,17 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   ollama) in writing + the tablet's offline voice (`Speak.java`); one person per face (`mergeUnknowns`, `ownerAngle`, `newOk`).
   24.2 (versionCode 33): the photo's countdown ring + the whole screen white before / during the picture (`#flash.full`).
   24.3 (versionCode 33): silent = no sound only; her name still heard, answered in writing (`silw`).
+  Hand-over Dec 21 23:30 (thread «فريدة · التابلت», ending): on main, nothing half-done, no branch. Tablet: v44 installed
+  (wake idle again); v45 on the NAS, installs when her screen sleeps (`upd: waits: the screen is off`); page_ui on v45:
+  no errors. 24.13–24.18: see AGREEMENTS. 24.19 (v44): the lens in silver, clear glass. 24.20 (NAS): «ضيفه» from his
+  phone adds the person at once with no face (`ph`, kept till the tablet's backup has them); phone UI 290 by the mobile
+  thread. 24.21 (v44): her 120-talks cap had stopped her voice (she only wrote). 24.22 (v45): no cap of ours; Google's own
+  refusal kept in tk `gq` (min.open.talks.code.daily.HHMM.n); a daily refusal keeps her ears + writing. 24.23 (not
+  built): her house voice = Habibi-TTS Unified `EGY`, voice 4 (benchmark EGY speaker 14); ~25 s of 4 CPU cores per short
+  sentence, so it needs a GPU on the Dynabook: OPEN question to him: does the Dynabook have an NVIDIA card? The NAS has
+  no room. Samples (not in git) were in that session's scratchpad. OPEN: watch `gq` to learn Gemini's real daily limit;
+  `sw` n91 (91 name wakes in a day) = many wakes, maybe false ones; 35 s first-sound median (`lat`) still unexplained;
+  no «اتعرفي على وشه» learn seen yet (lrn 0); tablet TTS has no Arabic (`tts` other…hiai).
   24.12 (versionCode 41): the phone's pipeline: setupExtra = tools + sliding window only (no VAD / flags / lock); TV / cartoon commands go to the house; tk `hng` hangs.model, `lat` c.a.r.
   24.11 (versionCode 40): kids: tools `tv_cameras` (act live_on/off) and `cartoon` → ops `farida_kids` / `farida_kid_pics` / `farida_kid_play` (Plex children's items, RAM 6 h), `kids.js` posters + slideshow, 6 new Fx animations, tk `kid`.
   24.10 (versionCode 40): look pictures: tablet → POST /farida/pic (/data/farida_pics/<k>.jpg), `lk` keys in the backup, phone ops `farida_pics` / `farida_pic_del` (`drop` keys, `lp`).
