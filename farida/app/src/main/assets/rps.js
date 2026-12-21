@@ -61,5 +61,27 @@
     if (a.action === "end") { show(""); const t = `خلصنا: إنتي ${R.wins}، هو ${R.losses}، تعادل ${R.ties}.`; R.wins = R.losses = R.ties = 0; return { result: t }; }
     return await round();
   };
+  // ---- «رافع كام صباع؟»: the fingers he holds up (both hands), the most seen count over ~1.4 s, shown big
+  const AD = "٠١٢٣٤٥٦٧٨٩", arNum = (n) => String(n).replace(/\d/g, (d) => AD[d]);
+  R.counts = 0;
+  R.count = async () => {
+    if (R.busy) return { result: "استني ثانية، عينيا مشغولة." };
+    R.busy = true;
+    try {
+      face((F) => F.set("curious", 1600));
+      const seen = {}, end = Date.now() + 1400; let hands = 0;
+      while (Date.now() < end) {
+        let x = null; try { x = W.Faces && W.Faces.handsOnce ? await W.Faces.handsOnce() : null; } catch (e) { x = null; }
+        if (x && x.fingers != null) { seen[x.fingers] = (seen[x.fingers] || 0) + 1; hands = Math.max(hands, x.nh || 1); }
+        await R.wait(100);
+      }
+      const ks = Object.keys(seen); R.counts++;
+      if (!ks.length) { show("<div style='font-size:.55em'>مشفتش إيدك</div>"); setTimeout(() => show(""), 2400); return { result: "مشفتش إيده قدام كاميرتك. قوليله يرفع إيده قدام عينيكي أوضح وتعدّي تاني." }; }
+      const n = +ks.sort((a, b) => seen[b] - seen[a])[0];
+      show(`<div style='font-size:1.6em'>${arNum(n)}</div>`); face((F) => { F.set("happy", 1800); F.bounce(); });
+      setTimeout(() => show(""), 2600);
+      return { result: `شايفة ${n} ${n === 1 ? "صباع" : n === 2 ? "صباعين" : "صوابع"} مرفوعين${hands > 1 ? " (بإيدين)" : ""}. قوليله العدد بالمصري، ولو طفل شجّعيه.` };
+    } finally { R.busy = false; }
+  };
   R._show = show; R._read = readHand;
 })();

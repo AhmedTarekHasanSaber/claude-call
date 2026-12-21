@@ -204,6 +204,15 @@ async function open(b, ctx, query) {
   });
   check(/هو لعب ورقة وإنتي حجرة: هو كسب/.test(rp.a) && /إنت: ورقة · أنا: حجرة/.test(rp.txt) && /كسبتني/.test(rp.txt) && /مشفتش إيده/.test(rp.b) && /هو 1/.test(rp.e) && rp.asked >= 3 && rp.nodbl === '1',
     '17: rock paper scissors: ' + JSON.stringify(rp));
+  // 18. night 1: «رافع كام صباع؟» (rps.js count): the most seen count, shown big in Arabic digits
+  const cf = await page.evaluate(async () => {
+    const h0 = Faces.handsOnce; let k = 0;
+    Faces.handsOnce = async () => { k++; return { fingers: k % 5 ? 3 : 2, nh: 1 }; };
+    const a = await Rps.count(); const txt = (document.getElementById('rps') || {}).innerText || '';
+    Faces.handsOnce = async () => ({ fingers: null }); const b = await Rps.count();
+    Faces.handsOnce = h0; return { a: a.result, txt, b: b.result };
+  });
+  check(/شايفة 3 صوابع/.test(cf.a) && /٣/.test(cf.txt) && /مشفتش إيده/.test(cf.b), '18: count fingers: ' + JSON.stringify(cf));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
   const off = await page.evaluate(async ([x, y]) => {

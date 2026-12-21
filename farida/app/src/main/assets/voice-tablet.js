@@ -58,6 +58,8 @@
     // night 1: rock / paper / scissors with his hand in front of her camera (rps.js)
     { name: "rps", description: "لعبة «حجرة ورقة مقص» بإيده قدام كاميرتك: action=play دور واحد (الكلمات بتظهر على شاشتك وبعدين بتشوفي إيده وتختاري إنتي، والنتيجة بترجعلك تقوليها)، action=end تقفلي اللعبة وتقولي المجموع. قبل أول دور قوليله يجهّز إيده قدام عينيكي.",
       parameters: { type: "OBJECT", properties: { action: { type: "STRING", enum: ["play", "end"] } }, required: ["action"] } },
+    { name: "count_fingers", description: "«أنا رافع كام صباع؟»: بتبصي على إيده (أو إيديه) قدام كاميرتك ثانية وبتعدّي الصوابع المرفوعة، والعدد بيظهر على شاشتك ويرجعلك تقوليه. حلوة للعيال وهما بيتعلموا العد.",
+      parameters: { type: "OBJECT", properties: {} } },
     // 24.9 (Dec 21 «مش عارفه تتفاعل و تعمل اشكال بوشها مع الاطفال»): a whole little show of faces at once
     { name: "make_faces", description: "اعملي وشوش ورا بعض بعينيك وحركات حواليهم (حوالي ٥ ثواني) عشان تلعبي وتضحّكي اللي قدامك، خصوصًا الأطفال: funny (هزار)، cute (كيوت)، surprised (اتخضيتي بهزار)، scary (بتخوّفيهم بهزار)، crazy (مجنونة)، copy (بتقلّديه)، silly (تطلّعي لسانك)، party (بالونات وصواريخ)، peekaboo (بيكابو: تغطي عينيكي وتفتحي «بخ!»). ناديها على طول وانتي بتهزري، من غير ما تقولي إنك بتعملي كده.",
       parameters: { type: "OBJECT", properties: { style: { type: "STRING", enum: ["funny", "cute", "surprised", "scary", "crazy", "copy", "silly", "party", "peekaboo"] } }, required: ["style"] } },

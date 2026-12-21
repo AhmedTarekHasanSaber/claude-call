@@ -34,4 +34,8 @@ ok(!H.thumbUp(null).ok, 'no hand');
   ok(R(hand({ fingers: 'open', thumb: 'side' })) === 'paper', 'an open hand = paper');
   ok(R(sc) === 'scissors', 'two fingers = scissors: ' + R(sc));
   ok(R(hand({ fingers: 'L' })) === null && R(null) === null, 'one finger / nothing = unsure'); }
+// night 1: fingers held up (0..5) for «رافع كام صباع؟»
+{ const F = H.fingersUp, sc = hand({ thumb: 'in' }); [[5, 6, 7, 8], [9, 10, 11, 12]].forEach(([b, p1, p2, t]) => { const x = sc[b][0]; sc[p1] = [x, 120]; sc[p2] = [x, 100]; sc[t] = [x, 82]; });
+  const got = [F(hand({ thumb: 'in' })), F(hand({ fingers: 'open', thumb: 'side' })), F(hand({ fingers: 'open', thumb: 'in' })), F(sc), F(hand({ fingers: 'L', thumb: 'side' })), F(hand({ thumb: 'up' }))];
+  ok(JSON.stringify(got) === '[0,5,4,2,2,1]', 'fingers up: fist 0, open 5, open thumb in 4, scissors 2, L 2, thumbs-up 1: ' + JSON.stringify(got)); }
 console.log(fails.length ? 'FAIL\n- ' + fails.join('\n- ') : 'no errors'); process.exit(fails.length ? 1 : 0);

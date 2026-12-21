@@ -1814,6 +1814,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     scissors; the most seen wins); her pick random; her eyes win / lose / tie; the tool's answer gives both picks, who
     won and the score so she says it. No hand seen = she says so. Heartbeat tk `rp` → insights `rps` → his phone
     «حجرة ورقة مقص N دور». Tests thumb_test.js (rpsOf), touch_ui 17.
+    And «أنا رافع كام صباع؟» (Gemini tool `count_fingers`, rps.js `count`; «كام صباع» in a send_command stays on the
+    tablet): ~1.4 s of hand looks, hands-core `fingersUp` per hand (the four fingers straight + the thumb straight and
+    away from the index's root), both hands added, the most seen count shown big in Arabic digits and returned to her.
+    Tests thumb_test.js (fingersUp), touch_ui 18.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

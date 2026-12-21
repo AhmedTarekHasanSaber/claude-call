@@ -260,6 +260,18 @@
     return null;
   }
 
+  /** night 1: how many fingers this hand holds up (0..5), for «رافع كام صباع؟». The four fingers as in rpsOf; the thumb
+   *  counts when it is straight and stands away from the index's root (not folded across the palm). */
+  function fingersUp(hand) {
+    if (!hand || hand.length < 21) return null;
+    const W = hand[0], size = dist(W, hand[9]); if (!(size > 4)) return null;
+    let n = 0;
+    for (const [tip, pip] of [[8, 6], [12, 10], [16, 14], [20, 18]]) if (dist(hand[tip], W) > 1.3 * dist(hand[pip], W)) n++;
+    const th = hand[4], tb = hand[2], ip = hand[3];
+    if (dist(th, hand[5]) > .75 * size && dist(tb, th) > .5 * size && dist(tb, th) > .85 * (dist(tb, ip) + dist(ip, th))) n++;
+    return n;
+  }
+
   /** the gesture must be held: ≥ 4 of the last 6 looks said yes, over ≥ 0.8 s, and the fingertip stayed within one mouth
    *  width of where it was. push(t ms, shush result) → true the moment it counts. */
   function Holder(opts) {
@@ -280,6 +292,6 @@
     };
   }
 
-  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, cameraFrame, camera, thumbUp, rpsOf, Holder, iou };
+  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, cameraFrame, camera, thumbUp, rpsOf, fingersUp, Holder, iou };
   if (typeof module === "object" && module.exports) module.exports = api; else root.HandsCore = api;
 })(typeof self !== "undefined" ? self : this);

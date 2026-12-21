@@ -1505,6 +1505,7 @@
     const t = String(c || "");
     if (/اكس ?او|إكس ?أو|x ?o\b|tic.?tac/i.test(t)) return "tictactoe";
     if (/حجر[ةه]\s*ورق[ةه]|ورق[ةه]\s*مقص|rock.?paper/i.test(t)) return "rps";
+    if (/كام\s*صباع|كام\s*صوابع|عدّ?ي\s*صوابع/.test(t)) return "count_fingers";
     if (/كرتون|كارتون|cartoon/i.test(t)) return "cartoon";   // 24.11: Plex through her own tool (posters on her screen)
     if (/كاميرا|كاميرات|البث/.test(t) && /تلفزيون|التي ?في|tv/i.test(t)) return "tv_cameras";
     if (/ارسم|رسمة|ترسم|نرسم/.test(t)) return "draw";
@@ -1620,6 +1621,7 @@
       return { result: r ? "ok" : "مش موجودة. الموجود: " + (window.Fx ? Fx.names.join(", ") : "-"), scheduling: "SILENT" };
     }
     if (fc.name === "rps") return window.Rps ? await Rps.tool(a) : { result: "اللعبة مش شغالة على التابلت دلوقتي." };   // night 1
+    if (fc.name === "count_fingers") return window.Rps ? await Rps.count() : { result: "عينيا مش شغالة دلوقتي." };   // night 1
     if (["draw", "clear_drawing", "point_camera", "draw_with_me", "tictactoe"].includes(fc.name)) {
       if (!window.Draw) return { result: "الرسم مش شغال على التابلت دلوقتي." };
       return await Draw.tool(fc.name, a, S.live);
