@@ -1386,6 +1386,45 @@ class Farida2(unittest.TestCase):
 
 
     # -- 24.10 (Dec 21): his phone sees a person's look pictures and removes one --
+    def test_kids_from_plex_list_pictures_play(self):
+        # 24.11: his Plex's children's films for her (genre / rating / a kids library), posters, pictures, one played on the TV
+        from unittest import mock
+        secs = {"MediaContainer": {"Directory": [{"key": "1", "type": "movie", "title": "Movies"}, {"key": "2", "type": "show", "title": "كرتون"}, {"key": "3", "type": "artist", "title": "Music"}]}}
+        lib = {"1": [{"ratingKey": 11, "title": "Moana", "year": 2016, "Genre": [{"tag": "Animation"}], "thumb": "/t/11", "art": "/a/11"},
+                     {"ratingKey": 14, "title": "Heat", "year": 1995, "Genre": [{"tag": "Crime"}], "contentRating": "R", "thumb": "/t/14"},
+                     {"ratingKey": 15, "title": "Paddington", "year": 2014, "contentRating": "PG", "thumb": "/t/15"}],
+               "2": [{"ratingKey": 12, "title": "Bluey", "year": 2018, "thumb": "/t/12", "art": "/a/12"}]}
+        eps = {"MediaContainer": {"Metadata": [{"ratingKey": 121, "viewCount": 1, "thumb": "/e/1"}, {"ratingKey": 122, "thumb": "/e/2"}]}}
+        calls = []
+        def get(base, path, t=10, method="GET", raw=False):
+            calls.append(path)
+            if raw: return b"\xff\xd8" + b"j" * 50
+            if path == "/library/sections": return json.dumps(secs)
+            if path.startswith("/library/sections/"): return json.dumps({"MediaContainer": {"Metadata": lib[path.split("/")[3]]}})
+            if path.endswith("/allLeaves"): return json.dumps(eps)
+            raise AssertionError(path)
+        played, ev = [], []
+        agent._kids.update(at=0.0, list=[], posters={})
+        with mock.patch.object(agent, "_plex_conf", return_value={"base": "http://plex"}), mock.patch.object(agent, "_plex_get", get), \
+             mock.patch.object(agent, "plex_resume", lambda rk, o=0: played.append(rk) or "✓ شغال"), \
+             mock.patch.object(agent, "clips_his_tv", lambda w: ev.append(w)), mock.patch.object(agent, "house_event", lambda *a: None), \
+             mock.patch.object(agent, "_live_pid", return_value=None):
+            a = self.ctl_op({"op": "farida_kids"}, lan=False)["farida_kids"]          # her tablet (not the phone's Wi-Fi guard)
+            self.assertEqual(sorted(x["title"] for x in a), ["Bluey", "Moana", "Paddington"])  # «Heat» (R, crime) isn't for them
+            self.assertTrue(all(x["img"].startswith("data:image/jpeg;base64,") for x in a))
+            self.assertEqual([x["title"] for x in self.ctl_op({"op": "farida_kids", "q": "موانا"})["farida_kids"]], [])
+            self.assertEqual([x["title"] for x in self.ctl_op({"op": "farida_kids", "q": "blu"})["farida_kids"]], ["Bluey"])
+            self.assertEqual(len(self.ctl_op({"op": "farida_kids", "random": True, "n": 2})["farida_kids"]), 2)
+            n = len([c for c in calls if c == "/library/sections"]); self.assertEqual(n, 1)         # the list stays in RAM
+            p = self.ctl_op({"op": "farida_kid_pics", "key": "12"})["farida_kid_pics"]
+            self.assertEqual((p["title"], len(p["pics"])), ("Bluey", 4))
+            self.assertIn("error", self.ctl_op({"op": "farida_kid_pics", "key": "99"}))
+            r = self.ctl_op({"op": "farida_kid_play", "key": "12"})                  # a show: its next unwatched episode
+            self.assertEqual((r["ok"], played, ev), (True, ["122"], ["tv_resume"]))
+            self.ctl_op({"op": "farida_kid_play", "key": "11"}); self.assertEqual(played[-1], "11")
+            self.assertFalse(self.ctl_op({"op": "farida_kid_play", "key": "99"})["ok"])
+        agent._kids.update(at=0.0, list=[], posters={})
+
     def test_look_pictures_list_and_remove(self):
         import base64 as b64
         jpg = b64.b64encode(b"\xff\xd8\xff\xe0" + b"x" * 300).decode()

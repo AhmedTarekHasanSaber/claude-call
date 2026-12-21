@@ -182,6 +182,53 @@
         o.e = eyes(); o.p = Array.from({ length: 14 }, (_, i) => ({ d: R(.15, .5), side: i % 2 ? 1 : -1, a: R(0, Math.PI * 2), r: R(1.2, 1.9), s: R(8, 16) })); },
       draw(o, t) { for (const p of o.p) { const k = Math.max(0, (t - p.d) / (1 - p.d)); if (!k) continue; const e = o.e[p.side < 0 ? 0 : 1];
         ctx.fillStyle = `rgba(${GOLD},${bump(k)})`; spark(e.x + Math.cos(p.a) * e.a * p.r, e.y + Math.sin(p.a) * e.b * p.r * .8, p.s * bump(k)); } } },
+    // ---- 24.11 (Dec 21 «طور من الحركات و الانيميشن اللي بتعملهم بوشها بالذات للاطفال»): for the children
+    // balloons: coloured balloons on strings float up past her eyes
+    balloons: { dur: 4200, start(o) { F().set("excited", 2000); F().bounce();
+        const C = [PINK, CYAN, GOLD, "140,120,255", "120,230,140", "255,140,80"];
+        o.p = Array.from({ length: 9 }, (_, i) => ({ x: W * (.08 + i * .105) + R(-20, 20), d: R(0, .3), r: R(26, 40), c: C[i % C.length], sw: R(0, 6) })); },
+      draw(o, t, ms) { for (const p of o.p) { const k = Math.max(0, (t - p.d) / (1 - p.d)); if (!k) continue;
+        const y = H + p.r * 2 - k * (H + p.r * 5), x = p.x + Math.sin(ms / 600 + p.sw) * 18;
+        ctx.strokeStyle = "rgba(230,230,240,.7)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y + p.r * 1.15);
+        ctx.quadraticCurveTo(x + Math.sin(ms / 300 + p.sw) * 10, y + p.r * 2, x, y + p.r * 2.8); ctx.stroke();
+        const g = ctx.createRadialGradient(x - p.r * .35, y - p.r * .4, 2, x, y, p.r * 1.2);
+        g.addColorStop(0, `rgb(${mixW(p.c, .55)})`); g.addColorStop(1, `rgb(${p.c})`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, p.r * .85, p.r * 1.1, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x - 5, y + p.r * 1.15); ctx.lineTo(x + 5, y + p.r * 1.15); ctx.lineTo(x, y + p.r * 1.02); ctx.fill(); } } },
+    // bubbles: soap bubbles rise and pop
+    bubbles: { dur: 4000, start(o) { F().set("pleased", 2500); o.p = Array.from({ length: 16 }, () => ({ x: R(.1, .9) * W, d: R(0, .45), r: R(10, 30), sw: R(0, 6), pop: R(.65, 1) })); },
+      draw(o, t, ms) { for (const p of o.p) { const k = Math.max(0, (t - p.d) / (1 - p.d)); if (!k) continue;
+        const x = p.x + Math.sin(ms / 500 + p.sw) * 22, y = H - k * H * .95;
+        if (k < p.pop) { ctx.strokeStyle = `rgba(${CYAN},.7)`; ctx.fillStyle = `rgba(${mixW(CYAN, .6)},.12)`; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath(); ctx.arc(x - p.r * .35, y - p.r * .35, p.r * .18, 0, Math.PI * 2); ctx.fill(); }
+        else { const q = Math.min(1, (k - p.pop) / .08); if (q >= 1) continue; ctx.fillStyle = `rgba(${CYAN},${1 - q})`;
+          for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.arc(x + Math.cos(a) * p.r * (1 + q), y + Math.sin(a) * p.r * (1 + q), 2.5, 0, Math.PI * 2); ctx.fill(); } } } } },
+    // tongue: a silly face, her tongue out under her eyes, wiggling
+    tongue: { dur: 2600, start(o) { const f = F(); f.set("wink", 2400); f.bounce(); o.e = eyes(); },
+      draw(o, t, ms) { const m = mid(o.e), k = bump(Math.min(1, t * 1.15)), w = m.s * .55, h = m.s * .75 * k;
+        if (h < 2) return;
+        const x = m.x + Math.sin(ms / 120) * m.s * .08, y = m.y + m.s * 1.1;
+        ctx.fillStyle = "rgb(255,120,150)"; ctx.beginPath(); ctx.moveTo(x - w / 2, y);
+        ctx.lineTo(x - w / 2, y + h - w / 2); ctx.arc(x, y + h - w / 2, w / 2, Math.PI, 0, true); ctx.lineTo(x + w / 2, y); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(200,60,100,.8)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y + 4); ctx.lineTo(x, y + h * .7); ctx.stroke();
+        ctx.strokeStyle = `rgba(${herColor()},.9)`; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - w * .9, y); ctx.quadraticCurveTo(x, y + 8, x + w * .9, y); ctx.stroke(); } },
+    // peekaboo: two hands come over her eyes, then open: «بخ!»
+    peekaboo: { dur: 3000, start(o) { const f = F(); o.e = eyes(); o.col = herColor(); at(1500, () => { f.set("surprised", 500); at(500, () => { f.set("joy", 1200); f.bounce(); }); }); },
+      draw(o, t) { const cover = t < .5 ? ease(t / .3) : 1 - ease((t - .5) / .2); if (cover < .01) return;
+        for (const e of o.e) { const s = Math.max(40, e.b * 1.6), y = e.y + e.b * 1.3 + (1 - cover) * s;
+          ctx.save(); ctx.translate(e.x, y); ctx.globalAlpha = cover; ctx.fillStyle = `rgb(${mixW(o.col, .25)})`; handPath(s); ctx.restore(); } } },
+    // fireworks: bursts of colour around her
+    fireworks: { dur: 3600, start(o) { F().set("excited", 2200); const C = [PINK, CYAN, GOLD, "140,120,255", "120,230,140"];
+        o.p = Array.from({ length: 6 }, (_, i) => ({ x: R(.1, .9) * W, y: R(.08, .4) * H, d: i * .12, c: C[i % C.length] })); },
+      draw(o, t) { for (const p of o.p) { const k = Math.max(0, (t - p.d) / .45); if (!k || k > 1) continue; const r = ease(k) * Math.min(W, H) * .16;
+        ctx.fillStyle = `rgba(${p.c},${1 - k})`;
+        for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r + k * k * 30, 3.5 * (1 - k * .5), 0, Math.PI * 2); ctx.fill(); } } } },
+    // rainbow: an arc of colours over her eyes, then it fades
+    rainbow: { dur: 3400, start(o) { F().set("happy", 3000); F().bounce(); o.e = eyes(); },
+      draw(o, t) { const m = mid(o.e), a = bump(t), R0 = Math.min(W * .45, m.s * 3.2), C = ["255,80,80", "255,160,60", GOLD, "120,230,140", CYAN, "140,120,255"];
+        const span = Math.PI * Math.min(1, t * 2.2);
+        C.forEach((c, i) => { ctx.strokeStyle = `rgba(${c},${a * .85})`; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(m.x, m.y + m.s * .9, R0 - i * 10, Math.PI, Math.PI + span); ctx.stroke(); }); } },
   };
   X.names = Object.keys(LIB);
   const ALIAS = { yawning: "yawn", hearts: "love", heart: "love", notes: "music", dance: "music", party: "confetti", celebrate: "confetti",

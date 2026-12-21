@@ -7,7 +7,7 @@ Flow:  phone --signed command--> <channel>-cmd --> agent --> `claude -p` in ./wo
        phone --signed follow-up--> <channel>-a --> agent resumes the same Claude session
 Anything that changes state goes through hook.py, which rings the phone for approval.
 """
-import base64, collections, glob, hashlib, json, os, re, shlex, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+import base64, collections, glob, hashlib, json, os, random, re, shlex, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -3332,10 +3332,14 @@ def _live_start(on_tv):
         return _live_fail("مفيش لينكات الكاميرات لسه، بجهّزها", f"{RTSP_FILE}: {e}.")
     try: labels = {c.get("name"): c.get("label") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if not c.get("off")}
     except (OSError, ValueError): labels = {}
+    fell = False
     if on_tv and cam_set().get("live_player") != "vlc" and _tv_app_ready():   # Claude TV: straight from the cameras, under a second behind
         r = _live_app(urls, labels)
+        if not r:   # Dec 21 he said «بتستعمل vlc مع ان ال configuration … claude tv app»: a TV just woken often has no
+            # picture in Claude TV's first 25 s (its Wi-Fi comes up late), so it gets a second go before VLC
+            cam_log("live view: Claude TV once more before VLC"); time.sleep(4); r = _live_app(urls, labels)
         if r: return r
-        cam_log("live view: the NAS's stream in VLC instead")
+        cam_log("live view: the NAS's stream in VLC instead"); fell = True
     errs = {}
     voiced = set()   # cameras that send sound: heard in the backup view too (it carried only silence before Dec 15)
     def answers(n, u):
@@ -3426,7 +3430,8 @@ def _live_start(on_tv):
     cam_log(f"live view on TV: {', '.join(c[0] for c in cams)} ({up[:40]})")
     problem_ok("live-tv")
     threading.Thread(target=_live_watch, args=(live["p"],), daemon=True).start()
-    return f"البث الحي شغال على التلفزيون: {len(cams)} كاميرا ({', '.join(labels.get(c[0]) or c[0] for c in cams)})"
+    return f"البث الحي شغال على التلفزيون: {len(cams)} كاميرا ({', '.join(labels.get(c[0]) or c[0] for c in cams)})" + (
+        " — بـ VLC، لأن Claude TV ماجابش صورة مرتين" if fell else "")
 
 def _live_watch(p):
     """Stop the stream when the TV leaves the player (back, home, another app) or the time is up."""
@@ -7903,6 +7908,7 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "oq", "nu", "sw", "oall", "nr", "wc", "wr", "wrl", "wre",   # 22.5 wr/wrl/wre: written talks, lines, last error; 22.4: talks closed with no reply, her name refused after 3 unanswered
                "off", "offn", "hc", "hcn", "sp", "spl", "spn",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
+               "kid",   # 24.11: children's films played . posters shown . posters tapped . cameras on the TV by her
                "nsc", "mfc",   # 24.9: «commands» kept on the tablet (hers to do, not sent to the house); make_faces shows
                "wrm", "lat",   # 24.8: warm sessions made.used.dropped; medians: connect ms . her first sound after her name ms
                "act",   # 24.7: the last of his phone's commands she carried out (farida_act ids)
@@ -8737,7 +8743,7 @@ def farida_devices_in(obj):
         if isinstance(p, dict) and p.get("id") == rid: got.update(p); ev.set()   # (the desk's «-go» stays out)
     threading.Thread(target=devices, args=({"id": rid, "kind": "devices", "command": json.dumps(obj, ensure_ascii=False), "_farida": True},),
                      kwargs={"out": out}, daemon=True).start()
-    if not ev.wait(120 if obj.get("op") == "act" else 25): return 504, {"id": rid, "kind": "devices", "error": "الـ NAS لسه مارَدّش"}
+    if not ev.wait(120 if obj.get("op") in ("act", "farida_kid_play") else 25): return 504, {"id": rid, "kind": "devices", "error": "الـ NAS لسه مارَدّش"}
     return 200, got
 
 def _farida_hb():
@@ -8983,6 +8989,101 @@ def _farida_pic_del(pid, k):
     _pic_rm(k)
     diag(f"farida people: one look removed from the phone ({len(p['lk'])} left)")
     return _farida_pics(pid)
+
+# ---- 24.11 (Dec 21, he said: «تشغل فيلم كارتون للاولاد فالبيت علي برنامج plex سواء عشوائي او من اختيارهم و تتفاعل
+# معاهم و تطلعلهم صور مثلا من الافلام تعرضها عليهم»): his Plex's children's films and shows for فريدة (animation /
+# family / kids genres, a children's rating, or a library named for them), a poster each (≤ 40 KB, kept in RAM), a few
+# pictures of one (its backdrop, poster, episodes), and one played on the TV through the same path as his phone's
+# «كمّل» (plex_resume; a show plays its next unwatched episode). Nothing is written to the disks.
+_KIDS_GENRE = re.compile(r"anim|family|kids|child|cartoon|رسوم|أطفال|اطفال|كرتون|عائل", re.I)
+_KIDS_RATING = {"G", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "PG", "U", "0+", "3+", "6+", "7+", "ATP", "Tous publics"}
+_kids = {"at": 0.0, "list": [], "posters": {}, "lock": threading.Lock()}
+
+def _kids_norm(t):
+    return re.sub(r"[\u064B-\u0652\u0640]", "", str(t or "")).replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ة", "ه").replace("ى", "ي").lower().strip()
+
+def _kids_all():
+    """[{key, type, title, year, sum}] of the children's items in his Plex (6 h in RAM); [] when Plex isn't there"""
+    with _kids["lock"]:
+        if _kids["list"] and time.time() - _kids["at"] < 6 * 3600: return _kids["list"]
+        c = _plex_conf()
+        if not c: return []
+        out, seen = [], set()
+        try: secs = (json.loads(_plex_get(c["base"], "/library/sections")).get("MediaContainer") or {}).get("Directory") or []
+        except Exception as e: diag("farida kids: plex sections: " + _mask(str(e))[:100]); return _kids["list"]
+        for sec in secs:
+            if sec.get("type") not in ("movie", "show"): continue
+            kidsec = bool(_KIDS_GENRE.search(str(sec.get("title") or "")))
+            try: items = (json.loads(_plex_get(c["base"], f"/library/sections/{sec.get('key')}/all", t=30)).get("MediaContainer") or {}).get("Metadata") or []
+            except Exception as e: diag("farida kids: plex library: " + _mask(str(e))[:100]); continue
+            for m in items:
+                genres = " ".join(g.get("tag", "") for g in m.get("Genre") or [])
+                if not (kidsec or _KIDS_GENRE.search(genres) or str(m.get("contentRating") or "") in _KIDS_RATING): continue
+                same = (_kids_norm(m.get("title")), m.get("year"))
+                if same in seen or not m.get("ratingKey"): continue
+                seen.add(same)
+                out.append({"key": str(m["ratingKey"]), "type": m.get("type") or sec.get("type"), "title": str(m.get("title") or "")[:60],
+                            "year": m.get("year") or 0, "sum": str(m.get("summary") or "")[:200], "thumb": m.get("thumb") or "", "art": m.get("art") or ""})
+        _kids.update(at=time.time(), list=out)
+        diag(f"farida kids: {len(out)} children's films and shows in Plex")
+        return out
+
+def _kids_img(path, w, h, most=40000):
+    c = _plex_conf()
+    if not c or not path: return None
+    try:
+        b = _plex_get(c["base"], f"/photo/:/transcode?width={w}&height={h}&minSize=1&upscale=1&quality=70&url=" + urllib.parse.quote(path), raw=True)
+        return "data:image/jpeg;base64," + base64.b64encode(b).decode() if b and len(b) <= most else None
+    except Exception: return None
+
+def farida_kids(q="", n=8, rand=False):
+    """children's films / shows matching q (or random / newest first), with posters: [{key, type, title, year, sum, img}]"""
+    items = _kids_all()
+    if q:
+        nq = _kids_norm(q); words = [w for w in nq.split() if len(w) > 1]
+        items = [x for x in items if nq in _kids_norm(x["title"]) or (words and all(w in _kids_norm(x["title"] + " " + x["sum"]) for w in words))]
+    elif rand: items = random.sample(items, min(len(items), max(1, min(int(n or 8), 12))))
+    out = []
+    for x in items[:max(1, min(int(n or 8), 12))]:
+        if x["key"] not in _kids["posters"]:
+            if len(_kids["posters"]) > 300: _kids["posters"].clear()
+            _kids["posters"][x["key"]] = _kids_img(x["thumb"], 150, 225)
+        out.append({k: x[k] for k in ("key", "type", "title", "year", "sum")} | {"img": _kids["posters"][x["key"]]})
+    return out
+
+def farida_kid_pics(key):
+    """a few pictures of one item: its backdrop, its poster, and for a show some of its episodes' pictures (≤ 4)"""
+    x = next((i for i in _kids_all() if i["key"] == str(key)), None)
+    if not x: raise ValueError("مش لاقية الفيلم ده")
+    pics = [p for p in (_kids_img(x["art"], 640, 360, 90000), _kids_img(x["thumb"], 300, 450, 70000)) if p]
+    if x["type"] == "show":
+        c = _plex_conf()
+        try:
+            eps = (json.loads(_plex_get(c["base"], f"/library/metadata/{x['key']}/allLeaves")).get("MediaContainer") or {}).get("Metadata") or []
+            for e in random.sample(eps, min(3, len(eps))):
+                p = _kids_img(e.get("thumb"), 640, 360, 90000)
+                if p: pics.append(p)
+        except Exception: pass
+    return {"key": x["key"], "title": x["title"], "pics": pics[:4]}
+
+def farida_kid_play(key):
+    """play one on the TV (a show: its next unwatched episode, else a random one) → what really happened"""
+    x = next((i for i in _kids_all() if i["key"] == str(key)), None)
+    if not x: return "مش لاقية الفيلم ده في Plex"
+    rk = x["key"]
+    if x["type"] == "show":
+        c = _plex_conf()
+        try:
+            eps = (json.loads(_plex_get(c["base"], f"/library/metadata/{rk}/allLeaves")).get("MediaContainer") or {}).get("Metadata") or []
+            if not eps: return "المسلسل ده مالوش حلقات"
+            new = [e for e in eps if not e.get("viewCount")]
+            rk = str((new[0] if new else random.choice(eps)).get("ratingKey"))
+        except Exception as e: return "Plex مارَدّش: " + _mask(str(e))[:60]
+    if (live["p"] and live["p"].poll() is None) or live.get("app") or _live_pid():   # the cameras were on it: the TV is theirs now
+        _tvo_drop(); live_stop("فريدة شغّلت كرتون", restore=False)
+    clips_his_tv("tv_resume")
+    house_event("tv", "فريدة شغّلت «" + x["title"] + "» على التلفزيون")
+    return plex_resume(rk, 0)
 
 def _farida_forget(pid):
     """The phone's «انساه»: out of the backup now, and into conf "forget" (v bumps) so the tablet drops him too. → found"""
@@ -11308,6 +11409,12 @@ def devices(msg, out=None):
             v, changed = _farida_conf_set(req.get("conf"))
             st({"id": rid, "kind": "devices", "result": "✓ إعدادات فريدة وصلت للـ NAS" if changed else "✓ إعدادات فريدة زي ما هي على الـ NAS",
                 "farida_conf": {"v": v, "key": bool(_farida_conf()["key"])}, "state": devices_state()}); return
+        if op in ("farida_kids", "farida_kid_pics", "farida_kid_play"):   # 24.11: children's films in Plex (her tools, his phone too)
+            try:
+                if op == "farida_kids": st({"id": rid, "kind": "devices", "farida_kids": farida_kids(str(req.get("q") or "")[:60], req.get("n") or 8, bool(req.get("random")))}); return
+                if op == "farida_kid_pics": st({"id": rid, "kind": "devices", "farida_kid_pics": farida_kid_pics(req.get("key"))}); return
+                r = farida_kid_play(req.get("key")); st({"id": rid, "kind": "devices", "result": r, "ok": r.startswith("✓")}); return
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
         if op in ("farida_pics", "farida_pic_del"):   # 24.10: a person's look pictures on his phone (the home Wi-Fi only)
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")

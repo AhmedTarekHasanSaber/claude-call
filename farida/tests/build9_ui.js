@@ -34,6 +34,15 @@ async function open(ctx, nas, query) {
       if (nas.down) return route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"no nas"}' });
       if (req.method() === 'POST' && q === 'farida/think') { nas.think = (nas.think || []).concat([JSON.parse(req.postData() || '{}')]); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'الساعة 3:20 العصر يا كابتن.', by: 'nas' }) }); }
       if (req.method() === 'POST' && q === 'farida/hear' && nas.hearName) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'فريدة الساعة كام', raw: 'فريدة الساعة كام', name: true, v: 2, why: 'ok' }) });
+      if (req.method() === 'POST' && q === 'farida/devices') {   // 24.11: her children's films from the house's Plex, the cameras on the TV
+        const o = JSON.parse(req.postData() || '{}'); nas.devs = (nas.devs || []).concat([o]);
+        const POSTER = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==';
+        const body = o.op === 'farida_kids' ? { farida_kids: [{ key: '11', type: 'movie', title: 'Moana', year: 2016, img: POSTER }, { key: '12', type: 'show', title: 'Bluey', year: 2018, img: POSTER }, { key: '13', type: 'movie', title: 'Cars', year: 2006, img: null }] }
+          : o.op === 'farida_kid_pics' ? { farida_kid_pics: { key: o.key, title: 'Moana', pics: [POSTER, POSTER] } }
+          : o.op === 'farida_kid_play' ? { result: '✓ كمّل على التلفزيون من مكان ما وقفت', ok: true }
+          : o.op === 'act' ? { result: o.what === 'live_on' ? 'البث شغال على التلفزيون' : 'البث اتقفل' } : { ok: true };
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({ kind: 'devices' }, body)) });
+      }
       if (req.method() === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
       if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.conf) });
       if (q === 'farida/hb') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000 }) });
@@ -456,6 +465,32 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   });
   check(lk.keys.length === 3 && new Set(lk.keys).size === 3 && lk.same && /^[a-z0-9]+$/.test(lk.keys[0]) && JSON.stringify(lk.cp) === JSON.stringify(lk.keys), 'I12: each look has a steady key, sent with the backup: ' + JSON.stringify(lk));
   check(lk.n1 === 1 && JSON.stringify(lk.left) === JSON.stringify([lk.keys[0], lk.keys[2]]) && lk.last === 1 && /^\d+\.\d+\.\d+$/.test(lk.lp), 'I12: a look removed on his phone goes from her too, never the last: ' + JSON.stringify(lk));
+  // I13. 24.11 («تشغل البث الحي للكاميرات عالتلفزيون … فيلم كارتون للاولاد … علي plex … و تطلعلهم صور من الافلام … الحركات
+  //      … للاطفال»): her tools reach the NAS; posters on her screen (a tap plays it), pictures one after the other; the
+  //      children's animations play; a «command» about cartoons / the cameras on the TV is hers
+  nas.devs = [];
+  const kd = await page.evaluate(async () => {
+    const r = {};
+    r.list = (await Talk.tool({ name: 'cartoon', args: { action: 'list', random: true } })).result;
+    r.posters = document.querySelectorAll('#kids .pc').length; r.imgs = document.querySelectorAll('#kids .pc img').length;
+    r.play = (await Talk.tool({ name: 'cartoon', args: { action: 'play', number: 2 } })).result;
+    r.marked = (document.querySelector('#kids .pc.pick .n') || {}).textContent;
+    Kids.posters(Talk.S.kidsList); document.querySelector('#kids .pc[data-i="0"]').click(); await new Promise((ok) => setTimeout(ok, 300));
+    r.pics = (await Talk.tool({ name: 'cartoon', args: { action: 'pictures', number: 1 } })).result;
+    await new Promise((ok) => setTimeout(ok, 600)); r.slide = !!document.querySelector('#kids .slide.on');
+    r.cams = (await Talk.tool({ name: 'tv_cameras', args: { on: true } })).result;
+    r.asks = ['شغّلي كرتون للعيال', 'شغلي الكاميرات على التلفزيون'].map(Talk.tabletAsk);
+    const n0 = Fx.count; r.fx = ['balloons', 'bubbles', 'tongue', 'peekaboo', 'fireworks', 'rainbow'].map((n) => Fx.names.includes(n));
+    Talk.makeFaces('party'); await new Promise((ok) => setTimeout(ok, 1200)); r.played = Fx.count - n0;
+    const d = FaridaTablet.tools('x')[0].functionDeclarations.map((x) => x.name); r.tools = ['tv_cameras', 'cartoon'].every((n) => d.includes(n));
+    r.hb = Talk.hb().kid; Kids.hide();
+    return r;
+  });
+  const ops = (nas.devs || []).map((o) => o.op + (o.what ? ':' + o.what : '') + (o.key ? ':' + o.key : ''));
+  check(/1\) Moana/.test(kd.list) && /2\) Bluey/.test(kd.list) && kd.posters === 3 && kd.imgs === 2 && /Bluey/.test(kd.play) && kd.marked === 'Bluey', 'I13: posters on her screen, «number 2» plays: ' + JSON.stringify(kd));
+  check(/صور/.test(kd.pics) && kd.slide && /البث/.test(kd.cams) && JSON.stringify(kd.asks) === '["cartoon","tv_cameras"]' && kd.tools, 'I13: pictures, the cameras on the TV, her tools: ' + JSON.stringify(kd));
+  check(kd.fx.every(Boolean) && kd.played >= 1 && /^\d+\.\d+\.\d+\.\d+$/.test(kd.hb), 'I13: the children\'s animations: ' + JSON.stringify(kd));
+  check(JSON.stringify(ops) === JSON.stringify(['farida_kids', 'farida_kid_play:12', 'farida_kid_play:11', 'farida_kid_pics:11', 'act:live_on']), 'I13: what reached the NAS (a tapped poster plays): ' + JSON.stringify(ops));
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));
   check(perrs.length === 0, 'no part errors: ' + JSON.stringify(perrs).slice(0, 600));
   await b.close();

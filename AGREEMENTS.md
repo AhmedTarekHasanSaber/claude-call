@@ -1708,6 +1708,21 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     null = no picture), `farida_pic_del` {id, k}: the look (numbers + picture) leaves the list, its key goes into the
     person's `drop` (≤ 40) so a later backup never brings it back and the tablet drops it too (`applyDrops`, heartbeat
     `lp` sent.dropped.waiting); the last look is refused («امسح الشخص نفسه»). Tests: test_farida2 (pictures), build9_ui I12.
+    24.11 (versionCode 40, Dec 21, he said: «طور فريده تاخد اوامر زي انها تشغل البث الحي للكاميرات عالتلفزيون او انها تشغل
+    فيلم كارتون للاولاد فالبيت علي برنامج plex سواء عشوائي او من اختيارهم و تتفاعل معاهم و تطلعلهم صور … و طور من الحركات
+    و الانيميشن اللي بتعملهم بوشها بالذات للاطفال»): her tool `tv_cameras` {on} → op act live_on / live_off (only when he
+    or someone asks her, never as a test); her tool `cartoon` {action list / play / pictures, query, key, number, random}
+    → NAS ops `farida_kids` / `farida_kid_pics` / `farida_kid_play` (allowed from her and his phone): his Plex's movie /
+    show libraries filtered to children (animation / family / kids genres, a children's rating, or a library named for
+    them), list + posters kept in RAM 6 h (nothing on the disks), a show plays its next unwatched episode, the live view
+    stops first, the TV goes through `clips_his_tv("tv_resume")` + `plex_resume`. Her screen (`kids.js`): a numbered
+    poster row (a child taps one → it plays and she's told), pictures as a slideshow. New animations: balloons, bubbles,
+    tongue, peekaboo, fireworks, rainbow; `make_faces` styles silly / party / peekaboo. Heartbeat `kid`
+    plays.posters-shown.taps.cams. Tests: test_farida2 (kids from Plex), build9_ui I13.
+    Fix the same day (he said «لما بطلب تشغل الكاميرات عالتلفزيون بتستعمل vlc مع ان ال configuration … claude tv app»):
+    at 17:33 the TV had just woken and Claude TV showed no picture in its 25 s, so the NAS went to VLC silently. Now, with
+    `live_player` claude, Claude TV gets a second go before VLC, and when VLC is used after all the answer says so
+    («بـ VLC، لأن Claude TV ماجابش صورة مرتين»). Test: test_agent `test_claude_tv_gets_a_second_go_before_vlc`.
     24.5b (versionCode 36): `FacesCore.sameName` ignores spaces too (and diacritics, أ/ا ى/ي ة/ه as before), the same rule as his phone's picker (farida-mobile UI 279), so what the phone says will join, the tablet joins.
 - **His asks of Dec 20 night (after 22.1; «لما تخلص التحديث السريع الاول قولي و بعدها ابدا فاللي تحت ده»)**:
   (1) she knows HIM again and shows it: happy when she sees him, sad when he leaves, bored when idle long (moods from her

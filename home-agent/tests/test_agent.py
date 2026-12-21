@@ -664,6 +664,21 @@ class LiveOnClaudeTv(unittest.TestCase):
         self.assertIsNone(agent._live_app(self.urls, {}))
         self.assertEqual(agent.live["app"], 0); self.assertIn(("close", agent.TV_APP), self.cmds)
 
+    def test_claude_tv_gets_a_second_go_before_vlc(self):
+        # Dec 21 «بتستعمل vlc مع ان ال configuration … claude tv app»: a just-woken TV without a picture the first time
+        # is asked again; VLC only after two misses (and then the answer says so)
+        tries = []
+        real = (agent._live_app, agent._tv_app_ready, agent.RTSP_FILE)
+        def app(urls, labels):
+            tries.append(1); return None if len(tries) == 1 else "البث الحي شغال على التلفزيون: 2 كاميرا"
+        f = os.path.join(agent.CLIPS, "rtsp.json"); json.dump(self.urls, open(f, "w"))
+        agent._live_app, agent._tv_app_ready, agent.RTSP_FILE = app, (lambda: True), f
+        try: r = agent._live_start(True)
+        finally: agent._live_app, agent._tv_app_ready, agent.RTSP_FILE = real
+        self.assertEqual((len(tries), r), (2, "البث الحي شغال على التلفزيون: 2 كاميرا"))
+        self.assertIn("live view: Claude TV once more before VLC", self.logs)
+        self.assertNotIn("live view: the NAS's stream in VLC instead", self.logs)
+
     def test_he_left_it(self):
         self.st.update(on=True, focus="com.netflix/.Main", vol="9")
         self.st["pics"] = ["I/ClaudeTV( 99): picture Cam3"]

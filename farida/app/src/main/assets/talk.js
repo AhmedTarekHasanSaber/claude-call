@@ -1428,6 +1428,8 @@
   function tabletAsk(c) {
     const t = String(c || "");
     if (/اكس ?او|إكس ?أو|x ?o\b|tic.?tac/i.test(t)) return "tictactoe";
+    if (/كرتون|كارتون|cartoon/i.test(t)) return "cartoon";   // 24.11: Plex through her own tool (posters on her screen)
+    if (/كاميرا|كاميرات|البث/.test(t) && /تلفزيون|التي ?في|tv/i.test(t)) return "tv_cameras";
     if (/ارسم|رسمة|ترسم|نرسم/.test(t)) return "draw";
     if (/صوّ?ر(ني|ي|ينا|نا)|خدي صورة|selfie|سيلفي/.test(t)) return "take_photo";
     if (/وش|وشوش|تعبير|عين(ي|ك|يكي)|ضحك|تضحك|اضحك|هزار|تهزر|اطفال|أطفال|العيال|تفاعل|اتفاعل|حرك(ة|ات)|ترقص|ارقص|بوسة|غمز/.test(t) && !/تلفزيون|التي ?في|tv/i.test(t)) return "make_faces";
@@ -1441,6 +1443,9 @@
     scary: [["suspicious", "look_around"], ["angry", "shiver"], ["scared", "peek"], ["surprised", "surprised"], ["joy", "giggle"]],
     crazy: [["dizzy", "dizzy"], ["excited", "confetti"], ["wink", "sneeze"], ["surprised", "stars"], ["dizzy", "giggle"], ["joy", "bounce"]],
     copy: [["curious", "look_around"], ["listening", "peek"], ["wink", "wink"], ["happy", "giggle"]],
+    silly: [["wink", "tongue"], ["dizzy", "dizzy"], ["joy", "tongue"], ["happy", "giggle"]],
+    party: [["excited", "balloons"], ["joy", "fireworks"], ["happy", "confetti"], ["pleased", "rainbow"]],
+    peekaboo: [["curious", "peekaboo"], ["", ""], ["", ""], ["joy", "giggle"], ["happy", "bubbles"]],
   };
   function makeFaces(style) {
     const seq = FACES[style] || FACES.funny, F = window.Face;
@@ -1452,6 +1457,56 @@
     }, i * 950));
     S.faces = (S.faces || 0) + 1;
     return { result: "ok", scheduling: "SILENT" };
+  }
+  // ---- 24.11: children's films from the house's Plex (the NAS), posters and pictures on her screen (kids.js)
+  S.kidsList = [];
+  if (window.Kids) Kids.onPick = (x) => {   // a child tapped a poster: it plays, and she hears which one
+    kidPlay(x).then((r) => { if (S.state === "open" && S.live) S.live.sayWhenFree("(الطفل داس بإيده على «" + x.title + "» من البوسترات، واتشغّل على التلفزيون: " + r + ". اتفاعلي معاه بخفة.)", "kids-pick"); });
+  };
+  async function kidPlay(x) {
+    try { const b = await nasDevices({ op: "farida_kid_play", key: x.key }); S.kidsPlayed = (S.kidsPlayed || 0) + 1; return String(b.result || b.error || "").slice(0, 160); }
+    catch (e) { return "الـ NAS مارَدّش"; }
+  }
+  async function cartoon(a) {
+    const act = a.action || "list";
+    const pick = () => {
+      const l = S.kidsList;
+      if (a.key) return l.find((x) => String(x.key) === String(a.key)) || { key: String(a.key), title: "" };
+      if (a.number && l[a.number - 1]) return l[a.number - 1];
+      return null;
+    };
+    try {
+      if (act === "list") {
+        const b = await nasDevices({ op: "farida_kids", q: String(a.query || ""), random: !!a.random || !a.query, n: 8 });
+        const l = Array.isArray(b.farida_kids) ? b.farida_kids : [];
+        if (b.error) return { result: "مش قادرة أوصل لـ Plex: " + b.error };
+        if (!l.length) return { result: a.query ? "مفيش حاجة بالاسم ده في الكرتون اللي عندنا. جرّبي اسم تاني أو random." : "مش لاقية كرتون في Plex بتاع البيت." };
+        S.kidsList = l; if (window.Kids) Kids.posters(l);
+        return { result: "اتعرضوا على الشاشة بالأرقام: " + l.map((x, i) => (i + 1) + ") " + x.title + (x.year ? " (" + x.year + ")" : "") + " [key " + x.key + "]").join("، ") + ". اسأليهم يختاروا." };
+      }
+      if (act === "play") {
+        let x = pick();
+        if (!x && a.random) {
+          if (!S.kidsList.length) { const b = await nasDevices({ op: "farida_kids", random: true, n: 8 }); S.kidsList = Array.isArray(b.farida_kids) ? b.farida_kids : []; }
+          x = S.kidsList[Math.floor(Math.random() * S.kidsList.length)];
+        }
+        if (!x) return { result: "مين فيهم؟ قولي رقمه أو اسمه (اعرضي cartoon list الأول لو لسه)." };
+        if (window.Kids) Kids.mark(x.key);
+        const r = await kidPlay(x);
+        setTimeout(() => { if (window.Kids) Kids.hide(); }, 3000);
+        return { result: (x.title ? "«" + x.title + "»: " : "") + r };
+      }
+      if (act === "pictures") {
+        const x = pick() || S.kidsList[0];
+        if (!x) return { result: "أي فيلم؟ اعرضي cartoon list الأول." };
+        const b = await nasDevices({ op: "farida_kid_pics", key: x.key });
+        const p = b.farida_kid_pics;
+        if (!p || !p.pics || !p.pics.length) return { result: "مالقيتش صور للفيلم ده." };
+        if (window.Kids) Kids.pictures(p);
+        return { result: "بتتعرض " + p.pics.length + " صور من «" + p.title + "» على الشاشة دلوقتي. علّقي عليهم معاهم.", scheduling: "WHEN_IDLE" };
+      }
+    } catch (e) { return FV().nasError(e); }
+    return { result: "action: list أو play أو pictures" };
   }
   async function runTool(fc) {
     const a = fc.args || {};
@@ -1478,6 +1533,11 @@
     }
     // build 8 (Dec 20): her little animations (fx.js), drawing on her screen like Skydive, his drawings, a game (draw.js)
     if (fc.name === "make_faces") return makeFaces(a.style);
+    if (fc.name === "tv_cameras") {   // 24.11: the cameras live on the TV (his ask), or off
+      try { const b = await nasDevices({ op: "act", what: a.on === false ? "live_off" : "live_on" }); S.tvCams = (S.tvCams || 0) + 1; return { result: String(b.result || b.error || "ok").slice(0, 160) + ". قوليله ده في كلمة." }; }
+      catch (e) { return FV().nasError(e); }
+    }
+    if (fc.name === "cartoon") return await cartoon(a);
     if (fc.name === "animate") {
       const r = window.Fx ? Fx.play(a.name, { tool: true }) : false;
       return { result: r ? "ok" : "مش موجودة. الموجود: " + (window.Fx ? Fx.names.join(", ") : "-"), scheduling: "SILENT" };
@@ -1600,7 +1660,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), lat: med(S.lat.c) + "." + med(S.lat.a), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), lat: med(S.lat.c) + "." + med(S.lat.a), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
@@ -1637,7 +1697,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     S.live.sayWhenFree(text, key ? "plug-" + key : undefined); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, makeFaces, warmUp, dropWarm, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
+  window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, makeFaces, cartoon, warmUp, dropWarm, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,
