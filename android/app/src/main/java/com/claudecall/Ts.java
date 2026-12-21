@@ -75,5 +75,40 @@ public class Ts {
         catch (Throwable e) { return tsBase; }
     }
 
+    // Dec 21: at work on mobile data the app's Tailscale stopped reaching the NAS after the phone left the home Wi-Fi
+    // (3 hours of «الـ NAS مش بيرد»; the Tailscale app on the phone got through at once). tsnet inside an app gets no
+    // word of the network change, so it is started afresh: when the phone's network changes, and when the NAS hasn't
+    // answered through it for a minute. Its keys stay in files/tsnet, so a fresh start is back on the tailnet in seconds.
+    static volatile long restartAt = 0, badSince = 0;
+    static volatile String lastRestart = "";
+
+    /** Ends the ":ts" process and starts it again (at most every `gapMs`). */
+    static void restart(Context c, String why, long gapMs) {
+        long now = System.currentTimeMillis();
+        if (c == null || now - restartAt < gapMs) return;
+        restartAt = now; badSince = 0;
+        final Context a = c.getApplicationContext(); app = a;
+        try {
+            android.app.ActivityManager am = a.getSystemService(android.app.ActivityManager.class);
+            for (android.app.ActivityManager.RunningAppProcessInfo p : am.getRunningAppProcesses())
+                if (p.processName != null && p.processName.endsWith(":ts")) android.os.Process.killProcess(p.pid);
+        } catch (Throwable ignored) { }
+        new File(dir(a), "early_deaths").delete();   // ended on purpose: not one of its own early deaths
+        lastRestart = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(now)) + " " + why;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> start(a), 1500);
+    }
+
+    /** What a fetch to the NAS's Tailscale address did: no answer for a minute (and he is logged in) = start it afresh. */
+    static void note(Context c, boolean ok) {
+        long now = System.currentTimeMillis();
+        if (ok) { badSince = 0; return; }
+        if (badSince == 0) { badSince = now; return; }
+        if (now - badSince < 60_000) return;
+        String st = "";
+        try { st = new JSONObject(state()).optString("state"); } catch (Exception ignored) { }
+        if ("NeedsLogin".equals(st)) return;   // never logged in here: the Tailscale app / ntfy as before
+        restart(c, "no answer 1 min (" + st + ")", 5 * 60_000);
+    }
+
     static void logout() { try { get("/logout", 3000); } catch (Throwable ignored) { } }
 }

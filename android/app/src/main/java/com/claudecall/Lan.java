@@ -32,12 +32,17 @@ public class Lan {
         android.content.Context c = app;
         String lan = c == null ? "" : Prefs.lanBase(c), ts = c == null ? "" : Prefs.tsBase(c);
         if (!lan.isEmpty() && !ts.isEmpty() && url != null && url.startsWith(lan + "/")) {
-            String alt = Ts.base(ts) + url.substring(lan.length());   // the app's own Tailscale when it is up (Dec 15)
-            if (System.currentTimeMillis() < lanBadUntil) return fetch1(alt, body, timeoutMs);
-            String[] r = fetch1(url, body, Math.min(timeoutMs, 1500));
-            if (!"0".equals(r[0])) return r;
-            lanBadUntil = System.currentTimeMillis() + 60_000;
-            return fetch1(alt, body, timeoutMs);
+            if (System.currentTimeMillis() >= lanBadUntil) {
+                String[] r = fetch1(url, body, Math.min(timeoutMs, 1500));
+                if (!"0".equals(r[0])) return r;
+                lanBadUntil = System.currentTimeMillis() + 60_000;
+            }
+            String tb = Ts.base(ts), rest = url.substring(lan.length());   // the app's own Tailscale when it is up (Dec 15)
+            String[] r = fetch1(tb + rest, body, timeoutMs);
+            if (c != null) Ts.note(c, !"0".equals(r[0]));   // Dec 21: no answer through it for a minute = start it afresh
+            // its Tailscale says Running but nothing came back: the Tailscale app's own address, if that one is on
+            if ("0".equals(r[0]) && !tb.equals(ts)) r = fetch1(ts + rest, body, Math.min(timeoutMs, 4000));
+            return r;
         }
         return fetch1(url, body, timeoutMs);
     }

@@ -1,5 +1,5 @@
 {
- "versionCode": 43,
+ "versionCode": 44,
  "apk": "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/claude-call.apk",
- "notes": "اللغة: الإشعارات وصوت الموبايل بالإنجليزي لما تختار English"
+ "notes": "Tailscale اللي جوه البرنامج بيرجع لوحده لما تسيب واي فاي البيت أو النت يتغيّر"
 }

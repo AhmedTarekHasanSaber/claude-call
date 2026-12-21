@@ -242,11 +242,14 @@ public class ListenService extends Service {
             new Thread(this::lanLoop, "lan-listener").start();
         }
         Ts.start(this);   // Tailscale inside the app: lives as long as this listener (Dec 15)
+        watchNet();
         return START_STICKY;
     }
 
     @Override public void onDestroy() {
         try { unregisterReceiver(screenOff); } catch (Exception ignored) { }
+        try { if (netCb != null) getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(netCb); } catch (Exception ignored) { }
+        netCb = null;
         running = false;
         status = Prefs.t("متوقف", "Stopped");
         try { if (current != null) current.disconnect(); } catch (Exception ignored) { }
@@ -333,6 +336,25 @@ public class ListenService extends Service {
         return lanSeen.add(id);
     }
     static volatile boolean lanUp;
+
+    /** Dec 21: the app's Tailscale got stuck when the phone left the home Wi-Fi for mobile data. A new network (Wi-Fi ↔
+     *  mobile data) starts it afresh, and the home Wi-Fi address is tried again at once. */
+    private android.net.ConnectivityManager.NetworkCallback netCb;
+    private void watchNet() {
+        if (netCb != null) return;
+        final Context app = getApplicationContext();
+        netCb = new android.net.ConnectivityManager.NetworkCallback() {
+            android.net.Network last;
+            @Override public void onAvailable(android.net.Network n) {
+                boolean changed = last != null && !n.equals(last);
+                last = n;
+                if (!changed) return;
+                Lan.lanBadUntil = 0;
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Ts.restart(app, "network changed", 30_000), 4000);
+            }
+        };
+        try { getSystemService(android.net.ConnectivityManager.class).registerDefaultNetworkCallback(netCb); } catch (Exception e) { netCb = null; }
+    }
     private long lastFind;
 
     private void onQuestion(Question q) {

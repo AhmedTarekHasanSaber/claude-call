@@ -790,6 +790,13 @@ His words: «الهدف بتاعي اني اخلي كل حاجه قدر المس
   a relay, ~10 s; the page's `Lan.req` gave up at 4–8 s, and since the APK's listener kept reading the NAS, the NAS
   kept its heartbeat off ntfy. `Lan.req` now waits max(ms + 12 s, 20 s) unless the NAS answered on the home Wi-Fi in
   the last 3 min. Test: `web/tests/away_slow_ui.js`.
+- That wasn't all (Dec 21, he turned the Tailscale app on and it worked at once): the app's own Tailscale (tsnet in
+  ":ts") was stuck since the phone left the home Wi-Fi; an app's tsnet gets no word of a network change. APK 44:
+  `ListenService.watchNet` (default-network callback, ACCESS_NETWORK_STATE) starts it afresh 4 s after the network
+  changes (`Ts.restart`: ends the ":ts" process, forgives `early_deaths`, at most every 30 s) and tries the home Wi-Fi
+  again at once; `Lan.fetch` → `Ts.note`: no answer through it for a minute (and logged in) = start it afresh (at most
+  every 5 min); a stuck «Running» falls back to the Tailscale app's address. `tsState` has `restarted` (when, why).
+  Test: `android/tests/test_ts_recover.py`.
 
 ## Repair, not reports
 - Fix it yourself and check it worked (-diag / log / state). A problem fixed shows ✓ with how it was fixed, and the

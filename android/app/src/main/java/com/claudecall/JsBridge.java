@@ -204,7 +204,11 @@ public class JsBridge {
     }
     @JavascriptInterface public String getLanBase() { return Prefs.lanBase(a); }
     /** Tailscale inside the app (Dec 15): its state as JSON, a login (opens Tailscale's page once), a logout. */
-    @JavascriptInterface public String tsState() { Ts.start(a.getApplicationContext()); return Ts.state(); }
+    @JavascriptInterface public String tsState() {
+        Ts.start(a.getApplicationContext());
+        String s = Ts.state();
+        try { return Ts.lastRestart.isEmpty() ? s : new JSONObject(s).put("restarted", Ts.lastRestart).toString(); } catch (Exception e) { return s; }
+    }
     @JavascriptInterface public void tsLogin() {
         try { String u = new JSONObject(Ts.state()).optString("url"); if (u.startsWith("https://")) a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); }
         catch (Exception ignored) { }
