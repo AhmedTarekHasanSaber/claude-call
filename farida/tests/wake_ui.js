@@ -190,7 +190,7 @@ async function askedHer(page) {
   check(await sound() === sentA && await page.evaluate(() => !Talk.S.streaming), 'a short burst while she speaks (her echo) is not sent');
   await recv(page, { serverContent: { outputTranscription: { text: 'الساعة خمسة' }, turnComplete: true } });
   // 4. ~9 s (here 2.5 s) of quiet after her last word: the session closes, she goes to sleep; a face or a sound doesn't wake her
-  await silenceFor(page, 3600); await page.waitForTimeout(1500);
+  await silenceFor(page, 3600); await page.waitForFunction(() => Talk.state === 'idle' && Face.dozing, null, { timeout: 6000 }).catch(() => {});   // (2.5 s after her voice's end, by a clock of a second)
   const sl = await page.evaluate(() => ({ state: Talk.state, asleep: Talk.S.asleep, mode: Face.state, doze: Face.dozing, end: Talk.S.lastEnd, expr: Face.expression }));
   check(sl.state === 'idle' && sl.asleep && sl.mode === 'asleep' && sl.doze && sl.end === 'quiet', 'quiet → closed and asleep: ' + JSON.stringify(sl));
   await page.evaluate(() => Face.seen()); await page.waitForTimeout(1300);
@@ -698,11 +698,13 @@ async function askedHer(page) {
     bo2.opened = (await ws(p3)).length - w1;
     check(bo2.opened >= 1 && bo2.st !== 'idle' && bo2.why === '', 'a minute later her name opens a talk, and the backoff is over: ' + JSON.stringify(bo2));
     // (and once the refused voices are back, 10 min, she talks again in any case)
+    await silenceFor(p3, 1500);   // (his turn is over 0.9 s after his last word; the mic always runs on the tablet)
     await p3.waitForFunction(() => Talk.state === 'idle' && !Talk.S.netDown, null, { timeout: 30000 }).catch(() => {});
     await p3.evaluate(() => { Talk.S.aside = {}; localStorage.removeItem('faridaAside'); Talk.S.offUntil = 0; Talk.S.offWhy = ''; Talk.S.backoffTry = 0; });
     const w2 = (await ws(p3)).length;
     await say(p3, 900); await p3.waitForTimeout(700);
-    check((await ws(p3)).length === w2 + 1 && await p3.evaluate(() => Talk.state !== 'idle' && Talk.why() === ''), 'the voices back: her name opens a talk, the backoff is over');
+    const bo3 = await p3.evaluate(() => ({ st: Talk.state, why: Talk.why(), rest: Talk.S.models.length - Talk.voices().length, logs: Talk.S.logs.slice(-9) })); bo3.opened = (await ws(p3)).length - w2;
+    check(bo3.opened === 1 && bo3.st !== 'idle' && bo3.why === '', 'the voices back: her name opens a talk, the backoff is over: ' + JSON.stringify(bo3));
     await p3.evaluate(() => Talk.close('test'));
     fails.push(...e3);
     await p3.close();

@@ -545,7 +545,7 @@
       if (sc && sc.interrupted) live.skip = true;
       else if (sc && sc.modelTurn && !live.old) live.skip = false;   // a new answer began: the cut one is behind
       if (sc && sc.turnComplete && !live.skip && !live.old) live.asked = false;   // the end of the answer he cut isn't the end of the new one
-      if (sc && sc.turnComplete) { live.done = { at: Date.now(), tool: !!live.toolTurn, skip: !!(live.skip || (live.words ? live.old : S.turn)), spoke: !!live.spoke }; live.toolTurn = live.skip = live.spoke = false; }
+      if (sc && sc.turnComplete) { live.done = { at: Date.now(), tool: !!live.toolTurn && !live.words /* (the phone's voice ends a turn only after its tool is answered: 4 of 4, measured) */, skip: !!(live.skip || (live.words ? live.old : S.turn)), spoke: !!live.spoke }; live.toolTurn = live.skip = live.spoke = false; }
       if (sc && live.old) {   // he talked over her: what is left of that answer is dropped until Google says it is over
         if (sc.interrupted || sc.turnComplete) live.old = false;
         const x = Object.assign({}, sc); delete x.modelTurn; delete x.outputTranscription; m = Object.assign({}, m, { serverContent: x });
@@ -630,7 +630,7 @@
   }
   /** her first sound of an answer: how long he waited since his last loud moment (heartbeat `lat`, third number) */
   function heardHer() {
-    const u = S.cur; if (u) u.spoke = true;
+    const u = S.cur; if (u) { u.spoke = true; u.owed = ""; }
     if (!S.waitAt) return;
     S.waitAt = 0; if (S.gated) return;
     S.quietN = 0; S.answers++; tl("her"); if (S.nudged === true) { S.nudged = 1; S.nudgeOk = (S.nudgeOk || 0) + 1; }
@@ -647,6 +647,10 @@
     }
     if (S.waitAt && d.at >= ((live.words && u && u.askAt) || S.waitAt) && !d.tool && !d.skip && !S.turn && !S.toolBusy) {
       if (u && !u.spoke && !u.tools) return quiet("nowords");   // she took it as not for her
+      if (u && u.owed && !u.told && live.words && u.asked) {   // … and not a word about what a tool answered: the answer again with his own words, once
+        u.told = true; S.owed = (S.owed || 0) + 1; S.waitAt = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0; tl("owed"); log("nothing said about what a tool answered: asked again with it");
+        return put(live, "(" + u.owed + ")\n\n" + u.asked);
+      }
       S.waitAt = 0;   // she had nothing more to say about it
     }
     if (S.heBye && d.spoke && !S.turn && !S.waitAt && !S.toolBusy && !S.doubt) { S.byes++; close("goodbye"); }   // he said goodbye and she answered it: her eyes close
@@ -669,6 +673,7 @@
   /** her tools' answers. A quiet one (a face, a screen) stays quiet only if she already said something: else she says a small
    *  word about it, so he knows she heard him. The newer voice takes `scheduling` BESIDE the answer (live.js writes it inside,
    *  where Google never saw it: she talked again after every face) */
+  const TELLS = /^(house_status|people)$/;   // what they answer is said even after a «ثانية» of hers; a thing done needs no more words then
   async function runCalls(live, calls) {
     const u = S.cur, k = u && u.askN;
     if (hisNow(live)) {   // asked before his turn was over: nothing moves until it is, and not at all if he went on
@@ -695,7 +700,10 @@
     });
     if (!rs.length) return;
     sendJs(live, { toolResponse: { functionResponses: rs } });
-    if (owes) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } else if (S.waitAt && u) S.waitAt = 0;
+    if (owes) {
+      S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt;
+      if (u) u.owed = out.filter((x) => !live.cancelled[x.id] && !x.mute && !x.quiet && (!u.spoke || TELLS.test(x.name))).map((x) => x.text).join(". ").slice(0, 900);
+    } else if (S.waitAt && u) S.waitAt = 0;
   }
 
   // ---- her name, heard twice (Dec 22 «بتتكلم من غير ماحد ينادي اسمها»): the quick hearing knows which name to expect, so

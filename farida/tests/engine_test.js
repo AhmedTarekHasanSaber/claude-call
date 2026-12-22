@@ -106,6 +106,14 @@ it("tools: a face game before any word asks for a small word; after her words it
   same(W.S.state, "open", "no goodbye to a child who asks for a game"); W.say("حلو قوي يا حبيبتي", 1300, -31); await W.run(5000);
   ok(back[1] && back[1][0].scheduling === "SILENT" && !("scheduling" in back[1][0].response), "a face after her words: silent, said beside the answer: " + JSON.stringify(back[1]));
 });
+it("a tool answered and she said nothing: its answer again with his own words, once; after a word of hers only what was asked to know", async () => {
+  const W = await home(); let k = 0; W.G.toolBack = () => ({ ms: 400, sec: 0 });
+  W.G.answer = (t, ws, n, x) => (++k === 1 ? { ms: 500, tools: [{ name: "send_command", args: { command: "شغل الدفاية" } }], sec: 0 } : k === 2 ? { words: "بعته", ms: 500, sec: .8 } : { words: "ثانية أشوف", ms: 400, sec: .8, tools: [{ name: k === 3 ? "send_command" : "house_status", args: { command: "شغل المروحة" } }], toolMs: 700 });
+  const s = call(W, "فريدة شغلي الدفاية", 1700); await W.run(8000);
+  same(W.G.turns.length, 2, "asked again once"); const x = W.G.turns[1]; ok(x && /^\([\s\S]{3,}\)\n\n[\s\S]*شغلي الدفاية/.test(x.all), "the answer, then his words: " + (x && x.all.slice(0, 120))); ok(W.aloud().n > 0 && W.aloud().first - s.to < 5000, "he hears it at " + (W.aloud().first - s.to));
+  W.say("شغلي المروحة كمان", 1300, -31); await W.run(8000); same(W.G.turns.length, 3, "a thing done after a word of hers: no more words");
+  W.say("النت عامل ايه", 1200, -31); await W.run(8000); same(W.G.turns.length, 5, "what he asked to know is told all the same, once"); same(W.S.state, "open", "and the talk goes on");
+}, ["words"]);
 it("a tool Google took back is not answered", async () => {
   const W = await home(); let back = 0; W.G.toolBack = () => { back++; return null; }; W.N.hear = () => ({ text: "فريدة شغلي الدفاية", name: true, sure: true }); const post = W.win.fetch;
   W.win.fetch = (u, q) => /farida\/cmd/.test(u) ? new Promise((y) => W.later(() => post(u, q).then(y), 3000)) : post(u, q);

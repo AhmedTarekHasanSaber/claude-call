@@ -125,7 +125,7 @@ function world(o) {
       for (let i = 0; i < k; i++) { const p = new Int16Array(4800); p.fill(2000); p[4799] = id; go({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.from(p.buffer).toString("base64") } }] } } }, t + i * gap); }
       if (a.words) go({ serverContent: { outputTranscription: { text: a.words } } }, t + 10);
       const end = this.old ? Math.max(t + k * gap + 30, t + (a.sec || 0) * 1000 - 100) : t + k * gap + 30;   // the phone's voice says «done» about when its sound is over (measured)
-      if (a.done !== false) { go({ serverContent: { turnComplete: true } }, end); if (this.old) later(() => { if (this.speaking === id) { this.speaking = 0; const w = this.wait || []; this.wait = []; for (const x of w) this.asked(x); } }, end + 5); }
+      if (a.done !== false && !(this.old && a.tools)) { go({ serverContent: { turnComplete: true } }, end); if (this.old) later(() => { if (this.speaking === id) { this.speaking = 0; const w = this.wait || []; this.wait = []; for (const x of w) this.asked(x); } }, end + 5); }
       return id;
     }
     hear() {   // what he said, from the frames that came: a sentence counts when ≥ 60 % of its loud frames were sent
@@ -157,7 +157,7 @@ function world(o) {
       if (ri && ri.text) { const a = G.kick(ri.text, this); if (a) this.speak(a, 0); return; }
       if (this.old && m.clientContent) { if (m.clientContent.turnComplete) this.asked(m.clientContent.turns[m.clientContent.turns.length - 1].parts); return; }
       if (m.clientContent && m.clientContent.turnComplete) { const a = G.kick(m.clientContent.turns[0].parts.map((p) => p.text || "").join(""), this); if (a) this.speak(a, 0); return; }
-      if (m.toolResponse) { const a = G.toolBack(m.toolResponse.functionResponses, this); if (a) this.speak(a, 0); }
+      if (m.toolResponse) { const a = G.toolBack(m.toolResponse.functionResponses, this); if (a || this.old) this.speak(a || { ms: 450, sec: 0 }, 0); }   // (the phone's voice ends its turn only after the tool is answered)
     }
   }
   /** her voice's sessions, and the ears' at Google */
