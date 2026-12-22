@@ -6603,7 +6603,12 @@ def person_check(names):
             fp = os.path.join(CLIPS, n)
             if not os.path.exists(fp): continue
             t0, t1, cam = clip_meta(n)
-            fr = cam_eyes.frames(fp, t1 - t0)
+            ss, span = 0.0, t1 - t0   # the event itself, not its 30 s before / after (Dec 22: 8 frames over 70 s saw nobody)
+            try:
+                m = json.load(open(fp[:-4] + ".json")); ev, ev_end = float(m["event"]), float(m.get("event_end") or m["event"])
+                ss = max(0.0, ev - t0 - 2); span = min(t1 - t0 - ss, max(6.0, ev_end - ev + 4))
+            except Exception: pass
+            fr = cam_eyes.frames(fp, span, ss=ss)
             yes, best, hits = cam_eyes.verdict(cam_eyes.look(fr))
             day = time.strftime("%F")
             if EYES["day"] != day: EYES.update(day=day, yes=0, no=0, unk=0)

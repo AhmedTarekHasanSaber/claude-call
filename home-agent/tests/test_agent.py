@@ -1396,7 +1396,7 @@ class PersonCheck(Base):
         cur = {}
         with mock.patch.object(agent, "CLIPS", d), mock.patch.object(agent, "cam_log", logs.append), \
              mock.patch.object(agent, "clip_meta", lambda n: (0, 60, "Cam2")), \
-             mock.patch.object(cam_eyes, "frames", lambda fp, dur: cur.setdefault("n", [fp]) and [b"x"]), \
+             mock.patch.object(cam_eyes, "frames", lambda fp, dur, ss=0: cur.setdefault("n", [fp]) and [b"x"]), \
              mock.patch.object(cam_eyes, "look", lambda fr: answers[os.path.basename(cur.pop("n")[0])]):
             agent.EYES.update(day="", yes=0, no=0, unk=0)
             agent.person_check(["face_a.mp4", "face_b.mp4", "face_c.mp4", "gone.mp4"])

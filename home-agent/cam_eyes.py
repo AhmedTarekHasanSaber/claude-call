@@ -10,7 +10,7 @@ import base64, hashlib, json, os, re, subprocess, threading, time, urllib.reques
 
 PORT = int(os.environ.get("CAM_EYES_PORT", "8978"))
 DIR, HOST_DIR = "/data/eyes", "/volume1/docker/claude-home/data/eyes"
-FRAMES = 8          # frames looked at per clip, spread over it
+FRAMES = 12         # frames looked at per clip, spread over the event itself (its json's event..event_end)
 PERSON_MIN = 0.45   # a frame with a person at least this sure = a person (YOLO's own score)
 MIN_FREE_MB = 900   # started only with this much RAM free (never swap pressure on the NAS)
 
@@ -153,10 +153,12 @@ def ensure(diag, force=False, run=subprocess.run):
     finally: _lock.release()
 
 
-def frames(path, dur, n=FRAMES):
-    """n JPEG frames spread over a clip (640 wide), straight from ffmpeg into RAM."""
+def frames(path, dur, n=FRAMES, ss=0.0):
+    """n JPEG frames spread over `dur` s of a clip from `ss` (960 wide: a person far off stays big enough), from ffmpeg
+    straight into RAM."""
     dur = max(1.0, float(dur or 0))
-    r = subprocess.run(["nice", "-n", "10", "ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={n / dur:.4f},scale=640:-2",
+    r = subprocess.run(["nice", "-n", "10", "ffmpeg", "-v", "error", "-ss", f"{max(0.0, float(ss or 0)):.2f}", "-t", f"{dur:.2f}", "-i", path,
+                        "-vf", f"fps={n / dur:.4f},scale=960:-2",
                         "-frames:v", str(n), "-q:v", "5", "-f", "image2pipe", "-c:v", "mjpeg", "-"], capture_output=True, timeout=120)
     b, out, i = r.stdout, [], 0
     while True:   # split the JPEGs at their start / end marks
