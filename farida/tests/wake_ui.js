@@ -269,6 +269,23 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   const ph = await page.evaluate(() => ({ photos: window.__photos.slice(), last: Photo.last, resp: JSON.stringify((window.__ws[window.__ws.length - 1].sent.filter((m) => m.toolResponse).pop() || {}).toolResponse || {}) }));
   check(ph.photos.length === 1 && ph.photos[0] > 1000 && ph.last && /^ok/.test(ph.last.saved) && /اتحفظت/.test(ph.resp), 'the photo saved to the Gallery: ' + JSON.stringify(ph).slice(0, 300));
   check(others() === posts0 && !nas.posts.some((x) => /\/9j\//.test(JSON.stringify(x.body))), 'the photo never goes to the NAS');
+  // Dec 22 (he said «لما تاخد صوره المفروض تطلع الصوره ف frame لمده ٣ ثواني»): the photo framed in the middle, ~3 s
+  const shot = await page.evaluate(() => { const e = document.getElementById('shot'), i = e && e.querySelector('img'), r = i && i.getBoundingClientRect();
+    return { cls: e && e.className, src: !!(i && /^data:image\/jpeg/.test(i.src)), w: r ? Math.round(r.width) : 0 }; });
+  check(shot.cls === 'in' && shot.src && shot.w > 200, 'the photo shows framed on her screen: ' + JSON.stringify(shot));
+  await page.screenshot({ path: path.join(os.tmpdir(), 'cc-farida-shot.png') });
+  await page.waitForTimeout(4200);
+  check(await page.evaluate(() => { const e = document.getElementById('shot'); return !e.className && !e.querySelector('img'); }), 'after ~3 s the framed photo goes');
+  check(/^1\.1\.0\.1\.-$/.test(await page.evaluate(() => Photo.hb())), 'heartbeat ph: ' + await page.evaluate(() => Photo.hb()));
+  // Dec 22 (he said «مش بتاخد صور مع انها بتقول انها انحفظت»): his «صوريني» takes the photo even if her model never calls the tool
+  await page.evaluate(() => { Talk.S.photoAt = 0; window.__ws[window.__ws.length - 1].recv({ serverContent: { inputTranscription: { text: 'ممكن تصوريني' } } }); });
+  await page.waitForTimeout(600);
+  check(await page.evaluate(() => Photo.busy && document.getElementById('countdown').classList.contains('on')), 'his words alone start the photo');
+  await page.evaluate(() => window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'p2', name: 'take_photo', args: {} }] } }));
+  await page.waitForTimeout(5200);
+  const ph2 = await page.evaluate(() => ({ n: window.__photos.length, resp: JSON.stringify((window.__ws[window.__ws.length - 1].sent.filter((m) => m.toolResponse).pop() || {}).toolResponse || {}) }));
+  check(ph2.n === 2 && /اتحفظت/.test(ph2.resp), 'his words + her tool = ONE photo, and her tool hears it was saved: ' + JSON.stringify(ph2).slice(0, 200));
+  await page.waitForTimeout(3500);
   await page.evaluate(() => Talk.close('test'));
 
   // 11. someone looks at her: her eyes follow the face's box (mirrored); a stranger → the small camera window; it goes after

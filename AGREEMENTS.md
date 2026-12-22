@@ -1891,6 +1891,23 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     face or confetti (rps.js `asleep()` guards show / face / fx; a round or count that ends asleep returns no `say`); the
     offline game path writes / says nothing if she fell asleep meanwhile; no thumbs-up while dozing; a dance stopped by
     sleep doesn't move her eyes. touch_ui 22.
+    24.30 (versionCode 57, Dec 22, he said (with a selfie of his one-hand «camera»): «لما بتصور حد مش بتعمل فلاش ينور
+    الشاشه كلها ب bright 100% عشان تنور وشه / و مش بتاخد صور مع انها بتقول انها انحفظت فالمعرض / لما تاخد صوره المفروض
+    تطلع الصوره ف frame لمده ٣ ثواني / مش بتفهم رمز اني نعمل كاميرا بايد واحده قدام عيني معناها صوريني زي الصوره دي / و
+    خليها باستمرار تلقط صور للي بيعدي و تطور الشخصيات اللي تعرفهم و لو شافت وشوش جديده تعملهم شخصيات لحد مازودها
+    بمعلومات عنهم»):
+    · the flash: the whole screen white (#flash.full, z 100, the photo frame #shot above it) for 650 ms (was 350) before the grab,
+      brightness 1 said again; then the photo framed in the middle for 3 s (#shot, in .42 s, out .32 s, photo.js showShot).
+    · «صوريني» in a talk takes the photo from HIS words (talk.js photoAsked, one per 20 s), not only if the voice model
+      calls take_photo (it used to just say «saved»); her tool then waits for the same photo (Photo.take returns the one
+      being taken). Photos.java reads the Gallery file back and says «ok» only if all its bytes are there; a failure →
+      her honest «ماعرفتش أحفظها» + a diag line. Heartbeat `ph` = flashes.saved.failed.shown.last-failure. wake_ui 10.
+    · his one-hand «C» camera (index out, thumb out under it, ≤ 55° apart, a gap 0.35-1.7 hands, two fingers folded) at
+      his eye = the camera gesture (hands-core.js frameC, camera() why «ok C»); the points the real hand model read from
+      his own photo are in hands_test 0 (they were «not an L: thumb angle 21»).
+    · passers-by: a clear face of nobody she knows seen ≥ 1.2 s (3 looks) is kept unnamed («غير معروف») when it goes,
+      quietly (no flash), with the picture/icon taken while it was in front (faces.js passerOk / t.shot); up to 30
+      unnamed (was 12); everyone keeps up to 8 looks (was 5; the NAS takes 12). Heartbeat `pas`. faces_ui 23.
     24.29 (versionCode 56, Dec 22, he said: «جهّز الموديل المصري الأدق وحطه على التابلت / و خليني لما اضغط click علي ال
     version يروح يدور عال update / لما بضغط double click عالشاشه المفروض يبقي في رمز speaker فدايره عليه / يعني مفيش اصوات
     تشتغل و طبعا مش بياثر عالمايك هيا بتفضل تسمع عادي / و العكس ازرار الميكروفون بتبطل تسمع لكن تقدر تتكلم عادي / و كمان

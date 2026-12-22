@@ -333,6 +333,10 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   the digest. The NAS keeps the model in /data/whisper (once) and serves /farida/whisper/<file> on the home Wi-Fi only.
   Check: heartbeat `lsn` (ready.<queued s>.<done>.<dropped>.<failed>.<ms per s>.<sent>), diag «lines her tablet's
   Whisper wrote down», «her Whisper model is on the NAS now».
+  Photos and faces (24.30, build 57): photo.js = countdown → white screen 650 ms → grab → Gallery (Photos.java reads it
+  back) → the photo framed 3 s (#shot); his «صوريني» starts it from his words too (talk.js photoAsked). Heartbeat `ph`
+  (flashes.saved.failed.shown.last-failure). His one-hand «C» camera = hands-core.js frameC. Passers-by kept unnamed
+  when they go (faces.js passerOk, heartbeat `pas`), 30 unnamed max, 8 looks each.
   Hand-over Dec 21 23:30 (thread «فريدة · التابلت», ending): on main, nothing half-done, no branch. Tablet: v44 installed
   (wake idle again); v45 on the NAS, installs when her screen sleeps (`upd: waits: the screen is off`); page_ui on v45:
   no errors. 24.13–24.18: see AGREEMENTS. 24.19 (v44): the lens in silver, clear glass. 24.20 (NAS): «ضيفه» from his

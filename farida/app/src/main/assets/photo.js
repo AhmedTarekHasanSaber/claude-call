@@ -39,8 +39,27 @@
     if (!cd.querySelector("svg")) cd.innerHTML = '<svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="arc" cx="50" cy="50" r="44"/></svg><b></b>';
     return cd;
   }
-  /** «صوريني»: the countdown, the photo, the flash, the Gallery. Returns what she should say. */
-  P.take = async function (sec) {
+  /** Dec 22 (he said «لما تاخد صوره المفروض تطلع الصوره ف frame لمده ٣ ثواني»): the photo she just took, in a white
+   *  frame in the middle of her screen for 3 s (in .42 s, out .32 s), then gone. */
+  function showShot(data) {
+    const el = overlay("shot");
+    el.innerHTML = '<div class="pf"><img alt=""></div>';
+    el.querySelector("img").src = data;
+    el.className = ""; void el.offsetWidth; el.className = "in";
+    P.shown = (P.shown || 0) + 1;
+    clearTimeout(showShot.t); clearTimeout(showShot.t2);
+    showShot.t = setTimeout(() => { el.className = "out"; showShot.t2 = setTimeout(() => { el.className = ""; el.innerHTML = ""; }, 340); }, 3000 + 420);
+  }
+  P.showShot = showShot;
+  P.flashes = 0; P.fails = 0; P.lastErr = "";
+  /** «صوريني»: the countdown, the photo, the flash, the Gallery. Returns what she should say. A second ask while one is
+   *  being taken waits for the same photo (Dec 22: his words and her tool may both ask). */
+  P.take = function (sec) {
+    if (P.busy && P.current) return P.current;
+    P.current = takeNow(sec).finally(() => { P.current = null; });
+    return P.current;
+  };
+  async function takeNow(sec) {
     if (P.busy) return { ok: false, say: "لسه بصوّر" };
     P.busy = true;
     const cd = countdown(), num = cd.querySelector("b"), fl = overlay("flash");
@@ -57,19 +76,26 @@
       cd.className = "";
       const wasBig = await bigP;
       fl.className = "full";   // the whole screen white, full brightness: his face lit
-      P.flashes = (P.flashes || 0) + 1;
-      await wait(350);
+      try { NAT && NAT.brightness && NAT.brightness(1); } catch (e) {}   // (the screen is always at 100 %: said again)
+      P.flashes++;
+      await wait(650);   // Dec 22 (he said the flash didn't light his face): the camera gets time to see the white
       let pic;
       try { pic = await grab(wasBig); } finally { setTimeout(() => { fl.className = "fade"; setTimeout(() => { fl.className = ""; }, 500); }, 120); }
       try { Face.set("joy", 1500); Face.bounce(); } catch (e) {}
       let r = "no bridge";
       try { r = NAT && NAT.savePhoto ? String(NAT.savePhoto(pic.data.split(",")[1])) : "no bridge"; } catch (e) { r = "err " + e.message; }
       P.last = { at: Date.now(), w: pic.w, h: pic.h, saved: r };
-      if (/^ok/.test(r)) { P.saved++; return { ok: true, say: "اتصورت واتحفظت في المعرض (Gallery) على التابلت", w: pic.w, h: pic.h }; }
+      try { showShot(pic.data); } catch (e) {}
+      if (/^ok/.test(r)) { P.saved++; return { ok: true, say: "اتصورت واتحفظت في المعرض (Gallery) على التابلت في ألبوم Farida", w: pic.w, h: pic.h }; }
+      P.fails++; P.lastErr = String(r).replace(/[^A-Za-z]+/g, "-").slice(0, 16);
+      try { window.FaridaDiag && FaridaDiag.add("photo", "not saved: " + r); } catch (e) {}
       return { ok: false, say: "صورت بس ماعرفتش أحفظها في المعرض" };
     } catch (e) {
       cd.className = ""; fl.className = "";
+      P.fails++; P.lastErr = "camera";
       return { ok: false, say: "الكاميرا مش شغالة دلوقتي" };
     } finally { P.busy = false; }
-  };
+  }
+  /** heartbeat `ph`: flashes . saved . failed . shown . the last failure (no pictures, no names) */
+  P.hb = () => [P.flashes, P.saved, P.fails, P.shown || 0, P.lastErr || "-"].join(".");
 })();

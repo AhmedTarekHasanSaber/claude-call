@@ -8,7 +8,7 @@
   const SAME = 0.363;                       // SFace cosine threshold (OpenCV Zoo)
   const STRIDES = [8, 16, 32];
   const TEMPLATE = [[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366], [41.5493, 92.3655], [70.7299, 92.2041]];
-  const MAX_EMB = 5, MAX_NOTES = 40;
+  const MAX_EMB = 8, MAX_NOTES = 40;   // Dec 22 («تطور الشخصيات اللي تعرفهم»): 8 looks each (was 5)
 
   // ---- YuNet: an RGBA frame → the network's input (BGR, 0..255, NCHW), padded right/bottom to multiples of 32
   function detectInput(rgba, w, h) {

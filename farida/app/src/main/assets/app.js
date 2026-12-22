@@ -126,6 +126,7 @@
     more("plc", () => window.Office ? Office.hb() : null);   // build 9 (office.js): home | away | offline | offline-out
     more("sky", () => window.FaridaSky && FaridaSky.scene ? FaridaSky.scene.kind + "." + FaridaSky.reacts + "." + FaridaSky.flashes : null);   // 24.4
     more("sn", () => window.FaridaSeen ? FaridaSeen.hb() : null);   // build 22 (seen.js): the cameras' events got / stills / videos / failed / cards
+    more("ph", () => window.Photo && Photo.hb ? Photo.hb() : null);   // Dec 22: her photos: flashes . saved . failed . shown . last failure
     return "&fc=" + encodeURIComponent(hbPairs(fc)) + "&tk=" + encodeURIComponent(hbPairs(tk));
   };
   let homeBusy = false, homeT = 0, homeFails = 0;

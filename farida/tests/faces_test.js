@@ -56,8 +56,8 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   check(near(C.cosine(C.round4(base), base), 1, 1e-5), 'four decimals keep the face');
   const p = { emb: [C.round4(base)] };
   check(!C.addEmb(p, mix(base, other, .02)) && p.emb.length === 1, 'a near copy is not kept');
-  for (let k = 0; k < 7; k++) C.addEmb(p, vec(rnd(200 + k)));
-  check(p.emb.length === 5 && near(C.cosine(p.emb[0], base), 1, 1e-4), 'at most 5, the first stays');
+  for (let k = 0; k < 11; k++) C.addEmb(p, vec(rnd(200 + k)));
+  check(p.emb.length === 8 && near(C.cosine(p.emb[0], base), 1, 1e-4), 'at most 8 (Dec 22, was 5), the first stays');
   check(C.clear({ score: .9, w: 60, lm: [20, 30, 40, 30, 30, 40, 22, 50, 38, 50] }) && !C.clear({ score: .9, w: 60, lm: [20, 30, 40, 30, 39, 40, 22, 50, 38, 50] }) && !C.clear({ score: .9, w: 30, lm: [20, 30, 40, 30, 30, 40, 22, 50, 38, 50] }), 'clear: frontal + big enough');
 }
 // ---- 5. facts: deduped (Arabic spelling too), ≤ 40 (oldest dropped), forget by words

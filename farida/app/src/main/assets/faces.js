@@ -93,7 +93,7 @@
   // is kept as a person with no name (`unk`, «غير معروف») and its icon; her eyes shut and open and a white flash (a look
   // only, no sound; none at night / silent / asleep). meet(name) or his phone names them later. At most UNK_MAX such
   // people: the one not seen for longest goes first.
-  const UNK_NAME = "غير معروف", UNK_MAX = 12;
+  const UNK_NAME = "غير معروف", UNK_MAX = 30;   // Dec 22 (he said «لو شافت وشوش جديده تعملهم شخصيات لحد مازودها بمعلومات عنهم»): 30 (was 12)
   /** build 24.1: the face in front is most likely him at an angle: he alone in front, named in the last 30 s, or this
    *  very track once came near him */
   function ownerAngle(t, now) {
@@ -115,13 +115,18 @@
     }, 420);
     return true;
   }
-  function newFace(t, now) {
+  // Dec 22 (he said «خليها باستمرار تلقط صور للي بيعدي»): someone who only walked past (clear ≥ 1.2 s, three looks of
+  // nobody she knows, not him at an angle) is kept too when they go, quietly (no flash: they are gone)
+  function passerOk(t, now) {
+    return !t.pid && !t.snapped && t.embs.length >= 2 && (t.top || -1) < .3 && t.unknownN >= 3 && t.last - t.first >= 1200 && !ownerAngle(t, now);
+  }
+  function newFace(t, now, quiet) {
     if (t.pid || t.snapped || !t.embs.length) return null;
     t.snapped = true;
     const p = { id: uid(), name: UNK_NAME, unk: 1, role: "guest", emb: [], met_at: Math.floor(now / 1000), seen_at: Math.floor(now / 1000), notes: [] };
     for (const e of t.embs) C.addEmb(p, e);
     lookPics(p, p.emb.length, t);   // 24.10
-    const ic = iconOf(t);
+    const ic = (quiet && t.shot && t.shot.icon) || iconOf(t);
     if (ic) { p.icon = ic; p.icon_at = Math.floor(now / 1000); p.icon_sc = 0; S.icons = (S.icons || 0) + 1; }   // a better look replaces it later
     S.people.push(p); t.pid = p.id; t.cand = p.id; t.greeted = true; S.greet[p.id] = now; saveGreet();
     const unk = S.people.filter((x) => x.unk && x.role !== "owner").sort((a, b) => (a.seen_at || 0) - (b.seen_at || 0));
@@ -129,7 +134,8 @@
     S.snaps = (S.snaps || 0) + 1;
     changed(p);
     if (mergeUnknowns() && !byId(p.id)) return null;   // it was someone she knows after all
-    log("a new face: kept without a name (" + S.people.filter((x) => x.unk).length + " unnamed)" + (snapLook() ? ", the flash" : ", quietly"));
+    if (quiet) S.passers = (S.passers || 0) + 1;
+    log((quiet ? "someone walked past: kept without a name (" : "a new face: kept without a name (") + S.people.filter((x) => x.unk).length + " unnamed)" + (!quiet && snapLook() ? ", the flash" : ", quietly"));
     return p;
   }
   // build 24.1 (Dec 21, his screenshot: «اتعرفت عليا ك ٣ اشخاص مختلفين»): his face at an angle (looking down, turned)
@@ -256,7 +262,7 @@
   /** the last n looks of p were just added from track t: their picture to the NAS */
   function lookPics(p, n, t) {
     if (!p || !n || !t || !p.emb || !p.emb.length) return;
-    const img = picOf(t); if (!img) return;
+    const img = (t.gone && t.shot && t.shot.img) || picOf(t); if (!img) return;
     const at = Math.floor(Date.now() / 1000);
     for (const e of p.emb.slice(-n)) S.picQ.push({ id: p.id, k: C.lookKey(e), at, img });
     if (S.picQ.length > 40) S.picQ.splice(0, S.picQ.length - 40);
@@ -469,6 +475,8 @@
   function identify(t, emb, now) {
     t.embAt = now; S.embeds++;
     if (t.clear) { t.embs.push(emb); if (t.embs.length > 6) t.embs.shift(); }
+    // Dec 22: a face nobody she knows: its picture and icon taken now, while it is here (a passer-by is kept when gone)
+    if (t.clear && !t.pid && !t.snapped && !t.shot && t.embs.length >= 2 && (t.top || -1) < .3) { t.shot = { img: picOf(t), icon: iconOf(t) }; }
     const m = C.match(emb, S.people);
     if (m.near && !m.near.unk && m.score > (t.top || -1)) t.top = m.score;
     { const o = S.people.find((x) => x.role === "owner");   // how like him this face is, on average over its looks
@@ -509,6 +517,7 @@
   function gone(t, now) {
     { const gp = t.pid && byId(t.pid); if (t.everOwner || (gp && gp.role === "owner")) S.ownerLostAt = now; }   // build 24.1
     S.tracks = S.tracks.filter((x) => x !== t); emit("gone", t.tid);
+    if (passerOk(t, now)) { t.gone = true; newFace(t, now, true); }
     const p = t.pid && byId(t.pid);
     if (p) { p.seen_at = Math.floor(t.last / 1000); save(p); }
     // build 23 (Dec 20 «تزعل لما يمشي»): he was with her ≥ 20 s and walked away: a sad look if he's still gone 4 s later
@@ -1046,7 +1055,7 @@
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
-        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, gz: window.Gaze ? Gaze.n + "." + (Gaze.tilts || 0) + "." + (Gaze.follows || 0) : -1, thb: S.hand.thumbs || 0, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? [Face.counts.head, Face.counts.tickle, Face.counts.knock, Face.counts.eye || 0, Face.counts.peek || 0, Face.counts.pinch || 0, Face.counts.spin || 0, Face.counts.draw || 0].join("/") : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
+        here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, gz: window.Gaze ? Gaze.n + "." + (Gaze.tilts || 0) + "." + (Gaze.follows || 0) : -1, thb: S.hand.thumbs || 0, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? [Face.counts.head, Face.counts.tickle, Face.counts.knock, Face.counts.eye || 0, Face.counts.peek || 0, Face.counts.pinch || 0, Face.counts.spin || 0, Face.counts.draw || 0].join("/") : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), pas: S.passers || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", cf: window.Senses ? Senses.facing + "." + (Senses.backRefused || 0) : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },

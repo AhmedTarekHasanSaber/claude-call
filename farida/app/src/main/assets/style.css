@@ -270,6 +270,16 @@ body:not(.face) #sky { opacity: 0; transition: opacity .32s cubic-bezier(.5,0,.7
 #flash.on { opacity: .95; transition: none; }
 #flash.full { opacity: 1; transition: none; z-index: 100; }
 #flash.fade { opacity: 0; transition: opacity .5s cubic-bezier(.5,0,.75,0); z-index: 100; }
+/* Dec 22: the photo she just took, framed, 3 s in the middle (photo.js showShot) */
+#shot { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 101; pointer-events: none; }
+#shot.in, #shot.out { display: flex; }
+#shot .pf { background: #f4f6fa; padding: 1.6vh 1.6vh 5vh; border-radius: 1.2vh; box-shadow: 0 2vh 6vh rgba(0, 0, 0, .55);
+  transform: rotate(-2.5deg) scale(.6); opacity: 0; }
+#shot.in .pf { animation: shotIn .42s cubic-bezier(.22,1,.36,1) forwards; }
+#shot.out .pf { transform: rotate(-2.5deg) scale(1); opacity: 1; animation: shotOut .32s cubic-bezier(.5,0,.75,0) forwards; }
+#shot img { display: block; max-width: 62vw; max-height: 70vh; border-radius: .4vh; }
+@keyframes shotIn { to { transform: rotate(-2.5deg) scale(1); opacity: 1; } }
+@keyframes shotOut { to { transform: rotate(-2.5deg) scale(.85) translateY(8vh); opacity: 0; } }
 
 /* Farida 2: the card she fetches for the cameras (they open natively right after), her status line, her ears' light */
 #fetchCard { position: fixed; left: 50%; top: 50%; width: 30vh; height: 30vh; margin: -15vh 0 0 -15vh; border-radius: 4vh;

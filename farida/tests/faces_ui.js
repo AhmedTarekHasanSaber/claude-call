@@ -431,6 +431,15 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
       await p4.waitForTimeout(300);
     }
     check(await p4.evaluate(() => Faces.people.filter((p) => p.unk).length === 1 && Faces.S.snaps === 1), '24.1: him at an angle right after he was named: no «غير معروف»');
+    // Dec 22 (he said «خليها باستمرار تلقط صور للي بيعدي … و لو شافت وشوش جديده تعملهم شخصيات»): someone who only walks
+    // past (1.5 s, no police act yet) is kept unnamed when they go, quietly (no flash), with the picture taken while here
+    await leave(p4); await p4.evaluate(() => { window.__fl = 0; });
+    await hold(p4, [[8123, 400]], 1800); await leave(p4); await p4.waitForTimeout(300);
+    const ps = await p4.evaluate(() => { const u = Faces.people.filter((p) => p.unk); return { n: u.length, pas: Faces.status().pas, fl: window.__fl, icon: !!(u[u.length - 1] || {}).icon, pol: !!Faces.S.police }; });
+    check(ps.n === 2 && ps.pas === 1 && ps.fl === 0 && ps.icon, 'Dec 22: a passer-by is kept unnamed, quietly, with an icon: ' + JSON.stringify(ps));
+    await hold(p4, [[8123, 400]], 900); await leave(p4);
+    check(await p4.evaluate(() => Faces.people.filter((p) => p.unk).length === 2 && Faces.status().pas === 1), 'Dec 22: the same passer-by again: known, no second entry');
+    await p4.evaluate(() => { const u = Faces.people.filter((p) => p.unk), x = u[u.length - 1]; Faces.S.people = Faces.S.people.filter((p) => p !== x); });
     await leave(p4); await p4.evaluate(() => { Faces.S.ownerLostAt = 0; });
     await hold(p4, [[555, 400]], 1500);
     await talk(p4);

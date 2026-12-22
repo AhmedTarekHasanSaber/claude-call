@@ -34,6 +34,19 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   const atEye = sh(L(0), 100, -80);   // the L's corner at his left eye
   check(H.camera(face, [atEye]).ok, 'camera 23.1: one L hand at the eye: ' + JSON.stringify(H.camera(face, [atEye])));
   check(!H.camera(face, [L(0)].map((h) => sh(h, -150, 250))).ok, 'camera 23.1: one L hand far from the eye: no');
+  // Dec 22: his own way (he sent a photo): ONE hand as a «C» in front of his eye. These 21 points are what the real
+  // hand model read from that photo (480x640): index and thumb parallel (21°), a gap between, three fingers folded.
+  const C1 = [[524,391],[440,413],[360,405],[299,395],[254,383],[364,283],[327,227],[293,221],[268,223],[389,269],[343,272],[364,328],[392,360],[420,266],[372,288],[402,337],[433,353],[454,272],[413,295],[429,333],[453,343]].map(([x, y]) => [x, y, 0]);
+  const hisFace = { lm: [184, 171, 290, 173, 240, 230, 200, 290, 280, 290] };
+  check(!H.frameL(C1).ok && H.frameC(C1).ok, 'his C hand: not an L, a C: ' + JSON.stringify(H.frameC(C1)));
+  check(H.camera(hisFace, [C1]).ok && H.camera(hisFace, [C1]).why === 'ok C', 'his C hand at his eye = the camera: ' + JSON.stringify(H.camera(hisFace, [C1])));
+  check(!H.camera(null, [C1]).ok, 'a C hand with no face seen: not yet');
+  check(!H.camera(hisFace, [sh(C1, 0, 420)]).ok, 'a C hand far below his eye: no');
+  const shut = C1.map((q, i) => i === 4 ? [C1[8][0] + 4, C1[8][1] + 6, 0] : q);   // thumb tip on the index tip: a pinch / «OK»
+  check(!H.frameC(shut).ok, 'thumb touching the index (a pinch) is no C: ' + H.frameC(shut).why);
+  const flat = C1.map((q, i) => i >= 9 && i % 4 === 0 ? [q[0] - 160, q[1] - 140, 0] : q);   // the other fingers out too
+  check(!H.frameC(flat).ok, 'an open hand is no C: ' + H.frameC(flat).why);
+  check(!H.frameC(L(0)).ok || H.frameL(L(0)).ok, 'an L stays an L');
   check(!H.camera(null, [L(0)]).ok, 'camera 23.1: one L hand and no face: no');
   check(!H.camera(face, [L(0), L(0)]).ok, 'camera 23.1: one hand read twice: no');
   check(!H.camera(face, [open, sh(open, 300, 0)]).ok, 'camera 23.1: two open hands (a wave): no');

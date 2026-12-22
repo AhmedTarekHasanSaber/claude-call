@@ -179,6 +179,27 @@
     if (deg < 50 || deg > 130) { r.why = "thumb angle " + r.deg; return r; }
     r.ok = true; r.why = "ok"; r.len = len; return r;
   }
+  /** Dec 22 (he sent his photo: «مش بتفهم رمز اني نعمل كاميرا بايد واحده قدام عيني معناها صوريني»): ONE hand as a «C»
+   *  in front of his eye: the index out (bent is fine) and the thumb out under it, both pointing the same way (≤ 55°
+   *  apart), a gap between their tips (0.35-1.7 hands), at least two of the other three folded → {ok, why} */
+  function frameC(hand) {
+    const r = { ok: false, why: "" };
+    if (!hand || hand.length < 21) { r.why = "no hand"; return r; }
+    const W = hand[0], T = hand[8], B = hand[5], th = hand[4], tb = hand[2], size = dist(W, hand[9]);
+    const len = dist(B, T); if (!(len > 4) || !(size > 4)) { r.why = "tiny"; return r; }
+    if (dist(W, T) < 1.2 * dist(W, B)) { r.why = "index folded"; return r; }
+    if (dist(th, B) < .6 * len) { r.why = "thumb in"; return r; }
+    let curled = 0;
+    for (const [tip, pip] of [[12, 10], [16, 14], [20, 18]]) if (dist(hand[tip], W) < 1.12 * dist(hand[pip], W)) curled++;
+    if (curled < 2) { r.why = "fingers open"; return r; }
+    const a = [T[0] - B[0], T[1] - B[1]], b = [th[0] - tb[0], th[1] - tb[1]];
+    const deg = Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / ((Math.hypot(a[0], a[1]) * Math.hypot(b[0], b[1])) || 1)))) * 180 / Math.PI;
+    r.deg = Math.round(deg);
+    if (deg > 55) { r.why = "thumb angle " + r.deg; return r; }
+    const gap = dist(th, T) / size; r.gap = +gap.toFixed(2);
+    if (gap < .35 || gap > 1.7) { r.why = "gap " + r.gap; return r; }
+    r.ok = true; r.why = "ok"; r.len = len; return r;
+  }
   /** the «camera» gesture: TWO hands, each an «L», at the face's height, side by side (a frame around a picture), the hands
    *  the size of hands at that face. → {ok, why, tipPx (the frame's middle), fw (a still-ness unit for the Holder)} */
   function cameraFrame(face, h1, h2) {
@@ -203,7 +224,8 @@
     const r = { ok: false, why: "", n: hands ? hands.length : 0 };
     hands = (hands || []).filter(Boolean);
     if (!hands.length) { r.why = "no hand"; return r; }
-    const L = hands.map(frameL), good = hands.filter((h, i) => L[i].ok);
+    const L = hands.map(frameL), C = hands.map(frameC), good = hands.filter((h, i) => L[i].ok);
+    const cOne = hands.filter((h, i) => !L[i].ok && C[i].ok);
     if (good.length >= 2) {
       const a = good[0], b = good[1], la = dist(a[5], a[8]), lb = dist(b[5], b[8]), len = (la + lb) / 2;
       const dx = Math.abs(a[5][0] - b[5][0]), dy = Math.abs(a[5][1] - b[5][1]);
@@ -212,14 +234,15 @@
       r.ok = true; r.why = "ok 2"; r.fw = len * 1.6;
       r.tipPx = [(a[5][0] + b[5][0]) / 2, (a[5][1] + b[5][1]) / 2]; return r;
     }
-    if (good.length === 1 && face && face.lm) {
-      const h = good[0], len = dist(h[5], h[8]), lm = face.lm, F = faceFrame(lm);
+    if ((good.length === 1 || (!good.length && cOne.length)) && face && face.lm) {
+      const h = good[0] || cOne[0], len = dist(h[5], h[8]), lm = face.lm, F = faceFrame(lm);
       const corner = [(h[4][0] + h[8][0] + h[5][0]) / 3, (h[4][1] + h[8][1] + h[5][1]) / 3];
       const eye = Math.min(dist(corner, [lm[0], lm[1]]), dist(corner, [lm[2], lm[3]]));
-      if (F.w >= 8 && eye <= Math.max(2.5 * F.w, 1.2 * len)) { r.ok = true; r.why = "ok 1"; r.fw = len * 1.6; r.tipPx = corner; return r; }
-      r.why = "one L not at the eye"; return r;
+      if (F.w >= 8 && eye <= Math.max(2.5 * F.w, 1.2 * len)) { r.ok = true; r.why = good[0] ? "ok 1" : "ok C"; r.fw = len * 1.6; r.tipPx = corner; return r; }
+      r.why = (good[0] ? "one L" : "one C") + " not at the eye"; return r;
     }
-    r.why = "not L: " + L.map((x) => x.why).join(" / "); return r;
+    if (cOne.length && !(face && face.lm)) { r.why = "one C and no face"; return r; }
+    r.why = "not L: " + L.map((x) => x.why).join(" / ") + " · not C: " + C.map((x) => x.why).join(" / "); return r;
   }
 
   /** night 1 (Dec 21): a thumbs-up («تمام»): the thumb straight and pointing up in the picture (≤ 40° off; the tablet
@@ -292,6 +315,6 @@
     };
   }
 
-  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, cameraFrame, camera, thumbUp, rpsOf, fingersUp, Holder, iou };
+  const api = { PALM, HAND, anchors, palmInput, palmDecode, handCrop, handDecode, faceFrame, shush, frameL, frameC, cameraFrame, camera, thumbUp, rpsOf, fingersUp, Holder, iou };
   if (typeof module === "object" && module.exports) module.exports = api; else root.HandsCore = api;
 })(typeof self !== "undefined" ? self : this);

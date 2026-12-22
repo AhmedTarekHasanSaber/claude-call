@@ -426,6 +426,20 @@
     } catch (e) {}
   }
 
+  /** Dec 22 (he said «مش بتاخد صور مع انها بتقول انها انحفظت فالمعرض»): his «صوريني» in a talk takes the photo HERE, not
+   *  only if the voice model calls take_photo (it sometimes just said «saved»). Her tool, if it comes, waits for the same
+   *  photo (Photo.take). One per 20 s. */
+  let photoWords = "", photoWordsAt = 0;
+  function photoAsked(txt) {
+    if (Date.now() - photoWordsAt > 6000) photoWords = "";
+    photoWords = (photoWords + String(txt || "")).slice(-120); photoWordsAt = Date.now();
+    if (!/صوّ?ر(ني|يني|ينا|ونا)|خدي?(لي|لنا)? ?صور[ةه]|سيلفي|selfie/i.test(photoWords)) return;
+    if (!window.Photo || Photo.busy || Date.now() - (S.photoAt || 0) < 20000 || window.FaridaAsleep) return;
+    S.photoAt = Date.now(); S.photoWords = (S.photoWords || 0) + 1; photoWords = "";
+    log("his words asked for a photo: taking it");
+    Photo.take(3).catch(() => {});
+  }
+
   // ---- a session
   /** the Live session with her handlers (24.8: made at once, or ahead while her NAS still checks her name: warmUp) */
   function makeLive(t, c, voice, system, kick, fresh) {
@@ -441,6 +455,7 @@
           if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
         }
         if (role === "me") {
+          photoAsked(txt);
           if (txt.trim()) { if (!S.meAt) { S.meFirst = Date.now(); S.meWords = ""; } S.meAt = Date.now(); S.meWords = (S.meWords || "") + txt; }   // 24.12: when his words last came (her reply time and the hangs count from here)
           S.ownerSaid += txt; if (txt.trim()) S.heard = true; S.lastAct = Date.now();
           if (!S.gated && /[\p{L}]/u.test(txt) && (S.aiAt > S.openedAt || moreThanName(S.ownerSaid))) S.real = true;   // build 22.4: he answered her
@@ -1666,6 +1681,7 @@
       return { result: ok ? "ok: الشاشة قدامه دلوقتي" : "الشاشة دي مش موجودة. الموجود: " + ["clock", "weather", "cameras", "face"].concat(window.FaridaPlug ? FaridaPlug.screens() : []).join(", ") + ".", scheduling: "SILENT" };
     }
     if (fc.name === "take_photo") {
+      S.photoAt = Date.now();
       const r = window.Photo ? await Photo.take(a.seconds) : { ok: false, say: "الكاميرا مش جاهزة" };
       return { result: (r.ok ? "ok: " : "ماتصورتش: ") + r.say + ". قوليله ده في كلمة صغيرة." };
     }

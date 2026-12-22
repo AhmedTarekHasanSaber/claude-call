@@ -32,6 +32,10 @@ final class Photos {
             try (OutputStream o = r.openOutputStream(u)) { o.write(jpeg); }
             v.clear(); v.put(MediaStore.Images.Media.IS_PENDING, 0);
             r.update(u, v, null, null);
+            // Dec 22 (he said the photos weren't in the Gallery though she said so): read it back before saying «ok»
+            long size = -1;
+            try (android.os.ParcelFileDescriptor fd = r.openFileDescriptor(u, "r")) { if (fd != null) size = fd.getStatSize(); }
+            if (size < jpeg.length) { Diag.add("photo: the Gallery has " + size + " of " + jpeg.length + " bytes"); return "err short " + size; }
         } else {   // Android 7-9: the public Pictures folder (WRITE_EXTERNAL_STORAGE, granted by the device owner)
             File d = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Farida");
             if (!d.exists() && !d.mkdirs()) return "err no folder";
