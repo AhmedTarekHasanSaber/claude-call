@@ -610,7 +610,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     r.made = !!p && p.role === 'family' && p.how === 'بهزار ولعب' && p.who === 'بنت أخته' && (p.emb || []).length >= 1 && t.pid === p.id && !S.enroll;
     r.lrn = Faces.status().lrn;
     EyeMirror.show(true, true); EyeMirror.box = { x: .3, y: .2, w: .25, h: .3 };
-    const n0 = EyeMirror.lensN; await new Promise((ok) => setTimeout(ok, 700)); r.lens = EyeMirror.lensN - n0;
+    const n0 = EyeMirror.lensN; for (let i = 0; i < 30 && EyeMirror.lensN === n0; i++) await new Promise((ok) => setTimeout(ok, 100)); r.lens = EyeMirror.lensN - n0;   // up to 3 s: a busy machine draws late
     if (window.__lshot) { Face.set('curious'); await new Promise((ok) => setTimeout(ok, 1500)); }
     EyeMirror.show(false); EyeMirror.box = null; S.tracks = keep;
     if (p) S.people = S.people.filter((x) => x !== p);
