@@ -1421,6 +1421,15 @@
     try { await fetch("https://generativelanguage.googleapis.com/", { method: "HEAD", mode: "no-cors", cache: "no-store", signal: ac.signal }); return true; }
     catch (e) { return false; } finally { clearTimeout(to); }
   }
+  // Dec 22 (seen on his tablet: one connection failed, and for 20 min she believed there was no internet: grey eyes, no ready
+  // session, every written answer asked from the house): «no internet» is looked at again by itself, at once, 10 s, then a minute
+  let netAt = 0, netN = 0;
+  function netHeal() {
+    if (!S.netDown) { netN = 0; return; }
+    if (S.state !== "idle" || window.FaridaAsleep || Date.now() - netAt < (netN < 4 ? 10000 : 60000)) return;
+    netAt = Date.now(); netN++;
+    netProbe().then((up) => { if (up && S.netDown && S.state === "idle") { S.netDown = false; log("the internet answers again"); mood(); } });
+  }
   /** build 24 p3: an answer from the house when Google can't be reached: her NAS (farida/think) understands the words its
    *  ears wrote and answers from what it knows (time, the house, the line) or the Dynabook's model; the same shape as
    *  Gemini's answer (text only), so writeTalk goes on the same way */
@@ -1469,7 +1478,7 @@
   }
   async function writeAsk(sys, decl) {
     WR.local = false;
-    if (S.netDown && earsOn()) return houseAsk();
+    if (S.netDown && earsOn()) { if (!(await netProbe())) return houseAsk(); S.netDown = false; mood(); }
     try { return await writeAsk0(sys, decl); }
     catch (e) { if ((e.code === 0 || S.netDown) && earsOn()) { S.netDown = true; return houseAsk(); } throw e; }
   }
@@ -2022,7 +2031,7 @@
       else if (S.gated && now - S.openedAt > GATED_CAP_MS) close("gated 3 min");
     }
     if (S.offUntil && S.offUntil <= Date.now()) { S.offUntil = 0; S.offWhy = ""; }
-    mood(); minutes();
+    netHeal(); mood(); minutes();
     // build 23: deaf (nothing can hear her name) shows on her face; how she hears it goes to her log / the NAS on a change
     // (no internet hides it in health(): away with the NAS unreachable too she hears nothing, the sign shows it)
     const hh = health(), deaf = hh === "deaf" || (hh === "net" && deafNow());

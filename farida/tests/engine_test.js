@@ -120,6 +120,12 @@ it("a voice whose free share is used: the next one takes over at once, for the d
   same(W.S.offUntil, 0, "she is never «out»"); ok(!W.G.sockets.slice(-1)[0].model.includes("gemini-4"), "not asked again today");
   same(W.T.voices()[0], "gemini-2.5-flash-native-audio-preview-09-2025", "her order now");
 });
+it("one failed connection is not «no internet» for ever", async () => {
+  const W = world(); let bad = true; W.G.refuse = () => bad ? { code: 1006, reason: "" } : null; W.net = false; await W.run(20000);
+  W.T.open(null, "(لمسك)", "tap"); await W.run(9000); ok(W.S.netDown, "no internet: she knows"); ok(/^(net|off-backoff)$/.test(W.T.warmNo()), "and no session is tried: " + W.T.warmNo());
+  W.net = true; bad = false; await W.run(62000); ok(!W.S.netDown, "it answers again: she finds out by herself within a minute"); await W.run(9000); ok(W.S.warm && W.S.warm.ok, "and a session waits again");
+  W.S.netDown = true; W.win.Shush = { silent: true }; const wr = W.T.writeTalk("الساعة كام", true); await W.run(3000); await wr; ok((W.asks || []).length === 1 && !W.S.netDown, "silent, asked in writing: a look at the line first, then Google");
+});
 it("his goodbye is answered, then her eyes close; hers alone closes nothing", async () => {
   const W = await home(); W.G.answer = (t, ws, k) => ({ words: k === 1 ? "تلاتة ونص، مع السلامة" : "مع السلامة يا باشا", ms: 600, sec: 1 }); call(W, "فريدة الساعة كام", 1400); await W.run(6500); same(W.S.state, "open", "her «مع السلامة» ends nothing");
   const s = W.say("شكرا مع السلامة", 1300, -31); await W.run(5500); same([W.S.state, W.S.lastEnd, W.S.byes], ["idle", "goodbye", 1], "his does, once she said hers"); ok(W.aloud(s.to).n > 0 && !W.aloud(s.to).cut, "she is heard to the end"); ok(W.S.asleep, "her eyes close"); await W.run(9000); ok(W.S.asleep, "and stay closed while he is still there"); W.face = 0; await W.run(9000); W.face = 1; await W.run(2500); ok(!W.S.asleep, "somebody comes: they open");

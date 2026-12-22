@@ -129,6 +129,7 @@ function world(o) {
   const fetchF = (url, q) => new Promise((yes, no) => {
     q = q || {}; const u = String(url), send = (body, ms, status) => later(() => yes({ ok: (status || 200) < 400, status: status || 200, json: async () => JSON.parse(JSON.stringify(body)), text: async () => JSON.stringify(body) }), ms == null ? 15 : ms);
     if (q.signal) { if (q.signal.aborted) return no(Object.assign(new Error("aborted"), { name: "AbortError" })); }
+    if (/^https:\/\/generativelanguage/.test(u)) { if (W.net === false) return later(() => no(new TypeError("Failed to fetch")), 200); if (q.method === "HEAD") return send({}, 90); W.asks = (W.asks || []).concat([JSON.parse(q.body || "{}")]); return send(W.G.write ? W.G.write(JSON.parse(q.body || "{}")) : { candidates: [{ content: { role: "model", parts: [{ text: "تمام" }] } }] }, 700); }
     N.asked.push({ at: W.now, u, body: q.body ? JSON.parse(q.body) : null });
     if (/voice\/config\.json/.test(u)) return send(CONFIG);
     if (/farida\/conf\.json/.test(u)) return send(N.conf);
