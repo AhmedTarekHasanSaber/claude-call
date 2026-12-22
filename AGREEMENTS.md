@@ -2057,6 +2057,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       wakes her ONLY with his switch (tune `namem`, default off, his phone shows it once the shadow is clearly good:
       ≥ 5 of hers, ≥ 30 others, her median over the top other, no false one, ≥ 70 % caught; or after a day), never asleep,
       silent, recording or at night; her NAS's ears still check every such wake (spotVerify, `wrong` counted).
+    · LESSON (Dec 22): her app (MainActivity.java) refused GET/POST farida/name with 403 up to build 63, so no take from
+      the real tablet ever reached the house; the fix is in 64 (by the tablet thread) with farida/tests/paths_test.js.
+      Any new NAS path her page asks for goes into MainActivity's allowed lists (MINE / POSTS) in the same change.
     Tests: test_farida2 `test_name_*`, test_farida_name_train (numpy + onnxruntime only), farida/tests/name_ui.js (in
     page_ui), web/tests/farida_name_ui.js.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
