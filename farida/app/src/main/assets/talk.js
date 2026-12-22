@@ -364,8 +364,12 @@
   /** the voices that may be tried now: one Google refused for its quota rests till then (S.aside, kept over a restart) */
   const ASIDE_KEY = "faridaAside";
   try { const a = JSON.parse(localStorage.getItem(ASIDE_KEY) || "{}"); if (a && typeof a === "object") S.aside = a; } catch (e) {}
+  const rested = () => { const now = Date.now(); return S.models.filter((m) => !(S.aside[m] > now)); };
   function voices() {
-    const now = Date.now(), l = S.models.filter((m) => !(S.aside[m] > now)), t = T();
+    const now = Date.now(), t = T(); let l = rested();
+    // all of them rest and none for the whole day: the one whose rest ends first is tried all the same (Dec 22: a talk with nothing
+    // to try said «no internet» and waited longer and longer)
+    if (!l.length) l = S.models.filter((m) => S.aside[m] - now <= ASIDE_MS).sort((a, b) => S.aside[a] - S.aside[b]).slice(0, 1);
     return S.pen && S.pen.down && t && t.readsWords ? l.filter((m) => !t.readsWords(m)).concat(l.filter((m) => t.readsWords(m))) : l;   // nobody writes his words down now: first the voices that hear well by themselves
   }
   function aside(m, until) {
@@ -1090,7 +1094,7 @@
     if (bl.length >= 2) { S.bad[model] = []; aside(model, now + 5 * 60000); log(model + " failed twice: it rests, another voice takes over"); }   // Dec 22: Google answered 1011 ten times in a row on one voice
     if (code === 1007 || !wasOpen) S.handle = "";   // a stale resumption: the next one starts fresh
     if (code === 1000) { close("closed " + code); return; }
-    const other = (quota || daily || bl.length >= 2) && voices().length > 0;
+    const other = (quota || daily || bl.length >= 2) && rested().length > 0;
     if (other || (!quota && !daily && !S.gated && !noNet && now - (S.retryAt || 0) > 60000)) {
       if (!other) S.retryAt = now;
       S.retries = (S.retries || 0) + 1;
@@ -1243,7 +1247,7 @@
     if (NOWARM) return "off"; if (S.state !== "idle") return "talk";
     if (!S.conf || !S.conf.key || !T() || typeof GeminiLive === "undefined") return "nokey";
     if (window.Shush && Shush.silent) return "silent"; if (window.FaridaAsleep) return "screen"; if (window.Ears && Ears.muted) return "mic";
-    if (why()) return "off-" + why(); if (S.netDown || navigator.onLine === false) return "net"; if (!voices().length) return "quota";
+    if (why()) return "off-" + why(); if (S.netDown || navigator.onLine === false) return "net"; if (!rested().length) return "quota";
     if (S.test) return S.test.ready ? "" : "test";
     const now = Date.now(), face = faceNow();
     if (night() && !face) return "night";

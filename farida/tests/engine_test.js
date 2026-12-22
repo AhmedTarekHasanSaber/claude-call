@@ -171,6 +171,10 @@ it("a voice that answers «internal error» twice in a row rests, the next one t
   const W = await home(); let k = 0; W.G.answer = (t, ws) => { if (/09-2025/.test(ws.model)) { k++; W.later(() => ws.drop(1011, "Internal error occurred."), 200); return { silent: 1, wrote: "" }; } return { words: "تلاتة", ms: 700, sec: 1 }; };
   const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(7000); const t = W.G.turns.slice(-1)[0]; same(k, 2, "two tries on his voice"); ok(/12-2025/.test(t.ws.model), "then the one like it: " + t.ws.model); ok(W.aloud().n > 0 && W.aloud().first - s.to < 5000, "answered in " + (W.aloud().first - s.to)); same(t.text, "يا فريدة الساعة كام".slice(3), "the same words");
 }, ["words"]);
+it("every voice rests: her name still tries the one that rested longest, and never «no internet»", async () => {
+  const W = await home(); W.S.models.forEach((m, i) => { W.S.aside[m] = W.now + 9 * 60000 - i * 60000; }); W.G.answer = () => ({ words: "تلاتة", ms: 700, sec: 1 });
+  const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(7000); ok(W.aloud().n > 0, "she answers"); same([W.S.netDown, W.S.offUntil > W.now], [false, false], "no «no internet», no back-off"); void s;
+});
 it("only the phone's voice and no ears at Google: its own ears, and a text is said between our marks", async () => {
   const W = world({ conf: { talk: { models: [] } } }); W.G.refuse = (m) => (/transcribe|gemini-4/.test(m) ? { code: 1008, reason: "no" } : null); await W.run(20000); const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(12000);
   const t = W.G.turns.slice(-1)[0]; ok(t && /2\.5/.test(t.ws.model) && t.frames.length > 40, "his sound goes to it: " + (t && t.ws.model)); ok(W.aloud().n > 0, "answered"); W.G.kick = () => ({ words: "البيت بيقول", ms: 500, sec: .8 });
