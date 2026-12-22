@@ -53,7 +53,7 @@
       const was = this.ready, now = Date.now(); this.ws = null; this.ready = false; this.quota = /quota|exhaust|429|limit/i.test(why);
       if (this.jobs.length || !was) { this.lost++; this.fails++; this.restTo = now + (this.quota ? 60000 : C.restMs[Math.min(this.fails, C.restMs.length) - 1]); this.o.log && this.o.log("her ears at Google broke (" + String(why).slice(0, 80) + ")"); }
       if (!this.jobs.length) return;   // nobody waits: tick() opens the next one
-      for (const j of this.jobs) { j.sent = j.from; j.began = j.closed = false; j.hint = ""; }   // his turns again from their first frames
+      for (const j of this.jobs) { j.sent = j.from; j.began = j.closed = false; j.flowAt = 0; j.hint = ""; }   // his turns again from their first frames
       if (this.quota || ++this.tries >= C.tries) return this._giveUp(why);
       this.open();
     }
@@ -75,7 +75,7 @@
     // ---- his turns
     /** a turn starts at that frame */
     begin(from) {
-      const j = { id: ++this.seq, from, to: null, sent: from, began: false, closed: false, hint: "", hintAt: 0, text: "", at: 0 };
+      const j = { id: ++this.seq, from, to: null, sent: from, began: false, closed: false, flowAt: 0, hint: "", hintAt: 0, text: "", at: 0 };
       this.jobs.push(j); this.cur = j; this.tries = 0; if (!this.ws) this.open(); return j;
     }
     /** the newest frame is n: what is new of his turn goes (all that waited, if the line came late). → frames sent now */
@@ -88,6 +88,7 @@
         if (!this._sound(this.o.frames(j.sent, j.sent + m))) return k;
         j.sent += m; k += m;
       }
+      if (!j.flowAt && j.to == null && to - j.sent < 10) j.flowAt = Date.now();   // its sound goes as he speaks from here on: words of his would show within half a second
       if (j.to != null && j.sent >= j.to && this._send({ realtimeInput: { activityEnd: {} } })) { j.closed = true; j.at = Date.now(); }
       return k;
     }

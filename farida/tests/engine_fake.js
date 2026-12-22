@@ -119,10 +119,10 @@ function world(o) {
       const go = (m, ms) => later(() => { if (this.speaking === id && this.readyState === 1) this.onmessage({ data: JSON.stringify(m) }); }, ms);
       t += a.ms == null ? 900 : a.ms;
       if (a.tools) go({ toolCall: { functionCalls: a.tools.map((x, i) => ({ id: "f" + id + "-" + i, name: x.name, args: x.args || {} })) } }, a.toolMs == null ? t : t0 + a.toolMs);
-      const k = Math.round((a.sec || 0) / .2);
-      for (let i = 0; i < k; i++) { const p = new Int16Array(4800); p.fill(2000); p[4799] = id; go({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.from(p.buffer).toString("base64") } }] } } }, t + i * 60); }
+      const k = Math.round((a.sec || 0) / .2), gap = a.slow ? 160 : 60;
+      for (let i = 0; i < k; i++) { const p = new Int16Array(4800); p.fill(2000); p[4799] = id; go({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.from(p.buffer).toString("base64") } }] } } }, t + i * gap); }
       if (a.words) go({ serverContent: { outputTranscription: { text: a.words } } }, t + 10);
-      const end = this.old ? Math.max(t + k * 60 + 30, t + (a.sec || 0) * 1000 - 100) : t + k * 60 + 30;   // the phone's voice says «done» about when its sound is over (measured)
+      const end = this.old ? Math.max(t + k * gap + 30, t + (a.sec || 0) * 1000 - 100) : t + k * gap + 30;   // the phone's voice says «done» about when its sound is over (measured)
       if (a.done !== false) { go({ serverContent: { turnComplete: true } }, end); if (this.old) later(() => { if (this.speaking === id) { this.speaking = 0; const w = this.wait || []; this.wait = []; for (const x of w) this.asked(x); } }, end + 5); }
       return id;
     }

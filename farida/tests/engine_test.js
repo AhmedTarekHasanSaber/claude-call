@@ -176,6 +176,14 @@ it("a cough or a door while she talks: her voice waits a moment and goes on from
   const s = W.say("", 700, -22, { flat: 1 }); await W.run(1100); ok(!W.aloudNow(), "she stops at once"); await W.run(2600); ok(W.aloudNow(), "and goes on"); same([W.G.turns.length, W.S.cuts], [1, 0], "nothing was asked, nothing of hers cut"); await W.run(9000);
   const l = W.aloud().last, all = W.heardAloud.reduce((a, x) => a + (x.t1 - x.t0 - (x.held || 0)), 0); ok(Math.abs(all - 10000) < 250, "all of her 10 s were heard: " + Math.round(all)); void s; void l;
 }, ["words"]);
+it("a cough while she is thinking: her answer came meanwhile and is heard, once", async () => {
+  const W = await home(); W.G.answer = () => ({ words: "تلاتة", ms: 900, sec: 1 }); const s = call(W, "فريدة الساعة كام", 1400); W.later(() => W.say("", 900, -24, { flat: 1 }), 1400 + 1000); await W.run(8000);
+  same([W.G.turns.length, W.aloud().ids.length], [1, 1], "one ask, one answer"); const all = W.heardAloud.reduce((a, x) => a + (x.t1 - x.t0 - (x.held || 0)), 0); ok(Math.abs(all - 1000) < 150, "all of it heard: " + Math.round(all)); ok(W.aloud().first - s.to < 4200, "in " + (W.aloud().first - s.to));
+}, ["words"]);
+it("he says more over her while the rest of her answer still comes: not a word of it after him", async () => {
+  const W = await home({ echo: -42 }); W.G.answer = (t, ws, k) => ({ words: "حكاية طويلة", ms: 700, sec: k === 1 ? 14 : 1, slow: k === 1 }); call(W, "فريدة احكيلي حكاية", 1500, -30); await W.run(4500); ok(W.aloudNow(), "she is telling it");
+  const s = W.say("لا خلاص قوليلي الساعة كام", 1800, -24); await W.run(8000); const a = W.aloud(s.from + 1400); same(a.ids, [2], "only the new answer after him"); same(W.G.turns.map((t) => t.text).slice(1), ["لا خلاص قوليلي الساعة كام"], "asked once");
+}, ["words"]);
 it("the words that came while he spoke were wrong: the final ones ask again before she says a word", async () => {
   const W = await home(); W.G.pen = (t) => t.replace("نكتة", "حدوتة عن القمر الكبير"); const s = call(W, "فريدة قوليلي نكتة", 1500); await W.run(700); await W.run(6000);
   const t = W.G.turns.map((x) => x.text); ok(t.length <= 2 && /القمر/.test(t[t.length - 1]), "asked with the right words last: " + JSON.stringify(t)); same(W.aloud().ids.length, 1, "one answer is heard"); ok(W.aloud().first - s.to < 2600, "in " + (W.aloud().first - s.to));
