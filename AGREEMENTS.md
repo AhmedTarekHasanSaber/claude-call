@@ -1930,6 +1930,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the backup carried only his 12 most USED looks, so the new ones (use 0) and their pictures never reached the NAS / his
     phone. Now the NAS takes 24 looks a person (FARIDA_EMB_N), the backup prefers looks whose picture is on the NAS, and
     pictures of looks she let go are swept once every 6 h (older than 1 h; NVMe kept clean). faces_ui 8, test_farida2.
+    24.37 (versionCode 63, Dec 22, he said «لسه في مشكله ان ال response time فالتابلت فالرد بطئ جدااااا و بياخد وقت طويل
+    اوي عشان يرد عالناس»): her heartbeat had `lat` 2282.33372.2312 (connect / her FIRST sound after her name: 33 s median /
+    reply) and `hgk` 6 real hangs. Since 24.6 the mic streams on in the quiet and only Gemini's VAD ends his turn; in the
+    room (a fan, a TV, people far off) that VAD kept waiting. Now her own ears are the backstop: 1.5 s (EOS_MS) after his
+    last word with no sound of hers and no tool running, ONE audioStreamEnd ends his turn for Gemini, and the room's quiet
+    after it is held back until he speaks again (300 ms before his words go too). A pause inside his sentence (< 1.5 s)
+    still never cuts him (24.6 kept). Heartbeat talk `eos`. Test: voice_ui 2 (one end, quiet held, his voice back at once).
     24.36 (versionCode 62, Dec 22, he said: «انا مش عايز يبقي في عدد معين للصور طالما لسه مش بيتعرف صح عالناس / بعدين بقه
     لما يتحسن مستوي ال app فالتعرف ممكن نبقي نحط حد لعدد الصور لكل شخص و كمان نخلي ال app يعمل optimization و يستبعد الصور
     المتشابهه / و كمان في غلط فالايكون بتاع الموبايل مش كل الاشخاص ظابط صورتهم عالايكون بره المفروض اكتر صوره واخده match

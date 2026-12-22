@@ -40,7 +40,7 @@
   // was (the minutes / talks so far, the code, the time: `gq` in her heartbeat), so we learn Gemini's real limit
   const CAP = false;
   let BARGE_DB = 12, BARGE_MS = 450;   // 24.7: his phone's «barge» (soft 8 dB / 300 ms, normal 12 / 450, hard 18 / 700)
-  const ROOM_MS = 40000, NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 15000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
+  const ROOM_MS = 40000, NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 15000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, EOS_MS = 1500, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
   // the name check: her ears on the NAS first (farida/hear), Google's generateContent only while they're really off.
   // Build 23 (Dec 20, «بنادي عليها مش بتسمع»): the first window goes after ~2 s of a burst (100 frames), the next every
   // 3.5 s (175 frames) with 1.5 s (75) of the one before, for as long as the burst lasts; one request in flight at a time,
@@ -510,7 +510,7 @@
     // 24.6: each talk starts with no command sent yet (the reset sat inside the comment above since build 9, so a request
     // repeated in a later talk was refused as «already sent», the phone's sentCmds is per call too)
     if (why0 !== "reconnect") { S.ownerSaid = ""; S.sentCmds = []; }
-    S.readyAt = 0; S.herBarge = false;
+    S.readyAt = 0; S.herBarge = false; S.eosHold = false; S.eosDue = false;
     S.streaming = from != null; S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
     S.gated = !!o.gated; S.gateText = ""; S.held = []; S.aiTurn = ""; S.turnAt = 0; S.barge = null;
     S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home";   // build 20: the talk for her memory
@@ -725,12 +725,28 @@
     const n = Ears.n, her = herVoice();
     if (!her) S.herBarge = false;
     if (her && !S.herBarge) { S.sendFrom = n; return; }   // her echo: dropped, never sent
+    // Dec 22 (he said «ال response time فالتابلت فالرد بطئ جدااااا»): after his words the end of his turn was told to
+    // Gemini (below); the room's quiet that follows is held back until he speaks again (300 ms before it go too)
+    if (S.eosHold) {
+      if (!Ears.speaking) { S.sendFrom = n; return; }
+      S.eosHold = false; S.sendFrom = Math.max(n - 15, Ears.oldest());
+    }
     let from = Math.max(S.sendFrom, Ears.oldest()), sent = 0;
     while (n - from >= 5) { if (live.feed(Ears.frames(from, from + 5))) sent += 5; from += 5; }
     S.sendFrom = from;
     if (sent) { const b = budget(); b.audioMs += sent * 20; saveBudget(b); }
     // his turn, as the room's ears hear it (for her «thinking» eyes and the idle clock; nothing is ended here)
-    if (S.streaming && !Ears.speaking && Date.now() - Ears.lastSpeech > STREAM_TAIL_MS) { S.streaming = false; S.turnAt = Date.now(); log("his turn (heard)"); }
+    if (S.streaming && !Ears.speaking && Date.now() - Ears.lastSpeech > STREAM_TAIL_MS) {
+      S.streaming = false; S.turnAt = Date.now(); S.eosDue = true; log("his turn (heard)");
+    }
+    // Dec 22: Gemini's own VAD waits for its silence, and a room (a fan, a TV, people far off) kept it waiting: 33 s
+    // (median) to her first sound after her name, 6 «hangs» in an evening. Her own ears heard him stop 1.5 s ago (a
+    // pause inside his sentence is shorter: 24.6) and no sound of hers came: his turn is ended for Gemini now
+    // (audioStreamEnd), so she answers. Heartbeat `eos`.
+    if (S.eosDue && !S.streaming && !Ears.speaking && Date.now() - Ears.lastSpeech > EOS_MS) {
+      S.eosDue = false;
+      if (!(S.aiAt >= Ears.lastSpeech) && !S.toolBusy && live.endAudio()) { S.eosHold = true; S.eos = (S.eos || 0) + 1; log("his turn ended for Gemini (" + S.eos + ")"); }
+    }
   }
 
   // ---- engagement. Inside a talk: his bursts go on to Gemini (while SHE speaks, only a clearly louder one held ≥ 0.7 s:
@@ -1819,7 +1835,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hgk: [S.hk.real, S.hk.late, S.hk.nudged, S.hk.saved].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hgk: [S.hk.real, S.hk.late, S.hk.nudged, S.hk.saved].join("."), eos: S.eos || 0, bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said

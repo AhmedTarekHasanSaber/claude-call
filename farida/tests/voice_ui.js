@@ -148,7 +148,15 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   // 24.6: like the phone's call, the mic goes on to Gemini in the quiet too (its own VAD ends his turn): no local
   // audioStreamEnd in a real talk, and the quiet after his words is sent
   const iEnd = s0.findIndex((m) => m.realtimeInput && m.realtimeInput.audioStreamEnd);
-  check(iEnd < 0 && sent >= 16000 * 2.2, 'the mic streams on in the quiet (no local end of his turn): ' + sent + ' samples, end at ' + iEnd);
+  // Dec 22 («ال response time فالتابلت فالرد بطئ جدااااا»): 1.5 s after his last word with no sound of hers, the tablet
+  // ends his turn for Gemini (one audioStreamEnd), and the room's quiet after it is held back
+  const ends = s0.filter((m) => m.realtimeInput && m.realtimeInput.audioStreamEnd).length, after = s0.slice(iEnd + 1).filter((m) => m.realtimeInput && m.realtimeInput.audio).length;
+  const eos = await page.evaluate(() => Talk.S.eos);
+  check(iEnd > 0 && ends === 1 && after === 0 && sent >= 16000 * 2.2 && eos === 1, 'his turn ends for Gemini 1.5 s after his words, then the quiet is held: ' + JSON.stringify({ sent, iEnd, ends, after, eos }));
+  await feed(page, 'speech', 600); await page.waitForTimeout(300);
+  const back = ((await sock(page, 0)) || []).slice(iEnd + 1).filter((m) => m.realtimeInput && m.realtimeInput.audio).length;
+  check(back > 0, 'he speaks again: his voice goes on to Gemini at once: ' + back);
+  await silenceFor(page, 1800);
   check(await page.evaluate(() => window.__nat.includes('audio true') && document.getElementById('ears').className === 'cloud'), 'audio mode on + her cyan ear while the talk is open');
   check(onset > 0, 'ears counted frames');
 

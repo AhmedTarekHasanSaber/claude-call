@@ -341,6 +341,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   opens like a tap) → her answer → smoke. Heartbeat `ink` (strokes.drawings.sent.opened.smokes.extended.replied).
   24.32: rainbow pen + glitter (#inkfx); her answer = words, or ink_answer reply (beside) / extend (on his drawing).
   24.33: his looks to the NAS = 24 (pictures follow); orphan pictures swept every 6 h (_farida_pics_sweep, > 3 days).
+  24.37: a real talk still streams the quiet, but 1.5 s after his last word with no answer the tablet sends ONE
+  audioStreamEnd (`eos`) and holds the quiet until he speaks (Gemini's VAD waited 33 s in a noisy room).
   24.36: 300 looks a person (his ceiling); phone icon = the most used look's picture (`bk` → `_farida_icon`, RAM).
   24.35: nasGet keeps the NAS's drop / got (clean() had stripped them: removals on his phone never reached her);
   `house farida state` → `looks` (per id: emb lk pic drop got; _put ok/bad).
