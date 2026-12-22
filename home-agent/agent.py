@@ -7839,6 +7839,43 @@ for d in $(find /volume1 /volume2 -maxdepth 4 -type d \( -iname '*photo*' -o -in
 done
 """
 
+# --- Dec 22 (main chat): can Farida learn faces from UGREEN Photos' «People», one way (NAS -> Farida, read-only)? First
+#     a look only: where the Photos app keeps its index (files, a local DB / API), its tables' STRUCTURE and row counts.
+#     Never a name, a face or a photo: the schema and counts go to -diag, the rest stays on the NAS. Read-only (sqlite
+#     -readonly; nothing is opened for writing, no container is touched).
+PEOPLE_PROBE = r"""
+P=/volume1/@appstore/com.ugreen.photo
+echo "== app dirs"; ls -1d /volume1/@appdata/*photo* /volume1/@appconf/*photo* /volume1/@apphome/*photo* $P 2>/dev/null
+echo "== db-ish files"; find /volume1/@appdata /volume1/@appconf /volume1/@apphome $P /var/lib -maxdepth 6 \( -iname '*photo*' -o -path '*photo*' \) \( -iname '*.db' -o -iname '*.sqlite*' -o -iname '*.db3' -o -name 'PG_VERSION' -o -iname '*.mdb' \) 2>/dev/null | head -30 | while read f; do echo "$(stat -c %s "$f" 2>/dev/null) $f"; done
+echo "== processes"; ps -eo pid,comm,args 2>/dev/null | grep -iE 'photo|postgres|mysql|face|ai_' | grep -v grep | cut -c1-160 | head -20
+echo "== containers"; (PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin; docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -iE 'photo|postgres|face|ai' | head)
+echo "== listening (photo / db)"; (ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null) | grep -iE 'photo|postgres|mysql|face' | head
+echo "== sqlite3"; command -v sqlite3
+for f in $(find /volume1/@appdata /volume1/@appconf /volume1/@apphome $P -maxdepth 6 -path '*photo*' \( -iname '*.db' -o -iname '*.sqlite*' -o -iname '*.db3' \) 2>/dev/null | head -8); do
+  echo "== tables $f"
+  command -v sqlite3 >/dev/null && sqlite3 -readonly "file:$f?mode=ro" "select name from sqlite_master where type='table'" 2>&1 | tr '\n' ' ' | cut -c1-600
+  echo
+  command -v sqlite3 >/dev/null && for t in $(sqlite3 -readonly "file:$f?mode=ro" "select name from sqlite_master where type='table' and (name like '%face%' or name like '%person%' or name like '%people%' or name like '%portrait%' or name like '%figure%' or name like '%cluster%')" 2>/dev/null | head -8); do
+    echo "-- $t rows=$(sqlite3 -readonly "file:$f?mode=ro" "select count(*) from \"$t\"" 2>/dev/null) cols=$(sqlite3 -readonly "file:$f?mode=ro" "select group_concat(name || ':' || type, ',') from pragma_table_info('$t')" 2>/dev/null | cut -c1-400)"
+  done
+done
+"""
+
+def people_probe_once():
+    """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
+    time.sleep(150)
+    try:
+        if time.time() - os.path.getmtime("/data/photos_people_probe.txt") < 6 * 3600: return
+    except OSError: pass
+    try:
+        out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", PEOPLE_PROBE],
+                             capture_output=True, text=True, errors="replace", timeout=240).stdout
+    except Exception as e: out = f"probe failed: {e}"
+    try: open("/data/photos_people_probe.txt", "w", encoding="utf-8").write(time.strftime("%F %T\n") + out)
+    except OSError: pass
+    lines = [l for l in out.splitlines() if l.strip()]
+    for i in range(0, min(len(lines), 60), 12): diag("people-probe: " + " | ".join(lines[i:i + 12])[:390])
+
 def photos_probe_once():
     """One read-only, bounded look over `ssh nas` to find where UGREEN Photos stores the album files on the NAS, so the
     screensaver sync reads the right folder. Refreshed on each deploy (skipped if taken in the last 10 min)."""
@@ -12519,6 +12556,7 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
+    threading.Thread(target=people_probe_once, daemon=True).start()   # Dec 22: UGREEN Photos' people index, read-only, schema + counts only
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
     threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
