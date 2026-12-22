@@ -356,17 +356,24 @@ public class MainActivity extends Activity {
         } catch (Exception e) { Log.w("Farida", "audio mode: " + e); }
     }
 
+    // Her own paths at the NAS: the GETs of the page that need her key, and what the page may POST (all behind the NAS's own
+    // gate). Dec 22: farida/think (her answers with no internet), farida/name, farida/heard, farida/stills.json and
+    // farida/still/ were asked by the page and missing here, so her own app refused them (403) for days and nothing said it:
+    // farida/tests/paths_test.js compares these lists with the page and with the NAS. A new path goes in here first.
+    static final String[] MINE = { "farida/conf.json", "farida/hb", "farida/out", "farida/people", "farida/mind.json", "farida/events", "farida/event/",
+            "farida/moves.json", "farida/stills.json", "farida/still/", "farida/name", "farida/again" };
+    static final String[] POSTS = { "farida/cmd", "farida/devices", "farida/people", "farida/hear", "farida/talk", "farida/mind", "farida/pic",
+            "farida/think", "farida/name", "farida/heard" };
+    static boolean mine(String path) { for (String m : MINE) if (path.startsWith(m)) return true; return false; }
+    static boolean postable(String path) { for (String m : POSTS) if (m.equals(path)) return true; return false; }
+
     /** A page request for the NAS, answered from the NAS over the Wi-Fi (never the cameras' links: those stay native). */
     WebResourceResponse nas(String path) {
         if (path.startsWith("farida/cams.json")) return none(403);
         // build 22: an event's video plays natively (ClipActivity, home Wi-Fi only), never whole into the page's memory
         if (path.startsWith("farida/event/") && path.split("\\?", 2)[0].endsWith(".mp4")) return none(403);
         // Farida 2: her conf (the Gemini key from his phone), the heartbeat and the house's answers: only with her key
-        boolean mine = path.startsWith("farida/conf.json") || path.startsWith("farida/hb") || path.startsWith("farida/out")
-                || path.startsWith("farida/people")   // phase 2: her people's backup (names, face numbers, notes)
-                || path.startsWith("farida/mind.json")   // build 20: her memory (what she learned about each person)
-                || path.startsWith("farida/events") || path.startsWith("farida/event/")   // build 22: who the cameras saw (seen.js)
-                || path.startsWith("farida/moves.json");   // 24.5: the moves she learned (asked with no key since build 23: always refused)
+        boolean mine = mine(path);
         if (path.startsWith("farida/home.json")) path += (path.contains("?") ? "&" : "?") + "ts=" + Ts.word();   // her Tailscale, for the NAS's log
         Nas.Res r = Nas.fetch(this, path, 30000, mine);
         Map<String, String> h = new HashMap<>();
@@ -452,8 +459,8 @@ public class MainActivity extends Activity {
 
     class Bridge {
         /** A POST to the NAS (the WebView can't hand a request body to shouldInterceptRequest): the answer comes back
-         *  on window.__nasCb(id, code, body). Only her own paths: farida/cmd and farida/devices (POST), and farida/people
-         *  (PUT: the backup of the people she knows, phase 2). */
+         *  on window.__nasCb(id, code, body). Only her own paths (POSTS); farida/people is a PUT (the backup of the
+         *  people she knows, phase 2). */
         @JavascriptInterface public void nasPost(final String id, final String path, final String json) { nasPost(id, path, json, 0); }
         /** build 23: the answer comes back on window.__nasCb(id, code, body, err): code = the NAS's HTTP status, 0 = no
          *  way to it / it broke before any answer, -1 = no answer in time (it may have arrived; never sent again); err =
@@ -461,11 +468,9 @@ public class MainActivity extends Activity {
          *  so the page hears why instead of its timer's guess (0 = each path's own time). */
         @JavascriptInterface public void nasPost(final String id, final String path, final String json, final int waitMs) {
             final boolean people = "farida/people".equals(path);
-            final boolean hear = "farida/hear".equals(path);   // build 20: her ears on the NAS
-            final boolean mind = "farida/talk".equals(path) || "farida/mind".equals(path);   // build 20: her memory
-            final boolean pic = "farida/pic".equals(path);   // 24.10: a picture of a look she kept (his phone shows them)
-            final boolean ok = "farida/cmd".equals(path) || "farida/devices".equals(path) || people || hear || mind || pic;
-            final int most = "farida/devices".equals(path) ? 130000 : people ? 30000 : hear || mind || pic ? 20000 : 15000;
+            final boolean ok = postable(path);
+            final int most = "farida/devices".equals(path) ? 130000 : "farida/name".equals(path) ? 60000 : people || "farida/think".equals(path) ? 30000
+                    : "farida/cmd".equals(path) ? 15000 : 20000;
             final int ms = waitMs > 0 ? Math.max(3000, Math.min(most, waitMs - 1500)) : most;
             new Thread(() -> {
                 Nas.Res r = ok ? Nas.post(MainActivity.this, path, json, ms, people ? "PUT" : "POST") : new Nas.Res();

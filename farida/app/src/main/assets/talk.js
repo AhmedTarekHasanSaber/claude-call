@@ -758,6 +758,7 @@
     const w = mood();
     if (w && !(o.pastBackoff && w === "backoff")) { log("no session: " + w); return false; }   // build 23: her name may try once a minute while backing off
     const b = budget(), re = why0 === "reconnect";
+    if (o.pastBackoff && (b.openMs >= BUDGET.audioMin * 60000 || b.sessions >= BUDGET.sessions)) { log("no session: today's minutes / talks are used"); return false; }
     if (o.gated && (b.gated >= BUDGET.gated || (b.gated >= BUDGET.gated - GATE_RESERVE && !(window.Faces && Faces.here)))) { log("no gated session: today's are used"); return false; }
     if (!re) {
       if (o.gated) b.gated++; else b.sessions++;

@@ -209,7 +209,12 @@ async function main() {
   {
     const { P } = load({});
     P.clock = () => new Date(CAIRO_1435);
-    eq(P.contextLine(), "\n\n(دلوقتي: الأحد ٢٠ ديسمبر ٢٠٢٦، الساعة ٢:٣٥ الضهر. دي معلومة ليكي مش كلام تقوليه)", "the time line (Cairo)");
+    eq(P.contextLine(), "\n\n(دلوقتي: الأحد ٢٠ ديسمبر ٢٠٢٦، الساعة ٢:٣٥ الضهر («اتنين ونص وخمسة الضهر»). دي معلومة ليكي مش كلام تقوليه)", "the time line (Cairo), and how it is said");
+    // Dec 22 («و سعات كتير ترد غلط»: she read ٢:٣٥ out as another time): the hour as an Egyptian says it, to the nearest 5 min
+    const say = (h, m) => P.timeSay(new Date(Date.UTC(2026, 11, 22, h - 2, m)));
+    eq([say(9, 0), say(9, 5), say(9, 10), say(9, 15), say(9, 20), say(9, 25), say(9, 30), say(9, 35), say(9, 40), say(9, 45), say(9, 50), say(9, 55), say(9, 58)].map((x) => x.replace(/ الصبح$/, "")),
+      ["تسعة بالظبط", "تسعة وخمسة", "تسعة وعشرة", "تسعة وربع", "تسعة وتلت", "تسعة ونص إلا خمسة", "تسعة ونص", "تسعة ونص وخمسة", "عشرة إلا تلت", "عشرة إلا ربع", "عشرة إلا عشرة", "عشرة إلا خمسة", "عشرة"], "the hour in words");
+    eq([say(0 + 2, 0), say(13, 0), say(16, 30), say(19, 0), say(23, 45)].map((x) => x.split(" ").pop()), ["الليل", "الضهر", "العصر", "المسا", "بالليل"], "and its part of the day (بعد نص الليل … بالليل)");
     P.context("weather", () => "الجو ١٨° شوية سحاب", 20);
     P.context("prayer", () => "الصلاة الجاية العصر ٢:٤٠.", 10);
     P.context("empty", () => "", 5);
@@ -217,9 +222,9 @@ async function main() {
     P.context("nil", () => null, 7);
     P.context("z1", () => "زد١");
     P.context("z2", () => "  زد٢  ");
-    eq(P.contextFacts(), ["الأحد ٢٠ ديسمبر ٢٠٢٦، الساعة ٢:٣٥ الضهر", "الصلاة الجاية العصر ٢:٤٠", "الجو ١٨° شوية سحاب", "زد١", "زد٢"],
+    eq(P.contextFacts(), ["الأحد ٢٠ ديسمبر ٢٠٢٦، الساعة ٢:٣٥ الضهر («اتنين ونص وخمسة الضهر»)", "الصلاة الجاية العصر ٢:٤٠", "الجو ١٨° شوية سحاب", "زد١", "زد٢"],
       "lower order first; empty / null / throwing skipped; 50 by default; trimmed");
-    ok(P.contextLine().indexOf("الضهر، الصلاة الجاية العصر ٢:٤٠، الجو") > 0, "facts joined by «، »");
+    ok(P.contextLine().indexOf("الضهر»)، الصلاة الجاية العصر ٢:٤٠، الجو") > 0, "facts joined by «، »");
     ok(P.errors.some((e) => /context boom: Error: no data/.test(e)), "a throwing provider is reported");
     P.context("weather", () => "الجو حلو", 20);
     ok(P.contextFacts()[2] === "الجو حلو", "the same key replaces");

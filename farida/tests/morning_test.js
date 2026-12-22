@@ -508,7 +508,7 @@ const noErr = (pg, what) => eq(pg.P.errors, [], what + ": plug errors");
     eq(P.updated, { from: 8, to: 9 }, "upgrade: plug says it");
     eq(N.pending() && N.pending().vers, [9], "upgrade: build 9's news wait");
     const l = pg.later("whatsnew");
-    ok(l && /نسخة ٩/.test(l.t) && /whats_new/.test(l.t), "upgrade: her note waits for his next «فريدة»");
+    ok(l && /نسخة ٩/.test(l.t) && /whatsnew/.test(l.t), "upgrade: her note waits for his next «فريدة»");
     ok(l && l.exp - l.at === 12 * 3600000, "upgrade: 12 h");
     ok(N.toolText().indexOf(N.table[9][0]) >= 0, "the tool text has build 9's first line");
     pg.set(2026, 12, 19, 8, 1);

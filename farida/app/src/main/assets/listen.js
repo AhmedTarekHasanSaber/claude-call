@@ -74,7 +74,7 @@
     if (!S.q.length || S.posting || !(W.Talk && W.Talk.nasPost)) return;
     var send = S.q.slice(0, 100);
     S.posting = true;
-    Promise.resolve().then(function () { return W.Talk.nasPost("/farida/heard", { lines: send }, 20000); }).then(function () {
+    Promise.resolve().then(function () { return W.Talk.nasPost("farida/heard", { lines: send }, 20000); }).then(function () {
       S.sent += send.length; S.q = S.q.slice(send.length);
       try { localStorage.setItem(QKEY, JSON.stringify(S.q)); } catch (e) { }
     }, function () { /* the NAS out of reach: kept for the next time */ }).then(function () { S.posting = false; });

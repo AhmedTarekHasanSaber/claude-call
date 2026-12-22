@@ -84,7 +84,7 @@ const flush = () => new Promise((r) => setImmediate(r));
   T = make();
   T.took = [{ at: 1000, t: "بكرة عيد ميلاد مريم", who: ["p1"] }];
   T.nasUp = false; T.advance(60000); await flush(); await flush();
-  ok(T.posts.length === 1 && T.posts[0].p === "/farida/heard" && T.posts[0].body.lines.length === 1, "sent to /farida/heard: " + JSON.stringify(T.posts));
+  ok(T.posts.length === 1 && T.posts[0].p === "farida/heard" && T.posts[0].body.lines.length === 1, "sent to farida/heard: " + JSON.stringify(T.posts));
   ok(T.w.Listen.counts().waiting === 1 && JSON.parse(T.store.faridaHeardQ).length === 1, "the NAS out of reach: the line waits on the tablet");
   T.took = [{ at: 2000, t: "هنروح النادي الجمعة", who: [] }];
   T.nasUp = true; T.advance(60000); await flush(); await flush();
