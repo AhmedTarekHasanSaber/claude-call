@@ -174,14 +174,52 @@ async function hold(page, ms, at) { const v = at || await ver(page); await page.
   check(errs.length === 0, 'page errors: ' + errs.join(' | '));
   await page.close();
 
+  // 7 (Dec 22, he said «لما اضغط click علي ال version يروح يدور عال update»): a short tap on her number = the NAS looks
+  //    at GitHub now (home.json ?upd=1) and a newer build is taken at once (FaridaNative.updateNow); words only, no quit
+  {
+    const b3 = await open(b, mk()), p3 = b3.page;
+    await p3.waitForTimeout(1200);
+    const hj = [];
+    p3.on('request', (r) => { if (/farida\/home\.json/.test(r.url())) hj.push(r.url()); });
+    await p3.evaluate(() => { window.__upd = []; FaridaNative.updateNow = (v) => { window.__upd.push(v); return 'go'; }; });
+    const v3 = await ver(p3);
+    await p3.mouse.click(v3.cx, v3.cy); await p3.waitForTimeout(400);
+    check(/بدوّر على نسخة جديدة/.test(await p3.evaluate(() => document.getElementById('toast').textContent)), 'a tap on her number: «بدوّر على نسخة جديدة…»');
+    await p3.waitForTimeout(600);
+    check(hj.some((u) => /[?&]upd=1\b/.test(u)), 'the NAS is asked to look now (upd=1): ' + hj.join(' '));
+    // the NAS has nothing newer (app 1): after its tries she says she is on the newest
+    await p3.waitForTimeout(46000);
+    check(/أنا على أحدث نسخة/.test(await p3.evaluate(() => document.getElementById('toast').textContent)) && await p3.evaluate(() => window.__upd.length === 0), 'nothing newer: «أنا على أحدث نسخة»');
+    // a newer build on the NAS: taken at once
+    await p3.route('https://farida.app/nas/farida/home.json*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000, app: 999 }) }));
+    await p3.mouse.click(v3.cx, v3.cy); await p3.waitForTimeout(1500);
+    check(await p3.evaluate(() => JSON.stringify(window.__upd)) === '[999]', 'a newer build: updateNow(999): ' + await p3.evaluate(() => JSON.stringify(window.__upd)));
+    check(/لقيت النسخة 999/.test(await p3.evaluate(() => document.getElementById('toast').textContent)), 'she says she found it');
+    check(await quits(p3) === 0 && await p3.evaluate(() => !Shush.silent) && await wsN(p3) === 0, 'a tap: no quit, not silent, no talk');
+    check(b3.errs.length === 0, 'page errors (update tap): ' + b3.errs.join(' | '));
+    await p3.close();
+  }
+
   // 6. in silent mode (restored from before a restart): the hold still quits, silent stays, nothing said
   const b2 = await open(b, mk(), '?noears&nohear&day&silent');
   const p2 = b2.page;
   await p2.evaluate(() => Shush.on('test')); await p2.waitForTimeout(1200);
   check(await p2.evaluate(() => Shush.silent), 'silent on (page 2)');
+  // Dec 22: the crossed-out speaker in a circle shows while silent, and goes when she talks again
+  const silBox = () => p2.evaluate(() => { const e = document.getElementById('sil'), r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+    return { on: e.classList.contains('on'), w: Math.round(r.width), h: Math.round(r.height), round: cs.borderRadius }; });
+  const sb = await silBox();
+  check(sb.on && sb.w === sb.h && sb.w >= 22 && sb.w <= 24 && sb.round === '50%', 'silent: the speaker-off circle shows: ' + JSON.stringify(sb));
+  check(await p2.evaluate(() => !Ears.muted), 'silent never closes her mic');
   const v2 = await ver(p2);
   await hold(p2, 3400, v2); await p2.waitForTimeout(500);
   check(await quits(p2) === 1 && await p2.evaluate(() => Shush.silent && Face.shut) && await wsN(p2) === 0, 'silent mode: the hold quits once, still silent, no talk');
+  await p2.evaluate(() => Shush.off('test'));
+  const sb2 = await silBox();
+  check(!sb2.on && sb2.w === 0, 'not silent: the circle goes: ' + JSON.stringify(sb2));
+  await p2.evaluate(() => document.getElementById('mins').click()); await p2.waitForTimeout(300);
+  check(await p2.evaluate(() => !Shush.silent && !Face.muted && !document.getElementById('sil').classList.contains('on')), 'his mic chip closed: her sound stays (not silent)');
+  check(await p2.evaluate(() => Ears.muted), 'the mic chip closed her mic');
   check(b2.errs.length === 0, 'page errors (silent): ' + b2.errs.join(' | '));
 
   await b.close();

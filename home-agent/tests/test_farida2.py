@@ -775,24 +775,46 @@ class Farida2(unittest.TestCase):
         only, resumable; a file it doesn't have yet = 503 and it starts getting it once"""
         saved = (agent.WHISPER_DIR, agent.WHISPER_FILES)
         agent.WHISPER_DIR = os.path.join(self.d, "whisper"); os.makedirs(agent.WHISPER_DIR)
-        agent.WHISPER_FILES = {"small-tokens.txt": 10, "small-encoder.int8.onnx": 10}
+        agent.WHISPER_FILES = {"egy-tokens.txt": 10, "egy-encoder.int8.onnx": 10}
         self.addCleanup(lambda: (setattr(agent, "WHISPER_DIR", saved[0]), setattr(agent, "WHISPER_FILES", saved[1])))
         agent._whisper_get.update(busy=False, t=0.0, err="")
-        with open(os.path.join(agent.WHISPER_DIR, "small-tokens.txt"), "wb") as f: f.write(b"0123456789abcdef")
+        with open(os.path.join(agent.WHISPER_DIR, "egy-tokens.txt"), "wb") as f: f.write(b"0123456789abcdef")
         got = []
         with mock.patch.object(agent, "_whisper_fetch", side_effect=lambda: got.append(1)):
-            r = urllib.request.Request(f"http://127.0.0.1:{self.port}/farida/whisper/small-tokens.txt", headers={"X-Farida-Key": KEY})
+            r = urllib.request.Request(f"http://127.0.0.1:{self.port}/farida/whisper/egy-tokens.txt", headers={"X-Farida-Key": KEY})
             with urllib.request.urlopen(r, timeout=10) as resp: self.assertEqual(resp.read(), b"0123456789abcdef")
-            r = urllib.request.Request(f"http://127.0.0.1:{self.port}/farida/whisper/small-tokens.txt", headers={"X-Farida-Key": KEY, "Range": "bytes=10-"})
+            r = urllib.request.Request(f"http://127.0.0.1:{self.port}/farida/whisper/egy-tokens.txt", headers={"X-Farida-Key": KEY, "Range": "bytes=10-"})
             with urllib.request.urlopen(r, timeout=10) as resp: self.assertEqual((resp.status, resp.read()), (206, b"abcdef"))
-            self.assertEqual(self.req("/farida/whisper/small-encoder.int8.onnx")[0], 503)
-            self.assertEqual(self.req("/farida/whisper/small-encoder.int8.onnx")[0], 503)
+            self.assertEqual(self.req("/farida/whisper/egy-encoder.int8.onnx")[0], 503)
+            self.assertEqual(self.req("/farida/whisper/egy-encoder.int8.onnx")[0], 503)
             time.sleep(0.2)
             self.assertEqual(len(got), 1)                                          # asked for once, not on every request
             self.assertEqual(self.req("/farida/whisper/other.onnx")[0], 404)
-            self.assertEqual(self.req("/farida/whisper/small-tokens.txt", key=None)[0], 403)
+            self.assertEqual(self.req("/farida/whisper/egy-tokens.txt", key=None)[0], 403)
         with mock.patch.object(agent, "_via_of", return_value="ts"):
             self.assertEqual(agent._farida_gate("/farida/whisper", "100.101.7.9", KEY)[1], {"error": "home Wi-Fi only"})
+        # the fetch: parts joined in order, checked by sha256; a wrong one is not kept; an older model's files go
+        import hashlib
+        body = {0: b"A" * 6, 1: b"B" * 6}
+        agent.WHISPER_FILES = {"egy-tokens.txt": 10}
+        open(os.path.join(agent.WHISPER_DIR, "small-tokens.txt"), "w").write("old")
+        saved_parts = agent.WHISPER_PARTS
+        self.addCleanup(lambda: setattr(agent, "WHISPER_PARTS", saved_parts))
+        urls = []
+        def fake(url, timeout=0):
+            urls.append(url.rsplit("/", 1)[-1]); return io.BytesIO(body[int(url[-2:])])
+        os.remove(os.path.join(agent.WHISPER_DIR, "egy-tokens.txt"))
+        agent.WHISPER_PARTS = {"egy-tokens.txt": (2, "0" * 64)}
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=fake): agent._whisper_fetch()
+        self.assertFalse(os.path.exists(os.path.join(agent.WHISPER_DIR, "egy-tokens.txt")))
+        self.assertIn("sha256 mismatch", agent._whisper_get["err"])
+        agent.WHISPER_PARTS = {"egy-tokens.txt": (2, hashlib.sha256(b"A" * 6 + b"B" * 6).hexdigest())}
+        urls.clear()
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=fake): agent._whisper_fetch()
+        self.assertEqual(urls, ["egy-tokens.txt.part00", "egy-tokens.txt.part01"])
+        self.assertEqual(open(os.path.join(agent.WHISPER_DIR, "egy-tokens.txt"), "rb").read(), b"AAAAAABBBBBB")
+        self.assertEqual(sorted(os.listdir(agent.WHISPER_DIR)), ["egy-tokens.txt"])   # the old model's file went
+        self.assertTrue(agent.WHISPER_SRC.startswith("https://raw.githubusercontent.com/") and "/whisper-egy/" in agent.WHISPER_SRC)
 
     def test_mind_waits_across_a_restart(self):
         self.mind_people()

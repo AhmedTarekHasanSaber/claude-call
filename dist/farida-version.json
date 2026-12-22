@@ -1,5 +1,5 @@
 {
-  "versionCode": 55,
-  "sha256": "c7115e2ece5fb0571bbbf2a1d208a1a2d5c51c11f3f6b78fb763a59f3b363b58",
-  "notes": "24.28: Whisper on the tablet: what is said around her is written down while she is idle and on the charger, and goes to her memory on the NAS (home only; never with the mic closed, in shush, at work, in a talk or while he records her name)"
+  "versionCode": 56,
+  "sha256": "58e268779af92eae279f13a1eb2c1b83c24def9d44d6643d158ce4421722c67d",
+  "notes": "24.29: the Egyptian Whisper; a tap on her build number looks for an update now; silent shows a crossed-out speaker in a circle (the mic stays on)"
 }

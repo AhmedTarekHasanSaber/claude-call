@@ -941,7 +941,7 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             qs = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
             if p == "/farida/home.json":
-                try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", "")))
+                try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", ""), qs.get("upd") == "1"))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if p in ("/farida/name", "/farida/name/model.json"):   # Dec 22: her name's own model (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
@@ -7978,7 +7978,7 @@ _wx = {"at": 0.0, "try": 0.0, "data": None}
 _wx_lock, _farida_lock = threading.Lock(), threading.Lock()
 _farida_seen = {"t": 0.0, "ip": "", "v": 0}
 _farida_ts = {"t": 0.0, "v": 0, "state": ""}   # she asked over Tailscale (outside the house) / her Tailscale's state
-_farida_sync = {"t": 0.0}
+_farida_sync = {"t": 0.0, "asked": 0.0}
 # her heartbeat (Dec 19, rides home.json): the face pipeline (`fc`) and the talk (`tk`) as k:v pairs. Only how they run:
 # never a name, a face or a word (the keys are a fixed list, the values short plain tokens)
 _FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "ppl", "own", "here", "enr", "err", "hand", "own_n", "own_sc", "sc", "wv", "ic", "pic", "snp", "unk", "gra", "sad", "tch", "camg", "camn", "camw", "mrg",
@@ -8362,7 +8362,7 @@ def _farida_apk_sync():
         cam_log("farida: couldn't take her new build: " + str(e)[:120])
         return have
 
-def _farida_home(ip, v=0, ts="", fc="", tk=""):
+def _farida_home(ip, v=0, ts="", fc="", tk="", upd=False):
     """Her clock's data. The first ask waits for the weather once; after that it refreshes in the background.
     From outside the house she asks over her own Tailscale (100.64/10): that address is no tablet on the Wi-Fi, so it
     never becomes «where she is» for adb (`_farida_seen`); `ts` = her Tailscale's state, said in -diag when it changes."""
@@ -8376,6 +8376,8 @@ def _farida_home(ip, v=0, ts="", fc="", tk=""):
         diag(f"farida: her Tailscale is {ts} (asked over {_via_of(ip)})")
     if _wx["data"] is None: _wx_refresh()
     else: threading.Thread(target=_wx_refresh, daemon=True).start()
+    if upd and time.time() - _farida_sync["asked"] > 60:   # Dec 22: his tap on her build number: GitHub now, not in 30 min
+        _farida_sync.update(asked=time.time(), t=0.0); diag("farida: he tapped her build number: looking for a new build now")
     threading.Thread(target=_farida_apk_sync, daemon=True).start()
     try: app = int(json.load(open(FARIDA_APK_INFO)).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
     except (OSError, ValueError): app = 0
@@ -10116,11 +10118,17 @@ def _mind_heard(text, who, now=None):
         _mind["heard"].append({"at": now, "who": _mind_ids(who), "t": t})
         _mind["heard"] = [x for x in _mind["heard"] if now - x["at"] < 86400][-4000:]   # 24.28: a day of her tablet's Whisper too
 
-# 24.28: her Whisper model on the NAS. Fetched once from k2-fsa's export (Apache-2.0 Whisper small, int8) into /data (a
-# one-time 360 MB write on the NVMe, never again), then served to her tablet over the house Wi-Fi: after that no internet.
+# 24.28: her Whisper model on the NAS. Fetched once into /data (a one-time 375 MB write on the NVMe, never again), then
+# served to her tablet over the house Wi-Fi: after that no internet. Dec 22 (he said «جهّز الموديل المصري الأدق وحطه على
+# التابلت»): the Egyptian fine-tune (IbrahimAmin/code-switched-egyptian-arabic-whisper-small, Apache-2.0) in k2-fsa's
+# sherpa-onnx format, int8, 45 MB parts on the repo's branch farida-whisper-egy (pinned commit), joined here and checked
+# by sha256. 25 Egyptian clips: 44.7 % word errors vs 56.7 % for plain Whisper small.
 WHISPER_DIR = "/data/whisper"
-WHISPER_SRC = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/"
-WHISPER_FILES = {"small-encoder.int8.onnx": 50_000_000, "small-decoder.int8.onnx": 50_000_000, "small-tokens.txt": 300_000}
+WHISPER_SRC = f"https://raw.githubusercontent.com/{REPO}/f6526400e9265ca70ec277c33368e0b9d705dec3/whisper-egy/"
+WHISPER_FILES = {"egy-encoder.int8.onnx": 50_000_000, "egy-decoder.int8.onnx": 50_000_000, "egy-tokens.txt": 300_000}
+WHISPER_PARTS = {"egy-encoder.int8.onnx": (3, "5acd8fd350f751fb397593faa2f365353196a496b251394da8d67a471108e827"),
+                 "egy-decoder.int8.onnx": (6, "0798ebbd8599c1745fce6b7dc68dfc89663497e6c8b15b98e7c3da6f198a99d4"),
+                 "egy-tokens.txt": (1, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126")}
 _whisper_get = {"busy": False, "t": 0.0, "err": ""}
 
 def _whisper_file(name):
@@ -10140,11 +10148,21 @@ def _whisper_fetch():
         for name, least in WHISPER_FILES.items():
             fp = os.path.join(WHISPER_DIR, name)
             if os.path.exists(fp) and os.path.getsize(fp) >= least: continue
-            with urllib.request.urlopen(WHISPER_SRC + name, timeout=60) as r, open(fp + ".part", "wb") as f:
-                shutil.copyfileobj(r, f, 1 << 20)
+            parts, sha = WHISPER_PARTS[name]
+            h = hashlib.sha256()
+            with open(fp + ".part", "wb") as f:
+                for i in range(parts):
+                    with urllib.request.urlopen(f"{WHISPER_SRC}{name}.part{i:02d}", timeout=60) as r:
+                        while True:
+                            b = r.read(1 << 20)
+                            if not b: break
+                            h.update(b); f.write(b)
             if os.path.getsize(fp + ".part") < least: raise ValueError("short " + name)
+            if h.hexdigest() != sha: os.remove(fp + ".part"); raise ValueError("sha256 mismatch for " + name)
             os.replace(fp + ".part", fp)
         _whisper_get["err"] = ""
+        for old in os.listdir(WHISPER_DIR):   # an older model's files go
+            if old not in WHISPER_FILES and not old.endswith(".part"): os.remove(os.path.join(WHISPER_DIR, old))
         diag("farida: her Whisper model is on the NAS now")
     except Exception as e:
         _whisper_get["err"] = str(e)[:120]

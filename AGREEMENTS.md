@@ -1884,6 +1884,24 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     face or confetti (rps.js `asleep()` guards show / face / fx; a round or count that ends asleep returns no `say`); the
     offline game path writes / says nothing if she fell asleep meanwhile; no thumbs-up while dozing; a dance stopped by
     sleep doesn't move her eyes. touch_ui 22.
+    24.29 (versionCode 56, Dec 22, he said: «جهّز الموديل المصري الأدق وحطه على التابلت / و خليني لما اضغط click علي ال
+    version يروح يدور عال update / لما بضغط double click عالشاشه المفروض يبقي في رمز speaker فدايره عليه / يعني مفيش اصوات
+    تشتغل و طبعا مش بياثر عالمايك هيا بتفضل تسمع عادي / و العكس ازرار الميكروفون بتبطل تسمع لكن تقدر تتكلم عادي / و كمان
+    شوف الصوت لانه مش شغال خالص»):
+    · her Whisper is the Egyptian fine-tune (IbrahimAmin/code-switched-egyptian-arabic-whisper-small, Apache-2.0),
+      exported to k2-fsa's sherpa-onnx format, int8 (egy-encoder / egy-decoder / egy-tokens): 25 Egyptian clips = 44.7 %
+      word errors vs 56.7 % for plain Whisper small (same WhisperCore). Kept in 45 MB parts on the repo's orphan branch
+      `farida-whisper-egy` (pinned commit f6526400; releases can't be made from here); the NAS joins the parts, checks each
+      file's sha256 (WHISPER_PARTS) and deletes an older model's files; the tablet (Hear.FILES) does the same.
+    · a short tap (< 350 ms) on her build number = look for an update now: home.json `upd=1` (the NAS looks at GitHub at
+      once, at most once a minute), then up to 3 more asks 15 s apart; a newer build → FaridaNative.updateNow(v)
+      (Updater.now: no 20-min wait, no «handed lately»); her words in the toast: «بدوّر على نسخة جديدة…» / «لقيت النسخة N،
+      بتنزل…» / «أنا على أحدث نسخة (vN)» / «مش قادرة أوصل للـ NAS». The hold (3 s) is still the kill switch. quit_ui 7.
+    · silent (double tap) shows a round amber chip with Phosphor's speaker-slash (fill) under her minutes (#sil, shush.js
+      badge), also after a restart; silent never closes her mic. His mic chip closes only her ears; her sound stays.
+      quit_ui 6.
+    · «her voice doesn't work at all» (Dec 22 morning): her heartbeat said `sil:1`: she was in silent mode (a double tap)
+      with only her orange eyes to show it: the new chip is the fix.
     24.28 (Dec 22, he said: «عايزك تنزل whisper علي التابلت بحيث يلقط الكلام ٢٤ ساعه من مايك التابلت و يحوله ل text و
     يطور بيه ال app لما يكون فاضي و مش بيعمل حاجه عشان فريده تتعلم من ال context اللي حواليها سواء و حد بيكلمها او لا و ده
     حاجه منفصله عن الكلام و التفاعل خاصه بتطوير معلومات فريده عننا»): Whisper runs ON the tablet, apart from talking to

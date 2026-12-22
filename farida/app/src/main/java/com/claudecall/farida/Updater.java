@@ -54,6 +54,16 @@ final class Updater {
     }
 
     /** The NAS holds build `v`: take it when newer (one try every 20 min at most). */
+    /** Dec 22, he said «لما اضغط click علي ال version يروح يدور عال update»: his tap on her build number = install the
+     *  NAS's newer build now. "mine" = she has it already, "busy" = one is being taken, "go" = started. */
+    static String now(Context c, int v) {
+        if (v <= mine(c)) return "mine";
+        if (busy) return "busy";
+        lastTry = 0; prefs(c).edit().remove("upd_v").remove("upd_t").apply();
+        offer(c, v);
+        return busy ? "go" : String.valueOf(state);
+    }
+
     static void offer(Context c, int v) {
         if (v <= mine(c) || busy || handedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
         if (MainActivity.screenOff || !MainActivity.interactive(c)) { state = "waits: the screen is off"; return; }   // 22.5: installing restarts her: later

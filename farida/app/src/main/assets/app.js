@@ -485,7 +485,7 @@
     }
     function lift(e) {
       e.stopPropagation();
-      if (!kill.armed) { letGo(); return; }
+      if (!kill.armed) { const tap = !!timer && Date.now() - kill.held < 350; letGo(); if (tap) checkUpdate(); return; }
       clearTimeout(armT); armT = 0; kill.armed = 0; at = null;
       setTimeout(() => ring.classList.remove("on"), 600);
       quitNow();
@@ -499,6 +499,35 @@
     ve.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no text selection / long-press menu
     ve.addEventListener("click", (e) => e.stopPropagation());
   })();
+  // Dec 22, he said «خليني لما اضغط click علي ال version يروح يدور عال update»: a short tap on her build number (a
+  // hold is still the kill switch) asks the NAS to look at GitHub now (?upd=1) and takes a newer build at once
+  // (FaridaNative.updateNow: no 20-min wait, the screen is on since he tapped it). Words only, no sound.
+  let updAt = 0;
+  async function checkUpdate() {
+    if (Date.now() - updAt < 30000) return;
+    updAt = Date.now();
+    UI.upd = (UI.upd || 0) + 1;
+    toast("بدوّر على نسخة جديدة…");
+    for (let i = 0; i < 4; i++) {
+      let h = null;
+      try {
+        const r = await fetch("nas/farida/home.json?v=" + VER + (i ? "" : "&upd=1"), { cache: "no-store" });
+        if (r.ok) h = await r.json();
+      } catch (e) { /* below */ }
+      if (!h && !i) { toast("مش قادرة أوصل للـ NAS دلوقتي، جرّب كمان شوية"); updAt = 0; return; }
+      if (h && h.app > VER) {
+        let st = "go";
+        try { st = NAT && NAT.updateNow ? String(NAT.updateNow(h.app)) : (NAT && NAT.update ? (NAT.update(h.app), "go") : "none"); } catch (e) { st = "err"; }
+        toast(st === "busy" ? "النسخة " + h.app + " بتنزل دلوقتي" : st === "mine" ? "أنا على أحدث نسخة (v" + VER + ")" :
+          "لقيت النسخة " + h.app + "، بتنزل وهرجع على طول");
+        updAt = 0; return;
+      }
+      if (i < 3) await new Promise((ok) => setTimeout(ok, 15000));   // the NAS is asking GitHub meanwhile
+    }
+    toast("أنا على أحدث نسخة (v" + VER + ")");
+    updAt = 0;
+  }
+  UI.checkUpdate = checkUpdate;
   // her eyes close quickly (only the drawing: no sleep, no lamp, no chirp) and the app goes. If the native side can't
   // (an old build, an error), her eyes open again and he can try once more.
   let shutT = 0;

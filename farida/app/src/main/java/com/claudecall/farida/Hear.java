@@ -28,7 +28,8 @@ import org.json.JSONObject;
  *  The model (Whisper small, k2-fsa's int8 export, ~360 MB) comes once from the NAS (which keeps it; on-prem first),
  *  over the house Wi-Fi only (never Tailscale / mobile data), into her files. Nothing leaves the tablet. */
 final class Hear {
-    static final String[] FILES = {"small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt"};
+    // Dec 22: the Egyptian fine-tune (IbrahimAmin's, Apache-2.0) in the same format: 44.7 % word errors vs 56.7 %
+    static final String[] FILES = {"egy-encoder.int8.onnx", "egy-decoder.int8.onnx", "egy-tokens.txt"};
     static final long[] MIN_SIZE = {50_000_000L, 50_000_000L, 300_000L};   // a file smaller than this didn't finish
     static final long Q_MAX = 300L * 1024 * 1024;   // ≈ 2.6 h of speech
     static final int CHUNK = 16000 * 28;            // pieces of the same people joined up to 28 s (Whisper reads 30 s)
@@ -50,6 +51,8 @@ final class Hear {
         app = c.getApplicationContext();
         dir = new File(app.getFilesDir(), "whisper"); dir.mkdirs();
         qdir = new File(app.getFilesDir(), "hear"); qdir.mkdirs();
+        File[] have = dir.listFiles();   // an older model's files go (only the current FILES stay)
+        if (have != null) for (File f : have) if (!java.util.Arrays.asList(FILES).contains(f.getName()) && !f.getName().endsWith(".part")) f.delete();
         if (haveModel()) model = "ready";
         worker = new Thread(Hear::loop, "hear"); worker.setDaemon(true); worker.setPriority(Thread.MIN_PRIORITY); worker.start();
     }

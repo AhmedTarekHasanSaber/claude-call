@@ -565,6 +565,7 @@ public class MainActivity extends Activity {
          *  she resumes and shows the still instead when ok is false */
         @JavascriptInterface public String clipResult() { return ClipActivity.lastResult; }
         @JavascriptInterface public void update(int v) { Updater.offer(MainActivity.this, v); }
+        @JavascriptInterface public String updateNow(int v) { return Updater.now(MainActivity.this, v); }   // Dec 22: his tap on her build number
         /** 22.5: the screen is on (his power press turned it off = she sleeps) */
         @JavascriptInterface public boolean screenOn() { return !screenOff; }
         @JavascriptInterface public boolean owner() { return Owner.is(MainActivity.this); }

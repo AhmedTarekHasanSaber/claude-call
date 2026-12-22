@@ -25,7 +25,9 @@
     try { NAT && NAT.log && NAT.log("shush: " + line); } catch (e) {}
   };
   const store = (v) => { try { v ? localStorage.setItem(KEY, String(v)) : localStorage.removeItem(KEY); } catch (e) {} };
-  const nat = (on) => { try { NAT && NAT.silent && NAT.silent(!!on); } catch (e) {} };
+  // Dec 22: the crossed-out speaker in a circle under her minutes while silent (style.css #sil): no sound, the mic as it was
+  const badge = (on) => { try { const el = document.getElementById("sil"); if (el) { el.classList.toggle("on", !!on); el.setAttribute("data-nodbl", "1"); } } catch (e) {} };
+  const nat = (on) => { badge(on); try { NAT && NAT.silent && NAT.silent(!!on); } catch (e) {} };
 
   /** silent now. `quiet`: she was already silent before the app restarted (no animation, orange at once). */
   S.on = function (why, quiet) {
