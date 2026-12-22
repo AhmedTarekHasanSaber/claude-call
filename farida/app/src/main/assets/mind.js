@@ -67,6 +67,9 @@
       var s = arr(mind && mind.self), h = arr(mind && mind.house), out = "";
       if (s.length) out += "\n\n(شخصيتك اللي اتكونت من كلامك مع الناس هنا، دي إنتي فعلاً: " + s.join("؛ ") + ")";
       if (h.length) out += "\n\n(حاجات تعرفيها عن البيت وأهله، معلومة ليكي مش كلام تقوليه: " + h.join("؛ ") + ")";
+      // Dec 22 («لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»): what the review of each talk taught her (the NAS)
+      var ls = arr(mind && mind.lessons);
+      if (ls.length) out += "\n\n(دروس اتعلمتيها من مراجعة كلامك اللي فات، اتبعيها من غير ما تقوليها: " + ls.join("؛ ") + ")";
       return out;
     },
     /** keep what her ears hear right now for her memory? at home only, not at night (0-7), not while silent */

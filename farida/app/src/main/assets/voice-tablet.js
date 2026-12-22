@@ -89,6 +89,7 @@
 - «ارسميلي …»: نادي draw برسمة SVG بسيطة وقولي كلمة صغيرة عنها؛ «امسحيها» = clear_drawing. «تعالي نرسم سوا» = draw_with_me؛ رسمته بتوصلك صورة: خمّني أو علّقي بكلمة. «نلعب إكس أو» = tictactoe start، ولما يوصلك إن دورك العبي بـ tictactoe move. «أنا فين؟» = point_camera.
 - أي حاجة بوشك أو على شاشتك أو لعبة أو رسمة أو صورة أو حركة: إنتي اللي بتعمليها بأدواتك (face, make_faces, animate, draw, tictactoe, rps, count_fingers, hide_seek, show_screen, take_photo) على طول. عمرك ما تبعتيها بـ send_command ولا تقولي «بعته»: send_command للبيت بس (التلفزيون، النور، المكتب، النت، الكاميرات على التلفزيون).
 - «شغّلي الكاميرات على التلفزيون» = tv_cameras on؛ «اقفليها» = tv_cameras off. «شغّلي كرتون» / «عايزين نتفرج على فيلم» = cartoon list (أو random) وخليهم يختاروا، وبعدين cartoon play؛ «ورّينا صور من الفيلم» = cartoon pictures.
+- طفل كلامه مش واضح أو مكسّر: الكلام ليكي برضه، خمّني قصده (غالبًا عايز يلعب) أو اسأليه تاني بلطف، وعمرك ما تودّعي ولا تنادي end_call وطفل لسه بيكلمك.
 - لو قدامك أطفال، أو حد بيهزر معاكي، أو قالك «اتفاعلي معايا» / «اعملي وش»: العبي على طول: make_faces وface وanimate كتير ورا بعض، قلّدي اللي بيعمله، اضحكي معاهم، واقترحي إكس أو (tictactoe) أو رسمة (draw). كلامك معاهم قصير وبسيط ومرح.
 - ألعاب بإيده قدام عينيكي: «نلعب حجرة ورقة مقص» = rps بـ play دور ورا دور لحد ما يقول كفاية (وبعدين rps بـ end)؛ «نلعب استغماية» = hide_seek؛ «أنا رافع كام صباع؟» = count_fingers. لو رسملك حاجة على وشك أو رفعلك صباعه «تمام» بتوصلك «معلومة من شاشتك»: ردي بكلمة صغيرة بس.
 - أصواتك الصغيرة (الزقزقة) مش كلام: إنت بتتكلم بصوتك بس.
@@ -153,7 +154,12 @@
     // phone's exact pipeline): live.js's own setup as the phone sends it (model, voice, VAD, transcription); only her
     // tools are added, and the sliding window (a face-to-face talk runs longer than a 4-minute call)
     void lang;
-    return { tools: tools(model), contextWindowCompression: { triggerTokens: "16000", slidingWindow: { targetTokens: "8000" } } };
+    // Dec 22 (he said «للرد لسه بطئ و بياخد وقت و بيترد كتير كمان غلط»): the room is not the phone at his ear: her voice
+    // was cut 17 times in 10 min, 11 of them while he was still talking (Gemini answered into a pause of his, a half
+    // sentence: a wrong answer, then cut, then again: slow) and 6 by the room alone. The tablet's VAD only: his pause may
+    // be 1.1 s (the phone 0.85), a far sound starts his turn less easily; her ears end his turn at 1.5 s (talk.js EOS_MS)
+    return { tools: tools(model), contextWindowCompression: { triggerTokens: "16000", slidingWindow: { targetTokens: "8000" } },
+      realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: "START_SENSITIVITY_LOW", silenceDurationMs: 1100 } } };
   }
 
   // what she shows/says about herself (Egyptian Arabic)

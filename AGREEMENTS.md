@@ -1930,6 +1930,18 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the backup carried only his 12 most USED looks, so the new ones (use 0) and their pictures never reached the NAS / his
     phone. Now the NAS takes 24 looks a person (FARIDA_EMB_N), the backup prefers looks whose picture is on the NAS, and
     pictures of looks she let go are swept once every 6 h (older than 1 h; NVMe kept clean). faces_ui 8, test_farida2.
+    24.38 (versionCode 64, Dec 22, he said «للرد لسه بطئ و بياخد وقت و بيترد كتير كمان غلط», «كل م ليان بنتي الصغيره تقولها
+    العبي معايا اشكال بوشك تقولها مع السلامه», «لازم تقرا كل محادثه باستمرار و بدون توقف لتحسين رد المودل عالبني ادمين»):
+    · her VAD is the room's, not the phone's (an exception to 24.12, from her heartbeat: 17 cuts in 10 min, 11 while he
+      was still talking = answers to half sentences): setupExtra realtimeInputConfig START_SENSITIVITY_LOW + silence
+      1100 ms (the phone keeps HIGH / 850); 24.37's 1.5 s end of turn stays. build9_ui I14.
+    · somebody in front whose last words (≤ 40 s) were no goodbye / «خلاص» / thanks: end_call is refused (she is told
+      to ask again or play) and her own «مع السلامة» doesn't close the talk (keepTalk, heartbeat `eos` = ends.kept);
+      the prompt: a child's unclear words are still for her, never a goodbye. build9_ui I12e.
+    · EVERY talk is reviewed on the NAS (the digest 90 s after a talk, ≥ 5 min apart, 40 a day; was 20 min / 12):
+      her answers judged against what the person meant (a child's / far voice), what she missed, ended too soon, said
+      too long...; `lessons` (≤ 25, «درس: …», ≤ 4 new each, drop the wrong ones) go into her prompt (Mind.note:
+      «دروس اتعلمتيها …»). His phone can remove one (_mind_fact_del pid lessons). test_farida2, mind_test.
     24.37 (versionCode 63, Dec 22, he said «لسه في مشكله ان ال response time فالتابلت فالرد بطئ جدااااا و بياخد وقت طويل
     اوي عشان يرد عالناس»): her heartbeat had `lat` 2282.33372.2312 (connect / her FIRST sound after her name: 33 s median /
     reply) and `hgk` 6 real hangs. Since 24.6 the mic streams on in the quiet and only Gemini's VAD ends his turn; in the

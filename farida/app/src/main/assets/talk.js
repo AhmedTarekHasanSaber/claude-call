@@ -611,7 +611,20 @@
   /** her turn ended: a goodbye of hers («مع السلامة») ends the talk even if she didn't call end_call */
   function turnDone(live) {
     const said = norm(S.aiTurn); S.aiTurn = "";
-    if (S.awake && BYE.test(said)) { log("she said goodbye"); setTimeout(() => { if (S.live === live) close("goodbye"); }, live.remainingMs + 600); }
+    if (S.awake && BYE.test(said)) {
+      if (keepTalk()) { S.byeKept = (S.byeKept || 0) + 1; log("she said goodbye, but nobody said goodbye to her and someone is in front: the talk stays (" + S.byeKept + ")"); return; }
+      log("she said goodbye"); setTimeout(() => { if (S.live === live) close("goodbye"); }, live.remainingMs + 600);
+    }
+  }
+  // Dec 22 (he said «كل م ليان بنتي الصغيره تقولها العبي معايا اشكال بوشك تقولها مع السلامه»): a child's words she
+  // didn't catch were taken as «not for me» → end_call / «مع السلامة». A talk somebody in front of her is in, whose last
+  // words (in the last 40 s) weren't a goodbye or a «that's it», never ends by her: she asks again or plays instead.
+  const HE_BYE = /سلام|باي|bye|تصبح|تصبحي|خلاص|كفايه|شكرا|متشكر|ميرسي|يلا بينا|اقفلي|نامي|اسكتي|مش عايز|مش عايزه/;
+  function keepTalk() {
+    if (!faceNow()) return false;
+    const he = (S.tr || []).filter((l) => l.r === "he").slice(-1)[0];
+    if (!he || Date.now() - he.at > 40000) return false;
+    return !HE_BYE.test(norm(he.t));
   }
 
   // who is in front (faces.js): in her prompt at the start, and a short note when it changes during a talk
@@ -1771,6 +1784,10 @@
     }
     if (fc.name === "reply_house") return fv.REPLY_NONE;   // no house question waits on the tablet
     if (fc.name === "end_call") {   // she goes quiet and back to listening
+      if (keepTalk()) {
+        S.byeKept = (S.byeKept || 0) + 1; log("end_call refused: someone in front is still talking to her (" + S.byeKept + ")");
+        return "مش دلوقتي: في حد قدامك لسه بيكلمك ومقالش مع السلامة. لو مافهمتيش كلامه (خصوصًا لو طفل)، اسأليه تاني بلطف أو العبي معاه (make_faces, face, animate)؛ متودّعيش.";
+      }
       const live = S.live;
       setTimeout(() => { if (S.live === live) close("end_call"); }, (live ? live.remainingMs : 0) + 1500);
       return "ok";
@@ -1835,7 +1852,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hgk: [S.hk.real, S.hk.late, S.hk.nudged, S.hk.saved].join("."), eos: S.eos || 0, bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), hgk: [S.hk.real, S.hk.late, S.hk.nudged, S.hk.saved].join("."), eos: (S.eos || 0) + "." + (S.byeKept || 0), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said

@@ -34,6 +34,7 @@ ok(C.rel({ talks: 1, mins: 0.5, first: Math.floor(Date.now() / 1000) }, Date.now
 let n = C.note({ self: ["بقيت بحب أشجّعه قبل الشغل"], house: ["العيلة بتتغدى سوا يوم الجمعة"] });
 ok(/شخصيتك اللي اتكونت/.test(n) && /بقيت بحب أشجّعه/.test(n) && /العيلة بتتغدى/.test(n), "note: her personality and the house");
 ok(C.note({ self: [], house: [] }) === "" && C.note(null) === "", "note: nothing yet = nothing");
+ok(/دروس اتعلمتيها/.test(C.note({ lessons: ["درس: لما طفل يقول العبي معايا العبي"] })) && /لما طفل/.test(C.note({ lessons: ["درس: لما طفل يقول العبي معايا العبي"] })), "note: the lessons of her reviewed talks (Dec 22)");
 
 ok(C.keep({ home: true, silent: false, night: false }), "keep: at home by day");
 ok(!C.keep({ home: false, silent: false, night: false }), "keep: never at work");

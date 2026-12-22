@@ -495,6 +495,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     const r = {}, FV = window.FaridaVoice || window.FV || null;
     const x = FaridaTablet.setupExtra('gemini-2.5-flash-native-audio-preview-12-2025', 'ar');
     r.keys = Object.keys(x).sort().join(',');
+    { const a = x.realtimeInputConfig.automaticActivityDetection; r.vad = a.startOfSpeechSensitivity + '.' + a.silenceDurationMs; }   // Dec 22: the room's VAD (not the phone's)
     const d = x.tools[0].functionDeclarations, dial = (window.FaridaVoice || {}).DIAL_TOOLS[0].functionDeclarations;
     r.dialSame = dial.every((t) => { const m = d.find((y) => y.name === t.name); return m && !m.behavior && JSON.stringify(m.parameters) === JSON.stringify(t.parameters) && (m.description || '').endsWith(t.description || ''); });
     r.noFlags = d.every((y) => !y.behavior);
@@ -508,7 +509,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return r;
   });
   const zc = (nas.posts || []).filter((x) => x.path === 'farida/cmd').map((x) => x.body && x.body.text);
-  check(eq.keys === 'contextWindowCompression,tools' && eq.dialSame && eq.noFlags && eq.core && !eq.lock, 'I14: her session set up as the phone\'s: ' + JSON.stringify(eq));
+  check(eq.keys === 'contextWindowCompression,realtimeInputConfig,tools' && eq.vad === 'START_SENSITIVITY_LOW.1100' && eq.dialSame && eq.noFlags && eq.core && !eq.lock, 'I14: her session set up as the phone\'s: ' + JSON.stringify(eq));
   check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 3, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
   // I16. night 1: her welcome grows with how long he was away
   const wk = await page.evaluate(() => [2 * 60000, 10 * 60000, 45 * 60000, 3 * 3600000 + 1].map((ms) => FaridaAlive.welcomeKind(ms)));
@@ -582,6 +583,21 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return r;
   });
   check(JSON.stringify(pk.has) === '[true,false,true]' && pk.n === pk.max - 1 && pk.goneOut && JSON.stringify(pk.drop) === '["lzz1"]' && JSON.stringify(pk.gotK) === '["lzz2"]', 'I12d: the NAS\'s pictures say which looks need one; the unpictured look goes first: ' + JSON.stringify(pk));
+  // I12e. Dec 22 (he said «كل م ليان بنتي الصغيره تقولها العبي معايا اشكال بوشك تقولها مع السلامه»): someone in front still
+  //       talking to her, no goodbye of theirs: end_call is refused (she asks again or plays); after «مع السلامة» it goes
+  const kt = await page.evaluate(async () => {
+    const S = Talk.S, tr0 = S.tr, tk = Faces.S.tracks, n0 = tk.length, r = {};
+    tk.push({ tid: 'kt', box: { x: 0, y: 0, w: 10, h: 10 }, embs: [], last: Date.now() });
+    try {
+      S.tr = [{ r: 'he', t: 'العبي معايا اشكال بوشك', at: Date.now() }];
+      r.kid = await Talk.tool({ name: 'end_call', args: {} });
+      S.tr = [{ r: 'he', t: 'خلاص يا فريده مع السلامه', at: Date.now() }];
+      r.bye = await Talk.tool({ name: 'end_call', args: {} });
+    } finally { tk.length = n0; S.tr = tr0; }
+    r.kept = S.byeKept;
+    return r;
+  });
+  check(/مش دلوقتي/.test(JSON.stringify(kt.kid)) && kt.bye === 'ok' && kt.kept >= 1, 'I12e: a child still talking to her: no goodbye; after his goodbye: yes: ' + JSON.stringify(kt));
   // I12c. 24.14 («الكاميرا الاماميه فقط … مش الخلفيه ابدا»): a back camera that opens is closed and the front one opened
   const fc = await page.evaluate(async () => {
     const md = navigator.mediaDevices, g0 = md.getUserMedia, e0 = md.enumerateDevices, asked = [], stopped = [];
