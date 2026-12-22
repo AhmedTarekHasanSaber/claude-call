@@ -43,6 +43,12 @@ Rules for whoever changes this project (a person or Claude):
 - Projects and threads
 
 ## Cameras and clips on the TV
+- **A switch per camera, on / off** (he asked by voice, Dec 22): «الكاميرات» → «الكاميرات وأساميها», «الكاميرا شغالة /
+  مقفولة», saved as `off` in cameras.json (op `set`; only what the request carries changes). Off = the NAS doesn't use it:
+  no check / fix / call, no memory copy, no new clips or TV, not in the live view (one already on: the next time), the
+  portal or Farida; the face script and the event mark are filtered in the agent (`_off_cams`, `_drop_off_clips`). Older
+  clips stay, and Surveillance Center keeps recording (the sheet says so). Any new reader of cameras.json honours `off`.
+  Tests `CameraSwitch`, `camswitch_ui.js`.
 - **The event almost live, with its sound** (Dec 15 «الاحداث… بتتاخر… ٤ دقايق… خلي الحدث almost live… الصوت لسه
   واطي جدا»): the memory's ffmpeg studies the stream 6 s (`-analyzeduration 6000000`; at 1 s it missed the cameras'
   late audio, so every split screen made from memory was silent: «split screen sound» never showed), the round waits

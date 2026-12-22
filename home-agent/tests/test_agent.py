@@ -1086,6 +1086,44 @@ class BrainMoveCompare(unittest.TestCase):
 
 
 
+class CameraSwitch(Base):
+    """Dec 22 (he asked by voice: an option to turn a camera on or off): off = the NAS doesn't use it; on = all back."""
+    def setUp(self):
+        super().setUp()
+        keep = {k: getattr(agent, k) for k in ("CAM_FILE", "CLIPS", "RTSP_FILE", "devices_state", "cam_log")}
+        self.addCleanup(lambda: [setattr(agent, k, v) for k, v in keep.items()])
+        agent.CAM_FILE, agent.RTSP_FILE = os.path.join(self.d, "cameras.json"), os.path.join(self.d, "rtsp.json")
+        agent.CLIPS = self.d; agent.cam_log = lambda *a: None; agent.devices_state = lambda: {}
+        json.dump({"cameras": [{"name": "Cam1", "label": "Gate", "ip": "x"}, {"name": "Cam2", "ip": "y"}]}, open(agent.CAM_FILE, "w"))
+        json.dump({"Cam1": "rtsp://a", "Cam2": "rtsp://b"}, open(agent.RTSP_FILE, "w"))
+    def send(self, **cam): agent.devices({"id": "h-1", "command": json.dumps({"op": "set", "cams": [cam]})}, out=self.said.append)
+    def cam1(self): return json.load(open(agent.CAM_FILE))["cameras"][0]
+    def clip(self, name, cam):
+        for f, body in ((name + ".mp4", "x"), (name + ".json", json.dumps({"start": 100, "camera": cam}))):
+            open(os.path.join(self.d, f), "w").write(body)
+        return name + ".mp4"
+    def test_off_and_on(self):
+        self.said = []
+        self.send(name="Cam1", off=True)
+        self.assertEqual((self.cam1().get("off"), self.cam1().get("label")), (True, "Gate"))   # the name stays
+        self.send(name="Cam1", label="Door")
+        self.assertEqual((self.cam1().get("off"), self.cam1().get("label")), (True, "Door"))   # a name doesn't turn it on
+        self.assertEqual([c["name"] for c in agent._portal_cams()], ["Cam2"])
+        self.assertEqual(agent._active_cams(), ["Cam2"])
+        self.assertEqual([c["n"] for c in agent._farida_cams("192.168.1.9")], ["Cam2"])
+        self.assertIsNone(agent._cam_jpeg("Cam1"))
+        a, b = self.clip("one", "Cam1"), self.clip("two", "Cam2")
+        self.assertEqual(agent._drop_off_clips([a, b]), [b])
+        self.assertFalse(os.path.exists(os.path.join(self.d, a)))
+        self.send(name="Cam2", off=True)
+        self.assertEqual(agent._farida_cams("192.168.1.9"), [])   # all off: none, not all of them
+        with mock.patch.object(agent, "live_stop"), mock.patch.object(agent, "_live_app") as app:
+            self.assertIn("مقفولة", agent._live_start(True)); app.assert_not_called()
+        self.send(name="Cam1", off=False)
+        self.assertNotIn("off", self.cam1())
+        self.assertEqual(agent._active_cams(), ["Cam1"])
+
+
 class CamSettings(Base):
     """«الكاميرات» → التحكم (he asked Dec 16): each choice is checked and kept; a wrong one changes nothing."""
     def setUp(self):

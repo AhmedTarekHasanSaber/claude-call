@@ -2686,7 +2686,9 @@
       csheet.innerHTML = `<div class="sheet-bg show" id="cmbg"></div><div class="sheet show alwsheet devsheet"><div>
         <h3>الكاميرات</h3>${old || stale ? `<div class="dold">${esc(stale ? "بجيب الجديد من الـ NAS… دي آخر نسخة محفوظة" : oldNote())}</div>` : ""}
         <button class="opt camtv ${d.cams_tv ? "onn" : ""}" id="cmclips" aria-pressed="${!!d.cams_tv}">${d.cams_tv ? "كليبات الحركة على التلفزيون: شغالة ✓ (دوس تقفلها)" : "كليبات الحركة على التلفزيون: مقفولة (دوس تشغّلها)"}</button>
-        ${d.cams.length ? d.cams.map((c, i) => `<div class="dtag"><div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "متسابة دلوقتي" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
+        <small class="rhint">القفل بيوقف استخدام البيت للكاميرا بس، والتسجيل جوه برنامج المراقبة مكمّل.</small>
+        ${d.cams.length ? d.cams.map((c, i) => `<div class="dtag"><div class="dhead"><span><bdi>${esc(c.name)}</bdi>${c.label ? ` · <b><bdi>${esc(c.label)}</bdi></b>` : ""}</span><small class="${c.ok === false && !c.off ? "warn" : "ok"}">${c.off ? "مقفولة" : c.ok == null ? "لسه بيتشيك" : c.ok ? "شغالة" : c.net ? "على الشبكة، مش بتسجّل" : "مش على الشبكة"}</small></div>
+          <button class="opt camtv camsw ${c.off ? "" : "onn"}" data-camsw="${i}" aria-pressed="${!c.off}">${c.off ? "الكاميرا مقفولة (دوس تشغّلها)" : "الكاميرا شغالة ✓ (دوس تقفلها)"}</button>
           <label class="dname">اسمها: <input data-camlabel="${i}" value="${esc(c.label || "")}" placeholder="زي البوابة"></label>
           <label class="dname camcode">كود التحقق: <input data-camcode="${i}" type="password" autocomplete="off" placeholder="${c.code ? "محفوظ ✓ · اكتب الجديد لو اتغيّر" : "اللي على ضهر الكاميرا"}"></label>
           <small class="${c.code ? "ok" : "rhint"} camnote">${c.code ? "✓ محفوظ على الـ NAS (بيتبعت على واي فاي البيت بس)" : "بيتبعت للـ NAS على واي فاي البيت بس، عشان البث يبقى من الكاميرا على طول"}</small></div>`).join("") : `<div class="empty">مفيش كاميرات</div>`}
@@ -2695,6 +2697,11 @@
       csheet.querySelector("#cmbg").onclick = csheet.querySelector("#cmdone").onclick = () => csheet.remove();
       // moved here from the TV's menu (Dec 15: nothing of the cameras in the TV's menu)
       csheet.querySelector("#cmclips").onclick = () => { d.cams_tv = !d.cams_tv; native.vibrate(15); drawCams(); run({ op: "set", cams_tv: d.cams_tv }, d.cams_tv ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع"); };
+      csheet.querySelectorAll("[data-camsw]").forEach((btn) => btn.onclick = () => {
+        const c = d.cams[+btn.dataset.camsw]; c.off = !c.off; if (!c.off) c.ok = c.net = null;
+        native.vibrate(15); drawCams(); draw();
+        run({ op: "set", cams: [{ name: c.name, off: c.off }] }, c.off ? `✓ ${c.name} اتقفلت` : `✓ ${c.name} اشتغلت`);
+      });
       csheet.querySelectorAll("[data-camcode]").forEach((inp) => inp.onchange = () => {
         const c = d.cams[+inp.dataset.camcode], v = inp.value.trim(); inp.value = "";
         if (!v) return;

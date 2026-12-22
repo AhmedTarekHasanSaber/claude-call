@@ -445,6 +445,41 @@ def tcp_open(ip, port, timeout=3):
         with socket.create_connection((ip, port), timeout=timeout): return True
     except OSError: return False
 
+def _off_cams():
+    """The cameras he turned off (the switch in «الكاميرات», `off` in cameras.json): the NAS doesn't use them at all.
+    Read on every call, so the switch works without a restart. Surveillance Center keeps recording them."""
+    try: return {c.get("name") or c.get("ip") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if c.get("off")}
+    except (OSError, ValueError, AttributeError): return set()
+
+def cams_off_apply(off, on):
+    """What is already going for a camera just turned off stops: its check result, problem, question and waiting clips.
+    (Its memory copy stops in `ring_loop`; everything else asks `_off_cams` when it runs.)"""
+    for n in off:
+        cam_state.pop(n, None)
+        with _prob["lock"]:   # not «solved»: nothing was fixed
+            d = _prob_load()
+            if d.pop("cam:" + n, None): _prob_save(d)
+        with lock:
+            for k in [k for k, v in alerts.items() if len(v) > 2 and v[2] == "cam:" + n]: alerts.pop(k, None)
+        with clip_lock:
+            for q in (clip_q, mix_q): q[:] = [f for f in q if clip_meta(f)[2] != n]
+        cam_log(f"{n}: he turned it off (the NAS stops using it)")
+    for n in on: cam_log(f"{n}: he turned it on again")
+    if off or on: _tv_hub.view = (None, None)   # the LG dashboard, if someone is watching, is made again with the new list
+
+def _drop_off_clips(names):
+    """The face script doesn't know the switch: a new clip of a camera that is off is removed here, before anything
+    (TV, split screen, Farida, faces) sees it."""
+    off, keep = _off_cams(), []
+    for n in names:
+        if off and clip_meta(n)[2] in off:
+            for f in (n, os.path.splitext(n)[0] + ".json"):
+                try: os.remove(os.path.join(CLIPS, f))
+                except OSError: pass
+            cam_log(f"{n}: its camera is off, not kept")
+        else: keep.append(n)
+    return keep
+
 def cam_ok(c):
     """(on the network, NAS gets video): the second is None when there is no check command yet."""
     net = any(tcp_open(c["ip"], p) for p in (554, 8000))
@@ -581,7 +616,7 @@ def cam_added(new):
     result, sid = run_claude(
         f"صاحب البيت ضاف كاميرا جديدة في Surveillance Center: {names}. عايزها تشتغل زي الباقيين بالظبط من غير ما يطلب. "
         f"اقرا {CAM_NOTES} و{CAM_FILE} و{FACE_SCRIPT}. "
-        f"1) ضيفها في {CAM_FILE} (الاسم والـ IP من الراوتر وأمر check متجرّب، زي الباقيين). "
+        f"1) ضيفها في {CAM_FILE} (الاسم والـ IP من الراوتر وأمر check متجرّب، زي الباقيين؛ وأي حقل off موجود سيبه زي ما هو). "
         f"2) اتأكد إن {FACE_SCRIPT} بيطلّع أحداث الوش والشخص بتاعتها زي باقي الكاميرات (لو السكربت مكتوب فيه كاميرات بالاسم أو الرقم، زوّدها)، "
         f"وبنفس الشكل: الكليب يبدأ قبل الحدث بـ {CLIP_PRE} ثانية ويخلص بعده بـ {CLIP_POST} ثانية، وجنبه ملف json فيه start وcamera. "
         f"الكليبات اللي بتحصل في نفس الوقت بتتعرض مع بعض لوحدها في شاشة مقسومة لحد {MAX_TILES} كاميرات، فمش محتاج تعمل حاجة هنا. "
@@ -631,8 +666,10 @@ def watch_cameras():
                     cam_discover()
             for c in cams or []:
                 name = c.get("name") or c.get("ip")
-                if c.get("off"): continue   # the owner said leave this one alone for now (e.g. it is unplugged)
+                if c.get("off"):   # the owner said leave this one alone (the switch, or it is unplugged)
+                    bad.pop(name, None); fixes.pop(name, None); told.pop(name, None); continue
                 net, rec = cam_ok(c)
+                if name in _off_cams(): continue   # turned off while being checked
                 cam_state[name] = (net, rec, time.time())
                 if net and rec is not False:
                     problem_ok("cam:" + name)
@@ -721,13 +758,13 @@ def _cam_rtsp(cam):
 def _portal_cams():
     try: cams = json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or []
     except (OSError, ValueError): cams = []
-    return [{"name": c.get("name"), "label": (c.get("label") or c.get("name") or "")} for c in cams if c.get("name")]
+    return [{"name": c.get("name"), "label": (c.get("label") or c.get("name") or "")} for c in cams if c.get("name") and not c.get("off")]
 
 def _cam_jpeg(cam, maxage=2.3):
     """A small JPEG of the camera's newest moment, made on demand from the last seconds kept in RAM (never the disk),
     cached a couple of seconds. Returns a path or None. Only runs while someone is actually looking at the portal."""
     safe = re.sub(r"[^A-Za-z0-9]", "", cam or "")
-    if not safe: return None
+    if not safe or cam in _off_cams(): return None
     out = os.path.join(_snap_dir(), "snap_" + safe + ".jpg")
     def fresh():
         try: return time.time() - os.path.getmtime(out) < maxage and os.path.getsize(out) > 0
@@ -2654,6 +2691,15 @@ def ring_loop():
         try:
             try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
             except (OSError, ValueError): urls = {}
+            off = _off_cams()
+            for cam in off:   # turned off: its copy stops and its pieces leave the memory
+                p = RING["p"].pop(cam, None)
+                if p and p.poll() is None: p.kill(); p.wait(5)
+                RING["since"].pop(cam, None); RING["rate"].pop(cam, None)
+                for _, f in _ring_segs(cam, raw=True):
+                    try: os.remove(f)
+                    except OSError: pass
+            urls = {c: u for c, u in urls.items() if c not in off}
             for cam, u in urls.items():
                 p = RING["p"].get(cam)
                 d = os.path.join(RING_DIR, re.sub(r"[^A-Za-z0-9]", "", cam))
@@ -3372,11 +3418,18 @@ def live_start(on_tv=True):
     except Exception as e: live_stop("crashed"); return _live_fail(f"البث وقع: {_mask(str(e))[:150]}", "")
 
 def _live_start(on_tv):
+    off = _off_cams()
+    try: known = list(json.load(open(RTSP_FILE, encoding="utf-8")))
+    except (OSError, ValueError, TypeError): known = []
+    if known and all(c in off for c in known):
+        live_stop("every camera is off")
+        return "كل الكاميرات مقفولة، شغّل واحدة من صفحة الكاميرات"
     live_stop(restore=False)   # a live view already on: the TV's «before» stays the one from before it
     try: urls = json.load(open(RTSP_FILE, encoding="utf-8"))
     except (OSError, ValueError) as e:
         if os.path.exists(LIVE_DONE): os.remove(LIVE_DONE)   # the setup that writes the links runs again
         return _live_fail("مفيش لينكات الكاميرات لسه، بجهّزها", f"{RTSP_FILE}: {e}.")
+    urls = {n: u for n, u in urls.items() if n not in off}
     try: labels = {c.get("name"): c.get("label") for c in json.load(open(CAM_FILE, encoding="utf-8")).get("cameras") or [] if not c.get("off")}
     except (OSError, ValueError): labels = {}
     fell = False
@@ -3628,7 +3681,7 @@ def event_start_loop():
                     started = time.time(); threading.Thread(target=event_start_setup, daemon=True).start()
                 time.sleep(30); continue
             out = subprocess.run(["sh", EVENT_START], capture_output=True, text=True, timeout=8).stdout
-            cams = sorted({ln.split()[0] for ln in out.splitlines() if ln.strip() and "/" not in ln.split()[0]})
+            cams = sorted({ln.split()[0] for ln in out.splitlines() if ln.strip() and "/" not in ln.split()[0]} - _off_cams())
             if cams: event_live(cams)
             _evlive_tick()
         except Exception as e: print("event start:", e, flush=True); time.sleep(10)
@@ -6739,7 +6792,7 @@ def watch_faces():
                 hosts_setup()
             if os.path.exists(FACE_SCRIPT):   # the clips are always kept for «الكليبات» in the app; the TV only when he wants them there
                 out = subprocess.run(["sh", FACE_SCRIPT], capture_output=True, text=True, timeout=30).stdout
-                names = [n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()]
+                names = _drop_off_clips([n.strip() for n in out.splitlines() if n.strip() and "/" not in n.strip()])
                 for n in names:   # the 30 s before the event from memory (the recording may start with the motion)
                     try: memory_clip(n)
                     except Exception as e: cam_log(f"camera memory: {n}: {e}")
@@ -8602,8 +8655,8 @@ def _farida_cams(ip):
     try:
         with open(RTSP_FILE) as fh: urls = json.load(fh) or {}
     except (OSError, ValueError): urls = {}
-    labels = {c["name"]: c["label"] for c in _portal_cams()}
-    pick = sorted([(n, u) for n, u in (urls.items() if isinstance(urls, dict) else []) if u and (not labels or n in labels)],
+    labels, off = {c["name"]: c["label"] for c in _portal_cams()}, _off_cams()
+    pick = sorted([(n, u) for n, u in (urls.items() if isinstance(urls, dict) else []) if u and n not in off and (not labels or n in labels)],
                   key=lambda x: _cam_key(x[0]))[:MAX_TILES]
     lan = lan_ip(ip)
     out = []
@@ -12148,15 +12201,23 @@ def devices(msg, out=None):
             if "quota" in req:   # «باقة الشهر» in GB (0 = open line, no plan)
                 q = _quota(); q["gb"] = max(0.0, float(req["quota"] or 0)); _quota_save(q)
                 house_event("net", f"باقة النت اتظبطت على {round(q['gb'])} جيجا في الشهر" if q["gb"] else "باقة النت اتشالت (مفتوح)")
-            if req.get("cams"):   # the owner's name for a camera («البوابة»), kept next to its number
+            if req.get("cams"):   # a camera's name («البوابة») and its on / off switch; only what the request carries changes
                 with open(CAM_FILE, encoding="utf-8") as f: cj = json.load(f)
-                want = {x.get("name"): (x.get("label") or "").strip()[:40] for x in req["cams"]}
+                want = {x.get("name"): x for x in req["cams"]}
+                turned_off, turned_on = [], []
                 for cm in cj.get("cameras") or []:
-                    if cm.get("name") in want:
-                        if want[cm["name"]]: cm["label"] = want[cm["name"]]
+                    x = want.get(cm.get("name"))
+                    if not x: continue
+                    if "label" in x:
+                        label = (x.get("label") or "").strip()[:40]
+                        if label: cm["label"] = label
                         else: cm.pop("label", None)
+                    if "off" in x and bool(x["off"]) != bool(cm.get("off")):
+                        if x["off"]: cm["off"] = True; turned_off.append(cm["name"])
+                        else: cm.pop("off", None); turned_on.append(cm["name"])
                 with open(CAM_FILE + ".tmp", "w", encoding="utf-8") as f: json.dump(cj, f, ensure_ascii=False, indent=1)
                 os.replace(CAM_FILE + ".tmp", CAM_FILE)   # readers never see it half-written
+                cams_off_apply(turned_off, turned_on)
             if "order" in req: ui_order_set(req["order"])   # he arranged a page of the app (a long press, Dec 15)
             if "sleep" in req:   # his airplane-mode sleep hours: the night of «وانت نايم»
                 sl = req["sleep"] or {}
@@ -12525,7 +12586,7 @@ def power_flow(off_from, back_at, called=False):
     result, sid = run_claude(
         f"النور قطع على البيت من {_ar_time(off_from)} لحد {_ar_time(back_at)} والـ NAS قام من {_ar_span(time.time() - back_at)}، "
         "وصاحب البيت عرف المواعيد خلاص. اعمل فحص سريع بالقراية بس: كل الكونتينرات اللي في الداشبورد شغالة، الكاميرات واصلة لـ Surveillance Camera "
-        f"({CAM_FILE})، النت شغال، والتلفزيون والسماعة على الشبكة. لو حاجة واقعة وتتصلح بإعادة تشغيل بسيطة، رجّعها. "
+        f"({CAM_FILE}؛ الكاميرا اللي عندها off هو قافلها: سيبها ومتقولش عنها)، النت شغال، والتلفزيون والسماعة على الشبكة. لو حاجة واقعة وتتصلح بإعادة تشغيل بسيطة، رجّعها. "
         "ردّك جملة أو اتنين بس، من غير ماتعيد المواعيد: «كله رجع شغال تمام بعد الكهربا»، أو إيه اللي واقع وإيه المطلوب منه بالظبط "
         "لو محتاج تدخّل منه (زي «الكاميرا الفلانية معلّقة، افصلها وارجّعها»). ماتقولش أسماء كونتينرات ولا تفاصيل تقنية إلا اللي محتاج منه حاجة. "
         "التلفزيون بعد قطع الكهربا بيفضل مقفول خالص ومش على الشبكة لحد ما حد يشغّله بالريموت مرة: لو `tv status` قال «not on the network»، "
