@@ -9,6 +9,7 @@ Anything that changes state goes through hook.py, which rings the phone for appr
 """
 import base64, collections, glob, hashlib, json, os, random, re, shlex, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
+import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
 TITLE = "الـ NAS"
@@ -942,6 +943,13 @@ def serve_clips(outside=False):
             if p == "/farida/home.json":
                 try: return self._send(200, _farida_home(ip, qs.get("v", 0) if str(qs.get("v", "")).isdigit() else 0, qs.get("ts", ""), qs.get("fc", ""), qs.get("tk", "")))
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            if p in ("/farida/name", "/farida/name/model.json"):   # Dec 22: her name's own model (Wi-Fi + Tailscale)
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                try:
+                    if p == "/farida/name": return self._send(200, farida_name.tablet_get())
+                    return self._send(*farida_name.model_out())
+                except Exception as e: return self._send(500, {"error": str(e)[:200]})
             if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -1023,8 +1031,8 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             try: n = int(self.headers.get("Content-Length") or 0)
             except ValueError: n = -1
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic"): return self._send(404, {"error": "no"})
-            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p == "/farida/hear"
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name"): return self._send(404, {"error": "no"})
+            if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name")
                              else 160 * 1024 if p == "/farida/talk" else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
@@ -1033,7 +1041,7 @@ def serve_clips(outside=False):
             except ValueError: return self._send(400, {"error": "not json"})
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
-                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in}[p](obj)
+                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
@@ -7954,6 +7962,7 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "cutw",   # 24.5: why her voice was cut: his turn still going . he talked over her . nothing of his sent
                "tts", "ofl", "oby", "silw",   # build 24 p3: the tablet's offline voice, answers with no internet (asked.ok.said, by), 24.3: names answered in writing while silent
                "sky",   # 24.4 (sky.js): the sky behind her eyes . her eye reactions to it . lightning flashes
+               "nmd",   # Dec 22: her name model in the shadow: v/hers/others/her median %/top other %/caught/false/missed/woke
                "plc", "ear", "hrs")   # plc: where she is (office.js: home | away | offline | offline-out; sent since build 9, kept from build 23)
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
 
@@ -8069,7 +8078,8 @@ def farida_ctl(cmd):
 # says in her heartbeat `act` the last she did) and reads what she does (`farida_insights`, numbers only, no words).
 FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft", "normal", "hard"), "anims": ("few", "normal", "many"),
                "sky": True, "spot": True, "greet": True,
-               "nudge": True, "touch": True, "dance": True, "mirror": True}   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
+               "nudge": True, "touch": True, "dance": True, "mirror": True,
+               "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
 FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game")   # cycle 28: game = hide | count | rps on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": 0, "done": 0, "lock": threading.Lock()}
 
@@ -8193,7 +8203,16 @@ def farida_insights():
         "people": {"known": sum(1 for p in ppl if isinstance(p, dict) and not p.get("unk")), "unknown": sum(1 for p in ppl if isinstance(p, dict) and p.get("unk"))},
         "ears": {"heard": ev.get("heard"), "ok": (ev.get("why") or {}).get("ok"), "unsure": (ev.get("why") or {}).get("unsure"), "median_ms": ev.get("ms_median")},
         "errors": list(dv.get("lines") or [])[-8:], "tts": (str(tk.get("tts") or "").startswith("ar")) if tk.get("tts") else None,
-        "tune": _farida_tune(), "acts": acts}
+        "tune": _farida_tune(), "acts": acts,
+        "namem": _namem_view(tk.get("nmd"))}
+
+def _namem_view(raw):
+    """Dec 22: her name model: what the NAS trained (held-out numbers) + its shadow on the tablet (`nmd`)"""
+    try: m = farida_name.view(full=False)
+    except Exception: m = {}
+    x = _dots(raw, 9, "/") if raw else [None] * 9
+    sh = None if x[0] is None else {"v": x[0], "pos": x[1], "neg": x[2], "pos_mid": x[3], "neg_top": x[4], "caught": x[5], "false": x[6], "missed": x[7], "woke": x[8]}
+    return {"model": m.get("model"), "train": m.get("train"), "shadow": sh}
 
 def _farida_diag_view():
     with _fdiag["lock"]:
@@ -8762,6 +8781,8 @@ def _farida_conf_out():
     _gmod_kick(bool(c["key"]))
     c["models"], c["hear"] = _gmod_view(), {"v": 2}
     c["tune"], c["acts"] = _farida_tune(), _farida_acts_out()   # 24.7: his phone's tune and commands
+    try: c["name"] = farida_name.conf_out()   # Dec 22: a recording session for her mic; her name model's version
+    except Exception: pass
     return c
 
 def _farida_listens():
@@ -9499,6 +9520,7 @@ EARS_VER = hashlib.sha256(EARS_PY.encode("utf-8")).hexdigest()[:12]
 EARS_WHY = ("ok", "quiet", "unsure", "loop", "none", "stale")
 _ears = {"ok": False, "t": 0.0, "start": 0.0, "starts": 0, "n": 0, "fail": 0, "ms": [], "err": "", "model": "", "down": 0.0,
          "ver": "", "v": 0, "ctx": 0, "redo": "", "why": {}, "q": [], "db": [], "names": 0, "v1": 0, "retry": 0}
+farida_name.setup(diag=lambda m: diag(m), mem_free=lambda: _mem_free_mb())   # Dec 22 (looked up when called: tests swap diag)
 _ears_lock = threading.Lock()   # one ears_ensure at a time (its loop, «house farida ears …», a dropped answer): never two docker runs
 
 def _mem_free_mb():
@@ -11658,6 +11680,16 @@ def devices(msg, out=None):
                 if op == "farida_pic_move":   # 24.17: {id, k, to}
                     st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_move(req.get("id"), req.get("k"), req.get("to")), "result": "✓ الصورة اتنقلت، وفريدة هتعرفه صح"}); return
                 st({"id": rid, "kind": "devices", "farida_pics": _farida_pic_del(req.get("id"), req.get("k")), "result": "✓ فريدة شالت الصورة دي"}); return
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op == "farida_name":   # Dec 22 «علّمها اسمها»: her name's takes and model (home Wi-Fi / Tailscale; never ntfy: sound)
+            if not msg.get("_lan") or msg.get("_farida"):
+                diag("farida_name refused: not on the Wi-Fi / Tailscale")
+                st({"id": rid, "kind": "devices", "error": "تسجيل اسمها من واي فاي البيت أو Tailscale بس"}); return
+            try:
+                out = farida_name.phone_op(req)
+                out["farida_name"]["shadow"] = _namem_view(_farida_hbt["tk"].get("nmd"))["shadow"]   # what the tablet's shadow saw
+                out["farida_name"]["on"] = bool(_farida_tune().get("namem"))                          # his switch
+                st({"id": rid, "kind": "devices", **out}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
         if op in ("farida_insights", "farida_tune", "farida_act"):   # 24.7: his phone's controls and insights on her (the home Wi-Fi only)
             if not msg.get("_lan") or msg.get("_farida"):

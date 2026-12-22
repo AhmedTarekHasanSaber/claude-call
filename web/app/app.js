@@ -3186,6 +3186,10 @@
     // (farida_tune) and one-shot commands (farida_act), the home Wi-Fi only like the rest of hers
     async insights() { return (await this.lan({ op: "farida_insights" }, this.PPL_OFF)).farida_insights || {}; },
     async tune(t) { const b = await this.lan({ op: "farida_tune", tune: t }, this.PPL_OFF); return [b.result || "✓ فريدة هتاخد الإعدادات في خلال دقيقة", b.farida_insights || null]; },
+    // Dec 22 «علّمها اسمها»: his takes of her name (the tablet's mic or this phone's), her model's numbers; the home Wi-Fi /
+    // Tailscale only (a signed devices command straight to the NAS: sound never goes through ntfy)
+    async name(req) { return (await this.lan(Object.assign({ op: "farida_name" }, req), this.PPL_OFF)).farida_name || {}; },
+    async nameTake(sid, i, ulaw) { const b = await this.lan({ op: "farida_name", act: "take", sid, i, ulaw }, this.PPL_OFF); return [b.take || {}, b.farida_name || {}]; },
     async act(cmd, arg) { const b = await this.lan(Object.assign({ op: "farida_act", cmd }, arg ? { arg } : {}), this.PPL_OFF); return [b.result || "✓ اتبعت لفريدة", b.farida_act || {}]; },
     ROLE: { owner: "صاحبها", family: "من البيت", guest: "ضيف" },
     pline(p) {
@@ -3212,7 +3216,9 @@
         <button class="row" id="ftab"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${P.tablet}</div>
           <div class="ri"><b>فريدة على التابلت</b><small class="wrap" id="ftabst"></small></div></button>
         <button class="row" id="fenroll"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${P.scan}</div>
-          <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button></div>
+          <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button>
+        <button class="row" id="fname"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.mic}</div>
+          <div class="ri"><b>علّمها اسمها</b><small class="wrap">قول «فريدة» كام مرة بصوتك عشان تصحى على اسمها أسرع وماتتلخبطش</small></div></button></div>
       <div class="sec">فريدة دلوقتي</div><div class="card" id="fins">
         <button class="row" id="finsget"><div class="ic pro" style="--c1:#34c759;--c2:color-mix(in srgb,#34c759 62%,#000)">${P.chart}</div>
           <div class="ri"><b>حالتها والتحكم فيها</b><small class="wrap" id="finsst">دوس تشوف حالتها وأرقام النهارده وتتحكم فيها (على واي فاي البيت بس)</small></div></button></div>
@@ -3655,6 +3661,121 @@
       }; });
     }
     on("finsget", "onclick", () => load(false));
+    on("fname", "onclick", () => { if (!(Arrange.editing && Arrange.editing())) nameSheet(); });
+  }
+  // Dec 22 «علّمها اسمها» (he approved «ابدأ بتسجيلات اسمها من الموبايل»): 30 takes of «فريدة» (near, far, low, loud, fast,
+  // slow) and 10 near misses, recorded by the TABLET's mic (the one that will listen: her screen says what to say, text
+  // only) or this phone's when he is away from her. The NAS keeps them (RAM, then its HDDs; never git, never a log),
+  // trains her own model, the tablet runs it in the shadow first; once its numbers are clearly good, his switch.
+  const NameRec = {
+    AR: "٠١٢٣٤٥٦٧٨٩", n(x) { return String(x).replace(/\d/g, (d) => this.AR[d]); },
+    /** 2.5 s from the phone's mic → mu-law bytes (base64), 16 kHz; onTick(0..1) while recording */
+    async record(onTick) {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const ac = new (window.AudioContext || window.webkitAudioContext)(), src = ac.createMediaStreamSource(st), sp = ac.createScriptProcessor(4096, 1, 1);
+      const want = 2.5, out = []; let got = 0;
+      await new Promise((ok) => {
+        sp.onaudioprocess = (e) => { const d = e.inputBuffer.getChannelData(0); out.push(new Float32Array(d)); got += d.length; onTick && onTick(Math.min(1, got / ac.sampleRate / want)); if (got >= ac.sampleRate * want) ok(); };
+        src.connect(sp); sp.connect(ac.destination);
+      });
+      try { sp.disconnect(); src.disconnect(); } catch (e) {}
+      st.getTracks().forEach((t) => t.stop()); const rate = ac.sampleRate; ac.close().catch(() => {});
+      const all = new Float32Array(got); let o = 0; for (const c of out) { all.set(c, o); o += c.length; }
+      const n = Math.floor(want * 16000), mu = new Uint8Array(n);
+      for (let i = 0; i < n; i++) { const x = all[Math.min(all.length - 1, Math.floor(i * rate / 16000))] || 0; mu[i] = this.ulaw(Math.max(-32768, Math.min(32767, Math.round(x * 32767)))); }
+      let s = ""; for (let i = 0; i < mu.length; i += 0x8000) s += String.fromCharCode.apply(null, mu.subarray(i, i + 0x8000));
+      return btoa(s);
+    },
+    ulaw(x) {   // G.711 mu-law (the NAS decodes it as her ears do)
+      const BIAS = 0x84, CLIP = 32635; let sign = x < 0 ? 0x80 : 0; if (sign) x = -x; if (x > CLIP) x = CLIP; x += BIAS;
+      let e = 7; for (let m = 0x4000; (x & m) === 0 && e > 0; e--, m >>= 1);
+      return ~(sign | (e << 4) | ((x >> (e + 3)) & 0x0F)) & 0xFF;
+    },
+  };
+  function nameSheet() {
+    const m = document.createElement("div");
+    m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fname"><div><h3>علّمها اسمها</h3>
+      <p class="wrap" id="fnst">بشوف الـ NAS…</p><div id="fnbody"></div></div></div>`;
+    document.body.appendChild(m);
+    const N = NameRec, body = m.querySelector("#fnbody"), st = (cls, t) => { const e = m.querySelector("#fnst"); if (e) { e.className = "wrap " + cls; e.textContent = t; } };
+    let v = null, busy = false, poll = 0, recording = false, moved = { n: -1, at: Date.now() };
+    const pct = (x) => N.n(Math.round(+x * 100)) + "٪";
+    const ring = (done, of) => { const r = 52, c = 2 * Math.PI * r, f = of ? done / of : 0;
+      return `<div class="fnring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${r}" class="bg"/><circle cx="60" cy="60" r="${r}" class="fg" style="stroke-dasharray:${c};stroke-dashoffset:${c * (1 - f)}"/></svg><b>${N.n(done)}<small>من ${N.n(of)}</small></b></div>`; };
+    const modelLines = (x) => {
+      const md = x.model, sh = x.shadow, tr = x.train || {}, out = [];
+      if (tr.state === "running") out.push(`<small class="wrap">بتتعلم اسمك دلوقتي على الـ NAS… (دقايق قليلة)</small>`);
+      if (tr.state === "failed") out.push(`<small class="wrap warn">التعليم وقف: ${esc(tr.err || "")}</small>`);
+      if (md && md.rep) { const r = md.rep;
+        out.push(`<small class="wrap ${+r.ta >= .8 && +r.fa_h <= 1 ? "ok" : "warn"}">${esc("اتعلمته: بتلقط اسمك " + pct(r.ta) + " من مرات ماسمعتهاش قبل كده · صحيت غلط " + N.n(r.fa) + " مرة في " + N.n(r.neg_min) + " دقيقة أصوات تانية")}</small>`); }
+      if (sh && md) {
+        const pm = sh.pos_mid != null && sh.pos_mid !== "-" ? +sh.pos_mid : null, nt = sh.neg_top != null && sh.neg_top !== "-" ? +sh.neg_top : null;
+        out.push(`<small class="wrap">${esc("بتجرّبه في السر (من غير ما تصحى عليه): سمعت اسمك " + N.n(+sh.pos || 0) + " مرة، لقطته " + N.n(+sh.caught || 0) + " · أصوات تانية " + N.n(+sh.neg || 0) + "، صحيت غلط " + N.n(+sh.false || 0))}</small>`);
+        if (pm != null && nt != null) out.push(`<small class="wrap ${pm > nt ? "ok" : "warn"}">${esc("اسمك عندها " + N.n(pm) + "٪ · أعلى صوت تاني " + N.n(nt) + "٪")}</small>`);
+      }
+      const good = sh && md && +sh.pos >= 5 && +sh.neg >= 30 && +sh.false === 0 && +sh.pos_mid > +sh.neg_top && +sh.caught >= Math.ceil(+sh.pos * .7);
+      const day = md && md.at && Date.now() / 1000 - md.at > 86400;
+      if (md && (good || day || x.on)) out.push(`<div class="row fsw"><div class="ri"><b>تصحى على اسمها من التابلت</b><small class="wrap">${esc(good ? "الأرقام كويسة: تصحى في جزء من الثانية، وودنها على الـ NAS بتتأكد" : "لسه الأرقام مش واضحة، جرّب لو حابب")}</small></div><button class="dsw ${x.on ? "on" : ""}" id="fnsw" aria-pressed="${!!x.on}"></button></div>`);
+      else if (md) out.push(`<small class="wrap">${esc("المفتاح «تصحى على اسمها من التابلت» هيظهر هنا أول ما الأرقام تبان كويسة (يوم تقريبًا)")}</small>`);
+      return out.join("");
+    };
+    const draw = (x) => {
+      v = x; if (!m.isConnected) return;
+      const done = (+x.pos || 0) + (+x.neg || 0), of = +x.n || 40, step = x.step;
+      if (x.active) {
+        if (done !== moved.n) moved = { n: done, at: Date.now() };
+        const stuck = x.mode === "tablet" && Date.now() - moved.at > 45000;   // her conf comes every ~20 s; asleep she doesn't start
+        st(stuck ? "warn" : "", x.mode === "tablet" ? (stuck ? "التابلت لسه مابدأتش: لو نايمة صحّيها من «حالتها والتحكم»، وخلي شاشتها منورة" : "بص للتابلت وقول اللي مكتوب عليها لما العدّ يخلص") : "دوس «سجّل» وقول اللي مكتوب بعد العدّ");
+        const what = step ? (step.k === "pos" ? "قول «فريدة»" : step.w === "كلام" ? "اتكلم عادي" : "قول «" + step.w + "»") : "";
+        body.innerHTML = ring(done, of) + (step ? `<div class="fnstep"><b>${esc(what)}</b><small class="wrap">${esc(step.h || "")}</small></div>` : "")
+          + (x.mode === "phone" && step ? `<div class="chips"><button class="chip on" id="fnrec">${I.mic} سجّل</button></div><small class="wrap" id="fnrecst"></small>` : "")
+          + `<small class="fqh">اللي اتسجّل (دوس على واحدة تعيدها):</small><div class="chips fndone">${(x.done || []).map((i) => `<button class="chip" data-i="${i}">${N.n(i + 1)}</button>`).join("") || `<small class="wrap">لسه</small>`}</div>`
+          + `<div class="chips"><button class="chip" id="fnstop">وقّف</button></div>`;
+      } else {
+        st("", done ? "اتسجّل " + N.n(+x.pos || 0) + " مرة اسمها و" + N.n(+x.neg || 0) + " كلمات شبهها" : "هتقول «فريدة» ٣٠ مرة (قريب، بعيد، واطي، عالي، بسرعة، بالراحة) و١٠ كلمات شبهها. التسجيلات بتتحفظ على الـ NAS بس");
+        body.innerHTML = `<div class="chips"><button class="chip on" id="fngo-t">${P.tablet} سجّل من التابلت (الأحسن)</button><button class="chip" id="fngo-p">${I.mic} سجّل من الموبايل</button></div>`
+          + `<small class="wrap">التابلت أحسن لأن المايك بتاعها هو اللي هيسمعك بعد كده. الموبايل لو انت بعيد عنها.</small>`
+          + (x.model || done ? `<div class="chips"><button class="chip" id="fntrain">اتعلّمي من التسجيلات تاني</button></div>` : "");
+      }
+      body.insertAdjacentHTML("beforeend", `<div class="fnmodel">${modelLines(x)}</div>`);
+      bind();
+    };
+    const call = async (req, quiet) => {
+      if (busy) return; busy = true;
+      try { draw(await FaridaTab.name(req)); }
+      catch (e) { if (!quiet) { st("warn", e.message); toast(e.message); } }
+      finally { busy = false; }
+    };
+    const bind = () => {
+      const b = (id, f) => { const e = m.querySelector("#" + id); if (e) e.onclick = f; };
+      b("fngo-t", () => call({ act: "start", mode: "tablet" }));
+      b("fngo-p", () => call({ act: "start", mode: "phone" }));
+      b("fnstop", () => call({ act: "stop" }));
+      b("fntrain", () => call({ act: "train" }));
+      b("fnrec", recOne);
+      m.querySelectorAll(".fndone .chip[data-i]").forEach((c) => { c.onclick = () => call({ act: "redo", i: +c.dataset.i }); });
+      const sw = m.querySelector("#fnsw");
+      if (sw) sw.onclick = async () => { const on = !sw.classList.contains("on"); sw.classList.toggle("on", on); sw.setAttribute("aria-pressed", String(on));
+        try { const [msg] = await FaridaTab.tune({ namem: on }); toast(msg); if (v) v.on = on; } catch (e) { toast(FI.arErr(e.message, "فريدة مقبلتش الإعداد ده")); } };
+    };
+    // the phone's own mic: ٣ ٢ ١, then 2.5 s, sent as mu-law (≤ 64 KB, the LAN door's limit)
+    const recOne = async () => {
+      if (recording || !v || !v.step) return; recording = true;
+      const e = () => m.querySelector("#fnrecst"), say = (t, cls) => { const x = e(); if (x) { x.className = "wrap " + (cls || ""); x.textContent = t; } };
+      try {
+        for (const k of [3, 2, 1]) { say(N.n(k)); await new Promise((r) => setTimeout(r, 800)); }
+        say("دلوقتي…", "ok");
+        const ulaw = await N.record((f) => say("دلوقتي… " + N.n(Math.round(f * 100)) + "٪", "ok"));
+        say("ببعتها…");
+        const [r, nv] = await FaridaTab.nameTake(v.sid, v.step.i, ulaw);
+        draw(nv);
+        say(r.ok ? "✓" : r.why === "quiet" ? "مسمعتش كويس، قرّب وقولها تاني" : "مااتسجلتش، تاني", r.ok ? "ok" : "warn");
+      } catch (er) { say(FI.arErr(er.message, "المايك مافتحش"), "warn"); }
+      finally { recording = false; }
+    };
+    const tick = () => { if (!m.isConnected) { clearInterval(poll); return; } if (!recording && v && (v.active && v.mode === "tablet" || (v.train || {}).state === "running")) call({ act: "state" }, true); };
+    poll = setInterval(tick, 2500);
+    call({ act: "state" });
   }
   function connSheet() {   // server, channel, house key and the copy buttons, in one sheet
     let s = {}; try { s = JSON.parse(native.getState()); } catch (e) {}

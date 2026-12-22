@@ -159,7 +159,8 @@ class Farida2(unittest.TestCase):
         c = self.req("/farida/conf.json")[1]
         self.assertEqual((set(c["models"]), c["hear"]), ({"check", "live", "at"}, {"v": 2}))
         self.assertIsInstance(c["tune"], dict); self.assertIsInstance(c["acts"], list)   # 24.7 (checked on their own)
-        return {k: v for k, v in c.items() if k not in ("models", "hear", "tune", "acts") and not (k == "meet" and v is None)}   # 24.15: meet only once asked
+        self.assertEqual(set(c["name"]), {"rec", "mv"})   # Dec 22: her name's session / model (checked on their own)
+        return {k: v for k, v in c.items() if k not in ("models", "hear", "tune", "acts", "name") and not (k == "meet" and v is None)}   # 24.15: meet only once asked
 
     def test_conf_round_trip_and_version(self):
         self.assertEqual(self.conf_json(), {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0})
@@ -1562,6 +1563,72 @@ class Farida2(unittest.TestCase):
         agent._farida_forget("p1")
         self.assertEqual(os.listdir(agent.FARIDA_PICS), [])   # his pictures went with him
 
+
+    # -- Dec 22 «علّمها اسمها»: his takes of her name, through the NAS (never ntfy, never the NVMe) --
+    def name_phone(self, req, lan=True):
+        m = {"id": "c-dev-n", "kind": "devices", "command": json.dumps(dict(req, op="farida_name"))}
+        if lan: m["_lan"] = True
+        agent.devices(m)
+        return self.pub[-1][1]
+
+    def test_name_session_from_his_phone_recorded_by_the_tablet(self):
+        import base64, array, math
+        fn = agent.farida_name
+        calls = []
+        fn.setup(ssh=lambda cmd, data=None, timeout=0: calls.append((cmd, len(data or b""))) or (0, b""))
+        fn.S.update(sid="", active=False, takes={}, flushed=set(), model=None, model_tried=time.time(), negs=[])
+        self.addCleanup(lambda: fn.setup(ssh=lambda *a, **k: (1, b"")))
+        self.assertIn("error", self.name_phone({"act": "start", "mode": "tablet"}, lan=False))   # ntfy: never
+        self.assertIn("farida_name refused: not on the Wi-Fi / Tailscale", self.diag)
+        v = self.name_phone({"act": "start", "mode": "tablet"})["farida_name"]
+        self.assertTrue(v["active"]); self.assertEqual((v["n"], v["of_pos"], v["of_neg"], v["step"]["w"]), (40, 30, 10, "فريدة"))
+        c = self.req("/farida/conf.json")[1]["name"]
+        self.assertEqual(c["rec"], {"sid": v["sid"], "i": 0})
+        self.assertEqual(self.req("/farida/name", key=OTHER)[0], 403)                                 # her key only
+        self.assertEqual(self.req("/farida/name")[1]["step"]["i"], 0)
+        loud = array.array("h", [int(8000 * math.sin(i / 7)) for i in range(16000 * 2)]).tobytes()
+        quiet = array.array("h", [int(20 * math.sin(i / 7)) for i in range(16000 * 2)]).tobytes()
+        b64 = lambda b: base64.b64encode(b).decode()
+        code, r = self.req("/farida/name", {"op": "take", "sid": v["sid"], "i": 0, "pcm": b64(quiet)})
+        self.assertEqual((code, r["ok"], r["why"]), (200, False, "quiet"))                            # asked again
+        r = self.req("/farida/name", {"op": "take", "sid": v["sid"], "i": 0, "pcm": b64(loud)})[1]
+        self.assertEqual((r["ok"], r["i"]), (True, 1))
+        self.assertEqual(self.req("/farida/name", {"op": "take", "sid": "old", "i": 1, "pcm": b64(loud)})[1]["why"], "no session")
+        self.assertEqual(self.req("/farida/name", {"op": "take", "sid": v["sid"], "i": 1, "pcm": b64(loud[:3000])})[0], 400)   # too short
+        v = self.name_phone({"act": "redo", "i": 0})["farida_name"]                                   # his «أعد»
+        self.assertEqual((v["i"], v["pos"]), (0, 0))
+        for i in range(40):
+            self.req("/farida/name", {"op": "take", "sid": v["sid"], "i": i, "pcm": b64(loud)})
+        for _ in range(50):
+            if not fn.S["active"] and any("tar -x" in c for c, _ in calls): break
+            time.sleep(0.05)
+        v = self.name_phone({"act": "state"})["farida_name"]
+        self.assertFalse(v["active"]); self.assertEqual((v["pos"], v["neg"]), (30, 10))
+        tars = [c for c in calls if "tar -x" in c[0]]
+        self.assertTrue(tars and all("/volume2/" in c for c, _ in tars))                              # the HDDs, never volume1
+        self.assertFalse(any("/volume1/docker/claude-home/data/" in c and "tar" in c for c, _ in calls))
+        self.assertEqual(sum(n for _, n in tars) > 40 * 64000, True)
+        self.assertTrue(any("40 takes" in d or "takes kept on the HDDs" in d for d in self.diag))
+        self.assertFalse(any(b64(loud)[:40] in d for d in self.diag))                                 # never sound in a log
+        self.assertFalse(os.listdir(self.d) and any(f.endswith(".pcm") for f in os.listdir(self.d)))
+        fn.S["train"]["state"] = ""
+
+    def test_name_model_served_to_her_and_insights(self):
+        fn = agent.farida_name
+        m = {"v": 5, "at": 5, "W": 2, "H": 4, "w1": [0.0] * (2 * 96 * 4), "b1": [0] * 4, "w2": [0] * 4, "b2": 0, "thr": .6, "rep": {"ta": .9, "fa_h": 0.0}}
+        fn.S.update(model=None, model_tried=0.0)
+        fn.setup(ssh=lambda cmd, data=None, timeout=0: (0, json.dumps(m).encode()) if cmd.startswith("cat ") else (0, b""))
+        self.addCleanup(lambda: fn.setup(ssh=lambda *a, **k: (1, b"")))
+        code, b = self.req("/farida/name/model.json")
+        self.assertEqual((code, b["v"], b["thr"], len(b["w1"])), (200, 5, .6, 768))
+        self.assertEqual(self.req("/farida/name/model.json", key=OTHER)[0], 403)
+        self.assertEqual(self.req("/farida/conf.json")[1]["name"]["mv"], 5)
+        agent._farida_hb_in("", "nmd:5/12/80/91/32/11/0/1/0")
+        ins = agent.farida_insights()["namem"]
+        self.assertEqual(ins["shadow"], {"v": 5, "pos": 12, "neg": 80, "pos_mid": 91, "neg_top": 32, "caught": 11, "false": 0, "missed": 1, "woke": 0})
+        self.assertEqual(ins["model"]["rep"]["ta"], .9)
+        self.assertFalse(agent._farida_tune().get("namem"))                                             # off until he turns it on
+        fn.S.update(model=None)
 
 class FaridaEvents(unittest.TestCase):
     """Build 22 (Dec 20, he said «وانا بره البيت لو تم رصد شخص فريده توريني صوره من الكاميرا عالشاشه للحظه اللي فيها

@@ -1878,6 +1878,36 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     face or confetti (rps.js `asleep()` guards show / face / fx; a round or count that ends asleep returns no `say`); the
     offline game path writes / says nothing if she fell asleep meanwhile; no thumbs-up while dozing; a dance stopped by
     sleep doesn't move her eyes. touch_ui 22.
+    Her own name model (build 54, Dec 22, he approved «ابدأ بتسجيلات اسمها من الموبايل» after the night showed the generic
+    spotter can't tell his call apart: her name .37 vs the top other .52, DTW .42 vs .52):
+    · his phone, «فريدة» tab, row «علّمها اسمها» (app.js `nameSheet`, `NameRec`; devices op `farida_name`, home Wi-Fi /
+      Tailscale only, never ntfy): the TABLET's mic records (best: the mic that will listen) or the phone's (away from
+      her: 2.5 s mu-law, ≤ 64 KB through /cc/in/cmd). The plan (farida_name.PLAN): 30 × «فريدة» (near, far, low, loud,
+      fast, slow, 5 each) + 10 near misses («فريد», «جريدة», «بريدة», «فريق», «حديدة», «فرحة», «سعيدة», his normal talk ×3).
+      A ring «N من ٤٠», the step to say, a tap on a done take = redo it, «وقّف». A take under -50 dBFS is asked again.
+    · the tablet (namem.js `Rec`): conf.json `name.rec` → her screen «قول «فريدة»» + the way, ٣ ٢ ١, a ring while her
+      ears' ring gives 2.5 s (0.3 s before «دلوقتي»), POST farida/name {op: take}. TEXT ONLY, no new sound. Meanwhile
+      `window.FaridaRec`: no burst becomes a talk, wakeByName refuses (talk.js). Never while asleep.
+    · storage: RAM, then the HDDs (`/volume2/farida-name/takes`, one tar per ≤ 10 takes through ssh): never the NVMe,
+      never git, never a log (-diag has counts only). The tablet's old spotter «not her» embeddings (1 byte a number, no
+      sound) go along as generic negatives (op negs).
+    · training (farida_name.train, after the session ends with ≥ 12 + 4 takes, or «اتعلّمي من التسجيلات تاني»): a
+      throw-away container `farida-name-train` (python:3.11-slim, numpy + onnxruntime installed once on the HDDs, 900 MB
+      capped, 2 CPUs, cpu-shares 256; only with ≥ 1100 MB RAM free) runs `farida_name_train.py`: the SAME mel + embedding
+      models read out of /data/farida.apk (checked: the JS and Python embeddings agree to 1e-4), a burst from 0.6-1.0 s
+      before the voice like spot.js; 8 augmented copies of each take (speed+pitch 0.88-1.12, a room, gain, white / pink /
+      brown noise / mains hum, his near misses as background), his takes reversed + noise as negatives; head = the last
+      10 embeddings → 32 → 1 (openWakeWord style, the normalisation folded in). 20 % held out: report `ta` (held-out
+      accept), `fa` / `fa_h` / `neg_min` (false wakes over how many minutes of other sounds), the line = the lowest over
+      every held-out other (≥ .5); then trained again on everything. `/volume2/farida-name/model.json`; served by
+      POST farida/name {op: model} (her key). No public speech sets (on-prem; the house's own «not her» instead).
+    · SHADOW (namem-core.js `Head` / `Shadow`, spot.js feeds every embedding): per burst its best score vs what her NAS
+      judged; heartbeat `nmd` = v/hers/others/her median %/top other %/caught/false/missed/woke; insights `namem`. It
+      wakes her ONLY with his switch (tune `namem`, default off, his phone shows it once the shadow is clearly good:
+      ≥ 5 of hers, ≥ 30 others, her median over the top other, no false one, ≥ 70 % caught; or after a day), never asleep,
+      silent, recording or at night; her NAS's ears still check every such wake (spotVerify, `wrong` counted).
+    Tests: test_farida2 `test_name_*`, test_farida_name_train (numpy + onnxruntime only), farida/tests/name_ui.js (in
+    page_ui), web/tests/farida_name_ui.js.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

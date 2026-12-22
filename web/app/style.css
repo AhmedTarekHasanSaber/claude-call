@@ -1010,3 +1010,19 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fpbig .fpto{margin-top:12px}.fpbig .fpto .chips{padding:0;margin:6px 0 0}
 /* Dec 22: the pace line under the lines in the usage page too */
 .planbar .lpace{display:block;margin-top:10px;font-size:12.5px;line-height:1.5;text-align:start}.planbar .lpace.ok{color:var(--green)}.planbar .lpace.warn{color:#f39b26}
+/* Dec 22 «علّمها اسمها»: the progress ring and the step to say */
+.fname .fnring{position:relative;width:132px;height:132px;margin:8px auto 6px}
+.fname .fnring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.fname .fnring circle{fill:none;stroke-width:9}
+.fname .fnring .bg{stroke:color-mix(in srgb,currentColor 12%,transparent)}
+.fname .fnring .fg{stroke:#e0559b;stroke-linecap:round;transition:stroke-dashoffset .42s cubic-bezier(.22,1,.36,1)}
+.fname .fnring b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px}
+.fname .fnring b small{font-size:13px;font-weight:400;opacity:.7}
+.fname .fnstep{text-align:center;margin:6px 0 10px}
+.fname .fnstep b{display:block;font-size:24px}
+.fname .fnmodel{margin-top:12px}
+.fname .chips{margin:8px 0}
+.fname small.wrap{display:block;margin:6px 0;line-height:1.5}
+.fname .fnmodel small.wrap{padding:8px 10px;border-radius:12px;background:color-mix(in srgb,currentColor 6%,transparent)}
+.fname .chip svg{width:18px;height:18px;vertical-align:-3px}
+.fname .fnmodel .fsw small.wrap{background:none;padding:0}

@@ -310,3 +310,23 @@ body.asleep #tsqr.on { opacity: .55; }
 /* build 14: the work-data chip is office.js's own element; in the row it looks like the others */
 #strip > #officeData { opacity: 1; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .08); }
 #strip > #officeData svg { margin: 0; order: 2; }
+
+/* Dec 22 «علّمها اسمها»: his takes of her name, recorded by her own mic (namem.js). Text and a ring only: no sound */
+#namerec { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 10, 18, .88); color: #fff; font-family: inherit; text-align: center; animation: nrIn .42s cubic-bezier(.22,1,.36,1); }
+#namerec.out { animation: nrOut .32s cubic-bezier(.5,0,.75,0) forwards; }
+@keyframes nrIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes nrOut { to { opacity: 0; transform: scale(.98); } }
+#namerec .nr-in { width: min(86vw, 720px); }
+#namerec .nr-n { font-size: 3.2vmin; opacity: .7; margin-bottom: 1.5vmin; }
+#namerec .nr-say { font-size: 9vmin; font-weight: 700; line-height: 1.2; }
+#namerec .nr-how { font-size: 4vmin; opacity: .8; margin-top: 1vmin; min-height: 5vmin; }
+#namerec .nr-ring { position: relative; width: 26vmin; height: 26vmin; margin: 3vmin auto 2vmin; }
+#namerec .nr-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+#namerec .nr-bg { fill: none; stroke: rgba(255,255,255,.14); stroke-width: 8; }
+#namerec .nr-fg { fill: none; stroke: #e0559b; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 327; stroke-dashoffset: 327; transition: stroke-dashoffset .08s linear; }
+#namerec .nr-cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12vmin; font-weight: 700; }
+#namerec .nr-st { font-size: 4.4vmin; min-height: 6vmin; }
+#namerec .nr-st.ok { color: #34c759; } #namerec .nr-st.bad { color: #f39b26; } #namerec .nr-st.now { color: #e0559b; font-weight: 700; }
+#namerec .nr-bar { height: 1.2vmin; border-radius: 1vmin; background: rgba(255,255,255,.14); overflow: hidden; margin-top: 2vmin; }
+#namerec .nr-bar i { display: block; height: 100%; width: 0; background: #e0559b; transition: width .42s cubic-bezier(.22,1,.36,1); }

@@ -199,6 +199,7 @@
       .then(async (r) => { clearTimeout(t); return done(r.status, await r.text()); }, (e) => { clearTimeout(t); return done(e && e.name === "AbortError" ? -1 : 0, "", e && e.message); });
   }
   const nasDevices = (obj) => nasPost("farida/devices", obj, 130000);
+  window.FaridaNasPost = nasPost;   // Dec 22: namem.js (her name's takes and model, POST farida/name with her key)
   // build 23 (Dec 20 «يفضل برضو تعمل caching لكل قرايات الاجهزه و البيت بحيث لما تتسال تبقي الاجابه جاهزه عندها local علي
   // طول»): the house's readings (its heartbeat: power, lines, usage, cameras, desk, TVs; and the devices on the network)
   // are kept on the tablet (localStorage, ≤ 24 h) and refreshed in the background: every 3 min on the home Wi-Fi, every
@@ -236,6 +237,7 @@
       try { localStorage.setItem(CONF_KEY, JSON.stringify(Object.assign({}, S.conf, { enroll: 0, at: Date.now(), tune: c.tune || null }))); } catch (e) {}
       if (window.Faces) Faces.onConf(S.conf);
       applyTune(c.tune); runActs(c.acts);   // 24.7
+      try { if (window.FaridaName) FaridaName.conf(c.name, S.tune); } catch (e) {}   // Dec 22: her name's session / model
       S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas";
       if (!!had !== !!S.conf.key) log("conf v" + S.conf.v + ": key " + (S.conf.key ? "set" : "none"));
     } catch (e) {
@@ -248,7 +250,7 @@
   // ---- 24.7 (Dec 21, «عايز تحكمات اكتر اقدر اعملها من farida mobile»): his phone's tune (conf.tune, kept on the
   //      tablet with her conf) and his one-off commands (conf.acts: each done once, the last id kept here and sent back
   //      in the heartbeat `act`). The words of «say» are never logged.
-  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true };
+  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true, namem: false };
   const BARGES = { soft: [8, 300], normal: [12, 450], hard: [18, 700] };
   S.tune = Object.assign({}, TUNE0);
   function applyTune(t) {
@@ -256,7 +258,7 @@
     n.idle_s = Math.max(8, Math.min(60, Math.round(+n.idle_s) || 15)); n.minutes = Math.max(30, Math.min(240, Math.round(+n.minutes) || 90));
     if (!BARGES[n.barge]) n.barge = "normal";
     if (!["few", "normal", "many"].includes(n.anims)) n.anims = "normal";
-    n.sky = n.sky !== false; n.spot = n.spot !== false; n.greet = n.greet !== false; n.nudge = n.nudge !== false; n.touch = n.touch !== false; n.dance = n.dance !== false; n.mirror = n.mirror !== false;
+    n.sky = n.sky !== false; n.spot = n.spot !== false; n.greet = n.greet !== false; n.nudge = n.nudge !== false; n.touch = n.touch !== false; n.dance = n.dance !== false; n.mirror = n.mirror !== false; n.namem = n.namem === true;
     try { if (window.Face) Face.touchGames = n.touch; } catch (e) {}
     try { if (window.Gaze) { Gaze.on = n.mirror; if (!n.mirror && window.Face && Face.lean) Face.lean(0); } } catch (e) {}   // cycle 27: his phone can stop her copying him (glances, head leans)
     try { if (window.Beat) { Beat.enabled = n.dance; if (!n.dance) Beat.stop("off"); } } catch (e) {}   // night 1: his phone can stop her dancing   // night 1: his phone can turn her touch games off
@@ -727,6 +729,7 @@
       S.lastAct = Date.now();
       return;
     }
+    if (window.FaridaRec) { S.cand = null; return; }   // Dec 22: he is recording her name for her: nothing wakes her
     // a burst: its first window after ~2 s, then every 3.5 s (build 23)
     S.cand = { id: "b" + (++S.bursts) + "-" + (Date.now() % 1e8).toString(36), from: ev.from, at: ev.at, next: ev.from + CHECK.firstFrames, lastTo: ev.from,
       wins: 0, token: false, sent: false, ended: false };
@@ -1026,7 +1029,7 @@
   }
   /** her name: her eyes say she heard (before the session is even asked for), the talk opens from just before it */
   function wakeByName(c, w) {
-    if (S.state !== "idle" || window.FaridaAsleep) return;
+    if (S.state !== "idle" || window.FaridaAsleep || window.FaridaRec) return;
     if (S.cand === c) S.cand = null;
     if (window.Shush && Shush.silent) {   // 24.3: silent (his meeting): she answers in writing only, never a sound
       S.silw++; faceCall("heard");
@@ -1085,7 +1088,8 @@
   function spotWake(hit) {
     const c = S.cand;
     if (!c || S.state !== "idle" || Math.abs(c.from - hit.burst) > 25 || (window.Shush && Shush.silent) || window.FaridaAsleep) return;
-    if (S.tune.spot === false) return;   // 24.7: his phone turned her own ears' wake off (they still learn; the NAS still hears her name)
+    if (S.tune.spot === false && hit.by !== "name") return;   // 24.7 (Dec 22: her name model has its own switch, namem)
+    if (hit.by === "name" && !(S.tune.namem && !night())) return;   // Dec 22: only with his switch, never at night: his phone turned her own ears' wake off (they still learn; the NAS still hears her name)
     const voice = (S.conf && S.conf.voice) || S.voice;
     S.spot++; S.spotC = { from: c.from, at: Date.now(), n: hit.n };
     S.spotYes = !!(window.Spot && Spot.hasYes(voice));
@@ -1805,7 +1809,8 @@
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
       // build 24 p3: talks with no internet (woken, answered by the house, said aloud), who answered, her offline voice
       ofl: (S.oflAsk || 0) + "." + S.oflOk + "." + S.oflSaid + "." + (S.oflMine || 0), oby: S.oflBy || "-", tts: (() => { try { return NAT && NAT.ttsState ? String(NAT.ttsState()).slice(0, 24) : "-"; } catch (e) { return "-"; } })(),
-      ...((s) => s ? { sp: [s.p, s.n, s.t, s.armed ? 1 : 0, s.yes ? 1 : 0].join("."), spl: [s.line, s.rec, s.ms, s.nt == null ? "-" : s.nt, s.pm == null ? "-" : s.pm].join("/"), spd: s.dw ? [s.dw.pm, s.dw.nt, s.dw.n90].join("/") : "-", spn: [s.hits, S.spot, S.spw, S.spotSaid, s.miss || 0].join(".") } : { sp: "-" })(window.Spot ? Spot.stats() : null) };
+      ...((s) => s ? { sp: [s.p, s.n, s.t, s.armed ? 1 : 0, s.yes ? 1 : 0].join("."), spl: [s.line, s.rec, s.ms, s.nt == null ? "-" : s.nt, s.pm == null ? "-" : s.pm].join("/"), spd: s.dw ? [s.dw.pm, s.dw.nt, s.dw.n90].join("/") : "-", spn: [s.hits, S.spot, S.spw, S.spotSaid, s.miss || 0].join(".") } : { sp: "-" })(window.Spot ? Spot.stats() : null),
+      nmd: window.FaridaName ? FaridaName.beat() : "-" };   // Dec 22: her name model's shadow
   }
   function polText() {
     try { const p = window.Office && typeof Office.pol === "function" ? String(Office.pol()) : "-"; return p.replace(/[^A-Za-z0-9._/-]/g, "").slice(0, 24) || "-"; } catch (e) { return "-"; }

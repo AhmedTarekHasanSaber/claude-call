@@ -25,6 +25,7 @@
     embsOf(from, to) { return S.embs.filter((x) => x.n >= from && x.n <= to + STEP).map((x) => x.e); },
     /** a burst the NAS judged. 24.5: a «not her» waits 10 s before it is learnt: he may tap her right after (missed) */
     label(from, to, called) {
+      try { if (window.FaridaName) FaridaName.label(from, to, called); } catch (e) {}   // Dec 22: her name model's shadow
       const embs = Spot.embsOf(from, to);
       if (called) { if (M.add(embs, true)) later(); return; }
       if (embs.length < 3) return;
@@ -43,7 +44,7 @@
       return true;
     },
     nearNext(on) { S.nearNext = !!on; },
-    wrongWake(from, to) { M.wrongWake(Spot.embsOf(from, to)); later(); log("a wrong wake learnt (" + M.wrong + ")"); },
+    wrongWake(from, to) { try { if (window.FaridaName) FaridaName.label(from, to, false, true); } catch (e) {} M.wrongWake(Spot.embsOf(from, to)); later(); log("a wrong wake learnt (" + M.wrong + ")"); },
     stats() { const s = M.stats(), ms = S.ms.slice().sort((a, b) => a - b); return Object.assign(s, { miss: S.miss, hits: S.hits, ms: ms.length ? ms[ms.length >> 1] : -1, err: S.err, yes: !!(S.yes && S.yes.b64) }); },
     /** her «نعم؟» in her own voice, made once (Gemini's speech model, her call voice), then kept on the tablet */
     async makeYes(key, voice, models) {
@@ -104,6 +105,14 @@
         if (!e) return;
         const n = from + (i + 1) * STEP, prev = S.embs.length ? S.embs[S.embs.length - 1] : null;
         S.embs.push({ n, e }); while (S.embs.length > 200) S.embs.shift();   // 16 s
+        // Dec 22: her own name model (namem.js) scores it too: shadow numbers, a wake only with his switch
+        let nm = false; try { nm = !!(window.FaridaName && FaridaName.emb(S.burst, n, e)); } catch (x) {}
+        if (nm && S.fired !== S.burst && Spot.when()) {
+          S.fired = S.burst; S.hits++;
+          log("her name (her own model)");
+          for (const f of subs) { try { f({ n, burst: S.burst, by: "name" }); } catch (x) {} }
+          return;
+        }
         if (prev && prev.n === n - STEP && S.fired !== S.burst && Spot.when() && M.hit(prev.e, e)) {
           S.fired = S.burst; S.hits++;
           log("her name (" + M.score(prev.e, e).toFixed(3) + " ≥ " + M.line.toFixed(3) + ")");
