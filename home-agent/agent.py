@@ -8237,7 +8237,7 @@ _FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "pp
               "lrn",   # 24.15: faces learned from his phone's «اتعرفي على وشه»
               "cf")   # 24.14: the camera open (front / back / ?) . back cameras refused
 _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
-               "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn", "ph", "ink",   # sn: her person events (build 22); ph: her photos (Dec 22)
+               "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn", "ph", "ink", "eos",   # eos: the tablet ended his turn for Gemini (Dec 22); sn: her person events (build 22); ph: her photos (Dec 22)
                "pol", "qd", "eto", "eer", "emx", "pup", "vf", "sil", "nm",   # build 23: her talk's newer counters (numbers / short tokens)
                "hf",   # build 22: the sound she sends her ears (u = mu-law, p = pcm16); vf is her VAD floor in dB
                "oq", "nu", "sw", "oall", "nr", "wc", "wr", "wrl", "wre",   # 22.5 wr/wrl/wre: written talks, lines, last error; 22.4: talks closed with no reply, her name refused after 3 unanswered
@@ -9660,6 +9660,9 @@ def farida_cmd(what):
         return out
     if what in ("mind", "memory"):   # build 20: her memory, counts only (no names, no words)
         return json.dumps(_mind_state(), ensure_ascii=False)
+    if what == "talks" or re.fullmatch(r"talks \d{1,2}(?: \d{1,2})?", what):   # Dec 22: every talk read, to answer people better
+        a = [int(x) for x in what.split()[1:]]
+        return _farida_talks_view(*(a or [20]))
     if what in ("mind digest", "digest"):   # build 20: turn what waits into memory now
         return mind_digest(force=True)
     if what == "ears log":   # build 21: her ears' container as docker sees it, and its last lines (pip, the model, python; never words)
@@ -9672,6 +9675,7 @@ def farida_cmd(what):
             said = (out.stdout + out.stderr)[-3500:]
         except Exception as e: said = f"couldn't ask the NAS: {e}"
         return json.dumps(_ears_view(), ensure_ascii=False) + "\n" + said
+    if what == "ears hits": return json.dumps({"soft": _ears["soft"], "hits": _ears["hits"]}, ensure_ascii=False)   # Dec 22: her name's last 40 hits, numbers only
     if what in ("ears", "ears start", "ears restart"):   # build 20: her ears' container (faster-whisper on the NAS)
         if what == "ears start": _ears["start"] = 0.0; ears_ensure()   # now (not 20 min after the last start); a running one stays
         elif what == "ears restart": ears_ensure(force=True)   # build 23: really made again, even while it answers (stuck)
@@ -9912,7 +9916,8 @@ EARS_RSS_MB = 900         # what an answering one gives back first when it is ma
 EARS_VER = hashlib.sha256(EARS_PY.encode("utf-8")).hexdigest()[:12]
 EARS_WHY = ("ok", "quiet", "unsure", "loop", "none", "stale")
 _ears = {"ok": False, "t": 0.0, "start": 0.0, "starts": 0, "n": 0, "fail": 0, "ms": [], "err": "", "model": "", "down": 0.0,
-         "ver": "", "v": 0, "ctx": 0, "redo": "", "why": {}, "q": [], "db": [], "names": 0, "v1": 0, "retry": 0}
+         "ver": "", "v": 0, "ctx": 0, "redo": "", "why": {}, "q": [], "db": [], "names": 0, "v1": 0, "retry": 0,
+         "hits": [], "soft": {"yes": 0, "no": 0}}
 farida_name.setup(diag=lambda m: diag(m), mem_free=lambda: _mem_free_mb())   # Dec 22 (looked up when called: tests swap diag)
 _ears_lock = threading.Lock()   # one ears_ensure at a time (its loop, «house farida ears …», a dropped answer): never two docker runs
 
@@ -10101,11 +10106,25 @@ def farida_hear_in(obj):
     if name and (_ears_num(obj.get("v"), 0, 99) or 1) < 2 and not _ears_v1_hit(text):   # an older tablet tests `text` itself
         ans["text"] = (text + " " + (hot if _ears_v1_hit(hot) else "فريدة")).strip(); _ears["v1"] += 1
     _ears["n"] += 1; _ears["why"][why] = _ears["why"].get(why, 0) + 1; _ears["names"] += int(name)
+    if name:   # Dec 22: each time her name woke her, in numbers only (RAM): was it checked again, and what a check says
+        hit = {"at": time.strftime("%T"), "db": ans["db"], "len": ans["len"], "alp": ans["alp"], "nsp": ans["nsp"], "bare": _ears_bare(text),
+               "strict": obj.get("strict") is not False, "again": True if (obj.get("strict") is not False or unsure_name) else None}
+        _ears["hits"] = (_ears["hits"] + [hit])[-40:]
+        if hit["again"] is None and hot: threading.Thread(target=_ears_soft, args=(hit, fmt, snd, t0), daemon=True).start()
     if not stale: _ears["ms"] = (_ears["ms"] + [ans["ms"]])[-21:]
     if ans["q"] is not None: _ears["q"] = (_ears["q"] + [ans["q"]])[-21:]
     if ans["db"] is not None: _ears["db"] = (_ears["db"] + [ans["db"]])[-21:]
     if obj.get("keep") is True and text.strip(): _mind_heard(text, obj.get("who"))   # at home: her words wait for her digest (memory only)
     return 200, ans
+
+def _ears_soft(hit, fmt, snd, t0):
+    """the same sound once more without the hot word, after she was already answered: only counted (soft yes / no)"""
+    try:
+        c2, o2 = _ears_ask(fmt, snd, "", 0, time.time())
+        if c2 != 200: return
+        ok = bool(_ears_name(o2.get("text")) or _ears_name(o2.get("raw")))
+        hit["again"] = ok; _ears["soft"]["yes" if ok else "no"] += 1
+    except Exception: pass
 
 def _ears_view():
     """`house farida ears` / state: numbers only, never words. up, which ears.py runs (ver: the container's; ver_ok: it is
@@ -10115,7 +10134,7 @@ def _ears_view():
     med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None
     return {"up": _ears["ok"], "model": _ears["model"], "heard": _ears["n"], "fails": _ears["fail"], "starts": _ears["starts"],
             "ms_median": med(_ears["ms"]), "q_median": med(_ears["q"]), "db_median": med(_ears["db"]), "why": dict(_ears["why"]),
-            "names": _ears["names"], "strict_no": _ears.get("strict_no", 0), "unsure_yes": _ears.get("unsure_yes", 0), "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
+            "names": _ears["names"], "soft": dict(_ears["soft"]), "strict_no": _ears.get("strict_no", 0), "unsure_yes": _ears.get("unsure_yes", 0), "v1_text": _ears["v1"], "retries": _ears["retry"], "v": _ears["v"], "ctx": _ears["ctx"],
             "ver": _ears["ver"], "ver_ok": bool(_ears["ver"]) and _ears["ver"] == EARS_VER, "err": _ears["err"]}
 
 # ---- her mind (build 20, Dec 20; he said «ليه فريده مش بتفتكر حاجه عني ولا بتسمعني عشان تغذي البروفايل بتاعي بمعلومات اكتر
@@ -10133,11 +10152,26 @@ def _ears_view():
 # Names and words never reach a log: diag says counts only.
 FARIDA_MIND, FARIDA_MIND_PENDING = "/data/farida_mind.json", "/data/farida_mind_pending.json"
 MIND_FACTS_N, MIND_BOND_N, MIND_ASK_N, MIND_HOUSE_N, MIND_SELF_N, MIND_GONE_N = 40, 8, 3, 30, 15, 200
-MIND_DAY_MAX, MIND_TALK_WAIT, MIND_TALK_GAP, MIND_HEARD_GAP = 12, 150, 20 * 60, 3 * 3600
+MIND_DAY_MAX, MIND_TALK_WAIT, MIND_TALK_GAP, MIND_HEARD_GAP = 40, 90, 5 * 60, 3 * 3600   # Dec 22 «لازم تقرا كل محادثه باستمرار»: every talk, soon (was 12 a day, 20 min apart)
+MIND_LESSONS_N = 25
 MIND_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
+MIND_PAST_N = 60
 _PID = re.compile(r"[A-Za-z0-9_\-]{1,64}")
 _mind = {"lock": threading.RLock(), "talks": [], "heard": [], "store": None, "dirty": False, "last": 0.0, "day": "", "n_day": 0,
-         "off_until": 0.0, "err": "", "model": "", "res": "", "talk_end": 0.0, "night": "", "loaded": False}
+         "off_until": 0.0, "err": "", "model": "", "res": "", "talk_end": 0.0, "night": "", "loaded": False, "past": [], "skip": {}}
+
+def _mind_models(now=None):
+    """Dec 22 (no digest all day: «quota day … flash-latest:429 | 2.5-flash:404 | flash-lite-latest:503 | 2.5-flash-lite:404»):
+    the models Google really gives her key (_gmod, read once a day), the full ones before the lite ones, then the names
+    above; one that said 404 or «per day» waits (_mind["skip"]: model → until when)."""
+    now = now or time.time()
+    try: got = _gmod_view()["check"]
+    except Exception: got = []
+    got = [m for m in got if "lite" not in m] + [m for m in got if "lite" in m]
+    out = []
+    for m in got + MIND_MODELS:
+        if m not in out and _mind["skip"].get(m, 0) <= now: out.append(m)
+    return out or list(MIND_MODELS)
 
 def _mind_norm(t):
     t = re.sub(r"[\u064B-\u0652\u0640]", "", str(t or ""))
@@ -10155,7 +10189,7 @@ def _mind_txt(x, n=200):
     return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f<>]", " ", str(x or ""))).strip()[:n]
 
 def _mind_blank():
-    return {"people": {}, "house": [], "self": [], "gone": [], "digests": 0, "at": 0}
+    return {"people": {}, "house": [], "self": [], "lessons": [], "gone": [], "digests": 0, "at": 0}
 
 def _mind_store():
     """the mind (in memory once read)"""
@@ -10411,8 +10445,14 @@ def farida_think_in(obj):
     _flm["none"] += 1
     return 200, {"text": f"النت فاصل دلوقتي{(' يا ' + call) if call else ''}، فمش قادرة أجاوب على دي. اسألني على الساعة أو التاريخ أو الجو، أو استنى النت يرجع.", "by": "none"}
 
+_TALK_LOG = re.compile(r"[\w .:+/=,<>-]{1,60}", re.A)
+def _talk_log(x):
+    """a talk's timeline from the tablet: short ASCII codes and numbers (never a word he said), ≤ 90 of them"""
+    return [e for e in (x if isinstance(x, list) else []) if isinstance(e, str) and _TALK_LOG.fullmatch(e)][:90]
+
 def farida_talk_in(obj):
-    """POST /farida/talk {lines: [{r: he|she, t}], who: [ids in front], place: home|office, mins}: a finished talk."""
+    """POST /farida/talk {lines: [{r: he|she, t}], who: [ids in front], place: home|office, mins, log}: a finished talk.
+    log (Dec 22): the talk's timeline, codes and numbers only (`_talk_log`): why it opened, each turn's times, why it ended."""
     if not isinstance(obj, dict): return 400, {"error": "not json"}
     lines = []
     for l in (obj.get("lines") if isinstance(obj.get("lines"), list) else [])[:240]:
@@ -10427,7 +10467,8 @@ def farida_talk_in(obj):
         known = _mind_people_names()
         who = _mind_ids(obj.get("who"), known)
         place = "office" if obj.get("place") == "office" else "home"
-        _mind["talks"].append({"at": now, "who": who, "place": place, "lines": lines})
+        log = _talk_log(obj.get("log"))
+        _mind["talks"].append({"at": now, "who": who, "place": place, "lines": lines, "mins": round(mins, 1), **({"log": log} if log else {})})
         _mind["talks"] = [x for x in _mind["talks"] if now - x["at"] < 86400][-60:]
         _mind["talk_end"] = now
         s = _mind_store()
@@ -10564,7 +10605,7 @@ def _farida_mind_view():
             ppl[pid] = {"facts": [f["t"] for f in p["facts"]], "bond": list(p["bond"]),
                         "ask": [a["t"] for a in p["ask"] if a.get("until", 0) > now], "talks": p["talks"], "mins": p["mins"],
                         "first": p["first"], "last": p["last"]}
-        return {"people": ppl, "house": [f["t"] for f in s["house"]], "self": [f["t"] for f in s["self"]],
+        return {"people": ppl, "house": [f["t"] for f in s["house"]], "self": [f["t"] for f in s["self"]], "lessons": [f["t"] for f in s.get("lessons") or []],
                 "gone": [{"pid": g["pid"], "t": g["t"]} for g in s["gone"]], "at": s.get("at", 0)}
 
 def _mind_facts_of(pid):
@@ -10595,7 +10636,7 @@ def _mind_fact_del(pid, text, kind="facts"):
     if not text: raise ValueError("مفيش حاجة أشيلها")
     with _mind["lock"]:
         s = _mind_store(); n = 0
-        if pid in ("house", "self"): n = _mind_drop(s[pid], text)
+        if pid in ("house", "self", "lessons"): n = _mind_drop(s.setdefault(pid, []), text)
         else:
             if not isinstance(pid, str) or not _PID.fullmatch(pid): raise ValueError("مين؟ الاسم ده مش في القايمة")
             p = _mind_person(s, pid)
@@ -10660,20 +10701,29 @@ Rules:
 7. self.add: her own personality growing from these talks, from her point of view, in Egyptian Arabic: tastes she
    picked up, running jokes, what she learned about herself, how she likes to talk with this family (at most 3 new
    lines). self.drop: her lines that no longer fit. She stays warm, playful and kind, and always respects the house.
-   Also review how SHE did in these talks, like a coach after a phone call (build 23: «بعد كل كلام review يحسّنها عشان
-   الدقايق ماتضيعش»): where she talked too long, misunderstood, repeated herself, asked needless questions, wasted his
-   minutes or missed what he wanted. Add at most 2 lessons to self.add, each starting with «درس: » (e.g. «درس: لما يسأل
-   سؤال قصير أرد في جملة واحدة»), and drop lessons that no longer apply. No lesson when she did well.
+   (Her lessons go to `lessons`, rule 10, not here.)
 8. house.add: facts about the household in general (who lives here, family plans, routines), at most 5; house.drop:
    outdated ones.
-9. Nothing worth remembering: empty lists. Output JSON only, in the schema."""
+9. Nothing worth remembering: empty lists.
+10. lessons (Dec 22, he said «لازم تقرا كل محادثه باستمرار و بدون توقف لتحسين رد المودل عالبني ادمين»): read EVERY talk
+   line by line, like a coach, and judge each of her answers against what the person really meant: did she
+   misunderstand (the words are her ears' transcript: a child's or a far voice comes out broken: what did they most
+   likely mean?), answer something else, answer half a sentence, say goodbye or stop while they still wanted her (e.g.
+   a child asking to play), talk too long, repeat herself, ask needless questions, refuse something she can do with her
+   tools (faces, games, drawing, photos, the house), or sound cold / formal instead of warm Egyptian. lessons.add: at
+   most 4 NEW rules for her next talks, each one short concrete Egyptian Arabic line starting with «درس: », saying WHAT
+   to do in WHICH situation (e.g. «درس: لما طفل يقول "العبي معايا" حتى لو الكلام مش واضح، العبي make_faces على طول
+   ومتودّعيش»). Never a rule she already has (her lessons are listed below); lessons.drop: her lessons the new talks
+   show are wrong or no longer needed (copy their exact text). No lesson when she did well. Never a name in a lesson.
+Output JSON only, in the schema."""
 
 MIND_SCHEMA = {"type": "OBJECT", "properties": {
     "people": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
         "id": {"type": "STRING"}, "add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}},
         "bond": {"type": "ARRAY", "items": {"type": "STRING"}}, "ask": {"type": "ARRAY", "items": {"type": "STRING"}}}, "required": ["id"]}},
     "house": {"type": "OBJECT", "properties": {"add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}}}},
-    "self": {"type": "OBJECT", "properties": {"add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}}}}},
+    "self": {"type": "OBJECT", "properties": {"add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}}}},
+    "lessons": {"type": "OBJECT", "properties": {"add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}}}}},
     "required": ["people"]}
 
 def _mind_prompt(talks, heard):
@@ -10703,6 +10753,7 @@ def _mind_prompt(talks, heard):
     body = (MIND_ASK + "\n\nPEOPLE SHE KNOWS:\n" + ("\n".join(pl) or "-")
             + "\n\nHERSELF (self): " + ("؛ ".join(f["t"] for f in s["self"]) or "-")
             + "\nTHE HOUSE (house): " + ("؛ ".join(f["t"] for f in s["house"]) or "-")
+            + "\nHER LESSONS (lessons): " + ("؛ ".join(f["t"] for f in s.get("lessons") or []) or "-")
             + "\n\nNEW MATERIAL:\n" + "\n\n".join(mat))
     return body[-60000:] if len(body) > 60000 else body
 
@@ -10711,7 +10762,7 @@ def _gem_json(prompt, schema, timeout=90):
     one answers 404, a used-up one 429). The key never reaches a log."""
     key = _farida_conf().get("key") or ""
     if not key: raise RuntimeError("no key")
-    order = ([_mind["model"]] if _mind["model"] in MIND_MODELS else []) + [m for m in MIND_MODELS if m != _mind["model"]]
+    order = _mind_models()
     fails, q429, q_min, limits = [], False, False, set()
     for m in order:
         body = json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -10728,7 +10779,10 @@ def _gem_json(prompt, schema, timeout=90):
                 try: said = e.read(8192).decode("utf-8", "replace")
                 except Exception: said = ""
                 if "PerDay" not in said: q_min = True
+                else: _mind["skip"][m] = _gem_day_reset()   # Dec 22: its day is over: not asked again until Google's reset
                 limits.update(re.findall(r"limit: (\d+)", said)[:1])
+            elif e.code == 404: _mind["skip"][m] = time.time() + 86400   # no such model for this key: tomorrow again
+            elif e.code >= 500: q_min = True   # busy: the same digest again in an hour at most, never «the day is over»
             continue
         except Exception as e:
             # 24.4 (Dec 21: «digest failed (no answer: TimeoutError)» twice): a slow model (a long think) is not a dead
@@ -10754,7 +10808,8 @@ def _gem_day_reset(now=None):
 def _mind_apply(res, now=None):
     """the digest's answer into the mind. → counts"""
     now = now or time.time()
-    s = _mind_store(); names = _mind_people_names(); c = {"facts": 0, "drop": 0, "bond": 0, "ask": 0, "house": 0, "self": 0, "people": 0}
+    s = _mind_store(); names = _mind_people_names(); c = {"facts": 0, "drop": 0, "bond": 0, "ask": 0, "house": 0, "self": 0, "lessons": 0, "people": 0}
+    s.setdefault("lessons", [])
     if not isinstance(res, dict): return c
     strs = lambda v, n: [_mind_txt(x) for x in (v if isinstance(v, list) else []) if isinstance(x, str) and _mind_txt(x)][:n]
     for e in res.get("people") if isinstance(res.get("people"), list) else []:
@@ -10771,7 +10826,7 @@ def _mind_apply(res, now=None):
             p["ask"] = [a for a in p["ask"] if a.get("until", 0) > now and not _mind_same(a.get("t"), t)]
             p["ask"].append({"t": t, "until": int(now + 3 * 86400)}); p["ask"] = p["ask"][-MIND_ASK_N:]; c["ask"] += 1; touched = True
         c["people"] += touched
-    for k, cap, lim in (("house", MIND_HOUSE_N, 5), ("self", MIND_SELF_N, 3)):
+    for k, cap, lim in (("house", MIND_HOUSE_N, 5), ("self", MIND_SELF_N, 3), ("lessons", MIND_LESSONS_N, 4)):
         e = res.get(k) if isinstance(res.get(k), dict) else {}
         for t in strs(e.get("drop"), 10): c["drop"] += _mind_drop(s[k], t)
         for t in strs(e.get("add"), lim):
@@ -10803,14 +10858,57 @@ def mind_digest(force=False):
     with _mind["lock"]:
         c = _mind_apply(res)
         took_t, took_h = {id(x) for x in talks}, {id(x) for x in heard}
+        _mind_past_add(talks)
         _mind["talks"] = [x for x in _mind["talks"] if id(x) not in took_t]
         _mind["heard"] = [x for x in _mind["heard"] if id(x) not in took_h]
         _mind["err"] = ""; _mind_save()
     r = (f"+{c['facts']} facts for {c['people']} people, -{c['drop']}, {c['bond']} bond, {c['ask']} ask, +{c['house']} house, "
-         f"+{c['self']} self (from {len(talks)} talks, {len(heard)} heard lines, {_mind['model'].replace('gemini-', '')})")
+         f"+{c['self']} self, +{c['lessons']} lessons (from {len(talks)} talks, {len(heard)} heard lines, {_mind['model'].replace('gemini-', '')})")
     _mind["res"] = r
     diag("farida mind: " + r)
     return r
+
+def _mind_past_add(talks):
+    """digested talks: still in memory (never on the disk except across a restart), ≤ 60 and ≤ 24 h, for the review"""
+    now = time.time()
+    _mind["past"] = [x for x in _mind["past"] + list(talks) if now - x.get("at", 0) < 86400][-MIND_PAST_N:]
+
+_MASK_CH = {"ا": "[اأإآٱ]", "أ": "[اأإآٱ]", "إ": "[اأإآٱ]", "آ": "[اأإآٱ]", "ة": "[هة]", "ه": "[هة]", "ى": "[يى]", "ي": "[يى]"}
+def _mind_masker():
+    """a function that takes the names she knows out of a line: «صاحب البيت», «من البيت ١»… (names never leave the house)"""
+    call, rows, k = _farida_conf().get("call") or "", [], {"family": 0, "guest": 0}
+    for p in _farida_people():
+        role = p.get("role") if p.get("role") in ("owner", "family") else "guest"
+        if role == "owner": tag = "[صاحب البيت]"
+        else: k[role] += 1; tag = f"[{'من البيت' if role == 'family' else 'ضيف'} {k[role]}]"
+        for n in {str(p.get("name") or ""), call if role == "owner" else ""}:
+            for w in {n, *n.split()}:
+                w = re.sub(r"[\u064B-\u0652\u0640]", "", w).strip()
+                if len(w) >= 3 and w not in ("يا", "أبو", "ابو", "أم", "ام", "الله", "عبد"): rows.append((w, tag))
+    rows.sort(key=lambda x: -len(x[0]))
+    pats = [(re.compile(r"(?<![\u0621-\u064A])((?:يا|و|ف|ل|ب|ك)?\s?)" + "".join(_MASK_CH.get(c, re.escape(c)) for c in w) + r"(?![\u0621-\u064A])", re.I), t) for w, t in rows]
+    def mask(t):
+        t = re.sub(r"[\u064B-\u0652\u0640]", "", str(t or ""))
+        for rx, tag in pats: t = rx.sub(lambda m: m.group(1) + tag, t)
+        return re.sub(r"\d{6,}", "[رقم]", t)   # a phone number, a code
+    return mask
+
+def _farida_talks_view(n=20, skip=0):
+    """`house farida talks [n [skip]]` (Dec 22, he said «لازم تقرا كل محادثه باستمرار و بدون توقف لتحسين رد المودل عالبني ادمين»):
+    her last talks, newest first, as Gemini wrote them down (his words and hers), the names she knows taken out; from
+    memory only, to cloud Claude over the connector's own https (never ntfy, never a log)."""
+    with _mind["lock"]:
+        l = [dict(x, dig=1) for x in _mind["past"]] + [dict(x, dig=0) for x in _mind["talks"]]
+        names, mask = _mind_people_names(), _mind_masker()
+    l.sort(key=lambda x: -x.get("at", 0))
+    role = {"owner": "owner", "family": "family"}
+    out = []
+    for x in l[max(0, skip):max(0, skip) + max(1, min(60, n))]:
+        out.append({"at": time.strftime("%F %T", time.localtime(x["at"])), "mins": x.get("mins"), "place": x.get("place"),
+                    "who": [role.get((names.get(i) or {}).get("role"), "guest") for i in x.get("who") or []],
+                    **({"call": 1} if x.get("call") else {}), **({"log": x["log"]} if x.get("log") else {}),
+                    "lines": [("H: " if y["r"] == "he" else "F: ") + mask(y["t"]) for y in x.get("lines") or []]})
+    return json.dumps({"n": len(l), "waiting": len(_mind["talks"]), "talks": out}, ensure_ascii=False)
 
 def _mind_due(now=None):
     now = now or time.time()
@@ -10830,8 +10928,8 @@ def _mind_pending_save():
         if _mind["dirty"] and _mind["store"] is not None:
             try: _mind_save()
             except Exception: pass
-        if _mind["talks"] or _mind["heard"]:
-            try: _write600(FARIDA_MIND_PENDING, {"talks": _mind["talks"], "heard": _mind["heard"], "at": time.time()})
+        if _mind["talks"] or _mind["heard"] or _mind["past"]:
+            try: _write600(FARIDA_MIND_PENDING, {"talks": _mind["talks"], "heard": _mind["heard"], "past": _mind["past"], "at": time.time()})
             except Exception: pass
 
 def _mind_pending_load():
@@ -10847,6 +10945,7 @@ def _mind_pending_load():
         now = time.time()
         _mind["talks"] = [x for x in d.get("talks") or [] if isinstance(x, dict) and now - x.get("at", 0) < 86400] + _mind["talks"]
         _mind["heard"] = [x for x in d.get("heard") or [] if isinstance(x, dict) and now - x.get("at", 0) < 86400] + _mind["heard"]
+        _mind["past"] = [x for x in d.get("past") or [] if isinstance(x, dict) and now - x.get("at", 0) < 86400][-MIND_PAST_N:]
         if _mind["talks"]: _mind["talk_end"] = max(x.get("at", 0) for x in _mind["talks"])
 
 try:

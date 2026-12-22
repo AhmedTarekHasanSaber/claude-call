@@ -1,7 +1,7 @@
 """Farida 2, phase 1 (Dec 19): the tablet talks like the call's فريدة through the NAS's LAN server.
 python3.11 -W error::ResourceWarning -m unittest home-agent/tests/test_farida2.py"""
 from unittest import mock
-import io, json, os, shutil, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
+import contextlib, io, json, os, shutil, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
 import agent  # noqa: E402
@@ -40,9 +40,9 @@ class Farida2(unittest.TestCase):
         self.saved["FARIDA_PICS"] = agent.FARIDA_PICS; agent.FARIDA_PICS = os.path.join(self.d, "farida_pics")
         agent.FARIDA_MIND, agent.FARIDA_MIND_PENDING = os.path.join(self.d, "farida_mind.json"), os.path.join(self.d, "farida_mind_pending.json")
         agent._mind.update(talks=[], heard=[], store=None, dirty=False, last=0.0, day="", n_day=0, off_until=0.0, err="", model="", res="",
-                           talk_end=0.0, night="", loaded=False)
+                           talk_end=0.0, night="", loaded=False, past=[], skip={})
         agent._ears.update(ok=False, t=0.0, start=time.time(), starts=0, n=0, fail=0, ms=[], err="", model="", down=0.0,
-                           ver="", v=0, ctx=0, redo="", why={}, q=[], db=[], names=0, v1=0, retry=0)
+                           ver="", v=0, ctx=0, redo="", why={}, q=[], db=[], names=0, v1=0, retry=0, hits=[], soft={"yes": 0, "no": 0})
         # build 23: her Gemini models from Google's list: a file in the temp folder, never the network in a test
         self.saved["GMODELS_FILE"] = agent.GMODELS_FILE; agent.GMODELS_FILE = os.path.join(self.d, "gemini_models.json")
         agent._gmod.update({"check": [], "live": [], "at": 0, "file": None, "loaded": False, "try": 0.0, "busy": False, "err": ""})
@@ -671,7 +671,8 @@ class Farida2(unittest.TestCase):
             return {"people": [{"id": "p1", "add": ["عنده اجتماع مهم يوم الخميس", "بيحب الشاي بالنعناع"], "drop": [],
                                 "bond": ["بيحب الهزار", "بيحب الردود القصيرة"], "ask": ["عمل إيه في الاجتماع"]},
                                {"id": "nobody", "add": ["x y z"]}],
-                    "house": {"add": ["العيلة بتتغدى سوا يوم الجمعة"]}, "self": {"add": ["بقيت بحب أشجّعه قبل الشغل"]}}
+                    "house": {"add": ["العيلة بتتغدى سوا يوم الجمعة"]}, "self": {"add": ["بقيت بحب أشجّعه قبل الشغل"]},
+                    "lessons": {"add": ["درس: لما طفل يقول العبي معايا، العبي make_faces ومتودّعيش"]}}
         with mock.patch.object(agent, "_gem_json", side_effect=gem):
             r = agent.mind_digest(force=True)
         self.assertIn("+1 facts for 1 people", r)   # the tea fact was already a note of hers: not twice
@@ -684,6 +685,9 @@ class Farida2(unittest.TestCase):
         self.assertEqual(v["people"]["p1"]["ask"], ["عمل إيه في الاجتماع"])
         self.assertEqual((v["house"], v["self"]), (["العيلة بتتغدى سوا يوم الجمعة"], ["بقيت بحب أشجّعه قبل الشغل"]))
         self.assertNotIn("nobody", v["people"])
+        # Dec 22 («لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»): every talk reviewed into her lessons (to her prompt)
+        self.assertEqual(v["lessons"], ["درس: لما طفل يقول العبي معايا، العبي make_faces ومتودّعيش"]); self.assertIn("+1 lessons", r)
+        self.assertIn("lessons.add", seen["p"]); self.assertIn("HER LESSONS", seen["p"])
         self.assertFalse(any("اجتماع" in d or "سامي" in d for d in self.diag))       # counts only in the log
         code, got = self.req("/farida/mind.json")
         self.assertEqual((code, got["people"]["p1"]["talks"]), (200, 1))
@@ -826,6 +830,56 @@ class Farida2(unittest.TestCase):
         agent._mind_pending_load()
         self.assertEqual((len(agent._mind["talks"]), len(agent._mind["heard"])), (1, 1))
         self.assertFalse(os.path.exists(agent.FARIDA_MIND_PENDING))                  # read back and deleted
+
+    def test_talks_read_back_without_names(self):
+        """Dec 22 («لازم تقرا كل محادثه باستمرار و بدون توقف»): `house farida talks` gives cloud Claude her last talks, the
+        digested ones too (memory only), newest first, with the names she knows and long numbers taken out, and each
+        talk's timeline (codes only)"""
+        self.mind_people()
+        self.req("/farida/talk", {"who": ["p1"], "mins": 1.2, "lines": [{"r": "he", "t": "أنا سامي، رقمي 01234567890"}, {"r": "she", "t": "أهلاً يا سامي!"}],
+                                  "log": ["0 open n m09-2025", "2310 he", "3120 she", "كلام", "x" * 80, 5]})
+        with mock.patch.object(agent, "_gem_json", return_value={"people": []}): agent.mind_digest(force=True)
+        self.assertEqual(agent._mind["talks"], [])
+        self.req("/farida/talk", {"who": [], "lines": [{"r": "he", "t": "الجو عامل إيه"}]})
+        agent._mind["talks"][-1]["at"] += 5
+        v = json.loads(agent.farida_cmd("talks"))
+        self.assertEqual((v["n"], v["waiting"], len(v["talks"])), (2, 1, 2))
+        self.assertEqual(v["talks"][0]["lines"], ["H: الجو عامل إيه"]); self.assertNotIn("log", v["talks"][0])
+        t = v["talks"][1]
+        self.assertEqual((t["who"], t["mins"], t["log"]), (["owner"], 1.2, ["0 open n m09-2025", "2310 he", "3120 she"]))
+        self.assertNotIn("سامي", json.dumps(v, ensure_ascii=False)); self.assertNotIn("01234567890", json.dumps(v))
+        self.assertIn("[صاحب البيت]", t["lines"][0])
+        self.assertEqual(len(json.loads(agent.farida_cmd("talks 1"))["talks"]), 1)
+        self.assertEqual(json.loads(agent.farida_cmd("talks 1 1"))["talks"][0]["mins"], 1.2)
+        self.assertFalse(any("سامي" in d or "الجو" in d for d in self.diag))         # never in a log
+        agent._mind_pending_save(); agent._mind.update(talks=[], heard=[], past=[], loaded=False); agent._mind_pending_load()
+        self.assertEqual((len(agent._mind["past"]), len(agent._mind["talks"])), (1, 1))   # an update of the agent keeps them
+
+    def test_mind_uses_the_models_google_gives(self):
+        """Dec 22: no digest all day, the four names here were gone or used up: now Google's own list for her key, the full
+        ones first; a model that said 404 or «per day» isn't asked again until its time"""
+        agent._farida_conf_write({**agent._farida_conf(), "key": GEMINI})
+        agent._gmod.update({"check": ["gemini-flash-lite-latest", "gemini-9.1-flash-lite", "gemini-flash-latest", "gemini-9.8-flash"], "loaded": True, "at": int(time.time())})
+        self.assertEqual(agent._mind_models()[:4], ["gemini-flash-latest", "gemini-9.8-flash", "gemini-flash-lite-latest", "gemini-9.1-flash-lite"])
+        self.assertIn("gemini-2.5-flash", agent._mind_models())                        # (the old names stay, last)
+        calls = []
+        def op(req, timeout=0):
+            m = req.full_url.split("/models/")[1].split(":")[0]; calls.append(m)
+            if m == "gemini-flash-latest":
+                raise urllib.error.HTTPError(req.full_url, 429, "q", {}, io.BytesIO(json.dumps({"error": {"message": "limit: 20", "details": [{"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}).encode()))
+            if m == "gemini-9.8-flash": raise urllib.error.HTTPError(req.full_url, 404, "gone", {}, None)
+            return contextlib.closing(io.BytesIO(json.dumps({"candidates": [{"content": {"parts": [{"text": "{}"}]}}]}).encode()))
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=op):
+            self.assertEqual(agent._gem_json("x", agent.MIND_SCHEMA), {})
+            self.assertEqual(calls, ["gemini-flash-latest", "gemini-9.8-flash", "gemini-flash-lite-latest"])
+            calls.clear(); agent._gem_json("x", agent.MIND_SCHEMA)
+        self.assertEqual(calls, ["gemini-flash-lite-latest"])                          # the used-up and the gone one: not asked
+        self.assertGreater(agent._mind["skip"]["gemini-flash-latest"], time.time())
+        self.assertIn("gemini-flash-latest", agent._mind_models(agent._gem_day_reset() + 5))   # back after Google's reset
+        # busy (503) isn't «the day is over»
+        with mock.patch.object(agent.urllib.request, "urlopen", side_effect=lambda req, timeout=0: (_ for _ in ()).throw(urllib.error.HTTPError(req.full_url, 503, "busy", {}, None))):
+            with self.assertRaises(RuntimeError) as e: agent._gem_json("x", agent.MIND_SCHEMA)
+        self.assertFalse(str(e.exception).startswith("quota day"))
 
     def test_mind_learns_from_calls(self):
         """build 23: a call with the phone's فريدة is a talk for her memory, filed under the owner; a call where he said
@@ -1123,7 +1177,13 @@ class Farida2(unittest.TestCase):
         # someone in front (strict false): the hot word's answer as before, one listen only
         n = len(got)
         self.assertTrue(self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": False})[1]["name"])
-        self.assertEqual(len(got), n + 1)
+        self.assertEqual(got[n]["hot"], "فريدة")
+        # Dec 22: that one is heard again without the hot word behind her back, only counted (was she really called?)
+        for _ in range(100):
+            if agent._ears["soft"]["no"]: break
+            time.sleep(0.02)
+        v = json.loads(agent.farida_cmd("ears hits"))
+        self.assertEqual((v["soft"], v["hits"][-1]["again"], v["hits"][-1]["strict"], v["hits"][-1]["bare"]), ({"yes": 0, "no": 1}, False, False, True))
         # really called at night: heard again without the hot word, she wakes
         got2 = self.ears_srv(lambda: {"model": "small", "v": 2, "ver": agent.EARS_VER},
                              lambda b: (200, {"v": 2, "text": "يا فريدة", "raw": "يا فريدة", "why": "ok", "alp": -0.3, "ms": 700, "q": 0}))
