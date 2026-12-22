@@ -8064,7 +8064,7 @@ def farida_ctl(cmd):
 # says in her heartbeat `act` the last she did) and reads what she does (`farida_insights`, numbers only, no words).
 FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft", "normal", "hard"), "anims": ("few", "normal", "many"),
                "sky": True, "spot": True, "greet": True,
-               "nudge": True, "touch": True, "dance": True}   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
+               "nudge": True, "touch": True, "dance": True, "mirror": True}   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
 FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now")
 _fact = {"q": collections.deque(maxlen=20), "id": 0, "done": 0, "lock": threading.Lock()}
 

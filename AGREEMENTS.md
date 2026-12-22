@@ -1842,6 +1842,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     «توتة توتة خلصت الحدوتة»); «فزورة» = a riddle; his next words: right = «برافو», «معرفش» = the answer, another
     question = that question, wrong = «لأ، قربت» + the answer; «اه / يلا» after «عايز فزورة تانية؟» = the next one,
     never the same twice. «احكيلي عن …» still goes to the model. test_farida2 think_stories_riddles.
+    Cycle 27 (build 50): his phone's switch «تقلّدك» (tune `mirror`, default on) stops her glances where he looks and
+    her head leans (Gaze.on). Tests touch_ui 16c, farida_ins_ui, test_farida2.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

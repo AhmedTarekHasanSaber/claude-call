@@ -87,9 +87,9 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (!/اتبعت لفريدة/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('restart does not say it was sent');
   // settings: only what changed, batched
   await p.$eval('.ftr[data-tk=idle_s] input', (r) => { r.value = 25; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); });
-  await p.click('.dsw[data-tk=greet]'); await p.click('.chips[data-tk=barge] .chip[data-tv=hard]'); await p.click('.dsw[data-tk=nudge]'); await p.click('.dsw[data-tk=touch]'); await p.click('.dsw[data-tk=dance]'); await p.waitForTimeout(1800);
+  await p.click('.dsw[data-tk=greet]'); await p.click('.chips[data-tk=barge] .chip[data-tv=hard]'); await p.click('.dsw[data-tk=nudge]'); await p.click('.dsw[data-tk=touch]'); await p.click('.dsw[data-tk=dance]'); await p.click('.dsw[data-tk=mirror]'); await p.waitForTimeout(1800);
   const tn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_tune');
-  if (tn.length !== 1 || JSON.stringify(tn[0].tune) !== JSON.stringify({ idle_s: 25, greet: false, barge: 'hard', nudge: false, touch: false, dance: false })) errs.push('tune: ' + JSON.stringify(tn));
+  if (tn.length !== 1 || JSON.stringify(tn[0].tune) !== JSON.stringify({ idle_s: 25, greet: false, barge: 'hard', nudge: false, touch: false, dance: false, mirror: false })) errs.push('tune: ' + JSON.stringify(tn));
   // the tablet sent almost nothing: still draws
   await p.evaluate(() => document.querySelector('#finsget').scrollIntoView({ block: 'center' }));
   ins = { tablet: { place: 'offline', seen_ago_s: 7200 }, today: {}, tune: null, acts: null };

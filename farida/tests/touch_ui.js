@@ -201,6 +201,16 @@ async function open(b, ctx, query) {
     return { tilts: Gaze.tilts, mid: +mid.toFixed(3), after: +Face.leaning.toFixed(3) };
   });
   check(ln.tilts === 1 && ln.mid < -.15 && Math.abs(ln.after) < .03, '16b: his head leans, hers leans the mirror way, then straight: ' + JSON.stringify(ln));
+  // 16c. cycle 27: his phone's «تقلّدك» off = no glance, no lean
+  const mo = await page.evaluate(async () => {
+    const face = (r, y = 0) => { const c = Math.cos(r), s = Math.sin(r); return [[-30, 0], [30, 0], [y * 60, 30], [-22, 55], [22, 55]].flatMap(([x, yy]) => [300 + x * c - yy * s, 200 + x * s + yy * c]); };
+    Talk.applyTune({ mirror: false }); const t = Date.now(); GazeCore.tlast = -1e9; GazeCore.last = -1e9; const t0 = Gaze.tilts, g0 = Gaze.n;
+    [.4, .42, .4, .41].forEach((r, i) => Gaze.feed({ tid: 79, lm: face(r), now: t + i * 400 }));
+    [-.4, -.4, -.4, -.4].forEach((y, i) => Gaze.feed({ tid: 80, lm: face(0, y), now: t + 2000 + i * 400 }));
+    const r = { on: Gaze.on, tilts: Gaze.tilts - t0, glances: Gaze.n - g0 };
+    Talk.applyTune({ mirror: true }); r.back = Gaze.on; return r;
+  });
+  check(!mo.on && mo.tilts === 0 && mo.glances === 0 && mo.back, '16c: «تقلّدك» off: no glance, no lean: ' + JSON.stringify(mo));
   // 17. night 1: rock / paper / scissors (rps.js): the words count down, his hand is read, her pick, who won
   await wait(1500);
   const rp = await page.evaluate(async () => {

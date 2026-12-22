@@ -248,7 +248,7 @@
   // ---- 24.7 (Dec 21, «عايز تحكمات اكتر اقدر اعملها من farida mobile»): his phone's tune (conf.tune, kept on the
   //      tablet with her conf) and his one-off commands (conf.acts: each done once, the last id kept here and sent back
   //      in the heartbeat `act`). The words of «say» are never logged.
-  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true };
+  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true };
   const BARGES = { soft: [8, 300], normal: [12, 450], hard: [18, 700] };
   S.tune = Object.assign({}, TUNE0);
   function applyTune(t) {
@@ -256,8 +256,9 @@
     n.idle_s = Math.max(8, Math.min(60, Math.round(+n.idle_s) || 15)); n.minutes = Math.max(30, Math.min(240, Math.round(+n.minutes) || 90));
     if (!BARGES[n.barge]) n.barge = "normal";
     if (!["few", "normal", "many"].includes(n.anims)) n.anims = "normal";
-    n.sky = n.sky !== false; n.spot = n.spot !== false; n.greet = n.greet !== false; n.nudge = n.nudge !== false; n.touch = n.touch !== false; n.dance = n.dance !== false;
+    n.sky = n.sky !== false; n.spot = n.spot !== false; n.greet = n.greet !== false; n.nudge = n.nudge !== false; n.touch = n.touch !== false; n.dance = n.dance !== false; n.mirror = n.mirror !== false;
     try { if (window.Face) Face.touchGames = n.touch; } catch (e) {}
+    try { if (window.Gaze) { Gaze.on = n.mirror; if (!n.mirror && window.Face && Face.lean) Face.lean(0); } } catch (e) {}   // cycle 27: his phone can stop her copying him (glances, head leans)
     try { if (window.Beat) { Beat.enabled = n.dance; if (!n.dance) Beat.stop("off"); } } catch (e) {}   // night 1: his phone can stop her dancing   // night 1: his phone can turn her touch games off
     const was = JSON.stringify(S.tune); S.tune = n;
     S.idleMs = n.idle_s * 1000; BARGE_DB = BARGES[n.barge][0]; BARGE_MS = BARGES[n.barge][1]; BUDGET.audioMin = n.minutes;

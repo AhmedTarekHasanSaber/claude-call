@@ -3309,7 +3309,7 @@
     MODE: { awake: "صاحية", idle: "مستنية حد يناديها", listening: "بتسمع", talking: "بتتكلم", thinking: "بتفكر", asleep: "نايمة", sleep: "نايمة", silent: "صامتة" },
     SHOW: [["clock", "الساعة"], ["weather", "الجو"], ["cameras", "الكاميرات"], ["face", "وشّها"]],
     ACT: { silent_on: "تسكت", silent_off: "ترجّع صوتها", sleep: "تنام", wake: "تصحى", say: "تقول", show: "تفتح شاشة", photo: "تصوّر", reload: "تفتح الصفحة تاني", restart: "تفتح البرنامج من الأول", moves_now: "حركة جديدة" },
-    TUNE: { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true },
+    TUNE: { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true },
     // the NAS answers a wrong value in English: he reads Arabic only
     arErr: (m, ar) => /[\u0600-\u06FF]/.test(m || "") ? m : ar,
     acts(d) { const a = d.acts; return Array.isArray(a) ? a : a && typeof a === "object" ? Object.entries(a).map(([id, v]) => Object.assign({ id }, v)) : []; },
@@ -3392,7 +3392,7 @@
     const tune = `<div class="ftune">${rng("idle_s", 8, 60, 1, "الكلام يفضل مفتوح بعد آخر كلمة", "ثانية")}${rng("minutes", 30, 240, 10, "أقصى كلام في اليوم", "دقيقة")}
       <small class="fqh">قد إيه سهل تقاطعها</small>${seg("barge", [["soft", "صعب"], ["normal", "عادي"], ["hard", "سهل"]])}
       <small class="fqh">حركاتها لوحدها</small>${seg("anims", [["few", "قليلة"], ["normal", "عادي"], ["many", "كتير"]])}</div>
-      ${swr("spot", "تصحى على اسمها من التابلت", "أسرع، من غير ما تستنى الـ NAS")}${swr("greet", "تسلّم بصوتها على اللي تعرفهم", "لما تشوف حد تعرفه تقوله أهلاً باسمه")}${swr("sky", "خلفية الجو ورا عينيها", "السما بتتغير مع الجو بره")}${swr("nudge", "تفوق لوحدها لو سكتت", "لو قلتلها حاجة ومردتش في ٨ ثواني تفكّرها ترد")}${swr("touch", "ألعاب اللمس على وشها", "نكزة العين، الاستغماية، الصباعين، الدوّخة، والرسم")}${swr("dance", "ترقص لما تسمع أغنية", "عينيها تتهز على الإيقاع، من غير صوت")}`;
+      ${swr("spot", "تصحى على اسمها من التابلت", "أسرع، من غير ما تستنى الـ NAS")}${swr("greet", "تسلّم بصوتها على اللي تعرفهم", "لما تشوف حد تعرفه تقوله أهلاً باسمه")}${swr("sky", "خلفية الجو ورا عينيها", "السما بتتغير مع الجو بره")}${swr("nudge", "تفوق لوحدها لو سكتت", "لو قلتلها حاجة ومردتش في ٨ ثواني تفكّرها ترد")}${swr("touch", "ألعاب اللمس على وشها", "نكزة العين، الاستغماية، الصباعين، الدوّخة، والرسم")}${swr("dance", "ترقص لما تسمع أغنية", "عينيها تتهز على الإيقاع، من غير صوت")}${swr("mirror", "تقلّدك", "تبص مكان ما بتبص وتميّل راسها مع راسك")}`;
     // 5) her problems
     const errs = Array.isArray(d.errors) ? d.errors.slice(-8) : [];
     const probs = (errs.length ? errs.map((e) => { const tx = typeof e === "string" ? e : (e.t || e.msg || e.m || ""), at = typeof e === "object" && N(e.at) ? new Date(e.at * 1000).toLocaleString(LOC(), { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
