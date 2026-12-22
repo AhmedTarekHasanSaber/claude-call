@@ -7871,8 +7871,18 @@ echo "== processes"; ps -eo pid,comm,args 2>/dev/null | grep -iE 'photo|postgres
 echo "== containers"; (PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin; docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -iE 'photo|postgres|face|ai' | head)
 echo "== listening (photo / db)"; (ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null) | grep -iE 'photo|postgres|mysql|face' | head
 echo "== postgres dbs"; PSQL=$(command -v psql || ls /usr/lib/postgresql/*/bin/psql 2>/dev/null | head -1); echo "psql: $PSQL"
-if [ -n "$PSQL" ]; then
-  Q() { su postgres -s /bin/sh -c "PGOPTIONS='-c default_transaction_read_only=on' $PSQL -X -At -d '$1' -c \"$2\"" 2>&1 | head -40; }
+echo "who: $(id -un) sudo-n: $(sudo -n true 2>&1 && echo yes || echo no)"; ls -la /run/postgresql 2>&1 | grep -v '^total' | head -12
+CF=/run/postgresql/config/photo2.conf; echo "conf: $(grep -hE '^\s*(port|unix_socket_directories|listen_addresses|hba_file)' $CF 2>&1 | tr '\n' ' ' | cut -c1-300)"
+HBA=$(grep -hE '^\s*hba_file' $CF 2>/dev/null | sed "s/.*=\s*'\?\([^' ]*\).*/\1/"); echo "hba: $(grep -hvE '^\s*(#|$)' ${HBA:-/volume1/@appstore/com.ugreen.photo/db/pg_hba.conf} 2>&1 | awk '{print $1,$2,$3,$NF}' | tr '\n' ';' | cut -c1-300)"
+PPORT=$(grep -hE '^\s*port' $CF 2>/dev/null | grep -o '[0-9]\+' | head -1); SOCK=$(ls -d /run/postgresql 2>/dev/null)
+HOW=""
+for how in "sudo -n -u postgres" ""; do
+  r=$(timeout 15 $how env PGOPTIONS='-c default_transaction_read_only=on' $PSQL -X -At -w -h "${SOCK:-/tmp}" -p "${PPORT:-5432}" -U postgres -d postgres -c "select 1" </dev/null 2>&1 | head -2 | tr '\n' ' ')
+  echo "try [${how:-plain}] port ${PPORT:-5432}: $r" | cut -c1-200
+  case "$r" in 1*) HOW="$how"; break;; esac
+done
+if [ -n "$PSQL" ] && [ -n "$(echo "$r" | grep '^1')" ]; then
+  Q() { timeout 20 $HOW env PGOPTIONS='-c default_transaction_read_only=on' $PSQL -X -At -w -h "${SOCK:-/tmp}" -p "${PPORT:-5432}" -U postgres -d "$1" -c "$2" </dev/null 2>&1 | head -40; }
   for d in $(Q postgres "select datname from pg_database where not datistemplate"); do
     echo "-- db $d: $(Q "$d" "select string_agg(table_schema||'.'||table_name, ' ') from information_schema.tables where table_schema not in ('pg_catalog','information_schema') and (table_name ilike '%face%' or table_name ilike '%person%' or table_name ilike '%people%' or table_name ilike '%portrait%' or table_name ilike '%figure%' or table_name ilike '%cluster%')" | cut -c1-400)"
     for t in $(Q "$d" "select table_schema||'.'||table_name from information_schema.tables where table_schema not in ('pg_catalog','information_schema') and (table_name ilike '%face%' or table_name ilike '%person%' or table_name ilike '%people%' or table_name ilike '%portrait%') limit 8"); do
@@ -7898,7 +7908,7 @@ def people_probe_once():
     out = ""
     try:   # Dec 22: its answer never showed (a restart's lines are lost): a fresh one is said again at each start
         with open("/data/photos_people_probe.txt", encoding="utf-8", errors="replace") as fh: had = fh.read()
-        if "== postgres dbs" in had and time.time() - os.path.getmtime("/data/photos_people_probe.txt") < 6 * 3600:
+        if "who: " in had and time.time() - os.path.getmtime("/data/photos_people_probe.txt") < 6 * 3600:
             out = had.split("\n", 1)[-1]; diag("people-probe: (its answer of " + had[:19] + ")")
     except OSError: pass
     if not out:
