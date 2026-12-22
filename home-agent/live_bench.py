@@ -79,7 +79,9 @@ def _ulaw16(b):   # G.711 mu-law bytes -> 16-bit little endian PCM
 
 def run_case(case, clips, setups, key, connect=None):
     """one session. case: {name, setup, model, steps: [{clip} | {quiet: ms} | {text} | {end: 1} | {on: 1} / {off: 1}], after: ms,
-    tool: {name: result}, api: "v1alpha"}. on / off = activityStart / activityEnd (the setup turned Google's own detection off).
+    tool: {name: result}, api: "v1alpha", mic: false}. on / off = activityStart / activityEnd (the setup turned Google's own
+    detection off); mic false = nothing is sent between the steps; {wait: ms} = a pause with nothing sent; {ctx, done} = a
+    clientContent turn (done false = only context).
     → {name, model, connect ms, ev: [[ms, what]…], first: ms from the end of the last clip to her first sound, …}. The
     sound goes at the speed of speech (100 ms chunks), quiet as real silence, like a microphone."""
     r = {"name": str(case.get("name"))[:40], "model": str(case.get("model"))[:60], "connect": None, "first": None, "tools": [], "said": "", "heard": "", "audio_s": 0.0, "cuts": 0, "turns": 0, "ev": [], "end": ""}
@@ -116,11 +118,13 @@ def run_case(case, clips, setups, key, connect=None):
                         else: feed(clips[s["clip"]])
                         go["t"] = ms(); r["ev"].append([go["t"], "spoken " + s["clip"]])
                     elif "quiet" in s: feed(b"\0" * (int(s["quiet"]) * 32))
+                    elif "wait" in s: time.sleep(min(20, int(s["wait"]) / 1000)); nxt = time.time()
+                    elif "ctx" in s: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ctx"])}]}], "turnComplete": bool(s.get("done"))}}); r["ev"].append([ms(), "context sent"])
                     elif "text" in s: ws.send({"realtimeInput": {"text": str(s["text"])}}); r["ev"].append([ms(), "text sent"])
                     elif "end" in s: ws.send({"realtimeInput": {"audioStreamEnd": True}}); r["ev"].append([ms(), "end sent"])
                     elif "on" in s: ws.send({"realtimeInput": {"activityStart": {}}}); r["ev"].append([ms(), "on"])
                     elif "off" in s: ws.send({"realtimeInput": {"activityEnd": {}}}); r["ev"].append([ms(), "off"])
-                while not go["stop"]: feed(b"\0" * 3200)   # the microphone stays open
+                while not go["stop"] and case.get("mic") is not False: feed(b"\0" * 3200)   # the microphone stays open
             except Exception as e: go["stop"] = True; r["end"] = r["end"] or "send: " + type(e).__name__
         th = threading.Thread(target=talk, daemon=True); th.start()
         lim, last, new = min(MAX_CASE_S, float(case.get("max_s") or 20)), None, True
