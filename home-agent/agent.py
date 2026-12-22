@@ -9275,10 +9275,13 @@ def _farida_people_put(lst):
          + (f", {len(dropped)} forgotten left out" if dropped else ""))
     return len(lst), True, dropped
 
+_fput = {"ok": 0, "bad": 0, "err": "", "at": 0}
 def farida_people_in(obj):
     """PUT/POST /farida/people (the gate already passed)."""
     try: n, changed, dropped = _farida_people_put(obj)
-    except ValueError as e: return 400, {"error": str(e)[:200]}
+    except ValueError as e:
+        _fput.update(bad=_fput["bad"] + 1, err=str(e)[:120], at=int(time.time())); return 400, {"error": str(e)[:200]}
+    _fput.update(ok=_fput["ok"] + 1, at=int(time.time()))
     return 200, {"ok": True, "n": n, "changed": changed, "forget": dropped}
 
 def _farida_people_view():
@@ -9661,7 +9664,24 @@ def farida_cmd(what):
                        "owner_app": dv["dev"].get("owner", ""), "home_app": dv["dev"].get("home", ""), "device": dv["dev"],
                        "report_ago_s": dv["ago_s"], "ctl": dv["ctl"],
                        "tablet": _ftab_load(), "usb": _usb_tablets(), "busy": _ftab["busy"], "ears": _ears_view(), "events": _fev_view(),
-                       "gemini_models": _gmod_state()}, ensure_ascii=False)
+                       "gemini_models": _gmod_state(), "looks": _farida_looks_view()}, ensure_ascii=False)
+
+def _farida_looks_view():
+    """Dec 22 (his phone still showed «من غير صورة»): per person (by id, never a name) how many looks the NAS holds, with
+    keys, with their picture here, removed / moved on his phone; and how her backups went (puts ok / refused, why)"""
+    out = {}
+    try:
+        for p in _farida_people():
+            lk = p.get("lk") or []; pk = 0
+            for k in lk:
+                try: pk += os.path.exists(_pic_path(k))
+                except ValueError: pass
+            out[str(p.get("id"))[:12]] = f"{p.get('role', '')[:1]} emb{len(p.get('emb') or [])} lk{len(lk)} pic{pk} drop{len(p.get('drop') or [])} got{len(p.get('got') or [])}"
+    except Exception as e: out["err"] = str(e)[:80]
+    try: out["_pics_dir"] = len(os.listdir(FARIDA_PICS))
+    except OSError: out["_pics_dir"] = -1
+    out["_put"] = dict(_fput, max=FARIDA_EMB_N, ago_s=int(time.time() - _fput["at"]) if _fput["at"] else None)
+    return out
 
 # ---- her ears on the NAS (Dec 20, he said «فريده بنادي عليها مش بتسمع اسمها»): Google's free generateContent quota was
 # used up (429 on every model, 404 on the retired ones), so the name check never answered and the gated Live fallback
