@@ -396,7 +396,8 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   });
   check(ms.caught && !ms.again && !ms.far && ms.pos === 1 && ms.neg === 0 && ms.miss === 1, 'I7: a missed call is learnt as her name: ' + JSON.stringify(ms));
   // I8. 24.6 (the tablet vs the phone): a talk Google drops (1011) comes back once at once with its context and the words
-  //      still waiting for an answer; a second drop within a minute backs off. A new talk starts with no command «already sent».
+  //      still waiting for an answer; a voice that drops twice within 2 min rests 5 min and the next one takes the talk (Dec 22
+  //      night: Google said 1011 nine times in a row on one voice). A new talk starts with no command «already sent».
   const rc = await page.evaluate(async () => {
     const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; S.asleep = false; window.__live.heard = 'احكيلي حدوتة'; window.__live.wait = 400;   // her answer after his words are written, as Google does
     const wait = async (f) => { for (let i = 0; i < 60 && !f(); i++) await new Promise((r) => setTimeout(r, 100)); };
@@ -417,13 +418,13 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     const back = { heard: /احكيلي حدوتة/.test(heard), opened: talks() - n0, st: S.state, why: S.openWhy, retries: (S.retries || 0) - r0, kept: S.sentCmds.length,
       ctx: /في وسط كلام/.test(sys) && /احكيلي حدوتة/.test(sys), again: (sentText(w).match(/وبعدين حصل ايه/g) || []).length, off: S.offUntil };
     window.__live.auto = true; window.__live.heard = 'يا فريدة'; window.__live.wait = 60;
-    Talk.failed(1011, 'internal', false, true);
-    back.second = S.offWhy; S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; Talk.close('test');
+    Talk.failed(1011, 'internal', false, true); await wait(() => S.state === 'open' && S.live.model !== w.model);
+    back.second = [S.offWhy, S.live && S.live.model !== w.model, Object.keys(S.aside).length, Talk.voices().includes(w.model)]; for (const k in S.aside) delete S.aside[k]; S.bad = {}; S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; Talk.close('test');
     S.sentCmds = ['x']; await Talk.open(null, null, 'tap'); back.fresh = S.sentCmds.length; Talk.close('test');
     return back;
   });
   check(rc.heard && rc.opened === 1 && rc.why === 'reconnect' && rc.retries === 1 && rc.kept === 1 && rc.ctx && rc.again === 1 && !rc.off, 'I8: a dropped talk comes back once with its context and his words: ' + JSON.stringify(rc));
-  check(rc.second === 'backoff' && rc.fresh === 0, 'I8: a second drop backs off; a new talk has no «already sent»: ' + JSON.stringify(rc));
+  check(JSON.stringify(rc.second) === '["",true,1,false]' && rc.fresh === 0, 'I8: a second drop: the next voice at once, this one rests; a new talk has no «already sent»: ' + JSON.stringify(rc));
   // I9. 24.7 («عايز تحكمات اكتر … من farida mobile»): his phone's tune reaches her with her conf (idle, barge, minutes,
   //     sky, anims, greetings) and his commands run ONCE each (silent, show, say), the last id kept and sent back (`act`)
   nas.conf = Object.assign({}, conf, { tune: { idle_s: 25, barge: 'hard', minutes: 120, sky: false, anims: 'few', greet: false },

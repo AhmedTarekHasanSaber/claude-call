@@ -189,6 +189,10 @@ it("she is asked in his first breath: her answer is there when his turn is over"
   const W = await home(); W.G.answer = () => ({ words: "تلاتة", ms: 1200, sec: 1 }); const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(1500); await W.run(5000);
   W.G.answer = () => ({ words: "حر", ms: 1200, sec: 1 }); const q = W.say("طب والجو عامل ايه", 1300, -31); await W.run(6000); const a = W.aloud(q.to).first - q.to; ok(a < 2000, "Google's 1.2 s, her cushion and 0.4 s: " + a); same(W.G.turns.map((t) => t.text), ["فريدة الساعة كام", "طب والجو عامل ايه"], "asked once each"); void s;
 }, ["words"]);
+it("her answer was already there when his turn ended: no cushion on top of it", async () => {
+  const W = await home(); W.G.answer = () => ({ words: "تلاتة", ms: 300, sec: 1 }); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(6500);
+  const q = W.say("طب والجو عامل ايه", 1300, -31); await W.run(5000); const a = W.aloud(q.to).first - q.to; ok(a > 850 && a < 1120, "right at the end of his turn (0.9 s after his last word): " + a);
+}, ["words"]);
 it("he takes a breath in the middle of what he wants: one answer, to all of it, and no tool on half of it", async () => {
   const W = await home(); let ran = []; W.win.Fx = W.win.Fx || {}; W.G.answer = (t) => /النور/.test(t) ? { words: "حاضر", ms: 900, sec: 1 } : { ms: 300, tools: [{ name: "send_command", args: { text: "شغل" } }], sec: 0 }; W.onPost = (p) => { if (/farida\/cmd/.test(p)) ran.push(p); };
   call(W, "فريدة شغليلي", 900, -30, { sure: true }); W.later(() => W.say("النور اللي في الصالة", 1500, -30), 900 + 700); await W.run(9000);
@@ -221,6 +225,12 @@ it("the line breaks in the middle of a talk: the new session knows what was said
   call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(4500); W.say("طب والجو بكرة ايه", 1300, -31); await W.run(9000);
   const t = told(W.G.turns[W.G.turns.length - 1].ws); ok(k >= 3, "asked again: " + k); ok(/إنتي: الساعة تسعة/.test(t), "her last answer is in it"); if (words()) ok(/هو: [^\n]*الساعة كام/.test(t), "and his first ask");
   same((t.match(/والجو بكرة/g) || []).length, words() ? 1 : 0, "what he asked now isn't told as past"); ok(W.aloud().n > 0, "answered");
+});
+it("two asks close together and the line breaks on the second: the first one isn't forgotten", async () => {
+  const W = await home(); W.G.answer = () => ({ words: "أيوه", ms: 500, sec: .4 }); call(W, "فريدة", 600, -30, { sure: true }); await W.run(4500);
+  let k = 0; W.G.answer = (t, ws) => { if (++k === 2) { W.later(() => ws.drop(1011, "internal"), 200); return { silent: 1, wrote: "" }; } return k === 1 ? { silent: 1, wrote: "" } : { words: "تمام", ms: 500, sec: 1 }; };
+  W.say("ارفعي الصوت شوية", 1000, -31); await W.run(2100); W.say("وبعدين كلمي احمد", 1000, -31); await W.run(8000);
+  const t = told(W.G.turns[W.G.turns.length - 1].ws); if (words()) { ok(/هو: [^\n]*ارفعي الصوت/.test(t), "the first is told as past"); same((t.match(/كلمي احمد/g) || []).length, 1, "the second once, as his ask"); } ok(W.aloud().n > 1, "answered");
 });
 it("he goes on with a talk that ended a minute ago: she knows what it was about; somebody else in front: not a word of it", async () => {
   const W = await home(); W.G.answer = () => ({ words: "اسمها موانا", ms: 700, sec: 1 }); call(W, "فريدة البنت اللي في البحر اسمها ايه", 2000, -30, { sure: true }); await W.run(26000); same(W.S.state, "idle", "the talk is over");

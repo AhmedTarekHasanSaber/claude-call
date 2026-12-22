@@ -566,7 +566,10 @@
   /** her sound, once it may be heard: her speaker is ready, her name is sure, the talk isn't the gated one */
   function letOut(live) {
     if (!live || S.live !== live || S.gated || S.doubt || !live.begun || hisNow(live)) return;
-    const l = S.held.splice(0), u = S.toHear, now = Date.now(); for (const d of l) live.play0(d);
+    const l = S.held.splice(0), u = S.toHear, now = Date.now();
+    // the cushion is there for sound that comes late; what waited here for the end of his turn is a cushion already
+    const have = l.reduce((a, d) => a + d.length * 3 / 4 / 48000, 0), c = live.cushion; if (have > .15) live.cushion = Math.max(.06, c - have);
+    l.forEach((d, i) => { live.play0(d); if (!i && live.cushion < c) live.cushion = c; });
     if (l.length && live.doneSoon) { live.doneSoon = false; setTimeout(() => { if (S.live === live) herTurnDone(live); }, live.remainingMs + 200); }   // it was whole before it could be heard
     if (l.length && u) { S.toHear = null; tl("aloud"); latAdd("r", now - S.hearFrom); if (u.first) latAdd("a", now - S.openedAt); }
   }
@@ -894,7 +897,10 @@
       + "\nده فات. ردّي على اللي بيتقال دلوقتي، ولو بيكمّل على الكلام ده كمّلي معاه.)";
   }
   function soFar(redo) {
-    const l = S.tr.slice(-14); if (redo && l.length && l[l.length - 1].r === "he") l.pop();
+    const l = S.tr.slice(-14), z = l[l.length - 1];
+    if (redo && z && z.r === "he") {   // the words he still waits an answer to are asked again: only what he said before them stays
+      const t = String(z.t || "").trim(), w = String(redo.words || "").replace(/\s+/g, " ").trim(), k = w ? t.lastIndexOf(w) : -1; l.pop(); if (k > 0) l.push({ r: "he", t: t.slice(0, k) });
+    }
     return l.length ? "\n\n(إنتوا في وسط كلام دلوقتي. آخر كلامكم، كمّلي عليه عادي ومن غير سلام من الأول:)\n" + l.map((x) => lineOf(x, 300)).join("\n") : "";
   }
   /** o.gated: the fallback (no name check possible): the session listens, her answers held until she hears her name
