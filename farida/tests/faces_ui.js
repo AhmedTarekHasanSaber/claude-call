@@ -379,7 +379,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(r.owners === 1 && r.enr === null && r.n > 12 && r.n <= 24 && r.home && r.today >= 1, '8: enroll appends (home looks kept, today\'s added, ≤ 24): ' + JSON.stringify(r));
     await p4.waitForTimeout(5500);
     const last = n4.puts[n4.puts.length - 1] || [], so = last.find((p) => p.role === 'owner');
-    check(so && so.emb.length <= 12 && !('use' in so), '8: the NAS backup carries ≤ 12 of his looks, no use counts: ' + (so ? so.emb.length : 'none'));
+    check(so && so.emb.length <= 24 && !('use' in so), '8: the NAS backup carries ≤ 24 of his looks, no use counts: ' + (so ? so.emb.length : 'none'));
     // the learning rule, with made-up numbers at a known score from one look
     const learn = async (a, c) => {
       await leave(p4);

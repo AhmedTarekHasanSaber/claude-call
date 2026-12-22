@@ -8943,7 +8943,7 @@ def _farida_hb():
 # (devices ops farida_people / farida_forget, the Wi-Fi only); a forgotten id goes into /farida/conf.json "forget" (v
 # bumps) so the tablet drops it too, and a backup still carrying it is stripped of it here.
 FARIDA_PEOPLE = "/data/farida_people.json"
-FARIDA_PEOPLE_MAX, FARIDA_PEOPLE_N, FARIDA_EMB_N, FARIDA_NOTES_N = 1536 * 1024, 100, 12, 40   # build 18: his 12 looks; build 23: + icons
+FARIDA_PEOPLE_MAX, FARIDA_PEOPLE_N, FARIDA_EMB_N, FARIDA_NOTES_N = 1536 * 1024, 100, 24, 40   # build 18: his 12 looks; build 23: + icons; Dec 22: 24 (all his looks and their pictures: «ملقطش ليا غير صوره واحده»)
 FARIDA_ICON_MAX = 11500   # build 23: one 96 px face JPEG per person (base64), for his phone only
 
 # build 18: new looks and seen times come every 10 min now (the phone showed 5 looks and an old «last seen»); they live in
@@ -9172,7 +9172,28 @@ def farida_pic_in(obj):
         with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as fh: fh.write(raw)
         os.replace(tmp, path)
     except OSError as e: return 500, {"error": str(e)[:80]}
+    _farida_pics_sweep()
     return 200, {"ok": True}
+
+_pic_sweep = {"t": 0.0}
+def _farida_pics_sweep(now=None):
+    """Dec 22: a look she let go (a newer one took its place) leaves its picture behind: once every 6 h the pictures no
+    person's lk holds any more (and older than 1 h) are removed, so the NVMe never fills with them. → how many went"""
+    now = now or time.time()
+    if now - _pic_sweep["t"] < 6 * 3600: return 0
+    _pic_sweep["t"] = now
+    try: names = os.listdir(FARIDA_PICS)
+    except OSError: return 0
+    with _farida_lock: keep = {k for p in _farida_people() for k in (p.get("lk") or [])}
+    n = 0
+    for f in names:
+        k = f[:-4] if f.endswith(".jpg") else None
+        if not k or k in keep: continue
+        try:
+            if now - os.path.getmtime(os.path.join(FARIDA_PICS, f)) > 3600: os.remove(os.path.join(FARIDA_PICS, f)); n += 1
+        except OSError: pass
+    if n: diag(f"farida pictures: {n} of looks she no longer keeps removed")
+    return n
 
 def _farida_pics(pid):
     for p in _farida_people():

@@ -407,7 +407,7 @@ class Farida2(unittest.TestCase):
         self.assertEqual(self.req("/farida/people", b"{nope", method="PUT")[0], 400)
         self.assertEqual(self.req("/farida/nope", ppl, method="PUT")[0], 404)
         bad = [{"x": 1}, [dict(ppl[0], role="king")], [dict(ppl[0], id="../x")], [dict(ppl[0], name="")],
-               [dict(ppl[0], emb=[[0.1] * 127])], [dict(ppl[0], emb=[[0.1] * 128] * 13)], [dict(ppl[0], emb=[["a"] * 128])],
+               [dict(ppl[0], emb=[[0.1] * 127])], [dict(ppl[0], emb=[[0.1] * 128] * 25)], [dict(ppl[0], emb=[["a"] * 128])],
                [dict(ppl[0], notes="x")], [dict(ppl[0], seen_at="yesterday")], [dict(ppl[0], seen_at=1766150000000)], ppl + ppl,
                [self.person(f"p{i}", "x", embs=0) for i in range(101)]]
         for b in bad:
@@ -1602,6 +1602,21 @@ class Farida2(unittest.TestCase):
             self.ctl_op({"op": "farida_kid_play", "key": "11"}); self.assertEqual(played[-1], "11")
             self.assertFalse(self.ctl_op({"op": "farida_kid_play", "key": "99"})["ok"])
         agent._kids.update(at=0.0, list=[], posters={})
+
+    def test_look_pictures_of_looks_let_go_are_swept(self):
+        # Dec 22 («ملقطش ليا غير صوره واحده»): his 24 looks reach the NAS; a picture no look holds any more goes (once / 6 h)
+        p = self.person("p1", "سامي تجربة", "owner", 24, []); p["lk"] = ["lk%d" % i for i in range(24)]
+        self.assertEqual(self.req("/farida/people", [p], method="PUT")[0], 200)
+        self.assertEqual(len(agent._farida_people()[0]["emb"]), 24)
+        os.makedirs(agent.FARIDA_PICS, exist_ok=True)
+        old = time.time() - 7200
+        for k in ("lk3", "gone1", "gone2", "fresh"):
+            f = os.path.join(agent.FARIDA_PICS, k + ".jpg"); open(f, "wb").write(b"\xff\xd8\xff")
+            if k != "fresh": os.utime(f, (old, old))
+        agent._pic_sweep["t"] = 0.0
+        self.assertEqual(agent._farida_pics_sweep(), 2)
+        self.assertEqual(sorted(os.listdir(agent.FARIDA_PICS)), ["fresh.jpg", "lk3.jpg"])
+        self.assertEqual(agent._farida_pics_sweep(), 0)   # not again for 6 h
 
     def test_look_pictures_list_and_remove(self):
         import base64 as b64

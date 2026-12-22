@@ -219,6 +219,10 @@ body:not(.face) #sky { opacity: 0; transition: opacity .32s cubic-bezier(.5,0,.7
 /* ---- her drawing beside her face, the big camera, the pad, X-O (draw.js) ---- */
 /* 24.31: his finger's ink on her face (ink.js): over her eyes, under everything else; never takes a touch */
 #ink { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 6; pointer-events: none; }
+#inkfx { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 6; pointer-events: none; }
+/* 24.32: her answer to his drawing (on it, or beside it), drawn line by line (draw.js animate), a soft glow */
+#inkher { position: fixed; z-index: 6; pointer-events: none; }
+#inkher svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 .9vh rgba(255, 255, 255, .45)); }
 #drawing { position: fixed; left: 50vw; top: 10vh; width: 46vw; height: 80vh; z-index: 7; pointer-events: none; opacity: 0; transition: opacity .5s; }
 #drawing.on { opacity: 1; }
 #drawing.out { opacity: 0; }

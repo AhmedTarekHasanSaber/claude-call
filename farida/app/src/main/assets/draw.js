@@ -100,13 +100,10 @@
     return b;
   }
   function slide(on, x) { const f = F(); if (!f) return; f.shift(on ? (x || -.45) : 0, 0); if (on) f.look(.65, 0, 2500); }
-  D.show = function (svg, seconds) {
-    const s = D.sanitize(svg);
-    if (s.error) return s;
-    D.clear(true);
-    if (window.FaridaUI && FaridaUI.mode !== "face") { try { FaridaUI.show("face"); } catch (e) {} }
-    const b = box("drawing"); b.innerHTML = ""; b.appendChild(s.el); b.className = "on";
-    slide(true);
+  /** 24.32: line by line into an element already on the page: each shape's stroke runs in, then its fill fades in;
+   *  texts appear after the lines before them. Returns when it ends (ms). Also ink.js (her answer to his drawing). */
+  D.animate = function (svgEl) {
+    const s = { el: svgEl };
     // line by line: each shape's stroke runs in, then its fill fades in; texts appear after the lines before them
     const items = Array.from(s.el.querySelectorAll("*")).filter((e) => DRAWN[e.localName] || e.localName === "text");
     let total = 0;
@@ -131,7 +128,7 @@
         e.__wasStroke = stroke;
       }
     }
-    void b.offsetWidth;   // the start state is on screen before the transitions begin
+    void svgEl.getBoundingClientRect();   // the start state is on screen before the transitions begin
     requestAnimationFrame(() => {
       for (const p of plan) {
         const e = p.e;
@@ -141,6 +138,16 @@
     });
     // a filled shape whose outline was borrowed gets its own (none) back once drawn
     setTimeout(() => { for (const p of plan) if (p.e.__wasStroke === "none") p.e.style.stroke = ""; }, t + 900);
+    return t;
+  };
+  D.show = function (svg, seconds) {
+    const s = D.sanitize(svg);
+    if (s.error) return s;
+    D.clear(true);
+    if (window.FaridaUI && FaridaUI.mode !== "face") { try { FaridaUI.show("face"); } catch (e) {} }
+    const b = box("drawing"); b.innerHTML = ""; b.appendChild(s.el); b.className = "on";
+    slide(true);
+    const t = D.animate(s.el), items = Array.from(s.el.querySelectorAll("*")).filter((e) => DRAWN[e.localName] || e.localName === "text");
     const secs = Math.max(8, Math.min(300, +seconds || 45));
     cur = { at: Date.now(), until: Date.now() + secs * 1000, timer: setTimeout(() => D.clear(), secs * 1000), n: items.length };
     D.count++; D.last = { at: Date.now(), n: items.length, texts: s.texts, dropped: s.dropped, ms: Math.round(t) };

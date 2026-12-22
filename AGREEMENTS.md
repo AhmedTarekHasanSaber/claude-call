@@ -1891,6 +1891,22 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     face or confetti (rps.js `asleep()` guards show / face / fx; a round or count that ends asleep returns no `say`); the
     offline game path writes / says nothing if she fell asleep meanwhile; no thumbs-up while dozing; a dance stopped by
     sleep doesn't move her eyes. touch_ui 22.
+    24.32 (versionCode 59, Dec 22, he said: «لو القلم عايزه rainbow gollow with flying glator with a magical touch / كمان فريده
+    لازم تتفاعل مع الرسمه يعني يا اما تعلق عليها بالكلام و تتعرف ايه الرسمه دي يا اما ترسملي حاجه ردا علي رسمتي يا اما تكمل
+    علي رسمتي و تطورها وبعد مانخلص تختفي»):
+    · the pen: a rainbow (hue runs along the line, .55°/px, the next line goes on from it), a soft wide glow (butt ends:
+      no beads), the colour, a thin white core; glitter (four-point stars, added light) flies off the fingertip, bursts
+      where a line starts, twinkles on the lines while they stay and on hers; a last sparkle in the smoke. No sound.
+    · her answer, ONE of three (she is told to vary them): words (what it is), `ink_answer` mode reply (her SVG beside
+      his drawing, on the emptier side, never over it), `ink_answer` mode extend (her SVG in the picture's own
+      coordinates, viewBox 0 0 cw ch, laid exactly over his drawing: she continues it). Drawn line by line
+      (Draw.animate, pulled out of Draw.show). The smoke waits for her lines + 3.5 s to look, then takes both.
+    · heartbeat `ink` adds .extended.replied. Test: touch_ui 24.32 (screenshots cc-farida-ink*.png).
+    24.33 (Dec 22, he said with a screenshot of his phone: «مع اني قاعد قدام التابلت طول النهار لكن ملقطش ليا غير صوره واحده
+    ازاي و انا عايزه يفضل يتعرف عالناس و صورهم !!»): she DID learn a new look of him (with its picture) every 2 min, but
+    the backup carried only his 12 most USED looks, so the new ones (use 0) and their pictures never reached the NAS / his
+    phone. Now the NAS takes 24 looks a person (FARIDA_EMB_N), the backup prefers looks whose picture is on the NAS, and
+    pictures of looks she let go are swept once every 6 h (older than 1 h; NVMe kept clean). faces_ui 8, test_farida2.
     24.31 (versionCode 58, Dec 22, he said: «عايز لما المس الشاشه صباعي يبقي زي القلم اقدر ارسم بيه عالشاشه حجات فريده
     تفهمها و تتفاعل معاها و طبعا بعد ماشيل ايدي ب ٤ ثواني مثلا تاخد الرسمه تتفاعل معاها و بعد ماتخلص الرسمه تعمل دخان و
     تختفي / بس طلعا فريده تفضل فاكره الحوار / و خليها هيا كمان تعرف ترسم عالشاشه»):

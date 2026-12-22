@@ -22,7 +22,7 @@
   // learned into the owner at .40, so he matched the owner ever more easily: naming twice running now needs ≥ .40, and
   // the owner learns only when she is sure (≥ .45, the twice path no looser)
   const OWNER_MAX = 24, OWNER_LEARN = .45, OWNER_LEARN_TWICE = .45, KEEP_NEW = 4, TWICE_MIN = .40;
-  const NAS_EMB = 12;   // the NAS takes at most 12 looks a person (FARIDA_EMB_N): the backup carries his 12 most used
+  const NAS_EMB = 24;   // the NAS takes at most 24 looks a person (FARIDA_EMB_N; 12 until Dec 22: his newest looks and their pictures never reached his phone)
   const GREET_MS = 30 * 60000, HOLD_OWNER = 2500, HOLD_STRANGER = 2000, TRACK_LOST = 1500, POLICE_MAX = 60000;
   const ROLE = { owner: "صاحب البيت", family: "من العيلة", guest: "ضيف" };
   const subs = { here: [], change: [], face: [], gone: [] };
@@ -233,7 +233,9 @@
   function nasCopy(p) {
     const o = Object.assign({}, p); delete o.use; delete o.drop;
     if (p.role === "owner" && p.emb.length > NAS_EMB) {
-      const u = p.use || [], idx = p.emb.map((e, i) => i).slice(1).sort((a, b) => (u[b] || 0) - (u[a] || 0) || b - a).slice(0, NAS_EMB - 1);
+      // a look whose picture is on the NAS first (his phone shows it), then the most used, then the newest
+      const u = p.use || [], pic = (i) => (picHas(C.lookKey(p.emb[i])) ? 1 : 0);
+      const idx = p.emb.map((e, i) => i).slice(1).sort((a, b) => pic(b) - pic(a) || (u[b] || 0) - (u[a] || 0) || b - a).slice(0, NAS_EMB - 1);
       o.emb = [0].concat(idx.sort((a, b) => a - b)).map((i) => p.emb[i]);
     }
     o.lk = (o.emb || []).map(C.lookKey);   // 24.10: each look's key (its picture on the NAS)
