@@ -4901,7 +4901,7 @@
           greeted = false; turnText = "";   // the silent one may have «greeted» with an empty turn: the fresh one must still unmute
           if (!fresh && await startLiveRetry(key, false, l.model)) { if (live && state !== "ended") watch(live, true); return; }
           if (state !== "ended") fallbackAsk(false);
-        }, fresh ? 9000 : 10000);
+        }, fresh ? 9000 : l.heldBad ? 4000 : 10000);   // a hello that came back with no sound (Dec 22: 22 s before any voice)
         watch(live, false);
         return;
       }
