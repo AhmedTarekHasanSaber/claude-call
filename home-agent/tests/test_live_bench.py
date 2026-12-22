@@ -1,6 +1,6 @@
 """live_bench.py (Dec 22): the tiny WebSocket client and one measured case against a local stand-in for Google's Live API.
 python3.11 -m unittest home-agent/tests/test_live_bench.py"""
-import base64, hashlib, json, os, shutil, socket, ssl, struct, subprocess, sys, tempfile, threading, time, unittest
+import io, base64, hashlib, json, os, shutil, socket, ssl, struct, subprocess, sys, tempfile, threading, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import live_bench as lb  # noqa: E402
 
@@ -151,6 +151,15 @@ class Bench(unittest.TestCase):
         self.assertEqual((v[0]["better"], v[0]["egyptian"], v[1]["better"], v[1]["egyptian"]), ("a", [9, 6], "b", [6, 9])); self.assertIn("no sound", v[2]["err"])
         def bad(body): raise OSError("SECRETK is wrong")
         self.assertNotIn("SECRETK", json.dumps(lb.judge([["c-1", "e-1"]], "SECRETK", "m", bad)))
+        asked, real = [], lb.urllib.request.urlopen   # Dec 23: six pairs, six times 429: the next model is asked, and the empty one never again
+        def open_(q, timeout=0):
+            m = q.full_url.split("/models/")[1].split(":")[0]; asked.append(m)
+            if m == "m1": raise lb.urllib.error.HTTPError(q.full_url, 429, "Too Many Requests", None, None)
+            return io.BytesIO(json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps({"egyptian": [5, 4], "clear": [5, 5], "natural": [4, 4], "better": 1, "why": "x"})}]}}]}).encode())
+        lb.urllib.request.urlopen = open_
+        try: v = lb.judge([["c-1", "e-1"], ["c-2", "e-2"]], "k", ["m1", "m2"])
+        finally: lb.urllib.request.urlopen = real
+        self.assertEqual((asked, [x.get("better") for x in v]), (["m1", "m2", "m2"], ["a", "b"]))
     def test_cmd(self):
         self.assertIn("bench <branch>/<name>", lb.cmd("../x", "k", "o/r")); self.assertEqual(lb.cmd("main/a", "", "o/r"), "no Gemini key from the phone yet")
         self.assertIn('"done"', lb.cmd("", "k", "o/r"))

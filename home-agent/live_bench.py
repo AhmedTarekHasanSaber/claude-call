@@ -4,7 +4,7 @@ tablet talks is measured, not guessed. `house farida bench <ref>/<name>` reads f
 repo (synthetic speech and a setup, never a sound from the house), runs its cases (at most 3 at a time, 24 in all) with
 the house's Gemini key and keeps the numbers in memory; `house farida bench` shows them. Nothing goes to the disk or a log,
 and the key only to Google. stdlib only (a tiny WebSocket client)."""
-import base64, json, os, re, socket, ssl, struct, subprocess, threading, time, urllib.parse, urllib.request
+import base64, json, os, re, socket, ssl, struct, subprocess, threading, time, urllib.error, urllib.parse, urllib.request
 
 HOST = "generativelanguage.googleapis.com"
 PATH = "/ws/google.ai.generativelanguage.%s.GenerativeService.BidiGenerateContent?key="
@@ -134,9 +134,9 @@ def run_case(case, clips, setups, key, connect=None):
                     ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ask"])}]}], "turnComplete": True}})
                     while q["done"] is None and time.time() < until: yield time.time() + 0.05
                     if case.get("re") and q["done"] is not None and not q["said"].strip() and not q["tools"]:   # an empty turn (Dec 23: 1 line in 60): asked again, each time in the next of the ways of `re`
-                        f = case["re"][_st["re_n"] % len(case["re"])]; _st["re_n"] += 1; q["re"], q["done"] = f, None; x = str(s["ask"]) if f in "am" else "(لسه ماردّيتيش عليه.)\n\n" + str(s["ask"])
+                        f = case["re"][_st["re_n"] % len(case["re"])]; _st["re_n"] += 1; q["re"], q["done"] = f, None; x = str(s["ask"]) if f in "am" else "يا فريدة، ردّي عليا: " + str(s["ask"]).split("\n\n")[-1] if f in "nk" else "(لسه ماردّيتيش عليه.)\n\n" + str(s["ask"])   # n / k = the tablet's nudge, k between the marks as m
                         r["ev"].append([ms(), "asked again " + f]); until = time.time() + 12; last = time.time()
-                        if f == "m": ws.send({"realtimeInput": {"activityStart": {}}}); ws.send({"realtimeInput": {"text": x}}); ws.send({"realtimeInput": {"activityEnd": {}}})
+                        if f in "mk": ws.send({"realtimeInput": {"activityStart": {}}}); ws.send({"realtimeInput": {"text": x}}); ws.send({"realtimeInput": {"activityEnd": {}}})
                         else: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": x}]}], "turnComplete": True}})
                         while q["done"] is None and time.time() < until: yield time.time() + 0.05
                     nxt = time.time() + int(s.get("gap") or 300) / 1000; yield nxt
@@ -230,9 +230,15 @@ JUDGE = ("Two recordings of the same Egyptian woman's voice, a helper talking wi
 def judge(pairs, key, model, post=None):
     """Dec 23: which of two kept recordings sounds more like a Cairene (a listening model; every other pair the other way round, so the
     place doesn't decide). pairs: [[case a, case b]…] → [{a, b, egyptian: [a, b], clear, natural, better: "a" | "b" | "=", why}]"""
-    def go(body):
-        q = urllib.request.Request(f"https://{HOST}/v1beta/models/{model}:generateContent", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": key})
-        with urllib.request.urlopen(q, timeout=60) as x: return json.loads(x.read())
+    names = [model] if isinstance(model, str) else list(model)
+    def go(body):   # a model with no requests left (429) or gone (404): the next one, and it isn't asked again
+        while True:
+            q = urllib.request.Request(f"https://{HOST}/v1beta/models/{names[0]}:generateContent", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": key})
+            try:
+                with urllib.request.urlopen(q, timeout=60) as x: return json.loads(x.read())
+            except urllib.error.HTTPError as e:
+                if e.code not in (404, 429) or len(names) < 2: raise
+                names.pop(0)
     out = []
     for n, (a, b) in enumerate(pairs[:12]):
         with _st["lock"]: sa, sb = _st["rec"].get(a), _st["rec"].get(b)
@@ -303,7 +309,7 @@ def cmd(what, key, repo):
             with urllib.request.urlopen(f"https://raw.githubusercontent.com/{repo}/{m.group(1)}/farida/tests/bench/{m.group(2)}.json?t={int(time.time())}", timeout=30) as r: job = json.loads(r.read(8 << 20))
             run(job, key, m.group(3) or "")
             if job.get("judge"):
-                v = judge(job["judge"], key, str(job.get("judge_model") or "gemini-flash-latest"))
+                v = judge(job["judge"], key, job.get("judge_model") or ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"])
                 with _st["lock"]: _st["judge"] = v
         except Exception as e:
             with _st["lock"]: _st.update(err=(type(e).__name__ + ": " + str(e))[:160].replace(key, "KEY"), of=_st["done"])
