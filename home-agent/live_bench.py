@@ -1,0 +1,190 @@
+"""A small measuring tool for فريدة's voice (Dec 22: «المودل مختلف تماما عن فريده اللي عالموبايل»): the same made-up
+sentence is sent to Google's Live API with different models / setups and the answers are timed, so a change to how the
+tablet talks is measured, not guessed. `house farida bench <ref>/<name>` reads farida/tests/bench/<name>.json of our own
+repo (synthetic speech and a setup, never a sound from the house), runs its cases (at most 3 at a time, 24 in all) with
+the house's Gemini key and keeps the numbers in memory; `house farida bench` shows them. Nothing goes to the disk or a log,
+and the key only to Google. stdlib only (a tiny WebSocket client)."""
+import base64, json, os, re, socket, ssl, struct, threading, time, urllib.parse, urllib.request
+
+HOST = "generativelanguage.googleapis.com"
+PATH = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="
+MAX_CASES, MAX_CASE_S, PAR = 24, 40, 3
+_st = {"run": "", "at": 0.0, "done": 0, "of": 0, "res": [], "err": "", "lock": threading.Lock()}
+
+class WS:
+    """one WebSocket connection: text frames out, whole messages in"""
+    def __init__(self, host, path, port=443, tls=True, timeout=15):
+        s = socket.create_connection((host, port), timeout)
+        self.s = ssl.create_default_context().wrap_socket(s, server_hostname=host) if tls else s
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall((f"GET {path} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                        f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        self.buf = b""
+        while b"\r\n\r\n" not in self.buf:
+            b = self.s.recv(4096)
+            if not b: raise ConnectionError("closed while connecting")
+            self.buf += b
+        head, self.buf = self.buf.split(b"\r\n\r\n", 1)
+        code = head.split(b" ", 2)[1].decode("ascii", "replace")
+        if code != "101": raise ConnectionError("HTTP " + code)
+        self.closed, self.part, self.wl = "", b"", threading.Lock()
+    def _send(self, op, data):
+        n, m = len(data), os.urandom(4)
+        h = bytes([0x80 | op]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n) if n < 65536 else bytes([0x80 | 127]) + struct.pack(">Q", n))
+        k = (m * (n // 4 + 1))[:n]
+        body = (int.from_bytes(data, "big") ^ int.from_bytes(k, "big")).to_bytes(n, "big") if n else b""
+        with self.wl: self.s.sendall(h + m + body)
+    def send(self, obj): self._send(1, json.dumps(obj, ensure_ascii=False).encode())
+    def _take(self, n):
+        while len(self.buf) < n:
+            b = self.s.recv(65536)
+            if not b: raise ConnectionError("closed")
+            self.buf += b
+        r, self.buf = self.buf[:n], self.buf[n:]
+        return r
+    def recv(self, timeout):
+        """the next whole message (bytes), None when it closed (self.closed says why); socket.timeout when nothing came"""
+        self.s.settimeout(max(0.05, timeout))
+        while True:
+            if len(self.buf) < 2:   # (a timeout may only fall between frames)
+                b = self.s.recv(65536)
+                if not b: self.closed = self.closed or "closed"; return None
+                self.buf += b; continue
+            self.s.settimeout(15)
+            a, b = self._take(2); n = b & 127
+            if n == 126: n = struct.unpack(">H", self._take(2))[0]
+            elif n == 127: n = struct.unpack(">Q", self._take(8))[0]
+            if b & 128: self._take(4)
+            d, op = self._take(n), a & 15
+            if op == 8:
+                self.closed = (str(struct.unpack(">H", d[:2])[0]) + " " + d[2:].decode("utf-8", "replace")).strip()[:160] if len(d) >= 2 else "closed"
+                return None
+            if op == 9: self._send(10, d); continue
+            if op == 10: continue
+            self.part += d
+            if a & 128: r, self.part = self.part, b""; return r
+    def close(self):
+        try: self._send(8, struct.pack(">H", 1000))
+        except Exception: pass
+        try: self.s.close()
+        except Exception: pass
+
+def _ulaw16(b):   # G.711 mu-law bytes -> 16-bit little endian PCM
+    out = bytearray()
+    for x in b:
+        x = ~x & 0xFF
+        t = ((((x & 15) << 3) + 0x84) << ((x & 0x70) >> 4)) - 0x84
+        out += struct.pack("<h", -t if x & 0x80 else t)
+    return bytes(out)
+
+def run_case(case, clips, setups, key, connect=None):
+    """one session. case: {name, setup, model, steps: [{clip} | {quiet: ms} | {text} | {end: 1}], after: ms, tool: {name: result}}.
+    → {name, model, connect ms, ev: [[ms, what]…], first: ms from the end of the last clip to her first sound, …}. The
+    sound goes at the speed of speech (100 ms chunks), quiet as real silence, like a microphone."""
+    r = {"name": str(case.get("name"))[:40], "model": str(case.get("model"))[:60], "connect": None, "first": None, "tools": [], "said": "", "heard": "", "audio_s": 0.0, "cuts": 0, "turns": 0, "ev": [], "end": ""}
+    t0 = time.time(); ms = lambda: int((time.time() - t0) * 1000)
+    ws = None
+    try:
+        ws = (connect or (lambda: WS(HOST, PATH + urllib.parse.quote(key, safe=""))))()
+        st = json.loads(json.dumps(setups[case["setup"]])); st["model"] = "models/" + case["model"]
+        for k, v in (case.get("set") or {}).items():   # a field changed for this case (null = taken out)
+            if v is None: st.pop(k, None)
+            else: st[k] = v
+        ws.send({"setup": st})
+        while True:
+            m = ws.recv(12)
+            if m is None: r["end"] = ws.closed; return r
+            if "setupComplete" in json.loads(m): break
+        r["connect"] = ms(); go = {"t": None, "stop": False}
+        def talk():
+            try:
+                nxt = time.time()
+                def feed(pcm):
+                    nonlocal nxt
+                    for i in range(0, len(pcm), 3200):
+                        if go["stop"]: return
+                        ws.send({"realtimeInput": {"audio": {"data": base64.b64encode(pcm[i:i + 3200]).decode(), "mimeType": "audio/pcm;rate=16000"}}})
+                        nxt = max(nxt + 0.1, time.time() - 0.3); time.sleep(max(0, nxt - time.time()))
+                for s in case.get("steps") or []:
+                    if go["stop"]: return
+                    if "clip" in s:
+                        if s.get("fast"):   # the pre-roll: all at once, like the tablet's ring
+                            p = clips[s["clip"]]
+                            for i in range(0, len(p), 3200): ws.send({"realtimeInput": {"audio": {"data": base64.b64encode(p[i:i + 3200]).decode(), "mimeType": "audio/pcm;rate=16000"}}})
+                            nxt = time.time()
+                        else: feed(clips[s["clip"]])
+                        go["t"] = ms(); r["ev"].append([go["t"], "spoken " + s["clip"]])
+                    elif "quiet" in s: feed(b"\0" * (int(s["quiet"]) * 32))
+                    elif "text" in s: ws.send({"realtimeInput": {"text": str(s["text"])}}); r["ev"].append([ms(), "text sent"])
+                    elif "end" in s: ws.send({"realtimeInput": {"audioStreamEnd": True}}); r["ev"].append([ms(), "end sent"])
+                while not go["stop"]: feed(b"\0" * 3200)   # the microphone stays open
+            except Exception as e: go["stop"] = True; r["end"] = r["end"] or "send: " + type(e).__name__
+        th = threading.Thread(target=talk, daemon=True); th.start()
+        lim, last, new = min(MAX_CASE_S, float(case.get("max_s") or 20)), None, True
+        while ms() < lim * 1000 + r["connect"]:
+            if last and r["turns"] and time.time() - last > float(case.get("after") or 2500) / 1000 and go["t"]: break
+            try: raw = ws.recv(0.25)
+            except (socket.timeout, TimeoutError): continue
+            if raw is None: r["end"] = ws.closed; break
+            m = json.loads(raw); sc = m.get("serverContent") or {}
+            for p in (sc.get("modelTurn") or {}).get("parts") or []:
+                d = (p.get("inlineData") or {}).get("data")
+                if d:
+                    if new: r["ev"].append([ms(), "her sound"]); new = False
+                    if r["first"] is None and go["t"] is not None: r["first"] = ms() - go["t"]
+                    r["audio_s"] = round(r["audio_s"] + len(d) * 3 / 4 / 48000, 2); last = time.time()
+                elif p.get("text"): r["ev"].append([ms(), "part text: " + p["text"][:80]])
+            if (sc.get("inputTranscription") or {}).get("text"): r["heard"] = (r["heard"] + sc["inputTranscription"]["text"])[-300:]
+            if (sc.get("outputTranscription") or {}).get("text"): r["said"] = (r["said"] + sc["outputTranscription"]["text"])[-500:]
+            if sc.get("interrupted"): r["cuts"] += 1; r["ev"].append([ms(), "cut"]); new = True
+            if sc.get("turnComplete"): r["turns"] += 1; r["ev"].append([ms(), "turn done"]); new = True; last = time.time()
+            fcs = (m.get("toolCall") or {}).get("functionCalls") or []
+            if fcs:
+                out = []
+                for f in fcs:
+                    r["tools"].append(str(f.get("name")) + json.dumps(f.get("args") or {}, ensure_ascii=False)[:120]); r["ev"].append([ms(), "tool " + str(f.get("name"))])
+                    a = (case.get("tool") or {}).get(f.get("name"), "ok")
+                    out.append({"id": f.get("id"), "name": f.get("name"), "response": a if isinstance(a, dict) else {"result": a}})
+                ws.send({"toolResponse": {"functionResponses": out}}); last = time.time()
+            if m.get("usageMetadata"): r["tokens"] = m["usageMetadata"].get("totalTokenCount")
+        go["stop"] = True
+    except Exception as e: r["end"] = (type(e).__name__ + ": " + str(e))[:160].replace(key or "\0", "KEY")
+    finally:
+        if ws: ws.close()
+    r["ev"] = sorted(r["ev"], key=lambda x: x[0])[:40]
+    return r
+
+def run(job, key, only=""):
+    clips = {k: (_ulaw16(base64.b64decode(v["ulaw"])) if isinstance(v, dict) else b"") for k, v in (job.get("clips") or {}).items()}
+    cases = [c for c in job.get("cases") or [] if not only or only in str(c.get("name"))][:MAX_CASES]
+    with _st["lock"]: _st.update(of=len(cases), done=0, res=[None] * len(cases))
+    it = iter(list(enumerate(cases))); il = threading.Lock()
+    def work():
+        while True:
+            with il: n = next(it, None)
+            if n is None: return
+            x = run_case(n[1], clips, job.get("setups") or {}, key)
+            with _st["lock"]: _st["res"][n[0]] = x; _st["done"] += 1
+    ts = [threading.Thread(target=work, daemon=True) for _ in range(max(1, min(PAR, int(job.get("par") or 2))))]
+    for t in ts: t.start()
+    for t in ts: t.join()
+
+def cmd(what, key, repo):
+    """`bench` = the last run's numbers; `bench <ref>/<name> [only]` = run farida/tests/bench/<name>.json of that branch"""
+    what = str(what or "").strip()
+    if not what:
+        with _st["lock"]: return json.dumps({k: _st[k] for k in ("run", "done", "of", "err", "res")} | {"ago_s": int(time.time() - _st["at"]) if _st["at"] else None}, ensure_ascii=False)
+    m = re.fullmatch(r"([A-Za-z0-9][\w-]{0,59})/([\w-]{1,40})(?: ([\w.-]{1,40}))?", what)
+    if not m: return "bench <branch>/<name> [only]"
+    if not key: return "no Gemini key from the phone yet"
+    with _st["lock"]:
+        if _st["run"] and _st["done"] < _st["of"] and time.time() - _st["at"] < 900: return f"one is running: {_st['done']} of {_st['of']}"
+        _st.update(run=what, at=time.time(), done=0, of=1, res=[], err="")
+    def go():
+        try:
+            with urllib.request.urlopen(f"https://raw.githubusercontent.com/{repo}/{m.group(1)}/farida/tests/bench/{m.group(2)}.json?t={int(time.time())}", timeout=30) as r: job = json.loads(r.read(8 << 20))
+            run(job, key, m.group(3) or "")
+        except Exception as e:
+            with _st["lock"]: _st.update(err=(type(e).__name__ + ": " + str(e))[:160].replace(key, "KEY"), of=_st["done"])
+    threading.Thread(target=go, daemon=True).start()
+    return "started; `house farida bench` shows the numbers in a minute or two"

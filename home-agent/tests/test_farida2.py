@@ -1132,8 +1132,9 @@ class Farida2(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(b, {"v": 2, "text": "يافردة تعالي", "raw": "يافردة تعالي", "name": True, "why": "ok", "nsp": 0.12, "alp": -0.5,
                              "cr": 1.2, "db": -31, "len": 1.4, "ms": 800, "q": 12})
-        self.assertEqual((got[-1]["fmt"], got[-1]["ulaw"], got[-1]["hot"]), ("ulaw", ul, "فريدة")); self.assertNotIn("pcm", got[-1])
-        self.assertTrue(0 < got[-1]["wait"] <= 4000)                                   # what she still waits when it gets there
+        g = next(x for x in got if x["hot"])   # (the same sound once more without the hot word comes behind it, only counted)
+        self.assertEqual((g["fmt"], g["ulaw"], g["hot"]), ("ulaw", ul, "فريدة")); self.assertNotIn("pcm", g)
+        self.assertTrue(0 < g["wait"] <= 4000)                                         # what she still waits when it gets there
         self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "hot": "فريدة", "strict": False})[1]["text"], "يافردة تعالي فريدة")   # an older tablet: its own test finds her
         self.assertEqual(self.req("/farida/hear", {"ulaw": ul, "hot": "فريد", "strict": False})[1]["text"], "يافردة تعالي فريد")     # his male voice's name
         ans.update(text="الجو حلو النهارده", raw="الجو حلو النهارده")

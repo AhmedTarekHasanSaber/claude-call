@@ -11,6 +11,7 @@ import base64, collections, glob, hashlib, json, os, random, re, shlex, shutil, 
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 import cam_eyes   # Dec 22: the cameras' own person detector (cameras thread)
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
+import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
 TITLE = "الـ NAS"
@@ -9660,6 +9661,7 @@ def farida_cmd(what):
         return out
     if what in ("mind", "memory"):   # build 20: her memory, counts only (no names, no words)
         return json.dumps(_mind_state(), ensure_ascii=False)
+    if what == "bench" or what.startswith("bench "): return live_bench.cmd(what[5:], _farida_conf().get("key") or "", REPO)   # Dec 22
     if what == "talks" or re.fullmatch(r"talks \d{1,2}(?: \d{1,2})?", what):   # Dec 22: every talk read, to answer people better
         a = [int(x) for x in what.split()[1:]]
         return _farida_talks_view(*(a or [20]))

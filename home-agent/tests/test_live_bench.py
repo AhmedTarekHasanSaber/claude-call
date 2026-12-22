@@ -1,0 +1,76 @@
+"""live_bench.py (Dec 22): the tiny WebSocket client and one measured case against a local stand-in for Google's Live API.
+python3.11 -m unittest home-agent/tests/test_live_bench.py"""
+import base64, hashlib, json, os, socket, struct, sys, threading, time, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import live_bench as lb  # noqa: E402
+
+
+class Fake:
+    """accepts one client: reads masked frames, answers setup, and after the clip's end (1 s of quiet) sends sound + a tool call"""
+    def __init__(self, leak=False, refuse=""):
+        self.got, self.leak, self.refuse = [], leak, refuse
+        self.l = socket.create_server(("127.0.0.1", 0)); self.port = self.l.getsockname()[1]
+        threading.Thread(target=self.go, daemon=True).start()
+    def frame(self, obj, op=2):
+        d = json.dumps(obj, ensure_ascii=False).encode() if not isinstance(obj, bytes) else obj
+        n = len(d); return bytes([128 | op]) + (bytes([n]) if n < 126 else bytes([126]) + struct.pack(">H", n) if n < 65536 else bytes([127]) + struct.pack(">Q", n)) + d
+    def go(self):
+        c, _ = self.l.accept(); self.l.close()
+        with c, c.makefile("rb") as f: self.serve(c, f)
+    def serve(self, c, f):
+        h = b""
+        while not h.endswith(b"\r\n\r\n"): h += f.readline()
+        self.path = h.split(b" ")[1].decode()
+        k = [x.split(b": ")[1].strip() for x in h.split(b"\r\n") if x.lower().startswith(b"sec-websocket-key")][0]
+        c.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "
+                  + base64.b64encode(hashlib.sha1(k + b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest()) + b"\r\n\r\n")
+        quiet, answered = 0, False
+        try:
+            while True:
+                a, b = f.read(2); n = b & 127
+                if n == 126: n = struct.unpack(">H", f.read(2))[0]
+                elif n == 127: n = struct.unpack(">Q", f.read(8))[0]
+                m = f.read(4); d = bytes(x ^ m[i % 4] for i, x in enumerate(f.read(n)))
+                if a & 15 == 8: return
+                o = json.loads(d); self.got.append(o)
+                if "setup" in o:
+                    if self.refuse: c.sendall(self.frame(struct.pack(">H", 1008) + self.refuse.encode(), 8)); return
+                    c.sendall(self.frame({"setupComplete": {}}))
+                if "realtimeInput" in o and "audio" in o["realtimeInput"]:
+                    p = base64.b64decode(o["realtimeInput"]["audio"]["data"]); quiet = quiet + 1 if not any(p) else 0
+                    if quiet == 5 and not answered:
+                        answered = True
+                        c.sendall(self.frame({"serverContent": {"inputTranscription": {"text": "يا فريدة"}}}))
+                        if not self.leak: c.sendall(self.frame({"toolCall": {"functionCalls": [{"id": "1", "name": "make_faces", "args": {"style": "funny"}}]}}))
+                        snd = base64.b64encode(b"\1\0" * 40000).decode()   # (> 64 KB: the 8-byte length)
+                        c.sendall(self.frame({"serverContent": {"modelTurn": {"parts": [{"inlineData": {"data": snd}}]}, "outputTranscription": {"text": "make_faces{style:funny}" if self.leak else "حاضر"}}}))
+                        c.sendall(self.frame({"serverContent": {"turnComplete": True}}))
+        except Exception: pass
+
+
+class Bench(unittest.TestCase):
+    CLIP = {"c": b"\x10\x20" * 8000}   # 0.5 s of sound
+    SET = {"s": {"systemInstruction": {"parts": [{"text": "x" * 70000}]}, "tools": [{"functionDeclarations": [{"name": "make_faces"}]}]}}
+    def case(self, srv, **k):
+        return lb.run_case({"name": "n", "setup": "s", "model": "m-1", "steps": [{"clip": "c"}], "after": 400, "max_s": 6, **k}, self.CLIP, self.SET, "KEYKEYKEY",
+                           connect=lambda: lb.WS("127.0.0.1", "/x?key=KEYKEYKEY", srv.port, tls=False))
+    def test_a_measured_answer(self):
+        srv = Fake(); r = self.case(srv, set={"proactivity": {"proactiveAudio": True}})
+        self.assertEqual((r["end"], r["heard"], r["said"], r["turns"]), ("", "يا فريدة", "حاضر", 1))
+        self.assertTrue(350 <= r["first"] <= 1500, r["first"])                      # from the end of the clip to her first sound
+        self.assertEqual(r["tools"], ['make_faces{"style": "funny"}']); self.assertAlmostEqual(r["audio_s"], 1.67, 1)
+        st = srv.got[0]["setup"]
+        self.assertEqual((st["model"], st["proactivity"], len(st["systemInstruction"]["parts"][0]["text"])), ("models/m-1", {"proactiveAudio": True}, 70000))
+        time.sleep(0.1)
+        self.assertEqual([x["toolResponse"]["functionResponses"][0]["name"] for x in srv.got if "toolResponse" in x], ["make_faces"])
+    def test_a_call_written_as_words_is_not_a_tool(self):
+        r = self.case(Fake(leak=True)); self.assertEqual((r["tools"], r["said"]), ([], "make_faces{style:funny}"))
+    def test_a_refusal_says_why(self):
+        r = self.case(Fake(refuse="model not found")); self.assertIn("1008 model not found", r["end"]); self.assertIsNone(r["connect"])
+    def test_cmd(self):
+        self.assertIn("bench <branch>/<name>", lb.cmd("../x", "k", "o/r")); self.assertEqual(lb.cmd("main/a", "", "o/r"), "no Gemini key from the phone yet")
+        self.assertIn('"done"', lb.cmd("", "k", "o/r"))
+        self.assertEqual(lb._ulaw16(bytes([0xFF, 0x7F, 0x00, 0x80])), struct.pack("<4h", 0, 0, -32124, 32124))
+
+
+if __name__ == "__main__": unittest.main()
