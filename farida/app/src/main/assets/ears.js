@@ -18,6 +18,7 @@
   const RAW_UP = 12, RAW_MIN = -68, NEAR_UP = 15;
   const ring = new Array(RING);                  // Int16Array frames; frame #n lives at n % RING
   const rawPw = new Float32Array(RING).fill(-1); // frame #n's mean square before the chain, at n % RING (-1 = not known)
+  const postLv = new Float32Array(RING).fill(-100);   // frame #n's level after the chain (dB), at n % RING (Dec 22, turn.js)
   const subs = { start: [], end: [], frame: [] };
   let acc = new Float32Array(0), rs = { rate: RATE, pos: 0, tail: 0, lp: null };   // the frames being cut, the resampler
   let rawNext = 0, srcGen = 0, srcN = 0, pushWin = null;   // the frame the next pre-chain level is for; this mic's start
@@ -53,6 +54,20 @@
       for (let i = from; i < to; i++) { const p = rawPw[i % RING]; if (p >= 0) { s += p; k++; } }
       return k ? 10 * Math.log10(Math.max(s / k, 1e-10)) : null;
     },
+    /** Dec 22 (turn.js): the level of every frame [from, to), one number per frame (dB; null = not known or out of the
+     *  ring). kind "raw" = before the chain (he and a TV stay as far apart as they are in the room), else after it */
+    levels(from, to, kind) {
+      from = Math.floor(from) || 0; to = to == null ? Ears.n : Math.floor(to);
+      const out = [], old = Ears.oldest(), raw = kind === "raw";
+      for (let i = from; i < to; i++) {
+        if (i < old || i >= Ears.n) { out.push(null); continue; }
+        if (!raw) { out.push(postLv[i % RING]); continue; }
+        const p = i < rawNext && i > rawNext - RING ? rawPw[i % RING] : -1; out.push(p >= 0 ? dB(p) : null);
+      }
+      return out;
+    },
+    /** which of the two a turn is judged by: before the chain while it comes (the last 0.6 s nearly all known) */
+    levelKind() { const l = Ears.levels(Ears.n - 30, Ears.n, "raw"); let k = 0; for (const x of l) if (x !== null) k++; return k >= 24 ? "raw" : "post"; },
     /** a voice near her: frames [from, to) 15 dB or more over the room before the chain (false while that isn't known) */
     near(from, to) { const d = Ears.rawDb(from, to); return d !== null && Ears.rawFloor !== null && d >= Ears.rawFloor + NEAR_UP; },
     /** her ears in numbers (her heartbeat, tests): the VAD's floor and the pre-chain one (dB), how the pre-chain level
@@ -193,7 +208,7 @@
     ring[n % RING] = pcm; Ears.n = n + 1;
     const rms = Math.sqrt(sq / FRAME), db = 20 * Math.log10(Math.max(rms, 1e-5)), zcr = zc / FRAME;
     const boost = +Ears.boost || 0, zok = zcr >= .02 && zcr <= .35;
-    Ears.level = rms; Ears.db = db;
+    Ears.level = rms; Ears.db = db; postLv[n % RING] = db;
     // the room's floor (dB): down fast, up slow; a floor that isn't a number starts again from this frame
     if (vad.floor === null || !isFinite(vad.floor)) vad.floor = Math.min(db, -45);
     vad.floor += (db < vad.floor ? .1 : .002) * (db - vad.floor);
