@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
     const all = [...Array(62)].map((_, i) => ymd(new Date(2026, 11, 21 - 61 + i))), vals = all.map((_, i) => 1000 + (i % 7) * 400);
     const usage = { from: '2026-12-15', updated: now, days14: all.slice(-14), house14: vals.slice(-14), daysall: all, houseall: vals, month_total_gb: 90,
       lines: [{ name: 'خط الـ 225 جيجا', on: true, gb: 225, left_gb: 118.41, unit: 0 }, { name: 'خط الـ 140 جيجا', on: true, gb: 140, left_gb: 139.97, unit: 1 }],
-      devices: [{ mac: 'n', name: 'NAS', today: [1600, [['GitHub', 900]]], week: [5000, []], month: [9000, []], d14: vals.slice(-14), dall: vals }] };
+      devices: [{ mac: 'n', name: 'NAS', ip: '192.168.3.10', today: [1600, [['GitHub', 900]]], week: [5000, []], month: [9000, []], d14: vals.slice(-14), dall: vals }] };
     localStorage.setItem('usageCache', JSON.stringify(usage)); localStorage.setItem('usageCacheAt', String(now * 1000));
     localStorage.setItem('newSeen', '999'); localStorage.setItem('houseHB', JSON.stringify({ t: now - 60, problems: [] }));
     const of = window.fetch.bind(window); window.fetch = async (u, o) => { if (/ntfy|\/cc\//.test(String(u))) throw new TypeError('Failed to fetch'); return of(u, o); };
@@ -40,6 +40,8 @@ const { chromium } = require('playwright');
     const hit = await p.evaluate(() => { const r = (e) => e.getBoundingClientRect(), mx = document.querySelector('.useview .usscroll text.mx');
       return [...document.querySelectorAll('.useview .usscroll text.mon')].some((t) => { const a = r(t), b = r(mx); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }); });
     if (hit) errs.push('the bill-day label covers the biggest day label');
+    const ip = await p.$eval('.useview .usrow[data-dev=n] .usip', (e) => e.textContent).catch(() => null);
+    if (ip !== '192.168.3.10') errs.push('no IP next to the device: ' + ip);
     if (!/البيت كله/.test(s.head) || !/اسحب/.test(s.head)) errs.push('house head wrong: ' + s.head);
   }
   await p.evaluate(() => { const s = document.querySelector('.useview .usscroll'); s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(200);

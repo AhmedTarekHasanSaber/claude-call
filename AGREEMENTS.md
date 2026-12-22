@@ -305,6 +305,9 @@ Rules for whoever changes this project (a person or Claude):
   `houseall` / `dall`), opens on today and keeps where he dragged across refreshes; a dashed line + «باقة جديدة» and the date
   on each bill day (Dec 22 he asked: the 15th, not the 1st; the day comes from the month's `from`); under each bar the day of
   the month, not the weekday letter (Dec 22), and the bars leave room on top so the bill-day label never covers the max label. Tests: `web/tests/uschart_ui.js`, `OneMachineTwoCards.test_chart_reaches_back_two_months`.
+- Each device in the usage page shows its IP next to its name (he said Dec 22 «عايز كل جهاز يظهر جنبه ال ip بتاعه»):
+  `_usage_view` adds `ip` from the NAS's `net_devices.json` (the router's leases / ARP, read only, no new writes).
+  Tests: `uschart_ui.js`, `OneMachineTwoCards.test_each_device_has_its_ip`.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم

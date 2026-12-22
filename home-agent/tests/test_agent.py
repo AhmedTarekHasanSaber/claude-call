@@ -1601,6 +1601,17 @@ class OneMachineTwoCards(Base):
         self.assertEqual(v["daysall"][0], (t - dt.timedelta(days=61)).isoformat()); self.assertEqual(len(v["daysall"]), 62)
         self.assertEqual(v["houseall"][v["daysall"].index(old)], 3000)
 
+    def test_each_device_has_its_ip(self):
+        """Dec 22 he asked: «عايز كل جهاز يظهر جنبه ال ip بتاعه»: from the router's leases / ARP the NAS keeps (read only)."""
+        today = time.strftime("%Y-%m-%d"); real = agent.NETDEV; agent.NETDEV = os.path.join(tempfile.mkdtemp(), "nd.json")
+        try:
+            json.dump({"names": {"a6:00:00:00:00:01": "Phone", "a6:00:00:00:00:02": "TV"},
+                       "days": {today: {"a6:00:00:00:00:01": [50e6, 0], "a6:00:00:00:00:02": [40e6, 0]}}}, open(agent.USAGE, "w"))
+            json.dump({"devs": {"a6:00:00:00:00:01": {"ip": "192.168.3.21"}}}, open(agent.NETDEV, "w"))
+            v = {e["name"]: e for e in agent._usage_view()["devices"]}
+            self.assertEqual(v["Phone"]["ip"], "192.168.3.21"); self.assertNotIn("ip", v["TV"])
+        finally: agent.NETDEV = real
+
     def test_unclear_addresses_kept(self):
         names = {"1.2.3.4": ["", "", "CLOUDFLARENET", time.time()], "5.6.7.8": ["www.youtube.com", "", "", time.time()]}
         real = agent._ip_names; agent._ip_names = lambda ips, dns: names

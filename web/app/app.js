@@ -2340,7 +2340,7 @@
           const big = labs.length ? labs[0][1] : 0, d14 = e.d14 || [];
           const lv = per === "today" ? usageLevel(tot, d14.slice(0, -1)) : per === "yday" ? usageLevel(tot, d14.slice(0, -2)) : { cls: "", txt: "" };
           const dot = (x) => `<i class="cdot" style="background:${CAT[catOf(u, x[0])][1]}"></i>`;
-          return `<button class="row usrow${on ? " on" : ""}" data-dev="${esc(e.mac)}"><div class="ri"><b>${e.paused != null ? P.pause : ""}${esc(e.name)}</b>
+          return `<button class="row usrow${on ? " on" : ""}" data-dev="${esc(e.mac)}"><div class="ri"><b>${e.paused != null ? P.pause : ""}${esc(e.name)}${e.ip ? ` <em class="usip" dir="ltr">${esc(e.ip)}</em>` : ""}</b>
             <small>${labs.length ? labs.slice(0, 2).map((x) => dot(x) + esc(x[0]) + " " + sz(x[1])).join(" · ") : "لسه مفيش تفاصيل"}</small>${catBar(u, labs, tot)}</div><span class="usz ${lv.cls || "norm"}"><b>${sz(tot)}</b><small>${lv.txt || PERX().find((x) => x[0] === per)[1]}</small></span></button>
             ${on ? `<div class="usdet"><div class="uspause">${e.paused != null
                 ? `<span>⏸ النت مقطوع عنه ${e.paused ? "لحد " + new Date(e.paused * 1000).toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" }) : "لحد ما ترجّعه"}</span><button class="opt small" data-resume="${esc(e.mac)}">رجّع النت</button>`

@@ -5792,12 +5792,15 @@ def _usage_view(day=None):
                     d = devs.setdefault(mac, {}).setdefault(k, [0, {}])[1]
                     for lab, by in labs.items(): d[lab] = d.get(lab, 0) + by
     paused = _paused(); own = _own_dns()
+    nd = _netdev_load().get("devs") or {}   # Dec 22 he asked: each device's IP next to its name (the router's leases / ARP, read only)
     new = {learned.get(l, l) for l, d in firsts.items() if d == today and min(firsts.values()) < today}   # first seen today (not the first day of all)
     out = []
     for mac, ps in devs.items():
         e = {"mac": mac, "name": names.get(mac, mac)}
         sib = sorted(m for m, p in box.items() if p == mac and m != mac)
         if sib: e["macs"] = [mac] + sib
+        ip = next((nd[m]["ip"] for m in [mac] + sib if (nd.get(m) or {}).get("ip")), "")
+        if ip: e["ip"] = ip
         if mac in own: e["own_dns"] = own[mac]   # it asks its own DNS: its sites' names aren't seen and name blocks miss it
         if mac in paused: e["paused"] = paused[mac]
         for k, (tot, labs) in ps.items():
