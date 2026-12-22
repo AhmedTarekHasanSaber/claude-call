@@ -237,6 +237,22 @@ async function open(b, ctx, query) {
     return { say: a.say, shut, found: Rps.lastHide, txt, hiding: Rps.hiding };
   });
   check(/استخبى/.test(hs.say) && hs.shut && hs.found === 'found' && /لقيتك/.test(hs.txt) && !hs.hiding, '20: hide and seek: ' + JSON.stringify(hs));
+  // review: he never hid (still in front) = «لسه شايفاك», found only after he left and came back; asleep = it stops
+  const hs2 = await page.evaluate(async () => {
+    const d = Object.getOwnPropertyDescriptor(Faces, 'here'); let here = 1;
+    Object.defineProperty(Faces, 'here', { get: () => here, configurable: true });
+    Rps.lastHide = null; await Rps.hide({ count: 2, step: 80, look: 6000 });
+    await new Promise((ok) => setTimeout(ok, 1700)); const still = (document.getElementById('rps') || {}).innerText || '', early = Rps.lastHide;
+    here = 0; await new Promise((ok) => setTimeout(ok, 1300)); here = 1;
+    for (let i = 0; i < 20 && Rps.hiding; i++) await new Promise((ok) => setTimeout(ok, 150));
+    const found = Rps.lastHide;
+    Rps.lastHide = null; await Rps.hide({ count: 5, step: 100, look: 3000 }); window.FaridaAsleep = true;
+    for (let i = 0; i < 20 && Rps.hiding; i++) await new Promise((ok) => setTimeout(ok, 100));
+    const slept = { hiding: Rps.hiding, last: Rps.lastHide }; window.FaridaAsleep = false;
+    Object.defineProperty(Faces, 'here', d);
+    return { still, early, found, slept };
+  });
+  check(/لسه شايفاك/.test(hs2.still) && hs2.early === null && hs2.found === 'found' && !hs2.slept.hiding && hs2.slept.last === null, '20: hide and seek waits for him to hide; asleep stops it: ' + JSON.stringify(hs2));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
   const off = await page.evaluate(async ([x, y]) => {

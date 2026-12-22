@@ -59,7 +59,7 @@
   }
   R.tool = async (a) => {
     a = a || {};
-    if (a.action === "end") { show(""); const t = `خلصنا: إنتي ${R.wins}، هو ${R.losses}، تعادل ${R.ties}.`; R.wins = R.losses = R.ties = 0; return { result: t }; }
+    if (a.action === "end") { show(""); R.hiding = false; const t = `خلصنا: إنتي ${R.wins}، هو ${R.losses}، تعادل ${R.ties}.`; R.wins = R.losses = R.ties = 0; return { result: t }; }
     return await round();
   };
   // ---- «رافع كام صباع؟»: the fingers he holds up (both hands), the most seen count over ~1.4 s, shown big
@@ -91,23 +91,29 @@
   R.hide = async (o) => {
     if (R.busy || R.hiding) return { result: "اللعبة شغالة فعلاً." };
     R.hiding = true; R.hides++;
+    const T0 = W.Talk && W.Talk.S, live0 = T0 && T0.live;   // review: «لقيتك» only into the talk that asked for the game
+    const away = () => W.FaridaAsleep || document.hidden || !R.hiding;   // review: asleep / screen off / ended = the game stops quietly
     const count = (o && o.count) || 10, step = (o && o.step) || 1000, look = (o && o.look) || 90000;
     (async () => {
       try {
-        for (let i = 1; i <= count; i++) { face((F) => F.holdShut(step + 400)); show(arNum(i)); await R.wait(step); }
+        for (let i = 1; i <= count; i++) { if (away()) { show(""); return; } face((F) => F.holdShut(step + 400)); show(arNum(i)); await R.wait(step); }
         face((F) => F.holdShut(0)); show("<div style='font-size:.6em'>جاهز ولا لأ؟ جاية!</div>");
         face((F) => { F.blink(); F.set("curious", 2500); });
         await R.wait(1200);
-        const end = Date.now() + look; let dir = 1, found = false;
-        while (Date.now() < end && R.hiding) {
-          if (W.Faces && W.Faces.here > 0) { found = true; break; }
+        const end = Date.now() + look; let dir = 1, found = false, gone = !(W.Faces && W.Faces.here > 0), said = false;
+        while (Date.now() < end) {
+          if (away()) { show(""); return; }
+          const here = W.Faces && W.Faces.here > 0;
+          if (!here) gone = true;
+          else if (gone) { found = true; break; }   // review: he must have hidden (out of her sight) before she finds him
+          else if (!said) { said = true; show("<div style='font-size:.6em'>لسه شايفاك! استخبى بجد</div>"); }
           face((F) => F.look(dir * .7, (Math.random() - .5) * .5, 1100)); dir = -dir;
           await R.wait(1200);
         }
         if (found) {
           show("لقيتك!"); face((F) => { F.set("joy", 2400); F.bounce(); }); fx("confetti");
           const T = W.Talk && W.Talk.S;
-          if (T && T.state === "open" && T.live && !T.live.closed && T.live.sayWhenFree && !(W.Shush && W.Shush.silent))
+          if (T && T.state === "open" && !T.gated && T.live && T.live === live0 && !T.live.closed && T.live.sayWhenFree && !(W.Shush && W.Shush.silent))
             T.live.sayWhenFree("(معلومة من شاشتك: لقيتيه في الاستغماية! قوليله «لقيتك!» بفرحة.)", "hide-found");
           R.lastHide = "found";
         } else { show("<div style='font-size:.6em'>استخبيت حلو أوي!</div>"); face((F) => F.set("surprised", 1800)); R.lastHide = "lost"; }

@@ -349,10 +349,11 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     Spot._fire({ n: Ears.n, burst: S.cand.from });
     for (let i = 0; i < 60 && !window.__nat.some((x) => /^tts /.test(x)); i++) await new Promise((r) => setTimeout(r, 150));
     Faces.handsOnce = h0; Math.random = r0;
-    return { tts: window.__nat.filter((x) => /^tts /.test(x)), games: S.oflGames || 0, n: Rps.n };
+    const lt = Talk.WR.turns[Talk.WR.turns.length - 1] || {};
+    return { tts: window.__nat.filter((x) => /^tts /.test(x)), games: S.oflGames || 0, n: Rps.n, last: lt.role + ':' + ((lt.parts || []).some((p) => p.functionCall) ? 'call' : (lt.parts || [{}])[0].text) };
   });
   nas.thinkTool = null;
-  check(og.games === 1 && og.tts.length === 1 && /إنت ورقة وأنا حجرة، كسبتني/.test(og.tts[0]), 'I5b: a game with no internet, played on the tablet: ' + JSON.stringify(og));
+  check(og.games === 1 && og.tts.length === 1 && /إنت ورقة وأنا حجرة، كسبتني/.test(og.tts[0]) && /^model:إنت ورقة/.test(og.last), 'I5b: a game with no internet, played on the tablet: ' + JSON.stringify(og));
   nas.noNet = false; await page.evaluate(() => { Talk.S.netDown = false; });
   // I6. 24.3 («double click … تسكت لكن مش تبطل تسمع او حتي تكتب عالشاشه»): silent = no sound: her name still heard,
   //     the answer WRITTEN under her eyes, no Live session, nothing aloud

@@ -1829,6 +1829,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     ten big on her screen, «جاهز ولا لأ؟ جاية!», then she looks side to side up to 90 s; a face in front of her
     (Faces.here) = «لقيتك!» (joy + confetti; told to her if the talk is still open), else «استخبيت حلو أوي!». Looks and
     words on the screen only. Tests touch_ui 20, voice_ui (her tools), test_farida2.
+    Review fixes (cycle 23): an offline game leaves a plain model line in the written history (never a call with no
+    answer: Gemini refused the next ask); hide and seek stops quietly when she sleeps / the screen goes off / rps end,
+    finds him only after he was out of her sight («لسه شايفاك! استخبى بجد» if he never hid), and «لقيتك» goes only
+    into the same talk that asked for the game, never a gated one. Tests touch_ui 20, build9_ui I5b.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

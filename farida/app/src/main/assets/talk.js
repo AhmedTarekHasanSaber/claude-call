@@ -1144,10 +1144,14 @@
         if (text) showWritten(text);
         if (text && WR.local && !(window.Shush && Shush.silent)) { try { NAT && NAT.tts && NAT.tts(text.replace(/[*_#`«»]/g, "")) && S.oflSaid++; } catch (e) {} }   // build 24 p3: aloud with the tablet's own voice
         if (WR.local && calls.length && calls.every((p) => LOCAL_TOOLS.includes(p.functionCall.name))) {   // night 1: a game with no internet
+          const said = [];
           for (const p of calls) {
             let r; try { r = await tool({ id: uuid(), name: p.functionCall.name, args: p.functionCall.args || {} }); } catch (e) { r = null; }
-            const say = r && r.say; if (say) { showWritten(say); if (!(window.Shush && Shush.silent)) { try { NAT && NAT.tts && NAT.tts(say) && S.oflSaid++; } catch (e) {} } }
+            const say = r && r.say; if (say) { said.push(say); }
+            if (say) { showWritten(say); if (!(window.Shush && Shush.silent)) { try { NAT && NAT.tts && NAT.tts(say) && S.oflSaid++; } catch (e) {} } }
           }
+          // review: the history keeps a plain model line, never a call with no answer (Gemini would refuse the next ask)
+          WR.turns.pop(); WR.turns.push({ role: "model", parts: [{ text: (said.join(" ") || "لعبنا") }] });
           S.oflGames = (S.oflGames || 0) + 1; break;
         }
         if (!calls.length || WR.local) break;
