@@ -1852,6 +1852,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     Cycle 30: with no internet she answers by herself on the tablet (talk.js `localAnswer`): prayer times (prayer.js,
     never sent to the house, it doesn't know them), and when the house doesn't answer either, the time and the date
     (`oby` = tablet). Anything else still goes to the house. build9_ui I5c.
+    Cycle 31: one open palm held up in front of her (3 looks within 1.2 s each): her eyes follow it (Gaze.palms, from
+    the shush tick's palms; the image's left = the screen's right); two palms (a wave / peekaboo) or none: nothing.
+    Under «تقلّدك». `fc gz` = glances.leans.follows; insights `follow`. touch_ui 16d.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

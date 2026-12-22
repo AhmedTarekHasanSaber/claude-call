@@ -8176,6 +8176,7 @@ def farida_insights():
         "dance": dict(zip(("n", "bpm"), _dots(tk.get("bt"), 2))),   # night 1: she danced to a song
         "gaze": _dots(fc.get("gz"), 1)[0],   # night 1: she looked where he looked
         "lean": _dots(fc.get("gz"), 2)[1],   # night 1: she leaned her head with his
+        "follow": _dots(fc.get("gz"), 3)[2],   # cycle 31: her eyes followed his hand
         "thumbs": _dots(fc.get("thb"), 1)[0],   # night 1: his thumbs-up she answered
         "rps": _dots(tk.get("rp"), 1)[0],   # night 1: rounds of rock / paper / scissors
         "hide": _dots(tk.get("rp"), 2)[1], "ofl_games": _dots(tk.get("rp"), 3)[2],   # night 1: hide and seek . her games with no internet

@@ -1489,6 +1489,7 @@ I18N.add({
 "عن التطبيق": "About",
 "عنوان اتمنع لحد دلوقتي (كل واحد # أيام)": "addresses blocked so far (each for # days)",
 "عينيها تتهز على الإيقاع": "her eyes bob to the beat",
+"عينيها مشيت ورا إيدك": "her eyes followed your hand",
 "غلط": "wrong",
 "غلط #": "wrong #",
 "غير معروف": "Unknown",

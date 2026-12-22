@@ -96,10 +96,26 @@
     } catch (e) { try { if (W.FaridaPlug && W.FaridaPlug.err) W.FaridaPlug.err(e, "gaze"); } catch (x) { /* fine */ } }
   }
   function gone(tid) { delete byTrack[tid]; }
+  // cycle 31: one open palm held up in front of her: her eyes follow it (where it is in front of the screen; the camera
+  // image is a photo, so the image's left is the screen's right). Two palms or none: nothing. Looks only.
+  var P = { seen: 0, at: 0, n: 0, on: false };
+  function palms(list, now) {
+    try {
+      now = now || Date.now();
+      var one = list && list.length === 1 ? list[0] : null;
+      if (!one || !(one.s > 0.05)) { P.seen = 0; P.on = false; return false; }
+      P.seen = now - P.at < 1200 ? P.seen + 1 : 1; P.at = now;
+      if (P.seen < 3 || !may()) return false;
+      if (!P.on) { P.on = true; P.n++; }
+      var x = Math.max(-1, Math.min(1, (0.5 - one.x) * 2.4)), y = Math.max(-1, Math.min(1, (one.y - 0.5) * 1.8));
+      W.Face.look(x, y, 900);
+      return true;
+    } catch (e) { return false; }
+  }
   function hook() {
     if (!W.Faces || typeof W.Faces.on !== "function") return false;
     W.Faces.on("face", onFace); W.Faces.on("gone", gone); return true;
   }
   if (!hook()) { var tries = 0, iv = setInterval(function () { if (hook() || ++tries > 40) clearInterval(iv); }, 500); }
-  W.Gaze = { feed: onFace, get n() { return S.n; }, get tilts() { return S.tilts; }, get last() { return S.last; }, set on(v) { S.on = !!v; }, get on() { return S.on; }, tracks: byTrack };
+  W.Gaze = { feed: onFace, get n() { return S.n; }, get tilts() { return S.tilts; }, palms: palms, get follows() { return P.n; }, get last() { return S.last; }, set on(v) { S.on = !!v; }, get on() { return S.on; }, tracks: byTrack };
 })();

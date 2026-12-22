@@ -211,6 +211,15 @@ async function open(b, ctx, query) {
     Talk.applyTune({ mirror: true }); r.back = Gaze.on; return r;
   });
   check(!mo.on && mo.tilts === 0 && mo.glances === 0 && mo.back, '16c: «تقلّدك» off: no glance, no lean: ' + JSON.stringify(mo));
+  // 16d. cycle 31: one palm held up: her eyes follow it (the image's left = the screen's right); two palms: nothing
+  const fo = await page.evaluate(() => {
+    const t = Date.now(), seen = []; const L = Face.look; Face.look = (x, y) => { seen.push([+x.toFixed(2), +y.toFixed(2)]); };
+    [0, 1, 2, 3].forEach((i) => Gaze.palms([{ x: .2, y: .5, s: .15 }], t + i * 260));
+    const two = seen.length; Gaze.palms([{ x: .2, y: .5, s: .15 }, { x: .8, y: .5, s: .15 }], t + 1200);
+    Gaze.palms([{ x: .8, y: .7, s: .15 }], t + 1400);
+    Face.look = L; return { seen, n: Gaze.follows, two };
+  });
+  check(fo.two === 2 && fo.seen[0][0] > .5 && fo.seen.length === 2 && fo.n >= 1, '16d: her eyes follow one palm: ' + JSON.stringify(fo));
   // 17. night 1: rock / paper / scissors (rps.js): the words count down, his hand is read, her pick, who won
   await wait(1500);
   const rp = await page.evaluate(async () => {
