@@ -6665,6 +6665,21 @@ def clip_who(t, end):
             k = max(k, s)
     return [names[i] for i in ids if names.get(i)], k
 
+def person_moment(fp, frm, till, n=20):
+    """The second of a clip (between frm and till) where the person shows best: the eyes look at n frames over it and
+    the one with the surest person wins (Dec 22 her «الكاميرا شافت حد» showed the empty door: the still was taken a
+    second after the start mark, before anyone came in). None when the eyes don't answer or see no one (the still
+    stays where it was)."""
+    if not cam_eyes.ST.get("ok"): return None   # the eyes down: no ffmpeg for nothing
+    span = max(2.0, float(till) - float(frm))
+    fr = cam_eyes.frames(fp, span, n=n, ss=frm)
+    got = cam_eyes.look(fr)
+    if not got: return None
+    sc = [float(x.get("p") or 0) if isinstance(x, dict) else 0.0 for x in got]
+    i = max(range(len(sc)), key=sc.__getitem__)
+    if sc[i] < 0.3: return None
+    return round(float(frm) + (i + 0.5) * span / len(sc), 2)   # (ffmpeg's fps filter takes each frame mid-slot)
+
 def eyes_loop():
     """Keeps the eyes up; while they don't answer, says why once an hour (its docker lines), so a silent install / crash
     never hides (Dec 22: «running, not answering yet» said nothing at all)."""
@@ -8693,6 +8708,10 @@ def _farida_ev_add(name):
     else: till = frm + 30
     off = max(0.0, ev - start + 1.0)   # the still: a second into the moment (the middle when that is past the end)
     if dur and off >= dur: off = dur / 2
+    try:   # Dec 22 «حطلي اللحظه اللي فيها الشخص مش الصوره فاضيه»: the frame where the cameras' eyes see the person best
+        best = person_moment(fp, frm, till)
+        if best is not None: off = best
+    except Exception: pass
     img, why = _fev_still(fp, off)
     try: label = next((str(c.get("label") or "") for c in _portal_cams() if c.get("name") == cam), "")
     except Exception: label = ""

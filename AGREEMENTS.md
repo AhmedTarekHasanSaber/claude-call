@@ -213,6 +213,10 @@ Rules for whoever changes this project (a person or Claude):
   WATCHES (nothing held back) so the false alerts are measured first; holding back a no-person event (still in «الكليبات»)
   comes only with his OK. Eyes down = everything as before (fail open). Test `PersonCheck`.
 
+- **Her event still shows the person** (Dec 22 «حطلي اللحظه اللي فيها الشخص مش الصوره فاضيه», a photo of her
+  «الكاميرا شافت حد» on the empty door): the still is the frame of the event where the cameras' eyes see the person best
+  (`person_moment`, 20 frames over its from..till); eyes down or nobody sure (< 0.3) = the old moment (a second in).
+  Test `test_her_still_is_the_moment_with_the_person`.
 - **The cameras know Farida's people** (Dec 22 «فريده phone لما تشوف حد فالكاميرا تتعرف علي شخصيته… تشارك فريده تابلت
   فقائمه الاشخاص»): the event's frames go through Farida's OWN YuNet + SFace (taken out of `/data/farida.apk`,
   `cam_eyes.face_models_from_apk`, written only when they change), matched to HER list `/data/farida_people.json` with

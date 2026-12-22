@@ -1404,6 +1404,17 @@ class PersonCheck(Base):
         self.assertEqual((agent.EYES["yes"], agent.EYES["no"], agent.EYES["unk"]), (1, 1, 1))
         self.assertIn("a person", logs[0]); self.assertIn("no person", logs[1]); self.assertIn("couldn't tell", logs[2])
         self.assertEqual(len(logs), 3)   # a clip that is gone: nothing said
+    def test_her_still_is_the_moment_with_the_person(self):
+        """Dec 22 «حطلي اللحظه اللي فيها الشخص مش الصوره فاضيه»: her event still is the frame the eyes see the person best."""
+        import cam_eyes
+        with mock.patch.dict(cam_eyes.ST, {"ok": False}): self.assertIsNone(agent.person_moment("c.mp4", 10, 30))   # eyes down: no ffmpeg
+        with mock.patch.dict(cam_eyes.ST, {"ok": True}), mock.patch.object(cam_eyes, "frames", lambda fp, dur, n=20, ss=0: [b"x"] * 10), \
+             mock.patch.object(cam_eyes, "look", lambda fr: [{"p": 0.0}] * 6 + [{"p": 0.9}] + [{"p": 0.4}] * 3):
+            self.assertEqual(agent.person_moment("c.mp4", 10, 30), 23.0)   # frame 7 of 10 over 10..30 s, mid-slot
+        with mock.patch.dict(cam_eyes.ST, {"ok": True}), mock.patch.object(cam_eyes, "frames", lambda *a, **k: [b"x"] * 4), mock.patch.object(cam_eyes, "look", lambda fr: [{"p": 0.1}] * 4):
+            self.assertIsNone(agent.person_moment("c.mp4", 10, 30))   # nobody sure: the still stays where it was
+        with mock.patch.dict(cam_eyes.ST, {"ok": True}), mock.patch.object(cam_eyes, "frames", lambda *a, **k: [b"x"]), mock.patch.object(cam_eyes, "look", lambda fr: None):
+            self.assertIsNone(agent.person_moment("c.mp4", 10, 30))   # the eyes down: the same
     def test_the_container_is_made_once(self):
         import cam_eyes
         calls = []
