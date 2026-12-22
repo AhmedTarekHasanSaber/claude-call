@@ -402,7 +402,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; S.asleep = false; window.__live.heard = 'احكيلي حدوتة'; window.__live.wait = 400;   // her answer after his words are written, as Google does
     const wait = async (f) => { for (let i = 0; i < 60 && !f(); i++) await new Promise((r) => setTimeout(r, 100)); };
     const talks = () => window.__ws.voices().filter((w) => !w.waiting).length;
-    const hear = async (kind, ms) => { const n = 320, t = Date.now(); while (Date.now() - t < ms) { const x = new Float32Array(n * 5); if (kind) for (let i = 0; i < x.length; i++) x[i] = .22 * Math.sin(i * 2 * Math.PI * 180 / 16000) + .08 * Math.sin(i * 2 * Math.PI * 540 / 16000); Ears.push(x, 16000); await new Promise((r) => setTimeout(r, 100)); } };
+    const hear = async (kind, ms) => { const n = 320; for (let k = 0; k < ms / 100; k++) { const x = new Float32Array(n * 5); if (kind) for (let i = 0; i < x.length; i++) x[i] = .22 * Math.sin(i * 2 * Math.PI * 180 / 16000) + .08 * Math.sin(i * 2 * Math.PI * 540 / 16000); Ears.push(x, 16000); await new Promise((r) => setTimeout(r, 100)); } };
     const sentText = (w) => window.__ws.told(w);
     S.state = 'idle'; await Talk.open(null, null, 'tap'); await wait(() => S.state === 'open');
     await hear(false, 300); await hear(true, 900); await hear(false, 2500);

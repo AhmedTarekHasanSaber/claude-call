@@ -47,6 +47,7 @@ async function open(ctx, nas, query) {
     route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
   });
   await page.route('https://generativelanguage.googleapis.com/**', (route) => {
+    if (nas.netOff) return route.abort();   // no internet: her look for Google really fails (a flag set by hand is healed by her)
     nas.checks = (nas.checks || 0) + 1;
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ text: nas.said == null ? 'يا فريدة' : nas.said, called: false }) }] } }] }) });
   });
@@ -56,19 +57,8 @@ async function open(ctx, nas, query) {
       brightness: (v) => window.__bright.push(v), log: () => {}, audioMode: () => {}, silent: (on) => window.__nat.push('silent ' + on),
       pageError: (l) => window.__perr.push(l), ready: (i) => window.__ready.push(i), lux: () => -1, diagNow: () => {},
       nasPost: (id, p, json) => { fetch('nas/' + p, { method: 'POST', body: json }).then(async (r) => window.__nasCb(id, r.status, await r.text())); } };
-    window.__ws = [];
-    class FakeWS {
-      constructor(url) { this.url = url; this.sent = []; this.readyState = 0; window.__ws.push(this); setTimeout(() => { this.readyState = 1; this.onopen && this.onopen(); }, 10); }
-      send(d) { const m = JSON.parse(d); this.sent.push(m); if (m.setup) setTimeout(() => this.recv({ setupComplete: {} }), 15); }
-      recv(m) { this.onmessage && this.onmessage({ data: JSON.stringify(m) }); }
-      shut(code, reason) { this.readyState = 3; this.onclose && this.onclose({ code, reason }); }
-      close() { if (this.readyState !== 3) this.shut(1000, ''); }
-    }
-    window.WebSocket = FakeWS;
-    window.__starts = [];
-    const st0 = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (when) { window.__starts.push(when || 0); return st0.apply(this, arguments); };
   });
+  await page.addInitScript(require('./fake_live.js'));   // Google Live: her voice and her ears (two kinds of socket)
   await page.goto('https://farida.app/index.html' + (query == null ? '?noears' : query));
   return { page, errs };
 }
@@ -102,13 +92,22 @@ const feed = (page, kind, ms) => page.evaluate(([kind, ms]) => {
   Ears.push(x, 16000);
 }, [kind, ms]);
 async function silenceFor(page, ms) { for (let t = 0; t < ms; t += 100) { await feed(page, 'silence', 100); await page.waitForTimeout(100); } }
-const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 'speech', ms || 900); await silenceFor(page, 900); };
-const nws = (page) => page.evaluate(() => window.__ws.length);
-const toolCall = (page, name, args) => page.evaluate(([name, args]) => window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'c-' + name + Math.random(), name, args }] } }), [name, args]);
-const lastResp = async (page, name) => page.evaluate((name) => { const w = window.__ws[window.__ws.length - 1]; const r = w.sent.filter((m) => m.toolResponse).map((m) => m.toolResponse.functionResponses[0]).filter((x) => x.name === name); return r.length ? r[r.length - 1].response : null; }, name);
+const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 'speech', ms || 900); await silenceFor(page, 1300); };   // (the mic goes on: his turn is over 0.9 s after his last word, her sound and her tools wait for that)
+// talks asked: voice sockets that were told something (a ready one waiting beside it, and her ears' socket, don't count)
+const nws = (page) => page.evaluate(() => window.__ws.voices().filter((w) => !w.waiting).length);
+// her voice is asked in writing only when his turn is over: silence goes on until the talk's socket was asked
+async function talking(page) {
+  for (let i = 0; i < 50; i++) {
+    if (await page.evaluate(() => Talk.awake && window.__ws.voices().some((w) => !w.waiting && w.readyState === 1))) return true;
+    await silenceFor(page, 100);
+  }
+  return false;
+}
+const toolCall = (page, name, args) => page.evaluate(([name, args]) => window.__ws.talk().recv({ toolCall: { functionCalls: [{ id: 'c-' + name + Math.random(), name, args }] } }), [name, args]);
+const lastResp = async (page, name) => page.evaluate((name) => { const w = window.__ws.talk(); const r = w.sent.filter((m) => m.toolResponse).map((m) => m.toolResponse.functionResponses[0]).filter((x) => x.name === name); return r.length ? r[r.length - 1].response : null; }, name);
 const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array(n); for (let i = 0; i < n; i++) a[i] = Math.round(8000 * Math.sin(i * 2 * Math.PI * 220 / 24000));
   let bin = ''; const u = new Uint8Array(a.buffer); for (let i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]);
-  window.__ws[window.__ws.length - 1].recv({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: btoa(bin) } }] } } }); });
+  window.__ws.talk().recv({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: btoa(bin) } }] } } }); });
 
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
@@ -129,8 +128,8 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     check(errs.length === 0 && st.perr.length === 0, 'A: no errors on the old WebView: ' + JSON.stringify(errs.concat(st.perr)).slice(0, 600));
     await page.evaluate(() => { Talk.S.idleMs = 2500; });
     nas.said = 'يا فريدة الساعة كام';
-    await say(page, 900); await page.waitForTimeout(500);
-    check(await nws(page) === 1 && await page.evaluate(() => Talk.awake), 'A: old WebView: her name opens a talk');
+    await say(page, 900);
+    check(await talking(page) && await nws(page) === 1, 'A: old WebView: her name opens a talk');
     await silenceFor(page, 600); await chunk(page); await chunk(page); await page.waitForTimeout(300);
     check(await page.evaluate(() => window.__starts.length >= 2), 'A: old WebView: her answer plays');
     // her ears on the old WebView: the 16 kHz mic refused → the default rate; no AudioWorklet → the old processor
@@ -185,6 +184,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   await page.waitForTimeout(1200);
   check(await page.evaluate(() => Lamp.busy && document.getElementById('lamp').classList.contains('on')), 'D: the bulb comes down');
   await page.waitForTimeout(2600);
+  await page.waitForFunction(() => !Lamp.busy, null, { timeout: 6000 }).catch(() => {});
   const ls = await page.evaluate(() => ({ dark: Lamp.dark, busy: Lamp.busy, steps: Lamp.last && Lamp.last.steps, night: +getComputedStyle(document.getElementById('night')).opacity,
     out: document.body.classList.contains('lightsout'), shown: document.getElementById('lamp').classList.contains('on'), ms: Lamp.last && Lamp.last.ms }));
   check(ls.dark && !ls.busy && ls.out && ls.night > .9 && !ls.shown && JSON.stringify(ls.steps) === '["down","tug","flicker","off","up"]' && ls.ms > 2000 && ls.ms < 4200,
@@ -200,14 +200,18 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   await page.evaluate(() => Talk.wakeUp('test')); await page.waitForTimeout(1600);
   check(await page.evaluate(() => !Lamp.dark && !Lamp.busy && !document.body.classList.contains('lightsout') && !Face.shut), 'D: woken while the bulb came down: no dark');
   // offline (no internet / key / NAS / mic) is a colour over her sleep, not instead of it: shut AND grey, the lamp still goes out
+  nas.netOff = true;
   await page.evaluate(() => { Talk.S.netDown = true; Talk.mood(); });
   check(await page.evaluate(() => Face.state === 'offline' && Face.tint === 'grey' && !Face.dozing), 'D: no internet = grey eyes, open');
   check(await page.evaluate(() => Talk.sleep('test') && Face.dozing && Face.tint === 'grey'), 'D: asleep while offline: shut and grey');
   await page.waitForTimeout(3700);
+  await page.waitForFunction(() => !Lamp.busy, null, { timeout: 6000 }).catch(() => {});
   check(await page.evaluate(() => Lamp.dark && Lamp.last && Lamp.last.steps.indexOf('off') >= 0), 'D: the lamp goes out while offline too');
   check(await page.evaluate(() => Talk.wakeUp('test') && !Face.dozing && Face.tint === 'grey'), 'D: woken while offline: open and grey');
   await page.waitForTimeout(3300);
+  await page.waitForFunction(() => !Lamp.busy, null, { timeout: 6000 }).catch(() => {});
   check(await page.evaluate(() => !Lamp.dark && !Lamp.busy), 'D: the lamp comes back on while offline');
+  nas.netOff = false;
   await page.evaluate(() => { Talk.S.netDown = false; Talk.mood(); });
   check(await page.evaluate(() => Face.state === 'idle' && !Face.tint && !Face.dozing), 'D: the internet back = her colour back');
 
@@ -253,8 +257,8 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   check(san.inner && san.bad && san.big, 'F: a bare shape is wrapped; no svg / too big are refused: ' + JSON.stringify([san.inner, san.bad, san.big]));
   // the tools through a real (fake) talk
   nas.said = 'يا فريدة ارسميلي بيت';
-  await say(page, 900); await page.waitForTimeout(500);
-  check(await nws(page) >= 1 && await page.evaluate(() => Talk.awake), 'F: a talk is open for the tools');
+  await say(page, 900);
+  check(await talking(page), 'F: a talk is open for the tools');
   await toolCall(page, 'draw', { svg: '<svg viewBox="0 0 100 100"><path d="M20 60 L50 30 L80 60 Z" stroke="#ffd666"/><rect x="28" y="60" width="44" height="30" stroke="#3cf2e6"/><circle cx="80" cy="18" r="8" fill="#ffd666"/><text x="50" y="98" text-anchor="middle">بيتنا</text></svg>', seconds: 20 });
   await page.waitForTimeout(2500);
   const dr = await page.evaluate(() => ({ on: document.getElementById('drawing') && document.getElementById('drawing').className === 'on', n: document.querySelectorAll('#drawing svg *').length,
@@ -271,7 +275,9 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   await page.click('#ttt .cell[data-i="4"]'); await page.waitForTimeout(80); await page.click('#ttt .cell[data-i="4"]');
   await page.waitForTimeout(600);
   check(await page.evaluate(() => !Shush.silent && Draw.game().c[4] === 'X' && Draw.game().turn === 'O'), 'F: his tap is his move (two quick taps on the board: not silent)');
-  check(await page.evaluate(() => window.__ws[window.__ws.length - 1].sent.some((m) => m.realtimeInput && m.realtimeInput.text && /إكس أو/.test(m.realtimeInput.text))), 'F: she is told it is her turn');
+  // told in writing, as a whole turn of its own, once she is free (it waits while she speaks)
+  await page.waitForFunction(() => window.__ws.talk().sent.some((m) => m.clientContent && m.clientContent.turnComplete && /إكس أو/.test(JSON.stringify(m.clientContent.turns))), null, { timeout: 8000 }).catch(() => {});
+  check(await page.evaluate(() => window.__ws.talk().sent.some((m) => m.clientContent && m.clientContent.turnComplete && /إكس أو/.test(JSON.stringify(m.clientContent.turns)))), 'F: she is told it is her turn: ' + await page.evaluate(() => window.__ws.told(window.__ws.talk()).slice(-300)));
   await toolCall(page, 'tictactoe', { action: 'move', cell: 1 }); await page.waitForTimeout(300);
   check(await page.evaluate(() => Draw.game().c[0] === 'O' && Draw.game().turn === 'X'), 'F: her move by the tool');
   await page.evaluate(() => Talk.close('test')); await page.waitForTimeout(300);
@@ -280,13 +286,18 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   await page.evaluate(() => Draw.tool('tictactoe', { action: 'end' }));
   // draw with me: his strokes go to her as a picture
   nas.said = 'يا فريدة تعالي نرسم';
-  await say(page, 900); await page.waitForTimeout(500);
+  await say(page, 900); check(await talking(page), 'F: a talk is open to draw together');
   await toolCall(page, 'draw_with_me', { on: true }); await page.waitForTimeout(400);
   const box = await page.evaluate(() => { const r = document.querySelector('#pad canvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
   await page.mouse.move(box.x + box.w * .3, box.y + box.h * .5); await page.mouse.down();
   for (let i = 0; i < 12; i++) await page.mouse.move(box.x + box.w * (.3 + i * .03), box.y + box.h * (.5 - Math.sin(i / 3) * .2));
   await page.mouse.up(); await page.waitForTimeout(1800);
-  const padSent = await page.evaluate(() => window.__ws[window.__ws.length - 1].sent.filter((m) => m.realtimeInput && m.realtimeInput.video).map((m) => m.realtimeInput.video.mimeType + ':' + m.realtimeInput.video.data.length));
+  // the picture goes with the words about it (inlineData in a clientContent), when she is free
+  const pics = () => window.__ws.voices().flatMap((w) => w.sent).flatMap((m) => m.clientContent && m.clientContent.turnComplete ? m.clientContent.turns.flatMap((t) => t.parts) : [])
+    .filter((p) => p.inlineData).map((p) => p.inlineData.mimeType + ':' + p.inlineData.data.length);
+  await page.waitForFunction(`(${pics})().length > 0`, null, { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const padSent = await page.evaluate(pics);
   check(padSent.length === 1 && /^image\/jpeg:\d{3,}/.test(padSent[0]) && !(await page.evaluate(() => Shush.silent)), 'F: his drawing goes to her as one JPEG: ' + JSON.stringify(padSent));
   await page.mouse.dblclick(box.x + box.w * .6, box.y + box.h * .6); await page.waitForTimeout(400);
   check(!(await page.evaluate(() => Shush.silent)), 'F: a double tap on the pad isn\'t her silence');
@@ -310,14 +321,16 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   await page.waitForTimeout(5200);
   check(await page.evaluate(() => Fx.playing.length === 0 && !document.getElementById('fx').classList.contains('on')), 'G: nothing plays → nothing runs');
   nas.said = 'يا فريدة';
-  await say(page, 900); await page.waitForTimeout(400);
+  await page.evaluate(() => { window.__live.auto = false; });   // she says no word of her own in this turn
+  await say(page, 900); check(await talking(page), 'G: a talk is open for her animations');
   await toolCall(page, 'animate', { name: 'confetti' }); await page.waitForTimeout(300);
-  check(JSON.stringify(await lastResp(page, 'animate')) === JSON.stringify({ result: 'ok' }) || /"ok"/.test(JSON.stringify(await lastResp(page, 'animate'))), 'G: the animate tool: ' + JSON.stringify(await lastResp(page, 'animate')));
+  // done, and asked to say a little word with it: he must hear something when she hasn't spoken yet
+  check(JSON.stringify(await lastResp(page, 'animate')) === JSON.stringify({ result: 'ok. قولي كلمة صغيرة خفيفة عليها بس.' }) && await page.evaluate(() => Fx.last && Fx.last.name === 'confetti'), 'G: the animate tool: ' + JSON.stringify(await lastResp(page, 'animate')));
   await toolCall(page, 'animate', { name: 'moonwalk' }); await page.waitForTimeout(200);
   check(/yawn/.test(JSON.stringify(await lastResp(page, 'animate'))), 'G: an unknown one lists what she knows');
   await toolCall(page, 'face', { mood: 'love' }); await page.waitForTimeout(200);
   check(await page.evaluate(() => Fx.last && Fx.last.name === 'love'), 'G: «بحبك» = hearts float up');
-  await page.evaluate(() => Talk.close('test'));
+  await page.evaluate(() => { Talk.close('test'); window.__live.auto = true; });
 
   // H. her eyes never race (he said «عينها بتقعد تجري فالشاشه بسرعه كانها قطار بيعدي»): slow frames, a long pause, NaN
   //    boxes, far targets → always on the screen, a bounded move per frame, one loop
@@ -364,8 +377,8 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   const away = await p3.page.evaluate(() => ({ src: Talk.S.confSrc, key: !!(Talk.S.conf && Talk.S.conf.key), why: Talk.health(), wx: !!FaridaUI.weather }));
   check(away.src === 'cache' && away.key && away.why !== 'key' && away.wx, 'I: NAS out of reach: she still has her key and the weather: ' + JSON.stringify(away));
   await p3.page.evaluate(() => { Talk.S.idleMs = 2500; });
-  await say(p3.page, 900); await p3.page.waitForTimeout(500);
-  check(await p3.page.evaluate(() => window.__ws.length === 1 && window.__ws[0].url.indexOf('test-key-not-real') > 0), 'I: and her name still opens a talk (the key from the tablet\'s copy)');
+  await say(p3.page, 900);
+  check(await talking(p3.page) && await nws(p3.page) === 1 && await p3.page.evaluate(() => window.__ws.every((w) => w.url.indexOf('test-key-not-real') > 0)), 'I: and her name still opens a talk (the key from the tablet\'s copy)');
   fails.push(...p3.errs.map((e) => 'I: ' + e));
 
   // J. her heartbeat: the name check, her ears, where her settings came from, the room, the lamp, animations, drawings
