@@ -2,7 +2,7 @@
 made-up sentences from a branch, her ears hear them instead of the mic, the whole way runs for real with her speaker at zero,
 and what happened when comes back (farida/app/src/main/assets/selftest.js). Everything lives in RAM: nothing on the disks.
 `house farida selftest` = the last results, a line per sentence · `selftest full [name]` = all of it · `selftest <branch>/<job>
-[step,step…]` = run farida/tests/self/<job>.json of that branch now (she reads her orders every ~20 s)"""
+[step,step…] [force]` = run farida/tests/self/<job>.json of that branch now (she reads her orders every ~20 s)"""
 import json, re, threading, time, urllib.request
 
 KEEP, MAX_JOB = 12, 8 << 20
@@ -39,8 +39,8 @@ def cmd(what, repo, act):
         if q: out["res"] = [r for r in res if not q.group(1) or q.group(1) in (r.get("run") or "") or str(r.get("id")) == q.group(1)][-3:]
         else: out["res"] = [{"id": r.get("id"), "run": r.get("run"), "ago_s": int(now - r["got"]), "v": r.get("v"), "model": r.get("model"), "ready": r.get("ready"), "why": r.get("why"), "end": r.get("end"), "steps": [line(s) for s in r.get("steps") or []]} for r in res[-4:]]
         return json.dumps(out, ensure_ascii=False)
-    m = re.fullmatch(r"([A-Za-z0-9][\w-]{0,59})/([\w-]{1,40})(?: ([\w.,-]{1,80}))?", what)
-    if not m: return "selftest <branch>/<job> [step,step]"
+    m = re.fullmatch(r"([A-Za-z0-9][\w-]{0,59})/([\w-]{1,40})(?: (?!force$)([\w.,-]{1,80}))?( force)?", what)
+    if not m: return "selftest <branch>/<job> [step,step] [force]"
     with _st["lock"]:
         if _st["job"] and time.time() - _st["at"] < 60 and not _st["given"]: return "one is waiting for her already"
         _st.update(id=max(_st["id"] + 1, int(time.time()) % 10**8), run=what, at=time.time(), given=0.0, job=None, err="")
@@ -51,6 +51,7 @@ def cmd(what, repo, act):
     except Exception as e:
         with _st["lock"]: _st["err"] = (type(e).__name__ + ": " + str(e))[:160]
         return "not started: " + _st["err"]
+    if m.group(4): job["force"] = True   # also with somebody in front, or the TV on
     with _st["lock"]: _st["job"] = {**job, "id": i, "name": what}
     act("selftest", "")
     return f"#{i}: {len(job['steps'])} sentences wait for her (≤ ~20 s, then up to 2 min); `house farida selftest` shows it"

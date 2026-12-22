@@ -23,6 +23,8 @@ class SelfTest(unittest.TestCase):
     def test_the_steps_asked_for_in_their_order(self):
         self.cmd("br/job joke,time"); self.assertEqual([s["name"] for s in st.out()["steps"]], ["joke", "time"])
         self.assertIn("not started", self.cmd("br/job nothing")); self.assertEqual(len(self.acts), 1)
+        self.cmd("br/job time force"); j = st.out(); self.assertEqual((len(j["steps"]), j.get("force")), (1, True))
+        self.cmd("br/job force"); j = st.out(); self.assertEqual((len(j["steps"]), j.get("force")), (2, True))
     def test_one_at_a_time_and_a_wrong_order(self):
         self.cmd("br/job"); self.assertIn("waiting", self.cmd("br/job")); st.out(); self.assertIn("sentences", self.cmd("br/job"))
         self.assertIn("selftest <branch>", self.cmd("../x")); self.assertEqual(st.took([])[0], 400)
