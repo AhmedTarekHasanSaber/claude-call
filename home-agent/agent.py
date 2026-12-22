@@ -8246,7 +8246,7 @@ _FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "pp
               "lp",   # 24.10: look pictures sent . looks removed from his phone . pictures waiting (24.13: . filled)
               "lrn",   # 24.15: faces learned from his phone's «اتعرفي على وشه»
               "cf")   # 24.14: the camera open (front / back / ?) . back cameras refused
-_FARIDA_TK = ("pen", "tst", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
+_FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn", "ph", "ink", "eos",   # eos: the tablet ended his turn for Gemini (Dec 22); sn: her person events (build 22); ph: her photos (Dec 22)
                "pol", "qd", "eto", "eer", "emx", "pup", "vf", "sil", "nm",   # build 23: her talk's newer counters (numbers / short tokens)
                "hf",   # build 22: the sound she sends her ears (u = mu-law, p = pcm16); vf is her VAD floor in dB
