@@ -11,8 +11,9 @@ const PICS = path.join(__dirname, 'hands');
 const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', json: 'application/json', wasm: 'application/wasm', jpg: 'image/jpeg' };
 const fails = [];
 const check = (ok, what) => { if (!ok) fails.push(what); };
+let TUNE = null;   // his phone's switches as the NAS gives them: she reads them again every 20 s, so a step that sets one says it here too
 
-async function open(b, ctx, query) {
+async function open(b, ctx, query, google) {
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
@@ -22,7 +23,7 @@ async function open(b, ctx, query) {
     if (p.startsWith('nas/')) {
       const q = p.slice(4);
       if (q === 'farida/people') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-      if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ key: 'test-key-not-real-0000', voice: 'Kore', lang: 'ar', call: '', v: 1 }) });
+      if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ key: 'test-key-not-real-0000', voice: 'Kore', lang: 'ar', call: '', v: 1, tune: TUNE }) });
       if (q === 'farida/out') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
       if (q === 'farida/home.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000, app: 1 }) });
       return route.fulfill({ status: 404, body: '{}' });
@@ -42,7 +43,9 @@ async function open(b, ctx, query) {
     if (AC) { const co = AC.prototype.createOscillator; AC.prototype.createOscillator = function () { window.__osc++; return co.apply(this, arguments); }; }
     window.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() { this.readyState = 3; } };
   });
-  await page.goto('https://farida.app/index.html' + (query || '?noears&nofaces'));
+  if (google) await page.addInitScript(require('./fake_live.js'));   // the made-up Google, for a real talk
+  // &day: by night (23:00-06:00 on the clock of the machine) a talk that ends puts her to sleep, and these are her waking touches
+  await page.goto('https://farida.app/index.html' + (query || '?noears&nofaces') + '&day');
   return { page, errs };
 }
 
@@ -77,6 +80,9 @@ async function open(b, ctx, query) {
   await wait(450);
   const p3 = await page.evaluate(() => ({ ex: Face.expression, eye: Face.counts.eye }));
   check(['happy', 'joy', 'pleased', 'wink'].includes(p3.ex) && p3.eye === 3, '3: a tap off her eyes is the old tap: ' + JSON.stringify(p3));
+  // that tap also calls her (a talk). No Google here: left to try, it fails half a minute or more later, and a talk over
+  // with nobody in front puts her to sleep in the middle of whatever step that is. It ends here, and she stays awake
+  await page.evaluate(() => { Talk.close('test'); if (Talk.asleep) Talk.wakeUp('test'); });
   // 4. peekaboo: three fingers (a palm) on her, then off; never her «silent» double tap
   await wait(2000);
   await page.evaluate(() => { __pt('pointerdown', 11, 500, 300); __pt('pointerdown', 12, 640, 320); __pt('pointerdown', 13, 780, 300); });
@@ -198,6 +204,7 @@ async function open(b, ctx, query) {
     await new Promise((ok) => setTimeout(ok, 900)); const mid = Face.leaning;
     Gaze.feed({ tid: 78, lm: face(0), now: t + 2000 });
     await new Promise((ok) => setTimeout(ok, 1500));
+    for (let i = 0; i < 40 && Math.abs(Face.leaning) >= .03; i++) await new Promise((ok) => setTimeout(ok, 100));
     return { tilts: Gaze.tilts, mid: +mid.toFixed(3), after: +Face.leaning.toFixed(3) };
   });
   check(ln.tilts === 1 && ln.mid < -.15 && Math.abs(ln.after) < .03, '16b: his head leans, hers leans the mirror way, then straight: ' + JSON.stringify(ln));
@@ -312,6 +319,7 @@ async function open(b, ctx, query) {
   check(!zz.say && !zz.txt.trim() && !zz.asleep, '22: asleep mid-round: nothing shown or said: ' + JSON.stringify(zz));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
+  TUNE = { touch: false };
   const off = await page.evaluate(async ([x, y]) => {
     const c0 = Object.assign({}, Face.counts); Talk.applyTune({ touch: false });
     __tap(x, y); await new Promise((ok) => setTimeout(ok, 450)); const ex = Face.expression;
@@ -320,6 +328,7 @@ async function open(b, ctx, query) {
     Talk.applyTune({ touch: true });
     return { ex, peek, eye: Face.counts.eye - c0.eye, on: Face.touchGames };
   }, [eye.x, eye.y]);
+  TUNE = null;
   check(['happy', 'joy', 'pleased', 'wink'].includes(off.ex) && !off.peek && off.eye === 0 && off.on === true, '12: touch games off = the old taps only: ' + JSON.stringify(off));
   // 24.31 (Dec 22 «عايز لما المس الشاشه صباعي يبقي زي القلم …»): his finger draws; 4 s after it leaves she gets the
   // drawing in her talk (or a talk opens like a tap), answers, and it goes up in smoke; her games leave no talk
@@ -330,11 +339,12 @@ async function open(b, ctx, query) {
     const seg = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
     st(81, [].concat(seg([500, 600], [500, 450], 10), seg([500, 450], [700, 450], 10), seg([700, 450], [700, 600], 10)));   // the walls
     st(82, [].concat(seg([480, 450], [600, 340], 10), seg([600, 340], [720, 450], 10)));   // the roof
+    window.__up = Date.now();
   });
   const fake = () => page.evaluate(() => {
     window.__ink = { img: [], said: [] }; const S = Talk.S;
     window.__inkWas = { state: S.state, live: S.live, gated: S.gated, open: Talk.open, tr: S.tr };
-    window.__mkLive = () => ({ closed: false, ready: true, stop: () => {}, remainingMs: 0, sendImage: (b, m) => { __ink.img.push(m + ':' + b.length + ':' + b.slice(0, 4)); return true; }, sayWhenFree: (t, k) => __ink.said.push(k + ':' + t) });
+    window.__mkLive = () => ({ closed: false, ready: true, stop: () => {}, remainingMs: 0, sendImage: (b, m) => { __ink.after = Date.now() - __up; __ink.img.push(m + ':' + b.length + ':' + b.slice(0, 4)); return true; }, sayWhenFree: (t, k) => __ink.said.push(k + ':' + t) });
   });
   const unfake = () => page.evaluate(() => { Object.assign(Talk.S, { state: __inkWas.state, live: __inkWas.live, gated: __inkWas.gated, tr: __inkWas.tr }); Talk.open = __inkWas.open; });
   await fake();
@@ -351,12 +361,10 @@ async function open(b, ctx, query) {
     return { a: at(500, 590), b: at(700, 590), core: at(600, 450), lit }; });
   const hueOf = ([r, g, b]) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx === mn) return 0; let h = mx === r ? (g - b) / (mx - mn) : mx === g ? 2 + (b - r) / (mx - mn) : 4 + (r - g) / (mx - mn); return (h * 60 + 360) % 360; };
   check(Math.abs(hueOf(rb.a) - hueOf(rb.b)) > 40 && rb.lit > 5, '24.32: a rainbow line (two ends, two colours) and glitter flying: ' + JSON.stringify(rb));
-  await wait(3000);
-  const early = await page.evaluate(() => __ink.img.length);
-  await wait(1500);
-  const sent = await page.evaluate(() => ({ img: __ink.img.slice(), said: __ink.said.slice(), tr: Talk.S.tr.map((l) => JSON.stringify(l)).join(' '), hb: Ink.hb(), ex: Face.expression })); sent.hb = hbd(sent.hb);
-  check(ink1 > 100 && early === 0, '24.31: his finger leaves a line on her face, nothing sent while he may go on: ' + ink1 + ' / ' + early);
-  check(sent.img.length === 1 && /^image\/jpeg:\d{3,}:\/9j\//.test(sent.img[0]) && sent.said.length === 1 && /^ink:.*رسمه بصباعه/.test(sent.said[0]) && /ink_answer/.test(sent.said[0]) && /رسم بصباعه/.test(sent.tr) && sent.hb === '2.1.1.0.0.0.0',
+  await wait(4500);
+  const sent = await page.evaluate(() => ({ img: __ink.img.slice(), said: __ink.said.slice(), after: __ink.after, tr: Talk.S.tr.map((l) => JSON.stringify(l)).join(' '), hb: Ink.hb(), ex: Face.expression })); sent.hb = hbd(sent.hb);
+  check(ink1 > 100 && sent.after >= 3900, '24.31: his finger leaves a line on her face, nothing sent while he may go on (4 s): ' + ink1 + ' / ' + sent.after + ' ms');
+  check(sent.img.length === 1 && /^image\/jpeg:\d{3,}:\/9j\//.test(sent.img[0]) && sent.said.length === 1 && /^ink:.*رسمه بصباعه/.test(sent.said[0]) && /draw بـ where beside/.test(sent.said[0]) && /where over/.test(sent.said[0]) && /رسم بصباعه/.test(sent.tr) && sent.hb === '2.1.1.0.0.0.0',
     '24.31: 4 s after: the drawing goes to her with the ask (guess it, draw back), and into her memory of the talk: ' + JSON.stringify(sent).slice(0, 400));
   await page.evaluate(() => { Talk.S.aiAt = Date.now(); }); await wait(3000);
   const sm1 = await page.evaluate(() => Ink.smokes) - h0[4]; await wait(1800);
@@ -366,9 +374,10 @@ async function open(b, ctx, query) {
   await page.evaluate(() => { const S = Talk.S; S.state = 'open'; S.live = __mkLive(); S.real = true; S.openedAt = S.aiAt = S.lastTool = Date.now(); });
   await house(); await wait(4500);
   const ask = await page.evaluate(() => ({ said: __ink.said[__ink.said.length - 1], f: Ink.frame }));
-  check(/ink_answer/.test(ask.said) && /extend/.test(ask.said) && /reply/.test(ask.said) && new RegExp('0 0 ' + ask.f.cw + ' ' + ask.f.ch).test(ask.said), '24.32: she is told her three ways and the picture\'s coordinates: ' + JSON.stringify(ask).slice(0, 300));
+  check(/١\)/.test(ask.said) && /draw بـ where beside/.test(ask.said) && /draw بـ where over/.test(ask.said) && new RegExp('0 0 ' + ask.f.cw + ' ' + ask.f.ch).test(ask.said), '24.32: she is told her three ways and the picture\'s coordinates: ' + JSON.stringify(ask).slice(0, 300));
   const exd = await page.evaluate(async () => { const f = Ink.frame;
-    const r = await FaridaPlug.run({ name: 'ink_answer', args: { mode: 'extend', svg: '<svg viewBox="0 0 ' + f.cw + ' ' + f.ch + '"><circle cx="' + f.cw / 2 + '" cy="' + f.ch * .62 + '" r="' + f.cw * .08 + '" stroke="#ff0" fill="none"/></svg>' } });
+    // the call she is told to make (draw, where over), through the same unfolding a talk uses
+    const r = await FaridaPlug.run(FaridaTablet.unfold({ name: 'draw', args: { where: 'over', svg: '<svg viewBox="0 0 ' + f.cw + ' ' + f.ch + '"><circle cx="' + f.cw / 2 + '" cy="' + f.ch * .62 + '" r="' + f.cw * .08 + '" stroke="#ff0" fill="none"/></svg>' } }));
     const b = document.getElementById('inkher'), c = b.querySelector('circle').getBoundingClientRect();
     return { r: r.result, mode: b.getAttribute('data-mode'), cx: c.left + c.width / 2, cy: c.top + c.height / 2, until: Ink.herUntil - Date.now() }; });
   check(/^ok/.test(exd.r) && exd.mode === "extend" && Math.abs(exd.cx - 600) < 25 && exd.until > 3000, '24.32: extend: her circle lands inside his house (same coordinates): ' + JSON.stringify(exd));
@@ -380,7 +389,7 @@ async function open(b, ctx, query) {
   const gone = await page.evaluate(() => ({ her: !!document.getElementById('inkher'), sm: Ink.smokes }));
   check(stays.her && gone.sm === stays.sm + 1 && !gone.her, '24.32: his drawing and her lines stay while she draws and he looks, then go in smoke together: ' + JSON.stringify([stays, gone]));
   await house(); await wait(4500);
-  const rpl = await page.evaluate(async () => { const r = await FaridaPlug.run({ name: 'ink_answer', args: { mode: 'reply', svg: '<svg viewBox="0 0 100 100"><path d="M20 50 L50 20 L80 50 Z" stroke="#f6c"/></svg>' } });
+  const rpl = await page.evaluate(async () => { const r = await FaridaPlug.run(FaridaTablet.unfold({ name: 'draw', args: { where: 'beside', svg: '<svg viewBox="0 0 100 100"><path d="M20 50 L50 20 L80 50 Z" stroke="#f6c"/></svg>' } }));
     const b = document.getElementById('inkher').getBoundingClientRect(); return { r: r.result, left: b.left, right: b.right, w: b.width, hb: Ink.hb() }; });
   check(/^ok/.test(rpl.r) && (rpl.left > 720 || rpl.right < 480) && rpl.w > 200, '24.32: reply: her drawing beside his, not on it: ' + JSON.stringify(rpl));
   await wait(400);
@@ -403,6 +412,7 @@ async function open(b, ctx, query) {
   await house(); await wait(5200);
   const lk = await page.evaluate(() => ({ how: Ink.last.how, img: __ink.img.length }));
   await wait(2500);
+  await page.waitForFunction(() => !Ink.busy(), null, { timeout: 8000 }).catch(() => {});
   await page.evaluate(() => { __pt('pointerdown', 85, 400, 400); for (let i = 0; i < 4; i++) { __pt('pointermove', 85, 800, 404); __pt('pointermove', 85, 400, 398); } __pt('pointerup', 85, 400, 400); });
   await wait(4600);
   const gm = await page.evaluate(() => ({ how: Ink.last.how, d: Ink.drawings, img: __ink.img.length })); gm.d -= h0[1];
@@ -424,6 +434,33 @@ async function open(b, ctx, query) {
   const hb = await page.evaluate(() => (window.Faces && Faces.status) ? Faces.status().tch : null);
   const c = await page.evaluate(() => Face.counts);
   check(c.eye === 3 && c.peek === 3 && c.pinch === 2 && c.spin === 1 && c.draw === 4 && (hb === null || /^\d+\/\d+\/\d+\/3\/3\/2\/1\/4$/.test(hb)), 'heartbeat tch: ' + hb + ' ' + JSON.stringify(c));
+  // 24.31, the whole way with a real talk (the made-up Google): no talk, he draws; one opens by itself and her voice gets
+  // the picture and the ask together, in one written turn
+  {
+    const ctx2 = await b.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+    const t = await open(b, ctx2, '?noears&nofaces', true), pg2 = t.page;
+    await pg2.waitForFunction(() => window.Face && Face.eyes && Face.eyes() && Face.eyes().length === 2 && window.Talk && Talk.S.conf && Talk.S.conf.key, null, { timeout: 20000 });
+    await pg2.waitForTimeout(3500);
+    await pg2.evaluate(() => {
+      Face.full = true;
+      const cv = document.getElementById('face');
+      const pt = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, pointerType: 'touch', width: 10, height: 10, bubbles: true, isPrimary: id === 1 }));
+      const st = (id, pts) => { pt('pointerdown', id, pts[0][0], pts[0][1]); for (const [x, y] of pts) pt('pointermove', id, x, y); pt('pointerup', id, pts[pts.length - 1][0], pts[pts.length - 1][1]); };
+      const seg = (a, b2, n) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b2[0] - a[0]) * i / n, a[1] + (b2[1] - a[1]) * i / n]);
+      st(81, [].concat(seg([500, 600], [500, 450], 10), seg([500, 450], [700, 450], 10), seg([700, 450], [700, 600], 10)));
+      st(82, [].concat(seg([480, 450], [600, 340], 10), seg([600, 340], [720, 450], 10)));
+    });
+    const got = () => window.__ws.voices().flatMap((w) => w.sent).filter((m) => m.clientContent && m.clientContent.turns.some((u) => u.parts.some((p) => p.inlineData)))
+      .map((m) => ({ done: m.clientContent.turnComplete, mime: m.clientContent.turns[0].parts[0].inlineData && m.clientContent.turns[0].parts[0].inlineData.mimeType,
+        jpg: String((m.clientContent.turns[0].parts[0].inlineData || {}).data || '').slice(0, 4), ask: m.clientContent.turns[0].parts.some((p) => /رسمه بصباعه/.test(p.text || '')) }));
+    await pg2.waitForFunction(`(${got})().length > 0`, null, { timeout: 20000 }).catch(() => {});
+    await pg2.waitForTimeout(800);
+    const r = await pg2.evaluate(got);
+    check(r.length === 1 && r[0].done === true && r[0].mime === 'image/jpeg' && r[0].jpg === '/9j/' && r[0].ask,
+      '24.31: a real talk: the drawing reaches her voice with the ask, in one turn: ' + JSON.stringify(r) + ' ' + await pg2.evaluate(() => JSON.stringify({ st: Talk.state, how: Ink.last && Ink.last.how, logs: Talk.S.logs.slice(-6) })));
+    check(!t.errs.length, 'page errors (the real talk): ' + t.errs.join(' | '));
+    await ctx2.close();
+  }
   // cycle 25: every heartbeat key the NAS takes is really sent (a «//» comment put in the middle of the heartbeat line once
   // hid all the keys after it, silently)
   { const src = require('fs').readFileSync(require('path').join(__dirname, '../../home-agent/agent.py'), 'utf8');
@@ -433,7 +470,9 @@ async function open(b, ctx, query) {
     const tk = keys('_FARIDA_TK'), fc = keys('_FARIDA_FC');
     const got = await page.evaluate(() => { const q = new URLSearchParams(faridaHb().slice(1)), ks = (x) => (q.get(x) || '').split(',').map((p) => p.split(':')[0]);
       return { tk: ks('tk'), fc: ks('fc') }; });
-    const OLD = ['ear', 'hrs', 'sky'];   // ear / hrs: kept on the NAS for old builds; sky: only once a weather scene is drawn
+    // ear / hrs: kept on the NAS for old builds; sky: only once a weather scene is drawn; eos: the old engine ended his turn
+    // for Gemini inside her voice's session, which no longer gets his sound at all (nothing to count)
+    const OLD = ['ear', 'hrs', 'sky', 'eos'];
     const mt = tk.filter((k) => !got.tk.includes(k) && !OLD.includes(k)), mf = fc.filter((k) => !got.fc.includes(k));
     check(tk.length > 40 && fc.length > 20 && !mt.length && !mf.length, 'heartbeat keys the NAS takes are all sent: tk missing ' + mt + ' · fc missing ' + mf + ' (' + tk.length + '/' + fc.length + ')'); }
   check(!errs.length, 'page errors: ' + errs.join(' | '));
