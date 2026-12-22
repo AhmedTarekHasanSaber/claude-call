@@ -10,6 +10,7 @@ const A = path.join(__dirname, "..", "app", "src", "main", "assets"), WEB = path
 const read = (p) => fs.readFileSync(p, "utf8");
 const SRC = { pen: read(path.join(A, "scribe.js")), live: read(path.join(WEB, "live.js")), core: read(path.join(WEB, "voice-core.js")), tab: read(path.join(A, "voice-tablet.js")), turn: read(path.join(A, "turn.js")),
   talk: fs.readFileSync(process.env.TALK_JS || path.join(A, "talk.js"), "utf8") };
+const CORE = (() => { const c = vm.createContext({}); vm.runInContext(read(path.join(A, "mind.js")), c, { filename: "mind.js" }); return c.MindCore; })();
 const CONFIG = JSON.parse(read(path.join(WEB, "config.json")));
 const flush = () => new Promise((r) => setImmediate(r));
 
@@ -197,7 +198,7 @@ function world(o) {
   win.Senses = any({ cam: "on", get seenAt() { return W.face ? win.performance.now() : W.seenAt == null ? -1e9 : W.seenAt; } });
   W.eyesLog = []; win.Face = any({ talk() {}, get mode() { return ""; }, MOODS: ["love", "happy", "wink"], moods: () => ["love", "happy", "wink", "funny"], names: [] });
   W.mind = []; win.Mind = any({ status: () => ({ f: 0, h: 0, s: 0 }), note: () => W.mindNote || "", whoIds: () => ["p1"], place: () => "home", keepHeard: () => false, talked: (x) => { W.mind.push(JSON.parse(JSON.stringify(x))); } });
-  win.MindCore = { addLine: (tr, who, txt, at) => { const l = tr[tr.length - 1]; if (l && l.who === who) l.text += txt; else tr.push({ who, text: txt, at }); } };
+  win.MindCore = CORE;   // mind.js's own (a stand-in here with other names for its fields hid that a broken line forgot the talk, Dec 22)
   if (o.before) o.before(win, W);
   vm.createContext(win);
   for (const k of ["live", "core", "tab", "pen", "turn", "talk"]) vm.runInContext(SRC[k], win, { filename: k + ".js" });

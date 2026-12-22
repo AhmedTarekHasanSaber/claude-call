@@ -1,7 +1,7 @@
 // Farida build 9 (Dec 20): the parts on her whole page, as the tablet loads them (index.html, the integrated assets), with
 // the NAS, the native bridge, the name check and Gemini Live faked:
 //   A. an OLD WebView: plug.js and every part (office, prayer, moments, body, morning, what's new) load, nothing missing,
-//      no error; plug sees the update 8 → 9;  B. her tools in a talk: the parts' tools are declared and answer
+//      no error; plug sees the update 8 → 9;  B. her tools in a talk: her short tools are declared; the parts' tools answer
 //      (prayer_times, how_are_you, whats_new);  C. office mode: mobile data → away; the house's tools refused without his
 //      face; no police act;  D. the what's-new gift opens at the first face after the update.
 // Run: node farida/tests/build9_ui.js   (also run by page_ui.js; prints «no errors»)
@@ -43,6 +43,7 @@ async function open(ctx, nas, query) {
           : o.op === 'act' ? { result: o.what === 'live_on' ? 'البث شغال على التلفزيون' : 'البث اتقفل' } : { ok: true };
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({ kind: 'devices' }, body)) });
       }
+      if (req.method() === 'POST' && q === 'farida/cmd') nas.posts = (nas.posts || []).concat([{ path: q, body: JSON.parse(req.postData() || '{}') }]);
       if (req.method() === 'POST') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
       if (q === 'farida/conf.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.conf) });
       if (q === 'farida/hb') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ t: Date.now() / 1000 }) });
@@ -68,19 +69,8 @@ async function open(ctx, nas, query) {
       pageError: (l) => window.__perr.push(l), ready: (i) => window.__ready.push(i), lux: () => -1, diagNow: () => {},
       tts: (t) => { window.__nat.push('tts ' + t); return true; }, ttsState: () => 'ar@com.test.tts',
       nasPost: (id, p, json) => { fetch('nas/' + p, { method: 'POST', body: json }).then(async (r) => window.__nasCb(id, r.status, await r.text())); } };
-    window.__ws = [];
-    class FakeWS {
-      constructor(url) { this.url = url; this.sent = []; this.readyState = 0; window.__ws.push(this); setTimeout(() => { this.readyState = 1; this.onopen && this.onopen(); }, 10); }
-      send(d) { const m = JSON.parse(d); this.sent.push(m); if (m.setup) setTimeout(() => this.recv({ setupComplete: {} }), 15); }
-      recv(m) { this.onmessage && this.onmessage({ data: JSON.stringify(m) }); }
-      shut(code, reason) { this.readyState = 3; this.onclose && this.onclose({ code, reason }); }
-      close() { if (this.readyState !== 3) this.shut(1000, ''); }
-    }
-    window.WebSocket = FakeWS;
-    window.__starts = [];
-    const st0 = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (when) { window.__starts.push(when || 0); return st0.apply(this, arguments); };
   });
+  await page.addInitScript(require('./fake_live.js'));   // Google's Live, both kinds of socket: her voice and her ears there
   await page.goto('https://farida.app/index.html' + (query == null ? '?noears' : query));
   return { page, errs };
 }
@@ -115,13 +105,10 @@ const feed = (page, kind, ms) => page.evaluate(([kind, ms]) => {
 }, [kind, ms]);
 async function silenceFor(page, ms) { for (let t = 0; t < ms; t += 100) { await feed(page, 'silence', 100); await page.waitForTimeout(100); } }
 const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 'speech', ms || 900); await silenceFor(page, 900); };
-const nws = (page) => page.evaluate(() => window.__ws.length);
-const toolCall = (page, name, args) => page.evaluate(([name, args]) => window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'c-' + name + Math.random(), name, args }] } }), [name, args]);
-const lastResp = async (page, name) => page.evaluate((name) => { const w = window.__ws[window.__ws.length - 1]; const r = w.sent.filter((m) => m.toolResponse).map((m) => m.toolResponse.functionResponses[0]).filter((x) => x.name === name); return r.length ? r[r.length - 1].response : null; }, name);
-const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array(n); for (let i = 0; i < n; i++) a[i] = Math.round(8000 * Math.sin(i * 2 * Math.PI * 220 / 24000));
-  let bin = ''; const u = new Uint8Array(a.buffer); for (let i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]);
-  window.__ws[window.__ws.length - 1].recv({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: btoa(bin) } }] } } }); });
-
+// a talk = the voice socket somebody spoke into (a ready one waits beside it, and her ears at Google have their own)
+const talks = (page) => page.evaluate(() => [window.Talk.state, window.__ws.voices().filter((w) => !w.waiting).length]);
+const toolCall = (page, name, args) => page.evaluate(([name, args]) => window.__ws.talk().recv({ toolCall: { functionCalls: [{ id: 'c-' + name + Math.random(), name, args }] } }), [name, args]);
+const lastResp = async (page, name) => page.evaluate((name) => { const w = window.__ws.talk(); const r = w.sent.filter((m) => m.toolResponse).reduce((a, m) => a.concat(m.toolResponse.functionResponses), []).filter((x) => x.name === name); return r.length ? r[r.length - 1].response : null; }, name);
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const conf = { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3 };
@@ -169,13 +156,17 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
 
   // ===== B. her name → a talk; the parts' tools are declared and answer
   nas.said = 'يا فريدة';
-  await say(page, 900); await page.waitForTimeout(600);
-  check(await nws(page) === 1, 'B: her name opens a talk');
-  const decl = await page.evaluate(() => { const s = window.__ws[0].sent.find((m) => m.setup); return ((s.setup.tools || [])[0] || {}).functionDeclarations.map((d) => d.name); });
-  for (const t of ['prayer_times', 'how_are_you', 'whats_new', 'house_status', 'remember'])
+  await say(page, 900);
+  await silenceFor(page, 1200);   // the mic goes on: his turn ends, her ears write it, her voice is asked
+  await page.waitForFunction(() => window.__ws.talk(), null, { timeout: 8000 }).catch(() => {});
+  const t1 = await talks(page);
+  check(t1[0] === 'open' && t1[1] === 1, 'B: her name opens a talk: ' + JSON.stringify(t1));
+  const decl = await page.evaluate(() => { const s = window.__ws.talk().sent.find((m) => m.setup); return ((s.setup.tools || [])[0] || {}).functionDeclarations.map((d) => d.name); });
+  // Dec 22: 13 tools; the parts' answers are folded into hers (show_screen, people) and still run when Google calls them (below)
+  for (const t of ['show_screen', 'people', 'house_status', 'send_command', 'stay_quiet'])
     check(decl.indexOf(t) >= 0, 'B: her tools include ' + t + ': ' + decl.join(','));
   check(new Set(decl).size === decl.length, 'B: no tool declared twice');
-  const sys = await page.evaluate(() => { const s = window.__ws[0].sent.find((m) => m.setup); return JSON.stringify(s.setup.systemInstruction || ''); });
+  const sys = await page.evaluate(() => { const s = window.__ws.talk().sent.find((m) => m.setup); return JSON.stringify(s.setup.systemInstruction || ''); });
   check(/الساعة/.test(sys), 'B: her prompt knows the time (plug\'s time line)');
   await toolCall(page, 'prayer_times', { which: 'next' }); await page.waitForTimeout(400);
   const pr = await lastResp(page, 'prayer_times');
@@ -199,7 +190,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   check(off.away === true && off.police === true && off.again === false, 'C: mobile data → away, a new face still gets the playful police act once a day (build 16): ' + JSON.stringify(off).slice(0, 300));
   await toolCall(page, 'house_status', {}); await page.waitForTimeout(600);
   const hs = await lastResp(page, 'house_status');
-  check(hs && !/^\s*$/.test(JSON.stringify(hs)) && await page.evaluate(() => !window.__nat.some((x) => /^post farida\/cmd/.test(x))), 'C: away, his face not seen: house_status refused, nothing sent: ' + JSON.stringify(hs).slice(0, 200));
+  check(hs && /مش قدامي/.test(JSON.stringify(hs)) && !(nas.posts || []).length && !(nas.devs || []).some((o) => o.op !== 'net'), 'C: away, his face not seen: house_status refused, nothing sent: ' + JSON.stringify(hs).slice(0, 200));
   // build 23: at work a name check needs someone around (a face in the last 2 min, or a voice right at her); the office's
   // refusals ride her heartbeat (`pol`)
   const pl = await page.evaluate(() => ({ near: FaridaPlug.policy('namecheck', { gated: false, burst: 'x1', first: true, near: true }), pol: Office.pol(), hb: Talk.hb().pol, refund: Office.refund('x1') }));
@@ -329,12 +320,12 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan' }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
   await page.waitForTimeout(800);
   const ofl5 = await page.evaluate(async () => {
-    const S = Talk.S; S.netDown = true; S.state = 'idle'; Talk.EARS.offUntil = 0; const eo = Talk.EARS.offUntil; const ws0 = window.__ws.length;
+    const S = Talk.S; S.netDown = true; S.state = 'idle'; Talk.EARS.offUntil = 0; const ws0 = window.__ws.voices().length; window.__wsMode = 'dead';
     S.cand = { id: 'by', from: Ears.n - 30, at: Ears.n - 30, next: 1e9, lastTo: Ears.n - 30, wins: 0, token: false, sent: false, ended: false };
     S.wakeText = 'فريدة الساعة كام';
     Spot._fire({ n: Ears.n, burst: S.cand.from });
     for (let i = 0; i < 40 && !window.__nat.some((x) => /^tts /.test(x)); i++) await new Promise((r) => setTimeout(r, 150));
-    return { tts: window.__nat.filter((x) => /^tts /.test(x)), note: (document.getElementById('note') || {}).textContent || '', ws: window.__ws.length - ws0, ofl: S.ofl, place: Office.place(), nd: S.netDown, ok: S.oflOk, by: S.oflBy, logs: S.logs.slice(-5).join(' | ') };
+    return { tts: window.__nat.filter((x) => /^tts /.test(x)), note: (document.getElementById('note') || {}).textContent || '', ws: window.__ws.voices().length - ws0, ofl: S.ofl, place: Office.place(), nd: S.netDown, ok: S.oflOk, by: S.oflBy, logs: S.logs.slice(-5).join(' | ') };
   });
   check(ofl5.ofl === 1 && ofl5.ok === 1 && ofl5.by === 'nas' && ofl5.ws === 0, 'I5: no internet: the house answers, no Live session: ' + JSON.stringify(ofl5));
   check(ofl5.tts.length === 1 && /الساعة 3:20/.test(ofl5.tts[0]) && /الساعة/.test(ofl5.note), 'I5: written under her eyes and said aloud by the tablet: ' + JSON.stringify(ofl5));
@@ -377,16 +368,16 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   const asked = (nas.think || []).map((x) => x.turns.slice(-1)[0].t);
   check(loc.mine === 2 && /^الساعة \d+:\d\d/.test(loc.time.text) && /الفجر|الضهر|العصر|المغرب|العشا|صلاة/.test(loc.pray.text) && loc.none.by !== 'tablet'
     && !asked.includes('فريدة الصلاة الجاية امتى') && asked.includes('فريدة الساعة كام') && /بكرة/.test((loc.direct || {}).text || '') && !loc.no.length && !loc.yes.length && /مواعيد الصلاة/.test(loc.all) && /المغرب/.test(loc.mg), 'I5c: no house: the tablet answers what it knows: ' + JSON.stringify(loc) + ' asked ' + JSON.stringify(asked));
-  nas.noNet = false; await page.evaluate(() => { Talk.S.netDown = false; });
+  nas.noNet = false; await page.evaluate(() => { Talk.S.netDown = false; window.__wsMode = 'ok'; });
   // I6. 24.3 («double click … تسكت لكن مش تبطل تسمع او حتي تكتب عالشاشه»): silent = no sound: her name still heard,
   //     the answer WRITTEN under her eyes, no Live session, nothing aloud
   const sil = await page.evaluate(async () => {
     const S = Talk.S; Shush.on('test'); S.state = 'idle'; Talk.WR.busy = false; window.__nat = window.__nat.filter((x) => !/^tts /.test(x));
-    const ws0 = window.__ws.length, c = { id: 'bz', from: Ears.n - 30, at: Ears.n - 30, next: 1e9, lastTo: Ears.n - 30, wins: 0, token: false, sent: false, ended: false };
+    Talk.dropWarm('test'); const ws0 = window.__ws.voices().length, c = { id: 'bz', from: Ears.n - 30, at: Ears.n - 30, next: 1e9, lastTo: Ears.n - 30, wins: 0, token: false, sent: false, ended: false };
     S.wakeText = 'فريدة فكريني بالاجتماع';
     Talk._wake(c, { from: c.from, to: Ears.n });
     for (let i = 0; i < 30 && !Talk.WR.lines; i++) await new Promise((r) => setTimeout(r, 150));
-    const r = { silw: S.silw, ws: window.__ws.length - ws0, lines: Talk.WR.lines || 0, tts: window.__nat.filter((x) => /^tts /.test(x)).length, st: S.state, silent: Shush.silent };
+    const r = { silw: S.silw, ws: window.__ws.voices().length - ws0, lines: Talk.WR.lines || 0, tts: window.__nat.filter((x) => /^tts /.test(x)).length, st: S.state, silent: Shush.silent };
     Shush.off('test'); return r;
   });
   check(sil.silw === 1 && sil.ws === 0 && sil.lines >= 1 && sil.tts === 0 && sil.st === 'idle', 'I6: silent: she still hears her name and answers in writing, no sound: ' + JSON.stringify(sil));
@@ -404,25 +395,34 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return { caught, again, far, pos: M.pos.length - p0, neg: M.neg.length - n0, miss: Sp.stats().miss };
   });
   check(ms.caught && !ms.again && !ms.far && ms.pos === 1 && ms.neg === 0 && ms.miss === 1, 'I7: a missed call is learnt as her name: ' + JSON.stringify(ms));
-  // I8. 24.6 (the tablet vs the phone): a talk Google drops (1011) comes back once at once with its context (resume),
-  //     told to go on; a second drop within a minute backs off. A new talk starts with no command «already sent».
+  // I8. 24.6 (the tablet vs the phone): a talk Google drops (1011) comes back once at once with its context and the words
+  //      still waiting for an answer; a second drop within a minute backs off. A new talk starts with no command «already sent».
   const rc = await page.evaluate(async () => {
-    const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.retryAt = 0;
-    S.state = 'idle'; await Talk.open(null, null, 'tap');
-    for (let i = 0; i < 40 && S.state !== 'open'; i++) await new Promise((r) => setTimeout(r, 100));
+    const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; S.asleep = false; window.__live.heard = 'احكيلي حدوتة'; window.__live.wait = 400;   // her answer after his words are written, as Google does
+    const wait = async (f) => { for (let i = 0; i < 60 && !f(); i++) await new Promise((r) => setTimeout(r, 100)); };
+    const talks = () => window.__ws.voices().filter((w) => !w.waiting).length;
+    const hear = async (kind, ms) => { const n = 320, t = Date.now(); while (Date.now() - t < ms) { const x = new Float32Array(n * 5); if (kind) for (let i = 0; i < x.length; i++) x[i] = .22 * Math.sin(i * 2 * Math.PI * 180 / 16000) + .08 * Math.sin(i * 2 * Math.PI * 540 / 16000); Ears.push(x, 16000); await new Promise((r) => setTimeout(r, 100)); } };
+    const sentText = (w) => window.__ws.told(w);
+    S.state = 'idle'; await Talk.open(null, null, 'tap'); await wait(() => S.state === 'open');
+    await hear(false, 300); await hear(true, 900); await hear(false, 2500);
+    const first = window.__ws.talk(); const heard = sentText(first);
+    window.__live.auto = false; window.__live.heard = 'وبعدين حصل ايه';
+    await hear(false, 300); await hear(true, 900); await hear(false, 1500);
+    await wait(() => /وبعدين حصل ايه/.test(sentText(first)));
     S.sentCmds = ['x']; S.ownerSaid = 'y';
-    const n0 = window.__ws.length, r0 = S.retries || 0;
+    const n0 = talks(), r0 = S.retries || 0;
     Talk.failed(1011, 'internal', false, true);
-    for (let i = 0; i < 40 && !(window.__ws.length > n0 && S.state === 'open'); i++) await new Promise((r) => setTimeout(r, 100));
-    const w = window.__ws[window.__ws.length - 1], setup = (w.sent.find((m) => m.setup) || {}).setup || {};
-    const kick = JSON.stringify(w.sent.filter((m) => m.clientContent || m.realtimeInput && m.realtimeInput.text));
-    const back = { opened: window.__ws.length - n0, st: S.state, why: S.openWhy, retries: (S.retries || 0) - r0, kept: S.sentCmds.length, kick: /قطع ثانية/.test(kick), off: S.offUntil };
+    await wait(() => talks() > n0 && S.state === 'open'); await wait(() => /وبعدين حصل ايه/.test(sentText(window.__ws.talk())));
+    const w = window.__ws.talk(), sys = JSON.stringify(((w.sent.find((m) => m.setup) || {}).setup || {}).systemInstruction || '');
+    const back = { heard: /احكيلي حدوتة/.test(heard), opened: talks() - n0, st: S.state, why: S.openWhy, retries: (S.retries || 0) - r0, kept: S.sentCmds.length,
+      ctx: /في وسط كلام/.test(sys) && /احكيلي حدوتة/.test(sys), again: (sentText(w).match(/وبعدين حصل ايه/g) || []).length, off: S.offUntil };
+    window.__live.auto = true; window.__live.heard = 'يا فريدة'; window.__live.wait = 60;
     Talk.failed(1011, 'internal', false, true);
     back.second = S.offWhy; S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; Talk.close('test');
     S.sentCmds = ['x']; await Talk.open(null, null, 'tap'); back.fresh = S.sentCmds.length; Talk.close('test');
     return back;
   });
-  check(rc.opened === 1 && rc.why === 'reconnect' && rc.retries === 1 && rc.kept === 1 && rc.kick && !rc.off, 'I8: a dropped talk comes back once with its context: ' + JSON.stringify(rc));
+  check(rc.heard && rc.opened === 1 && rc.why === 'reconnect' && rc.retries === 1 && rc.kept === 1 && rc.ctx && rc.again === 1 && !rc.off, 'I8: a dropped talk comes back once with its context and his words: ' + JSON.stringify(rc));
   check(rc.second === 'backoff' && rc.fresh === 0, 'I8: a second drop backs off; a new talk has no «already sent»: ' + JSON.stringify(rc));
   // I9. 24.7 («عايز تحكمات اكتر … من farida mobile»): his phone's tune reaches her with her conf (idle, barge, minutes,
   //     sky, anims, greetings) and his commands run ONCE each (silent, show, say), the last id kept and sent back (`act`)
@@ -443,34 +443,49 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   nas.conf = Object.assign({}, conf, { tune: {}, acts: [{ id: 5, cmd: 'say', arg: 'العشا جاهز' }] });
   const sy = await page.evaluate(async () => {
     const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.state = 'idle'; S.asleep = false;
-    const n0 = window.__ws.length; await Talk.loadConf();
-    for (let i = 0; i < 40 && !(window.__ws.length > n0 && S.state === 'open'); i++) await new Promise((r) => setTimeout(r, 100));
-    const w = window.__ws[window.__ws.length - 1], said = JSON.stringify(w ? w.sent : []);
-    const r = { opened: window.__ws.length - n0, why: S.openWhy, words: /العشا جاهز/.test(said), idle: S.idleMs, sky: FaridaSky.on, fx: Fx.idleScale };
+    const talks = () => window.__ws.voices().filter((w) => !w.waiting).length;
+    const n0 = talks(); await Talk.loadConf();
+    for (let i = 0; i < 40 && !(talks() > n0 && S.state === 'open'); i++) await new Promise((r) => setTimeout(r, 100));
+    const w = window.__ws.talk(), said = window.__ws.told(w);
+    const r = { opened: talks() - n0, why: S.openWhy, words: /العشا جاهز/.test(said), idle: S.idleMs, sky: FaridaSky.on, fx: Fx.idleScale };
     Talk.close('test'); return r;
   });
   check(sy.opened === 1 && sy.why === 'phone' && sy.words && sy.idle === 15000 && sy.sky === true && sy.fx === 1, 'I9: «say» from his phone opens a talk with his words; an empty tune = the defaults: ' + JSON.stringify(sy));
-  // I10. 24.8 («بترد ببطئ شديد»): a voice at her while the NAS checks her name: the Live session connects AT ONCE (warm);
-  //      her name then opens a talk on it (no second connect); one warm per 15 s; a tap drops an unused one
+  // I10. 24.8 («بترد ببطئ شديد»): with someone around one session waits, connected (Dec 22: before any voice, and a tap takes
+  //      it too); her name then opens a talk on it (no second connect); never a second one, never when nobody is around,
+  //      silent or with the mic closed (an unused one is dropped then)
   nas.conf = Object.assign({}, conf, { tune: {}, acts: [] });
   const wa = await page.evaluate(async () => {
-    const S = Talk.S; Shush.off('test'); S.offUntil = 0; S.offWhy = ''; S.state = 'idle'; S.asleep = false; S.warmAt = 0; S.onWake = [];
+    const S = Talk.S; Shush.off('test'); Talk.close('test'); S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; S.state = 'idle'; S.asleep = false; S.onWake = [];
     await Talk.loadConf();
-    const n0 = window.__ws.length, r = { made: Talk.warmUp({ near: true, face: false }) };
-    r.again = Talk.warmUp({ near: true, face: false });
-    for (let i = 0; i < 30 && S.warm && S.warm.ok == null; i++) await new Promise((ok) => setTimeout(ok, 100));
-    r.ok = S.warm && S.warm.ok; r.ws1 = window.__ws.length - n0;
+    const V = () => window.__ws.voices().length, wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); };
+    const fresh = () => { Talk.dropWarm('test'); S.warmAt = 0; S.warmOff = 0; };
+    const r = {}, seen = Senses.seenAt;
+    fresh(); Senses.seenAt = -1e9; S.nearAt = 0; r.why = Talk.warmNo(); r.alone = Talk.warmUp();   // nobody around
+    fresh(); S.nearAt = Date.now();                                                              // a voice right at her
+    let n0 = V(); const used0 = S.warmUsed;
+    r.made = Talk.warmUp(); r.again = Talk.warmUp();
+    await wait(() => !S.warm || S.warm.ok != null);
+    r.ok = S.warm && S.warm.ok; r.ws1 = V() - n0; let live = S.warm && S.warm.live; r.only = window.__ws.voices()[V() - 1].sent.every((m) => m.setup);
     await Talk.open(Ears.n, null, 'her name');
-    r.ws2 = window.__ws.length - n0; r.st = S.state; r.used = S.warmUsed; r.hb = Talk.hb().wrm; r.lat = Talk.hb().lat;
-    Talk.close('test'); S.state = 'idle'; S.warmAt = 0;
-    Talk.warmUp({ near: false, face: true }); const w2 = S.warm && S.warm.live;
-    await Talk.open(null, null, 'tap'); r.dropped = S.warmDrop; r.w2closed = !!(w2 && w2.closed); r.ws3 = window.__ws.length - n0;
+    r.ws2 = V() - n0; r.same = !!live && S.live === live; r.st = S.state; r.used = S.warmUsed - used0; r.hb = Talk.hb().wrm; r.lat = Talk.hb().lat;
     Talk.close('test');
-    r.far = (S.warmAt = 0, Talk.warmUp({ near: false, face: false }));
+    fresh(); S.nearAt = Date.now(); Talk.warmUp(); await wait(() => !S.warm || S.warm.ok != null); live = S.warm && S.warm.live; n0 = V();
+    await Talk.open(null, null, 'tap'); r.tap = !!live && S.live === live && V() === n0; Talk.close('test');
+    const gone = async (close, open) => {   // the mic closed / silent: the ready one goes, none is made
+      fresh(); S.nearAt = Date.now(); Talk.warmUp(); const l = S.warm && S.warm.live; close(); await wait(() => !S.warm);
+      const x = { dropped: !!l && !S.warm && l.closed === true, made: Talk.warmUp(), why: Talk.warmNo() }; open(); return x;
+    };
+    const chip = () => document.getElementById('mins').click();
+    r.mic = await gone(chip, chip);
+    r.sil = await gone(() => Shush.on('test'), () => Shush.off('test'));
+    Senses.seenAt = seen; S.nearAt = 0; fresh();
     return r;
   });
-  check(wa.made && !wa.again && wa.ok && wa.ws1 === 1 && wa.ws2 === 1 && wa.st === 'open' && wa.used >= 1 && /^\d+\.1\.\d+$/.test(wa.hb) && !wa.far, 'I10: her name opens on the warm session: ' + JSON.stringify(wa));
-  check(wa.dropped >= 1 && wa.w2closed && wa.ws3 === 3, 'I10: a tap drops the unused warm session: ' + JSON.stringify(wa));
+  check(wa.why === 'alone' && wa.alone === false, 'I10: no session made with nobody around: ' + JSON.stringify(wa));
+  check(wa.made && !wa.again && wa.ok && wa.ws1 === 1 && wa.only && wa.ws2 === 1 && wa.same && wa.st === 'open' && wa.used === 1 && /^\d+\.[1-9]\d*\.\d+\.[01]\.[\w-]+$/.test(wa.hb) && wa.lat.split('.').length === 3, 'I10: her name opens on the warm session: ' + JSON.stringify(wa));
+  check(wa.tap, 'I10: a tap opens on the ready session too: ' + JSON.stringify(wa));
+  check(wa.mic.dropped && wa.mic.made === false && wa.mic.why === 'mic' && wa.sil.dropped && wa.sil.made === false && wa.sil.why === 'silent', 'I10: the mic closed / silent: the unused session is dropped, none made: ' + JSON.stringify(wa));
   // I11. 24.9 («كل ما حد يقولها اعملي حاجه … تقول بعته»، «اكس او و مظهرش حاجه»، «مش عارفه تعمل اشكال بوشها مع الاطفال»):
   //      her own tools come first; send_command is for the house only and a «command» about her face / screen / game is
   //      kept on the tablet (not posted) with the tool to call; make_faces plays a little show
@@ -481,26 +496,34 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     const n0 = (window.__posts || []).length;
     const r = await Talk.tool({ name: 'send_command', args: { command: 'نلعب اكس او على الشاشة' } });
     const fx0 = Fx.count; const mf = Talk.makeFaces('funny'); await new Promise((ok) => setTimeout(ok, 2200));
-    return { first: names[0], mfIdx: names.indexOf('make_faces'), scIdx: names.indexOf('send_command'), house: /للبيت بس/.test(sc.description || ''), asks,
+    return { first: names[0], mfIdx: names.indexOf('make_faces'), scIdx: names.indexOf('send_command'), house: /للبيت/.test(sc.description || '') && /مش لحاجة بوشك أو على شاشتك/.test(sc.description || ''), asks,
       res: JSON.stringify(r), mf: mf.result, fx: Fx.count - fx0, hb: [Talk.hb().nsc, Talk.hb().mfc] };
   });
   check(tl.first !== 'desk' && tl.mfIdx >= 0 && tl.mfIdx < tl.scIdx && tl.house, 'I11: her tools first, send_command for the house only: ' + JSON.stringify(tl));
   check(JSON.stringify(tl.asks) === JSON.stringify(['tictactoe', 'draw', 'make_faces', 'make_faces', 'take_photo', '', '']) && /tictactoe/.test(tl.res) && !/بعت/.test(tl.res.replace('ماتبعتيش', '').replace('«بعته»', '')), 'I11: a game / a face asked as a «command» is hers: ' + JSON.stringify(tl));
   check(tl.mf === 'ok' && tl.fx >= 2 && tl.hb[0] >= 1 && tl.hb[1] >= 1, 'I11: make_faces plays a show: ' + JSON.stringify(tl));
-  // I14. 24.12 (the main chat: the phone's voice is «احلي بكتير وواقعي و تفاعلي اكتر»، «شغلي زوتوبيا» failed on her and
-  //      worked on the phone, «بيعلق كتير اوي»): her session is set up as the phone's (live.js's own setup: model list,
-  //      voice, VAD, transcription; the phone's dial prompt; the phone's tools with their descriptions), only her tools
-  //      and the sliding window added; a film / cartoons / the cameras on the TV go to the house like from his phone
+  // I14. 24.12 (the main chat: the phone's voice is «احلي بكتير وواقعي و تفاعلي اكتر», «شغلي زوتوبيا» failed on her and
+  //      worked on the phone, «بيعلق كتير اوي»). Dec 22 (she said goodbye by herself, answered late): no longer the phone's
+  //      whole call setup, but her own short prompt + 13 tools; still the phone's: the voices, the Egyptian dialect and
+  //      lessons, the house's tools in their own words; her turns are marked by the tablet; a film / cartoons / the cameras
+  //      on the TV go to the house like from his phone
   const eq = await page.evaluate(async () => {
-    const r = {}, FV = window.FaridaVoice || window.FV || null;
+    const r = {}, FV = window.FaridaVoice;
+    r.missing = FaridaTablet.missing();   // what her prompt and tools count on in the phone's file
     const x = FaridaTablet.setupExtra('gemini-2.5-flash-native-audio-preview-12-2025', 'ar');
     r.keys = Object.keys(x).sort().join(',');
-    { const a = x.realtimeInputConfig.automaticActivityDetection; r.vad = a.startOfSpeechSensitivity + '.' + a.silenceDurationMs; }   // Dec 22: the room's VAD (not the phone's)
-    const d = x.tools[0].functionDeclarations, dial = (window.FaridaVoice || {}).DIAL_TOOLS[0].functionDeclarations;
-    r.dialSame = dial.every((t) => { const m = d.find((y) => y.name === t.name); return m && !m.behavior && JSON.stringify(m.parameters) === JSON.stringify(t.parameters) && (m.description || '').endsWith(t.description || ''); });
+    r.marks = x.realtimeInputConfig.automaticActivityDetection.disabled;
+    r.think = x.generationConfig.thinkingConfig.thinkingBudget;
+    r.lang = FaridaTablet.setupExtra('gemini-4-live', 'ar').generationConfig.speechConfig.languageCode;
+    const d = x.tools[0].functionDeclarations, dial = FV.DIAL_TOOLS[0].functionDeclarations;
+    r.names = d.map((y) => y.name).join(',');
+    r.house = ['desk', 'house_status', 'device_internet', 'send_command'].every((n) => { const t = dial.find((y) => y.name === n), m = d.find((y) => y.name === n); return !!(t && m && JSON.stringify(m.parameters) === JSON.stringify(t.parameters) && (n === 'send_command' || m.description === t.description)); });
     r.noFlags = d.every((y) => !y.behavior);
-    const p = FaridaTablet.prompt('Aoede', 'ar', ''), core = FaridaTablet.apply(FaridaVoice.dialPrompt('Aoede'));
-    r.core = core.split('\n').filter((l) => l.length > 30 && !/المرة دي/.test(l)).every((l) => p.includes(l));   // the hello / goodbye line is picked at random each time r.lock = /RESPOND IN EGYPTIAN/.test(p);
+    const p = FaridaTablet.prompt('Aoede', 'ar', 'يا باشا');
+    const egy = ['اتكلم باللهجة المصرية العامية بس', 'النطق قاهري', 'ممنوع لهجات تانية', 'كل اللي بتكتبه بيتقال بصوت'];
+    const lessons = FV.STYLE_NOTES.filter((l) => !/مكالم|التليفون|تقرير|التقارير|submit_answer|end_call|الوداع|ودّع|توديع|التحية|بتسلّم|«ألو|القرار|الزرار|الخط |«بعته/.test(l));
+    r.prompt = { egy: egy.filter((l) => !p.includes(l)), lessons: lessons.length, lost: lessons.filter((l) => !p.includes(l.split('بيكلم صاحبه في التليفون').join('بيكلم صاحبه وش لوش').split('صاحب التليفون').join('صاحب البيت'))).length,
+      name: p.includes(FV.aiName('Aoede')), call: p.includes('يا باشا'), lock: /RESPOND IN EGYPTIAN/.test(p), end: /end_call/.test(p) };
     r.models = JSON.stringify(Talk.S.models.slice(0, 3));
     window.__posts = []; Talk.S.sentCmds = [];
     r.z = JSON.stringify(await Talk.tool({ name: 'send_command', args: { command: 'شغّل كرتون زوتوبيا على التلفزيون' } }));
@@ -509,27 +532,54 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return r;
   });
   const zc = (nas.posts || []).filter((x) => x.path === 'farida/cmd').map((x) => x.body && x.body.text);
-  check(eq.keys === 'contextWindowCompression,realtimeInputConfig,tools' && eq.vad === 'START_SENSITIVITY_LOW.1100' && eq.dialSame && eq.noFlags && eq.core && !eq.lock, 'I14: her session set up as the phone\'s: ' + JSON.stringify(eq));
-  check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 3, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
+  check(eq.keys === 'contextWindowCompression,generationConfig,realtimeInputConfig,tools' && eq.marks === true && eq.think === 0 && eq.lang === 'ar-EG' && eq.house && eq.noFlags
+    && eq.names === 'make_faces,face,play,draw,take_photo,show_screen,tv,people,send_command,desk,house_status,device_internet,stay_quiet', 'I14: her session: her 13 tools, the house\'s as the phone\'s, her turns marked by the tablet: ' + JSON.stringify(eq));
+  check(!eq.missing.length && !eq.prompt.egy.length && eq.prompt.lessons > 0 && !eq.prompt.lost && eq.prompt.name && eq.prompt.call && !eq.prompt.lock && !eq.prompt.end, 'I14: the phone\'s dialect and lessons in her prompt: ' + JSON.stringify(eq.missing) + ' ' + JSON.stringify(eq.prompt));
+  check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && zc.length === 2 && /زوتوبيا/.test(zc[0]) && /الكاميرات/.test(zc[1]) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 3, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
   // I16. night 1: her welcome grows with how long he was away
   const wk = await page.evaluate(() => [2 * 60000, 10 * 60000, 45 * 60000, 3 * 3600000 + 1].map((ms) => FaridaAlive.welcomeKind(ms)));
   check(JSON.stringify(wk) === JSON.stringify(['welcome', 'welcome', 'missed', 'balloons']), 'I16: her welcome grows with his time away: ' + JSON.stringify(wk));
-  // I15. night 1 (Dec 21, `hng` 10 and no measured reply): a late transcript is not a hang; a real one gets ONE nudge
-  const hk = await page.evaluate(async () => {
-    const S = Talk.S, said = [], now = Date.now(), live = { remainingMs: 0, closed: false, say: (t) => said.push(t) };
-    S.hk = { real: 0, late: 0, nudged: 0, saved: 0 };
-    S.herDoneAt = now - 9000; S.aiAt = now - 9500; S.meFirst = now - 8500; S.meAt = now - 8100; S.meWords = 'ايه الجو';
-    Talk.hangKind(live);                                   // late: his words' transcript came 0.5 s after her turn
-    S.herDoneAt = now - 20000; S.aiAt = now - 20000; S.meFirst = now - 9000; S.meWords = 'شغلي الكرتون يا فريدة';
-    Talk.hangKind(live);                                   // real: nudged once
-    S.meWords = 'اه'; Talk.hangKind(live);                 // real but one word: counted, not nudged
-    S.aiAt = now - 60000; S.meWords = 'الماتش النهارده الساعة تسعة'; Talk.hangKind(live);   // a TV a minute after she spoke, no name: not nudged
-    S.aiAt = Date.now() + 10; await new Promise((ok) => setTimeout(ok, 700));
-    Talk.applyTune({ nudge: false }); S.aiAt = Date.now() - 20000; S.meFirst = Date.now() - 9000; S.herDoneAt = Date.now() - 20000; S.meWords = 'يا فريدة شغلي الكرتون'; Talk.hangKind(live);   // his phone turned the nudge off
-    Talk.applyTune({ nudge: true });
-    return { hk: Talk.hb().hgk, said };
-  });
-  check(hk.hk === '4.1.1.1' && hk.said.length === 1 && /ردي عليه/.test(hk.said[0]) && /فاسكتي/.test(hk.said[0]), 'I15: a late transcript is no hang, a real one nudged once: ' + JSON.stringify(hk));
+  // I15. night 1 (Dec 21, `hng` 10 and no measured reply): a late transcript is not a hang (now: she is asked once his words
+  //      are written); a real one (her name, then nothing from her) gets ONE nudge, a TV's turn none, his phone can turn
+  //      the nudge off (tune `nudge`, «تفوق لوحدها لو سكتت»)
+  const asks = () => page.evaluate(() => { const w = window.__ws.talk(); return w ? w.sent.filter((m) => m.clientContent && m.clientContent.turnComplete).map((m) => m.clientContent.turns.map((t) => t.parts.map((p) => p.text || '').join(' ')).join(' ')) : []; });
+  const nothing = () => page.evaluate(() => { const w = window.__ws.talk(); w.recv({ serverContent: { generationComplete: true } }); w.recv({ serverContent: { turnComplete: true } }); });
+  const askedN = (n) => page.waitForFunction((n) => { const w = window.__ws.talk(); return Talk.state === 'open' && w && w.sent.filter((m) => m.clientContent && m.clientContent.turnComplete).length >= n; }, n, { timeout: 8000 }).catch(() => {});
+  const byName = async (words) => {   // «يا فريدة …» as his voice: the talk her name opened, his turn, her ears write it
+    await page.evaluate((w) => { Talk.close('test'); const S = Talk.S; Shush.off('test'); S.asleep = false; S.offUntil = 0; S.offWhy = ''; S.retryAt = 0; window.__live.auto = false; window.__live.heard = w; }, words);
+    await silenceFor(page, 500);
+    const from = await page.evaluate(() => Ears.n);
+    await feed(page, 'speech', 900);
+    await page.evaluate((from) => { Talk.open(from, null, 'her name'); }, from);
+    await silenceFor(page, 1600); await askedN(1);
+  };
+  await byName('يا فريدة شغلي الكرتون');
+  const h0 = await page.evaluate(() => Talk.S.hangs);
+  await page.evaluate(() => window.__ws.talk().answer(''));
+  await silenceFor(page, 1500);
+  const one = { asks: await asks(), hangs: await page.evaluate(() => Talk.S.hangs) - h0 };
+  await page.evaluate(() => { window.__live.heard = 'الماتش النهارده الساعة تسعة'; });   // a TV after she answered, no name
+  await silenceFor(page, 300); await feed(page, 'speech', 900); await silenceFor(page, 1600); await askedN(2);
+  await nothing(); await silenceFor(page, 700);
+  one.tv = await asks();
+  check(one.asks.length === 1 && /شغلي الكرتون/.test(one.asks[0]) && one.hangs === 0 && one.tv.length === 2 && !/ردّي عليا/.test(one.tv.join()), 'I15: an answered turn is no hang; a TV she keeps quiet on is not nudged: ' + JSON.stringify(one));
+  await byName('يا فريدة شغلي الكرتون');
+  await nothing(); await askedN(2); await silenceFor(page, 500);
+  const two = { first: await asks() };
+  await nothing(); await silenceFor(page, 700);
+  two.after = await asks(); two.st = await page.evaluate(() => [Talk.state, Talk.S.lastEnd]);
+  check(two.first.length === 2 && /ردّي عليا/.test(two.first[1]) && /شغلي الكرتون/.test(two.first[1]) && two.after.length === 2 && two.st[0] === 'idle' && two.st[1] === 'not for her', 'I15: a real one nudged once, with his words: ' + JSON.stringify(two));
+  nas.conf = Object.assign({}, conf, { tune: { nudge: false }, acts: [] });   // his phone turned the nudge off (her conf from the NAS)
+  await page.evaluate(() => Talk.loadConf());
+  await byName('يا فريدة شغلي الكرتون');
+  await nothing(); await silenceFor(page, 1200);
+  const off2 = await asks();
+  const nudgeOff = await page.evaluate(() => Talk.S.tune.nudge);
+  nas.conf = Object.assign({}, conf, { tune: {}, acts: [] });
+  await page.evaluate(async () => { await Talk.loadConf(); Talk.close('test'); window.__live.auto = true; window.__live.heard = 'يا فريدة'; });
+  check(nudgeOff === false && off2.length === 1, 'I15: his phone turned the nudge off: no nudge: ' + JSON.stringify([nudgeOff, off2.length, off2.slice(-1)]));
+  const hgk = await page.evaluate(() => Talk.hb().hgk);   // the NAS and his phone's card («سرعة ردها») count the hangs from it
+  check(/^\d+\.\d+\.\d+\.\d+$/.test(hgk || ''), 'I15: her heartbeat counts the hangs for his phone (hgk): ' + JSON.stringify(hgk));
   // I12. 24.10 («يفتحلي الصور اللي اخدها للشخص ده … و يسمحلي امسح منهم»): each look carries its key to the NAS (lk), and a
   //      look his phone removed (the NAS's `drop`) goes from her too, never the last one
   const lk = await page.evaluate(() => {
@@ -583,21 +633,25 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return r;
   });
   check(JSON.stringify(pk.has) === '[true,false,true]' && pk.n === pk.max - 1 && pk.goneOut && JSON.stringify(pk.drop) === '["lzz1"]' && JSON.stringify(pk.gotK) === '["lzz2"]', 'I12d: the NAS\'s pictures say which looks need one; the unpictured look goes first: ' + JSON.stringify(pk));
-  // I12e. Dec 22 (he said «كل م ليان بنتي الصغيره تقولها العبي معايا اشكال بوشك تقولها مع السلامه»): someone in front still
-  //       talking to her, no goodbye of theirs: end_call is refused (she asks again or plays); after «مع السلامة» it goes
-  const kt = await page.evaluate(async () => {
-    const S = Talk.S, tr0 = S.tr, tk = Faces.S.tracks, n0 = tk.length, r = {};
-    tk.push({ tid: 'kt', box: { x: 0, y: 0, w: 10, h: 10 }, embs: [], last: Date.now() });
-    try {
-      S.tr = [{ r: 'he', t: 'العبي معايا اشكال بوشك', at: Date.now() }];
-      r.kid = await Talk.tool({ name: 'end_call', args: {} });
-      S.tr = [{ r: 'he', t: 'خلاص يا فريده مع السلامه', at: Date.now() }];
-      r.bye = await Talk.tool({ name: 'end_call', args: {} });
-    } finally { tk.length = n0; S.tr = tr0; }
-    r.kept = S.byeKept;
-    return r;
-  });
-  check(/مش دلوقتي/.test(JSON.stringify(kt.kid)) && kt.bye === 'ok' && kt.kept >= 1, 'I12e: a child still talking to her: no goodbye; after his goodbye: yes: ' + JSON.stringify(kt));
+  // I12e. Dec 22 (he said «كل م .. بنتي الصغيره تقولها العبي معايا اشكال بوشك تقولها مع السلامه»): someone still talking to
+  //       her, no goodbye of theirs: nothing closes the talk (no end_call is declared, one Google calls anyway does nothing,
+  //       and neither does her own «مع السلامة»); after HIS «مع السلامة», answered, it closes
+  await page.evaluate(() => { Talk.close('test'); const S = Talk.S; Shush.off('test'); S.asleep = false; S.offUntil = 0; S.offWhy = ''; window.__live.auto = true; window.__live.heard = 'العبي معايا اشكال بوشك'; window.__live.said = 'مع السلامة'; });
+  await silenceFor(page, 500);
+  const from12 = await page.evaluate(() => Ears.n);
+  await feed(page, 'speech', 900);
+  await page.evaluate((from) => { Talk.open(from, null, 'her name'); }, from12);
+  await silenceFor(page, 3000);
+  const kt = { asked: await asks() };
+  await toolCall(page, 'end_call', {}); await silenceFor(page, 700);
+  kt.end = await lastResp(page, 'end_call');
+  kt.kid = await page.evaluate(() => [Talk.state, Talk.S.lastEnd]);
+  kt.hers = await page.evaluate(() => (Talk.S.tr || []).some((x) => x.r === 'she' && /مع السلامة/.test(x.t)));   // she did say it
+  await page.evaluate(() => { window.__live.heard = 'خلاص يا فريده مع السلامه'; });
+  await silenceFor(page, 300); await feed(page, 'speech', 900); await silenceFor(page, 3500);
+  kt.bye = await page.evaluate(() => [Talk.state, Talk.S.lastEnd]);
+  await page.evaluate(() => { window.__live.heard = 'يا فريدة'; window.__live.said = 'حاضر'; });
+  check(/اشكال بوشك/.test(kt.asked.join()) && /ماتقوليش حاجة/.test(JSON.stringify(kt.end)) && kt.hers && kt.kid[0] === 'open' && kt.bye[0] === 'idle' && kt.bye[1] === 'goodbye', 'I12e: a child still talking to her: no goodbye; after his goodbye: yes: ' + JSON.stringify(kt));
   // I12c. 24.14 («الكاميرا الاماميه فقط … مش الخلفيه ابدا»): a back camera that opens is closed and the front one opened
   const fc = await page.evaluate(async () => {
     const md = navigator.mediaDevices, g0 = md.getUserMedia, e0 = md.enumerateDevices, asked = [], stopped = [];
@@ -613,7 +667,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   //      a tap on the minutes chip closes her mic (her ears drop everything), a tap opens it; no talk opens from that tap
   const mu = await page.evaluate(async () => {
     const el = document.getElementById('mins'), r = {};
-    const st0 = Talk.S.state, n0 = Ears.n;
+    const st0 = Talk.S.state, n0 = Ears.n; r.n0 = +Talk.hb().mut.split('.')[1];   // I10 tapped the chip before
     el.click(); await new Promise((ok) => setTimeout(ok, 200));
     r.off = Ears.muted; r.cls = el.classList.contains('off'); r.txt = el.textContent; r.pe = getComputedStyle(el).pointerEvents;
     const d0 = Ears.mutedDrop; Ears.feed ? 0 : 0;
@@ -626,8 +680,8 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     return r;
   });
   check(mu.tapSame, 'I15: a closed mic is not a dead mic (the worklet stays): ' + JSON.stringify(mu));
-  check(mu.off && mu.cls && mu.txt === 'المايك مقفول' && mu.pe === 'auto' && mu.kept === '1' && mu.hb1 === '1.1' && mu.state, 'I15: a tap closes her mic: ' + JSON.stringify(mu));
-  check(mu.on && mu.hb2 === '0.2', 'I15: a tap opens it again: ' + JSON.stringify(mu));
+  check(mu.off && mu.cls && mu.txt === 'المايك مقفول' && mu.pe === 'auto' && mu.kept === '1' && mu.hb1 === '1.' + (mu.n0 + 1) && mu.state, 'I15: a tap closes her mic: ' + JSON.stringify(mu));
+  check(mu.on && mu.hb2 === '0.' + (mu.n0 + 2), 'I15: a tap opens it again: ' + JSON.stringify(mu));
   // I16. 24.15 («زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص … عدسه كده كانها محقق»): conf.meet makes her
   //      wait for that person; the next clear face (not his) becomes them with his words about them; the lens shows
   const me = await page.evaluate(async () => {
@@ -671,22 +725,23 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   nas.devs = [];
   const kd = await page.evaluate(async () => {
     const r = {};
-    r.list = (await Talk.tool({ name: 'cartoon', args: { action: 'list', random: true } })).result;
+    const tv = (act, more) => Talk.tool({ name: 'tv', args: Object.assign({ do: act }, more || {}) });
+    r.list = (await tv('cartoon_list')).result;
     r.posters = document.querySelectorAll('#kids .pc').length; r.imgs = document.querySelectorAll('#kids .pc img').length;
-    r.play = (await Talk.tool({ name: 'cartoon', args: { action: 'play', number: 2 } })).result;
+    r.play = (await tv('cartoon_play', { number: 2 })).result;
     r.marked = (document.querySelector('#kids .pc.pick .n') || {}).textContent;
     Kids.posters(Talk.S.kidsList); document.querySelector('#kids .pc[data-i="0"]').click(); await new Promise((ok) => setTimeout(ok, 300));
-    r.pics = (await Talk.tool({ name: 'cartoon', args: { action: 'pictures', number: 1 } })).result;
+    r.pics = (await tv('cartoon_pictures', { number: 1 })).result;
     await new Promise((ok) => setTimeout(ok, 600)); r.slide = !!document.querySelector('#kids .slide.on');
-    r.cams = (await Talk.tool({ name: 'tv_cameras', args: { on: true } })).result;
+    r.cams = (await tv('cameras_on')).result;
     r.asks = ['شغّلي كرتون للعيال', 'شغلي الكاميرات على التلفزيون'].map(Talk.tabletAsk);
     const n0 = Fx.count; r.fx = ['balloons', 'bubbles', 'tongue', 'peekaboo', 'fireworks', 'rainbow'].map((n) => Fx.names.includes(n));
     Talk.makeFaces('party'); await new Promise((ok) => setTimeout(ok, 1200)); r.played = Fx.count - n0;
-    const d = FaridaTablet.tools('x')[0].functionDeclarations.map((x) => x.name); r.tools = ['tv_cameras', 'cartoon'].every((n) => d.includes(n));
+    const d = FaridaTablet.tools('x')[0].functionDeclarations.find((x) => x.name === 'tv'); r.tools = !!d && ['cameras_on', 'cameras_off', 'cartoon_list', 'cartoon_play', 'cartoon_pictures'].every((n) => d.parameters.properties.do.enum.includes(n));
     r.hb = Talk.hb().kid; Kids.hide();
     return r;
   });
-  const ops = (nas.devs || []).map((o) => o.op + (o.what ? ':' + o.what : '') + (o.key ? ':' + o.key : ''));
+  const ops = (nas.devs || []).filter((o) => o.op !== 'net').map((o) => o.op + (o.what ? ':' + o.what : '') + (o.key ? ':' + o.key : ''));
   check(/1\) Moana/.test(kd.list) && /2\) Bluey/.test(kd.list) && kd.posters === 3 && kd.imgs === 2 && /Bluey/.test(kd.play) && kd.marked === 'Bluey', 'I13: posters on her screen, «number 2» plays: ' + JSON.stringify(kd));
   check(/صور/.test(kd.pics) && kd.slide && /البث/.test(kd.cams) && JSON.stringify(kd.asks) === '["cartoon","tv_cameras"]' && kd.tools, 'I13: pictures, the cameras on the TV, her tools: ' + JSON.stringify(kd));
   check(kd.fx.every(Boolean) && kd.played >= 1 && /^\d+\.\d+\.\d+\.\d+$/.test(kd.hb), 'I13: the children\'s animations: ' + JSON.stringify(kd));

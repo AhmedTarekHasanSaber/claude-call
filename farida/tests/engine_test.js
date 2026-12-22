@@ -214,9 +214,26 @@ it("a child's «يا فايدة» is her name, and she is asked with it written 
   const W = await home(); W.N.again = { name: null, ms: 6000 }; W.G.pen = (t) => t.replace("فريدة", "يا فايدة"); W.G.hints = false; const s = call(W, "فريدة صوّريني", 1300); await W.run(5000);
   same([W.S.sureBy, W.S.dbt.yes], ["google", 1], "sure"); same(W.G.turns.map((t) => t.text), ["يا فريدة صوّريني"], "her name right"); ok(W.aloud().n > 0 && W.aloud().first - s.to < 2600, "answered: " + (W.aloud().first - s.to));
 }, ["words"]);
+/** everything a session was told before his words: its prompt and the notes */
+const told = (ws) => JSON.stringify(ws.sent.map((x) => x.m)).replace(/\\n/g, "\n");
+it("the line breaks in the middle of a talk: the new session knows what was said, his last words once", async () => {
+  const W = await home(); let k = 0; W.G.answer = (t, ws) => { if (++k === 2) { W.later(() => ws.drop(1011, "internal"), 300); return { silent: 1, wrote: "" }; } return { words: k === 1 ? "الساعة تسعة" : "بكرة شمس", ms: 700, sec: 1 }; };
+  call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(4500); W.say("طب والجو بكرة ايه", 1300, -31); await W.run(9000);
+  const t = told(W.G.turns[W.G.turns.length - 1].ws); ok(k >= 3, "asked again: " + k); ok(/إنتي: الساعة تسعة/.test(t), "her last answer is in it"); if (words()) ok(/هو: [^\n]*الساعة كام/.test(t), "and his first ask");
+  same((t.match(/والجو بكرة/g) || []).length, words() ? 1 : 0, "what he asked now isn't told as past"); ok(W.aloud().n > 0, "answered");
+});
+it("he goes on with a talk that ended a minute ago: she knows what it was about; somebody else in front: not a word of it", async () => {
+  const W = await home(); W.G.answer = () => ({ words: "اسمها موانا", ms: 700, sec: 1 }); call(W, "فريدة البنت اللي في البحر اسمها ايه", 2000, -30, { sure: true }); await W.run(26000); same(W.S.state, "idle", "the talk is over");
+  await W.run(30000); const at0 = W.G.turns.length; call(W, "فريدة طب وعندها كام سنة", 1500, -30, { sure: true }); await W.run(5000);
+  const mine = (n) => { const x = W.G.turns.slice(n)[0]; return x ? told(x.ws) : ""; }; let t = mine(at0); ok(/خلصتوا كلام/.test(t) && /إنتي: اسمها موانا/.test(t), "her last answer goes with his first words"); if (words()) ok(/هو: [^\n]*في البحر/.test(t), "and what he had asked");
+  await W.run(26000); W.win.Mind.whoIds = () => ["p2"]; const at1 = W.G.turns.length; call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(5000); t = mine(at1); ok(t && !/خلصتوا كلام/.test(t), "another person: nothing of it");
+});
+it("his phone's switch «she wakes herself when she says nothing» off: not told once more", async () => {
+  const W = await home({ conf: { tune: { nudge: false } } }); W.G.answer = () => ({ silent: 1, wrote: "" }); call(W, "فريدة", 600, -30); await W.run(8500); same(texts(W.G.voices[0]).filter((t) => /كان ليكي|ردّي عليا/.test(t)).length, 0, "no nudge");
+});
 it("a talk's review: her memory gets the words and the timeline's codes", async () => {
   const W = await home(); call(W, "فريدة الساعة كام", 1400); await W.run(25000); same(W.mind.length, 1, "one talk"); const m = W.mind[0] || { lines: [], log: [] };
-  same(m.lines.map((l) => l.who), ["he", "she"], "both sides"); ok(m.log.some((x) => / her$/.test(x)) && m.log.every((x) => /^\d+ [A-Za-z0-9-]+$/.test(x)), "codes only: " + m.log.join(","));
+  same(m.lines.map((l) => l.r), ["he", "she"], "both sides"); ok(m.log.some((x) => / her$/.test(x)) && m.log.every((x) => /^\d+ [A-Za-z0-9-]+$/.test(x)), "codes only: " + m.log.join(","));
 });
 it("what waited for her name is said after his first answer; a short talk gives it back", async () => {
   const W = await home(); W.T.social("(قولي لهم إن العشا جاهز)", "news"); W.G.kick = () => ({ words: "العشا جاهز", ms: 400, sec: 1 }); call(W, "فريدة الساعة كام", 1400); await W.run(9000);

@@ -1966,7 +1966,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       sentences replace her mic, the whole way runs for real on the tablet with her speaker at zero, no tool runs, nothing in
       her memory, the screen covered; `house farida selftest` = when each thing happened. Use it after every change of her talk.
       `house farida bench <branch>/<job>` measures Google alone from the NAS (`live_bench.py`, whole talks with `ask` steps).
-    24.38 (Dec 22, inside versionCode 64; he said «للرد لسه بطئ و بياخد وقت و بيترد كتير كمان غلط», «كل م ليان بنتي الصغيره تقولها
+    24.38 (Dec 22, inside versionCode 64; he said «للرد لسه بطئ و بياخد وقت و بيترد كتير كمان غلط», «كل م .. بنتي الصغيره تقولها
     العبي معايا اشكال بوشك تقولها مع السلامه», «لازم تقرا كل محادثه باستمرار و بدون توقف لتحسين رد المودل عالبني ادمين»):
     · a child's unclear words are still for her, never a goodbye: she plays with them at once (rule 6 of her prompt).
     · EVERY talk is reviewed on the NAS (the digest 90 s after a talk, ≥ 5 min apart, 40 a day; was 20 min / 12):
