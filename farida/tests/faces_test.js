@@ -167,15 +167,15 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
     check(S.tracks[0].pid === p.id, 'twice ≥ .40: named');
   }
 
-  // e. the NAS backup: ≤ 12 looks a person, his first + the most used, no use counts
+  // e. the NAS backup: ≤ 24 looks a person (Dec 22, was 12), no use counts
   {
     const looks = Array.from({ length: 24 }, randU), p = owner(looks);
     p.use = looks.map((e, i) => (i >= 12 ? 50 + i : i));
     F.ready.then(() => { reset([p]); S.dirty = true; return F.push(); }).then(() => {   // after her store load (it sets the list)
       const sent = puts[puts.length - 1] || [], so = sent.find((x) => x.role === 'owner');
-      check(so && so.emb.length === 12 && !('use' in so), 'backup: owner ≤ 12 looks, no use: ' + (so && so.emb.length));
-      check(so && C.cosine(so.emb[0], looks[0]) > .999 && looks.slice(13).every((h) => so.emb.some((e) => C.cosine(e, h) > .999)), 'backup: his first + the 11 most used');
-      check(sent.every((x) => x.emb.length <= 12), 'backup: nobody over 12');
+      check(so && so.emb.length === 24 && !('use' in so), 'backup: owner: all his 24 looks (Dec 22, was 12), no use: ' + (so && so.emb.length));
+      check(so && looks.every((h) => so.emb.some((e) => C.cosine(e, h) > .999)), 'backup: every look of his (their pictures show on his phone)');
+      check(sent.every((x) => x.emb.length <= 24), 'backup: nobody over 24');
     }).catch((e) => check(false, 'backup: ' + e));
   }
 }
