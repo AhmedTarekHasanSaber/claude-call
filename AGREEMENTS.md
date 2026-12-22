@@ -1927,6 +1927,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the backup carried only his 12 most USED looks, so the new ones (use 0) and their pictures never reached the NAS / his
     phone. Now the NAS takes 24 looks a person (FARIDA_EMB_N), the backup prefers looks whose picture is on the NAS, and
     pictures of looks she let go are swept once every 6 h (older than 1 h; NVMe kept clean). faces_ui 8, test_farida2.
+    24.35 (versionCode 61, Dec 22, he said «الصور لسه مش ظاهره عالموبايل» with the same 13 looks): the NAS's new `looks`
+    in `house farida state` showed his: emb13 lk13 pic5 drop11. The tablet's nasGet passed the NAS list through clean(),
+    which keeps only her own fields, so `drop` (looks he removed on his phone) and `got` (looks he moved to someone) never
+    reached applyDrops / applyGot since 24.10 / 24.17: the tablet kept all 24, the NAS kept leaving the 11 out. nasGet now
+    carries drop / got on. Test: build9_ui I12d. State: `looks` per person id (emb / lk / pic / drop / got, puts ok/bad).
     24.34 (versionCode 60, Dec 22, he said with his phone's screenshot (13 looks, 8 «من غير صورة»): «في مشكله تانيه صور الناس
     اللي بتتعرف عليهم بتتمسح لوحدها و كمان في صور مش بتظهر»):
     · the cause (mine): 24.33's sweep (orphans older than 1 h) ran before the tablet sent his 24 looks, so the pictures of

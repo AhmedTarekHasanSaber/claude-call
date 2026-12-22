@@ -411,7 +411,15 @@
         for (const k of p.lk) picHas(k, has.has(k) ? true : "forget");
       }
     } catch (e) {}
-    return arr.filter((p) => p && p.id).map(clean);
+    // Dec 22: clean() keeps only her own fields: the NAS's `drop` (looks he removed on his phone) and `got` (looks he moved
+    // to someone) were lost here, so applyDrops / applyGot never saw them (11 of his 24 looks stayed out on the NAS: his
+    // phone showed 13). They ride along now.
+    return arr.filter((p) => p && p.id).map((p) => {
+      const o = clean(p);
+      if (Array.isArray(p.drop)) o.drop = p.drop.filter((k) => typeof k === "string");
+      if (Array.isArray(p.got)) o.got = p.got.filter((g) => g && typeof g.k === "string" && Array.isArray(g.e));
+      return o;
+    });
   }
   function backupList() {
     let list = S.people.map((p) => nasCopy(clean(p)));
