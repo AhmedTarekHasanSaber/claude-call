@@ -54,7 +54,7 @@
   const CAP = false;
   let BARGE_DB = 12, BARGE_MS = 450;   // 24.7: his phone's «barge» (soft 8 dB / 300 ms, normal 12 / 450, hard 18 / 700)
   const NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 15000, ALONE_MS = 10000, GAME_MS = 45000, CAP_MS = 10 * 60000, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
-  const ANSWER_MS = 8000, NUDGE_MS = 4500, ASIDE_MS = 10 * 60000;   // she is waited for / «ناداكي باسمك» once / a voice Google refused rests
+  const ANSWER_MS = 8000, NUDGE_MS = 4500, NAME_MS = 3000, ASIDE_MS = 10 * 60000;   // she is waited for / «ناداكي باسمك» once / a voice Google refused rests
   // the name check: her ears on the NAS first (farida/hear), Google's generateContent only while they're really off.
   // Build 23 (Dec 20, «بنادي عليها مش بتسمع»): the first window goes after ~2 s of a burst (100 frames), the next every
   // 3.5 s (175 frames) with 1.5 s (75) of the one before, for as long as the burst lasts; one request in flight at a time,
@@ -91,7 +91,7 @@
     turn: null, cur: null, waitAt: 0, waitReal: 0, hisLv: null, roomLv: null, kind: "", tells: [], notes: {}, quietN: 0, nudged: false, heBye: 0, tl: [], tlAt: 0,
     turns: 0, answers: 0, quiets: 0, noAns: 0, caps: 0, byes: 0, late: 0,
     // her name heard once (quickly): her sound and her tools wait for the second hearing; counted yes / no / trusted
-    doubt: false, again: "", hushed: false, dbt: { yes: 0, no: 0, trust: 0 }, aside: {}, toHear: null, hearFrom: 0, nowAt: 0, lisN: 0, roomN: 0, waited: [], ready: false,
+    doubt: false, again: "", hushed: false, dbtEnd: false, dbt: { yes: 0, no: 0, trust: 0 }, aside: {}, toHear: null, hearFrom: 0, nowAt: 0, lisN: 0, roomN: 0, waited: [], ready: false,
     tr: [], trWho: [], trPlace: "home",   // build 20: the talk going on, for her memory (mind.js)
     // build 8: the gate's health for her heartbeat (ok / not her / empty transcripts / errors in a row / median ms), the
     // checks of the last minute, a burst waiting for its turn, where her settings came from (nas | cache | none)
@@ -677,7 +677,7 @@
     if (!S.doubt || S.state !== "open") return;
     const u = S.cur, now = Date.now(), ours = (u ? words(u.words) : []).filter((x) => /[\u0600-\u06FF]/.test(x)).length, wait = S.turnAt && !S.turn ? now - S.turnAt : 0;
     const other = ours >= 2 && !S.turn;   // real words of ours without her name in them
-    if (S.again === "no" && S.turn && now - S.readyAt > 4000) { endTurn("doubt"); return; }   // a TV that goes on: enough heard
+    if (S.turn && now - S.readyAt > (S.again === "no" ? 4000 : 7000)) { S.dbtEnd = true; endTurn("doubt"); return; }   // a TV that goes on: enough heard
     if (S.again && S.hushed) return notHer("kept quiet");
     if (S.again === "no" && (other || wait > 2000)) return notHer(other ? "both" : "the second hearing");
     if (S.again === "?" && other) return notHer("Google's words");
@@ -725,7 +725,7 @@
   }
   /** a talk is open and he isn't in a turn: did he start one? His own level (from his turns before) keeps the TV out */
   function listen() {
-    const live = S.live, n = Ears.n; if (!live) return;
+    const live = S.live, n = Ears.n; if (!live || (S.doubt && (S.dbtEnd || (S.again === "no" && S.turnAt)))) return;   // what he says meanwhile waits in the ring
     if (herVoice()) {   // her own voice in the room: only a clearly louder one, held, is him
       const b = S.barge;
       const him = !!(b && Ears.speaking && loudAsHim(b.from, n));
@@ -770,7 +770,7 @@
     // 24.6: each talk starts with no command sent yet (a request repeated in a later talk isn't «already sent»)
     if (!re) { S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.hisLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; }
     S.nameOnly = why0 === "her name" && (o.nameOnly != null ? !!o.nameOnly : !moreThanName(S.wakeText)); S.nameTo = o.nameTo || from || 0; S.wakeText = "";
-    S.readyAt = 0; S.herDoneAt = 0; S.turn = null; S.streaming = false; S.waitAt = S.waitReal = 0; S.quietN = 0; S.nudged = false; S.hushed = false; S.toHear = null; S.notes = {}; S.roomLv = null; S.img = null; S.nowAt = Date.now(); S.openKick = kick || null;
+    S.readyAt = 0; S.herDoneAt = 0; S.turn = null; S.streaming = false; S.waitAt = S.waitReal = 0; S.quietN = 0; S.nudged = false; S.hushed = S.dbtEnd = false; S.toHear = null; S.notes = {}; S.roomLv = null; S.img = null; S.nowAt = Date.now(); S.openKick = kick || null;
     S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
     S.gated = !!o.gated; S.gateText = ""; S.held = []; S.aiTurn = ""; S.turnAt = 0; S.barge = null; S.lastFrom = from;
     S.doubt = !!o.doubt && !S.gated; S.again = ""; S.sureBy = S.doubt ? "" : "first";
@@ -882,7 +882,7 @@
     try { localStorage.setItem(CUSHION_KEY, String(Math.max(.25, Math.min(.8, live.gaps ? live.cushion : live.cushion - .03)))); } catch (e) {}   // a line that cut starts with more next time
     // the talk is over: her eyes close until her name; 24.9 («بتنام كتير»): not while someone is in front (seen ≤ 2 min)
     if (wasAwake && !back && why0 !== "shush" && !faceNow() && !seenWithin(120000)) { S.asleep = true; S.sleepWhy = "talk over"; }
-    if (why0 === "goodbye" && !S.asleep) { S.asleep = true; S.sleepWhy = "talk over"; }   // agreed: a goodbye closes her eyes (a face in front opens them again)
+    if (why0 === "goodbye" && !S.asleep) { S.asleep = true; S.sleepWhy = "talk over"; S.byeFace = faceNow() ? 3 : 0; }   // agreed: a goodbye closes her eyes; the face that said it doesn't open them again
     try { live.stop(); } catch (e) {}
     if (live.audioIn > 0) S.fails = 0;
     try { NAT && NAT.audioMode && NAT.audioMode(false); } catch (e) {}
@@ -1994,18 +1994,25 @@
     return "unknown";
   }
 
+  const talkBusy = () => herVoice() || S.toolN > 0 || S.toolBusy > 0 || !!S.turn || !!(S.live && S.live.busy);
+  /** he waits for her: is it too long? The newer voice says nothing at all to what isn't for her (measured), so 4.5 s of
+   *  nothing means that (3 s when her name was sure: told once more); the older ones may take 7 s */
+  function overdue() {
+    if (S.state !== "open" || !S.waitAt || !S.live || talkBusy()) return false;
+    const w = Date.now() - S.waitAt, u = S.cur, first = !!(u && u.first && !u.at1), mute = (S.live.msgs || 0) === S.msgs0;
+    if (w > NAME_MS && first && S.ready && mute && (S.nudged || S.sureBy === "trust")) { S.ready = false; S.handle = ""; S.retryAt = 0; log("the ready session was dead"); failed(1006, "not a word from Google", false, true); return true; }
+    if (w <= (!anytime(S.live) ? ANSWER_MS : first && !S.nudged && S.openWhy === "her name" ? NAME_MS : NUDGE_MS)) return false;
+    S.noAns++; if (first || !u) S.hangs++; quiet("none"); return true;
+  }
+
   // ---- the clock of a talk (Dec 22: only her answers keep it open, never the room's talk): so long after her last word with
   //      nothing from him it closes: his phone's «idle» (15 s) with a face in front, 10 s with nobody seen, 45 s in a game,
   //      7 s after a hello of hers nobody answered. A turn of his she didn't answer in 8 s is counted (`hng`)
   setInterval(() => {
     if (S.state === "open") {
       countOpen();
-      const now = Date.now(), busy = herVoice() || S.toolN > 0 || S.toolBusy > 0 || !!S.turn || !!(S.live && S.live.busy);
-      if (S.waitAt && !busy) {   // the newer voice says nothing at all to what isn't for her (measured): 4.5 s of nothing = that; the older ones may take 7 s
-        const w = now - S.waitAt, u = S.cur, first = !!(u && u.first && !u.at1);
-        if (w > NUDGE_MS && first && S.ready && (S.live.msgs || 0) === S.msgs0) { S.ready = false; S.handle = ""; S.retryAt = 0; log("the ready session was dead"); failed(1006, "not a word from Google", false, true); return; }
-        if (w > (anytime(S.live) ? NUDGE_MS : ANSWER_MS)) { S.noAns++; if (first || !u) S.hangs++; quiet("none"); return; }
-      }
+      if (overdue()) return;
+      const now = Date.now(), busy = talkBusy();
       const last = Math.max(S.readyAt || now, S.herDoneAt || 0, S.aiAt || 0, S.lastTool || 0, S.lastAct || 0);
       const game = now - (S.playAt || 0) < 90000 || (window.Rps && (Rps.busy || Rps.hiding)) || (window.Draw && Draw.busy);
       const lim = game && !S.gated ? GAME_MS : S.openWhy === "greet" && !S.real ? S.noReplyMs : faceNow() ? S.idleMs : Math.min(S.idleMs, ALONE_MS);
@@ -2031,6 +2038,7 @@
   setInterval(() => {
     eyes();
     if (S.doubt) doubtNow();
+    overdue();
     if (S.tells.length) tellNow();
     // build 23: a window a policy refused (nobody around at work) is checked after all when a face comes within 5 s
     const rf = S.refused;
@@ -2080,6 +2088,7 @@
   // 24.9: asleep after a talk (or her name not heard for long) and someone comes in front: her eyes open (no sound)
   setInterval(() => {
     if (!S.asleep || S.sleepWhy !== "talk over" || S.state !== "idle" || (window.Shush && Shush.silent) || window.FaridaAsleep) return;
+    if (S.byeFace > 0) { S.byeFace = faceNow() ? 3 : S.byeFace - 1; return; }   // who said goodbye is still there (gone = not seen for 6 s)
     if (faceNow()) { S.asleep = false; S.sleepWhy = ""; log("awake (someone in front)"); eyes(); }
   }, 2000);
 
