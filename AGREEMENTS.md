@@ -1891,6 +1891,18 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     face or confetti (rps.js `asleep()` guards show / face / fx; a round or count that ends asleep returns no `say`); the
     offline game path writes / says nothing if she fell asleep meanwhile; no thumbs-up while dozing; a dance stopped by
     sleep doesn't move her eyes. touch_ui 22.
+    24.31 (versionCode 58, Dec 22, he said: «عايز لما المس الشاشه صباعي يبقي زي القلم اقدر ارسم بيه عالشاشه حجات فريده
+    تفهمها و تتفاعل معاها و طبعا بعد ماشيل ايدي ب ٤ ثواني مثلا تاخد الرسمه تتفاعل معاها و بعد ماتخلص الرسمه تعمل دخان و
+    تختفي / بس طلعا فريده تفضل فاكره الحوار / و خليها هيا كمان تعرف ترسم عالشاشه»):
+    · ink.js: one finger on her full face leaves a glowing line in her eye colour (#ink, z 6, never takes a touch); her
+      touch games stay (pat / tickles / spin / shapes / two fingers / palm); a tap leaves nothing.
+    · 4 s after the last stroke: a real drawing (strokes she didn't already answer as a game, ≥ 250 px, two strokes or
+      one with height and width) goes to her live talk as a small JPEG (sendImage) + «guess it, answer, draw back with
+      draw if you like»; no talk → one opens like a tap and gets it; silent / asleep / no minutes → a curious look.
+    · after her answer (her voice came and went quiet 1.2 s; 2.5-15 s) the drawing goes up in smoke (grey puffs from
+      its lines, no sound). Her own drawing (draw.js clear) goes in smoke too.
+    · memory: «رسم بصباعه على شاشتها» joins the talk's lines (MindCore, with her answer), so later talks remember it.
+    · heartbeat `ink` = strokes.drawings.sent.talks-opened.smokes. Test: touch_ui 24.31.
     24.30 (versionCode 57, Dec 22, he said (with a selfie of his one-hand «camera»): «لما بتصور حد مش بتعمل فلاش ينور
     الشاشه كلها ب bright 100% عشان تنور وشه / و مش بتاخد صور مع انها بتقول انها انحفظت فالمعرض / لما تاخد صوره المفروض
     تطلع الصوره ف frame لمده ٣ ثواني / مش بتفهم رمز اني نعمل كاميرا بايد واحده قدام عيني معناها صوريني زي الصوره دي / و

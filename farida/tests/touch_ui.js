@@ -321,6 +321,63 @@ async function open(b, ctx, query) {
     return { ex, peek, eye: Face.counts.eye - c0.eye, on: Face.touchGames };
   }, [eye.x, eye.y]);
   check(['happy', 'joy', 'pleased', 'wink'].includes(off.ex) && !off.peek && off.eye === 0 && off.on === true, '12: touch games off = the old taps only: ' + JSON.stringify(off));
+  // 24.31 (Dec 22 «عايز لما المس الشاشه صباعي يبقي زي القلم …»): his finger draws; 4 s after it leaves she gets the
+  // drawing in her talk (or a talk opens like a tap), answers, and it goes up in smoke; her games leave no talk
+  await wait(4500);
+  const inkPx = () => page.evaluate(() => { const c = document.getElementById('ink'); if (!c) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 40) n++; return n; });
+  const house = () => page.evaluate(() => {
+    const st = (id, pts) => { __pt('pointerdown', id, pts[0][0], pts[0][1]); for (const [x, y] of pts) __pt('pointermove', id, x, y); __pt('pointerup', id, pts[pts.length - 1][0], pts[pts.length - 1][1]); };
+    const seg = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
+    st(81, [].concat(seg([500, 600], [500, 450], 10), seg([500, 450], [700, 450], 10), seg([700, 450], [700, 600], 10)));   // the walls
+    st(82, [].concat(seg([480, 450], [600, 340], 10), seg([600, 340], [720, 450], 10)));   // the roof
+  });
+  const fake = () => page.evaluate(() => {
+    window.__ink = { img: [], said: [] }; const S = Talk.S;
+    window.__inkWas = { state: S.state, live: S.live, gated: S.gated, open: Talk.open, tr: S.tr };
+    window.__mkLive = () => ({ closed: false, ready: true, stop: () => {}, remainingMs: 0, sendImage: (b, m) => { __ink.img.push(m + ':' + b.length + ':' + b.slice(0, 4)); return true; }, sayWhenFree: (t, k) => __ink.said.push(k + ':' + t) });
+  });
+  const unfake = () => page.evaluate(() => { Object.assign(Talk.S, { state: __inkWas.state, live: __inkWas.live, gated: __inkWas.gated, tr: __inkWas.tr }); Talk.open = __inkWas.open; });
+  await fake();
+  const h0 = await page.evaluate(() => [Ink.strokes, Ink.drawings, Ink.sent, Ink.opened, Ink.smokes]);
+  const hbd = (hb) => hb.split('.').map((v, i) => +v - h0[i]).join('.');
+  await page.evaluate(() => { const S = Talk.S; S.state = 'open'; S.gated = false; S.tr = []; S.live = __mkLive(); S.real = true; S.openedAt = S.aiAt = S.lastTool = Date.now(); });   // a talk going on (not «no reply»)
+  await house();
+  const ink1 = await inkPx();
+  await page.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ink.png') });
+  await wait(3000);
+  const early = await page.evaluate(() => __ink.img.length);
+  await wait(1500);
+  const sent = await page.evaluate(() => ({ img: __ink.img.slice(), said: __ink.said.slice(), tr: Talk.S.tr.map((l) => JSON.stringify(l)).join(' '), hb: Ink.hb(), ex: Face.expression })); sent.hb = hbd(sent.hb);
+  check(ink1 > 100 && early === 0, '24.31: his finger leaves a line on her face, nothing sent while he may go on: ' + ink1 + ' / ' + early);
+  check(sent.img.length === 1 && /^image\/jpeg:\d{3,}:\/9j\//.test(sent.img[0]) && sent.said.length === 1 && /^ink:.*رسمه بصباعه/.test(sent.said[0]) && /draw/.test(sent.said[0]) && /رسم بصباعه/.test(sent.tr) && sent.hb === '2.1.1.0.0',
+    '24.31: 4 s after: the drawing goes to her with the ask (guess it, draw back), and into her memory of the talk: ' + JSON.stringify(sent).slice(0, 400));
+  await page.evaluate(() => { Talk.S.aiAt = Date.now(); }); await wait(3000);
+  const sm1 = await page.evaluate(() => Ink.smokes) - h0[4]; await wait(1800);
+  const ink2 = await inkPx();
+  check(sm1 === 1 && ink2 === 0, '24.31: once she has answered: smoke, and the drawing is gone: ' + sm1 + ' / ' + ink2);
+  // no talk: one opens like a tap and the drawing reaches it
+  await page.evaluate(() => { const S = Talk.S; S.state = 'idle'; S.live = null; Talk.open = (f, kick, why) => { __ink.opened = why + ':' + kick; S.state = 'open'; setTimeout(() => { S.live = __mkLive(); S.real = true; S.openedAt = S.aiAt = S.lastTool = Date.now(); }, 600); return Promise.resolve(true); }; });
+  await house(); await wait(5600);
+  const op = await page.evaluate(() => ({ opened: __ink.opened, img: __ink.img.length, hb: Ink.hb() })); op.hb = hbd(op.hb);
+  await page.evaluate(() => Ink.smoke()); await wait(450);
+  await page.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-smoke.png') });
+  check(/^ink:.*رسملك/.test(op.opened || '') && op.img === 2 && op.hb === '4.2.2.1.1', '24.31: no talk: one opens and the drawing reaches her: ' + JSON.stringify(op));
+  await page.evaluate(() => { Talk.S.aiAt = Date.now(); }); await wait(4000);
+  // silent / no talk possible: a curious look, then smoke; a pat stroke is her game: no talk, its line goes
+  await page.evaluate(() => { const S = Talk.S; S.state = 'idle'; S.live = null; Talk.open = () => Promise.resolve(false); });
+  await house(); await wait(5200);
+  const lk = await page.evaluate(() => ({ how: Ink.last.how, img: __ink.img.length }));
+  await wait(2500);
+  await page.evaluate(() => { __pt('pointerdown', 85, 400, 400); for (let i = 0; i < 4; i++) { __pt('pointermove', 85, 800, 404); __pt('pointermove', 85, 400, 398); } __pt('pointerup', 85, 400, 400); });
+  await wait(4600);
+  const gm = await page.evaluate(() => ({ how: Ink.last.how, d: Ink.drawings, img: __ink.img.length })); gm.d -= h0[1];
+  await wait(1800);
+  check(lk.how === 'look' && lk.img === 2 && gm.how === 'game' && gm.d === 3 && gm.img === 2 && await inkPx() === 0, '24.31: no talk possible = a look; a pat = her game, no talk: ' + JSON.stringify([lk, gm]));
+  // her own drawing (draw.js) leaves in smoke too
+  const her = await page.evaluate(async () => { const s0 = Ink.smokes; Draw.show('<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" stroke="#fc0" fill="none" stroke-width="4"/></svg>', 20);
+    await new Promise((ok) => setTimeout(ok, 1500)); Draw.clear(); return Ink.smokes - s0; });
+  check(her === 1, "24.31: her own drawing goes up in smoke when it goes: " + her);
+  await unfake(); await wait(2000);
   // 10. a real double tap still makes her silent (the old rule holds)
   await wait(3000);
   await page.evaluate(() => { __tap(200, 700); });

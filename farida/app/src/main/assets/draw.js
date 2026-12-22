@@ -151,6 +151,7 @@
     if (!cur) return false;
     clearTimeout(cur.timer); cur = null;
     const b = document.getElementById("drawing");
+    if (b && !quick && window.Ink) { try { const svg = b.querySelector("svg"); Ink.smokeOver(svg || b); } catch (e) {} }   // 24.31: her drawing goes up in smoke too
     if (b) { b.className = quick ? "" : "out"; setTimeout(() => { if (!cur && b.className !== "on") { b.className = ""; b.innerHTML = ""; } }, quick ? 0 : 600); }
     if (!pad && !game && !peek) slide(false);
     return true;

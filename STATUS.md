@@ -337,6 +337,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   back) → the photo framed 3 s (#shot); his «صوريني» starts it from his words too (talk.js photoAsked). Heartbeat `ph`
   (flashes.saved.failed.shown.last-failure). His one-hand «C» camera = hands-core.js frameC. Passers-by kept unnamed
   when they go (faces.js passerOk, heartbeat `pas`), 30 unnamed max, 8 looks each.
+  His finger draws (24.31, build 58): ink.js #ink → 4 s after the last stroke → her talk (sendImage + ask; or a talk
+  opens like a tap) → her answer → smoke. Heartbeat `ink` (strokes.drawings.sent.opened.smokes).
   Hand-over Dec 21 23:30 (thread «فريدة · التابلت», ending): on main, nothing half-done, no branch. Tablet: v44 installed
   (wake idle again); v45 on the NAS, installs when her screen sleeps (`upd: waits: the screen is off`); page_ui on v45:
   no errors. 24.13–24.18: see AGREEMENTS. 24.19 (v44): the lens in silver, clear glass. 24.20 (NAS): «ضيفه» from his
