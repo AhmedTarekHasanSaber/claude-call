@@ -7,8 +7,8 @@ import live_bench as lb  # noqa: E402
 
 class Fake:
     """accepts one client: reads masked frames, answers setup, and after the clip's end (1 s of quiet) sends sound + a tool call"""
-    def __init__(self, leak=False, refuse="", tls=None, chatty=False, later=False, slow=0):
-        self.got, self.leak, self.refuse, self.tls, self.chatty, self.later, self.slow = [], leak, refuse, tls, chatty, later, slow
+    def __init__(self, leak=False, refuse="", tls=None, chatty=False, later=False, slow=0, empty=0):
+        self.got, self.leak, self.refuse, self.tls, self.chatty, self.later, self.slow, self.empty = [], leak, refuse, tls, chatty, later, slow, empty
         self.l = socket.create_server(("127.0.0.1", 0)); self.port = self.l.getsockname()[1]
         threading.Thread(target=self.go, daemon=True).start()
     def frame(self, obj, op=2):
@@ -45,6 +45,7 @@ class Fake:
                 t = o.get("clientContent", {}).get("turns", [{"parts": [{}]}])[0]["parts"][0].get("text")
                 if t and o["clientContent"].get("turnComplete"):   # asked in writing: a tool for the first, then words and sound
                     self.asked = getattr(self, "asked", 0) + 1
+                    if self.empty and self.asked == self.empty: c.sendall(self.frame({"serverContent": {"turnComplete": True}})); continue   # a slip of Google's: over with nothing
                     if self.asked == 1: c.sendall(self.frame({"toolCall": {"functionCalls": [{"id": "9", "name": "send_command", "args": {"command": "x"}}]}}))
                     c.sendall(self.frame({"serverContent": {"outputTranscription": {"text": "رد " + t}, "modelTurn": {"parts": [{"inlineData": {"data": base64.b64encode(b"\1\0" * 2400).decode()}}]}}}))
                     time.sleep(self.slow); c.sendall(self.frame({"serverContent": {"turnComplete": True}}))
@@ -115,6 +116,10 @@ class Bench(unittest.TestCase):
         x = lb.line(r); self.assertTrue(x.startswith("n 2/4 ¶ 2 ok: رد ب ¶ 3 no+long: رد ج"), x)
         t = lb.total([r, None]); self.assertTrue(t.startswith("right 2/4 · none 0 · ok 1 · no 1 · long 1 · first "), t); self.assertTrue(t.endswith("· words 2 · dead 0"), t)
         self.assertEqual(lb.grade({"said": " ", "tools": [], "want": {"no": "x"}}), ["none"]); self.assertEqual(lb.grade({"said": "", "tools": ["stay_quiet{}"], "want": {"ok": "^stay_quiet"}}), [])
+    def test_an_empty_turn_is_asked_again(self):
+        srv = Fake(empty=2); r = self.case(srv, mic=False, re=["b"], steps=[{"ask": x, "gap": 50, "ok": "رد"} for x in "أبج"])
+        self.assertEqual([q.get("re") for q in r["talk"]], [None, "b", None]); self.assertIn("ب", r["talk"][1]["said"]); self.assertIn("· again b+", lb.total([r])); self.assertIn("right 3/3", lb.total([r]))
+        srv = Fake(empty=2); r = self.case(srv, mic=False, steps=[{"ask": x, "gap": 50, "ok": "رد"} for x in "أبج"]); self.assertIn("right 2/3 · none 1", lb.total([r]))   # without it: counted as nothing
     def test_a_whole_talk_waits_for_her(self):   # talks1 (Dec 22 night): her sound comes faster than she says it, the turn's end much later; every talk stopped at its second line
         srv = Fake(slow=0.6); r = self.case(srv, mic=False, after=300, max_s=12, steps=[{"ask": x, "gap": 50} for x in "أبجد"])
         self.assertEqual([(q["said"], bool(q["done"])) for q in r["talk"]], [("رد أ", True), ("رد ب", True), ("رد ج", True), ("رد د", True)]); self.assertEqual(r["turns"], 4)
@@ -135,6 +140,17 @@ class Bench(unittest.TestCase):
         self.assertNotIn("Thread(", body)
     def test_a_refusal_says_why(self):
         r = self.case(Fake(refuse="model not found")); self.assertIn("1008 model not found", r["end"]); self.assertIsNone(r["connect"])
+    def test_the_listener(self):   # Dec 23: two setups, the same lines: which one sounds more like a Cairene; every other pair the other way round
+        with lb._st["lock"]: lb._st["rec"] = {"c-1": "QUFB", "e-1": "QkJC", "c-2": "QUFB", "e-2": "QkJC"}
+        got = []
+        def post(body):
+            got.append([p["inlineData"]["data"] for p in body["contents"][0]["parts"] if "inlineData" in p])
+            return {"candidates": [{"content": {"parts": [{"text": json.dumps({"egyptian": [9, 6], "clear": [8, 8], "natural": [9, 7], "better": 1, "why": "x"})}]}}]}
+        v = lb.judge([["c-1", "e-1"], ["c-2", "e-2"], ["c-1", "gone"]], "k", "m", post)
+        self.assertEqual(got, [["QUFB", "QkJC"], ["QkJC", "QUFB"]])
+        self.assertEqual((v[0]["better"], v[0]["egyptian"], v[1]["better"], v[1]["egyptian"]), ("a", [9, 6], "b", [6, 9])); self.assertIn("no sound", v[2]["err"])
+        def bad(body): raise OSError("SECRETK is wrong")
+        self.assertNotIn("SECRETK", json.dumps(lb.judge([["c-1", "e-1"]], "SECRETK", "m", bad)))
     def test_cmd(self):
         self.assertIn("bench <branch>/<name>", lb.cmd("../x", "k", "o/r")); self.assertEqual(lb.cmd("main/a", "", "o/r"), "no Gemini key from the phone yet")
         self.assertIn('"done"', lb.cmd("", "k", "o/r"))

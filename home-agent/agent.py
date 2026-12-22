@@ -8257,7 +8257,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "lsn",   # 24.28: her Whisper: model state . queued s . pieces done . dropped . failed . ms per s . lines sent
                "gq",   # 24.22: Google's own limit today: min.open-min.talks.code.daily.HHMM.refusals
                "hng",   # 24.12: talks that hung (no answer 8 s after his words) . the Live model she talks on
-               "hgk", "bt", "rp",   # night 1: rp = rounds of rock / paper / scissors; bt = her dances to a song (beat.js) . its last bpm; hgk: those hangs by kind: real . late transcript (no hang) . nudged . saved by the nudge
+               "prm", "hgk", "bt", "rp",   # night 1: rp = rounds of rock / paper / scissors; bt = her dances to a song (beat.js) . its last bpm; hgk: those hangs by kind: real . late transcript (no hang) . nudged . saved by the nudge
                "kid",   # 24.11: children's films played . posters shown . posters tapped . cameras on the TV by her
                "nsc", "mfc",   # 24.9: «commands» kept on the tablet (hers to do, not sent to the house); make_faces shows
                "wrm", "lat",   # 24.8: warm sessions made.used.dropped; medians: connect ms . her first sound after her name ms
@@ -8306,7 +8306,7 @@ def _farida_hb_view():
 # does it once and acks the seq on her next report.
 FARIDA_DIAG_MAX = 8 * 1024
 _FDIAG_DEV = ("v", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
-              "scr", "bright", "page", "upd", "via", "mob", "all")
+              "scr", "bright", "page", "upd", "via", "mob", "all", "on")   # on: the screen (0 = he turned it off: she sleeps for real)
 _fdiag = {"t": 0.0, "lines": collections.deque(maxlen=30), "seen": {}, "said": collections.deque(maxlen=12), "dev": {},
           "ctl": {"seq": int(time.time()), "cmd": "", "t": 0.0, "ack": 0, "ack_t": 0.0}, "lock": threading.Lock()}
 # (the count starts from the clock, so a NAS restart never reuses a number she already did)

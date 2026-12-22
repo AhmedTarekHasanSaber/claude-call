@@ -10,7 +10,7 @@ HOST = "generativelanguage.googleapis.com"
 PATH = "/ws/google.ai.generativelanguage.%s.GenerativeService.BidiGenerateContent?key="
 MAX_CASES, MAX_CASE_S, LONG_S, PAR = 24, 40, 330, 3   # (a case with long: 1 may hold its session open for minutes)
 REC_S, PIECE = 20, 60000   # a case with rec: 1 keeps her sound (memory only, 20 s at most), read back packed, in pieces
-_st = {"run": "", "at": 0.0, "done": 0, "of": 0, "res": [], "err": "", "rec": {}, "lock": threading.Lock()}
+_st = {"run": "", "at": 0.0, "done": 0, "of": 0, "res": [], "err": "", "rec": {}, "re_n": 0, "lock": threading.Lock()}
 
 class WS:
     """one WebSocket connection: text frames out, whole messages in. ONE thread only: Python 3.11's TLS socket must not be
@@ -133,6 +133,12 @@ def run_case(case, clips, setups, key, connect=None):
                     go["t"] = ms(); last = time.time(); until = time.time() + min(30, int(s.get("max") or 15000) / 1000)
                     ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ask"])}]}], "turnComplete": True}})
                     while q["done"] is None and time.time() < until: yield time.time() + 0.05
+                    if case.get("re") and q["done"] is not None and not q["said"].strip() and not q["tools"]:   # an empty turn (Dec 23: 1 line in 60): asked again, each time in the next of the ways of `re`
+                        f = case["re"][_st["re_n"] % len(case["re"])]; _st["re_n"] += 1; q["re"], q["done"] = f, None; x = str(s["ask"]) if f in "am" else "(لسه ماردّيتيش عليه.)\n\n" + str(s["ask"])
+                        r["ev"].append([ms(), "asked again " + f]); until = time.time() + 12; last = time.time()
+                        if f == "m": ws.send({"realtimeInput": {"activityStart": {}}}); ws.send({"realtimeInput": {"text": x}}); ws.send({"realtimeInput": {"activityEnd": {}}})
+                        else: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": x}]}], "turnComplete": True}})
+                        while q["done"] is None and time.time() < until: yield time.time() + 0.05
                     nxt = time.time() + int(s.get("gap") or 300) / 1000; yield nxt
                 elif "text" in s: ws.send({"realtimeInput": {"text": str(s["text"])}}); r["ev"].append([ms(), "text sent"])
                 elif "msg" in s: ws.send(s["msg"]); r["ev"].append([ms(), "sent " + "/".join(str(k) for k in s["msg"])[:40]])
@@ -217,6 +223,31 @@ def run(job, key, only=""):
     for t in ts: t.start()
     for t in ts: t.join()
 
+JUDGE = ("Two recordings of the same Egyptian woman's voice, a helper talking with a family in Cairo: first recording 1, then recording 2. You are a strict native speaker of Cairo Egyptian Arabic. "
+         "Judge only HOW it is spoken, not what is said. Answer with JSON only: {\"egyptian\": [a, b], \"clear\": [a, b], \"natural\": [a, b], \"better\": 0|1|2, \"why\": \"at most 25 words: any word said in a foreign or non-Cairene way, swallowed, cut or robotic, and in which recording\"}. "
+         "a and b are 1 to 10 for recordings 1 and 2: egyptian = a Cairene accent (qaf as a hamza, hard g), clear = every word whole, natural = a living person's tone. better 0 = no real difference.")
+
+def judge(pairs, key, model, post=None):
+    """Dec 23: which of two kept recordings sounds more like a Cairene (a listening model; every other pair the other way round, so the
+    place doesn't decide). pairs: [[case a, case b]…] → [{a, b, egyptian: [a, b], clear, natural, better: "a" | "b" | "=", why}]"""
+    def go(body):
+        q = urllib.request.Request(f"https://{HOST}/v1beta/models/{model}:generateContent", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": key})
+        with urllib.request.urlopen(q, timeout=60) as x: return json.loads(x.read())
+    out = []
+    for n, (a, b) in enumerate(pairs[:12]):
+        with _st["lock"]: sa, sb = _st["rec"].get(a), _st["rec"].get(b)
+        o = {"a": a, "b": b}; out.append(o)
+        if not sa or not sb: o["err"] = "no sound kept"; continue
+        flip = n % 2 == 1; one, two = (sb, sa) if flip else (sa, sb)
+        try:
+            j = (post or go)({"contents": [{"role": "user", "parts": [{"text": JUDGE}, {"text": "Recording 1:"}, {"inlineData": {"mimeType": "audio/aac", "data": one}}, {"text": "Recording 2:"}, {"inlineData": {"mimeType": "audio/aac", "data": two}}]}],
+                              "generationConfig": {"responseMimeType": "application/json", "temperature": 0}})
+            v = json.loads("".join(p.get("text") or "" for p in j["candidates"][0]["content"]["parts"]))
+            for k in ("egyptian", "clear", "natural"): o[k] = (list(v.get(k) or []) + [None, None])[:2][::-1 if flip else 1]
+            w = v.get("better"); o["better"] = "=" if w not in (1, 2) else ("a" if (w == 1) != flip else "b"); o["why"] = str(v.get("why") or "")[:220] + (" (1 = b)" if flip else " (1 = a)")
+        except Exception as e: o["err"] = (type(e).__name__ + ": " + str(e))[:120].replace(key or "\0", "KEY")
+    return out
+
 def grade(q):
     """what is wrong with one line of a whole talk: none = not a sound and not a tool, ok = what it must have isn't there, no = something it mustn't have, long"""
     w, said = q.get("want") or {}, re.sub(r"\s+", " ", q["said"]).strip(); t = (said + " " + " ".join(q["tools"])).strip(); bad = []
@@ -230,9 +261,10 @@ def total(res):
     """a run of graded talks in one line: right lines, silent ones, the time to her first sound (median, worst tenth), her words a line, sessions Google dropped"""
     qs = [q for x in res if x for q in x.get("talk") or [] if q.get("want")]
     if not qs: return ""
+    re_ = [q["re"] + ("+" if q["said"].strip() or q["tools"] else "-") for q in qs if q.get("re")]   # asked again after an empty turn: the way, and did it bring an answer
     b = [grade(q) for q in qs]; f = sorted(q["first"] for q in qs if q["first"] is not None); w = sorted(len(q["said"].split()) for q in qs if q["said"].strip())
     return (f"right {sum(not x for x in b)}/{len(qs)} · none {sum('none' in x for x in b)} · ok {sum('ok' in x for x in b)} · no {sum('no' in x for x in b)} · long {sum('long' in x for x in b)}"
-            f" · first {f[len(f) // 2] if f else None}/{f[len(f) * 9 // 10] if f else None} · words {w[len(w) // 2] if w else None} · dead {sum(bool(x and x.get('end')) for x in res)}")
+            f" · first {f[len(f) // 2] if f else None}/{f[len(f) * 9 // 10] if f else None} · words {w[len(w) // 2] if w else None} · dead {sum(bool(x and x.get('end')) for x in res)}" + (" · again " + " ".join(re_) if re_ else ""))
 
 def line(x):
     """one case in one short line: name | ms to her first sound | ms to his last words | tools | heard | said | how it ended"""
@@ -256,18 +288,23 @@ def cmd(what, key, repo):
     if what in ("", "full") or re.fullmatch(r"full [\w.-]{1,40}", what):
         with _st["lock"]: st = {k: _st[k] for k in ("run", "done", "of", "err", "res")} | {"ago_s": int(time.time() - _st["at"]) if _st["at"] else None}
         if what: st["res"] = [x for x in st["res"] if x and what[5:] in x["name"]]
-        else: st["sum"] = total(st["res"]); st["res"] = [line(x) for x in st["res"] if x]
+        else:
+            st["sum"] = total(st["res"]); st["res"] = [line(x) for x in st["res"] if x]
+            if _st.get("judge"): st["judge"] = _st["judge"]
         return json.dumps(st, ensure_ascii=False)
     m = re.fullmatch(r"([A-Za-z0-9][\w-]{0,59})/([\w-]{1,40})(?: ([\w.-]{1,40}))?", what)
     if not m: return "bench <branch>/<name> [only]"
     if not key: return "no Gemini key from the phone yet"
     with _st["lock"]:
         if _st["run"] and _st["done"] < _st["of"] and time.time() - _st["at"] < 900: return f"one is running: {_st['done']} of {_st['of']}"
-        _st.update(run=what, at=time.time(), done=0, of=1, res=[], err="")
+        _st.update(run=what, at=time.time(), done=0, of=1, res=[], err="", judge=[])
     def go():
         try:
             with urllib.request.urlopen(f"https://raw.githubusercontent.com/{repo}/{m.group(1)}/farida/tests/bench/{m.group(2)}.json?t={int(time.time())}", timeout=30) as r: job = json.loads(r.read(8 << 20))
             run(job, key, m.group(3) or "")
+            if job.get("judge"):
+                v = judge(job["judge"], key, str(job.get("judge_model") or "gemini-flash-latest"))
+                with _st["lock"]: _st["judge"] = v
         except Exception as e:
             with _st["lock"]: _st.update(err=(type(e).__name__ + ": " + str(e))[:160].replace(key, "KEY"), of=_st["done"])
     threading.Thread(target=go, daemon=True).start()
