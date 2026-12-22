@@ -109,6 +109,12 @@ class Bench(unittest.TestCase):
         self.assertEqual([(q["q"], q["said"], q["tools"]) for q in r["talk"]], [("أ", "رد أ", ['send_command{"command": "x"}']), ("ب", "رد ب", []), ("ج", "رد ج", [])])
         self.assertTrue(all(0 <= q["first"] < 1000 and q["done"] for q in r["talk"]), r["talk"]); self.assertEqual(r["said"], "رد أ ¦ رد ب ¦ رد ج")
         x = lb.line(r).split(" ¶ "); self.assertEqual(len(x), 4); self.assertTrue(x[1].endswith('رد أ [send_command{"command": "x"}]'), x[1])
+    def test_a_talk_is_graded(self):   # what each line must have or mustn't: a run of a hundred lines in one number and only the wrong ones written
+        srv = Fake(); r = self.case(srv, mic=False, steps=[{"ask": "أ", "gap": 50, "ok": "رد"}, {"ask": "ب", "gap": 50, "ok": "قطة"}, {"ask": "ج", "gap": 50, "no": "ج$", "words": 1}, {"ask": "د", "gap": 50, "ok": "send_command|رد د"}])
+        self.assertEqual([lb.grade(q) for q in r["talk"]], [[], ["ok"], ["no", "long"], []])
+        x = lb.line(r); self.assertTrue(x.startswith("n 2/4 ¶ 2 ok: رد ب ¶ 3 no+long: رد ج"), x)
+        t = lb.total([r, None]); self.assertTrue(t.startswith("right 2/4 · none 0 · ok 1 · no 1 · long 1 · first "), t); self.assertTrue(t.endswith("· words 2 · dead 0"), t)
+        self.assertEqual(lb.grade({"said": " ", "tools": [], "want": {"no": "x"}}), ["none"]); self.assertEqual(lb.grade({"said": "", "tools": ["stay_quiet{}"], "want": {"ok": "^stay_quiet"}}), [])
     def test_a_whole_talk_waits_for_her(self):   # talks1 (Dec 22 night): her sound comes faster than she says it, the turn's end much later; every talk stopped at its second line
         srv = Fake(slow=0.6); r = self.case(srv, mic=False, after=300, max_s=12, steps=[{"ask": x, "gap": 50} for x in "أبجد"])
         self.assertEqual([(q["said"], bool(q["done"])) for q in r["talk"]], [("رد أ", True), ("رد ب", True), ("رد ج", True), ("رد د", True)]); self.assertEqual(r["turns"], 4)

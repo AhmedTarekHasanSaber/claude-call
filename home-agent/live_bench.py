@@ -129,6 +129,7 @@ def run_case(case, clips, setups, key, connect=None):
                 elif "ctx" in s: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ctx"])}]}], "turnComplete": bool(s.get("done"))}}); r["ev"].append([ms(), "context sent"])
                 elif "ask" in s:   # one line of a whole talk (Dec 22): asked in writing, the next one goes once her answer is over
                     q = {"q": str(s["ask"])[-120:], "at": ms(), "first": None, "said": "", "tools": [], "done": None}; r.setdefault("talk", []).append(q)
+                    if any(k in s for k in ("ok", "no", "words")): q["want"] = {k: s[k] for k in ("ok", "no", "words") if k in s}
                     go["t"] = ms(); last = time.time(); until = time.time() + min(30, int(s.get("max") or 15000) / 1000)
                     ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ask"])}]}], "turnComplete": True}})
                     while q["done"] is None and time.time() < until: yield time.time() + 0.05
@@ -216,9 +217,29 @@ def run(job, key, only=""):
     for t in ts: t.start()
     for t in ts: t.join()
 
+def grade(q):
+    """what is wrong with one line of a whole talk: none = not a sound and not a tool, ok = what it must have isn't there, no = something it mustn't have, long"""
+    w, said = q.get("want") or {}, re.sub(r"\s+", " ", q["said"]).strip(); t = (said + " " + " ".join(q["tools"])).strip(); bad = []
+    if not t: bad.append("none")
+    elif w.get("ok") and not re.search(w["ok"], t): bad.append("ok")
+    if w.get("no") and re.search(w["no"], t): bad.append("no")
+    if w.get("words") and len(said.split()) > int(w["words"]): bad.append("long")
+    return bad
+
+def total(res):
+    """a run of graded talks in one line: right lines, silent ones, the time to her first sound (median, worst tenth), her words a line, sessions Google dropped"""
+    qs = [q for x in res if x for q in x.get("talk") or [] if q.get("want")]
+    if not qs: return ""
+    b = [grade(q) for q in qs]; f = sorted(q["first"] for q in qs if q["first"] is not None); w = sorted(len(q["said"].split()) for q in qs if q["said"].strip())
+    return (f"right {sum(not x for x in b)}/{len(qs)} · none {sum('none' in x for x in b)} · ok {sum('ok' in x for x in b)} · no {sum('no' in x for x in b)} · long {sum('long' in x for x in b)}"
+            f" · first {f[len(f) // 2] if f else None}/{f[len(f) * 9 // 10] if f else None} · words {w[len(w) // 2] if w else None} · dead {sum(bool(x and x.get('end')) for x in res)}")
+
 def line(x):
     """one case in one short line: name | ms to her first sound | ms to his last words | tools | heard | said | how it ended"""
     end = " ".join(y for y in ((f"cut{x['cuts']}" if x.get("cuts") else ""), (f"turns{x['turns']}" if x.get("turns") != 1 else ""), x.get("end") or "", f"rec{x['rec']}" if x.get("rec") else "") if y)
+    if any(q.get("want") for q in x.get("talk") or []):   # graded: only what went wrong
+        g = [(i + 1, q, grade(q)) for i, q in enumerate(x["talk"])]
+        return f"{x['name']} {sum(not b for _, _, b in g)}/{len(g)}" + "".join(f" ¶ {i} {'+'.join(b)}: {q['said'].strip()[:140]}" + (f" [{' '.join(q['tools'])[:90]}]" if q["tools"] else "") for i, q, b in g if b) + (" | " + end if x.get("end") else "")
     if x.get("talk"):   # a whole talk: a piece per line of it
         return x["name"] + "".join(f" ¶ {q['first']} {q['said'].strip()[:200]}" + (f" [{' '.join(q['tools'])[:120]}]" if q["tools"] else "") for q in x["talk"]) + (" | " + end if x.get("end") else "")
     return " | ".join([x["name"], str(x.get("first")), str(x.get("words")), " ".join(x.get("tools") or [])[:160], str(x.get("heard") or "").strip()[:140], str(x.get("said") or "").strip()[:260], end])
@@ -235,7 +256,7 @@ def cmd(what, key, repo):
     if what in ("", "full") or re.fullmatch(r"full [\w.-]{1,40}", what):
         with _st["lock"]: st = {k: _st[k] for k in ("run", "done", "of", "err", "res")} | {"ago_s": int(time.time() - _st["at"]) if _st["at"] else None}
         if what: st["res"] = [x for x in st["res"] if x and what[5:] in x["name"]]
-        else: st["res"] = [line(x) for x in st["res"] if x]
+        else: st["sum"] = total(st["res"]); st["res"] = [line(x) for x in st["res"] if x]
         return json.dumps(st, ensure_ascii=False)
     m = re.fullmatch(r"([A-Za-z0-9][\w-]{0,59})/([\w-]{1,40})(?: ([\w.-]{1,40}))?", what)
     if not m: return "bench <branch>/<name> [only]"
