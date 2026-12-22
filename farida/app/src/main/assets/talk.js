@@ -304,7 +304,7 @@
   }
   const ACT_KEY = "faridaActDone";
   S.actDone = (() => { try { return +localStorage.getItem(ACT_KEY) || 0; } catch (e) { return 0; } })();
-  S.acts = 0;
+  S.acts = 0; S.bad = {};
   function runActs(list) {
     if (!Array.isArray(list)) return;
     for (const a of list) {
@@ -751,9 +751,9 @@
     S.msgs0 = live.msgs || 0; S.turnAt = S.waitAt = Date.now(); S.waitReal = S.waitAt - (t.hot < 0 ? 0 : (n - t.hot) * 20); tl("end-" + how);
     log("his turn: " + Math.round((n - t.from) / 5) / 10 + " s (" + how + ")");
     if (t.job) {
-      const j = t.job, now = Date.now(); pen.end(n);
-      if (j.hintAt >= now - (n - t.hot) * 20 + HINT_MS) ask(j.u);   // his last words are in it already
-      else if (!j.hint && (!j.u.first || j.u.asked) && j.flowAt && now - j.flowAt > 900) { j.fin = j.none = true; ask(j.u); }   // not a word while it was on: a cough, a door. She goes on at once
+      const j = t.job, now = Date.now();
+      if (pen.end(n)) { j.fin = true; ask(j.u); }   // not a word while it was on: a cough, a door. She goes on at once
+      else if (j.hintAt >= now - (n - t.hot) * 20 + HINT_MS) ask(j.u);   // his last words are in it already
     }
   }
 
@@ -776,10 +776,9 @@
   /** a turn of his is written for good */
   function written(j, t) {
     const u = j.u, live = S.live; if (!u || j.live !== live) return;
-    if (t && j.none && S.cur !== u) { S.cur = u; S.waitAt = Date.now(); }   // words after all
+    if (j.was && t && S.cur !== u) { S.cur = u; S.waitAt = Date.now(); }   // taken for a cough, and there were words after all
     j.fin = true; if (t) onWords("me", (u.words ? " " : "") + t, u);
-    if (S.live !== live || S.cur !== u) return;
-    if (t || !j.none) ask(u);
+    if (S.live === live && S.cur === u) ask(u);
   }
   const plain = (t) => norm(t).replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
   /** the final words against the ones she was asked with: the same but for a letter or two? */
@@ -800,9 +799,9 @@
     if (!txt) { if (done) nothingSaid(u, live); return; }
     if (u.asked && (u.at1 ? true : sameWords(u.asked, txt))) { if (done) goOn(live); return; }   // she is answering it
     const again = !!u.asked; u.asked = txt; if (again) tl("fix");
-    const nt = takeNotes(); cutIn(live); S.held = []; goOn(live, true);
+    const nt = takeNotes(), over = !!(live.asked || live.busy); S.held = []; goOn(live, true);
     live.asked = true; S.msgs0 = live.msgs || 0; S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; tl("ask");
-    sendJs(live, { clientContent: { turns: [{ role: "user", parts: [{ text: (nt ? nt + "\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt) }] }], turnComplete: true } });
+    put(live, (nt ? nt + "\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt), over);
   }
   /** nobody spoke in it (a cough, a door, a laugh): she goes on as if nothing was */
   function nothingSaid(u, live) {
@@ -814,11 +813,12 @@
     if (!u.asked) { const b = u.before; S.waitAt = b && b.asked && !b.at1 ? Date.now() : 0; if (b) S.cur = b; }   // the one before it goes on
     goOn(live);
   }
-  /** Google still makes an answer: it is told to stop (our two marks with nothing between), else the new words wait for its end
-   *  (measured: a story of 42 s) */
-  function cutIn(live) {
-    if (!live.asked && !live.busy) return;
-    sendJs(live, { realtimeInput: { activityStart: {} } }); sendJs(live, { realtimeInput: { activityEnd: {} } }); live.old = true;
+  /** a text she answers. over = Google still makes (or was just asked for) another answer: then the text goes between our two
+   *  marks, which stop that answer and make this the only thing asked. Measured Dec 22: a clientContent alone waits for the old
+   *  answer's end (a story: 42 s); after two empty marks Google answered the OLD ask first and this one 6 s later */
+  function put(live, text, over) {
+    if (!over) return sendJs(live, { clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete: true } });
+    live.old = true; sendJs(live, { realtimeInput: { activityStart: {} } }); sendJs(live, { realtimeInput: { text } }); return sendJs(live, { realtimeInput: { activityEnd: {} } });
   }
   /** her voice waits (he talks) … and goes on, or what was left of it is dropped (he said something) */
   function pauseHer(live) { if (S.paused || !live.outCtx || !(live.speaking || live.remainingMs > 0)) return; S.paused = true; try { live.outCtx.suspend().catch(() => {}); } catch (e) {} }
@@ -1046,9 +1046,13 @@
     log("failed " + code + " " + reason.slice(0, 80) + (quota ? " quota" : "") + (model ? " " + model : "")); tl("fail-" + code);
     const daily = /per.?day|daily|PerDay|RPD|requests per day/i.test(reason);
     if (quota || daily) { gqKeep(code, daily); aside(model, daily ? nextReset() : now + ASIDE_MS); }   // 24.22: Google's own limit, kept
+    const noNet = code === 0 && !wasOpen && /network|fetch|offline/i.test(reason);
+    const bad = !!model && !quota && !daily && !noNet && (code === 1011 || code === 1007 || code === 1008 || /not a word/.test(reason)), bl = bad ? (S.bad[model] || []).filter((t) => now - t < 120000).concat(now) : [];
+    if (bad) S.bad[model] = bl;
+    if (bl.length >= 2) { S.bad[model] = []; aside(model, now + 5 * 60000); log(model + " failed twice: it rests, another voice takes over"); }   // Dec 22: Google answered 1011 ten times in a row on one voice
     if (code === 1007 || !wasOpen) S.handle = "";   // a stale resumption: the next one starts fresh
     if (code === 1000) { close("closed " + code); return; }
-    const other = (quota || daily) && voices().length > 0, noNet = code === 0 && !wasOpen && /network|fetch|offline/i.test(reason);
+    const other = (quota || daily || bl.length >= 2) && voices().length > 0;
     if (other || (!quota && !daily && !S.gated && !noNet && now - (S.retryAt || 0) > 60000)) {
       if (!other) S.retryAt = now;
       S.retries = (S.retries || 0) + 1;

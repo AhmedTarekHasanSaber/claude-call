@@ -13,7 +13,7 @@ async function desk(x) {
   return { W, E, p, log, want: (v) => { want = v; }, ws: () => W.G.sockets.slice(-1)[0], done: () => log.filter((l) => l[0] === '=').map((l) => l.slice(1)) };
 }
 /** he says it, as a turn of his from its first frame to a moment after its last */
-async function turn(D, text, ms, tail) { const { W, E, p } = D, s = W.say(text, ms, -30); const j = p.begin(E.n); await W.run(ms + (tail == null ? 700 : tail)); p.end(E.n); return j; }
+async function turn(D, text, ms, tail) { const { W, E, p } = D, s = W.say(text, ms, -30); const j = p.begin(E.n); await W.run(ms + (tail == null ? 700 : tail)); if (p.end(E.n)) D.log.push('=(none)'); return j; }
 
 it('a turn: our marks, every frame once, the words so far while he speaks and the whole of them after', async () => {
   const D = await desk(); await D.W.run(500); ok(D.p.ready, 'ready before anybody speaks'); const j = await turn(D, 'فريدة الساعة كام دلوقتي', 1700); ok(/الساعة كام دلوقتي/.test(j.hint) && j.hintAt > D.W.now - 700, 'whole before his turn is over: ' + j.hint);
@@ -23,8 +23,10 @@ it('a turn: our marks, every frame once, the words so far while he speaks and th
 it('a second turn before the first one’s words waits for them, then goes whole', async () => {
   const D = await desk(); D.W.G.penMs = 900; await D.W.run(500); await turn(D, 'اعملي شاي', 900, 300); await turn(D, 'وهاتي سكر', 900, 300); await D.W.run(2600); same(D.done(), ['اعملي شاي', 'وهاتي سكر'], 'both written, in order'); ok(!D.W.G.written.some((x) => x.lost), 'none lost at Google');
 });
-it('nobody spoke: over in a second, on the same line; a line that never wrote a word is tried anew', async () => {
-  const D = await desk(); await D.W.run(500); await turn(D, 'صباح الخير', 900); await D.W.run(400); const k = D.W.G.sockets.length; await turn(D, '', 700); await D.W.run(1300); same(D.done(), ['صباح الخير', ''], 'nothing in it'); same(D.W.G.sockets.length, k, 'the same line');
+it('nobody spoke: over at once and left open, the next one goes on in it; a line that never wrote a word is tried anew', async () => {
+  const D = await desk(); await D.W.run(500); await turn(D, 'صباح الخير', 900); await D.W.run(400); const k = D.W.G.sockets.length; await turn(D, '', 700); same(D.done(), ['صباح الخير', '(none)'], 'nothing in it: known at its end'); await D.W.run(300);
+  await turn(D, 'الساعة كام', 1000); await D.W.run(500); same(D.done().slice(2), ['الساعة كام'], 'what he says next is written, its final words too'); same(D.W.G.sockets.length, k, 'the same line'); same(D.W.kindsOf(D.ws()).filter((x) => x === 'start').length, 2, 'in the turn left open');
+  const L = await desk(); await L.W.run(500); await turn(L, 'صباح الخير', 900); await L.W.run(400); L.W.G.hintMs = 2200; await turn(L, 'هات الميه', 1100); same(L.done().slice(1), ['(none)'], 'a slow line: taken for a cough'); await L.W.run(2500); same(L.done().slice(2), ['هات الميه'], 'and his words after all');
   const V = await desk(); await V.W.run(500); V.ws().dead = true; await turn(V, 'الساعة كام', 1000); await V.W.run(3500); same(V.done(), ['الساعة كام'], 'the dead line: his words on a new one'); same(V.W.G.sockets.length, 2, 'one more');
 });
 it('the final words never come: the ones so far count', async () => {

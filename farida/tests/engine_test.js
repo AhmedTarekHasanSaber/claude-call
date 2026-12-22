@@ -11,7 +11,8 @@ const ok = (c, what) => { n++; if (!c) fails.push(name + ": " + what); return !!
 const same = (a, b, what) => ok(JSON.stringify(a) === JSON.stringify(b), what + ": " + JSON.stringify(a) + " ≠ " + JSON.stringify(b));
 const ALL = [], only = process.argv[2];
 let way = "words"; const words = () => way === "words";
-const it = (t, f, ways) => { if (!only || t.includes(only)) for (const w of ways || ["words", "sound"]) ALL.push([t, f, w]); };
+// WAY=words | sound: only that half (two processes at the same time take half as long)
+const it = (t, f, ways) => { if (!only || t.includes(only)) for (const w of ways || ["words", "sound"]) if (!process.env.WAY || process.env.WAY === w) ALL.push([t, f, w]); };
 /** a room she lives in: her page is up, her settings came, a session is ready (somebody is in front) */
 async function home(o) { const W = world(at(o)); await W.run(9000); return W; }
 const at = (o) => { o = Object.assign({}, o); if (!words()) o.conf = Object.assign({ talk: { models: ["gemini-4-live"] } }, o.conf); return o; };
@@ -165,6 +166,10 @@ it("her ears at Google don't answer: the voice that hears by itself takes the ta
   const W = await home(); W.G.refuse = (m) => (/transcribe/.test(m) ? { code: 1008, reason: "model not found" } : null); W.G.pens.forEach((x) => x.drop(1011, "internal")); await W.run(500);
   const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(9000); const t = W.G.turns.slice(-1)[0];
   ok(t && /gemini-4/.test(t.ws.model), "a voice with ears of its own: " + (t && t.ws.model)); same(t && t.text, "فريدة الساعة كام", "his whole sentence, from her ring"); ok(W.aloud().n > 0 && W.aloud().first - s.to < 6000, "answered: " + (W.aloud().first - s.to)); ok(W.S.pen.down, "they rest"); same(W.S.netDown, false, "and it isn't «no internet»");
+}, ["words"]);
+it("a voice that answers «internal error» twice in a row rests, the next one takes over", async () => {
+  const W = await home(); let k = 0; W.G.answer = (t, ws) => { if (/09-2025/.test(ws.model)) { k++; W.later(() => ws.drop(1011, "Internal error occurred."), 200); return { silent: 1, wrote: "" }; } return { words: "تلاتة", ms: 700, sec: 1 }; };
+  const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(7000); const t = W.G.turns.slice(-1)[0]; same(k, 2, "two tries on his voice"); ok(/12-2025/.test(t.ws.model), "then the one like it: " + t.ws.model); ok(W.aloud().n > 0 && W.aloud().first - s.to < 5000, "answered in " + (W.aloud().first - s.to)); same(t.text, "يا فريدة الساعة كام".slice(3), "the same words");
 }, ["words"]);
 it("only the phone's voice and no ears at Google: its own ears, and a text is said between our marks", async () => {
   const W = world({ conf: { talk: { models: [] } } }); W.G.refuse = (m) => (/transcribe|gemini-4/.test(m) ? { code: 1008, reason: "no" } : null); await W.run(20000); const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(12000);

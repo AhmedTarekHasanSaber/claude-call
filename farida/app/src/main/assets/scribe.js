@@ -16,6 +16,7 @@
     beatMs: 50000,          // a tiny silence so that a waiting one isn't closed (2 min without a word)
     wordsMs: 1800,          // his turn is over and some of its words came: the final ones are waited for this long
     nothingMs: 1000,        // … and nothing at all came: nobody spoke in it
+    noneMs: 900,            // it went as he spoke and not a word showed for so long: nobody spoke in it
     setupMs: 5000, tries: 2, restMs: [2000, 10000, 60000, 300000] };
   const b64 = (pcm) => { const u = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 
@@ -26,6 +27,7 @@
   class Scribe {
     constructor(o) {
       this.o = o; this.ws = null; this.ready = false; this.wants = false; this.jobs = []; this.cur = null;
+      this.on = false; this.idle = null;   // a turn is open at Google / the empty one it was left open by
       this.at = 0; this.sentAt = 0; this.restTo = 0; this.fails = 0; this.tries = 0; this.quota = false; this.seq = 0;
       this.made = 0; this.lost = 0; this.late = 0; this.ms = [];   // for her heartbeat: sessions, broken ones, turns whose final words never came, how long those took
     }
@@ -36,7 +38,7 @@
     open() {
       if (this.ws) return; const key = this.o.key(); if (!key) return;
       let ws; try { ws = new WebSocket(URL0 + encodeURIComponent(key)); } catch (e) { return this._broke(this.ws, "no socket"); }
-      this.ws = ws; this.ready = false; this.spoke = false; this.made++; this.at = this.sentAt = Date.now();
+      this.ws = ws; this.ready = false; this.spoke = false; this.on = false; this.idle = null; this.made++; this.at = this.sentAt = Date.now();
       ws.onopen = () => { try { ws.send(JSON.stringify({ setup: Object.assign({ model: "models/" + C.model, generationConfig: { responseModalities: ["TEXT"] },
         realtimeInputConfig: { automaticActivityDetection: { disabled: true } } }, this.o.setup()) })); } catch (e) { this._broke(ws, "setup"); } };
       ws.onmessage = async (ev) => {
@@ -82,27 +84,36 @@
     push(n) {
       const j = this.jobs[0]; let k = 0; if (!this.ready || !j || j.closed) return 0;
       const to = j.to == null ? n : Math.min(n, j.to); if (j.sent < this.o.oldest()) j.sent = this.o.oldest();
-      if (!j.began) { if (!this._send({ realtimeInput: { activityStart: {} } })) return 0; j.began = true; }
+      if (!j.began) { if (!this.on && !this._send({ realtimeInput: { activityStart: {} } })) return 0; j.began = this.on = true; this.idle = null; }
       while (j.sent < to) {
         const left = to - j.sent, m = j.to == null && left < 5 ? 0 : left > 30 ? 25 : Math.min(5, left); if (!m) break;   // behind: bigger bites
         if (!this._sound(this.o.frames(j.sent, j.sent + m))) return k;
         j.sent += m; k += m;
       }
       if (!j.flowAt && j.to == null && to - j.sent < 10) j.flowAt = Date.now();   // its sound goes as he speaks from here on: words of his would show within half a second
-      if (j.to != null && j.sent >= j.to && this._send({ realtimeInput: { activityEnd: {} } })) { j.closed = true; j.at = Date.now(); }
+      if (j.to != null && j.sent >= j.to && !j.none && this._send({ realtimeInput: { activityEnd: {} } })) { j.closed = true; this.on = false; j.at = Date.now(); }
       return k;
     }
-    /** his turn is over at frame n (its words: the job's `text`, or its `hint` till then) */
-    end(n) { const j = this.cur; if (!j) return; j.to = n; this.cur = null; this.push(n); }
+    /** his turn is over at frame n (its words: the job's `text`, or its `hint` till then). → true = nobody spoke in it (on a line
+     *  that is known to write: else it may be the line): over at once, and it stays open at Google (measured: closed with nothing in it, the next turn is written only after a second,
+     *  and its final words never come): what he says next just goes on in it */
+    end(n) {
+      const j = this.cur; if (!j) return false; j.to = n; this.cur = null;
+      j.none = this.jobs[0] === j && this.ready && this.spoke && !j.hint && !!j.flowAt && Date.now() - j.flowAt > C.noneMs; this.push(n);
+      if (j.none) { this.jobs = this.jobs.filter((x) => x !== j); this.idle = j; if (this.jobs.length) this.push(n); }
+      return j.none;
+    }
     /** the talk closed: nothing of it is waited for any more */
-    drop() { const busy = this.jobs.some((j) => j.began); this.jobs = []; this.cur = null; if (busy) this.shut(); }
+    drop() { const busy = this.on || this.jobs.some((j) => j.began); this.jobs = []; this.cur = null; if (busy) this.shut(); }
 
     // ---- what comes back
     _got(m) {
       if (m.setupComplete) { this.ready = true; this.at = Date.now(); this.fails = 0; this.restTo = 0; this.quota = false; if (this.jobs.length) this.push(this.o.now()); return; }
       if (m.goAway) { if (!this.jobs.length) { this.shut(); if (this.wants) this.open(); } return; }
-      const sc = m.serverContent, j = this.jobs[0]; if (!sc || !j) return;
+      const sc = m.serverContent; if (!sc) return;
       const hint = sc.interimInputTranscription && sc.interimInputTranscription.text, text = sc.inputTranscription && sc.inputTranscription.text;
+      if (hint && !this.jobs.length && this.idle && this.on) { const i = this.idle; this.idle = null; i.none = false; i.was = true; this.jobs.push(i); this.push(this.o.now()); }   // words after all: closed now, its final ones come
+      const j = this.jobs[0]; if (!j) return;
       if (hint || text) this.spoke = true;
       if (hint) { const h = clean(j.text + " " + hint); j.hintAt = Date.now(); if (h !== j.hint) { j.hint = h; this.o.onHint(j, h); } }   // it comes again and again, also with nothing new in it
       if (text) { j.text = clean(j.text + " " + text); if (j.closed) this._done(j); }

@@ -77,7 +77,7 @@ function world(o) {
     createBiquadFilter() { return { frequency: {}, connect() {} }; } resume() { this.state = "running"; this.thaw(); return Promise.resolve(); } close() { this.state = "closed"; return Promise.resolve(); } }
 
   // ---- Google Live
-  const G = W.G = { sockets: [], openMs: 250, setupMs: 60, refuse: null, answer: () => ({ words: "تمام", ms: 900, sec: 1.2 }), kick: () => ({ words: "أيوه؟", ms: 700, sec: .8 }), toolBack: () => null, turns: [], written: [], pen: null, penMs: 280, hints: true, ans: 0 };
+  const G = W.G = { sockets: [], openMs: 250, setupMs: 60, refuse: null, answer: () => ({ words: "تمام", ms: 900, sec: 1.2 }), kick: () => ({ words: "أيوه؟", ms: 700, sec: .8 }), toolBack: () => null, turns: [], written: [], pen: null, penMs: 280, hintMs: 150, hints: true, ans: 0 };
   class WS {
     constructor(url) { this.url = url; this.readyState = 0; this.sent = []; this.turn = null; this.frames = []; this.n = 0; G.sockets.push(this); later(() => { if (this.readyState === 0) { this.readyState = 1; if (this.onopen) this.onopen(); } }, G.openMs); }
     back(m, ms) { later(() => { if (this.readyState === 1 && this.onmessage) this.onmessage({ data: JSON.stringify(m) }); }, ms || 0); }
@@ -90,17 +90,18 @@ function world(o) {
      *  turn's end; nothing at all when nobody spoke; a turn that starts before those final words is never written */
     write(m) {
       const ri = m.realtimeInput; if (!ri) return;
-      if (ri.activityStart) { this.k0 = this.frames.length; this.lost = !!this.due; this.hintAt = 0; return; }
+      if (ri.activityStart) { this.k0 = this.frames.length; this.lost = !!this.due || W.now - (this.noneAt || -1e9) < 700; this.numb = this.noneAt != null; this.hintAt = 0; return; }
       if (ri.audio) {
         const b = Buffer.from(ri.audio.data, "base64"), p = new Int16Array(b.buffer, b.byteOffset, b.length >> 1); for (let i = 0; i < p.length; i += 320) if (p[i]) this.frames.push(W.unmark(p[i]));
         if (this.lost || this.k0 == null || W.now - this.hintAt < 250) return;
         this.hintAt = W.now; const got = new Set(this.frames.slice(this.k0)), l = [];
         for (const s of segs) if (!(this.told && this.told.has(s))) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } const w = String(s.text).split(" "), n = Math.floor(w.length * k / all + .15); if (n) l.push(w.slice(0, n).join(" ")); }
-        if (l.length && G.hints !== false) this.back({ serverContent: { interimInputTranscription: { text: l.join(" ") } } }, 150);
+        if (l.length && G.hints !== false) this.back({ serverContent: { interimInputTranscription: { text: l.join(" ") } } }, G.hintMs);
         return;
       }
       if (ri.activityEnd) {
-        const lost = this.lost; this.lost = false; const h = lost ? [] : this.hear(), t = h.map((s) => s.text).join(" "); this.k0 = null; G.written.push({ at: W.now, text: t, lost, frames: this.frames.slice() }); if (!t) return;
+        const lost = this.lost; this.lost = false; const h = lost ? [] : this.hear(), t = h.map((s) => s.text).join(" "); this.k0 = null; G.written.push({ at: W.now, text: t, lost, frames: this.frames.slice() }); if (!t) { this.noneAt = W.now; return; }   // a turn closed with nothing in it: the next one's final words never come (measured)
+        if (this.numb) { this.numb = false; this.noneAt = null; return; }
         const r = G.pen ? G.pen(t, this) : t; if (r == null) return;
         this.due = true; later(() => { this.due = false; }, G.penMs); this.back({ serverContent: { inputTranscription: { text: r } } }, G.penMs);
       }
