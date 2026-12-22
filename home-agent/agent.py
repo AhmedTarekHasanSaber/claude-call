@@ -9957,6 +9957,7 @@ def farida_think_in(obj):
     if re.search(r"حجره\s*(و\s*)?ورقه|ورقه\s*(و\s*)?مقص", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "rps", "by": "nas"}
     if re.search(r"كام\s*(صباع|صوابع)|عدي\s*صوابع", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "count_fingers", "by": "nas"}
     if re.search(r"استغمايه|نستخبى", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "hide_seek", "by": "nas"}
+    if re.search(r"اعملي\s*(وش|وشوش|حركات)|وشوش\s*مضحك|ضحكيني\s*بوشك", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "make_faces", "by": "nas"}   # cycle 32
     prev = next((t["t"] for t in reversed(turns[:-1]) if t["r"] == "m"), "")
     r = _farida_riddle_answer(prev, said) if prev.startswith("فزورة") else None   # cycle 26: his answer to her riddle
     if r and not r.startswith("برافو"): r = _farida_rule(said, call) or r   # another question after a riddle is that question

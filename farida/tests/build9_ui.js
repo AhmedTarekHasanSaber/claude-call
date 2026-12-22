@@ -352,6 +352,9 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     const lt = Talk.WR.turns[Talk.WR.turns.length - 1] || {};
     return { tts: window.__nat.filter((x) => /^tts /.test(x)), games: S.oflGames || 0, n: Rps.n, last: lt.role + ':' + ((lt.parts || []).some((p) => p.functionCall) ? 'call' : (lt.parts || [{}])[0].text) };
   });
+  nas.thinkTool = 'make_faces';   // cycle 32: «اعملي وشوش» with no internet
+  const mf = await page.evaluate(async () => { const S = Talk.S, f0 = S.faces || 0; S.netDown = true; Talk.WR.busy = false; Talk.WR.turns.length = 0; await Talk.writeTalk('فريدة اعملي وشوش', true); return { faces: (S.faces || 0) - f0, last: (Talk.WR.turns.slice(-1)[0] || {}).role }; });
+  check(mf.faces === 1 && mf.last === 'model', 'I5b: make_faces with no internet: ' + JSON.stringify(mf));
   nas.thinkTool = null;
   check(og.games === 1 && og.tts.length === 1 && /إنت ورقة وأنا حجرة، كسبتني/.test(og.tts[0]) && /^model:إنت ورقة/.test(og.last), 'I5b: a game with no internet, played on the tablet: ' + JSON.stringify(og));
   // I5c. cycle 30: no internet AND no house: the tablet answers the time itself; a prayer question never goes to the house

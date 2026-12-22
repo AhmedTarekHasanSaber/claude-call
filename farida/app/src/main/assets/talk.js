@@ -1190,7 +1190,7 @@
   /** build 24 p3: an answer from the house when Google can't be reached: her NAS (farida/think) understands the words its
    *  ears wrote and answers from what it knows (time, the house, the line) or the Dynabook's model; the same shape as
    *  Gemini's answer (text only), so writeTalk goes on the same way */
-  const LOCAL_TOOLS = ["rps", "count_fingers", "hide_seek"];
+  const LOCAL_TOOLS = ["rps", "count_fingers", "hide_seek", "make_faces"];
   /** cycle 30: what the tablet answers by itself, no internet and no NAS: the time, the date, the prayer times (prayer.js
    *  computes them here). Prayer questions never go to the house (it doesn't know them). {text, prayer} or null */
   function localAnswer(said) {

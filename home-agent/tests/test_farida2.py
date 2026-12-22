@@ -846,7 +846,7 @@ class Farida2(unittest.TestCase):
 
     def test_think_games_offline(self):
         """night 1: «حجرة ورقة مقص» / «أنا رافع كام صباع» with no internet: the house names the tablet's own game"""
-        for said, tool in (("يلا نلعب حجرة ورقة مقص", "rps"), ("فريدة أنا رافع كام صباع", "count_fingers"), ("تعالي نلعب استغماية", "hide_seek")):
+        for said, tool in (("يلا نلعب حجرة ورقة مقص", "rps"), ("فريدة أنا رافع كام صباع", "count_fingers"), ("تعالي نلعب استغماية", "hide_seek"), ("فريدة اعملي وشوش", "make_faces")):
             code, r = agent.farida_think_in({"turns": [{"r": "u", "t": said}]})
             self.assertEqual((code, r.get("tool"), r.get("text")), (200, tool, ""), said)
         code, r = agent.farida_think_in({"turns": [{"r": "u", "t": "الساعة كام"}]})
