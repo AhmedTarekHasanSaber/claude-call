@@ -8,7 +8,7 @@
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const A = path.join(__dirname, "..", "app", "src", "main", "assets"), WEB = path.join(__dirname, "..", "..", "web", "app");
 const read = (p) => fs.readFileSync(p, "utf8");
-const SRC = { live: read(path.join(WEB, "live.js")), core: read(path.join(WEB, "voice-core.js")), tab: read(path.join(A, "voice-tablet.js")), turn: read(path.join(A, "turn.js")),
+const SRC = { pen: read(path.join(A, "scribe.js")), live: read(path.join(WEB, "live.js")), core: read(path.join(WEB, "voice-core.js")), tab: read(path.join(A, "voice-tablet.js")), turn: read(path.join(A, "turn.js")),
   talk: fs.readFileSync(process.env.TALK_JS || path.join(A, "talk.js"), "utf8") };
 const CONFIG = JSON.parse(read(path.join(WEB, "config.json")));
 const flush = () => new Promise((r) => setImmediate(r));
@@ -66,21 +66,53 @@ function world(o) {
 
   // ---- the speaker: what comes out of it, and when
   const nodes = new Set();
-  W.aloudNow = () => { for (const s of nodes) if (W.now >= s.t0 && W.now < s.t1) return true; return false; };
-  class Ctx { constructor() { this.state = "running"; this.destination = {}; } get currentTime() { return W.now / 1000; }
+  W.aloudNow = () => { for (const s of nodes) if (s.ctx.froze == null && W.now >= s.t0 && W.now < s.t1) return true; return false; };
+  class Ctx { constructor() { this.state = "running"; this.destination = {}; this.lag = 0; this.froze = null; } get currentTime() { return ((this.froze == null ? W.now : this.froze) - this.lag) / 1000; }
+    /** what is playing stops where it is and goes on from there */
+    suspend() { if (this.froze == null) { this.froze = W.now; this.state = "suspended"; for (const s of nodes) if (s.ctx === this) stopT(s.timer); } return Promise.resolve(); }
+    thaw() { if (this.froze == null) return; const at = this.froze, d = W.now - at; this.froze = null; this.lag += d; for (const s of nodes) if (s.ctx === this) { if (s.t0 > at) s.t0 += d; else s.held = (s.held || 0) + d; s.t1 += d; s.timer = later(s.end, s.t1 - W.now); } }
     createGain() { return { gain: { value: 1 }, connect() {} }; } createAnalyser() { return { fftSize: 256, connect() {}, getFloatTimeDomainData(b) { b.fill(W.aloudNow() ? .1 : 0); }, getByteTimeDomainData(b) { b.fill(W.aloudNow() ? 150 : 128); } }; }
     createBuffer(c, n, r) { return { duration: n / r, tag: 0, copyToChannel(f) { this.tag = Math.round(f[f.length - 1] * 32768); } }; }
-    createBufferSource() { const s = { buffer: null, onended: null, connect() {}, start(t) { s.t0 = Math.max(W.now, (t || 0) * 1000); s.t1 = s.t0 + s.buffer.duration * 1000; nodes.add(s); W.heardAloud.push(s); s.tag = s.buffer.tag; s.timer = later(() => { nodes.delete(s); if (s.onended) s.onended(); }, s.t1 - W.now); }, stop() { if (!nodes.has(s)) return; s.t1 = Math.min(s.t1, Math.max(s.t0, W.now)); s.cut = true; nodes.delete(s); } }; return s; }
-    createBiquadFilter() { return { frequency: {}, connect() {} }; } resume() { this.state = "running"; return Promise.resolve(); } close() { this.state = "closed"; return Promise.resolve(); } }
+    createBufferSource() { const ctx = this, s = { buffer: null, onended: null, connect() {}, start(t) { s.ctx = ctx; s.t0 = Math.max(W.now, (t || 0) * 1000 + ctx.lag); s.t1 = s.t0 + s.buffer.duration * 1000; nodes.add(s); W.heardAloud.push(s); s.tag = s.buffer.tag; s.end = () => { nodes.delete(s); if (s.onended) s.onended(); }; s.timer = later(s.end, s.t1 - W.now); }, stop() { if (!nodes.has(s)) return; s.t1 = Math.min(s.t1, Math.max(s.t0, s.ctx.froze == null ? W.now : s.ctx.froze)); s.cut = true; nodes.delete(s); } }; return s; }
+    createBiquadFilter() { return { frequency: {}, connect() {} }; } resume() { this.state = "running"; this.thaw(); return Promise.resolve(); } close() { this.state = "closed"; return Promise.resolve(); } }
 
   // ---- Google Live
-  const G = W.G = { sockets: [], openMs: 250, setupMs: 60, refuse: null, answer: () => ({ words: "تمام", ms: 900, sec: 1.2 }), kick: () => ({ words: "أيوه؟", ms: 700, sec: .8 }), toolBack: () => null, turns: [], ans: 0 };
+  const G = W.G = { sockets: [], openMs: 250, setupMs: 60, refuse: null, answer: () => ({ words: "تمام", ms: 900, sec: 1.2 }), kick: () => ({ words: "أيوه؟", ms: 700, sec: .8 }), toolBack: () => null, turns: [], written: [], pen: null, penMs: 280, hints: true, ans: 0 };
   class WS {
     constructor(url) { this.url = url; this.readyState = 0; this.sent = []; this.turn = null; this.frames = []; this.n = 0; G.sockets.push(this); later(() => { if (this.readyState === 0) { this.readyState = 1; if (this.onopen) this.onopen(); } }, G.openMs); }
     back(m, ms) { later(() => { if (this.readyState === 1 && this.onmessage) this.onmessage({ data: JSON.stringify(m) }); }, ms || 0); }
     drop(code, reason) { if (this.readyState === 3) return; this.readyState = 3; if (this.onclose) this.onclose({ code, reason: reason || "" }); }
     close() { if (this.readyState === 3) return; this.readyState = 3; this.byUs = W.now; later(() => { if (this.onclose) this.onclose({ code: 1000, reason: "" }); }, 5); }
     get model() { return this.setup ? this.setup.model.replace("models/", "") : ""; }
+    get pen() { return /transcribe/.test(this.model); }
+    get old() { return /2\.5/.test(this.model); }   // the phone's voice
+    /** the transcription (measured Dec 22): the words so far every 0.25 s, ~0.15 s behind him; the whole 0.28 s after the
+     *  turn's end; nothing at all when nobody spoke; a turn that starts before those final words is never written */
+    write(m) {
+      const ri = m.realtimeInput; if (!ri) return;
+      if (ri.activityStart) { this.k0 = this.frames.length; this.lost = !!this.due; this.hintAt = 0; return; }
+      if (ri.audio) {
+        const b = Buffer.from(ri.audio.data, "base64"), p = new Int16Array(b.buffer, b.byteOffset, b.length >> 1); for (let i = 0; i < p.length; i += 320) if (p[i]) this.frames.push(W.unmark(p[i]));
+        if (this.lost || this.k0 == null || W.now - this.hintAt < 250) return;
+        this.hintAt = W.now; const got = new Set(this.frames.slice(this.k0)), l = [];
+        for (const s of segs) if (!(this.told && this.told.has(s))) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } const w = String(s.text).split(" "), n = Math.floor(w.length * k / all + .15); if (n) l.push(w.slice(0, n).join(" ")); }
+        if (l.length && G.hints !== false) this.back({ serverContent: { interimInputTranscription: { text: l.join(" ") } } }, 150);
+        return;
+      }
+      if (ri.activityEnd) {
+        const lost = this.lost; this.lost = false; const h = lost ? [] : this.hear(), t = h.map((s) => s.text).join(" "); this.k0 = null; G.written.push({ at: W.now, text: t, lost, frames: this.frames.slice() }); if (!t) return;
+        const r = G.pen ? G.pen(t, this) : t; if (r == null) return;
+        this.due = true; later(() => { this.due = false; }, G.penMs); this.back({ serverContent: { inputTranscription: { text: r } } }, G.penMs);
+      }
+    }
+    /** she is asked in writing: his words (or, between brackets, what the app tells her). While she still makes an answer it waits for its end */
+    asked(parts) {
+      if (this.speaking) { (this.wait = this.wait || []).push(parts); return; }
+      const all = parts.map((p) => p.text || "").join(""), q = all.split("\n\n").pop(), mine = q[0] === "(", t = { at: W.now, ws: this, text: q, all, img: parts.some((p) => p.inlineData), heard: [], frames: [] };
+      this.n++; if (!mine) G.turns.push(t); const a = mine ? G.kick(all, this) : G.answer(q, this, this.n, t); if (!a) return;
+      if (a.silent) { this.back({ serverContent: { turnComplete: true } }, 400); return; }
+      this.speak(a, 0);
+    }
     /** her answer goes out: his words written down, a tool, her sound in 0.2 s pieces, the end */
     speak(a, t0) {
       const id = ++G.ans; this.speaking = id; let t = t0 || 0;
@@ -90,7 +122,8 @@ function world(o) {
       const k = Math.round((a.sec || 0) / .2);
       for (let i = 0; i < k; i++) { const p = new Int16Array(4800); p.fill(2000); p[4799] = id; go({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.from(p.buffer).toString("base64") } }] } } }, t + i * 60); }
       if (a.words) go({ serverContent: { outputTranscription: { text: a.words } } }, t + 10);
-      if (a.done !== false) go({ serverContent: { turnComplete: true } }, t + k * 60 + 30);
+      const end = this.old ? Math.max(t + k * 60 + 30, t + (a.sec || 0) * 1000 - 100) : t + k * 60 + 30;   // the phone's voice says «done» about when its sound is over (measured)
+      if (a.done !== false) { go({ serverContent: { turnComplete: true } }, end); if (this.old) later(() => { if (this.speaking === id) { this.speaking = 0; const w = this.wait || []; this.wait = []; for (const x of w) this.asked(x); } }, end + 5); }
       return id;
     }
     hear() {   // what he said, from the frames that came: a sentence counts when ≥ 60 % of its loud frames were sent
@@ -103,9 +136,14 @@ function world(o) {
       if (this.readyState !== 1) return;
       if (m.setup) { this.setup = m.setup; const r = G.refuse && G.refuse(this.model); if (r) { later(() => this.drop(r.code, r.reason), 40); return; } this.back({ setupComplete: {} }, G.setupMs); this.back({ sessionResumptionUpdate: { newHandle: "h" + G.sockets.length, resumable: true } }, G.setupMs + 40); return; }
       if (this.dead) return;
+      if (this.pen) return this.write(m);
       const ri = m.realtimeInput;
-      if (ri && ri.activityStart) { if (this.speaking) { this.speaking = 0; this.back({ serverContent: { interrupted: true } }, 60); } this.turn = { at: W.now, k: this.frames.length }; return; }
+      if (this.old && m.clientContent && this.frames.length) { this.drop(1007, "Request contains an invalid argument."); return; }   // the phone's voice takes no text once his sound came
+      if (ri && ri.activityStart) { if (this.speaking) { this.speaking = 0; this.wait = []; this.back({ serverContent: { interrupted: true } }, 60); if (this.old) this.back({ serverContent: { turnComplete: true } }, 70); } this.turn = { at: W.now, k: this.frames.length }; return; }
       if (ri && ri.audio) { const b = Buffer.from(ri.audio.data, "base64"), p = new Int16Array(b.buffer, b.byteOffset, b.length >> 1); for (let i = 0; i < p.length; i += 320) if (p[i]) { this.frames.push(W.unmark(p[i])); if (!this.turn) this.loose = (this.loose || 0) + 1; } return; }
+      if (this.old && ri && ri.text) { this.text0 = ri.text; return; }   // a text between our marks is answered at the end of them
+      if (this.old && ri && ri.activityEnd && this.text0) { const x = this.text0; this.text0 = ""; this.turn = null; this.asked([{ text: x }]); return; }
+      if (this.old && ri && ri.activityEnd && this.frames.length === (this.turn ? this.turn.k : 0)) { this.turn = null; return; }   // two marks with nothing between: only «stop»
       if (ri && ri.activityEnd) {
         const h = this.hear(), t = { at: W.now, ws: this, heard: h, text: h.map((s) => s.text).join(" "), frames: this.frames.slice(this.turn ? this.turn.k : 0) }; this.turn = null; this.n++; G.turns.push(t);
         const a = G.answer(t.text, this, this.n, t);
@@ -115,10 +153,13 @@ function world(o) {
         return;
       }
       if (ri && ri.text) { const a = G.kick(ri.text, this); if (a) this.speak(a, 0); return; }
+      if (this.old && m.clientContent) { if (m.clientContent.turnComplete) this.asked(m.clientContent.turns[m.clientContent.turns.length - 1].parts); return; }
       if (m.clientContent && m.clientContent.turnComplete) { const a = G.kick(m.clientContent.turns[0].parts.map((p) => p.text || "").join(""), this); if (a) this.speak(a, 0); return; }
       if (m.toolResponse) { const a = G.toolBack(m.toolResponse.functionResponses, this); if (a) this.speak(a, 0); }
     }
   }
+  /** her voice's sessions, and the ears' at Google */
+  Object.defineProperty(G, "voices", { get: () => G.sockets.filter((x) => !x.pen) }); Object.defineProperty(G, "pens", { get: () => G.sockets.filter((x) => x.pen) });
   Object.assign(WS, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
   const n0At = W.now;
   W.frameAt = (t) => Math.round((t - n0At) / 20) - 1;   // which frame holds that moment
@@ -158,7 +199,7 @@ function world(o) {
   win.MindCore = { addLine: (tr, who, txt, at) => { const l = tr[tr.length - 1]; if (l && l.who === who) l.text += txt; else tr.push({ who, text: txt, at }); } };
   if (o.before) o.before(win, W);
   vm.createContext(win);
-  for (const k of ["live", "core", "tab", "turn", "talk"]) vm.runInContext(SRC[k], win, { filename: k + ".js" });
+  for (const k of ["live", "core", "tab", "pen", "turn", "talk"]) vm.runInContext(SRC[k], win, { filename: k + ".js" });
   W.T = win.Talk; W.S = W.T && W.T.S;
   /** the session she talks in now, and what was sent on it */
   W.ws = () => { const l = W.S.live; return l ? l.ws : null; };

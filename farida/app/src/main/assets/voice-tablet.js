@@ -141,11 +141,24 @@ ${en ? fv.EGY : dialect(fv)}
   /** setup fields per model, deep-merged by live.js (opts.setupExtra; null takes a field out). His turns are marked by the
    *  tablet (turn.js), so Google's own detection is off; the 2.5 voices think before they speak unless told not to (1-2 s) */
   function setupExtra(model, lang) {
-    void lang;
     const x = { tools: tools(model), contextWindowCompression: { slidingWindow: {} },
       realtimeInputConfig: { automaticActivityDetection: { disabled: true, startOfSpeechSensitivity: null, endOfSpeechSensitivity: null, prefixPaddingMs: null, silenceDurationMs: null } } };
     if (/2\.5/.test(model || "")) x.generationConfig = { thinkingConfig: { thinkingBudget: 0 } };
+    // the newer voices speak Egyptian only when told so (measured Dec 22: without it one leaned to English / Modern Standard)
+    if (notesAnytime(model)) Object.assign(x, scribeSetup(lang), { generationConfig: { speechConfig: { languageCode: lang === "en" ? "en-US" : "ar-EG" } } });
     return x;
+  }
+  /** this voice answers better what it reads than what it hears (measured Dec 22: a child's «صوّريني» reached it as noise, with the
+   *  phone's own setup too; the same words in writing: right in 1.1-1.9 s): his words go to it in writing (scribe.js) */
+  const readsWords = (model) => /2\.5-flash-native-audio/.test(model || "");
+  // words of theirs that Google's ears should know when they hear them. Never her name (a TV's babble would turn into it), and
+  // never a word that sounds like another one here («المكتب» made «نكتة» come out as «مكتب»)
+  const VOCAB = ["نكتة", "حدوتة", "فزورة", "صوّريني", "صورة", "ارسميلي", "نرسم", "قطة", "إكس أو", "حجرة ورقة مقص", "استغماية", "أشكال بوشك", "وش زعلان", "العبي معايا", "اغمزي", "طلّعي لسانك", "بالونات",
+    "كرتون", "موانا", "فروزن", "إلسا", "سبونج بوب", "سبايدر مان", "توم وجيري", "ماشا والدب", "ميكي", "بليكس", "نتفليكس", "يوتيوب", "شاهد", "كنافة", "عاملة إيه", "الساعة كام", "الجو عامل إيه",
+    "ياسمينا", "الكاميرات", "التلفزيون", "التكييف", "الراوتر", "الواي فاي", "اللابتوب", "الماك", "القرآن", "الأذان", "المغرب", "العشا"];
+  /** the setup of her ears at Google (scribe.js): Egyptian, their words, and the names she knows */
+  function scribeSetup(lang, names) {
+    return { inputAudioTranscription: { languageCodes: lang === "en" ? ["en-US", "ar-EG"] : ["ar-EG"], customVocabulary: Array.from(new Set(VOCAB.concat(names || []))).slice(0, 120) } };
   }
   /** what can be sent while a talk is on: the newer voices take a silent note (clientContent) at any time, the 2.5 ones
    *  close on it once his voice came (1007) */
@@ -165,6 +178,6 @@ ${en ? fv.EGY : dialect(fv)}
     night: "",
   };
 
-  window.FaridaTablet = { API: 2, prompt, tools, setupExtra, unfold, notesAnytime, TABLET_TOOLS, FOLDED, FACE, MOODS, ANIMS, TEXT, missing };
+  window.FaridaTablet = { API: 2, prompt, tools, setupExtra, unfold, notesAnytime, readsWords, scribeSetup, VOCAB, TABLET_TOOLS, FOLDED, FACE, MOODS, ANIMS, TEXT, missing };
   if (window.FaridaVoice) window.FaridaVoice.tablet = window.FaridaTablet;
 })();
