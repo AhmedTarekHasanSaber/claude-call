@@ -6610,7 +6610,12 @@ def person_check(names):
                 ss = max(0.0, ev - t0 - 2); span = min(t1 - t0 - ss, max(6.0, ev_end - ev + 4))
             except Exception: pass
             fr = cam_eyes.frames(fp, span, ss=ss)
-            yes, best, hits = cam_eyes.verdict(cam_eyes.look(fr))
+            got = cam_eyes.look(fr)
+            yes, best, hits = cam_eyes.verdict(got)
+            # Dec 22: four events said «best 0.0»: what the model sees at all (COCO class: score), each frame's size and
+            # brightness, so a blind model / black frames show in the log (no picture leaves the NAS)
+            seen = sorted({(o[0], o[1]) for x in (got or []) if isinstance(x, dict) for o in (x.get("o") or [])}, key=lambda o: -o[1])[:4]
+            look_at = f" · sees {' '.join(f'{c}:{v}' for c, v in seen) or 'nothing'}, frame {((got or [{}])[0] or {}).get('sz')} y {((got or [{}])[0] or {}).get('y')}" if got else ""
             day = time.strftime("%F")
             if EYES["day"] != day: EYES.update(day=day, yes=0, no=0, unk=0)
             k = "unk" if yes is None else ("yes" if yes else "no"); EYES[k] += 1
@@ -6618,7 +6623,7 @@ def person_check(names):
             while len(EYES["seen"]) > 200: EYES["seen"].popitem(last=False)
             what = ("couldn't tell (" + (cam_eyes.ST.get("err") or "eyes not up") + ")" if yes is None else
                     f"a person ({hits}/{len(fr)} frames, best {best})" if yes else f"no person (best {best} in {len(fr)} frames)")
-            cam_log(f"person check {n} ({cam or '?'}): {what} · today: {EYES['yes']} with a person, {EYES['no']} without")
+            cam_log(f"person check {n} ({cam or '?'}): {what} · today: {EYES['yes']} with a person, {EYES['no']} without{look_at}")
             clip_faces(n, fp, t0, t1, fr)
         except Exception as e: cam_log(f"person check {n}: {e}")
 
@@ -7865,6 +7870,17 @@ echo "== db-ish files"; find /volume1/@appdata /volume1/@appconf /volume1/@appho
 echo "== processes"; ps -eo pid,comm,args 2>/dev/null | grep -iE 'photo|postgres|mysql|face|ai_' | grep -v grep | cut -c1-160 | head -20
 echo "== containers"; (PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin; docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -iE 'photo|postgres|face|ai' | head)
 echo "== listening (photo / db)"; (ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null) | grep -iE 'photo|postgres|mysql|face' | head
+echo "== postgres dbs"; PSQL=$(command -v psql || ls /usr/lib/postgresql/*/bin/psql 2>/dev/null | head -1); echo "psql: $PSQL"
+if [ -n "$PSQL" ]; then
+  Q() { su postgres -s /bin/sh -c "PGOPTIONS='-c default_transaction_read_only=on' $PSQL -X -At -d '$1' -c \"$2\"" 2>&1 | head -40; }
+  for d in $(Q postgres "select datname from pg_database where not datistemplate"); do
+    echo "-- db $d: $(Q "$d" "select string_agg(table_schema||'.'||table_name, ' ') from information_schema.tables where table_schema not in ('pg_catalog','information_schema') and (table_name ilike '%face%' or table_name ilike '%person%' or table_name ilike '%people%' or table_name ilike '%portrait%' or table_name ilike '%figure%' or table_name ilike '%cluster%')" | cut -c1-400)"
+    for t in $(Q "$d" "select table_schema||'.'||table_name from information_schema.tables where table_schema not in ('pg_catalog','information_schema') and (table_name ilike '%face%' or table_name ilike '%person%' or table_name ilike '%people%' or table_name ilike '%portrait%') limit 8"); do
+      echo "-- $t rows=$(Q "$d" "select count(*) from $t") cols=$(Q "$d" "select string_agg(column_name||':'||data_type, ',') from information_schema.columns where table_schema||'.'||table_name='$t'" | cut -c1-500)"
+    done
+  done
+fi
+echo "== photo_serv ports"; for p in $(pgrep -f photo_serv); do ls -l /proc/$p/fd 2>/dev/null | grep -c socket; done; (ss -ltnp 2>/dev/null) | grep -E 'photo|postgres' | head
 echo "== sqlite3"; command -v sqlite3
 for f in $(find /volume1/@appdata /volume1/@appconf /volume1/@apphome $P -maxdepth 6 -path '*photo*' \( -iname '*.db' -o -iname '*.sqlite*' -o -iname '*.db3' \) 2>/dev/null | head -8); do
   echo "== tables $f"
@@ -7880,7 +7896,7 @@ def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
     time.sleep(150)
     try:
-        if time.time() - os.path.getmtime("/data/photos_people_probe.txt") < 6 * 3600: return
+        if time.time() - os.path.getmtime("/data/photos_people_probe.txt") < 1800: return   # (2: + its postgres)
     except OSError: pass
     try:
         out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", PEOPLE_PROBE],
@@ -7889,7 +7905,8 @@ def people_probe_once():
     try: open("/data/photos_people_probe.txt", "w", encoding="utf-8").write(time.strftime("%F %T\n") + out)
     except OSError: pass
     lines = [l for l in out.splitlines() if l.strip()]
-    for i in range(0, min(len(lines), 60), 12): diag("people-probe: " + " | ".join(lines[i:i + 12])[:390])
+    lines = [l for l in lines if not re.match(r"\s*\d+ (earlyoom|postgres:)", l)]   # (the noise of the first look)
+    for i in range(0, min(len(lines), 80), 8): diag("people-probe: " + " | ".join(lines[i:i + 8])[:390])
 
 def photos_probe_once():
     """One read-only, bounded look over `ssh nas` to find where UGREEN Photos stores the album files on the NAS, so the

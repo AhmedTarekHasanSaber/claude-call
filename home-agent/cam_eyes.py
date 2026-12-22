@@ -42,12 +42,15 @@ def look(jpgs):
     for j in jpgs:
         img = cv2.imdecode(np.frombuffer(base64.b64decode(j), np.uint8), cv2.IMREAD_COLOR)
         if img is None: out.append(None); continue
-        with LOCK: cls, sc, box = NET.detect(img, confThreshold=0.25, nmsThreshold=0.4)
-        best, n = 0.0, 0
+        with LOCK: cls, sc, box = NET.detect(img, confThreshold=0.15, nmsThreshold=0.4)
+        best, n, top = 0.0, 0, []
         for c, s in zip(list(cls), list(sc)):
-            if int(c) == 0:   # COCO 0 = person
-                n += 1; best = max(best, float(s))
-        out.append({"p": round(best, 3), "n": n})
+            c, s = int(c[0] if hasattr(c, "__len__") else c), float(s[0] if hasattr(s, "__len__") else s)
+            top.append([c, round(s, 2)])
+            if c == 0 and s >= 0.25:   # COCO 0 = person
+                n += 1; best = max(best, s)
+        top.sort(key=lambda x: -x[1])
+        out.append({"p": round(best, 3), "n": n, "o": top[:3], "sz": [int(img.shape[1]), int(img.shape[0])], "y": round(float(img.mean()), 1)})
     return out
 
 FACE = {"det": None, "rec": None, "mt": 0}
