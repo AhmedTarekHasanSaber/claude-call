@@ -155,7 +155,13 @@ def run_case(case, clips, setups, key, connect=None):
                     if case.get("rec") and len(snd) < REC_S * 48000: snd += base64.b64decode(d)
                 elif p.get("text"): r["ev"].append([ms(), "part text: " + p["text"][:80]])
             if (sc.get("inputTranscription") or {}).get("text") and not st_["said"]: st_["said"] = True; r["ev"].append([ms(), "his words"])
-            if (sc.get("inputTranscription") or {}).get("text"): r["heard"] = (r["heard"] + sc["inputTranscription"]["text"])[-300:]
+            if (sc.get("inputTranscription") or {}).get("text"):
+                r["heard"] = (r["heard"] + sc["inputTranscription"]["text"])[-300:]
+                if go["t"] is not None: r["words"] = ms() - go["t"]   # his last words written, from the end of his turn
+                if r.get("mid") and len(r["ev"]) < 80: r["ev"].append([ms(), "=" + sc["inputTranscription"]["text"][-60:]])
+            if (sc.get("interimInputTranscription") or {}).get("text"):   # a transcription voice: his words while he still speaks
+                r["mid"] = r.get("mid", 0) + 1
+                if r["mid"] <= 25: r["ev"].append([ms(), "~" + sc["interimInputTranscription"]["text"][-60:]])
             if (sc.get("outputTranscription") or {}).get("text"): r["said"] = (r["said"] + sc["outputTranscription"]["text"])[-500:]
             if sc.get("interrupted"): r["cuts"] += 1; r["ev"].append([ms(), "cut"]); new = True
             if sc.get("turnComplete"): r["turns"] += 1; r["ev"].append([ms(), "turn done"]); new = True; last = time.time()
@@ -196,8 +202,13 @@ def run(job, key, only=""):
     for t in ts: t.start()
     for t in ts: t.join()
 
+def line(x):
+    """one case in one short line: name | ms to her first sound | ms to his last words | tools | heard | said | how it ended"""
+    end = " ".join(y for y in ((f"cut{x['cuts']}" if x.get("cuts") else ""), (f"turns{x['turns']}" if x.get("turns") != 1 else ""), x.get("end") or "", f"rec{x['rec']}" if x.get("rec") else "") if y)
+    return " | ".join([x["name"], str(x.get("first")), str(x.get("words")), " ".join(x.get("tools") or [])[:160], str(x.get("heard") or "").strip()[:140], str(x.get("said") or "").strip()[:260], end])
+
 def cmd(what, key, repo):
-    """`bench` = the last run's numbers; `bench <ref>/<name> [only]` = run farida/tests/bench/<name>.json of that branch;
+    """`bench` = the last run's numbers, a short line each; `bench full [case]` = with what happened when; `bench <ref>/<name> [only]` = run farida/tests/bench/<name>.json of that branch;
     `bench rec <case> [piece]` = her sound in that case (AAC, base64, in pieces of 60 000 letters)"""
     what = str(what or "").strip()
     q = re.fullmatch(r"rec ([\w.-]{1,40})(?: (\d{1,2}))?", what)
@@ -205,8 +216,11 @@ def cmd(what, key, repo):
         with _st["lock"]: b = _st["rec"].get(q.group(1))
         n = int(q.group(2) or 0)
         return json.dumps({"case": q.group(1), "piece": n, "of": -(-len(b) // PIECE), "b64": b[n * PIECE:(n + 1) * PIECE]} if b else {"case": q.group(1), "of": 0})
-    if not what:
-        with _st["lock"]: return json.dumps({k: _st[k] for k in ("run", "done", "of", "err", "res")} | {"ago_s": int(time.time() - _st["at"]) if _st["at"] else None}, ensure_ascii=False)
+    if what in ("", "full") or re.fullmatch(r"full [\w.-]{1,40}", what):
+        with _st["lock"]: st = {k: _st[k] for k in ("run", "done", "of", "err", "res")} | {"ago_s": int(time.time() - _st["at"]) if _st["at"] else None}
+        if what: st["res"] = [x for x in st["res"] if x and what[5:] in x["name"]]
+        else: st["res"] = [line(x) for x in st["res"] if x]
+        return json.dumps(st, ensure_ascii=False)
     m = re.fullmatch(r"([A-Za-z0-9][\w-]{0,59})/([\w-]{1,40})(?: ([\w.-]{1,40}))?", what)
     if not m: return "bench <branch>/<name> [only]"
     if not key: return "no Gemini key from the phone yet"

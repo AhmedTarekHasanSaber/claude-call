@@ -39,6 +39,7 @@ class Fake:
                     c.sendall(self.frame({"setupComplete": {}}))
                 if self.later and "activityEnd" in o.get("realtimeInput", {}):   # each marked turn answered 0.3 s after it
                     time.sleep(0.3); answered = True
+                    c.sendall(self.frame({"serverContent": {"interimInputTranscription": {"text": "كم"}}}))
                     c.sendall(self.frame({"serverContent": {"inputTranscription": {"text": "كمان"}, "modelTurn": {"parts": [{"inlineData": {"data": base64.b64encode(b"\1\0" * 2400).decode()}}]}}}))
                     c.sendall(self.frame({"serverContent": {"turnComplete": True}}))
                 if "realtimeInput" in o and "audio" in o["realtimeInput"]:
@@ -96,6 +97,7 @@ class Bench(unittest.TestCase):
         t = [{"on": 1}, {"clip": "c", "fast": 1}, {"off": 1}]
         srv = Fake(later=True); r = self.case(srv, steps=t + [{"wait": 900}] + t, mic=False, after=700, max_s=8)
         self.assertEqual((r["turns"], [w for _, w in r["ev"]].count("her sound"), [w for _, w in r["ev"]].count("his words")), (2, 2, 2))
+        self.assertEqual([w for _, w in r["ev"] if w[0] in "~="], ["~كم", "=كمان", "~كم", "=كمان"])   # a transcription's words as they come, then for good
     @unittest.skipUnless(shutil.which("openssl"), "openssl")
     def test_over_tls_while_both_sides_talk(self):
         """the first real run (Dec 22) read and wrote one TLS socket from two threads: every session «closed» in the middle"""
@@ -116,6 +118,12 @@ class Bench(unittest.TestCase):
     def test_cmd(self):
         self.assertIn("bench <branch>/<name>", lb.cmd("../x", "k", "o/r")); self.assertEqual(lb.cmd("main/a", "", "o/r"), "no Gemini key from the phone yet")
         self.assertIn('"done"', lb.cmd("", "k", "o/r"))
+        x = {"name": "m-photo", "first": 1200, "words": 300, "tools": ["take_photo{}"], "heard": " صوّريني ", "said": "تمام", "cuts": 0, "turns": 1, "ev": [[1, "on"]], "end": ""}
+        old = lb._st["res"]; lb._st["res"] = [x, None, dict(x, name="m-joke", first=None, end="1011 x", turns=0, cuts=2)]
+        try:
+            self.assertEqual(json.loads(lb.cmd("", "k", "o/r"))["res"], ["m-photo | 1200 | 300 | take_photo{} | صوّريني | تمام | ", "m-joke | None | 300 | take_photo{} | صوّريني | تمام | cut2 turns0 1011 x"])   # a short line each
+            self.assertEqual([y["ev"] for y in json.loads(lb.cmd("full photo", "k", "o/r"))["res"]], [[[1, "on"]]]); self.assertEqual(len(json.loads(lb.cmd("full", "k", "o/r"))["res"]), 2)
+        finally: lb._st["res"] = old
         self.assertEqual(lb._ulaw16(bytes([0xFF, 0x7F, 0x00, 0x80])), struct.pack("<4h", 0, 0, -32124, 32124))
 
 
