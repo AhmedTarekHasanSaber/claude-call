@@ -136,7 +136,7 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: btoa(bin) } }] } } }); });
 const recv = (page, m) => page.evaluate(([m]) => (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv(m), [m]);
 const sys = async (page) => (await sock(page))[0].setup.systemInstruction.parts[0].text;
-const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 'speech', ms || 900); await silenceFor(page, 1300); };   // (the mic goes on: his turn is over 0.9 s after his last word, her sound and her tools wait for that)
+const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 'speech', ms || 900); await silenceFor(page, 900); };
 // his turn is over and she was asked with its words, written for good (only her name said so far = a longer tail, 1.3 s)
 async function askedHer(page) {
   for (let i = 0; i < 40; i++) {
@@ -282,7 +282,7 @@ async function askedHer(page) {
     setInterval(() => { x.fillStyle = '#' + Math.floor(Math.random() * 0xfff).toString(16).padStart(3, '0'); x.fillRect(0, 0, 50, 50); }, 100);
     Senses.video.srcObject = c.captureStream(10); await Senses.video.play();
   });
-  await say(page, 900); await page.waitForTimeout(500);
+  await say(page, 900); await silenceFor(page, 700);   // (his turn is over 0.9 s after his last word: her tools wait for that)
   const others = () => nas.posts.filter((x) => !/^farida\/(talk|mind|hear)$/.test(x.path)).length;
   const posts0 = others();
   await page.evaluate(() => (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ toolCall: { functionCalls: [{ id: 'p1', name: 'take_photo', args: {} }] } }));
