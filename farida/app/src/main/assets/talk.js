@@ -600,7 +600,7 @@
   }
 
   // ---- his words and her answers
-  const callsHer = (t) => nameIn(t) || bentName(t) || /(^|[^\u0620-\u064A])فا?ري?[دت][اه](?![\u0620-\u064A])/.test(norm(t)) || NEAR_LATIN.test(t);
+  const callsHer = (t) => nameIn(t) || bentName(t) || /(?:(?:^|[^\u0620-\u064A])فا?ري[دت][اه]|(?:^|[^\u0620-\u064A])يا\s+فا?ري?[دت][اه])(?![\u0620-\u064A])/.test(norm(t)) || NEAR_LATIN.test(t);
   const NEAR_LATIN = /\b(h?erida|fari[dt]a?|ferida|frid[ao]|fred[dy]?a?|farita|verida)\b/i;   // «فريدة» as another language's ears write it
   const words = (t) => String(t || "").replace(/<[^>]*>/g, " ").split(/[^\p{L}\p{M}\p{N}]+/u).filter((x) => /\p{L}/u.test(x));
   function onWords(role, txt, ask) {
@@ -2237,7 +2237,7 @@
   window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
-    Q, EARS, nearMiss, nearOf, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,
+    Q, EARS, nearMiss, nearOf, callsHer, nameRight, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,
     get state() { return S.state; }, get awake() { return S.awake; }, get asleep() { return S.asleep; } };
 
   // ---- start (a reload in the middle of a talk leaves no call audio mode behind)

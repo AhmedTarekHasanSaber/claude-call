@@ -148,7 +148,7 @@ const ONLY = process.argv[2] || '';
     const CAIRO = { TZ: 'Africa/Cairo' };
     const parts = [['shush_ui.js', 600000], ['wake_ui.js', 400000], ['build9_ui.js', 400000], ['build8_ui.js', 300000], ['faces_ui.js', 300000], ['sky_ui.js', 300000, CAIRO], ['eyes_ui.js', 300000], ['quit_ui.js', 300000], ['voice_ui.js', 240000], ['name_ui.js', 200000], ['touch_ui.js', 200000], ['seen_ui.js', 180000],
       ['faces_test.js', 120000], ['hands_test.js', 120000], ['spot_test.js', 120000], ['shapes_test.js', 60000], ['beat_test.js', 60000], ['gaze_test.js', 60000], ['thumb_test.js', 60000], ['plug_test.js', 120000, CAIRO], ['office_test.js', 120000, CAIRO], ['prayer_test.js', 120000, CAIRO], ['morning_test.js', 120000, CAIRO], ['body_test.js', 120000, CAIRO], ['smile_test.js', 60000], ['mind_test.js', 60000], ['seen_test.js', 120000, CAIRO],
-      ['ears_test.js', 120000], ['turn_test.js', 60000], ['engine_test.js', 120000], ['paths_test.js', 60000], ['listen_test.js', 60000], ['wake2_test.js', 120000]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY));
+      ['ears_test.js', 120000], ['turn_test.js', 60000], ['engine_test.js', 120000], ['scribe_test.js', 60000], ['paths_test.js', 60000], ['listen_test.js', 60000], ['wake2_test.js', 120000]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY));
     const one = ([f, ms, env]) => new Promise((done) => {
       const t0 = Date.now();
       require('child_process').execFile(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: ms, maxBuffer: 1 << 26, env: env ? Object.assign({}, process.env, env) : process.env }, (e, so, se) => {

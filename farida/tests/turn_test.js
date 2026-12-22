@@ -58,4 +58,4 @@ const run = (lv, o) => { for (let i = 1; i <= lv.length; i++) { const j = F.judg
 { t("room of a quiet minute", Math.abs(F.room(quiet(-58, 100)) + 58) < 2, F.room(quiet(-58, 100))); t("room with a TV", Math.abs(F.room(tv(-43, 200)) + 44) < 4, F.room(tv(-43, 200))); t("too little to say", F.room([-50]) === null); }
 // 14. the line: 5-12 dB under him
 { t("line in a quiet room", F.line(-30, -60) === -42, F.line(-30, -60)); t("line with a near TV", F.line(-30, -36) === -35, F.line(-30, -36)); t("line, the room unknown", F.line(-30, null) === -42); }
-console.log(bad ? bad + " of " + n + " failed" : "turn.js: " + n + " checks, no errors"); process.exit(bad ? 1 : 0);
+console.log(bad ? bad + " of " + n + " failed" : "no errors (" + n + " checks)"); process.exit(bad ? 1 : 0);
