@@ -7,8 +7,8 @@ import live_bench as lb  # noqa: E402
 
 class Fake:
     """accepts one client: reads masked frames, answers setup, and after the clip's end (1 s of quiet) sends sound + a tool call"""
-    def __init__(self, leak=False, refuse="", tls=None, chatty=False, later=False):
-        self.got, self.leak, self.refuse, self.tls, self.chatty, self.later = [], leak, refuse, tls, chatty, later
+    def __init__(self, leak=False, refuse="", tls=None, chatty=False, later=False, slow=0):
+        self.got, self.leak, self.refuse, self.tls, self.chatty, self.later, self.slow = [], leak, refuse, tls, chatty, later, slow
         self.l = socket.create_server(("127.0.0.1", 0)); self.port = self.l.getsockname()[1]
         threading.Thread(target=self.go, daemon=True).start()
     def frame(self, obj, op=2):
@@ -47,7 +47,7 @@ class Fake:
                     self.asked = getattr(self, "asked", 0) + 1
                     if self.asked == 1: c.sendall(self.frame({"toolCall": {"functionCalls": [{"id": "9", "name": "send_command", "args": {"command": "x"}}]}}))
                     c.sendall(self.frame({"serverContent": {"outputTranscription": {"text": "رد " + t}, "modelTurn": {"parts": [{"inlineData": {"data": base64.b64encode(b"\1\0" * 2400).decode()}}]}}}))
-                    c.sendall(self.frame({"serverContent": {"turnComplete": True}}))
+                    time.sleep(self.slow); c.sendall(self.frame({"serverContent": {"turnComplete": True}}))
                 if "realtimeInput" in o and "audio" in o["realtimeInput"]:
                     if self.chatty: c.sendall(self.frame({"serverContent": {"inputTranscription": {"text": "."}, "x": "y" * 30000}}))
                     p = base64.b64decode(o["realtimeInput"]["audio"]["data"]); quiet = quiet + 1 if not any(p) else 0
@@ -109,6 +109,9 @@ class Bench(unittest.TestCase):
         self.assertEqual([(q["q"], q["said"], q["tools"]) for q in r["talk"]], [("أ", "رد أ", ['send_command{"command": "x"}']), ("ب", "رد ب", []), ("ج", "رد ج", [])])
         self.assertTrue(all(0 <= q["first"] < 1000 and q["done"] for q in r["talk"]), r["talk"]); self.assertEqual(r["said"], "رد أ ¦ رد ب ¦ رد ج")
         x = lb.line(r).split(" ¶ "); self.assertEqual(len(x), 4); self.assertTrue(x[1].endswith('رد أ [send_command{"command": "x"}]'), x[1])
+    def test_a_whole_talk_waits_for_her(self):   # talks1 (Dec 22 night): her sound comes faster than she says it, the turn's end much later; every talk stopped at its second line
+        srv = Fake(slow=0.6); r = self.case(srv, mic=False, after=300, max_s=12, steps=[{"ask": x, "gap": 50} for x in "أبجد"])
+        self.assertEqual([(q["said"], bool(q["done"])) for q in r["talk"]], [("رد أ", True), ("رد ب", True), ("رد ج", True), ("رد د", True)]); self.assertEqual(r["turns"], 4)
     @unittest.skipUnless(shutil.which("openssl"), "openssl")
     def test_over_tls_while_both_sides_talk(self):
         """the first real run (Dec 22) read and wrote one TLS socket from two threads: every session «closed» in the middle"""

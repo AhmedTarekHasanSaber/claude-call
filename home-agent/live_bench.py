@@ -144,7 +144,7 @@ def run_case(case, clips, setups, key, connect=None):
         t, at = talk(), time.time()
         lim, new = min(LONG_S if case.get("long") else MAX_CASE_S, float(case.get("max_s") or 20)), True
         while ms() < lim * 1000 + r["connect"]:
-            if last and r["turns"] and time.time() - last > float(case.get("after") or 2500) / 1000 and go["t"] and (t is None or case.get("mic") is not False or not any("wait" in x for x in case["steps"])): break
+            if last and r["turns"] and time.time() - last > float(case.get("after") or 2500) / 1000 and go["t"] and (t is None or (case.get("mic") is not False and not r.get("talk")) or not any("wait" in x or "ask" in x for x in case["steps"])): break
             if t is not None and time.time() >= at:
                 at = next(t, None)
                 if at is None: t = None
