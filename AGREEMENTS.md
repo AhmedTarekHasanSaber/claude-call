@@ -276,7 +276,8 @@ Rules for whoever changes this project (a person or Claude):
 - The usage chart (he said Dec 21: «شيل كلمه Nas … اشد الرسمه يمين و شمال عشان اجيب ال history … علم علامه عند كل بداية شهر»):
   no device name over it; it drags left/right through every day the NAS keeps (62, `_usage_view` `daysall` /
   `houseall` / `dall`), opens on today and keeps where he dragged across refreshes; a dashed line + «باقة جديدة» and the date
-  on each bill day (Dec 22 he asked: the 15th, not the 1st; the day comes from the month's `from`). Tests: `web/tests/uschart_ui.js`, `OneMachineTwoCards.test_chart_reaches_back_two_months`.
+  on each bill day (Dec 22 he asked: the 15th, not the 1st; the day comes from the month's `from`); under each bar the day of
+  the month, not the weekday letter (Dec 22), and the bars leave room on top so the bill-day label never covers the max label. Tests: `web/tests/uschart_ui.js`, `OneMachineTwoCards.test_chart_reaches_back_two_months`.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم

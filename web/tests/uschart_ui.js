@@ -34,6 +34,12 @@ const { chromium } = require('playwright');
     // the pace under the lines in this page too: 106.6 GB in 6.6 days = 16.1 a day, 258.4 left = 16 days → Jan 6, 9 days before Jan 15
     const lp = await p.$eval('.useview .planbar .lpace', (e) => [e.textContent, e.className]).catch(() => null);
     if (!lp || !/هتخلص يوم 6 يناير، قبل التجديد بـ 9 يوم/.test(lp[0]) || !/warn/.test(lp[1])) errs.push('no pace line in the usage page: ' + JSON.stringify(lp));
+    // Dec 22: the day of the month under each bar; the «باقة جديدة» label never sits on the biggest day's label
+    const dl = await p.$$eval('.useview .usscroll text.dl', (ts) => ts.slice(-3).map((t) => t.textContent));
+    if (dl.join() !== '19,20,21') errs.push('day labels: ' + dl);
+    const hit = await p.evaluate(() => { const r = (e) => e.getBoundingClientRect(), mx = document.querySelector('.useview .usscroll text.mx');
+      return [...document.querySelectorAll('.useview .usscroll text.mon')].some((t) => { const a = r(t), b = r(mx); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }); });
+    if (hit) errs.push('the bill-day label covers the biggest day label');
     if (!/البيت كله/.test(s.head) || !/اسحب/.test(s.head)) errs.push('house head wrong: ' + s.head);
   }
   await p.evaluate(() => { const s = document.querySelector('.useview .usscroll'); s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(200);

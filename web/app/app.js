@@ -2318,8 +2318,9 @@
           // mark sits on each bill day (the day of the month the NAS's month starts, 15), not the calendar's 1st
           const bd = +String(u.from || "").slice(8, 10) || 15, bday = (d) => +d.slice(8, 10) === bd;
           const marks = days.map((d, i) => bday(d) && i ? `<line x1="${i * bw}" x2="${i * bw}" y1="0" y2="${H - 14}" class="mline"></line><text x="${i * bw + 3}" y="9" class="mon">${esc(tr("باقة جديدة"))} ${new Date(d + "T12:00").toLocaleDateString(LOC(), { day: "numeric", month: "short", numberingSystem: "latn" })}</text>` : "").join("");
-          const bars = vals.map((v, i) => { const h = Math.max(2, Math.round(v / max * (H - 34))), x = i * bw + 3, y = H - 16 - h;
-            const lab = new Date(days[i] + "T12:00").toLocaleDateString(LOC(), { weekday: "narrow" });
+          const bars = vals.map((v, i) => { const h = Math.max(2, Math.round(v / max * (H - 48))),   // room on top for «باقة جديدة»: the biggest day's label stays under it
+ x = i * bw + 3, y = H - 16 - h;
+            const lab = String(+days[i].slice(8, 10));   // Dec 22 (he asked): the day of the month under each bar, not its weekday letter
             return `<rect x="${i * bw}" y="0" width="${bw}" height="${H}" fill="transparent" data-day="${days[i]}"></rect><rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" pointer-events="none" class="${usageLevel(v, vals.slice(Math.max(0, i - 13), i)).cls} ${i === vals.length - 1 ? "today" : ""}${per === "day" && days[i] === pick ? " pick" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
               ${i === vals.indexOf(max) ? `<text x="${x + (bw - 6) / 2}" y="${y - 4}" class="mx">${sz(v)}</text>` : ""}<text x="${x + (bw - 6) / 2}" y="${H - 3}" class="dl">${lab}</text>`; }).join("");
           const last = vals.slice(-15, -1), avg = last.reduce((a, v) => a + v, 0) / Math.max(1, last.length);
