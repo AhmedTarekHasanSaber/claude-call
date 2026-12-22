@@ -82,6 +82,10 @@ async function open(b, nas, query) {
     if (nas.checkFail) return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ text: said, called: false }) }] } }] }) });
   });
+  // Google: her voice and her ears there (two kinds of sockets). Her voice says nothing by itself here (the steps play it);
+  // her ears write down __live.heard at the end of each turn of his. window.__wsMode = ok | 1011 | daily
+  await page.addInitScript(() => { window.__live = { auto: false }; });
+  await page.addInitScript(require('./fake_live.js'));
   await page.addInitScript(() => {
     window.__nat = [];
     window.__photos = [];
@@ -93,24 +97,9 @@ async function open(b, nas, query) {
           if (xc != null) return window.__nasCb(id, +xc, '', xc === '-1' ? 'read timeout' : 'connect failed');
           window.__nasCb(id, r.status, await r.text());
         }); } };
-    // Gemini Live faked: records every message; window.__wsMode = ok | 1011 | daily
-    window.__ws = []; window.__wsMode = 'ok';
-    class FakeWS {
-      constructor(url) { this.url = url; this.sent = []; this.readyState = 0; window.__ws.push(this); setTimeout(() => { this.readyState = 1; this.onopen && this.onopen(); }, 10); }
-      send(d) { const m = JSON.parse(d); this.sent.push(m);
-        if (m.setup) setTimeout(() => {
-          if (window.__wsMode === 'ok') this.recv({ setupComplete: {} });
-          else this.shut(1011, window.__wsMode === 'daily' ? 'Quota exceeded for metric: requests per day' : 'You exceeded your current quota, please check your plan');
-        }, 15);
-      }
-      recv(m) { this.onmessage && this.onmessage({ data: JSON.stringify(m) }); }
-      shut(code, reason) { this.readyState = 3; this.onclose && this.onclose({ code, reason }); }
-      close() { if (this.readyState !== 3) this.shut(1000, ''); }
-    }
-    window.WebSocket = FakeWS;
-    window.__starts = [];
+    window.__sched = [];
     const st0 = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (when) { window.__starts.push({ when: when || 0, dur: this.buffer ? this.buffer.duration : 0, now: this.context.currentTime }); return st0.apply(this, arguments); };
+    AudioBufferSourceNode.prototype.start = function (when) { window.__sched.push({ when: when || 0, dur: this.buffer ? this.buffer.duration : 0, now: this.context.currentTime }); return st0.apply(this, arguments); };
   });
   if (query === '?day') await page.addInitScript(() => {   // Android said no to the mic and the camera
     navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' }));
@@ -126,11 +115,17 @@ const feed = (page, kind, ms) => page.evaluate(([kind, ms]) => {
   Ears.push(x, 16000);
 }, [kind, ms]);
 async function silenceFor(page, ms) { for (let t = 0; t < ms; t += 100) { await feed(page, 'silence', 100); await page.waitForTimeout(100); } }
-const ws = (page) => page.evaluate(() => window.__ws.map((w) => ({ url: w.url, sent: w.sent.map((m) => Object.keys(m)[0] + (m.realtimeInput ? ':' + Object.keys(m.realtimeInput)[0] : '')) })));
-const sock = (page, i) => page.evaluate((i) => { const w = window.__ws[i < 0 ? window.__ws.length + i : i]; return w ? w.sent : null; }, i);
-const toolCall = (page, name, args) => page.evaluate(([name, args]) => { window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'c-' + name, name, args }] } }); }, [name, args]);
-const lastResp = async (page, name) => { const s = await sock(page, -1); const r = s.filter((m) => m.toolResponse).map((m) => m.toolResponse.functionResponses[0]).filter((x) => x.name === name); return r.length ? r[r.length - 1].response : null; };
-
+// her voice's sockets (her ears at Google have their own; no ready session waits here: ?nowarm, so one socket = one talk)
+const ws = (page) => page.evaluate(() => window.__ws.voices().map((w) => ({ url: w.url, sent: w.sent.map((m) => Object.keys(m)[0] + (m.realtimeInput ? ':' + Object.keys(m.realtimeInput)[0] : '')) })));
+// the voice of the talk that is on (or the last one)
+const VOICE = '(Talk.S.live ? Talk.S.live.ws : window.__ws.talk())';
+const sock = (page) => page.evaluate(`${VOICE}.sent`);
+const toolCall = (page, id, name, args) => recv(page, { toolCall: { functionCalls: [{ id, name, args }] } });
+const resps = async (page) => (await sock(page)).filter((m) => m.toolResponse).flatMap((m) => m.toolResponse.functionResponses);
+/** what her ears at Google write down for his next turns */
+const hears = (page, t) => page.evaluate((t) => { window.__live.heard = t; }, t);
+/** what she was asked in writing on the talk's voice */
+const told = (page) => page.evaluate(`window.__ws.told(${VOICE})`);
 
 const fails = [];
 let nChecks = 0;
@@ -138,10 +133,18 @@ const check = (ok, what) => { nChecks++; if (!ok) fails.push(what); };
 // her voice: 100 ms of 24 kHz PCM16 as Gemini sends it
 const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array(n); for (let i = 0; i < n; i++) a[i] = Math.round(8000 * Math.sin(i * 2 * Math.PI * 220 / 24000));
   let bin = ''; const u = new Uint8Array(a.buffer); for (let i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]);
-  window.__ws[window.__ws.length - 1].recv({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: btoa(bin) } }] } } }); });
-const recv = (page, m) => page.evaluate((m) => window.__ws[window.__ws.length - 1].recv(m), m);
-const sys = (page) => page.evaluate(() => { const w = window.__ws[window.__ws.length - 1]; return w.sent[0].setup.systemInstruction.parts[0].text; });
-const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 'speech', ms || 900); await silenceFor(page, 900); };
+  (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: btoa(bin) } }] } } }); });
+const recv = (page, m) => page.evaluate(([m]) => (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv(m), [m]);
+const sys = async (page) => (await sock(page))[0].setup.systemInstruction.parts[0].text;
+const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 'speech', ms || 900); await silenceFor(page, 1300); };   // (the mic goes on: his turn is over 0.9 s after his last word, her sound and her tools wait for that)
+// his turn is over and she was asked with its words, written for good (only her name said so far = a longer tail, 1.3 s)
+async function askedHer(page) {
+  for (let i = 0; i < 40; i++) {
+    if (await page.evaluate(() => { const u = Talk.S.cur; return !!(u && u.asked && !Talk.S.turn && u.parts.every((j) => j.fin)); })) return true;
+    await feed(page, 'silence', 100); await page.waitForTimeout(100);
+  }
+  return false;
+}
 
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -156,29 +159,35 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   check(nas.checks >= 1 && (await ws(page)).length === 0, 'speech without her name: checked, no session: ' + nas.checks + ' / ' + (await ws(page)).length);
   check(await page.evaluate(() => !Talk.awake && Talk.eyeMode() === 'idle'), 'still idle');
   // 2. her name → a session, eyes wide open (attentive), the prompt knows he called her
-  nas.said = 'يا فريدة الساعة كام'; nas.thinkingRefused = true; nas.bodies = [];
+  nas.said = 'يا فريدة الساعة كام'; nas.thinkingRefused = true; nas.bodies = []; await hears(page, 'يا فريدة الساعة كام');
   const c0 = nas.checks;
   await say(page, 900); await page.waitForTimeout(400);
   check((await ws(page)).length === 1 && nas.checks > c0, 'her name opens one session');
   check(nas.bodies[0] === 'budget' && nas.bodies[1] === 'plain' && await page.evaluate(() => Talk.CHECK.plain[Talk.CHECK.models[0]] === true),
     'a model that refuses a thinking budget of 0: the same model again without it, remembered: ' + JSON.stringify(nas.bodies));
   nas.thinkingRefused = false;
-  check(/لسه نادالك باسمك/.test(await sys(page)), 'the prompt says he called her');
+  await page.waitForFunction(() => /الساعة كام/.test(window.__ws.told(Talk.S.live && Talk.S.live.ws)), null, { timeout: 8000 }).catch(() => {});
+  check(/يا فريدة الساعة كام/.test(await told(page)), 'she is asked with his words, her name in them: ' + await told(page));
   check(await page.evaluate(() => Talk.awake && ['attentive', 'thinking'].includes(Face.state) && Face.expression !== 'asleep'), 'awake: her eyes open (attentive/thinking): ' + await page.evaluate(() => Face.state));
   // 3. thinking while she waits for Gemini, speaking while her voice plays; the chunks back to back on the clock
   await silenceFor(page, 1200);
   check(await page.evaluate(() => Talk.eyeMode() === 'thinking'), 'his turn sent → thinking: ' + await page.evaluate(() => Talk.eyeMode()));
-  await page.evaluate(() => { window.__starts.length = 0; });
+  await page.evaluate(() => { window.__sched.length = 0; });
   for (let i = 0; i < 8; i++) await chunk(page);
   await page.waitForTimeout(250);
-  const sts = await page.evaluate(() => window.__starts.slice());
+  const sts = await page.evaluate(() => window.__sched.slice());
   let gap = 0; for (let i = 1; i < sts.length; i++) gap = Math.max(gap, Math.abs(sts[i].when - (sts[i - 1].when + sts[i - 1].dur)));
-  check(sts.length === 8 && gap < 1e-6 && sts[0].when - sts[0].now >= .3, 'her voice is scheduled gap-free after a 0.35 s cushion: ' + JSON.stringify({ n: sts.length, gap, lead: sts.length && sts[0].when - sts[0].now }));
+  const cush = await page.evaluate(() => Talk.S.live && Talk.S.live.cushion);
+  // (the audio clock moves on a little between the scheduling and the reading of it: .25 for the lead, the cushion itself ≥ .3)
+  check(sts.length === 8 && gap < 1e-6 && cush >= .299 && sts[0].when - sts[0].now >= .25, 'her voice is scheduled gap-free after a 0.35 s cushion: ' + JSON.stringify({ n: sts.length, gap, lead: sts.length && sts[0].when - sts[0].now }));
   check(await page.evaluate(() => Talk.eyeMode() === 'speaking'), 'her voice plays → speaking');
   // her own voice in the mic doesn't cut her: a burst while she speaks isn't streamed unless held
-  const sentA = await page.evaluate(() => window.__ws[0].sent.filter((m) => m.realtimeInput && m.realtimeInput.audio).length);
+  // (his sound goes to her ears at Google: nothing of it goes there, or to her voice)
+  const sound = () => page.evaluate(() => window.__ws.flatMap((w) => w.sent).filter((m) => m.realtimeInput && (m.realtimeInput.audio || m.realtimeInput.activityStart) || m.clientContent).length);
+  const sentA = await sound();
+  await hears(page, '');   // her ears at Google write nothing for a sound that isn't words
   await feed(page, 'speech', 300); await page.waitForTimeout(100);
-  check(await page.evaluate((n) => window.__ws[0].sent.filter((m) => m.realtimeInput && m.realtimeInput.audio).length === n && !Talk.S.streaming, sentA), 'a short burst while she speaks (her echo) is not sent');
+  check(await sound() === sentA && await page.evaluate(() => !Talk.S.streaming), 'a short burst while she speaks (her echo) is not sent');
   await recv(page, { serverContent: { outputTranscription: { text: 'الساعة خمسة' }, turnComplete: true } });
   // 4. ~9 s (here 2.5 s) of quiet after her last word: the session closes, she goes to sleep; a face or a sound doesn't wake her
   await silenceFor(page, 3600); await page.waitForTimeout(1500);
@@ -194,42 +203,61 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   check(await page.evaluate(() => { document.body.classList.add('face'); const o = getComputedStyle(document.getElementById('mins')).opacity; return o; }) !== null, 'mins element');
   const hbs = await page.evaluate(() => decodeURIComponent(window.faridaHb()));
   check(/fc=cam:\w+,/.test(hbs) && /mdl:/.test(hbs) && /sc:/.test(hbs) && /tk=wake:asleep,/.test(hbs) && /min:12,of:-,/.test(hbs) && /gq:-,/.test(hbs), 'her heartbeat carries the faces and the talk: ' + hbs);
-  // 6. her name again → her eyes open; her «مع السلامة» ends the talk and she sleeps
+  // 6. her name again → her eyes open; HIS goodbye, then her answer, and the talk ends and she sleeps (her own «مع
+  // السلامة» alone never ends it)
+  await hears(page, 'يا فريدة'); await page.evaluate(() => { Talk.S.idleMs = 8000; });   // (the quiet-close is step 4's)
   await say(page, 900); await page.waitForTimeout(500);
   check((await ws(page)).length === 2 && await page.evaluate(() => !Face.dozing && Talk.awake), 'her name wakes her (eyes open)');
+  await askedHer(page);
   await chunk(page);
   await recv(page, { serverContent: { outputTranscription: { text: 'ماشي، مع السلامة' }, turnComplete: true } });
+  await page.waitForTimeout(800);
+  check(await page.evaluate(() => Talk.state === 'open'), 'her own «مع السلامة» doesn\'t end the talk: ' + await page.evaluate(() => Talk.state + ' ' + Talk.S.lastEnd));
+  await hears(page, 'مع السلامة');
+  await say(page, 900);
+  await askedHer(page);
+  await chunk(page);
+  await recv(page, { serverContent: { outputTranscription: { text: 'مع السلامة' }, turnComplete: true } });
   await page.waitForTimeout(1800);
-  check(await page.evaluate(() => Talk.state === 'idle' && Talk.S.lastEnd === 'goodbye' && Face.state === 'asleep'), 'her goodbye → closed, asleep: ' + await page.evaluate(() => Talk.S.lastEnd));
+  check(await page.evaluate(() => Talk.state === 'idle' && Talk.S.lastEnd === 'goodbye' && Face.state === 'asleep'), 'his goodbye, her answer → closed, asleep: ' + await page.evaluate(() => Talk.S.lastEnd));
+  await page.evaluate(() => { Talk.S.idleMs = 2500; });
 
   // 7. the fallback when the check can't run: a GATED Live session; what wasn't for her is never played, no tool runs
   nas.checkFail = true; nas.said = 'بنتكلم عادي';
   await say(page, 900); await page.waitForTimeout(400);
   check(await page.evaluate(() => Talk.S.checkOff > Date.now()), 'the check refused → the gated fallback');
+  await hears(page, 'بنتكلم عادي');   // the gated session: what was said is written by her ears at Google, not asked of her
   await say(page, 900); await page.waitForTimeout(400);
   check((await ws(page)).length === 3 && /غير لما حد يناديكي باسمك/.test(await sys(page)) && await page.evaluate(() => Talk.S.gated && !Talk.awake), 'a gated session (her name in its prompt)');
-  await page.evaluate(() => { window.__starts.length = 0; });
-  await recv(page, { serverContent: { inputTranscription: { text: 'بنتكلم عادي' } } });
+  await page.evaluate(() => { window.__sched.length = 0; });
+  await page.waitForFunction(() => /بنتكلم/.test(Talk.S.gateText), null, { timeout: 8000 }).catch(() => {});
+  check(await page.evaluate(() => /بنتكلم/.test(Talk.S.gateText)) && !(await sock(page)).some((m) => m.clientContent), 'words without her name: heard, never asked of her');
   await chunk(page); await chunk(page);
-  await page.evaluate(() => window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'g1', name: 'show_screen', args: { name: 'clock' } }] } }));
+  await page.evaluate(() => (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ toolCall: { functionCalls: [{ id: 'g1', name: 'show_screen', args: { name: 'clock' } }] } }));
   await recv(page, { serverContent: { turnComplete: true } });
   await page.waitForTimeout(2200);
-  const g = await page.evaluate(() => ({ played: window.__starts.length, drops: Talk.S.drops, mode: FaridaUI.mode,
-    resp: (window.__ws[window.__ws.length - 1].sent.find((m) => m.toolResponse) || {}).toolResponse }));
+  const g = await page.evaluate(() => ({ played: window.__sched.length, drops: Talk.S.drops, mode: FaridaUI.mode,
+    resp: ((Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).sent.find((m) => m.toolResponse) || {}).toolResponse }));
   check(g.played === 0 && g.drops === 1 && g.mode === 'face', 'not for her: nothing played, dropped, no screen: ' + JSON.stringify(g));
   check(g.resp && /محدش ناداكي/.test(JSON.stringify(g.resp)), 'a tool while not called is refused silently');
-  await recv(page, { serverContent: { inputTranscription: { text: 'يا فريدة' } } });
+  await hears(page, 'يا فريدة'); await say(page, 900);
+  await askedHer(page);   // awake now: she is asked with what he said
+  check(/فريدة/.test(await told(page)), 'awake: she is asked with his words, her name in them');
   await chunk(page); await page.waitForTimeout(200);
-  check(await page.evaluate(() => Talk.awake && !Talk.S.gated && window.__starts.length === 1), 'her name in the live transcript wakes her and her answer plays');
+  check(await page.evaluate(() => Talk.awake && !Talk.S.gated && window.__sched.length === 1), 'her name in the live transcript wakes her and her answer plays: ' + await page.evaluate(() => JSON.stringify({ a: Talk.awake, g: Talk.S.gated, n: window.__sched.length })));
   await page.evaluate(() => Talk.close('test'));
   nas.checkFail = false; await page.evaluate(() => { Talk.S.checkOff = 0; localStorage.removeItem('faridaSkip'); });   // build 23: the 404s skipped every model for today
 
-  // 8. states at a glance: no internet / no key = grey and tired; offline beats asleep's colour
-  await page.evaluate(() => { Talk.S.netDown = true; }); await page.waitForTimeout(1300);
+  // 8. states at a glance: no internet / no key = grey and tired; offline beats asleep's colour. Google's address really
+  // fails (she looks at it again by herself, and the flag alone would be undone)
+  const noNet = (route) => route.abort();
+  await page.route('https://generativelanguage.googleapis.com/**', noNet);
+  await page.evaluate(() => { Talk.S.netDown = true; }); await page.waitForTimeout(2500);
   const off = await page.evaluate(() => ({ m: Talk.eyeMode(), s: Face.state, t: Face.tint, n: document.getElementById('note').textContent, h: Talk.health() }));
   check(off.m === 'offline' && off.s === 'offline' && off.t === 'grey' && /للنت/.test(off.n), 'no internet → grey offline + its line: ' + JSON.stringify(off));
-  await page.evaluate(() => { Talk.S.netDown = false; }); await page.waitForTimeout(1300);
-  check(await page.evaluate(() => Face.tint === '' && Face.state === 'asleep'), 'internet back → asleep again, not grey');
+  await page.unroute('https://generativelanguage.googleapis.com/**', noNet);
+  await page.waitForFunction(() => !Talk.S.netDown, null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(1300);
+  check(await page.evaluate(() => !Talk.S.netDown && Face.tint === '' && Face.state === 'asleep'), 'internet back (seen by herself) → asleep again, not grey');
 
   // 9. a double tap = silent at once (her session closed, no sound), a single tap doesn't end it, a double tap again does
   nas.said = 'فريدة';
@@ -257,7 +285,7 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   await say(page, 900); await page.waitForTimeout(500);
   const others = () => nas.posts.filter((x) => !/^farida\/(talk|mind|hear)$/.test(x.path)).length;
   const posts0 = others();
-  await page.evaluate(() => window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'p1', name: 'take_photo', args: {} }] } }));
+  await page.evaluate(() => (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ toolCall: { functionCalls: [{ id: 'p1', name: 'take_photo', args: {} }] } }));
   await page.evaluate(() => { window.__fl = []; new MutationObserver(() => { const f = document.getElementById('flash'); if (f) window.__fl.push(f.className); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
     const g = HTMLCanvasElement.prototype.toDataURL; HTMLCanvasElement.prototype.toDataURL = function () { window.__fl.push('grab:' + ((document.getElementById('flash') || {}).className || '')); return g.apply(this, arguments); }; });
   await page.waitForTimeout(900);
@@ -266,7 +294,7 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   await page.waitForTimeout(3700);
   const fl = await page.evaluate(() => window.__fl.slice());
   check(fl.includes('grab:full') && fl.indexOf('full') < fl.indexOf('grab:full') && fl.includes('fade'), 'the whole screen white BEFORE and during the picture, then it fades: ' + JSON.stringify(fl.slice(0, 12)));
-  const ph = await page.evaluate(() => ({ photos: window.__photos.slice(), last: Photo.last, resp: JSON.stringify((window.__ws[window.__ws.length - 1].sent.filter((m) => m.toolResponse).pop() || {}).toolResponse || {}) }));
+  const ph = await page.evaluate(() => ({ photos: window.__photos.slice(), last: Photo.last, resp: JSON.stringify(((Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).sent.filter((m) => m.toolResponse).pop() || {}).toolResponse || {}) }));
   check(ph.photos.length === 1 && ph.photos[0] > 1000 && ph.last && /^ok/.test(ph.last.saved) && /اتحفظت/.test(ph.resp), 'the photo saved to the Gallery: ' + JSON.stringify(ph).slice(0, 300));
   check(others() === posts0 && !nas.posts.some((x) => /\/9j\//.test(JSON.stringify(x.body))), 'the photo never goes to the NAS');
   // Dec 22 (he said «لما تاخد صوره المفروض تطلع الصوره ف frame لمده ٣ ثواني»): the photo framed in the middle, ~3 s
@@ -278,12 +306,12 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   check(await page.evaluate(() => { const e = document.getElementById('shot'); return !e.className && !e.querySelector('img'); }), 'after ~3 s the framed photo goes');
   check(/^1\.1\.0\.1\.-$/.test(await page.evaluate(() => Photo.hb())), 'heartbeat ph: ' + await page.evaluate(() => Photo.hb()));
   // Dec 22 (he said «مش بتاخد صور مع انها بتقول انها انحفظت»): his «صوريني» takes the photo even if her model never calls the tool
-  await page.evaluate(() => { Talk.S.photoAt = 0; window.__ws[window.__ws.length - 1].recv({ serverContent: { inputTranscription: { text: 'ممكن تصوريني' } } }); });
+  await page.evaluate(() => { Talk.S.photoAt = 0; (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ serverContent: { inputTranscription: { text: 'ممكن تصوريني' } } }); });
   await page.waitForTimeout(600);
   check(await page.evaluate(() => Photo.busy && document.getElementById('countdown').classList.contains('on')), 'his words alone start the photo');
-  await page.evaluate(() => window.__ws[window.__ws.length - 1].recv({ toolCall: { functionCalls: [{ id: 'p2', name: 'take_photo', args: {} }] } }));
+  await page.evaluate(() => (Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).recv({ toolCall: { functionCalls: [{ id: 'p2', name: 'take_photo', args: {} }] } }));
   await page.waitForTimeout(5200);
-  const ph2 = await page.evaluate(() => ({ n: window.__photos.length, resp: JSON.stringify((window.__ws[window.__ws.length - 1].sent.filter((m) => m.toolResponse).pop() || {}).toolResponse || {}) }));
+  const ph2 = await page.evaluate(() => ({ n: window.__photos.length, resp: JSON.stringify(((Talk.S.live ? Talk.S.live.ws : window.__ws.talk()).sent.filter((m) => m.toolResponse).pop() || {}).toolResponse || {}) }));
   check(ph2.n === 2 && /اتحفظت/.test(ph2.resp), 'his words + her tool = ONE photo, and her tool hears it was saved: ' + JSON.stringify(ph2).slice(0, 200));
   await page.waitForTimeout(3500);
   await page.evaluate(() => Talk.close('test'));
@@ -338,32 +366,44 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
       put({ sessions: 0, gated: 40, openMs: 29 * 60000 }); out.back = read();   // as the migration left it (a talk below makes it 1)
       localStorage.setItem('talkF224', '1');   // (Dec 21's one-off restart must not touch this)
       put({ sessions: 900, openMs: 300 * 60000 }); out.lots = read(); out.chip = document.getElementById('mins').textContent; out.m = Talk.minutes(); out.cap = Talk.CAP;
-      // 24.22: only Google's own refusal stops her voice, and what it was is kept for her heartbeat
-      const s0 = { u: Talk.S.offUntil, w: Talk.S.offWhy };
-      Talk.failed(1011, 'Quota exceeded for metric: requests per day', true, false);
-      out.gq = Talk.gqGet(); out.gqWhy = Talk.why(); out.hb = Talk.hb ? (Talk.hb().gq || '') : '';
-      Talk.S.offUntil = s0.u; Talk.S.offWhy = s0.w; localStorage.removeItem('faridaGQ');
       put({ sessions: 0, gated: 40, openMs: 29 * 60000 });
       return out;
     });
+    // 24.22: only Google's own refusal stops her voice, and what it was is kept for her heartbeat. A limit on one voice
+    // moves to the next at once; she stops only when every voice refused
+    const w0 = (await ws(p2)).length;
+    await p2.evaluate(async () => {
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+      localStorage.setItem('talkBudget', JSON.stringify({ day, sessions: 899, gated: 0, audioMs: 0, openMs: 300 * 60000, checks: 0, v: 2, gfix: 1 }));
+      window.__wsMode = 'ok'; await Talk.open(null, null, 'tap');
+      window.__wsMode = 'daily'; Talk.S.live.ws.shut(1011, 'Quota exceeded for metric: requests per day');
+    });
+    await p2.waitForFunction(() => Talk.why() === 'day', null, { timeout: 8000 }).catch(() => {});
+    const ref = await p2.evaluate(() => ({ gq: Talk.gqGet(), why: Talk.why(), hb: Talk.hb().gq || '', left: Talk.voices().length, all: Talk.S.models.length, st: Talk.state }));
+    ref.tried = (await ws(p2)).length - w0;
+    await p2.evaluate(() => { window.__wsMode = 'ok'; Talk.S.offUntil = 0; Talk.S.offWhy = ''; Talk.S.aside = {}; localStorage.removeItem('faridaAside'); localStorage.removeItem('faridaGQ');
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+      localStorage.setItem('talkBudget', JSON.stringify({ day, sessions: 0, gated: 40, audioMs: 0, openMs: 29 * 60000, checks: 0, v: 2, gfix: 1 }));
+      window.__ws.length = 0; });
+    await p2.waitForTimeout(1200);
     check(lim.cap === false && lim.forty.why === '' && lim.talks.why === '' && lim.mins.why === '' && lim.lots.why === '' && lim.lots.eyes !== 'quota'
       && lim.back.why === '' && lim.back.eyes !== 'quota' && /^[٠-٩]+ دقيقة كلام$/.test(lim.chip) && lim.m.of === null,
       '24.22: no cap of ours: 900 talks and 300 minutes still talk, the chip shows the minutes alone: ' + JSON.stringify(lim));
-    check(lim.gq && lim.gq.min === 300 && lim.gq.ses === 900 && lim.gq.code === 1011 && lim.gq.d === 1 && /^\d{4}$/.test(lim.gq.at) && lim.gqWhy === 'day',
-      "24.22: Google's own refusal stops her and is kept (minutes, talks, code, time): " + JSON.stringify({ gq: lim.gq, why: lim.gqWhy, hb: lim.hb }));
+    check(ref.gq && ref.gq.min === 300 && ref.gq.ses === 900 && ref.gq.code === 1011 && ref.gq.d === 1 && /^\d{4}$/.test(ref.gq.at) && /^300\./.test(ref.hb) && ref.why === 'day' && ref.st === 'idle' &&
+      ref.tried === ref.all && ref.left === 0, "24.22: Google's own refusal (of every voice) stops her and is kept (minutes, talks, code, time): " + JSON.stringify(ref));
     const g0 = await p2.evaluate(() => Talk.budget().gated);
     await say(p2, 900); await p2.waitForTimeout(400);
     const h1 = n2.hears || [], hb1 = h1[0] || {};
     check(h1.length >= 1 && n2.checks === 0 && (await ws(p2)).length === 0, 'a voice without her name: written down by the NAS, no Google check, no talk: ' + JSON.stringify({ hears: h1.length, checks: n2.checks }));
     check(hb1.hot === 'فريدة' && typeof hb1.pcm === 'string' && hb1.pcm.length > 20000 && hb1.keep === true && Array.isArray(hb1.who),
       'the burst as 16 kHz PCM, her name as the hot word, kept for her memory at home by day: ' + JSON.stringify({ hot: hb1.hot, n: (hb1.pcm || '').length, keep: hb1.keep, who: hb1.who }));
-    n2.heard = 'يا فريدة الساعة كام';
+    n2.heard = 'يا فريدة الساعة كام'; await hears(p2, 'يا فريدة الساعة كام');
     await say(p2, 900); await p2.waitForTimeout(500);
     check((await ws(p2)).length === 1 && n2.checks === 0 && await p2.evaluate(() => Talk.awake), 'her name written down on the NAS → a talk, still no Google check: ' + JSON.stringify({ ws: (await ws(p2)).length, checks: n2.checks }));
     check(await p2.evaluate((g0) => Talk.budget().sessions === 1 && Talk.budget().gated === g0, g0), 'a talk by her name counts as a real talk, not the fallback\'s');
     const sys2 = await sys(p2);
     check(/الهزار الخفيف/.test(sys2) && /لولي/.test(sys2), 'her personality and the house from her memory are in her prompt');
-    await recv(p2, { serverContent: { inputTranscription: { text: 'يا فريدة الساعة كام' } } });
+    await askedHer(p2);   // his words come written by her ears at Google
     await chunk(p2);
     await recv(p2, { serverContent: { outputTranscription: { text: 'الساعة' } } });
     await recv(p2, { serverContent: { outputTranscription: { text: ' خمسة ونص' }, turnComplete: true } });
@@ -391,14 +431,15 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
   // Google's models skipped by the day (404, a 400 twice); deaf = her face says so; she hears while backing off
   {
     const n3 = { conf: { key: KEY, voice: 'Kore', lang: 'ar', call: 'يا باشا', v: 3, hear: { v: 2 } }, posts: [], out: [], hb: { t: Date.now() / 1000 }, said: 'كلام عادي', checks: 0 };
-    const answer = (o) => Object.assign({ v: 2, text: '', raw: '', name: false, ms: 300, q: 0, stale: false }, o);
+    // (name: true with sure: true = her ears heard it without being told which name to expect; else she waits for a second hearing)
+    const answer = (o) => Object.assign({ v: 2, text: '', raw: '', name: false, sure: !!(o && o.name), ms: 300, q: 0, stale: false }, o);
     n3.hearFn = () => ({ ms: 1500, body: answer({ text: 'بنتكلم عن الشغل', raw: 'بنتكلم عن الشغل' }) });
     const { page: p3, errs: e3 } = await open(b, n3, '?noears&day&nowarm');
     await p3.waitForTimeout(1500);
     await p3.evaluate(() => {
       Talk.S.idleMs = 2500;
       window.__fo = [];   // her face's new calls (face.js may not have them yet: talk.js asks with typeof)
-      ['perk', 'heard', 'deaf'].forEach((f) => { const o = Face[f]; Face[f] = function (a) { window.__fo.push(f + ':' + (a === undefined ? '' : a) + ':ws' + window.__ws.length); return typeof o === 'function' ? o.apply(Face, arguments) : undefined; }; });
+      ['perk', 'heard', 'deaf'].forEach((f) => { const o = Face[f]; Face[f] = function (a) { window.__fo.push(f + ':' + (a === undefined ? '' : a) + ':ws' + window.__ws.voices().length); return typeof o === 'function' ? o.apply(Face, arguments) : undefined; }; });
       window.__pol = []; window.__deny = false;   // what the policy is asked (office.js: one token per burst)
       FaridaPlug.policy('namecheck', (i) => { window.__pol.push(JSON.parse(JSON.stringify(i))); return !window.__deny; });
     });
@@ -481,7 +522,7 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
       return [{ text: 'الجو حلو النهارده. عايز حاجة تانية؟' }]; };
     n3.hearFn = () => ({ body: answer({ text: 'الجو عامل ايه النهارده', raw: 'الجو عامل ايه النهارده', name: false }) });
     await say(p3, 900); await p3.waitForTimeout(1500);
-    const wr1 = await p3.evaluate(() => ({ seen: document.getElementById('note').__seen.slice(), say: document.getElementById('note').classList.contains('say'), hb: Talk.hb().wr, ws: window.__ws.length }));
+    const wr1 = await p3.evaluate(() => ({ seen: document.getElementById('note').__seen.slice(), say: document.getElementById('note').classList.contains('say'), hb: Talk.hb().wr, ws: window.__ws.voices().length }));
     check((n3.writes || []).length === wN + 1 && wr1.seen.includes('الجو حلو النهارده.') && wr1.ws === 2, '22.5: his words without her name go on in writing, her line shows: ' + JSON.stringify(wr1));
     n3.writeFn = (b) => { const last = b.contents[b.contents.length - 1]; if (last.parts[0].functionResponse) return [{ text: 'خلاص.' }];
       return [{ functionCall: { name: 'house_status', args: {} } }]; };
@@ -527,18 +568,25 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     await say(p3, 900); await p3.waitForTimeout(500);
     check(n3.hears[n3.hears.length - 1].strict === false, '22.4: a face in front: not strict');
     await p3.evaluate(() => { Faces.inject([]); if (window.Senses) Senses.seenAt = -1e9; }); await p3.waitForTimeout(300);
-    // 22.4: her name with nobody answering: closed within ~7 s of her last word, nothing counted, counted as nr
+    // 22.4: her name with nobody answering: she says her «أيوه؟», nothing more from him: closed 10 s after her word with nobody
+    // seen (15 s with a face), nothing counted, counted as nr
     n3.hearFn = () => ({ body: answer({ text: 'يا فريدة', raw: 'يا فريدة', name: true }) });
-    await p3.evaluate(() => { Talk.S.idleMs = 60000; Talk.S.noReplyMs = 2500; });
-    const r0 = await p3.evaluate(() => ({ o: Talk.budget().openMs, nr: Talk.S.nr, n: 0 }));
+    await p3.evaluate(() => { Talk.S.idleMs = 15000; window.__live.auto = true; window.__live.wait = 400; window.__live.said = 'أيوه؟';   /* (her answer comes after his words are written, as Google's does) */ Faces.inject([]); if (window.Senses) Senses.seenAt = -1e9; });
+    const r0 = await p3.evaluate(() => ({ o: Talk.budget().openMs, nr: Talk.S.nr }));
     const wsA = (await ws(p3)).length;
     await say(p3, 900); await p3.waitForTimeout(400);
     const opened = (await ws(p3)).length === wsA + 1;
+    await askedHer(p3);
+    await p3.waitForFunction(() => Talk.S.herDoneAt > 0, null, { timeout: 8000 }).catch(() => {});
+    const said0 = Date.now(); await hears(p3, '');
     await feed(p3, 'speech', 1200);   // a fan's hum the VAD takes for speech: it neither keeps her open nor counts
-    await silenceFor(p3, 3500); await p3.waitForTimeout(600);
+    await silenceFor(p3, 3500);
+    await p3.waitForFunction(() => Talk.state === 'idle', null, { timeout: 12000 }).catch(() => {});
     const r1 = await p3.evaluate(() => ({ o: Talk.budget().openMs, nr: Talk.S.nr, st: Talk.state, end: Talk.S.lastEnd, hb: Talk.hb().nr }));
-    check(opened && r1.st === 'idle' && r1.end === 'no reply' && r1.o === r0.o && r1.nr === r0.nr + 1 && r1.hb === r1.nr,
-      '22.4: a wake nobody answers: closed fast, 0 counted: ' + JSON.stringify({ opened, r0, r1 }));
+    r1.after = Date.now() - said0;
+    check(opened && r1.st === 'idle' && r1.end === 'no reply' && r1.after < 13000 && r1.o === r0.o && r1.nr === r0.nr + 1 && r1.hb === r1.nr,
+      '22.4: a wake nobody answers: closed, 0 counted: ' + JSON.stringify({ opened, r0, r1 }));
+    await p3.evaluate(() => { window.__live.auto = false; Talk.S.idleMs = 60000; }); await hears(p3, 'يا فريدة');
     // 22.4: three unanswered in the hour, nobody in front: her name opens nothing more (wc) until a face
     await p3.evaluate(() => { Talk.S.nrAt = [Date.now() - 1000, Date.now() - 2000, Date.now() - 3000]; });
     const wsB = (await ws(p3)).length, wc0 = await p3.evaluate(() => Talk.S.wc);
@@ -546,15 +594,18 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     const wc1 = await p3.evaluate(() => ({ wc: Talk.S.wc, hb: Talk.hb().wc, st: Talk.state }));
     check((await ws(p3)).length === wsB && wc1.wc === wc0 + 1 && wc1.hb === wc1.wc && wc1.st === 'idle', '22.4: 3 unanswered this hour: her name opens nothing: ' + JSON.stringify(wc1));
     await p3.evaluate(() => { Faces.S.state = 'on'; Faces.inject([{ x: 200, y: 100, w: 160, h: 190, score: .95, clear: true }]); }); await p3.waitForTimeout(300);
+    await p3.evaluate(() => { window.__live.auto = true; });   // (she answers from here: the next check is a real talk)
     await say(p3, 900); await p3.waitForTimeout(500);
     check((await ws(p3)).length === wsB + 1 && await p3.evaluate(() => Talk.S.nrAt.length === 0), '22.4: a face in front: her name is trusted again');
     // 22.4: he answers her: the talk is real, his words count
-    await p3.evaluate(() => { Talk.S.aiAt = Date.now(); });
-    await recv(p3, { serverContent: { inputTranscription: { text: 'الجو عامل ايه النهارده' } } });
+    await askedHer(p3);
+    await p3.waitForFunction(() => Talk.S.herDoneAt > 0 && !Talk.S.live.speaking && !(Talk.S.live.remainingMs > 0), null, { timeout: 8000 }).catch(() => {});
+    await hears(p3, 'الجو عامل ايه النهارده'); await say(p3, 900); await askedHer(p3); await p3.waitForTimeout(600);
     const rr0 = await p3.evaluate(() => ({ real: Talk.S.real, o: Talk.budget().openMs }));
     await feed(p3, 'speech', 2000); await p3.waitForTimeout(1300);
     const rr1 = await p3.evaluate(() => Talk.budget().openMs);
     check(rr0.real && rr1 - rr0.o >= 800, '22.4: he answered her: a real talk, his words count: ' + JSON.stringify({ rr0, rr1 }));
+    await p3.evaluate(() => { window.__live.auto = false; }); await hears(p3, 'يا فريدة');
     await p3.evaluate(() => { Talk.close('test'); Faces.inject([]); Talk.S.idleMs = 2500; Talk.S.noReplyMs = 7000; }); await silenceFor(p3, 3000);
     // 22.5 (Dec 21, «لما ادوس علي زرار الباور و اقفل الشاشه المفروض تنام لحد مافتح الشاشه تاني»): his power press = asleep
     n3.hearFn = () => ({ body: answer({ text: 'يا فريدة', raw: 'يا فريدة', name: true }) });
@@ -629,19 +680,29 @@ const say = async (page, ms) => { await silenceFor(page, 300); await feed(page, 
     check(await p3.evaluate(() => Talk.health() !== 'deaf' && Talk.hb().gate === 'ears') && (await fo()).some((x) => /^deaf:false/.test(x)), 'her ears back: not deaf, Face.deaf(false)');
     await p3.evaluate(() => { localStorage.removeItem('faridaSkip'); const bud = Talk.budget(); bud.gated = 0; localStorage.setItem('talkBudget', JSON.stringify(bud)); });
 
-    // f: backing off (a 1011): her name is still heard; one try a minute, a failure keeps the backoff
+    // f: backing off (a 1011): her name is still heard; one try a minute, a failure keeps the backoff. One try = each of her
+    // voices once at most (each has its own limit: a refused one rests and the next goes on at once)
     n3.hearFn = () => ({ body: answer({ text: 'يا فريدة', raw: 'يا فريدة', name: true }) });
     await p3.evaluate(() => { Talk.S.offUntil = Date.now() + 120000; Talk.S.offWhy = 'backoff'; Talk.S.fails = 1; window.__wsMode = '1011'; });
     n0 = n3.hears.length; const w0 = (await ws(p3)).length;
-    await say(p3, 900); await p3.waitForTimeout(700);
-    const bo1 = await p3.evaluate(() => ({ why: Talk.why(), state: Talk.state, try: Talk.S.backoffTry > 0 }));
-    check(n3.hears.length > n0 && (await ws(p3)).length === w0 + 1 && bo1.why === 'backoff' && bo1.state === 'idle' && bo1.try, 'backing off: her name is still heard, one try to talk; it failed, the backoff goes on: ' + JSON.stringify(bo1));
+    await say(p3, 900); await p3.waitForTimeout(1500);
+    const bo1 = await p3.evaluate(() => ({ why: Talk.why(), state: Talk.state, try: Talk.S.backoffTry > 0, voices: Talk.S.models.length }));
+    const w1 = (await ws(p3)).length; bo1.tried = w1 - w0;
+    check(n3.hears.length > n0 && bo1.tried >= 1 && bo1.tried <= bo1.voices && bo1.why === 'backoff' && bo1.state === 'idle' && bo1.try, 'backing off: her name is still heard, one try to talk; it failed, the backoff goes on: ' + JSON.stringify(bo1));
     n0 = n3.hears.length;
     await say(p3, 900); await p3.waitForTimeout(600);
-    check(n3.hears.length > n0 && (await ws(p3)).length === w0 + 1, 'her name again within the minute: heard, no second try');
+    check(n3.hears.length > n0 && (await ws(p3)).length === w1, 'her name again within the minute: heard, no second try');
     await p3.evaluate(() => { Talk.S.backoffTry = 0; window.__wsMode = 'ok'; });
     await say(p3, 900); await p3.waitForTimeout(700);
-    check((await ws(p3)).length === w0 + 2 && await p3.evaluate(() => Talk.state !== 'idle' && Talk.why() === ''), 'a minute later her name opens a talk, and the backoff is over');
+    const bo2 = await p3.evaluate(() => ({ st: Talk.state, why: Talk.why(), resting: Talk.S.models.length - Talk.voices().length, logs: Talk.S.logs.slice(-9).filter((l) => /open|failed|internet/.test(l)) }));
+    bo2.opened = (await ws(p3)).length - w1;
+    check(bo2.opened >= 1 && bo2.st !== 'idle' && bo2.why === '', 'a minute later her name opens a talk, and the backoff is over: ' + JSON.stringify(bo2));
+    // (and once the refused voices are back, 10 min, she talks again in any case)
+    await p3.waitForFunction(() => Talk.state === 'idle' && !Talk.S.netDown, null, { timeout: 30000 }).catch(() => {});
+    await p3.evaluate(() => { Talk.S.aside = {}; localStorage.removeItem('faridaAside'); Talk.S.offUntil = 0; Talk.S.offWhy = ''; Talk.S.backoffTry = 0; });
+    const w2 = (await ws(p3)).length;
+    await say(p3, 900); await p3.waitForTimeout(700);
+    check((await ws(p3)).length === w2 + 1 && await p3.evaluate(() => Talk.state !== 'idle' && Talk.why() === ''), 'the voices back: her name opens a talk, the backoff is over');
     await p3.evaluate(() => Talk.close('test'));
     fails.push(...e3);
     await p3.close();
