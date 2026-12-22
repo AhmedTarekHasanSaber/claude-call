@@ -65,6 +65,11 @@ class Bench(unittest.TestCase):
         self.assertEqual((st["model"], st["proactivity"], len(st["systemInstruction"]["parts"][0]["text"])), ("models/m-1", {"proactiveAudio": True}, 70000))
         time.sleep(0.1)
         self.assertEqual([x["toolResponse"]["functionResponses"][0]["name"] for x in srv.got if "toolResponse" in x], ["make_faces"])
+    def test_a_tool_answered_quietly_or_not_at_all(self):
+        srv = Fake(); self.case(srv, tool={"make_faces": {"response": {"result": "ok"}, "scheduling": "SILENT"}}); time.sleep(0.1)
+        self.assertEqual([x["toolResponse"]["functionResponses"][0]["scheduling"] for x in srv.got if "toolResponse" in x], ["SILENT"])
+        srv = Fake(); r = self.case(srv, tool={"make_faces": None}); time.sleep(0.1)
+        self.assertEqual(([x for x in srv.got if "toolResponse" in x], len(r["tools"])), ([], 1))
     def test_a_call_written_as_words_is_not_a_tool(self):
         r = self.case(Fake(leak=True)); self.assertEqual((r["tools"], r["said"]), ([], "make_faces{style:funny}"))
     def test_the_turn_marked_by_us(self):

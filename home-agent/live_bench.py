@@ -8,7 +8,7 @@ import base64, json, os, re, socket, ssl, struct, threading, time, urllib.parse,
 
 HOST = "generativelanguage.googleapis.com"
 PATH = "/ws/google.ai.generativelanguage.%s.GenerativeService.BidiGenerateContent?key="
-MAX_CASES, MAX_CASE_S, PAR = 24, 40, 3
+MAX_CASES, MAX_CASE_S, LONG_S, PAR = 24, 40, 330, 3   # (a case with long: 1 may hold its session open for minutes)
 _st = {"run": "", "at": 0.0, "done": 0, "of": 0, "res": [], "err": "", "lock": threading.Lock()}
 
 class WS:
@@ -80,12 +80,12 @@ def _ulaw16(b):   # G.711 mu-law bytes -> 16-bit little endian PCM
 
 def run_case(case, clips, setups, key, connect=None):
     """one session. case: {name, setup, model, steps: [{clip} | {quiet: ms} | {text} | {end: 1} | {on: 1} / {off: 1}], after: ms,
-    tool: {name: result}, api: "v1alpha", mic: false}. on / off = activityStart / activityEnd (the setup turned Google's own
+    tool: {name: result | {response, scheduling} | null = no answer}, api: "v1alpha", mic: false, long: 1}. on / off = activityStart / activityEnd (the setup turned Google's own
     detection off); mic false = nothing is sent between the steps; {wait: ms} = a pause with nothing sent; {ctx, done} = a
     clientContent turn (done false = only context).
     → {name, model, connect ms, ev: [[ms, what]…], first: ms from the end of the last clip to her first sound, …}. The
     sound goes at the speed of speech (100 ms chunks), quiet as real silence, like a microphone."""
-    r = {"name": str(case.get("name"))[:40], "model": str(case.get("model"))[:60], "connect": None, "first": None, "tools": [], "said": "", "heard": "", "audio_s": 0.0, "cuts": 0, "turns": 0, "ev": [], "end": ""}
+    r = {"name": str(case.get("name"))[:40], "model": str(case.get("model"))[:60], "connect": None, "first": None, "tools": [], "said": "", "heard": "", "audio_s": 0.0, "cuts": 0, "turns": 0, "ev": [], "use": [], "end": ""}
     t0 = time.time(); ms = lambda: int((time.time() - t0) * 1000)
     ws = None
     try:
@@ -116,7 +116,7 @@ def run_case(case, clips, setups, key, connect=None):
                     else: yield from feed(clips[s["clip"]])
                     go["t"] = ms(); r["ev"].append([go["t"], "spoken " + s["clip"]])
                 elif "quiet" in s: yield from feed(b"\0" * (int(s["quiet"]) * 32))
-                elif "wait" in s: nxt = time.time() + min(20, int(s["wait"]) / 1000); yield nxt
+                elif "wait" in s: nxt = time.time() + min(120, int(s["wait"]) / 1000); yield nxt
                 elif "ctx" in s: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ctx"])}]}], "turnComplete": bool(s.get("done"))}}); r["ev"].append([ms(), "context sent"])
                 elif "text" in s: ws.send({"realtimeInput": {"text": str(s["text"])}}); r["ev"].append([ms(), "text sent"])
                 elif "end" in s: ws.send({"realtimeInput": {"audioStreamEnd": True}}); r["ev"].append([ms(), "end sent"])
@@ -124,7 +124,7 @@ def run_case(case, clips, setups, key, connect=None):
                 elif "off" in s: ws.send({"realtimeInput": {"activityEnd": {}}}); r["ev"].append([ms(), "off"])
             while case.get("mic") is not False: yield from feed(b"\0" * 3200)   # the microphone stays open
         t, at = talk(), time.time()
-        lim, last, new = min(MAX_CASE_S, float(case.get("max_s") or 20)), None, True
+        lim, last, new = min(LONG_S if case.get("long") else MAX_CASE_S, float(case.get("max_s") or 20)), None, True
         while ms() < lim * 1000 + r["connect"]:
             if last and r["turns"] and time.time() - last > float(case.get("after") or 2500) / 1000 and go["t"] and (t is None or case.get("mic") is not False or not any("wait" in x for x in case["steps"])): break
             if t is not None and time.time() >= at:
@@ -151,9 +151,10 @@ def run_case(case, clips, setups, key, connect=None):
                 for f in fcs:
                     r["tools"].append(str(f.get("name")) + json.dumps(f.get("args") or {}, ensure_ascii=False)[:120]); r["ev"].append([ms(), "tool " + str(f.get("name"))])
                     a = (case.get("tool") or {}).get(f.get("name"), "ok")
-                    out.append({"id": f.get("id"), "name": f.get("name"), "response": a if isinstance(a, dict) else {"result": a}})
-                ws.send({"toolResponse": {"functionResponses": out}}); last = time.time()
-            if m.get("usageMetadata"): r["tokens"] = m["usageMetadata"].get("totalTokenCount")
+                    if a is not None: out.append({"id": f.get("id"), "name": f.get("name"), **(a if isinstance(a, dict) else {"response": {"result": a}})})
+                if out: ws.send({"toolResponse": {"functionResponses": out}})
+                last = time.time()
+            if m.get("usageMetadata"): u = m["usageMetadata"]; r["use"] = (r["use"] + [[ms(), u.get("promptTokenCount"), u.get("responseTokenCount"), u.get("totalTokenCount")]])[-12:]
     except Exception as e: r["end"] = (type(e).__name__ + ": " + str(e))[:160].replace(key or "\0", "KEY")
     finally:
         if ws: ws.close()
