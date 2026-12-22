@@ -8174,6 +8174,7 @@ def farida_insights():
         "gaze": _dots(fc.get("gz"), 1)[0],   # night 1: she looked where he looked
         "thumbs": _dots(fc.get("thb"), 1)[0],   # night 1: his thumbs-up she answered
         "rps": _dots(tk.get("rp"), 1)[0],   # night 1: rounds of rock / paper / scissors
+        "hide": _dots(tk.get("rp"), 2)[1], "ofl_games": _dots(tk.get("rp"), 3)[2],   # night 1: hide and seek . her games with no internet
         "spot": {"pos": sp[0], "neg": sp[1], "armed": bool(sp[3]) if sp[3] is not None else None, "recall": spl[1], "line": spl[0], "neg_top": spl[3], "pos_mid": spl[4]},
         "moves": {"learned": len(mv), "names": [m.get("title") or m.get("name") for m in mv[-5:] if isinstance(m, dict)]}, "anims": num(tk.get("anim")),
         "sky": (str(tk.get("sky") or "").split(".") or [None])[0] or None,
