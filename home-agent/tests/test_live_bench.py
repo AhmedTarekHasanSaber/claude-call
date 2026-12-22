@@ -72,6 +72,16 @@ class Bench(unittest.TestCase):
         self.assertEqual(([x for x in srv.got if "toolResponse" in x], len(r["tools"])), ([], 1))
     def test_a_call_written_as_words_is_not_a_tool(self):
         r = self.case(Fake(leak=True)); self.assertEqual((r["tools"], r["said"]), ([], "make_faces{style:funny}"))
+    def test_a_whole_message_and_her_sound_kept(self):
+        srv = Fake(); lb._st["rec"].clear()
+        pic = {"clientContent": {"turns": [{"role": "user", "parts": [{"inlineData": {"mimeType": "image/jpeg", "data": "AA=="}}]}], "turnComplete": True}}
+        r = self.case(srv, name="snd-1", rec=1, steps=[{"msg": pic, "mark": 1}, {"clip": "c"}])
+        self.assertIn(pic, srv.got); self.assertIn("sent clientContent", [x[1] for x in r["ev"]])
+        if not shutil.which("ffmpeg"): return
+        self.assertGreater(r["rec"], 200)
+        a = json.loads(lb.cmd("rec snd-1", "", "x/y")); self.assertEqual((a["piece"], a["of"]), (0, 1))
+        self.assertEqual(base64.b64decode(a["b64"])[:1], b"\xff")                     # an AAC (ADTS) stream
+        self.assertEqual(json.loads(lb.cmd("rec other", "", "x/y"))["of"], 0)
     def test_the_turn_marked_by_us(self):
         srv = Fake(); self.case(srv, steps=[{"ctx": "who is here"}, {"on": 1}, {"clip": "c", "fast": 1}, {"off": 1}, {"wait": 300}], mic=False, max_s=1)
         k = [next(iter(x["realtimeInput"])) for x in srv.got if "realtimeInput" in x]

@@ -4,12 +4,13 @@ tablet talks is measured, not guessed. `house farida bench <ref>/<name>` reads f
 repo (synthetic speech and a setup, never a sound from the house), runs its cases (at most 3 at a time, 24 in all) with
 the house's Gemini key and keeps the numbers in memory; `house farida bench` shows them. Nothing goes to the disk or a log,
 and the key only to Google. stdlib only (a tiny WebSocket client)."""
-import base64, json, os, re, socket, ssl, struct, threading, time, urllib.parse, urllib.request
+import base64, json, os, re, socket, ssl, struct, subprocess, threading, time, urllib.parse, urllib.request
 
 HOST = "generativelanguage.googleapis.com"
 PATH = "/ws/google.ai.generativelanguage.%s.GenerativeService.BidiGenerateContent?key="
 MAX_CASES, MAX_CASE_S, LONG_S, PAR = 24, 40, 330, 3   # (a case with long: 1 may hold its session open for minutes)
-_st = {"run": "", "at": 0.0, "done": 0, "of": 0, "res": [], "err": "", "lock": threading.Lock()}
+REC_S, PIECE = 20, 60000   # a case with rec: 1 keeps her sound (memory only, 20 s at most), read back packed, in pieces
+_st = {"run": "", "at": 0.0, "done": 0, "of": 0, "res": [], "err": "", "rec": {}, "lock": threading.Lock()}
 
 class WS:
     """one WebSocket connection: text frames out, whole messages in. ONE thread only: Python 3.11's TLS socket must not be
@@ -78,16 +79,23 @@ def _ulaw16(b):   # G.711 mu-law bytes -> 16-bit little endian PCM
         out += struct.pack("<h", -t if x & 0x80 else t)
     return bytes(out)
 
+def _pack(pcm):
+    """her sound (24 kHz, 16 bit) small enough to read back: AAC through ffmpeg's pipes, nothing on the disk"""
+    r = subprocess.run(["nice", "-n", "12", "ffmpeg", "-v", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0", "-c:a", "aac", "-b:a", "64k", "-f", "adts", "pipe:1"],
+                       input=bytes(pcm), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60)
+    return r.stdout
+
 def run_case(case, clips, setups, key, connect=None):
     """one session. case: {name, setup, model, steps: [{clip} | {quiet: ms} | {text} | {end: 1} | {on: 1} / {off: 1}], after: ms,
     tool: {name: result | {response, scheduling} | null = no answer}, api: "v1alpha", mic: false, long: 1}. on / off = activityStart / activityEnd (the setup turned Google's own
     detection off); mic false = nothing is sent between the steps; {wait: ms} = a pause with nothing sent; {ctx, done} = a
-    clientContent turn (done false = only context).
+    clientContent turn (done false = only context); {msg: a whole client message} (a picture, a new instruction);
+    mark: 1 on a step = her answer is timed from it; rec: 1 = her sound is kept for `bench rec <case>`.
     → {name, model, connect ms, ev: [[ms, what]…], first: ms from the end of the last clip to her first sound, …}. The
     sound goes at the speed of speech (100 ms chunks), quiet as real silence, like a microphone."""
     r = {"name": str(case.get("name"))[:40], "model": str(case.get("model"))[:60], "connect": None, "first": None, "tools": [], "said": "", "heard": "", "audio_s": 0.0, "cuts": 0, "turns": 0, "ev": [], "use": [], "end": ""}
     t0 = time.time(); ms = lambda: int((time.time() - t0) * 1000)
-    ws = None
+    ws, snd = None, bytearray()
     try:
         ws = (connect or (lambda: WS(HOST, PATH % ("v1alpha" if case.get("api") == "v1alpha" else "v1beta") + urllib.parse.quote(key, safe=""))))()
         st = json.loads(json.dumps(setups[case["setup"]])); st["model"] = "models/" + case["model"]
@@ -119,9 +127,11 @@ def run_case(case, clips, setups, key, connect=None):
                 elif "wait" in s: nxt = time.time() + min(120, int(s["wait"]) / 1000); yield nxt
                 elif "ctx" in s: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ctx"])}]}], "turnComplete": bool(s.get("done"))}}); r["ev"].append([ms(), "context sent"])
                 elif "text" in s: ws.send({"realtimeInput": {"text": str(s["text"])}}); r["ev"].append([ms(), "text sent"])
+                elif "msg" in s: ws.send(s["msg"]); r["ev"].append([ms(), "sent " + "/".join(str(k) for k in s["msg"])[:40]])
                 elif "end" in s: ws.send({"realtimeInput": {"audioStreamEnd": True}}); r["ev"].append([ms(), "end sent"])
                 elif "on" in s: ws.send({"realtimeInput": {"activityStart": {}}}); r["ev"].append([ms(), "on"])
                 elif "off" in s: ws.send({"realtimeInput": {"activityEnd": {}}}); r["ev"].append([ms(), "off"])
+                if s.get("mark"): go["t"] = ms()
             while case.get("mic") is not False: yield from feed(b"\0" * 3200)   # the microphone stays open
         t, at = talk(), time.time()
         lim, last, new = min(LONG_S if case.get("long") else MAX_CASE_S, float(case.get("max_s") or 20)), None, True
@@ -140,6 +150,7 @@ def run_case(case, clips, setups, key, connect=None):
                     if new: r["ev"].append([ms(), "her sound"]); new = False
                     if r["first"] is None and go["t"] is not None: r["first"] = ms() - go["t"]
                     r["audio_s"] = round(r["audio_s"] + len(d) * 3 / 4 / 48000, 2); last = time.time()
+                    if case.get("rec") and len(snd) < REC_S * 48000: snd += base64.b64decode(d)
                 elif p.get("text"): r["ev"].append([ms(), "part text: " + p["text"][:80]])
             if (sc.get("inputTranscription") or {}).get("text"): r["heard"] = (r["heard"] + sc["inputTranscription"]["text"])[-300:]
             if (sc.get("outputTranscription") or {}).get("text"): r["said"] = (r["said"] + sc["outputTranscription"]["text"])[-500:]
@@ -159,12 +170,18 @@ def run_case(case, clips, setups, key, connect=None):
     finally:
         if ws: ws.close()
     r["ev"] = sorted(r["ev"], key=lambda x: x[0])[:40]
+    if snd:
+        try: b = _pack(snd)
+        except Exception as e: b, r["rec"] = b"", type(e).__name__
+        if b:
+            r["rec"] = len(b)
+            with _st["lock"]: _st["rec"][r["name"]] = base64.b64encode(b).decode()
     return r
 
 def run(job, key, only=""):
     clips = {k: (_ulaw16(base64.b64decode(v["ulaw"])) if isinstance(v, dict) else b"") for k, v in (job.get("clips") or {}).items()}
     cases = [c for c in job.get("cases") or [] if not only or only in str(c.get("name"))][:MAX_CASES]
-    with _st["lock"]: _st.update(of=len(cases), done=0, res=[None] * len(cases))
+    with _st["lock"]: _st.update(of=len(cases), done=0, res=[None] * len(cases), rec={})
     it = iter(list(enumerate(cases))); il = threading.Lock()
     def work():
         while True:
@@ -177,8 +194,14 @@ def run(job, key, only=""):
     for t in ts: t.join()
 
 def cmd(what, key, repo):
-    """`bench` = the last run's numbers; `bench <ref>/<name> [only]` = run farida/tests/bench/<name>.json of that branch"""
+    """`bench` = the last run's numbers; `bench <ref>/<name> [only]` = run farida/tests/bench/<name>.json of that branch;
+    `bench rec <case> [piece]` = her sound in that case (AAC, base64, in pieces of 60 000 letters)"""
     what = str(what or "").strip()
+    q = re.fullmatch(r"rec ([\w.-]{1,40})(?: (\d{1,2}))?", what)
+    if q:
+        with _st["lock"]: b = _st["rec"].get(q.group(1))
+        n = int(q.group(2) or 0)
+        return json.dumps({"case": q.group(1), "piece": n, "of": -(-len(b) // PIECE), "b64": b[n * PIECE:(n + 1) * PIECE]} if b else {"case": q.group(1), "of": 0})
     if not what:
         with _st["lock"]: return json.dumps({k: _st[k] for k in ("run", "done", "of", "err", "res")} | {"ago_s": int(time.time() - _st["at"]) if _st["at"] else None}, ensure_ascii=False)
     m = re.fullmatch(r"([A-Za-z0-9][\w-]{0,59})/([\w-]{1,40})(?: ([\w.-]{1,40}))?", what)
