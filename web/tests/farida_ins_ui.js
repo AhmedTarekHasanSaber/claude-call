@@ -11,7 +11,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
     lat_ms: { connect: 900, first_sound: 1500, after_him: 2100 }, hangs: { real: 3, late: 5, nudged: 2, saved: 1 }, dance: { n: 2, bpm: 118 }, gaze: 3, thumbs: 2, lean: 2, follow: 5, rps: 4, offline: { asked: 4, ok: 3, said: 1, mine: 2 }, hide: 3, ofl_games: 1, touch: { head: 2, tickle: 0, knock: 1, eye: 3, peek: 1, pinch: 0, spin: 0, draw: 2 } },
   spot: { pos: 40, neg: 12, armed: true, recall: 0.82 }, moves: { learned: 6, names: ['نطة الفرحة', 'غمزة'] }, anims: 14, sky: 'sunny',
   people: { known: 3, unknown: 1 }, ears: { heard: 20, ok: 16, unsure: 4, median_ms: 640 },
-  errors: [{ at: 1766300000, t: 'mic busy' }, 'tts timeout'], tts: true, tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
+  errors: [{ at: 1766300000, t: 'mic busy' }, 'tts timeout'], tts: true, lsn: 'ready.0.12.1.0.300.11', tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -58,7 +58,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (cards.join() !== 'ctl,today,learn,tune,probs') errs.push('cards: ' + cards);
   if ((await p.$eval('#farr', (e) => e.dataset.arr)) !== 'farida') errs.push('her cards are not arrangeable');
   const txt = await p.$eval('#farr', (e) => e.innerText);
-  for (const w of ['نسخة 36', 'في البيت', 'البطارية 15٪', 'اتكلمت 7 مرة (الحد 120)', '70 من 90 دقيقة كلام النهارده', 'ناديتها ومارديتش', 'بتلقطه 82٪', 'اتعلمت 6 حركة', 'نطة الفرحة', 'mic busy', 'tts timeout', 'تعرف 3'])
+  for (const w of ['نسخة 36', 'في البيت', 'البطارية 15٪', 'اتكلمت 7 مرة (الحد 120)', '70 من 90 دقيقة كلام النهارده', 'ناديتها ومارديتش', 'بتلقطه 82٪', 'اتعلمت 6 حركة', 'نطة الفرحة', 'بتسمع اللي حواليها', 'كتبت 12', 'بعتت 11', 'mic busy', 'tts timeout', 'تعرف 3', 'بتسمع اللي حواليها', 'كتبت 12', 'بعتت 11'])
     if (!txt.includes(w)) errs.push('missing «' + w + '»');
   // night 1 (Dec 21): how fast she answers, the times she went silent and came back, and his touches by kind
   for (const w of ['سرعة ردها', 'بترد بعد كلامك في 2.1 ثانية', 'أول صوت بعد اسمها 1.5 ثانية', 'سكتت بعد كلامك 3 مرة · فاقت لوحدها 1',
@@ -89,9 +89,9 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (!/اتبعت لفريدة/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('restart does not say it was sent');
   // settings: only what changed, batched
   await p.$eval('.ftr[data-tk=idle_s] input', (r) => { r.value = 25; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); });
-  await p.click('.dsw[data-tk=greet]'); await p.click('.chips[data-tk=barge] .chip[data-tv=hard]'); await p.click('.dsw[data-tk=nudge]'); await p.click('.dsw[data-tk=touch]'); await p.click('.dsw[data-tk=dance]'); await p.click('.dsw[data-tk=mirror]'); await p.waitForTimeout(1800);
+  await p.click('.dsw[data-tk=greet]'); await p.click('.dsw[data-tk=listen]'); await p.click('.chips[data-tk=barge] .chip[data-tv=hard]'); await p.click('.dsw[data-tk=nudge]'); await p.click('.dsw[data-tk=touch]'); await p.click('.dsw[data-tk=dance]'); await p.click('.dsw[data-tk=mirror]'); await p.waitForTimeout(1800);
   const tn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_tune');
-  if (tn.length !== 1 || JSON.stringify(tn[0].tune) !== JSON.stringify({ idle_s: 25, greet: false, barge: 'hard', nudge: false, touch: false, dance: false, mirror: false })) errs.push('tune: ' + JSON.stringify(tn));
+  if (tn.length !== 1 || JSON.stringify(tn[0].tune) !== JSON.stringify({ idle_s: 25, greet: false, listen: false, barge: 'hard', nudge: false, touch: false, dance: false, mirror: false })) errs.push('tune: ' + JSON.stringify(tn));
   // the tablet sent almost nothing: still draws
   await p.evaluate(() => document.querySelector('#finsget').scrollIntoView({ block: 'center' }));
   ins = { tablet: { place: 'offline', seen_ago_s: 7200 }, today: {}, tune: null, acts: null };

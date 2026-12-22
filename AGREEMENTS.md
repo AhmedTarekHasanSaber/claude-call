@@ -1340,6 +1340,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     missed, written, cuts), learning (her name spot, ears, moves, people, offline voice), her settings (`farida_tune`, only
     what changed, batched 0.7 s) and her problems (last errors, reload / restart, restart asks first). Any null field just
     doesn't show. NAS / tablet side: the farida-tablet thread. Test: `web/tests/farida_ins_ui.js`.
+    Dec 22 (24.28, build 55): a «تسمع الكلام اللي حواليها وتتعلم منه» switch (tune `listen`), and «بتسمع اللي حواليها» in
+    learning from `lsn` (model.queued_s.done.dropped.failed.ms_per_s.sent: ready / none / dl… / err…).
   - «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح منهم عشان لو في صور مش مناسبه» (Dec 21):
     a tap on a face in her people list opens their pictures (`farida_pics {id}` → {id, pics:[{k, img, at}]}) as a grid; a
     tap opens them big, swiped sideways (scroll-snap, the swipe never closes the page); «امسح الصورة دي» asks first and sends
