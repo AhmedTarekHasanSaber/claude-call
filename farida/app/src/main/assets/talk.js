@@ -538,7 +538,7 @@
       if (sc && sc.interrupted) live.skip = true;
       else if (sc && sc.modelTurn && !live.old) live.skip = false;   // a new answer began: the cut one is behind
       if (sc && sc.turnComplete && !live.skip && !live.old) live.asked = false;   // the end of the answer he cut isn't the end of the new one
-      if (sc && sc.turnComplete) { live.done = { at: Date.now(), tool: !!live.toolTurn, skip: !!(live.skip || S.turn), spoke: !!live.spoke }; live.toolTurn = live.skip = live.spoke = false; }
+      if (sc && sc.turnComplete) { live.done = { at: Date.now(), tool: !!live.toolTurn, skip: !!(live.skip || (live.words ? live.old : S.turn)), spoke: !!live.spoke }; live.toolTurn = live.skip = live.spoke = false; }
       if (sc && live.old) {   // he talked over her: what is left of that answer is dropped until Google says it is over
         if (sc.interrupted || sc.turnComplete) live.old = false;
         const x = Object.assign({}, sc); delete x.modelTurn; delete x.outputTranscription; m = Object.assign({}, m, { serverContent: x });
@@ -560,6 +560,7 @@
   function letOut(live) {
     if (!live || S.live !== live || S.gated || S.doubt || !live.begun || hisNow(live)) return;
     const l = S.held.splice(0), u = S.toHear, now = Date.now(); for (const d of l) live.play0(d);
+    if (l.length && live.doneSoon) { live.doneSoon = false; setTimeout(() => { if (S.live === live) herTurnDone(live); }, live.remainingMs + 200); }   // it was whole before it could be heard
     if (l.length && u) { S.toHear = null; tl("aloud"); latAdd("r", now - S.hearFrom); if (u.first) latAdd("a", now - S.openedAt); }
   }
   function connectLive(live) { try { localStorage.removeItem("liveModel"); } catch (e) {} return live.connect(); }   // her own order of voices, not the last one that worked
@@ -629,8 +630,11 @@
     const d = live.done || {}, u = S.cur; if (d.spoke) S.lastAct = S.herDoneAt = Date.now();
     if (S.gated) return gateTurnDone(live);
     S.aiTurn = ""; if (d.spoke) tl("done");
-    if (S.held.length || hisNow(live)) return;   // not heard yet: he is still in a turn
-    if (S.waitAt && d.at >= S.waitAt && !d.tool && !d.skip && !S.turn && !S.toolBusy) {
+    if (S.held.length || hisNow(live)) {   // not heard yet: he is still in his turn
+      if (d.spoke) live.doneSoon = true; else if (u && u.askN && !d.tool && !d.skip) u.mute = u.askN;
+      return;
+    }
+    if (S.waitAt && d.at >= ((live.words && u && u.askAt) || S.waitAt) && !d.tool && !d.skip && !S.turn && !S.toolBusy) {
       if (u && !u.spoke && !u.tools) return quiet("nowords");   // she took it as not for her
       S.waitAt = 0;   // she had nothing more to say about it
     }
@@ -655,7 +659,13 @@
    *  word about it, so he knows she heard him. The newer voice takes `scheduling` BESIDE the answer (live.js writes it inside,
    *  where Google never saw it: she talked again after every face) */
   async function runCalls(live, calls) {
-    S.toolBusy = (S.toolBusy || 0) + 1; const u = S.cur; if (u) u.tools += calls.length; tl("tool");
+    const u = S.cur, k = u && u.askN;
+    if (hisNow(live)) {   // asked before his turn was over: nothing moves until it is, and not at all if he went on
+      for (let i = 0; i < 150 && S.live === live && hisNow(live) && (!u || u.askN === k); i++) await new Promise((r) => setTimeout(r, 100));
+      if (S.live !== live || (u && u.askN !== k)) return;
+      if (S.waitAt) S.waitAt = Date.now();
+    }
+    S.toolBusy = (S.toolBusy || 0) + 1; if (u) u.tools += calls.length; tl("tool");
     let out = [];
     try {
       out = await Promise.all(calls.map(async (fc) => {
@@ -737,10 +747,18 @@
     if (t.job) sent = pen.push(n); else while (n - t.next >= 5) { if (live.feed(Ears.frames(t.next, t.next + 5))) sent += 5; t.next += 5; }
     if (sent) { const b = budget(); b.audioMs += sent * 20; saveBudget(b); }
     if (n - t.from < 10) return;
-    const u = S.cur, j = FaridaTurn.judge(Ears.levels(t.from, n, t.kind), { his: S.hisLv, room: S.roomLv,
-      nameOnly: t.job && t.job.hint ? !moreThanName(nameRight(t.job.hint)) : !!(u && u.nameOnly && t.hot < (S.nameTo || 0) + 15) });
+    const u = S.cur, j = judge(Ears.levels(t.from, n, t.kind), { his: S.hisLv, room: S.roomLv,
+      nameOnly: t.job && t.job.hint ? !moreThanName(nameRight(t.job.hint)) : !!(u && u.nameOnly && t.hot < (S.nameTo || 0) + 15) }, t.job);
     t.his = j.his; t.hot = j.hot < 0 ? -1 : t.from + j.hot;
-    if (j.done) endTurn(j.done);
+    if (j.done) endTurn(j.done); else if (t.job) early(t, n);
+  }
+  const judge = (lv, o, words) => FaridaTurn.judge(lv, words && !o.nameOnly ? Object.assign(o, { tail: WORDS_TAIL }) : o);
+  /** a breath of his (0.36 s) and his words so far are whole: she is asked already. Her sound and her tools wait till his turn is
+   *  really over; if he goes on, she is asked again with all of it. So a turn may wait for a longer breath (a child's) for free */
+  const EARLY = 18, EARLY_HINT_MS = 180, WORDS_TAIL = 45;
+  function early(t, n) {
+    const u = S.cur, j = t.job, q = n - t.hot; if (!u || S.gated || t.hot < 0 || q < EARLY || t.hot === t.askedAt || t.asks >= 3 || !j.hint || j.hintAt < Date.now() - q * 20 + EARLY_HINT_MS) return;
+    t.askedAt = t.hot; t.asks = (t.asks || 0) + 1; ask(u, true);
   }
   function endTurn(how) {
     const live = S.live, t = S.turn; if (!t) return;
@@ -792,15 +810,19 @@
   }
   /** his turn is over: she is asked, in writing, with what she only has to know. Asked with the words that came while he
    *  spoke; the final ones, a quarter of a second later, only ask again if they are others */
-  function ask(u) {
-    const live = S.live; if (!live || !live.words || S.cur !== u || S.turn || S.state !== "open") return;
+  function ask(u, soon) {
+    const live = S.live; if (!live || !live.words || S.cur !== u || (S.turn && !soon) || S.state !== "open") return;
     if (S.gated) { u.parts = []; S.waitAt = 0; return; }   // nobody called her in it
     const done = u.parts.every((j) => j.fin), txt = u.parts.map((j) => (j.fin ? j.text : j.hint)).filter(Boolean).join(" ").trim();
     if (!txt) { if (done) nothingSaid(u, live); return; }
-    if (u.asked && (u.at1 ? true : sameWords(u.asked, txt))) { if (done) goOn(live); return; }   // she is answering it
-    const again = !!u.asked; u.asked = txt; if (again) tl("fix");
-    const nt = takeNotes(), over = !!(live.asked || live.busy); S.held = []; goOn(live, true);
-    live.asked = true; S.msgs0 = live.msgs || 0; S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; tl("ask");
+    if (u.asked && (u.at1 ? true : sameWords(u.asked, txt))) {   // she is answering it
+      if (soon) return;
+      if (u.mute && u.mute === u.askN) { u.mute = 0; return quiet("nowords"); }   // … with nothing, while he was still in his turn
+      if (done) goOn(live); return;
+    }
+    if (u.asked) { S.fixes = (S.fixes || 0) + 1; tl("fix"); } u.asked = txt; u.askN = (u.askN || 0) + 1; u.askAt = Date.now();
+    const nt = takeNotes(), over = !!(live.asked || live.busy); S.held = []; live.doneSoon = false; goOn(live, true);
+    live.asked = true; S.msgs0 = live.msgs || 0; if (!soon) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } tl(soon ? "soon" : "ask");
     put(live, (nt ? nt + "\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt), over);
   }
   /** nobody spoke in it (a cough, a door, a laugh): she goes on as if nothing was */
@@ -911,7 +933,7 @@
       const nw = takeNotes(), k = kick === TAP && live.words ? "يا فريدة" : kick; S.waitAt = S.waitReal = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0;
       sendJs(live, { clientContent: { turns: [{ role: "user", parts: [{ text: (nw ? nw + "\n\n" : "") + k }] }], turnComplete: true } });
     }
-    if (redo && live.words) { S.cur = redo; redo.asked = ""; for (const j of redo.parts) j.fin = true; ask(redo); }
+    if (redo && live.words) { S.cur = redo; redo.asked = ""; for (const j of redo.parts) { if (!j.fin) j.text = j.hint || ""; j.fin = true; } ask(redo); }
     else if (from != null) beginTurn(from, why0 === "her name" || !!(redo && redo.first));
     await live.begin();
     if (S.live !== live) return false;

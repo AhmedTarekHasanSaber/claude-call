@@ -111,7 +111,7 @@ function world(o) {
       if (this.speaking) { (this.wait = this.wait || []).push(parts); return; }
       const all = parts.map((p) => p.text || "").join(""), q = all.split("\n\n").pop(), mine = q[0] === "(", t = { at: W.now, ws: this, text: q, all, img: parts.some((p) => p.inlineData), heard: [], frames: [] };
       this.n++; if (!mine) G.turns.push(t); const a = mine ? G.kick(all, this) : G.answer(q, this, this.n, t); if (!a) return;
-      if (a.silent) { this.back({ serverContent: { turnComplete: true } }, 400); return; }
+      if (a.silent) { this.back({ serverContent: { turnComplete: true } }, G.silentMs || 400); return; }
       this.speak(a, 0);
     }
     /** her answer goes out: his words written down, a tool, her sound in 0.2 s pieces, the end */

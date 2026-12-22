@@ -181,6 +181,19 @@ it("a cough or a door while she talks: her voice waits a moment and goes on from
   const s = W.say("", 700, -22, { flat: 1 }); await W.run(1100); ok(!W.aloudNow(), "she stops at once"); await W.run(2600); ok(W.aloudNow(), "and goes on"); same([W.G.turns.length, W.S.cuts], [1, 0], "nothing was asked, nothing of hers cut"); await W.run(9000);
   const l = W.aloud().last, all = W.heardAloud.reduce((a, x) => a + (x.t1 - x.t0 - (x.held || 0)), 0); ok(Math.abs(all - 10000) < 250, "all of her 10 s were heard: " + Math.round(all)); void s; void l;
 }, ["words"]);
+it("she is asked in his first breath: her answer is there when his turn is over", async () => {
+  const W = await home(); W.G.answer = () => ({ words: "تلاتة", ms: 1200, sec: 1 }); const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(1500); await W.run(5000);
+  W.G.answer = () => ({ words: "حر", ms: 1200, sec: 1 }); const q = W.say("طب والجو عامل ايه", 1300, -31); await W.run(6000); const a = W.aloud(q.to).first - q.to; ok(a < 2000, "Google's 1.2 s, her cushion and 0.4 s: " + a); same(W.G.turns.map((t) => t.text), ["فريدة الساعة كام", "طب والجو عامل ايه"], "asked once each"); void s;
+}, ["words"]);
+it("he takes a breath in the middle of what he wants: one answer, to all of it, and no tool on half of it", async () => {
+  const W = await home(); let ran = []; W.win.Fx = W.win.Fx || {}; W.G.answer = (t) => /النور/.test(t) ? { words: "حاضر", ms: 900, sec: 1 } : { ms: 300, tools: [{ name: "send_command", args: { text: "شغل" } }], sec: 0 }; W.onPost = (p) => { if (/farida\/cmd/.test(p)) ran.push(p); };
+  call(W, "فريدة شغليلي", 900, -30, { sure: true }); W.later(() => W.say("النور اللي في الصالة", 1500, -30), 900 + 700); await W.run(9000);
+  const l = W.G.turns.map((t) => t.text); same(l[l.length - 1], "فريدة شغليلي النور اللي في الصالة", "all of it"); same(W.aloud().ids.length, 1, "one answer is heard"); same(W.S.sentCmds.length, 0, "nothing was sent to the house on half a sentence");
+}, ["words"]);
+it("kept quiet before his turn was even over: it counts all the same", async () => {
+  const W = await home(); W.G.answer = (t, ws, k) => (k === 1 ? { words: "تلاتة", ms: 600, sec: .8 } : { silent: 1 }); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(5500);
+  W.G.silentMs = 200; W.say("هات المفتاح من على الترابيزة", 1500, -31); await W.run(3500); same(W.S.quietN, 1, "once"); W.say("لا مش ده التاني", 1300, -31); await W.run(3500); same([W.S.state, W.S.lastEnd], ["idle", "not for her"], "twice: they talk to each other");
+}, ["words"]);
 it("a cough while she is thinking: her answer came meanwhile and is heard, once", async () => {
   const W = await home(); W.G.answer = () => ({ words: "تلاتة", ms: 900, sec: 1 }); const s = call(W, "فريدة الساعة كام", 1400); W.later(() => W.say("", 900, -24, { flat: 1 }), 1400 + 1000); await W.run(8000);
   same([W.G.turns.length, W.aloud().ids.length], [1, 1], "one ask, one answer"); const all = W.heardAloud.reduce((a, x) => a + (x.t1 - x.t0 - (x.held || 0)), 0); ok(Math.abs(all - 1000) < 150, "all of it heard: " + Math.round(all)); ok(W.aloud().first - s.to < 4200, "in " + (W.aloud().first - s.to));
