@@ -1,0 +1,33 @@
+"""self_test.py (Dec 22): the job of the tablet's silent self test goes out once, what happened comes back, all in RAM.
+python3.11 -m unittest home-agent/tests/test_self_test.py"""
+import json, os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import self_test as st  # noqa: E402
+
+JOB = {"ready": True, "x": 1, "steps": [{"name": "time", "clip": "AA=="}, {"name": "joke", "clip": "BB=="}, {"name": "empty"}]}
+
+
+class SelfTest(unittest.TestCase):
+    def setUp(self):
+        st._st.update(id=0, run="", at=0.0, given=0.0, job=None, err="", res=[]); self.acts = []; self.load, st._load = st._load, lambda *a: json.loads(json.dumps(JOB))
+    def tearDown(self): st._load = self.load
+    def cmd(self, w): return st.cmd(w, "o/r", lambda c, a: self.acts.append((c, a)))
+    def test_it_goes_out_once_and_comes_back(self):
+        self.assertIn("2 sentences", self.cmd("br/job")); self.assertEqual(self.acts, [("selftest", "")])
+        j = st.out(); self.assertEqual(([s["name"] for s in j["steps"]], j["ready"], "x" in j, j["name"]), (["time", "joke"], True, False, "br/job")); self.assertEqual(st.out(), {"steps": []})
+        code, _ = st.took({"id": j["id"], "v": "64", "why": "", "model": "m", "ready": True, "end": "idle selftest", "junk": "z", "steps": [
+            {"name": "time", "ms": {"hit": 900, "up": 950, "ask": 1200, "aloud": 2600, "sure": None}, "words": ["me: الساعة كام", "ai: تسعة"], "tools": []}, "bad"]})
+        self.assertEqual(code, 200); o = json.loads(self.cmd("")); self.assertEqual((o["run"], o["id"], len(o["res"])), ("br/job", j["id"], 1))
+        self.assertEqual(o["res"][0]["steps"], ["time | hit=900 up=950 ask=1200 aloud=2600 | me: الساعة كام / ai: تسعة"]); self.assertEqual(o["res"][0]["v"], "64")
+        self.assertNotIn("junk", json.dumps(json.loads(self.cmd("full"))["res"]))
+    def test_the_steps_asked_for_in_their_order(self):
+        self.cmd("br/job joke,time"); self.assertEqual([s["name"] for s in st.out()["steps"]], ["joke", "time"])
+        self.assertIn("not started", self.cmd("br/job nothing")); self.assertEqual(len(self.acts), 1)
+    def test_one_at_a_time_and_a_wrong_order(self):
+        self.cmd("br/job"); self.assertIn("waiting", self.cmd("br/job")); st.out(); self.assertIn("sentences", self.cmd("br/job"))
+        self.assertIn("selftest <branch>", self.cmd("../x")); self.assertEqual(st.took([])[0], 400)
+        for i in range(20): st.took({"id": i, "steps": []})
+        self.assertEqual(len(st._st["res"]), st.KEEP)
+
+
+if __name__ == "__main__": unittest.main()

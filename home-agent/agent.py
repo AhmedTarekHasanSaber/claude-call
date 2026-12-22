@@ -11,6 +11,7 @@ import base64, collections, glob, hashlib, json, os, random, re, shlex, shutil, 
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 import cam_eyes   # Dec 22: the cameras' own person detector (cameras thread)
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
+import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -994,6 +995,10 @@ def serve_clips(outside=False):
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 return self._send(200, _farida_again(qs.get("id")))
+            if p == "/farida/selftest":   # Dec 22: made-up sentences her ears hear instead of the mic (self_test.py)
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                return self._send(200, self_test.out())
             if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -1103,9 +1108,9 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             try: n = int(self.headers.get("Content-Length") or 0)
             except ValueError: n = -1
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard"): return self._send(404, {"error": "no"})
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest"): return self._send(404, {"error": "no"})
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name")
-                             else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p == "/farida/heard" else 16 * 1024): return self._send(413, {"error": "too big"})
+                             else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
             if no: return self._send(*no)
@@ -1113,7 +1118,7 @@ def serve_clips(outside=False):
             except ValueError: return self._send(400, {"error": "not json"})
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
-                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in}[p](obj)
+                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
@@ -8241,7 +8246,7 @@ _FARIDA_FC = ("cam", "frames", "lum", "mdl", "ort", "page", "checks", "det", "pp
               "lp",   # 24.10: look pictures sent . looks removed from his phone . pictures waiting (24.13: . filled)
               "lrn",   # 24.15: faces learned from his phone's «اتعرفي على وشه»
               "cf")   # 24.14: the camera open (front / back / ?) . back cameras refused
-_FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
+_FARIDA_TK = ("pen", "tst", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "gate", "cerr", "gst", "gok", "gno", "gnil", "gms",
                "ears", "lux", "room", "lamp", "anim", "drw", "conf", "nas", "hear", "mind", "gses", "sn", "ph", "ink", "eos",   # eos: the tablet ended his turn for Gemini (Dec 22); sn: her person events (build 22); ph: her photos (Dec 22)
                "pol", "qd", "eto", "eer", "emx", "pup", "vf", "sil", "nm",   # build 23: her talk's newer counters (numbers / short tokens)
                "hf",   # build 22: the sound she sends her ears (u = mu-law, p = pcm16); vf is her VAD floor in dB
@@ -8381,7 +8386,7 @@ FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft"
                "sky": True, "spot": True, "greet": True, "listen": True,   # 24.28: Whisper on her tablet writes down what's said around her
                "nudge": True, "touch": True, "dance": True, "mirror": True,
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
-FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game")   # cycle 28: game = hide | count | rps on her screen
+FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest")   # cycle 28: game = hide | count | rps on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": 0, "done": 0, "lock": threading.Lock()}
 
 def _tune_clean(t, base=None):
@@ -9687,6 +9692,7 @@ def farida_cmd(what):
         return out
     if what in ("mind", "memory"):   # build 20: her memory, counts only (no names, no words)
         return json.dumps(_mind_state(), ensure_ascii=False)
+    if what == "selftest" or what.startswith("selftest "): return self_test.cmd(what[8:], REPO, farida_act)   # Dec 22: in silence, on the tablet itself
     if what == "bench" or what.startswith("bench "): return live_bench.cmd(what[5:], _farida_conf().get("key") or "", REPO)   # Dec 22
     if what == "talks" or re.fullmatch(r"talks \d{1,2}(?: \d{1,2})?", what):   # Dec 22: every talk read, to answer people better
         a = [int(x) for x in what.split()[1:]]

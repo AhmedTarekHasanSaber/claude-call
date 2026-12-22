@@ -42,6 +42,12 @@ class Fake:
                     c.sendall(self.frame({"serverContent": {"interimInputTranscription": {"text": "كم"}}}))
                     c.sendall(self.frame({"serverContent": {"inputTranscription": {"text": "كمان"}, "modelTurn": {"parts": [{"inlineData": {"data": base64.b64encode(b"\1\0" * 2400).decode()}}]}}}))
                     c.sendall(self.frame({"serverContent": {"turnComplete": True}}))
+                t = o.get("clientContent", {}).get("turns", [{"parts": [{}]}])[0]["parts"][0].get("text")
+                if t and o["clientContent"].get("turnComplete"):   # asked in writing: a tool for the first, then words and sound
+                    self.asked = getattr(self, "asked", 0) + 1
+                    if self.asked == 1: c.sendall(self.frame({"toolCall": {"functionCalls": [{"id": "9", "name": "send_command", "args": {"command": "x"}}]}}))
+                    c.sendall(self.frame({"serverContent": {"outputTranscription": {"text": "رد " + t}, "modelTurn": {"parts": [{"inlineData": {"data": base64.b64encode(b"\1\0" * 2400).decode()}}]}}}))
+                    c.sendall(self.frame({"serverContent": {"turnComplete": True}}))
                 if "realtimeInput" in o and "audio" in o["realtimeInput"]:
                     if self.chatty: c.sendall(self.frame({"serverContent": {"inputTranscription": {"text": "."}, "x": "y" * 30000}}))
                     p = base64.b64decode(o["realtimeInput"]["audio"]["data"]); quiet = quiet + 1 if not any(p) else 0
@@ -98,6 +104,11 @@ class Bench(unittest.TestCase):
         srv = Fake(later=True); r = self.case(srv, steps=t + [{"wait": 900}] + t, mic=False, after=700, max_s=8)
         self.assertEqual((r["turns"], [w for _, w in r["ev"]].count("her sound"), [w for _, w in r["ev"]].count("his words")), (2, 2, 2))
         self.assertEqual([w for _, w in r["ev"] if w[0] in "~="], ["~كم", "=كمان", "~كم", "=كمان"])   # a transcription's words as they come, then for good
+    def test_a_whole_talk(self):   # Dec 22 night: many lines one after the other, each with its own time, words and tools
+        srv = Fake(); r = self.case(srv, mic=False, steps=[{"ask": "أ", "gap": 50}, {"ask": "ب", "gap": 50}, {"ask": "ج", "gap": 50}])
+        self.assertEqual([(q["q"], q["said"], q["tools"]) for q in r["talk"]], [("أ", "رد أ", ['send_command{"command": "x"}']), ("ب", "رد ب", []), ("ج", "رد ج", [])])
+        self.assertTrue(all(0 <= q["first"] < 1000 and q["done"] for q in r["talk"]), r["talk"]); self.assertEqual(r["said"], "رد أ ¦ رد ب ¦ رد ج")
+        x = lb.line(r).split(" ¶ "); self.assertEqual(len(x), 4); self.assertTrue(x[1].endswith('رد أ [send_command{"command": "x"}]'), x[1])
     @unittest.skipUnless(shutil.which("openssl"), "openssl")
     def test_over_tls_while_both_sides_talk(self):
         """the first real run (Dec 22) read and wrote one TLS socket from two threads: every session «closed» in the middle"""

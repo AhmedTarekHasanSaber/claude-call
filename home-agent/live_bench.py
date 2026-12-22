@@ -127,6 +127,12 @@ def run_case(case, clips, setups, key, connect=None):
                 elif "quiet" in s: yield from feed(b"\0" * (int(s["quiet"]) * 32))
                 elif "wait" in s: nxt = time.time() + min(120, int(s["wait"]) / 1000); yield nxt
                 elif "ctx" in s: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ctx"])}]}], "turnComplete": bool(s.get("done"))}}); r["ev"].append([ms(), "context sent"])
+                elif "ask" in s:   # one line of a whole talk (Dec 22): asked in writing, the next one goes once her answer is over
+                    q = {"q": str(s["ask"])[-120:], "at": ms(), "first": None, "said": "", "tools": [], "done": None}; r.setdefault("talk", []).append(q)
+                    go["t"] = ms(); last = time.time(); until = time.time() + min(30, int(s.get("max") or 15000) / 1000)
+                    ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ask"])}]}], "turnComplete": True}})
+                    while q["done"] is None and time.time() < until: yield time.time() + 0.05
+                    nxt = time.time() + int(s.get("gap") or 300) / 1000; yield nxt
                 elif "text" in s: ws.send({"realtimeInput": {"text": str(s["text"])}}); r["ev"].append([ms(), "text sent"])
                 elif "msg" in s: ws.send(s["msg"]); r["ev"].append([ms(), "sent " + "/".join(str(k) for k in s["msg"])[:40]])
                 elif "end" in s: ws.send({"realtimeInput": {"audioStreamEnd": True}}); r["ev"].append([ms(), "end sent"])
@@ -149,6 +155,7 @@ def run_case(case, clips, setups, key, connect=None):
             for p in (sc.get("modelTurn") or {}).get("parts") or []:
                 d = (p.get("inlineData") or {}).get("data")
                 if d:
+                    if r.get("talk") and r["talk"][-1]["first"] is None: r["talk"][-1]["first"] = ms() - r["talk"][-1]["at"]
                     if new: r["ev"].append([ms(), "her sound"]); new = False
                     if r["first"] is None and go["t"] is not None: r["first"] = ms() - go["t"]
                     r["audio_s"] = round(r["audio_s"] + len(d) * 3 / 4 / 48000, 2); last = time.time()
@@ -162,14 +169,21 @@ def run_case(case, clips, setups, key, connect=None):
             if (sc.get("interimInputTranscription") or {}).get("text"):   # a transcription voice: his words while he still speaks
                 r["mid"] = r.get("mid", 0) + 1
                 if r["mid"] <= 25: r["ev"].append([ms(), "~" + sc["interimInputTranscription"]["text"][-60:]])
-            if (sc.get("outputTranscription") or {}).get("text"): r["said"] = (r["said"] + sc["outputTranscription"]["text"])[-500:]
+            if (sc.get("outputTranscription") or {}).get("text"):
+                if r["said"] and st_.get("cut"): r["said"] += " ¦ "   # another answer begins
+                st_["cut"] = False; r["said"] = (r["said"] + sc["outputTranscription"]["text"])[-500:]
+                if r.get("talk"): r["talk"][-1]["said"] = (r["talk"][-1]["said"] + sc["outputTranscription"]["text"])[:600]
             if sc.get("interrupted"): r["cuts"] += 1; r["ev"].append([ms(), "cut"]); new = True
+            if sc.get("turnComplete") or sc.get("interrupted"): st_["cut"] = True
+            if sc.get("turnComplete") and r.get("talk"): r["talk"][-1]["done"] = ms()
             if sc.get("turnComplete"): r["turns"] += 1; r["ev"].append([ms(), "turn done"]); new = True; last = time.time()
             fcs = (m.get("toolCall") or {}).get("functionCalls") or []
             if fcs:
                 out = []
                 for f in fcs:
-                    r["tools"].append(str(f.get("name")) + json.dumps(f.get("args") or {}, ensure_ascii=False)[:120]); r["ev"].append([ms(), "tool " + str(f.get("name"))])
+                    r["tools"].append(str(f.get("name")) + json.dumps(f.get("args") or {}, ensure_ascii=False)[:120])
+                    if r.get("talk"): r["talk"][-1]["tools"].append(r["tools"][-1])
+                    r["ev"].append([ms(), "tool " + str(f.get("name"))])
                     a = (case.get("tool") or {}).get(f.get("name"), "ok")
                     if a is not None: out.append({"id": f.get("id"), "name": f.get("name"), **(a if isinstance(a, dict) else {"response": {"result": a}})})
                 if out: ws.send({"toolResponse": {"functionResponses": out}})
@@ -205,6 +219,8 @@ def run(job, key, only=""):
 def line(x):
     """one case in one short line: name | ms to her first sound | ms to his last words | tools | heard | said | how it ended"""
     end = " ".join(y for y in ((f"cut{x['cuts']}" if x.get("cuts") else ""), (f"turns{x['turns']}" if x.get("turns") != 1 else ""), x.get("end") or "", f"rec{x['rec']}" if x.get("rec") else "") if y)
+    if x.get("talk"):   # a whole talk: a piece per line of it
+        return x["name"] + "".join(f" ¶ {q['first']} {q['said'].strip()[:200]}" + (f" [{' '.join(q['tools'])[:120]}]" if q["tools"] else "") for q in x["talk"]) + (" | " + end if x.get("end") else "")
     return " | ".join([x["name"], str(x.get("first")), str(x.get("words")), " ".join(x.get("tools") or [])[:160], str(x.get("heard") or "").strip()[:140], str(x.get("said") or "").strip()[:260], end])
 
 def cmd(what, key, repo):
