@@ -189,6 +189,18 @@ async function open(b, ctx, query) {
     return r;
   });
   check(gz.n === 1 && gz.last === 'right' && gz.ex === 'curious', '16: a held turn of his head = she looks that way: ' + JSON.stringify(gz));
+  // 16b. cycle 25: he leans his head to one side and holds it: she leans hers, a mirror (Face.lean), straight after
+  await wait(600);
+  const ln = await page.evaluate(async () => {
+    const face = (r) => { const c = Math.cos(r), s = Math.sin(r); return [[-30, 0], [30, 0], [0, 30], [-22, 55], [22, 55]].flatMap(([x, y]) => [300 + x * c - y * s, 200 + x * s + y * c]); };
+    const t = Date.now(); GazeCore.tlast = -1e9;
+    [.4, .42, .4, .41].forEach((r, i) => Gaze.feed({ tid: 78, lm: face(r), now: t + i * 400 }));
+    await new Promise((ok) => setTimeout(ok, 900)); const mid = Face.leaning;
+    Gaze.feed({ tid: 78, lm: face(0), now: t + 2000 });
+    await new Promise((ok) => setTimeout(ok, 1500));
+    return { tilts: Gaze.tilts, mid: +mid.toFixed(3), after: +Face.leaning.toFixed(3) };
+  });
+  check(ln.tilts === 1 && ln.mid < -.15 && Math.abs(ln.after) < .03, '16b: his head leans, hers leans the mirror way, then straight: ' + JSON.stringify(ln));
   // 17. night 1: rock / paper / scissors (rps.js): the words count down, his hand is read, her pick, who won
   await wait(1500);
   const rp = await page.evaluate(async () => {
@@ -275,6 +287,18 @@ async function open(b, ctx, query) {
   const hb = await page.evaluate(() => (window.Faces && Faces.status) ? Faces.status().tch : null);
   const c = await page.evaluate(() => Face.counts);
   check(c.eye === 3 && c.peek === 3 && c.pinch === 2 && c.spin === 1 && c.draw === 4 && (hb === null || /^\d+\/\d+\/\d+\/3\/3\/2\/1\/4$/.test(hb)), 'heartbeat tch: ' + hb + ' ' + JSON.stringify(c));
+  // cycle 25: every heartbeat key the NAS takes is really sent (a «//» comment put in the middle of the heartbeat line once
+  // hid all the keys after it, silently)
+  { const src = require('fs').readFileSync(require('path').join(__dirname, '../../home-agent/agent.py'), 'utf8');
+    const keys = (name) => { const ls = src.split('\n'), i = ls.findIndex((l) => l.startsWith(name + ' = (')); if (i < 0) return []; let code = '';
+      for (let j = i; j < ls.length; j++) { const c = ls[j].replace(/#.*/, ''); code += ' ' + c; if (/\)\s*$/.test(c)) break; }
+      return (code.match(/"([a-z_]+)"/g) || []).map((x) => x.slice(1, -1)); };
+    const tk = keys('_FARIDA_TK'), fc = keys('_FARIDA_FC');
+    const got = await page.evaluate(() => { const q = new URLSearchParams(faridaHb().slice(1)), ks = (x) => (q.get(x) || '').split(',').map((p) => p.split(':')[0]);
+      return { tk: ks('tk'), fc: ks('fc') }; });
+    const OLD = ['ear', 'hrs', 'sky'];   // ear / hrs: kept on the NAS for old builds; sky: only once a weather scene is drawn
+    const mt = tk.filter((k) => !got.tk.includes(k) && !OLD.includes(k)), mf = fc.filter((k) => !got.fc.includes(k));
+    check(tk.length > 40 && fc.length > 20 && !mt.length && !mf.length, 'heartbeat keys the NAS takes are all sent: tk missing ' + mt + ' · fc missing ' + mf + ' (' + tk.length + '/' + fc.length + ')'); }
   check(!errs.length, 'page errors: ' + errs.join(' | '));
   await b.close();
   if (fails.length) { console.log(fails.join('\n')); process.exit(1); }

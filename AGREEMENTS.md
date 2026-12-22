@@ -1833,6 +1833,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     answer: Gemini refused the next ask); hide and seek stops quietly when she sleeps / the screen goes off / rps end,
     finds him only after he was out of her sight («لسه شايفاك! استخبى بجد» if he never hid), and «لقيتك» goes only
     into the same talk that asked for the game, never a gated one. Tests touch_ui 20, build9_ui I5b.
+    Cycle 25: she leans her head with his (gaze.js `roll` / `tfeed`, `Face.lean`): his head held leaning over 15° (3 of
+    4 looks in 1.6 s) = her whole face leans the mirror way (×0.8, at most .3 rad, eased), straight again when he
+    straightens or after 6 s; 10 s between two; looks only. `fc gz` = glances.leans, insights `lean`. touch_ui also
+    checks that every heartbeat key the NAS takes (_FARIDA_TK / _FARIDA_FC) is really sent: a «//» comment put in the
+    middle of a heartbeat line once hid all the keys after it. Tests gaze_test, touch_ui 16b.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

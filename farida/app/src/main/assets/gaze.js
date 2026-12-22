@@ -21,6 +21,35 @@
       var y = ((lm[4] - mx) * ex + (lm[5] - my) * ey) / (d * d);
       return y > -1.2 && y < 1.2 ? y : null;
     },
+    /** the 5 points → roll (radians, the eyes' line in the raw image; < 0 = his head leans to HIS right); null if unreadable */
+    roll: function (lm) {
+      if (!lm || lm.length < 4) return null;
+      var ex = lm[2] - lm[0], ey = lm[3] - lm[1];
+      if (!(Math.sqrt(ex * ex + ey * ey) > 4) || ex <= 0) return null;
+      return Math.atan2(ey, ex);
+    },
+    TILT: 0.26, STRAIGHT: 0.12, TGAP: 10000,
+    tlast: -1e9,
+    /** one look → a lean for her (radians, a mirror of his: + = clockwise on her screen) the moment a held lean starts,
+     *  0 when he straightens after one, else null. Held = 3 of the last 4 looks (1.6 s) over 15°, the same side. */
+    tfeed: function (m, r, now) {
+      if (r == null) return null;
+      m.trec = m.trec || [];
+      m.trec.push({ t: now, r: r });
+      while (m.trec.length && (m.trec.length > 4 || now - m.trec[0].t > 1600)) m.trec.shift();
+      if (m.tside) {
+        if (Math.abs(r) < Core.STRAIGHT) { m.tside = 0; return 0; }
+        return null;
+      }
+      var neg = 0, pos = 0, sum = 0;
+      for (var i = 0; i < m.trec.length; i++) { if (m.trec[i].r <= -Core.TILT) { neg++; sum += m.trec[i].r; } else if (m.trec[i].r >= Core.TILT) { pos++; sum += m.trec[i].r; } }
+      var side = neg >= 3 ? -1 : pos >= 3 ? 1 : 0;
+      if (!side || now - Core.tlast < Core.TGAP) return null;
+      m.tside = side; Core.tlast = now; m.tn = (m.tn || 0) + 1;
+      // a mirror: his head to his right = the top of the head toward HIS right on her screen = clockwise (+)
+      var a = -(sum / (side < 0 ? neg : pos)) * 0.8;
+      return Math.max(-0.3, Math.min(0.3, a));
+    },
     last: -1e9,   // the last glance, for everyone (a face lost and found again is a new track; two people share it)
     make: function () { return { recent: [], side: 0, at: -1e9, n: 0 }; },
     /** one look → "left" / "right" (the SCREEN side to glance at) the moment a held turn starts, "back" when he faces
@@ -45,7 +74,7 @@
   W.GazeCore = Core;
   if (typeof document === "undefined") return;
 
-  var byTrack = {}, S = { n: 0, last: "", on: true };
+  var byTrack = {}, S = { n: 0, last: "", on: true, tilts: 0 };
   function may() {
     var F = W.Face;
     return !!(F && F.full && !F.dozing && !F.sleeping && !W.FaridaAsleep && S.on && !(W.Draw && W.Draw.busy) && !(W.Beat && W.Beat.on));
@@ -54,7 +83,12 @@
     try {
       if (!f || !f.lm) return;
       var m = byTrack[f.tid] || (byTrack[f.tid] = Core.make());
-      var r = Core.feed(m, Core.yaw(f.lm), f.now || Date.now());
+      var now = f.now || Date.now();
+      // his head leaning: she leans hers with him, a mirror (night 1, cycle 25)
+      var tl = Core.tfeed(m, Core.roll(f.lm), now);
+      if (tl === 0) { if (W.Face.lean) W.Face.lean(0); }
+      else if (tl != null && may() && W.Face.lean) { W.Face.lean(tl, 6000); W.Face.set("curious", 1500); S.tilts++; }
+      var r = Core.feed(m, Core.yaw(f.lm), now);
       if (!r || !may()) return;
       if (r === "back") { W.Face.look(0, 0, 600); return; }
       W.Face.look(r === "right" ? 0.8 : -0.8, 0.05, 2600); W.Face.set("curious", 1800);
@@ -67,5 +101,5 @@
     W.Faces.on("face", onFace); W.Faces.on("gone", gone); return true;
   }
   if (!hook()) { var tries = 0, iv = setInterval(function () { if (hook() || ++tries > 40) clearInterval(iv); }, 500); }
-  W.Gaze = { feed: onFace, get n() { return S.n; }, get last() { return S.last; }, set on(v) { S.on = !!v; }, get on() { return S.on; }, tracks: byTrack };
+  W.Gaze = { feed: onFace, get n() { return S.n; }, get tilts() { return S.tilts; }, get last() { return S.last; }, set on(v) { S.on = !!v; }, get on() { return S.on; }, tracks: byTrack };
 })();

@@ -28,4 +28,17 @@ ok(run([.1, -.1, .15, -.05, .12, 0]).out.length === 0, 'small moves facing her a
   const m = r1.m; const r2 = run([-.4, -.4, -.4], 20000, m, true); ok(r2.out.join() === 'right', 'after 15 s it counts again: ' + r2.out); }
 // review: the 15 s are for everyone: a face lost and found (a new track) right after a glance doesn't glance again
 { const a1 = run([-.4, -.4, -.4], 0); const b1 = run([.4, .4, .4], 3000, G.make(), true); ok(a1.out.join() === 'right' && b1.out.length === 0, 'a new track 3 s later: no second glance: ' + a1.out + ' / ' + b1.out); }
+// cycle 25: his head leaning (roll): a held lean over 15° = she leans hers, a mirror; straight again = 0; a quick one or a
+// small one is nothing; 10 s between two; a turned head (yaw) alone is no lean
+{ ok(Math.abs(G.roll(face(0, .4)) - .4) < .01 && G.roll(face(.3)) !== null && Math.abs(G.roll(face(.3))) < .01, 'roll read from the eyes\' line');
+  const tr = (rs, t0 = 0, m = G.make(), keep) => { if (!keep) G.tlast = -1e9; const out = []; rs.forEach((r, i) => { const x = G.tfeed(m, G.roll(face(0, r)), t0 + i * 400); if (x != null) out.push(+x.toFixed(2)); }); return { out, m }; };
+  let t = tr([0, .4, .42, .4, .41, .05]);
+  ok(t.out.length === 2 && t.out[0] < -.25 && t.out[0] >= -.3 && t.out[1] === 0, 'his head to his left (+ in the image) → she leans the mirror way (−), then straight: ' + t.out);
+  t = tr([0, -.35, -.35, -.35, 0]);
+  ok(t.out.length === 2 && t.out[0] > .25 && t.out[1] === 0, 'to his right → + then 0: ' + t.out);
+  ok(tr([0, .4, 0, .4, 0, -.4, 0]).out.length === 0, 'quick leans are nothing');
+  ok(tr([.15, .2, .18, .2, .1]).out.length === 0, 'a small lean is nothing');
+  { const m = G.make(), o = []; G.tlast = -1e9; for (let i = 0; i < 8; i++) { const r = G.tfeed(m, G.roll(face(-.4)), i * 400); if (r != null) o.push(r); } ok(!o.length, 'a turned head is no lean'); }
+  const a1 = tr([.4, .4, .4, 0]); const a2 = tr([.4, .4, .4], 5000, a1.m, true); const a3 = tr([.4, .4, .4], 12000, a1.m, true);
+  ok(a1.out.length === 2 && a2.out.length === 0 && a3.out.length === 1, '10 s between two leans: ' + [a1.out, a2.out, a3.out].join(' | ')); }
 console.log(fails.length ? 'FAIL\n- ' + fails.join('\n- ') : 'no errors'); process.exit(fails.length ? 1 : 0);

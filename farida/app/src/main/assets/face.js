@@ -161,6 +161,9 @@
     talk(level) { st.talk = Math.max(st.talk, Math.min(1, level)); },
     blink() { st.blinkAt = performance.now(); },
     bounce() { st.bob = 1; },
+    /** night 1: her whole face leans (radians, + = clockwise as he sees it), eased in and out; 0 = straight again */
+    lean(a, ms) { st.leanTo = Math.max(-.3, Math.min(.3, +a || 0)); st.leanUntil = a ? performance.now() + Math.min(8000, ms || 4000) : 0; },
+    get leaning() { return st.leanV || 0; },
     shake() { st.shake = 1; },
     react(kind) { (REACT[kind] || REACT.tap)(); },
     rest() { return restFace(); },
@@ -657,6 +660,8 @@
       const sh = (now - st.shiverAt) / 1000, shiver = sh < .6 ? Math.sin(now / 22) * .012 * (1 - sh / .6) : 0;
       sway = Math.sin(now / 1500) * W * .005 * st.sickK; tilt = (Math.sin(now / 1900) * .035 + shiver) * st.sickK;
     }
+    // night 1: she leans her head with his (gaze.js), eased; asleep she lies straight
+    { const to = !st.sleeping && now < (st.leanUntil || 0) ? st.leanTo || 0 : 0; st.leanV = (st.leanV || 0) + (to - (st.leanV || 0)) * .08; if (Math.abs(st.leanV) < .002 && !to) st.leanV = 0; tilt += st.leanV; }
     const cx = W / 2 + gx * W * .085 + jig + drift.x + sx + sway, cy = g.cy + gy * H * .1 + hop + breathe * H + drift.y + sy;
     const vscale = 1 + Math.max(-.1, Math.min(.08, -gy * .08));   // looking up = a touch bigger, down = smaller
     const talkH = 1 - st.talk * .2, sq = 1 - st.squash;

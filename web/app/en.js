@@ -1998,6 +1998,7 @@ I18N.add({
 "مين متوصّل بالواي فاي": "Who's on the Wi‑Fi",
 "مين يكلمني": "Who calls me",
 "مين؟ الاسم ده مش في القايمة": "Who? That one isn't on the list",
+"ميّلت راسها مع راسك": "leaned her head with yours",
 "نادي تاني بالاسم زي ما هو مكتوب هنا بالظبط": "Call again with the name exactly as written here",
 "ناديتها ومارديتش": "Called and she didn't answer",
 "نادِ send_command بيه على طول من غير ما تسأله": "call send_command with it right away without asking him",

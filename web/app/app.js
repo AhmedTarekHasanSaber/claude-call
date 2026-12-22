@@ -3354,9 +3354,9 @@
           + line(real >= 3 ? "warn" : "ok", real ? "سكتت بعد كلامك " + real + " مرة · فاقت لوحدها " + (+h.saved || 0) : "ولا مرة سكتت بعد كلامك")); })(),
       // night 1: his touches on her face by kind
       (() => { const t = td.touch || {}, k = [["head", "طبطبة"], ["tickle", "زغزغة"], ["knock", "خبطة"], ["eye", "نكزة في عينها"], ["peek", "استغماية"], ["pinch", "صباعين"], ["spin", "دوّخة"], ["draw", "رسمة فهمتها"]];
-        const got = k.filter(([x]) => +t[x] > 0), dn = +((td.dance || {}).n) || 0, gz = +td.gaze || 0, th = +td.thumbs || 0, rp = +td.rps || 0, hs = +td.hide || 0, og = +td.ofl_games || 0;
-        return got.length || dn || gz || th || rp || hs ? row("#e0559b", I.spark, "لعبتوا معاها", (got.length ? line("ok", got.map(([x, l]) => l + " " + t[x]).join(" · ")) : "")
-          + (dn ? line("ok", "رقصت على أغنية " + dn + " مرة") : "") + (gz ? line("ok", "بصّت معاك ناحية ما بصيت " + gz + " مرة") : "") + (th ? line("ok", "ردّت على «تمام» بإيدك " + th + " مرة") : "") + (rp ? line("ok", "حجرة ورقة مقص " + rp + " دور") : "") + (hs ? line("ok", "دوّرت عليك وانت مستخبي " + hs + " مرة") : "") + (og ? line("ok", "منهم من غير نت " + og) : "")) : ""; })(),
+        const got = k.filter(([x]) => +t[x] > 0), dn = +((td.dance || {}).n) || 0, gz = +td.gaze || 0, th = +td.thumbs || 0, ln = +td.lean || 0, rp = +td.rps || 0, hs = +td.hide || 0, og = +td.ofl_games || 0;
+        return got.length || dn || gz || ln || th || rp || hs ? row("#e0559b", I.spark, "لعبتوا معاها", (got.length ? line("ok", got.map(([x, l]) => l + " " + t[x]).join(" · ")) : "")
+          + (dn ? line("ok", "رقصت على أغنية " + dn + " مرة") : "") + (gz ? line("ok", "بصّت معاك ناحية ما بصيت " + gz + " مرة") : "") + (ln ? line("ok", "ميّلت راسها مع راسك " + ln + " مرة") : "") + (th ? line("ok", "ردّت على «تمام» بإيدك " + th + " مرة") : "") + (rp ? line("ok", "حجرة ورقة مقص " + rp + " دور") : "") + (hs ? line("ok", "دوّرت عليك وانت مستخبي " + hs + " مرة") : "") + (og ? line("ok", "منهم من غير نت " + og) : "")) : ""; })(),
       [cuts.his_turn, cuts.over_her, cuts.echo].some(N) || N(td.reconnects) ? row("#5a5a60", I.repeat, "اتقطع كلامها",
         line(+cuts.echo > 2 || +td.reconnects > 2 ? "warn" : "", ["انت قاطعتها " + (+cuts.his_turn || 0), "حد اتكلم فوقها " + (+cuts.over_her || 0), "صدى صوتها " + (+cuts.echo || 0)].join(" · "))
         + (N(td.reconnects) ? line(+td.reconnects > 2 ? "warn" : "", "الاتصال رجع " + td.reconnects + " مرة") : "")) : "",
