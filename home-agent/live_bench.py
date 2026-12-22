@@ -7,7 +7,7 @@ and the key only to Google. stdlib only (a tiny WebSocket client)."""
 import base64, json, os, re, socket, ssl, struct, threading, time, urllib.parse, urllib.request
 
 HOST = "generativelanguage.googleapis.com"
-PATH = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="
+PATH = "/ws/google.ai.generativelanguage.%s.GenerativeService.BidiGenerateContent?key="
 MAX_CASES, MAX_CASE_S, PAR = 24, 40, 3
 _st = {"run": "", "at": 0.0, "done": 0, "of": 0, "res": [], "err": "", "lock": threading.Lock()}
 
@@ -78,14 +78,15 @@ def _ulaw16(b):   # G.711 mu-law bytes -> 16-bit little endian PCM
     return bytes(out)
 
 def run_case(case, clips, setups, key, connect=None):
-    """one session. case: {name, setup, model, steps: [{clip} | {quiet: ms} | {text} | {end: 1}], after: ms, tool: {name: result}}.
+    """one session. case: {name, setup, model, steps: [{clip} | {quiet: ms} | {text} | {end: 1} | {on: 1} / {off: 1}], after: ms,
+    tool: {name: result}, api: "v1alpha"}. on / off = activityStart / activityEnd (the setup turned Google's own detection off).
     → {name, model, connect ms, ev: [[ms, what]…], first: ms from the end of the last clip to her first sound, …}. The
     sound goes at the speed of speech (100 ms chunks), quiet as real silence, like a microphone."""
     r = {"name": str(case.get("name"))[:40], "model": str(case.get("model"))[:60], "connect": None, "first": None, "tools": [], "said": "", "heard": "", "audio_s": 0.0, "cuts": 0, "turns": 0, "ev": [], "end": ""}
     t0 = time.time(); ms = lambda: int((time.time() - t0) * 1000)
     ws = None
     try:
-        ws = (connect or (lambda: WS(HOST, PATH + urllib.parse.quote(key, safe=""))))()
+        ws = (connect or (lambda: WS(HOST, PATH % ("v1alpha" if case.get("api") == "v1alpha" else "v1beta") + urllib.parse.quote(key, safe=""))))()
         st = json.loads(json.dumps(setups[case["setup"]])); st["model"] = "models/" + case["model"]
         for k, v in (case.get("set") or {}).items():   # a field changed for this case (null = taken out)
             if v is None: st.pop(k, None)
@@ -117,6 +118,8 @@ def run_case(case, clips, setups, key, connect=None):
                     elif "quiet" in s: feed(b"\0" * (int(s["quiet"]) * 32))
                     elif "text" in s: ws.send({"realtimeInput": {"text": str(s["text"])}}); r["ev"].append([ms(), "text sent"])
                     elif "end" in s: ws.send({"realtimeInput": {"audioStreamEnd": True}}); r["ev"].append([ms(), "end sent"])
+                    elif "on" in s: ws.send({"realtimeInput": {"activityStart": {}}}); r["ev"].append([ms(), "on"])
+                    elif "off" in s: ws.send({"realtimeInput": {"activityEnd": {}}}); r["ev"].append([ms(), "off"])
                 while not go["stop"]: feed(b"\0" * 3200)   # the microphone stays open
             except Exception as e: go["stop"] = True; r["end"] = r["end"] or "send: " + type(e).__name__
         th = threading.Thread(target=talk, daemon=True); th.start()

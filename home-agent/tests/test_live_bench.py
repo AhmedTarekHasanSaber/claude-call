@@ -65,6 +65,10 @@ class Bench(unittest.TestCase):
         self.assertEqual([x["toolResponse"]["functionResponses"][0]["name"] for x in srv.got if "toolResponse" in x], ["make_faces"])
     def test_a_call_written_as_words_is_not_a_tool(self):
         r = self.case(Fake(leak=True)); self.assertEqual((r["tools"], r["said"]), ([], "make_faces{style:funny}"))
+    def test_the_turn_marked_by_us(self):
+        srv = Fake(); self.case(srv, steps=[{"on": 1}, {"clip": "c", "fast": 1}, {"off": 1}])
+        k = [next(iter(x["realtimeInput"])) for x in srv.got if "realtimeInput" in x]
+        self.assertEqual((k[0], k[1:6], k[6]), ("activityStart", ["audio"] * 5, "activityEnd"))   # 0.5 s = 5 chunks, all between the marks
     def test_a_refusal_says_why(self):
         r = self.case(Fake(refuse="model not found")); self.assertIn("1008 model not found", r["end"]); self.assertIsNone(r["connect"])
     def test_cmd(self):
