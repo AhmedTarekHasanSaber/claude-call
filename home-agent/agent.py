@@ -9879,7 +9879,45 @@ def _farida_sum(s):
     fa = lambda x: int(x) if x == int(x) else x
     return f"{fa(a)} {'زائد' if op in ('+', 'زائد', 'زايد') else op if op in ('-', '×', '*', '÷', '/') else op} {fa(b)} يطلعوا {r}."
 
+# night 1 (cycle 26): short stories and riddles for the children with no internet and no Dynabook (written for her, Egyptian)
+_FARIDA_STORIES = (
+    "كان فيه أرنب صغير اسمه بندق، كل يوم يجري ويقول أنا أسرع واحد في الغابة. في يوم لقى سلحفاة تعبانة شايلة أكل لعيالها، "
+    "وقف وشال معاها لحد بيتها. فهم ساعتها إن الأحلى من إنك تبقى أسرع واحد، إنك تبقى أطيب واحد. توتة توتة خلصت الحدوتة!",
+    "كان فيه قمر صغير زعلان عشان النجوم كتير وهو لوحده. البومة قالتله: من غيرك الناس مش هتلاقي طريقها بالليل. "
+    "من يومها والقمر بيطلع كل ليلة مبسوط ونوّره أكبر. توتة توتة خلصت الحدوتة!",
+    "كان فيه عصفورة صغيرة خايفة تطير أول مرة. مامتها قالتلها: افردي جناحاتك وبصّي قدامك مش تحت. "
+    "طارت شوية صغيرين، وبعدين أكتر، ولما رجعت قالت: الحاجة اللي بنخاف منها بتصغر لما نجربها. توتة توتة خلصت الحدوتة!",
+    "كان فيه قطة اسمها مشمشة بتحب اللبن أوي، وفي يوم لقت الكوباية فاضية. بدل ما تزعل، راحت تساعد جدتها في المطبخ، "
+    "وجدتها عملتلها أحلى كوباية لبن بالعسل. الحاجة الحلوة بترجعلك لما تعمل حاجة حلوة. توتة توتة خلصت الحدوتة!",
+    "كان فيه شجرة كبيرة في جنينة، كل العصافير بتنام عليها. في يوم الهوا جامد والعصافير خافت، "
+    "الشجرة قالتلهم: امسكوا في بعض كويس. فضلوا جنب بعض لحد ما الهوا هدي. واحنا كمان أقوى وإحنا مع بعض. توتة توتة خلصت الحدوتة!",
+)
+# (riddle, the words that count as the right answer, the answer said)
+_FARIDA_RIDDLES = (
+    ("حاجة كل ما تاخد منها تكبر، تبقى إيه؟", ("حفره", "الحفره"), "الحفرة!"),
+    ("حاجة ليها سنان ومابتعضش، تبقى إيه؟", ("مشط", "المشط"), "المشط!"),
+    ("حاجة بتمشي من غير رجلين وبتعيط من غير عينين، تبقى إيه؟", ("سحاب", "السحاب", "سحابه", "السحابه"), "السحابة!"),
+    ("حاجة ليها عقارب ومابتلدغش، تبقى إيه؟", ("ساعه", "الساعه"), "الساعة!"),
+    ("حاجة بتتكسر من غير ما حد يلمسها، تبقى إيه؟", ("وعد", "الوعد", "سكوت", "السكوت"), "الوعد! (ولو قلت السكوت كمان صح)"),
+    ("حاجة ليها رقبة ومالهاش راس، تبقى إيه؟", ("ازازه", "الازازه", "قزازه", "القزازه", "زجاجه"), "الإزازة!"),
+    ("حاجة كل ما تنشف تتبل، تبقى إيه؟", ("فوطه", "الفوطه", "بشكير", "منشفه"), "الفوطة!"),
+)
+
+def _farida_riddle_answer(prev, said):
+    """his answer to the riddle she asked in her last line: «برافو» or the answer; None if her last line was no riddle"""
+    for q, ok, a in _FARIDA_RIDDLES:
+        if q in str(prev or ""):
+            s = re.sub(r"[\u064b-\u0652\u0640]", "", str(said or "")).replace("أ", "ا").replace("إ", "ا").replace("ة", "ه")
+            if any(re.search(r"(^|\s|ال)" + w + r"(\s|$|[؟?!.])", s) for w in ok): return f"برافو عليك! صح، {a} عايز فزورة تانية؟"
+            if re.search(r"مش\s*عارف|معرفش|قولي|قوليلي|استسلم", s): return f"الإجابة: {a} عايز فزورة تانية؟"
+            return f"لأ، قربت! الإجابة: {a} عايز فزورة تانية؟"
+    return None
+
 def _farida_rule_more(s, you):
+    if re.search(r"حدوته|حواديت|حكايه|قصه", s) or re.search(r"احكي\s*(لي|لنا|لينا)?\s*$", s):   # «احكيلي عن …» goes on to the model
+        return _FARIDA_STORIES[int(time.time() // 60) % len(_FARIDA_STORIES)]
+    if re.search(r"فزوره|فوازير|لغز", s):
+        return "فزورة: " + _FARIDA_RIDDLES[int(time.time() // 60) % len(_FARIDA_RIDDLES)][0]
     if re.search(r"[0-9٠-٩]|زائد|زايد|ناقص|ضرب|قسمه|(^|\s)(في|على)\s", s):
         r = _farida_sum(s)
         if r: return r
@@ -9909,7 +9947,13 @@ def farida_think_in(obj):
     if re.search(r"حجره\s*(و\s*)?ورقه|ورقه\s*(و\s*)?مقص", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "rps", "by": "nas"}
     if re.search(r"كام\s*(صباع|صوابع)|عدي\s*صوابع", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "count_fingers", "by": "nas"}
     if re.search(r"استغمايه|نستخبى", sg): _flm["rule"] += 1; return 200, {"text": "", "tool": "hide_seek", "by": "nas"}
-    r = _farida_rule(said, call)
+    prev = next((t["t"] for t in reversed(turns[:-1]) if t["r"] == "m"), "")
+    r = _farida_riddle_answer(prev, said) if prev.startswith("فزورة") else None   # cycle 26: his answer to her riddle
+    if r and not r.startswith("برافو"): r = _farida_rule(said, call) or r   # another question after a riddle is that question
+    if not r and prev.endswith("عايز فزورة تانية؟") and re.search(r"(^|\s)(اه|ايوه|ايوا|يلا|ماشي|تاني|كمان|عايز)(\s|$)", re.sub(r"[؟?!.،]", " ", said)):
+        last = next((i for i, x in enumerate(_FARIDA_RIDDLES) if x[2] in prev), -1)   # the next one, never the same twice
+        r = "فزورة: " + _FARIDA_RIDDLES[(last + 1) % len(_FARIDA_RIDDLES)][0]
+    r = r or _farida_rule(said, call)
     if r: _flm["rule"] += 1; return 200, {"text": r, "by": "nas"}
     host, model = _dyna_llm()
     if host:

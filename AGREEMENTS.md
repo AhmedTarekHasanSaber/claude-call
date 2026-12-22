@@ -1838,6 +1838,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     straightens or after 6 s; 10 s between two; looks only. `fc gz` = glances.leans, insights `lean`. touch_ui also
     checks that every heartbeat key the NAS takes (_FARIDA_TK / _FARIDA_FC) is really sent: a «//» comment put in the
     middle of a heartbeat line once hid all the keys after it. Tests gaze_test, touch_ui 16b.
+    Cycle 26 (the NAS, no internet and no Dynabook): «احكيلي حدوتة» = one of five short stories of hers (Egyptian,
+    «توتة توتة خلصت الحدوتة»); «فزورة» = a riddle; his next words: right = «برافو», «معرفش» = the answer, another
+    question = that question, wrong = «لأ، قربت» + the answer; «اه / يلا» after «عايز فزورة تانية؟» = the next one,
+    never the same twice. «احكيلي عن …» still goes to the model. test_farida2 think_stories_riddles.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

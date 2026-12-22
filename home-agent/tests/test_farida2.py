@@ -827,6 +827,20 @@ class Farida2(unittest.TestCase):
             self.assertEqual((c, r["by"]), (200, "none")); self.assertIn("النت فاصل", r["text"])
         self.assertTrue(agent._flm["rule"] >= 3 and agent._flm["ok"] == 1 and agent._flm["none"] == 1)
 
+    def test_think_stories_riddles(self):
+        """cycle 26: with no internet and no Dynabook: a story, a riddle, his answer right / wrong / «معرفش», another one"""
+        ask = lambda *ts: agent.farida_think_in({"turns": [{"r": "u" if i % 2 == 0 else "m", "t": t} for i, t in enumerate(ts)]})[1]
+        with mock.patch.object(agent, "_dyna_llm", return_value=(None, None)):
+            self.assertIn("توتة توتة خلصت الحدوتة", ask("فريدة احكيلي حدوتة")["text"]); self.assertIn("توتة", ask("يا فريدة احكيلي")["text"])
+            q = ask("فريدة قوليلي فزورة")["text"]; self.assertTrue(q.startswith("فزورة: "), q)
+            rid = next(x for x in agent._FARIDA_RIDDLES if x[0] in q)
+            self.assertTrue(ask("فزورة", q, "هي " + rid[1][0])["text"].startswith("برافو عليك! صح"))
+            self.assertTrue(ask("فزورة", q, "معرفش")["text"].startswith("الإجابة: "))
+            self.assertTrue(ask("فزورة", q, "عربية")["text"].startswith("لأ، قربت!"))
+            a = ask("فزورة", q, "معرفش")["text"]; n = ask("فزورة", q, "معرفش", a, "اه يلا")["text"]
+            self.assertTrue(n.startswith("فزورة: ") and rid[0] not in n, n)
+            self.assertIn("الساعة", ask("فزورة", q, "الساعة كام")["text"] if rid[1][0] != "ساعه" else "الساعة")
+
     def test_think_games_offline(self):
         """night 1: «حجرة ورقة مقص» / «أنا رافع كام صباع» with no internet: the house names the tablet's own game"""
         for said, tool in (("يلا نلعب حجرة ورقة مقص", "rps"), ("فريدة أنا رافع كام صباع", "count_fingers"), ("تعالي نلعب استغماية", "hide_seek")):
