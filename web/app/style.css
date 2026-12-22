@@ -1008,3 +1008,5 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fpbig .fpmove{display:flex;align-items:center;justify-content:center;gap:8px}.fpbig .fpmove svg{width:20px;height:20px}
 .fpbig .fpbtns .fpdel{margin-top:0}
 .fpbig .fpto{margin-top:12px}.fpbig .fpto .chips{padding:0;margin:6px 0 0}
+/* Dec 22: the pace line under the lines in the usage page too */
+.planbar .lpace{display:block;margin-top:10px;font-size:12.5px;line-height:1.5;text-align:start}.planbar .lpace.ok{color:var(--green)}.planbar .lpace.warn{color:#f39b26}

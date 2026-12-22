@@ -902,6 +902,8 @@ I18N.add({
 "باقة النت اتظبطت على {} جيجا في الشهر": "Internet plan set to {} GB per month",
 "باقة النت خلصت: استهلكنا # جيجا من # والشهر لسه فاضل فيه {}. ممكن السرعة تقل أو تحتاج تجدد.": "The internet plan is used up: # GB of #, with {} still left in the month. Speed may drop or you may need to renew.",
 "باقة النت في الشهر": "Monthly internet plan",
+"باقة جديدة": "New plan",
+"باقة جديدة {}": "New plan {}",
 "باقي # جيجا": "# GB left",
 "باقي النت شغال": "The rest of the internet keeps working",
 "باقي النت شغال)": "the rest of the internet still works)",

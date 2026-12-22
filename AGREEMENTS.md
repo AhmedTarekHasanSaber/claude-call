@@ -264,14 +264,14 @@ Rules for whoever changes this project (a person or Claude):
   bill day = the day they run out; before the next renewal = amber «بالمعدل ده الباقات هتخلص يوم …، قبل التجديد بـ … يوم»,
   else green «هتكفّي لحد التجديد يوم … ويفضل حوالي … جيجا». The pace is what the lines lost (plan − left; his numbers
   from the operator's app are the truest, he sends them to make it exact), the router's house count only when a plan
-  is unknown. Test: `web/tests/lpace_ui.js`.
+  is unknown. Test: `web/tests/lpace_ui.js`. Dec 22: the same line under the lines in the usage page (`planBar`), test `uschart_ui.js`.
 - The daily report says per line when it runs out (he asked Dec 21 by voice: «لو فضلت بنفس المعدل الباقة هتخلص يوم كام»):
   `_line_runout` in `watch_usage` (19:00 «استهلاك النت»): left, pace (last up to 7 complete days of the cycle × factor, 2 days
   at least), the day it runs out or «هتكفّي لحد التجديد»; a standby line under 0.5 GB/day is skipped. Test `LineRunout`.
 - The usage chart (he said Dec 21: «شيل كلمه Nas … اشد الرسمه يمين و شمال عشان اجيب ال history … علم علامه عند كل بداية شهر»):
   no device name over it; it drags left/right through every day the NAS keeps (62, `_usage_view` `daysall` /
-  `houseall` / `dall`), opens on today and keeps where he dragged across refreshes; a dashed line + the month name at
-  each month start. Tests: `web/tests/uschart_ui.js`, `OneMachineTwoCards.test_chart_reaches_back_two_months`.
+  `houseall` / `dall`), opens on today and keeps where he dragged across refreshes; a dashed line + «باقة جديدة» and the date
+  on each bill day (Dec 22 he asked: the 15th, not the 1st; the day comes from the month's `from`). Tests: `web/tests/uschart_ui.js`, `OneMachineTwoCards.test_chart_reaches_back_two_months`.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم

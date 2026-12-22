@@ -1,5 +1,5 @@
 // Dec 21 (he asked): the usage chart drags left / right back through every day the NAS keeps (14 in view, opens on
-// today), a dashed line and the month's name where each month starts, and no device name on top («شيل كلمه NAS»).
+// today), a dashed line + «باقة جديدة» on each bill day (the 15th, Dec 22), the plans' pace under the lines, and no device name on top («شيل كلمه NAS»).
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -10,6 +10,7 @@ const { chromium } = require('playwright');
     const now = new Date(2026, 11, 21, 15, 0).getTime() / 1000, ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const all = [...Array(62)].map((_, i) => ymd(new Date(2026, 11, 21 - 61 + i))), vals = all.map((_, i) => 1000 + (i % 7) * 400);
     const usage = { from: '2026-12-15', updated: now, days14: all.slice(-14), house14: vals.slice(-14), daysall: all, houseall: vals, month_total_gb: 90,
+      lines: [{ name: 'خط الـ 225 جيجا', on: true, gb: 225, left_gb: 118.41, unit: 0 }, { name: 'خط الـ 140 جيجا', on: true, gb: 140, left_gb: 139.97, unit: 1 }],
       devices: [{ mac: 'n', name: 'NAS', today: [1600, [['GitHub', 900]]], week: [5000, []], month: [9000, []], d14: vals.slice(-14), dall: vals }] };
     localStorage.setItem('usageCache', JSON.stringify(usage)); localStorage.setItem('usageCacheAt', String(now * 1000));
     localStorage.setItem('newSeen', '999'); localStorage.setItem('houseHB', JSON.stringify({ t: now - 60, problems: [] }));
@@ -28,8 +29,11 @@ const { chromium } = require('playwright');
     if (s.bars !== 62) errs.push('not every kept day: ' + s.bars);
     if (!(s.sw > s.cw * 4)) errs.push('the chart does not drag: ' + s.sw + ' / ' + s.cw);
     if (Math.abs(s.sl - (s.sw - s.cw)) > 2) errs.push('it does not open on today: ' + s.sl + ' of ' + (s.sw - s.cw));
-    const firsts = (await p.evaluate(() => window.__all)).filter((d, i) => i && /-01$/.test(d)).length;
-    if (s.lines !== firsts || s.mon.length !== firsts || !s.mon.every((m) => m)) errs.push('month marks wrong: ' + JSON.stringify(s.mon) + ' want ' + firsts);
+    const firsts = (await p.evaluate(() => window.__all)).filter((d, i) => i && /-15$/.test(d)).length;
+    if (s.lines !== firsts || s.mon.length !== firsts || !s.mon.every((m) => m)) errs.push('bill-day marks wrong: ' + JSON.stringify(s.mon) + ' want ' + firsts);
+    // the pace under the lines in this page too: 106.6 GB in 6.6 days = 16.1 a day, 258.4 left = 16 days → Jan 6, 9 days before Jan 15
+    const lp = await p.$eval('.useview .planbar .lpace', (e) => [e.textContent, e.className]).catch(() => null);
+    if (!lp || !/هتخلص يوم 6 يناير، قبل التجديد بـ 9 يوم/.test(lp[0]) || !/warn/.test(lp[1])) errs.push('no pace line in the usage page: ' + JSON.stringify(lp));
     if (!/البيت كله/.test(s.head) || !/اسحب/.test(s.head)) errs.push('house head wrong: ' + s.head);
   }
   await p.evaluate(() => { const s = document.querySelector('.useview .usscroll'); s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(200);

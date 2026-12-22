@@ -2298,7 +2298,8 @@
         // where the month ends at today's pace (his month runs from the 15th to the next 15th)
         // «باقة الشهر» (the line is metered): how much of the plan is used and what is left; a tap sets it (the NAS calls at 80 % and 100 %)
         const planBar = () => { const q = u.quota_gb || 0, t = u.month_total_gb != null ? u.month_total_gb : (u.devices || []).reduce((a, e) => a + ((e.month || [0])[0] || 0), 0) / 1000;
-          if ((u.lines || []).length) return `<button class="planbar lines" id="plan">${u.lines.map(lineBar).join("")}</button>`;
+          // Dec 22 (he asked here too): the day the plans run out at this pace, under the lines (`linesPace`, as in «الشبكة»)
+          if ((u.lines || []).length) return `<button class="planbar lines" id="plan">${u.lines.map(lineBar).join("")}${linesPace(u.lines.map((x) => { const L = lineLeft(x); return { left: L.left, gb: L.base }; }), u)}</button>`;
           if (!q) return `<button class="planbar none" id="plan"><span>${P.box}باقة الشهر: مش متحددة</span><b>حدّدها ‹</b></button>`;
           const tp = u.topup, pc = Math.min(100, tp ? Math.max(0, t - tp.base) / tp.gb * 100 : t / q * 100), cls = pc >= 100 ? "bad" : pc >= 80 ? "warn" : "ok";
           return `<button class="planbar" id="plan"><div class="pbt"><span>${P.box}${tp ? "شحنة " + Math.round(tp.gb) + " جيجا لحد يوم 15" : "باقة الشهر " + Math.round(q) + " جيجا"}</span><b class="${cls}">${t >= q ? "خلصت" : "فاضل " + (q - t).toFixed(q - t >= 10 ? 0 : 1) + " جيجا"}</b></div>
@@ -2313,7 +2314,10 @@
           const vals = dev ? (long && dev.dall ? dev.dall : dev.d14 || []) : (long ? u.houseall : u.house14) || [];
           if (!days.length || vals.length !== days.length || !vals.some((v) => v > 0)) return "";
           const max = Math.max(...vals), bw = 360 / 14, W = bw * vals.length, H = 120;
-          const marks = days.map((d, i) => /-01$/.test(d) && i ? `<line x1="${i * bw}" x2="${i * bw}" y1="0" y2="${H - 14}" class="mline"></line><text x="${i * bw + 3}" y="9" class="mon">${new Date(d + "T12:00").toLocaleDateString(LOC(), { month: "short" })}</text>` : "").join("");
+          // Dec 22 (he asked: «حط علامه عند كل اول bill cycle يوم ١٥ عشان اعرف ان من هنا هيبدا رسم بياني ليوم جديد»): the
+          // mark sits on each bill day (the day of the month the NAS's month starts, 15), not the calendar's 1st
+          const bd = +String(u.from || "").slice(8, 10) || 15, bday = (d) => +d.slice(8, 10) === bd;
+          const marks = days.map((d, i) => bday(d) && i ? `<line x1="${i * bw}" x2="${i * bw}" y1="0" y2="${H - 14}" class="mline"></line><text x="${i * bw + 3}" y="9" class="mon">${esc(tr("باقة جديدة"))} ${new Date(d + "T12:00").toLocaleDateString(LOC(), { day: "numeric", month: "short", numberingSystem: "latn" })}</text>` : "").join("");
           const bars = vals.map((v, i) => { const h = Math.max(2, Math.round(v / max * (H - 34))), x = i * bw + 3, y = H - 16 - h;
             const lab = new Date(days[i] + "T12:00").toLocaleDateString(LOC(), { weekday: "narrow" });
             return `<rect x="${i * bw}" y="0" width="${bw}" height="${H}" fill="transparent" data-day="${days[i]}"></rect><rect x="${x}" y="${y}" width="${bw - 6}" height="${h}" rx="4" pointer-events="none" class="${usageLevel(v, vals.slice(Math.max(0, i - 13), i)).cls} ${i === vals.length - 1 ? "today" : ""}${per === "day" && days[i] === pick ? " pick" : ""}"><title>${days[i]}: ${sz(v)}</title></rect>
