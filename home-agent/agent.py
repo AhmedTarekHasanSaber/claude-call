@@ -3036,6 +3036,10 @@ def tv_origin_resume():
     try: d = json.load(open(TV_ORIGIN_FILE))
     except (OSError, ValueError): return
     o, q = d.get("origin") or {}, [n for n in d.get("queue") or [] if os.path.exists(os.path.join(CLIPS, n))]
+    if o.get("by") == "live view" and o.get("ev") and time.time() - o.get("t", 0) < 1800:   # an event's live view: closes as usual
+        TV_ORIGIN.clear(); TV_ORIGIN.update(o); now = time.time()
+        live["app"] = live.get("app") or now; EVLIVE.update(on=now, up=now, last=now, over=now)
+        cam_log("after a NAS restart: an event's live view was on the TV: it closes by itself in about 2 min"); return
     if not o or o.get("by") != "clips" or time.time() - o.get("t", 0) > 1800: _tvo_drop(); return
     TV_ORIGIN.clear(); TV_ORIGIN.update(o)
     cam_log(f"after a NAS restart: a clip round was cut off, {len(q)} picked event(s) still waiting")
@@ -3047,7 +3051,7 @@ def tv_origin_resume():
 def _tv_take(why):
     """Notes how the TV is (once per chain) and pauses what plays. Returns (origin, first time)."""
     if TV_ORIGIN and time.time() - TV_ORIGIN.get("t", 0) < 1800:
-        TV_ORIGIN["t"] = time.time(); TV_ORIGIN["by"] = why; return TV_ORIGIN, False
+        TV_ORIGIN["t"] = time.time(); TV_ORIGIN["by"] = why; TV_ORIGIN.pop("ev", None); return TV_ORIGIN, False
     was_on = tv("status").startswith("on")
     before, playing = (tv("focus"), tv("playing")) if was_on else ("", "")
     if playing: tv("key", "KEYCODE_MEDIA_PAUSE")   # a film on Plex etc. waits
@@ -3491,6 +3495,10 @@ EVLIVE = {"on": 0, "up": 0, "last": 0}
 # Dec 16 «الفيديوهين اشتغلوا مرتين مره عالبرنامج و مره علي vlc»: an event seen live is not played again as a clip; the live
 # view closes once its clip came (the motion ended 30 s before) and no camera started for EVLIVE_TAIL s
 EVLIVE_TAIL = 30
+# Dec 22 «الكاميرات مش بترجع تقفل عالتلفزيون… حتي لو مفيش حدث»: an event that made no clip kept the cameras up 6 min after its
+# last start, a restart left them up for good. Now: no clip -> closes EVLIVE_NOCLIP s after the last start (its split screen
+# from memory is still made at 6 min if no clip came); its clip came -> EVLIVE_TAIL s after the last start, EVLIVE_OVER_MAX at most
+EVLIVE_NOCLIP, EVLIVE_OVER_MAX, EVLIVE_NOCLIP_MIX = 150, 120, 360
 GATHER_MOTION_MAX = 150   # the round waits for the clip of every camera the motion moved to (one video, he said Dec 16)   # on: when an event opened the live view; up: when it showed; last: the newest start
 
 def _motion_pending():
@@ -3537,6 +3545,8 @@ def event_start_setup():
 
 def event_live(cams):
     """An event started: the cameras live on the TV now, if clips go on the TV and nothing else holds it."""
+    if EVLIVE["on"] and time.time() - EVLIVE.get("said", 0) > 60:   # what keeps it up shows in -diag
+        EVLIVE["said"] = time.time(); cam_log(f"event live: a new start on {', '.join(cams)} keeps the cameras on the TV")
     EVLIVE["last"] = time.time()
     st = EVLIVE.setdefault("starts", {})
     for k in [k for k, v in st.items() if time.time() - v > 600]: del st[k]
@@ -3549,13 +3559,16 @@ def event_live(cams):
     r = live_start()
     if live.get("app") or live["p"]:
         EVLIVE["up"] = time.time(); cam_log(f"event live: on the TV {EVLIVE['up'] - EVLIVE['on']:.0f} s after the start mark")
+        if TV_ORIGIN.get("by") == "live view": TV_ORIGIN["ev"] = 1; _tvo_save()   # a restart still closes it (`tv_origin_resume`)
     else: EVLIVE["on"] = 0; cam_log("event live: didn't open: " + str(r)[:120])
 
 def _evlive_tick():
-    """Closes an event's live view: its clips came and no camera started for EVLIVE_TAIL s, or 6 min with no start."""
-    if not EVLIVE["on"] or clip_busy.locked(): return
-    if time.time() - EVLIVE["last"] > 360: why = "the event is over (no clip came)"
-    elif EVLIVE.get("over") and time.time() - EVLIVE["last"] > EVLIVE_TAIL: why = "the event is over (he saw it live)"
+    """Closes an event's live view: its clips came and no camera started for EVLIVE_TAIL s (EVLIVE_OVER_MAX s after its clip
+    at most), or no clip and no start for EVLIVE_NOCLIP s."""
+    if not EVLIVE.get("on") or clip_busy.locked(): return
+    now, over = time.time(), EVLIVE.get("over")
+    if over and (now - EVLIVE["last"] > EVLIVE_TAIL or now - over > EVLIVE_OVER_MAX): why = "the event is over (he saw it live)"
+    elif not over and now - EVLIVE["last"] > EVLIVE_NOCLIP: why = "the event is over (no clip came)"
     else: return
     on, last = EVLIVE["on"], EVLIVE["last"]
     EVLIVE["on"] = 0; EVLIVE.pop("over", 0); live_stop(why)
@@ -3564,8 +3577,10 @@ def _evlive_tick():
 
 def _mix_no_clip(t0, t1):
     """An event that opened the live view but whose cameras made no clip: its split screen from the cameras' memory,
-    so it is in «الكليبات» like the others."""
+    so it is in «الكليبات» like the others. Waits until EVLIVE_NOCLIP_MIX s after the start: a clip that comes late makes it."""
     try:
+        time.sleep(max(0, t0 + CLIP_PRE + EVLIVE_NOCLIP_MIX - time.time()))
+        if clip_seen[0] >= t0 + CLIP_PRE: return   # its clip came after all: that one makes the split screen
         cams = sorted(_active_cams(), key=_cam_key)
         with clip_busy:
             out = build_mosaic([(None, t0, t1, c) for c in cams])
@@ -3593,7 +3608,7 @@ def clips_his_tv(what):
     """He turned the TV off / on or opened the cameras from the app while clips played (Dec 15 00:57:49 he turned it off
     and the next event in the line woke it again 30 s later): the round stops, the line is emptied, the TV stays as he
     set it."""
-    EVLIVE["on"] = 0; EVLIVE.pop("over", 0)   # whatever an event opened is his now
+    EVLIVE["on"] = 0; EVLIVE.pop("over", 0); TV_ORIGIN.pop("ev", None)   # whatever an event opened is his now
     if not clip_busy.locked(): return
     TVQ["his"] = what
     with clip_lock: n = len(replay_q); replay_q.clear()

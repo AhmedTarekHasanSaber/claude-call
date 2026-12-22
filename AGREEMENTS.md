@@ -49,7 +49,10 @@ Rules for whoever changes this project (a person or Claude):
   8 s of quiet (15 at most, was 60), the TV wakes while the split screen is made; `event_start_loop` reads
   `/data/event_start.sh` (written by the NAS's Claude, `event_start_setup`) every 2 s and opens the cameras live on the TV
   the moment an event starts (the first job ran past 15 min and was stopped: tried again hourly, 3 times; `event_live`, only with clips on the TV and nothing else on it); the clip then plays only
-  if he didn't see it live, and the TV goes back as it was (6 min with no new start closes it). Test `TvOnceAndBack`.
+  if he didn't see it live, and the TV goes back as it was. Dec 22 («الكاميرات مش بترجع تقفل عالتلفزيون… حتي لو مفيش حدث»): an event with no clip
+  closes 150 s after the last start (was 6 min; its split screen from memory still at 6 min if no clip came), after its
+  clip 30 s after the last start and 2 min at most, and a NAS restart closes it too (`TV_ORIGIN` `ev`, `tv_origin_resume`);
+  test `test_the_live_view_closes_without_a_clip_and_after_a_restart`. Test `TvOnceAndBack`.
   A camera microphone under -70 LUFS read as «silent» (ebur128's floor) and was never raised: `_loudness` tells a
   very quiet one from none by its average level (volumedetect), the split screen raises it first (up to +40 dB, then
   loudnorm) and leaves out only real silence; «tile sound: …» in the camera log says each camera's level.

@@ -361,3 +361,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   try the three seconds land on one place in memory: its bottom/top band doesn't change per second at night, still
   unknown why) and `ring_lag_loop` tried it every 10 min, reading the HDDs all night: now backs off 10→20→40…→180 min
   (PREVENT: test `LagRetriesBackOff`). Cam2 keeps lag 0 meanwhile. Camera 1 isn't in the NAS's list (EZVIZ local stream off).
+- ✓ fixed Dec 22: the cameras stayed live on the TV after an event (06:50 Cam3 start made no clip: the live view waited
+  6 min after the last start, each new start renewed it, and a NAS restart left it on for good). HOW: no clip -> 150 s,
+  after its clip -> 30 s after the last start / 2 min at most, restart -> `tv_origin_resume` closes it; «event live: a
+  new start on … keeps the cameras on the TV» in -diag says what keeps it up. PREVENT: the test above.

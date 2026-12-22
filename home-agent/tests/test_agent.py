@@ -108,6 +108,29 @@ class TvOnceAndBack(Base):
             agent.live_stop, agent._plan, agent.GATHER_QUIET, agent.live_start = real
             agent.EVLIVE.update(on=0, up=0, last=0, starts={}); agent.EVLIVE.pop("over", None)
             with agent.clip_lock: agent.clip_q[:] = []
+    def test_the_live_view_closes_without_a_clip_and_after_a_restart(self):
+        """Dec 22 «الكاميرات مش بترجع تقفل عالتلفزيون… حتي لو مفيش حدث»: an event with no clip kept the cameras up 6 min
+        after its last start, new starts after its clip kept them up as long as they came, a restart for good."""
+        now = time.time(); stops, mixes = [], []
+        real = (agent.live_stop, agent._mix_no_clip, agent.TV_ORIGIN_FILE)
+        agent.live_stop = lambda why, **k: stops.append(why); agent._mix_no_clip = lambda *a: mixes.append(a)
+        agent.TV_ORIGIN_FILE = os.path.join(self.d, "tvo.json")
+        try:
+            agent.EVLIVE.update(on=now - 200, up=now - 190, last=now - 100); agent.EVLIVE.pop("over", None)
+            agent._evlive_tick(); self.assertEqual(stops, [])   # a start 100 s ago, its clip may still come
+            agent.EVLIVE["last"] = now - 160; agent._evlive_tick(); time.sleep(0.1)
+            self.assertEqual(stops, ["the event is over (no clip came)"]); self.assertEqual(len(mixes), 1)   # 2.5 min, not 6
+            agent.EVLIVE.update(on=now - 300, up=now - 290, last=now - 5, over=now - 130); stops.clear()
+            agent._evlive_tick(); self.assertEqual(stops, ["the event is over (he saw it live)"])   # starts kept coming: 2 min after its clip at most
+            json.dump({"origin": {"by": "live view", "ev": 1, "t": now - 60, "was_on": False}, "queue": []}, open(agent.TV_ORIGIN_FILE, "w"))
+            agent.EVLIVE.update(on=0, up=0, last=0); agent.EVLIVE.pop("over", None); agent.live["app"] = 0; stops.clear()
+            agent.tv_origin_resume()   # the NAS restarted while an event's cameras were on the TV
+            self.assertTrue(agent.EVLIVE["on"]); self.assertTrue(agent.live["app"])
+            agent.EVLIVE["last"] = agent.EVLIVE["over"] = now - 40; agent._evlive_tick()
+            self.assertEqual(stops, ["the event is over (he saw it live)"])
+        finally:
+            agent.live_stop, agent._mix_no_clip, agent.TV_ORIGIN_FILE = real; agent.live["app"] = 0; agent.TV_ORIGIN.clear()
+            agent.EVLIVE.update(on=0, up=0, last=0, starts={}); agent.EVLIVE.pop("over", None)
     def test_the_motion_moving_on_is_one_video(self):
         """Dec 16: the motion went indoor -> outdoor and played as two videos. The round waits for the clip of every
         camera that started after the event began."""
