@@ -153,6 +153,7 @@
       if (!t || !arr(t.lines).some(function (x) { return x.r === "he"; })) return false;
       var o = { lines: arr(t.lines).map(function (x) { return { r: x.r, t: str(x.t).trim().slice(0, 600) }; }).filter(function (x) { return x.t; }), who: arr(t.who).slice(0, 6),
         place: t.place === "office" ? "office" : "home", mins: Math.round((+t.mins || 0) * 10) / 10 };
+      if (arr(t.log).length) o.log = arr(t.log).slice(0, 90).map(function (x) { return str(x).slice(0, 60); });   // Dec 22: when each thing happened (codes, never a word)
       post("farida/talk", o).then(function () { S.sent++; clearTimeout(sync.t); sync.t = setTimeout(sync, 4 * 60000); },
         function () { S.failed++; queue("farida/talk", o); });
       return true;

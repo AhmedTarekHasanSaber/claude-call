@@ -379,7 +379,7 @@
     var lines = linesOf(p.vers), n = Math.min(3, lines.length), t = "";
     for (; n >= 1; n--) {
       t = "(لسه متحدّثة لنسخة " + dg(p.to) + ": في أول ردك قوليله بفرحة في جملة أو اتنين إنك اتعلمتي حاجات جديدة، زي: «" +
-        lines.slice(0, n).join("»، «") + "»، واعرضي تجرّبيله واحدة. ولو سأل «إيه الجديد؟» نادي whats_new.)";
+        lines.slice(0, n).join("»، «") + "»، واعرضي تجرّبيله واحدة. ولو سأل «إيه الجديد؟» نادي show_screen بـ whatsnew.)";
       if (t.length <= 480) break;
     }
     return t;

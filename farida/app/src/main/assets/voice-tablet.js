@@ -19,7 +19,7 @@
   const swap = (l) => l.split("بيكلم صاحبه في التليفون").join("بيكلم صاحبه وش لوش").split("صاحب التليفون").join("صاحب البيت");
   function dialect(fv) {
     const own = /^(- |السمع:|ولو ردّه|دروس من|بس الهزار|شخصيتك)/;   // said below in her own words
-    return String(fv.EGY || "").split("\n").map(swap).filter((l) => l.trim() && !own.test(l) && !CALLISH.test(l)).join("\n");
+    return String(fv.EGY || "").split("\n").map(swap).filter((l) => l.trim() && !own.test(l) && !CALLISH.test(l)).join("\n").replace("«تمام كده؟»، ", "");   // she ended her answers with it
   }
   function lessons(fv) { return (fv.STYLE_NOTES || []).map(swap).filter((l) => !CALLISH.test(l)).map((l) => "- " + l).join("\n"); }
   /** what this file counts on in the phone's file and doesn't find there ([] = all is well) */

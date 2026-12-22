@@ -645,7 +645,7 @@
     if (night()) { Face.set("suspicious", 2500); log("stranger at night: a look only"); }
     else if (owner) {
       t.asked = true; Face.set("curious", 3000);
-      speak("(صاحب البيت قدامك ومعاه حد جديد إنتي مش عارفاه. اسأليه بهزار وخفة دم مين ضيفه ده، ولما تعرفي اسم الضيف نادي meet بالاسم ده.)", "guest");
+      speak("(صاحب البيت قدامك ومعاه حد جديد إنتي مش عارفاه. اسأليه بهزار وخفة دم مين ضيفه ده، ولما تعرفي اسم الضيف نادي people بـ meet والاسم ده.)", "guest");
       log("a new face with the owner: asked who");
     } else if (!window.FaridaPlug || FaridaPlug.policy("police", { tid: t.tid })) startPolice(t, now);
     else { Face.set("curious", 2500); log("a new face: no police act (a plug policy)"); }
@@ -748,7 +748,7 @@
     S.police = { tid: t.tid, at: now };
     Face.set("police", 4000); Face.siren && Face.siren(3.5);
     log("police act");
-    if (!speak("(فيه حد غريب قدامك إنتي مش عارفاه. اعملي نفسك بوليس بهزار وخفة دم (من غير تخويف، ولو طفل خليكي لطيفة خالص): اسأليه «انت مين؟». أول ما يقول اسمه نادي meet بالاسم ده.)", "police")) note("انت مين؟ نادي «فريدة» وقولّي اسمك", 8000);
+    if (!speak("(فيه حد غريب قدامك إنتي مش عارفاه. اعملي نفسك بوليس بهزار وخفة دم (من غير تخويف، ولو طفل خليكي لطيفة خالص): اسأليه «انت مين؟». أول ما يقول اسمه نادي people بـ meet والاسم ده.)", "police")) note("انت مين؟ نادي «فريدة» وقولّي اسمك", 8000);
   }
   function endPolice(why) {
     if (!S.police) return;
@@ -776,7 +776,7 @@
       if (!nm) return { result: "قولي الاسم اللي قاله بس." };
       const pol = S.police && S.tracks.find((x) => x.tid === S.police.tid);
       const t = pol || S.tracks.filter((x) => (!x.pid || (byId(x.pid) || {}).unk) && x.embs.length).sort((a2, b) => b.box.w - a2.box.w)[0];
-      if (!t || !t.embs.length) return { result: "مش شايفة وش حد جديد قدامي دلوقتي. خليه يبص للتابلت ثانية وبعدين نادي meet تاني." };
+      if (!t || !t.embs.length) return { result: "مش شايفة وش حد جديد قدامي دلوقتي. خليه يبص للتابلت ثانية وبعدين نادي people بـ meet تاني." };
       const now = Date.now(), o = S.people.find((p) => p.role === "owner");
       let p = S.people.find((x) => x.role !== "owner" && !x.unk && C.sameName(x.name, nm));
       const ownerName = o && (C.sameName(nm, o.name) || C.sameName(nm, conf().call));
@@ -827,7 +827,7 @@
     for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p && !seenP.includes(p)) seenP.push(p); }
     const unknown = S.tracks.filter((t) => !t.pid).length;
     for (const p of seenP) {
-      if (p.unk) { lines.push("قدامك حد شفتيه قبل كده بس لسه ماتعرفيش اسمه: اسأليه اسمه، ولما يقوله نادي meet بالاسم ده."); continue; }
+      if (p.unk) { lines.push("قدامك حد شفتيه قبل كده بس لسه ماتعرفيش اسمه: لو كلّمك اسأليه اسمه، ولما يقوله نادي people بـ meet والاسم ده."); continue; }
       lines.push(`اللي قدامك دلوقتي: ${display(p)} (${ROLE[p.role] || p.role})`);
       const ab = infoLine(p); if (ab) lines.push(ab);
       if (window.Mind) { for (const l of Mind.about(p, display(p))) lines.push(l); continue; }   // build 20: her memory (mind.js)

@@ -321,7 +321,7 @@
     const f = F(); f && f.set("thinking", 1500);
     clearTimeout(game.waitT);
     const live = liveNow();
-    const asked = live && say(live, `(إكس أو: هو لعب. اللوحة دلوقتي (الأرقام = خانات فاضية): ${boardText(game.c)}. دورك إنتي (O): نادي tictactoe بـ action "move" ورقم خانة فاضية، وقولي كلمة صغيرة بس.)`, "ttt");
+    const asked = live && say(live, `(إكس أو: هو لعب. اللوحة دلوقتي (الأرقام = خانات فاضية): ${boardText(game.c)}. دورك إنتي (O): نادي play بـ game tictactoe وaction move وcell رقم خانة فاضية، وقولي كلمة صغيرة بس.)`, "ttt");
     game.waitT = setTimeout(() => { if (game && !game.over && game.turn === "O") put(aiMove(game.c), "O"); }, asked ? 6000 : 700);
   }
   function finish(w) {
@@ -379,7 +379,7 @@
       if (act === "start" || !game) {
         const first = /^(me|farida|her|she|o)$/i.test(String(a.first || a.who_starts || "")) ? "me" : "him";
         startGame(first);
-        return { result: "لوحة إكس أو على الشاشة: هو X وإنتي O، الخانات من 1 لـ 9 من فوق شمال لتحت يمين. " + (first === "me" ? "إنتي اللي بتبدأي: هيوصلك دورك." : "هو اللي بيبدأ: يدوس على خانة، وهيوصلك دورك تلعبي بـ tictactoe move.") };
+        return { result: "لوحة إكس أو على الشاشة: هو X وإنتي O، الخانات من 1 لـ 9 من فوق شمال لتحت يمين. " + (first === "me" ? "إنتي اللي بتبدأي: هيوصلك دورك." : "هو اللي بيبدأ: يدوس على خانة، وهيوصلك دورك.") };
       }
       if (act === "move") {
         const i = Math.round(+a.cell) - 1;

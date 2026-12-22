@@ -787,6 +787,15 @@
       "، الساعة " + digits((h % 12 || 12) + ":" + pad2(d.getMinutes())) + " " + dayPart(h);
   }
   P.timeText = timeText;
+  // Dec 22: asked «الساعة كام؟» she read the digits in her own way («اتنين خمسة وتلاتين»): the line has it as it's said here
+  var HOUR_SAY = ["اتناشر", "واحدة", "اتنين", "تلاتة", "أربعة", "خمسة", "ستة", "سبعة", "تمانية", "تسعة", "عشرة", "حداشر"];
+  var MIN_SAY = ["", " وخمسة", " وعشرة", " وربع", " وتلت", " ونص إلا خمسة", " ونص", " ونص وخمسة", " إلا تلت", " إلا ربع", " إلا عشرة", " إلا خمسة"];
+  /** extra: «اتنين ونص وخمسة الضهر» (to the nearest 5 minutes, the way it's said) */
+  function timeSay(when) {
+    var d = toDate(when) || now(), n = Math.round((d.getHours() * 60 + d.getMinutes()) / 5) % 288, q = n % 12, h = (Math.floor(n / 12) + (q > 7 ? 1 : 0)) % 24;
+    return HOUR_SAY[h % 12] + MIN_SAY[q] + (d.getMinutes() === 0 ? " بالظبط" : "") + " " + dayPart(h);
+  }
+  P.timeSay = timeSay;
 
   // ---------------------------------------------------------------- say later (G3)
   var memQ = null;   // when localStorage can't be used
@@ -992,7 +1001,7 @@
 
   // ---------------------------------------------------------------- start
   try {
-    P.context("time", function () { return timeText(now()); }, 0);
+    P.context("time", function () { return timeText(now()) + " («" + timeSay(now()) + "»)"; }, 0);
     var prevFeed = W.onNativeFeed;   // Java's push of the native feed (INTEGRATION.md)
     W.onNativeFeed = function (o) {
       if (typeof prevFeed === "function") { try { prevFeed(o); } catch (e) { err(e, "onNativeFeed"); } }
