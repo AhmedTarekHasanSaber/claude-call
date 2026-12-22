@@ -1930,6 +1930,18 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the backup carried only his 12 most USED looks, so the new ones (use 0) and their pictures never reached the NAS / his
     phone. Now the NAS takes 24 looks a person (FARIDA_EMB_N), the backup prefers looks whose picture is on the NAS, and
     pictures of looks she let go are swept once every 6 h (older than 1 h; NVMe kept clean). faces_ui 8, test_farida2.
+    24.36 (versionCode 62, Dec 22, he said: «انا مش عايز يبقي في عدد معين للصور طالما لسه مش بيتعرف صح عالناس / بعدين بقه
+    لما يتحسن مستوي ال app فالتعرف ممكن نبقي نحط حد لعدد الصور لكل شخص و كمان نخلي ال app يعمل optimization و يستبعد الصور
+    المتشابهه / و كمان في غلط فالايكون بتاع الموبايل مش كل الاشخاص ظابط صورتهم عالايكون بره المفروض اكتر صوره واخده match
+    للشخصيه و البرنامج بيستعملها اكتر واحده للتعرف عالشخص تبقي هيا صوره بروفايل الشخص ده»; on the phone he chose «سقف أمان
+    ٣٠٠، ومتسألنيش تاني»):
+    · looks a person: 300 for everyone (OWNER_MAX, C.MAX_EMB, NAS_EMB, the NAS's FARIDA_EMB_N; the backup up to 7 MB, the
+      NAS takes 8 MB). Only near copies (> .97) are skipped, as before. LATER, once she knows people well: a smaller
+      ceiling and dropping the alike looks (he will say when; don't ask him about the 300 again).
+    · his phone's icon of a person = the picture of the look that named them most: every person's looks count their uses
+      (ownerUse for all), the backup sends `bk` (the 5 most used keys), the NAS's people view makes the icon from the first
+      of them pictured on the NAS (ffmpeg 96 px, kept in RAM only, `_ficon`), else her own icon, else any pictured look,
+      so everyone has one. Tests: faces_test (bk), test_farida2 (the icon).
     24.35 (versionCode 61, Dec 22, he said «الصور لسه مش ظاهره عالموبايل» with the same 13 looks): the NAS's new `looks`
     in `house farida state` showed his: emb13 lk13 pic5 drop11. The tablet's nasGet passed the NAS list through clean(),
     which keeps only her own fields, so `drop` (looks he removed on his phone) and `got` (looks he moved to someone) never

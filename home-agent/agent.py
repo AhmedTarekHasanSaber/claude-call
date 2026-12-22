@@ -9149,7 +9149,7 @@ def _farida_hb():
 # (devices ops farida_people / farida_forget, the Wi-Fi only); a forgotten id goes into /farida/conf.json "forget" (v
 # bumps) so the tablet drops it too, and a backup still carrying it is stripped of it here.
 FARIDA_PEOPLE = "/data/farida_people.json"
-FARIDA_PEOPLE_MAX, FARIDA_PEOPLE_N, FARIDA_EMB_N, FARIDA_NOTES_N = 1536 * 1024, 100, 24, 40   # build 18: his 12 looks; build 23: + icons; Dec 22: 24 (all his looks and their pictures: «ملقطش ليا غير صوره واحده»)
+FARIDA_PEOPLE_MAX, FARIDA_PEOPLE_N, FARIDA_EMB_N, FARIDA_NOTES_N = 8 * 1024 * 1024, 100, 300, 40   # Dec 22 evening: 300 a person, his safety ceiling («متسألنيش تاني»); 8 MB   # build 18: his 12 looks; build 23: + icons; Dec 22: 24 (all his looks and their pictures: «ملقطش ليا غير صوره واحده»)
 FARIDA_ICON_MAX = 11500   # build 23: one 96 px face JPEG per person (base64), for his phone only
 
 # build 18: new looks and seen times come every 10 min now (the phone showed 5 looks and an old «last seen»); they live in
@@ -9224,7 +9224,10 @@ def _farida_people_check(lst):
                "met_at": num(p.get("met_at"), "met_at"), "notes": [n for n in notes if n][-FARIDA_NOTES_N:],
                "who": _farida_txt(who, 200), "how": _farida_txt(how, 300), "info_at": num(p.get("info_at"), "info_at")}
         lk = p.get("lk")   # 24.10: each look's key (its picture), aligned with emb
-        if isinstance(lk, list) and len(lk) == len(clean) and all(isinstance(k, str) and _LOOK_K.fullmatch(k) for k in lk): row["lk"] = list(lk)
+        if isinstance(lk, list) and len(lk) == len(clean) and all(isinstance(k, str) and _LOOK_K.fullmatch(k) for k in lk):
+            row["lk"] = list(lk)
+            bk = p.get("bk")   # Dec 22: their most used looks (the phone's icon is the first one pictured here)
+            if isinstance(bk, list): row["bk"] = [k for k in bk[:5] if isinstance(k, str) and k in row["lk"]]
         if p.get("unk") and p["role"] != "owner": row["unk"] = 1   # build 23: a face she kept with no name yet («غير معروف»)
         if p.get("name_at"): row["name_at"] = num(p.get("name_at"), "name_at")
         ic = p.get("icon")   # build 23: a small JPEG of their face (left out quietly when it isn't one)
@@ -9294,8 +9297,39 @@ def _farida_people_view():
         n, talks = _mind_count(p.get("id"), p.get("notes") or [])
         out.append({"id": p.get("id"), "name": p.get("name"), "role": p.get("role"), "pics": len(p.get("emb") or []),
                     "seen_at": p.get("seen_at") or 0, "met_at": p.get("met_at") or 0, "notes": n, "talks": talks,
-                    "who": p.get("who") or "", "how": p.get("how") or "", "icon": p.get("icon") or "", "unk": bool(p.get("unk"))})
+                    "who": p.get("who") or "", "how": p.get("how") or "", "icon": _farida_icon(p), "unk": bool(p.get("unk"))})
     return out
+
+_ficon = {}   # look key → its 96 px icon (base64): in memory only, never on the NVMe
+def _farida_icon(p):
+    """Dec 22 (he said «اكتر صوره واخده match للشخصيه و البرنامج بيستعملها اكتر واحده للتعرف عالشخص تبقي هيا صوره بروفايل
+    الشخص ده», and not everyone had one): the picture of their most used look that is here (`bk`, the most first), else
+    her own icon, else the first look that has its picture"""
+    keys = list(p.get("bk") or [])
+    for k in keys:
+        ic = _farida_pic_icon(k)
+        if ic: return ic
+    if p.get("icon"): return p["icon"]
+    for k in p.get("lk") or []:
+        ic = _farida_pic_icon(k)
+        if ic: return ic
+    return ""
+
+def _farida_pic_icon(k):
+    if k in _ficon: return _ficon[k]
+    try: path = _pic_path(k)
+    except ValueError: return ""
+    if not os.path.exists(path): return ""
+    ic = ""
+    try:
+        r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", path,
+                            "-vf", "scale=96:96", "-q:v", "5", "-f", "mjpeg", "pipe:1"], capture_output=True, timeout=10)
+        b = base64.b64encode(r.stdout).decode() if r.returncode == 0 and r.stdout[:3] == b"\xff\xd8\xff" else ""
+        if 0 < len(b) <= FARIDA_ICON_MAX: ic = b
+    except (OSError, subprocess.SubprocessError): pass
+    if len(_ficon) > 400: _ficon.clear()
+    _ficon[k] = ic
+    return ic
 
 def _farida_learn(pid=None, name=None, who=None, how=None, role=None):
     """24.15 (Dec 21, he said: «عايز اقدر اضيف اشخاص او امسحهم من الموبايل app و احطلهم شخصيات فالتعامل و يبقي في زرار
@@ -9446,6 +9480,8 @@ def _farida_pic_del(pid, k):
         if len(lk) <= 1: raise ValueError("دي آخر صورة ليه: لو عايز تمسحه خالص امسح الشخص نفسه")
         i = lk.index(k)
         p["emb"] = [e for j, e in enumerate(p.get("emb") or []) if j != i]; p["lk"] = [x for j, x in enumerate(lk) if j != i]
+        if p.get("bk"): p["bk"] = [x for x in p["bk"] if x != k]   # Dec 22: never his icon again
+        _ficon.pop(k, None)
         p["drop"] = ((p.get("drop") or []) + [k])[-40:]
         _farida_people_save(lst)
     _pic_rm(k)

@@ -56,8 +56,9 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   check(near(C.cosine(C.round4(base), base), 1, 1e-5), 'four decimals keep the face');
   const p = { emb: [C.round4(base)] };
   check(!C.addEmb(p, mix(base, other, .02)) && p.emb.length === 1, 'a near copy is not kept');
-  for (let k = 0; k < 11; k++) C.addEmb(p, vec(rnd(200 + k)));
-  check(p.emb.length === 8 && near(C.cosine(p.emb[0], base), 1, 1e-4), 'at most 8 (Dec 22, was 5), the first stays');
+  check(C.MAX_EMB === 300, 'up to 300 looks a person (Dec 22, his safety ceiling)');
+  for (let k = 0; k < 11; k++) C.addEmb(p, vec(rnd(200 + k)), 8);
+  check(p.emb.length === 8 && near(C.cosine(p.emb[0], base), 1, 1e-4), 'a ceiling keeps the first look');
   check(C.clear({ score: .9, w: 60, lm: [20, 30, 40, 30, 30, 40, 22, 50, 38, 50] }) && !C.clear({ score: .9, w: 60, lm: [20, 30, 40, 30, 39, 40, 22, 50, 38, 50] }) && !C.clear({ score: .9, w: 30, lm: [20, 30, 40, 30, 30, 40, 22, 50, 38, 50] }), 'clear: frontal + big enough');
 }
 // ---- 5. facts: deduped (Arabic spelling too), ≤ 40 (oldest dropped), forget by words
@@ -125,7 +126,7 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   check(S.people.filter((p) => p.role === 'owner').length === 1, 'one owner');
 
   // b. the cap: 24; the least used / oldest go, never his first look nor the new ones
-  const many = Array.from({ length: 24 }, randU), o2 = owner(many);
+  const many = Array.from({ length: 300 }, randU), o2 = owner(many);
   o2.use = many.map((e, i) => (i === 5 || i === 9 ? 0 : 10));
   reset([o2]);
   S.enroll = { at: 1, until: 0 };
@@ -133,7 +134,7 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   T += 300; F.process(box(fresh[0]), T);
   for (let i = 1; i < 4; i++) { T += 1000; F.process(box(fresh[i]), T); }
   const o2b = S.people.find((p) => p.role === 'owner');
-  check(o2b.emb.length === 24, 'owner capped at 24: ' + o2b.emb.length);
+  check(o2b.emb.length === 300, 'owner capped at 300 (Dec 22, was 24): ' + o2b.emb.length);
   check(C.cosine(o2b.emb[0], many[0]) > .999, 'his first look stays');
   check(!o2b.emb.some((e) => C.cosine(e, many[5]) > .999) && !o2b.emb.some((e) => C.cosine(e, many[9]) > .999), 'the least used went first');
   check(fresh.slice(1).every((h) => o2b.emb.some((e) => C.cosine(e, h) > .999)), 'the new looks stay');
@@ -176,6 +177,9 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
       check(so && so.emb.length === 24 && !('use' in so), 'backup: owner: all his 24 looks (Dec 22, was 12), no use: ' + (so && so.emb.length));
       check(so && looks.every((h) => so.emb.some((e) => C.cosine(e, h) > .999)), 'backup: every look of his (their pictures show on his phone)');
       check(sent.every((x) => x.emb.length <= 24), 'backup: nobody over 24');
+      // Dec 22 («اكتر صوره واخده match … تبقي هيا صوره بروفايل»): their most used looks, the most first, for the phone's icon
+      const g = { id: 'g1', name: 'x', role: 'guest', emb: [randU(), randU(), randU()], use: [1, 5, 0], notes: [] }, gc = F.nasCopy(g);
+      check(JSON.stringify(gc.bk) === JSON.stringify([C.lookKey(g.emb[1]), C.lookKey(g.emb[0])]) && !('use' in gc), 'backup: bk = the most used looks first: ' + JSON.stringify(gc.bk));
     }).catch((e) => check(false, 'backup: ' + e));
   }
 }

@@ -21,8 +21,10 @@
   // build 22.1 (Dec 20 «لما بتشوف حد غريب مش بتميزه»): a stranger near the .363 line was named twice running and his look
   // learned into the owner at .40, so he matched the owner ever more easily: naming twice running now needs ≥ .40, and
   // the owner learns only when she is sure (≥ .45, the twice path no looser)
-  const OWNER_MAX = 24, OWNER_LEARN = .45, OWNER_LEARN_TWICE = .45, KEEP_NEW = 4, TWICE_MIN = .40;
-  const NAS_EMB = 24;   // the NAS takes at most 24 looks a person (FARIDA_EMB_N; 12 until Dec 22: his newest looks and their pictures never reached his phone)
+  const OWNER_MAX = 300,   // Dec 22: his ceiling of 300 (was 24)
+    OWNER_LEARN = .45, OWNER_LEARN_TWICE = .45, KEEP_NEW = 4, TWICE_MIN = .40;
+  const NAS_EMB = 300;   // Dec 22: all of them (300, his safety ceiling)
+  // (24 until Dec 22 evening, 12 before that: his newest looks and their pictures never reached his phone)
   const GREET_MS = 30 * 60000, HOLD_OWNER = 2500, HOLD_STRANGER = 2000, TRACK_LOST = 1500, POLICE_MAX = 60000;
   const ROLE = { owner: "صاحب البيت", family: "من العيلة", guest: "ضيف" };
   const subs = { here: [], change: [], face: [], gone: [] };
@@ -198,14 +200,15 @@
     if (p.unk && p.role !== "owner") o.unk = 1;   // build 23: a face she met without a name («غير معروف» on his phone)
     if (+p.name_at) o.name_at = +p.name_at;     // when the name was last given (meet here, or his phone): the newer wins
     if (typeof p.icon === "string" && p.icon.length <= ICON_MAX && /^[A-Za-z0-9+/=]+$/.test(p.icon)) { o.icon = p.icon; o.icon_at = +p.icon_at || 0; o.icon_sc = +p.icon_sc || 0; }
-    if (own) o.use = u;   // build 22: how often each of his looks named him (kept on the tablet only)
+    o.use = u;   // build 22: how often each look named them (kept on the tablet only); Dec 22: everyone's, for their phone icon
     return o;
   }
   // ---- the owner's looks (build 22): each with a use count, kept side by side with emb
   function useOf(o) { o.use = Array.isArray(o.use) ? o.use : []; while (o.use.length < o.emb.length) o.use.push(0); o.use.length = o.emb.length; return o.use; }
   /** add looks to the owner (near copies skipped); over OWNER_MAX the least used goes, the oldest of a tie, never his
    *  first look nor the ones just added. → how many were added */
-  function ownerAdd(o, embs) {
+  function ownerAdd(o, embs, max) {
+    max = max || OWNER_MAX;
     o.emb = o.emb || []; useOf(o);
     let n = 0;
     for (const e of embs) {
@@ -213,7 +216,7 @@
       o.emb.push(C.round4(C.unit(e))); o.use.push(0); n++;
     }
     const keep = Math.max(n, KEEP_NEW);
-    while (o.emb.length > OWNER_MAX) {
+    while (o.emb.length > max) {
       let bi = -1;
       for (let i = 1; i < o.emb.length - keep; i++) if (bi < 0 || o.use[i] < o.use[bi]) bi = i;
       if (bi < 0) bi = 1;
@@ -231,7 +234,7 @@
   }
   /** what the NAS keeps of a person: no use counts; the owner's first look + his 11 most used (the newest of a tie) */
   function nasCopy(p) {
-    const o = Object.assign({}, p); delete o.use; delete o.drop;
+    const o = Object.assign({}, p); delete o.use; delete o.drop; delete o.got; delete o.bk;
     if (p.role === "owner" && p.emb.length > NAS_EMB) {
       // a look whose picture is on the NAS first (his phone shows it), then the most used, then the newest
       const u = p.use || [], pic = (i) => (picHas(C.lookKey(p.emb[i])) ? 1 : 0);
@@ -239,6 +242,12 @@
       o.emb = [0].concat(idx.sort((a, b) => a - b)).map((i) => p.emb[i]);
     }
     o.lk = (o.emb || []).map(C.lookKey);   // 24.10: each look's key (its picture on the NAS)
+    // Dec 22 («اكتر صوره واخده match للشخصيه … تبقي هيا صوره بروفايل الشخص ده»): their most used looks, the most first:
+    // the NAS makes the phone's icon from the first of them that has its picture
+    if (Array.isArray(p.use) && p.use.length === (p.emb || []).length) {
+      const sent = new Set(o.lk);
+      o.bk = p.emb.map((e, i) => i).filter((i) => p.use[i] > 0).sort((a, b) => p.use[b] - p.use[a]).map((i) => C.lookKey(p.emb[i])).filter((k) => sent.has(k)).slice(0, 5);
+    }
     return o;
   }
   // ---- 24.10 (Dec 21, «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده … و يسمحلي امسح منهم»): a picture with each
@@ -424,7 +433,8 @@
   function backupList() {
     let list = S.people.map((p) => nasCopy(clean(p)));
     // ≤ 1.4 MB (build 23: with their icons): the guests not seen for longest go first
-    while (JSON.stringify(list).length > 1400000 && list.some((p) => p.role === "guest")) {
+    while (JSON.stringify(list).length > 7000000 &&   // Dec 22: 300 looks a person (was 1.4 MB)
+           list.some((p) => p.role === "guest")) {
       const g = list.filter((p) => p.role === "guest").sort((a, b) => a.seen_at - b.seen_at)[0];
       list = list.filter((p) => p !== g);
     }
@@ -528,7 +538,7 @@
         // build 16: one new look per person every 2 min at most, and kept with the 30-min backup of seen times (Dec 20 the
         // NAS got her whole list every ~10 s: a fresh look each check, written to its NVMe each time)
         const la = S.learnAt || (S.learnAt = {});
-        if (own) ownerUse(m.person, emb);
+        ownerUse(m.person, emb);   // Dec 22: everyone's looks count their uses (the most used = the icon on his phone)
         // build 22: the owner also from a look named twice running (the .363 path) that still scores ≥ .40
         // 24.8 (Dec 21 «مش بتتعرف عالناس الجديده بسرعه»): someone new (< 8 looks) learns from a sure look (≥ .44, was .5)
         // every 30 s (was 2 min), so a guest named a minute ago is known from other angles soon; then as before
@@ -540,7 +550,7 @@
         // picture on the NAS first (keepPics)
         const full = (m.person.emb || []).length >= (own ? OWNER_MAX : C.MAX_EMB);
         const novel = !full || (m.person.emb || []).every((e) => C.cosine(e, emb) < .75);
-        if (t.clear && m.score >= bar && novel && now - (la[m.person.id] || 0) > (full ? 600000 : fewLooks ? 30000 : 120000) && (keepPics(m.person, own), own ? ownerAdd(m.person, [emb]) : C.addEmb(m.person, emb, C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); lookPics(m.person, 1, t); }
+        if (t.clear && m.score >= bar && novel && now - (la[m.person.id] || 0) > (full ? 600000 : fewLooks ? 30000 : 120000) && (keepPics(m.person, own), ownerAdd(m.person, [emb], own ? OWNER_MAX : C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); lookPics(m.person, 1, t); }
         else if (t.clear && m.score >= .5) picFill(m.person, emb, t);   // 24.13: an older look without its picture gets this one
       }
       t.cand = m.person.id;

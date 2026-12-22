@@ -401,13 +401,13 @@ class Farida2(unittest.TestCase):
         with mock.patch.object(agent, "_via_of", return_value="ts"):   # over Tailscale: only the paired tablet's key too
             self.assertEqual(self.req("/farida/people", key=OTHER)[0], 403); self.assertEqual(self.req("/farida/people", ppl, key=OTHER, method="PUT")[0], 403)
         self.assertFalse(os.path.exists(agent.FARIDA_PEOPLE))
-        try: big = self.req("/farida/people", b"[" + b" " * (1537 * 1024) + b"]", method="PUT")[0]
+        try: big = self.req("/farida/people", b"[" + b" " * (8 * 1024 * 1024 + 1024) + b"]", method="PUT")[0]
         except (BrokenPipeError, ConnectionResetError, urllib.error.URLError): big = 413   # the NAS refused it and closed before the body was all sent
         self.assertEqual(big, 413)
         self.assertEqual(self.req("/farida/people", b"{nope", method="PUT")[0], 400)
         self.assertEqual(self.req("/farida/nope", ppl, method="PUT")[0], 404)
         bad = [{"x": 1}, [dict(ppl[0], role="king")], [dict(ppl[0], id="../x")], [dict(ppl[0], name="")],
-               [dict(ppl[0], emb=[[0.1] * 127])], [dict(ppl[0], emb=[[0.1] * 128] * 25)], [dict(ppl[0], emb=[["a"] * 128])],
+               [dict(ppl[0], emb=[[0.1] * 127])], [dict(ppl[0], emb=[[0.1] * 128] * 301)], [dict(ppl[0], emb=[["a"] * 128])],
                [dict(ppl[0], notes="x")], [dict(ppl[0], seen_at="yesterday")], [dict(ppl[0], seen_at=1766150000000)], ppl + ppl,
                [self.person(f"p{i}", "x", embs=0) for i in range(101)]]
         for b in bad:
@@ -1619,6 +1619,25 @@ class Farida2(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(agent.FARIDA_PICS)), ["dayold.jpg", "fresh.jpg", "lk3.jpg"])   # a day old: kept (3 days)
         pk = agent._farida_people_pk()[0]["pk"]; self.assertEqual(pk, ["lk3"])   # the tablet learns which looks have a picture
         self.assertEqual(agent._farida_pics_sweep(), 0)   # not again for 6 h
+
+    def test_phone_icon_is_the_most_used_looks_picture(self):
+        # Dec 22 («اكتر صوره واخده match للشخصيه … تبقي هيا صوره بروفايل الشخص ده»): bk's first pictured look is the icon
+        import subprocess as sp, base64 as b64
+        os.makedirs(agent.FARIDA_PICS, exist_ok=True)
+        for k, col in (("lb1", "red"), ("lb2", "blue")):
+            sp.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=%s:s=192x192" % col, "-frames:v", "1",
+                    os.path.join(agent.FARIDA_PICS, k + ".jpg")], check=True)
+        p = self.person("p1", "سامي تجربة", "guest", 3, []); p["lk"] = ["lb0", "lb1", "lb2"]; p["bk"] = ["lb0", "lb2", "lb1", "zz9"]
+        self.assertEqual(self.req("/farida/people", [p], method="PUT")[0], 200)
+        self.assertEqual(agent._farida_people()[0]["bk"], ["lb0", "lb2", "lb1"])   # only its own looks
+        agent._ficon.clear()
+        ic = agent._farida_people_view()[0]["icon"]
+        raw = b64.b64decode(ic); self.assertEqual(raw[:3], b"\xff\xd8\xff"); self.assertLessEqual(len(ic), agent.FARIDA_ICON_MAX)
+        self.assertEqual(ic, agent._farida_pic_icon("lb2"))   # lb0 has no picture: the next most used, lb2
+        p2 = dict(p); p2.pop("bk")   # an older tablet (no bk): the first look with its picture
+        self.assertEqual(self.req("/farida/people", [p2], method="PUT")[0], 200)
+        self.assertEqual(agent._farida_people_view()[0]["icon"], agent._farida_pic_icon("lb1"))
+        with mock.patch.object(agent, "FARIDA_EMB_N", 300): self.assertEqual(self.req("/farida/people", [self.person("p1", "سامي تجربة", "owner", 300, [])], method="PUT")[0], 200)
 
     def test_look_pictures_list_and_remove(self):
         import base64 as b64
