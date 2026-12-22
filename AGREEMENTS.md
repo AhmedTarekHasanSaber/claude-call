@@ -1868,7 +1868,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     worker only): each «her name» burst against the others and each «not her» against them, subsequence DTW; numbers
     only (`tk spd` = pos_mid/neg_top/neg90, insights spot.dtw), it never wakes her. On Dec 22 03:59 the cosine way had
     pos_mid .369 under neg_top .519 (lowering the line cannot help); if DTW separates them, it replaces the score with
-    his OK. spot_test, test_farida2.
+    his OK. spot_test, test_farida2. Dec 22 04:40: DTW had pos_mid .423 under neg90 .485 / neg_top .524, and the cosine way
+    kept 0 templates: the embedding itself doesn't tell her name apart; next is a real wake-word model on his recordings.
     Cycle 38: his phone's «اسمها» row says what the DTW shadow found: «بتفرّق اسمك أحسن: ممكن نشغّلها (محتاج موافقتك)»
     when its «her name» median is above the 90th «not her», else «لسه مش بتفرّق اسمك كفاية». farida_ins_ui.
     Safety review (cycle 39, build 53): asleep (screen off, her drawn sleep, dozing) = a game shows no words and makes no
