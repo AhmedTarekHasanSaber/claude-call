@@ -2374,7 +2374,7 @@ def ring_lag_loop():
     agreeing measurements are kept (`RING_LAG`, `/data/ring_lag.json`: a few bytes a few times a day)."""
     try: RING_LAG.update({k: float(v) for k, v in json.load(open(RING_LAG_FILE)).get("lag", {}).items()})
     except (OSError, ValueError, AttributeError): pass
-    seen, last, hist = {}, {}, {}
+    seen, last, hist, fails = {}, {}, {}, {}
     time.sleep(300)
     while True:
         try:
@@ -2386,7 +2386,12 @@ def ring_lag_loop():
                 seen[cam], last[cam] = started, time.time()
                 if lag is None or not -5 <= lag <= 150:
                     why = f"couldn't measure how far {cam} runs behind ({lag}): {LAG_WHY.get(cam, '')}"
-                    cam_log("camera memory: " + why); diag("camera memory lag: " + why); last[cam] -= 3 * 3600 - 600; continue   # again in 10 min
+                    # again in 10 min, then 20, 40, ... up to the 3 h: Dec 22 Cam2 failed every 10 min all night, each try
+                    # reading a minute of its recording off the HDDs (they never rested) and filling -diag
+                    n = fails[cam] = fails.get(cam, 0) + 1
+                    cam_log("camera memory: " + why + f" (try {n}, again in {min(10 * 2 ** (n - 1), 180)} min)")
+                    last[cam] -= 3 * 3600 - min(600 * 2 ** (n - 1), 3 * 3600); continue
+                fails[cam] = 0
                 h = (hist.get(cam, []) + [lag])[-3:]; hist[cam] = h
                 new = sorted(h)[len(h) // 2] if max(h) - min(h) < 6 else lag
                 old = RING_LAG.get(cam); RING_LAG[cam] = new if new >= 1 else 0

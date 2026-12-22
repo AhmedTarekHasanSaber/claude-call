@@ -59,7 +59,9 @@ Rules for whoever changes this project (a person or Claude):
   every 3 h): three seconds of its recording, a while apart, are each found in the memory by the printed date and
   time (white text, each second differs) and must agree within a second (`ring_lag_measure`; the bottom band, else
   the top; why it couldn't goes to -diag), and `_ring_segs` takes it off (`raw=True` = arrival, for the RAM housekeeping);
-  `/data/ring_lag.json`, -diag «camera memory lag». Test `MemoryClockIsTheCameras`. The real cure is the direct relay
+  `/data/ring_lag.json`, -diag «camera memory lag». Test `MemoryClockIsTheCameras`. A camera it can't measure is
+  tried again in 10, 20, 40 … min up to 3 h, not every 10 min (Dec 22 Cam2 read its recording off the HDDs all night):
+  test `LagRetriesBackOff`. The real cure is the direct relay
   from the cameras (under a second), which needs the cameras' codes kept on the NAS (see «Recordings» below).
 - **The live view open and an event comes: the event plays first, then the cameras live again** (he said Dec 15);
   the «before» kept is the one from before the live view, for when he closes it (`TV_ORIGIN["live"]`, `_tv_back`).

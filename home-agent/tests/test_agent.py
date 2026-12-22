@@ -1357,6 +1357,26 @@ class SplitScreenSound(Base):
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+class LagRetriesBackOff(unittest.TestCase):
+    """Dec 22 Cam2's lag couldn't be measured and was tried every 10 min all night (a minute of its recording read off
+    the HDDs each time): a failing camera is tried again in 10, 20, 40 ... min, up to the usual 3 h."""
+    def test_back_off(self):
+        clock = {"t": 1_000_000.0}; tries = []
+        class P: _t0 = 0
+        def measure(cam): tries.append(clock["t"]); return None
+        def sleep(s):
+            clock["t"] += s
+            if clock["t"] > 1_000_000 + 8 * 3600: raise StopIteration
+        with mock.patch.object(agent, "RING", {"p": {"Cam2": P()}}), mock.patch.object(agent, "ring_lag_measure", measure), \
+             mock.patch.object(agent, "cam_log", lambda *a: None), mock.patch.object(agent, "RING_LAG_FILE", "/nonexistent/x"), \
+             mock.patch.object(agent.time, "time", lambda: clock["t"]), mock.patch.object(agent.time, "sleep", sleep):
+            with self.assertRaises(StopIteration): agent.ring_lag_loop()
+        gaps = [round((b - a) / 60) for a, b in zip(tries, tries[1:])]
+        self.assertLessEqual(len(tries), 6, gaps)   # was 47 in 8 h
+        for a, b in zip(gaps, gaps[1:]): self.assertGreaterEqual(b, a)   # never closer than before
+        self.assertGreaterEqual(gaps[0], 10)
+
+
 class MemoryClockIsTheCameras(unittest.TestCase):
     """Dec 15 he saw the split screen's clock 35 s ahead of the time the cameras print: the memory's pieces are named
     when they arrive (the relay reads the recording being written). The lag is found by the printed time and taken off."""
