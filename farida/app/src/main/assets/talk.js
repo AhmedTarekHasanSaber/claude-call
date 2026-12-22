@@ -22,12 +22,25 @@
 // sleeps (eyes closed) and the next «فريدة» opens a fresh session (resumed, so she keeps the context).
 // Her eyes always say her state (Face.mode): asleep / idle / attentive (heard her name) / thinking / speaking /
 // offline (grey: no internet, key, NAS or mic) / quota. The minutes of open sessions are counted per day (#mins).
+//
+// Dec 22 (he said «فريده بتتكلم من غير ماحد ينادي اسمها … ولما نناديها متردش او تتاخر … و سعات كتير ترد غلط … و بتقول مع
+// السلامه كتير … المودل مختلف تماما عن فريده اللي عالموبايل»): the way a talk goes was written again, from what was measured
+// (Google's side with made-up sentences: home-agent/live_bench.py; her own talks: `house farida talks`):
+//  - a session is ready while someone is around (WARM), so her name finds it connected; every talk starts fresh
+//  - only HIS turns go to Google, marked by the tablet (turn.js: activityStart / activityEnd), never the room between them
+//  - her name is heard twice before a sound of hers comes out (S.doubt: her NAS again, or Google's own words)
+//  - nothing but him makes her talk: what she only has to know goes as a silent note, what she has to say waits for a gap
+//  - the code ends a talk, not the model: no end_call, no goodbyes that nobody asked for
+//  - short instructions and 13 tools of her own (voice-tablet.js)
 (function () {
   "use strict";
   const NAT = window.FaridaNative || null;
   const T = () => window.FaridaTablet || null, FV = () => window.FaridaVoice || null;
   const $ = (id) => document.getElementById(id);
-  const MODELS = ["gemini-2.5-flash-native-audio-preview-12-2025"];
+  // her voices, the first that works; one that Google refuses for its quota rests and the next one goes on at once. The fast
+  // one first since Dec 22 (he heard both and said try it: 1.2-2.2 s and 11 of 12 asks right, against 3.5-6.6 s and 7 of 12
+  // of the phone's); the NAS may put another first (conf.talk.models, `house farida voice <fast|phone>`)
+  const MODELS = ["gemini-4-live", "gemini-2.5-flash-native-audio-preview-09-2025", "gemini-2.5-flash-native-audio-preview-12-2025"];
   const BACKOFF = [1, 2, 5, 10];   // minutes, after 1011 / 429
   // our own daily caps (Google doesn't publish the free tier's Live minutes per key). The minutes are the real limit; build 21:
   // her real talks (opened by her name, a tap, the house) may be many in a day (the whole family calls her), the gated
@@ -40,7 +53,8 @@
   // was (the minutes / talks so far, the code, the time: `gq` in her heartbeat), so we learn Gemini's real limit
   const CAP = false;
   let BARGE_DB = 12, BARGE_MS = 450;   // 24.7: his phone's «barge» (soft 8 dB / 300 ms, normal 12 / 450, hard 18 / 700)
-  const ROOM_MS = 40000, NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 15000, CAP_MS = 10 * 60000, STREAM_TAIL_MS = 1200, EOS_MS = 1500, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
+  const NOREPLY_MS = 7000, NR_CAP = 3, IDLE_MS = 15000, ALONE_MS = 10000, GAME_MS = 45000, CAP_MS = 10 * 60000, HANDLE_MS = 100 * 60000, GATED_CAP_MS = 3 * 60000, GATE_RESERVE = 10;
+  const ANSWER_MS = 8000, NUDGE_MS = 4500, ASIDE_MS = 10 * 60000;   // she is waited for / «ناداكي باسمك» once / a voice Google refused rests
   // the name check: her ears on the NAS first (farida/hear), Google's generateContent only while they're really off.
   // Build 23 (Dec 20, «بنادي عليها مش بتسمع»): the first window goes after ~2 s of a burst (100 frames), the next every
   // 3.5 s (175 frames) with 1.5 s (75) of the one before, for as long as the burst lasts; one request in flight at a time,
@@ -48,7 +62,7 @@
   // The models: Google's «-latest» names first (a retired dated name never silences her), the NAS's conf may name others
   // (conf.models.check); a 404 skips a model for the day, a 400 tries it once without the optional fields, then skips it.
   const CHECK = { models: ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"], plain: {}, gapMs: 400, lonelyGapMs: 6000, perDay: 600, perMin: 12, googleGapMs: 1000,
-    firstFrames: 100, winFrames: 175, overlap: 75, minMs: 300, maxAgeMs: 6000, mergeMax: 300, hearMs: 8000, timeout: 9000, errRunMax: 3 };
+    nearFrames: 65, firstFrames: 100, winFrames: 175, overlap: 75, minMs: 300, maxAgeMs: 6000, mergeMax: 300, hearMs: 8000, timeout: 9000, errRunMax: 3 };
   const MODEL_RE = /^[a-z0-9][a-z0-9.-]{2,80}$/;
   const CHECK_MODELS = CHECK.models.slice();
   /** her name in a transcript: فريدة / فريده / فاريدة / فريد (his male voice), Farida / Fareeda / Frida / Farid.
@@ -72,6 +86,12 @@
     awake: false, asleep: false, gated: false, gateText: "", held: [], play0: null, drops: 0, onWake: [], aiTurn: "",
     turnAt: 0, toolN: 0, netDown: false, checkOff: 0, lastCheck: 0, checking: 0, checks: 0, called: 0, checkErr: "",
     idleMs: IDLE_MS, noReplyMs: NOREPLY_MS, cuts: 0, cutWhy: { w: 0, b: 0, n: 0 }, bargeAt: 0, barge: null, lastEnd: "", countFrom: 0,
+    // Dec 22, his turns (turn.js) and her answers: the turn going on, the last one, since when she is waited for (and from
+    // his last loud moment), his level and the room's, what she has to say in the next gap, what she only has to know
+    turn: null, cur: null, waitAt: 0, waitReal: 0, hisLv: null, roomLv: null, kind: "", tells: [], notes: {}, quietN: 0, nudged: false, heBye: 0, tl: [], tlAt: 0,
+    turns: 0, answers: 0, quiets: 0, noAns: 0, caps: 0, byes: 0, late: 0,
+    // her name heard once (quickly): her sound and her tools wait for the second hearing; counted yes / no / trusted
+    doubt: false, again: "", dbt: { yes: 0, no: 0, trust: 0 }, aside: {},
     tr: [], trWho: [], trPlace: "home",   // build 20: the talk going on, for her memory (mind.js)
     // build 8: the gate's health for her heartbeat (ok / not her / empty transcripts / errors in a row / median ms), the
     // checks of the last minute, a burst waiting for its turn, where her settings came from (nas | cache | none)
@@ -231,7 +251,7 @@
       const c = await nasGet("farida/conf.json", 15000);
       const had = S.conf && S.conf.key, oldKey = S.conf ? S.conf.key : null;
       S.conf = { key: String(c.key || ""), voice: String(c.voice || S.voice), lang: c.lang === "en" ? "en" : "ar", call: String(c.call || ""), v: +c.v || 0, enroll: +c.enroll || 0,
-        models: c.models && typeof c.models === "object" ? c.models : null, hear: c.hear && typeof c.hear === "object" ? { v: +c.hear.v || 0 } : null };
+        models: c.models && typeof c.models === "object" ? c.models : null, hear: c.hear && typeof c.hear === "object" ? { v: +c.hear.v || 0 } : null, talk: c.talk && typeof c.talk === "object" ? c.talk : null };
       if (oldKey != null && oldKey !== S.conf.key) skipClear();   // a new key: every model gets its chance again
       applyModels();
       try { localStorage.setItem(CONF_KEY, JSON.stringify(Object.assign({}, S.conf, { enroll: 0, at: Date.now(), tune: c.tune || null }))); } catch (e) {}
@@ -300,7 +320,7 @@
       const t = arg.replace(/[\u0000-\u001f«»]/g, " ").trim().slice(0, 200);
       if (!t) return false;
       const kick = "(طارق بعتلك من موبايله تقولي الكلام ده بصوتك دلوقتي بالظبط من غير ما تزوّدي عليه، وبعدها اسكتي: «" + t + "»)";
-      if (S.state === "open" && S.live) { S.live.sayWhenFree(kick, "phone"); return true; }
+      if (S.state === "open" && S.live) { tell(kick, "phone"); return true; }
       if (S.state !== "idle") return false;
       open(null, kick, "phone").catch(() => {}); return true;
     }
@@ -318,19 +338,27 @@
   async function loadConfig() {
     try {
       const r = await fetch("voice/config.json", { cache: "no-store" });
-      if (r.ok) { const c = await r.json(); if (Array.isArray(c.models) && c.models.length) S.models = c.models; if (c.voice) S.voice = c.voice; }
+      if (r.ok) { const c = await r.json(); if (c.voice) S.voice = c.voice; }   // the phone's voice name; its list of models is the phone's
     } catch (e) { /* the defaults */ }
-    S.liveBase = S.models.slice();
     applyModels();
   }
   /** build 23: the NAS's conf may name the models (conf.models {check: [], live: [], at}): the check's list replaces ours
    *  when it holds a valid name; the Live models are the phone's config.json list, then the conf's extras */
   function modelList(l) { return Array.isArray(l) ? l.filter((m) => typeof m === "string" && MODEL_RE.test(m)).slice(0, 8) : []; }
+  const voiceNames = (l) => modelList(l).filter((m) => /live|native-audio/.test(m) && !/translate/.test(m));   // the translator never talks for her
+  /** the voices that may be tried now: one Google refused for its quota rests till then (S.aside, kept over a restart) */
+  const ASIDE_KEY = "faridaAside";
+  try { const a = JSON.parse(localStorage.getItem(ASIDE_KEY) || "{}"); if (a && typeof a === "object") S.aside = a; } catch (e) {}
+  function voices() { const now = Date.now(); return S.models.filter((m) => !(S.aside[m] > now)); }
+  function aside(m, until) {
+    if (!m) return;
+    S.aside[m] = until; try { localStorage.setItem(ASIDE_KEY, JSON.stringify(S.aside)); } catch (e) {}
+    log("voice " + m + " rests for " + Math.round((until - Date.now()) / 60000) + " min (Google's limit)");
+  }
   function applyModels() {
     const m = (S.conf && S.conf.models) || {}, chk = modelList(m.check), live = modelList(m.live);
     CHECK.models = chk.length ? chk : CHECK_MODELS.slice();
-    const base = S.liveBase || S.models;
-    S.models = Array.from(new Set(base.concat(live)));
+    S.models = Array.from(new Set(voiceNames(S.conf && S.conf.talk && S.conf.talk.models).concat(MODELS, voiceNames(live))));   // what the NAS found on his key comes last: a retired name never silences her
   }
   // a model Google refused for good (404 no such model, a 400 twice) waits for the next day (her own storage, by day)
   const SKIP_KEY = "faridaSkip";
@@ -440,55 +468,260 @@
     Photo.take(3).catch(() => {});
   }
 
-  // ---- a session
-  /** the Live session with her handlers (24.8: made at once, or ahead while her NAS still checks her name: warmUp) */
-  function makeLive(t, c, voice, system, kick, fresh) {
+  // ---- a session. live.js (the phone's too) keeps the connection and plays the sound; what the tablet does its own way is
+  //      put over it here: his turns' marks, silent notes, her tools' answers, her sound held until her name is sure
+  const sendJs = (live, o) => { try { if (live && live.ready && live.ws && live.ws.readyState === 1) { live.ws.send(JSON.stringify(o)); return true; } } catch (e) {} return false; };
+  /** this voice takes a silent note at any time (voice-tablet.js); the older ones close on it once his sound came (1007) */
+  const anytime = (live) => { const t = T(); return !!(live && live.model && t && t.notesAnytime && t.notesAnytime(live.model)); };
+  /** the talk's own timeline: ms since it opened + a code (numbers and letters only, never a word of his), for the review of every talk */
+  function tl(code) { if (S.tl.length < 88) S.tl.push(Math.max(0, Date.now() - S.tlAt) + " " + code); }
+  const CUSHION_KEY = "faridaCushion";
+  const cushion0 = () => { try { const v = parseFloat(localStorage.getItem(CUSHION_KEY)); return isFinite(v) ? Math.max(.25, Math.min(.8, v)) : .3; } catch (e) { return .3; } };
+
+  function makeLive(t, c, voice, system, resume) {
     const live = new GeminiLive({
-      key: c.key, models: S.models, voice: voice, system: system, tools: t.tools(""),
-      external: true, kick: kick == null ? null : kick, resume: fresh ? S.handle : "",
+      key: c.key, models: voices(), voice: voice, system: system, tools: t.tools(""),
+      external: true, kick: null, resume: resume || "",
       setupExtra: (m) => t.setupExtra(m, c.lang),
-      onResumeHandle: (h) => { S.handle = h; S.handleAt = Date.now(); },
-      onText: (role, txt) => {
-        if (S.live !== live) return;
-        if (window.MindCore) {   // build 20: what was said, for her memory (sent when the talk ends, only if she was awake)
-          MindCore.addLine(S.tr, role === "me" ? "he" : "she", txt, Date.now());
-          if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
-        }
-        if (role === "me") {
-          photoAsked(txt);
-          if (txt.trim()) { if (!S.meAt) { S.meFirst = Date.now(); S.meWords = ""; } S.meAt = Date.now(); S.meWords = (S.meWords || "") + txt; }   // 24.12: when his words last came (her reply time and the hangs count from here)
-          S.ownerSaid += txt; if (txt.trim()) S.heard = true; S.lastAct = Date.now();
-          if (!S.gated && /[\p{L}]/u.test(txt) && (S.aiAt > S.openedAt || moreThanName(S.ownerSaid))) S.real = true;   // build 22.4: he answered her
-          if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); }
-        } else if (!S.gated) { S.aiAt = Date.now(); S.aiTurn += txt; }
-      },
-      onLevel: (who, v) => { if (S.live !== live) return; if (who === "ai" && v > .01 && !S.gated) { S.aiAt = Date.now(); if (S.firstAt) { latAdd("a", Date.now() - S.firstAt); S.firstAt = 0; }
-        if (S.meAt && !S.gated) { latAdd("r", Date.now() - S.meAt); S.meAt = 0; } Face.talk(Math.min(1, v * 6)); } },
-      onTool: async (fc) => { S.toolBusy = (S.toolBusy || 0) + 1; S.meAt = 0; try { return await tool(fc); } finally { S.toolBusy--; } },
-      onTurnDone: () => { if (S.live !== live) return; S.lastAct = Date.now(); S.herDoneAt = Date.now(); if (S.gated) gateTurnDone(live); else turnDone(live); },
-      onError: (e) => { if (S.live === live) failed(e.code, e.reason, e.quota, true); },
+      onResumeHandle: (h) => { if (S.live === live) { S.handle = h; S.handleAt = Date.now(); } },
+      onText: (role, txt) => { if (S.live === live) onWords(role, txt); },
+      onLevel: (who, v) => { if (S.live === live && who === "ai" && v > .01 && !S.gated && !S.doubt) { S.aiAt = Date.now(); Face.talk(Math.min(1, v * 6)); } },
+      onTurnDone: () => { if (S.live === live) herTurnDone(live); },
+      onError: (e) => { if (S.live === live) failed(e.code, e.reason, e.quota, true); else if (S.warm && S.warm.live === live) warmLost(e.code, e.reason, e.quota); },
       onUsage: (u) => { S.tokens = (u && u.totalTokenCount) || S.tokens; },
     });
-    // her voice (Dec 19 «الكلام اللي بيقطع»): a 0.35 s cushion before the first chunk (the tablet's WebView is slower than
-    // a phone), then chunks back to back on the AudioContext clock (live.js); a cut (the server's barge-in) is counted.
-    // While the session is GATED her answers wait here, never played.
-    live.cushion = 0.35;
-    const play0 = S.play0 = live._play.bind(live);
-    live._play = (d) => { if (S.gated && S.live === live) { S.held.push(d); if (S.held.length > 600) S.held.shift(); } else play0(d); };
+    live.cancelled = {};
+    const conn0 = live._connect.bind(live);
+    live._connect = (m) => { live.trying = m; return conn0(m); };   // which voice a refusal is about
+    // her voice (Dec 19 «الكلام اللي بيقطع»): a short cushion before the first chunk, then back to back; it grows by itself
+    // on a line that cuts and is kept for the next talk (live.js's own starts at 0.45 s, the phone's)
+    live.cushionSet = true; live.cushion = cushion0();
+    const play0 = live.play0 = live._play.bind(live);
+    live._play = (d) => {
+      if (S.live !== live || live.old) return;   // the rest of an answer he talked over
+      heardHer();
+      if (S.gated || S.doubt || !live.outCtx) { S.held.push(d); if (S.held.length > 600) S.held.shift(); return; }
+      play0(d);
+    };
     const flush0 = live._flush.bind(live);
-    // 24.5 (Dec 21 «بتقطع كلامها»): why each cut: his voice was still going to Gemini (w), he talked over her (b), or
-    // nothing of his was sent (n: her own echo / the room); heartbeat `cutw` = w.b.n
+    // 24.5 (Dec 21 «بتقطع كلامها»): why each cut: he talked over her (b), his turn went on (w), nothing of his (n)
     live._flush = () => {
       if (live.sources.length) {
-        S.cuts++; const k = S.streaming ? (Date.now() - S.bargeAt < 3000 ? "b" : "w") : "n"; S.cutWhy[k]++;
-        log("her voice cut (interrupted: " + (k === "w" ? "his turn was still going" : k === "b" ? "he talked over her" : "nothing of his sent") + ")");
+        S.cuts++; const k = Date.now() - S.bargeAt < 3000 ? "b" : S.turn ? "w" : "n"; S.cutWhy[k]++; tl("cut-" + k);
+        log("her voice cut (" + (k === "w" ? "his turn went on" : k === "b" ? "he talked over her" : "nothing of his sent") + ")");
       }
-      flush0();
+      S.held = []; flush0();
     };
+    const handle0 = live._handle.bind(live);
+    live._handle = (m) => {
+      const sc = m.serverContent;
+      if (sc && live.old) {   // he talked over her: what is left of that answer is dropped until Google says it is over
+        if (sc.interrupted || sc.turnComplete) live.old = false;
+        const x = Object.assign({}, sc); delete x.modelTurn; delete x.outputTranscription; m = Object.assign({}, m, { serverContent: x });
+      }
+      if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) live.cancelled[id] = 1;
+      if (m.toolCall && m.toolCall.functionCalls) { if (S.live === live) runCalls(live, m.toolCall.functionCalls); m = Object.assign({}, m); delete m.toolCall; }
+      handle0(m);
+    };
+    // the other parts (drawings, games, faces, plug.js) speak into her talk by these two names: said in the next gap
+    live.sayWhenFree = (text, key) => { const im = S.img && Date.now() - S.img.at < 4000 ? S.img : null; S.img = null; tell(text, key, im); };
+    live.say = (text) => { tell(text, ""); };
+    live.sendImage = (data, mime) => { if (!live.ready || live.closed) return false; S.img = { data, mime: mime || "image/jpeg", at: Date.now() }; return true; };
     return live;
   }
-  const sysOf = (t, c, voice, plug) => t.prompt(voice, c.lang, c.call) + here() + (plug ? plug.contextLine() : "") + (window.Mind ? Mind.note() : "");
-  /** o.gated: the fallback (no name check possible): the session listens, her answers held until she hears her name */
+  function connectLive(live) { try { localStorage.removeItem("liveModel"); } catch (e) {} return live.connect(); }   // her own order of voices, not the last one that worked
+
+  // ---- what is said to her besides his words
+  /** something she only has to know (who came, a tool's late news): it goes silently just before his next turn */
+  function know(text, key) { if (text && S.state !== "idle") S.notes[key || "n" + Object.keys(S.notes).length] = text; }
+  function sendNotes(live) {
+    const l = Object.keys(S.notes).map((k) => S.notes[k]); S.notes = {};
+    if (!l.length || !anytime(live)) return false;   // the older voices can't take one in the middle: they do without
+    return sendJs(live, { clientContent: { turns: [{ role: "user", parts: [{ text: l.join("\n") }] }], turnComplete: false } });
+  }
+  /** something she has to say herself (the house answered, a drawing of his, a film a child picked): in the next gap only,
+   *  never while he talks, never instead of his answer, never over her own words. o.later: after his ask is answered */
+  const TELL_MS = 90000;
+  function tell(text, key, img, o) {
+    if (!text) return false;
+    S.tells = S.tells.filter((x) => !key || x.key !== key);
+    S.tells.push({ text, key: key || "", img: img || null, at: Date.now(), later: !!(o && o.later) }); if (S.tells.length > 6) S.tells.shift();
+    tellNow(); return true;
+  }
+  function tellNow() {
+    const live = S.live, now = Date.now(); S.tells = S.tells.filter((x) => now - x.at < TELL_MS);
+    const x = S.tells[0];
+    if (!x || !live || S.state !== "open" || S.gated || S.doubt || S.turn || S.waitAt || S.toolBusy || live.busy || herVoice()) return false;
+    if (window.Ears && Ears.speaking && now - x.at < 4000) return false;   // someone is talking: a moment
+    if (x.later && (now - (S.herDoneAt || 0) < 1500 || (S.cur && (S.cur.nameOnly || !S.cur.at1)))) return false;   // after «أيوه؟» it's his turn
+    S.tells.shift(); say(live, x.text, x.img); tl("tell"); return true;
+  }
+  /** her turn from a text (and a picture): she answers it with her voice */
+  function say(live, text, img) {
+    S.waitAt = S.waitReal = Date.now(); S.lastAct = Date.now(); S.cur = null;
+    if (anytime(live)) return sendJs(live, { clientContent: { turns: [{ role: "user", parts: (img ? [{ inlineData: { mimeType: img.mime, data: img.data } }] : []).concat([{ text }]) }], turnComplete: true } });
+    if (img) sendJs(live, { realtimeInput: { video: { data: img.data, mimeType: img.mime } } });
+    return sendJs(live, { realtimeInput: { text } });
+  }
+
+  // ---- his words and her answers
+  const NEAR_LATIN = /\b(h?erida|fari[dt]a?|ferida|frid[ao]|fred[dy]?a?|farita|verida)\b/i;   // «فريدة» as another language's ears write it
+  const words = (t) => String(t || "").replace(/<[^>]*>/g, " ").split(/[^\p{L}\p{M}\p{N}]+/u).filter((x) => /\p{L}/u.test(x));
+  function onWords(role, txt) {
+    if (window.MindCore) {   // build 20: what was said, for her memory (sent when the talk ends, only if she was awake)
+      MindCore.addLine(S.tr, role === "me" ? "he" : "she", txt, Date.now());
+      if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
+    }
+    if (role !== "me") { if (!S.gated) S.aiTurn += txt; return; }
+    S.ownerSaid += txt; if (txt.trim()) S.heard = true;
+    const u = S.cur; if (u) { if (!u.words) tl("w"); u.words += txt; if (u.nameOnly && moreThanName(u.words)) u.nameOnly = false; }
+    if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); return; }
+    if (S.doubt) { if (u && (nameIn(u.words) || nearMiss(u.words) || NEAR_LATIN.test(u.words))) sure("google"); return; }
+    photoAsked(txt);
+    if (BYE.test(norm(txt)) || /^\s*سلام[.!؟]?\s*$/.test(norm(txt))) S.heBye = Date.now();
+  }
+  /** her first sound of an answer: how long he waited since his last loud moment (heartbeat `lat`, third number) */
+  function heardHer() {
+    const now = Date.now(), u = S.cur; if (u) u.spoke = true;
+    if (!S.waitAt) return;
+    S.waitAt = 0; S.quietN = 0; S.answers++; tl("her");
+    if (u && !u.at1) { u.at1 = now; latAdd("r", now - S.waitReal); if (u.first) latAdd("a", now - S.openedAt); if (words(u.words).length && !u.nameOnly) S.real = true; }
+  }
+  /** a turn of hers is over and played out */
+  function herTurnDone(live) {
+    S.lastAct = S.herDoneAt = Date.now(); tl("done");
+    if (S.gated) return gateTurnDone(live);
+    S.aiTurn = "";
+    const u = S.cur;
+    if (S.waitAt && !S.turn && !S.toolBusy && u && !u.spoke && !u.tools) return quiet("no words");   // she took it as not for her
+    if (S.heBye && !S.turn && !S.waitAt && !S.toolBusy) { S.byes++; close("goodbye"); }   // he said goodbye and she answered it: her eyes close
+  }
+  /** she kept quiet on what she heard (not for her): a second time in a row ends the talk; a wake nobody confirmed ends at once */
+  function quiet(how) {
+    S.waitAt = 0; S.quiets++; S.quietN++; tl("quiet"); log("she kept quiet (" + how + ")");
+    if (S.doubt) { S.again = S.again === "yes" ? "yes" : "no"; if (S.again === "no") return notHer("kept quiet"); }
+    if (S.quietN >= 2) close("not for her");
+  }
+  /** her tools' answers. A quiet one (a face, a screen) stays quiet only if she already said something: else she says a small
+   *  word about it, so he knows she heard him. The newer voice takes `scheduling` BESIDE the answer (live.js writes it inside,
+   *  where Google never saw it: she talked again after every face) */
+  async function runCalls(live, calls) {
+    S.toolBusy = (S.toolBusy || 0) + 1; const u = S.cur; if (u) u.tools += calls.length; tl("tool");
+    let out = [];
+    try {
+      out = await Promise.all(calls.map(async (fc) => {
+        let r; try { r = await tool(fc); } catch (e) { r = "حصلت مشكلة: " + ((e && e.message) || e); }
+        const o = r && typeof r === "object" && "result" in r ? r : { result: r };
+        return { id: fc.id, name: fc.name, text: String(o.result || "ok"), quiet: o.scheduling === "SILENT", mute: fc.name === "stay_quiet" || o.mute };
+      }));
+    } finally { S.toolBusy--; }
+    if (S.live !== live) return;
+    const any = anytime(live); let owes = false;
+    const rs = out.filter((x) => !live.cancelled[x.id]).map((x) => {
+      const hush = x.mute || (x.quiet && (!u || u.spoke)); if (!hush) owes = true;
+      const f = { id: x.id, name: x.name, response: { result: x.quiet && !hush ? x.text + ". قولي كلمة صغيرة خفيفة عليها بس." : x.text } };
+      if (any && hush) f.scheduling = "SILENT";
+      return f;
+    });
+    if (!rs.length) return;
+    sendJs(live, { toolResponse: { functionResponses: rs } });
+    if (owes) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } else if (S.waitAt && u) S.waitAt = 0;
+  }
+
+  // ---- her name, heard twice (Dec 22 «بتتكلم من غير ماحد ينادي اسمها»): the quick hearing knows which name to expect, so
+  //      it also finds it in a TV's babble. The talk opens on it, but no sound of hers comes out and no tool runs until it is
+  //      heard again: by her NAS without the hint (it does that anyway, farida/again) or in Google's own words
+  const DOUBT_MS = 3500;
+  function sure(by) {
+    if (!S.doubt) return;
+    S.doubt = false; S.dbt[by === "trust" ? "trust" : "yes"]++; S.sureBy = by; tl("sure-" + by); log("her name is sure (" + by + ")");
+    const live = S.live, l = S.held.splice(0); if (live && live.play0 && live.outCtx) l.forEach((d) => live.play0(d)); else S.held = l;
+    if (S.cur && S.cur.words) { photoAsked(S.cur.words); if (BYE.test(norm(S.cur.words))) S.heBye = Date.now(); }
+  }
+  function notHer(why0) {
+    if (!S.doubt) return;
+    S.doubt = false; S.held = []; S.dbt.no++; S.tr = []; tl("not-her"); log("not her name after all (" + why0 + "): nothing said");
+    close("not her name");
+  }
+  async function askAgain(id, live) {
+    let r = null; try { r = await nasGet("farida/again?id=" + encodeURIComponent(id), 7000); } catch (e) {}
+    if (S.live !== live || !S.doubt) return;
+    if (r && r.name === true) { S.again = "yes"; return sure("nas"); }
+    S.again = r && r.name === false ? "no" : "?";
+    doubtNow();
+  }
+  /** what is known so far decides (each answer, and every 200 ms while in doubt) */
+  function doubtNow() {
+    if (!S.doubt || S.state !== "open") return;
+    const u = S.cur, w = u ? words(u.words) : [], ours = w.filter((x) => /[\u0600-\u06FF]/.test(x)).length, wait = S.waitReal && !S.turn ? Date.now() - S.turnAt : 0;
+    const other = ours >= 2 && !S.turn;   // real words of ours without her name in them
+    if (S.again === "no" && (other || wait > 2000)) return notHer(other ? "both" : "the second hearing");
+    if (S.again === "?" && other) return notHer("Google's words");
+    if (wait > DOUBT_MS) return sure("trust");   // nobody could tell: the first hearing counts
+  }
+
+  // ---- his turns (turn.js): from his first word (a little before it) until he stops, whatever the TV does behind him
+  function beginTurn(from, first) {
+    const live = S.live; if (!live || S.turn || !window.Ears || !window.FaridaTurn) return false;
+    const n = Ears.n, kind = Ears.levelKind ? Ears.levelKind() : "post"; from = Math.max(Math.min(from, n), Ears.oldest());
+    if (kind !== S.kind) { S.kind = kind; S.hisLv = S.roomLv = null; }
+    if (S.roomLv == null) S.roomLv = FaridaTurn.room(Ears.levels(from - 100, from - 5, kind));
+    if (live.busy || live.speaking || live.remainingMs > 0) { live.old = !!live.busy; live._flush(); }
+    sendNotes(live);
+    sendJs(live, { realtimeInput: { activityStart: {} } });
+    const u = S.cur, more = !!(u && !u.at1 && S.waitAt && !u.tools);   // he goes on before she answered: the same ask
+    if (!more) S.cur = { first: !!first, nameOnly: !!(first && S.nameOnly), words: "", from, tools: 0, spoke: false, at1: 0 };
+    S.turn = { from, next: from, kind, hot: -1, his: null }; S.turns++;
+    S.streaming = true; S.waitAt = 0; S.waitReal = 0; S.barge = null; S.lastAct = Date.now(); tl("he");
+    pump(); return true;
+  }
+  /** his sound to Google, and is he done? */
+  function pump() {
+    const live = S.live, t = S.turn; if (!live || !t || S.state !== "open" || !window.Ears) return;
+    const n = Ears.n; if (t.next < Ears.oldest()) t.next = Ears.oldest();
+    let sent = 0;
+    while (n - t.next >= 5) { if (live.feed(Ears.frames(t.next, t.next + 5))) sent += 5; t.next += 5; }
+    if (sent) { const b = budget(); b.audioMs += sent * 20; saveBudget(b); }
+    if (n - t.from < 10) return;
+    const u = S.cur, j = FaridaTurn.judge(Ears.levels(t.from, n, t.kind), { his: S.hisLv, room: S.roomLv,
+      nameOnly: !!(u && u.nameOnly && t.hot < (S.nameTo || 0) + 15) });
+    t.his = j.his; t.hot = j.hot < 0 ? -1 : t.from + j.hot;
+    if (j.done) endTurn(j.done);
+  }
+  function endTurn(how) {
+    const live = S.live, t = S.turn; if (!t) return;
+    const n = Ears.n; while (n > t.next) { const to = Math.min(n, t.next + 5); live.feed(Ears.frames(t.next, to)); t.next = to; }
+    sendJs(live, { realtimeInput: { activityEnd: {} } });
+    S.turn = null; S.streaming = false; S.sendFrom = n; if (how === "cap") S.caps++;
+    if (t.his != null) S.hisLv = t.his;
+    S.turnAt = S.waitAt = S.lastAct = Date.now(); S.waitReal = S.waitAt - (t.hot < 0 ? 0 : (n - t.hot) * 20); tl("end-" + how);
+    log("his turn: " + Math.round((n - t.from) / 5) / 10 + " s (" + how + ")");
+  }
+  /** a talk is open and he isn't in a turn: did he start one? His own level (from his turns before) keeps the TV out */
+  function listen() {
+    const live = S.live, n = Ears.n; if (!live) return;
+    if (herVoice()) {   // her own voice in the room: only a clearly louder one, held, is him
+      const b = S.barge;
+      if (b && Ears.speaking && Ears.burstMs() >= BARGE_MS && loudAsHim(b.from, n)) { S.bargeAt = Date.now(); log("he talks over her"); beginTurn(b.from); return; }
+      if (!(b && Ears.speaking)) S.sendFrom = n;   // her echo never goes
+      return;
+    }
+    if (n % 3) return;
+    const lo = Math.max(S.sendFrom, n - 150, Ears.oldest()), kind = Ears.levelKind ? Ears.levelKind() : "post";
+    if (kind !== S.kind) { S.kind = kind; S.hisLv = S.roomLv = null; }
+    const b = FaridaTurn.onset(Ears.levels(lo, n, kind), { his: S.hisLv, room: S.roomLv, slack: S.waitAt ? 7 : faceNow() ? 16 : 10 });
+    if (b > 0) { beginTurn(Math.max(lo, n - b - 15)); return; }
+    if (S.hisLv == null && S.roomLv == null && Ears.speaking && Ears.burstMs() >= 200) { beginTurn(Math.max(lo, n - Math.ceil(Ears.burstMs() / 20) - 15)); return; }
+    if (!Ears.speaking && n % 48 === 0) { const r = FaridaTurn.room(Ears.levels(Math.max(lo, n - 150), n, kind)); if (r != null) S.roomLv = r; }
+  }
+  function loudAsHim(from, to) { const x = FaridaTurn.level(Ears.levels(from, to, S.kind || "post")); return S.hisLv == null || x == null || x >= S.hisLv - 8; }
+
+  // ---- a talk opens
+  /** who and when: in the setup of a session made now, and again as a silent note when a ready one is taken */
+  const nowOf = (plug) => here() + (plug ? plug.contextLine() : "");
+  const sysOf = (t, c, voice, plug) => t.prompt(voice, c.lang, c.call) + nowOf(plug) + (window.Mind ? Mind.note() : "");
+  /** o.gated: the fallback (no name check possible): the session listens, her answers held until she hears her name
+   *  o.doubt / o.hit: her name heard once so far (farida/again?id=hit says the second hearing) · o.nameOnly, o.nameTo */
   async function open(from, kick, why0, o) {
     o = o || {};
     if (S.state !== "idle") return false;
@@ -496,78 +729,71 @@
     if (window.FaridaAsleep) { log("no session: the screen is off (asleep)"); return false; }   // 22.5
     const w = mood();
     if (w && !(o.pastBackoff && w === "backoff")) { log("no session: " + w); return false; }   // build 23: her name may try once a minute while backing off
-    const b = budget();
-    // the backoff hides the day's minutes / talks in why(): her name past a backoff still keeps them
-    if (o.pastBackoff && (b.openMs >= BUDGET.audioMin * 60000 || b.sessions >= BUDGET.sessions)) { log("no session: today's minutes / talks are used"); return false; }
+    const b = budget(), re = why0 === "reconnect";
     if (o.gated && (b.gated >= BUDGET.gated || (b.gated >= BUDGET.gated - GATE_RESERVE && !(window.Faces && Faces.here)))) { log("no gated session: today's are used"); return false; }
-    if (o.gated) b.gated++; else b.sessions++;
-    const rk = o.gated ? "g" : why0 === "tap" ? "t" : why0 === "her name" ? "n" : why0 === "greet" ? "h" : "o";   // 22.3: why each talk opened (heartbeat `sw`)
-    b.sw = b.sw || {}; b.sw[rk] = (b.sw[rk] || 0) + 1;
-    saveBudget(b);
-    const t = T(), c = S.conf, voice = c.voice || S.voice;
-    S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; S.real = (why0 === "her name" && moreThanName(S.wakeText)) || why0 === "reconnect"; S.openWhy = why0 || ""; S.wakeText = "";
+    if (!re) {
+      if (o.gated) b.gated++; else b.sessions++;
+      const rk = o.gated ? "g" : why0 === "tap" ? "t" : why0 === "her name" ? "n" : why0 === "greet" ? "h" : "o";   // 22.3: why each talk opened (heartbeat `sw`)
+      b.sw = b.sw || {}; b.sw[rk] = (b.sw[rk] || 0) + 1; saveBudget(b);
+    }
+    const t = T(), c = S.conf, voice = c.voice || S.voice, plug = window.FaridaPlug;
+    S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; if (!re) S.real = false; S.openWhy = why0 || ""; S.openO = o;
     if (why0 === "tap") S.nrAt = [];   // his touch: someone is here, her name is trusted again
-    // 24.6: each talk starts with no command sent yet (the reset sat inside the comment above since build 9, so a request
-    // repeated in a later talk was refused as «already sent», the phone's sentCmds is per call too)
-    if (why0 !== "reconnect") { S.ownerSaid = ""; S.sentCmds = []; }
-    S.readyAt = 0; S.herBarge = false; S.eosHold = false; S.eosDue = false;
-    S.streaming = from != null; S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
-    S.gated = !!o.gated; S.gateText = ""; S.held = []; S.aiTurn = ""; S.turnAt = 0; S.barge = null;
-    S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home";   // build 20: the talk for her memory
+    // 24.6: each talk starts with no command sent yet (a request repeated in a later talk isn't «already sent»)
+    if (!re) { S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.hisLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; }
+    S.nameOnly = why0 === "her name" && (o.nameOnly != null ? !!o.nameOnly : !moreThanName(S.wakeText)); S.nameTo = o.nameTo || from || 0; S.wakeText = "";
+    S.readyAt = 0; S.herDoneAt = 0; S.turn = null; S.streaming = false; S.waitAt = S.waitReal = 0; S.quietN = 0; S.nudged = false; S.notes = {}; S.roomLv = null; S.img = null;
+    S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
+    S.gated = !!o.gated; S.gateText = ""; S.held = []; S.aiTurn = ""; S.turnAt = 0; S.barge = null; S.lastFrom = from;
+    S.doubt = !!o.doubt && !S.gated; S.again = ""; S.sureBy = S.doubt ? "" : "first";
     if (!S.gated) { S.awake = true; S.asleep = false; }
-    eyes(); dot(S.gated ? "listen" : "cloud");
-    const fresh = S.handle && Date.now() - S.handleAt < HANDLE_MS;
-    const plug = window.FaridaPlug, plugLater = plug && !S.gated ? plug.laterHint() : null;   // build 9 (plug.js): what waited for her name
-    const hadSocial = S.onWake.some((x) => Date.now() - x.at < 10 * 60000);   // 24.8: a warm session doesn't carry these
-    const extra = S.gated ? gateNote(aiName(voice)) : awakeNote(why0) + socialNote() + (plugLater ? plugLater.text : "");
-    // 24.8: her name heard and a session already connected for it (warmUp) while the NAS checked: taken as it is
-    const wm = S.warm, take = !!(wm && !S.gated && why0 === "her name" && !S.spotYes && !hadSocial && !(plugLater && plugLater.n) && Date.now() - wm.at < WARM_MS);
-    if (wm && !take) dropWarm("not taken (" + (why0 || "speech") + ")");
-    if (take) S.warm = null;
-    const live = S.live = take ? wm.live : makeLive(t, c, voice, sysOf(t, c, voice, plug) + extra, kick, fresh);
-    log("open (" + (why0 || "speech") + ")" + (S.gated ? " gated" : "") + (fresh ? " resume" : ""));
+    eyes(); dot(S.gated ? "listen" : "cloud"); tl("open-" + (o.gated ? "gated" : String(why0 || "speech").replace(/[^a-z]+/g, "-")));
+    let wm = S.warm; const take = !!(wm && wm.ok !== false && !S.gated && !re);
+    if (wm && !take) dropWarm("not taken"); else if (take) S.warm = null;
+    const later = S.gated ? "" : laterText(plug);   // what waited for her name: said after his first ask is answered
     try { NAT && NAT.audioMode && NAT.audioMode(true); } catch (e) {}
-    const t0 = Date.now();
-    const ok = take ? (wm.ok != null ? wm.ok : await wm.p) : await live.connect();
-    if (take) { S.warmUsed++; log("open: the warm session (connected " + (wm.ok ? "already" : "while waiting") + ")"); }
+    const t0 = Date.now(), resume = re && S.handle && Date.now() - S.handleAt < HANDLE_MS ? S.handle : "";
+    let live = S.live = take ? wm.live : makeLive(t, c, voice, sysOf(t, c, voice, plug) + (S.gated ? gateNote(aiName(voice)) : ""), resume);
+    log("open (" + (why0 || "speech") + ")" + (S.gated ? " gated" : "") + (take ? " ready" : "") + (S.doubt ? " in doubt" : ""));
+    if (S.doubt && o.hit) askAgain(o.hit, live);
+    let ok = take ? (wm.ok != null ? wm.ok : await wm.p) : await connectLive(live);
     if (S.live !== live) return false;
+    if (!ok && take) {   // the ready one wasn't: a new one at once
+      const dead = live; live = S.live = makeLive(t, c, voice, sysOf(t, c, voice, plug), ""); try { dead.closed = true; dead.stop(); } catch (e) {}
+      if (dead.quotaHit) aside(dead.trying, Date.now() + ASIDE_MS); live.old = false; if (S.doubt && o.hit) askAgain(o.hit, live);
+      ok = await connectLive(live); if (S.live !== live) return false;
+    } else if (take) { S.warmUsed++; tl("ready"); }
     if (!ok) { failed(0, live.lastError || "", live.quotaHit, false); return false; }
+    S.state = "open"; S.fails = Math.min(S.fails, 1); S.netDown = false; S.countFrom = S.readyAt = Date.now(); S.lastModel = live.model;
+    latAdd("c", Date.now() - t0); tl("up-" + modelCode(live.model));
+    if (S.offWhy === "backoff") { S.offUntil = 0; S.offWhy = ""; }   // build 23: her name got through while backing off: Live works again
+    if (take && ok) { S.notes.now = nowOf(plug).trim(); if (window.Mind) { const mn = Mind.note(); if (mn !== wm.mind) S.notes.mind = mn.trim(); } }
+    if (kick) { const nw = Object.keys(S.notes).map((k) => S.notes[k]).join("\n"); S.notes = {}; S.waitAt = S.waitReal = Date.now(); sendJs(live, { clientContent: { turns: [{ role: "user", parts: [{ text: (nw ? nw + "\n\n" : "") + kick }] }], turnComplete: true } }); }
+    if (from != null) beginTurn(from, why0 === "her name");
     await live.begin();
     if (S.live !== live) return false;
-    S.state = "open"; S.fails = Math.min(S.fails, 1); S.netDown = false; S.countFrom = S.readyAt = Date.now();
-    latAdd("c", Date.now() - t0); S.firstAt = why0 === "her name" ? Date.now() : 0;   // 24.8: how long the connect took / her first sound
-    if (S.offWhy === "backoff") { S.offUntil = 0; S.offWhy = ""; }   // build 23: her name got through while backing off: Live works again
-    log("open: " + live.model); S.lastModel = live.model;
-    pump();
+    if (!S.gated && !S.doubt && S.held.length) S.held.splice(0).forEach((d) => live.play0(d));   // a sound that came before her speaker was ready
+    log("open: " + live.model + ", " + (Date.now() - S.openedAt) + " ms");
     poll();
-    if (!S.gated) {
-      const un = houseOk() ? S.unsaid.splice(0) : []; un.forEach((x) => live.sayWhenFree(x));
-      if (plug) {   // build 9: what the first turn's hint held is taken now; anything newer (or a gated start woken while opening) follows
-        if (plugLater) plugLater.done();
-        const more = plug.laterHint(); if (more.n) { live.sayWhenFree(more.text.trim(), "plug-later"); more.done(); }
-        plug.emit("open", { why: why0 || "speech" });
-      }
-    }
+    if (!S.gated) { if (later) tell(later, "later", null, { later: true }); if (plug) plug.emit("open", { why: why0 || "speech" }); }
     return true;
+  }
+  const modelCode = (m) => (/gemini-4/.test(m || "") ? "v4" : /09-2025/.test(m || "") ? "v09" : /12-2025/.test(m || "") ? "v12" : "vx");
+  /** what waited while she was asleep: the house's answers to his commands, faces.js's words, the parts' (plug.js) */
+  function laterText(plug) {
+    const l = houseOk() ? S.unsaid.splice(0) : [], now = Date.now();
+    S.onWake.filter((x) => now - x.at < 10 * 60000).forEach((x) => l.push(x.kick)); S.onWake = [];
+    if (plug) { const p = plug.laterHint(); if (p && p.n) { l.push(p.text.trim()); p.done(); } }
+    return l.length ? "(حاجات حصلت وإنتي ساكتة. لو لسه تنفع قوليها دلوقتي بخفة، في جملة أو اتنين بس:)\n" + l.join("\n") : "";
   }
 
   const aiName = (voice) => { const fv = FV(); return fv && fv.aiName ? fv.aiName(voice || (S.conf && S.conf.voice) || S.voice) : "فريدة"; };
   function gateNote(nm) {
     return `\n\n(مهم جدًا: إنتي في البيت والناس بتتكلم حواليكي، وممكن تلفزيون شغال. ماتردّيش ولا تقولي ولا كلمة ولا تنادي أي أداة غير لما حد يناديكي باسمك «${nm}». لو الكلام مش ليكي اسكتي خالص. بعد ما يناديكي كمّلي الكلام معاه عادي من غير ما يحتاج يقول اسمك تاني.)`;
   }
-  function awakeNote(why0) {
-    if (why0 === "greet") return "\n\n(إنتي اللي بدأتي الكلام: شفتي حد تعرفيه قدامك، سلّمي عليه وبس. لو رد عليكي كمّلي معاه عادي، ولو ماردش اسكتي.)";
-    if (why0 === "her name" && S.spotYes) return "\n\n(لسه نادالك باسمك وإنتي قلتيله «نعم؟» بصوتك خلاص. لو قال اسمك بس، متقوليش حاجة واستني كلامه؛ لو طلب حاجة ردّي عليها على طول. بعد كده الكلام بينكم عادي من غير ما يقول اسمك تاني، لحد ما يودّعك أو يسكت.)";
-    return why0 === "tap" ? "" : "\n\n(لسه نادالك باسمك: ردّي عليه على طول. بعد كده الكلام بينكم عادي من غير ما يقول اسمك تاني، لحد ما يودّعك أو يسكت.)";
-  }
-  /** what happened while she couldn't talk (a greeting by name, «انت مين؟», «خلاص عرفتك»): said in her first answer */
-  function socialNote() {
-    const now = Date.now(), l = S.onWake.filter((x) => now - x.at < 10 * 60000); S.onWake = [];
-    return l.length ? "\n\n(حاجات حصلت قبل ما ينادوكي، قوليها في أول ردك بخفة لو لسه تنفع:)\n" + l.map((x) => x.kick).join("\n") : "";
-  }
-  /** faces.js: something to say about who's in front. Said now only inside a talk; otherwise at her next wake. */
+  /** faces.js: something to say about who's in front. Said now only inside a talk; otherwise after his first ask of her next one. */
   function social(kick, key) {
-    if (S.state === "open" && S.awake && S.live) { S.live.sayWhenFree(kick, key); return true; }
+    if (S.state === "open" && S.awake && S.live) { tell(kick, key); return true; }
     S.onWake = S.onWake.filter((x) => (!key || x.key !== key) && Date.now() - x.at < 10 * 60000);
     S.onWake.push({ kick, key, at: Date.now() }); if (S.onWake.length > 4) S.onWake.shift();
     return false;
@@ -576,7 +802,7 @@
    *  speaks only when called»: a greeting is said ALOUD now: inside a talk when one is open, else a short talk of her own
    *  (why "greet"; nobody answers = closed 7 s after her words, 0 minutes, 22.4). → true when it is being said */
   async function hello(kick) {
-    if (S.state === "open" && S.awake && S.live) { S.live.sayWhenFree(kick, "greet"); return true; }
+    if (S.state === "open" && S.awake && S.live) { tell(kick, "greet"); return true; }
     if (S.state !== "idle" || writing() || window.FaridaAsleep || night()) return false;
     if (S.tune.greet === false) return false;   // 24.7: his phone turned her greetings aloud off
     try { return !!(await open(null, kick, "greet")); } catch (e) { return false; }
@@ -586,18 +812,9 @@
     if (S.awake && !S.gated) return;
     S.gated = false; S.awake = true; S.asleep = false; S.called++;
     faceCall("heard");   // build 23: her eyes say she heard her name
-    log("awake: " + how);
-    const h = S.held.splice(0); if (S.play0) h.forEach((d) => S.play0(d));
-    const live = S.live;
-    if (live) {
-      if (houseOk()) S.unsaid.splice(0).forEach((x) => live.sayWhenFree(x));   // build 9 (office.js): at work, the house's news only with his face
-      const sn = socialNote(); if (sn) live.sayWhenFree(sn.trim(), "social");
-      const plug = window.FaridaPlug;   // build 9 (plug.js): what waited for her name; only on an open socket (else open() says it)
-      if (plug && S.state === "open") {
-        const lh = plug.laterHint(); if (lh.n) { live.sayWhenFree(lh.text.trim(), "plug-later"); lh.done(); }
-        plug.emit("open", { why: how });
-      }
-    }
+    log("awake: " + how); tl("awake");
+    const live = S.live, plug = window.FaridaPlug, h = S.held.splice(0); if (live && live.play0) h.forEach((d) => live.play0(d));
+    if (live && S.state === "open") { const later = laterText(plug); if (later) tell(later, "later", null, { later: true }); if (plug) plug.emit("open", { why: how }); }
     eyes(); dot("cloud");
   }
   /** a gated turn ended: not for her = dropped (a moment for a late transcript first) */
@@ -608,53 +825,37 @@
       S.held = []; S.gateText = "";
     }, 700);
   }
-  /** her turn ended: a goodbye of hers («مع السلامة») ends the talk even if she didn't call end_call */
-  function turnDone(live) {
-    const said = norm(S.aiTurn); S.aiTurn = "";
-    if (S.awake && BYE.test(said)) {
-      if (keepTalk()) { S.byeKept = (S.byeKept || 0) + 1; log("she said goodbye, but nobody said goodbye to her and someone is in front: the talk stays (" + S.byeKept + ")"); return; }
-      log("she said goodbye"); setTimeout(() => { if (S.live === live) close("goodbye"); }, live.remainingMs + 600);
-    }
-  }
-  // Dec 22 (he said «كل م ليان بنتي الصغيره تقولها العبي معايا اشكال بوشك تقولها مع السلامه»): a child's words she
-  // didn't catch were taken as «not for me» → end_call / «مع السلامة». A talk somebody in front of her is in, whose last
-  // words (in the last 40 s) weren't a goodbye or a «that's it», never ends by her: she asks again or plays instead.
-  const HE_BYE = /سلام|باي|bye|تصبح|تصبحي|خلاص|كفايه|شكرا|متشكر|ميرسي|يلا بينا|اقفلي|نامي|اسكتي|مش عايز|مش عايزه/;
-  function keepTalk() {
-    if (!faceNow()) return false;
-    const he = (S.tr || []).filter((l) => l.r === "he").slice(-1)[0];
-    if (!he || Date.now() - he.at > 40000) return false;
-    return !HE_BYE.test(norm(he.t));
-  }
 
   // who is in front (faces.js): in her prompt at the start, and a short note when it changes during a talk
   function here() { const x = window.Faces ? Faces.context() : ""; return x ? "\n\n(من عينيك على التابلت، دي معلومة ليك مش كلام تقوليه:)\n" + x : ""; }
-  if (window.Faces) Faces.on("here", (x) => {
-    if (S.state !== "open" || !S.live || !S.awake) return;
-    S.live.sayWhenFree("(معلومة من عينيك، ماترديش عليها بكلام: " + (x || "مفيش حد قدامك دلوقتي") + ")", "here");
+  if (window.Faces) Faces.on("here", (x) => {   // she only knows it (before Dec 22 it was a text she answered: she talked by herself)
+    if (S.state === "open" && S.live && S.awake) know("(من عينيك، معلومة بس: " + (x || "مفيش حد قدامك دلوقتي") + ")", "here");
   });
 
   function close(why0) {
     const live = S.live; if (!live) return;
-    countOpen(); S.countFrom = 0;
-    S.meAt = 0; S.meWords = ""; S.meFirst = 0; S.herDoneAt = 0;   // night 1 (review): his words never carry into the next talk (no stale hang / nudge)
-    const wasAwake = S.awake;
-    if (why0 === "no reply") { S.nr++; if (S.openWhy === "her name") { S.nrAt.push(Date.now()); S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); } }
+    countOpen(); S.countFrom = 0; tl("close-" + String(why0 || "").replace(/[^A-Za-z0-9]+/g, "-").slice(0, 30));
+    const wasAwake = S.awake, back = /^again/.test(why0 || "");   // «again»: the connection broke, the same talk goes on
+    // nobody answered her: counted against her name only when nothing confirmed it (a real «فريدة» with nothing after it is his right)
+    if (why0 === "no reply") { S.nr++; if (S.openWhy === "her name" && S.sureBy === "trust") { S.nrAt.push(Date.now()); S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); } }
     // build 20: a talk she was awake for goes to her memory (his words and hers, who was in front, home or work)
-    if (wasAwake && why0 !== "shush" && window.Mind && S.tr && S.tr.length) {
-      try { Mind.talked({ lines: S.tr, who: S.trWho, place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000 }); } catch (e) { log("mind: " + e.message); }
+    if (wasAwake && !back && why0 !== "shush" && window.Mind && S.tr && S.tr.length) {
+      try { Mind.talked({ lines: S.tr, who: S.trWho, place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000, log: S.tl }); } catch (e) { log("mind: " + e.message); }
     }
-    S.tr = [];
-    S.live = null; S.state = "idle"; S.streaming = false; S.gated = false; S.held = []; S.awake = false; S.barge = null; S.lastEnd = why0;
+    if (!back) S.tr = [];
+    S.live = null; S.state = "idle"; S.streaming = false; S.gated = false; S.doubt = false; S.held = []; S.awake = false; S.barge = null; S.lastEnd = why0;
+    S.turn = null; S.waitAt = 0; S.notes = {}; S.img = null; if (!back) { S.tells = []; S.cur = null; }
+    try { localStorage.setItem(CUSHION_KEY, String(Math.max(.25, Math.min(.8, live.gaps ? live.cushion : live.cushion - .03)))); } catch (e) {}   // a line that cut starts with more next time
     // the talk is over: her eyes close until her name; 24.9 («بتنام كتير»): not while someone is in front (seen ≤ 2 min)
-    if (wasAwake && why0 !== "shush" && !faceNow() && !seenWithin(120000)) { S.asleep = true; S.sleepWhy = "talk over"; }
+    if (wasAwake && !back && why0 !== "shush" && !faceNow() && !seenWithin(120000)) { S.asleep = true; S.sleepWhy = "talk over"; }
+    if (why0 === "goodbye" && !S.asleep) { S.asleep = true; S.sleepWhy = "talk over"; }   // agreed: a goodbye closes her eyes (a face in front opens them again)
     try { live.stop(); } catch (e) {}
     if (live.audioIn > 0) S.fails = 0;
     try { NAT && NAT.audioMode && NAT.audioMode(false); } catch (e) {}
     if (window.Ears) Ears.boost = 0;
     log("close (" + why0 + ")" + (live.audioIn ? " audio " + live.audioIn : "") + (wasAwake && why0 !== "shush" ? ", asleep" : ""));
     lastMood = null; mood(); minutes();
-    if (window.FaridaPlug) FaridaPlug.emit("close", { why: why0 });   // build 9 (plug.js)
+    if (window.FaridaPlug && !back) FaridaPlug.emit("close", { why: why0 });   // build 9 (plug.js)
   }
 
   /** the «shh» gesture (shush.js): stop at once, mid-word. The session's socket and both its audio contexts are closed
@@ -686,80 +887,35 @@
   }
   /** her heartbeat's `gq`: min.all.ses.code.daily.HHMM.n, or - */
   function gqBeat() { const o = gqGet(); return o ? [o.min, o.all, o.ses, o.code, o.d, o.at, o.n].join(".") : "-"; }
-  /** a refusal / drop: quota for today → off till 10:00 Cairo; 1011 / 429 / no answer → back off 1, 2, 5, 10 min */
+  /** a refusal / drop. Dec 22: Google's limit on one voice puts only that voice to rest and the talk goes on with the next
+   *  one at once (each has its own limit); a talk that broke comes back once by itself, with what he was saying; only then
+   *  she backs off (1, 2, 5, 10 min; the day's limit on every voice: till 10:00 Cairo) */
   function failed(code, reason, quota, wasOpen) {
     reason = String(reason || "");
-    log("failed " + code + " " + reason.slice(0, 80) + (quota ? " quota" : ""));
+    const live = S.live, model = live ? (wasOpen ? live.model : live.trying) : "", now = Date.now();
+    log("failed " + code + " " + reason.slice(0, 80) + (quota ? " quota" : "") + (model ? " " + model : "")); tl("fail-" + code);
     const daily = /per.?day|daily|PerDay|RPD|requests per day/i.test(reason);
-    if (quota || daily) gqKeep(code, daily);   // 24.22: Google's own limit, kept
-    if (code === 1007 && S.handle) { S.handle = ""; }   // a stale resumption: the next one starts fresh
-    if (code === 1000 || (wasOpen && code === 1006 && !quota)) { close("closed " + code); return; }
-    // 24.6 (like the phone's call: reconnect / retry before giving up): a talk dropped by Google (1011 …) or a connect
-    // that failed comes back once at once (1.5 s, the same context through her resume handle); only a second failure
-    // within a minute backs off
-    if (!quota && !daily && Date.now() - (S.retryAt || 0) > 60000 && S.openWhy !== "gated" && !S.gated && code !== 1007 &&
-        !(code === 0 && !wasOpen && /network|fetch|offline/i.test(reason))) {
-      S.retryAt = Date.now(); S.retries = (S.retries || 0) + 1;
-      const k = wasOpen ? "(الكلام قطع ثانية ورجع: كمّل من مكان ما كنا من غير ما تقول إنه قطع، ولو كان دوره هو استنى بس)" : null;
-      const why0 = S.openWhy;
-      close("failed " + code + ", once more");
-      setTimeout(() => { if (S.state === "idle") open(null, k, wasOpen ? "reconnect" : why0 || "retry"); }, 1500);
+    if (quota || daily) { gqKeep(code, daily); aside(model, daily ? nextReset() : now + ASIDE_MS); }   // 24.22: Google's own limit, kept
+    if (code === 1007 || !wasOpen) S.handle = "";   // a stale resumption: the next one starts fresh
+    if (code === 1000) { close("closed " + code); return; }
+    const other = (quota || daily) && voices().length > 0, noNet = code === 0 && !wasOpen && /network|fetch|offline/i.test(reason);
+    if (other || (!quota && !daily && !S.gated && !noNet && now - (S.retryAt || 0) > 60000)) {
+      if (!other) S.retryAt = now;
+      S.retries = (S.retries || 0) + 1;
+      // his words that got no answer yet go again from their start (they are still in her ears' ring); nothing is said about the break
+      const u = S.cur, o = Object.assign({}, S.openO || {}, { hit: S.doubt ? (S.openO || {}).hit : null, doubt: S.doubt }), why0 = S.openWhy;
+      const from = S.turn ? S.turn.from : u && !u.at1 && S.waitAt ? u.from : wasOpen ? null : S.lastFrom;
+      if (u && from != null) u.words = "";
+      close("again: " + code);
+      setTimeout(() => { if (S.state === "idle") open(from, null, wasOpen ? "reconnect" : why0 || "retry", o); }, other ? 50 : 600);
       return;
     }
     if (!wasOpen && !quota && (code === 0 || code === 1006) && !/quota|key|permission|denied/i.test(reason)) S.netDown = true;   // no answer at all: no internet
-    if (!quota && !daily) S.netSlowAt = Date.now();   // night 1: her written answers go to the house sooner for 5 min
+    if (!quota && !daily) S.netSlowAt = now;   // night 1: her written answers go to the house sooner for 5 min
+    if (wasOpen && code === 1006 && !quota) { close("closed " + code); return; }
     if (daily) { S.offUntil = nextReset(); S.offWhy = "day"; }
-    else { const m = BACKOFF[Math.min(S.fails, BACKOFF.length - 1)]; S.fails++; S.offUntil = Date.now() + m * 60000; S.offWhy = "backoff"; }
+    else { const m = BACKOFF[Math.min(S.fails, BACKOFF.length - 1)]; S.fails++; S.offUntil = now + m * 60000; S.offWhy = "backoff"; }
     close("failed " + code);
-  }
-
-  // his voice to Gemini. 24.6 (Dec 21, the tablet vs the phone: «بتقطع كلامه / بترد متأخر»): in a real talk the mic goes
-  // to Gemini ALL the time, silence included, like the phone's call, and Gemini's own VAD decides when he is done (a
-  // pause in his sentence no longer ends his turn, and no 1.2 s local tail before she answers). Only her own voice is
-  // held back (the echo of her speaker must not cut her): while she speaks nothing is sent unless he talks over her.
-  // A gated session (the fallback with no name check) keeps the old way: his bursts only, until 1.2 s of quiet.
-  function pump() {
-    const live = S.live;
-    if (live && S.state === "open" && !S.gated && window.Ears) return pumpAll(live);
-    if (!live || S.state !== "open" || !S.streaming || !window.Ears) return;
-    const n = Ears.n; let from = Math.max(S.sendFrom, Ears.oldest());
-    const quiet = !Ears.speaking && Date.now() - Ears.lastSpeech > STREAM_TAIL_MS;
-    let sent = 0;
-    while (n - from >= 5 || (quiet && n > from)) {
-      const to = Math.min(n, from + 5);
-      if (live.feed(Ears.frames(from, to))) sent += to - from;
-      from = to;
-    }
-    S.sendFrom = from;
-    if (sent) { const b = budget(); b.audioMs += sent * 20; saveBudget(b); }
-    if (quiet) { live.endAudio(); S.streaming = false; S.turnAt = Date.now(); log("his turn sent"); }
-  }
-  function pumpAll(live) {
-    const n = Ears.n, her = herVoice();
-    if (!her) S.herBarge = false;
-    if (her && !S.herBarge) { S.sendFrom = n; return; }   // her echo: dropped, never sent
-    // Dec 22 (he said «ال response time فالتابلت فالرد بطئ جدااااا»): after his words the end of his turn was told to
-    // Gemini (below); the room's quiet that follows is held back until he speaks again (300 ms before it go too)
-    if (S.eosHold) {
-      if (!Ears.speaking) { S.sendFrom = n; return; }
-      S.eosHold = false; S.sendFrom = Math.max(n - 15, Ears.oldest());
-    }
-    let from = Math.max(S.sendFrom, Ears.oldest()), sent = 0;
-    while (n - from >= 5) { if (live.feed(Ears.frames(from, from + 5))) sent += 5; from += 5; }
-    S.sendFrom = from;
-    if (sent) { const b = budget(); b.audioMs += sent * 20; saveBudget(b); }
-    // his turn, as the room's ears hear it (for her «thinking» eyes and the idle clock; nothing is ended here)
-    if (S.streaming && !Ears.speaking && Date.now() - Ears.lastSpeech > STREAM_TAIL_MS) {
-      S.streaming = false; S.turnAt = Date.now(); S.eosDue = true; log("his turn (heard)");
-    }
-    // Dec 22: Gemini's own VAD waits for its silence, and a room (a fan, a TV, people far off) kept it waiting: 33 s
-    // (median) to her first sound after her name, 6 «hangs» in an evening. Her own ears heard him stop 1.5 s ago (a
-    // pause inside his sentence is shorter: 24.6) and no sound of hers came: his turn is ended for Gemini now
-    // (audioStreamEnd), so she answers. Heartbeat `eos`.
-    if (S.eosDue && !S.streaming && !Ears.speaking && Date.now() - Ears.lastSpeech > EOS_MS) {
-      S.eosDue = false;
-      if (!(S.aiAt >= Ears.lastSpeech) && !S.toolBusy && live.endAudio()) { S.eosHold = true; S.eos = (S.eos || 0) + 1; log("his turn ended for Gemini (" + S.eos + ")"); }
-    }
   }
 
   // ---- engagement. Inside a talk: his bursts go on to Gemini (while SHE speaks, only a clearly louder one held ≥ 0.7 s:
@@ -767,16 +923,13 @@
   //      Outside a talk: the name check on the burst's windows; only her name opens a session (the wake gate).
   const herVoice = () => !!(S.live && (S.live.speaking || S.live.remainingMs > 0 || Date.now() - S.aiAt < 400));
   function onStart(ev) {
-    if (S.state === "open") {   // inside a talk: any burst goes on
-      if (herVoice() && !S.streaming) { S.barge = ev; return; }   // decided in onFrame (louder and held)
-      if (!S.streaming) { S.streaming = true; S.sendFrom = Math.max(S.sendFrom, ev.from); }   // never a frame twice
-      S.lastAct = Date.now();
-      return;
-    }
+    if (S.state !== "idle") { S.barge = ev; return; }   // inside a talk: listen() decides, by how loud he is
     if (window.FaridaRec) { S.cand = null; return; }   // Dec 22: he is recording her name for her: nothing wakes her
     // a burst: its first window after ~2 s, then every 3.5 s (build 23)
     S.cand = { id: "b" + (++S.bursts) + "-" + (Date.now() % 1e8).toString(36), from: ev.from, at: ev.at, next: ev.from + CHECK.firstFrames, lastTo: ev.from,
       wins: 0, token: false, sent: false, ended: false };
+    // Dec 22: with somebody in front (or a voice right at her) the first look at his words is after 1.3 s, not 2: she answers sooner
+    if (faceNow() || seenWithin(60000)) S.cand.next = ev.from + CHECK.nearFrames;
   }
   function onEnd(ev) {
     S.barge = null;
@@ -793,12 +946,7 @@
   function onFrame() {
     S.speechFrames.push(Ears.speaking ? 1 : 0); if (S.speechFrames.length > 6000) S.speechFrames.shift();   // 120 s
     Ears.boost = herVoice() ? BARGE_DB : 0;   // her own voice in the room: only a clearly louder voice counts (24.6: 18 → 12 dB, 700 → 450 ms)
-    if (S.state === "open") {
-      if (S.barge && !S.streaming && Ears.speaking && Ears.burstMs() >= BARGE_MS) {   // he talks over her: he wins
-        S.streaming = true; S.herBarge = true; S.sendFrom = S.gated ? Math.max(S.sendFrom, S.barge.from) : Math.max(Ears.oldest(), S.barge.from); S.barge = null; S.bargeAt = Date.now(); S.lastAct = Date.now(); log("he talks over her");
-      }
-      pump(); return;
-    }
+    if (S.state === "open") { if (S.turn) pump(); else listen(); return; }
     if (S.state !== "idle" || !S.cand) return;
     // 24.3 (Dec 21 «double click … تسكت لكن مش تبطل تسمع او حتي تكتب عالشاشه … عشان لو انا فاجتماع»): silent = no voice;
     // she still hears her name and answers in WRITING under her eyes (wakeByName → writeTalk)
@@ -806,8 +954,9 @@
     const c = S.cand;
     if (useChecks()) {   // a long burst: a window every 3.5 s for as long as it lasts (a TV's talk too: one request at a time)
       if (c.id && Ears.n >= c.next) {
-        makeWin(c, c.wins ? Math.max(c.from, c.lastTo - CHECK.overlap) : c.from, Ears.n);
-        c.next = Ears.n + CHECK.winFrames;
+        const early = !c.wins && Ears.n - c.from < CHECK.firstFrames;   // a short first look: the next one takes it in again
+        makeWin(c, c.wins && !c.early ? Math.max(c.from, c.lastTo - CHECK.overlap) : c.from, Ears.n);
+        c.next = Ears.n + (early ? 85 : CHECK.winFrames); c.early = early;
       }
       return;
     }
@@ -885,69 +1034,67 @@
   /** her face says what her ears do (face.js; an older face.js has none of these) */
   function faceCall(f, arg) { try { const F = window.Face; if (F && typeof F[f] === "function") F[f](arg); } catch (e) {} }
 
-  // ---- 24.8 (Dec 21, «فريدة تابلت بترد ببطئ شديد»): a voice right at her (or a face in front) is being checked by her
-  //      NAS (~1 s): the Live session connects at the same time, so her name opens a talk that is already connected (the
-  //      phone's call is connected before he answers, too). Unused = closed after 12 s; ≤ 1 per 15 s, ≤ 80 a day; never
-  //      while silent / asleep / out of minutes. Heartbeat `wrm` = made.used.dropped, `lat` = connect ms . first sound ms.
-  const WARM_MS = 12000, WARM_GAP = 15000, WARM_MAX = 80;
+  // ---- a session kept ready (Dec 22 «بمجرد ماتصل بيها بترد فثواني»: the phone's call is connected before he answers). While
+  //      someone is around (a face in the last 5 min, or a voice right at her) one session waits, connected, with nothing of
+  //      the room sent to it (a tick of silence every 50 s keeps it: measured 276 s and more); her name takes it and the next
+  //      one is made when the talk ends. It costs no tokens until it is used. Never while silent, asleep, out of internet or
+  //      with the mic closed. Heartbeat `wrm` = made.used.dropped.ready(1/0).why none
+  const WARM = { nearMs: 5 * 60000, tickMs: 50000, gapMs: 4000, max: 400, life: (m) => (/2\.5/.test(m || "") ? 4 : 12) * 60000 };   // the older voices keep the time they were told at the start: renewed sooner
   const NOWARM = /[?&]nowarm\b/.test(location.search);   // tests that count her sessions
-  S.warm = null; S.warmN = 0; S.warmUsed = 0; S.warmDrop = 0; S.lat = { c: [], a: [], r: [] }; S.hangs = 0;
-  // 24.12 (Dec 21 «بيعلق كتير اوي»): a hang = his words came, then 8 s with no sound of hers and no tool running;
-  // heartbeat `hng` hangs.model; `lat` gained her reply time after his last words (third number)
-  setInterval(() => {
-    if (S.state !== "open" || S.gated || !S.meAt || S.toolBusy) return;
-    if (Date.now() - S.meAt > 8000) { S.hangs++; log("hang: no answer 8 s after his words (" + (S.live && S.live.model) + ")"); hangKind(S.live); S.meAt = 0; }
-  }, 1000);
-  // night 1 (Dec 21, `hng` 10 with no measured reply): a «hang» is one of two things. LATE = the transcript of his words
-  // came after her answer was already done (within 1.5 s of her turn's end, or while her voice still played): no hang
-  // at all. REAL = he spoke after she was done and nothing came: she gets ONE nudge (as text, the way the phone nudges
-  // an empty first turn) to answer what he just said; `saved` = her voice came within 8 s of it. Heartbeat `hgk` =
-  // real.late.nudged.saved. Never while silent / asleep / a tool runs; once per his sentence.
-  S.hk = { real: 0, late: 0, nudged: 0, saved: 0 };
-  function hangKind(live) {
-    const first = S.meFirst || S.meAt, words = norm(S.meWords || "");
-    const late = (S.herDoneAt && first - S.herDoneAt < 1500 && first >= S.herDoneAt) || (S.aiAt && S.aiAt >= first - 500) || (live && live.remainingMs > 150);
-    if (late) { S.hk.late++; return; }
-    S.hk.real++;
-    if (!live || live.closed || (window.Shush && Shush.silent) || window.FaridaAsleep || words.split(/\s+/).filter((w) => /[\p{L}]/u.test(w)).length < 2) return;
-    // only when it was surely to her: her name in it, or she was talking with him a moment ago (a TV in the room while
-    // her ears stay open is not a hang to fix: the footer tells her to keep quiet then)
-    if (!(nameIn(S.meWords || "") || (S.aiAt && first - S.aiAt < 15000))) return;
-    if (S.tune && S.tune.nudge === false) return;   // his phone turned the nudge off
-    S.hk.nudged++; log("hang: nudged");
-    const at = Date.now();
-    try { live.say("(لو الكلام اللي لسه قاله كان ليكي ومردتيش، ردي عليه دلوقتي بصوتك بالمصري وباختصار. لو مش ليكي (تلفزيون أو ناس بتتكلم مع بعض) فاسكتي.)"); } catch (e) { return; }
-    const t = setInterval(() => { if (S.aiAt > at) { S.hk.saved++; clearInterval(t); } else if (Date.now() - at > 8000) clearInterval(t); }, 500);
-  }
+  S.warm = null; S.warmN = 0; S.warmUsed = 0; S.warmDrop = 0; S.warmAt = 0; S.warmOff = 0; S.warmFails = 0; S.warmWhy = "-"; S.nearAt = 0;
+  S.lat = { c: [], a: [], r: [] }; S.hangs = 0;
   function latAdd(k, ms) { const l = S.lat[k]; l.push(Math.round(ms)); if (l.length > 12) l.shift(); }
   const med = (l) => { if (!l.length) return -1; const x = l.slice().sort((a, b) => a - b); return x[Math.floor(x.length / 2)]; };
-  function warmUp(w) {
-    if (NOWARM) return false;
-    if (S.warm || S.state !== "idle" || !S.conf || !S.conf.key || !T() || typeof GeminiLive === "undefined") return false;
-    if ((window.Shush && Shush.silent) || window.FaridaAsleep || why() || night() || !(w.near || w.face) || Date.now() - (S.warmAt || 0) < WARM_GAP) return false;
-    if (S.onWake.some((x) => Date.now() - x.at < 10 * 60000)) return false;   // something waits to be said: a fresh open carries it
-    try { const pl = window.FaridaPlug && FaridaPlug.laterHint(); if (pl && pl.n) return false; } catch (e) {}
-    const b = budget();
-    if (b.openMs >= BUDGET.audioMin * 60000 || b.sessions >= BUDGET.sessions || (b.warm || 0) >= WARM_MAX) return false;
-    b.warm = (b.warm || 0) + 1; saveBudget(b);
-    const t = T(), c = S.conf, voice = c.voice || S.voice, plug = window.FaridaPlug, fresh = S.handle && Date.now() - S.handleAt < HANDLE_MS;
-    const live = makeLive(t, c, voice, sysOf(t, c, voice, plug) + awakeNote("her name"), null, fresh);
-    const wm = S.warm = { live, at: Date.now(), ok: null };
-    S.warmAt = Date.now(); S.warmN++;
-    wm.p = live.connect().then((ok) => (wm.ok = !!ok), () => (wm.ok = false));
-    setTimeout(() => { if (S.warm === wm) dropWarm("unused"); }, WARM_MS);
+  /** why no session should wait now, or "" */
+  function warmNo() {
+    if (NOWARM) return "off"; if (S.state !== "idle") return "talk";
+    if (!S.conf || !S.conf.key || !T() || typeof GeminiLive === "undefined") return "nokey";
+    if (window.Shush && Shush.silent) return "silent"; if (window.FaridaAsleep) return "screen"; if (window.Ears && Ears.muted) return "mic";
+    if (why()) return "off-" + why(); if (S.netDown || navigator.onLine === false) return "net"; if (!voices().length) return "quota";
+    const now = Date.now(), face = faceNow();
+    if (night() && !face) return "night";
+    if (!(face || seenWithin(WARM.nearMs) || now - S.nearAt < WARM.nearMs)) return "alone";
+    if (now < S.warmOff) return "rest"; if ((budget().warm || 0) >= WARM.max) return "max";
+    return "";
+  }
+  function warmTick() {
+    const wm = S.warm, now = Date.now(), no = S.warmWhy = warmNo();
+    if (!wm) { if (!no && now - S.warmAt > WARM.gapMs) warmUp(); return; }
+    if (no && no !== "rest" && no !== "max") return dropWarm(no);
+    if (!wm.ok) return;
+    if (now - wm.at > WARM.life(wm.live.model)) { dropWarm("old"); if (!no) warmUp(); return; }
+    if (now - wm.tickAt > WARM.tickMs) { wm.tickAt = now; wm.live.feed(new Int16Array(1600)); }
+  }
+  setInterval(() => { try { warmTick(); } catch (e) { log("warm: " + e.message); } }, 2000);
+  function warmUp() {
+    if (S.warm || warmNo()) return false;
+    const b = budget(); b.warm = (b.warm || 0) + 1; saveBudget(b);
+    const t = T(), c = S.conf, voice = c.voice || S.voice, plug = window.FaridaPlug, now = Date.now();
+    const live = makeLive(t, c, voice, sysOf(t, c, voice, plug), "");
+    const wm = S.warm = { live, at: now, tickAt: now, ok: null, mind: window.Mind ? Mind.note() : "" };
+    S.warmAt = now; S.warmN++;
+    wm.p = connectLive(live).then((ok) => { wm.ok = !!ok; if (ok) { S.warmFails = 0; wm.at = wm.tickAt = Date.now(); log("a session is ready (" + (Date.now() - now) + " ms, " + live.model + ")"); } else if (S.warm === wm) warmLost(0, live.lastError || "", live.quotaHit); return wm.ok; }, () => { wm.ok = false; if (S.warm === wm) warmLost(0, "", false); return false; });
     return true;
   }
-  function dropWarm(why) {
+  function warmLost(code, reason, quota) {
+    const wm = S.warm; if (!wm) return;
+    const daily = /per.?day|daily|PerDay|RPD/i.test(reason || ""), m = wm.live.model || wm.live.trying;
+    if (quota || daily) aside(m, daily ? nextReset() : Date.now() + ASIDE_MS);
+    if (!wm.ok || quota) S.warmFails++;
+    S.warmOff = Date.now() + (S.warmFails ? Math.min(10 * 60000, 15000 * Math.pow(2, S.warmFails - 1)) : 1000);
+    dropWarm("lost " + code + " " + String(reason || "").slice(0, 60));
+  }
+  function dropWarm(why0) {
     const wm = S.warm; if (!wm) return;
     S.warm = null; S.warmDrop++;
     try { wm.live.closed = true; wm.live.stop(); } catch (e) {}
-    log("warm session closed: " + why);
+    log("the ready session closed: " + why0);
   }
   function makeWin(c, from, to) {
     c.wins++; c.lastTo = to;
     const w = { c, from, to, at: Date.now(), near: nearOf(from, to), face: faceNow() };
-    if (offer(w)) { try { warmUp(w); } catch (e) { log("warm: " + e.message); } }
+    if (w.near) S.nearAt = Date.now();
+    if (offer(w)) { try { warmTick(); } catch (e) { log("warm: " + e.message); } }
   }
   /** the office's policy is asked BEFORE the window counts as checked; a refused one waits 5 s for a face (one slot) */
   function offer(w) {
@@ -1063,6 +1210,7 @@
     // unsure name again without the hot word and says `name` itself. Only an older NAS (no v2) keeps the old test.
     if (!called && r.local && !(+r.v >= 2) && r.why === "unsure" && nameIn(raw) && w && w.face) { called = true; S.nu++; }
     if (called) S.wakeText = text || raw;   // build 22.4: «فريدة الساعة كام» is a real ask from its first words
+    if (called && w) { w.doubt = !!(r.local && r.sure === false); w.hit = r.hit || ""; }   // Dec 22: heard once, quickly: the second hearing decides before she makes a sound
     S.lastHeardText = called ? "" : text;   // 22.5: his words in a written talk (the kept words only: never a hum's guess)
     S.checkErr = ""; G.errRun = 0; G.st = "ok";
     G.ms.push(ms); if (G.ms.length > 21) G.ms.shift();
@@ -1099,12 +1247,13 @@
     // build 24 p3 (Dec 21 «كمّل الجزء التالت: تفهم وترد من غير نت»): no internet but her NAS hears her: a quick look
     // whether Google answers again; if not she answers from the house (houseAsk: the NAS + the Dynabook's model), in
     // her written lines AND aloud with the tablet's own offline voice when it has Arabic
+    const how = { doubt: !!w.doubt, hit: w.hit || "", nameOnly: !moreThanName(S.wakeText), nameTo: w.to };
     if (S.netDown && earsOn() && !placeAway()) {
       faceCall("heard");
       const said = S.wakeText; S.wakeText = "";
       const from = Math.max(Ears.oldest(), c.from, w.from - 50);
       netProbe().then(async (up) => {
-        if (up) { S.netDown = false; mood(); S.called++; open(from, null, "her name"); return; }
+        if (up) { S.netDown = false; mood(); S.called++; open(from, null, "her name", how); return; }
         S.ofl++; log("her name, no internet: she answers from the house (" + S.ofl + ")");
         let words = said;
         if (!words) {   // woken by her own ears (spot.js): his words once he stops, from her NAS's ears
@@ -1122,7 +1271,7 @@
     }
     S.called++;
     faceCall("heard");
-    open(Math.max(Ears.oldest(), c.from, w.from - 50), null, "her name", bo ? { pastBackoff: true } : undefined);
+    open(Math.max(Ears.oldest(), c.from, w.from - 50), null, "her name", bo ? Object.assign(how, { pastBackoff: true }) : how);
   }
 
 
@@ -1139,7 +1288,7 @@
     S.spotYes = !!(window.Spot && Spot.hasYes(voice));
     S.wakeText = "";
     log("her name, heard on the tablet (" + Math.round((hit.n - c.from) * 20) + " ms into the burst)");
-    wakeByName(c, { from: c.from, to: Ears.n });
+    wakeByName(c, { from: c.from, to: Ears.n, doubt: true });   // her NAS checks that burst too (spotVerify): no sound of hers before it says yes
     const said = S.spotYes;
     S.spotYes = false;
     if (!said || S.state === "idle") return;
@@ -1158,8 +1307,8 @@
     try {
       const cut = trimWin(Math.max(sc.from, Ears.oldest()), to), r = await earsCheck(cut.pcm, { from: sc.from, to, near: true, at: Date.now() });
       if (!r) return;
-      if (r.name) Spot.label(cut.from, to, true);
-      else { S.spw++; Spot.wrongWake(cut.from, to); log("her own ears were wrong: the NAS heard «" + String(r.text || "").slice(0, 30) + "»"); }
+      if (r.name) { Spot.label(cut.from, to, true); sure("nas"); }
+      else { S.again = "no"; S.spw++; Spot.wrongWake(cut.from, to); log("her own ears were wrong: the NAS heard «" + String(r.text || "").slice(0, 30) + "»"); }
     } catch (e) { /* the NAS couldn't: nothing learnt */ }
   }
 
@@ -1378,7 +1527,7 @@
     // away her NAS is reached over the internet (Tailscale): its answer says the line works, so a «no internet» left by
     // Google's check is over (else her eyes stayed grey while she heard fine); at home the LAN says nothing about it
     if (S.netDown && placeAway()) { S.netDown = false; mood(); }
-    return { text: r.text, raw: typeof r.raw === "string" ? r.raw : "", name: r.name === true, v: +r.v || 0, why: typeof r.why === "string" ? r.why : "", local: true };
+    return { text: r.text, raw: typeof r.raw === "string" ? r.raw : "", name: r.name === true, v: +r.v || 0, why: typeof r.why === "string" ? r.why : "", sure: typeof r.sure === "boolean" ? r.sure : undefined, hit: typeof r.id === "string" ? r.id : "", local: true };
   }
   /** what a failed farida/hear means: "busy" (the NAS is there, only slow: never deafness), "retry" (this window once
    *  more), "off" (her ears are off a while: Google's check may take this window) */
@@ -1583,7 +1732,7 @@
       ? `(البيت رد على طلبه: «${text}». قوله الرد ده بالمصري في جملة أو اتنين، من غير ما تقول إنك قريته من رسالة.)`
       : `(البيت بيقول: «${text}». لو ده يهمه قوله في جملة قصيرة بالمصري.)`;
     // build 9 (office.js): at work the one talking to her may be a colleague: the house's news waits for his face
-    if (S.state === "open" && S.awake && S.live && houseOk()) { S.live.sayWhenFree(say); S.lastAct = Date.now(); return; }
+    if (S.state === "open" && S.awake && S.live && houseOk()) { tell(say, it.kind === "answer" ? "" : "house"); S.lastAct = Date.now(); return; }
     // she speaks only when called by her name: kept for her next talk, her eyes show something came
     S.unsaid.push(say); if (S.unsaid.length > 5) S.unsaid.shift();
     Face.set("curious", 2500);
@@ -1643,7 +1792,7 @@
   // ---- 24.11: children's films from the house's Plex (the NAS), posters and pictures on her screen (kids.js)
   S.kidsList = [];
   if (window.Kids) Kids.onPick = (x) => {   // a child tapped a poster: it plays, and she hears which one
-    kidPlay(x).then((r) => { if (S.state === "open" && S.live) S.live.sayWhenFree("(الطفل داس بإيده على «" + x.title + "» من البوسترات، واتشغّل على التلفزيون: " + r + ". اتفاعلي معاه بخفة.)", "kids-pick"); });
+    kidPlay(x).then((r) => { if (S.state === "open" && S.live) tell("(الطفل داس بإيده على «" + x.title + "» من البوسترات، واتشغّل على التلفزيون: " + r + ". اتفاعلي معاه بخفة.)", "kids-pick"); });
   };
   async function kidPlay(x) {
     try { const b = await nasDevices({ op: "farida_kid_play", key: x.key }); S.kidsPlayed = (S.kidsPlayed || 0) + 1; return String(b.result || b.error || "").slice(0, 160); }
@@ -1888,7 +2037,7 @@
   // for his next «فريدة»). Never opens a session.
   if (window.FaridaPlug) FaridaPlug.sayHook = (text, key) => {
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
-    S.live.sayWhenFree(text, key ? "plug-" + key : undefined); S.lastAct = Date.now(); return true;
+    tell(text, key ? "plug-" + key : ""); S.lastAct = Date.now(); return true;
   };
   window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, cartoon, hangKind, warmUp, dropWarm, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
