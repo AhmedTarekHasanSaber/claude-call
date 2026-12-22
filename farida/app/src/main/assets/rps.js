@@ -124,7 +124,7 @@
           show("لقيتك!"); face((F) => { F.set("joy", 2400); F.bounce(); }); fx("confetti");
           const T = W.Talk && W.Talk.S;
           if (T && T.state === "open" && !T.gated && T.live && T.live === live0 && !T.live.closed && T.live.sayWhenFree && !(W.Shush && W.Shush.silent))
-            T.live.sayWhenFree("(معلومة من شاشتك: لقيتيه في الاستغماية! قوليله «لقيتك!» بفرحة.)", "hide-found");
+            T.live.sayWhenFree("يا فريدة، لقيتيني!", "hide-found");
           R.lastHide = "found";
         } else { show("<div style='font-size:.6em'>استخبيت حلو أوي!</div>"); face((F) => F.set("surprised", 1800)); R.lastHide = "lost"; }
         setTimeout(() => show(""), 2600);

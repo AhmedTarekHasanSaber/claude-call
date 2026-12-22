@@ -197,6 +197,7 @@
 
   const dB = (p) => 10 * Math.log10(Math.max(p, 1e-10));
   function frame(f) {
+    const tst = Ears.test; if (tst) f = tst(FRAME);   // selftest.js: a made-up sentence instead of the mic; nothing of the room is heard meanwhile
     const pcm = new Int16Array(FRAME);
     let sq = 0, zc = 0, prev = 0;
     for (let i = 0; i < FRAME; i++) {
@@ -204,7 +205,7 @@
       pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff; sq += s * s;
       if (i && (s >= 0) !== (prev >= 0)) zc++; prev = s;
     }
-    const n = Ears.n;
+    const n = Ears.n; if (tst) rawPw[n % RING] = sq / FRAME;
     ring[n % RING] = pcm; Ears.n = n + 1;
     const rms = Math.sqrt(sq / FRAME), db = 20 * Math.log10(Math.max(rms, 1e-5)), zcr = zc / FRAME;
     const boost = +Ears.boost || 0, zok = zcr >= .02 && zcr <= .35;

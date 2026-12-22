@@ -334,7 +334,7 @@
       try {
         const TK = window.Talk, S = TK && TK.S, what = { heart: "قلب", star: "نجمة", tick: "علامة صح", circle: "دايرة", smile: "وش بيضحك" }[name];
         if (what && S && S.state === "open" && !S.gated && S.live && !S.live.closed && S.live.sayWhenFree && !(window.Shush && Shush.silent))
-          S.live.sayWhenFree("(معلومة من شاشتك: رسملك " + what + " بصباعه على وشك دلوقتي. علّقي بكلمة صغيرة لطيفة بالمصري.)", "drawn");
+          S.live.sayWhenFree("يا فريدة، أنا رسمتلك " + what + " بصباعي على وشك دلوقتي!", "drawn");   // as his own words: a bracketed notice got an empty answer (measured Dec 22)
       } catch (e) {}
       const fx = (n) => { try { window.Fx && Fx.play(n, { why: "drawn" }); } catch (e) {} };
       // (the little show first: some of them set a look of their own, hers for the drawing comes after)

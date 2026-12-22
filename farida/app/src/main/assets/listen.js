@@ -25,6 +25,7 @@
     if (W.Shush && W.Shush.silent) return "shush";
     if (away()) return "away";
     if (t && t.state !== "idle") return "talk";
+    if (W.Talk && W.Talk.S && W.Talk.S.test) return "test";   // selftest.js: made-up sentences
     if (W.FaridaRec) return "rec";   // he is recording her name for her (build 54): those takes are his, not talk
     return "";
   }

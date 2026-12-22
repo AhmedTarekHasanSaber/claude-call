@@ -987,7 +987,7 @@
           const F = window.Face; if (F && !F.sleeping) { F.set("happy", 2200); F.bounce(); window.Fx && Fx.play("sparkle", { why: "thumb" }); }
           const T = window.Talk && Talk.S;
           if (T && T.state === "open" && !T.gated && T.live && !T.live.closed && T.live.sayWhenFree && !(window.Shush && Shush.silent))
-            T.live.sayWhenFree("(معلومة من شاشتك: رفعلك صباعه الكبير، يعني «تمام». ردي بكلمة صغيرة بالمصري.)", "thumb");
+            T.live.sayWhenFree("تمام يا فريدة! (ورفعلك صباعه الكبير)", "thumb");
         } catch (e) {}
       }
       if (!H.holder) H.holder = HC.Holder();
