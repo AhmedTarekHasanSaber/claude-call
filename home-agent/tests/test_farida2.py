@@ -1399,7 +1399,7 @@ class Farida2(unittest.TestCase):
         self.assertEqual((a["farida_act"], a["result"]), ({"id": 1, "cmd": "say", "done": False}, "✓ اتبعت لفريدة"))
         self.ctl_op({"op": "farida_act", "cmd": "show", "arg": "weather"})
         self.assertEqual(self.ctl_op({"op": "farida_act", "cmd": "game", "arg": "hide"})["farida_act"]["cmd"], "game")   # cycle 28
-        for bad in ({"cmd": "dance"}, {"cmd": "say", "arg": ""}, {"cmd": "show", "arg": "tv"}, {"cmd": "game", "arg": "rps"}):
+        for bad in ({"cmd": "dance"}, {"cmd": "say", "arg": ""}, {"cmd": "show", "arg": "tv"}, {"cmd": "game", "arg": "chess"}):
             self.assertIn("error", self.ctl_op(dict(bad, op="farida_act")))
         self.assertEqual(self.req("/farida/conf.json")[1]["acts"],
                          [{"id": 1, "cmd": "say", "arg": "ازيك يا ستي"}, {"id": 2, "cmd": "show", "arg": "weather"}, {"id": 3, "cmd": "game", "arg": "hide"}])

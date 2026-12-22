@@ -307,6 +307,7 @@
       if (!window.Rps || window.FaridaAsleep || S.asleep || Rps.busy || Rps.hiding) return false;
       if (arg === "hide") { Rps.hide().catch(() => {}); return true; }
       if (arg === "count") { Rps.count().catch(() => {}); return true; }
+      if (arg === "rps") { Rps.tool({ action: "play" }).catch(() => {}); return true; }   // cycle 33
       return false;
     }
     if (cmd === "photo") { if (!window.Photo || Photo.busy) return false; Photo.take(3).catch(() => {}); return true; }

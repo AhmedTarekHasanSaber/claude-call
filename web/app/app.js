@@ -3331,7 +3331,7 @@
           <button class="chip" id="fsayopen">قولي حاجة</button>${chip("photo", "صوّري")}</div>
         <div class="fsay" hidden><input id="fsaytxt" maxlength="200" dir="auto" placeholder="اكتب اللي تقوله بصوتها"><button class="chip" id="fsaygo">قولي</button></div>
         <small class="fqh">ورّيها:</small><div class="chips">${FI.SHOW.map(([k, l]) => chip("show", l, k)).join("")}</div>
-        <small class="fqh">العبي معاهم:</small><div class="chips">${chip("game", "استغماية", "hide")}${chip("game", "عدّي صوابعهم", "count")}</div>
+        <small class="fqh">العبي معاهم:</small><div class="chips">${chip("game", "استغماية", "hide")}${chip("game", "حجرة ورقة مقص", "rps")}${chip("game", "عدّي صوابعهم", "count")}</div>
         <small class="wrap" id="factst"></small></div>`;
     // 2) today in numbers
     const mins = N(td.minutes) ? +td.minutes : null, ofm = N(td.of_minutes) ? +td.of_minutes : null, mr = mins != null && ofm ? mins / ofm : 0;

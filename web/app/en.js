@@ -1145,7 +1145,7 @@ I18N.add({
 "حتة صوت": "sound chunk",
 "حتى بعد ما حوّلته لصيغة تانية": "even after converting it to another format",
 "حتى لو الـ NAS واقف": "even if the NAS is down",
-"حجرة ورقة مقص": "rock paper scissors",
+"حجرة ورقة مقص": "Rock paper scissors",
 "حد Gemini النهارده خلص": "Today's Gemini limit is used up",
 "حد اتكلم فوقها": "someone talked over her",
 "حد اتكلم فوقها #": "someone talked over her #",
