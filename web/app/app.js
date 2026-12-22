@@ -3380,6 +3380,9 @@
         line("", [N(mv.learned) ? "اتعلمت " + mv.learned + " حركة" : "", N(d.anims) ? "عملت " + d.anims + " النهارده" : ""].filter(Boolean).join(" · "))
         + (Array.isArray(mv.names) && mv.names.length ? `<small class="wrap" data-noi18n dir="auto">${esc(mv.names.slice(-5).join(" · "))}</small>` : "")) : "",
       N(ppl.known) || N(ppl.unknown) ? row("#6d5ce8", I.people, "الناس", line(+ppl.unknown ? "warn" : "ok", "تعرف " + (+ppl.known || 0) + (+ppl.unknown ? " · فيه " + ppl.unknown + " لسه ماتعرفش اسمهم" : ""))) : "",
+      // cycle 35: her answers with no internet (from the house, or the tablet itself)
+      (() => { const o = (typeof td !== "undefined" && td.offline) || d.offline || {}; return +o.asked > 0 ? row("#5a5a60", I.wave, "ردّت من غير نت", line(+o.ok < +o.asked ? "warn" : "ok",
+        ["اتسألت " + o.asked, "ردّت " + (+o.ok || 0), +o.mine ? "منهم من التابلت نفسه " + o.mine : "", +o.said ? "بصوتها " + o.said : ""].filter(Boolean).join(" · "))) : ""; })(),
       d.tts != null ? row("#34c759", I.speaker, "صوتها من غير نت", line(d.tts ? "ok" : "warn", d.tts ? "فيه صوت عربي على التابلت: بتتكلم حتى لو النت فصل" : "مفيش صوت عربي على التابلت: من غير نت هترد كتابة بس")) : "",
       d.sky ? row("#2fb3c6", P.sun, "الجو ورا عينيها", `<small class="wrap" data-noi18n dir="auto">${esc(String(d.sky))}</small>`) : "",
     ].filter(Boolean).join("") + `<div class="fqa"><div class="chips">${chip("moves_now", "ألّفيلها حركة جديدة دلوقتي")}</div></div>`;

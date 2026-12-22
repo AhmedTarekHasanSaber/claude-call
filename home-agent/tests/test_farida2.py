@@ -1426,13 +1426,14 @@ class Farida2(unittest.TestCase):
         self.assertEqual((i["warm"], i["lat_ms"]), ({"made": 5, "used": 3, "dropped": 2}, {"connect": 120, "first_sound": 1900, "after_him": None}))
         self.assertIsNone(i["of_talks"])   # 24.22: no cap of ours
         # night 1: hangs by kind and his touches by kind; a -1 latency is «none», not a number
-        agent._farida_hb_in("tch:1/2/3/4/5/6/7/8,gz:4.3.6,thb:2", "lat:900.-1.2100,hgk:3.5.2.1,bt:2.118,rp:5.2.1")
+        agent._farida_hb_in("tch:1/2/3/4/5/6/7/8,gz:4.3.6,thb:2", "lat:900.-1.2100,hgk:3.5.2.1,bt:2.118,rp:5.2.1,ofl:6.5.2.3")
         i = self.ctl_op({"op": "farida_insights"})["farida_insights"]
         self.assertEqual(i["lat_ms"], {"connect": 900, "first_sound": None, "after_him": 2100})
         self.assertEqual(i["hangs"], {"real": 3, "late": 5, "nudged": 2, "saved": 1})
         self.assertEqual(i["touch"], {"head": 1, "tickle": 2, "knock": 3, "eye": 4, "peek": 5, "pinch": 6, "spin": 7, "draw": 8})
         self.assertEqual((i["dance"], i["gaze"], i["thumbs"], i["rps"]), ({"n": 2, "bpm": 118}, 4, 2, 5))
-        self.assertEqual((i["hide"], i["ofl_games"], i["lean"], i["follow"]), (2, 1, 3, 6))   # night 1: hide and seek, games with no internet, head leans   # night 1: hide and seek, games with no internet   # night 1: she danced to a song; looked where he looked
+        self.assertEqual((i["hide"], i["ofl_games"], i["lean"], i["follow"]), (2, 1, 3, 6))
+        self.assertEqual(i["offline"], {"asked": 6, "ok": 5, "said": 2, "mine": 3})   # cycle 35   # night 1: hide and seek, games with no internet, head leans   # night 1: hide and seek, games with no internet   # night 1: she danced to a song; looked where he looked
         json.dumps(i)
 
 
