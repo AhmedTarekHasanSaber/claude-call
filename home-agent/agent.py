@@ -6616,9 +6616,20 @@ def person_check(names):
         except Exception as e: cam_log(f"person check {n}: {e}")
 
 def eyes_loop():
-    time.sleep(120)
+    """Keeps the eyes up; while they don't answer, says why once an hour (its docker lines), so a silent install / crash
+    never hides (Dec 22: «running, not answering yet» said nothing at all)."""
+    time.sleep(120); said = 0.0
     while True:
-        try: cam_eyes.ensure(diag)
+        try:
+            up = cam_eyes.ensure(diag)
+            if up: said = 0.0
+            elif cam_eyes.ST.get("down") and time.time() - cam_eyes.ST["down"] > 15 * 60 and time.time() - said > 3600:
+                said = time.time()
+                r = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", "export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:"
+                                    "/var/packages/Docker/target/usr/bin; docker ps -a --filter name=cam-eyes --format '{{.Status}}'; docker logs --tail 6 cam-eyes 2>&1"],
+                                   capture_output=True, text=True, errors="replace", timeout=60)
+                diag(f"camera eyes: not answering for {(time.time() - cam_eyes.ST['down']) / 60:.0f} min ({cam_eyes.ST.get('err') or '?'}): "
+                     + " | ".join((r.stdout + r.stderr).strip().splitlines()[-7:])[:350])
         except Exception as e: diag(f"camera eyes: {e}")
         time.sleep(300)
 
