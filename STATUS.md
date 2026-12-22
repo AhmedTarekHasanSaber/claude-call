@@ -370,3 +370,5 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   6 min after the last start, each new start renewed it, and a NAS restart left it on for good). HOW: no clip -> 150 s,
   after its clip -> 30 s after the last start / 2 min at most, restart -> `tv_origin_resume` closes it; «event live: a
   new start on … keeps the cameras on the TV» in -diag says what keeps it up. PREVENT: the test above.
+- Dec 22 cycle 1, fewer false alerts: `cam_eyes.py` (local YOLOv4-tiny container `cam-eyes`) looks at every event clip
+  and logs person / no person with daily counts; watch-only until a day of data, then the gate (his OK).

@@ -1380,6 +1380,43 @@ class SplitScreenSound(Base):
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+class PersonCheck(Base):
+    """Dec 22 «كشف الأشخاص بإنذارات غلط أقل»: each new event clip is looked at by the cameras' own eyes (a local YOLO):
+    for now it only says and counts, and when the eyes don't answer the event is «couldn't tell», never held back."""
+    def test_verdict(self):
+        import cam_eyes
+        self.assertEqual(cam_eyes.verdict(None), (None, 0.0, 0))
+        self.assertEqual(cam_eyes.verdict([{"p": 0.1, "n": 1}, {"p": 0.3, "n": 1}]), (False, 0.3, 0))
+        self.assertEqual(cam_eyes.verdict([{"p": 0.9, "n": 1}, None, {"p": 0.5, "n": 2}]), (True, 0.9, 2))
+    def test_each_clip_is_said_and_counted(self):
+        import cam_eyes
+        d = tempfile.mkdtemp(); logs = []
+        for n in ("face_a.mp4", "face_b.mp4", "face_c.mp4"): open(os.path.join(d, n), "w").close()
+        answers = {"face_a.mp4": [{"p": 0.8, "n": 1}], "face_b.mp4": [{"p": 0.1, "n": 0}], "face_c.mp4": None}
+        cur = {}
+        with mock.patch.object(agent, "CLIPS", d), mock.patch.object(agent, "cam_log", logs.append), \
+             mock.patch.object(agent, "clip_meta", lambda n: (0, 60, "Cam2")), \
+             mock.patch.object(cam_eyes, "frames", lambda fp, dur: cur.setdefault("n", [fp]) and [b"x"]), \
+             mock.patch.object(cam_eyes, "look", lambda fr: answers[os.path.basename(cur.pop("n")[0])]):
+            agent.EYES.update(day="", yes=0, no=0, unk=0)
+            agent.person_check(["face_a.mp4", "face_b.mp4", "face_c.mp4", "gone.mp4"])
+        self.assertEqual((agent.EYES["yes"], agent.EYES["no"], agent.EYES["unk"]), (1, 1, 1))
+        self.assertIn("a person", logs[0]); self.assertIn("no person", logs[1]); self.assertIn("couldn't tell", logs[2])
+        self.assertEqual(len(logs), 3)   # a clip that is gone: nothing said
+    def test_the_container_is_made_once(self):
+        import cam_eyes
+        calls = []
+        class R: stdout, stderr = "abc123", ""
+        d = tempfile.mkdtemp()
+        with mock.patch.object(cam_eyes, "DIR", d), mock.patch.object(cam_eyes, "ping", lambda: False), \
+             mock.patch.object(cam_eyes, "_mem_free_mb", lambda: 4000):
+            cam_eyes.ST.update(start=0, down=0, redo="")
+            cam_eyes.ensure(lambda m: None, run=lambda *a, **k: calls.append(a[0][-1]) or R())
+            cam_eyes.ensure(lambda m: None, run=lambda *a, **k: calls.append(a[0][-1]) or R())   # within 20 min: not again
+        self.assertEqual(len(calls), 1); self.assertIn("cam-eyes", calls[0]); self.assertIn(cam_eyes.WEIGHTS[1], calls[0])
+        self.assertEqual(open(os.path.join(d, "eyes.py")).read(), cam_eyes.EYES_PY)
+
+
 class LagRetriesBackOff(unittest.TestCase):
     """Dec 22 Cam2's lag couldn't be measured and was tried every 10 min all night (a minute of its recording read off
     the HDDs each time): a failing camera is tried again in 10, 20, 40 ... min, up to the usual 3 h."""

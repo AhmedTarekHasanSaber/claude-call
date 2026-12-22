@@ -9,6 +9,7 @@ Anything that changes state goes through hook.py, which rings the phone for appr
 """
 import base64, collections, glob, hashlib, json, os, random, re, shlex, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
+import cam_eyes   # Dec 22: the cameras' own person detector (cameras thread)
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -6590,6 +6591,37 @@ def watch_usage():
             print("usage:", e, flush=True)
         time.sleep(600)
 
+# ---- Dec 22 «ابدأ في تطوير كشف الأشخاص بإنذارات غلط أقل»: every new event clip is looked at by the cameras' own eyes
+# (`cam_eyes`, a local YOLO container): a person or not. For now it only WATCHES and counts (the camera log says it per
+# event, «today: N with a person, M without»), so the false alerts are measured before any event is held back.
+EYES = {"day": "", "yes": 0, "no": 0, "unk": 0, "seen": collections.OrderedDict()}
+
+def person_check(names):
+    """(own thread) each clip: person / no person / couldn't tell, in the log; RAM only (the last 200 kept)."""
+    for n in names:
+        try:
+            fp = os.path.join(CLIPS, n)
+            if not os.path.exists(fp): continue
+            t0, t1, cam = clip_meta(n)
+            fr = cam_eyes.frames(fp, t1 - t0)
+            yes, best, hits = cam_eyes.verdict(cam_eyes.look(fr))
+            day = time.strftime("%F")
+            if EYES["day"] != day: EYES.update(day=day, yes=0, no=0, unk=0)
+            k = "unk" if yes is None else ("yes" if yes else "no"); EYES[k] += 1
+            EYES["seen"][n] = (yes, best, hits)
+            while len(EYES["seen"]) > 200: EYES["seen"].popitem(last=False)
+            what = ("couldn't tell (" + (cam_eyes.ST.get("err") or "eyes not up") + ")" if yes is None else
+                    f"a person ({hits}/{len(fr)} frames, best {best})" if yes else f"no person (best {best} in {len(fr)} frames)")
+            cam_log(f"person check {n} ({cam or '?'}): {what} · today: {EYES['yes']} with a person, {EYES['no']} without")
+        except Exception as e: cam_log(f"person check {n}: {e}")
+
+def eyes_loop():
+    time.sleep(120)
+    while True:
+        try: cam_eyes.ensure(diag)
+        except Exception as e: diag(f"camera eyes: {e}")
+        time.sleep(300)
+
 def watch_faces():
     """Every 10 s: new face (and person) clips → the TV, waking it up first if it is off (the owner asked for that)."""
     threading.Thread(target=serve_clips, daemon=True).start()
@@ -6632,6 +6664,9 @@ def watch_faces():
                             with _fev["lock"]: _fev["err"] += 1
                             _fev_fail(f"no thread for {len(names)} new clips: {type(e).__name__}")
                         except Exception: pass
+                if names:
+                    try: threading.Thread(target=person_check, args=(list(names),), daemon=True).start()
+                    except Exception as e: cam_log(f"person check: no thread: {e}")
                 face_on_guard()
                 quiet = names and os.path.exists(FACE_ON_FILE) and dnd_now() == "all"
                 if quiet: cam_log(f"{len(names)} new clips: not on the TV (do not disturb), kept for «الكليبات»")
@@ -12394,7 +12429,8 @@ if __name__ == "__main__":
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
     threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
-    threading.Thread(target=ears_loop, daemon=True).start()   # Dec 20: her name heard on the NAS (faster-whisper), no tokens
+    threading.Thread(target=ears_loop, daemon=True).start()
+    threading.Thread(target=eyes_loop, daemon=True).start()   # Dec 22: the cameras' own person detector (watching only)   # Dec 20: her name heard on the NAS (faster-whisper), no tokens
     threading.Thread(target=gemini_models_loop, daemon=True).start()   # build 23: her Gemini models from Google's list, once a day
     threading.Thread(target=farida_mind_loop, daemon=True).start()   # Dec 20: what she hears and says becomes her memory
     threading.Thread(target=farida_tablet_loop, daemon=True).start()   # Dec 19: «فريدة» goes on the tablet by herself (USB / adb)

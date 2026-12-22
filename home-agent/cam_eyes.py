@@ -1,0 +1,187 @@
+"""The cameras' own eyes (Dec 22, he asked «ابدأ في تطوير كشف الأشخاص بإنذارات غلط أقل»): a small local person detector
+on the NAS (YOLOv4-tiny on OpenCV's DNN, CPU), in its own container like Farida's ears. Each new event clip is looked at
+(a few frames, in RAM only) and gets a person score: no paid API, nothing leaves the house, nothing written per event.
+
+First it only watches (cam_set «person_gate» = watch): every event says in the camera log whether a person was seen,
+and a daily line counts them, so the false alerts are measured before any is held back. «on» keeps an event with no
+person off the TV and Farida (still kept in «الكليبات», marked); «off» doesn't look at all. When the eyes don't answer,
+every event goes on as before (fail open: a real person is never lost to a broken detector)."""
+import base64, hashlib, json, os, re, subprocess, threading, time, urllib.request
+
+PORT = int(os.environ.get("CAM_EYES_PORT", "8978"))
+DIR, HOST_DIR = "/data/eyes", "/volume1/docker/claude-home/data/eyes"
+FRAMES = 8          # frames looked at per clip, spread over it
+PERSON_MIN = 0.45   # a frame with a person at least this sure = a person (YOLO's own score)
+MIN_FREE_MB = 900   # started only with this much RAM free (never swap pressure on the NAS)
+
+# the model, fetched once by the container and checked by its sha256 (a changed file is refused, never run)
+WEIGHTS = ("https://github.com/AlexeyAB/darknet/releases/download/darknet_yolo_v4_pre/yolov4-tiny.weights",
+           "cf9fbfd0f6d4869b35762f56100f50ed05268084078805f0e7989efe5bb8ca87")
+CFG = ("https://raw.githubusercontent.com/AlexeyAB/darknet/master/cfg/yolov4-tiny.cfg",
+       "f858e3724962eedf3ac44e3b6cb3f0c3d9ed067c306bb831f539c578b924c90e")
+
+EYES_PY = r'''# cam-eyes v1: camera frames -> is there a person (YOLOv4-tiny, OpenCV DNN, CPU), 127.0.0.1 only; keeps nothing
+import hashlib, http.server, json, os, sys, threading, time, urllib.request, base64
+sys.path.insert(0, "/eyes/py")
+import numpy as np, cv2
+ST = {"ver": "", "n": 0, "ms": 0}
+LOCK = threading.Lock()
+M = os.path.join("/eyes", "models")
+
+def fetch(url, sha, name):
+    p = os.path.join(M, name)
+    if os.path.exists(p) and hashlib.sha256(open(p, "rb").read()).hexdigest() == sha: return p
+    os.makedirs(M, exist_ok=True)
+    b = urllib.request.urlopen(url, timeout=300).read()
+    if hashlib.sha256(b).hexdigest() != sha: raise SystemExit(f"{name}: not the file we checked (sha256)")
+    with open(p + ".tmp", "wb") as f: f.write(b)
+    os.replace(p + ".tmp", p); return p
+
+def look(jpgs):
+    out = []
+    for j in jpgs:
+        img = cv2.imdecode(np.frombuffer(base64.b64decode(j), np.uint8), cv2.IMREAD_COLOR)
+        if img is None: out.append(None); continue
+        with LOCK: cls, sc, box = NET.detect(img, confThreshold=0.25, nmsThreshold=0.4)
+        best, n = 0.0, 0
+        for c, s in zip(list(cls), list(sc)):
+            if int(c) == 0:   # COCO 0 = person
+                n += 1; best = max(best, float(s))
+        out.append({"p": round(best, 3), "n": n})
+    return out
+
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, code, o):
+        b = json.dumps(o).encode(); self.send_response(code)
+        self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        if self.path == "/ping": return self._send(200, {"ok": True, "ver": ST["ver"], "n": ST["n"], "ms": ST["ms"]})
+        self._send(404, {})
+    def do_POST(self):
+        if self.path != "/look": return self._send(404, {})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if not 0 < n <= 8_000_000: return self._send(413, {"error": "size"})
+            o = json.loads(self.rfile.read(n)); jpgs = o.get("jpgs") or []
+            if not isinstance(jpgs, list) or len(jpgs) > 24: return self._send(400, {"error": "jpgs"})
+            t = time.time(); r = look(jpgs); ST["n"] += 1; ST["ms"] = int((time.time() - t) * 1000)
+            self._send(200, {"frames": r, "ms": ST["ms"]})
+        except Exception as e: self._send(500, {"error": str(e)[:200]})
+
+if __name__ == "__main__":
+    with open(__file__, "rb") as fh: ST["ver"] = hashlib.sha256(fh.read()).hexdigest()[:12]
+    cv2.setNumThreads(2)
+    w = fetch(os.environ["W_URL"], os.environ["W_SHA"], "yolov4-tiny.weights")
+    c = fetch(os.environ["C_URL"], os.environ["C_SHA"], "yolov4-tiny.cfg")
+    NET = cv2.dnn_DetectionModel(w, c); NET.setInputParams(size=(416, 416), scale=1 / 255.0, swapRB=True)
+    http.server.ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("EYES_PORT", "8978"))), H).serve_forever()
+'''
+VER = hashlib.sha256(EYES_PY.encode("utf-8")).hexdigest()[:12]
+
+# One ssh, like the ears: a container that runs but doesn't answer yet is installing / fetching: left alone unless
+# __FORCE__. The install goes to py.new and becomes py only once whole; --memory-swap = --memory (never swaps);
+# cpu-shares 256: the cameras' copies and Farida's ears win the CPU.
+RUN = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
+D=__DIR__
+if [ "__FORCE__" != 1 ] && [ "$(docker inspect -f '{{.State.Running}}' cam-eyes 2>/dev/null)" = true ]; then echo "running, not answering yet"; exit 0; fi
+docker rm -f cam-eyes >/dev/null 2>&1
+docker run -d --name cam-eyes --restart unless-stopped --network host --memory 600m --memory-swap 600m --cpus 2 --cpu-shares 256 \
+  -e EYES_PORT=__PORT__ -e W_URL=__WURL__ -e W_SHA=__WSHA__ -e C_URL=__CURL__ -e C_SHA=__CSHA__ -e PIP_NO_CACHE_DIR=1 -v $D:/eyes python:3.11-slim \
+  sh -c '[ -f /eyes/py/.ok ] || { rm -rf /eyes/py /eyes/py.new && pip install -q --target /eyes/py.new opencv-python-headless==4.10.0.84 "numpy<2.1" && touch /eyes/py.new/.ok && mv /eyes/py.new /eyes/py; }; exec python -u /eyes/eyes.py' 2>&1 | tail -2
+"""
+
+ST = {"ok": False, "t": 0.0, "start": 0.0, "down": 0.0, "ver": "", "err": "", "redo": "", "looked": 0}
+_lock = threading.Lock()
+
+
+def ping(timeout=2):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/ping", timeout=timeout) as r: o = json.load(r)
+        ST.update(ok=True, t=time.time(), ver=re.sub(r"[^0-9a-f]", "", str(o.get("ver") or ""))[:16])
+        return True
+    except Exception:
+        ST["ok"] = False; return False
+
+
+def _mem_free_mb():
+    try:
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemAvailable:"): return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError): pass
+    return None
+
+
+def ensure(diag, force=False, run=subprocess.run):
+    """The eyes' container runs THIS eyes.py (a start at most every 20 min; the first installs OpenCV and fetches the
+    model once, ~80 MB onto volume1; after that nothing is written). Not started with too little RAM free."""
+    if not _lock.acquire(blocking=False): return ST["ok"]
+    try:
+        up = ping(); old = up and ST["ver"] != VER
+        now = time.time()
+        if up and not old and not force: ST["down"] = 0.0; return True
+        if up: ST["down"] = 0.0
+        elif not ST["down"]: ST["down"] = now
+        if old and not force and ST["redo"] == VER: ST["err"] = "still an older eyes.py after it was made again"; return True
+        if not force and now - ST["start"] < 20 * 60: return up
+        ST["start"] = now
+        os.makedirs(DIR, exist_ok=True)
+        p = os.path.join(DIR, "eyes.py")
+        try:
+            with open(p, encoding="utf-8") as fh: same = fh.read() == EYES_PY
+        except OSError: same = False
+        if not same:
+            with open(p + ".tmp", "w", encoding="utf-8") as fh: fh.write(EYES_PY)
+            os.replace(p + ".tmp", p)
+        hard = force or old or not same or (not up and now - ST["down"] > 3600)
+        free = _mem_free_mb()
+        if hard and free is not None and free < MIN_FREE_MB:
+            ST["err"] = f"only {free} MB RAM free"; diag(f"camera eyes: not started, only {free} MB RAM free"); return up
+        if old: ST["redo"] = VER
+        cmd = (RUN.replace("__DIR__", HOST_DIR).replace("__PORT__", str(PORT)).replace("__FORCE__", "1" if hard else "0")
+               .replace("__WURL__", WEIGHTS[0]).replace("__WSHA__", WEIGHTS[1]).replace("__CURL__", CFG[0]).replace("__CSHA__", CFG[1]))
+        out = run(["ssh", "-o", "BatchMode=yes", "nas", cmd], capture_output=True, text=True, errors="replace", timeout=120)
+        said = ((out.stdout or "") + (out.stderr or "")).strip()[-120:]
+        if "running, not answering" in said: ST["err"] = "starting (installing / fetching the model)"
+        else: diag(f"camera eyes: started ({said})")
+        return False
+    except Exception as e:
+        ST["err"] = str(e)[:120]; diag(f"camera eyes: start failed: {e}"); return False
+    finally: _lock.release()
+
+
+def frames(path, dur, n=FRAMES):
+    """n JPEG frames spread over a clip (640 wide), straight from ffmpeg into RAM."""
+    dur = max(1.0, float(dur or 0))
+    r = subprocess.run(["nice", "-n", "10", "ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={n / dur:.4f},scale=640:-2",
+                        "-frames:v", str(n), "-q:v", "5", "-f", "image2pipe", "-c:v", "mjpeg", "-"], capture_output=True, timeout=120)
+    b, out, i = r.stdout, [], 0
+    while True:   # split the JPEGs at their start / end marks
+        s = b.find(b"\xff\xd8", i)
+        if s < 0: break
+        e = b.find(b"\xff\xd9", s)
+        if e < 0: break
+        out.append(b[s:e + 2]); i = e + 2
+    return out
+
+
+def look(jpgs, timeout=60):
+    """[{p, n}] per frame from the eyes, or None when they don't answer."""
+    if not jpgs: return None
+    body = json.dumps({"jpgs": [base64.b64encode(j).decode() for j in jpgs]}).encode()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{PORT}/look", body, {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r: o = json.load(r)
+        ST["looked"] += 1
+        return o.get("frames")
+    except Exception as e:
+        ST["err"] = f"look: {str(e)[:100]}"; return None
+
+
+def verdict(fr):
+    """(person?, best score, frames with a person) from look()'s answer; person None = the eyes couldn't tell."""
+    good = [f for f in (fr or []) if isinstance(f, dict)]
+    if not good: return None, 0.0, 0
+    best = max(float(f.get("p") or 0) for f in good)
+    hits = sum(1 for f in good if float(f.get("p") or 0) >= PERSON_MIN)
+    return hits >= 1, round(best, 2), hits

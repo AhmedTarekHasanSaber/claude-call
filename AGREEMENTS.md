@@ -206,6 +206,13 @@ Rules for whoever changes this project (a person or Claude):
   `event` / `event_end` in each clip's json; `memory_clip` remakes each new event clip from memory, 30 s before the event
   to 30 s after, full size and TV-ready («clip CamN from memory»). Test: `test_event_clip_from_memory`.
 
+- **Person or not, decided at home** (Dec 22 «ابدأ في تطوير كشف الأشخاص بإنذارات غلط أقل»): `cam_eyes.py`, a YOLOv4-tiny on
+  OpenCV in its own container `cam-eyes` (like Farida's ears: 127.0.0.1:8978, 600 MB, never swaps, cpu-shares 256; the
+  model fetched once and checked by sha256; ~100 MB once on volume1, nothing per event). Each new event clip: 8 frames in
+  RAM → «person check …: a person / no person / couldn't tell · today: N with, M without» in the camera log. Step 1 only
+  WATCHES (nothing held back) so the false alerts are measured first; holding back a no-person event (still in «الكليبات»)
+  comes only with his OK. Eyes down = everything as before (fail open). Test `PersonCheck`.
+
 ## Usage names he can read and block (he asked Dec 15: unclear or missing names; blocking what pulls is very useful to him)
 - The NAS is one device: it has two network cards (…:13 / …:14); the router's totals landed on one, our names on the
   other. `_siblings` / `_boxes` merge cards with the same maker block and a number within 3 (never random phone
