@@ -1156,6 +1156,7 @@
           for (const p of calls) {
             let r; try { r = await tool({ id: uuid(), name: p.functionCall.name, args: p.functionCall.args || {} }); } catch (e) { r = null; }
             const say = r && r.say; if (say) { said.push(say); }
+            if (window.FaridaAsleep || S.asleep) break;   // safety review: asleep meanwhile: nothing written or said
             if (say) { showWritten(say); if (!(window.Shush && Shush.silent)) { try { NAT && NAT.tts && NAT.tts(say) && S.oflSaid++; } catch (e) {} } }
           }
           // review: the history keeps a plain model line, never a call with no answer (Gemini would refuse the next ask)

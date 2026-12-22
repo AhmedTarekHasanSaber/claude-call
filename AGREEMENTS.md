@@ -1871,6 +1871,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     his OK. spot_test, test_farida2.
     Cycle 38: his phone's «اسمها» row says what the DTW shadow found: «بتفرّق اسمك أحسن: ممكن نشغّلها (محتاج موافقتك)»
     when its «her name» median is above the 90th «not her», else «لسه مش بتفرّق اسمك كفاية». farida_ins_ui.
+    Safety review (cycle 39, build 53): asleep (screen off, her drawn sleep, dozing) = a game shows no words and makes no
+    face or confetti (rps.js `asleep()` guards show / face / fx; a round or count that ends asleep returns no `say`); the
+    offline game path writes / says nothing if she fell asleep meanwhile; no thumbs-up while dozing; a dance stopped by
+    sleep doesn't move her eyes. touch_ui 22.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

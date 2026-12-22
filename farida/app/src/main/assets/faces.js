@@ -925,7 +925,7 @@
       }
       // night 1: a thumbs-up («تمام») held a moment: her eyes say «تمام» back (looks only; in an open talk, a word)
       if (!H.thumbHolder) H.thumbHolder = HC.Holder({ need: 3, of: 5, span: 500 });
-      if (x.thumb && H.thumbHolder.push(Date.now(), x.thumb) && now - (H.thumbAt || 0) > 20000 && !window.FaridaAsleep) {
+      if (x.thumb && H.thumbHolder.push(Date.now(), x.thumb) && now - (H.thumbAt || 0) > 20000 && !window.FaridaAsleep && !(window.Face && Face.dozing) && !(window.Talk && Talk.S && Talk.S.asleep)) {
         H.thumbAt = Date.now(); H.thumbs = (H.thumbs || 0) + 1; log("thumbs-up: held");
         try {
           const F = window.Face; if (F && !F.sleeping) { F.set("happy", 2200); F.bounce(); window.Fx && Fx.play("sparkle", { why: "thumb" }); }

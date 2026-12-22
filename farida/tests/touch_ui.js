@@ -302,6 +302,14 @@ async function open(b, ctx, query) {
     Rps.hide = h0; Rps.count = c0; Rps.tool = t0; return { a, b, c, bad, z, hid, cnt, rp };
   });
   check(pg.a && pg.b && pg.c && !pg.bad && !pg.z && pg.hid === 1 && pg.cnt === 1 && pg.rp === 1, '21: games from his phone, never while asleep: ' + JSON.stringify(pg));
+  // 22. safety review: a game whose round ends after she fell asleep shows nothing and makes no face
+  const zz = await page.evaluate(async () => {
+    const h0 = Faces.handsOnce; Faces.handsOnce = async () => { window.FaridaAsleep = true; return { rps: 'paper', fingers: 2 }; };
+    const ex0 = Face.expression; const r = await Rps.tool({ action: 'play' });
+    const txt = (document.getElementById('rps') || {}).innerText || ''; window.FaridaAsleep = false; Faces.handsOnce = h0;
+    return { say: r.say || '', txt, asleep: Rps.asleep() };
+  });
+  check(!zz.say && !zz.txt.trim() && !zz.asleep, '22: asleep mid-round: nothing shown or said: ' + JSON.stringify(zz));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
   const off = await page.evaluate(async ([x, y]) => {

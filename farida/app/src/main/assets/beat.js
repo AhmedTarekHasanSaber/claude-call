@@ -70,7 +70,7 @@
   };
   function stop(why) {
     if (!B.on) return; B.on = false; clearTimeout(beatT); beatT = null; restUntil = Date.now() + REST_MS;
-    try { Face.look(0, 0, 400); } catch (e) {}
+    try { if (!Face.sleeping && !Face.dozing && !window.FaridaAsleep) Face.look(0, 0, 400); } catch (e) {}   // safety review: no eye move into her sleep
     B.log.push("stop " + why); if (B.log.length > 20) B.log.shift();
   }
   function tick() {
