@@ -1,5 +1,5 @@
 {
-  "versionCode": 52,
-  "sha256": "b3f21be5c0d3cceff3f62f9b80b0f8317a6aecd491a2ae37fde88ab173f0e748",
-  "notes": "24.27 (night): a DTW measure of her name in the shadow (numbers only, never wakes her)"
+  "versionCode": 53,
+  "sha256": "1fd5bf1433a0c0716851bfc702c57707fcffd4cd0532c9357c8971de5e655e9d",
+  "notes": "24.27 (night): safety fixes: nothing from a game while she sleeps"
 }
