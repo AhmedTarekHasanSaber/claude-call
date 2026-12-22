@@ -3372,7 +3372,11 @@
         // night 1: why she doesn't wake by herself yet, from her own scores (top «not her» vs the middle of «her name»)
         + (!sp.armed && N(sp.neg_top) && N(sp.pos_mid) ? line(+sp.pos_mid > +sp.neg_top ? "warn" : "",
           +sp.pos_mid > +sp.neg_top ? "اسمك عندها أوضح من أي صوت تاني: ممكن تصحى عليه لو الحد نزل (محتاج موافقتك)"
-            : "لسه بتلخبط اسمك مع أصوات تانية في البيت، محتاجة تسمعه أكتر") : "")) : "",
+            : "لسه بتلخبط اسمك مع أصوات تانية في البيت، محتاجة تسمعه أكتر") : "")
+        // cycle 37: a second way (DTW on the whole word) measured in the shadow: does it tell his call apart?
+        + ((() => { const w = sp.dtw || {}; if (sp.armed || !N(w.pos_mid) || !N(w.neg90)) return "";
+            return line(+w.pos_mid > +w.neg90 ? "ok" : "", +w.pos_mid > +w.neg90 ? "طريقة تانية بتجرّبها (الكلمة كلها) بتفرّق اسمك أحسن: ممكن نشغّلها (محتاج موافقتك)"
+              : "طريقة تانية بتجرّبها (الكلمة كلها) لسه مش بتفرّق اسمك كفاية"); })())) : "",
       [ears.heard, ears.ok, ears.unsure, ears.median_ms].some(N) ? row("#2fb3c6", I.wave, "ودنها على الـ NAS",
         line(+ears.unsure > +ears.ok ? "warn" : "ok", ["سمعت " + (+ears.heard || 0), "متأكدة " + (+ears.ok || 0), "مش متأكدة " + (+ears.unsure || 0)].join(" · "))
         + (N(ears.median_ms) ? line(+ears.median_ms > 1500 ? "warn" : "", "بترد في " + (+ears.median_ms / 1000).toFixed(1) + " ثانية") : "")) : "",

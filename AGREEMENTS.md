@@ -1869,6 +1869,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     only (`tk spd` = pos_mid/neg_top/neg90, insights spot.dtw), it never wakes her. On Dec 22 03:59 the cosine way had
     pos_mid .369 under neg_top .519 (lowering the line cannot help); if DTW separates them, it replaces the score with
     his OK. spot_test, test_farida2.
+    Cycle 38: his phone's «اسمها» row says what the DTW shadow found: «بتفرّق اسمك أحسن: ممكن نشغّلها (محتاج موافقتك)»
+    when its «her name» median is above the 90th «not her», else «لسه مش بتفرّق اسمك كفاية». farida_ins_ui.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

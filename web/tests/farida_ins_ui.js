@@ -100,7 +100,9 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (!/مش متصلة/.test(t2) || !/من 2 ساعة/.test(t2) || !/مفيش مشاكل/.test(t2)) errs.push('a nearly empty answer: ' + t2.slice(0, 200));
   if (posted.some((x) => /farida_/.test(x))) errs.push('farida went to ntfy');
   // night 1: her own name spotter not armed: why, in words, from her scores
-  for (const [spt, want] of [[{ pos: 30, neg: 100, armed: false, recall: 0, neg_top: 0.41, pos_mid: 0.5 }, 'ممكن تصحى عليه لو الحد نزل'], [{ pos: 30, neg: 100, armed: false, recall: 0, neg_top: 0.6, pos_mid: 0.5 }, 'لسه بتلخبط اسمك']]) {
+  for (const [spt, want] of [[{ pos: 30, neg: 100, armed: false, recall: 0, neg_top: 0.41, pos_mid: 0.5 }, 'ممكن تصحى عليه لو الحد نزل'], [{ pos: 30, neg: 100, armed: false, recall: 0, neg_top: 0.6, pos_mid: 0.5 }, 'لسه بتلخبط اسمك'],
+    [{ pos: 30, neg: 100, armed: false, recall: 0, neg_top: 0.6, pos_mid: 0.5, dtw: { pos_mid: 0.7, neg_top: 0.72, neg90: 0.6 } }, 'بتفرّق اسمك أحسن: ممكن نشغّلها'],
+    [{ pos: 30, neg: 100, armed: false, recall: 0, neg_top: 0.6, pos_mid: 0.5, dtw: { pos_mid: 0.5, neg_top: 0.72, neg90: 0.6 } }, 'لسه مش بتفرّق اسمك كفاية']]) {
     ins = JSON.parse(JSON.stringify(FULL)); ins.spot = spt; await p.click('#finsget'); await p.waitForTimeout(1500);
     const tl = await p.$eval('[data-fc=learn]', (e) => e.innerText);
     if (!tl.includes(want) || !tl.includes('بتلقطه 0٪')) errs.push('night 1 spot: missing «' + want + '»: ' + tl.slice(0, 160));

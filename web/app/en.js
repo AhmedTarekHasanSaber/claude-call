@@ -1456,6 +1456,8 @@ I18N.add({
 "ضيفه وخلي فريدة تتعرف على وشه": "Add them and let Farida learn their face",
 "طالع {} سم/ث": "Up {} cm/s",
 "طبطبة": "pats",
+"طريقة تانية بتجرّبها (الكلمة كلها) بتفرّق اسمك أحسن: ممكن نشغّلها (محتاج موافقتك)": "a second way she is trying (the whole word) tells your call apart better: we can turn it on (needs your OK)",
+"طريقة تانية بتجرّبها (الكلمة كلها) لسه مش بتفرّق اسمك كفاية": "a second way she is trying (the whole word) does not tell your call apart well enough yet",
 "طلب من المكالمة (المكالمة خلصت قبل ما يتسجل)": "Request from the call (the call ended before it was logged)",
 "طلباته هتفضل على الكمبيوتر بس.": "its requests will stay on the computer only.",
 "طلبت من ياسمينا تشغّل سورة الكهف زي كل جمعة ومشغلتهاش": "I asked Yasmina to play Surat Al-Kahf like every Friday and she didn't play it",
