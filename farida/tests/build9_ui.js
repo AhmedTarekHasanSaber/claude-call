@@ -558,12 +558,30 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
       r.again = Faces.picFill(p, e(2), t);                  // within 20 s: not again
       Faces.S.fillAt['pp-12b'] = 0;
       r.b = Faces.picFill(p, e(2), t); await new Promise((ok) => setTimeout(ok, 50));   // e(2)'s look has its picture: the next nearest only if ≥ .6
-      r.far = C.cosine(e(2), e(1)) < .6 && C.cosine(e(2), e(3)) < .6;
+      r.far = C.cosine(e(2), e(1)) < .55 && C.cosine(e(2), e(3)) < .55;
     } finally { Talk.nasPost = np; }
     r.posted = posted; r.k2 = C.lookKey(e(2)); r.lp = Faces.status().lp;
     return r;
   });
   check(pf.a === true && pf.again === false && JSON.stringify(pf.posted) === JSON.stringify([pf.k2]) && (pf.far ? pf.b === false : true) && /\.\d+$/.test(pf.lp), 'I12b: an older look gets its picture when she knows him again: ' + JSON.stringify(pf));
+  // I12d. Dec 22 (he said «في صور مش بتظهر … صور الناس اللي بتتعرف عليهم بتتمسح لوحدها»): the NAS says which looks have
+  //       their picture (`pk`): a key she thought was sent but isn't there is forgotten (so it is pictured again); a full
+  //       set gives up a look with no picture first, never the first look
+  const pk = await page.evaluate(async () => {
+    const C = Faces.C, e = (n) => C.round4(C.unit(Array.from({ length: 128 }, (_, i) => Math.sin(i * n + n * 3))));
+    const looks = [e(1), e(2), e(3)], keys = looks.map(C.lookKey);
+    keys.forEach((k) => Faces.picHas(k, true));
+    const f0 = window.fetch;
+    window.fetch = async (u, o) => /farida\/people/.test(String(u)) && !(o && o.method) ? new Response(JSON.stringify([{ id: 'pk-1', name: 'تجربة', role: 'guest', emb: looks, lk: keys, pk: [keys[0], keys[2]], seen_at: 1, met_at: 1, notes: [] }]), { status: 200 }) : f0(u, o);
+    try { await Faces.nasGet(); } finally { window.fetch = f0; }
+    const r = { has: keys.map((k) => Faces.picHas(k)) };
+    const full = { role: 'guest', emb: Array.from({ length: Faces.C.MAX_EMB }, (_, i) => e(10 + i)) };
+    full.emb.forEach((x, i) => { if (i !== 4) Faces.picHas(C.lookKey(x), true); });
+    const gone = C.lookKey(full.emb[4]); Faces.keepPics(full, false);
+    r.n = full.emb.length; r.goneOut = !full.emb.some((x) => C.lookKey(x) === gone);
+    return r;
+  });
+  check(JSON.stringify(pk.has) === '[true,false,true]' && pk.n === 7 && pk.goneOut, 'I12d: the NAS\'s pictures say which looks need one; the unpictured look goes first: ' + JSON.stringify(pk));
   // I12c. 24.14 («الكاميرا الاماميه فقط … مش الخلفيه ابدا»): a back camera that opens is closed and the front one opened
   const fc = await page.evaluate(async () => {
     const md = navigator.mediaDevices, g0 = md.getUserMedia, e0 = md.enumerateDevices, asked = [], stopped = [];

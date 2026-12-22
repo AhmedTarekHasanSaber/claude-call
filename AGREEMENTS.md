@@ -1921,6 +1921,15 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the backup carried only his 12 most USED looks, so the new ones (use 0) and their pictures never reached the NAS / his
     phone. Now the NAS takes 24 looks a person (FARIDA_EMB_N), the backup prefers looks whose picture is on the NAS, and
     pictures of looks she let go are swept once every 6 h (older than 1 h; NVMe kept clean). faces_ui 8, test_farida2.
+    24.34 (versionCode 60, Dec 22, he said with his phone's screenshot (13 looks, 8 «من غير صورة»): «في مشكله تانيه صور الناس
+    اللي بتتعرف عليهم بتتمسح لوحدها و كمان في صور مش بتظهر»):
+    · the cause (mine): 24.33's sweep (orphans older than 1 h) ran before the tablet sent his 24 looks, so the pictures of
+      the 12 looks the NAS didn't list yet went; the tablet still counted them as sent (faridaPicK), so never again. And
+      with his set full, a new look replaced an old one (and its picture) every 2 min.
+    · now: GET /farida/people carries `pk` per person (the looks whose picture IS on the NAS); the tablet forgets a key
+      the NAS doesn't have, so picFill pictures it again (one each 20 s, a sure him ≥ .45 to the look, others ≥ .55).
+      A full set takes a new look only when it is new (< .75 to every look), at most every 10 min, and gives up a look
+      with no picture first (keepPics). The sweep waits 3 days for an orphan. build9_ui I12d, test_farida2.
     24.31 (versionCode 58, Dec 22, he said: «عايز لما المس الشاشه صباعي يبقي زي القلم اقدر ارسم بيه عالشاشه حجات فريده
     تفهمها و تتفاعل معاها و طبعا بعد ماشيل ايدي ب ٤ ثواني مثلا تاخد الرسمه تتفاعل معاها و بعد ماتخلص الرسمه تعمل دخان و
     تختفي / بس طلعا فريده تفضل فاكره الحوار / و خليها هيا كمان تعرف ترسم عالشاشه»):

@@ -1609,13 +1609,15 @@ class Farida2(unittest.TestCase):
         self.assertEqual(self.req("/farida/people", [p], method="PUT")[0], 200)
         self.assertEqual(len(agent._farida_people()[0]["emb"]), 24)
         os.makedirs(agent.FARIDA_PICS, exist_ok=True)
-        old = time.time() - 7200
+        old = time.time() - 4 * 86400
         for k in ("lk3", "gone1", "gone2", "fresh"):
             f = os.path.join(agent.FARIDA_PICS, k + ".jpg"); open(f, "wb").write(b"\xff\xd8\xff")
             if k != "fresh": os.utime(f, (old, old))
+        dayold = os.path.join(agent.FARIDA_PICS, "dayold.jpg"); open(dayold, "wb").write(b"\xff\xd8\xff"); os.utime(dayold, (time.time() - 86400,) * 2)
         agent._pic_sweep["t"] = 0.0
         self.assertEqual(agent._farida_pics_sweep(), 2)
-        self.assertEqual(sorted(os.listdir(agent.FARIDA_PICS)), ["fresh.jpg", "lk3.jpg"])
+        self.assertEqual(sorted(os.listdir(agent.FARIDA_PICS)), ["dayold.jpg", "fresh.jpg", "lk3.jpg"])   # a day old: kept (3 days)
+        pk = agent._farida_people_pk()[0]["pk"]; self.assertEqual(pk, ["lk3"])   # the tablet learns which looks have a picture
         self.assertEqual(agent._farida_pics_sweep(), 0)   # not again for 6 h
 
     def test_look_pictures_list_and_remove(self):

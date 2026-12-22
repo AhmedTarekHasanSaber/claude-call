@@ -340,7 +340,9 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   His finger draws (24.31, build 58): ink.js #ink → 4 s after the last stroke → her talk (sendImage + ask; or a talk
   opens like a tap) → her answer → smoke. Heartbeat `ink` (strokes.drawings.sent.opened.smokes.extended.replied).
   24.32: rainbow pen + glitter (#inkfx); her answer = words, or ink_answer reply (beside) / extend (on his drawing).
-  24.33: his looks to the NAS = 24 (pictures follow); orphan pictures swept every 6 h (_farida_pics_sweep).
+  24.33: his looks to the NAS = 24 (pictures follow); orphan pictures swept every 6 h (_farida_pics_sweep, > 3 days).
+  24.34: GET people carries `pk` (looks pictured on the NAS) → the tablet re-pictures the rest; a full set changes a
+  look only for a really new one, every 10 min at most, an unpictured one first.
   Hand-over Dec 21 23:30 (thread «فريدة · التابلت», ending): on main, nothing half-done, no branch. Tablet: v44 installed
   (wake idle again); v45 on the NAS, installs when her screen sleeps (`upd: waits: the screen is off`); page_ui on v45:
   no errors. 24.13–24.18: see AGREEMENTS. 24.19 (v44): the lens in silver, clear glass. 24.20 (NAS): «ضيفه» from his

@@ -963,7 +963,7 @@ def serve_clips(outside=False):
                     if p == "/farida/cams.json": return self._send(200, {"cams": _farida_cams(ip)})
                     if p == "/farida/conf.json": return self._send(200, _farida_conf_out())   # (+ her Gemini models, hear v2: build 23)
                     if p == "/farida/hb": return self._send(200, _farida_hb())
-                    if p == "/farida/people": return self._send(200, _farida_people())
+                    if p == "/farida/people": return self._send(200, _farida_people_pk())
                     if p == "/farida/mind.json": return self._send(200, _farida_mind_view())
                     if p == "/farida/events": return self._send(200, _farida_events(qs.get("since"), ip))   # build 22 (never /farida/out's «she listens»)
                     try: since = float(qs.get("since") or 0)
@@ -9308,10 +9308,25 @@ def farida_pic_in(obj):
     _farida_pics_sweep()
     return 200, {"ok": True}
 
+def _farida_people_pk():
+    """GET /farida/people for the tablet: each person also carries `pk`, the keys of the looks whose picture IS on the NAS
+    (a look with no picture here gets one again from her: Dec 22, his phone showed «من غير صورة» on 8 of his 13 looks)"""
+    out = []
+    for p in _farida_people():
+        q = dict(p); pk = []
+        for k in p.get("lk") or []:
+            try:
+                if os.path.exists(_pic_path(k)): pk.append(k)
+            except ValueError: pass
+        q["pk"] = pk; out.append(q)
+    return out
+
 _pic_sweep = {"t": 0.0}
+FARIDA_PIC_ORPHAN_S = 3 * 86400
 def _farida_pics_sweep(now=None):
     """Dec 22: a look she let go (a newer one took its place) leaves its picture behind: once every 6 h the pictures no
-    person's lk holds any more (and older than 1 h) are removed, so the NVMe never fills with them. → how many went"""
+    person's lk holds any more and older than 3 days are removed, so the NVMe never fills with them (1 h at first took
+    pictures of looks the tablet had not yet sent back: never so short again). → how many went"""
     now = now or time.time()
     if now - _pic_sweep["t"] < 6 * 3600: return 0
     _pic_sweep["t"] = now
@@ -9323,7 +9338,7 @@ def _farida_pics_sweep(now=None):
         k = f[:-4] if f.endswith(".jpg") else None
         if not k or k in keep: continue
         try:
-            if now - os.path.getmtime(os.path.join(FARIDA_PICS, f)) > 3600: os.remove(os.path.join(FARIDA_PICS, f)); n += 1
+            if now - os.path.getmtime(os.path.join(FARIDA_PICS, f)) > FARIDA_PIC_ORPHAN_S: os.remove(os.path.join(FARIDA_PICS, f)); n += 1
         except OSError: pass
     if n: diag(f"farida pictures: {n} of looks she no longer keeps removed")
     return n

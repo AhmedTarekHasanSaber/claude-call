@@ -245,7 +245,7 @@
   //      look she keeps (192 px JPEG, ≤ 30 KB) goes to her NAS once (POST farida/pic, filed by the look's key); a look he
   //      removed on his phone comes back in the NAS's list as the person's `drop` keys: off here too (never learnt again)
   const PIC_PX = 192, PIC_MAX = 30000;
-  S.picQ = []; S.picsSent = 0; S.picsDropped = 0;
+  S.picQ = []; S.picsSent = 0; S.picsDropped = 0; S.nasPk = {};
   function picOf(t) {
     const v = window.Senses && Senses.video;
     if (!v || !v.videoWidth || !t || !t.box || !S.fw) return "";
@@ -291,16 +291,29 @@
   function picHas(k, add) {
     if (!picK) { try { picK = new Set(JSON.parse(localStorage.getItem(PICK) || "[]")); } catch (e) { picK = new Set(); } }
     if (!add) return picK.has(k);
+    if (add === "forget") { if (picK.delete(k)) { try { localStorage.setItem(PICK, JSON.stringify([...picK].slice(-800))); } catch (e) {} } return false; }
+    if (picK.has(k)) return true;
     picK.add(k);
     try { localStorage.setItem(PICK, JSON.stringify([...picK].slice(-800))); } catch (e) {}
     return true;
+  }
+  /** Dec 22: before a new look joins a full set, the look to give up is one whose picture is NOT on the NAS (the oldest
+   *  such, never the first); with every look pictured, as before (the owner: the least used; others: the oldest) */
+  function keepPics(p, own) {
+    const max = own ? OWNER_MAX : C.MAX_EMB, e = p.emb || [];
+    if (e.length < max) return;
+    let bi = -1;
+    for (let i = 1; i < e.length; i++) if (!picHas(C.lookKey(e[i]))) { bi = i; break; }
+    if (bi < 0) return;
+    e.splice(bi, 1); if (Array.isArray(p.use)) p.use.splice(bi, 1);
+    S.letGo = (S.letGo || 0) + 1;
   }
   function picFill(p, emb, t) {
     if (!p || !p.emb || !emb || !t) return false;
     const fa = S.fillAt || (S.fillAt = {}), now = Date.now();
     if (now - (fa[p.id] || 0) < 20000) return false;
     const queued = new Set(S.picQ.map((x) => x.k));
-    let best = null, bs = .6;
+    let best = null, bs = p.role === "owner" ? .45 : .55;   // Dec 22 (was .6): a sure him from another angle still pictures an old look
     for (const e of p.emb) {
       const k = C.lookKey(e); if (picHas(k) || queued.has(k)) continue;
       const sc = C.cosine(e, emb); if (sc >= bs) { bs = sc; best = k; }
@@ -390,6 +403,14 @@
     const b = await r.json();
     const arr = Array.isArray(b) ? b : b && Array.isArray(b.people) ? b.people : null;
     if (!arr) throw new Error("bad");
+    // Dec 22: which looks have their picture on the NAS (`pk`): a look without one gets a picture again (picFill); a key
+    // she thought was sent but the NAS doesn't have is forgotten here
+    try {
+      for (const p of arr) if (p && p.id && Array.isArray(p.pk) && Array.isArray(p.lk)) {
+        const has = new Set(p.pk); S.nasPk[p.id] = has;
+        for (const k of p.lk) picHas(k, has.has(k) ? true : "forget");
+      }
+    } catch (e) {}
     return arr.filter((p) => p && p.id).map(clean);
   }
   function backupList() {
@@ -505,7 +526,13 @@
         // every 30 s (was 2 min), so a guest named a minute ago is known from other angles soon; then as before
         const fewLooks = !own && (m.person.emb || []).length < 8;
         const bar = own ? (twice ? OWNER_LEARN_TWICE : OWNER_LEARN) : fewLooks ? .44 : .5;
-        if (t.clear && m.score >= bar && now - (la[m.person.id] || 0) > (fewLooks ? 30000 : 120000) && (own ? ownerAdd(m.person, [emb]) : C.addEmb(m.person, emb, C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); lookPics(m.person, 1, t); }
+        // Dec 22 (he said «صور الناس اللي بتتعرف عليهم بتتمسح لوحدها»): with all looks kept, a new one took the place of
+        // an old one (and its picture) every 2 min: now a full set takes a new look only when it is really new (< .75 to
+        // every look she has: another angle, another light), at most every 10 min, and the one that goes is one with no
+        // picture on the NAS first (keepPics)
+        const full = (m.person.emb || []).length >= (own ? OWNER_MAX : C.MAX_EMB);
+        const novel = !full || (m.person.emb || []).every((e) => C.cosine(e, emb) < .75);
+        if (t.clear && m.score >= bar && novel && now - (la[m.person.id] || 0) > (full ? 600000 : fewLooks ? 30000 : 120000) && (keepPics(m.person, own), own ? ownerAdd(m.person, [emb]) : C.addEmb(m.person, emb, C.MAX_EMB))) { la[m.person.id] = now; changed(m.person, true); lookPics(m.person, 1, t); }
         else if (t.clear && m.score >= .5) picFill(m.person, emb, t);   // 24.13: an older look without its picture gets this one
       }
       t.cand = m.person.id;
@@ -1037,7 +1064,7 @@
   setInterval(() => { const now = Date.now(); for (const t of S.tracks) { const p = t.pid && byId(t.pid); if (p) seen(t, p, now, false); } }, 60000);
 
   window.Faces = {
-    S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy, picFill, applyGot,
+    S, C, on(evt, fn) { (subs[evt] || []).push(fn); }, tool, context, onConf, process, push, sync, lookPics, applyDrops, picFlush, nasCopy, picFill, applyGot, keepPics, picHas, nasGet,
     /** build 20 (mind.js): the people she knows in front now (ids; no names) */
     presentIds() { const out = []; for (const t of S.tracks) if (t.pid && byId(t.pid) && !out.includes(t.pid)) out.push(t.pid); return out; },
     /** build 20 (mind.js): a fact he removed on his phone, off her own notes → removed */
