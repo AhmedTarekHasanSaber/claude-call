@@ -1861,6 +1861,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the lower side, as if they had weight; upright on her stand nothing. Looks only. touch_ui 16e.
     Cycle 35: his phone shows «ردّت من غير نت» (asked · answered · from the tablet itself · aloud): `tk ofl` =
     asked.ok.said.mine, insights `offline`. farida_ins_ui, test_farida2.
+    Review fixes (cycle 36): a prayer word answers prayer times only alone or with a time cue (امتى / الساعة / فاضل /
+    أذان / صلاة / مواعيد; «للمغرب», «عالمغرب» read too), never «عاصمة المغرب» or «عملت العشا»; «كل» only as a word;
+    `ofl` «asked» counts in houseAsk; the tablet's tilt never moves her eyes while dozing, drawing or dancing.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

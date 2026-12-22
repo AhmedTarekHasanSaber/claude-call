@@ -872,7 +872,7 @@
     const over = Math.abs(TILT.sx) > 3.4;
     if (!over) { TILT.since = 0; TILT.on = false; return; }
     if (!TILT.since) TILT.since = now;
-    if (now - TILT.since < 600 || !st.full || st.sleeping || window.FaridaAsleep) return;
+    if (now - TILT.since < 600 || !st.full || st.sleeping || st.doze || window.FaridaAsleep || (window.Draw && Draw.busy) || (window.Beat && Beat.on)) return;
     if (!TILT.on) { TILT.on = true; TILT.n++; Face.counts.tilt = (Face.counts.tilt || 0) + 1; }
     const k = Math.max(-1, Math.min(1, TILT.sx / 6));
     Face.look(-k, .35, 700);   // the right side up (sx > 0) = her eyes fall to the left

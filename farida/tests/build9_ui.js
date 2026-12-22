@@ -367,12 +367,16 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
       const lt = Talk.WR.turns[Talk.WR.turns.length - 1] || {};
       out[k] = { by: S.oflBy, text: ((lt.parts || [{}])[0] || {}).text || '', role: lt.role };
     }
-    out.mine = (S.oflMine || 0) - n0; out.direct = Talk.localAnswer('الفجر امتى بكرة'); return out;
+    out.mine = (S.oflMine || 0) - n0; out.direct = Talk.localAnswer('الفجر امتى بكرة');
+    const LA = (w) => !!Talk.localAnswer(w);   // review: prayer words that are no prayer question
+    out.no = ['عاصمة المغرب', 'انت عملت العشا', 'فكرني أكلم أحمد العصر'].filter(LA);
+    out.yes = ['فاضل كام للمغرب', 'المغرب؟', 'الاذان امتى', 'مواعيد الصلاة', 'العصر الساعة كام'].filter((w) => !LA(w));
+    out.all = (Talk.localAnswer('مواعيد الصلاة') || {}).text || ''; out.mg = (Talk.localAnswer('فاضل كام للمغرب') || {}).text || ''; return out;
   });
   nas.thinkFail = false;
   const asked = (nas.think || []).map((x) => x.turns.slice(-1)[0].t);
   check(loc.mine === 2 && /^الساعة \d+:\d\d/.test(loc.time.text) && /الفجر|الضهر|العصر|المغرب|العشا|صلاة/.test(loc.pray.text) && loc.none.by !== 'tablet'
-    && !asked.includes('فريدة الصلاة الجاية امتى') && asked.includes('فريدة الساعة كام') && /بكرة/.test((loc.direct || {}).text || ''), 'I5c: no house: the tablet answers what it knows: ' + JSON.stringify(loc) + ' asked ' + JSON.stringify(asked));
+    && !asked.includes('فريدة الصلاة الجاية امتى') && asked.includes('فريدة الساعة كام') && /بكرة/.test((loc.direct || {}).text || '') && !loc.no.length && !loc.yes.length && /مواعيد الصلاة/.test(loc.all) && /المغرب/.test(loc.mg), 'I5c: no house: the tablet answers what it knows: ' + JSON.stringify(loc) + ' asked ' + JSON.stringify(asked));
   nas.noNet = false; await page.evaluate(() => { Talk.S.netDown = false; });
   // I6. 24.3 («double click … تسكت لكن مش تبطل تسمع او حتي تكتب عالشاشه»): silent = no sound: her name still heard,
   //     the answer WRITTEN under her eyes, no Live session, nothing aloud

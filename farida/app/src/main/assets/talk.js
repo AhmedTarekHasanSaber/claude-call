@@ -1197,9 +1197,14 @@
   function localAnswer(said) {
     const t = String(said || "").replace(/[\u064b-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
     const P = window.Prayer, now = new Date();
-    if (P && P.answer && /صلا[ةه]|الصلوات|الاذان|اذان|(^|\s)(الفجر|الضهر|الظهر|العصر|المغرب|العشا|العشاء)(\s|$|[؟?])|هجري/.test(t)) {
-      const nm = (t.match(/(الفجر|الضهر|الظهر|العصر|المغرب|العشاء|العشا)/) || [])[1];
-      const which = /هجري/.test(t) ? "hijri" : /مواعيد|كل/.test(t) ? "all" : nm || "next";
+    // review: a prayer word alone, or with a time cue (امتى / الساعة / فاضل / أذان / صلاة / مواعيد); «عاصمة المغرب» or
+    // «عملت العشا» are no prayer questions
+    const PW = "(الفجر|الضهر|الظهر|العصر|المغرب|العشاء|العشا)", E = "(\\s|$|[؟?.،,!])";
+    const word = new RegExp("(^|\\s)(ال|لل|عال|ع\\s*ال|لل)(فجر|ضهر|ظهر|عصر|مغرب|عشاء|عشا)" + E).test(t), alone = new RegExp("^\\s*(فريد[هة]\\s*)?" + PW + "\\s*[؟?]?\\s*$").test(t);
+    const cue = /امتى|الساعه|فاضل|باقي|اذان|الاذان|صلا[ةه]|الصلوات|مواعيد/.test(t);
+    if (P && P.answer && (/هجري/.test(t) || /مواعيد\s*الصلا|الصلا[ةه]\s*(الجايه|امتى)|اذان/.test(t) || (word && (cue || alone)))) {
+      const nm0 = (t.match(/(فجر|ضهر|ظهر|عصر|مغرب|عشاء|عشا)/) || [])[1], nm = nm0 && "ال" + nm0;   // «للمغرب» = المغرب
+      const which = /هجري/.test(t) ? "hijri" : /(^|\s)(كل|كلها|مواعيد)(\s|$)/.test(t) ? "all" : nm || "next";
       try { const a = P.answer({ which, day: /بكر[ةه]/.test(t) ? "tomorrow" : "today" }, now); if (a) return { text: a, prayer: true }; } catch (e) {}
     }
     if (/الساعه\s*(كام|كم)|كام\s*الساعه|الوقت\s*كام/.test(t)) {
@@ -1216,6 +1221,7 @@
     const turns = WR.turns.filter((t) => t.parts && t.parts.some((p) => p.text)).slice(-8)
       .map((t) => ({ r: t.role === "model" ? "m" : "u", t: t.parts.map((p) => p.text || "").join(" ").slice(0, 400) }));
     const said = (turns.filter((x) => x.r === "u").slice(-1)[0] || {}).t || "", loc = localAnswer(said);
+    S.oflAsk = (S.oflAsk || 0) + 1;   // review: «asked» counted here, with every answer from the house or the tablet
     const mine = () => { WR.local = true; S.oflOk++; S.oflBy = "tablet"; S.oflMine = (S.oflMine || 0) + 1; return { candidates: [{ content: { role: "model", parts: [{ text: loc.text }] } }] }; };
     if (loc && loc.prayer) return mine();
     let r;
@@ -1797,7 +1803,7 @@
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
       // build 24 p3: talks with no internet (woken, answered by the house, said aloud), who answered, her offline voice
-      ofl: S.ofl + "." + S.oflOk + "." + S.oflSaid + "." + (S.oflMine || 0), oby: S.oflBy || "-", tts: (() => { try { return NAT && NAT.ttsState ? String(NAT.ttsState()).slice(0, 24) : "-"; } catch (e) { return "-"; } })(),
+      ofl: (S.oflAsk || 0) + "." + S.oflOk + "." + S.oflSaid + "." + (S.oflMine || 0), oby: S.oflBy || "-", tts: (() => { try { return NAT && NAT.ttsState ? String(NAT.ttsState()).slice(0, 24) : "-"; } catch (e) { return "-"; } })(),
       ...((s) => s ? { sp: [s.p, s.n, s.t, s.armed ? 1 : 0, s.yes ? 1 : 0].join("."), spl: [s.line, s.rec, s.ms, s.nt == null ? "-" : s.nt, s.pm == null ? "-" : s.pm].join("/"), spn: [s.hits, S.spot, S.spw, S.spotSaid, s.miss || 0].join(".") } : { sp: "-" })(window.Spot ? Spot.stats() : null) };
   }
   function polText() {
