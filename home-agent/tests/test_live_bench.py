@@ -1,14 +1,14 @@
 """live_bench.py (Dec 22): the tiny WebSocket client and one measured case against a local stand-in for Google's Live API.
 python3.11 -m unittest home-agent/tests/test_live_bench.py"""
-import base64, hashlib, json, os, socket, struct, sys, threading, time, unittest
+import base64, hashlib, json, os, shutil, socket, ssl, struct, subprocess, sys, tempfile, threading, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import live_bench as lb  # noqa: E402
 
 
 class Fake:
     """accepts one client: reads masked frames, answers setup, and after the clip's end (1 s of quiet) sends sound + a tool call"""
-    def __init__(self, leak=False, refuse=""):
-        self.got, self.leak, self.refuse = [], leak, refuse
+    def __init__(self, leak=False, refuse="", tls=None, chatty=False):
+        self.got, self.leak, self.refuse, self.tls, self.chatty = [], leak, refuse, tls, chatty
         self.l = socket.create_server(("127.0.0.1", 0)); self.port = self.l.getsockname()[1]
         threading.Thread(target=self.go, daemon=True).start()
     def frame(self, obj, op=2):
@@ -16,6 +16,7 @@ class Fake:
         n = len(d); return bytes([128 | op]) + (bytes([n]) if n < 126 else bytes([126]) + struct.pack(">H", n) if n < 65536 else bytes([127]) + struct.pack(">Q", n)) + d
     def go(self):
         c, _ = self.l.accept(); self.l.close()
+        if self.tls: c = self.tls.wrap_socket(c, server_side=True)
         with c, c.makefile("rb") as f: self.serve(c, f)
     def serve(self, c, f):
         h = b""
@@ -37,6 +38,7 @@ class Fake:
                     if self.refuse: c.sendall(self.frame(struct.pack(">H", 1008) + self.refuse.encode(), 8)); return
                     c.sendall(self.frame({"setupComplete": {}}))
                 if "realtimeInput" in o and "audio" in o["realtimeInput"]:
+                    if self.chatty: c.sendall(self.frame({"serverContent": {"inputTranscription": {"text": "."}, "x": "y" * 30000}}))
                     p = base64.b64decode(o["realtimeInput"]["audio"]["data"]); quiet = quiet + 1 if not any(p) else 0
                     if quiet == 5 and not answered:
                         answered = True
@@ -71,6 +73,21 @@ class Bench(unittest.TestCase):
         self.assertEqual(k, ["activityStart"] + ["audio"] * 5 + ["activityEnd"])   # 0.5 s = 5 chunks, all between the marks; nothing after them
         c = [x["clientContent"] for x in srv.got if "clientContent" in x]
         self.assertEqual((c[0]["turns"][0]["parts"][0]["text"], c[0]["turnComplete"]), ("who is here", False))
+    @unittest.skipUnless(shutil.which("openssl"), "openssl")
+    def test_over_tls_while_both_sides_talk(self):
+        """the first real run (Dec 22) read and wrote one TLS socket from two threads: every session «closed» in the middle"""
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", d + "/k", "-out", d + "/c", "-days", "2", "-subj", "/CN=localhost",
+                            "-addext", "subjectAltName=DNS:localhost"], check=True, capture_output=True)
+            sc = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); sc.load_cert_chain(d + "/c", d + "/k")
+            cc = ssl.create_default_context(cafile=d + "/c")
+        srv = Fake(tls=sc, chatty=True)
+        r = lb.run_case({"name": "n", "setup": "s", "model": "m-1", "steps": [{"clip": "c", "fast": 1}, {"clip": "c"}, {"clip": "c"}], "after": 400, "max_s": 8}, self.CLIP, self.SET, "KEYKEYKEY",
+                        connect=lambda: lb.WS("localhost", "/x", srv.port, tls=cc))
+        self.assertEqual((r["end"], r["said"], r["turns"]), ("", "حاضر", 1)); self.assertGreaterEqual(r["heard"].count("."), 15)
+    def test_one_thread_per_session(self):
+        src = open(lb.__file__, encoding="utf-8").read(); body = src[src.index("def run_case"):src.index("def run(")]
+        self.assertNotIn("Thread(", body)
     def test_a_refusal_says_why(self):
         r = self.case(Fake(refuse="model not found")); self.assertIn("1008 model not found", r["end"]); self.assertIsNone(r["connect"])
     def test_cmd(self):

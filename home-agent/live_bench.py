@@ -12,10 +12,11 @@ MAX_CASES, MAX_CASE_S, PAR = 24, 40, 3
 _st = {"run": "", "at": 0.0, "done": 0, "of": 0, "res": [], "err": "", "lock": threading.Lock()}
 
 class WS:
-    """one WebSocket connection: text frames out, whole messages in"""
+    """one WebSocket connection: text frames out, whole messages in. ONE thread only: Python 3.11's TLS socket must not be
+    read and written at the same time from two threads (the first run: every session «closed» in the middle of the clip)."""
     def __init__(self, host, path, port=443, tls=True, timeout=15):
         s = socket.create_connection((host, port), timeout)
-        self.s = ssl.create_default_context().wrap_socket(s, server_hostname=host) if tls else s
+        self.s = (ssl.create_default_context() if tls is True else tls).wrap_socket(s, server_hostname=host) if tls else s
         key = base64.b64encode(os.urandom(16)).decode()
         self.s.sendall((f"GET {path} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                         f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
@@ -27,13 +28,13 @@ class WS:
         head, self.buf = self.buf.split(b"\r\n\r\n", 1)
         code = head.split(b" ", 2)[1].decode("ascii", "replace")
         if code != "101": raise ConnectionError("HTTP " + code)
-        self.closed, self.part, self.wl = "", b"", threading.Lock()
+        self.closed, self.part = "", b""
     def _send(self, op, data):
         n, m = len(data), os.urandom(4)
         h = bytes([0x80 | op]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n) if n < 65536 else bytes([0x80 | 127]) + struct.pack(">Q", n))
         k = (m * (n // 4 + 1))[:n]
         body = (int.from_bytes(data, "big") ^ int.from_bytes(k, "big")).to_bytes(n, "big") if n else b""
-        with self.wl: self.s.sendall(h + m + body)
+        self.s.settimeout(15); self.s.sendall(h + m + body)
     def send(self, obj): self._send(1, json.dumps(obj, ensure_ascii=False).encode())
     def _take(self, n):
         while len(self.buf) < n:
@@ -44,7 +45,7 @@ class WS:
         return r
     def recv(self, timeout):
         """the next whole message (bytes), None when it closed (self.closed says why); socket.timeout when nothing came"""
-        self.s.settimeout(max(0.05, timeout))
+        self.s.settimeout(max(0.002, timeout))
         while True:
             if len(self.buf) < 2:   # (a timeout may only fall between frames)
                 b = self.s.recv(65536)
@@ -98,39 +99,38 @@ def run_case(case, clips, setups, key, connect=None):
             m = ws.recv(12)
             if m is None: r["end"] = ws.closed; return r
             if "setupComplete" in json.loads(m): break
-        r["connect"] = ms(); go = {"t": None, "stop": False}
+        r["connect"] = ms(); go = {"t": None}
+        audio = lambda b: ws.send({"realtimeInput": {"audio": {"data": base64.b64encode(b).decode(), "mimeType": "audio/pcm;rate=16000"}}})
         def talk():
-            try:
-                nxt = time.time()
-                def feed(pcm):
-                    nonlocal nxt
-                    for i in range(0, len(pcm), 3200):
-                        if go["stop"]: return
-                        ws.send({"realtimeInput": {"audio": {"data": base64.b64encode(pcm[i:i + 3200]).decode(), "mimeType": "audio/pcm;rate=16000"}}})
-                        nxt = max(nxt + 0.1, time.time() - 0.3); time.sleep(max(0, nxt - time.time()))
-                for s in case.get("steps") or []:
-                    if go["stop"]: return
-                    if "clip" in s:
-                        if s.get("fast"):   # the pre-roll: all at once, like the tablet's ring
-                            p = clips[s["clip"]]
-                            for i in range(0, len(p), 3200): ws.send({"realtimeInput": {"audio": {"data": base64.b64encode(p[i:i + 3200]).decode(), "mimeType": "audio/pcm;rate=16000"}}})
-                            nxt = time.time()
-                        else: feed(clips[s["clip"]])
-                        go["t"] = ms(); r["ev"].append([go["t"], "spoken " + s["clip"]])
-                    elif "quiet" in s: feed(b"\0" * (int(s["quiet"]) * 32))
-                    elif "wait" in s: time.sleep(min(20, int(s["wait"]) / 1000)); nxt = time.time()
-                    elif "ctx" in s: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ctx"])}]}], "turnComplete": bool(s.get("done"))}}); r["ev"].append([ms(), "context sent"])
-                    elif "text" in s: ws.send({"realtimeInput": {"text": str(s["text"])}}); r["ev"].append([ms(), "text sent"])
-                    elif "end" in s: ws.send({"realtimeInput": {"audioStreamEnd": True}}); r["ev"].append([ms(), "end sent"])
-                    elif "on" in s: ws.send({"realtimeInput": {"activityStart": {}}}); r["ev"].append([ms(), "on"])
-                    elif "off" in s: ws.send({"realtimeInput": {"activityEnd": {}}}); r["ev"].append([ms(), "off"])
-                while not go["stop"] and case.get("mic") is not False: feed(b"\0" * 3200)   # the microphone stays open
-            except Exception as e: go["stop"] = True; r["end"] = r["end"] or "send: " + type(e).__name__
-        th = threading.Thread(target=talk, daemon=True); th.start()
+            """what we say, step by step: yields the time to go on at (the same thread reads in between)"""
+            nxt = time.time()
+            def feed(pcm):
+                nonlocal nxt
+                for i in range(0, len(pcm), 3200): audio(pcm[i:i + 3200]); nxt = max(nxt + 0.1, time.time() - 0.3); yield nxt
+            for s in case.get("steps") or []:
+                if "clip" in s:
+                    if s.get("fast"):   # the pre-roll: all at once, like the tablet's ring
+                        p = clips[s["clip"]]
+                        for i in range(0, len(p), 3200): audio(p[i:i + 3200])
+                        nxt = time.time()
+                    else: yield from feed(clips[s["clip"]])
+                    go["t"] = ms(); r["ev"].append([go["t"], "spoken " + s["clip"]])
+                elif "quiet" in s: yield from feed(b"\0" * (int(s["quiet"]) * 32))
+                elif "wait" in s: nxt = time.time() + min(20, int(s["wait"]) / 1000); yield nxt
+                elif "ctx" in s: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ctx"])}]}], "turnComplete": bool(s.get("done"))}}); r["ev"].append([ms(), "context sent"])
+                elif "text" in s: ws.send({"realtimeInput": {"text": str(s["text"])}}); r["ev"].append([ms(), "text sent"])
+                elif "end" in s: ws.send({"realtimeInput": {"audioStreamEnd": True}}); r["ev"].append([ms(), "end sent"])
+                elif "on" in s: ws.send({"realtimeInput": {"activityStart": {}}}); r["ev"].append([ms(), "on"])
+                elif "off" in s: ws.send({"realtimeInput": {"activityEnd": {}}}); r["ev"].append([ms(), "off"])
+            while case.get("mic") is not False: yield from feed(b"\0" * 3200)   # the microphone stays open
+        t, at = talk(), time.time()
         lim, last, new = min(MAX_CASE_S, float(case.get("max_s") or 20)), None, True
         while ms() < lim * 1000 + r["connect"]:
-            if last and r["turns"] and time.time() - last > float(case.get("after") or 2500) / 1000 and go["t"]: break
-            try: raw = ws.recv(0.25)
+            if last and r["turns"] and time.time() - last > float(case.get("after") or 2500) / 1000 and go["t"] and (t is None or case.get("mic") is not False or not any("wait" in x for x in case["steps"])): break
+            if t is not None and time.time() >= at:
+                at = next(t, None)
+                if at is None: t = None
+            try: raw = ws.recv(min(0.25, max(0.002, at - time.time())) if t is not None else 0.25)
             except (socket.timeout, TimeoutError): continue
             if raw is None: r["end"] = ws.closed; break
             m = json.loads(raw); sc = m.get("serverContent") or {}
@@ -154,7 +154,6 @@ def run_case(case, clips, setups, key, connect=None):
                     out.append({"id": f.get("id"), "name": f.get("name"), "response": a if isinstance(a, dict) else {"result": a}})
                 ws.send({"toolResponse": {"functionResponses": out}}); last = time.time()
             if m.get("usageMetadata"): r["tokens"] = m["usageMetadata"].get("totalTokenCount")
-        go["stop"] = True
     except Exception as e: r["end"] = (type(e).__name__ + ": " + str(e))[:160].replace(key or "\0", "KEY")
     finally:
         if ws: ws.close()
