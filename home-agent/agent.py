@@ -269,7 +269,8 @@ def _house_events(days=7):
     except (OSError, ValueError): lab = {}
     for c in _clips_list(400):
         if c["t"] >= since:
-            ev.append({"t": c["t"], "k": "cam", "x": "حركة على " + (" و".join(lab.get(x, x) for x in c["cams"]) if c["cams"] else "الكاميرات")
+            who = " و".join(c.get("who") or []) + (" و" if c.get("who") and c.get("strangers") else "") + ("شخص مش معروف" if c.get("strangers") else "")
+            ev.append({"t": c["t"], "k": "cam", "x": (who + " على " if who else "حركة على ") + (" و".join(lab.get(x, x) for x in c["cams"]) if c["cams"] else "الكاميرات")
                        + (f" ({c['dur']} ثانية)" if c.get("dur") else ""), "clip": c["name"]})
     for c in _power_info().get("cuts") or []:
         if c["to"] >= since:
@@ -6618,7 +6619,51 @@ def person_check(names):
             what = ("couldn't tell (" + (cam_eyes.ST.get("err") or "eyes not up") + ")" if yes is None else
                     f"a person ({hits}/{len(fr)} frames, best {best})" if yes else f"no person (best {best} in {len(fr)} frames)")
             cam_log(f"person check {n} ({cam or '?'}): {what} · today: {EYES['yes']} with a person, {EYES['no']} without")
+            clip_faces(n, fp, t0, t1, fr)
         except Exception as e: cam_log(f"person check {n}: {e}")
+
+# Dec 22 «فريده phone لما تشوف حد فالكاميرا تتعرف علي شخصيته… تشارك فريده تابلت فقائمه الاشخاص»: the faces in an event
+# are read with Farida's own models (YuNet + SFace out of her APK, `cam_eyes.face_models_from_apk`) and matched to HER
+# people list (`/data/farida_people.json`, one list). Only the people's ids go into the clip's own json («who», plus
+# «strangers»: faces no one matched); the name is looked up when shown, so a rename follows. Logs: counts only.
+FACES_SEEN = {"t": 0.0, "v": {}}   # face clip -> (t0, t1, [ids], strangers), from the clips' jsons (read again every 10 min)
+
+def clip_faces(n, fp, t0, t1, fr):
+    ff = cam_eyes.look_faces(fr)
+    if ff is None: return
+    ids, strangers = cam_eyes.who(ff, _farida_people())
+    nf = sum(len(x or []) for x in ff)
+    try:
+        jp = fp[:-4] + ".json"; m = json.load(open(jp))
+        if isinstance(m, dict) and (m.get("who") != ids or m.get("strangers") != strangers):
+            m.update(who=ids, strangers=strangers)
+            with open(jp + ".tmp", "w") as fh: json.dump(m, fh)
+            os.replace(jp + ".tmp", jp)
+    except (OSError, ValueError): pass
+    FACES_SEEN["v"][n] = (t0, t1, ids, strangers)
+    cam_log(f"faces in {n}: {nf} seen, {len(ids)} known, {strangers} not known")   # never a name in a log
+
+def _who_map():
+    if time.time() - FACES_SEEN["t"] > 600:
+        v = {}
+        for jp in glob.glob(os.path.join(CLIPS, "face_*.json")):
+            try:
+                m = json.load(open(jp))
+                if "who" in m: v[os.path.basename(jp)[:-5] + ".mp4"] = (float(m.get("start") or 0), float(m.get("end") or 0), list(m.get("who") or []), int(m.get("strangers") or 0))
+            except (OSError, ValueError, TypeError): pass
+        v.update(FACES_SEEN["v"]); FACES_SEEN.update(t=time.time(), v=v)
+    return FACES_SEEN["v"]
+
+def clip_who(t, end):
+    """(names, strangers) of the people seen in the events within t..end (a split screen or one clip)."""
+    names = {str(p.get("id")): str(p.get("name") or "") for p in _farida_people() if isinstance(p, dict)}
+    ids, k = [], 0
+    for a, b, w, s in _who_map().values():
+        if a < end and t < b:
+            for i in w:
+                if i not in ids: ids.append(i)
+            k = max(k, s)
+    return [names[i] for i in ids if names.get(i)], k
 
 def eyes_loop():
     """Keeps the eyes up; while they don't answer, says why once an hour (its docker lines), so a silent install / crash
@@ -6626,6 +6671,9 @@ def eyes_loop():
     time.sleep(120); said = 0.0
     while True:
         try:
+            if os.path.exists(FARIDA_APK):   # her face models, out of her APK (written only when they differ)
+                r = cam_eyes.face_models_from_apk(FARIDA_APK)
+                if r != "ok" and r != FACES_SEEN.get("apk_err"): FACES_SEEN["apk_err"] = r; diag(f"camera eyes: her face models: {r}")
             up = cam_eyes.ensure(diag)
             if up and not said: diag(f"camera eyes: up (eyes.py {cam_eyes.ST.get('ver') or '?'}, this one {cam_eyes.VER})")   # once per start
             if up: said = time.time() + 10 ** 9   # (said once; a later fall says again)
@@ -7370,7 +7418,7 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
     within it are not listed again); a clip alone is an event of one camera."""
     try:
         fs = [f for f in os.listdir(CLIPS) if f.endswith(".mp4") and not f.startswith(("live", "tmp", ".", "rng-", "fix-"))]
-        key = (len(fs), max((os.path.getmtime(os.path.join(CLIPS, f)) for f in fs), default=0), _night["ver"])
+        key = (len(fs), max((os.path.getmtime(os.path.join(CLIPS, f)) for f in fs), default=0), _night["ver"], len(FACES_SEEN["v"]))
         if key == _clipsl["key"]: return _clipsl["v"]
         nm = _night_map()
         def meta(f):
@@ -7397,7 +7445,13 @@ def _clips_list(n=1000):   # every event kept (a week): 40 hid most of them (the
             if not x["mix"] and _in_mix(x, mixes): continue
             if x["name"] in drop: continue
             kept.append(x)
-            out.append({"name": x["name"], "t": int(x["t"]), "dur": max(0, int(x["end"] - x["t"])), "cams": x["cams"], "mix": x["mix"], "night": _night_of(nm.get(x["name"]))})
+            o = {"name": x["name"], "t": int(x["t"]), "dur": max(0, int(x["end"] - x["t"])), "cams": x["cams"], "mix": x["mix"], "night": _night_of(nm.get(x["name"]))}
+            try:
+                w, k = clip_who(x["t"], x["end"])
+                if w: o["who"] = w
+                if k: o["strangers"] = k
+            except Exception: pass
+            out.append(o)
             if len(out) >= n: break
         _clipsl.update(key=key, v=out); return out
     except (OSError, ValueError): return []

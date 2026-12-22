@@ -1397,7 +1397,8 @@ class PersonCheck(Base):
         with mock.patch.object(agent, "CLIPS", d), mock.patch.object(agent, "cam_log", logs.append), \
              mock.patch.object(agent, "clip_meta", lambda n: (0, 60, "Cam2")), \
              mock.patch.object(cam_eyes, "frames", lambda fp, dur, ss=0: cur.setdefault("n", [fp]) and [b"x"]), \
-             mock.patch.object(cam_eyes, "look", lambda fr: answers[os.path.basename(cur.pop("n")[0])]):
+             mock.patch.object(cam_eyes, "look", lambda fr: answers[os.path.basename(cur.pop("n")[0])]), \
+             mock.patch.object(cam_eyes, "look_faces", lambda fr: None):
             agent.EYES.update(day="", yes=0, no=0, unk=0)
             agent.person_check(["face_a.mp4", "face_b.mp4", "face_c.mp4", "gone.mp4"])
         self.assertEqual((agent.EYES["yes"], agent.EYES["no"], agent.EYES["unk"]), (1, 1, 1))
@@ -1415,6 +1416,47 @@ class PersonCheck(Base):
             cam_eyes.ensure(lambda m: None, run=lambda *a, **k: calls.append(a[0][-1]) or R())   # within 20 min: not again
         self.assertEqual(len(calls), 1); self.assertIn("cam-eyes", calls[0]); self.assertIn(cam_eyes.WEIGHTS[1], calls[0])
         self.assertEqual(open(os.path.join(d, "eyes.py")).read(), cam_eyes.EYES_PY)
+
+
+class CameraFacesAreFaridasPeople(Base):
+    """Dec 22 «فريده phone لما تشوف حد فالكاميرا تتعرف علي شخصيته… تشارك فريده تابلت فقائمه الاشخاص»: the faces in an
+    event are matched to HER people list (one list) with her own models and threshold; only ids go into the clip's json,
+    the name is looked up when shown, logs carry counts only."""
+    def emb(self, k):
+        import math
+        v = [math.sin(i * k + k) for i in range(128)]; n = math.sqrt(sum(x * x for x in v)); return [x / n for x in v]
+    def test_who(self):
+        import cam_eyes
+        people = [{"id": "a", "name": "A", "emb": [self.emb(1)]}, {"id": "b", "name": "B", "emb": [self.emb(2), self.emb(3)]}]
+        ff = [[{"e": self.emb(3)}], [{"e": self.emb(1)}, {"e": self.emb(7)}], [{"e": self.emb(7)}, {"e": self.emb(3)}]]
+        self.assertEqual(cam_eyes.who(ff, people), (["b", "a"], 1))   # b once, a once, the same stranger once
+        self.assertEqual(cam_eyes.who([[{"e": [1] * 5}], None, [None]], people), ([], 0))   # bad numbers: nothing
+    def test_models_come_out_of_her_apk_once(self):
+        import cam_eyes, zipfile
+        d = tempfile.mkdtemp(); apk = os.path.join(d, "f.apk")
+        with zipfile.ZipFile(apk, "w") as z:
+            z.writestr("assets/vendor/yunet.onnx", b"Y" * 100); z.writestr("assets/vendor/sface.onnx", b"S" * 100)
+        with mock.patch.object(cam_eyes, "DIR", d):
+            self.assertEqual(cam_eyes.face_models_from_apk(apk), "ok")
+            p = os.path.join(d, "models", "sface.onnx"); mt = os.path.getmtime(p); time.sleep(0.05)
+            self.assertEqual(cam_eyes.face_models_from_apk(apk), "ok"); self.assertEqual(os.path.getmtime(p), mt)   # the same: not written again
+            self.assertNotEqual(cam_eyes.face_models_from_apk(os.path.join(d, "none.apk")), "ok")
+    def test_the_name_shows_and_never_in_a_log(self):
+        import cam_eyes
+        d = tempfile.mkdtemp(); logs = []
+        fp = os.path.join(d, "face_x.mp4"); open(fp, "w").close()
+        json.dump({"start": 1000, "end": 1060, "camera": "Cam3"}, open(fp[:-4] + ".json", "w"))
+        people = [{"id": "a", "name": "سلمى", "emb": [self.emb(1)]}]
+        with mock.patch.object(agent, "CLIPS", d), mock.patch.object(agent, "cam_log", logs.append), \
+             mock.patch.object(agent, "_farida_people", lambda: people), \
+             mock.patch.object(cam_eyes, "look_faces", lambda fr: [[{"e": self.emb(1)}, {"e": self.emb(9)}]]), \
+             mock.patch.dict(agent.FACES_SEEN, {"t": time.time(), "v": {}}):
+            agent.clip_faces("face_x.mp4", fp, 1000, 1060, [b"x"])
+            self.assertEqual(json.load(open(fp[:-4] + ".json"))["who"], ["a"])   # the id, not the name
+            self.assertEqual(agent.clip_who(990, 1100), (["سلمى"], 1))
+            people[0]["name"] = "سلمى أحمد"; self.assertEqual(agent.clip_who(990, 1100)[0], ["سلمى أحمد"])   # a rename follows
+            self.assertEqual(agent.clip_who(2000, 2100), ([], 0))
+        self.assertTrue(logs and all("سلمى" not in l for l in logs), logs)
 
 
 class LagRetriesBackOff(unittest.TestCase):

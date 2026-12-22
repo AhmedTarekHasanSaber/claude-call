@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   await p.addInitScript(() => {
     const now = Date.now() / 1000;
     const clips = ["a", "b", "c", "d"].map((k, i) => ({ name: `face_${k}.mp4`, t: now - 600 * (i + 1), dur: 84, cams: ["Cam3"], mix: false, night: [false, true, null, false][i] }));
-    clips.push({ name: "mix-e.mp4", t: now - 3600, dur: 95, cams: ["Cam2", "Cam3"], mix: true, night: false });
+    clips.push({ name: "mix-e.mp4", t: now - 3600, dur: 95, cams: ["Cam2", "Cam3"], mix: true, night: false, who: ["سلمى"], strangers: 1 });
     const state = { speaker: true, cats: [], tags: [], cams_tv: true, cams: [{ name: "Cam3", label: "Outdoor", ok: true, net: true }], tv: "on", live: false, yasmina: {}, hosts: {}, clips, problems: [],
       tvq: { now: "", queue: [], done: {} } };
     // the NAS: the first picked plays, the next ones wait; «finish» moves the line on
@@ -37,6 +37,9 @@ const { chromium } = require('playwright');
   // a split screen's row: no «شاشة مقسومة», no camera names (he asked Dec 13), just its length
   const mx = await p.$eval('[data-clip="mix-e.mp4"]', (e) => e.textContent.replace(/\s+/g, ' '));
   if (/شاشة مقسومة|Outdoor|Cam2|Cam3/.test(mx) || !/1:35/.test(mx)) errs.push('split screen row: ' + mx);
+  // Dec 22: who the cameras saw, by Farida's people list (the NAS sends the names, an unknown face as «شخص مش معروف»)
+  if (!/سلمى وشخص مش معروف/.test(mx)) errs.push('who: ' + mx);
+  if (await p.$eval('[data-clip="face_a.mp4"]', (e) => /مش معروف/.test(e.textContent))) errs.push('who on a clip with nobody');
   let n = await nums(); if (n !== 'a:2 b:- c:1 d:3') errs.push('order: ' + n);
   await p.screenshot({ path: require('os').tmpdir() + '/cc-clips.png' });
   const hold = async (k) => { const r = await p.$eval(`[data-clip="face_${k}.mp4"]`, (e) => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });

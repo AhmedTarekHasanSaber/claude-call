@@ -380,3 +380,5 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   new start on … keeps the cameras on the TV» in -diag says what keeps it up. PREVENT: the test above.
 - Dec 22 cycle 1, fewer false alerts: `cam_eyes.py` (local YOLOv4-tiny container `cam-eyes`) looks at every event clip
   and logs person / no person with daily counts; watch-only until a day of data, then the gate (his OK).
+- Dec 22 cycle 2: the cameras name Farida's people: faces in each event via her own YuNet + SFace (from her APK) in
+  `cam-eyes`, matched to `/data/farida_people.json`; ids in the clip json, names shown in «الكليبات» and the logbook.

@@ -20,7 +20,7 @@ WEIGHTS = ("https://github.com/AlexeyAB/darknet/releases/download/darknet_yolo_v
 CFG = ("https://raw.githubusercontent.com/AlexeyAB/darknet/master/cfg/yolov4-tiny.cfg",
        "f858e3724962eedf3ac44e3b6cb3f0c3d9ed067c306bb831f539c578b924c90e")
 
-EYES_PY = r'''# cam-eyes v1: camera frames -> is there a person (YOLOv4-tiny, OpenCV DNN, CPU), 127.0.0.1 only; keeps nothing
+EYES_PY = r'''# cam-eyes v2: camera frames -> is there a person (YOLOv4-tiny) and whose faces (YuNet + SFace, Farida's own models), 127.0.0.1 only; keeps nothing
 import hashlib, http.server, json, os, sys, threading, time, urllib.request, base64
 sys.path.insert(0, "/eyes/py")
 import numpy as np, cv2
@@ -50,6 +50,34 @@ def look(jpgs):
         out.append({"p": round(best, 3), "n": n})
     return out
 
+FACE = {"det": None, "rec": None, "mt": 0}
+def face_models():
+    """YuNet + SFace from /eyes/models (the agent puts there the very files of Farida's APK): her numbers, her people"""
+    y, s = os.path.join(M, "yunet.onnx"), os.path.join(M, "sface.onnx")
+    if not (os.path.exists(y) and os.path.exists(s)): return False
+    mt = os.path.getmtime(y) + os.path.getmtime(s)
+    if FACE["mt"] != mt:
+        FACE.update(det=cv2.FaceDetectorYN.create(y, "", (320, 320), 0.75, 0.3, 10), rec=cv2.FaceRecognizerSF.create(s, ""), mt=mt)
+    return True
+
+def faces(jpgs, min_w):
+    """each frame's faces: [{s, w, e}] (e = 128 numbers, unit length, 4 places, as the tablet keeps them)"""
+    if not face_models(): return None
+    out = []
+    for j in jpgs:
+        img = cv2.imdecode(np.frombuffer(base64.b64decode(j), np.uint8), cv2.IMREAD_COLOR)
+        if img is None: out.append([]); continue
+        with LOCK:
+            FACE["det"].setInputSize((img.shape[1], img.shape[0])); _, f = FACE["det"].detect(img)
+            got = []
+            for x in ([] if f is None else f):
+                if x[2] < min_w: continue
+                e = FACE["rec"].feature(FACE["rec"].alignCrop(img, x)).flatten()
+                n = float(np.linalg.norm(e)) or 1.0
+                got.append({"s": round(float(x[14]), 3), "w": int(x[2]), "e": [round(float(v) / n, 4) for v in e]})
+        out.append(got)
+    return out
+
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def _send(self, code, o):
@@ -59,13 +87,18 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.path == "/ping": return self._send(200, {"ok": True, "ver": ST["ver"], "n": ST["n"], "ms": ST["ms"]})
         self._send(404, {})
     def do_POST(self):
-        if self.path != "/look": return self._send(404, {})
+        if self.path not in ("/look", "/faces"): return self._send(404, {})
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if not 0 < n <= 8_000_000: return self._send(413, {"error": "size"})
             o = json.loads(self.rfile.read(n)); jpgs = o.get("jpgs") or []
             if not isinstance(jpgs, list) or len(jpgs) > 24: return self._send(400, {"error": "jpgs"})
-            t = time.time(); r = look(jpgs); ST["n"] += 1; ST["ms"] = int((time.time() - t) * 1000)
+            t = time.time()
+            if self.path == "/faces":
+                r = faces(jpgs, int(o.get("min_w") or 36))
+                if r is None: return self._send(503, {"error": "no face models"})
+            else: r = look(jpgs)
+            ST["n"] += 1; ST["ms"] = int((time.time() - t) * 1000)
             self._send(200, {"frames": r, "ms": ST["ms"]})
         except Exception as e: self._send(500, {"error": str(e)[:200]})
 
@@ -181,6 +214,67 @@ def look(jpgs, timeout=60):
         return o.get("frames")
     except Exception as e:
         ST["err"] = f"look: {str(e)[:100]}"; return None
+
+
+FACE_MIN_W = 36     # a face narrower than this (pixels, in the 960-wide frame) is too small to be sure who it is
+SAME = 0.363        # SFace's cosine for «the same person» (OpenCV Zoo), the tablet's very threshold (faces-core.js)
+
+
+def face_models_from_apk(apk, mk=os.makedirs):
+    """Farida's YuNet + SFace, out of the APK the NAS already keeps for the tablet, into DIR/models: the same files, so
+    the same numbers as hers. Written only when they differ (a new APK with new models: rare). → "ok" / why not."""
+    import zipfile, zlib
+    try:
+        with zipfile.ZipFile(apk) as z:
+            for nm in ("yunet.onnx", "sface.onnx"):
+                zi = z.getinfo("assets/vendor/" + nm); dst = os.path.join(DIR, "models", nm)
+                try:
+                    with open(dst, "rb") as fh: same = zlib.crc32(fh.read()) == zi.CRC
+                except OSError: same = False
+                if same: continue
+                mk(os.path.dirname(dst), exist_ok=True)
+                with z.open(zi) as src, open(dst + ".tmp", "wb") as out: out.write(src.read())
+                os.replace(dst + ".tmp", dst)
+        return "ok"
+    except (OSError, KeyError, zipfile.BadZipFile) as e: return f"{type(e).__name__}: {str(e)[:80]}"
+
+
+def look_faces(jpgs, timeout=90):
+    """[[{s, w, e}]] per frame, or None when the eyes / their face models don't answer."""
+    if not jpgs: return None
+    body = json.dumps({"jpgs": [base64.b64encode(j).decode() for j in jpgs], "min_w": FACE_MIN_W}).encode()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{PORT}/faces", body, {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r: return json.load(r).get("frames")
+    except Exception as e:
+        ST["err"] = f"faces: {str(e)[:100]}"; return None
+
+
+def _cos(a, b):
+    d = na = nb = 0.0
+    for x, y in zip(a, b): d += x * y; na += x * x; nb += y * y
+    return d / ((na * nb) ** 0.5) if na and nb else 0.0
+
+
+def who(frames_faces, people, th=SAME):
+    """(ids of the people seen, how many faces matched no one): each face to the person with the best look over all
+    their looks (the tablet's `match`), only at ≥ th; one person once, and one stranger once (the same face in many
+    frames is one)."""
+    ids, strangers = [], []
+    for fr in frames_faces or []:
+        for f in fr or []:
+            e = f.get("e") if isinstance(f, dict) else None
+            if not (isinstance(e, list) and len(e) == 128): continue
+            best, bs = None, -1.0
+            for p in people or []:
+                for pe in (p.get("emb") or []) if isinstance(p, dict) else []:
+                    if isinstance(pe, list) and len(pe) == 128:
+                        c = _cos(e, pe)
+                        if c > bs: bs, best = c, p
+            if best is not None and bs >= th:
+                if best.get("id") not in ids: ids.append(best.get("id"))
+            elif not any(_cos(e, x) >= th for x in strangers): strangers.append(e)
+    return ids, len(strangers)
 
 
 def verdict(fr):

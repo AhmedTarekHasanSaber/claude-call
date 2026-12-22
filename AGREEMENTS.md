@@ -213,6 +213,16 @@ Rules for whoever changes this project (a person or Claude):
   WATCHES (nothing held back) so the false alerts are measured first; holding back a no-person event (still in «الكليبات»)
   comes only with his OK. Eyes down = everything as before (fail open). Test `PersonCheck`.
 
+- **The cameras know Farida's people** (Dec 22 «فريده phone لما تشوف حد فالكاميرا تتعرف علي شخصيته… تشارك فريده تابلت
+  فقائمه الاشخاص»): the event's frames go through Farida's OWN YuNet + SFace (taken out of `/data/farida.apk`,
+  `cam_eyes.face_models_from_apk`, written only when they change), matched to HER list `/data/farida_people.json` with
+  her threshold (cosine ≥ 0.363, best over each person's looks: `cam_eyes.who`): one list, a name learned on either
+  side is known on both. Only the ids go into the clip's own json (`who`, `strangers` = unknown faces, the same one
+  once); the name is looked up when shown (a rename follows): «الكليبات» rows and the logbook («سلمى على Outdoor»,
+  «شخص مش معروف»). Logs say counts only («faces in …: N seen, K known, M not known»), never a name. Tests
+  `CameraFacesAreFaridasPeople`, `clips_ui.js`. Still to come: the name in the phone's فريدة call context (voice-core,
+  farida-mobile) and «add this face» with one tap from the phone.
+
 ## Usage names he can read and block (he asked Dec 15: unclear or missing names; blocking what pulls is very useful to him)
 - The NAS is one device: it has two network cards (…:13 / …:14); the router's totals landed on one, our names on the
   other. `_siblings` / `_boxes` merge cards with the same maker block and a number within 3 (never random phone

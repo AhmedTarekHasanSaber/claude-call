@@ -196,6 +196,7 @@ I18N.add({
 "{} ميجا": "{} MB",
 "{} و {}": "{} and {}",
 "{} و{}": "{} and {}",
+"شخص مش معروف": "Someone not known",
 "{} واقع بقاله ربع ساعة، والـ watchdog ماعرفش يرجّعه ({}). أحاول أرجّعه؟": "{} has been down for 15 minutes and the watchdog couldn't bring it back ({}). Should I try?",
 "{} يوم": "{} days",
 "{}الجديد في البرنامج": "{}What's new in the app",
