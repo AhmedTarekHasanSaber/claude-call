@@ -7895,18 +7895,25 @@ done
 def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
     time.sleep(150)
-    try:
+    out = ""
+    try:   # Dec 22: its answer never showed (a restart's lines are lost): a fresh one is said again at each start
         with open("/data/photos_people_probe.txt", encoding="utf-8", errors="replace") as fh: had = fh.read()
-        if "== postgres dbs" in had and time.time() - os.path.getmtime("/data/photos_people_probe.txt") < 6 * 3600: return
+        if "== postgres dbs" in had and time.time() - os.path.getmtime("/data/photos_people_probe.txt") < 6 * 3600:
+            out = had.split("\n", 1)[-1]; diag("people-probe: (its answer of " + had[:19] + ")")
     except OSError: pass
-    try:
-        out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", PEOPLE_PROBE],
-                             capture_output=True, text=True, errors="replace", timeout=240).stdout
-    except Exception as e: out = f"probe failed: {e}"
-    try: open("/data/photos_people_probe.txt", "w", encoding="utf-8").write(time.strftime("%F %T\n") + out)
-    except OSError: pass
+    if not out:
+      diag("people-probe: looking now (read-only)")
+      try:
+        r = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", PEOPLE_PROBE],
+                           capture_output=True, text=True, errors="replace", timeout=240)
+        out = r.stdout or f"no answer (exit {r.returncode}): {(r.stderr or '')[-200:]}"
+      except Exception as e: out = f"probe failed: {e}"
+      try: open("/data/photos_people_probe.txt", "w", encoding="utf-8").write(time.strftime("%F %T\n") + out)
+      except OSError: pass
     lines = [l for l in out.splitlines() if l.strip()]
     lines = [l for l in lines if not re.match(r"\s*\d+ (earlyoom|postgres:)", l)]   # (the noise of the first look)
+    k = next((i for i, l in enumerate(lines) if l.startswith("== postgres dbs")), None)
+    if k: lines = lines[k:] + lines[:k]   # (what decides it first)
     for i in range(0, min(len(lines), 80), 8): diag("people-probe: " + " | ".join(lines[i:i + 8])[:390])
 
 def photos_probe_once():
