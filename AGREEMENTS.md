@@ -1846,6 +1846,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     her head leans (Gaze.on). Tests touch_ui 16c, farida_ins_ui, test_farida2.
     Cycle 28: «العبي معاهم» on his phone (farida_act `game`, arg hide | count): hide and seek or counting fingers starts
     on her screen (looks and words, no talk opened); refused while she is asleep or a game is on. touch_ui 21.
+    Review fixes (cycle 29): after a riddle «لا / مش عايز / خلاص» = «ماشي»; his question («… كام؟») is that question,
+    never judged as an answer; «آه / أيوه» with their hamza work (`_farida_norm`); hide and seek also stops when she is
+    put to sleep (Talk.S.asleep), and a newer game ends the older one cleanly (`hideRun`).
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

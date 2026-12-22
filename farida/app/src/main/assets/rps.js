@@ -92,7 +92,8 @@
     if (R.busy || R.hiding) return { result: "اللعبة شغالة فعلاً." };
     R.hiding = true; R.hides++;
     const T0 = W.Talk && W.Talk.S, live0 = T0 && T0.live;   // review: «لقيتك» only into the talk that asked for the game
-    const away = () => W.FaridaAsleep || document.hidden || !R.hiding;   // review: asleep / screen off / ended = the game stops quietly
+    const run = R.hideRun = (R.hideRun || 0) + 1;   // review: a newer game ends this one
+    const away = () => W.FaridaAsleep || document.hidden || !R.hiding || run !== R.hideRun || (W.Talk && W.Talk.S && W.Talk.S.asleep);   // review: asleep / screen off / ended = the game stops quietly
     const count = (o && o.count) || 10, step = (o && o.step) || 1000, look = (o && o.look) || 90000;
     (async () => {
       try {
@@ -118,7 +119,7 @@
           R.lastHide = "found";
         } else { show("<div style='font-size:.6em'>استخبيت حلو أوي!</div>"); face((F) => F.set("surprised", 1800)); R.lastHide = "lost"; }
         setTimeout(() => show(""), 2600);
-      } finally { R.hiding = false; face((F) => F.holdShut(0)); }
+      } finally { if (run === R.hideRun) { R.hiding = false; face((F) => F.holdShut(0)); } }
     })();
     return { say: `يلا استخبى! هعدّ لحد ${arNum(count)}`, result: `غمّضتي وبتعدّي لحد ${count} على شاشتك، وبعدين هتدوري عليه بعينيكي ولما وشه يبان قدامك هتلاقيه. قوليله «يلا استخبى!» بس.` };
   };

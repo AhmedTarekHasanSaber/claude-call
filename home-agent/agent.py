@@ -9906,11 +9906,17 @@ _FARIDA_RIDDLES = (
     ("حاجة كل ما تنشف تتبل، تبقى إيه؟", ("فوطه", "الفوطه", "بشكير", "منشفه"), "الفوطة!"),
 )
 
+def _farida_norm(t):
+    """his words for the rules: no diacritics, أ/إ/آ → ا, ة → ه, no punctuation"""
+    return re.sub(r"[؟?!.،,]", " ", re.sub(r"[\u064b-\u0652\u0640]", "", str(t or "")).replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ة", "ه"))
+
 def _farida_riddle_answer(prev, said):
     """his answer to the riddle she asked in her last line: «برافو» or the answer; None if her last line was no riddle"""
     for q, ok, a in _FARIDA_RIDDLES:
         if q in str(prev or ""):
-            s = re.sub(r"[\u064b-\u0652\u0640]", "", str(said or "")).replace("أ", "ا").replace("إ", "ا").replace("ة", "ه")
+            s = _farida_norm(said)
+            if re.search(r"(^|\s)(كام|ايه|امتى|فين|ليه)(\s|$|[؟?])", s): return None   # a question of his, not an answer
+            if re.search(r"(^|\s)(لا|مش)\s*(عايز|عاوز|عايزه|عاوزه)|(^|\s)(خلاص|كفايه|بطلي)(\s|$)", s): return "ماشي، لما تحب نلعب تاني قولي."
             if any(re.search(r"(^|\s|ال)" + w + r"(\s|$|[؟?!.])", s) for w in ok): return f"برافو عليك! صح، {a} عايز فزورة تانية؟"
             if re.search(r"مش\s*عارف|معرفش|قولي|قوليلي|استسلم", s): return f"الإجابة: {a} عايز فزورة تانية؟"
             return f"لأ، قربت! الإجابة: {a} عايز فزورة تانية؟"
@@ -9953,7 +9959,9 @@ def farida_think_in(obj):
     prev = next((t["t"] for t in reversed(turns[:-1]) if t["r"] == "m"), "")
     r = _farida_riddle_answer(prev, said) if prev.startswith("فزورة") else None   # cycle 26: his answer to her riddle
     if r and not r.startswith("برافو"): r = _farida_rule(said, call) or r   # another question after a riddle is that question
-    if not r and prev.endswith("عايز فزورة تانية؟") and re.search(r"(^|\s)(اه|ايوه|ايوا|يلا|ماشي|تاني|كمان|عايز)(\s|$)", re.sub(r"[؟?!.،]", " ", said)):
+    sn = _farida_norm(said)
+    if not r and prev.endswith("عايز فزورة تانية؟") and re.search(r"(^|\s)(لا|لاء|مش)(\s|$)", sn): r = "ماشي، لما تحب نلعب تاني قولي."
+    if not r and prev.endswith("عايز فزورة تانية؟") and re.search(r"(^|\s)(اه|ايوه|ايوا|يلا|ماشي|تاني|كمان|عايز|اكيد)(\s|$)", sn):
         last = next((i for i, x in enumerate(_FARIDA_RIDDLES) if x[2] in prev), -1)   # the next one, never the same twice
         r = "فزورة: " + _FARIDA_RIDDLES[(last + 1) % len(_FARIDA_RIDDLES)][0]
     r = r or _farida_rule(said, call)

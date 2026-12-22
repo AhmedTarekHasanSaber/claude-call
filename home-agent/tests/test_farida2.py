@@ -839,7 +839,10 @@ class Farida2(unittest.TestCase):
             self.assertTrue(ask("فزورة", q, "عربية")["text"].startswith("لأ، قربت!"))
             a = ask("فزورة", q, "معرفش")["text"]; n = ask("فزورة", q, "معرفش", a, "اه يلا")["text"]
             self.assertTrue(n.startswith("فزورة: ") and rid[0] not in n, n)
-            self.assertIn("الساعة", ask("فزورة", q, "الساعة كام")["text"] if rid[1][0] != "ساعه" else "الساعة")
+            self.assertIn("الساعة", ask("فزورة", q, "الساعة كام")["text"])   # review: a question after a riddle is that question
+            self.assertTrue(ask("فزورة", q, "معرفش", a, "آه")["text"].startswith("فزورة: "))   # review: «آه» with its hamza
+            for no in ("لا مش عايز", "مش عايز", "لأ"): self.assertTrue(ask("فزورة", q, "معرفش", a, no)["text"].startswith("ماشي"), no)
+            self.assertTrue(ask("فزورة", q, "لا مش عايز")["text"].startswith("ماشي"))
 
     def test_think_games_offline(self):
         """night 1: «حجرة ورقة مقص» / «أنا رافع كام صباع» with no internet: the house names the tablet's own game"""
