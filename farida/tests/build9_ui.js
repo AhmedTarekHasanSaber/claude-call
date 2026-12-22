@@ -578,10 +578,10 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
     const full = { role: 'guest', emb: Array.from({ length: Faces.C.MAX_EMB }, (_, i) => e(10 + i)) };
     full.emb.forEach((x, i) => { if (i !== 4) Faces.picHas(C.lookKey(x), true); });
     const gone = C.lookKey(full.emb[4]); Faces.keepPics(full, false);
-    r.n = full.emb.length; r.goneOut = !full.emb.some((x) => C.lookKey(x) === gone);
+    r.n = full.emb.length; r.max = Faces.C.MAX_EMB; r.goneOut = !full.emb.some((x) => C.lookKey(x) === gone);
     return r;
   });
-  check(JSON.stringify(pk.has) === '[true,false,true]' && pk.n === 7 && pk.goneOut && JSON.stringify(pk.drop) === '["lzz1"]' && JSON.stringify(pk.gotK) === '["lzz2"]', 'I12d: the NAS\'s pictures say which looks need one; the unpictured look goes first: ' + JSON.stringify(pk));
+  check(JSON.stringify(pk.has) === '[true,false,true]' && pk.n === pk.max - 1 && pk.goneOut && JSON.stringify(pk.drop) === '["lzz1"]' && JSON.stringify(pk.gotK) === '["lzz2"]', 'I12d: the NAS\'s pictures say which looks need one; the unpictured look goes first: ' + JSON.stringify(pk));
   // I12c. 24.14 («الكاميرا الاماميه فقط … مش الخلفيه ابدا»): a back camera that opens is closed and the front one opened
   const fc = await page.evaluate(async () => {
     const md = navigator.mediaDevices, g0 = md.getUserMedia, e0 = md.enumerateDevices, asked = [], stopped = [];
