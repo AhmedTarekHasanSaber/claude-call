@@ -858,7 +858,26 @@
     const a = e.accelerationIncludingGravity || {}, m = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
     const now = performance.now();
     if (m > 24 && now - lastShake > 6000) { lastShake = now; Face.seen(); REACT.dizzy(); }
+    tiltFeel(a, now);
   });
+  // cycle 34: the tablet held tilted (someone picked her up): her eyes slide to the lower side, as if they had weight.
+  // The reading points «up» (Android); the screen's own x from the device's axes by the screen's angle. On her stand
+  // (upright, no sideways pull) nothing happens. Held 0.6 s over ~20°; looks only.
+  const TILT = { sx: 0, since: 0, n: 0, on: false };
+  function tiltFeel(a, now) {
+    if (!a || a.x == null || a.y == null) return;
+    let ang = 0; try { ang = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180; } catch (e) {}
+    const sx = a.x * Math.cos(ang) - a.y * Math.sin(ang);
+    TILT.sx = TILT.sx * .7 + sx * .3;
+    const over = Math.abs(TILT.sx) > 3.4;
+    if (!over) { TILT.since = 0; TILT.on = false; return; }
+    if (!TILT.since) TILT.since = now;
+    if (now - TILT.since < 600 || !st.full || st.sleeping || window.FaridaAsleep) return;
+    if (!TILT.on) { TILT.on = true; TILT.n++; Face.counts.tilt = (Face.counts.tilt || 0) + 1; }
+    const k = Math.max(-1, Math.min(1, TILT.sx / 6));
+    Face.look(-k, .35, 700);   // the right side up (sx > 0) = her eyes fall to the left
+  }
+  Face._tiltFeel = tiltFeel; Object.defineProperty(Face, "tilted", { get: () => TILT.n });
 
   setTimeout(() => REACT.wake(), 400);   // she wakes up when the page opens
   if (!window.__faridaEyesLoop) { window.__faridaEyesLoop = true; loops++; requestAnimationFrame(safeFrame); }

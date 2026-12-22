@@ -220,6 +220,15 @@ async function open(b, ctx, query) {
     Face.look = L; return { seen, n: Gaze.follows, two };
   });
   check(fo.two === 2 && fo.seen[0][0] > .5 && fo.seen.length === 2 && fo.n >= 1, '16d: her eyes follow one palm: ' + JSON.stringify(fo));
+  // 16e. cycle 34: the tablet held tilted: her eyes slide to the lower side; upright on her stand: nothing
+  const tf = await page.evaluate(() => {
+    const seen = [], L = Face.look; Face.look = (x, y) => { seen.push(+x.toFixed(2)); };
+    let t = performance.now(); for (let i = 0; i < 20; i++) Face._tiltFeel({ x: 0, y: 9.8, z: .3 }, t + i * 50);   // upright
+    const upright = seen.length;
+    t += 2000; for (let i = 0; i < 25; i++) Face._tiltFeel({ x: 5, y: 8.4, z: .3 }, t + i * 50);   // right side up
+    Face.look = L; return { upright, n: seen.length, last: seen[seen.length - 1], tilted: Face.tilted };
+  });
+  check(tf.upright === 0 && tf.n > 3 && tf.last < -.4 && tf.tilted >= 1, '16e: held tilted, her eyes fall to the low side: ' + JSON.stringify(tf));
   // 17. night 1: rock / paper / scissors (rps.js): the words count down, his hand is read, her pick, who won
   await wait(1500);
   const rp = await page.evaluate(async () => {

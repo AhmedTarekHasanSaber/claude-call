@@ -1857,6 +1857,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     Under «تقلّدك». `fc gz` = glances.leans.follows; insights `follow`. touch_ui 16d.
     Cycle 32: «اعملي وشوش» with no internet = the house names make_faces and she does it (a LOCAL_TOOL). build9_ui I5b.
     Cycle 33: «العبي معاهم» also has «حجرة ورقة مقص» (game rps: one round on her screen). touch_ui 21.
+    Cycle 34: the tablet held tilted (~20°, 0.6 s; devicemotion, mapped to the screen by its angle): her eyes slide to
+    the lower side, as if they had weight; upright on her stand nothing. Looks only. touch_ui 16e.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY
