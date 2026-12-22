@@ -29,6 +29,28 @@
   function pack(q) { let s = ""; for (let i = 0; i < q.length; i++) s += String.fromCharCode(q[i] & 255); return typeof btoa === "function" ? btoa(s) : Buffer.from(s, "binary").toString("base64"); }
   function unpack(b) { const s = typeof atob === "function" ? atob(b) : Buffer.from(b, "base64").toString("binary"), o = new Int8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = (s.charCodeAt(i) << 24) >> 24; return o; }
 
+  /** cycle 37 (shadow only: never wakes her): a subsequence DTW of a «her name» burst (the template) inside another burst
+   *  (free start and end), 1 − cos as the step cost, over the template's length: 1 = the same, lower = less alike */
+  function dtwSim(tpl, q) {
+    const m = tpl.length, n = q.length; if (!m || !n) return -1;
+    let prev = new Float32Array(n + 1), cur = new Float32Array(n + 1);   // row 0: free start anywhere in q
+    for (let i = 1; i <= m; i++) {
+      cur[0] = Infinity;
+      for (let j = 1; j <= n; j++) cur[j] = (1 - cos(tpl[i - 1], q[j - 1])) + Math.min(prev[j - 1], prev[j], cur[j - 1]);
+      const t = prev; prev = cur; cur = t;
+    }
+    let b = Infinity; for (let j = 1; j <= n; j++) b = Math.min(b, prev[j]);   // free end
+    return 1 - b / m;
+  }
+  /** shadow numbers: each «her name» burst against the others (its best), each «not her» against all of them (its best):
+   *  {pm: the median of hers, nt: the top «not her», n90: the 90th «not her»} on the newest 60 «not her» */
+  function dtwShadow(P, NB) {
+    if (P.length < 2) return null;
+    const ps = P.map((bag, bi) => { let b = -1; P.forEach((o, oi) => { if (oi !== bi) b = Math.max(b, dtwSim(o, bag)); }); return b; });
+    const ns = NB.slice(-60).map((bag) => { let b = -1; for (const o of P) b = Math.max(b, dtwSim(o, bag)); return b; }).sort((a, b) => a - b);
+    const med = (a) => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)] : -1;
+    return { pm: +med(ps).toFixed(3), nt: ns.length ? +ns[ns.length - 1].toFixed(3) : -1, n90: ns.length ? +ns[Math.floor(ns.length * .9)].toFixed(3) : -1 };
+  }
   function Model(saved) {
     const M = { mu: null, pos: [], neg: [], tpl: [], tplBag: [], line: 1, armed: false, recall: 0, wrong: 0, built: 0 };
     if (saved && Array.isArray(saved.pos)) {
@@ -79,6 +101,8 @@
       const ps = P.map((bag, bi) => bagScore(bag, bi));
       // night 1 (recall 0 at the floor line .55 on the tablet): what the two sides really score, for her heartbeat
       M.negTop = negTop; M.posMed = ps.length ? ps.slice().sort((a, b) => a - b)[Math.floor(ps.length / 2)] : -1;
+      // cycle 37: numbers only, for the morning; in the learning worker only (up to ~1 s of sums: never on the page's thread)
+      if (typeof window === "undefined") { try { M.dtw = dtwShadow(P, NB); } catch (e) { M.dtw = null; } }
       M.recall = ps.length ? ps.filter((s) => s >= M.line).length / ps.length : 0;
       M.armed = P.length >= 6 && M.neg.length >= 20 && M.recall >= .5 && M.tpl.length > 0;
     };
@@ -89,14 +113,14 @@
     M.wrongWake = function (embs) { M.wrong++; return M.add(embs, false); };
     M.save = () => ({ pos: M.pos.map((b) => b.map((e) => pack(q8(e)))), neg: M.neg.map((b) => b.map((e) => pack(q8(e)))), wrong: M.wrong });
     /** what build() found, to carry from a worker (spot.js learns off the page's thread) */
-    M.built0 = () => ({ mu: M.mu ? Array.from(M.mu) : null, tpl: M.tpl.map((e) => Array.from(e)), tplBag: M.tplBag, line: M.line, recall: M.recall, armed: M.armed, negTop: M.negTop, posMed: M.posMed });
-    M.apply = (r) => { M.mu = r.mu ? Float32Array.from(r.mu) : null; M.tpl = r.tpl.map((e) => Float32Array.from(e)); M.tplBag = r.tplBag; M.line = r.line; M.recall = r.recall; M.armed = r.armed; M.negTop = r.negTop; M.posMed = r.posMed; M.dirty = false; M.built++; };
+    M.built0 = () => ({ mu: M.mu ? Array.from(M.mu) : null, tpl: M.tpl.map((e) => Array.from(e)), tplBag: M.tplBag, line: M.line, recall: M.recall, armed: M.armed, negTop: M.negTop, posMed: M.posMed, dtw: M.dtw || null });
+    M.apply = (r) => { M.mu = r.mu ? Float32Array.from(r.mu) : null; M.tpl = r.tpl.map((e) => Float32Array.from(e)); M.tplBag = r.tplBag; M.line = r.line; M.recall = r.recall; M.armed = r.armed; M.negTop = r.negTop; M.posMed = r.posMed; M.dtw = r.dtw || null; M.dirty = false; M.built++; };
     M.stats = () => ({ p: M.pos.length, n: M.neg.length, t: M.tpl.length, line: +M.line.toFixed(3), rec: +M.recall.toFixed(2), armed: M.armed, wrong: M.wrong,
-      nt: M.negTop == null ? -1 : +(+M.negTop).toFixed(3), pm: M.posMed == null ? -1 : +(+M.posMed).toFixed(3) });
+      nt: M.negTop == null ? -1 : +(+M.negTop).toFixed(3), pm: M.posMed == null ? -1 : +(+M.posMed).toFixed(3), dw: M.dtw || null });
     if (M.pos.length) M.build();
     return M;
   }
-  const api = { Model, unit, cos, q8, f8, pack, unpack, DIM };
+  const api = { Model, unit, cos, q8, f8, pack, unpack, DIM, dtwSim, dtwShadow };
   root.SpotCore = api;
   // in a worker: one learning a message ({saved} in, what it found out)
   if (typeof importScripts === "function" && typeof window === "undefined" && typeof onmessage !== "undefined") {

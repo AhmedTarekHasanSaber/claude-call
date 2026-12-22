@@ -81,6 +81,16 @@ const other = () => Array.from({ length: 16 }, speech);
   check(more.length === 2 && more.every(Boolean), 'a stream goes on without a reset');
   console.log('timing (node, 1 wasm thread): ' + ms.toFixed(1) + ' ms an 80 ms step');
   check(ms < 60, 'fast enough: ' + ms);
+  // cycle 37: the DTW shadow (numbers only): a sequence in itself = 1; inside a longer one = still high; her name's
+  // sequence scores above unrelated speech; the model reports {pm, nt, n90} and stays as it was (it never wakes on it)
+  { const u = (v) => C.unit(v), seqA = [vec(null, 1), vec(null, 1), vec(null, 1), vec(null, 1)].map(u);
+    check(Math.abs(C.dtwSim(seqA, seqA) - 1) < 1e-5, 'dtw: itself = 1');
+    const longer = [vec(null, 1), vec(null, 1)].map(u).concat(seqA, [vec(null, 1)].map(u));
+    check(C.dtwSim(seqA, longer) > .99, 'dtw: free start and end: ' + C.dtwSim(seqA, longer));
+    const P = Array.from({ length: 6 }, () => seqA.map((e) => u(Array.from(e, (x) => x + gauss() * .15))));
+    const N = Array.from({ length: 20 }, () => Array.from({ length: 6 }, () => u(vec(null, 1))));
+    const sh = C.dtwShadow(P, N);
+    check(sh && sh.pm > .4 && sh.nt < sh.pm && sh.n90 <= sh.nt, 'dtw shadow: hers above «not her»: ' + JSON.stringify(sh)); }
   if (fails.length) { console.log('FAILS:\n' + fails.join('\n')); process.exit(1); }
   console.log('no errors');
 })().catch((e) => { console.log('FAILS: ' + e.stack); process.exit(1); });

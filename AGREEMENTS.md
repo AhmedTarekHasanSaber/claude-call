@@ -1864,6 +1864,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     Review fixes (cycle 36): a prayer word answers prayer times only alone or with a time cue (امتى / الساعة / فاضل /
     أذان / صلاة / مواعيد; «للمغرب», «عالمغرب» read too), never «عاصمة المغرب» or «عملت العشا»; «كل» only as a word;
     `ofl` «asked» counts in houseAsk; the tablet's tilt never moves her eyes while dozing, drawing or dancing.
+    Cycle 37 (build 52): her name spotter measures a DTW way in the SHADOW (spot-core.js `dtwShadow`, in the learning
+    worker only): each «her name» burst against the others and each «not her» against them, subsequence DTW; numbers
+    only (`tk spd` = pos_mid/neg_top/neg90, insights spot.dtw), it never wakes her. On Dec 22 03:59 the cosine way had
+    pos_mid .369 under neg_top .519 (lowering the line cannot help); if DTW separates them, it replaces the score with
+    his OK. spot_test, test_farida2.
     24.23 (Dec 21 22:55, NOT built yet; he said: «نسخه رقم ٤ افضل من الباقيين … اعتمدها مؤقتا و افضل حسن فيها»): her
     house voice (for when Gemini can't) is Habibi-TTS (SWivid, Apache 2.0, F5-TTS) **Unified** model with dialect `EGY`,
     cloning voice 4 = speaker 14 of the Habibi benchmark's EGY set (its clip «نخلي بالنا من إيه بقى…»). Unified+EGY

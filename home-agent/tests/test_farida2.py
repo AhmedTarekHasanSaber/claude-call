@@ -864,6 +864,9 @@ class Farida2(unittest.TestCase):
         for q in ("انا في البيت", "عندي 3 و 4 سنين", "شغلي فيلم", "احكيلي عن الفضاء", "عايز نكتب رسالة", "١٠ ناقص خمسه وعشرين"): self.assertIsNone(R(q), q)
         self.assertIn("يطلعوا 57.", R("0.57 في 100")); self.assertIn("يطلعوا 410.", R("4.1 في 100"))   # review: rounded, not cut
         self.assertEqual(agent._dots(".55/0.5/33/.41/-", 5, "/"), [0.55, 0.5, 33, 0.41, None])   # spl has decimals: split on «/» only
+        agent._farida_hb_in("", "sp:30.100.5.0.1,spl:0.55/0.07/30/0.519/0.369,spd:0.71/0.62/0.55")   # cycle 37: the DTW shadow
+        sp = self.ctl_op({"op": "farida_insights"})["farida_insights"]["spot"]
+        self.assertEqual((sp["neg_top"], sp["pos_mid"], sp["dtw"]), (0.519, 0.369, {"pos_mid": 0.71, "neg_top": 0.62, "neg90": 0.55}))
         for q in ("صباح الخير", "شكرا", "قوليلي نكتة"): self.assertNotRegex(R(q), r"(^|\s)سلام(\s|$|[.،!])")
 
     def test_moves_learned_nightly(self):
