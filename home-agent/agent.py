@@ -990,6 +990,10 @@ def serve_clips(outside=False):
                     if p == "/farida/name": return self._send(200, farida_name.tablet_get())
                     return self._send(*farida_name.model_out())
                 except Exception as e: return self._send(500, {"error": str(e)[:200]})
+            if p == "/farida/again":   # Dec 22: was her name heard a second time? (she waits for it before she makes a sound)
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                return self._send(200, _farida_again(qs.get("id")))
             if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -8257,13 +8261,15 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "cutw",   # 24.5: why her voice was cut: his turn still going . he talked over her . nothing of his sent
                "tts", "ofl", "oby", "silw",   # build 24 p3: the tablet's offline voice, answers with no internet (asked.ok.said, by), 24.3: names answered in writing while silent
                "sky",   # 24.4 (sky.js): the sky behind her eyes . her eye reactions to it . lightning flashes
+               "tn",   # Dec 22: his turns . her answers . kept quiet . no answer . cut at 12 s . goodbyes . asks too garbled to do
+               "dbt",   # Dec 22: her name heard once: then sure . not her name (nothing said) . nobody could tell (answered)
                "nmd",   # Dec 22: her name model in the shadow: v/hers/others/her median %/top other %/caught/false/missed/woke
                "plc", "ear", "hrs")   # plc: where she is (office.js: home | away | offline | offline-out; sent since build 9, kept from build 23)
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
 
 def _farida_pairs(raw, keys):
     out = {}
-    for part in str(raw or "")[:1600].split(","):   # (build 23: more keys; ≤ ~45 pairs of ≤ 24 characters)
+    for part in str(raw or "")[:2400].split(","):   # (≤ ~70 pairs of ≤ 24 characters)
         k, _, v = part.partition(":")
         k = k.strip()
         if k in keys: out[k] = re.sub(r"[^A-Za-z0-9._/-]", "", v)[:24]
@@ -9075,6 +9081,25 @@ def gemini_models_loop():
         except Exception: pass
         time.sleep(1800)
 
+# Dec 22 («المودل مختلف تماما عن فريده اللي عالموبايل»; he heard both and said try the fast one): which of Gemini's live
+# voices the tablet talks with first. `house farida voice fast | phone | -`: written only then; the tablet takes it at its
+# next settings read (≤ 5 min, or `house farida reload`), the others stay behind it for when Google refuses one.
+FARIDA_VOICE = "/data/farida_voice.json"
+FARIDA_VOICES = {"fast": ["gemini-4-live"], "phone": ["gemini-2.5-flash-native-audio-preview-09-2025"]}
+def _farida_voice():
+    try:
+        with open(FARIDA_VOICE) as fh: v = json.load(fh).get("voice")
+    except (OSError, ValueError, AttributeError): v = None
+    return v if v in FARIDA_VOICES else ""
+
+def farida_voice_set(v):
+    if v not in ("", "-", *FARIDA_VOICES): return "voice takes fast (gemini-4-live), phone (the call's) or - (the tablet's own order)"
+    if v in FARIDA_VOICES: _write600(FARIDA_VOICE, {"voice": v})
+    elif v == "-":
+        try: os.remove(FARIDA_VOICE)
+        except OSError: pass
+    return json.dumps({"voice": _farida_voice() or "the tablet's own order", "first": FARIDA_VOICES.get(_farida_voice(), []), "taken": "at her next settings read (≤ 5 min), or at once with `house farida reload`"}, ensure_ascii=False)
+
 def _farida_conf_out():
     """GET /farida/conf.json: her settings from the phone + (build 23) "models": her Gemini models, picked here from
     Google's list (never waits for Google), and "hear": {"v": 2} (her ears on the NAS take mu-law and `wait`, and say
@@ -9085,6 +9110,7 @@ def _farida_conf_out():
     c["tune"], c["acts"] = _farida_tune(), _farida_acts_out()   # 24.7: his phone's tune and commands
     try: c["name"] = farida_name.conf_out()   # Dec 22: a recording session for her mic; her name model's version
     except Exception: pass
+    if _farida_voice(): c["talk"] = {"models": FARIDA_VOICES[_farida_voice()]}
     return c
 
 def _farida_listens():
@@ -9665,6 +9691,7 @@ def farida_cmd(what):
     if what == "talks" or re.fullmatch(r"talks \d{1,2}(?: \d{1,2})?", what):   # Dec 22: every talk read, to answer people better
         a = [int(x) for x in what.split()[1:]]
         return _farida_talks_view(*(a or [20]))
+    if what == "voice" or what.startswith("voice "): return farida_voice_set(what[5:].strip())   # Dec 22
     if what in ("mind digest", "digest"):   # build 20: turn what waits into memory now
         return mind_digest(force=True)
     if what == "ears log":   # build 21: her ears' container as docker sees it, and its last lines (pip, the model, python; never words)
@@ -9740,7 +9767,7 @@ FARIDA_HEAR_MAX = 768 * 1024
 EARS_PY = r'''# farida-ears v2: speech -> words (faster-whisper), 127.0.0.1 only; keeps nothing (written by the claude-home agent)
 # v2 (build 23, Dec 20; measured on 1528 clips): every answer says why it holds no words (numbers only, never words: why
 # nsp alp cr db len ms q); a decode stops at 64 tokens and a looping one (compression > 2.4) is dropped; the encoder
-# looks at a 15 s window instead of whisper's 30 s (EARS_CTX; on faster-whisper 1.1.1 only, else nothing changes); the
+# looks at a 5 / 7 / 15 s window by the burst's length instead of whisper's 30 s (EARS_CTX; on faster-whisper 1.1.1 only, else nothing changes); the
 # sound may come as mu-law; a burst that waited in the queue past what the tablet still waits is not written down.
 import array, base64, binascii, hashlib, http.server, json, math, operator, os, sys, threading, time
 RATE, MAX_S, MAX_BODY = 16000, 30, 1024 * 1024
@@ -9817,6 +9844,13 @@ def decode(a, hot):   # (under LOCK) a 15 s window that fails on this faster-whi
         if not CTX: raise
         ctx_off(); return _decode(a, hot)
 
+# Dec 22 («ولما نناديها … تتاخر فالرد»): her name is a burst of 1-4 s. Measured on 48 clips (his voice made up, a woman's, a
+# child's, a TV behind, babble, a fan): 5 s of window finds her name as often as 15 s (26 of 31), no false one, in 0.37 of
+# the time. The burst always keeps ≥ 0.4 s of the window empty behind it
+STEPS = (500, 700)
+def window(n, want):   # a burst of n mel frames (10 ms each) -> the encoder's window
+    return next((w for w in STEPS if n <= w - 40), want if n <= want else 3000)
+
 def ctx_patch(want):
     """the 15 s encoder window: faster-whisper 1.1.1 pads every burst to 30 s in transcribe() (transcribe.py pads each
     window with its module's pad_or_trim); a burst that fits in `want` mel frames is padded to `want` instead (measured:
@@ -9826,7 +9860,7 @@ def ctx_patch(want):
         import faster_whisper, faster_whisper.transcribe as FT
         from faster_whisper.audio import pad_or_trim as pot
         if not 1000 <= want < 3000 or getattr(faster_whisper, "__version__", "") != "1.1.1" or FT.pad_or_trim is not pot: return 0
-        FT.pad_or_trim = lambda x, length=3000, **k: pot(x, want if x.shape[-1] <= want else length, **k)
+        FT.pad_or_trim = lambda x, length=3000, **k: pot(x, window(x.shape[-1], want) if x.shape[-1] <= want else length, **k)
         CTX = want
     except Exception: CTX = 0
     return CTX
@@ -10063,6 +10097,8 @@ def farida_hear_in(obj):
          carries her name for an older tablet's own test); keep, who.
     Out: {v: 2, text: the kept words, raw: all the words, name: her name was called, why: ok | quiet | unsure | loop |
          none | stale, nsp, alp, cr, db: dBFS, len: s, ms: the decode alone, q: ms in the queue} (+ stale: true);
+         with her name: sure: it was heard twice (or with no hot word to copy); else sure: false + id: the second hearing
+         runs now, `GET /farida/again?id=` says it (Dec 22);
          400 = her request is wrong, 503 = her ears are down (she falls back)."""
     t0 = time.time()
     if not isinstance(obj, dict): return 400, {"error": "no sound"}
@@ -10112,21 +10148,44 @@ def farida_hear_in(obj):
         hit = {"at": time.strftime("%T"), "db": ans["db"], "len": ans["len"], "alp": ans["alp"], "nsp": ans["nsp"], "bare": _ears_bare(text),
                "strict": obj.get("strict") is not False, "again": True if (obj.get("strict") is not False or unsure_name) else None}
         _ears["hits"] = (_ears["hits"] + [hit])[-40:]
-        if hit["again"] is None and hot: threading.Thread(target=_ears_soft, args=(hit, fmt, snd, t0), daemon=True).start()
+        ans["sure"] = bool(hit["again"]) or not hot
+        if not ans["sure"]:
+            ans["id"], a = _again_new()
+            threading.Thread(target=_ears_soft, args=(hit, fmt, snd, t0, a), daemon=True).start()
     if not stale: _ears["ms"] = (_ears["ms"] + [ans["ms"]])[-21:]
     if ans["q"] is not None: _ears["q"] = (_ears["q"] + [ans["q"]])[-21:]
     if ans["db"] is not None: _ears["db"] = (_ears["db"] + [ans["db"]])[-21:]
     if obj.get("keep") is True and text.strip(): _mind_heard(text, obj.get("who"))   # at home: her words wait for her digest (memory only)
     return 200, ans
 
-def _ears_soft(hit, fmt, snd, t0):
-    """the same sound once more without the hot word, after she was already answered: only counted (soft yes / no)"""
+# Dec 22 («فريده بتتكلم من غير ماحد ينادي اسمها»): the quick hearing knows which name to expect, so it finds it in a TV's
+# babble too. She opens on it (fast), but makes no sound until this second hearing, without the hot word, or Google's own
+# words say her name again (talk.js «doubt»). RAM only, the last 30, a yes / no and nothing else.
+_again = collections.OrderedDict()
+def _again_new():
+    i, a = uuid.uuid4().hex[:12], {"ev": threading.Event(), "name": None}
+    _again[i] = a
+    while len(_again) > 30: _again.popitem(last=False)
+    return i, a
+
+def _farida_again(i, wait=6.0):
+    """GET /farida/again?id=: {name: true | false | null} as soon as the second hearing is over (≤ 6 s; null = nobody knows)"""
+    a = _again.get(str(i or ""))
+    if a: a["ev"].wait(wait)
+    return {"v": 1, "name": a["name"] if a else None}
+
+def _ears_soft(hit, fmt, snd, t0, a=None):
+    """the same sound once more without the hot word, after she was already answered: counted (soft yes / no) and told to
+    the tablet that waits for it (`a`, farida/again)"""
     try:
         c2, o2 = _ears_ask(fmt, snd, "", 0, time.time())
         if c2 != 200: return
         ok = bool(_ears_name(o2.get("text")) or _ears_name(o2.get("raw")))
         hit["again"] = ok; _ears["soft"]["yes" if ok else "no"] += 1
+        if a: a["name"] = ok
     except Exception: pass
+    finally:
+        if a: a["ev"].set()
 
 def _ears_view():
     """`house farida ears` / state: numbers only, never words. up, which ears.py runs (ver: the container's; ver_ok: it is
@@ -10875,6 +10934,19 @@ def _mind_past_add(talks):
     now = time.time()
     _mind["past"] = [x for x in _mind["past"] + list(talks) if now - x.get("at", 0) < 86400][-MIND_PAST_N:]
 
+# words a name one vowel off could turn into: they stay words
+_MASK_NOT = {"لان", "كان", "مين", "فين", "بين", "دين", "عين", "حال", "حاله", "مال", "ماله", "بال", "جاي", "رايح", "عايز", "عايزه", "ماما", "بابا", "دول", "كده", "ليه", "ايه", "دلوقتي", "نور", "امل"}
+def _mask_forms(w):
+    """a name and how the live transcript bends it: one of its long vowels gone, doubled or another one (≥ 3 letters left,
+    never an everyday word)"""
+    out = [w]
+    if re.fullmatch(r"[\u0621-\u064A]{4,}", w):
+        for i, c in enumerate(w):
+            if c not in "اوي" or i == 0: continue
+            for x in ("", c * 2, *"اوي".replace(c, "")):
+                v = w[:i] + x + w[i + 1:]
+                if len(v) >= 3 and re.sub("[أإآ]", "ا", v).replace("ة", "ه") not in _MASK_NOT and v not in out: out.append(v)
+    return out
 _MASK_CH = {"ا": "[اأإآٱ]", "أ": "[اأإآٱ]", "إ": "[اأإآٱ]", "آ": "[اأإآٱ]", "ة": "[هة]", "ه": "[هة]", "ى": "[يى]", "ي": "[يى]"}
 def _mind_masker():
     """a function that takes the names she knows out of a line: «صاحب البيت», «من البيت ١»… (names never leave the house)"""
@@ -10886,7 +10958,7 @@ def _mind_masker():
         for n in {str(p.get("name") or ""), call if role == "owner" else ""}:
             for w in {n, *n.split()}:
                 w = re.sub(r"[\u064B-\u0652\u0640]", "", w).strip()
-                if len(w) >= 3 and w not in ("يا", "أبو", "ابو", "أم", "ام", "الله", "عبد"): rows.append((w, tag))
+                if len(w) >= 3 and w not in ("يا", "أبو", "ابو", "أم", "ام", "الله", "عبد"): rows += [(v, tag) for v in _mask_forms(w)]
     rows.sort(key=lambda x: -len(x[0]))
     pats = [(re.compile(r"(?<![\u0621-\u064A])((?:يا|و|ف|ل|ب|ك)?\s?)" + "".join(_MASK_CH.get(c, re.escape(c)) for c in w) + r"(?![\u0621-\u064A])", re.I), t) for w, t in rows]
     def mask(t):

@@ -1130,8 +1130,9 @@ class Farida2(unittest.TestCase):
         ping.update(v=2, ver=agent.EARS_VER)
         code, b = self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "wait": 4000, "v": 2, "strict": False})
         self.assertEqual(code, 200)
+        self.assertRegex(b.pop("id"), r"^[0-9a-f]{12}$")                                # Dec 22: heard once: the second hearing's id
         self.assertEqual(b, {"v": 2, "text": "يافردة تعالي", "raw": "يافردة تعالي", "name": True, "why": "ok", "nsp": 0.12, "alp": -0.5,
-                             "cr": 1.2, "db": -31, "len": 1.4, "ms": 800, "q": 12})
+                             "cr": 1.2, "db": -31, "len": 1.4, "ms": 800, "q": 12, "sure": False})
         g = next(x for x in got if x["hot"])   # (the same sound once more without the hot word comes behind it, only counted)
         self.assertEqual((g["fmt"], g["ulaw"], g["hot"]), ("ulaw", ul, "فريدة")); self.assertNotIn("pcm", g)
         self.assertTrue(0 < g["wait"] <= 4000)                                         # what she still waits when it gets there
@@ -1161,6 +1162,28 @@ class Farida2(unittest.TestCase):
         self.assertFalse(any("فرد" in d or "الجو" in d for d in self.diag))             # words never in a log
         self.assertEqual(json.loads(agent.farida_cmd("ears"))["why"]["stale"], 1)
 
+    def test_her_voice_chosen_from_the_house(self):
+        """Dec 22 («اجرب دلوقتي بس»): `house farida voice fast | phone | -` = the first voice she talks with, written only then"""
+        old, agent.FARIDA_VOICE = agent.FARIDA_VOICE, os.path.join(self.d, "voice.json")
+        try:
+            self.assertNotIn("talk", self.req("/farida/conf.json")[1])                  # nothing chosen: the tablet's own order
+            self.assertFalse(os.path.exists(agent.FARIDA_VOICE))
+            self.assertEqual(json.loads(agent.farida_cmd("voice phone"))["voice"], "phone")
+            self.assertEqual(self.req("/farida/conf.json")[1]["talk"], {"models": ["gemini-2.5-flash-native-audio-preview-09-2025"]})
+            self.assertEqual(json.loads(agent.farida_cmd("voice fast"))["first"], ["gemini-4-live"])
+            self.assertEqual(self.req("/farida/conf.json")[1]["talk"], {"models": ["gemini-4-live"]})
+            self.assertIn("takes fast", agent.farida_cmd("voice hers"))                   # another word changes nothing
+            self.assertEqual(json.loads(agent.farida_cmd("voice"))["voice"], "fast")
+            agent.farida_cmd("voice -"); self.assertNotIn("talk", self.req("/farida/conf.json")[1])
+        finally: agent.FARIDA_VOICE = old
+
+    def test_names_a_letter_off_are_masked_too(self):
+        """Dec 22: the talks read for the review: a name the live transcript bent a letter still doesn't show"""
+        f = agent._mask_forms("سامية")
+        self.assertEqual(f[0], "سامية"); self.assertIn("سمية", f); self.assertIn("ساميية", f)
+        self.assertEqual(agent._mask_forms("علي"), ["علي"])                              # a short one: only as it is
+        self.assertNotIn("كان", agent._mask_forms("كيان"))                               # an everyday word stays a word
+
     def test_hear_strict_night_noise(self):
         """build 22.4: a night of a fan's hum that whisper writes as «فريدة» only with the hot word: no name, ever"""
         import base64
@@ -1185,11 +1208,20 @@ class Farida2(unittest.TestCase):
             time.sleep(0.02)
         v = json.loads(agent.farida_cmd("ears hits"))
         self.assertEqual((v["soft"], v["hits"][-1]["again"], v["hits"][-1]["strict"], v["hits"][-1]["bare"]), ({"yes": 0, "no": 1}, False, False, True))
+        # Dec 22 («بتتكلم من غير ماحد ينادي اسمها»): and the tablet, which opened on it, is told: not her name
+        b = self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": False})[1]
+        self.assertEqual((b["name"], b["sure"]), (True, False))
+        t0 = time.time(); self.assertEqual(self.req("/farida/again?id=" + b["id"]), (200, {"v": 1, "name": False})); self.assertLess(time.time() - t0, 3)
+        self.assertEqual(self.req("/farida/again?id=nope"), (200, {"v": 1, "name": None}))   # nobody knows: her own judgement
+        self.assertEqual(self.req("/farida/again?id=" + b["id"], key="bad")[0], 403)
         # really called at night: heard again without the hot word, she wakes
         got2 = self.ears_srv(lambda: {"model": "small", "v": 2, "ver": agent.EARS_VER},
                              lambda b: (200, {"v": 2, "text": "يا فريدة", "raw": "يا فريدة", "why": "ok", "alp": -0.3, "ms": 700, "q": 0}))
-        self.assertTrue(self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": True})[1]["name"])
+        b = self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": True})[1]
+        self.assertEqual((b["name"], b["sure"], "id" in b), (True, True, False))          # already heard twice: nothing to wait for
         self.assertEqual([g["hot"] for g in got2], ["فريدة", ""])
+        b = self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": False})[1]
+        self.assertEqual(self.req("/farida/again?id=" + b["id"]), (200, {"v": 1, "name": True}))
         # 22.5: an «unsure» name with him in front (strict false) is heard again too: chatter → no name, said → name
         got3 = self.ears_srv(lambda: {"model": "small", "v": 2, "ver": agent.EARS_VER}, post)   # the hum again
         b = self.req("/farida/hear", {"ulaw": ul, "fmt": "ulaw", "hot": "فريدة", "v": 2, "strict": False})[1]
@@ -1334,6 +1366,7 @@ class Farida2(unittest.TestCase):
         self.assertRaises(ns["Bad"], ns["hear"], {"pcm": "!!"}, time.time())
         # the 15 s window: nothing without faster-whisper 1.1.1, out of range = nothing; a decode that fails in it = whisper's own 30 s
         self.assertEqual((ns["ctx_patch"](1500), ns["ctx_patch"](4000)), (0, 0))
+        self.assertEqual([ns["window"](n, 1500) for n in (120, 460, 461, 660, 661, 1500, 1501)], [500, 500, 700, 700, 1500, 1500, 3000])   # Dec 22: a short burst, a short look
         boom = [True]
         real = M.transcribe
         def flaky(self, audio, **kw):

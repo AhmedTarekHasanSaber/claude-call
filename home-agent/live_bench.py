@@ -107,10 +107,11 @@ def run_case(case, clips, setups, key, connect=None):
             m = ws.recv(12)
             if m is None: r["end"] = ws.closed; return r
             if "setupComplete" in json.loads(m): break
-        r["connect"] = ms(); go = {"t": None}
+        r["connect"] = ms(); go, st_, last = {"t": None}, {"said": False}, None
         audio = lambda b: ws.send({"realtimeInput": {"audio": {"data": base64.b64encode(b).decode(), "mimeType": "audio/pcm;rate=16000"}}})
         def talk():
             """what we say, step by step: yields the time to go on at (the same thread reads in between)"""
+            nonlocal last
             nxt = time.time()
             def feed(pcm):
                 nonlocal nxt
@@ -122,7 +123,7 @@ def run_case(case, clips, setups, key, connect=None):
                         for i in range(0, len(p), 3200): audio(p[i:i + 3200])
                         nxt = time.time()
                     else: yield from feed(clips[s["clip"]])
-                    go["t"] = ms(); r["ev"].append([go["t"], "spoken " + s["clip"]])
+                    go["t"] = ms(); r["ev"].append([go["t"], "spoken " + s["clip"]]); st_["said"] = False
                 elif "quiet" in s: yield from feed(b"\0" * (int(s["quiet"]) * 32))
                 elif "wait" in s: nxt = time.time() + min(120, int(s["wait"]) / 1000); yield nxt
                 elif "ctx" in s: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ctx"])}]}], "turnComplete": bool(s.get("done"))}}); r["ev"].append([ms(), "context sent"])
@@ -132,9 +133,10 @@ def run_case(case, clips, setups, key, connect=None):
                 elif "on" in s: ws.send({"realtimeInput": {"activityStart": {}}}); r["ev"].append([ms(), "on"])
                 elif "off" in s: ws.send({"realtimeInput": {"activityEnd": {}}}); r["ev"].append([ms(), "off"])
                 if s.get("mark"): go["t"] = ms()
+                if last and "wait" not in s: last = time.time()   # she has the case's `after` from OUR last step too (Dec 22: a second ask was cut before she could answer)
             while case.get("mic") is not False: yield from feed(b"\0" * 3200)   # the microphone stays open
         t, at = talk(), time.time()
-        lim, last, new = min(LONG_S if case.get("long") else MAX_CASE_S, float(case.get("max_s") or 20)), None, True
+        lim, new = min(LONG_S if case.get("long") else MAX_CASE_S, float(case.get("max_s") or 20)), True
         while ms() < lim * 1000 + r["connect"]:
             if last and r["turns"] and time.time() - last > float(case.get("after") or 2500) / 1000 and go["t"] and (t is None or case.get("mic") is not False or not any("wait" in x for x in case["steps"])): break
             if t is not None and time.time() >= at:
@@ -152,6 +154,7 @@ def run_case(case, clips, setups, key, connect=None):
                     r["audio_s"] = round(r["audio_s"] + len(d) * 3 / 4 / 48000, 2); last = time.time()
                     if case.get("rec") and len(snd) < REC_S * 48000: snd += base64.b64decode(d)
                 elif p.get("text"): r["ev"].append([ms(), "part text: " + p["text"][:80]])
+            if (sc.get("inputTranscription") or {}).get("text") and not st_["said"]: st_["said"] = True; r["ev"].append([ms(), "his words"])
             if (sc.get("inputTranscription") or {}).get("text"): r["heard"] = (r["heard"] + sc["inputTranscription"]["text"])[-300:]
             if (sc.get("outputTranscription") or {}).get("text"): r["said"] = (r["said"] + sc["outputTranscription"]["text"])[-500:]
             if sc.get("interrupted"): r["cuts"] += 1; r["ev"].append([ms(), "cut"]); new = True

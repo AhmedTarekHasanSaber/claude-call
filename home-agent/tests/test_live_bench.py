@@ -7,8 +7,8 @@ import live_bench as lb  # noqa: E402
 
 class Fake:
     """accepts one client: reads masked frames, answers setup, and after the clip's end (1 s of quiet) sends sound + a tool call"""
-    def __init__(self, leak=False, refuse="", tls=None, chatty=False):
-        self.got, self.leak, self.refuse, self.tls, self.chatty = [], leak, refuse, tls, chatty
+    def __init__(self, leak=False, refuse="", tls=None, chatty=False, later=False):
+        self.got, self.leak, self.refuse, self.tls, self.chatty, self.later = [], leak, refuse, tls, chatty, later
         self.l = socket.create_server(("127.0.0.1", 0)); self.port = self.l.getsockname()[1]
         threading.Thread(target=self.go, daemon=True).start()
     def frame(self, obj, op=2):
@@ -37,6 +37,10 @@ class Fake:
                 if "setup" in o:
                     if self.refuse: c.sendall(self.frame(struct.pack(">H", 1008) + self.refuse.encode(), 8)); return
                     c.sendall(self.frame({"setupComplete": {}}))
+                if self.later and "activityEnd" in o.get("realtimeInput", {}):   # each marked turn answered 0.3 s after it
+                    time.sleep(0.3); answered = True
+                    c.sendall(self.frame({"serverContent": {"inputTranscription": {"text": "كمان"}, "modelTurn": {"parts": [{"inlineData": {"data": base64.b64encode(b"\1\0" * 2400).decode()}}]}}}))
+                    c.sendall(self.frame({"serverContent": {"turnComplete": True}}))
                 if "realtimeInput" in o and "audio" in o["realtimeInput"]:
                     if self.chatty: c.sendall(self.frame({"serverContent": {"inputTranscription": {"text": "."}, "x": "y" * 30000}}))
                     p = base64.b64decode(o["realtimeInput"]["audio"]["data"]); quiet = quiet + 1 if not any(p) else 0
@@ -88,6 +92,10 @@ class Bench(unittest.TestCase):
         self.assertEqual(k, ["activityStart"] + ["audio"] * 5 + ["activityEnd"])   # 0.5 s = 5 chunks, all between the marks; nothing after them
         c = [x["clientContent"] for x in srv.got if "clientContent" in x]
         self.assertEqual((c[0]["turns"][0]["parts"][0]["text"], c[0]["turnComplete"]), ("who is here", False))
+    def test_a_second_ask_gets_its_time(self):   # Dec 22: talk3b's second asks were cut the moment they were said
+        t = [{"on": 1}, {"clip": "c", "fast": 1}, {"off": 1}]
+        srv = Fake(later=True); r = self.case(srv, steps=t + [{"wait": 900}] + t, mic=False, after=700, max_s=8)
+        self.assertEqual((r["turns"], [w for _, w in r["ev"]].count("her sound"), [w for _, w in r["ev"]].count("his words")), (2, 2, 2))
     @unittest.skipUnless(shutil.which("openssl"), "openssl")
     def test_over_tls_while_both_sides_talk(self):
         """the first real run (Dec 22) read and wrote one TLS socket from two threads: every session «closed» in the middle"""
