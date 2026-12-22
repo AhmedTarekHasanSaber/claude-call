@@ -1934,7 +1934,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     و سعات كتير ترد غلط / و بتقول مع السلامه كتير و متردش علي كلامنا … عايز حل نهائي لمشكله التواصل دي … اسهر عليها»): the
     whole way of talking is new. Read this before touching her talk; every number was measured on Google's side from the NAS.
     · CAUSES found in her talks and heartbeat: the whole room was streamed to the voice (a TV answered, half sentences, 17 cuts
-      in 10 min), a talk opened on ONE hearing of her name (11 of 11 openings of an evening were nobody's call), notes were
+      in 10 min), a talk opened on ONE hearing of her name (of 11 openings in one evening a second hearing confirmed none), notes were
       sent as turns, the old session was resumed with its old mistakes, 29 tools (the voice read their names aloud:
       «end_call»), and the phone's own call rules (goodbye, end_call) face to face.
     · HIS TURN is marked by the tablet itself (`turn.js`): over 0.7 s after his last loud moment, 0.9 s when his words are
