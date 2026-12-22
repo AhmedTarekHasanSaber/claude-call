@@ -1191,10 +1191,36 @@
    *  ears wrote and answers from what it knows (time, the house, the line) or the Dynabook's model; the same shape as
    *  Gemini's answer (text only), so writeTalk goes on the same way */
   const LOCAL_TOOLS = ["rps", "count_fingers", "hide_seek"];
+  /** cycle 30: what the tablet answers by itself, no internet and no NAS: the time, the date, the prayer times (prayer.js
+   *  computes them here). Prayer questions never go to the house (it doesn't know them). {text, prayer} or null */
+  function localAnswer(said) {
+    const t = String(said || "").replace(/[\u064b-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
+    const P = window.Prayer, now = new Date();
+    if (P && P.answer && /صلا[ةه]|الصلوات|الاذان|اذان|(^|\s)(الفجر|الضهر|الظهر|العصر|المغرب|العشا|العشاء)(\s|$|[؟?])|هجري/.test(t)) {
+      const nm = (t.match(/(الفجر|الضهر|الظهر|العصر|المغرب|العشاء|العشا)/) || [])[1];
+      const which = /هجري/.test(t) ? "hijri" : /مواعيد|كل/.test(t) ? "all" : nm || "next";
+      try { const a = P.answer({ which, day: /بكر[ةه]/.test(t) ? "tomorrow" : "today" }, now); if (a) return { text: a, prayer: true }; } catch (e) {}
+    }
+    if (/الساعه\s*(كام|كم)|كام\s*الساعه|الوقت\s*كام/.test(t)) {
+      const h = now.getHours(), part = h < 12 ? "الصبح" : h < 15 ? "الضهر" : h < 18 ? "العصر" : "بالليل";
+      return { text: "الساعة " + (h % 12 || 12) + ":" + String(now.getMinutes()).padStart(2, "0") + " " + part + "." };
+    }
+    if (P && P.gregorian && /النهارده\s*(ايه|كام|يوم)|التاريخ|انهي\s*يوم|يوم\s*ايه/.test(t)) {
+      let h = ""; try { h = " و" + P.hijri(now).text + " هجري"; } catch (e) {}
+      return { text: "النهارده " + P.gregorian(now) + h + "." };
+    }
+    return null;
+  }
   async function houseAsk() {
     const turns = WR.turns.filter((t) => t.parts && t.parts.some((p) => p.text)).slice(-8)
       .map((t) => ({ r: t.role === "model" ? "m" : "u", t: t.parts.map((p) => p.text || "").join(" ").slice(0, 400) }));
-    const r = await nasPost("farida/think", { turns, name: aiName(), call: (S.conf && S.conf.call) || "", place: placeAway() ? "away" : "home" }, 30000);
+    const said = (turns.filter((x) => x.r === "u").slice(-1)[0] || {}).t || "", loc = localAnswer(said);
+    const mine = () => { WR.local = true; S.oflOk++; S.oflBy = "tablet"; S.oflMine = (S.oflMine || 0) + 1; return { candidates: [{ content: { role: "model", parts: [{ text: loc.text }] } }] }; };
+    if (loc && loc.prayer) return mine();
+    let r;
+    try { r = await nasPost("farida/think", { turns, name: aiName(), call: (S.conf && S.conf.call) || "", place: placeAway() ? "away" : "home" }, 30000); }
+    catch (e) { if (loc) return mine(); throw e; }   // cycle 30: no house either: what she knows herself
+    if ((!r || typeof r.text !== "string") && loc) return mine();
     if (!r || typeof r.text !== "string") throw Object.assign(new Error("the house gave no answer"), { code: 503 });
     WR.local = true; S.oflOk++; S.oflBy = String(r.by || "").replace(/[^a-z0-9]/gi, "").slice(0, 12);
     // night 1: her own games need no internet: the house names one, she plays it here (LOCAL_TOOLS)
@@ -1802,7 +1828,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     S.live.sayWhenFree(text, key ? "plug-" + key : undefined); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, makeFaces, cartoon, hangKind, warmUp, dropWarm, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
+  window.Talk = { S, WR, EARS, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, cartoon, hangKind, warmUp, dropWarm, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

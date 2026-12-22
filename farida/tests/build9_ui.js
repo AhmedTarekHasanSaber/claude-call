@@ -32,7 +32,7 @@ async function open(ctx, nas, query) {
     if (p.startsWith('nas/')) {
       const q = p.slice(4);
       if (nas.down) return route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"no nas"}' });
-      if (req.method() === 'POST' && q === 'farida/think') { nas.think = (nas.think || []).concat([JSON.parse(req.postData() || '{}')]); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.thinkTool ? { text: '', tool: nas.thinkTool, by: 'nas' } : { text: 'الساعة 3:20 العصر يا كابتن.', by: 'nas' }) }); }
+      if (req.method() === 'POST' && q === 'farida/think') { nas.think = (nas.think || []).concat([JSON.parse(req.postData() || '{}')]); if (nas.thinkFail) return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nas.thinkTool ? { text: '', tool: nas.thinkTool, by: 'nas' } : { text: 'الساعة 3:20 العصر يا كابتن.', by: 'nas' }) }); }
       if (req.method() === 'POST' && q === 'farida/hear' && nas.hearName) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'فريدة الساعة كام', raw: 'فريدة الساعة كام', name: true, v: 2, why: 'ok' }) });
       if (req.method() === 'POST' && q === 'farida/devices') {   // 24.11: her children's films from the house's Plex, the cameras on the TV
         const o = JSON.parse(req.postData() || '{}'); nas.devs = (nas.devs || []).concat([o]);
@@ -354,6 +354,22 @@ const chunk = (page) => page.evaluate(() => { const n = 2400, a = new Int16Array
   });
   nas.thinkTool = null;
   check(og.games === 1 && og.tts.length === 1 && /إنت ورقة وأنا حجرة، كسبتني/.test(og.tts[0]) && /^model:إنت ورقة/.test(og.last), 'I5b: a game with no internet, played on the tablet: ' + JSON.stringify(og));
+  // I5c. cycle 30: no internet AND no house: the tablet answers the time itself; a prayer question never goes to the house
+  nas.thinkFail = true;
+  const loc = await page.evaluate(async () => {
+    const S = Talk.S, n0 = S.oflMine || 0, out = {};
+    for (const [k, w] of [['time', 'فريدة الساعة كام'], ['pray', 'فريدة الصلاة الجاية امتى'], ['none', 'فريدة احكيلي عن الفضاء']]) {
+      S.netDown = true; Talk.WR.busy = false; Talk.WR.fails = 0; Talk.WR.turns.length = 0; S.oflBy = '';
+      await Talk.writeTalk(w, true);
+      const lt = Talk.WR.turns[Talk.WR.turns.length - 1] || {};
+      out[k] = { by: S.oflBy, text: ((lt.parts || [{}])[0] || {}).text || '', role: lt.role };
+    }
+    out.mine = (S.oflMine || 0) - n0; out.direct = Talk.localAnswer('الفجر امتى بكرة'); return out;
+  });
+  nas.thinkFail = false;
+  const asked = (nas.think || []).map((x) => x.turns.slice(-1)[0].t);
+  check(loc.mine === 2 && /^الساعة \d+:\d\d/.test(loc.time.text) && /الفجر|الضهر|العصر|المغرب|العشا|صلاة/.test(loc.pray.text) && loc.none.by !== 'tablet'
+    && !asked.includes('فريدة الصلاة الجاية امتى') && asked.includes('فريدة الساعة كام') && /بكرة/.test((loc.direct || {}).text || ''), 'I5c: no house: the tablet answers what it knows: ' + JSON.stringify(loc) + ' asked ' + JSON.stringify(asked));
   nas.noNet = false; await page.evaluate(() => { Talk.S.netDown = false; });
   // I6. 24.3 («double click … تسكت لكن مش تبطل تسمع او حتي تكتب عالشاشه»): silent = no sound: her name still heard,
   //     the answer WRITTEN under her eyes, no Live session, nothing aloud
