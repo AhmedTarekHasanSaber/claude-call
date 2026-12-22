@@ -914,6 +914,8 @@ class Farida2(unittest.TestCase):
         agent._farida_hb_in("", "sp:30.100.5.0.1,spl:0.55/0.07/30/0.519/0.369,spd:0.71/0.62/0.55")   # cycle 37: the DTW shadow
         sp = self.ctl_op({"op": "farida_insights"})["farida_insights"]["spot"]
         self.assertEqual((sp["neg_top"], sp["pos_mid"], sp["dtw"]), (0.519, 0.369, {"pos_mid": 0.71, "neg_top": 0.62, "neg90": 0.55}))
+        agent._farida_hb_in("", "lsn:ready.540.12.0.0.2400.7")   # 24.28: her Whisper, to the phone as it came
+        self.assertEqual(self.ctl_op({"op": "farida_insights"})["farida_insights"]["lsn"], "ready.540.12.0.0.2400.7")
         for q in ("صباح الخير", "شكرا", "قوليلي نكتة"): self.assertNotRegex(R(q), r"(^|\s)سلام(\s|$|[.،!])")
 
     def test_moves_learned_nightly(self):

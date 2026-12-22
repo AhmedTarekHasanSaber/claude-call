@@ -8248,7 +8248,8 @@ def farida_insights():
         "ears": {"heard": ev.get("heard"), "ok": (ev.get("why") or {}).get("ok"), "unsure": (ev.get("why") or {}).get("unsure"), "median_ms": ev.get("ms_median")},
         "errors": list(dv.get("lines") or [])[-8:], "tts": (str(tk.get("tts") or "").startswith("ar")) if tk.get("tts") else None,
         "tune": _farida_tune(), "acts": acts,
-        "namem": _namem_view(tk.get("nmd"))}
+        "namem": _namem_view(tk.get("nmd")),
+        "lsn": tk.get("lsn") or None}   # 24.28: her Whisper (model.queued s.done.dropped.failed.ms per s.sent), the phone reads it as a string
 
 def _namem_view(raw):
     """Dec 22: her name model: what the NAS trained (held-out numbers) + its shadow on the tablet (`nmd`)"""
