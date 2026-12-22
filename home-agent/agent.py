@@ -8065,7 +8065,7 @@ def farida_ctl(cmd):
 FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft", "normal", "hard"), "anims": ("few", "normal", "many"),
                "sky": True, "spot": True, "greet": True,
                "nudge": True, "touch": True, "dance": True, "mirror": True}   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
-FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now")
+FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game")   # cycle 28: game = hide | count on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": 0, "done": 0, "lock": threading.Lock()}
 
 def _tune_clean(t, base=None):
@@ -8114,6 +8114,9 @@ def farida_act(cmd, arg=None):
     elif cmd == "show":
         a = str(arg or "")
         if a not in ("clock", "weather", "cameras", "face"): raise ValueError("show: clock, weather, cameras or face")
+    elif cmd == "game":
+        a = str(arg or "")
+        if a not in ("hide", "count"): raise ValueError("game: hide or count")
     if cmd in ("reload", "restart"):
         farida_ctl(cmd)
     if cmd == "moves_now":

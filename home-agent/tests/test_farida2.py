@@ -1395,18 +1395,19 @@ class Farida2(unittest.TestCase):
         a = self.ctl_op({"op": "farida_act", "cmd": "say", "arg": "  ازيك   يا ستي  "})
         self.assertEqual((a["farida_act"], a["result"]), ({"id": 1, "cmd": "say", "done": False}, "✓ اتبعت لفريدة"))
         self.ctl_op({"op": "farida_act", "cmd": "show", "arg": "weather"})
-        for bad in ({"cmd": "dance"}, {"cmd": "say", "arg": ""}, {"cmd": "show", "arg": "tv"}):
+        self.assertEqual(self.ctl_op({"op": "farida_act", "cmd": "game", "arg": "hide"})["farida_act"]["cmd"], "game")   # cycle 28
+        for bad in ({"cmd": "dance"}, {"cmd": "say", "arg": ""}, {"cmd": "show", "arg": "tv"}, {"cmd": "game", "arg": "rps"}):
             self.assertIn("error", self.ctl_op(dict(bad, op="farida_act")))
         self.assertEqual(self.req("/farida/conf.json")[1]["acts"],
-                         [{"id": 1, "cmd": "say", "arg": "ازيك يا ستي"}, {"id": 2, "cmd": "show", "arg": "weather"}])
+                         [{"id": 1, "cmd": "say", "arg": "ازيك يا ستي"}, {"id": 2, "cmd": "show", "arg": "weather"}, {"id": 3, "cmd": "game", "arg": "hide"}])
         self.assertFalse(any("ازيك" in d for d in self.diag))   # never her words in the logs
         st, _ = self.req("/farida/home.json?v=38&tk=" + urllib.parse.quote("act:1"), key=None)
         self.assertEqual(st, 200)
-        self.assertEqual([x["id"] for x in self.req("/farida/conf.json")[1]["acts"]], [2])
-        self.assertEqual([(x["id"], x["done"]) for x in self.ctl_op({"op": "farida_insights"})["farida_insights"]["acts"]], [(1, True), (2, False)])
+        self.assertEqual([x["id"] for x in self.req("/farida/conf.json")[1]["acts"]], [2, 3])
+        self.assertEqual([(x["id"], x["done"]) for x in self.ctl_op({"op": "farida_insights"})["farida_insights"]["acts"]], [(1, True), (2, False), (3, False)])
         with mock.patch.object(agent, "farida_ctl") as ctl:
             self.ctl_op({"op": "farida_act", "cmd": "restart"}); ctl.assert_called_once_with("restart")
-        self.assertEqual([x["cmd"] for x in agent._farida_acts_out()], ["show"])   # reload / restart ride her ctl, not acts
+        self.assertEqual([x["cmd"] for x in agent._farida_acts_out()], ["show", "game"])   # reload / restart ride her ctl, not acts
 
     def test_insights_numbers_only(self):
         agent._farida_hb_in("", "ses:7,min:12,of:90,sw:n4.t2.g0.o1.h1,gok:5,gno:3,spn:4.0.0.0.2,cutw:2.1.0,rty:1,sil:0,wake:awake,sky:rain.2.0,plc:home,tts:ar-xa.ok")

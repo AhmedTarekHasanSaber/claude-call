@@ -74,6 +74,8 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (last().cmd !== 'say' || last().arg !== 'أهلاً يا جماعة') errs.push('say: ' + JSON.stringify(last()));
   await p.click('.fact[data-cmd=show][data-arg=weather]'); await p.waitForTimeout(1200);
   if (last().cmd !== 'show' || last().arg !== 'weather') errs.push('show: ' + JSON.stringify(last()));
+  await p.click('.fact[data-cmd=game][data-arg=hide]'); await p.waitForTimeout(1200);   // cycle 28
+  if (last().cmd !== 'game' || last().arg !== 'hide') errs.push('game: ' + JSON.stringify(last()));
   // a refresh shows it done
   await p.click('#finsget'); await p.waitForTimeout(1500);
   if (!/عملتها ✓/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('a done command does not say «عملتها ✓»');

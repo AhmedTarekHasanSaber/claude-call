@@ -303,6 +303,12 @@
       open(null, kick, "phone").catch(() => {}); return true;
     }
     if (cmd === "show") { if (!UI || !["clock", "weather", "cameras", "face"].includes(arg)) return false; UI.show ? UI.show(arg) : UI.go(arg); return true; }
+    if (cmd === "game") {   // cycle 28: his phone starts a game on her screen (looks and words only, never while asleep)
+      if (!window.Rps || window.FaridaAsleep || S.asleep || Rps.busy || Rps.hiding) return false;
+      if (arg === "hide") { Rps.hide().catch(() => {}); return true; }
+      if (arg === "count") { Rps.count().catch(() => {}); return true; }
+      return false;
+    }
     if (cmd === "photo") { if (!window.Photo || Photo.busy) return false; Photo.take(3).catch(() => {}); return true; }
     return false;
   }

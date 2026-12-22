@@ -275,6 +275,15 @@ async function open(b, ctx, query) {
     return { still, early, found, slept };
   });
   check(/لسه شايفاك/.test(hs2.still) && hs2.early === null && hs2.found === 'found' && !hs2.slept.hiding && hs2.slept.last === null, '20: hide and seek waits for him to hide; asleep stops it: ' + JSON.stringify(hs2));
+  // 21. cycle 28: his phone's «العبي معاهم»: hide and seek / count start on her screen; never while asleep
+  const pg = await page.evaluate(async () => {
+    const h0 = Rps.hide, c0 = Rps.count; let hid = 0, cnt = 0;
+    Rps.hide = async () => { hid++; return {}; }; Rps.count = async () => { cnt++; return {}; };
+    const a = Talk.doAct('game', 'hide'), b = Talk.doAct('game', 'count'), bad = Talk.doAct('game', 'rps');
+    window.FaridaAsleep = true; const z = Talk.doAct('game', 'hide'); window.FaridaAsleep = false;
+    Rps.hide = h0; Rps.count = c0; return { a, b, bad, z, hid, cnt };
+  });
+  check(pg.a && pg.b && !pg.bad && !pg.z && pg.hid === 1 && pg.cnt === 1, '21: games from his phone, never while asleep: ' + JSON.stringify(pg));
   // 12. night 1: his phone's switch «ألعاب اللمس» off: a poke in her eye is the old happy tap, a palm does nothing new
   await wait(3000);
   const off = await page.evaluate(async ([x, y]) => {
