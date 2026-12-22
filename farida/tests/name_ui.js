@@ -76,10 +76,12 @@ async function main() {
     route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
   });
   await page.route('https://generativelanguage.googleapis.com/**', (r) => r.fulfill({ status: 404, body: '{}' }));
-  // her ears faked: «on», 20 ms frames of a tone pushed in real time (no mic in the test)
+  // her ears faked: «on», 20 ms frames of a tone pushed in real time (no mic in the test). By the clock, not by the timer:
+  // a real mic keeps its 50 frames a second however busy the page is, a setInterval on a loaded machine doesn't.
   await page.addInitScript(() => {
     window.__earsFake = () => { const E = window.Ears; if (!E) return; E.state = 'on';
-      let k = 0; setInterval(() => { const a = new Float32Array(320); for (let i = 0; i < 320; i++) a[i] = .3 * Math.sin((k * 320 + i) / 6); k++; try { E.push(a, 16000); } catch (e) {} }, 20); };
+      let k = 0; const t0 = performance.now(); setInterval(() => { const due = Math.floor((performance.now() - t0) / 20);
+        while (k < due) { const a = new Float32Array(320); for (let i = 0; i < 320; i++) a[i] = .3 * Math.sin((k * 320 + i) / 6); k++; try { E.push(a, 16000); } catch (e) {} } }, 20); };
   });
   await page.goto('https://farida.app/index.html?noears&day');
   await page.waitForFunction(() => window.Ears && window.FaridaName && window.FaridaNasPost, null, { timeout: 20000 });
@@ -93,11 +95,11 @@ async function main() {
   check(/قول «فريدة»/.test(say) && /من قريب/.test(say), 'her screen says what to say and how: ' + say.slice(0, 80));
   await page.waitForFunction(() => /[٣٢١]/.test((document.querySelector('#namerec .nr-cd') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => fails.push('no countdown'));
   await page.waitForFunction(() => /مسمعتش/.test((document.querySelector('#namerec .nr-st') || {}).textContent || ''), null, { timeout: 20000 }).catch(() => fails.push('a quiet take was not asked again'));
-  for (let i = 0; i < 60 && nas.active; i++) await page.waitForTimeout(500);
+  for (let i = 0; i < 180 && nas.active; i++) await page.waitForTimeout(500);   // 4 takes of ~7 s each on an idle machine
   const takes = nas.posts.filter((x) => x.op === 'take');
   check(takes.length === 4, 'takes sent: ' + takes.length + ' (1 quiet + 3)');
   check(takes.every((t) => t.len > 80000 && t.len < 120000), 'each take ~2.5 s of pcm16 (base64 ' + takes.map((t) => t.len) + ')');
-  check(takes[0].i === 0 && takes[1].i === 0 && takes[3].i === 2, 'the steps in order, the quiet one again');
+  check(takes.length === 4 && takes[0].i === 0 && takes[1].i === 0 && takes[2].i === 1 && takes[3].i === 2, 'the steps in order, the quiet one again');
   await page.waitForFunction(() => !document.getElementById('namerec'), null, { timeout: 8000 }).catch(() => fails.push('the screen stayed after the session ended'));
   check(await page.evaluate(() => window.FaridaRec === false), 'FaridaRec still set after the session');
   // the model: the conf says v7, she fetches it once, scores in the shadow, never wakes without his switch

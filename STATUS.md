@@ -216,7 +216,10 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   dropped unless the live transcript has her name; 10 sessions kept for her name). Awake = no name needed until goodbye.
   Greetings by face, «انت مين؟», «خلاص عرفتك», the house's late answers: on her screen / eyes now, SAID at her next
   talk (`Talk.social` → `S.onWake`, 10 min). No local keyword spotter: none exists for her name in Egyptian Arabic.
-- Goodbye = her eyes close, her name = they open (he said Dec 19): end_call, her own «مع السلامة» (`turnDone`) or
+- Farida's talk engine (24.39, Dec 22 night; AGREEMENTS has the whole story): `turn.js` marks his turns, `scribe.js` gets his
+  words written by Google's live transcription, `talk.js` asks the phone's voice in writing (`ask`, `early`, `put`), her name is
+  heard twice before a sound (`sure`, `doubtNow`), `selftest.js` + `home-agent/self_test.py` = her silent self test.
+- Goodbye = her eyes close, her name = they open (he said Dec 19): HIS goodbye that she answered (24.39), or
   ~9 s of quiet after her last word (`S.idleMs`; he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام») close the
   session and she SLEEPS (`Face.mode("asleep")`, `Face.dozing`: a face or a sound doesn't open them); her name or a tap
   opens them. The next talk resumes the session handle (context kept). Minutes count only while a session is open.

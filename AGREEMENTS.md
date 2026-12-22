@@ -1129,8 +1129,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   What she used to say on sight (a greeting by name, «انت مين؟», «خلاص عرفتك يا …», the house's late answers) shows on
   her screen and eyes and is SAID in her next talk (`Talk.social`, 10 min). Test: `wake_ui.js`.
 - **Goodbye = her eyes close, her name = they open** (he said Dec 19: «لما تخلص كلام و تقول مع السلامه المفروض تغمض
-  عنيها او تنام ولما تصحي تفتح»). A talk ends on end_call, on her own «مع السلامة», or ~9 s after her last word with
-  nothing from him (he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام»); the session closes and she sleeps
+  عنيها او تنام ولما تصحي تفتح»). A talk ends when HE says goodbye and she answered it (24.39: never on her own «مع السلامة»,
+  end_call is no tool of hers any more), or ~9 s after her last word with nothing from him (he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام»); the session closes and she sleeps
   (lids come down, slow breathing, z z z) and stays asleep — a face or a sound doesn't open them — until her name or a
   tap. The next talk resumes the session's handle, so she keeps the context. Test: `wake_ui.js`.
 - **Her eyes always say her state** (he said Dec 19: «عايز تعابير العيون تفهمني الحاله بتاعتها»), `Face.mode`: asleep;
@@ -1930,14 +1930,45 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the backup carried only his 12 most USED looks, so the new ones (use 0) and their pictures never reached the NAS / his
     phone. Now the NAS takes 24 looks a person (FARIDA_EMB_N), the backup prefers looks whose picture is on the NAS, and
     pictures of looks she let go are swept once every 6 h (older than 1 h; NVMe kept clean). faces_ui 8, test_farida2.
-    24.38 (versionCode 64, Dec 22, he said «للرد لسه بطئ و بياخد وقت و بيترد كتير كمان غلط», «كل م ليان بنتي الصغيره تقولها
+    24.39 (versionCode 64, the night of Dec 22; he said «فريده بتتكلم من غير ماحد ينادي اسمها / ولما نناديها متردش او تتاخر فالرد /
+    و سعات كتير ترد غلط / و بتقول مع السلامه كتير و متردش علي كلامنا … عايز حل نهائي لمشكله التواصل دي … اسهر عليها»): the
+    whole way of talking is new. Read this before touching her talk; every number was measured on Google's side from the NAS.
+    · CAUSES found in her talks and heartbeat: the whole room was streamed to the voice (a TV answered, half sentences, 17 cuts
+      in 10 min), a talk opened on ONE hearing of her name (11 of 11 openings of an evening were nobody's call), notes were
+      sent as turns, the old session was resumed with its old mistakes, 29 tools (the voice read their names aloud:
+      «end_call»), and the phone's own call rules (goodbye, end_call) face to face.
+    · HIS TURN is marked by the tablet itself (`turn.js`): over 0.7 s after his last loud moment, 0.9 s when his words are
+      written (`WORDS_TAIL`), 1.3 s after her name alone, whatever the TV says meanwhile. Google's own turn detection is off.
+    · HIS WORDS go to Google's live transcription (`scribe.js`, `gemini-transcribe-live-1`, ar-EG, a small vocabulary: never her
+      own name, never «المكتب»: it turned «نكتة» into «مكتب»), only after her name was heard. His sound never reaches the voice.
+      A turn with not a word in it stays OPEN there (closed empty, the next one's last words never come); a waiting session
+      needs 100 ms of quiet every 50 s.
+    · SHE IS ASKED IN WRITING (`clientContent`: the notes, then his words). In his first breath (0.36 s) with his words whole
+      she is asked already (`early`): her sound and her tools wait for the end of his turn. He went on: asked again with all of
+      it BETWEEN our marks (activityStart, text, activityEnd): one answer, 1.2-2 s; two empty marks + a clientContent made her
+      answer the OLD ask first (6 s). Never an early ask for a drawing (cut while it is made, the next ask got nothing, 3 of 3).
+    · A cough, a door, he starts to talk: her voice PAUSES (the speaker's clock), goes on when there was no word in it, is
+      dropped when there was.
+    · HER NAME TWICE: the talk opens on the quick hearing but not a sound or a tool until a second hearing (the NAS without the
+      hint, `farida/again`) or Google's own written words say it (`dbt` = yes.no.trust). No = closed without a trace.
+    · GOODBYE: end_call is gone; the talk closes when HE said goodbye and she answered it, never on her own word.
+    · Tools: 13 short ones of hers (`voice-tablet.js`), send_command for the house, stay_quiet for what isn't for her (twice =
+      they talk to each other, the talk closes). A ready session waits when somebody is in front (`wrm`).
+    · Never silent: a voice that failed twice in 2 min (1011 comes in rows) rests 5 min and the next takes over (09-2025, 12-2025,
+      then the fast one, which hears his sound itself: also when the transcription is down); all resting = the one that rested
+      longest is tried; a dead line = the same words on a new one, once (6.5 s, a drawing 10 s).
+    · What was said < 10 min ago with the same people at the same place goes as a note with his first words (`justSaid`).
+    · App notices are his own words («يا فريدة، لقيتيني!»): the voice gave an EMPTY answer to bracketed ones.
+    · Tests: engine_test.js (62 made-up talks, both ways), scribe_test.js, turn_test.js, paths_test.js, voice_ui and the other
+      page suites. Heartbeat: `lat` connect.first-answer.wait, `tn` turns.answers.quiets.noAns.caps.byes.garbled, `pen`
+      sessions.broken.late.ms, `dbt`, `wrm`.
+    · SELF TEST (`selftest.js`, `home-agent/self_test.py`): `house farida selftest <branch>/<job> [steps] [force]`: made-up
+      sentences replace her mic, the whole way runs for real on the tablet with her speaker at zero, no tool runs, nothing in
+      her memory, the screen covered; `house farida selftest` = when each thing happened. Use it after every change of her talk.
+      `house farida bench <branch>/<job>` measures Google alone from the NAS (`live_bench.py`, whole talks with `ask` steps).
+    24.38 (Dec 22, inside versionCode 64; he said «للرد لسه بطئ و بياخد وقت و بيترد كتير كمان غلط», «كل م ليان بنتي الصغيره تقولها
     العبي معايا اشكال بوشك تقولها مع السلامه», «لازم تقرا كل محادثه باستمرار و بدون توقف لتحسين رد المودل عالبني ادمين»):
-    · her VAD is the room's, not the phone's (an exception to 24.12, from her heartbeat: 17 cuts in 10 min, 11 while he
-      was still talking = answers to half sentences): setupExtra realtimeInputConfig START_SENSITIVITY_LOW + silence
-      1100 ms (the phone keeps HIGH / 850); 24.37's 1.5 s end of turn stays. build9_ui I14.
-    · somebody in front whose last words (≤ 40 s) were no goodbye / «خلاص» / thanks: end_call is refused (she is told
-      to ask again or play) and her own «مع السلامة» doesn't close the talk (keepTalk, heartbeat `eos` = ends.kept);
-      the prompt: a child's unclear words are still for her, never a goodbye. build9_ui I12e.
+    · a child's unclear words are still for her, never a goodbye: she plays with them at once (rule 6 of her prompt).
     · EVERY talk is reviewed on the NAS (the digest 90 s after a talk, ≥ 5 min apart, 40 a day; was 20 min / 12):
       her answers judged against what the person meant (a child's / far voice), what she missed, ended too soon, said
       too long...; `lessons` (≤ 25, «درس: …», ≤ 4 new each, drop the wrong ones) go into her prompt (Mind.note:
@@ -2178,6 +2209,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   no wake, no talk, no greeting, no ears sent to the NAS, no camera checks, nothing turns the screen back on (no
   update install, no event) until he turns the screen on; then she wakes as normal. Her own full-brightness rule
   never turns the screen back on after his press.
+- **The tablet's talk engine since 24.39 (Dec 22 night)**: the VOICE stays the phone's (he compared three and said «Farida 1 phone /
+  افضل»: `gemini-2.5-flash-native-audio-preview-09-2025`, Kore; another first voice only on his word), but it no longer hears
+  the room: his words are written down by Google's ears (`scribe.js`) and she is asked in writing. All of it, with what was
+  measured, is under 24.39 in the builds' list. The next line stays true for her voice, manner and house powers.
 - **The tablet talks exactly like the phone** (he said Dec 21: the same ask from the phone is «احلي بكتير وواقعي و
   تفاعلي اكتر»; «شغلي زوتوبيا» failed several times on the tablet and worked the first time on the phone): her talk on
   the tablet uses the phone's own voice pipeline, unchanged: `web/app/voice-core.js`, the same Live model, voice,
