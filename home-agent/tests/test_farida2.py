@@ -9,6 +9,7 @@ import agent  # noqa: E402
 # other test classes replace these for good; ours run on the real ones (taken before any test ran)
 REAL = {k: getattr(agent, k) for k in ("report", "diag", "handle", "devices", "devices_state")}
 REAL_PUBLISH = agent.ntfy.publish
+FACT0 = agent._fact["id"]   # the number her orders go on from, as the NAS starts
 REAL_PROBE, REAL_RUN = agent._probe, agent.subprocess.run
 KEY, OTHER, GEMINI = "a" * 64, "b" * 64, "AIzaTESTKEY0123456789abcdefghijkl"
 
@@ -74,6 +75,17 @@ class Farida2(unittest.TestCase):
             with urllib.request.urlopen(r, timeout=10) as resp: return resp.status, json.loads(resp.read())
         except urllib.error.HTTPError as e:
             with e: return e.code, json.loads(e.read() or b"{}")
+
+    def test_orders_after_a_restart_are_new_to_her(self):   # Dec 23: they were numbered from 0 at each start, and she skips every number up to the last one she did
+        self.assertGreater(FACT0, 1_700_000_000)
+        agent._fact.update(id=FACT0); self.assertGreater(agent.farida_act("sleep")["id"], FACT0)
+
+    def test_ping_says_if_she_is_alive(self):   # Dec 23: quiet after an update, and nothing told «off» from «frozen»
+        agent._fasked.clear(); self.req("/farida/conf.json"); self.req("/farida/hb", key=OTHER)
+        with mock.patch.object(agent, "_ftab_load", return_value={"ip": "127.0.0.1"}):
+            o = json.loads(agent._farida_ping())
+        self.assertEqual(list(o["asked_ago_s"]), ["conf.json"]); self.assertTrue(o["ports"]["9"].startswith("refused"), o); self.assertIn("ping", o)
+        with mock.patch.object(agent, "_ftab_load", return_value={}), mock.patch.dict(agent._farida_seen, {"ip": ""}): self.assertEqual(json.loads(agent._farida_ping())["ports"], {})
 
     # -- the gate --
     def test_gate_not_paired_and_not_lan(self):

@@ -8387,7 +8387,7 @@ FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft"
                "nudge": True, "touch": True, "dance": True, "mirror": True,
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
 FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest")   # cycle 28: game = hide | count | rps on her screen
-_fact = {"q": collections.deque(maxlen=20), "id": 0, "done": 0, "lock": threading.Lock()}
+_fact = {"q": collections.deque(maxlen=20), "id": int(time.time()), "done": 0, "lock": threading.Lock()}   # (numbers go on from the clock: she keeps the last one she did, and from 0 the first orders after a NAS restart were skipped)
 
 def _tune_clean(t, base=None):
     """his phone's tune → the clean one (unknown keys dropped, numbers clamped, choices checked); over `base`"""
@@ -8695,6 +8695,7 @@ FARIDA_CONF = "/data/farida_conf.json"   # mode 600; written only when it change
 FARIDA_OUT_KEEP, FARIDA_LISTENS = 1800, 120
 _fout = {"q": collections.deque(maxlen=200), "polled": 0.0, "ids": {}, "lock": threading.Lock()}
 _fgate_said = {}
+_fasked = {}   # her requests that were let in: path → when the last one came (RAM, for «is she alive?»)
 _fhb_u = {"t": 0.0, "u": None}
 
 def _via_of(ip):   # how a client reached the LAN server: "ts" for Tailscale (100.64/10), else the home Wi-Fi
@@ -8711,12 +8712,31 @@ def _farida_gate(path, ip, key):
     ts = _via_of(ip) != "lan"
     if ts and path in ("/farida/cams.json", "/farida/event.mp4", "/farida/whisper"): why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
     elif not _farida_paired(key, ip, first=not ts): why, body = "not the paired tablet", {"error": "not paired"}
-    else: return None
+    else:
+        if len(_fasked) < 40 or path in _fasked: _fasked[path[:32]] = time.time()
+        return None
     k = (ip, path, why)
     if time.time() - _fgate_said.get(k, 0) > 600:
         _fgate_said[k] = time.time()
         diag(f"farida: refused {path[:24]} to .{str(ip).rsplit('.', 1)[-1]} ({why})")
     return 403, body
+
+def _farida_ping():
+    """`house farida ping` (Dec 23: her app went quiet after an update and nothing could tell off from frozen): is the tablet on the
+    Wi-Fi (a port that refuses at once, or an answer to a ping = its system is awake; silence = off or its Wi-Fi asleep), and her last requests"""
+    ip = str((_ftab_load() or {}).get("ip") or _farida_seen.get("ip") or ""); out = {"ip": ip, "ports": {}}
+    for port in (5555, 9) if ip else ():
+        t0 = time.time()
+        try:
+            with socket.create_connection((ip, port), timeout=2): x = "open"
+        except ConnectionRefusedError: x = "refused"
+        except OSError as e: x = "silent" if isinstance(e, TimeoutError) else type(e).__name__ + " " + str(getattr(e, "errno", ""))
+        out["ports"][str(port)] = f"{x} {int((time.time() - t0) * 1000)} ms"
+    if ip:
+        try: out["ping"] = (re.search(r"(\d+)% packet loss", subprocess.run(["ping", "-c", "3", "-W", "1", ip], capture_output=True, text=True, timeout=8).stdout) or ["", "?"])[1] + "% lost"
+        except (OSError, subprocess.SubprocessError) as e: out["ping"] = type(e).__name__
+    now = time.time(); out["asked_ago_s"] = {k.replace("/farida/", ""): int(now - v) for k, v in sorted(_fasked.items(), key=lambda x: -x[1])[:14]}
+    return json.dumps(out, ensure_ascii=False)
 
 # ---- build 22 (Dec 20, he said «وانا بره البيت لو تم رصد شخص فريده توريني صوره من الكاميرا عالشاشه للحظه اللي فيها
 # الشخص / ولو جوه البيت تعرضلي الفيديو»): the cameras' person / face events on her screen. Each new event clip that
@@ -9680,6 +9700,7 @@ def farida_cmd(what):
             return "tablet needs an IP (10.0.0.5) or a MAC (aa:bb:cc:dd:ee:ff), or - to find it by its name again"
         _ftab_pin(x); _ftab["skip"].clear()
         return f"the tablet is {x}" if x else "the tablet is found by its name again"
+    if what == "ping": return _farida_ping()
     if what in ("logs", "restart"):
         out = _farida_logs(restart=(what == "restart"))
         if out.startswith(("adb on the tablet", "no address")):   # adb closed (out of the house, no cable): her own channel
