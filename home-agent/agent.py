@@ -7896,7 +7896,8 @@ def people_probe_once():
     """One read-only look for UGREEN Photos' people index (schema and counts only, see PEOPLE_PROBE)."""
     time.sleep(150)
     try:
-        if time.time() - os.path.getmtime("/data/photos_people_probe.txt") < 1800: return   # (2: + its postgres)
+        with open("/data/photos_people_probe.txt", encoding="utf-8", errors="replace") as fh: had = fh.read()
+        if "== postgres dbs" in had and time.time() - os.path.getmtime("/data/photos_people_probe.txt") < 6 * 3600: return
     except OSError: pass
     try:
         out = subprocess.run(["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "nas", PEOPLE_PROBE],
