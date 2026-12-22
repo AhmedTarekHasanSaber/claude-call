@@ -45,7 +45,7 @@ class Fake:
                 t = o.get("clientContent", {}).get("turns", [{"parts": [{}]}])[0]["parts"][0].get("text")
                 if t and o["clientContent"].get("turnComplete"):   # asked in writing: a tool for the first, then words and sound
                     self.asked = getattr(self, "asked", 0) + 1
-                    if self.empty and self.asked == self.empty: c.sendall(self.frame({"serverContent": {"turnComplete": True}})); continue   # a slip of Google's: over with nothing
+                    if self.empty and self.asked == self.empty: c.sendall(self.frame({"serverContent": {"turnComplete": True, "turnCompleteReason": "MALFORMED_FUNCTION_CALL"}})); continue   # a slip of Google's: over with nothing
                     if self.asked == 1: c.sendall(self.frame({"toolCall": {"functionCalls": [{"id": "9", "name": "send_command", "args": {"command": "x"}}]}}))
                     c.sendall(self.frame({"serverContent": {"outputTranscription": {"text": "رد " + t}, "modelTurn": {"parts": [{"inlineData": {"data": base64.b64encode(b"\1\0" * 2400).decode()}}]}}}))
                     time.sleep(self.slow); c.sendall(self.frame({"serverContent": {"turnComplete": True}}))
@@ -118,7 +118,7 @@ class Bench(unittest.TestCase):
         self.assertEqual(lb.grade({"said": " ", "tools": [], "want": {"no": "x"}}), ["none"]); self.assertEqual(lb.grade({"said": "", "tools": ["stay_quiet{}"], "want": {"ok": "^stay_quiet"}}), [])
     def test_an_empty_turn_is_asked_again(self):
         srv = Fake(empty=2); r = self.case(srv, mic=False, re=["b"], steps=[{"ask": x, "gap": 50, "ok": "رد"} for x in "أبج"])
-        self.assertEqual([q.get("re") for q in r["talk"]], [None, "b", None]); self.assertIn("ب", r["talk"][1]["said"]); self.assertIn("· again b+", lb.total([r])); self.assertIn("right 3/3", lb.total([r]))
+        self.assertEqual([q.get("re") for q in r["talk"]], [None, "b", None]); self.assertIn("ب", r["talk"][1]["said"]); self.assertIn("· again b+", lb.total([r])); self.assertIn("right 3/3", lb.total([r])); self.assertIn("· why MALFORMED_FUNCTION_CALL 1", lb.total([r]))
         srv = Fake(empty=2); r = self.case(srv, mic=False, steps=[{"ask": x, "gap": 50, "ok": "رد"} for x in "أبج"]); self.assertIn("right 2/3 · none 1", lb.total([r]))   # without it: counted as nothing
     def test_a_whole_talk_waits_for_her(self):   # talks1 (Dec 22 night): her sound comes faster than she says it, the turn's end much later; every talk stopped at its second line
         srv = Fake(slow=0.6); r = self.case(srv, mic=False, after=300, max_s=12, steps=[{"ask": x, "gap": 50} for x in "أبجد"])

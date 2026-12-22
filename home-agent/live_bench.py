@@ -85,6 +85,8 @@ def _pack(pcm):
                        input=bytes(pcm), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60)
     return r.stdout
 
+AGAIN = {"h": "ها يا فريدة؟ مستنيك تردي.", "w": "طب قولي.", "e": "(Answer the last thing that was said to you.)", "s": "ها؟"}   # asked again without the words themselves (the very same question came back empty again and again, the next one got both answers)
+
 def run_case(case, clips, setups, key, connect=None):
     """one session. case: {name, setup, model, steps: [{clip} | {quiet: ms} | {text} | {end: 1} | {on: 1} / {off: 1}], after: ms,
     tool: {name: result | {response, scheduling} | null = no answer}, api: "v1alpha", mic: false, long: 1}. on / off = activityStart / activityEnd (the setup turned Google's own
@@ -134,7 +136,7 @@ def run_case(case, clips, setups, key, connect=None):
                     ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": str(s["ask"])}]}], "turnComplete": True}})
                     while q["done"] is None and time.time() < until: yield time.time() + 0.05
                     if case.get("re") and q["done"] is not None and not q["said"].strip() and not q["tools"]:   # an empty turn (Dec 23: 1 line in 60): asked again, each time in the next of the ways of `re`
-                        f = case["re"][_st["re_n"] % len(case["re"])]; _st["re_n"] += 1; q["re"], q["done"] = f, None; x = str(s["ask"]) if f in "am" else "يا فريدة، ردّي عليا: " + str(s["ask"]).split("\n\n")[-1] if f in "nk" else "(لسه ماردّيتيش عليه.)\n\n" + str(s["ask"])   # n / k = the tablet's nudge, k between the marks as m
+                        f = case["re"][_st["re_n"] % len(case["re"])]; _st["re_n"] += 1; q["re"], q["done"] = f, None; x = AGAIN[f] if f in AGAIN else str(s["ask"]) if f in "am" else "يا فريدة، ردّي عليا: " + str(s["ask"]).split("\n\n")[-1] if f in "nk" else "(لسه ماردّيتيش عليه.)\n\n" + str(s["ask"])   # n / k = the tablet's nudge, k between the marks as m
                         r["ev"].append([ms(), "asked again " + f]); until = time.time() + 12; last = time.time()
                         if f in "mk": ws.send({"realtimeInput": {"activityStart": {}}}); ws.send({"realtimeInput": {"text": x}}); ws.send({"realtimeInput": {"activityEnd": {}}})
                         else: ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": x}]}], "turnComplete": True}})
@@ -183,6 +185,9 @@ def run_case(case, clips, setups, key, connect=None):
             if sc.get("interrupted"): r["cuts"] += 1; r["ev"].append([ms(), "cut"]); new = True
             if sc.get("turnComplete") or sc.get("interrupted"): st_["cut"] = True
             if sc.get("turnComplete") and r.get("talk"): r["talk"][-1]["done"] = ms()
+            why = {k: v for k, v in sc.items() if k not in ("modelTurn", "outputTranscription", "inputTranscription", "interimInputTranscription", "generationComplete", "turnComplete", "interrupted")}
+            if why and len(r["ev"]) < 80: r["ev"].append([ms(), "said why: " + json.dumps(why, ensure_ascii=False)[:160]])   # turnCompleteReason and whatever else Google says beside a turn (an empty one, Dec 23)
+            if why.get("turnCompleteReason") and r.get("talk"): r["talk"][-1]["why"] = str(why["turnCompleteReason"])[:40]
             if sc.get("turnComplete"): r["turns"] += 1; r["ev"].append([ms(), "turn done"]); new = True; last = time.time()
             fcs = (m.get("toolCall") or {}).get("functionCalls") or []
             if fcs:
@@ -267,10 +272,13 @@ def total(res):
     """a run of graded talks in one line: right lines, silent ones, the time to her first sound (median, worst tenth), her words a line, sessions Google dropped"""
     qs = [q for x in res if x for q in x.get("talk") or [] if q.get("want")]
     if not qs: return ""
+    wy = {}
+    for q in qs:
+        if q.get("why"): wy[q["why"]] = wy.get(q["why"], 0) + 1
     re_ = [q["re"] + ("+" if q["said"].strip() or q["tools"] else "-") for q in qs if q.get("re")]   # asked again after an empty turn: the way, and did it bring an answer
     b = [grade(q) for q in qs]; f = sorted(q["first"] for q in qs if q["first"] is not None); w = sorted(len(q["said"].split()) for q in qs if q["said"].strip())
     return (f"right {sum(not x for x in b)}/{len(qs)} · none {sum('none' in x for x in b)} · ok {sum('ok' in x for x in b)} · no {sum('no' in x for x in b)} · long {sum('long' in x for x in b)}"
-            f" · first {f[len(f) // 2] if f else None}/{f[len(f) * 9 // 10] if f else None} · words {w[len(w) // 2] if w else None} · dead {sum(bool(x and x.get('end')) for x in res)}" + (" · again " + " ".join(re_) if re_ else ""))
+            f" · first {f[len(f) // 2] if f else None}/{f[len(f) * 9 // 10] if f else None} · words {w[len(w) // 2] if w else None} · dead {sum(bool(x and x.get('end')) for x in res)}" + (" · again " + " ".join(re_) if re_ else "") + (" · why " + " ".join(f"{k} {n}" for k, n in wy.items()) if wy else ""))
 
 def line(x):
     """one case in one short line: name | ms to her first sound | ms to his last words | tools | heard | said | how it ended"""
