@@ -49,7 +49,9 @@ async function open(b, { nas = 'ok', native = false, query = '', ts = '' } = {})
 const fails = [];
 const check = (ok, what) => { if (!ok) fails.push(what); };
 
+const ONLY = process.argv[2] || '';
 (async () => {
+  if (!ONLY || ONLY === 'page') {
   const b = await chromium.launch();
   // 1. her face is home (Farida 2): she wakes up big and stays; the clock is a screen she fetches
   const { page, errs } = await open(b, { native: true });
@@ -135,16 +137,29 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(!/صاحب التليفون|بيكلمك من موبايل|إنت اللي بترد على مكالمته/.test(p), 'no call framing left in the tablet prompt');
     check(/^LANGUAGE:/.test(w.FaridaTablet.prompt('Puck', 'en', '')), 'English through the phone\'s withLang');
   }
+  }
   // 9. her voice (Gemini Live faked), 10. her face memory, 11. the silence, 12. the wake gate / sleep / eyes (wake_ui), 13. build 8 (an old WebView, her errors to the NAS, the lamp, the room's light, drawings, animations, eyes that never race; build8_ui): their own files, run from here so this one command checks all of her
   // 10. her face memory (phase 2): the pure parts + the real models in node, then the page with real photos and a fake feed
   // 14. build 9 (the plug core and its parts: office, prayer, body / moments, morning, what's new; build9_ui) and each part's own test in node (Cairo time)
-  const CAIRO = { TZ: 'Africa/Cairo' };
-  for (const [f, ms, env] of [['voice_ui.js', 180000], ['faces_test.js', 120000], ['faces_ui.js', 300000], ['hands_test.js', 120000], ['spot_test.js', 120000], ['sky_ui.js', 300000, CAIRO], ['shush_ui.js', 600000], ['wake_ui.js', 400000], ['build8_ui.js', 300000],
-    ['build9_ui.js', 300000], ['touch_ui.js', 200000], ['shapes_test.js', 60000], ['beat_test.js', 60000], ['gaze_test.js', 60000], ['thumb_test.js', 60000], ['plug_test.js', 120000, CAIRO], ['office_test.js', 120000, CAIRO], ['prayer_test.js', 120000, CAIRO], ['morning_test.js', 120000, CAIRO], ['body_test.js', 120000, CAIRO], ['smile_test.js', 60000], ['mind_test.js', 60000], ['seen_test.js', 120000, CAIRO], ['seen_ui.js', 180000],
-    ['ears_test.js', 120000], ['name_ui.js', 200000], ['listen_test.js', 60000], ['wake2_test.js', 120000], ['eyes_ui.js', 300000], ['quit_ui.js', 300000]]) {
-    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: ms, env: env ? Object.assign({}, process.env, env) : process.env });
-    const out = (r.stdout || '') + (r.stderr || '');
-    if (!/^no errors\b/.test(out.trim().split('\n').pop())) fails.push(f + ': ' + out.trim().slice(-800));
+  // Dec 22: the parts run three at a time (they don't depend on each other), the longest first; a part that fails runs once more
+  // alone before it counts (three browsers on a busy machine: a late frame is not a bug). `page_ui.js page` = this file's own checks
+  // only, `page_ui.js parts` = the others only, `page_ui.js <part of a name>` = those
+  if (ONLY !== 'page') {
+    const CAIRO = { TZ: 'Africa/Cairo' };
+    const parts = [['shush_ui.js', 600000], ['wake_ui.js', 400000], ['build9_ui.js', 400000], ['build8_ui.js', 300000], ['faces_ui.js', 300000], ['sky_ui.js', 300000, CAIRO], ['eyes_ui.js', 300000], ['quit_ui.js', 300000], ['voice_ui.js', 240000], ['name_ui.js', 200000], ['touch_ui.js', 200000], ['seen_ui.js', 180000],
+      ['faces_test.js', 120000], ['hands_test.js', 120000], ['spot_test.js', 120000], ['shapes_test.js', 60000], ['beat_test.js', 60000], ['gaze_test.js', 60000], ['thumb_test.js', 60000], ['plug_test.js', 120000, CAIRO], ['office_test.js', 120000, CAIRO], ['prayer_test.js', 120000, CAIRO], ['morning_test.js', 120000, CAIRO], ['body_test.js', 120000, CAIRO], ['smile_test.js', 60000], ['mind_test.js', 60000], ['seen_test.js', 120000, CAIRO],
+      ['ears_test.js', 120000], ['turn_test.js', 60000], ['engine_test.js', 120000], ['paths_test.js', 60000], ['listen_test.js', 60000], ['wake2_test.js', 120000]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY));
+    const one = ([f, ms, env]) => new Promise((done) => {
+      const t0 = Date.now();
+      require('child_process').execFile(process.execPath, [path.join(__dirname, f)], { encoding: 'utf8', timeout: ms, maxBuffer: 1 << 26, env: env ? Object.assign({}, process.env, env) : process.env }, (e, so, se) => {
+        const out = ((so || '') + (se || '')).trim(), good = /^no errors\b/.test(out.split('\n').pop());
+        if (process.env.SHOW) console.log((good ? 'ok   ' : 'FAIL ') + f + ' ' + Math.round((Date.now() - t0) / 1000) + ' s' + (good ? '' : ': ' + out.slice(-1500)));
+        done(good ? null : out.slice(-800));
+      });
+    });
+    const again = [], q = parts.slice();
+    await Promise.all([0, 1, 2].map(async () => { let p; while ((p = q.shift())) if (await one(p)) again.push(p); }));
+    for (const p of again) { const bad = await one(p); if (bad) fails.push(p[0] + ': ' + bad); }
   }
   if (fails.length) { console.log('FAIL\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('no errors');

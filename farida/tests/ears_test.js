@@ -354,6 +354,22 @@ function pumpScript(made, rate, sec, two) {
     old.port.onmessage({ data: { a: tone(400, .1, 2048, 16000), r: [] } });
     ok(E.n === n, "an old mic's late block is dropped");
   }
+  {   // Dec 22: the level of every frame, for his turns (turn.js): both kinds, what isn't known = null, never a throw
+    const w = load({}), E = w.Ears;
+    const amp = (db) => Math.pow(10, db / 20) * Math.SQRT2;
+    E.push(tone(400, amp(-40), 3200, 16000), 16000, tone(400, amp(-60), 3200, 16000));   // 10 frames of 20 ms
+    E.push(tone(400, amp(-20), 3200, 16000), 16000, tone(400, amp(-30), 3200, 16000));
+    const n = E.n, po = E.levels(n - 20, n), ra = E.levels(n - 20, n, "raw");
+    ok(po.length === 20 && ra.length === 20, "one level per frame, both kinds (" + po.length + ", " + ra.length + ")");
+    ok(Math.abs(po[4] + 40) < 1.5 && Math.abs(po[16] + 20) < 1.5, "after the chain: -40 then -20 dB (" + po[4] + ", " + po[16] + ")");
+    ok(Math.abs(ra[4] + 60) < 1.5 && Math.abs(ra[16] + 30) < 1.5, "before the chain: -60 then -30 dB (" + ra[4] + ", " + ra[16] + ")");
+    const far = E.levels(n - 2, n + 3); ok(far.length === 5 && far[2] === null && far[4] === null && far[0] !== null, "frames that are not here yet: null (" + JSON.stringify(far) + ")");
+    ok(E.levels(-500, -498).every((x) => x === null), "out of the ring: null"); ok(E.levels(5, 5).length === 0, "an empty stretch: nothing");
+    ok(E.levelKind() === "post", "too few levels before the chain (20 of 30 frames): his turn is judged after it");
+    E.push(tone(400, amp(-30), 9600, 16000), 16000, tone(400, amp(-40), 9600, 16000)); ok(E.levelKind() === "raw", "0.6 s of them: before the chain");
+    E.push(tone(400, amp(-30), 9600, 16000), 16000, null); ok(E.levelKind() === "post", "they stop coming: after the chain again");
+    ok(E.levels(E.n - 5, E.n, "raw").every((x) => x === null) && E.levels(E.n - 5, E.n).every((x) => Math.abs(x + 30) < 1.5), "and the frames without one say so");
+  }
   console.log(passes + " checks");
   if (fails) { console.log(fails + " failed"); process.exit(1); }
   console.log("no errors");
