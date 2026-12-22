@@ -559,15 +559,15 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   const one = { asks: await asks(), hangs: await page.evaluate(() => Talk.S.hangs) - h0 };
   await page.evaluate(() => { window.__live.heard = 'الماتش النهارده الساعة تسعة'; });   // a TV after she answered, no name
   await silenceFor(page, 300); await feed(page, 'speech', 900); await silenceFor(page, 1600); await askedN(2);
-  await nothing(); await askedN(3); await nothing(); await silenceFor(page, 700);   // Dec 23: an empty turn with no word and no tool is asked once more with the same words, never «ردّي عليا»
+  await nothing(); await askedN(3); await nothing(); await askedN(4); await nothing(); await silenceFor(page, 700);   // Dec 23: an empty turn with no word and no tool is a slip of Google's: asked again twice, never «ردّي عليا»
   one.tv = await asks();
-  check(one.asks.length === 1 && /شغلي الكرتون/.test(one.asks[0]) && one.hangs === 0 && one.tv.length === 3 && one.tv[2] === one.tv[1] && !/ردّي عليا/.test(one.tv.join()), 'I15: an answered turn is no hang; a TV she keeps quiet on is not nudged: ' + JSON.stringify(one));
+  check(one.asks.length === 1 && /شغلي الكرتون/.test(one.asks[0]) && one.hangs === 0 && one.tv.length === 4 && /مستنيك/.test(one.tv[2]) && !/ردّي عليا/.test(one.tv.join()), 'I15: an answered turn is no hang; a TV she keeps quiet on is not nudged: ' + JSON.stringify(one));
   await byName('يا فريدة شغلي الكرتون');
-  await nothing(); await askedN(2); await silenceFor(page, 500);
+  await nothing(); await askedN(2); await nothing(); await askedN(3); await nothing(); await askedN(4); await silenceFor(page, 500);
   const two = { first: await asks() };
   await nothing(); await silenceFor(page, 700);
   two.after = await asks(); two.st = await page.evaluate(() => [Talk.state, Talk.S.lastEnd]);
-  check(two.first.length === 2 && /ردّي عليا/.test(two.first[1]) && /شغلي الكرتون/.test(two.first[1]) && two.after.length === 2 && two.st[0] === 'idle' && two.st[1] === 'not for her', 'I15: a real one nudged once, with his words: ' + JSON.stringify(two));
+  check(two.first.length === 4 && /مستنيك/.test(two.first[1]) && /ردّي عليا/.test(two.first[3]) && /شغلي الكرتون/.test(two.first[3]) && two.after.length === 4 && two.st[0] === 'idle' && two.st[1] === 'not for her', 'I15: a real one nudged once, with his words: ' + JSON.stringify(two));
   nas.conf = Object.assign({}, conf, { tune: { nudge: false }, acts: [] });   // his phone turned the nudge off (her conf from the NAS)
   await page.evaluate(() => Talk.loadConf());
   await byName('يا فريدة شغلي الكرتون');

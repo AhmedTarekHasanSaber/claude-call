@@ -94,8 +94,8 @@ it("her name and a breath before the ask: one turn", async () => {
   same(W.G.turns.map((t) => t.text), ["فريدة شغليلي قرآن"], "the pause after her name doesn't cut it");
 });
 it("her name was sure and Google said nothing: told once more, and she answers", async () => {
-  const W = await home(); W.G.answer = (t) => /ردّي عليا/.test(t) ? { words: "أيوه؟", ms: 500, sec: .7 } : { silent: 1, wrote: "" }; W.G.kick = (t) => ({ words: "أيوه؟", ms: 500, sec: .7 }); const s = call(W, "فريدة", 600, -30); await W.run(8500);
-  same(texts(W.G.voices[0]).filter((t) => /كان ليكي|ردّي عليا/.test(t)).length, 1, "one nudge"); ok(W.aloud().n > 0 && W.aloud().first - s.to < 6200, "she answered at " + (W.aloud().first - s.to)); same(W.G.voices.filter((x) => x.n).length, 1, "on the same session");
+  const W = await home(); W.G.answer = (t) => /ردّي عليا|مستنيك/.test(t) ? { words: "أيوه؟", ms: 500, sec: .7 } : { silent: 1, wrote: "" }; W.G.kick = (t) => ({ words: "أيوه؟", ms: 500, sec: .7 }); const s = call(W, "فريدة", 600, -30); await W.run(8500);
+  same(texts(W.G.voices[0]).filter((t) => /كان ليكي|ردّي عليا|مستنيك/.test(t)).length, 1, "one nudge"); ok(W.aloud().n > 0 && W.aloud().first - s.to < 6200, "she answered at " + (W.aloud().first - s.to)); same(W.G.voices.filter((x) => x.n).length, 1, "on the same session");
 });
 it("tools: a face game before any word asks for a small word; after her words it stays silent, beside the answer", async () => {
   const W = await home(); let back = [];
@@ -123,11 +123,11 @@ it("she says it is done and called nothing: told to do it, once; a question back
   W.say("هو اشتغل", 1000, -31); await W.run(7000); same(W.G.turns.length, 5, "a talk about it is only a talk");
   W.say("اقفلي الراوتر", 1100, -31); await W.run(7000); same(W.G.turns.length, 6, "her question back is not a promise"); same(W.S.state, "open", "and the talk goes on"); same(W.S.empty, 2, "counted");
 }, ["words"]);
-it("an empty turn (no word, no tool) is a slip of Google's: the same words again, once; twice empty is her silence", async () => {
-  const W = await home(); let k = 0; W.G.silentMs = 400; W.G.answer = () => (++k === 2 || k === 4 || k === 5 ? { silent: 1 } : { words: k === 1 ? "أيوه" : "باريس", ms: 500, sec: .7 });
+it("an empty turn (no word, no tool) is a slip of Google's: asked again as anybody would, twice at most", async () => {
+  const W = await home(); let k = 0; W.G.silentMs = 400; W.G.answer = () => (++k === 2 || k >= 4 ? { silent: 1 } : { words: k === 1 ? "أيوه" : "باريس", ms: 500, sec: .7 });
   call(W, "فريدة", 600, -30, { sure: true }); await W.run(4000); const s = W.say("عاصمة فرنسا ايه", 1300, -31); await W.run(6500);
-  same(W.G.turns.length, 3, "asked again once"); ok(/عاصمة فرنسا ايه/.test(W.G.turns[2].all), "the same words: " + W.G.turns[2].all.slice(0, 90)); ok(W.aloud().n > 1, "and he hears the answer"); same([W.S.blankN, W.S.quietN], [1, 0], "counted, not as her silence"); void s;
-  W.say("هات المفتاح من فوق", 1300, -31); await W.run(6500); same([W.G.turns.length, W.S.quietN, W.S.state], [5, 1, "open"], "empty twice: she keeps quiet, and it isn't asked for ever");
+  same(W.G.turns.length, 3, "asked again once"); ok(/مستنيك/.test(W.G.turns[2].all) && !/فرنسا/.test(W.G.turns[2].all), "without the words that came back empty: " + W.G.turns[2].all.slice(0, 90)); ok(W.aloud().n > 1, "and he hears the answer"); same([W.S.blankN, W.S.blankOk, W.S.quietN], [1, 1, 0], "counted, not as her silence"); void s;
+  W.say("هات المفتاح من فوق", 1300, -31); await W.run(6500); same([W.G.turns.length, W.S.quietN, W.S.state], [6, 1, "open"], "empty three times: she keeps quiet, and it isn't asked for ever");
 }, ["words"]);
 it("a tool Google took back is not answered", async () => {
   const W = await home(); let back = 0; W.G.toolBack = () => { back++; return null; }; W.N.hear = () => ({ text: "فريدة شغلي الدفاية", name: true, sure: true }); const post = W.win.fetch;
@@ -222,7 +222,7 @@ it("he takes a breath in the middle of what he wants: one answer, to all of it, 
   const l = W.G.turns.map((t) => t.text); same(l[l.length - 1], "فريدة شغليلي النور اللي في الصالة", "all of it"); same(W.aloud().ids.length, 1, "one answer is heard"); same(W.S.sentCmds.length, 0, "nothing was sent to the house on half a sentence");
 }, ["words"]);
 it("kept quiet before his turn was even over: it counts all the same", async () => {
-  const W = await home(); W.G.answer = (t, ws, k) => (k === 1 ? { words: "تلاتة", ms: 600, sec: .8 } : { silent: 1 }); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(5500);
+  const W = await home(); W.G.answer = (t, ws, k) => (k === 1 ? { words: "تلاتة", ms: 600, sec: .8 } : { ms: 200, tools: [{ name: "stay_quiet", args: {} }], sec: 0 }); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(5500);
   W.G.silentMs = 200; W.say("هات المفتاح من على الترابيزة", 1500, -31); await W.run(3500); same(W.S.quietN, 1, "once"); W.say("لا مش ده التاني", 1300, -31); await W.run(3500); same([W.S.state, W.S.lastEnd], ["idle", "not for her"], "twice: they talk to each other");
 }, ["words"]);
 it("a cough while she is thinking: her answer came meanwhile and is heard, once", async () => {
