@@ -497,7 +497,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     const n0 = (window.__posts || []).length;
     const r = await Talk.tool({ name: 'send_command', args: { command: 'نلعب اكس او على الشاشة' } });
     const fx0 = Fx.count; const mf = Talk.makeFaces('funny'); await new Promise((ok) => setTimeout(ok, 2200));
-    return { first: names[0], mfIdx: names.indexOf('make_faces'), scIdx: names.indexOf('send_command'), house: /للبيت/.test(sc.description || '') && /مش لحاجة بوشك أو على شاشتك/.test(sc.description || ''), asks,
+    return { first: names[0], mfIdx: names.indexOf('make_faces'), scIdx: names.indexOf('send_command'), house: /^Send the house a request/.test(sc.description || '') && /Not for your face or your screen/.test(sc.description || ''), asks,
       res: JSON.stringify(r), mf: mf.result, fx: Fx.count - fx0, hb: [Talk.hb().nsc, Talk.hb().mfc] };
   });
   check(tl.first !== 'desk' && tl.mfIdx >= 0 && tl.mfIdx < tl.scIdx && tl.house, 'I11: her tools first, send_command for the house only: ' + JSON.stringify(tl));
@@ -518,13 +518,11 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     r.lang = FaridaTablet.setupExtra('gemini-4-live', 'ar').generationConfig.speechConfig.languageCode;
     const d = x.tools[0].functionDeclarations, dial = FV.DIAL_TOOLS[0].functionDeclarations;
     r.names = d.map((y) => y.name).join(',');
-    r.house = ['desk', 'house_status', 'device_internet', 'send_command'].every((n) => { const t = dial.find((y) => y.name === n), m = d.find((y) => y.name === n); return !!(t && m && JSON.stringify(m.parameters) === JSON.stringify(t.parameters) && (n === 'send_command' || m.description === t.description)); });
+    r.house = ['desk', 'house_status', 'device_internet', 'send_command'].every((n) => { const t = dial.find((y) => y.name === n), m = d.find((y) => y.name === n); const bare = (o) => JSON.stringify(o, (k, v) => k === 'description' && typeof v === 'string' ? undefined : v); return !!(t && m && bare(m.parameters) === bare(t.parameters) && (m.description || '').length > 60); });   // their names, fields and choices; the words are the tablet's (Dec 23)
     r.noFlags = d.every((y) => !y.behavior);
     const p = FaridaTablet.prompt('Aoede', 'ar', 'يا باشا');
-    const egy = ['اتكلم باللهجة المصرية العامية بس', 'النطق قاهري', 'ممنوع لهجات تانية', 'كل اللي بتكتبه بيتقال بصوت'];
-    const lessons = FV.STYLE_NOTES.filter((l) => !/مكالم|التليفون|تقرير|التقارير|submit_answer|end_call|الوداع|ودّع|توديع|التحية|بتسلّم|«ألو|القرار|الزرار|الخط |«بعته/.test(l));
-    r.prompt = { egy: egy.filter((l) => !p.includes(l)), lessons: lessons.length, lost: lessons.filter((l) => !p.includes(l.split('بيكلم صاحبه في التليفون').join('بيكلم صاحبه وش لوش').split('صاحب التليفون').join('صاحب البيت'))).length,
-      name: p.includes(FV.aiName('Aoede')), call: p.includes('يا باشا'), lock: /RESPOND IN EGYPTIAN/.test(p), end: /end_call/.test(p) };
+    r.prompt = { egy: /everyday Cairo Egyptian Arabic/.test(p) && /ق is a hamza/.test(p) && /Never end with a question or an offer/.test(p) && /CALL ITS TOOL/.test(p),   // Dec 23: written in English, said in Egyptian (AGREEMENTS 24.40)
+      name: p.includes(FV.aiName('Aoede')), call: p.includes('يا باشا'), lock: /RESPOND IN EGYPTIAN/.test(p), end: /end_call|submit_answer|مكالم/.test(p), long: p.length > 6000 };
     r.models = JSON.stringify(Talk.S.models.slice(0, 3));
     window.__posts = []; Talk.S.sentCmds = [];
     r.z = JSON.stringify(await Talk.tool({ name: 'send_command', args: { command: 'شغّل كرتون زوتوبيا على التلفزيون' } }));
@@ -535,7 +533,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   const zc = (nas.posts || []).filter((x) => x.path === 'farida/cmd').map((x) => x.body && x.body.text);
   check(eq.keys === 'contextWindowCompression,generationConfig,realtimeInputConfig,tools' && eq.marks === true && eq.think === 0 && eq.lang === 'ar-EG' && eq.house && eq.noFlags
     && eq.names === 'make_faces,face,play,draw,take_photo,show_screen,tv,people,send_command,desk,house_status,device_internet,stay_quiet', 'I14: her session: her 13 tools, the house\'s as the phone\'s, her turns marked by the tablet: ' + JSON.stringify(eq));
-  check(!eq.missing.length && !eq.prompt.egy.length && eq.prompt.lessons > 0 && !eq.prompt.lost && eq.prompt.name && eq.prompt.call && !eq.prompt.lock && !eq.prompt.end, 'I14: the phone\'s dialect and lessons in her prompt: ' + JSON.stringify(eq.missing) + ' ' + JSON.stringify(eq.prompt));
+  check(!eq.missing.length && eq.prompt.egy && eq.prompt.name && eq.prompt.call && !eq.prompt.lock && !eq.prompt.end && !eq.prompt.long, 'I14: her instructions: short, in English for the model, every word of hers Egyptian, nothing of a call: ' + JSON.stringify(eq.missing) + ' ' + JSON.stringify(eq.prompt));
   check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && zc.length === 2 && /زوتوبيا/.test(zc[0]) && /الكاميرات/.test(zc[1]) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 3, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
   // I16. night 1: her welcome grows with how long he was away
   const wk = await page.evaluate(() => [2 * 60000, 10 * 60000, 45 * 60000, 3 * 3600000 + 1].map((ms) => FaridaAlive.welcomeKind(ms)));
@@ -561,9 +559,9 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   const one = { asks: await asks(), hangs: await page.evaluate(() => Talk.S.hangs) - h0 };
   await page.evaluate(() => { window.__live.heard = 'الماتش النهارده الساعة تسعة'; });   // a TV after she answered, no name
   await silenceFor(page, 300); await feed(page, 'speech', 900); await silenceFor(page, 1600); await askedN(2);
-  await nothing(); await silenceFor(page, 700);
+  await nothing(); await askedN(3); await nothing(); await silenceFor(page, 700);   // Dec 23: an empty turn with no word and no tool is asked once more with the same words, never «ردّي عليا»
   one.tv = await asks();
-  check(one.asks.length === 1 && /شغلي الكرتون/.test(one.asks[0]) && one.hangs === 0 && one.tv.length === 2 && !/ردّي عليا/.test(one.tv.join()), 'I15: an answered turn is no hang; a TV she keeps quiet on is not nudged: ' + JSON.stringify(one));
+  check(one.asks.length === 1 && /شغلي الكرتون/.test(one.asks[0]) && one.hangs === 0 && one.tv.length === 3 && one.tv[2] === one.tv[1] && !/ردّي عليا/.test(one.tv.join()), 'I15: an answered turn is no hang; a TV she keeps quiet on is not nudged: ' + JSON.stringify(one));
   await byName('يا فريدة شغلي الكرتون');
   await nothing(); await askedN(2); await silenceFor(page, 500);
   const two = { first: await asks() };
@@ -651,7 +649,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   await page.evaluate(() => { window.__live.heard = 'خلاص يا فريده مع السلامه'; });
   await silenceFor(page, 300); await feed(page, 'speech', 900); await silenceFor(page, 3500);
   kt.bye = await page.evaluate(() => [Talk.state, Talk.S.lastEnd]);
-  await page.evaluate(() => { window.__live.heard = 'يا فريدة'; window.__live.said = 'حاضر'; });
+  await page.evaluate(() => { window.__live.heard = 'يا فريدة'; window.__live.said = 'أهو'; });
   check(/اشكال بوشك/.test(kt.asked.join()) && /ماتقوليش حاجة/.test(JSON.stringify(kt.end)) && kt.hers && kt.kid[0] === 'open' && kt.bye[0] === 'idle' && kt.bye[1] === 'goodbye', 'I12e: a child still talking to her: no goodbye; after his goodbye: yes: ' + JSON.stringify(kt));
   // I12c. 24.14 («الكاميرا الاماميه فقط … مش الخلفيه ابدا»): a back camera that opens is closed and the front one opened
   const fc = await page.evaluate(async () => {

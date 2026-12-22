@@ -10,7 +10,7 @@
 // window.__starts = when each piece of her sound was started
 module.exports = () => {
   window.__ws = []; window.__wsMode = window.__wsMode || 'ok';
-  window.__live = Object.assign({ auto: true, heard: 'يا فريدة', said: 'حاضر', ms: 300, wait: 60 }, window.__live || {});
+  window.__live = Object.assign({ auto: true, heard: 'يا فريدة', said: 'أهو', ms: 300, wait: 60 }, window.__live || {});
   const tone = (ms) => { const n = Math.round(24 * ms), a = new Int16Array(n); for (let i = 0; i < n; i++) a[i] = 5000 * Math.sin(i * 2 * Math.PI * 220 / 24000);
     const u = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
   class FakeWS {

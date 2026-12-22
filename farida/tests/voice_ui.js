@@ -147,7 +147,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   check(ourMarks(voice) && ourMarks(pen), 'our own marks on both sockets (Google\'s detection off)');
   check(all.every((w) => w.url.includes('key=' + KEY)), 'the key from the NAS conf');
   const sys = ((voice.setup.systemInstruction || {}).parts || [{}])[0].text || '';
-  check(/وش لوش/.test(sys) && /يا باشا/.test(sys) && !/صاحب التليفون اتصل بيك/.test(sys) && !/EGYPTIAN ARABIC/.test(sys), 'the tablet prompt (face to face, his name; 24.12: no extra lock)');
+  check(/face to face/.test(sys) && /never a phone call/.test(sys) && /everyday Cairo Egyptian Arabic/.test(sys) && /يا باشا/.test(sys) && !/صاحب التليفون اتصل بيك/.test(sys), 'the tablet prompt (face to face, his name, English for the model and Egyptian from her: 24.40)');
   check(voice.setup.generationConfig && voice.setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Kore', 'the voice from his phone');
   const names = ((voice.setup.tools || [{}])[0].functionDeclarations || []).map((d) => d.name).sort().join(',');
   check(names === 'desk,device_internet,draw,face,house_status,make_faces,people,play,send_command,show_screen,stay_quiet,take_photo,tv', 'exactly the 13 declared tools: ' + names);
@@ -296,6 +296,16 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(t.model === 'gemini-4-live' && samples(t) >= 16000 * 1.3 && /activityStart audio activityEnd/.test(marks(t)), 'ears refused → gemini-4-live gets his sound between our marks: ' + t.model + ' ' + samples(t) + ' ' + marks(t));
     check(((t.sent[0].setup.realtimeInputConfig || {}).automaticActivityDetection || {}).disabled === true, 'our marks on its setup too');
     check(got.starts > 0 && got.state === 'open', 'and she answers aloud: ' + JSON.stringify(got));
+    // 10. Dec 23 «حسن فالصوت»: her voice goes out louder and clearer than it came, never clipped, and her mouth's meter is before it
+    const l = await page.evaluate(async () => {
+      const n = 24000 * 3, c = new OfflineAudioContext(1, n, 24000), bf = c.createBuffer(1, n, 24000), d = bf.getChannelData(0);
+      for (let i = 0; i < n; i++) { const t = i / 24000, syl = Math.pow(Math.max(0, Math.sin(2 * Math.PI * 4 * t)), 2) * (.55 + .45 * Math.sin(2 * Math.PI * .7 * t)); for (let k = 1; k < 16; k++) d[i] += syl * Math.sin(2 * Math.PI * 210 * k * t + k * k) / k; }   // syllables of a woman's voice
+      const pk = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0), rms = (x) => 10 * Math.log10(x.reduce((m, v) => m + v * v, 0) / x.length); const g = .9 / pk(d); for (let i = 0; i < n; i++) d[i] *= g;
+      const run = async () => { const c2 = new OfflineAudioContext(1, n, 24000), s2 = c2.createBufferSource(); s2.buffer = bf; const x = Talk.speakerChain(c2); s2.connect(x.input); x.output.connect(c2.destination); s2.start(); return (await c2.startRendering()).getChannelData(0); };
+      const was = rms(d), o = await run(), up = rms(o) - was; localStorage.setItem('faridaLoud', '3'); const o3 = await run(); localStorage.removeItem('faridaLoud');
+      return { up: +up.toFixed(1), peak: +pk(o).toFixed(2), down: +(rms(o) - rms(o3)).toFixed(1), on: !!(Talk.S.live && Talk.S.live.spk) };
+    });
+    check(l.up >= 2 && l.up <= 8 && l.peak < 1 && Math.abs(l.down - 3) < .3 && l.on, 'her voice: louder, not clipped, and turned down when it comes back into her mic: ' + JSON.stringify(l));
     fails.push(...errs); await page.close();
   }
 

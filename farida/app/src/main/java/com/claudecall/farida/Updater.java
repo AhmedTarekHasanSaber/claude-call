@@ -28,6 +28,7 @@ final class Updater {
     static final String TAG = "Farida";
     static volatile boolean busy;
     static volatile long lastTry;
+    static volatile boolean hisTap;   // he tapped her build number: now, not after her talk
     static volatile String state = "-";   // for her report: the last thing the updater did
 
     static int mine(Context c) {
@@ -60,7 +61,7 @@ final class Updater {
         if (v <= mine(c)) return "mine";
         if (busy) return "busy";
         lastTry = 0; prefs(c).edit().remove("upd_v").remove("upd_t").apply();
-        offer(c, v);
+        hisTap = true; offer(c, v); if (!busy) hisTap = false;
         return busy ? "go" : String.valueOf(state);
     }
 
@@ -72,7 +73,7 @@ final class Updater {
         new Thread(() -> {
             try { install(app, v); }
             catch (Exception e) { state = "nas: " + e.getMessage(); Log.w(TAG, "update " + v + ": " + e); Diag.add("update " + v + " from the NAS: " + e.getMessage()); }
-            finally { busy = false; }
+            finally { busy = false; hisTap = false; }
         }).start();
     }
 
@@ -140,6 +141,11 @@ final class Updater {
         if (sha.isEmpty()) sha = headerSha;
         String got = sha256(f);
         if (!sha.isEmpty() && !got.equals(sha)) { f.delete(); throw new Exception("sha256 mismatch for " + v); }
+        // Dec 23 night: installing restarts her, and nothing kept it out of a talk: it waits until nobody has talked with her for a
+        // minute and a half (20 min at most; his own tap on her build number doesn't wait), and never lights a dark screen
+        long t0 = System.currentTimeMillis();
+        while (!hisTap && MainActivity.talkedWithin(90 * 1000) && System.currentTimeMillis() - t0 < 20 * 60 * 1000) { state = "waits: she is talking"; Thread.sleep(3000); }
+        if (MainActivity.screenOff || !MainActivity.interactive(c)) { state = "waits: the screen is off"; lastTry = 0; return; }   // the file stays: at the next look it only has to be installed
         state = "install " + v;
         installFile(c, v, f);
         prefs(c).edit().putInt("upd_v", v).putLong("upd_t", System.currentTimeMillis()).apply();

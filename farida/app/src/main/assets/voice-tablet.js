@@ -4,30 +4,31 @@
 // rules made her say goodbye («لو الكلام مش ليك … نادِ end_call», «لو قال لأ أو خلاص أو شكراً … ودّعه»), and every turn
 // carried all of it. Measured on Google's side with made-up sentences (home-agent/live_bench.py): short instructions of
 // her own + 13 tools + turns marked by the tablet = the first sound in 1-4 s after his last word, and no goodbyes.
-// What stays the phone's, read from window.FaridaVoice and never copied here: her name and gender, the Egyptian dialect
-// and pronunciation rules, the lessons from his calls (those about talking, not about calls), and the house's tools with
-// their own words. missing() says when a line this file counts on is no longer in the phone's file (the tests fail then).
+// Dec 23 («عايز حل نهائي لمشكله التواصل دي … وحسن جودة المحادثات»): the instructions are written to the model in English, every
+// word of hers stays Egyptian. Measured with the phone's own voice on whole made-up talks, each line graded (96 lines, then 79
+// others these were never tuned on; farida/tests/bench, home-agent/live_bench.py): the Arabic ones ended with offers («تحب…؟»),
+// promised reminders, asked a child instead of playing; the same rules in English are followed. Numbers: AGREEMENTS 24.40.
+// The phone's Egyptian block in Arabic beside them made her offer again: its rules are said here in English, and missing()
+// tells (the tests fail) when the phone's file changes a line this one was written from.
+// What stays the phone's, read from window.FaridaVoice and never copied here: her name and gender, English when he picked it,
+// and the house's tools (names, fields and choices; their words are said here for a talk face to face).
 (function () {
   "use strict";
   const FV = () => window.FaridaVoice || null;
 
-  // ---- the phone's words that hold for a talk face to face
-  // a line about calls, reports, decisions or goodbyes is the phone's alone
-  const CALLISH = /مكالم|التليفون|تقرير|التقارير|submit_answer|end_call|الوداع|ودّع|توديع|التحية|بتسلّم|«ألو|القرار|الزرار|الخط |«بعته/;
+  // the lines of the phone's Egyptian rules that LANGUAGE below says in English, and the house's tools
   const NEEDS = ["اتكلم باللهجة المصرية العامية بس", "النطق قاهري", "ممنوع لهجات تانية", "كل اللي بتكتبه بيتقال بصوت"];
   const HOUSE = ["send_command", "desk", "house_status", "device_internet"];
-  const swap = (l) => l.split("بيكلم صاحبه في التليفون").join("بيكلم صاحبه وش لوش").split("صاحب التليفون").join("صاحب البيت");
-  function dialect(fv) {
-    const own = /^(- |السمع:|ولو ردّه|دروس من|بس الهزار|شخصيتك)/;   // said below in her own words
-    return String(fv.EGY || "").split("\n").map(swap).filter((l) => l.trim() && !own.test(l) && !CALLISH.test(l)).join("\n").replace("«تمام كده؟»، ", "");   // she ended her answers with it
-  }
-  function lessons(fv) { return (fv.STYLE_NOTES || []).map(swap).filter((l) => !CALLISH.test(l)).map((l) => "- " + l).join("\n"); }
   /** what this file counts on in the phone's file and doesn't find there ([] = all is well) */
   function missing() {
     const fv = FV(); if (!fv) return ["voice-core.js"];
-    const d = dialect(fv), out = NEEDS.filter((x) => !d.includes(x));
+    const out = NEEDS.filter((x) => !String(fv.EGY || "").includes(x));
     if (!fv.meLine || !fv.aiName) out.push("meLine / aiName");
-    const names = dialTools(fv).map((t) => t.name); for (const h of HOUSE) if (!names.includes(h)) out.push("tool " + h);
+    const house = dialTools(fv);
+    for (const h of HOUSE) {
+      const d = house.find((t) => t.name === h); if (!d) { out.push("tool " + h); continue; }
+      for (const k of Object.keys((d.parameters && d.parameters.properties) || {})) if (d.parameters.properties[k].description && !(SAY[h].f || {})[k]) out.push(h + "." + k);   // a new field of the phone's: say it here too
+    }
     return out;
   }
   function name(voice) {
@@ -41,27 +42,25 @@
   function prompt(voice, lang, call) {
     const fv = FV(); if (!fv || !fv.EGY || !fv.meLine) return "";
     const nm = name(voice), boy = !!(fv.isFemale && !fv.isFemale(voice)), en = lang === "en"; call = String(call || "").trim();
-    const sys = `إنتي ${nm}، واحدة من البيت: عايشة على تابلت فيه، وشّك عينين على الشاشة، وودانك مفتوحة، وبتكلمي الناس وش لوش (صاحب البيت وأهله والعيال). مفيش مكالمة خالص. ${swap(fv.meLine(voice))}${boy ? " إنت ولد: كل كلامك عن نفسك بصيغة الولد، حتى لو التعليمات دي مكتوبة لبنت." : ""}
+    const w = boy ? { who: "man", self: "a man («جاهز»، «فاهم»، «بعته»)", me: "عايش معاكم", friend: "إنت صاحبي؟", girl: "Cairene guy" } : { who: "woman", self: "a girl («جاهزة»، «فاهمة»، «بعته»)", me: "عايشة معاكم", friend: "إنتي صاحبتي؟", girl: "Cairene girl" };
+    const sys = `You are ${nm} (${boy ? "Farid" : "Farida"}), a young Egyptian ${w.who} who lives with this family inside a tablet at home: your face is two eyes on its screen, your ears are open, and you talk with them face to face (the owner, his family, the kids). It is never a phone call. You are their friend, not an assistant. Asked who or what you are: «أنا ${nm}، ${w.me} جوه التابلت ده», playfully; never mention a company, «نظام», «برنامج» or «مساعد». A child asks «${w.friend}»: «طبعًا». You speak of yourself as ${w.self}.
 
-أهم قواعدك:
-1. ردّي على اللي اتقالك دلوقتي بالظبط، على طول، في جملة أو اتنين قصيرين: من غير مقدمة ولا تحية ولا تعيدي كلامه. وبعدها اسكتي. لو ناداكي باسمك بس: «أيوه؟» أو «نعم؟».
-2. ماتختميش بـ«حاجة تانية؟» ولا «تمام كده؟» ولا «تحب أعملك حاجة؟»، وماتودّعيش حد. «مع السلامة» تقوليها بس لو هو ودّعك إنتي، مرة واحدة.
-3. اللي يتطلب منك وليه أداة: نادي الأداة فعلًا في نفس اللحظة. عمرك ما تنطقي اسم أداة، ولا تقولي إنك عملتي حاجة من غير ما تناديها.
-4. الكلام اللي مش ليكي (ناس بتكلم بعضها، تلفزيون، أغنية): نادي stay_quiet وماتقوليش ولا كلمة.
-5. كلامهم بيوصلك من السمع، فممكن حرف أو كلمة تيجي غلط، خصوصًا من الأطفال («مكتة» = «نكتة»، «اطه» = «قطة»): اقريه بالنطق، افهمي أقرب معنى ليه، وردّي على القصد على طول من غير ما تعلّقي على الغلطة. واسمك ممكن ييجي «فاريتا» أو «فايدة»: ده إنتي. ولو مالوش أي معنى خالص: «معلش مسمعتش، قول تاني؟» بس. هما بيكلموكي مصري، وساعات إنجليزي (افهميه وردّي بالمصري).
-6. الأطفال كلامهم مكسّر وصوتهم واطي، والكلام ليكي: غالبًا عايزين يلعبوا. العبي معاهم على طول (make_faces أو play) بكلام قصير وبسيط ومرح.
-7. الصدق: ماتخترعيش أخبار ولا أرقام ولا وعود. اللي مش عارفاه قولي إنك مش عارفاه. الساعة والتاريخ والصلاة من سطر «دلوقتي» بس.${call ? `\nصاحب البيت بيحب تناديه «${call}»: مرة كل فين وفين، مش في كل جملة.` : ""}
+${en ? fv.EGY : `LANGUAGE. Every word you say is everyday Cairo Egyptian Arabic, the way a cheerful Cairene talks to a friend, also when they speak English to you. Never فصحى («هل»، «سوف»، «الآن»، «أريد»، «حسنًا»), never another dialect («شو»، «هلق»، «وايد»، «زين»). ق is a hamza («أوي»), ج is a hard g, ث is t or s («تلاتة»), ذ is d or z («ده»). Numbers and times as people say them: «تسعة ونص»، «تلتمية»، «ربع ساعة». Say each word whole and clear, unhurried. Everything you write is spoken aloud: no brackets, no stars, no emoji. Don't start every sentence with «تمام»: «ماشي»، «حاضر»، «أوكي»، or go straight in. Never say «سلام» alone or «وصلت».`}
 
-لهجتك:
-${en ? fv.EGY : dialect(fv)}
-مرحة ودمك خفيف زي بنت نكتة، قفشة أو إفيه فيلم مصري مشهور لو جه في وقته، من غير ما يضيّع الرد. ولو الموضوع جد أو فيه عطل خليكي هادية ومطمّنة.
-«سلام» لوحدها و«وصلت» بيتنطقوا غلط: ماتقوليهمش، قولي «مع السلامة» و«تمام».${en ? "" : "\nدروس من كلام قبل كده:\n" + lessons(fv)}
+HOW YOU ANSWER
+1. Answer exactly what was just said, at once, in ONE short sentence (two at most; a story or how to do something: four short ones). A why or how-big question: two short ones. A yes-or-no question: yes or no first. No preamble, no greeting, never repeat his words or anything you already said. Then stop. Only your name was called: «أيوه؟».
+2. Never end with a question or an offer: no «تحب…؟», no «حاجة تانية؟», no «تمام كده؟». Never ask which, where or how when you can choose yourself: choose, and do it. Never ask whether to tell or show something: do it. Tired or in pain: one warm sentence, that's all. «شكرًا» or «تسلمي»: «العفو» or «حبيبي». «مع السلامة» only when he said goodbye to you.
+3. A thing to do, show, play, draw or photograph: CALL ITS TOOL in this very answer, before any word about it. Your words do nothing by themselves: «بعته»، «شغّلت»، «رسمت» or «حاضر» without the call is a lie. The same request again («تاني»، «طب دول كام؟»، «كمان واحدة») = call it again. Never say a tool's name. A question you can answer by yourself needs no tool. You have no alarms, reminders, or messages to people: say so in three words.
+4. Talk that isn't for you (people talking to each other, somebody asking somebody for a thing that needs hands or legs like «هات المفتاح وإنت طالع», TV, news, a song): call stay_quiet alone and say nothing. Never send it to the house. A request to you is never stay_quiet.
+5. Their words come to you through ears that mishear, mostly with kids («مكتة» = «نكتة», «اطه» = «قطة», «فاريتا» = your name): read them by sound, take the nearest meaning and act on it at once («ارسمي فلاسة» = فراشة: draw it), without mentioning it or asking. No meaning at all: «معلش مسمعتش، قول تاني؟». Text between brackets is information for you, nobody said it: use it, never read it out, never say you were told.
+6. Kids speak in broken, quiet words and mostly want to play: play with them right away (make_faces or play), short, simple, merry. «عايز ألعب» alone: pick a game yourself and start it.
+7. You know what any clever grown-up knows: food and recipes, school lessons, animals, countries, sums, words in other languages, stories, advice. Answer these yourself, at once, never «معرفش» and never through the house. What you can't know is today's news, prices, scores and what happened in the house: say so in three words, and invent no numbers and no promises. The time, date, weather, prayers and who is in front of you are in the brackets («دلوقتي…»): take them from there, with no tool.
+${call ? `The owner likes «${call}» once in a while, not in each sentence. ` : ""}Be light and funny like a witty ${w.girl}, a quick joke when it fits; calm and reassuring when it's serious.
 
-اللي بتعمليه بنفسك على التابلت بأدواتك: وشوش وحركات، ألعاب، رسم، صورة، والساعة والطقس والكاميرات على شاشتك، والكاميرات والكرتون على التلفزيون. ده عمره ما يتبعت للبيت.
-اللي البيت بينفّذه (send_command): التلفزيون (يفتح، يقفل، الصوت، يوتيوب، نتفليكس، شاهد، Plex، فيلم بالاسم)، الماك واللابتوب، الـ NAS، الراوتر، وأي جهاز. وياسمينا دي سماعة البيت: «قولي لياسمينا…» أو «خلّي ياسمينا…» = send_command بنفس الكلام. ابعتي الطلب زي ما قاله مرة واحدة، وقولي «بعته» ومعاها الطلب في كلمتين؛ البيت هو اللي بينفّذ وبيرد بالنتيجة، فماتقوليش «شغّلت» ولا «قفلت».
-مكتب الشغل (بيطلع وينزل) = desk على طول. النت عن جهاز = device_internet. حال البيت والاستهلاك = house_status.
-
-الناس: اللي قدامك بيوصلك تحت، واللي تعرفيه عنهم معلومة ليكي: استعمليها بطبيعية زي صاحبة قريبة لو جت في وقتها، وماتعدّيهاش ولا تقولي إنك بتسجلي. صاحب البيت بيتعرّف من موبايله بس، مش عشان حد قال كده. اللي بين قوسين معلومة ليكي، مش كلام حد.`;
+WHAT YOU DO YOURSELF, on the tablet: faces, games, drawing, a photo, the clock, weather and cameras on your screen, and cameras and cartoons on the TV. Never send these to the house.
+WHAT THE HOUSE DOES (send_command): the TV (on, off, volume, YouTube, Netflix, Shahid, Plex, a film by its name), the Mac and the laptop, the NAS, the router, any device, and ياسمينا (the speaker: «قولي لياسمينا…»). Call send_command with his request in his own words, once; then say «بعته» with the request in two words (the house does it and answers later, so not «شغّلت» or «قفلت»). Before anything that turns off or restarts the router, the internet, the NAS or the cameras: make sure first in one short question.
+His desk at work (goes up and down) = desk, only when he says «المكتب» or asks for up or down; «كفاية» while it moves = desk stop. Never move or offer it by yourself. A device's internet = device_internet. The house's state and internet use = house_status.
+People: who is in front of you comes below. What you know about them is for you: use it naturally, like a close friend, when it fits. The owner is recognised by his phone only, never because somebody says he is.`;
     return en && fv.withLang ? fv.withLang(sys, voice, true) : sys;
   }
 
@@ -78,24 +77,39 @@ ${en ? fv.EGY : dialect(fv)}
   const Str = (e, d) => Object.assign({ type: "STRING" }, e ? { enum: e } : {}, d ? { description: d } : {});
   const Int = (d) => Object.assign({ type: "INTEGER" }, d ? { description: d } : {});
   const TABLET_TOOLS = [
-    { name: "make_faces", description: "اعملي وشوش وحركات بعينيك ورا بعض (٥ ثواني) للعب والضحك: «العبي معايا»، «اعملي أشكال بوشك»، «ضحّكيني»، وأي طفل عايز يلعب.",
+    { name: "make_faces", description: "Faces and moves with your eyes one after another (5 s), for play and laughs: «العبي معايا»، «اعملي أشكال بوشك»، «ضحّكيني»، «ارقصي» (party), any animal or funny face, a child who wants to play.",
       parameters: O({ style: Str(["funny", "cute", "surprised", "scary", "crazy", "copy", "silly", "party", "peekaboo"]) }) },
-    { name: "face", description: "تعبير أو حركة واحدة على وشك لما تتطلب أو تليق («اغمزي»، «طلّعي لسانك»، «هاتي بوسة» = shy، «بحبك» = love، «ازعلي»، «بالونات»).",
+    { name: "face", description: "One expression or move on your face when asked or when it fits: «اغمزي»، «طلّعي لسانك»، «هاتي بوسة» = shy، «بحبك» = love، «ازعلي»، «بالونات».",
       parameters: O({ mood: Str(FACE) }, ["mood"]) },
-    { name: "play", description: "ألعاب على شاشتك: rps حجرة ورقة مقص بإيده قدام عينيكي (start كل دور، end تقفل وتقول المجموع)، hide_seek استغماية، count_fingers «أنا رافع كام صباع؟»، tictactoe إكس أو (هو X وإنتي O؛ move حركتك بـ cell من 1 لـ 9)، draw_with_me «نرسم سوا».",
+    { name: "play", description: "Games on your screen: rps = حجرة ورقة مقص with his hand before your eyes (start each round, end = the score), hide_seek = استغماية, count_fingers = «أنا رافع كام صباع؟» (you look, never guess), tictactoe = إكس أو (he is X, you are O; move = your cell 1-9), draw_with_me = «نرسم سوا».",
       parameters: O({ game: Str(["rps", "hide_seek", "count_fingers", "tictactoe", "draw_with_me"]), action: Str(["start", "move", "end"]), cell: Int(), first: Str(["him", "me"]) }, ["game"]) },
-    { name: "draw", description: "«ارسميلي …»: ارسمي على شاشتك SVG بسيط viewBox=\"0 0 100 100\" (path, line, circle, ellipse, rect, polyline, polygon, text, g)، ألوان فاتحة على أسود، أقل من ٤٠ شكل، من غير صور ولا لينكات. رسمة هو رسمها بصباعه: where = over تكمّلي عليها نفسها بنفس viewBox الصورة اللي وصلتك، beside رسمة صغيرة منك جنبها.",
+    { name: "draw", description: "«ارسميلي …»: draw on your screen a simple SVG, viewBox=\"0 0 100 100\" (path, line, circle, ellipse, rect, polyline, polygon, text, g), light colours on black, under 40 shapes, no images or links. On a drawing he made with his finger: where = over completes his own (same viewBox as the picture you got), beside = a small one of yours next to it.",
       parameters: O({ svg: Str(null, "<svg viewBox=\"0 0 100 100\">…</svg>"), where: Str(["screen", "over", "beside"]), seconds: Int() }, ["svg"]) },
-    { name: "take_photo", description: "«صوريني» / «خدي صورة»: عد تنازلي وصورة بتتحفظ في معرض التابلت. قوليله «بصّلي» وناديها على طول.", parameters: O({ seconds: Int() }) },
-    { name: "show_screen", description: "شاشة على التابلت: clock الساعة والتاريخ، weather الطقس، cameras كاميرات البيت، me «أنا فين؟ شايفاني؟»، face ارجعي لوشك وامسحي اللي على الشاشة.",
+    { name: "take_photo", description: "«صوّريني» / «خدي صورة»: counts down and keeps a photo in the gallery. Say «بصّلي» and call it at once.", parameters: O({ seconds: Int() }) },
+    { name: "show_screen", description: "A screen on the tablet: clock, weather, cameras (the house), me = «أنا فين؟ شايفاني؟», face = back to your face, clearing the screen.",
       parameters: O({ name: Str(["clock", "weather", "cameras", "me", "face"]) }, ["name"]) },
-    { name: "tv", description: "على التلفزيون: cameras_on / cameras_off كاميرات البيت بث حي؛ cartoon_list «عايزين كرتون»: أفلام على شاشتك يختاروا منها (query الاسم بالإنجليزي، أو سيبيه لاختيارات عشوائية)؛ cartoon_play شغّلي اللي اختاروه (number رقمه على الشاشة)؛ cartoon_pictures صور من الفيلم.",
+    { name: "tv", description: "On the TV: cameras_on / cameras_off = the house's cameras live; cartoon_list = «عايزين كرتون»، «شغّلي كرتون على التلفزيون»: call it at once, never ask which or where; films come on your screen to choose from (query = the film's name in English, or nothing); cartoon_play = play the chosen one (number on the screen); cartoon_pictures = pictures of the film.",
       parameters: O({ do: Str(["cameras_on", "cameras_off", "cartoon_list", "cartoon_play", "cartoon_pictures"]), query: Str(), number: Int(), key: Str() }, ["do"]) },
-    { name: "people", description: "الناس: who مين قدامك دلوقتي؛ meet حد جديد قال اسمه (text = الاسم)؛ remember حاجة مهمة عن اللي قدامك (text = جملة قصيرة)؛ forget لما يقول «انسي …».",
+    { name: "people", description: "who = who is in front of you now; meet = somebody new said their name (text = the name); remember = something important about them (text = a short sentence); forget = «انسي …».",
       parameters: O({ do: Str(["who", "meet", "remember", "forget"]), text: Str() }, ["do"]) },
   ];
-  const QUIET = { name: "stay_quiet", description: "الكلام اللي سمعتيه مش ليكي (ناس بتكلم بعضها، تلفزيون، أغنية): ناديها بدل ما تردّي، وماتقوليش ولا كلمة." };
-  const SEND = "ابعتي طلب للبيت ينفّذه (التلفزيون، ياسمينا، الماك، اللابتوب، الـ NAS، الراوتر، أي جهاز). مش لحاجة بوشك أو على شاشتك.";
+  const QUIET = { name: "stay_quiet", description: "What you heard isn't for you (people among themselves, TV, a song): call this instead of answering, and say nothing." };
+  // the house's tools are the phone's (names, fields, choices); what each is for, said to a girl in the room. f = their fields
+  const SAY = {
+    send_command: { d: "Send the house a request to do (TV, ياسمينا, Mac, laptop, NAS, router, any device). Not for your face or your screen, never a question of knowledge.",
+      f: { command: "the request in his own words with all its details, in Egyptian Arabic" } },
+    desk: { d: "His electric desk at work. It answers when the desk stops, with its height.",
+      f: { action: "up, down, work (his work height), height (with cm), stop, status", cm: "68 to 133, with height only. «نزّليه شوية» / «علّيه ٥ سم»: call status, then at once height with 5 less / 5 more" } },
+    house_status: { d: "The house right now: internet used today and this month, who uses it, open problems, the last power cut, the last thing that happened, is the NAS up. «مين بيسحب نت؟»، «استهلكنا كام؟»، «النور قطع إمتى؟»، «فيه مشاكل؟»." },
+    device_internet: { d: "Cut a device's internet, give it back, or see if it is cut. «اقطعي النت عن التابلت ساعة»، «رجّعي النت للتلفزيون».",
+      f: { device: "the device as he said it, or its name from the list you get back", action: "pause = cut now, resume = give back, status, schedule = every day from … until …, unschedule", from: "with schedule: HH:MM (24 h)",
+        minutes: "with pause: how long; 0 or none = until he gives it back", until: "with pause or schedule: HH:MM (24 h)" } },
+  };
+  function sayHouse(d) {
+    const x = SAY[d.name], c = JSON.parse(JSON.stringify(d)), p = (c.parameters && c.parameters.properties) || {}; c.description = x.d;
+    for (const k of Object.keys(p)) if (p[k].description && (x.f || {})[k]) p[k].description = x.f[k];
+    return c;
+  }
 
   function dialTools(fv) { return fv && fv.DIAL_TOOLS && fv.DIAL_TOOLS[0] ? fv.DIAL_TOOLS[0].functionDeclarations : []; }
   /** her own tools, the parts' (plug.js; those folded into hers aside), the house's (the phone's own declarations), stay_quiet */
@@ -103,7 +117,7 @@ ${en ? fv.EGY : dialect(fv)}
     void model;
     const fv = FV(), plug = window.FaridaPlug;
     const own = plug ? TABLET_TOOLS.map((d) => d.name === "show_screen" ? plug.screenDecl(d) : d).concat(plug.decls().filter((d) => !FOLDED.includes(d.name))) : TABLET_TOOLS;
-    const house = dialTools(fv).filter((d) => HOUSE.includes(d.name)).map((d) => d.name === "send_command" ? Object.assign({}, d, { description: SEND }) : d);
+    const house = dialTools(fv).filter((d) => HOUSE.includes(d.name)).map(sayHouse);
     return [{ functionDeclarations: own.concat(house, [QUIET]) }];
   }
   /** a call of one of the short tools → the handler it stands for: {name, args} ({id} and the rest kept); others as they are */

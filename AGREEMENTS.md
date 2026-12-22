@@ -1930,6 +1930,25 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     the backup carried only his 12 most USED looks, so the new ones (use 0) and their pictures never reached the NAS / his
     phone. Now the NAS takes 24 looks a person (FARIDA_EMB_N), the backup prefers looks whose picture is on the NAS, and
     pictures of looks she let go are swept once every 6 h (older than 1 h; NVMe kept clean). faces_ui 8, test_farida2.
+    24.40 (versionCode 65, the same night, Dec 23; he said «عايز حل نهائي لمشكله التواصل دي / ركز عليها واسهر عليها طول الليل و
+    طورها … كل ما دوره تطوير تخلص افتح دوره جديده وحسن فالصوت و سرعه الرد و جوده المحادثات»):
+    · HER INSTRUCTIONS are written to the model in English and every word she says stays Cairo Egyptian (`voice-tablet.js`
+      `prompt`, `TABLET_TOOLS`, `SAY`; `missing()` tells when the phone's file changes a line they were written from). Why: the
+      phone's voice followed the same rules in Arabic only half the time (offers, promised reminders, «بعته» with no tool).
+      Measured with that voice on whole made-up talks, every line graded, @@NUMBERS@@
+    · Never again a talk that hangs on one line: an EMPTY turn of Google's (no word, no tool, over in 0.5 s; 1 line in 50) is
+      asked again (`blank`), said-but-not-done («بعته» / «حاضر» and no tool called) is told to call it (`emptyPromise`, `DOIT`),
+      and what a tool answered with not a word from her is told (`owed`). Once each. Heartbeat `prm` =
+      owed.empty.blank.falseCuts.quieter.
+    · HER VOICE on the tablet's speakers (`speakerChain`): evened out, clearer letters (3 kHz), no rattle, 4-5 dB louder with a
+      ceiling (Google's sound comes at -18 to -21 LUFS with peaks at the top: it couldn't just be turned up). It turns itself down
+      by 1.5 dB when it stops her for nothing twice in a talk (her own voice in her mic). Her report says the tablet's volume (`vol`).
+    · A new build never installs in the middle of a talk (90 s after one, 20 min at most) and never lights a dark screen; her
+      report comes 0.4 s after the screen goes on / off (`on`), and 2.5 s after a crash.
+    · The NAS's orders to her go on from the clock after a NAS restart (they were taken for old ones); `house farida ping` =
+      is the tablet awake and when did she last ask.
+    · Tools for the next time: `farida/tests/bench/` + `house farida bench <branch>/<job>` = whole talks graded line by line
+      (`ok`, `no`, `words`), a listener that compares two recordings (`judge`), asked-again ways after an empty turn (`re`).
     24.39 (versionCode 64, the night of Dec 22; he said «فريده بتتكلم من غير ماحد ينادي اسمها / ولما نناديها متردش او تتاخر فالرد /
     و سعات كتير ترد غلط / و بتقول مع السلامه كتير و متردش علي كلامنا … عايز حل نهائي لمشكله التواصل دي … اسهر عليها»): the
     whole way of talking is new. Read this before touching her talk; every number was measured on Google's side from the NAS.

@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
         if (off == screenOff && (off || !mutedByOff)) return;
         screenOff = off;
         Diag.add(off ? "screen off: asleep" : "screen on: awake");
+        ui.removeCallbacks(diag); ui.postDelayed(diag, 400);   // Dec 23: her NAS knows at once (the tablet freezes her soon after): «he turned the screen off» and «she fell» looked the same
         if (off) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
@@ -306,7 +307,7 @@ public class MainActivity extends Activity {
         ui.postDelayed(tsPoll, 3000);
         ui.postDelayed(watchdog, 60_000);
         ui.postDelayed(feedTick, 3_000);
-        ui.postDelayed(diag, 20_000);
+        ui.postDelayed(diag, crash.isEmpty() ? 20_000 : 2_500);   // she fell last time: told at once (falling again and again, 20 s never came)
         ui.postDelayed(diagCheck, 25_000);
         startLight();
         long gone = Nas.prefs(this).getLong("rendererGone", 0);
@@ -336,7 +337,12 @@ public class MainActivity extends Activity {
     }
 
     /** While she talks: the phone call's audio mode + the speaker, so the WebView's echo canceller hears her own voice. */
+    static volatile boolean talking; static volatile long talkEnd;
+    /** a talk of hers is open, or ended less than ms ago (the page opens and ends each one with audioMode) */
+    static boolean talkedWithin(long ms) { return talking || System.currentTimeMillis() - talkEnd < ms; }
     void audioMode(boolean on) {
+        if (talking && !on) talkEnd = System.currentTimeMillis();
+        talking = on;
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (am == null) return;
         try {

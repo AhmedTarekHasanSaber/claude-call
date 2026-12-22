@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.pm.ResolveInfo;
+import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -136,6 +137,10 @@ final class Diag {
                 if (lv >= 0 && sc > 0) d.put("bat", Math.round(lv * 100f / sc));
                 d.put("chg", b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0 ? 1 : 0);
             }
+            d.put("on", MainActivity.interactive(a) ? 1 : 0);   // the screen: 0 = he turned it off (she sleeps for real)
+            AudioManager am = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);   // how loud he keeps her: her voice goes out on the call's volume while her mic is open
+            if (am != null) d.put("vol", "v" + am.getStreamVolume(AudioManager.STREAM_VOICE_CALL) + "/" + am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+                    + " m" + am.getStreamVolume(AudioManager.STREAM_MUSIC) + "/" + am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) + " mode" + am.getMode());
             d.put("owner", Owner.is(a) ? 1 : 0); d.put("home", isHome(a) ? 1 : 0);
             if (lux >= 0) d.put("lux", Math.round(lux));
             d.put("ready", ready ? 1 : 0); d.put("up", (System.currentTimeMillis() - upSince) / 1000);

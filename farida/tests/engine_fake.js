@@ -78,7 +78,7 @@ function world(o) {
     createBiquadFilter() { return { frequency: {}, connect() {} }; } resume() { this.state = "running"; this.thaw(); return Promise.resolve(); } close() { this.state = "closed"; return Promise.resolve(); } }
 
   // ---- Google Live
-  const G = W.G = { sockets: [], openMs: 250, setupMs: 60, refuse: null, answer: () => ({ words: "تمام", ms: 900, sec: 1.2 }), kick: () => ({ words: "أيوه؟", ms: 700, sec: .8 }), toolBack: () => null, turns: [], written: [], pen: null, penMs: 280, hintMs: 150, hints: true, ans: 0 };
+  const G = W.G = { sockets: [], openMs: 250, setupMs: 60, refuse: null, answer: () => ({ words: "أهو يا باشا", ms: 900, sec: 1.2 }), kick: () => ({ words: "أيوه؟", ms: 700, sec: .8 }), toolBack: () => null, turns: [], written: [], pen: null, penMs: 280, hintMs: 150, hints: true, ans: 0 };
   class WS {
     constructor(url) { this.url = url; this.readyState = 0; this.sent = []; this.turn = null; this.frames = []; this.n = 0; G.sockets.push(this); later(() => { if (this.readyState === 0) { this.readyState = 1; if (this.onopen) this.onopen(); } }, G.openMs); }
     back(m, ms) { later(() => { if (this.readyState === 1 && this.onmessage) this.onmessage({ data: JSON.stringify(m) }); }, ms || 0); }
