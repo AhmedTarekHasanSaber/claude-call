@@ -6622,7 +6622,9 @@ def eyes_loop():
     while True:
         try:
             up = cam_eyes.ensure(diag)
-            if up: said = 0.0
+            if up and not said: diag(f"camera eyes: up (eyes.py {cam_eyes.ST.get('ver') or '?'}, this one {cam_eyes.VER})")   # once per start
+            if up: said = time.time() + 10 ** 9   # (said once; a later fall says again)
+            elif said > time.time(): said = 0.0
             elif cam_eyes.ST.get("down") and time.time() - cam_eyes.ST["down"] > 15 * 60 and time.time() - said > 3600:
                 said = time.time()
                 r = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", "export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:"

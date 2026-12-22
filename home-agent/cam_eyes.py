@@ -84,7 +84,7 @@ VER = hashlib.sha256(EYES_PY.encode("utf-8")).hexdigest()[:12]
 # cpu-shares 256: the cameras' copies and Farida's ears win the CPU.
 RUN = r"""export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
 D=__DIR__
-if [ "__FORCE__" != 1 ] && [ "$(docker inspect -f '{{.State.Running}}' cam-eyes 2>/dev/null)" = true ]; then echo "running, not answering yet"; exit 0; fi
+if [ "__FORCE__" != 1 ] && [ "$(docker inspect -f '{{.State.Running}}' cam-eyes 2>/dev/null)" = true ]; then echo "running, not answering yet: $(docker ps -a --filter name=cam-eyes --format '{{.Status}}') :: $(docker logs --tail 4 cam-eyes 2>&1 | tr '\n' ' ' | tail -c 300)"; exit 0; fi
 docker rm -f cam-eyes >/dev/null 2>&1
 docker run -d --name cam-eyes --restart unless-stopped --network host --memory 600m --memory-swap 600m --cpus 2 --cpu-shares 256 \
   -e EYES_PORT=__PORT__ -e W_URL=__WURL__ -e W_SHA=__WSHA__ -e C_URL=__CURL__ -e C_SHA=__CSHA__ -e PIP_NO_CACHE_DIR=1 -v $D:/eyes python:3.11-slim \
@@ -142,8 +142,11 @@ def ensure(diag, force=False, run=subprocess.run):
                .replace("__WURL__", WEIGHTS[0]).replace("__WSHA__", WEIGHTS[1]).replace("__CURL__", CFG[0]).replace("__CSHA__", CFG[1]))
         out = run(["ssh", "-o", "BatchMode=yes", "nas", cmd], capture_output=True, text=True, errors="replace", timeout=120)
         said = ((out.stdout or "") + (out.stderr or "")).strip()[-120:]
-        if "running, not answering" in said: ST["err"] = "starting (installing / fetching the model)"
-        else: diag(f"camera eyes: started ({said})")
+        said = ((out.stdout or "") + (out.stderr or "")).strip()[-400:]
+        if "running, not answering" in said:
+            ST["err"] = "starting (installing / fetching the model)"
+            if not ST.get("told"): ST["told"] = 1; diag(f"camera eyes: {said}")   # once per agent start: what docker says
+        else: diag(f"camera eyes: started ({said[-160:]})")
         return False
     except Exception as e:
         ST["err"] = str(e)[:120]; diag(f"camera eyes: start failed: {e}"); return False
