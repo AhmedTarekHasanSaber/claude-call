@@ -748,6 +748,52 @@ class Farida2(unittest.TestCase):
         self.assertIn("واي فاي البيت", self.phone_op({"op": "farida_mind"}, lan=False)["error"])
         self.assertEqual(self.req("/farida/mind", {"forget": {"pid": "p1", "fact": "الكشري"}})[1]["changed"], True)
 
+    def test_her_whisper_lines_feed_her_memory(self):
+        """24.28: what her tablet's Whisper wrote down goes to her memory's heard (RAM), the next digest learns from it;
+        bad lines are dropped; the log has counts only, never the words"""
+        self.mind_people()
+        now = time.time()
+        lines = [{"at": now - 3600, "t": "بكرة عيد ميلاد مريم ولازم نجيب تورتة", "who": ["p1", "bad id!"]},
+                 {"at": now - 60, "t": "هنروح النادي يوم الجمعة", "who": []},
+                 {"at": now, "t": "اه"}, {"t": 5}, "x", {"at": now - 9 * 86400, "t": "كلام قديم قوي من زمان", "who": ["p1"]}]
+        code, b = self.req("/farida/heard", {"lines": lines})
+        self.assertEqual((code, b["n"]), (200, 3))
+        h = agent._mind["heard"]
+        self.assertEqual([x["t"] for x in h], ["بكرة عيد ميلاد مريم ولازم نجيب تورتة", "هنروح النادي يوم الجمعة", "كلام قديم قوي من زمان"])
+        self.assertEqual(h[0]["who"], ["p1"])                                    # a bad id is dropped
+        self.assertAlmostEqual(h[0]["at"], now - 3600, delta=2)                  # when it was said, not when it came
+        self.assertAlmostEqual(h[2]["at"], time.time(), delta=5)                 # a time out of range: now
+        self.assertEqual(self.req("/farida/heard", {"nope": 1})[0], 400)
+        self.assertEqual(self.req("/farida/heard", {"lines": []}, key=None)[0], 403)   # the paired tablet only
+        self.assertTrue(any("3 lines" in d for d in self.diag))
+        self.assertFalse(any("مريم" in d or "النادي" in d for d in self.diag))   # counts only
+        self.assertIn("[heard at home", agent._mind_prompt([], agent._mind["heard"]))
+        self.assertIs(agent.FARIDA_TUNE["listen"], True)   # his phone can turn it off
+
+    def test_her_whisper_model_from_the_nas(self):
+        """24.28: the NAS keeps her Whisper model (fetched once) and gives it to the paired tablet on the home Wi-Fi
+        only, resumable; a file it doesn't have yet = 503 and it starts getting it once"""
+        saved = (agent.WHISPER_DIR, agent.WHISPER_FILES)
+        agent.WHISPER_DIR = os.path.join(self.d, "whisper"); os.makedirs(agent.WHISPER_DIR)
+        agent.WHISPER_FILES = {"small-tokens.txt": 10, "small-encoder.int8.onnx": 10}
+        self.addCleanup(lambda: (setattr(agent, "WHISPER_DIR", saved[0]), setattr(agent, "WHISPER_FILES", saved[1])))
+        agent._whisper_get.update(busy=False, t=0.0, err="")
+        with open(os.path.join(agent.WHISPER_DIR, "small-tokens.txt"), "wb") as f: f.write(b"0123456789abcdef")
+        got = []
+        with mock.patch.object(agent, "_whisper_fetch", side_effect=lambda: got.append(1)):
+            r = urllib.request.Request(f"http://127.0.0.1:{self.port}/farida/whisper/small-tokens.txt", headers={"X-Farida-Key": KEY})
+            with urllib.request.urlopen(r, timeout=10) as resp: self.assertEqual(resp.read(), b"0123456789abcdef")
+            r = urllib.request.Request(f"http://127.0.0.1:{self.port}/farida/whisper/small-tokens.txt", headers={"X-Farida-Key": KEY, "Range": "bytes=10-"})
+            with urllib.request.urlopen(r, timeout=10) as resp: self.assertEqual((resp.status, resp.read()), (206, b"abcdef"))
+            self.assertEqual(self.req("/farida/whisper/small-encoder.int8.onnx")[0], 503)
+            self.assertEqual(self.req("/farida/whisper/small-encoder.int8.onnx")[0], 503)
+            time.sleep(0.2)
+            self.assertEqual(len(got), 1)                                          # asked for once, not on every request
+            self.assertEqual(self.req("/farida/whisper/other.onnx")[0], 404)
+            self.assertEqual(self.req("/farida/whisper/small-tokens.txt", key=None)[0], 403)
+        with mock.patch.object(agent, "_via_of", return_value="ts"):
+            self.assertEqual(agent._farida_gate("/farida/whisper", "100.101.7.9", KEY)[1], {"error": "home Wi-Fi only"})
+
     def test_mind_waits_across_a_restart(self):
         self.mind_people()
         self.req("/farida/talk", {"who": ["p1"], "lines": [{"r": "he", "t": "بحب الكورة"}]})

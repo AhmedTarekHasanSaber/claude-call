@@ -233,7 +233,8 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { Diag.add("screen receiver: " + t); }
         fullBright();
         wallpaperOnce(getApplicationContext());
-        try { Speak.init(getApplicationContext()); } catch (Throwable t) {}   // build 24 p3: her offline voice, ready early
+        try { Speak.init(getApplicationContext()); } catch (Throwable t) {}
+        try { Hear.init(getApplicationContext()); } catch (Throwable t) { Diag.add("hear init: " + t); }   // 24.28: her Whisper   // build 24 p3: her offline voice, ready early
         if (!crashHooked) { crashHooked = true; Thread.setDefaultUncaughtExceptionHandler(crashTo(getApplicationContext(), Thread.getDefaultUncaughtExceptionHandler())); }
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);
@@ -513,6 +514,12 @@ public class MainActivity extends Activity {
             catch (Throwable t) { Log.w("Farida", "photo: " + t); return "err " + t.getClass().getSimpleName(); }
         }
         /** build 24 p3: her voice with no internet (Speak.java): the tablet's own speech engine */
+        /** 24.28: Whisper on the tablet (Hear.java): a piece of speech in, the words out, idle on / off, the model */
+        @JavascriptInterface public boolean hearPut(String b64, String who, double at) { return Hear.put(String.valueOf(b64), String.valueOf(who), (long) at); }
+        @JavascriptInterface public String hearTake() { return Hear.take(); }
+        @JavascriptInterface public void hearIdle(boolean on) { Hear.idle(on); }
+        @JavascriptInterface public void hearFetch() { Hear.fetch(); }
+        @JavascriptInterface public String hearState() { return Hear.state(); }
         @JavascriptInterface public String ttsState() { Speak.init(MainActivity.this); return Speak.state(); }
         @JavascriptInterface public boolean tts(String text) { Speak.init(MainActivity.this); return Speak.say(String.valueOf(text)); }
         @JavascriptInterface public void ttsStop() { Speak.stop(); }

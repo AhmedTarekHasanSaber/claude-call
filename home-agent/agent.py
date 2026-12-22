@@ -987,6 +987,14 @@ def serve_clips(outside=False):
                 if not it: return self._send(404, {"error": "no such event"})
                 if ev.group(2) == "mp4": return self._fev_mp4(it["name"])
                 return self._send(200, it["img"], "image/jpeg") if it["img"] else self._send(503, {"error": "no still"})
+            wm = re.fullmatch(r"/farida/whisper/([a-z0-9.-]{1,40})", p)
+            if wm:   # 24.28: her Whisper model, kept on the NAS (fetched once), to the paired tablet on the home Wi-Fi only
+                no = _farida_gate("/farida/whisper", ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                if wm.group(1) not in WHISPER_FILES: return self._send(404, {"error": "no such file"})
+                fp = _whisper_file(wm.group(1))
+                if not fp: return self._send(503, {"error": "the NAS is still getting it"})
+                return self._send_file_range(fp, "application/octet-stream")
             if p == "/farida/app.apk":   # resumable (Range: bytes=N-) with its build and sha256: mobile data never takes it twice
                 try:
                     with open(FARIDA_APK, "rb") as fh:
@@ -1027,13 +1035,33 @@ def serve_clips(outside=False):
             finally: fh.close()
         def _via(self):   # how the phone reached us: the app's home dot (he asked, Dec 12: green home Wi-Fi, blue online)
             return _via_of(self.client_address[0])
+        def _send_file_range(self, fp, ctype):   # 24.28: a big file, resumable (Range: bytes=N-), read in pieces
+            try:
+                with open(fp, "rb") as fh:
+                    size = os.fstat(fh.fileno()).st_size
+                    m = re.fullmatch(r"bytes=(\d+)-", str(self.headers.get("Range") or "").strip())
+                    start = int(m.group(1)) if m else 0
+                    if start >= size > 0:
+                        self.send_response(416); self.send_header("Content-Range", f"bytes */{size}"); self.send_header("Content-Length", "0")
+                        self.end_headers(); return
+                    self.send_response(206 if start else 200); self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(size - start)); self.send_header("Cache-Control", "no-store")
+                    self.send_header("Accept-Ranges", "bytes")
+                    if start: self.send_header("Content-Range", f"bytes {start}-{size - 1}/{size}")
+                    self.end_headers(); fh.seek(start)
+                    while True:
+                        b = fh.read(1 << 16)
+                        if not b: break
+                        self.wfile.write(b)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError): pass
+            except OSError: return self._send(503, {"error": "can't read it"})
         def _farida_post(self, p):   # Farida 2: her commands and the devices page's JSON, the paired tablet on the Wi-Fi only
             ip = self.client_address[0]
             try: n = int(self.headers.get("Content-Length") or 0)
             except ValueError: n = -1
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name"): return self._send(404, {"error": "no"})
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard"): return self._send(404, {"error": "no"})
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name")
-                             else 160 * 1024 if p == "/farida/talk" else 16 * 1024): return self._send(413, {"error": "too big"})
+                             else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p == "/farida/heard" else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
             no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
             if no: return self._send(*no)
@@ -1041,7 +1069,7 @@ def serve_clips(outside=False):
             except ValueError: return self._send(400, {"error": "not json"})
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
-                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post}[p](obj)
+                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
@@ -7966,6 +7994,7 @@ _FARIDA_TK = ("wake", "why", "min", "of", "ses", "chk", "call", "drop", "cut", "
                "off", "offn", "hc", "hcn", "sp", "spl", "spn", "spd",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps
+               "lsn",   # 24.28: her Whisper: model state . queued s . pieces done . dropped . failed . ms per s . lines sent
                "gq",   # 24.22: Google's own limit today: min.open-min.talks.code.daily.HHMM.refusals
                "hng",   # 24.12: talks that hung (no answer 8 s after his words) . the Live model she talks on
                "hgk", "bt", "rp",   # night 1: rp = rounds of rock / paper / scissors; bt = her dances to a song (beat.js) . its last bpm; hgk: those hangs by kind: real . late transcript (no hang) . nudged . saved by the nudge
@@ -8092,7 +8121,7 @@ def farida_ctl(cmd):
 # it changes), sends her one-off commands (`acts`, RAM only, ≤ 20, 10 min; she reads them with her conf every ~20 s and
 # says in her heartbeat `act` the last she did) and reads what she does (`farida_insights`, numbers only, no words).
 FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft", "normal", "hard"), "anims": ("few", "normal", "many"),
-               "sky": True, "spot": True, "greet": True,
+               "sky": True, "spot": True, "greet": True, "listen": True,   # 24.28: Whisper on her tablet writes down what's said around her
                "nudge": True, "touch": True, "dance": True, "mirror": True,
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
 FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game")   # cycle 28: game = hide | count | rps on her screen
@@ -8415,7 +8444,7 @@ def _farida_gate(path, ip, key):
     is logged once in 10 min per address and path, with the address's last number only and never the key.
     A person event's clip (build 22, "/farida/event.mp4": one path for every id) stays home Wi-Fi only too."""
     ts = _via_of(ip) != "lan"
-    if ts and path in ("/farida/cams.json", "/farida/event.mp4"): why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
+    if ts and path in ("/farida/cams.json", "/farida/event.mp4", "/farida/whisper"): why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
     elif not _farida_paired(key, ip, first=not ts): why, body = "not the paired tablet", {"error": "not paired"}
     else: return None
     k = (ip, path, why)
@@ -10084,7 +10113,61 @@ def _mind_heard(text, who, now=None):
     now = now or time.time()
     with _mind["lock"]:
         _mind["heard"].append({"at": now, "who": _mind_ids(who), "t": t})
-        _mind["heard"] = [x for x in _mind["heard"] if now - x["at"] < 86400][-1500:]
+        _mind["heard"] = [x for x in _mind["heard"] if now - x["at"] < 86400][-4000:]   # 24.28: a day of her tablet's Whisper too
+
+# 24.28: her Whisper model on the NAS. Fetched once from k2-fsa's export (Apache-2.0 Whisper small, int8) into /data (a
+# one-time 360 MB write on the NVMe, never again), then served to her tablet over the house Wi-Fi: after that no internet.
+WHISPER_DIR = "/data/whisper"
+WHISPER_SRC = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/"
+WHISPER_FILES = {"small-encoder.int8.onnx": 50_000_000, "small-decoder.int8.onnx": 50_000_000, "small-tokens.txt": 300_000}
+_whisper_get = {"busy": False, "t": 0.0, "err": ""}
+
+def _whisper_file(name):
+    """the file's path when the NAS has it whole; else starts getting all of them (one at a time, at most every 10 min)"""
+    fp = os.path.join(WHISPER_DIR, name)
+    try:
+        if os.path.getsize(fp) >= WHISPER_FILES[name]: return fp
+    except OSError: pass
+    if not _whisper_get["busy"] and time.time() - _whisper_get["t"] > 600:
+        _whisper_get.update(busy=True, t=time.time())
+        threading.Thread(target=_whisper_fetch, daemon=True, name="whisper-get").start()
+    return None
+
+def _whisper_fetch():
+    try:
+        os.makedirs(WHISPER_DIR, exist_ok=True)
+        for name, least in WHISPER_FILES.items():
+            fp = os.path.join(WHISPER_DIR, name)
+            if os.path.exists(fp) and os.path.getsize(fp) >= least: continue
+            with urllib.request.urlopen(WHISPER_SRC + name, timeout=60) as r, open(fp + ".part", "wb") as f:
+                shutil.copyfileobj(r, f, 1 << 20)
+            if os.path.getsize(fp + ".part") < least: raise ValueError("short " + name)
+            os.replace(fp + ".part", fp)
+        _whisper_get["err"] = ""
+        diag("farida: her Whisper model is on the NAS now")
+    except Exception as e:
+        _whisper_get["err"] = str(e)[:120]
+        diag("farida: couldn't get her Whisper model: " + str(e)[:120])
+    finally: _whisper_get["busy"] = False
+
+def farida_heard_in(obj):
+    """24.28 (Dec 22, he said: «تنزل whisper علي التابلت بحيث يلقط الكلام ٢٤ ساعه … عشان فريده تتعلم من ال context
+    اللي حواليها … خاصه بتطوير معلومات فريده عننا»): POST /farida/heard {lines: [{at, t, who: [ids]}]} = what Whisper on
+    the tablet wrote down from her mic while she was idle (speech only, transcribed later; no sound leaves the tablet).
+    The lines go to her memory's `heard` (RAM only, ≤ 24 h) like her ears' own, and the next digest learns from them.
+    Counts only in the log, never words or names."""
+    if not isinstance(obj, dict) or not isinstance(obj.get("lines"), list): return 400, {"error": "lines"}
+    now, n = time.time(), 0
+    for x in obj["lines"][:200]:
+        if not isinstance(x, dict) or not isinstance(x.get("t"), str): continue
+        at = x.get("at")
+        at = float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and now - 86400 < at <= now + 60 else now
+        who = [w for w in (x.get("who") or []) if isinstance(w, str) and _PID.fullmatch(w)][:6] if isinstance(x.get("who"), list) else []
+        if len(_mind_txt(x["t"], 400)) < 4: continue
+        _mind_heard(x["t"], who, now=at); n += 1
+    with _mind["lock"]: _mind["listened"] = _mind.get("listened", 0) + n
+    if n: diag(f"farida mind: {n} lines her tablet's Whisper wrote down")
+    return 200, {"ok": True, "n": n}
 
 def farida_mind_in(obj):
     """POST /farida/mind {add: {pid, fact}} | {forget: {pid, fact}}: her remember / forget tools (pid "house" / "self" too)."""

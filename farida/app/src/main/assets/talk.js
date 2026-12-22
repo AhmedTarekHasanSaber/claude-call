@@ -250,7 +250,7 @@
   // ---- 24.7 (Dec 21, «عايز تحكمات اكتر اقدر اعملها من farida mobile»): his phone's tune (conf.tune, kept on the
   //      tablet with her conf) and his one-off commands (conf.acts: each done once, the last id kept here and sent back
   //      in the heartbeat `act`). The words of «say» are never logged.
-  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true, namem: false };
+  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true, namem: false, listen: true };   // 24.28 listen: her Whisper (listen.js)
   const BARGES = { soft: [8, 300], normal: [12, 450], hard: [18, 700] };
   S.tune = Object.assign({}, TUNE0);
   function applyTune(t) {
@@ -1795,7 +1795,7 @@
   function hb() {
     const m = minutes(), G = S.gate, ms = G.ms.slice().sort((x, y) => x - y);
     const ears = !window.Ears ? "none" : Ears.state === "on" ? "on-" + (Ears.tap || "?") + (Ears.why ? "-warn" : "") : String(Ears.state).replace(/[^A-Za-z]+/g, "-").slice(0, 20);
-    return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of == null ? "-" : m.of, ses: m.sessions, gq: gqBeat(), gses: budget().gated, chk: m.checks, call: S.called, drop: S.drops, rty: S.retries || 0, cut: S.cuts, cutw: [S.cutWhy.w, S.cutWhy.b, S.cutWhy.n].join("."),
+    return { wake: eyeMode(), why: health() || "-", min: m.min, of: m.of == null ? "-" : m.of, ses: m.sessions, gq: gqBeat(), lsn: window.Listen ? Listen.beat() : "-", gses: budget().gated, chk: m.checks, call: S.called, drop: S.drops, rty: S.retries || 0, cut: S.cuts, cutw: [S.cutWhy.w, S.cutWhy.b, S.cutWhy.n].join("."),
       gate: hearPath(), cerr: S.checkErr || "-", gst: G.st, gok: G.ok, gno: G.no, gnil: G.nil, gms: ms.length ? ms[ms.length >> 1] : -1, hear: EARS.ok + "/" + EARS.fail + (earsOn() ? "" : "off"),
       mind: window.Mind ? ((m) => m.f + "/" + m.h + "/" + m.s + (m.q ? "-q" + m.q : "") + (m.err ? "-e" : ""))(Mind.status()) : "-",
       ears: ears, conf: S.conf ? S.confSrc + (S.conf.key ? "" : "-nokey") : "none", nas: S.nasSeen ? (Date.now() - S.nasSeen < 6 * 60000 ? "ok" : "old") : "none",

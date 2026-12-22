@@ -1883,6 +1883,25 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     face or confetti (rps.js `asleep()` guards show / face / fx; a round or count that ends asleep returns no `say`); the
     offline game path writes / says nothing if she fell asleep meanwhile; no thumbs-up while dozing; a dance stopped by
     sleep doesn't move her eyes. touch_ui 22.
+    24.28 (Dec 22, he said: «عايزك تنزل whisper علي التابلت بحيث يلقط الكلام ٢٤ ساعه من مايك التابلت و يحوله ل text و
+    يطور بيه ال app لما يكون فاضي و مش بيعمل حاجه عشان فريده تتعلم من ال context اللي حواليها سواء و حد بيكلمها او لا و ده
+    حاجه منفصله عن الكلام و التفاعل خاصه بتطوير معلومات فريده عننا»): Whisper runs ON the tablet, apart from talking to
+    her. listen.js takes every piece of speech her ears cut out of the mic (ears.js «end», ≥ 0.7 s, long ones in 28 s
+    pieces) with who was in front, and hands it to Hear.java, which keeps it in her own files (hear/, ≤ 300 MB, oldest
+    dropped). Only while she is idle (20 s of quiet, no talk) AND on the charger, WhisperCore.java (pure Java on Android's
+    ONNX Runtime, the same one as her face models; k2-fsa's int8 Whisper small export; greedy, Arabic, 30 s windows,
+    pieces of the same people joined up to 28 s) writes it down, and the sound is deleted at once. The words go to the
+    NAS: POST /farida/heard {lines: [{at, t, who}]} → her memory's `heard` (RAM, ≤ 24 h, now up to 4000 lines) → the
+    next digest grows what she knows about each of us (mind.js reads it back). Day and night, at home only: never at
+    work, never with his mic chip closed, never in «شششش», never while she is in a talk (that already reaches her
+    memory), and his phone can turn it off (tune `listen`). The model (~360 MB) is kept by the NAS (/data/whisper,
+    fetched once from k2-fsa's Hugging Face export, a one-time write) and taken by the tablet over the house Wi-Fi only
+    (/farida/whisper/<file>, resumable, never Tailscale / mobile data). No sound leaves the tablet; no words or names in
+    logs (counts only). Heartbeat `lsn` = model state . queued s . pieces done . dropped . failed . ms per s . lines
+    sent. Accuracy measured on 25 Egyptian clips (Habibi EGY, 185 s): Whisper small int8 = 61% word errors (tiny 84%,
+    base 75%); IbrahimAmin/code-switched-egyptian-arabic-whisper-small (Apache 2.0) = 41%, the best small one; its
+    export to the tablet format is the next step. WhisperCore was checked on a desktop JVM against sherpa-onnx itself
+    (same words). Tests: listen_test.js (in page_ui), test_farida2 `test_her_whisper_*`.
     Her own name model (build 54, Dec 22, he approved «ابدأ بتسجيلات اسمها من الموبايل» after the night showed the generic
     spotter can't tell his call apart: her name .37 vs the top other .52, DTW .42 vs .52):
     · his phone, «فريدة» tab, row «علّمها اسمها» (app.js `nameSheet`, `NameRec`; devices op `farida_name`, home Wi-Fi /

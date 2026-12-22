@@ -328,6 +328,11 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   ollama) in writing + the tablet's offline voice (`Speak.java`); one person per face (`mergeUnknowns`, `ownerAngle`, `newOk`).
   24.2 (versionCode 33): the photo's countdown ring + the whole screen white before / during the picture (`#flash.full`).
   24.3 (versionCode 33): silent = no sound only; her name still heard, answered in writing (`silw`).
+  Whisper on the tablet (24.28, Dec 22, branch `farida-listen` until it ships): listen.js → Hear.java (queue in her files,
+  idle + charging only) → WhisperCore.java (ONNX Runtime, Whisper small int8) → POST /farida/heard → her memory's heard →
+  the digest. The NAS keeps the model in /data/whisper (once) and serves /farida/whisper/<file> on the home Wi-Fi only.
+  Check: heartbeat `lsn` (ready.<queued s>.<done>.<dropped>.<failed>.<ms per s>.<sent>), diag «lines her tablet's
+  Whisper wrote down», «her Whisper model is on the NAS now».
   Hand-over Dec 21 23:30 (thread «فريدة · التابلت», ending): on main, nothing half-done, no branch. Tablet: v44 installed
   (wake idle again); v45 on the NAS, installs when her screen sleeps (`upd: waits: the screen is off`); page_ui on v45:
   no errors. 24.13–24.18: see AGREEMENTS. 24.19 (v44): the lens in silver, clear glass. 24.20 (NAS): «ضيفه» from his
