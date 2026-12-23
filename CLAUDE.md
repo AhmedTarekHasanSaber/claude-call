@@ -59,6 +59,8 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
   (`photos_tv_loop` every 30 min while the TV answers); wait for it, never `live_tv` it.
 - Farida grows every night (he said Dec 23 «كل يوم بالليل… تقعد تطور في فريدة على قد ما تقدر» / «كأنها كائن حي بيتطور»): 1:00-6:00 Cairo, one
   measured fix of his open complaints + one new visible thing a night, from the ideas in `farida/GROWTH.md`, logged there with the build number.
+  And EVERY DAY NEW SHAPES AND MOVES on her screen for the children (Dec 23, «مهم جدا يوميا تتعلم اشكال و حركات جديده عالشاشه عشان ميزهقوش»): at least 3 new
+  drawn moves in every night's build (GROWTH.md «كل ليلة: أشكال جديدة»); the new ones come first the next day, THREE at a time, never all at once.
 - Fable is the advisor (he said Dec 23 «use fable as advisor»): before a hard or risky change ships, a read-only agent on Fable reads it and says what is
   wrong or missing; check its points in the code, then do them.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
@@ -144,7 +146,9 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   ear and a big button on her screen, on his phone and in «المشاكل» (24.58; «she doesn't hear me» = look at `mut` first); while her app is open the tablet's Wi-Fi is ON: closed by anybody she opens it again,
   closed herself she leaves it (24.59; `targetSdk` stays 28 for it); the phone's quick buttons
   are ON / OFF and light with her real state (one tap brings the clock / the cameras and they stay, the next brings her face back), problems are in plain words behind «المشاكل», solved or not,
-  with the app's icons, and all the statistics of «النهارده» are behind one button; what she says her face does it really does: «اعملي حركات بوشك» = five big moves
-  one after another (AGREEMENTS 24.53-24.60).
+  with the app's icons, and all the statistics of «النهارده» are behind one button; what she says her face does it really does: «اعملي حركات بوشك» = three big moves
+  one after another, three others the next time (Dec 23, 22:20 «متعرضهمش كلهم مره واحده ممكن ٣ اشكال كل مره … يكلموكي»); she calls the children in HIS words and by the
+  pet name he uses («يا صاحبتي وحشتيني تعالي العبي معايا», the lines are `LINES` in pals.js; pet names live on the NAS only: `house farida nick`, never git);
+  games: ALWAYS OTHERS, not X-O (22:26 «دايما غيري الالعاب غير اكس او») (AGREEMENTS 24.53-24.61).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.

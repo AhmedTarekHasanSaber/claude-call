@@ -85,7 +85,7 @@ People: who is in front of you comes below. What you know about them is for you:
   const Str = (e, d) => Object.assign({ type: "STRING" }, e ? { enum: e } : {}, d ? { description: d } : {});
   const Int = (d) => Object.assign({ type: "INTEGER" }, d ? { description: d } : {});
   const TABLET_TOOLS = [
-    { name: "play", description: "Games on your screen: rps = حجرة ورقة مقص with his hand before your eyes (start each round, end = the score), hide_seek = استغماية, count_fingers = «أنا رافع كام صباع؟» (you look, never guess), tictactoe = إكس أو (he is X, you are O; move = your cell 1-9), draw_with_me = «نرسم سوا».",
+    { name: "play", description: "Games on your screen: rps = حجرة ورقة مقص with his hand before your eyes (start each round, end = the score), hide_seek = استغماية, count_fingers = «أنا رافع كام صباع؟» (you look, never guess), draw_with_me = «نرسم سوا», tictactoe = إكس أو (he is X, you are O; move = your cell 1-9): only when they ask for it by its name, never offer it yourself. Another game each time.",
       parameters: O({ game: Str(["rps", "hide_seek", "count_fingers", "tictactoe", "draw_with_me"]), action: Str(["start", "move", "end"]), cell: Int(), first: Str(["him", "me"]) }, ["game"]) },
     { name: "draw", description: "«ارسميلي …»: draw on your screen a simple SVG, viewBox=\"0 0 100 100\" (path, line, circle, ellipse, rect, polyline, polygon, text, g), light colours on black, under 40 shapes, no images or links. On a drawing he made with his finger: where = over completes his own (same viewBox as the picture you got), beside = a small one of yours next to it.",
       parameters: O({ svg: Str(null, "<svg viewBox=\"0 0 100 100\">…</svg>"), where: Str(["screen", "over", "beside"]), seconds: Int() }, ["svg"]) },

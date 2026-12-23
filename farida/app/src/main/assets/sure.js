@@ -120,7 +120,8 @@
   }
 
   // ---- the asks that kept going wrong: one line of what to do now
-  const GAMES = ["«حجرة ورقة مقص»", "«إكس أو»", "«أنا رافع كام صباع»"]; let turn = -1, at = 0;   // another game each time (the same ask, sent again as his words grow, keeps its game)
+  const GAMES = ["«حجرة ورقة مقص»", "«استغماية»", "«أنا رافع كام صباع»", "«نرسم سوا»"];   // (Dec 23, 22:26: «دايما غيري الالعاب غير اكس او»: that one only when somebody asks for it by its name)
+  let turn = -1, at = 0;   // another game each time (the same ask, sent again as his words grow, keeps its game)
   // «يا ماما», «يا ابني», «يا لولو»: it is said to somebody else («يا سلام», «يا باشا» are not somebody)
   const OTHER = / يا (?!(?:فريده|سلام|رب|ربي|تري|عم|باشا|قمر|حلوه|عسل|سكر|لهوي|نهار|جماعه|ستي|ريت|شيخه|ساتر|ستار) )\S/;
   const PLAY = [/ (?:نلعب|تلعبي|العبي|نلاعب|تلاعبيني|لاعبيني|تلاعبينا) /, / (?:العب|لعبه) (?:\S+ )*(?:معاكي|معايا|معانا|سوا) /, / (?:عايز|عايزه|عاوز|عاوزه|عيز|عيزه|عايزين|نفسي|زهقان|زهقانه|زهقت|ممكن|يلا|تعالي|هاتي|اختاري|عندك|نعمل|اعملي|اعمليلي|قوليلي) (?:\S+ ){0,2}(?:العب|لعبه|العاب) /];

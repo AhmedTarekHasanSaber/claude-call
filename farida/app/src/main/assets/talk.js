@@ -735,7 +735,7 @@
       MindCore.addLine(S.tr, role === "me" ? "he" : "she", txt, Date.now());
       if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
     }
-    if (role !== "me") { if (!S.gated) { S.aiTurn += txt; taleMove(S.live); facesSaid(S.live, S.aiTurn); } return; }
+    if (role !== "me") { if (!S.gated) { S.aiTurn += txt; taleMove(S.live); facesSaid(S.live, S.aiTurn); kidShape(S.live); } return; }
     S.ownerSaid += txt; if (txt.trim()) S.heard = true;
     const u = ask || S.cur; if (u) { if (!u.words) tl("w"); u.words += txt; if (u.nameOnly && moreThanName(u.words)) u.nameOnly = false; }
     if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); return; }
@@ -1265,7 +1265,7 @@
     }
     const t = T(), c = S.conf, voice = c.voice || S.voice, plug = window.FaridaPlug;
     S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; if (!re) S.real = false; S.openWhy = why0 || ""; S.openO = o;
-    if (!re) S.answers0 = S.answers;
+    if (!re) { S.answers0 = S.answers; S.talkMoves = 0; }
     if (why0 === "tap") S.nrAt = [];   // his touch: someone is here, her name is trusted again
     // 24.6: each talk starts with no command sent yet (a request repeated in a later talk isn't «already sent»)
     if (!re) { S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.asks = []; S.hisLv = S.callLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; S.loose = 0; S.noisy = false; S.herLast = ""; }
@@ -2564,7 +2564,7 @@
     }
     if (l && l.topic) { if (!u.look && !S.doubt && moveOk(l.style)) { u.look = l.style; if (moveNow(l, "topic")) S.topics = (S.topics || 0) + 1; } return ""; }   // he only spoke of it: her answer is his answer, the picture comes with it
     S.lookLast = l && l.ask ? { style: l.style, at: Date.now() } : null; if (!l) return "";
-    if (u.look !== l.style && !S.doubt) { u.look = l.style; S.lookAt = Date.now(); S.looks = (S.looks || 0) + 1; tl("look"); u.move = l.style === "m:show" ? moveShow(5, null, l.sorry) : l.names || l.style === "m:any" ? moveNow(l, "asked") : ""; if (u.move && l.ask) S.movesN = (S.movesN || 0) + 1; else if (!u.move && l.style.slice(0, 2) !== "m:") oldLook(l.style, l.ask); }
+    if (u.look !== l.style && !S.doubt) { u.look = l.style; S.lookAt = Date.now(); S.looks = (S.looks || 0) + 1; tl("look"); u.move = l.style === "m:show" ? moveShow(SHAPES, null, l.sorry) : l.names || l.style === "m:any" ? moveNow(l, "asked") : ""; if (u.move && l.ask) S.movesN = (S.movesN || 0) + 1; else if (!u.move && l.style.slice(0, 2) !== "m:") oldLook(l.style, l.ask); }
     if (!u.move && !S.doubt && l.style.slice(0, 2) === "m:") { S.lookLast = null; return ""; }   // not now (a drawing, the posters, a game): nobody is told that it plays
     const m = u.move && u.move[0] !== "@" ? u.move : ""; u.sayIt = m && l.ask && window.FaridaMovesSay && FaridaMovesSay.bare(txt) ? m : "";   // that is all he asked: only her line goes (ask())
     return FaridaLooks.note(l, m) + "\n\n";
@@ -2572,8 +2572,9 @@
   const oldLook = (style, asked) => (asked && /^(?:funny|silly|crazy)$/.test(style) && window.FaridaMovesSay && moveShow(3, FaridaMovesSay.FUNNY) ? { result: "ok", scheduling: "SILENT" } : asked && FACES[style] && style !== "surprised" ? makeFaces(style) : oneLook(style));
   /** build 81 (his talk with her, Dec 23 at 21:08: «اعملي حركات بوشك»، «هي هي، ما فيش أي حاجة، نفس العينين، انا باقول لك اعملي وشوش على الشاشة»; she answered
    *  that she did, and all there was were five little looks of a second each, over before her voice came): several of her big moves, one after the other, each to
-   *  its end: some 20 s that nobody can miss. → the name of her line with it, "" = not now */
+   *  its end: nobody can miss it. Three, never all at once (build 82), the next time three others. → the name of her line with it, "" = not now */
   const moving = () => !!(window.Fx && window.FaridaMoves && (Fx.playing || []).some((o) => FaridaMoves.list[o.name]));
+  const SHAPES = 3;
   function moveShow(n, names, sorry) {
     const M = window.FaridaMovesSay; if (!M || !M.FACEY) return ""; const key = sorry ? "showsorry" : "show"; if (S.show && !sorry && S.show.left > 1) return key;
     const l = { style: "m:show", names: names || M.FACEY }; S.show = null; if (!moveNow(l, "asked")) return "";
@@ -2593,7 +2594,7 @@
     const M = window.FaridaMovesSay; if (facing || !M || !M.hersay || S.show || (live && (live.old || S.gated || S.doubt || S.test)) || (faceSaid && said.startsWith(faceSaid)) || !M.hersay(said)) return;
     facing = setTimeout(() => {
       facing = 0; const now = Date.now(), t = live ? S.aiTurn || S.herLast : said; if (live && (S.live !== live || live.closed || !M.hersay(t))) return;   // («أعملك وشوش؟»: only an offer)
-      faceSaid = t; if (window.FaridaAsleep || S.asleep || S.show || moving() || now - (S.lookAt || 0) < 4000 || now - (S.moveAt || 0) < 4000 || !moveShow(4)) return;   // (a look he asked for is on it, or was a moment ago)
+      faceSaid = t; if (window.FaridaAsleep || S.asleep || S.show || moving() || now - (S.lookAt || 0) < 4000 || now - (S.moveAt || 0) < 4000 || !moveShow(SHAPES)) return;   // (a look he asked for is on it, or was a moment ago)
       S.faceAt = now; S.showSaid = (S.showSaid || 0) + 1; tl("said-face"); log("she said her face does it: it does");
     }, live ? Math.max(0, live.remainingMs - 400) : 0);
   }
@@ -2604,7 +2605,7 @@
     const name = l.names ? M.pick(l.names) : M.any(l.not); if (!name) return "";
     if (ui && ui.mode !== "face") { if (why !== "asked" || !/^(?:clock|weather)$/.test(ui.mode)) return ""; ui.show("face"); }
     if (name[0] === "@") oldLook(name.slice(1), true); else if (!X.play(name, { tool: true, why: why })) return "";
-    M.shown(name); S.moveAt = Date.now(); (S.moveWas || (S.moveWas = {}))[l.style] = Date.now(); return name;
+    M.shown(name); S.moveAt = Date.now(); S.talkMoves = (S.talkMoves || 0) + 1; (S.moveWas || (S.moveWas = {}))[l.style] = Date.now(); return name;
   }
   /** a picture nobody asked for: one in 12 s at most, the same not twice in 4 minutes */
   const moveOk = (style) => { const now = Date.now(); return now - (S.moveAt || 0) > 12000 && now - (S.lookAt || 0) > 6000 && now - ((S.moveWas || {})[style] || 0) > 240000; };
@@ -2613,8 +2614,20 @@
   function taleMove(live) {
     const M = window.FaridaMovesSay; if (!M || !live || live.old || S.gated || S.doubt || S.test || (window.Shush && Shush.silent)) return;
     const said = S.aiTurn, kid = !!(window.FaridaPals && FaridaPals.friend()); if (words(said).length < (kid ? 5 : 14)) return;   // (an answer to a grown-up in one line stays plain)
-    const l = M.topic(FaridaLooks.flat(said.slice(-42)), kid); if (!l || S.taleOf === l.style || !moveOk(l.style)) return; S.taleOf = l.style;
+    if (kid && (S.talkMoves || 0) >= SHAPES && words(said).length < 14) return;   // (build 82: three in a chat with a child; a story keeps its pictures)
+    const l = M.topic(FaridaLooks.flat(said.slice(-42)), kid); if (!l || S.taleOf === l.style || !moveOk(l.style)) return; S.taleOf = l.style; if (S.cur) S.cur.tale = true;
     setTimeout(() => { if (S.live === live && !live.closed && !S.turn && (live.speaking || live.remainingMs > 0) && moveOk(l.style) && moveNow(l, "tale")) S.tales = (S.tales || 0) + 1; else if (S.taleOf === l.style) S.taleOf = ""; }, Math.max(0, live.remainingMs - 250));
+  }
+  /** build 82 (he said of her new faces, Dec 23 at 22:20, the girls in front of her: «جميل اوي بس متعرضهمش كلهم مره واحده، ممكن ٣ اشكال كل مره … يكلموكي»): in a talk with
+   *  a child three come by themselves, one with an answer of hers, never two; the one shown longest ago, a new one first. Not with an answer that has its own picture, tool or
+   *  game, nor when the child is hurt or going. She says her words as always: nobody is told of it */
+  function kidShape(live) {
+    clearTimeout(S.shapeT); const M = window.FaridaMovesSay, P = window.FaridaPals, u = S.cur, no = () => !u || S.cur !== u || u.shaped || u.look || u.tale || u.tools || (S.talkMoves || 0) >= SHAPES;
+    if (!M || !M.merry || !P || !P.friend || !live || live.old || S.gated || S.doubt || S.test || no() || !P.friend()) return;
+    S.shapeT = setTimeout(() => {   // her words are whole (they come well before their sound)
+      if (S.live !== live || live.closed || no() || S.turn || S.show || moving() || playing() || window.FaridaAsleep || (window.Shush && Shush.silent) || Date.now() - (S.moveAt || 0) < 8000 || (P.calm && P.calm(hisOf(u)))) return;
+      const n = M.merry(); if (n && moveNow({ style: "m:kid", names: [n] }, "kid")) { u.shaped = true; S.kidShapes = (S.kidShapes || 0) + 1; }
+    }, 450);
   }
   /** what the tablet knows for certain about his question, or the one line of what to do for it (sure.js), before his words */
   const sureLine = (txt) => { const F = window.FaridaSure, l = F ? F.of(txt) : ""; if (l) S.sures = (S.sures || 0) + 1; const g = l && F.gripe ? F.gripe(txt) : "", now = Date.now();

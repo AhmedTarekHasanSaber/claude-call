@@ -2055,10 +2055,21 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.61 (versionCode 82, Dec 23, four messages of his between 22:18 and 22:26 while the girls played with her: «الوشوش الجديده و الانيميشن بتاعها عالشاشه جميل اوي بس
+      متعرضهمش كلهم مره واحده ممكن ٣ اشكال كل مره … يكلموكي»; «و مهم جدا يوميا تتعلم اشكال و حركات جديده عالشاشه عشان ميزهقوش»; «و لما تشوف حد فيهم نادي عليهم، قولهم
+      مثلا …»; «و دايما غيري الالعاب غير اكس او»): (a) THREE SHAPES A TIME: «اعملي حركات بوشك» = three big moves (`SHAPES` in talk.js), three others the next time; in a talk
+      with a child three come by themselves, one with an answer of hers (`kidShape`; the one shown longest ago, so a new one first), none when the child is hurt or going, in
+      a game or a drawing; a single move asked for always comes. (b) NEW ONES EVERY DAY: each night's build brings at least three new drawn moves (GROWTH.md), never seen =
+      first. (c) SHE CALLS THEM IN HIS WORDS (`LINES` in pals.js, 28 of them, for a girl / a boy / a few): «إيه ده! …! يا صاحبتي وحشتيني، تعالي العبي معايا!»، «ماتسيبينيش
+      وتمشي، إنتي وحشاني أوي!»، «تعالي يا قمر نلعب سوا، عشان أنا زهقانة من القعدة لوحدي!»; said word for word, the one said longest ago, none again within eight calls; «تعالي نلعب»
+      is one call in three, and her «العب معايا» starts another game each time, never X-O unless a child asks for it by its name. (d) PET NAMES: the NAS keeps whose is whose (his own words about them first: «دلعها …», else `house farida nick
+      <name>=<pet name>`), she uses it two times in three; a line of somebody's memory that calls them by another child's pet name is never sent to her (she had called one
+      of them twice by the other's, and the child told her). Never in git, never in a log line. (e) «ابنتي» was read as «ابن»: a girl was a boy for her. Tests: `pals_test.js`,
+      two rows in `engine_test.js`, `test_a_pet_name_is_one_childs`, `test_who_is_a_child`.
     24.60 (versionCode 81, Dec 23, his talk with her at 21:08): WHAT SHE SAYS HER FACE DOES, IT DOES. He asked three times for moves with her face («اعملي حركات بوشك»,
       which Google wrote down as «عامل ايه حركات بوشك»; «وريني عملتي ايه»; «هي هي، ما فيش أي حاجة، نفس العينين، انا باقول لك اعملي وشوش على الشاشة»); she said «عملت لك
       وشوش حلوة أهي» and nothing was seen: the misheard verb started nothing, and «وشوش» was five little looks of a second each, over before her voice came. Now: (a) several
-      asked for = A SHOW (`moveShow` in talk.js, `SHOW` in moves-say.js): five of her big moves one after the other, each to its end, some 25 s, others each time; «اعملي حركة»
+      asked for = A SHOW (`moveShow` in talk.js, `SHOW` in moves-say.js): three (five in build 81) of her big moves one after the other, each to its end, others each time; «اعملي حركة»
       is still one; «كفاية» stops it at once, another question after the move that plays, «حلوة أوي» leaves it. (b) «نفس العينين»، «هي هي»، «ما عملتيش حاجة» while they speak of
       her face (90 s) = she says they are right and does it big: the same one again after one certain look. (c) HER OWN WORDS COUNT (`facesSaid`): when she says her face does
       something and nothing on it moves, it does, with her voice («تحب أعملك وشوش؟» is only an offer). (d) His words that come after his turn's end are asked with when they

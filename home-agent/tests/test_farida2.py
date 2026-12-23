@@ -1738,7 +1738,8 @@ class Farida2(unittest.TestCase):
     # -- Dec 23 («الاولاد بيعدوا من قدام التابلت و مع ذلك فريده مش بتنادي عليهم»): who is a child --
     def test_who_is_a_child(self):
         for t, want in (("بنتي عندها 5 سنين", (1, 1)), ("ابني ٩ سنين", (1, 0)), ("ابن اختي عنده تسع سنين", (1, 0)), ("بنت اختي في الحضانة", (1, 1)), ("بنتي الكبيرة عندها 19 سنة", (0, 1)), ("مراتي", (0, 1)), ("حماتي", (0, 1)),
-                        ("ابني الصغير", (1, 0)), ("بنتي", (1, 1)), ("حفيدتي", (1, 1)), ("صاحبي من الشغل", (0, None)), ("", (None, None)), ("جارنا", (None, None))):
+                        ("ابني الصغير", (1, 0)), ("بنتي", (1, 1)), ("حفيدتي", (1, 1)), ("صاحبي من الشغل", (0, None)), ("", (None, None)), ("جارنا", (None, None)),
+                        ("ابنتي", (1, 1)), ("ابنتي الصغيرة", (1, 1)), ("ابنة أخي عندها ٧ سنين", (1, 1)), ("ابنه الصغير", (None, 0)), ("دي ابنتي الكبيرة ٩ سنين", (1, 1))):   # (Dec 23: «ابنتي» was read as a boy)
             got = agent._kid_words(t); self.assertEqual(got[0], want[0], t)
             if want[1] is not None: self.assertEqual(got[1], want[1], t)
         ppl = [self.person("p1", "سامي تجربة", "owner"), dict(self.person("p2", "نونة تجربة", "family"), who="بنتي عندها 6 سنين"), self.person("p3", "ميزو تجربة", "family"), self.person("p4", "عمر تجربة", "family")]
@@ -1756,6 +1757,22 @@ class Farida2(unittest.TestCase):
         # his words come later: they win over the digest's
         ppl[3]["who"] = "ابني الصغير"; ppl[2]["who"] = "ابن خالتي، متجوز"
         self.req("/farida/people", ppl, method="PUT"); k = agent._farida_mind_view()["kids"]; self.assertEqual((k["p4"], k["p3"][0]), ([1, 0], 0))
+
+    def test_a_pet_name_is_one_childs(self):
+        ppl = [self.person("p1aaaa", "سامي تجربة", "owner"), dict(self.person("p2aaaa", "نونة تجربة", "family"), who="بنتي الصغيرة، دلعها ميمو"), dict(self.person("p3aaaa", "زيزي تجربة", "family"), who="بنتي عندها 7 سنين"), self.person("p4aaaa", "عمر تجربة", "family")]
+        self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)
+        s = agent._mind_store(); s["people"] = {"p2aaaa": {"facts": [{"t": "بتحب الرسم", "at": 1, "n": 1, "src": "talk"}], "bond": ["بتناديها ميمو وبتضحك"], "ask": []},
+                                                "p3aaaa": {"facts": [{"t": "بتحب ميمو أختها وبتلعب مع ميمو", "at": 1, "n": 1, "src": "talk"}, {"t": "بتحب تتنادى ميمو", "at": 1, "n": 1, "src": "talk"}], "bond": ["بنهزر وأقولها يا ميمو", "بتحب الفوازير"], "ask": []}}
+        v = agent._farida_mind_view(); self.assertEqual(v["nicks"], {"p2aaaa": "ميمو"})      # his own words about her
+        self.assertEqual((v["people"]["p2aaaa"]["bond"], v["people"]["p3aaaa"]["bond"]), (["بتناديها ميمو وبتضحك"], ["بتحب الفوازير"]))   # the other girl is never called by it
+        self.assertEqual(v["people"]["p3aaaa"]["facts"], ["بتحب ميمو أختها وبتلعب مع ميمو"])    # playing with her sister stays
+        out = agent.farida_cmd("nick زيزي تجربة=زوزو"); self.assertEqual(json.loads(out), {"with": ["p2aaaa", "p3aaaa"], "his_words": ["p2aaaa"], "held_back": {"p3aaaa": 2}})
+        self.assertEqual(agent._farida_mind_view()["nicks"], {"p2aaaa": "ميمو", "p3aaaa": "زوزو"}); self.assertNotIn("زوزو", out + " ".join(self.diag)); self.assertNotIn("زيزي", out + " ".join(self.diag))
+        p = agent._mind_prompt([], []); self.assertIn("(pet name, only theirs: زوزو)", p); self.assertNotIn("يا ميمو", p)
+        self.assertIn("0 people", agent.farida_cmd("nick حد تاني=لولو")); self.assertIn("Arabic", agent.farida_cmd("nick p3aaaa=<b>x"))
+        agent.farida_cmd("nick p3aaaa=-"); self.assertEqual(agent._farida_mind_view()["nicks"], {"p2aaaa": "ميمو"}); self.assertEqual(json.loads(agent.farida_cmd("nick"))["with"], ["p2aaaa"])
+        for t, w in (("دلعها كوكو أوي", "كوكو"), ("بنتي وبنناديها يا سوسو", "سوسو"), ("اسم الدلع: «بوبي»", "بوبي"), ("بدلعها كتير", ""), ("بنقولها يا توتا", "توتا"), ("بتحب الدلع أوي", ""), ("بحب أدلعها", ""), ("", "")):
+            self.assertEqual(agent._nick_of("x", {"who": t, "how": ""}, {}), w, t)
 
     def test_the_digest_says_who_is_a_child(self):
         self.mind_people(); self.req("/farida/talk", {"who": ["p2"], "lines": [{"r": "he", "t": "أنا في الحضانة"}]})

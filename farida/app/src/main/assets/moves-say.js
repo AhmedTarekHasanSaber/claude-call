@@ -156,7 +156,12 @@
   const keep = () => { try { W.localStorage.setItem(KEY, JSON.stringify(seen)); } catch (e) {} };
   function shown(name) { seen[name] = Date.now(); said1[name] = (said1[name] || 0) + 1; keep(); }
   function pick(names) { const l = names.filter(have); if (!l.length) return ""; let b = l[0]; for (const n of l) if ((seen[n] || 0) < (seen[b] || 0)) b = n; return b; }
-  function any(not) { const l = (W.FaridaMoves ? W.FaridaMoves.names : []).filter((n) => n !== not); if (!l.length) return ""; const old = Math.min(...l.map((n) => seen[n] || 0)), c = l.filter((n) => (seen[n] || 0) <= old); return c[Math.floor(Math.random() * c.length)]; }
+  const oldest = (l) => { if (!l.length) return ""; const old = Math.min(...l.map((n) => seen[n] || 0)), c = l.filter((n) => (seen[n] || 0) <= old); return c[Math.floor(Math.random() * c.length)]; }, all = () => (W.FaridaMoves ? W.FaridaMoves.names : []);
+  function any(not) { return oldest(all().filter((n) => n !== not)); }
+  /** one that fits any moment, for when nobody asked: none that scares, cries, sleeps or waits for an answer (build 82: chosen out of all of them, the ones left out stayed
+   *  «never shown», the oldest for ever: once the others had all been seen, she did nothing by herself any more). A new one is always the first */
+  const LEFT = /^(?:ghost|cryflood|steam|melt|vanish|chili|sleepcap|handshake|pat|tickle|cheeks|highfive|fistbump|growbig|lantern)$/;
+  function merry() { return oldest(all().filter((n) => !LEFT.test(n))); }
 
   const cryOf = (t) => { try { return W.FaridaSure && W.FaridaSure.cry ? W.FaridaSure.cry(t) : ""; } catch (e) { return ""; } };
   // the house's cameras, the net, a song, a timer, a story: its own way answers it
@@ -204,5 +209,5 @@
   }
   /** does she say that her face is doing it? */
   const hersay = (raw) => String(raw || "").split(/(?<=[.!؟?،\n])/).some((x) => { const t = flat(x); return HERS.test(t) && !OFFER.test(t) && !/[؟?]\s*$/.test(x); });
-  W.FaridaMovesSay = { FACEY, FUNNY, SHOW, NOTHERS, SAME, sorry, hersay, ask, topic, next, line, bare, sayIt, again, pick, any, shown, SAID, words, T, rules, get seen() { return seen; }, clear: () => { seen = {}; keep(); }, BAD, ANY, OWN };
+  W.FaridaMovesSay = { FACEY, FUNNY, SHOW, NOTHERS, SAME, sorry, hersay, ask, topic, next, line, bare, sayIt, again, pick, any, merry, shown, SAID, words, T, rules, get seen() { return seen; }, clear: () => { seen = {}; keep(); }, BAD, ANY, OWN };
 })(typeof window === "undefined" ? globalThis : window);

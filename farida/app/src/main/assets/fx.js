@@ -347,12 +347,11 @@
     let r = Math.random() * sum; for (const p of pool) { r -= p[1]; if (r <= 0) return p[0]; }
     return "look_around";
   }
-  /** build 78: with somebody in front of her she shows one of her moves by herself now and then, more often to a child (no sound; none that scares or cries) */
-  const SHY = /^(?:ghost|cryflood|steam|melt|vanish|chili|sleepcap|handshake|pat|tickle|cheeks|highfive|fistbump|growbig|lantern)$/;
+  /** build 78: with somebody in front of her she shows one of her moves by herself now and then, more often to a child (no sound; none that scares or cries: moves-say.js merry) */
   function ownMove() {
     const M = window.FaridaMovesSay, P = window.FaridaPals, Fa = window.Faces; if (!M) return "";
     const kid = !!(P && P.near && P.near(15000)), any = kid || !!(Fa && Fa.presentIds && Fa.presentIds().length); if (!any || Math.random() > (kid ? .6 : .2)) return "";
-    for (let i = 0; i < 6; i++) { const n = M.any(); if (n && !SHY.test(n)) { M.shown(n); return n; } } return "";
+    const n = M.merry ? M.merry() : ""; if (n) M.shown(n); return n;
   }
   let nextIdle = Date.now() + R(45000, 90000);
   setInterval(() => {

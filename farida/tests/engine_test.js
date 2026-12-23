@@ -817,21 +817,21 @@ it("«هاتي بوسة»: her lips at once, one move for the words said twice (
 }, ["words"]);
 // ---- build 81: his talk with her of Dec 23, 21:08 (his words as Google wrote them down): she said «عملت لك وشوش» twice and nothing on her screen moved
 const kinds = (W, n) => W.plays.slice(n || 0).map((x) => x[0]);
-it("«عامل ايه حركات بوشك كده» (= «اعملي»): five big moves one after another, each to its end; «هي هي، نفس العينين»: five others, and she says he is right", async () => {
+it("«عامل ايه حركات بوشك كده» (= «اعملي»): three big moves one after another, each to its end; «هي هي، نفس العينين»: three others, and she says he is right", async () => {
   const W = moves(await home()); call(W, "فريدة ازيك", 1400); await W.run(6000); const s = W.say("عامل ايه حركات بوشك كده", 1600, -28); await W.run(5000);
   ok(W.plays.length && W.plays[0][2] - s.to < 1500, "soon: " + JSON.stringify(W.plays[0]) + " he ended " + s.to); const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text; ok(l === "قولي بصوتك الجملة دي زي ما هي يا فريدة: «يلا بصوا على وشي، كل شوية حركة جديدة!»", "her line alone: " + l);
-  await W.run(24000); same([W.plays.length, new Set(kinds(W)).size, W.S.shows, W.S.movesN, !!W.S.show], [5, 5, 1, 1, false], "five different ones, then it is over: " + kinds(W)); const d = W.plays.slice(1).map((x, i) => x[2] - W.plays[i][2]); ok(d.every((x) => x >= 4400 && x < 5400), "one after another, none cut: " + d);
+  await W.run(24000); same([W.plays.length, new Set(kinds(W)).size, W.S.shows, W.S.movesN, !!W.S.show], [3, 3, 1, 1, false], "three different ones (Dec 23 at 22:20: «متعرضهمش كلهم مره واحده ممكن ٣ اشكال»), then it is over: " + kinds(W)); const d = W.plays.slice(1).map((x, i) => x[2] - W.plays[i][2]); ok(d.every((x) => x >= 4400 && x < 5400), "one after another, none cut: " + d);
   W.say("ولا هي هي ما فيش أي حاجة نفس العينين انا باقول لك اعملي وشوش على الشاشة", 4200, -28); await W.run(7000); const m = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text; ok(/معاكم حق، ماكانتش باينة!/.test(m), "she says he is right: " + m);
-  await W.run(22000); same([W.plays.length, new Set(kinds(W)).size], [10, 10], "five others: " + kinds(W, 5));
+  await W.run(22000); same([W.plays.length, new Set(kinds(W)).size], [6, 6], "three others: " + kinds(W, 3));
 }, ["words"]);
 it("the show makes room: «كفاية» stops it at once, another question after the move that plays, «حلوة أوي» leaves it", async () => {
-  for (const [t, n, off] of [["كفاية بقى", 2, true], ["قوليلي الساعة كام دلوقتي", 2, false], ["حلوة أوي", 5, false]]) {
+  for (const [t, n, off] of [["كفاية بقى", 2, true], ["قوليلي الساعة كام دلوقتي", 2, false], ["حلوة أوي", 3, false]]) {
     const W = moves(await home()); call(W, "فريدة ازيك", 1400); await W.run(6000); W.say("اعملي حركات بوشك", 1100, -28); await W.run(6600); same(W.plays.length, 2, "the second plays"); const at = W.now; W.say(t, 1000, -28); await W.run(22000);
     same([W.plays.length, !!W.stopped], [n, off], "«" + t + "»: " + JSON.stringify(W.plays.map((x) => [x[0], x[2] - at])));
   }
 }, ["words"]);
 it("she says her face does it and nothing on it moves (his words came wrong): it does, with her voice; an offer, or a look he just got: nothing more", async () => {
-  for (const [q, a, n] of [["وريني الجديد", "حاضر يا باشا، أعملك وشوش حلوة على الشاشة دلوقتي.", 4], ["وريني الجديد", "تحب أعملك وشوش حلوة؟", 0], ["وريني الجديد", "عملت لك تايمر عشر دقايق.", 0], ["اعملي وش زعلان", "أنا زعلانة خالص، بصوا على وشي كده.", 0]]) {
+  for (const [q, a, n] of [["وريني الجديد", "حاضر يا باشا، أعملك وشوش حلوة على الشاشة دلوقتي.", 3], ["وريني الجديد", "تحب أعملك وشوش حلوة؟", 0], ["وريني الجديد", "عملت لك تايمر عشر دقايق.", 0], ["اعملي وش زعلان", "أنا زعلانة خالص، بصوا على وشي كده.", 0]]) {
     const W = moves(await home()); W.win.Face.moods = () => []; W.G.answer = (x) => (/الجديد|زعلان|زي ما هي/.test(x) ? { words: a, ms: 900, sec: 2.4 } : { words: "أهلا يا باشا", ms: 600, sec: 1 }); call(W, "فريدة ازيك", 1400); await W.run(6000); const t = W.now; W.say(q, 1000, -28); await W.run(24000);
     same(W.plays.length, n, "«" + a + "»: " + kinds(W)); if (n) { ok(Math.abs(W.plays[0][2] - W.aloud(t).first) < 1300, "with her voice: " + (W.plays[0][2] - W.aloud(t).first)); same(W.S.showSaid, 1, "counted"); }
   }
@@ -853,6 +853,16 @@ it("«أنا كلت بيتزا»: its picture with her answer, nothing more for 
 it("a story of hers: the lion shows when its word is heard, not when it is written", async () => {
   const W = moves(await home()); W.G.answer = (q) => (/حدوتة/.test(q) ? { words: "كان يا ما كان في سالف العصر والأوان كان فيه ولد شجاع ماشي في الغابة لوحده وفجأة طلع له أسد كبير أوي وقاله إنت رايح فين", ms: 700, sec: 9 } : { words: "تمام", ms: 500, sec: 1 });
   call(W, "فريدة احكيلي حدوتة", 1500); const t = W.now; await W.run(16000); same(W.plays.map((x) => x.slice(0, 2)), [["lion", "tale"]], "the lion: " + JSON.stringify(W.plays)); ok(W.plays[0] && W.plays[0][2] - W.aloud(t).first > -400, "while she tells it: " + (W.plays[0] && W.plays[0][2] - W.aloud(t).first));
+}, ["words"]);
+it("build 82: a chat with a child: three of her shapes come by themselves, one with an answer, all different; none when she is hurt; «اعملي حركات» still gives three more", async () => {
+  const W = moves(await home()); W.win.FaridaPals = { friend: () => (W.kid === false ? null : { name: "هنا", g: 1 }), line: () => "", unfinished: () => "", near: () => true, calm: (t) => /وقعت/.test(t) }; W.G.answer = () => ({ words: "بجد يا هنا؟ وبعدين حصل إيه؟", ms: 700, sec: 2 });
+  call(W, "فريدة ازيك", 1400); await W.run(9000); same(W.plays.length, 1, "one with her answer: " + kinds(W)); ok(W.plays[0][1] === "kid", "by herself");
+  W.say("وقعت على رجلي", 1100, -28); await W.run(9000); same(W.plays.length, 1, "she is hurt: nothing funny");
+  for (const t of ["كنت بلعب مع صاحبتي", "وبعدين رجعنا البيت", "وكلنا ونمنا شوية", "والصبح رحنا النادي"]) { W.say(t, 1300, -28); await W.run(9000); } same([W.plays.length, new Set(kinds(W)).size, W.S.kidShapes], [3, 3, 3], "three in the talk, three different ones: " + kinds(W));
+  W.say("اعملي حركات بوشك", 1100, -28); await W.run(17000); same([W.plays.length, new Set(kinds(W)).size], [6, 6], "asked for: three more, others: " + kinds(W));
+}, ["words"]);
+it("build 82: a grown-up's talk stays plain: no shape by itself", async () => {
+  const W = moves(await home()); W.win.FaridaPals = { friend: () => null, line: () => "", unfinished: () => "", near: () => false, calm: () => false }; call(W, "فريدة ازيك", 1400); await W.run(8000); W.say("عامل ايه النهارده", 1200, -28); await W.run(8000); same(W.plays.length, 0, "none: " + kinds(W));
 }, ["words"]);
 it("her call stops at the child's name («زياد زياد،» 4 times in 24): the rest of it is asked for once, a whole one never", async () => {
   for (const [first, more] of [["هنا هنا،", 1], ["يا هنا! تيجي نلعب؟", 0]]) {

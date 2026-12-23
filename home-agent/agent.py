@@ -10310,6 +10310,7 @@ def farida_cmd(what):
         a = [int(x) for x in what.split()[1:]]
         return _farida_talks_view(*(a or [20]))
     if what == "voice" or what.startswith("voice "): return farida_voice_set(what[5:].strip())   # Dec 22
+    if what == "nick" or what.startswith("nick "): return farida_nick(what[4:].strip())   # Dec 23: whose pet name is whose
     if what in ("mind digest", "digest"):   # build 20: turn what waits into memory now
         return mind_digest(force=True)
     if what == "ears log":   # build 21: her ears' container as docker sees it, and its last lines (pip, the model, python; never words)
@@ -11292,13 +11293,13 @@ def _farida_mind_view():
     """GET /farida/mind.json for the tablet: what she knows per person id, the house, herself, and what was removed."""
     with _mind["lock"]:
         s = _mind_store(); now = time.time()
-        ppl = {}
+        ppl, nicks = {}, _nicks(s, _mind_people_names())
         for pid, p in s["people"].items():
             p = _mind_person(s, pid)
-            ppl[pid] = {"facts": [f["t"] for f in p["facts"]], "bond": list(p["bond"]),
-                        "ask": [a["t"] for a in p["ask"] if a.get("until", 0) > now], "talks": p["talks"], "mins": p["mins"],
+            ppl[pid] = {"facts": _nick_clean([f["t"] for f in p["facts"]], pid, nicks), "bond": _nick_clean(list(p["bond"]), pid, nicks),
+                        "ask": _nick_clean([a["t"] for a in p["ask"] if a.get("until", 0) > now], pid, nicks), "talks": p["talks"], "mins": p["mins"],
                         "first": p["first"], "last": p["last"]}
-        return {"people": ppl, "kids": {pid: _farida_kid(pid, i, s)[:2] for pid, i in _mind_people_names().items() if i["role"] != "owner"},
+        return {"people": ppl, "nicks": nicks, "kids": {pid: _farida_kid(pid, i, s)[:2] for pid, i in _mind_people_names().items() if i["role"] != "owner"},
                 "house": [f["t"] for f in s["house"]], "self": [f["t"] for f in s["self"]], "lessons": [f["t"] for f in s.get("lessons") or []],
                 "gone": [{"pid": g["pid"], "t": g["t"]} for g in s["gone"]], "at": s.get("at", 0)}
 
@@ -11373,15 +11374,15 @@ _KID_NUM = {"سنتين": 2, "تلات": 3, "تلت": 3, "ثلاث": 3, "ارب�
             "اتناشر": 12, "تلتاشر": 13, "اربعتاشر": 14, "خمستاشر": 15, "ستاشر": 16, "سبعتاشر": 17, "تمنتاشر": 18, "تسعتاشر": 19, "عشرين": 20}
 _KID_GROWN = re.compile(r" (?:مراتي|مرات\S*|زوجتي|زوجي|جوزي|المدام|امي|ماما|والدتي|والدي|ابويا|بابا|جدي|جدتي|جدو|تيته|حماتي|حمايا|خالي|خالتي|عمي|عمتي|خالو|خالتو|عمو|طنط|زميل\S*|مدير\S*|"
                         r"الشغاله|الداده|الناني|المربيه|السواق|البواب|الدكتور\S*|المدرس\S*|المهندس\S*|متجوز\S*|خطيب\S*|صاحبي|صاحبتي) ")
-_KID_SMALL = re.compile(r" (?:طفل\S*|اطفال|حضانه|الحضانه|كي جي|kg\d?|ابتدائي|الابتدائي|حفيد\S*|بنوته|بنوتي|(?:بنتي|ابني|بنتنا|ابننا|ولدي) (?:ال)?صغير\S*|(?:ال)?صغير\S* (?:بنتي|ابني)) ")
-_KID_MINE = re.compile(r" (?:بنتي|ابني|بنتنا|ابننا|ولدي|بنتى) ")
-_KID_SEX = re.compile(r" (?:(بنت\S*|بنوت\S*|حفيدت\S*|مرات\S*|زوجتي|المدام|طفله|ام\S?|امي|ماما|والدتي|اخت\S*|خالت\S*|عمت\S*|حمات\S*|جدتي|تيته|الشغاله|الداده|الناني|المربيه|صاحبتي|عندها|دي)"
+_KID_SMALL = re.compile(r" (?:طفل\S*|اطفال|حضانه|الحضانه|كي جي|kg\d?|ابتدائي|الابتدائي|حفيد\S*|بنوته|بنوتي|(?:بنتي|ابنتي|ابني|بنتنا|ابنتنا|ابننا|ولدي) (?:ال)?صغير\S*|(?:ال)?صغير\S* (?:بنتي|ابني)) ")
+_KID_MINE = re.compile(r" (?:بنتي|ابنتي|ابني|بنتنا|ابنتنا|ابننا|ولدي|بنتى) ")
+_KID_SEX = re.compile(r" (?:(بنت\S*|ابنت\S*|بنوت\S*|حفيدت\S*|مرات\S*|زوجتي|المدام|طفله|ام\S?|امي|ماما|والدتي|اخت\S*|خالت\S*|عمت\S*|حمات\S*|جدتي|تيته|الشغاله|الداده|الناني|المربيه|صاحبتي|عندها|دي)"
                       r"|(ابن\S*|ولد\S*|حفيدي|طفل|جوزي|زوجي|ابو\S*|بابا|والدي|اخو\S*|اخي|خالي|خالو|عمي|عمو|حمايا|جدي|جدو|السواق|البواب|صاحبي|عنده)) ")
 KID_YEARS = 13
 
 def _kid_words(text):
     """his own words about somebody → (a child?, a girl?): 1, 0 or None each"""
-    t = " " + _mind_norm(text).translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")) + " "
+    t = " " + _mind_norm(re.sub(r"(?<![\u0621-\u064A])[اإ]بنة(?![\u0621-\u064A])", "ابنته", str(text or ""))).translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")) + " "   # («ابنة» would read «ابنه», his son)
     if not t.strip(): return None, None
     m = re.search(r" (\d{1,2}) (?:سنه|سنين|سنوات) ", t); age = int(m.group(1)) if m else None
     if age is None:
@@ -11399,6 +11400,41 @@ def _farida_kid(pid, i, s):
     if k is None and a.get("a") in ("child", "teen", "adult"): k, by = int(a["a"] == "child"), "digest"
     if g is None and a.get("s") in ("girl", "boy"): g = int(a["s"] == "girl")
     return [k, g, by]
+
+# ---- pet names (Dec 23, 22:20: he calls his girls by theirs, «و لما تشوف حد فيهم نادي عليهم»; an hour earlier she had called one of them twice by the other's, and the child
+# told her so). A pet name is one person's: from his own words about them first («دلعها …»), else what `house farida nick` was told. Kept on the NAS only: never git, never a log
+_NICK_SAID = re.compile(r"(?<![\u0621-\u064A])(?:و?(?:ب|بن|هن)?دلع(?:ها|ه|هم)|و?(?:اسم )?الدلع(?: بتاعها| بتاعه)?|و?(?:ب|بن)(?:ناديها|ناديه|قولها|قوله|قول لها|قول له))\s*[:=«\"،,]*\s*(?:يا\s+|هو\s+|هي\s+|ب\s+)?[«\"]?([\u0621-\u064A]{2,12})(?![\u0621-\u064A])")
+_NICK_NOT = {"اوي", "كتير", "جدا", "علي", "علي طول", "دايما", "ساعات", "زياده", "شويه", "في", "من", "لما", "عشان", "بس", "كده", "حاجه", "اسم", "باسم", "كل", "مش", "انها", "انه", "ان", "وبتحب", "وبيحب"}
+
+def _nick_of(pid, i, s):
+    """somebody's pet name, "" = nobody said"""
+    for t in (i.get("who"), i.get("how")):
+        m = _NICK_SAID.search(re.sub(r"[\u064B-\u0652\u0640]", "", str(t or "")))
+        if m and _mind_norm(m.group(1)) not in _NICK_NOT: return m.group(1)
+    return str((s.get("nicks") or {}).get(pid) or "")[:16]
+
+def _nicks(s, names): return {pid: n for pid, i in names.items() for n in [_nick_of(pid, i, s)] if n}
+
+def _nick_clean(lines, pid, nicks):
+    """what she remembers of somebody, without the lines that call them by another one's pet name («بتلعب مع أختها …» stays)"""
+    mine = _mind_norm(nicks.get(pid, "")); other = [n for n in (_mind_norm(v) for k, v in nicks.items() if k != pid) if n and n != mine]
+    if not other: return lines
+    bad = re.compile(r" [وبل]?(?:" + "|".join(map(re.escape, other)) + ") ")
+    return [t for t in lines if not bad.search(" " + _mind_norm(t) + " ") or re.search(r" (?:اخت\S*|اخو\S*|مع|معا\S*|ا?صحاب\S*|صاحب\S*) ", " " + _mind_norm(t) + " ")]
+
+def farida_nick(what):
+    """house farida nick: who has one (ids, never words) · nick <name or id>=<pet name> · nick <name or id>=- takes it away"""
+    with _mind["lock"]:
+        s, names = _mind_store(), _mind_people_names(); who, eq, nick = str(what or "").partition("="); who, nick = who.strip(), _mind_txt(nick, 16).strip(" «»\"'")
+        if eq:
+            l = [p for p, i in names.items() if (len(who) >= 4 and p.startswith(who)) or (_mind_norm(who) and _mind_norm(i["name"]) == _mind_norm(who))]
+            if len(l) != 1: return f"{len(l)} people are called that: a name she knows, or the first 6 letters of an id"
+            if nick in ("", "-"): (s.setdefault("nicks", {})).pop(l[0], None)
+            elif not re.fullmatch(r"[\u0621-\u064A]{2,12}(?: [\u0621-\u064A]{2,12})?", nick): return "a pet name is one or two Arabic words"
+            else: s.setdefault("nicks", {})[l[0]] = nick
+            _mind_save(); diag("farida mind: a pet name kept")
+        n = _nicks(s, names); held = {p: len(x) - len(_nick_clean(x, p, n)) for p, x in ((p, [f["t"] for f in _mind_person(s, p)["facts"]] + list(_mind_person(s, p)["bond"])) for p in names)}
+        return json.dumps({"with": [p[:6] for p in n], "his_words": [p[:6] for p in n if p not in (s.get("nicks") or {})], "held_back": {p[:6]: c for p, c in held.items() if c}}, ensure_ascii=False)
 
 def _kid_word(x): return " ".join(y for y in ("child" if x[0] else "grown" if x[0] == 0 else "?", "girl" if x[1] else "boy" if x[1] == 0 else "?", f"({x[2]})" if x[2] else "") if y)
 
@@ -11505,7 +11541,7 @@ MIND_SCHEMA = {"type": "OBJECT", "properties": {
     "required": ["people"]}
 
 def _mind_prompt(talks, heard):
-    names = _mind_people_names(); s = _mind_store(); now = time.time()
+    names = _mind_people_names(); s = _mind_store(); now = time.time(); nicks = _nicks(s, names)
     role = {"owner": "صاحب البيت", "family": "من البيت", "guest": "ضيف"}
     seen = {pid for x in talks + heard for pid in x["who"]}
     pl = []
@@ -11513,11 +11549,11 @@ def _mind_prompt(talks, heard):
         if not (i["role"] in ("owner", "family") or pid in seen or now - (i["seen_at"] or 0) < 30 * 86400): continue
         p = s["people"].get(pid) or {}
         facts = [f.get("t") for f in p.get("facts") or []] + [n for n in i["notes"] if not any(_mind_same(n, f.get("t")) for f in p.get("facts") or [])]
-        pl.append(f"- id={pid} · {i['name']} · {role.get(i['role'], 'ضيف')}"
+        pl.append(f"- id={pid} · {i['name']}" + (f" (pet name, only theirs: {nicks[pid]})" if pid in nicks else "") + f" · {role.get(i['role'], 'ضيف')}"
                   + (f" · صاحب البيت قال عنه: {i['who']}" if i["who"] else "") + (f" · وقال تتعاملي معاه: {i['how']}" if i["how"] else "")
                   + (f" · اتكلمتوا {p.get('talks')} مرة" if p.get("talks") else "")
-                  + "\n  remembers: " + ("؛ ".join(facts[-MIND_FACTS_N:]) or "-")
-                  + "\n  bond: " + ("؛ ".join(p.get("bond") or []) or "-")
+                  + "\n  remembers: " + ("؛ ".join(_nick_clean(facts, pid, nicks)[-MIND_FACTS_N:]) or "-")
+                  + "\n  bond: " + ("؛ ".join(_nick_clean(list(p.get("bond") or []), pid, nicks)) or "-")
                   + "\n  ask: " + ("؛ ".join(a.get("t", "") for a in p.get("ask") or [] if a.get("until", 0) > now) or "-"))
         if len(pl) >= 20: break
     nm = lambda ids: "، ".join(names[i]["name"] for i in ids if i in names) or "مفيش حد معروف"

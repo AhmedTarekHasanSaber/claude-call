@@ -839,7 +839,8 @@
     const unknown = S.tracks.filter((t) => !t.pid).length;
     for (const p of seenP) {
       if (p.unk) { lines.push("قدامك حد شفتيه قبل كده بس لسه ماتعرفيش اسمه: لو كلّمك اسأليه اسمه، ولما يقوله نادي people بـ meet والاسم ده."); continue; }
-      lines.push(`اللي قدامك دلوقتي: ${display(p)} (${ROLE[p.role] || p.role})`);
+      const nick = window.Mind && Mind.nick ? Mind.nick(p.id) : "";   // build 82: she had called one of the girls by the other's
+      lines.push(`اللي قدامك دلوقتي: ${display(p)} (${ROLE[p.role] || p.role})${nick ? "، واسم الدلع بتاع " + display(p) + ": " + nick : ""}`);
       const ab = infoLine(p); if (ab) lines.push(ab);
       if (window.Mind) { for (const l of Mind.about(p, display(p))) lines.push(l); continue; }   // build 20: her memory (mind.js)
       const n = (p.notes || []).slice(-15);
