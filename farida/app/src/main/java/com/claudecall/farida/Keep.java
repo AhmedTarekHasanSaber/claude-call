@@ -41,7 +41,7 @@ final class Keep {
     static void woke(Context c, String why) {
         app = c.getApplicationContext();
         if (Quit.closed(app)) return;
-        service(app); alarm(app); face(app, why);
+        service(app); alarm(app); face(app, why); Away.again(app);
     }
 
     /** her face again if it's gone: after a moment (one that is on its way comes first) */

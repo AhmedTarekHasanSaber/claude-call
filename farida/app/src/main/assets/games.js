@@ -109,6 +109,10 @@
     ["rps", / (?:حجره|حجر) و?ورقه|ورقه مقص/], ["fingers", / كام (?:صباع|صوابع|صابع)(?= )/]];
   const NOTNOW = / (?:مش (?:عايز\S*|عاوز\S*)|بلاش|كفايه|كان|كانت|كانوا|كنت|كنا|امبارح|زمان|بكره|بعدين|بعد|قبل|لما|حل|الحل|هقولك|اقولك|عندي|(?:ب[تين]?|ي)لعب(?!ي )\S*|لعبت\S*|لعبنا|لعبوا|اتفرج\S*|فيلم|كرتون|مسلسل|اغنيه|برنامج|رمضان|نيللي|شيريهان|فطوطه|(?:ال|عال)?تلفزيون|يوتيوب|(?:ال|عال)?موبايل|شغلي\S*|اسم|الشغل|الشغلانه|سعر|بكام|تحميل|نزلي|تنزلي) /;
   const PLAIN = /^(?:و|طب|طيب|يا|فريده|فريد|بقي|ممكن|لو|سمحتي|سمحت|شويه|معايا|معاكي|معانا|سوا|انا|احنا|انتي|كده|دي|ده|دلوقتي|حلوه|جديده|اي|في|بين|من|لي|لنا|اوي|قوي|حبيبتي|يلا|نلعبها|عشان|بحب|بحبها|بنحبها|اه|ايوه|واحده|واحد|بينا|علي|طول|الصورتين|صورتين|الصور|ها|بس|فين|مكاني|دوري|عليا|ايه|اللي|و?انتي|و?احنا|و?انا|و?(?:تلاقيني|لاقيني|تخمني|خمني|تدوري|تعدي|عدي|تغمضي|غمضي)\S*|عينيكي|عنيكي|حبه|نفسي|صعبه|سهله|حلوين|تانيين)$/;
+  // «افتحيلي لعبة»، «شغلي لعبة الاختلافات»، «عايزة ألعب على التابلت»: the same asking, with the apps' verb or the place said too (build 84; the learning games' app is
+  // «افتحي ألعاب على التابلت», apps.js looks first)
+  const PLACE = / (?:(?:علي|في|من) (?:ال)?|عال|بال|ع)(?:تابلت|تابليت|تاب|شاشه)(?= )/, RUN = / (?:افتح|شغل|تفتح|تشغل)(?:ي|يلي|يلنا) (?=(?:(?:لي|لنا|لينا|اي) )?(?:ال)?(?:لعبه|العاب) )/, SOFT = "(?: (?:يا|فريده|ممكن|طب|طيب|يلا|لو|سمحتي|اي|لي|لنا|لينا|بقي|لا|كده|دلوقتي|تاني|كمان|جديده|تانيه|حلوه|غيرها|سوا|نلعبها|عايزه|عايز|عايزين|عاوز|عاوزه|عاوزين))*",
+    ONE = new RegExp("^" + SOFT + " (?:ال)?لعبه" + SOFT + " $"), ALLOF = new RegExp("^" + SOFT + "(?: (?:وريني|ورينا|فين))? (?:ال)?العاب(?:ك)?" + SOFT + " $");
   /** the game these words ask for ("" = none). near = she has just told which ones she has */
   function asksFor(t, w, near) {
     if (NOTNOW.test(t)) return ""; const c = CALLED.find((x) => x[1].test(t)); if (c && w.length <= 10) return c[0]; if (near && w.length <= 6) { const n = NAME.find((x) => x[1].test(t)); if (n) return n[0]; }
@@ -338,9 +342,10 @@
 
   /** nobody plays: does he ask for a game? */
   function wants(t) {
-    const w = t.trim().split(" "); if (w.length > 12) return null; const near = now() - offered < 30000, by = asksFor(t, w, near);
+    const run = RUN.test(t), here = PLACE.test(t); t = t.replace(PLACE, "").replace(RUN, " "); const w = t.trim().split(" "); if (w.length > 12) return null; const near = now() - offered < 30000, by = asksFor(t, w, near);
     if (by && GAMES[by].can()) { offered = 0; return start(by); }
-    if (NOTNOW.test(t)) return null; if (w.length <= 8 && WHICH.test(t)) { offered = now(); return say("which"); }
+    if (NOTNOW.test(t)) return null; if (w.length <= 8 && (WHICH.test(t) || ((run || / (?:وريني|ورينا|فين) /.test(t)) && ALLOF.test(t)))) { offered = now(); return say("which"); }
+    if ((run || here || / (?:عايز|عايزه|عايزين|عاوز|عاوزه|عاوزين) /.test(t)) && ONE.test(t)) return start(next());
     if (near && w.length <= 5 && (ANYOF.test(t) || YES.test(t)) && !NO.test(t)) { offered = 0; return start(next()); }
     if (W.FaridaSure && W.FaridaSure.play && W.FaridaSure.play(t, w)) return start(next());
     const P = W.FaridaPals, id = P && P.agreed ? P.agreed(t) : ""; if (id) return start(id === "next" ? next() : id);   // a child says yes to what she called with (pals.js)

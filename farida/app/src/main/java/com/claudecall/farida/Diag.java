@@ -199,6 +199,7 @@ final class Diag {
                         + Settings.System.getInt(a.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, -1));
             } catch (Throwable ignored) { }
             d.put("upd", Updater.state);
+            d.put("apps", Apps.word(a)); d.put("dsk", Apps.disk(a));   // Dec 23: the tablet's other apps, and GB free / in all
             d.put("tap", AutoTap.tapState);   // on | listed | turned on | off (the NAS turns it on over adb) | err
             d.put("via", Nas.via);   // how the NAS was reached last: lan | ts | none
             long mob = mobileToday(a); if (mob >= 0) d.put("mob", mob / (1024 * 1024));   // MB over mobile data today

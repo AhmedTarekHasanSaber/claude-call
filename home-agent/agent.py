@@ -13,6 +13,7 @@ import cam_eyes   # Dec 22: the cameras' own person detector (cameras thread)
 import album_faces   # Dec 22: faces Farida learns from his album (cameras thread)
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
+import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -1001,6 +1002,10 @@ def serve_clips(outside=False):
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 return self._send(200, self_test.out())
+            if p == "/farida/apps.json":   # build 84: which apps the tablet has, and one's link when it is about to take it (Wi-Fi + Tailscale)
+                no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                l = farida_apps.out(qs.get("url", "")); return self._send(200, l) if l else self._send(503, {"error": "later"})
             if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -1014,7 +1019,7 @@ def serve_clips(outside=False):
                     if p == "/farida/hb": return self._send(200, _farida_hb())
                     if p == "/farida/people": return self._send(200, _farida_people_pk())
                     if p == "/farida/mind.json": return self._send(200, _farida_mind_view())
-                    if p == "/farida/events": _farida_now_in(qs.get("now", ""), qs.get("act", ""), qs.get("mic", "")); return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", "")))   # build 22 (never /farida/out's «she listens»)
+                    if p == "/farida/events": _farida_now_in(qs.get("now", ""), qs.get("act", ""), qs.get("mic", ""), qs.get("app", "")); return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", "")))   # build 22 (never /farida/out's «she listens»)
                     try: since = float(qs.get("since") or 0)
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
@@ -8490,6 +8495,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "gam",   # build 83: her games today: begun . right . wrong . hints . the last one
                "pal", "pas", "mov", "sng",   # Dec 23 (build 78+): children she called . who answered . who didn't . held back; faces that passed; her moves; her songs
                "snl",   # Dec 23: the last event she showed live: cameras with a picture . of how many . seconds up . ms to the first picture
+               "app",   # Dec 23 (build 84): the tablet's other apps: opened . by voice . ready . on the list
                "shu",   # Dec 23: her silence: times on . off . drummings on her screen that changed nothing . minutes . people told
                "tts", "ofl", "oby", "silw",   # build 24 p3: the tablet's offline voice, answers with no internet (asked.ok.said, by), 24.3: names answered in writing while silent
                "sky",   # 24.4 (sky.js): the sky behind her eyes . her eye reactions to it . lightning flashes
@@ -8547,7 +8553,7 @@ def _farida_hb_view():
 # does it once and acks the seq on her next report.
 FARIDA_DIAG_MAX = 8 * 1024
 _FDIAG_DEV = ("v", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
-              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf")   # wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
+              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf", "apps", "dsk")   # apps: farida_apps.told; dsk: GB free / in all; wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
 _fdiag = {"t": 0.0, "lines": collections.deque(maxlen=30), "seen": {}, "said": collections.deque(maxlen=12), "dev": {},
           "ctl": {"seq": int(time.time()), "cmd": "", "t": 0.0, "ack": 0, "ack_t": 0.0}, "lock": threading.Lock()}
 # (the count starts from the clock, so a NAS restart never reuses a number she already did)
@@ -8632,7 +8638,7 @@ FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft"
                "sky": True, "spot": True, "greet": True, "listen": True,   # 24.28: Whisper on her tablet writes down what's said around her
                "nudge": True, "touch": True, "dance": True, "mirror": True,
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
-FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off")   # cycle 28: game = hide | count | rps on her screen
+FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app")   # cycle 28: game = hide | count | rps on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": int(time.time()), "done": 0, "lock": threading.Lock()}   # (numbers go on from the clock: she keeps the last one she did, and from 0 the first orders after a NAS restart were skipped)
 
 def _tune_clean(t, base=None):
@@ -8680,7 +8686,10 @@ def farida_act(cmd, arg=None):
         if not a: raise ValueError("say: the words")
     elif cmd == "show":
         a = str(arg or "")
-        if a not in ("clock", "weather", "cameras", "face"): raise ValueError("show: clock, weather, cameras or face")
+        if a not in ("clock", "weather", "cameras", "face", "apps"): raise ValueError("show: clock, weather, cameras, apps or face")
+    elif cmd == "app":   # Dec 23: open an app of the tablet from his phone («show face» brings her back)
+        a = str(arg or "")
+        if a not in farida_apps.IDS: raise ValueError("app: one of " + ", ".join(farida_apps.IDS))
     elif cmd == "game":
         a = str(arg or "")
         if a not in ("hide", "count", "rps"): raise ValueError("game: hide, count or rps")
@@ -8714,9 +8723,10 @@ def _farida_act_done(v):
 _fnow = {"t": 0.0, "v": None}
 NOW_OLD = 90
 
-def _farida_now_in(raw, act="", mic=""):
+def _farida_now_in(raw, act="", mic="", app=""):
+    """app: which app of the tablet is in front (show = "app"): its id (farida_apps), or "other" for one opened without her"""
     m = re.fullmatch(r"([01]{4})-([a-z]{2,12})", str(raw or ""))
-    if m: _fnow.update(t=time.time(), v=(m.group(1), m.group(2)), mic=int(mic == "1"))
+    if m: _fnow.update(t=time.time(), v=(m.group(1), m.group(2)), mic=int(mic == "1"), app=app if m.group(2) == "app" and re.fullmatch(r"[a-z]{2,12}", str(app or "")) else "")
     if act: _farida_act_done(act)
 
 def _farida_now():
@@ -8724,7 +8734,7 @@ def _farida_now():
     now, hb = time.time(), _farida_hbt; shut = str(hb["tk"].get("mut") or "").startswith("1.")
     if _fnow["t"] and (now - _fnow["t"] <= NOW_OLD or _fnow["t"] >= hb["t"]):
         b, show = _fnow["v"]
-        return {"silent": int(b[0]), "asleep": int(b[1]), "talk": int(b[2]), "off": int(b[3]), "mic": int(not (_fnow.get("mic") or (shut and hb["t"] > _fnow["t"] - 20))), "show": show, "ago_s": int(now - _fnow["t"])}
+        return {"silent": int(b[0]), "asleep": int(b[1]), "talk": int(b[2]), "off": int(b[3]), "mic": int(not (_fnow.get("mic") or (shut and hb["t"] > _fnow["t"] - 20))), "show": show, **({"app": _fnow["app"]} if _fnow.get("app") else {}), "ago_s": int(now - _fnow["t"])}
     if not hb["t"]: return None
     tk = hb["tk"]; w = tk.get("wake")
     return {"silent": int(tk.get("sil") == "1"), "asleep": int(w == "asleep"), "talk": int(w in ("speaking", "thinking", "attentive")), "off": int(tk.get("off") == "1"), "mic": int(not shut), "show": "", "ago_s": int(now - hb["t"])}
@@ -8888,7 +8898,8 @@ def farida_insights():
         "chg": str(dev.get("chg")) == "1" if dev.get("chg") is not None else None, "net": str(dev.get("net"))[:16] if dev.get("net") else None,
         "screen": None if tk.get("off") is None and not st else ("off" if (st["off"] if st else tk.get("off") == "1") else "on"),
         "silent": st["silent"] if st else None, "asleep": st["asleep"] if st else None, "mode": tk.get("wake") or None,
-        "now": st, "problems": _farida_problems(),   # Dec 23: what his buttons light by; her problems in his words (`errors` = her own log's lines stay with `house farida logs`)
+        "now": st, "apps": farida_apps.view()["apps"],   # Dec 23: the tablet's other apps, and how each stands
+        "problems": _farida_problems(),   # Dec 23: what his buttons light by; her problems in his words (`errors` = her own log's lines stay with `house farida logs`)
         "names": dict(zip(("sure", "not_hers", "unsure"), nms)) if nms[0] is not None else None, "real_talks": day[0], "answers": day[1],
         "talks": num(tk.get("ses")), "of_talks": None, "minutes": num(tk.get("min")), "of_minutes": num(tk.get("of")),   # 24.22: of_talks None: no cap of ours any more
         "opened": {"name": sw.get("n"), "tap": sw.get("t"), "greet": sw.get("h"), "other": sw.get("o")},
@@ -9685,6 +9696,7 @@ def _farida_conf_out():
     try: c["name"] = farida_name.conf_out()   # Dec 22: a recording session for her mic; her name model's version
     except Exception: pass
     if _farida_voice(): c["talk"] = {"models": FARIDA_VOICES[_farida_voice()]}
+    c["apps"] = farida_apps.version()   # Dec 23: changes when the list of the tablet's apps does (Apps.java then asks /farida/apps.json)
     return c
 
 def _farida_listens():
@@ -10342,6 +10354,7 @@ def farida_cmd(what):
         return json.dumps(_ears_view(), ensure_ascii=False)
     if what == "wifi try": return f"asked (seq {farida_ctl('wifi')}): she closes the Wi-Fi once and must bring it back by herself; within 3 min: farida state, page_errors «wifi: a test»"   # build 80
     if what in ("mic on", "mic off"): return json.dumps(farida_act("mic_" + what[4:]), ensure_ascii=False)   # Dec 23: opened / closed from here, like the touch on her minutes chip
+    if what == "apps" or what.startswith("apps "): return farida_apps.cmd(what[4:])   # Dec 23: Plex and the others on her tablet
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")
         return f"reload sent to her (#{seq}); she takes it at her next report (≤ ~2 min) — `house farida state` → ctl"
@@ -10373,6 +10386,13 @@ def farida_cmd(what):
                        "report_ago_s": dv["ago_s"], "ctl": dv["ctl"],
                        "tablet": _ftab_load(), "usb": _usb_tablets(), "busy": _ftab["busy"], "ears": _ears_view(), "events": _fev_view(),
                        "gemini_models": _gmod_state(), "looks": _farida_looks_view()}, ensure_ascii=False)
+
+def _farida_plex_pass():
+    """has his own Plex server a Plex Pass? (it says so itself; his token stays here)"""
+    c = _plex_conf()
+    if not c: return "no Plex server found"
+    m = json.loads(_plex_get(c["base"], "/", t=6)).get("MediaContainer") or {}
+    return f"{'yes' if m.get('myPlexSubscription') else 'no'} (server {str(m.get('version', ''))[:12]}, signed in: {str(m.get('myPlexSigninState', ''))[:12]})"
 
 def _farida_looks_view():
     """Dec 22 (his phone still showed «من غير صورة»): per person (by id, never a name) how many looks the NAS holds, with
@@ -10591,6 +10611,7 @@ _ears = {"ok": False, "t": 0.0, "start": 0.0, "starts": 0, "n": 0, "fail": 0, "m
          "ver": "", "v": 0, "ctx": 0, "redo": "", "why": {}, "q": [], "db": [], "names": 0, "v1": 0, "retry": 0,
          "hits": [], "soft": {"yes": 0, "no": 0}}
 farida_name.setup(diag=lambda m: diag(m), mem_free=lambda: _mem_free_mb())   # Dec 22 (looked up when called: tests swap diag)
+farida_apps.setup(diag=lambda m: diag(m), report=lambda: (_fdiag["dev"].get("apps", ""), int(time.time() - _fdiag["t"]) if _fdiag["t"] else None), plex=lambda: _farida_plex_pass())
 _ears_lock = threading.Lock()   # one ears_ensure at a time (its loop, «house farida ears …», a dropped answer): never two docker runs
 
 def _mem_free_mb():

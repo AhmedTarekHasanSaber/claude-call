@@ -31,6 +31,7 @@ import java.util.regex.Pattern;
  *  - it taps only while an update of HERS is waiting (Updater: handed to the installer in the last 15 min, newer than
  *    the build running) and only on a dialog that names her («فريدة» / Farida) and says nothing of uninstalling /
  *    removing / deleting;
+ *    (Dec 23: or on the dialog of the one app she is installing just then for the tablet, Apps.java);
  *  - only the install / update / continue button (its id AND its words), and only when exactly one such button is there;
  *    never «إلغاء», never anything else.
  * The NAS turns it on over adb with the rest of her set-up (settings secure enabled_accessibility_services, and
@@ -45,6 +46,13 @@ public class AutoTap extends AccessibilityService {
     static final String LONG = "com.claudecall.farida/com.claudecall.farida.AutoTap";
     static volatile String tapState = "-";   // for her report (Diag.dev): on (bound) | listed | turned on | off | err
     static volatile boolean connected;       // the system has bound it (onServiceConnected .. onUnbind)
+    private static volatile AutoTap me;
+    /** a film in a little window over her face (picture in picture)? Only the list of windows is read, never what is in one */
+    static boolean small() {
+        AutoTap a = me; if (a == null || android.os.Build.VERSION.SDK_INT < 26) return false;
+        try { for (AccessibilityWindowInfo w : a.getWindows()) if (w.isInPictureInPictureMode()) return true; } catch (Throwable ignored) { }
+        return false;
+    }
     /** the positive button of Android's installer dialogs (AOSP 9: ok_button; 10+: the alert's button1) */
     static final Pattern IDS = Pattern.compile("(?i).*:id/(ok_button|button1|install_button|confirm_button|btn_install|continue_button|positive_button)$");
     /** Huawei AppGallery's install check (EMUI 11+, maybe not on 10): ONLY this id there, never words (its page lists other
@@ -72,23 +80,33 @@ public class AutoTap extends AccessibilityService {
         long t = p.getLong("ask_t", 0);
         return t > 0 && System.currentTimeMillis() - t < 15 * 60_000L && p.getInt("ask_v", 0) > Updater.mine(c);
     }
+    /** or one of the tablet's other apps (Apps, Dec 23: «انت نزلها … و سطبها عالتاب»): only the one she is installing this minute, whose file and maker she
+     *  checked, and only while Android asks about it (it doesn't ask the tablet's owner app) */
+    private boolean wanted() { return waiting(this) || Apps.asks(); }
+    private boolean about(AccessibilityNodeInfo root) {
+        if (waiting(this) && namesHer(root)) return true;
+        String l = Apps.asks() ? norm(Apps.label) : ""; if (l.length() < 3) return false;
+        List<AccessibilityNodeInfo> x = root.findAccessibilityNodeInfosByText(Apps.label);
+        if (x != null) for (AccessibilityNodeInfo n : x) if (norm(n.getText()).contains(l)) return true;
+        return false;
+    }
 
     @Override protected void onServiceConnected() {
-        connected = true; tapState = "on";
+        connected = true; me = this; tapState = "on";
         try { Keep.woke(this, "Android started her helper"); } catch (Throwable t) { Log.w(TAG, "keep: " + t); }   // build 72
         // switched on (by the NAS, by her keepOn, by hand) while the installer's question is already up: a dialog that
         // just sits there sends no more events, so look once now
-        if (waiting(this)) { tries = 0; ui.removeCallbacks(look); ui.postDelayed(look, 500); }
+        if (wanted()) { tries = 0; ui.removeCallbacks(look); ui.postDelayed(look, 500); }
     }
 
     @Override public boolean onUnbind(Intent i) {
-        connected = false; tapState = "unbound"; ui.removeCallbacks(look);
+        connected = false; me = null; tapState = "unbound"; ui.removeCallbacks(look);
         return super.onUnbind(i);
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null || e.getPackageName() == null || !ours(e.getPackageName().toString())) return;
-        if (!waiting(this)) return;
+        if (!wanted()) return;
         win = e.getWindowId();
         tries = 0;
         ui.removeCallbacks(look);
@@ -98,7 +116,7 @@ public class AutoTap extends AccessibilityService {
     /** look at the installer's dialog; the button may still be disabled (Android enables it a moment after it shows) */
     private final Runnable look = new Runnable() {
         @Override public void run() {
-            if (!waiting(AutoTap.this)) return;
+            if (!wanted()) return;
             long since = System.currentTimeMillis() - lastTap;
             // just tapped: a second screen (Huawei: «متابعة» then the real «تثبيت») or a tap the dialog ignored is
             // looked at again once the guard against a double tap is over, never dropped
@@ -118,7 +136,7 @@ public class AutoTap extends AccessibilityService {
         if (root == null) { why = "no installer window"; return false; }
         String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
         if (!ours(pkg)) { why = "not the installer: " + pkg; return false; }
-        if (!namesHer(root)) { why = "doesn't name her; " + shape(root); return false; }
+        if (!about(root)) { why = "doesn't name her; " + shape(root); return false; }
         if (vetoed(root)) { why = "vetoed; " + shape(root); return false; }
         AccessibilityNodeInfo b = button(root, GALLERY.equals(pkg));
         if (b == null) { why = "no single button; " + shape(root); return false; }
@@ -128,6 +146,7 @@ public class AutoTap extends AccessibilityService {
         if (!ok && up != null && up.isClickable() && up.isEnabled()) ok = up.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         if (!ok) { why = "click refused; " + shape(root); return false; }
         lastTap = System.currentTimeMillis();
+        if (!waiting(this)) { Diag.add("an app she is installing: confirmed by herself (AutoTap)"); return true; }
         int v = Nas.prefs(this).getInt("ask_v", 0);
         // kept synchronously: the install replaces her process in a moment; her next build says it at start (MainActivity)
         Nas.prefs(this).edit().putLong("tap_at", lastTap).putInt("tap_v", v).commit();

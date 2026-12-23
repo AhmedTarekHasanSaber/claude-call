@@ -512,7 +512,7 @@ public class ClipActivity extends Activity {
     @Override protected void onStop() {   // off the screen = nothing plays (like the cameras)
         super.onStop();
         if (!isFinishing()) end("stopped");
-        release();
+        release(); Away.look(this);
     }
 
     void release() {

@@ -2070,6 +2070,23 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.63 (versionCode 84, Dec 23 at 18:16, for the children): THE TABLET'S OTHER APPS, WITH NO GOOGLE PLAY. «نزل plex علي التابلت عشان لو العيال عايزه تتفرج علي فيلم عليه و شوف
+      البرامج المهمه نزلها برضو / بس خلي بالك مفيش google play عشان ده تابلت هواوي / انت نزلها apk و ابعتها و سطبها عالتاب».
+      · SHE PUTS THEM ON BY HERSELF, NO TAP (`Apps.java`, she is the tablet's owner): Plex (its maker's own server, 10.28: a film from home plays with no purchase), Shahid (its edition for
+        Huawei, from Huawei's store), Prime Video (a mirror: Amazon gives no file), VLC, GCompris (learning games for children, free, no ads); YouTube's app doesn't open without Google, so its
+        own site opens full screen with its restricted mode on (`WebActivity`). Which version and from where: `home-agent/farida_apps.py`; `house farida apps [off <id> | on <id> | again]`.
+      · ONLY THE MAKER'S OWN FILE: package + the maker's signature are compiled into her app; whoever stood in the NAS's place could name no other app (tried: another app under Prime's name and
+        VLC signed by somebody else were both refused). The files go from the maker to the tablet, never through the NAS or its disks, over Wi-Fi only (never the SIM), one at a time, not in a
+        talk, not under a film. A file that fails rests longer each time; what he takes away stays away; an app he put there himself is never hers to remove.
+      · HOW THEY OPEN: the four-squares chip above the weather = «البرامج» with big icons and how far each one still is; «افتحي بليكس»، «شغلي توم وجيري على يوتيوب»، «عايزة أتفرج على فيلم
+        هنا»; from his phone (act `app`, show `apps`). No place said = the tablet; «على التلفزيون» = the TV, as always. She says her word first, then it opens; «لا» in that moment stops it.
+      · UNDER AN APP SHE RESTS FOR REAL (`Away.java`): mic, camera and voice closed, nothing of a film is heard; the app has its own loudness and hers comes back. THE HOME BUTTON = HER FACE, AND
+        THE FILM STOPS: she takes the sound, asks it to pause, closes its little window (2.5 s at the most). By herself after ten minutes with nobody and no sound. Her own update waits.
+      · He signs in to Plex, Shahid and Prime by himself, once (never ask for his password).
+      · Fable read it before it shipped: 11 points, all done. Her Tailscale that stands still is started again (`Ts.stuck`: ten minutes at «NoState» on Dec 23).
+      Tests: `apps_test.js`, `apps_ui.js`, `keep_test.js` (native rules), rows «the tablet's own apps» in `engine_test.js`, `test_farida_apps.py`. Heartbeat `app` = opened . by voice . ready . on the
+      list; report `apps`, `dsk` (GB free / all).
+      ALSO: the everyday ways of asking for a game start one («افتحيلي لعبة»، «عايزة ألعب على التابلت»), «وريني الألعاب» = she tells them.
     24.62 (versionCode 83, Dec 23, 22:20-22:26, the girls in front of her): GAMES, ANOTHER ONE EACH TIME. «و دايما غيري الالعاب غير اكس او / اي حجات جديده / فزوره . لعبه .
       قوللها تستخبي فالقوضه و انتي تخمني مكانها . العاب اطفال كده / طلعلها صورتين فعنيكي و قوللها طلعي اختلافات و هيا تقولها بالصوت». And «مهم جدا يوميا تتعلم اشكال و حركات
       جديده عالشاشه عشان ميزهقوش».

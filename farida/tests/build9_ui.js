@@ -346,7 +346,8 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   });
   await page.evaluate(() => Object.defineProperty(Faces, 'here', window.__here));
   nas.thinkTool = 'make_faces';   // cycle 32: «اعملي وشوش» with no internet
-  const mf = await page.evaluate(async () => { const S = Talk.S, f0 = S.faces || 0; S.netDown = true; Talk.WR.busy = false; Talk.WR.turns.length = 0; await Talk.writeTalk('فريدة اعملي وشوش', true); return { faces: (S.faces || 0) - f0, last: (Talk.WR.turns.slice(-1)[0] || {}).role }; });
+  const mf = await page.evaluate(async () => { const S = Talk.S, all = () => (S.faces || 0) + (S.looks || 0), f0 = all(); S.netDown = true;   // (since build 81 his words do it at once: the house's tool finds it done, never twice)
+    Talk.WR.busy = false; Talk.WR.turns.length = 0; await Talk.writeTalk('فريدة اعملي وشوش', true); return { faces: all() - f0, last: (Talk.WR.turns.slice(-1)[0] || {}).role }; });
   check(mf.faces === 1 && mf.last === 'model', 'I5b: make_faces with no internet: ' + JSON.stringify(mf));
   nas.thinkTool = null;
   check(og.games === 1 && og.tts.length === 1 && /إنت ورقة وأنا حجرة، كسبتني/.test(og.tts[0]) && /^model:إنت ورقة/.test(og.last), 'I5b: a game with no internet, played on the tablet: ' + JSON.stringify(og));
@@ -534,7 +535,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   });
   const zc = (nas.posts || []).filter((x) => x.path === 'farida/cmd').map((x) => x.body && x.body.text);
   check(eq.keys === 'contextWindowCompression,generationConfig,realtimeInputConfig,tools' && eq.marks === true && eq.think === 0 && eq.lang === 'ar-EG' && eq.house && eq.noFlags
-    && eq.names === 'play,draw,take_photo,show_screen,tv,people,send_command,desk,house_status,device_internet,stay_quiet', 'I14: her session: her 11 tools, the house\'s as the phone\'s, her turns marked by the tablet: ' + JSON.stringify(eq));
+    && eq.names === 'play,draw,take_photo,show_screen,tv,people,open_app,send_command,desk,house_status,device_internet,stay_quiet', 'I14: her session: her 12 tools, the house\'s as the phone\'s, her turns marked by the tablet: ' + JSON.stringify(eq));
   check(!eq.missing.length && eq.prompt.egy && eq.prompt.name && eq.prompt.call && !eq.prompt.lock && !eq.prompt.end && !eq.prompt.long, 'I14: her instructions: short, in English for the model, every word of hers Egyptian, nothing of a call: ' + JSON.stringify(eq.missing) + ' ' + JSON.stringify(eq.prompt));
   check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && zc.length === 2 && /زوتوبيا/.test(zc[0]) && /الكاميرات/.test(zc[1]) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 5, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
   // I16. night 1: her welcome grows with how long he was away

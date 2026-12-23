@@ -251,6 +251,15 @@
     }
     emit("frame", n);
   }
+  /** she stops hearing (the screen off, another app in front): what was being said then is nobody's. Without this it «ended» when she
+   *  heard again, minutes later, and her name in it would open a talk */
+  function forget() {
+    const was = vad.speech, n = Ears.n;
+    vad.speech = false; Ears.speaking = false; vad.hist.length = 0; vad.rhist.length = 0; vad.lastSpeechN = n;
+    if (was) emit("end", { from: n, to: n, ms: 0, burst: false });
+    vad.startN = n;
+  }
+  if (window.FaridaScreen && FaridaScreen.on) FaridaScreen.on((on) => { if (!on) setTimeout(forget, 0); });
   Ears.burstMs = () => vad.speech ? (Ears.n - 1 - vad.startN - 20 + 1) * 20 : 0;
 
   // ---- the mic
@@ -265,13 +274,28 @@
       for (let i = 0; i < ch.length; i++) { this.b[this.n++] = ch[i]; if (this.n === this.b.length) { this.port.postMessage({ a: this.b.slice(0), r: this.r }); this.r = []; this.n = 0; } }
       return true; } }
   registerProcessor('ears-tap', EarsTap);`;
-  let ctx = null, retry = 0, forceScript = false, curStream = null;
+  let ctx = null, retry = 0, forceScript = false, curStream = null, resting = !!(window.FaridaScreen && FaridaScreen.away), backAt = 0;
+  if (resting) Ears.state = "rest"; if (window.FaridaScreen && FaridaScreen.app) FaridaScreen.app((id) => Ears.rest(!!id));
+  /** build 84: another app is in front of her: the mic is closed for real (nothing of a film is heard, and the app can have it), and open again when she is back */
+  Ears.rest = (on) => {
+    on = !!on; if (on === resting) return; resting = on;
+    if (on) { if (Ears.state !== "starting") shut(); }   // («starting»: start() sees it by itself)
+    else { backAt = Date.now(); retry = 0; if (Ears.state !== "starting") { Ears.state = "off"; start(); } }
+  };
+  function shut() {
+    srcGen++;   // its last blocks are nobody's
+    try { curStream && curStream.getTracks().forEach((t) => t.stop()); } catch (x) {}
+    try { const p = ctx && ctx.close && ctx.close(); if (p && p.catch) p.catch(() => {}); } catch (x) {}
+    ctx = null; curStream = null; Ears.port = null; Ears.speaking = false; Ears.state = "rest";
+  }
+  setInterval(() => { if (ctx && ctx.state === "suspended") { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } }, 5000);
   async function start() {
-    if (Ears.state === "on" || Ears.state === "starting") return;
+    if (resting || Ears.state === "on" || Ears.state === "starting") return;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { Ears.state = "no (not on this page)"; return; }
     Ears.state = "starting";
     try {
       const stream = curStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      if (resting) return shut();
       const AC = window.AudioContext || window.webkitAudioContext;
       // Dec 20 (she didn't answer on the real tablet; old WebViews): a 16 kHz context may be refused, or refuse the mic's
       // stream («different sample-rate»): then the tablet's own rate, resampled here (feed)
@@ -336,12 +360,13 @@
       }
       Ears.rate = rate;
       stream.getAudioTracks().forEach((t) => t.addEventListener("ended", () => { Ears.state = "no (mic ended)"; setTimeout(start, 5000); }));
+      if (resting) return shut();   // (an app came in front while it was opening)
       Ears.state = "on"; retry = 0;
-      setInterval(() => { if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {}); }, 5000);
     } catch (e) {
+      if (resting) return shut();
       Ears.state = "no (" + (e.name || e) + ")";   // no mic permission: she just doesn't hear; tried again later
       try { window.FaridaDiag && FaridaDiag.add("ears", e); } catch (x) {}
-      setTimeout(start, Math.min(300000, 30000 * Math.pow(2, retry++)));
+      setTimeout(start, Date.now() - backAt < 20000 ? 2000 : Math.min(300000, 30000 * Math.pow(2, retry++)));   // (just back from an app that still holds it: soon again)
     }
   }
   // a mic that says «on» but gives no frames (a WebView that never runs the tap) is said once in her report; so is a
