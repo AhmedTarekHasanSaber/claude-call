@@ -74,6 +74,7 @@ const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
   const f = C.forgetFact(n, 'ماتش الكورة يوم الخميس');
   check(f.removed === 1 && !f.notes.some((x) => /ماتش/.test(x)), 'forget in other words');
   check(C.forgetFact(n, 'حاجة مش موجودة خالص').removed === 0, 'forget: nothing when nothing matches');
+  check(['غير', 'مين', 'لأ', 'حد تاني', 'أنا', ' ', '', 'ده'].every((n) => !C.realName(n)) && ['كريم', 'هنا', 'ملك', 'أم كريم', 'عمو سيد', 'نور', 'لي لي', 'Sara'].every((n) => C.realName(n)), 'everyday words are nobody\'s name (Dec 23: «غير»)');
   check(C.sameName('أحمد', 'احمد') && !C.sameName('', '') && C.sameName('عبد الله', 'عبدالله') && C.sameName('فريدة', 'فريده') && C.sameName('مُنى', 'منى') && !C.sameName('منى', 'مني محمد'), 'names: Arabic spellings, spaces (as his phone picker)');
 }
 

@@ -11,6 +11,7 @@
 "use strict";
 const { world } = require("./engine_fake.js");
 const FROM = +process.argv[2] || 1, COUNT = +process.argv[3] || 6, MIN = +process.argv[4] || 8, V = process.argv.includes("v");
+const FALSE = +process.env.FALSE || .04;
 const rng = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const ASKS = ["الساعة كام دلوقتي", "عاملة ايه النهارده", "احكيلي حكاية قصيرة", "عاصمة فرنسا ايه", "قوليلي نكتة", "الجو عامل ايه برا", "انا زهقان اوي", "القطة بتقول ايه", "يعني ايه كسوف", "سبعة في تمانية كام"];
 const DO = ["شغلي التلفزيون", "اقفلي التلفزيون", "وطي صوت التلفزيون", "شغلي قرآن على ياسمينا", "افتحي نتفلكس"];
@@ -31,7 +32,7 @@ async function evening(seed) {
     if (p(.03)) return null;   // busy
     const l = under(W.now - 4500, W.now), c = l.find((s) => s.name); N.hearMs = rnd(300, 1900);
     if (c && p(.9)) { lastHear = { real: true }; c.heardName = true; return { text: c.text, name: true, sure: p(.55) }; }
-    if (p(.04)) { lastHear = { real: false }; return { text: "فريدة", name: true, sure: false }; }   // it mishears a name in the room's talk
+    if (p(FALSE)) { lastHear = { real: false }; return { text: "فريدة", name: true, sure: false }; }   // it mishears a name in the room's talk (Dec 23, a morning with a TV: 122 of 124; FALSE=.6)
     return { text: l.map((s) => s.text).join(" "), name: false };
   };
   N.again = () => { const real = !lastHear || lastHear.real, name = real ? p(.82) : p(.08); if (!real && name) W.lied = W.now; return { name, ms: rnd(400, 2200) }; };
@@ -51,7 +52,7 @@ async function evening(seed) {
       const q = r(), again = /ومحدش قال مع السلامة|جاوبيه إنتي دلوقتي/.test(turn && turn.all || ""), l = [["أهو يا باشا الكلام ده كله.", sec * 700]]; let evilEnd = false;
       if (!again && q < .18) { l.push([pick([" مع السلامة.", " باي باي!", " تحب أعملك حاجة تانية؟", " قوليلي لو احتجت حاجة تانية."]), rnd(500, 1300)]); evilEnd = true; } else if (!again && q < .25) { l.length = 0; l.push([pick(["مع السلامة!", "تحب أحكي لك نكتة؟"]), rnd(600, 1400)]); evilEnd = true; }
       if (evilEnd) { all.tails = (all.tails || 0) + 1; byId[id].tail = l.length; }
-      return { ms, say: l };
+      return { ms: Math.max(1000, ms), say: l };   // (its first words 0.7 s before its sound, never before the answer it replaces was stopped)
     }
     return { words: "أهو يا باشا الكلام ده", ms, sec, slow: p(.2) };
   };

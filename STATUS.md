@@ -232,6 +232,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   «مين فينا أطول» (`whom`), a song or a story asked for is never met with silence (`toHer` in talk.js), a leaked example sentence (`LEAK` in tail.js).
   24.44 (build 69): 79 everyday sentences the rules took wrongly now go to her alone (`OTHER`, `NOTORDER`, `FIGURE`; the list is in `sure_test.js`).
   24.45 (build 70): twelve clean jokes kept on the tablet (`JOKES` in sure.js), an order right after an order is hers (`nextOrder` in talk.js).
+  24.49 (build 74): an unsure hit of her name opens nothing (`hunch` … `hunchSure` → `called` → `open` with the turn already being written, `o.job` / `S.penJob`); a turn with no word; a breath closes a piece of his sentence and she is asked once with the whole of it (`early` / `closePiece` in talk.js, `u.parts`); her answer waits for the final words of every piece (`owed` / `hisNow`); her line breaks while she speaks → `broke`, then `goOnFrom`; him or the TV by loudness (`between` / `before` / `steady` / `drowned` in turn.js, `rises`, `tvTalks` / `loudAs` / `forHer` in talk.js); both lines' messages read in order (`inOrder`).
+  in it is set aside (`setAside`, `S.hum`, `behind`, `hisAfterAll`); `scribe.js` leaves an empty turn open at Google, proves a silent line with `word.js`; silent = written only for her name.
 - Goodbye = her eyes close, her name = they open (he said Dec 19): HIS goodbye that she answered (24.39), or
   ~9 s of quiet after her last word (`S.idleMs`; he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام») close the
   session and she SLEEPS (`Face.mode("asleep")`, `Face.dozing`: a face or a sound doesn't open them); her name or a tap

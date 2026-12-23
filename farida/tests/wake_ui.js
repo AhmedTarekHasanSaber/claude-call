@@ -264,7 +264,7 @@ async function askedHer(page) {
   await say(page, 900); await page.waitForTimeout(500);
   const nw = (await ws(page)).length;
   check(await page.evaluate(() => Talk.state !== 'idle'), 'a talk is open before the double tap');
-  await page.mouse.dblclick(640, 400); await page.waitForTimeout(500);
+  await page.mouse.dblclick(640, 400); await page.waitForTimeout(900);
   const sh = await page.evaluate(() => ({ silent: Shush.silent, state: Talk.state, orange: Face.isSilent }));
   check(sh.silent && sh.state === 'idle' && sh.orange, 'double tap → silent, the talk closed: ' + JSON.stringify(sh));
   await page.waitForTimeout(1700);
@@ -273,7 +273,7 @@ async function askedHer(page) {
   await say(page, 900); await page.waitForTimeout(300);
   check((await ws(page)).length === nw, 'silent: her name opens nothing');
   await page.waitForTimeout(1000);
-  await page.mouse.dblclick(640, 400); await page.waitForTimeout(700);
+  await page.waitForTimeout(700); await page.mouse.dblclick(640, 400); await page.waitForTimeout(900);
   check(await page.evaluate(() => !Shush.silent && !Face.isSilent && Talk.state === 'idle') && (await ws(page)).length === nw, 'double tap again → talking allowed, no talk opened by it');
 
   // 10. «صوريني»: 3-2-1, a photo from the front camera, saved to the Gallery through the bridge (never the NAS)
@@ -409,7 +409,7 @@ async function askedHer(page) {
     await recv(p2, { serverContent: { outputTranscription: { text: ' خمسة ونص' }, turnComplete: true } });
     await p2.waitForTimeout(200);
     await p2.evaluate(() => Talk.close('test')); await p2.waitForTimeout(600);
-    const tk = (n2.talks || []).filter((x) => x.path === 'farida/talk').map((x) => x.body);
+    const tk = (n2.talks || []).filter((x) => x.path === 'farida/talk' && x.body.lines.length).map((x) => x.body);   // (Dec 23: a talk with no word at all is told too, its times only)
     check(tk.length === 1 && tk[0].place === 'home' && JSON.stringify(tk[0].lines) === JSON.stringify([{ r: 'he', t: 'يا فريدة الساعة كام' }, { r: 'she', t: 'الساعة خمسة ونص' }]),
       'the talk she was awake for goes to her memory on the NAS: ' + JSON.stringify(tk).slice(0, 300));
     n2.hearDown = true; n2.said = 'كلام عادي';
@@ -584,7 +584,7 @@ async function askedHer(page) {
     await p3.waitForFunction(() => Talk.state === 'idle', null, { timeout: 12000 }).catch(() => {});
     const r1 = await p3.evaluate(() => ({ o: Talk.budget().openMs, nr: Talk.S.nr, st: Talk.state, end: Talk.S.lastEnd, hb: Talk.hb().nr }));
     r1.after = Date.now() - said0;
-    check(opened && r1.st === 'idle' && r1.end === 'no reply' && r1.after < 13000 && r1.o === r0.o && r1.nr === r0.nr + 1 && r1.hb === r1.nr,
+    check(opened && r1.st === 'idle' && r1.end === 'no reply' && r1.after < 15000 /* 10 s after her hello is over: the hum came over it, so she stopped, saw that it was nobody, and finished it */ && r1.o === r0.o && r1.nr === r0.nr + 1 && r1.hb === r1.nr,
       '22.4: a wake nobody answers: closed, 0 counted: ' + JSON.stringify({ opened, r0, r1 }));
     await p3.evaluate(() => { window.__live.auto = false; Talk.S.idleMs = 60000; }); await hears(p3, 'يا فريدة');
     // 22.4: three unanswered in the hour, nobody in front: her name opens nothing more (wc) until a face

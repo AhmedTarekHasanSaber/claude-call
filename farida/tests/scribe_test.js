@@ -6,9 +6,9 @@ const ok = (c, what) => { n++; if (!c) fails.push(name + ': ' + what); }, same =
 const ALL = [], it = (t, f) => ALL.push([t, f]);
 /** a room with nobody in front (her own engine opens nothing) and one Scribe of ours on its microphone */
 async function desk(x) {
-  const W = world({ face: 0 }); W.N.hear = () => ({ text: '', name: false }); W.win.Shush = { silent: true }; await W.run(4000); const E = W.Ears, log = [];
+  const W = world({ face: 0 }); W.N.hear = () => ({ text: '', name: false }); W.win.Shush = { silent: true }; W.win.FaridaAsleep = true; await W.run(4000); const E = W.Ears, log = [];
   const p = new W.win.FaridaScribe({ key: () => 'k', setup: () => ({ inputAudioTranscription: { languageCodes: ['ar-EG'] } }), frames: (a, b) => E.frames(a, b), oldest: () => E.oldest(), now: () => E.n, log: () => {},
-    onHint: (j, t) => log.push('~' + t), onDone: (j, t) => log.push('=' + t), onFail: (j) => log.push('!' + j.id) });
+    word: () => Int16Array.from({ length: 1600 }, () => 32100), onHint: (j, t) => log.push('~' + t), onDone: (j, t) => log.push('=' + t), onFail: (j) => log.push('!' + j.id) });
   let want = true; const beat = () => { p.tick(want); if (p.cur) p.push(E.n); W.later(beat, 100); }; beat();
   return { W, E, p, log, want: (v) => { want = v; }, ws: () => W.G.sockets.slice(-1)[0], done: () => log.filter((l) => l[0] === '=').map((l) => l.slice(1)) };
 }
@@ -16,21 +16,36 @@ async function desk(x) {
 async function turn(D, text, ms, tail) { const { W, E, p } = D, s = W.say(text, ms, -30); const j = p.begin(E.n); await W.run(ms + (tail == null ? 700 : tail)); if (p.end(E.n)) D.log.push('=(none)'); return j; }
 
 it('a turn: our marks, every frame once, the words so far while he speaks and the whole of them after', async () => {
-  const D = await desk(); await D.W.run(500); ok(D.p.ready, 'ready before anybody speaks'); const j = await turn(D, 'فريدة الساعة كام دلوقتي', 1700); ok(/الساعة كام دلوقتي/.test(j.hint) && j.hintAt > D.W.now - 700, 'whole before his turn is over: ' + j.hint);
+  const D = await desk(); await D.W.run(500); ok(D.p.ready, 'ready before anybody speaks'); const j = await turn(D, 'فريدة الساعة كام دلوقتي', 1700); ok(/^فريدة الساعة/.test(j.hint) && j.hintAt > D.W.now - 700, 'the words so far while he speaks (the last ones come later): ' + j.hint);
   await D.W.run(400); same(D.done(), ['فريدة الساعة كام دلوقتي'], 'his words'); const w = D.ws(); same(D.W.kindsOf(w).slice(0, 2).concat(D.W.kindsOf(w).slice(-1)), ['setup', 'start', 'end'], 'marks'); const f = w.frames; ok(f.every((x, i) => !i || x === f[i - 1] + 1), 'every frame once, in order');
   same(w.setup.realtimeInputConfig.automaticActivityDetection, { disabled: true }, 'Google decides no turn'); same(w.setup.generationConfig.responseModalities, ['TEXT'], 'it only writes');
 });
 it('a second turn before the first one’s words waits for them, then goes whole', async () => {
   const D = await desk(); D.W.G.penMs = 900; await D.W.run(500); await turn(D, 'اعملي شاي', 900, 300); await turn(D, 'وهاتي سكر', 900, 300); await D.W.run(2600); same(D.done(), ['اعملي شاي', 'وهاتي سكر'], 'both written, in order'); ok(!D.W.G.written.some((x) => x.lost), 'none lost at Google');
 });
-it('nobody spoke: over at once and left open, the next one goes on in it; a line that never wrote a word is tried anew', async () => {
-  const D = await desk(); await D.W.run(500); await turn(D, 'صباح الخير', 900); await D.W.run(400); const k = D.W.G.sockets.length; await turn(D, '', 700); same(D.done(), ['صباح الخير', '(none)'], 'nothing in it: known at its end'); await D.W.run(300);
+it('nobody spoke: over at once and left open at Google, what he says next goes on in it and is written whole', async () => {
+  const D = await desk(); await D.W.run(500); await turn(D, 'صباح الخير', 900); await D.W.run(400); const k = D.W.G.sockets.length; await turn(D, '', 700, 900); same(D.done(), ['صباح الخير', '(none)'], 'nothing in it: known at its end'); await D.W.run(300);
   await turn(D, 'الساعة كام', 1000); await D.W.run(500); same(D.done().slice(2), ['الساعة كام'], 'what he says next is written, its final words too'); same(D.W.G.sockets.length, k, 'the same line'); same(D.W.kindsOf(D.ws()).filter((x) => x === 'start').length, 2, 'in the turn left open');
   const L = await desk(); await L.W.run(500); await turn(L, 'صباح الخير', 900); await L.W.run(400); L.W.G.hintMs = 2200; await turn(L, 'هات الميه', 1100); same(L.done().slice(1), ['(none)'], 'a slow line: taken for a cough'); await L.W.run(2500); same(L.done().slice(2), ['هات الميه'], 'and his words after all');
-  const V = await desk(); await V.W.run(500); V.ws().dead = true; await turn(V, 'الساعة كام', 1000); await V.W.run(3500); same(V.done(), ['الساعة كام'], 'the dead line: his words on a new one'); same(V.W.G.sockets.length, 2, 'one more');
+  const F = await desk(); await F.W.run(500); await turn(F, 'صباح الخير', 900); await F.W.run(400); F.W.G.hintMs = 1500; F.W.say('هات الميه', 1100, -30); const j = F.p.begin(F.E.n); await F.W.run(1100 + 500); j.wait = 2600; ok(!F.p.end(F.E.n), 'told that he was loud in it: waited for'); await F.W.run(1500); same(F.done().slice(1), ['هات الميه'], 'and written');
+});
+it('a line that never wrote a word: ours goes into the empty turn. Written = it was the room; not = a dead line, and his words go to a new one', async () => {
+  const V = await desk(); await V.W.run(500); V.ws().dead = true; await turn(V, 'الساعة كام', 1000); same(V.done(), ['(none)'], 'nothing came'); await V.W.run(6500); same(V.done(), ['(none)', 'الساعة كام'], 'his words, from a new line'); same(V.W.G.sockets.length, 2, 'one more');
+  const D = await desk(); await D.W.run(500); await turn(D, '', 700, 900); await D.W.run(3500); same(D.W.G.written.filter((x) => x.ours).length, 1, 'tried once'); ok(D.p.wordMs > 0 && D.p.spoke, 'it writes: ' + D.p.beat()); same(D.W.G.sockets.length, 1, 'the same line'); await turn(D, 'الجو عامل ايه', 1100); await D.W.run(500); same(D.done(), ['(none)', 'الجو عامل ايه'], 'and what he says then');
+  await turn(D, '', 700, 900); await D.W.run(3500); same(D.W.G.written.filter((x) => x.ours).length, 1, 'not again: it writes'); D.W.say('', 1500, -30); const j = D.p.begin(D.E.n); await D.W.run(2200); j.loudMs = 1400; ok(D.p.end(D.E.n), 'loud, and not a word'); await D.W.run(3500); same(D.W.G.written.filter((x) => x.ours).length, 2, 'then once more');
+  const B = await desk(); await B.W.run(500); B.W.G.word = ''; await turn(B, '', 700, 900); await B.W.run(9500); ok(!B.p.down, 'one dead line: a new one'); await B.W.run(3000); same([B.p.wordBad, B.W.G.sockets.length, B.p.down], [2, 2, true], 'two in a row: it writes nothing now, somebody else hears him');
+  await B.W.run(29000); ok(!B.p.down && B.p.ready, 'tried again after half a minute'); await turn(B, 'الجو عامل ايه', 1100); await B.W.run(700); same(B.done().slice(-1), ['الجو عامل ايه'], 'and it writes again'); same(B.p.wordBad, 0, 'all is well');
+});
+it('the same words again: no final ones come, the ones so far count at once and the next turn gets a new line', async () => {
+  const D = await desk(); await D.W.run(500); await turn(D, 'يا فريدة', 700); await D.W.run(500); await turn(D, 'يا فريدة', 700); await D.W.run(900); same(D.done(), ['يا فريدة', 'يا فريدة'], 'both'); await D.W.run(600); same(D.W.G.sockets.length, 2, 'a new line'); await turn(D, 'الساعة كام دلوقتي', 1200); await D.W.run(400); same(D.done().slice(2), ['الساعة كام دلوقتي'], 'whole'); ok(/^2\.0\.0\./.test(D.p.beat()), 'nothing counted as late: ' + D.p.beat());
+  const L = await desk(); await L.W.run(500); await turn(L, 'يا فريدة', 700); await L.W.run(500); await turn(L, 'يا فريدة الساعة كام', 1500); await L.W.run(500); same(L.done(), ['يا فريدة', 'يا فريدة الساعة كام'], 'what Google left out is put back'); await turn(L, 'كام الساعة في لندن', 1500); await L.W.run(500); same(L.done().slice(2), ['كام الساعة في لندن'], 'also when it was only the last word');
+});
+it('calls that weren’t for her: one line does them all, and what he says next is written whole', async () => {
+  const D = await desk(); await D.W.run(500); for (let i = 0; i < 6; i++) { D.W.say(i % 2 ? 'كلام في التليفزيون ' + i : '', 1500, -34); D.p.begin(D.E.n); await D.W.run(1500); D.p.drop(); await D.W.run(i % 3 ? 3000 : 200); }
+  await turn(D, 'يا فريدة الجو عامل ايه', 1500); await D.W.run(700); same(D.done(), ['يا فريدة الجو عامل ايه'], 'nobody hears of the others'); same(D.W.G.sockets.length, 1, 'one line');
 });
 it('the final words never come: the ones so far count', async () => {
-  const D = await desk(); D.W.G.pen = () => null; await D.W.run(500); await turn(D, 'شغلي النور', 1000); await D.W.run(1200); same(D.done(), [], 'waited for'); await D.W.run(1000); same(D.done(), ['شغلي النور'], 'then taken'); ok(/^1\.0\.1\./.test(D.p.beat()), 'counted: ' + D.p.beat());
+  const D = await desk(); D.W.G.pen = () => null; await D.W.run(500); await turn(D, 'شغلي النور', 1000); await D.W.run(1200); same(D.done(), [], 'waited for'); await D.W.run(1000); same(D.done(), ['شغلي النور'], 'then taken'); await D.W.run(500); ok(/^2\.0\.1\./.test(D.p.beat()), 'counted, and a new line for what comes next: ' + D.p.beat());
 });
 it('the line breaks in the middle of his words: they go again from the first one; twice = somebody else hears him', async () => {
   const D = await desk(); await D.W.run(500); D.W.later(() => D.ws().drop(1011, 'internal'), 800); await turn(D, 'الجو عامل ايه بكرة', 1600); await D.W.run(1500); same(D.done(), ['الجو عامل ايه بكرة'], 'whole'); same(D.log.filter((l) => l[0] === '!'), [], 'nobody told');
@@ -41,6 +56,7 @@ it('the line breaks in the middle of his words: they go again from the first one
 it('waiting: a tiny silence each 50 s, a new line after 8 min between his turns, none when it isn’t wanted', async () => {
   const D = await desk(); await D.W.run(170000); same([D.W.G.sockets.length, D.W.kinds(D.ws()).filter((k) => k === 'audio').length], [1, 3], 'one line, a tick each 50 s (without it Google closed it after two minutes: measured)');
   await D.W.run(8 * 60000); same([D.W.G.sockets.length, D.W.G.sockets.filter((w) => w.readyState === 1).length], [2, 1], 'renewed'); D.want(false); await D.W.run(500); ok(!D.W.G.sockets.some((w) => w.readyState === 1), 'closed'); D.want(true); await D.W.run(500); await turn(D, 'مساء الخير', 900); await D.W.run(500); same(D.done(), ['مساء الخير'], 'and back');
+  await turn(D, '', 700); const k = D.W.G.sockets.length; await D.W.run(170000); same(D.W.G.sockets.length, k, 'a turn left open'); await D.W.run(15000); same(D.W.G.sockets.length, k + 1, 'a new line after 3 min of it');
 });
 it('the line was late: what he said meanwhile goes from her ring, faster than he spoke', async () => {
   const D = await desk(); D.want(false); await D.W.run(500); D.W.G.setupMs = 1500; await turn(D, 'فريدة شغليلي قرآن المغرب', 1900); await D.W.run(2600); same(D.done(), ['فريدة شغليلي قرآن المغرب'], 'whole, though it opened after him');
@@ -51,6 +67,17 @@ it('her name as those ears write it (her mind’s ear must know it, and never ta
   const no = ['مفيش فايدة', 'الجو حلو النهارده', 'نشرة الأخبار من القاهرة', 'خلاص كفاية كده', 'الفرقة دي جامدة', 'يا فاطمة تعالي', 'فردة الجزمة فين', 'والله العظيم'];
   for (const t of yes) ok(f(t), 'hers: ' + t); for (const t of no) ok(!f(t), 'not hers: ' + t);
   same(T.nameRight('يا فاريتا، قولي نكتة'), 'يا فريدة، قولي نكتة', 'written right'); same(T.nameRight('يا فايدة صوّريني'), 'يا فريدة صوّريني', 'written right'); same(T.nameRight('مفيش فايدة'), 'مفيش فايدة', 'left as it is');
+});
+
+it('its own thoughts after his words, and names for what is no word: left out', async () => {
+  const D = await desk(); await D.W.run(500); D.W.G.pen = (t) => t + '. * *Context:* The user is asking for a biscuit. * *Constraint:* The'; await turn(D, 'عايز بسكوتة', 900); await D.W.run(900); same(D.done().map((x) => x.replace(/[.\s]+$/, '')), ['عايز بسكوتة'], 'his words alone');
+  D.W.G.pen = (t) => t + ' <noise> [silence]'; await turn(D, 'هات المية', 900); await D.W.run(900); same(D.done()[1], 'هات المية', 'no word of ours'); D.W.G.pen = (t) => t + ' The user wants water'; await turn(D, 'شكرا ليكي', 900); await D.W.run(900); same(D.done()[2], 'شكرا ليكي', 'nor its story');
+});
+it('the end of what he said, again: Google sends no final words; the ones so far count, soon', async () => {
+  const D = await desk(); await D.W.run(500); await turn(D, 'فريدة الساعة كام', 1300); await D.W.run(900); const t0 = D.W.now; await turn(D, 'الساعة كام', 900, 360); await D.W.until(() => D.done().length > 1, 4000); same(D.done()[1], 'الساعة كام', 'his words'); ok(D.W.now - t0 - 900 < 1400, 'known ' + (D.W.now - t0 - 900) + ' ms after him');
+});
+it('her name was heard in it: closed at once, no word of it is waited for', async () => {
+  const D = await desk(); await D.W.run(500); D.W.G.hints = false; const s = D.W.say('فريدة تعالي', 900, -30), from = D.E.n; await D.W.run(1000); const j = D.p.begin(from); j.spoken = true; ok(D.p.end(D.E.n) === false, 'not nobody'); await D.W.run(500); same(D.done(), ['فريدة تعالي'], 'written ' + (D.W.now - s.to) + ' ms after him');
 });
 
 (async () => {

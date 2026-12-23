@@ -32,7 +32,7 @@
   /** silent now. `quiet`: she was already silent before the app restarted (no animation, orange at once). */
   S.on = function (why, quiet) {
     if (S.silent) return false;
-    S.silent = true; S.since = Date.now(); S.why = why || ""; S.shownAt = Date.now();
+    S.silent = true; S.since = Date.now(); S.why = why || ""; S.shownAt = Date.now(); S.ons++;
     store(S.since);
     try { window.Talk && Talk.hush && Talk.hush(); } catch (e) { log("hush: " + e.message); }
     try { window.Face && Face.silent(true, quiet); } catch (e) {}
@@ -43,7 +43,7 @@
   /** talking is allowed again (a touch). She smiles, the orange goes; she says nothing by herself. */
   S.off = function (why) {
     if (!S.silent) return false;
-    S.silent = false; S.lastOff = Date.now();
+    S.silent = false; S.lastOff = Date.now(); S.offs++; S.mins += Math.max(0, S.lastOff - (S.since || S.lastOff)) / 60000;
     store(0);
     try { window.Face && Face.silent(false); } catch (e) {}
     nat(false);
@@ -52,6 +52,8 @@
     log("resumed (" + (why || "?") + ")");
     return true;
   };
+  /** her heartbeat: times on . off . drummings . minutes silent (this one too) . people told she is silent */
+  S.beat = () => [S.ons, S.offs, S.drums, Math.round(S.mins + (S.silent && S.since ? (Date.now() - S.since) / 60000 : 0)), S.told || 0].join(".");
   /** a touch just ended her silence: a tap on her face must not also open a talk with «أيوه؟» */
   S.justResumed = () => Date.now() - S.lastOff < 700;
   /** a double tap just happened (or the first of two may be followed by a second): single-tap actions wait 330 ms and ask */
@@ -59,7 +61,19 @@
   S.doubleSoon = () => Date.now() - S.lastDouble < 700;
 
   // ---- a DOUBLE tap (two short, still taps ≤ 350 ms apart, near each other) anywhere on her screen = silent on / off
-  let down = null, lastTap = null, lastToggle = 0, fingers = 0, multiAt = 0;
+  // Dec 23: two, and no more. A child drums on her (27 taps on one poster in 50 s): silence went on and off at random, she stayed silent for hours and only
+  // wrote, and nobody knew why (26 calls by her name in one morning). A third tap within half a second of the two = nothing; five taps in a row, less than
+  // a second apart = drumming: she laughs, and is again what she was before it. In a talk she is hushed at once, and a third tap gives it back.
+  const QUIET_MS = 450, RUN_MS = 1000, MANY = 5;
+  let down = null, lastTap = null, fingers = 0, multiAt = 0, run = 0, runAt = 0, gap0 = 1e9, was0 = false, pend = 0, didAt = 0;
+  S.ons = 0; S.offs = 0; S.drums = 0; S.mins = 0;
+  const toggle = () => { pend = 0; if (S.silent) S.off("double tap"); else S.on("double tap"); };
+  const drumming = () => {
+    S.lastDouble = Date.now();   // (no single tap's «أيوه؟» out of it either)
+    if (run !== MANY) return;
+    S.drums++; log("drumming: nothing changes"); if (S.silent !== was0) { if (was0) S.on("as before"); else S.off("drumming"); }
+    try { if (window.Face) { Face.set("joy", 1200); Face.bounce(); } } catch (e) {}
+  };
   // night 1: his palm over her (peekaboo) or two fingers are never a «silent» double tap
   addEventListener("pointerdown", (e) => { if (e.isPrimary) fingers = 0; fingers++; if (fingers > 1) { multiAt = Date.now(); lastTap = null; } down = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
   // a stroke that travelled (a drawing that ends where it started) is never a tap
@@ -70,15 +84,18 @@
     if (fingers > 0 || Date.now() - multiAt < 900 || (e.pointerType === "touch" && (e.width || 0) > 70)) { down = null; lastTap = null; return; }
     const d = down; down = null;
     // build 8: taps on her drawing pad / the X-O board are for the game, never her «silent» double tap
-    if (e.target && e.target.closest && e.target.closest("[data-nodbl]")) { lastTap = null; return; }
+    if (e.target && e.target.closest && e.target.closest("[data-nodbl]")) { lastTap = null; run = 0; return; }
     if (!d || d.far || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 30) return;
     const now = Date.now(), p = lastTap;
     lastTap = { t: now, x: e.clientX, y: e.clientY };
-    if (!p || now - p.t > 350 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 90) return;
-    lastTap = null;
-    if (now - lastToggle < 900) return;   // a third tap isn't a second toggle
-    lastToggle = now; S.lastDouble = now;
-    if (S.silent) S.off("double tap"); else S.on("double tap");
+    const gap = now - runAt, before = gap0; gap0 = gap; runAt = now;
+    if (gap < RUN_MS) run++; else { run = 1; was0 = S.silent; }
+    if (gap < QUIET_MS && pend) { clearTimeout(pend); pend = 0; }   // a third one: it wasn't a double tap
+    if (gap < QUIET_MS && didAt && now - didAt < QUIET_MS && S.silent) S.off("three taps"); didAt = 0;
+    if (run >= MANY) return drumming();
+    if (!p || now - p.t > 350 || before < QUIET_MS || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 90) return;
+    S.lastDouble = now;
+    if (!S.silent && window.Talk && Talk.state === "open") { didAt = now; toggle(); } else pend = setTimeout(toggle, QUIET_MS);
   }, true);
 
   // ---- the app restarted while she was silent: still silent, orange before the first frame

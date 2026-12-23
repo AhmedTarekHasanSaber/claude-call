@@ -428,7 +428,7 @@ async function open(b, ctx, query, google) {
   await page.evaluate(() => { __tap(200, 700); });
   await wait(150);
   await page.evaluate(() => { __tap(205, 702); });
-  await wait(300);
+  await wait(700);
   const p11 = await page.evaluate(() => !!(window.Shush && Shush.silent));
   check(p11, '10: a real double tap is still «silent»');
   const hb = await page.evaluate(() => (window.Faces && Faces.status) ? Faces.status().tch : null);

@@ -319,6 +319,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   nas.noNet = true; nas.hearName = true;
   await page.evaluate(() => { window.__feed = { bat: { level: 62, charging: true, plugged: 'ac', temp: 31 }, net: { type: 'wifi', via: 'lan' }, mob: 0, lux: -1, t: Date.now() }; window.onNativeFeed(JSON.parse(FaridaNative.diag())); });
   await page.waitForTimeout(800);
+  await page.evaluate(() => { window.__here = Object.getOwnPropertyDescriptor(Faces, 'here'); Object.defineProperty(Faces, 'here', { configurable: true, get: () => 1 }); });   // somebody in front: with the internet off nobody else can say it was her name
   const ofl5 = await page.evaluate(async () => {
     const S = Talk.S; S.netDown = true; S.state = 'idle'; Talk.EARS.offUntil = 0; const ws0 = window.__ws.voices().length; window.__wsMode = 'dead';
     S.cand = { id: 'by', from: Ears.n - 30, at: Ears.n - 30, next: 1e9, lastTo: Ears.n - 30, wins: 0, token: false, sent: false, ended: false };
@@ -343,6 +344,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     const lt = Talk.WR.turns[Talk.WR.turns.length - 1] || {};
     return { tts: window.__nat.filter((x) => /^tts /.test(x)), games: S.oflGames || 0, n: Rps.n, last: lt.role + ':' + ((lt.parts || []).some((p) => p.functionCall) ? 'call' : ((lt.parts || [])[0] || {}).text) };
   });
+  await page.evaluate(() => Object.defineProperty(Faces, 'here', window.__here));
   nas.thinkTool = 'make_faces';   // cycle 32: «اعملي وشوش» with no internet
   const mf = await page.evaluate(async () => { const S = Talk.S, f0 = S.faces || 0; S.netDown = true; Talk.WR.busy = false; Talk.WR.turns.length = 0; await Talk.writeTalk('فريدة اعملي وشوش', true); return { faces: (S.faces || 0) - f0, last: (Talk.WR.turns.slice(-1)[0] || {}).role }; });
   check(mf.faces === 1 && mf.last === 'model', 'I5b: make_faces with no internet: ' + JSON.stringify(mf));
@@ -484,7 +486,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     return r;
   });
   check(wa.why === 'alone' && wa.alone === false, 'I10: no session made with nobody around: ' + JSON.stringify(wa));
-  check(wa.made && !wa.again && wa.ok && wa.ws1 === 1 && wa.only && wa.ws2 === 1 && wa.same && wa.st === 'open' && wa.used === 1 && /^\d+\.[1-9]\d*\.\d+\.[01]\.[\w-]+$/.test(wa.hb) && wa.lat.split('.').length === 3, 'I10: her name opens on the warm session: ' + JSON.stringify(wa));
+  check(wa.made && !wa.again && wa.ok && wa.ws1 === 1 && wa.only && wa.ws2 === 1 && wa.same && wa.st === 'open' && wa.used === 1 && /^\d+\.[1-9]\d*\.\d+\.[01]\.[\w-]+$/.test(wa.hb) && wa.lat.split('.').length === 5, 'I10: her name opens on the warm session: ' + JSON.stringify(wa));
   check(wa.tap, 'I10: a tap opens on the ready session too: ' + JSON.stringify(wa));
   check(wa.mic.dropped && wa.mic.made === false && wa.mic.why === 'mic' && wa.sil.dropped && wa.sil.made === false && wa.sil.why === 'silent', 'I10: the mic closed / silent: the unused session is dropped, none made: ' + JSON.stringify(wa));
   // I11. 24.9 («كل ما حد يقولها اعملي حاجه … تقول بعته»، «اكس او و مظهرش حاجه»، «مش عارفه تعمل اشكال بوشها مع الاطفال»):
@@ -534,7 +536,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   check(eq.keys === 'contextWindowCompression,generationConfig,realtimeInputConfig,tools' && eq.marks === true && eq.think === 0 && eq.lang === 'ar-EG' && eq.house && eq.noFlags
     && eq.names === 'play,draw,take_photo,show_screen,tv,people,send_command,desk,house_status,device_internet,stay_quiet', 'I14: her session: her 11 tools, the house\'s as the phone\'s, her turns marked by the tablet: ' + JSON.stringify(eq));
   check(!eq.missing.length && eq.prompt.egy && eq.prompt.name && eq.prompt.call && !eq.prompt.lock && !eq.prompt.end && !eq.prompt.long, 'I14: her instructions: short, in English for the model, every word of hers Egyptian, nothing of a call: ' + JSON.stringify(eq.missing) + ' ' + JSON.stringify(eq.prompt));
-  check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && zc.length === 2 && /زوتوبيا/.test(zc[0]) && /الكاميرات/.test(zc[1]) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 3, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
+  check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && zc.length === 2 && /زوتوبيا/.test(zc[0]) && /الكاميرات/.test(zc[1]) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 5, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
   // I16. night 1: her welcome grows with how long he was away
   const wk = await page.evaluate(() => [2 * 60000, 10 * 60000, 45 * 60000, 3 * 3600000 + 1].map((ms) => FaridaAlive.welcomeKind(ms)));
   check(JSON.stringify(wk) === JSON.stringify(['welcome', 'welcome', 'missed', 'balloons']), 'I16: her welcome grows with his time away: ' + JSON.stringify(wk));
@@ -578,7 +580,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   await page.evaluate(async () => { await Talk.loadConf(); Talk.close('test'); window.__live.auto = true; window.__live.heard = 'يا فريدة'; });
   check(nudgeOff === false && off2.length === 1, 'I15: his phone turned the nudge off: no nudge: ' + JSON.stringify([nudgeOff, off2.length, off2.slice(-1)]));
   const hgk = await page.evaluate(() => Talk.hb().hgk);   // the NAS and his phone's card («سرعة ردها») count the hangs from it
-  check(/^\d+\.\d+\.\d+\.\d+$/.test(hgk || ''), 'I15: her heartbeat counts the hangs for his phone (hgk): ' + JSON.stringify(hgk));
+  check(/^\d+(\.\d+){5}$/.test(hgk || ''), 'I15: her heartbeat counts the hangs for his phone (hgk): ' + JSON.stringify(hgk));
   // I12. 24.10 («يفتحلي الصور اللي اخدها للشخص ده … و يسمحلي امسح منهم»): each look carries its key to the NAS (lk), and a
   //      look his phone removed (the NAS's `drop`) goes from her too, never the last one
   const lk = await page.evaluate(() => {
@@ -730,7 +732,9 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     r.posters = document.querySelectorAll('#kids .pc').length; r.imgs = document.querySelectorAll('#kids .pc img').length;
     r.play = (await tv('cartoon_play', { number: 2 })).result;
     r.marked = (document.querySelector('#kids .pc.pick .n') || {}).textContent;
-    Kids.posters(Talk.S.kidsList); document.querySelector('#kids .pc[data-i="0"]').click(); await new Promise((ok) => setTimeout(ok, 300));
+    Kids.posters(Talk.S.kidsList); r.said = []; const pc = (i) => document.querySelector('#kids .pc[data-i="' + i + '"]');   // Dec 23: a child tapped one poster 27 times: one order, and her screen says it is on its way
+    for (let i = 0; i < 9; i++) { pc(i === 5 ? 1 : 0).click(); if (i === 4) r.said.push(document.querySelector('#kids .say').textContent, document.querySelector('#kids').classList.contains('go')); }
+    await new Promise((ok) => setTimeout(ok, 300)); r.more = Kids.more; r.free = !Kids.busy;
     r.pics = (await tv('cartoon_pictures', { number: 1 })).result;
     await new Promise((ok) => setTimeout(ok, 600)); r.slide = !!document.querySelector('#kids .slide.on');
     r.cams = (await tv('cameras_on')).result;
@@ -744,6 +748,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   const ops = (nas.devs || []).filter((o) => o.op !== 'net').map((o) => o.op + (o.what ? ':' + o.what : '') + (o.key ? ':' + o.key : ''));
   check(/1\) Moana/.test(kd.list) && /2\) Bluey/.test(kd.list) && kd.posters === 3 && kd.imgs === 2 && /Bluey/.test(kd.play) && kd.marked === 'Bluey', 'I13: posters on her screen, «number 2» plays: ' + JSON.stringify(kd));
   check(/صور/.test(kd.pics) && kd.slide && /البث/.test(kd.cams) && JSON.stringify(kd.asks) === '["cartoon","tv_cameras"]' && kd.tools, 'I13: pictures, the cameras on the TV, her tools: ' + JSON.stringify(kd));
+  check(kd.more === 8 && kd.free && /التلفزيون/.test(kd.said[0]) && kd.said[1] === true, 'I13: nine taps, one order to the TV: ' + JSON.stringify([kd.more, kd.free, kd.said]));
   check(kd.fx.every(Boolean) && kd.played >= 1 && /^\d+\.\d+\.\d+\.\d+$/.test(kd.hb), 'I13: the children\'s animations: ' + JSON.stringify(kd));
   check(JSON.stringify(ops) === JSON.stringify(['farida_kids', 'farida_kid_play:12', 'farida_kid_play:11', 'farida_kid_pics:11', 'act:live_on']), 'I13: what reached the NAS (a tapped poster plays): ' + JSON.stringify(ops));
   const perrs = await page.evaluate(() => FaridaPlug.errors.slice().concat(window.__perr));

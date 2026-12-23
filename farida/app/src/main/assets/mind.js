@@ -150,7 +150,7 @@
     sync: sync,
     /** talk.js: a talk ended (she was awake): its transcript to the NAS (queued when the NAS can't take it now) */
     talked: function (t) {
-      if (!t || !arr(t.lines).some(function (x) { return x.r === "he"; })) return false;
+      if (!t || (!arr(t.lines).some(function (x) { return x.r === "he"; }) && !arr(t.log).length)) return false;   // (Dec 23: no word of his written down: its times still go, for the reader of the talks)
       var o = { lines: arr(t.lines).map(function (x) { return { r: x.r, t: str(x.t).trim().slice(0, 600) }; }).filter(function (x) { return x.t; }), who: arr(t.who).slice(0, 6),
         place: t.place === "office" ? "office" : "home", mins: Math.round((+t.mins || 0) * 10) / 10 };
       if (arr(t.log).length) o.log = arr(t.log).slice(0, 90).map(function (x) { return str(x).slice(0, 60); });   // Dec 22: when each thing happened (codes, never a word)

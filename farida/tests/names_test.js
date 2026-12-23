@@ -11,4 +11,6 @@ for (const f of files) {
     const s = seen.get(d); n++; if (s.has(m[1])) bad.push(path.basename(f) + ":" + (i + 1) + " " + m[1] + " is already at line " + s.get(m[1])); s.set(m[1], i + 1);
   });
 }
-for (const b of bad) console.log(" - " + b); console.log(bad.length ? bad.length + " of " + n + " failed" : "no errors (" + n + " functions)"); process.exit(bad.length ? 1 : 0);
+// … and no statement was swallowed by a comment put before it on its line (Dec 23: «// what these are S.hangs = 0;», a count that was never a number)
+for (const f of files) fs.readFileSync(f, "utf8").split("\n").forEach((l, i) => { const m = /[;{}]\s*\/\/(?!.*["'`]\s*[+,)]).*[^\s«(`"'] [A-Za-z_$][\w.$]* = [^=;]+;\s*$/.exec(l); n++; if (m) bad.push(path.basename(f) + ":" + (i + 1) + " a statement inside a comment: " + l.slice(-70)); });
+for (const b of bad) console.log(" - " + b); console.log(bad.length ? bad.length + " of " + n + " failed" : "no errors (" + n + " functions and lines)"); process.exit(bad.length ? 1 : 0);

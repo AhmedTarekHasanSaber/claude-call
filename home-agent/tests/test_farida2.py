@@ -866,6 +866,12 @@ class Farida2(unittest.TestCase):
         self.assertFalse(any("سامي" in d or "الجو" in d for d in self.diag))         # never in a log
         agent._mind_pending_save(); agent._mind.update(talks=[], heard=[], past=[], loaded=False); agent._mind_pending_load()
         self.assertEqual((len(agent._mind["past"]), len(agent._mind["talks"])), (1, 1))   # an update of the agent keeps them
+        # Dec 23: a talk with none of his words (never written down, or she was silent) is there too, its times only; it is never digested, 20 at most
+        for i in range(25): self.assertEqual(self.req("/farida/talk", {"who": [], "lines": [], "mins": .5, "log": [f"{i} open-written-silent", "900 named-3"]})[1], {"ok": True, "kept": False})
+        self.req("/farida/talk", {"who": [], "lines": []})                                  # nothing at all: nothing kept
+        self.assertEqual((len(agent._mind["past"]), len(agent._mind["talks"])), (21, 1))
+        v = json.loads(agent.farida_cmd("talks 40"))["talks"]; self.assertEqual(len(v), 22)
+        self.assertEqual((v[1]["log"], v[1]["lines"]), (["24 open-written-silent", "900 named-3"], []))
 
     def test_mind_uses_the_models_google_gives(self):
         """Dec 22: no digest all day, the four names here were gone or used up: now Google's own list for her key, the full
@@ -924,8 +930,8 @@ class Farida2(unittest.TestCase):
 
     def test_heartbeat_keeps_newer_keys(self):
         """build 24 / 24.3 / 24.4: the tablet's offline voice, offline answers, silent written answers, the sky reach the NAS"""
-        t = agent._farida_pairs("tts:ar-xa.ok,ofl:2.1.1,oby:nas,silw:3,sky:rain.4.0,cutw:2.1.0,rty:1,zzz:1", agent._FARIDA_TK)
-        self.assertEqual(t, {"tts": "ar-xa.ok", "ofl": "2.1.1", "oby": "nas", "silw": "3", "sky": "rain.4.0", "cutw": "2.1.0", "rty": "1"})
+        t = agent._farida_pairs("tts:ar-xa.ok,ofl:2.1.1,oby:nas,silw:3,shu:2.1.4.35.1,sky:rain.4.0,cutw:2.1.0,rty:1,zzz:1", agent._FARIDA_TK)
+        self.assertEqual(t, {"tts": "ar-xa.ok", "ofl": "2.1.1", "oby": "nas", "silw": "3", "shu": "2.1.4.35.1", "sky": "rain.4.0", "cutw": "2.1.0", "rty": "1"})
 
     def test_think_without_internet(self):
         """build 24 p3 («تفهم وترد من غير نت»): the NAS answers what it knows by itself, else the Dynabook's ollama, else
@@ -1710,6 +1716,16 @@ class Farida2(unittest.TestCase):
             self.assertEqual((r["ok"], played, ev), (True, ["122"], ["tv_resume"]))
             self.ctl_op({"op": "farida_kid_play", "key": "11"}); self.assertEqual(played[-1], "11")
             self.assertFalse(self.ctl_op({"op": "farida_kid_play", "key": "99"})["ok"])
+            # Dec 23: a child tapped one poster 27 times in 50 s: one order to the TV, everybody the same answer; the last other one chosen is opened after it
+            played.clear(); agent._kid_go.update(key="", res="", at=0.0); res, ok = [], {"r": "✓ شغال"}
+            with mock.patch.object(agent, "plex_resume", lambda rk, o=0: (time.sleep(.25), played.append(rk), ok["r"])[2]):
+                def tap(k): res.append((k, agent.farida_kid_play(k)))
+                th = [threading.Thread(target=tap, args=("11",)) for _ in range(9)]; [t.start() for t in th]; time.sleep(.05)
+                th += [threading.Thread(target=tap, args=(k,)) for k in ("13", "12")]; th[-2].start(); time.sleep(.02); th[-1].start(); [t.join(5) for t in th]
+                self.assertEqual(played, ["11", "122"]); self.assertEqual([r for k, r in res if k == "11"], ["✓ شغال"] * 9)
+                ok["r"] = "فتحت صفحته في Plex على التلفزيون بس ما اشتغلش، دوس تشغيل"; time.sleep(.01); agent._kid_go["at"] = 0.0
+                agent.farida_kid_play("11"); agent.farida_kid_play("11"); self.assertEqual(played, ["11", "122", "11", "11"])   # it didn't play: another tap tries again
+            agent._kid_go.update(key="", res="", at=0.0)
         agent._kids.update(at=0.0, list=[], posters={})
 
     def test_look_pictures_of_looks_let_go_are_swept(self):

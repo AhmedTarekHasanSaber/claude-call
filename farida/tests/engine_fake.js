@@ -78,7 +78,7 @@ function world(o) {
     createBiquadFilter() { return { frequency: {}, connect() {} }; } resume() { this.state = "running"; this.thaw(); return Promise.resolve(); } close() { this.state = "closed"; return Promise.resolve(); } }
 
   // ---- Google Live
-  const G = W.G = { sockets: [], openMs: 250, setupMs: 60, refuse: null, answer: () => ({ words: "أهو يا باشا", ms: 900, sec: 1.2 }), kick: () => ({ words: "أيوه؟", ms: 700, sec: .8 }), toolBack: () => null, turns: [], written: [], pen: null, penMs: 280, hintMs: 150, hints: true, ans: 0 };
+  const G = W.G = { sockets: [], openMs: 250, setupMs: 60, refuse: null, answer: () => ({ words: "أهو يا باشا", ms: 900, sec: 1.2 }), kick: () => ({ words: "أيوه؟", ms: 700, sec: .8 }), toolBack: () => null, turns: [], written: [], pen: null, word: "عملت إيه النهاردة", penMs: 280, hintMs: 600, hints: true, ans: 0 };
   class WS {
     constructor(url) { this.url = url; this.readyState = 0; this.sent = []; this.turn = null; this.frames = []; this.n = 0; G.sockets.push(this); later(() => { if (this.readyState === 0) { this.readyState = 1; if (this.onopen) this.onopen(); } }, G.openMs); }
     back(m, ms) { later(() => { if (this.readyState === 1 && this.onmessage) this.onmessage({ data: JSON.stringify(m) }); }, ms || 0); }
@@ -87,25 +87,36 @@ function world(o) {
     get model() { return this.setup ? this.setup.model.replace("models/", "") : ""; }
     get pen() { return /transcribe/.test(this.model); }
     get old() { return /2\.5/.test(this.model); }   // the phone's voice
-    /** the transcription (measured Dec 22): the words so far every 0.25 s, ~0.15 s behind him; the whole 0.28 s after the
-     *  turn's end; nothing at all when nobody spoke; a turn that starts before those final words is never written */
+    /** the transcription (measured Dec 22 and 23): the words so far every 0.25 s, the last one 0.2-1.5 s behind him (they go on coming after the
+     *  turn's end till the final ones: 24 real phrases); the whole 0.28 s after the turn's end; a turn that starts before those final words is never written. A turn closed with nothing in it: what comes right after it is
+     *  lost, and the next one's final words never come; left open it harms nothing. What the turn before ended with is left out of the final
+     *  words when he starts with it; the same words again (or only their beginning) get no final ones, nor does the next turn after that */
     write(m) {
       const ri = m.realtimeInput; if (!ri) return;
-      if (ri.activityStart) { this.k0 = this.frames.length; this.lost = !!this.due || W.now - (this.noneAt || -1e9) < 700; this.numb = this.noneAt != null; this.hintAt = 0; return; }
+      if (ri.activityStart) { this.no = (this.no || 0) + 1; this.fin = false; this.k0 = this.frames.length; this.ours = ""; this.lost = !!this.due || W.now - (this.noneAt || -1e9) < 700; this.numb = this.numb || this.noneAt != null; this.hintAt = 0; return; }
       if (ri.audio) {
-        const b = Buffer.from(ri.audio.data, "base64"), p = new Int16Array(b.buffer, b.byteOffset, b.length >> 1); for (let i = 0; i < p.length; i += 320) if (p[i]) this.frames.push(W.unmark(p[i]));
-        if (this.lost || this.k0 == null || W.now - this.hintAt < 250) return;
-        this.hintAt = W.now; const got = new Set(this.frames.slice(this.k0)), l = [];
-        for (const s of segs) if (!(this.told && this.told.has(s))) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } const w = String(s.text).split(" "), n = Math.floor(w.length * k / all + .15); if (n) l.push(w.slice(0, n).join(" ")); }
-        if (l.length && G.hints !== false) this.back({ serverContent: { interimInputTranscription: { text: l.join(" ") } } }, G.hintMs);
-        return;
+        const b = Buffer.from(ri.audio.data, "base64"), p = new Int16Array(b.buffer, b.byteOffset, b.length >> 1);
+        if (p[0] >= 32000) { this.ours = G.word; this.back({ serverContent: { interimInputTranscription: { text: G.word } } }, 500); return; }   // a word of ours (scribe.js _prove)
+        for (let i = 0; i < p.length; i += 320) if (p[i]) this.frames.push(W.unmark(p[i]));
+        if (this.lost || this.k0 == null) return;
+        const wait = 250 - (W.now - this.hintAt); if (wait <= 0) return this.hint();
+        if (!this.hintT) this.hintT = later(() => { this.hintT = null; if (this.k0 != null) this.hint(); }, wait); return;   // (a second of it at once: the words of its end are written too)
       }
       if (ri.activityEnd) {
-        const lost = this.lost; this.lost = false; const h = lost ? [] : this.hear(), t = h.map((s) => s.text).join(" "); this.k0 = null; G.written.push({ at: W.now, text: t, lost, frames: this.frames.slice() }); if (!t) { this.noneAt = W.now; return; }   // a turn closed with nothing in it: the next one's final words never come (measured)
+        if (this.hintT && this.k0 != null && !this.lost) this.hint();
+        const lost = this.lost; this.lost = false; const h = lost ? [] : this.hear(this.k0), t = h.map((s) => s.text).concat(this.ours || []).filter(Boolean).join(" "); this.k0 = null; G.written.push({ at: W.now, text: t, lost, frames: this.frames.slice(), ours: !!this.ours }); if (!t) { this.noneAt = W.now; return; }
+        const a = (this.said || "").split(" "), b = t.split(" "); let k = Math.min(a.length, b.length); while (k && a.slice(-k).join(" ") !== b.slice(0, k).join(" ")) k--; this.said = t;
         if (this.numb) { this.numb = false; this.noneAt = null; return; }
-        const r = G.pen ? G.pen(t, this) : t; if (r == null) return;
-        this.due = true; later(() => { this.due = false; }, G.penMs); this.back({ serverContent: { inputTranscription: { text: r } } }, G.penMs);
+        if (k === b.length || a.slice(0, b.length).join(" ") === t) { this.numb = true; return; }
+        const r = G.pen ? G.pen(t, this) : b.slice(k).join(" "); if (r == null) return;
+        this.due = true; later(() => { this.due = false; this.fin = true; }, G.penMs); this.back({ serverContent: { inputTranscription: { text: r } } }, this.ours ? 900 : G.penMs);
       }
+    }
+    /** the words so far */
+    hint() {
+      this.hintAt = W.now; const got = new Set(this.frames.slice(this.k0)), l = [];
+      for (const s of segs) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } const w = String(s.text).split(" "), n = Math.floor(w.length * k / all + .15); if (n) l.push(w.slice(0, n).join(" ")); }
+      const no = this.no; if (l.length && l.join("") && G.hints !== false) later(() => { if (this.no === no && !this.fin) this.back({ serverContent: { interimInputTranscription: { text: l.join(" ") } } }); }, G.hintMs);
     }
     /** she is asked in writing: his words (or, between brackets, what the app tells her). While she still makes an answer it waits for its end */
     asked(parts) {
@@ -125,19 +136,20 @@ function world(o) {
         const burst = 1200, when = (ms) => (ms <= burst ? 0 : (ms - burst) / 3), all = pcm.length / 24; if (a.tools) go({ toolCall: { functionCalls: a.tools.map((x, i) => ({ id: "f" + id + "-" + i, name: x.name, args: x.args || {} })) } }, t0 + (a.toolMs || 0));
         for (let ms = 0, d = Math.min(all, 960); ms < all; ms += d, d = 40) { const p = Int16Array.from(pcm.slice(ms * 24, (ms + d) * 24)); p[p.length - 1] = id; go({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.from(p.buffer).toString("base64") } }] } } }, t + when(ms)); }
         a.say.forEach(([w], i) => String(w).match(/\s*\S+/g).forEach((x, j) => go({ serverContent: { outputTranscription: { text: x } } }, i ? t + when(Math.max(0, at[i] - 200 + (a.shift || 0))) + 1 + j : t - 700 + 40 * j)));
-        const end = Math.max(t + when(all) + 30, t + all - 100); if (!a.tools) { go({ serverContent: { turnComplete: true } }, end); later(() => { if (this.speaking === id) { this.speaking = 0; const w = this.wait || []; this.wait = []; for (const x of w) this.asked(x); } }, end + 5); }
+        const end = Math.max(t + when(all) + 30, t + all - 100); if (!a.tools) { go({ serverContent: { generationComplete: true } }, t + when(all) + 10); go({ serverContent: { turnComplete: true } }, end); later(() => { if (this.speaking === id) { this.speaking = 0; const w = this.wait || []; this.wait = []; for (const x of w) this.asked(x); } }, end + 5); }
         return id;
       }
       if (a.tools) go({ toolCall: { functionCalls: a.tools.map((x, i) => ({ id: "f" + id + "-" + i, name: x.name, args: x.args || {} })) } }, a.toolMs == null ? t : t0 + a.toolMs);
       const k = Math.round((a.sec || 0) / .2), gap = a.slow ? 160 : 60;
       for (let i = 0; i < k; i++) { const p = new Int16Array(4800); p.fill(2000); p[4799] = id; go({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.from(p.buffer).toString("base64") } }] } } }, t + i * gap); }
       if (a.words) go({ serverContent: { outputTranscription: { text: a.words } } }, t + 10);
+      if (k && !a.tools) go({ serverContent: { generationComplete: true } }, t + k * gap);
       const end = this.old ? Math.max(t + k * gap + 30, t + (a.sec || 0) * 1000 - 100) : t + k * gap + 30;   // the phone's voice says «done» about when its sound is over (measured)
       if (a.done !== false && !(this.old && a.tools)) { go({ serverContent: { turnComplete: true } }, end); if (this.old) later(() => { if (this.speaking === id) { this.speaking = 0; const w = this.wait || []; this.wait = []; for (const x of w) this.asked(x); } }, end + 5); }
       return id;
     }
-    hear() {   // what he said, from the frames that came: a sentence counts when ≥ 60 % of its loud frames were sent
-      const got = new Set(this.frames), out = [];
+    hear(k0) {   // what he said, from the frames that came (k0: since that one, the transcription's own turn: the same sound again is written again): a sentence counts when ≥ 60 % of its loud frames were sent
+      const got = new Set(k0 == null ? this.frames : this.frames.slice(k0)), out = []; if (k0 != null) this.told = new Set();
       for (const s of segs) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } if (all && k / all >= .6 && !this.told.has(s)) { out.push(s); this.told.add(s); } }
       return out;
     }
@@ -206,6 +218,7 @@ function world(o) {
   win.Senses = any({ cam: "on", get seenAt() { return W.face ? win.performance.now() : W.seenAt == null ? -1e9 : W.seenAt; } });
   W.eyesLog = []; win.Face = any({ talk() {}, get mode() { return ""; }, MOODS: ["love", "happy", "wink"], moods: () => ["love", "happy", "wink", "funny"], names: [] });
   W.mind = []; win.Mind = any({ status: () => ({ f: 0, h: 0, s: 0 }), note: () => W.mindNote || "", whoIds: () => ["p1"], place: () => "home", keepHeard: () => false, talked: (x) => { W.mind.push(JSON.parse(JSON.stringify(x))); } });
+  win.FaridaWord = { pcm: () => Int16Array.from({ length: 1600 }, () => 32100) };   // word.js: a word of ours (write() above knows it)
   win.MindCore = CORE;   // mind.js's own (a stand-in here with other names for its fields hid that a broken line forgot the talk, Dec 22)
   if (o.before) o.before(win, W);
   vm.createContext(win);

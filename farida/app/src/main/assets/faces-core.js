@@ -159,8 +159,13 @@
   // 24.5: spaces don't count either («عبد الله» = «عبدالله»), the same as his phone's picker (farida-mobile UI 279)
   const sameName = (a, b) => { const x = norm(a).replace(/ /g, ""), y = norm(b).replace(/ /g, ""); return !!x && x === y; };
 
+  // Dec 23: «غير» was kept as a guest's name: everyday words that are nobody's («هنا»، «ملك»، «نور»، «غريب» are people's)
+  const NONAME = new Set(("غير حد مين انا انت انتي انتو احنا هو هي هما ده دي دول كده لا لأ ايوه اه مش بس طب طيب يلا تاني تانيه واحد واحده شخص ضيف ضيفه بنت ولد راجل ست ناس محدش اسم اسمي اسمه اسمها معرفش " +
+    "مجهول معروف حاجه حاجات هناك دلوقتي النهارده بكره امبارح اللي علشان عشان عايز عايزه عاوز عاوزه ليه ايه فين ازاي كام امتي قولي قول بصي بص تعالي خلاص ماشي شكرا صح غلط اهو اهي كمان برضه برضو يعني").split(" ").map(norm));
+  const realName = (n) => norm(n).split(" ").some((w) => w.length > 1 && !NONAME.has(w));
+
   const api = { SAME, TEMPLATE, MAX_EMB, MAX_NOTES, detectInput, decode, nms, iou, similarity, align, embedInput, unit, cosine, round4,
-    match, addEmb, lookKey, clear, addFact, forgetFact, norm, sameName, lmPoints };
+    match, addEmb, lookKey, clear, addFact, forgetFact, norm, sameName, realName, lmPoints };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.FacesCore = api;
 })(typeof self !== "undefined" ? self : this);

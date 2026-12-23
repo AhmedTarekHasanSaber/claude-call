@@ -390,6 +390,9 @@
   async function drop(id) { try { await idb("readwrite", (st) => st.delete(id)); } catch (e) {} }
   async function loadStore() {
     try { S.people = ((await idb("readonly", (st) => st.getAll())) || []).map(clean); } catch (e) { S.people = []; log("store: " + e); }
+    for (const p of S.people) if (!p.unk && p.role !== "owner" && !C.realName(p.name)) {   // a word taken for a name: their looks stay, the name goes (she asks again, or he writes it on his phone)
+      p.name = UNK_NAME; p.unk = 1; p.name_at = Math.floor(Date.now() / 1000); changed(p); log("not a name: a person without one again");
+    }
   }
   /** something about the people changed: the store now, the NAS backup in 5 s (new looks / seen times: every 10 min; the
    *  NAS keeps those in its memory and writes them to its disk at most every 30 min) */
@@ -774,6 +777,7 @@
     if (name === "meet") {
       const nm = String(a.name || "").replace(/^\s*(انا|أنا|اسمي)\s+/, "").replace(/[«»"]/g, "").trim().slice(0, 40);
       if (!nm) return { result: "قولي الاسم اللي قاله بس." };
+      if (!C.realName(nm)) return { result: `«${nm}» مش اسم حد: ماتسجّليش حاجة، واسأليه اسمه إيه في جملة قصيرة.` };
       const pol = S.police && S.tracks.find((x) => x.tid === S.police.tid);
       const t = pol || S.tracks.filter((x) => (!x.pid || (byId(x.pid) || {}).unk) && x.embs.length).sort((a2, b) => b.box.w - a2.box.w)[0];
       if (!t || !t.embs.length) return { result: "مش شايفة وش حد جديد قدامي دلوقتي. خليه يبص للتابلت ثانية وبعدين نادي people بـ meet تاني." };

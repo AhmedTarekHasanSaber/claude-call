@@ -55,7 +55,8 @@ module.exports = () => {
     close() { if (this.readyState !== 3) this.shut(1000, ''); }
   }
   window.WebSocket = FakeWS;
-  window.__ws.voices = () => window.__ws.filter((w) => !w.pen); window.__ws.pens = () => window.__ws.filter((w) => w.pen);
+  window.__ws.voices = () => window.__ws.filter((w) => !w.pen && w.sent.length);   // (one that said nothing yet: nobody knows whose it is)
+  window.__ws.pens = () => window.__ws.filter((w) => w.pen);
   window.__ws.talk = () => { const l = window.__ws.filter((w) => !w.waiting && !w.pen); return l.sort((a, b) => a.taken - b.taken)[l.length - 1] || null; };
   /** what a socket was told (texts of its clientContent and realtimeInput.text), one string */
   window.__ws.told = (w) => (w ? w.sent : []).map((m) => (m.clientContent ? m.clientContent.turns.map((t) => t.parts.map((p) => p.text || (p.inlineData ? '[' + p.inlineData.mimeType + ']' : '')).join(' ')).join(' ') : m.realtimeInput && m.realtimeInput.text) || '').filter(Boolean).join('\n');

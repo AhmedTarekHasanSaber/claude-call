@@ -8361,6 +8361,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "act",   # 24.7: the last of his phone's commands she carried out (farida_act ids)
                "rty",   # 24.6: talks that dropped (or failed to connect) and came back at once
                "cutw",   # 24.5: why her voice was cut: his turn still going . he talked over her . nothing of his sent
+               "shu",   # Dec 23: her silence: times on . off . drummings on her screen that changed nothing . minutes . people told
                "tts", "ofl", "oby", "silw",   # build 24 p3: the tablet's offline voice, answers with no internet (asked.ok.said, by), 24.3: names answered in writing while silent
                "sky",   # 24.4 (sky.js): the sky behind her eyes . her eye reactions to it . lightning flashes
                "tn",   # Dec 22: his turns . her answers . kept quiet . no answer . cut at 12 s . goodbyes . asks too garbled to do
@@ -9830,7 +9831,19 @@ def farida_kid_pics(key):
         except Exception: pass
     return {"key": x["key"], "title": x["title"], "pics": pics[:4]}
 
+_kid_go = {"in": threading.Lock(), "lock": threading.Lock(), "n": 0, "key": "", "res": "", "at": 0.0}
 def farida_kid_play(key):
+    """One order to the TV at a time (Dec 23: a child tapped one poster 27 times in 50 s: 27 orders at once, each pressing «play» over
+    the others, and none played): the same film again while it opens, or in the 20 s after it played, gets the same answer; another
+    one waits for the first to land, and only the last one chosen is opened."""
+    k, t0 = str(key), time.time()
+    with _kid_go["in"]: _kid_go["n"] += 1; me = _kid_go["n"]
+    with _kid_go["lock"]:
+        if _kid_go["key"] == k and (t0 < _kid_go["at"] or (_kid_go["res"].startswith("✓") and t0 - _kid_go["at"] < 20)): return _kid_go["res"]
+        if me != _kid_go["n"]: return "اختاروا غيره"
+        r = _farida_kid_play(k); _kid_go.update(key=k, res=r, at=time.time()); return r
+
+def _farida_kid_play(key):
     """play one on the TV (a show: its next unwatched episode, else a random one) → what really happened"""
     x = next((i for i in _kids_all() if i["key"] == str(key)), None)
     if not x: return "مش لاقية الفيلم ده في Plex"
@@ -10435,6 +10448,7 @@ MIND_DAY_MAX, MIND_TALK_WAIT, MIND_TALK_GAP, MIND_HEARD_GAP = 40, 90, 5 * 60, 3 
 MIND_LESSONS_N = 25
 MIND_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
 MIND_PAST_N = 60
+MIND_BARE_N = 20   # of them, talks with none of his words
 _PID = re.compile(r"[A-Za-z0-9_\-]{1,64}")
 _mind = {"lock": threading.RLock(), "talks": [], "heard": [], "store": None, "dirty": False, "last": 0.0, "day": "", "n_day": 0,
          "off_until": 0.0, "err": "", "model": "", "res": "", "talk_end": 0.0, "night": "", "loaded": False, "past": [], "skip": {}}
@@ -10738,10 +10752,17 @@ def farida_talk_in(obj):
         if not isinstance(l, dict) or l.get("r") not in ("he", "she"): continue
         t = _mind_txt(l.get("t"), 600)
         if t: lines.append({"r": l["r"], "t": t})
-    if not any(l["r"] == "he" for l in lines): return 200, {"ok": True, "kept": False}
     try: mins = max(0.0, min(60.0, float(obj.get("mins") or 0)))
     except (TypeError, ValueError): mins = 0.0
     now = time.time()
+    if not any(l["r"] == "he" for l in lines):   # none of his words were written down, or she was silent (Dec 23): when things happened, for the reader of `house farida talks` only
+        if _talk_log(obj.get("log")):
+            with _mind["lock"]:
+                bare = [x for x in _mind["past"] if x.get("bare")]
+                _mind["past"] = [x for x in _mind["past"] if not (len(bare) >= MIND_BARE_N and x is bare[0])] + [{
+                    "at": now, "who": _mind_ids(obj.get("who"), _mind_people_names()), "place": "office" if obj.get("place") == "office" else "home",
+                    "lines": lines, "mins": round(mins, 1), "log": _talk_log(obj.get("log")), "bare": 1}]
+        return 200, {"ok": True, "kept": False}
     with _mind["lock"]:
         known = _mind_people_names()
         who = _mind_ids(obj.get("who"), known)

@@ -28,7 +28,8 @@
 // (Google's side with made-up sentences: home-agent/live_bench.py; her own talks: `house farida talks`):
 //  - a session is ready while someone is around (WARM), so her name finds it connected; every talk starts fresh
 //  - only HIS turns go to Google, marked by the tablet (turn.js: activityStart / activityEnd), never the room between them
-//  - her name is heard twice before a sound of hers comes out (S.doubt: her NAS again, or Google's own words)
+//  - her name is heard twice before a sound of hers comes out (S.doubt: her NAS again, or Google's own words). Since Dec 23 before
+//    anything opens at all (S.hunch: 122 of a morning's 124 were the TV, and each kept her busy while somebody really called)
 //  - nothing but him makes her talk: what she only has to know goes as a silent note, what she has to say waits for a gap
 //  - the code ends a talk, not the model: no end_call, no goodbyes that nobody asked for
 //  - short instructions and 13 tools of her own (voice-tablet.js)
@@ -112,6 +113,8 @@
     turns: 0, answers: 0, quiets: 0, noAns: 0, caps: 0, byes: 0, late: 0,
     // her name heard once (quickly): her sound and her tools wait for the second hearing; counted yes / no / trusted
     doubt: false, again: "", hushed: false, dbtEnd: false, dbt: { yes: 0, no: 0, trust: 0 }, aside: {}, toHear: null, hearFrom: 0, nowAt: 0, lisN: 0, roomN: 0, waited: [], ready: false,
+    // Dec 23: maybe her name (nothing is open yet), a noise that goes on behind her (S.hum: a turn with no word in it), their counts
+    hunch: null, hunches: 0, wrongAt: [], talkAt: [], loose: 0, noisy: false, herLast: "", tvLv: null, callLv: null, tvN: 0, herN: 0, looked: 0, penJob: null, penAt: 0, hum: null, hums: 0, humLv: null, humAt: 0, callWait: 0,
     tr: [], trWho: [], trPlace: "home",   // build 20: the talk going on, for her memory (mind.js)
     // build 8: the gate's health for her heartbeat (ok / not her / empty transcripts / errors in a row / median ms), the
     // checks of the last minute, a burst waiting for its turn, where her settings came from (nas | cache | none)
@@ -505,7 +508,7 @@
   const newer = (live) => { const t = T(); return !!(live && live.model && t && t.notesAnytime && t.notesAnytime(live.model)); };
   const anytime = (live) => newer(live) || !!(live && live.words);   // … or it never gets his sound: everything reaches it in writing
   /** the talk's own timeline: ms since it opened + a code (numbers and letters only, never a word of his), for the review of every talk */
-  function tl(code) { if (S.test) S.test.ev.push([Date.now() - S.test.t0, code]); if (S.tl.length < 88) S.tl.push(Math.max(0, Date.now() - S.tlAt) + " " + code); }
+  function tl(code) { if (S.test) S.test.ev.push([Date.now() - S.test.t0, code]); S.tl.push(Math.max(0, Date.now() - S.tlAt) + " " + code); if (S.tl.length > 88) S.tl.splice(24, 1); }   // (a long talk: how it began and its last minutes)
   const CUSHION_KEY = "faridaCushion";
   const cushion0 = () => { try { const v = parseFloat(localStorage.getItem(CUSHION_KEY)); return isFinite(v) ? Math.max(.25, Math.min(.8, v)) : .3; } catch (e) { return .3; } };
 
@@ -537,21 +540,21 @@
       onText: (role, txt) => { if (S.live === live && !(role === "ai" && reads(live, txt))) onWords(role, txt); },
       onLevel: (who, v) => { if (S.live === live && who === "ai" && v > .01 && !S.gated && !S.doubt) { S.aiAt = Date.now(); Face.talk(Math.min(1, v * 6)); } },
       onTurnDone: () => { if (S.live === live) herTurnDone(live); },
-      onError: (e) => { if (S.live === live) failed(e.code, e.reason, e.quota, true); else if (S.warm && S.warm.live === live) warmLost(e.code, e.reason, e.quota); },
+      onError: (e) => { if (S.live === live) broke(live, e.code, e.reason, e.quota); else if (S.warm && S.warm.live === live) warmLost(e.code, e.reason, e.quota); },
       onUsage: (u) => { S.tokens = (u && u.totalTokenCount) || S.tokens; },
     });
     live.cancelled = {};
     const audio0 = live._audio.bind(live);
     live._audio = async () => { await audio0(); speaker(live); };
     const conn0 = live._connect.bind(live);
-    live._connect = async (m) => { live.trying = m; const ok = await conn0(m); live.words = !!ok && inWords(m); return ok; };   // which voice a refusal is about
+    live._connect = async (m) => { live.trying = m; const ok = await conn0(m); live.words = !!ok && inWords(m); if (ok) inOrder(live); return ok; };   // which voice a refusal is about
     // her voice (Dec 19 «الكلام اللي بيقطع»): a short cushion before the first chunk, then back to back; it grows by itself
     // on a line that cuts and is kept for the next talk (live.js's own starts at 0.45 s, the phone's)
     live.cushionSet = true; live.cushion = cushion0();
     live._play = (d) => {
       if (S.live !== live || live.old || (S.turn && !live.words)) return;   // the rest of an answer he talked over (or didn't wait for)
       const pcm = pcmOf(d), a = answerOf(live); a.sound(pcm, 24000); if (a.hush) return; if (a.bad) cutTail(live);
-      live.toolTurn = false; live.spoke = true; if (!hisNow(live)) heardHer();
+      live.toolTurn = live.whole = false; live.spoke = true; if (!hisNow(live)) heardHer();
       S.held.push(pcm); if (S.held.length > 900) S.held.shift();
       letOut(live);
     };
@@ -573,6 +576,7 @@
     const handle0 = live._handle.bind(live);
     live._handle = (m) => {
       const sc = m.serverContent;
+      if (live.putAt) { const k = Date.now() - live.putAt; live.putAt = 0; latAdd("k", k); mark("ack-" + k); }   // the first word from Google after an ask: the way there and back
       if (sc && sc.turnComplete && !live.old && !live.skip && live.ans && !live.ansOver && live.ans.wait) {   // her last words were waited for: now they are known
         const u = live.ans.to, k = u ? u.tailN || 0 : -1; live.ans.settle();
         if (live.ans.bad && reads(live, "", true, true) && live.ans.hush) { live.skip = true; if (!u || (u.tailN || 0) === k) live.asked = false; }   // (not asked again: nothing of hers is on its way, his next words are a plain ask)
@@ -597,6 +601,19 @@
     live.say = (text) => { tell(text, ""); };
     live.sendImage = (data, mime) => { if (!live.ready || live.closed) return false; S.img = { data, mime: mime || "image/jpeg", at: Date.now() }; return true; };
     return live;
+  }
+  /** Google's messages are bytes: read here and now. live.js reads each through a Blob, by another process of this WebView and each in its own time: a
+   *  small «the turn is over» could come before the big piece of sound it followed, and every piece waited for its reading */
+  const DEC = typeof TextDecoder === "undefined" ? null : new TextDecoder();
+  function inOrder(live) {
+    const ws = live.ws, h = ws && ws.onmessage; if (!h || !DEC) return;
+    try { ws.binaryType = "arraybuffer"; } catch (e) { return; }
+    ws.onmessage = (ev) => {
+      const b = ev.data && typeof ev.data !== "string" && ev.data.byteLength != null, d = b ? DEC.decode(ev.data) : ev.data;
+      if (S.test && live.rx > 0 && typeof d === "string") { live.rx--; mark("rx-" + Math.round(d.length / 102.4) / 10 + (/"interrupted"/.test(d) ? "i" : "") + (/"modelTurn"/.test(d) ? "a" : "") + (/"outputTranscription"/.test(d) ? "t" : "") + (/"turnComplete"/.test(d) ? "d" : "") + (/"toolCall"/.test(d) ? "c" : "")); }   // (the self test: what came after an ask, how big, when)
+      h(b ? { data: d } : ev);
+      if (typeof d === "string" && /"generationComplete":\s*true/.test(d.length < 3000 ? d : d.slice(0, 200) + d.slice(-300))) live.whole = true;   // the answer is all here (Google says «done» only when it thinks the sound is over)
+    };
   }
   const pcmOf = (d) => { const b = atob(d), n = b.length >> 1, p = new Int16Array(n); for (let i = 0; i < n; i++) p[i] = b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8); return p; };
 
@@ -633,9 +650,10 @@
     }
     live.nextTime = live.recs.length ? end : live.nextTime;
   }
-  /** he is speaking, or his turn is over and she wasn't asked with it yet (its words are on their way): what still comes of
-   *  her answer before it waits */
-  const hisNow = (live) => !!(S.turn || S.paused || (live.words && S.waitAt && S.cur && S.cur.parts && S.cur.parts.length && !S.cur.asked));
+  /** he is speaking, or his turn is over and she wasn't asked with it yet (its words are on their way), or only with a part of it («شغّلي المروحة» …
+   *  a breath … «بس بعد ساعة»: review of build 74, she answered and the house got the half): what still comes of her answer before it waits */
+  const OWED_MS = 3000, owed = (u) => !u.at1 && Date.now() - S.turnAt < OWED_MS && u.parts.some((j) => !j.fin);
+  const hisNow = (live) => { const u = S.cur; return !!(S.turn || S.paused || (live.words && S.waitAt && u && u.parts && u.parts.length && (!u.asked || owed(u)))); };
   /** her sound, once it may be heard: her speaker is ready, her name is sure, the talk isn't the gated one */
   function letOut(live) {
     if (!live || S.live !== live || S.gated || S.doubt || !live.begun || hisNow(live)) return;
@@ -670,7 +688,7 @@
   function tellNow() {
     const live = S.live, now = Date.now(); S.tells = S.tells.filter((x) => now - x.at < TELL_MS);
     const x = S.tells[0];
-    if (!x || !live || S.state !== "open" || S.gated || S.doubt || S.turn || S.waitAt || S.toolBusy || live.busy || herVoice()) return false;
+    if (!x || !live || live.over || S.state !== "open" || S.gated || S.doubt || S.turn || S.waitAt || S.toolBusy || live.busy || herVoice()) return false;
     if (window.Ears && Ears.speaking && now - x.at < 4000) return false;   // someone is talking: a moment
     if (x.later && (now - (S.herDoneAt || 0) < 1500 || (S.cur && (S.cur.nameOnly || !S.cur.at1)))) return false;   // after «أيوه؟» it's his turn
     S.tells.shift(); say(live, x.text, x.img); tl("tell"); return true;
@@ -710,13 +728,13 @@
     S.waitAt = 0; if (S.gated) return;
     if (S.live) S.bad[S.live.model] = []; S.retryAt = 0; S.brokeOn = "";   // it answers again: the next line that breaks is a new one
     S.quietN = 0; S.answers++; tl("her"); if (S.nudged === true) { S.nudged = 1; S.nudgeOk = (S.nudgeOk || 0) + 1; }
-    if (u && !u.at1) { u.at1 = Date.now(); S.toHear = u; S.hearFrom = S.waitReal; if (words(u.words).length && !u.nameOnly) S.real = true; }
+    if (u && !u.at1) { u.at1 = Date.now(); if (u.askAt) latAdd("g", u.at1 - u.askAt); S.toHear = u; S.hearFrom = S.waitReal; if (words(u.words).length && !u.nameOnly) S.real = true; }
   }
   /** a turn of hers is over and played out (live.done: when Google said so, whether it was only a tool's call or was cut) */
   function herTurnDone(live) {
     const d = live.done || {}, u = S.cur; if (d.spoke) S.lastAct = S.herDoneAt = Date.now();
     if (S.gated) return gateTurnDone(live);
-    const said = S.aiTurn; S.aiTurn = ""; if (d.spoke) tl("done");
+    const said = S.aiTurn; S.aiTurn = ""; if (said.trim()) S.herLast = said.trim(); if (d.spoke) tl("done");
     if (S.held.length || hisNow(live)) {   // not heard yet: he is still in his turn
       if (d.spoke) live.doneSoon = true; else if (u && u.askN && !d.tool && !d.skip) u.mute = u.askN;
       return;
@@ -781,7 +799,7 @@
   async function runCalls(live, calls) {
     const u = S.cur, k = u && u.askN;
     if (hisNow(live)) {   // asked before his turn was over: nothing moves until it is, and not at all if he went on
-      for (let i = 0; i < 150 && S.live === live && hisNow(live) && (!u || u.askN === k); i++) await new Promise((r) => setTimeout(r, 100));
+      S.callWait++; for (let i = 0; i < 150 && S.live === live && hisNow(live) && (!u || u.askN === k); i++) await new Promise((r) => setTimeout(r, 100)); S.callWait--;
       if (S.live !== live || (u && u.askN !== k)) return;
       if (S.waitAt) S.waitAt = Date.now();
     }
@@ -801,7 +819,7 @@
     if (S.live !== live) return;
     const any = anytime(live); let owes = false;
     const rs = out.filter((x) => !live.cancelled[x.id]).map((x) => {
-      const hush = x.mute || (x.quiet && (!u || u.spoke)); if (!hush) owes = true;
+      const hush = x.mute || (x.quiet && (!u || u.spoke || S.held.length > 0)); if (!hush) owes = true;
       const f = { id: x.id, name: x.name, response: { result: x.quiet && !hush ? x.text + ". قولي كلمة صغيرة خفيفة عليها بس." : x.text } };
       if (any && hush) f.scheduling = "SILENT";
       return f;
@@ -820,7 +838,7 @@
   const DOUBT_MS = 3500;
   function sure(by) {
     if (!S.doubt) return;
-    S.doubt = false; S.dbt[by === "trust" ? "trust" : "yes"]++; S.sureBy = by; tl("sure-" + by); log("her name is sure (" + by + ")");
+    S.doubt = false; S.dbt[by === "trust" ? "trust" : "yes"]++; S.sureBy = by; if (by === "nas" && S.turn && S.turn.job) S.turn.job.spoken = true; tl("sure-" + by); log("her name is sure (" + by + ")");
     letOut(S.live); eyes();
     if (S.cur && S.cur.words) { photoAsked(S.cur.words); lookAsked(S.cur, S.cur.words); if (BYE.test(norm(S.cur.words))) S.heBye = Date.now(); }
     if (S.hushed) { S.hushed = false; if (!S.turn) nudge(); }   // she had kept quiet on it: it was hers after all
@@ -852,20 +870,25 @@
   // ---- his turns (turn.js): from his first word (a little before it) until he stops, whatever the TV does behind him
   function beginTurn(from, first) {
     const live = S.live; if (!live || S.turn || !window.Ears || !window.FaridaTurn) return false;
+    if (S.hum) { const h = S.hum; S.hum = null; pen.leave(h.job); if (h.lv != null) S.roomLv = h.lv; }   // he talks over the noise: that is how loud the room is
     const n = Ears.n, kind = Ears.levelKind ? Ears.levelKind() : "post"; from = Math.max(Math.min(from, n), Ears.oldest());
-    if (kind !== S.kind) { S.kind = kind; S.hisLv = S.roomLv = null; }
+    if (kind !== S.kind) { S.kind = kind; S.hisLv = S.roomLv = S.tvLv = null; }
     if (S.roomLv == null) S.roomLv = FaridaTurn.room(Ears.levels(from - 100, from - 5, kind));
+    if (S.tvLv == null || !S.cur) S.tvLv = FaridaTurn.level(Ears.levels(Math.max(from - 150, S.herN + 10), from - 5, kind));
     if (live.words) pauseHer(live);   // in words her voice only waits: a cough or a door isn't him, she goes on from the same word
     else { if (live.busy || live.speaking || live.remainingMs > 0) { live.old = !!live.busy; live._flush(); } S.held = []; S.toHear = null; }
     if (anytime(live) && Date.now() - S.nowAt > 120000) { S.nowAt = Date.now(); know(nowOf(window.FaridaPlug).trim(), "now"); }   // a long talk: the time moves on
     if (!live.words) { sendNotes(live); sendJs(live, { realtimeInput: { activityStart: {} } }); }
     const u = S.cur, more = !!(u && !u.at1 && S.waitAt && !u.tools);   // he goes on before she answered: the same ask
-    if (!more) { S.cur = { first: !!first, nameOnly: !!(first && S.nameOnly), words: "", from, tools: 0, spoke: false, at1: 0, parts: [], asked: "", before: u }; S.heBye = 0; if (u) u.before = null; }
+    if (more && u.asked) u.goes = (u.goes || 0) + 1;
+    if (!more) { S.cur = newAsk(from, u); S.cur.first = !!first; S.cur.nameOnly = !!(first && S.nameOnly); S.heBye = 0; if (u) u.before = null; }
     S.turn = { from, next: from, kind, hot: -1, his: null, job: null }; S.turns++;
-    if (live.words) { const j = S.turn.job = pen.begin(from); j.live = live; j.u = S.cur; S.cur.parts.push(j); }
+    const had = S.penJob; S.penJob = null;   // the moment her name was heard in (S.hunch) is being written already: it goes on
+    if (live.words) { const j = S.turn.job = had && had === pen.cur ? had : pen.begin(from); j.live = live; j.u = S.cur; S.cur.parts.push(j); if (first && S.openWhy === "her name" && !S.doubt && S.sureBy !== "trust") j.spoken = true; } else if (had) pen.drop();
     S.streaming = true; S.waitAt = 0; S.waitReal = 0; S.barge = null; tl("he");
     pump(); return true;
   }
+  const newAsk = (from, before) => ({ first: false, nameOnly: false, words: "", from, tools: 0, spoke: false, at1: 0, parts: [], asked: "", before });
   /** his sound to Google, and is he done? */
   function pump() {
     const live = S.live, t = S.turn; if (!live || !t || S.state !== "open" || !window.Ears) return;
@@ -874,37 +897,101 @@
     if (t.job) sent = pen.push(n); else while (n - t.next >= 5) { if (live.feed(Ears.frames(t.next, t.next + 5))) sent += 5; t.next += 5; }
     if (sent) { const b = budget(); b.audioMs += sent * 20; saveBudget(b); }
     if (n - t.from < 10) return;
-    const u = S.cur, j = judge(Ears.levels(t.from, n, t.kind), { his: S.hisLv, room: S.roomLv,
-      nameOnly: t.job && t.job.hint ? !moreThanName(nameRight(t.job.hint)) : !!(u && u.nameOnly && t.hot < (S.nameTo || 0) + 15) }, t.job);
-    t.his = j.his; t.hot = j.hot < 0 ? -1 : t.from + j.hot;
-    if (j.done) endTurn(j.done); else if (t.job) early(t, n);
+    const u = S.cur, k = t.job, now = Date.now(), said = k ? soFarOf(k.u) : "", j = judge(Ears.levels(t.from, n, t.kind), { his: S.hisLv, room: S.roomLv, tv: S.tvLv, cap: k && t.his != null && S.tvLv != null && S.tvLv > t.his - FaridaTurn.T.OVER_TV && S.tvLv > (S.roomLv == null ? -99 : S.roomLv) + 4 ? FaridaTurn.T.TV_CAP : 0,
+      nameOnly: said ? onlyName(said) : !!(u && u.nameOnly && t.hot < (S.nameTo || 0) + 15) }, t.job);
+    t.his = j.his; t.hot = j.hot < 0 ? -1 : t.from + j.hot; t.tv = !!j.tv;
+    if (k && !t.tv && t.his != null && n - t.from > 130 && n - (t.tvAt || 0) >= 15 && !tvTalks()) {   // nothing talked before this turn, as far as is known: in its first seconds, maybe
+      t.tvAt = n; const b = FaridaTurn.before(Ears.levels(t.from, n, t.kind), t.his); if (b != null && b > (S.roomLv == null ? -99 : S.roomLv) + 6 && FaridaTurn.between(t.his, b) != null) { S.tvLv = b; S.tvN = n; }
+    }
+    if (k && (S.paused || S.held.length || S.callWait || (k.flowAt && now - k.flowAt > 4000)) && pen.mum(k, t.his == null || t.his < NEAR_LV ? MUM_FAR : S.callWait ? MUM_DO : MUM_NEAR)) return setAside();
+    if (j.done) endTurn(j.done); else if (k && stands(k, now) > STILL_END && (stands(k, now) > STILL_LONG || loudRoom(t))) endTurn("words"); else if (k) early(t, n);
+  }
+  /** the room is as loud as he is, so his level never falls: his words have stood still for so long though they keep coming (each 0.25 s; a slow
+   *  line stops for 2.5 s at most: after that it has nothing more to write) */
+  const STILL_ASK = 900, STILL_END = 1600, STILL_LONG = 3500, loudRoom = (t) => t.his != null && ((S.roomLv != null && S.roomLv > t.his - 14) || FaridaTurn.drowned(Ears.levels(t.from, Ears.n - Math.round((Date.now() - t.job.newAt) / 20), t.kind), t.his));   // (in a quiet room it is he who says «امممم»: he is waited for)
+  const stands = (j, now) => (j.hint && j.newAt && (now - j.hintAt < 1200 || now - j.hintAt > 2600) ? now - j.newAt : 0);
+  /** loud and not a word of it written: nobody speaks (ms). A voice right at her is written after 0.6-1.3 s, a child across the room after 2-2.9 s */
+  const NEAR_LV = -33, MUM_NEAR = 1500, MUM_FAR = 2900, MUM_DO = 2300;   // MUM_DO: something waits to be done in the house, it may be «… بس بعد ساعة» on a slow line
+  // ---- noise (Dec 23, his first talk of the morning: something loud in the room, and her «صباح الخير» came after 6 s). A second and a
+  //      half of it with not a word written is nobody: whatever she has goes on, and it goes on behind her, its turn still open at
+  //      Google. The first word written in it makes it his turn again
+  function setAside() {
+    const t = S.turn, j = t.job; S.turn = null; S.streaming = false; S.hum = t; S.hums++; j.fin = true; tl("hum"); log("only noise so far: she goes on");
+    t.lv = t.his; if (j.u.over && t.his != null) { S.humLv = t.his; S.humAt = Date.now(); }   // it had stopped her: as loud as that doesn't again for a while
+    if (S.live && S.cur === j.u) nothingSaid(j.u, S.live);
+  }
+  function behind() {
+    const h = S.hum, live = S.live, n = Ears.n; if (!live || !live.words) { S.hum = null; return; }
+    if (herVoice()) { if (h.skip == null) h.skip = h.job.sent; h.job.sent = Math.max(h.job.sent, n); h.skipTo = n; } else { if (h.skip != null && n - h.skipTo > 40) h.skip = null; pen.push(n); }   // her own voice in the room is no word of his
+    if (S.hum !== h || n - h.from < 10) return;
+    const x = judge(Ears.levels(Math.max(h.from, n - 300), n, h.kind), { room: S.roomLv }), long = n - h.from > 3000; if (x.done !== "tail" && !long) return;
+    S.hum = null; S.sendFrom = n; if (long && x.his != null) S.roomLv = x.his;   // a minute of it: that is how loud the room is
+    pen.leave(h.job); log("the noise is over");
+  }
+  /** a word in what was taken for noise */
+  function hisAfterAll(j) {
+    const t = S.hum; S.hum = null; S.humAt = 0; if (S.state !== "open" || S.turn || !S.live) return;
+    if (t.skip != null && !j.closed) { j.sent = Math.max(t.skip, Ears.n - 200, Ears.oldest()); t.skip = null; }   // what he said while she had gone on over him goes too
+    j.fin = false; claim(j); t.from = Math.max(t.from, Ears.n - 75); t.hot = -1; t.his = null; S.turn = t; S.streaming = true; S.waitAt = S.waitReal = 0; S.barge = null; tl("he"); log("a word in the noise: his turn"); pauseHer(S.live);
+  }
+  /** words where nobody seemed to speak: whose ask are they? He went on before she answered = the same one, else a new one */
+  function claim(j) {
+    const c = S.cur, u = j.u; if (!c || c === u) { S.cur = u; return u; }
+    if (!c.at1 && !c.tools && (S.turn || (S.waitAt && c.asked))) { u.parts = u.parts.filter((x) => x !== j); const k = S.turn ? c.parts.indexOf(S.turn.job) : -1; c.parts.splice(k < 0 ? c.parts.length : k, 0, j); j.u = c; return c; }
+    u.before = c; S.cur = u; S.heBye = 0; return u;
   }
   const judge = (lv, o, words) => FaridaTurn.judge(lv, words && !o.nameOnly ? Object.assign(o, { tail: WORDS_TAIL }) : o);
-  /** a breath of his (0.36 s) and his words so far are whole: she is asked already. Her sound and her tools wait till his turn is
-   *  really over; if he goes on, she is asked again with all of it. So a turn may wait for a longer breath (a child's) for free */
-  const EARLY = 18, EARLY_NAME = 38, EARLY_HINT_MS = 180, WORDS_TAIL = 45;   // only her name so far: what he wants usually comes after a breath
+  /** a breath of his (0.36 s) closes what he said so far at Google, so its final words come now, and she is asked with them already. Her sound and
+   *  her tools wait till his turn is really over; if he goes on, that is a new piece of the same turn and she is asked again with all of it. So a
+   *  turn may wait for a longer breath (a child's) for free. (Till Dec 23 she was asked with the words that come while he speaks: 24 real phrases
+   *  showed that these lack the last word for a second after it was said, so nearly every ask was made twice. Closed at the breath, the same
+   *  phrases came back 0.25-0.5 s later, the very words they had after a second and a half) */
+  const EARLY = 18, EARLY_TV = 30, EARLY_NAME = 38, WORDS_TAIL = 45, PIECES = 5, KNOCK_MS = 160;   // only her name so far: what he wants usually comes after a breath
+  const soFarOf = (u) => u.parts.map((j) => (j.fin ? j.text : j.hint)).filter(Boolean).join(" ").trim(), allIn = (u) => u.parts.every((j) => j.fin), onlyName = (w) => !moreThanName(nameRight(w));
   function early(t, n) {
-    const u = S.cur, j = t.job, q = n - t.hot; if (!u || S.gated || t.hot < 0 || q < EARLY || (q < EARLY_NAME && j.hint && !moreThanName(nameRight(j.hint))) || t.hot === t.askedAt || t.asks >= 3 || !j.hint || j.hintAt < Date.now() - q * 20 + EARLY_HINT_MS || DRAWS.test(j.hint)) return;
-    t.askedAt = t.hot; t.asks = (t.asks || 0) + 1; ask(u, true);
+    const u = S.cur, j = t.job, q = t.hot < 0 ? 0 : n - t.hot, now = Date.now(); if (!u || S.gated) return;
+    if (t.shut && t.hot > t.shut) { const k = pen.begin(t.shut); k.live = S.live; k.u = u; u.parts.push(k); t.job = k; t.shut = 0; return; }   // … and he goes on
+    if (t.shut) {
+      if (t.askedAt === t.shut || (t.asks || 0) >= 3 || !allIn(u)) return;
+      const w = soFarOf(u); if (!w || DRAWS.test(w) || (q < EARLY_NAME && onlyName(w))) return;
+      t.askedAt = t.shut; t.asks = (t.asks || 0) + 1; ask(u, true); return;
+    }
+    if (q >= (t.tv ? EARLY_TV : EARLY) && (t.pieces || 0) < PIECES) { t.pieces = (t.pieces || 0) + 1; t.shut = n; closePiece(t, n); return; }
+    if ((t.asks || 0) >= 3 || !j.hint || DRAWS.test(j.hint)) return;
+    if (stands(j, now) > (onlyName(soFarOf(u)) ? STILL_END - 200 : STILL_ASK) && t.askedOf !== j.hint) { t.askedOf = j.hint; t.asks = (t.asks || 0) + 1; ask(u, true); }   // (a loud room: by his words alone)
+  }
+  /** its final words, please. → true: nobody spoke in it */
+  function closePiece(t, n) {
+    const j = t.job; j.loudMs = t.hot < 0 ? 0 : loudOf(t, n, j.from); if (j.loudMs >= 600 || (j.u.first && S.openWhy === "her name")) j.wait = 2600;   // somebody was loud in it, or had just called her: its words may be slow
+    if (!pen.end(n)) return false; j.fin = true; lost(j, ""); return true;
   }
   function endTurn(how) {
     const live = S.live, t = S.turn; if (!t) return;
     const n = Ears.n;
     if (!t.job) { while (n > t.next) { const to = Math.min(n, t.next + 5); live.feed(Ears.frames(t.next, to)); t.next = to; } sendJs(live, { realtimeInput: { activityEnd: {} } }); }
     S.turn = null; S.streaming = false; S.sendFrom = n; if (how === "cap") S.caps++;
-    if (t.his != null) S.hisLv = t.his;
+    if (how === "cap" && t.job) {   // it never got quiet: what goes on now is not him, and that is how loud it is
+      if (S.cur && n - t.from < FaridaTurn.T.CAP) S.cur.tvCap = true;
+      const lv2 = FaridaTurn.level(Ears.levels(n - 100, n, t.kind)); if (lv2 != null && t.his != null && lv2 < t.his - 3) { S.tvLv = lv2; S.tvN = n; }
+    }
+    const lv = S.hisLv; if (t.his != null) S.hisLv = S.cur && S.cur.over && lv != null ? Math.min(t.his, lv + 3) : t.his;   // (over her voice he is louder than he is: his next words, softer again, are still him)
+    if (t.job && t.his != null) { const u = t.job.u; u.lv = Math.max(u.lv == null ? -99 : u.lv, t.his); if (u.first) S.callLv = u.lv; }
     S.msgs0 = live.msgs || 0; S.turnAt = S.waitAt = Date.now(); S.waitReal = S.waitAt - (t.hot < 0 ? 0 : (n - t.hot) * 20); tl("end-" + how);
     log("his turn: " + Math.round((n - t.from) / 5) / 10 + " s (" + how + ")");
     if (t.job) {
-      const j = t.job, now = Date.now(); j.loudMs = t.hot < 0 ? 0 : loudOf(t, n);
-      if (pen.end(n)) { j.fin = true; lost(j, ""); ask(j.u); }   // not a word while it was on: a cough, a door. She goes on at once
-      else if (j.hintAt >= now - (n - t.hot) * 20 + HINT_MS) ask(j.u);   // his last words are in it already
+      const j = t.job, u = j.u, now = Date.now(); if (!t.shut) closePiece(t, n);
+      if (!j.fin && !j.hint && u.parts.length > 1 && j.loudMs < KNOCK_MS) { pen.leave(j); j.fin = true; }   // a knock after his words: nobody
+      if (allIn(u)) { if (!soFarOf(u)) S.hisLv = lv; ask(u); }   // (not a word while it was on: a cough, a door. She goes on at once)
+      else if (u.asked && !u.at1 && !j.hint && !sameWords(u.asked, soFarOf(u))) ask(u);   // his final words came in the middle of a noise after them: more than she was asked
+      else if (how === "words" || j.hintAt >= now - (n - t.hot) * 20 + HINT_MS) ask(u);   // his last words are in it already
+      else if (j.hint) setTimeout(() => { if (S.live === live && S.cur === u && !S.turn && S.waitAt && !allIn(u)) ask(u); }, SLOW_MS);   // Google is slow with the final ones today: the words so far
+      if (how === "words" && S.state === "open" && !S.turn) { const u = newAsk(n, S.cur), k = pen.begin(n); k.live = live; k.u = u; k.fin = true; u.parts.push(k); S.noisy = true; S.hum = { from: n, next: n, kind: t.kind, hot: -1, his: null, lv: t.his, job: k }; }   // … and the room goes on behind her answer
     }
   }
 
   /** how long he was really loud in it (ms). Against the letters that were written it tells words lost on the way (Dec 23, clips from 3 m
    *  away with a TV on: 10-19 letters a loud second when all of it was read, under 7 when words were missing). Counted only (grd) */
-  function loudOf(t, n) { let k = 0; const top = t.his == null ? S.hisLv : t.his; if (top == null) return 0; for (const x of Ears.levels(t.from, n, t.kind)) if (x > top - 14) k++; return k * 20; }
+  function loudOf(t, n, from) { let k = 0; const top = t.his == null ? S.hisLv : t.his; if (top == null) return 0; for (const x of Ears.levels(from == null ? t.from : from, n, t.kind)) if (x > top - 14) k++; return k * 20; }
   function lost(j, txt) {
     const ms = j.loudMs || 0, n = plain(txt).replace(/\s/g, "").length; if (ms < 800 || S.gated || j.counted) return; j.counted = true;
     if (!n) { S.mum = (S.mum || 0) + 1; tl("mum"); } else if (n < ms * .0065) { S.thin = (S.thin || 0) + 1; tl("thin"); }
@@ -926,45 +1013,65 @@
     return !!n && n <= 14 && WANTS.test(a) && !/[؟?]\s*$/.test(s) && (CLAIM.test(s) || (n <= 5 && HADER.test(s)));
   }
   const DRAWS = /رسم|لو[ّ]?ني/;   // a drawing is a long tool: cut while it is being made, the next ask got nothing at all (3 of 3), and it takes 3-5 s
-  const HINT_MS = 250;   // a hint that came this long after his last loud moment holds his last word (measured: 0.1-0.3 s behind him)
+  const SLOW_MS = 400, HINT_MS = 700;   // a hint that came this long after his last loud moment holds his last word, mostly (24 real phrases, Dec 23: 0.2-1.5 s behind him)
   const pen = S.pen = window.FaridaScribe && window.Ears ? new FaridaScribe({
     key: () => (S.conf && S.conf.key) || "", setup: () => T().scribeSetup(S.conf && S.conf.lang, penNames()), log,
     frames: (a, b) => Ears.frames(a, b), oldest: () => Ears.oldest(), now: () => Ears.n,
-    onHint: heardSoFar, onDone: written, onFail: (j, why) => { if (S.live && j.live === S.live) { S.handle = ""; failed(1006, "her ears at Google", false, true); } } }) : null;
+    word: () => (window.FaridaWord ? FaridaWord.pcm() : null),
+    onHint: heardSoFar, onDone: written, onFail: (j, why) => { if (S.hunch && S.hunch.job === j) { S.hunch.job = null; return hunchNow(); } if (S.live && j.live === S.live) { S.handle = ""; failed(1006, "her ears at Google", false, true); } } }) : null;
+  /** what he was saying when a line broke waits for the next one (S.penJob): some seconds, and not at all once she mustn't hear (silent, the
+   *  screen off, her mic closed). Review of build 74: without this the room went on being sent until the next talk */
+  const KEEP_MS = 9000;
+  function keepPen(j) { S.penJob = j || null; S.penAt = Date.now(); }
+  const owes = (j) => !!(j && pen && !j.fin && !j.dropped && (j === pen.cur || pen.jobs.includes(j)));   // (its words are still on their way)
+  function penKept() {
+    if (!S.penJob) return false;
+    if (S.state !== "idle" || (Date.now() - S.penAt < KEEP_MS && !silentNow() && !window.FaridaAsleep && !window.FaridaRec && !Ears.muted)) return true;
+    S.penJob = null; pen.drop(); log("nobody's words any more: her pen lets go"); return false;
+  }
   const inWords = (m) => { const t = T(); return !!(pen && !pen.down && t && t.readsWords && t.readsWords(m)); };
   /** the names she knows: written right when he says one */
   function penNames() { try { return ((window.Faces && Faces.list) || []).map((p) => String((p && p.name) || "").trim()).filter((x) => x.length > 1 && x.length < 30).slice(0, 40); } catch (e) { return []; } }
   /** his words so far, while he still speaks: enough to know her name in them */
   function heardSoFar(j, t) {
+    if (S.hunch && S.hunch.job === j) return hunchNow();
     const u = j.u; if (!u || j.live !== S.live) return;
     if (S.gated) { if (nameIn(t)) { S.gateText = t; wake("her name (live)"); } return; }
+    if (S.hum && S.hum.job === j) hisAfterAll(j);
     if (S.doubt && S.cur === u && callsHer(t)) sure("google");
   }
   /** a turn of his is written for good */
   function written(j, t) {
-    const u = j.u, live = S.live; if (!u || j.live !== live) return;
-    if (j.was && t && S.cur !== u) { S.cur = u; S.waitAt = Date.now(); }   // taken for a cough, and there were words after all
+    if (S.hunch && S.hunch.job === j) return hunchNow();
+    const live = S.live; let u = j.u; if (!u) return; if (!live || j.live !== live) { j.fin = true; return; }   // her voice's line is being opened again: his words are kept for it
+    if (t && S.cur !== u && !u.asked) { u = claim(j); if (!S.turn) S.waitAt = Date.now(); }   // taken for a cough, and there were words after all
     j.fin = true; lost(j, t || ""); if (t) onWords("me", (u.words ? " " : "") + t, u);
     if (S.live === live && S.cur === u) ask(u);
   }
   const plain = (t) => norm(t).replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+  /** has b a word more than a? His last one is written a moment after the others («… لأ»، «… بكرة»). What only fills the air is none */
+  const FILL = /^(?:[اه]+|ايو[هاة]|يعني|بق[يى]|طب|طيب|يا|فريد[هة]|كد[هاة]|ا?م+)$/;
+  function saysMore(a, b) { const l = (t) => plain(t).split(" ").filter((w) => w && !FILL.test(w)), x = l(a), y = l(b); return y.length > x.length && y.join("").length >= x.join("").length + 2; }
   /** the final words against the ones she was asked with: the same but for a letter or two? */
   function sameWords(a, b) {
-    a = plain(a); b = plain(b); if (a === b) return true;
+    if (saysMore(a, b)) return false; a = plain(a); b = plain(b); if (a === b) return true;
     const x = a.split(" "), y = b.split(" "); if (Math.abs(x.length - y.length) > 1) return false;
     const c = (l) => l.join(""), p = c(x), q = c(y), m = p.length, n = q.length; if (Math.abs(m - n) > 3) return false;
     let r = Array.from({ length: n + 1 }, (_, i) => i);
     for (let i = 1; i <= m; i++) { const s = [i]; for (let k = 1; k <= n; k++) s[k] = Math.min(r[k] + 1, s[k - 1] + 1, r[k - 1] + (p[i - 1] === q[k - 1] ? 0 : 1)); r = s; }
     return r[n] <= Math.max(1, Math.floor(Math.max(m, n) * .15));
   }
+  /** the final words came late and say no more than she was asked: her answer is almost here (it takes 1.1-1.9 s), another one would be 2 s later */
+  const tooLate = (u, txt) => Date.now() - u.askAt > 1200 && !saysMore(u.asked, txt) && !WANTS.test(bare(txt));   // (never what the house is to do)
   /** his turn is over: she is asked, in writing, with what she only has to know. Asked with the words that came while he
    *  spoke; the final ones, a quarter of a second later, only ask again if they are others */
   function ask(u, soon) {
     const live = S.live; if (!live || !live.words || S.cur !== u || (S.turn && !soon) || S.state !== "open") return;
     if (S.gated) { u.parts = []; S.waitAt = 0; return; }   // nobody called her in it
-    const done = u.parts.every((j) => j.fin), txt = u.parts.map((j) => (j.fin ? j.text : j.hint)).filter(Boolean).join(" ").trim();
+    const done = allIn(u), txt = soFarOf(u); if (!soon && !u.asked && !done && u.parts.some((p) => !p.fin && !p.hint && pen.jobs.includes(p))) return;   // a piece of it has no word yet (a line that broke is written again): she is asked with all of it
     if (!txt) { if (done) nothingSaid(u, live); return; }
-    if (u.asked && (u.at1 ? true : sameWords(u.asked, txt))) {   // she is answering it
+    if (!u.asked && !forHer(u, txt)) { if (!soon && done && !u.pass) { u.pass = true; quiet("room"); } return; }
+    if (u.asked && (u.at1 ? true : sameWords(u.asked, txt) || (!soon && done && tooLate(u, txt)))) {   // she is answering it
       if (soon) return;
       if (u.mute && u.mute === u.askN) { u.mute = 0; return blank(live, u) || quiet("nowords"); }   // … with nothing, while he was still in his turn
       if (done) { u.toHouseOk = true; goOn(live); houseSoon(u); } return;
@@ -974,7 +1081,25 @@
     live.asked = true; S.msgs0 = live.msgs || 0; if (!soon) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } tl(soon ? "soon" : "ask");
     // the very same words broke Google's line 6 times of 6 (Dec 23, «أنا زعلانة»: 1011), anything else around them never did
     put(live, (nt ? nt + "\n\n" : "") + beside(u, txt) + (S.brokeOn && sameWords(S.brokeOn, txt) ? "(الخط قطع لحظة ورجع. ردّي على آخر حاجة اتقالتلك عادي:)\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt), over);
-    u.toHouseOk = done; if (done) houseSoon(u);
+    u.toHouseOk = done && !soon; if (done && !soon) houseSoon(u);
+  }
+  // ---- whose words are they? (Dec 23, made-up rooms: a TV as loud as he is was answered eleven times in a row in a talk he had opened: «بتتكلم
+  //      من غير ماحد ينادي اسمها».) Hers for sure: the call itself, her name, a face in front, an answer to what she asked, a game, an order or
+  //      two words («كمان واحدة»), and whoever is as loud as who called her while the TV is softer. Any others, in a row: three are answered (he may
+  //      be on the sofa), one where a loud room or other people's talk is known, four with a face in front there; then she lets them pass, and the
+  //      second time the talk closes. Her name and she answers again
+  const TO_HER = /(?:^| )(?:و|ف|طب |طيب |ممكن |لو سمحتي )?(?:قولي|قوليلي|احكي|احكيلي|كملي|غني|غنيلي|اعملي|اعمليلي|شوفي|شوفيلي|هاتي|هاتيلي|وريني|ارسمي|ارسميلي|شغلي|شغليلي|اقفلي|افتحي|وطي|علي (?:الصوت|صوتك|شويه)|اسمعي|بصي|استني|اسكتي|العبي|كرري|عيدي|فكريني|افتكري|ابعتي|دوري|ترجمي|احسبي|اكتبي|امسحي|صوري|صوريني|وقفي|انتي|عندك|تقدري|تعرفي|بتعرفي|فاكره|سامعاني|رايك|اسمك|معاكي|ليكي|بحبك)(?: |$)/;
+  const playing = () => Date.now() - (S.playAt || 0) < 90000 || !!((window.Rps && (Rps.busy || Rps.hiding)) || (window.Draw && Draw.busy) || (window.FaridaSure && FaridaSure.asking && FaridaSure.asking()));   // (a riddle of hers is open: he is thinking)
+  /** how loud this ask is against who called her and what else talks here (S.callLv, S.tvLv): 1 = as who called, -1 = as the TV, 0 = nobody can tell */
+  const tvTalks = () => S.tvLv != null && S.tvLv > (S.roomLv == null ? -99 : S.roomLv) + 6;   // (something else talks here, and how loud it is is known)
+  function loudAs(u) { const mid = tvTalks() ? FaridaTurn.between(S.callLv, S.tvLv) : null, lv = S.turn && S.turn.job && S.turn.job.u === u ? S.turn.his : u.lv; return mid == null || lv == null ? 0 : lv >= mid ? 1 : -1; }
+  const sheAsked = () => /[؟?]/.test(S.herLast.slice(-60)) && Date.now() - (S.herDoneAt || 0) < 20000;
+  function forHer(u, txt) {
+    if (u.mine) return true; const w = words(txt), now = Date.now(), as = loudAs(u), face = faceNow(), tv = S.callLv != null && tvTalks() && S.tvLv > S.callLv - 5;
+    const others = tv || S.noisy || S.talkAt.filter((t) => now - t < 10 * 60000).length >= 2;
+    if (u.first || callsHer(txt) || as > 0 || (face && as >= 0 && !others) || sheAsked() || playing() || (w.length && w.length <= 2) || TO_HER.test(" " + plain(txt) + " ") || WANTS.test(bare(txt))) { S.loose = 0; return u.mine = true; }
+    if (!u.loose) u.loose = ++S.loose;
+    return u.loose <= (face ? 4 : others || as < 0 ? 1 : 3);
   }
   /** nobody spoke in it (a cough, a door, a laugh): she goes on as if nothing was */
   function nothingSaid(u, live) {
@@ -990,7 +1115,7 @@
    *  marks, which stop that answer and make this the only thing asked. Measured Dec 22: a clientContent alone waits for the old
    *  answer's end (a story: 42 s); after two empty marks Google answered the OLD ask first and this one 6 s later */
   function put(live, text, over) {
-    live.ansOver = true;   // what comes next is another answer
+    live.ansOver = true; live.whole = false; live.putAt = Date.now(); live.rx = 14;   // what comes next is another answer
     if (!over) return sendJs(live, { clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete: true } });
     live.old = true; sendJs(live, { realtimeInput: { activityStart: {} } }); sendJs(live, { realtimeInput: { text } }); return sendJs(live, { realtimeInput: { activityEnd: {} } });
   }
@@ -1004,23 +1129,31 @@
   /** a talk is open and he isn't in a turn: did he start one? His own level (from his turns before) keeps the TV out */
   function listen() {
     const live = S.live, n = Ears.n; if (!live || (S.doubt && (S.dbtEnd || (S.again === "no" && S.turnAt)))) return;   // what he says meanwhile waits in the ring
+    if (S.hum && !herVoice()) return;   // a noise is on: his words decide, not how loud it is
+    const u0 = S.cur; if (live.words && u0 && u0.asked && !u0.at1 && S.waitAt && (u0.tvCap || u0.goes >= 2)) return;   // a TV as loud as he is, or he went on twice already: now she is heard first
     if (herVoice()) {   // her own voice in the room: only a clearly louder one, held, is him
-      const b = S.barge;
-      const him = !!(b && Ears.speaking && loudAsHim(b.from, n));
-      if (him && Ears.burstMs() >= BARGE_MS) { S.bargeAt = Date.now(); log("he talks over her"); if (beginTurn(b.from) && S.cur) S.cur.over = true; return; }
+      S.herN = n;
+      const h = S.hum && n - S.hum.from > 75 ? S.hum : null, tv = !S.barge && FaridaTurn.between(S.hisLv, S.tvLv) != null && rises(n, S.kind || "post"), b = h || tv ? { from: n - Math.round(BARGE_MS / 20) - 5 } : S.barge;   // (over a noise, or a TV, that goes on: its burst began long ago, so he is known by how much louder he is)
+      const him = !!(b && Ears.speaking && loudAsHim(b.from, n, h));
+      if (him && (h || Ears.burstMs() >= BARGE_MS)) { S.bargeAt = Date.now(); log("he talks over her"); if (beginTurn(h || tv ? b.from - 15 : b.from) && S.cur) S.cur.over = true; return; }
       if (!him) S.sendFrom = n;   // her echo never goes
       return;
     }
     if (n - S.lisN < 3 && n >= S.lisN) return;
     S.lisN = n;
     const lo = Math.max(S.sendFrom, n - 150, Ears.oldest()), kind = Ears.levelKind ? Ears.levelKind() : "post";
-    if (kind !== S.kind) { S.kind = kind; S.hisLv = S.roomLv = null; }
-    const b = FaridaTurn.onset(Ears.levels(lo, n, kind), { his: S.hisLv, room: S.roomLv, slack: S.waitAt ? 7 : faceNow() ? 16 : 10 });
+    if (kind !== S.kind) { S.kind = kind; S.hisLv = S.roomLv = S.tvLv = null; }
+    if (n - S.tvN > 50 || n < S.tvN) {   // what talks in the room while nobody talks to her: it goes on for 4 s or more, or it is no TV
+      S.tvN = n; if (n - S.herN > 160 && n - S.sendFrom > 160) { const l = Ears.levels(Math.max(n - 300, S.herN + 10, S.sendFrom + 10, Ears.oldest()), n, kind), x = FaridaTurn.level(l.slice(-150)); if (x != null && ((S.tvLv != null && x <= S.tvLv) || (l.length >= 200 && FaridaTurn.steady(l, x)))) S.tvLv = x; }
+    }
+    const b = FaridaTurn.onset(Ears.levels(lo, n, kind), { his: S.hisLv, room: S.roomLv, tv: S.tvLv, slack: S.waitAt ? 7 : faceNow() ? 16 : 10 });
     if (b > 0) { beginTurn(Math.max(lo, n - b - 15)); return; }
     if (S.hisLv == null && S.roomLv == null && Ears.speaking && Ears.burstMs() >= 200) { beginTurn(Math.max(lo, n - Math.ceil(Ears.burstMs() / 20) - 15)); return; }
     if (!Ears.speaking && (n - S.roomN > 50 || n < S.roomN)) { S.roomN = n; const r = FaridaTurn.room(Ears.levels(Math.max(lo, n - 150), n, kind)); if (r != null) S.roomLv = r; }
   }
-  function loudAsHim(from, to) { const x = FaridaTurn.level(Ears.levels(from, to, S.kind || "post")); return S.hisLv == null || x == null || x >= S.hisLv - 8; }
+  /** what goes on in the room got clearly louder in the last half second (a TV that never pauses, and now him): a TV as loud as he is doesn't */
+  function rises(n, kind) { const a = FaridaTurn.level(Ears.levels(n - 160, n - 28, kind)), b = FaridaTurn.level(Ears.levels(n - 28, n, kind)); return a != null && b != null && b >= a + 5; }
+  function loudAsHim(from, to, hum) { const x = FaridaTurn.level(Ears.levels(from, to, S.kind || "post")); if (hum) return x != null && hum.lv != null && x >= hum.lv + (S.hisLv == null ? 6 : 4) && (S.hisLv == null || x >= S.hisLv - 8); return x == null || ((S.hisLv == null || x >= Math.max(S.hisLv - 8, FaridaTurn.between(S.hisLv, S.tvLv) || -99)) && !(S.humLv != null && Date.now() - S.humAt < 30000 && x < S.humLv + 4)); }
 
   // ---- a talk opens
   /** who and when: in the setup of a session made now, and again as a silent note when a ready one is taken */
@@ -1052,7 +1185,7 @@
     if (window.FaridaAsleep) { log("no session: the screen is off (asleep)"); return false; }   // 22.5
     const w = mood();
     if (w && !(o.pastBackoff && w === "backoff")) { log("no session: " + w); return false; }   // build 23: her name may try once a minute while backing off
-    const b = budget(), re = why0 === "reconnect";
+    const b = budget(), re = why0 === "reconnect"; if (S.hunch) dropHunch("another talk opens");
     if (o.pastBackoff && (b.openMs >= BUDGET.audioMin * 60000 || b.sessions >= BUDGET.sessions)) { log("no session: today's minutes / talks are used"); return false; }
     if (o.gated && (b.gated >= BUDGET.gated || (b.gated >= BUDGET.gated - GATE_RESERVE && !(window.Faces && Faces.here)))) { log("no gated session: today's are used"); return false; }
     if (!re) {
@@ -1064,14 +1197,14 @@
     S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; if (!re) S.real = false; S.openWhy = why0 || ""; S.openO = o;
     if (why0 === "tap") S.nrAt = [];   // his touch: someone is here, her name is trusted again
     // 24.6: each talk starts with no command sent yet (a request repeated in a later talk isn't «already sent»)
-    if (!re) { S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.asks = []; S.hisLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; }
+    if (!re) { S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.asks = []; S.hisLv = S.callLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; S.loose = 0; S.noisy = false; S.herLast = ""; }
     S.nameOnly = why0 === "her name" && (o.nameOnly != null ? !!o.nameOnly : !moreThanName(S.wakeText)); S.nameTo = o.nameTo || from || 0; S.wakeText = "";
-    S.readyAt = 0; S.herDoneAt = 0; S.turn = null; S.streaming = false; S.waitAt = S.waitReal = 0; S.quietN = 0; S.nudged = false; S.hushed = S.dbtEnd = S.paused = false; S.toHear = null; S.notes = {}; S.roomLv = null; S.img = null; S.nowAt = Date.now(); S.openKick = kick || null;
+    S.readyAt = 0; S.herDoneAt = 0; S.turn = null; S.streaming = false; S.waitAt = S.waitReal = 0; S.quietN = 0; S.nudged = false; S.hushed = S.dbtEnd = S.paused = false; S.toHear = null; S.notes = {}; S.roomLv = S.tvLv = null; S.tvN = S.herN = 0; S.img = null; S.nowAt = Date.now(); S.openKick = kick || null;
     S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
     S.gated = !!o.gated; S.gateText = ""; S.held = []; S.aiTurn = ""; S.turnAt = 0; S.barge = null; S.lastFrom = from;
-    S.doubt = !!o.doubt && !S.gated; S.again = ""; S.sureBy = S.doubt ? "" : "first";
+    S.doubt = !!o.doubt && !S.gated; S.again = ""; S.sureBy = S.doubt ? "" : o.sure || "first"; { const j = o.job || (o.turn && o.turn.job); S.penJob = j && pen && pen.cur === j ? j : null; if (pen && pen.cur && !S.penJob) pen.drop(); } S.hum = null; S.humAt = 0;
     if (!S.gated) { S.awake = true; S.asleep = false; }
-    eyes(); dot(S.gated ? "listen" : "cloud"); tl("open-" + (o.gated ? "gated" : String(why0 || "speech").replace(/[^a-z]+/g, "-")));
+    eyes(); dot(S.gated ? "listen" : "cloud"); tl("open-" + (o.gated ? "gated" : String(why0 || "speech").replace(/[^a-z]+/g, "-"))); if (o.sure && !re) tl("sure-" + o.sure + "-" + Math.round(o.hunchMs || 0));
     let wm = S.warm; const take = !!(wm && wm.ok !== false && !S.gated && !re);
     if (wm && !take) dropWarm("not taken"); else if (take) S.warm = null;
     const later = S.gated || re || S.test || why0 === "greet" ? "" : laterText(plug);   // what waited for her name: said after his first ask is answered (never after a hello of her own that nobody answered: it waits for his next call)
@@ -1098,7 +1231,13 @@
       const nw = takeNotes(), k = kick === TAP && live.words ? "يا فريدة" : kick; S.waitAt = S.waitReal = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0;
       sendJs(live, { clientContent: { turns: [{ role: "user", parts: [{ text: (nw ? nw + "\n\n" : "") + k }] }], turnComplete: true } });
     }
-    if (redo && live.words) { S.cur = redo; redo.asked = ""; for (const j of redo.parts) { if (!j.fin) j.text = j.hint || ""; j.fin = true; } ask(redo); }
+    if (redo && redo.goon) {
+      const t = redo.goon; redo.goon = ""; S.cur = redo; if (live.words) { S.waitAt = S.waitReal = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0; tl("goon"); put(live, goOnFrom(t)); }
+    } else if (redo && live.words) {   // (what her pen still owes of it comes: nobody dropped it)
+      S.cur = redo; redo.asked = ""; for (const j of redo.parts) { j.live = live; if (!j.fin && !pen.jobs.includes(j)) { j.text = j.text || j.hint || ""; j.fin = true; } }
+      S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; ask(redo);
+    }
+    else if (o.turn && live.words && S.penJob === o.turn.job) { const t = S.turn = o.turn, u = S.cur = t.job.u; S.penJob = null; for (const j of u.parts) j.live = live; u.asked = ""; u.tools = 0; u.owed = ""; u.told = u.spoke = false; u.at1 = 0; t.asks = 0; t.askedAt = t.askedOf = null; S.streaming = true; tl("he"); pump(); }
     else if (from != null) beginTurn(from, why0 === "her name" || !!(redo && redo.first));
     await live.begin();
     if (S.live !== live) return false;
@@ -1134,6 +1273,7 @@
    *  speaks only when called»: a greeting is said ALOUD now: inside a talk when one is open, else a short talk of her own
    *  (why "greet"; nobody answers = closed 7 s after her words, 0 minutes, 22.4). → true when it is being said */
   async function hello(kick) {
+    for (let i = 0; i < 30 && S.hunch; i++) await new Promise((r) => setTimeout(r, 100));   // maybe he is calling her right now
     if (S.state === "open" && S.awake && S.live) { tell(kick, "greet"); return true; }
     if (S.state !== "idle" || writing() || window.FaridaAsleep || night()) return false;
     if (S.tune.greet === false) return false;   // 24.7: his phone turned her greetings aloud off
@@ -1171,11 +1311,11 @@
     // nobody answered her: counted against her name only when nothing confirmed it (a real «فريدة» with nothing after it is his right)
     if (why0 === "no reply") { S.nr++; if (S.openWhy === "her name" && S.sureBy === "trust") { S.nrAt.push(Date.now()); S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); } }
     // build 20: a talk she was awake for goes to her memory (his words and hers, who was in front, home or work)
-    if (wasAwake && !back && !S.test && why0 !== "shush" && window.Mind && S.tr && S.tr.length) {
-      try { Mind.talked({ lines: S.tr, who: S.trWho, place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000, log: S.tl }); } catch (e) { log("mind: " + e.message); }
+    if (wasAwake && !back && !S.test && why0 !== "not her name" && window.Mind) {
+      try { Mind.talked({ lines: why0 === "shush" ? [] : S.tr, who: S.trWho, place: S.trPlace, mins: (Date.now() - S.openedAt) / 60000, log: S.tl }); } catch (e) { log("mind: " + e.message); }
     }
     if (!back) { if (wasAwake && !S.test && S.tr.length > 1) S.last = { at: Date.now(), lines: S.tr.slice(-8), who: S.trWho || [], place: S.trPlace }; S.tr = []; }
-    if (pen) pen.drop();
+    if (pen && !(back && owes(S.penJob))) { pen.drop(); S.penJob = null; } S.hum = null;   // (a line that broke in the middle of his turn: what was written of it stays)
     S.endAt = Date.now(); S.live = null; S.state = "idle"; S.streaming = false; S.paused = false; S.gated = false; S.doubt = false; S.held = []; S.awake = false; S.barge = null; S.lastEnd = why0;
     S.turn = null; S.waitAt = 0; S.notes = {}; S.img = null; S.toHear = null; S.toolBusy = 0;
     if (!back) {
@@ -1202,13 +1342,13 @@
   function hush() {
     S.unsaid.length = 0; S.onWake.length = 0; S.streaming = false; S.refused = null;
     if (Q.slot) { const w = Q.slot; Q.slot = null; giveBack(w.c); }
-    dropCand();
+    dropCand(); dropHunch("silent");
     if (S.live) close("shush");
     log("hush");
   }
   // 22.5: his power press: the talk ends at once (nothing said, nothing waiting), she hears nothing until the screen is on
   if (window.FaridaScreen) FaridaScreen.on((on) => {
-    if (!on) { S.offN++; S.unsaid.length = 0; S.onWake.length = 0; S.cand = null; if (Q.slot) { const w = Q.slot; Q.slot = null; giveBack(w.c); } if (S.live) close("screen off"); }
+    if (!on) { S.offN++; S.unsaid.length = 0; S.onWake.length = 0; S.cand = null; dropHunch("screen off"); if (Q.slot) { const w = Q.slot; Q.slot = null; giveBack(w.c); } if (S.live) close("screen off"); }
     log(on ? "screen on: awake" : "screen off: asleep"); lastMood = null; mood();
   });
   /** touched again: she listens again, saying nothing about what piled up meanwhile */
@@ -1229,6 +1369,19 @@
   /** a refusal / drop. Dec 22: Google's limit on one voice puts only that voice to rest and the talk goes on with the next
    *  one at once (each has its own limit); a talk that broke comes back once by itself, with what he was saying; only then
    *  she backs off (1, 2, 5, 10 min; the day's limit on every voice: till 10:00 Cairo) */
+  // ---- her voice's line breaks while she speaks (Dec 23: she was cut in the middle of a word, though the rest of the sentence was here already, and
+  //      then nothing). What has come is heard to its end; on the new line she goes on from there, or is asked the same again if hardly anything was heard
+  const BARELY_MS = 2500;
+  function broke(live, code, reason, quota) {
+    const left = live.words && live.begun && !live.over && !S.turn && !S.paused && !S.gated && !S.doubt ? live.remainingMs : 0;
+    if (left < 120) return failed(code, reason, quota, true);
+    live.over = true; tl("rest"); log("the line broke: what is here of her answer is heard to its end");
+    setTimeout(() => {
+      if (S.live === live && live.whole && !S.turn && !S.waitAt) { live.busy = false; live.done = { at: Date.now(), tool: false, skip: false, spoke: true }; herTurnDone(live); }   // that turn of hers is over like any other (his goodbye closes the talk)
+      if (S.live === live) failed(code, reason, quota, true);
+    }, Math.min(left, 15000) + 60);
+  }
+  const goOnFrom = (t) => "وبعدين يا فريدة؟ كمّلي، كنتي بتقولي: «" + t + "…»";   // (as he would ask it: 5 of 5 went on from there at Google's; told as a note in brackets, 3 of 5 said nothing)
   function failed(code, reason, quota, wasOpen) {
     reason = String(reason || "");
     const live = S.live, model = live ? (wasOpen ? live.model : live.trying) : "", now = Date.now();
@@ -1246,18 +1399,24 @@
       if (!other) S.retryAt = now;
       S.retries = (S.retries || 0) + 1;
       // his words that got no answer yet go again from their start (they are still in her ears' ring); nothing is said about the break
-      const u = S.cur, o = Object.assign({}, S.openO || {}, { hit: S.doubt ? (S.openO || {}).hit : null, doubt: S.doubt }), why0 = S.openWhy;
-      o.redo = live && live.words && wasOpen && u && u.asked && !u.at1 && !S.turn && S.waitAt ? u : null;   // she was asked in writing: the same words again
+      if (S.turn && S.turn.shut) { S.turn = null; S.streaming = false; S.waitAt = S.turnAt = now; if (!S.waitReal) S.waitReal = now; }   // at a breath of his: his words are known, they are asked again
+      const u = S.cur, o = Object.assign({}, S.openO || {}, { hit: S.doubt ? (S.openO || {}).hit : null, doubt: S.doubt, job: null }), why0 = S.openWhy;
+      if (live && live.words && wasOpen && u && u.at1 && u.asked && live.busy && !live.whole && !S.turn && !S.waitAt && !S.toolBusy && !u.cut) {   // in the middle of her answer
+        const t = words(S.aiTurn); u.cut = true; if (now - u.at1 < BARELY_MS && !u.tools) { u.at1 = 0; S.waitAt = S.turnAt = now; } else if (t.length > 2) u.goon = t.slice(-7).join(" ");
+      }
+      o.redo = u && u.goon ? u : live && live.words && wasOpen && u && !u.at1 && !S.turn && S.waitAt && (u.asked || (u.parts || []).some((j) => (j.fin ? j.text : j.hint) || owes(j))) ? u : null;   // she was asked in writing (or his words were on their way): the same words again
+      o.turn = live && live.words && wasOpen && S.turn && S.turn.job === pen.cur ? S.turn : null;   // he is still speaking: his turn goes on, her pen has its own line
+      o.job = !wasOpen && S.penJob && S.penJob === pen.cur ? S.penJob : null; keepPen(o.turn ? o.turn.job : o.job || (o.redo && o.redo.parts.find(owes)));   // (and so have the words of his call, when the line didn't even open)
       const from = S.turn ? S.turn.from : u && !u.at1 && S.waitAt ? u.from : wasOpen ? null : S.lastFrom, kick = u ? null : wasOpen ? (S.waitAt ? S.openKick : null) : S.openKick;
       S.brokeOn = wasOpen && code !== 1006 && u && !u.at1 && u.asked || S.brokeOn || "";
-      if (u && from != null && !o.redo) u.words = "";
-      if (o.redo) { u.tools = 0; u.owed = ""; u.told = u.spoke = false; u.tailN = 0; }   // review: what the dead session had begun isn't this one's (an empty turn after it was taken for «she did it»: 15 s of silence)
+      if (u && from != null && !o.redo && !o.turn) u.words = "";
+      if (o.redo && !u.goon) { u.tools = 0; u.owed = ""; u.told = u.spoke = false; u.tailN = 0; }   // review: what the dead session had begun isn't this one's (an empty turn after it was taken for «she did it»: 15 s of silence)
       close("again: " + code);
-      setTimeout(() => { if (S.state === "idle") open(from, kick, wasOpen ? "reconnect" : why0 || "retry", o); }, other || (o.redo && code === 1011) ? 50 : 600);
+      setTimeout(() => { if (S.state === "idle") open(from, kick, wasOpen ? "reconnect" : why0 || "retry", o).then((ok) => { if (ok === false && S.state === "idle" && S.penJob) { S.penJob = null; pen.drop(); } }); }, other || (o.redo && code === 1011) ? 50 : 600);
       return;
     }
     if (!wasOpen && !quota && (code === 0 || code === 1006) && !/quota|key|permission|denied/i.test(reason)) S.netDown = true;   // no answer at all: no internet
-    const u1 = S.cur, left = u1 && u1.asked && !u1.at1 && !S.doubt && !S.gated && !S.turn && now - (u1.askAt || 0) < 25000 ? u1.asked : "";
+    const u1 = S.cur, lw = u1 && (u1.asked || u1.words) || "", left = lw && !u1.at1 && !S.doubt && !S.gated && !S.turn && now - (u1.askAt || S.turnAt || 0) < 25000 ? lw : "";
     if (!quota && !daily) S.netSlowAt = now;   // night 1: her written answers go to the house sooner for 5 min
     if (wasOpen && code === 1006 && !quota) { close("closed " + code); inWriting(left); return; }
     if (daily) { S.offUntil = nextReset(); S.offWhy = "day"; }
@@ -1299,7 +1458,13 @@
   function onFrame() {
     S.speechFrames.push(Ears.speaking ? 1 : 0); if (S.speechFrames.length > 6000) S.speechFrames.shift();   // 120 s
     Ears.boost = herVoice() ? BARGE_DB : 0;   // her own voice in the room: only a clearly louder voice counts (24.6: 18 → 12 dB, 700 → 450 ms)
-    if (S.state === "open") { if (S.turn) pump(); else listen(); return; }
+    const at = Date.now(), gap = at - (S.frameAt || at); S.frameAt = at;
+    if (S.state === "open" && gap > 400 && gap < 20000) { S.stalls = (S.stalls || 0) + 1; S.stallMax = Math.max(S.stallMax || 0, gap); tl("stall-" + gap); }   // the tablet itself was busy: her hearing comes every 20 ms
+    if (S.state === "open") { if (S.turn) pump(); else { if (S.hum) behind(); listen(); } return; }
+    if (S.hunch || penKept()) pen.push(Ears.n);   // the moment her name was heard in, being written
+    // a talk that closed in the middle of a noise (a TV, people talking): that noise goes on, so it has no new start, and she was deaf to her name
+    // till the room was quiet for 0.7 s (Dec 23, «ولما نناديها متردش»). What goes on now is looked at like any other
+    if (S.cand || S.state !== "idle" || !Ears.speaking) S.candN = Ears.n; else if (Ears.n - S.candN > 40 && !S.hunch && !window.FaridaAsleep && useChecks()) { S.candN = Ears.n; onStart({ from: Ears.n - 5, at: Date.now() }); }
     if (S.state !== "idle" || !S.cand) return;
     // 24.3 (Dec 21 «double click … تسكت لكن مش تبطل تسمع او حتي تكتب عالشاشه … عشان لو انا فاجتماع»): silent = no voice;
     // she still hears her name and answers in WRITING under her eyes (wakeByName → writeTalk)
@@ -1310,7 +1475,7 @@
         const early = !c.wins && Ears.n - c.from < CHECK.firstFrames;   // a short first look: the next one takes it in again
         makeWin(c, c.wins && !c.early ? Math.max(c.from, c.lastTo - CHECK.overlap) : c.from, Ears.n);
         c.next = Ears.n + (early ? 85 : CHECK.winFrames); c.early = early;
-      }
+      } else if (c.id && c.wins && Ears.n % 2 === 0) overIt(c);
       return;
     }
     // the fallback without the check: a gated Live session (her answers held until her name). Dec 20: she must never
@@ -1395,7 +1560,7 @@
   const WARM = { nearMs: 5 * 60000, tickMs: 50000, gapMs: 4000, max: 400, life: (m) => (/2\.5/.test(m || "") ? 4 : 12) * 60000 };   // the older voices keep the time they were told at the start: renewed sooner
   const NOWARM = /[?&]nowarm\b/.test(location.search);   // tests that count her sessions
   S.warm = null; S.warmN = 0; S.warmUsed = 0; S.warmDrop = 0; S.warmAt = 0; S.warmOff = 0; S.warmFails = 0; S.warmWhy = "-"; S.nearAt = 0;
-  S.lat = { c: [], a: [], r: [] }; S.hangs = 0;
+  S.lat = { c: [], a: [], r: [], k: [], g: [] }; S.hangs = 0;   // connect · open → her first sound · his end → her sound · an ask → Google's first word back · the last ask → her sound
   function latAdd(k, ms) { const l = S.lat[k]; l.push(Math.round(ms)); if (l.length > 12) l.shift(); }
   const med = (l) => { if (!l.length) return -1; const x = l.slice().sort((a, b) => a - b); return x[Math.floor(x.length / 2)]; };
   /** why no session should wait now, or "" */
@@ -1407,25 +1572,29 @@
     if (S.test) return S.test.ready ? "" : "test";
     const now = Date.now(), face = faceNow();
     if (night() && !face) return "night";
-    if (!(face || seenWithin(WARM.nearMs) || now - S.nearAt < WARM.nearMs)) return "alone";
+    if (!someoneNear()) return "alone";
     if (now < S.warmOff) return "rest"; if ((budget().warm || 0) >= WARM.max) return "max";
     return "";
   }
   function warmTick() {
     const wm = S.warm, now = Date.now(), no = S.warmWhy = warmNo();
     if (!wm) { if (!no && now - S.warmAt > WARM.gapMs) warmUp(); return; }
-    if (no && no !== "rest" && no !== "max") return dropWarm(no);
+    if (no && no !== "rest" && no !== "max" && !(no === "alone" && now < wm.hold)) return dropWarm(no);
     if (!wm.ok) return;
     if (now - wm.at > WARM.life(wm.live.model)) { dropWarm("old"); if (!no) warmUp(); return; }
     if (now - wm.tickAt > WARM.tickMs) { wm.tickAt = now; wm.live.feed(new Int16Array(1600)); }
   }
-  setInterval(() => { try { warmTick(); S.penWant = !S.warmWhy && inWords(voices()[0]); } catch (e) { log("warm: " + e.message); } }, 2000);
-  function warmUp() {
-    if (S.warm || warmNo()) return false;
+  const someoneNear = () => faceNow() || seenWithin(WARM.nearMs) || Date.now() - S.nearAt < WARM.nearMs;
+  /** a line of her pen waits with the ready session; and, while she may only write, for the moment somebody seems to call her */
+  const penWanted = () => (!S.warmWhy ? inWords(voices()[0]) : S.state === "idle" && !window.FaridaAsleep && !(window.Ears && Ears.muted) && mustWrite() && penOk() && !night() && someoneNear());
+  setInterval(() => { try { warmTick(); S.penWant = penWanted(); } catch (e) { log("warm: " + e.message); } }, 2000);
+  /** hold: somebody seems to call from where nobody was seen: a session for that moment */
+  function warmUp(hold) {
+    const no = warmNo(); if (S.warm || (no && !(hold && no === "alone"))) return false;
     const b = budget(); b.warm = (b.warm || 0) + 1; saveBudget(b);
     const t = T(), c = S.conf, voice = c.voice || S.voice, plug = window.FaridaPlug, now = Date.now();
     const live = makeLive(t, c, voice, sysOf(t, c, voice, plug), "");
-    const wm = S.warm = { live, at: now, tickAt: now, ok: null, mind: window.Mind ? Mind.note() : "" };
+    const wm = S.warm = { live, at: now, tickAt: now, ok: null, mind: window.Mind ? Mind.note() : "", hold: hold ? now + 9000 : 0 };
     S.warmAt = now; S.warmN++;
     wm.p = connectLive(live).then((ok) => { wm.ok = !!ok; if (ok) { S.warmFails = 0; wm.at = wm.tickAt = Date.now(); log("a session is ready (" + (Date.now() - now) + " ms, " + live.model + ")"); } else if (S.warm === wm) warmLost(0, live.lastError || "", live.quotaHit); return wm.ok; }, () => { wm.ok = false; if (S.warm === wm) warmLost(0, "", false); return false; });
     return true;
@@ -1444,9 +1613,24 @@
     try { wm.live.closed = true; wm.live.stop(); } catch (e) {}
     log("the ready session closed: " + why0);
   }
-  function makeWin(c, from, to) {
-    c.wins++; c.lastTo = to;
-    const w = { c, from, to, at: Date.now(), near: nearOf(from, to), face: faceNow() };
+  /** a long burst is a TV, or people talking: it is looked at every 3.5 s, so who called her over it waited up to 4 s to be heard. Somebody
+   *  louder than it (5 dB over the 3 s before) is looked at by himself, after his first 1.2 s and once more when he stops. Measured Dec 23 on
+   *  110 real sentences over a TV: none missed from 6 dB on, and the TV does it to itself 0.3 times in 10 s */
+  const OVER_DB = 5, OVER_N = 60, OVER_END = 25;
+  function overIt(c) {
+    if (!window.FaridaTurn || !Ears.levels) return;
+    const n = Ears.n, kind = Ears.levelKind ? Ears.levelKind() : "post", tv = c.up ? c.upLv : n - c.from < 200 ? null : FaridaTurn.level(Ears.levels(Math.max(c.from, n - 210), n - OVER_N, kind)); if (tv == null) return;
+    let k = 0; for (const x of Ears.levels(n - 10, n, kind)) if (x != null && x >= tv + OVER_DB) k++;
+    if (k >= 6) { c.loudN = n; if (!c.up) { c.up = n - 10; c.upLv = tv; c.upSeen = 0; } }
+    if (!c.up) return;
+    const look = () => { c.upSeen = n; S.overs = (S.overs || 0) + 1; makeWin(c, Math.max(c.from, c.up - 25), n, c.up); };
+    if (n - c.loudN >= OVER_END) { if (c.loudN - c.upSeen > 10) look(); c.up = 0; }
+    else if (!c.upSeen && n - c.up >= OVER_N) look();
+    else if (n - c.up > 500) c.up = 0;   // it got louder for good
+  }
+  function makeWin(c, from, to, up) {
+    c.wins++; if (!up) c.lastTo = to;
+    const w = { c, from, to, up: up || 0, at: Date.now(), near: nearOf(from, to), face: faceNow() };
     if (w.near) S.nearAt = Date.now();
     if (offer(w)) { try { warmTick(); } catch (e) { log("warm: " + e.message); } }
   }
@@ -1468,7 +1652,7 @@
   function enqueue(w) {
     const s = Q.slot;
     if (s && s.c === w.c && !s.again) {   // the same burst: one window, the newest sound (≤ 6 s of it)
-      s.to = w.to; s.from = Math.max(s.from, w.to - CHECK.mergeMax); s.near = s.near || w.near; s.face = s.face || w.face; s.at = w.at;
+      s.to = w.to; s.from = Math.max(w.up ? w.from : s.from, w.to - CHECK.mergeMax); s.up = w.up; s.near = s.near || w.near; s.face = s.face || w.face; s.at = w.at;
     } else if (s) {   // one slot: the better one stays (a voice at her > a face in front > the newer)
       Q.qd++;
       if (rank(w) >= rank(s)) { Q.slot = w; log("check: a newer window takes the slot"); giveBack(s.c); }
@@ -1532,7 +1716,7 @@
     if (r && window.Spot) { try { if (!called && Spot.nearNext) Spot.nearNext(!!w.near); Spot.label(cut.from, w.to, called); } catch (e) {} }   // build 24: her own ears learn from it
     if (perk && !called) faceCall("perk", false);
     if (called) wakeByName(c, w);
-    else if (writing() && S.state === "idle" && S.lastHeardText && /\p{L}/u.test(S.lastHeardText)) writeTalk(S.lastHeardText, false);   // 22.5: the written talk goes on without her name
+    else if (goesOn() && S.state === "idle" && !S.hunch && S.lastHeardText && /\p{L}/u.test(S.lastHeardText)) writeTalk(S.lastHeardText, false);   // 22.5: the written talk goes on without her name
     kick();
   }
   /** one window to whoever can hear it: her ears, or Google's check while they're really off. null = nothing came. */
@@ -1573,40 +1757,109 @@
     log("check: " + (called ? "her name" : text.trim() ? "not her" : "no words") + " (" + ms + " ms, " + (r.local ? "ears" : "google") + ")");
     return called;
   }
-  /** her name: her eyes say she heard (before the session is even asked for), the talk opens from just before it */
+  const silentNow = () => !!(window.Shush && Shush.silent);
+  /** her voice can't answer now: she answers in writing. 24.3: silent (his meeting), never a sound; 22.5: today's limit, or backing off (one try a minute) */
+  const mustWrite = () => silentNow() || overQuota(why()) || (why() === "backoff" && Date.now() - S.backoffTry < 60000);
+  /** her pen can write now: its own line and its own limit at Google, whatever her voice can do */
+  const penOk = () => !!(pen && !pen.down && S.conf && S.conf.key && T() && T().scribeSetup && !S.netDown && navigator.onLine !== false);
+  /** her name. Sure = the talk opens from just before it; heard once, quickly = a hunch first */
   function wakeByName(c, w) {
     if (S.state !== "idle" || window.FaridaAsleep || window.FaridaRec) return;
+    if (S.test && !(w.from >= S.test.n0)) { if (S.cand === c) S.cand = null; return; }   // selftest.js: a sound of the room from before it
+    const said = S.wakeText, from = Math.max(Ears.oldest(), c.from, w.up ? w.up - 20 : w.from - 50), how = { doubt: !!w.doubt, hit: w.hit || "", nameOnly: !moreThanName(said), nameTo: w.to }; S.wakeText = "";
+    if (S.hunch || mustWrite() || (how.doubt && (S.netDown || (penOk() && inWords(voices()[0]))))) return hunch(from, how, said);
     if (S.cand === c) S.cand = null;
-    if (S.test && !(w.from >= S.test.n0)) return;   // selftest.js: a sound of the room from before it
-    if (window.Shush && Shush.silent) {   // 24.3: silent (his meeting): she answers in writing only, never a sound
-      S.silw++; faceCall("heard");
-      const said = S.wakeText; S.wakeText = "";
-      log("her name while silent: she answers in writing (" + S.silw + ")");
-      writeTalk(said, true);
-      return;
+    called(from, how, said);
+  }
+
+  // ---- a hunch (Dec 23 «بتتكلم من غير ماحد ينادي اسمها / ولما نناديها متردش»). The quick hearing knows which name to expect, so it also
+  //      finds it in the TV's babble: 122 times of 124 in one morning, one every 20 s. A talk opened on each: the ready session was gone, she
+  //      was busy for 2-7 s, and whoever really called her in those seconds wasn't heard at all. So now nothing opens: that moment goes to her
+  //      pen (scribe.js) while her NAS hears it again without the hint. Her name in the words, or the NAS's yes: the talk opens with those words
+  //      already written. Not there: nothing happened, and nobody saw anything. The room is heard on all the while
+  const HUNCH = { tellMs: 1300, slowMs: 2600, talkMs: 4500, maxMs: 7500, calmMs: 30 * 60000, writeMs: 8000 };
+  function hunch(from, how, said) {
+    const now = Date.now(); let h = S.hunch; if (h && h.sure) return;
+    if (!h) {
+      // the same talk goes on and its beginning was looked at already, her name wasn't in it: only what is new of it (a second before that)
+      if (S.looked > Ears.n) S.looked = 0;   // (her ears began again)
+      if (how.doubt && S.looked > from) { if (how.nameTo <= S.looked + 10) { S.dbt.no++; return log("maybe her name: that moment was looked at already"); } from = Math.min(Ears.n, Math.max(from, S.looked - 50)); }
+      h = S.hunch = { at: now, from, job: penOk() ? pen.begin(from) : null, how, said, hit: "", again: "", sure: "", wAt: 0, over: 0, shown: false, toN: how.nameTo || 0 }; S.hunches++; mark("hunch");
+      S.wrongAt = S.wrongAt.filter((t) => now - t < HUNCH.calmMs);
+      if (S.wrongAt.length < 2 && !silentNow()) { h.shown = true; faceCall("heard"); if (!mustWrite()) warmUp(true); }   // a quiet home: her eyes answer at once; with a TV that says it all day long, once it is sure
+      log("maybe her name: heard again before anything opens"); if (h.job) pen.push(Ears.n);
+    } else { h.toN = Math.max(h.toN, how.nameTo || 0); h.how = Object.assign(how, { nameTo: h.how.nameTo }); h.said = said || h.said; }
+    if (!how.doubt) return hunchSure(h, "first");
+    if (how.hit) hunchAgain(h, how.hit);
+  }
+  /** (the self test's own list only: no talk is open yet) */
+  const mark = (code) => { if (S.test) S.test.ev.push([Date.now() - S.test.t0, code]); };
+  async function hunchAgain(h, id) {
+    h.hit = id; h.again = ""; let r = null; try { r = await nasGet("farida/again?id=" + encodeURIComponent(id), 7000); } catch (e) {}
+    if (S.hunch === h && h.hit === id && !h.sure) { h.again = r && r.name === true ? "yes" : r && r.name === false ? "no" : "?"; hunchNow(); }
+  }
+  /** what is known so far decides: each new word, the NAS's answer, every 200 ms */
+  function hunchNow() {
+    const h = S.hunch, now = Date.now(); if (!h) return;
+    if (S.state !== "idle" || window.FaridaAsleep || window.FaridaRec || (window.Ears && Ears.muted)) return dropHunch("not now");
+    const j = h.job, t = j ? j.text || j.hint : ""; if (h.sure) return hunchWrite(h, t);
+    if (t && callsHer(t)) return hunchSure(h, "google");
+    if (h.again === "yes") return hunchSure(h, "nas");
+    // that moment is all at Google, and its words had the time to come back (a far voice's first ones took 2.9 s; a line that never wrote a word yet says nothing by its silence)
+    if (Ears.speaking) h.lastN = Ears.n;   // the talk it was heard in still goes on: it is read to its end (4.5 s at most), who calls her right after it is in it too
+    const gone = j && j.flowAt ? Math.max(j.flowAt, now - Math.max(0, Ears.n - (now - h.at < HUNCH.talkMs ? Math.max(h.toN, h.lastN || 0) : h.toN)) * 20) : 0;
+    const told = !!(gone && now - gone > (t ? HUNCH.tellMs : HUNCH.slowMs) && (t || pen.spoke || h.again === "no")), mute = (!j || S.netDown || !pen.ready) && faceNow(), late = now - h.at > (!mute ? HUNCH.maxMs : h.hit && !h.again ? HUNCH.talkMs : HUNCH.slowMs); if (!late && !(h.again && (told || !j))) return;   // (mute: Google's line can't tell now, the internet is off; who stands in front isn't left waiting for it)
+    if (told || t || h.again === "no" || silentNow() || !faceNow()) return dropHunch(told || t ? "not in its words" : h.again === "no" ? "the second hearing" : "nobody can tell", true);
+    hunchSure(h, "trust");   // no pen, no NAS, and somebody in front: the first hearing counts
+  }
+  function hunchSure(h, by) {
+    const j = h.job, t = j ? j.text || j.hint : ""; h.sure = by; if (by !== "first") S.dbt[by === "trust" ? "trust" : "yes"]++;
+    log("her name is sure (" + by + ", " + (Date.now() - h.at) + " ms)"); mark("sure-" + by); S.cand = null;
+    if (mustWrite()) {
+      if (!silentNow() && capped()) return dropHunch("unanswered talks");
+      if (silentNow()) { S.silw++; tellSilent(); } else S.oq++; h.wAt = Date.now(); if (!h.shown) faceCall("heard"); return hunchNow();
     }
-    // build 22.4: 3 talks her name opened that nobody answered within the hour, and nobody in front: her name is not
-    // trusted until a face or a touch (a night's hum can't spend her day)
-    S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000);
-    if (S.nrAt.length >= NR_CAP) {
-      if (faceNow() || seenWithin(60000)) S.nrAt = [];
-      else { S.wc++; log("her name, but " + S.nrAt.length + " talks went unanswered this hour: a face or a touch first (" + S.wc + ")"); return; }
+    S.hunch = null; called(h.from, Object.assign(h.how, { doubt: false, sure: by, hunchMs: Date.now() - h.at, job: j, nameOnly: !moreThanName(nameRight(t || h.said)), shown: h.shown }), t || h.said);
+  }
+  /** she is silent and somebody calls her: told so in writing, at once, again only after 20 min (Dec 22 he took it for a broken voice; Dec 23, 26 calls in a morning) */
+  function tellSilent() {
+    const at = Date.now(), k = window.Shush || {}; if (S.silTold && S.silTold.on === k.since && at - S.silTold.at < 20 * 60000) return;
+    S.silTold = { on: k.since, at }; k.told = (k.told || 0) + 1; if (!writing()) WR.turns = [];
+    showWritten("صوتي مقفول دلوقتي، فهكتبلكم. دوستين ورا بعض على الشاشة ويرجع.");
+  }
+  /** she answers in writing: his whole sentence first (he stopped, its words stand still), 8 s at most */
+  function hunchWrite(h, t) {
+    const now = Date.now(), j = h.job, still = j ? now - Math.max(j.newAt, h.wAt) : 0;
+    if (j && now - h.wAt < HUNCH.writeMs) {
+      if (!t && !pen.down && now - h.wAt < 2900) return;   // not a word of it yet: they come a second or two behind him (review: she answered the half the NAS had heard)
+      if (!h.over) { if (still < (Ears.speaking ? 1600 : 700)) return; h.over = now; pen.end(Ears.n); }
+      if (t && !j.text && now - h.over < 900) return;   // its final words, when they come soon
     }
-    if (overQuota(why()) || why() === "day" || (why() === "backoff" && Date.now() - S.backoffTry < 60000)) {   // 22.5: her voice can't: she answers in writing
-      S.oq++; faceCall("heard");
-      const said = S.wakeText; S.wakeText = "";
-      writeTalk(said, true);
-      log("her name, but today's " + (why() === "talks" ? "talks" : "minutes") + " are used (" + S.oq + ")");
-      return;
-    }
+    S.hunch = null; if (j) pen.drop(); log("her name, and no voice now: she answers in writing (" + S.silw + "." + S.oq + ")"); writeTalk(nameRight(t || h.said), true);
+  }
+  function dropHunch(why0, wrong) {
+    const h = S.hunch; if (!h) { if (S.penJob && S.state === "idle") { S.penJob = null; pen.drop(); } return; }
+    S.hunch = null; const j = h.job, t = j ? j.text || j.hint : ""; if (wrong && t && j.newN) S.looked = Math.max(S.looked, j.newN - Math.max(65, j.lagN));   // as far as its words surely reach: who calls her right after the TV isn't in them yet
+    if (j) pen.drop();
+    if (wrong) { S.dbt.no++; S.wrongAt.push(Date.now()); if (words(t).length >= 3) S.talkAt = S.talkAt.concat(Date.now()).slice(-4); mark("not-her"); } log("nothing opened: " + why0);
+  }
+  /** build 22.4: 3 talks her name opened that nobody answered within the hour, and nobody in front: her name is not
+   *  trusted until a face or a touch (a night's hum can't spend her day) */
+  function capped() {
+    S.nrAt = S.nrAt.filter((t) => Date.now() - t < 3600000); if (S.nrAt.length < NR_CAP) return false;
+    if (faceNow() || seenWithin(60000)) { S.nrAt = []; return false; }
+    S.wc++; log("her name, but " + S.nrAt.length + " talks went unanswered this hour: a face or a touch first (" + S.wc + ")"); return true;
+  }
+  /** it is her name: her eyes say she heard (before the session is even asked for), the talk opens from just before it */
+  function called(from, how, said) {
+    const leave = () => { if (how.job) { pen.drop(); how.job = null; } };
+    if (capped()) return leave();
     // build 24 p3 (Dec 21 «كمّل الجزء التالت: تفهم وترد من غير نت»): no internet but her NAS hears her: a quick look
     // whether Google answers again; if not she answers from the house (houseAsk: the NAS + the Dynabook's model), in
     // her written lines AND aloud with the tablet's own offline voice when it has Arabic
-    const how = { doubt: !!w.doubt, hit: w.hit || "", nameOnly: !moreThanName(S.wakeText), nameTo: w.to };
+    if (!how.shown) faceCall("heard");
     if (S.netDown && earsOn() && !placeAway()) {
-      faceCall("heard");
-      const said = S.wakeText; S.wakeText = "";
-      const from = Math.max(Ears.oldest(), c.from, w.from - 50);
+      leave();
       netProbe().then(async (up) => {
         if (up) { S.netDown = false; mood(); S.called++; open(from, null, "her name", how); return; }
         S.ofl++; log("her name, no internet: she answers from the house (" + S.ofl + ")");
@@ -1619,14 +1872,9 @@
       });
       return;
     }
-    const bo = why() === "backoff";
-    if (bo) {   // backing off: one try a minute (a failure keeps the backoff going)
-      if (Date.now() - S.backoffTry < 60000) { log("her name, while backing off (tried " + Math.round((Date.now() - S.backoffTry) / 1000) + " s ago)"); return; }
-      S.backoffTry = Date.now();
-    }
+    if (why() === "backoff") { S.backoffTry = Date.now(); how.pastBackoff = true; }   // backing off: one try a minute (a failure keeps the backoff going; meanwhile she writes)
     S.called++;
-    faceCall("heard");
-    open(Math.max(Ears.oldest(), c.from, w.from - 50), null, "her name", bo ? Object.assign(how, { pastBackoff: true }) : how);
+    open(from, null, "her name", how); if (S.state === "idle") leave();
   }
 
 
@@ -1646,11 +1894,11 @@
     wakeByName(c, { from: c.from, to: Ears.n, doubt: true });   // her NAS checks that burst too (spotVerify): no sound of hers before it says yes
     const said = S.spotYes;
     S.spotYes = false;
-    if (!said || S.state === "idle") return;
+    if (!said || (S.state === "idle" && !S.hunch)) return;
     // «نعم؟» only when he stopped after her name (a whole ask goes straight to her answer)
     const t0 = Date.now(), look = () => {
-      if (S.state === "idle" || Date.now() - t0 > 2500) return;
-      if (Ears.speaking || S.doubt) return void setTimeout(look, 100);   // Dec 22: not a sound before her name is sure
+      if ((S.state === "idle" && !S.hunch) || Date.now() - t0 > 2500) return;
+      if (Ears.speaking || S.doubt || S.hunch) return void setTimeout(look, 100);   // Dec 22: not a sound before her name is sure
       if (Spot.yes()) { S.spotSaid++; S.aiAt = Date.now() + 700; }
     };
     setTimeout(look, 250);
@@ -1662,8 +1910,8 @@
     try {
       const cut = trimWin(Math.max(sc.from, Ears.oldest()), to), r = await earsCheck(cut.pcm, { from: sc.from, to, near: true, at: Date.now() });
       if (!r) return;
-      if (r.name) { Spot.label(cut.from, to, true); sure("nas"); }
-      else { S.again = "no"; S.spw++; Spot.wrongWake(cut.from, to); log("her own ears were wrong: the NAS heard «" + String(r.text || "").slice(0, 30) + "»"); }
+      if (r.name) { Spot.label(cut.from, to, true); if (S.hunch) { S.hunch.again = "yes"; hunchNow(); } else sure("nas"); }
+      else { if (S.hunch) { S.hunch.again = "no"; hunchNow(); } S.again = "no"; S.spw++; Spot.wrongWake(cut.from, to); log("her own ears were wrong: the NAS heard «" + String(r.text || "").slice(0, 30) + "»"); }
     } catch (e) { /* the NAS couldn't: nothing learnt */ }
   }
 
@@ -1672,9 +1920,19 @@
   //      words) and answers in WRITTEN lines under her eyes, from a text model (the name check's flash-lite, the same key,
   //      no voice minutes), with the same tools. The lines come and go like talk; 45 s after her last line it is over, and
   //      her voice comes back by itself when why() is clear. The false-wake guards (strict ears, the cap) stay the same.
-  const WR = { turns: [], at: 0, busy: false, n: 0, err: "", showing: false, q: [], fails: 0 };
+  const WR = { turns: [], at: 0, busy: false, n: 0, err: "", showing: false, q: [], fails: 0, loose: 0, rec: null };   // (loose: answers in a row to what was said without her name)
   const WR_KEEP_MS = 45000;
   const writing = () => !!WR.at && Date.now() - WR.at < WR_KEEP_MS;
+  /** what is said without her name is for her only in a written talk. Silent (he is with people), only right after a question of hers:
+   *  Dec 23, 52 written answers nobody had asked for */
+  const goesOn = () => writing() && WR.loose < (silentNow() ? 2 : 3) && (!silentNow() || (Date.now() - WR.at < 15000 && /[؟?]\s*$/.test(WR.last || "")));
+  /** what happened in a written talk, for the reader of `house farida talks`, like the voice's (Dec 23: 273 written answers in one morning, fed by the
+   *  room and the TV, and not a line of it in the talks' list). Silent: when and what, never a word */
+  function wrNote(code) { const r = WR.rec; if (r && r.tl.length < 88) r.tl.push(Math.max(0, Date.now() - r.t0) + " " + code); }
+  function wrOver() {
+    const r = WR.rec; if (!r || WR.busy || WR.showing || writing()) return;
+    WR.rec = null; try { if (window.Mind) Mind.talked({ lines: r.quiet ? [] : r.tr, who: r.who, place: Mind.place(), mins: (WR.at - r.t0) / 60000, log: r.tl }); } catch (e) { log("mind: " + e.message); }
+  }
   function writeNote() {
     if (window.Shush && Shush.silent) return "\n\n(مهم: إنتي في وضع السكوت عشان هو في اجتماع أو مشغول: ممنوع أي صوت، فبتكلّميه كتابة بس: ردك بيتكتب سطور تحت عينيك على الشاشة. " +
       "اكتبي بالمصري، جملة أو اتنين قصيرين بس، من غير إيموجي ولا رموز. الأدوات شغالة عادي، بس ماتشغليش حاجة ليها صوت غير لو طلبها صراحة.)";
@@ -1685,7 +1943,10 @@
     said = String(said || "").trim();
     if (window.FaridaAsleep || !S.conf || !S.conf.key) return false;   // 24.3: silent too (in writing)
     if (fresh && !writing()) WR.turns = [];
-    WR.at = Date.now();
+    WR.loose = fresh ? 0 : WR.loose + 1;
+    if (!WR.rec) WR.rec = { t0: Date.now(), tr: [], tl: [silentNow() ? "0 open-written-silent" : "0 open-written"], who: window.Mind ? Mind.whoIds() : [], quiet: false };
+    WR.rec.quiet = WR.rec.quiet || silentNow(); WR.at = Date.now();
+    wrNote((fresh ? "named-" : "loose-") + words(said).length); if (said && window.MindCore) MindCore.addLine(WR.rec.tr, "he", said, Date.now());
     if (!said) { said = "(ناداك باسمك بس)"; }
     if (WR.busy) { WR.pend = said; return true; }
     WR.busy = true; WR.n++; try { NAT && NAT.stillTalking && NAT.stillTalking(); } catch (e) {}
@@ -1701,7 +1962,8 @@
         const cand = ((j.candidates || [])[0] || {}).content || { parts: [] }, parts = cand.parts || [];
         WR.turns.push({ role: "model", parts });
         const calls = parts.filter((p) => p.functionCall), text = parts.map((p) => p.text || "").join("").trim();
-        if (text) showWritten(text);
+        if (text) { WR.last = text; showWritten(text); wrNote((WR.local ? "house-" : "wrote-") + words(text).length); if (WR.rec && window.MindCore) MindCore.addLine(WR.rec.tr, "she", text, Date.now()); }
+        for (const p of calls) wrNote("tool-" + String(p.functionCall.name || "").slice(0, 24));
         if (text && WR.local && !(window.Shush && Shush.silent)) { try { NAT && NAT.tts && NAT.tts(text.replace(/[*_#`«»]/g, "")) && S.oflSaid++; } catch (e) {} }   // build 24 p3: aloud with the tablet's own voice
         if (WR.local && calls.length && calls.every((p) => LOCAL_TOOLS.includes(p.functionCall.name))) {   // night 1: a game with no internet
           const said = [];
@@ -1727,7 +1989,7 @@
       WR.fails = 0; WR.err = "";
     } catch (e) {
       WR.fails++; WR.err = String(e.code != null ? e.code : e.message || e).slice(0, 40);
-      log("writing: " + WR.err);
+      log("writing: " + WR.err); wrNote("fail-" + WR.err.replace(/[^A-Za-z0-9]+/g, "-").slice(0, 24));
       if (WR.fails <= 1) showWritten("مش قادرة أرد دلوقتي، جرب تاني كمان شوية");
     } finally {
       WR.busy = false; WR.at = Date.now();
@@ -2039,7 +2301,7 @@
     if (!window.Ears) return false;
     Ears.muted = !!off; S.mutN = (S.mutN || 0) + (quiet ? 0 : 1);
     try { off ? localStorage.setItem(MUTE_KEY, "1") : localStorage.removeItem(MUTE_KEY); } catch (e) {}
-    if (off && S.state !== "idle") close("mic closed");
+    if (off) dropHunch("mic closed"); if (off && S.state !== "idle") close("mic closed");
     minutes();
     if (!quiet) { log("mic " + (off ? "closed" : "opened") + " by a tap"); note(off ? "قفلت المايك: مش هسمع حاجة لحد ما تدوس تاني" : "فتحت المايك: رجعت أسمع"); try { Face.set(off ? "sleepy" : "curious", 1500); } catch (e) {} }
     return true;
@@ -2230,12 +2492,22 @@
   }
   // ---- 24.11: children's films from the house's Plex (the NAS), posters and pictures on her screen (kids.js)
   S.kidsList = [];
-  if (window.Kids) Kids.onPick = (x) => {   // a child tapped a poster: it plays, and she hears which one
-    kidPlay(x).then((r) => { if (S.state === "open" && S.live) tell("(الطفل داس بإيده على «" + x.title + "» من البوسترات، واتشغّل على التلفزيون: " + r + ". اتفاعلي معاه بخفة.)", "kids-pick"); });
-  };
+  if (window.Kids) Kids.onPick = (x) => kidPlay(x).then((r) => {   // a child tapped a poster: it plays, and she hears which one
+    if (S.state === "open" && S.live) tell("(الطفل داس بإيده على «" + x.title + "» من البوسترات، والتلفزيون قال: " + r + ". اتفاعلي معاه بخفة.)", "kids-pick"); return r;
+  });
+  /** one order to the TV at a time (Dec 23: 27 at once, none played): the same film again = the same answer; another one = after the first
+   *  has landed, and only the last one chosen */
+  let kidGo = null, kidN = 0;
   async function kidPlay(x) {
-    try { const b = await nasDevices({ op: "farida_kid_play", key: x.key }); S.kidsPlayed = (S.kidsPlayed || 0) + 1; return String(b.result || b.error || "").slice(0, 160); }
-    catch (e) { return "الـ NAS مارَدّش"; }
+    const k = String(x.key), me = ++kidN;
+    while (kidGo) { if (kidGo.key === k) return kidGo.p; await kidGo.p; if (me !== kidN) return "اختاروا غيره"; }
+    const go = kidGo = { key: k, p: null };
+    go.p = (async () => {
+      try { const b = await nasDevices({ op: "farida_kid_play", key: x.key }); S.kidsPlayed = (S.kidsPlayed || 0) + 1; return String(b.result || b.error || "").slice(0, 160); }
+      catch (e) { return "الـ NAS مارَدّش"; }
+      finally { if (kidGo === go) kidGo = null; }
+    })();
+    return go.p;
   }
   async function cartoon(a) {
     const act = a.action || "list";
@@ -2261,9 +2533,7 @@
           x = S.kidsList[Math.floor(Math.random() * S.kidsList.length)];
         }
         if (!x) return { result: "مين فيهم؟ قولي رقمه أو اسمه (اعرضيهم الأول لو لسه: tv بـ cartoon_list)." };
-        if (window.Kids) Kids.mark(x.key);
-        const r = await kidPlay(x);
-        setTimeout(() => { if (window.Kids) Kids.hide(); }, 3000);
+        const p = kidPlay(x), r = await (window.Kids ? Kids.go(x.key, p) : p);
         return { result: (x.title ? "«" + x.title + "»: " : "") + r };
       }
       if (act === "pictures") {
@@ -2389,6 +2659,7 @@
     const w = Date.now() - S.waitAt, u = S.cur, first = !!(u && u.first && !u.at1), mute = S.live.words && u && u.askAt ? !(S.live.got >= u.askAt) : (S.live.msgs || 0) === S.msgs0;
     if (S.live.words && u) {   // asked in writing: nothing at all in 6.5 s is a dead line, never an answer (an empty one comes in half a second): the same words on a new one, once
       if (w <= (u.asked ? (DRAWS.test(u.asked) ? 10000 : MUTE_MS) : 4000)) return false;
+      if (!u.asked && w <= 9000 && u.parts.some((p) => !p.fin && pen.jobs.includes(p))) return false;   // his words are still on their way (her pen's line came late): never thrown away for a «ردّي عليا»
       if (u.asked && mute && !u.redone) { u.redone = true; S.handle = ""; S.retryAt = 0; log("not a word from Google: asked again on a new line"); failed(1006, "not a word from Google", false, true); return true; }
       S.noAns++; if (first) S.hangs++; quiet("none"); return true;
     }
@@ -2401,12 +2672,13 @@
   //      nothing from him it closes: his phone's «idle» (15 s) with a face in front, 10 s with nobody seen, 45 s in a game,
   //      7 s after a hello of hers nobody answered. A turn of his she didn't answer in 8 s is counted (`hng`)
   setInterval(() => {
+    wrOver();   // (a written talk that is over is told)
     if (S.state === "open") {
       countOpen();
       if (overdue()) return;
       const now = Date.now(), busy = talkBusy();
       const last = Math.max(S.readyAt || now, S.herDoneAt || 0, S.aiAt || 0, S.lastTool || 0, S.lastAct || 0);
-      const game = now - (S.playAt || 0) < 90000 || (window.Rps && (Rps.busy || Rps.hiding)) || (window.Draw && Draw.busy) || (window.FaridaSure && FaridaSure.asking && FaridaSure.asking());   // (a riddle of hers is open: he is thinking)
+      const game = playing();
       const lim = game && !S.gated ? GAME_MS : S.openWhy === "greet" && !S.real ? S.noReplyMs : faceNow() ? S.idleMs : Math.min(S.idleMs, ALONE_MS);
       if (!busy && !S.waitAt && !S.tells.length && now - last > lim) close(S.gated ? "nobody called her" : S.real ? "quiet" : "no reply");
       else if (now - S.openedAt > CAP_MS && !busy && !S.waitAt) close("10 min");
@@ -2430,7 +2702,9 @@
   setInterval(() => {
     eyes();
     if (S.doubt) doubtNow();
-    if (pen) pen.tick(S.state === "idle" ? S.penWant || Date.now() - (S.endAt || 0) < 5000 : !!(S.live && (S.live.words || (S.state === "opening" && inWords(voices()[0])))));
+    if (S.hunch) hunchNow(); else if (pen && (pen.cur || S.penJob) && S.state === "idle" && !penKept()) pen.drop();   // (nobody's any more)
+    if (S.held.length && S.state === "open" && S.live && S.live.words && !hisNow(S.live) && Date.now() - S.turnAt > 400) { heardHer(); letOut(S.live); }   // her answer was here before his turn ended, and his final words take their time
+    if (pen) pen.tick(S.state === "idle" ? !!S.hunch || S.penWant || Date.now() - (S.endAt || 0) < 5000 : !!(S.live && (S.live.words || (S.state === "opening" && inWords(voices()[0])))));
     overdue();
     if (S.tells.length) tellNow();
     // build 23: a window a policy refused (nobody around at work) is checked after all when a face comes within 5 s
@@ -2455,7 +2729,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, act: S.actDone, nsc: S.notSent || 0, grd: [S.tails || 0, S.unasked || 0, S.enough || 0, S.housed || 0, S.wrote || 0, S.mum || 0, S.thin || 0].join("."), mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop, S.warm && S.warm.ok ? 1 : 0, S.warmWhy || "ok"].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: med(S.lat.c) + "." + med(S.lat.a) + "." + med(S.lat.r), prm: [S.owed || 0, S.empty || 0, S.blankN || 0, S.falseN || 0, Math.round(quieter() * 10), S.blankOk || 0, S.looks || 0, S.sures || 0].join("."), hgk: [S.noAns, 0, S.nudgeN || 0, S.nudgeOk || 0].join("."), tn: [S.turns, S.answers, S.quiets, S.noAns, S.caps, S.byes, S.garbled || 0].join("."), dbt: [S.dbt.yes, S.dbt.no, S.dbt.trust].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, shu: window.Shush && Shush.beat ? Shush.beat() : "-", act: S.actDone, nsc: S.notSent || 0, grd: [S.tails || 0, S.unasked || 0, S.enough || 0, S.housed || 0, S.wrote || 0, S.mum || 0, S.thin || 0, S.hums].join("."), mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop, S.warm && S.warm.ok ? 1 : 0, S.warmWhy || "ok"].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: [med(S.lat.c), med(S.lat.a), med(S.lat.r), Math.round(med(S.lat.k) / 10), Math.round(med(S.lat.g) / 10)].join("."), prm: [S.owed || 0, S.empty || 0, S.blankN || 0, S.falseN || 0, Math.round(quieter() * 10), S.blankOk || 0, S.looks || 0, S.sures || 0].join("."), hgk: [S.noAns, 0, S.nudgeN || 0, S.nudgeOk || 0, S.stalls || 0, S.stallMax || 0].join("."), tn: [S.turns, S.answers, S.quiets, S.noAns, S.caps, S.byes, S.garbled || 0].join("."), dbt: [S.dbt.yes, S.dbt.no, S.dbt.trust].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
@@ -2495,7 +2769,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     tell(text, key ? "plug-" + key : ""); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { S, WR, EARS, speakerChain, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
+  window.Talk = { S, WR, EARS, speakerChain, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, callsHer, nameRight, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

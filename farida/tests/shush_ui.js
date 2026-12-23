@@ -143,7 +143,7 @@ const tapFace = (page) => page.mouse.click(640, 400);
     await tapFace(page); await page.waitForTimeout(500);
     check(await page.evaluate(() => Shush.silent), 'a single tap does not end the silence');
     const osc2 = await page.evaluate(() => window.__osc);
-    await page.mouse.dblclick(640, 400); await page.waitForTimeout(400);
+    await page.waitForTimeout(700); await page.mouse.dblclick(640, 400); await page.waitForTimeout(800);
     const t = await page.evaluate(() => ({ silent: Shush.silent, face: Face.isSilent, muted: Face.muted, nat: window.__nat.slice(-1)[0], stored: localStorage.getItem('shushSince'),
       logs: Talk.S.logs.filter((l) => /open \(/.test(l)), state: Talk.state }));
     check(!t.silent && !t.face && !t.muted && t.nat === 'silent false' && !t.stored, 'a double tap resumes her: ' + JSON.stringify(t));
@@ -151,9 +151,18 @@ const tapFace = (page) => page.mouse.click(640, 400);
     await page.waitForTimeout(1500);
     check(isCyan(await eyeColour(page)), 'the orange goes: ' + await eyeColour(page));
     check(await page.evaluate(() => { const o0 = window.__osc; Face.chirp([[500, 700, .1]]); return window.__osc > o0; }), 'her sounds are back');
+    // Dec 23: a child drums on her: nothing changes, whatever the pace; two taps with quiet around them still do
+    for (const [n, gap] of [[3, 120], [5, 200], [8, 260], [4, 60], [12, 150]]) {
+      const d0 = await page.evaluate(() => Shush.drums); await page.waitForTimeout(1100);
+      for (let i = 0; i < n; i++) { await page.mouse.click(640 + (i % 2) * 20, 400); await page.waitForTimeout(gap); }
+      await page.waitForTimeout(700);
+      const d = await page.evaluate(() => ({ silent: Shush.silent, drums: Shush.drums, talk: Talk.state, open: Talk.S.logs.filter((l) => /open \(/.test(l)).length }));
+      check(!d.silent && d.drums === d0 + (n >= 5 ? 1 : 0) && d.talk === 'idle' && d.open === 0, n + ' taps every ' + gap + ' ms: drumming, not silence and no talk: ' + JSON.stringify([d0, d]));
+    }
+    check(/^\d+\.\d+\.3\.\d+\.\d+$/.test(await page.evaluate(() => Talk.hb().shu)), 'the heartbeat tells it: ' + await page.evaluate(() => Talk.hb().shu));
     // and she can go silent again, by a double tap too
-    await page.waitForTimeout(400);
-    await page.mouse.dblclick(640, 400); await page.waitForTimeout(900);
+    await page.waitForTimeout(1200);
+    await page.mouse.dblclick(640, 400); await page.waitForTimeout(1200);
     check(isOrange(await eyeColour(page)) && await page.evaluate(() => Shush.silent), 'silent again');
     check(errs.length === 0, 'A errors: ' + errs.join(' | '));
     await ctx.close();

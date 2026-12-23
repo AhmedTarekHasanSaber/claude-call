@@ -36,7 +36,7 @@
   function why(job) {
     const t = T(), S = t && t.S, e = E(); if (!S || !e) return "no parts";
     if (window.FaridaAsleep) return "power"; if (window.Shush && Shush.silent) return "silent"; if (e.muted) return "muted"; if (e.state !== "on") return "ears " + e.state;
-    if (S.state !== "idle") return "talking"; if (window.FaridaRec) return "recording";
+    if (S.state !== "idle" || S.hunch) return "talking"; if (window.FaridaRec) return "recording";
     if (!job.force && (e.speaking || (window.Faces && Faces.presentIds && (Faces.presentIds().length || (Faces.here || 0) > 0)))) return "somebody is there";
     return "";
   }
@@ -67,11 +67,11 @@
         while (Date.now() - end < wait && !over()) {
           const a = has(/^aloud$/); if (a && st.barge && Date.now() - X.t0 - a[0] >= st.barge) break;
           if (!(a && st.barge) && a && mine().some((x) => x[1] === "done" && x[0] > a[0]) && !(S.live && (S.live.speaking || S.live.remainingMs > 0 || S.live.busy))) break;
-          if (has(/^(close|quiet|not-her)/) && S.state === "idle") break;
+          if (has(/^(close|quiet|not-her)/) && S.state === "idle" && !S.hunch) break;
           await sleep(30);
         }
         const rel = (re) => { const x = has(re); return x ? x[0] + X.t0 - end : null; };
-        out.steps.push({ name: String(st.name || ""), said_s: +((end - at) / 1000).toFixed(1), ms: { hit: rel(/^open/), sure: rel(/^sure/), up: rel(/^up-/), soon: rel(/^soon$/), ask: rel(/^ask$/), first: rel(/^her$/), aloud: rel(/^aloud$/), done: rel(/^done$/) },
+        out.steps.push({ name: String(st.name || ""), said_s: +((end - at) / 1000).toFixed(1), ms: { hit: rel(/^(hunch|open)/), sure: rel(/^sure/), up: rel(/^up-/), soon: rel(/^soon$/), ask: rel(/^ask$/), first: rel(/^her$/), aloud: rel(/^aloud$/), done: rel(/^done$/) },
           words: X.words.slice(w0).reduce((l, x) => { const p = l[l.length - 1]; if (p && p[0] === x[0]) p[1] += x[1]; else l.push(x.slice()); return l; }, []).map((x) => x[0] + ": " + x[1].slice(0, 400)), tools: X.tools.slice(k0), ev: mine().slice(0, 60).map((x) => (x[0] + X.t0 - end) + " " + x[1]) });
         out.model = S.lastModel || out.model; out.cushion = S.live && S.live.cushion || out.cushion;
         if (!st.barge) await sleep(Math.min(20000, st.gap || 1200));

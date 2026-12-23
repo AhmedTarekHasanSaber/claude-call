@@ -163,6 +163,14 @@ final class Diag {
         } catch (Throwable t) { return false; }
     }
 
+    /** how good the Wi-Fi is where she stands: " w-58/144M/5G", told with the loudness (Dec 23: is the way to Google what makes her late?) */
+    static String wifi(Context c) {
+        try {
+            android.net.wifi.WifiInfo w = ((android.net.wifi.WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE)).getConnectionInfo();
+            return w == null || w.getLinkSpeed() <= 0 ? "" : " w" + w.getRssi() + "/" + w.getLinkSpeed() + "M/" + (w.getFrequency() > 4000 ? "5G" : "2G");
+        } catch (Throwable t) { return ""; }
+    }
+
     static JSONObject dev(Context a, boolean ready, float lux, long upSince) {
         JSONObject d = new JSONObject();
         try {
@@ -179,7 +187,7 @@ final class Diag {
             d.put("on", MainActivity.interactive(a) ? 1 : 0);   // the screen: 0 = he turned it off (she sleeps for real)
             AudioManager am = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);   // how loud he keeps her: her voice goes out on the call's volume while her mic is open
             if (am != null) d.put("vol", "v" + am.getStreamVolume(AudioManager.STREAM_VOICE_CALL) + "/" + am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
-                    + " m" + am.getStreamVolume(AudioManager.STREAM_MUSIC) + "/" + am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) + " mode" + am.getMode());
+                    + " m" + am.getStreamVolume(AudioManager.STREAM_MUSIC) + "/" + am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) + " mode" + am.getMode() + wifi(a));
             d.put("owner", Owner.is(a) ? 1 : 0); d.put("home", isHome(a) ? 1 : 0);
             if (lux >= 0) d.put("lux", Math.round(lux));
             d.put("ready", ready ? 1 : 0); d.put("up", (System.currentTimeMillis() - upSince) / 1000);

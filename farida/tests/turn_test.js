@@ -58,4 +58,15 @@ const run = (lv, o) => { for (let i = 1; i <= lv.length; i++) { const j = F.judg
 { t("room of a quiet minute", Math.abs(F.room(quiet(-58, 100)) + 58) < 2, F.room(quiet(-58, 100))); t("room with a TV", Math.abs(F.room(tv(-43, 200)) + 44) < 4, F.room(tv(-43, 200))); t("too little to say", F.room([-50]) === null); }
 // 14. the line: 5-12 dB under him
 { t("line in a quiet room", F.line(-30, -60) === -42, F.line(-30, -60)); t("line with a near TV", F.line(-30, -36) === -35, F.line(-30, -36)); t("line, the room unknown", F.line(-30, null) === -42); }
+// 15. (Dec 23) a TV behind him: half way between the two decides, when they are 5 dB apart or more
+{ t("half way", F.between(-28, -40) === -34, F.between(-28, -40)); t("never closer than 4 dB to him", F.between(-28, -33.5) === -32, F.between(-28, -33.5)); t("too close to tell", F.between(-28, -31) === null); t("nothing known", F.between(-28, null) === null && F.between(null, -30) === null);
+  const lv = mix(say(-28, 100).concat(quiet(-60, 500)), tv(-38, 600)), a = run(lv, { room: -60 }), b = run(lv, { room: -60, tv: -38 }); t("without it his turn goes on with the TV", a.at === -1 || a.at > 300, a); t("with it he is over in 1.4 s", b.why === "tv" && b.at > 130 && b.at < 190, b); }
+// 16. how loud was what talked before he began, inside the same levels (a call looks back some seconds)
+{ const x = F.before(tv(-42, 220).concat(mix(say(-27, 80), tv(-42, 80))), -26); t("the TV's level from before his first word", x != null && Math.abs(x + 41) < 4, x); t("he starts them himself: nothing to say", F.before(quiet(-58, 20).concat(say(-27, 200)), -26) === null); }
+// 17. does the room never fall under him (his words stand still and it stays loud), or is it his own long breath?
+{ t("a room as loud as he is", F.drowned(quiet(-31, 90), -28) === true); t("he only breathes", F.drowned(say(-28, 40).concat(quiet(-58, 60)), -28) === false); }
+// 18. who calls loudly goes on softer: the line stays 6 dB over a soft TV, it doesn't climb with his call
+{ t("6 dB over a soft TV", F.between(-22, -40) === -34 && F.between(-22, -46) === -40, [F.between(-22, -40), F.between(-22, -46)]); t("a TV near him: half way still", F.between(-22, -30) === -26 && F.between(-22, -34) === -28, F.between(-22, -30)); }
+// 19. is it a TV (it goes on and on) or one sentence of somebody?
+{ t("a TV goes on", F.steady(tv(-42, 300)) === true); t("one sentence in a quiet room doesn't", F.steady(quiet(-60, 120).concat(say(-38, 100), quiet(-60, 80)), -38) === false); t("too little to say", F.steady(tv(-42, 60)) === false); }
 console.log(bad ? bad + " of " + n + " failed" : "no errors (" + n + " checks)"); process.exit(bad ? 1 : 0);

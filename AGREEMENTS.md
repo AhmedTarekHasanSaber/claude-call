@@ -1155,7 +1155,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - **A double tap = silent, another double tap = back** (he said Dec 19: «لما المس الشاشه لمستين تدخل silent mode لحد
   مالمسها مرتين تاني … ممكن اكون فاجتماع او مكالمه»). The same silence as «شششش» (orange, no sound, the session closed at
   once, her name ignored, kept over a restart). A single tap never ends it, and waits 330 ms so a double tap never opens
-  a talk (`Shush.doubleSoon`). Tests: `shush_ui.js`, `wake_ui.js`.
+  a talk (`Shush.doubleSoon`). Two and no more since 24.49 (a child drumming on her isn't it). Tests: `shush_ui.js`, `wake_ui.js`.
 - **Her talk minutes, counted** (he asked Dec 19: «اعملها عداد بعدد دقايق الكلام عشان اعرف ممكن اكلمها كام دقيقه كل
   يوم»): the minutes Live sessions were open today (from local midnight), small by her build number «النهارده: ١٢ من ٩٠
   دقيقة» (`#mins`, hidden with her full face), in her heartbeat and `house farida state`. 90 min / 40 sessions a day is
@@ -1994,6 +1994,51 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.49 (versionCode 74, Dec 23, his «ولما نناديها متردش او تتاخر فالرد» / «بتتكلم من غير ماحد ينادي اسمها» / «عايز حل نهائي لمشكله التواصل دي»): WHY SHE WAS
+      STILL SLOW AND DEAF BY DAY, read off the tablet's first real morning with the words way: 122 of 124 «her name» of the quick hearing were the TV (one every 20 s), and
+      each opened a talk: the ready session was gone and nobody could call her for 2-7 s; his first talk waited 3 s for a session, 4 s for a noise in the room, 2 s for
+      Google's late final words; and a turn with nothing in it, closed at Google, spoiled the words of the next one (my own bug of build 64: measured 8 of 8).
+    · MAYBE HER NAME (`hunch` in talk.js) opens nothing: that moment goes to her pen (scribe.js) while her NAS hears it again. Her name in the words, or the NAS's yes → the
+      talk opens with those words already written, by the session that is ready. Not there → nothing happened: no session used, no sound, no eyes (after two wrong ones in
+      half an hour her eyes move only once it is sure). The room is heard on all the while, so who really calls her in the middle of the TV is heard.
+    · A NOISE IS NOT HIM (`setAside`, `S.hum`): a second and a half with not a word written and she goes on (her hello, her story, a tool); it goes on behind her, its turn
+      still open at Google. The first word in it, or a voice clearly louder than it, makes it his turn. The same noise stops her once. A room as loud as he is: his words
+      standing still for 1.6 s end his turn, not his loudness.
+    · HER PEN (`scribe.js`, measured Dec 23): a turn is closed at Google only when a word of it was written; else it stays open and the next one goes on in it. The same words
+      twice get no final ones: the ones so far count. What Google leaves out of a repeated beginning is put back. A line that never wrote a word is tried with a word of
+      ours (`word.js`, a computer's voice, never heard by anybody); twice dead → a voice with ears of its own hears him. Late final words that say no more: she isn't asked again.
+    · HIS SENTENCE IS CLOSED AT A BREATH (`early` / `closePiece` in talk.js). In his real talks of that day she was asked twice or three times: the words that come while he
+      speaks lack his last one for 0.2-1.5 s (24 real Egyptian phrases, 17 speakers), so she was asked without it, then again. Closed 0.36 s after his voice the very same final
+      words come (18 of 18), 0.6-0.9 s after his last word against 1.3-1.8. So: a breath closes the piece and she is asked once, with all of it; he goes on → another piece of the
+      same ask, her answer to the half is never heard, and nothing goes to the house before he is done. Her name was heard in it for sure → closed at once. The answer still
+      waits for the end of his turn (0.7 s of quiet): she never talks over him. Her answer, and what it does in the house, also wait till every piece has its final words
+      (`owed`, 3 s at most: «شغّلي المروحة» … «بس بعد ساعة» is never done by half), and a word more at the end («… لأ»، «… بكرة») is never «the same words» (`saysMore`).
+    · HER VOICE'S LINE BREAKS (Dec 23: she was cut in the middle of a word and then nothing): what has come of her answer is heard to its end (`broke`), and on the new line she
+      goes on from there (asked «وبعدين يا فريدة؟ كمّلي، كنتي بتقولي: «…»»: 5 of 5 at Google's; as a note in brackets 3 of 5 stayed quiet), or starts again when less than
+      2.5 s were heard. His own words that were being written then are kept for the new line, and the order in them still goes to the house, once.
+    · HIM OR THE TV, by how loud: half way between his level and the TV's, 6 dB over the TV at most (`between`, when they are 5 dB apart: who calls loudly goes on 6-11 dB softer),
+      the TV's learnt between the talks and from what talked before his first word (`before`), only from what goes on and on (`steady`: one sentence of somebody else was taken
+      for a TV and he wasn't heard any more). Over a TV that never pauses he can still talk over her (`rises`: the room got louder; 78 of 212 lost before, none now). A TV that goes on behind him no longer holds his turn: 1.4 s after his last word (110 real sentences mixed with one: 1-2.7 s, before 1-9.5). Who
+      is as loud as the one who called her is hers; what is as loud as the TV gets one answer at most, four with a face in front, then the talk closes (`forHer`).
+      His voice raised over hers isn't taken for his usual one. A talk that closes in the middle of a noise: she listens for her name in it at once, not when the room is quiet.
+    · «امممم» in a quiet room is him: she waits. An everyday word is never a person's name (`realName` in faces-core.js). Google's own thoughts, written after his words now and
+      then («* *Context:* The user is asking…»), are cut (`his` in scribe.js). Messages of both lines are read in the order they came, as bytes.
+    · To find the rest of the delay on the tablet itself: `lat` = calls.answers.… + ask → Google's first word back + last ask → her sound (10 ms units); `hgk` ends with the
+      moments the tablet stood still (count.longest ms; `stall-` in a talk's marks); the end of `dev.vol` = the Wi-Fi's strength, speed and band; the self test's marks `ack-` and `rx-`.
+    · SILENT (24.3) she writes only when it is her name for sure, with his whole sentence. What they say among themselves gets no answer (52 written answers nobody had asked for, one
+      morning, 273 on the next: a TV fed one written talk for hours, films were put on her screen and a command sent to the house); without her name only right after a question
+      of hers, twice in a row at most (three times when she writes because her voice can't): `goesOn`.
+      A written talk is told like the voice's (`WR.rec` → `Mind.talked`), so `house farida talks` shows every talk: silent, or with no word of his written down = its times only.
+    · SILENT WITHOUT ANYBODY KNOWING (Dec 23): 26 calls by her name that morning met a silent Farida, against 3 talks aloud; the day before he took it for a broken voice. His rule
+      stays (two taps = silent, two taps = back, 24.3), but two and no more (shush.js): a third tap within .45 s = nothing, five in a row less than a second apart = a child
+      drumming (she laughs, and is again what she was); in a talk two taps still hush her at once; taps on the posters never count. Who calls her while she is silent is told
+      first, in writing: «صوتي مقفول دلوقتي، فهكتبلكم. دوستين ورا بعض على الشاشة ويرجع.» (`tellSilent`, once in 20 min). Heartbeat `shu` = on.off.drummings.minutes.told.
+      Test: shush_ui, quit_ui, touch_ui 10, engine_test «silent …».
+    · THE POSTERS (Dec 23, a child tapped one 27 times in 50 s: 27 orders to the TV at once, none played): one film at a time, on her side (`Kids.go`, `kidPlay`) and on the
+      NAS (`_kid_go`): the others go dim, «بفتحه على التلفزيون…», the same film again = the same answer, another one = after the first has landed, the last one chosen. Tests: engine_test (the rows «a TV that says something like her name all day long», «a noise in the room …», «silent …»), scribe_test.
+      Two reviews by three readers each (Dec 23), every fault shown by a script first: the rows after «the second review of build 74» in engine_test. The same evenings made up at random
+      (`engine_soak.js`, 11 seeds × 6 evenings): every call answered, 2.6-3 s in the middle.
+      Heartbeat: `grd` ends with the noises set aside; `pen` ends with how long our own word took; `dbt` = names sure.wrong.trusted.
     24.48 (versionCode 73, Dec 23, he said «الكاميرات مش بتطلع علي farida tablet زي التلفزيون / انا عايزها تبقي بنفس الطريقه / الكاميرات بتظهر كلها سوا»):
       AT HOME THE CAMERAS COME UP ON THE TABLET THE WAY THEY DO ON THE TV: ALL OF THEM TOGETHER, live, the moment something moves, and they close with the event.
       Before it she showed one clip of the camera that saw somebody, a minute or two later. Tests: `seen_test.js` part 11, `seen_ui.js` C, `test_farida2.py` `FaridaEvents`.
