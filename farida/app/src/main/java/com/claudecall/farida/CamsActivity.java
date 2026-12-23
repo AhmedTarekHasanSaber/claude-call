@@ -428,6 +428,7 @@ public class CamsActivity extends Activity {
         result("stopped");
         for (Tile t : tiles) t.release();
         if (!isFinishing()) finish();
+        Away.look(this);   // (an app came over them, or she opened one: her page is told)
     }
 
     View dot; TextView clock; long lagMs;

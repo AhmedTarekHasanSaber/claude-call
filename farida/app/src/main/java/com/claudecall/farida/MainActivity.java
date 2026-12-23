@@ -54,13 +54,13 @@ public class MainActivity extends Activity {
     static volatile boolean screenOff = false;
     /** (build 72: kept on the tablet, not in this screen: Android leaves the music muted after her process ends, and the next
      *  one, started in the dark, didn't know the mute was hers: no sound at all when he turned the screen on) */
-    boolean mutedByOff() { return Nas.prefs(this).getBoolean("muted_off", false); }
-    void mute(boolean off) {
+    static boolean mutedByOff(Context c) { return Nas.prefs(c).getBoolean("muted_off", false); }
+    static void mute(Context c, boolean off) {   // (no screen of hers needed: KeepService gives a film its sound back when she fell under it in the dark)
         try {
-            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE);
             if (am == null) return;
-            if (off && !am.isStreamMute(AudioManager.STREAM_MUSIC)) { Nas.prefs(this).edit().putBoolean("muted_off", true).commit(); am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); }
-            else if (!off && mutedByOff()) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); Nas.prefs(this).edit().remove("muted_off").commit(); }
+            if (off && !am.isStreamMute(AudioManager.STREAM_MUSIC)) { Nas.prefs(c).edit().putBoolean("muted_off", true).commit(); am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); }
+            else if (!off && mutedByOff(c)) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); Nas.prefs(c).edit().remove("muted_off").commit(); }
         } catch (Throwable t) { Diag.add("screen mute: " + t); }
     }
     final BroadcastReceiver screen = new BroadcastReceiver() {
@@ -71,12 +71,12 @@ public class MainActivity extends Activity {
         }
     };
     void offNow(boolean off) {
-        if (off == screenOff && (off || !mutedByOff())) return;
+        if (off == screenOff && (off || !mutedByOff(this))) return;
         screenOff = off;
         Diag.add(off ? "screen off: asleep" : "screen on: awake");
         ui.removeCallbacks(diag); ui.postDelayed(diag, 400);   // Dec 23: her NAS knows at once (the tablet freezes her soon after): «he turned the screen off» and «she fell» looked the same
         if (off) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-        mute(off);
+        mute(this, off);
         if (off) { CamsActivity cm = CamsActivity.live; if (cm != null) cm.off(); ClipActivity v = ClipActivity.live; if (v != null) v.finish(); }
         if (web != null) web.evaluateJavascript("window.onScreen&&onScreen(" + (off ? 0 : 1) + ")", null);
         BlackBox.pulse();
@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
     static volatile int here = 0;
     static java.lang.ref.WeakReference<MainActivity> one;
     private boolean counted;
+    static volatile boolean up = false;        // her screen is there (started, maybe under a question of Android's): false = something covers it whole (Away.look)
     static volatile boolean inFront = false;   // her activity is resumed (AutoTap never reads the active window then: it would be hers)
     private static int goneN; private static long goneFrom;
     static final String ORIGIN = "https://farida.app/";
@@ -253,7 +254,7 @@ public class MainActivity extends Activity {
         one = new java.lang.ref.WeakReference<>(this); counted = true; here++;
         if (BlackBox.shortLives >= 3 && !rested) { rest(); return; }
         screenOff = !interactive(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
-        mute(screenOff);
+        mute(this, screenOff);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | (screenOff ? 0 : WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON));
@@ -546,8 +547,10 @@ public class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
     /** build 72: the screen is on and something that isn't hers covers her: he is in another app (Keep never jumps over it) */
     private boolean pageLater;
+    @Override protected void onStart() { super.onStart(); up = true; }
     @Override protected void onStop() {
         super.onStop();
+        if (one == null || one.get() == this) up = false;
         if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
         if (CamsActivity.live == null && !ClipActivity.busy()) { BlackBox.front(false); Away.gone(this); }
     }

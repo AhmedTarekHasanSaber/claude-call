@@ -102,44 +102,67 @@
     try { console.log("apps: " + id + " (" + by + "): " + r); } catch (e) {}
     return r;
   }
-  /** after her own word about it: when her voice has ended (or what she wrote was there to read); 3.5 s when she says nothing, 9 s at the very most */
+  /** after her own word about it: when her voice has ended (or what she wrote was there to read); 3.5 s when she says nothing, 9 s at the very most. While he
+   *  speaks, or his next words are being answered, it waits for that too (15 s): it never opens over «لا خلاص» */
   function soon(id, by, find) {
-    cancel(); const t0 = Date.now(); let heard = 0, quiet = 0;
+    cancel(); const t0 = Date.now(), T0 = W.Talk && W.Talk.S, u0 = T0 && T0.cur; let heard = 0, quiet = 0;
     const tick = () => {
-      const T = W.Talk, l = T && T.S && T.S.live, wr = !!(T && T.WR && T.WR.busy), on = wr || !!(l && !l.closed && (l.speaking || l.remainingMs > 0)), now = Date.now();
+      const T = W.Talk, s = T && T.S, l = s && s.live, wr = !!(T && T.WR && T.WR.busy), his = !!(s && (s.turn || s.waitAt)), on = wr || his || !!(l && !l.closed && (l.speaking || l.remainingMs > 0)), now = Date.now();
       if (on) { heard = now; quiet = 0; if (wr) S.soon.wrote = true; } else if (heard && !quiet) quiet = now;
-      if ((heard && quiet && now - quiet > (S.soon.wrote ? 1600 : 350)) || (!heard && now - t0 > 3500) || now - t0 > 9000) return open(id, by, find);
+      if ((heard && quiet && now - quiet > (S.soon.wrote ? 1600 : 350)) || (!heard && now - t0 > 3500) || now - t0 > (his || (s && s.cur !== u0) ? 15000 : 9000)) return open(id, by, find);
       S.soon.t = setTimeout(tick, 120);
     };
     S.soon = { id, t: setTimeout(tick, 120) };
   }
   function cancel() { if (S.soon) clearTimeout(S.soon.t); S.soon = null; }
+  /** his next words while one is about to open: a no, or the TV, and it doesn't («شكرًا» changes nothing) */
+  function heard(txt) { const t = flat(txt); if (S.soon && (NOPE.test(t) || (tvIn(t) && !HERE.test(t)))) { cancel(); try { console.log("apps: called off"); } catch (e) {} } }
 
   // ---------------- by voice
   const flat = (t) => " " + String(t || "").toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
   const NAMES = [["plex", "بليكس|بلكس|بيلكس|plex"], ["youtube", "يوتيوب|اليوتيوب|يوتوب|youtube"], ["shahid", "شاهد|shahid"], ["prime", "برايم|برايم فيديو|امازون برايم|prime|prime video"], ["vlc", "vlc|في ال سي"],
-    ["games", "جيكومبري|gcompris|(?:ال)?العاب|(?:ال)?العاب التعليميه|برنامج (?:ال)?العاب|لعبه تعليميه"]].map(([id, w]) => [id, new RegExp(" (?:ب|ل|ع|عال|بال|ال)?(?:" + w + ") ")]);
-  const OPEN = / (?:افتحي|افتحيلي|افتحيلنا|افتح|تفتحي|تفتحيلي|شغلي|شغليلي|شغليلنا|تشغلي|تشغليلي|هاتي|هاتيلي|هاتيلنا|دخليني|ادخلي|وديني|عايز|عايزه|عايزين|نفسي) /, TV = / (?:ال|لل|عال|بال)?(?:تلفزيون|تليفزيون|تلفزيونات|شاشه الكبيره|tv) /,
-    HERE = / (?:عال|بال|ال|لل|علي ال)?(?:تابلت|تابليت|طابلت|تاب|tablet) | (?:هنا|عندك|عليكي) /, FILM = / (?:فيلم|فلم|افلام|الافلام|كرتون|كارتون|اتفرج|نتفرج|يتفرجوا|اتفرجي) /,
-    ALL = / (?:ال)?(?:برامج|تطبيقات|ابلكيشنات|ابليكيشنز|apps) /, NO = / (?:مش|ما|بلاش|متفتحيش|ماتفتحيش|اقفلي|قفلي|سيبي|امسحي|شيلي|نزلي|ليه|ازاي|ايه هو|يعني ايه|مين|كام) /;
+    ["games", "جيكومبري|gcompris|(?:ال)?العاب|(?:ال)?العاب التعليميه|برنامج (?:ال)?العاب|لعبه تعليميه"]].map(([id, w]) => { const n = "(?:ب|ل|ع|عال|بال|ال)?(?:" + w + ") "; return [id, new RegExp(" " + n), n]; });
+  // «افتحي / شغلي …» asks for it by itself. «عايز / هاتي …» only right before the app's name, or with «أتفرج / أفتح … على»: «عايز أعرف إيه الجديد على شاهد» and
+  // «هاتي الريموت بتاع بليكس» opened them (Fable's look at it, Dec 23)
+  const OPEN = / (?:و)?(?:افتحي|افتحيلي|افتحيلنا|افتحلي|افتح|افتحيه|تفتحي|تفتحيلي|تفتحيلنا|شغلي|شغليلي|شغليلنا|شغللي|شغل|شغليه|تشغلي|تشغليلي|تشغليلنا|دخليني|دخلينا|ادخلي|وديني|ودينا) /,
+    WANT = "(?:عايز|عايزه|عايزين|عاوز|عاوزه|عاوزين|نفسي|نفسنا|هاتي|هاتيلي|هاتيلنا|حطي|حطيلي|حطيلنا)", SEE = / (?:اتفرج|نتفرج|يتفرجوا|يتفرج|اشوف|نشوف|اسمع|نسمع|افتح|نفتح|اشغل|نشغل|ادخل|ندخل) /, AT = "(?:علي |من |في |ع |عال|ع)",
+    TVW = "(?:تلفز|تليفز|تلفيز|تليفيز|تلفاز|تليفاز)\\S*|تي في|تيفي|tv|television", TV = new RegExp(" (?:ال|لل|عال|بال|ع|ل|ب)?(?:" + TVW + ") | (?:(?:علي|في|ع) (?:ال)?|عال)شاشه (?!(?:ال)?(?:برامج|تطبيقات|تابلت|تابليت|تاب ))"), NOTTV = new RegExp(" (?:مش|بدل|مو) (?:علي |في )?(?:ال|لل|عال|بال|ع)?(?:" + TVW + ") "),
+    HERE = / (?:عال|بال|ال|لل|علي ال|ع)?(?:تابلت|تابليت|طابلت|تاب|tablet) | (?:هنا|عندك|عليكي) /, FILM = / (?:فيلم|فلم|افلام|الافلام|كرتون|كارتون|اتفرج|نتفرج|يتفرجوا|اتفرجي) /,
+    ALL = / (?:ال)?(?:برامج|تطبيقات|ابلكيشنات|ابليكيشنز|apps) (?!(?:ال|لل|ل)?(?:اطفال|عيال|ولاد|كرتون|كارتون|طبخ|تلفز|تليفز|راديو|كوره|ديني|مسابقات|توك))/,
+    NO = / (?:مش|ما|بلاش|متفتحيش|ماتفتحيش|متشغليش|ماتشغليش|اقفلي|قفلي|سيبي|امسحي|شيلي|نزلي|ليه|ازاي|ايه هو|يعني ايه|مين|كام|اعرف|نعرف|تعرفي) /,
+    NOPE = / (?:لا|لاء|بلاش|خلاص|استني|كفايه|سيبك|سيبيه|سيبيها|اقفليه|اقفليها|متفتحيش|ماتفتحيش|متفتحهوش|مش عايز\S*|مش عاوز\S*) /;
+  const tvIn = (t) => TV.test(t.replace(NOTTV, " "));
   /**
    * his words: which app of the tablet he asks to open → {id, find}, {id: "apps"} = the screen with all of them, or null. tv = the TV was what they spoke
-   * of just now. With the TV named it is never the tablet's; a film with no app named only when he says «here / on the tablet»
+   * of just now. With the TV named it is never the tablet's; a film with no app named only when he says «here / on the tablet», and a film asked for by its
+   * name on Plex, Shahid or Prime («شغلي زوتوبيا على بليكس») is the house's TV too, as it always was: the tablet only opens the app
    */
   function asked(txt, tv) {
-    const t = flat(txt); if (!S.apps.length || t.length > 110 || NO.test(t) || TV.test(t)) return null;
+    const t = flat(txt).replace(NOTTV, " "); if (!S.apps.length || t.length > 110 || NO.test(t) || TV.test(t)) return null;
     const here = HERE.test(t); if (tv && !here) return null;
-    if (ALL.test(t) && (OPEN.test(t) || / (?:وريني|وريهالي|فين|اعرضي|ورينا) /.test(t))) return { id: "apps" };
-    if (!OPEN.test(t)) return null;
-    const hit = NAMES.find(([id, re]) => re.test(t) && of(id));
+    const open = OPEN.test(t), want = new RegExp(" (?:و)?" + WANT + " ").test(t); if (ALL.test(t) && (open || / (?:وريني|وريهالي|فين|اعرضي|ورينا) /.test(t))) return { id: "apps" };
+    if (!open && !want) return null;
+    const hit = NAMES.find(([id, re]) => re.test(t) && of(id)), n = hit && hit[2];
+    if (hit && !open && !here && !new RegExp(" " + WANT + " (?:(?:ال)?(?:برنامج|تطبيق|ابلكيشن) )?" + n).test(t) && !(SEE.test(t) && new RegExp("(?: " + AT + "| (?:افتح|نفتح|اشغل|نشغل|ادخل|ندخل) )" + n).test(t))
+      && !(hit[0] === "youtube" && / (?:هاتي|هاتيلي|هاتيلنا|حطي|حطيلي|حطيلنا) /.test(t) && new RegExp(" " + AT + n).test(t))) return null;
+    if (hit && !here && /^(?:plex|shahid|prime)$/.test(hit[0]) && more(txt, hit[1])) return null;
     if (hit) return hit[0] === "games" && !here && !/ (?:برنامج|(?:ال)?تعليم\S*|جيكومبري|gcompris) /.test(t) ? null : { id: hit[0], find: hit[0] === "youtube" ? finds(txt) : "" };   // («عايز ألعاب» alone is her own games')
     return here && FILM.test(t) && of("plex") ? { id: "plex", find: "" } : null;
   }
   /** «شغليلي أغنية البطة على يوتيوب» → «أغنية البطة»; «افتحي يوتيوب وهاتي توم وجيري» → «توم وجيري»; nothing special → "" */
-  const YT = /^(?:ع|عال|ب|بال|ال)?(?:يوتيوب|يوتوب|youtube)$/, FILL = /^(?:و?(?:شغلي|شغليلي|شغليلنا|شغل|افتحي|افتحيلي|افتحيلنا|افتح|هاتي|هاتيلي|هاتيلنا|دوري|دوريلي)|لي|لنا|علي|في|من|عن|ع|عايز|عايزه|عايزين|نفسي|اتفرج|نتفرج|يتفرجوا|اشوف|نشوف|اسمع|نسمع|حاجه|يا|فريده|ممكن|لو|سمحتي|سمحت|بقي|كده|طب|طيب|يلا|هنا|عندك|عليكي|دلوقتي|التابلت|التابليت|تابلت|عالتابلت|عالتاب|التاب|بتاع|بتاعي|من|فضلك|بليز|تفتحي|تفتحيلي|تشغلي|تشغليلي|برنامج|تطبيق|ال)$/;
+  const YT = /^(?:ع|عال|ب|بال|ال)?(?:يوتيوب|يوتوب|youtube)$/, FILL = /^(?:و?(?:شغلي|شغليلي|شغليلنا|شغل|افتحي|افتحيلي|افتحيلنا|افتح|هاتي|هاتيلي|هاتيلنا|دوري|دوريلي)|لي|لنا|علي|في|من|عن|ع|عايز|عايزه|عايزين|عاوز|عاوزه|عاوزين|مش|نفسي|اتفرج|نتفرج|يتفرجوا|اشوف|نشوف|اسمع|نسمع|حاجه|يا|فريده|ممكن|لو|سمحتي|سمحت|بقي|كده|طب|طيب|يلا|هنا|عندك|عليكي|دلوقتي|التابلت|التابليت|تابلت|عالتابلت|عالتاب|التاب|بتاع|بتاعي|من|فضلك|بليز|تفتحي|تفتحيلي|تشغلي|تشغليلي|برنامج|تطبيق|ال)$/;
+  /** is there more in his words than «open it, please»: a film's name, «كارتون», «مسلسل كذا» */
+  const PLUS = /^(?:و?(?:للعيال|للولاد|للاولاد|للبنات|لينا|ليا|العيال|الولاد|الاولاد|بسرعه|تاني|كمان|شويه|بتاعنا|عشان|علشان|حالا|الاول|دلوقت|عاوز|عاوزه|عاوزين|حطي|حطيلي|حطيلنا|دخليني|دخلينا|ادخلي|وديني|ودينا|شغللي|افتحلي|افتحيه|شغليه|تفتحيلنا|تشغليلنا|افتح|نفتح|ادخل|ندخل|فيديو|video|بابا|ماما|حبيبتي|قمر))$/;
+  const more = (txt, name) => (flat(txt).replace(name, " ").replace(name, " ").trim().split(/\s+/)).some((x) => x && !FILL.test(x) && !PLUS.test(x));
+  /** «لا، على التلفزيون» just after one was asked for: the same, on the TV → what the house is told, or "" */
+  const SMALL = /^(?:لا|لاء|قصدي|اقصد|مش|هنا|علي|ع|في|يا|فريده|عايزه|عايزينه|عاوزه|شغليه|افتحيه|حطيه|هاتيه|خليه|خليها|بقي|طب|طيب|اه|ايوه|كده|لو|سمحتي)$/;
+  function other(txt) {
+    const l = S.lastAsk, w = flat(txt).trim().split(" "); if (!l || Date.now() - l.t > 15000 || !w.some((x) => TV.test(" " + x + " ")) || !w.every((x) => SMALL.test(x) || TV.test(" " + x + " "))) return "";
+    S.lastAsk = null; const a = of(l.id); return "افتح " + ((a && a.name) || l.id) + " على التلفزيون" + (l.find ? " وشغل " + l.find : "");
+  }
   function finds(txt) {
     const w = String(txt).replace(/[^\p{L}\p{N}\s]+/gu, " ").split(/\s+/).filter(Boolean), f = w.map((x) => flat(x).trim()), y = f.findIndex((x) => YT.test(x)); if (y < 0) return "";
-    const part = (a, b) => { while (a < b && FILL.test(f[a])) a++; while (b > a && FILL.test(f[b - 1])) b--; return w.slice(a, Math.min(b, a + 8)).join(" "); };
+    const no = (x) => FILL.test(x) || TV.test(" " + x + " "), part = (a, b) => { while (a < b && no(f[a])) a++; while (b > a && no(f[b - 1])) b--; return w.slice(a, Math.min(b, a + 8)).join(" "); };
     return part(0, y) || part(y + 1, w.length);
   }
   /** a request Google was sending to the house though it is said to be for the tablet («على التابلت», «هنا») */
@@ -155,6 +178,7 @@
   /** what line() promised is done now */
   function go(ap, by) {
     const id = ap && ap.id; if (!id) return;
+    S.lastAsk = id === "apps" ? null : { id, find: ap.find || "", t: Date.now() };
     if (id === "apps" || (of(id) || {}).state !== "on") { if (W.FaridaUI) FaridaUI.show("apps"); return; }
     soon(id, by, ap.find);
   }
@@ -181,7 +205,7 @@
 
   // ---------------- the tablet's part
   W.FaridaApps = {
-    S, asked, here, finds, line, go, open, soon, cancel, back, how, took, flat,
+    S, asked, here, finds, line, go, open, soon, cancel, back, how, took, flat, heard, other, tv: (t) => tvIn(flat(t)),
     /** the list's version came with her settings (every 20 s): the tablet looks at it when it changed (Apps.look) */
     conf(v) { try { if (v && NAT && NAT.appsLook) NAT.appsLook(String(v)); } catch (e) { err(e, "apps conf"); } },
     /** for her heartbeat: opened . by voice . how many are ready . of how many */
@@ -193,7 +217,8 @@
     P.tool({ name: "open_app", description: "Open an app ON THE TABLET itself, to watch or play right here: plex = the house's films and cartoons, youtube, shahid, prime, games = learning games for children, vlc; list = the screen with all of them. «افتحي بليكس»، «عايز أتفرج على فيلم على التابلت»، «وريني البرامج». When he says «على التلفزيون» it is not this: that is tv or send_command.",
       parameters: { type: "OBJECT", properties: { app: { type: "STRING", enum: ["plex", "youtube", "shahid", "prime", "games", "vlc", "list"] }, find: { type: "STRING", description: "youtube only: what to look for" } }, required: ["app"] } },
     (a) => {
-      const id = String((a && a.app) || "list"), x = of(id);
+      const id = String((a && a.app) || "list"), x = of(id), s = W.Talk && W.Talk.S, said = flat((s && s.cur && s.cur.asked) || "");
+      if (tvIn(said) && !HERE.test(said)) return { result: "هو قال على التلفزيون، مش على التابلت: نادي send_command بطلبه زي ما قاله، ومافيش حاجة اتفتحت هنا." };
       if (id === "list" || !x || x.state !== "on") { go({ id: "apps" }, "tool"); return { result: id === "list" ? "شاشة البرامج ظهرت: قوليله يختار باللمس، في جملة قصيرة." : (x ? x.name + ": " + how(x) : "البرنامج ده مش على التابلت") + ". شاشة البرامج ظهرت قدامه: قوليله كده في جملة قصيرة." }; }
       soon(id, "tool", id === "youtube" ? String((a && a.find) || "").slice(0, 80) : ""); return { result: x.name + " هيفتح أول ما تخلصي جملتك: قوليها قصيرة (زي «حاضر، بفتحه أهو»)." };
     });

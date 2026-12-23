@@ -12,7 +12,12 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.media.AudioManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.StatFs;
 import android.os.SystemClock;
 import android.util.Log;
@@ -96,6 +101,7 @@ final class Apps {
         String[] m = may(id); if (m == null) return "no";
         if (id.equals(doing) && has(c, m[2]) == 0) return step;
         if (has(c, m[2]) > 0) return "on";
+        if (asked(c, id)) return "ask";
         if (Nas.prefs(c).getInt("apps_bad_n_" + id, 0) > 0) return "err";
         return hers(c).contains(id) ? "gone" : "no";
     }
@@ -155,8 +161,12 @@ final class Apps {
             i = c.getPackageManager().getLaunchIntentForPackage(m[2]);
             if (i == null) return "not yet";
         }
-        Away.next(id);
-        try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return "ok"; }
+        Away.next(id); if (may(id) != null) Away.held(c, may(id)[2], false);
+        new Handler(Looper.getMainLooper()).post(() -> {   // the cameras or a clip over her: closed first
+            CamsActivity cm = CamsActivity.live; if (cm != null) cm.off();
+            ClipActivity v = ClipActivity.live; if (v != null) v.finish();
+        });
+        try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Away.look(c); return "ok"; }
         catch (Throwable t) { Diag.add("apps: " + id + " didn't open: " + t.getClass().getSimpleName()); return "bad"; }
     }
 
@@ -179,9 +189,10 @@ final class Apps {
 
     // ------------------------------------------------------------------------------------------------ installing
     /** the NAS's list says v now (her page reads it with her settings); null = just look. A list that changed is read within a minute, else every 20 min */
-    static void look(Context c0, String v) {
+    static synchronized void look(Context c0, String v) {
         final Context c = c0.getApplicationContext();
-        if (busy || !Owner.is(c)) return;   // (without being the tablet's owner every app would ask on the screen)
+        if (busy) return;
+        if (!Owner.is(c)) { if (why.isEmpty()) { why = "she isn't the tablet's owner"; Diag.add("apps: " + why + ": each one would ask on the screen"); } return; }
         boolean other = v != null && !v.isEmpty() && !v.equals(Nas.prefs(c).getString("apps_v", ""));
         long now = SystemClock.elapsedRealtime();
         if (lookAt != 0 && now - lookAt < (other ? 60_000 : 20 * 60_000)) return;
@@ -214,13 +225,14 @@ final class Apps {
         JSONObject l = new JSONObject(r.text()); SharedPreferences p = Nas.prefs(c);
         String v = l.optString("v"), was = p.getString("apps_v", "");
         if (!l.toString().equals(p.getString("apps_list", ""))) p.edit().putString("apps_list", l.toString()).apply();
-        if (!v.equals(was)) { SharedPreferences.Editor e = p.edit().putString("apps_v", v); for (String[] m : MAY) e.remove("apps_bad_n_" + m[0]).remove("apps_bad_t_" + m[0]); e.commit(); quietNotices(c); }
-        tell(c, true); leftovers(c);
+        if (!v.equals(was)) { SharedPreferences.Editor e = p.edit().putString("apps_v", v); for (String[] m : MAY) for (String k : new String[]{m[0], "off-" + m[0]}) e.remove("apps_bad_n_" + k).remove("apps_bad_t_" + k).remove("apps_ask_" + k); e.commit(); quietNotices(c); }
         JSONArray off = l.optJSONArray("off"), a = l.optJSONArray("apps");
+        tell(c, true); leftovers(c, a);
         for (int i = 0; off != null && i < off.length(); i++) {   // what he doesn't want any more: only what she put there herself
             String id = off.optString(i); String[] m = may(id);
             if (m == null || !hers(c).contains(id)) continue;
-            if (has(c, m[2]) > 0) { hold(c); remove(c, id, m[2]); } else hers(c, id, false);
+            if (has(c, m[2]) == 0) hers(c, id, false);
+            else if (!rests(c, "off-" + id)) { hold(c); remove(c, id, m[2]); }
         }
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject x = a.getJSONObject(i); String id = x.optString("id"); String[] m = may(id); long least = x.optLong("code", 0);
@@ -228,14 +240,33 @@ final class Apps {
             long here = has(c, m[2]);
             if (here >= least || (here == 0 && hers(c).contains(id)) || rests(c, id)) continue;
             doing = id; pct = 0; step = "wait";
-            try { hold(c); one(c, id, m, least, x.optInt("mb", 100)); hers(c, id, true); p.edit().remove("apps_bad_n_" + id).apply(); Diag.add("app " + id + ": installed (" + has(c, m[2]) + ")"); }
+            try { hold(c); one(c, id, m, least, x.optInt("mb", 100)); if (here == 0) hers(c, id, true); p.edit().remove("apps_bad_n_" + id).apply(); Diag.add("app " + id + ": installed (" + has(c, m[2]) + ")"); }
+            catch (Asks e) { p.edit().putLong("apps_ask_" + id, System.currentTimeMillis()).apply(); why = id + ": Android asks"; Diag.add("app " + id + ": Android asks on the screen and nobody answered; its file is kept"); }
             catch (Exception e) { bad(c, id); why = id + ": " + e.getMessage(); Diag.add("app " + id + ": " + BlackBox.brief(String.valueOf(e.getMessage()))); }
             doing = ""; step = ""; tell(c, true);
         }
     }
 
-    /** an installation her restart cut in the middle leaves its file with Android's installer (up to 190 MB): given back */
-    private static void leftovers(Context c) {
+    /** Android's question stayed on the screen with no answer: nothing failed, the file stays, and it is asked again after 6 hours */
+    private static final class Asks extends Exception { Asks() { super("asks"); } }
+    private static boolean asked(Context c, String id) { return System.currentTimeMillis() - Nas.prefs(c).getLong("apps_ask_" + id, 0) < 6 * 3_600_000L; }
+
+    /** the version of it he wants on the tablet, 0 = not on the list */
+    private static long least(JSONArray a, String id) {
+        for (int i = 0; a != null && i < a.length(); i++) { JSONObject x = a.optJSONObject(i); if (x != null && id.equals(x.optString("id"))) return x.optLong("code", 0); }
+        return 0;
+    }
+    /** he may have said «off» while it came down; the NAS not answering now changes nothing */
+    private static boolean wanted(Context c, String id) {
+        try { Nas.Res r = Nas.fetch(c, "farida/apps.json", 15000, true); return r.code != 200 || least(new JSONObject(r.text()).optJSONArray("apps"), id) > 0; } catch (Exception e) { return true; }
+    }
+
+    /** an installation her restart cut in the middle leaves its file with Android's installer (up to 190 MB): given back; and a file of hers nobody waits for any more goes */
+    private static void leftovers(Context c, JSONArray a) {
+        for (String[] m : MAY) {
+            File f = file(c, m[0]); long want = f.exists() ? least(a, m[0]) : -1;
+            if (want == 0 || (want > 0 && has(c, m[2]) >= want)) f.delete();
+        }
         try {
             PackageInstaller pi = c.getPackageManager().getPackageInstaller();
             for (PackageInstaller.SessionInfo s : pi.getMySessions())
@@ -243,19 +274,22 @@ final class Apps {
         } catch (Throwable t) { Diag.add("apps: old installations: " + t.getClass().getSimpleName()); }
     }
 
+    private static File file(Context c, String id) { return new File(c.getFilesDir(), "app-" + id + ".apk"); }
     private static boolean rests(Context c, String id) {
+        if (asked(c, id)) return true;
         int n = Nas.prefs(c).getInt("apps_bad_n_" + id, 0);
         return n > 0 && System.currentTimeMillis() - Nas.prefs(c).getLong("apps_bad_t_" + id, 0) < (n == 1 ? 20 : n == 2 ? 60 : 360) * 60_000L;
     }
     private static void bad(Context c, String id) {
-        SharedPreferences p = Nas.prefs(c);
-        p.edit().putInt("apps_bad_n_" + id, p.getInt("apps_bad_n_" + id, 0) + 1).putLong("apps_bad_t_" + id, System.currentTimeMillis()).apply();
+        SharedPreferences p = Nas.prefs(c); int n = p.getInt("apps_bad_n_" + id, 0) + 1;
+        p.edit().putInt("apps_bad_n_" + id, n).putLong("apps_bad_t_" + id, System.currentTimeMillis()).apply();
+        if (n % 3 == 0) file(c, id).delete();   // (a part that never comes to its end: from the beginning)
     }
 
     private static void one(Context c, String id, String[] m, long least, int mb) throws Exception {
         long room = new StatFs(c.getFilesDir().getPath()).getAvailableBytes();
         if (room < mb * 2_200_000L + 500_000_000L) throw new Exception("no room: " + room / 1_000_000 + " MB free");
-        File f = new File(c.getFilesDir(), "app-" + id + ".apk");
+        File f = file(c, id);
         for (int go = 0; ; go++) {
             boolean part = f.length() > 0;
             String sha = fetch(c, id, f), no;
@@ -266,8 +300,28 @@ final class Apps {
         }
         long t0 = SystemClock.elapsedRealtime();
         while (MainActivity.talkedWithin(60_000) && SystemClock.elapsedRealtime() - t0 < 20 * 60_000) { step = "wait"; tell(c, true); Thread.sleep(3000); }   // (installing makes the tablet slow for some seconds)
-        step = "inst"; tell(c, true);
-        try { install(c, id, m[2], f); } finally { f.delete(); }
+        if (!wanted(c, id)) { f.delete(); throw new Exception("not wanted any more"); }
+        hold(c); step = "inst"; tell(c, true);
+        boolean keep = false;
+        try { label = labelOf(c, f); install(c, id, m[2], f, least); } catch (Asks e) { keep = true; throw e; } finally { label = ""; if (!keep) f.delete(); }
+    }
+
+    /** the name of the app Android may be asking about just now (the file was checked before): AutoTap answers that question too, for this one only */
+    static volatile String label = "";
+    static boolean asks() { return "ask".equals(step) && !label.isEmpty(); }
+    private static String labelOf(Context c, File f) {
+        try {
+            PackageManager pm = c.getPackageManager(); PackageInfo p = pm.getPackageArchiveInfo(f.getPath(), 0);
+            p.applicationInfo.sourceDir = p.applicationInfo.publicSourceDir = f.getPath();
+            return String.valueOf(pm.getApplicationLabel(p.applicationInfo)).trim();
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** the Wi-Fi itself: a file of 190 MB never goes over the SIM, whatever network Android prefers meanwhile. null = no Wi-Fi now */
+    static Network wifi(Context c) {
+        ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm != null) for (Network n : cm.getAllNetworks()) { NetworkCapabilities k = cm.getNetworkCapabilities(n); if (k != null && (k.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || k.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) return n; }
+        return null;
     }
 
     /** where the file is, asked just before (a mirror's link lives a short while) */
@@ -287,7 +341,8 @@ final class Apps {
         while (true) {
             hold(c); step = "get"; tell(c, true);
             long have = f.length(), all; boolean whole = false;
-            HttpURLConnection h = (HttpURLConnection) new URL(l.getString("url")).openConnection();
+            Network net = wifi(c); if (net == null) { Thread.sleep(3000); continue; }   // (hold() says the rest: it isn't at home then)
+            HttpURLConnection h = (HttpURLConnection) net.openConnection(new URL(l.getString("url")));
             h.setConnectTimeout(20000); h.setReadTimeout(60000); h.setUseCaches(false); h.setRequestProperty("User-Agent", "Farida"); h.setRequestProperty("Accept-Encoding", "identity");
             if (have > 0) h.setRequestProperty("Range", "bytes=" + have + "-");
             try {
@@ -301,7 +356,7 @@ final class Apps {
                     byte[] b = new byte[1 << 16]; int n; long seen = SystemClock.elapsedRealtime();
                     while ((n = in.read(b)) > 0) {
                         out.write(b, 0, n); have += n;
-                        if (have > MOST) throw new Exception("too big");
+                        if (have > MOST) { f.delete(); throw new Exception("too big"); }
                         if (all > 0) { int q = (int) (have * 100 / all); if (q != pct) { pct = q; tell(c, false); } }
                         if (MainActivity.talkedWithin(1000) || Away.on()) break;
                         if (SystemClock.elapsedRealtime() - seen > 10_000) { seen = SystemClock.elapsedRealtime(); if (!held(c).isEmpty()) break; }
@@ -337,7 +392,7 @@ final class Apps {
         Intent i = new Intent(c, AppsReceiver.class).setAction("app." + what + "." + id).putExtra("id", id).putExtra("what", what);
         return PendingIntent.getBroadcast(c, n, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
     }
-    private static void install(Context c, String id, String pkg, File f) throws Exception {
+    private static void install(Context c, String id, String pkg, File f, long least) throws Exception {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         sp.setAppPackageName(pkg); sp.setSize(f.length());
@@ -352,13 +407,16 @@ final class Apps {
             s.commit(answer(c, n, id, "in").getIntentSender()); ok = true;
         } finally { if (!ok) try { pi.abandonSession(n); } catch (Exception ignored) { } }
         int st = said(id, 10 * 60_000);
-        if (st != PackageInstaller.STATUS_SUCCESS && has(c, pkg) == 0) throw new Exception(st == -1000 ? "the installer said nothing" : "the installer said " + st);
+        if (st == PackageInstaller.STATUS_SUCCESS || has(c, pkg) >= least) return;   // (an update that was refused leaves the older one there: not done)
+        if (st == -1000) try { pi.abandonSession(n); } catch (Exception ignored) { }
+        if (st == -1000 && "ask".equals(step)) throw new Asks();
+        throw new Exception(st == -1000 ? "the installer said nothing" : "the installer said " + st);
     }
     private static void remove(Context c, String id, String pkg) throws Exception {
         synchronized (SAID) { SAID.remove(id); }
         c.getPackageManager().getPackageInstaller().uninstall(pkg, answer(c, 5000 + id.hashCode() % 1000, id, "out").getIntentSender());
         int st = said(id, 2 * 60_000);
-        if (has(c, pkg) == 0) hers(c, id, false);
+        if (has(c, pkg) == 0) hers(c, id, false); else bad(c, "off-" + id);
         Diag.add("app " + id + ": " + (has(c, pkg) == 0 ? "taken away" : "not taken away (" + st + ")"));
     }
     private static int said(String id, long ms) throws InterruptedException {

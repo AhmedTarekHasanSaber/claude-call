@@ -275,7 +275,7 @@
   }
   Face.counts = { head: 0, tickle: 0, knock: 0, eye: 0, peek: 0, pinch: 0, spin: 0 };   // build 23: his touches by place (heartbeat `tch`); night 1: + eye pokes / peekaboo / two fingers / circles
   Face.chirp = chirp;
-  /** build 79: under another app her own sound line sleeps too (chirp and siren wake it) */
+  /** build 82: under another app her own sound line sleeps too (chirp and siren wake it) */
   Face.restSound = () => { try { if (ac && ac.state === "running") ac.suspend(); } catch (e) { /* closed */ } };
   // the police siren (a stranger in front): two tones, soft (gain .25), at most 4 s; never at night (faces.js decides)
   Face.sirens = 0;

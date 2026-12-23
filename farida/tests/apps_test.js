@@ -1,4 +1,4 @@
-// node farida/tests/apps_test.js: which words open an app of the tablet (apps.js, build 79). He said, Dec 23: «نزل plex علي التابلت عشان لو
+// node farida/tests/apps_test.js: which words open an app of the tablet (apps.js, build 82). He said, Dec 23: «نزل plex علي التابلت عشان لو
 // العيال عايزه تتفرج علي فيلم عليه و شوف البرامج المهمه نزلها برضو». The pages (tiles, resting, coming back) are in apps_ui.js.
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm"), A = path.join(__dirname, "..", "app", "src", "main", "assets");
@@ -30,6 +30,15 @@ function tablet(o) {
     ["افتحي برنامج الألعاب", "games"], ["افتحي الألعاب التعليمية", "games"], ["عايز ألعاب", ""], ["عايز ألعب", ""], ["افتحي الألعاب اللي على التابلت", "games"],
     ["وريني البرامج", "apps"], ["افتحي التطبيقات", "apps"], ["فين البرامج اللي على التابلت؟", "apps"], ["إيه أحسن برامج الأطفال", ""],
     ["افتحي VLC", ""], ["اقفلي يوتيوب", ""], ["ليه بليكس مش بيفتح؟", ""], ["نزلي يوتيوب", ""], ["متفتحيش بليكس", ""], ["يعني ايه بليكس؟", ""], ["بليكس حلو أوي", ""], ["افتحي الشباك", ""], ["افتحي نتفليكس", ""],
+    // the TV, whatever way it is written or said; «مش على التلفزيون» isn't it (Fable's look, Dec 23)
+    ["شغلي يوتيوب على التلفيزيون", ""], ["افتحي بليكس على التليفيزيون", ""], ["شغلي يوتيوب على التلفاز", ""], ["افتحي يوتيوب عالتلفزيون", ""], ["شغلي يوتيوب عالتي في", ""], ["شغلي يوتيوب على ال tv", ""], ["افتحي يوتيوب على الشاشة", ""], ["افتحي بليكس على الشاشة الكبيرة", ""],
+    ["افتحي بليكس على التابلت مش على التلفزيون", "plex"], ["افتحي يوتيوب مش عالتلفزيون", "youtube"], ["وريني شاشة البرامج", "apps"], ["افتحي بليكس على شاشة التابلت", "plex"],
+    // «عايز / هاتي» only right before its name, or to watch / open it
+    ["عايز أعرف إيه الجديد على شاهد", ""], ["هاتي الريموت بتاع بليكس", ""], ["عايز يوتيوب", "youtube"], ["هاتي بليكس", "plex"], ["عايزة برنامج شاهد", "shahid"], ["نفسي أفتح بليكس", "plex"], ["عايز أتفرج على بليكس", "plex"], ["هاتي توم وجيري على يوتيوب", "youtube:توم وجيري"],
+    ["عايز حد شاهد الفيلم ده", ""], ["عاوز يوتيوب على التابلت", "youtube"], ["عايزين يوتيوب هنا", "youtube"], ["عايز أكلم بتاع بليكس", ""],
+    // something by its name on Plex / Shahid / Prime is the house's TV, as it always was
+    ["شغلي كرتون على بليكس", ""], ["شغلي زوتوبيا على بليكس", ""], ["شغلي مسلسل الكبير على شاهد", ""], ["افتحي بليكس للعيال يا فريدة لو سمحتي", "plex"], ["شغلي زوتوبيا على بليكس هنا", "plex"], ["افتحي بليكس بقى عشان الولاد", "plex"], ["عايز أتفرج على فيلم على بليكس", ""],
+    ["عايز أتفرج على برامج الأطفال", ""], ["شغلي برامج الأطفال", ""], ["مين شاهد الماتش", ""], ["متشغليش يوتيوب", ""],
     ["عايز حد يفتحلي الباب", ""], ["هاتي المية يا ماما وتعالي نتفرج على حاجة في الأوضة التانية عشان التابلت بتاع أخوك وهو مش عايز يديهولنا خالص النهارده", ""],
   ]) ok(a(t, tv) === want, "«" + t + "»" + (tv ? " (after the TV)" : "") + ": " + JSON.stringify(a(t, tv)) + " instead of " + JSON.stringify(want));
   ok(X.here("شغلي يوتيوب") === null && (X.here("شغلي يوتيوب على التابلت") || {}).id === "youtube", "what Google sends to the house is the tablet's only when it says so");
@@ -44,6 +53,17 @@ function tablet(o) {
 { const H = tablet(); H.w.Talk.WR.busy = true; H.A.go({ id: "plex" }, "voice"); H.run(2000); H.w.Talk.WR.busy = false; H.run(1200); ok(!H.opened.length, "written: time to read it"); H.run(700); ok(H.opened.length === 1, "written: then it opens"); }
 { const H = tablet(); H.A.go({ id: "shahid" }, "voice"); H.run(9000); ok(!H.opened.length && H.shown.join() === "apps", "not there yet: the screen that shows how far it is: " + H.shown); }
 { const H = tablet(); H.A.go({ id: "plex" }, "voice"); H.run(500); H.A.go({ id: "youtube", find: "" }, "voice"); H.run(5000); ok(H.opened.length === 1 && H.opened[0][0] === "youtube", "he changed his mind: only the last one"); }
+// ---- he has the last word
+{ const H = tablet(), T = H.w.Talk; T.S.cur = { n: 1 }; H.A.go({ id: "youtube" }, "voice"); H.run(600); T.S.live = { speaking: true }; H.run(1500); T.S.live = { speaking: false, remainingMs: 0 }; T.S.turn = {}; H.run(2500); ok(!H.opened.length, "he speaks: it waits");
+  T.S.turn = null; T.S.waitAt = 1; H.run(1500); ok(!H.opened.length, "his words are on their way: it waits"); H.A.heard("لا خلاص مش عايز"); T.S.waitAt = 0; H.run(20000); ok(!H.opened.length, "«لا خلاص»: never opened"); }
+{ const H = tablet(), T = H.w.Talk; T.S.cur = { n: 1 }; H.A.go({ id: "youtube" }, "voice"); H.run(500); T.S.turn = {}; H.run(1000); T.S.turn = null; T.S.cur = { n: 2 }; H.A.heard("شكرا يا فريدة"); T.S.live = { speaking: true }; H.run(9000); ok(!H.opened.length, "«شكرًا»: her answer to it first"); T.S.live.speaking = false; H.run(600); ok(H.opened.length === 1, "then it opens"); }
+{ const H = tablet(), T = H.w.Talk; T.S.cur = { n: 1 }; H.A.go({ id: "youtube" }, "voice"); T.S.turn = {}; H.run(15200); ok(H.opened.length === 1, "a noise that never ends: 15 s at the very most"); }
+{ const H = tablet(); H.A.go({ id: "youtube", find: "توم وجيري" }, "voice"); H.run(300); H.A.heard("لا على التلفزيون"); H.run(6000); ok(!H.opened.length, "«على التلفزيون»: not here");
+  ok(H.A.other("لا على التلفزيون") === "افتح يوتيوب على التلفزيون وشغل توم وجيري" && H.A.other("على التلفزيون") === "", "the house is told the same, once");
+  H.A.go({ id: "plex" }, "voice"); ok(H.A.other("شغلي التلفزيون") === "" && H.A.other("على التلفزيون صوته عالي") === "" && H.A.other("لا هنا") === "", "another request of the TV is that request"); ok(H.A.other("قصدي على التلفزيون يا فريدة") === "افتح بليكس على التلفزيون", "or the app alone");
+  H.A.go({ id: "plex" }, "voice"); H.run(16000); ok(H.A.other("على التلفزيون") === "", "a quarter of a minute later it is about something else"); H.A.go({ id: "apps" }, "voice"); ok(H.A.other("على التلفزيون") === "", "the screen of apps has nothing to send"); }
+{ const H = tablet(), [, f] = H.tools.open_app; H.w.Talk.S.cur = { asked: "شغلي يوتيوب على التليفزيون" }; ok(/send_command/.test(f({ app: "youtube" }).result), "her tool: not when he said the TV"); H.run(9000); ok(!H.opened.length);
+  H.w.Talk.S.cur = { asked: "شغلي يوتيوب" }; f({ app: "youtube" }); H.run(5000); ok(H.opened.length === 1, "and as before otherwise"); ok(H.A.tv("افتحي على التلفيزيون") && !H.A.tv("مش على التلفزيون") && !H.A.tv("التابلت"), "the TV in words"); }
 { const H = tablet(); H.answer = "bad"; ok(H.A.open("plex", "tap") === "bad" && /مافتحش/.test(H.toast[0]) && H.A.hb() === "0.0.3.5", "one that doesn't open is said"); H.answer = "asleep"; H.toast.length = 0; H.A.open("plex", "tap"); ok(!H.toast.length, "his screen off: nothing"); ok(H.A.open("vlc", "tap") === "bad", "one he removed by hand isn't offered"); }
 // ---- her tool, for the other ways of saying it
 { const H = tablet(), [d, f] = H.tools.open_app; ok(d.parameters.properties.app.enum.join() === "plex,youtube,shahid,prime,games,vlc,list", "her tool names them all");

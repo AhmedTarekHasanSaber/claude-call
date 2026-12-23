@@ -289,7 +289,7 @@
       if (window.Faces) Faces.onConf(S.conf);
       applyTune(c.tune); runActs(c.acts);   // 24.7
       try { if (window.FaridaName) FaridaName.conf(c.name, S.tune); } catch (e) {}   // Dec 22: her name's session / model
-      try { if (window.FaridaApps) FaridaApps.conf(c.apps); } catch (e) {}   // build 79: the tablet's apps (their list's version)
+      try { if (window.FaridaApps) FaridaApps.conf(c.apps); } catch (e) {}   // build 82: the tablet's apps (their list's version)
       S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas";
       if (!!had !== !!S.conf.key) log("conf v" + S.conf.v + ": key " + (S.conf.key ? "set" : "none"));
     } catch (e) {
@@ -337,7 +337,7 @@
   }
   function doAct(cmd, arg) {
     const Sh = window.Shush, UI = window.FaridaUI, Sc = window.FaridaScreen, Ap = window.FaridaApps;
-    // build 79: another app is in front: what needs her face brings her back first (her silence and her sleep don't)
+    // build 82: another app is in front: what needs her face brings her back first (her silence and her sleep don't)
     if (Sc && Sc.away && Ap && /^(?:app|show|wake|say|game|photo)$/.test(cmd)) { if (Sc.off) return false; return cmd === "app" && arg === Sc.away ? true : Ap.back(() => { if (!(cmd === "show" && arg === "face")) doAct(cmd, arg); }); }
     if (cmd === "app") { if (!Ap || window.FaridaAsleep) return false; if (S.asleep) { try { if (window.Lamp && Lamp.enabled && Lamp.dark) Lamp.wake(); } catch (e) {} wakeUp("phone"); } return Ap.open(arg, "phone") === "ok"; }
     if (cmd === "selftest") return !!(window.SelfTest && SelfTest.run());
@@ -2537,14 +2537,14 @@
     if (/صوّ?ر(ني|ي|ينا|نا)|خدي صورة|selfie|سيلفي/.test(t)) return "take_photo";
     if (/وش|وشوش|تعبير|عين(ي|ك|يكي)|ضحك|تضحك|اضحك|هزار|تهزر|اطفال|أطفال|العيال|تفاعل|اتفاعل|حرك(ة|ات)|ترقص|ارقص|بوسة|غمز/.test(t) && !/تلفزيون|التي ?في|tv/i.test(t)) return "make_faces";
     if (/الساعة|الطقس|الجو\b|التاريخ/.test(t) && !/تلفزيون|tv/i.test(t)) return "show_screen";
-    if (window.FaridaApps && FaridaApps.here(t)) return "open_app";   // build 79: an app, named as the tablet's own
+    if (window.FaridaApps && FaridaApps.here(t)) return "open_app";   // build 82: an app, named as the tablet's own
     return "";
   }
-  /** build 79: an app of the tablet in his words («افتحي بليكس», «عايز أتفرج على فيلم هنا») → {id, find} or null. «… على التلفزيون», or the TV they are
+  /** build 82: an app of the tablet in his words («افتحي بليكس», «عايز أتفرج على فيلم هنا») → {id, find} or null. «… على التلفزيون», or the TV they are
    *  speaking of, is the house's as before; and like the house's, only his first words after her name, or words with her name in them (the rest: her tool) */
   function appAsk(u, txt) {
     const A = window.FaridaApps; if (!A || S.doubt) return null;
-    const t = nameRight(txt), tv = /تلفز|تليفز/.test((S.asks || []).filter((x) => x !== txt).slice(-4).concat((S.sentCmds || []).slice(-1)).join(" "));
+    const t = nameRight(txt), tv = A.tv((S.asks || []).filter((x) => x !== txt).slice(-4).concat((S.sentCmds || []).slice(-1)).join(" "));
     return (u.first && S.openWhy === "her name") || nameIn(t) || u.written ? A.asked(t, tv) : null;
   }
   const FACES = {
@@ -2667,8 +2667,9 @@
     u.sayIt = "";
     const w = nameRight(txt).replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x && x !== "يا"); if (w.length && w.every(nameIn)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
     if ((u.toLoud = loudAsk(u, txt)) && !u.nap) return loudLine(u.toLoud);
-    if ((u.toApp = appAsk(u, txt))) return FaridaApps.line(u.toApp);
-    if ((u.toHouse = plainAsk(u, txt)) && !(S.loudWas = null)) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
+    const A = window.FaridaApps; if (A) A.heard(txt);   // (his «لا» while one is about to open)
+    if ((u.toApp = appAsk(u, txt))) return A.line(u.toApp);
+    if ((u.toHouse = (A && A.other(nameRight(txt))) || plainAsk(u, txt)) && !(S.loudWas = null)) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
     const l = lookAsked(u, txt), asked = l && !/^\(وشك حاسس/.test(l), P = window.FaridaPals; return asked ? l : sureLine(txt) || (P && P.line(txt)) || l;   // (a child she is chatting with: pals.js)
   }
   function makeFaces(style) {
@@ -2931,7 +2932,7 @@
       ofl: (S.oflAsk || 0) + "." + S.oflOk + "." + S.oflSaid + "." + (S.oflMine || 0), oby: S.oflBy || "-", tts: (() => { try { return NAT && NAT.ttsState ? String(NAT.ttsState()).slice(0, 24) : "-"; } catch (e) { return "-"; } })(),
       ...((s) => s ? { sp: [s.p, s.n, s.t, s.armed ? 1 : 0, s.yes ? 1 : 0].join("."), spl: [s.line, s.rec, s.ms, s.nt == null ? "-" : s.nt, s.pm == null ? "-" : s.pm].join("/"), spd: s.dw ? [s.dw.pm, s.dw.nt, s.dw.n90].join("/") : "-", spn: [s.hits, S.spot, S.spw, S.spotSaid, s.miss || 0].join(".") } : { sp: "-" })(window.Spot ? Spot.stats() : null),
       nmd: window.FaridaName ? FaridaName.beat() : "-",   // Dec 22: her name model's shadow
-      app: (window.FaridaApps && FaridaApps.hb()) || "-",   // build 79: apps opened . ready . on the list . opened by voice
+      app: (window.FaridaApps && FaridaApps.hb()) || "-",   // build 82: apps opened . ready . on the list . opened by voice
       pen: pen ? pen.beat() : "-" };   // his words in writing: sessions.broken.late.ms to the final words
   }
   function polText() {

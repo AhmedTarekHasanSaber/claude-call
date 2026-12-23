@@ -1,5 +1,7 @@
 package com.claudecall.farida;
 
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.PixelFormat;
@@ -10,6 +12,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 
@@ -23,6 +26,8 @@ import android.view.WindowManager;
  *  - by herself when nobody touched the tablet and nothing has played for ten minutes (a paused film, an app left open):
  *    otherwise the screen would go off by itself, and that means «sleep» to her. With the screen off by his power button she
  *    is in front again after ten minutes too, in the dark: his next look at the tablet finds her.
+ * What was over her stops when she comes: a film that goes on in a little window over her face, or only its sound (Prime Video and Plex
+ * do that by themselves at the home button), is asked to pause, then its window is closed; her ears open only after that.
  * Touches are heard through one invisible pixel (never where, never what). The apps have a loudness of their own: hers is all
  * the way up, a film starts at 60 % and then as he left it.
  */
@@ -49,13 +54,22 @@ final class Away {
         start(c, w);
         Diag.add("under " + ("other".equals(w) ? "another app" : w) + ": she rests");
     }
+    /** the cameras, a clip or something she opened herself gave way, and her own screen, stopped under them already, hears nothing of what is in
+     *  front now: a look a moment later. Nothing of hers up with the screen on = an app is over her */
+    static void look(Context c) {
+        final Context a = c.getApplicationContext();
+        H.postDelayed(() -> {
+            if (on() || MainActivity.here == 0 || MainActivity.up || MainActivity.screenOff || !MainActivity.interactive(a) || CamsActivity.busy() || ClipActivity.busy()) return;
+            BlackBox.front(false); gone(a);
+        }, 2500);
+    }
     /** her process came again under an app (it fell, or a new build was taken): she stays under it, and looks after it as before */
     static void again(Context c) {
         if (on() || MainActivity.here > 0 || BlackBox.front || !MainActivity.interactive(c)) return;
         start(c, Nas.prefs(c).getString("away_id", "other"));
     }
     private static void start(Context c, String w) {
-        app = c.getApplicationContext(); id = w; aliveAt = SystemClock.elapsedRealtime();
+        app = c.getApplicationContext(); id = w; aliveAt = SystemClock.elapsedRealtime(); H.removeCallbacks(end); left = 0; focus(false);
         Nas.prefs(app).edit().putString("away_id", w).apply();
         if (!"other".equals(w)) volume(app, true);
         MainActivity.page("window.onAway&&onAway(" + org.json.JSONObject.quote(w) + ")");
@@ -64,13 +78,44 @@ final class Away {
 
     /** she is in front again (MainActivity.onResume) */
     static void back(Context c) {
-        volume(c, false);   // (also when her process fell under a film: hers comes back whatever happened)
-        next = "";
-        if (!on()) return;
-        id = ""; H.removeCallbacks(tick);
-        H.post(() -> { if (!on()) dot(false); });
-        MainActivity.page("window.onAway&&onAway('')");
-        Diag.add("in front again");
+        if (SystemClock.elapsedRealtime() - nextAt > 3000) next = "";   // (the cameras closing for an app she opens now bring her up for a blink)
+        if (!on()) { volume(c, false); return; }   // (also when her process fell under a film: hers comes back whatever happened)
+        if (left == 0) end.run();
+    }
+    private static int left;   // how far it had to go: 1 the sound's focus, 2 «pause», 3 its window closed
+    /** nothing plays and no little window = she is back at once; else 2.5 s at the very most */
+    private static final Runnable end = new Runnable() { @Override public void run() {
+        final Context c = app; if (c == null || !on()) { left = 0; return; }
+        if (left >= 3 || !(plays(c) || AutoTap.small())) {
+            Diag.add("in front again" + (left == 0 ? "" : left == 1 ? ": its sound stopped" : left == 2 ? ": it was paused" : ": its window was closed"));
+            left = 0; id = ""; H.removeCallbacks(tick); volume(c, false); dot(false);
+            H.postDelayed(() -> focus(false), 500);
+            MainActivity.page("window.onAway&&onAway('')");
+            return;
+        }
+        left++;
+        try {
+            if (left == 1) focus(true);
+            else if (left == 2) { AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE); for (int a : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) am.dispatchMediaKeyEvent(new KeyEvent(a, KeyEvent.KEYCODE_MEDIA_PAUSE)); }
+            else if (left == 3 && Apps.may(id) != null) { final String pkg = Apps.may(id)[2]; held(c, pkg, true); H.postDelayed(() -> held(c, pkg, false), 400); }
+        } catch (Throwable t) { Diag.add("a film under her: " + t.getClass().getSimpleName()); }
+        H.postDelayed(this, left < 3 ? 750 : 1000);
+    } };
+    private static final AudioManager.OnAudioFocusChangeListener NONE = x -> { };
+    private static boolean focused;
+    private static void focus(boolean on) {
+        Context c = app; if (c == null || on == focused) return;
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE); focused = on;
+        if (on) am.requestAudioFocus(NONE, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN); else am.abandonAudioFocus(NONE);
+    }
+    /** one of her apps held by the tablet's owner app, and given back: Android takes a held app's windows away, its little one too, and it keeps its place
+     *  in the film itself. Given back again before each opening too (Apps.open), whatever ended her in between */
+    static void held(Context c, String pkg, boolean on) {
+        if (Build.VERSION.SDK_INT < 24 || !Owner.is(c)) return;
+        try {
+            DevicePolicyManager d = (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE); ComponentName me = new ComponentName(c, Admin.class);
+            if (d.isPackageSuspended(me, pkg) != on) d.setPackagesSuspended(me, new String[]{pkg}, on);
+        } catch (Throwable t) { Diag.add("apps: held " + on + ": " + t.getClass().getSimpleName()); }
     }
 
     /** her face, now: his phone asked for her, or nobody is there any more */

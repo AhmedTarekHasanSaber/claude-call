@@ -32,6 +32,7 @@ APPS = [
 ]
 IDS = [a["id"] for a in APPS]
 _lock = threading.Lock()
+_asking = threading.Lock()
 S = {"off": None, "again": 0, "links": {}, "asked": 0.0, "said": "", "said_at": 0.0}
 _hooks = {"diag": lambda m: None, "report": lambda: ("", None), "plex": lambda: None}
 
@@ -41,14 +42,20 @@ def setup(diag=None, report=None, plex=None):
         if f: _hooks[k] = f
 
 def _off():
+    """what he said «off» of; None = the file is there and can't be read now: then nobody is told a list at all (a busy disk after a
+    start of the NAS must not bring back an app he took away). Asked again the next time"""
     if S["off"] is None:
         try:
-            with open(FILE) as f: S["off"] = [x for x in json.load(f).get("off", []) if x in IDS]
-        except (OSError, ValueError, AttributeError): S["off"] = []
+            with open(FILE) as f: S["off"] = [x for x in json.load(f)["off"] if x in IDS]
+        except FileNotFoundError: S["off"] = []
+        except (OSError, ValueError, TypeError, KeyError) as e:
+            if S["said"] != str(e)[:60]: S["said"] = str(e)[:60]; _hooks["diag"]("farida apps: his list can't be read: " + S["said"])
+            return None
     return S["off"]
 
 def version():
-    """changes when the list does: her page reads it with her settings (every 20 s) and the tablet looks again"""
+    """changes when the list does: her page reads it with her settings (every 20 s) and the tablet looks again. "" = not known now"""
+    if _off() is None: return ""
     on = [f"{a['id']}{a.get('code', '')}" for a in APPS if a["id"] not in _off()]
     return f"{sum(ord(c) * (i + 1) for i, c in enumerate(''.join(on))) % 100000}.{S['again']}"
 
@@ -82,16 +89,23 @@ def pick(l, code):
 
 def link(aid, now=None):
     """→ {"id", "url", "sha" (when the very file is known), "why" (no link)}. One that is looked for is kept 20 min"""
-    a = next((x for x in APPS if x["id"] == aid and aid not in _off()), None)
+    a = next((x for x in APPS if x["id"] == aid and aid not in (_off() or [])), None)
     if not a or a.get("web"): return {"id": str(aid)[:12], "url": "", "sha": "", "why": "no such app"}
     if a.get("url"): return {"id": aid, "url": a["url"], "sha": a.get("sha", ""), "why": ""}
     now = now or time.time()
-    with _lock:
+    with _asking:   # (one question at a time to the mirror; his orders never wait for it)
         k = S["links"].get(aid)
         if k and now - k[0] < (1200 if k[1]["url"] else 300): return k[1]
         d = {"id": aid, "url": "", "sha": "", "why": ""}
         try:
-            with urllib.request.urlopen(urllib.request.Request(MIRROR + a["pkg"], headers=MIRROR_H), timeout=25) as r: l = links_in(r.read(4 << 20), a["pkg"])
+            with urllib.request.urlopen(urllib.request.Request(MIRROR + a["pkg"], headers=MIRROR_H), timeout=12) as r:
+                raw, end = b"", time.monotonic() + 25
+                while len(raw) < 4 << 20:   # (a slow answer, a few bytes at a time, ends too)
+                    b = r.read1(1 << 16)
+                    if not b: break
+                    raw += b
+                    if time.monotonic() > end: raise TimeoutError("too slow")
+            l = links_in(raw, a["pkg"])
             p = pick(l, a["code"])
             if p: d.update(url=p[1], sha=a.get("sha", "") if p[0] == a["code"] else "")
             else: d["why"] = f"the mirror has no file for {a['code']} ({len(l)} others)"
@@ -101,8 +115,9 @@ def link(aid, now=None):
         return d
 
 def out(url="", now=None):
-    """GET /farida/apps.json for the paired tablet: the list, what must go, and with ?url=<id> that app's link too"""
+    """GET /farida/apps.json for the paired tablet: the list, what must go, and with ?url=<id> that app's link too. None = not known now (503)"""
     S["asked"] = now or time.time()
+    if _off() is None: return None
     d = {"v": version(), "apps": [{k: v for k, v in a.items() if k in ("id", "name", "pkg", "code", "ver", "mb", "web")} for a in APPS if a["id"] not in _off()],
          "off": [a["id"] for a in APPS if a["id"] in _off()]}
     if url: d["link"] = link(url, now)
@@ -119,8 +134,8 @@ def told(raw):
 
 def view():
     """for his phone and for me: every app, and how it stands on the tablet"""
-    raw, ago = _hooks["report"](); t = told(raw)
-    return {"v": version(), "ago_s": ago, "apps": [{"id": a["id"], "name": a["name"], "on": a["id"] not in _off(),
+    raw, ago = _hooks["report"](); t = told(raw); off = _off() or []
+    return {"v": version(), "ago_s": ago, "apps": [{"id": a["id"], "name": a["name"], "on": a["id"] not in off,
             "state": "site" if a.get("web") else t.get(a["id"], "")} for a in APPS]}
 
 def cmd(what):
@@ -130,7 +145,7 @@ def cmd(what):
         ids = [x for x in w[1:] if x in IDS]
         if not ids: return "which one: " + ", ".join(IDS)
         with _lock:
-            off = [x for x in _off() if x not in ids] + (ids if w[0] == "off" else []); S["off"] = off
+            off = [x for x in (_off() or []) if x not in ids] + (ids if w[0] == "off" else []); S["off"] = off   # (a file that can't be read is written new)
             tmp = FILE + ".tmp"
             with open(tmp, "w") as f: json.dump({"off": off}, f)
             os.replace(tmp, FILE)

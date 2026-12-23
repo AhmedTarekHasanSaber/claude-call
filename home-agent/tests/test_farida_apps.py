@@ -76,10 +76,35 @@ class Apps(unittest.TestCase):
                          ("installed", "removed by hand", "installing", "Android asks on the tablet", "7%", "site", "yes", 12))
         self.assertEqual(fa.told("pl.once sh.onx <b>"), {})
 
-    def test_a_broken_file_is_no_list(self):
-        for t in ("", "[]", "{", '{"off": "x"}', '{"off": ["nope"]}'):
+    def test_his_no_survives_a_bad_moment(self):
+        """a file that can't be read is not «he wants them all»: nobody is told a list till it can be read (the tablet keeps what it has)"""
+        said = []; fa.setup(diag=said.append)
+        for t in ("", "[]", "{", '{"of": []}'):
             with open(fa.FILE, "w") as f: f.write(t)
-            fa.S["off"] = None; self.assertEqual(fa.out()["off"], [])
+            fa.S.update(off=None, said=""); self.assertIsNone(fa.out()); self.assertEqual(fa.version(), "", t); fa.version()
+        self.assertEqual(len(said), 4)   # said once each, not every 20 s
+        with open(fa.FILE, "w") as f: json.dump({"off": ["vlc", "nope"]}, f)
+        self.assertEqual(fa.out()["off"], ["vlc"]); fa.S["off"] = None
+        with mock.patch("builtins.open", side_effect=PermissionError("busy")): self.assertIsNone(fa.out()); self.assertEqual(fa.version(), "")
+        self.assertEqual(fa.out()["off"], ["vlc"])   # asked again the next time
+        with open(fa.FILE, "w") as f: f.write("{")
+        fa.S["off"] = None; fa.cmd("off prime"); self.assertEqual((fa.out()["off"], json.loads(read(fa.FILE))["off"]), (["prime"], ["prime"]))   # his order writes it new
+        os.remove(fa.FILE); fa.S["off"] = None; self.assertEqual(fa.out()["off"], [])   # never written yet: all of them
+
+    def test_his_order_doesn_t_wait_for_the_mirror(self):
+        """a mirror that gives its answer drop by drop is left after 25 s, and what he says meanwhile is done at once"""
+        import threading, time
+        go, seen = threading.Event(), []
+        class Slow:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read1(self, n): seen.append(1); go.wait(5); return b"x"
+        clock = [0.0]
+        with mock.patch.object(fa.urllib.request, "urlopen", lambda r, timeout=0: Slow()), mock.patch.object(fa.time, "monotonic", lambda: clock[0]):
+            out = []; t = threading.Thread(target=lambda: out.append(fa.link("prime", 5000.0))); t.start()
+            while not seen: time.sleep(.01)
+            self.assertIn("off", fa.cmd("off vlc")); clock[0] = 26.0; go.set(); t.join(5)
+        self.assertIn("too slow", out[0]["why"])
 
 
 if __name__ == "__main__": unittest.main()

@@ -80,7 +80,7 @@
     } catch (e) { if (!resting) { sense.cam = "no (" + (e.name || e) + ")"; againT = setTimeout(startCamera, Date.now() - sense.backAt < 20000 ? 2000 : 30000); } }
     finally { opening = false; if (resting) sense.cam = "rest"; else if (sense.cam === "rest") startCamera(); }
   }
-  /** build 79: another app is in front of her: the camera is closed for real (Plex and the others get the tablet to themselves), and open again when she is back */
+  /** build 82: another app is in front of her: the camera is closed for real (Plex and the others get the tablet to themselves), and open again when she is back */
   sense.backAt = 0; if (window.FaridaScreen && FaridaScreen.app) FaridaScreen.app((id) => sense.rest(!!id));
   sense.rest = (on) => {
     on = !!on; if (on === resting) return; resting = on;

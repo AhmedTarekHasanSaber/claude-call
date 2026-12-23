@@ -27,7 +27,11 @@ import android.util.Log;
 public class KeepService extends Service {
     private PowerManager.WakeLock cpu; private WifiManager.WifiLock wifi;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final BroadcastReceiver seen = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { hold(); } };
+    private final BroadcastReceiver seen = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
+        hold();
+        // she fell under a film while the screen was off: his screen is on again, so the film gets its sound back and she rests under it as before
+        if (Intent.ACTION_SCREEN_ON.equals(i.getAction()) && MainActivity.here == 0) { MainActivity.screenOff = false; MainActivity.mute(getApplicationContext(), false); Away.again(getApplicationContext()); }
+    } };
     /** the screen off, or her face can't stay up: a look at the NAS for a newer build every 10 min (her page does it otherwise) */
     private final Runnable look = new Runnable() { @Override public void run() {
         try {

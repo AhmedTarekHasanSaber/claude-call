@@ -1,4 +1,4 @@
-// The tablet's other apps on her page (apps.js, build 79; he said, Dec 23: «نزل plex علي التابلت عشان لو العيال عايزه تتفرج علي فيلم عليه و
+// The tablet's other apps on her page (apps.js, build 82; he said, Dec 23: «نزل plex علي التابلت عشان لو العيال عايزه تتفرج علي فيلم عليه و
 // شوف البرامج المهمه نزلها برضو»), index.html from the APK's assets in Chromium (Playwright) with a pretend mic and camera, the native
 // side and the NAS faked:
 //   A. the chip above the weather, the screen «البرامج»: a tile each with how it stands (a download moves without the tiles being made

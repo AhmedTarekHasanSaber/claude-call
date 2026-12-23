@@ -276,7 +276,7 @@
   registerProcessor('ears-tap', EarsTap);`;
   let ctx = null, retry = 0, forceScript = false, curStream = null, resting = !!(window.FaridaScreen && FaridaScreen.away), backAt = 0;
   if (resting) Ears.state = "rest"; if (window.FaridaScreen && FaridaScreen.app) FaridaScreen.app((id) => Ears.rest(!!id));
-  /** build 79: another app is in front of her: the mic is closed for real (nothing of a film is heard, and the app can have it), and open again when she is back */
+  /** build 82: another app is in front of her: the mic is closed for real (nothing of a film is heard, and the app can have it), and open again when she is back */
   Ears.rest = (on) => {
     on = !!on; if (on === resting) return; resting = on;
     if (on) { if (Ears.state !== "starting") shut(); }   // («starting»: start() sees it by itself)

@@ -1002,10 +1002,10 @@ def serve_clips(outside=False):
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 return self._send(200, self_test.out())
-            if p == "/farida/apps.json":   # build 79: which apps the tablet has, and one's link when it is about to take it (Wi-Fi + Tailscale)
+            if p == "/farida/apps.json":   # build 82: which apps the tablet has, and one's link when it is about to take it (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
-                return self._send(200, farida_apps.out(qs.get("url", "")))
+                l = farida_apps.out(qs.get("url", "")); return self._send(200, l) if l else self._send(503, {"error": "later"})
             if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -8484,7 +8484,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "day",   # Dec 23 (build 78): of today: talks in which she answered . her answers . her name: sure . not hers . nobody could tell
                "pal", "pas", "mov", "sng",   # Dec 23 (build 78+): children she called . who answered . who didn't . held back; faces that passed; her moves; her songs
                "snl",   # Dec 23: the last event she showed live: cameras with a picture . of how many . seconds up . ms to the first picture
-               "app",   # Dec 23 (build 79): the tablet's other apps: opened . by voice . ready . on the list
+               "app",   # Dec 23 (build 82): the tablet's other apps: opened . by voice . ready . on the list
                "shu",   # Dec 23: her silence: times on . off . drummings on her screen that changed nothing . minutes . people told
                "tts", "ofl", "oby", "silw",   # build 24 p3: the tablet's offline voice, answers with no internet (asked.ok.said, by), 24.3: names answered in writing while silent
                "sky",   # 24.4 (sky.js): the sky behind her eyes . her eye reactions to it . lightning flashes

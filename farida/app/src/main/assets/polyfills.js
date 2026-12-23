@@ -69,7 +69,7 @@
 
 // build 22.5 (Dec 21, «لما ادوس علي زرار الباور و اقفل الشاشه المفروض تنام لحد مافتح الشاشه تاني»): his power press =
 // she sleeps for real (MainActivity.offNow → onScreen(0 / 1)): her ears, eyes and talk stop until the screen is on again
-// build 79 (Dec 23, «نزل plex علي التابلت»): the same while another app is in front of her (Away.java → onAway("plex"), "" = she is back):
+// build 82 (Dec 23, «نزل plex علي التابلت»): the same while another app is in front of her (Away.java → onAway("plex"), "" = she is back):
 // not a sound over a film, nothing heard, no eyes. FaridaScreen.off / .away = which of the two; .on(f) = f(awake), .app(f) = f(the app or "")
 (function () {
   var N = window.FaridaNative, off = false, away = "";

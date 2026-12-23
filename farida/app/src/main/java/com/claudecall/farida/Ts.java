@@ -50,8 +50,21 @@ final class Ts {
             String c = crash();
             s = c.isEmpty() ? "{\"state\":\"Starting\"}" : "{\"state\":\"Broken\",\"err\":" + JSONObject.quote(c) + "}";
         }
-        last = s;
+        last = s; stuck(word());
         return s;
+    }
+
+    /** Dec 23, right after her Wi-Fi was closed and opened: the node, started again while the network was only coming back, stood at «NoState» for ten
+     *  minutes and nothing looked at it (a new network, or three misses over it, start it again: neither came), and out of the house that is no way home.
+     *  Not running with a network there, and no login asked, for a minute and a half = started again; every time it waits longer for that (5 min … an hour) */
+    private static volatile long stuckAt; private static volatile int stuckN;
+    private static void stuck(String w) {
+        long now = System.currentTimeMillis();
+        if ("Running".equals(w)) stuckN = 0;
+        if (app == null || w.isEmpty() || w.matches("Running|NeedsLogin|NeedsMachineAuth|Broken") || Diag.net(app).startsWith("none")) { stuckAt = 0; return; }
+        if (stuckAt == 0 || now < stuckAt) { stuckAt = now; return; }
+        if (now - stuckAt < 90_000 || now - restartAt < Math.min(60, 5 << Math.min(stuckN, 4)) * 60_000L) return;
+        stuckAt = 0; stuckN++; restart("stuck at " + w);
     }
 
     /** One word for the NAS's log (her heartbeat): Running, NeedsLogin, Starting, Broken… */

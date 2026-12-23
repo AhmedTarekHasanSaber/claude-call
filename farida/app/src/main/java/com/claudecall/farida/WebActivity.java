@@ -45,13 +45,35 @@ public class WebActivity extends Activity {
         String f = i == null ? null : i.getStringExtra("find");
         return f == null || f.trim().isEmpty() ? HOME : HOME + "results?search_query=" + Uri.encode(f.trim());
     }
-    /** YouTube keeps its settings in one cookie, PREF: «restricted mode» is f2=8000000 in it; the others stay as they are */
-    static String strict(String cookies) {
+    /** YouTube keeps its settings in one cookie, PREF: «restricted mode» is one bit (8000000, hex) of its number f2; everything else in it stays as it is */
+    static final long STRICT = 0x8000000L;
+    private static String pref(String cookies) {
         String pref = "";
         if (cookies != null) for (String p : cookies.split(";\\s*")) if (p.startsWith("PREF=")) pref = p.substring(5);
-        StringBuilder b = new StringBuilder("f2=8000000");
-        for (String kv : pref.split("&")) if (!kv.isEmpty() && !kv.startsWith("f2=")) b.append('&').append(kv);
+        return pref;
+    }
+    private static long f2(String cookies) {
+        for (String kv : pref(cookies).split("&")) if (kv.startsWith("f2=")) try { return Long.parseLong(kv.substring(3), 16); } catch (NumberFormatException e) { return 0; }
+        return 0;
+    }
+    static boolean isStrict(String cookies) { return (f2(cookies) & STRICT) != 0; }
+    static String strict(String cookies) {
+        StringBuilder b = new StringBuilder("f2=" + Long.toHexString(f2(cookies) | STRICT));
+        for (String kv : pref(cookies).split("&")) if (!kv.isEmpty() && !kv.startsWith("f2=")) b.append('&').append(kv);
         return b.toString();
+    }
+    private static final String YT = "https://www.youtube.com/";
+    private void strictly(Runnable then) {
+        CookieManager cm = CookieManager.getInstance();
+        cm.setCookie(YT, "PREF=" + strict(cm.getCookie(YT)) + "; Domain=.youtube.com; Path=/; Secure; Max-Age=31536000", x -> { if (web != null) then.run(); });
+    }
+    private int again; private long againAt;
+    /** a page of it turned the restricted mode off (its settings have a switch): on again, and the page once more */
+    private void guard() {
+        if (web == null || isStrict(CookieManager.getInstance().getCookie(YT))) return;
+        long now = android.os.SystemClock.elapsedRealtime(); if (now - againAt > 60_000) { againAt = now; again = 0; }
+        if (++again > 3) return;   // (never a loop: the next page looks again)
+        strictly(() -> web.reload());
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -66,6 +88,8 @@ public class WebActivity extends Activity {
         s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setGeolocationEnabled(false); s.setSupportMultipleWindows(false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return r.isForMainFrame() && !ours(r.getUrl().toString()); }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap i) { if (!ours(url) && !String.valueOf(url).startsWith("about:")) { v.stopLoading(); v.loadUrl(HOME); } }   // (a form of a page of theirs can leave without asking above)
+            @Override public void doUpdateVisitedHistory(WebView v, String url, boolean re) { super.doUpdateVisitedHistory(v, url, re); guard(); }   // (each page of theirs, also the ones they change in place)
             @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { finish(); return true; }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -80,8 +104,8 @@ public class WebActivity extends Activity {
         });
         box.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(box); immersive();
-        CookieManager cm = CookieManager.getInstance(); cm.setAcceptCookie(true);
-        cm.setCookie("https://www.youtube.com/", "PREF=" + strict(cm.getCookie("https://www.youtube.com/")) + "; Domain=.youtube.com; Path=/; Secure; Max-Age=31536000", x -> { if (web != null) web.loadUrl(where(getIntent())); });
+        CookieManager.getInstance().setAcceptCookie(true);
+        strictly(() -> web.loadUrl(where(getIntent())));
     }
     /** opened again while it still waits under her face: as it was left, or what they asked for now */
     @Override protected void onNewIntent(Intent i) {
