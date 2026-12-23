@@ -418,6 +418,9 @@ it("an offer at the end is cut, an answer that is only an offer is asked again, 
   await only2([[["تحب أحكي لك نكتة عشان تضحك؟", 1800]], [["مرة واحد راح للدكتور قاله أنا بنسى.", 2200]]], T("فريدة أنا زهقان", (W, s) => { const h = W.partsHeard(s.to); same(W.G.turns.length, 2, "asked again"); ok(/جاوبيه إنتي دلوقتي/.test(W.G.turns[1].all), "told to answer herself"); ok(h[0] > 2100 && h[0] < 2300, "only the joke is heard: " + h); }))();
   await only2([[["تحب أحكي لك نكتة عشان تضحك؟", 1800]], [["تحب أحكي لك نكتة؟", 1200]]], T("فريدة أنا زهقان", (W, s) => { const h = W.partsHeard(s.to); same(W.G.turns.length, 2, "not a third time"); ok(h[0] > 1100 && h[0] < 1300, "better an offer than silence: " + h); }))();
 }, ["words"]);
+it("an example sentence of her instructions as the answer to something else: not heard, asked again (24.43)", async () => {
+  await only2([[["عاصمتها باريس يا باشا.", 1500]], [["أحمر وأصفر وأخضر وأزرق.", 2100]]], T("فريدة قوليلي الألوان", (W, s) => { const h = W.partsHeard(s.to); same(W.G.turns.length, 2, "asked again"); ok(/ردّي على كلامه هو/.test(W.G.turns[1].all), "told what to answer"); ok(!/undefined/.test(W.G.turns[1].all), "a whole note"); ok(h[0] > 2000 && h[0] < 2250, "only the colours are heard: " + h); }))();
+}, ["words"]);
 it("her question belongs to a game or a tool: left alone", async () => {
   await only2([[["يلا بينا، تحب تبدأ إنت ولا أنا؟", 1900]]], T("فريدة تعالي نلعب", (W, s) => { ok(W.partsHeard(s.to)[0] > 1800, "a game"); same(W.G.turns.length, 1, "asked once"); }))();
   await only2([[["أيوه يا باشا، عامل إيه؟", 1500]]], T("يا فريدة", (W, s) => { ok(W.partsHeard(s.to)[0] > 1400, "how he is"); }))();

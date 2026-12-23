@@ -596,7 +596,7 @@
 
   // ---- her words are read before they are heard (Dec 23, tail.js): a goodbye nobody said to her («بتقول مع السلامه كتير»), an offer
   //      at the end or instead of the answer. The end is cut in the quiet place before it; when it is all she had, she is asked again
-  const BACK = { bye: "(لسه بتتكلموا، ومحدش قال مع السلامة. ردّي على آخر كلامه في جملة.)\n\n", offer: "(من غير ما تعرضي ولا تسألي: جاوبيه إنتي دلوقتي في جملة كاملة.)\n\n", code: "(ردّي عليه بكلام عادي بصوتك، ولو طالب حاجة تتعمل نادي أداتها بجد.)\n\n" };
+  const BACK = { bye: "(لسه بتتكلموا، ومحدش قال مع السلامة. ردّي على آخر كلامه في جملة.)\n\n", offer: "(من غير ما تعرضي ولا تسألي: جاوبيه إنتي دلوقتي في جملة كاملة.)\n\n", code: "(ردّي عليه بكلام عادي بصوتك، ولو طالب حاجة تتعمل نادي أداتها بجد.)\n\n", leak: "(ردّي على كلامه هو، اللي مكتوب هنا.)\n\n" };
   const NOTAIL = { word() {}, sound() {}, end() {}, settle() {} };   // the voice that hears him itself: his words may come after hers
   function answerOf(live) {
     if (live.ans && !live.ansOver) return live.ans;

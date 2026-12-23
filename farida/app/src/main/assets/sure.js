@@ -184,6 +184,9 @@
     [(t, w) => w.length <= 8 && / (?:النت|الانترنت|الواي فاي|النت) (?:\S+ )?(?:مقطوع|قاطع|قطع|فصل|فاصل|واقع|وقع|مش شغال|مابيشتغلش|مبيشتغلش) /.test(t) && !/ (?:كان|امبارح|ليه|لما|لو|لو|امتي) /.test(t), () => "النت واصل عندك إنتي دلوقتي (إنتي بتردّي بيه): قوليلهم كده في جملة، وإنهم يقفلوا الواي فاي ويفتحوه على الجهاز اللي مش شغال."],
     [(t) => bed(t), () => "بيقولولك نامي: ردّي في جملة ناعسة فيها «تصبحوا على خير»."],
     [(t, w) => w.length <= 7 && / (?:تصبحي|تصبح|تصبحوا|تصبحى) (?:علي )?خير /.test(t), () => "ابدئي ردّك بـ«وإنت من أهل الخير» وبعدها كلمة حلوة قصيرة."],
+    // somebody is hurt: what a grown-up would say, and who to call (24.43)
+    [(t, w) => w.length <= 9 && / (?:اتحرقت|اتكهربت|بلعت|بلع|مش قادر اتنفس|مش عارف اتنفس|بنزف|بينزف|دم كتير|اغمي|مغمي) /.test(t) && !/ (?:هو ايه|يعني|كان|كانت|فيلم|الفيلم|امبارح|لو|ليه|الاكل|الرز|الكيكه|الاكله) /.test(t), () => "قوليله بهدوء في جملة: ينادي حد كبير حالًا، ولو الموضوع جامد الإسعاف رقمه واحد اتنين تلاتة."],
+    [(t, w) => w.length <= 8 && / (?:بطني|راسي|دماغي|سناني|سنتي|ضرسي|ودني|زوري|ضهري|رجلي|ايدي|صباعي|عيني|ركبتي|صدري|رقبتي) /.test(t) && / (?:بتوجعني|بيوجعني|بتوجع|بيوجع|وجعاني|واجعاني|وجعني|وجعتني|اتخبطت|اتعورت|اتعور|اتجرحت|اتجرح|ملتهب|ملتهبه) /.test(t) && !/ (?:كانت|كان|امبارح|مش|ليه) /.test(t), () => "قوليله ألف سلامة وحاجة تريّحه دلوقتي، ولو فضل يوجعه يروح للدكتور. في جملة واحدة."],
     [(t, w) => w.length <= 9 && / (?:خايف|خايفه|خايفين|خفت|مرعوب|مرعوبه) /.test(t) && !/ (?:مش|كنت|كان|كانت|هو|هي|عليك|عليكي|عليه|عليها|ليه|بتخافي|مين) /.test(t), () => "طمّنيه في جملة إنك معاه ومفيش حاجة تخوّف، من غير ما تسأليه ولا تعرضي حاجة."],
     [(t, w) => w.length <= 7 && / (?:العشا|الغدا|الفطار|الاكل|السحور) (?:جاهز|جهز|اتحط|على السفره|علي السفره) /.test(t), () => "الأكل جاهز ليهم هم: قوليلهم بالهنا والشفا بطريقتك في جملة. إنتي مابتاكليش."],
     [(t) => naps(t), () => "حد نايم: قولي بهدوء في جملة إنك هتوطّي صوتك عشان مايصحاش."],
@@ -216,7 +219,6 @@
     }
     return "";
   }
-  const EN = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
   const ABC = "ألف، به، ته، ثه، جيم، حه، خه، دال، ذال، ره، زين، سين، شين، صاد، ضاد، طه، ظه، عين، غين، فه، قاف، كاف، لام، ميم، نون، هه، واو، يه";
   const COUNTW = /^(?:عد|عدي|عديلي|عديلنا|تعدي|تعديلي|نعد|لي|لنا|معايا|معانا|سوا|يلا|بصي|تعالي|انتي|تعرفي|بتعرفي|لحد|لغايه|الي|من|ل|ارقام|الارقام|رقم|بالراحه|بسرعه|ب?ال?(?:انجليزي|انجلش|انكليزي|عربي)|english|تاني|كمان|مره)$/;
   function counting(t, w) {
@@ -226,10 +228,23 @@
     if (!/^(?: (?:يا|فريده|طب|طيب|يلا|ممكن|بصي|تعالي|هو|انتي|تعرفي|بتعرفي))* (?:عد|عدي|عديلي|عديلنا|تعدي|تعديلي|نعد)(?: (?:لي|لنا|معايا|معانا|سوا))* /.test(t)) return "";
     const l = t.trim().split(" "); if (!l.every((x) => SMALL.test(x) || COUNTW.test(x) || one(x.replace(/^(?:ل|و)(?=\S{2})/, "")) != null)) return "";   // («عدي الصوابع دي» is another thing)
     const at_ = (re) => { const i = l.findIndex((x) => re.test(x)); if (i < 0) return null; const x = l[i], y = /^(?:لحد|لغايه|الي|من|ل)$/.test(x) ? numAt(l, i + 1) : numAt([x.replace(/^ل/, "")].concat(l.slice(i + 1)), 0); return y ? y[0] : null; };
+    if (en) return "";   // with the numbers written out in English she counted in Arabic; asked with no line at all she says «وان، تو، ثري» (Dec 23, by ear)
     const to = at_(/^(?:لحد|لغايه|الي|ل)$/) != null ? at_(/^(?:لحد|لغايه|الي|ل)$/) : at_(/^ل(?!حد$|غايه$|ي$|نا$)\S+/), from = at_(/^من$/), b = to != null ? to : from != null && from > 1 ? 1 : 10, a = from != null ? from : b === 0 ? 10 : 1;
-    if (Math.abs(b - a) > 20 || Math.abs(b - a) < 1 || (en && Math.max(a, b) > 20)) return ""; const n = []; for (let i = a; a < b ? i <= b : i >= b; i += a < b ? 1 : -1) n.push(en ? EN[i] : num(i)); return say + n.join(en ? ", " : "، ") + "!»";
+    if (Math.abs(b - a) > 20 || Math.abs(b - a) < 1) return ""; const n = []; for (let i = a; a < b ? i <= b : i >= b; i += a < b ? 1 : -1) n.push(num(i)); return say + n.join("، ") + "!»";
   }
   const FACTS = [[(t) => / (?:ال)?شمس /.test(t) && / (?:بعيده|بعدها|المسافه|تبعد) /.test(t), "الشمس بعيدة عننا مية وخمسين مليون كيلو"], [(t) => / (?:ال)?قمر /.test(t) && / (?:بعيد|بعده|المسافه|يبعد) /.test(t), "القمر بعيد عننا حوالي ربعمية ألف كيلو"], [(t) => / كام يوم /.test(t) && / (?:في |فيها )?(?:ال)?سنه /.test(t) && !/ (?:فاضل|باقي|عندي|عندك|راس|الجايه|اللي) /.test(t), "السنة فيها تلتمية خمسة وستين يوم"]];
+  /** «مين فينا أطول»، «أنا ولا أختي أحلى»، «بتحبي مين أكتر»: children ask it all day, and left to her she gave a lecture (Dec 23) */
+  const TALL = / (?:(?:ال)?اطول|(?:ال)?اقصر|طول مين) /, BEST = / (?:(?:ال)?احلي|(?:ال)?اجمل|(?:ال)?اشطر|(?:ال)?اذكي|(?:ال)?الذ|(?:ال)?اكتر واحد|(?:ال)?افضل|(?:ال)?احسن|(?:ال)?امور|(?:ال)?اطيب) /, STRONG = / (?:(?:ال)?اقوي|(?:ال)?اسرع|(?:ال)?اجمد) /;
+  function whom(t, w) {
+    if (w.length > 9 || / (?:مش|ليه|كان|كانت|امبارح|من غير|اللعبه|الفريق|الاهلي|الزمالك|لاعب) /.test(t)) return "";
+    if (/ (?:بتحبي|بتحبيي|تحبي) مين /.test(t) || / مين (?:اكتر واحد |اللي )?بتحبي(?:ه|ها)? /.test(t)) return "قوليله بهزار في جملة إنك بتحبيهم كلهم قد بعض، بس اللي بيكلمك دلوقتي واخد حتة زيادة.";
+    const you = / (?:انتي|انا ولا انتي|انتي ولا انا) /.test(t), us = / (?:فينا|بينا|احنا الاتنين|انا ولا|ولا انا|انا و\S+) /.test(t) || (/^(?: (?:يا|فريده|طب|طيب|يعني|بقي))* مين (?:هو |هي )?ال/.test(t) && w.length <= 5); if (!us) return "";
+    if (TALL.test(t)) return you ? "قوليله بهزار في جملة إنه أطول منك بكتير، إنتي قد التابلت." : "قوليلهم في جملة يقفوا جنب بعض قدامك، وإنتي تقوليلهم مين الأطول.";
+    if (BEST.test(t)) return you ? "قوليله بدلع في جملة إن هو الأحلى والأشطر طبعًا." : "قوليلهم بهزار في جملة إن الاتنين أبطال وإنك محتارة بينهم، واللي يضحك الأول يكسب.";
+    if (STRONG.test(t) && / (?:بابا|ماما|جدو) /.test(t)) return "قوليله بهزار في جملة إن الكبار أقوى دلوقتي، بس هو هيكبر ويسبقهم كلهم.";
+    if (STRONG.test(t)) return you ? "قوليله بهزار في جملة إن هو الأقوى طبعًا، إنتي معندكيش إيدين." : "قوليلهم بحماس في جملة يعملوا سباق دلوقتي وإنتي تعدّيلهم من تلاتة.";
+    return "";
+  }
   const fact = (t, w) => { const x = w.length <= 9 && FACTS.find((y) => y[0](t)); return x ? x[1] + ". قوليهاله كده بالظبط." : ""; };
 
   /** «إحنا في شهر إيه / سنة كام» */
@@ -293,11 +308,13 @@
   }
   const KINDS = [["prayer", prayer], ["weather", weather], ["feast", feast]];
   function known(t, now) { for (const [k, f] of KINDS) { const s = f(t, now); if (s) { const p = k === "prayer" && PRAY.find((x) => t.split(" ").some((y) => y && x[2].test(y))); prev = { k, at: +now, key: p ? flat(p[1]).trim() : k === "weather" ? (/ بعد بكره /.test(t) ? "بعد بكره" : / بكره /.test(t) ? "بكره" : prev.k === "weather" ? prev.key : "") : "" }; return s; } } return ""; }
+  /** «والمغرب إمتى», «وعيد الفطر بعد كام يوم»: the same without the «و» the line begins with */
+  const LINKS = /^((?: (?:يا|فريده|طب|طيب|يعني))*) و(?=(?:ال(?!له |د |دي |دك |ده |دتي |دته |داي )\S|لل|رمضان |عيد |بكره |بعد |فاضل|راس |مين |امتي |كام |الساعه ))/;
   function of(text, when) {
-    const t = flat(text), w = t.trim().split(" "), now = when || new Date(); if (!w[0]) return "";
+    const t = flat(text).replace(LINKS, "$1 "), w = t.trim().split(" "), now = when || new Date(); if (!w[0]) return "";
     let s = ""; RAW = String(text).replace(/^(?:يا\s+)?فريد[ةه][،,]?\s*/, "").replace(/\s+(?:يا\s+)?فريد[ةه][؟?.!]*$/, "");
     const day = prev.k === "weather" && prev.key && w.length <= 3 && / (?:هتمطر|هيمطر|مطر) /.test(t) && !/ (?:دلوقتي|النهارده|بكره) /.test(t) ? lean(t, w, now) : "";
-    try { s = (day && known(day, now)) || time(t, now) || month(t, now) || date(t, now) || known(t, now); if (!s) { const l = lean(t, w, now); if (l) s = known(l, now); } if (!s) s = counting(t, w) || sums(w) || fact(t, w); if (!s) { const d = DO.find((x) => x[0](t, w)); if (d) s = d[1](t, now); } } catch (e) { s = ""; }
+    try { s = (day && known(day, now)) || time(t, now) || month(t, now) || date(t, now) || known(t, now); if (!s) { const l = lean(t, w, now); if (l) s = known(l, now); } if (!s) s = counting(t, w) || sums(w) || fact(t, w) || whom(t, w); if (!s) { const d = DO.find((x) => x[0](t, w)); if (d) s = d[1](t, now); } } catch (e) { s = ""; }
     return s ? "(" + s + ")" : "";
   }
   W.FaridaSure = { cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { turn = lively = secret = -1; at = livelyAt = secretAt = 0; prev = { k: "", at: 0, key: "" }; } };
