@@ -262,6 +262,10 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
 - She never stays closed (Dec 23, builds 71-72, AGREEMENTS 24.46-24.47): the tablet's own Whisper had ended her process (3-7 GB); now
   it never runs inside it, and `App.java` / `Keep.java` / `KeepService` / the bell / `TsService.watch` bring her back whatever ends her.
   Her black box says why: `house farida logs` («last run: …»). Test: `keep_test.js`.
+- The cameras at home come up on her like on the TV, all of them together (Dec 23, build 73, AGREEMENTS 24.48): `/farida/events` says «live» while
+  an event is on (`_farida_live`, the TV's own marks and times) → `seen.js` opens `CamsActivity` over her face, muted, and it closes with the event;
+  missed live → one split screen after it (`_fmix_*`, `/farida/event/<id>-all.mp4`). Counts: `house farida events`, heartbeat `sn`. Tests:
+  `seen_test.js` part 11, `seen_ui.js` C, `FaridaEvents` in `test_farida2.py`.
 - Her voice cutting (Dec 19 «الكلام اللي بيقطع»): her echo made the server's barge-in cut her; now while she speaks
   a burst reaches Gemini only if 18 dB over the room and held ≥ 0.7 s; a 0.35 s cushion; face checks every 2.5 s
   while she speaks; cuts counted in the heartbeat (`cut`). Tests: `wake_ui.js` (gap-free chunks, all of the above).
