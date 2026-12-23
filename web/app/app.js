@@ -3307,18 +3307,40 @@
           <div class="ri"><b>علّمها اسمها</b><small class="wrap">قول «فريدة» كام مرة بصوتك عشان تصحى على اسمها أسرع وماتتلخبطش</small></div></button></div>`;
   }
   // the quick grid: one tap each; the two toggles follow her state; he arranges it his way (long press)
-  function faridaQuick(tb) {
+  function faridaQuick(d) {
+    const tb = d.tablet || d, now = d.now || {}, N = FI.num, sil = N(now.silent) ? +now.silent : +tb.silent, slp = N(now.asleep) ? +now.asleep : +tb.asleep, shw = now.show || "";
+
     const b = (q, cmd, arg, ic, label, on) => `<button class="fqb fact${on ? " on" : ""}" data-q="${q}" data-cmd="${cmd}"${arg ? ` data-arg="${arg}"` : ""}><i>${ic}</i><span>${esc(label)}</span></button>`;
     const face = `<svg viewBox="0 0 256 256">${FARIDA_ICON}</svg>`;
-    return [+tb.silent ? b("silent", "silent_off", "", I.speaker, "رجّعي صوتها", true) : b("silent", "silent_on", "", I.micOff, "اسكتي"),
-      +tb.asleep ? b("sleep", "wake", "", P.sun, "اصحي", true) : b("sleep", "sleep", "", P.moon, "نامي"),
+    const scr = (q, k, ic, label) => shw === k ? b(q, "show", "face", ic, label, true) : b(q, "show", k, ic, label);
+    return [sil ? b("silent", "silent_off", "", I.micOff, "اسكتي", true) : b("silent", "silent_on", "", I.micOff, "اسكتي"),
+      slp ? b("sleep", "wake", "", P.moon, "نامي", true) : b("sleep", "sleep", "", P.moon, "نامي"),
       b("photo", "photo", "", I.camera, "صوّري"), b("face", "show", "face", face, "وشّها"),
-      b("clock", "show", "clock", I.clock, "الساعة"), b("weather", "show", "weather", P.sun, "الجو"),
-      b("cams", "show", "cameras", P.cam, "الكاميرات"), b("moves", "moves_now", "", I.spark, "حركة جديدة")].join("");
+      scr("clock", "clock", I.clock, "الساعة"), scr("weather", "weather", P.sun, "الجو"),
+      scr("cams", "cameras", P.cam, "الكاميرات"), b("moves", "moves_now", "", I.spark, "حركة جديدة")].join("");
+  }
+  // Dec 23 (he asked «المشاكل اللي تحت دخلها كلها جوا زرار المشاكل و خليها مفهومه واعملها ايكونات»): her problems
+  // behind the «مشاكل» pill, each a coloured icon + a title + what it means, the open ones first, the solved ones with ✓
+  const FPIC = { battery: ["#34c759", "battery", "I"], net: ["#2fb3c6", "wifi", "P"], mic: ["#e0559b", "mic", "I"], ear: ["#2fb3c6", "wave", "I"],
+    speaker: ["#6d5ce8", "speaker", "I"], camera: ["#5a5a60", "camera", "I"], app: ["#6d5ce8", "tablet", "P"], google: ["#2fb3c6", "globe", "P"],
+    memory: ["#f39b26", "box", "P"], face: ["#e0559b", "", ""], tv: ["#6d5ce8", "tv", "P"], update: ["#2fb3c6", "update", "I"] };
+  function faridaProbs(d) {
+    const pr = (Array.isArray(d.problems) ? d.problems : []).filter((x) => x && typeof x === "object");
+    const when = (at) => FI.num(at) ? new Date(at * 1000).toLocaleString(LOC(), { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+    const row = (x) => { const m = FPIC[x.ic] || ["#5a5a60", "warn", "P"], ic = m[2] === "I" ? I[m[1]] : m[2] === "P" ? P[m[1]] : `<svg viewBox="0 0 256 256">${FARIDA_ICON}</svg>`;
+      const c = x.ok ? "#34c759" : x.need ? "#f2443a" : "#f39b26";
+      return `<div class="row fprob${x.ok ? " ok" : ""}" data-k="${esc(String(x.k || ""))}"><div class="ic pro" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">${ic || P.warn}</div>
+        <div class="ri"><b>${esc(String(x.t || ""))}</b>${x.s ? `<small class="wrap">${esc(String(x.s))}</small>` : ""}
+        <small class="wrap ${x.ok ? "ok" : x.need ? "bad" : "warn"}">${x.ok ? "اتحلت ✓" + (when(x.ok_at) ? " · " + esc(when(x.ok_at)) : "") : (x.need ? "محتاجاك" : "بتتحل لوحدها") + (when(x.at) ? " · من " + esc(when(x.at)) : "")}</small></div></div>`; };
+    const open = pr.filter((x) => !x.ok), done = pr.filter((x) => x.ok);
+    return (open.length ? `<div class="sec">لسه</div><div class="card">${open.map(row).join("")}</div>` : `<div class="card"><div class="row"><div class="ri"><b class="ok">مفيش مشاكل دلوقتي ✓</b></div></div></div>`)
+      + (done.length ? `<div class="sec">اتحلت</div><div class="card">${done.map(row).join("")}</div>` : "")
+      + `<div class="sec">لو حاجة فيها معلّقة</div><div class="card fcard"><div class="fqa"><div class="chips"><button class="chip fact" data-cmd="reload">افتحي الصفحة تاني</button><button class="chip fact" data-cmd="restart">افتحي البرنامج من الأول</button></div><small class="wrap fhst" id="fprst"></small></div></div>`;
   }
   // the hero: one sentence of her state with its colour (the worst wins), the rest in a line under it, three numbers
   function faridaHero(d) {
-    const tb = d.tablet || d, td = d.today || d, N = FI.num, says = [];
+    const td = d.today || d, N = FI.num, says = [], nw = d.now || {};
+    const tb = Object.assign({}, d.tablet || d, N(nw.silent) ? { silent: +nw.silent } : {}, N(nw.asleep) ? { asleep: +nw.asleep } : {});
     const bat = N(tb.bat) ? Math.round(+tb.bat) : null, old = N(tb.seen_ago_s) && +tb.seen_ago_s > 600;
     if (tb.place === "offline") says.push(["bad", "مش متصلة"]);
     if (bat != null && !tb.chg && bat < 20) says.push(["bad", "البطارية " + bat + "٪ ومش بتشحن"]);
@@ -3334,13 +3356,14 @@
       N(tb.seen_ago_s) && !(old && tb.place !== "offline") ? "آخر إشارة " + FI.ago(tb.seen_ago_s) : "",
       ...says.filter((x) => x !== top && x[0] !== "ok").map((x) => x[1])].filter(Boolean).join(" · ");
     const mins = N(td.minutes) ? +td.minutes : null, ofm = N(td.of_minutes) ? +td.of_minutes : null, mr = mins != null && ofm ? mins / ofm : 0, mc = mr >= .9 ? "bad" : mr >= .7 ? "warn" : "ok";
-    const errs = Array.isArray(d.errors) ? d.errors.length : 0, missed = +td.missed || 0;
+    const pr = Array.isArray(d.problems) ? d.problems : null, open = pr ? pr.filter((x) => x && !x.ok).length : 0, missed = +td.missed || 0;
     const pill = (cls, big, small, extra, attr) => `<div class="fstat ${cls}"${attr || ""}><b>${esc(big)}</b><small>${esc(small)}</small>${extra || ""}</div>`;
     const stats = [mins != null ? pill(mc, Math.round(mins) + (ofm ? " / " + Math.round(ofm) : ""), "دقيقة كلام النهارده",
         ofm ? `<div class="fbar"><i class="${mc}" style="width:${Math.min(100, Math.round(mr * 100))}%"></i></div>` : "") : "",
       N(td.talks) ? pill("", String(td.talks), "مرة اتكلمت") : "",
       pill(missed >= 3 ? "bad" : missed ? "warn" : "ok", String(missed), "ناديتها ومارديتش"),
-      pill(errs ? "bad" : "ok", String(errs), errs ? "مشاكل" : "مفيش مشاكل", "", ` data-go="probs" role="button"`)].join("");
+      // no `problems` yet (an older NAS): no number at all rather than a false red
+      pill(!pr ? "" : open ? (pr.some((x) => x && !x.ok && x.need) ? "bad" : "warn") : "ok", !pr ? "—" : String(open), !pr ? "مشاكلها" : open ? "مشاكل" : "مفيش مشاكل", "", ` data-go="probs" role="button"`)].join("");
     return { cls: top[0], txt: top[1], sub, stats };
   }
   // build 20: lines of her memory, each with its own «انسي دي» (the person's facts / bond / asks, her personality, the house)
@@ -3524,14 +3547,8 @@
       <small class="fqh">حركاتها لوحدها</small>${seg("anims", [["few", "قليلة"], ["normal", "عادي"], ["many", "كتير"]])}</div>
       <small class="fqh fgrp">صوتها وكلامها</small>${swr("spot", "تصحى على اسمها من التابلت", "أسرع، من غير ما تستنى الـ NAS")}${swr("greet", "تسلّم بصوتها على اللي تعرفهم", "لما تشوف حد تعرفه تقوله أهلاً باسمه")}${swr("nudge", "تفوق لوحدها لو سكتت", "لو قلتلها حاجة ومردتش في ٨ ثواني تفكّرها ترد")}${swr("listen", "تسمع الكلام اللي حواليها وتتعلم منه", "وهي فاضية بتكتبه على التابلت وتحفظه في ذاكرتها على الـ NAS")}
       <small class="fqh fgrp">شكلها ولعبها</small>${swr("sky", "خلفية الجو ورا عينيها", "السما بتتغير مع الجو بره")}${swr("touch", "ألعاب اللمس على وشها", "نكزة العين، الاستغماية، الصباعين، الدوّخة، والرسم")}${swr("dance", "ترقص لما تسمع أغنية", "عينيها تتهز على الإيقاع، من غير صوت")}${swr("mirror", "تقلّدك", "تبص مكان ما بتبص وتميّل راسها مع راسك")}`;
-    // 5) her problems
-    const errs = Array.isArray(d.errors) ? d.errors.slice(-8) : [];
-    const probs = (errs.length ? errs.map((e) => { const tx = typeof e === "string" ? e : (e.t || e.msg || e.m || ""), at = typeof e === "object" && N(e.at) ? new Date(e.at * 1000).toLocaleString(LOC(), { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
-      return `<div class="fmline"><span data-noi18n dir="auto">${at ? `<b>${esc(at)}</b> ` : ""}${esc(String(tx))}</span></div>`; }).join("")
-      : `<div class="row"><div class="ri"><small class="wrap ok">مفيش مشاكل ✓</small></div></div>`)
-      + `<div class="fqa"><div class="chips">${chip("reload", "افتحي الصفحة تاني")}${chip("restart", "افتحي البرنامج من الأول")}</div></div>`;
     const sec = (k, title, body) => `<div data-fc="${k}"><div class="sec">${esc(title)}</div><div class="card fcard">${body}</div></div>`;
-    return sec("play", "العبي معاهم", play) + sec("today", "النهارده", today) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", tune) + sec("probs", "مشاكلها", probs);
+    return sec("play", "العبي معاهم", play) + sec("today", "النهارده", today) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", tune);
   }
   function bindFarida(root) {
     if (!root) return;
@@ -3719,8 +3736,8 @@
       const h = faridaHero(d), st = q("fherost"), sub = q("fherosub"), stats = q("fstats"), face = q("fhface");
       if (st) { st.textContent = h.txt; st.className = h.cls; } if (face) face.className = "fhface " + h.cls;
       if (sub) sub.textContent = h.sub; if (stats) stats.innerHTML = h.stats;
-      const g = q("fquick"); if (g) { g.innerHTML = faridaQuick(d.tablet || d); Arrange.on(g, "fquick", (e) => e.dataset.q || null); bindActs(g); }
-      if (stats) stats.querySelectorAll("[data-go]").forEach((x) => { x.onclick = () => { const c = root.querySelector(`[data-fc="${x.dataset.go}"]`); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }; });
+      const g = q("fquick"); if (g) { g.innerHTML = faridaQuick(d); Arrange.on(g, "fquick", (e) => e.dataset.q || null); bindActs(g); }
+      if (stats) stats.querySelectorAll("[data-go=probs]").forEach((x) => { x.onclick = () => { if (!editing()) probsOpen(); }; });
     };
     const finsDraw = (d, at) => {
       fins = d; FaridaTab.last = { d, at: at || Date.now() };
@@ -3732,6 +3749,11 @@
       actDraw(); bindCards(box);
     };
     FaridaTab.draw = (d) => finsDraw(d); FaridaTab.drawAct = () => actDraw();
+    const probsOpen = () => {
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fprobs"><div><h3>مشاكل فريدة</h3><div id="fprl">${faridaProbs(fins || {})}</div></div></div>`;
+      document.body.appendChild(m); bindActs(m);
+    };
     const wait = async (ms) => { const t0 = Date.now(); while (FaridaTab.ibusy && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 150)); return !FaridaTab.ibusy; };
     const load = async (quiet) => {
       if (FaridaTab.ibusy) return; FaridaTab.ibusy = true;
@@ -3749,19 +3771,19 @@
       } finally { FaridaTab.ibusy = false; }
     };
     const runAct = async (cmd, arg) => {
-      const e = q("factst");
+      const e = document.querySelector(".fprobs #fprst") || q("factst");
       if (FaridaTab.ibusy) { if (e) { e.className = "wrap fhst"; e.textContent = "ثانية واحدة…"; } if (!(await wait(8000))) { toast("لسه بجيب حالتها، جرّب تاني"); return; } }
       FaridaTab.ibusy = true;
       if (e) { e.className = "wrap fhst"; e.textContent = "ببعت لفريدة…"; }
       try {
         const [msg, a] = await FaridaTab.act(cmd, arg); toast(msg);
         // reload / restart go on her old channel and never show in acts: «اتبعت» is all there is to say
-        if (cmd === "reload" || cmd === "restart") { lastAct = FaridaTab.lastAct = null; const e2 = q("factst"); if (e2) { e2.className = "wrap fhst ok"; e2.textContent = msg; } return; }
+        if (cmd === "reload" || cmd === "restart") { lastAct = FaridaTab.lastAct = null; const e2 = document.querySelector(".fprobs #fprst") || q("factst"); if (e2) { e2.className = "wrap fhst ok"; e2.textContent = msg; } return; }
         lastAct = FaridaTab.lastAct = { id: a.id, cmd }; if (root.isConnected) actDraw(); else if (FaridaTab.drawAct) FaridaTab.drawAct();
         if (cmd === "say") rememberSay(arg);
         // she takes it in ~20 s: show done (a load running then waits its turn)
         setTimeout(async () => { if (FaridaTab.draw && !editing() && (await wait(10000))) load(true); }, 20000);
-      } catch (er) { const m = FI.arErr(er.message, "فريدة مقبلتش الأمر ده"), e2 = q("factst"); if (e2) { e2.className = "wrap fhst warn"; e2.textContent = m; } toast(m); }
+      } catch (er) { const m = FI.arErr(er.message, "فريدة مقبلتش الأمر ده"), e2 = document.querySelector(".fprobs #fprst") || q("factst"); if (e2) { e2.className = "wrap fhst warn"; e2.textContent = m; } toast(m); }
       finally { FaridaTab.ibusy = false; }
     };
     let tunePrev = null;

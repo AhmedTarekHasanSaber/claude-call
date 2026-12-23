@@ -1400,6 +1400,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     answer kept in `FaridaTab.last` (a redraw never blanks it), again every minute on the home Wi-Fi while shown, never
     under his finger; a command while a load runs waits for it. Her people load by themselves at home; setup («تجهيزها»)
     moved to the bottom.
+    Later Dec 23 («المشاكل اللي تحت دخلها كلها جوا زرار المشاكل … و في زراير المفروض تنور او تطفي»): the problems card is
+    gone; the «مشاكل» pill opens «مشاكل فريدة» (`faridaProbs`, a sheet): the NAS's `problems` [{k, ic, t, s, ok, need, at,
+    ok_at}], open first (red when `need`, amber when fixing itself), then «اتحلت» with ✓ green, each a coloured icon
+    (`FPIC`); reload / restart live there. The pill counts open ones only; no `problems` field = «—», never a false red.
+    Her `errors` (her own diagnostic lines) are never shown as problems. The quick buttons follow `now` {silent, asleep,
+    show} (else silent / asleep): lit while on; a lit clock / weather / cameras sends `show face` (closes it).
   - «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح منهم عشان لو في صور مش مناسبه» (Dec 21):
     a tap on a face in her people list opens their pictures (`farida_pics {id}` → {id, pics:[{k, img, at}]}) as a grid; a
     tap opens them big, swiped sideways (scroll-snap, the swipe never closes the page); «امسح الصورة دي» asks first and sends
