@@ -365,6 +365,19 @@ it("«علي صوتك»: the tablet turns her loudness itself, once, just before
   at = 100; W.say("مش سامعك", 900, -28); await W.run(6000); ok(/على آخره/.test(W.G.turns[W.G.turns.length - 1].all), "at the top: the truth");
   W.say("وطي صوتك خالص", 1100, -28); await W.run(6000); same(at, 10, "all the way down, never silent");
   W.say("علي صوت التلفزيون", 1100, -28); await W.run(6000); same(at, 10, "the TV's: not hers");
+  at = 60; calls = []; W.say("بابا نايم", 900, -28); await W.run(6000); same(calls, [-1], "somebody sleeps: a step lower"); ok(W.G.turns.some((t) => /حد نايم/.test(t.all)), "and a quiet word");
+  W.say("ماما نايمة كمان", 1100, -28); await W.run(6000); same(calls, [-1], "once"); await W.run(125 * 60000); same(calls, [-1, 1], "two hours later: as it was");
+}, ["words"]);
+it("called «يا فريدة» she never stays quiet: told once to answer; with no name in it her silence stands", async () => {
+  const W = await home(); W.G.answer = () => ({ ms: 700, tools: [{ name: "stay_quiet", args: {} }], sec: 0 }); W.G.toolBack = (fr) => { W.back = JSON.stringify(fr); return /ده ليكي/.test(W.back) ? { words: "حاضر، هوطّي صوتي عشان بابا.", ms: 400, sec: 1.4 } : { ms: 200, sec: 0 }; };
+  const s = call(W, "يا فريدة بابا نايم", 1300, -30, { sure: true }); await W.run(6000); ok(/ده ليكي/.test(W.back || ""), "told: " + W.back); ok(W.aloud(s.to).n > 0, "she answers"); same(W.S.quietN || 0, 0, "not counted as quiet");
+  const n = W.aloud(s.to).last; W.say("هات المفتاح من على الترابيزة", 1400, -31); await W.run(5000); same(W.aloud(n + 1).n, 0, "their own talk: her silence stands");
+}, ["words"]);
+it("«يا فريدة نامي»: she says good night and her eyes close; «اسكتي» = silence, not told to answer", async () => {
+  let W = await home(); W.G.answer = () => ({ words: "تصبحوا على خير.", ms: 900, sec: 1.4 }); let s = call(W, "يا فريدة نامي", 1100, -30, { sure: true }); await W.run(9000);
+  ok(W.aloud(s.to).n > 0, "good night"); same([W.S.state, W.S.asleep, W.S.lastEnd], ["idle", true, "goodbye"], "asleep");
+  W = await home(); W.G.answer = () => ({ ms: 700, tools: [{ name: "stay_quiet", args: {} }], sec: 0 }); W.G.toolBack = (fr) => { W.back = JSON.stringify(fr); return { ms: 200, sec: 0 }; }; s = call(W, "يا فريدة اسكتي", 1100, -30, { sure: true }); await W.run(6000);
+  ok(!/ده ليكي/.test(W.back || ""), "«اسكتي»: " + W.back); same(W.aloud(s.to).n, 0, "silence");
 }, ["words"]);
 it("nothing but goodbyes from her, three times: she isn't asked a fourth time, and his next words are answered at once", async () => {
   const W = await home(); W.keep = true; W.G.answer = () => ({ ms: 1100, say: [["مع السلامة", 600]] });

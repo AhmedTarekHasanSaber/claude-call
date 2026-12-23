@@ -695,7 +695,7 @@
     if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); return; }
     if (S.doubt) { if (u && callsHer(u.words)) sure("google"); return; }
     photoAsked(txt); if (u && !inWords((S.live || {}).model)) lookAsked(u, u.words);   // (asked in writing, ask() did it already)
-    if (BYE.test(norm(txt)) || /^\s*سلام[.!؟]?\s*$/.test(norm(txt))) S.heBye = Date.now();
+    if (BYE.test(norm(txt)) || (window.FaridaSure && FaridaSure.bed && FaridaSure.bed(txt)) || /^\s*سلام[.!؟]?\s*$/.test(norm(txt))) S.heBye = Date.now();
   }
   /** her first sound of an answer: how long he waited since his last loud moment (heartbeat `lat`, third number) */
   function heardHer() {
@@ -2154,7 +2154,12 @@
   const sureLine = (txt) => { const l = window.FaridaSure ? FaridaSure.of(txt) : ""; if (l) S.sures = (S.sures || 0) + 1; return l ? l + "\n\n" : ""; };
   /** her own loudness, asked for by voice: the tablet turns it just before she is heard, and she says so in the new one */
   const loudNow = (n) => { try { const N = window.FaridaNative; return N && N.loud ? String(N.loud(n | 0)) : ""; } catch (e) { return ""; } };
-  function loudAsk(u, txt) { return S.doubt || !window.FaridaSure || !FaridaSure.loud || !loudNow(0) ? 0 : FaridaSure.loud(nameRight(txt)); }
+  const NAP_KEY = "faridaNap", napAt = () => { try { return +localStorage.getItem(NAP_KEY) || 0; } catch (e) { return 0; } };
+  function loudAsk(u, txt) {
+    const now = !S.doubt && window.FaridaSure && FaridaSure.loud ? loudNow(0) : ""; if (!now) return 0; const t = nameRight(txt), d = FaridaSure.loud(t); if (d) return d;
+    if (FaridaSure.naps && FaridaSure.naps(t) && !napAt() && parseInt(now, 10) > 25) { u.nap = true; return -1; } return 0;   // «بابا نايم»: a step lower for two hours
+  }
+  setInterval(() => { const at = napAt(); if (at && S.state === "idle" && Date.now() - at > 2 * 3600e3) { try { localStorage.removeItem(NAP_KEY); } catch (e) {} log("her loudness, back after the nap: " + loudNow(1)); } }, 60000);
   function loudLine(d) {
     const p = parseInt(loudNow(0), 10); if (window.Shush && Shush.silent) return "(إنتي على الصامت دلوقتي: قوليلهم يلمسوا وشك مرتين وصوتك يرجع.)\n\n";
     if (d > 0 && p >= 97) return "(صوتك على آخره خلاص ومفيش أعلى من كده: قوليلهم كده في جملة واضحة، من غير أدوات.)\n\n";
@@ -2162,22 +2167,22 @@
     return "(صوتك " + (d > 0 ? "بيعلى" : "بيوطى") + " دلوقتي لوحده وهتردّي بيه: قوليلهم في جملة كاملة إنك " + (d > 0 ? "علّيتي" : "وطّيتي") + " صوتك، من غير أدوات ومن غير سؤال.)\n\n";
   }
   /** a plain request to the house, said to her by name: the tablet sends it itself (sure.js house: why), with his final words, once */
-  function houseAsk(u, txt) {
+  function plainAsk(u, txt) {
     const c = window.FaridaSure && FaridaSure.house && S.tune.house !== false ? FaridaSure.house(nameRight(txt)) : ""; if (!c || !(u.first && S.openWhy === "her name") && !nameIn(nameRight(txt))) return "";
     const mine = tabletAsk(c); return S.doubt || (mine && mine !== "cartoon") ? "" : c;
   }
   /** sent when her answer begins to be heard (he had the time to go on: «شغلي التلفزيون… على قناة سي بي سي»، «لا خلاص»), a second and a half after his words at the latest */
   function houseSoon(u) { if (!(u.toHouse && !u.house) && !(u.toLoud && !u.loud)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
   function houseDo(u) {
-    if (u.toLoud && !u.loud && u.toHouseOk && S.cur === u && !S.turn) { u.loud = loudNow(u.toLoud) || "-"; S.louder = u.loud; tl("loud"); log("her loudness: " + u.loud); }
+    if (u.toLoud && !u.loud && u.toHouseOk && S.cur === u && !S.turn) { u.loud = loudNow(u.toLoud) || "-"; S.louder = u.loud; try { if (u.nap) localStorage.setItem(NAP_KEY, String(Date.now())); else localStorage.removeItem(NAP_KEY); } catch (e) {} tl("loud"); log("her loudness: " + u.loud); }
     const c = u.toHouse; if (!c || u.house || !u.toHouseOk || S.cur !== u || S.turn) return; u.house = c; tl("house"); log("a request to the house, sent by the tablet");
     tool({ name: "send_command", args: { command: c } }).then((r) => { const t = String((r && r.result) || r || ""); if (!/^اتبعت/.test(t) && t !== (window.FaridaVoice || {}).CMD_DUP) tell("(الطلب اللي قلتي إنك بعتيه ماوصلش للبيت: " + t.slice(0, 200) + " قوليله كده في جملة.)", "house"); }).catch(() => {});
   }
   /** the one line that goes before his words: only her name was said; a look he asked for; what she has to say or do for it; a feeling her face shows by itself */
   function beside(u, txt) {
     const w = nameRight(txt).replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x && x !== "يا"); if (w.length && w.every(nameIn)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
-    if ((u.toLoud = loudAsk(u, txt))) return loudLine(u.toLoud);
-    if ((u.toHouse = houseAsk(u, txt))) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
+    if ((u.toLoud = loudAsk(u, txt)) && !u.nap) return loudLine(u.toLoud);
+    if ((u.toHouse = plainAsk(u, txt))) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
     const l = lookAsked(u, txt); return (l && !/^\(وشك حاسس/.test(l) ? "" : sureLine(txt)) || l;
   }
   function makeFaces(style) {
@@ -2243,6 +2248,8 @@
   }
   const GAMES = ["play", "make_faces", "rps", "hide_seek", "count_fingers", "tictactoe", "draw_with_me", "cartoon"];
   async function runTool(fc) {
+    // «يا فريدة بابا نايم»: called by her name she always answers something (Dec 23: she kept quiet on it), told so once
+    if (fc.name === "stay_quiet" && S.cur && !S.cur.noQuiet && / يا فريد[هة] /.test(" " + norm(S.cur.asked || "") + " ") && !/اسكت|سكوت|هشش?|هسس?|ششش?|بطلي|كلميش|كفايه|خلاص| بس | وقفي /.test(" " + norm(S.cur.asked) + " ")) { S.cur.noQuiet = true; tl("noquiet"); return { result: "لأ، ده ليكي: نادوا عليكي باسمك. ردّي عليهم دلوقتي بصوتك في جملة واحدة كاملة." }; }
     if (fc.name === "stay_quiet" || fc.name === "end_call" || fc.name === "reply_house") { if (fc.name === "stay_quiet") quiet("stay"); return { result: "ok، وماتقوليش حاجة.", scheduling: "SILENT", mute: true }; }   // the code ends a talk, not the model (Dec 22: no goodbyes nobody asked for)
     if (GAMES.includes(fc.name)) S.playAt = Date.now();   // a game: he gets more time to answer
     const said = fc.name; fc = T() && T().unfold ? T().unfold(fc) : fc;   // her 13 short tools → the handlers they stand for

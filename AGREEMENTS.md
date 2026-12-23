@@ -1981,6 +1981,21 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.41 (versionCode 66, the same night, the next round):
+    · A PLAIN REQUEST TO THE HOUSE IS SENT BY THE TABLET ITSELF («يا فريدة اقفلي التلفزيون»; `sure.js` `house`, `talk.js` `plainAsk` /
+      `houseDo`; tests `sure_test.js`, `engine_test.js`). Told to call her tool, Google's voice called it and then said nothing in 8 of
+      15 (13 of 24 in the next set, whatever the tool answered and however her instructions put it), or said «بعته» with nothing
+      behind it (1 in 40). Now: her name + a verb + a thing of the house (TV, lights, AC, channel, YouTube, music, Quran, laptop …)
+      → his words go to the house once, when her answer begins to be heard (he had the time to go on, or to say «لا خلاص»), and she is told
+      in the line beside his words to say she sent it. Never by itself: the router, the internet, the NAS, the cameras, a time
+      («بعد ساعة»), a question, somebody else's words, or with no name said.
+    · HER LOUDNESS BY VOICE: «علي صوتك» / «مش سامعك» / «وطي صوتك» (`sure.js` `loud`, `MainActivity.loud`): the tablet turns the call's and the
+      media's volume together, a fifth at a time, just before she answers, so she answers in the new one; at the top or the bottom she says
+      so. Before, she said «عليته» and nothing had moved. «علي صوت التلفزيون» is the house's.
+    · WHO SHE IS: «مين عملك» = the owner of the house, on this tablet; «إنتي روبوت» = the truth, lightly; her age from Dec 19 2026. (Once she
+      said «أنا نموذج لغوي كبير».)
+    · Called «يا فريدة» she never stays quiet: her `stay_quiet` is answered once «ده ليكي».
+    · Measured on whole talks nobody had tuned her on (set i): build 65's first form 67 of 81, with the everyday lines 86 of 90.
     24.39 (versionCode 64, the night of Dec 22; he said «فريده بتتكلم من غير ماحد ينادي اسمها / ولما نناديها متردش او تتاخر فالرد /
     و سعات كتير ترد غلط / و بتقول مع السلامه كتير و متردش علي كلامنا … عايز حل نهائي لمشكله التواصل دي … اسهر عليها»): the
     whole way of talking is new. Read this before touching her talk; every number was measured on Google's side from the NAS.
