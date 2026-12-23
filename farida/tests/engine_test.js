@@ -348,6 +348,21 @@ it("he talks over an answer whose end was cut, and asks again after it: both ans
   await W.until(() => W.aloudNow()); await W.run(900); const z = W.say("الساعة كام دلوقتي", 1400, -26); await W.run(9000); same(W.G.turns.length, 2, "his next words are asked"); const h = W.partsHeard(z.to); ok(h[0] > 1200, "and answered: " + h);
 }, ["words"]);
 
+it("the house's cameras, internet and desk move only when he spoke of them", async () => {
+  const calls = (W) => W.N.posts.filter((p) => /farida\/(cmd|devices|desk)/.test(p.u)).length;
+  const go = async (said, tool, more) => { const W = await home(); let k = 0; W.G.answer = () => (++k > 1 && !more ? { words: "ماشي يا باشا أهو", ms: 500, sec: 1 } : { ms: 600, tools: [tool], sec: 0 }); W.G.toolBack = (fr) => { W.back = JSON.stringify(fr); return { words: "ربنا معاهم يا باشا", ms: 500, sec: 1 }; };
+    call(W, "فريدة " + said, 1500, -30, { sure: true }); await W.run(9000); return W; };
+  for (const [said, tool] of [["العيال اتأخروا على المدرسة", { name: "tv", args: { do: "cameras_on" } }], ["أنا زهقان النهارده", { name: "send_command", args: { command: "شغّلي الكاميرات على التلفزيون" } }], ["احكيلي حكاية", { name: "device_internet", args: { action: "pause", device: "تابلت" } }], ["قوليلي نكتة", { name: "desk", args: { action: "down" } }]]) {
+    const W = await go(said, tool); same([calls(W), W.S.unasked], [0, 1], "«" + said + "» → " + tool.name + " isn't done"); ok(/محدش طلب ده/.test(W.back || ""), "she is told: " + W.back); ok(W.aloud().n > 0, "and answers him");
+  }
+  for (const [said, tool] of [["شغلي الكاميرات على التلفزيون", { name: "send_command", args: { command: "شغّلي الكاميرات على التلفزيون" } }], ["وريني الكميرات", { name: "send_command", args: { command: "افتحي الكاميرات" } }], ["شغلي التكييف", { name: "send_command", args: { command: "شغّلي التكييف" } }]]) { const W = await go(said, tool); same([calls(W) > 0, W.S.unasked || 0], [true, 0], "«" + said + "» is done"); }
+}, ["words"]);
+it("he changes his mind before she answers: what the answer that was cut wanted to do isn't done", async () => {
+  const W = await home(); let k = 0; W.G.answer = () => (++k === 1 ? { ms: 1500, tools: [{ name: "send_command", args: { command: "شغّلي المروحة" } }], sec: 0 } : { words: "ماشي يا باشا مش هشغلها", ms: 600, sec: 1 });
+  const s = call(W, "فريدة شغلي المروحة", 1300, -30, { sure: true }); await W.run(1300 + 900); W.say("لا خلاص سيبيها", 1100, -28); await W.run(9000);
+  same(W.N.posts.filter((p) => /farida\/cmd/.test(p.u)).length, 0, "nothing was sent: " + W.S.tl.join("|")); ok(W.aloud(s.to).n > 0, "she answers what he said last");
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

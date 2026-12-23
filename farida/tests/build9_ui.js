@@ -634,7 +634,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   check(JSON.stringify(pk.has) === '[true,false,true]' && pk.n === pk.max - 1 && pk.goneOut && JSON.stringify(pk.drop) === '["lzz1"]' && JSON.stringify(pk.gotK) === '["lzz2"]', 'I12d: the NAS\'s pictures say which looks need one; the unpictured look goes first: ' + JSON.stringify(pk));
   // I12e. Dec 22 (he said «كل م .. بنتي الصغيره تقولها العبي معايا اشكال بوشك تقولها مع السلامه»): someone still talking to
   //       her, no goodbye of theirs: nothing closes the talk (no end_call is declared, one Google calls anyway does nothing,
-  //       and neither does her own «مع السلامة»); after HIS «مع السلامة», answered, it closes
+  //       and her own «مع السلامة» is kept from the speaker, build 65); after HIS «مع السلامة», answered, it closes
   await page.evaluate(() => { Talk.close('test'); const S = Talk.S; Shush.off('test'); S.asleep = false; S.offUntil = 0; S.offWhy = ''; window.__live.auto = true; window.__live.heard = 'العبي معايا اشكال بوشك'; window.__live.said = 'مع السلامة'; });
   await silenceFor(page, 500);
   const from12 = await page.evaluate(() => Ears.n);
@@ -645,12 +645,13 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   await toolCall(page, 'end_call', {}); await silenceFor(page, 700);
   kt.end = await lastResp(page, 'end_call');
   kt.kid = await page.evaluate(() => [Talk.state, Talk.S.lastEnd]);
-  kt.hers = await page.evaluate(() => (Talk.S.tr || []).some((x) => x.r === 'she' && /مع السلامة/.test(x.t)));   // she did say it
+  kt.hers = await page.evaluate(() => (Talk.S.tr || []).some((x) => x.r === 'she' && /مع السلامة/.test(x.t)));   // build 65 (tail.js): hers is never even heard, and she is asked again
+  kt.tails = await page.evaluate(() => Talk.S.tails || 0);
   await page.evaluate(() => { window.__live.heard = 'خلاص يا فريده مع السلامه'; });
   await silenceFor(page, 300); await feed(page, 'speech', 900); await silenceFor(page, 3500);
   kt.bye = await page.evaluate(() => [Talk.state, Talk.S.lastEnd]);
   await page.evaluate(() => { window.__live.heard = 'يا فريدة'; window.__live.said = 'أهو'; });
-  check(/اشكال بوشك/.test(kt.asked.join()) && /ماتقوليش حاجة/.test(JSON.stringify(kt.end)) && kt.hers && kt.kid[0] === 'open' && kt.bye[0] === 'idle' && kt.bye[1] === 'goodbye', 'I12e: a child still talking to her: no goodbye; after his goodbye: yes: ' + JSON.stringify(kt));
+  check(/اشكال بوشك/.test(kt.asked.join()) && /ماتقوليش حاجة/.test(JSON.stringify(kt.end)) && !kt.hers && kt.tails > 0 && kt.kid[0] === 'open' && kt.bye[0] === 'idle' && kt.bye[1] === 'goodbye', 'I12e: a child still talking to her: no goodbye; after his goodbye: yes: ' + JSON.stringify(kt));
   // I12c. 24.14 («الكاميرا الاماميه فقط … مش الخلفيه ابدا»): a back camera that opens is closed and the front one opened
   const fc = await page.evaluate(async () => {
     const md = navigator.mediaDevices, g0 = md.getUserMedia, e0 = md.enumerateDevices, asked = [], stopped = [];

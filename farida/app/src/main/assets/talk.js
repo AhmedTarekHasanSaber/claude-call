@@ -578,9 +578,9 @@
         const x = Object.assign({}, sc); delete x.modelTurn; delete x.outputTranscription; m = Object.assign({}, m, { serverContent: x });
       }
       if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) live.cancelled[id] = 1;
-      if (m.toolCall && m.toolCall.functionCalls) { live.toolTurn = true; if (S.live === live) runCalls(live, m.toolCall.functionCalls); m = Object.assign({}, m); delete m.toolCall; }
+      if (m.toolCall && m.toolCall.functionCalls) { live.toolTurn = true; if (live.old) log("a tool of the answer that was cut: left"); else if (S.live === live) runCalls(live, m.toolCall.functionCalls); m = Object.assign({}, m); delete m.toolCall; }
       handle0(m);
-      if (sc && (sc.turnComplete || sc.interrupted) && live.ans) { live.ansOver = true; live.ans.end(); if (live.ans.bad && !live.ans.hush) cutTail(live); }
+      if (sc && (sc.turnComplete || sc.interrupted) && live.ans) { live.ansOver = true; clearTimeout(live.settleT); live.ans.end(); if (live.ans.bad && !live.ans.hush) cutTail(live); }
     };
     // the other parts (drawings, games, faces, plug.js) speak into her talk by these two names: said in the next gap
     live.sayWhenFree = (text, key) => { const im = S.img && Date.now() - S.img.at < 4000 ? S.img : null; S.img = null; tell(text, key, im); };
@@ -592,8 +592,8 @@
 
   // ---- her words are read before they are heard (Dec 23, tail.js): a goodbye nobody said to her («بتقول مع السلامه كتير»), an offer
   //      at the end or instead of the answer. The end is cut in the quiet place before it; when it is all she had, she is asked again
-  const BACK = { bye: "(لسه بتتكلموا، ومحدش قال مع السلامة. ردّي على آخر كلامه في جملة.)\n\n", offer: "(من غير ما تعرضي ولا تسألي: جاوبيه إنتي دلوقتي في جملة كاملة.)\n\n" };
-  const NOTAIL = { word() {}, sound() {}, end() {} };   // the voice that hears him itself: his words may come after hers
+  const BACK = { bye: "(لسه بتتكلموا، ومحدش قال مع السلامة. ردّي على آخر كلامه في جملة.)\n\n", offer: "(من غير ما تعرضي ولا تسألي: جاوبيه إنتي دلوقتي في جملة كاملة.)\n\n", code: "(ردّي عليه بكلام عادي بصوتك، ولو طالب حاجة تتعمل نادي أداتها بجد.)\n\n" };
+  const NOTAIL = { word() {}, sound() {}, end() {}, settle() {} };   // the voice that hears him itself: his words may come after hers
   function answerOf(live) {
     if (live.ans && !live.ansOver) return live.ans;
     const u = S.cur; live.ansOver = false; live.recs = []; live.outMs = 0;
@@ -601,10 +601,10 @@
     live.ans.to = u && u.asked && !u.at1 ? u : null; return live.ans;   // (to = the words of his that this one answers; not a note she speaks about by herself)
   }
   /** a piece of her writing, before its sound → true: not to be kept, it won't be heard */
-  function reads(live, txt) {
-    if (live.old) return false; const a = answerOf(live); if (a.pass) return false; if (a.bad) return true;
-    a.word(txt); if (!a.bad) return false;
-    const u = a.to, why = a.bad.why, first = a.text.slice(0, a.text.length - txt.length), drop = (t) => (first && t.endsWith(first) ? t.slice(0, t.length - first.length) + a.bad.kept : t);
+  function reads(live, txt, later) {   // (later: no word came for a quarter of a second, so what she just wrote was the end)
+    if (live.old) return false; const a = answerOf(live); if (a.pass) return false; if (a.bad && !later) return true;
+    if (!later) a.word(txt); if (!a.bad) { clearTimeout(live.settleT); if (a.wait) live.settleT = setTimeout(() => { if (S.live === live && live.ans === a && !live.ansOver) { a.settle(); if (a.bad) reads(live, "", true); } }, 250); return false; }
+    clearTimeout(live.settleT); const u = a.to, why = a.bad.why, first = a.text.slice(0, a.text.length - txt.length), drop = (t) => (first && t.endsWith(first) ? t.slice(0, t.length - first.length) + a.bad.kept : t);
     if (a.bad.all && why === "offer" && !(u && !u.tailN)) { a.pass = true; return false; }   // the same again: let her
     S.tails = (S.tails || 0) + 1; tl("tail-" + why); log((a.bad.all ? "not heard: " : "its end not heard: ") + why); S.aiTurn = drop(S.aiTurn);
     const z = S.tr[S.tr.length - 1]; if (z && z.r === "she") { z.t = drop(String(z.t || "")); if (!z.t.trim()) S.tr.pop(); }
@@ -752,6 +752,18 @@
    *  word about it, so he knows she heard him. The newer voice takes `scheduling` BESIDE the answer (live.js writes it inside,
    *  where Google never saw it: she talked again after every face) */
   const TELLS = /^(house_status|people)$/;   // what they answer is said even after a «ثانية» of hers; a thing done needs no more words then
+  /** what touches the whole house moves only when he spoke of it (Dec 23: «العيال اتأخروا على المدرسة» put the cameras on the TV;
+   *  he had said «الكاميرات اشتغلت لوحدها … مش ده اللي انا عايزه»). By his own last words in this talk, however they were heard */
+  const NEEDS = [
+    [(n, a) => (n === "tv" && a.do === "cameras_on") || (n === "send_command" && /ك[اا]?م[يا]*ر/.test(norm(a.command))), / \S*(?:كام[يا]*ر|كم[يا]+ر|تلفز|تليفز|شاشه|الباب|المدخل|الشارع|الجراج|السلم|الجنينه|بره|برا)\S* /],
+    [(n, a) => n === "device_internet" && a.action !== "status", / \S*(?:نت|انترن|واي|راوتر|قفل|فصل|قطع|وقف|رجع|افتح|احرم|امنع|شبكه)\S* /],
+    [(n, a) => n === "desk" && a.action !== "status", / \S*(?:مكتب|قعد|قعاد|وقوف|اقف|وقف|واقف|قاعد|رفع|نزل|طلع|علي|وطي|سنتي|كفايه|خالص|شويه|كمان|تاني|ارتفاع)\S* | سم /],
+  ];
+  function unasked(fc) {
+    const n = NEEDS.find((x) => x[0](fc.name, fc.args || {})); if (!n || S.tune.needs === false) return "";
+    const said = " " + norm((S.asks || []).slice(-5).concat(S.cur ? [S.cur.words, S.cur.asked] : []).join(" ")) + " "; if (n[1].test(said)) return "";
+    S.unasked = (S.unasked || 0) + 1; tl("unasked"); log("nobody asked for " + fc.name + ": left"); return "محدش طلب ده فماتعملش. ردّي على كلامه بس، من غير ما تجيبي سيرته.";
+  }
   async function runCalls(live, calls) {
     const u = S.cur, k = u && u.askN;
     if (hisNow(live)) {   // asked before his turn was over: nothing moves until it is, and not at all if he went on
@@ -763,7 +775,7 @@
     let out = [];
     try {
       out = await Promise.all(calls.map(async (fc) => {
-        let r; try { r = await tool(fc); } catch (e) { r = "حصلت مشكلة: " + ((e && e.message) || e); }
+        let r; try { r = unasked(fc) || await tool(fc); } catch (e) { r = "حصلت مشكلة: " + ((e && e.message) || e); }
         const o = r && typeof r === "object" && "result" in r ? r : { result: r };
         return { id: fc.id, name: fc.name, text: String(o.result || "ok"), quiet: o.scheduling === "SILENT", mute: fc.name === "stay_quiet" || o.mute };
       }));
@@ -931,7 +943,7 @@
       if (u.mute && u.mute === u.askN) { u.mute = 0; return blank(live, u) || quiet("nowords"); }   // … with nothing, while he was still in his turn
       if (done) goOn(live); return;
     }
-    if (u.asked) { S.fixes = (S.fixes || 0) + 1; tl("fix"); } u.asked = txt; u.askN = (u.askN || 0) + 1; u.askAt = Date.now();
+    if (u.asked) { S.fixes = (S.fixes || 0) + 1; tl("fix"); } u.asked = txt; u.tailN = 0; S.asks = (S.asks || []).concat(txt).slice(-6); u.askN = (u.askN || 0) + 1; u.askAt = Date.now();
     const nt = takeNotes(), over = !!(live.asked || live.busy); S.held = []; live.doneSoon = false; goOn(live, true);
     live.asked = true; S.msgs0 = live.msgs || 0; if (!soon) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } tl(soon ? "soon" : "ask");
     // the very same words broke Google's line 6 times of 6 (Dec 23, «أنا زعلانة»: 1011), anything else around them never did
@@ -1025,7 +1037,7 @@
     S.state = "opening"; S.openedAt = S.lastAct = Date.now(); S.heard = false; if (!re) S.real = false; S.openWhy = why0 || ""; S.openO = o;
     if (why0 === "tap") S.nrAt = [];   // his touch: someone is here, her name is trusted again
     // 24.6: each talk starts with no command sent yet (a request repeated in a later talk isn't «already sent»)
-    if (!re) { S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.hisLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; }
+    if (!re) { S.ownerSaid = ""; S.sentCmds = []; S.tells = []; S.asks = []; S.hisLv = null; S.tr = []; S.trWho = window.Mind ? Mind.whoIds() : []; S.trPlace = window.Mind ? Mind.place() : "home"; S.tl = []; S.tlAt = Date.now(); S.cur = null; S.heBye = 0; }
     S.nameOnly = why0 === "her name" && (o.nameOnly != null ? !!o.nameOnly : !moreThanName(S.wakeText)); S.nameTo = o.nameTo || from || 0; S.wakeText = "";
     S.readyAt = 0; S.herDoneAt = 0; S.turn = null; S.streaming = false; S.waitAt = S.waitReal = 0; S.quietN = 0; S.nudged = false; S.hushed = S.dbtEnd = S.paused = false; S.toHear = null; S.notes = {}; S.roomLv = null; S.img = null; S.nowAt = Date.now(); S.openKick = kick || null;
     S.sendFrom = from == null ? (window.Ears ? Ears.n : 0) : from;
@@ -1212,7 +1224,7 @@
       const from = S.turn ? S.turn.from : u && !u.at1 && S.waitAt ? u.from : wasOpen ? null : S.lastFrom, kick = u ? null : wasOpen ? (S.waitAt ? S.openKick : null) : S.openKick;
       S.brokeOn = wasOpen && code !== 1006 && u && !u.at1 && u.asked || S.brokeOn || "";
       if (u && from != null && !o.redo) u.words = "";
-      if (o.redo) { u.tools = 0; u.owed = ""; u.told = u.spoke = false; }   // review: what the dead session had begun isn't this one's (an empty turn after it was taken for «she did it»: 15 s of silence)
+      if (o.redo) { u.tools = 0; u.owed = ""; u.told = u.spoke = false; u.tailN = 0; }   // review: what the dead session had begun isn't this one's (an empty turn after it was taken for «she did it»: 15 s of silence)
       close("again: " + code);
       setTimeout(() => { if (S.state === "idle") open(from, kick, wasOpen ? "reconnect" : why0 || "retry", o); }, other || (o.redo && code === 1011) ? 50 : 600);
       return;

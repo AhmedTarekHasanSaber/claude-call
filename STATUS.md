@@ -222,7 +222,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   24.40 (build 65): her instructions in English (`voice-tablet.js`), the rules once more at the end (`LAST`); her FACE has no tool:
   `looks.js` does what his words ask of it (Google's session broke on that tool); `sure.js` = what the tablet knows for certain
   (the time, the feasts, one line for the asks that kept going wrong) beside his words; a line that breaks or comes back empty
-  is asked again in another form (`blank`, `S.brokeOn`). Tests: engine_test, engine_soak, looks_test, sure_test.
+  is asked again in another form (`blank`, `S.brokeOn`); `tail.js` reads her words before their sound and keeps a goodbye nobody
+  said / an offer from the speaker (`reads`, `cutTail` in talk.js). Tests: engine_test, engine_soak, looks_test, sure_test, tail_test.
 - Goodbye = her eyes close, her name = they open (he said Dec 19): HIS goodbye that she answered (24.39), or
   ~9 s of quiet after her last word (`S.idleMs`; he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام») close the
   session and she SLEEPS (`Face.mode("asleep")`, `Face.dozing`: a face or a sound doesn't open them); her name or a tap

@@ -1935,7 +1935,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     · HER INSTRUCTIONS are written to the model in English and every word she says stays Cairo Egyptian (`voice-tablet.js`
       `prompt`, `TABLET_TOOLS`, `SAY`; `missing()` tells when the phone's file changes a line they were written from). Why: the
       phone's voice followed the same rules in Arabic only half the time (offers, promised reminders, «بعته» with no tool).
-      Measured with that voice on whole made-up talks, every line graded: @@NUMBERS@@
+      Measured with that voice on whole made-up talks, every line graded: build 64's Arabic 67 of 89 right, 4 left
+      silent, first sound 1.7 s (worst tenth 2.5); this one 85 of 96 and 70 of 77 on a second set (two runs each), no silence that
+      wasn't asked again, not one goodbye, first sound 1.2-1.5 s (2.0-2.6).
     · HER FACE IS DONE BY THE TABLET ITSELF (`looks.js`; test `looks_test.js`): «اضحكي»، «اغمزي»، «هاتي بوسة»، «اعملي وش حزين»،
       «العبي معايا أشكال بوشك»، «تاني» right after … her eyes move the moment his words are in, and Google's voice is only told
       so in brackets. It has NO tool for her face, never give it one back: wanting that tool broke Google's whole session
@@ -1946,7 +1948,18 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       («تسعة ونص وخمسة بالليل»), the days left to Ramadan and the feasts (she said 307 for 48), and one line of what to do for the
       few asks that went wrong again and again (a game with no name gets one; a reminder, a message, a phone call: she can't, and
       says so; a name said, «افتكري …»، «انسي …» = the tool now; sing = sing; a film with no name = the house picks). The same 24
-      asks: @@SURE@@. A new ask that keeps going wrong gets its line here, not another rule in her instructions.
+      asks: 11 right without the line, 17 with it by Google's own written copy, which drops the numbers (by ear: 13 of the first 16). A new ask that keeps going wrong gets its line here, not another rule in her instructions.
+      Also from the tablet: the day and the date, the prayers to the minute, the weather now / tomorrow / a weekday (it says when it
+      has none), and «متأكد؟» first for what cuts the whole house off (the router, the NAS, the internet; «ده بيأثر على البيت كله»).
+      The weather and the prayers are also in her context line every talk (they weren't: she guessed them).
+    · HER WORDS ARE READ BEFORE THEY ARE HEARD (`tail.js`; test `tail_test.js`, `engine_test.js`, `engine_soak.js`): Google sends the text
+      of a sentence 0.4 to 1 s before its sound. «مع السلامة» that nobody said to her, and an offer at the end («تحب أعملك حاجة؟»،
+      «قوليلي لو احتجت حاجة»), are cut in the quiet place before them and never heard; when that is all she had to say, not a sound
+      comes out and she is asked again at once with his own words (`reads`, `cutTail`, `BACK`; twice at most, an offer once). Left alone: after
+      HIS goodbye or when he is leaving (`LEAVES`), what somebody says in a story or a joke (`SAYS`, `TALE`), a game (`PLAY`), a tool's
+      list. He said «بتقول مع السلامه كتير و متردش علي كلامنا»: this is the lock on it, whatever the voice does. Log `not heard:` /
+      `its end not heard:`, timeline `tail-bye` / `tail-offer`.
+    · SILENT IS ONLY WITHOUT A SOUND: her face still does what is asked of it.
     · THE RULES ONCE MORE AT THE VERY END, after all she knows about the people (`LAST`): behind a full memory she offered and
       asked back again.
     · NOTHING STAYS UNANSWERED: an EMPTY turn of Google's (no word, no tool, over in 0.5 s; mostly after answers of one word, so
