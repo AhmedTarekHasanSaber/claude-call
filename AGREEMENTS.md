@@ -1982,6 +1982,26 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.43 (versionCode 68, the same night, read line by line from four new sets of talks, one of them a small child's own words):
+    · RIDDLES (`RIDDLES`, `riddle`, `guess` in `sure.js`): asked for one she said «هقولك فزورة» and told none, or gave an answer that wasn't the
+      riddle's. Ten of them with their answers are on the tablet: she tells one as it is, a wrong guess gets «قرّبت، فكّر تاني», the third the
+      answer, «مش عارف» / «الحل» the answer, «تاني» the next. While one is open only a bare word or two is a guess; a request isn't.
+    · HER LOOKS ARE HERS (`ACT` in `looks.js`): told «وشك بيعملها دلوقتي» after «اعملي وش زعلان» she asked HIM «مالك زعلان ليه؟» 5 of 5. Now «وشك
+      إنتي اللي بيعملها … إنتي زعلانة، مثّليها بصوتك»: 24 of 24 her own, no silence, no broken session.
+    · ONE ANIMAL AFTER ANOTHER: «والفيل؟» / «طب والبطة» after «الأسد بيقول إيه» (`criesToo`; before: «بيشاور بخرطومه»); a fish, a giraffe, a rabbit have
+      no voice we hear, and she says so instead of making one up.
+    · «مين فينا أطول / أحلى / أشطر / أسرع», «بتحبي مين أكتر» (`whom`): stand side by side, both are heroes, a race; it was a lecture.
+    · «يا فريدة ماما فين» then «بتعمل إيه» is about mum: only what she sees (she said mum was eating koshari).
+    · A SONG, A STORY, A RIDDLE ASKED FOR IN A TALK IS HERS with no name in it (`toHer` in `talk.js`): her stay_quiet is refused once, as with her
+      name; «يا ماما احكيلي حدوتة» is not hers. (2 of 75 lines of a small child had met silence.)
+    · «التلفزيون صوته عالي», «هاتي الماتش», «خلاص اقفليه» go to the house by the tablet like the other plain requests (24.41).
+    · SOMEBODY IS HURT: «ألف سلامة» + rest + the doctor if it stays; burned, swallowed something, can't breathe: call a grown-up now, the
+      ambulance's number is 123. Never a medicine's name.
+    · «ألبس إيه» = the clothes for the weather outside; for a wedding it isn't the weather's. «والمغرب إمتى», «المغرب فاضله قد إيه» understood.
+    · Her instructions' EXAMPLE SENTENCES can come out as an answer (1 in 60 of the shortest asks: «قوليلي الألوان» → «عاصمتها باريس»). Without the
+      examples, or with their questions beside them, the talks were worse (56 of 66 and 33 of 36 against 74 of 78), so they stay and the leaked
+      sentence is caught before the speaker (`LEAK` in `tail.js`) and asked again. The next edit of the examples changes `LEAK` too.
+    · Counting in English is left to her: with the numbers written out for her in English she counted in Arabic.
     24.42 (versionCode 67, the same night, the round after):
     · ONE NUMBER IN A LINE (`sure.js`; test «one fact in a line»). The line beside his words said «فاضل على رمضان تمانية وأربعين يوم، يعني يوم
       الاتنين تمانية فبراير» and she said «تمنتاشر يوم» 16 times of 16 (heard by the listener, not Google's own copy, which stops at numbers); in

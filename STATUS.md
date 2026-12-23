@@ -228,6 +228,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   `S.tune.house = false`), her loudness by voice (`sure.js` loud, `MainActivity.loud`), who she is, «يا فريدة» is never answered with silence.
   24.42 (build 67): one number in a line of `sure.js` (two and she says a made-up one), an answer in writing when Google's line breaks twice (`inWriting`),
   animals' sounds spelled out (`cry`), the desk's words (`NEEDS`), counters `grd`. How far she hears: AGREEMENTS 24.42.
+  24.43 (build 68): riddles with their answers (`riddle` / `guess`), her looks acted as hers (`ACT` in looks.js), «والفيل؟» after the lion (`criesToo`),
+  «مين فينا أطول» (`whom`), a song or a story asked for is never met with silence (`toHer` in talk.js), a leaked example sentence (`LEAK` in tail.js).
 - Goodbye = her eyes close, her name = they open (he said Dec 19): HIS goodbye that she answered (24.39), or
   ~9 s of quiet after her last word (`S.idleMs`; he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام») close the
   session and she SLEEPS (`Face.mode("asleep")`, `Face.dozing`: a face or a sound doesn't open them); her name or a tap
