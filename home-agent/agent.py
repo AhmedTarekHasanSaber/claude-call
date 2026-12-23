@@ -6419,8 +6419,8 @@ def usage_why_probe_once():
     """Dec 23 he said the top of «البرامج» is unclear («Google (حاجات تانية)» 28 GB, «لسه مش متصنف» 13 GB, «Legend Next (مش
     واضح)», «Amazon / AWS»): «ابذل مجهود اكبر فتصنيف الاستهلاك عشان اعرف ايه سبب السحب». Once, read-only: the addresses
     behind the unclear names of the last 2 days summed over the house (names, owner, how many devices), the router's own
-    app guesses for the same days, and which devices ask DNS elsewhere. /data/usage_why.txt, -diag probe «usage-why»."""
-    mark = "/data/usage_why_1223"
+    app guesses for the same days, and which devices ask DNS elsewhere. /data/usage_why_probe.txt (house diag usage_why), -diag probe «usage-why»."""
+    mark = "/data/usage_why_1223b"   # b: kept where `house diag usage_why` reads it
     if os.path.exists(mark): return
     time.sleep(200)
     out = ""
@@ -6471,7 +6471,7 @@ def usage_why_probe_once():
         out += "== dns elsewhere (count src dst port)\n" + r.stdout
     except Exception as e: out += f"== router: {e}\n"
     out = _mask(out)
-    try: open("/data/usage_why.txt", "w").write(out)
+    try: open("/data/usage_why_probe.txt", "w").write(out)
     except OSError: pass
     open(mark, "w").write(time.ctime())
     for i in range(0, min(len(out), 17000), 3400):
