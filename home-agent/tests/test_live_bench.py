@@ -93,6 +93,7 @@ class Bench(unittest.TestCase):
         self.assertGreater(r["rec"], 200)
         a = json.loads(lb.cmd("rec snd-1", "", "x/y")); self.assertEqual((a["piece"], a["of"]), (0, 1))
         self.assertEqual(base64.b64decode(a["b64"])[:1], b"\xff")                     # an AAC (ADTS) stream
+        self.assertGreaterEqual(len(a["b64"]) + len(a["pad"]), lb.PIECE)        # always a long answer (its reader keeps those in a file)
         self.assertEqual(json.loads(lb.cmd("rec other", "", "x/y"))["of"], 0)
     def test_the_turn_marked_by_us(self):
         srv = Fake(); self.case(srv, steps=[{"ctx": "who is here"}, {"on": 1}, {"clip": "c", "fast": 1}, {"off": 1}, {"wait": 300}], mic=False, max_s=1)

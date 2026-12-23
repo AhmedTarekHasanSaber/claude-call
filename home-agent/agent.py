@@ -1013,7 +1013,7 @@ def serve_clips(outside=False):
                     if p == "/farida/hb": return self._send(200, _farida_hb())
                     if p == "/farida/people": return self._send(200, _farida_people_pk())
                     if p == "/farida/mind.json": return self._send(200, _farida_mind_view())
-                    if p == "/farida/events": return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", "")))   # build 22 (never /farida/out's «she listens»)
+                    if p == "/farida/events": _farida_now_in(qs.get("now", ""), qs.get("act", "")); return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", "")))   # build 22 (never /farida/out's «she listens»)
                     try: since = float(qs.get("since") or 0)
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
@@ -1029,6 +1029,11 @@ def serve_clips(outside=False):
                 try:
                     with open(fp, "rb") as fh: return self._send(200, fh.read(), "image/jpeg")
                 except OSError: return self._send(503, {"error": "no picture now"})
+            fl = re.fullmatch(r"/farida/film/([0-9a-f]{32})", p)
+            if fl:   # Dec 23: the TV fetches the film a child chose: one-off link, home Wi-Fi only
+                to = _film_to(fl.group(1)) if _via_of(ip) == "lan" else ""
+                if not to: return self._send(404, {"error": "no such film"})
+                self.send_response(302); self.send_header("Location", to); self.send_header("Content-Length", "0"); self.end_headers(); return
             ev = re.fullmatch(r"/farida/event/([0-9a-f]{12})(-all)?\.(jpg|mp4)", p)
             if ev:   # build 22: a person event's still (Wi-Fi + Tailscale) or its clip (home Wi-Fi only); one gate path per kind, not per id
                 no = _farida_gate("/farida/event." + ev.group(3), ip, self.headers.get("X-Farida-Key", ""))
@@ -8363,6 +8368,9 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "cutw",   # 24.5: why her voice was cut: his turn still going . he talked over her . nothing of his sent
                "cnx",   # Dec 23: how long her lines to Google take to open, ms: her voice's . the writing one's . the longest of the day
                "cus",   # Dec 23: the sound kept ready before she is heard, 1/100 s . holes in her sound since the page started
+               "day",   # Dec 23 (build 78): of today: talks in which she answered . her answers . her name: sure . not hers . nobody could tell
+               "pal", "pas", "mov", "sng",   # Dec 23 (build 78+): children she called . who answered . who didn't . held back; faces that passed; her moves; her songs
+               "snl",   # Dec 23: the last event she showed live: cameras with a picture . of how many . seconds up . ms to the first picture
                "shu",   # Dec 23: her silence: times on . off . drummings on her screen that changed nothing . minutes . people told
                "tts", "ofl", "oby", "silw",   # build 24 p3: the tablet's offline voice, answers with no internet (asked.ok.said, by), 24.3: names answered in writing while silent
                "sky",   # 24.4 (sky.js): the sky behind her eyes . her eye reactions to it . lightning flashes
@@ -8390,6 +8398,8 @@ def _farida_hb_in(fc, tk):
         try: diag(f"farida faces: camera {f.get('cam', '?')}, models {f.get('mdl', '?')} {f.get('ort', '')}, webview {f.get('wv', '?')}, known {f.get('ppl', '?')} (owner {f.get('own', '?')})")
         except Exception: pass
     _farida_hbt.update(t=time.time(), fc=f or old, tk=t or _farida_hbt["tk"])
+    try: _fprob_cams(t.get("sn")); _fprob_tick()   # Dec 23: her problems, for his phone
+    except Exception as e: diag("farida problems: " + str(e)[:120])
 
 def _farida_hb_view():
     if not _farida_hbt["t"]: return None
@@ -8459,6 +8469,11 @@ def farida_diag_in(obj):
         room = max(0, said.maxlen - len(said))
         for _ in new[:room]: said.append(now)
     for m in new[:room]: diag("farida page: " + m)
+    try:
+        for raw in errs[:40]:
+            if isinstance(raw, str): _fprob_line(_fdiag_mask(raw), now)
+        _fprob_tick(now)
+    except Exception as e: diag("farida problems: " + str(e)[:120])
     if dev and old is not None:
         if (old.get("wv"), old.get("owner"), old.get("home")) != (dev.get("wv"), dev.get("owner"), dev.get("home")):
             diag(f"farida app: build {dev.get('v', '?')}, webview {dev.get('wvpkg', '?')} {dev.get('wv', '?')}, android {dev.get('rel', '?')} "
@@ -8561,6 +8576,145 @@ def _farida_act_done(v):
     with _fact["lock"]:
         if 0 < n <= _fact["id"] and n > _fact["done"]: _fact["done"] = n
 
+# ---- her state right now, for the buttons of his phone (Dec 23, he said «في زراير المفروض تنور او تطفي لانها ممكن تعكس ال
+# actions زي / اسكتي / نامي / الكاميرات / الجو»). Her page says it with each question about the cameras' events (every 2.5 s at
+# home, and at once when it changes): now=<silent><asleep><talking><screen off>-<what her screen shows>, act=<the last order of
+# his phone she did>. RAM only. When she stopped saying it: her heartbeat's word, if that one is newer.
+_fnow = {"t": 0.0, "v": None}
+NOW_OLD = 90
+
+def _farida_now_in(raw, act=""):
+    m = re.fullmatch(r"([01]{4})-([a-z]{2,12})", str(raw or ""))
+    if m: _fnow.update(t=time.time(), v=(m.group(1), m.group(2)))
+    if act: _farida_act_done(act)
+
+def _farida_now():
+    """→ {"silent", "asleep", "talk", "off" (0 | 1), "show" (face | clock | weather | cameras | …), "ago_s"}, None when she never said"""
+    now, hb = time.time(), _farida_hbt
+    if _fnow["t"] and (now - _fnow["t"] <= NOW_OLD or _fnow["t"] >= hb["t"]):
+        b, show = _fnow["v"]
+        return {"silent": int(b[0]), "asleep": int(b[1]), "talk": int(b[2]), "off": int(b[3]), "show": show, "ago_s": int(now - _fnow["t"])}
+    if not hb["t"]: return None
+    tk = hb["tk"]; w = tk.get("wake")
+    return {"silent": int(tk.get("sil") == "1"), "asleep": int(w == "asleep"), "talk": int(w in ("speaking", "thinking", "attentive")), "off": int(tk.get("off") == "1"), "show": "", "ago_s": int(now - hb["t"])}
+
+# ---- her problems, in his words (Dec 23, he said «المشاكل اللي تحت دخلها كلها جوا زرار المشاكل / و خليها مفهومه واعملها ايكونات
+# علي غرار بقيه ال app سواء اتحلت او متحلتش»: his phone had shown the last eight lines of her own log, in English and red, and
+# not one of them was a problem). Only real states of hers count: each is said once, what it means and what is done or needed
+# from him (`need`), and once over it stays two days as solved. RAM only.
+# ic: battery net mic ear speaker camera app google memory face tv update
+FPROB_KEEP, FPROB_HOLD, FPROB_PART = 48 * 3600, 330, 12 * 3600   # (what her heartbeat says must last two of them; a part that broke is open until a newer build, or 12 h without it)
+_fprob = {"open": {}, "ok": collections.deque(maxlen=24), "seen": {}, "closed": 0.0, "camf": 0.0, "cams": None, "parts": {}, "lock": threading.RLock()}
+_FPROB_FILE = {"weather": "الجو", "ears": "الميكروفون", "mic-worklet": "الميكروفون", "senses": "الكاميرا الأمامية", "faces": "التعرف على الوشوش", "models": "التعرف على الوشوش", "face": "حركات وشها", "fx": "حركات وشها", "moves": "حركات وشها", "looks": "حركات وشها",
+               "lamp": "حركات وشها", "sky": "السما اللي ورا عينيها", "photo": "الصور", "room": "إحساسها بنور الأوضة", "morning": "كلام الصبح", "whatsnew": "أخبار الجديد", "seen": "لقطات الكاميرات", "clips": "لقطات الكاميرات",
+               "draw": "الرسم", "ink": "الرسم", "mind": "ذاكرتها", "rps": "الألعاب", "kids": "أفلام العيال", "songs": "الأغاني", "beat": "الرقص", "spot": "سماع اسمها", "namem": "سماع اسمها", "office": "معرفة المكان", "prayer": "مواعيد الصلاة",
+               "talk": "الكلام", "live": "الكلام", "voice-core": "الكلام", "voice-tablet": "الكلام", "scribe": "الكلام", "turn": "الكلام", "tail": "الكلام", "sure": "الكلام", "pals": "الكلام", "app": "شاشتها"}
+
+def _fprob_line(line, t):
+    """one line of her own log as it comes: how her last run ended, his kill switch, a part of her page that broke. The rest is no problem"""
+    x = str(line or ""); P = _fprob
+    if x.startswith("closed by him"): P["closed"] = t; return
+    if x.startswith("open again after the kill switch"): P["closed"] = 0.0; return
+    m = re.match(r"last run: v\d+ .*?\((\d+) min\), ended: (.+?)(?:, screen |$)", x)
+    if m:
+        P["closed"] = 0.0
+        if not re.match(r"an update|a restart asked|closed by him|the tablet restarted", m.group(2)):
+            _fprob_once("died", "app", "قفلت لوحدها ورجعت", ("غلطة في البرنامج قفلتها" if "crash" in m.group(2) else "التابلت قفلها فجأة") + f" بعد {_ar_span(int(m.group(1)) * 60)} شغل، ورجعت لوحدها. السبب اتسجل عشان ماتتكررش.", t)
+        return
+    if re.match(r"webview renderer gone|the page died|watchdog: the page never", x):
+        _fprob_once("page", "app", "شاشتها وقفت ورجعت", "الصفحة اللي عليها وشها وقفت، والبرنامج فتحها تاني لوحده.", t); return
+    if x.startswith("event cameras: no picture"): P["camf"] = t; return
+    if re.match(r"clips: 0 of [1-9]", x): part = _FPROB_FILE["seen"]
+    elif x.startswith("page: ") or re.match(r"console error: .*(Uncaught|[A-Z][a-z]+Error\b).*\.js\b", x):   # (a file that didn't come = the net's own business, said by her state)
+        if re.match(r"page: (name check|hearing|kill switch|faces: )", x): return   # (these too)
+        k, m = re.match(r"page: ([a-z]+)", x), re.findall(r"([a-z][a-z-]*)\.js\b", x)
+        part = _FPROB_FILE.get(k.group(1) if k else "") or next((_FPROB_FILE[f] for f in reversed(m) if f in _FPROB_FILE), _FPROB_FILE["app"])
+    else: return
+    with P["lock"]: P["parts"][part] = {"t": t, "v": str(_fdiag["dev"].get("v") or "")}
+
+def _fprob_once(k, ic, title, s, t):
+    """something over already: straight among the solved ones (the same again = its newest time)"""
+    with _fprob["lock"]:
+        for y in [y for y in _fprob["ok"] if y["k"] == k]: _fprob["ok"].remove(y)
+        _fprob["ok"].append({"k": k, "ic": ic, "t": title, "s": s, "ok": True, "need": False, "at": int(t), "ok_at": int(t)})
+
+def _fprob_now(now):
+    """what is wrong with her at this moment: {key: (icon, title, sentence, need, what is said once it is over, how long it must last)}"""
+    out, dev, tk, fc = {}, dict(_fdiag["dev"]), dict(_farida_hbt["tk"]), dict(_farida_hbt["fc"])
+    num = lambda x: int(x) if str(x if x is not None else "").isdigit() else None
+    bat, chg, asked = num(dev.get("bat")), str(dev.get("chg", "")), max(_fasked.values(), default=0)
+    gone, off, v = now - asked if asked else None, str(dev.get("on", "")) == "0" or tk.get("off") == "1", num(dev.get("v"))
+    if gone is None: return out   # (the NAS just started: nothing is known yet)
+    if _fprob["closed"] and gone > 30: return {"closed": ("app", "إنت قافلها", "دوس على أيقونتها على التابلت وهي تفتح.", True, "", 0)}
+    if gone > (12 * 3600 if off else 300):
+        low = bat is not None and bat <= 15 and chg == "0"
+        return {"gone": ("battery" if low else "net", "التابلت مش بيرد", f"بقاله {_ar_span(gone)} ما كلّمش البيت" + (f"، وآخر مرة كانت بطاريته {bat}٪: غالبًا فضي. حطّه على الشاحن." if low else ": يا مقفول يا الواي فاي بتاعه فاصل. بصّة عليه."), gone > 900, "", 0)}
+    if bat is not None and chg == "0" and bat <= 30:
+        out["battery"] = ("battery", "البطارية بتخلص" if bat <= 15 else "البطارية قليلة", f"فاضل {bat}٪ والشاحن مش موصّل. وصّله عشان ما تقفلش.", True, "رجعت على الشاحن.", 0)
+    if now - _farida_hbt["t"] < 900:   # (her page's own word, while it is fresh)
+        why = tk.get("why") or ""
+        if why == "nokey": out["key"] = ("google", "مفيش مفتاح جوجل", "من غيره مالهاش صوت. حطّه من إعدادات المكالمات في الموبايل.", True, "المفتاح وصلها.", FPROB_HOLD)
+        elif why == "day": out["quota"] = ("google", "كلام جوجل خلص النهارده", "جوجل بيدّي عدد معيّن في اليوم. لحد 10 الصبح بترد عليكم كتابة.", False, "رجعت تتكلم بصوتها.", 0)
+        elif why in ("budget", "talks"): out["quota"] = ("google", "دقايق النهارده خلصت", "وصلت للحد اللي إنت حاطّه في إعداداتها. بترد كتابة، وتقدر تزوّده من هنا.", False, "رجعت تتكلم بصوتها.", 0)
+        elif why == "backoff": out["line"] = ("google", "صوتها واقف شوية", "الخط مع جوجل فصل كام مرة ورا بعض. بترد كتابة، وبتجرّب تاني لوحدها.", False, "الخط مع جوجل رجع.", FPROB_HOLD)
+        elif why == "net": out["inet"] = ("net", "النت فاصل عندها", "بترد من جوه البيت على قد ما تقدر، وصوتها يرجع أول ما النت يرجع.", False, "النت رجع عندها.", FPROB_HOLD)
+        elif why == "nomic": out["mic"] = ("mic", "الميكروفون مش شغال", "برنامج تاني واخده أو إذنه مقفول. قفل التابلت وافتحه.", True, "الميكروفون رجع.", FPROB_HOLD)
+        elif why == "deaf": out["deaf"] = ("ear", "مش سامعة اسمها", "المس الشاشة لمسة وهي ترد عليك. وبتحاول ترجّع سمعها لوحدها.", False, "رجعت تسمع اسمها.", FPROB_HOLD)
+        if not off:
+            if fc.get("cam") == "denied": out["eyes"] = ("face", "مش شايفة اللي قدامها", "إذن الكاميرا مقفول على التابلت. افتحه من إعدادات التابلت.", True, "رجعت تشوف.", FPROB_HOLD)
+            elif fc.get("cam") == "err": out["eyes"] = ("face", "مش شايفة اللي قدامها", "الكاميرا الأمامية ما فتحتش. بتجرّب تاني لوحدها كل نص دقيقة.", False, "رجعت تشوف.", FPROB_HOLD)
+            elif fc.get("mdl") == "err": out["eyes"] = ("face", "مش بتعرف الوشوش دلوقتي", "شايفة، بس مش قادرة تعرف مين. بتجرّب تاني لوحدها.", False, "رجعت تعرف الوشوش.", FPROB_HOLD)
+    elif not off and _farida_hbt["t"] and now - _fdiag["t"] < 300:
+        out["stuck"] = ("app", "شاشتها معلّقة", "البرنامج شغال بس شاشتها مش بترد. بيفتحها تاني لوحده.", False, "شاشتها رجعت ترد.", 0)
+    if not _ears["ok"] and "deaf" not in out: out["ears"] = ("ear", "ودنها اللي على الـ NAS واقفة", "لسه سامعة اسمها من التابلت نفسه، والخدمة بتقوم لوحدها.", False, "ودنها رجعت تشتغل.", FPROB_HOLD)
+    mem = num(str(dev.get("mem") or "").split("/")[0])
+    if mem is not None and mem < 200: out["memory"] = ("memory", "ذاكرة التابلت قربت تتملي", "ممكن أندرويد يقفلها، ولو حصل بترجع لوحدها في ثواني.", False, "الذاكرة فضيت.", FPROB_HOLD)
+    nv = _farida_apk_v()
+    if v and nv > v: out["update"] = ("update", "نسخة جديدة مستنية", f"النسخة {nv} جاهزة، وهتنزل لوحدها أول ما التابلت يفضى.", False, "نزلت النسخة الجديدة.", 2700)
+    if _fprob["camf"] and now - _fprob["camf"] < 24 * 3600: out["cams"] = ("camera", "الكاميرات ماطلعتش على شاشتها", "حصلت حركة قدام كاميرا وشاشتها ماعرضتهاش. اتسجل عشان يتصلّح.", False, "الكاميرات طلعت على شاشتها.", 0)
+    for part, x in list(_fprob["parts"].items()):
+        if now - x["t"] < FPROB_PART and str(v or "") == x["v"]: out["part:" + part] = ("app", f"حاجة وقفت في {part}", "وكمّلت شغلها. اتسجلت بالتفصيل عشان تتصلّح في النسخة الجاية.", False, "ماحصلتش تاني.", 0)
+        else: _fprob["parts"].pop(part, None)
+    return out
+
+def _farida_apk_v():
+    """her newest build the NAS holds (0 = none)"""
+    try:
+        with open(FARIDA_APK_INFO) as f: return int(json.load(f).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
+    except (OSError, ValueError): return 0
+
+def _fprob_cams(sn):
+    """her heartbeat's counters of the cameras' events (f failed; l m v s shown live / split / as a clip / as a picture): a failure stays open until the cameras show again"""
+    c = {k: int(v) for k, v in re.findall(r"([a-z])(\d+)", str(sn or ""))}
+    if not c: return
+    old, _fprob["cams"] = _fprob["cams"] or c, c; up = lambda ks: any(c.get(k, 0) > old.get(k, 0) for k in ks)
+    if up("lmvs"): _fprob["camf"] = 0.0
+    elif up("f"): _fprob["camf"] = time.time()
+
+def _fprob_tick(now=None):
+    """the open ones against what is wrong now: a new one opens once it lasted, one that is over moves to the solved"""
+    now = now or time.time()
+    with _fprob["lock"]:
+        cur, seen, opened = _fprob_now(now), _fprob["seen"], _fprob["open"]
+        away = "gone" in cur or "closed" in cur   # nothing is heard of her: what was open stays as it was
+        for k in [k for k in seen if k not in cur]: seen.pop(k)
+        for k, (ic, title, s, need, over, hold) in cur.items():
+            t0 = seen.setdefault(k, now)
+            if k in opened: opened[k].update(ic=ic, t=title, s=s, need=need, _over=over)
+            elif now - t0 >= hold:
+                at = max(_fasked.values(), default=now) if k == "gone" else _fprob["closed"] if k == "closed" else _fprob["parts"].get(k[5:], {}).get("t", t0) if k.startswith("part:") else t0
+                opened[k] = {"k": k, "ic": ic, "t": title, "s": s, "ok": False, "need": need, "at": int(at), "ok_at": None, "_over": over}
+        for k in [k for k in opened if k not in cur and not (away and k not in ("gone", "closed"))]:
+            x = opened.pop(k)
+            if k != "closed": _fprob_once(k, x["ic"], x["t"], f"غاب {_ar_span(now - x['at'])} ورجع." if k == "gone" else x["_over"], now); _fprob["ok"][-1]["at"] = x["at"]   # (closed = his own doing, nothing to tell)
+
+def _farida_problems():
+    """for his phone: the open ones first (what needs him on top), then the solved of the last two days, the newest first"""
+    _fprob_tick(); now = time.time()
+    with _fprob["lock"]:
+        o = sorted(_fprob["open"].values(), key=lambda x: (not x["need"], -x["at"])); d = sorted((x for x in _fprob["ok"] if now - x["ok_at"] < FPROB_KEEP and x["k"] not in _fprob["open"]), key=lambda x: -x["ok_at"])
+        return [{k: v for k, v in x.items() if k[0] != "_"} for x in o + d[:12]]
+
 def _dots(v, n, sep=None):
     """«a.b.c» → n numbers (None where missing); `sep` for a field whose numbers have decimals («.55/0.5/…»)"""
     xs = str(v or "").split(sep) if sep else str(v or "").replace("/", ".").split(".")
@@ -8581,17 +8735,22 @@ def farida_insights():
     mv = _farida_moves()
     ev = _ears_view()
     seen = int(time.time() - hb["t"]) if hb.get("t") else None
+    st, day, dbt = _farida_now(), _dots(tk.get("day"), 5), _dots(tk.get("dbt"), 3)
+    nms = day[2:] if day[2] is not None else dbt   # how her name was heard: sure . not her name (nothing said) . nobody could tell; of today (build 78), else since her page started
     with _fact["lock"]:
         acts = [{"id": x["id"], "cmd": x["cmd"], "done": x["id"] <= _fact["done"]} for x in list(_fact["q"])[-6:]]
     return {
         "v": num(dev.get("v")), "seen_ago_s": seen, "place": tk.get("plc") or None, "bat": num(dev.get("bat")),
         "chg": str(dev.get("chg")) == "1" if dev.get("chg") is not None else None, "net": str(dev.get("net"))[:16] if dev.get("net") else None,
-        "screen": None if tk.get("off") is None else ("off" if tk.get("off") == "1" else "on"),
-        "silent": num(tk.get("sil")), "asleep": 1 if tk.get("wake") == "asleep" else 0 if tk.get("wake") else None, "mode": tk.get("wake") or None,
+        "screen": None if tk.get("off") is None and not st else ("off" if (st["off"] if st else tk.get("off") == "1") else "on"),
+        "silent": st["silent"] if st else None, "asleep": st["asleep"] if st else None, "mode": tk.get("wake") or None,
+        "now": st, "problems": _farida_problems(),   # Dec 23: what his buttons light by; her problems in his words (`errors` = her own log's lines stay with `house farida logs`)
+        "names": dict(zip(("sure", "not_hers", "unsure"), nms)) if nms[0] is not None else None, "real_talks": day[0], "answers": day[1],
         "talks": num(tk.get("ses")), "of_talks": None, "minutes": num(tk.get("min")), "of_minutes": num(tk.get("of")),   # 24.22: of_talks None: no cap of ours any more
         "opened": {"name": sw.get("n"), "tap": sw.get("t"), "greet": sw.get("h"), "other": sw.get("o")},
         "name_ok": num(tk.get("gok")), "name_no": num(tk.get("gno")), "spot_hits": spn[0], "missed": spn[4],
         "written": num(tk.get("silw")), "cuts": {"his_turn": cw[0], "over_her": cw[1], "echo": cw[2]}, "reconnects": num(tk.get("rty")), "warm": dict(zip(("made", "used", "dropped"), _dots(tk.get("wrm"), 3))), "lat_ms": dict(zip(("connect", "first_sound", "after_him"), [None if x is not None and x < 0 else x for x in _dots(tk.get("lat"), 3)])),
+        "reply_ms": (lambda x: x if x is not None and x >= 0 else None)(_dots(tk.get("lat"), 3)[2]),
         "hangs": dict(zip(("real", "late", "nudged", "saved"), _dots(tk.get("hgk"), 4))),   # night 1
         "touch": dict(zip(("head", "tickle", "knock", "eye", "peek", "pinch", "spin", "draw"), _dots(fc.get("tch"), 8))),   # night 1
         "dance": dict(zip(("n", "bpm"), _dots(tk.get("bt"), 2))),   # night 1: she danced to a song
@@ -8608,7 +8767,7 @@ def farida_insights():
         "sky": (str(tk.get("sky") or "").split(".") or [None])[0] or None,
         "people": {"known": sum(1 for p in ppl if isinstance(p, dict) and not p.get("unk")), "unknown": sum(1 for p in ppl if isinstance(p, dict) and p.get("unk"))},
         "ears": {"heard": ev.get("heard"), "ok": (ev.get("why") or {}).get("ok"), "unsure": (ev.get("why") or {}).get("unsure"), "median_ms": ev.get("ms_median")},
-        "errors": list(dv.get("lines") or [])[-8:], "tts": (str(tk.get("tts") or "").startswith("ar")) if tk.get("tts") else None,
+        "errors": [], "tts": (str(tk.get("tts") or "").startswith("ar")) if tk.get("tts") else None,
         "tune": _farida_tune(), "acts": acts,
         "namem": _namem_view(tk.get("nmd")),
         "lsn": tk.get("lsn") or None}   # 24.28: her Whisper (model.queued s.done.dropped.failed.ms per s.sent), the phone reads it as a string
@@ -8815,6 +8974,7 @@ def _farida_gate(path, ip, key):
     else:
         now, last = time.time(), max(_fasked.values(), default=0)
         if last and now - last > 300:   # Dec 23 «بتقفل لوحدها»: her silences are said here, whatever she remembers of them herself
+            if str(_fdiag["dev"].get("on", "")) != "0" and not _fprob["closed"] and "gone" not in _fprob["open"]: _fprob_once("gone", "net", "التابلت مش بيرد", f"غاب {_ar_span(now - last)} ورجع.", now); _fprob["ok"][-1]["at"] = int(last)
             diag(f"farida: a word from her app after {round((now - last) / 60)} min of silence (since {time.strftime('%H:%M', time.localtime(last))}, "
                  + ("the screen was off)" if str(_fdiag["dev"].get("on", "")) == "0" else "the screen was on)"))
         if len(_fasked) < 40 or path in _fasked: _fasked[path[:32]] = now
@@ -8992,6 +9152,8 @@ def _farida_events(since, ip, mix=""):
         if _fev["last_t"] - now < 5: now = max(now, _fev["last_t"]); _fev["last_t"] = now
         items = [] if off else [x for x in _fev["q"] if x["t"] > since][-FEV_FEED:]
     out = {"now": now, "items": [_fev_pub(x, via == "lan") for x in items]}
+    w = _farida_acts_out()
+    if w: out["act"] = w[-1]["id"]   # an order of his phone waits: she reads it at once (Dec 23: it waited up to 20 s, its «done» up to 5 min)
     if via == "lan":
         out["live"] = None if off else _farida_live()
         if re.fullmatch(r"[0-9a-f]{12}", str(mix or "")): out["mix"] = _farida_mix(mix)
@@ -9014,13 +9176,15 @@ def _fev_get(eid):   # one item by its id (a copy), None when unknown, expired o
 #   «mix» : {"id","is","till"}: the event on ONE split screen, every camera on one clock: the very file the TV and «الكليبات»
 #           get (`_plan`: made once, used again). is = soon | ready | none, till = its length. She plays it from
 #           /farida/event/<id>-all.mp4 when she didn't show the event live.
-_flive = {"id": "", "at": 0.0, "last": 0.0, "clip": 0.0, "n": 0, "lock": threading.Lock()}
+_flive = {"id": "", "at": 0.0, "last": 0.0, "clip": 0.0, "n": 0, "try": None, "lock": threading.Lock()}
+FEV_TRY = 25   # s: a pretend event for her alone (`house farida events try`); the TV and the cameras' own events know nothing of it
 _fmix = {}   # an event's id → {"is","name","till"} (RAM, under _fev["lock"]; it goes with its event)
 
 def _farida_live(now=None):
     now, L, last = now or time.time(), _flive, float(EVLIVE.get("last") or 0)
     if not cam_set().get("event_live", True): return None
     with L["lock"]:
+        if L["try"] and 0 <= now - L["try"]["at"] < FEV_TRY: return dict(L["try"])
         if last > L["last"]:   # a new start mark
             if L["id"]:   # nobody asked for a while (the tablet was off, or out): a window that would have closed before this start isn't this event's
                 clip, gap = L["clip"] or (clip_seen[0] if L["at"] + 25 <= clip_seen[0] <= last else 0), last - L["last"]
@@ -9033,6 +9197,24 @@ def _farida_live(now=None):
         if (quiet > EVLIVE_TAIL or now - L["clip"] > EVLIVE_OVER_MAX) if L["clip"] else quiet > EVLIVE_NOCLIP:
             L["id"] = ""; return None
         return {"id": L["id"], "at": round(L["at"], 2), "last": round(L["last"], 2)}
+
+def _farida_live_try(force=False):
+    """`house farida events try [force]`: is the whole way there (an event is on → every camera on her screen → closed with it)? A pretend
+    one of FEV_TRY s, for her alone: nothing goes on the TV, no clip, no count. Never in front of somebody (cameras that come up by
+    themselves with no event are just what he doesn't want), in a talk, or away from home. How it went: `snl` in her heartbeat."""
+    f, t, age = _farida_hbt["fc"], _farida_hbt["tk"], time.time() - _farida_hbt["t"]
+    if os.path.exists(FEV_OFF): return "her events are off (events on)"
+    if not cam_set().get("event_live", True): return "«الحدث لايف أول ما يبدأ» is off in his app"
+    if time.time() - _fev["asked"] > 30 or _fev["via"] != "lan": return "she isn't asking from the home Wi-Fi now"
+    if not force and age > 400: return "no word from her lately (force = anyway)"
+    if not force and str(f.get("here") or "0") != "0": return "somebody is in front of her (force = anyway)"
+    if str(t.get("wake") or "") not in ("asleep", "idle", "offline", "quota", ""): return f"she is busy ({t.get('wake')})"
+    with _flive["lock"]:
+        now = time.time()
+        if _flive["id"]: return "a real event is on now"
+        _flive["try"] = {"id": uuid.uuid4().hex[:12], "at": round(now, 2), "last": round(now, 2)}
+    diag("farida events: a pretend one for her alone, to see that the way works")
+    return f"a pretend event of {FEV_TRY} s, on her screen only; how it went is in her next heartbeat (snl), within 5 min"
 
 def _fmix_set(eid, name="", till=0.0):
     with _fev["lock"]: _fmix[eid] = {"is": "ready" if name else "none", "name": name, "till": round(till, 2)}
@@ -9833,6 +10015,38 @@ def farida_kid_pics(key):
         except Exception: pass
     return {"key": x["key"], "title": x["title"], "pics": pics[:4]}
 
+_films = {}   # a one-off link → (the film's own file on his Plex, until when): for the TV's VLC, RAM only
+
+def _film_link(rk):
+    """the film's own file as a link of the NAS that only the TV gets (Plex's key is never written in it: the NAS sends the TV on)"""
+    c = _plex_conf(); md = (json.loads(_plex_get(c["base"], f"/library/metadata/{rk}")).get("MediaContainer") or {}).get("Metadata") or [{}]
+    part = (((md[0].get("Media") or [{}])[0]).get("Part") or [{}])[0].get("key"); now = time.time()
+    for k in [k for k, v in _films.items() if v[1] < now]: _films.pop(k, None)
+    if not part or not _clips_url(): return ""
+    n = uuid.uuid4().hex; _films[n] = (part, now + 8 * 3600); return f"{_clips_url()}/farida/film/{n}"
+
+def _film_to(n):
+    """where the TV finds that film (its Plex address with the key), "" when the link is unknown or old"""
+    x = _films.get(n)
+    if not x or x[1] < time.time(): return ""
+    c = _plex_conf(); host = re.sub(r"^https?://|:\d+$", "", c["base"])
+    if host == "127.0.0.1": host = re.sub(r"^https?://|:\d+$", "", _clips_url())
+    return f"http://{host}:32400{x[0]}{'&' if '?' in x[0] else '?'}X-Plex-Token={urllib.parse.quote(c.get('token', ''))}"
+
+def _film_vlc(rk):
+    """Dec 23 (3:56 pm: the TV's Plex opened the film's page and never played it; since its autumn builds no link or key starts one):
+    the film's own file in the TV's VLC, and whether it really plays. "" = it didn't"""
+    try:
+        link = _film_link(rk)
+        if not link: return ""
+        tv("clip", link, t=40)
+        for _ in range(8):
+            time.sleep(2)
+            if tv("playing").strip() == "org.videolan.vlc": cam_log(f"film {rk}: playing on the TV (VLC)"); return "✓ اشتغل على التلفزيون"
+        cam_log(f"film {rk}: the TV's VLC didn't play it either; in front: {tv('focus')[:60]}")
+    except Exception as e: cam_log("film: " + _mask(str(e))[:120])
+    return ""
+
 _kid_go = {"in": threading.Lock(), "lock": threading.Lock(), "n": 0, "key": "", "res": "", "at": 0.0}
 def farida_kid_play(key):
     """One order to the TV at a time (Dec 23: a child tapped one poster 27 times in 50 s: 27 orders at once, each pressing «play» over
@@ -9862,7 +10076,14 @@ def _farida_kid_play(key):
         _tvo_drop(); live_stop("فريدة شغّلت كرتون", restore=False)
     clips_his_tv("tv_resume")
     house_event("tv", "فريدة شغّلت «" + x["title"] + "» على التلفزيون")
-    return plex_resume(rk, 0)
+    if time.time() - _kid_go.get("no_plex", 0) < 86400:   # today his TV's Plex opened a page and didn't play: no minute lost on it again
+        r = _film_vlc(rk) if tv("status").startswith("on") or "TV is on" in tv("on", t=100) else ""
+        if r: return r
+    r = plex_resume(rk, 0)
+    if r.startswith("✓"): return r
+    v = _film_vlc(rk)
+    if v: _kid_go["no_plex"] = time.time()
+    return v or r
 
 def _farida_forget(pid):
     """The phone's «انساه»: out of the backup now, and into conf "forget" (v bumps) so the tablet drops him too. → found"""
@@ -9883,7 +10104,8 @@ def farida_cmd(what):
     """house farida: state = paired / last seen / builds / the tablet as the installer knows it; pair = forget the paired
     tablet (the next one to ask pairs); tablet <ip|mac|-> = which device is the tablet (- = by its name again);
     install = look for the tablet now (the NAS's USB, then the Wi-Fi) and put her newest build on it;
-    events = her person events (build 22), counts only; events off|on = the kill switch (/data/farida_ev_off)."""
+    events = her person events (build 22), counts only; events off|on = the kill switch (/data/farida_ev_off); events try = a pretend
+    one on her screen only, to check the way (`_farida_live_try`)."""
     what = str(what or "state").strip()
     if what == "events" or what.startswith("events "):   # build 22: counts only, never a clip's name or a picture
         x = what[6:].strip().lower()
@@ -9897,7 +10119,8 @@ def farida_cmd(what):
             try: os.remove(FEV_OFF)
             except OSError: pass
             diag("farida events: on")
-        elif x: return "events takes off or on (nothing = the counts)"
+        elif x in ("try", "try force"): return _farida_live_try(x.endswith("force"))
+        elif x: return "events takes off, on or try (nothing = the counts)"
         return json.dumps(_fev_view(), ensure_ascii=False)
     if what.startswith("tablet"):
         x = what[6:].strip().lower()
@@ -9964,7 +10187,7 @@ def farida_cmd(what):
                        "seen_ago_s": int(time.time() - seen["t"]) if seen["t"] else None, "app_on_tablet": seen["v"],
                        "app_on_nas": apk.get("versionCode", 0), "think": {k: v for k, v in _flm.items() if k in ("model", "ok", "fail", "rule", "none", "ms")}, "tailscale": _farida_ts["state"],
                        "seen_over_tailscale_ago_s": int(time.time() - _farida_ts["t"]) if _farida_ts["t"] else None, "weather_at": time.strftime("%F %T", time.localtime(_wx["at"])) if _wx["at"] else "",
-                       "heartbeat": _farida_hb_view(),
+                       "heartbeat": _farida_hb_view(), "now": _farida_now(), "problems": [f"{'ok' if x['ok'] else 'OPEN'} {x['k']} {time.strftime('%H:%M', time.localtime(x['at']))}: {x['t']}. {x['s']}" for x in _farida_problems()],
                        "page_errors": dv["lines"], "webview": " ".join(x for x in (dv["dev"].get("wvpkg", ""), dv["dev"].get("wv", "")) if x),
                        "owner_app": dv["dev"].get("owner", ""), "home_app": dv["dev"].get("home", ""), "device": dv["dev"],
                        "report_ago_s": dv["ago_s"], "ctl": dv["ctl"],
@@ -10740,10 +10963,11 @@ def farida_think_in(obj):
     _flm["none"] += 1
     return 200, {"text": f"النت فاصل دلوقتي{(' يا ' + call) if call else ''}، فمش قادرة أجاوب على دي. اسألني على الساعة أو التاريخ أو الجو، أو استنى النت يرجع.", "by": "none"}
 
+TALK_MARKS = 260
 _TALK_LOG = re.compile(r"[\w .:+/=,<>-]{1,60}", re.A)
 def _talk_log(x):
-    """a talk's timeline from the tablet: short ASCII codes and numbers (never a word he said), ≤ 90 of them"""
-    return [e for e in (x if isinstance(x, list) else []) if isinstance(e, str) and _TALK_LOG.fullmatch(e)][:90]
+    """a talk's timeline from the tablet: short ASCII codes and numbers (never a word he said), ≤ TALK_MARKS of them"""
+    return [e for e in (x if isinstance(x, list) else []) if isinstance(e, str) and _TALK_LOG.fullmatch(e)][:TALK_MARKS]
 
 def farida_talk_in(obj):
     """POST /farida/talk {lines: [{r: he|she, t}], who: [ids in front], place: home|office, mins, log}: a finished talk.
@@ -10907,7 +11131,8 @@ def _farida_mind_view():
             ppl[pid] = {"facts": [f["t"] for f in p["facts"]], "bond": list(p["bond"]),
                         "ask": [a["t"] for a in p["ask"] if a.get("until", 0) > now], "talks": p["talks"], "mins": p["mins"],
                         "first": p["first"], "last": p["last"]}
-        return {"people": ppl, "house": [f["t"] for f in s["house"]], "self": [f["t"] for f in s["self"]], "lessons": [f["t"] for f in s.get("lessons") or []],
+        return {"people": ppl, "kids": {pid: _farida_kid(pid, i, s)[:2] for pid, i in _mind_people_names().items() if i["role"] != "owner"},
+                "house": [f["t"] for f in s["house"]], "self": [f["t"] for f in s["self"]], "lessons": [f["t"] for f in s.get("lessons") or []],
                 "gone": [{"pid": g["pid"], "t": g["t"]} for g in s["gone"]], "at": s.get("at", 0)}
 
 def _mind_facts_of(pid):
@@ -10974,6 +11199,86 @@ def _mind_strip_gone(lst):
         if g and p.get("notes"): p["notes"] = [n for n in p["notes"] if not any(_mind_same(n, t) for t in g)]
     return lst
 
+# ---- who is a child? (Dec 23, he said «الاولاد بيعدوا من قدام التابلت و مع ذلك فريده مش بتنادي عليهم و تصاحبهم»: she calls the children who pass,
+# plays and chats with them.) His own words about somebody come first, then what the digest gathers from their talks; nobody knows = None (she
+# calls them too, in words that fit anybody). Only flags ever leave here: house farida mind shows «child girl» by person id, never a name
+_KID_NUM = {"سنتين": 2, "تلات": 3, "تلت": 3, "ثلاث": 3, "اربع": 4, "خمس": 5, "ست": 6, "سبع": 7, "تمن": 8, "تمان": 8, "ثمان": 8, "تسع": 9, "عشر": 10, "حداشر": 11,
+            "اتناشر": 12, "تلتاشر": 13, "اربعتاشر": 14, "خمستاشر": 15, "ستاشر": 16, "سبعتاشر": 17, "تمنتاشر": 18, "تسعتاشر": 19, "عشرين": 20}
+_KID_GROWN = re.compile(r" (?:مراتي|مرات\S*|زوجتي|زوجي|جوزي|المدام|امي|ماما|والدتي|والدي|ابويا|بابا|جدي|جدتي|جدو|تيته|حماتي|حمايا|خالي|خالتي|عمي|عمتي|خالو|خالتو|عمو|طنط|زميل\S*|مدير\S*|"
+                        r"الشغاله|الداده|الناني|المربيه|السواق|البواب|الدكتور\S*|المدرس\S*|المهندس\S*|متجوز\S*|خطيب\S*|صاحبي|صاحبتي) ")
+_KID_SMALL = re.compile(r" (?:طفل\S*|اطفال|حضانه|الحضانه|كي جي|kg\d?|ابتدائي|الابتدائي|حفيد\S*|بنوته|بنوتي|(?:بنتي|ابني|بنتنا|ابننا|ولدي) (?:ال)?صغير\S*|(?:ال)?صغير\S* (?:بنتي|ابني)) ")
+_KID_MINE = re.compile(r" (?:بنتي|ابني|بنتنا|ابننا|ولدي|بنتى) ")
+_KID_SEX = re.compile(r" (?:(بنت\S*|بنوت\S*|حفيدت\S*|مرات\S*|زوجتي|المدام|طفله|ام\S?|امي|ماما|والدتي|اخت\S*|خالت\S*|عمت\S*|حمات\S*|جدتي|تيته|الشغاله|الداده|الناني|المربيه|صاحبتي|عندها|دي)"
+                      r"|(ابن\S*|ولد\S*|حفيدي|طفل|جوزي|زوجي|ابو\S*|بابا|والدي|اخو\S*|اخي|خالي|خالو|عمي|عمو|حمايا|جدي|جدو|السواق|البواب|صاحبي|عنده)) ")
+KID_YEARS = 13
+
+def _kid_words(text):
+    """his own words about somebody → (a child?, a girl?): 1, 0 or None each"""
+    t = " " + _mind_norm(text).translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")) + " "
+    if not t.strip(): return None, None
+    m = re.search(r" (\d{1,2}) (?:سنه|سنين|سنوات) ", t); age = int(m.group(1)) if m else None
+    if age is None:
+        m = re.search(r" (\S+) (?:سنه|سنين|سنوات) ", t); age = _KID_NUM.get(m.group(1)) if m else None
+    if age is None and " سنتين " in t: age = 2
+    kid = (1 if age <= KID_YEARS else 0) if age is not None else 1 if _KID_SMALL.search(t) else 0 if _KID_GROWN.search(t) else 1 if _KID_MINE.search(t) else None
+    m = _KID_SEX.search(t); girl = None if not m else 1 if m.group(1) else 0   # (the first word that tells: «ابن اختي» is a boy)
+    return kid, girl
+
+def _farida_kid(pid, i, s):
+    """→ [a child?, a girl?, who says so]"""
+    k, g = _kid_words(i.get("who")); by = "his words" if k is not None else ""
+    if k is None: k, g2 = _kid_words(i.get("how")); g = g if g is not None else g2; by = "his words" if k is not None else ""
+    a = (s.get("ages") or {}).get(pid) or {}
+    if k is None and a.get("a") in ("child", "teen", "adult"): k, by = int(a["a"] == "child"), "digest"
+    if g is None and a.get("s") in ("girl", "boy"): g = int(a["s"] == "girl")
+    return [k, g, by]
+
+def _kid_word(x): return " ".join(y for y in ("child" if x[0] else "grown" if x[0] == 0 else "?", "girl" if x[1] else "boy" if x[1] == 0 else "?", f"({x[2]})" if x[2] else "") if y)
+
+def _age_put(s, e, names):
+    """one person's age and sex from Gemini, kept with what was known then"""
+    a, x = e.get("age"), e.get("sex")
+    if a not in ("child", "teen", "adult", "unknown"): return False
+    i = names[e["id"]]; old = (s.setdefault("ages", {})).get(e["id"]) or {}
+    s["ages"][e["id"]] = {"a": old.get("a") if a == "unknown" and old.get("a") else a, "s": x if x in ("girl", "boy") else old.get("s") or "unknown", "k": _age_key(s, e["id"], i)}
+    for k in [k for k in s["ages"] if k not in names]: s["ages"].pop(k)
+    return True
+
+def _age_key(s, pid, i):
+    """what was known when it was asked: his words, and how much she remembers (by threes)"""
+    p = s["people"].get(pid) or {}
+    return hashlib.sha1((i["who"] + "|" + i["how"]).encode()).hexdigest()[:8] + "." + str((len(p.get("facts") or []) + len(p.get("bond") or []) + len(i["notes"])) // 3)
+
+KID_ASK = """Below are the people an Egyptian home companion knows: what the owner said about each and what she remembers of their talks. For EACH of them say
+age: "child" (up to 13 years old), "teen" (14 to 17), "adult", or "unknown" when nothing tells; sex: "girl" / "boy" (female / male; the first name usually
+tells), or "unknown". Output JSON only, in the schema."""
+KID_SCHEMA = {"type": "OBJECT", "properties": {"people": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {"id": {"type": "STRING"},
+    "age": {"type": "STRING", "enum": ["child", "teen", "adult", "unknown"]}, "sex": {"type": "STRING", "enum": ["girl", "boy", "unknown"]}}, "required": ["id", "age", "sex"]}}}, "required": ["people"]}
+KID_GAP = 6 * 3600
+
+def mind_ages(force=False):
+    """who of the people she knows is a child: asked once when somebody is new, his words about them changed or she remembers much more (4 a day at most). → a line of counts"""
+    with _mind["lock"]:
+        s, names, now = _mind_store(), _mind_people_names(), time.time()
+        ppl = {k: i for k, i in names.items() if i["role"] != "owner"}
+        want = [k for k, i in ppl.items() if _farida_kid(k, i, s)[0] is None or _farida_kid(k, i, s)[1] is None]
+        want = [k for k in want if ((s.get("ages") or {}).get(k) or {}).get("k") != _age_key(s, k, ppl[k])]
+        if not want or (not force and now - _mind.get("ages_at", 0) < KID_GAP) or not _farida_conf().get("key"): return ""
+        _mind["ages_at"] = now; l = []
+        for k in want[:20]:
+            i, p = ppl[k], s["people"].get(k) or {}
+            l.append(f"- id={k} · {i['name']} · {'من البيت' if i['role'] == 'family' else 'ضيف'}" + (f" · صاحب البيت قال: {i['who']}" if i["who"] else "") + (f" · وقال تتعاملي معاه: {i['how']}" if i["how"] else "")
+                     + "\n  remembers: " + ("؛ ".join([f.get("t") or "" for f in p.get("facts") or []][-20:] + list(i["notes"])[-8:]) or "-") + "\n  with them: " + ("؛ ".join(p.get("bond") or []) or "-"))
+    try: res = _gem_json(KID_ASK + "\n\n" + "\n".join(l), KID_SCHEMA)
+    except Exception as e: _mind["ages"] = "failed: " + str(e)[:80]; return _mind["ages"]
+    with _mind["lock"]:
+        s, names = _mind_store(), _mind_people_names(); n = 0
+        for e in (res or {}).get("people") or []:
+            if isinstance(e, dict) and e.get("id") in names and names[e["id"]]["role"] != "owner": n += _age_put(s, e, names)
+        if n: _mind_save()
+        _mind["ages"] = f"{n} of {len(want)} asked"
+    diag(f"farida mind: who is a child: {_mind['ages']}"); return _mind["ages"]
+
 # ---- the digest: what was said → what she remembers
 MIND_ASK = """You are the long-term memory of «فريدة» (Farida), a warm, witty Egyptian home companion living on a tablet in an
 Egyptian home. Below: the people she knows (with what she already remembers about each), herself, the house, and new
@@ -11017,12 +11322,16 @@ Rules:
    to do in WHICH situation (e.g. «درس: لما طفل يقول "العبي معايا" حتى لو الكلام مش واضح، العبي make_faces على طول
    ومتودّعيش»). Never a rule she already has (her lessons are listed below); lessons.drop: her lessons the new talks
    show are wrong or no longer needed (copy their exact text). No lesson when she did well. Never a name in a lesson.
+11. people[].age and people[].sex, for EVERY person of the list above, also with nothing new about them: child (up to 13
+   years old), teen (14 to 17), adult, or unknown when nothing tells (how they talk, what they ask for, school, what the
+   owner said about them); girl / boy (female / male, the first name usually tells), or unknown.
 Output JSON only, in the schema."""
 
 MIND_SCHEMA = {"type": "OBJECT", "properties": {
     "people": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
         "id": {"type": "STRING"}, "add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}},
-        "bond": {"type": "ARRAY", "items": {"type": "STRING"}}, "ask": {"type": "ARRAY", "items": {"type": "STRING"}}}, "required": ["id"]}},
+        "bond": {"type": "ARRAY", "items": {"type": "STRING"}}, "ask": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "age": {"type": "STRING", "enum": ["child", "teen", "adult", "unknown"]}, "sex": {"type": "STRING", "enum": ["girl", "boy", "unknown"]}}, "required": ["id"]}},
     "house": {"type": "OBJECT", "properties": {"add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}}}},
     "self": {"type": "OBJECT", "properties": {"add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}}}},
     "lessons": {"type": "OBJECT", "properties": {"add": {"type": "ARRAY", "items": {"type": "STRING"}}, "drop": {"type": "ARRAY", "items": {"type": "STRING"}}}}},
@@ -11116,6 +11425,7 @@ def _mind_apply(res, now=None):
     strs = lambda v, n: [_mind_txt(x) for x in (v if isinstance(v, list) else []) if isinstance(x, str) and _mind_txt(x)][:n]
     for e in res.get("people") if isinstance(res.get("people"), list) else []:
         if not isinstance(e, dict) or e.get("id") not in names: continue
+        _age_put(s, e, names)
         p = _mind_person(s, e["id"]); touched = False
         for t in strs(e.get("drop"), 10): n = _mind_drop(p["facts"], t); c["drop"] += n; touched |= bool(n)
         for t in strs(e.get("add"), 8):
@@ -11274,6 +11584,7 @@ def farida_mind_loop():
         try:
             why = _mind_due()
             if why: mind_digest()
+            elif mind_ages(): pass
             elif _mind["dirty"] and time.time() - _mind["last"] > 1800:
                 with _mind["lock"]: _mind_save()
             try: moves_learn()
@@ -11359,6 +11670,7 @@ def _mind_state():
         return {"people": {pid[:6]: {"facts": len(p.get("facts") or []), "bond": len(p.get("bond") or []),
                                      "ask": sum(1 for a in p.get("ask") or [] if a.get("until", 0) > now), "talks": p.get("talks", 0), "mins": p.get("mins", 0)}
                            for pid, p in s["people"].items()},
+                "kids": {pid[:6]: _kid_word(_farida_kid(pid, i, s)) for pid, i in _mind_people_names().items() if i["role"] != "owner"}, "ages": _mind.get("ages", ""),
                 "house": len(s["house"]), "self": len(s["self"]), "gone": len(s["gone"]), "digests": s.get("digests", 0),
                 "waiting": {"talks": len(_mind["talks"]), "heard": len(_mind["heard"])}, "today": _mind["n_day"],
                 "last": time.strftime("%F %T", time.localtime(_mind["last"])) if _mind["last"] else "", "result": _mind["res"],

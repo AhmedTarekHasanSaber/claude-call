@@ -353,7 +353,9 @@ def cmd(what, key, repo):
     if q:
         with _st["lock"]: b = _st["rec"].get(q.group(1))
         n = int(q.group(2) or 0)
-        return json.dumps({"case": q.group(1), "piece": n, "of": -(-len(b) // PIECE), "b64": b[n * PIECE:(n + 1) * PIECE]} if b else {"case": q.group(1), "of": 0})
+        if not b: return json.dumps({"case": q.group(1), "of": 0})
+        x = b[n * PIECE:(n + 1) * PIECE]
+        return json.dumps({"case": q.group(1), "piece": n, "of": -(-len(b) // PIECE), "b64": x, "pad": "." * max(0, PIECE - len(x))})   # (always a long answer: the reader's side keeps long ones in a file)
     if what == "said" or re.fullmatch(r"said [\w.-]{1,40}", what):   # every line of the talks, short, to be read: what he said → what she said
         with _st["lock"]: l = [x for x in _st["res"] if x and x.get("talk") and what[5:] in x["name"]]
         return "\n".join(x["name"] + ": " + " ¶ ".join(q["q"].split("\n\n")[-1].strip()[-70:] + " → " + (q.get("said") or "").strip()[:170] + (f" [{' '.join(q['tools'])[:60]}]" if q["tools"] else "") for q in x["talk"]) for x in l) or "nothing"

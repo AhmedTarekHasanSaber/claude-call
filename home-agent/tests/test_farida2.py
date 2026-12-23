@@ -1,6 +1,7 @@
 """Farida 2, phase 1 (Dec 19): the tablet talks like the call's فريدة through the NAS's LAN server.
 python3.11 -W error::ResourceWarning -m unittest home-agent/tests/test_farida2.py"""
 from unittest import mock
+import http.client
 import contextlib, io, json, os, shutil, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("CLAUDE_CALL_CHANNEL", "test"); os.environ.setdefault("CLAUDE_CALL_HOME_SECRET", "test")
@@ -58,6 +59,7 @@ class Farida2(unittest.TestCase):
         agent._fout["q"].clear(); agent._fout["ids"].clear(); agent._fout["polled"] = 0.0; agent._fgate_said.clear()
         agent._rep["q"] = []
         agent._fact["q"].clear(); agent._fact.update(id=0, done=0)
+        agent._fnow.update(t=0.0, v=None); agent._fprob.update(closed=0.0, camf=0.0, cams=None); [agent._fprob[k].clear() for k in ("open", "ok", "seen", "parts")]; agent._films.clear()
         self.assertTrue(agent._farida_paired(KEY, "10.0.0.40"))   # the tablet pairs first
         self.diag.clear()
 
@@ -1626,6 +1628,122 @@ class Farida2(unittest.TestCase):
         json.dumps(i)
 
 
+    # -- Dec 23: his phone's Farida tab: the buttons light by what she really does, her problems in his words --
+    def ins(self): return self.ctl_op({"op": "farida_insights"})["farida_insights"]
+    def probs(self): return {x["k"]: x for x in self.ins()["problems"]}
+    def report(self, *errs, **dev):
+        self.assertEqual(self.req("/farida/diag", {"dev": dict({"v": "77", "bat": "60", "chg": "1", "on": "1", "mem": "900/2734"}, **dev), "errors": list(errs)})[0], 200)
+
+    def test_now_lights_the_buttons_and_orders_go_at_once(self):
+        """he said «في زراير المفروض تنور او تطفي لانها ممكن تعكس ال actions زي / اسكتي / نامي / الكاميرات / الجو»"""
+        agent._farida_hb_in("", "sil:1,wake:asleep,off:0"); i = self.ins()
+        self.assertEqual((i["now"]["silent"], i["now"]["asleep"], i["now"]["show"], i["silent"], i["asleep"]), (1, 1, "", 1, 1))   # an older build: her heartbeat's word
+        q = lambda x: self.req("/farida/events?since=0&" + x)[1]
+        q("now=0010-weather"); i = self.ins()
+        self.assertEqual({k: i["now"][k] for k in ("silent", "asleep", "talk", "off", "show")}, {"silent": 0, "asleep": 0, "talk": 1, "off": 0, "show": "weather"})
+        self.assertEqual((i["silent"], i["asleep"], i["screen"]), (0, 0, "on")); self.assertLess(i["now"]["ago_s"], 5)
+        self.ctl_op({"op": "farida_act", "cmd": "silent_on"})                            # «اسكتي»: named in the answer to her next question (≤ 2.5 s), done as soon as she says it
+        self.assertEqual(q("now=0000-face")["act"], 1); self.assertFalse(self.ins()["acts"][-1]["done"])
+        self.assertNotIn("act", q("now=1000-face&act=1")); i = self.ins()
+        self.assertEqual((i["acts"][-1]["done"], i["now"]["silent"], i["silent"]), (True, 1, 1))
+        q("now=2000-face"); q("now=0000-%3Cx%3E"); q("now=00001-face"); self.assertEqual(self.ins()["now"]["silent"], 1)   # not her words: not taken
+        self.assertEqual(self.req("/farida/events?since=0&now=0000-face", key=OTHER)[0], 403); self.assertEqual(self.ins()["now"]["silent"], 1)
+        agent._fnow["t"] -= 200; agent._farida_hb_in("", "sil:0,wake:idle"); self.assertEqual(self.ins()["now"]["silent"], 0)   # her page stopped saying it: the newer word wins
+
+    def test_problems_are_real_and_plain(self):
+        """he said «المشاكل … خليها مفهومه … سواء اتحلت او متحلتش»: his phone had shown her own English log, and none of it was a problem"""
+        agent._ears["ok"] = True; agent._farida_hb_in("cam:on,mdl:ok", "sil:0,wake:idle"); now = time.time()
+        self.report("last run: v76 15:39:22 to 16:13:28 (34 min), ended: an update to 77, screen on, face up, charger 0, free 839 of 2734 MB", "black box: Android's crash log holds nothing of hers",
+                    "black box: off the screen (567 events): 19 20:52:24 to 21:43:00 PS |", "last run: v77 16:13:31 to 16:17:53 (4 min), ended: a restart asked from the NAS, screen on",
+                    "console error: Failed to load resource: net::ERR_FAILED @events:0", "update 77 installed with no tap (AutoTap)", "page: name check: Google's check failed 3x", "tailscale: started again (x)")
+        i = self.ins(); self.assertEqual((i["problems"], i["errors"]), ([], []))
+        self.report("last run: v77 16:13:31 to 19:17:53 (184 min), ended: no word (the tablet ended her), screen on, face up")
+        x = self.probs()["died"]; self.assertEqual((x["ok"], x["ic"], x["need"]), (True, "app", False)); self.assertIn("3 ساعات", x["s"])
+        self.report(bat="22", chg="0"); x = self.probs()["battery"]                      # needs him: on top
+        self.assertEqual((x["ok"], x["need"], x["ic"], self.ins()["problems"][0]["k"]), (False, True, "battery", "battery")); self.assertIn("22٪", x["s"])
+        self.report(bat="24", chg="1"); x = self.probs()["battery"]; self.assertTrue(x["ok"] and x["ok_at"] >= x["at"]); self.assertEqual(x["s"], "رجعت على الشاحن.")
+        # what her heartbeat says must last (two of them), then it is said, and once over it stays as solved
+        agent._farida_hb_in("cam:denied", "why:net"); self.assertEqual(set(self.probs()), {"died", "battery"})
+        for k in agent._fprob["seen"]: agent._fprob["seen"][k] = now - 400
+        p = self.probs(); self.assertEqual((p["eyes"]["ok"], p["eyes"]["need"], p["inet"]["ok"], p["inet"]["need"]), (False, True, False, False))
+        agent._farida_hb_in("cam:on,mdl:ok", "why:-"); p = self.probs(); self.assertTrue(p["eyes"]["ok"] and p["inet"]["ok"])
+        # a part of her page that broke: open till a newer build (or 12 h without it), one line for the part however often
+        self.report("page: fx rain: TypeError: x is not a function @fx.js:12"); self.report("page: error: ReferenceError: y is not defined @talk.js:9:1", "console error: Uncaught ReferenceError: y is not defined @talk.js:9")
+        p = self.probs(); self.assertEqual({k for k, x in p.items() if not x["ok"]}, {"part:حركات وشها", "part:الكلام"}); self.assertFalse(p["part:الكلام"]["need"])
+        self.report(v="78"); self.assertEqual([k for k, x in self.probs().items() if not x["ok"]], [])
+        # the cameras that didn't come at an event: open till they show again
+        agent._farida_hb_in("", "sn:g2-l1"); agent._farida_hb_in("", "sn:g3-f1-l1"); self.assertFalse(self.probs()["cams"]["ok"])
+        agent._farida_hb_in("", "sn:g4-f1-l2"); self.assertTrue(self.probs()["cams"]["ok"])
+        for x in self.ins()["problems"]:   # what his phone's tab reads: no English, no key of mine
+            self.assertEqual(set(x), {"k", "ic", "t", "s", "ok", "need", "at", "ok_at"}); self.assertIn(x["ic"], "battery net mic ear speaker camera app google memory face tv update".split())
+            self.assertNotRegex(x["t"] + x["s"], r"[A-Za-z]{3,}(?<!NAS)")
+
+    def test_problems_when_she_is_not_heard(self):
+        agent._ears["ok"] = True; agent._farida_hb_in("cam:on,mdl:ok", "sil:0,wake:idle"); self.report(bat="55"); now = time.time()
+        old = dict(agent._fasked); self.addCleanup(lambda: (agent._fasked.clear(), agent._fasked.update(old)))
+        def silent(s): agent._fasked.clear(); agent._fasked["/farida/events"] = time.time() - s
+        silent(200); self.assertEqual(self.probs(), {})
+        silent(1200); x = self.probs()["gone"]; self.assertEqual((x["ok"], x["need"], x["ic"]), (False, True, "net")); self.assertIn("20 دقيقة", x["s"]); self.assertLess(abs(x["at"] - (now - 1200)), 5)
+        self.req("/farida/events?since=0"); x = self.probs()["gone"]; self.assertTrue(x["ok"]); self.assertIn("ورجع", x["s"])
+        agent._fprob["ok"].clear(); silent(900); self.req("/farida/events?since=0"); self.assertTrue(self.probs()["gone"]["ok"])   # nobody looked meanwhile: said all the same
+        self.report(bat="9", chg="0"); silent(4000); x = self.probs()["gone"]; self.assertEqual(x["ic"], "battery"); self.assertIn("9٪", x["s"])
+        self.report(on="0"); agent._fprob["ok"].clear(); agent._fprob["open"].clear(); silent(4000); self.assertEqual(self.probs(), {})          # he put its screen off: its Wi-Fi may sleep
+        self.report("closed by him (kill switch): home off, autotap off"); silent(60); x = self.probs()["closed"]; self.assertIn("أيقونتها", x["s"])
+        self.report("open again after the kill switch (his tap on her icon, closed 1 min)"); self.assertEqual([x for x in self.probs().values() if not x["ok"]], [])
+        self.assertNotIn("closed", self.probs())                                         # his own doing: nothing «solved»
+
+    def test_today_numbers_are_the_right_ones(self):
+        agent._farida_hb_in("", "ses:261,dbt:4.2.1,lat:900.-1.2837"); i = self.ins()
+        self.assertEqual((i["names"], i["real_talks"], i["reply_ms"]), ({"sure": 4, "not_hers": 2, "unsure": 1}, None, 2837))
+        agent._farida_hb_in("", "ses:261,dbt:4.2.1,day:14.96.11.3.2"); i = self.ins()     # build 78: counted by day on the tablet
+        self.assertEqual((i["names"], i["real_talks"], i["answers"]), ({"sure": 11, "not_hers": 3, "unsure": 2}, 14, 96))
+
+    # -- Dec 23 («الاولاد بيعدوا من قدام التابلت و مع ذلك فريده مش بتنادي عليهم»): who is a child --
+    def test_who_is_a_child(self):
+        for t, want in (("بنتي عندها 5 سنين", (1, 1)), ("ابني ٩ سنين", (1, 0)), ("ابن اختي عنده تسع سنين", (1, 0)), ("بنت اختي في الحضانة", (1, 1)), ("بنتي الكبيرة عندها 19 سنة", (0, 1)), ("مراتي", (0, 1)), ("حماتي", (0, 1)),
+                        ("ابني الصغير", (1, 0)), ("بنتي", (1, 1)), ("حفيدتي", (1, 1)), ("صاحبي من الشغل", (0, None)), ("", (None, None)), ("جارنا", (None, None))):
+            got = agent._kid_words(t); self.assertEqual(got[0], want[0], t)
+            if want[1] is not None: self.assertEqual(got[1], want[1], t)
+        ppl = [self.person("p1", "سامي تجربة", "owner"), dict(self.person("p2", "نونة تجربة", "family"), who="بنتي عندها 6 سنين"), self.person("p3", "ميزو تجربة", "family"), self.person("p4", "عمر تجربة", "family")]
+        self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)
+        self.assertEqual(agent._farida_mind_view()["kids"], {"p2": [1, 1], "p3": [None, None], "p4": [None, None]})   # never the owner
+        agent._farida_conf_write({**agent._farida_conf(), "key": GEMINI}); agent._mind.pop("ages_at", None); asked = []
+        def gem(prompt, schema):
+            asked.append(prompt); return {"people": [{"id": "p3", "age": "child", "sex": "boy"}, {"id": "p4", "age": "adult", "sex": "boy"}, {"id": "p1", "age": "child", "sex": "boy"}, {"id": "zz", "age": "child", "sex": "girl"}]}
+        with mock.patch.object(agent, "_gem_json", side_effect=gem):
+            self.assertIn("2 of 2", agent.mind_ages()); self.assertNotIn("نونة", asked[0]); self.assertIn("ميزو", asked[0])   # only who isn't known yet
+            self.assertEqual(agent.mind_ages(force=True), "")                              # nothing new known: not asked again
+        k = self.req("/farida/mind.json")[1]["kids"]; self.assertEqual(k, {"p2": [1, 1], "p3": [1, 0], "p4": [0, 0]})
+        st = json.dumps(agent._mind_state(), ensure_ascii=False); self.assertIn("child girl (his words)", st); self.assertIn("child boy (digest)", st)
+        self.assertNotIn("نونة", st); self.assertFalse(any("نونة" in d or "ميزو" in d for d in self.diag))   # flags and ids only
+        # his words come later: they win over the digest's
+        ppl[3]["who"] = "ابني الصغير"; ppl[2]["who"] = "ابن خالتي، متجوز"
+        self.req("/farida/people", ppl, method="PUT"); k = agent._farida_mind_view()["kids"]; self.assertEqual((k["p4"], k["p3"][0]), ([1, 0], 0))
+
+    def test_the_digest_says_who_is_a_child(self):
+        self.mind_people(); self.req("/farida/talk", {"who": ["p2"], "lines": [{"r": "he", "t": "أنا في الحضانة"}]})
+        with mock.patch.object(agent, "_gem_json", return_value={"people": [{"id": "p2", "add": [], "drop": [], "bond": [], "ask": [], "age": "child", "sex": "girl"}, {"id": "p1", "add": [], "drop": [], "bond": [], "ask": [], "age": "adult", "sex": "boy"}]}):
+            agent.mind_digest(force=True)
+        self.assertEqual(agent._farida_mind_view()["kids"], {"p2": [1, 1]})
+
+    # -- Dec 23: a child chose a film: the TV's Plex opened its page and never played it --
+    def test_a_film_plays_in_vlc_when_plex_only_opens_its_page(self):
+        item = {"key": "11", "title": "Moana", "type": "movie"}; meta = {"MediaContainer": {"Metadata": [{"ratingKey": "11", "Media": [{"Part": [{"key": "/library/parts/7/1/film.mkv"}]}]}]}}
+        plex, said = [], []; agent._kid_go.update(key="", res="", at=0.0); agent._kid_go.pop("no_plex", None); now_play = {"p": "org.videolan.vlc"}
+        def tv(*a, t=20): said.append(a); return {"playing": now_play["p"], "status": "on", "focus": "com.plexapp.android/x"}.get(a[0], "")
+        with mock.patch.object(agent, "_kids_all", return_value=[item]), mock.patch.object(agent, "_plex_conf", return_value={"base": "http://127.0.0.1:32400", "token": "TKN", "mid": "m"}), \
+             mock.patch.object(agent, "_plex_get", lambda *a, **k: json.dumps(meta)), mock.patch.object(agent, "_clips_url", return_value="http://10.0.0.2:8973"), mock.patch.object(agent, "_live_pid", return_value=None), \
+             mock.patch.object(agent, "plex_resume", lambda rk, o=0: plex.append(rk) or "فتحت صفحته في Plex على التلفزيون بس ما اشتغلش، دوس تشغيل"), mock.patch.object(agent, "tv", tv), \
+             mock.patch.object(agent, "clips_his_tv", lambda w: None), mock.patch.object(agent, "house_event", lambda *a: None), mock.patch.object(agent.time, "sleep", lambda s: None):
+            self.assertTrue(agent._farida_kid_play("11").startswith("✓")); link = next(a[1] for a in said if a[0] == "clip")
+            self.assertRegex(link, r"^http://10\.0\.0\.2:8973/farida/film/[0-9a-f]{32}$"); self.assertNotIn("TKN", str(said))     # Plex's key is never in an order to the TV
+            c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5); c.request("GET", link[len("http://10.0.0.2:8973"):]); r = c.getresponse()
+            self.assertEqual((r.status, r.getheader("Location")), (302, "http://10.0.0.2:32400/library/parts/7/1/film.mkv?X-Plex-Token=TKN")); c.close()
+            self.assertEqual(self.req("/farida/film/" + "0" * 32)[0], 404)                 # not a link of ours
+            self.assertTrue(agent._farida_kid_play("11").startswith("✓")); self.assertEqual(plex, ["11"])   # today: not that minute in Plex again
+            now_play["p"] = ""; agent._kid_go.pop("no_plex"); self.assertIn("ما اشتغلش", agent._farida_kid_play("11"))   # VLC didn't either: the truth
+        agent._kid_go.update(key="", res="", at=0.0); agent._kid_go.pop("no_plex", None)
+
     # -- 24.10 (Dec 21): his phone sees a person's look pictures and removes one --
     def test_move_a_look_to_the_right_person(self):
         # 24.17 «اعمل move لصوره من شخص لشخص تاني صح»: out of the wrong one (drop), into the right one (got) until the
@@ -1900,6 +2018,7 @@ class FaridaEvents(unittest.TestCase):
                   mock.patch.object(agent.subprocess, "run", side_effect=self.fake_run)):
             p.start(); self.addCleanup(p.stop)
         agent._fact["q"].clear(); agent._fact.update(id=0, done=0)
+        agent._fnow.update(t=0.0, v=None); agent._fprob.update(closed=0.0, camf=0.0, cams=None); [agent._fprob[k].clear() for k in ("open", "ok", "seen", "parts")]; agent._films.clear()
         self.assertTrue(agent._farida_paired(KEY, "10.0.0.40"))   # the tablet pairs first
         self.diag.clear()
 
@@ -2183,7 +2302,7 @@ class FaridaEvents(unittest.TestCase):
         self.assertEqual(self.feed()[1]["items"], [])
         self.assertEqual([self.get(f"/farida/event/{eid}.{k}")[0] for k in ("jpg", "mp4")], [404, 404])   # nothing served either
         self.assertTrue(json.loads(agent.farida_cmd("events"))["off"])
-        self.assertEqual(agent.farida_cmd("events maybe"), "events takes off or on (nothing = the counts)")
+        self.assertEqual(agent.farida_cmd("events maybe"), "events takes off, on or try (nothing = the counts)")
         self.assertIn("farida events: off (the kill switch)", self.diag); self.assertIn("farida events: on", self.diag)
 
     def test_reading_the_feed_is_not_listening(self):
@@ -2269,6 +2388,30 @@ class FaridaEvents(unittest.TestCase):
             with mock.patch.object(agent, "_via_of", return_value="ts"): self.assertEqual(set(self.feed()[1]), {"now", "items"})   # away: stills only
             with open(agent.FEV_OFF, "w") as fh: fh.write("x")                        # `house farida events off`
             self.assertIsNone(self.feed()[1]["live"])
+
+    def test_a_pretend_event_is_hers_alone(self):
+        """`house farida events try` (Dec 23: two real events in a row found another reason not to show): the whole way on her own screen,
+        without waiting for the next event; nothing on the TV, and never in front of somebody or in a talk."""
+        ev = mock.patch.dict(agent.EVLIVE, {"on": 0, "up": 0, "last": 0}, clear=True); ev.start(); self.addCleanup(ev.stop)
+        agent._flive["try"] = None; self.addCleanup(lambda: agent._flive.update({"try": None}))
+        hb = dict(agent._farida_hbt); self.addCleanup(lambda: agent._farida_hbt.update(hb))
+        with mock.patch.object(agent, "cam_set", return_value={"event_live": True}), mock.patch.object(agent, "live_start") as tv:
+            agent._farida_hbt.update(t=time.time(), fc={"here": "0"}, tk={"wake": "asleep"})
+            self.assertIn("isn't asking", agent.farida_cmd("events try"))
+            self.assertIsNone(self.feed()[1]["live"])
+            for k, v, why in (("fc", {"here": "1"}, "in front"), ("tk", {"wake": "speaking"}, "busy"), ("t", 0.0, "no word")):
+                old = agent._farida_hbt[k]; agent._farida_hbt[k] = v
+                self.assertIn(why, agent.farida_cmd("events try")); self.assertIsNone(self.feed()[1]["live"]); agent._farida_hbt[k] = old
+            self.assertIn("pretend event", agent.farida_cmd("events try"))
+            a = self.feed()[1]["live"]; self.assertEqual(set(a), {"id", "at", "last"}); self.assertRegex(a["id"], "^[0-9a-f]{12}$")
+            self.assertEqual(self.feed(since=1e11)[1]["live"], a)                      # the same one while it is on…
+            agent._flive["try"]["at"] -= agent.FEV_TRY; self.assertIsNone(self.feed()[1]["live"])   # …and it closes by itself
+            self.assertFalse(tv.called); self.assertEqual((agent._fev_view()["live"]["n"], agent.EVLIVE["last"]), (0, 0))
+            agent._farida_hbt["fc"] = {"here": "1"}; self.assertIn("pretend event", agent.farida_cmd("events try force"))
+            agent.EVLIVE["last"] = time.time(); agent._flive["try"] = None; b = self.feed()[1]["live"]; self.assertNotEqual(b["id"], a["id"])
+            self.assertIn("a real event", agent.farida_cmd("events try force"))
+        with open(agent.FEV_OFF, "w") as fh: fh.write("x")
+        self.assertIn("off", agent.farida_cmd("events try"))
 
     def test_one_split_screen_of_all_the_cameras(self):
         S = time.time() - 100
