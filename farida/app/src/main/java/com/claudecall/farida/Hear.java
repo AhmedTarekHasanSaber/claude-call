@@ -34,6 +34,10 @@ final class Hear {
     static final long Q_MAX = 300L * 1024 * 1024;   // ≈ 2.6 h of speech
     static final int CHUNK = 16000 * 28;            // pieces of the same people joined up to 28 s (Whisper reads 30 s)
     static final long UNLOAD_MS = 5 * 60_000L;
+    /** Dec 23, «شوف بتقفل لوحدها ليه و حل المشكله دي»: writing down took the whole tablet's memory (3 GB for ten seconds of talk, 7 for
+     *  twenty-eight; WhisperCore kept every word's caches) and Android closed her, every time she was quiet on the charger:
+     *  not one piece was ever written. It never runs inside her own process again; the pieces wait. */
+    static final boolean IN_HER = false;
 
     private static Context app;
     private static File dir, qdir;
@@ -151,7 +155,7 @@ final class Hear {
         while (true) {
             try {
                 File[] fs = queue();
-                if (!idle || fs.length == 0 || !"ready".equals(model) || !charging()) {
+                if (!IN_HER || !idle || fs.length == 0 || !"ready".equals(model) || !charging()) {
                     if (core != null && System.currentTimeMillis() - lastUse > UNLOAD_MS) { core.close(); core = null; }   // her memory back
                     synchronized (Hear.class) { Hear.class.wait(30_000); }
                     continue;

@@ -37,6 +37,8 @@ final class WhisperCore implements AutoCloseable {
         OrtSession.SessionOptions so = new OrtSession.SessionOptions();
         so.setIntraOpNumThreads(Math.max(1, threads));
         so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+        so.setCPUArenaAllocator(false); so.setMemoryPatternOptimization(false);   // memory back after every run, not kept
+        so.addConfigEntry("session.disable_prepacking", "1");
         enc = env.createSession(encoder.getPath(), so);
         dec = env.createSession(decoder.getPath(), so);
         Map<String, String> m = enc.getMetadata().getCustomMetadata();
@@ -79,7 +81,6 @@ final class WhisperCore implements AutoCloseable {
         long[] start = {sot, lang, transcribe, noTs};
         List<Long> out = new ArrayList<>();
         long[] cur = start; long offset = 0;
-        List<AutoCloseable> old = new ArrayList<>();
         try {
             for (int step = 0; step < MAX_TOKENS; step++) {
                 OnnxTensor tt = OnnxTensor.createTensor(env, LongBuffer.wrap(cur), new long[]{1, cur.length});
@@ -99,7 +100,10 @@ final class WhisperCore implements AutoCloseable {
                     if (step == 0 && v == eot) continue;   // never an empty answer at once (Whisper's own rule)
                     float x = lb.get(base + v); if (x > bv) { bv = x; best = v; }
                 }
-                old.add(sk); old.add(sv);
+                // Dec 23, «شوف بتقفل لوحدها ليه»: the step before's caches go AT ONCE (12 layers x 448 x 768 floats, 33 MB a word). They
+                // were kept till the end: ten seconds of talk took 3 GB, twenty-eight took 7, and the tablet closed her every
+                // time she was quiet on the charger. memory_test.js keeps this.
+                sk.close(); sv.close();
                 sk = (OnnxTensor) dr.get(1); sv = (OnnxTensor) dr.get(2);
                 logits.close();
                 offset += cur.length;
@@ -109,7 +113,6 @@ final class WhisperCore implements AutoCloseable {
                 cur = new long[]{best};
             }
         } finally {
-            for (AutoCloseable c : old) try { c.close(); } catch (Exception e) { }
             sk.close(); sv.close(); ck.close(); cv.close(); melT.close();
         }
         return text(out);
