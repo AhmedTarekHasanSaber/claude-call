@@ -53,12 +53,15 @@ final class Keep {
         Context c = app;
         if (c == null || MainActivity.here > 0) { tries = 0; return; }
         if (Quit.closed(c)) return;
-        // he was in another app when she fell (YouTube for the children…): she never jumps over it; the home button opens her
-        if (!BlackBox.front && MainActivity.interactive(c)) { tries = 0; return; }
+        if (!mayShow(c)) { tries = 0; return; }
         if (tries == 0) Diag.add("she was gone: opened again by herself (" + cause + (MainActivity.interactive(c) ? "" : ", in the dark") + ")");
         open(c, tries % 2 == 1);
         H.postDelayed(this, ++tries < 6 ? 12_000 : 5 * 60_000);   // still not there: once more, the other way
     } };
+
+    /** he was in another app when she fell (YouTube for the children…), or she took a new build then: she never jumps over it;
+     *  the home button opens her */
+    static boolean mayShow(Context c) { return BlackBox.front || !MainActivity.interactive(c); }
 
     /** her face as the tablet's home (no name in the intent: Android then holds her as a home, not as an app over the
      *  launcher), or by name */

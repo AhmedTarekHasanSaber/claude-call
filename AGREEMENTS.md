@@ -1982,6 +1982,29 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.47 (versionCode 72, Dec 23, he said «شوف بتقفل لوحدها ليه و حل المشكله دي . / عشان بعد كده تشتغل كويس بالليل وانت بتطورها و ماقفلش منك» and
+      «ال app نفسه كان مقفول»): SHE NEVER STAYS CLOSED, whatever ends her. Tried on an Android 10 machine: killed (screen on / off), her page's
+      process killed twice, three crashes in a row, two native falls in a minute, frozen, the tablet restarted, a new build: back in front in 2-28 s.
+      Test: `keep_test.js`.
+    · Before it a process that ended took her screen with it and the tablet's own launcher stayed: now `stateNotNeeded`, `App.java` + `Keep.java` (whatever starts her
+      process looks for her face: 2.5 s, then every 12 s, then every 5 min), `KeepService` (foreground, STICKY), an exact bell every 10-20 min (`KeepReceiver`), her
+      Tailscale process looks at her every 40 s (`TsService.watch`). A crash ends her process at once and Android's «keeps stopping» question never shows (it kept
+      her closed behind it after the second crash in a minute).
+    · THE BLACK BOX (`BlackBox.java`, `files/run.txt` every 20 s): her next start tells the NAS when the last run began and ended and why (an update, a crash and where,
+      no word = the tablet ended her, frozen), with the free memory, plus Android's own crash log of hers and the hours of the last 5 days she was off the screen.
+      `house farida logs`. A crash is told without the text it was reading. Unsent lines wait in `files/diag.txt`. The NAS says on -diag when a word comes after
+      more than 5 min of silence.
+    · What stays his: the kill switch closes her for good until his tap / a restart / an update; the screen he turned off stays off (nothing of this lights it or makes a
+      sound; her mute in the dark is kept in her settings, `muted_off`, so a start in the dark gives the sound back with the screen); she never jumps over
+      another app he is using (`BlackBox.front`, after an update either): the home button opens her.
+    · A new build goes in at night with the screen off too: only on the charger, silently, as the device owner (`Updater.night`); one the installer refuses is tried
+      again after 20 min, an hour, then every 6 h.
+    · A page that falls three times right after opening rests a minute (then longer), so she never blinks for ever.
+    24.46 (versionCode 71, Dec 23): WHY SHE CLOSED BY HERSELF: the tablet's own Whisper (24.28), which writes the room's talk down for her memory, ran only when the house
+      went quiet with her on the charger, inside her own process, and took 3 GB for 10 s of talk and 7 GB for 28 s (the tablet has 3-4 GB): each try ended her, mostly
+      at night. The cause was a leak of ours (the decoder's memory of every step was never given back). Now it never runs inside her process (`Hear.IN_HER = false`:
+      the pieces wait on the tablet, 300 MB at most) and it is ready to come back in its own process with 0.8 GB (one model at a time, no arena). RULE: anything that
+      loads a model is measured on 3 GB before it ships (`dev.mem` in her report: MB free / in all).
     24.45 (versionCode 70, the same night): HER JOKES ARE THE TABLET'S (`JOKES`, `joke`, `askJoke` in `sure.js`): left to her one of them, in a child's talk, was about
       men on hashish. A dozen clean ones with their end, told as they are, another each time, «كمان واحدة» the next; «ضحكيني» gets one with the funny face too. A new
       joke is added there only if it is fit for a small child and laughs at nobody's town, body or faith.

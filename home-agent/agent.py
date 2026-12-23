@@ -1012,7 +1012,7 @@ def serve_clips(outside=False):
                     if p == "/farida/hb": return self._send(200, _farida_hb())
                     if p == "/farida/people": return self._send(200, _farida_people_pk())
                     if p == "/farida/mind.json": return self._send(200, _farida_mind_view())
-                    if p == "/farida/events": return self._send(200, _farida_events(qs.get("since"), ip))   # build 22 (never /farida/out's «she listens»)
+                    if p == "/farida/events": return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", "")))   # build 22 (never /farida/out's «she listens»)
                     try: since = float(qs.get("since") or 0)
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
@@ -1028,13 +1028,16 @@ def serve_clips(outside=False):
                 try:
                     with open(fp, "rb") as fh: return self._send(200, fh.read(), "image/jpeg")
                 except OSError: return self._send(503, {"error": "no picture now"})
-            ev = re.fullmatch(r"/farida/event/([0-9a-f]{12})\.(jpg|mp4)", p)
+            ev = re.fullmatch(r"/farida/event/([0-9a-f]{12})(-all)?\.(jpg|mp4)", p)
             if ev:   # build 22: a person event's still (Wi-Fi + Tailscale) or its clip (home Wi-Fi only); one gate path per kind, not per id
-                no = _farida_gate("/farida/event." + ev.group(2), ip, self.headers.get("X-Farida-Key", ""))
+                no = _farida_gate("/farida/event." + ev.group(3), ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
+                if ev.group(2):   # build 73: every camera on one split screen (home Wi-Fi only too)
+                    all_ = _fmix_name(ev.group(1)) if ev.group(3) == "mp4" else ""
+                    return self._fev_mp4(all_) if all_ else self._send(404, {"error": "no split screen"})
                 it = _fev_get(ev.group(1))
                 if not it: return self._send(404, {"error": "no such event"})
-                if ev.group(2) == "mp4": return self._fev_mp4(it["name"])
+                if ev.group(3) == "mp4": return self._fev_mp4(it["name"])
                 return self._send(200, it["img"], "image/jpeg") if it["img"] else self._send(503, {"error": "no still"})
             wm = re.fullmatch(r"/farida/whisper/([a-z0-9.-]{1,40})", p)
             if wm:   # 24.28: her Whisper model, kept on the NAS (fetched once), to the paired tablet on the home Wi-Fi only
@@ -8307,7 +8310,7 @@ def _farida_hb_view():
 # does it once and acks the seq on her next report.
 FARIDA_DIAG_MAX = 8 * 1024
 _FDIAG_DEV = ("v", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
-              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol")   # on: the screen (0 = he turned it off: she sleeps for real)
+              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem")   # on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
 _fdiag = {"t": 0.0, "lines": collections.deque(maxlen=30), "seen": {}, "said": collections.deque(maxlen=12), "dev": {},
           "ctl": {"seq": int(time.time()), "cmd": "", "t": 0.0, "ack": 0, "ack_t": 0.0}, "lock": threading.Lock()}
 # (the count starts from the clock, so a NAS restart never reuses a number she already did)
@@ -8714,7 +8717,11 @@ def _farida_gate(path, ip, key):
     if ts and path in ("/farida/cams.json", "/farida/event.mp4", "/farida/whisper"): why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
     elif not _farida_paired(key, ip, first=not ts): why, body = "not the paired tablet", {"error": "not paired"}
     else:
-        if len(_fasked) < 40 or path in _fasked: _fasked[path[:32]] = time.time()
+        now, last = time.time(), max(_fasked.values(), default=0)
+        if last and now - last > 300:   # Dec 23 «بتقفل لوحدها»: her silences are said here, whatever she remembers of them herself
+            diag(f"farida: a word from her app after {round((now - last) / 60)} min of silence (since {time.strftime('%H:%M', time.localtime(last))}, "
+                 + ("the screen was off)" if str(_fdiag["dev"].get("on", "")) == "0" else "the screen was on)"))
+        if len(_fasked) < 40 or path in _fasked: _fasked[path[:32]] = now
         return None
     k = (ip, path, why)
     if time.time() - _fgate_said.get(k, 0) > 600:
@@ -8872,12 +8879,13 @@ def _fev_pub(x, lan):   # what she may see of an item: never its clip's name, ne
     return {"id": x["id"], "t": x["t"], "at": x["at"], "cam": x["cam"], "label": x["label"], "jpg": bool(x["img"]),
             "vid": bool(lan and os.path.isfile(os.path.join(CLIPS, x["name"]))), "from": x["from"], "till": x["till"]}
 
-def _farida_events(since, ip):
+def _farida_events(since, ip, mix=""):
     """GET /farida/events: the items added after `since` (NAS time, 0 = all kept), oldest first, the newest 20 at most.
     vid only for a read on the home Wi-Fi while the clip is still there. «now» is never older than an item already
     served, and an item added later is always newer than it, so since=now misses nothing and repeats nothing; except
     after the NAS's clock stepped back (more than 5 s behind the newest t): then «now» is the clock itself (her clock
-    offset, so each event's age, comes from it), while t still only goes up (her cursor is the newest t she got)."""
+    offset, so each event's age, comes from it), while t still only goes up (her cursor is the newest t she got).
+    On the home Wi-Fi also «live» (an event is on now: `_farida_live`) and, asked for with &mix=<id>, «mix» (`_farida_mix`)."""
     try: since = float(since or 0)
     except (TypeError, ValueError, OverflowError): since = 0.0
     if since != since: since = 0.0
@@ -8887,13 +8895,97 @@ def _farida_events(since, ip):
         _fev["asked"], _fev["via"] = now, via
         if _fev["last_t"] - now < 5: now = max(now, _fev["last_t"]); _fev["last_t"] = now
         items = [] if off else [x for x in _fev["q"] if x["t"] > since][-FEV_FEED:]
-    return {"now": now, "items": [_fev_pub(x, via == "lan") for x in items]}
+    out = {"now": now, "items": [_fev_pub(x, via == "lan") for x in items]}
+    if via == "lan":
+        out["live"] = None if off else _farida_live()
+        if re.fullmatch(r"[0-9a-f]{12}", str(mix or "")): out["mix"] = _farida_mix(mix)
+    return out
 
 def _fev_get(eid):   # one item by its id (a copy), None when unknown, expired or the kill switch is on (nothing served)
     if os.path.exists(FEV_OFF): return None
     with _fev["lock"]:
         _fev_prune(time.time())
         return next((dict(x) for x in _fev["q"] if x["id"] == eid), None)
+
+# ---- build 73 (Dec 23, he said «الكاميرات مش بتطلع علي farida tablet زي التلفزيون / انا عايزها تبقي بنفس الطريقه /
+# الكاميرات بتظهر كلها سوا»): an event on her screen the way the TV shows it, every camera at once. Both only for a read on
+# the home Wi-Fi; FEV_OFF stops both; nothing here touches the TV.
+#   «live»: {"id","at","last"} while an event is on, else null. A window opens with a camera's start mark (`event_live` keeps
+#           the newest in EVLIVE["last"] whatever the TV itself does) and closes by the TV's own times (`_evlive_tick`):
+#           EVLIVE_TAIL s after the last start once its clip came (EVLIVE_OVER_MAX s after the clip at most), EVLIVE_NOCLIP s
+#           after it when no clip came. None when he turned «الحدث لايف أول ما يبدأ» off. She opens the cameras live, all in
+#           one grid (CamsActivity, like Claude TV), and closes them with it.
+#   «mix» : {"id","is","till"}: the event on ONE split screen, every camera on one clock: the very file the TV and «الكليبات»
+#           get (`_plan`: made once, used again). is = soon | ready | none, till = its length. She plays it from
+#           /farida/event/<id>-all.mp4 when she didn't show the event live.
+_flive = {"id": "", "at": 0.0, "last": 0.0, "clip": 0.0, "n": 0, "lock": threading.Lock()}
+_fmix = {}   # an event's id → {"is","name","till"} (RAM, under _fev["lock"]; it goes with its event)
+
+def _farida_live(now=None):
+    now, L, last = now or time.time(), _flive, float(EVLIVE.get("last") or 0)
+    if not cam_set().get("event_live", True): return None
+    with L["lock"]:
+        if last > L["last"]:   # a new start mark
+            if not L["id"]: L.update(id=uuid.uuid4().hex[:12], at=last, clip=0.0, n=L["n"] + 1)
+            L["last"] = last
+        if not L["id"]: return None
+        if not L["clip"] and clip_seen[0] >= L["at"] + 25: L["clip"] = clip_seen[0]   # its clip came (each comes 30 s after its motion ended: one that came sooner is an older event's)
+        quiet = now - L["last"]
+        if (quiet > EVLIVE_TAIL or now - L["clip"] > EVLIVE_OVER_MAX) if L["clip"] else quiet > EVLIVE_NOCLIP:
+            L["id"] = ""; return None
+        return {"id": L["id"], "at": round(L["at"], 2), "last": round(L["last"], 2)}
+
+def _fmix_set(eid, name="", till=0.0):
+    with _fev["lock"]: _fmix[eid] = {"is": "ready" if name else "none", "name": name, "till": round(till, 2)}
+
+def _fmix_name(eid):   # the split screen's file of an event she was told is ready ("" = none; never told to her)
+    if os.path.exists(FEV_OFF): return ""
+    with _fev["lock"]: return (_fmix.get(eid) or {}).get("name", "")
+
+def _fmix_len(name):
+    try: d = float(_probe(os.path.join(CLIPS, name)).get("duration") or 0)
+    except (TypeError, ValueError, OverflowError): d = 0.0
+    return d if 0 < d < 86400 else 0.0
+
+def _farida_mix(eid):
+    """«mix» for one of her events: made already → ready at once; else it is made in its own thread and she asks again."""
+    it = _fev_get(eid)
+    if not it: return {"id": eid, "is": "none", "till": 0}
+    with _fev["lock"]:
+        for k in [k for k in _fmix if not any(x["id"] == k for x in _fev["q"])]: del _fmix[k]
+        m = _fmix.get(eid)
+        if m and m["name"] and not os.path.isfile(os.path.join(CLIPS, m["name"])): m = None   # (made again since, under another name)
+        if m is None: m = _fmix[eid] = {"is": "soon", "name": "", "till": 0}; go = True
+        else: go = False
+    if go: threading.Thread(target=_fmix_make, args=(eid, it["name"]), daemon=True).start()
+    return {"id": eid, "is": m["is"], "till": m["till"]}
+
+def _fmix_make(eid, name):
+    """The whole event of her clip `name` on one split screen, as `_clip_round` makes it for the TV: the clips of the other
+    cameras the motion went to are waited for, and while the TV shows its clips nothing is made beside it (that round makes
+    the same split screen: it is taken the moment it is there)."""
+    try:
+        t0, t1, cam = clip_meta(name); t_start = time.time()
+        while True:
+            mix = _existing_mix(t0, t1, {cam}, [name])
+            busy = time.time() - clip_seen[0] < GATHER_QUIET or _motion_pending() or clip_busy.locked()
+            if mix or not busy or time.time() - t_start > GATHER_MOTION_MAX: break
+            time.sleep(3)
+        if not mix:
+            near = []
+            for f in os.listdir(CLIPS):
+                if not f.endswith(".mp4") or f.startswith(("mix-", "rng-", "mem-")) or not os.path.exists(os.path.join(CLIPS, f[:-4] + ".json")): continue
+                try:
+                    if f == name or abs(os.path.getmtime(os.path.join(CLIPS, f)) - t1) < 900: near.append((f, *clip_meta(f)))
+                except (OSError, ValueError): continue
+            group = next((g for g in overlap_groups(near) if any(x[0] == name for x in g)), [(name, t0, t1, cam)])
+            got = _plan([x[0] for x in group])
+            files = next((p for p, _n in got if p), [])
+            mix = files[0] if len(files) == 1 else ""   # (one file: the split screen, or the clip itself in a house with one camera)
+        till = _fmix_len(mix) if mix else 0.0
+        _fmix_set(eid, mix if till else "", till)
+    except Exception as e:
+        _fmix_set(eid); _fev_fail(f"split screen: {type(e).__name__}: {e}")
 
 def _fev_view():
     """`house farida events`: counts only (never a clip's name, a picture or a camera link)."""
@@ -8903,7 +8995,9 @@ def _fev_view():
         v = {"kept": len(q), "with_still": sum(1 for x in q if x["img"]),
              "newest_min": round((now - q[-1]["t"]) / 60, 1) if q else None,
              "asked_s": int(now - _fev["asked"]) if _fev["asked"] else None, "via": _fev["via"],
-             "add": _fev["add"], "dup": _fev["dup"], "old": _fev["old"], "err": _fev["err"]}
+             "add": _fev["add"], "dup": _fev["dup"], "old": _fev["old"], "err": _fev["err"],
+             "all": {k: sum(1 for m in _fmix.values() if m["is"] == k) for k in ("soon", "ready", "none")}}
+    v["live"] = {"on": bool(_flive["id"]), "n": _flive["n"], "last_min": round((now - EVLIVE["last"]) / 60, 1) if EVLIVE.get("last") else None}
     v["off"] = os.path.exists(FEV_OFF)
     return v
 

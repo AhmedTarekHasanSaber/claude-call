@@ -41,7 +41,6 @@ final class BlackBox {
     static volatile int shortLives;
     /** was she what the tablet showed (the last time its screen was on)? false = he was in another app */
     static volatile boolean front = true;
-    private static int behind;
     private static volatile long asked, answered; private static int stuck;
 
     static synchronized void open(Context c) {
@@ -51,7 +50,8 @@ final class BlackBox {
         final JSONObject was = read(f);
         boolean noWord = false;
         if (was != null) {
-            front = was.optInt("front", 1) == 1;
+            int b = was.optInt("boot", -1), now = Quit.bootN(app);
+            front = was.optInt("front", 1) == 1 || (b >= 0 && now >= 0 && b != now);   // (after a start of the tablet she is what it shows)
             String end = ended(was);
             noWord = end.startsWith("no word") || end.startsWith("crash");
             long lived = was.optLong("at") - was.optLong("from");
@@ -90,6 +90,9 @@ final class BlackBox {
     }
 
     static void pulse() { write(); }
+    /** her own screen came up / he went to another app (MainActivity's onResume / onStop): written at once, he may open
+     *  something heavy and Android end her within seconds */
+    static void front(boolean f) { if (front == f) return; front = f; write(); }
     /** her page starts only now, after a rest (MainActivity.rest): her life is counted from here */
     static void fresh() { from = System.currentTimeMillis(); write(); }
 
@@ -113,10 +116,6 @@ final class BlackBox {
             if (!why.isEmpty() && now - whyAt > 90_000) why = "";
             if (trimLevel > 0 && now - trimAt > 120_000) trimLevel = 0;
             boolean on = MainActivity.interactive(app);
-            if (on && MainActivity.here > 0) {   // (two looks in a row: a question of Android's over her isn't another app)
-                if (MainActivity.inFront || CamsActivity.live != null || ClipActivity.live != null) { front = true; behind = 0; }
-                else if (++behind >= 2) front = false;
-            }
             JSONObject o = new JSONObject();
             o.put("v", Updater.mine(app)); o.put("from", from); o.put("at", now); o.put("boot", Quit.bootN(app));
             o.put("on", on ? 1 : 0); o.put("face", MainActivity.here > 0 ? 1 : 0); o.put("front", front ? 1 : 0);
@@ -146,27 +145,39 @@ final class BlackBox {
         } catch (Throwable t) { return null; }
     }
 
-    /** her own lines in Android's crash log (an app may read its own): what broke and where, the newest three */
+    /** an exception's own words, without what it was reading (a text of the page's, somebody's words) */
+    static String brief(String x) {
+        int i = x.indexOf(": ");
+        if (i > 0 && x.substring(0, i).matches(".*(JSON|NumberFormat|IllegalArgument|IndexOutOfBounds|PatternSyntax|MalformedURL|URISyntax|UnknownHost|FileNotFound|IO)Exception$")) x = x.substring(0, i);
+        return x.replaceAll("\"[^\"]*\"", "\"..\"").replaceAll("https?://\\S+", "<url>").replaceAll("java\\.lang\\.|android\\.[a-z.]*\\.(?=[A-Z])", "");
+    }
+
+    /** her own lines in Android's crash log (an app may read its own): what broke first, then where; the newest three */
     private static void crashes(long since) throws Exception {
         Process p = new ProcessBuilder("logcat", "-d", "-v", "threadtime", "-b", "crash", "-t", "900").redirectErrorStream(true).start();
-        List<String> found = new ArrayList<>(); StringBuilder one = null; int kept = 0;
+        List<String> found = new ArrayList<>(); StringBuilder one = null, at = null; int frames = 0;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"))) {
             String l;
             while ((l = r.readLine()) != null) {
                 boolean java = l.contains("FATAL EXCEPTION"), nat = l.contains("*** *** ***");
-                if (java || nat) { if (one != null) found.add(one.toString()); one = new StringBuilder(l.length() > 14 ? l.substring(0, 14) : "").append(java ? " java:" : " native:"); kept = 0; continue; }
-                if (one == null || kept >= 9) continue;
+                if (java || nat) {
+                    if (one != null) found.add(one.append(at).toString());
+                    one = new StringBuilder(l.length() > 14 ? l.substring(0, 14) : "").append(java ? " java:" : " native:"); at = new StringBuilder(); frames = 0; continue;
+                }
+                if (one == null) continue;
                 int i = l.indexOf(": "); String x = i < 0 ? l : l.substring(i + 2).trim();
-                if (x.startsWith("Process:") || x.startsWith("signal ") || x.startsWith("Abort message") || x.startsWith("pid:") || x.startsWith("at com.claudecall") || x.startsWith("Caused by")
-                        || x.matches("#0[0-5] .*") || x.matches("[a-zA-Z.$]+(Exception|Error)\\b.*")) {
-                    x = x.replaceAll("/data/app/[^/]*/", "").replaceAll("\\(BuildId[^)]*\\)", "").replaceAll("pc [0-9a-f]+ +", "");
-                    one.append(' ').append(x.length() > 90 ? x.substring(0, 90) : x); kept++;
+                if (x.startsWith("signal ") || x.startsWith("Abort message") || x.startsWith("Caused by") || x.matches("[a-zA-Z.$]+(Exception|Error)\\b.*")) {   // what: first
+                    x = brief(x.startsWith("Caused by: ") ? "by " + x.substring(11) : x);
+                    if (one.length() < 190) one.append(' ').append(x.length() > 85 ? x.substring(0, 85) : x);
+                } else if (frames < 4 && (x.startsWith("at com.claudecall") || x.matches("#0[0-5] .*"))) {   // where
+                    x = x.replaceAll("/data/app/[^/]*/|com\\.claudecall\\.farida\\.", "").replaceAll("\\(BuildId[^)]*\\)", "").replaceAll("pc [0-9a-f]+ +", "").trim();
+                    at.append(" | ").append(x.length() > 60 ? x.substring(0, 60) : x); frames++;
                 }
             }
         } finally { p.destroy(); }
-        if (one != null) found.add(one.toString());
+        if (one != null) found.add(one.append(at).toString());
         if (found.isEmpty()) { Diag.add("black box: Android's crash log holds nothing of hers"); return; }
-        for (int i = Math.max(0, found.size() - 3); i < found.size(); i++) Diag.add("black box: " + found.get(i));
+        for (int i = Math.max(0, found.size() - 3); i < found.size(); i++) Diag.add("black box " + (char) ('a' + i % 26) + ": " + found.get(i));   // (a letter each: lines that differ in digits only count as one)
     }
 
     /** when her face left the screen for more than 3 minutes in the last five days, and how: P = paused and never stopped (her
@@ -189,9 +200,9 @@ final class BlackBox {
                 how.setLength(0); last = t;
             } else { how.append(how.length() == 0 ? " " : "").append(k == 2 ? 'P' : 'S'); if (how.length() > 5) how.setLength(5); last = t; }
         }
-        StringBuilder b = new StringBuilder("black box: off the screen (" + n + " events): ");
+        StringBuilder b = new StringBuilder("black box: off the screen (" + n + " events): "); char part = 'b';
         for (int i = Math.max(0, gaps.size() - 24); i < gaps.size(); i++) {
-            if (b.length() + gaps.get(i).length() > 280) { Diag.add(b.toString()); b = new StringBuilder("black box: off the screen, more: "); }
+            if (b.length() + gaps.get(i).length() > 280) { Diag.add(b.toString()); b = new StringBuilder("black box: off the screen, part " + part++ + ": "); }
             b.append(gaps.get(i)).append(" | ");
         }
         Diag.add(b.toString());

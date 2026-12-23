@@ -53,17 +53,19 @@ final class Diag {
         File f = new File(c.getFilesDir(), "diag.txt");
         List<String> was = new ArrayList<>();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"))) {
-            String l; while ((l = r.readLine()) != null && was.size() < 400) if (!l.isEmpty()) was.add(l);
+            String l; while ((l = r.readLine()) != null) if (!l.isEmpty()) { was.add(l); if (was.size() > 15) was.remove(0); }   // the newest 15
         } catch (Exception ignored) { }
         synchronized (ring) {
             kept = f;
-            for (int i = Math.max(0, was.size() - 15); i < was.size(); i++) ring.addLast(was.get(i));
+            for (String l : was) ring.addLast(l);
             keep();
         }
     }
+    private static int grown;   // lines added to the file since it was last written anew
     /** the file = the ring (its lock held) */
     private static void keep() {
         if (kept == null) return;
+        grown = 0;
         try {
             if (ring.isEmpty()) { kept.delete(); return; }
             StringBuilder b = new StringBuilder(); for (String l : ring) b.append(l).append('\n');
@@ -72,6 +74,7 @@ final class Diag {
     }
     private static void append(String m) {
         if (kept == null) return;
+        if (++grown > 150) { keep(); return; }   // (no NAS for hours: the file stays small; the ring has the newest 40, this one too)
         try (FileOutputStream o = new FileOutputStream(kept, true)) { o.write(("(" + BlackBox.hm(System.currentTimeMillis()) + ") " + m + "\n").getBytes("UTF-8")); }
         catch (Throwable t) { Log.w(TAG, "diag append: " + t); }
     }
@@ -254,24 +257,28 @@ final class Diag {
         return o.toString();
     }
 
+    /** the lines taken off the end one by one, in their own order again */
+    private static JSONArray back(JSONArray a) { JSONArray b = new JSONArray(); for (int i = a.length() - 1; i >= 0; i--) b.put(a.opt(i)); return b; }
+
     /** One report to the NAS. → the control command it holds for her ("" = none), or null when the NAS didn't answer. */
     static int utf8(String s) { try { return s.getBytes("UTF-8").length; } catch (Exception e) { return s.length() * 3; } }
 
     static String[] send(Context a, boolean ready, float lux, long upSince, int ack) {
-        JSONArray errs = take();
+        JSONArray errs = take(), later = new JSONArray();
         try {
             JSONObject o = new JSONObject();
             o.put("dev", dev(a, ready, lux, upSince)); o.put("errors", errs); o.put("ack", ack);
             String body = o.toString();
-            while (utf8(body) > 7000 && errs.length() > 0) { errs.remove(0); o.put("errors", errs); body = o.toString(); }   // the NAS takes ≤ 8 KB (bytes: Arabic is 2 a letter)
+            while (utf8(body) > 7000 && errs.length() > 0) { later.put(errs.remove(errs.length() - 1)); o.put("errors", errs); body = o.toString(); }   // the NAS takes ≤ 8 KB (bytes: Arabic is 2 a letter)
             Nas.Res r = Nas.post(a, "farida/diag", body, 20000);
-            if (r.code != 200) { putBack(errs); return null; }
-            synchronized (ring) { keep(); }   // the NAS has them
+            if (r.code != 200) { putBack(back(later)); putBack(errs); return null; }
+            synchronized (ring) { putBack(back(later)); keep(); }   // the NAS has these; what didn't fit goes with the next one
+            errs = new JSONArray(); later = new JSONArray();
             JSONObject ans = new JSONObject(r.text());
             Nas.learnLan(a, ans.optString("lan", ""));   // where the NAS is on the house's Wi-Fi (never searched for away)
             JSONObject ctl = ans.optJSONObject("ctl");
             if (ctl == null) return new String[]{"0", ""};
             return new String[]{String.valueOf(ctl.optInt("seq", 0)), ctl.optString("cmd", "")};
-        } catch (Throwable t) { putBack(errs); Log.w(TAG, "diag send: " + t); return null; }
+        } catch (Throwable t) { if (later.length() > 0) putBack(back(later)); putBack(errs); Log.w(TAG, "diag send: " + t); return null; }
     }
 }

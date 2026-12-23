@@ -102,7 +102,7 @@ final class WhisperCore implements AutoCloseable {
                 }
                 // Dec 23, «شوف بتقفل لوحدها ليه»: the step before's caches go AT ONCE (12 layers x 448 x 768 floats, 33 MB a word). They
                 // were kept till the end: ten seconds of talk took 3 GB, twenty-eight took 7, and the tablet closed her every
-                // time she was quiet on the charger. memory_test.js keeps this.
+                // time she was quiet on the charger. keep_test.js keeps this.
                 sk.close(); sv.close();
                 sk = (OnnxTensor) dr.get(1); sv = (OnnxTensor) dr.get(2);
                 logits.close();
