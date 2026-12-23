@@ -1994,7 +1994,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       so. Before, she said «عليته» and nothing had moved. «علي صوت التلفزيون» is the house's.
     · WHO SHE IS: «مين عملك» = the owner of the house, on this tablet; «إنتي روبوت» = the truth, lightly; her age from Dec 19 2026. (Once she
       said «أنا نموذج لغوي كبير».)
-    · Called «يا فريدة» she never stays quiet: her `stay_quiet` is answered once «ده ليكي».
+    · WHAT SHE SAYS FOR HIM TO SOMEBODY («قولي لماما إن الأكل حلو», «سلمي على تيتة»; `sure.js` `tellWhom`): whom she speaks to and her first
+      words are spelled out in the line («ماما واقفة قدامك … ابدئي ردّك بـ«يا ماما»»): 14 of 16 right. Told only «these words are yours to say» she
+      sent them to the house; at «كلّمي ماما» she was sorry she can't call anybody. Never sent to the house (`FaridaSure.told`).
+    · «بابا نايم» = her loudness a step lower for two hours, then back (`faridaNap`); «يا فريدة نامي» = like his goodbye: good night, eyes closed.
+    · Called «يا فريدة» she never stays quiet (but for «اسكتي»): her `stay_quiet` is answered once «ده ليكي». After her own choice to be quiet,
+      or at the fourth round of tools of one ask, nothing more of that answer runs or is heard (`S.enough`): she once went on playing alone.
+    · `names_test.js`: two functions of one name in a file (the last one wins without a word; it broke her answers with no internet for an hour).
     · Measured on whole talks nobody had tuned her on (set i): build 65's first form 67 of 81, with the everyday lines 86 of 90.
     24.39 (versionCode 64, the night of Dec 22; he said «فريده بتتكلم من غير ماحد ينادي اسمها / ولما نناديها متردش او تتاخر فالرد /
     و سعات كتير ترد غلط / و بتقول مع السلامه كتير و متردش علي كلامنا … عايز حل نهائي لمشكله التواصل دي … اسهر عليها»): the

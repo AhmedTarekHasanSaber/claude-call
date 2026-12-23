@@ -770,6 +770,8 @@
     const said = " " + norm((S.asks || []).slice(-5).concat(S.cur ? [S.cur.words, S.cur.asked] : []).join(" ")) + " "; if (n[1].test(said)) return "";
     S.unasked = (S.unasked || 0) + 1; tl("unasked"); log("nobody asked for " + fc.name + ": left"); return "محدش طلب ده فماتعملش. ردّي على كلامه بس، من غير ما تجيبي سيرته.";
   }
+  /** nothing after this point of her answer is heard (what is playing now goes on to its end) */
+  function endHere(live) { const a = live.ans; if (a && !a.pass && (a.cutAt == null || a.cutAt > (live.outMs || 0))) a.cutAt = live.outMs || 0; }
   async function runCalls(live, calls) {
     const u = S.cur, k = u && u.askN;
     if (hisNow(live)) {   // asked before his turn was over: nothing moves until it is, and not at all if he went on
@@ -777,6 +779,10 @@
       if (S.live !== live || (u && u.askN !== k)) return;
       if (S.waitAt) S.waitAt = Date.now();
     }
+    // Dec 23: a joke told, then her stay_quiet, then a game nobody asked for and «ها أحط فين؟» to herself, a tool after a tool: once she chose to be
+    // quiet, or at the fourth round of tools of one ask, nothing more runs and nothing more is heard of this answer
+    const over = u && (u.hushed === k && k != null || (u.rounds = u.roundsOf === k ? (u.rounds || 0) + 1 : 1) > 3); if (u) u.roundsOf = k;
+    if (over) { tl("enough"); S.enough = (S.enough || 0) + 1; endHere(live); sendJs(live, { toolResponse: { functionResponses: calls.map((fc) => Object.assign({ id: fc.id, name: fc.name, response: { result: "كفاية كده: ماتقوليش حاجة تاني دلوقتي." } }, anytime(live) ? { scheduling: "SILENT" } : {})) } }); return; }
     S.toolBusy = (S.toolBusy || 0) + 1; if (u) u.tools += calls.length; tl("tool");
     let out = [];
     try {
@@ -2250,7 +2256,7 @@
   async function runTool(fc) {
     // «يا فريدة بابا نايم»: called by her name she always answers something (Dec 23: she kept quiet on it), told so once
     if (fc.name === "stay_quiet" && S.cur && !S.cur.noQuiet && / يا فريد[هة] /.test(" " + norm(S.cur.asked || "") + " ") && !/اسكت|سكوت|هشش?|هسس?|ششش?|بطلي|كلميش|كفايه|خلاص| بس | وقفي /.test(" " + norm(S.cur.asked) + " ")) { S.cur.noQuiet = true; tl("noquiet"); return { result: "لأ، ده ليكي: نادوا عليكي باسمك. ردّي عليهم دلوقتي بصوتك في جملة واحدة كاملة." }; }
-    if (fc.name === "stay_quiet" || fc.name === "end_call" || fc.name === "reply_house") { if (fc.name === "stay_quiet") quiet("stay"); return { result: "ok، وماتقوليش حاجة.", scheduling: "SILENT", mute: true }; }   // the code ends a talk, not the model (Dec 22: no goodbyes nobody asked for)
+    if (fc.name === "stay_quiet" || fc.name === "end_call" || fc.name === "reply_house") { if (fc.name === "stay_quiet") { quiet("stay"); if (S.cur && S.cur.askN != null && S.live && S.live.spoke) { S.cur.hushed = S.cur.askN; endHere(S.live); } } return { result: "ok، وماتقوليش حاجة.", scheduling: "SILENT", mute: true }; }   // the code ends a talk, not the model (Dec 22: no goodbyes nobody asked for)
     if (GAMES.includes(fc.name)) S.playAt = Date.now();   // a game: he gets more time to answer
     const said = fc.name; fc = T() && T().unfold ? T().unfold(fc) : fc;   // her 13 short tools → the handlers they stand for
     const a = fc.args || {};
