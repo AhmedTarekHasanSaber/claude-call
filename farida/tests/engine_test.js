@@ -138,7 +138,7 @@ it("a tool answered and she said nothing: its answer again with his own words, o
   W.say("النت عامل ايه", 1200, -31); await W.run(8000); same(W.G.turns.length, 5, "what he asked to know is told all the same, once"); same(W.S.state, "open", "and the talk goes on");
 }, ["words"]);
 it("she says it is done and called nothing: told to do it, once; a question back, a joke or a talk about it: never", async () => {
-  const W = await home(); let k = 0; const said = ["بعته أشغل يوتيوب على الماك", null, "حاضر", "حاضر", "بعته من شوية ولسه مردش", "أقفل الراوتر كمان؟"]; W.G.toolBack = () => ({ ms: 400, sec: 0 });
+  const W = await home(); W.S.tune = Object.assign({}, W.S.tune, { house: false }); let k = 0; const said = ["بعته أشغل يوتيوب على الماك", null, "حاضر", "حاضر", "بعته من شوية ولسه مردش", "أقفل الراوتر كمان؟"]; W.G.toolBack = () => ({ ms: 400, sec: 0 });
   W.G.answer = () => { const x = said[k++]; return x === null ? { ms: 500, tools: [{ name: "send_command", args: { command: "شغل يوتيوب" } }], sec: 0 } : { words: x, ms: 500, sec: .9 }; };
   const s = call(W, "فريدة شغلي يوتيوب على الماك", 1700); await W.run(8000);
   same(W.G.turns.length, 2, "told once"); const x = W.G.turns[1]; ok(x && /^\([\s\S]{3,}\)\n\n[\s\S]*شغلي يوتيوب على الماك/.test(x.all), "that nothing happened, then his words: " + (x && x.all.slice(0, 140))); same(W.N.posts.filter((q) => /farida\/cmd/.test(q.u)).length, 1, "and the house got it, once"); void s;
@@ -248,7 +248,7 @@ it("her answer was already there when his turn ended: no cushion on top of it", 
 it("he takes a breath in the middle of what he wants: one answer, to all of it, and no tool on half of it", async () => {
   const W = await home(); let ran = []; W.win.Fx = W.win.Fx || {}; W.G.answer = (t) => /النور/.test(t) ? { words: "أهو", ms: 900, sec: 1 } : { ms: 300, tools: [{ name: "send_command", args: { text: "شغل" } }], sec: 0 }; W.onPost = (p) => { if (/farida\/cmd/.test(p)) ran.push(p); };
   call(W, "فريدة شغليلي", 900, -30, { sure: true }); W.later(() => W.say("النور اللي في الصالة", 1500, -30), 900 + 700); await W.run(9000);
-  const l = W.G.turns.map((t) => t.text); same(l[l.length - 1], "فريدة شغليلي النور اللي في الصالة", "all of it"); same(W.aloud().ids.length, 1, "one answer is heard"); same(W.S.sentCmds.length, 0, "nothing was sent to the house on half a sentence");
+  const l = W.G.turns.map((t) => t.text); same(l[l.length - 1], "فريدة شغليلي النور اللي في الصالة", "all of it"); same(W.aloud().ids.length, 1, "one answer is heard"); same(W.S.sentCmds, ["شغليلي النور اللي في الصالة"], "the house gets the whole of it, once, never half a sentence");
 }, ["words"]);
 it("kept quiet before his turn was even over: it counts all the same", async () => {
   const W = await home(); W.G.answer = (t, ws, k) => (k === 1 ? { words: "تلاتة", ms: 600, sec: .8 } : { ms: 200, tools: [{ name: "stay_quiet", args: {} }], sec: 0 }); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(5500);
@@ -338,6 +338,25 @@ it("the line beside his words: only her name, what she has to say for him, a fee
 it("«قولي لماما الأكل حلو» is hers to say: never sent to the house", async () => {
   const W = await home(); let k = 0; W.G.answer = () => (++k > 1 ? { words: "ماشي يا باشا أهو", ms: 500, sec: 1 } : { ms: 600, tools: [{ name: "send_command", args: { command: "قولي لماما إن الأكل حلو" } }], sec: 0 }); W.G.toolBack = (fr) => { W.back = JSON.stringify(fr); return { words: "يا ماما الأكل حلو أوي", ms: 500, sec: 1 }; };
   call(W, "فريدة قولي لماما إن الأكل حلو", 1500, -30, { sure: true }); await W.run(8000); same(W.N.posts.filter((p) => /farida\/cmd/.test(p.u)).length, 0, "not sent"); ok(/مش للبيت/.test(W.back || ""), "told: " + W.back); ok(W.aloud().n > 0, "she says it");
+}, ["words"]);
+it("«يا فريدة اقفلي التلفزيون»: the tablet sends it itself, once, and she says so at once", async () => {
+  const cmds = (W) => W.N.posts.filter((p) => /farida\/cmd/.test(p.u)).map((p) => p.body.text);
+  let W = await home(); W.G.answer = () => ({ words: "بعته للبيت يا باشا، التلفزيون هيقفل.", ms: 1100, sec: 1.8 });
+  let s = call(W, "يا فريدة اقفلي التلفزيون", 1500, -30, { sure: true }); await W.run(8000); same(cmds(W).length, 1, "sent once: " + cmds(W)); ok(/اقفلي التلفزيون/.test(cmds(W)[0]) && !/فريدة/.test(cmds(W)[0]), "his words, without her name: " + cmds(W)[0]);
+  ok(/التابلت بعته للبيت/.test(W.G.turns[0].all), "she is told it was sent"); same(W.G.turns.length, 1, "asked once: " + W.S.tl.join("|")); ok(W.aloud(s.to).n > 0, "she says so");
+  // she calls her tool all the same: still once
+  W = await home(); let k = 0; W.G.answer = () => (++k > 1 ? { words: "بعته يا باشا أهو", ms: 500, sec: 1 } : { ms: 1300, tools: [{ name: "send_command", args: { command: "اقفلي التلفزيون" } }], sec: 0 }); W.G.toolBack = () => ({ words: "بعته للبيت يا باشا.", ms: 400, sec: 1 });
+  call(W, "يا فريدة اقفلي التلفزيون", 1500, -30, { sure: true }); await W.run(8000); same(cmds(W).length, 1, "her tool too: once all the same: " + cmds(W));
+  // in the middle of a talk, her name not said: hers to judge, with her tool
+  W = await home(); W.G.answer = () => ({ words: "أيوه يا باشا أنا معاك", ms: 900, sec: 1 }); call(W, "فريدة إزيك", 1100, -30, { sure: true }); await W.run(4500); W.say("اقفلي التلفزيون", 1200, -28); await W.run(5000);
+  same(cmds(W).length, 0, "no name in it: not sent by the tablet"); ok(!/التابلت بعته/.test(W.G.turns[W.G.turns.length - 1].all), "and she isn't told it was");
+  // the router: never by itself
+  W = await home(); W.G.answer = () => ({ words: "متأكد يا باشا؟", ms: 900, sec: 1 }); call(W, "يا فريدة اقفلي الراوتر", 1300, -30, { sure: true }); await W.run(5000); same(cmds(W).length, 0, "the router: never");
+}, ["words"]);
+it("Google's first message is a second of her: she is heard as soon as it comes, no cushion before it", async () => {
+  const W = await home(); W.G.answer = () => ({ ms: 1000, say: [["القمر بعيد أوي يا باشا.", 2600]] });
+  const s = call(W, "فريدة هو القمر بعيد", 1300, -30, { sure: true }); await W.run(7500); const x = W.heardAloud.filter((y) => y.t0 >= s.to)[0], asked = W.G.turns[0].at;
+  ok(x, "heard"); ok(x.t0 - asked <= 1000 + 160 + 80, "first sound " + Math.round(x.t0 - asked) + " ms after the ask (Google's own 1000, the speaker's 160)"); same(W.S.live.gaps || 0, 0, "and no gap");
 }, ["words"]);
 it("nothing but goodbyes from her, three times: she isn't asked a fourth time, and his next words are answered at once", async () => {
   const W = await home(); W.keep = true; W.G.answer = () => ({ ms: 1100, say: [["مع السلامة", 600]] });

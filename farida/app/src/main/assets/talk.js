@@ -634,10 +634,12 @@
   function letOut(live) {
     if (!live || S.live !== live || S.gated || S.doubt || !live.begun || hisNow(live)) return;
     const l = S.held.splice(0), u = S.toHear, now = Date.now();
-    // the cushion is there for sound that comes late; what waited here for the end of his turn is a cushion already
+    // the cushion is there for sound that comes late; what waited here for the end of his turn is a cushion already, and so is Google's first message
+    // (Dec 23, 16 answers of 16: .96 s of her at once, the rest close behind): she is heard .06 s after it came
     const have = l.reduce((a, p) => a + p.length / 24000, 0), c = live.cushion; if (have > .15) live.cushion = Math.max(.06, c - have);
     l.forEach((p, i) => { live._playPcm(p); if (!i && live.cushion < c) live.cushion = c; });
     if (l.length && live.doneSoon) { live.doneSoon = false; setTimeout(() => { if (S.live === live) herTurnDone(live); }, live.remainingMs + 200); }   // it was whole before it could be heard
+    if (l.length && S.cur) houseDo(S.cur);
     if (l.length && u) { S.toHear = null; tl("aloud"); latAdd("r", now - S.hearFrom); if (u.first) latAdd("a", now - S.openedAt); }
   }
   function connectLive(live) { try { localStorage.removeItem("liveModel"); } catch (e) {} return live.connect(); }   // her own order of voices, not the last one that worked
@@ -721,7 +723,7 @@
       }
       S.waitAt = 0;   // she had nothing more to say about it
     }
-    if (live.words && u && u.asked && d.spoke && !d.skip && !u.tools && !u.told && !S.turn && !S.waitAt && !S.toolBusy && !S.doubt && emptyPromise(u.asked, said) && !(/صو?ر/.test(bare(u.asked)) && Date.now() - (S.photoAt || 0) < 15000)) {   // said, not done: told to do it, once
+    if (live.words && u && u.asked && d.spoke && !d.skip && !u.tools && !u.told && !u.toHouse && !S.turn && !S.waitAt && !S.toolBusy && !S.doubt && emptyPromise(u.asked, said) && !(/صو?ر/.test(bare(u.asked)) && Date.now() - (S.photoAt || 0) < 15000)) {   // said, not done: told to do it, once
       u.told = true; S.empty = (S.empty || 0) + 1; S.waitAt = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0; tl("empty"); log("she said it was done and called nothing: told to do it");
       return put(live, DOIT + u.asked);
     }
@@ -945,13 +947,14 @@
     if (u.asked && (u.at1 ? true : sameWords(u.asked, txt))) {   // she is answering it
       if (soon) return;
       if (u.mute && u.mute === u.askN) { u.mute = 0; return blank(live, u) || quiet("nowords"); }   // … with nothing, while he was still in his turn
-      if (done) goOn(live); return;
+      if (done) { u.toHouseOk = true; goOn(live); houseSoon(u); } return;
     }
     if (u.asked) { S.fixes = (S.fixes || 0) + 1; tl("fix"); } u.asked = txt; u.tailN = 0; S.asks = (S.asks || []).concat(txt).slice(-6); u.askN = (u.askN || 0) + 1; u.askAt = Date.now();
     const nt = takeNotes(), over = !!(live.asked || live.busy); S.held = []; live.doneSoon = false; goOn(live, true);
     live.asked = true; S.msgs0 = live.msgs || 0; if (!soon) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } tl(soon ? "soon" : "ask");
     // the very same words broke Google's line 6 times of 6 (Dec 23, «أنا زعلانة»: 1011), anything else around them never did
     put(live, (nt ? nt + "\n\n" : "") + beside(u, txt) + (S.brokeOn && sameWords(S.brokeOn, txt) ? "(الخط قطع لحظة ورجع. ردّي على آخر حاجة اتقالتلك عادي:)\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt), over);
+    u.toHouseOk = done; if (done) houseSoon(u);
   }
   /** nobody spoke in it (a cough, a door, a laugh): she goes on as if nothing was */
   function nothingSaid(u, live) {
@@ -2149,9 +2152,21 @@
   }
   /** what the tablet knows for certain about his question, or the one line of what to do for it (sure.js), before his words */
   const sureLine = (txt) => { const l = window.FaridaSure ? FaridaSure.of(txt) : ""; if (l) S.sures = (S.sures || 0) + 1; return l ? l + "\n\n" : ""; };
+  /** a plain request to the house, said to her by name: the tablet sends it itself (sure.js house: why), with his final words, once */
+  function houseAsk(u, txt) {
+    const c = window.FaridaSure && FaridaSure.house && S.tune.house !== false ? FaridaSure.house(nameRight(txt)) : ""; if (!c || !(u.first && S.openWhy === "her name") && !nameIn(nameRight(txt))) return "";
+    const mine = tabletAsk(c); return S.doubt || (mine && mine !== "cartoon") ? "" : c;
+  }
+  /** sent when her answer begins to be heard (he had the time to go on: «شغلي التلفزيون… على قناة سي بي سي»، «لا خلاص»), a second and a half after his words at the latest */
+  function houseSoon(u) { if (!u.toHouse || u.house) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
+  function houseDo(u) {
+    const c = u.toHouse; if (!c || u.house || !u.toHouseOk || S.cur !== u || S.turn) return; u.house = c; tl("house"); log("a request to the house, sent by the tablet");
+    tool({ name: "send_command", args: { command: c } }).then((r) => { const t = String((r && r.result) || r || ""); if (!/^اتبعت/.test(t) && t !== (window.FaridaVoice || {}).CMD_DUP) tell("(الطلب اللي قلتي إنك بعتيه ماوصلش للبيت: " + t.slice(0, 200) + " قوليله كده في جملة.)", "house"); }).catch(() => {});
+  }
   /** the one line that goes before his words: only her name was said; a look he asked for; what she has to say or do for it; a feeling her face shows by itself */
   function beside(u, txt) {
     const w = nameRight(txt).replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x && x !== "يا"); if (w.length && w.every(nameIn)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
+    if ((u.toHouse = houseAsk(u, txt))) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
     const l = lookAsked(u, txt); return (l && !/^\(وشك حاسس/.test(l) ? "" : sureLine(txt)) || l;
   }
   function makeFaces(style) {

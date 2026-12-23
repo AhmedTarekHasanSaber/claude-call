@@ -152,13 +152,23 @@
     if (/ سنه (?:كام|ايه) /.test(t) && !/ (?:عندك|عندي|عنده|عندها|عمرك|عمري|عمره|اتولد\S*) /.test(t)) return "إحنا في سنة ألفين " + num(now.getFullYear() - 2000) + ". قوليهاله في جملة كاملة.";
     return "";
   }
+  // ---- a plain request to the house («يا فريدة اقفلي التلفزيون»): the tablet sends it by itself, as it does her looks (looks.js). Told to call
+  //      her tool, Google's voice did and then said nothing in half of them (Dec 23: 13 of 24), or said «بعته» with no tool behind it (1 in 40)
+  const VERB = "(?:شغلي|شغليلي|شغليلنا|شغل|اقفلي|اقفليلي|قفلي|قفليلي|اقفل|افتحي|افتحيلي|افتح|اطفي|طفي|طفيلي|اطفيلي|ولعي|ولعيلي|نوري|علي|عليلي|وطي|وطيلي|هاتي|هاتيلي|هاتيلنا|غيري|غيريلي|وقفي|حطي|حطيلي|تشغلي|تقفلي|تفتحي|تطفي|تولعي|توطي|تعلي|تجيبي|تغيري|توقفي)";
+  const ITEM = / (?:ال|لل|عال|بال)?(?:تلفزيون|تليفزيون|تلفزيونات|نور|انوار|اضاءه|لمبه|لمبات|اباجوره|تكييف|مكيف|مروحه|سخان|دفايه|راديو|يوتيوب|نتفليكس|بليكس|شاهد|قناه|قنوات|مسلسل|لابتوب|لاب|لاب توب|ماك|كمبيوتر|بلوتوث|ستاره|شاشه) | ياسمينا | mbc | cbc | سي بي سي | ام بي سي /;
+  const HEAD = new RegExp("^(?: (?:يا|فريده|لو|سمحتي|سمحت|من|فضلك|بليز|ممكن|طب|طيب|يلا|بقي|بقا|معلش|حبيبتي))* " + VERB + " "), NOHOUSE = / (?:راوتر|روتر|سيرفر|nas|ناس|نت|انترنت|واي|وايفاي|كاميرا|كاميرات|الكاميرات|الكاميرا|كرتون|كارتون|صوتك|وشك|عينيكي|شاشتك|عندك|تابلت|التابلت|مش|بلاش|ليه|ازاي|ايه|امتي|مين|كام|هو|هي|قال|قالت|بيقول|بتقول|فاضل|نسيت|مكتب|المكتب|باب|الباب|موبايل|الموبايل|بعد|كمان ساعه|كمان نص|الساعه|بتاعتك|بتاعك|لا|خلاص|سيبي|سيبيه|سيبيها|استني|ولا|اقولك|وبعدين|لو) /;
+  /** his words when they are plainly one request for the house's own things, without her name and the polite words; or "" */
+  function house(text) {
+    const t = flat(text), w = t.trim().split(" "); if (w.length < 2 || w.length > 12 || !HEAD.test(t) || !ITEM.test(t) || NOHOUSE.test(t)) return "";
+    return String(text).replace(/[«»"؟?!.،,]/g, " ").replace(/\s+/g, " ").trim().replace(/^(?:(?:يا\s+)?فريد[ةه]|لو سمحتي|لو سمحت|من فضلك|بليز|ممكن|طب|طيب|يلا|بق[ىي]|معلش)(?:\s+|$)/g, "").replace(/^(?:(?:يا\s+)?فريد[ةه]|ممكن|لو سمحتي)\s+/, "").replace(/\s+(?:يا\s+)?فريد[ةه]$/, "").replace(/\s+(?:لو سمحتي|من فضلك|بليز)$/, "").trim();
+  }
   function of(text, when) {
     const t = flat(text), w = t.trim().split(" "), now = when || new Date(); if (!w[0]) return "";
     let s = "";
     try { s = time(t, now) || month(t, now) || date(t, now) || prayer(t, now) || weather(t, now) || feast(t, now); if (!s) { const d = DO.find((x) => x[0](t, w)); if (d) s = d[1](t, now); } } catch (e) { s = ""; }
     return s ? "(" + s + ")" : "";
   }
-  W.FaridaSure = { told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { turn = lively = -1; at = livelyAt = 0; } };
+  W.FaridaSure = { house, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { turn = lively = -1; at = livelyAt = 0; } };
 
   // ---- and in the line she starts a talk with («دلوقتي: …»): the weather and all of today's prayers (her instructions say they are there)
   const ar = (n) => String(n).replace(/\d/g, (x) => "٠١٢٣٤٥٦٧٨٩"[x]), hm = (d) => ar((d.getHours() % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0"));

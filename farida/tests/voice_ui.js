@@ -264,7 +264,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await page.evaluate(() => { Talk.S.backoffTry = Date.now(); });   // her name may try once a minute (build 23): that one is used
   const n1 = (await socks(page)).filter((w) => !w.pen).length;
   await silenceFor(page, 600); await feed(page, 'speech', 900); await silenceFor(page, 2500);
-  check((await socks(page)).filter((w) => !w.pen).length === n1, 'no session while backing off');
+  check((await socks(page)).filter((w) => !w.pen).length === n1, 'no session while backing off: ' + JSON.stringify([(await socks(page)).filter((w) => !w.pen).slice(n1).map((w) => Object.keys(w).slice(0, 8).map((k) => k + ':' + String(w[k]).slice(0, 60))), await page.evaluate(() => [Talk.S.offWhy, Talk.S.offUntil - Date.now(), Talk.state, Talk.S.logs.slice(-14)])]));
   await rest(); await page.waitForTimeout(1200);   // the minute is over and the voices rested
   await tapOpen(); await until(page, () => Talk.S.offUntil > 0);
   const b2 = await state();
