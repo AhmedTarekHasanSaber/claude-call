@@ -19,8 +19,9 @@
 //  - not seen live (a talk, a drawing…): the event on ONE split screen, every camera on one clock, the very file
 //    the TV gets ("mix", made by the NAS in about a minute); the clips one by one only when it can't be had.
 // It waits while she is paused, talking, on another screen, busy (a drawing, the lamp, a photo, a timer's card, an
-// animation, a moment, the morning card, the gift) and, but for the live cameras, in prayer's calm minutes; asleep at night or in a dark room she
-// stays asleep and it waits; by day she is woken for it (and put back to sleep after, when it was us who woke her).
+// animation, a moment, the morning card, the gift) and, but for the live cameras, in prayer's calm minutes; asleep at night she stays asleep and it
+// waits; by day she is woken for it (and put back to sleep after, when it was us who woke her), in a dark room too, like the TV: only a still or a
+// card waits for the light.
 // No sound at all (her waking chirps are hushed for it). Her tool show_camera_event {} shows the last one again; her
 // prompt gets today's events (at home, or with his face). localStorage "seenCam": the cursor, the ids shown (100 at
 // most), today's counters. Never a link or a key in a log. Plain ES5, one IIFE, no interval of its own; loading it never
@@ -495,7 +496,9 @@
     if (nowMs() < hisUntil) { live.st = "no"; return null; }
     return Date.now() - live.heard <= CFG.liveFreshMs ? live : null;   // (old news: the next answer says)
   }
-  function sleepWhy() { return !asleepNow() ? "" : night() ? "night" : roomDark() ? "dark" : ""; }
+  /** why she stays asleep and it waits: at night; what can wait for the light (`still`), in a dark room by day too. (Dec 23 15:40: the room's light
+   *  was off, the TV came on by itself for the event and the tablet didn't: «انا عايزها تبقي بنفس الطريقه») */
+  function sleepWhy(still) { return !asleepNow() ? "" : night() ? "night" : still && roomDark() ? "dark" : ""; }
   function mixOf(g) { var m = g ? mixes[g.key] : null; return m && m.is === "ready" ? m : null; }
   function mixAsk(key) {
     var m = mixes[key], t = Date.now();
@@ -553,7 +556,7 @@
       trim();
       absorb();
       var w = liveWants(), b = "";
-      if (w) {   // an event is on: every camera live, now (asleep at night or in the dark she stays asleep, as ever)
+      if (w) {   // an event is on: every camera live, now (asleep at night she stays asleep; by day a dark room holds nothing back)
         b = blocked(true) || sleepWhy();
         if (b) { setWait(b); return; }
         startLive(w, why);
@@ -572,7 +575,7 @@
       var act = decide(g);
       if (!act) { setWait("his face"); return; }
       b = blocked();
-      var sl = sleepWhy();   // she stays asleep at night and in the dark; by day she is woken (below)
+      var sl = sleepWhy(act !== "video");   // by day she is woken for it (below)
       if (act === "video" && b !== "hidden" && !sl && mixWait(g)) { setWait(b || "split screen"); return; }   // (it is made while she talks, too)
       if (b) { setWait(b); return; }
       if (sl) { setWait(sl); return; }

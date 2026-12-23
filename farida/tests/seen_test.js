@@ -1098,7 +1098,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     pg.hide(); await wait(30);
     noErr(pg, "no split screen");
   }
-  {   // it waits its turn: a talk, a drawing, asleep at night, a dark room; by day over her sleep without waking her
+  {   // it waits its turn: a talk, a drawing, asleep at night; by day over her sleep without waking her, in a dark room too
     const pg = page(), { P, S, nas, nat, T } = pg;
     nas.knows = true;
     await pg.poll();
@@ -1114,10 +1114,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     pg.ctx.Draw = { busy: false };
     T.asleep = true; pg.R.state = "dark";
     S.consider("test");
-    eq([nat.cams.length, S.state().why], [0, "dark"], "asleep in a dark room: she stays asleep");
-    pg.R.state = "light";
-    S.consider("test");
-    eq([nat.cams, T.asleep, T.wakes], [[w], true, []], "asleep by day: the cameras come up over her sleep, she isn't woken");
+    eq([nat.cams, T.asleep, T.wakes], [[w], true, []], "asleep by day, the room's light off (Dec 23 15:40: the TV came on by itself, she stayed dark): the cameras come up over her sleep, she isn't woken");
     P.emit("pause");
     pg.tick(40000);
     nat.camsResult = over(w); nas.off();
@@ -1130,6 +1127,24 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     await pg.poll();
     eq([nat.cams.length, S.state().why, S.nextMs()], [1, "night", 60000], "asleep at night: nothing comes up");
     noErr(pg, "its turn");
+  }
+  {   // not seen live, by day in a dark room: its split screen comes too (the TV plays it), and she sleeps on after it; a still waits for the light
+    const pg = page(), { P, S, nas, nat, T } = pg;
+    nas.knows = true;
+    await pg.poll();
+    T.asleep = true; pg.R.state = "dark";
+    const e = nas.add("البوابة", 30, { vid: true, from: 0, till: 9 });
+    nas.mix[e] = { is: "ready", till: 33 };
+    await pg.poll(); await wait(60); await pg.poll(); await wait(60);
+    eq([T.wakes, nat.clips.length, nat.clips.length && JSON.parse(nat.clips[0]).items[0].all], [["camera"], 1, true], "every camera on one screen, in the dark too");
+    P.emit("pause");
+    nat.result = JSON.stringify({ ids: [e], ok: true, why: "end", played: 1, at: Date.now() });
+    P.emit("resume"); await wait(80);
+    eq([T.asleep, T.sleeps], [true, ["camera"]], "and back to sleep after it");
+    nas.add("الجراج", 1000);   // (too old for a video: its still)
+    await pg.poll(); await wait(30);
+    eq([P.shown(), S.state().why, T.asleep], ["", "dark", true], "a still waits for the light");
+    noErr(pg, "dark by day");
   }
   {   // over while she talked: its split screen after the talk (made meanwhile)
     const pg = page(), { S, nas, nat, T } = pg;

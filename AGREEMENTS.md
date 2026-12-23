@@ -1994,6 +1994,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.52 (versionCode 77, Dec 23, his «الكاميرات مش بتطلع علي farida tablet زي التلفزيون / انا عايزها تبقي بنفس الطريقه»): BY DAY A DARK ROOM HOLDS THE CAMERAS BACK NO
+      MORE. The second real event (15:40): the TV was off, came on by itself for it and went off after; the tablet's room had its light off, she was asleep and stayed
+      dark, by an old rule of mine and not of his. Now, 6:00 to 23:00, asleep in the dark or not: the live cameras come up over her sleep (she isn't woken and sleeps on
+      after), and so does the event's split screen when it wasn't seen live; only a still or a card waits for the light. At night (23:00-6:00) asleep she still stays
+      asleep, and a screen he turned off by the power button shows nothing at any hour. Test: `seen_test.js` 4 and 11.
     24.51 (versionCode 76, Dec 23, his «ولما نناديها متردش او تتاخر فالرد»): HER PAGE STOOD STILL AT EVERY LOOK. Measured on the tablet by 24.50's probe: with somebody in
       front the page stopped for more than 0.1 s 155 times in 95 s, up to 1.4 s, and a small question to the NAS in the house took 0.1-0.9 s. The reason (mine, since build
       14): each model (a face, a hand, her name's sound) was asked by the page itself (`FaridaNative.onnxRun`), and a page that asks Java stands still till the answer comes;
@@ -2074,8 +2079,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       A touch makes it his: it stays two minutes after his last touch too. ✕ / back / «اقفلي الكاميرات» = that event is done and nothing comes up by itself for 3 minutes.
     · What he saw live isn't shown again after it. Not seen live (a talk, a drawing) → the event on ONE split screen, every camera on one clock: the very file the
       TV gets (`&mix=<id>` → `/farida/event/<id>-all.mp4`, home Wi-Fi only), made while she talks; the clips one by one only when it can't be had.
-    · Her clock or weather up: the cameras come over it. It waits for a talk, a drawing, a game, a timer's card. Asleep at night / in the dark: she stays asleep (as before); asleep by
-      day: they come up over her sleep and she isn't woken. Away from home: stills only, with his face, as before.
+    · Her clock or weather up: the cameras come over it. It waits for a talk, a drawing, a game, a timer's card. Asleep at night: she stays asleep (as before); asleep by
+      day, in a dark room too since 24.52: they come up over her sleep and she isn't woken. Away from home: stills only, with his face, as before.
     · She is asked for «آخر حد» while an event is on: the live cameras; after it: the split screen. Heartbeat `sn`: g got, l live, m split screens, v clips, s stills, c cards, f failed.
     · In the same build: after a hello of hers that nobody answered she says nothing more (his morning line used to follow it: «صباح الخير» twice);
       what waits for his call keeps waiting. Test: `faces_ui.js` 3.

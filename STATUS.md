@@ -264,6 +264,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
 - She never stays closed (Dec 23, builds 71-72, AGREEMENTS 24.46-24.47): the tablet's own Whisper had ended her process (3-7 GB); now
   it never runs inside it, and `App.java` / `Keep.java` / `KeepService` / the bell / `TsService.watch` bring her back whatever ends her.
   Her black box says why: `house farida logs` («last run: …»). Test: `keep_test.js`.
+- The cameras on the tablet: by day they come up in a dark room too, over her sleep, like the TV (build 77, Dec 23, AGREEMENTS 24.52; `sleepWhy` in `seen.js`).
 - Her models run off the page (build 76, Dec 23, AGREEMENTS 24.51): `Onnx.line` ↔ `faces-worker.js` over a message port; faces `ort: line` in `house farida
   state` (`native` = it fell back into the page: she is slower then, `err` says why). Slow again? `house farida selftest still` first (who keeps the page busy),
   then `selftest net` (her line to Google beside the NAS's own).
