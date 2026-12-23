@@ -2338,7 +2338,7 @@
     function usageView() {
       let u = UsageCache.get() || (d && d.usage) || null;   // null: the NAS hasn't sent numbers yet (it was updating): say so, never a page of zeros
       const PER = [["today", "النهارده"], ["week", "الأسبوع ده"], ["month", "الشهر ده"]];   // the week from Sunday (he asked, Dec 12; was «امبارح»)
-      let per = localStorage.getItem("usePer") || "today", open = null; if (per === "yday" || per === "day") per = "week";
+      let per = localStorage.getItem("usePer") || "today", open = null, uview = localStorage.getItem("useView") === "apps" ? "apps" : "devs", openApp = null; if (per === "yday" || per === "day") per = "week";
       // a tap on a day's bar (he asked, Dec 12): that day's numbers from the NAS, shown like a period (per "day")
       let pick = null, dayMap = null, chartX = null;
       const dayLab = () => pick ? new Date(pick + "T12:00").toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "numeric" }) : "";
@@ -2393,6 +2393,23 @@
           return `<div class="usmix"><div class="usct"><b>راح في إيه</b><small>${PERX().find((x) => x[0] === per)[1]}</small></div>
             <div class="catbar big">${ent.map(([c, v]) => `<i style="width:${(v / all * 100).toFixed(1)}%;background:${CAT[c][1]}"></i>`).join("")}</div>
             <div class="catleg">${ent.map(([c, v]) => `<span class="${c === "update" || c === "backup" ? "waste" : ""}"><i style="background:${CAT[c][1]}"></i>${CAT[c][0]} <b>${sz(v)}</b> <small>${Math.round(v / all * 100)}٪</small></span>`).join("")}</div></div>`; };
+        // Dec 23 («عايز زرار يخليني اعمل سويتش بين استهلاك الاجهزه و ال apps»): the same numbers summed by app / site over
+        // every device; a tap shows which devices used it, each with «اوقفه»
+        const appsList = () => {
+          const by = {};
+          list.forEach((e) => { const [tot, labs] = e[per]; let known = 0;
+            labs.forEach(([l, mb]) => { known += mb; const a = by[l] = by[l] || { l, mb: 0, devs: [] }; a.mb += mb; a.devs.push([e, mb]); });
+            if (tot - known >= 1) { const a = by["\u0000rest"] = by["\u0000rest"] || { l: "لسه مش متصنف", mb: 0, devs: [], rest: true }; a.mb += tot - known; a.devs.push([e, tot - known]); } });
+          const apps = Object.values(by).sort((x, y) => (x.rest - y.rest) || y.mb - x.mb), big = apps.length ? Math.max(...apps.map((a) => a.mb)) : 1;
+          return `<div class="card">${apps.map((a) => { const on = openApp === a.l, c = a.rest ? "var(--k-other)" : CAT[catOf(u, a.l)][1];
+            a.devs.sort((x, y) => y[1] - x[1]);
+            return `<button class="row usrow usapp${on ? " on" : ""}" data-app="${esc(a.l)}"><div class="ri"><b>${esc(a.l)}</b>
+              <small>${a.rest ? "" : esc(CAT[catOf(u, a.l)][0]) + " · "}${a.devs.length === 1 ? esc(a.devs[0][0].name) : "على " + a.devs.length + " أجهزة: " + a.devs.slice(0, 2).map((x) => esc(x[0].name)).join("، ")}</small>
+              <div class="usbar"><i style="width:${Math.max(3, Math.round(a.mb / big * 100))}%;background:${c}"></i></div></div><span class="usz norm"><b>${sz(a.mb)}</b><small>${PERX().find((x) => x[0] === per)[1]}</small></span></button>
+              ${on ? `<div class="usdet">${a.devs.map(([e, mb]) => `<div class="usl"><div class="ri"><b><span class="usamt" style="--k:${c}">${sz(mb)}</span>${esc(e.name)}</b>
+                <div class="usbar"><i style="width:${Math.max(3, Math.round(mb / (a.devs[0][1] || 1) * 100))}%;background:${c}"></i></div></div>
+                ${a.rest ? "" : `<button class="opt small" data-stop="${esc(e.mac)}|${esc(a.l)}">اوقفه</button>`}</div>`).join("")}</div>` : ""}`; }).join("")}</div>`;
+        };
         const row = (e) => {
           const [tot, labs] = e[per], on = open === e.mac, known = labs.reduce((a, x) => a + x[1], 0), rest = tot - known;
           const big = labs.length ? labs[0][1] : 0, d14 = e.d14 || [];
@@ -2415,8 +2432,9 @@
           ${planBar()}
           ${mix()}
           ${chart()}
-          <div class="sec">الأجهزة · دوس على جهاز تشوف راح في إيه</div>
-          ${list.length ? `<div class="card">${list.map(row).join("")}</div>` : `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>`}
+          <div class="chips usview">${[["devs", "الأجهزة"], ["apps", "البرامج"]].map(([k, l]) => `<button class="chip${uview === k ? " on" : ""}" data-uv="${k}">${l}</button>`).join("")}</div>
+          <div class="sec">${uview === "apps" ? "البرامج والمواقع من كل الأجهزة · دوس على واحد تشوف مين استهلكه" : "الأجهزة · دوس على جهاز تشوف راح في إيه"}</div>
+          ${!list.length ? `<div class="empty">مفيش استهلاك متسجل في الفترة دي</div>` : uview === "apps" ? appsList() : `<div class="card">${list.map(row).join("")}</div>`}
           ${u.wu_blocked ? `<small class="rhint">تحديثات ويندوز ممنوعة من الراوتر · ${u.wu_blocked} عنوان اتمنع لحد دلوقتي (كل واحد ٣ أيام)</small>` : ""}
           <button class="row blkrow" id="usblk"><div class="ri"><b>${P.lock}الحاجات الممنوعة</b><small>اللي اتوقف من هنا، تحديثات ويندوز، والأجهزة اللي النت مقطوع عنها · ترجّع أي حاجة منهم</small></div><span class="chev">‹</span></button>
           <small class="rhint">الإجمالي من عدّاد الراوتر نفسه، والأسماء من المواقع اللي كل جهاز كلّمها (بتتحدّث كل ٣ دقايق).</small>
@@ -2450,6 +2468,8 @@
             .then(() => { toast("✓ اتحفظ"); return UsageCache.refresh().then((c) => { if (c) { u = c; if (m.isConnected) render(); } return c; }); })
             .catch((e) => { toast("مقدرتش أوصل للـ NAS: " + e.message); throw e; }); }); return; }
           planSheet(u.plan_gb != null ? u.plan_gb : (u.quota_gb || 0), setQ, u.topup, setT); };
+        m.querySelectorAll("[data-uv]").forEach((b) => b.onclick = () => { if (uview === b.dataset.uv) return; uview = b.dataset.uv; localStorage.setItem("useView", uview); native.vibrate(10); render(); });
+        m.querySelectorAll("[data-app]").forEach((b) => b.onclick = () => { openApp = openApp === b.dataset.app ? null : b.dataset.app; native.vibrate(10); render(); });
         m.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => { open = open === b.dataset.dev ? null : b.dataset.dev; native.vibrate(10); render(); });
         // pause a device's internet (Google Nest / Plume style): the router ends it on time by itself
         const devAct = (cmd, wait) => { toast(wait); nasDevices(cmd).then((r) => { toast(r.result || "✓");

@@ -11,7 +11,8 @@ const { chromium } = require('playwright');
     const all = [...Array(62)].map((_, i) => ymd(new Date(2026, 11, 21 - 61 + i))), vals = all.map((_, i) => 1000 + (i % 7) * 400);
     const usage = { from: '2026-12-15', updated: now, days14: all.slice(-14), house14: vals.slice(-14), daysall: all, houseall: vals, month_total_gb: 90,
       lines: [{ name: 'خط الـ 225 جيجا', on: true, gb: 225, left_gb: 118.41, unit: 0 }, { name: 'خط الـ 140 جيجا', on: true, gb: 140, left_gb: 139.97, unit: 1 }],
-      devices: [{ mac: 'n', name: 'NAS', ip: '192.168.3.10', today: [1600, [['GitHub', 900]]], week: [5000, []], month: [9000, []], d14: vals.slice(-14), dall: vals }] };
+      devices: [{ mac: 'n', name: 'NAS', ip: '192.168.3.10', today: [1600, [['GitHub', 900]]], week: [5000, []], month: [9000, []], d14: vals.slice(-14), dall: vals },
+        { mac: 'p', name: 'Phone', today: [700, [['GitHub', 300], ['YouTube', 350]]], week: [700, []], month: [700, []], d14: vals.slice(-14), dall: vals }] };
     localStorage.setItem('usageCache', JSON.stringify(usage)); localStorage.setItem('usageCacheAt', String(now * 1000));
     localStorage.setItem('newSeen', '999'); localStorage.setItem('houseHB', JSON.stringify({ t: now - 60, problems: [] }));
     const of = window.fetch.bind(window); window.fetch = async (u, o) => { if (/ntfy|\/cc\//.test(String(u))) throw new TypeError('Failed to fetch'); return of(u, o); };
@@ -42,6 +43,16 @@ const { chromium } = require('playwright');
     if (hit) errs.push('the bill-day label covers the biggest day label');
     const ip = await p.$eval('.useview .usrow[data-dev=n] .usip', (e) => e.textContent).catch(() => null);
     if (ip !== '192.168.3.10') errs.push('no IP next to the device: ' + ip);
+    // Dec 23: the devices / apps switch: GitHub summed over both devices, biggest first, a tap shows who used it
+    await p.click('.useview [data-uv=apps]'); await p.waitForTimeout(400);
+    const apps = await p.$$eval('.useview .usapp', (es) => es.map((e) => e.dataset.app + '=' + e.querySelector('.usz b').textContent));
+    if (!/^GitHub=1(\.2)? جيجا/.test(apps[0] || '') || !apps.some((x) => /^YouTube=350/.test(x))) errs.push('apps view: ' + JSON.stringify(apps));
+    await p.click('.useview .usapp[data-app=GitHub]'); await p.waitForTimeout(400);
+    const who = await p.$eval('.useview .usapp[data-app=GitHub] + .usdet', (e) => e.innerText).catch(() => '');
+    if (!/NAS/.test(who) || !/Phone/.test(who) || (await p.$$('.useview .usapp[data-app=GitHub] + .usdet [data-stop]')).length !== 2) errs.push('who used GitHub: ' + who);
+    await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-usage-apps.png') });
+    await p.click('.useview [data-uv=devs]'); await p.waitForTimeout(400);
+    if (!(await p.$('.useview .usrow[data-dev=n]'))) errs.push('back to devices did not show them');
     if (!/البيت كله/.test(s.head) || !/اسحب/.test(s.head)) errs.push('house head wrong: ' + s.head);
   }
   await p.evaluate(() => { const s = document.querySelector('.useview .usscroll'); s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(200);

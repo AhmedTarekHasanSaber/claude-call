@@ -320,6 +320,9 @@ Rules for whoever changes this project (a person or Claude):
 - Each device in the usage page shows its IP next to its name (he said Dec 22 «عايز كل جهاز يظهر جنبه ال ip بتاعه»):
   `_usage_view` adds `ip` from the NAS's `net_devices.json` (the router's leases / ARP, read only, no new writes).
   Tests: `uschart_ui.js`, `OneMachineTwoCards.test_each_device_has_its_ip`.
+- A switch «الأجهزة / البرامج» in the usage page (he said Dec 23 «عايز زرار يخليني اعمل سويتش بين استهلاك الاجهزه و ال apps»):
+  «البرامج» sums every device's items by name for the chosen period (biggest first, «لسه مش متصنف» last); a tap shows
+  which devices used it, each with «اوقفه». The choice is kept (`localStorage useView`). Test: `uschart_ui.js`.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم

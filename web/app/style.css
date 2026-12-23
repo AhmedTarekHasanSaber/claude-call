@@ -1064,3 +1064,6 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fcard .fmodes{margin-bottom:10px}
 .fcard .fgrp{padding:0 14px;margin-top:12px}
 .fqcard .fsay input{box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(var(--fg),.14);background:rgba(var(--fg),.06);color:var(--text);font:inherit;font-size:15px}
+/* Dec 23: the usage page: devices / apps switch */
+.useview .usview{padding:0;margin:14px 0 2px;gap:8px}
+.useview .usapp .usbar{margin-top:6px}
