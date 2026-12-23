@@ -2008,6 +2008,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     · A LOOK ASKED FOR IS ONLY A LOOK: once in ten she also drew a picture or opened a screen over it; that tool isn't done, she is told her
       face does it already.
     · A talk waits 45 s, as in a game, while a riddle of hers is open (`FaridaSure.asking`).
+    · THE RULES MUST LEAVE ORDINARY TALK ALONE: three hundred everyday sentences were said to them and thirty were taken wrongly («اطفي الغاز» was a
+      riddle, «سنة كام ابتدائي» the calendar's year, «اقفل التلفزيون يا ابني» an order to the house, «صوتك عالي وإنت بتغني يا …» her loudness, «كل عيد
+      وإنت طيب» the days to the feast). All thirty are in `sure_test.js` («everyday sentences the rules must leave alone»); a new rule gets its
+      near misses there too. Somebody else named («يا ماما», «يا ابني») means it isn't said to her.
+    · Birthday song: «أغنية عيد ميلاد» → «سنة حلوة يا جميل» (she made up «سنة سعيدة عليك»).
     · Counting in English is left to her: with the numbers written out for her in English she counted in Arabic.
     24.42 (versionCode 67, the same night, the round after):
     · ONE NUMBER IN A LINE (`sure.js`; test «one fact in a line»). The line beside his words said «فاضل على رمضان تمانية وأربعين يوم، يعني يوم
