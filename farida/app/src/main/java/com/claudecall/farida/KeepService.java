@@ -21,7 +21,8 @@ import android.util.Log;
  * Her foreground service (Keep): Android and the tablet's power manager end other apps before one that has it, and start
  * it again by themselves when her process ends. While he has the screen off and she is on the charger it keeps the
  * processor and the Wi-Fi awake, so the NAS still hears from her at night and a new build reaches her in the dark
- * (Updater.night); on the battery it holds nothing. She makes no sound and lights nothing here.
+ * (Updater.night); on the battery it holds nothing. She makes no sound and lights nothing here. And while she runs, the
+ * tablet's Wi-Fi is on (Wifi).
  */
 public class KeepService extends Service {
     private PowerManager.WakeLock cpu; private WifiManager.WifiLock wifi;
@@ -32,7 +33,7 @@ public class KeepService extends Service {
         try {
             final Context c = getApplicationContext();
             if (!Quit.closed(c) && (!MainActivity.interactive(c) || MainActivity.here == 0)) new Thread(() -> Updater.night(c), "night-look").start();
-            hold();
+            hold(); Wifi.look();
         } catch (Throwable t) { Log.w("Farida", "keep look: " + t); }
         ui.postDelayed(this, 10 * 60_000);
     } };
@@ -47,7 +48,7 @@ public class KeepService extends Service {
             f.addAction(Intent.ACTION_POWER_CONNECTED); f.addAction(Intent.ACTION_POWER_DISCONNECTED);
             registerReceiver(seen, f);
         } catch (Throwable t) { Diag.add("keep: " + t); }
-        hold();
+        hold(); Wifi.start(this);
         ui.postDelayed(look, 2 * 60_000);
     }
 
@@ -94,7 +95,7 @@ public class KeepService extends Service {
     }
 
     @Override public void onDestroy() {
-        ui.removeCallbacks(look);
+        ui.removeCallbacks(look); Wifi.stop();
         try { unregisterReceiver(seen); } catch (Throwable ignored) { }
         drop();
         super.onDestroy();

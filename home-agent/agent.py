@@ -8533,7 +8533,7 @@ def _farida_hb_view():
 # does it once and acks the seq on her next report.
 FARIDA_DIAG_MAX = 8 * 1024
 _FDIAG_DEV = ("v", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
-              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem")   # on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
+              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf")   # wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
 _fdiag = {"t": 0.0, "lines": collections.deque(maxlen=30), "seen": {}, "said": collections.deque(maxlen=12), "dev": {},
           "ctl": {"seq": int(time.time()), "cmd": "", "t": 0.0, "ack": 0, "ack_t": 0.0}, "lock": threading.Lock()}
 # (the count starts from the clock, so a NAS restart never reuses a number she already did)
@@ -8605,7 +8605,7 @@ def farida_diag_in(obj):
 
 def farida_ctl(cmd):
     """Queue «reload» (her page again) or «restart» (her whole app) for her next report (≤ ~2 min). → the seq."""
-    if cmd not in ("reload", "restart"): raise ValueError("reload or restart")
+    if cmd not in ("reload", "restart", "wifi"): raise ValueError("reload, restart or wifi")   # wifi: she closes the Wi-Fi once and must bring it back (build 80)
     with _fdiag["lock"]:
         c = _fdiag["ctl"]; c.update(seq=c["seq"] + 1, cmd=cmd, t=time.time())
         return c["seq"]
@@ -8721,7 +8721,7 @@ def _farida_now():
 # from him (`need`), and once over it stays two days as solved. RAM only.
 # ic: battery net mic ear speaker camera app google memory face tv update
 FPROB_KEEP, FPROB_HOLD, FPROB_PART = 48 * 3600, 330, 12 * 3600   # (what her heartbeat says must last two of them; a part that broke is open until a newer build, or 12 h without it)
-_fprob = {"open": {}, "ok": collections.deque(maxlen=24), "seen": {}, "closed": 0.0, "camf": 0.0, "cams": None, "parts": {}, "lock": threading.RLock()}
+_fprob = {"open": {}, "ok": collections.deque(maxlen=24), "seen": {}, "closed": 0.0, "camf": 0.0, "wifi": 0.0, "cams": None, "parts": {}, "lock": threading.RLock()}
 _FPROB_FILE = {"weather": "الجو", "ears": "الميكروفون", "mic-worklet": "الميكروفون", "senses": "الكاميرا الأمامية", "faces": "التعرف على الوشوش", "models": "التعرف على الوشوش", "face": "حركات وشها", "fx": "حركات وشها", "moves": "حركات وشها", "looks": "حركات وشها",
                "lamp": "حركات وشها", "sky": "السما اللي ورا عينيها", "photo": "الصور", "room": "إحساسها بنور الأوضة", "morning": "كلام الصبح", "whatsnew": "أخبار الجديد", "seen": "لقطات الكاميرات", "clips": "لقطات الكاميرات",
                "draw": "الرسم", "ink": "الرسم", "mind": "ذاكرتها", "rps": "الألعاب", "kids": "أفلام العيال", "songs": "الأغاني", "beat": "الرقص", "spot": "سماع اسمها", "namem": "سماع اسمها", "office": "معرفة المكان", "prayer": "مواعيد الصلاة",
@@ -8741,6 +8741,13 @@ def _fprob_line(line, t):
     if re.match(r"webview renderer gone|the page died|watchdog: the page never", x):
         _fprob_once("page", "app", "شاشتها وقفت ورجعت", "الصفحة اللي عليها وشها وقفت، والبرنامج فتحها تاني لوحده.", t); return
     if x.startswith("event cameras: no picture"): P["camf"] = t; return
+    m = re.match(r"wifi: (it was off|off)( \(airplane mode\))?(?:, she opened it again in (\d+) s| and it doesn't open)", x)
+    if m:   # (build 80, he said: while she runs the Wi-Fi is on)
+        P["wifi"] = 0.0 if m.group(3) else t
+        if m.group(3):
+            s = int(m.group(3)); s = _ar_span(s) if s >= 60 else "ثانية" if s < 2 else "ثانيتين" if s == 2 else f"{s} ثواني" if s <= 10 else f"{s} ثانية"
+            _fprob_once("wifi", "net", "الواي فاي اتقفل", ("وضع الطيران قفله، " if m.group(2) else "") + f"وفتحته تاني لوحدها في {s}.", t)
+        return
     if re.match(r"clips: 0 of [1-9]", x): part = _FPROB_FILE["seen"]
     elif x.startswith("page: ") or re.match(r"console error: .*(Uncaught|[A-Z][a-z]+Error\b).*\.js\b", x):   # (a file that didn't come = the net's own business, said by her state)
         if re.match(r"page: (name check|hearing|kill switch|faces: )", x): return   # (these too)
@@ -8793,6 +8800,7 @@ def _fprob_now(now):
     if mem is not None and mem < 200: out["memory"] = ("memory", "ذاكرة التابلت قربت تتملي", "ممكن أندرويد يقفلها، ولو حصل بترجع لوحدها في ثواني.", False, "الذاكرة فضيت.", FPROB_HOLD)
     nv = _farida_apk_v()
     if v and nv > v: out["update"] = ("update", "نسخة جديدة مستنية", f"النسخة {nv} جاهزة، وهتنزل لوحدها أول ما التابلت يفضى.", False, "نزلت النسخة الجديدة.", 2700)
+    if _fprob["wifi"] and str(dev.get("wf") or "").startswith(("off", "opening")) and now - _fprob["wifi"] < 24 * 3600: out["wifi"] = ("net", "الواي فاي مقفول ومش بيتفتح", "بتحاول تفتحه والتابلت مش راضي. افتحه من إعدادات التابلت.", True, "الواي فاي اتفتح.", 0)
     if _fprob["camf"] and now - _fprob["camf"] < 24 * 3600: out["cams"] = ("camera", "الكاميرات ماطلعتش على شاشتها", "حصلت حركة قدام كاميرا وشاشتها ماعرضتهاش. اتسجل عشان يتصلّح.", False, "الكاميرات طلعت على شاشتها.", 0)
     for part, x in list(_fprob["parts"].items()):
         if now - x["t"] < FPROB_PART and str(v or "") == x["v"]: out["part:" + part] = ("app", f"حاجة وقفت في {part}", "وكمّلت شغلها. اتسجلت بالتفصيل عشان تتصلّح في النسخة الجاية.", False, "ماحصلتش تاني.", 0)
@@ -9335,7 +9343,7 @@ def _farida_live(now=None):
     now, L, last = now or time.time(), _flive, float(EVLIVE.get("last") or 0)
     if not cam_set().get("event_live", True): return None
     with L["lock"]:
-        if L["try"] and 0 <= now - L["try"]["at"] < FEV_TRY: return dict(L["try"])
+        if L["try"] and -1 < now - L["try"]["at"] < FEV_TRY: return dict(L["try"])   # (its time is rounded: a few ms ahead at first)
         if last > L["last"]:   # a new start mark
             if L["id"]:   # nobody asked for a while (the tablet was off, or out): a window that would have closed before this start isn't this event's
                 clip, gap = L["clip"] or (clip_seen[0] if L["at"] + 25 <= clip_seen[0] <= last else 0), last - L["last"]
@@ -10316,6 +10324,7 @@ def farida_cmd(what):
         if what == "ears start": _ears["start"] = 0.0; ears_ensure()   # now (not 20 min after the last start); a running one stays
         elif what == "ears restart": ears_ensure(force=True)   # build 23: really made again, even while it answers (stuck)
         return json.dumps(_ears_view(), ensure_ascii=False)
+    if what == "wifi try": return f"asked (seq {farida_ctl('wifi')}): she closes the Wi-Fi once and must bring it back by herself; within 3 min: farida state, page_errors «wifi: a test»"   # build 80
     if what in ("mic on", "mic off"): return json.dumps(farida_act("mic_" + what[4:]), ensure_ascii=False)   # Dec 23: opened / closed from here, like the touch on her minutes chip
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")

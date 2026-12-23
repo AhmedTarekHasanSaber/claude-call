@@ -118,7 +118,7 @@ final class Quit {
         p.edit().putLong(AT, System.currentTimeMillis()).putInt(V, build(c)).putInt(BOOTN, bootN(c)).putLong(BOOT, bootAt())
                 .remove("ask_t").commit();   // no update question waiting for AutoTap either
         try { Keep.closedMark(c).createNewFile(); } catch (Throwable t) { Log.w(TAG, "quit mark: " + t); }   // for ":ts" (it never reads her settings)
-        Keep.stop(c);   // build 72: her service, her ten minutes' bell
+        Keep.stop(c); Wifi.stop();   // build 72: her service, her ten minutes' bell; build 80: the Wi-Fi's switch, and airplane mode's, are his again
         BlackBox.why("closed by him (kill switch)");
         String home = notHome(c), tap = autoTapOff(c);
         cancelRestart(c);

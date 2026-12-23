@@ -2040,6 +2040,17 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.59 (versionCode 80, Dec 23, his «اتاكد دايما ان الواي فاي مفتوح و لو اتقفل مجرد مافريده شغاله لازم يتفتح تاني / لو مطفيه مش مشكله / لكن لو برنامج فريده مفتوح
+      لازم واي فاي»): WHILE SHE RUNS THE TABLET'S WI-FI IS ON (`Wifi.java`, started and stopped by `KeepService`). What he had seen: opened at 20:01 with the Wi-Fi off she
+      stood without a net till it came at 20:04, and a minute later he closed and opened her by hand to be heard. (a) Switched off by anybody, she switches it on
+      again in about two seconds and tries on until it is; airplane mode too (the owner's «no airplane mode» rule for four seconds makes Android leave it, then the
+      switch is his again); closed by his kill switch she never touches it; a hotspot opened on the tablet is left alone. (b) ANDROID 10 LETS AN APP DO THIS ONLY WHEN
+      IT IS MADE FOR ANDROID 9 OR OLDER, its owner app too (tried on an Android 10 machine: «setWifiEnabled not allowed», though the documentation says owners may):
+      `targetSdk 28` in `farida/app/build.gradle`, never raised while the tablet is Android 10. (c) A network that comes back takes the waits the dead line had
+      left with it (`netBack` / `netWaits` in talk.js: her voice's, her ears', the ready session's), and where she is (home, away) is read again at once; what
+      Google itself refused (a day's share, a key) stays. (d) Told as solved in «المشاكل» with how long it took; a Wi-Fi that won't open is a line that needs him, on
+      her screen too. `house farida wifi try` = she closes it herself once and must bring it back. Device report: `wf` = on | off | opening | hotspot . times she
+      opened it . seconds off . tries. Tests: `keep_test.js`, a row in `engine_test.js`, `mic_ui.js`, `test_the_wifi_stays_on_while_she_runs`.
     24.58 (versionCode 79, Dec 23, his «فريده بتسمع اسمها كتير جدا و مش بتطلع علامه الودان / معني كده انها لسه مش بتميز اسمها او بتهنج او في مشكله»): A CLOSED MIC
       IS NEVER A RIDDLE. The proof: her mic had been closed since 16:40 by one touch of the minutes chip (24.16), kept over a restart and over the update to 78, and in
       three hours nothing said so: she greeted people, asked them questions and heard nobody; my own readings showed it (`mut 1.1`) and I read the number wrong. The touch

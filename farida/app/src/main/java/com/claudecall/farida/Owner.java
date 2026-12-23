@@ -67,6 +67,7 @@ final class Owner {
                     dpm.setSystemSetting(me, Settings.System.SCREEN_OFF_TIMEOUT, "1800000");
                 } catch (Throwable t) { Log.w(TAG, "screen settings: " + t); Diag.add("owner screen settings: " + t); }
             }
+            try { dpm.setGlobalSetting(me, Settings.Global.WIFI_SLEEP_POLICY, "2"); } catch (Throwable t) { Log.w(TAG, "wifi asleep: " + t); }   // the Wi-Fi stays on while the tablet's screen is off (Huawei still minds it)
             home(a);
             Log.i(TAG, "device owner: permissions, home, no lock screen, stay on");
         } catch (Throwable t) {

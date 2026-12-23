@@ -1678,6 +1678,18 @@ class Farida2(unittest.TestCase):
             self.assertEqual(set(x), {"k", "ic", "t", "s", "ok", "need", "at", "ok_at"}); self.assertIn(x["ic"], "battery net mic ear speaker camera app google memory face tv update".split())
             self.assertNotRegex(x["t"] + x["s"], r"[A-Za-z]{3,}(?<!NAS)")
 
+    def test_the_wifi_stays_on_while_she_runs(self):
+        """he said Dec 23 «لو برنامج فريده مفتوح لازم واي فاي»: what she opened again is told as solved with how long it took; a Wi-Fi that won't open needs him"""
+        rep = lambda line, wf="on.1": self.report(line, wf=wf)
+        rep("wifi: it was off, she opened it again in 3 s, tries 1"); x = self.probs()["wifi"]; self.assertEqual((x["ok"], x["need"], x["ic"], x["s"]), (True, False, "net", "وفتحته تاني لوحدها في 3 ثواني."))
+        rep("wifi: it was off (airplane mode), she opened it again in 75 s, tries 6"); self.assertEqual(self.probs()["wifi"]["s"], "وضع الطيران قفله، وفتحته تاني لوحدها في دقيقة.")
+        rep("wifi: off and it doesn't open: the tablet said no", "off.1.40.4"); x = self.probs()["wifi"]; self.assertEqual((x["ok"], x["need"]), (False, True))   # (over his mobile data, or its report came by later)
+        rep("nothing", "opening.1.44.5"); self.assertFalse(self.probs()["wifi"]["ok"]); rep("wifi: it was off, somebody opened it after 50 s", "on.1"); self.assertEqual(self.probs()["wifi"]["s"], "الواي فاي اتفتح.")   # opened by a hand: she doesn't say it was her
+        rep("nothing", "on.1"); self.assertTrue(self.probs()["wifi"]["ok"]); self.assertEqual(agent._fdiag["dev"]["wf"], "on.1")
+        rep("wifi: off and it doesn't open: the tablet said no", "off.1.40.4"); self.report(); self.assertTrue(self.probs()["wifi"]["ok"])   # a report without the word (she has just started): not «closed»
+        agent._fprob["ok"].clear(); rep("wifi: a test: it was off, she opened it again in 4 s, tries 1"); self.assertNotIn("wifi", self.probs())   # a test of mine is no problem of his
+        n = agent._fdiag["ctl"]["seq"]; self.assertIn(str(n + 1), agent.farida_cmd("wifi try")); self.assertEqual(agent._fdiag["ctl"]["cmd"], "wifi")
+
     def test_a_closed_mic_is_never_a_riddle(self):
         """he said «فريده بتسمع اسمها كتير جدا و مش بتطلع علامه الودان»: one touch had closed her mic at 16:40 and for three hours nothing said so"""
         q = lambda x: self.req("/farida/events?since=0&" + x)[1]; agent._ears["ok"] = True; self.report()
@@ -2448,7 +2460,7 @@ class FaridaEvents(unittest.TestCase):
             self.assertIn("pretend event", agent.farida_cmd("events try"))
             a = self.feed()[1]["live"]; self.assertEqual(set(a), {"id", "at", "last"}); self.assertRegex(a["id"], "^[0-9a-f]{12}$")
             self.assertEqual(self.feed(since=1e11)[1]["live"], a)                      # the same one while it is on…
-            agent._flive["try"]["at"] -= agent.FEV_TRY; self.assertIsNone(self.feed()[1]["live"])   # …and it closes by itself
+            agent._flive["try"]["at"] -= agent.FEV_TRY + 1; self.assertIsNone(self.feed()[1]["live"])   # …and it closes by itself (its time is rounded)
             self.assertFalse(tv.called); self.assertEqual((agent._fev_view()["live"]["n"], agent.EVLIVE["last"]), (0, 0))
             agent._farida_hbt["fc"] = {"here": "1"}; self.assertIn("pretend event", agent.farida_cmd("events try force"))
             agent.EVLIVE["last"] = time.time(); agent._flive["try"] = None; b = self.feed()[1]["live"]; self.assertNotEqual(b["id"], a["id"])

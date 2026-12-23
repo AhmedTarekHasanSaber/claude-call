@@ -32,6 +32,17 @@ ok(/old\.finishAndRemoveTask\(\)/.test(main), "never two screens of hers at once
 ok(/BlackBox\.shortLives >= 3 && !rested/.test(main) && /\+\+goneN <= 3/.test(main), "a page that falls right after opening rests longer each time: no blinking for ever on his screen");
 ok(/killProcess\(/.test(fn(box, "private static void frozen")) && /120_000/.test(fn(box, "private static void frozen")), "a face frozen for two minutes ends and comes back");
 
+// ---- 80: «لو برنامج فريده مفتوح لازم واي فاي» (Dec 23): while she runs the tablet's Wi-Fi is on
+const wifi = J("Wifi"), grad = fs.readFileSync(path.join(M, "../../build.gradle"), "utf8"), look = fn(wifi, "static void look"), tryIt = fn(wifi, "static void tryIt");
+ok(+(grad.match(/^\s*targetSdk (\d+)/m) || [])[1] <= 28 && /CHANGE_WIFI_STATE"/.test(man), "Android 10 lets an app switch the Wi-Fi on only when it is made for Android 9 or older: targetSdk 28 at most");
+ok(/requestLegacyExternalStorage="false"/.test(man), "…and her photos still go to the Gallery the way they did");
+ok(/Wifi\.start\(this\)/.test(fn(svc, "public void onCreate")) && /Wifi\.stop\(\)/.test(fn(svc, "public void onDestroy")) && /Wifi\.look\(\)/.test(svc) && /Wifi\.stop\(\)/.test(fn(quit, "static void now")), "the guard lives with her service: on while she runs, gone with his kill switch");
+const on = look.indexOf("turn(w, true"); ok(on > 0 && look.indexOf("Quit.closed(app)") > 0 && look.indexOf("Quit.closed(app)") < on && look.indexOf("if (ap)") > 0 && look.indexOf("if (ap)") < on && look.indexOf("now - offAt < rest") < on, "closed by him, or a hotspot of his: the Wi-Fi is left alone, and she waits a moment to know which it is");
+ok(/addUserRestriction\(me\(\), UserManager\.DISALLOW_AIRPLANE_MODE\)/.test(fn(wifi, "private static boolean land")) && /clearUserRestriction\(/.test(fn(wifi, "private static void unrule")) && /unrule\(\)/.test(fn(wifi, "static void stop")) && /clearUserRestriction\(/.test(fn(wifi, "static void start")), "airplane mode is left, and its switch is his again right after, however she ends");
+ok((wifi.match(/setWifiEnabled\(/g) || []).length === 1 && /HAND\.execute/.test(fn(wifi, "private static void turn(")), "the switch is touched off her screen's thread: a tablet that asks somebody first never freezes her");
+ok((wifi.match(/turn\(w, false/g) || []).length === 1 && tryIt.indexOf("turn(w, true") > 0 && tryIt.indexOf("turn(w, true") < tryIt.indexOf("turn(w, false") && /if \(!may/.test(tryIt), "she closes it only for the check asked from home, and only once the tablet has said she may open it");
+ok(/OPENS\.size\(\) < 6/.test(fn(wifi, "private static long rest")), "closed again and again: never a fight by the second");
+
 // ---- his other rules with it
 ok(/Keep\.stop\(/.test(quit) && (quit.match(/Keep\.stop\(/g) || []).length >= 2 && /closedMark\(c\)\.createNewFile/.test(quit) && /closedMark\(c\)\.delete/.test(quit), "his kill switch stops all of it, and his tap on her icon ends the mark");
 ok(/Quit\.closed\(app\)/.test(fn(keep, "static void woke")) && /Quit\.closed\(c\)/.test(fn(keep, "private static final Runnable go")) && /closedMark\(/.test(fn(ts, "private void watch")) && /Quit\.closed\(/.test(fn(svc, "public int onStartCommand")), "closed by him: nothing opens her");

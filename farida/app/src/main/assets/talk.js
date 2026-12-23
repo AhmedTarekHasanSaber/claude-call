@@ -1481,12 +1481,12 @@
       setTimeout(() => { if (S.state === "idle") open(from, kick, wasOpen ? "reconnect" : why0 || "retry", o).then((ok) => { if (ok === false && S.state === "idle" && S.penJob) { S.penJob = null; pen.drop(); } }); }, other || (o.redo && code === 1011) ? 50 : 600);
       return;
     }
-    if (!wasOpen && !quota && (code === 0 || code === 1006) && !/quota|key|permission|denied/i.test(reason)) S.netDown = true;   // no answer at all: no internet
+    const dead = !wasOpen && !quota && (code === 0 || code === 1006) && !/quota|key|permission|denied/i.test(reason); if (dead) S.netDown = true;   // no answer at all: no internet
     const u1 = S.cur, lw = hisOf(u1), left = lw && !u1.at1 && !S.doubt && !S.gated && !S.turn && now - (u1.askAt || S.turnAt || 0) < 25000 ? lw : "";
     if (!quota && !daily) S.netSlowAt = now;   // night 1: her written answers go to the house sooner for 5 min
     if (wasOpen && code === 1006 && !quota) { close("closed " + code); inWriting(left); return; }
     if (daily) { S.offUntil = nextReset(); S.offWhy = "day"; }
-    else { const m = BACKOFF[Math.min(S.fails, BACKOFF.length - 1)]; S.fails++; S.offUntil = now + m * 60000; S.offWhy = "backoff"; }
+    else { const m = BACKOFF[Math.min(S.fails, BACKOFF.length - 1)]; S.fails++; S.offUntil = now + m * 60000; S.offWhy = "backoff"; S.offNet = dead; }
     close("failed " + code); inWriting(left);
   }
   /** her voice broke again and again while he waits for this very answer: it comes in writing under her eyes (its own model, its
@@ -2076,8 +2076,33 @@
     if (!S.netDown) { netN = 0; return; }
     if (S.state !== "idle" || window.FaridaAsleep || Date.now() - netAt < (netN < 4 ? 10000 : 60000)) return;
     netAt = Date.now(); netN++;
-    netProbe().then((up) => { if (up && S.netDown && S.state === "idle") { S.netDown = false; log("the internet answers again"); mood(); } });
+    netProbe().then((up) => {
+      if (!up) S.netGone = true;   // no internet at all (build 80): its waits go when it is back. Google there all along, and refusing: they stay
+      else if (S.netDown && S.state === "idle") { S.netDown = false; log("the internet answers again"); if (S.netGone) netWaits(); S.netGone = false; mood(); }
+    });
   }
+  /** the waits a dead line left her go with it (build 80: opened with the Wi-Fi off on Dec 23, she kept them for minutes after it came back, and he
+   *  closed and opened her to be heard). What Google itself refused (a quota, a day, a key) stays as it is */
+  function netWaits() {
+    if (S.offWhy === "backoff" && S.offNet) { S.offUntil = 0; S.offWhy = ""; S.fails = 0; } S.offNet = false; S.retryAt = 0; S.warmOff = 0; S.warmFails = 0;
+    if (EARS.unreach || EARS.offNet) { EARS.offUntil = 0; EARS.unreach = 0; EARS.offNet = false; }   // (her NAS wasn't reached; what it refused itself stays too)
+    if (S.checkErr === "0") { S.checkOff = 0; S.gate.errRun = 0; }
+  }
+  /** the tablet is on a network again (the page's own word, or the tablet's: Wifi.java) */
+  let backT = 0, backAt = -1e9;
+  function netBack(ms) {   // once for several words of it, and every 5 s at most while the line comes and goes
+    clearTimeout(backT); backT = setTimeout(() => {
+      backAt = Date.now(); netWaits(); if (window.FaridaAsleep) return;
+      netAt = 0; netN = 0; netHeal(); clearTimeout(loadConf.t); loadConf.t = setTimeout(loadConf, 300); mood();
+    }, Math.max(ms, backAt + 5000 - Date.now()));
+  }
+  if (window.addEventListener) window.addEventListener("online", () => netBack(500));
+  /** Wifi.java (he said Dec 23 «لو برنامج فريده مفتوح لازم واي فاي»): "back" = it was off and she opened it; "stuck" = the tablet doesn't let her; "" = it is on again by itself */
+  window.onWifi = (what) => {
+    if (what !== "stuck") netBack(1500);
+    if (!what || window.FaridaAsleep || (window.Lamp && Lamp.dark)) return;
+    flashNote(what === "stuck" ? "الواي فاي مقفول ومش عارفة أفتحه: افتحوه من إعدادات التابلت" : "الواي فاي كان مقفول، فتحته تاني", what === "stuck" ? 20000 : 5000);
+  };
   /** build 24 p3: an answer from the house when Google can't be reached: her NAS (farida/think) understands the words its
    *  ears wrote and answers from what it knows (time, the house, the line) or the Dynabook's model; the same shape as
    *  Gemini's answer (text only), so writeTalk goes on the same way */
@@ -2236,14 +2261,14 @@
     } else if (code === 0) {   // never reached: once more a second later, then off for 30 s
       S.eer++; EARS.unreach++;
       if (EARS.unreach < 2) out = requeue(w, 1000) ? "retry" : "busy";
-      else { EARS.unreach = 0; EARS.offUntil = now + 30000; out = "off"; }
+      else { EARS.unreach = 0; EARS.offUntil = now + 30000; EARS.offNet = true; out = "off"; }
     } else if (code === 503) {   // her ears are down or starting: off for a minute the second time in a row
       S.eer++; EARS.run503++;
-      if (EARS.run503 >= 2) { EARS.run503 = 0; EARS.offUntil = now + 60000; out = "off"; } else out = "busy";
+      if (EARS.run503 >= 2) { EARS.run503 = 0; EARS.offUntil = now + 60000; EARS.offNet = false; out = "off"; } else out = "busy";
     } else if (code === 400 && w.ulaw) {   // this NAS doesn't take mu-law after all: pcm16, the same window once more
       S.eer++; EARS.noUlaw = true; EARS.v = 0; out = requeue(w, 0) ? "retry" : "busy";
     } else {   // no such endpoint / no words / an error of the NAS: off for 2 min, Google's check meanwhile
-      S.eer++; EARS.offUntil = now + 2 * 60000; out = "off";
+      S.eer++; EARS.offUntil = now + 2 * 60000; EARS.offNet = false; out = "off";
     }
     log("ears on the NAS: " + String((e && e.message) || e).slice(0, 80) + " (" + code + "): " + out);
     return out;

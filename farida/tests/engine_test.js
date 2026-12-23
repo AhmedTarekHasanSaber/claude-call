@@ -331,6 +331,21 @@ it("one failed connection is not «no internet» for ever", async () => {
   W.net = true; bad = false; await W.run(62000); ok(!W.S.netDown, "it answers again: she finds out by herself within a minute"); await W.run(9000); ok(W.S.warm && W.S.warm.ok, "and a session waits again");
   W.S.netDown = true; W.win.Shush = { silent: true }; const wr = W.T.writeTalk("الساعة كام", true); await W.run(3000); await wr; ok((W.asks || []).length === 1 && !W.S.netDown, "silent, asked in writing: a look at the line first, then Google");
 });
+it("build 80: the Wi-Fi comes back: she hears and talks at once, no wait of the dead line is left", async () => {
+  // Dec 23, 20:01: he opened her with the tablet's Wi-Fi off; it came back at 20:04:47 and at 20:05:55 he closed and opened her by hand, still not heard
+  const W = world(); let bad = true; W.G.refuse = () => bad ? { code: 1006, reason: "" } : null; W.net = false; await W.run(20000);
+  for (let i = 0; i < 3; i++) { W.T.open(null, "(لمسك)", "tap"); await W.run(5000); }
+  W.T.EARS.offUntil = W.now + 110000; W.T.EARS.unreach = 1; W.T.EARS.offNet = true; W.S.checkErr = "0"; W.S.checkOff = W.now + 600000;
+  ok(W.S.netDown && W.S.offUntil > W.now + 30000 && W.S.offWhy === "backoff", "what the dead line left her: a wait of " + Math.round((W.S.offUntil - W.now) / 1000) + " s");
+  W.net = true; bad = false; W.win.onWifi("back", 4); await W.run(6000); same([W.S.netDown, W.S.offUntil, W.S.offWhy, W.T.EARS.offUntil, W.S.checkOff], [false, 0, "", 0, 0], "six seconds later none of its waits is left"); await W.run(4000); ok(W.S.warm && W.S.warm.ok, "and a session waits ready: " + W.S.warmWhy);
+  // what Google itself refused is no wait of the line's
+  W.S.offUntil = W.now + 3600000; W.S.offWhy = "day"; W.win.onWifi("", 2); await W.run(6000); ok(W.S.offWhy === "day" && W.S.offUntil > W.now, "today's share stays used up");
+  // (review of 80: a browser says «1006» for a refused handshake too: Google answers the look, and refuses her: the longer and longer waits stay)
+  const V = world(); V.net = true; V.G.refuse = () => ({ code: 1006, reason: "" }); await V.run(20000); V.T.open(null, "(لمسك)", "tap"); await V.run(30000); ok(!V.S.netDown && V.S.offWhy === "backoff" && V.S.offUntil > V.now, "Google there and refusing: she still waits " + Math.round((V.S.offUntil - V.now) / 1000) + " s");
+  // the NAS's own refusal is no wait of the line's either; a line that comes and goes ten times in two seconds = one new start
+  const E = V.T.EARS; E.offUntil = V.now + 60000; E.offNet = false; E.unreach = 0; const until = E.offUntil; let n = 0, c = V.N.conf; Object.defineProperty(V.N, "conf", { get: () => (n++, c) });
+  for (let i = 0; i < 10; i++) { V.win.onWifi("", 1); await V.run(300); } await V.run(4000); same(E.offUntil, until, "her NAS said «not now»: kept"); ok(n >= 1 && n <= 2, "ten words of it in three seconds: her settings are read " + n + " times");
+}, ["words"]);
 it("his goodbye is answered, then her eyes close; hers alone closes nothing", async () => {
   const W = await home(); W.G.answer = (t, ws, k) => ({ words: k === 1 ? "تلاتة ونص، مع السلامة" : "مع السلامة يا باشا", ms: 600, sec: 1 }); call(W, "فريدة الساعة كام", 1400); await W.run(6500); same(W.S.state, "open", "her «مع السلامة» ends nothing");
   const s = W.say("شكرا مع السلامة", 1300, -31); await W.run(5500); same([W.S.state, W.S.lastEnd, W.S.byes], ["idle", "goodbye", 1], "his does, once she said hers"); ok(W.aloud(s.to).n > 0 && !W.aloud(s.to).cut, "she is heard to the end"); ok(W.S.asleep, "her eyes close"); await W.run(9000); ok(W.S.asleep, "and stay closed while he is still there"); W.face = 0; await W.run(9000); W.face = 1; await W.run(2500); ok(!W.S.asleep, "somebody comes: they open");

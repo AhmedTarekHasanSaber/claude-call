@@ -12,7 +12,7 @@ android {
     defaultConfig {
         applicationId 'com.claudecall.farida'
         minSdk 24
-        targetSdk 34
+        targetSdk 28   // never higher while her tablet is Android 10 (build 80): Android 10 lets an app switch the Wi-Fi on only when it is made for 9 or older, its owner app too (tried: «setWifiEnabled not allowed» at 34)
         versionCode vc
         versionName "1.${vc}"
         // 64-bit ARM only (build 9): the MatePad runs her 64-bit (her Tailscale, libgojni.so, exists only for arm64-v8a

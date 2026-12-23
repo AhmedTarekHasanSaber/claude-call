@@ -155,6 +155,11 @@ public class MainActivity extends Activity {
         });
         ui.postDelayed(this, 30_000);
     } };
+    /** a network came back (Wifi): the feed made now and given to the page at once */
+    void netNow() {
+        bg.execute(() -> { feed = Diag.feed(MainActivity.this, lux); netType = Diag.net(MainActivity.this);
+            runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.onNativeFeed&&onNativeFeed(" + feed + ")", null); }); });
+    }
     /** the room's light to the page (room.js decides sleep / wake with hysteresis): at most once a second, on a change */
     final Runnable luxPush = new Runnable() { @Override public void run() {
         float v = lux;
@@ -176,6 +181,7 @@ public class MainActivity extends Activity {
             Log.i("Farida", "control " + seq + ": " + cmd);
             if ("reload".equals(cmd) && web != null) { pageReady = false; web.loadUrl(ORIGIN + "index.html"); ui.postDelayed(diag, 15_000); ui.postDelayed(watchdog, 60_000); }
             else if ("restart".equals(cmd)) restartApp();
+            else if ("wifi".equals(cmd)) { Wifi.tryIt(); ui.postDelayed(diag, 25_000); }
         } catch (Exception e) { Log.w("Farida", "control: " + e); }
     }
 

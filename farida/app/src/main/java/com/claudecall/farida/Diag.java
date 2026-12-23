@@ -188,6 +188,7 @@ final class Diag {
             AudioManager am = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);   // how loud he keeps her: her voice goes out on the call's volume while her mic is open
             if (am != null) d.put("vol", "v" + am.getStreamVolume(AudioManager.STREAM_VOICE_CALL) + "/" + am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
                     + " m" + am.getStreamVolume(AudioManager.STREAM_MUSIC) + "/" + am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) + " mode" + am.getMode() + wifi(a));
+            if (!Wifi.word.isEmpty()) d.put("wf", Wifi.word);
             d.put("owner", Owner.is(a) ? 1 : 0); d.put("home", isHome(a) ? 1 : 0);
             if (lux >= 0) d.put("lux", Math.round(lux));
             d.put("ready", ready ? 1 : 0); d.put("up", (System.currentTimeMillis() - upSince) / 1000);
