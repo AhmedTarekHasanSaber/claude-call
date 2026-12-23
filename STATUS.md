@@ -271,6 +271,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
 - Her ear (build 78, Dec 23, AGREEMENTS 24.57): `ear.js`, told by `faceCall("heard")` and `eyes()` in `talk.js`; what it shows: `EarSign.want()`.
 - «She doesn't hear her name»? FIRST look at `mut` in `house farida state` (closed now . taps . minutes) and `hear` (0/0 for long = nothing reaches her), then at the
   talks: no `he` mark at all = a closed mic or a deaf one. Build 79 (AGREEMENTS 24.58): a crossed ear + a button on her screen, `house farida mic on`, a line in «المشاكل».
+  Build 81 (24.60): «اعملي حركات بوشك» = `moveShow` (talk.js), five big moves; she says her face does it = it does (`facesSaid`); marks in `house farida talks`: `show`, `said-face`.
   Build 80 (24.59): `Wifi.java` keeps the tablet's Wi-Fi on while she runs (needs `targetSdk 28` on Android 10); `house farida wifi try` checks it, `wf` in her device report.
 - 81 moves on what is said (build 78, AGREEMENTS 24.54): `moves*.js` draw, `moves-say.js` picks by the words and holds her two lines for each; `mov` in her report;
   pictures of them all: `node farida/tests/moves_shots.js <folder> all`.

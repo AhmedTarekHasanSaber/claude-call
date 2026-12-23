@@ -41,6 +41,7 @@ const on = look.indexOf("turn(w, true"); ok(on > 0 && look.indexOf("Quit.closed(
 ok(/addUserRestriction\(me\(\), UserManager\.DISALLOW_AIRPLANE_MODE\)/.test(fn(wifi, "private static boolean land")) && /clearUserRestriction\(/.test(fn(wifi, "private static void unrule")) && /unrule\(\)/.test(fn(wifi, "static void stop")) && /clearUserRestriction\(/.test(fn(wifi, "static void start")), "airplane mode is left, and its switch is his again right after, however she ends");
 ok((wifi.match(/setWifiEnabled\(/g) || []).length === 1 && /HAND\.execute/.test(fn(wifi, "private static void turn(")), "the switch is touched off her screen's thread: a tablet that asks somebody first never freezes her");
 ok((wifi.match(/turn\(w, false/g) || []).length === 1 && tryIt.indexOf("turn(w, true") > 0 && tryIt.indexOf("turn(w, true") < tryIt.indexOf("turn(w, false") && /if \(!may/.test(tryIt), "she closes it only for the check asked from home, and only once the tablet has said she may open it");
+ok(/MainActivity\.talkedWithin\(20_000\) \? "a talk is on"/.test(tryIt) && !/MODE_IN_COMMUNICATION/.test(tryIt), "the check asks whether a talk is on, not how the sound is set: her open mic alone makes it a call's (refused on his tablet, Dec 23)");
 ok(/OPENS\.size\(\) < 6/.test(fn(wifi, "private static long rest")), "closed again and again: never a fight by the second");
 
 // ---- his other rules with it

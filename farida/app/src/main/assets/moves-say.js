@@ -119,7 +119,7 @@
   const said = (p) => { const at0 = p[0] === "^", end = p.slice(-1) === "$", w = flat(p.replace(/[\^$]/g, "")).trim(); return (at0 ? FIRST : "") + " " + w + (end ? LAST : ""); };
   // what may stand between the verb and the thing. Any other word there is what he really asks for («اعملي تايمر للكيكة»، «هاتي حدوتة الأرنب»، «وريني فيديو قطط»:
   // Fable's review: she would have made a cake's face, and the timer never)
-  const MID = "(?: (?:لي|ليا|لينا|لنا|له|لها|لهم|للولاد|للاولاد|زي|زيي|كانك|انك|نفسك|انتي|بقي|كده|كدا|كمان|تاني|يلا|واحد|واحده|احلي|اجمل|احسن|اكبر|اصغر|اجمد|احلا|كام|شويه|حبه|حته|طبق|علبه|كوبايه|كيس|بوكيه|وش|شكل|دور|شخصيه|حركه|حركات|رقصه|صوت|حاجه|معايا|معانا|معاه|معاها|معاهم|في|علي|من|ب|قدامي|قدامنا)){0,2}";
+  const MID = "(?: (?:لي|ليا|لينا|لنا|له|لها|لهم|للولاد|للاولاد|زي|زيي|كانك|انك|نفسك|انتي|بقي|كده|كدا|كمان|تاني|يلا|اي|واحد|واحده|احلي|اجمل|احسن|اكبر|اصغر|اجمد|احلا|كام|شويه|حبه|حته|طبق|علبه|كوبايه|كيس|بوكيه|وش|شكل|دور|شخصيه|حركه|حركات|رقصه|صوت|حاجه|معايا|معانا|معاه|معاها|معاهم|في|علي|من|ب|قدامي|قدامنا)){0,2}";
   const BE = "(?:" + FIRST + " (?:اعمل|قلد)| (?:اعملي|اعمليلي|اعمليلنا|اعمليله|اعمليلها|قلدي|قلديلي|قلديلنا|البسي|البسيلي|خليكي|ابقي|كوني|مثلي|مثليلي|العبي|اركبي|سوقي|كلي|اشربي|اعزفي|اتحولي|اتحولي ل|بقيتي))" + MID + " ";   // («اعمل» alone is also «I make»)
   const DO = "(?:" + BE.replace(/ $/, "") + "|(?:" + FIRST + " هات| (?:وريني|ورينا|هاتي|هاتيلي|هاتيلنا|اديني|ادينا))" + MID + ") ";
   const list = (s) => String(s || "").split("|").filter(Boolean);
@@ -131,6 +131,19 @@
     t: list(t).length ? new RegExp(" (?:" + list(t).map(noun).join("|") + ") ") : null,
     c: list(c).length ? new RegExp(" (?:" + list(c).map(noun).join("|") + ") ") : null,
   })));
+  // build 81: «اعملي حركات بوشك»، «اعملي وشوش»، «وريني الحركات الجديدة»: several, one after another (talk.js moveShow). He asked for it on Dec 23 at 21:08, she
+  // said «عملت لك وشوش حلوة أهي» and nothing of it was seen: «هي هي، ما فيش أي حاجة، نفس العينين»
+  const SHOW_SAID = { show: "يلا بصوا على وشي، كل شوية حركة جديدة!|استنوا بقى، عندي حركات كتير أوي!", showsorry: "معاكم حق، ماكانتش باينة! بصوا كده دلوقتي!|طيب بصوا على وشي دلوقتي، حركة ورا حركة!" };
+  const MANYN = "(?:(?:ال)?(?:حركات|وشوش|تعبيرات)|حركاتك|وشوشك|تعبيراتك)", MANY = new RegExp(" " + MANYN + " ");
+  const NOTHERS = / (?:بيعمل|بتعمل|بيعملوا|بنعمل|عمل|عملت|رياضيه|رياضه|تمرين|تمارين|الجيم|الاعراب|السوق|المرور|البيع|الشطرنج|الكاراتيه|الناس|الاطفال|اصحابي|اصحابه|مجلد|صور) /;
+  const SHOW = new RegExp(" (?:اعملي|اعمليلي|اعمليلنا|اعمليلهم|وريني|ورينا|وريهم|هاتي|هات|عايز|عايزه|عايزين|عاوز|عاوزه|عاوزين|نفسي|اشوف|نشوف|غيري|العبي|العب|نلعب|فين)(?: (?!اعمل |اتعلم |نعمل |اعرف )\\S+){0,3} (?:" + MANYN + "|(?:كذا|كام|كل|(?:ال)?(?:خمسين|ستين|سبعين|تمانين|ميه|الف|مليون|[0-9]+)) (?:ال)?حركه) "
+    + "| (?:حركات|وشوش|اشكال) (?:\\S+ )?(?:بوشك|بعينيكي|بعنيكي|بعيونك) | (?:غيري|حركي|لعبي|قلبي|اتحكمي في)(?: شكل)? (?:وشك|عينيكي|عنيكي|عينك|عينيك|عيونك) ");
+  // he sees nothing of it (only in a talk about her face: looks.js)
+  const SAME = / نفس (?:ال)?(?:عين|عينين|عنين|عينيكي|عنيكي|وش|وشك|شكل|حركه|حركات|منظر) | هي هي | زي ما (?:هي|هو|انتي) | (?:ما ?اتغير\S*|متغير\S*ش|ماتغير\S*|ما ?اتحرك\S*|ماتحرك\S*|متحرك\S*ش|ما ?حصلش حاجه|محصلش حاجه|ما ?عملتيش|معملتيش) | (?:مش شايف|مش شايفه|مش شايفين|ما ?شفتش|مشفتش) (?:اي |ولا )?(?:حاجه|حركه|حركات|وش|وشوش) | (?:مفيش|ما ?فيش) (?:اي |ولا )?(?:حركه|حركات|وش|وشوش|تغيير) | (?:وريني|ورينا) (?:عملتي|هتعملي|بتعملي) /;
+  // her own words that say her face is doing it now («أعملك وشوش»، «عملت لك حركات»، «بصوا على وشي»): it does (talk.js facesSaid). An offer («تحب أعملك وشوش؟») is none
+  const HERS = / \S{0,3}(?:عملت ?ل(?:ك|كم|كو|يكم)|عملتلكم|اعملك|اعملكم|(?:ه|ب)?(?:ا)?عمل ?ل(?:ك|كم|كو|يكم)|(?:ه|ب)عملكم|(?:ه|ب)?(?:ا)?وري(?:ك|كم|كو))(?: \S+){0,3} (?:ال)?(?:وش|وشي|وشوش|حركه|حركات|تعبيرات) | (?:بص|بصوا|بصي|شوف|شوفي|شوفوا|اتفرج|اتفرجوا)(?: \S+){0,2} (?:وشي|عينيا|عنيا|حركاتي) /, OFFER = / (?:تحب|تحبي|تحبوا|عايز|عايزه|عايزين|عايزني|ممكن|لو) /;
+  // moves that change her own face the most, and the funny ones among them
+  const FACEY = "growbig clown shades cryflood flip moustache melt steam cat pirate kiss jelly robot ghost lion vanish princess tickle hero makeup monkey cheeks".split(" "), FUNNY = "clown growbig tickle flip moustache jelly monkey melt cheeks vanish chili duck".split(" ");
   // «اعملي حركة»، «حركة تانية»، «وريني حركاتك»: any of them, never the same one again until all were seen
   const ANY = new RegExp(" (?:اعملي|اعمل|اعمليلي|اعمليلنا|وريني|ورينا|هاتي|هات|عايز|عايزه|عايزين|كمان|العبي)" + MID + " (?:حركه|حركات|حركاتك) (?!ال(?!تانيه |جديده |حلوه |اخيره |مضحكه |لي ))"
     + "| (?:حركه|حركات) (?:تاني|تانيه|جديده|غيرها|كمان|مختلفه|حلوه|تضحك|مضحكه) | بتعرفي تعملي (?:ايه|حركات) (?:بوشك|بعينيكي|بعنيكي|كمان) ");
@@ -156,7 +169,8 @@
     if (HOUSE.test(t)) return null;
     const r = rules().find((x) => (x.v && x.v.test(t)) || (x.n && x.n.test(t)));
     if (r) return { style: "m:" + r.key, names: r.names, ask: true, cry: cryOf(t) };
-    return ANY.test(t) ? { style: "m:any", names: null, ask: true } : null;
+    if ((SHOW.test(t) || (ANY.test(t) && MANY.test(t))) && !NOTHERS.test(t)) return { style: "m:show", names: null, ask: true };
+    return ANY.test(t) && !NOTHERS.test(t) ? { style: "m:any", names: null, ask: true } : null;
   }
   // words that only look like one: «فقط» isn't «قط»، «الأكل فاسد» no lion، «بنحل الواجب» no bee
   const LOOKS = / (?:فقط|فاسد|فاسده|فاسدين|فورد|بنحل|هنحل|نحل (?:المشكله|المساله|المسائل|الواجب|اللغز|الفزوره|السؤال|الموضوع|ده|دي)|(?:عايز|عايزه|عايزين|عاوز|عاوزين|لازم|يلا|نقدر|ازاي|ممكن|تعالي|تعالوا|هنقدر) نحله?)(?= )/g;
@@ -167,10 +181,10 @@
     return b ? { style: "m:" + b.key, names: b.names, ask: false, topic: true } : null;
   }
   /** «كمان واحدة»، «حركة تانية» right after one of these: the next of the same kind, or any other */
-  const next = (last) => { const r = rules().find((x) => "m:" + x.key === last); return r && r.names.length > 1 ? { style: last, names: r.names, ask: true, more: true } : { style: "m:any", names: null, ask: true, more: true, not: r ? r.key : "" }; };
+  const next = (last) => { if (last === "m:show") return { style: last, names: null, ask: true, more: true }; const r = rules().find((x) => "m:" + x.key === last); return r && r.names.length > 1 ? { style: last, names: r.names, ask: true, more: true } : { style: "m:any", names: null, ask: true, more: true, not: r ? r.key : "" }; };
   /** the line for Google's voice with it: the same one for the same move until it is shown again (his words come twice: early, and whole) */
   const said1 = {};
-  const words = (name) => { const l = (SAID[name] || "").split("|"); return l[((said1[name] || 1) - 1) % l.length]; };
+  const words = (name) => { const l = (SAID[name] || SHOW_SAID[name] || "").split("|"); return l[((said1[name] || 1) - 1) % l.length]; };
   const line = (l, name) => "(وشك بيعملها دلوقتي لوحده. قولي بصوتك دلوقتي على طول: «" + (l.cry || words(name) || "أهي، إيه رأيكم؟") + "»" + (l.cry ? " وبعدها جملة صغيرة تضحّك.)" : " وبس.)");
 
   // is that all he said («يا فريدة هاتي بوسة»)? Then Google gets only her line to say, not his words. Measured Dec 23 (made-up asks): with «اعملي أرنب» beside
@@ -182,5 +196,13 @@
   const sayIt = (name) => "قولي بصوتك الجملة دي زي ما هي يا فريدة: «" + words(name) + "»";
   const again = (name) => "(قولي بصوتك دلوقتي على طول: «" + words(name) + "» وبس.)\n\nفريدة، قوليها!";
 
-  W.FaridaMovesSay = { ask, topic, next, line, bare, sayIt, again, pick, any, shown, SAID, words, T, rules, get seen() { return seen; }, clear: () => { seen = {}; keep(); }, BAD, ANY, OWN };
+  // he asked for one certain look and saw nothing: that one again, as a big move («اعملي وش زعلان» … «نفس الوش»)
+  const BIG = { sad: "cryflood", angry: "steam", scary: "ghost", surprised: "ghost", sleepy: "sleepcap", yawn: "sleepcap", happy: "clap", giggle: "tickle", shy: "shyhide", love: "hearthands kiss", party: "disco", bounce: "growbig", cute: "cat bunny" };
+  function sorry(last) {
+    const k = String(last || ""), r = rules().find((x) => "m:" + x.key === k), l = r ? r.names : BIG[k] ? BIG[k].split(" ") : null;
+    return l ? { style: r ? k : "m:" + l[0], names: l, ask: true, more: true, sorry: true } : { style: "m:show", names: null, ask: true, sorry: true };
+  }
+  /** does she say that her face is doing it? */
+  const hersay = (raw) => String(raw || "").split(/(?<=[.!؟?،\n])/).some((x) => { const t = flat(x); return HERS.test(t) && !OFFER.test(t) && !/[؟?]\s*$/.test(x); });
+  W.FaridaMovesSay = { FACEY, FUNNY, SHOW, NOTHERS, SAME, sorry, hersay, ask, topic, next, line, bare, sayIt, again, pick, any, shown, SAID, words, T, rules, get seen() { return seen; }, clear: () => { seen = {}; keep(); }, BAD, ANY, OWN };
 })(typeof window === "undefined" ? globalThis : window);

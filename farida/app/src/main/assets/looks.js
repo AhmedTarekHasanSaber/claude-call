@@ -57,18 +57,22 @@
   // «كمان واحدة»، «تاني» right after a look: the same again (a run of funny ones: the next kind, so a child gets a new one)
   const MORE = /(?:تاني|تانيه|كمان|غيرها|غيره|اعمليها)/, SMALL = /^(?:يا|فريده|فاريتا|كمان|تاني|تانيه|مره|واحد|واحده|اعمليها|اعمليه|اعملي|اعمليلي|وش|وشك|الوش|الاشكال|غيره|غيرها|طب|طيب|يلا|بقي|بقا|عايز|عايزه|ده|دي|عشان|خاطري|حاجه|لا|اه|و|حركه|حركات|جديده|جديد|وريني|هاتي)$/;
   const NEXT = { funny: "silly", silly: "crazy", crazy: "cute", cute: "funny" };
-  function of(text, last, kid) {
-    const l = asked(text, last); if (l || !W.FaridaMovesSay) return l; const t = flat(text); return t.length < 4 || NOT.test(t) ? null : W.FaridaMovesSay.topic(t, kid);
+  function of(text, last, kid, face) {
+    const l = asked(text, last, face); if (l || !W.FaridaMovesSay) return l; const t = flat(text); return t.length < 4 || NOT.test(t) ? null : W.FaridaMovesSay.topic(t, kid);
   }
   const LOVED = ["@love", "hearthands", "shyhide", "blowkiss", "hug"];   // «بحبك»: not the same hearts every time
-  function asked(text, last) {
-    const M = W.FaridaMovesSay; let t = flat(text); if (t.length < 4 || NOT.test(t)) return null;
+  // «اعملي حركات بوشك» came out of Google's ears as «عامل ايه حركات بوشك» (Dec 23, 21:08): a question that nobody asks
+  const HEARD = / (?:عامل ايه|عامله ايه|عاملين ايه|عاملي|عاملين|عمليلي|عملي|اعمل ايه|اعمل لي|اعملي ايه) (?=(?:شويه |كام |لي |ليا |لنا )?(?:ال)?(?:حركه|حركات|وش|وشوش) )/;
+  function asked(text, last, face) {
+    const M = W.FaridaMovesSay; let t = flat(text); if (t.length < 4 || NOT.test(t)) return null; t = t.replace(HEARD, " اعملي ");
+    if (face && M && M.SAME.test(t)) return M.SHOW.test(t) ? { style: "m:show", names: null, ask: true, sorry: true } : M.sorry(last);   // they speak of her face, and he saw nothing move
     t = t.replace(/ (?:ممكن|تعرفي|تقدري|عايزك|عايزاكي|عاوزك|يلا) ت(\p{L}+)(?= )/u, " ا$1 $1");   // «ممكن تضحكي» = «اضحكي»
     const w = t.trim().split(" ").filter((x) => !/^ه+[اه]*$/.test(x)); if (last && w.length && w.length <= 6 && MORE.test(t) && w.every((x) => SMALL.test(x))) return last.slice(0, 2) === "m:" ? (M ? M.next(last) : null) : { style: NEXT[last] || last, ask: true, say: "(وشك بيعملها تاني دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" };
-    if (/ (?:ايه|ازاي|ليه|هندسيه|موضوع|معني|كام|تعبير عن|تعبيرات) /.test(t) && !(M && M.ANY.test(t)) && !/ (?:اعملي|اعمليلي|قلدي|قلديلي|وريني|العبي) (?!تعبير عن|موضوع|ايه|ازاي)/.test(t) && !/ بحبك| بتحبيني/.test(t)) return null;   // homework, a question: her words answer it («صوت الأسد اسمه إيه؟»)
+    if (/ (?:ايه|ازاي|ليه|هندسيه|موضوع|معني|كام|تعبير عن|تعبيرات) /.test(t) && !(M && (M.ANY.test(t) || M.SHOW.test(t))) && !/ (?:اعملي|اعمليلي|قلدي|قلديلي|وريني|العبي) (?!تعبير عن|موضوع|ايه|ازاي)/.test(t) && !/ بحبك| بتحبيني/.test(t)) return null;   // homework, a question: her words answer it («صوت الأسد اسمه إيه؟»)
     if (/ تعبير عن /.test(t)) return null;
     const mv = M && !OTHER.test(t.replace(M.OWN, "")) ? M.ask(t) : null; if (mv) return mv;
-    const a = !OTHER.test(t) && ASK.find((x) => x[1].test(t)); if (a) return { style: a[0], ask: true, say: (typeof a[2] === "function" ? a[2](t) : a[2]) || "" };
+    const a = !OTHER.test(t) && ASK.find((x) => x[1].test(t)); if (a && M && a[0] === "funny" && !a[2]) return M.NOTHERS.test(t) ? null : { style: "m:show", names: null, ask: true };   // build 81: a funny face = moves that are seen, not a wink
+    if (a) return { style: a[0], ask: true, say: (typeof a[2] === "function" ? a[2](t) : a[2]) || "" };
     if (/ (?:انتي|انت|ليه|هو|هي|مين) /.test(t) && !/ بحبك| بتحبيني/.test(t)) return null;   // he asks about somebody's mood
     if (/ (?:مش|ولا|مكنتش|ماكنتش) (?:بحبك|بحبكم|مبسوط|مبسوطه|فرحان|فرحانه|زعلان|زعلانه|متضايق|متضايقه|مضايق|مضايقه|حزين|حزينه) /.test(t)) return null;   // «أنا مش زعلان»: not the look of it
     const f = FEEL.find((x) => x[1].test(t)); if (f && f[0] === "joy" && M && M.topic(t, false)) return null;   // «نجحت»: she claps

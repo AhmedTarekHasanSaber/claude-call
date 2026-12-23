@@ -2055,6 +2055,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.60 (versionCode 81, Dec 23, his talk with her at 21:08): WHAT SHE SAYS HER FACE DOES, IT DOES. He asked three times for moves with her face («اعملي حركات بوشك»,
+      which Google wrote down as «عامل ايه حركات بوشك»; «وريني عملتي ايه»; «هي هي، ما فيش أي حاجة، نفس العينين، انا باقول لك اعملي وشوش على الشاشة»); she said «عملت لك
+      وشوش حلوة أهي» and nothing was seen: the misheard verb started nothing, and «وشوش» was five little looks of a second each, over before her voice came. Now: (a) several
+      asked for = A SHOW (`moveShow` in talk.js, `SHOW` in moves-say.js): five of her big moves one after the other, each to its end, some 25 s, others each time; «اعملي حركة»
+      is still one; «كفاية» stops it at once, another question after the move that plays, «حلوة أوي» leaves it. (b) «نفس العينين»، «هي هي»، «ما عملتيش حاجة» while they speak of
+      her face (90 s) = she says they are right and does it big: the same one again after one certain look. (c) HER OWN WORDS COUNT (`facesSaid`): when she says her face does
+      something and nothing on it moves, it does, with her voice («تحب أعملك وشوش؟» is only an offer). (d) His words that come after his turn's end are asked with when they
+      have stood for half a second (`stoodWords`; that talk's first answer waited 2.6 s for Google's final ones). (e) «في إيه؟»، «مش فاهمك»، «ليه؟» are clear words: she
+      answers them and never says «مش سامعة حاجة واضحة» (20:08 that night, three times in a row, by my own rule 5; measured on her real voice: asked to repeat 5 of 25 short
+      sentences before, none of 18 after, the graded talks the same). Tests: `moves_test.js`, five rows in `engine_test.js`.
     24.59 (versionCode 80, Dec 23, his «اتاكد دايما ان الواي فاي مفتوح و لو اتقفل مجرد مافريده شغاله لازم يتفتح تاني / لو مطفيه مش مشكله / لكن لو برنامج فريده مفتوح
       لازم واي فاي»): WHILE SHE RUNS THE TABLET'S WI-FI IS ON (`Wifi.java`, started and stopped by `KeepService`). What he had seen: opened at 20:01 with the Wi-Fi off she
       stood without a net till it came at 20:04, and a minute later he closed and opened her by hand to be heard. (a) Switched off by anybody, she switches it on
@@ -2064,7 +2074,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       `targetSdk 28` in `farida/app/build.gradle`, never raised while the tablet is Android 10. (c) A network that comes back takes the waits the dead line had
       left with it (`netBack` / `netWaits` in talk.js: her voice's, her ears', the ready session's), and where she is (home, away) is read again at once; what
       Google itself refused (a day's share, a key) stays. (d) Told as solved in «المشاكل» with how long it took; a Wi-Fi that won't open is a line that needs him, on
-      her screen too. `house farida wifi try` = she closes it herself once and must bring it back. Device report: `wf` = on | off | opening | hotspot . times she
+      her screen too. `house farida wifi try` = she closes it herself once and must bring it back (never in a talk or 20 s after one: asked of the talk itself, never by the sound's
+      mode: her open mic alone makes it a call's). PROVED ON HIS TABLET Dec 23 21:33: closed, back by herself after 3 s at the first try, no question from Huawei. Device report: `wf` = on | off | opening | hotspot . times she
       opened it . seconds off . tries. Tests: `keep_test.js`, a row in `engine_test.js`, `mic_ui.js`, `test_the_wifi_stays_on_while_she_runs`.
     24.58 (versionCode 79, Dec 23, his «فريده بتسمع اسمها كتير جدا و مش بتطلع علامه الودان / معني كده انها لسه مش بتميز اسمها او بتهنج او في مشكله»): A CLOSED MIC
       IS NEVER A RIDDLE. The proof: her mic had been closed since 16:40 by one touch of the minutes chip (24.16), kept over a restart and over the update to 78, and in

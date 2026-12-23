@@ -154,7 +154,7 @@ final class Wifi {
     static void tryIt() {
         try {
             WifiManager w = app == null ? null : (WifiManager) app.getSystemService(Context.WIFI_SERVICE);
-            String no = w == null || ear == null || busy ? "she isn't up" : !Owner.is(app) ? "she isn't the tablet's owner" : !w.isWifiEnabled() || !"wifi".equals(Diag.net(app)) ? "she isn't on a Wi-Fi" : !Keep.plugged(app) ? "no charger" : ((android.media.AudioManager) app.getSystemService(Context.AUDIO_SERVICE)).getMode() == android.media.AudioManager.MODE_IN_COMMUNICATION ? "a talk is on" : "";
+            String no = w == null || ear == null || busy ? "she isn't up" : !Owner.is(app) ? "she isn't the tablet's owner" : !w.isWifiEnabled() || !"wifi".equals(Diag.net(app)) ? "she isn't on a Wi-Fi" : !Keep.plugged(app) ? "no charger" : MainActivity.talkedWithin(20_000) ? "a talk is on" : "";   // (not the sound's mode: her open mic alone makes it a call's; refused on his tablet on Dec 23)
             if (!no.isEmpty()) { Diag.add("wifi: no test: " + no); return; }
             turn(w, true, (may, ms) -> {
                 if (!may || ear == null) { Diag.add("wifi: no test: the tablet wouldn't let her open it again (" + ms + " ms)"); return; }

@@ -144,6 +144,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   ear and a big button on her screen, on his phone and in «المشاكل» (24.58; «she doesn't hear me» = look at `mut` first); while her app is open the tablet's Wi-Fi is ON: closed by anybody she opens it again,
   closed herself she leaves it (24.59; `targetSdk` stays 28 for it); the phone's quick buttons
   are ON / OFF and light with her real state (one tap brings the clock / the cameras and they stay, the next brings her face back), problems are in plain words behind «المشاكل», solved or not,
-  with the app's icons, and all the statistics of «النهارده» are behind one button (AGREEMENTS 24.53-24.59).
+  with the app's icons, and all the statistics of «النهارده» are behind one button; what she says her face does it really does: «اعملي حركات بوشك» = five big moves
+  one after another (AGREEMENTS 24.53-24.60).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.

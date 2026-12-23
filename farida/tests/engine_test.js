@@ -808,12 +808,37 @@ it("his touch is an ask too: «أيوه؟» comes though it came back empty, and
 const MOVES_JS = require("fs").readFileSync(require("path").join(__dirname, "..", "app", "src", "main", "assets", "moves-say.js"), "utf8");
 function moves(W) {
   require("vm").runInContext(MOVES_JS, W.win, { filename: "moves-say.js" }); const names = Object.keys(W.win.FaridaMovesSay.SAID); W.plays = [];
-  W.win.FaridaMoves = { names, list: Object.fromEntries(names.map((x) => [x, {}])) }; W.win.Fx = { play: (m, o) => { W.plays.push([m, o.why, W.now]); return true; } }; W.win.FaridaUI = { mode: "face", show() {} }; W.win.Face.stub = false; return W;
+  W.win.FaridaMoves = { names, list: Object.fromEntries(names.map((x) => [x, {}])) }; W.win.Fx = { get playing() { return W.plays.filter((x) => !x[3] && W.now - x[2] < 4400).slice(-1).map((x) => ({ name: x[0], def: { move: true } })); }, stop() { W.plays.forEach((x) => { x[3] = 1; }); W.stopped = W.now; }, play: (m, o) => { W.plays.push([m, o.why, W.now]); return true; } }; W.win.FaridaUI = { mode: "face", show() {} }; W.win.Face.stub = false; return W;
 }
 it("«هاتي بوسة»: her lips at once, one move for the words said twice (early, whole), and Google is told what she is doing", async () => {
   const W = moves(await home()); call(W, "فريدة الساعة كام", 1400); await W.run(6000); const s = W.say("هاتي بوسة", 900, -28); await W.run(4500); const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text;
   same(W.plays.map((x) => x.slice(0, 2)), [["kiss", "asked"]], "one move"); ok(W.plays[0][2] - s.to < 1500, "soon: " + (W.plays[0][2] - s.to)); ok(l === "قولي بصوتك الجملة دي زي ما هي يا فريدة: «مواااه! دي أحلى بوسة عندي!»", "and what Google is asked: her line alone (with his words beside it, it drew and started games): " + l);
   W.say("كمان واحدة", 900, -28); await W.run(4500); W.say("بوسة تانية", 900, -28); await W.run(4500); same(new Set(W.plays.map((x) => x[0])).size, 3, "three kisses, three different ones: " + W.plays.map((x) => x[0])); same(W.S.movesN, 3, "counted");
+}, ["words"]);
+// ---- build 81: his talk with her of Dec 23, 21:08 (his words as Google wrote them down): she said «عملت لك وشوش» twice and nothing on her screen moved
+const kinds = (W, n) => W.plays.slice(n || 0).map((x) => x[0]);
+it("«عامل ايه حركات بوشك كده» (= «اعملي»): five big moves one after another, each to its end; «هي هي، نفس العينين»: five others, and she says he is right", async () => {
+  const W = moves(await home()); call(W, "فريدة ازيك", 1400); await W.run(6000); const s = W.say("عامل ايه حركات بوشك كده", 1600, -28); await W.run(5000);
+  ok(W.plays.length && W.plays[0][2] - s.to < 1500, "soon: " + JSON.stringify(W.plays[0]) + " he ended " + s.to); const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text; ok(l === "قولي بصوتك الجملة دي زي ما هي يا فريدة: «يلا بصوا على وشي، كل شوية حركة جديدة!»", "her line alone: " + l);
+  await W.run(24000); same([W.plays.length, new Set(kinds(W)).size, W.S.shows, W.S.movesN, !!W.S.show], [5, 5, 1, 1, false], "five different ones, then it is over: " + kinds(W)); const d = W.plays.slice(1).map((x, i) => x[2] - W.plays[i][2]); ok(d.every((x) => x >= 4400 && x < 5400), "one after another, none cut: " + d);
+  W.say("ولا هي هي ما فيش أي حاجة نفس العينين انا باقول لك اعملي وشوش على الشاشة", 4200, -28); await W.run(7000); const m = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text; ok(/معاكم حق، ماكانتش باينة!/.test(m), "she says he is right: " + m);
+  await W.run(22000); same([W.plays.length, new Set(kinds(W)).size], [10, 10], "five others: " + kinds(W, 5));
+}, ["words"]);
+it("the show makes room: «كفاية» stops it at once, another question after the move that plays, «حلوة أوي» leaves it", async () => {
+  for (const [t, n, off] of [["كفاية بقى", 2, true], ["قوليلي الساعة كام دلوقتي", 2, false], ["حلوة أوي", 5, false]]) {
+    const W = moves(await home()); call(W, "فريدة ازيك", 1400); await W.run(6000); W.say("اعملي حركات بوشك", 1100, -28); await W.run(6600); same(W.plays.length, 2, "the second plays"); const at = W.now; W.say(t, 1000, -28); await W.run(22000);
+    same([W.plays.length, !!W.stopped], [n, off], "«" + t + "»: " + JSON.stringify(W.plays.map((x) => [x[0], x[2] - at])));
+  }
+}, ["words"]);
+it("she says her face does it and nothing on it moves (his words came wrong): it does, with her voice; an offer, or a look he just got: nothing more", async () => {
+  for (const [q, a, n] of [["وريني الجديد", "حاضر يا باشا، أعملك وشوش حلوة على الشاشة دلوقتي.", 4], ["وريني الجديد", "تحب أعملك وشوش حلوة؟", 0], ["وريني الجديد", "عملت لك تايمر عشر دقايق.", 0], ["اعملي وش زعلان", "أنا زعلانة خالص، بصوا على وشي كده.", 0]]) {
+    const W = moves(await home()); W.win.Face.moods = () => []; W.G.answer = (x) => (/الجديد|زعلان|زي ما هي/.test(x) ? { words: a, ms: 900, sec: 2.4 } : { words: "أهلا يا باشا", ms: 600, sec: 1 }); call(W, "فريدة ازيك", 1400); await W.run(6000); const t = W.now; W.say(q, 1000, -28); await W.run(24000);
+    same(W.plays.length, n, "«" + a + "»: " + kinds(W)); if (n) { ok(Math.abs(W.plays[0][2] - W.aloud(t).first) < 1300, "with her voice: " + (W.plays[0][2] - W.aloud(t).first)); same(W.S.showSaid, 1, "counted"); }
+  }
+}, ["words"]);
+it("his words come late, after his turn's end, and the final ones never: she is asked when they have stood for half a second, not after 2.6 s of waiting", async () => {
+  const W = await home(); call(W, "فريدة ازيك", 1400); await W.run(6000); W.G.hintMs = 1900; W.G.pen = () => null; const n = W.G.turns.length, s = W.say("ازيك يا فريدة", 900, -28); await W.run(6000);
+  const t = W.G.turns[n]; ok(t && /ازيك يا فريدة/.test(t.text), "asked: " + (t && t.text)); ok(W.S.stood === 1 && t.at - s.to < 2600 + 700 - 500, "without waiting for the final ones: " + (t && t.at - s.to) + " ms after he ended, stood " + W.S.stood); same(W.G.turns.length, n + 1, "once");
 }, ["words"]);
 it("a move and more in one breath: his words go too; a move alone: a game Google starts by itself does nothing, and she is told her line", async () => {
   const W = moves(await home()); call(W, "فريدة الساعة كام", 1400); await W.run(6000); W.say("هاتي بوسة وبعدين احكيلي حدوتة قصيرة", 2200, -28); await W.run(6500); const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text;

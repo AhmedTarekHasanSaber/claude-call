@@ -735,7 +735,7 @@
       MindCore.addLine(S.tr, role === "me" ? "he" : "she", txt, Date.now());
       if (role === "me" && window.Mind) for (const id of Mind.whoIds()) if (!S.trWho.includes(id)) S.trWho.push(id);
     }
-    if (role !== "me") { if (!S.gated) { S.aiTurn += txt; taleMove(S.live); } return; }
+    if (role !== "me") { if (!S.gated) { S.aiTurn += txt; taleMove(S.live); facesSaid(S.live, S.aiTurn); } return; }
     S.ownerSaid += txt; if (txt.trim()) S.heard = true;
     const u = ask || S.cur; if (u) { if (!u.words) tl("w"); u.words += txt; if (u.nameOnly && moreThanName(u.words)) u.nameOnly = false; }
     if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); return; }
@@ -1092,6 +1092,13 @@
     if (t && S.cur !== u && !u.asked) { u = claim(j); if (!S.turn) S.waitAt = Date.now(); }   // taken for a cough, and there were words after all
     j.fin = true; lost(j, t || ""); if (t) onWords("me", (u.words ? " " : "") + t, u);
     if (S.live === live && S.cur === u) ask(u);
+  }
+  /** his turn is over, its final words aren't here, but words of it are and have stood still for half a second: she is asked with those; the final ones ask again
+   *  only if they say more. (Dec 23, 21:08, his first «ازيك يا فريدة»: they came after his turn's end, and she waited all of the 2.6 s for the final ones) */
+  const STOOD_MS = 500;
+  function stoodWords(u) {
+    if (u.at1 || u.tools || allIn(u)) return; const now = Date.now(), l = u.parts.filter((j) => !j.fin);
+    if (l.every((j) => j.hint && j.newAt && now - j.newAt >= STOOD_MS) && !sameWords(u.asked || "", soFarOf(u))) { S.stood = (S.stood || 0) + 1; ask(u); }
   }
   const plain = (t) => norm(t).replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
   /** has b a word more than a? His last one is written a moment after the others («… لأ»، «… بكرة»). What only fills the air is none */
@@ -2028,7 +2035,7 @@
         const cand = ((j.candidates || [])[0] || {}).content || { parts: [] }, parts = cand.parts || [];
         WR.turns.push({ role: "model", parts });
         const calls = parts.filter((p) => p.functionCall), text = parts.map((p) => p.text || "").join("").trim();
-        if (text) { WR.last = text; dayTalk(WR.rec); showWritten(text); wrNote((WR.local ? "house-" : "wrote-") + words(text).length); if (WR.rec && window.MindCore) MindCore.addLine(WR.rec.tr, "she", text, Date.now()); }
+        if (text) { WR.last = text; dayTalk(WR.rec); showWritten(text); facesSaid(null, text); wrNote((WR.local ? "house-" : "wrote-") + words(text).length); if (WR.rec && window.MindCore) MindCore.addLine(WR.rec.tr, "she", text, Date.now()); }
         for (const p of calls) wrNote("tool-" + String(p.functionCall.name || "").slice(0, 24));
         if (text && WR.local && !(window.Shush && Shush.silent)) { try { NAT && NAT.tts && NAT.tts(text.replace(/[*_#`«»]/g, "")) && S.oflSaid++; } catch (e) {} }   // build 24 p3: aloud with the tablet's own voice
         if (WR.local && calls.length && calls.every((p) => LOCAL_TOOLS.includes(p.functionCall.name))) {   // night 1: a game with no internet
@@ -2550,15 +2557,46 @@
    *  same words (they are asked twice: early, and when they are whole) → the line for Google, or "" */
   function lookAsked(u, txt) {
     u.sayIt = ""; if (!("lookWas" in u)) u.lookWas = S.lookLast && Date.now() - S.lookLast.at < 60000 ? S.lookLast.style : "";   // (what he asked just before it: «كمان واحدة»)
-    const l = window.FaridaLooks ? FaridaLooks.of(txt, u.lookWas, !!(window.FaridaPals && FaridaPals.friend())) : null;
+    const l = window.FaridaLooks ? FaridaLooks.of(txt, u.lookWas, !!(window.FaridaPals && FaridaPals.friend()), Date.now() - (S.faceAt || 0) < 90000) : null;
+    const t0 = window.FaridaLooks ? FaridaLooks.flat(txt) : ""; if ((l && l.ask) || / (?:بوشك|وشوش|(?:ال)?حركات|بعينيكي|بعنيكي) /.test(t0)) S.faceAt = Date.now();   // they speak of her face («نفس العينين» is about it then)
+    if (S.show) {   // several of them are playing: «كفاية» stops them now, another wish after the one that plays; «حلوة أوي» leaves them
+      if (/ (?:خلاص|كفايه|بطلي|وقفي|بس بقي) /.test(t0)) showEnd(true); else if (l ? l.ask && l.style !== "m:show" : words(txt).length > 3) showEnd(); else if (l && !l.ask) return "";
+    }
     if (l && l.topic) { if (!u.look && !S.doubt && moveOk(l.style)) { u.look = l.style; if (moveNow(l, "topic")) S.topics = (S.topics || 0) + 1; } return ""; }   // he only spoke of it: her answer is his answer, the picture comes with it
     S.lookLast = l && l.ask ? { style: l.style, at: Date.now() } : null; if (!l) return "";
-    if (u.look !== l.style && !S.doubt) { u.look = l.style; S.lookAt = Date.now(); S.looks = (S.looks || 0) + 1; tl("look"); u.move = l.names || l.style === "m:any" ? moveNow(l, "asked") : ""; if (u.move && l.ask) S.movesN = (S.movesN || 0) + 1; else if (!u.move && l.style.slice(0, 2) !== "m:") oldLook(l.style, l.ask); }
+    if (u.look !== l.style && !S.doubt) { u.look = l.style; S.lookAt = Date.now(); S.looks = (S.looks || 0) + 1; tl("look"); u.move = l.style === "m:show" ? moveShow(5, null, l.sorry) : l.names || l.style === "m:any" ? moveNow(l, "asked") : ""; if (u.move && l.ask) S.movesN = (S.movesN || 0) + 1; else if (!u.move && l.style.slice(0, 2) !== "m:") oldLook(l.style, l.ask); }
     if (!u.move && !S.doubt && l.style.slice(0, 2) === "m:") { S.lookLast = null; return ""; }   // not now (a drawing, the posters, a game): nobody is told that it plays
     const m = u.move && u.move[0] !== "@" ? u.move : ""; u.sayIt = m && l.ask && window.FaridaMovesSay && FaridaMovesSay.bare(txt) ? m : "";   // that is all he asked: only her line goes (ask())
     return FaridaLooks.note(l, m) + "\n\n";
   }
-  const oldLook = (style, asked) => (asked && FACES[style] && style !== "surprised" ? makeFaces(style) : oneLook(style));
+  const oldLook = (style, asked) => (asked && /^(?:funny|silly|crazy)$/.test(style) && window.FaridaMovesSay && moveShow(3, FaridaMovesSay.FUNNY) ? { result: "ok", scheduling: "SILENT" } : asked && FACES[style] && style !== "surprised" ? makeFaces(style) : oneLook(style));
+  /** build 81 (his talk with her, Dec 23 at 21:08: «اعملي حركات بوشك»، «هي هي، ما فيش أي حاجة، نفس العينين، انا باقول لك اعملي وشوش على الشاشة»; she answered
+   *  that she did, and all there was were five little looks of a second each, over before her voice came): several of her big moves, one after the other, each to
+   *  its end: some 20 s that nobody can miss. → the name of her line with it, "" = not now */
+  const moving = () => !!(window.Fx && window.FaridaMoves && (Fx.playing || []).some((o) => FaridaMoves.list[o.name]));
+  function moveShow(n, names, sorry) {
+    const M = window.FaridaMovesSay; if (!M || !M.FACEY) return ""; const key = sorry ? "showsorry" : "show"; if (S.show && !sorry && S.show.left > 1) return key;
+    const l = { style: "m:show", names: names || M.FACEY }; S.show = null; if (!moveNow(l, "asked")) return "";
+    const me = S.show = { left: n - 1, l }; S.shows = (S.shows || 0) + 1; M.shown(key); tl("show"); setTimeout(() => showNext(me), 1500); return key;
+  }
+  function showNext(me) {
+    if (S.show !== me) return; if (moving()) { setTimeout(() => showNext(me), 200); return; }
+    if (me.left <= 0 || window.FaridaAsleep || S.asleep || !moveNow(me.l, "show")) { S.show = null; return; }
+    me.left--; setTimeout(() => showNext(me), 1500);
+  }
+  /** something else is asked, or enough of it (off: the one that plays too) */
+  function showEnd(off) { S.show = null; if (off) try { Fx.stop(); } catch (e) {} }
+  /** she says her face is doing it («أعملك وشوش»، «بصوا على وشي») and nothing on it moves: his words came wrong, or what he asked was over before her voice came. It
+   *  does it then, as she says it (live: her voice; none: written) */
+  let facing = 0, faceSaid = "";
+  function facesSaid(live, said) {
+    const M = window.FaridaMovesSay; if (facing || !M || !M.hersay || S.show || (live && (live.old || S.gated || S.doubt || S.test)) || (faceSaid && said.startsWith(faceSaid)) || !M.hersay(said)) return;
+    facing = setTimeout(() => {
+      facing = 0; const now = Date.now(), t = live ? S.aiTurn || S.herLast : said; if (live && (S.live !== live || live.closed || !M.hersay(t))) return;   // («أعملك وشوش؟»: only an offer)
+      faceSaid = t; if (window.FaridaAsleep || S.asleep || S.show || moving() || now - (S.lookAt || 0) < 4000 || now - (S.moveAt || 0) < 4000 || !moveShow(4)) return;   // (a look he asked for is on it, or was a moment ago)
+      S.faceAt = now; S.showSaid = (S.showSaid || 0) + 1; tl("said-face"); log("she said her face does it: it does");
+    }, live ? Math.max(0, live.remainingMs - 400) : 0);
+  }
   /** build 78 (moves.js, moves-say.js): one of her moves now, the one of these shown longest ago; → its name, "" = not now */
   function moveNow(l, why) {
     const M = window.FaridaMovesSay, X = window.Fx, ui = window.FaridaUI; if (!M || !X || !window.Face || Face.stub) return "";
@@ -2690,7 +2728,7 @@
   const GAMES = ["play", "make_faces", "rps", "hide_seek", "count_fingers", "tictactoe", "draw_with_me", "cartoon"];
   async function runTool(fc) {
     // «يا فريدة بابا نايم»: called by her name she always answers something (Dec 23: she kept quiet on it), told so once
-    if (fc.name === "stay_quiet" && S.cur && !S.cur.noQuiet && (toHer(S.cur.asked) || nextOrder(S.cur.asked)) && !/اسكت|سكوت|هشش?|هسس?|ششش?|بطلي|كلميش|كفايه|خلاص| بس | وقفي /.test(" " + norm(S.cur.asked) + " ")) { S.cur.noQuiet = true; tl("noquiet"); return { result: "لأ، ده ليكي: " + (/ يا فريده /.test(" " + norm(S.cur.asked) + " ") ? "نادوا عليكي باسمك" : "بيكلموكي إنتي") + ". ردّي عليهم دلوقتي بصوتك في جملة واحدة كاملة." }; }
+    if (fc.name === "stay_quiet" && S.cur && !S.cur.noQuiet && (toHer(S.cur.asked) || nextOrder(S.cur.asked)) && !/اسكت|سكوت|سكات|هشش?|هسس?|ششش?|بطلي|كلميش|كفايه|خلاص| بس | وقفي /.test(" " + norm(S.cur.asked) + " ")) { S.cur.noQuiet = true; tl("noquiet"); return { result: "لأ، ده ليكي: " + (/ يا فريده /.test(" " + norm(S.cur.asked) + " ") ? "نادوا عليكي باسمك" : "بيكلموكي إنتي") + ". ردّي عليهم دلوقتي بصوتك في جملة واحدة كاملة." }; }
     if (fc.name === "stay_quiet" || fc.name === "end_call" || fc.name === "reply_house") { if (fc.name === "stay_quiet") { quiet("stay"); if (S.cur && S.cur.askN != null && S.live && S.live.spoke) { S.cur.hushed = S.cur.askN; endHere(S.live); } } return { result: "ok، وماتقوليش حاجة.", scheduling: "SILENT", mute: true }; }   // the code ends a talk, not the model (Dec 22: no goodbyes nobody asked for)
     // «اعملي وش زعلان»: her face does it already. Once in ten she opened a screen or drew a picture over it (Dec 23)
     if (["draw", "show_screen", "show", "play", "tv", "send_command", "take_photo"].includes(fc.name) && S.cur && S.cur.look && S.lookLast && Date.now() - S.lookLast.at < 15000 && !/ و?(?:ار?سم\S*|رسمه|صوريني|صورني|صوره|وريني|ورينا|افتحي\S*|شغلي\S*|هاتي\S*|العبي|نلعب|ابعتي\S*|اطفي\S*|اقفلي\S*|طفي\S*|ولعي\S*|وقفي\S*|قولي\S*) /.test(" " + norm(S.cur.asked) + " ")) { tl("noextra"); return S.live && S.live.spoke ? { result: "ok", scheduling: "SILENT" } : { result: "وشك بيعملها خلاص ومفيش حاجة تانية تتعمل. قوليها بصوتك في جملة واحدة عن نفسك." }; }
@@ -2843,6 +2881,7 @@
     if (S.doubt) doubtNow();
     if (S.hunch) hunchNow(); else if (pen && (pen.cur || S.penJob) && S.state === "idle" && !penKept()) pen.drop();   // (nobody's any more)
     if (S.held.length && S.state === "open" && S.live && S.live.words && !hisNow(S.live) && Date.now() - S.turnAt > 400) { heardHer(); letOut(S.live); }   // her answer was here before his turn ended, and his final words take their time
+    if (S.state === "open" && S.live && S.live.words && S.waitAt && !S.turn && !S.doubt && S.cur && Date.now() - S.turnAt > SLOW_MS) stoodWords(S.cur);
     if (pen) pen.tick(S.state === "idle" ? !!S.hunch || S.penWant || Date.now() - (S.endAt || 0) < 5000 : !!(S.live && (S.live.words || (S.state === "opening" && inWords(voices()[0])))));
     overdue();
     if (S.tells.length) tellNow();
@@ -2908,7 +2947,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     tell(text, key ? "plug-" + key : ""); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { micMute, micShut, micFor, S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, anyMove, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
+  window.Talk = { moveShow, facesSaid, micMute, micShut, micFor, S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, anyMove, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, callsHer, nameRight, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,
