@@ -219,6 +219,18 @@ Rules for whoever changes this project (a person or Claude):
   WATCHES (nothing held back) so the false alerts are measured first; holding back a no-person event (still in «الكليبات»)
   comes only with his OK. Eyes down = everything as before (fail open). Test `PersonCheck`.
 
+- **Faces from his album** (Dec 22, he chose «ابدأ بصور الألبوم» after the probe found UGREEN Photos' people in its
+  own Postgres, open only with the NAS's password, which is never asked): `album_faces.py`. At night (01:00–06:00; a
+  first 400 photos at once the very first time) each album photo is read once over `ssh nas` into RAM at 1280 px, the
+  cameras' eyes find its faces (Farida's YuNet + SFace, `/faces` gives boxes now), each good face (≥ 48 px, sure ≥ 0.8)
+  kept as 128 int8 bytes in `/data/album_faces.json` (mode 600, written once a batch and on his taps); the eyes group
+  them (`/cluster`, cosine 0.45); a group with < 4 faces or < 3 photos is not shown. His phone, «الكاميرات» →
+  «وشوش من الألبوم» (home Wi-Fi only): each group's picture (a 96 px crop of its best face), «مين ده؟» or the NAS's guess
+  («فلان؟», a group like someone Farida knows ≥ 0.45: one tap «أيوه»), a typed name (a name she knows, else a new
+  person `ph` as her «ضيف شخص»), «اخفيه», and an on / off switch. A named group lends the cameras its 24 newest faces
+  (`with_album`, a copy: her list is never changed). Photos is only read: never written, renamed or merged. Counts only
+  in logs. Tests: `test_album_faces.py`, `web/tests/album_ui.js`. Still to come: the tablet using the album's faces
+  (asked of the farida-tablet thread).
 - **Her event still shows the person** (Dec 22 «حطلي اللحظه اللي فيها الشخص مش الصوره فاضيه», a photo of her
   «الكاميرا شافت حد» on the empty door): the still is the frame of the event where the cameras' eyes see the person best
   (`person_moment`, 20 frames over its from..till); eyes down or nobody sure (< 0.3) = the old moment (a second in).

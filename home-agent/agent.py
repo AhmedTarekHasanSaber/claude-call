@@ -10,6 +10,7 @@ Anything that changes state goes through hook.py, which rings the phone for appr
 import base64, collections, glob, hashlib, json, os, random, re, shlex, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 import ntfy, signing, mcp_server, router_scripts, tv_portal, tv_stream
 import cam_eyes   # Dec 22: the cameras' own person detector (cameras thread)
+import album_faces   # Dec 22: faces Farida learns from his album (cameras thread)
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
@@ -6702,7 +6703,7 @@ FACES_SEEN = {"t": 0.0, "v": {}}   # face clip -> (t0, t1, [ids], strangers), fr
 def clip_faces(n, fp, t0, t1, fr):
     ff = cam_eyes.look_faces(fr)
     if ff is None: return
-    ids, strangers = cam_eyes.who(ff, _farida_people())
+    ids, strangers = cam_eyes.who(ff, album_faces.with_album(_farida_people()))   # + the album's faces of the people he named there
     nf = sum(len(x or []) for x in ff)
     try:
         jp = fp[:-4] + ".json"; m = json.load(open(jp))
@@ -6773,6 +6774,98 @@ def eyes_loop():
                      + " | ".join((r.stdout + r.stderr).strip().splitlines()[-7:])[:350])
         except Exception as e: diag(f"camera eyes: {e}")
         time.sleep(300)
+
+# ---- Dec 22 «ابدأ بصور الألبوم»: Farida learns faces from his album (album_faces.py: night work, groups he names) ----
+def _album_raw(path):
+    r = subprocess.run(["ssh", "-o", "BatchMode=yes", "nas", "cat -- " + shlex.quote(path)], capture_output=True, timeout=60)
+    b = r.stdout
+    return b if b and 64 < len(b) <= 64 * 1024 * 1024 else None
+
+def _album_read(path):
+    """one photo of the album at 1280 px (its longer side), into RAM only (the original is read, never written)"""
+    raw = _album_raw(path)
+    if not raw: return None
+    L = album_faces.LONG
+    r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-v", "error", "-i", "pipe:0", "-vf",
+                        f"scale=w='min({L},iw)':h='min({L},ih)':force_original_aspect_ratio=decrease", "-frames:v", "1",
+                        "-q:v", "4", "-f", "image2pipe", "-c:v", "mjpeg", "-"], input=raw, capture_output=True, timeout=60)
+    return r.stdout if r.returncode == 0 and r.stdout[:3] == b"\xff\xd8\xff" else None
+
+def _album_crop(path, box):
+    """a 96 px picture of one face (its box at 1280 px, half again around it) for his phone: base64 JPEG or "" """
+    raw = _album_raw(path)
+    if not raw: return ""
+    L = album_faces.LONG; x, y, w, h = [int(v) for v in box]
+    if w <= 0 or h <= 0: return ""
+    side = int(max(w, h) * 1.5); cx, cy = x + w // 2, y + h // 2
+    vf = (f"scale=w='min({L},iw)':h='min({L},ih)':force_original_aspect_ratio=decrease,"
+          f"crop='min({side},iw)':'min({side},ih)':'max(0,min(iw-{side},{cx - side // 2}))':'max(0,min(ih-{side},{cy - side // 2}))',scale=96:96")
+    r = subprocess.run(["nice", "-n", "15", "ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", vf, "-frames:v", "1", "-q:v", "5",
+                        "-f", "image2pipe", "-c:v", "mjpeg", "-"], input=raw, capture_output=True, timeout=60)
+    b = base64.b64encode(r.stdout).decode() if r.returncode == 0 and r.stdout[:3] == b"\xff\xd8\xff" else ""
+    return b if 0 < len(b) <= FARIDA_ICON_MAX else ""
+
+def _album_photos():
+    with _photos_lock: by = dict(_photos.get("by_id") or {})
+    return {k: v for k, v in by.items() if k not in _photos_bad}
+
+def album_once(limit=None, until=None):
+    """the album's new photos looked at, then the groups and their pictures again"""
+    ph = _album_photos()
+    if not ph or not cam_eyes.ST.get("ok"): return 0
+    n = album_faces.run(ph, _album_read, until or time.time() + 6 * 3600, log=cam_log, limit=limit)
+    if n or not album_faces.S["groups"]:
+        if album_faces.regroup(_farida_people(), log=cam_log) is not None:
+            album_faces.icons(ph, _album_crop, log=cam_log)
+    return n
+
+def album_loop():
+    """at night (01:00..06:00) the album's new photos; the very first time a first batch at once (his phone shows
+    something the same day)"""
+    time.sleep(600)
+    first = True
+    while True:
+        try:
+            album_faces._load()
+            if album_faces.S["on"]:
+                if first and not album_faces.S["done"] and cam_eyes.ST.get("ok") and _album_photos():
+                    first = False; album_once(limit=album_faces.FIRST)
+                elif album_faces.in_night():
+                    t = time.localtime(); end = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, album_faces.NIGHT[1], 0, 0, 0, 0, -1))
+                    album_once(until=end)
+        except Exception as e: diag(f"album faces: {type(e).__name__}: {str(e)[:160]}")
+        time.sleep(600)
+
+def _album_person(name):
+    """a person for a name he typed on an album group: the one Farida knows by that name, else a new one with no face
+    yet (`ph`: made on his phone, kept until the tablet's backup carries them, as her «ضيف شخص»). → id"""
+    nm = re.sub(r"[\x00-\x1f<>\"]", "", str(name or "")).strip()[:40]
+    if not nm: raise ValueError("اكتب اسمه الأول")
+    with _farida_lock:
+        lst = _farida_people(); now = int(time.time())
+        p = next((x for x in lst if not x.get("unk") and _kids_norm(x.get("name")) == _kids_norm(nm)), None)
+        if p: return p["id"]
+        p = {"id": "ph" + uuid.uuid4().hex[:12], "name": nm, "role": "guest", "emb": [], "lk": [], "seen_at": 0, "met_at": now,
+             "notes": [], "who": "", "how": "", "info_at": now, "name_at": now, "ph": 1}
+        lst.append(p); _farida_people_save(lst)
+    diag("album faces: a new person named from an album group")
+    return p["id"]
+
+def album_op(op, req):
+    """his phone's «وشوش من الألبوم»: → (the page, the result's words)"""
+    res = ""
+    if op == "album_name":
+        pid = str(req.get("id") or "")
+        if pid and not any(p.get("id") == pid for p in _farida_people()): raise ValueError("مش لاقياه في القايمة: حدّث القايمة وجرّب تاني")
+        if not pid and req.get("name"): pid = _album_person(req.get("name"))
+        album_faces.name(str(req.get("k") or ""), pid); res = "✓ الكاميرات هتعرفه" if pid else "✓ شلت الاسم"
+        diag("album faces: he " + ("named a group" if pid else "took a group's name away"))
+    elif op == "album_hide":
+        on = bool(req.get("on", True)); album_faces.hide(str(req.get("k") or ""), on); res = "✓ مش هيظهر تاني" if on else "✓ رجع"
+    elif op == "album_on":
+        on = bool(req.get("on")); album_faces.set_on(on); res = "✓ التعلم من الألبوم شغال" if on else "✓ وقفت التعلم من الألبوم"
+        diag(f"album faces: turned {'on' if on else 'off'} from his phone")
+    return album_faces.view(_farida_people(), len(_album_photos())), res
 
 def watch_faces():
     """Every 10 s: new face (and person) clips → the TV, waking it up first if it is off (the owner asked for that)."""
@@ -12383,6 +12476,13 @@ def devices(msg, out=None):
                     st({"id": rid, "kind": "devices", "farida_facts": _mind_facts_of(req.get("id")), **({"result": res} if res else {})}); return
                 st({"id": rid, "kind": "devices", "farida_mind": _mind_phone_view(), **({"result": res} if res else {})}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op in ("album_faces", "album_name", "album_hide", "album_on"):   # Dec 22: faces from his album (names: the Wi-Fi only)
+            if not msg.get("_lan") or msg.get("_farida"):
+                diag(f"{op} refused: not on the Wi-Fi")
+                st({"id": rid, "kind": "devices", "error": "وشوش الألبوم بتتفتح على واي فاي البيت بس"}); return
+            try: v, res = album_op(op, req)
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            st({"id": rid, "kind": "devices", "album": v, **({"result": res} if res else {})}); return
         if op in ("farida_people", "farida_forget", "farida_person", "farida_learn"):   # the people فريدة knows (phase 2): their names, so the home Wi-Fi only
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
@@ -12946,11 +13046,12 @@ if __name__ == "__main__":
     threading.Thread(target=net_by_container_once, daemon=True).start()
     threading.Thread(target=localai_probe_once, daemon=True).start()
     threading.Thread(target=lgtv_probe_once, daemon=True).start()   # Dec 18: look at the LG NetCast TV so `house diag lgtv` has it after a deploy
-    threading.Thread(target=people_probe_once, daemon=True).start()   # Dec 22: UGREEN Photos' people index, read-only, schema + counts only
+    # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
     threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
     threading.Thread(target=ears_loop, daemon=True).start()
+    threading.Thread(target=album_loop, daemon=True).start()   # Dec 22: faces from his album, at night
     threading.Thread(target=eyes_loop, daemon=True).start()   # Dec 22: the cameras' own person detector (watching only)   # Dec 20: her name heard on the NAS (faster-whisper), no tokens
     threading.Thread(target=gemini_models_loop, daemon=True).start()   # build 23: her Gemini models from Google's list, once a day
     threading.Thread(target=farida_mind_loop, daemon=True).start()   # Dec 20: what she hears and says becomes her memory

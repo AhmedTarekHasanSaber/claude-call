@@ -20,7 +20,7 @@ WEIGHTS = ("https://github.com/AlexeyAB/darknet/releases/download/darknet_yolo_v
 CFG = ("https://raw.githubusercontent.com/AlexeyAB/darknet/master/cfg/yolov4-tiny.cfg",
        "f858e3724962eedf3ac44e3b6cb3f0c3d9ed067c306bb831f539c578b924c90e")
 
-EYES_PY = r'''# cam-eyes v2: camera frames -> is there a person (YOLOv4-tiny) and whose faces (YuNet + SFace, Farida's own models), 127.0.0.1 only; keeps nothing
+EYES_PY = r'''# cam-eyes v3 (+ face boxes, /cluster for the album's faces): camera frames -> is there a person (YOLOv4-tiny) and whose faces (YuNet + SFace, Farida's own models), 127.0.0.1 only; keeps nothing
 import hashlib, http.server, json, os, sys, threading, time, urllib.request, base64
 sys.path.insert(0, "/eyes/py")
 import numpy as np, cv2
@@ -77,9 +77,27 @@ def faces(jpgs, min_w):
                 if x[2] < min_w: continue
                 e = FACE["rec"].feature(FACE["rec"].alignCrop(img, x)).flatten()
                 n = float(np.linalg.norm(e)) or 1.0
-                got.append({"s": round(float(x[14]), 3), "w": int(x[2]), "e": [round(float(v) / n, 4) for v in e]})
+                got.append({"s": round(float(x[14]), 3), "w": int(x[2]), "b": [int(x[0]), int(x[1]), int(x[2]), int(x[3])],
+                            "e": [round(float(v) / n, 4) for v in e]})
         out.append(got)
     return out
+
+def cluster(es, th):
+    """faces (int8 numbers, base64) -> one group number each: a face joins the group whose middle is nearest when at
+    least th alike, else starts one; then each face goes again to its nearest middle (a second pass)"""
+    X = np.stack([np.frombuffer(base64.b64decode(e), np.int8).astype(np.float32) for e in es])
+    X /= np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-6)
+    C, S, lab = [], [], np.zeros(len(X), np.int32)
+    for i, x in enumerate(X):
+        if C:
+            sims = np.stack(C) @ x; j = int(np.argmax(sims))
+            if sims[j] >= th:
+                S[j] += x; C[j] = S[j] / np.linalg.norm(S[j]); lab[i] = j; continue
+        S.append(x.copy()); C.append(x.copy()); lab[i] = len(C) - 1
+    if C:
+        sims = X @ np.stack(C).T; best = sims.argmax(1)
+        lab = np.where(sims[np.arange(len(X)), best] >= th, best, lab)
+    return [int(v) for v in lab]
 
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -90,11 +108,16 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.path == "/ping": return self._send(200, {"ok": True, "ver": ST["ver"], "n": ST["n"], "ms": ST["ms"]})
         self._send(404, {})
     def do_POST(self):
-        if self.path not in ("/look", "/faces"): return self._send(404, {})
+        if self.path not in ("/look", "/faces", "/cluster"): return self._send(404, {})
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            if not 0 < n <= 8_000_000: return self._send(413, {"error": "size"})
+            if not 0 < n <= 16_000_000: return self._send(413, {"error": "size"})
             o = json.loads(self.rfile.read(n)); jpgs = o.get("jpgs") or []
+            if self.path == "/cluster":
+                es = o.get("e") or []
+                if not isinstance(es, list) or len(es) > 60000: return self._send(400, {"error": "e"})
+                t = time.time(); r = cluster(es, float(o.get("th") or 0.45)) if es else []
+                return self._send(200, {"labels": r, "ms": int((time.time() - t) * 1000)})
             if not isinstance(jpgs, list) or len(jpgs) > 24: return self._send(400, {"error": "jpgs"})
             t = time.time()
             if self.path == "/faces":
@@ -242,10 +265,10 @@ def face_models_from_apk(apk, mk=os.makedirs):
     except (OSError, KeyError, zipfile.BadZipFile) as e: return f"{type(e).__name__}: {str(e)[:80]}"
 
 
-def look_faces(jpgs, timeout=90):
-    """[[{s, w, e}]] per frame, or None when the eyes / their face models don't answer."""
+def look_faces(jpgs, timeout=90, min_w=FACE_MIN_W):
+    """[[{s, w, b, e}]] per frame, or None when the eyes / their face models don't answer."""
     if not jpgs: return None
-    body = json.dumps({"jpgs": [base64.b64encode(j).decode() for j in jpgs], "min_w": FACE_MIN_W}).encode()
+    body = json.dumps({"jpgs": [base64.b64encode(j).decode() for j in jpgs], "min_w": int(min_w)}).encode()
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{PORT}/faces", body, {"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=timeout) as r: return json.load(r).get("frames")
@@ -287,3 +310,29 @@ def verdict(fr):
     best = max(float(f.get("p") or 0) for f in good)
     hits = sum(1 for f in good if float(f.get("p") or 0) >= PERSON_MIN)
     return hits >= 1, round(best, 2), hits
+
+
+Q = 320.0   # a face's 128 numbers (unit length, each well under ±0.4) as int8: ×320, the album keeps 128 bytes a face
+
+
+def q8(e):
+    """128 floats → base64 of 128 int8 (×Q, clipped)."""
+    return base64.b64encode(bytes(max(-127, min(127, int(round(float(v) * Q)))) & 0xFF for v in e)).decode()
+
+
+def dq8(b):
+    """base64 int8 → 128 floats (unit length again)."""
+    v = [(x - 256 if x > 127 else x) / Q for x in base64.b64decode(b)]
+    n = sum(x * x for x in v) ** 0.5 or 1.0
+    return [round(x / n, 4) for x in v]
+
+
+def cluster(es, th=0.45, timeout=300):
+    """group numbers for the album's faces (q8 strings) from the eyes, or None when they don't answer."""
+    if not es: return []
+    body = json.dumps({"e": es, "th": th}).encode()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{PORT}/cluster", body, {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r: return json.load(r).get("labels")
+    except Exception as e:
+        ST["err"] = f"cluster: {str(e)[:100]}"; return None

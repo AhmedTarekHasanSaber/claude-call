@@ -1161,6 +1161,8 @@
           <div class="ri"><b>آخر حدث على التلفزيون</b><small class="wrap">${lastTxt ? "آخر حدث " + esc(lastTxt) : "لسه مفيش أحداث"}</small></div></button>
         <button class="row" id="cm_clips">${disc("#3e91ff", I.recents)}
           <div class="ri"><b>الكليبات</b><small class="wrap">${clips.length ? clips.length + " حدث في الأسبوع ده · دوس على أي واحد يشتغل" : "كل حدث بوقته، دوس يشتغل على التلفزيون"}</small></div></button>
+        <button class="row" id="cm_album">${disc("#a06bff", I.people)}
+          <div class="ri"><b>وشوش من الألبوم</b><small class="wrap">الكاميرات بتتعلم الناس من صورك، سمّيهم بلمسة</small></div></button>
         <button class="row" id="cm_list">${disc(cams.length && okN === cams.length ? "#1fbf62" : "#ff9f0a", svg(DEV_ICONS.camOn))}
           <div class="ri"><b>الكاميرات وأساميها</b><small class="${cams.length && okN === cams.length ? "ok" : "warn"}">${cams.length ? (okN === cams.length ? cams.length + " شغالين" : okN + " من " + cams.length + " شغالين") : "لسه مفيش بيانات من الـ NAS"}</small></div></button>
       </div></div>
@@ -1187,6 +1189,61 @@
       </div>
       ${d.camset ? "" : `<p class="hint-p">بجيب الإعدادات من الـ NAS…</p>`}`;
   }
+  // Dec 22 (he chose «ابدأ بصور الألبوم»): the faces the NAS found in his album, one group per person; he names a group
+  // (someone Farida knows, or a new name), says yes to the NAS's guess, or hides it. Names and faces: the home Wi-Fi only.
+  function albumFacesView() {
+    const m = document.createElement("div"); document.body.appendChild(m);
+    let v = null, err = "", open = "", ppl = [], busy = false;
+    const close = () => m.remove();
+    const when = (t) => t ? new Date(t * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
+    const pic = (g) => g.icon ? `<img src="data:image/jpeg;base64,${g.icon}" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none">`
+      : `<span class="ic" style="width:46px;height:46px;border-radius:50%;background:#2a2d34;flex:none"></span>`;
+    const row = (g) => {
+      const nm = g.name || "", sub = `${g.n} وش في ${g.photos} صورة`;
+      const head = `<button class="row" data-ag="${esc(g.k)}">${pic(g)}<div class="ri"><b>${nm ? esc(nm) : g.auto_name ? esc(g.auto_name) + "؟" : "مين ده؟"}</b>
+        <small class="${nm ? "ok" : ""}">${esc(sub)}${g.hidden ? " · مخفي" : ""}</small></div></button>`;
+      if (open !== g.k) return head;
+      return head + `<div class="row cs albed" style="flex-wrap:wrap;gap:8px">
+        ${g.auto_name && !nm ? `<button class="chip on" data-ayes="${esc(g.auto)}">أيوه، ده ${esc(g.auto_name)}</button>` : ""}
+        <input class="albname" maxlength="40" dir="auto" list="albppl" placeholder="اكتب اسمه" value="${esc(nm)}" style="flex:1;min-width:140px">
+        <button class="chip" data-asave="1">احفظ</button>
+        ${nm ? `<button class="chip" data-aun="1">شيل الاسم</button>` : ""}
+        <button class="chip" data-ahide="${g.hidden ? 0 : 1}">${g.hidden ? "رجّعه" : "اخفيه"}</button></div>`;
+    };
+    const render = () => {
+      const gs = v ? v.groups || [] : [], shown = gs.filter((g) => !g.hidden), hid = gs.filter((g) => g.hidden);
+      const st = !v ? (err || "بجيب الوشوش من الـ NAS…")
+        : !v.on ? "التعلم من الألبوم واقف"
+        : v.done < v.total ? `بيدوّر في الصور بالليل (${v.night}): خلص ${v.done} من ${v.total} صورة، لقى ${v.faces} وش`
+        : `خلص كل الصور (${v.total})، لقى ${v.faces} وش` + (v.at ? " · آخر تجميع " + when(v.at) : "");
+      m.innerHTML = `<div class="sheet-bg show" id="albbg"></div><div class="sheet show alwsheet albview"><div><h3>وشوش من الألبوم</h3>
+        <p class="hint-p">${esc(st)}</p>
+        ${v ? `<div class="card"><div class="row"><div class="ri"><b>اتعلّم من صور الألبوم</b><small>بيقرا الصور بس، ومبيغيّرش فيها حاجة</small></div>
+          <button class="dsw ${v.on ? "on" : ""}" id="albon" aria-pressed="${!!v.on}"></button></div></div>` : ""}
+        ${shown.length ? `<div class="sec">الناس اللي في صورك</div><div class="card">${shown.map(row).join("")}</div>`
+          : v && v.on ? `<div class="empty">${v.faces ? "لسه بيجمّع الوشوش، ارجع بكرة الصبح" : "لسه مفيش وشوش، أول دفعة بتتعمل دلوقتي وباقيها بالليل"}</div>` : ""}
+        ${hid.length ? `<div class="sec">مخفيين</div><div class="card">${hid.map(row).join("")}</div>` : ""}
+        <datalist id="albppl">${ppl.filter((p) => !p.unk).map((p) => `<option value="${esc(p.name)}">`).join("")}</datalist>
+        <button class="opt" id="albx" style="margin-top:10px">تمام</button></div></div>`;
+      m.querySelector("#albbg").onclick = m.querySelector("#albx").onclick = close;
+      const on = m.querySelector("#albon"); if (on) on.onclick = () => send({ op: "album_on", on: !v.on });
+      m.querySelectorAll("[data-ag]").forEach((b) => b.onclick = () => { native.vibrate(10); open = open === b.dataset.ag ? "" : b.dataset.ag; render(); });
+      const ed = m.querySelector(".albed"); if (!ed) return;
+      const k = open, inp = ed.querySelector(".albname");
+      const yes = ed.querySelector("[data-ayes]"); if (yes) yes.onclick = () => send({ op: "album_name", k, id: yes.dataset.ayes });
+      ed.querySelector("[data-asave]").onclick = () => { const n = inp.value.trim(); if (!n) { toast("اكتب اسمه الأول"); return; }
+        const p = ppl.find((x) => !x.unk && x.name === n); send(p ? { op: "album_name", k, id: p.id } : { op: "album_name", k, name: n }); };
+      const un = ed.querySelector("[data-aun]"); if (un) un.onclick = () => send({ op: "album_name", k, id: "" });
+      const hd = ed.querySelector("[data-ahide]"); hd.onclick = () => send({ op: "album_hide", k, on: hd.dataset.ahide === "1" });
+    };
+    const send = (cmd) => { if (busy) return; busy = true; native.vibrate(12);
+      FaridaTab.lan(cmd).then((b) => { if (b.album) v = b.album; if (cmd.op !== "album_on") open = ""; toast(b.result || "✓"); render();
+        if (cmd.name) FaridaTab.people().then((p) => { ppl = p; }).catch(() => {}); })
+        .catch((e) => toast(e.message)).finally(() => { busy = false; }); };
+    render();
+    FaridaTab.lan({ op: "album_faces" }).then((b) => { v = b.album || null; render(); }).catch((e) => { err = e.message; render(); });
+    FaridaTab.people().then((p) => { ppl = p; if (open) render(); }).catch(() => {});
+  }
   function bindCams() {
     const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
     const keep = (b) => { if (b && b.state) { try { localStorage.setItem("devState", JSON.stringify(b.state)); localStorage.setItem("devStateAt", String(Date.now())); } catch (e) {} if (tab === "cams") renderHome(); } return b; };
@@ -1196,6 +1253,7 @@
     on("cm_last", () => { native.vibrate(15); act({ op: "act", what: "clip_tv" }, "ببعت آخر حدث للتلفزيون…"); });
     on("cm_clips", () => devicesSheet("clips"));
     on("cm_list", () => devicesSheet("camlist"));
+    on("cm_album", () => albumFacesView());
     on("cs_tv", () => { native.vibrate(15); const v = !(camsState() || {}).cams_tv; local((d) => d.cams_tv = v);
       act({ op: "set", cams_tv: v }).then(() => toast(v ? "✓ الكليبات هتطلع على التلفزيون" : "✓ الكليبات مش هتطلع")); });
     on("cs_evlive", () => { native.vibrate(15); const cs = Object.assign({}, CAMSET_DEF, (camsState() || {}).camset || {}), v = !cs.event_live;
