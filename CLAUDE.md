@@ -57,6 +57,8 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - Never put the cameras on the TV as a test or to push a TV app update (he said Dec 18, after `house live_tv` popped
   them up uninvited: «الكاميرات اشتغلت لوحدها … مش ده اللي انا عايزه»). A new Claude TV installs by itself
   (`photos_tv_loop` every 30 min while the TV answers); wait for it, never `live_tv` it.
+- Farida grows every night (he said Dec 23 «كل يوم بالليل… تقعد تطور في فريدة على قد ما تقدر» / «كأنها كائن حي بيتطور»): 1:00-6:00 Cairo, one
+  measured fix of his open complaints + one new visible thing a night, from the ideas in `farida/GROWTH.md`, logged there with the build number.
 - Fable is the advisor (he said Dec 23 «use fable as advisor»): before a hard or risky change ships, a read-only agent on Fable reads it and says what is
   wrong or missing; check its points in the code, then do them.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
