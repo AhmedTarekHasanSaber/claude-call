@@ -379,6 +379,12 @@ it("«كمان» and «وطيه شوية» after «علي صوتك» turn her ow
   W.say("كمان", 500, -28); await W.run(5000); same(calls, [1, 1], "and one more"); W.say("وطيه شوية", 700, -28); await W.run(5000); same(calls, [1, 1, -1], "back a step");
   const n = W.G.turns.length; W.say("كمان حدوتة", 800, -28); await W.run(5000); same(calls.length, 3, "a story isn't her loudness"); ok(W.G.turns.length > n, "asked");
 }, ["words"]);
+it("«اعملي وش زعلان»: a picture or a screen she opens over her own look isn't done; asked for a drawing it is (24.43)", async () => {
+  const W = await home(); const drawn = []; W.win.Draw = Object.assign(W.win.Draw || {}, { tool: async (n) => { drawn.push(n); return { result: "ok: الرسمة بتترسم دلوقتي قدامه" }; } });
+  W.G.answer = () => ({ tools: [{ name: "draw", args: { svg: "<svg></svg>" } }], toolMs: 700, ms: 700, sec: 0 });
+  const back = []; W.G.toolBack = (r) => { back.push(JSON.stringify(r)); return { words: "أنا زعلانة خالص.", ms: 700, sec: 1.2 }; };
+  const s = call(W, "يا فريدة اعملي وش زعلان", 1300, -30, { sure: true }); await W.run(7000); ok(back.some((x) => /وشك بيعملها خلاص/.test(x)), "refused: " + back.join(" | ").slice(0, 200)); same(drawn.length, 0, "nothing drawn over her face"); ok(W.aloud(s.to).n > 0, "and she says it");
+}, ["words"]);
 it("a riddle: the talk waits while he thinks, and his one word is taken as the answer (24.43)", async () => {
   const W = await home(); W.G.answer = () => ({ words: "إيه الحاجة اللي ليها سنان ومابتعضش؟", ms: 900, sec: 2.4 });
   const s = call(W, "يا فريدة قوليلي فزورة", 1300, -30, { sure: true }); await W.run(6500); ok(W.G.turns.some((x) => /الفزورة دي/.test(x.all)), "she is given one: " + W.G.turns.map((x) => x.all.slice(-90)).join(" | ")); ok(W.aloud(s.to).n > 0, "heard"); await W.run(24000); same(W.S.state, "open", "still open after 24 s of thinking");
