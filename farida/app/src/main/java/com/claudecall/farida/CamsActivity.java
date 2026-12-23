@@ -56,11 +56,11 @@ public class CamsActivity extends Activity {
     FrameLayout root;
     TextView msg;
     int full = -1;
-    final Runnable idle = () -> end("long");   // (his own looking: no word to leave, it only closes)
+    final Runnable idle = () -> end("long");
     static volatile CamsActivity live;   // the open one, so the page can close it by voice
 
     // ---- an event's view (build 73)
-    static final long ASK_MS = 3000, NO_NAS_MS = 60_000, NO_PIC_MS = 25_000, TOUCH_MS = 120_000;
+    static final long ASK_MS = 3000, NO_NAS_MS = 60_000, NO_PIC_MS = 25_000, TOUCH_MS = 120_000, EVENT_MS = 30 * 60_000;
     static volatile String lastResult = "";   // how the last event's view ended ("" until one did)
     static volatile long startAt;             // the bridge started one a moment ago (not live yet)
     final List<String> events = new ArrayList<>();   // the event's window(s) it shows (none: he asked for the cameras)
@@ -211,7 +211,7 @@ public class CamsActivity extends Activity {
     }
 
     void word(String on) {
-        if (over || events.isEmpty()) return;
+        if (over) return;
         long now = SystemClock.elapsedRealtime();
         if (on != null) nasAt = now;
         if (on != null && !on.isEmpty()) {   // still on (or the next one started before this one closed: the same view goes on)
@@ -225,16 +225,18 @@ public class CamsActivity extends Activity {
 
     void end(String why) { result(why); if (!isFinishing()) finish(); }
 
-    /** lastResult, once: {"ids": the windows it showed, "ok": a picture came, "n" of "of" cameras, "why": over | closed (he
-     *  did) | no picture | …, "s": how long it was up, "at"}. Written before this screen goes, like the clip player's. */
+    /** lastResult, once: {"ids": the event's windows it showed, "his": 1 when he opened it himself (then no ids), "ok": a
+     *  picture came, "n" of "of" cameras, "why": over | closed (he did) | no picture | …, "s": how long it was up, "at"}.
+     *  Written before this screen goes, like the clip player's. */
     void result(String why) {
-        if (over || events.isEmpty()) return;
+        if (over) return;
         over = true;
         long s = (SystemClock.elapsedRealtime() - t0) / 1000;
         try {
-            lastResult = new JSONObject().put("ids", new JSONArray(events)).put("ok", shown > 0).put("n", shown).put("of", tiles.size())
+            lastResult = new JSONObject().put("ids", new JSONArray(events)).put("his", events.isEmpty() ? 1 : 0).put("ok", shown > 0).put("n", shown).put("of", tiles.size())
                     .put("why", why).put("s", s).put("at", System.currentTimeMillis()).toString();
         } catch (Exception e) { lastResult = ""; }
+        if (events.isEmpty()) return;
         Log.i(TAG, "event cameras: " + shown + " of " + tiles.size() + ", " + why + " after " + s + " s");
         if (shown == 0 && s >= 10 && !"closed".equals(why) && !"stopped".equals(why) && !"off".equals(why)) Diag.add("event cameras: no picture (" + why + ", " + tiles.size() + " cameras)");
     }
@@ -255,7 +257,7 @@ public class CamsActivity extends Activity {
     }
 
     /** Any touch keeps the cameras up another 10 minutes. */
-    void poke() { h.removeCallbacks(idle); h.postDelayed(idle, IDLE_MS); }
+    void poke() { h.removeCallbacks(idle); h.postDelayed(idle, events.isEmpty() || his ? IDLE_MS : EVENT_MS); }   // (an event's view closes with the event)
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) { poke(); touchAt = SystemClock.elapsedRealtime(); return super.dispatchTouchEvent(e); }
 

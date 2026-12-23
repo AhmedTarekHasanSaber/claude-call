@@ -225,7 +225,7 @@ const diag = (page) => page.evaluate(() => ({ perr: window.__perr.slice(), plug:
     const v = await view(page);
     check(v.tiles.length === 1 && v.tiles[0].pic && v.tiles[0].w === 640 && v.tiles[0].label === 'البوابة', 'B: its still: ' + JSON.stringify(v.tiles));
     const hb = await page.evaluate(() => decodeURIComponent(window.faridaHb()));
-    check(/sn:g1-s1-f1(,|$)/.test(hb), 'B: her heartbeat carries sn: ' + hb);
+    check(/sn:g1-f1-s1(,|$)/.test(hb), 'B: her heartbeat carries sn: ' + hb);
     await page.mouse.click(640, 560);
     await until(page, () => FaridaUI.mode === 'face', 3000);
     // her tool: the newest again (a fresh clip at home: the video)

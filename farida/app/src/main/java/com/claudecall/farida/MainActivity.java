@@ -645,7 +645,7 @@ public class MainActivity extends Activity {
             });
             return "ok";
         }
-        /** how the last event's cameras ended ("" until one did): {"ids", "ok", "n", "of", "why", "s", "at"} */
+        /** how the cameras' last view ended ("" until one did): {"ids", "his", "ok", "n", "of", "why", "s", "at"} */
         @JavascriptInterface public String camsResult() { return CamsActivity.lastResult; }
         @JavascriptInterface public void silent(boolean on) {   // «shh» (shush.js): no sound at all, the cameras' and the clips' too
             MainActivity.silent = on;
