@@ -531,6 +531,12 @@
     catch (e) { log("speaker: " + e.message); try { a.disconnect(); a.connect(c.destination); } catch (x) {} }
   }
 
+  /** what her sessions are made with right now (selftest.js times her line with it) */
+  function lineOpts() {
+    const t = T(), c = S.conf; if (!t || !c || !c.key) return null;
+    return { key: c.key, models: voices(), voice: c.voice || S.voice || "Kore", system: sysOf(t, c, c.voice || S.voice, window.FaridaPlug), tools: t.tools(""), external: true, kick: null, resume: "",
+      setupExtra: (m) => t.setupExtra(m, c.lang), scribe: () => t.scribeSetup(c.lang, penNames()) };
+  }
   function makeLive(t, c, voice, system, resume) {
     const live = new GeminiLive({
       key: c.key, models: voices(), voice: voice, system: system, tools: t.tools(""),
@@ -666,7 +672,10 @@
     if (l.length && S.cur) houseDo(S.cur);
     if (l.length && u) { S.toHear = null; tl("aloud"); latAdd("r", now - S.hearFrom); if (u.first) latAdd("a", now - S.openedAt); }
   }
-  function connectLive(live) { try { localStorage.removeItem("liveModel"); } catch (e) {} return live.connect(); }   // her own order of voices, not the last one that worked
+  function connectLive(live) {   // her own order of voices, not the last one that worked
+    const t0 = Date.now(); try { localStorage.removeItem("liveModel"); } catch (e) {}
+    return Promise.resolve(live.connect()).then((ok) => { const k = Date.now() - t0; if (ok && !S.test) { latAdd("o", k); S.slowLine = Math.max(S.slowLine || 0, k); } return ok; });   // (how long her line takes to open: is it the way to Google?)
+  }
 
   // ---- what is said to her besides his words
   /** something she only has to know (who came, a tool's late news): it goes silently just before his next turn */
@@ -1560,7 +1569,7 @@
   const WARM = { nearMs: 5 * 60000, tickMs: 50000, gapMs: 4000, max: 400, life: (m) => (/2\.5/.test(m || "") ? 4 : 12) * 60000 };   // the older voices keep the time they were told at the start: renewed sooner
   const NOWARM = /[?&]nowarm\b/.test(location.search);   // tests that count her sessions
   S.warm = null; S.warmN = 0; S.warmUsed = 0; S.warmDrop = 0; S.warmAt = 0; S.warmOff = 0; S.warmFails = 0; S.warmWhy = "-"; S.nearAt = 0;
-  S.lat = { c: [], a: [], r: [], k: [], g: [] }; S.hangs = 0;   // connect · open → her first sound · his end → her sound · an ask → Google's first word back · the last ask → her sound
+  S.lat = { o: [], c: [], a: [], r: [], k: [], g: [] }; S.hangs = 0;   // connect · open → her first sound · his end → her sound · an ask → Google's first word back · the last ask → her sound
   function latAdd(k, ms) { const l = S.lat[k]; l.push(Math.round(ms)); if (l.length > 12) l.shift(); }
   const med = (l) => { if (!l.length) return -1; const x = l.slice().sort((a, b) => a - b); return x[Math.floor(x.length / 2)]; };
   /** why no session should wait now, or "" */
@@ -2729,7 +2738,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, shu: window.Shush && Shush.beat ? Shush.beat() : "-", act: S.actDone, nsc: S.notSent || 0, grd: [S.tails || 0, S.unasked || 0, S.enough || 0, S.housed || 0, S.wrote || 0, S.mum || 0, S.thin || 0, S.hums].join("."), mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop, S.warm && S.warm.ok ? 1 : 0, S.warmWhy || "ok"].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), lat: [med(S.lat.c), med(S.lat.a), med(S.lat.r), Math.round(med(S.lat.k) / 10), Math.round(med(S.lat.g) / 10)].join("."), prm: [S.owed || 0, S.empty || 0, S.blankN || 0, S.falseN || 0, Math.round(quieter() * 10), S.blankOk || 0, S.looks || 0, S.sures || 0].join("."), hgk: [S.noAns, 0, S.nudgeN || 0, S.nudgeOk || 0, S.stalls || 0, S.stallMax || 0].join("."), tn: [S.turns, S.answers, S.quiets, S.noAns, S.caps, S.byes, S.garbled || 0].join("."), dbt: [S.dbt.yes, S.dbt.no, S.dbt.trust].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, shu: window.Shush && Shush.beat ? Shush.beat() : "-", act: S.actDone, nsc: S.notSent || 0, grd: [S.tails || 0, S.unasked || 0, S.enough || 0, S.housed || 0, S.wrote || 0, S.mum || 0, S.thin || 0, S.hums].join("."), mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop, S.warm && S.warm.ok ? 1 : 0, S.warmWhy || "ok"].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), cnx: [med(S.lat.o), pen ? pen.upMs() : -1, Math.max(S.slowLine || 0, pen ? pen.upMax : 0)].join("."), lat: [med(S.lat.c), med(S.lat.a), med(S.lat.r), Math.round(med(S.lat.k) / 10), Math.round(med(S.lat.g) / 10)].join("."), prm: [S.owed || 0, S.empty || 0, S.blankN || 0, S.falseN || 0, Math.round(quieter() * 10), S.blankOk || 0, S.looks || 0, S.sures || 0].join("."), hgk: [S.noAns, 0, S.nudgeN || 0, S.nudgeOk || 0, S.stalls || 0, S.stallMax || 0].join("."), tn: [S.turns, S.answers, S.quiets, S.noAns, S.caps, S.byes, S.garbled || 0].join("."), dbt: [S.dbt.yes, S.dbt.no, S.dbt.trust].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
@@ -2769,7 +2778,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     tell(text, key ? "plug-" + key : ""); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { S, WR, EARS, speakerChain, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
+  window.Talk = { S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, callsHer, nameRight, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

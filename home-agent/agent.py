@@ -8361,6 +8361,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "act",   # 24.7: the last of his phone's commands she carried out (farida_act ids)
                "rty",   # 24.6: talks that dropped (or failed to connect) and came back at once
                "cutw",   # 24.5: why her voice was cut: his turn still going . he talked over her . nothing of his sent
+               "cnx",   # Dec 23: how long her lines to Google take to open, ms: her voice's . the writing one's . the longest of the day
                "shu",   # Dec 23: her silence: times on . off . drummings on her screen that changed nothing . minutes . people told
                "tts", "ofl", "oby", "silw",   # build 24 p3: the tablet's offline voice, answers with no internet (asked.ok.said, by), 24.3: names answered in writing while silent
                "sky",   # 24.4 (sky.js): the sky behind her eyes . her eye reactions to it . lightning flashes
@@ -9917,7 +9918,7 @@ def farida_cmd(what):
         return out
     if what in ("mind", "memory"):   # build 20: her memory, counts only (no names, no words)
         return json.dumps(_mind_state(), ensure_ascii=False)
-    if what == "selftest" or what.startswith("selftest "): return self_test.cmd(what[8:], REPO, farida_act)   # Dec 22: in silence, on the tablet itself
+    if what == "selftest" or what.startswith("selftest "): return self_test.cmd(what[8:], REPO, farida_act, _farida_conf().get("key") or "")   # Dec 22: in silence, on the tablet itself
     if what == "bench" or what.startswith("bench "): return live_bench.cmd(what[5:], _farida_conf().get("key") or "", REPO)   # Dec 22
     if what == "talks" or re.fullmatch(r"talks \d{1,2}(?: \d{1,2})?", what):   # Dec 22: every talk read, to answer people better
         a = [int(x) for x in what.split()[1:]]

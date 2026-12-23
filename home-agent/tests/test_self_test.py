@@ -9,7 +9,7 @@ JOB = {"ready": True, "x": 1, "steps": [{"name": "time", "clip": "AA=="}, {"name
 
 class SelfTest(unittest.TestCase):
     def setUp(self):
-        st._st.update(id=0, run="", at=0.0, given=0.0, job=None, err="", res=[]); self.acts = []; self.load, st._load = st._load, lambda *a: json.loads(json.dumps(JOB))
+        st._st.update(id=0, run="", at=0.0, given=0.0, job=None, err="", res=[], here=None); self.acts = []; self.load, st._load = st._load, lambda *a: json.loads(json.dumps(JOB))
     def tearDown(self): st._load = self.load
     def cmd(self, w): return st.cmd(w, "o/r", lambda c, a: self.acts.append((c, a)))
     def test_it_goes_out_once_and_comes_back(self):
@@ -30,6 +30,30 @@ class SelfTest(unittest.TestCase):
         self.assertIn("selftest <branch>", self.cmd("../x")); self.assertEqual(st.took([])[0], 400)
         for i in range(20): st.took({"id": i, "steps": []})
         self.assertEqual(len(st._st["res"]), st.KEEP)
+    def test_her_line_beside_this_box(self):
+        class Fake:   # one session: the setup taken, then every ask gets a note, its words, two pieces of sound and the end
+            closed = ""
+            def __init__(self): self.q, self.sent = [], []
+            def send(self, m):
+                self.sent.append(m)
+                self.q += [{"setupComplete": {}}] if "setup" in m else [{"usageMetadata": {}}, {"serverContent": {"outputTranscription": {"text": "باريس"}}}, {"serverContent": {"modelTurn": {"parts": [{"inlineData": {"data": "AA=="}}]}}},
+                    {"serverContent": {"modelTurn": {"parts": [{"inlineData": {"data": "AA=="}}]}}}, {"serverContent": {"generationComplete": True}}, {"serverContent": {"turnComplete": True}}]
+            def recv(self, t): return json.dumps(self.q.pop(0)).encode()
+            def close(self): self.closed = "1000"
+        f = Fake(); r = st.here("SECRETKEY", connect=lambda: f); self.assertEqual((len(r["asks"]), sorted(r["asks"][0]), "err" in r, f.closed), (3, ["ack", "done", "first", "last", "text", "whole"], False, "1000"))
+        self.assertEqual(f.sent[0]["setup"]["generationConfig"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"], "Kore")
+        def broken(): raise ConnectionError("no way with SECRETKEY")
+        r = st.here("SECRETKEY", connect=broken); self.assertIn("ConnectionError", r["err"]); self.assertNotIn("SECRETKEY", json.dumps(r))
+        old, st.here = st.here, lambda key: {"door": [90], "key": len(key)}
+        try:
+            self.assertIn("her line", st.cmd("net", "o/r", lambda c, a: self.acts.append((c, a)), "K" * 5)); self.assertEqual(self.acts, [("selftest", "")])
+            j = st.out(); self.assertEqual((j["net"], j["steps"]), (1, [])); st.took({"id": j["id"], "v": "75", "net": {"lan": [4], "voice": []}, "steps": []})
+            for _ in range(50):
+                if st._st["here"]: break
+                st.time.sleep(0.02)
+            o = json.loads(self.cmd("full")); self.assertEqual((o["res"][0]["net"]["lan"], o["here"]["door"], o["here"]["key"]), ([4], [90], 5))
+            self.assertIn("waiting", self.cmd("net") + self.cmd("net bare,blob")); self.assertEqual(st.out()["net"], 1); self.cmd("net bare,blob"); self.assertEqual(st.out()["net"], {"kinds": ["bare", "blob"]}); self.assertIn("selftest <branch>", self.cmd("net what"))
+        finally: st.here = old
 
 
 if __name__ == "__main__": unittest.main()

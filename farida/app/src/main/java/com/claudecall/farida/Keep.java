@@ -102,6 +102,19 @@ final class Keep {
         try { c.stopService(new Intent(c, KeepService.class)); } catch (Throwable ignored) { }
     }
 
+    private static android.net.wifi.WifiManager.WifiLock awake;
+    /** the Wi-Fi's radio sleeps between two beacons when little goes through it (a tenth of a second each time something comes for her): held awake
+     *  while she needs every answer at once. Dec 23, for the look at her line (selftest.js) */
+    static synchronized String wifiAwake(Context c, boolean on) {
+        try {
+            if (on && awake == null) {
+                awake = ((android.net.wifi.WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE)).createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "farida-talk");
+                awake.setReferenceCounted(false); awake.acquire();
+            } else if (!on && awake != null) { awake.release(); awake = null; }
+            return awake != null && awake.isHeld() ? "on" : "off";
+        } catch (Throwable t) { awake = null; return "err " + t.getClass().getSimpleName(); }
+    }
+
     /** the kill switch as a file, for her helpers' processes (they never touch her settings) */
     static File closedMark(Context c) { return new File(c.getFilesDir(), "closed"); }
 

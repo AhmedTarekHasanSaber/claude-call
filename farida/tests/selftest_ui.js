@@ -37,7 +37,7 @@ async function open(b, nas) {
   await page.route('https://generativelanguage.googleapis.com/**', (route) => js(route, { candidates: [{ content: { parts: [{ text: '{}' }] } }] }));
   await page.addInitScript(() => {
     window.__nat = [];
-    window.FaridaNative = { version: () => 64, savePhoto: () => 'ok', cams: () => {}, update: () => {}, owner: () => true, brightness: () => {}, log: () => {}, audioMode: () => {},
+    window.FaridaNative = { version: () => 64, savePhoto: () => 'ok', cams: () => {}, update: () => {}, owner: () => true, brightness: () => {}, log: () => {}, audioMode: () => {}, wifiAwake: (on) => { window.__nat.push('wifi ' + on); window.__awake = on; return on ? 'on' : 'off'; },
       nasPost: (id, p, json) => { fetch('nas/' + p, { method: 'POST', body: json }).then(async (r) => window.__nasCb(id, r.status, await r.text())); } };
   });
   await page.addInitScript(require('./fake_live.js'));
@@ -82,6 +82,18 @@ const tone = (page, hz) => page.evaluate((hz) => {
   await page.evaluate(() => { window.FaridaAsleep = true; }); nas.conf.acts = [{ id: 5, cmd: 'selftest' }, { id: 6, cmd: 'selftest' }]; nas.job = Object.assign({}, nas.job, { id: 78, force: false }); await page.evaluate(() => Talk.loadConf());
   for (let i = 0; i < 50 && nas.posts.filter((x) => x.path === 'farida/selftest').length < 2; i++) await page.waitForTimeout(100);
   const l = nas.posts.filter((x) => x.path === 'farida/selftest').map((x) => x.body); check(l.length === 2 && l[1].why === 'power' && !l[1].steps.length, 'not while his power press holds: ' + JSON.stringify(l.slice(1).map((x) => x.why)));
+  // her line (Dec 23, `house farida selftest net`): only how long it takes. She is silent, he is there, the room talks: it runs all the same, and nothing is heard, said or shown
+  await page.evaluate(() => { window.FaridaAsleep = false; Shush.on('test'); window.__live.ms = 200; window.__starts.length = 0; }); const w0 = await page.evaluate(() => window.__ws.length);
+  nas.conf.acts = [{ id: 7, cmd: 'selftest' }]; nas.job = { id: 79, name: 'net', net: { kinds: ['bare', 'hers', 'awake', 'blob'], asks: 2 }, steps: [] }; await page.evaluate(() => Talk.loadConf());
+  await page.waitForFunction((n) => window.__ws.length > n, w0, { timeout: 15000 }); check(await page.evaluate(() => !document.getElementById('selftest') && Shush.silent && Talk.S.state === 'idle' && !Ears.test), 'her line: nothing on the screen, still silent, no talk');
+  for (let i = 0; i < 260 && nas.posts.filter((x) => x.path === 'farida/selftest').length < 3; i++) await page.waitForTimeout(100);
+  const net = (nas.posts.filter((x) => x.path === 'farida/selftest').map((x) => x.body)[2] || {}).net || {}, two = (net.voice || [])[1] || { asks: [] };
+  check(net.lan && net.lan.length === 8 && net.lan.every((x) => x >= 0) && net.web.length === 6 && net.web.every((x) => x >= 0) && net.lan2.length === 8 && net.web2.length === 6 && net.awake === 'on' && !net.err, 'the way to the house and to Google: ' + JSON.stringify([net.lan, net.web, net.err]));
+  check((net.voice || []).map((x) => x.kind).join() === 'bare,hers,awake,blob' && net.voice.every((x) => x.open > 0 && x.ready >= x.open && x.asks.length === 2 && x.asks.every((q) => q.ack >= 0 && q.first >= q.ack && q.done >= q.first)), 'four sessions, two asks each: ' + JSON.stringify(net.voice));
+  check((net.pen || []).length === 2 && net.pen.every((x) => x[0] > 0 && x[1] >= x[0]), 'the one that writes: ' + JSON.stringify(net.pen)); check(Array.isArray(net.still), 'how long the page stood still: ' + JSON.stringify(net.still));
+  const sys = await page.evaluate((n) => window.__ws.slice(n).filter((w) => !w.pen).map((w) => [w.sent[0].setup.systemInstruction.parts[0].text.length, (w.sent[0].setup.tools || []).length, w.readyState]), w0);
+  check(sys.length === 4 && sys[0][0] < 100 && sys[1][0] > 2000 && sys[1][1] > 0 && sys.every((x) => x[2] === 3), 'one bare, three like hers, all closed: ' + JSON.stringify(sys));
+  check(await page.evaluate(() => window.__starts.length === 0 && Shush.silent && !Talk.S.test && window.__awake === false), 'not a sound of it, and the Wi-Fi is let go'); check(two.asks.every((q) => q.kb > 0), 'how much came: ' + JSON.stringify(two.asks));
   check(!errs.length, 'page errors: ' + errs.slice(0, 3).join(' | '));
   await b.close();
   if (fails.length) { console.log(fails.length + ' of ' + n + ' failed:\n - ' + fails.join('\n - ')); process.exit(1); }

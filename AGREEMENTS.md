@@ -1994,6 +1994,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.50 (versionCode 75, Dec 23): WHERE THE REST OF THE DELAY GOES IS MEASURED ON THE TABLET ITSELF: the same ask takes 1-2.5 s to her first sound from the NAS and
+      3.5-4.7 s from the tablet. `house farida selftest net [bare,hers,awake,blob]` (then `selftest full`): the way to the house, to Google, a bare session, one like a talk's,
+      one with the Wi-Fi's radio held awake (`FaridaNative.wifiAwake`), one read the old way (Blob), the writing line, and how long the page stood still; the NAS does the same
+      asks in the same minute (`here` in self_test.py). Nothing is heard, said or shown, so it runs while she is silent and with him there; only never in a talk.
+      Heartbeat `cnx` = how long her lines take to open, ms: her voice's.the writing one's.the longest. Tests: selftest_ui, test_self_test.
     24.49 (versionCode 74, Dec 23, his «ولما نناديها متردش او تتاخر فالرد» / «بتتكلم من غير ماحد ينادي اسمها» / «عايز حل نهائي لمشكله التواصل دي»): WHY SHE WAS
       STILL SLOW AND DEAF BY DAY, read off the tablet's first real morning with the words way: 122 of 124 «her name» of the quick hearing were the TV (one every 20 s), and
       each opened a talk: the ready session was gone and nobody could call her for 2-7 s; his first talk waited 3 s for a session, 4 s for a noise in the room, 2 s for

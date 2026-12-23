@@ -614,6 +614,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void ttsStop() { Speak.stop(); }
         @JavascriptInterface public String loud(int step) { return MainActivity.this.loud(step); }
         @JavascriptInterface public void audioMode(boolean on) { runOnUiThread(() -> MainActivity.this.audioMode(on)); }
+        @JavascriptInterface public String wifiAwake(boolean on) { return Keep.wifiAwake(MainActivity.this, on); }
         /** she is answering in writing (silent, or no minutes left): a talk too, though no sound is open */
         @JavascriptInterface public void stillTalking() { talkEnd = System.currentTimeMillis(); }
         @JavascriptInterface public void log(String line) { Log.i("Farida", "page: " + String.valueOf(line).replaceAll("AIza[0-9A-Za-z_\\-]{20,}", "<key>")); }

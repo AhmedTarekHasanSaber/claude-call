@@ -40,12 +40,59 @@
     if (!job.force && (e.speaking || (window.Faces && Faces.presentIds && (Faces.presentIds().length || (Faces.here || 0) > 0)))) return "somebody is there";
     return "";
   }
+  // ---- her line (Dec 23): her first sound came 3.5-4.7 s after an ask that takes 1-2.5 s from the house's own box, and nobody could say where the rest
+  //      went. `house farida net`: the way to the house, to Google, a session with nothing in it and one like hers, the writing one, and how long the
+  //      page stood still meanwhile. Nothing is heard, said or shown, so she may be silent and he may be there; only never while she talks
+  const TD = new TextDecoder(), ASKS = ["عاصمة فرنسا إيه؟", "قولي اسم لون من الألوان في جملة.", "السما لونها إيه بالنهار؟"];
+  const wifi = (on) => { try { return window.FaridaNative && FaridaNative.wifiAwake ? String(FaridaNative.wifiAwake(!!on)) : "-"; } catch (e) { return "err"; } };
+  async function line(job) {
+    const t = T(), S = t.S, out = { lan: [], web: [], voice: [], pen: [], still: [0, 0] }, now = () => performance.now(), since = (a) => Math.round(now() - a);
+    let last = now(); const beat = setInterval(() => { const d = since(last) - 50; last = now(); if (d > 100) { out.still[0]++; out.still[1] = Math.max(out.still[1], d); } }, 50);
+    const ms = async (f) => { const a = now(); try { await f(); return since(a); } catch (e) { return -1; } }, talking = () => S.state !== "idle";
+    try {
+      const ways = async (a, b) => {
+        for (let i = 0; i < 8; i++) { a.push(await ms(() => t.nasGet("farida/hb", 8000))); await sleep(150); }
+        for (let i = 0; i < 6; i++) { b.push(await ms(() => fetch("https://generativelanguage.googleapis.com/", { method: "HEAD", mode: "no-cors", cache: "no-store" }))); await sleep(150); }
+      };
+      await ways(out.lan, out.web); out.lan2 = []; out.web2 = [];
+      if ((out.awake = wifi(true)) === "on") { await sleep(700); await ways(out.lan2, out.web2); } wifi(false);
+      const o = t.lineOpts(); if (!o) return Object.assign(out, { err: "no key" });
+      for (const kind of (job.kinds || ["bare", "hers", "awake", "blob"]).slice(0, 6)) {   // bare = nothing in it · hers = what a talk has · awake = hers, the Wi-Fi's radio never sleeping · blob = hers, its messages read the old way (build 73)
+        if (talking()) { out.err = "talking"; break; }
+        wifi(kind === "awake"); const r = { kind, open: -1, ready: -1, asks: [] }, live = new GeminiLive(kind === "bare" ? Object.assign({}, o, { system: "ردي بالمصري في جملة قصيرة واحدة.", tools: [] }) : o), a = now(); out.voice.push(r);
+        let q = null; const up = live._connect(o.models[0]), ws = live.ws, h1 = ws.onopen, h2 = ws.onmessage; if (kind !== "blob") ws.binaryType = "arraybuffer";
+        ws.onopen = (e) => { r.open = since(a); h1(e); };
+        ws.onmessage = async (ev) => {
+          const d = typeof ev.data === "string" ? ev.data : ev.data.byteLength != null ? TD.decode(ev.data) : await ev.data.text(); if (!q) return h2({ data: d });
+          const n = since(q.a), m = JSON.parse(d), sc = m.serverContent || {}, set = (k) => { if (q.ms[k] == null) q.ms[k] = n; };
+          set("ack"); if (sc.outputTranscription) set("text"); if (((sc.modelTurn || {}).parts || []).some((x) => x.inlineData)) { set("first"); q.ms.kb = (q.ms.kb || 0) + d.length / 1024; q.ms.last = n; } if (sc.generationComplete) set("whole"); if (sc.turnComplete || m.toolCall) { set("done"); q.over(); }
+        };
+        if (!await up) { r.err = String(live.lastError || "no session").slice(0, 80); continue; } r.ready = since(a);
+        for (const text of ASKS.slice(0, job.asks || 3)) {
+          if (ws.readyState !== 1 || talking()) break;
+          q = { a: now(), ms: {} }; const over = new Promise((ok) => { q.over = ok; }); ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete: true } }));
+          await Promise.race([over, sleep(12000)]); if (q.ms.kb) q.ms.kb = Math.round(q.ms.kb); r.asks.push(q.ms); await sleep(400);
+        }
+        live.closed = true; try { ws.onclose = null; ws.close(); } catch (e) {}
+      }
+      for (let i = 0; i < 2 && window.FaridaScribe && !talking(); i++) {
+        const p = new FaridaScribe({ key: () => o.key, setup: o.scribe, frames: () => [], oldest: () => 0, now: () => 0 }), a = now(), r = [-1, -1]; p.open(); if (!p.ws) break;
+        const h = p.ws.onopen; p.ws.onopen = (e) => { r[0] = since(a); h(e); }; while (!p.ready && p.ws && since(a) < 12000) await sleep(10); if (p.ready) r[1] = since(a); p.shut(); out.pen.push(r);
+      }
+    } catch (e) { out.err = String((e && e.message) || e).slice(0, 80); } finally { clearInterval(beat); wifi(false); }
+    return out;
+  }
   const build = () => { try { return String(window.FaridaNative ? FaridaNative.version() : "web"); } catch (e) { return ""; } };
   let busy = false;
   /** started by the house's order (talk.js doAct): the job is fetched, run, and its numbers sent back */
   function run() { if (busy) return false; busy = true; go().catch((e) => log("failed: " + (e && e.message))).then(() => { busy = false; }); return true; }
   async function go() {
-    const t = T(), S = t.S, job = await t.nasGet("farida/selftest", 30000); if (!job || !Array.isArray(job.steps) || !job.steps.length) { log("no job"); return; }
+    const t = T(), S = t.S, job = await t.nasGet("farida/selftest", 30000);
+    if (job && job.net) {
+      const o = { id: job.id, name: String(job.name || ""), v: build(), at: Date.now(), why: window.FaridaAsleep ? "power" : S.state !== "idle" ? "talking" : "", steps: [] };
+      if (!o.why) o.net = await line(job.net === 1 ? {} : job.net); await t.nasPost("farida/selftest", o, 20000); log("her line: " + (o.why || JSON.stringify(o.net).slice(0, 700))); return;
+    }
+    if (!job || !Array.isArray(job.steps) || !job.steps.length) { log("no job"); return; }
     const out = { id: job.id, name: String(job.name || ""), v: build(), at: Date.now(), why: why(job), steps: [] };
     if (!out.why) { try { await steps(job, out); } catch (e) { out.why = "error " + String((e && e.message) || e).slice(0, 80); } }
     await t.nasPost("farida/selftest", out, 20000); log("done: " + (out.why || out.steps.length + " steps"));
@@ -79,5 +126,5 @@
       out.end = S.state + " " + (S.lastEnd || "");
     } finally { if (S.state !== "idle") t.close("selftest"); await sleep(300); e.test = null; S.test = null; cover(false); }
   }
-  window.SelfTest = { run, why, get busy() { return busy; }, _ulaw: ulaw, _source: source };
+  window.SelfTest = { run, why, line, get busy() { return busy; }, _ulaw: ulaw, _source: source };
 })();

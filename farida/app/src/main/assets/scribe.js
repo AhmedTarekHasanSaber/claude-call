@@ -53,7 +53,7 @@
       this.o = o; this.ws = null; this.ready = false; this.wants = false; this.jobs = []; this.cur = null;
       this._fresh();
       this.at = 0; this.sentAt = 0; this.restTo = 0; this.fails = 0; this.tries = 0; this.quota = false; this.seq = 0; this.wordBad = 0; this.wordMs = -1;
-      this.made = 0; this.lost = 0; this.late = 0; this.ms = []; this.code = "-";   // for her heartbeat: sessions, broken ones, turns whose final words never came, how long those took, why the last one broke
+      this.made = 0; this.lost = 0; this.late = 0; this.ms = []; this.ups = []; this.upMax = 0; this.code = "-";   // for her heartbeat: sessions, broken ones, turns whose final words never came, how long those took, why the last one broke
     }
     /** a new line: no turn is open at Google (on), none was left open with no words in it (idle, since noneAt), it is not known to write
      *  (spoke), these were its last final words (said), and it is still good (tired = the next turn gets a new one) */
@@ -178,7 +178,7 @@
 
     // ---- what comes back
     _got(m) {
-      if (m.setupComplete) { this.ready = true; this.at = Date.now(); this.fails = 0; this.restTo = 0; this.quota = false; if (this.jobs.length) this.push(this.o.now()); return; }
+      if (m.setupComplete) { const k = Date.now() - this.at; this.ups.push(k); if (this.ups.length > 9) this.ups.shift(); this.upMax = Math.max(this.upMax, k); this.ready = true; this.at = Date.now(); this.fails = 0; this.restTo = 0; this.quota = false; if (this.jobs.length) this.push(this.o.now()); return; }
       if (m.goAway) { if (this.jobs.length) this.tired = true; else { this.shut(); if (this.wants) this.open(); } return; }
       const sc = m.serverContent; if (!sc) return;
       const hint = clean(his(sc.interimInputTranscription && sc.interimInputTranscription.text)), text = sc.inputTranscription && sc.inputTranscription.text;
@@ -229,6 +229,8 @@
       if (!j.closed) { if (j.allAt && j.spoken) return this._end(j); if (j.to != null && this._still(j, now)) { this._none(j); if (!j.was && !j.dropped) this.o.onDone(j, ""); } return; }
       if (now - j.at >= (j.same ? C.sameMs : j.dropped && this.jobs.length > 1 ? C.dropMs : C.wordsMs)) this._done(j, true);
     }
+    /** how long this line takes to open (ms, the middle one of the last nine) */
+    upMs() { const s = this.ups.slice().sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : -1; }
     /** her heartbeat: sessions.broken.late.how long the final words took (ms, the middle one).why the last one broke.how long our own word took */
     beat() { const s = this.ms.slice().sort((a, b) => a - b); return [this.made, this.lost, this.late, s.length ? s[Math.floor(s.length / 2)] : -1, this.code, this.wordMs].join(".").slice(0, 24); }
   }
