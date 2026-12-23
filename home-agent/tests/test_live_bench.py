@@ -175,6 +175,14 @@ class Bench(unittest.TestCase):
             self.assertEqual([lb.grade(x["talk"][0]) for x in res if x], [[], ["none"], ["ok"], ["ok"]]); self.assertNotIn("by_ear", res[2]); self.assertIn("KEY", res[4]["by_ear_err"]); self.assertNotIn("SECRETK", json.dumps(res))
             lb.line(res[0]); lb.total(res)
         finally: lb._st["rec"] = old
+    def test_other_ears(self):   # Dec 23: his words from far away, heard by a model that isn't live
+        got = []
+        def post(body): got.append(body); return {"modelVersion": "m9", "candidates": [{"content": {"parts": [{"text": "hm", "thought": True}, {"text": " صوّريني \n"}]}}]}
+        pcm = b"\x01\x00" * 160; r = lb.ear_case({"name": "a", "ear": "x", "model": ["m1", "m2"], "prompt": "اكتب", "gen": {"maxOutputTokens": 9}}, {"x": pcm}, "k", post); p = got[0]["contents"][0]["parts"]; w = base64.b64decode(p[1]["inlineData"]["data"])
+        self.assertEqual((p[0]["text"], w[:4], w[8:16], w[44:], struct.unpack("<I", w[24:28])[0], got[0]["generationConfig"]), ("اكتب", b"RIFF", b"WAVEfmt ", pcm, 16000, {"temperature": 0, "maxOutputTokens": 9}))
+        self.assertEqual((r["heard"], r["model"], r["end"]), ("صوّريني", "m9", "")); self.assertIn("صوّريني", lb.line(r))
+        def bad(body): raise OSError("SECRETK is wrong")
+        self.assertIn("KEY is wrong", lb.ear_case({"name": "a", "ear": "x", "model": "m"}, {"x": pcm}, "SECRETK", bad)["end"])
     def test_gaps(self):
         loud, low = struct.pack("<480h", *([9000, -9000] * 240)), struct.pack("<480h", *([40, -40] * 240))
         self.assertEqual(lb._gaps(low * 3 + loud * 10 + low * 6 + loud * 5 + low * 10), [[260, 380], [480, 680]]); self.assertEqual(lb._gaps(b""), [])

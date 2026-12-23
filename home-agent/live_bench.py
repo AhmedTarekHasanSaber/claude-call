@@ -235,7 +235,7 @@ def run(job, key, only=""):
         while True:
             with il: n = next(it, None)
             if n is None: return
-            x = run_case(n[1], clips, job.get("setups") or {}, key)
+            x = ear_case(n[1], clips, key) if "ear" in n[1] else run_case(n[1], clips, job.get("setups") or {}, key)
             with _st["lock"]: _st["res"][n[0]] = x; _st["done"] += 1
     ts = [threading.Thread(target=work, daemon=True) for _ in range(max(1, min(PAR, int(job.get("par") or 2))))]
     for t in ts: t.start()
@@ -281,6 +281,19 @@ def listen(res, key, model, post=None, par=3):
     for t in ts: t.start()
     for t in ts: t.join()
     return res
+
+def _wav(pcm, rate=16000):
+    return b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
+
+def ear_case(case, clips, key, post=None):
+    """Dec 23: a clip heard by a model that isn't live (generateContent with the sound), beside the live transcription: {name, ear: clip, model: one or a
+    list, prompt, gen: more of its generationConfig} → heard = what it wrote, words = the ms it took (from the end of his words)"""
+    r = {"name": str(case.get("name"))[:40], "model": str(case.get("model"))[:60], "first": None, "tools": [], "said": "", "heard": "", "turns": 1, "ev": [], "end": ""}; t0 = time.time()
+    try:
+        j = (post or _asker(case["model"], key))({"contents": [{"role": "user", "parts": [{"text": str(case.get("prompt") or "")}, {"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(_wav(clips[case["ear"]])).decode()}}]}], "generationConfig": {"temperature": 0, **(case.get("gen") or {})}})
+        r["heard"] = re.sub(r"\s+", " ", "".join(p.get("text") or "" for p in j["candidates"][0]["content"].get("parts") or [] if not p.get("thought"))).strip()[:300]; r["model"] = str(j.get("modelVersion") or r["model"])[:60]
+    except Exception as e: r["end"] = (type(e).__name__ + ": " + str(e))[:160].replace(key or "\0", "KEY")
+    r["words"] = int((time.time() - t0) * 1000); return r
 
 def judge(pairs, key, model, post=None):
     """Dec 23: which of two kept recordings sounds more like a Cairene (a listening model; every other pair the other way round, so the
