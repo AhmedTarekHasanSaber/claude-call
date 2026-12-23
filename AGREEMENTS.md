@@ -323,6 +323,10 @@ Rules for whoever changes this project (a person or Claude):
 - A switch «الأجهزة / البرامج» in the usage page (he said Dec 23 «عايز زرار يخليني اعمل سويتش بين استهلاك الاجهزه و ال apps»):
   «البرامج» sums every device's items by name for the chosen period (biggest first, «لسه مش متصنف» last); a tap shows
   which devices used it, each with «اوقفه». The choice is kept (`localStorage useView`). Test: `uschart_ui.js`.
+- Her mic in «تحكم سريع» (Dec 23, tablet build 79: her mic was shut from 16:40 by a tap on her minutes chip and nobody knew):
+  «المايك» lit while open (`now.mic`), a tap `mic_off` / `mic_on` (lit at once, held 4 s), and «افتحه» next to the `shut`
+  problem in «المشاكل». «اسكتي» now has the mute icon. Lit buttons are blue (on), not amber (amber = above the usual).
+  Test: `farida_ins_ui.js`.
 - Clearer usage names (he said Dec 23 «ال TOP 4 اصلا مش واضحين … ابذل مجهود اكبر فتصنيف الاستهلاك»): measured first
   (`usage_why_probe_once`, `house diag usage_why`): of 11 GB unclear in 2 days, 4.5 GB were Google addresses, mostly its
   video caches (reverse names «lclhra-…/pnlhra-…-in-fN.1e100.net») = YouTube (`GVIDEO_PTR`); 0.9 GB a day of

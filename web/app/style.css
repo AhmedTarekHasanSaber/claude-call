@@ -1050,12 +1050,14 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fstat .fbar i{display:block;height:100%;border-radius:3px;background:var(--ok)}.fstat .fbar i.warn{background:var(--warn)}.fstat .fbar i.bad{background:var(--bad)}
 .fhst{display:block;font-size:12px;opacity:.75;margin-top:8px;padding:0 2px}.fhst:empty{display:none}.fhst.warn{color:var(--warn);opacity:1}.fhst.ok{color:var(--ok);opacity:1}
 .fqcard{padding:12px}
-.fqgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.fqgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .fqb{border:0;border-radius:16px;background:rgba(var(--fg),.06);color:inherit;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;font:inherit;min-width:0;transition:transform .32s cubic-bezier(.5,0,.75,0),background .42s cubic-bezier(.22,1,.36,1)}
 .fqb:active{transform:scale(.94)}
 .fqb i{width:28px;height:28px;display:grid;place-items:center}.fqb i svg{width:24px;height:24px;fill:currentColor}
 .fqb span{font-size:12px;line-height:1.2;text-align:center}
-.fqb.on{background:color-mix(in srgb,var(--warn) 22%,transparent)}.fqb.on i svg{fill:var(--warn)}
+/* lit = on (not a warning: amber means above the usual) */
+.fqb.on{background:color-mix(in srgb,var(--info) 22%,transparent)}.fqb.on i svg{fill:var(--info)}
+.fqb[disabled]{opacity:.45}
 .fqcard .fsay{display:flex;gap:8px;align-items:center}.fqcard .fsay input{flex:1;min-width:0}
 .fsays{padding:0;margin:10px 0 0;gap:8px;flex-wrap:wrap}
 .fsays .fsy{display:inline-flex;align-items:center;gap:2px;padding-inline-end:4px}
@@ -1067,3 +1069,5 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 /* Dec 23: the usage page: devices / apps switch */
 .useview .usview{padding:0;margin:14px 0 2px;gap:8px}
 .useview .usapp .usbar{margin-top:6px}
+.fprob .fpfix{float:inline-end;margin:4px 0 0}
+.fhst[hidden]{display:none}

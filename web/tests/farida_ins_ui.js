@@ -11,9 +11,9 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
     lat_ms: { connect: 900, first_sound: 1500, after_him: 2100 }, hangs: { real: 3, late: 5, nudged: 2, saved: 1 }, dance: { n: 2, bpm: 118 }, gaze: 3, thumbs: 2, lean: 2, follow: 5, rps: 4, offline: { asked: 4, ok: 3, said: 1, mine: 2 }, hide: 3, ofl_games: 1, touch: { head: 2, tickle: 0, knock: 1, eye: 3, peek: 1, pinch: 0, spin: 0, draw: 2 } },
   spot: { pos: 40, neg: 12, armed: true, recall: 0.82 }, moves: { learned: 6, names: ['نطة الفرحة', 'غمزة'] }, anims: 14, sky: 'sunny',
   people: { known: 3, unknown: 1 }, ears: { heard: 20, ok: 16, unsure: 4, median_ms: 640 },
-  errors: [{ at: 1766300000, t: 'mic busy' }, 'tts timeout'], tts: true, problems: [{ k: 'battery', ic: 'battery', t: 'البطارية واطية', s: 'وصّلها بالشاحن', ok: false, need: true, at: 1766300000 },
+  errors: [{ at: 1766300000, t: 'mic busy' }, 'tts timeout'], tts: true, problems: [{ k: 'shut', ic: 'mic', t: 'المايك مقفول', s: 'مش سامعة حد', ok: false, need: true, at: 1766300000 }, { k: 'battery', ic: 'battery', t: 'البطارية واطية', s: 'وصّلها بالشاحن', ok: false, need: true, at: 1766300000 },
     { k: 'net', ic: 'net', t: 'النت فصل شوية', s: 'رجع لوحده', ok: true, at: 1766290000, ok_at: 1766293000 }],
-  now: { silent: 0, asleep: 0, show: 'weather', talk: 0, ago_s: 3 }, lsn: 'ready.0.12.1.0.300.11', tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
+  now: { silent: 0, asleep: 0, show: 'weather', talk: 0, ago_s: 3, mic: 0 }, lsn: 'ready.0.12.1.0.300.11', tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -58,10 +58,10 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (!cmds.some((c) => JSON.parse(c.command).op === 'farida_insights')) errs.push('her state did not load by itself');
   if (!(await p.$('#finsget'))) errs.push('no refresh button');
   const hero = await p.$eval('#fins', (e) => e.innerText);
-  for (const w of ['البطارية 15٪ ومش بتشحن', 'نسخة 36', 'في البيت', '70 / 90', 'دقيقة كلام النهارده', 'ناديتها ومارديتش', '1\nمشاكل'])
+  for (const w of ['البطارية 15٪ ومش بتشحن', 'نسخة 36', 'في البيت', '70 / 90', 'دقيقة كلام النهارده', 'ناديتها ومارديتش', '2\nمشاكل'])
     if (!hero.includes(w)) errs.push('hero missing «' + w + '»: ' + hero.slice(0, 200));
   if ((await p.$eval('#fherost', (e) => e.className)) !== 'bad') errs.push('a 15% battery not charging is not red in the hero');
-  if ((await p.$$('#fquick .fqb')).length !== 8) errs.push('quick grid: ' + (await p.$$('#fquick .fqb')).length);
+  if ((await p.$$('#fquick .fqb')).length !== 9) errs.push('quick grid: ' + (await p.$$('#fquick .fqb')).length);
   if ((await p.$eval('#fquick', (e) => e.dataset.arr)) !== 'fquick') errs.push('the quick grid is not arrangeable');
   if (!(await p.$('#fsaytxt')) || await p.$eval('#fsaytxt', (e) => e.closest('[hidden]') != null)) errs.push('«قولي حاجة» is not open on the surface');
   if ((await p.$$('#fsays .fsy')).length !== 4) errs.push('no ready sentences');
@@ -71,11 +71,19 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (!(await p.$('#fquick .fqb.on[data-q=weather][data-arg=face]'))) errs.push('the weather on her screen does not light its button');
   if (await p.$('#fquick .fqb.on[data-q=silent], #fquick .fqb.on[data-q=sleep], #fquick .fqb.on[data-q=clock]')) errs.push('a button lit for nothing');
   if (!(await p.$('#fquick .fqb.on[data-q=face]')) === false) errs.push('her face lit while the weather shows');
+  // Dec 23 (build 79): her mic: not lit while shut, a tap opens it (lit at once)
+  if (await p.$('#fquick .fqb.on[data-q=mic]')) errs.push('a shut mic is lit');
+  await p.click('#fquick .fqb[data-q=mic]'); await p.waitForTimeout(80);
+  if (!(await p.$('#fquick .fqb.on[data-q=mic]'))) errs.push('the mic does not light at once');
+  await p.waitForTimeout(1200);
+  if (last().cmd !== 'mic_on') errs.push('mic: ' + JSON.stringify(last()));
   // her problems: behind the pill, open first, solved with ✓, icons
   await p.click('#fstats [data-go=probs]'); await p.waitForTimeout(500);
   const pt = await p.$eval('.fprobs', (e) => e.innerText);
   if (!(pt.indexOf('البطارية واطية') < pt.indexOf('اتحلت') && pt.indexOf('اتحلت') < pt.indexOf('النت فصل شوية')) || !/اتحلت ✓/.test(pt) || !/محتاجاك/.test(pt)) errs.push('problems sheet: ' + pt.slice(0, 300));
-  if ((await p.$$('.fprobs .fprob .ic svg')).length !== 2) errs.push('a problem without its icon');
+  if ((await p.$$('.fprobs .fprob .ic svg')).length !== 3) errs.push('a problem without its icon');
+  await p.click('.fprobs .fpfix[data-cmd=mic_on]'); await p.waitForTimeout(1200);
+  if (last().cmd !== 'mic_on') errs.push('«افتحه» next to her shut mic: ' + JSON.stringify(last()));
   if (/mic busy|tts timeout/.test(pt)) errs.push('her diagnostic lines shown as problems');
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-probs.png') });
   await p.evaluate(() => document.querySelectorAll('.fprobs').forEach((e) => e.parentElement.remove()));

@@ -3329,11 +3329,13 @@
   // the quick grid: one tap each; the two toggles follow her state; he arranges it his way (long press)
   function faridaQuick(d) {
     const tb = d.tablet || d, now = d.now || {}, N = FI.num, sil = N(now.silent) ? +now.silent : +tb.silent, slp = N(now.asleep) ? +now.asleep : +tb.asleep, shw = now.show || "";
+    const mic = N(now.mic) ? +now.mic : 1;   // Dec 23 (build 79): her mic, lit while open (it was shut by a tap on her minutes chip and nobody knew)
 
     const b = (q, cmd, arg, ic, label, on) => `<button class="fqb fact${on ? " on" : ""}" data-q="${q}" data-cmd="${cmd}"${arg ? ` data-arg="${arg}"` : ""}><i>${ic}</i><span>${esc(label)}</span></button>`;
     const face = `<svg viewBox="0 0 256 256">${FARIDA_ICON}</svg>`;
     const scr = (q, k, ic, label) => shw === k ? b(q, "show", "face", ic, label, true) : b(q, "show", k, ic, label);
-    return [sil ? b("silent", "silent_off", "", I.micOff, "اسكتي", true) : b("silent", "silent_on", "", I.micOff, "اسكتي"),
+    return [mic ? b("mic", "mic_off", "", I.mic, "المايك", true) : b("mic", "mic_on", "", I.micOff, "المايك"),
+      sil ? b("silent", "silent_off", "", P.mute, "اسكتي", true) : b("silent", "silent_on", "", P.mute, "اسكتي"),
       slp ? b("sleep", "wake", "", P.moon, "نامي", true) : b("sleep", "sleep", "", P.moon, "نامي"),
       b("photo", "photo", "", I.camera, "صوّري", shw === "photo"), b("face", "show", "face", face, "وشّها", shw === "face"),
       scr("clock", "clock", I.clock, "الساعة"), scr("weather", "weather", P.sun, "الجو"),
@@ -3353,7 +3355,7 @@
       const c = x.ok ? "#34c759" : x.need ? "#f2443a" : "#f39b26";
       return `<div class="row fprob${x.ok ? " ok" : ""}" data-k="${esc(String(x.k || ""))}"><div class="ic pro" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">${ic || P.warn}</div>
         <div class="ri"><b>${esc(String(x.t || ""))}</b>${x.s ? `<small class="wrap">${esc(String(x.s))}</small>` : ""}
-        <small class="wrap ${x.ok ? "ok" : x.need ? "bad" : "warn"}">${x.ok ? "اتحلت ✓" + (when(x.ok_at) ? " · " + esc(when(x.ok_at)) : "") : (x.need ? "محتاجاك" : "بتتحل لوحدها") + (when(x.at) ? " · من " + esc(when(x.at)) : "")}</small></div></div>`; };
+        ${!x.ok && x.k === "shut" ? `<button class="chip fact fpfix" data-cmd="mic_on">افتحه</button>` : ""}<small class="wrap ${x.ok ? "ok" : x.need ? "bad" : "warn"}">${x.ok ? "اتحلت ✓" + (when(x.ok_at) ? " · " + esc(when(x.ok_at)) : "") : (x.need ? "محتاجاك" : "بتتحل لوحدها") + (when(x.at) ? " · من " + esc(when(x.at)) : "")}</small></div></div>`; };
     const open = pr.filter((x) => !x.ok), done = pr.filter((x) => x.ok);
     return (open.length ? `<div class="sec">لسه</div><div class="card">${open.map(row).join("")}</div>` : `<div class="card"><div class="row"><div class="ri"><b class="ok">مفيش مشاكل دلوقتي ✓</b></div></div></div>`)
       + (done.length ? `<div class="sec">اتحلت</div><div class="card">${done.map(row).join("")}</div>` : "")
@@ -3476,7 +3478,7 @@
     NET: { wifi: "واي فاي", mobile: "داتا الموبايل", cell: "داتا الموبايل", none: "من غير نت" },
     MODE: { awake: "صاحية", idle: "مستنية حد يناديها", listening: "بتسمع", talking: "بتتكلم", thinking: "بتفكر", asleep: "نايمة", sleep: "نايمة", silent: "صامتة" },
     SHOW: [["clock", "الساعة"], ["weather", "الجو"], ["cameras", "الكاميرات"], ["face", "وشّها"]],
-    ACT: { silent_on: "تسكت", silent_off: "ترجّع صوتها", sleep: "تنام", wake: "تصحى", say: "تقول", show: "تفتح شاشة", photo: "تصوّر", reload: "تفتح الصفحة تاني", restart: "تفتح البرنامج من الأول", moves_now: "حركة جديدة", game: "تلعب" },
+    ACT: { silent_on: "تسكت", silent_off: "ترجّع صوتها", sleep: "تنام", wake: "تصحى", say: "تقول", show: "تفتح شاشة", photo: "تصوّر", reload: "تفتح الصفحة تاني", restart: "تفتح البرنامج من الأول", moves_now: "حركة جديدة", game: "تلعب", mic_on: "تفتح المايك", mic_off: "تقفل المايك" },
     MODES: { calm: ["هادية", { anims: "few", dance: false, mirror: false, touch: false }], usual: ["عادية", { anims: "normal", dance: true, mirror: true, touch: true }],
       play: ["لعّيبة", { anims: "many", dance: true, mirror: true, touch: true, nudge: true }] },
     SAYS: ["الأكل جاهز", "حد يفتح الباب", "يلا ننام", "تصبحوا على خير"],
@@ -3844,7 +3846,7 @@
         finally { FaridaTab.ibusy = false; }
       }, 700);
     };
-    const OPT = { silent_on: { silent: 1 }, silent_off: { silent: 0 }, sleep: { asleep: 1 }, wake: { asleep: 0 }, photo: { show: "photo" }, moves_now: { show: "move" } };
+    const OPT = { mic_on: { mic: 1 }, mic_off: { mic: 0 }, silent_on: { silent: 1 }, silent_off: { silent: 0 }, sleep: { asleep: 1 }, wake: { asleep: 0 }, photo: { show: "photo" }, moves_now: { show: "move" } };
     function bindActs(box) {
       box.querySelectorAll(".fact").forEach((b) => { b.onclick = () => {
         if (editing() || b.disabled) return;
