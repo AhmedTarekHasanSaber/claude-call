@@ -1988,9 +1988,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       got «أنا صاحية»; «على فكرة التلفزيون ده قديم» and «علي كلمني على الماتش» went to the house as «raise»; «العشا عندنا محشي» got the hour of a prayer; «انسي الحكاية
       دي» would have emptied her memory; «اتحرقت في البورصة» got an ambulance. `OTHER` = said to somebody else («يا بنتي», «يا سلمى»), never her face, bed or
       memory. A NEW RULE is first said against that list and against a page of everyday sentences; when in doubt it stays silent and she answers alone.
-    · A WORD ABOUT HIMSELF IS READ OUT AS A MESSAGE (`letter` in `sure.js`): «قولي لماما إنه ضربني» = «يا ماما، رسالة ليكي: هو ضربني!», «إني جعان» = «رسالة ليك: أنا جعان!».
-      Left to her she told his mother «سامي ضربني» and his father that the father was hungry. What is about the one she tells («قولي لبابا إنه وعدني») she still
-      says her own way. «وقوليلها …» within a minute and a half is still the same person.
+    · A WORD ABOUT HIMSELF IS SAID AS HIS (`letter` in `sure.js`): «قولي لماما إنه ضربني» = «يا ماما، في حد هنا بيقولك: هو ضربني!», «إني جعان» = «… أنا جعان!».
+      Left to her she told his mother «سامي ضربني» and his father that the father was hungry; with the word «رسالة» in it she said she can't send any. What is
+      about the one she tells («قولي لبابا إنه وعدني») she still says her own way. «وقوليلها …» within a minute and a half is still the same person.
     · «وطيها» after a channel is the TV's sound; an air conditioner has none to turn.
     24.43 (versionCode 68, the same night, read line by line from four new sets of talks, one of them a small child's own words):
     · RIDDLES (`RIDDLES`, `riddle`, `guess` in `sure.js`): asked for one she said «هقولك فزورة» and told none, or gave an answer that wasn't the

@@ -141,12 +141,12 @@
   const sex = (x) => { const f = " " + flat(x).trim() + " "; return / (?:ماما|مامتي|تيته|تيتا|جدتي|خالتو|خالتي|طنط|عمتو|عمتي|اختي|بنتي|مراتي|حبيبتي|صاحبتي|الداده|المدام|عروستي|عروسه|قطتي) | ال\S{2,}(?<!جماع)ه $/.test(f) ? 1 : / (?:العيال|عيالي|الولاد|ولادي|البنات|بناتي|الناس|اخواتي|صحابي|الجماعه|الضيوف|الكل|كلهم) /.test(f) ? 2 : 0; };
   /** «قولي لماما إن الأكل حلو»: whom she speaks to and the first words of it, spelled out: left to «the words are yours to say», Google's voice sent them to
    *  the house or said nothing, and at «كلّمي ماما» she was sorry she can't call anybody (Dec 23) */
-  // a word about himself is read out as a message («يا ماما، رسالة ليكي: هو ضربني!»): left to her she told his mother «سامي ضربني», and his father that he himself was hungry (Dec 23)
+  // a word about himself is said as his («يا ماما، في حد هنا بيقولك: هو ضربني!»): left to her she told his mother «سامي ضربني», and his father that he himself was hungry; the word «رسالة» made her say she can't send any (Dec 23)
   const PRON = { "اني": "أنا", "اننا": "إحنا", "انه": "هو", "انها": "هي", "انهم": "هم" }, HARM = / (?:ضرب|بيضرب|بتضرب|وقع|زق|عض|شد|خد|اخد|خطف|كسر|ضايق|بيضايق|بتضايق|شتم|قرص|خبط|قطع|رم)\S* /;
   const letter = (conj, x, g, kin) => {
     const c = flat(conj || "").trim(), k = PRON[c]; if (!k) return ""; const me = c === "اني" || c === "اننا"; if (!me && !/\S{2,}(?:ني|تي)(?=\s|$)/.test(x)) return "";
     if (!me && (kin || ((c === "انها" ? 1 : c === "انهم" ? 2 : 0) === g && !HARM.test(" " + flat(x).trim() + " ")))) return "";   // «قولي لأختي إنها ضايقتني», «قولي لبابا إنه وعدني»: it is about the one she tells
-    return "رسالة " + ["ليك", "ليكي", "ليكم"][g] + ": " + k + " " + (me ? x.replace(/(من|بحب|مستني|عايز|وحشت)(ه|ها)(?=\s|$)/, (a, b, z) => ((z === "ها") === (g === 1) ? b + "ك" : a)) : x) + "!";
+    return "في حد هنا " + ["بيقولك", "بيقولك", "بيقولكم"][g] + ": " + k + " " + (me ? x.replace(/(من|بحب|مستني|عايز|وحشت)(ه|ها)(?=\s|$)/, (a, b, z) => ((z === "ها") === (g === 1) ? b + "ك" : a)) : x) + "!";
   };
   /** what is about the one she tells, or not about him: «إنه وعدني» → «إنه وعد اللي بيكلمك» */
   function about(conj, x) {
@@ -158,9 +158,9 @@
   function tellWhom(t, now) {
     const r = RAW.replace(/[«»"؟?!.،,]/g, " ").replace(/\s+/g, " ").trim(), m = r.match(/(?:قولي|قول|قولى)\s+ل(\S+)\s+(?:(إن|ان|أن|إنه|انه|إنها|انها|إنهم|انهم|إني|اني|إننا|اننا)\s+)?(.+)$/), n = r.match(/قوليل(ه|ها|هم)\s+(?:(إن|ان|أن|إنه|انه|إنها|انها|إنهم|انهم|إني|اني|إننا|اننا)\s+)?(.+)$/), z = r.match(/(?:قولي|قول|قولى)\s+(.+?)\s+ل(\S+)$/), y = r.match(/(?:قولي|قول|قولى)\s+(.+\sيا\s+\S+(?:\s+\S+)?)$/);
     if (y) return "قولي بصوتك دلوقتي على طول: «" + y[1] + "»، من غير أدوات ومن غير «حاضر».";
-    const to = (x, what, conj) => { toldTo = x; toldAt = +now; x = x.replace(/^ل(?=\S{3})/, "ال"); const h = HIM[flat(x).trim()], he = h ? h + " اللي بيكلمك" : x, g = sex(x), call = h || /^ال/.test(x) ? DEAR[g] : "يا " + x, l = letter(conj, what, g, h); if (l) return he + " " + HERE[g] + ". قولي بصوتك دلوقتي على طول: «" + call + "، " + l + "»"; what = about(conj, what); return he + " " + HERE[g] + ". ابدئي ردّك بـ«" + call + "» وبعدها: " + what + "، في جملة واحدة بطريقتك."; };
+    const to = (x, what, conj) => { toldTo = x; toldAt = +now; x = x.replace(/^ل(?=\S{3})/, "ال"); const h = HIM[flat(x).trim()], he = h ? h + " اللي بيكلمك" : x, g = sex(x), call = h || /^ال/.test(x) ? DEAR[g] : "يا " + x, l = letter(conj, what, g, h); if (l) return he + " " + HERE[g] + ". ابدئي ردّك بـ«" + call + "، " + l + "» وبعدها كلمة صغيرة حنينة."; what = about(conj, what); return he + " " + HERE[g] + ". ابدئي ردّك بـ«" + call + "» وبعدها: " + what + "، في جملة واحدة بطريقتك."; };
     if (m) return to(m[1], m[3], m[2]); if (z) return to(z[2], z[1]);
-    if (n) { const g = n[1] === "ها" ? 1 : n[1] === "هم" ? 2 : 0; if (toldTo && now - toldAt < 90000 && sex(toldTo) === g) return to(toldTo, n[3], n[2]); const l = letter(n[2], n[3], g, ""); if (l) return ["اللي يقصده", "اللي يقصدها", "اللي يقصدهم"][g] + " " + HERE[g] + ". قولي بصوتك دلوقتي على طول: «" + DEAR[g] + "، " + l + "»"; n[2] = about(n[2], n[3]); return ["اللي يقصده", "اللي يقصدها", "اللي يقصدهم"][g] + " " + HERE[g] + ". ابدئي ردّك بـ«" + DEAR[g] + "» وبعدها: " + n[2] + "، في جملة واحدة بطريقتك."; }
+    if (n) { const g = n[1] === "ها" ? 1 : n[1] === "هم" ? 2 : 0; if (toldTo && now - toldAt < 90000 && sex(toldTo) === g) return to(toldTo, n[3], n[2]); const l = letter(n[2], n[3], g, ""); if (l) return ["اللي يقصده", "اللي يقصدها", "اللي يقصدهم"][g] + " " + HERE[g] + ". ابدئي ردّك بـ«" + DEAR[g] + "، " + l + "» وبعدها كلمة صغيرة حنينة."; n[2] = about(n[2], n[3]); return ["اللي يقصده", "اللي يقصدها", "اللي يقصدهم"][g] + " " + HERE[g] + ". ابدئي ردّك بـ«" + DEAR[g] + "» وبعدها: " + n[2] + "، في جملة واحدة بطريقتك."; }
     return "الكلام ده ليكي إنتي تقوليه بصوتك دلوقتي للي بيقصدوه، كأنه واقف قدامك وسامعك، في جملة واحدة.";
   }
   const LIVELY = ["قولي معلومة غريبة ومضحكة عن حيوان", "قولي نكتة مصرية قصيرة", "قولي معلومة غريبة عن الفضا", "قولي فزورة سهلة"]; let lively = -1, livelyAt = 0;
