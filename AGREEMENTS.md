@@ -1935,11 +1935,26 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     · HER INSTRUCTIONS are written to the model in English and every word she says stays Cairo Egyptian (`voice-tablet.js`
       `prompt`, `TABLET_TOOLS`, `SAY`; `missing()` tells when the phone's file changes a line they were written from). Why: the
       phone's voice followed the same rules in Arabic only half the time (offers, promised reminders, «بعته» with no tool).
-      Measured with that voice on whole made-up talks, every line graded, @@NUMBERS@@
-    · Never again a talk that hangs on one line: an EMPTY turn of Google's (no word, no tool, over in 0.5 s; 1 line in 50) is
-      asked again (`blank`), said-but-not-done («بعته» / «حاضر» and no tool called) is told to call it (`emptyPromise`, `DOIT`),
-      and what a tool answered with not a word from her is told (`owed`). Once each. Heartbeat `prm` =
-      owed.empty.blank.falseCuts.quieter.
+      Measured with that voice on whole made-up talks, every line graded: @@NUMBERS@@
+    · HER FACE IS DONE BY THE TABLET ITSELF (`looks.js`; test `looks_test.js`): «اضحكي»، «اغمزي»، «هاتي بوسة»، «اعملي وش حزين»،
+      «العبي معايا أشكال بوشك»، «تاني» right after … her eyes move the moment his words are in, and Google's voice is only told
+      so in brackets. It has NO tool for her face, never give it one back: wanting that tool broke Google's whole session
+      («1011 Internal error»), 20 of 24 such sentences, the same words every time (renamed, shorter, no lists, one tool instead of
+      two, thinking on: 2 to 20 of 24 still broke). That was his daughter's «العبي معايا اشكال بوشك» with no answer. With no tool:
+      1 of 47. Never write a call the way code looks («show_screen(name=…)») in her instructions or tools: she reads it aloud.
+    · WHAT THE TABLET KNOWS FOR CERTAIN GOES BESIDE HIS QUESTION (`sure.js`; test `sure_test.js`): the time as it is said
+      («تسعة ونص وخمسة بالليل»), the days left to Ramadan and the feasts (she said 307 for 48), and one line of what to do for the
+      few asks that went wrong again and again (a game with no name gets one; a reminder, a message, a phone call: she can't, and
+      says so; a name said, «افتكري …»، «انسي …» = the tool now; sing = sing; a film with no name = the house picks). The same 24
+      asks: @@SURE@@. A new ask that keeps going wrong gets its line here, not another rule in her instructions.
+    · THE RULES ONCE MORE AT THE VERY END, after all she knows about the people (`LAST`): behind a full memory she offered and
+      asked back again.
+    · NOTHING STAYS UNANSWERED: an EMPTY turn of Google's (no word, no tool, over in 0.5 s; mostly after answers of one word, so
+      she never answers with one bare word) is asked again in two other forms (`blank`, `AGAIN`: the same words again came back
+      empty too); words that break Google's line break it EVERY time for a while, so they are asked again in another form, with
+      the same voice, at once (`S.brokeOn`); said-but-not-done («بعته» / «حاضر» and no tool called) is told to call it
+      (`emptyPromise`, `DOIT`); what a tool answered with not a word from her is told (`owed`). Heartbeat `prm` =
+      owed.empty.blank.falseCuts.quieter.blankOk.looks.sures.
     · HER VOICE on the tablet's speakers (`speakerChain`): evened out, clearer letters (3 kHz), no rattle, 4-5 dB louder with a
       ceiling (Google's sound comes at -18 to -21 LUFS with peaks at the top: it couldn't just be turned up). It turns itself down
       by 1.5 dB when it stops her for nothing twice in a talk (her own voice in her mic). Her report says the tablet's volume (`vol`).
@@ -1947,8 +1962,12 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       report comes 0.4 s after the screen goes on / off (`on`), and 2.5 s after a crash.
     · The NAS's orders to her go on from the clock after a NAS restart (they were taken for old ones); `house farida ping` =
       is the tablet awake and when did she last ask.
-    · Tools for the next time: `farida/tests/bench/` + `house farida bench <branch>/<job>` = whole talks graded line by line
-      (`ok`, `no`, `words`), a listener that compares two recordings (`judge`), asked-again ways after an empty turn (`re`).
+    · Tools for the next time: `node farida/tests/engine_soak.js [seed] [evenings] [minutes]` = made-up evenings (calls, others
+      talking, coughs, net drops, broken lines, empty turns) with the rules checked on each line: «he waited 5.5 s for nothing» was
+      43 of 1118 with build 64 and 3 of 1151 now; `farida/tests/bench/` + `house farida bench <branch>/<job>` = whole talks graded
+      line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
+      numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
+      ONE sample however often it is run; use many sentences.
     24.39 (versionCode 64, the night of Dec 22; he said «فريده بتتكلم من غير ماحد ينادي اسمها / ولما نناديها متردش او تتاخر فالرد /
     و سعات كتير ترد غلط / و بتقول مع السلامه كتير و متردش علي كلامنا … عايز حل نهائي لمشكله التواصل دي … اسهر عليها»): the
     whole way of talking is new. Read this before touching her talk; every number was measured on Google's side from the NAS.

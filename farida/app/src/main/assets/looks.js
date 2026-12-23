@@ -51,7 +51,7 @@
   function of(text, last) {
     let t = flat(text); if (t.length < 4 || NOT.test(t)) return null;
     t = t.replace(/ (?:ممكن|تعرفي|تقدري|عايزك|عايزاكي|عاوزك|يلا) ت(\p{L}+)(?= )/u, " ا$1 $1");   // «ممكن تضحكي» = «اضحكي»
-    const w = t.trim().split(" "); if (last && w.length <= 6 && MORE.test(t) && w.every((x) => SMALL.test(x))) return { style: NEXT[last] || last, ask: true, say: "(وشك بيعملها تاني دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" };
+    const w = t.trim().split(" ").filter((x) => !/^ه+[اه]*$/.test(x)); if (last && w.length && w.length <= 6 && MORE.test(t) && w.every((x) => SMALL.test(x))) return { style: NEXT[last] || last, ask: true, say: "(وشك بيعملها تاني دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" };
     const a = ASK.find((x) => x[1].test(t)); if (a) return { style: a[0], ask: true, say: a[2] || "" };
     if (/ (?:انتي|انت|ليه|هو|هي|مين) /.test(t) && !/ بحبك| بتحبيني/.test(t)) return null;   // he asks about somebody's mood
     const f = FEEL.find((x) => x[1].test(t)); return f ? { style: f[0], ask: false } : null;

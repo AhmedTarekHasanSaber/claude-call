@@ -219,6 +219,10 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
 - Farida's talk engine (24.39, Dec 22 night; AGREEMENTS has the whole story): `turn.js` marks his turns, `scribe.js` gets his
   words written by Google's live transcription, `talk.js` asks the phone's voice in writing (`ask`, `early`, `put`), her name is
   heard twice before a sound (`sure`, `doubtNow`), `selftest.js` + `home-agent/self_test.py` = her silent self test.
+  24.40 (build 65): her instructions in English (`voice-tablet.js`), the rules once more at the end (`LAST`); her FACE has no tool:
+  `looks.js` does what his words ask of it (Google's session broke on that tool); `sure.js` = what the tablet knows for certain
+  (the time, the feasts, one line for the asks that kept going wrong) beside his words; a line that breaks or comes back empty
+  is asked again in another form (`blank`, `S.brokeOn`). Tests: engine_test, engine_soak, looks_test, sure_test.
 - Goodbye = her eyes close, her name = they open (he said Dec 19): HIS goodbye that she answered (24.39), or
   ~9 s of quiet after her last word (`S.idleMs`; he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام») close the
   session and she SLEEPS (`Face.mode("asleep")`, `Face.dozing`: a face or a sound doesn't open them); her name or a tap
