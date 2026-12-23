@@ -9,6 +9,8 @@
 //      (onNativePause / onNativeResume) → the still instead; her heartbeat carries sn:; her tool show_camera_event; a
 //      video never starts under a screen (her still by voice, the weather): the screen goes first (app.js's way back to
 //      her face closes what plays over the page).
+//   C. build 73 («الكاميرات بتظهر كلها سوا»): at home an event is on → FaridaNative.camsEvent over her face (the weather
+//      goes first); what he saw live isn't shown after it; not seen live → one split screen of all the cameras.
 // Screenshots: SHOT=<dir> (default: the OS temp dir). Run: node farida/tests/seen_ui.js (also run by page_ui.js;
 // prints «no errors»)
 const { chromium } = require('playwright');
@@ -28,7 +30,7 @@ function homeJson() {
 
 /** the NAS: its events (t / at on its own clock), their stills; `missing` ids answer 404 */
 function makeNas(jpg) {
-  const nas = { events: [], missing: new Set(), n: 0, asked: [], jpgAsked: [] };
+  const nas = { events: [], missing: new Set(), n: 0, asked: [], jpgAsked: [], knows: false, live: null, mix: {} };
   nas.add = (label, agoS, extra) => {
     const id = 'c0ffee' + pad(++nas.n).padStart(6, '0'), now = Date.now() / 1000;
     nas.events.push(Object.assign({ id, t: now + nas.n * 0.001, at: now - agoS, cam: 'Cam2', label, jpg: true, vid: false, from: 0, till: 0 }, extra || {}));
@@ -39,7 +41,9 @@ function makeNas(jpg) {
       nas.asked.push(search);
       const since = +(new URLSearchParams(search).get('since') || 0);
       const items = nas.events.filter((e) => e.t > since).sort((a, b) => a.t - b.t).slice(-20);
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ now: Date.now() / 1000, items }) });
+      const o = { now: Date.now() / 1000, items }, mx = new URLSearchParams(search).get('mix');
+      if (nas.knows) { o.live = nas.live; if (mx) o.mix = Object.assign({ id: mx, is: 'soon', till: 0 }, nas.mix[mx] || {}); }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
     }
     const m = /^farida\/event\/([0-9a-f]{12})\.jpg$/.exec(q);
     if (m) {
@@ -74,12 +78,13 @@ async function open(b, nas, place) {
     route.fulfill({ status: 200, contentType: TYPES[p.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
   });
   await page.addInitScript((place) => {
-    window.__perr = []; window.__clips = []; window.__clipModes = []; window.__clipAnswer = 'ok'; window.__clipResult = '';
+    window.__perr = []; window.__clips = []; window.__clipModes = []; window.__clipAnswer = 'ok'; window.__clipResult = ''; window.__cams = []; window.__camsResult = '';
     const net = place === 'home' ? { type: 'wifi', via: 'lan', at: Date.now(), h24: true } : { type: 'cell', via: 'ts' };
     window.FaridaNative = { version: () => 22, diag: () => JSON.stringify({ bat: { level: 80, charging: true, plugged: 'ac', temp: 31 }, net: Object.assign({}, net, place === 'home' ? { at: Date.now() } : {}), mob: 0, lux: -1, t: Date.now() }),
       cams: () => {}, update: () => {}, owner: () => false, brightness: () => {}, log: () => {}, audioMode: () => {}, silent: () => {}, savePhoto: () => 'ok',
       pageError: (l) => window.__perr.push(l), ready: () => {}, lux: () => -1, diagNow: () => {}, tsState: () => '{"state":"Running"}',
-      clip: (json) => { window.__clips.push(json); window.__clipModes.push(window.FaridaUI ? FaridaUI.mode : '?'); return window.__clipAnswer; }, clipResult: () => window.__clipResult };
+      clip: (json) => { window.__clips.push(json); window.__clipModes.push(window.FaridaUI ? FaridaUI.mode : '?'); return window.__clipAnswer; }, clipResult: () => window.__clipResult,
+      camsEvent: (id) => { window.__cams.push([id, window.FaridaUI ? FaridaUI.mode : '?']); return 'ok'; }, camsResult: () => window.__camsResult };
     try {
       if (!sessionStorage.getItem('seenT')) {
         sessionStorage.setItem('seenT', '1');
@@ -220,7 +225,7 @@ const diag = (page) => page.evaluate(() => ({ perr: window.__perr.slice(), plug:
     const v = await view(page);
     check(v.tiles.length === 1 && v.tiles[0].pic && v.tiles[0].w === 640 && v.tiles[0].label === 'البوابة', 'B: its still: ' + JSON.stringify(v.tiles));
     const hb = await page.evaluate(() => decodeURIComponent(window.faridaHb()));
-    check(/sn:g1-s1-v0-f1-c0/.test(hb), 'B: her heartbeat carries sn: ' + hb);
+    check(/sn:g1-s1-f1(,|$)/.test(hb), 'B: her heartbeat carries sn: ' + hb);
     await page.mouse.click(640, 560);
     await until(page, () => FaridaUI.mode === 'face', 3000);
     // her tool: the newest again (a fresh clip at home: the video)
@@ -228,7 +233,7 @@ const diag = (page) => page.evaluate(() => ({ perr: window.__perr.slice(), plug:
     const r = await page.evaluate(() => FaridaPlug.run({ name: 'show_camera_event', args: {} }));
     check(r && /^آخر مرة الكاميرات شافت حد: عند البوابة الساعة/.test(r.result) && /الفيديو/.test(r.result) && await page.evaluate(() => window.__clips.length === 2), 'B: her tool: the video again: ' + JSON.stringify(r));
     await page.evaluate((id) => { window.onNativePause(); window.__clipResult = JSON.stringify({ ids: [id], ok: true, why: '', played: 1, at: Date.now() }); window.onNativeResume(); }, v1);
-    check(await until(page, () => !FaridaSeen.state().run && /-v1-/.test(FaridaSeen.hb()), 4000), 'B: the player played it: ' + await page.evaluate(() => FaridaSeen.hb()));
+    check(await until(page, () => !FaridaSeen.state().run && /-v1(-|$)/.test(FaridaSeen.hb()), 4000), 'B: the player played it: ' + await page.evaluate(() => FaridaSeen.hb()));
     // her still screen up (by voice) and a fresh clip comes: the screen goes first (app.js's way back to her face closes
     // whatever plays over the page, so a video never starts under a screen app.js will take back), then the video
     await page.evaluate(() => FaridaPlug.showScreen('seen'));
@@ -253,6 +258,48 @@ const diag = (page) => page.evaluate(() => ({ perr: window.__perr.slice(), plug:
     check(await until(page, () => !FaridaSeen.state().run, 4000), 'B: her tool\'s video over');
     const d = await diag(page);
     check(errs.length === 0 && d.perr.length === 0 && d.plug.length === 0 && d.ring.length === 0, 'B: no errors: ' + JSON.stringify([errs, d]).slice(0, 800));
+    await ctx.close();
+  }
+
+  // ===== C. at home, an event is on now: every camera at once
+  {
+    const nas = makeNas(jpg);
+    nas.knows = true;
+    const { ctx, page, errs } = await open(b, nas, 'home');
+    await page.evaluate(() => FaridaSeen.poll());
+    check(await page.evaluate(() => FaridaSeen.nextMs() === 2500 && window.__cams.length === 0), 'C: the NAS says when an event is on: asked every 2.5 s');
+    await page.evaluate(() => FaridaUI.show('weather'));
+    check(await until(page, () => FaridaUI.mode === 'weather', 6000), 'C: the weather is up');
+    nas.live = { id: 'abc000000001', at: Date.now() / 1000 - 2, last: Date.now() / 1000 };
+    const t0 = Date.now();
+    await page.evaluate(() => { FaridaSeen.start(); });   // by itself, as on the tablet
+    check(await until(page, () => window.__cams.length === 1, 9000), 'C: the cameras come up by themselves: ' + JSON.stringify(await page.evaluate(() => FaridaSeen.state())));
+    const took = Date.now() - t0;
+    check(took < 5000, 'C: within 5 s of the start: ' + took + ' ms');
+    check(await page.evaluate(() => window.__cams[0][0] === 'abc000000001' && window.__cams[0][1] === 'face'), 'C: over her face, the weather gone first: ' + JSON.stringify(await page.evaluate(() => window.__cams)));
+    await page.evaluate(() => window.onNativePause());
+    await page.waitForTimeout(300);
+    const e1 = nas.add('الجنينة', 1, { vid: true, from: 1, till: 12 });
+    nas.live = null;
+    await page.evaluate(() => { window.__camsResult = JSON.stringify({ ids: ['abc000000001'], ok: true, n: 3, of: 3, why: 'over', s: 40, at: Date.now() }); window.onNativeResume(); });
+    check(await until(page, () => !FaridaSeen.state().run && FaridaSeen.state().items === 1, 6000), 'C: over: ' + JSON.stringify(await page.evaluate(() => FaridaSeen.state())));
+    await page.waitForTimeout(3500);
+    check(await page.evaluate(() => window.__clips.length === 0 && window.__cams.length === 1 && FaridaPlug.shown() === '' && FaridaSeen.state().pending.length === 0), 'C: he saw it live: nothing after it: ' + JSON.stringify(await page.evaluate(() => FaridaSeen.state())));
+    check(await page.evaluate(() => /sn:g1-l1(,|$)/.test(decodeURIComponent(window.faridaHb()))), 'C: her heartbeat: ' + await page.evaluate(() => FaridaSeen.hb()));
+    // one that wasn't seen live (2 min later on her clock): one split screen of every camera, once the NAS made it
+    await page.evaluate(() => { const c0 = FaridaPlug.clock; FaridaPlug.clock = () => new Date(c0().getTime() + 120000); });
+    const e2 = nas.add('البوابة', -115, { vid: true, from: 1, till: 12 });
+    check(await until(page, () => FaridaSeen.state().why === 'split screen', 6000), 'C: not seen live: its split screen is asked for: ' + JSON.stringify(await page.evaluate(() => FaridaSeen.state())));
+    check(await page.evaluate(() => window.__clips.length === 0), 'C: and waited for');
+    nas.mix[e2] = { is: 'ready', till: 44 };
+    check(await until(page, () => window.__clips.length === 1, 8000), 'C: ready: it plays');
+    const o = await page.evaluate(() => JSON.parse(window.__clips[0]));
+    check(o.items.length === 1 && o.items[0].id === e2 && o.items[0].all === true && o.items[0].from === 0 && o.items[0].till === 44 && /^كل الكاميرات/.test(o.items[0].label), 'C: ONE video of all the cameras: ' + JSON.stringify(o));
+    await page.evaluate((id) => { window.onNativePause(); window.__clipResult = JSON.stringify({ ids: [id], ok: true, why: '', played: 1, at: Date.now() }); window.onNativeResume(); }, e2);
+    check(await until(page, () => !FaridaSeen.state().run && /-m1(-|$)/.test(FaridaSeen.hb()), 4000), 'C: played: ' + await page.evaluate(() => FaridaSeen.hb()));
+    const d = await diag(page);
+    check(errs.length === 0 && d.perr.length === 0 && d.plug.length === 0 && d.ring.length === 0, 'C: no errors: ' + JSON.stringify([errs, d]).slice(0, 800));
+    void e1;
     await ctx.close();
   }
 

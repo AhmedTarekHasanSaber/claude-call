@@ -50,10 +50,13 @@ import java.util.regex.Pattern;
  * MUTED unless he taps the speaker (and never while she is silent, «شششش»). How it went waits in lastResult for the page
  * (FaridaNative.clipResult(), read when she resumes): nothing played = the page shows the still instead. Never logged:
  * the key, a link, a clip's name.
+ * Build 73 (Dec 23 «الكاميرات بتظهر كلها سوا»): one item with "all" = the whole event on ONE split screen, every camera on one
+ * clock (/farida/event/<id>-all.mp4, the very file the TV gets), played whole.
  */
 public class ClipActivity extends Activity {
     static final String TAG = "Farida";
     static final long CAP_MS = 4 * 60 * 1000;               // the whole show: 4 minutes at most
+    static final long CAP_ALL_MS = 10 * 60 * 1000;          // a whole event on one split screen: 10
     static final long MAX_BYTES = 120L * 1024 * 1024;       // one clip: 120 MB at most
     static final Pattern ID = Pattern.compile("^[0-9a-f]{12}$");
 
@@ -68,6 +71,7 @@ public class ClipActivity extends Activity {
     static final class Item {
         final String id, label, time;
         final double from, till;                // seconds into its clip
+        boolean all;                            // every camera on one split screen (the whole event)
         volatile File file;                     // down (null: not yet, or skipped)
         volatile boolean done;                  // its download is over, one way or the other
         volatile String err;                    // why it was skipped
@@ -150,6 +154,7 @@ public class ClipActivity extends Activity {
                 boolean twice = false;
                 for (Item o : out) if (o.id.equals(id)) twice = true;
                 if (!twice) out.add(new Item((String) id, label, time, from, till));
+                if (x.optBoolean("all", false)) { if (a.length() != 1) return null; out.get(0).all = true; }
             }
             return out;
         } catch (Exception e) { return null; }
@@ -226,7 +231,8 @@ public class ClipActivity extends Activity {
         addButtons();
         label(items.get(0));
         sound();
-        h.postDelayed(cap, CAP_MS);
+        Item one = items.get(0);
+        h.postDelayed(cap, one.all ? Math.min(CAP_ALL_MS, Math.max(CAP_MS, ms(one.till - one.from) + 60_000)) : CAP_MS);
         dl = new Thread(this::fetchAll, "farida-clips");
         dl.start();
     }
@@ -435,7 +441,7 @@ public class ClipActivity extends Activity {
         }
     }
 
-    static String name(Item it) { return "ev-" + it.id + ".mp4"; }
+    static String name(Item it) { return "ev-" + it.id + (it.all ? "-all" : "") + ".mp4"; }
 
     /** one clip → getCacheDir()/ev-<id>.mp4; null = it is down, else a short why (the item is skipped) */
     String get(String base, String key, Item it) {
@@ -443,7 +449,7 @@ public class ClipActivity extends Activity {
         HttpURLConnection c = null;
         boolean ok = false;
         try {
-            c = (HttpURLConnection) new URL(base + "/farida/event/" + it.id + ".mp4").openConnection();
+            c = (HttpURLConnection) new URL(base + "/farida/event/" + it.id + (it.all ? "-all" : "") + ".mp4").openConnection();
             conn = c;
             if (stopDl) return "stopped";
             c.setConnectTimeout(4000);

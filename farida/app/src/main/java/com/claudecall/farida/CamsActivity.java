@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.GestureDetector;
@@ -37,6 +38,12 @@ import java.util.List;
  * = that camera alone in its better stream with its sound, a tap again = the grid, a swipe on one camera = the next,
  * × = back to her clock (also by itself after 10 minutes untouched). The links come from the NAS only for this paired
  * tablet (they can carry a camera's password): never logged.
+ *
+ * Build 73 (Dec 23, he said «الكاميرات مش بتطلع علي farida tablet زي التلفزيون / انا عايزها تبقي بنفس الطريقه / الكاميرات بتظهر
+ * كلها سوا»): opened by an EVENT too (seen.js → FaridaNative.camsEvent, the moment the NAS says one is on), every camera at
+ * once, muted, and closed when the event is over, by the TV's own times: the NAS says when, asked from here every 3 s, so
+ * the cameras never stay up because her page is stuck. A touch makes it his looking: it stays until two minutes after his
+ * last touch too. How it went waits in lastResult for the page (FaridaNative.camsResult()).
  */
 public class CamsActivity extends Activity {
     static final String TAG = "Farida";
@@ -49,13 +56,26 @@ public class CamsActivity extends Activity {
     FrameLayout root;
     TextView msg;
     int full = -1;
-    final Runnable idle = this::finish;
+    final Runnable idle = () -> end("long");   // (his own looking: no word to leave, it only closes)
     static volatile CamsActivity live;   // the open one, so the page can close it by voice
+
+    // ---- an event's view (build 73)
+    static final long ASK_MS = 3000, NO_NAS_MS = 60_000, NO_PIC_MS = 25_000, TOUCH_MS = 120_000;
+    static volatile String lastResult = "";   // how the last event's view ended ("" until one did)
+    static volatile long startAt;             // the bridge started one a moment ago (not live yet)
+    final List<String> events = new ArrayList<>();   // the event's window(s) it shows (none: he asked for the cameras)
+    boolean over;                             // lastResult is written
+    boolean his;                              // he asked for the cameras while it was up: it doesn't close with the event
+    long t0, touchAt, nasAt;                  // elapsedRealtime: opened, his last touch, the NAS's last word
+    int shown;                                // cameras whose picture came
+
+    /** the cameras are up, or the bridge started them a moment ago */
+    static boolean busy() { return live != null || (startAt != 0 && SystemClock.elapsedRealtime() - startAt < 5000); }
 
     class Tile {
         String name, label, lo, hi, now;
         FrameLayout box; VLCVideoLayout video; TextView tag, status;
-        MediaPlayer p; boolean seen; int fails;
+        MediaPlayer p; boolean seen, ever; int fails;
         final Runnable retry = () -> open(now);
         final Runnable stuck = () -> { if (!seen) again("no picture in 12 s"); };
 
@@ -78,6 +98,7 @@ public class CamsActivity extends Activity {
                     case MediaPlayer.Event.Vout:
                         if (ev.getVoutCount() > 0 && !seen) {
                             seen = true; fails = 0; status.setVisibility(View.GONE); h.removeCallbacks(stuck);
+                            if (!ever) { ever = true; shown++; }
                             Log.i(TAG, "picture " + name);
                         }
                         break;
@@ -113,7 +134,14 @@ public class CamsActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         live = this;
+        startAt = 0;
+        String ev = getIntent() != null ? getIntent().getStringExtra("event") : null;
+        if (ev != null && ClipActivity.ID.matcher(ev).matches()) events.add(ev);
+        t0 = nasAt = SystemClock.elapsedRealtime();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        WindowManager.LayoutParams wl = getWindow().getAttributes();   // her screen is at full brightness, always
+        wl.screenBrightness = 1f;
+        getWindow().setAttributes(wl);
         overLock();   // build 22: on Android 10 only the top activity keeps a lock screen covered (like ClipActivity)
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         List<String> base = Arrays.asList("--vout=android_display,any", "--rtsp-tcp", "--network-caching=" + CACHE_MS,
@@ -148,12 +176,78 @@ public class CamsActivity extends Activity {
             final JSONArray cams = a; final String w = why;
             h.post(() -> {
                 if (isFinishing()) return;
-                if (cams == null || cams.length() == 0) { msg.setText(w != null ? w : "مفيش كاميرات في البيت لسه"); return; }
+                if (cams == null || cams.length() == 0) {
+                    if (!events.isEmpty()) { end(w != null ? "no cameras (" + r.code + ")" : "no cameras"); return; }
+                    msg.setText(w != null ? w : "مفيش كاميرات في البيت لسه"); return;
+                }
                 msg.setVisibility(View.GONE);
                 build(cams);
             });
         }).start();
+        if (!events.isEmpty()) {
+            h.postDelayed(() -> { if (shown == 0) end("no picture"); }, NO_PIC_MS);
+            new Thread(this::ask, "farida-event").start();
+        }
     }
+
+    // ---- an event's view: open while the event is on
+
+    /** the NAS's word every 3 s (its own thread): is an event on now? (the feed with no old items) */
+    void ask() {
+        while (!over && live == this) {
+            SystemClock.sleep(ASK_MS);
+            if (over || live != this) return;
+            Nas.Res r = Nas.fetch(getApplicationContext(), "farida/events?since=100000000000", 5000, true);
+            String on = null;   // null = no word
+            if (r.code == 200 && !r.ts) {
+                try {
+                    JSONObject l = new JSONObject(r.text()).optJSONObject("live");
+                    on = l == null ? "" : l.optString("id");
+                } catch (Exception ignored) { }
+            }
+            final String w = on;
+            h.post(() -> word(w));
+        }
+    }
+
+    void word(String on) {
+        if (over || events.isEmpty()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (on != null) nasAt = now;
+        if (on != null && !on.isEmpty()) {   // still on (or the next one started before this one closed: the same view goes on)
+            if (!events.contains(on) && events.size() < 20) events.add(on);
+            return;
+        }
+        if (on == null && now - nasAt < NO_NAS_MS) return;
+        if (his || (touchAt > 0 && now - touchAt < TOUCH_MS)) return;
+        end(on == null ? "no nas" : "over");
+    }
+
+    void end(String why) { result(why); if (!isFinishing()) finish(); }
+
+    /** lastResult, once: {"ids": the windows it showed, "ok": a picture came, "n" of "of" cameras, "why": over | closed (he
+     *  did) | no picture | …, "s": how long it was up, "at"}. Written before this screen goes, like the clip player's. */
+    void result(String why) {
+        if (over || events.isEmpty()) return;
+        over = true;
+        long s = (SystemClock.elapsedRealtime() - t0) / 1000;
+        try {
+            lastResult = new JSONObject().put("ids", new JSONArray(events)).put("ok", shown > 0).put("n", shown).put("of", tiles.size())
+                    .put("why", why).put("s", s).put("at", System.currentTimeMillis()).toString();
+        } catch (Exception e) { lastResult = ""; }
+        Log.i(TAG, "event cameras: " + shown + " of " + tiles.size() + ", " + why + " after " + s + " s");
+        if (shown == 0 && s >= 10 && !"closed".equals(why) && !"stopped".equals(why) && !"off".equals(why)) Diag.add("event cameras: no picture (" + why + ", " + tiles.size() + " cameras)");
+    }
+
+    /** he turned the screen off: nothing of hers stays up */
+    void off() { end("off"); }
+
+    /** «وريني الكاميرات» while an event's view is up: his now */
+    void mine() { his = true; poke(); }
+
+    @Override public void finish() { result("closed"); super.finish(); }   // ✕, back, «اقفلي الكاميرات»: he closed it
+
+    @Override protected void onUserLeaveHint() { super.onUserLeaveHint(); if (!events.isEmpty()) end("closed"); }   // HOME: her face
 
     void hideBars() {
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -163,7 +257,7 @@ public class CamsActivity extends Activity {
     /** Any touch keeps the cameras up another 10 minutes. */
     void poke() { h.removeCallbacks(idle); h.postDelayed(idle, IDLE_MS); }
 
-    @Override public boolean dispatchTouchEvent(MotionEvent e) { poke(); return super.dispatchTouchEvent(e); }
+    @Override public boolean dispatchTouchEvent(MotionEvent e) { poke(); touchAt = SystemClock.elapsedRealtime(); return super.dispatchTouchEvent(e); }
 
     void addClose() {
         TextView x = text("✕", 26, true);
@@ -327,6 +421,7 @@ public class CamsActivity extends Activity {
 
     @Override protected void onStop() {   // off the screen = nothing pulls the cameras
         super.onStop();
+        result("stopped");
         for (Tile t : tiles) t.release();
         if (!isFinishing()) finish();
     }
@@ -342,7 +437,8 @@ public class CamsActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (live == this) live = null;
-        h.removeCallbacks(blink); h.removeCallbacks(idle);
+        result("stopped");
+        h.removeCallbacksAndMessages(null);
         super.onDestroy();
         for (Tile t : tiles) t.release();
         if (vlc != null) { vlc.release(); vlc = null; }

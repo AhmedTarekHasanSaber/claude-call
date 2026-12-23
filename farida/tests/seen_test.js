@@ -122,9 +122,12 @@ function makeOffice() {
     houseOk() { return this._place === "home" || this._owner; }, camsNo() { this.no++; return true; } };
 }
 
-/** the NAS: GET nas/farida/events?since=<t> → {now, items}, nas/farida/event/<id>.jpg; mode: ok | 404 | 502 | net | hang | bad */
+/** the NAS: GET nas/farida/events?since=<t> → {now, items}, nas/farida/event/<id>.jpg; mode: ok | 404 | 502 | net | hang | bad.
+ *  Build 73: knows = it says when an event is on ("live": nas.live or null), &mix=<id> → how its split screen is (nas.mix[id]) */
 function makeNas(clock) {
-  const nas = { events: [], skew: -5000, mode: "ok", jpg: {}, calls: [], signals: [], n: 0, seq: 0 };
+  const nas = { events: [], skew: -5000, mode: "ok", jpg: {}, calls: [], signals: [], n: 0, seq: 0, knows: false, live: null, mix: {}, mixAsked: [] };
+  nas.on = (id) => { nas.knows = true; nas.live = { id: id || (0xabc000 + (++nas.n)).toString(16).padStart(12, "0"), at: nas.now() - 2, last: nas.now() }; return nas.live.id; };
+  nas.off = () => { nas.live = null; };
   nas.now = () => (clock.t + nas.skew) / 1000;   // its clock, 5 s behind hers
   /** an event `agoS` seconds ago (its clock), added now */
   nas.add = (label, agoS, extra) => {
@@ -142,7 +145,7 @@ function makeNas(clock) {
     nas.signals.push(opts && opts.signal ? opts.signal : null);
     if (nas.mode === "net") return Promise.reject(new TypeError("Failed to fetch"));
     if (nas.mode === "hang") return new Promise(() => {});
-    let m = /^nas\/farida\/events\?since=([0-9.]+)$/.exec(url);
+    let m = /^nas\/farida\/events\?since=([0-9.]+)(?:&mix=([0-9a-f]{12}))?$/.exec(url);
     if (m) {
       if (nas.mode === "404") return Promise.resolve(resp(404, {}));
       if (nas.mode === "502") return Promise.resolve(resp(502, { error: "no nas" }));
@@ -151,7 +154,12 @@ function makeNas(clock) {
       const since = +m[1];
       let l = nas.events.filter((e) => e.t > since).sort((a, b) => a.t - b.t);
       if (l.length > 20) l = l.slice(-20);
-      return Promise.resolve(resp(200, { now: nas.now(), items: l }));
+      const o = { now: nas.now(), items: l };
+      if (nas.knows) {
+        o.live = nas.live;
+        if (m[2]) { nas.mixAsked.push(m[2]); o.mix = Object.assign({ id: m[2], is: "soon", till: 0 }, nas.mix[m[2]] || {}); }
+      }
+      return Promise.resolve(resp(200, o));
     }
     m = /^nas\/farida\/event\/([0-9a-f]{12})\.jpg$/.exec(url);
     if (m) {
@@ -172,7 +180,7 @@ const TOOL = "show_camera_event";
 
 /**
  * one start of her page: plug.js, then seen.js. opts: at (the clock, ms), ls, native (false = none, "noclip" = an older
- * APK), office (false = none), talk (false = none), face
+ * APK, "nocams" = builds 22-72), office (false = none), talk (false = none), face
  */
 function page(opts) {
   opts = opts || {};
@@ -189,12 +197,16 @@ function page(opts) {
   if (opts.office !== false) ctx.Office = makeOffice();
   ctx.Room = { state: "light" };
   ctx.FaridaDiag = { lines: [], add(kind, e, where) { this.lines.push(String(kind) + " " + String(where) + " " + String(e && e.message)); } };
-  const nat = { clips: [], answer: "ok", result: "" };
+  const nat = { clips: [], answer: "ok", result: "", cams: [], camsAnswer: "ok", camsResult: "" };
   if (opts.native !== false) {
     ctx.FaridaNative = { version: () => 22, diag: () => "{}" };
     if (opts.native !== "noclip") {
       ctx.FaridaNative.clip = (json) => { nat.clips.push(json); return nat.answer; };
       ctx.FaridaNative.clipResult = () => nat.result;
+      if (opts.native !== "nocams") {   // build 73
+        ctx.FaridaNative.camsEvent = (id) => { nat.cams.push(id); return nat.camsAnswer; };
+        ctx.FaridaNative.camsResult = () => nat.camsResult;
+      }
     }
   }
   const nas = makeNas(clock);
@@ -308,8 +320,8 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     const t = pg.tiles()[0];
     ok(t && t.classList.contains("pic") && t.querySelector(".snimg") && /^blob:farida\//.test(t.querySelector(".snimg").src), "its still: a blob → an object URL → the picture");
     ok(nas.calls.indexOf("nas/farida/event/" + fresh + ".jpg") >= 0, "the still asked at nas/farida/event/<id>.jpg");
-    eq(S.state().counts, { g: 1, s: 1, v: 0, f: 0, c: 0 }, "today: 1 got, 1 still");
-    eq(S.hb(), "g1-s1-v0-f0-c0", "her heartbeat word");
+    eq(S.state().counts, { g: 1, s: 1, v: 0, f: 0, c: 0, l: 0, m: 0 }, "today: 1 got, 1 still");
+    eq(S.hb(), "g1-s1", "her heartbeat word (only what isn't 0)");
     // a second start: the same events are not news
     pg.hide();
     eq(pg.urls.revoked, pg.urls.made, "the object URLs revoked when it goes");
@@ -752,7 +764,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     let r = await pg.poll();
     eq([r.ok, r.status, S.state().poll.status, S.nextMs()], [false, "404", "404", 300000], "404: quiet, again in 5 min");
     ok(!P.has(TOOL), "404: her tool goes");
-    ok(/^g\d+-s\d+-v\d+-f\d+-c\d+-x404$/.test(S.hb()), "the heartbeat says 404: " + S.hb());
+    ok(/^g\d+(-[lmvscf]\d+)*-x404$/.test(S.hb()), "the heartbeat says 404: " + S.hb());
     eq(pg.db().ok, 0, "and she remembers the NAS doesn't know it");
     // no network, the NAS down (502), a bad answer, no answer (8 s → aborted)
     nas.mode = "net";
@@ -775,7 +787,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     eq(pg.aborts.n, abortsBefore + 1, "the hanging question aborted");
     nas.mode = "ok";
     r = await pg.poll();
-    ok(r.ok && P.has(TOOL) && /^g\d+-s\d+-v\d+-f\d+-c\d+$/.test(S.hb()), "back: her tool again, a clean heartbeat: " + S.hb());
+    ok(r.ok && P.has(TOOL) && /^g\d+(-[lmvscf]\d+)*$/.test(S.hb()), "back: her tool again, a clean heartbeat: " + S.hb());
     ok(/^[A-Za-z0-9.-]{1,24}$/.test(S.hb()), "the heartbeat word: [A-Za-z0-9.-], 24 at most");
     eq(S.nextMs(), 10000, "at home: every 10 s");
     pg.O._place = "away";
@@ -948,6 +960,273 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     noErr(pg4, "by voice, empty");
   }
 
+  // ---------------------------------------------------------------- 11. build 73: every camera at once, like on the TV
+  const over = (ids, o) => JSON.stringify(Object.assign({ ids: [].concat(ids), ok: true, n: 3, of: 3, why: "over", s: 70, at: Date.now() }, o || {}));
+  {   // live the moment it starts, closed with the event, and what he saw live isn't shown again
+    const pg = page(), { P, S, nas, nat } = pg;
+    await pg.poll();
+    eq(S.nextMs(), 10000, "a NAS that doesn't say when an event is on: every 10 s, as before");
+    nas.knows = true;
+    await pg.poll();
+    eq([S.nextMs(), nat.cams.length], [2500, 0], "it says it: every 2.5 s; none on: nothing");
+    const w = nas.on();
+    await pg.poll();
+    eq([nat.cams, S.state().run && S.state().run.phase, P.shown(), pg.F.sets()], [[w], "cams", "", []], "an event is on: the cameras, all of them, at once; her face as it is");
+    ok(!pg.F.calls.includes("seen") && !pg.T.wakes.length, "nobody is woken for it");
+    P.emit("pause");
+    eq(S.nextMs(), 60000, "the cameras' own screen asks the NAS while it is up, not her page");
+    pg.tick(70000);
+    const e = nas.add("الجنينة", 65, { vid: true, from: 0, till: 20 });   // its clip came while they were up
+    await pg.poll();
+    eq([nat.cams.length, nat.clips.length], [1, 0], "nothing over them");
+    nas.off();
+    nat.camsResult = over(w);
+    P.emit("resume");
+    await wait(40);
+    eq([S.state().run, S.state().counts.l, S.hb()], [null, 1, "g1-l1"], "over: one event live (its heartbeat word)");
+    await pg.poll();
+    ok(pg.db().s.indexOf(e) >= 0 && nat.clips.length === 0 && P.shown() === "", "he saw it live: neither its video nor its still after it");
+    pg.tick(20000);
+    const e2 = nas.add("البوابة", 60, { vid: true, from: 0, till: 20 });   // another camera's clip of the same time, later
+    await pg.poll();
+    ok(pg.db().s.indexOf(e2) >= 0 && nat.clips.length === 0, "a clip of the same event that comes later: not again");
+    pg.tick(120000);
+    const e3 = nas.add("البوابة", 5, { vid: true, from: 0, till: 20 });
+    nas.mix[e3] = { is: "none" };
+    await pg.poll(); await wait(60); await pg.poll();
+    ok(nat.clips.length === 1 && JSON.parse(nat.clips[0]).items[0].id === e3, "one after it closed (the live view wasn't up): it shows");
+    noErr(pg, "live");
+  }
+  {   // he closes it himself: nothing by itself for 3 minutes, then as before
+    const pg = page(), { P, S, nas, nat } = pg;
+    nas.knows = true;
+    await pg.poll();
+    const w = nas.on();
+    await pg.poll();
+    P.emit("pause");
+    pg.tick(8000);
+    nat.camsResult = over(w, { why: "closed", s: 8 });
+    P.emit("resume");
+    await wait(40);
+    await pg.poll(); await pg.poll();
+    eq([nat.cams.length, S.state().run], [1, null], "closed by him: that event doesn't come up again");
+    pg.tick(60000);
+    nas.off(); await pg.poll();
+    const w2 = nas.on();
+    const e = nas.add("البوابة", 3, { vid: true, from: 0, till: 9 });
+    await pg.poll();
+    eq([nat.cams.length, nat.clips.length, P.shown()], [1, 0, ""], "another one a minute later: quiet too");
+    ok(pg.db().s.indexOf(e) >= 0, "and its clip counts as seen");
+    pg.tick(150000);
+    await pg.poll();
+    eq(nat.cams.length, 1, "the one he was quiet for doesn't pop up when the 3 minutes end");
+    nas.off(); await pg.poll();
+    const w3 = nas.on();
+    await pg.poll();
+    eq(nat.cams, [w, w3], "after 3 minutes: the next event comes up again");
+    void w2;
+    noErr(pg, "closed by him");
+  }
+  {   // no picture came: the event on one split screen, once its clip is there
+    const pg = page(), { P, S, nas, nat } = pg;
+    nas.knows = true;
+    await pg.poll();
+    const w = nas.on();
+    await pg.poll();
+    P.emit("pause");
+    nat.camsResult = over(w, { ok: false, n: 0, why: "no picture", s: 25 });
+    P.emit("resume");
+    await wait(40);
+    eq([S.state().run, S.state().counts.f, S.state().wins], [null, 1, ["none"]], "no picture: counted, not tried again");
+    pg.tick(60000);
+    nas.off();
+    const a = nas.add("الجراج", 58, { vid: true, from: 4, till: 30 }), b = nas.add("الجنينة", 40, { vid: true, from: 0, till: 12 });
+    await pg.poll(); await wait(20);
+    eq([nat.clips.length, S.state().why, nas.mixAsked[0]], [0, "split screen", b], "its clips: the split screen is asked for first (by the newest)");
+    await wait(60); await pg.poll();
+    eq(nat.clips.length, 0, "still being made: it waits");
+    nas.mix[b] = { is: "ready", till: 61.5 };
+    await wait(60); await pg.poll(); await wait(20);
+    eq(nat.clips.map((x) => JSON.parse(x)), [{ items: [{ id: b, label: "كل الكاميرات (الحركة عند الجنينة والجراج)", time: "٢:٣٥ م", from: 0, till: 61.5, all: true }], sound: false }], "ready: ONE video, every camera on it, whole, muted");
+    ok(pg.db().s.indexOf(a) >= 0 && pg.db().s.indexOf(b) >= 0, "both clips count as shown");
+    P.emit("pause");
+    nat.result = JSON.stringify({ ids: [b], ok: true, why: "", played: 1, at: Date.now() });
+    P.emit("resume");
+    await wait(40);
+    eq([S.state().run, S.state().counts.m, S.state().counts.v, S.hb()], [null, 1, 0, "g2-m1-f1"], "played: one split screen");
+    noErr(pg, "no picture");
+  }
+  {   // the split screen can't be had (none / too late / it didn't play): the clips one by one, as before; then the still
+    const pg = page(), { P, S, nas, nat } = pg;
+    nas.knows = true;
+    await pg.poll();
+    const a = nas.add("الجراج", 30, { vid: true, from: 4, till: 30 });
+    nas.mix[a] = { is: "none" };
+    await pg.poll(); await wait(60); await pg.poll(); await wait(20);
+    eq(nat.clips.map((x) => JSON.parse(x).items), [[{ id: a, label: "الجراج", time: "٢:٣٤ م", from: 4, till: 30 }]], "none: its own clip");
+    nat.result = JSON.stringify({ ids: [a], ok: true, why: "", played: 1, at: Date.now() });
+    S.clipCheck(); await wait(40);
+    S.cfg.mixMs = 5000;   // 100 ms at the tests' pace
+    const b = nas.add("الجراج", 10, { vid: true, from: 1, till: 9 });
+    await pg.poll(); await wait(20);
+    eq(nat.clips.length, 1, "asked for");
+    await wait(130); await pg.poll(); await wait(20);
+    eq([nat.clips.length, JSON.parse(nat.clips[1]).items[0].id, JSON.parse(nat.clips[1]).items[0].all], [2, b, undefined], "not in time: its own clip");
+    nat.result = JSON.stringify({ ids: [b], ok: true, why: "", played: 1, at: Date.now() });
+    S.clipCheck(); await wait(40);
+    S.cfg.mixMs = 240000;
+    const c = nas.add("الجراج", 5, { vid: true, from: 1, till: 9 });
+    nas.mix[c] = { is: "ready", till: 40 };
+    await pg.poll(); await wait(60); await pg.poll(); await wait(20);
+    ok(nat.clips.length === 3 && JSON.parse(nat.clips[2]).items[0].all === true, "ready: the split screen");
+    nat.result = JSON.stringify({ ids: [c], ok: false, why: "no picture", played: 0, at: Date.now() });
+    S.clipCheck(); await wait(80);
+    ok(nat.clips.length === 4 && JSON.parse(nat.clips[3]).items[0].id === c && !JSON.parse(nat.clips[3]).items[0].all, "it didn't play: the clip itself");
+    nat.result = JSON.stringify({ ids: [c], ok: false, why: "no picture", played: 0, at: Date.now() });
+    S.clipCheck(); await wait(40);
+    eq([P.shown(), pg.labels()], ["seen", ["الجراج"]], "nor the clip: its still");
+    pg.hide(); await wait(30);
+    noErr(pg, "no split screen");
+  }
+  {   // it waits its turn: a talk, a drawing, asleep at night, a dark room; by day over her sleep without waking her
+    const pg = page(), { P, S, nas, nat, T } = pg;
+    nas.knows = true;
+    await pg.poll();
+    T.state = "open";
+    const w = nas.on();
+    const e = nas.add("البوابة", 3, { vid: true, from: 0, till: 9 });
+    await pg.poll();
+    eq([nat.cams.length, nat.clips.length, S.state().why], [0, 0, "talk"], "in a talk: it waits");
+    T.state = "idle";
+    pg.ctx.Draw = { busy: true };
+    S.consider("test");
+    eq([nat.cams.length, S.state().why], [0, "busy"], "a drawing: it waits");
+    pg.ctx.Draw = { busy: false };
+    T.asleep = true; pg.R.state = "dark";
+    S.consider("test");
+    eq([nat.cams.length, S.state().why], [0, "dark"], "asleep in a dark room: she stays asleep");
+    pg.R.state = "light";
+    S.consider("test");
+    eq([nat.cams, T.asleep, T.wakes], [[w], true, []], "asleep by day: the cameras come up over her sleep, she isn't woken");
+    P.emit("pause");
+    pg.tick(40000);
+    nat.camsResult = over(w); nas.off();
+    P.emit("resume");
+    await wait(40);
+    await pg.poll();
+    eq([T.asleep, nat.clips.length, pg.db().s.indexOf(e) >= 0], [true, 0, true], "and she is still asleep after it");
+    pg.set(cairo(2026, 12, 21, 2, 0));
+    nas.on();
+    await pg.poll();
+    eq([nat.cams.length, S.state().why, S.nextMs()], [1, "night", 60000], "asleep at night: nothing comes up");
+    noErr(pg, "its turn");
+  }
+  {   // over while she talked: its split screen after the talk (made meanwhile)
+    const pg = page(), { S, nas, nat, T } = pg;
+    nas.knows = true;
+    await pg.poll();
+    T.state = "open";
+    nas.on(); await pg.poll();
+    nas.off();
+    const e = nas.add("البوابة", 30, { vid: true, from: 0, till: 9 });
+    nas.mix[e] = { is: "ready", till: 33 };
+    await pg.poll(); await wait(60); await pg.poll();
+    eq([nas.mixAsked.length > 0, nat.clips.length, S.state().why], [true, 0, "talk"], "the split screen is made while she talks");
+    T.state = "idle";
+    S.consider("talk over"); await wait(20);
+    eq([nat.cams.length, nat.clips.length, JSON.parse(nat.clips[0]).items[0].all], [0, 1, true], "the talk is over, the event too: every camera on one screen");
+    noErr(pg, "after a talk");
+  }
+  {   // a screen is up: a still of hers goes for the cameras; the player still closing: again; refused: the split screen later
+    const pg = page(), { P, S, nas, nat } = pg;
+    nas.knows = true;
+    await pg.poll();
+    nas.add("البوابة", 10);
+    await pg.poll();
+    eq(P.shown(), "seen", "a still is up");
+    const w = nas.on();
+    await pg.poll(); await wait(80);
+    eq([P.shown(), nat.cams], ["", [w]], "an event starts: the still goes, the cameras come up");
+    nat.camsResult = over(w); S.consider("test"); await wait(40);
+    nas.off(); await pg.poll();
+    nat.camsAnswer = "busy";
+    const w2 = nas.on();
+    await pg.poll(); await wait(60);
+    ok(nat.cams.length >= 2 && S.state().run && S.state().run.phase === "busy", "busy: again in a moment");
+    nat.camsAnswer = "ok"; await wait(60);
+    eq([nat.cams.slice(-1)[0], S.state().run && S.state().run.phase], [w2, "cams"], "and then they come up");
+    nat.camsResult = over(w2); S.consider("test"); await wait(40);
+    nas.off(); await pg.poll();
+    nat.camsAnswer = "busy"; nat.cams.length = 0;
+    nas.on();
+    await pg.poll(); await wait(250);
+    eq([nat.cams.length, S.state().run, S.state().wins.slice(-1)], [3, null, ["none"]], "always busy: three times, then its split screen when its clip comes");
+    nas.off(); await pg.poll();
+    nat.camsAnswer = "cams"; nat.cams.length = 0;
+    nas.on();
+    const e = nas.add("البوابة", 1, { vid: true, from: 0, till: 9 });
+    await pg.poll(); await wait(40);
+    await pg.poll();
+    eq([nat.cams.length, S.state().run, pg.db().s.indexOf(e) >= 0], [1, null, true], "he has the cameras open himself: he sees it there");
+    noErr(pg, "screens");
+  }
+  {   // the cameras' screen never came: given up, its split screen later
+    const pg = page(), { S, nas, nat } = pg;
+    S.cfg.liveNoneMs = 5000;   // 100 ms
+    nas.knows = true;
+    await pg.poll();
+    nas.on();
+    await pg.poll();
+    await wait(260);
+    eq([nat.cams.length, S.state().run, S.state().wins, S.state().counts.f], [1, null, ["none"], 1], "no word, no pause: it never came");
+    noErr(pg, "never came");
+  }
+  {   // away from home: never the cameras; an older app or NAS: as before
+    const pg = page(), { S, nas, nat, O, P } = pg;
+    nas.knows = true;
+    await pg.poll();
+    O._place = "away";
+    nas.on();
+    await pg.poll();
+    eq([nat.cams.length, S.nextMs()], [0, 30000], "away: nothing live");
+    noErr(pg, "away, live");
+    const old = page({ native: "nocams" });
+    old.nas.knows = true;
+    await old.poll();
+    old.nas.on(); await old.poll();
+    const e = old.nas.add("البوابة", 10, { vid: true, from: 0, till: 9 });
+    old.nas.mix[e] = { is: "ready", till: 20 };
+    await old.poll(); await wait(60); await old.poll(); await wait(20);
+    ok(old.nat.cams.length === 0 && old.nat.clips.length === 1 && JSON.parse(old.nat.clips[0]).items[0].all === true, "an app without the live view: the split screen by itself");
+    noErr(old, "older app");
+    void P;
+  }
+  {   // her tool: live while an event is on; else the split screen when it is there
+    const pg = page(), { P, S, nas, nat, T } = pg;
+    nas.knows = true;
+    await pg.poll();
+    const a = nas.add("الجنينة", 3600, { vid: true, from: 0, till: 9 });
+    await pg.poll();
+    pg.hide(); await wait(40);
+    T.state = "open";
+    nas.mix[a] = { is: "ready", till: 48 };
+    nat.clips.length = 0;
+    const r = await P.run({ name: TOOL, args: {} });
+    ok(/وبعرضله الفيديو دلوقتي/.test(JSON.stringify(r)), "her tool, an hour later: the video (" + JSON.stringify(r).slice(0, 90) + ")");
+    await wait(80);
+    ok(nat.clips.length === 1 && JSON.parse(nat.clips[0]).items[0].all === true, "every camera on one screen");
+    nat.result = JSON.stringify({ ids: [a], ok: true, why: "", played: 1, at: Date.now() });
+    S.clipCheck(); await wait(40);
+    const w = nas.on();
+    await pg.poll();
+    eq([nat.cams.length, S.state().why], [0, "talk"], "in the talk nothing comes up by itself");
+    const r2 = await P.run({ name: TOOL, args: {} });
+    ok(/لايف/.test(JSON.stringify(r2)) && nat.cams[0] === w, "he asks while it is on: the cameras, live (" + JSON.stringify(r2).slice(0, 90) + ")");
+    const r3 = await P.run({ name: TOOL, args: {} });
+    ok(/شغالة لايف/.test(JSON.stringify(r3)) && nat.cams.length === 1, "asked again: they are up already");
+    noErr(pg, "her tool, live");
+  }
+
   // ---------------------------------------------------------------- 10. the screen: a tap closes it, its looks
   {
     const pg = page(), { P, nas, ctx } = pg;
@@ -973,7 +1252,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     ok(pg.db().s.length <= 100, "at most 100 ids kept: " + pg.db().s.length);
     // a new day: the counters start again
     pg.set(cairo(2026, 12, 21, 9, 0));
-    eq(pg.S.state().counts, { g: 0, s: 0, v: 0, f: 0, c: 0 }, "a new day: today's counters at 0");
+    eq(pg.S.state().counts, { g: 0, s: 0, v: 0, f: 0, c: 0, l: 0, m: 0 }, "a new day: today's counters at 0");
     noErr(pg, "screen");
   }
   {   // no Office (an older page): home; no Talk: fine
@@ -996,7 +1275,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
       ui: (f) => f(), screen: () => false, shown: () => "", showScreen: () => false, tool: () => false, err: noop, now: () => new Date(T0), night: () => false };
     vm.createContext(ctx);
     vm.runInContext(SRC.seen, ctx, { filename: "seen.js" });
-    ok(ctx.FaridaSeen && ctx.FaridaSeen.stub === false && /^g0-s0-v0-f0-c0$/.test(ctx.FaridaSeen.hb()), "a stand-in plug: FaridaSeen still loads (its heartbeat word)");
+    ok(ctx.FaridaSeen && ctx.FaridaSeen.stub === false && /^g0$/.test(ctx.FaridaSeen.hb()), "a stand-in plug: FaridaSeen still loads (its heartbeat word)");
     await wait(30);
     eq([asked.length, timers.length], [0, 0], "a stand-in plug: no question to the NAS, no timer of its own");
   }

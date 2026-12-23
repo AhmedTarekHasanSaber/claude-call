@@ -1982,6 +1982,18 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.48 (versionCode 73, Dec 23, he said «الكاميرات مش بتطلع علي farida tablet زي التلفزيون / انا عايزها تبقي بنفس الطريقه / الكاميرات بتظهر كلها سوا»):
+      AT HOME THE CAMERAS COME UP ON THE TABLET THE WAY THEY DO ON THE TV: ALL OF THEM TOGETHER, live, the moment something moves, and they close with the event.
+      Before it she showed one clip of the camera that saw somebody, a minute or two later. Tests: `seen_test.js` part 11, `seen_ui.js` C, `test_farida2.py` `FaridaEvents`.
+    · The NAS says it: `/farida/events` has «live» {id, at, last} while an event is on, by the TV's own start marks and closing times (`EVLIVE_*`), whatever the TV itself is doing
+      (off, a film, do not disturb); his «الحدث لايف أول ما يبدأ» switch and `house farida events off` turn it off here too. She asks every 2.5 s at home.
+    · `CamsActivity` (the same screen as «وريني الكاميرات») opens over her face as it is: every camera, muted, full brightness; it asks the NAS itself every 3 s and closes with the event.
+      A touch makes it his: it stays two minutes after his last touch too. ✕ / back / «اقفلي الكاميرات» = that event is done and nothing comes up by itself for 3 minutes.
+    · What he saw live isn't shown again after it. Not seen live (a talk, a drawing, a prayer's minutes) → the event on ONE split screen, every camera on one clock: the very file the
+      TV gets (`&mix=<id>` → `/farida/event/<id>-all.mp4`, home Wi-Fi only), made while she talks; the clips one by one only when it can't be had.
+    · Her clock or weather up: the cameras come over it. It waits for a talk, a drawing, a game, a timer's card. Asleep at night / in the dark: she stays asleep (as before); asleep by
+      day: they come up over her sleep and she isn't woken. Away from home: stills only, with his face, as before.
+    · She is asked for «آخر حد» while an event is on: the live cameras; after it: the split screen. Heartbeat `sn`: g got, l live, m split screens, v clips, s stills, c cards, f failed.
     24.47 (versionCode 72, Dec 23, he said «شوف بتقفل لوحدها ليه و حل المشكله دي . / عشان بعد كده تشتغل كويس بالليل وانت بتطورها و ماقفلش منك» and
       «ال app نفسه كان مقفول»): SHE NEVER STAYS CLOSED, whatever ends her. Tried on an Android 10 machine: killed (screen on / off), her page's
       process killed twice, three crashes in a row, two native falls in a minute, frozen, the tablet restarted, a new build: back in front in 2-28 s.
