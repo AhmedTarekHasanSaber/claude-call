@@ -362,6 +362,26 @@ public class MainActivity extends Activity {
         } catch (Exception e) { Log.w("Farida", "audio mode: " + e); }
     }
 
+    /**
+     * Her own loudness, asked for by voice («علي صوتك» / «وطي صوتك»): step 1 / -1 (a fifth of the way), 9 / -9 (all the way), 0 = only read. Her voice goes out
+     * on the call's volume while her mic is open and on the media's otherwise, so both move together; never all the way to nothing. "now/was" in percent.
+     */
+    String loud(int step) {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            int[] all = { AudioManager.STREAM_VOICE_CALL, AudioManager.STREAM_MUSIC };
+            int on = am.getMode() == AudioManager.MODE_IN_COMMUNICATION ? all[0] : all[1];
+            double was = level(am, on), to = Math.max(.1, Math.min(1, was + step * .2));
+            if (step != 0) for (int s : all) {
+                int hi = am.getStreamMaxVolume(s), v = (int) Math.round(to * hi), now = am.getStreamVolume(s);
+                if (s == on && v == now) v += step > 0 ? 1 : -1;
+                am.setStreamVolume(s, Math.max(1, Math.min(hi, v)), 0);
+            }
+            return Math.round(level(am, on) * 100) + "/" + Math.round(was * 100);
+        } catch (Exception e) { Log.w("Farida", "loud: " + e); return ""; }
+    }
+    private static double level(AudioManager am, int s) { return am.getStreamVolume(s) / (double) Math.max(1, am.getStreamMaxVolume(s)); }
+
     // Her own paths at the NAS: the GETs of the page that need her key, and what the page may POST (all behind the NAS's own
     // gate). Dec 22: farida/think (her answers with no internet), farida/name, farida/heard, farida/stills.json and
     // farida/still/ were asked by the page and missing here, so her own app refused them (403) for days and nothing said it:
@@ -534,6 +554,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String ttsState() { Speak.init(MainActivity.this); return Speak.state(); }
         @JavascriptInterface public boolean tts(String text) { Speak.init(MainActivity.this); return Speak.say(String.valueOf(text)); }
         @JavascriptInterface public void ttsStop() { Speak.stop(); }
+        @JavascriptInterface public String loud(int step) { return MainActivity.this.loud(step); }
         @JavascriptInterface public void audioMode(boolean on) { runOnUiThread(() -> MainActivity.this.audioMode(on)); }
         /** she is answering in writing (silent, or no minutes left): a talk too, though no sound is open */
         @JavascriptInterface public void stillTalking() { talkEnd = System.currentTimeMillis(); }

@@ -723,7 +723,7 @@
       }
       S.waitAt = 0;   // she had nothing more to say about it
     }
-    if (live.words && u && u.asked && d.spoke && !d.skip && !u.tools && !u.told && !u.toHouse && !S.turn && !S.waitAt && !S.toolBusy && !S.doubt && emptyPromise(u.asked, said) && !(/صو?ر/.test(bare(u.asked)) && Date.now() - (S.photoAt || 0) < 15000)) {   // said, not done: told to do it, once
+    if (live.words && u && u.asked && d.spoke && !d.skip && !u.tools && !u.told && !u.toHouse && !u.toLoud && !S.turn && !S.waitAt && !S.toolBusy && !S.doubt && emptyPromise(u.asked, said) && !(/صو?ر/.test(bare(u.asked)) && Date.now() - (S.photoAt || 0) < 15000)) {   // said, not done: told to do it, once
       u.told = true; S.empty = (S.empty || 0) + 1; S.waitAt = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0; tl("empty"); log("she said it was done and called nothing: told to do it");
       return put(live, DOIT + u.asked);
     }
@@ -2152,20 +2152,31 @@
   }
   /** what the tablet knows for certain about his question, or the one line of what to do for it (sure.js), before his words */
   const sureLine = (txt) => { const l = window.FaridaSure ? FaridaSure.of(txt) : ""; if (l) S.sures = (S.sures || 0) + 1; return l ? l + "\n\n" : ""; };
+  /** her own loudness, asked for by voice: the tablet turns it just before she is heard, and she says so in the new one */
+  const loudNow = (n) => { try { const N = window.FaridaNative; return N && N.loud ? String(N.loud(n | 0)) : ""; } catch (e) { return ""; } };
+  function loudAsk(u, txt) { return S.doubt || !window.FaridaSure || !FaridaSure.loud || !loudNow(0) ? 0 : FaridaSure.loud(nameRight(txt)); }
+  function loudLine(d) {
+    const p = parseInt(loudNow(0), 10); if (window.Shush && Shush.silent) return "(إنتي على الصامت دلوقتي: قوليلهم يلمسوا وشك مرتين وصوتك يرجع.)\n\n";
+    if (d > 0 && p >= 97) return "(صوتك على آخره خلاص ومفيش أعلى من كده: قوليلهم كده في جملة واضحة، من غير أدوات.)\n\n";
+    if (d < 0 && p <= 12) return "(صوتك على أوطى حاجة خلاص: قوليلهم كده في جملة قصيرة، من غير أدوات.)\n\n";
+    return "(صوتك " + (d > 0 ? "بيعلى" : "بيوطى") + " دلوقتي لوحده وهتردّي بيه: قوليلهم في جملة كاملة إنك " + (d > 0 ? "علّيتي" : "وطّيتي") + " صوتك، من غير أدوات ومن غير سؤال.)\n\n";
+  }
   /** a plain request to the house, said to her by name: the tablet sends it itself (sure.js house: why), with his final words, once */
   function houseAsk(u, txt) {
     const c = window.FaridaSure && FaridaSure.house && S.tune.house !== false ? FaridaSure.house(nameRight(txt)) : ""; if (!c || !(u.first && S.openWhy === "her name") && !nameIn(nameRight(txt))) return "";
     const mine = tabletAsk(c); return S.doubt || (mine && mine !== "cartoon") ? "" : c;
   }
   /** sent when her answer begins to be heard (he had the time to go on: «شغلي التلفزيون… على قناة سي بي سي»، «لا خلاص»), a second and a half after his words at the latest */
-  function houseSoon(u) { if (!u.toHouse || u.house) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
+  function houseSoon(u) { if (!(u.toHouse && !u.house) && !(u.toLoud && !u.loud)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
   function houseDo(u) {
+    if (u.toLoud && !u.loud && u.toHouseOk && S.cur === u && !S.turn) { u.loud = loudNow(u.toLoud) || "-"; S.louder = u.loud; tl("loud"); log("her loudness: " + u.loud); }
     const c = u.toHouse; if (!c || u.house || !u.toHouseOk || S.cur !== u || S.turn) return; u.house = c; tl("house"); log("a request to the house, sent by the tablet");
     tool({ name: "send_command", args: { command: c } }).then((r) => { const t = String((r && r.result) || r || ""); if (!/^اتبعت/.test(t) && t !== (window.FaridaVoice || {}).CMD_DUP) tell("(الطلب اللي قلتي إنك بعتيه ماوصلش للبيت: " + t.slice(0, 200) + " قوليله كده في جملة.)", "house"); }).catch(() => {});
   }
   /** the one line that goes before his words: only her name was said; a look he asked for; what she has to say or do for it; a feeling her face shows by itself */
   function beside(u, txt) {
     const w = nameRight(txt).replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x && x !== "يا"); if (w.length && w.every(nameIn)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
+    if ((u.toLoud = loudAsk(u, txt))) return loudLine(u.toLoud);
     if ((u.toHouse = houseAsk(u, txt))) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
     const l = lookAsked(u, txt); return (l && !/^\(وشك حاسس/.test(l) ? "" : sureLine(txt)) || l;
   }

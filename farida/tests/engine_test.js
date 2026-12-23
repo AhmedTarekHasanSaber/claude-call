@@ -358,6 +358,14 @@ it("Google's first message is a second of her: she is heard as soon as it comes,
   const s = call(W, "فريدة هو القمر بعيد", 1300, -30, { sure: true }); await W.run(7500); const x = W.heardAloud.filter((y) => y.t0 >= s.to)[0], asked = W.G.turns[0].at;
   ok(x, "heard"); ok(x.t0 - asked <= 1000 + 160 + 80, "first sound " + Math.round(x.t0 - asked) + " ms after the ask (Google's own 1000, the speaker's 160)"); same(W.S.live.gaps || 0, 0, "and no gap");
 }, ["words"]);
+it("«علي صوتك»: the tablet turns her loudness itself, once, just before she is heard; at the top she says so", async () => {
+  const W = await home(); let at = 40, calls = []; W.win.FaridaNative = Object.assign(W.win.FaridaNative || {}, { loud: (n) => { if (n) { const was = at; at = Math.max(10, Math.min(100, at + n * 20)); calls.push(n); return at + "/" + was; } return at + "/" + at; } });
+  W.G.answer = () => ({ words: "حاضر، علّيت صوتي يا باشا.", ms: 1000, sec: 1.4 }); let s = call(W, "يا فريدة علي صوتك", 1200, -30, { sure: true }); await W.run(6000);
+  same(calls, [1], "one step, once"); same(at, 60, "louder"); ok(W.G.turns.some((t) => /^\(صوتك بيعلى دلوقتي/.test(t.all)), "she is told: " + W.G.turns.map((t) => t.all.slice(0, 60)).join(" | ")); ok(W.aloud(s.to).n > 0, "and says so"); same(W.S.live.gaps || 0, 0, "no gap");
+  at = 100; W.say("مش سامعك", 900, -28); await W.run(6000); ok(/على آخره/.test(W.G.turns[W.G.turns.length - 1].all), "at the top: the truth");
+  W.say("وطي صوتك خالص", 1100, -28); await W.run(6000); same(at, 10, "all the way down, never silent");
+  W.say("علي صوت التلفزيون", 1100, -28); await W.run(6000); same(at, 10, "the TV's: not hers");
+}, ["words"]);
 it("nothing but goodbyes from her, three times: she isn't asked a fourth time, and his next words are answered at once", async () => {
   const W = await home(); W.keep = true; W.G.answer = () => ({ ms: 1100, say: [["مع السلامة", 600]] });
   const s = call(W, "فريدة العبي معايا أشكال بوشك", 1500, -30, { sure: true }); await W.run(9000); ok(W.partsHeard(s.to).every((x) => !x), "none of them is heard: " + JSON.stringify(W.partsHeard(s.to)) + " " + W.S.tl.join("|") + " " + W.G.turns.map((t) => t.text || JSON.stringify(t)).join(" ## ").slice(-700)); const n = W.G.turns.length;
