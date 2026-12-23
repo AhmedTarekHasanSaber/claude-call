@@ -4740,7 +4740,7 @@
     // بيكون غلط»): the live voice model's transcript is a side product and weak on Egyptian Arabic; a plain Gemini
     // request with the sound and what was said before writes it down, and replaces his line on the screen (and so in
     // the transcript a reconnect hands over). It never blocks the call: a failure leaves the live words.
-    const Words = { n: 0, fail: 0, last: "" };
+    const Words = { n: 0, fail: 0, last: "", MODELS: ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"] };
     function betterWords(chunks, start) {
       const key = (live && live.o && live.o.key) || native.getGeminiKey(); if (!key || Words.fail >= 3) return;
       const n = chunks.reduce((a, c) => a + c.length, 0); if (n < 8000) return;   // under half a second
@@ -4755,11 +4755,15 @@
         + "No translation, no correction, no explanation, no quotes: only his words. If there are no clear words, write -.\n"
         + (before ? "The call so far (for names and context only, don't write it):\n" + before : "");
       const t0 = Date.now(), end = t0;
-      const go = (models) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${models[0]}:generateContent?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "Content-Type": "application/json" },
+      // Dec 23: the 2.5 text models answer 404 now (closed), and the «-latest» ones refuse thinkingBudget 0 (400) but take
+      // thinkingLevel "minimal" (the tablet thread measured it); a 400 tries the same model once with no thinking setting
+      const go = (models, plain) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${models[0]}:generateContent?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ inlineData: { mimeType: "audio/wav", data: btoa(bin) } }, { text: ask }] }],
-          generationConfig: { temperature: 0, maxOutputTokens: 300, thinkingConfig: { thinkingBudget: 0 } } }) })
-        .then((r) => r.ok ? r.json() : r.text().then((x) => { if (models.length > 1 && (r.status === 429 || r.status === 404 || r.status === 400)) return go(models.slice(1)); throw new Error(r.status + " " + x.slice(0, 120)); }));
-      go(["gemini-2.5-flash", "gemini-2.5-flash-lite"]).then((j) => {
+          generationConfig: Object.assign({ temperature: 0, maxOutputTokens: 300 }, plain ? {} : { thinkingConfig: /^gemini-2\.5/.test(models[0]) ? { thinkingBudget: 0 } : { thinkingLevel: "minimal" } }) }) })
+        .then((r) => r.ok ? r.json() : r.text().then((x) => {
+          if (r.status === 400 && !plain) return go(models, true);
+          if (models.length > 1 && (r.status === 429 || r.status === 404 || r.status === 400)) return go(models.slice(1)); throw new Error(r.status + " " + x.slice(0, 120)); }));
+      go(Words.MODELS).then((j) => {
         if (!j || !j.candidates) return;
         const text = ((j.candidates[0].content || {}).parts || []).map((p) => p.text || "").join("").replace(/^["«“]|["»”]$/g, "").replace(/\s+/g, " ").trim();
         if (!text || text === "-" || text.length > 600 || state === "ended") return;

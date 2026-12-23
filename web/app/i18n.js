@@ -118,7 +118,7 @@
       const prompt = "Translate each Arabic (Egyptian) UI text of a smart-home phone app into short, natural English as an app would show it. " +
         "Keep names, numbers, times, symbols and any HTML as they are. Answer with only a JSON array of strings, same order and length.\n" + JSON.stringify(list);
       // the light model first: the calls' voice lives on the same key and its daily limit (he must never lose a call to this)
-      for (const model of ["gemini-2.5-flash-lite", "gemini-2.5-flash"]) {
+      for (const model of ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash-lite"]) {   // Dec 23: the 2.5 ones answer 404 now
         const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(gk), {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }) });

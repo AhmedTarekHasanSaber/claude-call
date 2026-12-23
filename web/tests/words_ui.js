@@ -23,7 +23,11 @@ const { chromium } = require('playwright');
     window.WebSocket = FakeWS;
     const of = window.fetch.bind(window);
     window.fetch = async (u, o) => { u = String(u);
-      if (u.includes(':generateContent')) { const c = JSON.parse(o.body); window.__fix = c; window.__fixAsked = (window.__fixAsked || 0) + 1;
+      if (u.includes(':generateContent')) { const c = JSON.parse(o.body); (window.__models = window.__models || []).push(u.split('/models/')[1].split(':')[0] + ' ' + JSON.stringify(c.generationConfig.thinkingConfig || null));
+        // Dec 23: the -latest model refuses thinkingBudget 0 (400) and takes thinkingLevel minimal; 2.5 is closed (404)
+        if (/gemini-2\.5/.test(u)) return new Response('{"error":{"code":404}}', { status: 404 });
+        if (c.generationConfig.thinkingConfig && c.generationConfig.thinkingConfig.thinkingBudget != null) return new Response('{"error":{"code":400}}', { status: 400 });
+        window.__fix = c; window.__fixAsked = (window.__fixAsked || 0) + 1;
         return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "شغّل التلفزيون وافتح Plex" }] } }] })); }
       if (o && o.method === 'POST') return new Response('{}');
       if (u.includes('-st/json') || u.includes('-hb/json')) return new Response('');
@@ -35,6 +39,8 @@ const { chromium } = require('playwright');
   const r = await p.evaluate(() => ({ asked: window.__fixAsked, mime: window.__fix && window.__fix.contents[0].parts[0].inlineData.mimeType,
     lines: [...document.querySelectorAll('.b:not(.typing)')].map((d) => (d.classList.contains('you') ? 'me: ' : 'ai: ') + d.textContent) }));
   if (!r.asked) errs.push('his sound was never written down again');
+  const ms = await p.evaluate(() => window.__models || []);
+  if (!ms.length || /gemini-2\.5/.test(ms[0]) || !/thinkingLevel":"minimal/.test(ms[0])) errs.push('the words step asks a closed model or a refused setting first: ' + ms.slice(0, 2));
   if (r.mime !== 'audio/wav') errs.push('sent as ' + r.mime);
   const me = r.lines.filter((l) => l.startsWith('me: '));
   if (me.length !== 1 || me[0] !== 'me: شغّل التلفزيون وافتح Plex') errs.push('his line: ' + JSON.stringify(r.lines));

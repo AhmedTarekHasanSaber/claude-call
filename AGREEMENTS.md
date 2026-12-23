@@ -422,8 +422,9 @@ Rules for whoever changes this project (a person or Claude):
 - **His words on the screen are written from his own sound** (Dec 17, «ال live transcript اللي بيتكتب بصوتي عالشاشه…
   معظم الوقت بيكون غلط»): the live voice model's transcript is weak on Egyptian Arabic, so `GeminiLive._keep` keeps his
   sound from the end of Claude's talk (not while Claude's own voice plays) and hands it over when Claude starts answering
-  or calls a tool (`onUtterance`); `betterWords` sends it as WAV to gemini-2.5-flash (then flash-lite, no thinking,
-  temperature 0) with the last two lines for names, and replaces his line (`dataset.fixed`: the live words stop adding to
+  or calls a tool (`onUtterance`); `betterWords` sends it as WAV to `Words.MODELS` (Dec 23: the 2.5 text models
+  answer 404; now gemini-flash-latest → flash-lite-latest → 3.5-flash-lite, thinkingLevel "minimal", a 400 retries with no
+  thinking setting; temperature 0) with the last two lines for names, and replaces his line (`dataset.fixed`: the live words stop adding to
   it). A failure leaves the live words; 3 failures stop it for the call. Logged: tl «words from his sound: N ms» / «words
   failed: …», the -log `words` {n, fail, last}. Test: `words_ui.js`.
 - **Said twice** (Dec 17, «لسه في كلام بيتعاد فالمكالمه»): a submit_answer refused because he hadn't spoken yet answered
@@ -786,7 +787,7 @@ His words: «الهدف بتاعي اني اخلي كل حاجه قدر المس
 - The logbook and the callers in English too (he said Dec 17): the NAS's house_event lines are matched by templates in
   `tools/i18n_manual.json` (device «سحب # ميجا في ربع ساعة», lines, desk, «اتعرف إيه هي», motion…), checked against
   real lines by `web/tests/i18n_lines_ui.js`; free text (what a call said, a caller's own name) goes to Gemini: the light
-  model first (gemini-2.5-flash-lite, so the calls' quota is safe), what was missed while it couldn't answer is kept and
+  model first (gemini-flash-lite-latest since Dec 23, the 2.5 ones answer 404; so the calls' quota is safe), what was missed while it couldn't answer is kept and
   asked again, a batch that comes back wrong is asked one by one.
 - Still Arabic on his phone in English (Dec 17, 6 screenshots: a log row's reason, callers' names, «آخر فحص», the hog
   call's text, «3 حاجات في النت», «أيوه اعملها»). Fixed: a log row's reason is translated before it is cut to 140
