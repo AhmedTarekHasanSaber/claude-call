@@ -12349,7 +12349,7 @@ def _photos_tv_check():
 #        2 · a fresh app process and the screensaver started again (`tv photofix`), the fix that held every time before
 #        3 · still nothing: problem «photos-tv» with what the TV said, and step 2 again every 30 min.
 PHOTOS_QUIET = 150
-_photos_watch = {"since": 0.0, "step": 0, "at": 0.0, "why": ""}
+_photos_watch = {"since": 0.0, "step": 0, "at": 0.0, "why": "", "probed": 0.0}
 
 def photos_watch_tick(now=None):
     now = now or time.time()
@@ -12358,7 +12358,15 @@ def photos_watch_tick(now=None):
     m = dict(x.split("=", 1) for x in st.split() if "=" in x)
     showing = (m.get("wake") == "Dreaming" and m.get("dream", "0") not in ("", "0")) or "PhotoActivity" in m.get("top", "")
     if not showing:
-        w.update(since=0.0); return "not showing"
+        w.update(since=0.0)
+        # Dec 23 22:10: it showed «مش قادر أوصل» while this said «not showing» and the TV hadn't read once since the NAS
+        # started: so when the TV answers and hasn't read for 10 min, put its raw state + its own reasons in the log
+        # (every 30 min at most) — the evidence for the root fix, whatever this parse thinks
+        seen = _photos_tv.get("seen_at", 0.0) or _photos_tv.get("started", now)
+        if now - seen > 600 and now - w.get("probed", 0.0) > 1800:
+            w["probed"] = now
+            cam_log("photos watch: probe: " + st.strip()[:160] + " · TV says: " + tv("photodiag", t=60).replace("\n", " | ")[:900])
+        return "not showing"
     if not w["since"]: w["since"] = now
     quiet = now - max(_photos_tv.get("seen_at", 0.0), w["since"])
     if quiet < PHOTOS_QUIET:

@@ -2625,7 +2625,7 @@ class PhotosScreensaver(Base):
     def test_screensaver_watch_heals_in_steps_and_says_why(self):
         # Dec 23 «كل يوم تبوظ»: while OUR screensaver shows, no photo asked for 2.5 min = broken now: the TV's reasons go
         # to the log, then the app is exempted, then a fresh app process; a problem only if that fails; healed = ✓.
-        agent._photos_watch.update(since=0.0, step=0, at=0.0); agent._photos_tv["seen_at"] = 0.0
+        agent._photos_watch.update(since=0.0, step=0, at=0.0, probed=time.time()); agent._photos_tv["seen_at"] = 0.0
         calls, logs, probs, oks = [], [], [], []
         st = {"v": "wake=Dreaming dream=1 top=com.google.android.tvlauncher/.MainActivity"}
         def tv(*a, **k):
