@@ -226,6 +226,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   said / an offer from the speaker (`reads`, `cutTail` in talk.js). Tests: engine_test, engine_soak, looks_test, sure_test, tail_test.
   24.41 (build 66): a plain request to the house is sent by the tablet (`sure.js` house, `talk.js` plainAsk / houseDo, off with
   `S.tune.house = false`), her loudness by voice (`sure.js` loud, `MainActivity.loud`), who she is, «يا فريدة» is never answered with silence.
+  24.42 (build 67): one number in a line of `sure.js` (two and she says a made-up one), an answer in writing when Google's line breaks twice (`inWriting`),
+  animals' sounds spelled out (`cry`), the desk's words (`NEEDS`), counters `grd`. How far she hears: AGREEMENTS 24.42.
 - Goodbye = her eyes close, her name = they open (he said Dec 19): HIS goodbye that she answered (24.39), or
   ~9 s of quiet after her last word (`S.idleMs`; he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام») close the
   session and she SLEEPS (`Face.mode("asleep")`, `Face.dozing`: a face or a sound doesn't open them); her name or a tap

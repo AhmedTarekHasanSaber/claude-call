@@ -1981,6 +1981,29 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.42 (versionCode 67, the same night, the round after):
+    · ONE NUMBER IN A LINE (`sure.js`; test «one fact in a line»). The line beside his words said «فاضل على رمضان تمانية وأربعين يوم، يعني يوم
+      الاتنين تمانية فبراير» and she said «تمنتاشر يوم» 16 times of 16 (heard by the listener, not Google's own copy, which stops at numbers); in
+      digits it was wrong 8 of 8. With the days alone and «قوليهاله كده بالظبط»: right 8 of 8. So: asked how long, only how long; asked when,
+      only the day. The prayers the same («خمسة بالظبط، يعني بعد تسعتاشر ساعة وخمسة وعشرين» came out «خمسة وأربعين»): the hour as people say it,
+      to five minutes («الساعة خمسة وربع»; the maghrib never before its time, the fajr never after it), to the minute only when he says «بالظبط»;
+      an hour to the minute («اتناشر إلا ست دقايق») got silence for an answer. «العصر أذن ولا لسه؟» starts with «أيوه» / «لسه».
+    · HER VOICE BREAKS AGAIN AND AGAIN WHILE HE WAITS (Google's line, 1011 twice): the answer comes in WRITING under her eyes from the text
+      model (`inWriting` in talk.js, `grd` wrote) instead of nothing. In the made-up evenings: waits for nothing 3 of 224 → 1 of 220.
+    · ANIMALS' SOUNDS (and trains, cars …) are spelled out in the line («قولي بصوتك دلوقتي على طول: «هو هو هو!»», `cry`): left to her she
+      described them. Asked for a secret she has five kind ones (`SECRETS`): hers was «بسمع اللي حواليا حتى وانت مش بتكلمني». «تصبحي على خير»
+      → «وإنت من أهل الخير»; «أنا خايف» → she stays with him, in one sentence.
+    · COUNTING, THE LETTERS, A CHILD'S SUMS (`counting`, `sums`, `fact` in `sure.js`): «عدي من عشرة لواحد», «قوليلي الحروف», «سبعة ناقص أربعة» are written
+      out / worked out by the tablet. Left to her: «حاضر، أنا جاهزة» and no letters, the English numbers in Arabic, the sun a million and a half
+      kilometres away. Only when nothing but numbers is asked («عدي الصوابع» is her eyes' game).
+    · «كفاية» ALONE IS NOT THE DESK'S (`NEEDS`): it stopped the desk 2 of 2. A strong word (مكتب، قعاد، وقوف، سنتي …) is needed; the weak ones
+      (كفاية، كمان، شوية …) count only within 10 min of a desk order.
+    · HEARING FROM 3 M, MEASURED (made-up clips, room echo + fan / a TV 6 dB under him): grown-ups nearly always right; a small child with the TV
+      on loses words in about half. A SECOND PAIR OF EARS (a text model that hears the same clip) was built, measured and LEFT OUT: it wrote worse,
+      took 1.4–2.5 s and MADE UP a call to her out of the TV alone; the better one has no free requests left. Not to be tried again without a new
+      model. Lost words can be told from the sound (under ~7 letters written per loud second; all read = 10–19), but telling her «maybe
+      part of it is missing» made her ask again after real one-word answers: so they are only COUNTED (`grd` = tails.unasked.enough.housed.wrote.mum.thin).
+    · The text models of the written answers: `thinkingBudget: 0` is refused (400) by the newest small one → `thinkingLevel: "minimal"` (`noThink`).
     24.41 (versionCode 66, the same night, the next round):
     · A PLAIN REQUEST TO THE HOUSE IS SENT BY THE TABLET ITSELF («يا فريدة اقفلي التلفزيون»; `sure.js` `house`, `talk.js` `plainAsk` /
       `houseDo`; tests `sure_test.js`, `engine_test.js`). Told to call her tool, Google's voice called it and then said nothing in 8 of

@@ -193,6 +193,44 @@
     [(t) => / (?:عندي كام سنه|عمري كام|عمري قد ايه|سني كام) /.test(t) && !(W.Mind && W.Mind.note && /سن[ةه]|مواليد|ميلاد/.test(W.Mind.note())), () => "ماتعرفيش عنده كام سنة: ماتخمّنيش رقم. قوليهاله بهزار في جملة صغيرة."],
   ];
 
+  // ---- counting, the letters and sums: what a child asks for again and again (Dec 23, by ear: «عدي من عشرة لواحد» got silence, «عدي بالإنجليزي» the
+  // Arabic numbers, «قوليلي الحروف» «حاضر، أنا جاهزة» and nothing more, the sun was «مليون ونص» away). Written out for her, a child's sum worked out here
+  const WORD = { "صفر": 0, "واحد": 1, "واحده": 1, "اتنين": 2, "اثنين": 2, "تلاته": 3, "ثلاثه": 3, "تلات": 3, "ثلاث": 3, "اربعه": 4, "اربع": 4, "خمسه": 5, "خمس": 5, "سته": 6, "ست": 6, "سبعه": 7, "سبع": 7, "تمانيه": 8, "ثمانيه": 8, "تمن": 8, "تسعه": 9, "تسع": 9, "عشره": 10, "عشر": 10,
+    "حداشر": 11, "احداشر": 11, "اتناشر": 12, "اثناشر": 12, "تلتاشر": 13, "تلاتاشر": 13, "ثلاثتاشر": 13, "اربعتاشر": 14, "خمستاشر": 15, "ستاشر": 16, "سبعتاشر": 17, "تمنتاشر": 18, "تمانتاشر": 18, "تسعتاشر": 19, "عشرين": 20, "تلاتين": 30, "ثلاثين": 30, "اربعين": 40, "خمسين": 50, "ستين": 60, "سبعين": 70, "تمانين": 80, "ثمانين": 80, "تسعين": 90, "ميه": 100, "مايه": 100 };
+  const digit = (x) => { const y = x.replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)); return /^\d{1,3}$/.test(y) ? +y : null; };
+  const one = (x) => x == null ? null : x in WORD ? WORD[x] : digit(x);
+  /** the number his words start with → [the number, how many words it took], or null: «خمسه وعشرين» */
+  function numAt(l, i) {
+    const n = one(l[i]); if (n == null) return null; const y = l[i + 1] && /^و/.test(l[i + 1]) ? one(l[i + 1].slice(1)) : l[i + 1] === "و" ? one(l[i + 2]) : null, took = l[i + 1] === "و" ? 3 : 2;
+    return y != null && ((n > 0 && n < 10 && y >= 20 && y < 100 && y % 10 === 0) || (n === 100 && y < 100)) ? [n + y, took] : [n, 1];
+  }
+  const OPS = { "زائد": (a, b) => a + b, "زايد": (a, b) => a + b, "جمع": (a, b) => a + b, "ناقص": (a, b) => a - b, "في": (a, b) => a * b, "ضرب": (a, b) => a * b, "علي": (a, b) => b ? a / b : NaN, "تقسيم": (a, b) => b ? a / b : NaN };
+  const SUMWORD = /^(?:بكام|كام|بتساوي|يساوي|تساوي|يبقي|تبقي|يبقوا|يعملوا|يعمل|ايه|حساب|احسبي|احسبيلي|حاصل|جمع|ضرب|لما|اجمعي)$/;
+  function sums(w) {
+    const l = flat(RAW.replace(/\+/g, " زائد ").replace(/[×*]/g, " في ").replace(/÷/g, " علي ").replace(/(\d|[٠-٩])\s*[-−]\s*(?=\d|[٠-٩])/g, "$1 ناقص ")).trim().split(" ").filter((x) => !SMALL.test(x)); if (l.length > 10) return "";
+    for (let i = 0; i < l.length; i++) {
+      const a = numAt(l, i); if (!a) continue; const j = i + a[1], op = Object.prototype.hasOwnProperty.call(OPS, l[j]) ? l[j] : "", b = op ? numAt(l, j + 1) : null, plusAnd = !op && l[j] && /^و/.test(l[j]) && one(l[j].slice(1)) != null ? one(l[j].slice(1)) : null;
+      const rest_ = l.slice(0, i).concat(b ? l.slice(j + 1 + b[1]) : l.slice(j + 1)); if (!rest_.every((x) => SUMWORD.test(x))) return "";
+      const r = b ? OPS[op](a[0], b[0]) : plusAnd != null && rest_.length ? a[0] + plusAnd : NaN; return Number.isInteger(r) && r >= 0 && r < 500 ? "الإجابة " + num(r) + ". قوليهاله في جملة كاملة ومتغيّريش الرقم." : "";
+    }
+    return "";
+  }
+  const EN = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+  const ABC = "ألف، به، ته، ثه، جيم، حه، خه، دال، ذال، ره، زين، سين، شين، صاد، ضاد، طه، ظه، عين، غين، فه، قاف، كاف، لام، ميم، نون، هه، واو، يه";
+  const COUNTW = /^(?:عد|عدي|عديلي|عديلنا|تعدي|تعديلي|نعد|لي|لنا|معايا|معانا|سوا|يلا|بصي|تعالي|انتي|تعرفي|بتعرفي|لحد|لغايه|الي|من|ل|ارقام|الارقام|رقم|بالراحه|بسرعه|ب?ال?(?:انجليزي|انجلش|انكليزي|عربي)|english|تاني|كمان|مره)$/;
+  function counting(t, w) {
+    if (w.length > 11) return "";
+    const en = / (?:ب?ال)?(?:انجليزي|انجلش|انكليزي) | english /i.test(t), say = "قولي بصوتك دلوقتي على طول، كلها لحد آخرها: «";
+    if (/ (?:ال)?(?:حروف|ابجديه|الفباء|الف به|الف باء|الف با) /.test(t) && / (?:قولي|قوليلي|قوليلنا|سمعيني|سمعينا|عدي|غني|غنيلي|تقوليلي|تقولي|اقري|احفظيني|علميني|ال?ابجديه) /.test(t) && !/ (?:اسم|اسمي|اسمك|كلمه|كام) /.test(t)) return say + (en ? "A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z" : ABC) + "!»";
+    if (!/^(?: (?:يا|فريده|طب|طيب|يلا|ممكن|بصي|تعالي|هو|انتي|تعرفي|بتعرفي))* (?:عد|عدي|عديلي|عديلنا|تعدي|تعديلي|نعد)(?: (?:لي|لنا|معايا|معانا|سوا))* /.test(t)) return "";
+    const l = t.trim().split(" "); if (!l.every((x) => SMALL.test(x) || COUNTW.test(x) || one(x.replace(/^(?:ل|و)(?=\S{2})/, "")) != null)) return "";   // («عدي الصوابع دي» is another thing)
+    const at_ = (re) => { const i = l.findIndex((x) => re.test(x)); if (i < 0) return null; const x = l[i], y = /^(?:لحد|لغايه|الي|من|ل)$/.test(x) ? numAt(l, i + 1) : numAt([x.replace(/^ل/, "")].concat(l.slice(i + 1)), 0); return y ? y[0] : null; };
+    const to = at_(/^(?:لحد|لغايه|الي|ل)$/) != null ? at_(/^(?:لحد|لغايه|الي|ل)$/) : at_(/^ل(?!حد$|غايه$|ي$|نا$)\S+/), from = at_(/^من$/), b = to != null ? to : from != null && from > 1 ? 1 : 10, a = from != null ? from : b === 0 ? 10 : 1;
+    if (Math.abs(b - a) > 20 || Math.abs(b - a) < 1 || (en && Math.max(a, b) > 20)) return ""; const n = []; for (let i = a; a < b ? i <= b : i >= b; i += a < b ? 1 : -1) n.push(en ? EN[i] : num(i)); return say + n.join(en ? ", " : "، ") + "!»";
+  }
+  const FACTS = [[(t) => / (?:ال)?شمس /.test(t) && / (?:بعيده|بعدها|المسافه|تبعد) /.test(t), "الشمس بعيدة عننا مية وخمسين مليون كيلو"], [(t) => / (?:ال)?قمر /.test(t) && / (?:بعيد|بعده|المسافه|يبعد) /.test(t), "القمر بعيد عننا حوالي ربعمية ألف كيلو"], [(t) => / كام يوم /.test(t) && / (?:في |فيها )?(?:ال)?سنه /.test(t) && !/ (?:فاضل|باقي|عندي|عندك|راس|الجايه|اللي) /.test(t), "السنة فيها تلتمية خمسة وستين يوم"]];
+  const fact = (t, w) => { const x = w.length <= 9 && FACTS.find((y) => y[0](t)); return x ? x[1] + ". قوليهاله كده بالظبط." : ""; };
+
   /** «إحنا في شهر إيه / سنة كام» */
   const MONTH = ["يناير", "فبراير", "مارس", "إبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
   function month(t, now) {
@@ -255,7 +293,7 @@
     const t = flat(text), w = t.trim().split(" "), now = when || new Date(); if (!w[0]) return "";
     let s = ""; RAW = String(text).replace(/^(?:يا\s+)?فريد[ةه][،,]?\s*/, "").replace(/\s+(?:يا\s+)?فريد[ةه][؟?.!]*$/, "");
     const day = prev.k === "weather" && prev.key && w.length <= 3 && / (?:هتمطر|هيمطر|مطر) /.test(t) && !/ (?:دلوقتي|النهارده|بكره) /.test(t) ? lean(t, w, now) : "";
-    try { s = (day && known(day, now)) || time(t, now) || month(t, now) || date(t, now) || known(t, now); if (!s) { const l = lean(t, w, now); if (l) s = known(l, now); } if (!s) { const d = DO.find((x) => x[0](t, w)); if (d) s = d[1](t, now); } } catch (e) { s = ""; }
+    try { s = (day && known(day, now)) || time(t, now) || month(t, now) || date(t, now) || known(t, now); if (!s) { const l = lean(t, w, now); if (l) s = known(l, now); } if (!s) s = counting(t, w) || sums(w) || fact(t, w); if (!s) { const d = DO.find((x) => x[0](t, w)); if (d) s = d[1](t, now); } } catch (e) { s = ""; }
     return s ? "(" + s + ")" : "";
   }
   W.FaridaSure = { cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { turn = lively = secret = -1; at = livelyAt = secretAt = 0; prev = { k: "", at: 0, key: "" }; } };
