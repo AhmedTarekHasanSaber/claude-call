@@ -1982,7 +1982,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
-    24.45 (versionCode 70, the same night): an order about the house right after another one is hers with no name in it (`nextOrder` in `talk.js`): «رجعي الصوت» after
+    24.45 (versionCode 70, the same night): HER JOKES ARE THE TABLET'S (`JOKES`, `joke`, `askJoke` in `sure.js`): left to her one of them, in a child's talk, was about
+      men on hashish. A dozen clean ones with their end, told as they are, another each time, «كمان واحدة» the next; «ضحكيني» gets one with the funny face too. A new
+      joke is added there only if it is fit for a small child and laughs at nobody's town, body or faith.
+    · An order about the house right after another one is hers with no name in it (`nextOrder` in `talk.js`): «رجعي الصوت» after
       «سكتي التلفزيون» got her `stay_quiet`. Orders the tablet doesn't send by itself («خلي التكييف على أربعة وعشرين», «اقفلي نور المكتب», «حولي على الجزيرة») were
       tried on Google: her tool was called with the right words 14 of 14, so they stay with her.
     24.44 (versionCode 69, the same night, before six): WHAT THE RULES MUST LEAVE TO HER. Three people who had not seen the rules (a small child, a mother
