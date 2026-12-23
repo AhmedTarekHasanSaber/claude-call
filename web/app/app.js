@@ -3360,7 +3360,7 @@
     const pill = (cls, big, small, extra, attr) => `<div class="fstat ${cls}"${attr || ""}><b>${esc(big)}</b><small>${esc(small)}</small>${extra || ""}</div>`;
     const stats = [mins != null ? pill(mc, Math.round(mins) + (ofm ? " / " + Math.round(ofm) : ""), "دقيقة كلام النهارده",
         ofm ? `<div class="fbar"><i class="${mc}" style="width:${Math.min(100, Math.round(mr * 100))}%"></i></div>` : "") : "",
-      N(td.talks) ? pill("", String(td.talks), "مرة اتكلمت") : "",
+      N(FI.talks(d)) ? pill("", String(FI.talks(d)), "مرة اتكلمت") : "",
       pill(missed >= 3 ? "bad" : missed ? "warn" : "ok", String(missed), "ناديتها ومارديتش"),
       // no `problems` yet (an older NAS): no number at all rather than a false red
       pill(!pr ? "" : open ? (pr.some((x) => x && !x.ok && x.need) ? "bad" : "warn") : "ok", !pr ? "—" : String(open), !pr ? "مشاكلها" : open ? "مشاكل" : "مفيش مشاكل", "", ` data-go="probs" role="button"`)].join("");
@@ -3460,6 +3460,7 @@
     SAYS: ["الأكل جاهز", "حد يفتح الباب", "يلا ننام", "تصبحوا على خير"],
     TUNE: { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true, listen: true },
     // the NAS answers a wrong value in English: he reads Arabic only
+    talks: (d) => { const td = d.today || d; return FI.num(td.real_talks) ? +td.real_talks : FI.num(d.real_talks) ? +d.real_talks : FI.num(td.talks) ? +td.talks : null; },   // Dec 23: real talks, not the times her ear woke
     arErr: (m, ar) => /[\u0600-\u06FF]/.test(m || "") ? m : ar,
     acts(d) { const a = d.acts; return Array.isArray(a) ? a : a && typeof a === "object" ? Object.entries(a).map(([id, v]) => Object.assign({ id }, v)) : []; },
   };
@@ -3472,21 +3473,22 @@
     const play = `<div class="fqa"><div class="chips">${chip("game", "استغماية", "hide")}${chip("game", "حجرة ورقة مقص", "rps")}${chip("game", "عدّي صوابعهم", "count")}</div></div>`;
     // 2) today in numbers
     const mins = N(td.minutes) ? +td.minutes : null, ofm = N(td.of_minutes) ? +td.of_minutes : null, mr = mins != null && ofm ? mins / ofm : 0;
-    const op = td.opened || {}, cuts = td.cuts || {};
+    const op = td.opened || {}, cuts = td.cuts || {}, TK = FI.talks(d);
+    const nm = td.names || d.names;   // Dec 23: her name heard: sure / not hers (stayed quiet) / unsure (answered anyway); the old counters are gone
     const today = [
-      N(td.talks) ? row("#2fb3c6", I.msg, "اتكلمت " + td.talks + " مرة" + (N(td.of_talks) ? " (الحد " + td.of_talks + ")" : ""),   // of_talks = her daily cap (120), not an average
+      N(TK) ? row("#2fb3c6", I.msg, "اتكلمت " + TK + " مرة" + (N(td.of_talks) ? " (الحد " + td.of_talks + ")" : ""),   // of_talks = her daily cap (120), not an average
         mins != null ? line(mr >= .9 ? "bad" : mr >= .7 ? "warn" : "ok", (ofm ? Math.round(mins) + " من " + Math.round(ofm) + " دقيقة كلام النهارده" : Math.round(mins) + " دقيقة كلام"))
           + (ofm ? `<div class="fbar"><i class="${mr >= .9 ? "bad" : mr >= .7 ? "warn" : "ok"}" style="width:${Math.min(100, Math.round(mr * 100))}%"></i></div>` : "") : "") : "",
       [op.name, op.tap, op.greet, op.other].some(N) ? row("#e0559b", I.mic, "صحيت على إيه",
         line("", ["اسمها " + (+op.name || 0), "لمسة " + (+op.tap || 0), "سلام " + (+op.greet || 0), "غيره " + (+op.other || 0)].join(" · "))) : "",
-      N(td.name_ok) || N(td.name_no) || N(td.spot_hits) ? row("#f39b26", I.wave, "سمعت اسمها",
-        line(+td.name_no > +td.name_ok ? "warn" : "ok", ["صح " + (+td.name_ok || 0), "غلط " + (+td.name_no || 0), N(td.spot_hits) ? "من التابلت نفسه " + td.spot_hits : ""].filter(Boolean).join(" · "))) : "",
+      nm && typeof nm === "object" && [nm.sure, nm.not_hers, nm.unsure].some(N) ? row("#f39b26", I.wave, "سمعت اسمها",
+        line(+nm.unsure > +nm.sure ? "warn" : "ok", ["اتأكدت إنه اسمها " + (+nm.sure || 0), "طلع مش اسمها فسكتت " + (+nm.not_hers || 0), "مكانتش متأكدة فردّت " + (+nm.unsure || 0)].join(" · "))) : "",
       N(td.missed) ? row("#f2443a", P.warn, "ناديتها ومارديتش", line(+td.missed >= 3 ? "bad" : +td.missed ? "warn" : "ok", +td.missed ? td.missed + " مرة النهارده" : "ولا مرة النهارده")) : "",
       N(td.written) ? row("#5a5a60", I.text, "ردت كتابة وهي صامتة", line("", td.written + " مرة")) : "",
       // night 1 (Dec 21 «سرعه الرد»): how fast she answers after his words, and the times nothing came (and what she did)
       (() => { const l = td.lat_ms || {}, h = td.hangs || {}, sec = (ms) => (ms / 1000).toFixed(1) + " ثانية";
-        if (![l.after_him, l.first_sound, h.real, h.late].some(N)) return "";
-        const a = N(l.after_him) ? +l.after_him : null, real = +h.real || 0;
+        if (![l.after_him, l.first_sound, h.real, h.late, td.reply_ms, d.reply_ms].some(N)) return "";
+        const rm = N(td.reply_ms) ? +td.reply_ms : N(d.reply_ms) ? +d.reply_ms : null, a = rm != null ? rm : N(l.after_him) ? +l.after_him : null, real = +h.real || 0;
         return row("#2fb3c6", I.clock, "سرعة ردها", line(a == null ? "" : a > 4000 ? "bad" : a > 2500 ? "warn" : "ok",
           [a != null ? "بترد بعد كلامك في " + sec(a) : "", N(l.first_sound) ? "أول صوت بعد اسمها " + sec(+l.first_sound) : ""].filter(Boolean).join(" · "))
           + line(real >= 3 ? "warn" : "ok", real ? "سكتت بعد كلامك " + real + " مرة · فاقت لوحدها " + (+h.saved || 0) : "ولا مرة سكتت بعد كلامك")); })(),
@@ -3548,7 +3550,11 @@
       <small class="fqh fgrp">صوتها وكلامها</small>${swr("spot", "تصحى على اسمها من التابلت", "أسرع، من غير ما تستنى الـ NAS")}${swr("greet", "تسلّم بصوتها على اللي تعرفهم", "لما تشوف حد تعرفه تقوله أهلاً باسمه")}${swr("nudge", "تفوق لوحدها لو سكتت", "لو قلتلها حاجة ومردتش في ٨ ثواني تفكّرها ترد")}${swr("listen", "تسمع الكلام اللي حواليها وتتعلم منه", "وهي فاضية بتكتبه على التابلت وتحفظه في ذاكرتها على الـ NAS")}
       <small class="fqh fgrp">شكلها ولعبها</small>${swr("sky", "خلفية الجو ورا عينيها", "السما بتتغير مع الجو بره")}${swr("touch", "ألعاب اللمس على وشها", "نكزة العين، الاستغماية، الصباعين، الدوّخة، والرسم")}${swr("dance", "ترقص لما تسمع أغنية", "عينيها تتهز على الإيقاع، من غير صوت")}${swr("mirror", "تقلّدك", "تبص مكان ما بتبص وتميّل راسها مع راسك")}`;
     const sec = (k, title, body) => `<div data-fc="${k}"><div class="sec">${esc(title)}</div><div class="card fcard">${body}</div></div>`;
-    return sec("play", "العبي معاهم", play) + sec("today", "النهارده", today) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", tune);
+    FaridaTab.todayHtml = today;   // the page behind the tile
+    const tsum = [mins != null ? Math.round(mins) + " دقيقة كلام" : "", N(TK) ? "اتكلمت " + TK + " مرة" : "", +td.missed ? "ناديتها ومارديتش " + td.missed : ""].filter(Boolean).join(" · ");
+    const ttile = `<button class="row" id="ftodayopen"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${P.chart}</div>
+      <div class="ri"><b>إحصائيات النهارده</b><small class="wrap ${+td.missed >= 3 ? "bad" : ""}">${esc(tsum || "لسه مفيش أرقام النهارده")}</small></div></button>`;
+    return sec("play", "العبي معاهم", play) + sec("today", "النهارده", ttile) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", tune);
   }
   function bindFarida(root) {
     if (!root) return;
@@ -3754,6 +3760,11 @@
       m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fprobs"><div><h3>مشاكل فريدة</h3><div id="fprl">${faridaProbs(fins || {})}</div></div></div>`;
       document.body.appendChild(m); bindActs(m);
     };
+    const todayOpen = () => {
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet ftodays"><div><h3>إحصائيات النهارده</h3><div class="card fcard">${FaridaTab.todayHtml || ""}</div></div></div>`;
+      document.body.appendChild(m);
+    };
     const wait = async (ms) => { const t0 = Date.now(); while (FaridaTab.ibusy && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 150)); return !FaridaTab.ibusy; };
     const load = async (quiet) => {
       if (FaridaTab.ibusy) return; FaridaTab.ibusy = true;
@@ -3827,6 +3838,7 @@
     };
     function bindCards(box) {
       bindActs(box);
+      const to = box.querySelector("#ftodayopen"); if (to) to.onclick = () => { if (!editing()) todayOpen(); };
       box.querySelectorAll(".fmodes .chip[data-mode]").forEach((c) => { c.onclick = () => {
         if (editing() || c.classList.contains("on") || !fins) return;
         const m = FI.MODES[c.dataset.mode][1]; sendTune(m); fins.tune = Object.assign({}, FI.TUNE, fins.tune || {}, m);

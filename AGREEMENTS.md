@@ -1406,6 +1406,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     (`FPIC`); reload / restart live there. The pill counts open ones only; no `problems` field = «—», never a false red.
     Her `errors` (her own diagnostic lines) are never shown as problems. The quick buttons follow `now` {silent, asleep,
     show} (else silent / asleep): lit while on; a lit clock / weather / cameras sends `show face` (closes it).
+    Dec 23 evening («كل الحجات اللي تحت النهارده دي احصائيات. خليها تحت زرار واحد»): «النهارده» is one tile «إحصائيات
+    النهارده» (minutes · talks · missed) opening its own page (`.ftodays`). Talks = `real_talks` (not `talks`, the times
+    her ear woke); «سمعت اسمها» reads `names` {sure, not_hers, unsure} (hidden without it; the old name_ok / name_no are
+    gone); «سرعة ردها» takes `reply_ms` first.
   - «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح منهم عشان لو في صور مش مناسبه» (Dec 21):
     a tap on a face in her people list opens their pictures (`farida_pics {id}` → {id, pics:[{k, img, at}]}) as a grid; a
     tap opens them big, swiped sideways (scroll-snap, the swipe never closes the page); «امسح الصورة دي» asks first and sends

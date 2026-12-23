@@ -6,7 +6,7 @@
 const { chromium } = require('playwright'); const crypto = require('crypto');
 const KEY = 'cd'.repeat(24);
 const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: false, net: 'wifi', screen: 'on', silent: 0, asleep: 0, mode: 'idle' },
-  today: { talks: 7, of_talks: 120, minutes: 70, of_minutes: 90, opened: { name: 4, tap: 2, greet: 1, other: 0 }, name_ok: 5, name_no: 1, spot_hits: 3,
+  today: { talks: 261, real_talks: 7, names: { sure: 9, not_hers: 4, unsure: 1 }, reply_ms: 1800, of_talks: 120, minutes: 70, of_minutes: 90, opened: { name: 4, tap: 2, greet: 1, other: 0 }, name_ok: 5, name_no: 1, spot_hits: 3,
     missed: 3, written: 2, cuts: { his_turn: 2, over_her: 1, echo: 0 }, reconnects: 1,
     lat_ms: { connect: 900, first_sound: 1500, after_him: 2100 }, hangs: { real: 3, late: 5, nudged: 2, saved: 1 }, dance: { n: 2, bpm: 118 }, gaze: 3, thumbs: 2, lean: 2, follow: 5, rps: 4, offline: { asked: 4, ok: 3, said: 1, mine: 2 }, hide: 3, ofl_games: 1, touch: { head: 2, tickle: 0, knock: 1, eye: 3, peek: 1, pinch: 0, spin: 0, draw: 2 } },
   spot: { pos: 40, neg: 12, armed: true, recall: 0.82 }, moves: { learned: 6, names: ['نطة الفرحة', 'غمزة'] }, anims: 14, sky: 'sunny',
@@ -79,14 +79,25 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-probs.png') });
   await p.evaluate(() => document.querySelectorAll('.fprobs').forEach((e) => e.parentElement.remove()));
   if ((await p.$eval('#farr', (e) => e.dataset.arr)) !== 'farida') errs.push('her cards are not arrangeable');
-  const txt = await p.$eval('#farr', (e) => e.innerText) + (await p.$eval('#fins', (e) => e.innerText));
+  // Dec 23: today's numbers are one tile that opens its page
+  if (!/إحصائيات النهارده/.test(await p.$eval('[data-fc=today]', (e) => e.innerText)) || await p.$('#farr [data-fc=today] .row:not(#ftodayopen)')) errs.push('today is not one tile');
+  if (!/70 دقيقة كلام · اتكلمت 7 مرة/.test(await p.$eval('#ftodayopen', (e) => e.innerText))) errs.push('today tile line: ' + (await p.$eval('#ftodayopen', (e) => e.innerText)));
+  await p.click('#ftodayopen'); await p.waitForTimeout(400);
+  const tday = await p.$eval('.ftodays', (e) => e.innerText);
+  if (!/اتأكدت إنه اسمها 9 · طلع مش اسمها فسكتت 4 · مكانتش متأكدة فردّت 1/.test(tday)) errs.push('names: ' + tday.slice(0, 300));
+  if (!/بترد بعد كلامك في 1.8 ثانية/.test(tday)) errs.push('reply_ms not used');
+  if (/صح 5/.test(tday)) errs.push('the old name counters still shown');
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-today.png') });
+  const txt = await p.$eval('#farr', (e) => e.innerText) + (await p.$eval('#fins', (e) => e.innerText)) + tday;
+  const todayTxt = tday, todayBad = await p.$('.ftodays small.bad');
+  await p.evaluate(() => document.querySelectorAll('.ftodays').forEach((e) => e.parentElement.remove()));
   for (const w of ['نسخة 36', 'في البيت', 'البطارية 15٪', 'اتكلمت 7 مرة (الحد 120)', '70 من 90 دقيقة كلام النهارده', 'ناديتها ومارديتش', 'بتلقطه 82٪', 'اتعلمت 6 حركة', 'نطة الفرحة', 'بتسمع اللي حواليها', 'كتبت 12', 'بعتت 11', 'تعرف 3', 'بتسمع اللي حواليها', 'كتبت 12', 'بعتت 11'])
     if (!txt.includes(w)) errs.push('missing «' + w + '»');
   // night 1 (Dec 21): how fast she answers, the times she went silent and came back, and his touches by kind
-  for (const w of ['سرعة ردها', 'بترد بعد كلامك في 2.1 ثانية', 'أول صوت بعد اسمها 1.5 ثانية', 'سكتت بعد كلامك 3 مرة · فاقت لوحدها 1',
+  for (const w of ['سرعة ردها', 'بترد بعد كلامك في 1.8 ثانية', 'أول صوت بعد اسمها 1.5 ثانية', 'سكتت بعد كلامك 3 مرة · فاقت لوحدها 1',
     'لعبتوا معاها', 'طبطبة 2 · خبطة 1 · نكزة في عينها 3 · استغماية 1 · رسمة فهمتها 2', 'رقصت على أغنية 2 مرة', 'بصّت معاك ناحية ما بصيت 3 مرة', 'ردّت على «تمام» بإيدك 2 مرة', 'حجرة ورقة مقص 4 دور', 'دوّرت عليك وانت مستخبي 3 مرة', 'ميّلت راسها مع راسك 2 مرة', 'عينيها مشيت ورا إيدك 5 مرة', 'ردّت من غير نت', 'اتسألت 4 · ردّت 3 · منهم من التابلت نفسه 2 · بصوتها 1', 'منهم من غير نت 1']) if (!txt.includes(w)) errs.push('night 1: missing «' + w + '»');
-  if (/زغزغة 0|دوّخة/.test(await p.$eval('[data-fc=today]', (e) => e.innerText))) errs.push('night 1: a touch kind at 0 is shown');
-  if (!(await p.$('[data-fc=today] small.bad'))) errs.push('3 missed is not red');
+  if (/زغزغة 0|دوّخة/.test(todayTxt)) errs.push('night 1: a touch kind at 0 is shown');
+  if (!todayBad) errs.push('3 missed is not red');
   // quick commands
   await p.click('.fact[data-cmd=silent_on]'); await p.waitForTimeout(1200);
   if (last().op !== 'farida_act' || last().cmd !== 'silent_on') errs.push('silent: ' + JSON.stringify(last()));
