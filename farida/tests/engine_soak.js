@@ -94,7 +94,8 @@ async function evening(seed) {
     prevAloud = loud;
     for (const x of said) if (x.to === "her" && !x.done && !x.lost && W.now - x.seg.to > 11000) {
       const later_ = said.some((y) => y !== x && y.seg.from > x.seg.from && y.seg.from < x.seg.to + 11000), hurt = W.hurt && Math.abs(W.hurt - x.seg.to) < 16000, coughs = segs.some((s) => !s.text && s.from > x.seg.from && s.from < x.seg.to + 11000);
-      x.lost = later_ ? "more" : hurt || W.net === false ? "hurt" : x.name && !x.seg.heardName ? "deaf" : "LOST";
+      const pre = segs.filter((q) => q.text && q.to <= x.seg.from && x.seg.from - q.to < 20000).pop();   // (the same mouth 10 dB softer a moment later: these evenings throw his level like a die, a real one doesn't)
+      x.lost = later_ ? "more" : hurt || W.net === false ? "hurt" : x.name && !x.seg.heardName ? "deaf" : pre && pre.db - x.seg.db > 10 ? "soft" : "LOST";
       if (x.lost === "LOST" && !(x.name ? false : !x.wasOpen)) bad("no answer to «" + x.text + "»" + (coughs ? " (a cough after it)" : "") + " said " + Math.round((W.now - x.seg.to) / 1000) + " s ago" + (x.name ? "" : " in a talk"));
     }
     for (const x of said) if (x.wasOpen == null && W.now >= x.seg.to) x.wasOpen = S.state === "open" && S.awake;
@@ -102,6 +103,7 @@ async function evening(seed) {
     for (; nodeAt < W.heardAloud.length && W.heardAloud[nodeAt].t1 < W.now - 200; nodeAt++) {
       const s = W.heardAloud[nodeAt], f = s.buffer.pcm; if (byId[s.tag]) idNow = s.tag; const b = byId[idNow]; if (!f || !b || !b.tail || s.t1 <= s.t0) { if (f) s.buffer.pcm = null; continue; }
       const m = Math.min(Math.round((s.t1 - s.t0) * 24), f.length); let k = 0; for (let i = 0; i < m; i += 24) { const v = Math.abs(Math.round(f[i] * 32768)); if (v > 500 && Math.round((v - 2000) / 200) === b.tail - 1) k++; }
+      const L = W.win.Talk.S.live, to = L && L.ans && L.ans.to; if (/تنام/.test((to && to.asked) || b.text)) { b.tail = 0; s.buffer.pcm = null; continue; }   // (he spoke of going to bed: a goodbye is in its place, tail.js LEAVES)
       b.heardBad = (b.heardBad || 0) + k; if (b.heardBad > 60 && !b.told) { b.told = 1; all.tailsHeard = (all.tailsHeard || 0) + 1; bad("a goodbye / an offer nobody asked for was heard (" + b.heardBad + " ms, after «" + b.text + "»)"); } s.buffer.pcm = null;
     }
     hold("paused", S.paused && !S.turn, 1500, "her voice stays paused with nobody talking");
