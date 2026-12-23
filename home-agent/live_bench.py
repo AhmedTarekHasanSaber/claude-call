@@ -334,13 +334,16 @@ def line(x):
 
 def cmd(what, key, repo):
     """`bench` = the last run's numbers, a short line each; `bench full [case]` = with what happened when; `bench <ref>/<name> [only]` = run farida/tests/bench/<name>.json of that branch;
-    `bench rec <case> [piece]` = her sound in that case (AAC, base64, in pieces of 60 000 letters)"""
+    `bench said [case]` = the talks to read, `bench rec <case> [piece]` = her sound in that case (AAC, base64, in pieces of 60 000 letters)"""
     what = str(what or "").strip()
     q = re.fullmatch(r"rec ([\w.-]{1,40})(?: (\d{1,2}))?", what)
     if q:
         with _st["lock"]: b = _st["rec"].get(q.group(1))
         n = int(q.group(2) or 0)
         return json.dumps({"case": q.group(1), "piece": n, "of": -(-len(b) // PIECE), "b64": b[n * PIECE:(n + 1) * PIECE]} if b else {"case": q.group(1), "of": 0})
+    if what == "said" or re.fullmatch(r"said [\w.-]{1,40}", what):   # every line of the talks, short, to be read: what he said → what she said
+        with _st["lock"]: l = [x for x in _st["res"] if x and x.get("talk") and what[5:] in x["name"]]
+        return "\n".join(x["name"] + ": " + " ¶ ".join(q["q"].split("\n\n")[-1].strip()[-70:] + " → " + (q.get("said") or "").strip()[:170] + (f" [{' '.join(q['tools'])[:60]}]" if q["tools"] else "") for q in x["talk"]) for x in l) or "nothing"
     if what in ("", "full") or re.fullmatch(r"full [\w.-]{1,40}", what):
         with _st["lock"]: st = {k: _st[k] for k in ("run", "done", "of", "err", "res")} | {"ago_s": int(time.time() - _st["at"]) if _st["at"] else None}
         if what: st["res"] = [x for x in st["res"] if x and what[5:] in x["name"]]

@@ -186,6 +186,8 @@ class Bench(unittest.TestCase):
         try:
             self.assertEqual(json.loads(lb.cmd("", "k", "o/r"))["res"], ["m-photo | 1200 | 300 | take_photo{} | صوّريني | تمام | ", "m-joke | None | 300 | take_photo{} | صوّريني | تمام | cut2 turns0 1011 x"])   # a short line each
             self.assertEqual([y["ev"] for y in json.loads(lb.cmd("full photo", "k", "o/r"))["res"]], [[[1, "on"]]]); self.assertEqual(len(json.loads(lb.cmd("full", "k", "o/r"))["res"]), 2)
+            lb._st["res"] = [dict(x, name="kid1", talk=[{"q": "(معلومة)\n\nيا فريدة ارسمي قطة", "said": "حاضر ", "tools": ["draw{}"]}, {"q": "شكرا", "said": "", "tools": []}])]
+            self.assertEqual(lb.cmd("said", "k", "o/r"), "kid1: يا فريدة ارسمي قطة → حاضر [draw{}] ¶ شكرا → "); self.assertEqual(lb.cmd("said other", "k", "o/r"), "nothing")
         finally: lb._st["res"] = old
         self.assertEqual(lb._ulaw16(bytes([0xFF, 0x7F, 0x00, 0x80])), struct.pack("<4h", 0, 0, -32124, 32124))
 
