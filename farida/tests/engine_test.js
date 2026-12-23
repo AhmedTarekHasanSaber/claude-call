@@ -373,6 +373,11 @@ it("called «يا فريدة» she never stays quiet: told once to answer; with 
   const s = call(W, "يا فريدة بابا نايم", 1300, -30, { sure: true }); await W.run(6000); ok(/ده ليكي/.test(W.back || ""), "told: " + W.back); ok(W.aloud(s.to).n > 0, "she answers"); same(W.S.quietN || 0, 0, "not counted as quiet");
   const n = W.aloud(s.to).last; W.say("هات المفتاح من على الترابيزة", 1400, -31); await W.run(5000); same(W.aloud(n + 1).n, 0, "their own talk: her silence stands");
 }, ["words"]);
+it("a riddle: the talk waits while he thinks, and his one word is taken as the answer (24.43)", async () => {
+  const W = await home(); W.G.answer = () => ({ words: "إيه الحاجة اللي ليها سنان ومابتعضش؟", ms: 900, sec: 2.4 });
+  const s = call(W, "يا فريدة قوليلي فزورة", 1300, -30, { sure: true }); await W.run(6500); ok(W.G.turns.some((x) => /الفزورة دي/.test(x.all)), "she is given one: " + W.G.turns.map((x) => x.all.slice(-90)).join(" | ")); ok(W.aloud(s.to).n > 0, "heard"); await W.run(24000); same(W.S.state, "open", "still open after 24 s of thinking");
+  const n = W.G.turns.length; W.say("المشط", 700, -31); await W.run(5000); ok(W.G.turns.length > n && /الحل «المشط»/.test(W.G.turns[W.G.turns.length - 1].all), "his answer: " + (W.G.turns[W.G.turns.length - 1] || {}).all); await W.run(26000); same(W.S.state, "idle", "and with no riddle open it closes as always");
+}, ["words"]);
 it("a song, a story, a riddle asked for in a talk is hers with no name in it; «يا ماما احكيلي» isn't (24.43)", async () => {
   const W = await home(); W.G.answer = (t, ws, k) => (k ? { ms: 700, tools: [{ name: "stay_quiet", args: {} }], sec: 0 } : { words: "الشمس طلعت والجو حلو.", ms: 900, sec: 1.4 }); W.G.toolBack = (fr) => { W.back = JSON.stringify(fr); return /ده ليكي/.test(W.back) ? { words: "حاضر، نغني واحدة تانية.", ms: 400, sec: 1.4 } : { ms: 200, sec: 0 }; };
   const s = call(W, "يا فريدة غنيلي أغنية", 1300, -30, { sure: true }); await W.run(6500); let n = W.aloud(s.to).last; W.say("لأ أغنية ماما زمنها جاية", 1300, -31); await W.run(5500); ok(/بيكلموكي إنتي/.test(W.back || ""), "told: " + W.back); ok(W.aloud(n + 1).n > 0, "she answers");

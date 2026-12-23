@@ -352,7 +352,7 @@
     } catch (e) { s = ""; }
     return s ? "(" + s + ")" : "";
   }
-  W.FaridaSure = { cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { turn = lively = secret = rid.i = -1; rid.on = false; rid.said = ""; rid.at = rid.tries = rid.triedAt = rid.done = 0; at = livelyAt = secretAt = them = 0; theirs = ""; prev = { k: "", at: 0, key: "" }; } };
+  W.FaridaSure = { asking: () => rid.on && Date.now() - rid.at < 60000, cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { turn = lively = secret = rid.i = -1; rid.on = false; rid.said = ""; rid.at = rid.tries = rid.triedAt = rid.done = 0; at = livelyAt = secretAt = them = 0; theirs = ""; prev = { k: "", at: 0, key: "" }; } };
 
   // ---- and in the line she starts a talk with («دلوقتي: …»): the weather and all of today's prayers (her instructions say they are there)
   const ar = (n) => String(n).replace(/\d/g, (x) => "٠١٢٣٤٥٦٧٨٩"[x]), hm = (d) => ar((d.getHours() % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0"));

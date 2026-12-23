@@ -70,7 +70,7 @@
    *  «يا» + ف-ر-د counts; a bare فرد / أفراد / فردة (a word of its own) doesn't. */
   // words that are hers whatever she thinks: her name in them, or what is only ever asked of her («غنيلي»، «لأ أغنية تانية»، «قوليلي الحل»), unless it is
   // to somebody by name («يا ماما احكيلي…»). Read Dec 23 in a small child's talks: she chose silence for 2 of 75 such lines
-  const HERS = / (?:غنيلي|غنيلنا|غني|احكيلي|احكيلنا|ارسمي|ارسميلي|العبي|قوليلي|قوليلنا|كملي|فزوره|الفزوره|فوازير|حدوته|الحدوته|نكته|النكته|اغنيه|الاغنيه|كرتون|كارتون) /;
+  const HERS = / (?:غنيلي|غنيلنا|غني|احكيلي|احكيلنا|ارسمي|ارسميلي|العبي|قوليلي|قوليلنا|كملي) |^ (?:(?:طب|طيب|يلا|بس) )?(?:لا|عايز|عايزه|عايزين|نفسي|كمان|هاتي) (?:\S+ ){0,3}(?:فزوره|حدوته|نكته|اغنيه|غنوه|لعبه|كرتون|كارتون) /;
   const toHer = (x) => { const t = " " + norm(x).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim() + " "; return / يا فريده /.test(t) || (HERS.test(t) && t.trim().split(" ").length <= 7 && !/ يا (?!فريده )\S|^ (?:ماما|بابا|تيته|تيتا|جدو|خالتو|عمتو|عمو|خالو) /.test(t)); };
   const norm = (t) => String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
   const nameIn = (t) => { const s = norm(t); return /فا?ريد/.test(s) || /(^|[^\u0600-\u06FF])يا ?ف[اي]?ر[اي]?د/.test(s) ||
@@ -2402,7 +2402,7 @@
       if (overdue()) return;
       const now = Date.now(), busy = talkBusy();
       const last = Math.max(S.readyAt || now, S.herDoneAt || 0, S.aiAt || 0, S.lastTool || 0, S.lastAct || 0);
-      const game = now - (S.playAt || 0) < 90000 || (window.Rps && (Rps.busy || Rps.hiding)) || (window.Draw && Draw.busy);
+      const game = now - (S.playAt || 0) < 90000 || (window.Rps && (Rps.busy || Rps.hiding)) || (window.Draw && Draw.busy) || (window.FaridaSure && FaridaSure.asking && FaridaSure.asking());   // (a riddle of hers is open: he is thinking)
       const lim = game && !S.gated ? GAME_MS : S.openWhy === "greet" && !S.real ? S.noReplyMs : faceNow() ? S.idleMs : Math.min(S.idleMs, ALONE_MS);
       if (!busy && !S.waitAt && !S.tells.length && now - last > lim) close(S.gated ? "nobody called her" : S.real ? "quiet" : "no reply");
       else if (now - S.openedAt > CAP_MS && !busy && !S.waitAt) close("10 min");
