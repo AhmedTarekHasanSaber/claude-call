@@ -893,7 +893,7 @@
     const nt = takeNotes(), over = !!(live.asked || live.busy); S.held = []; live.doneSoon = false; goOn(live, true);
     live.asked = true; S.msgs0 = live.msgs || 0; if (!soon) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } tl(soon ? "soon" : "ask");
     // the very same words broke Google's line 6 times of 6 (Dec 23, «أنا زعلانة»: 1011), anything else around them never did
-    put(live, (nt ? nt + "\n\n" : "") + lookAsked(u, txt) + (S.brokeOn && sameWords(S.brokeOn, txt) ? "(الخط قطع لحظة ورجع. ردّي على آخر حاجة اتقالتلك عادي:)\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt), over);
+    put(live, (nt ? nt + "\n\n" : "") + (lookAsked(u, txt) || sureLine(txt)) + (S.brokeOn && sameWords(S.brokeOn, txt) ? "(الخط قطع لحظة ورجع. ردّي على آخر حاجة اتقالتلك عادي:)\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt), over);
   }
   /** nobody spoke in it (a cough, a door, a laugh): she goes on as if nothing was */
   function nothingSaid(u, live) {
@@ -1600,7 +1600,7 @@
     if (WR.busy) { WR.pend = said; return true; }
     WR.busy = true; WR.n++;
     try { Face.set && Face.set("thinking", 4000); } catch (e) {}
-    WR.turns.push({ role: "user", parts: [{ text: lookAsked({}, said) + said }] });
+    WR.turns.push({ role: "user", parts: [{ text: (lookAsked({}, said) || sureLine(said)) + said }] });
     if (WR.turns.length > 12) WR.turns.splice(0, WR.turns.length - 12);
     try {
       const t = T(), c = S.conf, voice = c.voice || S.voice;
@@ -2087,6 +2087,8 @@
     if (u.look !== l.style && !S.doubt && !(window.Shush && Shush.silent)) { u.look = l.style; S.lookAt = Date.now(); S.looks = (S.looks || 0) + 1; tl("look"); if (l.ask && FACES[l.style] && l.style !== "surprised") makeFaces(l.style); else oneLook(l.style); }
     return FaridaLooks.note(l) + "\n\n";
   }
+  /** what the tablet knows for certain about his question, or the one line of what to do for it (sure.js), before his words */
+  const sureLine = (txt) => { const l = window.FaridaSure ? FaridaSure.of(txt) : ""; if (l) S.sures = (S.sures || 0) + 1; return l ? l + "\n\n" : ""; };
   function makeFaces(style) {
     const seq = FACES[style] || FACES.funny, F = window.Face;
     if (!F) return { result: "وشك مش جاهز دلوقتي." };

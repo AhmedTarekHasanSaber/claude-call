@@ -108,6 +108,13 @@ it("a look is done by the tablet itself, at once: Google has no tool for her fac
   W.say("تاني", 500, -30); await W.run(6000); same(seen.filter((m) => m === "wink").length, 2, "«تاني»: once more");
   W.say("الساعة كام دلوقتي", 1300, -30); await W.run(6000); W.say("تاني", 500, -30); await W.run(6000); same(seen.filter((m) => m === "wink").length, 2, "«تاني» after something else isn't her face");
 });
+it("what the tablet knows for certain is written beside his question: the time as it is said; a game with no name gets one", async () => {
+  if (!words()) return; const W = await home(); W.win.FaridaPlug = new Proxy({ timeSay: () => "تسعة ونص وخمسة بالليل", policy: () => true, decls: () => [], screenDecl: (d) => d, contextLine: () => "" }, { get: (t, k) => (k in t ? t[k] : () => undefined) }); W.G.answer = () => ({ words: "الساعة تسعة ونص وخمسة بالليل", ms: 700, sec: 1.4 });
+  call(W, "فريدة الساعة كام دلوقتي", 1400, -30, { sure: true }); await W.run(6000); const all = () => W.G.turns.map((x) => x.all).join(" ¶ ");
+  ok(/\(الساعة دلوقتي تسعة ونص وخمسة بالليل\. قوليهاله كده بالظبط\.\)\n\n/.test(all()), "the time beside it: " + all().slice(-200));
+  W.say("تعالي نلعب", 900, -30); await W.run(6000); ok(/ابدئي معاه «[^»]+» دلوقتي/.test(W.G.turns.slice(-1)[0].all), "a game is named: " + W.G.turns.slice(-1)[0].all.slice(-120));
+  W.say("النهارده كان يوم طويل", 1300, -30); await W.run(6000); ok(!/\((?:ابدئي|الساعة)/.test(W.G.turns.slice(-1)[0].all), "nothing beside the rest: " + W.G.turns.slice(-1)[0].all.slice(-120));
+});
 it("a look in a talk that isn't sure to be hers waits for her name", async () => {
   const seen = [], face = { talk() {}, get mode() { return ""; }, moods: () => ["wink"], set: (m) => seen.push(m), bounce() {} }, W = await home({ before: (win) => { win.Face = new Proxy(face, { get: (t, k) => (k in t ? t[k] : () => undefined) }); } });
   W.N.again = { name: false, ms: 1500 }; G0(W); call(W, "اغمزي يا مجيدة", 1000, -30); await W.run(7000); same([seen.filter((m) => m === "wink").length, W.aloud().n], [0, 0], "not her name after all: her eyes do nothing");

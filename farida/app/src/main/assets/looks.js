@@ -58,5 +58,5 @@
   }
   /** what Google's voice is told with his words: her face does it by itself */
   const note = (l) => (!l ? "" : l.say ? l.say : l.ask ? "(وشك بيعملها دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" : "(وشك حاسس معاه لوحده. ردّي بالكلام وبس.)");
-  W.FaridaLooks = { of, note, styles: [...new Set(ASK.concat(FEEL).map((x) => x[0]))] };
+  W.FaridaLooks = { of, flat, note, styles: [...new Set(ASK.concat(FEEL).map((x) => x[0]))] };
 })(typeof window === "undefined" ? globalThis : window);
