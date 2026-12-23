@@ -75,11 +75,17 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { Diag.add("screen mute: " + t); }
         if (off) { CamsActivity cm = CamsActivity.live; if (cm != null) cm.finish(); ClipActivity v = ClipActivity.live; if (v != null) v.finish(); }
         if (web != null) web.evaluateJavascript("window.onScreen&&onScreen(" + (off ? 0 : 1) + ")", null);
+        BlackBox.pulse();
     }
     static boolean interactive(Context c) {
         try { PowerManager pm = (PowerManager) c.getSystemService(POWER_SERVICE); return pm == null || pm.isInteractive(); } catch (Throwable t) { return true; }
     }
+    /** build 72 (Keep): how many screens of hers live now (0 = her app runs without her face), and which one is the newest */
+    static volatile int here = 0;
+    static java.lang.ref.WeakReference<MainActivity> one;
+    private boolean counted;
     static volatile boolean inFront = false;   // her activity is resumed (AutoTap never reads the active window then: it would be hers)
+    private static int goneN; private static long goneFrom;
     static final String ORIGIN = "https://farida.app/";
     static final int REQ = 7;
     WebView web;
@@ -164,20 +170,21 @@ public class MainActivity extends Activity {
             if (cmd.isEmpty() || seq == done) return;
             Nas.prefs(this).edit().putInt("ctl_seq", seq).commit();
             Log.i("Farida", "control " + seq + ": " + cmd);
-            if ("reload".equals(cmd)) { pageReady = false; web.loadUrl(ORIGIN + "index.html"); ui.postDelayed(diag, 15_000); ui.postDelayed(watchdog, 60_000); }
+            if ("reload".equals(cmd) && web != null) { pageReady = false; web.loadUrl(ORIGIN + "index.html"); ui.postDelayed(diag, 15_000); ui.postDelayed(watchdog, 60_000); }
             else if ("restart".equals(cmd)) restartApp();
         } catch (Exception e) { Log.w("Farida", "control: " + e); }
     }
 
-    /** her whole app again: an alarm opens her in 1.5 s, then this process ends (she is HOME too: Android brings her back) */
+    /** her whole app again: this process ends and Android brings her back; an alarm looks after it 4 s later */
     void restartApp() {
         try {
-            Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            PendingIntent pi = PendingIntent.getActivity(this, 9, i, PendingIntent.FLAG_CANCEL_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+            PendingIntent pi = PendingIntent.getActivity(this, 9, Keep.homeIntent(this), PendingIntent.FLAG_CANCEL_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
             AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
-            if (am != null) am.set(AlarmManager.RTC, System.currentTimeMillis() + 1500, pi);
+            if (am != null) am.set(AlarmManager.RTC, System.currentTimeMillis() + 4000, pi);
         } catch (Exception e) { Log.w("Farida", "restart alarm: " + e); }
-        ui.postDelayed(() -> { finishAffinity(); android.os.Process.killProcess(android.os.Process.myPid()); }, 300);
+        BlackBox.why("a restart asked from the NAS");
+        // (build 72: her screen isn't finished first: Android itself starts a home whose process ended, at once)
+        ui.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 300);
     }
 
     /** the screen at its full brightness, always (he said Dec 20: never dark while her app is open, even asleep; her
@@ -224,6 +231,12 @@ public class MainActivity extends Activity {
         // build 23, his kill switch (Quit.java): closed by him = only his tap on her icon (or her home screen) opens her
         // again, and that clears the mark; anything else that starts her meanwhile finds her closed and goes
         if (Quit.stay(this, getIntent())) { finishAndRemoveTask(); return; }
+        // build 72: opened by name (her icon) while she was up as the tablet's home, Android made a SECOND screen of hers beside the
+        // first (two pages, two cameras, double the memory): the newest stays
+        MainActivity old = one == null ? null : one.get();
+        if (old != null && old != this && !old.isFinishing() && !old.isDestroyed()) { Diag.add("two screens of hers: the older one goes"); old.finishAndRemoveTask(); }
+        one = new java.lang.ref.WeakReference<>(this); counted = true; here++;
+        if (BlackBox.shortLives >= 3 && !rested) { rest(); return; }
         screenOff = !interactive(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
@@ -249,7 +262,13 @@ public class MainActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {   // the page's process died: a new page
                 Diag.add("webview renderer gone (" + (Build.VERSION.SDK_INT >= 26 && d != null && d.didCrash() ? "crash" : "killed") + ")");
                 Nas.prefs(MainActivity.this).edit().putLong("rendererGone", System.currentTimeMillis()).apply();
-                recreate();
+                long now = System.currentTimeMillis();
+                if (now - goneFrom > 10 * 60_000) { goneFrom = now; goneN = 0; }
+                if (++goneN <= 3) recreate();
+                else {   // build 72: a page that dies again and again waits longer each time (never a loop on his screen)
+                    Diag.add("the page died " + goneN + " times in 10 min: a rest before the next one");
+                    setContentView(new View(MainActivity.this)); ui.postDelayed(MainActivity.this::recreate, Math.min(5, goneN - 3) * 60_000L);
+                }
                 return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -292,6 +311,7 @@ public class MainActivity extends Activity {
         String crash = Nas.prefs(this).getString("crash", "");
         if (!crash.isEmpty()) { Diag.add("app crashed last time: " + crash); Nas.prefs(this).edit().remove("crash").apply(); }
         Owner.apply(this);
+        Keep.woke(this, "her screen opened");   // build 72: her service and her ten minutes' bell (after his kill switch ended too)
         AutoTap.tapState = AutoTap.keepOn(this);   // her updates confirm themselves (Huawei refused the device owner)
         long tapAt = Nas.prefs(this).getLong("tap_at", 0);
         if (tapAt > 0) {
@@ -314,6 +334,26 @@ public class MainActivity extends Activity {
         if (gone > 0 && System.currentTimeMillis() - gone < 60_000) Diag.add("started again after the webview renderer died");
     }
 
+    /** build 72: she fell three times in a row right after opening (each life under a minute and a half): her two eyes on black and
+     *  nothing else running for 1, 2, 5, then 10 minutes, while a newer build is looked for; then, or at a touch, her page again.
+     *  Android starts her again at once every time (that is what keeps her up), so without this a broken build would blink
+     *  on his screen for ever */
+    static boolean rested;
+    private void rest() {
+        final int n = BlackBox.shortLives, min = n <= 3 ? 1 : n == 4 ? 2 : n == 5 ? 5 : 10;
+        Diag.add("she fell " + n + " times in a row right after opening: her page rests " + min + " min");
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+        android.widget.ImageView v = new android.widget.ImageView(this);
+        v.setBackgroundColor(0xFF000000); v.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP); v.setImageResource(R.drawable.farida_wallpaper);
+        final Runnable go = () -> { if (rested || isFinishing() || isDestroyed()) return; rested = true; BlackBox.fresh(); recreate(); };
+        v.setOnClickListener(x -> go.run());
+        setContentView(v); immersive();
+        final Context app = getApplicationContext(); final int ack = Nas.prefs(this).getInt("ctl_seq", 0);
+        bg.execute(() -> Diag.send(app, false, -1, upSince, ack));
+        new Thread(() -> Updater.night(app), "rest-look").start();
+        ui.postDelayed(go, min * 60_000L);
+    }
+
     /** her own crash (Java) goes into the report of her next start before Android ends her */
     static boolean crashHooked;
     static Thread.UncaughtExceptionHandler crashTo(final android.content.Context app, final Thread.UncaughtExceptionHandler then) {
@@ -321,12 +361,18 @@ public class MainActivity extends Activity {
             try {
                 StackTraceElement[] st = e.getStackTrace();
                 Nas.prefs(app).edit().putString("crash", e + (st.length > 0 ? " @" + st[0] : "")).commit();
+                BlackBox.why("crash: " + e + (st.length > 0 ? " @" + st[0] : ""));
             } catch (Throwable ignored) { }
+            // build 72: she ends at once and Android starts her again (what broke is in the black box and in Android's own log). Handed
+            // to Android, the second crash within a minute waits behind its «keeps stopping» question for somebody's tap, and
+            // she isn't started again at all
+            try { android.os.Process.killProcess(android.os.Process.myPid()); } catch (Throwable ignored) { }
             if (then != null) then.uncaughtException(t, e);
         };
     }
 
     @Override protected void onDestroy() {
+        if (counted) { counted = false; here = Math.max(0, here - 1); }
         ui.removeCallbacks(upd); ui.removeCallbacks(tsPoll); ui.removeCallbacks(diag); ui.removeCallbacks(diagCheck);
         ui.removeCallbacks(watchdog); ui.removeCallbacks(luxPush); ui.removeCallbacks(feedTick);
         try { unregisterReceiver(screen); } catch (Throwable ignored) { }
@@ -468,7 +514,7 @@ public class MainActivity extends Activity {
         if (code != REQ) return;
         asking = false;
         if (!pending.isEmpty()) answerPending();
-        else if (hasAll()) web.reload();   // the page asked before Android did: start its camera / mic again
+        else if (hasAll() && web != null) web.reload();   // the page asked before Android did: start its camera / mic again
     }
 
     void immersive() {
@@ -479,8 +525,8 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
-    @Override protected void onResume() { super.onResume(); inFront = true; fullBright(); web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
-    @Override protected void onPause() { inFront = false; web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); inFront = true; fullBright(); if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+    @Override protected void onPause() { inFront = false; if (web != null) web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
     @Override public void onBackPressed() { /* her tablet: back does nothing */ }
 
     class Bridge {
