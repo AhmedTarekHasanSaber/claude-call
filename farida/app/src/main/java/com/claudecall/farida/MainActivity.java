@@ -52,7 +52,17 @@ public class MainActivity extends Activity {
      *  = she sleeps for real until the screen is on again: no sound (music stream muted), no ears / camera / talk (the
      *  page's sleep()), nothing turns the screen on (no FLAG_TURN_SCREEN_ON, no update install, no cameras or clips) */
     static volatile boolean screenOff = false;
-    boolean mutedByOff = false;
+    /** (build 72: kept on the tablet, not in this screen: Android leaves the music muted after her process ends, and the next
+     *  one, started in the dark, didn't know the mute was hers: no sound at all when he turned the screen on) */
+    boolean mutedByOff() { return Nas.prefs(this).getBoolean("muted_off", false); }
+    void mute(boolean off) {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am == null) return;
+            if (off && !am.isStreamMute(AudioManager.STREAM_MUSIC)) { Nas.prefs(this).edit().putBoolean("muted_off", true).commit(); am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); }
+            else if (!off && mutedByOff()) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); Nas.prefs(this).edit().remove("muted_off").commit(); }
+        } catch (Throwable t) { Diag.add("screen mute: " + t); }
+    }
     final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             String a = String.valueOf(i.getAction());
@@ -61,18 +71,12 @@ public class MainActivity extends Activity {
         }
     };
     void offNow(boolean off) {
-        if (off == screenOff && (off || !mutedByOff)) return;
+        if (off == screenOff && (off || !mutedByOff())) return;
         screenOff = off;
         Diag.add(off ? "screen off: asleep" : "screen on: awake");
         ui.removeCallbacks(diag); ui.postDelayed(diag, 400);   // Dec 23: her NAS knows at once (the tablet freezes her soon after): «he turned the screen off» and «she fell» looked the same
         if (off) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-        try {
-            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-            if (am != null) {
-                if (off && !am.isStreamMute(AudioManager.STREAM_MUSIC)) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); mutedByOff = true; }
-                else if (!off && mutedByOff) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); mutedByOff = false; }
-            }
-        } catch (Throwable t) { Diag.add("screen mute: " + t); }
+        mute(off);
         if (off) { CamsActivity cm = CamsActivity.live; if (cm != null) cm.finish(); ClipActivity v = ClipActivity.live; if (v != null) v.finish(); }
         if (web != null) web.evaluateJavascript("window.onScreen&&onScreen(" + (off ? 0 : 1) + ")", null);
         BlackBox.pulse();
@@ -238,6 +242,7 @@ public class MainActivity extends Activity {
         one = new java.lang.ref.WeakReference<>(this); counted = true; here++;
         if (BlackBox.shortLives >= 3 && !rested) { rest(); return; }
         screenOff = !interactive(this);   // 22.5: started while he has the screen off (an update, a restart): it stays off
+        mute(screenOff);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | (screenOff ? 0 : WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON));
@@ -360,8 +365,9 @@ public class MainActivity extends Activity {
         return (t, e) -> {
             try {
                 StackTraceElement[] st = e.getStackTrace();
-                Nas.prefs(app).edit().putString("crash", e + (st.length > 0 ? " @" + st[0] : "")).commit();
-                BlackBox.why("crash: " + e + (st.length > 0 ? " @" + st[0] : ""));
+                String w = BlackBox.brief(String.valueOf(e)) + (st.length > 0 ? " @" + st[0] : "");
+                Nas.prefs(app).edit().putString("crash", w).commit();
+                BlackBox.why("crash: " + w);
             } catch (Throwable ignored) { }
             // build 72: she ends at once and Android starts her again (what broke is in the black box and in Android's own log). Handed
             // to Android, the second crash within a minute waits behind its «keeps stopping» question for somebody's tap, and
@@ -525,7 +531,13 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
-    @Override protected void onResume() { super.onResume(); inFront = true; fullBright(); if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+    /** build 72: the screen is on and something that isn't hers covers her: he is in another app (Keep never jumps over it) */
+    @Override protected void onStop() {
+        super.onStop();
+        if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
+        if (CamsActivity.live == null && !ClipActivity.busy()) BlackBox.front(false);
+    }
+    @Override protected void onResume() { super.onResume(); inFront = true; BlackBox.front(true); fullBright(); if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
     @Override protected void onPause() { inFront = false; if (web != null) web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
     @Override public void onBackPressed() { /* her tablet: back does nothing */ }
 

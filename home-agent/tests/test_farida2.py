@@ -1877,6 +1877,7 @@ class FaridaEvents(unittest.TestCase):
         agent.cam_log = lambda line: self.logs.append(str(line))
         agent._fev["q"].clear(); agent._fev.update(asked=0.0, via="", add=0, dup=0, old=0, err=0, last_t=0.0, said=0.0)
         agent._fout["q"].clear(); agent._fout["polled"] = 0.0; agent._fgate_said.clear()
+        agent._flive.update(id="", at=0.0, last=0.0, clip=0.0, n=0); agent._fmix.clear()
         self.real, self.still, self.dur = False, self.JPG, 75.0
         for p in (mock.patch.object(agent, "_probe", side_effect=self.fake_probe),
                   mock.patch.object(agent, "_portal_cams", return_value=[{"name": "Cam2", "label": "البوابة"}, {"name": "Cam3", "label": "الجنينة"}]),
@@ -1957,7 +1958,7 @@ class FaridaEvents(unittest.TestCase):
         agent._farida_ev_add("Cam2-20261220-140211.mp4")
         code, b = self.feed()
         self.assertEqual((code, len(b["items"])), (200, 1)); it = b["items"][0]
-        self.assertEqual(set(b), {"now", "items"}); self.assertEqual(set(it), self.KEYS)
+        self.assertEqual(set(b), {"now", "items", "live"}); self.assertEqual(set(it), self.KEYS)
         self.assertEqual((it["cam"], it["label"], it["jpg"], it["vid"]), ("Cam2", "البوابة", True, True))
         self.assertRegex(it["id"], r"^[0-9a-f]{12}$")
         self.assertLessEqual(it["t"], b["now"]); self.assertLess(abs(b["now"] - time.time()), 5)
@@ -2179,7 +2180,8 @@ class FaridaEvents(unittest.TestCase):
 
     def test_house_farida_events_counts_only(self):
         self.assertEqual(json.loads(agent.farida_cmd("events")), {"kept": 0, "with_still": 0, "newest_min": None, "asked_s": None, "via": "",
-                                                                  "add": 0, "dup": 0, "old": 0, "err": 0, "off": False})
+                                                                  "add": 0, "dup": 0, "old": 0, "err": 0, "off": False,
+                                                                  "all": {"soon": 0, "ready": 0, "none": 0}, "live": {"on": False, "n": 0, "last_min": None}})
         self.clip("Cam2-20261220-140211.mp4", "Cam2", event=time.time() - 60); agent._farida_ev_add("Cam2-20261220-140211.mp4")
         self.still = None
         self.clip("Cam3-20261220-140215.mp4", "Cam3", event=time.time() - 50); agent._farida_ev_add("Cam3-20261220-140215.mp4")
@@ -2191,6 +2193,106 @@ class FaridaEvents(unittest.TestCase):
         self.assertLessEqual(v["asked_s"], 2); self.assertLess(v["newest_min"], 1)
         for no in ("20261220", "mp4", "JFIF", "\\u00ff"): self.assertNotIn(no, out)   # no clip's name, no picture
         self.assertEqual(json.loads(agent.farida_cmd("state"))["events"]["kept"], 2)
+
+    # -- build 73: every camera at once, like the TV (Dec 23 «انا عايزها تبقي بنفس الطريقه / الكاميرات بتظهر كلها سوا») --
+    def test_the_live_window_goes_by_the_tvs_own_times(self):
+        T, seen, setting = 1_800_000_000.0, [0.0], {"event_live": True}
+        ev = mock.patch.dict(agent.EVLIVE, {"on": 0, "up": 0, "last": 0}, clear=True); ev.start(); self.addCleanup(ev.stop)
+        for p in (mock.patch.object(agent, "clip_seen", seen), mock.patch.object(agent, "cam_set", side_effect=lambda *a: dict(setting))):
+            p.start(); self.addCleanup(p.stop)
+        live = agent._farida_live
+        self.assertIsNone(live(T))                                                    # no start yet
+        agent.EVLIVE["last"] = T; a = live(T + 1)
+        self.assertRegex(a["id"], "^[0-9a-f]{12}$"); self.assertEqual((a["at"], a["last"]), (T, T))
+        agent.EVLIVE["last"] = T + 20                                                  # the motion goes on: the same window
+        self.assertEqual(live(T + 21), {"id": a["id"], "at": T, "last": T + 20})
+        seen[0] = T + 10                                                               # an older event's clip: not this one's
+        self.assertEqual(live(T + 100)["id"], a["id"])
+        self.assertEqual(live(T + 20 + agent.EVLIVE_NOCLIP - 1)["id"], a["id"])
+        self.assertIsNone(live(T + 20 + agent.EVLIVE_NOCLIP + 1))                      # no clip came: like the TV's 150 s
+        self.assertIsNone(live(T + 20 + agent.EVLIVE_NOCLIP + 5))                      # and it stays closed
+        T += 1000; agent.EVLIVE["last"] = T; b = live(T + 1); self.assertNotEqual(b["id"], a["id"])
+        seen[0] = T + 60; self.assertIsNone(live(T + 61))                              # its clip came and no start for 30 s: over
+        T += 1000; agent.EVLIVE["last"] = T; c = live(T + 1)
+        agent.EVLIVE["last"] = T + 55; seen[0] = T + 60
+        self.assertEqual(live(T + 62)["id"], c["id"])                                  # its clip came, a start 7 s ago: it stays
+        agent.EVLIVE["last"] = T + 175; self.assertEqual(live(T + 178)["id"], c["id"])
+        self.assertIsNone(live(T + 60 + agent.EVLIVE_OVER_MAX + 1))                    # 120 s after its clip at most
+        agent.EVLIVE["last"] = T + 185; self.assertNotIn(live(T + 186)["id"], (a["id"], b["id"], c["id"]))   # the next start: a new one
+        setting["event_live"] = False; self.assertIsNone(live(T + 187))                # «الحدث لايف أول ما يبدأ» off
+        setting["event_live"] = True; self.assertIsNone(live(T + 5000))                # a start nobody asked about in time
+        self.assertEqual(agent._fev_view()["live"]["n"], 4)
+
+    def test_live_whatever_the_tv_does_and_only_at_home(self):
+        ev = mock.patch.dict(agent.EVLIVE, {"on": 0, "up": 0, "last": 0}, clear=True); ev.start(); self.addCleanup(ev.stop)
+        with mock.patch.object(agent, "FACE_ON_FILE", os.path.join(self.d, "no-face_tv.on")), \
+             mock.patch.object(agent, "cam_set", return_value={"event_live": True}), mock.patch.object(agent, "live_start") as tv:
+            self.assertIsNone(self.feed()[1]["live"])
+            agent.event_live(["Cam2"])                                                # clips on the TV are off: nothing there…
+            self.assertFalse(tv.called)
+            got = self.feed(since=1e11)[1]                                             # …her screen has it at once
+            self.assertEqual((got["items"], set(got["live"])), ([], {"id", "at", "last"}))
+            with mock.patch.object(agent, "_via_of", return_value="ts"): self.assertEqual(set(self.feed()[1]), {"now", "items"})   # away: stills only
+            with open(agent.FEV_OFF, "w") as fh: fh.write("x")                        # `house farida events off`
+            self.assertIsNone(self.feed()[1]["live"])
+
+    def test_one_split_screen_of_all_the_cameras(self):
+        S = time.time() - 100
+        self.clip("face_Cam2-a.mp4", "Cam2", start=S, event=S + 30); self.clip("face_Cam3-b.mp4", "Cam3", start=S + 20, event=S + 50)
+        self.clip("face_Cam2-old.mp4", "Cam2", start=S - 700); self.clip("rng-1.mp4", "Cam3", start=S)
+        agent._farida_ev_add("face_Cam2-a.mp4"); eid = agent._fev["q"][-1]["id"]
+        plans, lock = [], threading.Lock()
+        def plan(names):
+            plans.append(sorted(names)); self.clip("mix-0123456789.mp4", "", data=b"MIX" + self.CLIP, start=S, end=S + 95, cameras=["Cam2", "Cam3"], clips=sorted(names))
+            return [(["mix-0123456789.mp4"], len(names))]
+        def ask(e=eid):
+            b = self.get(f"/farida/events?since=1e11&mix={e}")[2]; self.assertNotIn(b"mix-", b); return json.loads(b).get("mix")
+        def wait(e=eid):
+            for _ in range(200):
+                m = ask(e)
+                if m["is"] != "soon": return m
+                time.sleep(0.02)
+            self.fail("never ready")
+        with mock.patch.multiple(agent, _plan=plan, clip_seen=[0.0], clip_busy=lock, GATHER_MOTION_MAX=30), mock.patch.object(agent, "_motion_pending", return_value=False):
+            self.assertEqual(self.get(f"/farida/event/{eid}-all.mp4")[0], 404)         # not asked for yet
+            self.assertNotIn("mix", self.feed()[1])
+            self.assertEqual(ask()["is"], "soon")
+            self.assertEqual(wait(), {"id": eid, "is": "ready", "till": 75.0})
+            self.assertEqual(plans, [["face_Cam2-a.mp4", "face_Cam3-b.mp4"]])          # the whole event, the other camera's clip too
+            code, h, b = self.get(f"/farida/event/{eid}-all.mp4")
+            self.assertEqual((code, h["Content-Type"], b[:3], len(b)), (200, "video/mp4", b"MIX", len(self.CLIP) + 3))
+            ask(); self.assertEqual(len(plans), 1)                                     # made once
+            with mock.patch.object(agent, "_via_of", return_value="ts"):
+                self.assertEqual(self.get(f"/farida/event/{eid}-all.mp4")[0], 403)     # home Wi-Fi only, like the clip
+                self.assertNotIn("mix", json.loads(self.get(f"/farida/events?mix={eid}")[2]))
+            self.assertEqual(self.get(f"/farida/event/{eid}-all.jpg")[0], 404)
+            self.assertEqual(ask("0" * 12)["is"], "none")                              # an event she doesn't have
+            self.assertIsNone(ask("../../etc"))
+            agent._fmix.clear(); self.assertEqual(wait()["is"], "ready"); self.assertEqual(len(plans), 1)   # there already (the TV's, «الكليبات»'s): taken as it is
+            for x in ("mix-0123456789.mp4", "mix-0123456789.json"): os.remove(os.path.join(self.clips, x))
+            with mock.patch.object(agent, "_plan", return_value=[(["face_Cam2-a.mp4", "face_Cam3-b.mp4"], 2)]):
+                self.assertEqual(wait()["is"], "none")                                 # couldn't be made: she shows them one by one
+            agent._fmix.clear()
+            with mock.patch.object(agent, "_plan", side_effect=OSError("disk")): self.assertEqual(wait()["is"], "none")
+            self.assertEqual(agent._fev_view()["all"], {"soon": 0, "ready": 0, "none": 1})
+            agent._fmix.clear(); lock.acquire()                                        # the TV shows its clips now: its round makes the same one
+            try:
+                self.assertEqual(ask()["is"], "soon"); time.sleep(0.2); self.assertEqual((ask()["is"], len(plans)), ("soon", 1))
+                plan(["face_Cam2-a.mp4"]); plans.pop()
+                self.assertEqual(wait()["is"], "ready"); self.assertEqual(len(plans), 1)   # taken while the TV still plays
+            finally: lock.release()
+            with open(agent.FEV_OFF, "w") as fh: fh.write("x")
+            self.assertEqual((ask()["is"], self.get(f"/farida/event/{eid}-all.mp4")[0]), ("none", 404))
+
+    def test_her_silences_are_said(self):
+        """Dec 23 «شوف بتقفل لوحدها ليه»: her app gone quiet and back is a line on -diag, with how long and since when"""
+        agent._fasked.clear(); self.addCleanup(agent._fasked.clear)
+        self.feed(); self.assertEqual(self.diag, [])                                   # the first word after a NAS start says nothing
+        agent._fasked["/farida/events"] = time.time() - 200; self.feed(); self.assertEqual(self.diag, [])
+        for on, said in (("1", "was on"), ("0", "was off")):
+            for k in agent._fasked: agent._fasked[k] = time.time() - 3 * 3600
+            with mock.patch.dict(agent._fdiag, {"dev": {"on": on}}): self.feed(); self.feed()
+            self.assertEqual(len(self.diag), 1); self.assertRegex(self.diag.pop(), r"after 180 min of silence \(since \d\d:\d\d, the screen " + said)
 
     def test_batch_never_raises(self):
         self.clip("Cam2-ok.mp4", "Cam2", event=time.time() - 60)

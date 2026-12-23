@@ -42,10 +42,18 @@ final class Updater {
         return prefs(c).getInt("upd_v", 0) == v && System.currentTimeMillis() - prefs(c).getLong("upd_t", 0) < 6 * 3600_000L;
     }
 
-    /** the installer's answer (UpdateReceiver): a failure lets the same build be tried again at the next offer */
+    /** build 72: a build the installer refused: again after 20 min, then an hour, then every 6 h (55 MB each time, all night
+     *  long otherwise); his tap on her build number doesn't wait */
+    static boolean refusedLately(Context c, int v) {
+        SharedPreferences p = prefs(c); int n = p.getInt("bad_n", 0);
+        return !hisTap && p.getInt("bad_v", 0) == v && System.currentTimeMillis() - p.getLong("bad_t", 0) < (n <= 1 ? 20 : n == 2 ? 60 : 360) * 60_000L;
+    }
+
+    /** the installer's answer (UpdateReceiver): a failure lets the same build be tried again later */
     static void installerSaid(Context c, int status, String msg) {
         if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_PENDING_USER_ACTION) return;
-        prefs(c).edit().putLong("upd_t", 0).remove("ask_t").apply();
+        SharedPreferences p = prefs(c); int v = p.getInt("ask_v", 0), n = p.getInt("bad_v", 0) == v ? p.getInt("bad_n", 0) + 1 : 1;
+        p.edit().putLong("upd_t", 0).remove("ask_t").putInt("bad_v", v).putInt("bad_n", n).putLong("bad_t", System.currentTimeMillis()).apply();
         lastTry = 0;
         state = "installer " + status;
         // what it refused is never handed over again: the next try downloads afresh (a part from another build stays out)
@@ -67,7 +75,7 @@ final class Updater {
 
     static void offer(Context c, int v) { offer(c, v, false); }
     static void offer(Context c, int v, final boolean dark) {
-        if (v <= mine(c) || busy || handedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
+        if (v <= mine(c) || busy || handedLately(c, v) || refusedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
         if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; return; }   // 22.5: installing restarts her: later
         busy = true; lastTry = System.currentTimeMillis();
         final Context app = c.getApplicationContext();
@@ -91,7 +99,7 @@ final class Updater {
             Nas.Res r = Nas.fetch(app, "farida/home.json", 15000, false);
             if (r.code != 200) return;
             int v = new org.json.JSONObject(r.text()).optInt("app", 0);
-            if (v > mine(app)) offer(app, v, true);
+            if (v > mine(app)) offer(app, v, dark);
         } catch (Exception e) { Log.w(TAG, "night look: " + e); }
     }
 
@@ -123,7 +131,7 @@ final class Updater {
                 org.json.JSONObject j = new org.json.JSONObject(o.toString("UTF-8"));
                 int v = j.optInt("versionCode", 0);
                 String sha = j.optString("sha256", "").toLowerCase();
-                if (v <= mine(app) || v == badGit || busy || handedLately(app, v)) return;
+                if (v <= mine(app) || v == badGit || busy || handedLately(app, v) || refusedLately(app, v)) return;
                 busy = true;
                 try { fetchAndInstall(app, v, RAW + "farida.apk", sha, false); }
                 catch (Exception e) {

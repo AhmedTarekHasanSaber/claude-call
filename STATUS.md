@@ -259,12 +259,15 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
 - She comes back by herself after a restart or ANY update as the tablet's main app (he said Dec 19): `BootReceiver`
   (BOOT_COMPLETED, QUICKBOOT_POWERON, MY_PACKAGE_REPLACED) re-asserts the persistent HOME (`Owner.home`) and starts her
   (device owner = exempt from Android 10's background-start rule); no lock task.
+- She never stays closed (Dec 23, builds 71-72, AGREEMENTS 24.46-24.47): the tablet's own Whisper had ended her process (3-7 GB); now
+  it never runs inside it, and `App.java` / `Keep.java` / `KeepService` / the bell / `TsService.watch` bring her back whatever ends her.
+  Her black box says why: `house farida logs` («last run: …»). Test: `keep_test.js`.
 - Her voice cutting (Dec 19 «الكلام اللي بيقطع»): her echo made the server's barge-in cut her; now while she speaks
   a burst reaches Gemini only if 18 dB over the room and held ≥ 0.7 s; a 0.35 s cushion; face checks every 2.5 s
   while she speaks; cuts counted in the heartbeat (`cut`). Tests: `wake_ui.js` (gap-free chunks, all of the above).
 - Farida's updates install with NO tap at all, any kind of update (a basic rule, Dec 19, AGREEMENTS «Her updates install
   fully by themselves»): device owner (set once over adb by the NAS) or Android 12+ installer-of-record; never a prompt.
-  Huawei refused device owner (EMUI 10.1, Android 10), so from build 9 her own accessibility service `AutoTap` presses
+  She IS device owner on the tablet (seen Dec 23: `owner 1`, `home 1` in her report); before that Huawei refused it, so from build 9 her own accessibility service `AutoTap` presses
   «تثبيت» for HER pending update only (the NAS turns it on over adb: WRITE_SECURE_SETTINGS, `_farida_autotap`; `tap` in
   her report, `steps.autotap` in `house farida state`); never widen what it may press (AGREEMENTS).
 - Farida's updates go to the tablet DIRECTLY, never as a chat attachment (a basic rule he set Dec 19: «عايزك تبعت
