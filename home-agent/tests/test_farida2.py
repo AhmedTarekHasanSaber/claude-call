@@ -174,7 +174,8 @@ class Farida2(unittest.TestCase):
         self.assertEqual((set(c["models"]), c["hear"]), ({"check", "live", "at"}, {"v": 2}))
         self.assertIsInstance(c["tune"], dict); self.assertIsInstance(c["acts"], list)   # 24.7 (checked on their own)
         self.assertEqual(set(c["name"]), {"rec", "mv"})   # Dec 22: her name's session / model (checked on their own)
-        return {k: v for k, v in c.items() if k not in ("models", "hear", "tune", "acts", "name") and not (k == "meet" and v is None)}   # 24.15: meet only once asked
+        self.assertRegex(c["apps"], r"^\d+\.\d+$")   # Dec 23: the list of the tablet's apps (test_farida_apps)
+        return {k: v for k, v in c.items() if k not in ("models", "hear", "tune", "acts", "name", "apps") and not (k == "meet" and v is None)}   # 24.15: meet only once asked
 
     def test_conf_round_trip_and_version(self):
         self.assertEqual(self.conf_json(), {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0})
