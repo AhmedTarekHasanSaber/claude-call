@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(diag); ui.postDelayed(diag, 400);   // Dec 23: her NAS knows at once (the tablet freezes her soon after): «he turned the screen off» and «she fell» looked the same
         if (off) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         mute(off);
-        if (off) { CamsActivity cm = CamsActivity.live; if (cm != null) cm.finish(); ClipActivity v = ClipActivity.live; if (v != null) v.finish(); }
+        if (off) { CamsActivity cm = CamsActivity.live; if (cm != null) cm.off(); ClipActivity v = ClipActivity.live; if (v != null) v.finish(); }
         if (web != null) web.evaluateJavascript("window.onScreen&&onScreen(" + (off ? 0 : 1) + ")", null);
         BlackBox.pulse();
     }
@@ -622,8 +622,31 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void cams() {   // the cameras live, natively (libVLC), over the clock
             if (screenOff) return;   // 22.5: asleep: nothing turns the screen on
-            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, CamsActivity.class)));
+            runOnUiThread(() -> {
+                CamsActivity c = CamsActivity.live;
+                if (c != null && !c.isFinishing()) { c.mine(); return; }   // an event has them up already: his now
+                startActivity(new Intent(MainActivity.this, CamsActivity.class));
+            });
         }
+        /** build 73 (Dec 23 «الكاميرات بتظهر كلها سوا»): an event is on: every camera live at once, like on the TV, muted; it closes
+         *  with the event (CamsActivity). id = the event's window as the NAS named it. → "ok" (they are opening), "cams" (they
+         *  are up already) or why not: "bad", "asleep" (he turned the screen off), "busy", "not home". No network here. */
+        @JavascriptInterface public String camsEvent(String id) {
+            if (id == null || !ClipActivity.ID.matcher(id).matches()) return "bad";
+            if (screenOff) return "asleep";
+            CamsActivity up = CamsActivity.live;
+            if (up != null && !up.isFinishing()) return "cams";
+            if (CamsActivity.busy() || ClipActivity.busy() || !inFront) return "busy";
+            if (!ClipActivity.home(MainActivity.this, Nas.prefs(MainActivity.this).getString("nas", ""))) return "not home";
+            CamsActivity.startAt = android.os.SystemClock.elapsedRealtime();
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(MainActivity.this, CamsActivity.class).putExtra("event", id)); }
+                catch (Throwable t) { CamsActivity.startAt = 0; Log.w("Farida", "event cameras: " + t.getClass().getSimpleName()); }
+            });
+            return "ok";
+        }
+        /** how the last event's cameras ended ("" until one did): {"ids", "ok", "n", "of", "why", "s", "at"} */
+        @JavascriptInterface public String camsResult() { return CamsActivity.lastResult; }
         @JavascriptInterface public void silent(boolean on) {   // «shh» (shush.js): no sound at all, the cameras' and the clips' too
             MainActivity.silent = on;
             runOnUiThread(() -> {
@@ -644,7 +667,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String clip(String json) {
             if (ClipActivity.parse(json) == null) return "bad";
             if (screenOff) return "asleep";   // 22.5: his power press: nothing turns the screen on
-            if (ClipActivity.busy() || CamsActivity.live != null || !inFront) return "busy";
+            if (ClipActivity.busy() || CamsActivity.busy() || !inFront) return "busy";
             if (!ClipActivity.home(MainActivity.this, Nas.prefs(MainActivity.this).getString("nas", ""))) return "not home";
             ClipActivity.starting();
             runOnUiThread(() -> {

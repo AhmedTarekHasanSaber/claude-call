@@ -10,6 +10,14 @@
 //    at most). A tap on the card (his deliberate tap) shows it at once;
 //  - at home: a fresh one (15 min) with its clip → the VIDEO natively (FaridaNative.clip: libVLC, muted); the still
 //    instead when the player says nothing played (FaridaNative.clipResult(), read on "resume"), or for an older one.
+// Build 73 (Dec 23, he said «الكاميرات مش بتطلع علي farida tablet زي التلفزيون / انا عايزها تبقي بنفس الطريقه / الكاميرات بتظهر
+// كلها سوا»): at home an event shows the way the TV shows it, EVERY CAMERA AT ONCE:
+//  - live, the moment it starts: the NAS says an event is on ("live" in its answer, asked every 2.5 s) → all the cameras in
+//    one grid natively (FaridaNative.camsEvent), over her face as it is (she isn't woken for it); it closes with the event,
+//    by the TV's own times. What he saw live isn't shown again; what he closed himself stays closed, and nothing comes by
+//    itself for 3 min after;
+//  - not seen live (a talk, a drawing, a prayer…): the event on ONE split screen, every camera on one clock, the very file
+//    the TV gets ("mix", made by the NAS in about a minute); the clips one by one only when it can't be had.
 // It waits while she is paused, talking, on another screen, busy (a drawing, the lamp, a photo, a timer's card, an
 // animation, a moment, the morning card, the gift) and in prayer's calm minutes; asleep at night or in a dark room she
 // stays asleep and it waits; by day she is woken for it (and put back to sleep after, when it was us who woke her).
@@ -34,7 +42,8 @@
   // ---------------------------------------------------------------- settings (tests may change them: FaridaSeen.cfg)
   var CFG = {
     firstMs: 4000,                 // the first question after she starts
-    homeMs: 10000,                 // then: at home
+    homeMs: 10000,                 // then: at home (a NAS that doesn't say when an event is on)
+    liveMs: 2500,                  // at home, the NAS says it: the cameras come within seconds of the start
     awayMs: 30000,                 // away from home, or no NAS
     idleMs: 60000,                 // paused / hidden, or asleep at night
     missMs: 300000,                // the NAS doesn't know the question (an older NAS)
@@ -61,6 +70,15 @@
     clipTickMs: 5000,              // the video: a look at the player's word
     clipNoneMs: 60000,             // the player never came (no pause, no word): the still
     clipLostMs: 10 * 60000,        // no word at all: give up
+    liveNoneMs: 20000,             // the cameras' screen never came
+    liveLostMs: 15 * 60000,        // no word from it at all
+    liveTries: 3,
+    winBeforeMs: 60000,            // an event's clip says it began up to a minute before its start mark (the TV's own rule)
+    winKeepMs: 30 * 60000,
+    hisMs: 3 * 60000,              // he closed the cameras: nothing by itself this long
+    mixMs: 4 * 60000,              // the split screen is waited for this long, then the clips one by one
+    mixAskMs: 2500,
+    mixToolMs: 1500,               // her tool: a short question about it
     afterMs: 600,                  // after a show, the next look
     owedMs: 15 * 60000,            // she is put back to sleep only this soon after we woke her
     shownMax: 100,
@@ -72,6 +90,7 @@
   var NONE = "الكاميرات مشافتش حد في آخر ٦ ساعات", NO_NAS = "مقدرتش أوصل لكاميرات البيت دلوقتي.";
   var HOUSE_NO = "(صور كاميرات البيت لصاحب البيت بس، وهو مش قدامي دلوقتي: اعتذري بلطف في جملة واحدة قصيرة ومتعرضيهاش. " +
     "ولو هو اللي بيكلمك، قوليله يبصّلك ثانية ويطلبها تاني)";
+  var ALL = "كل الكاميرات";
   var AR = "٠١٢٣٤٥٦٧٨٩";
   var ID_RE = /^[0-9a-f]{12}$/, DAY_RE = /^\d{4}-\d\d-\d\d$/;
   // Phosphor Icons (MIT, (c) 2023 Phosphor Icons), fill weight, viewBox 0 0 256 256: video-camera
@@ -124,10 +143,11 @@
 
   // ---------------------------------------------------------------- what she keeps (localStorage "seenCam")
   // {c: the NAS's largest t seen, st: 1 once a question was answered, s: [ids shown], d: "YYYY-MM-DD", n: today's
-  //  counters {g: got, s: stills shown, v: videos played, f: videos failed, c: cards}, ok: 1 = the NAS knows the question}
+  //  counters {g: got, s: stills shown, v: videos played, f: videos / live cameras failed, c: cards, l: events shown live,
+  //  m: split screens played}, ok: 1 = the NAS knows the question}
   var memRaw = null;
   function ls() { try { return W.localStorage || null; } catch (e) { return null; } }
-  function zero() { return { g: 0, s: 0, v: 0, f: 0, c: 0 }; }
+  function zero() { return { g: 0, s: 0, v: 0, f: 0, c: 0, l: 0, m: 0 }; }
   function readDb() {
     var s = ls(), raw = memRaw, o = null, db = { c: 0, st: 0, s: [], d: "", n: zero(), ok: 0 }, i, k;
     if (s) { try { raw = s.getItem(KEY); } catch (e) { raw = memRaw; } }
@@ -262,12 +282,14 @@
   }
   function roomDark() { try { return !!(W.Room && W.Room.state === "dark"); } catch (e) { return false; } }
   function night() { try { return !!(P && P.night()); } catch (e) { return false; } }
-  /** "" when a group may show now, else why not (silent doesn't stop it: no sound comes with it) */
-  function blocked() {
+  /** her clock or her weather up: he is doing nothing there, so an event's cameras come over it like over the TV's film */
+  function overIt(m) { return m === "clock" || m === "weather"; }
+  /** "" when a group may show now, else why not (silent doesn't stop it: no sound comes with it); lv: the live cameras */
+  function blocked(lv) {
     if (paused || docHidden()) return "hidden";
     if (talkBusy()) return "talk";
     var sh = P.shown(), m = uiMode();
-    if ((sh && sh !== NAME) || (m !== "face" && m !== NAME)) return "screen";
+    if ((sh && sh !== NAME && !(lv && overIt(sh))) || (m !== "face" && m !== NAME && !(lv && overIt(m)))) return "screen";
     try { if ((W.Draw && W.Draw.busy) || lampBusy() || (W.Photo && W.Photo.busy)) return "busy"; } catch (e) { /* fine */ }
     if (timerBoard()) return "timer";
     if (calm()) return "calm";
@@ -281,8 +303,8 @@
     if (paused || docHidden()) return "hidden";
     if (r.forced) return "";
     if (talkBusy()) return "talk";
-    var sh = P.shown(), m = uiMode();
-    if ((sh && sh !== NAME) || (m !== "face" && m !== NAME)) return "screen";
+    var sh = P.shown(), m = uiMode(), lv = r.act === "live";
+    if ((sh && sh !== NAME && !(lv && overIt(sh))) || (m !== "face" && m !== NAME && !(lv && overIt(m)))) return "screen";
     return "";
   }
 
@@ -324,11 +346,11 @@
   function sinceText(s) { return s > 0 ? String(s) : "0"; }
   /** one question → Promise of {ok, status, n (new events)}; never rejects. since: 0 = all the NAS keeps, null = from the
    *  cursor (the first question of every start asks for all: her memory of them starts empty) */
-  function pollOnce(since, toMs) {
+  function pollOnce(since, toMs, mix) {   // mix: also how the split screen of this event is doing
     if (polling) return polling;
     var full = since === 0 || (since == null && needFull), s = full ? 0 : since != null ? since : db.c, before = db.c;
     polls++;
-    polling = fetchJson("nas/farida/events?since=" + sinceText(s), toMs || CFG.fetchMs).then(function (o) {
+    polling = fetchJson("nas/farida/events?since=" + sinceText(s) + (mix ? "&mix=" + mix : ""), toMs || CFG.fetchMs).then(function (o) {
       polling = null;
       return took(o, before);
     }, function (e) {
@@ -348,6 +370,7 @@
       offset = t - nasNow * 1000;
       if (db.c && nasNow < db.c - 60) { note("the NAS's clock went back: from the start"); db.c = 0; maxT = 0; before = 0; }
     }
+    tookLive(o);
     for (i = 0; i < o.items.length && i < 60; i++) {
       var it = parseItem(o.items[i]);
       if (!it) continue;
@@ -369,7 +392,7 @@
     lastPoll = { ok: true, status: "200", at: Date.now() };
     addTool();
     trim();
-    if (pendingList().length || run) consider("poll");
+    if (pendingList().length || run || live) consider("poll");
     return { ok: true, status: 200, n: n };
   }
   function failed(e) {
@@ -384,9 +407,9 @@
   }
   function nextMs() {
     if (lastPoll.status === "404") return CFG.missMs;
-    if (paused || docHidden()) return CFG.idleMs;
+    if (paused || docHidden()) return CFG.idleMs;   // (the cameras' own screen asks the NAS itself while it is up)
     if (night() && asleepNow()) return CFG.idleMs;
-    var base = isAway() ? CFG.awayMs : CFG.homeMs;
+    var base = isAway() ? CFG.awayMs : knowsLive ? CFG.liveMs : CFG.homeMs;
     if (lastPoll.at && !lastPoll.ok) base = Math.max(base, CFG.errMs);
     return base;
   }
@@ -402,6 +425,72 @@
     pollOnce(null).then(function () { if (!pollT) schedule(nextMs()); });
   }
   function pollSoon(t) { if (auto && !dead && !polling) schedule(t); }
+
+  // ---------------------------------------------------------------- an event on now, and its split screen (build 73)
+  // The NAS's "live": {id, at, last} while an event is on (home Wi-Fi only), null when none. wins = the events she was told
+  // of in the last 30 min: {id, at, end (0: on), open (when the cameras came up), st: "" not shown | "up" | "seen" (live, or
+  // he closed it) | "none" (no picture: its split screen then) | "no" (he had just closed one)}
+  var knowsLive = false, live = null, wins = [], hisAt = 0, hisUntil = 0, mixes = {};
+  function winOf(id) { for (var i = 0; i < wins.length; i++) if (wins[i].id === id) return wins[i]; return null; }
+  function tookLive(o) {
+    var t = nowMs(), L, id = "", at = null;
+    knowsLive = o.hasOwnProperty("live");   // (away: never there)
+    L = o.live && typeof o.live === "object" ? o.live : null;
+    if (L) { id = str(L.id); at = num(L.at); if (!ID_RE.test(id) || at == null || at <= 0) id = ""; }
+    if (live && live.id !== id) { live.end = t; live = null; }
+    if (id && !live) {
+      live = winOf(id);
+      if (live) live.end = 0;
+      else { live = { id: id, at: at * 1000 + offset, end: 0, open: 0, st: "", tries: 0 }; wins.push(live); note("an event is on"); }
+    }
+    while (wins.length && wins[0] !== live && (wins.length > 20 || t - (wins[0].end || t) > CFG.winKeepMs)) wins.shift();
+    var m = o.mix && typeof o.mix === "object" ? o.mix : null, x = m ? mixes[str(m.id)] : null, till = m ? num(m.till) : null;
+    if (x && x.is === "soon" && (m.is === "ready" || m.is === "none")) {
+      x.is = m.is === "ready" && till > 0 ? "ready" : "none";
+      x.till = Math.min(3600, till || 0);
+      note("split screen: " + x.is);
+    }
+  }
+  /** he saw this event live, every camera at once (or closed it): not shown again */
+  function covered(it) {
+    var a = localAt(it), i, w;
+    for (i = 0; i < wins.length; i++) {
+      w = wins[i];
+      if (w.st === "seen" && a >= w.open - CFG.winBeforeMs && a <= (w.end || nowMs())) return true;
+    }
+    return hisAt > 0 && a >= hisAt && a < hisUntil;
+  }
+  function absorb() {
+    var l = pendingList().filter(covered).map(idOf);
+    if (l.length) { markShown(l); note("seen live: " + l.length); }
+  }
+  /** the event on now, when its cameras should come up */
+  function liveWants() {
+    var N = W.FaridaNative;
+    if (!live || live.st || isAway() || !N || typeof N.camsEvent !== "function") return null;
+    if (nowMs() < hisUntil) { live.st = "no"; return null; }
+    return live;
+  }
+  function sleepWhy() { return !asleepNow() ? "" : night() ? "night" : roomDark() ? "dark" : ""; }
+  function mixOf(g) { var m = g ? mixes[g.key] : null; return m && m.is === "ready" ? m : null; }
+  function mixAsk(key) {
+    var m = mixes[key], t = Date.now();
+    if (!m) m = mixes[key] = { is: "soon", till: 0, t0: t, at: 0 };
+    if (m.is !== "soon" || polling || t - m.at < ms(CFG.mixAskMs)) return m;
+    m.at = t;
+    pollOnce(null, CFG.fetchMs, key);
+    return m;
+  }
+  /** true while this group's split screen is still being made (asked for from here) */
+  function mixWait(g) {
+    if (!knowsLive || isAway()) return false;
+    var m = mixAsk(g.key), t0 = m.t0, i, o, k;
+    if (m.is !== "soon") return false;
+    for (i = 1; i < g.items.length; i++) { o = mixes[g.items[i].id]; if (o && o.t0 < t0) t0 = o.t0; }   // (a newer event joined the group: the wait goes on, it doesn't start again)
+    if (Date.now() - t0 > ms(CFG.mixMs)) { m.is = "none"; note("split screen: not in time, one by one"); return false; }
+    for (k in mixes) if (mixes.hasOwnProperty(k) && !items[k]) delete mixes[k];
+    return true;
+  }
 
   // ---------------------------------------------------------------- when
   var run = null, runSeq = 0, recheckT = null, soonT = null, lastWhy = "", carded = {}, cardEl = null, owed = null, hushUntil = 0;
@@ -437,6 +526,14 @@
     try {
       if (run) { runConsider(why); return; }
       trim();
+      absorb();
+      var w = liveWants(), b = "";
+      if (w) {   // an event is on: every camera live, now (asleep at night or in the dark she stays asleep, as ever)
+        b = blocked(true) || sleepWhy();
+        if (b) { setWait(b); return; }
+        startLive(w, why);
+        return;
+      }
       var g = groupOf(pendingList());
       if (!g) { lastWhy = ""; return; }
       var c = carded[g.key];
@@ -448,12 +545,11 @@
       }
       var act = decide(g);
       if (!act) { setWait("his face"); return; }
-      var b = blocked();
+      b = blocked();
+      var sl = sleepWhy();   // she stays asleep at night and in the dark; by day she is woken (below)
+      if (act === "video" && b !== "hidden" && !sl && mixWait(g)) { setWait(b || "split screen"); return; }   // (it is made while she talks, too)
       if (b) { setWait(b); return; }
-      if (asleepNow()) {   // she stays asleep at night and in the dark; by day she is woken (below)
-        if (night()) { setWait("night"); return; }
-        if (roomDark()) { setWait("dark"); return; }
-      }
+      if (sl) { setWait(sl); return; }
       if (act === "card") { showCard(g); setWait("his face"); return; }
       start(g, act, false, why);
     } catch (e) { report(e, "seen consider"); }
@@ -465,6 +561,62 @@
       if (run !== r) return;
       try { fn(r); } catch (e) { report(e, "seen step"); }
     }, ms(t)));
+  }
+  function startLive(w, why, forced) {   // her face stays as it is under it: nobody is woken, nothing to put back
+    var r = run = { id: ++runSeq, g: null, w: w, act: "live", forced: !!forced, phase: "wake", woke: "", timers: [],
+      t0: Date.now(), vidIds: [w.id], vidAt: 0, shownAt: 0, until: 0, busy: 0, t1: 0 };
+    lastWhy = "";
+    note("live (" + why + ")");
+    go(r);
+  }
+  function openLive(r) {
+    var N = W.FaridaNative, w = r.w, res = "";
+    w.tries++;
+    try { res = clean(N.camsEvent(w.id), 40); } catch (e) { res = "threw"; }
+    if (res === "ok") {
+      r.phase = "cams";
+      r.vidAt = Date.now();
+      w.st = "up";
+      w.open = nowMs();
+      later(r, CFG.clipTickMs, liveTick);
+      return;
+    }
+    if (res === "cams") { w.st = "seen"; w.open = nowMs(); end(r, "the cameras are up already"); return; }   // he opened them himself
+    note("live refused: " + res);
+    if (w.tries < CFG.liveTries && res === "busy") { r.phase = "busy"; later(r, CFG.busyMs, liveAgain); return; }   // a video still closing
+    w.st = "none";   // its split screen, when its clip is there
+    if (res !== "asleep") bump("f");
+    end(r, "no live");
+  }
+  function liveAgain(r) {
+    var stop = interrupted(r);
+    if (stop) { end(r, "stopped: " + stop); return; }
+    if (screenUp()) { unscreen(r); return; }
+    openLive(r);
+  }
+  function liveTick(r) {
+    liveCheck("tick");
+    if (run === r && r.phase === "cams") later(r, CFG.clipTickMs, liveTick);
+  }
+  /** the cameras' own word (FaridaNative.camsResult(), read on "resume"): it closed with the event, he closed it, no picture */
+  function liveCheck(why) {
+    var r = run, o, i, w, his;
+    if (!r || r.phase !== "cams") return;
+    o = nativeWord("camsResult");
+    if (o && fits(o, r)) {
+      his = o.why === "closed";
+      for (i = 0; isArr(o.ids) && i < o.ids.length; i++) if (o.ids[i] !== r.w.id && (w = winOf(str(o.ids[i])))) { w.open = r.w.open; w.st = o.ok === true || his ? "seen" : "none"; }   // (one after the other in the same view)
+      r.w.st = o.ok === true || his ? "seen" : "none";
+      if (his) { hisAt = nowMs(); hisUntil = hisAt + CFG.hisMs; }
+      bump(o.ok === true ? "l" : his ? "l" : "f");
+      note("live: " + (int(o.n) || 0) + " of " + (int(o.of) || 0) + " cameras, " + (int(o.s) || 0) + " s (" + clean(o.why, 30) + ")");
+      end(r, "live over");
+      return;
+    }
+    var waited = Date.now() - r.vidAt;
+    if ((!paused && waited > ms(CFG.liveNoneMs)) || waited > CFG.liveLostMs) {
+      r.w.st = "none"; bump("f"); note("live: the cameras never came (" + why + ")"); end(r, "no live");
+    }
   }
   function start(g, act, forced, why) {
     var r = run = { id: ++runSeq, g: g, act: act, forced: !!forced, phase: "wake", woke: "", timers: [],
@@ -493,8 +645,9 @@
   }
   function go(r) {
     dropCard();
-    if (r.act !== "video") showStill(r);
+    if (r.act === "still") showStill(r);
     else if (screenUp()) unscreen(r);
+    else if (r.act === "live") openLive(r);
     else playVideo(r);
   }
   /** a screen is up: hers (clock, weather), a part's, or our still */
@@ -511,13 +664,18 @@
   function afterUnscreen(r) {
     var stop = interrupted(r);   // a talk or another screen came meanwhile: nothing was shown yet, it comes again later
     if (stop) { end(r, "stopped: " + stop); return; }
-    if (!screenUp()) { playVideo(r); return; }
-    if (Date.now() - r.t1 > ms(4000)) { note("the screen didn't go: the still"); fallback(r); return; }
+    if (!screenUp()) { if (r.act === "live") openLive(r); else playVideo(r); return; }
+    if (Date.now() - r.t1 > ms(4000)) {
+      if (r.act === "live") { if (++r.w.tries >= CFG.liveTries) r.w.st = "none"; end(r, "the screen didn't go"); return; }
+      note("the screen didn't go: the still"); fallback(r); return;
+    }
     later(r, 250, afterUnscreen);
   }
   function playVideo(r) {
-    var g = r.g, l = videoList(g), N = W.FaridaNative, res = "";
+    var g = r.g, m = mixOf(g), l = m ? [g.items[0]] : videoList(g), N = W.FaridaNative, res = "";
+    r.all = !!m;
     var json = JSON.stringify({ items: l.map(function (it) {
+      if (m) return { id: it.id, label: ALL + " (الحركة عند " + placeOf(g) + ")", time: hm(localAt(g.items[g.items.length - 1])), from: 0, till: m.till, all: true };   // every camera on one clock, from the event's start
       return { id: it.id, label: nameOf(it), time: hm(localAt(it)), from: it.from, till: it.till };
     }), sound: false });
     try { res = clean(N.clip(json), 40); } catch (e) { res = "threw"; }
@@ -534,12 +692,21 @@
       r.phase = "clip";
       r.vidIds = l.map(idOf);
       r.vidAt = Date.now();
-      note("video: " + l.length);
+      note(m ? "split screen: " + Math.round(m.till) + " s" : "video: " + l.length);
       later(r, CFG.clipTickMs, clipTick);
       return;
     }
+    noVideo(r, "refused: " + res);
+  }
+  /** it didn't play: the split screen → the clips one by one → the still */
+  function noVideo(r, why) {
     bump("f");
-    note("video refused: " + res);
+    note((r.all ? "split screen " : "video ") + why);
+    if (r.all) {
+      if (mixes[r.g.key]) mixes[r.g.key].is = "none";
+      r.busy = 0;
+      if (videoOk(r.g)) { r.phase = "busy"; later(r, CFG.busyMs, videoAgain); return; }
+    }
     fallback(r);
   }
   function videoAgain(r) {
@@ -552,10 +719,11 @@
     clipCheck("tick");
     if (run === r && r.phase === "clip") later(r, CFG.clipTickMs, clipTick);
   }
-  function clipResult() {
+  function clipResult() { return nativeWord("clipResult"); }
+  function nativeWord(fn) {
     var N = W.FaridaNative, raw = "", o = null;
-    if (!N || typeof N.clipResult !== "function") return null;
-    try { raw = str(N.clipResult()).trim(); } catch (e) { return null; }
+    if (!N || typeof N[fn] !== "function") return null;
+    try { raw = str(N[fn]()).trim(); } catch (e) { return null; }
     if (!raw) return null;
     try { o = JSON.parse(raw); } catch (e2) { return null; }
     return o && typeof o === "object" ? o : null;
@@ -571,13 +739,13 @@
     if (!r || r.phase !== "clip") return;
     var o = clipResult();
     if (o && fits(o, r)) {
-      if (o.ok === true) { bump("v"); note("video played: " + (int(o.played) || 0)); end(r, "video over"); }
+      if (o.ok === true) { bump(r.all ? "m" : "v"); note("video played: " + (int(o.played) || 0)); end(r, "video over"); }
       else if (o.why === "closed") { note("video: he closed it"); end(r, "closed by him"); }   // his ✕ / back: no still after it
-      else { bump("f"); note("video: nothing played (" + clean(o.why, 30) + ")"); fallback(r); }
+      else noVideo(r, "nothing played (" + clean(o.why, 30) + ")");
       return;
     }
     var waited = Date.now() - r.vidAt;
-    if (!paused && waited > CFG.clipNoneMs) { bump("f"); note("video: the player never came (" + why + ")"); fallback(r); return; }
+    if (!paused && waited > CFG.clipNoneMs) { noVideo(r, "the player never came (" + why + ")"); return; }
     if (waited > CFG.clipLostMs) { note("video: no word from the player"); end(r, "video lost"); }
   }
   /** no video after all: the still of the same group (shown already as far as the list goes) */
@@ -609,8 +777,10 @@
   function runConsider(why) {
     var r = run;
     if (r.phase === "clip") { clipCheck(why); return; }
+    if (r.phase === "cams") { liveCheck(why); return; }
     if (r.phase === "fallback") { tryFallback(r); return; }
     if (r.phase !== "screen") return;
+    if (!r.forced && liveWants() && !blocked()) { note("an event is on: the still goes"); end(r, "live"); return; }   // (the cameras come at once after it)
     var pend = pendingList();
     if (!pend.length) return;
     if (P.shown() !== NAME) { if (Date.now() - r.shownAt > 8000) end(r, "the screen went"); else setWait("screen"); return; }
@@ -683,8 +853,9 @@
   // ---------------------------------------------------------------- her tool, her prompt, the guard
   function onTool() {
     if (isAway() && !houseOk()) return { result: HOUSE_NO };   // (office.js's guard says it first: a house tool)
-    var g = latestGroup();
-    if (g) return toolShow(g);
+    var lv = toolLive(), g = latestGroup();
+    if (lv) return lv;
+    if (g) return toolMix(g);
     // its own time limit: a question already on its way (8 s) must never outlast her tool's 6 s (plug's «no answer»)
     return new Promise(function (resolve) {
       var done = false, to = setTimeout(function () { fin(null); }, CFG.toolFetchMs + 300);
@@ -694,15 +865,32 @@
         clearTimeout(to);
         try {
           var g2 = latestGroup();
-          resolve(g2 ? toolShow(g2) : { result: res && res.ok ? NONE : NO_NAS });
+          resolve(g2 ? toolMix(g2) : { result: res && res.ok ? NONE : NO_NAS });
         } catch (e) { report(e, "seen tool"); resolve({ result: NO_NAS }); }
       }
       pollOnce(0, CFG.toolFetchMs).then(fin, function () { fin(null); });
     });
   }
+  /** he asks while an event is on: every camera, live */
+  function toolLive() {
+    var N = W.FaridaNative;
+    if (!live || run || isAway() || !N || typeof N.camsEvent !== "function") return null;
+    live.tries = 0;
+    startLive(live, "her tool", true);
+    return { result: "في حركة عند الكاميرات دلوقتي حالا، وبفتحله الكاميرات كلها لايف على شاشتي. (قوليله ده في جملة قصيرة)" };
+  }
+  /** at home: is the event's split screen there already? (1.5 s at most, any event she holds; else what there is) */
+  function toolMix(g) {
+    var m = mixes[g.key];
+    if (!knowsLive || isAway() || run || (m && m.is !== "soon") || !videoList(g).length || polling) return toolShow(g);
+    if (!m) m = mixes[g.key] = { is: "soon", till: 0, t0: Date.now(), at: 0 };
+    m.at = Date.now();
+    return pollOnce(null, CFG.mixToolMs, g.key).then(function () { return toolShow(g); });
+  }
   function toolShow(g) {
-    var top = g.items[0], act = videoOk(g) ? "video" : "still";
+    var top = g.items[0], act = mixOf(g) || videoOk(g) ? "video" : "still";
     if (run && run.phase === "clip") return { result: "الفيديو شغال على شاشتي دلوقتي. (قوليله ده في جملة قصيرة)" };
+    if (run && run.phase === "cams") return { result: "الكاميرات كلها شغالة لايف على شاشتي دلوقتي. (قوليله ده في جملة قصيرة)" };
     if (run) end(run, "her tool");
     start(g, act, true, "her tool");
     var t = "آخر مرة الكاميرات شافت حد: عند " + placeOf(g) + " الساعة " + hm(localAt(top)) + " (" + agoText(ageOf(top)) + ")";
@@ -940,10 +1128,11 @@
   }
 
   // ---------------------------------------------------------------- her heartbeat, checking her
-  /** «g12-s3-v1-f0-c2»: today's events got, stills shown, videos played, videos failed, cards (-x404 / -xnet: the NAS's
-   *  last answer, when it failed) */
+  /** «g12-l9-m2-v1»: today's events got, then what isn't 0 of: l events shown live (every camera at once), m split screens, v
+   *  clips one by one, s stills, c cards, f failed (-x404 / -xnet: the NAS's last answer, when it failed) */
   function hb() {
-    var c = counts(), w = "g" + c.g + "-s" + c.s + "-v" + c.v + "-f" + c.f + "-c" + c.c;
+    var c = counts(), w = "g" + c.g, k = ["l", "m", "v", "s", "c", "f"], i;
+    for (i = 0; i < k.length; i++) if (c[k[i]]) w += "-" + k[i] + c[k[i]];
     if (lastPoll.at && !lastPoll.ok) {
       var x = w + "-x" + str(lastPoll.status).replace(/[^A-Za-z0-9]/g, "").slice(0, 6);
       if (x.length <= 24) w = x;
@@ -954,7 +1143,8 @@
     var c = counts(), k, cards = [];
     for (k in carded) if (carded.hasOwnProperty(k)) cards.push(k);
     return {
-      pending: pendingList().map(idOf), cursor: db.c, counts: { g: c.g, s: c.s, v: c.v, f: c.f, c: c.c }, why: lastWhy,
+      pending: pendingList().map(idOf), cursor: db.c, counts: { g: c.g, s: c.s, v: c.v, f: c.f, c: c.c, l: c.l, m: c.m }, why: lastWhy,
+      live: live ? { id: live.id, st: live.st } : null, wins: wins.map(function (w) { return w.st; }), mix: mixes, knows: knowsLive,
       run: run ? { phase: run.phase, act: run.act, ids: idsOf(run.g), woke: run.woke, forced: run.forced } : null,
       items: all().length, shown: db.s.length, place: placeNow(), away: isAway(), poll: { ok: lastPoll.ok, status: lastPoll.status },
       polls: polls, tool: toolOn, cards: cards, owed: !!owed, paused: paused, next: nextMs(), auto: auto && !dead
@@ -988,6 +1178,7 @@
     P.on("resume", function () {
       paused = false;
       if (run && run.phase === "clip") clipCheck("resume");
+      if (run && run.phase === "cams") liveCheck("resume");
       pollSoon(800);
       consider("resume");
     });
