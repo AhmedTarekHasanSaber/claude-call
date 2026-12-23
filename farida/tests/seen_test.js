@@ -1053,7 +1053,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     nat.result = JSON.stringify({ ids: [b], ok: true, why: "", played: 1, at: Date.now() });
     P.emit("resume");
     await wait(40);
-    eq([S.state().run, S.state().counts.m, S.state().counts.v, S.hb()], [null, 1, 0, "g2-m1-f1"], "played: one split screen");
+    eq([S.state().run, S.state().counts.m, S.state().counts.v, S.hb()], [null, 1, 0, "g2-f1-m1"], "played: one split screen");
     noErr(pg, "no picture");
   }
   {   // the split screen can't be had (none / too late / it didn't play): the clips one by one, as before; then the still
@@ -1225,6 +1225,92 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     const r3 = await P.run({ name: TOOL, args: {} });
     ok(/شغالة لايف/.test(JSON.stringify(r3)) && nat.cams.length === 1, "asked again: they are up already");
     noErr(pg, "her tool, live");
+  }
+
+  {   // the review's cases: old news, his own look at the cameras, an earlier part of an event he closed, a game, the word's length
+    const pg = page(), { P, S, nas, nat, T } = pg;
+    S.cfg.liveFreshMs = 60;   // (really 9 s)
+    nas.knows = true;
+    await pg.poll();
+    T.state = "open";
+    nas.on(); await pg.poll();
+    T.state = "idle";
+    P.emit("pause");          // another app / the screen off: the NAS isn't asked for a while, and the event ends
+    nas.off();
+    await wait(90);
+    P.emit("resume"); S.consider("resume"); await wait(20);
+    eq([nat.cams.length, S.state().live && S.state().live.st], [0, ""], "back after a pause: an old word doesn't open the cameras");
+    const rr = await P.run({ name: TOOL, args: {} });
+    ok(nat.cams.length === 0 && !/لايف/.test(JSON.stringify(rr)), "nor her tool: " + JSON.stringify(rr).slice(0, 80));
+    await pg.poll();
+    eq([nat.cams.length, S.state().live], [0, null], "the answer: it is over");
+    S.cfg.liveFreshMs = 9000;
+    // he opens the cameras himself, an event starts meanwhile, he closes them: they don't come back
+    P.emit("pause");
+    const w = nas.on();
+    pg.tick(40000);
+    const e = nas.add("الجنينة", 30, { vid: true, from: 0, till: 9 });
+    await pg.poll();
+    nat.camsResult = JSON.stringify({ ids: [], his: 1, ok: true, n: 3, of: 3, why: "closed", s: 45, at: Date.now() });
+    P.emit("resume"); await wait(30);
+    await pg.poll(); await wait(30);
+    eq([nat.cams.length, nat.clips.length, P.shown(), S.state().run], [0, 0, "", null], "his own look, closed by him while an event is on: nothing comes back");
+    ok(pg.db().s.indexOf(e) >= 0, "and what he saw there counts as seen");
+    nas.off(); pg.tick(200000); await pg.poll();
+    P.emit("pause"); P.emit("resume"); await wait(20);
+    const w2 = nas.on(); await pg.poll();
+    eq(nat.cams, [w2], "3 minutes later the next event comes up (his old word isn't read twice)");
+    nat.camsResult = over(w2); S.consider("test"); await wait(40);
+    nas.off(); await pg.poll();
+    void w;
+    noErr(pg, "old news, his own look");
+  }
+  {   // an event that began long before the cameras could come up; he closes them: all of it is done, not only what he saw
+    const pg = page(), { P, S, nas, nat, T } = pg;
+    nas.knows = true;
+    await pg.poll();
+    T.state = "open";
+    const w = nas.on();
+    await pg.poll();
+    const early = nas.add("البوابة", 1, { vid: true, from: 0, till: 9 });
+    const night = nas.add("السطح", 1500, { vid: true, from: 0, till: 9 });   // something else, 25 min before
+    pg.tick(150000);
+    nas.live.last = nas.now();
+    await pg.poll();
+    T.state = "idle";
+    S.consider("talk over"); await wait(20);
+    eq(nat.cams, [w], "after the talk: still on, the cameras");
+    P.emit("pause"); pg.tick(5000);
+    nat.camsResult = over(w, { why: "closed", s: 5 });
+    P.emit("resume"); await wait(60);
+    await pg.poll(); await wait(60);
+    eq([nat.clips.length, P.shown()], [0, ""], "closed by him: its beginning doesn't play by itself after it");
+    ok(pg.db().s.indexOf(early) >= 0 && pg.db().s.indexOf(night) < 0, "the event is done; something older still waits");
+    eq(S.state().why, "he closed the cameras", "and it is quiet for 3 min");
+    noErr(pg, "closed, the beginning");
+  }
+  {   // the split screen's wait counts the time she really asked, not a pause; a game waits; the word stays 24 long
+    const pg = page(), { P, S, nas, nat } = pg;
+    nas.knows = true;
+    S.cfg.mixMs = 20000;  // 400 ms
+    await pg.poll();
+    const e = nas.add("البوابة", 5, { vid: true, from: 0, till: 9 });
+    await pg.poll(); await wait(20);
+    P.emit("pause");
+    await wait(700);      // 35 s of a pause at the tests' pace
+    nas.mix[e] = { is: "ready", till: 31 };
+    P.emit("resume"); await wait(30); await pg.poll(); await wait(30);
+    ok(nat.clips.length === 1 && JSON.parse(nat.clips[0]).items[0].all === true, "after a pause: the split screen that got ready meanwhile, not the clips");
+    nat.result = JSON.stringify({ ids: [e], ok: true, why: "", played: 1, at: Date.now() });
+    S.clipCheck(); await wait(40);
+    pg.ctx.Rps = { busy: false, hiding: true };
+    nas.on(); await pg.poll();
+    eq([nat.cams.length, S.state().why], [0, "busy"], "hide and seek: the cameras wait");
+    pg.ctx.Rps.hiding = false;
+    const db = pg.db(); db.n = { g: 120, s: 15, v: 8, f: 2, c: 3, l: 40, m: 12 };
+    const busy = page({ ls: makeLS({ seenCam: JSON.stringify(db) }) }).S.hb();
+    ok(busy === "g120-f2-l40-m12-v8-s15", "a busy day: whole parts, 24 at most, the failures first: " + busy);
+    noErr(pg, "wait, game, word");
   }
 
   // ---------------------------------------------------------------- 10. the screen: a tap closes it, its looks

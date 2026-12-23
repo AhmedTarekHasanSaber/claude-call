@@ -2216,12 +2216,30 @@ class FaridaEvents(unittest.TestCase):
         T += 1000; agent.EVLIVE["last"] = T; c = live(T + 1)
         agent.EVLIVE["last"] = T + 55; seen[0] = T + 60
         self.assertEqual(live(T + 62)["id"], c["id"])                                  # its clip came, a start 7 s ago: it stays
-        agent.EVLIVE["last"] = T + 175; self.assertEqual(live(T + 178)["id"], c["id"])
+        for k in (80, 105, 130, 155, 175): agent.EVLIVE["last"] = T + k; self.assertEqual(live(T + k + 2)["id"], c["id"])   # …and as long as they keep coming
         self.assertIsNone(live(T + 60 + agent.EVLIVE_OVER_MAX + 1))                    # 120 s after its clip at most
         agent.EVLIVE["last"] = T + 185; self.assertNotIn(live(T + 186)["id"], (a["id"], b["id"], c["id"]))   # the next start: a new one
         setting["event_live"] = False; self.assertIsNone(live(T + 187))                # «الحدث لايف أول ما يبدأ» off
         setting["event_live"] = True; self.assertIsNone(live(T + 5000))                # a start nobody asked about in time
         self.assertEqual(agent._fev_view()["live"]["n"], 4)
+
+    def test_a_window_nobody_asked_about_never_swallows_the_next_event(self):
+        """The tablet's screen was off (or she was out) while an event ended: the next one, hours later, is live like any other."""
+        T, seen = 1_800_000_000.0, [0.0]
+        ev = mock.patch.dict(agent.EVLIVE, {"on": 0, "up": 0, "last": 0}, clear=True); ev.start(); self.addCleanup(ev.stop)
+        for p in (mock.patch.object(agent, "clip_seen", seen), mock.patch.object(agent, "cam_set", return_value={"event_live": True})): p.start(); self.addCleanup(p.stop)
+        live = agent._farida_live
+        for clip in (70, 0):                                                           # its clip came / it made none
+            agent.EVLIVE["last"] = T; a = live(T + 2)
+            if clip: seen[0] = T + clip
+            T += 7200; agent.EVLIVE["last"] = T
+            b = live(T + 2); self.assertNotEqual(b["id"], a["id"]); self.assertEqual(b["at"], T)
+            self.assertEqual(live(T + 25)["id"], b["id"])
+            T += 7200
+        agent.EVLIVE["last"] = T; a = live(T + 2); agent.EVLIVE["last"] = T + 100        # a start 100 s later with no clip yet: the same event
+        self.assertEqual(live(T + 102)["id"], a["id"])
+        seen[0] = T + 150; agent.EVLIVE["last"] = T + 190                                # its clip came, then 90 s of quiet: another one
+        self.assertNotEqual(live(T + 191)["id"], a["id"])
 
     def test_live_whatever_the_tv_does_and_only_at_home(self):
         ev = mock.patch.dict(agent.EVLIVE, {"on": 0, "up": 0, "last": 0}, clear=True); ev.start(); self.addCleanup(ev.stop)
@@ -2272,6 +2290,11 @@ class FaridaEvents(unittest.TestCase):
             for x in ("mix-0123456789.mp4", "mix-0123456789.json"): os.remove(os.path.join(self.clips, x))
             with mock.patch.object(agent, "_plan", return_value=[(["face_Cam2-a.mp4", "face_Cam3-b.mp4"], 2)]):
                 self.assertEqual(wait()["is"], "none")                                 # couldn't be made: she shows them one by one
+            agent._fmix.clear()
+            with mock.patch.object(agent, "_plan", return_value=[(["face_Cam2-a.mp4"], 1)]):
+                with mock.patch.object(agent, "_active_cams", return_value=["Cam1", "Cam2"]): self.assertEqual(wait()["is"], "none")   # one camera's clip isn't «all the cameras»
+                agent._fmix.clear()
+                with mock.patch.object(agent, "_active_cams", return_value=["Cam2"]): self.assertEqual(wait()["is"], "ready")   # …unless it is the only one
             agent._fmix.clear()
             with mock.patch.object(agent, "_plan", side_effect=OSError("disk")): self.assertEqual(wait()["is"], "none")
             self.assertEqual(agent._fev_view()["all"], {"soon": 0, "ready": 0, "none": 1})

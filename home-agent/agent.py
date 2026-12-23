@@ -8926,6 +8926,9 @@ def _farida_live(now=None):
     if not cam_set().get("event_live", True): return None
     with L["lock"]:
         if last > L["last"]:   # a new start mark
+            if L["id"]:   # nobody asked for a while (the tablet was off, or out): a window that would have closed before this start isn't this event's
+                clip, gap = L["clip"] or (clip_seen[0] if L["at"] + 25 <= clip_seen[0] <= last else 0), last - L["last"]
+                if gap > EVLIVE_NOCLIP or (clip and (gap > EVLIVE_TAIL or last - clip > EVLIVE_OVER_MAX)): L["id"] = ""
             if not L["id"]: L.update(id=uuid.uuid4().hex[:12], at=last, clip=0.0, n=L["n"] + 1)
             L["last"] = last
         if not L["id"]: return None
@@ -8981,7 +8984,7 @@ def _fmix_make(eid, name):
             group = next((g for g in overlap_groups(near) if any(x[0] == name for x in g)), [(name, t0, t1, cam)])
             got = _plan([x[0] for x in group])
             files = next((p for p, _n in got if p), [])
-            mix = files[0] if len(files) == 1 else ""   # (one file: the split screen, or the clip itself in a house with one camera)
+            mix = files[0] if len(files) == 1 and (files[0].startswith("mix-") or len(_active_cams()) < 2) else ""   # (one clip alone isn't «all the cameras», unless there is only one)
         till = _fmix_len(mix) if mix else 0.0
         _fmix_set(eid, mix if till else "", till)
     except Exception as e:

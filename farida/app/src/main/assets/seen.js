@@ -70,8 +70,9 @@
     clipTickMs: 5000,              // the video: a look at the player's word
     clipNoneMs: 60000,             // the player never came (no pause, no word): the still
     clipLostMs: 10 * 60000,        // no word at all: give up
+    liveFreshMs: 9000,             // «an event is on» counts only this long after the NAS said it (back from a pause: ask first)
     liveNoneMs: 20000,             // the cameras' screen never came
-    liveLostMs: 15 * 60000,        // no word from it at all
+    liveLostMs: 35 * 60000,        // no word from it at all (it stays up 30 min at most)
     liveTries: 3,
     winBeforeMs: 60000,            // an event's clip says it began up to a minute before its start mark (the TV's own rule)
     winKeepMs: 30 * 60000,
@@ -290,7 +291,7 @@
     if (talkBusy()) return "talk";
     var sh = P.shown(), m = uiMode();
     if ((sh && sh !== NAME && !(lv && overIt(sh))) || (m !== "face" && m !== NAME && !(lv && overIt(m)))) return "screen";
-    try { if ((W.Draw && W.Draw.busy) || lampBusy() || (W.Photo && W.Photo.busy)) return "busy"; } catch (e) { /* fine */ }
+    try { if ((W.Draw && W.Draw.busy) || lampBusy() || (W.Photo && W.Photo.busy) || (W.Rps && (W.Rps.busy || W.Rps.hiding))) return "busy"; } catch (e) { /* fine */ }
     if (timerBoard()) return "timer";
     if (calm()) return "calm";
     try { if (W.Fx && W.Fx.playing && W.Fx.playing.length) return "fx"; } catch (e2) { /* fine */ }
@@ -428,9 +429,10 @@
 
   // ---------------------------------------------------------------- an event on now, and its split screen (build 73)
   // The NAS's "live": {id, at, last} while an event is on (home Wi-Fi only), null when none. wins = the events she was told
-  // of in the last 30 min: {id, at, end (0: on), open (when the cameras came up), st: "" not shown | "up" | "seen" (live, or
-  // he closed it) | "none" (no picture: its split screen then) | "no" (he had just closed one)}
-  var knowsLive = false, live = null, wins = [], hisAt = 0, hisUntil = 0, mixes = {};
+  // of in the last 30 min: {id, at, end (0: on), open (when the cameras came up), heard (when the NAS last said it is on),
+  // st: "" not shown | "up" | "seen" (live, or he closed it) | "none" (no picture: its split screen then) | "no" (he had just
+  // closed one)}; a view he opened himself is one too (id "his"). hisUntil: he closed the cameras, nothing by itself before it
+  var knowsLive = false, live = null, wins = [], hisUntil = 0, hisLast = 0, mixes = {};
   function winOf(id) { for (var i = 0; i < wins.length; i++) if (wins[i].id === id) return wins[i]; return null; }
   function tookLive(o) {
     var t = nowMs(), L, id = "", at = null;
@@ -441,8 +443,9 @@
     if (id && !live) {
       live = winOf(id);
       if (live) live.end = 0;
-      else { live = { id: id, at: at * 1000 + offset, end: 0, open: 0, st: "", tries: 0 }; wins.push(live); note("an event is on"); }
+      else { live = { id: id, at: at * 1000 + offset, end: 0, open: 0, st: "", tries: 0, heard: 0 }; wins.push(live); note("an event is on"); }
     }
+    if (live) live.heard = Date.now();
     while (wins.length && wins[0] !== live && (wins.length > 20 || t - (wins[0].end || t) > CFG.winKeepMs)) wins.shift();
     var m = o.mix && typeof o.mix === "object" ? o.mix : null, x = m ? mixes[str(m.id)] : null, till = m ? num(m.till) : null;
     if (x && x.is === "soon" && (m.is === "ready" || m.is === "none")) {
@@ -458,7 +461,28 @@
       w = wins[i];
       if (w.st === "seen" && a >= w.open - CFG.winBeforeMs && a <= (w.end || nowMs())) return true;
     }
-    return hisAt > 0 && a >= hisAt && a < hisUntil;
+    return false;
+  }
+  /** he closed the cameras himself: this event is done, all of it, and nothing comes by itself for 3 min (what happens
+   *  meanwhile counts as seen: a window that covers it) */
+  function hisClose(from, ago) {
+    hisUntil = Math.max(hisUntil, nowMs() - ago + CFG.hisMs);
+    wins.push({ id: "closed", at: from, end: hisUntil, open: from, st: "seen", tries: 0, heard: 0 });
+  }
+  /** the cameras he opened himself went (FaridaNative.camsResult(), "his"): what they showed, he saw */
+  function hisView() {
+    var o = nativeWord("camsResult"), at = o ? num(o.at) : null, t = nowMs(), ago, from;
+    if (!o || o.his !== 1 || at == null || at <= hisLast) return;
+    hisLast = at;
+    ago = Math.max(0, Date.now() - at);
+    if (ago > CFG.winKeepMs) return;
+    from = t - ago - Math.max(0, num(o.s) || 0) * 1000;
+    if (o.ok === true) {
+      wins.push({ id: "his", at: from, end: t - ago, open: from, st: "seen", tries: 0, heard: 0 });
+      if (live && !live.st) { live.st = "seen"; live.open = from; }
+    }
+    if (o.why === "closed") hisClose(from, ago);
+    note("his own look at the cameras: " + (int(o.s) || 0) + " s");
   }
   function absorb() {
     var l = pendingList().filter(covered).map(idOf);
@@ -469,14 +493,15 @@
     var N = W.FaridaNative;
     if (!live || live.st || isAway() || !N || typeof N.camsEvent !== "function") return null;
     if (nowMs() < hisUntil) { live.st = "no"; return null; }
-    return live;
+    return Date.now() - live.heard <= CFG.liveFreshMs ? live : null;   // (old news: the next answer says)
   }
   function sleepWhy() { return !asleepNow() ? "" : night() ? "night" : roomDark() ? "dark" : ""; }
   function mixOf(g) { var m = g ? mixes[g.key] : null; return m && m.is === "ready" ? m : null; }
   function mixAsk(key) {
     var m = mixes[key], t = Date.now();
-    if (!m) m = mixes[key] = { is: "soon", till: 0, t0: t, at: 0 };
+    if (!m) m = mixes[key] = { is: "soon", till: 0, at: 0, wait: 0 };
     if (m.is !== "soon" || polling || t - m.at < ms(CFG.mixAskMs)) return m;
+    if (m.at) m.wait += Math.min(t - m.at, ms(10000));   // the time she really waited (not a pause between two questions)
     m.at = t;
     pollOnce(null, CFG.fetchMs, key);
     return m;
@@ -484,10 +509,10 @@
   /** true while this group's split screen is still being made (asked for from here) */
   function mixWait(g) {
     if (!knowsLive || isAway()) return false;
-    var m = mixAsk(g.key), t0 = m.t0, i, o, k;
+    var m = mixAsk(g.key), i, o, k;
     if (m.is !== "soon") return false;
-    for (i = 1; i < g.items.length; i++) { o = mixes[g.items[i].id]; if (o && o.t0 < t0) t0 = o.t0; }   // (a newer event joined the group: the wait goes on, it doesn't start again)
-    if (Date.now() - t0 > ms(CFG.mixMs)) { m.is = "none"; note("split screen: not in time, one by one"); return false; }
+    for (i = 1; i < g.items.length; i++) { o = mixes[g.items[i].id]; if (o && o.wait > m.wait) m.wait = o.wait; }   // (a newer event joined the group: the wait goes on, it doesn't start again)
+    if (m.wait > ms(CFG.mixMs)) { m.is = "none"; note("split screen: not in time, one by one"); return false; }
     for (k in mixes) if (mixes.hasOwnProperty(k) && !items[k]) delete mixes[k];
     return true;
   }
@@ -536,6 +561,7 @@
       }
       var g = groupOf(pendingList());
       if (!g) { lastWhy = ""; return; }
+      if (nowMs() < hisUntil && !isAway()) { setWait("he closed the cameras"); return; }
       var c = carded[g.key];
       if (c && ageOf(g.items[0]) > CFG.cardWaitMs) {   // his face never came: it doesn't show by itself any more
         markShown(idsOf(g));
@@ -603,11 +629,11 @@
     var r = run, o, i, w, his;
     if (!r || r.phase !== "cams") return;
     o = nativeWord("camsResult");
-    if (o && fits(o, r)) {
+    if (o && o.his !== 1 && fits(o, r)) {
       his = o.why === "closed";
       for (i = 0; isArr(o.ids) && i < o.ids.length; i++) if (o.ids[i] !== r.w.id && (w = winOf(str(o.ids[i])))) { w.open = r.w.open; w.st = o.ok === true || his ? "seen" : "none"; }   // (one after the other in the same view)
       r.w.st = o.ok === true || his ? "seen" : "none";
-      if (his) { hisAt = nowMs(); hisUntil = hisAt + CFG.hisMs; }
+      if (his) hisClose(r.w.at, 0);
       bump(o.ok === true ? "l" : his ? "l" : "f");
       note("live: " + (int(o.n) || 0) + " of " + (int(o.of) || 0) + " cameras, " + (int(o.s) || 0) + " s (" + clean(o.why, 30) + ")");
       end(r, "live over");
@@ -874,7 +900,7 @@
   /** he asks while an event is on: every camera, live */
   function toolLive() {
     var N = W.FaridaNative;
-    if (!live || run || isAway() || !N || typeof N.camsEvent !== "function") return null;
+    if (!live || run || isAway() || !N || typeof N.camsEvent !== "function" || Date.now() - live.heard > CFG.liveFreshMs) return null;
     live.tries = 0;
     startLive(live, "her tool", true);
     return { result: "في حركة عند الكاميرات دلوقتي حالا، وبفتحله الكاميرات كلها لايف على شاشتي. (قوليله ده في جملة قصيرة)" };
@@ -883,7 +909,7 @@
   function toolMix(g) {
     var m = mixes[g.key];
     if (!knowsLive || isAway() || run || (m && m.is !== "soon") || !videoList(g).length || polling) return toolShow(g);
-    if (!m) m = mixes[g.key] = { is: "soon", till: 0, t0: Date.now(), at: 0 };
+    if (!m) m = mixes[g.key] = { is: "soon", till: 0, at: 0, wait: 0 };
     m.at = Date.now();
     return pollOnce(null, CFG.mixToolMs, g.key).then(function () { return toolShow(g); });
   }
@@ -1128,11 +1154,11 @@
   }
 
   // ---------------------------------------------------------------- her heartbeat, checking her
-  /** «g12-l9-m2-v1»: today's events got, then what isn't 0 of: l events shown live (every camera at once), m split screens, v
-   *  clips one by one, s stills, c cards, f failed (-x404 / -xnet: the NAS's last answer, when it failed) */
+  /** «g12-f1-l9-m2»: today's events got, then what isn't 0 of: f failed, l events shown live (every camera at once), m split
+   *  screens, v clips one by one, s stills, c cards (-x404 / -xnet: the NAS's last answer, when it failed) */
   function hb() {
-    var c = counts(), w = "g" + c.g, k = ["l", "m", "v", "s", "c", "f"], i;
-    for (i = 0; i < k.length; i++) if (c[k[i]]) w += "-" + k[i] + c[k[i]];
+    var c = counts(), w = "g" + c.g, k = ["f", "l", "m", "v", "s", "c"], i, p;
+    for (i = 0; i < k.length; i++) { p = "-" + k[i] + c[k[i]]; if (c[k[i]] && (w + p).length <= 24) w += p; }
     if (lastPoll.at && !lastPoll.ok) {
       var x = w + "-x" + str(lastPoll.status).replace(/[^A-Za-z0-9]/g, "").slice(0, 6);
       if (x.length <= 24) w = x;
@@ -1177,6 +1203,7 @@
     P.on("pause", function () { paused = true; if (run && run.phase === "wake") end(run, "paused"); });
     P.on("resume", function () {
       paused = false;
+      hisView();
       if (run && run.phase === "clip") clipCheck("resume");
       if (run && run.phase === "cams") liveCheck("resume");
       pollSoon(800);
