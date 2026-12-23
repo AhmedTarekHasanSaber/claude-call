@@ -2001,6 +2001,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     · Her instructions' EXAMPLE SENTENCES can come out as an answer (1 in 60 of the shortest asks: «قوليلي الألوان» → «عاصمتها باريس»). Without the
       examples, or with their questions beside them, the talks were worse (56 of 66 and 33 of 36 against 74 of 78), so they stay and the leaked
       sentence is caught before the speaker (`LEAK` in `tail.js`) and asked again. The next edit of the examples changes `LEAK` too.
+    · A MESSAGE SHE CAN'T SEND IS NEVER «SENT» (`CALLS`, `gone`): «كلمي بابا» → «في الشغل» → «قوليله يجيب عيش» got «بعتله رسالة بكده». She has no phone
+      and no messages: she says so. «قولي لماما …» right after it is still said to mum aloud, who may be there.
+    · SCORES, PRICES, THE NEWS don't reach her: one light whole sentence (it was «(مقدرش أقولك) دلوقتي» three times in a row); who will win = a joke.
+    · «كمان», «وطيه شوية», «عالي أوي» within a minute of «علي صوتك» are about HER voice (`loud(text, was)`), until something of the house is asked.
+    · A LOOK ASKED FOR IS ONLY A LOOK: once in ten she also drew a picture or opened a screen over it; that tool isn't done, she is told her
+      face does it already.
+    · A talk waits 45 s, as in a game, while a riddle of hers is open (`FaridaSure.asking`).
     · Counting in English is left to her: with the numbers written out for her in English she counted in Arabic.
     24.42 (versionCode 67, the same night, the round after):
     · ONE NUMBER IN A LINE (`sure.js`; test «one fact in a line»). The line beside his words said «فاضل على رمضان تمانية وأربعين يوم، يعني يوم

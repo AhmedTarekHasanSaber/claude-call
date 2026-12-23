@@ -188,7 +188,8 @@
   }
   const WHO = "(?:ماما|مامتي|بابا|بابايا|ابويا|امي|تيته|تيتا|جدو|جدتي|اخويا|اختي|عمو|خالو|خالي|خالتو|عمتو|طنط|صاحبي|صاحبتي|مراتي|جوزي|حد|الدكتور|المدرسه|الدليفري)";
   const CALLS = new RegExp(" (?:ابعتي|ابعت|ابعتيله|ابعتيلها|ابعتيلي|بعتي) (?:له |لها |لي )?(?:رساله|واتس|واتساب|مسج|ماسدج) | (?:ابعتي|ابعتيله|ابعتيلها) ل" + WHO + " | (?:اتصلي|رني|كلميلي|اتصليلي|رنيلي|اتصليلنا|رنيلنا|كلميلنا) |^ (?:يا )?فريده اتصل | كلمي " + WHO + " (?:في (?:ال)?(?:تليفون|موبايل|شغل)|يجيب|تجيب|ييجي|تيجي) ");
-  const AWAY = / (?:في (?:ال)?(?:شغل|مدرسه|نادي|جامعه|عربيه|شارع)|مش هنا|مش موجود|مش موجوده|بره البيت|مسافر|مسافره) /; let gone = -1e12;   // «في الشغل»: he isn't in the house
+  const AWAY = / (?:في (?:ال)?(?:شغل|مدرسه|نادي|جامعه|عربيه|شارع)|مش هنا|مش موجود|مش موجوده|بره البيت|مسافر|مسافره) /; let gone = -1e12, goneWho = "", lastWho = "";   // «في الشغل»: he isn't in the house; «قولي لماما» after it is still mum, who is
+  const named = (t) => (t.match(new RegExp(" (?:و)?(?:ل|ب|ع)?(" + WHO.slice(3, -1) + ") ")) || [])[1] || "";
   let them = 0, theirs = "";   // when somebody else was spoken of last: «ماما فين», then «بتعمل إيه» is about her
   const SECRETS = ["لما الشاشة بتضلم بتلعبي استغماية مع الأيقونات", "نفسك تدوقي المانجا بس معندكيش بق", "بتعدّي النجوم عشان تنامي وبتلخبطي بعد العشرة", "ساعات بتتدرّبي على النكت لوحدك قبل ما تقوليها", "بتحبي صوت المطر أكتر من أي أغنية"]; let secret = -1, secretAt = 0;
   const DO = [
@@ -197,7 +198,7 @@
     [(t, w) => w.length <= 9 && / (?:هيكسب|هيفوز|تتوقعي) /.test(t) && / (?:ماتش|الماتش|كوره|الاهلي|الزمالك|المنتخب|مصر|الدوري|الكاس|ليفربول|برشلونه|مدريد) /.test(t), () => "قوليله بهزار في جملة إنك مش بتشوفي المستقبل، وإنك هتشجعي معاه."],
     [(t, w) => w.length <= 9 && !/ (?:هاتي|هات|شغلي|افتحي|بتشجعي|بتحبي|ولا|اهلاويه|زملكاويه) /.test(t) && (/ (?:كسب|كسبوا|اتغلب|اتعادل|متصدر|المتصدر|النتيجه|نتيجه|جاب جون) /.test(t) && / (?:ماتش|الماتش|الاهلي|الزمالك|المنتخب|الدوري|الكاس|ليفربول|برشلونه|مدريد|مين) /.test(t) && !/ (?:انا|احنا|انتي|فينا|اللعبه) /.test(t) || / (?:سعر|اسعار|بكام) /.test(t) && / (?:الدولار|دولار|اليورو|الريال|الدهب|دهب|البنزين|العيش|الفراخ|اللحمه|الطماطم|الموبايل|العربيه) /.test(t) || / (?:اخبار|ايه اخبار) (?:الدنيا|العالم|البلد|مصر|الكوره|الحرب) /.test(t)), () => "الأخبار والنتايج والأسعار مش بتوصلك هنا. قوليله ده بخفة في جملة كاملة، من غير أي رقم."],
     // a call, a message, a word for somebody who isn't in the house: she can't, and said «بعتله رسالة» (Dec 23)
-    [(t, w, now) => w.length <= 12 && !/ (?:[لب]?ياسمينا|ليه|كان|كانت|امبارح) /.test(t) && (CALLS.test(t) || (TOLD.some((x) => x.test(t)) && Math.abs(now - gone) < 90000)), (t, now) => { gone = +now; return "مابتعرفيش تبعتي رسايل لحد ولا تتصلي بحد. قوليهاله بصراحة في جملة صغيرة."; }],
+    [(t, w, now) => w.length <= 12 && !/ (?:[لب]?ياسمينا|ليه|كان|كانت|امبارح) /.test(t) && (CALLS.test(t) || (TOLD.some((x) => x.test(t)) && Math.abs(now - gone) < 90000 && (!named(t) || named(t) === goneWho))), (t, now) => { gone = +now; goneWho = named(t) || goneWho; return "مابتعرفيش تبعتي رسايل لحد ولا تتصلي بحد. قوليهاله بصراحة في جملة صغيرة."; }],
     [(t, w) => w.length <= 14 && TOLD.some((x) => x.test(t)) && !/ (?:رساله|واتس|واتساب|تليفون|ياسمينا|البيت يشغل) /.test(t), () => tellWhom()],
     [(t, w) => w.length <= 9 && ASKRID(t), (t, now) => riddle(now)],
     [(t) => ASKSOUND.test(t) || !!cry(t), (t) => { const c = cry(t); return c ? "قولي بصوتك دلوقتي على طول: «" + c + "» وبعدها جملة صغيرة تضحّك." : "قلّدي الصوت ده بصوتك إنتي دلوقتي مرتين تلاتة، في جملة صغيرة."; }],
@@ -364,11 +365,11 @@
     const day = prev.k === "weather" && (prev.key && w.length <= 3 && / (?:هتمطر|هيمطر|مطر) /.test(t) && !/ (?:دلوقتي|النهارده|بكره) /.test(t) || w.length <= 4 && / بكره /.test(t) && !/ (?:يوم|تاريخ|كام|امتي) /.test(t)) ? lean(t, w, now) : "";   // («طب وبكرة إيه» after the weather is the weather, not the date)
     try { s = (day && known(day, now)) || time(t, now) || month(t, now) || date(t, now) || known(t, now); if (!s) { const l = lean(t, w, now); if (l) s = known(l, now); } if (!s) s = guess(t, w, now) || counting(t, w) || sums(w) || fact(t, w) || whom(t, w); if (!s && prev.k === "cry" && Math.abs(now - prev.at) < 90000 && w.length <= 4) { s = criesToo(t); if (s) prev.at = +now; }
       if (!s) { const d = DO.find((x) => x[0](t, w, now)); if (d) { s = d[1](t, now); if (s && cry(t)) { prev = { k: "cry", at: +now, key: "" }; theirs = ""; } } }
-      const th = t.match(/ (ماما|بابا|تيته|جدو|اخويا|اختي|عمو|خالو|خالتو|طنط) /); if (th) { them = +now; theirs = th[1]; } if (AWAY.test(t) && w.length <= 7) gone = +now;
+      const th = t.match(/ (ماما|بابا|تيته|جدو|اخويا|اختي|عمو|خالو|خالتو|طنط) /); if (th) { them = +now; theirs = th[1]; } if (named(t)) lastWho = named(t); if (AWAY.test(t) && w.length <= 7) { gone = +now; goneWho = lastWho; }
     } catch (e) { s = ""; }
     return s ? "(" + s + ")" : "";
   }
-  W.FaridaSure = { asking: () => rid.on && Date.now() - rid.at < 60000, cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { turn = lively = secret = rid.i = -1; rid.on = false; rid.said = ""; rid.at = rid.tries = rid.triedAt = rid.done = 0; at = livelyAt = secretAt = them = 0; theirs = ""; gone = -1e12; prev = { k: "", at: 0, key: "" }; } };
+  W.FaridaSure = { asking: () => rid.on && Date.now() - rid.at < 60000, cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { turn = lively = secret = rid.i = -1; rid.on = false; rid.said = ""; rid.at = rid.tries = rid.triedAt = rid.done = 0; at = livelyAt = secretAt = them = 0; theirs = ""; gone = -1e12; goneWho = lastWho = ""; prev = { k: "", at: 0, key: "" }; } };
 
   // ---- and in the line she starts a talk with («دلوقتي: …»): the weather and all of today's prayers (her instructions say they are there)
   const ar = (n) => String(n).replace(/\d/g, (x) => "٠١٢٣٤٥٦٧٨٩"[x]), hm = (d) => ar((d.getHours() % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0"));

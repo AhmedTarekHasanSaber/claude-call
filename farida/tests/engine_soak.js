@@ -105,7 +105,7 @@ async function evening(seed) {
     }
     hold("paused", S.paused && !S.turn, 1500, "her voice stays paused with nobody talking");
     hold("turn", !!S.turn && !talking, 6000, "his turn stays open with nobody talking");
-    hold("open", S.state === "open" && !S.turn && !loud && !talking, 32000, "a talk stays open with nothing in it");
+    hold("open", S.state === "open" && !S.turn && !loud && !talking && !(W.win.FaridaSure && W.win.FaridaSure.asking && W.win.FaridaSure.asking()), 32000, "a talk stays open with nothing in it");
     hold("think", S.state === "open" && !!S.waitAt && !loud && !talking && W.now - S.waitAt > 0, 26000, "she thinks for ever");
     quietFrom = quietFrom;
   }
