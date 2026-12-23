@@ -702,7 +702,7 @@ Rules for whoever changes this project (a person or Claude):
     cause at its root and write it here. Tests: `test_screensaver_watch_heals_in_steps_and_says_why`,
     `test_the_tv_says_why_it_couldnt`.
     ROOT CAUSE found the same night (22:15, from the TV's own log through that watch): the app asked
-    «Failed to connect to /192.168.3.123:8979» — the right NAS, the WRONG PORT. The screensaver read the shared "nas"
+    «Failed to connect to /<NAS>:8979» — the right NAS, the WRONG PORT. The screensaver read the shared "nas"
     key, which the clips / live screens (ClipsActivity / LiveActivity, the tvs project) rewrite with the address each
     clip or live view was opened from; one came with :8979, so after a camera clip or live view the photos went silent
     until something pushed :8973 again — «every couple of days» with no update from him. ✓ How (Claude TV 18): the
