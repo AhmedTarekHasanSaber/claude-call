@@ -535,6 +535,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean tts(String text) { Speak.init(MainActivity.this); return Speak.say(String.valueOf(text)); }
         @JavascriptInterface public void ttsStop() { Speak.stop(); }
         @JavascriptInterface public void audioMode(boolean on) { runOnUiThread(() -> MainActivity.this.audioMode(on)); }
+        /** she is answering in writing (silent, or no minutes left): a talk too, though no sound is open */
+        @JavascriptInterface public void stillTalking() { talkEnd = System.currentTimeMillis(); }
         @JavascriptInterface public void log(String line) { Log.i("Farida", "page: " + String.valueOf(line).replaceAll("AIza[0-9A-Za-z_\\-]{20,}", "<key>")); }
         @JavascriptInterface public boolean hasMic() {
             return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;

@@ -59,7 +59,7 @@ final class Updater {
      *  NAS's newer build now. "mine" = she has it already, "busy" = one is being taken, "go" = started. */
     static String now(Context c, int v) {
         if (v <= mine(c)) return "mine";
-        if (busy) return "busy";
+        if (busy) { hisTap = true; return "busy"; }   // it waits for her talk to end: his tap is the answer
         lastTry = 0; prefs(c).edit().remove("upd_v").remove("upd_t").apply();
         hisTap = true; offer(c, v); if (!busy) hisTap = false;
         return busy ? "go" : String.valueOf(state);

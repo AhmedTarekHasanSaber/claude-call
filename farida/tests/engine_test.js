@@ -302,6 +302,21 @@ it("what waited for her name is said after his first answer; a short talk gives 
   const ws = W.G.turns[0].ws, said = texts(ws).filter((t) => /العشا جاهز/.test(t)); same(said.length, 1, "said once"); ok(ws.sent.findIndex((x) => JSON.stringify(x.m).includes("العشا جاهز")) > ws.sent.findIndex((x) => x.m.realtimeInput && x.m.realtimeInput.activityEnd), "after his ask"); same(W.aloud().ids, [1, 2], "his answer first");
   const V = await home(); V.T.social("(خبر)", "news"); V.G.answer = () => ({ words: "سلام", ms: 500, sec: .6 }); call(V, "فريدة مع السلامة", 1300); await V.run(4200); same([V.S.state, V.S.lastEnd], ["idle", "goodbye"], "a short talk"); same(V.S.onWake.length, 1, "it waits for her next name");
 });
+// ---- found by reading build 65 before it shipped (Dec 23): each was shown by a run first
+it("silent is only without a sound: her face still does what is asked of it", async () => {
+  const seen = [], face = { set: (m) => seen.push(m), moods: () => ["wink", "happy"], bounce() {}, shake() {}, blink() {}, here: 1 };
+  const W = await home({ before: (win) => { win.Face = new Proxy(face, { get: (t, k) => (k in t ? t[k] : () => undefined) }); } }); W.win.Shush = { silent: true, on() {}, off() {}, doubleSoon: () => false };
+  call(W, "فريدة اغمزي", 1000, -30, { sure: true }); await W.run(9000); same(seen.filter((m) => m === "wink").length, 1, "she winks"); same(W.aloud().n, 0, "not a sound");
+});
+it("the line breaks while a tool runs and the next one brings an empty turn: asked again, not 15 s of silence", async () => {
+  const W = await home(); let k = 0; W.win.Photo = { busy: false, take: () => new Promise((r) => W.later(() => r({ ok: true, say: "x" }), 900)) };
+  W.G.answer = (t, ws) => { k++; if (k === 1) { W.later(() => ws.drop(1011, "internal"), 900); return { ms: 300, done: false, tools: [{ name: "take_photo", args: {} }], sec: 0 }; } return k === 2 ? { silent: 1, wrote: "" } : { words: "تمام يا باشا أهي", ms: 500, sec: 1 }; };
+  const s = call(W, "فريدة خدي صورة للعيلة", 1500, -30, { sure: true }); await W.run(12000); if (!words()) return; ok(W.aloud(s.to).n > 0, "she answers: " + W.S.tl.join("|")); same(W.S.toolBusy, 0, "the old tool is not waited for");
+});
+it("«صوريني»: the tablet took the photo, so «حاضر» is no empty promise", async () => {
+  const W = await home(); let shots = 0; W.win.Photo = { busy: false, take: () => { shots++; return Promise.resolve({ ok: true, say: "x" }); } }; W.G.answer = () => ({ words: "حاضر، ابتسم", ms: 500, sec: 1 });
+  call(W, "فريدة صوريني", 1000, -30, { sure: true }); await W.run(9000); same([shots, W.S.empty || 0], [1, 0], "one photo, one answer"); same(W.G.turns.filter((t) => /ماناديتيش/.test(t.all)).length, 0, "not told she did nothing");
+});
 
 (async () => {
   const t0 = Date.now();

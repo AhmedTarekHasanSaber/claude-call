@@ -390,7 +390,7 @@
     var lines = linesOf(p.vers), n = Math.min(3, lines.length), t = "";
     for (; n >= 1; n--) {
       t = "(لسه متحدّثة لنسخة " + dg(p.to) + ": في أول ردك قوليله بفرحة في جملة أو اتنين إنك اتعلمتي حاجات جديدة، زي: «" +
-        lines.slice(0, n).join("»، «") + "»، واعرضي تجرّبيله واحدة. ولو سأل «إيه الجديد؟» نادي show_screen بـ whatsnew.)";
+        lines.slice(0, n).join("»، «") + "». ولو سأل «إيه الجديد؟» نادي show_screen بـ whatsnew.)";
       if (t.length <= 480) break;
     }
     return t;
@@ -778,7 +778,7 @@
       t += " وقبلها في نسخة " + dg(prev) + ":";
       for (i = 0; i < b.length; i++) t += " " + b[i] + (i < b.length - 1 ? "؛" : ".");
     }
-    return t + " (قوليله أهمهم بفرحة في جملة أو اتنين بكلامك إنتي، واعرضي تجرّبيله واحدة؛ ولو عايز يشوفهم: show_screen بـ whatsnew.)";
+    return t + " (قوليله أهمهم بفرحة في جملة أو اتنين بكلامك إنتي؛ ولو عايز يشوفهم: show_screen بـ whatsnew.)";
   }
   function onTool() {
     var v = current() || known()[0] || 0, p = pending();
@@ -831,7 +831,7 @@
     P.tool({
       name: "whats_new",
       description: "«إيه الجديد؟» / «اتعلمتي إيه جديد؟» / «إيه اللي اتغير فيكي؟»: الحاجات الجديدة اللي اتعلمتيها في آخر تحديث ليكي (واللي قبله). " +
-        "قوليله أهمهم بفرحة في جملة أو اتنين بكلامك إنتي، من غير ما تقري الليستة كلها، واعرضي تجرّبيله واحدة. ولو عايز يشوفهم نادي show_screen بـ whatsnew.",
+        "قوليله أهمهم بفرحة في جملة أو اتنين بكلامك إنتي، من غير ما تقري الليستة كلها. ولو عايز يشوفهم نادي show_screen بـ whatsnew.",
       parameters: { type: "OBJECT", properties: {} }
     }, onTool);
     P.ui(function () { try { build(); } catch (e) { report(e, "whatsnew build"); } });

@@ -60,7 +60,7 @@
       setTimeout(() => show(""), 3200);
       const who = res === "tie" ? "تعادل" : res === "me" ? "إنتي كسبتي" : "هو كسب";
       const say = `إنت ${AR[his]} وأنا ${AR[mine]}، ${res === "tie" ? "تعادل!" : res === "me" ? "كسبتك!" : "كسبتني!"}`;
-      return { say, result: `هو لعب ${AR[his]} وإنتي ${AR[mine]}: ${who}. (النتيجة لحد دلوقتي: إنتي ${R.wins}، هو ${R.losses}، تعادل ${R.ties}.) قوليله النتيجة بالمصري بخفة دم في جملة، واسأليه لو عايز دور تاني.` };
+      return { say, result: `هو لعب ${AR[his]} وإنتي ${AR[mine]}: ${who}. (النتيجة لحد دلوقتي: إنتي ${R.wins}، هو ${R.losses}، تعادل ${R.ties}.) قوليله النتيجة بالمصري بخفة دم في جملة، ولو قال «تاني» العبوا دور كمان.` };
     } finally { R.busy = false; }
   }
   R.tool = async (a) => {

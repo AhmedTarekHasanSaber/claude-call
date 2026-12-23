@@ -20,7 +20,7 @@ const fails = [], all = { calls: 0, heard: 0, answered: 0, waits: [], follow: 0,
 async function evening(seed) {
   const r = rng(seed * 7919), p = (x) => r() < x, pick = (l) => l[Math.floor(r() * l.length)], rnd = (a, b) => a + r() * (b - a);
   const W = world({ room: rnd(-66, -54), echo: rnd(-52, -40) }), G = W.G, N = W.N, S = W.S;
-  const bad = (what) => { const k = seed + ": " + what; fails.push(k + "\n     tl " + (S.tl || []).slice(-14).join(" | ") + "\n     st " + JSON.stringify([S.state, S.awake, S.doubt, S.gated, !!S.turn, S.paused, S.waitAt && W.now - S.waitAt, S.lastEnd, S.offWhy])); };
+  const bad = (what) => { const k = seed + ": " + what; fails.push(k + "\n     tl " + (S.tl || []).slice(-14).join(" | ") + "\n     st " + JSON.stringify([S.state, S.awake, S.doubt, S.gated, !!S.turn, S.paused, S.waitAt && W.now - S.waitAt, S.lastEnd, S.offWhy]) + (V ? "\n     " + S.logs.slice(-26).map((l) => String(l).slice(0, 170)).join("\n     ") + "\n     asked: " + G.turns.slice(-4).map((t) => Math.round(t.at || 0) + " " + String(t.all || "").replace(/\s+/g, " ").slice(-90)).join(" ¶ ") : "")); };
   const said = [], byId = {}, segs = W.segs;   // said = what was said to her (or to somebody else): {seg, to: "her" | "them", name, text}
   const under = (from, to) => segs.filter((s) => s.text && s.to > from && s.from < to);
   // the NAS's ears: what was said in the last seconds

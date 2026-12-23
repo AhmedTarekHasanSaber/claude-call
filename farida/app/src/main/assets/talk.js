@@ -528,7 +528,7 @@
       external: true, kick: null, resume: resume || "",
       setupExtra: (m) => t.setupExtra(m, c.lang),
       onResumeHandle: (h) => { if (S.live === live) { S.handle = h; S.handleAt = Date.now(); } },
-      onText: (role, txt) => { if (S.live === live) onWords(role, txt); },
+      onText: (role, txt) => { if (S.live === live && !(role === "ai" && reads(live, txt))) onWords(role, txt); },
       onLevel: (who, v) => { if (S.live === live && who === "ai" && v > .01 && !S.gated && !S.doubt) { S.aiAt = Date.now(); Face.talk(Math.min(1, v * 6)); } },
       onTurnDone: () => { if (S.live === live) herTurnDone(live); },
       onError: (e) => { if (S.live === live) failed(e.code, e.reason, e.quota, true); else if (S.warm && S.warm.live === live) warmLost(e.code, e.reason, e.quota); },
@@ -542,12 +542,18 @@
     // her voice (Dec 19 «الكلام اللي بيقطع»): a short cushion before the first chunk, then back to back; it grows by itself
     // on a line that cuts and is kept for the next talk (live.js's own starts at 0.45 s, the phone's)
     live.cushionSet = true; live.cushion = cushion0();
-    const play0 = live.play0 = live._play.bind(live);
     live._play = (d) => {
       if (S.live !== live || live.old || (S.turn && !live.words)) return;   // the rest of an answer he talked over (or didn't wait for)
+      const pcm = pcmOf(d), a = answerOf(live); a.sound(pcm, 24000); if (a.hush) return; if (a.bad) cutTail(live);
       live.toolTurn = false; live.spoke = true; if (!hisNow(live)) heardHer();
-      S.held.push(d); if (S.held.length > 900) S.held.shift();
+      S.held.push(pcm); if (S.held.length > 900) S.held.shift();
       letOut(live);
+    };
+    const pcm0 = live._playPcm.bind(live);
+    live._playPcm = (pcm) => {   // where each piece is in her answer, so its end can still be kept from the speaker (tail.js)
+      const a = live.ans, at = live.outMs || 0, n = live.sources.length; live.outMs = at + pcm.length / 24;
+      if (a && a.cutAt != null && !a.pass) { const k = Math.round((a.cutAt - at) * 24); if (k <= 0) return; if (k < pcm.length) pcm = pcm.slice(0, k); }
+      pcm0(pcm); if (live.recs && live.sources.length > n) live.recs.push({ s: live.sources[live.sources.length - 1], at, from: live.nextTime - pcm.length / 24000, to: live.nextTime });
     };
     const flush0 = live._flush.bind(live);
     // 24.5 (Dec 21 «بتقطع كلامها»): why each cut: he talked over her (b), his turn went on (w), nothing of his (n)
@@ -574,12 +580,48 @@
       if (m.toolCallCancellation) for (const id of m.toolCallCancellation.ids || []) live.cancelled[id] = 1;
       if (m.toolCall && m.toolCall.functionCalls) { live.toolTurn = true; if (S.live === live) runCalls(live, m.toolCall.functionCalls); m = Object.assign({}, m); delete m.toolCall; }
       handle0(m);
+      if (sc && (sc.turnComplete || sc.interrupted) && live.ans) { live.ansOver = true; live.ans.end(); if (live.ans.bad && !live.ans.hush) cutTail(live); }
     };
     // the other parts (drawings, games, faces, plug.js) speak into her talk by these two names: said in the next gap
     live.sayWhenFree = (text, key) => { const im = S.img && Date.now() - S.img.at < 4000 ? S.img : null; S.img = null; tell(text, key, im); };
     live.say = (text) => { tell(text, ""); };
     live.sendImage = (data, mime) => { if (!live.ready || live.closed) return false; S.img = { data, mime: mime || "image/jpeg", at: Date.now() }; return true; };
     return live;
+  }
+  const pcmOf = (d) => { const b = atob(d), n = b.length >> 1, p = new Int16Array(n); for (let i = 0; i < n; i++) p[i] = b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8); return p; };
+
+  // ---- her words are read before they are heard (Dec 23, tail.js): a goodbye nobody said to her («بتقول مع السلامه كتير»), an offer
+  //      at the end or instead of the answer. The end is cut in the quiet place before it; when it is all she had, she is asked again
+  const BACK = { bye: "(لسه بتتكلموا، ومحدش قال مع السلامة. ردّي على آخر كلامه في جملة.)\n\n", offer: "(من غير ما تعرضي ولا تسألي: جاوبيه إنتي دلوقتي في جملة كاملة.)\n\n" };
+  const NOTAIL = { word() {}, sound() {}, end() {} };   // the voice that hears him itself: his words may come after hers
+  function answerOf(live) {
+    if (live.ans && !live.ansOver) return live.ans;
+    const u = S.cur; live.ansOver = false; live.recs = []; live.outMs = 0;
+    live.ans = window.FaridaTail && live.words && !S.gated && S.tune.tail !== false ? FaridaTail.make({ said: () => (u ? u.asked || u.words : ""), bye: () => !!S.heBye, tools: () => !!(u && u.tools) }) : Object.assign({}, NOTAIL);
+    live.ans.to = u && u.asked && !u.at1 ? u : null; return live.ans;   // (to = the words of his that this one answers; not a note she speaks about by herself)
+  }
+  /** a piece of her writing, before its sound → true: not to be kept, it won't be heard */
+  function reads(live, txt) {
+    if (live.old) return false; const a = answerOf(live); if (a.pass) return false; if (a.bad) return true;
+    a.word(txt); if (!a.bad) return false;
+    const u = a.to, why = a.bad.why, first = a.text.slice(0, a.text.length - txt.length), drop = (t) => (first && t.endsWith(first) ? t.slice(0, t.length - first.length) + a.bad.kept : t);
+    if (a.bad.all && why === "offer" && !(u && !u.tailN)) { a.pass = true; return false; }   // the same again: let her
+    S.tails = (S.tails || 0) + 1; tl("tail-" + why); log((a.bad.all ? "not heard: " : "its end not heard: ") + why); S.aiTurn = drop(S.aiTurn);
+    const z = S.tr[S.tr.length - 1]; if (z && z.r === "she") { z.t = drop(String(z.t || "")); if (!z.t.trim()) S.tr.pop(); }
+    if (!a.bad.all) { cutTail(live); return true; }
+    a.hush = true; S.held = []; for (const s of live.sources) { try { s.stop(); } catch (e) {} } live.sources = []; live.nextTime = 0;
+    if (u && (u.tailN || 0) < 2) { u.tailN = (u.tailN || 0) + 1; S.waitAt = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0; put(live, BACK[why] + u.asked, true); }
+    return true;
+  }
+  /** what is already on its way to the speaker stops where the unwanted words begin */
+  function cutTail(live) {
+    const a = live.ans, c = live.outCtx; if (!a || a.cut || a.pass || a.cutAt == null || !c) return; a.cut = true; let end = c.currentTime;
+    for (const r of live.recs) {
+      const t = r.from + (a.cutAt - r.at) / 1000;
+      if (r.at >= a.cutAt) { r.s.onended = null; try { r.s.stop(); } catch (e) {} live.sources = live.sources.filter((x) => x !== r.s); }
+      else { if (t < r.to) try { r.s.stop(Math.max(c.currentTime + .01, t)); } catch (e) {} end = Math.max(end, Math.min(t, r.to)); }
+    }
+    live.nextTime = live.recs.length ? end : live.nextTime;
   }
   /** he is speaking, or his turn is over and she wasn't asked with it yet (its words are on their way): what still comes of
    *  her answer before it waits */
@@ -589,8 +631,8 @@
     if (!live || S.live !== live || S.gated || S.doubt || !live.begun || hisNow(live)) return;
     const l = S.held.splice(0), u = S.toHear, now = Date.now();
     // the cushion is there for sound that comes late; what waited here for the end of his turn is a cushion already
-    const have = l.reduce((a, d) => a + d.length * 3 / 4 / 48000, 0), c = live.cushion; if (have > .15) live.cushion = Math.max(.06, c - have);
-    l.forEach((d, i) => { live.play0(d); if (!i && live.cushion < c) live.cushion = c; });
+    const have = l.reduce((a, p) => a + p.length / 24000, 0), c = live.cushion; if (have > .15) live.cushion = Math.max(.06, c - have);
+    l.forEach((p, i) => { live._playPcm(p); if (!i && live.cushion < c) live.cushion = c; });
     if (l.length && live.doneSoon) { live.doneSoon = false; setTimeout(() => { if (S.live === live) herTurnDone(live); }, live.remainingMs + 200); }   // it was whole before it could be heard
     if (l.length && u) { S.toHear = null; tl("aloud"); latAdd("r", now - S.hearFrom); if (u.first) latAdd("a", now - S.openedAt); }
   }
@@ -675,7 +717,7 @@
       }
       S.waitAt = 0;   // she had nothing more to say about it
     }
-    if (live.words && u && u.asked && d.spoke && !d.skip && !u.tools && !u.told && !S.turn && !S.waitAt && !S.toolBusy && !S.doubt && emptyPromise(u.asked, said)) {   // said, not done: told to do it, once
+    if (live.words && u && u.asked && d.spoke && !d.skip && !u.tools && !u.told && !S.turn && !S.waitAt && !S.toolBusy && !S.doubt && emptyPromise(u.asked, said) && !(/صو?ر/.test(bare(u.asked)) && Date.now() - (S.photoAt || 0) < 15000)) {   // said, not done: told to do it, once
       u.told = true; S.empty = (S.empty || 0) + 1; S.waitAt = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0; tl("empty"); log("she said it was done and called nothing: told to do it");
       return put(live, DOIT + u.asked);
     }
@@ -725,7 +767,7 @@
         const o = r && typeof r === "object" && "result" in r ? r : { result: r };
         return { id: fc.id, name: fc.name, text: String(o.result || "ok"), quiet: o.scheduling === "SILENT", mute: fc.name === "stay_quiet" || o.mute };
       }));
-    } finally { S.toolBusy--; }
+    } finally { if (S.live === live && S.toolBusy > 0) S.toolBusy--; }   // (a session that broke meanwhile: close() has let go of it)
     if (S.live !== live) return;
     const any = anytime(live); let owes = false;
     const rs = out.filter((x) => !live.cancelled[x.id]).map((x) => {
@@ -909,6 +951,7 @@
    *  marks, which stop that answer and make this the only thing asked. Measured Dec 22: a clientContent alone waits for the old
    *  answer's end (a story: 42 s); after two empty marks Google answered the OLD ask first and this one 6 s later */
   function put(live, text, over) {
+    live.ansOver = true;   // what comes next is another answer
     if (!over) return sendJs(live, { clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete: true } });
     live.old = true; sendJs(live, { realtimeInput: { activityStart: {} } }); sendJs(live, { realtimeInput: { text } }); return sendJs(live, { realtimeInput: { activityEnd: {} } });
   }
@@ -1095,7 +1138,7 @@
     if (!back) { if (wasAwake && !S.test && S.tr.length > 1) S.last = { at: Date.now(), lines: S.tr.slice(-8), who: S.trWho || [], place: S.trPlace }; S.tr = []; }
     if (pen) pen.drop();
     S.endAt = Date.now(); S.live = null; S.state = "idle"; S.streaming = false; S.paused = false; S.gated = false; S.doubt = false; S.held = []; S.awake = false; S.barge = null; S.lastEnd = why0;
-    S.turn = null; S.waitAt = 0; S.notes = {}; S.img = null; S.toHear = null;
+    S.turn = null; S.waitAt = 0; S.notes = {}; S.img = null; S.toHear = null; S.toolBusy = 0;
     if (!back) {
       if (S.tells.some((x) => x.key === "later") && why0 !== "shush") S.onWake = S.waited.concat(S.onWake).slice(-4);   // never said: it waits for her next name
       S.tells = []; S.cur = null;
@@ -1169,6 +1212,7 @@
       const from = S.turn ? S.turn.from : u && !u.at1 && S.waitAt ? u.from : wasOpen ? null : S.lastFrom, kick = u ? null : wasOpen ? (S.waitAt ? S.openKick : null) : S.openKick;
       S.brokeOn = wasOpen && code !== 1006 && u && !u.at1 && u.asked || S.brokeOn || "";
       if (u && from != null && !o.redo) u.words = "";
+      if (o.redo) { u.tools = 0; u.owed = ""; u.told = u.spoke = false; }   // review: what the dead session had begun isn't this one's (an empty turn after it was taken for «she did it»: 15 s of silence)
       close("again: " + code);
       setTimeout(() => { if (S.state === "idle") open(from, kick, wasOpen ? "reconnect" : why0 || "retry", o); }, other || (o.redo && code === 1011) ? 50 : 600);
       return;
@@ -1598,7 +1642,7 @@
     WR.at = Date.now();
     if (!said) { said = "(ناداك باسمك بس)"; }
     if (WR.busy) { WR.pend = said; return true; }
-    WR.busy = true; WR.n++;
+    WR.busy = true; WR.n++; try { NAT && NAT.stillTalking && NAT.stillTalking(); } catch (e) {}
     try { Face.set && Face.set("thinking", 4000); } catch (e) {}
     WR.turns.push({ role: "user", parts: [{ text: (lookAsked({}, said) || sureLine(said)) + said }] });
     if (WR.turns.length > 12) WR.turns.splice(0, WR.turns.length - 12);
@@ -1691,7 +1735,7 @@
   }
   async function houseAsk() {
     const turns = WR.turns.filter((t) => t.parts && t.parts.some((p) => p.text)).slice(-8)
-      .map((t) => ({ r: t.role === "model" ? "m" : "u", t: t.parts.map((p) => p.text || "").join(" ").slice(0, 400) }));
+      .map((t) => ({ r: t.role === "model" ? "m" : "u", t: t.parts.map((p) => p.text || "").join(" ").replace(/^(?:\([\s\S]*?\)\n\n)+/, "").slice(0, 400) }));   // (his words only: the note beside them is for Google)
     const said = (turns.filter((x) => x.r === "u").slice(-1)[0] || {}).t || "", loc = localAnswer(said);
     S.oflAsk = (S.oflAsk || 0) + 1;   // review: «asked» counted here, with every answer from the house or the tablet
     const mine = () => { WR.local = true; S.oflOk++; S.oflBy = "tablet"; S.oflMine = (S.oflMine || 0) + 1; return { candidates: [{ content: { role: "model", parts: [{ text: loc.text }] } }] }; };
@@ -2084,7 +2128,7 @@
   function lookAsked(u, txt) {
     if (!("lookWas" in u)) u.lookWas = S.lookLast && Date.now() - S.lookLast.at < 60000 ? S.lookLast.style : "";   // (what he asked just before it: «كمان واحدة»)
     const l = window.FaridaLooks ? FaridaLooks.of(txt, u.lookWas) : null; S.lookLast = l && l.ask ? { style: l.style, at: Date.now() } : null; if (!l) return "";
-    if (u.look !== l.style && !S.doubt && !(window.Shush && Shush.silent)) { u.look = l.style; S.lookAt = Date.now(); S.looks = (S.looks || 0) + 1; tl("look"); if (l.ask && FACES[l.style] && l.style !== "surprised") makeFaces(l.style); else oneLook(l.style); }
+    if (u.look !== l.style && !S.doubt) { u.look = l.style; S.lookAt = Date.now(); S.looks = (S.looks || 0) + 1; tl("look"); if (l.ask && FACES[l.style] && l.style !== "surprised") makeFaces(l.style); else oneLook(l.style); }
     return FaridaLooks.note(l) + "\n\n";
   }
   /** what the tablet knows for certain about his question, or the one line of what to do for it (sure.js), before his words */
@@ -2124,7 +2168,7 @@
         if (b.error) return { result: "مش قادرة أوصل لـ Plex: " + b.error };
         if (!l.length) return { result: a.query ? "مفيش حاجة بالاسم ده في الكرتون اللي عندنا. جرّبي اسم تاني أو من غير اسم." : "مش لاقية كرتون في Plex بتاع البيت." };
         S.kidsList = l; if (window.Kids) Kids.posters(l);
-        return { result: "اتعرضوا على الشاشة بالأرقام: " + l.map((x, i) => (i + 1) + ") " + x.title + (x.year ? " (" + x.year + ")" : "") + " [key " + x.key + "]").join("، ") + ". اسأليهم يختاروا." };
+        return { result: "اتعرضوا على الشاشة بالأرقام: " + l.map((x, i) => (i + 1) + ") " + x.title + (x.year ? " (" + x.year + ")" : "") + " [key " + x.key + "]").join("، ") + ". قوليلهم يقولوا الرقم أو يدوسوا على اللي عايزينه." };
       }
       if (act === "play") {
         let x = pick();
