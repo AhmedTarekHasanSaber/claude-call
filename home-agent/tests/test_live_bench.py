@@ -160,6 +160,24 @@ class Bench(unittest.TestCase):
         try: v = lb.judge([["c-1", "e-1"], ["c-2", "e-2"]], "k", ["m1", "m2"])
         finally: lb.urllib.request.urlopen = real
         self.assertEqual((asked, [x.get("better") for x in v]), (["m1", "m2", "m2"], ["a", "b"]))
+    def test_listener(self):
+        """Dec 23: Google's written copy drops the numbers she says: the recorded lines are written down again from the sound, and graded on that"""
+        old = lb._st["rec"]; lb._st["rec"] = {"t1": "QUFB", "t2": "QkJC", "t4": "Q0ND"}
+        def talk(name, said): return {"name": name, "end": "", "turns": 1, "talk": [{"q": "x", "at": 0, "first": 900, "said": said, "tools": [], "want": {"ok": "ونص"}}]}
+        res = [talk("t1", "الساعة دلوقتي"), talk("t2", "الساعة"), talk("t3", "مفيش صوت محفوظ"), None, talk("t4", "الساعة تسعة")]; seen = []
+        def post(body):
+            d = [p["inlineData"]["data"] for p in body["contents"][0]["parts"] if "inlineData" in p][0]; seen.append(d)
+            if d == "Q0ND": raise OSError("SECRETK is wrong")
+            return {"candidates": [{"content": {"parts": [{"text": "I think", "thought": True}, {"text": {"QUFB": "الساعة دلوقتي  تسعة ونص وخمسة\n", "QkJC": "-"}[d]}]}}]}
+        try:
+            self.assertIs(lb.listen(res, "SECRETK", "m", post), res); self.assertEqual(sorted(seen), ["Q0ND", "QUFB", "QkJC"])
+            self.assertEqual((res[0]["talk"][0]["said"], res[0]["talk"][0]["said0"], res[0]["by_ear"]), ("الساعة دلوقتي تسعة ونص وخمسة", "الساعة دلوقتي", "الساعة دلوقتي تسعة ونص وخمسة"))
+            self.assertEqual([lb.grade(x["talk"][0]) for x in res if x], [[], ["none"], ["ok"], ["ok"]]); self.assertNotIn("by_ear", res[2]); self.assertIn("KEY", res[4]["by_ear_err"]); self.assertNotIn("SECRETK", json.dumps(res))
+            lb.line(res[0]); lb.total(res)
+        finally: lb._st["rec"] = old
+    def test_gaps(self):
+        loud, low = struct.pack("<480h", *([9000, -9000] * 240)), struct.pack("<480h", *([40, -40] * 240))
+        self.assertEqual(lb._gaps(low * 3 + loud * 10 + low * 6 + loud * 5 + low * 10), [[260, 380], [480, 680]]); self.assertEqual(lb._gaps(b""), [])
     def test_cmd(self):
         self.assertIn("bench <branch>/<name>", lb.cmd("../x", "k", "o/r")); self.assertEqual(lb.cmd("main/a", "", "o/r"), "no Gemini key from the phone yet")
         self.assertIn('"done"', lb.cmd("", "k", "o/r"))

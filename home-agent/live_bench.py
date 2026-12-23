@@ -169,6 +169,7 @@ def run_case(case, clips, setups, key, connect=None):
                     if r["first"] is None and go["t"] is not None: r["first"] = ms() - go["t"]
                     r["audio_s"] = round(r["audio_s"] + len(d) * 3 / 4 / 48000, 2); last = time.time()
                     if case.get("rec") and len(snd) < REC_S * 48000: snd += base64.b64decode(d)
+                    if case.get("trace") and r.get("talk"): q = r["talk"][-1]; q["a_ms"] = q.get("a_ms", 0) + int(len(d) * 3 / 4 / 48); q.setdefault("a0", ms() - q["at"]); q["a1"] = ms() - q["at"]   # her sound so far (ms); when its first and last piece came
                 elif p.get("text"): r["ev"].append([ms(), "part text: " + p["text"][:80]])
             if (sc.get("inputTranscription") or {}).get("text") and not st_["said"]: st_["said"] = True; r["ev"].append([ms(), "his words"])
             if (sc.get("inputTranscription") or {}).get("text"):
@@ -182,6 +183,7 @@ def run_case(case, clips, setups, key, connect=None):
                 if r["said"] and st_.get("cut"): r["said"] += " ¦ "   # another answer begins
                 st_["cut"] = False; r["said"] = (r["said"] + sc["outputTranscription"]["text"])[-500:]
                 if r.get("talk"): r["talk"][-1]["said"] = (r["talk"][-1]["said"] + sc["outputTranscription"]["text"])[:600]
+                if case.get("trace") and r.get("talk"): q = r["talk"][-1]; q.setdefault("tr", []).append([ms() - q["at"], q.get("a_ms", 0), sc["outputTranscription"]["text"][:40]])   # do her words come before the sound of them?
             if sc.get("interrupted"): r["cuts"] += 1; r["ev"].append([ms(), "cut"]); new = True
             if sc.get("turnComplete") or sc.get("interrupted"): st_["cut"] = True
             if sc.get("turnComplete") and r.get("talk"): r["talk"][-1]["done"] = ms()
@@ -205,6 +207,7 @@ def run_case(case, clips, setups, key, connect=None):
     finally:
         if ws: ws.close()
     r["ev"] = sorted(r["ev"], key=lambda x: x[0])[:40]
+    if snd and case.get("trace"): r["gaps"] = _gaps(snd)
     if snd:
         try: b = _pack(snd)
         except Exception as e: b, r["rec"] = b"", type(e).__name__
@@ -212,6 +215,16 @@ def run_case(case, clips, setups, key, connect=None):
             r["rec"] = len(b)
             with _st["lock"]: _st["rec"][r["name"]] = base64.b64encode(b).decode()
     return r
+
+def _gaps(pcm, least=100):
+    """the quiet places in her sound (24 kHz), [from ms, to ms]: where one sentence ends and the next begins"""
+    fr = [pcm[i:i + 960] for i in range(0, len(pcm) - 959, 960)]; v = [max(map(abs, struct.unpack("<480h", x))) for x in fr]; lim = max(v or [0]) * 0.03; out, a = [], None
+    for i, x in enumerate(v + [1 << 20]):
+        if x <= lim: a = i if a is None else a
+        elif a is not None:
+            if (i - a) * 20 >= least: out.append([a * 20, i * 20])
+            a = None
+    return out[:40]
 
 def run(job, key, only=""):
     clips = {k: (_ulaw16(base64.b64decode(v["ulaw"])) if isinstance(v, dict) else b"") for k, v in (job.get("clips") or {}).items()}
@@ -232,18 +245,47 @@ JUDGE = ("Two recordings of the same Egyptian woman's voice, a helper talking wi
          "Judge only HOW it is spoken, not what is said. Answer with JSON only: {\"egyptian\": [a, b], \"clear\": [a, b], \"natural\": [a, b], \"better\": 0|1|2, \"why\": \"at most 25 words: any word said in a foreign or non-Cairene way, swallowed, cut or robotic, and in which recording\"}. "
          "a and b are 1 to 10 for recordings 1 and 2: egyptian = a Cairene accent (qaf as a hamza, hard g), clear = every word whole, natural = a living person's tone. better 0 = no real difference.")
 
-def judge(pairs, key, model, post=None):
-    """Dec 23: which of two kept recordings sounds more like a Cairene (a listening model; every other pair the other way round, so the
-    place doesn't decide). pairs: [[case a, case b]…] → [{a, b, egyptian: [a, b], clear, natural, better: "a" | "b" | "=", why}]"""
+def _asker(model, key):
+    """ask(body) → the answer's text, from the first of these models that has requests left (429) and is still there (404)"""
     names = [model] if isinstance(model, str) else list(model)
-    def go(body):   # a model with no requests left (429) or gone (404): the next one, and it isn't asked again
+    def ask(body):
         while True:
-            q = urllib.request.Request(f"https://{HOST}/v1beta/models/{names[0]}:generateContent", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": key})
+            name = names[0]; q = urllib.request.Request(f"https://{HOST}/v1beta/models/{name}:generateContent", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": key})
             try:
                 with urllib.request.urlopen(q, timeout=60) as x: return json.loads(x.read())
             except urllib.error.HTTPError as e:
                 if e.code not in (404, 429) or len(names) < 2: raise
-                names.pop(0)
+                if names[0] == name: names.pop(0)
+    return ask
+
+EARS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
+HEAR = ("A recording of a woman speaking Cairo Egyptian Arabic. Write exactly the words that are heard, in Arabic letters, every number in words as she says it (never digits), and nothing else. "
+        "If it stops in the middle of a sentence or a word, end with «…». If nothing is said, write «-».")
+
+def listen(res, key, model, post=None, par=3):
+    """Dec 23: Google's own written copy of her voice leaves numbers out («الساعة دلوقتي» for «الساعة دلوقتي تسعة ونص وخمسة»): the recorded lines (rec: 1) are
+    written down again from the sound itself; a line with one question is graded on that (its first copy stays in said0)"""
+    ask = post or _asker(model, key); it = iter([x for x in res if x]); il = threading.Lock()
+    def work():
+        while True:
+            with il: x = next(it, None)
+            if x is None: return
+            with _st["lock"]: b = _st["rec"].get(x["name"])
+            if not b: continue
+            try:
+                j = ask({"contents": [{"role": "user", "parts": [{"text": HEAR}, {"inlineData": {"mimeType": "audio/aac", "data": b}}]}], "generationConfig": {"temperature": 0}})
+                t = re.sub(r"\s+", " ", "".join(p.get("text") or "" for p in j["candidates"][0]["content"]["parts"] if not p.get("thought"))).strip()[:400]; x["by_ear"] = t
+                if len(x.get("talk") or []) == 1: q = x["talk"][0]; q["said0"], q["said"] = q["said"], "" if t == "-" else t
+            except Exception as e: x["by_ear_err"] = (type(e).__name__ + ": " + str(e))[:120].replace(key or "\0", "KEY")
+    ts = [threading.Thread(target=work, daemon=True) for _ in range(par)]
+    for t in ts: t.start()
+    for t in ts: t.join()
+    return res
+
+def judge(pairs, key, model, post=None):
+    """Dec 23: which of two kept recordings sounds more like a Cairene (a listening model; every other pair the other way round, so the
+    place doesn't decide). pairs: [[case a, case b]…] → [{a, b, egyptian: [a, b], clear, natural, better: "a" | "b" | "=", why}]"""
+    go = _asker(model, key)
     out = []
     for n, (a, b) in enumerate(pairs[:12]):
         with _st["lock"]: sa, sb = _st["rec"].get(a), _st["rec"].get(b)
@@ -316,8 +358,9 @@ def cmd(what, key, repo):
         try:
             with urllib.request.urlopen(f"https://raw.githubusercontent.com/{repo}/{m.group(1)}/farida/tests/bench/{m.group(2)}.json?t={int(time.time())}", timeout=30) as r: job = json.loads(r.read(8 << 20))
             run(job, key, m.group(3) or "")
+            if job.get("hear"): listen(_st["res"], key, job.get("judge_model") or EARS)
             if job.get("judge"):
-                v = judge(job["judge"], key, job.get("judge_model") or ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"])
+                v = judge(job["judge"], key, job.get("judge_model") or EARS)
                 with _st["lock"]: _st["judge"] = v
         except Exception as e:
             with _st["lock"]: _st.update(err=(type(e).__name__ + ": " + str(e))[:160].replace(key, "KEY"), of=_st["done"])
