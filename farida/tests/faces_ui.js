@@ -239,6 +239,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await page.evaluate(() => { const o = Faces.people[0]; o.seen_at = Date.now() / 1000 - 31 * 60; Faces.S.greet[o.id] = Date.now() - 31 * 60000; });
   let n0 = await greets(page);
   const w0 = await opens(page), a0 = await page.evaluate(() => window.__starts.length);
+  await page.evaluate(() => FaridaPlug.later('waits', '(حاجة مستنية نداه)', 3600000));   // (his morning line waits like this: it isn't said after a hello nobody answered)
   await hold(page, [[OWNER, 500]], 900);
   check(await page.evaluate(() => Face.expression === 'joy'), 'his face → joy: ' + await page.evaluate(() => Face.expression));
   await page.waitForTimeout(1500);
@@ -251,6 +252,8 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await page.waitForFunction(() => Talk.state === 'idle', null, { timeout: 12000 }).catch(() => {});
   check(await page.evaluate(() => Talk.state === 'idle' && Talk.S.lastEnd === 'no reply') && (await asked(page)).length === k.length,
     'nobody answers her hello: she stays quiet and it closes: ' + await page.evaluate(() => Talk.state + ' ' + Talk.S.lastEnd));
+  check(await page.evaluate(() => JSON.stringify(FaridaPlug.peekLater(true)).includes('حاجة مستنية نداه')), 'what waits for his call still waits after it');
+  await page.evaluate(() => FaridaPlug.dropLater('waits'));
   await page.evaluate(() => Talk.close('test'));
   await leave(page);
   await page.evaluate(() => { Faces.people[0].seen_at = Date.now() / 1000 - 40 * 60; });   // away long, but greeted 1 min ago

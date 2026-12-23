@@ -2006,6 +2006,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     · Her clock or weather up: the cameras come over it. It waits for a talk, a drawing, a game, a timer's card. Asleep at night / in the dark: she stays asleep (as before); asleep by
       day: they come up over her sleep and she isn't woken. Away from home: stills only, with his face, as before.
     · She is asked for «آخر حد» while an event is on: the live cameras; after it: the split screen. Heartbeat `sn`: g got, l live, m split screens, v clips, s stills, c cards, f failed.
+    · In the same build: after a hello of hers that nobody answered she says nothing more (his morning line used to follow it: «صباح الخير» twice);
+      what waits for his call keeps waiting. Test: `faces_ui.js` 3.
     24.47 (versionCode 72, Dec 23, he said «شوف بتقفل لوحدها ليه و حل المشكله دي . / عشان بعد كده تشتغل كويس بالليل وانت بتطورها و ماقفلش منك» and
       «ال app نفسه كان مقفول»): SHE NEVER STAYS CLOSED, whatever ends her. Tried on an Android 10 machine: killed (screen on / off), her page's
       process killed twice, three crashes in a row, two native falls in a minute, frozen, the tablet restarted, a new build: back in front in 2-28 s.

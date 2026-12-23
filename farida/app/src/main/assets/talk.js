@@ -1074,7 +1074,7 @@
     eyes(); dot(S.gated ? "listen" : "cloud"); tl("open-" + (o.gated ? "gated" : String(why0 || "speech").replace(/[^a-z]+/g, "-")));
     let wm = S.warm; const take = !!(wm && wm.ok !== false && !S.gated && !re);
     if (wm && !take) dropWarm("not taken"); else if (take) S.warm = null;
-    const later = S.gated || re || S.test ? "" : laterText(plug);   // what waited for her name: said after his first ask is answered
+    const later = S.gated || re || S.test || why0 === "greet" ? "" : laterText(plug);   // what waited for her name: said after his first ask is answered (never after a hello of her own that nobody answered: it waits for his next call)
     S.ready = take;
     try { NAT && NAT.audioMode && NAT.audioMode(true); } catch (e) {}
     const t0 = Date.now(), redo = re && o.redo || null, resume = re && S.handle && Date.now() - S.handleAt < HANDLE_MS && !inWords(voices()[0]) ? S.handle : "";
