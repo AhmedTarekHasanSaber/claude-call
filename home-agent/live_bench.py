@@ -169,7 +169,7 @@ def run_case(case, clips, setups, key, connect=None):
                     if r["first"] is None and go["t"] is not None: r["first"] = ms() - go["t"]
                     r["audio_s"] = round(r["audio_s"] + len(d) * 3 / 4 / 48000, 2); last = time.time()
                     if case.get("rec") and len(snd) < REC_S * 48000: snd += base64.b64decode(d)
-                    if case.get("trace") and r.get("talk"): q = r["talk"][-1]; q["a_ms"] = q.get("a_ms", 0) + int(len(d) * 3 / 4 / 48); q.setdefault("a0", ms() - q["at"]); q["a1"] = ms() - q["at"]   # her sound so far (ms); when its first and last piece came
+                    if case.get("trace") and r.get("talk"): q = r["talk"][-1]; q["a_ms"] = q.get("a_ms", 0) + int(len(d) * 3 / 4 / 48); (q.setdefault("p", []) if len(q.get("p") or []) < 10 else []).append([ms() - q["at"], int(len(d) * 3 / 4 / 48)]); q.setdefault("a0", ms() - q["at"]); q["a1"] = ms() - q["at"]   # her sound so far (ms); when its first and last piece came
                 elif p.get("text"): r["ev"].append([ms(), "part text: " + p["text"][:80]])
             if (sc.get("inputTranscription") or {}).get("text") and not st_["said"]: st_["said"] = True; r["ev"].append([ms(), "his words"])
             if (sc.get("inputTranscription") or {}).get("text"):
