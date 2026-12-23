@@ -1982,6 +1982,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.44 (versionCode 69, the same night, before six): WHAT THE RULES MUST LEAVE TO HER. Three people who had not seen the rules (a small child, a mother
+      with a grandmother, a father with his friends) said about 800 everyday sentences to `sure.js` / `looks.js`; 79 were taken wrongly and are kept as a list in
+      `sure_test.js` / `looks_test.js`. «عايز ألعب بالعربية» started rock-paper-scissors; «نامي يا بنتي» said to the daughter closed her eyes; «العروسة نايمة»
+      got «أنا صاحية»; «على فكرة التلفزيون ده قديم» and «علي كلمني على الماتش» went to the house as «raise»; «العشا عندنا محشي» got the hour of a prayer; «انسي الحكاية
+      دي» would have emptied her memory; «اتحرقت في البورصة» got an ambulance. `OTHER` = said to somebody else («يا بنتي», «يا سلمى»), never her face, bed or
+      memory. A NEW RULE is first said against that list and against a page of everyday sentences; when in doubt it stays silent and she answers alone.
+    · «قولي لماما إنه ضربني» = she says who says it, not «ضربني» as if she had been hit; «وطيها» after a channel is the TV; an air conditioner has no sound to turn.
     24.43 (versionCode 68, the same night, read line by line from four new sets of talks, one of them a small child's own words):
     · RIDDLES (`RIDDLES`, `riddle`, `guess` in `sure.js`): asked for one she said «هقولك فزورة» and told none, or gave an answer that wasn't the
       riddle's. Ten of them with their answers are on the tablet: she tells one as it is, a wrong guess gets «قرّبت، فكّر تاني», the third the

@@ -230,6 +230,7 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   animals' sounds spelled out (`cry`), the desk's words (`NEEDS`), counters `grd`. How far she hears: AGREEMENTS 24.42.
   24.43 (build 68): riddles with their answers (`riddle` / `guess`), her looks acted as hers (`ACT` in looks.js), «والفيل؟» after the lion (`criesToo`),
   «مين فينا أطول» (`whom`), a song or a story asked for is never met with silence (`toHer` in talk.js), a leaked example sentence (`LEAK` in tail.js).
+  24.44 (build 69): 79 everyday sentences the rules took wrongly now go to her alone (`OTHER`, `NOTORDER`, `FIGURE`; the list is in `sure_test.js`).
 - Goodbye = her eyes close, her name = they open (he said Dec 19): HIS goodbye that she answered (24.39), or
   ~9 s of quiet after her last word (`S.idleMs`; he said «لما اسكت تقفل الكلام عشان توفر وقت دقايق الكلام») close the
   session and she SLEEPS (`Face.mode("asleep")`, `Face.dozing`: a face or a sound doesn't open them); her name or a tap
