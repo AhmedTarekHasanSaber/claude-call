@@ -211,7 +211,7 @@
     for (let i = 0; i < l.length; i++) {
       const a = numAt(l, i); if (!a) continue; const j = i + a[1], op = Object.prototype.hasOwnProperty.call(OPS, l[j]) ? l[j] : "", b = op ? numAt(l, j + 1) : null, plusAnd = !op && l[j] && /^و/.test(l[j]) && one(l[j].slice(1)) != null ? one(l[j].slice(1)) : null;
       const rest_ = l.slice(0, i).concat(b ? l.slice(j + 1 + b[1]) : l.slice(j + 1)); if (!rest_.every((x) => SUMWORD.test(x))) return "";
-      const r = b ? OPS[op](a[0], b[0]) : plusAnd != null && rest_.length ? a[0] + plusAnd : NaN; return Number.isInteger(r) && r >= 0 && r < 500 ? "الإجابة " + num(r) + ". قوليهاله في جملة كاملة ومتغيّريش الرقم." : "";
+      const r = b ? OPS[op](a[0], b[0]) : plusAnd != null && rest_.length ? a[0] + plusAnd : NaN; return Number.isInteger(r) && r >= 0 && r < 500 ? "قوليله في جملة إن الإجابة " + num(r) + "." : "";
     }
     return "";
   }
