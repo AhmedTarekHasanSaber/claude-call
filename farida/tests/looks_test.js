@@ -25,6 +25,6 @@ for (const t of ["ارسميلي وش قطة", "ارسمي قلب", "صورين�
 const src = (f) => fs.readFileSync(path.join(A, f), "utf8"), talk = src("talk.js"), face = src("face.js"), fx = src("fx.js");
 const runs = talk.slice(talk.indexOf("  const FACES = {"), talk.indexOf("  };", talk.indexOf("  const FACES = {")));
 for (const s of L.styles) { n++; if (!new RegExp("\\b" + s + ": \\[").test(runs) && !new RegExp("\\b" + s + "\\b\\s*[:(\"]").test(face) && !new RegExp("\\b" + s + "\\b\\s*[:(\"]").test(fx)) bad.push("no page knows the look «" + s + "»"); }
-n++; if (!/لوحده/.test(L.note(L.of("اضحكي"))) || !/نكتة/.test(L.note(L.of("ضحكيني"))) || !/حاسس/.test(L.note(L.of("أنا زعلانة"))) || L.note(null) !== "") bad.push("the line for Google");
+n++; if (!/إنتي بتضحكي/.test(L.note(L.of("اضحكي"))) || !/إنتي زعلانة/.test(L.note(L.of("اعملي وش زعلان"))) || !/لوحده/.test(L.note(L.of("اغمزي"))) || !/نكتة/.test(L.note(L.of("ضحكيني"))) || !/حاسس/.test(L.note(L.of("أنا زعلانة"))) || L.note(null) !== "") bad.push("the line for Google");
 for (const b of bad) console.log(" - " + b);
 console.log(bad.length ? bad.length + " of " + n + " failed" : "no errors (" + n + " checks)"); process.exit(bad.length ? 1 : 0);

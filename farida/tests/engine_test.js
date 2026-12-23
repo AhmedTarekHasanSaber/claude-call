@@ -373,6 +373,11 @@ it("called «يا فريدة» she never stays quiet: told once to answer; with 
   const s = call(W, "يا فريدة بابا نايم", 1300, -30, { sure: true }); await W.run(6000); ok(/ده ليكي/.test(W.back || ""), "told: " + W.back); ok(W.aloud(s.to).n > 0, "she answers"); same(W.S.quietN || 0, 0, "not counted as quiet");
   const n = W.aloud(s.to).last; W.say("هات المفتاح من على الترابيزة", 1400, -31); await W.run(5000); same(W.aloud(n + 1).n, 0, "their own talk: her silence stands");
 }, ["words"]);
+it("a song, a story, a riddle asked for in a talk is hers with no name in it; «يا ماما احكيلي» isn't (24.43)", async () => {
+  const W = await home(); W.G.answer = (t, ws, k) => (k ? { ms: 700, tools: [{ name: "stay_quiet", args: {} }], sec: 0 } : { words: "الشمس طلعت والجو حلو.", ms: 900, sec: 1.4 }); W.G.toolBack = (fr) => { W.back = JSON.stringify(fr); return /ده ليكي/.test(W.back) ? { words: "حاضر، نغني واحدة تانية.", ms: 400, sec: 1.4 } : { ms: 200, sec: 0 }; };
+  const s = call(W, "يا فريدة غنيلي أغنية", 1300, -30, { sure: true }); await W.run(6500); let n = W.aloud(s.to).last; W.say("لأ أغنية ماما زمنها جاية", 1300, -31); await W.run(5500); ok(/بيكلموكي إنتي/.test(W.back || ""), "told: " + W.back); ok(W.aloud(n + 1).n > 0, "she answers");
+  W.back = ""; n = W.aloud(s.to).last; W.say("يا ماما احكيلي حدوتة", 1300, -31); await W.run(5000); ok(!/ده ليكي/.test(W.back || ""), "to mum"); same(W.aloud(n + 1).n, 0, "to mum: her silence stands");
+}, ["words"]);
 it("«يا فريدة نامي»: she says good night and her eyes close; «اسكتي» = silence, not told to answer", async () => {
   let W = await home(); W.G.answer = () => ({ words: "تصبحوا على خير.", ms: 900, sec: 1.4 }); let s = call(W, "يا فريدة نامي", 1100, -30, { sure: true }); await W.run(9000);
   ok(W.aloud(s.to).n > 0, "good night"); same([W.S.state, W.S.asleep, W.S.lastEnd], ["idle", true, "goodbye"], "asleep");

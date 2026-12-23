@@ -68,6 +68,10 @@
   /** her name in a transcript: فريدة / فريده / فاريدة / فريد (his male voice), Farida / Fareeda / Frida / Farid.
    *  Build 23: with «يا» in front the NAS's ears may write it short or bent (يا فردة / يافريده / يا فارده, ya freda), so
    *  «يا» + ف-ر-د counts; a bare فرد / أفراد / فردة (a word of its own) doesn't. */
+  // words that are hers whatever she thinks: her name in them, or what is only ever asked of her («غنيلي»، «لأ أغنية تانية»، «قوليلي الحل»), unless it is
+  // to somebody by name («يا ماما احكيلي…»). Read Dec 23 in a small child's talks: she chose silence for 2 of 75 such lines
+  const HERS = / (?:غنيلي|غنيلنا|غني|احكيلي|احكيلنا|ارسمي|ارسميلي|العبي|قوليلي|قوليلنا|كملي|فزوره|الفزوره|فوازير|حدوته|الحدوته|نكته|النكته|اغنيه|الاغنيه|كرتون|كارتون) /;
+  const toHer = (x) => { const t = " " + norm(x).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim() + " "; return / يا فريده /.test(t) || (HERS.test(t) && t.trim().split(" ").length <= 7 && !/ يا (?!فريده )\S|^ (?:ماما|بابا|تيته|تيتا|جدو|خالتو|عمتو|عمو|خالو) /.test(t)); };
   const norm = (t) => String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
   const nameIn = (t) => { const s = norm(t); return /فا?ريد/.test(s) || /(^|[^\u0600-\u06FF])يا ?ف[اي]?ر[اي]?د/.test(s) ||
     /\b(farida|fareeda|fareda|faridah|frida|frieda|freeda|fryda|fareedah|farid|fareed|faried)\b/.test(s) || /\bya ?f[aeiy]{0,2}r[aeiy]{0,2}d/.test(s); };
@@ -2275,7 +2279,7 @@
   const GAMES = ["play", "make_faces", "rps", "hide_seek", "count_fingers", "tictactoe", "draw_with_me", "cartoon"];
   async function runTool(fc) {
     // «يا فريدة بابا نايم»: called by her name she always answers something (Dec 23: she kept quiet on it), told so once
-    if (fc.name === "stay_quiet" && S.cur && !S.cur.noQuiet && / يا فريد[هة] /.test(" " + norm(S.cur.asked || "") + " ") && !/اسكت|سكوت|هشش?|هسس?|ششش?|بطلي|كلميش|كفايه|خلاص| بس | وقفي /.test(" " + norm(S.cur.asked) + " ")) { S.cur.noQuiet = true; tl("noquiet"); return { result: "لأ، ده ليكي: نادوا عليكي باسمك. ردّي عليهم دلوقتي بصوتك في جملة واحدة كاملة." }; }
+    if (fc.name === "stay_quiet" && S.cur && !S.cur.noQuiet && toHer(S.cur.asked) && !/اسكت|سكوت|هشش?|هسس?|ششش?|بطلي|كلميش|كفايه|خلاص| بس | وقفي /.test(" " + norm(S.cur.asked) + " ")) { S.cur.noQuiet = true; tl("noquiet"); return { result: "لأ، ده ليكي: " + (/ يا فريده /.test(" " + norm(S.cur.asked) + " ") ? "نادوا عليكي باسمك" : "بيكلموكي إنتي") + ". ردّي عليهم دلوقتي بصوتك في جملة واحدة كاملة." }; }
     if (fc.name === "stay_quiet" || fc.name === "end_call" || fc.name === "reply_house") { if (fc.name === "stay_quiet") { quiet("stay"); if (S.cur && S.cur.askN != null && S.live && S.live.spoke) { S.cur.hushed = S.cur.askN; endHere(S.live); } } return { result: "ok، وماتقوليش حاجة.", scheduling: "SILENT", mute: true }; }   // the code ends a talk, not the model (Dec 22: no goodbyes nobody asked for)
     if (GAMES.includes(fc.name)) S.playAt = Date.now();   // a game: he gets more time to answer
     const said = fc.name; fc = T() && T().unfold ? T().unfold(fc) : fc;   // her 13 short tools → the handlers they stand for

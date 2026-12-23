@@ -65,7 +65,9 @@
     if (/ (?:مش|ولا|مكنتش|ماكنتش) (?:بحبك|بحبكم|مبسوط|مبسوطه|فرحان|فرحانه|زعلان|زعلانه|متضايق|متضايقه|مضايق|مضايقه|حزين|حزينه) /.test(t)) return null;   // «أنا مش زعلان»: not the look of it
     const f = FEEL.find((x) => x[1].test(t)); return f ? { style: f[0], ask: false } : null;
   }
-  /** what Google's voice is told with his words: her face does it by itself */
-  const note = (l) => (!l ? "" : l.say ? l.say : l.ask ? "(وشك بيعملها دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" : "(وشك حاسس معاه لوحده. ردّي بالكلام وبس.)");
+  /** what Google's voice is told with his words: her face does it by itself. A look that is a mood is said to be HERS: told only «your face is making it»
+   *  she asked HIM «مالك زعلان ليه؟», «شكلك متعصب أوي» after «اعملي وش زعلان» (Dec 23: 5 of 5) */
+  const ACT = { sad: "زعلانة", angry: "متعصبة", scary: "مرعبة", surprised: "متفاجئة", sleepy: "نعسانة", happy: "فرحانة", giggle: "بتضحكي", shy: "مكسوفة", yawn: "نعسانة", dizzy: "دايخة" };
+  const note = (l) => (!l ? "" : l.say ? l.say : l.ask && ACT[l.style] ? "(وشك إنتي اللي بيعملها دلوقتي وهو بيتفرج عليكي: إنتي " + ACT[l.style] + ". مثّليها بصوتك في جملة صغيرة عن نفسك.)" : l.ask ? "(وشك بيعملها دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" : "(وشك حاسس معاه لوحده. ردّي بالكلام وبس.)");
   W.FaridaLooks = { of, flat, note, styles: [...new Set(ASK.concat(FEEL).map((x) => x[0]))] };
 })(typeof window === "undefined" ? globalThis : window);
