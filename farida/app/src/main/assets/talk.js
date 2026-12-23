@@ -780,8 +780,8 @@
       if (S.waitAt) S.waitAt = Date.now();
     }
     // Dec 23: a joke told, then her stay_quiet, then a game nobody asked for and «ها أحط فين؟» to herself, a tool after a tool: once she chose to be
-    // quiet, or at the fourth round of tools of one ask, nothing more runs and nothing more is heard of this answer
-    const over = u && k != null && (u.hushed === k || (u.rounds = u.roundsOf === k ? (u.rounds || 0) + 1 : 1) > 3); if (u) u.roundsOf = k;
+    // quiet, or at the ninth round of tools of one ask (a loop: a drawing takes a few), nothing more runs and nothing more is heard of this answer
+    const over = u && k != null && (u.hushed === k || (u.rounds = u.roundsOf === k ? (u.rounds || 0) + 1 : 1) > 8); if (u) u.roundsOf = k;
     if (over) { tl("enough"); S.enough = (S.enough || 0) + 1; endHere(live); sendJs(live, { toolResponse: { functionResponses: calls.map((fc) => Object.assign({ id: fc.id, name: fc.name, response: { result: "كفاية كده: ماتقوليش حاجة تاني دلوقتي." } }, anytime(live) ? { scheduling: "SILENT" } : {})) } }); return; }
     S.toolBusy = (S.toolBusy || 0) + 1; if (u) u.tools += calls.length; tl("tool");
     let out = [];

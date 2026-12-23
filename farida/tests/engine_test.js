@@ -379,11 +379,11 @@ it("«يا فريدة نامي»: she says good night and her eyes close; «اس
   W = await home(); W.G.answer = () => ({ ms: 700, tools: [{ name: "stay_quiet", args: {} }], sec: 0 }); W.G.toolBack = (fr) => { W.back = JSON.stringify(fr); return { ms: 200, sec: 0 }; }; s = call(W, "يا فريدة اسكتي", 1100, -30, { sure: true }); await W.run(6000);
   ok(!/ده ليكي/.test(W.back || ""), "«اسكتي»: " + W.back); same(W.aloud(s.to).n, 0, "silence");
 }, ["words"]);
-it("a joke, then her stay_quiet, then a game nobody asked for: nothing after her choice runs or is heard; and never a fourth round of tools", async () => {
+it("a joke, then her stay_quiet, then a game nobody asked for: nothing after her choice runs or is heard; and tools never go round and round", async () => {
   let W = await home(), n = 0; const ran = []; W.win.Rps = { n: 0, start: () => { ran.push("rps"); return "ok"; }, on: () => false };
   W.G.answer = () => ({ words: "مرة واحد صعيدي قلع هدومه.", ms: 700, sec: 2, tools: [{ name: "stay_quiet", args: {} }], toolMs: 1500 }); W.G.toolBack = () => (++n < 6 ? { words: "ماشي، إكس عليك الدور.", ms: 300, sec: 1.2, tools: [{ name: "play", args: { game: "rps", action: "start" } }] } : { ms: 200, sec: 0 });
   let s = call(W, "فريدة قولي لصاحبي نكتة", 1500, -30, { sure: true }); await W.run(12000); const a = W.aloud(s.to); ok(a.n > 0 && a.last - a.first < 2600, "the joke, and not a word after it: " + Math.round(a.last - a.first)); same(ran.length, 0, "no game");
-  W = await home(); n = 0; W.G.answer = () => ({ ms: 500, tools: [{ name: "house_status", args: {} }], sec: 0 }); W.G.toolBack = () => (++n < 9 ? { ms: 300, tools: [{ name: "house_status", args: {} }], sec: 0 } : { ms: 200, sec: 0 });
+  W = await home(); n = 0; W.G.answer = () => ({ ms: 500, tools: [{ name: "house_status", args: {} }], sec: 0 }); W.G.toolBack = () => (++n < 14 ? { ms: 300, tools: [{ name: "house_status", args: {} }], sec: 0 } : { ms: 200, sec: 0 });
   s = call(W, "فريدة إيه أخبار البيت", 1400, -30, { sure: true }); await W.run(12000); ok(W.S.enough >= 1, "stopped: " + W.S.enough + " after " + n);
 }, ["words"]);
 it("«وطيه شوية» after the TV, then «كمان»: the whole request it means goes to the house, her name not said again", async () => {

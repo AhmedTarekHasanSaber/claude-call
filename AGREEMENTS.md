@@ -1999,7 +1999,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       sent them to the house; at «كلّمي ماما» she was sorry she can't call anybody. Never sent to the house (`FaridaSure.told`).
     · «بابا نايم» = her loudness a step lower for two hours, then back (`faridaNap`); «يا فريدة نامي» = like his goodbye: good night, eyes closed.
     · Called «يا فريدة» she never stays quiet (but for «اسكتي»): her `stay_quiet` is answered once «ده ليكي». After her own choice to be quiet,
-      or at the fourth round of tools of one ask, nothing more of that answer runs or is heard (`S.enough`): she once went on playing alone.
+      or at the ninth round of tools of one ask, nothing more of that answer runs or is heard (`S.enough`): she once went on playing alone.
     · A SHORT LINE THAT LEANS ON THE ONE BEFORE IT is read as the whole question or request it means: «والعشا؟» after the maghrib, «وبعد بكرة؟»
       after the weather, «والعيد؟» after Ramadan (`sure.js` `lean`, 90 s); «وطيه شوية» after the TV was spoken of and «كمان» after a volume request
       (`short`), her name not said again. Left to her she worked the time of the prayer out herself (wrong) and asked «توطي إيه؟».
