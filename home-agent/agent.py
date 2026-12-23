@@ -6415,6 +6415,69 @@ def unames_probe_once():
         ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "unames", "part": i // 3400, "out": out[i:i + 3400]})
         time.sleep(3)
 
+def usage_why_probe_once():
+    """Dec 23 he said the top of «البرامج» is unclear («Google (حاجات تانية)» 28 GB, «لسه مش متصنف» 13 GB, «Legend Next (مش
+    واضح)», «Amazon / AWS»): «ابذل مجهود اكبر فتصنيف الاستهلاك عشان اعرف ايه سبب السحب». Once, read-only: the addresses
+    behind the unclear names of the last 2 days summed over the house (names, owner, how many devices), the router's own
+    app guesses for the same days, and which devices ask DNS elsewhere. /data/usage_why.txt, -diag probe «usage-why»."""
+    mark = "/data/usage_why_1223"
+    if os.path.exists(mark): return
+    time.sleep(200)
+    out = ""
+    try:
+        un = json.load(open(USAGE_NAMES)); ipn = json.load(open(IP_NAMES))
+        try: us = json.load(open(USAGE))
+        except (OSError, ValueError): us = {}
+        try: nm = _usage_names_cached() or {}
+        except Exception: nm = {}
+        days = sorted(un.get("gip", {}))[-2:]
+        per, devs = {}, {}
+        for day in days:
+            for m, d in un["gip"][day].items():
+                for ip, b in d.items(): per[ip] = per.get(ip, 0) + b; devs.setdefault(ip, set()).add(m)
+        tot = sum(per.values())
+        out += f"== unclear addresses {days} total {tot / 1e9:.1f} GB, {len(per)} addresses\n"
+        for ip, b in sorted(per.items(), key=lambda x: -x[1])[:45]:
+            n = (ipn.get(ip) or ["", "", ""])[:3]
+            out += f"{ip} {b / 1e6:.0f}MB d{len(devs[ip])} {_label(ipn.get(ip) or ['', '', '', 0])} | {n[0]} | {n[1]} | {n[2][:40]}\n"
+        # by owner (network) and by reverse-name domain: where the unclear bytes go
+        own, dom = {}, {}
+        for ip, b in per.items():
+            n = ipn.get(ip) or ["", "", ""]
+            o = (n[2] or "?")[:30]; own[o] = own.get(o, 0) + b
+            r = ".".join((n[1] or "?").split(".")[-2:]); dom[r] = dom.get(r, 0) + b
+        out += "== by owner: " + ", ".join(f"{k} {v / 1e9:.1f}G" for k, v in sorted(own.items(), key=lambda x: -x[1])[:15]) + "\n"
+        out += "== by reverse name: " + ", ".join(f"{k} {v / 1e9:.1f}G" for k, v in sorted(dom.items(), key=lambda x: -x[1])[:15]) + "\n"
+        # the router's own guesses (Traffic Analyzer) for the same days, over the house
+        ta = {}
+        for day in days:
+            for m, d in (us.get("apps", {}).get(day) or {}).items():
+                for k, b in d.items(): ta[k] = ta.get(k, 0) + b
+        out += "== router app guesses: " + ", ".join(f"{k} {v / 1e9:.2f}G" for k, v in sorted(ta.items(), key=lambda x: -x[1])[:30]) + "\n"
+        # per device: total vs named (the «لسه مش متصنف» part) and its biggest unclear label
+        for day in days:
+            for m, labs in (un.get("days", {}).get(day) or {}).items():
+                t = sum((us.get("days", {}).get(day, {}).get(m) or [0, 0]))
+                named = sum(labs.values())
+                if t < 3e8: continue
+                unc = sorted(((k, v) for k, v in labs.items() if _unclear(k)), key=lambda x: -x[1])[:3]
+                out += f"== {day} {nm.get(m, m)}: total {t / 1e9:.2f}G named {named / 1e9:.2f}G unclear " + ", ".join(f"{k} {v / 1e9:.2f}G" for k, v in unc) + "\n"
+    except Exception as e: out += f"\n== local: {e}"
+    try:
+        r = subprocess.run(["ssh", "router", "ip=$(nvram get lan_ipaddr); grep -E ' dport=(53|853) ' /proc/net/nf_conntrack | "
+                            "awk -v r=$ip '{ s=\"\"; d=\"\"; for (i=1;i<=NF;i++) { if ($i ~ /^src=/ && s==\"\") s=substr($i,5); else if ($i ~ /^dst=/ && d==\"\") d=substr($i,5); "
+                            "if ($i ~ /^dport=/ && p==\"\") p=substr($i,7) } if (d != r) print s, d, p; p=\"\" }' | sort | uniq -c | sort -nr | head -20"],
+                           capture_output=True, text=True, timeout=60)
+        out += "== dns elsewhere (count src dst port)\n" + r.stdout
+    except Exception as e: out += f"== router: {e}\n"
+    out = _mask(out)
+    try: open("/data/usage_why.txt", "w").write(out)
+    except OSError: pass
+    open(mark, "w").write(time.ctime())
+    for i in range(0, min(len(out), 17000), 3400):
+        ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "usage-why", "part": i // 3400, "out": out[i:i + 3400]})
+        time.sleep(3)
+
 def ddns_probe_once():
     """Dec 12: he wants the app to reach the NAS from outside without ntfy (ntfy shut the house out after 250 posts),
     through the router's free ASUS DDNS name and one forwarded port. Before changing anything: read-only look at what
@@ -13556,6 +13619,7 @@ if __name__ == "__main__":
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
+    threading.Thread(target=usage_why_probe_once, daemon=True).start()   # Dec 23: what is behind the unclear names (read-only)
     threading.Thread(target=tv_home_probe_once, daemon=True).start()   # Dec 15: the home screen's cards (Prime)
     threading.Thread(target=sound_probe_once, daemon=True).start()   # Dec 16: why the tiles are silent
     threading.Thread(target=plex_probe_once, daemon=True).start()   # Dec 15: his Plex for «continue watching»
