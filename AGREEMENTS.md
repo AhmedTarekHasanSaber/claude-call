@@ -2000,6 +2000,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     · «بابا نايم» = her loudness a step lower for two hours, then back (`faridaNap`); «يا فريدة نامي» = like his goodbye: good night, eyes closed.
     · Called «يا فريدة» she never stays quiet (but for «اسكتي»): her `stay_quiet` is answered once «ده ليكي». After her own choice to be quiet,
       or at the fourth round of tools of one ask, nothing more of that answer runs or is heard (`S.enough`): she once went on playing alone.
+    · A SHORT LINE THAT LEANS ON THE ONE BEFORE IT is read as the whole question or request it means: «والعشا؟» after the maghrib, «وبعد بكرة؟»
+      after the weather, «والعيد؟» after Ramadan (`sure.js` `lean`, 90 s); «وطيه شوية» after the TV was spoken of and «كمان» after a volume request
+      (`short`), her name not said again. Left to her she worked the time of the prayer out herself (wrong) and asked «توطي إيه؟».
     · `names_test.js`: two functions of one name in a file (the last one wins without a word; it broke her answers with no internet for an hour).
     · Measured on whole talks nobody had tuned her on (set i): build 65's first form 67 of 81, with the everyday lines 86 of 90.
     24.39 (versionCode 64, the night of Dec 22; he said «فريده بتتكلم من غير ماحد ينادي اسمها / ولما نناديها متردش او تتاخر فالرد /

@@ -159,6 +159,8 @@
     [(t, w) => w.length <= 9 && / (?:النور|الكهربا|الكهرباء|كهربا) (?:\S+ )?(?:قطع|قطعت|مقطوع|مقطوعه|قاطع|قاطعه|راح|راحت|فصل|فصلت) /.test(t) && !/ (?:كان|امبارح|لما|لو|ليه|امتي) /.test(t), () => "النور قاطع في البيت وإنتي شغالة على بطارية التابلت: طمّنيهم في جملة إنك معاهم، من غير أدوات."],
     [(t, w) => w.length <= 6 && / فين (?:بابا|ماما|تيته|جدو|اخويا|اختي|عمو|خالو|خالتو|طنط) /.test(t), () => "إنتي بتشوفي بس اللي واقف قدام التابلت: لو مش قدامك قولي إنك مش شايفاه دلوقتي وخليه ينادي عليه. ماتخمّنيش مكانه، ومن غير أدوات."],
     [(t, w) => w.length <= 9 && / مين (?:هو |هي )?(?:رئيس|ملك|رييس|وزير|رئيسه|ملكه) /.test(t) || / (?:رئيس|رييس|ملك) (?:\S+ ){1,2}(?:اسمه ايه|مين) /.test(t), (t) => / (?:رئيس|رييس) (?:جمهوريه )?(?:مصر|بلدنا) /.test(t) && !/ (?:وزرا|وزراء|كان|قبل|اول) /.test(t) ? "رئيس مصر عبد الفتاح السيسي: قوليها في جملة." : "جاوبي باللي تعرفيه إنتي: الاسم على طول في جملة. مفيش بحث ولا إنترنت عندك."],
+    [(t, w) => w.length <= 8 && (/ (?:حد|مين) (?:اللي )?(?:علي|ع) الباب /.test(t) || / (?:الجرس|جرس الباب|الباب) (?:بيرن|رن|بيخبط|خبط) /.test(t)), () => "وريهم الكاميرات على شاشتك إنتي بالأداة دلوقتي، وقولي في جملة إن الكاميرا قدامهم يشوفوا مين."],
+    [(t, w) => w.length <= 8 && / (?:النت|الانترنت|الواي فاي|النت) (?:\S+ )?(?:مقطوع|قاطع|قطع|فصل|فاصل|واقع|وقع|مش شغال|مابيشتغلش|مبيشتغلش) /.test(t) && !/ (?:كان|امبارح|ليه|لما|لو|لو|امتي) /.test(t), () => "النت واصل عندك إنتي دلوقتي (إنتي بتردّي بيه): قوليلهم كده في جملة، وإنهم يقفلوا الواي فاي ويفتحوه على الجهاز اللي مش شغال."],
     [(t) => bed(t), () => "بيقولولك نامي: ردّي في جملة ناعسة فيها «تصبحوا على خير»."],
     [(t, w) => w.length <= 7 && / (?:العشا|الغدا|الفطار|الاكل|السحور) (?:جاهز|جهز|اتحط|على السفره|علي السفره) /.test(t), () => "الأكل جاهز ليهم هم: قوليلهم بالهنا والشفا بطريقتك في جملة. إنتي مابتاكليش."],
     [(t) => naps(t), () => "حد نايم: قولي بهدوء في جملة إنك هتوطّي صوتك عشان مايصحاش."],
@@ -182,7 +184,16 @@
   const ITEM = / (?:ال|لل|عال|بال)?(?:تلفزيون|تليفزيون|تلفزيونات|نور|انوار|اضاءه|لمبه|لمبات|اباجوره|تكييف|مكيف|مروحه|سخان|دفايه|راديو|يوتيوب|نتفليكس|بليكس|شاهد|قناه|قنوات|مسلسل|اغنيه|اغاني|قران|موسيقي|مزيكا|لابتوب|لاب|لاب توب|ماك|كمبيوتر|بلوتوث|ستاره|شاشه) | ياسمينا | mbc | cbc | سي بي سي | ام بي سي /;
   const HEAD = new RegExp("^(?: (?:يا|فريده|لو|سمحتي|سمحت|من|فضلك|بليز|ممكن|طب|طيب|يلا|بقي|بقا|معلش|حبيبتي))* " + VERB + " "), NOHOUSE = / (?:راوتر|روتر|سيرفر|nas|ناس|نت|انترنت|واي|وايفاي|كاميرا|كاميرات|الكاميرات|الكاميرا|كرتون|كارتون|صوتك|وشك|عينيكي|شاشتك|عندك|تابلت|التابلت|مش|بلاش|ليه|ازاي|ايه|امتي|مين|كام|هو|هي|قال|قالت|بيقول|بتقول|فاضل|نسيت|مكتب|المكتب|باب|الباب|موبايل|الموبايل|بعد|كمان ساعه|كمان نص|الساعه|بتاعتك|بتاعك|لا|خلاص|سيبي|سيبيه|سيبيها|استني|ولا|اقولك|وبعدين|لو) /;
   /** his words when they are plainly one request for the house's own things, without her name and the polite words; or "" */
-  function house(text) {
+  function house(text, last, cmd) { return whole(text) || short(text, last, cmd); }
+  /** the thing of the house his words are about, as he said it («التلفزيون»), or "" */
+  function item(text) { const r = String(text).replace(/[«»"؟?!.،,]/g, " ").split(/\s+/), k = r.findIndex((x) => ITEM.test(flat(x))); return k < 0 ? "" : r[k].replace(/^(?:ع|ب)(?=ال)/, "").replace(/^لل/, "ال"); }
+  const THAT = /^(?: (?:يا|فريده|طب|طيب|لا|ايوه|ممكن|يلا|بس))* (وطي|علي|اقفلي|قفلي|شغلي|افتحي|اطفي|طفي|ولعي|غيري|وقفي|سكتي)(?:ه|ها|هم)((?: (?:شويه|كمان|بقي|خالص|اوي|تاني|خلاص|يا|فريده))*) $/, MORE = /^(?: (?:يا|فريده|طب|طيب|لا|ايوه|اه))* (?:كمان|كمان شويه|شويه كمان|كمان كمان|اكتر|اكتر شويه)(?: (?:يا|فريده|بقي))* $/;
+  /** «وطيه شوية» after the TV was spoken of, «كمان» after «وطي التلفزيون»: the whole request it means */
+  function short(text, last, cmd) {
+    const t = flat(text), m = t.match(THAT); if (m && last && !(m[1] === "علي" && !m[2] && / عليه\S* $/.test(t) && t.trim().split(" ").length > 1)) return ({ سكتي: "وطي" }[m[1]] || m[1]) + " " + last + (/ (?:شويه|كمان) /.test(m[2] + " ") ? " شوية" + (/ كمان/.test(m[2]) ? " كمان" : "") : / (?:خالص|اوي) /.test(m[2] + " ") ? " خالص" : "");
+    return cmd && MORE.test(t) && /^(?:وطي|علي|عليلي|وطيلي|توطي|تعلي)(?= )/.test(cmd) ? cmd.replace(/ (?:شوية|كمان).*$/, "") + " شوية كمان" : "";
+  }
+  function whole(text) {
     const t = flat(text).replace(/ (?:لو سمحت\S*|من فضلك|بليز)(?= )/g, ""), w = t.trim().split(" "); if (w.length < 2 || w.length > 12 || !HEAD.test(t) || !ITEM.test(t) || NOHOUSE.test(t)) return "";
     return String(text).replace(/[«»"؟?!.،,]/g, " ").replace(/\s+/g, " ").trim().replace(/^(?:(?:يا\s+)?فريد[ةه]|لو سمحتي|لو سمحت|من فضلك|بليز|ممكن|طب|طيب|يلا|بق[ىي]|معلش)(?:\s+|$)/g, "").replace(/^(?:(?:يا\s+)?فريد[ةه]|ممكن|لو سمحتي)\s+/, "").replace(/\s+(?:يا\s+)?فريد[ةه]$/, "").replace(/\s+(?:لو سمحتي|من فضلك|بليز)$/, "").trim();
   }
@@ -199,13 +210,33 @@
     const t = flat(text), w = t.trim().split(" "); if (w.length > 10 || NOTHERS.test(t)) return 0;
     const d = UP.some((x) => x.test(t)) ? 1 : DOWN.some((x) => x.test(t)) ? -1 : 0; return d && ALL.test(t) ? d * 9 : d;
   }
+  // ---- a short line that leans on the one before it («والعشا؟» after «المغرب إمتى», «وبعد بكرة؟» after the weather, «والعيد؟» after Ramadan): asked as the
+  //      whole question it means. Left to her she worked the prayer out herself and was wrong (Dec 23)
+  let prev = { k: "", at: 0, key: "" };
+  function lean(t, w, now) {
+    if (!prev.k || Math.abs(now - prev.at) > 90000 || w.length > 6) return "";
+    const bare = w.map((x) => x.replace(/^و(?=ال|لل|رمضان|عيد|بكره|بعد|يوم)/, ""));
+    if (prev.k === "prayer") {
+      const p = PRAY.find((x) => bare.some((y) => x[2].test(y))); if (p && !/ (?:ايه|اكل|ناكل|ناكله|جاهز|جاهزه|عملتي) /.test(t)) return " " + flat(p[1]).trim() + " اذان الساعه كام" + (/ بكره /.test(t) ? " بكره " : " ");
+      if (prev.key && / (?:فاضل|باقي) /.test(t)) return " فاضل كام علي اذان " + prev.key + " ";
+    }
+    if (prev.k === "weather") {
+      const d = / بعد بكره /.test(" " + bare.join(" ") + " ") ? "بعد بكره" : bare.includes("بكره") ? "بكره" : (DAY.map((x) => flat(x).trim()).find((x) => bare.includes(x)) || ""); if (d) { prev.key = d; return " الجو " + d + " عامل ايه "; }
+      if (prev.key && / (?:هتمطر|هيمطر|مطر|برد|حر) /.test(t) && w.length <= 3) return " الجو " + prev.key + " عامل ايه ";
+    }
+    if (prev.k === "feast" && !/ (?:ميلاد|ميلادي|ميلادك|الحب|الام|الزواج|جوازنا) /.test(t)) { const m = (" " + bare.join(" ") + " ").match(new RegExp(" (" + F + ") ")); if (m && w.length <= 4) return " فاضل كام يوم علي " + m[1] + " "; }
+    return "";
+  }
+  const KINDS = [["prayer", prayer], ["weather", weather], ["feast", feast]];
+  function known(t, now) { for (const [k, f] of KINDS) { const s = f(t, now); if (s) { const p = k === "prayer" && PRAY.find((x) => t.split(" ").some((y) => y && x[2].test(y))); prev = { k, at: +now, key: p ? flat(p[1]).trim() : k === "weather" ? (/ بعد بكره /.test(t) ? "بعد بكره" : / بكره /.test(t) ? "بكره" : prev.k === "weather" ? prev.key : "") : "" }; return s; } } return ""; }
   function of(text, when) {
     const t = flat(text), w = t.trim().split(" "), now = when || new Date(); if (!w[0]) return "";
     let s = ""; RAW = String(text).replace(/^(?:يا\s+)?فريد[ةه][،,]?\s*/, "").replace(/\s+(?:يا\s+)?فريد[ةه][؟?.!]*$/, "");
-    try { s = time(t, now) || month(t, now) || date(t, now) || prayer(t, now) || weather(t, now) || feast(t, now); if (!s) { const d = DO.find((x) => x[0](t, w)); if (d) s = d[1](t, now); } } catch (e) { s = ""; }
+    const day = prev.k === "weather" && prev.key && w.length <= 3 && / (?:هتمطر|هيمطر|مطر) /.test(t) && !/ (?:دلوقتي|النهارده|بكره) /.test(t) ? lean(t, w, now) : "";
+    try { s = (day && known(day, now)) || time(t, now) || month(t, now) || date(t, now) || known(t, now); if (!s) { const l = lean(t, w, now); if (l) s = known(l, now); } if (!s) { const d = DO.find((x) => x[0](t, w)); if (d) s = d[1](t, now); } } catch (e) { s = ""; }
     return s ? "(" + s + ")" : "";
   }
-  W.FaridaSure = { house, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { turn = lively = -1; at = livelyAt = 0; } };
+  W.FaridaSure = { house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { turn = lively = -1; at = livelyAt = 0; prev = { k: "", at: 0, key: "" }; } };
 
   // ---- and in the line she starts a talk with («دلوقتي: …»): the weather and all of today's prayers (her instructions say they are there)
   const ar = (n) => String(n).replace(/\d/g, (x) => "٠١٢٣٤٥٦٧٨٩"[x]), hm = (d) => ar((d.getHours() % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0"));

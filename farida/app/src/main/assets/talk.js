@@ -781,7 +781,7 @@
     }
     // Dec 23: a joke told, then her stay_quiet, then a game nobody asked for and «ها أحط فين؟» to herself, a tool after a tool: once she chose to be
     // quiet, or at the fourth round of tools of one ask, nothing more runs and nothing more is heard of this answer
-    const over = u && (u.hushed === k && k != null || (u.rounds = u.roundsOf === k ? (u.rounds || 0) + 1 : 1) > 3); if (u) u.roundsOf = k;
+    const over = u && k != null && (u.hushed === k || (u.rounds = u.roundsOf === k ? (u.rounds || 0) + 1 : 1) > 3); if (u) u.roundsOf = k;
     if (over) { tl("enough"); S.enough = (S.enough || 0) + 1; endHere(live); sendJs(live, { toolResponse: { functionResponses: calls.map((fc) => Object.assign({ id: fc.id, name: fc.name, response: { result: "كفاية كده: ماتقوليش حاجة تاني دلوقتي." } }, anytime(live) ? { scheduling: "SILENT" } : {})) } }); return; }
     S.toolBusy = (S.toolBusy || 0) + 1; if (u) u.tools += calls.length; tl("tool");
     let out = [];
@@ -2174,8 +2174,11 @@
   }
   /** a plain request to the house, said to her by name: the tablet sends it itself (sure.js house: why), with his final words, once */
   function plainAsk(u, txt) {
-    const c = window.FaridaSure && FaridaSure.house && S.tune.house !== false ? FaridaSure.house(nameRight(txt)) : ""; if (!c || !(u.first && S.openWhy === "her name") && !nameIn(nameRight(txt))) return "";
-    const mine = tabletAsk(c); return S.doubt || (mine && mine !== "cartoon") ? "" : c;
+    const F = window.FaridaSure; if (!F || !F.house || S.tune.house === false || S.doubt) return "";
+    const t = nameRight(txt); let c = F.house(t); if (c && !(u.first && S.openWhy === "her name") && !nameIn(t)) return "";
+    // «وطيه شوية» / «كمان» in the same talk, her name not said again: what it was about is in his last asks, or in what was just sent
+    if (!c) c = F.house(t, (S.asks || []).filter((x) => x !== txt).slice(-4).reverse().map((x) => F.item(x)).find(Boolean) || "", (S.sentCmds || []).slice(-1)[0] || "");
+    const mine = c && tabletAsk(c); return mine && mine !== "cartoon" ? "" : c;
   }
   /** sent when her answer begins to be heard (he had the time to go on: «شغلي التلفزيون… على قناة سي بي سي»، «لا خلاص»), a second and a half after his words at the latest */
   function houseSoon(u) { if (!(u.toHouse && !u.house) && !(u.toLoud && !u.loud)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }

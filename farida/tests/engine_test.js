@@ -386,6 +386,12 @@ it("a joke, then her stay_quiet, then a game nobody asked for: nothing after her
   W = await home(); n = 0; W.G.answer = () => ({ ms: 500, tools: [{ name: "house_status", args: {} }], sec: 0 }); W.G.toolBack = () => (++n < 9 ? { ms: 300, tools: [{ name: "house_status", args: {} }], sec: 0 } : { ms: 200, sec: 0 });
   s = call(W, "فريدة إيه أخبار البيت", 1400, -30, { sure: true }); await W.run(12000); ok(W.S.enough >= 1, "stopped: " + W.S.enough + " after " + n);
 }, ["words"]);
+it("«وطيه شوية» after the TV, then «كمان»: the whole request it means goes to the house, her name not said again", async () => {
+  const cmds = (W) => W.N.posts.filter((p) => /farida\/cmd/.test(p.u)).map((p) => p.body.text), W = await home(); W.G.answer = () => ({ words: "حاضر يا باشا، بعته للبيت.", ms: 1000, sec: 1.6 });
+  call(W, "فريدة إيه اللي شغال على التلفزيون", 1700, -30, { sure: true }); await W.run(6000); same(cmds(W), [], "a question: nothing");
+  W.say("وطيه شوية", 900, -28); await W.run(6000); same(cmds(W), ["وطي التلفزيون شوية"], "it = the TV"); W.say("كمان", 600, -28); await W.run(6000); same(cmds(W), ["وطي التلفزيون شوية", "وطي التلفزيون شوية كمان"], "more of the same");
+  W.say("اقفليه خلاص", 900, -28); await W.run(6000); same(cmds(W)[2], "اقفلي التلفزيون", "and off"); W.say("عليه عفريت", 900, -28); await W.run(6000); same(cmds(W).length, 3, "«عليه …» is a word of its own");
+}, ["words"]);
 it("nothing but goodbyes from her, three times: she isn't asked a fourth time, and his next words are answered at once", async () => {
   const W = await home(); W.keep = true; W.G.answer = () => ({ ms: 1100, say: [["مع السلامة", 600]] });
   const s = call(W, "فريدة العبي معايا أشكال بوشك", 1500, -30, { sure: true }); await W.run(9000); ok(W.partsHeard(s.to).every((x) => !x), "none of them is heard: " + JSON.stringify(W.partsHeard(s.to)) + " " + W.S.tl.join("|") + " " + W.G.turns.map((t) => t.text || JSON.stringify(t)).join(" ## ").slice(-700)); const n = W.G.turns.length;
