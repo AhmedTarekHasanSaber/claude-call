@@ -58,7 +58,7 @@ async function evening(seed) {
   G.kick = (t) => { byId[G.ans + 1] = { text: t, at: W.now }; return /ماناديتيش/.test(t) ? { ms: 900, tools: [{ name: "send_command", args: { command: t.split("\n\n").pop() } }], sec: 0 } : { words: "أهو", ms: 900, sec: .8 }; };
   G.toolBack = (fr, ws) => { if ((fr || []).some((x) => x.name === "stay_quiet")) return null; byId[G.ans + 1] = { text: "tool", at: W.now }; return p(.93) ? { words: "بعته يا باشا", ms: rnd(400, 1100), sec: 1 } : null; };
   await W.run(9000);
-  const end = W.now + MIN * 60000; let next = W.now + rnd(500, 4000), netBack = 0, talk = null, stuck = {}, lastIds = 0, quietFrom = 0, prevAloud = false;
+  const end = W.now + MIN * 60000; let next = W.now + rnd(500, 4000), netBack = 0, talk = null, stuck = {}, lastIds = 0, quietFrom = 0, prevAloud = false, wrote = 0;
   const speak = (text, o) => { const w = text.split(" ").length, s = W.say(text, 260 * w + rnd(100, 500), rnd(-36, -24), o); return s; };
   const hold = (k, on, ms, what) => { if (!on) { stuck[k] = 0; return; } if (!stuck[k]) stuck[k] = W.now; else if (stuck[k] > 0 && W.now - stuck[k] > ms) { bad(what + " for " + Math.round((W.now - stuck[k]) / 1000) + " s at " + Math.round(W.now % 1e7)); stuck[k] = -1; } };
   while (W.now < end + 50000) {
@@ -89,6 +89,7 @@ async function evening(seed) {
       if (node) lastIds = node.tag;
       for (const x of said) if (!x.done && x.to === "her" && x.seg.to < W.now + 200) { x.done = W.now; }
     }
+    { const wl = W.win.Talk.WR.lines || 0; if (wl > wrote) { wrote = wl; for (const x of said) if (!x.done && x.to === "her" && x.seg.to < W.now + 200) { x.done = W.now; all.written = (all.written || 0) + 1; } } }   // her voice broke twice: the answer comes in writing
     prevAloud = loud;
     for (const x of said) if (x.to === "her" && !x.done && !x.lost && W.now - x.seg.to > 11000) {
       const later_ = said.some((y) => y !== x && y.seg.from > x.seg.from && y.seg.from < x.seg.to + 11000), hurt = W.hurt && Math.abs(W.hurt - x.seg.to) < 16000, coughs = segs.some((s) => !s.text && s.from > x.seg.from && s.from < x.seg.to + 11000);
@@ -124,6 +125,6 @@ async function evening(seed) {
   const m = (l, q) => { l = l.slice().sort((a, b) => a - b); return l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * q))]) : "-"; };
   for (const f of fails.slice(0, 40)) console.log(" - " + f);
   console.log((fails.length ? fails.length + " broken rules" : "no errors") + " (" + COUNT + " evenings of " + MIN + " min: calls " + all.calls + ", heard " + all.heard + ", answered " + all.answered + " in " + m(all.waits, .5) + "/" + m(all.waits, .9)
-    + " ms; he waited 5.5 s for nothing " + all.missed + "/" + all.patient + "; in talks " + all.fAnswered + "/" + all.follow + " in " + m(all.fWaits, .5) + "/" + m(all.fWaits, .9) + " ms; talks " + all.talks + ", lines dropped " + all.drops + ", empty turns " + all.blanks + ", ends not to be heard " + (all.tails || 0) + "; " + Math.round((Date.now() - t0) / 1000) + " s)");
+    + " ms; he waited 5.5 s for nothing " + all.missed + "/" + all.patient + "; in talks " + all.fAnswered + "/" + all.follow + " in " + m(all.fWaits, .5) + "/" + m(all.fWaits, .9) + " ms; talks " + all.talks + ", lines dropped " + all.drops + ", answered in writing " + (all.written || 0) + ", empty turns " + all.blanks + ", ends not to be heard " + (all.tails || 0) + "; " + Math.round((Date.now() - t0) / 1000) + " s)");
   process.exit(fails.length ? 1 : 0);
 })();

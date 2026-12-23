@@ -330,7 +330,7 @@ it("a goodbye with no stop after it, and her turn is over at once: still not hea
   const s = call(W, "فريدة خلاص شكرا", 1300, -30, { sure: true }); await W.run(9000); same(W.G.turns.length, 2, "asked twice, not three times: " + W.S.tl.join("|")); ok(!W.S.tr.some((x) => /مع السلامة/.test(x.t)), "not kept as said"); ok(W.partsHeard(s.to)[0] > 1000, "the second is heard"); same(W.S.waitAt, 0, "answered");
 }, ["words"]);
 it("the line beside his words: only her name, what she has to say for him, a feeling her face shows by itself", async () => {
-  for (const [said, want] of [["يا فريدة", /باسمك بس/], ["يا فريدة قولي لماما الأكل حلو", /ابدئي ردّك بـ«يا ماما» وبعدها: الأكل حلو/], ["فريدة سلمي على تيتة", /ابدئي ردّك بـ«إزيك يا تيتة»/], ["فريدة قولي بحبك يا ماما", /قولي بصوتك دلوقتي على طول/], ["فريدة أنا زعلان النهارده", /وشك حاسس/], ["فريدة قلدي القطة", /قلّدي الصوت/], ["فريدة هو القمر بعيد", null]]) {
+  for (const [said, want] of [["يا فريدة", /باسمك بس/], ["يا فريدة قولي لماما الأكل حلو", /ابدئي ردّك بـ«يا ماما» وبعدها: الأكل حلو/], ["فريدة سلمي على تيتة", /ابدئي ردّك بـ«إزيك يا تيتة»/], ["فريدة قولي بحبك يا ماما", /قولي بصوتك دلوقتي على طول/], ["فريدة أنا زعلان النهارده", /وشك حاسس/], ["فريدة قلدي القطة", /«مياو مياو مياو!»/], ["فريدة هو القمر بعيد", null]]) {
     const W = await home(); call(W, said, 1300, -30, { sure: true }); await W.run(4000); const t = (W.G.turns[W.G.turns.length - 1] || {}).all || "";
     ok(want ? want.test(t) : !/وشك|بصوتك|باسمك بس/.test(t), "«" + said + "»: " + t.slice(-260));
   }
@@ -386,6 +386,16 @@ it("a joke, then her stay_quiet, then a game nobody asked for: nothing after her
   W = await home(); n = 0; W.G.answer = () => ({ ms: 500, tools: [{ name: "house_status", args: {} }], sec: 0 }); W.G.toolBack = () => (++n < 14 ? { ms: 300, tools: [{ name: "house_status", args: {} }], sec: 0 } : { ms: 200, sec: 0 });
   s = call(W, "فريدة إيه أخبار البيت", 1400, -30, { sure: true }); await W.run(12000); ok(W.S.enough >= 1, "stopped: " + W.S.enough + " after " + n);
 }, ["words"]);
+it("words lost on the way are counted: a long loud turn with nothing written, or with a word or two of it", async () => {
+  const W = await home(); call(W, "فريدة عاملة ايه", 1500, -30, { sure: true }); await W.run(9000); ok(W.S.state === "open", "a talk is open"); same([W.S.mum || 0, W.S.thin || 0].join(), "0,0", "his whole words were written");
+  W.G.pen = () => "كفاية"; W.say("انا عايزة اتفرج على فيلم الأميرة والضفدع دلوقتي", 1800, -30); await W.run(9000); same(W.S.thin || 0, 1, "one word for 1.8 s of his voice"); W.G.pen = null;
+}, ["words"]);
+it("her voice breaks on his words again and again: the answer comes in writing, he never waits for nothing", async () => {
+  const W = await home(); W.G.answer = (t, ws) => { W.later(() => ws.drop(1011, "Internal error occurred."), 300); return { silent: 1 }; };
+  W.G.write = () => ({ candidates: [{ content: { role: "model", parts: [{ text: "عاصمتها باريس يا باشا." }] } }] });
+  call(W, "فريدة عاصمة فرنسا إيه", 1500, -30, { sure: true }); await W.run(16000); const WR = W.win.Talk.WR;
+  ok((WR.lines || 0) >= 1, "a line under her eyes: " + (WR.lines || 0)); const q = (W.asks || []).pop() || {}; ok(/فرنسا/.test(JSON.stringify(q.contents || "")), "with his own words"); same(W.S.wrote, 1, "once"); ok(W.S.state === "idle", W.S.state);
+}, ["words"]);
 it("«وطيه شوية» after the TV, then «كمان»: the whole request it means goes to the house, her name not said again", async () => {
   const cmds = (W) => W.N.posts.filter((p) => /farida\/cmd/.test(p.u)).map((p) => p.body.text), W = await home(); W.G.answer = () => ({ words: "حاضر يا باشا، بعته للبيت.", ms: 1000, sec: 1.6 });
   call(W, "فريدة إيه اللي شغال على التلفزيون", 1700, -30, { sure: true }); await W.run(6000); same(cmds(W), [], "a question: nothing");
@@ -425,10 +435,12 @@ it("the house's cameras, internet and desk move only when he spoke of them", asy
   const calls = (W) => W.N.posts.filter((p) => /farida\/(cmd|devices|desk)/.test(p.u)).length;
   const go = async (said, tool, more) => { const W = await home(); let k = 0; W.G.answer = () => (++k > 1 && !more ? { words: "ماشي يا باشا أهو", ms: 500, sec: 1 } : { ms: 600, tools: [tool], sec: 0 }); W.G.toolBack = (fr) => { W.back = JSON.stringify(fr); return { words: "ربنا معاهم يا باشا", ms: 500, sec: 1 }; };
     call(W, "فريدة " + said, 1500, -30, { sure: true }); await W.run(9000); return W; };
-  for (const [said, tool] of [["العيال اتأخروا على المدرسة", { name: "tv", args: { do: "cameras_on" } }], ["أنا زهقان النهارده", { name: "send_command", args: { command: "شغّلي الكاميرات على التلفزيون" } }], ["احكيلي حكاية", { name: "device_internet", args: { action: "pause", device: "تابلت" } }], ["قوليلي نكتة", { name: "desk", args: { action: "down" } }]]) {
+  for (const [said, tool] of [["العيال اتأخروا على المدرسة", { name: "tv", args: { do: "cameras_on" } }], ["أنا زهقان النهارده", { name: "send_command", args: { command: "شغّلي الكاميرات على التلفزيون" } }], ["احكيلي حكاية", { name: "device_internet", args: { action: "pause", device: "تابلت" } }], ["قوليلي نكتة", { name: "desk", args: { action: "down" } }], ["كفاية", { name: "desk", args: { action: "stop" } }]]) {
     const W = await go(said, tool); same([calls(W), W.S.unasked], [0, 1], "«" + said + "» → " + tool.name + " isn't done"); ok(/محدش طلب ده/.test(W.back || ""), "she is told: " + W.back); ok(W.aloud().n > 0, "and answers him");
   }
-  for (const [said, tool] of [["شغلي الكاميرات على التلفزيون", { name: "send_command", args: { command: "شغّلي الكاميرات على التلفزيون" } }], ["وريني الكميرات", { name: "send_command", args: { command: "افتحي الكاميرات" } }], ["شغلي التكييف", { name: "send_command", args: { command: "شغّلي التكييف" } }]]) { const W = await go(said, tool); same([calls(W) > 0, W.S.unasked || 0], [true, 0], "«" + said + "» is done"); }
+  for (const [said, tool] of [["شغلي الكاميرات على التلفزيون", { name: "send_command", args: { command: "شغّلي الكاميرات على التلفزيون" } }], ["وريني الكميرات", { name: "send_command", args: { command: "افتحي الكاميرات" } }], ["نزلي المكتب", { name: "desk", args: { action: "down" } }], ["عايز اقف", { name: "desk", args: { action: "up" } }], ["شغلي التكييف", { name: "send_command", args: { command: "شغّلي التكييف" } }]]) { const W = await go(said, tool); same([calls(W) > 0, W.S.unasked || 0], [true, 0], "«" + said + "» is done"); }
+  const W = await home(); let k = 0; W.G.answer = (t) => (/المكتب/.test(t) ? { ms: 600, tools: [{ name: "desk", args: { action: "up" } }], sec: 0 } : { ms: 600, tools: [{ name: "desk", args: { action: "stop" } }], sec: 0 }); W.G.toolBack = () => ({ words: "حاضر يا باشا أهو", ms: 500, sec: 1 });
+  call(W, "فريدة ارفعي المكتب", 1300, -30, { sure: true }); await W.run(7000); const n0 = calls(W); W.say("كفاية", 700, -28); await W.run(7000); same([n0 > 0, calls(W) > n0, W.S.unasked || 0], [true, true, 0], "«كفاية» while it is the desk they talk about stops it: " + W.S.tl.join("|"));
 }, ["words"]);
 it("he changes his mind before she answers: what the answer that was cut wanted to do isn't done", async () => {
   const W = await home(); let k = 0; W.G.answer = () => (++k === 1 ? { ms: 1500, tools: [{ name: "send_command", args: { command: "شغّلي المروحة" } }], sec: 0 } : { words: "ماشي يا باشا مش هشغلها", ms: 600, sec: 1 });
