@@ -20,6 +20,7 @@ const at = (o) => { o = Object.assign({}, o); if (!words()) o.conf = Object.assi
 const over = (W) => (words() ? W.G.written : W.G.turns);
 /** he calls her; the NAS writes it down. sure: true = heard twice at once, else the second hearing says `again` */
 function call(W, text, ms, db, x) { x = x || {}; W.N.hear = () => ({ text, name: true, sure: !!x.sure }); return W.say(text, ms, db == null ? -30 : db); }
+const G0 = (W) => { W.G.answer = () => ({ words: "أهو", ms: 700, sec: 1 }); };
 const texts = (ws) => ws.sent.map((x) => x.m.clientContent ? x.m.clientContent.turns[0].parts.map((p) => p.text || "").join("") : (x.m.realtimeInput && x.m.realtimeInput.text) || "").filter(Boolean);
 
 it("her name and an ask: answered in seconds, by the ready session, only his words sent", async () => {
@@ -97,11 +98,26 @@ it("her name was sure and Google said nothing: told once more, and she answers",
   const W = await home(); W.G.answer = (t) => /ردّي عليا|مستنيك/.test(t) ? { words: "أيوه؟", ms: 500, sec: .7 } : { silent: 1, wrote: "" }; W.G.kick = (t) => ({ words: "أيوه؟", ms: 500, sec: .7 }); const s = call(W, "فريدة", 600, -30); await W.run(8500);
   same(texts(W.G.voices[0]).filter((t) => /كان ليكي|ردّي عليا|مستنيك/.test(t)).length, 1, "one nudge"); ok(W.aloud().n > 0 && W.aloud().first - s.to < 6200, "she answered at " + (W.aloud().first - s.to)); same(W.G.voices.filter((x) => x.n).length, 1, "on the same session");
 });
-it("tools: a face game before any word asks for a small word; after her words it stays silent, beside the answer", async () => {
+it("a look is done by the tablet itself, at once: Google has no tool for her face and is only told so (its session broke on it 20 times of 24)", async () => {
+  const seen = [], face = { talk() {}, get mode() { return ""; }, moods: () => ["love", "happy", "wink", "sad", "shy", "joy", "dizzy", "surprised"], set: (m) => seen.push(m), bounce() {} }, W = await home({ before: (win) => { win.Face = new Proxy(face, { get: (t, k) => (k in t ? t[k] : () => undefined) }); } });
+  W.G.answer = () => ({ words: "أهو يا باشا", ms: 700, sec: 1 }); const names = ((W.G.voices[0].setup.tools || [{}])[0].functionDeclarations || []).map((d) => d.name);
+  ok(!names.some((x) => /face/.test(x)) && names.length >= 11, "no tool for her face: " + names); ok(/YOUR FACE moves by itself/.test(JSON.stringify(W.G.voices[0].setup.systemInstruction)), "her instructions say so");
+  const s = call(W, "فريدة اغمزي", 1000, -30, { sure: true }), n0 = seen.length; await W.until(() => seen.length > n0, 4000); ok(W.now - s.to < (words() ? 1500 : 2500), "her eye winks " + (W.now - s.to) + " ms after his last word"); await W.run(5000);
+  same([seen.filter((m) => m === "wink").length, W.S.looks], [1, 1], "once"); ok(W.aloud().n > 0, "and she says something with it");
+  if (words()) ok(/\(وشك بيعملها دلوقتي لوحده\. قولي معاها جملة صغيرة وبس\.\)\n\n/.test(W.G.turns[0].all), "Google is told: " + W.G.turns[0].all.slice(-120));
+  W.say("تاني", 500, -30); await W.run(6000); same(seen.filter((m) => m === "wink").length, 2, "«تاني»: once more");
+  W.say("الساعة كام دلوقتي", 1300, -30); await W.run(6000); W.say("تاني", 500, -30); await W.run(6000); same(seen.filter((m) => m === "wink").length, 2, "«تاني» after something else isn't her face");
+});
+it("a look in a talk that isn't sure to be hers waits for her name", async () => {
+  const seen = [], face = { talk() {}, get mode() { return ""; }, moods: () => ["wink"], set: (m) => seen.push(m), bounce() {} }, W = await home({ before: (win) => { win.Face = new Proxy(face, { get: (t, k) => (k in t ? t[k] : () => undefined) }); } });
+  W.N.again = { name: false, ms: 1500 }; G0(W); call(W, "اغمزي يا مجيدة", 1000, -30); await W.run(7000); same([seen.filter((m) => m === "wink").length, W.aloud().n], [0, 0], "not her name after all: her eyes do nothing");
+  const V = await home({ before: (win) => { win.Face = new Proxy(face, { get: (t, k) => (k in t ? t[k] : () => undefined) }); } }); V.N.again = { name: true, ms: 1500 }; call(V, "فريدة اغمزي", 1000, -30); await V.run(7000); same(seen.filter((m) => m === "wink").length, 1, "hers: the look comes when it is sure");
+});
+it("tools: a game before any word asks for a small word; after her words it stays silent, beside the answer", async () => {
   const W = await home(); let back = [];
   W.G.toolBack = (r) => { back.push(r); return r[0].scheduling === "SILENT" ? null : { words: "يلا!", ms: 400, sec: .6 }; };
   W.G.answer = (t, ws, k) => k === 1 ? { ms: 500, tools: [{ name: "make_faces", args: { style: "funny" } }], sec: 0 } : { words: "آه", ms: 400, sec: .6, tools: [{ name: "face", args: { mood: "love" } }], toolMs: 700 };
-  const s = call(W, "فريدة العبي معايا أشكال بوشك", 1900); await W.run(6500);
+  const s = call(W, "فريدة العبي معايا يا حبيبتي", 1900); await W.run(6500);
   same(back.length, 1, "the game ran once"); ok(back[0] && back[0][0].scheduling === undefined && /كلمة/.test(back[0][0].response.result), "she is asked for a small word: " + JSON.stringify(back[0])); ok(W.aloud().n > 0 && W.aloud().first - s.to < 3000, "he hears her");
   same(W.S.state, "open", "no goodbye to a child who asks for a game"); W.say("حلو قوي يا حبيبتي", 1300, -31); await W.run(5000);
   ok(back[1] && back[1][0].scheduling === "SILENT" && !("scheduling" in back[1][0].response), "a face after her words: silent, said beside the answer: " + JSON.stringify(back[1]));
@@ -193,6 +209,12 @@ it("her ears at Google don't answer: the voice that hears by itself takes the ta
 it("a voice that answers «internal error» twice in a row rests, the next one takes over", async () => {
   const W = await home(); let k = 0; W.G.answer = (t, ws) => { if (/09-2025/.test(ws.model)) { k++; W.later(() => ws.drop(1011, "Internal error occurred."), 200); return { silent: 1, wrote: "" }; } return { words: "تلاتة", ms: 700, sec: 1 }; };
   const s = call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(7000); const t = W.G.turns.slice(-1)[0]; same(k, 2, "two tries on his voice"); ok(/12-2025/.test(t.ws.model), "then the one like it: " + t.ws.model); ok(W.aloud().n > 0 && W.aloud().first - s.to < 5000, "answered in " + (W.aloud().first - s.to)); same(t.text, "يا فريدة الساعة كام".slice(3), "the same words");
+}, ["words"]);
+it("words that break Google's line every time (Dec 23, 6 of 6): asked in another form at once, the same voice, as often as it happens", async () => {
+  const W = await home(); W.G.answer = (t, ws, k, turn) => { if (!/الخط قطع/.test(turn.all)) { W.later(() => ws.drop(1011, "Internal error occurred."), 300); return { silent: 1, wrote: "" }; } return { words: "سلامتك يا حبيبتي", ms: 700, sec: 1 }; };
+  let s = call(W, "فريدة انا زعلانه", 1400, -30, { sure: true }), n0 = 0; await W.run(7000); const f = W.aloud(); ok(f.n > 0 && f.first - s.to < 4600, "answered in " + (f.first - s.to));
+  for (const x of ["صاحبتي مش عايزه تلعب معايا", "طب احكيلي حاجه تضحك", "انتي صاحبتي"]) { n0 = W.now; s = W.say(x, 1500, -30); await W.run(7000); const a = W.aloud(n0); ok(a.n > 0 && a.first - s.to < 4600, x + ": answered in " + (a.first - s.to)); }
+  same([W.S.state, W.S.offUntil, new Set(W.G.voices.filter((w) => w.n).map((w) => w.model)).size], ["open", 0, 1], "one voice all along, no break"); same(W.G.turns.length, 8, "each asked twice, no more");
 }, ["words"]);
 it("every voice rests: her name still tries the one that rested longest, and never «no internet»", async () => {
   const W = await home(); W.S.models.forEach((m, i) => { W.S.aside[m] = W.now + 9 * 60000 - i * 60000; }); W.G.answer = () => ({ words: "تلاتة", ms: 700, sec: 1 });

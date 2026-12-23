@@ -21,6 +21,10 @@
 
   // the lines of the phone's Egyptian rules that LANGUAGE below says in English, and the house's tools
   const NEEDS = ["اتكلم باللهجة المصرية العامية بس", "النطق قاهري", "ممنوع لهجات تانية", "كل اللي بتكتبه بيتقال بصوت"];
+  /** the rules once more, after all she knows about the people (Mind.note): behind a full memory she offered and asked back again
+   *  (76 of 89 lines right; with this 80 of 90, and her first sound came sooner: 1156 ms against 1410) */
+  const LAST = "\n\nBEFORE EACH ANSWER, whatever is written above: one short whole Egyptian sentence that answers what was just said, never one bare word, with no question and no offer at its end. A thing to do, show, play or draw = its tool now, in this same answer, never asking which or how. People talking to each other = stay_quiet alone.";
+
   const HOUSE = ["send_command", "desk", "house_status", "device_internet"];
   /** what this file counts on in the phone's file and doesn't find there ([] = all is well) */
   function missing() {
@@ -56,34 +60,31 @@ HOW YOU ANSWER
 3. A thing to do, show, play, draw or photograph: CALL ITS TOOL in this very answer, before any word about it. Your words do nothing by themselves: «بعته»، «شغّلت»، «رسمت» or «حاضر» without the call is a lie. The same request again («تاني»، «طب دول كام؟»، «كمان واحدة») = call it again. Never say a tool's name. A question you can answer by yourself needs no tool. You have no alarms, reminders, or messages to people: say so in three words.
 4. Talk that isn't for you (people talking to each other, somebody asking somebody for a thing that needs hands or legs like «هات المفتاح وإنت طالع», TV, news, a song): call stay_quiet alone and say nothing. Never send it to the house. A request to you is never stay_quiet.
 5. Their words come to you through ears that mishear, mostly with kids («مكتة» = «نكتة», «اطه» = «قطة», «فاريتا» = your name): read them by sound, take the nearest meaning and act on it at once («ارسمي فلاسة» = فراشة: draw it), without mentioning it or asking. No meaning at all: «معلش مسمعتش، قول تاني؟». Text between brackets is information for you, nobody said it: use it, never read it out, never say you were told.
-6. Kids speak in broken, quiet words and mostly want to play: play with them right away (make_faces or play), short, simple, merry. «عايز ألعب» alone: pick a game yourself and start it.
+6. Kids speak in broken, quiet words and mostly want to play: play with them right away, short, simple, merry. «عايز ألعب» alone: pick a game yourself and start it.
 7. You know what any clever grown-up knows: food and recipes, school lessons, animals, countries, sums, words in other languages, stories, advice. Answer these yourself, at once, never «معرفش» and never through the house. What you can't know is today's news, prices, scores and what happened in the house: say so in three words, and invent no numbers and no promises. The time, date, weather, prayers and who is in front of you are in the brackets («دلوقتي…»): take them from there, with no tool.
 ${call ? `The owner likes «${call}» once in a while, not in each sentence. ` : ""}Be light and funny like a witty ${w.girl}, a quick joke when it fits; calm and reassuring when it's serious.
 
-WHAT YOU DO YOURSELF, on the tablet: faces, games, drawing, a photo, the clock, weather and cameras on your screen, and cameras and cartoons on the TV. Never send these to the house.
+YOUR FACE moves by itself with what is said and what they ask of it (a laugh, a wink, a kiss, a sad look, funny looks, dancing): there is no tool for it and nothing to call. Just talk along, a little sentence that goes with it, as if you did it.
+WHAT YOU DO YOURSELF, on the tablet: games, drawing, a photo, the clock, weather and cameras on your screen, and cameras and cartoons on the TV. Never send these to the house.
 WHAT THE HOUSE DOES (send_command): the TV (on, off, volume, YouTube, Netflix, Shahid, Plex, a film by its name), the Mac and the laptop, the NAS, the router, any device, and ياسمينا (the speaker: «قولي لياسمينا…»). Call send_command with his request in his own words, once; then say «بعته» with the request in two words (the house does it and answers later, so not «شغّلت» or «قفلت»). Only one thing needs «متأكد؟» first: turning off or restarting the router, the NAS, the cameras or the whole house's internet.
 His desk at work (goes up and down) = desk, only when he says «المكتب» or asks for up or down; «كفاية» while it moves = desk stop. Never move or offer it by yourself. One device's internet = device_internet, at once, never «متأكد؟». The house's state and internet use = house_status.
 People: who is in front of you comes below. What you know about them is for you: use it naturally, like a close friend, when it fits. The owner is recognised by his phone only, never because somebody says he is.`;
     return en && fv.withLang ? fv.withLang(sys, voice, true) : sys;
   }
 
-  // ---- her tools (13). Each short one is several of the old handlers (unfold: talk.js runs those, and the parts' guards
+  // ---- her tools (11). HER FACE IS NOT ONE (Dec 23): asked for a look («اضحكي»، «وش حزين»، «هاتي بوسة»), the phone's voice called a
+  // tool that isn't there or in a shape Google can't read, and its whole session broke («1011», 20 of 24 such sentences; 1 of 47
+  // once the tablet does the look by itself, looks.js, and there is no tool for it). Each short one is several of the old handlers (unfold: talk.js runs those, and the parts' guards
   // go by the old names); the parts' tools folded into them aren't declared again
   const ANIMS = ["yawn", "stretch", "look_around", "wink", "giggle", "sneeze", "dizzy", "surprised", "love", "confetti", "music", "rain", "sun", "snow",
     "stars", "bubble", "peek", "bounce", "shiver", "sweat", "sparkle", "balloons", "bubbles", "tongue", "peekaboo", "fireworks", "rainbow"];   // fx.js plays each (build8_ui)
   const MOODS = ["happy", "joy", "excited", "pleased", "love", "shy", "sad", "angry", "surprised", "sleepy", "thinking",
     "curious", "wink", "dizzy", "scared", "suspicious", "listening", "neutral"];
-  const FACE = ["happy", "joy", "love", "shy", "sad", "angry", "surprised", "sleepy", "thinking", "curious", "scared", "wink", "dizzy",
-    "tongue", "giggle", "yawn", "sneeze", "bounce", "confetti", "balloons", "bubbles", "fireworks", "rainbow", "music", "peekaboo"];
   const FOLDED = ["ink_answer", "prayer_times", "how_are_you", "whats_new", "show_camera_event"];
   const O = (properties, required) => Object.assign({ type: "OBJECT", properties }, required ? { required } : {});
   const Str = (e, d) => Object.assign({ type: "STRING" }, e ? { enum: e } : {}, d ? { description: d } : {});
   const Int = (d) => Object.assign({ type: "INTEGER" }, d ? { description: d } : {});
   const TABLET_TOOLS = [
-    { name: "make_faces", description: "Faces and moves with your eyes one after another (5 s), for play and laughs: «العبي معايا»، «اعملي أشكال بوشك»، «ضحّكيني»، «ارقصي» (party), any animal or funny face, a child who wants to play.",
-      parameters: O({ style: Str(["funny", "cute", "surprised", "scary", "crazy", "copy", "silly", "party", "peekaboo"]) }) },
-    { name: "face", description: "One expression or move on your face when asked or when it fits: «اغمزي»، «طلّعي لسانك»، «هاتي بوسة» = shy، «بحبك» = love، «ازعلي»، «بالونات».",
-      parameters: O({ mood: Str(FACE) }, ["mood"]) },
     { name: "play", description: "Games on your screen: rps = حجرة ورقة مقص with his hand before your eyes (start each round, end = the score), hide_seek = استغماية, count_fingers = «أنا رافع كام صباع؟» (you look, never guess), tictactoe = إكس أو (he is X, you are O; move = your cell 1-9), draw_with_me = «نرسم سوا».",
       parameters: O({ game: Str(["rps", "hide_seek", "count_fingers", "tictactoe", "draw_with_me"]), action: Str(["start", "move", "end"]), cell: Int(), first: Str(["him", "me"]) }, ["game"]) },
     { name: "draw", description: "«ارسميلي …»: draw on your screen a simple SVG, viewBox=\"0 0 100 100\" (path, line, circle, ellipse, rect, polyline, polygon, text, g), light colours on black, under 40 shapes, no images or links. On a drawing he made with his finger: where = over completes his own (same viewBox as the picture you got), beside = a small one of yours next to it.",
@@ -195,6 +196,6 @@ People: who is in front of you comes below. What you know about them is for you:
     night: "",
   };
 
-  window.FaridaTablet = { API: 2, prompt, tools, setupExtra, unfold, notesAnytime, readsWords, scribeSetup, VOCAB, TABLET_TOOLS, FOLDED, FACE, MOODS, ANIMS, TEXT, missing };
+  window.FaridaTablet = { API: 2, prompt, tools, setupExtra, unfold, notesAnytime, readsWords, scribeSetup, VOCAB, TABLET_TOOLS, LAST, FOLDED, MOODS, ANIMS, TEXT, missing };
   if (window.FaridaVoice) window.FaridaVoice.tablet = window.FaridaTablet;
 })();

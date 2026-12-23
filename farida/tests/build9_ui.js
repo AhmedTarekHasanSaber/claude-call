@@ -497,7 +497,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     const n0 = (window.__posts || []).length;
     const r = await Talk.tool({ name: 'send_command', args: { command: 'نلعب اكس او على الشاشة' } });
     const fx0 = Fx.count; const mf = Talk.makeFaces('funny'); await new Promise((ok) => setTimeout(ok, 2200));
-    return { first: names[0], mfIdx: names.indexOf('make_faces'), scIdx: names.indexOf('send_command'), house: /^Send the house a request/.test(sc.description || '') && /Not for your face or your screen/.test(sc.description || ''), asks,
+    return { first: names[0], mfIdx: names.indexOf('play'), scIdx: names.indexOf('send_command'), house: /^Send the house a request/.test(sc.description || '') && /Not for your face or your screen/.test(sc.description || ''), asks,
       res: JSON.stringify(r), mf: mf.result, fx: Fx.count - fx0, hb: [Talk.hb().nsc, Talk.hb().mfc] };
   });
   check(tl.first !== 'desk' && tl.mfIdx >= 0 && tl.mfIdx < tl.scIdx && tl.house, 'I11: her tools first, send_command for the house only: ' + JSON.stringify(tl));
@@ -532,7 +532,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
   });
   const zc = (nas.posts || []).filter((x) => x.path === 'farida/cmd').map((x) => x.body && x.body.text);
   check(eq.keys === 'contextWindowCompression,generationConfig,realtimeInputConfig,tools' && eq.marks === true && eq.think === 0 && eq.lang === 'ar-EG' && eq.house && eq.noFlags
-    && eq.names === 'make_faces,face,play,draw,take_photo,show_screen,tv,people,send_command,desk,house_status,device_internet,stay_quiet', 'I14: her session: her 13 tools, the house\'s as the phone\'s, her turns marked by the tablet: ' + JSON.stringify(eq));
+    && eq.names === 'play,draw,take_photo,show_screen,tv,people,send_command,desk,house_status,device_internet,stay_quiet', 'I14: her session: her 11 tools, the house\'s as the phone\'s, her turns marked by the tablet: ' + JSON.stringify(eq));
   check(!eq.missing.length && eq.prompt.egy && eq.prompt.name && eq.prompt.call && !eq.prompt.lock && !eq.prompt.end && !eq.prompt.long, 'I14: her instructions: short, in English for the model, every word of hers Egyptian, nothing of a call: ' + JSON.stringify(eq.missing) + ' ' + JSON.stringify(eq.prompt));
   check(/native-audio-preview-12-2025/.test(eq.models) && !/ماتبعتيش/.test(eq.z + eq.c) && zc.length === 2 && /زوتوبيا/.test(zc[0]) && /الكاميرات/.test(zc[1]) && /^\d+\.[\w.-]+$/.test(eq.h) && eq.lat.split('.').length === 3, 'I14: «زوتوبيا» and the cameras go to the house, hng / lat: ' + JSON.stringify(eq) + ' ' + JSON.stringify(zc));
   // I16. night 1: her welcome grows with how long he was away

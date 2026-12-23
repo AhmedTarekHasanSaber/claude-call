@@ -646,7 +646,7 @@
     const u = ask || S.cur; if (u) { if (!u.words) tl("w"); u.words += txt; if (u.nameOnly && moreThanName(u.words)) u.nameOnly = false; }
     if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); return; }
     if (S.doubt) { if (u && callsHer(u.words)) sure("google"); return; }
-    photoAsked(txt);
+    photoAsked(txt); if (u && !inWords((S.live || {}).model)) lookAsked(u, u.words);   // (asked in writing, ask() did it already)
     if (BYE.test(norm(txt)) || /^\s*سلام[.!؟]?\s*$/.test(norm(txt))) S.heBye = Date.now();
   }
   /** her first sound of an answer: how long he waited since his last loud moment (heartbeat `lat`, third number) */
@@ -654,6 +654,7 @@
     const u = S.cur; if (u) { u.spoke = true; u.owed = ""; if (u.blank && !u.saved) { u.saved = true; S.blankOk = (S.blankOk || 0) + 1; } }
     if (!S.waitAt) return;
     S.waitAt = 0; if (S.gated) return;
+    if (S.live) S.bad[S.live.model] = []; S.retryAt = 0; S.brokeOn = "";   // it answers again: the next line that breaks is a new one
     S.quietN = 0; S.answers++; tl("her"); if (S.nudged === true) { S.nudged = 1; S.nudgeOk = (S.nudgeOk || 0) + 1; }
     if (u && !u.at1) { u.at1 = Date.now(); S.toHear = u; S.hearFrom = S.waitReal; if (words(u.words).length && !u.nameOnly) S.real = true; }
   }
@@ -749,7 +750,7 @@
     if (!S.doubt) return;
     S.doubt = false; S.dbt[by === "trust" ? "trust" : "yes"]++; S.sureBy = by; tl("sure-" + by); log("her name is sure (" + by + ")");
     letOut(S.live); eyes();
-    if (S.cur && S.cur.words) { photoAsked(S.cur.words); if (BYE.test(norm(S.cur.words))) S.heBye = Date.now(); }
+    if (S.cur && S.cur.words) { photoAsked(S.cur.words); lookAsked(S.cur, S.cur.words); if (BYE.test(norm(S.cur.words))) S.heBye = Date.now(); }
     if (S.hushed) { S.hushed = false; if (!S.turn) nudge(); }   // she had kept quiet on it: it was hers after all
   }
   function notHer(why0) {
@@ -891,7 +892,8 @@
     if (u.asked) { S.fixes = (S.fixes || 0) + 1; tl("fix"); } u.asked = txt; u.askN = (u.askN || 0) + 1; u.askAt = Date.now();
     const nt = takeNotes(), over = !!(live.asked || live.busy); S.held = []; live.doneSoon = false; goOn(live, true);
     live.asked = true; S.msgs0 = live.msgs || 0; if (!soon) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } tl(soon ? "soon" : "ask");
-    put(live, (nt ? nt + "\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt), over);
+    // the very same words broke Google's line 6 times of 6 (Dec 23, «أنا زعلانة»: 1011), anything else around them never did
+    put(live, (nt ? nt + "\n\n" : "") + lookAsked(u, txt) + (S.brokeOn && sameWords(S.brokeOn, txt) ? "(الخط قطع لحظة ورجع. ردّي على آخر حاجة اتقالتلك عادي:)\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt), over);
   }
   /** nobody spoke in it (a cough, a door, a laugh): she goes on as if nothing was */
   function nothingSaid(u, live) {
@@ -941,7 +943,7 @@
   // ---- a talk opens
   /** who and when: in the setup of a session made now, and again as a silent note when a ready one is taken */
   const nowOf = (plug) => here() + (plug ? plug.contextLine() : "");
-  const sysOf = (t, c, voice, plug) => t.prompt(voice, c.lang, c.call) + nowOf(plug) + (window.Mind ? Mind.note() : "");
+  const sysOf = (t, c, voice, plug) => t.prompt(voice, c.lang, c.call) + nowOf(plug) + (window.Mind ? Mind.note() : "") + (t.LAST || "");
   /** the line broke in the middle: what was said so far goes with the new session, so the talk goes on as if nothing was */
   /** a talk that ended a few minutes ago, with the same people: he may go on with it («طب وإيه كمان؟»). A new session knows
    *  nothing of it, so its last lines go as a note with his first words (never at another place, never with somebody else in front) */
@@ -1165,9 +1167,10 @@
       const u = S.cur, o = Object.assign({}, S.openO || {}, { hit: S.doubt ? (S.openO || {}).hit : null, doubt: S.doubt }), why0 = S.openWhy;
       o.redo = live && live.words && wasOpen && u && u.asked && !u.at1 && !S.turn && S.waitAt ? u : null;   // she was asked in writing: the same words again
       const from = S.turn ? S.turn.from : u && !u.at1 && S.waitAt ? u.from : wasOpen ? null : S.lastFrom, kick = u ? null : wasOpen ? (S.waitAt ? S.openKick : null) : S.openKick;
+      S.brokeOn = wasOpen && code !== 1006 && u && !u.at1 && u.asked || S.brokeOn || "";
       if (u && from != null && !o.redo) u.words = "";
       close("again: " + code);
-      setTimeout(() => { if (S.state === "idle") open(from, kick, wasOpen ? "reconnect" : why0 || "retry", o); }, other ? 50 : 600);
+      setTimeout(() => { if (S.state === "idle") open(from, kick, wasOpen ? "reconnect" : why0 || "retry", o); }, other || (o.redo && code === 1011) ? 50 : 600);
       return;
     }
     if (!wasOpen && !quota && (code === 0 || code === 1006) && !/quota|key|permission|denied/i.test(reason)) S.netDown = true;   // no answer at all: no internet
@@ -1597,7 +1600,7 @@
     if (WR.busy) { WR.pend = said; return true; }
     WR.busy = true; WR.n++;
     try { Face.set && Face.set("thinking", 4000); } catch (e) {}
-    WR.turns.push({ role: "user", parts: [{ text: said }] });
+    WR.turns.push({ role: "user", parts: [{ text: lookAsked({}, said) + said }] });
     if (WR.turns.length > 12) WR.turns.splice(0, WR.turns.length - 12);
     try {
       const t = T(), c = S.conf, voice = c.voice || S.voice;
@@ -2068,6 +2071,22 @@
     party: [["excited", "balloons"], ["joy", "fireworks"], ["happy", "confetti"], ["pleased", "rainbow"]],
     peekaboo: [["curious", "peekaboo"], ["", ""], ["", ""], ["joy", "giggle"], ["happy", "bubbles"]],
   };
+  /** one look: her mood for a few seconds, with its little move (fx.js) */
+  function oneLook(mood) {
+    const m = MOOD_ALIAS[mood] || mood;
+    if (window.Face && Face.moods().includes(m)) { Face.set(m, m === "love" || m === "shy" ? 4500 : 3000); if (m === "love" || m === "joy" || m === "happy") Face.bounce(); }
+    if ((m === "love" || m === "heart") && window.Fx) Fx.play("love", { why: "«بحبك»" });   // build 8: hearts float up
+    else if (window.Fx && Fx.names && Fx.names.includes(m)) Fx.play(m, { tool: true });   // Dec 22: her little moves (tongue, balloons …) are in the same tool
+    return { result: "ok", scheduling: "SILENT" };
+  }
+  /** Dec 23: what his words ask of her face is done by the tablet at once (looks.js says why); Google is only told so. Once for the
+   *  same words (they are asked twice: early, and when they are whole) → the line for Google, or "" */
+  function lookAsked(u, txt) {
+    if (!("lookWas" in u)) u.lookWas = S.lookLast && Date.now() - S.lookLast.at < 60000 ? S.lookLast.style : "";   // (what he asked just before it: «كمان واحدة»)
+    const l = window.FaridaLooks ? FaridaLooks.of(txt, u.lookWas) : null; S.lookLast = l && l.ask ? { style: l.style, at: Date.now() } : null; if (!l) return "";
+    if (u.look !== l.style && !S.doubt && !(window.Shush && Shush.silent)) { u.look = l.style; S.lookAt = Date.now(); S.looks = (S.looks || 0) + 1; tl("look"); if (l.ask && FACES[l.style] && l.style !== "surprised") makeFaces(l.style); else oneLook(l.style); }
+    return FaridaLooks.note(l) + "\n\n";
+  }
   function makeFaces(style) {
     const seq = FACES[style] || FACES.funny, F = window.Face;
     if (!F) return { result: "وشك مش جاهز دلوقتي." };
@@ -2142,13 +2161,7 @@
     const blocked = plug ? plug.check(fc) : null;
     if (blocked) return blocked;
     if (["send_command", "desk", "device_internet"].includes(fc.name) && await unclear(fc)) { S.garbled = (S.garbled || 0) + 1; tl("garbled"); log(fc.name + " not done: his words came garbled"); return { result: NOT_CLEAR }; }
-    if (fc.name === "face") {
-      const m = MOOD_ALIAS[a.mood] || a.mood;
-      if (Face.moods().includes(m)) { Face.set(m, m === "love" || m === "shy" ? 4500 : 3000); if (m === "love" || m === "joy" || m === "happy") Face.bounce(); }
-      if ((m === "love" || m === "heart") && window.Fx) Fx.play("love", { why: "«بحبك»" });   // build 8: hearts float up
-      else if (window.Fx && Fx.names.includes(m)) Fx.play(m, { tool: true });   // Dec 22: her little moves (tongue, balloons …) are in the same tool
-      return { result: "ok", scheduling: "SILENT" };
-    }
+    if (fc.name === "face" || (fc.name === "make_faces" && a.style && !FACES[a.style])) return Date.now() - (S.lookAt || 0) < 6000 ? { result: "ok", scheduling: "SILENT" } : oneLook(a.mood || a.style);
     if (fc.name === "show_screen" || fc.name === "show") {
       const n = a.name || a.what;
       if (n === "face" && window.Draw && Draw.tool && Draw.busy) { try { await Draw.tool("clear_drawing", {}, S.live); } catch (e) {} }
@@ -2162,7 +2175,7 @@
       return { result: (r.ok ? "ok: " : "ماتصورتش: ") + r.say + ". قوليله ده في كلمة صغيرة." };
     }
     // build 8 (Dec 20): her little animations (fx.js), drawing on her screen like Skydive, his drawings, a game (draw.js)
-    if (fc.name === "make_faces") return makeFaces(a.style);
+    if (fc.name === "make_faces") return Date.now() - (S.lookAt || 0) < 6000 ? { result: "ok", scheduling: "SILENT" } : makeFaces(a.style);   // (his words did it already)
     if (fc.name === "tv_cameras") {   // 24.11: the cameras live on the TV (his ask), or off
       try { const b = await nasDevices({ op: "act", what: a.on === false ? "live_off" : "live_on" }); S.tvCams = (S.tvCams || 0) + 1; return { result: String(b.result || b.error || "ok").slice(0, 160) + ". قوليله ده في كلمة." }; }
       catch (e) { return FV().nasError(e); }
@@ -2198,6 +2211,7 @@
       // 24.9: something on her own face / screen: hers to do, never sent to the house. 24.12: the TV (a film, cartoons, the
       // cameras on it) goes to the house like from his phone («شغلي زوتوبيا» failed on her and worked on the phone)
       const mine = tabletAsk(c);
+      if (mine === "make_faces") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: her face"); if (Date.now() - (S.lookAt || 0) > 6000 && !lookAsked({}, c)) makeFaces("funny"); return { result: "وشك بيعملها دلوقتي. قولي معاها جملة صغيرة وبس، وماتقوليش «بعته»." }; }
       if (mine && mine !== "cartoon" && mine !== "tv_cameras") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: " + mine); return { result: "ماتبعتيش ده للبيت: ده على التابلت وإنتي اللي بتعمليه. نادي " + (OWN[mine] || mine) + " دلوقتي على طول، وماتقوليش «بعته»." }; }
       if (fv.sameRequest(S.sentCmds, c)) return fv.CMD_DUP;
       const id = uuid(), said = S.ownerSaid.trim().replace(/\s+/g, " ");

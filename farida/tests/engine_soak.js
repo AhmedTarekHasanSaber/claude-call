@@ -36,8 +36,9 @@ async function evening(seed) {
   N.again = () => { const real = !lastHear || lastHear.real, name = real ? p(.82) : p(.08); if (!real && name) W.lied = W.now; return { name, ms: rnd(400, 2200) }; };
   // Google's ears write what was said, now and then a bit wrong; a name only when it was said
   G.pen = (t) => (p(.05) ? t.split(" ").slice(0, -1).join(" ") || t : t);
+  const evil = [pick(ASKS), pick(DO)];   // words that break Google's line every time they are asked in their plain form (measured Dec 23: 1011, 6 of 6)
   G.answer = (t, ws, k, turn) => {
-    const id = G.ans + 1, drop = p(.02); byId[id] = { text: t, at: W.now };
+    const id = G.ans + 1, drop = p(.02) || (evil.some((x) => t.endsWith(x)) && !/الخط قطع/.test(turn && turn.all || "")); byId[id] = { text: t, at: W.now };
     if (drop) { all.drops++; W.later(() => ws.drop(1011, "Internal error occurred."), rnd(100, 900)); return { silent: 1 }; }
     if (p(.03)) { all.blanks++; return { silent: 1 }; }
     const them = OTHERS.some((x) => t.endsWith(x)) || !t.trim(), ms = rnd(700, 2400);
