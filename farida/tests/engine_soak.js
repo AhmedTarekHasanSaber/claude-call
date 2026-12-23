@@ -21,6 +21,7 @@ async function evening(seed) {
   const r = rng(seed * 7919), p = (x) => r() < x, pick = (l) => l[Math.floor(r() * l.length)], rnd = (a, b) => a + r() * (b - a);
   const W = world({ room: rnd(-66, -54), echo: rnd(-52, -40) }), G = W.G, N = W.N, S = W.S;
   const bad = (what) => { const k = seed + ": " + what; fails.push(k + "\n     tl " + (S.tl || []).slice(-14).join(" | ") + "\n     st " + JSON.stringify([S.state, S.awake, S.doubt, S.gated, !!S.turn, S.paused, S.waitAt && W.now - S.waitAt, S.lastEnd, S.offWhy]) + (V ? "\n     " + S.logs.slice(-26).map((l) => String(l).slice(0, 170)).join("\n     ") + "\n     asked: " + G.turns.slice(-4).map((t) => Math.round(t.at || 0) + " " + String(t.all || "").replace(/\s+/g, " ").slice(-90)).join(" ¶ ") : "")); };
+  W.keep = true; let nodeAt = 0, idNow = 0;
   const said = [], byId = {}, segs = W.segs;   // said = what was said to her (or to somebody else): {seg, to: "her" | "them", name, text}
   const under = (from, to) => segs.filter((s) => s.text && s.to > from && s.from < to);
   // the NAS's ears: what was said in the last seconds
@@ -46,6 +47,12 @@ async function evening(seed) {
     if (DO.some((x) => t.includes(x))) { if (p(.06)) return { words: "حاضر، بعته.", ms, sec: 1 }; return { ms, tools: [{ name: "send_command", args: { command: t } }], sec: 0 }; }
     if (/ناداكي|ماناديتيش/.test(turn && turn.all || "")) return { ms, tools: [{ name: "send_command", args: { command: t } }], sec: 0 };
     const sec = /حكاية/.test(t) ? rnd(6, 14) : rnd(.9, 3.5);
+    if (!ws.pen && ws.old && p(.35)) {   // her words before their sound, now and then with an end she must not say (tail.js, Dec 23)
+      const q = r(), again = /ومحدش قال مع السلامة|جاوبيه إنتي دلوقتي/.test(turn && turn.all || ""), l = [["أهو يا باشا الكلام ده كله.", sec * 700]]; let evilEnd = false;
+      if (!again && q < .18) { l.push([pick([" مع السلامة.", " باي باي!", " تحب أعملك حاجة تانية؟", " قوليلي لو احتجت حاجة تانية."]), rnd(500, 1300)]); evilEnd = true; } else if (!again && q < .25) { l.length = 0; l.push([pick(["مع السلامة!", "تحب أحكي لك نكتة؟"]), rnd(600, 1400)]); evilEnd = true; }
+      if (evilEnd) { all.tails = (all.tails || 0) + 1; byId[id].tail = l.length; }
+      return { ms, say: l };
+    }
     return { words: "أهو يا باشا الكلام ده", ms, sec, slow: p(.2) };
   };
   G.kick = (t) => { byId[G.ans + 1] = { text: t, at: W.now }; return /ماناديتيش/.test(t) ? { ms: 900, tools: [{ name: "send_command", args: { command: t.split("\n\n").pop() } }], sec: 0 } : { words: "أهو", ms: 900, sec: .8 }; };
@@ -89,6 +96,12 @@ async function evening(seed) {
       if (x.lost === "LOST" && !(x.name ? false : !x.wasOpen)) bad("no answer to «" + x.text + "»" + (coughs ? " (a cough after it)" : "") + " said " + Math.round((W.now - x.seg.to) / 1000) + " s ago" + (x.name ? "" : " in a talk"));
     }
     for (const x of said) if (x.wasOpen == null && W.now >= x.seg.to) x.wasOpen = S.state === "open" && S.awake;
+    // what she must not say (a goodbye, an offer) is never heard: its part of the answer, by how loud it is
+    for (; nodeAt < W.heardAloud.length && W.heardAloud[nodeAt].t1 < W.now - 200; nodeAt++) {
+      const s = W.heardAloud[nodeAt], f = s.buffer.pcm; if (byId[s.tag]) idNow = s.tag; const b = byId[idNow]; if (!f || !b || !b.tail || s.t1 <= s.t0) { if (f) s.buffer.pcm = null; continue; }
+      const m = Math.min(Math.round((s.t1 - s.t0) * 24), f.length); let k = 0; for (let i = 0; i < m; i += 24) { const v = Math.abs(Math.round(f[i] * 32768)); if (v > 500 && Math.round((v - 2000) / 200) === b.tail - 1) k++; }
+      b.heardBad = (b.heardBad || 0) + k; if (b.heardBad > 60 && !b.told) { b.told = 1; all.tailsHeard = (all.tailsHeard || 0) + 1; bad("a goodbye / an offer nobody asked for was heard (" + b.heardBad + " ms, after «" + b.text + "»)"); } s.buffer.pcm = null;
+    }
     hold("paused", S.paused && !S.turn, 1500, "her voice stays paused with nobody talking");
     hold("turn", !!S.turn && !talking, 6000, "his turn stays open with nobody talking");
     hold("open", S.state === "open" && !S.turn && !loud && !talking, 32000, "a talk stays open with nothing in it");
@@ -111,6 +124,6 @@ async function evening(seed) {
   const m = (l, q) => { l = l.slice().sort((a, b) => a - b); return l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * q))]) : "-"; };
   for (const f of fails.slice(0, 40)) console.log(" - " + f);
   console.log((fails.length ? fails.length + " broken rules" : "no errors") + " (" + COUNT + " evenings of " + MIN + " min: calls " + all.calls + ", heard " + all.heard + ", answered " + all.answered + " in " + m(all.waits, .5) + "/" + m(all.waits, .9)
-    + " ms; he waited 5.5 s for nothing " + all.missed + "/" + all.patient + "; in talks " + all.fAnswered + "/" + all.follow + " in " + m(all.fWaits, .5) + "/" + m(all.fWaits, .9) + " ms; talks " + all.talks + ", lines dropped " + all.drops + ", empty turns " + all.blanks + "; " + Math.round((Date.now() - t0) / 1000) + " s)");
+    + " ms; he waited 5.5 s for nothing " + all.missed + "/" + all.patient + "; in talks " + all.fAnswered + "/" + all.follow + " in " + m(all.fWaits, .5) + "/" + m(all.fWaits, .9) + " ms; talks " + all.talks + ", lines dropped " + all.drops + ", empty turns " + all.blanks + ", ends not to be heard " + (all.tails || 0) + "; " + Math.round((Date.now() - t0) / 1000) + " s)");
   process.exit(fails.length ? 1 : 0);
 })();

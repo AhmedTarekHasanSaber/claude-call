@@ -318,6 +318,36 @@ it("«صوريني»: the tablet took the photo, so «حاضر» is no empty pro
   call(W, "فريدة صوريني", 1000, -30, { sure: true }); await W.run(9000); same([shots, W.S.empty || 0], [1, 0], "one photo, one answer"); same(W.G.turns.filter((t) => /ماناديتيش/.test(t.all)).length, 0, "not told she did nothing");
 });
 
+// ---- tail.js (Dec 23): her words are read before they are heard. He said: «بتقول مع السلامه كتير و متردش علي كلامنا»
+const only2 = (o, f) => async () => { const W = await home(); W.keep = true; W.G.answer = o.length ? (t, ws, k) => ({ ms: 1200, say: o[Math.min(k, o.length) - 1] }) : o; const s = call(W, f.q || "فريدة خلاص شكرا", 1300, -30, { sure: true }); await W.run(f.run || 9000); f(W, s); };
+const T = (q, f, run) => Object.assign(f, { q, run });
+it("a goodbye nobody said to her is never heard, the rest of her answer is", only2([[["العفو يا باشا، على إيه بس.", 1500], [" مع السلامة.", 700]]], T("فريدة خلاص شكرا", (W, s) => {
+  const h = W.partsHeard(s.to); ok(h[0] > 1450, "what comes before it is heard whole: " + h); ok(!h[1], "not a sound of the goodbye: " + h); same(W.S.tails, 1, "counted");
+  same(W.S.live && W.S.live.sources.length, 0, "nothing left on the speaker"); same(W.S.tr.map((x) => x.r + ":" + String(x.t).trim()).slice(-1), ["she:العفو يا باشا، على إيه بس."], "and not kept as said: " + JSON.stringify(W.S.tr)); same(W.S.state, "open", "she stays with him"); ok(W.S.live && !W.S.live.busy, "her turn is over");
+})), ["words"]);
+it("a goodbye after his own goodbye is hers to say", only2([[["مع السلامة يا باشا.", 1300]]], T("فريدة مع السلامة", (W, s) => { const h = W.partsHeard(s.to); ok(h[0] > 1200, "heard: " + h); same(W.S.tails || 0, 0, "nothing cut"); })), ["words"]);
+it("nothing but a goodbye: not a sound, asked again at once with his own words", only2([[["مع السلامة!", 800]], [["العفو يا حبيبي.", 1100]]], T("فريدة خلاص شكرا", (W, s) => {
+  const t = W.G.turns; same(t.length, 2, "asked twice: " + t.map((x) => x.all.slice(-60)).join(" | ")); ok(/ومحدش قال مع السلامة/.test(t[1].all) && /خلاص شكرا$/.test(t[1].all), "with why, and his words last");
+  const h = W.partsHeard(s.to); ok(h[0] > 1050 && h[0] < 1150, "only the second answer is heard: " + h); ok(t[1].at - t[0].at < 1100, "before the first would have been heard: " + (t[1].at - t[0].at)); ok(W.S.waitAt === 0, "he is answered");
+})), ["words"]);
+it("an offer at the end is cut, an answer that is only an offer is asked again, once", async () => {
+  await only2([[["ألف سلامة عليك يا باشا.", 1400], [" تحب أعملك حاجة؟", 1100]]], T("فريدة أنا تعبت النهارده", (W, s) => { const h = W.partsHeard(s.to); ok(h[0] > 1350 && !h[1], "the end is cut: " + h); }))();
+  await only2([[["تحب أحكي لك نكتة عشان تضحك؟", 1800]], [["مرة واحد راح للدكتور قاله أنا بنسى.", 2200]]], T("فريدة أنا زهقان", (W, s) => { const h = W.partsHeard(s.to); same(W.G.turns.length, 2, "asked again"); ok(/جاوبيه إنتي دلوقتي/.test(W.G.turns[1].all), "told to answer herself"); ok(h[0] > 2100 && h[0] < 2300, "only the joke is heard: " + h); }))();
+  await only2([[["تحب أحكي لك نكتة عشان تضحك؟", 1800]], [["تحب أحكي لك نكتة؟", 1200]]], T("فريدة أنا زهقان", (W, s) => { const h = W.partsHeard(s.to); same(W.G.turns.length, 2, "not a third time"); ok(h[0] > 1100 && h[0] < 1300, "better an offer than silence: " + h); }))();
+}, ["words"]);
+it("her question belongs to a game or a tool: left alone", async () => {
+  await only2([[["يلا بينا، تحب تبدأ إنت ولا أنا؟", 1900]]], T("فريدة تعالي نلعب", (W, s) => { ok(W.partsHeard(s.to)[0] > 1800, "a game"); same(W.G.turns.length, 1, "asked once"); }))();
+  await only2([[["أيوه يا باشا، عامل إيه؟", 1500]]], T("يا فريدة", (W, s) => { ok(W.partsHeard(s.to)[0] > 1400, "how he is"); }))();
+}, ["words"]);
+it("the text of the goodbye comes late, half of its sound is on the speaker already: it stops where it begins", async () => {
+  const W = await home(); W.keep = true; W.G.answer = () => ({ ms: 1200, shift: 500, say: [["العفو يا باشا.", 900], [" مع السلامة.", 900]] }); const s = call(W, "فريدة خلاص شكرا", 1300, -30, { sure: true }); await W.run(9000);
+  const h = W.partsHeard(s.to); ok(h[0] > 850 && !h[1], "cut in the quiet place before it: " + h);
+}, ["words"]);
+it("he talks over an answer whose end was cut, and asks again after it: both answered", async () => {
+  const W = await home(); W.keep = true; W.G.answer = (t, ws, k) => ({ ms: 1200, say: k === 1 ? [["العفو يا باشا، على إيه بس يا حبيبي.", 2500], [" مع السلامة.", 700]] : [["تلاتة بالظبط.", 1300]] }); const s = call(W, "فريدة خلاص شكرا", 1300, -30, { sure: true });
+  await W.until(() => W.aloudNow()); await W.run(900); const z = W.say("الساعة كام دلوقتي", 1400, -26); await W.run(9000); same(W.G.turns.length, 2, "his next words are asked"); const h = W.partsHeard(z.to); ok(h[0] > 1200, "and answered: " + h);
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

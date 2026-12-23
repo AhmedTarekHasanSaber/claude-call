@@ -73,8 +73,8 @@ function world(o) {
     suspend() { if (this.froze == null) { this.froze = W.now; this.state = "suspended"; for (const s of nodes) if (s.ctx === this) stopT(s.timer); } return Promise.resolve(); }
     thaw() { if (this.froze == null) return; const at = this.froze, d = W.now - at; this.froze = null; this.lag += d; for (const s of nodes) if (s.ctx === this) { if (s.t0 > at) s.t0 += d; else s.held = (s.held || 0) + d; s.t1 += d; s.timer = later(s.end, s.t1 - W.now); } }
     createGain() { return { gain: { value: 1 }, connect() {} }; } createAnalyser() { return { fftSize: 256, connect() {}, getFloatTimeDomainData(b) { b.fill(W.aloudNow() ? .1 : 0); }, getByteTimeDomainData(b) { b.fill(W.aloudNow() ? 150 : 128); } }; }
-    createBuffer(c, n, r) { return { duration: n / r, tag: 0, copyToChannel(f) { this.tag = Math.round(f[f.length - 1] * 32768); } }; }
-    createBufferSource() { const ctx = this, s = { buffer: null, onended: null, connect() {}, start(t) { s.ctx = ctx; s.t0 = Math.max(W.now, (t || 0) * 1000 + ctx.lag); s.t1 = s.t0 + s.buffer.duration * 1000; nodes.add(s); W.heardAloud.push(s); s.tag = s.buffer.tag; s.end = () => { nodes.delete(s); if (s.onended) s.onended(); }; s.timer = later(s.end, s.t1 - W.now); }, stop() { if (!nodes.has(s)) return; s.t1 = Math.min(s.t1, Math.max(s.t0, s.ctx.froze == null ? W.now : s.ctx.froze)); s.cut = true; nodes.delete(s); } }; return s; }
+    createBuffer(c, n, r) { return { duration: n / r, tag: 0, copyToChannel(f) { this.tag = Math.round(f[f.length - 1] * 32768); if (W.keep) this.pcm = f; } }; }
+    createBufferSource() { const ctx = this, s = { buffer: null, onended: null, connect() {}, start(t) { s.ctx = ctx; s.t0 = Math.max(W.now, (t || 0) * 1000 + ctx.lag); s.t1 = s.t0 + s.buffer.duration * 1000; nodes.add(s); W.heardAloud.push(s); s.tag = s.buffer.tag; s.end = () => { nodes.delete(s); if (s.onended) s.onended(); }; s.timer = later(s.end, s.t1 - W.now); }, stop(t) { if (!nodes.has(s)) return; const at = t == null ? 0 : t * 1000 + s.ctx.lag; if (at > W.now) { if (at < s.t1) { s.t1 = Math.max(s.t0, at); s.cut = true; stopT(s.timer); s.timer = later(s.end, s.t1 - W.now); } return; } s.t1 = Math.min(s.t1, Math.max(s.t0, s.ctx.froze == null ? W.now : s.ctx.froze)); s.cut = true; nodes.delete(s); } }; return s; }
     createBiquadFilter() { return { frequency: {}, connect() {} }; } resume() { this.state = "running"; this.thaw(); return Promise.resolve(); } close() { this.state = "closed"; return Promise.resolve(); } }
 
   // ---- Google Live
@@ -120,6 +120,14 @@ function world(o) {
       const id = ++G.ans; this.speaking = id; let t = t0 || 0;
       const go = (m, ms) => later(() => { if (this.speaking === id && this.readyState === 1) this.onmessage({ data: JSON.stringify(m) }); }, ms);
       t += a.ms == null ? 900 : a.ms;
+      if (a.say) {   // [[words, ms of sound]…], as measured Dec 23: the first words 0.7 s before the first sound, 1.2 s of it at once, the rest three times as fast as it plays, each sentence's words about when its first sound is on the way. Part i is as loud as 2000 + 200 i, 0.3 s of quiet after each
+        const pcm = [], at = []; a.say.forEach(([w, ms], i) => { at.push(pcm.length / 24); for (let k = 0; k < ms * 24; k++) pcm.push(k % 2 ? 2000 + 200 * i : -2000 - 200 * i); for (let k = 0; k < 300 * 24; k++) pcm.push(0); });
+        const burst = 1200, when = (ms) => (ms <= burst ? 0 : (ms - burst) / 3), all = pcm.length / 24; if (a.tools) go({ toolCall: { functionCalls: a.tools.map((x, i) => ({ id: "f" + id + "-" + i, name: x.name, args: x.args || {} })) } }, t0 + (a.toolMs || 0));
+        for (let ms = 0; ms < all; ms += 40) { const p = Int16Array.from(pcm.slice(ms * 24, (ms + 40) * 24)); p[p.length - 1] = id; go({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.from(p.buffer).toString("base64") } }] } } }, t + when(ms)); }
+        a.say.forEach(([w], i) => String(w).match(/\s*\S+/g).forEach((x, j) => go({ serverContent: { outputTranscription: { text: x } } }, i ? t + when(Math.max(0, at[i] - 200 + (a.shift || 0))) + 1 + j : t - 700 + 40 * j)));
+        const end = Math.max(t + when(all) + 30, t + all - 100); if (!a.tools) { go({ serverContent: { turnComplete: true } }, end); later(() => { if (this.speaking === id) { this.speaking = 0; const w = this.wait || []; this.wait = []; for (const x of w) this.asked(x); } }, end + 5); }
+        return id;
+      }
       if (a.tools) go({ toolCall: { functionCalls: a.tools.map((x, i) => ({ id: "f" + id + "-" + i, name: x.name, args: x.args || {} })) } }, a.toolMs == null ? t : t0 + a.toolMs);
       const k = Math.round((a.sec || 0) / .2), gap = a.slow ? 160 : 60;
       for (let i = 0; i < k; i++) { const p = new Int16Array(4800); p.fill(2000); p[4799] = id; go({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: Buffer.from(p.buffer).toString("base64") } }] } } }, t + i * gap); }
@@ -209,6 +217,8 @@ function world(o) {
   W.kindsOf = (ws, from) => { const k = W.kinds(ws, from), o2 = []; for (const x of k) if (x !== "audio" || o2[o2.length - 1] !== "audio") o2.push(x); return o2; };
   /** her sound that came out of the speaker since `from`: [first ms, last ms] and the answers' numbers */
   W.aloud = (from) => { const l = W.heardAloud.filter((s) => s.t0 >= (from || 0) && s.t1 > s.t0); return { n: l.length, first: l.length ? l[0].t0 : null, last: l.length ? l[l.length - 1].t1 : null, ids: Array.from(new Set(l.map((s) => s.tag))), cut: l.some((s) => s.cut) }; };
+  /** ms heard of each part of an answer made with `say` (W.keep = true first) */
+  W.partsHeard = (from) => { const r = []; for (const s of W.heardAloud) if (s.t0 >= (from || 0) && s.t1 > s.t0 && s.buffer.pcm) { const n = Math.round((s.t1 - s.t0) * 24); for (let i = 0; i < Math.min(n, s.buffer.pcm.length); i += 24) { const v = Math.abs(Math.round(s.buffer.pcm[i] * 32768)); if (v > 500) { const k = Math.round((v - 2000) / 200); r[k] = (r[k] || 0) + 1; } } } return Array.from(r, (x) => x || 0); };
   return W;
 }
 module.exports = { world, SRC, CONFIG, flush };
