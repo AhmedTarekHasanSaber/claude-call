@@ -1389,6 +1389,17 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     doesn't show. NAS / tablet side: the farida-tablet thread. Test: `web/tests/farida_ins_ui.js`.
     Dec 22 (24.28, build 55): a «تسمع الكلام اللي حواليها وتتعلم منه» switch (tune `listen`), and «بتسمع اللي حواليها» in
     learning from `lsn` (model.queued_s.done.dropped.failed.ms_per_s.sent: ready / none / dl… / err…).
+    Dec 23 («طلع الحاجات اللي جوا زرار حالتها والتحكم فيها بره عالوش … و ضيفلي اوبشنز اكتر», Fable advised): nothing to
+    tap to see her. On top a hero (`#fins`, `faridaHero`): one sentence of her state, its colour the worst one (offline /
+    battery < 20 % not charging red; asleep, silent, old signal, battery < 40 % amber; else green), the rest in a line,
+    pills (minutes of talk with a bar, talks, missed, problems → scrolls to «مشاكلها»), a refresh button. Under it a
+    4×2 quick grid (`#fquick`, `Arrange` key `fquick`): silent / sleep toggles, photo, face, clock, weather, cameras, new
+    move. «قولي حاجة» always open with his sentences (`localStorage faridaSays`, tap says, × removes, typed ones kept on
+    top, `Arrange` key `fsays`). Cards: play (games), today, learning, settings (ready modes «هادية / عادية / لعّيبة» =
+    `FI.MODES`, lit when they match; switches in «صوتها وكلامها» / «شكلها ولعبها»), problems. It loads by itself, the last
+    answer kept in `FaridaTab.last` (a redraw never blanks it), again every minute on the home Wi-Fi while shown, never
+    under his finger; a command while a load runs waits for it. Her people load by themselves at home; setup («تجهيزها»)
+    moved to the bottom.
   - «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح منهم عشان لو في صور مش مناسبه» (Dec 21):
     a tap on a face in her people list opens their pictures (`farida_pics {id}` → {id, pics:[{k, img, at}]}) as a grid; a
     tap opens them big, swiped sideways (scroll-snap, the swipe never closes the page); «امسح الصورة دي» asks first and sends

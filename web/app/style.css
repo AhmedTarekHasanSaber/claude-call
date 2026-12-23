@@ -1028,3 +1028,39 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fname .fnmodel .fsw small.wrap{background:none;padding:0}
 /* Dec 22: each device's IP next to its name in the usage page */
 .useview .usrow b .usip{font-style:normal;font-weight:400;font-size:12.5px;opacity:.6;margin-inline-start:6px;font-family:ui-monospace,monospace;white-space:nowrap}
+/* Dec 23: «فريدة» tab on the surface: the hero (her state in one sentence, its colour), the quick grid, «قولي حاجة» */
+.fhero{padding:14px 14px 10px}
+.fhero .fhtop{display:flex;align-items:center;gap:12px}
+.fhero .fhface{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ok) 18%,transparent);transition:background .42s cubic-bezier(.22,1,.36,1)}
+.fhero .fhface svg{width:34px;height:34px;fill:var(--ok)}
+.fhero .fhface.warn{background:color-mix(in srgb,var(--warn) 18%,transparent)}.fhero .fhface.warn svg{fill:var(--warn)}
+.fhero .fhface.bad{background:color-mix(in srgb,var(--bad) 18%,transparent)}.fhero .fhface.bad svg{fill:var(--bad)}
+.fhero .fhface:not(.ok):not(.warn):not(.bad){background:rgba(var(--fg),.08)}.fhero .fhface:not(.ok):not(.warn):not(.bad) svg{fill:rgba(var(--fg),.5)}
+.fhero .ri{flex:1;min-width:0}.fhero .ri b{display:block;font-size:18px;line-height:1.3}
+.fhero .ri b.ok{color:var(--ok)}.fhero .ri b.warn{color:var(--warn)}.fhero .ri b.bad{color:var(--bad)}
+.fhero .ri small{display:block;opacity:.7;margin-top:2px}
+.fhero .fhref{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:rgba(var(--fg),.07);display:grid;place-items:center;color:inherit}
+.fhero .fhref svg{width:20px;height:20px;fill:currentColor;opacity:.8}
+.fstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;margin-top:12px}
+.fstat{border-radius:14px;background:rgba(var(--fg),.05);padding:8px 10px;min-width:0}
+.fstat b{display:block;font-size:17px}.fstat small{display:block;font-size:11.5px;opacity:.7;line-height:1.25}
+.fstat.warn b{color:var(--warn)}.fstat.bad b{color:var(--bad)}.fstat.ok b{color:var(--ok)}
+.fstat[data-go]{cursor:pointer}
+.fstat .fbar{height:5px;border-radius:3px;background:rgba(var(--fg),.12);margin-top:6px;overflow:hidden}
+.fstat .fbar i{display:block;height:100%;border-radius:3px;background:var(--ok)}.fstat .fbar i.warn{background:var(--warn)}.fstat .fbar i.bad{background:var(--bad)}
+.fhst{display:block;font-size:12px;opacity:.75;margin-top:8px;padding:0 2px}.fhst:empty{display:none}.fhst.warn{color:var(--warn);opacity:1}.fhst.ok{color:var(--ok);opacity:1}
+.fqcard{padding:12px}
+.fqgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.fqb{border:0;border-radius:16px;background:rgba(var(--fg),.06);color:inherit;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;font:inherit;min-width:0;transition:transform .32s cubic-bezier(.5,0,.75,0),background .42s cubic-bezier(.22,1,.36,1)}
+.fqb:active{transform:scale(.94)}
+.fqb i{width:28px;height:28px;display:grid;place-items:center}.fqb i svg{width:24px;height:24px;fill:currentColor}
+.fqb span{font-size:12px;line-height:1.2;text-align:center}
+.fqb.on{background:color-mix(in srgb,var(--warn) 22%,transparent)}.fqb.on i svg{fill:var(--warn)}
+.fqcard .fsay{display:flex;gap:8px;align-items:center}.fqcard .fsay input{flex:1;min-width:0}
+.fsays{padding:0;margin:10px 0 0;gap:8px;flex-wrap:wrap}
+.fsays .fsy{display:inline-flex;align-items:center;gap:2px;padding-inline-end:4px}
+.fsays .fsyt{cursor:pointer}
+.fsays .fsx{border:0;background:none;color:inherit;opacity:.5;font-size:16px;line-height:1;padding:0 4px;margin:0}
+.fcard .fmodes{margin-bottom:10px}
+.fcard .fgrp{padding:0 14px;margin-top:12px}
+.fqcard .fsay input{box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(var(--fg),.14);background:rgba(var(--fg),.06);color:var(--text);font:inherit;font-size:15px}

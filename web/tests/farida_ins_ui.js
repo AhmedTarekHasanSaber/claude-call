@@ -51,27 +51,40 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
   const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
-  if (!(await p.$('#finsget'))) errs.push('no «فريدة دلوقتي» row');
-  await p.click('#finsget'); await p.waitForTimeout(1500);
-  if (last().op !== 'farida_insights') errs.push('no farida_insights asked: ' + JSON.stringify(last()));
+  // Dec 23: her state loads by itself on the surface (no tap)
+  await p.waitForTimeout(1500);
+  if (!cmds.some((c) => JSON.parse(c.command).op === 'farida_insights')) errs.push('her state did not load by itself');
+  if (!(await p.$('#finsget'))) errs.push('no refresh button');
+  const hero = await p.$eval('#fins', (e) => e.innerText);
+  for (const w of ['البطارية 15٪ ومش بتشحن', 'نسخة 36', 'في البيت', '70 / 90', 'دقيقة كلام النهارده', 'ناديتها ومارديتش', 'مشاكل'])
+    if (!hero.includes(w)) errs.push('hero missing «' + w + '»: ' + hero.slice(0, 200));
+  if ((await p.$eval('#fherost', (e) => e.className)) !== 'bad') errs.push('a 15% battery not charging is not red in the hero');
+  if ((await p.$$('#fquick .fqb')).length !== 8) errs.push('quick grid: ' + (await p.$$('#fquick .fqb')).length);
+  if ((await p.$eval('#fquick', (e) => e.dataset.arr)) !== 'fquick') errs.push('the quick grid is not arrangeable');
+  if (!(await p.$('#fsaytxt')) || await p.$eval('#fsaytxt', (e) => e.closest('[hidden]') != null)) errs.push('«قولي حاجة» is not open on the surface');
+  if ((await p.$$('#fsays .fsy')).length !== 4) errs.push('no ready sentences');
   const cards = await p.$$eval('#farr > [data-fc]', (es) => es.map((e) => e.dataset.fc));
-  if (cards.join() !== 'ctl,today,learn,tune,probs') errs.push('cards: ' + cards);
+  if (cards.join() !== 'play,today,learn,tune,probs') errs.push('cards: ' + cards);
   if ((await p.$eval('#farr', (e) => e.dataset.arr)) !== 'farida') errs.push('her cards are not arrangeable');
-  const txt = await p.$eval('#farr', (e) => e.innerText);
+  const txt = await p.$eval('#farr', (e) => e.innerText) + (await p.$eval('#fins', (e) => e.innerText));
   for (const w of ['نسخة 36', 'في البيت', 'البطارية 15٪', 'اتكلمت 7 مرة (الحد 120)', '70 من 90 دقيقة كلام النهارده', 'ناديتها ومارديتش', 'بتلقطه 82٪', 'اتعلمت 6 حركة', 'نطة الفرحة', 'بتسمع اللي حواليها', 'كتبت 12', 'بعتت 11', 'mic busy', 'tts timeout', 'تعرف 3', 'بتسمع اللي حواليها', 'كتبت 12', 'بعتت 11'])
     if (!txt.includes(w)) errs.push('missing «' + w + '»');
   // night 1 (Dec 21): how fast she answers, the times she went silent and came back, and his touches by kind
   for (const w of ['سرعة ردها', 'بترد بعد كلامك في 2.1 ثانية', 'أول صوت بعد اسمها 1.5 ثانية', 'سكتت بعد كلامك 3 مرة · فاقت لوحدها 1',
     'لعبتوا معاها', 'طبطبة 2 · خبطة 1 · نكزة في عينها 3 · استغماية 1 · رسمة فهمتها 2', 'رقصت على أغنية 2 مرة', 'بصّت معاك ناحية ما بصيت 3 مرة', 'ردّت على «تمام» بإيدك 2 مرة', 'حجرة ورقة مقص 4 دور', 'دوّرت عليك وانت مستخبي 3 مرة', 'ميّلت راسها مع راسك 2 مرة', 'عينيها مشيت ورا إيدك 5 مرة', 'ردّت من غير نت', 'اتسألت 4 · ردّت 3 · منهم من التابلت نفسه 2 · بصوتها 1', 'منهم من غير نت 1']) if (!txt.includes(w)) errs.push('night 1: missing «' + w + '»');
   if (/زغزغة 0|دوّخة/.test(await p.$eval('[data-fc=today]', (e) => e.innerText))) errs.push('night 1: a touch kind at 0 is shown');
-  if (!(await p.$('[data-fc=ctl] small.bad'))) errs.push('a 15% battery not charging is not red');
   if (!(await p.$('[data-fc=today] small.bad'))) errs.push('3 missed is not red');
   // quick commands
   await p.click('.fact[data-cmd=silent_on]'); await p.waitForTimeout(1200);
   if (last().op !== 'farida_act' || last().cmd !== 'silent_on') errs.push('silent: ' + JSON.stringify(last()));
   if (!/مستنية التابلت/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('no «waiting» after a command');
-  await p.click('#fsayopen'); await p.fill('#fsaytxt', 'أهلاً يا جماعة'); await p.click('#fsaygo'); await p.waitForTimeout(1200);
+  await p.fill('#fsaytxt', 'أهلاً يا جماعة'); await p.click('#fsaygo'); await p.waitForTimeout(1200);
   if (last().cmd !== 'say' || last().arg !== 'أهلاً يا جماعة') errs.push('say: ' + JSON.stringify(last()));
+  if ((await p.$eval('#fsays .fsy', (e) => e.dataset.s)) !== 'أهلاً يا جماعة') errs.push('what he typed is not kept on top');
+  await p.click('#fsays .fsy[data-s="الأكل جاهز"] .fsyt'); await p.waitForTimeout(1200);
+  if (last().cmd !== 'say' || last().arg !== 'الأكل جاهز') errs.push('a ready sentence: ' + JSON.stringify(last()));
+  await p.click('#fsays .fsy[data-s="يلا ننام"] .fsx'); await p.waitForTimeout(200);
+  if (await p.$('#fsays .fsy[data-s="يلا ننام"]')) errs.push('× does not take a sentence off');
   await p.click('.fact[data-cmd=show][data-arg=weather]'); await p.waitForTimeout(1200);
   if (last().cmd !== 'show' || last().arg !== 'weather') errs.push('show: ' + JSON.stringify(last()));
   await p.click('.fact[data-cmd=game][data-arg=hide]'); await p.waitForTimeout(1200);   // cycle 28
@@ -80,7 +93,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   await p.click('#finsget'); await p.waitForTimeout(1500);
   if (!/عملتها ✓/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('a done command does not say «عملتها ✓»');
   // the NAS's English error reads in Arabic
-  await p.click('#fsayopen'); await p.fill('#fsaytxt', 'bad'); await p.click('#fsaygo'); await p.waitForTimeout(1200);
+  await p.fill('#fsaytxt', 'bad'); await p.click('#fsaygo'); await p.waitForTimeout(1200);
   if (!/فريدة مقبلتش الأمر ده/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('an English error is shown as is');
   let n = cmds.filter((c) => /farida_/.test(c.command)).length; p.once('dialog', (d) => d.dismiss()); await p.click('.fact[data-cmd=restart]'); await p.waitForTimeout(600);
   if (cmds.filter((c) => /farida_/.test(c.command)).length !== n) errs.push('a cancelled restart still went');
@@ -92,11 +105,17 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   await p.click('.dsw[data-tk=greet]'); await p.click('.dsw[data-tk=listen]'); await p.click('.chips[data-tk=barge] .chip[data-tv=hard]'); await p.click('.dsw[data-tk=nudge]'); await p.click('.dsw[data-tk=touch]'); await p.click('.dsw[data-tk=dance]'); await p.click('.dsw[data-tk=mirror]'); await p.waitForTimeout(1800);
   const tn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_tune');
   if (tn.length !== 1 || JSON.stringify(tn[0].tune) !== JSON.stringify({ idle_s: 25, greet: false, listen: false, barge: 'hard', nudge: false, touch: false, dance: false, mirror: false })) errs.push('tune: ' + JSON.stringify(tn));
+  // ready modes: one tap sends several settings, the chip lights
+  await p.waitForTimeout(500); const nt = cmds.length;
+  await p.click('.fmodes .chip[data-mode=calm]'); await p.waitForTimeout(1600);
+  const tm = cmds.slice(nt).map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_tune').pop();
+  if (!tm || tm.tune.anims !== 'few' || tm.tune.dance !== false) errs.push('calm mode: ' + JSON.stringify(tm));
+  if (!(await p.$('.fmodes .chip[data-mode=calm].on'))) errs.push('calm mode does not light');
   // the tablet sent almost nothing: still draws
   await p.evaluate(() => document.querySelector('#finsget').scrollIntoView({ block: 'center' }));
   ins = { tablet: { place: 'offline', seen_ago_s: 7200 }, today: {}, tune: null, acts: null };
   await p.click('#finsget'); await p.waitForTimeout(1500);
-  const t2 = await p.$eval('#farr', (e) => e.innerText);
+  const t2 = await p.$eval('#farr', (e) => e.innerText) + (await p.$eval('#fins', (e) => e.innerText));
   if (!/مش متصلة/.test(t2) || !/من 2 ساعة/.test(t2) || !/مفيش مشاكل/.test(t2)) errs.push('a nearly empty answer: ' + t2.slice(0, 200));
   if (posted.some((x) => /farida_/.test(x))) errs.push('farida went to ntfy');
   // night 1: her own name spotter not armed: why, in words, from her scores
@@ -108,6 +127,8 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
     if (!tl.includes(want) || !tl.includes('بتلقطه 0٪')) errs.push('night 1 spot: missing «' + want + '»: ' + tl.slice(0, 160));
   }
   ins = JSON.parse(JSON.stringify(FULL)); await p.click('#finsget'); await p.waitForTimeout(1500);
+  await p.evaluate(() => window.scrollTo(0, 0)); await p.evaluate(() => document.querySelector('.oneui-head').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-top.png') });
   await p.evaluate(() => document.querySelector('#farr').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ins.png') });
   await p.evaluate(() => document.querySelector('[data-fc=tune]').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);

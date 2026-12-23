@@ -3276,9 +3276,27 @@
   // «فريدة» tab (he asked Dec 20: «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير بتاعتها … هيبقي فيه
   // حجات كتير»): everything of hers lives here (moved out of «الاتصال ومساعد البيت»); her next things go here too.
   const FARIDA_ICON = '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM92,96a12,12,0,1,1-12,12A12,12,0,0,1,92,96Zm82.92,60c-10.29,17.79-27.39,28-46.92,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.08-20a8,8,0,1,1,13.84,8ZM164,120a12,12,0,1,1,12-12A12,12,0,0,1,164,120Z"/>';
+  // Dec 23 (he asked «طلع الحاجات اللي جوا زرار حالتها والتحكم فيها بره عالوش … و ضيفلي اوبشنز اكتر»; Fable advised):
+  // her state is a hero card on top that loads by itself, the quick commands a grid under it, «قولي حاجة» always open
+  // with his saved sentences, then her cards (arrangeable), her people (load by themselves), her memory, and the
+  // one-time setup at the bottom.
   function faridaTab() {
     return `<div class="oneui-head" style="height:22vh;min-height:150px"><h1>فريدة</h1></div>
-      <div class="sec">فريدة على التابلت</div><div class="card">
+      <div class="card fhero" id="fins"><div class="fhtop"><div class="fhface" id="fhface"><svg viewBox="0 0 256 256">${FARIDA_ICON}</svg></div>
+          <div class="ri"><b id="fherost">بشوفها…</b><small class="wrap" id="fherosub"></small></div>
+          <button class="fhref" id="finsget" aria-label="حدّث حالتها">${I.repeat}</button></div>
+        <div class="fstats" id="fstats"></div><small class="wrap fhst" id="finsst"></small></div>
+      <div class="sec">تحكم سريع</div><div class="card fqcard"><div class="fqgrid" id="fquick">${faridaQuick({})}</div><small class="wrap fhst" id="factst"></small></div>
+      <div class="sec">قولي حاجة بصوتها</div><div class="card fqcard"><div class="fsay"><input id="fsaytxt" maxlength="200" dir="auto" placeholder="اكتب اللي تقوله بصوتها"><button class="chip" id="fsaygo">قولي</button></div>
+        <div class="chips fsays" id="fsays"></div></div>
+      <div class="arrbox" id="farr"></div>
+      <div class="sec">الناس اللي فريدة تعرفهم</div><div class="card" id="fppl">
+        <button class="row" id="fpplget"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.people}</div>
+          <div class="ri"><b>الناس اللي فريدة تعرفهم</b><small class="wrap" id="fpplst">دوس عشان تشوفهم</small></div></button></div>
+      <div class="sec">شخصية فريدة وذاكرتها</div><div class="card" id="fmind">
+        <button class="row" id="fmindget"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.spark}</div>
+          <div class="ri"><b>شخصيتها واللي اتعلمته</b><small class="wrap" id="fmindst">دوس تشوف شخصيتها اللي اتكونت من كلامها معاكم واللي تعرفه عن البيت</small></div></button></div>
+      <div class="sec">تجهيزها</div><div class="card">
         <div class="row"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.people}</div>
           <div class="ri"><b>تحب تتنده بإيه</b><input id="fcall" maxlength="40" placeholder="مثلاً: يا باشا" value="${esc(FaridaTab.call())}"></div></div>
         <button class="row" id="ftab"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${P.tablet}</div>
@@ -3286,17 +3304,44 @@
         <button class="row" id="fenroll"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${P.scan}</div>
           <div class="ri"><b>عرّفها عليّا</b><small class="wrap" id="fenrollst">فريدة تحفظ وشّك إنك صاحبها (على واي فاي البيت بس)</small></div></button>
         <button class="row" id="fname"><div class="ic pro" style="--c1:#e0559b;--c2:color-mix(in srgb,#e0559b 62%,#000)">${I.mic}</div>
-          <div class="ri"><b>علّمها اسمها</b><small class="wrap">قول «فريدة» كام مرة بصوتك عشان تصحى على اسمها أسرع وماتتلخبطش</small></div></button></div>
-      <div class="sec">فريدة دلوقتي</div><div class="card" id="fins">
-        <button class="row" id="finsget"><div class="ic pro" style="--c1:#34c759;--c2:color-mix(in srgb,#34c759 62%,#000)">${P.chart}</div>
-          <div class="ri"><b>حالتها والتحكم فيها</b><small class="wrap" id="finsst">دوس تشوف حالتها وأرقام النهارده وتتحكم فيها (على واي فاي البيت بس)</small></div></button></div>
-      <div class="arrbox" id="farr"></div>
-      <div class="sec">الناس اللي فريدة تعرفهم</div><div class="card" id="fppl">
-        <button class="row" id="fpplget"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.people}</div>
-          <div class="ri"><b>الناس اللي فريدة تعرفهم</b><small class="wrap" id="fpplst">دوس عشان تشوفهم (على واي فاي البيت بس)</small></div></button></div>
-      <div class="sec">شخصية فريدة وذاكرتها</div><div class="card" id="fmind">
-        <button class="row" id="fmindget"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.spark}</div>
-          <div class="ri"><b>شخصيتها واللي اتعلمته</b><small class="wrap" id="fmindst">دوس تشوف شخصيتها اللي اتكونت من كلامها معاكم واللي تعرفه عن البيت (على واي فاي البيت بس)</small></div></button></div>`;
+          <div class="ri"><b>علّمها اسمها</b><small class="wrap">قول «فريدة» كام مرة بصوتك عشان تصحى على اسمها أسرع وماتتلخبطش</small></div></button></div>`;
+  }
+  // the quick grid: one tap each; the two toggles follow her state; he arranges it his way (long press)
+  function faridaQuick(tb) {
+    const b = (q, cmd, arg, ic, label, on) => `<button class="fqb fact${on ? " on" : ""}" data-q="${q}" data-cmd="${cmd}"${arg ? ` data-arg="${arg}"` : ""}><i>${ic}</i><span>${esc(label)}</span></button>`;
+    const face = `<svg viewBox="0 0 256 256">${FARIDA_ICON}</svg>`;
+    return [+tb.silent ? b("silent", "silent_off", "", I.speaker, "رجّعي صوتها", true) : b("silent", "silent_on", "", I.micOff, "اسكتي"),
+      +tb.asleep ? b("sleep", "wake", "", P.sun, "اصحي", true) : b("sleep", "sleep", "", P.moon, "نامي"),
+      b("photo", "photo", "", I.camera, "صوّري"), b("face", "show", "face", face, "وشّها"),
+      b("clock", "show", "clock", I.clock, "الساعة"), b("weather", "show", "weather", P.sun, "الجو"),
+      b("cams", "show", "cameras", P.cam, "الكاميرات"), b("moves", "moves_now", "", I.spark, "حركة جديدة")].join("");
+  }
+  // the hero: one sentence of her state with its colour (the worst wins), the rest in a line under it, three numbers
+  function faridaHero(d) {
+    const tb = d.tablet || d, td = d.today || d, N = FI.num, says = [];
+    const bat = N(tb.bat) ? Math.round(+tb.bat) : null, old = N(tb.seen_ago_s) && +tb.seen_ago_s > 600;
+    if (tb.place === "offline") says.push(["bad", "مش متصلة"]);
+    if (bat != null && !tb.chg && bat < 20) says.push(["bad", "البطارية " + bat + "٪ ومش بتشحن"]);
+    if (old && tb.place !== "offline") says.push(["warn", "آخر إشارة منها " + FI.ago(tb.seen_ago_s)]);
+    if (+tb.asleep) says.push(["warn", "نايمة"]);
+    if (+tb.silent) says.push(["warn", "صامتة: بترد كتابة بس"]);
+    if (bat != null && !tb.chg && bat >= 20 && bat < 40) says.push(["warn", "البطارية " + bat + "٪ ومش بتشحن"]);
+    says.push(["ok", { talking: "بتتكلم دلوقتي", listening: "بتسمع دلوقتي", thinking: "بتفكر" }[tb.mode] || "صاحية ومستنية حد يناديها"]);
+    const rank = { bad: 0, warn: 1, ok: 2 }, top = says.slice().sort((x, y) => rank[x[0]] - rank[y[0]])[0];
+    const pl = FI.PLACE[tb.place] || ["", ""];
+    const sub = [N(tb.v) ? "نسخة " + tb.v : "", tb.place !== "offline" ? pl[1] : "", bat != null && !/^البطارية/.test(top[1]) ? "البطارية " + bat + "٪" + (tb.chg ? " وبتشحن" : "") : "",
+      tb.net ? (FI.NET[tb.net] || String(tb.net)) : "", tb.screen === "off" ? "الشاشة مطفية" : "",
+      N(tb.seen_ago_s) && !(old && tb.place !== "offline") ? "آخر إشارة " + FI.ago(tb.seen_ago_s) : "",
+      ...says.filter((x) => x !== top && x[0] !== "ok").map((x) => x[1])].filter(Boolean).join(" · ");
+    const mins = N(td.minutes) ? +td.minutes : null, ofm = N(td.of_minutes) ? +td.of_minutes : null, mr = mins != null && ofm ? mins / ofm : 0, mc = mr >= .9 ? "bad" : mr >= .7 ? "warn" : "ok";
+    const errs = Array.isArray(d.errors) ? d.errors.length : 0, missed = +td.missed || 0;
+    const pill = (cls, big, small, extra, attr) => `<div class="fstat ${cls}"${attr || ""}><b>${esc(big)}</b><small>${esc(small)}</small>${extra || ""}</div>`;
+    const stats = [mins != null ? pill(mc, Math.round(mins) + (ofm ? " / " + Math.round(ofm) : ""), "دقيقة كلام النهارده",
+        ofm ? `<div class="fbar"><i class="${mc}" style="width:${Math.min(100, Math.round(mr * 100))}%"></i></div>` : "") : "",
+      N(td.talks) ? pill("", String(td.talks), "مرة اتكلمت") : "",
+      pill(missed >= 3 ? "bad" : missed ? "warn" : "ok", String(missed), "ناديتها ومارديتش"),
+      pill(errs ? "bad" : "ok", String(errs), errs ? "مشاكل" : "مفيش مشاكل", "", ` data-go="probs" role="button"`)].join("");
+    return { cls: top[0], txt: top[1], sub, stats };
   }
   // build 20: lines of her memory, each with its own «انسي دي» (the person's facts / bond / asks, her personality, the house)
   function memLines(title, lines, kind) {
@@ -3386,7 +3431,10 @@
     NET: { wifi: "واي فاي", mobile: "داتا الموبايل", cell: "داتا الموبايل", none: "من غير نت" },
     MODE: { awake: "صاحية", idle: "مستنية حد يناديها", listening: "بتسمع", talking: "بتتكلم", thinking: "بتفكر", asleep: "نايمة", sleep: "نايمة", silent: "صامتة" },
     SHOW: [["clock", "الساعة"], ["weather", "الجو"], ["cameras", "الكاميرات"], ["face", "وشّها"]],
-    ACT: { silent_on: "تسكت", silent_off: "ترجّع صوتها", sleep: "تنام", wake: "تصحى", say: "تقول", show: "تفتح شاشة", photo: "تصوّر", reload: "تفتح الصفحة تاني", restart: "تفتح البرنامج من الأول", moves_now: "حركة جديدة" },
+    ACT: { silent_on: "تسكت", silent_off: "ترجّع صوتها", sleep: "تنام", wake: "تصحى", say: "تقول", show: "تفتح شاشة", photo: "تصوّر", reload: "تفتح الصفحة تاني", restart: "تفتح البرنامج من الأول", moves_now: "حركة جديدة", game: "تلعب" },
+    MODES: { calm: ["هادية", { anims: "few", dance: false, mirror: false, touch: false }], usual: ["عادية", { anims: "normal", dance: true, mirror: true, touch: true }],
+      play: ["لعّيبة", { anims: "many", dance: true, mirror: true, touch: true, nudge: true }] },
+    SAYS: ["الأكل جاهز", "حد يفتح الباب", "يلا ننام", "تصبحوا على خير"],
     TUNE: { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true, listen: true },
     // the NAS answers a wrong value in English: he reads Arabic only
     arErr: (m, ar) => /[\u0600-\u06FF]/.test(m || "") ? m : ar,
@@ -3396,21 +3444,9 @@
     const tb = d.tablet || d, td = d.today || d, N = FI.num;
     const line = (cls, txt) => txt ? `<small class="wrap ${cls}">${esc(txt)}</small>` : "";
     const row = (c, ic, b, smalls, id) => `<div class="row"${id ? ` id="${id}"` : ""}><div class="ic pro" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">${ic}</div><div class="ri"><b>${esc(b)}</b>${smalls}</div></div>`;
-    // 1) her state now + quick commands
-    const pl = FI.PLACE[tb.place] || ["", ""], old = N(tb.seen_ago_s) && tb.seen_ago_s > 600;
-    const st1 = [N(tb.v) ? "نسخة " + tb.v : "", pl[1], N(tb.seen_ago_s) ? "آخر إشارة " + FI.ago(tb.seen_ago_s) : ""].filter(Boolean).join(" · ");
-    const batCls = N(tb.bat) && !tb.chg ? (tb.bat < 20 ? "bad" : tb.bat < 40 ? "warn" : "ok") : "ok";
-    const st2 = [N(tb.bat) ? "البطارية " + Math.round(tb.bat) + "٪" + (tb.chg ? " وبتشحن" : "") : "", tb.net ? (FI.NET[tb.net] || String(tb.net)) : ""].filter(Boolean).join(" · ");
-    const st3 = [tb.screen === "off" ? "الشاشة مطفية" : tb.screen === "on" ? "الشاشة شغالة" : "", +tb.silent ? "صامتة" : "", +tb.asleep ? "نايمة" : ""].filter(Boolean).join(" · ");
     const chip = (cmd, label, arg) => `<button class="chip fact" data-cmd="${cmd}"${arg ? ` data-arg="${arg}"` : ""}>${esc(label)}</button>`;
-    const ctl = row("#6d5ce8", P.tablet, "التابلت", line(tb.place === "offline" ? "bad" : old ? "warn" : pl[0], st1) + line(batCls, st2) + line(tb.screen === "off" ? "warn" : "", st3)
-      + line("", FI.MODE[tb.mode] || ""))
-      + `<div class="fqa"><div class="chips">${+tb.silent ? chip("silent_off", "رجّعي صوتها") : chip("silent_on", "اسكتي")}${+tb.asleep ? chip("wake", "اصحي") : chip("sleep", "نامي")}
-          <button class="chip" id="fsayopen">قولي حاجة</button>${chip("photo", "صوّري")}</div>
-        <div class="fsay" hidden><input id="fsaytxt" maxlength="200" dir="auto" placeholder="اكتب اللي تقوله بصوتها"><button class="chip" id="fsaygo">قولي</button></div>
-        <small class="fqh">ورّيها:</small><div class="chips">${FI.SHOW.map(([k, l]) => chip("show", l, k)).join("")}</div>
-        <small class="fqh">العبي معاهم:</small><div class="chips">${chip("game", "استغماية", "hide")}${chip("game", "حجرة ورقة مقص", "rps")}${chip("game", "عدّي صوابعهم", "count")}</div>
-        <small class="wrap" id="factst"></small></div>`;
+    // 1) games with them (the screens moved to the quick grid)
+    const play = `<div class="fqa"><div class="chips">${chip("game", "استغماية", "hide")}${chip("game", "حجرة ورقة مقص", "rps")}${chip("game", "عدّي صوابعهم", "count")}</div></div>`;
     // 2) today in numbers
     const mins = N(td.minutes) ? +td.minutes : null, ofm = N(td.of_minutes) ? +td.of_minutes : null, mr = mins != null && ofm ? mins / ofm : 0;
     const op = td.opened || {}, cuts = td.cuts || {};
@@ -3463,7 +3499,7 @@
         + (Array.isArray(mv.names) && mv.names.length ? `<small class="wrap" data-noi18n dir="auto">${esc(mv.names.slice(-5).join(" · "))}</small>` : "")) : "",
       N(ppl.known) || N(ppl.unknown) ? row("#6d5ce8", I.people, "الناس", line(+ppl.unknown ? "warn" : "ok", "تعرف " + (+ppl.known || 0) + (+ppl.unknown ? " · فيه " + ppl.unknown + " لسه ماتعرفش اسمهم" : ""))) : "",
       // cycle 35: her answers with no internet (from the house, or the tablet itself)
-      (() => { const o = (typeof td !== "undefined" && td.offline) || d.offline || {}; return +o.asked > 0 ? row("#5a5a60", I.wave, "ردّت من غير نت", line(+o.ok < +o.asked ? "warn" : "ok",
+      (() => { const o = td.offline || d.offline || {}; return +o.asked > 0 ? row("#5a5a60", I.wave, "ردّت من غير نت", line(+o.ok < +o.asked ? "warn" : "ok",
         ["اتسألت " + o.asked, "ردّت " + (+o.ok || 0), +o.mine ? "منهم من التابلت نفسه " + o.mine : "", +o.said ? "بصوتها " + o.said : ""].filter(Boolean).join(" · "))) : ""; })(),
       d.tts != null ? row("#34c759", I.speaker, "صوتها من غير نت", line(d.tts ? "ok" : "warn", d.tts ? "فيه صوت عربي على التابلت: بتتكلم حتى لو النت فصل" : "مفيش صوت عربي على التابلت: من غير نت هترد كتابة بس")) : "",
       // build 55 (24.28): Whisper on the tablet writes what's said around her: lsn = model.queued_s.done.dropped.failed.ms_per_s.sent
@@ -3480,10 +3516,14 @@
     const rng = (k, min, max, step, label, unit) => `<div class="hmvol ftr" data-tk="${k}"><div class="hmvh"><span>${esc(label)}</span><span><b data-vn>${t[k]}</b> ${esc(unit)}</span></div>
         <div class="hmvr"><input type="range" min="${min}" max="${max}" step="${step}" value="${t[k]}" style="--p:${100 * (t[k] - min) / (max - min)}%" aria-label="${esc(label)}"></div></div>`;
     const swr = (k, b, s) => `<div class="row fsw"><div class="ri"><b>${esc(b)}</b><small class="wrap">${esc(s)}</small></div>${sw(k)}</div>`;
-    const tune = `<div class="ftune">${rng("idle_s", 8, 60, 1, "الكلام يفضل مفتوح بعد آخر كلمة", "ثانية")}${rng("minutes", 30, 240, 10, "أقصى كلام في اليوم", "دقيقة")}
+    // Dec 23: ready modes, one tap = several settings at once (lit when her settings match one)
+    const MODES = FI.MODES, isM = (m) => Object.keys(m).every((k) => t[k] === m[k]);
+    const modes = `<small class="fqh">أوضاع جاهزة</small><div class="chips fmodes">${Object.entries(MODES).map(([k, [l, m]]) => `<button class="chip ${isM(m) ? "on" : ""}" data-mode="${k}">${esc(l)}</button>`).join("")}</div>`;
+    const tune = `<div class="ftune">${modes}${rng("idle_s", 8, 60, 1, "الكلام يفضل مفتوح بعد آخر كلمة", "ثانية")}${rng("minutes", 30, 240, 10, "أقصى كلام في اليوم", "دقيقة")}
       <small class="fqh">قد إيه سهل تقاطعها</small>${seg("barge", [["soft", "صعب"], ["normal", "عادي"], ["hard", "سهل"]])}
       <small class="fqh">حركاتها لوحدها</small>${seg("anims", [["few", "قليلة"], ["normal", "عادي"], ["many", "كتير"]])}</div>
-      ${swr("spot", "تصحى على اسمها من التابلت", "أسرع، من غير ما تستنى الـ NAS")}${swr("greet", "تسلّم بصوتها على اللي تعرفهم", "لما تشوف حد تعرفه تقوله أهلاً باسمه")}${swr("sky", "خلفية الجو ورا عينيها", "السما بتتغير مع الجو بره")}${swr("nudge", "تفوق لوحدها لو سكتت", "لو قلتلها حاجة ومردتش في ٨ ثواني تفكّرها ترد")}${swr("touch", "ألعاب اللمس على وشها", "نكزة العين، الاستغماية، الصباعين، الدوّخة، والرسم")}${swr("dance", "ترقص لما تسمع أغنية", "عينيها تتهز على الإيقاع، من غير صوت")}${swr("mirror", "تقلّدك", "تبص مكان ما بتبص وتميّل راسها مع راسك")}${swr("listen", "تسمع الكلام اللي حواليها وتتعلم منه", "وهي فاضية بتكتبه على التابلت وتحفظه في ذاكرتها على الـ NAS")}`;
+      <small class="fqh fgrp">صوتها وكلامها</small>${swr("spot", "تصحى على اسمها من التابلت", "أسرع، من غير ما تستنى الـ NAS")}${swr("greet", "تسلّم بصوتها على اللي تعرفهم", "لما تشوف حد تعرفه تقوله أهلاً باسمه")}${swr("nudge", "تفوق لوحدها لو سكتت", "لو قلتلها حاجة ومردتش في ٨ ثواني تفكّرها ترد")}${swr("listen", "تسمع الكلام اللي حواليها وتتعلم منه", "وهي فاضية بتكتبه على التابلت وتحفظه في ذاكرتها على الـ NAS")}
+      <small class="fqh fgrp">شكلها ولعبها</small>${swr("sky", "خلفية الجو ورا عينيها", "السما بتتغير مع الجو بره")}${swr("touch", "ألعاب اللمس على وشها", "نكزة العين، الاستغماية، الصباعين، الدوّخة، والرسم")}${swr("dance", "ترقص لما تسمع أغنية", "عينيها تتهز على الإيقاع، من غير صوت")}${swr("mirror", "تقلّدك", "تبص مكان ما بتبص وتميّل راسها مع راسك")}`;
     // 5) her problems
     const errs = Array.isArray(d.errors) ? d.errors.slice(-8) : [];
     const probs = (errs.length ? errs.map((e) => { const tx = typeof e === "string" ? e : (e.t || e.msg || e.m || ""), at = typeof e === "object" && N(e.at) ? new Date(e.at * 1000).toLocaleString(LOC(), { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
@@ -3491,7 +3531,7 @@
       : `<div class="row"><div class="ri"><small class="wrap ok">مفيش مشاكل ✓</small></div></div>`)
       + `<div class="fqa"><div class="chips">${chip("reload", "افتحي الصفحة تاني")}${chip("restart", "افتحي البرنامج من الأول")}</div></div>`;
     const sec = (k, title, body) => `<div data-fc="${k}"><div class="sec">${esc(title)}</div><div class="card fcard">${body}</div></div>`;
-    return sec("ctl", "حالتها والتحكم", ctl) + sec("today", "النهارده", today) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", tune) + sec("probs", "مشاكلها", probs);
+    return sec("play", "العبي معاهم", play) + sec("today", "النهارده", today) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", tune) + sec("probs", "مشاكلها", probs);
   }
   function bindFarida(root) {
     if (!root) return;
@@ -3663,77 +3703,140 @@
       catch (e) { ps.className = "wrap warn"; ps.textContent = e.message; toast(e.message); }
       finally { FaridaTab.busy = false; }
     });
-    // Dec 21: «فريدة دلوقتي» (her state, today, learning, settings, problems); its own busy flag so her people stay usable
-    let fins = null, lastAct = null, tunePart = {}, tuneT = 0;
-    const finsSt = (cls, txt) => { const e = q("finsst"); if (e) { e.className = "wrap " + cls; e.textContent = txt; } };
+    // Dec 21: «فريدة دلوقتي» (her state, today, learning, settings, problems); its own busy flag so her people stay usable.
+    // Dec 23: on the surface, loaded by itself (the last answer is kept: a redraw of the home never blanks it), again
+    // every minute while he looks at it on the home Wi-Fi.
+    let fins = (FaridaTab.last || {}).d || null, lastAct = FaridaTab.lastAct || null, tunePart = {}, tuneT = 0;
+    const editing = () => Arrange.editing && Arrange.editing();
+    const finsSt = (cls, txt) => { const e = q("finsst"); if (e) { e.className = "wrap fhst " + cls; e.textContent = txt; } };
     const actDraw = () => {
       const e = q("factst"); if (!e || !lastAct) return;
       const a = FI.acts(fins || {}).find((x) => x.id === lastAct.id), done = a && a.done;
-      e.className = "wrap " + (done ? "ok" : "");
+      e.className = "wrap fhst " + (done ? "ok" : "");
       e.textContent = "بعتّلها " + (FI.ACT[lastAct.cmd] || lastAct.cmd) + ": " + (done ? "عملتها ✓" : "مستنية التابلت ياخدها");
     };
-    const finsDraw = (d) => {
-      fins = d; const box = q("farr"); if (!box) return;
+    const heroDraw = (d) => {
+      const h = faridaHero(d), st = q("fherost"), sub = q("fherosub"), stats = q("fstats"), face = q("fhface");
+      if (st) { st.textContent = h.txt; st.className = h.cls; } if (face) face.className = "fhface " + h.cls;
+      if (sub) sub.textContent = h.sub; if (stats) stats.innerHTML = h.stats;
+      const g = q("fquick"); if (g) { g.innerHTML = faridaQuick(d.tablet || d); Arrange.on(g, "fquick", (e) => e.dataset.q || null); bindActs(g); }
+      if (stats) stats.querySelectorAll("[data-go]").forEach((x) => { x.onclick = () => { const c = root.querySelector(`[data-fc="${x.dataset.go}"]`); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }; });
+    };
+    const finsDraw = (d, at) => {
+      fins = d; FaridaTab.last = { d, at: at || Date.now() };
+      heroDraw(d);
+      const box = q("farr"); if (!box) return;
       box.innerHTML = faridaCards(d);
       Arrange.on(box, "farida", (e) => e.dataset.fc || null);   // he arranges her cards his way (long press)
-      finsSt("ok", "اتحدّث " + new Date().toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" }) + " (دوس تاني عشان تحدّث)");
+      finsSt("", "اتحدّث " + new Date(FaridaTab.last.at).toLocaleTimeString(LOC(), { hour: "numeric", minute: "2-digit" }));
       actDraw(); bindCards(box);
     };
+    FaridaTab.draw = (d) => finsDraw(d); FaridaTab.drawAct = () => actDraw();
+    const wait = async (ms) => { const t0 = Date.now(); while (FaridaTab.ibusy && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 150)); return !FaridaTab.ibusy; };
     const load = async (quiet) => {
       if (FaridaTab.ibusy) return; FaridaTab.ibusy = true;
       if (!quiet) finsSt("", "بجيب حالتها من الـ NAS…");
-      try { finsDraw(await FaridaTab.insights()); }
-      catch (e) { if (!quiet) { finsSt("warn", e.message); toast(e.message); } }
-      finally { FaridaTab.ibusy = false; }
+      try {
+        const d = await FaridaTab.insights(), f = document.activeElement;
+        // a quiet refresh never redraws under his finger (typing, a slider)
+        if (!root.isConnected) { FaridaTab.last = { d, at: Date.now() }; if (FaridaTab.draw) FaridaTab.draw(d); }   // the tab was redrawn meanwhile
+        else if (quiet && f && root.contains(f) && /INPUT|TEXTAREA/.test(f.tagName)) { fins = d; FaridaTab.last = { d, at: Date.now() }; heroDraw(d); }
+        else finsDraw(d);
+      } catch (e) {
+        if (fins) finsSt("warn", "آخر حاجة عرفتها " + FI.ago((Date.now() - FaridaTab.last.at) / 1000) + " · " + e.message);
+        else { const st = q("fherost"); if (st) { st.textContent = "مش لاقي الـ NAS"; st.className = "bad"; } const f = q("fhface"); if (f) f.className = "fhface bad"; finsSt("warn", e.message); }
+        if (!quiet) toast(e.message);
+      } finally { FaridaTab.ibusy = false; }
     };
     const runAct = async (cmd, arg) => {
-      if (FaridaTab.ibusy) return; FaridaTab.ibusy = true;
-      const e = q("factst"); if (e) { e.className = "wrap"; e.textContent = "ببعت لفريدة…"; }
+      const e = q("factst");
+      if (FaridaTab.ibusy) { if (e) { e.className = "wrap fhst"; e.textContent = "ثانية واحدة…"; } if (!(await wait(8000))) { toast("لسه بجيب حالتها، جرّب تاني"); return; } }
+      FaridaTab.ibusy = true;
+      if (e) { e.className = "wrap fhst"; e.textContent = "ببعت لفريدة…"; }
       try {
         const [msg, a] = await FaridaTab.act(cmd, arg); toast(msg);
         // reload / restart go on her old channel and never show in acts: «اتبعت» is all there is to say
-        if (cmd === "reload" || cmd === "restart") { lastAct = null; if (e) { e.className = "wrap ok"; e.textContent = msg; } return; }
-        lastAct = { id: a.id, cmd }; actDraw();
-        setTimeout(() => { if (root.isConnected && q("farr")) load(true); }, 20000);   // she takes it in ~20 s: show done
-      } catch (er) { const m = FI.arErr(er.message, "فريدة مقبلتش الأمر ده"); if (e) { e.className = "wrap warn"; e.textContent = m; } toast(m); }
+        if (cmd === "reload" || cmd === "restart") { lastAct = FaridaTab.lastAct = null; const e2 = q("factst"); if (e2) { e2.className = "wrap fhst ok"; e2.textContent = msg; } return; }
+        lastAct = FaridaTab.lastAct = { id: a.id, cmd }; if (root.isConnected) actDraw(); else if (FaridaTab.drawAct) FaridaTab.drawAct();
+        if (cmd === "say") rememberSay(arg);
+        // she takes it in ~20 s: show done (a load running then waits its turn)
+        setTimeout(async () => { if (FaridaTab.draw && !editing() && (await wait(10000))) load(true); }, 20000);
+      } catch (er) { const m = FI.arErr(er.message, "فريدة مقبلتش الأمر ده"), e2 = q("factst"); if (e2) { e2.className = "wrap fhst warn"; e2.textContent = m; } toast(m); }
       finally { FaridaTab.ibusy = false; }
     };
+    let tunePrev = null;
     const sendTune = (part) => {
+      if (fins && !tunePrev) tunePrev = Object.assign({}, fins.tune || {});
       Object.assign(tunePart, part); clearTimeout(tuneT);
       tuneT = setTimeout(async () => {
         if (FaridaTab.ibusy) { tuneT = setTimeout(() => sendTune({}), 800); return; }
         const t = tunePart; tunePart = {}; FaridaTab.ibusy = true;
-        try { const [msg, nd] = await FaridaTab.tune(t); toast(msg); if (nd) fins = nd; else if (fins) fins.tune = Object.assign({}, fins.tune || {}, t); }
-        catch (er) { const m = FI.arErr(er.message, "فريدة مقبلتش الإعداد ده"); toast(m); if (m === er.message) Object.assign(tunePart, t, tunePart); }
+        try { const [msg, nd] = await FaridaTab.tune(t); toast(msg); if (nd) fins = nd; else if (fins) fins.tune = Object.assign({}, fins.tune || {}, t); if (fins) FaridaTab.last = { d: fins, at: Date.now() }; tunePrev = null; }
+        catch (er) { toast(FI.arErr(er.message, "فريدة مقبلتش الإعداد ده")); if (fins) { if (tunePrev) fins.tune = tunePrev; tunePrev = null; finsDraw(fins, FaridaTab.last && FaridaTab.last.at); } }   // the switches go back to what she has
         finally { FaridaTab.ibusy = false; }
       }, 700);
     };
-    function bindCards(box) {
-      const editing = () => Arrange.editing && Arrange.editing();
+    function bindActs(box) {
       box.querySelectorAll(".fact").forEach((b) => { b.onclick = () => {
         if (editing()) return;
         if (b.dataset.cmd === "restart" && !confirm(tr("فريدة هتقفل وتفتح من الأول (حوالي دقيقة). أكمّل؟"))) return;
         runAct(b.dataset.cmd, b.dataset.arg || "");
       }; });
-      const so = box.querySelector("#fsayopen"), fs = box.querySelector(".fsay");
-      if (so && fs) so.onclick = () => { if (editing()) return; fs.hidden = !fs.hidden; if (!fs.hidden) box.querySelector("#fsaytxt").focus(); };
-      const sg = box.querySelector("#fsaygo");
-      if (sg) sg.onclick = () => { const v = box.querySelector("#fsaytxt").value.trim().slice(0, 200); if (!v) { toast("اكتب اللي تقوله الأول"); return; } runAct("say", v); };
+    }
+    // «قولي حاجة»: always open, with his sentences under it (a tap says it; × takes it off; what he types is kept on top)
+    const SAYK = "faridaSays", says = () => { try { const a = JSON.parse(localStorage.getItem(SAYK)); if (Array.isArray(a)) return a; } catch (e) {} return FI.SAYS.slice(); };
+    const saysDraw = () => {
+      const box = q("fsays"); if (!box) return;
+      box.innerHTML = says().map((x) => `<span class="chip fsy" data-s="${esc(x)}"><span class="fsyt" dir="auto">${esc(x)}</span><button class="fsx" aria-label="شيلها">×</button></span>`).join("");
+      Arrange.on(box, "fsays", (e) => e.dataset.s || null);
+      box.querySelectorAll(".fsy").forEach((c) => {
+        c.querySelector(".fsyt").onclick = () => { if (!editing()) runAct("say", c.dataset.s); };
+        c.querySelector(".fsx").onclick = (ev) => { ev.stopPropagation(); if (editing()) return; localStorage.setItem(SAYK, JSON.stringify(says().filter((x) => x !== c.dataset.s))); saysDraw(); };
+      });
+    };
+    function rememberSay(t) { t = String(t || "").trim(); if (!t || t.length > 60) return; const a = says().filter((x) => x !== t); a.unshift(t); localStorage.setItem(SAYK, JSON.stringify(a.slice(0, 10))); saysDraw(); }
+    const sayGo = () => { const i = q("fsaytxt"), v = (i ? i.value : "").trim().slice(0, 200); if (!v) { toast("اكتب اللي تقوله الأول"); return; } runAct("say", v); };
+    on("fsaygo", "onclick", sayGo);
+    { const i = q("fsaytxt"); if (i) i.onkeydown = (e) => { if (e.key === "Enter") sayGo(); }; }
+    saysDraw();
+    const setTune = (box, k, v) => {   // a hand change: keep it and light the mode that matches (or none)
+      if (!fins) return; sendTune({ [k]: v }); fins.tune = Object.assign({}, FI.TUNE, fins.tune || {}, { [k]: v });
+      box.querySelectorAll(".fmodes .chip[data-mode]").forEach((c) => { const m = FI.MODES[c.dataset.mode][1]; c.classList.toggle("on", Object.keys(m).every((x) => fins.tune[x] === m[x])); });
+    };
+    function bindCards(box) {
+      bindActs(box);
+      box.querySelectorAll(".fmodes .chip[data-mode]").forEach((c) => { c.onclick = () => {
+        if (editing() || c.classList.contains("on") || !fins) return;
+        const m = FI.MODES[c.dataset.mode][1]; sendTune(m); fins.tune = Object.assign({}, FI.TUNE, fins.tune || {}, m);
+        finsDraw(fins, FaridaTab.last && FaridaTab.last.at);
+      }; });
       box.querySelectorAll(".ftr").forEach((w) => {
         const r = w.querySelector("input"), k = w.dataset.tk, n = w.querySelector("[data-vn]");
         const show = () => { n.textContent = r.value; r.style.setProperty("--p", (100 * (r.value - r.min) / (r.max - r.min)) + "%"); };
-        r.oninput = show; r.onchange = () => { show(); sendTune({ [k]: +r.value }); };
+        r.oninput = show; r.onchange = () => { show(); setTune(box, k, +r.value); };
       });
       box.querySelectorAll(".ftune .chips[data-tk]").forEach((g) => g.querySelectorAll(".chip").forEach((c) => { c.onclick = () => {
         if (editing() || c.classList.contains("on")) return;
-        g.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); sendTune({ [g.dataset.tk]: c.dataset.tv });
+        g.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); setTune(box, g.dataset.tk, c.dataset.tv);
       }; }));
       box.querySelectorAll(".dsw[data-tk]").forEach((s) => { s.onclick = () => {
         if (editing()) return; const v = !s.classList.contains("on");
-        s.classList.toggle("on", v); s.setAttribute("aria-pressed", String(v)); sendTune({ [s.dataset.tk]: v });
+        s.classList.toggle("on", v); s.setAttribute("aria-pressed", String(v)); setTune(box, s.dataset.tk, v);
       }; });
     }
     on("finsget", "onclick", () => load(false));
+    // on open: the last answer at once, a fresh one when it is older than 30 s; then every minute while he looks
+    if (fins) finsDraw(fins, FaridaTab.last.at);
+    else { const g = q("fquick"); if (g) { Arrange.on(g, "fquick", (e) => e.dataset.q || null); bindActs(g); } }
+    if (!fins || Date.now() - FaridaTab.last.at > 30e3) load(true);   // quiet: the hero says it (no toast on every redraw)
+    clearInterval(FaridaTab.tick);
+    FaridaTab.tick = setInterval(() => {
+      if (!root.isConnected || !q("farr")) { clearInterval(FaridaTab.tick); return; }
+      if (document.hidden || editing() || Conn.mode() !== "home") return;
+      load(true);
+    }, 60e3);
+    // her people load by themselves too (the button stays for a refresh)
+    setTimeout(() => { const b = q("fpplget"); if (b && root.isConnected && Conn.mode() === "home" && !FaridaTab.busy && !q("fppl").querySelector(".fprow")) b.click(); }, 400);
     on("fname", "onclick", () => { if (!(Arrange.editing && Arrange.editing())) nameSheet(); });
   }
   // Dec 22 «علّمها اسمها» (he approved «ابدأ بتسجيلات اسمها من الموبايل»): 30 takes of «فريدة» (near, far, low, loud, fast,
