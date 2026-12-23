@@ -145,7 +145,7 @@ function makeNas(clock) {
     nas.signals.push(opts && opts.signal ? opts.signal : null);
     if (nas.mode === "net") return Promise.reject(new TypeError("Failed to fetch"));
     if (nas.mode === "hang") return new Promise(() => {});
-    let m = /^nas\/farida\/events\?since=([0-9.]+)(?:&mix=([0-9a-f]{12}))?(?:&now=[01]{4}-[a-z]{2,12}(?:&act=\d+)?)?$/.exec(url);
+    let m = /^nas\/farida\/events\?since=([0-9.]+)(?:&mix=([0-9a-f]{12}))?(?:&now=[01]{4}-[a-z]{2,12}(?:&mic=1)?(?:&act=\d+)?)?$/.exec(url);
     if (m) {
       if (nas.mode === "404") return Promise.resolve(resp(404, {}));
       if (nas.mode === "502") return Promise.resolve(resp(502, { error: "no nas" }));
@@ -1379,6 +1379,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     T.S.state = "idle"; ctx.FaridaUI.mode = "seen"; await pg.poll(); ok(/-event$/.test(last()), "her own screen of an event: " + last());
     ctx.FaridaUI.mode = "face"; ctx.FaridaUI.camsAt = Date.now(); P.emit("pause"); await pg.poll(); ok(/&now=0000-cameras$/.test(last()), "the cameras he opened, over her: " + last());
     P.emit("resume"); ctx.FaridaUI.camsAt = Date.now() - 60000; P.emit("pause"); await pg.poll(); ok(/&now=0000-other$/.test(last()), "something else over her: " + last());
+    ctx.Ears = { muted: true }; await pg.poll(); ok(/&now=0000-other&mic=1$/.test(last()), "her mic closed by hand: " + last()); ctx.Ears.muted = false; await pg.poll(); ok(/&now=0000-other$/.test(last()), "opened: " + last());
     P.emit("resume"); ctx.FaridaAsleep = true; await pg.poll(); ok(/&now=0001-off$/.test(last()), "he put the screen off: " + last()); ctx.FaridaAsleep = false;
     ctx.Photo = { busy: true }; await pg.poll(); ok(/&now=0000-photo$/.test(last()), "she takes a photo: " + last()); ctx.Photo.busy = false;
     ctx.FaridaMoves = { list: { kiss: {} } }; ctx.Fx = { playing: [{ name: "drop" }] }; await pg.poll(); ok(/-face$/.test(last()), "a small look of her own is no «حركة جديدة»: " + last()); ctx.Fx.playing.push({ name: "kiss" }); await pg.poll(); ok(/&now=0000-move$/.test(last()), "one of her moves: " + last());

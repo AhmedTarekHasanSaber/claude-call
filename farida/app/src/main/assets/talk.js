@@ -338,6 +338,7 @@
     const Sh = window.Shush, UI = window.FaridaUI;
     if (cmd === "selftest") return !!(window.SelfTest && SelfTest.run());
     if (cmd === "silent_on") return !!(Sh && (Sh.silent || (Sh.on("phone"), true)));
+    if (cmd === "mic_on" || cmd === "mic_off") return !!window.Ears && (micShut() === (cmd === "mic_off") || micMute(cmd === "mic_off", false, "his phone"));   // build 79
     if (cmd === "silent_off") return !!(Sh && (!Sh.silent || (Sh.off("phone"), true)));
     if (cmd === "sleep") {
       if (S.state !== "idle") close("his phone");
@@ -1338,10 +1339,11 @@
    *  (why "greet"; nobody answers = closed 7 s after her words, 0 minutes, 22.4). → true when it is being said */
   async function hello(kick, o) {
     for (let i = 0; i < 30 && S.hunch; i++) await new Promise((r) => setTimeout(r, 100));   // maybe he is calling her right now
-    if (S.state === "open" && S.awake && S.live) { tell(kick.text || kick, "greet"); return true; }
+    const shut = micShut(), ask = shut && !S.mutTold && micFor() > 10 * 60000; if (shut) { if (kick && kick.call) return false; kick = shutKick(kick, ask); }   // build 79
+    if (S.state === "open" && S.awake && S.live) { tell(kick.text || kick, "greet"); if (ask) S.mutTold = true; return true; }
     if (S.state !== "idle" || writing() || window.FaridaAsleep || night()) return false;
     if (S.tune.greet === false) return false;   // 24.7: his phone turned her greetings aloud off
-    try { return !!(await open(null, kick, "greet", o)); } catch (e) { return false; }
+    try { const ok = !!(await open(null, kick, "greet", o)); if (ok && ask) S.mutTold = true; return ok; } catch (e) { return false; }
   }
   /** the gated session heard her name: her held answer plays, the talk goes on as a normal one */
   function wake(how) {
@@ -2359,20 +2361,41 @@
   // 24.16 (Dec 21, he said: «لما ادوس علي اللي تحت الشمال … اللي فيه عدد الدقايق و المايك يعمل mute للميكروفون بحيث
   // فريده متسمعش حاجه … و كل ما ادوس تقفل او تفتح المايك»): a tap on the minutes chip closes her mic (her ears take
   // nothing: no name, no talk, nothing to Gemini or the NAS) and a tap opens it again; kept across a restart
-  // (`faridaMicOff`); a talk open at that moment ends. Heartbeat `mut` = closed now (1/0) . taps today.
-  const MUTE_KEY = "faridaMicOff";
-  function micMute(off, quiet) {
+  // (`faridaMicOff`); a talk open at that moment ends. Heartbeat `mut` = closed now (1/0) . taps today . minutes it has been closed.
+  // Build 79 (Dec 23, he said: «فريده بتسمع اسمها كتير جدا و مش بتطلع علامه الودان / معني كده انها لسه مش بتميز اسمها او بتهنج او في مشكله»):
+  // one touch of that little chip had closed it at 16:40, it stayed closed over an update, and for three hours nothing said so: she greeted
+  // people, asked them questions and heard nobody. Now a closed mic can't be missed: a crossed-out ear beside her eyes and a big
+  // button (ear.js), his phone knows it and opens it (`mic_on`), and she calls no child and asks no question she couldn't hear the answer of.
+  const MUTE_KEY = "faridaMicOff", MUTE_AT = "faridaMicAt";
+  const micShut = () => !!(window.Ears && Ears.muted);
+  function micFor() { let t = 0; try { t = +localStorage.getItem(MUTE_AT) || 0; } catch (e) {} return micShut() && t ? Math.max(0, Date.now() - t) : 0; }
+  function micMute(off, quiet, by) {
     if (!window.Ears) return false;
-    Ears.muted = !!off; S.mutN = (S.mutN || 0) + (quiet ? 0 : 1);
-    try { off ? localStorage.setItem(MUTE_KEY, "1") : localStorage.removeItem(MUTE_KEY); } catch (e) {}
+    Ears.muted = !!off; S.mutN = (S.mutN || 0) + (quiet ? 0 : 1); if (!quiet) S.mutTold = false;
+    try {
+      if (!off) { localStorage.removeItem(MUTE_KEY); localStorage.removeItem(MUTE_AT); }
+      else { localStorage.setItem(MUTE_KEY, "1"); if (!quiet) localStorage.setItem(MUTE_AT, String(Date.now())); }
+    } catch (e) {}
     if (off) dropHunch("mic closed"); if (off && S.state !== "idle") close("mic closed");
     minutes();
-    if (!quiet) { log("mic " + (off ? "closed" : "opened") + " by a tap"); note(off ? "قفلت المايك: مش هسمع حاجة لحد ما تدوس تاني" : "فتحت المايك: رجعت أسمع"); try { Face.set(off ? "sleepy" : "curious", 1500); } catch (e) {} }
+    if (!quiet) { log("mic " + (off ? "closed" : "opened") + " by " + (by || "a tap")); flashNote(off ? "" : "فتحت المايك: رجعت أسمع", 4000); try { Face.set(off ? "sleepy" : "curious", 1500); } catch (e) {} }
+    try { if (window.EarSign) EarSign.look(); } catch (e) {}
     return true;
+  }
+  /** a hello while her mic is closed: no question (she can't hear the answer), and once for each time it is closed (`ask`) she asks for it to be opened */
+  function shutKick(kick, ask) {
+    const extra = "\n(المايك بتاعك مقفول دلوقتي، فمش هتسمعي رد: ماتسأليش أي سؤال، تحية قصيرة بس." + (ask ? " وقولي في آخرها إن المايك مقفول ومش سامعة حد، ويلمسوا الودن اللي على الشاشة عشان يفتحوه." : "") + ")";
+    const add = (t) => String(t || "") + extra; return kick && typeof kick === "object" ? Object.assign({}, kick, { text: add(kick.text), again: null }) : add(kick);
   }
   function muteHook() {
     const el = $("mins"); if (!el || el._mute) return; el._mute = 1;
-    try { if (localStorage.getItem(MUTE_KEY) === "1") micMute(true, true); } catch (e) {}
+    try {
+      if (localStorage.getItem(MUTE_KEY) === "1") {
+        // closed by a build before 79, when nothing on her screen said it: opened, once (he wants her to hear her name; from now on he sees it)
+        if (!(+localStorage.getItem(MUTE_AT) > 0)) { localStorage.removeItem(MUTE_KEY); log("mic: closed since an older build, opened with this one"); }
+        else micMute(true, true);
+      }
+    } catch (e) {}
     const stop = (e) => { e.stopPropagation(); };
     el.addEventListener("pointerdown", stop); el.addEventListener("pointerup", stop);
     el.addEventListener("click", (e) => { e.stopPropagation(); micMute(!(window.Ears && Ears.muted)); });
@@ -2391,6 +2414,7 @@
         if (window.Shush && (Shush.silent || Shush.justResumed() || Shush.doubleSoon())) return;
         if (Face.gestureAt && Date.now() - Face.gestureAt < 1500) return;   // night 1 (review): a palm / two fingers / a drawing never opens a talk
         if (S.state === "idle") {
+          if (micShut()) { try { EarSign.nudge(); } catch (e) {} return; }   // build 79: never «أيوه؟» with nobody listening (the ear and the button say why)
           // 24.5: a tap right after a voice at her that the NAS called «not her»: he had called her (learnt, `miss`)
           try { if (window.Spot && Spot.missed && Spot.missed(8000)) S.miss = (S.miss || 0) + 1; } catch (e) {}
           open(null, TAP, "tap");
@@ -2819,7 +2843,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, shu: window.Shush && Shush.beat ? Shush.beat() : "-", act: S.actDone, nsc: S.notSent || 0, grd: [S.tails || 0, S.unasked || 0, S.enough || 0, S.housed || 0, S.wrote || 0, S.mum || 0, S.thin || 0, S.hums].join("."), mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop, S.warm && S.warm.ok ? 1 : 0, S.warmWhy || "ok"].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), cnx: [med(S.lat.o), pen ? pen.upMs() : -1, Math.max(S.slowLine || 0, pen ? pen.upMax : 0)].join("."), cus: Math.round(cushion0() * 100) + "." + (S.gaps || 0), lat: [med(S.lat.c), med(S.lat.a), med(S.lat.r), Math.round(med(S.lat.k) / 10), Math.round(med(S.lat.g) / 10)].join("."), prm: [S.owed || 0, S.empty || 0, S.blankN || 0, S.falseN || 0, Math.round(quieter() * 10), S.blankOk || 0, S.looks || 0, S.sures || 0].join("."), hgk: [S.noAns, 0, S.nudgeN || 0, S.nudgeOk || 0, S.stalls || 0, S.stallMax || 0].join("."), tn: [S.turns, S.answers, S.quiets, S.noAns, S.caps, S.byes, S.garbled || 0].join("."), dbt: [S.dbt.yes, S.dbt.no, S.dbt.trust].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, shu: window.Shush && Shush.beat ? Shush.beat() : "-", act: S.actDone, nsc: S.notSent || 0, grd: [S.tails || 0, S.unasked || 0, S.enough || 0, S.housed || 0, S.wrote || 0, S.mum || 0, S.thin || 0, S.hums].join("."), mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop, S.warm && S.warm.ok ? 1 : 0, S.warmWhy || "ok"].join("."), mut: (micShut() ? 1 : 0) + "." + (S.mutN || 0) + (micShut() ? "." + Math.min(99999, Math.round(micFor() / 60000)) : ""), ear: window.EarSign ? EarSign.S.shown + "." + (EarSign.S.crossed || 0) : "-", cnx: [med(S.lat.o), pen ? pen.upMs() : -1, Math.max(S.slowLine || 0, pen ? pen.upMax : 0)].join("."), cus: Math.round(cushion0() * 100) + "." + (S.gaps || 0), lat: [med(S.lat.c), med(S.lat.a), med(S.lat.r), Math.round(med(S.lat.k) / 10), Math.round(med(S.lat.g) / 10)].join("."), prm: [S.owed || 0, S.empty || 0, S.blankN || 0, S.falseN || 0, Math.round(quieter() * 10), S.blankOk || 0, S.looks || 0, S.sures || 0].join("."), hgk: [S.noAns, 0, S.nudgeN || 0, S.nudgeOk || 0, S.stalls || 0, S.stallMax || 0].join("."), tn: [S.turns, S.answers, S.quiets, S.noAns, S.caps, S.byes, S.garbled || 0].join("."), dbt: [S.dbt.yes, S.dbt.no, S.dbt.trust].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said
@@ -2859,7 +2883,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     tell(text, key ? "plug-" + key : ""); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, anyMove, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
+  window.Talk = { micMute, micShut, micFor, S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, anyMove, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, callsHer, nameRight, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

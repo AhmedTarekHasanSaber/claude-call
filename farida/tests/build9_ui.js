@@ -682,7 +682,7 @@ const lastResp = async (page, name) => page.evaluate((name) => { const w = windo
     return r;
   });
   check(mu.tapSame, 'I15: a closed mic is not a dead mic (the worklet stays): ' + JSON.stringify(mu));
-  check(mu.off && mu.cls && mu.txt === 'المايك مقفول' && mu.pe === 'auto' && mu.kept === '1' && mu.hb1 === '1.' + (mu.n0 + 1) && mu.state, 'I15: a tap closes her mic: ' + JSON.stringify(mu));
+  check(mu.off && mu.cls && mu.txt === 'المايك مقفول' && mu.pe === 'auto' && mu.kept === '1' && mu.hb1 === '1.' + (mu.n0 + 1) + '.0' && mu.state, 'I15: a tap closes her mic: ' + JSON.stringify(mu));
   check(mu.on && mu.hb2 === '0.' + (mu.n0 + 2), 'I15: a tap opens it again: ' + JSON.stringify(mu));
   // I16. 24.15 («زرار عند الشخصيه ادوس عليه عشان فريده تتعرف علي وش الشخص … عدسه كده كانها محقق»): conf.meet makes her
   //      wait for that person; the next clear face (not his) becomes them with his words about them; the lens shows

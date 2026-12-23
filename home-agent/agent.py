@@ -1013,7 +1013,7 @@ def serve_clips(outside=False):
                     if p == "/farida/hb": return self._send(200, _farida_hb())
                     if p == "/farida/people": return self._send(200, _farida_people_pk())
                     if p == "/farida/mind.json": return self._send(200, _farida_mind_view())
-                    if p == "/farida/events": _farida_now_in(qs.get("now", ""), qs.get("act", "")); return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", "")))   # build 22 (never /farida/out's «she listens»)
+                    if p == "/farida/events": _farida_now_in(qs.get("now", ""), qs.get("act", ""), qs.get("mic", "")); return self._send(200, _farida_events(qs.get("since"), ip, qs.get("mix", "")))   # build 22 (never /farida/out's «she listens»)
                     try: since = float(qs.get("since") or 0)
                     except ValueError: since = 0.0
                     return self._send(200, _farida_out(since))
@@ -8417,7 +8417,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "oq", "nu", "sw", "oall", "nr", "wc", "wr", "wrl", "wre",   # 22.5 wr/wrl/wre: written talks, lines, last error; 22.4: talks closed with no reply, her name refused after 3 unanswered
                "off", "offn", "hc", "hcn", "sp", "spl", "spn", "spd",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
-               "mut",   # 24.16: her mic closed by his tap (1/0) . taps
+               "mut",   # 24.16: her mic closed by his tap (1/0) . taps . minutes it has been closed (build 79)
                "lsn",   # 24.28: her Whisper: model state . queued s . pieces done . dropped . failed . ms per s . lines sent
                "gq",   # 24.22: Google's own limit today: min.open-min.talks.code.daily.HHMM.refusals
                "hng",   # 24.12: talks that hung (no answer 8 s after his words) . the Live model she talks on
@@ -8440,7 +8440,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "tn",   # Dec 22: his turns . her answers . kept quiet . no answer . cut at 12 s . goodbyes . asks too garbled to do
                "dbt",   # Dec 22: her name heard once: then sure . not her name (nothing said) . nobody could tell (answered)
                "nmd",   # Dec 22: her name model in the shadow: v/hers/others/her median %/top other %/caught/false/missed/woke
-               "plc", "ear", "hrs")   # plc: where she is (office.js: home | away | offline | offline-out; sent since build 9, kept from build 23)
+               "plc", "ear", "hrs")   # ear: her ear came out beside her eyes . crossed out for a closed mic (times, build 79); plc: where she is (office.js: home | away | offline | offline-out; sent since build 9, kept from build 23)
 _farida_hbt = {"t": 0.0, "fc": {}, "tk": {}}
 
 def _farida_pairs(raw, keys):
@@ -8461,8 +8461,20 @@ def _farida_hb_in(fc, tk):
         try: diag(f"farida faces: camera {f.get('cam', '?')}, models {f.get('mdl', '?')} {f.get('ort', '')}, webview {f.get('wv', '?')}, known {f.get('ppl', '?')} (owner {f.get('own', '?')})")
         except Exception: pass
     _farida_hbt.update(t=time.time(), fc=f or old, tk=t or _farida_hbt["tk"])
+    if t: _farida_quiet(f, t)
     try: _fprob_cams(t.get("sn")); _fprob_tick()   # Dec 23: her problems, for his phone
     except Exception as e: diag("farida problems: " + str(e)[:120])
+
+_fquiet = {"n": -1, "t": 0.0, "at": 0.0, "on": False}   # what she sent the ears of the house so far; since when her mic gives nothing at all while somebody is in front of her; her last heartbeat
+def _farida_quiet(f, t):
+    """Dec 23: her mic was closed for three hours and he found it before we did. A tablet that hears nothing at all with somebody in front of it is said by itself"""
+    m = re.match(r"(\d+)/(\d+)$", str(t.get("hear") or "")); n = int(m[1]) + int(m[2]) if m else -1
+    open_ = str(t.get("mut") or "0").startswith("0") and t.get("off") != "1" and t.get("plc", "home") == "home" and str(f.get("here") or "0") not in ("", "0")
+    try: vf = int(t.get("vf") or 0)
+    except ValueError: vf = 0
+    dead = open_ and n >= 0 and n == _fquiet["n"] and (vf == -60 or vf <= -90) and time.time() - _fquiet["at"] < 900   # (vf = the room's floor: -60 is what her ears start with and any room moves it, under -90 = digital zeros)
+    if not (dead and _fquiet["on"]): _fquiet["t"] = time.time()
+    _fquiet.update(n=n, at=time.time(), on=dead)
 
 def _farida_hb_view():
     if not _farida_hbt["t"]: return None
@@ -8564,7 +8576,7 @@ FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft"
                "sky": True, "spot": True, "greet": True, "listen": True,   # 24.28: Whisper on her tablet writes down what's said around her
                "nudge": True, "touch": True, "dance": True, "mirror": True,
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
-FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest")   # cycle 28: game = hide | count | rps on her screen
+FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off")   # cycle 28: game = hide | count | rps on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": int(time.time()), "done": 0, "lock": threading.Lock()}   # (numbers go on from the clock: she keeps the last one she did, and from 0 the first orders after a NAS restart were skipped)
 
 def _tune_clean(t, base=None):
@@ -8646,20 +8658,20 @@ def _farida_act_done(v):
 _fnow = {"t": 0.0, "v": None}
 NOW_OLD = 90
 
-def _farida_now_in(raw, act=""):
+def _farida_now_in(raw, act="", mic=""):
     m = re.fullmatch(r"([01]{4})-([a-z]{2,12})", str(raw or ""))
-    if m: _fnow.update(t=time.time(), v=(m.group(1), m.group(2)))
+    if m: _fnow.update(t=time.time(), v=(m.group(1), m.group(2)), mic=int(mic == "1"))
     if act: _farida_act_done(act)
 
 def _farida_now():
-    """→ {"silent", "asleep", "talk", "off" (0 | 1), "show" (face | clock | weather | cameras | …), "ago_s"}, None when she never said"""
-    now, hb = time.time(), _farida_hbt
+    """→ {"silent", "asleep", "talk", "off" (0 | 1), "mic" (1 = open, 0 = closed by hand: she hears nobody), "show" (face | clock | weather | cameras | …), "ago_s"}, None when she never said"""
+    now, hb = time.time(), _farida_hbt; shut = str(hb["tk"].get("mut") or "").startswith("1.")
     if _fnow["t"] and (now - _fnow["t"] <= NOW_OLD or _fnow["t"] >= hb["t"]):
         b, show = _fnow["v"]
-        return {"silent": int(b[0]), "asleep": int(b[1]), "talk": int(b[2]), "off": int(b[3]), "show": show, "ago_s": int(now - _fnow["t"])}
+        return {"silent": int(b[0]), "asleep": int(b[1]), "talk": int(b[2]), "off": int(b[3]), "mic": int(not (_fnow.get("mic") or (shut and hb["t"] > _fnow["t"] - 20))), "show": show, "ago_s": int(now - _fnow["t"])}
     if not hb["t"]: return None
     tk = hb["tk"]; w = tk.get("wake")
-    return {"silent": int(tk.get("sil") == "1"), "asleep": int(w == "asleep"), "talk": int(w in ("speaking", "thinking", "attentive")), "off": int(tk.get("off") == "1"), "show": "", "ago_s": int(now - hb["t"])}
+    return {"silent": int(tk.get("sil") == "1"), "asleep": int(w == "asleep"), "talk": int(w in ("speaking", "thinking", "attentive")), "off": int(tk.get("off") == "1"), "mic": int(not shut), "show": "", "ago_s": int(now - hb["t"])}
 
 # ---- her problems, in his words (Dec 23, he said «المشاكل اللي تحت دخلها كلها جوا زرار المشاكل / و خليها مفهومه واعملها ايكونات
 # علي غرار بقيه ال app سواء اتحلت او متحلتش»: his phone had shown the last eight lines of her own log, in English and red, and
@@ -8723,6 +8735,11 @@ def _fprob_now(now):
         elif why == "net": out["inet"] = ("net", "النت فاصل عندها", "بترد من جوه البيت على قد ما تقدر، وصوتها يرجع أول ما النت يرجع.", False, "النت رجع عندها.", FPROB_HOLD)
         elif why == "nomic": out["mic"] = ("mic", "الميكروفون مش شغال", "برنامج تاني واخده أو إذنه مقفول. قفل التابلت وافتحه.", True, "الميكروفون رجع.", FPROB_HOLD)
         elif why == "deaf": out["deaf"] = ("ear", "مش سامعة اسمها", "المس الشاشة لمسة وهي ترد عليك. وبتحاول ترجّع سمعها لوحدها.", False, "رجعت تسمع اسمها.", FPROB_HOLD)
+        if (_farida_now() or {}).get("mic") == 0:   # (Dec 23: closed by a touch at 16:40, and nobody knew why she heard nobody for three hours)
+            n = str(tk.get("mut") or "").split("."); n = int(n[2]) * 60 if len(n) > 2 and n[2].isdigit() else 0
+            out["shut"] = ("mic", "المايك بتاعها مقفول", ("بقاله " + _ar_span(n) + ". " if n >= 300 else "") + "مش سامعة حد ولا سامعة اسمها. المس الودن اللي على شاشتها يفتح.", True, "المايك اتفتح ورجعت تسمع.", 300)
+        elif _fquiet["on"] and now - _fquiet["t"] > 1800 and not off and not {"mic", "deaf", "key"} & set(out):   # somebody is in front of her for half an hour and her mic gives nothing, not even the room's hum
+            out["nohear"] = ("ear", "مفيش صوت بيوصلها", "في حد قدامها والمايك مفتوح، ومش واصلها ولا همسة بقالها نص ساعة. اقفل برنامجها وافتحه تاني.", True, "رجعت تسمع.", 0)
         if not off:
             if fc.get("cam") == "denied": out["eyes"] = ("face", "مش شايفة اللي قدامها", "إذن الكاميرا مقفول على التابلت. افتحه من إعدادات التابلت.", True, "رجعت تشوف.", FPROB_HOLD)
             elif fc.get("cam") == "err": out["eyes"] = ("face", "مش شايفة اللي قدامها", "الكاميرا الأمامية ما فتحتش. بتجرّب تاني لوحدها كل نص دقيقة.", False, "رجعت تشوف.", FPROB_HOLD)
@@ -10257,6 +10274,7 @@ def farida_cmd(what):
         if what == "ears start": _ears["start"] = 0.0; ears_ensure()   # now (not 20 min after the last start); a running one stays
         elif what == "ears restart": ears_ensure(force=True)   # build 23: really made again, even while it answers (stuck)
         return json.dumps(_ears_view(), ensure_ascii=False)
+    if what in ("mic on", "mic off"): return json.dumps(farida_act("mic_" + what[4:]), ensure_ascii=False)   # Dec 23: opened / closed from here, like the touch on her minutes chip
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")
         return f"reload sent to her (#{seq}); she takes it at her next report (≤ ~2 min) — `house farida state` → ctl"

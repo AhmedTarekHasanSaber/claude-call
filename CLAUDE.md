@@ -140,8 +140,9 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   + `WHATS_NEW[versionCode]` + a test + AGREEMENTS. Talking to the tablet = talking to the call's فريدة (same tools).
   His rules of Dec 23: at least 50 different moves of her face on what is said (`moves_test.js` keeps it), and she sings for the children;
   A LONG PRESS ON HER SCREEN = MEETING MODE (instead of the hearts): not a sound whatever happens, the whole talk is written down at home,
-  a summary after it; her name heard = an ear with a hand behind it beside her eyes, till he has said his words (`ear.js`); the phone's quick buttons
+  a summary after it; her name heard = an ear with a hand behind it beside her eyes, till he has said his words (`ear.js`); a closed mic is never a riddle: a crossed
+  ear and a big button on her screen, on his phone and in «المشاكل» (24.58; «she doesn't hear me» = look at `mut` first); the phone's quick buttons
   are ON / OFF and light with her real state (one tap brings the clock / the cameras and they stay, the next brings her face back), problems are in plain words behind «المشاكل», solved or not,
-  with the app's icons, and all the statistics of «النهارده» are behind one button (AGREEMENTS 24.53-24.57).
+  with the app's icons, and all the statistics of «النهارده» are behind one button (AGREEMENTS 24.53-24.58).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.

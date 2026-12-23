@@ -51,7 +51,7 @@
   function held(k, t) {
     const s = st(), tune = s.tune || {}, ui = W.FaridaUI;
     if (tune.greet === false || tune.pals === false) return "off";
-    if (W.Shush && W.Shush.silent) return "silent"; if (W.FaridaAsleep) return "screen off"; if (P.night && P.night()) return "night";
+    if (W.Shush && W.Shush.silent) return "silent"; if (W.Ears && W.Ears.muted) return "mic"; if (W.FaridaAsleep) return "screen off"; if (P.night && P.night()) return "night";
     if (W.Mind && W.Mind.place && W.Mind.place() !== "home") return "away";
     if (!P.policy("greet", { role: "family", kind: "pals" })) return "calm";
     if (s.test || W.FaridaRec) return "test"; if (s.asleep && s.sleepWhy !== "talk over") return "asleep";   // (his phone's «نامي», the light off: her sleep is his)

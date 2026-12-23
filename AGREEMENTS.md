@@ -2029,6 +2029,18 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.58 (versionCode 79, Dec 23, his «فريده بتسمع اسمها كتير جدا و مش بتطلع علامه الودان / معني كده انها لسه مش بتميز اسمها او بتهنج او في مشكله»): A CLOSED MIC
+      IS NEVER A RIDDLE. The proof: her mic had been closed since 16:40 by one touch of the minutes chip (24.16), kept over a restart and over the update to 78, and in
+      three hours nothing said so: she greeted people, asked them questions and heard nobody; my own readings showed it (`mut 1.1`) and I read the number wrong. The touch
+      stays as he asked (one tap closes, one opens; it never opens by itself), and now: (a) closed = a crossed-out ear beside her eyes and a big button «المايك مقفول ومش
+      سامعة حد / المس هنا أفتحه وأسمعك» on every screen of hers (small in the corner on the clock / the weather, or while a written line of hers has its place), asleep by day
+      too (not in the dark of her sleep, not with her screen off; it comes back by itself after them); a touch on either opens it; a touch on her face opens no talk with
+      nobody listening, the ear shakes its «no»; (b) the chip no longer takes the lower edge of her build number (a tap to look for an update could
+      close her mic); (c) his phone opens / closes it (`mic_on` / `mic_off`), knows it within 2.5 s (`now.mic`), and so does `house farida mic on|off`; (d) closed for 5
+      minutes = a line in «المشاكل», with how long; (e) somebody in front of her for half an hour, the mic open, and it gives nothing, not even the room's hum = a line too: a deaf
+      tablet is never found by him first; (f) closed, she calls no child and asks nothing, and once each time it is closed (after 10 minutes) she asks for it to be
+      opened; (g) a mic closed by a build before 79 was opened once. Heartbeat: `mut` = closed now (1/0) . taps . minutes closed, `ear` = times her ear came out . times it was
+      crossed out. Tests: `mic_ui.js` (the real page), `ear_test.js`, rows in `engine_test.js` / `seen_test.js`, two in `test_farida2`.
     24.57 (versionCode 78, Dec 23, his «لما فريده تسمع اسمها تعمل علامه ودن كانها بتحاول تسمع الكلام اللي هيتقالها»): HER EAR (`ear.js`). The moment her name is
       heard an ear comes out beside her eyes with her hand cupped behind it, and his words fly into it while he talks; he stops or she speaks = it goes. After her answer,
       while the talk is open, a small ear without the hand stays: go on, no need for her name. So ear = she is listening to you now, no ear = call her by name. Silent

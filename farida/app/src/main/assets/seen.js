@@ -448,7 +448,7 @@
       if (W.Photo && W.Photo.busy) show = "photo"; else if (M && on && on.some(function (o) { return !!M[o.name]; })) show = "move";
     }
     return "&now=" + (W.Shush && W.Shush.silent ? 1 : 0) + (S.asleep ? 1 : 0) + (S.awake && S.state !== "idle" ? 1 : 0) + (W.FaridaAsleep ? 1 : 0) + "-" + (show.length > 1 ? show : "face")
-      + (S.actDone ? "&act=" + S.actDone : "");
+      + (W.Ears && W.Ears.muted ? "&mic=1" : "") + (S.actDone ? "&act=" + S.actDone : "");   // (build 79: her mic is closed)
   }
   var nowT = null;
   function nowTick() {

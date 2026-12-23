@@ -1678,6 +1678,31 @@ class Farida2(unittest.TestCase):
             self.assertEqual(set(x), {"k", "ic", "t", "s", "ok", "need", "at", "ok_at"}); self.assertIn(x["ic"], "battery net mic ear speaker camera app google memory face tv update".split())
             self.assertNotRegex(x["t"] + x["s"], r"[A-Za-z]{3,}(?<!NAS)")
 
+    def test_a_closed_mic_is_never_a_riddle(self):
+        """he said «فريده بتسمع اسمها كتير جدا و مش بتطلع علامه الودان»: one touch had closed her mic at 16:40 and for three hours nothing said so"""
+        q = lambda x: self.req("/farida/events?since=0&" + x)[1]; agent._ears["ok"] = True; self.report()
+        agent._farida_hb_in("cam:on,mdl:ok,here:1", "sil:0,wake:idle,mut:0.0,hear:4/0"); q("now=0000-face"); self.assertEqual(self.ins()["now"]["mic"], 1); self.assertEqual(self.probs(), {})
+        q("now=0000-face&mic=1"); self.assertEqual(self.ins()["now"]["mic"], 0); self.assertEqual(self.probs(), {})                     # his own touch a moment ago: the button on his phone says it, it is no problem yet
+        for k in agent._fprob["seen"]: agent._fprob["seen"][k] -= 400
+        x = self.probs()["shut"]; self.assertEqual((x["ok"], x["need"], x["ic"]), (False, True, "mic"))
+        agent._farida_hb_in("cam:on,mdl:ok,here:1", "sil:0,wake:idle,mut:1.1.183,hear:0/0"); x = self.probs()["shut"]; self.assertIn("3 ساعات", x["s"]); self.assertNotRegex(x["t"] + x["s"], r"[A-Za-z]{3,}")
+        a = self.ctl_op({"op": "farida_act", "cmd": "mic_on"})["farida_act"]; self.assertEqual(q("now=0000-face&mic=1")["act"], a["id"])  # opened from his phone, named in the answer to her next question
+        self.assertNotIn("act", q(f"now=0000-face&act={a['id']}")); agent._farida_hbt["t"] -= 60; self.assertEqual(self.ins()["now"]["mic"], 1); x = self.probs()["shut"]; self.assertEqual((x["ok"], x["s"]), (True, "المايك اتفتح ورجعت تسمع."))
+        self.assertIn('"mic_off"', agent.farida_cmd("mic off")); self.assertIn('"mic_on"', agent.farida_cmd("mic on"))
+        # an older build says it with her heartbeat only
+        agent._fnow.update(t=0.0, v=None, mic=0); agent._farida_hb_in("here:1", "sil:0,wake:idle,mut:1.1"); self.assertEqual(self.ins()["now"]["mic"], 0); agent._farida_hb_in("here:1", "sil:0,wake:idle,mut:0.2"); self.assertEqual(self.ins()["now"]["mic"], 1)
+
+    def test_a_mic_that_gives_nothing_is_said(self):
+        """open, somebody in front of her, and not even the room's hum comes for half an hour; a quiet room, an empty one, a closed mic or a gap in her heartbeats is no alarm"""
+        agent._ears["ok"] = True; self.report(); hb = lambda h, vf=-60, here=1, mut="0.0", plc="home", why="-": agent._farida_hb_in(f"cam:on,mdl:ok,here:{here}", f"sil:0,wake:idle,off:0,why:{why},mut:{mut},hear:{h},vf:{vf},plc:{plc}")
+        def later(s=1900): agent._fquiet["t"] -= s
+        hb("0/0"); hb("0/0"); self.assertNotIn("nohear", self.probs()); later(); hb("0/0"); x = self.probs()["nohear"]; self.assertEqual((x["ok"], x["need"], x["ic"]), (False, True, "ear"))
+        hb("1/0", -52); self.assertTrue(self.probs()["nohear"]["ok"])                                                                 # a word came
+        hb("4/0", -100); hb("4/0", -100); later(); hb("4/0", -100); self.assertFalse(self.probs()["nohear"]["ok"]); hb("4/0", -51)    # digital zeros are no room either
+        for kw in ({"vf": -54}, {"here": 0}, {"mut": "1.1.5"}, {"plc": "away"}): agent._fprob["ok"].clear(); hb("4/0", **kw); hb("4/0", **kw); later(); hb("4/0", **kw); self.assertNotIn("nohear", self.probs(), kw)   # he reads quietly; nobody there; closed by hand; out of the house
+        hb("0/0"); hb("0/0"); agent._fquiet["at"] -= 5000; later(5000); hb("0/0"); self.assertNotIn("nohear", self.probs())           # her heartbeats stopped meanwhile: it starts again
+        hb("0/0", why="nokey"); later(); hb("0/0", why="nokey"); agent._fprob["seen"]["key"] = 1; self.assertIn("key", self.probs()); self.assertNotIn("nohear", self.probs())   # the real reason only
+
     def test_problems_when_she_is_not_heard(self):
         agent._ears["ok"] = True; agent._farida_hb_in("cam:on,mdl:ok", "sil:0,wake:idle"); self.report(bat="55"); now = time.time()
         old = dict(agent._fasked); self.addCleanup(lambda: (agent._fasked.clear(), agent._fasked.update(old)))

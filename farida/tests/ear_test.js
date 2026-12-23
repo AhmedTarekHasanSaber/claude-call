@@ -22,6 +22,15 @@ w.FaridaAsleep = true; eq(st(talk, "attentive"), "", "his power button"); w.Fari
 w.FaridaMeet = { on: true }; eq(st(talk, "attentive"), "", "a meeting"); w.FaridaMeet = null; w.Fx.playing = [{ name: "kiss" }]; eq(st(talk, "attentive"), "", "one of her moves has the place"); w.Fx.playing = [{ name: "drop" }]; eq(st(talk, "attentive"), "ear", "a small look of hers doesn't"); w.Fx.playing = [];
 // no internet: her own house writes his words down once he stops
 E.look(true); now += 3000; w.Ears.speaking = true; eq(st({ netDown: true }), "ear", "no internet, he talks: the ear stays till he stops"); w.Ears.speaking = false; eq(st({ netDown: true }), "", "he stopped"); eq(st({}), "", "with it: the usual");
+// her mic is closed by hand (build 79): crossed out whatever she does, by day asleep too; not in the dark, not with her screen off
+w.Ears.muted = true; eq(st({}), "shut", "mic closed: the crossed ear"); eq(st(talk, "attentive"), "shut", "in a talk she started too"); eq(st({ hunch: { sure: "nas" } }), "shut", "never the open ear"); w.Fx.playing = [{ name: "kiss" }]; eq(st({}), "shut", "one of her moves doesn't take it away"); w.Fx.playing = [];
+eq(st({ asleep: true }), "shut", "asleep by day"); w.Lamp = { dark: true }; eq(st({ asleep: true }), "", "asleep in the dark: nothing shines"); eq(st({}), "", "the lamp is off because her eyes fell asleep by themselves"); w.Lamp = { dark: false };
+w.FaridaPlug = { night: () => true }; eq(st({ asleep: true }), "", "asleep at night"); w.Face.sleeping = true; eq(st({}), "", "her eyes closed at night"); w.Face.sleeping = false; eq(st({}), "shut", "awake at night"); w.FaridaPlug = null;
+w.FaridaAsleep = true; eq(st({}), "", "her screen is off");
+{ // hidden for a while, the mic still closed: it comes back by itself, nobody has to call it
+  let next = null; w.setTimeout = (f, ms) => { next = ms === 900 ? f : next; return 7; }; E.look(true); eq(E.S.last, "", "hidden with her screen"); eq(typeof next, "function", "and she keeps looking"); w.FaridaAsleep = false; { const f = next; next = null; f(); } eq(E.S.last, "shut", "his power button again: it is back");
+  eq(typeof next, "function", "still looking"); w.Lamp = { dark: true }; { const f = next; next = null; f(); } eq(E.S.last, "", "her sleep's dark"); w.Lamp = null; next && next(); eq(E.S.last, "shut", "morning: it is back"); next = null; now += 5000; w.Ears.muted = false; E.look(); eq(E.S.last, "", "opened: gone at once"); eq(next, null, "and no looking any more"); w.setTimeout = () => 0; }
+eq(st({}), "", "opened: gone");
 // his voice
 w.Ears.level = .001; eq(E.level(), 0, "quiet: no words fly"); w.Ears.level = .2; w.Ears.speaking = true; n++; if (!(E.level() > .6)) bad.push("loud: " + E.level()); w.Ears = null; eq(E.level(), 0, "no mic: no error");
 // broken things around it never throw out of it

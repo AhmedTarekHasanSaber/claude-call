@@ -183,7 +183,8 @@ body.face #strip { opacity: .42; }
 #ver { direction: ltr; letter-spacing: .02em; }
 #mins::before { content: ""; width: 12px; height: 12px; flex: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%23fff' d='M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V232a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z'/%3E%3C/svg%3E") center / contain no-repeat; order: 2; }
 #strip > #mins { direction: rtl; pointer-events: auto; cursor: pointer; position: relative; }
-#strip > #mins::after { content: ""; position: absolute; inset: -10px -14px; }   /* a bigger place to tap, the chip the same size */   /* 24.16: a tap closes / opens her mic */
+#strip > #mins::after { content: ""; position: absolute; inset: 0 -14px -10px; }   /* a bigger place to tap, the chip the same size */   /* 24.16: a tap closes / opens her mic */
+#strip > #ver { margin-bottom: 8px; }   /* build 79: the minutes' place to tap lay over the bottom of her build number (a tap to look for an update closed her mic) */
 #strip > #mins.off { background: rgba(240, 170, 60, .22); border-color: rgba(240, 170, 60, .5); }
 #mins.off::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%23fff' d='M213.92,210.62l-160-176A8,8,0,1,0,42.08,45.38L80,87.09V128a48,48,0,0,0,73.91,40.4l10.88,12A64,64,0,0,1,64,128a8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V232a8,8,0,0,0,16,0V207.59a79.45,79.45,0,0,0,39.62-15.31l26.46,29.1a8,8,0,1,0,11.84-10.76ZM176,128V64A48,48,0,0,0,85.6,41.31a8,8,0,0,0,1.36,8.74L162,132.64a8,8,0,0,0,13.86-3.76A47.83,47.83,0,0,0,176,128Zm16,0a64.07,64.07,0,0,1-2.35,17.13,8,8,0,0,0,7.71,10.13,7.85,7.85,0,0,0,2.82-.52,8,8,0,0,0,5-5.51A80.12,80.12,0,0,0,208,128a8,8,0,0,0-16,0Z'/%3E%3C/svg%3E") center / contain no-repeat; }
 
