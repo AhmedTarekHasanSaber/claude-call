@@ -1410,6 +1410,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     النهارده» (minutes · talks · missed) opening its own page (`.ftodays`). Talks = `real_talks` (not `talks`, the times
     her ear woke); «سمعت اسمها» reads `names` {sure, not_hers, unsure} (hidden without it; the old name_ok / name_no are
     gone); «سرعة ردها» takes `reply_ms` first.
+    After a command the app asks `farida_insights` every 1.5 s for ~10 s (her build 78 takes it in ~2.5 s) so the
+    button lights at once; a setting still on its way is kept across a refresh; a refused command clears «بعتّلها…».
   - «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح منهم عشان لو في صور مش مناسبه» (Dec 21):
     a tap on a face in her people list opens their pictures (`farida_pics {id}` → {id, pics:[{k, img, at}]}) as a grid; a
     tap opens them big, swiped sideways (scroll-snap, the swipe never closes the page); «امسح الصورة دي» asks first and sends

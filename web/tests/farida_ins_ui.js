@@ -52,7 +52,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   }, [KEY]);
   await require('./route.js')(p); await p.goto('http://localhost:8765/app/index.html'); await p.waitForTimeout(2500);
   await p.click('.nav [data-t=farida]'); await p.waitForTimeout(800);
-  const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '')); return f[f.length - 1] || {}; };
+  const last = () => { const f = cmds.map((c) => JSON.parse(c.command)).filter((c) => /^farida_/.test(c.op || '') && c.op !== 'farida_insights'); return f[f.length - 1] || {}; };
   // Dec 23: her state loads by itself on the surface (no tap)
   await p.waitForTimeout(1500);
   if (!cmds.some((c) => JSON.parse(c.command).op === 'farida_insights')) errs.push('her state did not load by itself');
@@ -122,8 +122,8 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   await p.fill('#fsaytxt', 'bad'); await p.click('#fsaygo'); await p.waitForTimeout(1200);
   if (!/فريدة مقبلتش الأمر ده/.test(await p.$eval('#factst', (e) => e.textContent))) errs.push('an English error is shown as is');
   await p.click('#fstats [data-go=probs]'); await p.waitForTimeout(400);
-  let n = cmds.filter((c) => /farida_/.test(c.command)).length; p.once('dialog', (d) => d.dismiss()); await p.click('.fprobs .fact[data-cmd=restart]'); await p.waitForTimeout(600);
-  if (cmds.filter((c) => /farida_/.test(c.command)).length !== n) errs.push('a cancelled restart still went');
+  let n = cmds.filter((c) => /farida_/.test(c.command) && !/farida_insights/.test(c.command)).length; p.once('dialog', (d) => d.dismiss()); await p.click('.fprobs .fact[data-cmd=restart]'); await p.waitForTimeout(600);
+  if (cmds.filter((c) => /farida_/.test(c.command) && !/farida_insights/.test(c.command)).length !== n) errs.push('a cancelled restart still went');
   p.once('dialog', (d) => d.accept()); await p.click('.fprobs .fact[data-cmd=restart]'); await p.waitForTimeout(1200);
   if (last().cmd !== 'restart') errs.push('restart: ' + JSON.stringify(last()));
   if (!/اتبعت لفريدة/.test(await p.$eval('.fprobs #fprst', (e) => e.textContent))) errs.push('restart does not say it was sent');

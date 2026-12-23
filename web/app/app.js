@@ -3771,6 +3771,7 @@
       if (!quiet) finsSt("", "بجيب حالتها من الـ NAS…");
       try {
         const d = await FaridaTab.insights(), f = document.activeElement;
+        if (tunePrev && fins && fins.tune) d.tune = fins.tune;   // a setting still on its way: keep what he chose
         // a quiet refresh never redraws under his finger (typing, a slider)
         if (!root.isConnected) { FaridaTab.last = { d, at: Date.now() }; if (FaridaTab.draw) FaridaTab.draw(d); }   // the tab was redrawn meanwhile
         else if (quiet && f && root.contains(f) && /INPUT|TEXTAREA/.test(f.tagName)) { fins = d; FaridaTab.last = { d, at: Date.now() }; heroDraw(d); }
@@ -3793,8 +3794,18 @@
         lastAct = FaridaTab.lastAct = { id: a.id, cmd }; if (root.isConnected) actDraw(); else if (FaridaTab.drawAct) FaridaTab.drawAct();
         if (cmd === "say") rememberSay(arg);
         // she takes it in ~20 s: show done (a load running then waits its turn)
-        setTimeout(async () => { if (FaridaTab.draw && !editing() && (await wait(10000))) load(true); }, 20000);
-      } catch (er) { const m = FI.arErr(er.message, "فريدة مقبلتش الأمر ده"), e2 = document.querySelector(".fprobs #fprst") || q("factst"); if (e2) { e2.className = "wrap fhst warn"; e2.textContent = m; } toast(m); }
+        // Dec 23 (her build 78 takes it in ~2.5 s): ask again every 1.5 s for ~10 s so the button lights at once; an
+        // older tablet still gets the look at 20 s
+        (async () => { const id = a.id;
+          for (let i = 0; i < 7; i++) {
+            await new Promise((r) => setTimeout(r, 1500));
+            if (!FaridaTab.draw || editing() || !(await wait(3000))) continue;
+            await load(true);
+            const x = FI.acts(FaridaTab.last ? FaridaTab.last.d : {}).find((y) => y.id === id); if (x && x.done) return;
+          }
+          setTimeout(async () => { if (FaridaTab.draw && !editing() && (await wait(10000))) load(true); }, 10000);
+        })();
+      } catch (er) { lastAct = FaridaTab.lastAct = null; const m = FI.arErr(er.message, "فريدة مقبلتش الأمر ده"), e2 = document.querySelector(".fprobs #fprst") || q("factst"); if (e2) { e2.className = "wrap fhst warn"; e2.textContent = m; } toast(m); }
       finally { FaridaTab.ibusy = false; }
     };
     let tunePrev = null;
