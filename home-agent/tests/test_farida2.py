@@ -1962,6 +1962,24 @@ class Farida2(unittest.TestCase):
         self.assertFalse(os.listdir(self.d) and any(f.endswith(".pcm") for f in os.listdir(self.d)))
         fn.S["train"]["state"] = ""
 
+    def test_name_takes_folder_is_made_by_root_when_the_user_cannot(self):
+        # Dec 23: /volume2 refused the NAS user's mkdir and his 40 takes stayed in RAM only
+        import subprocess
+        fn = agent.farida_name
+        log = os.path.join(self.d, "docker.log")
+        with open(os.path.join(self.d, "docker"), "w") as f:
+            f.write('#!/bin/sh\n[ "$1" = inspect ] && { echo img; exit 0; }\necho "$@" >> %s\n' % log)
+        os.chmod(os.path.join(self.d, "docker"), 0o755)
+        open(os.path.join(self.d, "closed"), "w").close()                  # a file as the parent: mkdir fails, root or not
+        env = dict(os.environ, PATH=self.d + ":" + os.environ["PATH"])
+        run = lambda d: subprocess.run(["sh", "-c", fn.READY.replace("__DIR__", d)], env=env, capture_output=True).returncode
+        self.assertEqual(run(os.path.join(self.d, "open", "farida-name")), 0)
+        self.assertFalse(os.path.exists(log))                              # writable: no container
+        self.assertNotEqual(run(os.path.join(self.d, "closed", "farida-name")), 0)
+        with open(log) as f: said = f.read()
+        self.assertIn("-v " + os.path.join(self.d, "closed") + ":/v", said)
+        self.assertIn("chown -R", said)
+
     def test_name_model_served_to_her_and_insights(self):
         fn = agent.farida_name
         m = {"v": 5, "at": 5, "W": 2, "H": 4, "w1": [0.0] * (2 * 96 * 4), "b1": [0] * 4, "w2": [0] * 4, "b2": 0, "thr": .6, "rep": {"ta": .9, "fa_h": 0.0}}

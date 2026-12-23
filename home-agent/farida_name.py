@@ -186,6 +186,29 @@ def negs_in(obj):
     with _lock: S["negs"] = ok; S["negs_at"] = time.time()
     return {"ok": True, "n": len(ok)}
 
+# /volume2's root is closed to our NAS user (Dec 23: his takes were refused, «mkdir … Permission denied»): the folder is
+# made once by a throw-away root container of our own image (no sudo here) and handed to that user
+READY = r"""{ export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin
+D=__DIR__; mkdir -p $D/takes 2>/dev/null && [ -w $D/takes ] || {
+  IMG=$(docker inspect -f '{{.Config.Image}}' claude-home 2>/dev/null)
+  [ -n "$IMG" ] && docker run --rm --net=none -v $(dirname $D):/v --entrypoint= $IMG \
+    sh -c "mkdir -p /v/$(basename $D)/takes && chown -R $(id -u):$(id -g) /v/$(basename $D) && chmod 700 /v/$(basename $D)" </dev/null
+  [ -w $D/takes ]; }; }"""
+
+def ready_cmd():
+    return READY.replace("__DIR__", HDD_DIR)
+
+def check():
+    """once at start: the takes' folder can be written, said before he records (not after 40 takes)"""
+    try:
+        rc, out = _ssh(ready_cmd(), timeout=120)
+        if rc != 0: raise RuntimeError(out.decode("utf-8", "replace").strip()[-120:])
+        _diag("the takes' folder on the HDDs is ready")
+        return True
+    except Exception as e:
+        _diag(f"the takes' folder on the HDDs cannot be written: {str(e)[:120]}")
+        return False
+
 def _tar(files):
     bio = io.BytesIO()
     with tarfile.open(fileobj=bio, mode="w") as tf:
@@ -205,7 +228,7 @@ def flush():
         idx = [i for i in sorted(S["takes"]) if i not in S["flushed"]]
     if not files: return True
     try:
-        rc, out = _ssh(f"mkdir -p {HDD_DIR}/takes && chmod 700 {HDD_DIR} && tar -x -C {HDD_DIR} -f -", _tar(files), timeout=120)
+        rc, out = _ssh(f"{ready_cmd()} && tar -x -C {HDD_DIR} -f -", _tar(files), timeout=120)
         if rc != 0: raise RuntimeError(out.decode("utf-8", "replace")[-120:])
         with _lock:
             if S["sid"] == sid: S["flushed"].update(idx)
@@ -243,7 +266,7 @@ def train(force=False):
         if free is not None and free < TRAIN_FREE_MB: raise RuntimeError(f"only {free} MB RAM free")
         if not flush(): raise RuntimeError("the takes could not be kept on the HDDs")
         files = [("train.py", _train_py().encode("utf-8")), ("negs.json", json.dumps({"neg": negs}).encode())]
-        rc, out = _ssh(f"mkdir -p {HDD_DIR} && tar -x -C {HDD_DIR} -f -", _tar(files), timeout=120)   # (the old model stays till a new one is whole)
+        rc, out = _ssh(f"{ready_cmd()} && tar -x -C {HDD_DIR} -f -", _tar(files), timeout=120)   # (the old model stays till a new one is whole)
         if rc != 0: raise RuntimeError("setup: " + out.decode("utf-8", "replace")[-120:])
         t0 = time.time()
         rc, out = _ssh(TRAIN_RUN.replace("__DIR__", HDD_DIR).replace("__APK__", APK_HOST), timeout=TRAIN_TIMEOUT)

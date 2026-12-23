@@ -13543,6 +13543,7 @@ if __name__ == "__main__":
     threading.Thread(target=alive_loop, daemon=True).start()
     threading.Thread(target=watchdog_setup, daemon=True).start()
     threading.Thread(target=swap_guard, daemon=True).start()   # Dec 14: no swap on the small system NVMe
+    threading.Thread(target=lambda: (time.sleep(90), farida_name.check()), daemon=True).start()   # her name takes' folder
     threading.Thread(target=tailscale_guard, daemon=True).start()   # Dec 15: the NAS off his tailnet took the connectors down
     threading.Thread(target=lambda: (time.sleep(90), whasync_once()), daemon=True).start()
     threading.Thread(target=whasync_guard_loop, daemon=True).start()
