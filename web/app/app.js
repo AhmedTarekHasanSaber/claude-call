@@ -3286,7 +3286,7 @@
           <div class="ri"><b id="fherost">بشوفها…</b><small class="wrap" id="fherosub"></small></div>
           <button class="fhref" id="finsget" aria-label="حدّث حالتها">${I.repeat}</button></div>
         <div class="fstats" id="fstats"></div><small class="wrap fhst" id="finsst"></small></div>
-      <div class="sec">تحكم سريع</div><div class="card fqcard"><div class="fqgrid" id="fquick">${faridaQuick({})}</div><small class="wrap fhst" id="factst"></small></div>
+      <div class="sec">تحكم سريع</div><div class="card fqcard"><div class="fqgrid" id="fquick">${faridaQuick({})}</div><small class="wrap fhst warn" id="fqoff" hidden>شاشتها مقفولة من زرارها</small><small class="wrap fhst" id="factst"></small></div>
       <div class="sec">قولي حاجة بصوتها</div><div class="card fqcard"><div class="fsay"><input id="fsaytxt" maxlength="200" dir="auto" placeholder="اكتب اللي تقوله بصوتها"><button class="chip" id="fsaygo">قولي</button></div>
         <div class="chips fsays" id="fsays"></div></div>
       <div class="arrbox" id="farr"></div>
@@ -3315,9 +3315,11 @@
     const scr = (q, k, ic, label) => shw === k ? b(q, "show", "face", ic, label, true) : b(q, "show", k, ic, label);
     return [sil ? b("silent", "silent_off", "", I.micOff, "اسكتي", true) : b("silent", "silent_on", "", I.micOff, "اسكتي"),
       slp ? b("sleep", "wake", "", P.moon, "نامي", true) : b("sleep", "sleep", "", P.moon, "نامي"),
-      b("photo", "photo", "", I.camera, "صوّري"), b("face", "show", "face", face, "وشّها"),
+      b("photo", "photo", "", I.camera, "صوّري", shw === "photo"), b("face", "show", "face", face, "وشّها", shw === "face"),
       scr("clock", "clock", I.clock, "الساعة"), scr("weather", "weather", P.sun, "الجو"),
-      scr("cams", "cameras", P.cam, "الكاميرات"), b("moves", "moves_now", "", I.spark, "حركة جديدة")].join("");
+      scr("cams", "cameras", P.cam, "الكاميرات"), b("moves", "moves_now", "", I.spark, "حركة جديدة", shw === "move")].join("")
+      // her screen turned off by its power button: nothing to send, say why (build 78 `now.off`)
+      .replace(/<button /g, +now.off ? "<button disabled " : "<button ");
   }
   // Dec 23 (he asked «المشاكل اللي تحت دخلها كلها جوا زرار المشاكل و خليها مفهومه واعملها ايكونات»): her problems
   // behind the «مشاكل» pill, each a coloured icon + a title + what it means, the open ones first, the solved ones with ✓
@@ -3742,7 +3744,9 @@
       const h = faridaHero(d), st = q("fherost"), sub = q("fherosub"), stats = q("fstats"), face = q("fhface");
       if (st) { st.textContent = h.txt; st.className = h.cls; } if (face) face.className = "fhface " + h.cls;
       if (sub) sub.textContent = h.sub; if (stats) stats.innerHTML = h.stats;
-      const g = q("fquick"); if (g) { g.innerHTML = faridaQuick(d); Arrange.on(g, "fquick", (e) => e.dataset.q || null); bindActs(g); }
+      const o = FaridaTab.optNow, dn = o && Date.now() < o.until ? Object.assign({}, d, { now: Object.assign({}, d.now || {}, o.p) }) : d;
+      const g = q("fquick"); if (g) { g.innerHTML = faridaQuick(dn);
+        const off = q("fqoff"); if (off) off.hidden = !+((d.now || {}).off); Arrange.on(g, "fquick", (e) => e.dataset.q || null); bindActs(g); }
       if (stats) stats.querySelectorAll("[data-go=probs]").forEach((x) => { x.onclick = () => { if (!editing()) probsOpen(); }; });
     };
     const finsDraw = (d, at) => {
@@ -3820,9 +3824,14 @@
         finally { FaridaTab.ibusy = false; }
       }, 700);
     };
+    const OPT = { silent_on: { silent: 1 }, silent_off: { silent: 0 }, sleep: { asleep: 1 }, wake: { asleep: 0 }, photo: { show: "photo" }, moves_now: { show: "move" } };
     function bindActs(box) {
       box.querySelectorAll(".fact").forEach((b) => { b.onclick = () => {
-        if (editing()) return;
+        if (editing() || b.disabled) return;
+        if (b.classList.contains("fqb")) {   // Dec 23: the grid answers at once; the next state of hers corrects it
+          const p = b.dataset.cmd === "show" ? { show: b.dataset.arg } : OPT[b.dataset.cmd];
+          if (p) { FaridaTab.optNow = { p, until: Date.now() + 4000 }; if (fins) heroDraw(fins); else { b.classList.toggle("on"); } }
+        }
         if (b.dataset.cmd === "restart" && !confirm(tr("فريدة هتقفل وتفتح من الأول (حوالي دقيقة). أكمّل؟"))) return;
         runAct(b.dataset.cmd, b.dataset.arg || "");
       }; });

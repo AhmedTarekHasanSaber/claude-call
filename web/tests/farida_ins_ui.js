@@ -70,6 +70,7 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   // the buttons follow what she shows now: the weather lit, a tap on it closes it (show face); silent / asleep not lit
   if (!(await p.$('#fquick .fqb.on[data-q=weather][data-arg=face]'))) errs.push('the weather on her screen does not light its button');
   if (await p.$('#fquick .fqb.on[data-q=silent], #fquick .fqb.on[data-q=sleep], #fquick .fqb.on[data-q=clock]')) errs.push('a button lit for nothing');
+  if (!(await p.$('#fquick .fqb.on[data-q=face]')) === false) errs.push('her face lit while the weather shows');
   // her problems: behind the pill, open first, solved with ✓, icons
   await p.click('#fstats [data-go=probs]'); await p.waitForTimeout(500);
   const pt = await p.$eval('.fprobs', (e) => e.innerText);
@@ -109,7 +110,9 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   if (last().cmd !== 'say' || last().arg !== 'الأكل جاهز') errs.push('a ready sentence: ' + JSON.stringify(last()));
   await p.click('#fsays .fsy[data-s="يلا ننام"] .fsx'); await p.waitForTimeout(200);
   if (await p.$('#fsays .fsy[data-s="يلا ننام"]')) errs.push('× does not take a sentence off');
-  await p.click('.fact[data-cmd=show][data-arg=clock]'); await p.waitForTimeout(1200);
+  await p.click('.fact[data-cmd=show][data-arg=clock]'); await p.waitForTimeout(80);
+  if (!(await p.$('#fquick .fqb.on[data-q=clock]')) || await p.$('#fquick .fqb.on[data-q=weather]')) errs.push('the clock does not light at once on a tap');
+  await p.waitForTimeout(1100);
   if (last().cmd !== 'show' || last().arg !== 'clock') errs.push('show: ' + JSON.stringify(last()));
   await p.click('#fquick .fqb.on[data-q=weather]'); await p.waitForTimeout(1200);
   if (last().cmd !== 'show' || last().arg !== 'face') errs.push('a lit screen button does not close it: ' + JSON.stringify(last()));
@@ -154,7 +157,10 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
     const tl = await p.$eval('[data-fc=learn]', (e) => e.innerText);
     if (!tl.includes(want) || !tl.includes('بتلقطه 0٪')) errs.push('night 1 spot: missing «' + want + '»: ' + tl.slice(0, 160));
   }
-  ins = JSON.parse(JSON.stringify(FULL)); await p.click('#finsget'); await p.waitForTimeout(1500);
+  ins = JSON.parse(JSON.stringify(FULL)); ins.now = { off: 1, show: 'face' }; await p.click('#finsget'); await p.waitForTimeout(1500);
+  if ((await p.$$('#fquick .fqb:not([disabled])')).length || await p.$eval('#fqoff', (e) => e.hidden)) errs.push('her screen off by its button: the grid still works');
+  ins = JSON.parse(JSON.stringify(FULL)); ins.now = { show: 'photo' }; await p.click('#finsget'); await p.waitForTimeout(1500);
+  if (!(await p.$('#fquick .fqb.on[data-q=photo]')) || !(await p.$eval('#fqoff', (e) => e.hidden))) errs.push('taking a photo does not light «صوّري»');
   await p.evaluate(() => window.scrollTo(0, 0)); await p.evaluate(() => document.querySelector('.oneui-head').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-top.png') });
   await p.evaluate(() => document.querySelector('#farr').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);

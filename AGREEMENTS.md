@@ -1412,6 +1412,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     gone); «سرعة ردها» takes `reply_ms` first.
     After a command the app asks `farida_insights` every 1.5 s for ~10 s (her build 78 takes it in ~2.5 s) so the
     button lights at once; a setting still on its way is kept across a refresh; a refused command clears «بعتّلها…».
+    «تحكم سريع» on / off (he said «الزراير دي تنور و تطفي اون و اوف»): one screen button always lit from `now.show`
+    (face / clock / weather / cameras; «صوّري» while `photo`, «حركة جديدة» while `move`); a tap lights at once
+    (`FaridaTab.optNow`, 4 s) and her next state corrects it; `now.off` = her screen off by its power button: the grid is
+    disabled with «شاشتها مقفولة من زرارها».
   - «لما ادوس علي صوره حد يفتحلي الصور اللي اخدها للشخص ده اقلب فيهم و يسمحلي امسح منهم عشان لو في صور مش مناسبه» (Dec 21):
     a tap on a face in her people list opens their pictures (`farida_pics {id}` → {id, pics:[{k, img, at}]}) as a grid; a
     tap opens them big, swiped sideways (scroll-snap, the swipe never closes the page); «امسح الصورة دي» asks first and sends

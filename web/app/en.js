@@ -1451,6 +1451,7 @@ I18N.add({
 "سيبها": "Leave it",
 "سيبها دلوقتي": "Leave it for now",
 "شارك الشاشة": "Share the screen",
+"شاشتها مقفولة من زرارها": "Her screen is off by its button",
 "شاهد": "Watch",
 "شحنة": "Top-up",
 "شحنة {} جيجا شغالة لحد يوم # (من ساعة ما كان البيت سحب {} جيجا)": "{} GB top-up active until day # (since the house had used {} GB)",
