@@ -5160,7 +5160,7 @@
       try { localStorage.setItem("lastGeminiError", JSON.stringify(Object.assign({ ts: Date.now() }, info))); } catch (e) {}
     }
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
-    let pre = null, aiSinceUser = "", echoMute = false, echoH, silentNudges = 0, lastNudge = 0;
+    let pre = null, aiSinceUser = "", echoMute = false, echoH, silentNudges = 0, lastNudge = 0, refusedN = 0;
     const noSound = [], tl = [];   // tl: what happened in the call, in order (seconds from the start), for the log
     const mark = (w) => { try { tl.push([Math.round((Date.now() - (t0 || Date.now())) / 100) / 10, String(w).slice(0, 120)]); } catch (e) {} };
     const sentCmds = [];
@@ -5194,7 +5194,7 @@
             if (echoMute) { if (role === "ai") return; echoMute = false; clearTimeout(echoH); if (live) live.silenced = false; }   // he spoke: Claude may answer again
             // the ringback stops on its sound (onLevel), not on its words: the words can come seconds before the sound
             if (role === "ai" && !turnText) mark("ai text: " + t.slice(0, 50));
-            if (role === "ai") { turnText += t; aiSinceUser += t; if (answered) spokeAfter = true; } else { aiSinceUser = ""; ownerSaid += t; if (t.trim()) heard = true; }
+            if (role === "ai") { turnText += t; aiSinceUser += t; if (answered) spokeAfter = true; } else { aiSinceUser = ""; ownerSaid += t; if (t.trim()) { heard = true; refusedN = 0; } }
             addText(role, t);
           },
           onLevel: (who, v) => { if (who === "ai" && v > 0.01 && !tl.some((x) => x[1] === "ai sound")) mark("ai sound"); if (who === "me" && v > 0.035 && !muted) lastVoice = Date.now(); if (who === "ai" && v > 0.01) stopRingback(); if (who === "me") hearing(v); if (who === "ai" || !live || !live.speaking) setLevel(v); },
@@ -5270,6 +5270,12 @@
                 // Dec 21 (a call that said it twice anyway): the words in the tool result are not enough, so after what is queued has played
                 // its further sound and words are muted until he speaks (echoMute: his words unmute it; 25 s at most)
                 if (!onlyBye()) {
+                  // Dec 23 («استهلاك النت» 18:04: «تسلم يا معلم، مع السلامة» 9 times, each after a refusal, muted only at 17 s
+                  // because each repeat pushed the wait further): from the 2nd refusal, or once it already said goodbye,
+                  // nothing new is played until he speaks (what is queued still plays)
+                  refusedN++;
+                  if (live && (refusedN >= 2 || BYE.test(aiSinceUser)) && !echoMute) { const l = live; l.silenced = true; echoMute = true; mark("repeat muted at once");
+                    clearTimeout(echoH); echoH = setTimeout(() => { if (echoMute) { echoMute = false; l.silenced = false; } }, 25000); }
                   if (live) { const l = live; setTimeout(() => { if (l !== live || heard || echoMute) return; l.silenced = true; echoMute = true; mark("repeat muted");
                     clearTimeout(echoH); echoH = setTimeout(() => { if (echoMute) { echoMute = false; l.silenced = false; } }, 25000); }, l.remainingMs + 50); }
                   return "هو لسه ماردش بكلمة. إنت قلت الكلام اللي معاك خلاص: ماتعيدوش ولا تلخصه ولا تقول حاجة دلوقتي. اسكت واستنى رده، وبعدين سجّل اللي هو قاله.";

@@ -452,7 +452,11 @@ Rules for whoever changes this project (a person or Claude):
   speaks (his transcription unmutes; 25 s at most). `live.js`, a tool call while the hello is held: real speech already
   held → «you said it, wait for him», and what the model says after it (a repeat) is dropped, never joins the held hello
   (`repeatsDropped` in `diag()`); nothing said yet keeps «say it from the start». Test `twice_ui.js`.
-  Known, not changed: the call logs show «words failed: 404» (a gemini-2.5 model used for his words is gone).
+  Known, not changed: the call logs show «words failed: 404» (a gemini-2.5 model used for his words is gone; fixed Dec 23, UI 311).
+- **The goodbye 9 times** (Dec 23, «استهلاك النت» 18:04): «تسلم يا معلم، مع السلامة» then submit_answer before he spoke, again
+  after each refusal; the mute waited for what was queued, and each repeat pushed it further (muted at 17 s). Now
+  (`refusedN`): once it already said goodbye, or from the 2nd refusal, the mute starts at once (what is queued still
+  plays; tl «repeat muted at once»); his words reset it. Test `bye_repeat_ui.js` (fails on the old code: 9 goodbyes).
 
 ## TarekAIBrain leaves the NAS (he said Dec 13)
 - «وقف ال olama اللي عال nas و خلي المشروع بتاع tarek brain يتنقل تاني لل dynabook لوحده من غير ال mac»: the ollama
