@@ -3035,10 +3035,46 @@ class FaridaInstallsItself(Base):
         self.assertTrue(u.called)                                                       # none on the NAS: tried after 2 min
         with open(agent.FARIDA_APK, "wb") as fh: fh.write(b"PK")
         with open(agent.FARIDA_APK_INFO, "w") as fh: json.dump({"versionCode": 1}, fh)
-        agent._farida_sync["t"] = time.time() - 200
+        agent._farida_sync.update(t=time.time() - 200, bad=0)
         with mock.patch.object(agent.urllib.request, "urlopen") as u:
             self.assertEqual(agent._farida_apk_sync(), 1)
         self.assertFalse(u.called)                                                      # one there: every 30 min is enough
+
+    def test_a_cut_download_goes_on_from_where_it_stopped(self):
+        """Dec 23: 97 % of build 78 came, the line was cut, and the tablet waited half an hour more for it"""
+        import hashlib, http.server, socket
+        body = b"PK" + os.urandom(3 << 20); sha = hashlib.sha256(body).hexdigest(); asked = []; cut = {"n": 2, "range": True}
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_GET(self):
+                m = re.match(r"bytes=(\d+)-", self.headers.get("Range") or ""); at = int(m.group(1)) if m and cut["range"] else 0
+                asked.append(at); part = body[at:]
+                self.send_response(206 if m and cut["range"] else 200)
+                if m and cut["range"]: self.send_header("Content-Range", f"bytes {at}-{len(body) - 1}/{len(body)}")
+                self.send_header("Content-Length", str(len(part))); self.end_headers()
+                if cut["n"]: cut["n"] -= 1; self.wfile.write(part[:len(part) // 2]); self.wfile.flush(); self.connection.shutdown(socket.SHUT_RDWR); return
+                self.wfile.write(part)
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
+        url = f"http://127.0.0.1:{srv.server_address[1]}/x"
+        with mock.patch.object(agent.time, "sleep"):
+            self.assertEqual(hashlib.sha256(agent._gh_whole(url)).hexdigest(), sha)
+            self.assertEqual(asked, [0, len(body) // 2, len(body) // 2 + (len(body) - len(body) // 2) // 2])   # it went on, twice
+            cut.update(n=1, range=False); asked.clear()                                 # a server that can't go on: from the start, still whole
+            self.assertEqual(hashlib.sha256(agent._gh_whole(url)).hexdigest(), sha)
+            cut.update(n=99, range=True)
+            with self.assertRaises(OSError): agent._gh_whole(url)                       # never half a file
+        # and after a build that didn't come: again in 2 min, three times, then every 30 min
+        with open(agent.FARIDA_APK, "wb") as fh: fh.write(b"PK")
+        with open(agent.FARIDA_APK_INFO, "w") as fh: json.dump({"versionCode": 1}, fh)
+        def go(ago):
+            agent._farida_sync["t"] = time.time() - ago
+            with mock.patch.object(agent.urllib.request, "urlopen", side_effect=OSError("cut")) as u, mock.patch.object(agent.time, "sleep"), mock.patch.object(agent, "cam_log"):
+                self.assertEqual(agent._farida_apk_sync(), 1)
+            return u.called
+        self.addCleanup(agent._farida_sync.update, bad=0); agent._farida_sync["bad"] = 0
+        self.assertFalse(go(200)); self.assertTrue(go(1900))
+        self.assertTrue(go(200)); self.assertTrue(go(200)); self.assertTrue(go(200)); self.assertFalse(go(200)); self.assertTrue(go(1900))
 
     def test_a_browser_on_the_wifi_can_take_her_never_from_outside(self):
         import socket, urllib.error

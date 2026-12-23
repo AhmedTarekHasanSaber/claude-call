@@ -8858,28 +8858,57 @@ def _wx_refresh(force=False):
             try: cam_log("farida weather: can't reach open-meteo: " + str(e)[:80])
             except Exception: pass
 
+def _gh_whole(url, tries=4):
+    """A big file from GitHub, whole: cut on the way, it goes on from where it stopped (Dec 23, build 78: 56 of 58 MB came,
+    then the line was cut, all of it was thrown away and the next try was half an hour later). In RAM only."""
+    import http.client
+    got, err = bytearray(), None
+    for i in range(tries):
+        if i: time.sleep(3 * i)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": f"bytes={len(got)}-"} if got else {}), timeout=60) as r:
+                m = re.match(r"bytes (\d+)-", str(r.headers.get("Content-Range") or ""))
+                if got and not (r.status == 206 and m and int(m.group(1)) == len(got)): got = bytearray()   # (the server began again from the start)
+                while True:
+                    b = r.read(1 << 20)
+                    if not b: break
+                    got += b
+                    if len(got) > 200 << 20: raise ValueError("too big")
+                n = int(r.headers.get("Content-Length") or 0) + (int(m.group(1)) if m and r.status == 206 else 0)
+            if n and len(got) < n: raise OSError(f"cut at {len(got)} of {n}")   # (read(n) ends without a word when the line is cut)
+            return bytes(got)
+        except urllib.error.HTTPError as e:
+            if e.code == 416 and got: got = bytearray()   # (another file there now)
+            err = e
+        except http.client.IncompleteRead as e: got += e.partial or b""; err = e
+        except OSError as e: err = e
+    raise err or OSError("nothing came")
+
 def _farida_apk_sync():
     """Her newest build from GitHub's dist/ (like Claude TV's), kept in /data for the tablet to take over the Wi-Fi.
-    At most every 30 min, only while she asks. Returns the versionCode the NAS holds (0 = none)."""
+    At most every 30 min, only while she asks; a build that didn't come whole is asked for again in 2 min (three times, then
+    every 30 min). Returns the versionCode the NAS holds (0 = none)."""
     try: have = int(json.load(open(FARIDA_APK_INFO)).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
     except (OSError, ValueError): have = 0
-    if time.time() - _farida_sync["t"] < (1800 if have else 120): return have   # none yet: soon again (the internet may be back after the NAS)
+    if time.time() - _farida_sync["t"] < (1800 if have and not 0 < _farida_sync.get("bad", 0) <= 3 else 120): return have   # none yet: soon again (the internet may be back after the NAS)
     _farida_sync["t"] = time.time()
     try:
         vj = json.loads(urllib.request.urlopen(
             f"https://raw.githubusercontent.com/{REPO}/main/dist/farida-version.json?t={int(time.time())}", timeout=20).read())
         want, sha = int(vj["versionCode"]), str(vj.get("sha256") or "").lower()
         if want <= have: return have
-        data = urllib.request.urlopen(f"https://raw.githubusercontent.com/{REPO}/main/dist/farida.apk?t={int(time.time())}", timeout=180).read()
+        data = _gh_whole(f"https://raw.githubusercontent.com/{REPO}/main/dist/farida.apk?t={int(time.time())}")
         if not data.startswith(b"PK"): raise ValueError("not an apk")
         got = hashlib.sha256(data).hexdigest()
         if sha and got != sha: raise ValueError(f"sha256 mismatch for build {want} (GitHub's cache still old?)")
+        _farida_sync["bad"] = 0
         with open(FARIDA_APK + ".tmp", "wb") as f: f.write(data)
         os.replace(FARIDA_APK + ".tmp", FARIDA_APK)
         json.dump({"versionCode": want, "at": time.strftime("%F %T"), "size": len(data), "sha256": got}, open(FARIDA_APK_INFO, "w"))
         cam_log(f"farida: build {want} ready on the NAS for the tablet ({len(data) // 1048576} MB)")
         return want
     except Exception as e:
+        _farida_sync["bad"] = _farida_sync.get("bad", 0) + 1
         cam_log("farida: couldn't take her new build: " + str(e)[:120])
         return have
 
@@ -10168,6 +10197,9 @@ def farida_cmd(what):
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")
         return f"reload sent to her (#{seq}); she takes it at her next report (≤ ~2 min) — `house farida state` → ctl"
+    if what == "fetch":   # Dec 23: her newest build from GitHub to the NAS now, not at the next half hour
+        _farida_sync.update(t=0.0, bad=0); t0 = time.time()
+        return f"the NAS holds build {_farida_apk_sync()} ({time.time() - t0:.0f} s)"
     if what == "install":
         _ftab["skip"].clear(); _ftab["usb_t"] = 0.0
         threading.Thread(target=farida_tablet_tick, args=(None, True), daemon=True).start()
