@@ -309,6 +309,20 @@ async function open(b, ctx, query, google) {
     Rps.hide = h0; Rps.count = c0; Rps.tool = t0; return { a, b, c, bad, z, hid, cnt, rp };
   });
   check(pg.a && pg.b && pg.c && !pg.bad && !pg.z && pg.hid === 1 && pg.cnt === 1 && pg.rp === 1, '21: games from his phone, never while asleep: ' + JSON.stringify(pg));
+  // 21b. build 78 (Dec 23, he said «الزراير دي تنور و تطفي اون و اوف … دوست عليه تاني يرجع لشاشه وش فريده»): what a button of his phone puts on stays
+  //      until it puts it off; what a voice brought goes back by itself as before; asleep she opens her eyes for it, a screen he turned off stays off
+  const onoff = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), d0 = Date.now, said = () => FaridaSeen.now ? FaridaSeen.now() : '';
+    const till = async (m, ms) => { for (let t = 0; t < ms && FaridaUI.mode !== m; t += 100) await wait(100); return FaridaUI.mode; };
+    await FaridaUI.show('face'); const a = Talk.doAct('show', 'clock'), on = await till('clock', 3000), k = FaridaUI.kept; await wait(900); const s1 = said();
+    Date.now = () => d0() + 40 * 60000; await wait(3400); const later = FaridaUI.mode; Date.now = d0;
+    Talk.doAct('show', 'weather'); const next = await till('weather', 4000), k2 = FaridaUI.kept; Talk.doAct('show', 'face'); const off = await till('face', 3000), k3 = FaridaUI.kept;
+    await FaridaUI.show('clock'); Date.now = () => d0() + 40 * 60000; const alone = await till('face', 5000); Date.now = d0;
+    window.FaridaAsleep = true; const z = Talk.doAct('show', 'clock'); window.FaridaAsleep = false; await FaridaUI.show('face');
+    return { a, on, k, s1, later, next, k2, off, k3, alone, z, mode: FaridaUI.mode };
+  });
+  check(onoff.a && onoff.on === 'clock' && onoff.k === 'clock' && onoff.later === 'clock' && onoff.next === 'weather' && onoff.k2 === 'weather' && onoff.off === 'face' && onoff.k3 === '' && onoff.alone === 'face' && onoff.z === false && onoff.mode === 'face',
+    '21b: his phone\'s buttons are on / off: ' + JSON.stringify(onoff));
   // 22. safety review: a game whose round ends after she fell asleep shows nothing and makes no face
   const zz = await page.evaluate(async () => {
     const h0 = Faces.handsOnce; Faces.handsOnce = async () => { window.FaridaAsleep = true; return { rps: 'paper', fingers: 2 }; };

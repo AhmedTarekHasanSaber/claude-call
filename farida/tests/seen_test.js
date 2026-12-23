@@ -145,7 +145,7 @@ function makeNas(clock) {
     nas.signals.push(opts && opts.signal ? opts.signal : null);
     if (nas.mode === "net") return Promise.reject(new TypeError("Failed to fetch"));
     if (nas.mode === "hang") return new Promise(() => {});
-    let m = /^nas\/farida\/events\?since=([0-9.]+)(?:&mix=([0-9a-f]{12}))?$/.exec(url);
+    let m = /^nas\/farida\/events\?since=([0-9.]+)(?:&mix=([0-9a-f]{12}))?(?:&now=[01]{4}-[a-z]{2,12}(?:&act=\d+)?)?$/.exec(url);
     if (m) {
       if (nas.mode === "404") return Promise.resolve(resp(404, {}));
       if (nas.mode === "502") return Promise.resolve(resp(502, { error: "no nas" }));
@@ -155,6 +155,7 @@ function makeNas(clock) {
       let l = nas.events.filter((e) => e.t > since).sort((a, b) => a.t - b.t);
       if (l.length > 20) l = l.slice(-20);
       const o = { now: nas.now(), items: l };
+      if (nas.act) o.act = nas.act;
       if (nas.knows) {
         o.live = nas.live;
         if (m[2]) { nas.mixAsked.push(m[2]); o.mix = Object.assign({ id: m[2], is: "soon", till: 0 }, nas.mix[m[2]] || {}); }
@@ -990,10 +991,11 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     await pg.poll();
     eq([nat.cams.length, nat.clips.length], [1, 0], "nothing over them");
     nas.off();
-    nat.camsResult = over(w);
+    nat.camsResult = over(w, { ms: 1850 });
+    eq(S.liveHb(), "-", "nothing told of a live view before one ended");
     P.emit("resume");
     await wait(40);
-    eq([S.state().run, S.state().counts.l, S.hb()], [null, 1, "g1-l1"], "over: one event live (its heartbeat word)");
+    eq([S.state().run, S.state().counts.l, S.hb(), S.liveHb()], [null, 1, "g1-l1", "3.3.70.1850"], "over: one event live, and how it went (pictures.of.seconds.ms to the first; her heartbeat's words)");
     await pg.poll();
     ok(pg.db().s.indexOf(e) >= 0 && nat.clips.length === 0 && P.shown() === "", "he saw it live: neither its video nor its still after it");
     pg.tick(20000);
@@ -1044,7 +1046,7 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     const w = nas.on();
     await pg.poll();
     P.emit("pause");
-    nat.camsResult = over(w, { ok: false, n: 0, why: "no picture", s: 25 });
+    nat.camsResult = over(w, { ok: false, n: 0, why: "no picture", s: 25, ms: -1 });
     P.emit("resume");
     await wait(40);
     eq([S.state().run, S.state().counts.f, S.state().wins], [null, 1, ["none"]], "no picture: counted, not tried again");
@@ -1365,6 +1367,27 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
     pg.set(cairo(2026, 12, 21, 9, 0));
     eq(pg.S.state().counts, { g: 0, s: 0, v: 0, f: 0, c: 0, l: 0, m: 0 }, "a new day: today's counters at 0");
     noErr(pg, "screen");
+  }
+  {   // build 78 («في زراير المفروض تنور او تطفي»): each question says what she is doing now, a change asks at once, an order of his phone that waits is read at once
+    const pg = page({}), { S, nas, ctx, P } = pg, T = ctx.Talk, last = () => nas.calls[nas.calls.length - 1]; let conf = 0;
+    await pg.poll(); ok(!/now=/.test(last()), "a page without her screens says nothing of it: " + last());
+    ctx.FaridaUI = { mode: "face" }; ctx.Shush = { silent: false };
+    Object.assign(T.S, { state: "idle", awake: false, asleep: false, actDone: 0 }); T.loadConf = () => { conf++; T.S.actDone = nas.act; nas.act = 0; };
+    await pg.poll(); ok(/&now=0000-face$/.test(last()), "her face, awake, no talk: " + last());
+    ctx.Shush.silent = true; T.S.asleep = true; ctx.FaridaUI.mode = "weather"; await pg.poll(); ok(/&now=1100-weather$/.test(last()), "silent, asleep, the weather: " + last());
+    ctx.Shush.silent = T.S.asleep = false; T.S.state = "open"; T.S.awake = true; await pg.poll(); ok(/&now=0010-weather$/.test(last()), "a talk: " + last());
+    T.S.state = "idle"; ctx.FaridaUI.mode = "seen"; await pg.poll(); ok(/-event$/.test(last()), "her own screen of an event: " + last());
+    ctx.FaridaUI.mode = "face"; ctx.FaridaUI.camsAt = Date.now(); P.emit("pause"); await pg.poll(); ok(/&now=0000-cameras$/.test(last()), "the cameras he opened, over her: " + last());
+    P.emit("resume"); ctx.FaridaUI.camsAt = Date.now() - 60000; P.emit("pause"); await pg.poll(); ok(/&now=0000-other$/.test(last()), "something else over her: " + last());
+    P.emit("resume"); ctx.FaridaAsleep = true; await pg.poll(); ok(/&now=0001-off$/.test(last()), "he put the screen off: " + last()); ctx.FaridaAsleep = false;
+    ctx.Photo = { busy: true }; await pg.poll(); ok(/&now=0000-photo$/.test(last()), "she takes a photo: " + last()); ctx.Photo.busy = false;
+    ctx.FaridaMoves = { list: { kiss: {} } }; ctx.Fx = { playing: [{ name: "drop" }] }; await pg.poll(); ok(/-face$/.test(last()), "a small look of her own is no «حركة جديدة»: " + last()); ctx.Fx.playing.push({ name: "kiss" }); await pg.poll(); ok(/&now=0000-move$/.test(last()), "one of her moves: " + last());
+    ctx.FaridaUI.mode = "clock"; await pg.poll(); ok(/-clock$/.test(last()), "the clock is what shows, whatever else plays: " + last()); ctx.FaridaUI.mode = "face"; ctx.Fx.playing = [];
+    nas.act = 7; await pg.poll(); eq([conf, T.S.actDone], [1, 7], "an order waits: her settings are read at once");
+    await pg.poll(); ok(/&now=0000-face&act=7$/.test(last()), "and her next question says it is done: " + last()); eq(conf, 1, "read once");
+    S.start(); await wait(60); const n = nas.calls.length; ctx.Shush.silent = true; await wait(1300);
+    ok(nas.calls.length > n && /&now=1000-face&act=7$/.test(last()), "a change asks by itself, with no wait for the next question: " + last()); S.stop();
+    noErr(pg, "what she is doing now");
   }
   {   // no Office (an older page): home; no Talk: fine
     const pg = page({ office: false, talk: false }), { P, nas } = pg;

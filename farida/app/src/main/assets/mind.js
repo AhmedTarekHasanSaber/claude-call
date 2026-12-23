@@ -153,7 +153,7 @@
       if (!t || (!arr(t.lines).some(function (x) { return x.r === "he"; }) && !arr(t.log).length)) return false;   // (Dec 23: no word of his written down: its times still go, for the reader of the talks)
       var o = { lines: arr(t.lines).map(function (x) { return { r: x.r, t: str(x.t).trim().slice(0, 600) }; }).filter(function (x) { return x.t; }), who: arr(t.who).slice(0, 6),
         place: t.place === "office" ? "office" : "home", mins: Math.round((+t.mins || 0) * 10) / 10 };
-      if (arr(t.log).length) o.log = arr(t.log).slice(0, 90).map(function (x) { return str(x).slice(0, 60); });   // Dec 22: when each thing happened (codes, never a word)
+      if (arr(t.log).length) o.log = arr(t.log).slice(0, 240).map(function (x) { return str(x).slice(0, 60); });   // Dec 22: when each thing happened (codes, never a word)
       post("farida/talk", o).then(function () { S.sent++; clearTimeout(sync.t); sync.t = setTimeout(sync, 4 * 60000); },
         function () { S.failed++; queue("farida/talk", o); });
       return true;
@@ -163,6 +163,12 @@
     forget: function (pid, fact) { if (pid && fact) post("farida/mind", { forget: { pid: pid, fact: str(fact) } }).then(null, function () { queue("farida/mind", { forget: { pid: pid, fact: str(fact) } }); }); },
     /** talk.js: keep what her ears hear now for her memory? (at home, not at night, not silent) */
     keepHeard: function () { return Core.keep({ home: !away(), silent: !!(W.Shush && W.Shush.silent), night: night() }); },
+    /** pals.js: a child of the house? (mind.json `kids`: the NAS knows it from his own words about each person) → null or {g: 1 a girl | 0 a boy | null nobody said} */
+    kid: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && k[0] ? { g: k[1] === 1 ? 1 : k[1] === 0 ? 0 : null } : null; },
+    /** faces.js: a girl / a woman? 1 | 0 | null: nobody said */
+    girl: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && (k[1] === 1 || k[1] === 0) ? k[1] : null; },
+    /** what the last talks left her to ask this one («عملت إيه في التمرين؟») */
+    asks: function (pid) { var m = S.mind && S.mind.people && S.mind.people[pid]; return arr(m && m.ask).map(str).filter(Boolean); },
     /** the people she knows in front now (their ids) */
     whoIds: function () { try { return W.Faces && W.Faces.presentIds ? W.Faces.presentIds() : []; } catch (e) { return []; } },
     place: function () { return away() ? "office" : "home"; },

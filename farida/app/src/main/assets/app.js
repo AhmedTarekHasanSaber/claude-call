@@ -126,6 +126,10 @@
     more("plc", () => window.Office ? Office.hb() : null);   // build 9 (office.js): home | away | offline | offline-out
     more("sky", () => window.FaridaSky && FaridaSky.scene ? FaridaSky.scene.kind + "." + FaridaSky.reacts + "." + FaridaSky.flashes : null);   // 24.4
     more("sn", () => window.FaridaSeen ? FaridaSeen.hb() : null);   // build 22 (seen.js): the cameras' events got / stills / videos / failed / cards
+    more("pal", () => window.FaridaPals ? FaridaPals.hb() : null); more("pas", () => window.FaridaPals ? FaridaPals.passes() : null);   // build 78 (pals.js): her calls to the children . answered . not answered . held back; faces that passed . known . children . too short . not known
+    more("mov", () => { const T = window.Talk && Talk.S; return T ? [T.movesN || 0, T.topics || 0, T.tales || 0].join(".") : null; });   // build 78: her moves (moves.js) asked for . spoken of . in her own stories
+    more("sng", () => window.FaridaSongs && FaridaSongs.hb ? FaridaSongs.hb() : "0.0");   // her songs: sung . asked for (none yet)
+    more("snl", () => window.FaridaSeen ? FaridaSeen.liveHb() : null);   // build 78: the last event she showed live: pictures.of.seconds.ms to the first picture
     more("ink", () => window.Ink ? Ink.hb() : null);   // 24.31: his finger's drawings: strokes.drawings.sent.talks-opened.smokes
     more("ph", () => window.Photo && Photo.hb ? Photo.hb() : null);   // Dec 22: her photos: flashes . saved . failed . shown . last failure
     return "&fc=" + encodeURIComponent(hbPairs(fc)) + "&tk=" + encodeURIComponent(hbPairs(tk));
@@ -256,10 +260,12 @@
   }
 
   // ---------------- places: her face (home), and the «gadget» screens she brings in: the clock, the weather, the cameras
-  let mode = "face", lastTouch = Date.now(), holdUntil = 0;
+  // kept: a button of his phone put this screen on, so it stays on until the button (or a hand on her screen) puts it off (Dec 23, he
+  // said «الزراير دي تنور و تطفي اون و اوف … دوست عليه تاني يرجع لشاشه وش فريده»: the clock went back to her face by itself after 2 min)
+  let mode = "face", lastTouch = Date.now(), holdUntil = 0, kept = "";
   function go(m) {
     if (m === mode) return;
-    mode = m;
+    mode = m; kept = "";
     $("clock").classList.toggle("on", m === "clock");
     $("weather").classList.toggle("on", m === "weather");
     if (window.FaridaPlug) { if (FaridaPlug.screenSpec(m)) FaridaPlug.showScreen(m, { ui: true }); else FaridaPlug.hideScreen({ ui: true }); }   // build 9
@@ -286,11 +292,13 @@
     const sp = plugSpec(name);   // build 9: a part's screen, with its own hold
     if (!["clock", "weather", "cameras", "face"].includes(name) && !sp) return Promise.resolve(false);
     const hold = (opts && opts.hold) || (sp ? sp.hold : name === "weather" ? 75000 : 120000);
-    showing = showing.then(() => fetchIn(name, hold)).catch(() => false);
+    showing = showing.then(() => fetchIn(name, hold, !!(opts && opts.keep))).catch(() => false);
     return showing;
   }
-  async function fetchIn(name, hold) {
+  async function fetchIn(name, hold, keep) {
     lastTouch = Date.now();
+    if (keep && name === mode && name !== "face") { kept = name; return true; }   // it is up already: it only stays now
+    if (name !== "cameras") { const b = $("stills"); if (b && b.close) b.close(); }   // (the live stills away from home, too)
     if (name !== "cameras") { try { if (NAT && NAT.camsClose) NAT.camsClose(); } catch (e) {} }   // cameras on top: close them first (older builds lack it)
     if (name === "face") {
       if (mode === "face") return true;
@@ -315,13 +323,13 @@
       await anim(card, [{ transform: `translate(${lx * 46}vw, ${ly * 40}vh) scale(.1) rotate(${lx * 30}deg)`, opacity: 0 },
         { transform: "translate(0,0) scale(1.08) rotate(0)", opacity: 1, offset: .75 }, { transform: "scale(1)", opacity: 1 }], 620, "cubic-bezier(.2,.8,.3,1.1)");
       Face.set("happy", 1400);
-      if (window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { stills(); setTimeout(() => card.classList.remove("on"), 900); }   // build 23: away = stills
-      else if (NAT && NAT.cams) { NAT.cams(); setTimeout(() => card.classList.remove("on"), 900); }
+      if (window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { stills(keep); setTimeout(() => card.classList.remove("on"), 900); }   // build 23: away = stills
+      else if (NAT && NAT.cams) { UI.camsAt = Date.now(); if (keep && NAT.camsOn) NAT.camsOn(); else NAT.cams(); setTimeout(() => card.classList.remove("on"), 900); }
       else { toast("الكاميرات بتشتغل على التابلت بس"); setTimeout(() => card.classList.remove("on"), 1600); }
       return true;
     }
     holdUntil = Date.now() + hold;
-    go(name);
+    go(name); if (keep) kept = name;
     const el = pageEl(name);
     if (el && el.animate) {
       el.style.transformOrigin = `${(lx + 1) * 50}% ${(ly + 1) * 50}%`;
@@ -337,7 +345,7 @@
       catch (e) { ok(); }
     });
   }
-  const UI = window.FaridaUI = { show, go, get mode() { return mode; }, lastAnim: null,
+  const UI = window.FaridaUI = { show, go, get mode() { return mode; }, get kept() { return kept; }, lastAnim: null,
     /** the weather now (fx.js: rain / snow / sun / hot / cold), from the NAS or the tablet's last copy */
     get weather() { return home && home.weather && home.weather.now ? home.weather : null; } };
 
@@ -373,12 +381,12 @@
   $("camsBtn").addEventListener("click", () => {
     if (window.Office && !Office.houseOk()) { Office.camsNo(); return; }   // build 9 (office.js): at work, the house's cameras only with his face
     if (window.Office && Office.conn && Office.conn() && Office.conn() !== "home") { stills(); return; }   // build 23: away = live stills
-    if (NAT && NAT.cams) NAT.cams(); else toast("الكاميرات بتشتغل على التابلت بس");
+    if (NAT && NAT.cams) { UI.camsAt = Date.now(); NAT.cams(); } else toast("الكاميرات بتشتغل على التابلت بس");
   });
   /** build 23 (Dec 20 «من بره البيت يجيبلي مكان الفيديوهات صوره بدل فيديو و تكون لحظيه عشان نوفر ال bandwidth»): away from
    *  home her «Cameras» is each camera as a still, refreshed every few seconds from the NAS over Tailscale; × or 3 minutes
    *  closes it, and the screen going off stops it. Nothing is kept on the tablet. */
-  async function stills() {
+  async function stills(keep) {
     let box = $("stills");
     if (box) return;
     let list = null, every = 4;
@@ -392,9 +400,9 @@
     S_stills.n = (S_stills.n || 0) + 1;
     const imgs = [...box.querySelectorAll("img")];
     const load = () => { if (window.FaridaAsleep) return close("asleep"); imgs.forEach((im) => { const u = "nas/farida/still/" + im.dataset.n + ".jpg?t=" + Date.now(); const n = new Image(); n.onload = () => { im.src = u; im.classList.add("ok"); }; n.src = u; }); };
-    const t = setInterval(load, every * 1000), end = setTimeout(() => close("time"), 180000);
+    const t = setInterval(load, every * 1000), end = setTimeout(() => close("time"), keep ? 3600000 : 180000);
     function close() { clearInterval(t); clearTimeout(end); box.classList.remove("on"); setTimeout(() => box.remove(), 400); }
-    box.querySelector(".x").addEventListener("click", close);
+    box.querySelector(".x").addEventListener("click", close); box.close = close;
     load();
   }
   const S_stills = window.Stills = { show: () => stills() };
@@ -552,6 +560,7 @@
 
   // back to her face by itself (her face is home): a screen she brought stays while he wants it, then she takes it back
   setInterval(() => {
+    if (kept && kept === mode) return;
     const idle = Date.now() - Math.max(lastTouch, holdUntil - 60000);
     if (mode === "weather" && idle > 60000) show("face");
     if (mode === "clock" && idle > 90000) show("face");

@@ -231,6 +231,27 @@ const orangeish = (c) => c[0] > 200 && c[1] > 90 && c[1] < 170 && c[2] < 70;
   const qc = await page.evaluate(() => ({ tint: Face.tint, color: Face.debug().color }));
   check(qc.tint === '' && qc.color[2] > qc.color[0] + 80, 'quota: not sick: ' + JSON.stringify(qc));
 
+  // 8. build 78 (Dec 23 «لما فريده تسمع اسمها تعمل علامه ودن كانها بتحاول تسمع الكلام اللي هيتقالها»): the ear beside her right eye, her hand behind it: whole on
+  //    the screen, drawn once, gone by itself; small and without the hand once she has answered; with her small eyes on the clock; orange while silent
+  await page.evaluate(() => { __mode('idle'); __mode('attentive'); Face.look(0, 0, 60000); window.__talk = window.Talk; window.__ears = window.Ears;
+    window.Talk = { S: { state: 'idle', awake: false, hunch: { shown: true }, answers: 0, answers0: 0, turn: null } }; window.Ears = { level: .001, floor: .01, speaking: false };
+    window.__ear = () => { const el = EarSign.el, c = (q) => { const e = el && el.querySelector(q), r = e && e.getBoundingClientRect(); return r ? { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), o: +getComputedStyle(e).opacity } : null; }, e = Face.eyes()[1];
+      return { cls: el ? el.className : '', seen: !!el && getComputedStyle(el).display !== 'none', ear: c('.e'), hand: c('.h'), wave: el ? +getComputedStyle(el.querySelector('.v')).opacity : 0, eye: Math.round(e.x + e.a), paints: EarSign.S.paints, shown: EarSign.S.shown }; }; });
+  await page.waitForTimeout(1200); const e0 = await page.evaluate(() => { const was = !!(EarSign.el && EarSign.S.on); EarSign.look(true); return { was, now: EarSign.S.on }; }); await page.waitForTimeout(800); const e1 = await page.evaluate(() => __ear());
+  check(!e0.was && e0.now && e1.seen && /on/.test(e1.cls) && !/calm/.test(e1.cls) && e1.ear.o === 1 && e1.hand.o === 1, 'the ear and her hand, the moment her name is heard: ' + JSON.stringify([e0, e1]));
+  check(e1.hand.r <= 1282 && e1.ear.l >= e1.eye - 26 && e1.ear.b - e1.ear.t > 150 && e1.ear.t > 60 && e1.ear.b < 700, 'beside her eye, whole on the screen: ' + JSON.stringify(e1));
+  await page.evaluate(() => { Object.assign(Talk.S, { hunch: null, awake: true, state: 'open', turn: {} }); Ears.level = .2; Ears.speaking = true; }); await page.waitForTimeout(900); const e2 = await page.evaluate(() => __ear());
+  check(/talk/.test(e2.cls) && e2.wave > .5 && e2.paints === e1.paints, 'he talks: his words fly in, nothing is drawn anew: ' + JSON.stringify([e2.cls, e2.wave, e1.paints, e2.paints]));
+  await page.evaluate(() => { __mode('speaking'); Object.assign(Talk.S, { turn: null, answers: 1 }); Ears.level = .001; Ears.speaking = false; }); await page.waitForTimeout(800); const e3 = await page.evaluate(() => __ear()); check(!e3.seen, 'she speaks: no ear: ' + JSON.stringify(e3));
+  await page.evaluate(() => __mode('attentive')); await page.waitForTimeout(1100); const e4 = await page.evaluate(() => __ear());
+  check(e4.seen && /calm/.test(e4.cls) && e4.hand.o === 0 && e4.ear.b - e4.ear.t < (e1.ear.b - e1.ear.t) * .75, 'after her answer: a small one, no hand: ' + JSON.stringify(e4));
+  await page.evaluate(() => { Talk.S.turn = {}; FaridaUI.show('clock', { hold: 60000 }); }); await page.waitForFunction(() => FaridaUI.mode === 'clock', null, { timeout: 6000 }).catch(() => {}); await page.waitForTimeout(1500); const e5 = await page.evaluate(() => __ear());
+  check(e5.seen && e5.ear.b - e5.ear.t < 110 && e5.ear.t < 240 && e5.ear.l > 640 && e5.hand.r < 1000, 'on the clock: small, with her small eyes: ' + JSON.stringify(e5));
+  await page.evaluate(() => { FaridaUI.show('face'); Object.assign(Talk.S, { awake: false, state: 'idle', turn: null }); }); await page.waitForTimeout(1500); const e6 = await page.evaluate(() => __ear()); check(!e6.seen && e6.cls === '', 'the talk is over: gone: ' + JSON.stringify(e6));
+  const eo = await page.evaluate(async () => { Face.silent(true, true); Talk.S.hunch = { sure: 'nas' }; EarSign.look(true); await new Promise((ok) => setTimeout(ok, 600)); const c = EarSign.el.querySelector('.e'), p = c.getContext('2d').getImageData(Math.round(c.width * .72), Math.round(c.height * .3), 1, 1).data; Talk.S.hunch = null; Face.silent(false); await new Promise((ok) => setTimeout(ok, 1600)); return { p: Array.from(p), seen: __ear().seen }; });
+  check(eo.p[3] > 200 && eo.p[0] > eo.p[2] + 60 && !eo.seen, 'silent: in her orange: ' + JSON.stringify(eo));
+  await page.evaluate(() => { window.Talk = window.__talk; window.Ears = window.__ears; __mode('idle'); });
+
   // 7. through all of it: no frame jumps, never off the screen
   const mv = await page.evaluate(() => window.__moves);
   check(mv.frames > 200 && mv.max < .09 && mv.off === 0, 'her eyes never race: ' + JSON.stringify(mv));

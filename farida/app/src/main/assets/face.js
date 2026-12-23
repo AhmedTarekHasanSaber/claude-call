@@ -141,6 +141,8 @@
       st.exprUntil = ms ? performance.now() + ms : 0;
       if (name === "asleep") st.sleeping = true; else if (st.sleeping && name !== "sleepy") st.sleeping = false;
     },
+    /** Dec 23 (moves.js): any look made of BASE's numbers (L / R for one eye), and its colour [r, g, b]; for ms, then the resting face */
+    pose(p, ms, color) { E.pose = p || {}; if (color) COLOR.pose = color; else delete COLOR.pose; Face.set("pose", ms || 1500); },
     look(x, y, ms) {  // x, y in -1 .. 1 (right / down positive)
       if (!isFinite(x) || !isFinite(y)) return;
       st.gazeGoal.x = Math.max(-1, Math.min(1, x)); st.gazeGoal.y = Math.max(-1, Math.min(1, y));
@@ -240,12 +242,14 @@
     get dozing() { return st.doze; },
     /** her eye colour now [r, g, b] (fx.js draws in it) */
     get color() { return st.color.slice(); },
+    /** … and the one she rests in now, without the flash of the moment her name is heard (ear.js) */
+    get tone() { return (st.lock || st.tint || st.colorGoal).slice(); },
     get tint() { return st.tint ? "grey" : ""; },
     get glow() { return st.glow; },
     // a mood she keeps while it holds (sleepy with no voice key, sad with no voice left today); null = her own moods
     base(name) { st.base = name && E[name] ? name : null; if (!st.exprUntil) Face.set(st.base || restFace()); },
     get baseMood() { return st.base || null; },
-    moods() { return Object.keys(E); },
+    moods() { return Object.keys(E).filter((k) => k !== "pose"); },
     status(text) { const s = document.getElementById("status"); if (s) { s.textContent = text; s.classList.toggle("on", !!text); } },
     set full(v) { st.full = !!v; }, get full() { return st.full; },
     // where the eyes sit on the canvas (CSS px), so the page can shrink them into a corner of the clock

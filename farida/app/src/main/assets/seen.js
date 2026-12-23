@@ -352,7 +352,8 @@
     if (polling) return polling;
     var full = since === 0 || (since == null && needFull), s = full ? 0 : since != null ? since : db.c, before = db.c;
     polls++;
-    polling = fetchJson("nas/farida/events?since=" + sinceText(s) + (mix ? "&mix=" + mix : ""), toMs || CFG.fetchMs).then(function (o) {
+    saidNow = nowText();
+    polling = fetchJson("nas/farida/events?since=" + sinceText(s) + (mix ? "&mix=" + mix : "") + saidNow, toMs || CFG.fetchMs).then(function (o) {
       polling = null;
       return took(o, before);
     }, function (e) {
@@ -373,6 +374,7 @@
       if (db.c && nasNow < db.c - 60) { note("the NAS's clock went back: from the start"); db.c = 0; maxT = 0; before = 0; }
     }
     tookLive(o);
+    tookAct(num(o.act));
     for (i = 0; i < o.items.length && i < 60; i++) {
       var it = parseItem(o.items[i]);
       if (!it) continue;
@@ -427,6 +429,40 @@
     pollOnce(null).then(function () { if (!pollT) schedule(nextMs()); });
   }
   function pollSoon(t) { if (auto && !dead && !polling) schedule(t); }
+
+  // ---------------------------------------------------------------- what she is doing now, for the buttons of his phone
+  // (Dec 23, he said «في زراير المفروض تنور او تطفي لانها ممكن تعكس ال actions زي / اسكتي / نامي / الكاميرات / الجو»): each
+  // question says «<silent><asleep><talking><screen off>-<what her screen shows>» and the last order of his phone she did; a
+  // change asks at once. An order that waits on the NAS (its answer's "act") is read at once: it waited up to 20 s, and the
+  // phone saw «done» with her next heartbeat, up to 5 min later.
+  var saidNow = "", underCams = false, actAt = 0;
+  function nowText() {
+    var T = W.Talk, S = T && T.S, UI = W.FaridaUI, d = doc(), show;
+    if (!S || !UI) return "";
+    if (W.FaridaAsleep) show = "off";
+    else if (paused) show = run && run.phase === "clip" ? "event" : underCams || (run && run.phase === "cams") ? "cameras" : "other";
+    else show = d && d.getElementById && d.getElementById("stills") ? "cameras" : str(UI.mode).toLowerCase().replace(/[^a-z]/g, "").slice(0, 12);
+    if (show === NAME) show = "event";
+    if (show === "face") {   // what is on for a moment: «صوّري» and «حركة جديدة» light while they last
+      var M = W.FaridaMoves && W.FaridaMoves.list, on = W.Fx && W.Fx.playing;
+      if (W.Photo && W.Photo.busy) show = "photo"; else if (M && on && on.some(function (o) { return !!M[o.name]; })) show = "move";
+    }
+    return "&now=" + (W.Shush && W.Shush.silent ? 1 : 0) + (S.asleep ? 1 : 0) + (S.awake && S.state !== "idle" ? 1 : 0) + (W.FaridaAsleep ? 1 : 0) + "-" + (show.length > 1 ? show : "face")
+      + (S.actDone ? "&act=" + S.actDone : "");
+  }
+  var nowT = null;
+  function nowTick() {
+    nowT = null;
+    if (!auto || dead) return;
+    try { if (!polling && nowText() !== saidNow) pollSoon(0); } catch (e) { report(e, "seen now"); }
+    nowT = setTimeout(nowTick, 1000);
+  }
+  function tookAct(id) {
+    var T = W.Talk;
+    if (!(id > 0) || !T || !T.S || typeof T.loadConf !== "function" || id <= (T.S.actDone || 0) || Date.now() - actAt < 1500) return;
+    actAt = Date.now();
+    T.loadConf();
+  }
 
   // ---------------------------------------------------------------- an event on now, and its split screen (build 73)
   // The NAS's "live": {id, at, last} while an event is on (home Wi-Fi only), null when none. wins = the events she was told
@@ -638,6 +674,7 @@
       r.w.st = o.ok === true || his ? "seen" : "none";
       if (his) hisClose(r.w.at, 0);
       bump(o.ok === true ? "l" : his ? "l" : "f");
+      lastLive = [int(o.n) || 0, int(o.of) || 0, int(o.s) || 0, o.ms > 0 ? int(o.ms) : -1].join(".").slice(0, 24);
       note("live: " + (int(o.n) || 0) + " of " + (int(o.of) || 0) + " cameras, " + (int(o.s) || 0) + " s (" + clean(o.why, 30) + ")");
       end(r, "live over");
       return;
@@ -1159,6 +1196,8 @@
   // ---------------------------------------------------------------- her heartbeat, checking her
   /** «g12-f1-l9-m2»: today's events got, then what isn't 0 of: f failed, l events shown live (every camera at once), m split
    *  screens, v clips one by one, s stills, c cards (-x404 / -xnet: the NAS's last answer, when it failed) */
+  /** how the last event she showed live went: cameras with a picture . of how many . seconds up . ms till the first picture («-» = none yet) */
+  var lastLive = "-";
   function hb() {
     var c = counts(), w = "g" + c.g, k = ["f", "l", "m", "v", "s", "c"], i, p;
     for (i = 0; i < k.length; i++) { p = "-" + k[i] + c[k[i]]; if (c[k[i]] && (w + p).length <= 24) w += p; }
@@ -1190,12 +1229,13 @@
     poll: function (since) { return pollOnce(since == null ? null : num(since) || 0); },
     state: state,
     hb: hb,
+    liveHb: function () { return lastLive; },
     nextMs: nextMs,
     consider: function (why) { consider(why || "call"); },
     clipCheck: function () { clipCheck("call"); },
     /** tests: no more questions by themselves (the shows, their timers and her tool go on) */
     stop: function () { auto = false; schedule(0); return true; },
-    start: function () { auto = true; schedule(0); return true; },
+    start: function () { auto = true; schedule(0); if (!nowT) nowTick(); return true; },
     get log() { return logs.slice(); },
     get running() { return !!run; }
   };
@@ -1203,9 +1243,9 @@
   try {
     if (!P) throw new Error("no FaridaPlug");
     if (P.stub) return;   // plug.js didn't load (index.html's stand-in, said there): no screen, so no questions to the NAS either
-    P.on("pause", function () { paused = true; if (run && run.phase === "wake") end(run, "paused"); });
+    P.on("pause", function () { paused = true; underCams = !!(W.FaridaUI && Date.now() - (W.FaridaUI.camsAt || 0) < 15000); if (run && run.phase === "wake") end(run, "paused"); });
     P.on("resume", function () {
-      paused = false;
+      paused = underCams = false;
       hisView();
       if (run && run.phase === "clip") clipCheck("resume");
       if (run && run.phase === "cams") liveCheck("resume");
@@ -1241,5 +1281,6 @@
     }
     P.ui(function () { try { build(); } catch (e) { report(e, "seen build"); } });
     schedule(CFG.firstMs);
+    nowTick();
   } catch (e) { report(e, "seen"); }
 })();

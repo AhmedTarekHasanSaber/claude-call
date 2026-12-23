@@ -48,7 +48,7 @@ import java.util.List;
 public class CamsActivity extends Activity {
     static final String TAG = "Farida";
     static final int CACHE_MS = 300;
-    static final long IDLE_MS = 10 * 60 * 1000;
+    static final long IDLE_MS = 10 * 60 * 1000, ON_MS = 3 * 60 * 60 * 1000;   // ON: his phone's button put them on, they stay until it puts them off (3 h at most)
 
     final Handler h = new Handler(Looper.getMainLooper());
     final List<Tile> tiles = new ArrayList<>();
@@ -66,7 +66,8 @@ public class CamsActivity extends Activity {
     final List<String> events = new ArrayList<>();   // the event's window(s) it shows (none: he asked for the cameras)
     boolean over;                             // lastResult is written
     boolean his;                              // he asked for the cameras while it was up: it doesn't close with the event
-    long t0, touchAt, nasAt;                  // elapsedRealtime: opened, his last touch, the NAS's last word
+    boolean on;                               // put on by his phone's button (Dec 23, build 78)
+    long t0, firstAt, touchAt, nasAt;         // elapsedRealtime: opened, the first camera's picture, his last touch, the NAS's last word
     int shown;                                // cameras whose picture came
 
     /** the cameras are up, or the bridge started them a moment ago */
@@ -98,7 +99,7 @@ public class CamsActivity extends Activity {
                     case MediaPlayer.Event.Vout:
                         if (ev.getVoutCount() > 0 && !seen) {
                             seen = true; fails = 0; status.setVisibility(View.GONE); h.removeCallbacks(stuck);
-                            if (!ever) { ever = true; shown++; }
+                            if (!ever) { ever = true; if (++shown == 1) firstAt = SystemClock.elapsedRealtime(); }
                             Log.i(TAG, "picture " + name);
                         }
                         break;
@@ -136,6 +137,7 @@ public class CamsActivity extends Activity {
         live = this;
         startAt = 0;
         String ev = getIntent() != null ? getIntent().getStringExtra("event") : null;
+        on = getIntent() != null && getIntent().getBooleanExtra("on", false);
         if (ev != null && ClipActivity.ID.matcher(ev).matches()) events.add(ev);
         t0 = nasAt = SystemClock.elapsedRealtime();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -226,7 +228,7 @@ public class CamsActivity extends Activity {
     void end(String why) { result(why); if (!isFinishing()) finish(); }
 
     /** lastResult, once: {"ids": the event's windows it showed, "his": 1 when he opened it himself (then no ids), "ok": a
-     *  picture came, "n" of "of" cameras, "why": over | closed (he did) | no picture | …, "s": how long it was up, "at"}.
+     *  picture came, "n" of "of" cameras, "why": over | closed (he did) | no picture | …, "s": how long it was up, "ms": till the first picture, "at"}.
      *  Written before this screen goes, like the clip player's. */
     void result(String why) {
         if (over) return;
@@ -234,7 +236,7 @@ public class CamsActivity extends Activity {
         long s = (SystemClock.elapsedRealtime() - t0) / 1000;
         try {
             lastResult = new JSONObject().put("ids", new JSONArray(events)).put("his", events.isEmpty() ? 1 : 0).put("ok", shown > 0).put("n", shown).put("of", tiles.size())
-                    .put("why", why).put("s", s).put("at", System.currentTimeMillis()).toString();
+                    .put("why", why).put("s", s).put("ms", firstAt > 0 ? firstAt - t0 : -1).put("at", System.currentTimeMillis()).toString();
         } catch (Exception e) { lastResult = ""; }
         if (events.isEmpty()) return;
         Log.i(TAG, "event cameras: " + shown + " of " + tiles.size() + ", " + why + " after " + s + " s");
@@ -257,7 +259,7 @@ public class CamsActivity extends Activity {
     }
 
     /** Any touch keeps the cameras up another 10 minutes. */
-    void poke() { h.removeCallbacks(idle); h.postDelayed(idle, events.isEmpty() || his ? IDLE_MS : EVENT_MS); }   // (an event's view closes with the event)
+    void poke() { h.removeCallbacks(idle); h.postDelayed(idle, on ? ON_MS : events.isEmpty() || his ? IDLE_MS : EVENT_MS); }   // (an event's view closes with the event)
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) { poke(); touchAt = SystemClock.elapsedRealtime(); return super.dispatchTouchEvent(e); }
 

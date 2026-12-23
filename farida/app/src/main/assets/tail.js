@@ -5,7 +5,7 @@
 // was played. So the tablet reads along: a goodbye or an offer at the end is cut in the quiet place before it; when it is all she
 // had to say, not a sound comes out and she is asked again (talk.js). Better one offer too many than a story cut in the middle: a
 // goodbye or a question that somebody in a story or a joke says is left alone.
-// FaridaTail.make({said: his words, bye: he said goodbye, tools: a tool ran in this answer}) → a: a.word(text) and a.sound(pcm, rate) as
+// FaridaTail.make({said: his words, bye: he said goodbye, tools: a tool ran in this answer, friend: a talk with a child}) → a: a.word(text) and a.sound(pcm, rate) as
 // they come, a.settle() when no word came for a while (a.wait = it wants that), a.end() at the end of her turn; then
 // a.bad = null | {why, all, kept}, a.cutAt = the ms of her sound where it stops (null: not known yet). No page, no timers.
 (function (W) {
@@ -68,7 +68,7 @@
       const t = a.text, h = said(), code = CODE.exec(t); a.wait = false; if (code) return hit("code", code.index);
       if (LEAK.some((x) => x[0].test(flat(t)) && !x[1].test(h))) return hit("leak", 0);
       if (!yes(o.bye) && !LEAVES.test(h)) { const i = byeAt(t, now); if (i >= 0) return hit("bye", i); if (i === -2) a.wait = true; }
-      if (yes(o.tools) || count(t) > 32) return;   // a list to choose from, a game: her question belongs to it; a long answer: she may ask
+      if (yes(o.tools) || yes(o.friend) || count(t) > 32) return;   // a list to choose from, a game: her question belongs to it; a long answer: she may ask; a child she plays with (pals.js): «تيجي نلعب؟» is what he asked for (Dec 23)
       const j = PLAY.test(h) ? -1 : offerAt(t); if (j >= 0) return hit("offer", j);
       const i = last(t), f = flat(t.slice(i)); if (i && SAYS.test(flat(t.slice(Math.max(0, i - 60))))) return;
       if (NEED.some((x) => x.test(f))) return hit("offer", i); if (i && TALE.test(h)) return;

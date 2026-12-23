@@ -568,6 +568,7 @@
     { const gp = t.pid && byId(t.pid); if (t.everOwner || (gp && gp.role === "owner")) S.ownerLostAt = now; }   // build 24.1
     S.tracks = S.tracks.filter((x) => x !== t); emit("gone", t.tid);
     if (passerOk(t, now)) { t.gone = true; newFace(t, now, true); }
+    if (window.FaridaPlug && t.last - t.first > 0) FaridaPlug.emit("passed", { pid: t.pid || "", ms: t.last - t.first, n: t.embs.length });   // counted (pals.js): are those who pass known in time?
     const p = t.pid && byId(t.pid);
     if (p) { p.seen_at = Math.floor(t.last / 1000); save(p); }
     // build 23 (Dec 20 «تزعل لما يمشي»): he was with her ≥ 20 s and walked away: a sad look if he's still gone 4 s later
@@ -658,6 +659,7 @@
     return S.strangers.some((s) => C.cosine(s.emb, e) >= C.SAME);   // the same stranger stepped out and back: no second act
   }
   function greet(p, t, now) {
+    if (window.FaridaPals && FaridaPals.mine(p.id)) return;   // build 78: a child of the house is called by pals.js, each time they pass
     if (now - (S.greet[p.id] || 0) < GREET_MS || (t.away != null && t.away < GREET_MS)) return;
     const prev = S.greet[p.id] || 0;
     (S.firstToday || (S.firstToday = {}))[p.id] = !prev || new Date(prev).toDateString() !== new Date(now).toDateString();   // night 1: the first time today
@@ -677,25 +679,30 @@
     else if ((p.notes || []).length) a.push(`حاجات تعرفيها عن ${n}: ${p.notes.slice(-3).join("؛ ")}`);
     return a.join(". ");
   }
-  // night 1 (Dec 21, «greeting by profile»): the greeting fits the time of day and whether it's the first time today
-  // (a «صباح الخير» in the morning, «نورت» back in the evening), from the tablet's own clock; no name kept here
-  function greetWhen(q) {
-    const h = new Date().getHours(), part = h < 12 ? "الصبح" : h < 17 ? "الضهر" : "بالليل";
+  // night 1 (Dec 21, «greeting by profile»): the greeting fits the time of day and whether it's the first time today, from the tablet's own
+  // clock; no name kept here. Dec 23: one word of it, the right one (told «صباح الخير / مساء الخير» she said «صباح الخير» at 15:55)
+  function greetWhen(q, many, girl) {
     const first = q.every((p) => p._firstToday || (S.firstToday || {})[p.id]);
-    return `(الوقت دلوقتي ${part}${first ? "، ودي أول مرة تشوفيه النهارده: تحية اليوم اللي تناسب الوقت (صباح الخير / مساء الخير)" : "، وشفتيه قبل كده النهارده: ترحيب برجوعه زي «نورت» من غير صباح الخير تاني"})`;
+    return first ? (new Date().getHours() < 12 ? "صباح الخير" : "مساء الخير") : many ? "نورتوا" : girl ? "نورتي" : "نورت";
+  }
+  /** her hello to who came in: who they are, what she knows, one word that fits. Measured Dec 23 on Google (24 calls, made-up names): the text before this
+   *  one came back empty 2 times in 14 and once turned into a game; «رحّبي … بصوتك دلوقتي … في جملة واحدة كاملة» 8 of 8 good. again: the other way to ask */
+  function greetText(q) {
+    const ns = q.map(display), who = ns.length === 1 ? ns[0] : ns.slice(0, -1).join("، ") + " و" + ns[ns.length - 1], prof = q.map(profileOf).filter(Boolean).join(". "), one = q.length === 1;
+    const g = one && window.Mind && Mind.girl && Mind.girl(q[0].id) === 1, w = greetWhen(q, !one, g), a = g ? "ا" : "";
+    return one ? { text: `(${who} لسه ${g ? "ظهرت" : "ظهر"} قدامك${q[0].role === "owner" ? " (ده صاحب البيت)" : ""} وبقاله${a} فترة مش هنا.${prof ? " " + prof + "." : ""} رحّبي بيه${a} باسمه${a} «${who}» بصوتك دلوقتي وبكلمة «${w}»${q[0].how ? "، وبالطريقة اللي صاحب البيت قالها" : ""}، في جملة واحدة كاملة تناسبه${a}، ومن غير أسئلة كتير.)`,
+      again: [`(${who} ${g ? "واقفة قدامك ومستنية" : "واقف قدامك ومستني"} ترحيبك: قولي${g ? "لها" : "له"} دلوقتي جملة ترحيب كاملة فيها اسمه${a} و«${w}».)`] }
+      : { text: `(قدامك دلوقتي ${who} مع بعض وبقالهم فترة مش هنا.${prof ? " " + prof + "." : ""} رحّبي بيهم كلهم مع بعض بأساميهم بصوتك دلوقتي وبكلمة «${w}»، في جملة واحدة كاملة تناسب كل واحد فيهم، ومن غير أسئلة كتير.)`,
+        again: [`(${who} واقفين قدامك ومستنيين ترحيبك: قوليلهم دلوقتي جملة ترحيب كاملة فيها أساميهم و«${w}».)`] };
   }
   function greetNow() {
     const q = (S.greetQ || []).splice(0); if (!q.length) return;
-    const ns = q.map(display), who = ns.length === 1 ? ns[0] : ns.slice(0, -1).join("، ") + " و" + ns[ns.length - 1];
-    const prof = q.map(profileOf).filter(Boolean).join(". ") + (greetWhen(q) ? ". " + greetWhen(q) : "");
-    const kick = q.length === 1
-      ? `(${who} لسه ظهر قدامك ${q[0].role === "owner" ? "(ده صاحب البيت)" : ""} وبقاله فترة مش هنا.${prof ? " " + prof + "." : ""} سلّمي عليه باسمه «${who}» في جملة قصيرة ودودة بالمصري تناسبه${q[0].how ? " وبالطريقة اللي صاحب البيت قالها" : ""}، وماتسأليش أسئلة كتير.)`
-      : `(قدامك دلوقتي ${who} مع بعض وبقالهم فترة مش هنا.${prof ? " " + prof + "." : ""} سلّمي عليهم كلهم مع بعض بأساميهم في جملة واحدة قصيرة ودودة بالمصري، بما يناسب كل واحد فيهم، وماتسأليش أسئلة كتير.)`;
+    const ns = q.map(display), who = ns.length === 1 ? ns[0] : ns.slice(0, -1).join("، ") + " و" + ns[ns.length - 1], kick = greetText(q);
     S.greetsAloud = S.greetsAloud || 0;
     const T = window.Talk, can = T && T.hello && !night() && !(window.Shush && Shush.silent) && !window.FaridaAsleep;
     Promise.resolve(can ? T.hello(kick) : false).then((ok) => {
       if (ok) { S.greetsAloud++; log("greeted aloud (" + q.length + ")"); return; }
-      if (!speak(kick, "greet")) { note("أهلاً يا " + who, 6000); Face.chirp && Face.chirp([[620, 900, .09], [900, 1250, .11]], .1); }
+      if (!speak(kick.text, "greet")) { note("أهلاً يا " + who, 6000); Face.chirp && Face.chirp([[620, 900, .09], [900, 1250, .11]], .1); }
     });
   }
   function enrollOwner(t, now) {

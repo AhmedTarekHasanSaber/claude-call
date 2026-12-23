@@ -4,6 +4,7 @@
 // («1011 Internal error») 11 times of 20, the same words every time: no answer, a new line, another voice. A child's favourite
 // game was the one thing that broke her. With no call there is nothing to break, and the look comes a second sooner.
 // FaridaLooks.of(his words, the look before) → { style, ask: true } he asked for it · { style, ask: false } what he said moves her (love, sad …) · null
+// Build 78: her 80 moves (moves.js, their words in moves-say.js) come the same way: { style: "m:pizza", names, ask } · topic: he only spoke of it
 (function (W) {
   "use strict";
   const flat = (t) => " " + String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim() + " ";
@@ -54,22 +55,28 @@
     ["joy", / (?:مبسوط|مبسوطه|فرحان|فرحانه|نجحت) /],
   ];
   // «كمان واحدة»، «تاني» right after a look: the same again (a run of funny ones: the next kind, so a child gets a new one)
-  const MORE = /(?:تاني|تانيه|كمان|غيرها|غيره|اعمليها)/, SMALL = /^(?:يا|فريده|فاريتا|كمان|تاني|تانيه|مره|واحد|واحده|اعمليها|اعمليه|اعملي|اعمليلي|وش|وشك|الوش|الاشكال|غيره|غيرها|طب|طيب|يلا|بقي|بقا|عايز|عايزه|ده|دي|عشان|خاطري|حاجه|لا|اه|و)$/;
+  const MORE = /(?:تاني|تانيه|كمان|غيرها|غيره|اعمليها)/, SMALL = /^(?:يا|فريده|فاريتا|كمان|تاني|تانيه|مره|واحد|واحده|اعمليها|اعمليه|اعملي|اعمليلي|وش|وشك|الوش|الاشكال|غيره|غيرها|طب|طيب|يلا|بقي|بقا|عايز|عايزه|ده|دي|عشان|خاطري|حاجه|لا|اه|و|حركه|حركات|جديده|جديد|وريني|هاتي)$/;
   const NEXT = { funny: "silly", silly: "crazy", crazy: "cute", cute: "funny" };
-  function of(text, last) {
-    let t = flat(text); if (t.length < 4 || NOT.test(t)) return null;
+  function of(text, last, kid) {
+    const l = asked(text, last); if (l || !W.FaridaMovesSay) return l; const t = flat(text); return t.length < 4 || NOT.test(t) ? null : W.FaridaMovesSay.topic(t, kid);
+  }
+  const LOVED = ["@love", "hearthands", "shyhide", "blowkiss", "hug"];   // «بحبك»: not the same hearts every time
+  function asked(text, last) {
+    const M = W.FaridaMovesSay; let t = flat(text); if (t.length < 4 || NOT.test(t)) return null;
     t = t.replace(/ (?:ممكن|تعرفي|تقدري|عايزك|عايزاكي|عاوزك|يلا) ت(\p{L}+)(?= )/u, " ا$1 $1");   // «ممكن تضحكي» = «اضحكي»
-    const w = t.trim().split(" ").filter((x) => !/^ه+[اه]*$/.test(x)); if (last && w.length && w.length <= 6 && MORE.test(t) && w.every((x) => SMALL.test(x))) return { style: NEXT[last] || last, ask: true, say: "(وشك بيعملها تاني دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" };
-    if (/ (?:ايه|ازاي|ليه|هندسيه|موضوع|معني|كام|تعبير عن|تعبيرات) /.test(t) && !/ (?:اعملي|اعمليلي|قلدي|قلديلي|وريني|العبي) (?!تعبير عن|موضوع|ايه|ازاي)/.test(t) && !/ بحبك| بتحبيني/.test(t)) return null;   // homework, a question: her words answer it («صوت الأسد اسمه إيه؟»)
+    const w = t.trim().split(" ").filter((x) => !/^ه+[اه]*$/.test(x)); if (last && w.length && w.length <= 6 && MORE.test(t) && w.every((x) => SMALL.test(x))) return last.slice(0, 2) === "m:" ? (M ? M.next(last) : null) : { style: NEXT[last] || last, ask: true, say: "(وشك بيعملها تاني دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" };
+    if (/ (?:ايه|ازاي|ليه|هندسيه|موضوع|معني|كام|تعبير عن|تعبيرات) /.test(t) && !(M && M.ANY.test(t)) && !/ (?:اعملي|اعمليلي|قلدي|قلديلي|وريني|العبي) (?!تعبير عن|موضوع|ايه|ازاي)/.test(t) && !/ بحبك| بتحبيني/.test(t)) return null;   // homework, a question: her words answer it («صوت الأسد اسمه إيه؟»)
     if (/ تعبير عن /.test(t)) return null;
+    const mv = M && !OTHER.test(t.replace(M.OWN, "")) ? M.ask(t) : null; if (mv) return mv;
     const a = !OTHER.test(t) && ASK.find((x) => x[1].test(t)); if (a) return { style: a[0], ask: true, say: (typeof a[2] === "function" ? a[2](t) : a[2]) || "" };
     if (/ (?:انتي|انت|ليه|هو|هي|مين) /.test(t) && !/ بحبك| بتحبيني/.test(t)) return null;   // he asks about somebody's mood
     if (/ (?:مش|ولا|مكنتش|ماكنتش) (?:بحبك|بحبكم|مبسوط|مبسوطه|فرحان|فرحانه|زعلان|زعلانه|متضايق|متضايقه|مضايق|مضايقه|حزين|حزينه) /.test(t)) return null;   // «أنا مش زعلان»: not the look of it
-    const f = FEEL.find((x) => x[1].test(t)); return f ? { style: f[0], ask: false } : null;
+    const f = FEEL.find((x) => x[1].test(t)); if (f && f[0] === "joy" && M && M.topic(t, false)) return null;   // «نجحت»: she claps
+    return f ? Object.assign({ style: f[0], ask: false }, M && f[0] === "love" ? { names: LOVED } : null) : null;
   }
   /** what Google's voice is told with his words: her face does it by itself. A look that is a mood is said to be HERS: told only «your face is making it»
    *  she asked HIM «مالك زعلان ليه؟», «شكلك متعصب أوي» after «اعملي وش زعلان» (Dec 23: 5 of 5) */
   const ACT = { sad: "زعلانة", angry: "متعصبة", scary: "مرعبة", surprised: "متفاجئة", sleepy: "نعسانة", happy: "فرحانة", giggle: "بتضحكي", shy: "مكسوفة", yawn: "نعسانة", dizzy: "دايخة" };
-  const note = (l) => (!l ? "" : l.say ? l.say : l.ask && ACT[l.style] ? "(وشك إنتي اللي بيعملها دلوقتي وهو بيتفرج عليكي: إنتي " + ACT[l.style] + ". مثّليها بصوتك في جملة صغيرة عن نفسك.)" : l.ask ? "(وشك بيعملها دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" : "(وشك حاسس معاه لوحده. ردّي بالكلام وبس.)");
+  const note = (l, move) => (!l ? "" : move && l.ask && W.FaridaMovesSay ? W.FaridaMovesSay.line(l, move) : l.say ? l.say : l.ask && ACT[l.style] ? "(وشك إنتي اللي بيعملها دلوقتي وهو بيتفرج عليكي: إنتي " + ACT[l.style] + ". مثّليها بصوتك في جملة صغيرة عن نفسك.)" : l.ask ? "(وشك بيعملها دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" : "(وشك حاسس معاه لوحده. ردّي بالكلام وبس.)");
   W.FaridaLooks = { of, flat, note, styles: [...new Set(ASK.concat(FEEL).map((x) => x[0]))] };
 })(typeof window === "undefined" ? globalThis : window);

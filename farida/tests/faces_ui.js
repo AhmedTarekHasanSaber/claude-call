@@ -109,7 +109,7 @@ const leave = async (page) => { await page.evaluate(() => Faces.inject([])); awa
 const pend = (page) => page.evaluate(() => Talk.S.onWake.map((x) => x.kick));
 const greets = (page) => page.evaluate(() => Faces.S.logs.filter((l) => / greet \(/.test(l)).length);
 const noteText = (page) => page.evaluate(() => document.getElementById('note').textContent);
-const talk = async (page) => { await page.evaluate(() => Talk.open(null, '(test)', 'test')); await page.waitForTimeout(300); };
+const talk = async (page) => { await page.evaluate(() => Talk.open(null, '(test)', 'test')); await page.waitForTimeout(300); await page.evaluate(() => { if (Talk.S.cur) Talk.S.cur.spoke = true; }); };   // (her hello is said: a silent tool after it owes no word)
 const people = (page) => page.evaluate(() => Faces.people.map((p) => ({ id: p.id, name: p.name, role: p.role, n: p.emb.length, notes: p.notes.slice(), seen_at: p.seen_at })));
 
 const fails = [];
@@ -228,6 +228,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   const names = decl.map((d) => d.name).join(','), ppl = decl.find((d) => d.name === 'people');
   check(/,people(,|$)/.test(names) && /,take_photo,/.test(names) && ppl && ppl.parameters.properties.do.enum.join() === 'who,meet,remember,forget', 'her tools for people: ' + names);
   // remember / forget about the owner (in front)
+  await page.evaluate(() => { Talk.S.cur.spoke = true; });   // (she has said something: a silent tool after it owes no word)
   await toolCall(page, 'people', { do: 'remember', text: 'عنده ماتش كورة يوم الخميس' }); await page.waitForTimeout(200);
   check(((await lastResp(page, 'people')) || {}).scheduling === 'SILENT', 'remember answers SILENT: ' + JSON.stringify(await lastResp(page, 'people')));
   await toolCall(page, 'people', { do: 'who' }); await page.waitForTimeout(200);
@@ -245,7 +246,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await page.waitForTimeout(1500);
   let k = await asked(page);
   // build 23: his exception: a greeting is said ALOUD now (a short talk of her own, why "greet"), not held for her name
-  check((await greets(page)) === n0 + 1 && (await opens(page)) === w0 + 1 && /يا كابتن/.test(k[k.length - 1]) && /سلّمي عليه/.test(k[k.length - 1]) &&
+  check((await greets(page)) === n0 + 1 && (await opens(page)) === w0 + 1 && /يا كابتن/.test(k[k.length - 1]) && /رحّبي بيه باسمه/.test(k[k.length - 1]) &&
     await page.evaluate((a0) => Faces.status().gra === 1 && Talk.S.openWhy === 'greet' && window.__starts.length > a0, a0),
     'greeted ALOUD by name after 30 min away: ' + JSON.stringify(k.slice(-1)));
   // nobody answers her hello: she says no more and the talk closes by itself
@@ -293,7 +294,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   await page.evaluate(() => { Talk.S.onWake = []; });
   await hold(page, [[GUEST, 500]], 2700); await page.waitForTimeout(1500);
   k = await asked(page);
-  check(/Test Guest/.test(k[k.length - 1]) && /سلّمي/.test(k[k.length - 1]) && await page.evaluate(() => Face.sirens === 1 && Talk.state !== 'idle'), 'the guest greeted ALOUD by name next time: ' + JSON.stringify(k.slice(-1)));
+  check(/Test Guest/.test(k[k.length - 1]) && /رحّبي بيه/.test(k[k.length - 1]) && await page.evaluate(() => Face.sirens === 1 && Talk.state !== 'idle'), 'the guest greeted ALOUD by name next time: ' + JSON.stringify(k.slice(-1)));
   await page.evaluate(() => Talk.close('test'));
   await talk(page);
   // his context in the next talk: his name, guest, his notes
@@ -475,7 +476,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(mg.j === 1 && mg.gone && mg.same && mg.grew, '24.1: an unnamed face of his is joined to him: ' + JSON.stringify(mg));
     // night 1: the greeting fits the time of day and the first time today
     const gw = await p4.evaluate(() => [Faces.greetWhen([{ _firstToday: true }]), Faces.greetWhen([{ _firstToday: false }])]);
-    check(/الوقت دلوقتي (الصبح|الضهر|بالليل)/.test(gw[0]) && /صباح الخير \/ مساء الخير/.test(gw[0]) && /نورت/.test(gw[1]), 'night 1: the greeting knows the time and the first time today: ' + JSON.stringify(gw));
+    check(gw[0] === (new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير') && gw[1] === 'نورت', 'night 1: the greeting knows the time and the first time today, one right word (build 78: told «صباح الخير / مساء الخير» she said good morning at 15:55): ' + JSON.stringify(gw));
     // night 1: two unnamed people who are one guest become one (the older kept); a different guest stays apart
     const dg = await p4.evaluate(() => {
       const P = (id, emb, at) => ({ id, name: 'غير معروف', unk: 1, role: 'guest', emb, seen_at: at, met_at: at, notes: [] });
@@ -515,7 +516,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     await p9.evaluate(() => { Faces.people.find((p) => p.id === 'own-9').emb = [faceOf(31, 0)]; Faces.people.find((p) => p.id === 'g-9').emb = [faceOf(32, 0)]; });
     await hold(p9, [[31, 200], [32, 700]], 1200); await p9.waitForTimeout(1700);
     const k9 = await asked(p9);
-    check((await opens(p9)) === 1 && k9.length === 1 && /يا كابتن/.test(k9[0]) && /Test Guest 9/.test(k9[0]) && /كلهم مع بعض/.test(k9[0]) && /صاحبه من الكلية/.test(k9[0]), '9: two people together: one greeting aloud with both names and what he wrote: ' + JSON.stringify(k9));
+    check((await opens(p9)) === 1 && k9.length === 1 && /يا كابتن/.test(k9[0]) && /Test Guest 9/.test(k9[0]) && /بيهم كلهم مع بعض/.test(k9[0]) && /صاحبه من الكلية/.test(k9[0]), '9: two people together: one greeting aloud with both names and what he wrote: ' + JSON.stringify(k9));
         // build 23 (Dec 20 «تزعل لما يمشي»): he was with her ≥ 20 s and walks away → a sad look 4 s later (a look only)
     await p9.evaluate(() => { Talk.close('test'); const t = Date.now() + 30000; Faces.process([Object.assign(box(200), { emb: faceOf(31) })], t); Faces.process([], t + 2000); });
     await p9.waitForTimeout(4500);

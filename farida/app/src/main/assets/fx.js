@@ -244,12 +244,14 @@
     const t1 = Date.now();
     X.playing = X.playing.filter((o) => {
       const ms = t1 - o.at, t = ms / o.def.dur;
-      if (t >= 1) return false;
-      if (o.def.draw) { try { ctx.save(); o.def.draw(o, t, ms); ctx.restore(); } catch (e) { try { ctx.restore(); } catch (x) {} if (!o.err) { o.err = 1; window.FaridaDiag && FaridaDiag.add("fx " + o.name, e); } return false; } }
+      if (t >= 1) { over(o); return false; }
+      if (o.def.draw) { try { ctx.save(); o.def.draw(o, t, ms); ctx.restore(); } catch (e) { try { ctx.restore(); } catch (x) {} if (!o.err) { o.err = 1; window.FaridaDiag && FaridaDiag.add("fx " + o.name, e); } over(o); return false; } }
       return true;
     });
     looping = true; requestAnimationFrame(loop);
   }
+  /** a move (moves.js) is over, or another one takes its place: her face back as it was */
+  function over(o) { if (o.def.end && !o.over) { o.over = 1; try { o.def.end(o); } catch (e) { window.FaridaDiag && FaridaDiag.add("fx " + o.name, e); } } }
   function kick() { if (!looping) { looping = true; X.loops++; requestAnimationFrame(loop); } }
 
   /** play one by name; opts.tool = Gemini asked for it. false = no such one / not now. */
@@ -260,7 +262,7 @@
     if (!def || !f || f.stub) return false;
     const UI = window.FaridaUI;
     if (UI && UI.mode !== "face" && !(opts && opts.tool)) return false;   // around her full face only (a screen up: not now)
-    X.playing = X.playing.filter((o) => o.name !== name);
+    X.playing = X.playing.filter((o) => { const go = o.name === name || (def.move && o.def.move); if (go) over(o); return !go; });   // (one move at a time)
     const o = { name: name, def: def, at: Date.now() };
     try { def.start && def.start(o); } catch (e) { window.FaridaDiag && FaridaDiag.add("fx " + name, e); return false; }
     if (def.draw) { X.playing.push(o); cv.classList.add("on"); kick(); }
@@ -268,7 +270,10 @@
     note(name + (X.last.why ? " (" + X.last.why + ")" : ""));
     return true;
   };
-  X.stop = function () { X.playing = []; kick(); };
+  X.stop = function () { X.playing.forEach(over); X.playing = []; kick(); };
+  /** Dec 23: moves.js and its parts draw with the same tools on the same canvas, and add their moves to her library */
+  X.kit = { ctx, R, ease, bump, eyes, heart, spark, glowDot, herColor, mixW, handPath, get W() { return W; }, get H() { return H; } };
+  X.add = function (name, def) { LIB[name] = def; X.names = Object.keys(LIB); };
 
   // ---- build 23 (Dec 20 «عايز كل يوم تتعلم من نفسها حركات جديده»): moves she learned by herself. The NAS composes a new
   // one each night from her own building blocks (her expressions, where she looks, a bounce / shake / blink; no sound, no
@@ -333,6 +338,7 @@
   function idlePick() {
     const f = F(), h = new Date().getHours(), late = h >= 22 || h < 7;
     if (f.dozing || f.sleeping) return Math.random() < .5 ? "bubble" : late && Math.random() < .5 ? "stars" : null;
+    const mv = late ? "" : ownMove(); if (mv) return mv;   // build 78
     const wx = weatherPick();
     if (wx && Date.now() - (lastBy[wx] || 0) > 20 * 60000 && Math.random() < .3) return wx;
     if (X.learned.length && Math.random() < .35) return X.learned[Math.floor(Math.random() * X.learned.length)].name;   // build 23
@@ -340,6 +346,13 @@
     let sum = 0; for (const p of pool) sum += p[1];
     let r = Math.random() * sum; for (const p of pool) { r -= p[1]; if (r <= 0) return p[0]; }
     return "look_around";
+  }
+  /** build 78: with somebody in front of her she shows one of her moves by herself now and then, more often to a child (no sound; none that scares or cries) */
+  const SHY = /^(?:ghost|cryflood|steam|melt|vanish|chili|sleepcap|handshake|pat|tickle|cheeks|highfive|fistbump|growbig|lantern)$/;
+  function ownMove() {
+    const M = window.FaridaMovesSay, P = window.FaridaPals, Fa = window.Faces; if (!M) return "";
+    const kid = !!(P && P.near && P.near(15000)), any = kid || !!(Fa && Fa.presentIds && Fa.presentIds().length); if (!any || Math.random() > (kid ? .6 : .2)) return "";
+    for (let i = 0; i < 6; i++) { const n = M.any(); if (n && !SHY.test(n)) { M.shown(n); return n; } } return "";
   }
   let nextIdle = Date.now() + R(45000, 90000);
   setInterval(() => {

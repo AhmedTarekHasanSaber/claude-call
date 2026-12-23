@@ -1127,7 +1127,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
   asked Dec 20), its video stays home-only (see «Build 22»). «Disable key expiry» on farida-tablet in the Tailscale admin is his choice.
   Tests: `Farida2` (test_farida2.py: the gate over Tailscale, home.json over Tailscale), page_ui 6b (the QR on
   NeedsLogin, gone on Running and never back).
-- **She speaks only when called by her name** (he said Dec 19: «متتكلمش غير لما حد يرد عليها باسمها فريده»). Her ears
+- **She speaks only when called by her name** (he said Dec 19: «متتكلمش غير لما حد يرد عليها باسمها فريده»; his two exceptions:
+  greeting people she knows aloud, build 23, and calling the children who pass, Dec 23, 24.53). Her ears
   listen all the time but nothing reaches Gemini Live until «فريدة» is heard (فريده / فاريدة / فريد with the male voice /
   Farida, `Talk.nameIn`). Kept by `talk.js`: each burst of speech (its first 3.5 s, then each next 3.5 s, at most 4) is
   written down by one short generateContent call on the same key (gemini-2.5-flash-lite, then flash-lite-latest,
@@ -2021,6 +2022,38 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.57 (versionCode 78, Dec 23, his «لما فريده تسمع اسمها تعمل علامه ودن كانها بتحاول تسمع الكلام اللي هيتقالها»): HER EAR (`ear.js`). The moment her name is
+      heard an ear comes out beside her eyes with her hand cupped behind it, and his words fly into it while he talks; he stops or she speaks = it goes. After her answer,
+      while the talk is open, a small ear without the hand stays: go on, no need for her name. So ear = she is listening to you now, no ear = call her by name. Silent
+      too, in orange (she hears and answers in writing). Not her name after all = it goes away in half a second; a TV that says it all day shows it only once it is sure.
+      Drawn once, moved by CSS: nothing is drawn per frame while she catches his words. Tests: `ear_test.js`, `eyes_ui.js` 8, a row in `engine_test.js`.
+    24.55 (versionCode 78, Dec 23, his «المشاكل اللي تحت دخلها كلها جوا زرار المشاكل / و خليها مفهومه … في زراير المفروض تنور او تطفي لانها ممكن تعكس ال actions زي
+      اسكتي / نامي / الكاميرات / الجو» and «كل الحجات اللي تحت النهارده دي احصائيات . خليها تحت زرار واحد»): THE PHONE SHOWS HER AS SHE IS NOW. The tab itself is the
+      mobile thread's (`web/app`); the tablet's side: with the events question it asks anyway (every 2.5 s at home) she says what she is doing (`&now=<silent><asleep>
+      <talk><cameras off>-<screen>`) and which of his orders she has done (`&act=`), so a button lights when she has really done it (before, his order waited up to 20 s to
+      be read and up to 5 min to be told as done: mine). Problems are said in plain Egyptian with an icon, solved ones too (`_farida_problems`): never her English
+      diagnostic lines (the 8 red ones of Dec 23 were those). THE BUTTONS ARE ON / OFF (that evening: «المفروض الزراير دي تنور و تطفي اون و اوف / يعني لو ضغط عالساعه
+      او الكاميرا الزرار تشتغل و يجي / او دوست عليه تاني يرجع لشاشه وش فريده / وهكذا»): what a button of his phone puts on her screen stays there until the button (or a
+      hand on her screen) puts it off: no going back to her face by itself after a minute or two (that is for what a voice asked for); the live cameras too, 3 hours at
+      most (`kept` in `app.js`, `camsOn` in Java). «صوّري» and «حركة جديدة» light while they last (`photo`, `move`). «النهارده» = talks she really had (`day` in her report), never openings. Tests: `seen_test.js`, the NAS's
+      `test_farida2`.
+    24.54 (versionCode 78, Dec 23, his «لما حد يقولها مثلا هاتي بوسه ترسم شفايف او تعمل مكسوفه و حركات كده كتير جدا مش اقل من ٥٠ حركه مختلفه»): 81 MOVES, NEVER FEWER THAN
+      50. Drawn in `moves.js` + `moves-heart / dress / animals / food / play.js` (kiss, hug, high five, princess, pirate, robot, cat, lion, dino, pizza, ice cream, rocket,
+      goal, melting …), found in the words by `moves-say.js` (Egyptian, with guards: orders about the house, bad news, doctors, cameras). Asked for («هاتي بوسة»، «اعملي
+      أرنب»، «كمان واحدة»، «اعملي حركة تضحك») = at once, the one not shown longest; spoken of («كلت بيتزا») = it comes with her answer, one in 12 s, not the same within 4
+      min; in a story of her own = when its word is heard; by herself now and then for a child or somebody she knows, without a sound. Never over a drawing, a game, the
+      posters, the cameras. Each has two lines of hers (`SAID`). When the move is ALL he asked for, only her line goes to Google («قولي بصوتك الجملة دي زي ما هي …»): with
+      his words beside it Google drew a rabbit, started the paper game and opened the cartoons (12 of 24 wrong, 8 of 8 right without them), and a tool it starts by itself
+      then does nothing. A new move = its drawing, its row in `T`, its two lines, and `moves_test.js` (which holds the 50). Heartbeat `mov` = asked.spoken of.in her stories.
+    24.53 (versionCode 78, Dec 23, his «الاولاد بيعدوا من قدام التابلت و مع ذلك فريده مش بتنادي عليهم و تصاحبهم ة ترغي معاهم»): SHE CALLS THE CHILDREN WHO PASS, by name
+      and aloud, and chats with them as a friend (`pals.js`): his second exception to «she speaks only when called». Why she never did: my rule of 30 minutes away before a
+      greeting, and a bug of mine in the engine: with a TV or any noise on, a hello of her own was never heard and an empty answer to it was never asked again. A child of
+      hers (`mind.json` `kids`, by the phone's page) seen for a moment = called with one short question on her mind (their own news first, then draw, a riddle, a story, a
+      game, a move …), again after 10 min if they chatted, 20 if they didn't answer, an hour after two calls with no answer, never while anybody talks with her, in silence,
+      in the prayer's calm, asleep, over the cameras. What the child says is answered as a friend: a yes starts the thing, «كمان» gives another, an order is done with its
+      tool, «مش عايزة» / «عايز أروح ألعب» is let go with love, a hurt or a secret = comfort and «قولي لماما أو بابا». A call that stopped at the name is finished with its
+      question (`rest-call`). Measured on her real voice with made-up names: 12 of 12 calls with a real question (4 of 12 with the first wording), 16 whole talks read.
+      Tests: `pals_test.js`, the rows «own asks» in `engine_test.js`. Heartbeat `pal` = calls.answered.unanswered.held back, `pas` = passes.known.children.too short.
     24.52 (versionCode 77, Dec 23, his «الكاميرات مش بتطلع علي farida tablet زي التلفزيون / انا عايزها تبقي بنفس الطريقه»): BY DAY A DARK ROOM HOLDS THE CAMERAS BACK NO
       MORE. The second real event (15:40): the TV was off, came on by itself for it and went off after; the tablet's room had its light off, she was asleep and stayed
       dark, by an old rule of mine and not of his. Now, 6:00 to 23:00, asleep in the dark or not: the live cameras come up over her sleep (she isn't woken and sleeps on

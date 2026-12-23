@@ -623,12 +623,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean hasMic() {
             return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         }
-        @JavascriptInterface public void cams() {   // the cameras live, natively (libVLC), over the clock
+        @JavascriptInterface public void cams() { openCams(false); }   // the cameras live, natively (libVLC), over the clock
+        @JavascriptInterface public void camsOn() { openCams(true); }   // build 78: his phone's button put them on: they stay until it puts them off
+        private void openCams(boolean on) {
             if (screenOff) return;   // 22.5: asleep: nothing turns the screen on
             runOnUiThread(() -> {
                 CamsActivity c = CamsActivity.live;
-                if (c != null && !c.isFinishing()) { c.mine(); return; }   // an event has them up already: his now
-                startActivity(new Intent(MainActivity.this, CamsActivity.class));
+                if (c != null && !c.isFinishing()) { c.on |= on; c.mine(); return; }   // an event has them up already: his now
+                startActivity(new Intent(MainActivity.this, CamsActivity.class).putExtra("on", on));
             });
         }
         /** build 73 (Dec 23 «الكاميرات بتظهر كلها سوا»): an event is on: every camera live at once, like on the TV, muted; it closes

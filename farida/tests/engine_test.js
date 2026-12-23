@@ -719,6 +719,116 @@ it("a written talk isn't fed by the room for ever, and it is told like any other
     same(m.lines.length > 0, !quiet, "silent: when, never a word");
   }
 }, ["words"]);
+// ---- what she says by herself (build 78, Dec 23 «الاولاد بيعدوا من قدام التابلت و مع ذلك فريده مش بتنادي عليهم»): a hello, her call to a child who
+//      passes, the house's news. Each is an ask like his words are: never lost to an empty turn, a noise, a dead line
+const HI = "(هنا لسه ظهرت قدامك. رحّبي بيها.)", HI2 = "(هنا مستنية ترحيبك.)", mineOf = (W, i) => texts(W.G.voices[i || 0]).map((t) => t.split("\n\n").slice(-1)[0]);
+const greets = (l) => { let k = 0; return () => l[Math.min(k++, l.length - 1)]; }, YES = { words: "أهلا يا هنا نورتي", ms: 900, sec: 1 };
+it("her hello comes back empty (2 of 6 measured): asked for again in other words", async () => {
+  const W = await home(); W.G.kick = greets([{ silent: 1 }, YES]); const t = W.now; W.T.hello({ text: HI, again: [HI2] }); await W.run(4000);
+  same(mineOf(W), [HI, HI2], "two wordings"); ok(W.aloud(t).n > 0 && W.aloud(t).first - t < 2600, "heard: " + (W.aloud(t).first - t)); same([W.S.blankN, W.S.quiets, W.S.noAns], [1, 0, 0], "counted as what it is");
+  await W.run(9000); same([W.S.state, W.S.lastEnd], ["idle", "no reply"], "nobody answered it: closed");
+}, ["words"]);
+it("a noise from the first moment (Dec 23, 16:06): her hello is heard as soon as it is there, and nobody's words are looked for in it", async () => {
+  const W = await home(); W.G.kick = () => YES; const t = W.now; W.T.hello({ text: HI, again: [HI2] }); await W.run(80); W.say("", 5000, -36); await W.run(3000);
+  ok(W.aloud(t).n > 0 && W.aloud(t).first - t < 1900, "heard over it: " + (W.aloud(t).first - t)); same(mineOf(W), [HI], "asked once"); ok(W.S.tl.some((x) => / hum/.test(x)), "the noise is set aside: " + W.S.tl.join(" "));
+}, ["words"]);
+it("a noise over it, and the hello comes back empty: the noise wipes nothing out", async () => {
+  const W = await home(); W.G.kick = greets([{ silent: 1 }, YES]); const t = W.now; W.T.hello({ text: HI, again: [HI2] }); await W.run(80); W.say("", 3200, -34); await W.run(4500);
+  same(mineOf(W), [HI, HI2], "asked again while it goes on"); ok(W.aloud(t).n > 0 && W.aloud(t).first - t < 3400, "heard: " + (W.aloud(t).first - t));
+}, ["words"]);
+it("not a word from Google for her hello: said on a new line", async () => {
+  const W = await home(); W.G.kick = greets([null, YES]); const t = W.now; W.T.hello({ text: HI, again: [HI2] }); await W.run(9500);
+  ok(W.aloud(t).n > 0 && W.aloud(t).first - t < 8500, "heard after all: " + (W.aloud(t).first - t)); same(W.asks || [], [], "never an answer in writing to her own text");
+}, ["words"]);
+it("he speaks to her while her hello is on its way: one answer to both", async () => {
+  const W = await home(); W.G.kick = () => Object.assign({}, YES, { ms: 2600 }); W.G.answer = () => ({ words: "أهلا يا هنا، الساعة تلاتة", ms: 800, sec: 1.4 }); const t = W.now; W.T.hello({ text: HI, again: [HI2] }); await W.run(500);
+  const s = W.say("فريدة الساعة كام دلوقتي", 1500, -28); await W.run(5000); const l = texts(W.G.voices[0]).slice(-1)[0];
+  ok(l.includes(HI) && /الساعة كام دلوقتي$/.test(l), "his words go with it: " + l); ok(W.aloud(t).n > 0 && W.aloud(t).first - s.to < 2600, "answered: " + (W.aloud(t).first - s.to)); ok(W.S.real, "a real talk now");
+}, ["words"]);
+it("a TV talks while her hello is on its way: she is heard first, and its words aren't answered", async () => {
+  const W = await home(); W.G.kick = () => Object.assign({}, YES, { ms: 1700 }); const t = W.now; W.S.talkAt.push(t - 60000, t - 30000); W.T.hello({ text: HI, again: [HI2] }); await W.run(60); W.say("نشرة الأخبار من القاهرة وفيها أهم الأنباء وبعدها حالة الجو غدا", 9000, -34); await W.run(4000);
+  ok(W.aloud(t).n > 0 && W.aloud(t).first - t < 2800, "heard: " + (W.aloud(t).first - t)); ok(!texts(W.G.voices[0]).some((x) => /الأخبار/.test(x) && x.includes(HI)), "its words don't go with her hello");
+}, ["words"]);
+it("a word in the noise after she was heard is a new ask of his, never lost", async () => {
+  const W = await home(); W.G.kick = () => YES; W.G.answer = () => ({ words: "الحمد لله، وإنتي؟", ms: 700, sec: 1 }); const t = W.now; W.T.hello({ text: HI, again: [HI2] }); await W.run(80); W.say("", 2600, -36); ok(await W.until(() => W.aloud(t).n > 0, 4000), "greeted over the noise");
+  await W.run(1500); W.say("إزيك يا فريدة عاملة إيه", 1600, -28); await W.run(5000); ok(W.G.turns.some((x) => /عاملة إيه$/.test(x.text)), "asked with it: " + W.G.turns.map((x) => x.text).join(" | ")); ok(W.S.answers >= 2, "answered: " + W.S.answers);
+}, ["words"]);
+it("she calls a child who runs past: no noise of theirs holds it, she waits longer for the answer, and what the child says is answered", async () => {
+  const W = await home(); W.G.kick = () => ({ words: "يا هنا! يا هنا! تيجي نلعب؟", ms: 1100, sec: 1.6 }); W.G.answer = () => ({ words: "يلا بينا", ms: 700, sec: 1 }); const t = W.now; W.T.hello({ text: HI, again: [HI2], call: true }, { wait: 15000 }); await W.run(60); W.say("هيه هيه يا يا", 2500, -30); await W.run(2600);
+  ok(W.aloud(t).n > 0 && W.aloud(t).first - t < 1700, "called while they shout: " + (W.aloud(t).first - t)); same(mineOf(W), [HI], "nothing of the shouting goes with it");
+  await W.run(9000); same(W.S.state, "open", "still waiting 9 s later"); W.say("أيوه عايزة ألعب", 1200, -30); await W.run(4000); ok(W.G.turns.some((x) => /عايزة ألعب$/.test(x.text)), "her words are asked"); ok(W.S.real && W.S.state === "open", "a real talk");
+}, ["words"]);
+it("a child who doesn't answer: closed after its wait, as nobody's reply", async () => {
+  const W = await home(); W.G.kick = () => ({ words: "يا هنا! يا هنا! تيجي نلعب؟", ms: 1100, sec: 1.6 }); const ends = []; W.win.FaridaPlug = { on() {}, emit: (n, x) => { if (n === "close") ends.push(x); }, laterHint: () => null, contextLine: () => "" }; W.T.hello({ text: HI, again: [HI2], call: true }, { wait: 15000 });
+  await W.run(14000); same(W.S.state, "open", "she waits"); await W.run(6000); same([W.S.state, W.S.lastEnd], ["idle", "no reply"], "then it closes"); same(ends.map((x) => [x.why, x.real, x.heard]), [["no reply", false, true]], "and the parts are told: she was heard, nobody answered");
+}, ["words"]);
+it("the house's news comes back empty: told again, once; with a noise over it too", async () => {
+  const W = await home(); call(W, "فريدة الساعة كام", 1400); await W.run(6000); W.G.kick = () => ({ silent: 1 }); W.G.answer = (q) => (/مستنيك تردي/.test(q) ? { words: "الأكل جاهز", ms: 600, sec: 1 } : { words: "أهو", ms: 700, sec: 1 }); const t = W.now; W.T.tell("(البيت بيقول: الأكل جاهز)", "house"); await W.run(150); W.say("", 1200, -36); await W.run(5000);
+  ok(W.aloud(t).n > 0, "heard: " + W.S.tl.slice(-14).join(" "));
+}, ["words"]);
+it("a noise over what he asked, and the answer came back empty under it: asked again, not forgotten", async () => {
+  const W = await home(); let k = 0; W.G.answer = (q) => (k++ ? { words: "تلاتة", ms: 600, sec: 1 } : { silent: 1 }); const s = call(W, "فريدة الساعة كام دلوقتي", 1600); await W.run(s.to - W.now + 950); W.say("", 2600, -34); await W.run(6000);
+  ok(k >= 2, "asked again"); ok(W.aloud(s.to).n > 0, "answered: " + W.S.tl.join(" "));
+}, ["words"]);
+it("what she was told to say isn't his wish: no camera goes on for a word of hers", async () => {
+  const W = await home(); call(W, "فريدة الساعة كام", 1400); await W.run(6000); W.G.kick = () => ({ words: "حد عند الباب", ms: 500, sec: 1, tools: [{ name: "tv", args: { do: "cameras_on" } }] }); W.T.tell("(الكاميرات شافت حد عند الباب)", "cam"); await W.run(5000);
+  same(W.N.posts.filter((x) => /devices|cmd/.test(x.u) && /camera|كامير/.test(JSON.stringify(x.body))).length, 0, "nothing sent"); ok(W.S.unasked >= 1, "left: nobody asked for it");
+}, ["words"]);
+it("his touch is an ask too: «أيوه؟» comes though it came back empty, and his words after it are his", async () => {
+  const W = await home(); let k = 0; W.G.answer = (q) => (/يا فريدة/.test(q) && !k++ ? { silent: 1 } : { words: "أيوه؟", ms: 500, sec: .7 }); W.G.kick = () => ({ words: "أيوه؟", ms: 500, sec: .7 }); const t = W.now; W.T.tapped ? W.T.tapped() : W.T.open(null, "(لمسك وبصلك. قول «أيوه؟» أو كلمة ترحيب قصيرة بس واستنى)", "tap"); await W.run(3500);
+  ok(W.aloud(t).n > 0, "heard: " + W.S.tl.join(" ")); W.say("احكيلي حدوتة", 1300, -30); await W.run(3500); ok(W.G.turns.some((x) => x.text === "احكيلي حدوتة"), "his words alone: " + W.G.turns.map((x) => x.text).join(" | "));
+}, ["words"]);
+
+// ---- her moves (build 78, moves-say.js): the words start them on the tablet, Google only hears what she is doing
+const MOVES_JS = require("fs").readFileSync(require("path").join(__dirname, "..", "app", "src", "main", "assets", "moves-say.js"), "utf8");
+function moves(W) {
+  require("vm").runInContext(MOVES_JS, W.win, { filename: "moves-say.js" }); const names = Object.keys(W.win.FaridaMovesSay.SAID); W.plays = [];
+  W.win.FaridaMoves = { names, list: Object.fromEntries(names.map((x) => [x, {}])) }; W.win.Fx = { play: (m, o) => { W.plays.push([m, o.why, W.now]); return true; } }; W.win.FaridaUI = { mode: "face", show() {} }; W.win.Face.stub = false; return W;
+}
+it("«هاتي بوسة»: her lips at once, one move for the words said twice (early, whole), and Google is told what she is doing", async () => {
+  const W = moves(await home()); call(W, "فريدة الساعة كام", 1400); await W.run(6000); const s = W.say("هاتي بوسة", 900, -28); await W.run(4500); const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text;
+  same(W.plays.map((x) => x.slice(0, 2)), [["kiss", "asked"]], "one move"); ok(W.plays[0][2] - s.to < 1500, "soon: " + (W.plays[0][2] - s.to)); ok(l === "قولي بصوتك الجملة دي زي ما هي يا فريدة: «مواااه! دي أحلى بوسة عندي!»", "and what Google is asked: her line alone (with his words beside it, it drew and started games): " + l);
+  W.say("كمان واحدة", 900, -28); await W.run(4500); W.say("بوسة تانية", 900, -28); await W.run(4500); same(new Set(W.plays.map((x) => x[0])).size, 3, "three kisses, three different ones: " + W.plays.map((x) => x[0])); same(W.S.movesN, 3, "counted");
+}, ["words"]);
+it("a move and more in one breath: his words go too; a move alone: a game Google starts by itself does nothing, and she is told her line", async () => {
+  const W = moves(await home()); call(W, "فريدة الساعة كام", 1400); await W.run(6000); W.say("هاتي بوسة وبعدين احكيلي حدوتة قصيرة", 2200, -28); await W.run(6500); const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text;
+  ok(/وشك بيعملها دلوقتي لوحده/.test(l) && /احكيلي حدوتة قصيرة$/.test(l), "both: " + l); await W.run(4000);
+  let back = ""; W.G.answer = () => ({ ms: 500, tools: [{ name: "play", args: { game: "rps", action: "start" } }], sec: 0 }); W.G.toolBack = (fr) => { back = JSON.stringify(fr); return { words: "هوبا! كف جامد أوي!", ms: 500, sec: 1.5 }; };
+  W.say("هاتي كفك", 900, -28); await W.run(6000); same([W.S.unasked, W.plays.slice(-1)[0][0]], [1, "highfive"], "the game isn't started, the high five is"); ok(/هوبا! كف جامد أوي/.test(back), "she is told her line: " + back);
+}, ["words"]);
+it("«أنا كلت بيتزا»: its picture with her answer, nothing more for Google; not on bad news, not again a minute later", async () => {
+  const W = moves(await home()); call(W, "فريدة الساعة كام", 1400); await W.run(6000); W.say("أنا كلت بيتزا النهارده", 1300, -28); await W.run(5000); same(W.plays.map((x) => x.slice(0, 2)), [["pizza", "topic"]], "the pizza"); same(W.G.turns.slice(-1)[0].text, "أنا كلت بيتزا النهارده", "his words alone go");
+  await W.run(14000); W.say("البيتزا كانت حلوة أوي", 1300, -28); await W.run(5000); W.say("القطة بتاعتنا ماتت", 1300, -28); await W.run(5000); same(W.plays.length, 1, "nothing more: " + JSON.stringify(W.plays)); same(W.S.topics, 1, "counted");
+}, ["words"]);
+it("a story of hers: the lion shows when its word is heard, not when it is written", async () => {
+  const W = moves(await home()); W.G.answer = (q) => (/حدوتة/.test(q) ? { words: "كان يا ما كان في سالف العصر والأوان كان فيه ولد شجاع ماشي في الغابة لوحده وفجأة طلع له أسد كبير أوي وقاله إنت رايح فين", ms: 700, sec: 9 } : { words: "تمام", ms: 500, sec: 1 });
+  call(W, "فريدة احكيلي حدوتة", 1500); const t = W.now; await W.run(16000); same(W.plays.map((x) => x.slice(0, 2)), [["lion", "tale"]], "the lion: " + JSON.stringify(W.plays)); ok(W.plays[0] && W.plays[0][2] - W.aloud(t).first > -400, "while she tells it: " + (W.plays[0] && W.plays[0][2] - W.aloud(t).first));
+}, ["words"]);
+it("her call stops at the child's name («زياد زياد،» 4 times in 24): the rest of it is asked for once, a whole one never", async () => {
+  for (const [first, more] of [["هنا هنا،", 1], ["يا هنا! تيجي نلعب؟", 0]]) {
+    const W = await home(); W.win.FaridaPals = { friend: () => null, line: () => "", unfinished: (x) => (/؟/.test(x) ? "" : "(هنا وقفت وبصتلك: اسأليها.)") }; W.G.kick = (q) => (/اسأليها/.test(q) ? { words: "تيجي نلعب؟", ms: 600, sec: 1 } : { words: first, ms: 900, sec: 1 });
+    W.T.hello({ text: HI, again: [HI2], call: true }, { wait: 15000, pal: { ids: ["ma"], th: "rps" } }); await W.run(7000); same(mineOf(W).length, 1 + more, first + ": " + mineOf(W).join(" | ")); same(W.S.state, "open", "still waiting for the child"); same(W.S.calls || 0, more, "counted");
+  }
+}, ["words"]);
+it("her ear (Dec 23 «لما فريده تسمع اسمها تعمل علامه ودن»): told the moment her name is heard, silent too; a talk nobody called her in doesn't", async () => {
+  for (const quiet of [false, true]) {
+    const W = await home(), ear = []; W.win.EarSign = { look: (c) => { if (c) ear.push(W.now); } }; if (quiet) W.win.Shush = { silent: true, since: 1 }; const c = call(W, "فريدة الساعة كام", 1400); await W.run(6000);
+    ok(ear.length >= 1 && ear[0] - c.from < 2600, (quiet ? "silent" : "aloud") + ": " + JSON.stringify(ear.map((x) => x - c.from)));
+  }
+}, ["words"]);
+it("Fable's review: a TV that talks after her call to a child who is gone is no answer to it; the child who is there is answered", async () => {
+  for (const [here, want] of [[false, 0], [true, 1]]) {
+    const W = await home(); W.win.FaridaPals = { friend: () => null, line: () => "", unfinished: () => "", near: () => here }; W.G.kick = () => ({ words: "يا هنا! تيجي نلعب؟", ms: 900, sec: 1 });
+    W.T.hello({ text: HI, again: [HI2], call: true }, { wait: 15000, pal: { ids: ["ma"], th: "rps" } }); await W.run(6000); const n0 = W.G.turns.length;
+    for (const x of ["وقد أعلنت الوزارة عن خطة جديدة للطرق السريعة", "وسوف يبدأ العمل بها من أول الشهر القادم", "وقال المتحدث الرسمي إن الخطة تشمل عدة محافظات"]) { W.say(x, 2600, -34); await W.run(5200); }
+    const got = W.G.turns.slice(n0).length; ok(want ? got >= 1 : got === 0, (here ? "the child is there" : "nobody there") + ": asked " + got + " times: " + W.G.turns.slice(n0).map((x) => x.text).join(" | ")); if (!here) same(W.S.state, "idle", "and the talk closes by itself: " + W.S.tl.slice(-8).join(" "));
+  }
+}, ["words"]);
+it("Fable's review: a move that can't play now (a drawing is open) is neither shown nor told of: his words go alone", async () => {
+  const W = moves(await home()); call(W, "فريدة الساعة كام", 1400); await W.run(6000); W.win.Draw = { busy: true }; W.say("اعملي أرنب", 900, -28); await W.run(4500); const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text;
+  same(W.plays.length, 0, "nothing shown over the drawing"); ok(/اعملي أرنب$/.test(l) && !/وشك بيعملها/.test(l) && !/زي ما هي/.test(l), "his words alone: " + l);
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

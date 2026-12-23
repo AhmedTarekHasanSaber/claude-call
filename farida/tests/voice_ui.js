@@ -197,7 +197,8 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   const hs = (await lastResp(page, 'house_status')).response.result || '';
   check(/النت النهارده: 1.5 جيجا/.test(hs) && /12 أجهزة/.test(hs) && /قوله اللي سأل عليه بس/.test(hs), 'house_status: ' + hs.slice(0, 120));
   await rested(page);
-  await toolCall(page, 'device_internet', { device: 'Kid-Phone', action: 'pause', minutes: 30 }); await page.waitForTimeout(600);
+  await page.evaluate(() => { Talk.S.asks = ['اقطعي النت عن موبايل الولاد نص ساعة']; });   // (the internet moves only when he spoke of it, 24.44)
+  await toolCall(page, 'device_internet', { device: 'Kid-Phone', action: 'pause', minutes: 30 }); for (let i = 0; i < 30 && !nas.posts.some((x) => x.path === 'farida/devices' && x.body.what === 'pause'); i++) await page.waitForTimeout(100);   // (she waits ≤ 0.8 s for his words to be clear first)
   const pz = nas.posts.find((x) => x.path === 'farida/devices' && x.body.what === 'pause');
   check(pz && pz.body.mac === 'aa:01' && pz.body.minutes === 30, 'device_internet pause through the NAS: ' + JSON.stringify(pz));
   await rested(page);

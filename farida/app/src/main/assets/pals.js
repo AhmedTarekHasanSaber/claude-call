@@ -1,0 +1,161 @@
+// pals.js: the children who pass in front of her (build 78).
+// He said, Dec 23, 16:08: «الاولاد بيعدوا من قدام التابلت و مع ذلك فريده مش بتنادي عليهم و تصاحبهم ة ترغي معاهم».
+// Why she kept quiet: a hello of hers wanted 30 minutes since the last one AND 30 minutes out of her sight (made for grown-ups who come home),
+// it was one line that closed after 7 s, and a noise from the first moment (children are one) kept it from the speaker altogether.
+// So a child is no hello. She calls the child by name, twice, happily, with one small question of the kind that makes a child stop: a secret, a
+// riddle, a game, their own news from last time (never the same one twice in a row). She waits 15 s for an answer, and from the child's first
+// word on she talks as a friend: line() goes before each of their words, tail.js leaves her questions in (they are what keeps a chat going).
+// How often: a minute between any two calls, 10 min after a chat, 20 after a call nobody answered, an hour after two of those; a child who
+// just stays there isn't called again for half an hour. Never: out of the house, at night, silent, the screen off, the calm minutes of a
+// prayer, somebody talking with her, a film's posters, a game, a drawing or the cameras on. His phone's switch for her hellos turns it off.
+// Who is a child: her NAS says (mind.json `kids`: his own words about each person first). Names stay on the tablet and with Google's voice.
+(function (W) {
+  "use strict";
+  const MIN = 60000, KEY = "faridaPals";
+  const CFG = { gather: 900, between: MIN, chat: 10 * MIN, alone: 20 * MIN, twice: 60 * MIN, stays: 30 * MIN, away: MIN, after: 45000, wait: 15000, unheard: 3 * MIN };
+  /** {to a girl|to a boy|to a few of them}; g: 1 | 0 | 2 */
+  const gx = (t, g) => t.replace(/\{([^|}]*)\|([^|}]*)(?:\|([^}]*))?\}/g, (_, f, m, l) => (g === 1 ? f : g === 2 && l != null ? l : m));
+  // what is on her mind when she calls: en = measured Dec 23 (24 calls: 8 of 8 good, the name twice and one short question), ar = the other way to
+  // ask, when it came back empty (8 of 8 good too), go = what to do when the child says yes (without it she asked «أحكيهالك؟» about the story)
+  const THEMES = [
+    { k: "secret", en: "you have a little secret to tell", ar: "عندك سر صغير عايزة {تقوليهولها|تقوليهوله|تقوليهولهم}", go: "قولي{لها|له|لهم} السر الصغير اللي في بالك دلوقتي في جملة كاملة، وبعده سؤال واحد خفيف" },
+    { k: "rps", en: "you want to play rock paper scissors together", ar: "عايزة تلعبي {معاها|معاه|معاهم} حجرة ورقة مقص", go: "نادي play بـ game rps دلوقتي من غير ما تقولي اختيارك", need: () => !!W.Rps },
+    { k: "day", en: "you want to know what happened in their day", ar: "عايزة تعرفي {عملت|عمل|عملوا} إيه النهارده" },
+    { k: "riddle", en: "you have a riddle and wonder if they can solve it", ar: "عندك فزورة ومش عارفة {هتقدر تحلها|هيقدر يحلها|هيقدروا يحلوها} ولا لأ", go: "قولي الفزورة دلوقتي على طول في جملة كاملة، واستني {إجابتها|إجابته|إجابتهم}" },
+    { k: "story", en: "you have a new story to tell", ar: "عندك حدوتة جديدة وعايزة تحكيها{لها|له|لهم}", go: "احكي الحدوتة دلوقتي من أولها لآخرها في خمس ست جمل، من غير ما تسألي" },
+    { k: "draw", en: "you want to draw something together", ar: "عايزة ترسموا حاجة سوا", go: "اسألي{ها|ه|هم} ترسموا إيه سوا، في جملة قصيرة مرحة" },
+    { k: "miss", en: "you missed them and want to chat a little", ar: "{وحشتك|وحشك|وحشوكي} وعايزة ترغي {معاها|معاه|معاهم} شوية" },
+    { k: "love", en: "you want to know what they love to play", ar: "عايزة تعرفي {بتحب تلعب|بيحب يلعب|بيحبوا يلعبوا} إيه" },
+    { k: "animal", en: "you want them to guess which animal makes a sound", ar: "عايزة {تعرف|يعرف|يعرفوا} صوت حيوان هتقلديه", go: "قلّدي صوت حيوان دلوقتي في جملة، واسألي{ها|ه|هم} ده صوت مين" },
+    { k: "song", en: "you learned a little song and want to sing it together", ar: "اتعلمتي أغنية وعايزة تغنوها سوا", go: "نادي sing دلوقتي", need: () => !!(W.FaridaSongs && W.FaridaSongs.ready) },
+    { k: "move", en: "you learned a funny new move and want to show it", ar: "اتعلمتي حركة جديدة تضحك وعايزة توريها{لها|له|لهم}", go: "وشك بيعمل الحركة قدام{ها|ه|هم} دلوقتي لوحده: اسألي{ها|ه|هم} عن رأي{ها|ه|هم} فيها في جملة قصيرة مرحة", need: () => !!(W.FaridaMovesSay && W.FaridaMoves && W.Talk && W.Talk.anyMove), run: () => W.Talk.anyMove("asked") },
+  ];
+
+  const norm = (t) => " " + String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim() + " ";
+  const YES = /^ (?:ا?يوه|ايوا|اه+|ماشي|اوكي?|يلا|طبعا|اكيد|موافق\S*|عايز\S*|عاوز\S*|قولي\S*|قوليل\S*|احكي\S*|وريني\S*|غني\S*|ايه|هو ايه|ايه هو|ايه هي|هي ايه|بجد|نعم|يا سلام|طب|طيب) /;
+  const NO = / (?:مش (?:عايز\S*|عاوز\S*|فاضي\S*|دلوقتي|وقته)|بعدين|مشغول\S*|مستعجل\S*|ورايا|ماشي(?:ه)? (?:عشان|علشان)|سيبيني|بس بقي|(?:عايز\S*|عاوز\S*|لازم|هقوم|قايم\S*) (?:اروح|هروح|نروح|هنروح|امشي|همشي|نمشي|انزل|هنزل|ننزل|اطلع|هطلع|ادخل|هدخل|رايح|رايحه|رايحين|نازل|نازله|نازلين)|(?:اروح|هروح|نروح|هنروح|امشي|همشي|نمشي|انزل|هنزل|ننزل|اطلع|هطلع|ادخل|هدخل|رايح|رايحه|رايحين|نازل|نازله|نازلين) (?:العب|نلعب|اكل|ناكل|انام|ننام|اذاكر|المدرسه|الحمام|عند|لماما|لبابا)) /;
+  const MORE = /^ (?:(?:يا|فريده|طب|طيب|يلا|لا|اه|ايوه|هيه|ياي) )*(?:كمان|تاني|غيرها|غيره|واحده (?:تانيه|كمان)|مره (?:تانيه|كمان)|عايز\S* (?:كمان|تاني)|كملي) /;   // «كمان واحدة»: the same again (told to chat, she had nothing to say: an empty turn)
+  // something she is to do with a tool, or a story to tell: told to chat, she talked about the dinosaur and drew none
+  const ORDER = / (?:ارسم\S*|نرسم|لوني|شغل\S*|هات(?:ي|يلي|يلنا)?|العب\S*|نلعب|غن(?:ي|يلي|يلنا)|نغني|احك\S*|حكايه|حدوته|صور(?:يني|ينا|ي)|افتح\S*|اقفل\S*|وريني|ورينا|اعمل\S*|قلد\S*|فزوره|نكته|كرتون|كارتون|فيلم|اتفرج|قولي(?:لي|لنا)) /;
+  const HURT = / (?:وقعت|اتعور\S*|متعور\S*|بيوجع\S*|بتوجع\S*|وجعان\S*|واجعن\S*|تعبان\S*|ضرب(?:ني|وني|تني)|زعق\S*|زعلان\S*|بعيط|عيطت|خايف\S*|كسرت|اتكسر\S*|ما?تقوليش|متقوليش|ماما هتزعل|بابا هيزعل|محدش يعرف) /;
+
+  const P = W.FaridaPlug, S = { kids: {}, last: 0, grownAt: 0, q: [], qT: null, th: {}, under: false, day: "", n: null, why: "", cfg: CFG };
+  const now = () => (P && P.clock ? P.clock().getTime() : Date.now());
+  function counts() { const d = new Date(now()).toDateString(); if (S.day !== d || !S.n) { S.day = d; S.n = { c: 0, a: 0, u: 0, h: 0, all: 0, known: 0, kid: 0, brief: 0, who: 0 }; } return S.n; }
+  function load() { try { const o = JSON.parse(W.localStorage.getItem(KEY) || "null"); if (o) { S.kids = o.kids || {}; S.th = o.th || {}; S.day = o.day || ""; S.n = o.n || null; for (const k in S.kids) S.kids[k].seen = S.kids[k].seen || 0; } } catch (e) {} }
+  function save() { try { const k = {}; for (const id in S.kids) { const x = S.kids[id]; k[id] = { next: x.next || 0, un: x.un || 0, at: x.at || 0, seen: x.seen || 0, asked: (x.asked || []).slice(-6) }; } W.localStorage.setItem(KEY, JSON.stringify({ kids: k, th: S.th, day: S.day, n: S.n })); } catch (e) {} }
+  const kidOf = (pid) => { try { return W.Mind && W.Mind.kid ? W.Mind.kid(pid) : null; } catch (e) { return null; } };
+  const T = () => W.Talk || {}, st = () => T().S || {};
+
+  /** may she call now? → "" or what holds her back */
+  function held(k, t) {
+    const s = st(), tune = s.tune || {}, ui = W.FaridaUI;
+    if (tune.greet === false || tune.pals === false) return "off";
+    if (W.Shush && W.Shush.silent) return "silent"; if (W.FaridaAsleep) return "screen off"; if (P.night && P.night()) return "night";
+    if (W.Mind && W.Mind.place && W.Mind.place() !== "home") return "away";
+    if (!P.policy("greet", { role: "family", kind: "pals" })) return "calm";
+    if (s.test || W.FaridaRec) return "test"; if (s.asleep && s.sleepWhy !== "talk over") return "asleep";   // (his phone's «نامي», the light off: her sleep is his)
+    if (!T().hello || (T().state && T().state !== "idle") || s.hunch || (T().writing && T().writing())) return "talk";
+    if (t - (s.endAt || 0) < CFG.after && s.endAt) return "just talked";
+    if (S.under || (ui && ui.mode && !/^(?:face|clock|weather)$/.test(ui.mode))) return "screen";
+    if ((W.Rps && (W.Rps.busy || W.Rps.hiding)) || (W.Draw && W.Draw.busy) || (W.Photo && W.Photo.busy) || (W.Kids && W.Kids.open)) return "busy";
+    if (T().health && T().health()) return "voice";
+    if (t - S.last < CFG.between) return "a minute";
+    if (t < (k.next || 0)) return "later";
+    if (k.called && t - (k.at || 0) < CFG.stays) return "stays";
+    return "";
+  }
+  /** somebody she knows is in front (each look of hers) */
+  function seen(e) {
+    if (!e) return; const t = now();
+    if (e.who === "owner") { S.grownAt = t; return; }
+    if (e.who !== "known") return; const kid = kidOf(e.pid); if (!kid) { S.grownAt = t; return; }
+    const k = S.kids[e.pid] || (S.kids[e.pid] = { next: 0, un: 0, at: 0, seen: 0 });
+    if (!(t - k.seen < CFG.away)) { k.called = false; counts().kid++; k.held = false; }
+    k.seen = t; k.name = e.name; k.g = kid.g;
+    const why = held(k, t); if (why) { S.why = why; if (!k.held && !k.called && !/^(?:stays|later)$/.test(why)) { k.held = true; counts().h++; } return; }
+    if (!S.q.includes(e.pid)) S.q.push(e.pid);
+    if (S.qT) return; S.qT = setTimeout(() => { S.qT = null; callNow(); }, CFG.gather);
+    try { if (W.Face && !W.Face.sleeping) { W.Face.set("joy", 2600); W.Face.bounce(); } } catch (x) {}   // her face knows the child at once
+  }
+  /** what she calls with: the child's own news first (what the last chats left her to ask), then the one used longest ago */
+  function theme(k, id) {
+    const asks = ((W.Mind && W.Mind.asks && W.Mind.asks(id)) || []).filter((a) => a && !(k.asked || []).includes(a));
+    if (asks.length && k.lastTh !== "ask") return { k: "ask", ask: asks[0], en: "you want to ask: «" + asks[0] + "»", ar: "عايزة تسألي: «" + asks[0] + "»" };
+    const l = THEMES.filter((x) => !x.need || x.need()); l.sort((a, b) => (S.th[a.k] || 0) - (S.th[b.k] || 0)); const old = l.filter((x) => (S.th[x.k] || 0) === (S.th[l[0].k] || 0));
+    return old[Math.floor(Math.random() * old.length)];
+  }
+  /** measured Dec 23 on her voice (68 calls, made-up names): «two little sentences, the second one is the question» 12 of 12 for one child («… عاملة إيه؟ تيجي نرسم
+   *  سوا حاجة حلوة؟»; «call the name twice and in the same breath …» stopped after the name 4 times in 12); for a few of them the other way round: 4 of 4 and 1 of 4 */
+  function textOf(ids, th) {
+    const l = ids.map((i) => S.kids[i]), n = l.map((k) => k.name), many = l.length > 1, g = many ? 2 : l[0].g === 1 ? 1 : l[0].g === 0 ? 0 : null, x = g === 1 ? "her" : g === 0 ? "him" : "them", he = g === 1 ? "she stops and chats" : g === 0 ? "he stops and chats" : "they stop and chat";
+    const mind = " What is on your mind: " + th.en + ". No tool, just say it.)";
+    if (many) return { call: true, text: "(" + n.join(" and ") + ", children of this house and your little friends, are walking past you right now. Call out to them happily by their names, and in the same breath one short question that makes them stop and chat with you." + mind,
+      again: ["(" + n.join(" و") + " من ولاد البيت معدّيين من قدامك دلوقتي. نادي أساميهم بفرحة، وكمّلي على طول بسؤال صغير يخليهم ييجوا يرغوا معاكي. اللي في بالك: " + gx(th.ar, 2) + ".)"] };
+    return { call: true, text: "(" + n[0] + ", a child of this house and your little friend, is walking past you right now and will be gone in a moment. Call " + x + " by the name «" + n[0] + "», happily, and ask " + x + " something short right away so that " + he + " with you: two little sentences in Egyptian, and the second one is the question." + mind,
+      again: ["(" + n[0] + ", a child of this house and your little friend, is walking past you right now. Say one whole happy sentence that begins with calling " + x + " «يا " + n[0] + "» and goes on, without a stop, to a short question that makes " + x + " come and chat with you." + mind] };
+  }
+  /** her call said the name and stopped there («زياد زياد،»): what she is told to say next; "" when it was whole */
+  function unfinished(said) {
+    const s = st(), o = s.openO && s.openO.pal, w = String(said || "").replace(/[^\p{L}\p{M}\p{N}\s؟?]/gu, " ").trim(); if (!o || !w || /[؟?]/.test(w) || w.split(/\s+/).length > 4) return "";
+    const th = THEMES.find((x) => x.k === o.th), l = o.ids.map((i) => S.kids[i]).filter(Boolean), g = l.length > 1 ? 2 : l[0] && l[0].g === 1 ? 1 : 0;
+    return "(" + (l.map((k) => k.name).join(" و") + gx(" {وقفت وبصتلك|وقف وبصلك|وقفوا وبصولك}: اسألي{ها|ه|هم} دلوقتي على طول سؤال صغير {ترد|يرد|يردوا} علي{ها|ه|ه}، في جملة كاملة.", g)) + (th ? " اللي في بالك: " + gx(th.ar, g) + "." : "") + ")";
+  }
+  async function callNow() {
+    const t = now(), ids = S.q.splice(0).filter((i) => S.kids[i] && !held(S.kids[i], t)).slice(0, 3); if (!ids.length) return false;
+    const F = W.Faces, q = F && F.S && F.S.greetQ;
+    if (q && q.length) {   // a grown-up came in with them and is about to be greeted: one hello to all of them
+      for (const i of ids) { const p = (F.people || []).find((x) => x.id === i), k = S.kids[i]; if (p && !q.includes(p)) q.push(p); k.called = true; k.at = t; k.next = t + CFG.chat; } S.last = t; save(); return true;
+    }
+    const k0 = S.kids[ids[0]], th = theme(k0, ids[0]), x = textOf(ids, th); S.last = t; for (const i of ids) { const k = S.kids[i]; k.called = true; k.at = t; k.was = k.next || 0; k.next = t + CFG.alone; } save();
+    let ok = false; try { ok = await T().hello(x, { wait: CFG.wait, pal: { ids, th: th.k } }); } catch (e) { P.err && P.err(e, "pals"); }
+    if (!ok) { counts().h++; S.last = t - CFG.between + 15000; for (const i of ids) { S.kids[i].called = false; S.kids[i].next = S.kids[i].was; } save(); return false; }
+    counts().c++; S.th[th.k] = t; k0.lastTh = th.k; if (th.ask) k0.asked = (k0.asked || []).concat(th.ask).slice(-6); save();
+    try { W.FaridaDiag && W.FaridaDiag.log && W.FaridaDiag.log("pals: called (" + ids.length + ", " + th.k + ")"); } catch (e) {}
+    return true;
+  }
+  /** a talk is over: did the child answer? */
+  function closed(e) {
+    const s = st(), t = now(), o = s.openO && s.openO.pal, why = (e && e.why) || "";
+    if (o) {
+      for (const i of o.ids) { const k = S.kids[i]; if (!k) continue; k.un = e.real ? 0 : e.heard ? (k.un || 0) + 1 : k.un || 0; k.next = t + (e.real ? CFG.chat : !e.heard ? CFG.unheard : k.un >= 2 ? CFG.twice : CFG.alone); if (!e.heard && !e.real) k.called = false; }
+      const n = counts(); if (e.real) n.a++; else if (e.heard) n.u++; else n.h++; save(); return;
+    }
+    if (why === "not her name" || !e || !e.real) return;
+    for (const i of s.trWho || []) if (kidOf(i)) { const k = S.kids[i] || (S.kids[i] = { seen: 0, at: 0 }); k.un = 0; k.called = true; k.at = t; k.next = Math.max(k.next || 0, t + CFG.chat); }   // a child who called her and had a chat
+  }
+  /** a face left: how many pass, how many she knew, how many were too short or not clear (heartbeat `pas`: is it she who is slow, or nobody passed?) */
+  function passed(e) { const n = counts(); n.all++; if (e.pid) n.known++; else if (!e.n || e.ms < 700) n.brief++; else n.who++; }
+
+  /** the child she is chatting with → {name, g, many} or null. In a talk she opened by calling a child: that child, a grown-up beside them or not;
+   *  in any other: only a child she sees right now, with no grown-up seen for a minute nor in this talk (their father calls her from the sofa) */
+  function friend() {
+    const s = st(), t = now(), o = s.openO && s.openO.pal; if (!P || (T().state || "idle") === "idle") return null;
+    const l = Object.keys(S.kids).filter((i) => S.kids[i].name && kidOf(i)), near = (i, ms) => t - S.kids[i].seen < ms; let who = l.filter((i) => near(i, MIN));
+    if (!o) { if (t - S.grownAt < MIN || (s.trWho || []).some((i) => !kidOf(i))) return null; who = who.filter((i) => near(i, 8000)); }
+    else if (t - S.grownAt < 10000) { if (!o.ids.some((i) => l.includes(i) && near(i, 20000))) return null; who = who.filter((i) => o.ids.includes(i) || near(i, 5000)); }
+    if (!who.length) return null; const k = who.map((i) => S.kids[i]);
+    return { name: k.map((x) => x.name).slice(0, 3).join(" و"), g: k.length > 1 ? 2 : k[0].g === 1 ? 1 : 0, many: k.length > 1 };
+  }
+  /** the line before a child's words (20 whole talks on Google, Dec 23: a friend's short answer and one light question kept the chat going; told nothing
+   *  she ended with «مع السلامة» or answered like a clerk). «» = she needs none: something to do is told as such, by sure.js or by her tools */
+  function line(txt) {
+    const f = friend(); if (!f) return ""; const t = norm(txt), s = st(), o = s.openO && s.openO.pal, th = o ? THEMES.find((x) => x.k === o.th) : null, first = o && (s.answers || 0) - (s.answers0 || 0) <= 1;   // (his first words after her call; asked twice for the same words: early, and when they are whole)
+    const who = f.name + gx(" {الصغيرة|الصغير|}", f.g), say = (x) => "(" + (who + gx(x, f.g)).replace(/ +/g, " ") + ")\n\n";
+    if (HURT.test(t)) return say(" {زعلانة أو حصلها|زعلان أو حصله|زعلانين أو حصلهم} حاجة: طبطبي علي{ها|ه|هم} بحنان في جملة، وقولي{لها تقول|له يقول|لهم يقولوا} لماما أو بابا.");
+    if (NO.test(t)) return say(" مش {فاضية|فاضي|فاضيين} دلوقتي: قولي{لها|له|لهم} ماشي بحب في جملة كاملة وإنك {مستنياها|مستنياه|مستنياهم}، من غير سؤال.");
+    if (th && th.go && (first && YES.test(t) || o.did && MORE.test(t))) { const again = o.did && !first; o.did = true; if (th.run && o.ran !== t) { o.ran = t; try { th.run(); } catch (e) {} } return say((again ? " {عايزة|عايز|عايزين} كمان: " : " {موافقة|موافق|موافقين}: ") + th.go + "."); }
+    if (ORDER.test(t)) return say(" {بتطلب|بيطلب|بيطلبوا} منك حاجة: اعمليها دلوقتي على طول، بالأداة بتاعتها لو ليها أداة، وقولي معاها جملة قصيرة مرحة.");
+    return say(" {بتكلمك|بيكلمك|بيكلموكي}: ردّي زي {صاحبتها|صاحبه|صاحبتهم} بجملة قصيرة مرحة، وبعدها سؤال واحد خفيف عشان تفضلوا ترغوا.");
+  }
+
+  const mine = (pid) => !!(P && !P.stub && kidOf(pid));   // faces.js: this one is a child, no hello of 30 minutes
+  const hb = () => { const n = counts(); return [n.c, n.a, n.u, n.h].join("."); }, passes = () => { const n = counts(); return [n.all, n.known, n.kid, n.brief, n.who].join("."); };
+  /** a child of the house in front of her now? (fx.js: her own little moves) */
+  const near = (ms) => { const t = now(); return Object.keys(S.kids).some((i) => t - S.kids[i].seen < ms && kidOf(i)); };
+  W.FaridaPals = { S, THEMES, friend, line, unfinished, mine, near, hb, passes, held, seen, closed, passed, callNow, textOf, cfg: CFG, reload: load };
+  if (!P || P.stub) return;
+  load();
+  P.on("seen", seen); P.on("close", closed); P.on("passed", passed);
+  P.on("pause", () => { S.under = true; }); P.on("resume", () => { S.under = false; });
+})(typeof window === "undefined" ? globalThis : window);

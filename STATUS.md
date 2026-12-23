@@ -265,6 +265,11 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   it never runs inside it, and `App.java` / `Keep.java` / `KeepService` / the bell / `TsService.watch` bring her back whatever ends her.
   Her black box says why: `house farida logs` («last run: …»). Test: `keep_test.js`.
 - The cameras on the tablet: by day they come up in a dark room too, over her sleep, like the TV (build 77, Dec 23, AGREEMENTS 24.52; `sleepWhy` in `seen.js`).
+- The children who pass are called by name and chatted with (build 78, Dec 23, AGREEMENTS 24.53): `pals.js` (who, when, what is on her mind), «own asks» in
+  `talk.js` (`ownAsk`, `blank`, `rest-call`). Who is a child: `mind.json` `kids` on the NAS. Not called? `pal` / `pas` in `house farida state`.
+- Her ear (build 78, Dec 23, AGREEMENTS 24.57): `ear.js`, told by `faceCall("heard")` and `eyes()` in `talk.js`; what it shows: `EarSign.want()`.
+- 81 moves on what is said (build 78, AGREEMENTS 24.54): `moves*.js` draw, `moves-say.js` picks by the words and holds her two lines for each; `mov` in her report;
+  pictures of them all: `node farida/tests/moves_shots.js <folder> all`.
 - Her models run off the page (build 76, Dec 23, AGREEMENTS 24.51): `Onnx.line` ↔ `faces-worker.js` over a message port; faces `ort: line` in `house farida
   state` (`native` = it fell back into the page: she is slower then, `err` says why). Slow again? `house farida selftest still` first (who keeps the page busy),
   then `selftest net` (her line to Google beside the NAS's own).
