@@ -66,6 +66,7 @@ final class Quit {
         long at = p.getLong(AT, 0);
         if (at <= 0) return;
         p.edit().remove(AT).remove(V).remove(BOOT).remove(BOOTN).commit();
+        try { Keep.closedMark(c).delete(); } catch (Throwable ignored) { }
         long mins = Math.max(0, (System.currentTimeMillis() - at) / 60000);
         Diag.add("open again after the kill switch (" + why + ", closed " + mins + " min)");
         Log.i(TAG, "kill switch cleared: " + why);
@@ -116,6 +117,9 @@ final class Quit {
         SharedPreferences p = Nas.prefs(c);
         p.edit().putLong(AT, System.currentTimeMillis()).putInt(V, build(c)).putInt(BOOTN, bootN(c)).putLong(BOOT, bootAt())
                 .remove("ask_t").commit();   // no update question waiting for AutoTap either
+        try { Keep.closedMark(c).createNewFile(); } catch (Throwable t) { Log.w(TAG, "quit mark: " + t); }   // for ":ts" (it never reads her settings)
+        Keep.stop(c);   // build 72: her service, her ten minutes' bell
+        BlackBox.why("closed by him (kill switch)");
         String home = notHome(c), tap = autoTapOff(c);
         cancelRestart(c);
         Diag.add("closed by him (kill switch): home " + home + ", autotap " + tap);
@@ -167,8 +171,7 @@ final class Quit {
     /** a «house farida restart» alarm set just before (MainActivity.restartApp, request 9) mustn't open her again */
     static void cancelRestart(Context c) {
         try {
-            Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            PendingIntent pi = PendingIntent.getActivity(c, 9, i, PendingIntent.FLAG_NO_CREATE | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+            PendingIntent pi = PendingIntent.getActivity(c, 9, Keep.homeIntent(c), PendingIntent.FLAG_NO_CREATE | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
             if (pi == null) return;
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             if (am != null) am.cancel(pi);
@@ -181,6 +184,7 @@ final class Quit {
     static void end(Activity a) {
         Context c = a.getApplicationContext();
         try { c.stopService(new Intent(c, TsService.class)); } catch (Throwable ignored) { }
+        Keep.stop(c);
         int me = android.os.Process.myPid();
         try {
             ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);

@@ -1,6 +1,5 @@
 package com.claudecall.farida;
 
-import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -19,9 +18,16 @@ import android.webkit.WebView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -40,6 +46,35 @@ final class Diag {
     private static final ArrayDeque<String> ring = new ArrayDeque<>();
     private static final Map<String, Long> recent = new HashMap<>();   // the same line again within 10 min: not again
     static volatile long added;
+    private static File kept;   // the lines the NAS hasn't got yet (build 72: they died with her, just when they mattered)
+
+    /** at her app's first breath (App): what her last run couldn't say any more, with its time */
+    static void open(Context c) {
+        File f = new File(c.getFilesDir(), "diag.txt");
+        List<String> was = new ArrayList<>();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"))) {
+            String l; while ((l = r.readLine()) != null && was.size() < 400) if (!l.isEmpty()) was.add(l);
+        } catch (Exception ignored) { }
+        synchronized (ring) {
+            kept = f;
+            for (int i = Math.max(0, was.size() - 15); i < was.size(); i++) ring.addLast(was.get(i));
+            keep();
+        }
+    }
+    /** the file = the ring (its lock held) */
+    private static void keep() {
+        if (kept == null) return;
+        try {
+            if (ring.isEmpty()) { kept.delete(); return; }
+            StringBuilder b = new StringBuilder(); for (String l : ring) b.append(l).append('\n');
+            try (FileOutputStream o = new FileOutputStream(kept)) { o.write(b.toString().getBytes("UTF-8")); }
+        } catch (Throwable t) { Log.w(TAG, "diag keep: " + t); }
+    }
+    private static void append(String m) {
+        if (kept == null) return;
+        try (FileOutputStream o = new FileOutputStream(kept, true)) { o.write(("(" + BlackBox.hm(System.currentTimeMillis()) + ") " + m + "\n").getBytes("UTF-8")); }
+        catch (Throwable t) { Log.w(TAG, "diag append: " + t); }
+    }
 
     static String mask(String s) {
         if (s == null) return "";
@@ -66,6 +101,7 @@ final class Diag {
                 if (now - it.next().getValue() > 10 * 60_000) it.remove();
             if (ring.size() >= MAX) ring.pollFirst();
             ring.addLast(m);
+            append(m);
             added = now;
         }
         Log.w(TAG, "diag: " + m);
@@ -124,7 +160,7 @@ final class Diag {
         } catch (Throwable t) { return false; }
     }
 
-    static JSONObject dev(Activity a, boolean ready, float lux, long upSince) {
+    static JSONObject dev(Context a, boolean ready, float lux, long upSince) {
         JSONObject d = new JSONObject();
         try {
             String[] wv = webview(a);
@@ -144,6 +180,7 @@ final class Diag {
             d.put("owner", Owner.is(a) ? 1 : 0); d.put("home", isHome(a) ? 1 : 0);
             if (lux >= 0) d.put("lux", Math.round(lux));
             d.put("ready", ready ? 1 : 0); d.put("up", (System.currentTimeMillis() - upSince) / 1000);
+            int[] m = BlackBox.memory(a); d.put("mem", m[0] + "/" + m[1] + (MainActivity.here > 0 ? "" : " no face"));   // MB free / all
             try {
                 d.put("scr", Settings.System.getInt(a.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, -1) / 1000);
                 d.put("bright", (Settings.System.getInt(a.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, -1) == 1 ? "auto" : "manual")
@@ -220,7 +257,7 @@ final class Diag {
     /** One report to the NAS. → the control command it holds for her ("" = none), or null when the NAS didn't answer. */
     static int utf8(String s) { try { return s.getBytes("UTF-8").length; } catch (Exception e) { return s.length() * 3; } }
 
-    static String[] send(Activity a, boolean ready, float lux, long upSince, int ack) {
+    static String[] send(Context a, boolean ready, float lux, long upSince, int ack) {
         JSONArray errs = take();
         try {
             JSONObject o = new JSONObject();
@@ -229,6 +266,7 @@ final class Diag {
             while (utf8(body) > 7000 && errs.length() > 0) { errs.remove(0); o.put("errors", errs); body = o.toString(); }   // the NAS takes ≤ 8 KB (bytes: Arabic is 2 a letter)
             Nas.Res r = Nas.post(a, "farida/diag", body, 20000);
             if (r.code != 200) { putBack(errs); return null; }
+            synchronized (ring) { keep(); }   // the NAS has them
             JSONObject ans = new JSONObject(r.text());
             Nas.learnLan(a, ans.optString("lan", ""));   // where the NAS is on the house's Wi-Fi (never searched for away)
             JSONObject ctl = ans.optJSONObject("ctl");

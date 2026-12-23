@@ -65,16 +65,34 @@ final class Updater {
         return busy ? "go" : String.valueOf(state);
     }
 
-    static void offer(Context c, int v) {
+    static void offer(Context c, int v) { offer(c, v, false); }
+    static void offer(Context c, int v, final boolean dark) {
         if (v <= mine(c) || busy || handedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
-        if (MainActivity.screenOff || !MainActivity.interactive(c)) { state = "waits: the screen is off"; return; }   // 22.5: installing restarts her: later
+        if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; return; }   // 22.5: installing restarts her: later
         busy = true; lastTry = System.currentTimeMillis();
         final Context app = c.getApplicationContext();
         new Thread(() -> {
-            try { install(app, v); }
+            try { install(app, v, dark); }
             catch (Exception e) { state = "nas: " + e.getMessage(); Log.w(TAG, "update " + v + ": " + e); Diag.add("update " + v + " from the NAS: " + e.getMessage()); }
             finally { busy = false; hisTap = false; }
         }).start();
+    }
+
+    /** build 72 (he said Dec 23: «عشان بعد كده تشتغل كويس بالليل وانت بتطورها و ماقفلش منك»): a look with no page of hers, from
+     *  KeepService: while the screen is off on the charger, or when her face can't stay up. The new build installs in the
+     *  dark: no light, no sound, and she stays asleep until he turns the screen on (22.5 holds). Only as the device
+     *  owner: otherwise Android would light the screen with its question. */
+    static void night(Context c) {
+        final Context app = c.getApplicationContext();
+        if (busy) return;
+        boolean dark = !MainActivity.interactive(app);
+        if (dark && (!Owner.is(app) || !Keep.plugged(app))) return;
+        try {
+            Nas.Res r = Nas.fetch(app, "farida/home.json", 15000, false);
+            if (r.code != 200) return;
+            int v = new org.json.JSONObject(r.text()).optInt("app", 0);
+            if (v > mine(app)) offer(app, v, true);
+        } catch (Exception e) { Log.w(TAG, "night look: " + e); }
     }
 
     static final String RAW = "https://raw.githubusercontent.com/AhmedTarekHasanSaber/claude-call/main/dist/";
@@ -91,7 +109,11 @@ final class Updater {
         new Thread(() -> {
             try {
                 Nas.Res r = Nas.fetch(app, "farida/home.json", 15000, false);
-                if (r.code == 200) return;   // the NAS is there: its home.json carries her new build (the page asks)
+                if (r.code == 200) {   // the NAS is there: its home.json carries her new build (the page asks too; build 72: a broken page can't keep it away)
+                    int nv = new org.json.JSONObject(r.text()).optInt("app", 0);
+                    if (nv > mine(app)) offer(app, nv);
+                    return;
+                }
                 HttpURLConnection h = (HttpURLConnection) new URL(RAW + "farida-version.json?t=" + System.currentTimeMillis() / 60000).openConnection();
                 h.setConnectTimeout(10000); h.setReadTimeout(20000); h.setUseCaches(false);
                 if (h.getResponseCode() != 200) { h.disconnect(); return; }
@@ -103,7 +125,7 @@ final class Updater {
                 String sha = j.optString("sha256", "").toLowerCase();
                 if (v <= mine(app) || v == badGit || busy || handedLately(app, v)) return;
                 busy = true;
-                try { fetchAndInstall(app, v, RAW + "farida.apk", sha); }
+                try { fetchAndInstall(app, v, RAW + "farida.apk", sha, false); }
                 catch (Exception e) {
                     state = "git: " + e.getMessage();
                     Log.w(TAG, "update " + v + " from GitHub: " + e); Diag.add("update " + v + " from GitHub: " + e.getMessage());
@@ -114,10 +136,10 @@ final class Updater {
         }).start();
     }
 
-    static void install(Context c, int v) throws Exception {
+    static void install(Context c, int v, boolean dark) throws Exception {
         String base = Nas.base(c);
         if (base.isEmpty()) throw new Exception("no NAS");
-        fetchAndInstall(c, v, base + "/farida/app.apk", "");
+        fetchAndInstall(c, v, base + "/farida/app.apk", "", dark);
     }
 
     static File file(Context c, int v) { return new File(c.getFilesDir(), "update-" + v + ".apk"); }
@@ -135,7 +157,7 @@ final class Updater {
     }
 
     /** url → a file of hers (resumed where it stopped), its sha256 checked, then the installer. */
-    static void fetchAndInstall(Context c, int v, String url, String sha) throws Exception {
+    static void fetchAndInstall(Context c, int v, String url, String sha, boolean dark) throws Exception {
         File f = file(c, v);
         String headerSha = download(url, f);
         if (sha.isEmpty()) sha = headerSha;
@@ -145,7 +167,7 @@ final class Updater {
         // minute and a half (20 min at most; his own tap on her build number doesn't wait), and never lights a dark screen
         long t0 = System.currentTimeMillis();
         while (!hisTap && MainActivity.talkedWithin(90 * 1000) && System.currentTimeMillis() - t0 < 20 * 60 * 1000) { state = "waits: she is talking"; Thread.sleep(3000); }
-        if (MainActivity.screenOff || !MainActivity.interactive(c)) { state = "waits: the screen is off"; lastTry = 0; return; }   // the file stays: at the next look it only has to be installed
+        if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; lastTry = 0; return; }   // the file stays: at the next look it only has to be installed
         state = "install " + v;
         installFile(c, v, f);
         prefs(c).edit().putInt("upd_v", v).putLong("upd_t", System.currentTimeMillis()).apply();
@@ -205,6 +227,7 @@ final class Updater {
             // AutoTap answers the installer's «تثبيت» only for this: her own build v, handed over just now
             prefs(c).edit().putInt("ask_v", v).putLong("ask_t", System.currentTimeMillis()).commit();
             AutoTap.tapState = AutoTap.keepOn(c);
+            BlackBox.why("an update to " + v);
             Intent done = new Intent(c, UpdateReceiver.class);
             int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             s.commit(PendingIntent.getBroadcast(c, id, done, fl).getIntentSender());

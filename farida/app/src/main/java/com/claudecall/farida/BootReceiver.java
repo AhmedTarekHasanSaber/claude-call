@@ -22,13 +22,10 @@ public class BootReceiver extends BroadcastReceiver {
                 || "android.intent.action.QUICKBOOT_POWERON".equals(act)) Quit.clear(c, "a restart");
         else if (Quit.closed(c)) return;   // (it is exported: any other broadcast doesn't open her while he closed her)
         Owner.home(c);   // her HOME for good again (a factory-fresh update path can't drop it)
-        Intent a = new Intent(c, MainActivity.class);
-        a.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        try { c.startActivity(a); } catch (Exception e) {
-            // not allowed from here: the HOME intent (she is the home screen, so Android shows her)
-            try { Intent h = new Intent(Intent.ACTION_MAIN); h.addCategory(Intent.CATEGORY_HOME); h.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(h); }
-            catch (Exception ignored) {}
-        }
+        // build 72 (Dec 23, «شوف بتقفل لوحدها ليه»): opened by name she was an app over the tablet's launcher, so when she fell
+        // the launcher was what stayed; as its HOME she is what Android comes back to. Keep looks again (and tries by name).
+        if (MainActivity.here == 0) Keep.open(c, false);
+        Keep.woke(c, "after " + (act.contains("REPLACED") ? "an update" : "a start of the tablet"));
         Ts.start(c);   // her Tailscale (its own process): reaches the house from outside too
     }
 }

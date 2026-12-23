@@ -54,6 +54,10 @@ final class Owner {
             home.addCategory(Intent.CATEGORY_HOME); home.addCategory(Intent.CATEGORY_DEFAULT);
             dpm.addPersistentPreferredActivity(me, home, new ComponentName(a, MainActivity.class));
             dpm.setGlobalSetting(me, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "7");   // AC, USB and wireless
+            // build 72: no «keeps stopping» / «isn't responding» question over her face that waits for a tap nobody gives: Android closes
+            // what broke, and she comes back (Keep.java)
+            if (Build.VERSION.SDK_INT >= 28) try { dpm.addUserRestriction(me, android.os.UserManager.DISALLOW_SYSTEM_ERROR_DIALOGS); }
+            catch (Throwable t) { Diag.add("owner error dialogs: " + t); }
             // Dec 20 he said: her screen at full brightness ALWAYS, never dark while her app is open (even asleep; her
             // sleep is drawn in the page): no adaptive brightness to dim her, brightness at the top, and no early screen-off
             if (Build.VERSION.SDK_INT >= 28) {

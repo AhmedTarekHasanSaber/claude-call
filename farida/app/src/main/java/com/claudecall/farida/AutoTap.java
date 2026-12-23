@@ -75,6 +75,7 @@ public class AutoTap extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         connected = true; tapState = "on";
+        try { Keep.woke(this, "Android started her helper"); } catch (Throwable t) { Log.w(TAG, "keep: " + t); }   // build 72
         // switched on (by the NAS, by her keepOn, by hand) while the installer's question is already up: a dialog that
         // just sits there sends no more events, so look once now
         if (waiting(this)) { tries = 0; ui.removeCallbacks(look); ui.postDelayed(look, 500); }
