@@ -20,6 +20,8 @@
   // an offer, or «حاجة تانية؟»: a question to him about what SHE could do next
   const DO1 = "(?:اعمل|اقول|احكي|ارسم|اشغل|اجيب|اساعد|اوري|اغني|افتح|ادور|انادي|اعرض)";
   const OFFER = [/ (?:تحب|تحبي|تحبوا|تحبني|تحبيني) /, new RegExp(" (?:عايز|عايزه|عايزين|عايزني|عايزاني|عاوز|عاوزه|محتاج|محتاجه|محتاجين|نفسك|حابب|حابه) (?:\\S+ ){0,4}(?:" + DO1 + "|العب|نلعب|اعرف)\\S* "), new RegExp(" " + DO1 + "\\S*ك(?:م|ي|و)? (?:\\S+ ){0,5}$"), / (?:حاجه|خدمه|سؤال) (?:تاني|تانيه|غيره|غيرها) /, / (?:اقدر|ممكن) (?:اساعد|اعمل)\S* /];
+  const MORE = /^(?:كمان|تاني|تانيه|غيرها|نكته|حدوته|فزوره|قصه|حكايه)$/;   // «… أقولك واحدة كمان؟» is hers, whoever spoke before it
+  const ASKS = /^و?(?:تحب|تحبي|تحبوا|تحبني|تحبيني|عايزني|عايزاني|عاوزني|عاوزاني)$/, MINE = new RegExp("^" + DO1 + "\\S*$");
   // … and without a question mark: «قوليلي لو احتاجتي حاجة تانية», «أنا هنا لو عوزت حاجة», «لو تحب ممكن أشغلك…»
   const NEED = [new RegExp(" ف?لو (?:تحب|تحبي|تحبوا|عايز|عايزه|عايزين|عاوز|حابب|حابه) (?:\\S+ ){0,3}" + DO1 + "\\S*ك(?:م|ي|و)? "), / لو (?:احتاج|احتج|محتاج|عوز|عايز|عاوز|حبيت|حابب)\S* (?:\S+ )*(?:حاجه|مساعده|شي|مني) (?:\S+ )*(?:تاني|تانيه|قولي|قوليلي|قوللي|قول|ناديني|ناديلي|كلميني|كلمني|انا هنا|موجوده|عينيا|عنيا|معاكي|معاك) /, / (?:قولي|قوليلي|قوللي|قولي لي|ناديني|كلمني|كلميني|انا هنا|انا موجوده) (?:\S+ ){0,2}لو (?:احتاج|احتج|محتاج|عوز|عايز|عاوز|حبيت|حابب)/, / (?:تحت امرك|في خدمتك) (?:في |لو )/, / (?:اي وقت|اي حاجه) (?:تحتاج|تحبي|تعوز|تعوزي|تاني)/];
   // a tool's call read aloud instead of called: «<play game="xo"/>», «show_screen(name=…)», «{"do": …»
@@ -49,10 +51,21 @@
       }
       return -1;
     }
+    /** «تحب أقولك على وصفات حلوة»: an offer wherever it begins, with a question mark or not (somebody says it in what she tells: left) → where it begins, or -1 */
+    function offerAt(t) {
+      const l = []; const re = /\S+/g; let m; while ((m = re.exec(t))) l.push({ i: m.index, raw: m[0], w: bare(m[0]) });
+      for (let k = 0; k + 1 < l.length; k++) {
+        if (!ASKS.test(l[k].w)) continue; const n = /^(?:اني|انا|ان|بقي)$/.test(l[k + 1].w) ? k + 2 : k + 1; if (!l[n] || !MINE.test(l[n].w)) continue;
+        let from = k; while (from > 0 && /^(?:طب|طيب|بس|و|ولا|لو|هل)$/.test(l[from - 1].w)) from--;
+        if (SAYS.test(" " + l.slice(Math.max(0, from - 9), from).map((x) => x.w).join(" ") + " ") && !l.slice(n + 1, n + 5).some((x) => MORE.test(x.w))) continue; return l[from].i;
+      }
+      return -1;
+    }
     function judge(now) {
       const t = a.text, h = said(), code = CODE.exec(t); a.wait = false; if (code) return hit("code", code.index);
       if (!yes(o.bye) && !LEAVES.test(h)) { const i = byeAt(t, now); if (i >= 0) return hit("bye", i); if (i === -2) a.wait = true; }
       if (yes(o.tools) || count(t) > 32) return;   // a list to choose from, a game: her question belongs to it; a long answer: she may ask
+      const j = PLAY.test(h) ? -1 : offerAt(t); if (j >= 0) return hit("offer", j);
       const i = last(t), f = flat(t.slice(i)); if (i && SAYS.test(flat(t.slice(Math.max(0, i - 60))))) return;
       if (NEED.some((x) => x.test(f))) return hit("offer", i); if (i && TALE.test(h)) return;
       if (/[؟?]\s*$/.test(t) && !PLAY.test(h) && OFFER.some((x) => x.test(f))) return hit("offer", i);

@@ -325,6 +325,26 @@ it("a goodbye nobody said to her is never heard, the rest of her answer is", onl
   const h = W.partsHeard(s.to); ok(h[0] > 1450, "what comes before it is heard whole: " + h); ok(!h[1], "not a sound of the goodbye: " + h); same(W.S.tails, 1, "counted");
   same(W.S.live && W.S.live.sources.length, 0, "nothing left on the speaker"); same(W.S.tr.map((x) => x.r + ":" + String(x.t).trim()).slice(-1), ["she:العفو يا باشا، على إيه بس."], "and not kept as said: " + JSON.stringify(W.S.tr)); same(W.S.state, "open", "she stays with him"); ok(W.S.live && !W.S.live.busy, "her turn is over");
 })), ["words"]);
+it("a goodbye with no stop after it, and her turn is over at once: still not heard, asked again once", async () => {
+  const W = await home(); W.keep = true; let k = 0; W.G.answer = () => { k++; return k === 1 ? { words: "مع السلامة", ms: 900, sec: .4 } : { ms: 900, say: [["العفو يا حبيبي.", 1100]] }; };
+  const s = call(W, "فريدة خلاص شكرا", 1300, -30, { sure: true }); await W.run(9000); same(W.G.turns.length, 2, "asked twice, not three times: " + W.S.tl.join("|")); ok(!W.S.tr.some((x) => /مع السلامة/.test(x.t)), "not kept as said"); ok(W.partsHeard(s.to)[0] > 1000, "the second is heard"); same(W.S.waitAt, 0, "answered");
+}, ["words"]);
+it("the line beside his words: only her name, what she has to say for him, a feeling her face shows by itself", async () => {
+  for (const [said, want] of [["يا فريدة", /باسمك بس/], ["يا فريدة قولي لماما الأكل حلو", /ده مش طلب للبيت/], ["فريدة سلمي على تيتة", /سلّمي إنتي بصوتك/], ["فريدة قولي بحبك يا ماما", /ده مش طلب للبيت/], ["فريدة أنا زعلان النهارده", /وشك حاسس/], ["فريدة قلدي القطة", /قلّدي الصوت/], ["فريدة هو القمر بعيد", null]]) {
+    const W = await home(); call(W, said, 1300, -30, { sure: true }); await W.run(4000); const t = (W.G.turns[W.G.turns.length - 1] || {}).all || "";
+    ok(want ? want.test(t) : !/وشك|بصوتك|باسمك بس/.test(t), "«" + said + "»: " + t.slice(-260));
+  }
+}, ["words"]);
+it("«قولي لماما الأكل حلو» is hers to say: never sent to the house", async () => {
+  const W = await home(); let k = 0; W.G.answer = () => (++k > 1 ? { words: "ماشي يا باشا أهو", ms: 500, sec: 1 } : { ms: 600, tools: [{ name: "send_command", args: { command: "قولي لماما إن الأكل حلو" } }], sec: 0 }); W.G.toolBack = (fr) => { W.back = JSON.stringify(fr); return { words: "يا ماما الأكل حلو أوي", ms: 500, sec: 1 }; };
+  call(W, "فريدة قولي لماما إن الأكل حلو", 1500, -30, { sure: true }); await W.run(8000); same(W.N.posts.filter((p) => /farida\/cmd/.test(p.u)).length, 0, "not sent"); ok(/مش للبيت/.test(W.back || ""), "told: " + W.back); ok(W.aloud().n > 0, "she says it");
+}, ["words"]);
+it("nothing but goodbyes from her, three times: she isn't asked a fourth time, and his next words are answered at once", async () => {
+  const W = await home(); W.keep = true; W.G.answer = () => ({ ms: 1100, say: [["مع السلامة", 600]] });
+  const s = call(W, "فريدة العبي معايا أشكال بوشك", 1500, -30, { sure: true }); await W.run(9000); ok(W.partsHeard(s.to).every((x) => !x), "none of them is heard: " + JSON.stringify(W.partsHeard(s.to)) + " " + W.S.tl.join("|") + " " + W.G.turns.map((t) => t.text || JSON.stringify(t)).join(" ## ").slice(-700)); const n = W.G.turns.length;
+  W.G.answer = () => ({ words: "أيوه يا باشا، القمر بعيد أوي.", ms: 900, sec: 1.4 }); const t = W.say("هو القمر بعيد", 1100, -28); await W.run(6000);
+  ok(W.G.turns.length > n, "asked"); ok(W.aloud(t.to).n > 0, "and heard: " + W.S.tl.join("|")); same(W.S.waitAt, 0, "nothing is waited for");
+}, ["words"]);
 it("a goodbye after his own goodbye is hers to say", only2([[["مع السلامة يا باشا.", 1300]]], T("فريدة مع السلامة", (W, s) => { const h = W.partsHeard(s.to); ok(h[0] > 1200, "heard: " + h); same(W.S.tails || 0, 0, "nothing cut"); })), ["words"]);
 it("nothing but a goodbye: not a sound, asked again at once with his own words", only2([[["مع السلامة!", 800]], [["العفو يا حبيبي.", 1100]]], T("فريدة خلاص شكرا", (W, s) => {
   const t = W.G.turns; same(t.length, 2, "asked twice: " + t.map((x) => x.all.slice(-60)).join(" | ")); ok(/ومحدش قال مع السلامة/.test(t[1].all) && /خلاص شكرا$/.test(t[1].all), "with why, and his words last");

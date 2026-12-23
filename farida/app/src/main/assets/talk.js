@@ -567,6 +567,10 @@
     const handle0 = live._handle.bind(live);
     live._handle = (m) => {
       const sc = m.serverContent;
+      if (sc && sc.turnComplete && !live.old && !live.skip && live.ans && !live.ansOver && live.ans.wait) {   // her last words were waited for: now they are known
+        const u = live.ans.to, k = u ? u.tailN || 0 : -1; live.ans.settle();
+        if (live.ans.bad && reads(live, "", true, true) && live.ans.hush) { live.skip = true; if (!u || (u.tailN || 0) === k) live.asked = false; }   // (not asked again: nothing of hers is on its way, his next words are a plain ask)
+      }
       if (m.toolCall && !live.old) live.skip = false;
       if (!live.old && (m.toolCall || (sc && (sc.modelTurn || sc.outputTranscription || (sc.turnComplete && !live.skip))))) live.got = Date.now();   // a sign of the answer she was asked for (what is left of a cut one isn't)
       if (sc && sc.interrupted) live.skip = true;
@@ -601,7 +605,7 @@
     live.ans.to = u && u.asked && !u.at1 ? u : null; return live.ans;   // (to = the words of his that this one answers; not a note she speaks about by herself)
   }
   /** a piece of her writing, before its sound → true: not to be kept, it won't be heard */
-  function reads(live, txt, later) {   // (later: no word came for a quarter of a second, so what she just wrote was the end)
+  function reads(live, txt, later, done) {   // (later: no word came for a quarter of a second, so what she just wrote was the end; done: Google's turn is over too)
     if (live.old) return false; const a = answerOf(live); if (a.pass) return false; if (a.bad && !later) return true;
     if (!later) a.word(txt); if (!a.bad) { clearTimeout(live.settleT); if (a.wait) live.settleT = setTimeout(() => { if (S.live === live && live.ans === a && !live.ansOver) { a.settle(); if (a.bad) reads(live, "", true); } }, 250); return false; }
     clearTimeout(live.settleT); const u = a.to, why = a.bad.why, first = a.text.slice(0, a.text.length - txt.length), drop = (t) => (first && t.endsWith(first) ? t.slice(0, t.length - first.length) + a.bad.kept : t);
@@ -610,7 +614,7 @@
     const z = S.tr[S.tr.length - 1]; if (z && z.r === "she") { z.t = drop(String(z.t || "")); if (!z.t.trim()) S.tr.pop(); }
     if (!a.bad.all) { cutTail(live); return true; }
     a.hush = true; S.held = []; for (const s of live.sources) { try { s.stop(); } catch (e) {} } live.sources = []; live.nextTime = 0;
-    if (u && (u.tailN || 0) < 2) { u.tailN = (u.tailN || 0) + 1; S.waitAt = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0; put(live, BACK[why] + u.asked, true); }
+    if (u && (u.tailN || 0) < 2) { u.tailN = (u.tailN || 0) + 1; S.waitAt = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0; put(live, BACK[why] + u.asked, !done); }
     return true;
   }
   /** what is already on its way to the speaker stops where the unwanted words begin */
@@ -947,7 +951,7 @@
     const nt = takeNotes(), over = !!(live.asked || live.busy); S.held = []; live.doneSoon = false; goOn(live, true);
     live.asked = true; S.msgs0 = live.msgs || 0; if (!soon) { S.waitAt = Date.now(); if (!S.waitReal) S.waitReal = S.waitAt; } tl(soon ? "soon" : "ask");
     // the very same words broke Google's line 6 times of 6 (Dec 23, «أنا زعلانة»: 1011), anything else around them never did
-    put(live, (nt ? nt + "\n\n" : "") + (lookAsked(u, txt) || sureLine(txt)) + (S.brokeOn && sameWords(S.brokeOn, txt) ? "(الخط قطع لحظة ورجع. ردّي على آخر حاجة اتقالتلك عادي:)\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt), over);
+    put(live, (nt ? nt + "\n\n" : "") + beside(u, txt) + (S.brokeOn && sameWords(S.brokeOn, txt) ? "(الخط قطع لحظة ورجع. ردّي على آخر حاجة اتقالتلك عادي:)\n\n" : "") + (u.first && S.openWhy === "her name" ? nameRight(txt) : txt), over);
   }
   /** nobody spoke in it (a cough, a door, a laugh): she goes on as if nothing was */
   function nothingSaid(u, live) {
@@ -2145,6 +2149,11 @@
   }
   /** what the tablet knows for certain about his question, or the one line of what to do for it (sure.js), before his words */
   const sureLine = (txt) => { const l = window.FaridaSure ? FaridaSure.of(txt) : ""; if (l) S.sures = (S.sures || 0) + 1; return l ? l + "\n\n" : ""; };
+  /** the one line that goes before his words: only her name was said; a look he asked for; what she has to say or do for it; a feeling her face shows by itself */
+  function beside(u, txt) {
+    const w = nameRight(txt).replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x && x !== "يا"); if (w.length && w.every(nameIn)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
+    const l = lookAsked(u, txt); return (l && !/^\(وشك حاسس/.test(l) ? "" : sureLine(txt)) || l;
+  }
   function makeFaces(style) {
     const seq = FACES[style] || FACES.funny, F = window.Face;
     if (!F) return { result: "وشك مش جاهز دلوقتي." };
@@ -2271,6 +2280,7 @@
       const mine = tabletAsk(c);
       if (mine === "make_faces") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: her face"); if (Date.now() - (S.lookAt || 0) > 6000 && !lookAsked({}, c)) makeFaces("funny"); return { result: "وشك بيعملها دلوقتي. قولي معاها جملة صغيرة وبس، وماتقوليش «بعته»." }; }
       if (mine && mine !== "cartoon" && mine !== "tv_cameras") { S.notSent = (S.notSent || 0) + 1; log("send_command kept: " + mine); return { result: "ماتبعتيش ده للبيت: ده على التابلت وإنتي اللي بتعمليه. نادي " + (OWN[mine] || mine) + " دلوقتي على طول، وماتقوليش «بعته»." }; }
+      if (window.FaridaSure && FaridaSure.told(c) && S.cur && FaridaSure.told(S.cur.asked)) { S.notSent = (S.notSent || 0) + 1; log("send_command kept: hers to say"); return { result: "ده مش للبيت ومااتبعتش: قوليه إنتي بصوتك دلوقتي للي بيقصدوه، كأنه واقف قدامك." }; }
       if (fv.sameRequest(S.sentCmds, c)) return fv.CMD_DUP;
       const id = uuid(), said = S.ownerSaid.trim().replace(/\s+/g, " ");
       try { await nasPost("farida/cmd", { id: id, text: c, said: said }, 15000); }
