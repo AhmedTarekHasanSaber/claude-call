@@ -4902,6 +4902,7 @@ NAME_RULES = [(re.compile(p, re.I), n) for p, n in [
     (r"github", "GitHub"),
     (r"netskope", "Netskope (برنامج شغل بيعدّي نت اللابتوب)"),
     (r"docker", "Docker (تحديثات الـ NAS)"),
+    (r"npmjs|yarnpkg", "npm (تحميلات برامج للمطورين)"),
     (r"synology|quickconnect", "Synology"),
     (r"microsoft|msedge|office|(^|\.)live\.com|bing|msn\.com|azure|windows|msft", "Microsoft (حاجات تانية)"),
     (r"google|gstatic|1e100|googleapis|doubleclick|ggpht", "Google (حاجات تانية)"),
@@ -5038,15 +5039,25 @@ def _ip_names(ips, dns):
     except OSError: pass
     return {ip: _ipn.get(ip, ["", "", "", 0]) for ip in ips}
 
+# Dec 23 (he said the top of «البرامج» says nothing: «Google (حاجات تانية)» 28 GB…; the usage-why probe showed why):
+# Google's video caches answer with a reverse name like «lclhra-az-in-f3.1e100.net» / «pnlhra-…» (the «lc» / «pn» / «nc»
+# edge nodes that serve googlevideo, i.e. YouTube), while its front doors are «lhr48s06-in-f6…»; Teams' calls go to
+# Microsoft's 52.112.0.0/14 and 52.122.0.0/15 relays (0.9 GB on the work laptop a day, shown as «Microsoft»)
+GVIDEO_PTR = re.compile(r"^(lc|pn|nc)[a-z]{3,6}-[a-z]{2}-in-f\d+\.1e100\.net\.?$", re.I)
+TEAMS_NETS = ("52.112.", "52.113.", "52.114.", "52.115.", "52.122.", "52.123.")
+
 def _label(n):
     dn, ptr, own = n[0], n[1], n[2]
-    for text in (dn, ptr, own):
+    if ptr and GVIDEO_PTR.match(ptr): return "YouTube"
+    for i, text in enumerate((dn, ptr, own)):
         for r, lab in NAME_RULES:
-            if text and r.search(text): return lab
-    if dn:
-        p = dn.lower().split(".")
-        two = len(p) >= 3 and (p[-2] in ("com", "gov", "edu", "org", "net", "co", "ac", "sci") or len(p[-2]) <= 2)
-        return ".".join(p[-3:] if two else p[-2:])   # a site we have no plain name for: its own name (e.g. example.com)
+            # a big network's name on the reverse name / the owner never beats a real DNS name (Dec 23: registry.npmjs.org
+            # on Cloudflare's addresses was «Cloudflare (مواقع كتير)»)
+            if text and r.search(text) and not (dn and i > 0 and lab in GENERIC_LABELS): return lab
+        if i == 0 and dn:
+            p = dn.lower().split(".")
+            two = len(p) >= 3 and (p[-2] in ("com", "gov", "edu", "org", "net", "co", "ac", "sci") or len(p[-2]) <= 2)
+            return ".".join(p[-3:] if two else p[-2:])   # a site we have no plain name for: its own name (e.g. example.com)
     if own: return "مش معروف (" + own.split()[0][:24] + ")"
     return "مش معروف"
 
@@ -5055,6 +5066,36 @@ _gh = {"nets": None, "at": 0}
 GH_SEEN = "/data/github_addrs.json"
 GH_HOSTS = ("github.com", "codeload.github.com", "api.github.com", "raw.githubusercontent.com", "objects.githubusercontent.com",
             "release-assets.githubusercontent.com", "ghcr.io", "pkg-containers.githubusercontent.com")
+
+def usage_relabel_1223_once():
+    """Dec 23: what the new rules name (Google's video caches → YouTube, Teams' relays, npm) moves out of the unclear names
+    for the days whose addresses are kept (`gip`, 3 days). Never adds bytes."""
+    mark = "/data/usage_relabel_1223"
+    if os.path.exists(mark): return
+    time.sleep(90)
+    try: u = json.load(open(USAGE_NAMES)); ipn = json.load(open(IP_NAMES))
+    except (OSError, ValueError): return
+    moved = {}
+    for day, macs in (u.get("gip") or {}).items():
+        for mac, ips in macs.items():
+            labs = u.get("days", {}).get(day, {}).get(mac)
+            if not labs: continue
+            for ip in list(ips):
+                n = ipn.get(ip) or ["", "", "", 0]
+                new = _label(n)
+                if new == "Microsoft (حاجات تانية)" and ip.startswith(TEAMS_NETS): new = "Microsoft Teams"
+                old = next((o for o, k in (("Google (حاجات تانية)", "YouTube"), ("Microsoft (حاجات تانية)", "Microsoft Teams"),
+                                           ("Cloudflare (مواقع كتير)", None)) if (k == new) or (k is None and new not in GENERIC_LABELS and not _unclear(new) and "cloudflare" in (n[2] or "").lower())), None)
+                if not old or new == old: continue
+                b = min(ips[ip], labs.get(old, 0))
+                if b <= 0: continue
+                labs[old] -= b; labs[new] = labs.get(new, 0) + b; moved[new] = moved.get(new, 0) + b
+                del ips[ip]
+                if labs.get(old, 1) <= 1e5: labs.pop(old, None)
+    with open(USAGE_NAMES + ".tmp", "w") as f: json.dump(u, f, ensure_ascii=False)
+    os.replace(USAGE_NAMES + ".tmp", USAGE_NAMES)
+    open(mark, "w").write(json.dumps({k: round(v / 1e6) for k, v in moved.items()}))
+    diag("usage names: moved out of the unclear names " + ", ".join(f"{k} {v / 1e6:.0f} MB" for k, v in moved.items()))
 
 def github_relabel_once():
     """Dec 16 «github يظهر باسمه مش مايكروسوفت»: the last days' bytes on GitHub's addresses that were counted as
@@ -5129,6 +5170,7 @@ def _flows_record(flows_txt, ip2mac):
     per, ips, ev = {}, {}, {}
     for lan, ip, b in rows:
         mac = ip2mac.get(lan, lan); lab = _label(names.get(ip, ["", "", "", 0]))
+        if lab == "Microsoft (حاجات تانية)" and ip.startswith(TEAMS_NETS): lab = "Microsoft Teams"
         if _unclear(lab) and _in_github(ip): lab = "GitHub"   # GitHub sits on Microsoft's addresses (Dec 15: 413 MB «Microsoft (other)» on the NAS)
         per.setdefault(mac, {}); per[mac][lab] = per[mac].get(lab, 0) + b
         if lab not in RULE_LABELS: ev.setdefault(lab, names.get(ip, ["", "", "", 0])[:3] + [ip])
@@ -13631,6 +13673,7 @@ if __name__ == "__main__":
     threading.Thread(target=remix_silent_once, daemon=True).start()
     threading.Thread(target=remix_black_once, daemon=True).start()
     threading.Thread(target=github_relabel_once, daemon=True).start()   # Dec 16: GitHub by its name
+    threading.Thread(target=usage_relabel_1223_once, daemon=True).start()   # Dec 23: Google video → YouTube, Teams, npm
     threading.Thread(target=clip1600_probe_once, daemon=True).start()   # Dec 16: Cam3 drops in the 16:00 clip   # Dec 16: 06:53 / 07:04 had no sound   # Dec 16: its failed sync retried all day   # Dec 14: whasync all day
     threading.Thread(target=problems_autofix, daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(150), _blocks_merge()), daemon=True).start()   # Dec 12: Drive on the Mac and on the house

@@ -3113,3 +3113,27 @@ class LineRunout(unittest.TestCase):
         self.assertIn("مفيش أيام كفاية", agent._line_runout(ln, {"2026-12-20": 1e9}, td))
         self.assertIsNone(agent._line_runout({**ln, "role": "standby"}, {"2026-12-19": 1e8, "2026-12-20": 1e8}, td))
         self.assertIsNone(agent._line_runout({**ln, "left_gb": None}, days, td))
+
+
+class ClearerUsageNames(unittest.TestCase):
+    """Dec 23 «ال TOP 4 اصلا مش واضحين … ابذل مجهود اكبر فتصنيف الاستهلاك»: what the usage-why probe found."""
+    def test_google_video_caches_are_youtube(self):
+        self.assertEqual(agent._label(["", "lclhra-az-in-f3.1e100.net", "GOOGLE Google LLC", 0]), "YouTube")
+        self.assertEqual(agent._label(["", "pnlhra-aa-in-f1.1e100.net", "", 0]), "YouTube")
+        self.assertEqual(agent._label(["", "lcfraa-by-in-f4.1e100.net", "GOOGLE Google LLC", 0]), "YouTube")
+        # Google's front doors stay Google (they are search, maps, apis… too)
+        self.assertEqual(agent._label(["", "lhr48s06-in-f6.1e100.net", "GOOGLE Google LLC", 0]), "Google (حاجات تانية)")
+
+    def test_a_dns_name_beats_the_network_owner(self):
+        self.assertEqual(agent._label(["registry.npmjs.org", "", "CLOUDFLARENET Cloudflare, Inc.", 0]), "npm (تحميلات برامج للمطورين)")
+        self.assertEqual(agent._label(["files.example.org", "", "CLOUDFLARENET Cloudflare, Inc.", 0]), "example.org")
+        self.assertEqual(agent._label(["", "", "CLOUDFLARENET Cloudflare, Inc.", 0]), "Cloudflare (مواقع كتير)")
+        self.assertEqual(agent._label(["rr3---sn-x.googlevideo.com", "", "GOOGLE", 0]), "YouTube")
+
+    def test_teams_relays_by_address(self):
+        names = {"52.112.164.148": ["", "", "MSFT Microsoft Corporation", 0], "52.96.1.1": ["", "", "MSFT Microsoft Corporation", 0]}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(agent, "USAGE_NAMES", os.path.join(d, "un.json")), \
+                mock.patch.object(agent, "_ip_names", lambda ips, dns: names):
+            per, _ = agent._flows_record("192.168.3.5 52.112.164.148 9000000\n192.168.3.5 52.96.1.1 1000000\n==dns\n", {"192.168.3.5": "aa"})
+        self.assertEqual(per["aa"].get("Microsoft Teams"), 9000000)
+        self.assertEqual(per["aa"].get("Microsoft (حاجات تانية)"), 1000000)

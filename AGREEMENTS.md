@@ -323,6 +323,13 @@ Rules for whoever changes this project (a person or Claude):
 - A switch «الأجهزة / البرامج» in the usage page (he said Dec 23 «عايز زرار يخليني اعمل سويتش بين استهلاك الاجهزه و ال apps»):
   «البرامج» sums every device's items by name for the chosen period (biggest first, «لسه مش متصنف» last); a tap shows
   which devices used it, each with «اوقفه». The choice is kept (`localStorage useView`). Test: `uschart_ui.js`.
+- Clearer usage names (he said Dec 23 «ال TOP 4 اصلا مش واضحين … ابذل مجهود اكبر فتصنيف الاستهلاك»): measured first
+  (`usage_why_probe_once`, `house diag usage_why`): of 11 GB unclear in 2 days, 4.5 GB were Google addresses, mostly its
+  video caches (reverse names «lclhra-…/pnlhra-…-in-fN.1e100.net») = YouTube (`GVIDEO_PTR`); 0.9 GB a day of
+  «Microsoft» on the work laptop = Teams' relays 52.112/14, 52.122/15 (`TEAMS_NETS`); registry.npmjs.org was named by its
+  network («Cloudflare») — a real DNS name now beats a big network's owner. The last 3 days moved once
+  (`usage_relabel_1223_once`); older days keep their names. Still unclear: a rented server at Limestone Networks (1.4 GB on
+  the Macbook, the router calls it «Web File Transfer»), Netutils (0.7 GB on the Dynabook). Tests `ClearerUsageNames`.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم
