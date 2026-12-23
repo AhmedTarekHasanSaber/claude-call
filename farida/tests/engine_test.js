@@ -373,6 +373,12 @@ it("called «يا فريدة» she never stays quiet: told once to answer; with 
   const s = call(W, "يا فريدة بابا نايم", 1300, -30, { sure: true }); await W.run(6000); ok(/ده ليكي/.test(W.back || ""), "told: " + W.back); ok(W.aloud(s.to).n > 0, "she answers"); same(W.S.quietN || 0, 0, "not counted as quiet");
   const n = W.aloud(s.to).last; W.say("هات المفتاح من على الترابيزة", 1400, -31); await W.run(5000); same(W.aloud(n + 1).n, 0, "their own talk: her silence stands");
 }, ["words"]);
+it("«كمان» and «وطيه شوية» after «علي صوتك» turn her own voice, not the house's (24.43)", async () => {
+  const W = await home(); let at = 40, calls = []; W.win.FaridaNative = Object.assign(W.win.FaridaNative || {}, { loud: (n) => { if (n) { const was = at; at = Math.max(10, Math.min(100, at + n * 20)); calls.push(n); return at + "/" + was; } return at + "/" + at; } });
+  W.G.answer = () => ({ words: "حاضر، كده يا باشا.", ms: 900, sec: 1.2 }); call(W, "يا فريدة علي صوتك", 1200, -30, { sure: true }); await W.run(6000); same(calls, [1], "one step");
+  W.say("كمان", 500, -28); await W.run(5000); same(calls, [1, 1], "and one more"); W.say("وطيه شوية", 700, -28); await W.run(5000); same(calls, [1, 1, -1], "back a step");
+  const n = W.G.turns.length; W.say("كمان حدوتة", 800, -28); await W.run(5000); same(calls.length, 3, "a story isn't her loudness"); ok(W.G.turns.length > n, "asked");
+}, ["words"]);
 it("a riddle: the talk waits while he thinks, and his one word is taken as the answer (24.43)", async () => {
   const W = await home(); W.G.answer = () => ({ words: "إيه الحاجة اللي ليها سنان ومابتعضش؟", ms: 900, sec: 2.4 });
   const s = call(W, "يا فريدة قوليلي فزورة", 1300, -30, { sure: true }); await W.run(6500); ok(W.G.turns.some((x) => /الفزورة دي/.test(x.all)), "she is given one: " + W.G.turns.map((x) => x.all.slice(-90)).join(" | ")); ok(W.aloud(s.to).n > 0, "heard"); await W.run(24000); same(W.S.state, "open", "still open after 24 s of thinking");

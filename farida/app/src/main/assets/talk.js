@@ -2183,7 +2183,7 @@
   const loudNow = (n) => { try { const N = window.FaridaNative; return N && N.loud ? String(N.loud(n | 0)) : ""; } catch (e) { return ""; } };
   const NAP_KEY = "faridaNap", napAt = () => { try { return +localStorage.getItem(NAP_KEY) || 0; } catch (e) { return 0; } };
   function loudAsk(u, txt) {
-    const now = !S.doubt && window.FaridaSure && FaridaSure.loud ? loudNow(0) : ""; if (!now) return 0; const t = nameRight(txt), d = FaridaSure.loud(t); if (d) return d;
+    const now = !S.doubt && window.FaridaSure && FaridaSure.loud ? loudNow(0) : ""; if (!now) return 0; const t = nameRight(txt), d = FaridaSure.loud(t, S.loudWas && Date.now() - S.loudWas.at < 60000 ? S.loudWas.d : 0); if (d) { S.loudWas = { d: d > 0 ? 1 : -1, at: Date.now() }; return d; }
     if (FaridaSure.naps && FaridaSure.naps(t) && !napAt() && parseInt(now, 10) > 25) { u.nap = true; return -1; } return 0;   // «بابا نايم»: a step lower for two hours
   }
   setInterval(() => { const at = napAt(); if (at && S.state === "idle" && Date.now() - at > 2 * 3600e3) { try { localStorage.removeItem(NAP_KEY); } catch (e) {} log("her loudness, back after the nap: " + loudNow(1)); } }, 60000);
@@ -2212,7 +2212,7 @@
   function beside(u, txt) {
     const w = nameRight(txt).replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x && x !== "يا"); if (w.length && w.every(nameIn)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
     if ((u.toLoud = loudAsk(u, txt)) && !u.nap) return loudLine(u.toLoud);
-    if ((u.toHouse = plainAsk(u, txt))) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
+    if ((u.toHouse = plainAsk(u, txt)) && !(S.loudWas = null)) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
     const l = lookAsked(u, txt); return (l && !/^\(وشك حاسس/.test(l) ? "" : sureLine(txt)) || l;
   }
   function makeFaces(style) {
