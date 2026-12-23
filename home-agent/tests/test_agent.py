@@ -108,6 +108,34 @@ class TvOnceAndBack(Base):
             agent.live_stop, agent._plan, agent.GATHER_QUIET, agent.live_start = real
             agent.EVLIVE.update(on=0, up=0, last=0, starts={}); agent.EVLIVE.pop("over", None)
             with agent.clip_lock: agent.clip_q[:] = []
+    def test_a_late_clip_of_an_event_seen_live_is_not_played(self):
+        """Dec 23 «اخر حدث اتكرر مرتين لوحده»: the live view closed at 22:51:39; Cam2's clip of 22:49:34 came at 22:52 and
+        woke the TV for its split screen. A clip whose event began while the cameras were live is not played again; a new
+        event after the live view closed still plays."""
+        now = time.time(); stops, plans = [], []
+        real = (agent.live_stop, agent._plan, agent.GATHER_QUIET, dict(agent.EVSEEN))
+        agent.live_stop = lambda why, **k: stops.append(why); agent._plan = lambda f: plans.append(f) or []; agent.GATHER_QUIET = 0
+        try:
+            agent.EVLIVE.update(on=now - 170, up=now - 150, last=now - 140, over=now - 60); agent._evlive_tick()
+            self.assertEqual(stops, ["the event is over (he saw it live)"])
+            self.meta["face_late.mp4"] = (now - 135 - agent.CLIP_PRE, now - 20, "Cam2")   # its event began 135 s ago (live then)
+            with agent.clip_lock: agent.clip_q[:] = ["face_late.mp4"]
+            agent.clip_busy.acquire()
+            try: agent._clip_round()
+            finally: agent.clip_busy.release()
+            self.assertEqual(plans, [])                                                  # not again
+            self.meta["face_new.mp4"] = (now + 5 - agent.CLIP_PRE, now + 60, "Cam3")    # someone after it closed: a new event
+            with agent.clip_lock: agent.clip_q[:] = ["face_new.mp4"]
+            real_take = agent._tv_take; agent._tv_take = lambda what: (_ for _ in ()).throw(RuntimeError("played"))
+            try:
+                agent.clip_busy.acquire()
+                try: self.assertRaises(RuntimeError, agent._clip_round)
+                finally: agent.clip_busy.release()
+            finally: agent._tv_take = real_take
+        finally:
+            agent.live_stop, agent._plan, agent.GATHER_QUIET = real[:3]; agent.EVSEEN.clear(); agent.EVSEEN.update(real[3])
+            agent.EVLIVE.update(on=0, up=0, last=0, starts={}); agent.EVLIVE.pop("over", None)
+            with agent.clip_lock: agent.clip_q[:] = []
     def test_the_live_view_closes_without_a_clip_and_after_a_restart(self):
         """Dec 22 «الكاميرات مش بترجع تقفل عالتلفزيون… حتي لو مفيش حدث»: an event with no clip kept the cameras up 6 min
         after its last start, new starts after its clip kept them up as long as they came, a restart for good."""

@@ -231,6 +231,11 @@ Rules for whoever changes this project (a person or Claude):
   (`with_album`, a copy: her list is never changed). Photos is only read: never written, renamed or merged. Counts only
   in logs. Tests: `test_album_faces.py`, `web/tests/album_ui.js`. Still to come: the tablet using the album's faces
   (asked of the farida-tablet thread).
+- **An event seen live never plays again** ✓ (Dec 23 «اخر حدث اتكرر مرتين لوحده»: the 22:48 event showed live, the live
+  view closed at 22:51:39, Cam2's clip of 22:49:34 came at 22:52 and woke the TV for its split screen). HOW: the last
+  live view's span is kept (`EVSEEN`: a minute before its mark → when it closed); a clip whose event began inside it is
+  not played (logged «its event was seen live … not again»); an event after it closed still plays. PREVENT: test
+  `test_a_late_clip_of_an_event_seen_live_is_not_played`.
 - **Her event still shows the person** (Dec 22 «حطلي اللحظه اللي فيها الشخص مش الصوره فاضيه», a photo of her
   «الكاميرا شافت حد» on the empty door): the still is the frame of the event where the cameras' eyes see the person best
   (`person_moment`, 20 frames over its from..till); eyes down or nobody sure (< 0.3) = the old moment (a second in).

@@ -3595,6 +3595,9 @@ def tvq_view():
 EVENT_START, EVENT_START_DONE = "/data/event_start.sh", "/data/event_start2.done"   # (2: the first try, Dec 15, ran past 15 min and was stopped)
 EVENT_START_TRIES = "/data/event_start.tries"
 EVLIVE = {"on": 0, "up": 0, "last": 0}
+# Dec 23 «اخر حدث اتكرر مرتين لوحده»: a camera's clip of an event he saw live came 30 s after the live view closed and
+# played again as a split screen. The last live view's span is kept: a clip whose event began in it was seen live.
+EVSEEN = {"from": 0.0, "to": 0.0}
 # Dec 16 «الفيديوهين اشتغلوا مرتين مره عالبرنامج و مره علي vlc»: an event seen live is not played again as a clip; the live
 # view closes once its clip came (the motion ended 30 s before) and no camera started for EVLIVE_TAIL s
 EVLIVE_TAIL = 30
@@ -3674,6 +3677,7 @@ def _evlive_tick():
     elif not over and now - EVLIVE["last"] > EVLIVE_NOCLIP: why = "the event is over (no clip came)"
     else: return
     on, last = EVLIVE["on"], EVLIVE["last"]
+    if EVLIVE.get("up"): EVSEEN.update({"from": on - 60, "to": now})   # what the TV showed live (a minute before its mark: as below)
     EVLIVE["on"] = 0; EVLIVE.pop("over", 0); live_stop(why)
     if "no clip" in why:   # Dec 16 «اخر كليب مش ظاهر علي ال app»: the 16:27 event went live and made no clip: cut it from memory
         threading.Thread(target=_mix_no_clip, args=(on - CLIP_PRE, min(last + EVLIVE_TAIL, on + 150)), daemon=True).start()
@@ -3766,6 +3770,12 @@ def _clip_round(replay=None):
         with clip_lock:
             first = clip_q[:MAX_TILES * 2]; clip_q.clear()
         first = _not_shown(first)
+        if not EVLIVE.get("on") and EVSEEN["to"] and time.time() - EVSEEN["to"] < 900:
+            late = [n for n in first if EVSEEN["from"] <= _clip_start(n) + CLIP_PRE <= EVSEEN["to"]]
+            if late:
+                cam_log(f"{', '.join(late)}: its event was seen live on the TV (the clip came after the live view closed), not again")
+                first = [n for n in first if n not in late]
+            if not first: return
         if EVLIVE.get("on"):   # the cameras went live on the TV when this event started: what he saw live isn't shown again
             on, up = EVLIVE.get("on") or 0, EVLIVE.get("up") or 0
             # an event that began up to a minute before the start mark is the one the live view opened for (Dec 16: its
