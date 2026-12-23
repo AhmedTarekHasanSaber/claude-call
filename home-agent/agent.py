@@ -970,6 +970,7 @@ def serve_clips(outside=False):
                     ok = _photos_hide(urllib.parse.unquote(p[len("/photos/hide/"):]))
                     return self._send(200 if ok else 400, {"ok": True} if ok else {"error": "bad id"})
                 if p.startswith("/photos/img/"):   # one downscaled photo, cached on NVMe
+                    _photos_tv["seen_at"] = time.time()   # the TV is getting photos (the watch below counts on it)
                     img = _photos_img(urllib.parse.unquote(p[len("/photos/img/"):]))
                     if img: return self._send(200, img, "image/jpeg", cache="public, max-age=86400")
                     return self._send(404, {"error": "no photo"})
@@ -8325,9 +8326,11 @@ def _photos_tv_read(ip, path):
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(path).query))
     try: ver, fail = int(q.get("tv") or 0), int(q.get("fail") or 0)
     except ValueError: ver, fail = 0, 0
-    _photos_tv.update(read_at=time.time(), ip=ip, ver=ver)
-    if fail:
-        try: cam_log(f"photos: the TV reached the album again after {fail} photos that didn't load")
+    _photos_tv.update(read_at=time.time(), seen_at=time.time(), ip=ip, ver=ver)
+    why, net = (q.get("why") or "")[:160], q.get("net") == "1"
+    if fail or why:
+        try: cam_log(f"photos: the TV reached the album again after {fail} photos that didn't load"
+                     + (f"; why it couldn't: {why}" if why else "") + (" (through the Wi-Fi network object)" if net else ""))
         except Exception: pass
 
 def _photos_list_json():
@@ -12336,6 +12339,68 @@ def _photos_tv_check():
          + f"; set again: {r[-80:]} · TV says: " + d.replace("\n", " | ")[:700])
     return True
 
+# ---- the screensaver watch (Dec 23, he said «كل يوم تبوظ … مش عايز حلول مؤقته»): it went silent again and again while
+#      the TV pinged the NAS and VLC on the same TV played the NAS's clips, so only Claude TV's own connections failed.
+#      Each earlier fix waited for things that never happened (the TV's status reads «asleep» while it dreams, so the
+#      45-min check never ran; the NAS restarts often, so «45 min since start» never came). This watch looks at the TV
+#      itself every 2 min: while OUR screensaver is on the screen it must ask for a photo every 30 s; when it hasn't for
+#      2.5 min it is broken NOW, and the NAS heals it in steps, logging why (the TV's own reasons) and which step healed:
+#        1 · the TV's view (`tv photodiag`) into the log + the app exempted again (`tv dream`)
+#        2 · a fresh app process and the screensaver started again (`tv photofix`), the fix that held every time before
+#        3 · still nothing: problem «photos-tv» with what the TV said, and step 2 again every 30 min.
+PHOTOS_QUIET = 150
+_photos_watch = {"since": 0.0, "step": 0, "at": 0.0, "why": ""}
+
+def photos_watch_tick(now=None):
+    now = now or time.time()
+    w = _photos_watch
+    st = tv("dreamstate", t=40)
+    m = dict(x.split("=", 1) for x in st.split() if "=" in x)
+    showing = (m.get("wake") == "Dreaming" and m.get("dream", "0") not in ("", "0")) or "PhotoActivity" in m.get("top", "")
+    if not showing:
+        w.update(since=0.0); return "not showing"
+    if not w["since"]: w["since"] = now
+    quiet = now - max(_photos_tv.get("seen_at", 0.0), w["since"])
+    if quiet < PHOTOS_QUIET:
+        if w["step"]:
+            names = {1: "the app exempted again", 2: "a fresh app process", 3: "a fresh app process (after the problem)"}
+            how = names.get(w["step"], "")
+            cam_log(f"photos watch: the TV is getting photos again (healed by step {w['step']}: {how})")
+            problem_ok("photos-tv", how=f"the NAS's screensaver watch: {how}",
+                       prevent="photos_watch_tick every 2 min: no photo asked for 2.5 min while ours shows = heal in steps", by="self")
+            w.update(step=0, at=0.0)
+        return "ok"
+    if w["step"] == 0:
+        d = tv("photodiag", t=60).replace("\n", " | ")[:900]
+        w["why"] = d
+        r = tv("dream")
+        cam_log(f"photos watch: the screensaver shows but no photo asked for {int(quiet)} s; TV says: {d} · exempted again: {r[-60:]}")
+        w.update(step=1, at=now); return "step 1"
+    if w["step"] == 1 and now - w["at"] >= 90:
+        r = tv("photofix", t=60)
+        cam_log(f"photos watch: still nothing; {r}")
+        w.update(step=2, at=now); return "step 2"
+    if w["step"] == 2 and now - w["at"] >= 150:
+        d = tv("photodiag", t=60).replace("\n", " | ")[:600]
+        problem("photos-tv", "صور الـ screen saver مش بتوصل للتلفزيون", "the app restarted and still asks for nothing. TV: " + d)
+        cam_log("photos watch: a fresh app didn't help either; problem photos-tv opened. TV says: " + d)
+        w.update(step=3, at=now); return "step 3"
+    if w["step"] == 3 and now - w["at"] >= 1800:
+        cam_log("photos watch: trying a fresh app again: " + tv("photofix", t=60))
+        w.update(at=now); return "step 3 again"
+    return "waiting"
+
+def photos_watch_loop():
+    time.sleep(200)
+    while True:
+        try:
+            if _tv_ping(): photos_watch_tick()
+            else: _photos_watch.update(since=0.0)
+        except Exception as e:
+            try: diag("photos watch: " + str(e)[:120])
+            except Exception: pass
+        time.sleep(120)
+
 def photos_tv_loop():
     """Every ~30 min, if the TV is reachable and has the screensaver build, re-assert the daydream (a TV restart clears
     the secure settings). Cheap and wake-safe (no key press)."""
@@ -13645,6 +13710,7 @@ if __name__ == "__main__":
     # (people_probe_once: done Dec 22: Photos keeps its people in a Postgres only the NAS password opens; not run any more)
     threading.Thread(target=photos_probe_once, daemon=True).start()   # Dec 18: find the UGREEN Photos album path for the local screensaver (`house diag photos`)
     threading.Thread(target=photos_loop, daemon=True).start()          # Dec 18: keep the photo-album manifest fresh for the TV screensaver
+    threading.Thread(target=photos_watch_loop, daemon=True).start()    # Dec 23: the screensaver shows but gets no photos = heal it now
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
     threading.Thread(target=ears_loop, daemon=True).start()
     threading.Thread(target=album_loop, daemon=True).start()   # Dec 22: faces from his album, at night

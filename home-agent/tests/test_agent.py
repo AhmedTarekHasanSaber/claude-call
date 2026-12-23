@@ -2622,6 +2622,42 @@ class PhotosScreensaver(Base):
                                 "claudecall", "tv", "PhotoShow.java"), encoding="utf-8").read()
         self.assertIn("/photos/hide/", src); self.assertIn("KEYCODE_0", src); self.assertNotIn("okKey", src)
 
+    def test_screensaver_watch_heals_in_steps_and_says_why(self):
+        # Dec 23 «كل يوم تبوظ»: while OUR screensaver shows, no photo asked for 2.5 min = broken now: the TV's reasons go
+        # to the log, then the app is exempted, then a fresh app process; a problem only if that fails; healed = ✓.
+        agent._photos_watch.update(since=0.0, step=0, at=0.0); agent._photos_tv["seen_at"] = 0.0
+        calls, logs, probs, oks = [], [], [], []
+        st = {"v": "wake=Dreaming dream=1 top=com.google.android.tvlauncher/.MainActivity"}
+        def tv(*a, **k):
+            calls.append(a[0])
+            return {"dreamstate": st["v"], "photodiag": "app lines:\nphotos fetch list.json (3): ConnectException: EPERM",
+                    "dream": "net-exempt", "photofix": "app restarted, screensaver started again"}.get(a[0], "")
+        with mock.patch.object(agent, "tv", tv), mock.patch.object(agent, "cam_log", logs.append), \
+             mock.patch.object(agent, "problem", lambda *a: probs.append(a)), \
+             mock.patch.object(agent, "problem_ok", lambda *a, **k: oks.append(a)):
+            t = 1000.0
+            self.assertEqual(agent.photos_watch_tick(t), "ok")                 # just started showing: give it time
+            self.assertEqual(agent.photos_watch_tick(t + 200), "step 1")
+            self.assertIn("EPERM", logs[-1]); self.assertIn("dream", calls)
+            self.assertEqual(agent.photos_watch_tick(t + 260), "waiting")      # 90 s between steps
+            self.assertEqual(agent.photos_watch_tick(t + 320), "step 2"); self.assertIn("photofix", calls)
+            self.assertEqual(agent.photos_watch_tick(t + 480), "step 3"); self.assertEqual(probs[0][0], "photos-tv")
+            agent._photos_tv["seen_at"] = t + 500                                # photos flow again
+            self.assertEqual(agent.photos_watch_tick(t + 520), "ok")
+            self.assertIn("healed by step 3", logs[-1]); self.assertEqual(oks[0][0], "photos-tv")
+            st["v"] = "wake=Asleep dream=1 top=x/y"                              # not on screen: never touched
+            calls.clear()
+            self.assertEqual(agent.photos_watch_tick(t + 5000), "not showing"); self.assertEqual(calls, ["dreamstate"])
+            st["v"] = "wake=Awake dream=0 top=com.claudecall.tv/.PhotoActivity"  # the fallback activity counts too
+            agent.photos_watch_tick(t + 6000)
+            self.assertEqual(agent.photos_watch_tick(t + 6200), "step 1")
+
+    def test_the_tv_says_why_it_couldnt(self):
+        logs = []
+        with mock.patch.object(agent, "cam_log", logs.append):
+            agent._photos_tv_read("10.0.0.9", "/photos/list.json?tv=17&fail=0&why=java.net.ConnectException%3A+EPERM&net=1")
+        self.assertIn("why it couldn't: java.net.ConnectException: EPERM", logs[0]); self.assertIn("network object", logs[0])
+
     def test_downscale_writes_one_frame(self):
         # Dec 20: a JPEG with a second frame inside made ffmpeg's image2 fail («Cannot write more than one file») and a
         # good photo was dropped as bad. One frame only.

@@ -686,6 +686,21 @@ Rules for whoever changes this project (a person or Claude):
     saver»): the key is 0 (`KEYCODE_0` / `NUMPAD_0`), ONE press hides the photo, and the screensaver stays (both down and
     up consumed, `PhotoShow.blockKey`); OK is back to leaving at once, like every other key. Checked live on TV 15 first:
     «photos: he hid a photo on the TV (2 hidden)» 19:27-19:28.
+  · «كل يوم تبوظ … مش عايز حلول مؤقته» (Dec 23 21:23, the «مش قادر أوصل للـ NAS» line again). What the facts say: the
+    TV pings the NAS, VLC on the same TV plays the NAS's clips, only Claude TV's own connections fail, and a fresh app
+    process (an install, `am start`) always brought it back. The earlier fixes waited for things that never came: the
+    TV's status reads «asleep» while it dreams (so `_photos_tv_check` never ran) and the NAS restarts every hour or so
+    (so «45 min since start» never came). The lasting fix is a watch that looks at the TV, not at timers:
+    `photos_watch_tick` every 2 min (`tv dreamstate`: wakefulness Dreaming + our PhotoDream, or PhotoActivity on top);
+    while ours shows it must ask for a photo every 30 s (`_photos_tv["seen_at"]` on every /photos/img and list read);
+    2.5 min with nothing = broken NOW: step 1 the TV's reasons into the log (`tv photodiag`) + exempt again, step 2 a
+    fresh app process and the screensaver again (`tv photofix`: force-stop + Somnambulator), step 3 problem `photos-tv`
+    and step 2 every 30 min; healed = «healed by step N» + `problem_ok`. Claude TV 17: every failure keeps its real
+    reason (EPERM / ETIMEDOUT / ECONNREFUSED…) and sends it with the next list read (`why=`, logged «why it couldn't»);
+    after 2 failures it opens connections on the Wi-Fi Network object itself (`Network.openConnection`, `net=1`).
+    PREVENT: read the camera log's «photos watch» / «why it couldn't» lines; when a step-1 reason repeats, fix that
+    cause at its root and write it here. Tests: `test_screensaver_watch_heals_in_steps_and_says_why`,
+    `test_the_tv_says_why_it_couldnt`.
 - Clip copies whose sound changes format midway (Dec 17, «h264 copy failed … Error reinitializing filters» on the NAS's
   ffmpeg 5.1): `_h264` tries the sound chain, then the sound re-encoded with no filters, then no sound (the picture is
   what matters); a failure that isn't the sound stops at once. Not `-reinit_filter 0`: it fails on such a clip. ✓ How:

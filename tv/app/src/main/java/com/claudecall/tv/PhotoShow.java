@@ -195,7 +195,7 @@ public class PhotoShow extends FrameLayout {
         }
         final String base = nas;
         new Thread(() -> {
-            String js = fetchText(base + "/photos/list.json?tv=" + appVer + "&fail=" + failRun);
+            String js = fetchText(base + "/photos/list.json?tv=" + appVer + "&fail=" + failRun + (lastWhy.isEmpty() ? "" : "&why=" + enc(lastWhy)) + (viaNet ? "&net=1" : ""));
             final String got = js;
             h.post(() -> onList(got));
         }).start();
@@ -238,6 +238,7 @@ public class PhotoShow extends FrameLayout {
         } catch (Exception e) { Log.w(TAG, "photos list: bad json"); retryLater(); return; }
         if (ids.isEmpty()) { if (curBmp == null) showMessage(); retryLater(); return; }   // the NAS just started: not scanned yet
         listOk = true;
+        lastWhy = "";   // the NAS has the reason now (it came with this read)
         h.removeCallbacks(retry);
         Set<String> wait = hideWait();
         if (!wait.isEmpty()) { ids.removeAll(wait); sendHides(); }   // hidden here but the NAS didn't hear it yet: keep them out
@@ -460,31 +461,71 @@ public class PhotoShow extends FrameLayout {
 
     static String enc(String s) { try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; } }
 
+    // Dec 23: it said «مش قادر أوصل للـ NAS» day after day while the TV itself pinged the NAS and VLC on the same TV
+    // played the NAS's clips: only this app's connections failed. Two answers here: (1) every failure keeps its real
+    // reason (EPERM = Android blocks the app, ETIMEDOUT = packets lost, ECONNREFUSED = the NAS port) and the NAS gets it
+    // with the next list read (why=…); (2) after 2 failures in a row the app opens its connections on the Wi-Fi network
+    // object itself (Network.openConnection), not the process default route, and keeps that while it works.
+    volatile String lastWhy = "";
+    volatile int failStreak;
+    volatile boolean viaNet;
+
+    HttpURLConnection open(String url) throws Exception {
+        if (viaNet || failStreak >= 2) {
+            try {
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+                android.net.Network n = cm == null ? null : cm.getActiveNetwork();
+                if (n == null && cm != null) for (android.net.Network x : cm.getAllNetworks()) { n = x; break; }
+                if (n != null) {
+                    if (!viaNet) Log.i(TAG, "photos: trying the network object itself after " + failStreak + " failures");
+                    viaNet = true;
+                    return (HttpURLConnection) n.openConnection(new URL(url));
+                }
+            } catch (Throwable t) { Log.w(TAG, "photos: network object: " + t); }
+        }
+        return (HttpURLConnection) new URL(url).openConnection();
+    }
+
+    void ok() {
+        if (failStreak > 0 && viaNet) Log.i(TAG, "photos: back through the network object");
+        failStreak = 0;
+    }
+
+    void failed(String url, Throwable e) {
+        failStreak++;
+        if (failStreak > 6 && viaNet) viaNet = false;   // that path doesn't help either: go back to the default and keep trying
+        String why = String.valueOf(e);
+        lastWhy = why.length() > 160 ? why.substring(0, 160) : why;
+        Log.w(TAG, "photos fetch " + url.substring(url.lastIndexOf('/') + 1) + " (" + failStreak + (viaNet ? ", net" : "") + "): " + lastWhy);
+    }
+
     String fetchText(String url) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(url).openConnection();
+            c = open(url);
             c.setConnectTimeout(5000); c.setReadTimeout(8000);
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
                 byte[] buf = new byte[8192]; int k;
                 while ((k = in.read(buf)) > 0) o.write(buf, 0, k);
+                ok();
                 return o.toString("UTF-8");
             }
-        } catch (Exception e) { Log.w(TAG, "photos fetch " + url.substring(url.lastIndexOf('/') + 1) + ": " + e.getClass().getSimpleName()); return null; }
+        } catch (Exception e) { failed(url, e); return null; }
         finally { if (c != null) c.disconnect(); }
     }
 
     Bitmap fetchBitmap(String url) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(url).openConnection();
+            c = open(url);
             c.setConnectTimeout(5000); c.setReadTimeout(12000);
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
                 byte[] buf = new byte[16384]; int k;
                 while ((k = in.read(buf)) > 0) o.write(buf, 0, k);
                 byte[] bytes = o.toByteArray();
+                ok();
                 // downsample to the screen so a big photo never blows up memory (the NAS already sends it small)
                 BitmapFactory.Options op = new BitmapFactory.Options();
                 op.inJustDecodeBounds = true;
@@ -494,7 +535,7 @@ public class PhotoShow extends FrameLayout {
                 op.inJustDecodeBounds = false;
                 return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, op);
             }
-        } catch (Throwable e) { Log.w(TAG, "photos img: " + e.getClass().getSimpleName()); return null; }
+        } catch (Throwable e) { failed(url, e); return null; }
         finally { if (c != null) c.disconnect(); }
     }
 

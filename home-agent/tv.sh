@@ -12,7 +12,7 @@
 #   youtube <words> | url <link> | type <text>
 #   input <hdmi1|hdmi2|hdmi3|tv>            switch input (if the TV allows it)
 #   timer <minutes> [off|on] | untimer      sleep timer in the background
-#   dream | dreamnow | photos | nophotos | photoset <nas base> | photodiag   local photo screensaver (UGREEN Photos album)
+#   dream | dreamnow | photos | nophotos | photoset <nas base> | photodiag | dreamstate | photofix   local photo screensaver (UGREEN Photos album)
 # The TV's address is in /data/tv_ip and its MAC in /data/tv_mac (found once from the router's leases).
 D=${TV_DATA:-/data}; IP=$(cat $D/tv_ip 2>/dev/null); MAC=$(cat $D/tv_mac 2>/dev/null)
 [ -n "$IP" ] || { echo "no /data/tv_ip: find the TV in the router's dnsmasq.leases and write its IP there (and the MAC in /data/tv_mac)"; exit 2; }
@@ -245,6 +245,15 @@ case "$cmd" in
     [ -n "$U" ] && a shell cmd netpolicy add restrict-background-whitelist $U >/dev/null 2>&1
     a shell cmd power set-low-power-standby-enabled false >/dev/null 2>&1   # Google TV's standby network cut (Android 13+)
     echo "screensaver=$(a shell settings get secure screensaver_components | tr -d '\r') on=$(a shell settings get secure screensaver_enabled | tr -d '\r') idle=2m off=17m net-exempt uid=${U:-?}" ;;
+  dreamstate) connect || { echo "wake=off"; exit 0; }   # read-only: is our photo screensaver on the screen now?
+    W=$(a shell dumpsys power 2>/dev/null | tr -d '\r' | sed -n 's/.*mWakefulness=\([A-Za-z]*\).*/\1/p' | head -1)
+    D=$(a shell dumpsys dreams 2>/dev/null | tr -d '\r' | grep -i -c 'claudecall.tv.*PhotoDream')
+    T=$(a shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'mResumedActivity|ResumedActivity:' | grep -o '[a-z.]*/[A-Za-z.]*' | head -1)
+    echo "wake=${W:-?} dream=$D top=${T:-?}" ;;
+  photofix) connect || exit 1   # the screensaver shows but the app can't reach the NAS: a fresh app process, the screensaver again
+    a shell am force-stop com.claudecall.tv >/dev/null 2>&1
+    sleep 2
+    a shell am start -n com.android.systemui/.Somnambulator >/dev/null 2>&1 && echo "app restarted, screensaver started again" || echo "app restarted; couldn't start the screensaver" ;;
   photodiag) connect || exit 1   # read-only: why Claude TV may not reach the NAS (its network rules + its own last lines)
     P=com.claudecall.tv
     U=$(a shell pm list packages -U $P 2>/dev/null | tr -d '\r' | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)
