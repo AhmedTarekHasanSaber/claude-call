@@ -4,7 +4,8 @@ and what happened when comes back (farida/app/src/main/assets/selftest.js). Ever
 `house farida selftest` = the last results, a line per sentence · `selftest full [name]` = all of it · `selftest <branch>/<job>
 [step,step…] [force]` = run farida/tests/self/<job>.json of that branch now (she reads her orders every ~20 s)
 `selftest net [bare,hers,awake,blob]` = her line instead (Dec 23): how long the same few asks take from the tablet and, in the same minute, from this box: the
-way to the house, to Google, a session, her first sound. Nothing is heard, said or shown: she may be silent and he may be there"""
+way to the house, to Google, a session, her first sound. Nothing is heard, said or shown: she may be silent and he may be there
+`selftest still` = only how long her page stands still, for 15 s: what makes everything of hers late"""
 import json, re, socket, threading, time, urllib.parse, urllib.request
 import live_bench
 
@@ -74,11 +75,12 @@ def _net(kinds, act, key):
     with _st["lock"]:
         if _st["job"] and time.time() - _st["at"] < 60 and not _st["given"]: return "one is waiting for her already"
         _st.update(id=max(_st["id"] + 1, int(time.time()) % 10**8), run="net", at=time.time(), given=0.0, err="", here=None)
-        i = _st["id"]; _st["job"] = {"id": i, "name": "net", "net": {"kinds": kinds} if kinds else 1, "steps": []}
+        i = _st["id"]; _st["job"] = {"id": i, "name": "net", "net": kinds if isinstance(kinds, dict) else {"kinds": kinds} if kinds else 1, "steps": []}
     def mine():
         r = here(key)
         with _st["lock"]: _st["here"] = {**r, "id": i}
-    threading.Thread(target=mine, daemon=True).start(); act("selftest", "")
+    if key: threading.Thread(target=mine, daemon=True).start()
+    act("selftest", "")
     return f"#{i}: her line is being looked at (≤ ~20 s, then about a minute); `house farida selftest full` shows it beside this box's"
 
 
@@ -86,6 +88,7 @@ def cmd(what, repo, act, key=""):
     what = str(what or "").strip()
     n = re.fullmatch(r"net(?: ((?:bare|hers|awake|blob)(?:,(?:bare|hers|awake|blob))*))?", what)
     if n: return _net(n.group(1).split(",") if n.group(1) else None, act, key)
+    if what == "still": return _net({"still": 15}, act, "")
     q = re.fullmatch(r"full(?: ([\w.-]{1,40}))?", what)
     if not what or q:
         with _st["lock"]:

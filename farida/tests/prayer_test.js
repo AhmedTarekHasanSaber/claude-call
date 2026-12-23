@@ -378,7 +378,11 @@ async function main() {
     eq(f.slice(1), ["النهارده ١٠ رجب ١٤٤٨", "الصلاة الجاية العصر ٢:٤٠"], "facts: hijri (10) then prayer (30), after the time (0)");
     has(f[0], "السبت ١٩ ديسمبر ٢٠٢٦", "plug's own time fact first");
     has(P.contextLine(), "النهارده ١٠ رجب ١٤٤٨، الصلاة الجاية العصر ٢:٤٠. دي معلومة ليكي", "the line at the end of her prompt");
-    T = at(2026, 12, 19, 14, 41).getTime(); eq(Pr.factPrayer(), "دلوقتي وقت صلاة العصر (أذّن ٢:٤٠)", "fact in the calm minutes");
+    T = at(2026, 12, 19, 14, 41).getTime(); eq(Pr.factPrayer(), "دلوقتي وقت صلاة العصر (أذّن ٢:٤٠؛ علامة الجامع الصغيرة اللي فوق عينيكي معناها كده، وبتروح بعد ٣ دقايق)", "fact in the calm minutes");
+    T = at(2026, 12, 19, 14, 45).getTime(); eq(Pr.factPrayer(), "الصلاة الجاية المغرب ٤:٥٩ (والعصر أذّن من ٥ دقايق؛ علامة الجامع اللي كانت فوق عينيكي كانت عشانه)", "he asks what the sign was right after it went");
+    T = at(2026, 12, 19, 17, 1).getTime(); has(Pr.factPrayer(), "علامة الهلال الصغيرة", "Maghrib: the crescent");
+    // the sign over her eyes (he said Dec 23 «ليه عاملة شكل هلال والدنيا نهار اصلا»): no crescent in daylight
+    eq([[5, 14], [6, 40], [6, 50], [11, 55], [14, 41], [16, 58], [16, 59], [18, 25], [23, 0]].map(([h, m]) => Pr.signOf(at(2026, 12, 19, h, m))), ["moon", "moon", "mosque", "mosque", "mosque", "mosque", "moon", "moon", "moon"], "a crescent only from Maghrib to sunrise");
     T = at(2026, 12, 19, 14, 50).getTime(); eq(Pr.factPrayer(), "الصلاة الجاية المغرب ٤:٥٩ (والعصر أذّن من ١٠ دقايق)", "fact just after a prayer");
     T = at(2026, 12, 19, 19, 0).getTime(); eq(Pr.factPrayer(), "الصلاة الجاية الفجر بكرة ٥:١٣", "fact after Isha");
     T = at(2027, 2, 8, 16, 0).getTime(); has(Pr.factPrayer(), "وده ميعاد الفطار", "Ramadan: Maghrib is iftar");

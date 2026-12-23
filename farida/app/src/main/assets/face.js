@@ -757,8 +757,9 @@
     requestAnimationFrame(safeFrame);
   }
   /** a frame that throws must not stop her eyes for good: the next frame tries again */
+  const cost = Face.cost = { n: 0, ms: 0 };   // Dec 23: what her eyes take of the page (selftest.js)
   function safeFrame(now) {
-    try { frame(now); }
+    try { const t = performance.now(); frame(now); cost.ms += performance.now() - t; cost.n++; }
     catch (e) {
       requestAnimationFrame(safeFrame);
       if (!safeFrame.said) { safeFrame.said = 1; try { window.FaridaDiag && FaridaDiag.add("face frame", e); } catch (x) {} }

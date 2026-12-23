@@ -11,7 +11,8 @@
 // What she gets through plug.js: the tool prayer_times, the screen "prayer" («وريني مواعيد الصلاة»), two facts for her
 // prompt («النهارده ١٠ رجب ١٤٤٨»، «الصلاة الجاية العصر ٢:٤٠»), a line under the date on the clock page, and at each prayer
 // time 3 calm minutes: none of her sounds (policy "sounds"; an alarm he set himself still rings), no police act, no
-// greeting (policies "police", "greet"); a card, calm eyes and a soft crescent. Never an adhan (Yasmina is the house's
+// greeting (policies "police", "greet"); a card, calm eyes and a small sign over them: a soft crescent after dark, a mosque by
+// day (he said Dec 23 «ليه عاملة شكل هلال والدنيا نهار اصلا»). Never an adhan (Yasmina is the house's
 // speaker) and never a word on her own (R1): she tells the times when he asks.
 // window.Prayer = {times(date), next(now), prev(now), current(now), quiet(now), hijri(date), ramadan(date), loc(), …}.
 // Plain ES5 on purpose (the tablet's old WebView); one IIFE; loading it never throws; no interval of its own while
@@ -402,14 +403,16 @@
   /** «الصلاة الجاية العصر ٢:٤٠» (in the calm minutes: «دلوقتي وقت صلاة العصر (أذّن ٢:٤٠)») */
   function factPrayer(when) {
     var now = toDate(when) || nowDate(), c = current(now);
-    if (c) return "دلوقتي وقت صلاة " + c.name + " (أذّن " + c.text + ")";
+    if (c) return "دلوقتي وقت صلاة " + c.name + " (أذّن " + c.text + "؛ علامة " + SIGN_AR[signOf(now)] + " الصغيرة اللي فوق عينيكي معناها كده، وبتروح بعد ٣ دقايق)";
     var n = next(now);
     if (!n) return "";
     var s = "الصلاة الجاية " + n.name + (n.tomorrow ? " بكرة" : "") + " " + n.text, p = prev(now);
-    if (p && now.getTime() - p.at.getTime() < 30 * 60000) s += " (و" + p.name + " أذّن من " + leftAr(now.getTime() - p.at.getTime()) + ")";
+    if (p && now.getTime() - p.at.getTime() < 30 * 60000) s += " (و" + p.name + " أذّن من " + leftAr(now.getTime() - p.at.getTime()) +
+      (now.getTime() - p.at.getTime() < SIGN_MS ? "؛ علامة " + SIGN_AR[signOf(p.at)] + " اللي كانت فوق عينيكي كانت عشانه" : "") + ")";
     if (n.key === "maghrib" && hijri(n.at).m === 9) s += " وده ميعاد الفطار";
     return s;
   }
+  var SIGN_AR = { moon: "الهلال", mosque: "الجامع" }, SIGN_MS = 8 * 60000;   // (he asked her what the sign was right after it had gone, and she made it up)
   function lineLang() { return getItem(LANG_KEY) === "ar" ? "ar" : "en"; }
   /** the clock page's line: English like the clock («10 Rajab 1448 · Asr 2:40 PM (in 48 min)»), or Arabic with
    *  localStorage "prayerLineLang" = "ar". state: "soon" (the last 10 min), "now" (the calm minutes), "" */
@@ -558,6 +561,12 @@
     var p = plug();
     if (moonEl) moonEl.style.visibility = p && typeof p.shown === "function" && p.shown() === "prayer" ? "hidden" : "";   // the screen has its own
   }
+  /** the sign at that moment: "moon" from Maghrib to sunrise, "mosque" by day (no crescent in daylight) */
+  function signOf(when) {
+    var d = toDate(when) || nowDate(), t = times(d);
+    function ms(k) { var v = t && t[k]; return v ? v.getTime() : NaN; }
+    return d.getTime() >= ms("sunrise") && d.getTime() < ms("maghrib") ? "mosque" : "moon";
+  }
   function moonOn(faint, delay) {
     var d = W.document, box = d && d.getElementById("faceBox");
     if (!box) return false;
@@ -569,8 +578,12 @@
           moonEl = d.createElement("div");
           moonEl.className = "praymoon";
           moonEl.setAttribute("aria-hidden", "true");
-          moonEl.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="' + CRESCENT + '"/></svg>';
           box.appendChild(moonEl);
+        }
+        var sg = signOf();
+        if (moonEl.getAttribute("data-sign") !== sg) {
+          moonEl.setAttribute("data-sign", sg);
+          moonEl.innerHTML = sg === "mosque" ? svgOf(ICON.mosque, "") : '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="' + CRESCENT + '"/></svg>';
         }
         placeMoon();
         moonVisibility();
@@ -708,7 +721,7 @@
     useIntl: true,   // tests: false = the tabular calendar, as on a WebView without Umm al-Qura
     times: times, next: next, prev: prev, current: current, quiet: quiet, hijri: hijri, ramadan: ramadan,
     loc: loc, setLoc: setLoc, adjust: adjust, fmt: hmAr, fmtEn: hmEn, left: leftAr, leftEn: leftEn, gregorian: gregAr,
-    answer: answer, factHijri: factHijri, factPrayer: factPrayer, clockLine: clockLine, decl: DECL, refresh: refresh,
+    signOf: signOf, answer: answer, factHijri: factHijri, factPrayer: factPrayer, clockLine: clockLine, decl: DECL, refresh: refresh,
     tabular: function (date) {   // the tabular calendar alone (tests, and to compare)
       var d = toDate(date) || nowDate();
       return tabular(gregToJdn(d.getFullYear(), d.getMonth() + 1, d.getDate()) - 0.5);

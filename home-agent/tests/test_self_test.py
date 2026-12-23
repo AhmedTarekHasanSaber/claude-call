@@ -53,6 +53,7 @@ class SelfTest(unittest.TestCase):
                 st.time.sleep(0.02)
             o = json.loads(self.cmd("full")); self.assertEqual((o["res"][0]["net"]["lan"], o["here"]["door"], o["here"]["key"]), ([4], [90], 5))
             self.assertIn("waiting", self.cmd("net") + self.cmd("net bare,blob")); self.assertEqual(st.out()["net"], 1); self.cmd("net bare,blob"); self.assertEqual(st.out()["net"], {"kinds": ["bare", "blob"]}); self.assertIn("selftest <branch>", self.cmd("net what"))
+            st._st["here"] = None; self.assertIn("her line", self.cmd("still")); j = st.out(); self.assertEqual((j["net"], j["steps"]), ({"still": 15}, [])); st.time.sleep(0.05); self.assertIsNone(st._st["here"])
         finally: st.here = old
 
 

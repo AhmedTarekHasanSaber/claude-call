@@ -1994,6 +1994,27 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.51 (versionCode 76, Dec 23, his «ولما نناديها متردش او تتاخر فالرد»): HER PAGE STOOD STILL AT EVERY LOOK. Measured on the tablet by 24.50's probe: with somebody in
+      front the page stopped for more than 0.1 s 155 times in 95 s, up to 1.4 s, and a small question to the NAS in the house took 0.1-0.9 s. The reason (mine, since build
+      14): each model (a face, a hand, her name's sound) was asked by the page itself (`FaridaNative.onnxRun`), and a page that asks Java stands still till the answer comes;
+      her ears, her answers and her voice wait in that same page.
+    · THE MODELS HAVE A LINE OF THEIR OWN (`Onnx.line`, `faces-worker.js` `lineOrt`): Java gives the page a message port, the page hands it to her worker, and from then on
+      only the worker and Java talk: two threads there (what she sees; her name's sound, which never waits behind a face). The camera's frame goes over as a picture
+      (`createImageBitmap`), checked once against the bytes the page reads itself (the check is written down first: twice never back on a build = no pictures). It falls back by itself to the old way: the line doesn't come in 45 s, can't load a model,
+      three in a row not answered or refused (each of the two threads counted alone), or two starts in a row that never finished loading (then not tried for 6 h). Nothing
+      that waited for it waits on. While her answer is on its way she looks at faces once in 1.5 s. `house farida state` → faces `ort: line`, `page: 0`.
+    · WHO KEEPS THE PAGE BUSY (`busy.js`, first of her files; `house farida selftest still`, then `selftest full`): 15 s as she is and 15 s with no looks: how often and how long
+      the page stood still, her eyes' frames, and the time each timer / frame loop / message of hers took, by the line that started it («i talk:2711»: i a repeating timer,
+      t a one-shot one, f a frame, m a message), beside the long tasks Android itself counts (`not` = those nothing of hers explains). Look there before guessing.
+    · Small ones: the day's name is made once, not several times a second; the sound kept ready before she is heard starts over (it had grown on a page that stood still) and
+      is reported (`cus` = 1/100 s . holes in her sound). Advised by Fable (he asked for it Dec 23). Tests: `line_ui.js`, `selftest_ui.js`, `test_self_test.py`.
+    · NO CRESCENT IN DAYLIGHT (he told her Dec 23, just after Asr, that a crescent by day is wrong, and she made up a reason): the small sign over her eyes in a prayer's 3 calm minutes is a
+      mosque from sunrise to Maghrib and the crescent only after dark (`Prayer.signOf`); her prompt says what the sign is while it is up and for 5 minutes after. Test: `prayer_test.js`.
+    · WHAT HE SAYS IS WRONG WITH HER IS HERS («بيقطع جامد», «انتي بتردي بعد 100 سنة», «بنادي عليكي ومبترديش», «بلّغي … إن ده غلط ومفروض يتصلح»): she had blamed his net and made reasons up
+      while her own page stood still. Now one set sentence: it is her side and it is written down (`GRIPES` in `sure.js`); and it is: a mark in the talk's line (`gripe-cut|late|deaf|fix` in
+      `house farida talks`) for who repairs her. Look for `gripe-` first when reading her talks. Tests: `sure_test.js`, `engine_test.js`.
+    · THE LIVE CAMERAS WAIT FOR NO PRAYER (his «بنفس الطريقه»): the first real event after 73 came at 14:43, in Asr's 3 calm minutes: the TV showed it live and she only had its split screen
+      later. Live they are muted, so they come up in the calm minutes too, as on the TV; what is shown after an event still waits for them to end. Test: `seen_test.js` part 11.
     24.50 (versionCode 75, Dec 23): WHERE THE REST OF THE DELAY GOES IS MEASURED ON THE TABLET ITSELF: the same ask takes 1-2.5 s to her first sound from the NAS and
       3.5-4.7 s from the tablet. `house farida selftest net [bare,hers,awake,blob]` (then `selftest full`): the way to the house, to Google, a bare session, one like a talk's,
       one with the Wi-Fi's radio held awake (`FaridaNative.wifiAwake`), one read the old way (Blob), the writing line, and how long the page stood still; the NAS does the same
@@ -2051,7 +2072,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       (off, a film, do not disturb); his «الحدث لايف أول ما يبدأ» switch and `house farida events off` turn it off here too. She asks every 2.5 s at home.
     · `CamsActivity` (the same screen as «وريني الكاميرات») opens over her face as it is: every camera, muted, full brightness; it asks the NAS itself every 3 s and closes with the event.
       A touch makes it his: it stays two minutes after his last touch too. ✕ / back / «اقفلي الكاميرات» = that event is done and nothing comes up by itself for 3 minutes.
-    · What he saw live isn't shown again after it. Not seen live (a talk, a drawing, a prayer's minutes) → the event on ONE split screen, every camera on one clock: the very file the
+    · What he saw live isn't shown again after it. Not seen live (a talk, a drawing) → the event on ONE split screen, every camera on one clock: the very file the
       TV gets (`&mix=<id>` → `/farida/event/<id>-all.mp4`, home Wi-Fi only), made while she talks; the clips one by one only when it can't be had.
     · Her clock or weather up: the cameras come over it. It waits for a talk, a drawing, a game, a timer's card. Asleep at night / in the dark: she stays asleep (as before); asleep by
       day: they come up over her sleep and she isn't woken. Away from home: stills only, with his face, as before.

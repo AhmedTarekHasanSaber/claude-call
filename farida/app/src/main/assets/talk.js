@@ -138,11 +138,12 @@
   function dot(kind) { const el = $("ears"); if (el) el.className = kind || ""; }
 
   // ---- the day of the free tier: 10:00 Cairo → 10:00 Cairo
-  const dayKey = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date((t || Date.now()) - 10 * 3600e3));
+  const CAIRO = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" });   // build 76: made once: making one is slow, and it was made several times a second
+  const dayKey = (t) => CAIRO.format(new Date((t || Date.now()) - 10 * 3600e3));
   function nextReset() { const k = dayKey(); let t = Date.now(); for (let i = 0; i < 120 && dayKey(t) === k; i++) t += 15 * 60000; return t; }
   // her own daily count (he asked Dec 19 for a counter of the minutes he can talk to her): from local midnight, the
   // minutes Live sessions were OPEN (what really uses the quota), the sessions, and the name checks
-  const localDay = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date(t || Date.now()));
+  const localDay = (t) => CAIRO.format(new Date(t || Date.now()));
   // build 20: `sessions` = her real talks (her name, a tap, the house), `gated` = the listening-only fallback's sessions
   // (counted apart: Dec 20 the fallback used all 40 while Google's check was refused, and her name opened nothing all day)
   function budget() {
@@ -509,7 +510,7 @@
   const anytime = (live) => newer(live) || !!(live && live.words);   // … or it never gets his sound: everything reaches it in writing
   /** the talk's own timeline: ms since it opened + a code (numbers and letters only, never a word of his), for the review of every talk */
   function tl(code) { if (S.test) S.test.ev.push([Date.now() - S.test.t0, code]); S.tl.push(Math.max(0, Date.now() - S.tlAt) + " " + code); if (S.tl.length > 88) S.tl.splice(24, 1); }   // (a long talk: how it began and its last minutes)
-  const CUSHION_KEY = "faridaCushion";
+  const CUSHION_KEY = "faridaCushion76";   // build 76: from the start again: it had grown on a page that stood still at every look, not on her line
   const cushion0 = () => { try { const v = parseFloat(localStorage.getItem(CUSHION_KEY)); return isFinite(v) ? Math.max(.25, Math.min(.8, v)) : .3; } catch (e) { return .3; } };
 
   /** her voice on the tablet's small speakers (Dec 23, he said «وحسن فالصوت»). Measured: the phone's voice comes at -18 to -21 LUFS
@@ -1332,7 +1333,7 @@
       S.tells = []; S.cur = null;
     }
     if (!S.test && live.audioIn > 0) { const q = quieter(), k = S.falseCut || 0; try { if (k > 1) localStorage.setItem(LOUD_KEY, String(Math.min(6, q + 1.5))); else if (!k && q) localStorage.setItem(LOUD_KEY, String(Math.max(0, q - .5))); } catch (e) {} } S.falseCut = 0;
-    try { localStorage.setItem(CUSHION_KEY, String(Math.max(.25, Math.min(.8, live.gaps ? live.cushion : live.cushion - .03)))); } catch (e) {}   // a line that cut starts with more next time
+    try { localStorage.setItem(CUSHION_KEY, String(Math.max(.25, Math.min(.8, live.gaps ? live.cushion : live.cushion - .06)))); } catch (e) {} S.gaps = (S.gaps || 0) + (live.gaps || 0);   // a line that cut starts with more next time
     // the talk is over: her eyes close until her name; 24.9 («بتنام كتير»): not while someone is in front (seen ≤ 2 min)
     if (wasAwake && !back && why0 !== "shush" && !faceNow() && !seenWithin(120000)) { S.asleep = true; S.sleepWhy = "talk over"; }
     if (why0 === "goodbye" && !S.asleep) { S.asleep = true; S.sleepWhy = "talk over"; S.byeFace = faceNow() ? 3 : 0; }   // agreed: a goodbye closes her eyes; the face that said it doesn't open them again
@@ -2451,7 +2452,8 @@
     return FaridaLooks.note(l) + "\n\n";
   }
   /** what the tablet knows for certain about his question, or the one line of what to do for it (sure.js), before his words */
-  const sureLine = (txt) => { const l = window.FaridaSure ? FaridaSure.of(txt) : ""; if (l) S.sures = (S.sures || 0) + 1; return l ? l + "\n\n" : ""; };
+  const sureLine = (txt) => { const F = window.FaridaSure, l = F ? F.of(txt) : ""; if (l) S.sures = (S.sures || 0) + 1; const g = l && F.gripe ? F.gripe(txt) : "", now = Date.now();
+    if (g && now - (S.gripeAt || 0) > 8000) { S.gripeAt = now; tl("gripe-" + g); log("he says something of her is wrong: " + g); } return l ? l + "\n\n" : ""; };   // (a mark in the talk's line: `house farida talks`, read and repaired)
   /** her own loudness, asked for by voice: the tablet turns it just before she is heard, and she says so in the new one */
   const loudNow = (n) => { try { const N = window.FaridaNative; return N && N.loud ? String(N.loud(n | 0)) : ""; } catch (e) { return ""; } };
   const NAP_KEY = "faridaNap", napAt = () => { try { return +localStorage.getItem(NAP_KEY) || 0; } catch (e) { return 0; } };
@@ -2738,7 +2740,7 @@
       // their slowest answer of the last 20 (ms), the page's age (s), her ears' room floor (dB, contract F; -999 = none
       // yet), the sound format she sends (`hf`: u mu-law, p pcm16), silent, ف-ر-د misses
       pol: polText(), qd: Q.qd, eto: S.eto, eer: S.eer, emx: S.emx.length ? Math.max.apply(null, S.emx) : -1, pup: Math.round((Date.now() - S.startAt) / 1000),
-      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, shu: window.Shush && Shush.beat ? Shush.beat() : "-", act: S.actDone, nsc: S.notSent || 0, grd: [S.tails || 0, S.unasked || 0, S.enough || 0, S.housed || 0, S.wrote || 0, S.mum || 0, S.thin || 0, S.hums].join("."), mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop, S.warm && S.warm.ok ? 1 : 0, S.warmWhy || "ok"].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), cnx: [med(S.lat.o), pen ? pen.upMs() : -1, Math.max(S.slowLine || 0, pen ? pen.upMax : 0)].join("."), lat: [med(S.lat.c), med(S.lat.a), med(S.lat.r), Math.round(med(S.lat.k) / 10), Math.round(med(S.lat.g) / 10)].join("."), prm: [S.owed || 0, S.empty || 0, S.blankN || 0, S.falseN || 0, Math.round(quieter() * 10), S.blankOk || 0, S.looks || 0, S.sures || 0].join("."), hgk: [S.noAns, 0, S.nudgeN || 0, S.nudgeOk || 0, S.stalls || 0, S.stallMax || 0].join("."), tn: [S.turns, S.answers, S.quiets, S.noAns, S.caps, S.byes, S.garbled || 0].join("."), dbt: [S.dbt.yes, S.dbt.no, S.dbt.trust].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
+      vf: window.Ears && isFinite(Ears.floorDb) ? Math.round(Ears.floorDb) : -999, hf: useUlaw() ? "u" : "p", sil: window.Shush && Shush.silent ? 1 : 0, silw: S.silw, shu: window.Shush && Shush.beat ? Shush.beat() : "-", act: S.actDone, nsc: S.notSent || 0, grd: [S.tails || 0, S.unasked || 0, S.enough || 0, S.housed || 0, S.wrote || 0, S.mum || 0, S.thin || 0, S.hums].join("."), mfc: S.faces || 0, kid: [S.kidsPlayed || 0, window.Kids ? Kids.shown + "." + Kids.taps : "-", S.tvCams || 0].join("."), wrm: [S.warmN, S.warmUsed, S.warmDrop, S.warm && S.warm.ok ? 1 : 0, S.warmWhy || "ok"].join("."), mut: (window.Ears && Ears.muted ? 1 : 0) + "." + (S.mutN || 0), cnx: [med(S.lat.o), pen ? pen.upMs() : -1, Math.max(S.slowLine || 0, pen ? pen.upMax : 0)].join("."), cus: Math.round(cushion0() * 100) + "." + (S.gaps || 0), lat: [med(S.lat.c), med(S.lat.a), med(S.lat.r), Math.round(med(S.lat.k) / 10), Math.round(med(S.lat.g) / 10)].join("."), prm: [S.owed || 0, S.empty || 0, S.blankN || 0, S.falseN || 0, Math.round(quieter() * 10), S.blankOk || 0, S.looks || 0, S.sures || 0].join("."), hgk: [S.noAns, 0, S.nudgeN || 0, S.nudgeOk || 0, S.stalls || 0, S.stallMax || 0].join("."), tn: [S.turns, S.answers, S.quiets, S.noAns, S.caps, S.byes, S.garbled || 0].join("."), dbt: [S.dbt.yes, S.dbt.no, S.dbt.trust].join("."), bt: window.Beat ? Beat.n + "." + (Beat.bpm || 0) : "-", rp: (window.Rps ? Rps.n + "." + (Rps.hides || 0) : "0.0") + "." + (S.oflGames || 0), hng: S.hangs + "." + String((S.live && S.live.model) || S.lastModel || "-").replace(/^gemini-|native-audio-/g, "").slice(0, 30), nm: S.nm, oq: S.oq, nu: S.nu, nr: S.nr, wc: S.wc, wr: WR.n, wrl: WR.lines || 0, wre: WR.err || "-", off: window.FaridaAsleep ? 1 : 0, offn: S.offN,
       sw: ((w) => ["n", "t", "g", "o", "h"].map((k) => k + (w[k] || 0)).join("."))(budget().sw || {}), oall: Math.ceil((budget().openAll || 0) / 60000), hc: S.hbAt ? Math.round((Date.now() - S.hbAt) / 1000) : -1, hcn: HC.n,
       // build 24: her own ears: bursts learnt (her name / not), templates, armed, her «نعم؟» kept; the line, the share of
       // hers it catches, ms a step; hits, wakes, wrong wakes, «نعم؟» said

@@ -90,10 +90,19 @@ const tone = (page, hz) => page.evaluate((hz) => {
   const net = (nas.posts.filter((x) => x.path === 'farida/selftest').map((x) => x.body)[2] || {}).net || {}, two = (net.voice || [])[1] || { asks: [] };
   check(net.lan && net.lan.length === 8 && net.lan.every((x) => x >= 0) && net.web.length === 6 && net.web.every((x) => x >= 0) && net.lan2.length === 8 && net.web2.length === 6 && net.awake === 'on' && !net.err, 'the way to the house and to Google: ' + JSON.stringify([net.lan, net.web, net.err]));
   check((net.voice || []).map((x) => x.kind).join() === 'bare,hers,awake,blob' && net.voice.every((x) => x.open > 0 && x.ready >= x.open && x.asks.length === 2 && x.asks.every((q) => q.ack >= 0 && q.first >= q.ack && q.done >= q.first)), 'four sessions, two asks each: ' + JSON.stringify(net.voice));
-  check((net.pen || []).length === 2 && net.pen.every((x) => x[0] > 0 && x[1] >= x[0]), 'the one that writes: ' + JSON.stringify(net.pen)); check(Array.isArray(net.still), 'how long the page stood still: ' + JSON.stringify(net.still));
+  check((net.pen || []).length === 2 && net.pen.every((x) => x[0] > 0 && x[1] >= x[0]), 'the one that writes: ' + JSON.stringify(net.pen)); check(net.still && net.still.length === 4 && net.still[3] > 3000 && net.eyes && net.eyes[0] > 5 && net.looks, 'how long the page stood still, her eyes, her looks: ' + JSON.stringify([net.still, net.eyes, net.looks]));
   const sys = await page.evaluate((n) => window.__ws.slice(n).filter((w) => !w.pen).map((w) => [w.sent[0].setup.systemInstruction.parts[0].text.length, (w.sent[0].setup.tools || []).length, w.readyState]), w0);
   check(sys.length === 4 && sys[0][0] < 100 && sys[1][0] > 2000 && sys[1][1] > 0 && sys.every((x) => x[2] === 3), 'one bare, three like hers, all closed: ' + JSON.stringify(sys));
   check(await page.evaluate(() => window.__starts.length === 0 && Shush.silent && !Talk.S.test && window.__awake === false), 'not a sound of it, and the Wi-Fi is let go'); check(two.asks.every((q) => q.kb > 0), 'how much came: ' + JSON.stringify(two.asks));
+  // who keeps the page busy (build 76, `house farida selftest still`): by the line of hers that started it, then the same with no looks
+  await page.addScriptTag({ content: 'setInterval(function () { const t = performance.now(); while (performance.now() - t < 70); }, 300);\n//# sourceURL=https://farida.app/slowpoke.js' });
+  nas.conf.acts = [{ id: 8, cmd: 'selftest' }]; nas.job = { id: 80, name: 'still', net: { still: 3 }, steps: [] }; await page.evaluate(() => Talk.loadConf());
+  for (let i = 0; i < 160 && nas.posts.filter((x) => x.path === 'farida/selftest').length < 4; i++) await page.waitForTimeout(100);
+  const sl = (nas.posts.filter((x) => x.path === 'farida/selftest').map((x) => x.body)[3] || {}).net || {}, bz = sl.busy || { by: [], long: [] };
+  check(bz.by.length > 3 && bz.by[0][0] === 'i slowpoke:1' && bz.by[0][1] >= 5 && bz.by[0][2] >= 350 && bz.long && bz.long[0] >= 5 && bz.not[0] <= bz.long[0] / 2, 'who keeps the page busy: ' + JSON.stringify(bz));
+  check(bz.by.some((x) => /^f face:/.test(x[0])) && bz.by.some((x) => /^i talk:/.test(x[0])), 'her eyes and her talk are in it: ' + JSON.stringify(bz.by));
+  check(sl.still && sl.still[3] > 2500 && sl.none && sl.none.still[3] > 1500 && sl.none.busy.by.length > 3 && !sl.voice.length && !sl.lan.length, 'only that, then with no looks: ' + JSON.stringify([sl.still, (sl.none || {}).still]));
+  check(await page.evaluate(() => !Busy.on && Faces.S.holdTill === 0 && !/Busy|timed/.test(String(window.__nasCb))), 'all as it was after it');
   check(!errs.length, 'page errors: ' + errs.slice(0, 3).join(' | '));
   await b.close();
   if (fails.length) { console.log(fails.length + ' of ' + n + ' failed:\n - ' + fails.join('\n - ')); process.exit(1); }

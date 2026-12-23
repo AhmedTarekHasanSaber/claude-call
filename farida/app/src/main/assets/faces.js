@@ -887,18 +887,24 @@
   window.FacesSpot = (a, reset) => S.state === "on" ? ask({ op: "spot", a: a.buffer, reset: !!reset, base: BASE }, [a.buffer]).then((r) => r.emb) : Promise.reject(new Error("models not ready"));
   function ask(msg, transfer) {
     return new Promise((ok, no) => {
-      const id = ++S.seq; msg.id = id;
-      const t = setTimeout(() => { delete S.wait[id]; no(new Error("worker timeout")); }, 15000);
-      S.wait[id] = (m) => { clearTimeout(t); if (m.op === "error") no(new Error(m.error)); else ok(m); };
+      if (!S.worker) return no(new Error("no models"));
+      const id = ++S.seq, lane = msg.op === "spot" ? "snd" : "see"; msg.id = id;
+      // build 76: three in a row that Java didn't answer (what she sees and her name's sound, each on its own) = the line is no good: in the page
+      const bad = (why) => { if (ORT === "line" && (S.late[lane] = (S.late[lane] || 0) + 1) >= 3) lineOff(why); };
+      const t = setTimeout(() => { delete S.wait[id]; no(new Error("worker timeout")); bad("stopped answering"); }, 15000);
+      S.wait[id] = (m) => { clearTimeout(t); if (m.op !== "error") { S.late[lane] = 0; return ok(m); } no(new Error(m.error)); if (/^line /.test(m.error)) bad(m.error); };
       S.worker.postMessage(msg, transfer || []);
     });
   }
+  /** build 76: an answer of hers is on its way: what the tablet has goes to it */
+  const answering = () => { const T = window.Talk && Talk.S; return !!(T && T.state === "open" && T.waitAt && Date.now() - T.waitAt < 8000); };
   async function tick() {
-    if (S.state !== "on" || S.busy || document.hidden || window.FaridaAsleep) return;   // 22.5: asleep: no face checks
+    if (S.state !== "on" || S.busy || document.hidden || window.FaridaAsleep || Date.now() < S.holdTill) return;   // 22.5: asleep: no face checks
     const sn = window.Senses, v = sn && sn.video, now = Date.now();
     if (!v || v.readyState < 2 || !v.videoWidth) return;
     const enrolling = !!S.enroll;
     if (!enrolling && window.Talk && Talk.S.live && Talk.S.live.speaking && now - S.lastCheck < 2500) return;   // she speaks: fewer looks
+    if (!enrolling && now - S.lastCheck < 1500 && answering()) return;
     if (!enrolling) {
       const motion = performance.now() - (sn.seenAt || -1e9) < 4000, someone = S.tracks.length > 0;
       if (!motion && !someone) return;                                                     // nobody there: no checks
@@ -915,15 +921,49 @@
     } catch (e) { log("check: " + e.message); S.err = String(e.message || e).slice(0, 120); S.checkErrs = (S.checkErrs || 0) + 1; }
     finally { S.busy = false; }
   }
+  // build 76: the camera's frame handed to the worker as a picture: reading its bytes in the page held it still too (two canvases read back, 3 to 6
+  // times a second). Checked once on a real frame against the bytes the page reads itself: another picture (a black one) = the old way stays
+  // grab: [times, ms, the longest] of reading a frame's bytes, of asking for its picture, of that picture coming · holdTill: no looks until then (selftest.js)
+  S.pics = "no"; S.grab = { read: [0, 0, 0], pic: [0, 0, 0], got: [0, 0, 0], diff: "" }; S.late = {}; S.lineErr = ""; S.holdTill = 0;
+  const took = (k, ms) => { const c = S.grab[k]; c[0]++; c[1] = Math.round((c[1] + ms) * 10) / 10; c[2] = Math.max(c[2], Math.round(ms)); };
+  async function frameBm(src) {
+    if (S.pics !== "yes" || src !== (window.Senses && Senses.video)) return null;
+    const t0 = performance.now(); let bm = null;
+    try { const p = createImageBitmap(src); took("pic", performance.now() - t0); bm = await p; took("got", performance.now() - t0); S.picBad = 0; }
+    catch (e) { if ((S.picBad = (S.picBad || 0) + 1) >= 3) S.pics = "no"; log("frames as pictures: " + e.message); }
+    return bm;
+  }
+  // the check itself could take an old WebView's page down with it (Dec 20: loading the models did): it is written down first, and a check that never
+  // came back twice on this build = no pictures. "?" → "wait" (what is written down reaches the disk) → "now" → yes | no
+  const PK = "facesPics", VER = (() => { try { return String(FaridaNative.version()); } catch (e) { return "web"; } })();
+  const picTries = () => { try { const o = JSON.parse(localStorage.getItem(PK) || "null"); return o && o.v === VER ? o.n : 0; } catch (e) { return 0; } };
+  function picsSoon() { S.pics = "wait"; try { localStorage.setItem(PK, JSON.stringify({ v: VER, n: picTries() + 1 })); } catch (e) {} setTimeout(() => { if (S.pics === "wait") S.pics = "now"; }, S.picWait || 6000); }
+  async function picsOk(src, full, fw, fh) {
+    S.pics = "checking";
+    try {
+      const bm = await createImageBitmap(src), r = (await ask({ op: "same", bm, full, fw, fh }, [bm, full])).same;
+      if (r.a < 12) { S.pics = "now"; return; }   // too dark to tell: at another look
+      S.grab.diff = r.diff + "/" + r.a + "/" + r.b; S.pics = Math.abs(r.a - r.b) < 14 && r.diff < 30 ? "yes" : "no";
+      log("frames as pictures: " + S.pics + " (" + JSON.stringify(r) + ")");
+    } catch (e) { S.pics = "no"; log("frames as pictures: " + e.message); }
+    try { localStorage.removeItem(PK); } catch (e) {}
+  }
   /** one picture through the models: faces in its (≤ 640 px) coordinates, with the numbers of up to `embed` clear ones */
   async function look(src, w, h, embed) {
     const fw = Math.min(640, w), fh = Math.round(fw * h / w);
     S.fw = fw; S.fh = fh;
     const sw = Math.min(320, fw), sh = Math.round(sw * fh / fw);
+    const bm = await frameBm(src);
+    if (bm) return looked(await ask({ op: "check", bm, fw, fh, sw, sh, embed }, [bm]));
+    const t0 = performance.now();
     if (big.width !== fw || big.height !== fh) { big.width = fw; big.height = fh; small.width = sw; small.height = sh; }
     bctx.drawImage(src, 0, 0, fw, fh); sctx.drawImage(src, 0, 0, sw, sh);
     const full = bctx.getImageData(0, 0, fw, fh).data.buffer, sm = sctx.getImageData(0, 0, sw, sh).data.buffer;
-    const r = await ask({ op: "check", full, small: sm, fw, fh, sw, sh, embed }, [full, sm]);
+    took("read", performance.now() - t0);
+    if (src === (window.Senses && Senses.video)) { if (S.pics === "?") picsSoon(); else if (S.pics === "now") picsOk(src, full.slice(0), fw, fh); }
+    return looked(await ask({ op: "check", full, small: sm, fw, fh, sw, sh, embed }, [full, sm]));
+  }
+  function looked(r) {
     S.checks++; S.ms = r.ms; if (r.ms.embeds) S.lastEmbed = Date.now(); if (r.faces && r.faces.length) S.lastDet = Date.now();
     return r;
   }
@@ -933,6 +973,12 @@
   //      or the page is hidden.
   //      The pose must be held (hands-core Holder: ≥ 4 of the last 6 looks over ≥ 0.8 s, the fingertip still).
   const hbig = document.createElement("canvas"), hctx = hbig.getContext("2d", { willReadFrequently: true });
+  async function askHands(v, fw, fh, faces) {
+    const bm = await frameBm(v); if (bm) return ask({ op: "shush", bm, fw, fh, faces, base: BASE }, [bm]);
+    if (hbig.width !== fw || hbig.height !== fh) { hbig.width = fw; hbig.height = fh; }
+    hctx.drawImage(v, 0, 0, fw, fh); const full = hctx.getImageData(0, 0, fw, fh).data.buffer;
+    return ask({ op: "shush", full, fw, fh, faces, base: BASE }, [full]);
+  }
   /** night 1 (rps.js): one look at his hands now, whatever else is going on → the worker's answer ({rps, thumb, …}) or
    *  null (no camera / no hand models / busy too long). Nothing is kept. */
   async function handsOnce() {
@@ -943,18 +989,16 @@
     H.busy = true;
     try {
       const fw = Math.min(640, v.videoWidth), fh = Math.round(fw * v.videoHeight / v.videoWidth);
-      if (hbig.width !== fw || hbig.height !== fh) { hbig.width = fw; hbig.height = fh; }
-      hctx.drawImage(v, 0, 0, fw, fh);
-      const full = hctx.getImageData(0, 0, fw, fh).data.buffer, now = Date.now();
-      const fresh = S.tracks.filter((t) => t.lm && now - t.lmAt < 1500).map((t) => ({ lm: t.lm }));
-      const r = await ask({ op: "shush", full, fw, fh, faces: fresh, base: BASE }, [full]);
+      const now = Date.now(), fresh = S.tracks.filter((t) => t.lm && now - t.lmAt < 1500).map((t) => ({ lm: t.lm }));
+      const r = await askHands(v, fw, fh, fresh);
       return r.shush || null;
     } catch (e) { log("hands once: " + e.message); return null; }
     finally { H.busy = false; }
   }
+  const now0 = () => Date.now();
   async function shushTick() {
     const H = S.hand, Sh = window.Shush, HC = window.HandsCore;
-    if (S.state !== "on" || H.busy || H.off || document.hidden || !Sh || Sh.silent || !Sh.armed || !HC) return;
+    if (S.state !== "on" || H.busy || H.off || document.hidden || now0() < S.holdTill || !Sh || Sh.silent || !Sh.armed || !HC) return;
     const sn = window.Senses, v = sn && sn.video, now = Date.now();
     if (!v || v.readyState < 2 || !v.videoWidth || (sn.lum >= 0 && sn.lum < 10)) return;
     const fresh = S.tracks.filter((t) => t.lm && now - t.lmAt < 1500).map((t) => ({ lm: t.lm }));
@@ -968,11 +1012,8 @@
     H.busy = true; H.last = now;
     try {
       const fw = Math.min(640, v.videoWidth), fh = Math.round(fw * v.videoHeight / v.videoWidth);
-      if (hbig.width !== fw || hbig.height !== fh) { hbig.width = fw; hbig.height = fh; }
-      hctx.drawImage(v, 0, 0, fw, fh);
-      const full = hctx.getImageData(0, 0, fw, fh).data.buffer;
-      const r = await ask({ op: "shush", full, fw, fh, faces: fresh, base: BASE }, [full]);
-      const x = r.shush; H.checks++; H.ms = x.ms; H.why = x.why;
+      const r = await askHands(v, fw, fh, fresh);
+      const x = r.shush; H.checks++; H.ms = x.ms; H.why = x.why; H.fails = 0;
       if (x.near) H.near = Date.now();
       if (x.palms && x.palms.length) H.palmAt = Date.now();   // build 13: a hand up: look quickly, it may be waving
       try { window.Wave && Wave.push(Date.now(), x.palms || []); } catch (e) {}
@@ -1002,15 +1043,17 @@
   function startShush() {
     if (S.hand.started) return; S.hand.started = true;
     if (/[?&]noshush\b/.test(Q)) { S.hand.off = true; return; }
-    setTimeout(() => ask({ op: "hands-init", base: BASE }).then(() => { S.hand.ready = true; log("hand models ready"); }, (e) => { S.hand.off = true; log("hand models: " + e.message); }), 15000);
+    const init = (again) => ask({ op: "hands-init", base: BASE }).then(() => { S.hand.ready = true; log("hand models ready"); },
+      (e) => { log("hand models: " + e.message); if (again && ORT !== "") setTimeout(() => init(false), 20000); else S.hand.off = true; });   // (the line went off meanwhile: once more, in the page)
+    setTimeout(() => init(true), 15000);
     setInterval(shushTick, 150);
   }
 
   function onModels(m) {
-    if (m.op === "ready") { guardDone(); S.state = "on"; if (S.enroll && !S.enroll.until) { S.enroll.until = Date.now() + 180000; log("enroll: models ready, looking for him now"); } S.ort = m.ort || ""; S.simd = !!m.simd; log("models ready (" + S.ort + ")" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
+    if (m.op === "ready") { clearTimeout(lineT); S.pics = m.pics && picTries() < 2 ? "?" : "no"; guardDone(); S.state = "on"; if (S.enroll && !S.enroll.until) { S.enroll.until = Date.now() + 180000; log("enroll: models ready, looking for him now"); } S.ort = m.ort || ""; S.simd = !!m.simd; log("models ready (" + S.ort + ")" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
     if (m.op === "error" && !m.id) {
       S.err = String(m.error || "").slice(0, 120);
-      if (!S.inPage) { log("worker: " + m.error + ", trying in the page"); inPage(); return; }
+      if (!S.inPage) { log("worker: " + m.error + ", trying in the page"); if (ORT === "line") lineOff(m.error); else inPage(); return; }
       guardDone(); S.state = "no (" + m.error + ")"; log("models: " + m.error); return;
     }
     const f = S.wait[m.id]; if (f) { delete S.wait[m.id]; f(m); }
@@ -1022,7 +1065,7 @@
   // models for 6 h (her voice, eyes and everything else keep going). localStorage "ortTry" = {m, at} while loading.
   const GUARD_MS = 6 * 3600000;
   function guardRead() { try { const g = JSON.parse(localStorage.getItem("ortTry") || "null"); return g && Date.now() - g.at < GUARD_MS ? g : null; } catch (e) { return null; } }
-  function guardSet(m) { try { localStorage.setItem("ortTry", JSON.stringify({ m: m, at: Date.now() })); } catch (e) {} }
+  function guardSet(m, n) { try { localStorage.setItem("ortTry", JSON.stringify({ m: m, at: Date.now(), n: n || 1 })); } catch (e) {} }
   function guardDone() { try { localStorage.removeItem("ortTry"); } catch (e) {} }
   /** "" = go (ORT set), else why the models stay off now */
   function guardPick() {
@@ -1044,12 +1087,37 @@
     const sc = document.createElement("script"); sc.src = "faces-worker.js"; sc.onload = go; sc.onerror = () => { S.state = "no (models)"; };
     document.head.appendChild(sc);
   }
+  let lineT = 0;
+  function startLine(nth) {
+    ORT = "line"; guardSet("line", nth); lineT = setTimeout(() => lineOff("no answer"), 45000);
+    addEventListener("message", (e) => {
+      if (e.data !== "farida-models" || !e.ports || !e.ports[0] || ORT !== "line" || S.worker) return;
+      try {
+        const w = S.worker = new Worker("faces-worker.js");
+        w.onmessage = (x) => { if (S.worker === w) onModels(x.data || {}); };
+        w.onerror = (x) => { if (S.worker === w) lineOff(x.message || "error"); };
+        w.postMessage({ op: "init", base: BASE, ort: "line", port: e.ports[0] }, [e.ports[0]]);
+      } catch (x) { lineOff(x.message); }
+    });
+    FaridaNative.modelsLine();
+  }
+  /** the line can't be used here: the models asked by the page itself, the way it was until build 75 (slower: she stands still at every look) */
+  function lineOff(why) {
+    if (ORT !== "line") return; clearTimeout(lineT); ORT = "native"; S.pics = "no"; S.lineErr = String(why).slice(0, 60); log("models line: " + why + ", in the page");
+    try { FaridaDiag.add("faces", "models line: " + String(why).slice(0, 120)); } catch (e) {}
+    try { S.worker && S.worker.terminate(); } catch (e) {} S.worker = null; S.busy = false; S.hand.busy = false;
+    for (const id of Object.keys(S.wait)) { const f = S.wait[id]; delete S.wait[id]; f({ op: "error", error: "line off" }); }   // what waited for it doesn't wait on
+    guardSet("native"); S.state = "loading"; inPage();
+  }
   function startWorker() {
     setInterval(tick, 111);
     // build 14: Android's own ONNX Runtime when her app has it (FaridaNative.onnxRun): in the page, no wasm at all
     const NATIVE = !/[?&]ortweb\b/.test(Q) && window.FaridaNative && typeof FaridaNative.onnxRun === "function";
     if (NATIVE) {
       const g = guardRead();
+      // build 76: the worker with its own line to Android's runtime. A line whose loading never finished twice in a row (once = she was only closed in that
+      // moment), or that never came, = in the page, as before
+      if (window.Worker && typeof FaridaNative.modelsLine === "function" && !/[?&]noline\b/.test(Q) && !(g && (g.m === "native" || (g.m === "line" && (g.n || 1) >= 2)))) { S.state = "loading"; startLine(g && g.m === "line" ? 2 : 1); return; }
       if (g && g.m === "native") { S.state = "off (crashed while loading)"; S.err = S.state; log("models: native load never finished, not now"); try { FaridaDiag.add("faces", "native models never finished loading"); } catch (e) {} return; }
       ORT = "native"; guardSet("native"); S.state = "loading"; inPage(); return;
     }
@@ -1107,7 +1175,7 @@
       return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
         here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, gz: window.Gaze ? Gaze.n + "." + (Gaze.tilts || 0) + "." + (Gaze.follows || 0) : -1, thb: S.hand.thumbs || 0, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? [Face.counts.head, Face.counts.tickle, Face.counts.knock, Face.counts.eye || 0, Face.counts.peek || 0, Face.counts.pinch || 0, Face.counts.spin || 0, Face.counts.draw || 0].join("/") : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), pas: S.passers || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
-        sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", cf: window.Senses ? Senses.facing + "." + (Senses.backRefused || 0) : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
+        sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.lineErr || S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", cf: window.Senses ? Senses.facing + "." + (Senses.backRefused || 0) : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
     },
     counts() { return { people: S.people.length, owner: S.people.some((p) => p.role === "owner"), here: S.tracks.length, known: S.tracks.filter((t) => t.pid).length }; },
     ready: null,

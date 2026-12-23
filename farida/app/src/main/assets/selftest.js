@@ -45,11 +45,29 @@
   //      page stood still meanwhile. Nothing is heard, said or shown, so she may be silent and he may be there; only never while she talks
   const TD = new TextDecoder(), ASKS = ["عاصمة فرنسا إيه؟", "قولي اسم لون من الألوان في جملة.", "السما لونها إيه بالنهار؟"];
   const wifi = (on) => { try { return window.FaridaNative && FaridaNative.wifiAwake ? String(FaridaNative.wifiAwake(!!on)) : "-"; } catch (e) { return "err"; } };
+  /** how the page itself does: → a function that ends it: {still: [times it stood still for more than 0.1 s, the longest, ms of standing still in all, out of ms],
+   *  eyes: [frames a second, ms each], looks, busy (busy.js: who took the time)} */
+  function meter() {
+    const now = () => performance.now(), t0 = now(), F = window.Faces ? Faces.S : null, X = window.Face && Face.cost, c0 = F ? F.checks : 0, h0 = F ? F.hand.checks : 0, x0 = X ? [X.n, X.ms] : [0, 0], still = [0, 0, 0, 0];
+    let last = t0, on = true, fr = 0; if (F) for (const k of ["read", "pic", "got"]) F.grab[k] = [0, 0, 0];
+    const beat = setInterval(() => { const d = Math.round(now() - last) - 50; last = now(); if (d > 20) still[2] += d; if (d > 100) { still[0]++; still[1] = Math.max(still[1], d); } }, 50);
+    (function f() { fr++; if (on) requestAnimationFrame(f); })();
+    if (window.Busy) Busy.start([[window.Ears && Ears.port, "onmessage", "ears"]]);
+    return () => {
+      const s = still[3] = Math.round(now() - t0); on = false; clearInterval(beat);
+      return { still, eyes: [Math.round(fr / s * 1000), X && X.n > x0[0] ? Math.round((X.ms - x0[1]) / (X.n - x0[0]) * 10) / 10 : -1], busy: window.Busy ? Busy.stop() : null,
+        looks: F ? { ort: F.ort, pics: F.pics, grab: JSON.parse(JSON.stringify(F.grab)), faces: F.checks - c0, ms: F.ms, hands: F.hand.checks - h0, hms: F.hand.ms, here: F.tracks.length, err: F.lineErr || "" } : null };
+    };
+  }
   async function line(job) {
-    const t = T(), S = t.S, out = { lan: [], web: [], voice: [], pen: [], still: [0, 0] }, now = () => performance.now(), since = (a) => Math.round(now() - a);
-    let last = now(); const beat = setInterval(() => { const d = since(last) - 50; last = now(); if (d > 100) { out.still[0]++; out.still[1] = Math.max(out.still[1], d); } }, 50);
+    const t = T(), S = t.S, out = { lan: [], web: [], voice: [], pen: [] }, now = () => performance.now(), since = (a) => Math.round(now() - a);
+    const page = meter();
     const ms = async (f) => { const a = now(); try { await f(); return since(a); } catch (e) { return -1; } }, talking = () => S.state !== "idle";
     try {
+      if (job.still) {   // only that: as she is, then with no looks at faces and hands
+        const n = Math.min(60, job.still) * 1000, F = window.Faces && Faces.S; await sleep(n); Object.assign(out, page()); if (!F) return out;
+        F.holdTill = Date.now() + n + 1500; await sleep(1000); const e = meter(); await sleep(n - 1000); out.none = e(); F.holdTill = 0; return out;
+      }
       const ways = async (a, b) => {
         for (let i = 0; i < 8; i++) { a.push(await ms(() => t.nasGet("farida/hb", 8000))); await sleep(150); }
         for (let i = 0; i < 6; i++) { b.push(await ms(() => fetch("https://generativelanguage.googleapis.com/", { method: "HEAD", mode: "no-cors", cache: "no-store" }))); await sleep(150); }
@@ -79,7 +97,7 @@
         const p = new FaridaScribe({ key: () => o.key, setup: o.scribe, frames: () => [], oldest: () => 0, now: () => 0 }), a = now(), r = [-1, -1]; p.open(); if (!p.ws) break;
         const h = p.ws.onopen; p.ws.onopen = (e) => { r[0] = since(a); h(e); }; while (!p.ready && p.ws && since(a) < 12000) await sleep(10); if (p.ready) r[1] = since(a); p.shut(); out.pen.push(r);
       }
-    } catch (e) { out.err = String((e && e.message) || e).slice(0, 80); } finally { clearInterval(beat); wifi(false); }
+    } catch (e) { out.err = String((e && e.message) || e).slice(0, 80); } finally { wifi(false); if (!out.still) Object.assign(out, page()); }
     return out;
   }
   const build = () => { try { return String(window.FaridaNative ? FaridaNative.version() : "web"); } catch (e) { return ""; } };

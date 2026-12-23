@@ -57,6 +57,8 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
 - Never put the cameras on the TV as a test or to push a TV app update (he said Dec 18, after `house live_tv` popped
   them up uninvited: «الكاميرات اشتغلت لوحدها … مش ده اللي انا عايزه»). A new Claude TV installs by itself
   (`photos_tv_loop` every 30 min while the TV answers); wait for it, never `live_tv` it.
+- Fable is the advisor (he said Dec 23 «use fable as advisor»): before a hard or risky change ships, a read-only agent on Fable reads it and says what is
+  wrong or missing; check its points in the code, then do them.
 - Look: what he sends as a reference (the Etisalat video) is for the menu moves and page transitions; the colours
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 - فريدة (the tablet, Dec 19, AGREEMENTS «فريدة on the tablet», build 8): her screen is ALWAYS at full brightness, even

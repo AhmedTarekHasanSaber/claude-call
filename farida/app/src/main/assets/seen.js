@@ -16,10 +16,10 @@
 //    one grid natively (FaridaNative.camsEvent), over her face as it is (she isn't woken for it); it closes with the event,
 //    by the TV's own times. What he saw live isn't shown again; what he closed himself stays closed, and nothing comes by
 //    itself for 3 min after;
-//  - not seen live (a talk, a drawing, a prayer…): the event on ONE split screen, every camera on one clock, the very file
+//  - not seen live (a talk, a drawing…): the event on ONE split screen, every camera on one clock, the very file
 //    the TV gets ("mix", made by the NAS in about a minute); the clips one by one only when it can't be had.
 // It waits while she is paused, talking, on another screen, busy (a drawing, the lamp, a photo, a timer's card, an
-// animation, a moment, the morning card, the gift) and in prayer's calm minutes; asleep at night or in a dark room she
+// animation, a moment, the morning card, the gift) and, but for the live cameras, in prayer's calm minutes; asleep at night or in a dark room she
 // stays asleep and it waits; by day she is woken for it (and put back to sleep after, when it was us who woke her).
 // No sound at all (her waking chirps are hushed for it). Her tool show_camera_event {} shows the last one again; her
 // prompt gets today's events (at home, or with his face). localStorage "seenCam": the cursor, the ids shown (100 at
@@ -293,7 +293,7 @@
     if ((sh && sh !== NAME && !(lv && overIt(sh))) || (m !== "face" && m !== NAME && !(lv && overIt(m)))) return "screen";
     try { if ((W.Draw && W.Draw.busy) || lampBusy() || (W.Photo && W.Photo.busy) || (W.Rps && (W.Rps.busy || W.Rps.hiding))) return "busy"; } catch (e) { /* fine */ }
     if (timerBoard()) return "timer";
-    if (calm()) return "calm";
+    if (!lv && calm()) return "calm";   // (live: like the TV, which waits for nothing; it makes no sound. Dec 23 14:43: the TV showed them, she didn't: Asr)
     try { if (W.Fx && W.Fx.playing && W.Fx.playing.length) return "fx"; } catch (e2) { /* fine */ }
     if (busyOf(W.Moments)) return "moment";
     if (busyOf(W.FaridaMorning)) return "morning";

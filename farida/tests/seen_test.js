@@ -962,6 +962,16 @@ const noErr = (pg, what) => { eq(pg.P.errors, [], what + ": no plug errors"); eq
 
   // ---------------------------------------------------------------- 11. build 73: every camera at once, like on the TV
   const over = (ids, o) => JSON.stringify(Object.assign({ ids: [].concat(ids), ok: true, n: 3, of: 3, why: "over", s: 70, at: Date.now() }, o || {}));
+  {   // a prayer's calm minutes don't hold the live cameras back (Dec 23 14:43, Asr: the TV showed them, she didn't)
+    const pg = page(), { P, S, nas, nat } = pg;
+    P.policy("greet", () => false);
+    nas.knows = true;
+    await pg.poll();
+    const w = nas.on();
+    await pg.poll();
+    eq([nat.cams, S.state().run && S.state().run.phase], [[w], "cams"], "the calm minutes: the cameras come live all the same");
+    noErr(pg, "calm, live");
+  }
   {   // live the moment it starts, closed with the event, and what he saw live isn't shown again
     const pg = page(), { P, S, nas, nat } = pg;
     await pg.poll();

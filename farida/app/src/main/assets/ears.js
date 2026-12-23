@@ -308,7 +308,7 @@
             try { node && node.disconnect(); } catch (x) {}
             node = new AudioWorkletNode(ctx, "ears-tap"); out.connect(node);
           }
-          node.port.onmessage = (e) => onBlock(e.data);
+          node.port.onmessage = (e) => onBlock(e.data); Ears.port = node.port;
           node.connect(mute); tapped = true; Ears.tap = "worklet";
         } catch (e) { warn("worklet: " + (e.name || e)); }
       }

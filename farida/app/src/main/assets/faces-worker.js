@@ -2,7 +2,7 @@
 // (wasm, 1 thread; the SIMD 1.22 build, else the plain 1.18 one) runs YuNet on a small copy of the camera frame (≤ 320 px wide) and, when the page asks, SFace on up
 // to N clear faces cut from the full frame. Frames come in, numbers go out; nothing leaves the tablet from here.
 // If a worker can't start in the WebView, faces.js loads this same file in the page (window.FacesModels; slower: the
-// eyes may pause a moment while a face is read).
+// eyes, her ears and her answers pause while a face is read). On the tablet (build 76) the worker asks Android's runtime over its own line.
 /* global ort, FacesCore */
 (function () {
 "use strict";
@@ -50,11 +50,45 @@ function nativeOrt() {
       } };
     } } };
 }
+// build 76 (Dec 23): THE MODELS' OWN LINE: the same Android runtime, asked from THIS worker over a message port Java gave the page (Onnx.java
+// line). Asked by the page itself (nativeOrt), every look held the whole page still till its answer came: her ears, her answers and her voice
+// waited behind each face and hand, twice a second. Pictures go as bytes (what they are), the rest as float32.
+const PACK = { "yunet.onnx": "u8", "sface.onnx": "u8", "hand-palm.onnx": "u8n", "hand-landmark.onnx": "u8n" };
+function b64u(u) { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function lineOrt(port) {
+  const wait = {}; let seq = 0;
+  port.onmessage = (e) => {
+    const l = String(e.data).split("\n"), w = wait[l[0]]; if (!w) return;
+    delete wait[l[0]]; clearTimeout(w.t); if (l[1] === "ok") w.ok(l.slice(2)); else w.no(new Error("line " + w.name + ": " + l.slice(2).join(" ").slice(0, 120)));
+  };
+  const ask = (op, name, rest, ms) => new Promise((ok, no) => {
+    const id = String(++seq); wait[id] = { ok, no, name, t: setTimeout(() => { delete wait[id]; no(new Error("line " + name + ": no answer")); }, ms) };
+    port.postMessage(id + "\n" + op + "\n" + name + (rest ? "\n" + rest : ""));
+  });
+  function Tensor(type, data, dims) { this.type = type; this.data = data instanceof Float32Array ? data : new Float32Array(data); this.dims = dims; }
+  return { native: true, line: true, Tensor, env: { wasm: {} },
+    InferenceSession: { create: async (name) => {
+      name = String(name); await ask("load", name, "", 60000);
+      return { run: async (feeds) => {
+        const k = Object.keys(feeds)[0], t = feeds[k], how = PACK[name] || "f32", d = t.data; let b;
+        if (how === "f32") b = b64f(d);
+        else { const u = new Uint8ClampedArray(d.length), m = how === "u8n" ? 255 : 1; for (let i = 0; i < u.length; i++) u[i] = d[i] * m; b = b64u(u); }
+        const out = {};
+        for (const l of await ask("run", name, k + "\n" + t.dims.join(",") + "\n" + how + "\n" + b, 10000)) { const p = l.split(";"); out[p[0]] = { dims: p[1].split(",").map(Number), data: f32b64(p[2]) }; }
+        return out;
+      } };
+    } } };
+}
 const isNative = () => !!(self.ort && self.ort.native);
 const model = async (base, f) => { if (isNative()) return f; const r = await fetch(base + "vendor/" + f); if (!r.ok) throw new Error(f + " " + r.status); return new Uint8Array(await r.arrayBuffer()); };
 
-async function init(base, force) {
+async function init(base, force, port) {
   if (inWorker) importScripts(base + "faces-core.js");
+  if (force === "line") {
+    self.ort = lineOrt(port);
+    det = await ort.InferenceSession.create("yunet.onnx"); rec = await ort.InferenceSession.create("sface.onnx");
+    which = "line"; return which;
+  }
   if (force === "native" && !inWorker && self.FaridaNative && self.FaridaNative.onnxRun) {
     self.ort = nativeOrt();
     det = await ort.InferenceSession.create(await model(base, "yunet.onnx"), opts());
@@ -74,9 +108,23 @@ async function init(base, force) {
   }
   throw err || new Error("no models");
 }
+/** the frame's bytes: read by the page (as before), or here from the picture it handed over (m.bm: the page then only takes the picture) */
+const CV = {};
+function pixels(bm, w, h) {
+  const k = w + "x" + h; let c = CV[k]; if (!c) { const cv = new OffscreenCanvas(w, h); c = CV[k] = cv.getContext("2d", { willReadFrequently: true }); }
+  c.drawImage(bm, 0, 0, w, h); return c.getImageData(0, 0, w, h).data;
+}
+const canPics = () => { try { return inWorker && typeof OffscreenCanvas === "function" && !!new OffscreenCanvas(2, 2).getContext("2d"); } catch (e) { return false; } };
+/** is the picture handed over the same as the bytes the page read a moment before? (some WebViews may give a black one): the mean difference */
+function same(m) {
+  const a = new Uint8ClampedArray(m.full), t0 = performance.now(), b = pixels(m.bm, m.fw, m.fh), ms = performance.now() - t0; try { m.bm.close(); } catch (e) {}
+  let d = 0, n = 0, la = 0, lb = 0; for (let i = 0; i < a.length; i += 4 * 37) { d += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); la += a[i + 1]; lb += b[i + 1]; n++; }
+  return { diff: Math.round(d / n / 3 * 10) / 10, a: Math.round(la / n), b: Math.round(lb / n), ms: Math.round(ms) };
+}
 async function check(m) {
   const t0 = performance.now();
-  const small = new Uint8ClampedArray(m.small), full = new Uint8ClampedArray(m.full);
+  const small = m.bm ? pixels(m.bm, m.sw, m.sh) : new Uint8ClampedArray(m.small), full = m.bm ? pixels(m.bm, m.fw, m.fh) : new Uint8ClampedArray(m.full);
+  if (m.bm) try { m.bm.close(); } catch (e) {}
   const inp = FacesCore.detectInput(small, m.sw, m.sh);
   const o = await det.run({ input: new ort.Tensor("float32", inp.data, [1, 3, inp.ph, inp.pw]) });
   const out = {}; for (const k in o) out[k] = o[k].data;
@@ -106,7 +154,8 @@ async function loadHands(base) {
 }
 async function shushCheck(m) {
   await loadHands(m.base || handBase);
-  const t0 = performance.now(), H = self.HandsCore, full = new Uint8ClampedArray(m.full);
+  const t0 = performance.now(), H = self.HandsCore, full = m.bm ? pixels(m.bm, m.fw, m.fh) : new Uint8ClampedArray(m.full);
+  if (m.bm) try { m.bm.close(); } catch (e) {}
   const pi = H.palmInput(full, m.fw, m.fh);
   const po = await palm.run({ input_1: new ort.Tensor("float32", pi.data, [1, H.PALM, H.PALM, 3]) });
   const palms = H.palmDecode(po.Identity.data, po.Identity_1.data, m.fw, m.fh, pi, .55);
@@ -181,7 +230,8 @@ async function spotFeed(m) {
 
 async function handle(m, reply) {
   try {
-    if (m.op === "init") { handBase = m.base; const w = await init(m.base, m.ort); reply({ op: "ready", ort: w, simd: w === "native" ? false : simd() }); return; }
+    if (m.op === "init") { handBase = m.base; const w = await init(m.base, m.ort, m.port); reply({ op: "ready", ort: w, simd: w === "native" || w === "line" ? false : simd(), pics: w === "line" && canPics() }); return; }
+    if (m.op === "same") { reply({ op: "result", id: m.id, same: same(m) }); return; }
     if (m.op === "hands-init") { await loadHands(m.base || handBase); reply({ op: "result", id: m.id }); return; }
     if (m.op === "spot") { const e = await spotFeed(m); reply({ op: "result", id: m.id, emb: e }); return; }
     if (m.op === "shush") { const r = await shushCheck(m); reply({ op: "result", id: m.id, shush: r }); return; }

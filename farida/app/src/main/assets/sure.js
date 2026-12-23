@@ -217,7 +217,25 @@
   const BDAY = / عيد (?:ال)?ميلاد(?:ي|ك|ه|ها|نا)? /, HAPPY = "غنّي بصوتك دلوقتي على طول: «سنة حلوة يا جميل، سنة حلوة يا جميل، سنة حلوة يا حلو، سنة حلوة يا جميل!»";
   let them = 0, theirs = "";   // when somebody else was spoken of last: «ماما فين», then «بتعمل إيه» is about her
   const SECRETS = ["لما الشاشة بتضلم بتلعبي استغماية مع الأيقونات", "نفسك تدوقي المانجا بس معندكيش بق", "بتعدّي النجوم عشان تنامي وبتلخبطي بعد العشرة", "ساعات بتتدرّبي على النكت لوحدك قبل ما تقوليها", "بتحبي صوت المطر أكتر من أي أغنية"]; let secret = -1, secretAt = 0;
+  // he says her voice cuts, that she is late, that she didn't hear him, that something in her is wrong: she blamed his net and made reasons up («ده النت وحش أوي النهارده», the
+  // same minute her own page stood still, 24.51). It is her side, always; what is said to her is read and repaired (a mark in the talk's line: talk.js `gripe-…`)
+  const NOTHER = / (?:النت|الانترنت|الواي فاي|التلفزيون|التليفزيون|التلفون|التليفون|الموبايل|المكالمه|السماعه|السماعات|الفيلم|المسلسل|الماتش|الاغنيه|الكاميرا|الكاميرات|الميه|المايه|النور|الكهربا|الراديو|اللابتوب|العربيه|ياسمينا|هو|هي|صوته|صوتها|بابا|ماما|انا اللي) /;
+  const LATE = "(?:متاخر|متاخره|ببطء|ببطئ|ببطيء|بطيء|بطيئ|بطيئه|بطئ|بطي|بعد (?:\\S+ )?(?:سنه|سنين|ساعه|ساعات|شهر|يوم|دقيقه|دقايق|قرن))";
+  const GRIPES = [
+    ["fix", (t) => / (?:بلغي|سجلي|قولي|اكتبي|ابعتي) (?:\S+ )?(?:فريده|كلود|لكلود|لفريده|اللي (?:عملك|بيطورك|بيصلحك)) (?:\S+ ){0,6}?(?:غلط|يتصلح|تتصلح|يصلح\S*|يتعدل|يعدل\S*|يظبط\S*|مشكله|عيب) | (?:غلط|عيب|مشكله) (?:فيكي|عندك) | (?:شكلك|وشك|عينك|عينيكي|صوتك|ردك) (?:\S+ ){0,4}?(?:يتصلح|تتصلح|يتعدل|تتعدل|يتظبط) /.test(t),
+      ["سجّلتها زي ما قلت، وهتتصلح.", "تمام، كتبتها عندي عشان تتصلح."]],
+    ["cut", (t) => / (?:صوتك|الصوت|كلامك) (?:\S+ ){0,3}?(?:بيقطع|بتقطع|يقطع|بيتقطع|يتقطع|مقطع|متقطع|مقطوع|بيفصل) | (?:بتقطعي|بتتقطعي) | بيقطع (?:جامد|اوي|قوي|خالص|تاني) /.test(t),
+      ["معاك حق، صوتي بيقطع. العيب عندي أنا، وسجّلتها عشان تتصلح.", "عارفة، صوتي لسه بيقطع. ده مني أنا، وكتبتها عشان تتصلح."]],
+    ["late", (t) => new RegExp(" (?:بتردي|تردي|بترد|ترد|ردك|الرد|ردودك) (?:\\S+ ){0,3}?" + LATE + " | (?:انتي|انت) (?:\\S+ ){0,2}?(?:بطيئه|بطيئ|بطيء|بطئ|بطي) ").test(t) || / (?:بتتاخري|اتاخرتي|بتتاخر|اتاخرت) (?:\S+ ){0,3}?(?:الرد|ردك|عليا|علي بال|ليه|كده) | ليه (?:بتتاخري|اتاخرتي) /.test(t),
+      ["معاك حق، بتأخر في الرد. العيب عندي أنا، وسجّلتها عشان تتصلح.", "عارفة، ردّي بطيء عليك. ده مني أنا، وكتبتها عشان تتصلح."]],
+    ["deaf", (t) => / و?(?:مبترديش|مابترديش|متردتيش|مردتيش|ماردتيش|مرديتيش|مبتسمعيش|مابتسمعيش|مسمعتيش|ماسمعتيش|مبتسمعنيش|مبتسمعينيش|مسمعتنيش|مبتسمعيناش) | (?:مش|ما) (?:بتردي|بترديش|سامعاني|سمعاني|بتسمعيني|بتسمعينا|بتسمعي) /.test(t),
+      ["معاك حق، ساعات النداء بيفوتني. العيب عندي أنا، وسجّلتها. أنا سامعاك أهو.", "أنا سامعاك أهو. ساعات بيفوتني اسمي، وكتبتها عشان تتصلح."]],
+  ];
+  let gripeI = 0, gripeAt = -1e12;
+  /** what he complains of in her: "" | fix | cut | late | deaf */
+  const gripe = (text) => { const t = flat(text), w = t.trim().split(" "); if (w.length > 14 || OTHER.test(t)) return ""; const g = GRIPES.find((x) => x[1](t)); return g && (g[0] === "fix" || !NOTHER.test(t)) ? g[0] : ""; };
   const DO = [
+    [(t) => !!gripe(t), (t, now) => { const g = gripe(t); if (Math.abs(now - gripeAt) > 8000) gripeI++; gripeAt = +now; const l = GRIPES.find((x) => x[0] === g)[2]; return "قوليله دلوقتي زي ما هي وبس: «" + l[gripeI % l.length] + "»"; }],
     [(t, w) => w.length <= 10 && / (?:سلمي|سلميلي|سلمي لي|صبحي|مسي) (?:علي|ع) \S+ /.test(t), () => { const m = RAW.match(/(?:سلمي|سلّمي|سلميلي|صبحي|مسي)\s+(?:لي\s+)?(?:على|علي|ع)\s+(.+)$/), x = m ? m[1].replace(/\s+(?:و(?:قول|خل|هات|عرف|ادي)\S*|اللي|عشان)(?:\s.*)?$/, "") : "", h = HIM[flat(x).trim()]; return x ? (h ? h + " اللي بيكلمك" : x) + " " + HERE[sex(x)] + ". ابدئي ردّك بـ«إزيك " + (h ? DEAR[sex(x)] : "يا " + x.replace(/^ال(?=[^\s]{3})/, "")) + "» وكمّلي السلام في جملة." : "سلّمي بصوتك دلوقتي على اللي قالوا عليه، من غير أدوات."; }],
     // scores, prices, the news: she said «(مقدرش أقولك) دلوقتي» to three questions in a row (Dec 23)
     [(t, w) => w.length <= 9 && / (?:هيكسب|هيفوز|تتوقعي) /.test(t) && / (?:ماتش|الماتش|كوره|الاهلي|الزمالك|المنتخب|مصر|الدوري|الكاس|ليفربول|برشلونه|مدريد) /.test(t), () => "قوليله بهزار في جملة إنك مش بتشوفي المستقبل، وإنك هتشجعي معاه."],
@@ -407,7 +425,7 @@
     } catch (e) { s = ""; }
     return s ? "(" + s + ")" : "";
   }
-  W.FaridaSure = { joke: () => joke(new Date()), asking: () => rid.on && Date.now() - rid.at < 60000, cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, of, num, days, clock, left, reset: () => { jokeI = -1; jokeAt = -1e12; turn = lively = secret = rid.i = -1; rid.on = false; rid.at = rid.tries = rid.done = 0; snap = { t: "", at: -1e12, rid: null }; at = livelyAt = secretAt = them = 0; theirs = ""; gone = -1e12; goneWho = lastWho = toldTo = ""; toldAt = -1e12; prev = { k: "", at: 0, key: "" }; } };
+  W.FaridaSure = { joke: () => joke(new Date()), asking: () => rid.on && Date.now() - rid.at < 60000, cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, gripe, of, num, days, clock, left, reset: () => { jokeI = -1; jokeAt = -1e12; turn = lively = secret = rid.i = -1; rid.on = false; rid.at = rid.tries = rid.done = 0; snap = { t: "", at: -1e12, rid: null }; at = livelyAt = secretAt = them = 0; theirs = ""; gone = -1e12; goneWho = lastWho = toldTo = ""; toldAt = -1e12; prev = { k: "", at: 0, key: "" }; } };
 
   // ---- and in the line she starts a talk with («دلوقتي: …»): the weather and all of today's prayers (her instructions say they are there)
   const ar = (n) => String(n).replace(/\d/g, (x) => "٠١٢٣٤٥٦٧٨٩"[x]), hm = (d) => ar((d.getHours() % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0"));

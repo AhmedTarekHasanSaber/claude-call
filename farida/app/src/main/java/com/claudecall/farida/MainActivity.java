@@ -596,6 +596,8 @@ public class MainActivity extends Activity {
         }
         /** build 14: her face / hand models in Android's ONNX Runtime (Onnx.java), for faces-worker.js in the page */
         @JavascriptInterface public String onnxLoad(String name) { return Onnx.load(MainActivity.this, String.valueOf(name)); }
+        /** build 76: a line straight from her worker to the models (Onnx.line): the page itself never waits for a look */
+        @JavascriptInterface public void modelsLine() { runOnUiThread(() -> { try { Onnx.line(web, ORIGIN); } catch (Throwable t) { Diag.add("models line: " + t); } }); }
         @JavascriptInterface public String onnxRun(String name, String feeds) { return Onnx.run(String.valueOf(name), String.valueOf(feeds)); }
         /** «صوريني» (photo.js): a JPEG (base64) into the tablet's Gallery, Pictures/Farida. Stays on the tablet. */
         @JavascriptInterface public String savePhoto(String b64) {

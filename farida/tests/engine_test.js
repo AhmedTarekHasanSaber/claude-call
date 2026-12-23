@@ -160,6 +160,10 @@ it("he talks over her and Google's first word of it is slow: all he said is writ
   const s = W.say("استني عايز اعرف الساعة كام", 2600, -24); await W.run(12000); const got = new Set(W.G.written.slice(n).flatMap((x) => x.frames)); let miss = 0; for (let t = s.from; t < s.to; t += 20) if (!got.has(W.frameAt(t))) miss++;
   ok(miss <= 5, "not sent: " + miss * 20 + " ms"); same(W.G.turns[W.G.turns.length - 1].text, "استني عايز اعرف الساعة كام", "asked with all of it");
 }, ["words"]);
+it("he says her voice cuts: the truth in one set sentence, and a mark for who repairs her", async () => {
+  const W = await home(); if (!words()) return; const s = call(W, "فريدة صوتك بيقطع جامد", 1500, -30, { sure: true }); await W.run(9000);
+  ok(/بيقطع\. (?:العيب عندي|ده مني) أنا/.test(W.G.turns[0].all), "she is handed what to say: " + String(W.G.turns[0].all).slice(0, 160)); ok(W.S.tl.filter((x) => /gripe-cut/.test(x)).length === 1, "one mark, though the words come twice: " + W.S.tl.join("|")); ok(W.aloud(s.to).n > 0, "she says it");
+});
 it("a loud room and she tells a story: he talks over her, she stops and answers him", async () => {
   for (const db of [-22, -14]) { const W = await home({ echo: -42 }); W.G.answer = (t) => (/احكيلي/.test(t) ? { words: "حكاية", ms: 700, sec: 14 } : { words: "تسعة", ms: 700, sec: 1 }); W.say("", 30000, -31, { flat: 1 }); await W.run(400);
     call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.run(8000); ok(W.aloudNow(), db + ": she tells it"); W.say("لا خلاص اسكتي قوليلي الساعة كام", 2500, db); await W.run(2600); ok(!W.aloudNow(), db + ": she stopped"); await W.run(5000); ok(/الساعة كام/.test(W.G.turns[W.G.turns.length - 1].text), db + ": asked"); }
