@@ -439,7 +439,9 @@
   function nowText() {
     var T = W.Talk, S = T && T.S, UI = W.FaridaUI, d = doc(), show;
     if (!S || !UI) return "";
-    if (W.FaridaAsleep) show = "off";
+    var Sc = W.FaridaScreen || {}, off = Sc.off === undefined ? !!W.FaridaAsleep : !!Sc.off;
+    if (off) show = "off";
+    else if (Sc.away) show = "app";   // another app is in front of her (apps.js)
     else if (paused) show = run && run.phase === "clip" ? "event" : underCams || (run && run.phase === "cams") ? "cameras" : "other";
     else show = d && d.getElementById && d.getElementById("stills") ? "cameras" : str(UI.mode).toLowerCase().replace(/[^a-z]/g, "").slice(0, 12);
     if (show === NAME) show = "event";
@@ -447,9 +449,10 @@
       var M = W.FaridaMoves && W.FaridaMoves.list, on = W.Fx && W.Fx.playing;
       if (W.Photo && W.Photo.busy) show = "photo"; else if (M && on && on.some(function (o) { return !!M[o.name]; })) show = "move";
     }
-    return "&now=" + (W.Shush && W.Shush.silent ? 1 : 0) + (S.asleep ? 1 : 0) + (S.awake && S.state !== "idle" ? 1 : 0) + (W.FaridaAsleep ? 1 : 0) + "-" + (show.length > 1 ? show : "face")
-      + (W.Ears && W.Ears.muted ? "&mic=1" : "") + (S.actDone ? "&act=" + S.actDone : "");   // (build 79: her mic is closed)
+    return "&now=" + (W.Shush && W.Shush.silent ? 1 : 0) + (S.asleep ? 1 : 0) + (S.awake && S.state !== "idle" ? 1 : 0) + (off ? 1 : 0) + "-" + (show.length > 1 ? show : "face")
+      + (W.Ears && W.Ears.muted ? "&mic=1" : "") + (S.actDone ? "&act=" + S.actDone : "") + (Sc.away ? "&app=" + str(Sc.away).replace(/[^a-z]/g, "").slice(0, 12) : "");   // (mic: build 79, closed by hand; app: which one is in front)
   }
+  W.onAwayTick = function () { if (auto && !dead && !polling && Date.now() - lastPoll.at > 4000) schedule(0); };
   var nowT = null;
   function nowTick() {
     nowT = null;

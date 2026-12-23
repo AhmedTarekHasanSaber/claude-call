@@ -93,11 +93,16 @@ public class MainActivity extends Activity {
     static final String ORIGIN = "https://farida.app/";
     static final int REQ = 7;
     WebView web;
+    /** a line of JS for her page, from any thread (Apps, Away) */
+    static void page(final String js) {
+        final MainActivity a = one == null ? null : one.get(); if (a == null) return;
+        a.ui.post(() -> { if (a.web != null && !a.isDestroyed()) a.web.evaluateJavascript(js, null); });
+    }
     final java.util.List<PermissionRequest> pending = new java.util.ArrayList<>();
     long askedAt; boolean asking;   // Android was asked lately: answer the page from what it allowed instead of asking every 30 s
     final Handler ui = new Handler(Looper.getMainLooper());
     // her own updates: once at start, then hourly (the NAS first; GitHub raw dist/ when the NAS doesn't answer)
-    final Runnable upd = new Runnable() { @Override public void run() { Updater.check(MainActivity.this); ui.postDelayed(this, 60 * 60 * 1000); } };
+    final Runnable upd = new Runnable() { @Override public void run() { Updater.check(MainActivity.this); Apps.look(MainActivity.this, null); ui.postDelayed(this, 60 * 60 * 1000); } };
     // her Tailscale (Dec 19, out of the house): its state goes to the page (the login QR) every 5 s until it runs, then
     // every minute (a login that expired shows up in her heartbeat to the NAS)
     final Runnable tsPoll = new Runnable() { @Override public void run() {
@@ -273,6 +278,7 @@ public class MainActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {   // the page's process died: a new page
                 Diag.add("webview renderer gone (" + (Build.VERSION.SDK_INT >= 26 && d != null && d.didCrash() ? "crash" : "killed") + ")");
                 Nas.prefs(MainActivity.this).edit().putLong("rendererGone", System.currentTimeMillis()).apply();
+                if (Away.on()) { WebView w = web; web = null; pageLater = true; setContentView(new View(MainActivity.this)); if (w != null) w.destroy(); return true; }   // under a film: nothing heavy now; a new page when she is in front again
                 long now = System.currentTimeMillis();
                 if (now - goneFrom > 10 * 60_000) { goneFrom = now; goneN = 0; }
                 if (++goneN <= 3) recreate();
@@ -290,6 +296,7 @@ public class MainActivity extends Activity {
                 int q = path.indexOf('?'); if (q >= 0) path = path.substring(0, q);
                 if (path.isEmpty()) path = "index.html";
                 if (path.contains("..")) return none(404);
+                if (path.startsWith("app-icon/")) { byte[] ic = Apps.icon(MainActivity.this, path.substring(9).replace(".png", "")); return ic == null ? none(404) : new WebResourceResponse("image/png", null, new ByteArrayInputStream(ic)); }
                 try {
                     InputStream in = getAssets().open(path);
                     WebResourceResponse res = new WebResourceResponse(mime(path), "utf-8", in);
@@ -445,7 +452,7 @@ public class MainActivity extends Activity {
     // farida/still/ were asked by the page and missing here, so her own app refused them (403) for days and nothing said it:
     // farida/tests/paths_test.js compares these lists with the page and with the NAS. A new path goes in here first.
     static final String[] MINE = { "farida/conf.json", "farida/hb", "farida/out", "farida/people", "farida/mind.json", "farida/events", "farida/event/",
-            "farida/moves.json", "farida/stills.json", "farida/still/", "farida/name", "farida/again", "farida/selftest" };
+            "farida/moves.json", "farida/apps.json", "farida/stills.json", "farida/still/", "farida/name", "farida/again", "farida/selftest" };
     static final String[] POSTS = { "farida/cmd", "farida/devices", "farida/people", "farida/hear", "farida/talk", "farida/mind", "farida/pic",
             "farida/think", "farida/name", "farida/heard", "farida/selftest" };
     static boolean mine(String path) { for (String m : MINE) if (path.startsWith(m)) return true; return false; }
@@ -538,12 +545,13 @@ public class MainActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
     /** build 72: the screen is on and something that isn't hers covers her: he is in another app (Keep never jumps over it) */
+    private boolean pageLater;
     @Override protected void onStop() {
         super.onStop();
         if (isFinishing() || isChangingConfigurations() || one == null || one.get() != this || screenOff || !interactive(this)) return;
-        if (CamsActivity.live == null && !ClipActivity.busy()) BlackBox.front(false);
+        if (CamsActivity.live == null && !ClipActivity.busy()) { BlackBox.front(false); Away.gone(this); }
     }
-    @Override protected void onResume() { super.onResume(); inFront = true; BlackBox.front(true); fullBright(); if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
+    @Override protected void onResume() { super.onResume(); inFront = true; BlackBox.front(true); fullBright(); Away.back(this); if (pageLater) { pageLater = false; recreate(); return; } if (web == null) return; web.onResume(); web.evaluateJavascript("window.onNativeResume&&onNativeResume()", null); }
     @Override protected void onPause() { inFront = false; if (web != null) web.evaluateJavascript("window.onNativePause&&onNativePause()", null); super.onPause(); }
     @Override public void onBackPressed() { /* her tablet: back does nothing */ }
 
@@ -687,6 +695,13 @@ public class MainActivity extends Activity {
             });
             return "ok";
         }
+        /** Dec 23: the tablet's other apps (Apps.java, apps.js): what is on it and what is on its way, a look at the NAS's list (v = its
+         *  version in her settings), one opened ("ok", "not yet", "asleep", "bad"), what is in front of her now, and her face again */
+        @JavascriptInterface public String apps() { return Apps.state(MainActivity.this); }
+        @JavascriptInterface public void appsLook(String v) { Apps.look(MainActivity.this, v); }
+        @JavascriptInterface public String appOpen(String id, String find) { return Apps.open(MainActivity.this, String.valueOf(id), find); }
+        @JavascriptInterface public String away() { return Away.id; }
+        @JavascriptInterface public void comeBack(String why) { Away.home(MainActivity.this, String.valueOf(why)); }
         /** how the last clip player ended ("" until one did): {"ids", "ok", "why", "played", "at"}; the page reads it when
          *  she resumes and shows the still instead when ok is false */
         @JavascriptInterface public String clipResult() { return ClipActivity.lastResult; }

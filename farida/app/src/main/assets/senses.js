@@ -66,14 +66,27 @@
   }
   sense.backRefused = 0; sense.facing = "-";
   sense._front = frontStream; sense._facing = facing;   // for the tests
+  const under = window.FaridaScreen && FaridaScreen.away;   // (her page loaded again under another app: not even opened)
+  let looking = 0, resting = !!under, opening = false, againT = 0; if (under) sense.cam = "rest";
   async function startCamera() {
+    clearTimeout(againT); if (resting || opening || sense.cam === "on") return;
+    opening = true;
     try {
       const s = await frontStream();
+      if (resting) { stop(s); return; }
       sense.facing = facing(s);
       video.srcObject = s; await video.play(); sense.cam = "on";
-      setInterval(look, 120);
-    } catch (e) { sense.cam = "no (" + (e.name || e) + ")"; setTimeout(startCamera, 30000); }
+      if (!looking) looking = setInterval(look, 120);
+    } catch (e) { if (!resting) { sense.cam = "no (" + (e.name || e) + ")"; againT = setTimeout(startCamera, Date.now() - sense.backAt < 20000 ? 2000 : 30000); } }
+    finally { opening = false; if (resting) sense.cam = "rest"; else if (sense.cam === "rest") startCamera(); }
   }
+  /** build 79: another app is in front of her: the camera is closed for real (Plex and the others get the tablet to themselves), and open again when she is back */
+  sense.backAt = 0; if (window.FaridaScreen && FaridaScreen.app) FaridaScreen.app((id) => sense.rest(!!id));
+  sense.rest = (on) => {
+    on = !!on; if (on === resting) return; resting = on;
+    if (on) { clearTimeout(againT); const s = video.srcObject; video.srcObject = null; if (s) stop(s); prev = null; sense.motion = sense.near = 0; if (!opening) sense.cam = "rest"; }
+    else { sense.backAt = Date.now(); calmSince = performance.now(); if (!opening) { sense.cam = "off"; startCamera(); } }
+  };
 
   function look() {
     if (video.readyState < 2 || window.FaridaAsleep) return;   // 22.5: asleep: no eyes

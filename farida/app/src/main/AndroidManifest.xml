@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Dec 23 (the tablet's other apps, Apps.java): an app he takes off his list is removed; one invisible pixel over another
+         app hears that somebody is there (Away.java; the NAS's setup gives its leave over adb) -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />   <!-- Dec 23: while she runs the Wi-Fi is on (Wifi.java) -->
@@ -21,6 +25,13 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <queries>
+        <package android:name="com.plexapp.android" />
+        <package android:name="net.mbc.shahid.hms" />
+        <package android:name="com.amazon.avod.thirdpartyclient" />
+        <package android:name="net.gcompris.full" />
+        <package android:name="org.videolan.vlc" />
+    </queries>
     <application
         android:name=".App"
         android:label="فريدة"
@@ -54,6 +65,16 @@
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|smallestScreenSize" />
+        <!-- Dec 23: YouTube for the children, its own site full screen in a process of its own (Apps.java, WebActivity.java) -->
+        <activity
+            android:name=".WebActivity"
+            android:exported="false"
+            android:process=":web"
+            android:taskAffinity="com.claudecall.farida.web"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|smallestScreenSize|density|fontScale|locale|layoutDirection" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -63,6 +84,7 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <receiver android:name=".AppsReceiver" android:exported="false" />
         <!-- her updates with no tap (Huawei refused the device owner): confirms ONLY her own pending update in Android's
              installer; hears only the installer's windows (xml/autotap.xml); turned on by the NAS over adb -->
         <service

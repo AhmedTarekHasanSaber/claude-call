@@ -1650,6 +1650,32 @@ class Farida2(unittest.TestCase):
         self.assertEqual(self.req("/farida/events?since=0&now=0000-face", key=OTHER)[0], 403); self.assertEqual(self.ins()["now"]["silent"], 1)
         agent._fnow["t"] -= 200; agent._farida_hb_in("", "sil:0,wake:idle"); self.assertEqual(self.ins()["now"]["silent"], 0)   # her page stopped saying it: the newer word wins
 
+    def test_the_tablet_s_other_apps(self):
+        """he said «نزل plex علي التابلت عشان لو العيال عايزه تتفرج علي فيلم عليه و شوف البرامج المهمه نزلها برضو»"""
+        fa = agent.farida_apps; old = (fa.FILE, fa.S["off"], fa.S["again"]); fa.FILE = os.path.join(self.d, "farida_apps.json"); fa.S["off"] = None
+        self.addCleanup(lambda: (setattr(fa, "FILE", old[0]), fa.S.update(off=old[1], again=old[2])))
+        code, l = self.req("/farida/apps.json"); self.assertEqual(code, 200)
+        self.assertEqual([a["id"] for a in l["apps"]], ["plex", "youtube", "shahid", "prime", "games", "vlc"]); self.assertEqual(l["off"], [])
+        self.assertNotIn("url", json.dumps(l)); self.assertEqual(self.req("/farida/conf.json")[1]["apps"], l["v"])   # her settings tell her page when the list changes
+        k = self.req("/farida/apps.json?url=plex")[1]["link"]; self.assertTrue(k["url"].startswith("https://downloads.plex.tv/")); self.assertEqual(len(k["sha"]), 64)
+        self.assertEqual(self.req("/farida/apps.json?url=vlc", key=OTHER)[0], 403)                                                       # only the paired tablet
+        self.report(apps="pl.on sh.40% pr.no gc.err vl.wait", dsk="38/53GB")
+        i = {a["id"]: a for a in self.ins()["apps"]}
+        self.assertEqual((i["plex"]["state"], i["shahid"]["state"], i["games"]["state"], i["youtube"]["state"]), ("installed", "40%", "failed", "site"))
+        # one is in front of her: her screen isn't «off», and his phone sees which
+        q = lambda x: self.req("/farida/events?since=0&" + x)[1]
+        q("now=0000-app&app=plex"); n = self.ins()["now"]; self.assertEqual((n["show"], n["app"], n["off"]), ("app", "plex", 0))
+        q("now=0000-app&app=%3Cx%3E"); self.assertNotIn("app", self.ins()["now"]); q("now=0000-face&app=plex"); self.assertNotIn("app", self.ins()["now"])
+        # his phone opens one, or the screen with all of them
+        a = self.ctl_op({"op": "farida_act", "cmd": "app", "arg": "youtube"}); self.assertNotIn("error", a); self.assertEqual(self.req("/farida/conf.json")[1]["acts"][-1]["arg"], "youtube")
+        self.assertNotIn("error", self.ctl_op({"op": "farida_act", "cmd": "show", "arg": "apps"}))
+        self.assertIn("error", self.ctl_op({"op": "farida_act", "cmd": "app", "arg": "whatsapp"}))
+        # one he doesn't want goes, and the tablet hears of it
+        self.assertIn("off", agent.farida_cmd("apps off prime")); l2 = self.req("/farida/apps.json")[1]
+        self.assertEqual((l2["off"], "prime" in [a["id"] for a in l2["apps"]]), (["prime"], False)); self.assertNotEqual(l2["v"], l["v"])
+        self.assertEqual(self.req("/farida/apps.json?url=prime")[1]["link"]["url"], ""); fa.S["off"] = None; self.assertEqual(fa.out()["off"], ["prime"])   # kept over a restart
+        self.assertIn("on", agent.farida_cmd("apps on prime")); self.assertEqual(self.req("/farida/apps.json")[1]["v"], l["v"])
+
     def test_problems_are_real_and_plain(self):
         """he said «المشاكل … خليها مفهومه … سواء اتحلت او متحلتش»: his phone had shown her own English log, and none of it was a problem"""
         agent._ears["ok"] = True; agent._farida_hb_in("cam:on,mdl:ok", "sil:0,wake:idle"); now = time.time()

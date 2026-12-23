@@ -879,6 +879,38 @@ it("Fable's review: a move that can't play now (a drawing is open) is neither sh
   same(W.plays.length, 0, "nothing shown over the drawing"); ok(/اعملي أرنب$/.test(l) && !/وشك بيعملها/.test(l) && !/زي ما هي/.test(l), "his words alone: " + l);
 }, ["words"]);
 
+// ---- the tablet's own apps (build 79, apps.js: «نزل plex علي التابلت عشان لو العيال عايزه تتفرج علي فيلم عليه و شوف البرامج المهمه نزلها برضو»)
+const APPS_JS = require("fs").readFileSync(require("path").join(__dirname, "..", "app", "src", "main", "assets", "apps.js"), "utf8");
+function apps(W) {
+  W.opened = []; W.backs = 0; const list = [["plex", "بليكس", "on"], ["youtube", "يوتيوب", "on"], ["shahid", "شاهد", "get", 40]].map(([id, name, state, pct]) => ({ id, name, state, pct }));
+  W.win.FaridaUI = { mode: "face", show(m) { this.mode = m; }, go() {} }; Object.assign(W.win.FaridaNative = W.win.FaridaNative || {}, { apps: () => JSON.stringify({ v: "1", apps: list, why: "" }), appOpen: (id, find) => { W.opened.push([id, find, W.now]); return "ok"; }, comeBack: () => { W.backs++; }, away: () => "" });
+  require("vm").runInContext(APPS_JS, W.win, { filename: "apps.js" }); W.win.FaridaApps.took({ v: "1", apps: list, why: "" }); return W;
+}
+it("the tablet's own apps: «افتحي بليكس على التابلت»: she says one short word, then it opens; the house and the TV hear nothing of it", async () => {
+  const W = apps(await home()); W.G.answer = () => ({ words: "حاضر، أهو بيفتح", ms: 700, sec: 1.2 }); const s = call(W, "فريدة افتحي بليكس على التابلت", 1900, -30, { sure: true }); await W.run(7000);
+  const l = W.G.turns.slice(-1)[0].all || W.G.turns.slice(-1)[0].text; same(W.opened.map((x) => x.slice(0, 2)), [["plex", ""]], "opened once"); same(W.N.posts.length, 0, "nothing sent to the house: " + JSON.stringify(W.N.posts)); ok(/بيفتح هنا على التابلت/.test(l) && /افتحي بليكس على التابلت$/.test(l), "Google is told it opens by itself: " + l);
+  const end = W.aloud(s.to).last; ok(W.opened[0] && W.opened[0][2] >= end - 60 && W.opened[0][2] - s.to < 5000, "after her word, not over it: " + (W.opened[0] && W.opened[0][2] - end) + " / " + (W.opened[0] && W.opened[0][2] - s.to)); ok(W.S.tl.some((x) => /app/.test(String(x))), "in its time line");
+}, ["words"]);
+it("the tablet's own apps: a film on YouTube by its name; «على التلفزيون» is the house's; one not there yet opens nothing and she says so", async () => {
+  let W = apps(await home()); call(W, "فريدة شغليلي توم وجيري على يوتيوب", 2100, -30, { sure: true }); await W.run(7000); same(W.opened.map((x) => x.slice(0, 2)), [["youtube", "توم وجيري"]], "YouTube on what he asked for");
+  W = apps(await home()); let sent = 0; W.G.answer = () => ({ ms: 500, tools: [{ name: "send_command", args: { command: "شغلي بليكس على التلفزيون" } }], sec: 0 }); W.G.toolBack = () => { sent++; return { words: "بيشتغل على التلفزيون", ms: 500, sec: 1 }; }; call(W, "فريدة شغلي بليكس على التلفزيون", 2100, -30, { sure: true }); await W.run(8000); same([W.opened.length, sent > 0], [0, true], "the TV's stays the house's");
+  W = apps(await home()); call(W, "فريدة افتحي شاهد", 1300, -30, { sure: true }); await W.run(7000); const l = W.G.turns.slice(-1)[0].all || ""; same([W.opened.length, W.win.FaridaUI.mode], [0, "apps"], "nothing opens, the screen shows how far it is"); ok(/بينزل ٤٠٪/.test(l), "and she can say it: " + l);
+}, ["words"]);
+it("the tablet's own apps: another way of saying it goes by Google: the house's tool with «التابلت» in it is done here", async () => {
+  const W = apps(await home()); let back = "", k = 0; W.G.answer = () => (++k === 1 ? { ms: 600, tools: [{ name: "send_command", args: { command: "افتحي بليكس على التابلت" } }], sec: 0 } : { words: "تمام", ms: 500, sec: 1 }); W.G.toolBack = (fr) => { back = JSON.stringify(fr); return { words: "أهو بيفتح", ms: 500, sec: 1 }; };
+  call(W, "فريدة الولاد زهقانين وعايزين البتاع اللي فيه الأفلام", 2600, -30, { sure: true }); await W.run(9000); same(W.opened.map((x) => x[0]), ["plex"], "opened on the tablet"); ok(/بيفتح/.test(back) && !/بعت/.test(back), "Google is told so at once: " + back);
+}, ["words"]);
+it("the tablet's own apps: silent, she writes one line and it opens; the TV's talk about YouTube opens nothing", async () => {
+  let W = apps(await home()); W.win.Shush = { silent: true, since: 1 }; call(W, "فريدة افتحي يوتيوب", 1400, -30, { sure: true }); await W.run(9000); same([W.opened.map((x) => x[0]).join(), W.aloud().n], ["youtube", 0], "in writing, not a sound: " + W.S.tl.join(" "));
+  W = apps(await home()); call(W, "فريدة الساعة كام", 1400, -30, { sure: true }); await W.run(5000); W.say("وتابعوا الحلقة كاملة على يوتيوب", 2000, -34); await W.run(6000); W.say("افتحوا يوتيوب وشوفوا الفيديو", 2000, -34); await W.run(6000); same(W.opened.length, 0, "words of the room that don't call her");
+}, ["words"]);
+it("the tablet's own apps: her name was heard but it wasn't hers: nothing opens", async () => {
+  const W = apps(await home()); W.N.again = { name: false, ms: 900 }; W.N.hear = () => ({ text: "فريدة", name: true, sure: false }); W.say("افتحي يوتيوب يا ماما", 1600, -34); await W.run(9000); same(W.opened.length, 0, "nothing opened: " + W.S.tl.join(" "));
+}, ["words"]);
+it("the tablet's own apps: an order of his phone under a film brings her back first, then it is done", async () => {
+  const W = apps(await home()); W.win.FaridaScreen = { away: "plex", off: false, on() {}, app() {} }; ok(W.T.doAct("say", "يلا العشا جاهز") !== false, "taken"); await W.run(3000); same([W.backs, W.aloud().n], [1, 0], "she is asked back; not a word under the film");
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

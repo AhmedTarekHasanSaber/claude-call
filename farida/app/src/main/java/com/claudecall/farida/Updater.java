@@ -173,6 +173,7 @@ final class Updater {
         if (!sha.isEmpty() && !got.equals(sha)) { f.delete(); throw new Exception("sha256 mismatch for " + v); }
         // Dec 23 night: installing restarts her, and nothing kept it out of a talk: it waits until nobody has talked with her for a
         // minute and a half (20 min at most; his own tap on her build number doesn't wait), and never lights a dark screen
+        for (int i = 0; !hisTap && Away.on() && MainActivity.interactive(c) && i < 1200; i++) { state = "waits: an app is open"; Thread.sleep(15_000); }   // (the children's film: five hours at most)
         long t0 = System.currentTimeMillis();
         while (!hisTap && MainActivity.talkedWithin(90 * 1000) && System.currentTimeMillis() - t0 < 20 * 60 * 1000) { state = "waits: she is talking"; Thread.sleep(3000); }
         if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; lastTry = 0; return; }   // the file stays: at the next look it only has to be installed

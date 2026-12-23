@@ -69,17 +69,28 @@
 
 // build 22.5 (Dec 21, «لما ادوس علي زرار الباور و اقفل الشاشه المفروض تنام لحد مافتح الشاشه تاني»): his power press =
 // she sleeps for real (MainActivity.offNow → onScreen(0 / 1)): her ears, eyes and talk stop until the screen is on again
+// build 79 (Dec 23, «نزل plex علي التابلت»): the same while another app is in front of her (Away.java → onAway("plex"), "" = she is back):
+// not a sound over a film, nothing heard, no eyes. FaridaScreen.off / .away = which of the two; .on(f) = f(awake), .app(f) = f(the app or "")
 (function () {
-  var off = false;
-  try { off = !!(window.FaridaNative && FaridaNative.screenOn && !FaridaNative.screenOn()); } catch (e) {}
-  var subs = [];
-  window.FaridaAsleep = off;
-  window.FaridaScreen = { on: function (f) { subs.push(f); }, n: 0, at: 0 };
-  window.onScreen = function (on) {
+  var N = window.FaridaNative, off = false, away = "";
+  try { off = !!(N && N.screenOn && !N.screenOn()); } catch (e) {}
+  try { away = N && N.away ? String(N.away() || "") : ""; } catch (e) {}
+  var subs = [], apps = [];
+  window.FaridaAsleep = off || !!away;
+  var S = window.FaridaScreen = { on: function (f) { subs.push(f); }, app: function (f) { apps.push(f); }, n: 0, at: 0, off: off, away: away };
+  function gate() {
     var was = window.FaridaAsleep;
-    window.FaridaAsleep = !on;
+    S.off = off; S.away = away; window.FaridaAsleep = off || !!away;
     if (was === window.FaridaAsleep) return;
-    window.FaridaScreen.n++; window.FaridaScreen.at = Date.now();
-    for (var i = 0; i < subs.length; i++) { try { subs[i](!!on); } catch (e) {} }
+    S.n++; S.at = Date.now();
+    for (var i = 0; i < subs.length; i++) { try { subs[i](!window.FaridaAsleep); } catch (e) {} }
+  }
+  window.onScreen = function (on) { off = !on; gate(); };
+  window.onAway = function (id) {
+    id = String(id || ""); if (id === away) return;
+    away = id; S.away = away;
+    if (away) for (var i = 0; i < apps.length; i++) { try { apps[i](away); } catch (e) {} }
+    gate();
+    if (!away) for (var j = 0; j < apps.length; j++) { try { apps[j](""); } catch (e) {} }
   };
 })();
