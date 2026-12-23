@@ -27,7 +27,11 @@ public class PhotoActivity extends Activity {
         String set = i == null ? null : i.getStringExtra("nasset");
         if (set != null && set.startsWith("http")) {
             SharedPreferences sp = getSharedPreferences("tv", MODE_PRIVATE);
-            if (!set.equals(sp.getString("nas", null))) sp.edit().putString("nas", set).apply();
+            // the screensaver's OWN address (Dec 23: the clips / live screens rewrote the shared "nas" with another
+            // port, 8979, and the photos went silent every few days); "nas" too only if nobody set it yet
+            SharedPreferences.Editor ed = sp.edit().putString("photo_nas", set);
+            if (sp.getString("nas", null) == null) ed.putString("nas", set);
+            ed.apply();
             Log.i(TAG, "photos: NAS base set to " + set);
             if (i.getBooleanExtra("setup", false)) { finish(); return; }   // config only, show nothing
         }

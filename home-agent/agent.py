@@ -12407,7 +12407,7 @@ def photos_watch_tick(now=None):
     quiet = now - max(_photos_tv.get("seen_at", 0.0), w["since"])
     if quiet < PHOTOS_QUIET:
         if w["step"]:
-            names = {1: "the app exempted again", 2: "a fresh app process", 3: "a fresh app process (after the problem)"}
+            names = {1: "its album address pushed again", 2: "a fresh app process", 3: "a fresh app process (after the problem)"}
             how = names.get(w["step"], "")
             cam_log(f"photos watch: the TV is getting photos again (healed by step {w['step']}: {how})")
             problem_ok("photos-tv", how=f"the NAS's screensaver watch: {how}",
@@ -12418,7 +12418,9 @@ def photos_watch_tick(now=None):
         d = tv("photodiag", t=60).replace("\n", " | ")[:900]
         w["why"] = d
         r = tv("dream")
-        cam_log(f"photos watch: the screensaver shows but no photo asked for {int(quiet)} s; TV says: {d} · exempted again: {r[-60:]}")
+        base = _clips_url()
+        if base: tv("photoset", base); tv("dreamnow")   # its own album address again (Dec 23: it asked :8979), the screensaver back
+        cam_log(f"photos watch: the screensaver shows but no photo asked for {int(quiet)} s; TV says: {d} · exempted again: {r[-60:]} · album address {base} pushed")
         w.update(step=1, at=now); return "step 1"
     if w["step"] == 1 and now - w["at"] >= 90:
         r = tv("photofix", t=60)

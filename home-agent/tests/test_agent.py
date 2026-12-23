@@ -2583,7 +2583,7 @@ class PhotosScreensaver(Base):
         self.assertIn("retryLater();", src.split("void onList(String js) {")[1].split("List<String> ids")[0])
         self.assertIn("FAIL_STOP", src.split("void showNext()")[1])
         self.assertIn("مش قادر أوصل للـ NAS", src)
-        self.assertIn('sp.getString("nas", null)', src.split("void retryNow()")[1][:200])   # re-reads the address
+        self.assertIn("nas = next(nas)", src.split("void retryNow()")[1][:200])   # tries the next address it knows
 
     def test_tv_that_stopped_reading_is_exempted_and_asked_why(self):
         # Dec 21: the TV pinged the NAS but Claude TV couldn't connect (Android's per-app network cut). An awake TV that
@@ -2630,15 +2630,18 @@ class PhotosScreensaver(Base):
         st = {"v": "wake=Dreaming dream=1 top=com.google.android.tvlauncher/.MainActivity"}
         def tv(*a, **k):
             calls.append(a[0])
+            if a[0] == "photoset": self.assertTrue(a[1].endswith(":8973"))
             return {"dreamstate": st["v"], "photodiag": "app lines:\nphotos fetch list.json (3): ConnectException: EPERM",
                     "dream": "net-exempt", "photofix": "app restarted, screensaver started again"}.get(a[0], "")
         with mock.patch.object(agent, "tv", tv), mock.patch.object(agent, "cam_log", logs.append), \
+             mock.patch.object(agent, "_clips_url", return_value="http://10.0.0.2:8973"), \
              mock.patch.object(agent, "problem", lambda *a: probs.append(a)), \
              mock.patch.object(agent, "problem_ok", lambda *a, **k: oks.append(a)):
             t = 1000.0
             self.assertEqual(agent.photos_watch_tick(t), "ok")                 # just started showing: give it time
             self.assertEqual(agent.photos_watch_tick(t + 200), "step 1")
             self.assertIn("EPERM", logs[-1]); self.assertIn("dream", calls)
+            self.assertIn("photoset", calls); self.assertIn("dreamnow", calls)   # its own album address pushed again
             self.assertEqual(agent.photos_watch_tick(t + 260), "waiting")      # 90 s between steps
             self.assertEqual(agent.photos_watch_tick(t + 320), "step 2"); self.assertIn("photofix", calls)
             self.assertEqual(agent.photos_watch_tick(t + 480), "step 3"); self.assertEqual(probs[0][0], "photos-tv")
@@ -2651,6 +2654,18 @@ class PhotosScreensaver(Base):
             st["v"] = "wake=Awake dream=0 top=com.claudecall.tv/.PhotoActivity"  # the fallback activity counts too
             agent.photos_watch_tick(t + 6000)
             self.assertEqual(agent.photos_watch_tick(t + 6200), "step 1")
+
+    def test_screensaver_has_its_own_album_address(self):
+        # Dec 23, the root cause of «كل يوم تبوظ»: the clips / live screens rewrote the shared "nas" key (port 8979) and the
+        # screensaver read the same key. Now it has "photo_nas", only photoset writes it, and it falls back to :8973.
+        d = os.path.join(os.path.dirname(__file__), "..", "..", "tv", "app", "src", "main", "java", "com", "claudecall", "tv")
+        show = open(os.path.join(d, "PhotoShow.java"), encoding="utf-8").read()
+        act = open(os.path.join(d, "PhotoActivity.java"), encoding="utf-8").read()
+        self.assertIn('putString("photo_nas", set)', act)
+        self.assertNotIn('sp.getString("nas", null);\n        loadList', show)
+        self.assertIn('PHOTO_PORT = "8973"', show); self.assertIn("nas = next(nas)", show)
+        src = open(agent.__file__, encoding="utf-8").read()   # the port the TV falls back to must stay the album's
+        self.assertIn('FACE_PORT = int(os.environ.get("FACE_CLIP_PORT", "8973"))', src)
 
     def test_the_tv_says_why_it_couldnt(self):
         logs = []

@@ -79,7 +79,7 @@ public class PhotoShow extends FrameLayout {
     public PhotoShow(Context ctx) {
         super(ctx);
         sp = ctx.getSharedPreferences("tv", Context.MODE_PRIVATE);
-        nas = sp.getString("nas", null);
+        nas = base();
         int v = 0;
         try { v = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode; } catch (Exception ignored) {}
         appVer = v;
@@ -153,7 +153,7 @@ public class PhotoShow extends FrameLayout {
     public void start() {
         if (running) return;
         running = true;
-        nas = sp.getString("nas", null);
+        nas = base();
         restoreQueue();
         tickClock();
         loadList();
@@ -175,8 +175,43 @@ public class PhotoShow extends FrameLayout {
 
     void retryNow() {
         if (!running) return;
-        nas = sp.getString("nas", null);
+        nas = next(nas);
         loadList();
+    }
+
+    // ---------------- where the album is (Dec 23: the root cause of «كل يوم تبوظ») ----------------
+    // The clips and live screens keep the NAS address they were last opened with in the shared "nas" key; one came with
+    // port 8979, and the screensaver, reading the same key, asked a port that has no photos — every time a clip or the
+    // live view opened from there. Now: the screensaver's own "photo_nas" (only `tv photoset` writes it), and when that
+    // doesn't answer it tries the other addresses it knows, always on the photos port 8973 too; the one that answers
+    // is kept as its own.
+    static final String PHOTO_PORT = "8973";
+
+    String base() {
+        String b = sp.getString("photo_nas", null);
+        return b != null ? b : sp.getString("nas", null);
+    }
+
+    List<String> candidates() {
+        List<String> c = new ArrayList<>();
+        for (String k : new String[]{"photo_nas", "nas"}) {
+            String b = sp.getString(k, null);
+            if (b == null || !b.startsWith("http")) continue;
+            if (!c.contains(b)) c.add(b);
+            try {
+                URL u = new URL(b);
+                String p = u.getProtocol() + "://" + u.getHost() + ":" + PHOTO_PORT;
+                if (!c.contains(p)) c.add(p);
+            } catch (Exception ignored) {}
+        }
+        return c;
+    }
+
+    String next(String cur) {
+        List<String> c = candidates();
+        if (c.isEmpty()) return null;
+        int i = c.indexOf(cur);
+        return c.get((i + 1) % c.size());
     }
 
     void retryLater() {
@@ -238,6 +273,10 @@ public class PhotoShow extends FrameLayout {
         } catch (Exception e) { Log.w(TAG, "photos list: bad json"); retryLater(); return; }
         if (ids.isEmpty()) { if (curBmp == null) showMessage(); retryLater(); return; }   // the NAS just started: not scanned yet
         listOk = true;
+        if (nas != null && !nas.equals(sp.getString("photo_nas", null))) {   // this address answered: it is the album's
+            Log.i(TAG, "photos: the album answers at " + nas);
+            sp.edit().putString("photo_nas", nas).apply();
+        }
         lastWhy = "";   // the NAS has the reason now (it came with this read)
         h.removeCallbacks(retry);
         Set<String> wait = hideWait();

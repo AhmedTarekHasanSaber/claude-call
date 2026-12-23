@@ -1,1 +1,1 @@
-{"versionCode": 17, "notes": "screensaver: says why it cannot reach the NAS, tries the Wi-Fi network object itself; the NAS watches and heals it"}
+{"versionCode": 18, "notes": "screensaver: its own album address (the clips / live screens no longer overwrite it); falls back to the photos port"}
