@@ -445,7 +445,7 @@
     if (show === NAME) show = "event";
     if (show === "face") {   // what is on for a moment: «صوّري» and «حركة جديدة» light while they last
       var M = W.FaridaMoves && W.FaridaMoves.list, on = W.Fx && W.Fx.playing;
-      if (W.Photo && W.Photo.busy) show = "photo"; else if (M && on && on.some(function (o) { return !!M[o.name]; })) show = "move";
+      if (W.Photo && W.Photo.busy) show = "photo"; else if (W.FaridaGames && W.FaridaGames.busy) show = "game"; else if (M && on && on.some(function (o) { return !!M[o.name]; })) show = "move";
     }
     return "&now=" + (W.Shush && W.Shush.silent ? 1 : 0) + (S.asleep ? 1 : 0) + (S.awake && S.state !== "idle" ? 1 : 0) + (W.FaridaAsleep ? 1 : 0) + "-" + (show.length > 1 ? show : "face")
       + (W.Ears && W.Ears.muted ? "&mic=1" : "") + (S.actDone ? "&act=" + S.actDone : "");   // (build 79: her mic is closed)

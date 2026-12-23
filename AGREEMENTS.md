@@ -2070,6 +2070,34 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.62 (versionCode 83, Dec 23, 22:20-22:26, the girls in front of her): GAMES, ANOTHER ONE EACH TIME. «و دايما غيري الالعاب غير اكس او / اي حجات جديده / فزوره . لعبه .
+      قوللها تستخبي فالقوضه و انتي تخمني مكانها . العاب اطفال كده / طلعلها صورتين فعنيكي و قوللها طلعي اختلافات و هيا تقولها بالصوت». And «مهم جدا يوميا تتعلم اشكال و حركات
+      جديده عالشاشه عشان ميزهقوش».
+      · THE TABLET IS THE JUDGE, NOT GOOGLE (`games.js`): it chooses the game (the one played longest ago, never the last one, never X-O by itself), keeps the round, hears the
+        answer in the child's own words, and hands her one exact line to say («قولي بصوتك الجملة دي زي ما هي …»: 8 of 8 measured); Google decides nothing, so a right answer is
+        never wrong. Eleven games: الاختلافات (two pictures in her eyes, three differences out of eight scenes), استغماية (she shuts her eyes and counts to ten, then guesses places in
+        the room, six at most, never a dangerous one, no camera in it), فوازير, إيه اللي اختفى؟, صوت مين؟, ضل مين ده؟, حجرة ورقة مقص, مين الغريب؟, كام واحدة؟, ارسمي معايا, كام صباع.
+      · HER EYES ARE THE WINDOWS (`game-view.js`): they grow into two pictures and shrink back into eyes; nothing is drawn while nothing moves; a found difference gets its ring on both;
+        a finger on a picture is as good as a word; a small ear beside the game's name is lit when she waits for a word. Her build number and the minutes stay in sight.
+      · A wrong guess gets a warm line and a hint; ~9 s of silence a hint, then another, then the answer; a question nobody answers at all ends the game; «كفاية» ends it at once; after three
+        rounds «كمان ولا لعبة تانية؟». Talk in the middle of a game is answered as a friend's, and she comes back to the game. Hurt, crying, a goodbye end it. Silent, asleep, the clock or
+        the cameras on her screen end it. His phone's «ألعاب» start one too (`game` = next or its id). A game that is on may go on for 20 minutes, not 10.
+      · WHAT DOES NOT START A GAME, AND WHAT IS NO ANSWER (Fable's 12 points before it shipped): the house's own talk starts none («الغاز خلص»، «العيال بيلعبوا»، «نلعب بعد الأكل»: `asksFor` in
+        games.js, 107 sentences in the tests); «بتعرفي تلعبي إيه؟» = she tells her games and the next word chooses; a bored child is asked which one. In a game: talk at the other end of the room, a
+        television, a word that is no thing on the pictures is never a wrong guess and is not hers (`fits`, `farOff`); the same right word once more changes nothing (`echo`); a line that breaks
+        goes on with the same picture; she never sends a child to a dangerous place (balcony, kitchen, stairs, cupboards that lock, water: `DANGER`); a game begun on a first guess of his words and
+        gone with the whole ones leaves nothing on her eyes. An animal that only looks the other way is no difference (a four-year-old can't say it).
+      · THREE NEW SHAPES OF HER EYES EVERY DAY, BY THEMSELVES, FOR EVER (`moves-daily.js`): put together from shapes, motions, things to wear and colours by the day's number, no internet, nothing
+        kept; the same one never comes back within 60 days, with their own two lines and words. A new day's three come first everywhere (idle life, a chat, «اعملي حركات بوشك»); «وريني الأشكال الجديدة»،
+        «اتعلمتي إيه النهارده؟» = all three; she calls a child to see them. The nightly drawn moves (24.61 b) go on beside them.
+      · A GIRL WAS A BOY FOR HER (`_kid_girl` in agent.py): words about her family had decided («ابوها»، «اخواتها»، «ولدت»). Now the word that says who somebody IS, then «دلعها / دلعه»، «بتحب /
+        بيحب»; `house farida kid` shows what it was read from (family words only, never a name) and `house farida kid <name or id>=girl` settles it.
+      · THREE THINGS SEEN IN THE EVENING'S TALKS: (1) what she only has to know about who is in front was sent again with every face lost and found, and she read it aloud («(قدامك: …)»): each
+        known face is told once a talk (`toldWho`), and again only with words that ask who is there; read aloud all the same it is cut (`NOTE` in tail.js). (2) What he types on his phone
+        («قولي حاجة بصوتها») is said word for word like a game's line; two in a row are both said; an order in it («قولي لماما …») is done in her own words, never answered «حاضر». (3) A talk of more
+        than 240 marks shows how many of its middle are not kept (`more-57`): it had read like four silent minutes.
+      Tests: `games_test.js` (the judge), `games_ui.js` (the real page: only the three differences really differ, dot by dot, in all eight scenes), `scenes_test.js`, `pics_test.js`, `daily_test.js`,
+      twelve rows in `engine_test.js`, `moves_test.js`, `pals_test.js`, `test_who_is_a_child`, `test_she_is_told_who_is_a_girl`. Heartbeat `gam` = begun . right . wrong . hints . the last one.
     24.61 (versionCode 82, Dec 23, four messages of his between 22:18 and 22:26 while the girls played with her: «الوشوش الجديده و الانيميشن بتاعها عالشاشه جميل اوي بس
       متعرضهمش كلهم مره واحده ممكن ٣ اشكال كل مره … يكلموكي»; «و مهم جدا يوميا تتعلم اشكال و حركات جديده عالشاشه عشان ميزهقوش»; «و لما تشوف حد فيهم نادي عليهم، قولهم
       مثلا …»; «و دايما غيري الالعاب غير اكس او»): (a) THREE SHAPES A TIME: «اعملي حركات بوشك» = three big moves (`SHAPES` in talk.js), three others the next time; in a talk

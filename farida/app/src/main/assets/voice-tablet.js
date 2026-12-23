@@ -85,8 +85,8 @@ People: who is in front of you comes below. What you know about them is for you:
   const Str = (e, d) => Object.assign({ type: "STRING" }, e ? { enum: e } : {}, d ? { description: d } : {});
   const Int = (d) => Object.assign({ type: "INTEGER" }, d ? { description: d } : {});
   const TABLET_TOOLS = [
-    { name: "play", description: "Games on your screen: rps = حجرة ورقة مقص with his hand before your eyes (start each round, end = the score), hide_seek = استغماية, count_fingers = «أنا رافع كام صباع؟» (you look, never guess), draw_with_me = «نرسم سوا», tictactoe = إكس أو (he is X, you are O; move = your cell 1-9): only when they ask for it by its name, never offer it yourself. Another game each time.",
-      parameters: O({ game: Str(["rps", "hide_seek", "count_fingers", "tictactoe", "draw_with_me"]), action: Str(["start", "move", "end"]), cell: Int(), first: Str(["him", "me"]) }, ["game"]) },
+    { name: "play", description: "Games on your screen; the tablet runs them and gives you the line to say. next = another game each time (when they name none), spot = الاختلافات بين صورتين في عينيكي, riddle = فزورة, hide_seek = استغماية, gone = إيه اللي اختفى, shadow = ضل مين, odd = مين الغريب, count = كام واحدة, cry = صوت مين, rps = حجرة ورقة مقص, count_fingers = «أنا رافع كام صباع؟», draw_with_me = «نرسم سوا». tictactoe = إكس أو (he is X, you are O; move = your cell 1-9): only when they ask for it by its name, never offer it yourself.",
+      parameters: O({ game: Str(["next", "spot", "riddle", "hide_seek", "gone", "shadow", "odd", "count", "cry", "rps", "count_fingers", "draw_with_me", "tictactoe"]), action: Str(["start", "move", "end"]), cell: Int(), first: Str(["him", "me"]) }, ["game"]) },
     { name: "draw", description: "«ارسميلي …»: draw on your screen a simple SVG, viewBox=\"0 0 100 100\" (path, line, circle, ellipse, rect, polyline, polygon, text, g), light colours on black, under 40 shapes, no images or links. On a drawing he made with his finger: where = over completes his own (same viewBox as the picture you got), beside = a small one of yours next to it.",
       parameters: O({ svg: Str(null, "<svg viewBox=\"0 0 100 100\">…</svg>"), where: Str(["screen", "over", "beside"]), seconds: Int() }, ["svg"]) },
     { name: "take_photo", description: "«صوّريني» / «خدي صورة»: counts down and keeps a photo in the gallery. Say «بصّلي» and call it at once.", parameters: O({ seconds: Int() }) },
@@ -128,7 +128,8 @@ People: who is in front of you comes below. What you know about them is for you:
   function unfold(fc) {
     const a = fc.args || {}, to = (n, args) => Object.assign({}, fc, { name: n, args: args || {} });
     if (fc.name === "play") {
-      const act = a.action || "start";
+      const act = a.action || "start", id = { hide_seek: "hide", count_fingers: "fingers", draw_with_me: "draw" }[a.game] || a.game;
+      if (window.FaridaGames && window.FaridaGames.GAMES && (id === "next" || window.FaridaGames.GAMES[id])) return to("game", { id: act === "end" ? "end" : id });   // build 83 (games.js)
       if (a.game === "rps") return to("rps", { action: act === "end" ? "end" : "play" });
       if (a.game === "hide_seek" || a.game === "count_fingers") return to(a.game);
       if (a.game === "draw_with_me") return to("draw_with_me", { on: act !== "end" });

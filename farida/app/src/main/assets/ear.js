@@ -102,6 +102,7 @@
   function want() {
     const T = W.Talk, s = T && T.S, F = W.Face; if (!s || !F || W.FaridaAsleep || W.FaridaRec || s.test || (W.FaridaMeet && W.FaridaMeet.on)) return "";
     if (shut()) return lampOff() || ((s.asleep || F.sleeping) && night()) ? "" : "shut";   // (asleep by day too: whoever calls her sees why she doesn't wake; in the dark of her sleep nothing shines)
+    if (W.FaridaGameView && (W.FaridaGameView.on || W.FaridaGameView.open)) return "";   // (two pictures fill her eyes: the small ear beside the game's name says it)
     if (W.Fx && W.FaridaMoves && W.Fx.playing.some((o) => W.FaridaMoves.list[o.name])) return "";   // one of her moves has the place
     if (s.hunch) return s.hunch.shown || s.hunch.sure || Date.now() - calledAt < 1500 ? "ear" : "";
     if (!s.awake || s.state === "idle") return Date.now() - calledAt < (s.netDown && W.Ears && W.Ears.speaking ? CATCH : 700) ? "ear" : "";   // (the talk opens in a moment)

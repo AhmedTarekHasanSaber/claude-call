@@ -28,6 +28,7 @@
   const CODE = /<\/?[a-z][a-z_]*[\s\/>]|[a-z]+_[a-z_]+|[a-z]\w*\s*\(\s*[a-z_]+\s*[=:]|\{\s*["']?[a-z]/i;
   // an example sentence of her instructions said as an answer to something else (Dec 23: asked for the colours, «عاصمتها باريس يا باشا»; the
   // instructions without examples, or with their questions beside them, made worse talks: 56 of 66 lines right instead of 62)
+  const NOTE = /^\s*\(\s*(?:من عينيك|اللي قدامك|قدامك|معلومة بس|محدش قدامك|مفيش حد قدامك)/;   // what she only has to know, read aloud (Dec 23)
   const LEAK = [[/ عاصمتها باريس /, /فرنسا|باريس|عاصم/], [/ القطه بتقول مياو /, /قط|بسه|بسبس|مياو|صوت|حيوان|بتقول/]];
   const PLAY = / (?:نلعب|العب|العبي|لعبه|لعب|اختار|اختاري|رايك|تختاري|نختار) /;   // he left the choice to them both: her question is part of it
   // a story, a joke, a riddle, a word he asks about: what somebody says in it isn't hers
@@ -66,7 +67,7 @@
     }
     function judge(now) {
       const t = a.text, h = said(), code = CODE.exec(t); a.wait = false; if (code) return hit("code", code.index);
-      if (LEAK.some((x) => x[0].test(flat(t)) && !x[1].test(h))) return hit("leak", 0);
+      if (LEAK.some((x) => x[0].test(flat(t)) && !x[1].test(h)) || NOTE.test(t)) return hit("leak", 0);
       if (!yes(o.bye) && !LEAVES.test(h)) { const i = byeAt(t, now); if (i >= 0) return hit("bye", i); if (i === -2) a.wait = true; }
       if (yes(o.tools) || yes(o.friend) || count(t) > 32) return;   // a list to choose from, a game: her question belongs to it; a long answer: she may ask; a child she plays with (pals.js): «تيجي نلعب؟» is what he asked for (Dec 23)
       const j = PLAY.test(h) ? -1 : offerAt(t); if (j >= 0) return hit("offer", j);

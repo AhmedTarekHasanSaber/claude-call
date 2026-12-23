@@ -217,6 +217,22 @@ body:not(.face) #sky { opacity: 0; transition: opacity .32s cubic-bezier(.5,0,.7
 #fx { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 7; pointer-events: none; display: none; }
 #fx.on { display: block; }
 
+/* ---- build 83: her games: her eyes grow into two pictures (game-view.js), the game's name and what is found under them ---- */
+#game { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 6; pointer-events: none; display: none; }
+#game.on { display: block; }
+.gamewin { position: fixed; z-index: 7; display: none; touch-action: none; }
+.gamewin.on { display: block; }
+body.gaming #face { opacity: 0; pointer-events: none; }
+body.face.gaming .chip { opacity: 0; pointer-events: none; }
+body.gaming #note { bottom: 1.4vh; } body.gaming #status { opacity: 0; }
+#gamebar { position: fixed; left: 50%; bottom: auto; transform: translate(-50%, 1.6vh); display: flex; align-items: center; gap: 2vh; direction: rtl; z-index: 6; pointer-events: none; opacity: 0;
+  font: 700 4vh/1.3 Manrope, system-ui, sans-serif; color: #d9f3ef; white-space: nowrap; transition: opacity .32s cubic-bezier(.5,0,.75,0), transform .32s cubic-bezier(.5,0,.75,0); }
+#gamebar.on { opacity: 1; transform: translate(-50%, 0); transition: opacity .42s cubic-bezier(.22,1,.36,1), transform .42s cubic-bezier(.22,1,.36,1); }
+#gamebar.face { top: 3.4vh !important; font-size: 3.2vh; opacity: 0; } #gamebar.face.on { opacity: .85; }
+#gamebar span { display: flex; gap: 1.1vh; } #gamebar span i { width: 2.5vh; height: 2.5vh; border-radius: 50%; box-shadow: inset 0 0 0 .4vh rgba(255, 214, 92, .5); transition: background .3s, transform .42s cubic-bezier(.22,1.6,.36,1); }
+#gamebar span i.on { background: #ffd65c; transform: scale(1.18); }
+#gamebar svg { width: 5vh; height: 5vh; fill: #35504e; transition: fill .2s; } #gamebar.hear svg { fill: #3cf2e6; }
+
 /* ---- her drawing beside her face, the big camera, the pad, X-O (draw.js) ---- */
 /* 24.31: his finger's ink on her face (ink.js): over her eyes, under everything else; never takes a touch */
 #ink { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 6; pointer-events: none; }

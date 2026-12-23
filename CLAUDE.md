@@ -149,6 +149,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   with the app's icons, and all the statistics of «النهارده» are behind one button; what she says her face does it really does: «اعملي حركات بوشك» = three big moves
   one after another, three others the next time (Dec 23, 22:20 «متعرضهمش كلهم مره واحده ممكن ٣ اشكال كل مره … يكلموكي»); she calls the children in HIS words and by the
   pet name he uses («يا صاحبتي وحشتيني تعالي العبي معايا», the lines are `LINES` in pals.js; pet names live on the NAS only: `house farida nick`, never git);
-  games: ALWAYS OTHERS, not X-O (22:26 «دايما غيري الالعاب غير اكس او») (AGREEMENTS 24.53-24.61).
+  games: ALWAYS OTHERS, not X-O (22:26 «دايما غيري الالعاب غير اكس او»): eleven of them (`games.js`), the tablet is the judge, her eyes grow into the two pictures,
+  the child answers by voice; three NEW shapes of her eyes every day by themselves (`moves-daily.js`) (AGREEMENTS 24.53-24.62).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.

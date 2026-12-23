@@ -889,6 +889,74 @@ it("Fable's review: a move that can't play now (a drawing is open) is neither sh
   same(W.plays.length, 0, "nothing shown over the drawing"); ok(/اعملي أرنب$/.test(l) && !/وشك بيعملها/.test(l) && !/زي ما هي/.test(l), "his words alone: " + l);
 }, ["words"]);
 
+// ---- build 83: her games (games.js) in a real talk: he said Dec 23 «و دايما غيري الالعاب … و هيا تقولها بالصوت»
+const GAME_JS = ["game-scenes.js", "game-pics.js", "games.js"].map((f) => [f, require("fs").readFileSync(require("path").join(__dirname, "../app/src/main/assets", f), "utf8")]);
+/** her house with the games in it and a child (made up) in front of her; W.views = what her eyes showed */
+async function play(o) {
+  const W = await home(Object.assign({ before: (win, W) => {
+    const vm = require("vm"); vm.createContext(win); W.views = []; W.child = { name: "هنا", g: 1 }; win.FaridaMoves = { k: {}, list: {} }; win.FaridaPals = { friend: () => W.child, line: () => "", unfinished: () => "", near: () => true, calm: () => false, agreed: () => W.yes || "" };
+    win.FaridaGameView = { show: (v) => W.views.push(v), cellAt: () => 0 }; for (const [f, s] of GAME_JS) vm.runInContext(s, win, { filename: f }); win.FaridaGames.seed(5);
+  } }, o)); W.F = W.win.FaridaGames; W.shut = []; W.win.Face.holdShut = () => W.shut.push(W.now); W.G.answer = (q) => ({ words: (/«([^]*)»$/.exec(q) || [0, "طيب"])[1], ms: 700, sec: 3 }); W.eyes = () => { const v = W.views[W.views.length - 1]; return v && v.eyes; };
+  W.asked = (n) => { const x = W.G.turns.slice(n == null ? -1 : n)[0]; return x ? x.all || x.text : ""; }; return W;
+}
+const EXACT = /^قولي بصوتك الجملة دي زي ما هي يا فريدة: «([^»]+)»$/;
+it("build 83 «نلعب لعبة»: two pictures in her eyes with her first word, her line word for word; what the child finds gets its ring before her voice; a game Google starts by itself does nothing", async () => {
+  const W = await play(); call(W, "فريدة يلا نلعب لعبة", 1500); await W.run(7000); const l = EXACT.exec(W.asked()); ok(l && /صور/.test(l[1]), "asked: " + W.asked()); same([W.F.on, W.eyes() && W.eyes().length], ["spot", 2], "the differences"); ok(W.S.tl.join(" ").includes("open") && !W.S.unasked, "no tool needed");
+  const st = W.F.state, sc = W.win.FaridaScenes.list.find((x) => x.id === st.q.sc), p = sc.parts[st.q.d[0].i], word = p.words.split("|")[0]; const n = W.G.turns.length, t0 = W.now, s = W.say(word, 900, -28); await W.run(6500);
+  const r = EXACT.exec(W.asked()); ok(r && r[1].includes(p.tell[st.q.d[0].v]), "«" + word + "»: " + W.asked()); same(W.eyes()[0].rings.length, 1, "its ring"); ok(W.G.turns.length - n <= 2 && W.aloud(t0).n > 0, "asked once (or early and whole): " + (W.G.turns.length - n)); same(W.F.S.right, 1, "counted once"); void s;
+  let back = ""; W.G.answer = () => ({ ms: 500, tools: [{ name: "play", args: { game: "tictactoe", action: "start" } }], sec: 0 }); W.G.toolBack = (fr) => { back = JSON.stringify(fr); return { words: "برافو", ms: 500, sec: 1 }; };
+  const q = sc.parts[W.F.state.q.d.find((d) => !W.F.state.q.got.includes(d.i)).i]; W.say(q.words.split("|")[0], 900, -28); await W.run(6500); same([W.S.unasked, W.F.on, W.F.state.q.got.length], [1, "spot", 2], "X-O isn't started, the game goes on"); ok(back.includes("قولي بصوتك دلوقتي على طول"), "she is told her line: " + back.slice(0, 160));
+}, ["words"]);
+it("build 83: nobody answers: a hint of hers, once more, then the game is over and the talk closes by itself", async () => {
+  const W = await play(); call(W, "فريدة يلا نلعب لعبة", 1500); await W.run(7000); const n = W.G.turns.length; await W.run(13000); same(W.G.turns.length, n + 1, "a hint: " + W.asked()); ok(EXACT.test(W.asked()), "word for word: " + W.asked()); await W.run(120000); same([W.F.busy, W.S.state], [false, "idle"], "over: " + W.S.tl.slice(-6).join(" ")); ok(W.G.turns.length - n <= 5, "a few words only: " + (W.G.turns.length - n)); same(W.views[W.views.length - 1], null, "her own eyes again");
+}, ["words"]);
+it("build 83 «استغماية»: she counts aloud with her eyes shut, then guesses; «لأ» = another place; goodbye ends it", async () => {
+  const W = await play(); call(W, "فريدة يلا نلعب استغماية", 1700); await W.run(7000); same(W.F.on, "hide", "hide"); ok(/استخب/.test(W.asked()), W.asked()); await W.run(5000); ok(/«واحد… اتنين.*عشرة!»$/.test(W.asked()), "counts: " + W.asked()); const k = W.shut.length; ok(k > 3, "her eyes are shut: " + k); await W.run(6000); ok(/؟»$/.test(W.asked()) && W.F.state.q.st === "guess", "the first guess: " + W.asked()); const place = W.F.GAMES.hide.place(), k2 = W.shut.length; await W.run(1500); same(W.shut.length, k2, "open now");
+  W.say("لا لا", 700, -28); await W.run(5500); ok(W.F.GAMES.hide.place() !== place && W.asked().includes(W.F.GAMES.hide.place()), "another place: " + W.asked()); W.say("مع السلامة يا فريدة", 1300, -28); await W.run(6000); same(W.F.busy, false, "over"); ok(!EXACT.test(W.asked()), "the goodbye is hers: " + W.asked());
+}, ["words"]);
+it("build 83 (the review): the grown-ups talk at the other end of the room in the middle of a game: not hers; the same answer once more, from her sister: her «برافو» goes on", async () => {
+  const W = await play(); call(W, "فريدة يلا نلعب لعبة", 1500); await W.run(7000); const F = W.F, sc = W.win.FaridaScenes.list.find((x) => x.id === F.state.q.sc), word = (i) => sc.parts[F.state.q.d[i].i].words.split("|")[0]; let n = W.G.turns.length;
+  for (const q of ["الاهلي كسب الماتش امبارح", "هو الريموت راح فين", "بكره عندنا شغل بدري"]) { W.say(q, 1500, -44); await W.run(4000); } same([W.G.turns.filter((t) => /الاهلي|الريموت|بكره/.test(t.all)).length, F.S.wrong, F.busy, F.state.notes || 0], [0, 0, true, 0], "none of it is asked, none is an answer: " + W.S.tl.slice(-12).join(" "));
+  n = W.G.turns.length; W.say(word(0), 900, -28); await W.run(3000); same(W.G.turns.length, n + 1, "the answer"); ok(W.S.live.speaking, "her «برافو» is on"); W.say(word(0), 700, -28); await W.run(5000); same([W.G.turns.length, F.S.right, F.S.wrong, F.state.q.got.length], [n + 1, 1, 0, 1], "the same word again: nothing is asked"); ok(/ echo/.test(W.S.tl.join(" ")), "marked: " + W.S.tl.slice(-8).join(" "));
+  W.say("مش عارفة", 800, -42); await W.run(7500); ok(W.G.turns.length === n + 2, "«مش عارفة» as soft as it is: a hint: " + W.asked()); W.say(word(1), 800, -42); await W.run(5000); same(F.S.right, 2, "a soft answer is an answer");
+}, ["words"]);
+it("build 83 (the review): a game begun on the first guess of his words and gone with the whole ones leaves nothing on her eyes; a line that breaks in the middle keeps the game", async () => {
+  const W = await play(); call(W, "فريدة يلا نلعب لعبة", 1500); await W.run(7000); const F = W.F, id = F.state.q.sc; same(F.on, "spot", "on"); W.S.live.ws.drop(1011, "internal"); await W.run(400); same(F.busy, true, "the line broke: the game waits (" + W.S.state + ")"); await W.run(4000); ok(F.busy && F.state.q.sc === id, "… and goes on with the same picture: " + W.S.tl.slice(-8).join(" "));
+}, ["words"]);
+it("build 83: who is in front is told once for each of them, never again with every look; asked «شايفة مين؟» it goes with the words", async () => {
+  const W = await home(); let who = "اللي قدامك دلوقتي: هنا (من البيت)"; W.win.Faces = new Proxy(W.win.Faces, { get: (t, k) => k === "context" ? () => who : t[k] }); const eyes = (x) => { who = x; for (const f of W.hereCb) f(x); };
+  call(W, "فريدة قوليلي حاجة", 1500); await W.run(9000); same([...W.S.toldWho], ["هنا"], "she knows from the start"); const n = W.G.turns.length;
+  eyes(""); eyes("اللي قدامك دلوقتي: هنا (من البيت)"); eyes("قدامك حد إنتي مش عارفاه"); eyes("اللي قدامك دلوقتي: هنا (من البيت)\nومعاه حد إنتي مش عارفاه"); W.say("طب حاجة تانية عن الزرافة", 1300, -28); await W.run(8000);
+  const l = W.G.turns.slice(n).map((t) => t.all || t.text); ok(l.length && l.every((x) => !/قدامك/.test(x)), "lost and found again: nothing is told: " + l.join(" | "));
+  eyes("اللي قدامك دلوقتي: هنا (من البيت)\nاللي قدامك دلوقتي: سما (من البيت)"); const n2 = W.G.turns.length; W.say("وحاجة عن الفيل كمان", 1200, -28); await W.run(8000); ok(W.G.turns.slice(n2).some((t) => /معلومة بس[\s\S]*سما/.test(t.all || t.text)), "somebody else she knows: once");
+  who = "اللي قدامك دلوقتي: سما (من البيت)"; const n3 = W.G.turns.length; W.say("انتي شايفة مين دلوقتي", 1200, -28); await W.run(8000); ok(W.G.turns.slice(n3).every((t) => /معلومة بس[\s\S]*سما/.test(t.all || t.text)) && W.G.turns.length > n3, "asked: who is there now: " + W.asked1);
+}, ["words"]);
+it("build 83: what he types on his phone is said word for word; two in a row are both said; an order in it is done, not answered; what she only has to know waits", async () => {
+  const W = await home(), said = () => W.G.turns.map((t) => t.all || t.text); W.G.answer = (q) => ({ words: (/«([^«»]*)»[^«»]*$/.exec(q) || [0, "طيب"])[1], ms: 900, sec: 3 });
+  ok(W.T.doAct("say", "تعرفي قلب الجمبري فين؟") !== false, "idle: a talk for it"); ok(W.T.doAct("say", "في راسه يا هنا") !== false, "the second one right after it"); await W.run(12000);
+  same(said().slice(0, 2), ["قولي بصوتك الجملة دي زي ما هي يا فريدة: «تعرفي قلب الجمبري فين؟»", "قولي بصوتك الجملة دي زي ما هي يا فريدة: «في راسه يا هنا»"], "both, alone, in their order");
+  let o = ""; W.G.kick = (t) => { o = t; return { words: "يا ماما، العشا جاهز!", ms: 800, sec: 1.5 }; }; ok(W.T.doAct("say", "قولي لماما العشا جاهز") !== false, "in a talk"); await W.run(5000); ok(/كاتبلك ده من موبايله/.test(o) && /اعمليه إنتي/.test(o) && !/زي ما هي/.test(o), "an order: " + o);
+}, ["words"]);
+it("build 83: a very long talk: its marks say how many of the middle are not kept", async () => {
+  const W = await home(); for (let i = 0; i < 300; i++) W.T.tl ? W.T.tl("x" + i) : 0; if (!W.T.tl) return; const l = W.S.tl; same([l.length, l[59].split(" ")[1], / more-(\d+)$/.exec(l[60])[1], l[61].split(" ")[1], l[239].split(" ")[1]], [240, "x59", "61", "x121", "x299"], "240 kept, 61 told of");
+}, ["words"]);
+it("build 83: what she only has to know waits, a game's line goes alone; an empty answer to it is asked for again in other words", async () => {
+  const W = await play(); call(W, "فريدة يلا نلعب لعبة", 1500); await W.run(7000); W.T.know("(معلومة: الغسالة خلصت.)", "wash"); let k = 0; const l = []; W.G.answer = (q, ws, n, t) => { l.push(t.all); return k++ ? { words: "أهو", ms: 500, sec: 1 } : { silent: true }; }; W.G.kick = (all) => { l.push(all); return { words: "أهو", ms: 500, sec: 1 }; };
+  W.say("مش عارفة", 900, -28); await W.run(8000); ok(EXACT.test(l[0]), "alone: " + l[0]); ok(l.length >= 2 && /^\(قولي بصوتك دلوقتي على طول: «[^»]+» وبس\.\)/.test(l[1]), "again: " + l[1]); W.F.end("t"); W.say("ماما فين دلوقتي", 1200, -28); await W.run(6000); ok(/الغسالة خلصت/.test(W.asked()), "and now she is told: " + W.asked());
+}, ["words"]);
+it("build 83: a game from his phone («ألعاب»): she says its first line by herself, awake or in a talk; asleep or silent: nothing", async () => {
+  const W = await play(); same(W.T.doAct("game", "next"), true, "taken"); await W.run(6000); same([W.S.state, W.F.on], ["open", "spot"], "a talk with the game in it"); ok(W.G.turns.concat([]).length >= 0 && W.aloud().n > 0, "she says it"); await W.run(4000); same(W.T.doAct("game", "riddle"), true, "another one in the talk"); await W.run(5000); same(W.F.on, "riddle", "a riddle: " + W.asked()); ok(EXACT.test(W.asked()), W.asked());
+  const Q = await play(); Q.win.Shush = { silent: true, since: 1 }; same([!!Q.T.doAct("game", "next"), Q.F.busy], [false, false], "silent"); const A = await play(); A.S.asleep = true; same([!!A.T.doAct("game", "spot"), A.F.busy], [false, false], "asleep");
+}, ["words"]);
+it("build 83: Google asks for a game itself (the child's words were none the tablet knows): the tablet plays it and gives her the line", async () => {
+  const W = await play(); let back = ""; W.G.answer = (q, ws, n) => ({ ms: 500, tools: [{ name: "play", args: { game: "riddle", action: "start" } }], sec: 0 }); W.G.toolBack = (fr) => { back = JSON.stringify(fr); return { words: "فزورة", ms: 500, sec: 2 }; }; call(W, "فريدة سليني شوية", 1500); await W.run(7000);
+  same(W.F.on, "riddle", "a riddle"); ok(back.includes("زي ما هي وبس: «") && back.includes(W.F.RIDDLES[W.F.state.q.i][0].slice(0, 12)), "her line: " + back.slice(0, 300)); ok(W.S.tl.includes("unasked") === false, "not left");
+}, ["words"]);
+it("build 83: a talk in the middle of a game: a friend's answer, no move over the pictures, and the game stays; no games for «ازيك»", async () => {
+  const W = moves(await play()); W.win.FaridaMoves.k = {}; call(W, "فريدة يلا نلعب لعبة", 1500); await W.run(7000); W.say("ماما جابتلي شنطة عليها أسد كبير", 1600, -28); await W.run(6500); ok(/نص لعبة «الاختلافات»/.test(W.asked()) && /أسد كبير$/.test(W.asked()), "her friend's words with a note: " + W.asked()); same([W.plays.length, W.F.on], [0, "spot"], "no lion over the pictures");
+  const Z = await play(); call(Z, "فريدة ازيك", 1400); await Z.run(6000); same([Z.F.busy, Z.views.length], [false, 0], "no game"); ok(!/لعبة/.test(Z.asked()), Z.asked());
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

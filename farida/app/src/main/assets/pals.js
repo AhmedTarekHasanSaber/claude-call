@@ -32,7 +32,9 @@
       "يا # يا {حبيبتي|حبيبي|حبايبي}! البيت من غير{ك|ك|كم} وحش أوي! {كنتي|كنت|كنتوا} فين كل ده؟"],
     love: ["{قوليلي|قولي|قولولي} بسرعة يا #: إيه أكتر لعبة {بتحبيها|بتحبها|بتحبوها}؟", "يا #! لو كان ليا رجلين كنت جريت {وراكي|وراك|وراكم}! {بتحبي تلعبي|بتحب تلعب|بتحبوا تلعبوا} إيه؟"],
     animal: ["#! أنا اتعلمت أقلد الحيوانات! {تيجي تعرفي|تيجي تعرف|تيجوا تعرفوا} ده صوت مين؟", "يا #! في حيوان مستخبي عندي، {تعرفي تطلعيه|تعرف تطلعه|تعرفوا تطلعوه} من صوته؟"],
-    move: ["#! اتعلمت حركة جديدة النهارده، {تيجي تشوفيها|تيجي تشوفها|تيجوا تشوفوها}؟", "{بصي بصي|بص بص|بصوا بصوا} يا #! وشي بيعرف يعمل حاجة جديدة، أوريها{لك|لك|لكم}؟"],
+    move: ["#! اتعلمت النهارده تلات أشكال جديدة بعينيا، {تيجي تشوفيهم|تيجي تشوفهم|تيجوا تشوفوهم}؟", "{بصي بصي|بص بص|بصوا بصوا} يا #! عينيا بتعرف تعمل حاجات جديدة خالص، أوريها{لك|لك|لكم}؟"],
+    spot: ["#! خبّيت تلات اختلافات في عينيا، {تيجي تطلعيهم|تيجي تطلعهم|تيجوا تطلعوهم}؟", "يا #! في عينيا صورتين شبه بعض بس مش زي بعض! {تعرفي تقوليلي|تعرف تقولي|تعرفوا تقولولي} إيه اللي مختلف؟"],
+    hide: ["#! نلعب استغماية؟ {إنتي تستخبي|إنت تستخبى|إنتوا تستخبوا} في الأوضة وأنا أخمّن {إنتي|إنت|إنتوا} فين!", "يا #! لو {استخبيتي|استخبيت|استخبيتوا} مني أنا هعرف {إنتي|إنت|إنتوا} فين من غير ما أقوم! {تجربي|تجرب|تجربوا}؟"],
     song: ["#! اتعلمت أغنية جديدة، {تيجي تغنيها|تيجي تغنيها|تيجوا تغنوها} معايا؟"],
     ask: ["إيه ده! #! {وحشتيني|وحشتني|وحشتوني} أوي! @", "يا # يا {حبيبتي|حبيبي|حبايبي}! كنت عايزة أسأل{ك|ك|كم}: @"],
   };
@@ -42,22 +44,26 @@
   // what is on her mind when she calls: en = measured Dec 23 (24 calls: 8 of 8 good, the name twice and one short question), ar = the other way to
   // ask, when it came back empty (8 of 8 good too), go = what to do when the child says yes (without it she asked «أحكيهالك؟» about the story)
   const THEMES = [
-    { k: "play", en: "you are bored alone and want to play together", ar: "زهقانة لوحدك وعايزة تلعبي {معاها|معاه|معاهم}", go: () => playGo() },
+    { k: "play", en: "you are bored alone and want to play together", ar: "زهقانة لوحدك وعايزة تلعبي {معاها|معاه|معاهم}", go: "اسألي{ها|ه|هم} تلعبوا إيه سوا، في جملة قصيرة مرحة", game: "next" },
     { k: "secret", en: "you have a little secret to tell", ar: "عندك سر صغير عايزة {تقوليهولها|تقوليهوله|تقوليهولهم}", go: "قولي{لها|له|لهم} السر الصغير اللي في بالك دلوقتي في جملة كاملة، وبعده سؤال واحد خفيف" },
-    { k: "rps", en: "you want to play rock paper scissors together", ar: "عايزة تلعبي {معاها|معاه|معاهم} حجرة ورقة مقص", go: "نادي play بـ game rps دلوقتي من غير ما تقولي اختيارك", need: () => !!W.Rps },
+    { k: "rps", en: "you want to play rock paper scissors together", ar: "عايزة تلعبي {معاها|معاه|معاهم} حجرة ورقة مقص", go: "نادي play بـ game rps دلوقتي من غير ما تقولي اختيارك", need: () => !!W.Rps, game: "rps" },
+    { k: "spot", en: "you hid three differences between two pictures in your eyes and want them found", ar: "خبيتي تلات اختلافات بين صورتين في عينيكي وعايزة{ها تطلعهم|ه يطلعهم|هم يطلعوهم}", go: "نادي play بـ game spot دلوقتي", need: () => can("spot"), game: "spot" },
+    { k: "hide", en: "you want to play hide and seek: they hide in the room and you guess where", ar: "عايزة تلعبوا استغماية: {تستخبي هي|يستخبى هو|يستخبوا هم} وإنتي تخمّني", go: "نادي play بـ game hide_seek دلوقتي", need: () => can("hide"), game: "hide" },
     { k: "day", en: "you want to know what happened in their day", ar: "عايزة تعرفي {عملت|عمل|عملوا} إيه النهارده" },
-    { k: "riddle", en: "you have a riddle and wonder if they can solve it", ar: "عندك فزورة ومش عارفة {هتقدر تحلها|هيقدر يحلها|هيقدروا يحلوها} ولا لأ", go: "قولي الفزورة دلوقتي على طول في جملة كاملة، واستني {إجابتها|إجابته|إجابتهم}" },
+    { k: "riddle", en: "you have a riddle and wonder if they can solve it", ar: "عندك فزورة ومش عارفة {هتقدر تحلها|هيقدر يحلها|هيقدروا يحلوها} ولا لأ", go: "قولي الفزورة دلوقتي على طول في جملة كاملة، واستني {إجابتها|إجابته|إجابتهم}", game: "riddle" },
     { k: "story", en: "you have a new story to tell", ar: "عندك حدوتة جديدة وعايزة تحكيها{لها|له|لهم}", go: "احكي الحدوتة دلوقتي من أولها لآخرها في خمس ست جمل، من غير ما تسألي" },
-    { k: "draw", en: "you want to draw something together", ar: "عايزة ترسموا حاجة سوا", go: "اسألي{ها|ه|هم} ترسموا إيه سوا، في جملة قصيرة مرحة" },
+    { k: "draw", en: "you want to draw something together", ar: "عايزة ترسموا حاجة سوا", go: "اسألي{ها|ه|هم} ترسموا إيه سوا، في جملة قصيرة مرحة", game: "draw" },
     { k: "miss", en: "you missed them and want to chat a little", ar: "{وحشتك|وحشك|وحشوكي} وعايزة ترغي {معاها|معاه|معاهم} شوية" },
     { k: "love", en: "you want to know what they love to play", ar: "عايزة تعرفي {بتحب تلعب|بيحب يلعب|بيحبوا يلعبوا} إيه" },
-    { k: "animal", en: "you want them to guess which animal makes a sound", ar: "عايزة {تعرف|يعرف|يعرفوا} صوت حيوان هتقلديه", go: "قلّدي صوت حيوان دلوقتي في جملة، واسألي{ها|ه|هم} ده صوت مين" },
+    { k: "animal", en: "you want them to guess which animal makes a sound", ar: "عايزة {تعرف|يعرف|يعرفوا} صوت حيوان هتقلديه", go: "قلّدي صوت حيوان دلوقتي في جملة، واسألي{ها|ه|هم} ده صوت مين", game: "cry" },
     { k: "song", en: "you learned a little song and want to sing it together", ar: "اتعلمتي أغنية وعايزة تغنوها سوا", go: "نادي sing دلوقتي", need: () => !!(W.FaridaSongs && W.FaridaSongs.ready) },
-    { k: "move", en: "you learned a funny new move and want to show it", ar: "اتعلمتي حركة جديدة تضحك وعايزة توريها{لها|له|لهم}", go: "وشك بيعمل الحركة قدام{ها|ه|هم} دلوقتي لوحده: اسألي{ها|ه|هم} عن رأي{ها|ه|هم} فيها في جملة قصيرة مرحة", need: () => !!(W.FaridaMovesSay && W.FaridaMoves && W.Talk && W.Talk.anyMove), run: () => W.Talk.anyMove("asked") },
+    { k: "move", en: "you learned three new shapes of your eyes today and want to show them", ar: "اتعلمتي النهارده تلات أشكال جديدة بعينيكي وعايزة توريها{لها|له|لهم}", go: "وشك بيعمل الأشكال الجديدة واحد ورا التاني قدام{ها|ه|هم} دلوقتي لوحده: اسألي{ها|ه|هم} عن رأي{ها|ه|هم} فيها في جملة قصيرة مرحة", need: () => !!(W.FaridaMovesSay && W.FaridaMoves && W.Talk && W.Talk.anyMove), run: () => (W.Talk.newShapes ? W.Talk.newShapes() : W.Talk.anyMove("asked")) },
   ];
 
   const norm = (t) => " " + String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim() + " ";
   const YES = /^ (?:ا?يوه|ايوا|اه+|ماشي|اوكي?|يلا|طبعا|اكيد|موافق\S*|عايز\S*|عاوز\S*|قولي\S*|قوليل\S*|احكي\S*|وريني\S*|غني\S*|ايه|هو ايه|ايه هو|ايه هي|هي ايه|بجد|نعم|يا سلام|طب|طيب) /;
+  // build 83: «يلا»، «ماشي»، «عايزة ألعب» and nothing else in it: her game begins at once («عايزة ماما»، «طب أنا جعانة»، «إيه؟» are answered)
+  const AGREE = /^ (?:(?:يا|فريده|طب|طيب|ياي|هييه) )*(?:ا?يوه|ايوا|اه+|ماشي|اوكي?|يلا|طبعا|اكيد|موافق\S*|حاضر|عايز\S*|عاوز\S*|نلعب|العب|هلعب|هنلعب)(?: (?:يلا|نلعب|العب|بينا|يا|فريده|ماشي|معاكي|سوا|اللعبه|دي|بقي|اه|ايوه|اوي))* $/;
   const NO = / (?:مش (?:عايز\S*|عاوز\S*|فاضي\S*|دلوقتي|وقته)|بعدين|مشغول\S*|مستعجل\S*|ورايا|ماشي(?:ه)? (?:عشان|علشان)|سيبيني|بس بقي|(?:عايز\S*|عاوز\S*|لازم|هقوم|قايم\S*) (?:اروح|هروح|نروح|هنروح|امشي|همشي|نمشي|انزل|هنزل|ننزل|اطلع|هطلع|ادخل|هدخل|رايح|رايحه|رايحين|نازل|نازله|نازلين)|(?:اروح|هروح|نروح|هنروح|امشي|همشي|نمشي|انزل|هنزل|ننزل|اطلع|هطلع|ادخل|هدخل|رايح|رايحه|رايحين|نازل|نازله|نازلين) (?:العب|نلعب|اكل|ناكل|انام|ننام|اذاكر|المدرسه|الحمام|عند|لماما|لبابا)) /;
   const MORE = /^ (?:(?:يا|فريده|طب|طيب|يلا|لا|اه|ايوه|هيه|ياي) )*(?:كمان|تاني|غيرها|غيره|واحده (?:تانيه|كمان)|مره (?:تانيه|كمان)|عايز\S* (?:كمان|تاني)|كملي) /;   // «كمان واحدة»: the same again (told to chat, she had nothing to say: an empty turn)
   // something she is to do with a tool, or a story to tell: told to chat, she talked about the dinosaur and drew none
@@ -65,10 +71,7 @@
   const HURT = / (?:وقعت|اتعور\S*|متعور\S*|بيوجع\S*|بتوجع\S*|وجعان\S*|واجعن\S*|تعبان\S*|ضرب(?:ني|وني|تني)|زعق\S*|زعلان\S*|بعيط|عيطت|خايف\S*|كسرت|اتكسر\S*|ما?تقوليش|متقوليش|ماما هتزعل|بابا هيزعل|محدش يعرف) /;
 
   const P = W.FaridaPlug, S = { kids: {}, last: 0, grownAt: 0, q: [], qT: null, th: {}, ln: {}, nn: 0, nc: 0, under: false, day: "", n: null, why: "", cfg: CFG };
-  // «العب معايا» was her own word: another game each time, never the one of last time
-  const PLAYS = [["rps", "حجرة ورقة مقص: نادي play بـ game rps"], ["hide_seek", "استغماية: نادي play بـ game hide_seek"], ["count_fingers", "«رافع كام صباع؟»: نادي play بـ game count_fingers"], ["draw_with_me", "نرسم سوا: نادي play بـ game draw_with_me"]];
-  function playGo() { const o = st().openO && st().openO.pal; if (o && !o.play) { const l = PLAYS.slice().sort((a, b) => (S.th["p:" + a[0]] || 0) - (S.th["p:" + b[0]] || 0)); o.play = l[0]; S.th["p:" + l[0][0]] = now(); save(); } return "ابدئي {معاها|معاه|معاهم} على طول " + ((o && o.play) || PLAYS[0])[1] + " دلوقتي"; }
-  const now = () => (P && P.clock ? P.clock().getTime() : Date.now());
+  const now = () => (P && P.clock ? P.clock().getTime() : Date.now()), can = (id) => { try { return !!(W.FaridaGames && W.FaridaGames.GAMES[id].can()); } catch (e) { return false; } };
   function counts() { const d = new Date(now()).toDateString(); if (S.day !== d || !S.n) { S.day = d; S.n = { c: 0, a: 0, u: 0, h: 0, all: 0, known: 0, kid: 0, brief: 0, who: 0 }; } return S.n; }
   function load() { try { const o = JSON.parse(W.localStorage.getItem(KEY) || "null"); if (o) { S.kids = o.kids || {}; S.th = o.th || {}; S.ln = o.ln || {}; S.nn = o.nn || 0; S.nc = o.nc || 0; S.day = o.day || ""; S.n = o.n || null; for (const k in S.kids) S.kids[k].seen = S.kids[k].seen || 0; } } catch (e) {} }
   function save() { try { const k = {}; for (const id in S.kids) { const x = S.kids[id]; k[id] = { next: x.next || 0, un: x.un || 0, at: x.at || 0, seen: x.seen || 0, asked: (x.asked || []).slice(-6) }; } W.localStorage.setItem(KEY, JSON.stringify({ kids: k, th: S.th, ln: S.ln, nn: S.nn, nc: S.nc, day: S.day, n: S.n })); } catch (e) {} }
@@ -137,7 +140,7 @@
   /** her call said the name and stopped there («زياد زياد،»): what she is told to say next; "" when it was whole */
   function unfinished(said) {
     const s = st(), o = s.openO && s.openO.pal, w = String(said || "").replace(/[^\p{L}\p{M}\p{N}\s؟?]/gu, " ").trim(); if (!o || !w || /[؟?]/.test(w) || w.split(/\s+/).length > 4) return "";
-    const th = THEMES.find((x) => x.k === o.th), l = o.ids.map((i) => S.kids[i]).filter(Boolean), g = l.length > 1 ? 2 : l[0] && l[0].g === 1 ? 1 : 0;
+    const th = THEMES.find((x) => x.k === o.th), l = o.ids.map((i) => S.kids[i]).filter(Boolean), g = l.length > 1 ? 2 : l[0] && l[0].g === 1 ? 1 : l[0] && l[0].g === 0 ? 0 : 2;
     return "(" + (l.map((k) => k.name).join(" و") + gx(" {وقفت وبصتلك|وقف وبصلك|وقفوا وبصولك}: اسألي{ها|ه|هم} دلوقتي على طول سؤال صغير {ترد|يرد|يردوا} علي{ها|ه|ه}، في جملة كاملة.", g)) + (th ? " اللي في بالك: " + gx(th.ar, g) + "." : "") + ")";
   }
   async function callNow() {
@@ -174,7 +177,12 @@
     if (!o) { if (t - S.grownAt < MIN || (s.trWho || []).some((i) => !kidOf(i))) return null; who = who.filter((i) => near(i, 8000)); }
     else if (t - S.grownAt < 10000) { if (!o.ids.some((i) => l.includes(i) && near(i, 20000))) return null; who = who.filter((i) => o.ids.includes(i) || near(i, 5000)); }
     if (!who.length) return null; const k = who.map((i) => S.kids[i]);
-    return { name: k.map((x) => x.name).slice(0, 3).join(" و"), nick: k.length === 1 ? k[0].nick || "" : "", g: k.length > 1 ? 2 : k[0].g === 1 ? 1 : 0, many: k.length > 1 };
+    return { name: k.map((x) => x.name).slice(0, 3).join(" و"), nick: k.length === 1 ? k[0].nick || "" : "", g: k.length > 1 ? 2 : k[0].g === 1 ? 1 : k[0].g === 0 ? 0 : 2, many: k.length > 1 };
+  }
+  /** build 83: she called them to play and the child's first words say yes: the game she called with ("next" = whichever's turn it is), "" = no game (games.js wants()) */
+  function agreed(txt) {
+    const s = st(), o = s.openO && s.openO.pal, th = o && THEMES.find((x) => x.k === o.th), t = norm(txt); if (!th || !th.game || !friend() || HURT.test(t) || NO.test(t)) return "";
+    if (o.played || o.did || (s.answers || 0) - (s.answers0 || 0) > 2 || !AGREE.test(t)) return ""; return th.game;
   }
   /** the line before a child's words (20 whole talks on Google, Dec 23: a friend's short answer and one light question kept the chat going; told nothing
    *  she ended with «مع السلامة» or answered like a clerk). «» = she needs none: something to do is told as such, by sure.js or by her tools */
@@ -194,7 +202,7 @@
   const near = (ms) => { const t = now(); return Object.keys(S.kids).some((i) => t - S.kids[i].seen < ms && kidOf(i)); };
   /** a child who is hurt or sad, or wants to go: no funny shape now (talk.js kidShape) */
   const calm = (txt) => { const t = norm(txt); return HURT.test(t) || NO.test(t); };
-  W.FaridaPals = { S, THEMES, LINES, calm, friend, line, unfinished, mine, near, hb, passes, held, seen, closed, passed, callNow, textOf, cfg: CFG, reload: load };
+  W.FaridaPals = { S, THEMES, LINES, calm, friend, line, agreed, unfinished, mine, near, hb, passes, held, seen, closed, passed, callNow, textOf, cfg: CFG, reload: load };
   if (!P || P.stub) return;
   load();
   P.on("seen", seen); P.on("close", closed); P.on("passed", passed);

@@ -68,7 +68,7 @@
     if (face && M && M.SAME.test(t)) return M.SHOW.test(t) ? { style: "m:show", names: null, ask: true, sorry: true } : M.sorry(last);   // they speak of her face, and he saw nothing move
     t = t.replace(/ (?:ممكن|تعرفي|تقدري|عايزك|عايزاكي|عاوزك|يلا) ت(\p{L}+)(?= )/u, " ا$1 $1");   // «ممكن تضحكي» = «اضحكي»
     const w = t.trim().split(" ").filter((x) => !/^ه+[اه]*$/.test(x)); if (last && w.length && w.length <= 6 && MORE.test(t) && w.every((x) => SMALL.test(x))) return last.slice(0, 2) === "m:" ? (M ? M.next(last) : null) : { style: NEXT[last] || last, ask: true, say: "(وشك بيعملها تاني دلوقتي لوحده. قولي معاها جملة صغيرة وبس.)" };
-    if (/ (?:ايه|ازاي|ليه|هندسيه|موضوع|معني|كام|تعبير عن|تعبيرات) /.test(t) && !(M && (M.ANY.test(t) || M.SHOW.test(t))) && !/ (?:اعملي|اعمليلي|قلدي|قلديلي|وريني|العبي) (?!تعبير عن|موضوع|ايه|ازاي)/.test(t) && !/ بحبك| بتحبيني/.test(t)) return null;   // homework, a question: her words answer it («صوت الأسد اسمه إيه؟»)
+    if (/ (?:ايه|ازاي|ليه|هندسيه|موضوع|معني|كام|تعبير عن|تعبيرات) /.test(t) && !(M && (M.ANY.test(t) || M.SHOW.test(t) || (M.newer && M.newer(t)))) && !/ (?:اعملي|اعمليلي|قلدي|قلديلي|وريني|العبي) (?!تعبير عن|موضوع|ايه|ازاي)/.test(t) && !/ بحبك| بتحبيني/.test(t)) return null;   // homework, a question: her words answer it («صوت الأسد اسمه إيه؟»)
     if (/ تعبير عن /.test(t)) return null;
     const mv = M && !OTHER.test(t.replace(M.OWN, "")) ? M.ask(t) : null; if (mv) return mv;
     const a = !OTHER.test(t) && ASK.find((x) => x[1].test(t)); if (a && M && a[0] === "funny" && !a[2]) return M.NOTHERS.test(t) ? null : { style: "m:show", names: null, ask: true };   // build 81: a funny face = moves that are seen, not a wink

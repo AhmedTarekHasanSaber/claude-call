@@ -729,7 +729,7 @@ class Farida2(unittest.TestCase):
         self.mind_people()
         agent._farida_conf_write({**agent._farida_conf(), "key": GEMINI})
         now = time.time()
-        agent._mind["night"] = time.strftime("%F", time.localtime(now + 600))   # run after 23:30 too: tonight's digest is done
+        agent._mind["night"] = type("Done", (str,), {"__ne__": lambda x, y: False})("done")   # run at any hour, midnight too: tonight's digest is done
         self.req("/farida/talk", {"who": ["p1"], "lines": [{"r": "he", "t": "بحب الكورة"}]})
         self.assertEqual(agent._mind_due(now), "")                                   # a moment after the talk: not yet
         self.assertEqual(agent._mind_due(now + 200), "talk")
@@ -1742,6 +1742,13 @@ class Farida2(unittest.TestCase):
                         ("ابنتي", (1, 1)), ("ابنتي الصغيرة", (1, 1)), ("ابنة أخي عندها ٧ سنين", (1, 1)), ("ابنه الصغير", (None, 0)), ("دي ابنتي الكبيرة ٩ سنين", (1, 1))):   # (Dec 23: «ابنتي» was read as a boy)
             got = agent._kid_words(t); self.assertEqual(got[0], want[0], t)
             if want[1] is not None: self.assertEqual(got[1], want[1], t)
+        # build 83: a girl was a boy for her: words about her family, not about her (made-up ones of the same kind)
+        for t, g in (("بتلعب مع اخواتها، دلعها ميمو", 1), ("ابوها بيحبها أوي", 1), ("ولدت في ٢٠١٩ واسمها نونة", 1), ("أخوها عنده ٣ سنين وهي ٦", 1), ("بنتي وأخوها ابني", 1), ("ابنه اختي", 1), ("ابنه صغيره شقية", 1), ("ابنه الصغير", 0), ("بنتي الكبيرة، ابوها طارق وعنده شغل", 1),
+                     ("ابني، أمه بتحبه وأخته بتلعب معاه", 0), ("دلعه ميزو وبيحب الكورة", 0), ("ولد شقي أوي", 0), ("ابن اختي عنده تسع سنين", 0), ("عنده ٥ سنين", 0), ("طفلة عندها ٥ سنين", 1), ("بتحب الرسم وبتخاف من الضلمة", 1), ("جارنا في الدور التاني", None), ("في المدرسة سنه تالته", None),
+                     # (Fable read the first rule, Dec 23: each of these had come out wrong)
+                     ("حبيبة بابا", 1), ("حبيب ماما", 0), ("روح قلب ماما", None), ("ده اخو بنتي", 0), ("اخت ابني الصغيرة", 1), ("صاحب بنتي", 0), ("زميلة ابني في المدرسة", 1), ("صاحبة بنتي", 1), ("زميل ابني", 0),
+                     ("عندها اخ اسمه ميزو بيحب الكورة وبيلعب وبيروح النادي", 1), ("عنده أخت بتحب الرسم وبتلعب وبتروح النادي", 0), ("الصغيرة", 1), ("الصغير", 0), ("اصغر واحدة", 1), ("اكبر واحد", 0), ("ابنه شقي", 0), ("بيحب بنت خالته وبيلعب معاها", 0), ("ساكنين في بيت كبير", None), ("مع بنتي في الفصل", None)):
+            self.assertEqual(agent._kid_words(t)[1], g, t)
         ppl = [self.person("p1", "سامي تجربة", "owner"), dict(self.person("p2", "نونة تجربة", "family"), who="بنتي عندها 6 سنين"), self.person("p3", "ميزو تجربة", "family"), self.person("p4", "عمر تجربة", "family")]
         self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200)
         self.assertEqual(agent._farida_mind_view()["kids"], {"p2": [1, 1], "p3": [None, None], "p4": [None, None]})   # never the owner
@@ -1757,6 +1764,13 @@ class Farida2(unittest.TestCase):
         # his words come later: they win over the digest's
         ppl[3]["who"] = "ابني الصغير"; ppl[2]["who"] = "ابن خالتي، متجوز"
         self.req("/farida/people", ppl, method="PUT"); k = agent._farida_mind_view()["kids"]; self.assertEqual((k["p4"], k["p3"][0]), ([1, 0], 0))
+
+    def test_she_is_told_who_is_a_girl(self):
+        ppl = [self.person("p1aaaa", "سامي تجربة", "owner"), dict(self.person("p2aaaa", "نونة تجربة", "family"), who="ابن اختي عنده 7 سنين"), dict(self.person("p3aaaa", "زيزي تجربة", "family"), who="بنتي عندها 7 سنين")]
+        self.assertEqual(self.req("/farida/people", ppl, method="PUT")[0], 200); kids = lambda: agent._farida_mind_view()["kids"]
+        self.assertEqual(kids(), {"p2aaaa": [1, 0], "p3aaaa": [1, 1]}); out = json.loads(agent.farida_cmd("kid")); self.assertEqual(out, {"p2aaaa": "child boy (his words) · ابن عنده", "p3aaaa": "child girl (his words) · بنتي عندها"})
+        self.assertIn("child girl (told)", agent.farida_cmd("kid p2aaaa=girl")); self.assertEqual(kids()["p2aaaa"], [1, 1]); self.assertIn("grown girl (told)", agent.farida_cmd("kid نونة تجربة=grown")); self.assertEqual(kids()["p2aaaa"], [0, 1])
+        self.assertIn("child boy (his words)", agent.farida_cmd("kid p2aaaa=-")); self.assertIn("0 people", agent.farida_cmd("kid zz=girl")); self.assertIn("girl, boy", agent.farida_cmd("kid p2aaaa=cat")); self.assertNotIn("نونة", agent.farida_cmd("kid") + " ".join(self.diag))
 
     def test_a_pet_name_is_one_childs(self):
         ppl = [self.person("p1aaaa", "سامي تجربة", "owner"), dict(self.person("p2aaaa", "نونة تجربة", "family"), who="بنتي الصغيرة، دلعها ميمو"), dict(self.person("p3aaaa", "زيزي تجربة", "family"), who="بنتي عندها 7 سنين"), self.person("p4aaaa", "عمر تجربة", "family")]

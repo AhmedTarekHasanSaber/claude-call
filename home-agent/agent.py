@@ -8487,6 +8487,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "cnx",   # Dec 23: how long her lines to Google take to open, ms: her voice's . the writing one's . the longest of the day
                "cus",   # Dec 23: the sound kept ready before she is heard, 1/100 s . holes in her sound since the page started
                "day",   # Dec 23 (build 78): of today: talks in which she answered . her answers . her name: sure . not hers . nobody could tell
+               "gam",   # build 83: her games today: begun . right . wrong . hints . the last one
                "pal", "pas", "mov", "sng",   # Dec 23 (build 78+): children she called . who answered . who didn't . held back; faces that passed; her moves; her songs
                "snl",   # Dec 23: the last event she showed live: cameras with a picture . of how many . seconds up . ms to the first picture
                "shu",   # Dec 23: her silence: times on . off . drummings on her screen that changed nothing . minutes . people told
@@ -10320,6 +10321,7 @@ def farida_cmd(what):
         a = [int(x) for x in what.split()[1:]]
         return _farida_talks_view(*(a or [20]))
     if what == "voice" or what.startswith("voice "): return farida_voice_set(what[5:].strip())   # Dec 22
+    if what == "kid" or what.startswith("kid "): return farida_kid(what[3:].strip())   # who is a girl, a boy, a child
     if what == "nick" or what.startswith("nick "): return farida_nick(what[4:].strip())   # Dec 23: whose pet name is whose
     if what in ("mind digest", "digest"):   # build 20: turn what waits into memory now
         return mind_digest(force=True)
@@ -11386,8 +11388,20 @@ _KID_GROWN = re.compile(r" (?:مراتي|مرات\S*|زوجتي|زوجي|جوز�
                         r"الشغاله|الداده|الناني|المربيه|السواق|البواب|الدكتور\S*|المدرس\S*|المهندس\S*|متجوز\S*|خطيب\S*|صاحبي|صاحبتي) ")
 _KID_SMALL = re.compile(r" (?:طفل\S*|اطفال|حضانه|الحضانه|كي جي|kg\d?|ابتدائي|الابتدائي|حفيد\S*|بنوته|بنوتي|(?:بنتي|ابنتي|ابني|بنتنا|ابنتنا|ابننا|ولدي) (?:ال)?صغير\S*|(?:ال)?صغير\S* (?:بنتي|ابني)) ")
 _KID_MINE = re.compile(r" (?:بنتي|ابنتي|ابني|بنتنا|ابنتنا|ابننا|ولدي|بنتى) ")
-_KID_SEX = re.compile(r" (?:(بنت\S*|ابنت\S*|بنوت\S*|حفيدت\S*|مرات\S*|زوجتي|المدام|طفله|ام\S?|امي|ماما|والدتي|اخت\S*|خالت\S*|عمت\S*|حمات\S*|جدتي|تيته|الشغاله|الداده|الناني|المربيه|صاحبتي|عندها|دي)"
-                      r"|(ابن\S*|ولد\S*|حفيدي|طفل|جوزي|زوجي|ابو\S*|بابا|والدي|اخو\S*|اخي|خالي|خالو|عمي|عمو|حمايا|جدي|جدو|السواق|البواب|صاحبي|عنده)) ")
+# a girl or a boy (Dec 23, 23:00: a girl was a boy for her, a word about her family had decided: «ابوها»، «اخواتها», even «ولدت»). First the word that says who they ARE («اخت ابني» is
+# a girl, «صاحب بنتي» a boy: the first word, not whose they are), then «دلعها / دلعه»، «بتحب / بيحب» up to where a brother or a sister of theirs comes in, and only when none of it
+# tells, «الصغيرة / الصغير». He writes «ه» for «ة»: «ابنه اختي» and «ابنه صغيره» are «ابنة»
+_KID_GIRL = re.compile(r"^(?:بنت\S*|البنت|ابنت\S*|بنوت\S*|حفيدت\S*|مرات\S*|زوجتي|المدام|(?:ال)?طفله|امي|ماما|والدتي|اخت(?:ي|نا)?|خالت\S*|عمت\S*|حمات\S*|جدتي|تيته|الشغاله|الداده|الناني|المربيه|صاحبتي|صاحبه|زميلتي|زميله)$")
+_KID_BOY = re.compile(r"^(?:ابن\S*|(?:ال)?ولد|ولدي|ولدنا|حفيدي|(?:ال)?طفل|جوزي|زوجي|ابويا|ابوي|بابا|والدي|اخو(?:يا|ي|نا)?|اخي|خالي|خالو|عمي|عمو|حمايا|جدي|جدو|السواق|البواب|صاحبي|صاحب|زميلي|زميل)$")
+_KID_NEXT = re.compile(r"^(?:\S*ه|\S*تي|اخويا|اخوي|اخي|خالي|عمي|صاحبي)$")   # («ابنه» before one of these is «ابنة»)
+_KID_DEP = set("حبيب حبيبه حبيبت روح قلب عين عيون نور دلوع دلوعه حضن مع زي شبه من عند بتاع بتاعه بتاعت ام ابو علي في عندها عنده ليها ليه لها له معاها معاه".split())   # (what comes after these is somebody of theirs)
+_KID_SIB = re.compile(r"^و?(?:اخ|اخو(?:ها|ه|هم)|اخت(?:ها|ه|هم)|اخوات\S*)$")
+_KID_ADJ = re.compile(r"^(?:ال)?(?:(صغيره|صغننه|صغيوره|كبيره|شقيه|دلوعه|حبيبه|قموره|كتكوته|شاطره|عسوله|وسطانيه)|(صغير|صغنن|كبير|شقي|دلوع|حبيب|شاطر|عسول|وسطاني))$")
+_KID_OF = r"دلع|اسم|عند|عمر|ابو|ام|اخو|اخت|اخوات|بابا|مامت|صحاب|اصحاب|صاحبت|نادي|قول|شعر|شكل|صوت"
+_KID_DOES = r"(?:حب|لعب|روح|رسم|كلم|تكلم|ضحك|زعل|خاف|ذاكر|اكل|نام|عرف|غني|رقص|جري|موت)"
+_KID_HER = re.compile(r" (?:و?(?:ب|بن|هن)?(?:" + _KID_OF + r"|سن)ها|و?ب[يتن]?" + _KID_DOES + r"\S{0,3}ها|و?بت" + _KID_DOES + r"(?!\S*ه )\S*|و?(?:دي|هي))(?= )")   # («بيحبها»: her father does)
+_KID_HIS = re.compile(r" (?:و?(?:ب|بن|هن)?(?:" + _KID_OF + r")ه|و?ب[يتن]?" + _KID_DOES + r"\S{0,3}ه|و?بي" + _KID_DOES + r"(?!\S*ها )\S*|و?(?:ده|هو))(?= )")
+_KID_VERB = re.compile(r"^و?ب[يتن]" + _KID_DOES)
 KID_YEARS = 13
 
 def _kid_words(text):
@@ -11399,8 +11413,26 @@ def _kid_words(text):
         m = re.search(r" (\S+) (?:سنه|سنين|سنوات) ", t); age = _KID_NUM.get(m.group(1)) if m else None
     if age is None and " سنتين " in t: age = 2
     kid = (1 if age <= KID_YEARS else 0) if age is not None else 1 if _KID_SMALL.search(t) else 0 if _KID_GROWN.search(t) else 1 if _KID_MINE.search(t) else None
-    m = _KID_SEX.search(t); girl = None if not m else 1 if m.group(1) else 0   # (the first word that tells: «ابن اختي» is a boy)
-    return kid, girl
+    return kid, _kid_girl(t)[0]
+
+def _kid_girl(t):
+    """→ (1 a girl, 0 a boy, None nobody can tell; the family words that said so: from the lists above only, never a name)"""
+    w = t.split(); head, by, end, skip = 0, [], len(w), -2
+    for i, x in enumerate(w):
+        p, n = w[i - 1] if i else "", w[i + 1] if i + 1 < len(w) else ""
+        if _KID_SIB.match(x) or (x in ("اخت", "اخو") and p in _KID_DEP): end = i + 1; break   # (a brother of hers: what is said from here on is about him)
+        if head: continue
+        if p in _KID_DEP or _KID_VERB.match(p) or skip == i - 1: skip = i if _KID_GIRL.match(x) or _KID_BOY.match(x) else -2; continue   # («بيحب بنت خالته», «قلب ماما»)
+        if _KID_GIRL.match(x) or (x == "ابنه" and _KID_NEXT.match(n)): head = 2
+        elif _KID_BOY.match(x): head = -1 if x == "ابنه" else -2
+        if head: by.append(x)
+    c = " " + " ".join(w[:end]) + " "; her, his = [x.strip() for x in _KID_HER.findall(c)][:3], [x.strip() for x in _KID_HIS.findall(c)][:3]; v = head + len(her) - len(his)
+    if not head and not her and not his:
+        l = [(x, _KID_ADJ.match(x)) for i, x in enumerate(w[:end]) if i == 0 or x.startswith("ال") or w[i - 1] in ("دي", "ده", "هي", "هو", "اصغر", "اكبر")]; l = [(x, m) for x, m in l if m]
+        if l: v, by = (1 if l[0][1].group(1) else -1), [l[0][0]]
+        elif re.search(r" (?:اصغر|اكبر) واحده ", c): v, by = 1, ["واحده"]
+        elif re.search(r" (?:اصغر|اكبر) واحد ", c): v, by = -1, ["واحد"]
+    return (1 if v > 0 else 0 if v < 0 else None if not head else 1 if head > 0 else 0), " ".join(by + her + his)
 
 def _farida_kid(pid, i, s):
     """→ [a child?, a girl?, who says so]"""
@@ -11409,7 +11441,25 @@ def _farida_kid(pid, i, s):
     a = (s.get("ages") or {}).get(pid) or {}
     if k is None and a.get("a") in ("child", "teen", "adult"): k, by = int(a["a"] == "child"), "digest"
     if g is None and a.get("s") in ("girl", "boy"): g = int(a["s"] == "girl")
+    o = (s.get("kid_said") or {}).get(pid) or {}   # told so (house farida kid …): it stands above all
+    if o: k, g, by = o.get("k", k), o.get("g", g), "told"
     return [k, g, by]
+
+def farida_kid(what):
+    """house farida kid: who is what, and the family words it was read from (ids, never names) · kid <name or id>=girl | boy | child | grown · =- forgets what was told"""
+    with _mind["lock"]:
+        s, names = _mind_store(), _mind_people_names(); who, eq, v = (x.strip() for x in str(what or "").partition("="))
+        if eq:
+            l = [p for p, i in names.items() if (len(who) >= 4 and p.startswith(who)) or (_mind_norm(who) and _mind_norm(i["name"]) == _mind_norm(who))]
+            if len(l) != 1: return f"{len(l)} people are called that: a name she knows, or the first 6 letters of an id"
+            if v not in ("girl", "boy", "child", "grown", "-"): return "girl, boy, child, grown or -"
+            o = (s.setdefault("kid_said", {})).setdefault(l[0], {})
+            if v == "-": s["kid_said"].pop(l[0], None)
+            elif v in ("girl", "boy"): o.update(g=int(v == "girl")); o.setdefault("k", 1)
+            else: o.update(k=int(v == "child"))
+            _mind_save(); diag("farida mind: told who is a child")
+        t = lambda i: " " + _mind_norm(re.sub(r"(?<![\u0621-\u064A])[اإ]بنة(?![\u0621-\u064A])", "ابنته", str(i.get("who") or i.get("how") or ""))) + " "
+        return json.dumps({p[:6]: _kid_word(_farida_kid(p, i, s)) + (" · " + _kid_girl(t(i))[1] if _kid_girl(t(i))[1] else "") for p, i in names.items() if i["role"] != "owner"}, ensure_ascii=False)
 
 # ---- pet names (Dec 23, 22:20: he calls his girls by theirs, «و لما تشوف حد فيهم نادي عليهم»; an hour earlier she had called one of them twice by the other's, and the child
 # told her so). A pet name is one person's: from his own words about them first («دلعها …»), else what `house farida nick` was told. Kept on the NAS only: never git, never a log
