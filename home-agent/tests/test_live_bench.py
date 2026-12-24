@@ -95,6 +95,9 @@ class Bench(unittest.TestCase):
         self.assertEqual(base64.b64decode(a["b64"])[:1], b"\xff")                     # an AAC (ADTS) stream
         self.assertGreaterEqual(len(a["b64"]) + len(a["pad"]), lb.PIECE)        # always a long answer (its reader keeps those in a file)
         self.assertEqual(json.loads(lb.cmd("rec other", "", "x/y"))["of"], 0)
+        with lb._st["lock"]: lb._st["rec"] = {"a": "QUFB" * 20000, "b": "QkJC"}   # every sound of the run together, in pieces of the size that was asked for
+        l = [json.loads(lb.cmd(f"rec all {i} 60", "", "x/y")) for i in range(2)]; self.assertEqual([(x["all"], x["piece"], x["of"]) for x in l], [(2, 0, 2), (2, 1, 2)]); self.assertEqual(json.loads("".join(x["part"] for x in l)), lb._st["rec"])
+        self.assertEqual(json.loads(json.loads(lb.cmd("rec all", "", "x/y"))["part"])["b"], "QkJC"); lb._st["rec"].clear(); self.assertEqual(json.loads(lb.cmd("rec all", "", "x/y"))["part"], "{}")
     def test_the_turn_marked_by_us(self):
         srv = Fake(); self.case(srv, steps=[{"ctx": "who is here"}, {"on": 1}, {"clip": "c", "fast": 1}, {"off": 1}, {"wait": 300}], mic=False, max_s=1)
         k = [next(iter(x["realtimeInput"])) for x in srv.got if "realtimeInput" in x]

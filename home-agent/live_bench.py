@@ -347,8 +347,13 @@ def line(x):
 
 def cmd(what, key, repo):
     """`bench` = the last run's numbers, a short line each; `bench full [case]` = with what happened when; `bench <ref>/<name> [only]` = run farida/tests/bench/<name>.json of that branch;
-    `bench said [case]` = the talks to read, `bench rec <case> [piece]` = her sound in that case (AAC, base64, in pieces of 60 000 letters)"""
+    `bench said [case]` = the talks to read, `bench rec <case> [piece]` = her sound in that case (AAC, base64, in pieces of 60 000 letters), `bench rec all [piece] [size]` = of every case together"""
     what = str(what or "").strip()
+    q = re.fullmatch(r"rec all(?: (\d{1,3}))?(?: (\d{2,4}))?", what)
+    if q:   # every kept sound of the run together (the songs' takes: 24 of them a run), in big pieces: `rec all <piece> <thousands of letters in one>`
+        with _st["lock"]: k, b = len(_st["rec"]), json.dumps(_st["rec"], separators=(",", ":"))
+        n, size = int(q.group(1) or 0), max(60, min(2000, int(q.group(2) or 300))) * 1000
+        return json.dumps({"all": k, "piece": n, "of": -(-len(b) // size), "part": b[n * size:(n + 1) * size]})
     q = re.fullmatch(r"rec ([\w.-]{1,40})(?: (\d{1,2}))?", what)
     if q:
         with _st["lock"]: b = _st["rec"].get(q.group(1))
