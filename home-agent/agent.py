@@ -6600,6 +6600,26 @@ def usage_old_probe_once():
     except OSError: pass
     open(mark, "w").write(time.ctime())
 
+VPN_WHO_PROBE = ("echo == vpn; nvram show 2>/dev/null | grep -E '^(vpnc_|wgc[0-9]*_(enable|desc|ep_addr|ep_port|addr)|vpn_client[0-9]*_(addr|desc|state|rgw|port)|vpn_client_unit|vpnc_dev_policy)' "
+                 "| grep -viE 'priv|psk|pass|key|crt|secret|token|user' | cut -c1-220; "
+                 "echo == ct; grep -E 'dst=(151\\.242\\.233\\.|94\\.249\\.150\\.|208\\.115\\.214\\.|146\\.70\\.204\\.|85\\.208\\.10\\.|176\\.58\\.)' /proc/net/nf_conntrack | "
+                 "awk '{o=\"\"; for (i=1;i<=NF;i++) if ($i ~ /^(src|dst|sport|dport|bytes)=/) o=o\" \"$i; print $3, o}' | head -30; "
+                 "echo == wan; nvram get wan0_ipaddr; ip route show table all 2>/dev/null | grep -E 'wg|tun|ppp' | head -15")
+
+def vpn_who_probe_once():
+    """Dec 24 he said «مفيش vpn لا عالماك ولا الموبايل، ال vpn عالراوتر فقط»: the «rented servers» (Legend Next,
+    NovaCloud, Limestone, M247, Netutils) may be the router's own VPN servers. Once, read-only: the router's VPN client
+    settings (no keys / passwords) and who the open connections to those networks belong to. house diag vpn_who."""
+    mark = "/data/vpn_who_1224"
+    if os.path.exists(mark): return
+    time.sleep(120)
+    try: out = subprocess.run(["ssh", "router", VPN_WHO_PROBE], capture_output=True, text=True, errors="replace", timeout=90).stdout
+    except Exception as e: out = f"ssh: {e}"
+    out = _mask(out)
+    try: open("/data/vpn_who_probe.txt", "w").write(out)
+    except OSError: pass
+    open(mark, "w").write(time.ctime())
+
 def ddns_probe_once():
     """Dec 12: he wants the app to reach the NAS from outside without ntfy (ntfy shut the house out after 250 posts),
     through the router's free ASUS DDNS name and one forwarded port. Before changing anything: read-only look at what
@@ -13973,6 +13993,7 @@ if __name__ == "__main__":
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
+    threading.Thread(target=vpn_who_probe_once, daemon=True).start()   # Dec 24: the router's VPN servers? (read-only)
     threading.Thread(target=usage_vpn_names_1224_once, daemon=True).start()   # Dec 24: rented servers = VPN, said plainly
     threading.Thread(target=usage_old_probe_once, daemon=True).start()   # Dec 24: the old days' unclear names (read-only)
     threading.Thread(target=usage_why_probe_once, daemon=True).start()   # Dec 23: what is behind the unclear names (read-only)
