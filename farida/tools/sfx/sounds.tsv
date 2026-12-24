@@ -4,6 +4,7 @@ alarm-1.ogg	an old alarm clock ringing	14262	S	1.8	0.101	1.8	0	alarm_clock.wav	x
 anvil-1.ogg	a hammer on an anvil, metal ringing	420102	S	1.4	7.788	0.398	1	04_hammering_into_the_anvil.wav	14F_Panska_Dittrichova_Diana
 applause-1.ogg	a small audience clapping	381363	S	3.0	0.255	3.0	0	Applause 9.mp3	FunWithSound
 applause-2.ogg	a small audience clapping	196093	S	3.0	0.605	3.0	0	Applause, polite, short, echoey space 2	peridactyloptrix
+aww-1.ogg	a crowd going aww, something went wrong	124996	S	2.5	0.086	1.73	0	aww.wav	phmiller42
 balloonpop-1.ogg	a balloon popping	321670	S	0.5	0.0	0.419	1	BalloonPop.wav	vacuumfan7072
 balloonpop-2.ogg	a balloon popping	403570	S	0.5	0.001	0.268	1	Balloon_Pop.wav	LamaMakesMusic
 balloonrub-1.ogg	a balloon being rubbed, squeaking	332675	S	1.2	0.056	0.902	0	plastic squeak7.wav	Reitanna
@@ -345,6 +346,7 @@ xylo-1.ogg	a xylophone going up	373580	S	1.8	0.0	1.571	0	Marimba - C5 (Marimba_h
 xylo-2.ogg	a xylophone going up	374701	S	1.8	0.0	0.474	0	Xylophone - C6 (Xylo_Medium_C6_ff_01_far.wav)	Samulis
 yawn-1.ogg	a person yawning	399634	S	2.6	1.657	1.63	0	Yawning #1.MP3	SoundsForHim
 yawn-2.ogg	a person yawning	422653	S	2.6	2.191	1.86	0	SFX Player Action: Yawn One	trullilulli
+yay-1.ogg	a happy yay, well done	162395	S	2.5	0.106	1.675	0	yay.mp3	zut50
 zap-1.ogg	an electric zap	made:zap.0	S				0	made here (synth.py)	-
 zip-1.ogg	a zipper	388478	S	0.9	4.346	0.678	0	Zip Unzip bigger bag.wav	bbrocer
 zipdown-1.ogg	a zipper closing	made:zipdown.0	S				0	made here (synth.py)	-

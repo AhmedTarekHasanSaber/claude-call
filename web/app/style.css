@@ -1072,3 +1072,21 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .fprob .fpfix{float:inline-end;margin:4px 0 0}
 .fhst[hidden]{display:none}
 .fmeet .fmli p,.fmtxt p{margin:6px 0;line-height:1.5}.fmgist{margin:8px 0 0;line-height:1.55}.fmtxt summary{cursor:pointer;padding:10px 4px;font-weight:600}.fmtxt small{opacity:.6;margin-inline-end:6px}
+/* Dec 24: the stars board sheet (lives on Farida's tablet; this phone alone changes it) */
+.fboard .fbtot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 4px}
+.fboard .fbtot span{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:18px;background:var(--card2,#1b1f22);font:800 26px/1 inherit}
+.fboard .fbtot svg{width:26px;height:26px}
+.fboard .fbtot .s{color:#ffc940}.fboard .fbtot .s svg{fill:#ffc940}
+.fboard .fbtot .x{color:#ff8a7a}.fboard .fbtot .x svg{fill:#ff8a7a}
+.fboard .fbtot small{flex-basis:100%}
+.fboard .fbin input{width:100%;box-sizing:border-box;min-height:50px;padding:0 14px;border-radius:14px;border:1px solid #2c3134;background:#101314;color:inherit;font:600 17px/1.2 inherit}
+.fboard .fbadd{display:flex;gap:10px;margin:10px 0}
+.fboard .fbbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border:0;border-radius:16px;font:800 18px/1 inherit;color:#111}
+.fboard .fbbtn svg{width:24px;height:24px;fill:currentColor}
+.fboard .fbbtn.s{background:#ffc940}.fboard .fbbtn.x{background:#ff8a7a}
+.fboard .fbbtn:active{transform:scale(.96)}
+.fboard .fbrow{align-items:center}
+.fboard .fbk{width:40px;height:40px;flex:none;display:grid;place-items:center}
+.fboard .fbk svg{width:30px;height:30px}.fboard .fbk.s svg{fill:#ffc940}.fboard .fbk.x svg{fill:#ff8a7a}
+.fboard .fbdel{flex:none;width:40px;height:40px;border:0;background:none;color:inherit;opacity:.7}
+.fboard .fbdel svg{width:22px;height:22px;fill:currentColor}

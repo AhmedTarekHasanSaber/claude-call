@@ -26,6 +26,7 @@ def public(payload):
     phone asks again at home; her insights go on without the last meeting's summary"""
     if not isinstance(payload, dict): return payload
     if "farida_meet" in payload or "farida_meets" in payload: return None
+    if "farida_board" in payload: return None   # Dec 24: the stars board (a child's name and the reasons) stays in the house
     i = payload.get("farida_insights")
     if isinstance(i, dict) and isinstance(i.get("meet"), dict): payload = dict(payload, farida_insights=dict(i, meet=dict(i["meet"], last=None)))
     return payload

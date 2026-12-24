@@ -38,6 +38,7 @@ Rules for whoever changes this project (a person or Claude):
 - Repair, not reports
 - The old LG TV, made useful without new hardware
 - «فريدة» on the tablet
+- فريدة's stars board
 - Breakthroughs
 - Saving tokens
 - Projects and threads
@@ -2898,6 +2899,33 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
 - **Don't ask him what is already written here** (he said Dec 20 «انت بتضيع context مهم دايما»): at work she is on
   MOBILE DATA (Dec 19 «هيشتغل بره البيت عال data»), cloud Claude has full control of her (no tests on his side unless
   nothing else can tell), and every reply is مصري. Read this file before asking him anything about her.
+
+## فريدة's stars board (he asked Dec 24, thread «Farida Naughty Board»)
+He said (by voice): «عايزك تعملي لي board على التابلت بتاع فريدة … لوحة كمان، تبقى بعد اللوحتين اللي موجودين بتوع الطقس والساعة … لما بتعمل حاجة صح
+بادّيها نجمة، لما بتعمل حاجة غلط بادّيها X، ولما تدوس على كل نجمة أو X أنتِ تنطقي لها السبب … التحكم كله من الموبايل من عندي»; then «كل ما تاخد نجمة تعملي صوت
+… تشجيع … كل ما تاخد اكس … زي كلمة يي كده»; «تقولي لها مثلا عملتي الموقف هنا حلو او موقف هنا وحش عشان تفكريها بس»; «ريست اسبوعي كل يوم سبت الساعة 12
+بالليل»; «تأثير بيوضح التوتال اماونت: لو رايحة في اتجاه النجوم فرحة … ناحية الاكس زعل»; «كل ما التابلت يعمل detect لوشها يطلّع لها البورد ديّة، ويقول لها
+الحصيلة … ويدّيها نصيحة … ويرجع تاني للشاشة بتاعة الوشوش».
+- The board lives on the NAS (`home-agent/farida_board.py`, `/data/farida_board.json`, mode 600, written only on a change or a new week).
+  The tablet only READS it (`GET /farida/board.json`, `_farida_gate`: home Wi-Fi + Tailscale); nothing on the tablet changes it: no
+  button, no voice tool; the `farida_board*` devices ops refuse `_farida` (her own house tools) and anything not home Wi-Fi / Tailscale
+  (the name and the reasons never go through ntfy). Test: `home-agent/tests/test_farida_board.py`.
+- The tablet (`farida/app/src/main/assets/board.js`, plug screen «board»): a swipe left on the weather = the board, a swipe right = the
+  weather back (app.js keeps clock ↔ weather). Stars (gold) and X (coral), the week's counts; the week's feeling: more stars = a smiling sun,
+  warm light, falling star sparkles; more X = a grey cloud with rain, cold light; even = a sun half behind a cloud.
+  A tap on a star / an X: the reason shows big and she says it in her voice, kindly, to remind her («… النجمة دي عشان … برافو» / «… الـ X
+  دي عشان … المرة الجاية هتعملي أحسن»): Talk (her Gemini voice) when it can, else the tablet's own voice; silent mode = written only.
+  A new one from his phone: the board comes by itself (not in a meeting, a talk, another screen of hers or asleep: then when she is free),
+  the new one pops in with its sound: `yay` (a happy yay) for a star, `aww` (an «awww») for an X — CC0 (`sfx/yay-1.ogg` freesound 162395,
+  `sfx/aww-1.ogg` freesound 124996; he asked for both, Dec 24), her face joy / sad. Polls every 20 s while her screen is on.
+  Her face seen (faces.js «seen», a known person whose name matches the board's name, ة/ه أ/ا alike): the board comes, she says the week's
+  count and one small piece of advice (Talk with the reasons, else a fixed line with the tablet's voice), and her face is back after 22 s;
+  at most once in 30 min, never at night, silent, in a meeting or a talk. Test: `farida/tests/board_ui.js`.
+- The week: it empties by itself Saturday 12 at night, Cairo (= Sunday 00:00, `week_start`); last week's counts stay (`last`).
+- His phone (tab «فريدة» → «لوحة النجوم», `web/app/app.js` `boardOpen`): the reason, then «نجمة» / «X»; his last reasons as chips; the
+  week's list (newest first) with delete; the name on the board; «فضّي اللوحة دلوقتي». Test: `web/tests/board_ui.js`.
+- Privacy: the child's name and the reasons are only on the NAS, his phone and the tablet's memory (the tablet keeps ids only); never git,
+  never a log or a -diag line (`house farida board` = counts only).
 
 ## Breakthroughs (things that took long to find; don't search again)
 - A Farida page test that depends on the time of day must set `FaridaPlug.clock`: the real clock can fall inside a

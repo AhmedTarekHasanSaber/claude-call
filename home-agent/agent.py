@@ -14,6 +14,7 @@ import album_faces   # Dec 22: faces Farida learns from his album (cameras threa
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
+import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
 import farida_meet   # Dec 23: meeting mode: what was said is written down in the house, and its summary (farida-tablet)
 import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
 
@@ -1009,6 +1010,8 @@ def serve_clips(outside=False):
                 l = farida_apps.out(qs.get("url", "")); return self._send(200, l) if l else self._send(503, {"error": "later"})
             if p.startswith("/farida/meet/"):   # build 85: one meeting: how far it is, its summary, ?text=1 its words (Wi-Fi + Tailscale)
                 return self._send(*(_farida_gate("/farida/meet", ip, self.headers.get("X-Farida-Key", "")) or farida_meet.get(p, qs)))
+            if p == "/farida/board.json":   # Dec 24: the stars board (Wi-Fi + Tailscale); she reads it, never changes it
+                return self._send(*(_farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", "")) or (200, farida_board.get())))
             if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -10591,6 +10594,7 @@ def farida_cmd(what):
     if what == "wifi try": return f"asked (seq {farida_ctl('wifi')}): she closes the Wi-Fi once and must bring it back by herself; within 3 min: farida state, page_errors «wifi: a test»"   # build 80
     if what in ("mic on", "mic off"): return json.dumps(farida_act("mic_" + what[4:]), ensure_ascii=False)   # Dec 23: opened / closed from here, like the touch on her minutes chip
     if what == "apps" or what.startswith("apps "): return farida_apps.cmd(what[4:])   # Dec 23: Plex and the others on her tablet
+    if what == "board": return farida_board.counts()   # Dec 24: the stars board, counts only
     if what == "meet" or what.startswith("meet "): return farida_meet.cmd(what[4:])   # Dec 23: the meetings, counts only (never a title or a word); try = does the scribe start, and how fast
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")
@@ -13499,6 +13503,14 @@ def devices(msg, out=None):
                 out["farida_name"]["shadow"] = _namem_view(_farida_hbt["tk"].get("nmd"))["shadow"]   # what the tablet's shadow saw
                 out["farida_name"]["on"] = bool(_farida_tune().get("namem"))                          # his switch
                 st({"id": rid, "kind": "devices", **out}); return
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if str(op or "").startswith("farida_board"):   # Dec 24: the stars board: his phone only (home Wi-Fi / Tailscale: her name and the reasons never go through ntfy); never the tablet itself
+            if msg.get("_farida"):
+                diag(f"{op} refused: the tablet can't change the board")
+                st({"id": rid, "kind": "devices", "error": "اللوحة بتتغير من الموبايل بس"}); return
+            if not msg.get("_lan") or msg.get("_door") == "out":   # her name and the reasons never go through ntfy
+                st({"id": rid, "kind": "devices", "error": "اللوحة من واي فاي البيت أو Tailscale بس"}); return
+            try: st({"id": rid, "kind": "devices", **farida_board.phone(req)}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
         if op in ("farida_meets", "farida_meet", "farida_meet_del"):   # build 85: his meetings (what was said: the home Wi-Fi / Tailscale only, never the outside door; ntfy.py never sends it on)
             if not msg.get("_lan") or msg.get("_door") == "out" or msg.get("_farida"):

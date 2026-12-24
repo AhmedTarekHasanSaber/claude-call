@@ -3279,6 +3279,8 @@
     async name(req) { return (await this.lan(Object.assign({ op: "farida_name" }, req), this.PPL_OFF)).farida_name || {}; },
     async nameTake(sid, i, ulaw) { const b = await this.lan({ op: "farida_name", act: "take", sid, i, ulaw }, this.PPL_OFF); return [b.take || {}, b.farida_name || {}]; },
     // build 85 (24.63, meeting mode): her meetings, written at home; the home Wi-Fi / Tailscale only (never ntfy: what was said stays home)
+    // Dec 24: the stars board on her tablet (farida_board.py): only this phone changes it; the name and reasons stay in the house (never ntfy)
+    async board(o) { const b = await this.lan(Object.assign({ op: "farida_board" }, o || {}), this.PPL_OFF); return [b.result || "", b.farida_board || null]; },
     async meets() { return (await this.lan({ op: "farida_meets" }, this.PPL_OFF)).farida_meets || []; },
     async meet(mid) { return (await this.lan({ op: "farida_meet", mid }, this.PPL_OFF)).farida_meet || {}; },
     async meetDel(mid) { const b = await this.lan({ op: "farida_meet_del", mid }, this.PPL_OFF); return [b.result || "✓ الاجتماع اتمسح", b.farida_meets || []]; },
@@ -3299,6 +3301,8 @@
   };
   // «فريدة» tab (he asked Dec 20: «اعمل لفريده زرار جديد فالمنيو اللي تحت جنب الاجهزه و انقل فيه الزراير بتاعتها … هيبقي فيه
   // حجات كتير»): everything of hers lives here (moved out of «الاتصال ومساعد البيت»); her next things go here too.
+  const BOARD_STAR = '<path d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/>';   // Phosphor star (fill)
+  const BOARD_X = '<path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/>';   // Phosphor x (bold)
   const FARIDA_ICON = '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM92,96a12,12,0,1,1-12,12A12,12,0,0,1,92,96Zm82.92,60c-10.29,17.79-27.39,28-46.92,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.08-20a8,8,0,1,1,13.84,8ZM164,120a12,12,0,1,1,12-12A12,12,0,0,1,164,120Z"/>';
   // Dec 23 (he asked «طلع الحاجات اللي جوا زرار حالتها والتحكم فيها بره عالوش … و ضيفلي اوبشنز اكتر»; Fable advised):
   // her state is a hero card on top that loads by itself, the quick commands a grid under it, «قولي حاجة» always open
@@ -3311,6 +3315,9 @@
           <button class="fhref" id="finsget" aria-label="حدّث حالتها">${I.repeat}</button></div>
         <div class="fstats" id="fstats"></div><small class="wrap fhst" id="finsst"></small></div>
       <div class="sec">تحكم سريع</div><div class="card fqcard"><div class="fqgrid" id="fquick">${faridaQuick({})}</div><small class="wrap fhst warn" id="fqoff" hidden>شاشتها مقفولة من زرارها</small><small class="wrap fhst" id="factst"></small></div>
+      <div class="sec">لوحة النجوم</div><div class="card">
+        <button class="row" id="fboard"><div class="ic pro" style="--c1:#f2b230;--c2:color-mix(in srgb,#f2b230 62%,#000)"><svg viewBox="0 0 256 256">${BOARD_STAR}</svg></div>
+          <div class="ri"><b>لوحة النجوم</b><small class="wrap" id="fboardst">نجمة لما تعمل حاجة صح، X لما تغلط، والسبب تقوله فريدة</small></div></button></div>
       <div class="sec">قولي حاجة بصوتها</div><div class="card fqcard"><div class="fsay"><input id="fsaytxt" maxlength="200" dir="auto" placeholder="اكتب اللي تقوله بصوتها"><button class="chip" id="fsaygo">قولي</button></div>
         <div class="chips fsays" id="fsays"></div></div>
       <div class="arrbox" id="farr"></div>
@@ -3827,6 +3834,59 @@
       document.body.appendChild(m);
     };
     // build 85: her meetings (a list, then one meeting: the summary, tasks, the whole text; delete)
+    // Dec 24 (he said «لوحة … نوتي بورد … لما بتعمل حاجة صح بادّيها نجمة، لما بتعمل حاجة غلط بادّيها X … التحكم كله من الموبايل من عندي»):
+    // the board's sheet: its name, the week's count and feeling, a star / an X with its reason, the list (newest first) with delete; Saturday 12 at night it empties
+    const boardOpen = async () => {
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fboard"><div><h3>لوحة النجوم</h3><small class="wrap fhst" id="fbst">بجيبها من الـ NAS…</small>
+        <div class="card fcard"><div class="fbtot" id="fbtot"></div></div>
+        <div class="card fcard"><div class="fbin"><input id="fbwhy" maxlength="120" dir="auto" placeholder="السبب: عملت إيه؟"></div>
+          <div class="fbadd"><button class="fbbtn s" id="fbstar"><svg viewBox="0 0 256 256">${BOARD_STAR}</svg>نجمة</button><button class="fbbtn x" id="fbx"><svg viewBox="0 0 256 256">${BOARD_X}</svg>X</button></div>
+          <div class="chips" id="fbrecent"></div></div>
+        <div class="sec">الأسبوع ده</div><div class="card fcard" id="fbl"></div>
+        <div class="card fcard"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="fbname" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
+        <div class="fqa"><div class="chips"><button class="chip" id="fbclear">فضّي اللوحة دلوقتي</button></div></div></div></div>`;
+      document.body.appendChild(m);
+      const $ = (id) => m.querySelector("#" + id);
+      const st = (c, t) => { const e = $("fbst"); e.className = "wrap fhst " + c; e.textContent = t; };
+      const AR = (n) => String(n).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]);
+      let v = null, busy = false;
+      const draw = (b) => {
+        if (!b) return; v = b;
+        const mood = v.star > v.x ? ["ok", "النجوم كسبانة · أسبوع حلو"] : v.x > v.star ? ["warn", "الـ X أكتر من النجوم"] : ["", "النجوم والـ X قد بعض"];
+        st("", "بتفضى لوحدها كل سبت الساعة ١٢ بالليل" + (v.last ? " · الأسبوع اللي فات: " + AR(v.last.star) + " نجوم و" + AR(v.last.x) + " X" : ""));
+        $("fbtot").innerHTML = `<span class="s"><svg viewBox="0 0 256 256">${BOARD_STAR}</svg>${AR(v.star)}</span><span class="x"><svg viewBox="0 0 256 256">${BOARD_X}</svg>${AR(v.x)}</span><small class="wrap ${mood[0]}">${esc(mood[1])}</small>`;
+        if (document.activeElement !== $("fbname")) $("fbname").value = v.name || "";
+        const items = (v.items || []).slice().reverse();
+        $("fbl").innerHTML = items.length ? items.map((x) => `<div class="row fbrow"><div class="fbk ${x.k === "star" ? "s" : "x"}"><svg viewBox="0 0 256 256">${x.k === "star" ? BOARD_STAR : BOARD_X}</svg></div>
+            <div class="ri"><b dir="auto" data-noi18n>${esc(x.why)}</b><small class="wrap">${esc(new Date(x.at * 1000).toLocaleString(LOC(), { weekday: "long", hour: "numeric", minute: "2-digit" }))}</small></div>
+            <button class="fbdel" data-iid="${esc(x.id)}" aria-label="امسحها">${P.trash}</button></div>`).join("") : `<small class="wrap fhst">لسه مفيش حاجة الأسبوع ده</small>`;
+        m.querySelectorAll(".fbdel").forEach((b) => { b.onclick = () => { if (confirm(tr("تشيلها من اللوحة؟"))) run({ op: "farida_board_del", iid: b.dataset.iid }); }; });
+        const seen = {}, rec = [];
+        try { JSON.parse(localStorage.getItem("fbRecent") || "[]").forEach((r) => { if (!seen[r] && rec.length < 6) { seen[r] = 1; rec.push(r); } }); } catch (e) { /* fine */ }
+        $("fbrecent").innerHTML = rec.map((r) => `<button class="chip" data-noi18n>${esc(r)}</button>`).join("");
+        m.querySelectorAll("#fbrecent .chip").forEach((c) => { c.onclick = () => { $("fbwhy").value = c.textContent; $("fbwhy").focus(); }; });
+        const cnt = AR(v.star) + " نجوم و" + AR(v.x) + " X الأسبوع ده", tab = document.getElementById("fboardst"); if (tab) tab.textContent = cnt; try { localStorage.setItem("fbCount", cnt); } catch (e) { /* fine */ }
+      };
+      const run = async (o) => {
+        if (busy) return; busy = true;
+        try { const [msg, b] = await FaridaTab.board(o); if (msg) toast(msg); draw(b); return true; }
+        catch (e) { st("warn", FI.arErr(e.message, "مش لاقي الـ NAS") + " · من واي فاي البيت أو Tailscale"); return false; }
+        finally { busy = false; }
+      };
+      const add = async (k) => {
+        const why = $("fbwhy").value.trim(); if (!why) { toast("اكتب السبب الأول"); $("fbwhy").focus(); return; }
+        if (await run({ op: "farida_board_add", k, why })) {
+          $("fbwhy").value = "";
+          try { const l = JSON.parse(localStorage.getItem("fbRecent") || "[]"); l.unshift(why); localStorage.setItem("fbRecent", JSON.stringify(l.slice(0, 20))); } catch (e) { /* fine */ }
+          draw(v);
+        }
+      };
+      $("fbstar").onclick = () => add("star"); $("fbx").onclick = () => add("x");
+      $("fbname").onchange = () => run({ op: "farida_board_name", name: $("fbname").value.trim() });
+      $("fbclear").onclick = () => { if (confirm(tr("اللوحة هتفضى خالص دلوقتي. أكمّل؟"))) run({ op: "farida_board_clear" }); };
+      await run({});
+    };
     const meetsOpen = async () => {
       const m = document.createElement("div");
       m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fmeets"><div><h3>الاجتماعات</h3><small class="wrap fhst" id="fmst">بجيبها من الـ NAS…</small><div class="card fcard" id="fml"></div></div></div>`;
@@ -3947,6 +4007,8 @@
     function rememberSay(t) { t = String(t || "").trim(); if (!t || t.length > 60) return; const a = says().filter((x) => x !== t); a.unshift(t); localStorage.setItem(SAYK, JSON.stringify(a.slice(0, 10))); saysDraw(); }
     const sayGo = () => { const i = q("fsaytxt"), v = (i ? i.value : "").trim().slice(0, 200); if (!v) { toast("اكتب اللي تقوله الأول"); return; } runAct("say", v); };
     on("fsaygo", "onclick", sayGo);
+    on("fboard", "onclick", () => boardOpen());   // Dec 24: the stars board
+    { const e = q("fboardst"), c = localStorage.getItem("fbCount"); if (e && c) e.textContent = c; }   // the count he saw last (no name, no reason); the sheet asks the NAS
     { const i = q("fsaytxt"); if (i) i.onkeydown = (e) => { if (e.key === "Enter") sayGo(); }; }
     saysDraw();
     const setTune = (box, k, v) => {   // a hand change: keep it and light the mode that matches (or none)
