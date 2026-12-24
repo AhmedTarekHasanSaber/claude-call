@@ -468,7 +468,8 @@ public class MainActivity extends Activity {
     // farida/tests/paths_test.js compares these lists with the page and with the NAS. A new path goes in here first.
     static final String[] MINE = { "farida/conf.json", "farida/hb", "farida/out", "farida/people", "farida/mind.json", "farida/events", "farida/event/",
             "farida/moves.json", "farida/apps.json", "farida/stills.json", "farida/still/", "farida/name", "farida/again", "farida/selftest", "farida/meet",
-            "farida/meet/" };   // build 85: a meeting's summary, on her own screen (meet.js)
+            "farida/meet/",   // build 85: a meeting's summary, on her own screen (meet.js)
+            "farida/board.json" };   // build 96: the stars board (board.js); 95 asked for it without her key, so the house refused it and her board stayed empty
     static final String[] POSTS = { "farida/cmd", "farida/devices", "farida/people", "farida/hear", "farida/talk", "farida/mind", "farida/pic",
             "farida/think", "farida/name", "farida/heard", "farida/selftest" };
     static boolean mine(String path) { for (String m : MINE) if (path.startsWith(m)) return true; return false; }

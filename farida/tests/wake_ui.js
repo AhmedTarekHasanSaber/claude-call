@@ -577,12 +577,12 @@ async function askedHer(page) {
     const wsA = (await ws(p3)).length;
     await say(p3, 900); await p3.waitForTimeout(400);
     const opened = (await ws(p3)).length === wsA + 1;
+    await p3.waitForFunction(() => Talk.S.cur && Talk.S.cur.words, null, { timeout: 5000 }).catch(() => {}); await hears(p3, '');   // (her kept «أيوه؟» comes at once since build 91: what is left of his word then is a turn of its own, and it holds no words)
     await askedHer(p3);
     await p3.waitForFunction(() => Talk.S.herDoneAt > 0, null, { timeout: 8000 }).catch(() => {});
     const said0 = Date.now(); await hears(p3, '');
     await feed(p3, 'speech', 1200);   // a fan's hum the VAD takes for speech: it neither keeps her open nor counts
-    await silenceFor(p3, 3500);
-    await p3.waitForFunction(() => Talk.state === 'idle', null, { timeout: 12000 }).catch(() => {});
+    for (let i = 0; i < 155 && await p3.evaluate(() => Talk.state !== 'idle'); i++) await silenceFor(p3, 100);   // (a microphone never stops: his turn ends by the quiet that comes after it)
     const r1 = await p3.evaluate(() => ({ o: Talk.budget().openMs, nr: Talk.S.nr, st: Talk.state, end: Talk.S.lastEnd, hb: Talk.hb().nr }));
     r1.after = Date.now() - said0;
     check(opened && r1.st === 'idle' && r1.end === 'no reply' && r1.after < 15000 /* 10 s after her hello is over: the hum came over it, so she stopped, saw that it was nobody, and finished it */ && r1.o === r0.o && r1.nr === r0.nr + 1 && r1.hb === r1.nr,

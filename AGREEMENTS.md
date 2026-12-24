@@ -2198,6 +2198,8 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       a finger that comes beside one that has been resting there = nothing.
       `meet.js`; tests `meet_test.js`, `meet_ui.js` A, C, D.
       HIS FIRST SENTENCE AFTER A START (12:28: he opened her and spoke at once, and his first sentence waited 1.6 s): the rules about his words are made ready while she says hello too, in steps of a few hundredths of a second; before, they waited for the end of the talk (`ready.js`).
+    24.73 (versionCode 96, Dec 24): THE STARS BOARD REACHES HER SCREEN. Build 95 asked the house for `farida/board.json` without her key (`MainActivity.MINE` lacked it), so it was refused («farida: refused /farida/board») and the board on
+      the tablet stayed empty whatever he gave from his phone. The path is in the list now. `farida/tests/paths_test.js` had said it («goes without her key: the house refuses it»): a build ships only when every `*_test.js` passes, whoever makes it.
     24.72 (versionCode 94, Dec 24): ANY TOUCH WAKES HER, AND A CLEAR CALL; WHAT SHE ADDS TO A DRAWING IS IN HIS OWN LINES.
       HE SAID (14:59): «فريده نايمه و مش عايزه تصحي لما بنادي او المس الشاشه». WHAT WAS FOUND: her numbers of that minute (awake, her eyes shut, no touch counted) are what something that RESTS on the glass makes: it is a palm for her (the peekaboo of Dec 21), so
       her eyes stayed shut for as long as it lay there, and every other touch came as a second finger, which counts for nothing. Made again on the real page; what lay there (a cover, a cable, a hand) nobody saw, so this is the likely reason, not a proven one. The call: a loud clear
