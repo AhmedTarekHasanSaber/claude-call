@@ -3278,6 +3278,10 @@
     // Tailscale only (a signed devices command straight to the NAS: sound never goes through ntfy)
     async name(req) { return (await this.lan(Object.assign({ op: "farida_name" }, req), this.PPL_OFF)).farida_name || {}; },
     async nameTake(sid, i, ulaw) { const b = await this.lan({ op: "farida_name", act: "take", sid, i, ulaw }, this.PPL_OFF); return [b.take || {}, b.farida_name || {}]; },
+    // build 85 (24.63, meeting mode): her meetings, written at home; the home Wi-Fi / Tailscale only (never ntfy: what was said stays home)
+    async meets() { return (await this.lan({ op: "farida_meets" }, this.PPL_OFF)).farida_meets || []; },
+    async meet(mid) { return (await this.lan({ op: "farida_meet", mid }, this.PPL_OFF)).farida_meet || {}; },
+    async meetDel(mid) { const b = await this.lan({ op: "farida_meet_del", mid }, this.PPL_OFF); return [b.result || "✓ الاجتماع اتمسح", b.farida_meets || []]; },
     async act(cmd, arg) { const b = await this.lan(Object.assign({ op: "farida_act", cmd }, arg ? { arg } : {}), this.PPL_OFF); return [b.result || "✓ اتبعت لفريدة", b.farida_act || {}]; },
     ROLE: { owner: "صاحبها", family: "من البيت", guest: "ضيف" },
     pline(p) {
@@ -3339,7 +3343,10 @@
       slp ? b("sleep", "wake", "", P.moon, "نامي", true) : b("sleep", "sleep", "", P.moon, "نامي"),
       b("photo", "photo", "", I.camera, "صوّري", shw === "photo"), b("face", "show", "face", face, "وشّها", shw === "face"),
       scr("clock", "clock", I.clock, "الساعة"), scr("weather", "weather", P.sun, "الجو"),
-      scr("cams", "cameras", P.cam, "الكاميرات"), b("moves", "moves_now", "", I.spark, "حركة جديدة", shw === "move")].join("")
+      scr("cams", "cameras", P.cam, "الكاميرات"), b("moves", "moves_now", "", I.spark, "حركة جديدة", shw === "move"),
+      // build 85: meeting mode (not a sound, the talk written at home); build 84: her apps' screen
+      shw === "meet" || +(d.meet || {}).on ? b("meet", "meet_off", "", I.people, "اجتماع", true) : b("meet", "meet_on", "", I.people, "اجتماع"),
+      shw === "apps" || shw === "app" ? b("apps", "show", "face", P.tablet, "البرامج", true) : b("apps", "show", "apps", P.tablet, "البرامج")].join("")
       // her screen turned off by its power button: nothing to send, say why (build 78 `now.off`)
       .replace(/<button /g, +now.off ? "<button disabled " : "<button ");
   }
@@ -3347,7 +3354,7 @@
   // behind the «مشاكل» pill, each a coloured icon + a title + what it means, the open ones first, the solved ones with ✓
   const FPIC = { battery: ["#34c759", "battery", "I"], net: ["#2fb3c6", "wifi", "P"], mic: ["#e0559b", "mic", "I"], ear: ["#2fb3c6", "wave", "I"],
     speaker: ["#6d5ce8", "speaker", "I"], camera: ["#5a5a60", "camera", "I"], app: ["#6d5ce8", "tablet", "P"], google: ["#2fb3c6", "globe", "P"],
-    memory: ["#f39b26", "box", "P"], face: ["#e0559b", "", ""], tv: ["#6d5ce8", "tv", "P"], update: ["#2fb3c6", "update", "I"] };
+    memory: ["#f39b26", "box", "P"], face: ["#e0559b", "", ""], tv: ["#6d5ce8", "tv", "P"], update: ["#2fb3c6", "update", "I"], meet: ["#6d5ce8", "people", "I"], meetsum: ["#6d5ce8", "list", "I"] };
   function faridaProbs(d) {
     const pr = (Array.isArray(d.problems) ? d.problems : []).filter((x) => x && typeof x === "object");
     const when = (at) => FI.num(at) ? new Date(at * 1000).toLocaleString(LOC(), { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
@@ -3478,7 +3485,12 @@
     NET: { wifi: "واي فاي", mobile: "داتا الموبايل", cell: "داتا الموبايل", none: "من غير نت" },
     MODE: { awake: "صاحية", idle: "مستنية حد يناديها", listening: "بتسمع", talking: "بتتكلم", thinking: "بتفكر", asleep: "نايمة", sleep: "نايمة", silent: "صامتة" },
     SHOW: [["clock", "الساعة"], ["weather", "الجو"], ["cameras", "الكاميرات"], ["face", "وشّها"]],
-    ACT: { silent_on: "تسكت", silent_off: "ترجّع صوتها", sleep: "تنام", wake: "تصحى", say: "تقول", show: "تفتح شاشة", photo: "تصوّر", reload: "تفتح الصفحة تاني", restart: "تفتح البرنامج من الأول", moves_now: "حركة جديدة", game: "تلعب", mic_on: "تفتح المايك", mic_off: "تقفل المايك" },
+    ACT: { silent_on: "تسكت", silent_off: "ترجّع صوتها", sleep: "تنام", wake: "تصحى", say: "تقول", show: "تفتح شاشة", photo: "تصوّر", reload: "تفتح الصفحة تاني", restart: "تفتح البرنامج من الأول", moves_now: "حركة جديدة", game: "تلعب", mic_on: "تفتح المايك", mic_off: "تقفل المايك", meet_on: "تبدأ اجتماع", meet_off: "تخلّص الاجتماع", app: "تفتح برنامج" },
+    // build 83 / 84: her games and her apps (ids the tablet knows)
+    GAMES: [["spot", "لاقي الفرق"], ["hide", "استغماية"], ["riddle", "فزورة"], ["gone", "مين اختفى"], ["cry", "مين بيعيط"], ["shadow", "ضل مين"], ["rps", "حجرة ورقة مقص"],
+      ["odd", "مين المختلف"], ["count", "عدّي صوابعهم"], ["draw", "ارسم"], ["fingers", "الصوابع"], ["next", "لعبة غيرها"]],
+    APPS: [["youtube", "يوتيوب"], ["plex", "Plex"], ["shahid", "شاهد"], ["prime", "Prime Video"], ["vlc", "VLC"], ["games", "ألعاب"]],
+    MST: { on: ["ok", "شغال دلوقتي"], writing: ["", "بيتكتب"], summing: ["", "بيتلخّص"], done: ["ok", "جاهز"], err: ["bad", "فيه مشكلة"] },
     MODES: { calm: ["هادية", { anims: "few", dance: false, mirror: false, touch: false }], usual: ["عادية", { anims: "normal", dance: true, mirror: true, touch: true }],
       play: ["لعّيبة", { anims: "many", dance: true, mirror: true, touch: true, nudge: true }] },
     SAYS: ["الأكل جاهز", "حد يفتح الباب", "يلا ننام", "تصبحوا على خير"],
@@ -3494,7 +3506,11 @@
     const row = (c, ic, b, smalls, id) => `<div class="row"${id ? ` id="${id}"` : ""}><div class="ic pro" style="--c1:${c};--c2:color-mix(in srgb,${c} 62%,#000)">${ic}</div><div class="ri"><b>${esc(b)}</b>${smalls}</div></div>`;
     const chip = (cmd, label, arg) => `<button class="chip fact" data-cmd="${cmd}"${arg ? ` data-arg="${arg}"` : ""}>${esc(label)}</button>`;
     // 1) games with them (the screens moved to the quick grid)
-    const play = `<div class="fqa"><div class="chips">${chip("game", "استغماية", "hide")}${chip("game", "حجرة ورقة مقص", "rps")}${chip("game", "عدّي صوابعهم", "count")}</div></div>`;
+    const napp = (d.now || {}).app || "", apl = d.apps;
+    const known = (id) => !apl || (Array.isArray(apl) ? apl.some((a) => (a.id || a) === id) : id in apl);
+    const play = `<small class="fqh">ألعاب</small><div class="fqa"><div class="chips fgames">${FI.GAMES.map(([g, l]) => chip("game", l, g)).join("")}</div></div>
+      <small class="fqh">برامج على التابلت</small><div class="fqa"><div class="chips fapps">${FI.APPS.filter(([a]) => known(a)).map(([a, l]) => napp === a
+        ? `<button class="chip fact on" data-cmd="show" data-arg="face">${esc(l)}</button>` : chip("app", l, a)).join("")}</div></div>`;
     // 2) today in numbers
     const mins = N(td.minutes) ? +td.minutes : null, ofm = N(td.of_minutes) ? +td.of_minutes : null, mr = mins != null && ofm ? mins / ofm : 0;
     const op = td.opened || {}, cuts = td.cuts || {}, TK = FI.talks(d);
@@ -3578,7 +3594,12 @@
     const tsum = [mins != null ? Math.round(mins) + " دقيقة كلام" : "", N(TK) ? "اتكلمت " + TK + " مرة" : "", +td.missed ? "ناديتها ومارديتش " + td.missed : ""].filter(Boolean).join(" · ");
     const ttile = `<button class="row" id="ftodayopen"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${P.chart}</div>
       <div class="ri"><b>إحصائيات النهارده</b><small class="wrap ${+td.missed >= 3 ? "bad" : ""}">${esc(tsum || "لسه مفيش أرقام النهارده")}</small></div></button>`;
-    return sec("play", "العبي معاهم", play) + sec("today", "النهارده", ttile) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", tune);
+    const mt = d.meet || {}, ml = mt.last || null, mon = +mt.on;
+    const msum = mon ? "شغال دلوقتي" + (N(mt.mins) ? " · " + Math.round(mt.mins) + " دقيقة" : "")
+      : [N(mt.today) && +mt.today ? "النهارده " + mt.today + " (" + Math.round(+mt.today_mins || 0) + " دقيقة)" : "", ml && ml.title ? "آخر واحد: " + ml.title : ""].filter(Boolean).join(" · ");
+    const mtile = `<button class="row" id="fmeetsopen"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.people}</div>
+      <div class="ri"><b>الاجتماعات</b><small class="wrap ${mon ? "ok" : +mt.wait ? "warn" : ""}">${esc(msum || "لسه مفيش اجتماعات")}</small>${+mt.wait ? `<small class="wrap warn">${esc("فيه " + mt.wait + " حتة لسه على التابلت ما اتكتبتش")}</small>` : ""}</div></button>`;
+    return sec("play", "العبي معاهم", play) + sec("meets", "الاجتماعات", mtile) + sec("today", "النهارده", ttile) + sec("learn", "بتتعلم", learn) + sec("tune", "إعداداتها", tune);
   }
   function bindFarida(root) {
     if (!root) return;
@@ -3791,6 +3812,46 @@
       m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet ftodays"><div><h3>إحصائيات النهارده</h3><div class="card fcard">${FaridaTab.todayHtml || ""}</div></div></div>`;
       document.body.appendChild(m);
     };
+    // build 85: her meetings (a list, then one meeting: the summary, tasks, the whole text; delete)
+    const meetsOpen = async () => {
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fmeets"><div><h3>الاجتماعات</h3><small class="wrap fhst" id="fmst">بجيبها من الـ NAS…</small><div class="card fcard" id="fml"></div></div></div>`;
+      document.body.appendChild(m);
+      const st = (c, t) => { const e = m.querySelector("#fmst"); e.className = "wrap fhst " + c; e.textContent = t; };
+      const draw = (list) => {
+        st("", list.length ? "" : "لسه مفيش اجتماعات. دوسة طويلة على شاشتها أو زرار «اجتماع» تبدأ واحد");
+        m.querySelector("#fml").innerHTML = list.map((x) => { const S = FI.MST[x.state] || ["", x.state || ""], when = new Date((+x.at || 0) * 1000).toLocaleString(LOC(), { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+          return `<button class="row fmrow" data-mid="${esc(x.id)}"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.people}</div><div class="ri"><b dir="auto" data-noi18n>${esc(x.title || when)}</b>
+            <small class="wrap">${esc([x.title ? when : "", N(x.mins) ? Math.round(x.mins) + " دقيقة" : "", N(x.words) ? x.words + " كلمة" : ""].filter(Boolean).join(" · "))}</small><small class="wrap ${S[0]}">${esc(S[1])}</small></div></button>`; }).join("");
+        m.querySelectorAll(".fmrow").forEach((r) => { r.onclick = () => meetOpen(r.dataset.mid, draw); });
+      };
+      const N = FI.num;
+      try { draw(await FaridaTab.meets()); } catch (e) { st("warn", FI.arErr(e.message, "مش لاقي الـ NAS") + " · افتحها من واي فاي البيت"); }
+    };
+    const meetOpen = async (mid, back) => {
+      const m = document.createElement("div"), N = FI.num;
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fmeet"><div><h3>الاجتماع</h3><small class="wrap fhst" id="fm1st">بجيبه…</small><div id="fm1"></div></div></div>`;
+      document.body.appendChild(m);
+      const st = (c, t) => { const e = m.querySelector("#fm1st"); e.className = "wrap fhst " + c; e.textContent = t; };
+      let x; try { x = await FaridaTab.meet(mid); } catch (e) { st("warn", FI.arErr(e.message, "مش لاقي الـ NAS") + " · افتحها من واي فاي البيت"); return; }
+      const S = FI.MST[x.state] || ["", x.state || ""], L = (a) => Array.isArray(a) ? a.filter(Boolean) : [];
+      st(x.state === "err" ? "bad" : S[0], S[1] + (x.state === "err" && x.err ? " · " + x.err : "") + (+x.left ? " · فاضل " + x.left + " حتة" + (N(x.eta_s) ? " (حوالي " + Math.ceil(x.eta_s / 60) + " دقيقة)" : "") : "") + (+x.lost ? " · ضاع منه " + x.lost + " حتة" : ""));
+      const lst = (t, a, f) => (a = L(a)).length ? `<div class="sec">${esc(t)}</div><div class="card fcard"><div class="fmli" dir="auto" data-noi18n>${a.map((y) => `<p>${esc(f ? f(y) : String(y))}</p>`).join("")}</div></div>` : "";
+      const tm = (ms) => { const s = Math.floor((+ms || 0) / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+      const txt = L(x.text);
+      m.querySelector("#fm1").innerHTML = `<div class="card fcard"><div class="row"><div class="ri"><b dir="auto" data-noi18n>${esc(x.title || "")}</b>
+        <small class="wrap">${esc([new Date((+x.at || 0) * 1000).toLocaleString(LOC(), { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }), N(x.ms) ? Math.round(x.ms / 60000) + " دقيقة" : "", N(x.words) ? x.words + " كلمة" : ""].filter(Boolean).join(" · "))}</small>
+        ${x.gist ? `<p class="fmgist" dir="auto" data-noi18n>${esc(x.gist)}</p>` : ""}</div></div></div>`
+        + lst("أهم النقط", x.points) + lst("اتقرر", x.decisions) + lst("مطلوب", x.tasks, (t) => [t.who, t.what, t.when].filter(Boolean).join(" · "))
+        + lst("مواعيد", x.dates, (t) => typeof t === "string" ? t : [t.when, t.what].filter(Boolean).join(" · ")) + lst("أسئلة لسه مفتوحة", x.questions)
+        + (txt.length ? `<details class="card fcard fmtxt"><summary>الكلام كله (${txt.length})</summary><div dir="auto" data-noi18n>${txt.map((y) => `<p><small>${tm(y.at)}</small> ${esc(y.t || "")}</p>`).join("")}</div></details>` : "")
+        + `<div class="fqa"><div class="chips"><button class="chip fmdel">امسح الاجتماع ده</button></div></div>`;
+      m.querySelector(".fmdel").onclick = async () => {
+        if (!confirm(tr("الاجتماع هيتمسح من الـ NAS والتابلت، كلامه وصوته. أكمّل؟"))) return;
+        try { const [msg, list] = await FaridaTab.meetDel(mid); toast(msg); m.remove(); if (back) back(list); }
+        catch (e) { st("warn", FI.arErr(e.message, "ما اتمسحش")); }
+      };
+    };
     const wait = async (ms) => { const t0 = Date.now(); while (FaridaTab.ibusy && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 150)); return !FaridaTab.ibusy; };
     const load = async (quiet) => {
       if (FaridaTab.ibusy) return; FaridaTab.ibusy = true;
@@ -3846,7 +3907,7 @@
         finally { FaridaTab.ibusy = false; }
       }, 700);
     };
-    const OPT = { mic_on: { mic: 1 }, mic_off: { mic: 0 }, silent_on: { silent: 1 }, silent_off: { silent: 0 }, sleep: { asleep: 1 }, wake: { asleep: 0 }, photo: { show: "photo" }, moves_now: { show: "move" } };
+    const OPT = { meet_on: { show: "meet" }, meet_off: { show: "face" }, app: { show: "app" }, mic_on: { mic: 1 }, mic_off: { mic: 0 }, silent_on: { silent: 1 }, silent_off: { silent: 0 }, sleep: { asleep: 1 }, wake: { asleep: 0 }, photo: { show: "photo" }, moves_now: { show: "move" } };
     function bindActs(box) {
       box.querySelectorAll(".fact").forEach((b) => { b.onclick = () => {
         if (editing() || b.disabled) return;
@@ -3881,6 +3942,7 @@
     function bindCards(box) {
       bindActs(box);
       const to = box.querySelector("#ftodayopen"); if (to) to.onclick = () => { if (!editing()) todayOpen(); };
+      const mo = box.querySelector("#fmeetsopen"); if (mo) mo.onclick = () => { if (!editing()) meetsOpen(); };
       box.querySelectorAll(".fmodes .chip[data-mode]").forEach((c) => { c.onclick = () => {
         if (editing() || c.classList.contains("on") || !fins) return;
         const m = FI.MODES[c.dataset.mode][1]; sendTune(m); fins.tune = Object.assign({}, FI.TUNE, fins.tune || {}, m);

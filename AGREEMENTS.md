@@ -332,6 +332,12 @@ Rules for whoever changes this project (a person or Claude):
   «المايك» lit while open (`now.mic`), a tap `mic_off` / `mic_on` (lit at once, held 4 s), and «افتحه» next to the `shut`
   problem in «المشاكل». «اسكتي» now has the mute icon. Lit buttons are blue (on), not amber (amber = above the usual).
   Test: `farida_ins_ui.js`.
+- Her meetings, apps and games on his phone (Dec 24, tablet builds 83-85, API from the tablet thread): «اجتماع» in
+  «تحكم سريع» (`meet_on` / `meet_off`, lit from `now.show` "meet" or `meet.on`) and «البرامج» (her apps' screen); a
+  «الاجتماعات» card (today's count, the last one, parts still waiting) opens the list (`farida_meets`) → one meeting
+  (`farida_meet`: gist, points, decisions, tasks, dates, questions, the whole talk folded, delete with a confirm). Home
+  Wi-Fi / Tailscale only, never ntfy (what was said stays home). «العبي معاهم» has all 12 games and her apps (only those
+  in `apps`, the open one lit, a tap on it brings her face back). Test: `farida_ins_ui.js`.
 - Clearer usage names (he said Dec 23 «ال TOP 4 اصلا مش واضحين … ابذل مجهود اكبر فتصنيف الاستهلاك»): measured first
   (`usage_why_probe_once`, `house diag usage_why`): of 11 GB unclear in 2 days, 4.5 GB were Google addresses, mostly its
   video caches (reverse names «lclhra-…/pnlhra-…-in-fN.1e100.net») = YouTube (`GVIDEO_PTR`); 0.9 GB a day of

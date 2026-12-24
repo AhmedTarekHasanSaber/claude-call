@@ -1071,3 +1071,4 @@ html.light .useview .uschart line.mline{stroke:rgba(0,0,0,.35)}
 .useview .usapp .usbar{margin-top:6px}
 .fprob .fpfix{float:inline-end;margin:4px 0 0}
 .fhst[hidden]{display:none}
+.fmeet .fmli p,.fmtxt p{margin:6px 0;line-height:1.5}.fmgist{margin:8px 0 0;line-height:1.55}.fmtxt summary{cursor:pointer;padding:10px 4px;font-weight:600}.fmtxt small{opacity:.6;margin-inline-end:6px}

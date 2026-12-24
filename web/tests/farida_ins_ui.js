@@ -13,7 +13,9 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   people: { known: 3, unknown: 1 }, ears: { heard: 20, ok: 16, unsure: 4, median_ms: 640 },
   errors: [{ at: 1766300000, t: 'mic busy' }, 'tts timeout'], tts: true, problems: [{ k: 'shut', ic: 'mic', t: 'المايك مقفول', s: 'مش سامعة حد', ok: false, need: true, at: 1766300000 }, { k: 'battery', ic: 'battery', t: 'البطارية واطية', s: 'وصّلها بالشاحن', ok: false, need: true, at: 1766300000 },
     { k: 'net', ic: 'net', t: 'النت فصل شوية', s: 'رجع لوحده', ok: true, at: 1766290000, ok_at: 1766293000 }],
-  now: { silent: 0, asleep: 0, show: 'weather', talk: 0, ago_s: 3, mic: 0 }, lsn: 'ready.0.12.1.0.300.11', tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
+  now: { silent: 0, asleep: 0, show: 'weather', talk: 0, ago_s: 3, mic: 0, app: 'plex' }, apps: [{ id: 'plex' }, { id: 'youtube' }],
+  meet: { on: 0, today: 1, today_mins: 25, wait: 0, last: { title: 'السفر' } }, lsn: 'ready.0.12.1.0.300.11', tune: { idle_s: 15, barge: 'normal', minutes: 90, sky: true, anims: 'normal', spot: true, greet: true }, acts: [] };
+const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'السفر', words: 900 }];
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 412, height: 915 } });
@@ -29,6 +31,10 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
       if (sig(q.get('id'), q.get('ts'), 'out:' + topic) !== q.get('sig')) return [403, '{}'];
       const last = cmds[cmds.length - 1], lc = last ? JSON.parse(last.command) : {};
       let m = { id: last && last.id, kind: 'devices', state: { problems: [] } };
+      if (lc.op === 'farida_meets') m = { id: last.id, kind: 'devices', farida_meets: MEETS };
+      if (lc.op === 'farida_meet') m = { id: last.id, kind: 'devices', farida_meet: Object.assign({}, MEETS[0], { ms: 1500000, gist: 'اتفقنا على ميعاد السفر', points: ['السفر يوم الخميس'], decisions: ['الحجز النهارده'],
+        tasks: [{ who: 'طارق', what: 'يحجز', when: 'بكرة' }], dates: ['الخميس ٩ الصبح'], questions: [], text: [{ at: 4000, t: 'نبدأ' }, { at: 65000, t: 'تمام' }] }) };
+      if (lc.op === 'farida_meet_del') { MEETS.shift(); m = { id: last.id, kind: 'devices', result: '✓ الاجتماع اتمسح', farida_meets: MEETS }; }
       if (lc.op === 'farida_insights') m = { id: last.id, kind: 'devices', farida_insights: ins };
       if (lc.op === 'farida_tune') { ins.tune = Object.assign({}, ins.tune, lc.tune); m = { id: last.id, kind: 'devices', result: '✓ فريدة هتاخد الإعدادات في خلال دقيقة', farida_insights: ins }; }
       if (lc.op === 'farida_act' && lc.cmd === 'say' && lc.arg === 'bad') m = { id: last.id, kind: 'devices', error: 'say needs arg' };
@@ -61,12 +67,12 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   for (const w of ['البطارية 15٪ ومش بتشحن', 'نسخة 36', 'في البيت', '70 / 90', 'دقيقة كلام النهارده', 'ناديتها ومارديتش', '2\nمشاكل'])
     if (!hero.includes(w)) errs.push('hero missing «' + w + '»: ' + hero.slice(0, 200));
   if ((await p.$eval('#fherost', (e) => e.className)) !== 'bad') errs.push('a 15% battery not charging is not red in the hero');
-  if ((await p.$$('#fquick .fqb')).length !== 9) errs.push('quick grid: ' + (await p.$$('#fquick .fqb')).length);
+  if ((await p.$$('#fquick .fqb')).length !== 11) errs.push('quick grid: ' + (await p.$$('#fquick .fqb')).length);
   if ((await p.$eval('#fquick', (e) => e.dataset.arr)) !== 'fquick') errs.push('the quick grid is not arrangeable');
   if (!(await p.$('#fsaytxt')) || await p.$eval('#fsaytxt', (e) => e.closest('[hidden]') != null)) errs.push('«قولي حاجة» is not open on the surface');
   if ((await p.$$('#fsays .fsy')).length !== 4) errs.push('no ready sentences');
   const cards = await p.$$eval('#farr > [data-fc]', (es) => es.map((e) => e.dataset.fc));
-  if (cards.join() !== 'play,today,learn,tune') errs.push('cards: ' + cards);
+  if (cards.join() !== 'play,meets,today,learn,tune') errs.push('cards: ' + cards);
   // the buttons follow what she shows now: the weather lit, a tap on it closes it (show face); silent / asleep not lit
   if (!(await p.$('#fquick .fqb.on[data-q=weather][data-arg=face]'))) errs.push('the weather on her screen does not light its button');
   if (await p.$('#fquick .fqb.on[data-q=silent], #fquick .fqb.on[data-q=sleep], #fquick .fqb.on[data-q=clock]')) errs.push('a button lit for nothing');
@@ -175,5 +181,21 @@ const FULL = { tablet: { v: 36, seen_ago_s: 40, place: 'home', bat: 15, chg: fal
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ins.png') });
   await p.evaluate(() => document.querySelector('[data-fc=tune]').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ins2.png') });
+  // build 83-85: games, her apps (the open one lit), meetings
+  ins = JSON.parse(JSON.stringify(FULL)); await p.click('#finsget'); await p.waitForTimeout(1500);
+  if ((await p.$$('.fgames .fact[data-cmd=game]')).length !== 12) errs.push('games: ' + (await p.$$('.fgames .fact')).length);
+  if ((await p.$$('.fapps .chip')).length !== 2 || !(await p.$('.fapps .chip.on'))) errs.push('apps: only hers, the open one lit');
+  await p.click('.fapps .fact[data-arg=youtube]'); await p.waitForTimeout(1200);
+  if (last().cmd !== 'app' || last().arg !== 'youtube') errs.push('app: ' + JSON.stringify(last()));
+  await p.click('#fquick .fqb[data-q=meet]'); await p.waitForTimeout(1200);
+  if (last().cmd !== 'meet_on') errs.push('meet: ' + JSON.stringify(last()));
+  await p.click('#fmeetsopen'); await p.waitForTimeout(1500);
+  if (!(await p.$('.fmeets .fmrow[data-mid=m1]'))) errs.push('the meetings list');
+  await p.click('.fmeets .fmrow'); await p.waitForTimeout(1500);
+  const mt = await p.$eval('.fmeet', (e) => e.textContent);
+  if (!/اتفقنا على ميعاد السفر/.test(mt) || !/يحجز/.test(mt) || !/الكلام كله \(2\)/.test(mt)) errs.push('one meeting: ' + mt.slice(0, 200));
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-meet.png') });
+  p.once('dialog', (d) => d.accept()); await p.click('.fmeet .fmdel'); await p.waitForTimeout(1500);
+  if (last().op !== 'farida_meet_del' || last().mid !== 'm1' || await p.$('.fmeets .fmrow')) errs.push('delete: ' + JSON.stringify(last()));
   console.log(errs.join('\n') || 'no errors'); await b.close();
 })();
