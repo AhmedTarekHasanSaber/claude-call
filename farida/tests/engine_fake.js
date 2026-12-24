@@ -114,9 +114,9 @@ function world(o) {
     }
     /** the words so far */
     hint() {
-      this.hintAt = W.now; const got = new Set(this.frames.slice(this.k0)), l = [];
-      for (const s of segs) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } const w = String(s.text).split(" "), n = Math.floor(w.length * k / all + .15); if (n) l.push(w.slice(0, n).join(" ")); }
-      const no = this.no; if (l.length && l.join("") && G.hints !== false) later(() => { if (this.no === no && !this.fin) this.back({ serverContent: { interimInputTranscription: { text: l.join(" ") } } }); }, G.hintMs);
+      this.hintAt = W.now; const got = new Set(this.frames.slice(this.k0)), l = []; let lag = G.hintMs;   // (s.lag: a voice of its own: across the room a word is written 2-2.9 s after it was said, right at her 0.6-1.3 s)
+      for (const s of segs) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } const w = String(s.text).split(" "), n = Math.floor(w.length * k / all + .15); if (n) { l.push(w.slice(0, n).join(" ")); if (s.text) lag = s.lag || G.hintMs; } }
+      const no = this.no; if (l.length && l.join("") && G.hints !== false) { lag = Math.max(lag, (this.hintTo || 0) - W.now); this.hintTo = W.now + lag; later(() => { if (this.no === no && !this.fin) this.back({ serverContent: { interimInputTranscription: { text: l.join(" ") } } }); }, lag); }
     }
     /** she is asked in writing: his words (or, between brackets, what the app tells her). While she still makes an answer it waits for its end */
     asked(parts) {

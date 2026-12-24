@@ -80,6 +80,22 @@ it('her name was heard in it: closed at once, no word of it is waited for', asyn
   const D = await desk(); await D.W.run(500); D.W.G.hints = false; const s = D.W.say('فريدة تعالي', 900, -30), from = D.E.n; await D.W.run(1000); const j = D.p.begin(from); j.spoken = true; ok(D.p.end(D.E.n) === false, 'not nobody'); await D.W.run(500); same(D.done(), ['فريدة تعالي'], 'written ' + (D.W.now - s.to) + ' ms after him');
 });
 
+it('build 87, a noise in bursts: a piece with nothing written in it goes on in the same open turn, at once; what he says behind it waits for nothing', async () => {
+  const D = await desk(); await D.W.run(500); await turn(D, 'صباح الخير', 900); await D.W.run(500); const starts = () => D.W.kindsOf(D.ws()).filter((x) => x === 'start').length, k = starts();
+  D.W.say('', 500, -30); const j = D.p.begin(D.E.n); await D.W.run(900); ok(!D.p.end(D.E.n), 'not known yet whether somebody spoke'); ok(D.p.more(j, D.E.n), 'it goes on'); const s = D.W.say('الجو عامل ايه بكرة', 1300, -30); await D.W.until(() => j.hint, 3000); ok(j.hint && D.W.now - s.from < 1400, 'its first word is there ' + (D.W.now - s.from) + ' ms after it was said: ' + j.hint);
+  await D.W.run(900); D.p.end(D.E.n); await D.W.run(900); same(D.done().slice(-1), ['الجو عامل ايه بكرة'], 'whole'); same(starts() - k, 1, 'one turn at Google for all of it');
+  ok(!D.p.more(j, D.E.n), 'one with words in it does not go on: the next is a turn of its own');
+  const N = await desk(); await N.W.run(500); await turn(N, 'صباح الخير', 900); await N.W.run(500); N.W.say('', 700, -30); const a = N.p.begin(N.E.n); await N.W.run(2600); ok(N.p.end(N.E.n), 'nobody'); ok(N.p.idle === a, 'left open'); ok(N.p.more(a, N.E.n) && N.p.jobs[0] === a && !N.p.idle, 'and goes on, given up already'); const f0 = N.ws().frames.length; await N.W.run(600); ok(N.ws().frames.length - f0 >= 25, 'its sound goes: ' + (N.ws().frames.length - f0));
+});
+it('build 87: only the newest turn is open: one left open by mistake never holds up those behind it', async () => {
+  const D = await desk(); await D.W.run(500); D.W.say('اعملي شاي', 900, -30); D.p.begin(D.E.n); await D.W.run(1100); D.W.say('وهاتي سكر', 900, -30); D.p.begin(D.E.n); await D.W.run(1500); D.p.end(D.E.n); await D.W.run(3000); same(D.done(), ['اعملي شاي', 'وهاتي سكر'], 'both written');
+});
+it('build 87: the words of the turn before it, still on their way when this one begins, are not its words', async () => {
+  const D = await desk(); await D.W.run(500); await turn(D, 'الساعة كام دلوقتي', 1300); await D.W.until(() => D.done().length > 0, 3000); D.W.say('', 900, -30); const j = D.p.begin(D.E.n); await D.W.run(60); ok(j.began, 'its sound goes'); const m = (t) => D.p._got({ serverContent: { interimInputTranscription: { text: t } } });
+  m('الساعة كام دلوقتي'); same(j.hint, '', 'not taken'); m('الساعة كام'); same(j.hint, '', 'nor its beginning'); m('طب وبكرة'); same(j.hint, 'طب وبكرة', 'another word is');
+  await D.W.run(1500); D.p.end(D.E.n); await D.W.until(() => !D.p.jobs.length, 4000); D.p.said = 'يا فريدة'; await D.W.run(4000); D.W.say('', 900, -30); const k = D.p.begin(D.E.n); await D.W.run(60); m('يا فريدة'); same(k.hint, 'يا فريدة', 'the same words a while after the turn before are said once more (her name, called again)');
+});
+
 (async () => {
   for (const [t, f] of ALL) { name = t.split(':')[0]; try { await f(); } catch (e) { fails.push(name + ': ' + (e && e.stack || e)); } }
   if (fails.length) { console.log(fails.length + ' of ' + n + ' failed:\n' + fails.map((x) => ' - ' + x).join('\n')); process.exit(1); }

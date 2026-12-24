@@ -2080,6 +2080,19 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.65 (versionCode 87, the night of Dec 23-24): A ROOM WITH CHILDREN IN IT DOESN'T STOP HER VOICE. His words of these days: «عايز حل نهائي لمشكله التواصل دي», «ولما نناديها متردش او تتاخر فالرد».
+      Read in the marks of Dec 23's 49 talks: THIRTY TIMES she stood still in the middle of a word for a noise nobody had said a word in, ten of them for 4 to 10.6 s (each burst of a noise made a piece of
+      its own and each was waited for in its turn), and six asks waited up to 7.6 s for a last piece with nothing in it.
+      a) HIS WORDS DECIDE, not how loud the room is: she stops for a sound at once as always, and with not a letter of it written in 1.6 s (2.2 s for a voice across the room) she goes on by herself. Never longer.
+         What comes of it later is still his turn (`setAside`, `standsStill`).
+      b) His words are here and the noise goes on behind them: she is asked with them, and doesn't wait for the noise to end (`wordsOver`, `dry` / `dryEnd`: as long as that voice's own words take to be written).
+         What the house is to do waits longer (2.6 s, 3.3 s for a far voice), «شغلي المروحة … بس بعد ساعة» is one order.
+      c) A noise that stopped her for nothing doesn't stop her again for 30 s unless it is clearly louder (4 dB, and 2 more each time); a voice whose words came late counts for none (`falseStop`, `wasHim`).
+      d) A word said INTO a noise is heard: it was lost before (`setAside` opens its piece again); the same words written once more, or their beginning or end only, aren't asked twice (`sameAsk`).
+      Measured on made-up rooms with children in them (`engine_soak.js`, `KIDS=1`: every voice at its own distance and with its own delay): 42 evenings; longest stand-still 15.9 s before, 2.3 s now; an answer with a
+      loud noise right behind the question 8.2 s before, 3.6 s now; seventeen of ninety such questions got no answer before, none now. NOT solved: a voice only as loud as the noise itself (0 to 4 dB over it) isn't heard over
+      her story, she hears it when she stops; and two people talking to each other near her while she tells one still make her stop.
+      Fable read it before it went out (8 points; the worst: a far voice whose words are written slowly was answered on half of its question). Tests: `engine_test.js` (rows «build 87»), `scribe_test.js`, `engine_soak.js`.
     24.64 (versionCode 86, the night of Dec 23-24): THE MISTAKES OF YESTERDAY'S REAL TALKS (all 53 of them were read, as he asked: «لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»).
       a) «نادي على … بصوت عالي» (six times at 15:52: refused, or she asked who calls): she calls out, an exact line, in one of three ways; «تاني» / «مجاش» = the same one, another way; «… وقوليله العشا جاهز» has
          the message in it. `sure.js` `callOut`, `talk.js` `beside()` (`u.exact`). Silent = one written line that says how her voice comes back.

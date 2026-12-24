@@ -1056,6 +1056,63 @@ it("build 86: silent, «نادي على كريم» / «اعملي صوت»: a li
   let r = await said("فريدة نادي على كريم"); ok(/her voice was asked for/.test(r[0]) && r[1] === 0, "a call: " + r); r = await said("فريدة اعملي صوت"); ok(/her voice was asked for/.test(r[0]) && r[1] === 0, "a sound: " + r); r = await said("اسكتي"); ok(/told to be quiet/.test(r[0]) && r[1] === 0, "quiet: " + r); same(W.aloud().n, 0, "not a sound"); ok(W.S.hushTill > W.now + 9 * 60000 && W.S.hushN === 1, "nor does she begin one: " + (W.S.hushTill - W.now)); W.win.Shush.silent = false; same(await W.T.hello("(سلمي عليه)", {}), false, "her voice is back, and she waits all the same"); W.T.unhush(); same(W.S.hushTill, 0, "his double tap on her face takes it off");
 }, ["words"]);
 
+// ---- build 87: a room with children in it (Dec 23, his real talks: thirty times she stood still in the middle of a word for a noise nobody had said a word in, ten of them for 4-10 s;
+//      an ask with a noise behind it waited 3-8 s). All in bursts, as children are: a noise of its own each time, short breaths between
+const KID = (W, from, to, db, o) => { o = o || {}; let at = from, k = o.k || 0; const l = []; while (at < to) { const d = [420, 900, 300, 1250, 650, 380, 1100][k % 7], s = { text: "", from: at, to: Math.min(to, at + d), db: db + [0, 2, -2, 1, -3, 3, -1][k % 7], who: "kid" }; W.segs.push(s); l.push(s); at += d + [250, 480, 180, 620, 300, 420, 150][k % 7]; k++; } return l; };
+/** how long she stood still each time (ms), from the moment her voice stopped */
+const stills = async (W, ms) => { const l = []; let t = 0; const end = W.now + ms; while (W.now < end) { await W.run(20); if (W.S.paused) { if (!t) t = W.now; } else if (t) { l.push(W.now - t); t = 0; } } if (t) l.push(W.now - t); return l; };
+const STORY = { words: "كان يا ما كان، كان فيه أرنوب صغير عايش في الغابة", ms: 900, sec: 22 };
+it("build 87: children make a noise over her story, in bursts: she stands still for as long as a word takes to be written and no longer, goes on from the same word, and the same noise doesn't stop her again and again", async () => {
+  for (const [db, cap] of [[-28, 1750], [-36, 2400]]) for (const slow of [0, 1, 2]) {
+    const W = await home(); W.G.answer = () => STORY; if (slow === 1) W.G.penMs = 1700; if (slow === 2) W.G.hintMs = 1250;
+    const s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(2500); KID(W, W.now + 60, W.now + 15000, db, { k: slow });
+    const l = await stills(W, 20000), all = l.reduce((a, b) => a + b, 0); ok(!l.length || Math.max(...l) <= cap, "she stands still " + l + " (" + [db, slow] + ")"); ok(l.length <= 3 && all <= 5200, "in all " + l + " (" + [db, slow] + "): " + W.S.tl.slice(-20).join(" "));
+    await W.run(9000); same([W.G.turns.length, W.aloud(s.to).ids.length], [1, 1], "nobody was asked anything, one story, to its end (" + [db, slow] + ")"); ok(W.heardAloud.filter((x) => x.t1 > x.t0).reduce((a, x) => a + (x.t1 - x.t0), 0) > 21000, "all of it");
+  }
+}, ["words"]);
+it("build 87: the piece of a noise that was closed at a breath goes on: what he says into it is written, she stops and he is answered", async () => {
+  for (const at of [1900, 2600, 3600, 5200]) {
+    const W = await home(); W.G.answer = (q) => (/حكاية/.test(q) ? STORY : { words: "الساعة تلاتة", ms: 800, sec: 1 }); const s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(2500); const t = W.now; KID(W, t + 60, t + 9000, -29);
+    await W.run(at); const q = W.say("استني الساعة كام دلوقتي", 1900, -22, { over: true }); await W.run(1900 + 6000); ok(W.G.turns.some((x) => /الساعة كام دلوقتي$/.test(x.text)), "asked (" + at + "): " + JSON.stringify(W.G.turns.map((x) => x.text)) + " " + W.S.tl.slice(-16).join(" "));
+    ok(W.heardAloud.some((x) => x.t0 > q.to && x.t1 > x.t0 && x.tag > 1), "and answered (" + at + ")");
+  }
+}, ["words"]);
+it("build 87: a noise in bursts right behind his words: she is asked once, with all of them, and answers while it goes on", async () => {
+  for (const db of [-38, -29, -26]) for (const gap of [120, 420, 800]) {
+    const W = await home(); W.G.answer = () => ({ words: "باريس يا جميل", ms: 1100, sec: 2 }); call(W, "فريدة ازيك", 1000, -30, { sure: true }); await W.run(8000); const n = W.G.turns.length, q = W.say("قوليلي عاصمة فرنسا", 1500, -30); KID(W, q.to + gap, q.to + gap + 9000, db);
+    await W.run(1500 + 6500); const l = W.G.turns.slice(n).map((x) => x.text), a = W.aloud(q.to); same(l, ["قوليلي عاصمة فرنسا"], "asked (" + [db, gap] + ")"); ok(a.n > 0 && a.first - q.to < 4600, "answered in " + (a.first - q.to) + " (" + [db, gap] + "): " + W.S.tl.slice(-14).join(" "));
+  }
+}, ["words"]);
+it("build 87: what he asked is known and a noise is taken for nothing behind it: it is asked, never dropped with the noise", async () => {
+  const W = await home(); W.G.answer = (q) => (/حكاية/.test(q) ? STORY : { words: "أهو", ms: 900, sec: 1 }); const s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(2000);
+  const q = W.say("طب والقطة فين", 900, -26, { over: true }); KID(W, q.to + 200, q.to + 7000, -29); await W.run(900 + 6500); ok(W.G.turns.some((x) => /القطة فين$/.test(x.text)), "asked: " + JSON.stringify(W.G.turns.map((x) => x.text)) + " " + W.S.tl.slice(-14).join(" ")); ok(W.heardAloud.some((x) => x.t0 > q.to && x.tag > 1 && x.t1 > x.t0), "and answered");
+}, ["words"]);
+it("build 87: a noise that was on before she began doesn't stop her at her first word; words that weren't said to her don't leave her standing still", async () => {
+  let W = await home(); W.G.answer = () => ({ words: "الجو حلو النهارده يا جميل", ms: 1500, sec: 4 }); let s = call(W, "فريدة الجو عامل ايه", 1500, -30, { sure: true }); W.segs.push({ text: "", from: s.to + 900, to: s.to + 9000, db: -34, who: "kid", flat: 1 }); await W.run(1500 + 3500); const f = W.aloud(s.to).first; ok(f > 0, "she answers: " + W.S.tl.join(" ")); const l = await stills(W, 4000); ok(!l.length || l[0] <= 1750, "stands still " + l);
+  W = await home({ face: 0 }); W.G.answer = () => STORY; s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(1500); W.S.noisy = true; W.S.loose = 5;
+  W.say("هات المفتاح من فوق الترابيزة", 1800, -32, { over: true }); const p = await stills(W, 9000); ok(p.length && Math.max(...p) < 4500 && !W.S.paused, "she goes on by herself after others' words: " + p + " " + W.S.tl.slice(-12).join(" ")); same(W.G.turns.length, 1, "nothing was asked with them");
+}, ["words"]);
+it("build 87: his words of a moment ago, in the same burst as the noise that goes on, aren't sent and asked a second time", async () => {
+  const W = await home(); W.G.answer = () => ({ words: "باريس", ms: 1700, sec: 3 }); call(W, "فريدة ازيك", 1000, -30, { sure: true }); await W.run(8000); const n = W.G.turns.length, q = W.say("قوليلي عاصمة فرنسا", 1500, -30); W.segs.push({ text: "", from: q.to - 40, to: q.to + 12000, db: -30, who: "kid", flat: 1 }); await W.run(1500 + 9000);
+  same(W.G.turns.slice(n).map((x) => x.text), ["قوليلي عاصمة فرنسا"], "once: " + W.S.tl.slice(-14).join(" ")); ok(W.aloud(q.to).n > 0, "answered");
+}, ["words"]);
+it("build 87: final words that only say less than she was asked with aren't asked again; what the house is to do is", async () => {
+  let W = await home(); W.G.answer = () => ({ words: "الساعة تلاتة ونص", ms: 1500, sec: 1.5 }); W.G.pen = (t) => t.replace(/ دلوقتي$/, ""); W.G.penMs = 900; call(W, "فريدة الساعة كام دلوقتي", 1700, -30, { sure: true }); await W.run(9000); ok(W.G.turns.length === 1, "one ask: " + JSON.stringify(W.G.turns.map((x) => x.text))); same(W.aloud().ids.length, 1, "one answer");
+  W = await home(); W.G.answer = (q) => ({ ms: 1200, sec: 0, tools: [{ name: "send_command", args: { command: q } }] }); W.G.pen = (t) => t.replace(/ بكرة$/, ""); W.G.penMs = 900; call(W, "فريدة شغلي المروحة بكرة", 1700, -30, { sure: true }); await W.run(9000); const c = W.N.posts.filter((p) => /farida\/cmd/.test(p.u)).map((p) => p.body.text); ok(c.length && c.every((t) => /شغلي المروحة$/.test(t)), "the house gets his final words: " + JSON.stringify(c));
+}, ["words"]);
+
+it("build 87 (Fable): a child across the room whose words are written slowly: «شغلي المروحة … بس بعد ساعة» reaches the house whole, never its second half alone", async () => {
+  for (const h of [600, 1500, 2500]) for (const noise of [0, 1]) {
+    const W = await home({ echo: -60 }); W.G.hintMs = h; W.G.answer = (q) => ({ ms: 700, sec: 0, tools: [{ name: "send_command", args: { command: q } }] }); W.G.toolBack = () => ({ words: "حاضر", ms: 500, sec: 1 });
+    const s = call(W, "فريدة شغلي المروحة", 1500, -38, { sure: true }); W.say("بس بعد ساعة", 1100, -38, { from: s.to + 700, to: s.to + 1800 }); if (noise) KID(W, s.to + 1900, s.to + 9000, -40); await W.run(14000);
+    const l = W.G.turns.map((x) => x.text); ok(/شغلي المروحة بس بعد ساعة$/.test(l[l.length - 1]), "asked with all of it (" + [h, noise] + "): " + JSON.stringify(l) + " " + W.S.tl.join(" "));
+  }
+}, ["words"]);
+it("build 87 (Fable): somebody taken for a noise because his words came late counts for no false stop: the next one isn't made to speak louder", async () => {
+  const W = await home(); W.G.answer = (q) => (/حكاية/.test(q) ? STORY : { words: "أهو", ms: 900, sec: 14 }); const s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(1500);
+  W.G.hintMs = 2100; const q = W.say("طب والقطة راحت فين", 1500, -26, { over: true }); await W.run(1500 + 5000); ok(W.G.turns.some((x) => /القطة راحت فين$/.test(x.text)), "asked: " + JSON.stringify(W.G.turns.map((x) => x.text)) + " " + W.S.tl.slice(-12).join(" ")); same([W.S.falseAt.length, W.S.humAt], [0, 0], "no false stop is remembered");
+}, ["words"]);
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

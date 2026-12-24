@@ -57,7 +57,7 @@
     }
     /** a new line: no turn is open at Google (on), none was left open with no words in it (idle, since noneAt), it is not known to write
      *  (spoke), these were its last final words (said), and it is still good (tired = the next turn gets a new one) */
-    _fresh() { this.on = false; this.idle = null; this.noneAt = 0; this.spoke = false; this.said = ""; this.tired = false; }
+    _fresh() { this.on = false; this.idle = null; this.noneAt = 0; this.spoke = false; this.said = ""; this.wasHint = ""; this.saidAt = 0; this.tired = false; }
     /** it can't write now: his turns go to a voice that hears by itself (talk.js) */
     get down() { return this.fails >= 2 && Date.now() < this.restTo; }
 
@@ -93,7 +93,7 @@
       this.open();
     }
     /** the turns that wait go again, from their first frames */
-    _again() { for (const j of this.jobs) { j.sent = j.from; j.began = j.closed = j.same = false; j.own = false; j.flowAt = j.allAt = j.at = j.newAt = j.newN = 0; j.hint = j.text = ""; } }
+    _again() { for (const j of this.jobs) { j.sent = j.from; j.began = j.closed = j.same = false; j.own = false; j.bornAt = j.flowAt = j.runAt = j.allAt = j.at = j.newAt = j.newN = 0; j.hint = j.text = ""; } }
     _giveUp(why) { const l = this.jobs; this.jobs = []; this.cur = null; this.fails = Math.max(2, this.fails); this.restTo = Math.max(this.restTo, Date.now() + 10000); for (const j of l) if (!j.was) this.o.onFail(j, String(why || "")); }
     _send(m) { try { if (this.ready && this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify(m)); this.sentAt = Date.now(); return true; } } catch (e) {} return false; }
     _sound(pcm) { return this._send({ realtimeInput: { audio: { data: b64(pcm), mimeType: "audio/pcm;rate=16000" } } }); }
@@ -117,14 +117,23 @@
     }
 
     // ---- his turns
-    _job(from) { return { id: ++this.seq, from, to: null, sent: from, began: false, closed: false, same: false, wait: 0, flowAt: 0, allAt: 0, hint: "", hintAt: 0, newAt: 0, newN: 0, lagN: 0, text: "", at: 0 }; }
+    _job(from) { return { id: ++this.seq, from, to: null, sent: from, began: false, bornAt: 0, closed: false, same: false, wait: 0, flowAt: 0, runAt: 0, allAt: 0, hint: "", hintAt: 0, newAt: 0, newN: 0, lagN: 0, text: "", at: 0 }; }
     /** a turn starts at that frame */
     begin(from) { if (this.tired && !this.jobs.length && this.ws) this.shut();   // (that line still owes an old turn's words: they aren't this one's)
+      for (const x of this.jobs) if (x.to == null && !x.pcm) x.to = Math.max(x.sent, from);   // (only the newest one is open: an older one left open would hold up every one behind it for good)
       const j = this._job(from); this.jobs.push(j); this.cur = j; this.tries = 0; if (!this.ws) this.open(); return j; }
+    /** build 87 (Dec 23, children in the room: a noise in bursts): that piece of his turn goes on. Nothing of it is written yet, so what comes now is more of it, in the same open turn at Google, at
+     *  once. (Till then each burst was a job of its own that waited 1.3-2.6 s for the one before it to be given up, and what he said behind them waited for them all.) → false: it can't, begin a new one */
+    more(j, from) {
+      if (!j || j.pcm || j.dropped || j.closed || j.hint || j.text || j.spoken) return false;
+      if (this.idle === j && this.on && !this.jobs.length && !this.tired) { this.idle = null; j.was = false; this.jobs.push(j); } else if (this.jobs[this.jobs.length - 1] !== j) return false;
+      if (j.to != null && j.sent >= j.to) j.sent = Math.max(j.sent, from || 0);
+      j.to = null; j.allAt = 0; if (j.flowAt) j.runAt = Date.now(); this.cur = j; return true;
+    }
     /** the newest frame is n: what is new of his turn goes (all that waited, if the line came late). → frames sent now */
     push(n) {
       const j = this.jobs[0]; let k = 0; if (!this.ready || !j || j.closed) return 0;
-      if (!j.began) { if (!this.on && !this._send({ realtimeInput: { activityStart: {} } })) return 0; j.began = this.on = true; if (!j.pcm) this.idle = null; }
+      if (!j.began) { if (!this.on) { if (!this._send({ realtimeInput: { activityStart: {} } })) return 0; j.bornAt = Date.now(); } j.began = this.on = true; if (!j.pcm) this.idle = null; }
       if (j.pcm) { for (let i = 0; i < j.pcm.length; i += 8000) if (!this._sound(j.pcm.subarray(i, i + 8000))) return 0; this._end(j); return 0; }
       const to = j.to == null ? n : Math.min(n, j.to); if (j.sent < this.o.oldest()) j.sent = this.o.oldest();
       while (j.sent < to) {
@@ -149,7 +158,7 @@
       return false;
     }
     /** its sound has gone out for a while and not a word of it shows */
-    _still(j, now, ms) { const t = j && (j.flowAt || (j.allAt ? j.allAt - 200 : 0)); return !!t && !j.hint && !j.text && !j.closed && this.ready && this.jobs[0] === j && now - t > (ms || j.wait || C.noneMs); }
+    _still(j, now, ms) { const t = j && (j.runAt || j.flowAt || (j.allAt ? j.allAt - 200 : 0)); return !!t && !j.hint && !j.text && !j.closed && this.ready && this.jobs[0] === j && now - t > (ms || j.wait || C.noneMs); }
     /** the turn that goes on now: is there nobody speaking in it? (ms: a far voice's first word takes longer) */
     mum(j, ms) { return this._still(j, Date.now(), ms); }
     /** nobody spoke in it: it stays open at Google, what he says next goes on in it. (loudMs, talk.js: somebody was loud in it) */
@@ -181,12 +190,13 @@
       if (m.setupComplete) { const k = Date.now() - this.at; this.ups.push(k); if (this.ups.length > 9) this.ups.shift(); this.upMax = Math.max(this.upMax, k); this.ready = true; this.at = Date.now(); this.fails = 0; this.restTo = 0; this.quota = false; if (this.jobs.length) this.push(this.o.now()); return; }
       if (m.goAway) { if (this.jobs.length) this.tired = true; else { this.shut(); if (this.wants) this.open(); } return; }
       const sc = m.serverContent; if (!sc) return;
-      const hint = clean(his(sc.interimInputTranscription && sc.interimInputTranscription.text)), text = sc.inputTranscription && sc.inputTranscription.text;
+      let hint = clean(his(sc.interimInputTranscription && sc.interimInputTranscription.text)); const text = sc.inputTranscription && sc.inputTranscription.text;
       if (hint && !this.jobs.length && this.idle && this.on) { const i = this.idle; this.idle = null; i.was = !i.dropped; this.jobs.push(i); }   // words after all: closed now, its final ones come
       const j = this.jobs[0]; if (!j) return;
+      if (hint && !j.hint && j.bornAt && Date.now() - j.bornAt < 250 && Date.now() - this.saidAt < 3500 && (begins(bare(this.said), bare(hint)) || begins(this.wasHint, bare(hint)))) hint = "";   // the words of the turn before it, on their way when this one began: no word is written that soon (they were asked twice in one sentence)
       if (hint || text) { this.spoke = true; this.wordBad = 0; }
       if (hint) {
-        const h = clean(j.text + " " + hint); j.hintAt = Date.now(); if (h !== j.hint) { if (!j.hint) j.lagN = j.flowAt ? Math.round((j.hintAt - j.flowAt) / 20) : 0; j.hint = h; j.newAt = j.hintAt; j.newN = j.sent; if (!j.dropped && !j.pcm) this.o.onHint(j, h); }   // it comes again and again, also with nothing new in it
+        const h = clean(j.text + " " + hint); j.hintAt = Date.now(); if (h !== j.hint) { if (!j.hint) j.lagN = j.flowAt ? Math.round((j.hintAt - (j.runAt || j.flowAt)) / 20) : 0; j.hint = h; j.newAt = j.hintAt; j.newN = j.sent; if (!j.dropped && !j.pcm) this.o.onHint(j, h); }   // it comes again and again, also with nothing new in it
         if (j.closed) j.same = this._same(j); else if (j.allAt) this._end(j);   // (they go on coming after its end, till the final ones)
       }
       if (text) {
@@ -197,7 +207,7 @@
     /** its final words are here (late = they never came: the ones so far count) */
     _done(j, late) {
       const now = Date.now(); this.jobs = this.jobs.filter((x) => x !== j);
-      if (j.pcm) { this.wordMs = now - j.at; this.said = j.text; this.idle = null; }
+      this.wasHint = bare(j.hint); this.saidAt = now; if (j.pcm) { this.wordMs = now - j.at; this.said = j.text; this.idle = null; }
       else {
         if (late) { j.text = j.hint || j.text; this.said = j.text; this.tired = true; if (!j.same) this.late++; }   // what comes next would get this one's words too, or none: a new line
         else { this.ms.push(now - j.at); if (this.ms.length > 12) this.ms.shift(); j.text = this._whole(j); this.said = j.text; }

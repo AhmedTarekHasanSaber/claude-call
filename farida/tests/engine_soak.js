@@ -7,16 +7,20 @@
 //   · a call that was heard is answered; words to her in a talk are answered, or the talk ends properly
 //   · never the answer to an old question after a new one
 //   · nothing stays stuck: her voice paused, a turn open, a talk open with nothing happening
+//   · KIDS=1 (build 87): children in the room, noise in bursts with not a word in it for most of the evening: she never stands still in the middle of a word for it for longer than a word takes to
+//     be written, and all the others hold as before. One burst in eight has a word or two in it, said to nobody
+//   · every voice has a lag of its own at Google: near her a word is written 0.5-1.3 s after it was said, from across the room 1.3-2.9 s (Fable, Dec 24: with one lag for all of them the
+//     evenings could not show that a slow voice was answered on half of its question)
 // Prints each broken rule with its seed (the same seed = the same evening), then the numbers; «no errors» when nothing broke.
 "use strict";
 const { world } = require("./engine_fake.js");
 const FROM = +process.argv[2] || 1, COUNT = +process.argv[3] || 6, MIN = +process.argv[4] || 8, V = process.argv.includes("v");
-const FALSE = +process.env.FALSE || .04;
+const FALSE = +process.env.FALSE || .04, KIDS = !!process.env.KIDS, KIDW = ["لا", "هييه", "ماما", "خدي", "مش عايزة", "يا سلام"];
 const rng = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const ASKS = ["الساعة كام دلوقتي", "عاملة ايه النهارده", "احكيلي حكاية قصيرة", "عاصمة فرنسا ايه", "قوليلي نكتة", "الجو عامل ايه برا", "انا زهقان اوي", "القطة بتقول ايه", "يعني ايه كسوف", "سبعة في تمانية كام"];
 const DO = ["شغلي التلفزيون", "اقفلي التلفزيون", "وطي صوت التلفزيون", "شغلي قرآن على ياسمينا", "افتحي نتفلكس"];
 const OTHERS = ["هات المفتاح من فوق الترابيزة", "الماتش النهارده الساعة تسعة", "ماما عايزة تنام بدري", "وفي نشرة الاخبار الليلة", "انت اكلت ولا لسه", "اقفل الباب وراك", "الحلقة دي حلوة اوي"];
-const fails = [], all = { calls: 0, heard: 0, answered: 0, waits: [], follow: 0, fAnswered: 0, fWaits: [], missed: 0, patient: 0, uncalled: 0, talks: 0, drops: 0, blanks: 0, lies: 0, quiet: 0, errors: 0 };
+const fails = [], all = { calls: 0, heard: 0, answered: 0, waits: [], follow: 0, fAnswered: 0, fWaits: [], missed: 0, patient: 0, uncalled: 0, talks: 0, drops: 0, blanks: 0, lies: 0, quiet: 0, errors: 0, stills: [] };
 
 async function evening(seed) {
   const r = rng(seed * 7919), p = (x) => r() < x, pick = (l) => l[Math.floor(r() * l.length)], rnd = (a, b) => a + r() * (b - a);
@@ -43,7 +47,7 @@ async function evening(seed) {
     const id = G.ans + 1, drop = p(.02) || (evil.some((x) => t.endsWith(x)) && !/الخط قطع/.test(turn && turn.all || "")); byId[id] = { text: t, at: W.now };
     if (drop) { all.drops++; W.later(() => ws.drop(1011, "Internal error occurred."), rnd(100, 900)); return { silent: 1 }; }
     if (p(.03)) { all.blanks++; return { silent: 1 }; }
-    const them = OTHERS.some((x) => t.endsWith(x)) || !t.trim(), ms = rnd(700, 2400);
+    const them = OTHERS.some((x) => t.endsWith(x)) || !t.trim() || (KIDS && t.split(" ").every((x) => KIDW.join(" ").includes(x))), ms = rnd(700, 2400);
     if (them) return p(.9) ? { ms: rnd(400, 1200), tools: [{ name: "stay_quiet", args: {} }], sec: 0 } : { words: "أيوه طبعًا", ms, sec: 1 };
     if (DO.some((x) => t.includes(x))) { if (p(.06)) return { words: "حاضر، بعته.", ms, sec: 1 }; return { ms, tools: [{ name: "send_command", args: { command: t } }], sec: 0 }; }
     if (/ناداكي|ماناديتيش/.test(turn && turn.all || "")) return { ms, tools: [{ name: "send_command", args: { command: t } }], sec: 0 };
@@ -59,12 +63,15 @@ async function evening(seed) {
   G.kick = (t) => { byId[G.ans + 1] = { text: t, at: W.now }; return /ماناديتيش/.test(t) ? { ms: 900, tools: [{ name: "send_command", args: { command: t.split("\n\n").pop() } }], sec: 0 } : { words: "أهو", ms: 900, sec: .8 }; };
   G.toolBack = (fr, ws) => { if ((fr || []).some((x) => x.name === "stay_quiet")) return null; byId[G.ans + 1] = { text: "tool", at: W.now }; return p(.93) ? { words: "بعته يا باشا", ms: rnd(400, 1100), sec: 1 } : null; };
   await W.run(9000);
-  const end = W.now + MIN * 60000; let next = W.now + rnd(500, 4000), netBack = 0, talk = null, stuck = {}, lastIds = 0, quietFrom = 0, prevAloud = false, wrote = 0;
-  const speak = (text, o) => { const w = text.split(" ").length, s = W.say(text, 260 * w + rnd(100, 500), rnd(-36, -24), o); return s; };
+  const end = W.now + MIN * 60000; let next = W.now + rnd(500, 4000), netBack = 0, talk = null, stuck = {}, still = 0, kidAt = W.now + 2000, lastIds = 0, quietFrom = 0, prevAloud = false, wrote = 0;
+  const speak = (text, o) => { const w = text.split(" ").length, s = W.say(text, 260 * w + rnd(100, 500), rnd(-40, -24), o); s.lag = s.db >= -33 ? rnd(500, 1300) : rnd(1300, 2900); return s; };
   const hold = (k, on, ms, what) => { if (!on) { stuck[k] = 0; return; } if (!stuck[k]) stuck[k] = W.now; else if (stuck[k] > 0 && W.now - stuck[k] > ms) { bad(what + " for " + Math.round((W.now - stuck[k]) / 1000) + " s at " + Math.round(W.now % 1e7)); stuck[k] = -1; } };
   while (W.now < end + 50000) {
     await W.run(100);
-    const over = W.now > end, talking = segs.some((s) => W.now >= s.from - 60 && W.now < s.to), open = S.state === "open" && S.awake && !S.doubt && !S.gated, loud = W.aloudNow();
+    if (KIDS && W.now > kidAt && W.now < end) {   // … bursts for 10-50 s, then a breath
+      const to = W.now + rnd(10000, 50000), lv = rnd(-42, -25); let at = W.now + 100; while (at < to) { const d = rnd(200, 1400); segs.push({ text: p(.12) ? pick(KIDW) : "", kid: 1, from: at, to: at + d, db: lv + rnd(-4, 4), who: "kid", lag: rnd(700, 2600) }); at += d + rnd(100, 900); } kidAt = to + rnd(3000, 25000);
+    }
+    const over = W.now > end, talking = segs.some((s) => !s.kid && W.now >= s.from - 60 && W.now < s.to), open = S.state === "open" && S.awake && !S.doubt && !S.gated, loud = W.aloudNow();
     if (netBack && W.now > netBack) { netBack = 0; W.net = true; }
     // ---- somebody does something
     if (!over && !talking && W.now >= next) {
@@ -107,7 +114,11 @@ async function evening(seed) {
       b.heardBad = (b.heardBad || 0) + k; if (b.heardBad > 60 && !b.told) { b.told = 1; all.tailsHeard = (all.tailsHeard || 0) + 1; bad("a goodbye / an offer nobody asked for was heard (" + b.heardBad + " ms, after «" + b.text + "»)"); } s.buffer.pcm = null;
     }
     hold("paused", S.paused && !S.turn, 1500, "her voice stays paused with nobody talking");
-    hold("turn", !!S.turn && !talking, 6000, "his turn stays open with nobody talking");
+    hold("turn", !!S.turn && !talking, KIDS ? 12000 : 6000, "his turn stays open with nobody talking");
+    if (KIDS) {
+      const words = segs.some((s) => s.text && s.to > W.now - 3500 && s.from < W.now), st = S.paused && !words; hold("still", st, 2700, "she stands still for a noise");
+      if (st) still += 100; else { if (still) { all.stills.push(still); } still = 0; }
+    }
     hold("open", S.state === "open" && !S.turn && !loud && !talking && !(W.win.FaridaSure && W.win.FaridaSure.asking && W.win.FaridaSure.asking()), 32000, "a talk stays open with nothing in it");
     hold("think", S.state === "open" && !!S.waitAt && !loud && !talking && W.now - S.waitAt > 0, 26000, "she thinks for ever");
     quietFrom = quietFrom;
@@ -128,6 +139,6 @@ async function evening(seed) {
   const m = (l, q) => { l = l.slice().sort((a, b) => a - b); return l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * q))]) : "-"; };
   for (const f of fails.slice(0, 40)) console.log(" - " + f);
   console.log((fails.length ? fails.length + " broken rules" : "no errors") + " (" + COUNT + " evenings of " + MIN + " min: calls " + all.calls + ", heard " + all.heard + ", answered " + all.answered + " in " + m(all.waits, .5) + "/" + m(all.waits, .9)
-    + " ms; he waited 5.5 s for nothing " + all.missed + "/" + all.patient + "; in talks " + all.fAnswered + "/" + all.follow + " in " + m(all.fWaits, .5) + "/" + m(all.fWaits, .9) + " ms; talks " + all.talks + ", lines dropped " + all.drops + ", answered in writing " + (all.written || 0) + ", empty turns " + all.blanks + ", ends not to be heard " + (all.tails || 0) + "; " + Math.round((Date.now() - t0) / 1000) + " s)");
+    + " ms; he waited 5.5 s for nothing " + all.missed + "/" + all.patient + "; in talks " + all.fAnswered + "/" + all.follow + " in " + m(all.fWaits, .5) + "/" + m(all.fWaits, .9) + " ms; talks " + all.talks + ", lines dropped " + all.drops + ", answered in writing " + (all.written || 0) + ", empty turns " + all.blanks + ", ends not to be heard " + (all.tails || 0) + (KIDS ? "; she stood still for a noise " + all.stills.length + " times, " + m(all.stills, .5) + "/" + m(all.stills, .9) + "/" + m(all.stills, 1) + " ms" : "") + "; " + Math.round((Date.now() - t0) / 1000) + " s)");
   process.exit(fails.length ? 1 : 0);
 })();
