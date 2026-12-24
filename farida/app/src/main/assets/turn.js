@@ -80,5 +80,23 @@
     const n = lv.length - i; if (n < 25) return false; for (; i < lv.length; i++) if (!over(lv[i], ln)) k++;
     return k <= n * .02;
   }
-  root.FaridaTurn = { T, level, line, between, before, judge, onset, room, drowned, steady };
+  // ---- build 100: a finger on the glass is a knock at the mic itself (Dec 24, 21:02: the tap on a star stopped the very sentence it had asked for; 24 made-up stories with small
+  //      fingers on the glass: 1.8 stops of 1.4 s in each). downs = the frames fingers came down in: a knock is heard from .03 to .4 s after that, and says nothing about who talks
+  const KNOCK = { PRE: 3, POST: 22, ON: 4 };
+  /** the levels (lv[0] = frame `from`) with the knocks taken out (null). lim: a chain of them hides this many frames at most (a drum roll doesn't make her deaf).
+   *  line (the review of build 100): what is still that loud when a knock is long over, and goes on, is a voice: it stays, back to where it began, unless another finger came down just
+   *  then (its knock would explain it). Measured, 24 made-up rooms each: a child who drums on her glass and talks over her is heard 24 times of 24 (she stops .61 s after his first word,
+   *  .66 before); «بس!» said in the very moment of a tap 4 of 24 (0 before): that one he says again */
+  function noKnock(lv, from, downs, lim, line) {
+    let r = lv, c0 = 0, c1 = -1e9; if (!downs || !downs.length) return lv; const loud = (i) => lv[i] != null && lv[i] >= line;
+    for (const d of downs) { if (d - c1 > KNOCK.PRE + KNOCK.POST) c0 = d; c1 = d; if (d - c0 > (lim || 200)) continue;
+      const a = Math.max(0, d - KNOCK.PRE - from), e = d + KNOCK.POST - from, b = Math.min(lv.length - 1, e); if (a > b) continue; let s = b + 1;
+      if (line != null && e - 2 >= 0 && e + KNOCK.ON < lv.length && !downs.some((x) => x !== d && x - KNOCK.PRE <= d + KNOCK.POST + KNOCK.ON && x + KNOCK.POST >= d + KNOCK.POST - 2)) {
+        let on = true; for (let i = e - 2; i <= e + KNOCK.ON; i++) if (!loud(i)) { on = false; break; }
+        if (on) { s = e - 2; for (let i = s - 1, q = 0; i >= a; i--) { if (loud(i)) { s = i; q = 0; } else if (++q > 2) break; } }
+      }
+      if (s <= a) continue; if (r === lv) r = lv.slice(); for (let i = a; i < s; i++) r[i] = null; }
+    return r;
+  }
+  root.FaridaTurn = { T, KNOCK, level, line, between, before, judge, onset, room, drowned, steady, noKnock };
 })(typeof window !== "undefined" ? window : globalThis);

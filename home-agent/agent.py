@@ -16,6 +16,7 @@ import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
 import farida_voice   # Dec 24: whose voice is it: the numbers of the voices she knows (farida-tablet)
 import farida_board   # Dec 24: a child's stars board on her tablet; only his phone changes it (farida-naughty-board)
+import farida_say   # Dec 24: the board's sentences in her own voice, ready before a star is touched (farida-tablet, build 100)
 import farida_meet   # Dec 23: meeting mode: what was said is written down in the house, and its summary (farida-tablet)
 import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
 
@@ -1012,7 +1013,12 @@ def serve_clips(outside=False):
             if p.startswith("/farida/meet/"):   # build 85: one meeting: how far it is, its summary, ?text=1 its words (Wi-Fi + Tailscale)
                 return self._send(*(_farida_gate("/farida/meet", ip, self.headers.get("X-Farida-Key", "")) or farida_meet.get(p, qs)))
             if p == "/farida/board.json":   # Dec 24: the stars board (Wi-Fi + Tailscale); she reads it, never changes it
-                return self._send(*(_farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", "")) or (200, farida_board.get())))
+                return self._send(*(_farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", "")) or (200, farida_say.view(farida_board.get()))))
+            bs = re.fullmatch(r"/farida/board/([0-9a-f]{16})\.ogg", p)
+            if bs:   # build 100: the sentence of a star, in her voice
+                no = _farida_gate("/farida/board", ip, self.headers.get("X-Farida-Key", ""))
+                if no: return self._send(*no)
+                snd = farida_say.sound(bs.group(1)); return self._send(200, snd, "audio/ogg") if snd else self._send(404, {"error": "not ready"})
             if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -1134,7 +1140,7 @@ def serve_clips(outside=False):
                 if n < 0 or n > farida_meet.MAX_PIECE: return self._send(413, {"error": "too big"})
                 raw = self.rfile.read(n) if n else b""
                 return self._send(*(_farida_gate("/farida/meet", ip, self.headers.get("X-Farida-Key", "")) or farida_meet.post(p, dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query)), raw)))
-            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice"): return self._send(404, {"error": "no"})
+            if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest", "/farida/voice", "/farida/star"): return self._send(404, {"error": "no"})
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name", "/farida/voice")
                              else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
             raw = self.rfile.read(n) if n else b""
@@ -1144,7 +1150,7 @@ def serve_clips(outside=False):
             except ValueError: return self._send(400, {"error": "not json"})
             try: code, body = {"/farida/cmd": farida_cmd_in, "/farida/devices": farida_devices_in, "/farida/people": farida_people_in,
                                "/farida/diag": farida_diag_in, "/farida/hear": farida_hear_in, "/farida/talk": farida_talk_in, "/farida/mind": farida_mind_in,
-                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in}[p](obj)
+                               "/farida/think": farida_think_in, "/farida/pic": farida_pic_in, "/farida/name": farida_name.tablet_post, "/farida/heard": farida_heard_in, "/farida/selftest": self_test.took, "/farida/voice": farida_voice_in, "/farida/star": farida_star_in}[p](obj)
             except Exception as e: code, body = 500, {"error": str(e)[:200]}
             self._send(code, body)
         def do_PUT(self):   # her people's backup (PUT or POST /farida/people: whichever her page's bridge can send)
@@ -8668,6 +8674,8 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "off", "offn", "hc", "hcn", "sp", "spl", "spn", "spd",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps . minutes it has been closed (build 79)
+               "bk",   # build 100: riddles, jokes, facts: told . solved . riddles never told yet . told by Google itself
+               "brd",   # build 100: the stars board: touches . sentences said . of them ready ones . sounds held . ms from the touch to her voice . stars won in the game . polls with no answer
                "vox",   # build 98: whose voice: turns heard . sure . maybe . tricks caught . «أنا مين؟» . told by her eyes . voices she knows . ms there and back (or why not)
                "hid",   # build 97: hide and seek: her counts . «لسه!» . rounds in her old voice . looks at the room . ms of one . rounds she saw where they went . places said for sure . why she couldn't look (cam, dark, mem, err)
                "gls", "tap",   # Dec 24 (build 94, «مش عايزه تصحي لما … المس الشاشه»): gls: things that lay on her glass . seconds one lies there now . where . fingers heard in spite of it . touches; tap: touches on her face . talks they opened . times they woke her . did nothing . why
@@ -9392,7 +9400,7 @@ def _farida_gate(path, ip, key):
     is logged once in 10 min per address and path, with the address's last number only and never the key.
     A person event's clip (build 22, "/farida/event.mp4": one path for every id) stays home Wi-Fi only too."""
     ts = _via_of(ip) != "lan"
-    if ts and path in ("/farida/cams.json", "/farida/event.mp4", "/farida/whisper", "/farida/voice"): why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
+    if ts and path in ("/farida/cams.json", "/farida/event.mp4", "/farida/whisper", "/farida/voice", "/farida/star"): why, body = "not the home Wi-Fi", {"error": "home Wi-Fi only"}
     elif not _farida_paired(key, ip, first=not ts): why, body = "not the paired tablet", {"error": "not paired"}
     else:
         now, last = time.time(), max(_fasked.values(), default=0)
@@ -9714,7 +9722,7 @@ def _farida_conf():
     return {"key": str(c.get("key") or ""), "voice": str(c.get("voice") or "Kore"), "lang": "en" if c.get("lang") == "en" else "ar",
             "call": str(c.get("call") or ""), "enroll": num(c.get("enroll")),
             "forget": [str(x) for x in c.get("forget") or [] if isinstance(x, str)][-50:], "v": num(c.get("v")),
-            "meet": _meet_clean(c.get("meet"))}
+            "meet": _meet_clean(c.get("meet")), "vx": _voice_sizes()}
 
 def _meet_clean(m):
     """24.15: his phone's «اتعرفي على وشه» for someone (not him): {at, id, name, who, how, role} or None"""
@@ -10574,6 +10582,8 @@ def farida_cmd(what):
     if what == "talks" or re.fullmatch(r"talks \d{1,2}(?: \d{1,2})?", what):   # Dec 22: every talk read, to answer people better
         a = [int(x) for x in what.split()[1:]]
         return _farida_talks_view(*(a or [20]))
+    if what.startswith("talks find ") and what[11:].strip(): return _farida_talks_find(what[11:].strip())   # build 100: only the lines about one thing
+    if re.fullmatch(r"marks(?: \d{1,2})?", what): return _farida_marks_view(int((what.split() + ["10"])[1]))   # … and only the time lines, not a word
     if what == "voice" or what.startswith("voice "): return farida_voice_set(what[5:].strip())   # Dec 22
     if what == "kid" or what.startswith("kid "): return farida_kid(what[3:].strip())   # who is a girl, a boy, a child
     if what == "nick" or what.startswith("nick "): return farida_nick(what[4:].strip())   # Dec 23: whose pet name is whose
@@ -10581,7 +10591,11 @@ def farida_cmd(what):
         return mind_digest(force=True)
     if what == "ears log":   # build 21: her ears' container as docker sees it, and its last lines (pip, the model, python; never words)
         cmd = ("export PATH=$PATH:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin:/var/packages/Docker/target/usr/bin; "
-               "docker inspect -f '{{.State.Status}} restarts={{.RestartCount}} started={{.State.StartedAt}} exit={{.State.ExitCode}}' farida-ears 2>&1; "
+               "docker inspect -f '{{.State.Status}} restarts={{.RestartCount}} started={{.State.StartedAt}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' farida-ears 2>&1; "
+               # build 100: what stopped them, when they came up again by themselves (137 = killed, 143 = asked to stop; «oom» = over their own 1400 MB), and how much memory there is
+               "docker stats --no-stream --format 'mem {{.MemUsage}} cpu {{.CPUPerc}}' farida-ears 2>&1; free -m | sed -n 2,3p; "
+               "(timeout 8 docker events --since 12h --until 1s --filter container=farida-ears --filter event=die --filter event=oom --format '{{.Time}} {{.Action}} {{.Actor.Attributes.exitCode}}' 2>&1 | tail -6); "
+               "dmesg 2>/dev/null | grep -i -E 'out of memory|oom-kill|killed process' | tail -4 | cut -c1-200; "
                f"du -sm {EARS_HOST_DIR}/py {EARS_HOST_DIR}/py.new {EARS_HOST_DIR}/models 2>/dev/null; ls -a {EARS_HOST_DIR}/py/.ok 2>&1; "
                "docker logs --tail 30 farida-ears 2>&1 | cut -c1-220")
         try:
@@ -10598,7 +10612,7 @@ def farida_cmd(what):
     if what == "wifi try": return f"asked (seq {farida_ctl('wifi')}): she closes the Wi-Fi once and must bring it back by herself; within 3 min: farida state, page_errors «wifi: a test»"   # build 80
     if what in ("mic on", "mic off"): return json.dumps(farida_act("mic_" + what[4:]), ensure_ascii=False)   # Dec 23: opened / closed from here, like the touch on her minutes chip
     if what == "apps" or what.startswith("apps "): return farida_apps.cmd(what[4:])   # Dec 23: Plex and the others on her tablet
-    if what == "board": return farida_board.counts()   # Dec 24: the stars board, counts only
+    if what == "board": return farida_board.counts() + "\n" + farida_say.counts()   # Dec 24: the stars board, counts only
     if what == "meet" or what.startswith("meet "): return farida_meet.cmd(what[4:])   # Dec 23: the meetings, counts only (never a title or a word); try = does the scribe start, and how fast
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")
@@ -10907,6 +10921,10 @@ def _ears_ping(timeout=2):
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{EARS_PORT}/ping", timeout=timeout) as r: o = json.load(r)
         if not isinstance(o, dict): raise ValueError("not an object")
+        up = o.get("up") if isinstance(o.get("up"), (int, float)) and not isinstance(o.get("up"), bool) else 0
+        if up and _ears.get("up") and abs(up - _ears["up"]) > 5 and time.time() - _ears.pop("mine", 0) > 1800 and time.time() - _ears["start"] > 180:   # build 100: another start than the one she had, and the house didn't make it: docker did, after something stopped her ears
+            _ears["born"] = _ears.get("born", 0) + 1; diag(f"farida ears: they came up again by themselves ({_ears['born']} times since the house's start): something stopped them («house farida ears log» says what)")
+        if up: _ears["up"] = up
         _ears.update(ok=True, t=time.time(), model=str(o.get("model", ""))[:20], ver=re.sub(r"[^0-9a-f]", "", str(o.get("ver") or ""))[:16],
                      v=_ears_num(o.get("v"), 1, 99) or 1, ctx=_ears_num(o.get("ctx"), 0, 3000) or 0)
         return True
@@ -10931,7 +10949,7 @@ def _ears_ensure(force):
     if old and not force and _ears["redo"] == EARS_VER:   # made again for this version already and still the old one: once per deploy
         _ears["err"] = "still an older ears.py after it was made again"; return True
     if not force and now - _ears["start"] < 20 * 60: return up
-    _ears["start"] = now
+    _ears["start"] = _ears["mine"] = now   # (mine: the house itself makes them again now, however long that takes)
     try:
         os.makedirs(EARS_DIR, exist_ok=True)
         p = os.path.join(EARS_DIR, "ears.py")
@@ -11013,7 +11031,18 @@ def _voice_ready():
         _vox["loaded"] = True
         try: _voices.load()
         except (OSError, ValueError, TypeError, AttributeError) as e: _vox["err"] = "the file: " + type(e).__name__
+    # build 100 (Dec 24, he said «مش بتعرف تميز حد و حتي لما بتقولي حفظت الصوت بترجع تنساه كانه اول مره»): ONE hearing that failed (or the house's own start) said «her ears are down», and that
+    # stayed so till the loop's next look, up to 5 minutes later: every voice was refused meanwhile, and she answered as if she knew nobody. Now a «down» is looked at again right here
+    # (a second at most, every 3 s at most)
+    if not _ears["ok"] and time.time() - _vox.get("ping", 0) > 3: _vox["ping"] = time.time(); _ears_ping(1)
     return _ears["ok"] and _voice_have() and not os.path.exists(VOICE_OFF)
+
+def _voice_sizes():
+    """whose voices she knows: {id: sentences} (for her settings, build 100: before, her page knew it only after the first turn it sent, and Google said what it liked meanwhile); None = not now"""
+    try:
+        if not _vox["loaded"]: _vox["loaded"] = True; _voices.load()
+        return None if os.path.exists(VOICE_OFF) else {i: _voices.size(i) for i in _voices.known()}
+    except Exception: return None
 
 def _voice_kind(pid):
     """what she knows of that one: "kid" | "man" | "woman" | "old" | "" (his words about him, or what was said of him: _farida_kid)"""
@@ -11028,13 +11057,14 @@ def farida_voice_in(obj):
     In:  {pcm | ulaw, fmt: as /farida/hear; talk: this talk's own number; turn: this turn's (a longer piece of the same turn takes the place of the shorter one); near: [ids of the known
          faces in front of her: a weight, never the answer], strange: a face she doesn't know is there too} → farida_voice.told() + {sec: seconds of speech, hz: how high the voice lies, ms}
     or   {talk, turn, eyes: the id of the one known face that stood in front of her, alone and surely, while he spoke a turn that had words in it, lesson: «احفظي صوتي» (true, or "new": the
-         voice she has for him isn't his)}: only by this does a voice get its owner → {got: what became of it, k, of: whose voice it really was, when got is "other"}
+         voice she has for him isn't his), with: [ids of the other known faces there, when only his KIND of voice says it was he (build 100)]}: only by this does a voice get its owner →
+         {got: what became of it, k, of: whose voice it really was, when got is "other"}
     503 = not now"""
     if not isinstance(obj, dict): return 400, {"error": "no sound"}
     talk, turn, eyes = (_farida_txt(obj.get(k), 40) for k in ("talk", "turn", "eyes"))
     if eyes:
-        if not _voice_ready(): return 503, {"error": "voices not up"}
-        got = _voices.mine(eyes, talk, turn, kind=_voice_kind(eyes), lesson="new" if obj.get("lesson") == "new" else obj.get("lesson") is True) if any(p.get("id") == eyes and p.get("name") and not p.get("unk") for p in _farida_people()) else ""
+        if not _voice_ready(): _vox["no"] = _vox.get("no", 0) + 1; return 503, {"error": "voices not up"}
+        got = _voices.mine(eyes, talk, turn, kind=_voice_kind(eyes), lesson="new" if obj.get("lesson") == "new" else obj.get("lesson") is True, others=[(str(i)[:40], _voice_kind(str(i)[:40])) for i in obj.get("with")[:5]] if isinstance(obj.get("with"), list) else ()) if any(p.get("id") == eyes and p.get("name") and not p.get("unk") for p in _farida_people()) else ""
         if got: _vox["got"][got] = _vox["got"].get(got, 0) + 1
         if got in ("known", "again", "moved"): diag("farida voices: " + ("one more voice she knows" if got == "known" else "one voice learnt anew" if got == "again" else "one voice was another one's") + f" ({len(_voices.known())} in all)")   # (a count, never whose)
         try: _voices.save()
@@ -11043,7 +11073,7 @@ def farida_voice_in(obj):
     fmt = obj.get("fmt") or ("ulaw" if obj.get("ulaw") and not obj.get("pcm") else "pcm")
     snd = obj.get(fmt) if fmt in ("pcm", "ulaw") else None
     if not snd or not isinstance(snd, str): return 400, {"error": "no sound"}
-    if not _voice_ready(): return 503, {"error": "voices not up"}
+    if not _voice_ready(): _vox["no"] = _vox.get("no", 0) + 1; return 503, {"error": "voices not up"}
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{EARS_PORT}/voice", data=json.dumps({fmt: snd, "fmt": fmt}).encode(), headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=6) as r: o = json.load(r)
@@ -11052,7 +11082,9 @@ def farida_voice_in(obj):
     except urllib.error.HTTPError as e:
         _vox["fail"] += 1; _vox["err"] = f"{e.code}"; return 400 if e.code == 400 else 503, {"error": "voices: " + str(e.code)}
     except Exception as e:
-        _vox["fail"] += 1; _vox["err"] = str(e)[:80]; return 503, {"error": "voices not up"}
+        _vox["fail"] += 1; _vox["err"] = str(e)[:80]
+        if _ears_dropped(e) and not _ears_ping(2): threading.Thread(target=ears_ensure, daemon=True).start()   # (her ears went away under this very question: looked for now, not at the loop's next round)
+        return 503, {"error": "voices not up"}
     _vox["ms"] = (_vox["ms"] + [ms])[-41:]
     if vec is None: return 200, {"l": [], "g": 1, "j": [], "jg": 1, "n": 0, "s": 0, "o": [], "v": {i: _voices.size(i) for i in _voices.known()}, "k": len(_voices.known()), "z": 0, "kid": 0, "sec": sec, "hz": hz, "ms": ms}
     near = [str(x)[:40] for x in obj.get("near")[:6]] if isinstance(obj.get("near"), list) else []
@@ -11078,7 +11110,7 @@ def _farida_voices_cmd(what):
     elif arg == "forget":
         _voice_ready(); _voices.clear(); _voices.save(True); diag("farida voices: every print was thrown away")
     ready = _voice_ready(); ms = sorted(_vox["ms"])
-    return json.dumps({"up": ready, "off": os.path.exists(VOICE_OFF), "model": _voice_have(), "ms_median": ms[len(ms) // 2] if ms else None, "fails": _vox["fail"], "err": _vox["err"], "got": _vox["got"], **_voices.view()}, ensure_ascii=False)
+    return json.dumps({"up": ready, "off": os.path.exists(VOICE_OFF), "model": _voice_have(), "ms_median": ms[len(ms) // 2] if ms else None, "fails": _vox["fail"], "refused": _vox.get("no", 0), "ears_born": _ears.get("born", 0), "err": _vox["err"], "got": _vox["got"], **_voices.view()}, ensure_ascii=False)
 
 def _ears_rest(on=None):
     """for farida_meet: True = they rest (nobody is starting them at this moment, nobody will); False = back now, not at the next look; None = the MB they would give back"""
@@ -11160,7 +11192,25 @@ def _ears_ask(fmt, snd, hot, wait, t0):
             err = str(e)[:120]
         _ears["fail"] += 1; _ears["err"] = err; _ears["ok"] = False
         return 503, {"error": "ears: " + err[:80]}
+    _ears["ok"] = True   # (build 100: it answered, so it is up: before, only the loop's look every 5 minutes said so)
     return 200, (o if isinstance(o, dict) else {})
+
+def farida_star_in(obj):
+    """POST /farida/star {game, pid} (Dec 24, he said «لو جاوبت ١٠ اسئله ٥ عربي و ٥ انجليزي تاخد نجمه»): the child in front of her won a game's star → {"earn": "added" | "other" | "enough" | "full"}.
+    farida_board.earn decides: whose board it is, how many a day, and the reason's words (nothing of the tablet's is written there)"""
+    if not isinstance(obj, dict): return 400, {"error": "no game"}
+    pid = str(obj.get("pid") or "")[:40]; i = _mind_people_names().get(pid) or {}
+    with _mind["lock"]: nick = _nick_of(pid, i, _mind_store()) if i else ""
+    try: how, _ = farida_board.earn(obj.get("game"), [n for n in (i.get("name"), nick) if n])
+    except ValueError as e: return 400, {"error": str(e)}
+    if how == "added": farida_say.kick()
+    diag(f"farida board: a star won in her game: {how}; {farida_board.counts()}"); return 200, {"earn": how}
+
+def _say_heard(pcm16):
+    """build 100: what the house's ears write of a sentence she is to say (farida_say.py checks its words). None = they aren't up"""
+    if time.time() - _ears.get("asked", 0) < 6 or not _ears_ping(2): return None   # (somebody talks to her right now: her ears are theirs, the sentence is taken by its length alone)
+    code, o = _ears_ask("pcm", base64.b64encode(pcm16).decode(), "", 0, time.time())
+    return str(o.get("raw") or o.get("text") or "") if code == 200 else None
 
 def farida_hear_in(obj):
     """POST /farida/hear (build 20; v2 build 23): her burst → what her ears on the NAS made of it. Never kept (except
@@ -11173,7 +11223,7 @@ def farida_hear_in(obj):
          with her name: sure: it was heard twice (or with no hot word to copy); else sure: false + id: the second hearing
          runs now, `GET /farida/again?id=` says it (Dec 22);
          400 = her request is wrong, 503 = her ears are down (she falls back)."""
-    t0 = time.time()
+    t0 = _ears["asked"] = time.time()
     if not isinstance(obj, dict): return 400, {"error": "no sound"}
     fmt = obj.get("fmt") or ("ulaw" if obj.get("ulaw") and not obj.get("pcm") else "pcm")
     if fmt not in ("pcm", "ulaw"): return 400, {"error": "unknown fmt"}
@@ -11324,6 +11374,14 @@ def _mind_same(a, b):
     if na == nb or na in nb or nb in na: return True
     A, B = {w for w in na.split() if len(w) > 1}, {w for w in nb.split() if len(w) > 1}
     return bool(A and B) and len(A & B) / min(len(A), len(B)) >= .75 and min(len(A), len(B)) >= 3
+
+# Dec 24, he said «لوحه النجوم - الاعداد فيها مش مظبوطه عشان بتعد اللي اتمسح»: how many stars a child has changes every day and is empty every Saturday night. It lives on the
+# board alone (farida_board.py): a line with a count of it, or that one was given, never enters her memory and never leaves it («بتحب النجوم» is no such line)
+_STARS = re.compile(r"(?:^|\s)(?:و|ب|ال|بال|لل)?(?:نجوم|نجمه|نجمتين|اكسات|اكسين|اكس|x)(?=\s|$)")
+_STARS_N = re.compile(r"[0-9\u0660-\u0669]|(?:^|\s)(?:و|ب)?(?:واحده?|اتنين|تلات\S*|اربع\S*|خمس\S*|سته?|سبع\S*|تمان\S*|تسع\S*|عشر\S*|نجمتين|اكسين|مفيش|ماعندها\S*|معندها\S*|معهاش|معاها|معاه|عندها|عنده|كسبت|كسب|خدت|خد|اخدت|اخد|جمعت|زادت|فاضل|رصيد\S*)(?=\s|$)")
+
+def _mind_stale(t):
+    n = _mind_norm(t); return bool(_STARS.search(n) and _STARS_N.search(n))
 
 def _mind_txt(x, n=200):
     return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f<>]", " ", str(x or ""))).strip()[:n]
@@ -11750,11 +11808,12 @@ def _farida_mind_view():
         ppl, nicks = {}, _nicks(s, _mind_people_names())
         for pid, p in s["people"].items():
             p = _mind_person(s, pid)
-            ppl[pid] = {"facts": _nick_clean([f["t"] for f in p["facts"]], pid, nicks), "bond": _nick_clean(list(p["bond"]), pid, nicks),
-                        "ask": _nick_clean([a["t"] for a in p["ask"] if a.get("until", 0) > now], pid, nicks), "talks": p["talks"], "mins": p["mins"],
+            ok = lambda l: [t for t in l if not _mind_stale(t)]   # (build 100: what an older digest kept of the stars board)
+            ppl[pid] = {"facts": _nick_clean(ok([f["t"] for f in p["facts"]]), pid, nicks), "bond": _nick_clean(ok(p["bond"]), pid, nicks),
+                        "ask": _nick_clean(ok([a["t"] for a in p["ask"] if a.get("until", 0) > now]), pid, nicks), "talks": p["talks"], "mins": p["mins"],
                         "first": p["first"], "last": p["last"]}
-        return {"people": ppl, "nicks": nicks, "kids": {pid: _farida_kid(pid, i, s)[:2] for pid, i in _mind_people_names().items() if i["role"] != "owner"},
-                "house": [f["t"] for f in s["house"]], "self": [f["t"] for f in s["self"]], "lessons": [f["t"] for f in s.get("lessons") or []],
+        return {"people": ppl, "nicks": nicks, "kids": {pid: _farida_kid(pid, i, s)[:2] + [x for x in [((s.get("kid_said") or {}).get(pid) or {}).get("kg")] if x] for pid, i in _mind_people_names().items() if i["role"] != "owner"},
+                "house": [f["t"] for f in s["house"] if not _mind_stale(f["t"])], "self": [f["t"] for f in s["self"] if not _mind_stale(f["t"])], "lessons": [f["t"] for f in s.get("lessons") or [] if not _mind_stale(f["t"])],
                 "gone": [{"pid": g["pid"], "t": g["t"]} for g in s["gone"]], "at": s.get("at", 0)}
 
 def _mind_facts_of(pid):
@@ -11888,20 +11947,21 @@ def _farida_kid(pid, i, s):
     return [k, g, by]
 
 def farida_kid(what):
-    """house farida kid: who is what, and the family words it was read from (ids, never names) · kid <name or id>=girl | boy | child | grown · =- forgets what was told"""
+    """house farida kid: who is what, and the family words it was read from (ids, never names) · kid <name or id>=girl | boy | child | grown · kg1 | kg2 (build 100: which school year, for the reading game) · =- forgets what was told"""
     with _mind["lock"]:
         s, names = _mind_store(), _mind_people_names(); who, eq, v = (x.strip() for x in str(what or "").partition("="))
         if eq:
             l = [p for p, i in names.items() if (len(who) >= 4 and p.startswith(who)) or (_mind_norm(who) and _mind_norm(i["name"]) == _mind_norm(who))]
             if len(l) != 1: return f"{len(l)} people are called that: a name she knows, or the first 6 letters of an id"
-            if v not in ("girl", "boy", "child", "grown", "-"): return "girl, boy, child, grown or -"
+            if v not in ("girl", "boy", "child", "grown", "kg1", "kg2", "-"): return "girl, boy, child, grown, kg1, kg2 or -"
             o = (s.setdefault("kid_said", {})).setdefault(l[0], {})
             if v == "-": s["kid_said"].pop(l[0], None)
             elif v in ("girl", "boy"): o.update(g=int(v == "girl")); o.setdefault("k", 1)
+            elif v in ("kg1", "kg2"): o.update(k=1, kg=int(v[2]))
             else: o.update(k=int(v == "child"))
             _mind_save(); diag("farida mind: told who is a child")
         t = lambda i: " " + _mind_norm(re.sub(r"(?<![\u0621-\u064A])[اإ]بنة(?![\u0621-\u064A])", "ابنته", str(i.get("who") or i.get("how") or ""))) + " "
-        return json.dumps({p[:6]: _kid_word(_farida_kid(p, i, s)) + (" · " + _kid_girl(t(i))[1] if _kid_girl(t(i))[1] else "") for p, i in names.items() if i["role"] != "owner"}, ensure_ascii=False)
+        return json.dumps({p[:6]: _kid_word(_farida_kid(p, i, s)) + (" · " + _kid_girl(t(i))[1] if _kid_girl(t(i))[1] else "") + (f" · kg{(s.get('kid_said') or {})[p]['kg']}" if ((s.get("kid_said") or {}).get(p) or {}).get("kg") else "") for p, i in names.items() if i["role"] != "owner"}, ensure_ascii=False)
 
 # ---- pet names (Dec 23, 22:20: he calls his girls by theirs, «و لما تشوف حد فيهم نادي عليهم»; an hour earlier she had called one of them twice by the other's, and the child
 # told her so). A pet name is one person's: from his own words about them first («دلعها …»), else what `house farida nick` was told. Kept on the NAS only: never git, never a log
@@ -12001,6 +12061,7 @@ Rules:
 2. Never keep: passwords, codes, PIN or card / bank numbers, exact addresses or locations, anything from TV, radio,
    songs, videos or ads (heard speech that sounds like a show, news or lyrics is not people), anything about strangers
    she doesn't know, guesses. Commands to the house (turn on the TV...) are not facts, unless they show a routine.
+   Never how many stars or X's a child has or got on the stars board («النجوم», «الإكسات»): the board itself says it.
    In a talk a line that begins with a name and "(voice)" was said by that person: she knew the voice (it counts more than
    who was in front). "هو:" = nobody knows who said it: it is about the one in front only when he was there alone.
 3. Heard speech: attribute it to a person only when the words make it clear (e.g. "أنا ..." with only one known person
@@ -12131,25 +12192,26 @@ def _mind_apply(res, now=None):
     s.setdefault("lessons", [])
     if not isinstance(res, dict): return c
     strs = lambda v, n: [_mind_txt(x) for x in (v if isinstance(v, list) else []) if isinstance(x, str) and _mind_txt(x)][:n]
+    new = lambda v, n: [t for t in strs(v, n) if not _mind_stale(t)]   # (build 100)
     for e in res.get("people") if isinstance(res.get("people"), list) else []:
         if not isinstance(e, dict) or e.get("id") not in names: continue
         _age_put(s, e, names)
         p = _mind_person(s, e["id"]); touched = False
         for t in strs(e.get("drop"), 10): n = _mind_drop(p["facts"], t); c["drop"] += n; touched |= bool(n)
-        for t in strs(e.get("add"), 8):
+        for t in new(e.get("add"), 8):
             if any(g["pid"] == e["id"] and _mind_same(g["t"], t) for g in s["gone"]): continue   # he removed it: not back by itself
             if any(_mind_same(n, t) for n in names[e["id"]]["notes"]): continue   # her own note (the remember tool) has it
             if _mind_add(p["facts"], t, "talk", MIND_FACTS_N, now): c["facts"] += 1; touched = True
-        b = strs(e.get("bond"), MIND_BOND_N)
+        b = new(e.get("bond"), MIND_BOND_N)
         if b and b != p["bond"]: p["bond"] = b; c["bond"] += 1; touched = True
-        for t in strs(e.get("ask"), 2):
+        for t in new(e.get("ask"), 2):
             p["ask"] = [a for a in p["ask"] if a.get("until", 0) > now and not _mind_same(a.get("t"), t)]
             p["ask"].append({"t": t, "until": int(now + 3 * 86400)}); p["ask"] = p["ask"][-MIND_ASK_N:]; c["ask"] += 1; touched = True
         c["people"] += touched
     for k, cap, lim in (("house", MIND_HOUSE_N, 5), ("self", MIND_SELF_N, 3), ("lessons", MIND_LESSONS_N, 4)):
         e = res.get(k) if isinstance(res.get(k), dict) else {}
         for t in strs(e.get("drop"), 10): c["drop"] += _mind_drop(s[k], t)
-        for t in strs(e.get("add"), lim):
+        for t in new(e.get("add"), lim):
             if any(g["pid"] == k and _mind_same(g["t"], t) for g in s["gone"]): continue
             c[k] += _mind_add(s[k], t, "talk", cap, now)
     s["digests"] = s.get("digests", 0) + 1; s["at"] = int(now)
@@ -12242,6 +12304,25 @@ def _farida_talks_view(n=20, skip=0):
                     **({"call": 1} if x.get("call") else {}), **({"log": x["log"]} if x.get("log") else {}),
                     "lines": [("H: " if y["r"] == "he" else "F: ") + mask(y["t"]) for y in x.get("lines") or []]})
     return json.dumps({"n": len(l), "waiting": len(_mind["talks"]), "talks": out}, ensure_ascii=False)
+
+def _farida_flat(t): return re.sub(r"[\u064B-\u0652\u0640]", "", str(t or "")).translate(str.maketrans("أإآٱةى", "ااااهي")).lower()
+def _farida_talks_find(word, most=30):
+    """`house farida talks find <word>` (Dec 24): the lines that hold it, each with the one before and after, out of every talk still kept; names taken out"""
+    with _mind["lock"]:
+        l = [dict(x) for x in _mind["past"]] + [dict(x) for x in _mind["talks"]]
+        mask = _mind_masker()
+    l.sort(key=lambda x: -x.get("at", 0)); w, out, n = _farida_flat(word), [], 0
+    for x in l:
+        rows = x.get("lines") or []; hit = [i for i, y in enumerate(rows) if w in _farida_flat(y.get("t"))]
+        if not hit: continue
+        n += len(hit); keep = sorted({j for i in hit for j in (i - 1, i, i + 1) if 0 <= j < len(rows)})[:18]
+        if len(out) < most: out.append({"at": time.strftime("%F %T", time.localtime(x["at"])), **({"call": 1} if x.get("call") else {}), "lines": [("H: " if rows[j]["r"] == "he" else "F: ") + mask(rows[j]["t"]) for j in keep]})
+    return json.dumps({"of": len(l), "lines": n, "talks": out}, ensure_ascii=False)
+def _farida_marks_view(n=10):
+    """`house farida marks [n]`: the time lines alone, no words: how a talk went, for a few tokens"""
+    with _mind["lock"]: l = [dict(x) for x in _mind["past"]] + [dict(x) for x in _mind["talks"]]
+    l = sorted((x for x in l if x.get("log")), key=lambda x: -x.get("at", 0))[:max(1, min(48, n))]
+    return json.dumps([{"at": time.strftime("%F %T", time.localtime(x["at"])), "mins": x.get("mins"), "log": x["log"]} for x in l], ensure_ascii=False)
 
 def _mind_due(now=None):
     now = now or time.time()
@@ -13675,8 +13756,11 @@ def devices(msg, out=None):
                 st({"id": rid, "kind": "devices", "error": "اللوحة بتتغير من الموبايل بس"}); return
             if not msg.get("_lan") or msg.get("_door") == "out":   # her name and the reasons never go through ntfy
                 st({"id": rid, "kind": "devices", "error": "اللوحة من واي فاي البيت أو Tailscale بس"}); return
-            try: st({"id": rid, "kind": "devices", **farida_board.phone(req)}); return
+            try: out = farida_board.phone(req)
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+            st({"id": rid, "kind": "devices", **out})
+            if op != "farida_board": farida_say.kick()   # build 100: her sentence of a new star is made now, not when it is touched
+            return
         if op in ("farida_meets", "farida_meet", "farida_meet_del"):   # build 85: his meetings (what was said: the home Wi-Fi / Tailscale only, never the outside door; ntfy.py never sends it on)
             if not msg.get("_lan") or msg.get("_door") == "out" or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
@@ -14291,6 +14375,7 @@ if __name__ == "__main__":
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
     threading.Thread(target=ears_loop, daemon=True).start()
     threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
+    farida_say.setup(conf=_farida_conf, heard=_say_heard, diag=diag, busy=lambda: bool(farida_meet.holds())); threading.Thread(target=farida_say.loop, daemon=True).start()   # build 100: the stars board's sentences in her voice
     threading.Thread(target=album_loop, daemon=True).start()   # Dec 22: faces from his album, at night
     threading.Thread(target=eyes_loop, daemon=True).start()   # Dec 22: the cameras' own person detector (watching only)   # Dec 20: her name heard on the NAS (faster-whisper), no tokens
     threading.Thread(target=gemini_models_loop, daemon=True).start()   # build 23: her Gemini models from Google's list, once a day

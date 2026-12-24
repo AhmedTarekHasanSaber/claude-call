@@ -211,10 +211,10 @@ class Farida2(unittest.TestCase):
         return {k: v for k, v in c.items() if k not in ("models", "hear", "tune", "acts", "name", "apps") and not (k == "meet" and v is None)}   # 24.15: meet only once asked
 
     def test_conf_round_trip_and_version(self):
-        self.assertEqual(self.conf_json(), {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0})
+        self.assertEqual(self.conf_json(), {"key": "", "voice": "Kore", "lang": "ar", "call": "", "enroll": 0, "forget": [], "v": 0, "vx": {}})
         a = self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})
         self.assertEqual(a["farida_conf"], {"v": 1, "key": True}); self.assertIn("state", a)
-        self.assertEqual(self.conf_json(), {"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة", "enroll": 0, "forget": [], "v": 1})
+        self.assertEqual(self.conf_json(), {"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة", "enroll": 0, "forget": [], "v": 1, "vx": {}})
         self.assertEqual(os.stat(agent.FARIDA_CONF).st_mode & 0o777, 0o600)
         m0 = os.stat(agent.FARIDA_CONF).st_mtime_ns; time.sleep(0.02)
         self.assertEqual(self.phone_set({"key": GEMINI, "voice": "Aoede", "lang": "ar", "call": "حمادة"})["farida_conf"]["v"], 1)
@@ -917,6 +917,11 @@ class Farida2(unittest.TestCase):
         self.assertEqual((len(agent._mind["past"]), len(agent._mind["talks"])), (21, 1))
         v = json.loads(agent.farida_cmd("talks 40"))["talks"]; self.assertEqual(len(v), 22)
         self.assertEqual((v[1]["log"], v[1]["lines"]), (["24 open-written-silent", "900 named-3"], []))
+        # build 100 (Dec 24): only the lines about one thing, with their neighbours; and the time lines alone, not a word in them
+        self.req("/farida/talk", {"who": ["p1"], "lines": [{"r": "he", "t": "قوليلي فزورة"}, {"r": "she", "t": "إيه الحاجة اللي ليها سنان ومابتعضش؟"}, {"r": "he", "t": "المِشط يا سامي"}, {"r": "she", "t": "صح!"}, {"r": "he", "t": "شكرا"}]})
+        f = json.loads(agent.farida_cmd("talks find سنان")); self.assertEqual((f["of"], f["lines"], f["talks"][0]["lines"]), (23, 1, ["H: قوليلي فزورة", "F: إيه الحاجة اللي ليها سنان ومابتعضش؟", "H: المشط يا [صاحب البيت]"]))
+        self.assertEqual(json.loads(agent.farida_cmd("talks find حدوته"))["talks"], []); self.assertEqual(json.loads(agent.farida_cmd("talks find مشط"))["lines"], 1)
+        m = agent.farida_cmd("marks 5"); self.assertEqual(len(json.loads(m)), 5); self.assertNotRegex(m, "[\u0600-\u06ff]"); self.assertEqual(json.loads(agent.farida_cmd("marks"))[0]["log"], ["24 open-written-silent", "900 named-3"])
 
     def test_mind_uses_the_models_google_gives(self):
         """Dec 22: no digest all day, the four names here were gone or used up: now Google's own list for her key, the full
@@ -1429,10 +1434,40 @@ class Farida2(unittest.TestCase):
         say("O1", "3"); self.assertEqual(eyes("p0", "3"), "unfit")   # (so high no man speaks: 288 Hz)
         l = []
         for i in "456": say("K1", i); l.append(eyes("p1", i, lesson=True))
-        self.assertEqual(l, ["wait", "wait", "known"]); self.assertEqual(say("K1", "7")[1]["j"][0][0], "p1"); self.assertEqual(json.loads(agent.farida_cmd("voices"))["unfit"], 3)
+        self.assertEqual(l, ["wait", "known", "more"]); self.assertEqual(say("K1", "7")[1]["j"][0][0], "p1")   # (build 100: a lesson is two turns); self.assertEqual(json.loads(agent.farida_cmd("voices"))["unfit"], 3)
         agent._voices.p["p1"]["h"] = [1, 1, 1]; l = []   # (her voice has proved right; now a visitor stands there, and she answers for her)
         for i in "abc": say("K1", i); l.append(self.req("/farida/voice", {"talk": "t", "turn": i, "eyes": "p3", "lesson": "new"})[1])
         self.assertEqual([x["got"] for x in l], ["wait", "wait", "other"]); self.assertEqual((l[2]["of"], "of" in l[1]), ("p1", False)); self.assertFalse([d for d in self.diag if "another" in d])
+
+    def test_one_failed_hearing_doesnt_close_the_voices(self):
+        """Dec 24, he said: «مش بتعرف تميز حد و حتي لما بتقولي حفظت الصوت بترجع تنساه كانه اول مره». ONE hearing that failed (or the house's own start) said «her ears are down» till the loop's
+        next look, up to five minutes later, and every voice was refused meanwhile. Now a «down» is looked at again at the door (every 3 s at most), a hearing that works says «up», the
+        refused ones are counted, and her settings say whose voices she knows (counts only)"""
+        import base64
+        got, say = self.voices_up(); self.family(("p1", "Zed")); eyes = lambda who, turn: self.req("/farida/voice", {"talk": "t", "turn": turn, "eyes": who, "lesson": True})[1]["got"]
+        agent._vox.pop("no", None); agent._ears["ok"] = False; agent._vox["ping"] = 0.0
+        self.assertEqual(say("a", "1")[0], 200, "her ears answer: nobody is refused"); self.assertTrue(agent._ears["ok"])
+        agent._ears["ok"] = False; self.assertEqual(say("a", "2")[0], 503, "not looked at more often than every 3 s"); self.assertEqual(json.loads(agent.farida_cmd("voices"))["refused"], 1)
+        agent._vox["ping"] = 0.0; self.assertEqual(self.req("/farida/voice", {"talk": "t", "turn": "1", "eyes": "p1"})[0], 200, "… nor is what her eyes say")
+        self.assertEqual(say("drop", "3")[0], 503); self.assertTrue(agent._ears["ok"], "they dropped one question and answer the next: they are up")
+        agent._ears["ok"] = False; self.assertEqual(agent._ears_ask("pcm", base64.b64encode(b"a").decode(), "", 0, time.time())[0], 200); self.assertTrue(agent._ears["ok"], "a hearing that worked says so")
+        self.assertEqual(agent._farida_conf()["vx"], {}, "nobody's voice yet")
+        for i in "456":
+            say("a", i); last = eyes("p1", i)
+        self.assertIn(last, ("known", "more")); self.assertEqual(list(agent._farida_conf()["vx"]), ["p1"], "whose voice she knows, in her settings"); self.assertGreaterEqual(agent._farida_conf()["vx"]["p1"], 2)
+        agent.farida_cmd("voices off"); self.assertIsNone(agent._farida_conf()["vx"]); agent.farida_cmd("voices on"); self.assertEqual(list(agent._farida_conf()["vx"]), ["p1"])
+
+    def test_her_ears_coming_up_again_by_themselves_is_said(self):
+        """build 100: docker starts her ears again when something stopped them (three times in one evening, Dec 24), and nothing said so"""
+        up = {"model": "small", "v": 2, "up": 1000.0}; self.ears_srv(lambda: up, lambda b: (200, {}))
+        agent._ears.update(start=0.0); [agent._ears.pop(k, None) for k in ("up", "born", "mine")]; said = lambda: len([d for d in self.diag if "by themselves" in d])
+        self.assertTrue(agent._ears_ping()); up["up"] = 1001.0; agent._ears_ping(); self.assertEqual(said(), 0)
+        up["up"] = 2000.0; agent._ears_ping(); agent._ears_ping(); self.assertEqual((agent._ears["born"], said()), (1, 1))
+        agent._ears["start"] = time.time(); up["up"] = 3000.0; agent._ears_ping(); self.assertEqual((agent._ears["born"], said()), (1, 1), "the house itself made them again: not counted")
+        agent._ears["start"] = agent._ears["mine"] = time.time() - 400; up["up"] = 4000.0; agent._ears_ping(); self.assertEqual((agent._ears["born"], said()), (1, 1), "… however long its start took (the review: the first one, with the install)")
+        up["up"] = 5000.0; agent._ears_ping(); self.assertEqual((agent._ears["born"], said()), (2, 2), "and the next one after it is docker's again")
+        self.assertEqual(self.req("/farida/star", [1, 2])[0], 400, "a body that is no object")
+        self.assertEqual(json.loads(agent.farida_cmd("voices"))["ears_born"], 2)
 
     def test_the_voices_model_is_fetched_once_and_checked(self):
         self.voices_up(model=False); good = b"a small model" * 9; asked = []

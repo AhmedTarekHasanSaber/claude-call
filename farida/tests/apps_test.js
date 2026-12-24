@@ -69,6 +69,11 @@ function tablet(o) {
 { const H = tablet(), [d, f] = H.tools.open_app; ok(d.parameters.properties.app.enum.join() === "plex,youtube,shahid,prime,games,vlc,list", "her tool names them all");
   ok(/قصيرة/.test(f({ app: "plex" }).result), "it answers with what to say"); H.run(4000); ok(H.opened[0][0] === "plex", "opened by her tool"); f({ app: "youtube", find: "سبايدر مان" }); H.run(4000); ok(H.opened[1][1] === "سبايدر مان", "with what to look for");
   ok(/لسه|دوره|الطابور/.test(f({ app: "prime" }).result) && H.shown.includes("apps"), "not there yet: " + f({ app: "prime" }).result); ok(/ظهرت/.test(f({ app: "list" }).result) && /مش على التابلت/.test(f({ app: "netflix" }).result), "the list, and one there isn't"); }
+// ---- build 100: a name in the air, and nobody in sight (Dec 24, 22:26: «ما طلبتش منك تفتحي يوتيوب»)
+{ const H = tablet(), [, f] = H.tools.open_app, say = (t, app) => { H.w.Talk.S.cur = { asked: t }; const r = f({ app: app || "youtube" }).result; H.run(5000); return r; }; H.w.Faces = { here: 0 };
+  ok(/اسأليه/.test(say("يوتيوب")) && !H.opened.length, "only the name, nobody there: she asks"); ok(/هيفتح/.test(say("أيوه")) && H.opened.length === 1, "his yes opens it"); ok(/اسأليه/.test(say("يا فريدة يوتيوب")) && H.opened.length === 1, "and later it is asked again"); H.run(50000); ok(/اسأليه/.test(say("يوتيوب")), "a yes that never came is forgotten");
+  for (const t of ["افتحي يوتيوب", "عايز يوتيوب", "يوتيوب هنا", "وريني حاجة للعيال على اليوتيوب"]) { const n = H.opened.length; say(t); ok(H.opened.length === n + 1, "asked for: " + t); }
+  const n = H.opened.length; H.w.Faces.here = 1; say("يوتيوب"); ok(H.opened.length === n + 1, "somebody in front: the name is enough"); H.w.Faces.here = 0; H.w.Talk.seenWithin = (ms) => ms >= 20000; say("يوتيوب"); ok(H.opened.length === n + 2, "or seen just now"); }
 // ---- under an app she rests, and is back
 { const H = tablet(), app = (id) => { H.w.FaridaScreen.away = id; H.subs.app.forEach((f) => f(id)); }; H.A.go({ id: "plex" }, "voice"); app("plex"); H.run(5000);
   ok(H.sound === 1 && H.shown.join() === "go face" && !H.opened.length, "under it: her sound rests, her face waits, nothing else opens: " + [H.shown, H.opened.length].join(" | "));

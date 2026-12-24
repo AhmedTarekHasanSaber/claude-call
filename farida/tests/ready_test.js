@@ -12,7 +12,7 @@ function world(files) {
   c.FaridaSongBook = [{ id: "star-ar", lang: "ar", title: "نجمة نجمة إنتي إيه", ask: ["نجمة"], file: "songs/x.ogg", dur: 10, lines: [{ t: 0, e: 1, w: [["نجمة", 0]] }], cues: [] }];
   for (const f of files) vm.runInContext(src(f), c, { filename: f }); return { c, later, logs, store };
 }
-const FILES = ["looks.js", "plug.js", "prayer.js", "sure.js", "moves-daily.js", "moves-say.js", "songs.js", "ready.js"].filter((f) => fs.existsSync(path.join(A, f)));
+const FILES = ["looks.js", "plug.js", "prayer.js", "riddles-w.js", "riddles.js", "sure.js", "moves-daily.js", "moves-say.js", "songs.js", "ready.js"].filter((f) => fs.existsSync(path.join(A, f)));
 const w = world(FILES), c = w.c, R = c.FaridaReady, M = c.FaridaMovesSay;
 ok(R && M && M.one, "ready.js and the moves' rules, one at a time");
 

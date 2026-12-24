@@ -9,7 +9,7 @@
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const A = path.join(__dirname, "..", "app", "src", "main", "assets"), WEB = path.join(__dirname, "..", "..", "web", "app");
 const read = (p) => fs.readFileSync(p, "utf8");
-const SRC = { voices: read(path.join(A, "voices.js")), how: read(path.join(A, "how.js")), pen: read(path.join(A, "scribe.js")), looks: read(path.join(A, "looks.js")), tail: read(path.join(A, "tail.js")), sure: read(path.join(A, "sure.js")), live: read(path.join(WEB, "live.js")), core: read(path.join(WEB, "voice-core.js")), tab: read(path.join(A, "voice-tablet.js")), turn: read(path.join(A, "turn.js")),
+const SRC = { voices: read(path.join(A, "voices.js")), how: read(path.join(A, "how.js")), pen: read(path.join(A, "scribe.js")), looks: read(path.join(A, "looks.js")), tail: read(path.join(A, "tail.js")), sure: ["riddles-w.js", "riddles.js", "sure.js"].map((f) => read(path.join(A, f))).join("\n"), live: read(path.join(WEB, "live.js")), core: read(path.join(WEB, "voice-core.js")), tab: read(path.join(A, "voice-tablet.js")), turn: read(path.join(A, "turn.js")),
   talk: fs.readFileSync(process.env.TALK_JS || path.join(A, "talk.js"), "utf8") };
 const CORE = (() => { const c = vm.createContext({}); vm.runInContext(read(path.join(A, "mind.js")), c, { filename: "mind.js" }); return c.MindCore; })();
 const CONFIG = JSON.parse(read(path.join(WEB, "config.json")));
@@ -218,7 +218,7 @@ function world(o) {
   win.window = win; win.self = win; W.win = win; W.ls = ls;
   win.Ears = Ears;
   W.face = o.face == null ? 1 : o.face; W.hereCb = [];
-  win.Faces = any({ get here() { return W.face; }, presentIds: () => (W.face ? W.who || [] : []), context: () => "", on: (ev, f) => { if (ev === "here") W.hereCb.push(f); }, get list() { return []; } });
+  win.Faces = any({ get here() { return W.face; }, presentIds: () => (W.face ? W.who || [] : []), context: () => "", on: (ev, f) => { if (ev === "here") W.hereCb.push(f); }, people: [] });
   win.Senses = any({ cam: "on", get seenAt() { return W.face ? win.performance.now() : W.seenAt == null ? -1e9 : W.seenAt; } });
   W.eyesLog = []; win.Face = any({ talk() {}, get mode() { return ""; }, MOODS: ["love", "happy", "wink"], moods: () => ["love", "happy", "wink", "funny"], names: [] });
   W.mind = []; win.Mind = any({ status: () => ({ f: 0, h: 0, s: 0 }), note: () => W.mindNote || "", whoIds: () => ["p1"], place: () => "home", keepHeard: () => false, talked: (x) => { W.mind.push(JSON.parse(JSON.stringify(x))); } });

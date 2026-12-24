@@ -11,6 +11,10 @@
 //  · A tap on a star or an X: she says its reason aloud in her voice, kindly, to remind her (her own voice through Talk; else the tablet's voice);
 //    silent mode = the reason only written, big.
 //  · The week's balance shows: more stars = a smiling sun, warm light, sparkles; more X = a grey cloud with rain, cold light; even = a sun half behind a cloud.
+//  · Build 100 (he said, 21:29: «لما بنضغط عالنجوم او الاكس فالتابلت تبقي اسرع فشرح السبب»): her sentence of each star is ready as sound before anybody touches it (the house makes it
+//    when he gives the star, farida_say.py; `s` in board.json), so a touch is answered at once (Talk.sayReady); while the board is looked at, what he changes on his phone shows in 5 s.
+//  · Build 101 (he said, 22:15: «لو جاوبت ١٠ اسئله ٥ عربي و ٥ انجليزي تاخد نجمه»): a star won in the reading game comes in by `earn`: the house decides (farida_board.py: whose board
+//    it is, how many a day) and writes the reason itself; the tablet can put nothing else on it.
 //  · Privacy: the name and the reasons stay in this page's memory: never localStorage, never a log, never a -diag line (counts only).
 (function (W) {
   "use strict";
@@ -80,7 +84,7 @@
     return `<svg viewBox="0 0 160 160">${sun(96, 62, 34, false)}${cloud(10, 60, 1.05, "#b6c0c8")}</svg>`;
   }
 
-  const B = W.FaridaBoard = { v: null, ver: -1, polls: 0, fails: 0, taps: 0, said: 0, popped: 0, pending: [] };
+  const B = W.FaridaBoard = { v: null, ver: -1, polls: 0, fails: 0, taps: 0, said: 0, quick: 0, popped: 0, pending: [], won: 0 };
   let el, grid, why, head, sky, whyT = 0, fxT = 0;
   const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) { return []; } };   // ids only, never a reason
   const keepSeen = (ids) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(ids.slice(-80))); } catch (e) { /* fine */ } };
@@ -92,8 +96,8 @@
     el = D.createElement("section"); el.setAttribute("aria-label", "Stars board"); el.setAttribute("data-nodbl", "1");
     el.innerHTML = `<div class="bsky"></div><div class="bhead"><div class="bmood"></div><div class="btitle"><b></b><small></small></div><div class="btot"></div></div><div class="bgrid"></div><div class="bwhy"></div>`;
     grid = el.querySelector(".bgrid"); why = el.querySelector(".bwhy"); head = el.querySelector(".bhead"); sky = el.querySelector(".bsky");
-    grid.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest(".bt"); if (t) { e.stopPropagation(); tap(t); } });
-    P.screen("board", { el, from: [.85, .2], hold: 90000, label: "لوحة النجوم (النجوم والـ X بتوع الأسبوع)", onShow: onShow, onHide: onHide });
+    grid.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest(".bt"); if (t) { e.stopPropagation(); tap(t, Date.now() - Math.max(0, Math.min(3000, performance.now() - e.timeStamp || 0))); } });
+    P.screen("board", { el, from: [.85, .2], hold: 90000, label: "لوحة النجوم، النوتي بورد (النجوم والإكسات بتوع الأسبوع)", onShow: onShow, onHide: onHide });
     swipes();
   }
 
@@ -128,19 +132,54 @@
   }
 
   // ---- a tap on a star / an X: she says its reason, kindly
+  // (the reason first, her name at the end; the same words as farida_say.py, which sends them with each star: `t`)
+  const BECAUSE = /^و?(?:عشان|علشان|لأن|لان|لإن|لأنها|لانها|لإنها|بسبب|السبب)(?:\s+(?:إن|ان|أن|إنها|انها|أنها))?[\s:،,]+/, NOWHY = /^(?:من غير سبب|بدون سبب|مفيش سبب|كده|كدا)?$/;
+  const reason = (w) => { const t = (String(w == null ? "" : w).replace(/[«»"“”()\[\]<>]/g, " ").split(/\s+/).filter(Boolean).join(" ").replace(/^[\s.،,!؟?؛;:-]+|[\s.،,!؟?؛;:-]+$/g, "") + " ").replace(BECAUSE, "").trim(); return NOWHY.test(t) ? "" : t; };
   function line(x) {
-    const n = B.v && B.v.name ? "يا " + B.v.name + "، " : "";
-    return x.k === "star" ? `${n}النجمة دي عشان ${x.why}. عملتي حاجة حلوة أوي، برافو عليكي!`
-      : `${n}الـ X دي عشان ${x.why}. ده كان موقف مش حلو، والمرة الجاية هتعملي أحسن، صح؟`;
+    if (x.t) return x.t; const w = reason(x.why), n = B.v && B.v.name ? " يا " + B.v.name : "";
+    if (x.k === "star") return w ? `النجمة دي عشان ${w}. كان موقف حلو أوي، برافو عليكي${n}!` : `النجمة دي من بابا ليكي${n}. برافو عليكي!`;
+    return w ? `الإكس دي عشان ${w}. كان موقف مش حلو، والمرة الجاية هتعملي أحسن${n}، صح؟` : `الإكس دي بابا اللي حطها${n}. المرة الجاية هتعملي أحسن، صح؟`;
   }
-  function tap(t) {
+  // ---- her sentences as sound: their packed bytes are fetched when they are there (45 KB each), the newest are unpacked while the board is looked at
+  const SND = { raw: new Map(), pcm: new Map(), max: 24, busy: false }, keyOf = (x) => (x && /^[0-9a-f]{16}$/.test(x.s || "") ? x.s : ""), wait = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
+  function bytes(k) {
+    if (SND.raw.has(k)) return SND.raw.get(k);
+    const p = fetch("nas/farida/board/" + k + ".ogg", { cache: "no-store" }).then((r) => (r.ok ? r.arrayBuffer() : null), () => null).then((b) => { if (b && b.byteLength > 500) return b; if (SND.raw.get(k) === p) SND.raw.delete(k); return null; });
+    SND.raw.set(k, p); return p;
+  }
+  async function pcmOf(k) {
+    const have = SND.pcm.get(k); if (have) { SND.pcm.delete(k); SND.pcm.set(k, have); return have; }   // (the one touched last stays longest)
+    const b = await bytes(k), O = W.OfflineAudioContext || W.webkitOfflineAudioContext; if (!b || !O) return null;
+    const f = (await new O(1, 1, 24000).decodeAudioData(b.slice(0))).getChannelData(0), o = new Int16Array(f.length); for (let i = 0; i < f.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(f[i] * 32767)));
+    SND.pcm.set(k, o); while (SND.pcm.size > SND.max) SND.pcm.delete(SND.pcm.keys().next().value); return o;
+  }
+  async function ready() {
+    if (SND.busy || !B.v) return; SND.busy = true;
+    try {
+      const l = B.v.items.slice().reverse().map(keyOf).filter(Boolean); for (const m of [SND.raw, SND.pcm]) for (const k of Array.from(m.keys())) if (l.indexOf(k) < 0) m.delete(k);
+      for (const k of l) { if (W.FaridaAsleep) break; await bytes(k); }
+      for (const k of l.slice(0, SND.max).reverse()) { if (!shownNow() || W.FaridaAsleep) break; if (!SND.pcm.has(k)) { await pcmOf(k); await wait(30); } }
+    } catch (e) { diag(e, "sounds"); } finally { SND.busy = false; }
+  }
+  function tap(t, at) {
     const x = B.v && B.v.items.find((i) => i.id === t.dataset.id); if (!x) return;
-    B.taps++;
+    B.taps++; at = at || Date.now();
     grid.querySelectorAll(".bt.talk").forEach((b) => b.classList.remove("talk")); t.classList.add("talk");
     why.className = "bwhy on " + (x.k === "star" ? "s" : "x"); why.textContent = x.why;
     clearTimeout(whyT); whyT = setTimeout(() => { why.classList.remove("on"); t.classList.remove("talk"); }, 9000);
     try { if (W.Face) { W.Face.set(x.k === "star" ? "joy" : "sad", 2600); if (x.k === "star") W.Face.bounce(); } } catch (e) { diag(e, "face"); }
-    speak(line(x));
+    return say(x, at);
+  }
+  /** her sentence of it: ready = heard at once (in the talk she is in, with one that opens for it, or by the tablet alone); not ready yet = asked for live, as before */
+  let sayN = 0;
+  async function say(x, at) {
+    if (W.Shush && W.Shush.silent) return false;   // silent: written only
+    const n = ++sayN, T = W.Talk, text = line(x), k = keyOf(x); let p = null; try { if (T && T.near) T.near(); } catch (e) { diag(e, "near"); }
+    if (k && T && T.sayReady) {
+      try { p = await Promise.race([pcmOf(k), wait(900, null)]); } catch (e) { diag(e, "sound"); } if (n !== sayN) return false;   // (another one was touched meanwhile)
+      if (p) { let how = ""; try { how = await T.sayReady({ t: text, pcm: p, at, note: "(لمسوا " + (x.k === "star" ? "نجمة" : "إكس") + " على لوحة النجوم، وقلتي سببها خلاص بصوتك: «" + text + "»)" }); } catch (e) { diag(e, "ready"); } if (how === "talk" || how === "alone") { B.said++; B.quick++; return true; } if (how) return false; }
+    }
+    return n === sayN ? speak(text) : false;
   }
   let openAt = 0;
   function speak(text) {
@@ -160,16 +199,18 @@
   function local(text) { try { if (NAT && NAT.tts && !W.FaridaAsleep) { try { NAT.ttsStop && NAT.ttsStop(); } catch (e) { /* fine */ } B.said++; return NAT.tts(text); } } catch (e) { diag(e, "tts"); } return false; }
 
   // ---- what comes from his phone
-  function busy() {
+  function busy(here) {   // here = the board is what they look at: a talk doesn't hide a new star then
     if (W.FaridaAsleep || (W.FaridaScreen && W.FaridaScreen.meet) || D.hidden) return true;
     if ((W.FaridaApps && W.FaridaApps.away && W.FaridaApps.away()) || (W.FaridaSongs && W.FaridaSongs.on)) return true;   // Plex over her, a song
     if (P.night && P.night()) return true;   // at night it waits for the morning (no sound)
+    if (here && shownNow()) return false;
     const T = W.Talk; if (T && T.S && T.S.state !== "idle") return true;   // somebody is talking with her
     const sh = P.shown && P.shown(); return !!(sh && sh !== "board");        // a game, a drawing, an album … of hers is on
   }
   function arrive(news) {
-    if (!news.length) return;
-    if (busy()) { B.pending = news; return; }
+    news = news.filter((x) => B.v && B.v.items.some((y) => y.id === x.id));   // (taken away again on his phone before it was seen)
+    if (!news.length) { B.pending = []; return; }
+    if (busy(true)) { B.pending = news; return; }
     B.pending = [];
     const go = () => {
       draw(news.map((x) => x.id)); B.popped += news.length;
@@ -198,7 +239,8 @@
   }
   function recapText(v) {
     const n = v.name ? "يا " + v.name + "، " : "";
-    return `${n}معاكي ${v.star} نجوم و${v.x} X الأسبوع ده. ` + (v.star > v.x ? "النجوم كسبانة! " : v.x > v.star ? "الـ X أكتر من النجوم… " : "") + advice(v);
+    const H = W.FaridaHow, s = H && H.stars ? H.stars(v.star) : v.star + " نجوم", x = H && H.exes ? H.exes(v.x) : v.x + " إكس";
+    return `${n}معاكي ${s} و${x} الأسبوع ده. ` + (v.star > v.x ? "النجوم كسبانة! " : v.x > v.star ? "الإكسات أكتر من النجوم… " : "") + advice(v);
   }
   function recap(why) {
     const v = B.v; if (!v || busy() || (W.Shush && W.Shush.silent) || (P.night && P.night())) return false;
@@ -224,25 +266,48 @@
     }, (e) => diag(e, "recap show"));
     return true;
   }
-  P.on && P.on("seen", (d) => { try { if (d && d.who === "known" && isHer(d.name)) recap("seen"); } catch (e) { diag(e, "seen"); } });
+  P.on && P.on("seen", (d) => { try { if (d && d.who === "known" && isHer(d.name)) Promise.race([poll(), wait(1500)]).then(() => recap("seen")); } catch (e) { diag(e, "seen"); } });
 
-  async function poll() {
+  let going = null, asks = 0; const poll = () => going || (going = look().then((x) => { going = null; return x; }, (e) => { going = null; diag(e, "poll"); }));
+  async function look() {
     if (W.FaridaAsleep) return;
     B.polls++;
     let v = null;
     try { const r = await fetch("nas/farida/board.json", { cache: "no-store" }); if (r.ok) v = await r.json(); } catch (e) { /* the NAS is away */ }
     if (!v || !Array.isArray(v.items)) { B.fails++; return; }
-    const first = B.ver < 0, had = seen();
-    if (v.ver === B.ver && !B.pending.length) return;
-    B.v = v; B.ver = v.ver;
+    take(v);
+  }
+  function take(v) {
+    const first = B.ver < 0, had = seen(), same = v.ver === B.ver; if (!same) asks = 0;
+    B.v = v; B.ver = v.ver; ready();   // (the same board may have got its sounds meanwhile)
+    if (same && !B.pending.length) return;
     const news = first && !had.length ? [] : v.items.filter((x) => had.indexOf(x.id) < 0);
     if (first && !had.length) keepSeen(v.items.map((x) => x.id));
     if (!news.length) keepSeen(v.items.map((x) => x.id));
     draw(); arrive(news);
   }
 
-  function onShow() { if (B.pending.length) { const n = B.pending; B.pending = []; arrive(n); } else { draw(); setTimeout(() => weather(), 700); } }
+  function onShow() {
+    try { if (W.Talk && W.Talk.near) W.Talk.near(); } catch (e) { diag(e, "near"); }   // a line waits for the first touch
+    draw(); if (B.pending.length) { const n = B.pending; B.pending = []; arrive(n); } else setTimeout(() => weather(), 700); poll().then(ready);
+  }
+  // ---- a star she won herself, in the reading game (Dec 24, 22:15): the house puts it here, or says why not → "added" | "other" (this board is another child's) | "enough" (for today) | ""
+  async function earn(o) {
+    const post = W.Talk && W.Talk.nasPost; o = o || {}; if (!post) return "";
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await post("farida/star", { game: String(o.game || "read"), pid: String(o.pid || "") }, 6000); if (!r || !r.earn) return "";
+        if (r.earn === "added") { B.won++; if (o.show !== false) setTimeout(() => { try { if (W.FaridaUI && W.FaridaUI.show) W.FaridaUI.show("board"); else P.showScreen("board"); } catch (e) { diag(e, "won"); } }, 2500); setTimeout(poll, o.show !== false ? 1200 : 50); }
+        return String(r.earn);
+      } catch (e) { if (e && e.code >= 400 && e.code < 500) return ""; }   // (no: the house is asked again; it never counts the same star twice)
+      await wait(1500);
+    }
+    return "";
+  }
   function onHide() { clearTimeout(fxT); why.classList.remove("on"); el.querySelectorAll(".spark,.drop").forEach((d) => d.remove()); }
+
+  // ---- what the board holds now is told to every talk at home: she never says a count of her own (Dec 24, 21:22: «معاكي خمس نجوم», and there were two)
+  P.context && P.context("board", () => { const v = B.v, H = W.FaridaHow, O = W.Office; if (!v || !H || !H.stars || (O && O.place && O.place() === "away")) return ""; return "لوحة النجوم دلوقتي عليها " + H.stars(v.star) + " و" + H.exes(v.x) + ": لو حد سأل، ده العدد الصح، وماتقوليش أي عدد تاني."; }, 60);
 
   // ---- swipes: the weather ← left → the board, the board → right → the weather (app.js keeps clock ↔ weather)
   function swipes() {
@@ -261,9 +326,11 @@
 
   try { build(); } catch (e) { diag(e, "build"); return; }
   setInterval(poll, POLL_MS);
+  setInterval(() => { if (!D.hidden && B.v && (shownNow() || (B.v.items.some((x) => !keyOf(x)) && asks++ < 8))) poll(); }, 5000);   // the board is looked at, or a new star's sentence is being made
   setTimeout(poll, 4000);
   P.on && P.on("resume", () => { poll(); if (B.pending.length && !busy()) { const n = B.pending; B.pending = []; arrive(n); } });
   P.on && P.on("close", () => { if (B.pending.length && !busy()) { const n = B.pending; B.pending = []; arrive(n); } });
-  B.poll = poll; B.recap = recap; B.isHer = isHer; B.recapText = recapText; B.draw = draw; B.mood = mood; B.line = line; B.tap = tap;
-  B.hb = () => ({ v: B.ver, s: B.v ? B.v.star : -1, x: B.v ? B.v.x : -1, t: B.taps, sd: B.said, p: B.popped, r: B.recaps || 0, f: B.fails });   // counts only
+  B.poll = poll; B.recap = recap; B.isHer = isHer; B.recapText = recapText; B.draw = draw; B.mood = mood; B.line = line; B.reason = reason; B.tap = tap; B.say = say; B.earn = earn; B.SND = SND;
+  /** counts only: touches . sentences said . of them ready ones . sounds held . the middle of the last ones, ms from the touch to her voice . stars won in the game . no answer from the house */
+  B.hb = () => { const m = ((W.Talk && W.Talk.READY && W.Talk.READY.ms) || []).slice().sort((a, b) => a - b); return [B.taps, B.said, B.quick, SND.raw.size, m.length ? m[m.length >> 1] : 0, B.won, B.fails].join("."); };
 })(window);

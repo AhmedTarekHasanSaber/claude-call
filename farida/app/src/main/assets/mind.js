@@ -164,7 +164,9 @@
     /** talk.js: keep what her ears hear now for her memory? (at home, not at night, not silent) */
     keepHeard: function () { return Core.keep({ home: !away(), silent: !!(W.Shush && W.Shush.silent), night: night() }); },
     /** pals.js: a child of the house? (mind.json `kids`: the NAS knows it from his own words about each person) → null or {g: 1 a girl | 0 a boy | null nobody said} */
-    kid: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && k[0] ? { g: k[1] === 1 ? 1 : k[1] === 0 ? 0 : null, nick: this.nick(pid) } : null; },
+    kid: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && k[0] ? { g: k[1] === 1 ? 1 : k[1] === 0 ? 0 : null, nick: this.nick(pid), kg: k[2] === 1 || k[2] === 2 ? k[2] : 0 } : null; },   // (kg: her school year, build 100)
+    /** voices.js: 1 a child | 0 a grown-up | null nobody said (build 100) */
+    child: function (pid) { var k = S.mind && S.mind.kids && S.mind.kids[pid]; return k && (k[0] === 1 || k[0] === 0) ? k[0] : null; },
     /** what he calls them for love (mind.json `nicks`, build 82), "" = nobody said */
     nick: function (pid) { var n = S.mind && S.mind.nicks && S.mind.nicks[pid]; return n ? str(n).slice(0, 24) : ""; },
     /** faces.js: a girl / a woman? 1 | 0 | null: nobody said */

@@ -4,11 +4,11 @@
 "use strict";
 const fs = require("fs"), vm = require("vm"), path = require("path"), A = path.join(__dirname, "../app/src/main/assets/");
 let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log("BAD: " + m); } }, same = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + ": " + JSON.stringify(a) + " ≠ " + JSON.stringify(b));
-const src = {}; for (const f of ["game-scenes", "game-pics", "games", "looks", "sure", "kept/book", "kept"]) src[f] = fs.readFileSync(A + f + ".js", "utf8");
+const src = {}; for (const f of ["game-scenes", "game-pics", "games", "looks", "riddles-w", "riddles", "sure", "kept/book", "kept"]) src[f] = fs.readFileSync(A + f + ".js", "utf8");
 /** a round of hers. o.places = what her camera saw (seek.js look().l), o.cam = false: she has no camera; o.friend */
 function house(o) {
   o = o || {}; const W = { localStorage: { getItem: () => null, setItem() {} }, console, Math, Date, JSON, Intl, setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {}, FaridaMoves: { k: {} }, fetch: async () => ({ ok: false, status: 404 }), OfflineAudioContext: function () {} }; W.window = W; vm.createContext(W);
-  W.FaridaPals = { friend: () => (o.friend === undefined ? { name: "سلمى", nick: "سوسو", g: 1, many: false } : o.friend), agreed: () => "" }; W.Faces = { here: 1 }; for (const f of ["looks", "sure", "game-scenes", "game-pics", "kept/book", "kept"]) vm.runInContext(src[f], W, { filename: f });
+  W.FaridaPals = { friend: () => (o.friend === undefined ? { name: "سلمى", nick: "سوسو", g: 1, many: false } : o.friend), agreed: () => "" }; W.Faces = { here: 1 }; for (const f of ["looks", "riddles-w", "riddles", "sure", "game-scenes", "game-pics", "kept/book", "kept"]) vm.runInContext(src[f], W, { filename: f });
   const V = { told: [], rows: [], on: 0, over: 0, shut: [], scenes: [], seek: [], line: 1.6, busy: false, refuse: false, row: null, his: false, errs: [] }; let t = 1e12; V.t = () => t; W.FaridaDiag = { add: (p, e) => V.errs.push(p + ": " + e) };
   W.Face = { holdShut: (ms) => { V.shut.push([t, ms]); V.shutTill = ms > 0 ? t + ms : 0; } }; W.FaridaGameView = { show() {} }; W.FaridaSeekView = { show: (v) => { V.scenes.push(v); V.view = v; } };
   W.FaridaSeek = { watch: () => { V.seek.push("watch"); return o.cam !== false; }, look: () => { V.seek.push("look"); return { l: (typeof o.places === "function" ? o.places(V) : o.places) || [], cam: o.cam !== false, map: o.cam !== false && o.map !== false }; }, done: () => V.seek.push("done") };

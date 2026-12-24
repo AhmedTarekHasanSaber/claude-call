@@ -133,6 +133,8 @@
     more("liv", () => window.FaridaLiving && FaridaLiving.hb ? FaridaLiving.hb() : null);   // build 90: woken.touches.given back.renamed.frames a second.ms.slow
     more("sfx", () => window.FaridaSfx && FaridaSfx.hb ? FaridaSfx.hb() : null);   // build 93: her sound effects: sounds . moves heard . moves kept quiet and why . too late . their echo in her ears dB . the speaker's delay ms
     more("gls", () => window.FaridaGlass ? FaridaGlass.hb() : null);   // build 94 (glass.js): things that lay on her glass . seconds one lies there now . where . fingers heard in spite of it . touches
+    more("bk", () => window.FaridaRiddles ? FaridaRiddles.hb() : null);   // build 100: what she tells: told . solved . riddles never told yet . told by Google itself
+    more("brd", () => window.FaridaBoard && FaridaBoard.hb ? FaridaBoard.hb() : null);   // build 100: the stars board: touches . sentences said . of them ready ones . sounds held . ms from the touch to her voice . stars won in the game . polls with no answer
     more("vox", () => window.FaridaVoices ? FaridaVoices.hb() : null);   // build 98: whose voice: turns heard . sure . maybe . tricks caught . «أنا مين؟» . told by her eyes . voices she knows . ms there and back (or why not)
     more("hid", () => window.FaridaGames && FaridaGames.hidHb ? FaridaGames.hidHb() : null);   // build 97: hide and seek: counts . «لسه!» . by her old voice . looks at the room . ms of one . rounds she saw where they went . places said for sure . why she couldn't look
     more("ink", () => window.Ink ? Ink.hb() : null);   // 24.31: his finger's drawings: strokes.drawings.sent.talks-opened.smokes
@@ -353,7 +355,7 @@
   }
   /** a small icon on her face was touched: its screen comes, once. Children touch twice: until build 99 the second touch sent it back and fetched it again, and two quick ones were her silence, too (data-nodbl) */
   let chipAt = 0;
-  const chip = (name) => { const now = Date.now(); if (mode !== "face" || now - chipAt < 1500) return Promise.resolve(false); chipAt = now; return show(name); };
+  const chip = (name) => { const now = Date.now(); if (mode !== "face" || now - chipAt < 1500) return Promise.resolve(false); chipAt = now; if (name === "board" && window.Talk && Talk.near) Talk.near(); return show(name); };
   const UI = window.FaridaUI = { show, chip, go, stay: (ms) => { if (mode !== "face") holdUntil = Math.max(holdUntil, Date.now() + (ms || 60000)); }, get mode() { return mode; }, get kept() { return kept; }, lastAnim: null,
     /** the weather now (fx.js: rain / snow / sun / hot / cold), from the NAS or the tablet's last copy */
     get weather() { return home && home.weather && home.weather.now ? home.weather : null; } };

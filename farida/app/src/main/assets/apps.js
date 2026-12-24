@@ -220,6 +220,10 @@
     (a) => {
       const id = String((a && a.app) || "list"), x = of(id), s = W.Talk && W.Talk.S, said = flat((s && s.cur && s.cur.asked) || "");
       if (tvIn(said) && !HERE.test(said)) return { result: "هو قال على التلفزيون، مش على التابلت: نادي send_command بطلبه زي ما قاله، ومافيش حاجة اتفتحت هنا." };
+      // build 100: nobody in sight and only the app's name in the air («يوتيوب», Dec 24, 22:26; he: «ما طلبتش منك تفتحي يوتيوب»): she asks first; the yes after it opens it
+      const bare = said.trim() && said.replace(/ (?:يا|فريده) /g, " ").trim().split(" ").length <= 3 && !OPEN.test(said) && !SEE.test(said) && !HERE.test(said) && !new RegExp(" (?:و)?" + WANT + " ").test(said);
+      const seen = !!(W.Faces && W.Faces.here > 0) || !!(W.Talk && W.Talk.seenWithin && W.Talk.seenWithin(20000)), was = S.offer; S.offer = null;
+      if (bare && !seen && !(was && was.id === id && Date.now() - was.t < 45000)) { S.offer = { id, t: Date.now() }; return { result: "مافيش حاجة اتفتحت: ده اسم اتقال بس، ومحدش باين قدامك. اسأليه في جملة قصيرة: «تحب أفتحلك " + (x ? x.name : "شاشة البرامج") + "؟»، ولو قال أيوه نادي open_app تاني." }; }
       if (id === "list" || !x || x.state !== "on") { go({ id: "apps" }, "tool"); return { result: id === "list" ? "شاشة البرامج ظهرت: قوليله يختار باللمس، في جملة قصيرة." : (x ? x.name + ": " + how(x) : "البرنامج ده مش على التابلت") + ". شاشة البرامج ظهرت قدامه: قوليله كده في جملة قصيرة." }; }
       soon(id, "tool", id === "youtube" ? String((a && a.find) || "").slice(0, 80) : ""); return { result: x.name + " هيفتح أول ما تخلصي جملتك: قوليها قصيرة (زي «حاضر، بفتحه أهو»)." };
     });

@@ -140,30 +140,8 @@
   const KIND = { animal: "حيوانات", fruit: "فاكهة", ride: "حاجات بنركبها", wear: "حاجات بنلبسها", food: "أكل", nature: "حاجات بره البيت", thing: "حاجات البيت" };
   const WAS = { animal: "كان حيوان", fruit: "كانت فاكهة", ride: "كانت حاجة بنركبها", wear: "كانت حاجة بنلبسها", food: "كانت حاجة بناكلها", nature: "كانت حاجة بنشوفها بره البيت", thing: "كانت حاجة من حاجات البيت" };
   // words of the answer beside its picture's own, the riddle, two hints
-  const RIDDLES = [
-    ["إيه الحاجة اللي ليها سنان ومابتعضش؟", "المشط", "مشط|مشاط|امشاط", "بنسرّح بيه شعرنا!"], ["لونها أخضر من بره وأحمر من جوه، وبناكلها في الصيف، تبقى إيه؟", "البطيخة", "", "جواها بذر أسود صغير!", "watermelon"],
-    ["حيوان رقبته طويلة أوي وبياكل من فوق الشجر، مين هو؟", "الزرافة", "زراف\\S*", "جلده أصفر وفيه بقع بني!"], ["بتعمل صوت مياو، وبتحب اللبن والسمك، مين هي؟", "القطة", "", "بتجري ورا الفار!", "cat"],
-    ["عنده خرطوم طويل وودان كبيرة، مين هو؟", "الفيل", "", "أكبر حيوان في الجنينة!", "elephant"], ["ملك الغابة وله شعر كتير حوالين وشه، مين هو؟", "الأسد", "", "صوته عالي: راااو!", "lion"],
-    ["بتنوّر بالنهار وتنام بالليل، وبتدفّينا كلنا، تبقى إيه؟", "الشمس", "", "لونها أصفر وفوق في السما!", "sun"], ["بيطلع بالليل في السما، مرة مدوّر ومرة رفيع زي الموزة، إيه هو؟", "القمر", "", "النجوم صحابه!", "moon"],
-    ["صفرا ومقوّسة، والقرد بيموت فيها، تبقى إيه؟", "الموزة", "", "بنقشّرها قبل ما ناكلها!", "banana"], ["بتطير وجناحاتها ملونة، وبتحب الورد، مين هي؟", "الفراشة", "", "كانت دودة وبقت بتطير!", "butterfly"],
-    ["بينط نط وبيحب الجزر وودانه طويلة، مين هو؟", "الأرنب", "", "ديله صغير زي الكورة القطن!", "rabbit"], ["بيصحّي الناس الصبح ويقول كوكو كوكو، مين هو؟", "الديك", "", "مراته الفرخة!", "rooster"],
-    ["بتدّينا اللبن وبتقول مووو، مين هي؟", "البقرة", "", "بتاكل برسيم في الغيط!", "cow"], ["بيحرس البيت وبيهز ديله لما يفرح، مين هو؟", "الكلب", "", "بيقول هو هو!", "dog"],
-    ["بتعوم في المية ومابتغرقش، ومالهاش رجلين، مين هي؟", "السمكة", "", "ليها زعانف وديل!", "fish"], ["بنفتحها لما الدنيا تمطر عشان مانتبلّش، تبقى إيه؟", "الشمسية", "", "بنمسكها فوق راسنا!", "umbrella"],
-    ["بنطفّي عليها الشمع في عيد الميلاد، تبقى إيه؟", "التورتة", "", "عليها كريمة وفراولة!", "cake"], ["بيمشي على قضبان وبيقول توت توت، إيه هو؟", "القطر", "", "وراه عربيات كتير!", "train"],
-    ["بتطير فوق السحاب وبتاخد الناس لبلاد بعيدة، تبقى إيه؟", "الطيارة", "", "ليها جناحين كبار!", "plane"], ["بيطلع القمر وتحته نار ودخان، إيه هو؟", "الصاروخ", "", "فيه رواد فضا!", "rocket"],
-    ["ليها عقارب ومابتلدغش، تبقى إيه؟", "الساعة", "", "بتقول تيك تاك!", "clock"], ["صغير وبيفتح الباب المقفول، إيه هو؟", "المفتاح", "", "بابا بيحطه في جيبه!", "key"],
-    ["بارد وحلو وبيسيح بسرعة لو ماكلتوش، إيه هو؟", "الآيس كريم", "", "بناكله في بسكوتة!", "icecream"], ["بيضا من بره وصفرا من جوه، والفرخة بتقعد عليها، تبقى إيه؟", "البيضة", "", "بناكلها في الفطار!", "egg"],
-    ["أخضر، بينط في المية، وبيقول كواك كواك، مين هو؟", "الضفدع", "", "بياكل الناموس بلسانه الطويل!", "frog"], ["بيحب الموز وبيتنطط على الشجر، مين هو؟", "القرد", "", "ديله طويل وبيقلّد الناس!", "monkey"],
-    ["بنلبسه في رجلينا قبل الجزمة، إيه هو؟", "الشراب", "", "بيدفّي صوابع رجلينا!", "sock"], ["حمرا وعليها نقط صغيرة، وحلوة مع الكريمة، تبقى إيه؟", "الفراولة", "", "شكلها زي القلب!", "strawberry"],
-    ["بننفخها وتطير لو سبناها، ولو اتشكّت تعمل بوم، تبقى إيه؟", "البالونة", "", "بنعلقها في عيد الميلاد!", "balloon"], ["كبير وفيه ناس كتير بيركبوا سوا، وليه سواق واحد، إيه هو؟", "الأتوبيس", "", "بيوصّلكم المدرسة!", "bus"],
-    ["ليها ورق أخضر وبنقعد في ضلها، والعصافير بتنام عليها، تبقى إيه؟", "الشجرة", "", "بتطلّع لنا الفاكهة!", "tree"], ["بتعيط من غير عينين وبتمشي من غير رجلين، تبقى إيه؟", "السحابة", "", "لونها أبيض وبتنزّل المطر!", "cloud"],
-    ["كل ما ناخد منها تكبر أكتر، تبقى إيه؟", "الحفرة", "حفر\\S*|خرم", "بنعملها في الرمل على البحر!"], ["بيبص لك ويعمل زيك بالظبط، ومايعرفش يتكلم، إيه هو؟", "المراية", "مرايه|مرايا|المرايه", "بنشوف فيها وشنا!"],
-    ["بنمسحه على السنان كل يوم الصبح وبالليل، ويعمل رغاوي، إيه هو؟", "معجون السنان", "معجون|المعجون|سنان|الفرشه|فرشه\\S*", "بيخلّي بقنا ريحته حلوة!"], ["له بيت على ضهره وبيمشي بالراحة أوي، مين هو؟", "السلحفة", "سلحف\\S*|سلاحف|ترسه", "سبق الأرنب في الحدوتة!"],
-    ["بتلف على رجلين الناس من غير ما تتعب، وبتلعب بيها الكورة، تبقى إيه؟", "الجزمة", "", "بنربطها برباط!", "shoe"], ["بيكتب كل حاجة ومابيعرفش يقرا، إيه هو؟", "القلم", "", "بنبريه لما سنّه يخلص!", "pencil"],
-    ["بنشوف بيها أحسن، وبتقعد على مناخيرنا، تبقى إيه؟", "النضارة", "", "ليها عينين من إزاز!", "glasses"], ["عنده ورق كتير ومش شجرة، وبيحكي حواديت ومش بيتكلم، إيه هو؟", "الكتاب", "", "بنقرا فيه قبل النوم!", "book"],
-    ["بيبني بيته في الشجر وبيغني الصبح بدري، مين هو؟", "العصفور", "", "بيقول صو صو!", "bird"], ["بتنوّر الأوضة لما ندوس على الزرار، تبقى إيه؟", "اللمبة", "", "بنطفيها قبل النوم!", "lamp"],
-    ["أبيض زي السكر، وبيتاكل مع السمك، وحباته كتير صغيرة، إيه هو؟", "الرز", "رز|ارز|الرز", "ماما بتطبخه في الحلة!"], ["بتجري وتجري ومالهاش رجلين، والسمك عايش جواها، تبقى إيه؟", "المية", "مايه|ميه|مياه|البحر|بحر|النيل|نيل|نهر", "بنشربها لما نعطش!"],
-  ];
+  // (build 100: the riddles are in riddles-w.js, and what was told or solved already in riddles.js: one memory for everybody who tells one, which outlives her updates)
+  const R = W.FaridaRiddles || null, RIDDLES = R ? R.rows : [];
   const PLACES = [["ورا الستارة", "ستاره|ستاير|ستاره\\S*"], ["تحت الترابيزة", "ترابيزه|طربيزه|طرابيزه|طاوله|سفره"], ["ورا الكنبة", "كنبه|انتريه|صالون|كنب"], ["ورا الباب", "باب"], ["تحت السرير", "سرير"], ["ورا الكرسي", "كرسي|كراسي|فوتيه"],
     ["تحت البطانية", "بطانيه|لحاف|غطا"], ["جنب المكتب", "مكتب"], ["ورا ماما", "ماما"], ["ورا المخدة", "مخده|مخدات"], ["في جيب بابا", "بابا|جيب"]];
   const DANGER = / (?:و|ف|ب)?(?:ال|بال|فال|عال|لل|ل)?(?:تلاجه|ديب فريزر|فريزر|غساله|فرن|بوتاجاز|مطبخ|حمام|بانيو|بلكونه|بلكون|شباك|شبابيك|سطوح|سطح|سخان|منور|سلم|سلالم|دولاب|درج|تلفزيون|شارع|جراج|جنينه|عربيه|اسانسير|سور|بير|بره)(?= )/, RETRY = 9000, TRIES = 3, ROUNDS = 3;
@@ -204,14 +182,14 @@
       look() { const s = this.parts(), v = [{}, {}]; s.forEach((p) => { v[0][p.k] = v[1][p.k] = p.a; }); for (const d of G.q.d) v[d.side][s[d.i].k] = d.v; const rings = G.q.got.map((i) => s[i].at); return { eyes: v.map((x) => ({ scene: G.q.sc, v: x, rings })), dots: [G.q.got.length, 3] }; },
     },
     riddle: {
-      title: "فزورة", can: () => true, face: true,
-      fresh() { G.q = { i: +fresh("r:", RIDDLES.map((r, i) => i).filter((i) => !RIDDLES[i][4] || pic(RIDDLES[i][4])), 1)[0] }; },
-      r: (q) => RIDDLES[(q || G.q).i], words(q) { const r = this.r(q), p = r[4] && pic(r[4]); return [r[2], p ? p.words : ""].filter(Boolean).join("|"); },
+      title: "فزورة", can: () => RIDDLES.length > 0, face: true,
+      fresh() { G.q = { i: R.riddle((r) => !r[4] || !!pic(r[4]), said) }; },
+      r: (q) => RIDDLES[(q || G.q).i], words(q) { return R.words(this.r(q)); },
       ask(first) { return join(say("riddle"), this.r()[0]); }, again(k, q) { return join(say("riddleNext"), this.r(q)[0]); },
-      answer(t) { if (!named([{ words: this.words() }], t).length) return null; right(this.words()); G.q.show = 1; return then(join(say("good"), this.r()[1] + "!")); },
+      answer(t) { if (!named([{ words: this.words() }], t).length) return null; R.solved(this.r()); right(this.words()); G.q.show = 1; return then(join(say("good"), this.r()[1] + "!")); },
       miss() { wrong(); return join(say("no"), this.hint()); },
       hint() { const r = this.r(), n = (G.q.h = (G.q.h || 0) + 1); S.hints++; const p = r[4] && pic(r[4]); if (n === 1) return join(say("think"), r[3]); if (n === 2 && p && p.shadow) { G.q.show = 2; return own("{بصي|بص|بصوا} على ") + (p.g ? "ضلها" : "ضله") + " في عينيا! يبقى إيه؟"; } return this.give(); },
-      give() { const r = this.r(); G.q.show = 1; return then(join(say("lost"), r[1] + "!")); },
+      give() { const r = this.r(); R.solved(r); G.q.show = 1; return then(join(say("lost"), r[1] + "!")); },
       look() { const r = this.r(), p = r[4]; return G.q.show && p ? { eyes: [0, 1].map(() => ({ cells: [{ p, dark: G.q.show === 2 ? 1 : 0 }] })) } : { eyes: null }; },
     },
     // build 97. He said (Dec 24, 10:45): «فلعبه استغمايه المفروض فريده تغمض عنيها عالتابلت (انيميشن) / لكن فالحقيقه الكاميرا شغاله و بترصد الاطفال فين استخبوا و تقولهم».
@@ -461,12 +439,12 @@
   function start(id, words) {
     if (words) said = flat(words);
     if (!GAMES[id] || !GAMES[id].can()) id = next(); if (!id) return "";
-    if (G && GAMES[G.id].over) GAMES[G.id].over(); const g0 = sex(), first = !G, m0 = G ? G.m0 : JSON.stringify(M); G = { id, g: g0, born: now(), at: now(), good: now(), first, m0, rounds: 0, q: {}, idle: 0, ask: false, cue: null, fx: null }; M.t[id] = now(); S.n++; S.last = id;
+    if (G && GAMES[G.id].over) GAMES[G.id].over(); const g0 = sex(), first = !G, m0 = G ? G.m0 : JSON.stringify(M), r0 = G ? G.r0 : R && R.mark(); G = { id, g: g0, born: now(), at: now(), good: now(), first, m0, r0, rounds: 0, q: {}, idle: 0, ask: false, cue: null, fx: null }; M.t[id] = now(); S.n++; S.last = id;
     GAMES[id].fresh(); const line = GAMES[id].ask(true); said = ""; live(); draw(); save(); return line;
   }
   /** the one played longest ago, never the last one */
   function next() { const last = G ? G.id : ORDER.slice().sort((a, b) => (M.t[b] || 0) - (M.t[a] || 0))[0], played = ORDER.some((id) => M.t[id]); return ORDER.filter((id) => GAMES[id].can() && !(played && id === last)).sort((a, b) => (M.t[a] || 0) - (M.t[b] || 0))[0] || ""; }
-  function end(why) { if (!G) return; const id = G.id; if (G.hid && G.first && G.m0) { M = JSON.parse(G.m0); S.n--; } G = null;   // (nobody had called her: it wasn't played)
+  function end(why) { if (!G) return; const id = G.id; if (G.hid && G.first && G.m0) { M = JSON.parse(G.m0); if (R) R.back(G.r0); S.n--; } G = null;   // (nobody had called her: it wasn't played)
     if (GAMES[id].over) GAMES[id].over();
     clearInterval(timer); timer = 0; draw(); save(); try { W.FaridaDiag && W.FaridaDiag.log && W.FaridaDiag.log("game over: " + id + " (" + why + ")"); } catch (e) {} if (X.onEnd) X.onEnd(why); }
   function live() { if (!timer && W.setInterval) timer = W.setInterval(() => { try { tick(); } catch (e) { W.FaridaDiag && W.FaridaDiag.add && W.FaridaDiag.add("games", e); } }, 250); }
@@ -480,6 +458,7 @@
     if (near && w.length <= 5 && (ANYOF.test(t) || YES.test(t)) && !NO.test(t)) { offered = 0; return start(next()); }
     if (W.FaridaSure && W.FaridaSure.play && W.FaridaSure.play(t, w)) return start(next());
     const P = W.FaridaPals, id = P && P.agreed ? P.agreed(t) : ""; if (id && id !== "song") return start(id === "next" ? next() : id);   // a child says yes to what she called with (pals.js)
+    if (GAMES.riddle.can() && R.offers(t) === "riddle") return start("riddle");   // build 100: Google offered one by itself («أقولك فزورة؟»), and «قولي»، «آه» or «كمان واحدة» had it make one up: always the comb
     if (P && P.friend && P.friend() && /^ (?:(?:يا|فريده|انا|احنا|طب) )*(?:زهقان\S*|زهقت|زهقنا)(?: (?:اوي|قوي|يا|فريده|خالص|جدا|كده|بجد))* $/.test(t)) { offered = now(); return say("bored"); }   // a bored child: which game?, not a talk about it
     return null;
   }
@@ -510,7 +489,7 @@
   /** a thing's name that isn't the answer («الدبدوب»): a wrong guess. «بتحبيني؟», «تعالي هنا» are talk */
   const VERBS = /^(?:(?:ب[تين]|ه[تين]|ما?[بتي])\S{2,}|\S+(?:ني|تي|لي|ها|تها|ته)|تعالي|روحي|استني|شوف|شوفي|جعان\S*|عطشان\S*|زهقان\S*|حلو\S*|وحش\S*|كبير\S*|صغير\S*|كتير|شويه|بره|هناك|اهو|اهي|لسه|تاني|يلا|ياه|واو|الله)$/;
   function thing(w, t) {
-    if (pics().some((p) => has(p.words, t)) || RIDDLES.some((r) => r[2] && has(r[2], t)) || sc().some((s) => s.parts.some((p) => has(p.words, t)))) return true;
+    if (pics().some((p) => has(p.words, t)) || RIDDLES.some((r, i) => (G.id === "riddle" ? !r[5] : i < 43) && R.is(r, t)) || sc().some((s) => s.parts.some((p) => has(p.words, t)))) return true;
     return w.length === 1 && t.trim().split(" ").length <= 3 && w[0].length > 2 && (/^(?:ال|لل)\S{2,}/.test(w[0]) || !VERBS.test(w[0]));   // (a word she doesn't know: only alone; «الأهلي كسب»، «فين الريموت» are talk)
   }
   /** the question again */
@@ -518,9 +497,9 @@
   /** the child talks of something else: a friend's answer, and back to the game */
   const back = (asked) => ({ line: "(إنتوا في نص لعبة «" + GAMES[G.id].title + "» على شاشتك، والتابلت هو اللي بيحكم فيها. ردّي على الكلام ده بجملة قصيرة مرحة" + (asked ? "، واسألي: نلعبها تاني ولا لعبة غيرها؟" : "، ورجّعي" + gx("{ها|ه|هم}", G.g) + " للعبة.") + " ماتقوليش الإجابة وماتناديش أداة.)\n\n" });
 
-  const TIME = /^(?:at|idle|run|runAt|good|notes|hid)$/, snap = () => JSON.stringify([G, M, seed], (k, v) => (TIME.test(k) ? undefined : v));   // (what isn't put back: the clock, and a round of the camera that is on)
+  const TIME = /^(?:at|idle|run|runAt|good|notes|hid)$/, snap = () => JSON.stringify([G, M, seed, R && R.mark()], (k, v) => (TIME.test(k) ? undefined : v));   // (what isn't put back: the clock, and a round of the camera that is on)
   function putBack(was) {
-    const o = JSON.parse(was); M = o[1]; seed = o[2]; if (G && GAMES[G.id].over && !(o[0] && o[0].id === G.id)) GAMES[G.id].over(); if (!o[0]) { G = null; clearInterval(timer); timer = 0; return; }
+    const o = JSON.parse(was); M = o[1]; seed = o[2]; if (R) R.back(o[3]); if (G && GAMES[G.id].over && !(o[0] && o[0].id === G.id)) GAMES[G.id].over(); if (!o[0]) { G = null; clearInterval(timer); timer = 0; return; }
     if (!G || G.id !== o[0].id) G = Object.assign(o[0], { at: now(), good: now(), idle: 0 }); else { for (const k of Object.keys(G)) if (!TIME.test(k)) delete G[k]; Object.assign(G, o[0]); } live();
   }
   function hear(txt, u) {

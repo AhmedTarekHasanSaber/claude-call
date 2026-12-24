@@ -170,8 +170,9 @@ class Book(unittest.TestCase):
         self.assertIn("wait", l); self.assertIn("unfit", l); self.assertNotIn("known", l); self.assertNotIn("d", w.v.known())
 
     def test_a_lesson_is_one_talk_and_puts_right_what_was_wrong(self):
-        w = World(19); w.person("a"); w.person("x"); self.assertEqual([w.saw("a", lesson=True) for _ in range(3)], ["wait", "wait", "known"])
-        w = World(19); w.person("a"); w.person("x"); w.saw("a", "x"); w.saw("a", "x"); w.later(400); self.assertEqual([w.saw("a", lesson=True) for _ in range(3)], ["wait", "wait", "known"])   # (what waited from before isn't counted)
+        w = World(19); w.person("a"); w.person("x"); self.assertEqual([w.saw("a", lesson=True) for _ in range(2)], ["wait", "known"]); self.assertEqual((w.v.known(), w.v.size("a")), (["a"], 2)); self.assertEqual(w.told("a", talk="z")["j"][0][0], "a")   # (build 100: the words he asked with and one good answer)
+        w = World(19); w.person("a"); self.assertEqual([w.saw("a", sec=1.4, lesson=True) for _ in range(5)][:4], ["wait", "wait", "wait", "known"])   # (short answers: as many as it takes)
+        w = World(19); w.person("a"); w.person("x"); w.saw("a", "x"); w.saw("a", "x"); w.later(400); self.assertEqual([w.saw("a", lesson=True) for _ in range(2)], ["wait", "known"])   # (what waited from before isn't counted)
         w = World(19); w.person("a"); w.person("x"); w.teach("a", n="x", k=4); l = [w.saw("a", lesson=True) for _ in range(3)]; self.assertEqual(l, ["not his", "not his", "again"]); self.assertEqual(w.told("a")["j"][0][0], "a")
         w = World(19); w.person("a"); w.person("x"); w.teach("a", n="x", k=6); l = [w.saw("a", lesson=True) for _ in range(5)]; self.assertEqual(l, ["not his"] * 4 + ["again"]); self.assertEqual(w.told("a")["j"][0][0], "a")   # (she had talked beside him so often that it seemed his: five)
         w = World(19); w.person("a"); w.person("x"); w.teach("a", n="x", k=4); self.assertEqual((w.saw("a", "x", lesson="new"), w.v.size("a")), ("his", 4)); self.assertEqual((w.saw("a", "x", lesson=True), w.v.size("a")), ("more", 5))   # (the one whose voice it is talks beside him: nothing more of hers for him)
@@ -179,9 +180,19 @@ class Book(unittest.TestCase):
     def test_a_sister_who_answers_for_him_in_his_lesson(self):
         w = World(24); [w.person(p) for p in "abc"]; w.teach("b", k=5); [w.saw("b") for _ in range(3)]; w.later(400)
         self.assertEqual([w.saw("a", "b", lesson=True) for _ in range(3)], ["wait", "wait", "other"]); self.assertEqual((w.v.whose, w.v.known()), ("b", ["b"]))
-        self.assertEqual([w.saw("a", lesson=True) for _ in range(3)], ["wait", "wait", "known"])   # now he speaks himself
+        self.assertEqual([w.saw("a", lesson=True) for _ in range(2)], ["wait", "known"])   # now he speaks himself
         [w.saw("a") for _ in range(3)]; was = w.v.print("a"); l = [w.saw("a", "c", lesson="new") for _ in range(4)]; self.assertEqual(set(l), {"not his"}); self.assertEqual(was, w.v.print("a"))   # his print has proved right: one hoarse turn and a visitor who chats don't take it away
         self.assertEqual(w.saw("a", "c", lesson="new"), "again")   # … five of five in his own lesson do: then it was never his
+
+    def test_several_faces_there_and_the_kind_of_the_voice_says_whose_it_is(self):
+        """build 100: his house, where two of them mostly stand there and only 2 of 30 turns taught her anything"""
+        w = World(41); w.person("dad", kid=-.6); w.person("mum", kid=-.6); w.person("a", kid=.6); w.person("b", kid=.6); of = lambda n, hz, kind, *o: w.v.sole(w.say(n, .1), 3.0, hz, kind, o); K, M, F = "kid", "man", "woman"
+        self.assertGreater(V.child(w.say("a", .1)), .5); self.assertLess(V.child(w.say("dad", .1)), -.5)
+        self.assertTrue(of("dad", 120, M, ("a", K))); self.assertTrue(of("a", 260, K, ("dad", M), ("mum", F))); self.assertTrue(of("mum", 220, F, ("a", K), ("dad", M)))
+        for n, hz, kind, o, why in (("a", 260, M, [("dad", K)], "a child's voice isn't the man's"), ("dad", 120, K, [("a", M)], "nor a man's the child's"), ("a", 260, K, [("b", K)], "two children"), ("dad", 120, M, [("a", K), ("g", "")], "somebody of whom nobody said what he is"), ("dad", 120, M, [("g", "old")], "a grown-up, man or woman"),
+                                    ("dad", 0, M, [("a", K)], "no tone in it"), ("mum", 150, F, [("dad", M)], "a woman as deep as a man"), ("a", 150, K, [("dad", M)], "a child as deep as a man"), ("dad", 120, "", [("a", K)], "nobody said what he is himself")): self.assertFalse(of(n, hz, kind, *o), why)
+        w.teach("b", k=6); self.assertTrue(of("a", 260, K, ("b", K)), "her sister's voice is known, and this isn't it"); self.assertFalse(of("b", 260, K, ("a", K)), "the sister's own")
+        t = w.told("a", 3.0, "t", "1"); self.assertEqual(w.v.mine("a", "t", "1", w.t, K, others=[("dad", M), ("c", K)]), "both"); self.assertEqual(w.v.mine("a", "t", "1", w.t, K, others=[("b", K)]), "wait")   # (both: it may still be told rightly)
 
     def test_a_voice_given_to_the_wrong_face_goes_to_its_owner(self):
         w = World(22); w.person("a"); w.person("b"); w.teach("a", n="b", k=5); self.assertEqual(w.told("b")["j"][0][0], "a")   # b talked from beside a: her voice carries a's name

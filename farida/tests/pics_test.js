@@ -8,7 +8,7 @@ const WANT = { animal: "cat dog lion elephant rabbit duck rooster cow monkey fis
   ride: "car train plane boat rocket bike bus", thing: "ball umbrella clock key book glasses pencil cup phone lamp balloon", nature: "sun moon star flower tree cloud", wear: "shoe hat sock dress" };
 
 // ======== the file: loads anywhere (no page), keeps to its rules
-const c = vm.createContext({ console, Intl, localStorage: { getItem: () => null, setItem() {} } }); c.window = c; for (const f of ["looks.js", "sure.js", "game-pics.js"]) vm.runInContext(src(f), c, { filename: f });
+const c = vm.createContext({ console, Intl, localStorage: { getItem: () => null, setItem() {} } }); c.window = c; for (const f of ["looks.js", "riddles-w.js", "riddles.js", "sure.js", "game-pics.js"]) vm.runInContext(src(f), c, { filename: f });
 const P = c.FaridaPics, S = c.FaridaSure, flat = c.FaridaLooks.flat, code = src("game-pics.js").replace(/^\s*\/\/.*$/gm, "");
 for (const [re, t] of [[/\bk\.[uWHf]\b/, "the page (k.u / W / H / f)"], [/Math\.random|Date\.now|performance\./, "chance or the time"], [/set(?:Timeout|Interval)|requestAnimationFrame/, "a timer"], [/(?:fill|stroke)Text|\.font\b/, "letters"], [/roundRect|createConicGradient|\bfilter\b/, "what the tablet's WebView has not"],
   [/fetch\(|new Image|https?:|data:/, "something from outside"], [/\p{Extended_Pictographic}/u, "an emoji"], [/\?\?=|\|\|=|&&=|replaceAll|structuredClone|hasOwn\(|[^kK]\.at\(-/, "newer than ES2020"]]) ok(!re.test(code), "the file uses " + t + ": " + (code.match(re) || [""])[0]);

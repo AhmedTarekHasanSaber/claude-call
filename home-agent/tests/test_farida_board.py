@@ -44,5 +44,20 @@ class Board(unittest.TestCase):
         B.add("star", "سر", self.t(2026, 12, 24, 10)); B.set_name("اسم")
         c = B.counts(); self.assertNotIn("سر", c); self.assertNotIn("اسم", c)
 
+    def test_a_star_won_in_a_game(self):   # build 100: his own word (Dec 24, 22:15) is the one way in that isn't his phone
+        now = self.t(2026, 12, 24, 17); B.set_name("منة")
+        self.assertEqual(B.earn("read", ["منه الله", "نونة"], now)[0], "added"); v = B.get(now); self.assertEqual((v["star"], v["items"][0]["by"], v["items"][0]["why"]), (1, "read", B.GAMES["read"]))
+        self.assertEqual(B.earn("read", ["منة"], now + 20)[0], "added"); self.assertEqual(B.get(now)["star"], 1)   # asked again, its answer was lost: one star
+        self.assertEqual(B.earn("read", ["سلمى"], now + 100)[0], "other"); self.assertEqual(B.earn("read", [], now + 100)[0], "other"); self.assertEqual(B.get(now)["star"], 1)
+        for i in range(1, 7): how = B.earn("read", ["مِنّة"], now + 300 * i)[0]
+        self.assertEqual((how, B.get(now)["star"]), ("enough", B.EARN_DAY)); self.assertEqual(B.earn("read", ["منة"], now + 86400)[0], "added")   # tomorrow again
+        with self.assertRaises(ValueError): B.earn("other", ["منة"], now)
+        B.set_name(""); self.assertEqual(B.earn("read", [], self.t(2026, 12, 27, 9))[0], "other"); self.assertEqual(B.earn("read", ["", "سلمى"], self.t(2026, 12, 27, 9))[0], "added"); self.assertEqual(B.get(self.t(2026, 12, 27, 9, 1))["star"], 1)   # a board with no name: whoever of the house plays, never a face nobody knows; a new week
+
+    def test_the_count_is_of_what_is_there(self):   # Dec 24, 21:29: «الاعداد فيها مش مظبوطه عشان بتعد اللي اتمسح»
+        now = self.t(2026, 12, 24, 10); ids = [B.add(k, "سبب", now + i)["items"][-1]["id"] for i, k in enumerate(("star", "star", "x", "star", "x"))]
+        for i in (0, 2): B.delete(ids[i], now + 30)
+        v = B.get(now + 60); self.assertEqual((v["star"], v["x"], len(v["items"])), (2, 1, 3)); self.assertEqual({x["id"] for x in v["items"]}, {ids[1], ids[3], ids[4]})
+
 
 if __name__ == "__main__": unittest.main()

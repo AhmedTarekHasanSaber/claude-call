@@ -1,0 +1,226 @@
+# The stars board's sentences in Farida's own voice, ready before anybody touches them (Dec 24, he said: «لما بنضغط عالنجوم او الاكس فالتابلت
+# تبقي اسرع فشرح السبب»). A tap used to wake a talk and ask Google for the sentence: her voice came 2-3 s later and the tap's own knock cut it. Now the
+# house asks for each sentence ONCE, when he puts the star: one short session with Google, the voice she has on the tablet, the words heard again by the
+# house's own ears, packed small, kept beside the board. The tablet fetches it and says it the moment it is touched (board.js, talk.js sayReady).
+#  - nothing new leaves the house: the same sentence went to Google at every tap before; now it goes once;
+#  - the NVMe first: one file of ~45 KB a star, written once, gone with its star;
+#  - the child's name and the reasons are in no log, no -diag line, no file name: counts only;
+#  - only the voice he chose (Dec 23 «Farida 1 phone / افضل»): another one needs his word. Without it the tablet asks live, as before.
+import audioop, base64, difflib, hashlib, json, os, re, socket, subprocess, threading, time, urllib.parse
+
+import farida_board, live_bench
+
+DIR = os.environ.get("FARIDA_SAY", "/data/farida_say")
+MODEL = "gemini-2.5-flash-native-audio-preview-09-2025"
+VER, RATE = "1", 24000
+TAKES, DAY_MAX = 3, 150
+LATER = (75, 300, 900, 3600)              # a sentence that wouldn't come: tried again after so many seconds
+SLOW, FAST = .19, .06                     # her voice says a letter in .10-.12 s (measured: 8 sentences)
+GOOD, FAIR = .75, .62                     # how alike what was heard is to what was asked: the house's small ears gave .88-.97 for 8 right ones
+SYSTEM = ("إنتي فريدة، بنت مصرية صوتها مرح ودافي. شغلك دلوقتي إنك تقولي بصوتك الكلام اللي بين القوسين «» زي ما هو بالظبط، من أوله لآخره، "
+          "من غير ما تزودي كلمة أو تنقصي كلمة، ومن غير ما تردي عليه. اتكلمي مصري.")
+GAP = 8   # seconds between two sentences: her ears at home hear every one of them, and they hear her name first
+_st = {"lock": threading.Lock(), "wake": threading.Event(), "conf": None, "heard": None, "diag": None, "busy": None, "have": None, "tries": {}, "made": 0, "bad": 0, "why": "", "day": "", "n": 0, "ms": 0}
+
+
+def setup(conf=None, heard=None, diag=None, busy=None):
+    """conf() -> her settings ({key, voice}); heard(pcm 16 kHz) -> the words the house's ears wrote, None = they aren't up; diag(line); busy() -> not now (a meeting)"""
+    _st.update(conf=conf, heard=heard, diag=diag, busy=busy)
+
+
+# ---- the sentence. The reason comes first (that is what the child touched it for), her name at the end
+_BECAUSE = re.compile(r"^(?:و)?(?:عشان|علشان|لأن|لان|لإن|لأنها|لانها|لإنها|بسبب|السبب)(?:\s+(?:إن|ان|أن|إنها|انها|أنها))?[\s:،,]+")
+_NONE = re.compile(r"^(?:من غير سبب|بدون سبب|مفيش سبب|كده|كدا)?$")
+
+
+def reason(why):
+    t = " ".join(re.sub(r"[«»\"“”()\[\]<>]", " ", str(why or "")).split()).strip(" .،,!؟?؛;:-")
+    t = _BECAUSE.sub("", t + " ").strip()
+    return "" if _NONE.match(t) else t
+
+
+def line(x, name=""):
+    """what she says of one star / X"""
+    why, n = reason(x.get("why")), " يا " + str(name).strip() if str(name or "").strip() else ""
+    if x.get("by") == "read": return f"النجمة دي كسبتيها بنفسك: جاوبتي عشر أسئلة صح، خمسة عربي وخمسة إنجليزي. شاطرة أوي{n}!"   # (won in the reading game)
+    if x.get("k") == "star":
+        return f"النجمة دي عشان {why}. كان موقف حلو أوي، برافو عليكي{n}!" if why else f"النجمة دي من بابا ليكي{n}. برافو عليكي!"
+    return f"الإكس دي عشان {why}. كان موقف مش حلو، والمرة الجاية هتعملي أحسن{n}، صح؟" if why else f"الإكس دي بابا اللي حطها{n}. المرة الجاية هتعملي أحسن، صح؟"
+
+
+def _voice():
+    c = (_st["conf"]() if _st["conf"] else None) or {}
+    return str(c.get("key") or ""), str(c.get("voice") or "Kore")
+
+
+def key(text, voice): return hashlib.sha256(f"{VER}|{MODEL}|{voice}|{text}".encode()).hexdigest()[:16]
+
+
+# ---- what is there
+def _have():
+    if _st["have"] is None:
+        try: _st["have"] = {n[:-4] for n in os.listdir(DIR) if re.fullmatch(r"[0-9a-f]{16}\.ogg", n)}
+        except OSError: _st["have"] = set()
+    return _st["have"]
+
+
+def sound(k):
+    """GET /farida/board/<key>.ogg -> its bytes, or None"""
+    if not re.fullmatch(r"[0-9a-f]{16}", str(k or "")) or k not in _have(): return None
+    try:
+        with open(os.path.join(DIR, k + ".ogg"), "rb") as f: return f.read()
+    except OSError: _st["have"] = None; return None
+
+
+def view(v):
+    """the board for the tablet: each star / X with the words she says of it (t) and, once they are ready, their sound (s)"""
+    voice, have = _voice()[1], _have(); out = dict(v, items=[])
+    for x in v.get("items") or []:
+        t = line(x, v.get("name")); k = key(t, voice); out["items"].append(dict(x, t=t, **({"s": k} if k in have else {})))
+    return out
+
+
+def _want():
+    """{key: sentence} of the board as it is now, the newest star first"""
+    v, voice = farida_board.get(), _voice()[1]
+    return {key(t, voice): t for t in (line(x, v.get("name")) for x in reversed(v["items"]))}
+
+
+# ---- one sentence from Google
+def asks(text):
+    star = text.startswith("النجمة")
+    return [f"بتفكّري بنوتة صغيرة بحاجة {'حلوة' if star else 'مش حلوة'} عملتها، قوليها {'بفرحة وحنية' if star else 'بحنية وهدوء'}: «{text}»",
+            f"قولي بصوتك الجملة دي زي ما هي، {'بفرحة' if star else 'بحنية'}: «{text}»",
+            f"اقري الجملة دي بصوت دافي وواضح زي ما هي بالظبط: «{text}»"]
+
+
+class Later(Exception):
+    """not now (the line, Google's limit): nothing is wrong with the sentence"""
+
+
+def session(k, voice, ask, connect=None, limit=45):
+    """→ her sound (24 kHz, 16 bit). A line that breaks or a limit = Later"""
+    snd, t0, ws = bytearray(), time.time(), None
+    try:
+        ws = (connect or (lambda: live_bench.WS(live_bench.HOST, live_bench.PATH % "v1beta" + urllib.parse.quote(k, safe=""))))()
+        ws.send({"setup": {"model": "models/" + MODEL, "generationConfig": {"responseModalities": ["AUDIO"], "thinkingConfig": {"thinkingBudget": 0},
+                                                                             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}},
+                           "systemInstruction": {"parts": [{"text": SYSTEM}]}, "realtimeInputConfig": {"automaticActivityDetection": {"disabled": True}}}})
+        while time.time() - t0 < limit:
+            try: raw = ws.recv(1.0)
+            except (socket.timeout, TimeoutError): continue
+            if raw is None: raise Later(ws.closed or "closed")
+            m = json.loads(raw)
+            if "setupComplete" in m:
+                ws.send({"clientContent": {"turns": [{"role": "user", "parts": [{"text": ask}]}], "turnComplete": True}}); continue
+            sc = m.get("serverContent") or {}
+            for p in (sc.get("modelTurn") or {}).get("parts") or []:
+                d = (p.get("inlineData") or {}).get("data")
+                if d: snd += base64.b64decode(d)
+            if sc.get("generationComplete") or sc.get("turnComplete"): return bytes(snd)   # (whole: Google says «the turn is over» only when it thinks it was heard)
+        raise Later("too slow")
+    except Later: raise
+    except Exception as e: raise Later(type(e).__name__)   # (never the words of the error: its address holds the key)
+    finally:
+        if ws is not None: ws.close()
+
+
+# ---- is it whole, is it what was asked?
+def trim(pcm):
+    """the quiet before her first sound and after her last one is cut (30 ms and 120 ms of it stay)"""
+    w = RATE // 100 * 2; n = len(pcm) // w; hot = [i for i in range(n) if audioop.max(pcm[i * w:(i + 1) * w], 2) > 330]   # (-40 dB)
+    return pcm[max(0, hot[0] - 3) * w:min(n, hot[-1] + 13) * w] if hot else b""
+
+
+_letters = lambda t: len(re.findall(r"[\u0621-\u064A0-9A-Za-z]", t))
+
+
+def plain(t):
+    t = re.sub(r"[\u064B-\u0652\u0640]", "", str(t or "")); t = re.sub(r"[أإآٱ]", "ا", t).replace("ة", "ه").replace("ى", "ي").replace("ؤ", "و").replace("ئ", "ي")
+    return "".join(re.findall(r"[\u0621-\u064A0-9a-z]+", t.lower()))
+
+
+def alike(a, b): return difflib.SequenceMatcher(None, plain(a), plain(b), autojunk=False).ratio()
+
+
+def judge(text, pcm):
+    """→ (how good 0..1, why not). Long enough for its letters and no longer; then what the house's ears write of it"""
+    sec, n = len(pcm) / 2 / RATE, max(1, _letters(text))
+    if sec < .8: return 0, "no sound"
+    if not FAST <= sec / n <= SLOW: return 0, "too short" if sec / n < FAST else "too long"
+    try: heard = _st["heard"](audioop.ratecv(pcm, 2, 1, RATE, 16000, None)[0]) if _st["heard"] else None
+    except Exception: heard = None
+    if heard is None: return GOOD, ""   # (her ears at home aren't up: her line says what it is told, 8 of 8; its length is right)
+    r = alike(text, heard); return r, "" if r >= GOOD else "other words"
+
+
+def pack(pcm):
+    """small enough for the Wi-Fi: Ogg Opus as her other kept sentences are (AAC where this ffmpeg has no Opus); through pipes, nothing on the disk"""
+    for c in (["-c:a", "libopus", "-b:a", "48k", "-f", "ogg"], ["-c:a", "libvorbis", "-q:a", "4", "-f", "ogg"], ["-c:a", "aac", "-b:a", "64k", "-f", "adts"]):
+        try: r = subprocess.run(["nice", "-n", "12", "ffmpeg", "-v", "error", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", "pipe:0", *c, "pipe:1"], input=pcm, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60)
+        except Exception: continue
+        if r.returncode == 0 and len(r.stdout) > 1000: return r.stdout
+    return b""
+
+
+def make(text, k, voice, connect=None):
+    """one sentence, at most TAKES times over: the first good one, else the best fair one → bytes, or b"" (and _st["why"])"""
+    best = (0, b"")
+    for ask in asks(text)[:TAKES]:
+        pcm = trim(session(k, voice, ask, connect)); g, why = judge(text, pcm); _st["why"] = why
+        if g >= GOOD: return pack(pcm)
+        if g > best[0]: best = (g, pcm)
+    return pack(best[1]) if best[0] >= FAIR else b""
+
+
+def _keep(k, b):
+    os.makedirs(DIR, mode=0o700, exist_ok=True); tmp = os.path.join(DIR, k + ".new")
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f: f.write(b)
+    os.replace(tmp, os.path.join(DIR, k + ".ogg")); _have().add(k)
+
+
+def once(connect=None, now=None):
+    """the sounds of stars that are gone go; one that is missing is made. → seconds till there is something to do again (None = till the board changes)"""
+    now = time.time() if now is None else now; want = _want(); have = _have()
+    for k in list(have - set(want)):
+        try: os.remove(os.path.join(DIR, k + ".ogg"))
+        except OSError: pass
+        have.discard(k)
+    for k in list(_st["tries"]):
+        if k not in want: del _st["tries"][k]
+    gk, voice = _voice(); todo = [k for k in want if k not in have]
+    if not todo or not gk: return None
+    try:
+        if _st["busy"] and _st["busy"](): return 120   # (a meeting: not a session with Google, not a decode in her ears)
+    except Exception: pass
+    day = time.strftime("%F", time.localtime(now))
+    if _st["day"] != day: _st["day"], _st["n"] = day, 0
+    ready = [k for k in todo if _st["tries"].get(k, (0, 0))[1] <= now]
+    if ready and _st["n"] < DAY_MAX:
+        k = ready[0]; _st["n"] += 1; t0 = time.time(); b, why = b"", ""
+        try: b = make(want[k], gk, voice, connect); why = "" if b else _st["why"] or "no sound"
+        except Later as e: why = "later: " + re.sub(r"[^\w .:-]", "", str(e))[:40]
+        if b:
+            _keep(k, b); _st["tries"].pop(k, None); _st["made"] += 1; _st["ms"] = int((time.time() - t0) * 1000); _st["why"] = ""
+        else:
+            n = _st["tries"].get(k, (0, 0))[0]; _st["tries"][k] = (n + 1, now + LATER[min(n, len(LATER) - 1)]); _st["bad"] += 1; _st["why"] = why
+        if _st["diag"]: _st["diag"](f"farida say: a sentence of the board {'is ready' if b else 'did not come (' + why + ')'} ({time.time() - t0:.0f} s); {counts()}")
+        return GAP if len(ready) > 1 or not b else (None if len(todo) == 1 else 60)   # (the review: back to back, a whole board of them kept her name's ears busy for minutes)
+    if _st["n"] >= DAY_MAX: return 3600
+    return max(1, min(_st["tries"][k][1] for k in todo if k in _st["tries"]) - now)
+
+
+def kick(): _st["wake"].set()
+
+
+def loop():
+    time.sleep(45)   # (after the start's rush)
+    while True:
+        try: w = once()
+        except Exception as e: w = 600; _st["why"] = type(e).__name__
+        _st["wake"].wait(1800 if w is None else w); _st["wake"].clear()
+
+
+def counts():
+    """for `house farida board` and the diag: counts only"""
+    want, have = _want(), _have(); return f"her sentences: {sum(1 for k in want if k in have)} of {len(want)} ready, made {_st['made']}, failed {_st['bad']}" + (f" (last: {_st['why']})" if _st["why"] else "") + (f", {_st['ms']} ms the last" if _st["ms"] else "")

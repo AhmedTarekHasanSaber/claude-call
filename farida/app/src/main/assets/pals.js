@@ -26,7 +26,7 @@
     day: ["إيه ده! #! {وحشتيني|وحشتني|وحشتوني} أوي! {احكيلي عملتي|احكيلي عملت|احكولي عملتوا} إيه النهارده؟", "# {جت|جه|جم}! أنا مستنيا{كي|ك|كم} من بدري! إيه أحلى حاجة حصلت النهارده؟"],
     riddle: ["#! عندي فزورة محدش عرف يحلها، {تيجي تجربي|تيجي تجرب|تيجوا تجربوا}؟", "يا #، أنا محتارة في فزورة صعبة أوي! {تساعديني|تساعدني|تساعدوني}؟"],
     secret: ["{قربي مني|قرب مني|قربوا مني} يا #، عندي سر صغير! {عايزة تعرفيه|عايز تعرفه|عايزين تعرفوه}؟", "هششش يا #! في سر محدش يعرفه غيري! أقوله{ولك|ولك|ولكم}؟"],
-    story: ["#! جاتلي حدوتة جديدة وحلوة أوي، {تيجي تسمعيها|تيجي تسمعها|تيجوا تسمعوها}؟", "يا #! {عارفة|عارف|عارفين} إيه اللي حصل للأرنب النهارده؟ {تعالي أحكيلك|تعالى أحكيلك|تعالوا أحكيلكم}!"],
+    story: ["#! جاتلي حدوتة جديدة وحلوة أوي، {تيجي تسمعيها|تيجي تسمعها|تيجوا تسمعوها}؟", "يا #! {عارفة|عارف|عارفين} إيه اللي حصل النهارده في بلد الحواديت؟ {تعالي أحكيلك|تعالى أحكيلك|تعالوا أحكيلكم}!"],
     draw: ["#! الألوان مستنيا{كي|ك|كم}! {تيجي|تيجي|تيجوا} نرسم حاجة حلوة سوا؟", "يا #، نفسي أرسم {معاكي|معاك|معاكم}! نرسم إيه النهارده؟"],
     miss: ["إيه ده! #! أنا كنت لسه بفكر {فيكي|فيك|فيكم}! {وحشتيني|وحشتني|وحشتوني} أوي، {عاملة|عامل|عاملين} إيه؟", "#! {ماشية|ماشي|ماشيين} كده من غير ما {تسلمي|تسلم|تسلموا} عليا؟ {تعالي ارغي|تعالى ارغي|تعالوا ارغوا} معايا شوية!",
       "يا # يا {حبيبتي|حبيبي|حبايبي}! البيت من غير{ك|ك|كم} وحش أوي! {كنتي|كنت|كنتوا} فين كل ده؟"],
@@ -45,13 +45,13 @@
   // ask, when it came back empty (8 of 8 good too), go = what to do when the child says yes (without it she asked «أحكيهالك؟» about the story)
   const THEMES = [
     { k: "play", en: "you are bored alone and want to play together", ar: "زهقانة لوحدك وعايزة تلعبي {معاها|معاه|معاهم}", go: "اسألي{ها|ه|هم} تلعبوا إيه سوا، في جملة قصيرة مرحة", game: "next" },
-    { k: "secret", en: "you have a little secret to tell", ar: "عندك سر صغير عايزة {تقوليهولها|تقوليهوله|تقوليهولهم}", go: "قولي{لها|له|لهم} السر الصغير اللي في بالك دلوقتي في جملة كاملة، وبعده سؤال واحد خفيف" },
+    { k: "secret", en: "you have a little secret to tell", ar: "عندك سر صغير عايزة {تقوليهولها|تقوليهوله|تقوليهولهم}", go: () => { const x = book("secret"); return "قولي{لها|له|لهم} " + (x ? "سرّك ده دلوقتي بطريقتك في جملة كاملة: " + x + "، وبعده" : "السر الصغير اللي في بالك دلوقتي في جملة كاملة، وبعده") + " سؤال واحد خفيف"; } },
     { k: "rps", en: "you want to play rock paper scissors together", ar: "عايزة تلعبي {معاها|معاه|معاهم} حجرة ورقة مقص", go: "نادي play بـ game rps دلوقتي من غير ما تقولي اختيارك", need: () => !!W.Rps, game: "rps" },
     { k: "spot", en: "you hid three differences between two pictures in your eyes and want them found", ar: "خبيتي تلات اختلافات بين صورتين في عينيكي وعايزة{ها تطلعهم|ه يطلعهم|هم يطلعوهم}", go: "نادي play بـ game spot دلوقتي", need: () => can("spot"), game: "spot" },
     { k: "hide", en: "you want to play hide and seek: they hide in the room and you guess where", ar: "عايزة تلعبوا استغماية: {تستخبي هي|يستخبى هو|يستخبوا هم} وإنتي تخمّني", go: "نادي play بـ game hide_seek دلوقتي", need: () => can("hide"), game: "hide" },
     { k: "day", en: "you want to know what happened in their day", ar: "عايزة تعرفي {عملت|عمل|عملوا} إيه النهارده" },
-    { k: "riddle", en: "you have a riddle and wonder if they can solve it", ar: "عندك فزورة ومش عارفة {هتقدر تحلها|هيقدر يحلها|هيقدروا يحلوها} ولا لأ", go: "قولي الفزورة دلوقتي على طول في جملة كاملة، واستني {إجابتها|إجابته|إجابتهم}", game: "riddle" },
-    { k: "story", en: "you have a new story to tell", ar: "عندك حدوتة جديدة وعايزة تحكيها{لها|له|لهم}", go: "احكي الحدوتة دلوقتي من أولها لآخرها في خمس ست جمل، من غير ما تسألي" },
+    { k: "riddle", en: "you have a riddle and wonder if they can solve it", ar: "عندك فزورة ومش عارفة {هتقدر تحلها|هيقدر يحلها|هيقدروا يحلوها} ولا لأ", go: () => (W.FaridaSure && W.FaridaSure.riddle ? W.FaridaSure.riddle() : "قولي الفزورة دلوقتي على طول في جملة كاملة، واستني {إجابتها|إجابته|إجابتهم}"), game: "riddle" },
+    { k: "story", en: "you have a new story to tell", ar: "عندك حدوتة جديدة وعايزة تحكيها{لها|له|لهم}", go: () => book("story") || "احكي الحدوتة دلوقتي من أولها لآخرها في خمس ست جمل، من غير ما تسألي" },
     { k: "draw", en: "you want to draw something together", ar: "عايزة ترسموا حاجة سوا", go: "اسألي{ها|ه|هم} ترسموا إيه سوا، في جملة قصيرة مرحة", game: "draw" },
     { k: "miss", en: "you missed them and want to chat a little", ar: "{وحشتك|وحشك|وحشوكي} وعايزة ترغي {معاها|معاه|معاهم} شوية" },
     { k: "love", en: "you want to know what they love to play", ar: "عايزة تعرفي {بتحب تلعب|بيحب يلعب|بيحبوا يلعبوا} إيه" },
@@ -64,6 +64,9 @@
   const YES = /^ (?:ا?يوه|ايوا|اه+|ماشي|اوكي?|يلا|طبعا|اكيد|موافق\S*|عايز\S*|عاوز\S*|قولي\S*|قوليل\S*|احكي\S*|وريني\S*|غني\S*|ايه|هو ايه|ايه هو|ايه هي|هي ايه|بجد|نعم|يا سلام|طب|طيب) /;
   // build 83: «يلا»، «ماشي»، «عايزة ألعب» and nothing else in it: her game begins at once («عايزة ماما»، «طب أنا جعانة»، «إيه؟» are answered)
   const AGREE = /^ (?:(?:يا|فريده|طب|طيب|ياي|هييه) )*(?:ا?يوه|ايوا|اه+|ماشي|اوكي?|يلا|طبعا|اكيد|موافق\S*|حاضر|عايز\S*|عاوز\S*|نلعب|العب|هلعب|هنلعب)(?: (?:يلا|نلعب|العب|بينا|يا|فريده|ماشي|معاكي|سوا|اللعبه|دي|بقي|اه|ايوه|اوي))* $/;
+  // build 100: «عندي فزورة، تيجي تجربي؟»: «قولي»، «آه قوليها»، «إيه هي؟» are a yes as good as «آه» (they were left to Google: the comb again); a yes to the rest («عايزة ألعب»: «قولي») isn't
+  const TELL = /^ (?:(?:يا|فريده|طب|طيب|ياي|هييه|ها|اه+|ا?يوه|ايوا|يلا|ماشي|حاضر) )*(?:قولي|قوليها|قوليه|قوليلي|قوليلنا|قوليهالي|قوليهالنا|هاتي|هاتيها|سمعيني|سمعينا|وريني|ورينا|(?:ايه|مين) (?:هي|هو)|(?:هي|هو) (?:ايه|مين))(?: (?:يا|فريده|بقي|يلا|دلوقتي|بسرعه|كده|سامعاكي|سامعك|واحده|حلوه))* $/, TOLD = /^(?:riddle|spot|animal)$/;
+  const book = (k) => { try { return W.FaridaRiddles ? W.FaridaRiddles[k]() : ""; } catch (e) { return ""; } };
   const NO = / (?:مش (?:عايز\S*|عاوز\S*|فاضي\S*|دلوقتي|وقته)|بعدين|مشغول\S*|مستعجل\S*|ورايا|ماشي(?:ه)? (?:عشان|علشان)|سيبيني|بس بقي|(?:عايز\S*|عاوز\S*|لازم|هقوم|قايم\S*) (?:اروح|هروح|نروح|هنروح|امشي|همشي|نمشي|انزل|هنزل|ننزل|اطلع|هطلع|ادخل|هدخل|رايح|رايحه|رايحين|نازل|نازله|نازلين)|(?:اروح|هروح|نروح|هنروح|امشي|همشي|نمشي|انزل|هنزل|ننزل|اطلع|هطلع|ادخل|هدخل|رايح|رايحه|رايحين|نازل|نازله|نازلين) (?:العب|نلعب|اكل|ناكل|انام|ننام|اذاكر|المدرسه|الحمام|عند|لماما|لبابا)) /;
   const MORE = /^ (?:(?:يا|فريده|طب|طيب|يلا|لا|اه|ايوه|هيه|ياي) )*(?:كمان|تاني|غيرها|غيره|واحده (?:تانيه|كمان)|مره (?:تانيه|كمان)|عايز\S* (?:كمان|تاني)|كملي) /;   // «كمان واحدة»: the same again (told to chat, she had nothing to say: an empty turn)
   // something she is to do with a tool, or a story to tell: told to chat, she talked about the dinosaur and drew none
@@ -184,7 +187,7 @@
   /** build 83: she called them to play and the child's first words say yes: the game she called with ("next" = whichever's turn it is), "" = no game (games.js wants()) */
   function agreed(txt) {
     const s = st(), o = s.openO && s.openO.pal, th = o && THEMES.find((x) => x.k === o.th), t = norm(txt); if (!th || !th.game || !friend() || HURT.test(t) || NO.test(t)) return "";
-    if (o.played || o.did || (s.answers || 0) - (s.answers0 || 0) > 2 || !AGREE.test(t)) return ""; return th.game;
+    if (o.played || o.did || (s.answers || 0) - (s.answers0 || 0) > 2 || !(AGREE.test(t) || (TOLD.test(th.k) && TELL.test(t)))) return ""; return th.game;
   }
   /** the line before a child's words (20 whole talks on Google, Dec 23: a friend's short answer and one light question kept the chat going; told nothing
    *  she ended with «مع السلامة» or answered like a clerk). «» = she needs none: something to do is told as such, by sure.js or by her tools */

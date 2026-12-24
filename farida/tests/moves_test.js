@@ -7,7 +7,7 @@ const PARTS = ["moves.js", "moves-heart.js", "moves-dress.js", "moves-animals.js
 const store = {}; let clock = Date.parse("2026-12-24T15:00:00Z");
 const c = vm.createContext({ console, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } }); c.window = c;
 vm.runInContext("Date.now = () => __now()", Object.assign(c, { __now: () => clock }));
-for (const f of ["looks.js", "sure.js", "moves-say.js"]) vm.runInContext(src(f), c, { filename: f });
+for (const f of ["looks.js", "riddles-w.js", "riddles.js", "sure.js", "moves-say.js"]) vm.runInContext(src(f), c, { filename: f });
 const names = []; for (const f of PARTS) for (const m of src(f).matchAll(/M\.add\("([a-z]+)", "([^"]+)"/g)) names.push(m[1]);
 c.FaridaMoves = { names, list: Object.fromEntries(names.map((n) => [n, {}])) };
 const L = c.FaridaLooks, S = c.FaridaMovesSay, bad = []; let n = 0; const ok = (x, t) => { n++; if (!x) bad.push(t); };

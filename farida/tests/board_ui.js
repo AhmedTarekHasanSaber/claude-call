@@ -1,5 +1,7 @@
 // The stars board (Dec 24, AGREEMENTS «فريدة's stars board»): the third screen after the clock and the weather; it only READS the NAS;
 // a tap says the reason; a new star / X pops in with its sound (yay / aww); the week's balance shows (sun / cloud); her face seen = the count + advice.
+// Build 100: her sentence of a star is there as sound (made at home) before it is touched: the touch is answered at once, in her own voice; one that isn't ready is asked for as before; what he
+// takes away on his phone goes from a board that is looked at within 5 s; a star won in the reading game is asked of the house, which decides (`earn`).
 // Run: node farida/tests/board_ui.js  («no errors»)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -8,7 +10,8 @@ const WEBAPP = path.join(__dirname, '..', '..', 'web', 'app');
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', ogg: 'audio/ogg', wasm: 'application/wasm' };
 let board = { name: 'Kid', ver: 1, week: 0, star: 2, x: 1, last: null, items: [
   { id: 'a1', k: 'star', why: 'رتبت لعبها', at: 1 }, { id: 'a2', k: 'star', why: 'ساعدت أخوها', at: 2 }, { id: 'a3', k: 'x', why: 'زعقت', at: 3 }] };
-const posts = [];
+const posts = [], stars = [], heard = []; let earn = { earn: 'added' }, sounds = {};   // sounds: the keys whose sound the house has
+const KEY = (c) => c.repeat(16);
 (async () => {
   const b = await chromium.launch(), page = await b.newPage({ viewport: { width: 1280, height: 800 } }), errs = [], fails = [];
   const check = (ok, w) => { if (!ok) fails.push(w); };
@@ -18,6 +21,8 @@ const posts = [];
     const r = route.request(), p = decodeURIComponent(new URL(r.url()).pathname).replace(/^\//, '') || 'index.html';
     if (p.startsWith('nas/')) {
       if (r.method() !== 'GET') posts.push(p);
+      if (p === 'nas/farida/star') { stars.push(JSON.parse(r.postData() || '{}')); if (earn.earn === 'added') board = Object.assign({}, board, { ver: board.ver + 1, star: board.star + 1, items: board.items.concat([{ id: 'g' + board.ver, k: 'star', why: 'جاوبت عشر أسئلة صح', by: 'read', at: 99 }]) }); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(earn) }); }
+      const sk = /^nas\/farida\/board\/([0-9a-f]{16})\.ogg$/.exec(p); if (sk) { heard.push(sk[1]); return sounds[sk[1]] ? route.fulfill({ status: 200, contentType: 'audio/ogg', body: fs.readFileSync(path.join(ASSETS, 'kept', 'here-1.ogg')) }) : route.fulfill({ status: 404, body: '' }); }
       if (p === 'nas/farida/board.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(board) });
       return route.fulfill({ status: 404, body: '' });
     }
@@ -66,12 +71,33 @@ const posts = [];
   await page.evaluate(() => FaridaPlug.emit('seen', { who: 'known', name: 'kid', pid: 'p1' }));
   await page.waitForTimeout(2500);
   check(await page.evaluate(() => FaridaBoard.recaps === 1), 'her face seen = a recap');
-  check(await page.evaluate(() => window.__tts.some((t) => /٣|3/.test(t) && t.includes('X'))), 'the count is said: ' + (await page.evaluate(() => window.__tts.slice(-1)[0])));
+  check(await page.evaluate(() => window.__tts.some((t) => /تلات نجوم/.test(t) && /خمسة إكس/.test(t))), 'the count is said: ' + (await page.evaluate(() => window.__tts.slice(-1)[0])));
   await page.evaluate(() => FaridaPlug.emit('seen', { who: 'known', name: 'Kid', pid: 'p1' }));
   check(await page.evaluate(() => FaridaBoard.recaps === 1), 'not again within 30 min');
   await page.evaluate(() => FaridaPlug.emit('seen', { who: 'known', name: 'Other', pid: 'p2' }));
   check(await page.evaluate(() => FaridaBoard.recaps === 1), 'someone else = nothing');
-  check(posts.length === 0, 'the tablet never writes the board: ' + posts);
+  check(posts.filter((p) => !/farida\/(hb|cmd)$/.test(p)).length === 0, 'the tablet never writes the board: ' + posts);
+  // ---- build 100: her sentence of a star is there as sound before anybody touches it
+  const T0 = () => page.evaluate(() => ({ tts: window.__tts.length, solo: Talk.READY.solo, ms: Talk.READY.ms.slice(-1)[0], said: FaridaBoard.said, quick: FaridaBoard.quick, raw: FaridaBoard.SND.raw.size, pcm: FaridaBoard.SND.pcm.size }));
+  await page.evaluate(() => { FaridaBoard.poll(); go('board'); }); await page.waitForTimeout(500);
+  let t0 = await T0(); await page.click('#screen-board .bt[data-id="a4"]'); await page.waitForTimeout(700); let t1 = await T0();
+  check(t1.tts === t0.tts + 1 && t1.quick === t0.quick, 'no sound of it yet: said as before: ' + JSON.stringify([t0, t1]));
+  sounds[KEY('a')] = 1; sounds[KEY('b')] = 1; board = Object.assign({}, board, { items: board.items.map((x) => (x.id === 'a4' ? Object.assign({}, x, { s: KEY('a'), t: 'النجمة دي عشان نامت بدري. برافو عليكي!' }) : x.id === 'a3' ? Object.assign({}, x, { s: KEY('b'), t: 'الإكس دي عشان زعقت.' }) : x)) });
+  await page.evaluate(() => FaridaBoard.poll()); await page.waitForTimeout(900); t0 = await T0(); check(t0.raw === 2 && t0.pcm === 2 && heard.length === 2, 'the house made two sentences meanwhile (the same board): both are here and unpacked: ' + JSON.stringify([t0, heard]));
+  await page.click('#screen-board .bt[data-id="a4"]'); await page.waitForTimeout(260); t1 = await T0(); check(t1.quick === t0.quick + 1 && t1.solo === t0.solo + 1 && t1.tts === t0.tts && t1.ms < 200, 'a touch: her own voice at once, by the tablet alone (no line to Google here): ' + JSON.stringify([t0, t1]));
+  check(await page.evaluate(() => !!Talk.READY.alone && Talk.S.state === 'idle' && document.querySelector('#screen-board .bwhy').textContent === 'نامت بدري'), 'it is heard, the reason stands there');
+  await page.click('#screen-board .bt[data-id="a3"]'); await page.waitForTimeout(260); t1 = await T0(); check(t1.quick === t0.quick + 2 && t1.solo === t0.solo + 2 && (await page.evaluate(() => !!Talk.READY.alone)), 'another one: the first stops, this one is heard'); check(heard.length === 2, 'nothing is fetched twice: ' + heard);
+  await page.evaluate(() => { Shush.set ? Shush.set(true) : (Shush.silent = true); }); await page.waitForTimeout(250); check(await page.evaluate(() => !Talk.READY.alone), 'silent: it stops'); await page.click('#screen-board .bt[data-id="a4"]'); await page.waitForTimeout(400); t1 = await T0(); check(t1.quick === t0.quick + 2 && t1.tts === t0.tts, 'silent: written only'); await page.evaluate(() => { Shush.set ? Shush.set(false) : (Shush.silent = false); }); await page.waitForTimeout(300);
+  // he takes one away on his phone while they look at the board
+  await page.evaluate(() => { if (FaridaPlug.shown() !== 'board') go('board'); }); await page.waitForTimeout(300); board = Object.assign({}, board, { ver: board.ver + 1, x: 4, items: board.items.filter((x) => x.id !== 'x8') });
+  const gone = await page.waitForFunction(() => !document.querySelector('#screen-board .bt[data-id="x8"]'), null, { timeout: 6500 }).then(() => 1, () => 0); check(gone, 'gone from her board in 5 s'); check(await page.evaluate(() => /٤/.test(document.querySelector('#screen-board .btot .x').textContent)), 'and from the count'); check(await page.evaluate(() => FaridaBoard.SND.raw.size === 2), 'its sentence goes with it, the others stay');
+  // a star that waits for its moment and is taken away again never pops in
+  await page.evaluate(() => { go('face'); Talk.S.state = 'open'; }); await page.waitForTimeout(300); const pop0 = await page.evaluate(() => FaridaBoard.popped); board = Object.assign({}, board, { ver: board.ver + 1, items: board.items.concat([{ id: 'late', k: 'star', why: 'ر', at: 50 }]) }); await page.evaluate(() => FaridaBoard.poll()); check(await page.evaluate(() => FaridaBoard.pending.length === 1), 'a talk is on: it waits');
+  board = Object.assign({}, board, { ver: board.ver + 1, items: board.items.filter((x) => x.id !== 'late') }); await page.evaluate(() => FaridaBoard.poll()); await page.evaluate(() => { Talk.S.state = 'idle'; FaridaPlug.emit('close', {}); }); await page.waitForTimeout(700); check((await page.evaluate(() => FaridaBoard.popped)) === pop0 && (await page.evaluate(() => FaridaPlug.shown() !== 'board')), 'taken away meanwhile: it never pops in');
+  // a star won in the reading game: the house decides, the board comes with it
+  const n0 = board.items.length; let how = await page.evaluate(() => FaridaBoard.earn({ pid: 'p7', game: 'read' })); check(how === 'added' && stars.length === 1 && JSON.stringify(stars[0]) === JSON.stringify({ game: 'read', pid: 'p7' }), 'asked of the house, with nothing else in it: ' + how + ' ' + JSON.stringify(stars)); await page.waitForTimeout(4200);
+  check(board.items.length === n0 + 1 && (await page.evaluate(() => FaridaPlug.shown() === 'board' && !!document.querySelector('#screen-board .bt[data-id^="g"]'))), 'the board comes with the new star'); earn = { earn: 'enough' }; how = await page.evaluate(() => FaridaBoard.earn({ pid: 'p7' })); check(how === 'enough' && board.items.length === n0 + 1, 'enough for today: ' + how); earn = { earn: '' }; how = await page.evaluate(() => FaridaBoard.earn({ pid: 'p7' })); check(how === '', 'no answer to it: ' + JSON.stringify(how));
+  check(await page.evaluate(() => /^\d+\.\d+\.\d+\.\d+\.\d+\.\d+\.\d+$/.test(FaridaBoard.hb()) && !/[^\d.]/.test(FaridaBoard.hb())), 'the heartbeat: counts only: ' + (await page.evaluate(() => FaridaBoard.hb())));
   await b.close();
   const all = fails.concat(errs);
   console.log(all.length ? 'FAILS:\n' + all.join('\n') : 'no errors');

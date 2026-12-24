@@ -169,12 +169,24 @@
     return "الكلام ده ليكي إنتي تقوليه بصوتك دلوقتي للي بيقصدوه، كأنه واقف قدامك وسامعك، في جملة واحدة.";
   }
   // jokes with their end, fit for a child: of those she made up one was about men on hashish, told in a child's talk (Dec 23)
-  const JOKES = ["مرة واحد راح للدكتور قاله: كل ما أشرب الشاي عيني توجعني! قاله: يا حبيبي شيل المعلقة من الكوباية!", "مرة مدرس سأل تلميذ: اتأخرت ليه؟ قاله: عشان مكتوب على اليافطة: مدرسة، هدّي السرعة!", "مرة فيل ونملة ماشيين في الشمس، النملة قالتله: لو حران تعالى امشي في ضلي!", "مرة طماطماية ماشية مع أختها، وقعت واتفعصت، أختها قالتلها: يلا يا كاتشب، اتأخرنا!", "مرة مدرس قال لتلميذ: هات جملة فيها سكر. قاله: شربت الشاي. قاله: فين السكر؟ قاله: داب فيه!", "مرة ولد قال لمامته: جبت عشرة النهارده! قالتله: شاطر، في إيه؟ قالها: خمسة في الحساب وخمسة في العلوم!", "مرة بيضتين في الحلة، واحدة قالت: الجو حر أوي! التانية قالتلها: استني لما يقشّروكي!", "مرة واحد نام قدام المروحة، صحي لقى نفسه في أوضة تانية!", "مرة ديك صحي متأخر، لقى الشمس على الشباك بتقوله: إنت فين يا عم!", "مرة واحد بخيل بيته ولع، إدّى المطافي رنة!", "مرة قطة لقت فار لابس نضارة شمس، قالت: لأ، ده شكله حد مهم!", "مرة واحد اشترى تلاجة جديدة، كل شوية يفتح بابها بسرعة عشان يشوف النور بيطفي ولا لأ!"];
-  let jokeI = -1, jokeAt = -1e12;
-  const joke = (now) => { if (jokeI < 0) jokeI = Math.floor(+now / 864e5) * 5 % JOKES.length; else if (Math.abs(now - jokeAt) > 8000) jokeI++; jokeAt = +now; return "النكتة دي دلوقتي زي ما هي وبس: «" + JOKES[jokeI % JOKES.length] + "»"; };
-  const askJoke = (t, w, now) => w.length <= 8 && (/ (?:نكته|نكت|النكت|نكته تانيه) /.test(t) && / (?:قولي|قوليلي|قوليلنا|قولي لي|احكي|احكيلي|احكيلنا|عايز|عايزه|عايزين|هاتي|سمعيني|سمعينا|كمان|تاني|تانيه|واحده|عندك|تعرفي|بتعرفي|غيرها|يلا|ممكن|نفسي) /.test(t) && !/ (?:هقولك|اقولك|هقولكم|اقولكم|هحكيلك|احكيلك|قالي|قالتلي|امبارح|بلاش|كفايه|مش عايز|مش عايزه|بتاعتي|سمعت|هقول|ليه|عن|علي) /.test(t) && !OTHER.test(t)
-    || / (?:كمان|تاني|تانيه|غيرها|غيره) /.test(t) && Math.abs(now - jokeAt) < 60000 && /^(?: (?:يا|فريده|طب|طيب|كمان|تاني|تانيه|واحده|واحد|غيرها|غيره|لا|يلا|قولي|قوليلي|عايز|عايزه|حلوه|اوي|جميله|ه+[اه]*))+ $/.test(t));
-  const LIVELY = ["قولي معلومة غريبة ومضحكة عن حيوان", "قولي نكتة مصرية قصيرة", "قولي معلومة غريبة عن الفضا", "قولي فزورة سهلة"]; let lively = -1, livelyAt = 0;
+  // (build 100: they are in riddles-w.js with her secrets, riddles, facts and what a story is about; riddles.js chooses: always something else)
+  const R = W.FaridaRiddles || { rows: [], riddle: () => -1, joke: () => "", secret: () => "", fact: () => "", story: () => "", offers: () => "", solved() {}, is: () => false, mark: () => null, back() {} };
+  const joke = (now) => { const x = R.joke(now); return x ? "النكتة دي دلوقتي زي ما هي وبس: «" + x + "»" : "نكتة مصرية قصيرة"; };
+  const tellFact = (now) => { const x = R.fact(now); return x ? "قولي المعلومة دي دلوقتي زي ما هي وبس: «" + x + "»" : "قولي معلومة غريبة ومضحكة عن حيوان دلوقتي على طول، من غير ما تسأليه عايز إيه."; };
+  /** she offered one herself («أقولك نكتة؟») and he says yes, or he wants another of the kind she told: → is it this kind? */
+  let yesTo = null; const yes = (k, t, now) => (yesTo === null ? (yesTo = R.offers(t, now) || "") : yesTo) === k;
+  const askJoke = (t, w, now) => w.length <= 8 && (/ (?:نكته|نكت|النكت|نكته تانيه) /.test(t) && / (?:قولي|قوليلي|قوليلنا|قولي لي|احكي|احكيلي|احكيلنا|عايز|عايزه|عايزين|هاتي|سمعيني|سمعينا|كمان|تاني|تانيه|واحده|عندك|تعرفي|بتعرفي|غيرها|يلا|ممكن|نفسي) /.test(t) && !/ (?:هقولك|اقولك|هقولكم|اقولكم|هحكيلك|احكيلك|قالي|قالتلي|امبارح|بلاش|كفايه|مش عايز|مش عايزه|بتاعتي|سمعت|هقول|ليه|عن|علي) /.test(t) && !OTHER.test(t) || yes("joke", t, now));
+  // build 100. Asked for a story she only spoke of one and asked something (Dec 24, 22:48). «احكيلي حدوتة»، «حدوتة قبل النوم»، «حدوتة عن الفيل» → who, where and what happens are chosen
+  // here, others each time. «حدوتة ليلى والديب»، «قصة سيدنا يوسف»: she knows them, they are hers to tell
+  const TALE = /^(?:ال)?(?:حدوته|حواديت|حكايه|حكايات|قصه|قصص)$/, FACT = /^(?:ال)?(?:معلومه|معلومات)$/;
+  const PLAINLY = /^(?:و|يا|فريده|طب|طيب|يلا|لا|اه|ايوه|ممكن|لو|سمحتي|من|فضلك|بقي|لي|لنا|انا|احنا|عايز\S*|عاوز\S*|نفسي|قولي|قوليلي|قوليلنا|تقولي|تقوليلي|تقوليلنا|احكي|احكيلي|احكيلنا|تحكي|تحكيلي|تحكيلنا|هاتي|هاتيلي|هاتيلنا|سمعيني|سمعينا|اسمع|نسمع|كمان|تاني|تانيه|غيرها|واحده|جديده|حلوه|صغيره|قصيره|طويله|ظريفه|لطيفه|مضحكه|تضحك|غريبه|عجيبه|مفيده|عامه|اي|قبل|النوم|للنوم|انام|ننام|عشان|علشان|للعيال|للاطفال|اطفال|عندك|معاكي|تعرفي|بتعرفي|دلوقتي|انتي|اوي|حبيبتي)$/;
+  /** nothing but the asking for one of these (→ ""), or what it is to be about; null = something else */
+  function plainly(t, w, noun) {
+    if (w.length > 10 || !w.some((x) => noun.test(x)) || OTHER.test(t)) return null; const k = w.indexOf("عن"), l = k > 0 ? w.slice(0, k) : w; if (!l.every((x) => noun.test(x) || PLAINLY.test(x))) return null; if (k < 0) return "";
+    const m = RAW.match(/(?:^|\s)عن\s+(.{2,40})$/); return !m || / (?:سيدنا|النبي|نبي|الانبيا|ربنا|الله|الرسول|القران|الصحابه|السيده|ستنا) /.test(t) ? null : m[1];
+  }
+  const askFact = (t, w) => plainly(t, w, FACT) === "";
+  const LIVELY = [tellFact, (now) => "قولي " + joke(now), tellFact, (now) => riddle(now)]; let lively = -1, livelyAt = 0;
   // (Dec 23: left to her a dog said «جو جو جو», and her «secret» was that she hears people when they don't talk to her, which isn't so and frightens)
   const ASKSOUND = / (?:قلدي|قلديلي|قلديلنا|تقلدي) | (?:اعملي|اعمليلي|اعمليلنا|تعملي|سمعيني|سمعينا|قولي) (?:لي |لنا )?صوت /, SAYS = / (?:بيعمل|بتعمل|بيقول|بتقول|بينادي|صوته|صوتها) (?:ايه|ازاي) | صوت (?:ال)?\S+ (?:ايه|ازاي) /;
   const CRY = [[/ (?:ال|لل|زي ال|ل)?(?:قط|قطه|قطقوطه|بسه|بسبس) /, "مياو مياو مياو!"], [/ (?:ال|لل|زي ال)?(?:كلب|كلبه|كلبوب) /, "هو هو هو!"], [/ (?:ال|لل)?(?:بقره|جاموسه) /, "مووووو مووووو!"], [/ (?:ال|لل)?(?:خروف|معزه|نعجه) /, "ماااء ماااء!"],
@@ -192,19 +204,17 @@
     const m = t.match(MUTE); return m ? "قوليله بهزار في جملة إن " + (/^ ?ال/.test(m[0]) ? "" : "ال") + m[0].trim().replace(/^لل/, "ال").replace(/ه$/, "ة") + " صوتها واطي أوي ومحدش بيسمعه." : "";
   }
   // a riddle, its answer and his guess (24.43): left to her she said «أوكي هقولك فزورة» and told none, or gave another answer than the riddle's
-  const RIDDLES = [["إيه الحاجة اللي ليها سنان ومابتعضش", "المشط", /مشط/], ["إيه الحاجة اللي لونها أخضر من بره وأحمر من جوه", "البطيخة", /بطيخ/], ["إيه الحاجة اللي كل ما تاخد منها تكبر", "الحفرة", /حفر|خرم/], ["إيه الحاجة اللي بتعيط من غير عينين وبتمشي من غير رجلين", "السحابة", /سحاب|غيم/],
-    ["إيه الحاجة اللي ليها عقرب ومابتلدغش", "الساعة", /ساعه|منبه/], ["إيه الحاجة اللي كل ما تنوّر تصغر", "الشمعة", /شمع/], ["إيه الحاجة اللي ليها رقبة ومالهاش راس", "الإزازة", /ازازه|زجاج/], ["إيه البيت اللي مالوش أبواب ولا شبابيك", "البيضة", /بيض/], ["إيه الحاجة اللي فيها بحر من غير مية وبلاد من غير ناس", "الخريطة", /خريط/], ["إيه الحاجة اللي بتشيلها وهي بتشيلك", "الجزمة", /جزم|شوز|كوتش|حذا/]];
-  const rid = { i: -1, on: false, at: 0, tries: 0, done: 0 }; let snap = { t: "", at: -1e12, rid: null };
-  const riddle = (now) => { rid.i++; rid.tries = 0; rid.on = true; rid.at = +now; return "قولي الفزورة دي دلوقتي زي ما هي وبس: «" + RIDDLES[rid.i % RIDDLES.length][0] + "؟»"; };
+  const rid = { i: -1, on: false, at: 0, tries: 0, done: 0 }, open = () => R.rows[rid.i]; let snap = { t: "", at: -1e12, rid: null, m: null };
+  const riddle = (now) => { const i = R.riddle(null, RAW, now); if (i < 0) return "قولي فزورة سهلة دلوقتي على طول، من غير ما تسأليه حاجة."; rid.i = i; rid.tries = 0; rid.on = true; rid.at = +now; return "قولي الفزورة دي دلوقتي زي ما هي وبس: «" + open()[0] + "»"; };
   const ASKRID = (t) => (/ (?:فزوره|فزاير|فوازير|لغز|حزوره|حزر فزر) /.test(t) || / (?:قولي\S*|عندك|نلعب|تعرفي|بتعرفي|احكي\S*|بتحبي) (?:\S+ )?الغاز /.test(t) && !/ (?:البوتاجاز|ريحه|خلص|عداد|انبوبه|مفتوح|مقفول) /.test(t)) && !/ (?:حل|الحل|حلها|مش عارف|مش عارفه|بلاش|مش عايز|مش عايزه|كفايه|رمضان|كانت|كان|عندي|هقولك|اقولك) /.test(t);
   /** what he says while a riddle is open: the answer, a guess, he gives up, another one */
   function guess(t, w, now) {
     const again = w.length <= 6 && / (?:تاني|تانيه|كمان|غيرها|واحده) /.test(" " + t.trim() + " ") && w.every((x) => /^(?:يا|فريده|طب|طيب|لا|يلا|اه|ايوه|ماشي|عايز|عايزه|عايزين|هاتي|هاتيلي|قولي|قوليلي|قوليلنا|فزوره|فزوره؟|كمان|تاني|تانيه|غيرها|واحده|حلوه|بقي)$/.test(x));
     if (!rid.on && again && rid.done && Math.abs(now - rid.done) < 90000) { rid.done = 0; return riddle(now); }
     if (!rid.on || Math.abs(now - rid.at) > 150000) { rid.on = false; return ""; }
-    const x = RIDDLES[rid.i % RIDDLES.length], l = " " + t.trim() + " ";
-    if (x[2].test(l) && w.length <= 7 && !/ (?:مش|بتاع\S*|ضاع|ضاعت|فين|هاتي|هات|عايز|عايزه|محتاج|عندي|شفت|شوفت) /.test(l)) { rid.on = false; rid.done = +now; return "صح! الحل «" + x[1] + "». فرّحيه بيها في جملة كاملة."; }
-    if (w.length <= 7 && / (?:الحل|حلها|مش عارف|مش عارفه|مش عارفين|معرفش|ماعرفش|غلب حماري|غلبت|استسلمت|قوليلي ايه|هي ايه|ايه هي|طلعت ايه) /.test(l)) { rid.on = false; rid.done = +now; return "الحل «" + x[1] + "». قوليهاله في جملة كاملة."; }
+    const x = open(), l = " " + t.trim() + " "; if (!x) { rid.on = false; return ""; }
+    if (R.is(x, l) && w.length <= 7 && !/ (?:مش|بتاع\S*|ضاع|ضاعت|فين|هاتي|هات|عايز|عايزه|محتاج|عندي|شفت|شوفت) /.test(l)) { rid.on = false; rid.done = +now; R.solved(x, now); return "صح! الحل «" + x[1] + "». فرّحيه بيها في جملة كاملة."; }
+    if (w.length <= 7 && / (?:الحل|حلها|مش عارف|مش عارفه|مش عارفين|معرفش|ماعرفش|غلب حماري|غلبت|استسلمت|قوليلي ايه|هي ايه|ايه هي|طلعت ايه) /.test(l)) { rid.on = false; rid.done = +now; R.solved(x, now); return "الحل «" + x[1] + "». قوليهاله في جملة كاملة."; }
     if (again) { rid.on = false; return riddle(now); }
     return "";
   }
@@ -212,7 +222,7 @@
   function wrong(t, w, now) {
     if (!rid.on || w.length > 4) return ""; const g = w.filter((x) => !/^(?:يا|فريده|هو|هي|ده|دي|يبقي|تبقي|اكيد|ممكن|يمكن|تقريبا|اظن|شكلها|شكله|مثلا|اه|طب|طيب)$/.test(x));
     if (g.length !== 1 || !(/^ال\S{2}/.test(g[0]) || / (?:هو|هي|ده|دي|يبقي|تبقي|اكيد|ممكن|يمكن) /.test(t)) || /^(?:الله|الحمد|الحمدلله|النهارده|الصبح|الاكل|الحل|السلام|الو|الحق\S*|اللي|اللعبه|صح|غلط|كده|بس|لا|مش|مين|ايه|ليه|فين|كام|ازاي|حلو|حلوه|صعب|صعبه|سهل|سهله|كفايه|خلاص|جعان\S*|تعبان\S*|زهق\S*|عارف\S*|فاهم\S*|\S{2,}ني|\S{3,}تي|دبدوبي)$/.test(g[0])) return "";
-    rid.tries++; rid.at = +now; const x = RIDDLES[rid.i % RIDDLES.length]; if (rid.tries > 2) { rid.on = false; return "لأ مش دي. الحل «" + x[1] + "». قوليهاله في جملة كاملة."; }
+    rid.tries++; rid.at = +now; const x = open(); if (rid.tries > 2) { rid.on = false; R.solved(x, now); return "لأ مش دي. الحل «" + x[1] + "». قوليهاله في جملة كاملة."; }
     return "مش دي. قوليله في جملة: لأ، قرّبت، فكّر تاني.";
   }
   const WHO = "(?:ماما|مامتي|بابا|بابايا|ابويا|امي|تيته|تيتا|جدو|جدتي|اخويا|اختي|عمو|خالو|خالي|خالتو|عمتو|طنط|صاحبي|صاحبتي|مراتي|جوزي|حد|الدكتور|المدرسه|الدليفري)";
@@ -221,7 +231,6 @@
   const named = (t) => (t.match(new RegExp(" (?:و)?(?:ل|ب|ع)?(" + WHO.slice(3, -1) + ") ")) || [])[1] || "";
   const BDAY = / عيد (?:ال)?ميلاد(?:ي|ك|ه|ها|نا)? /, HAPPY = "غنّي بصوتك دلوقتي على طول: «سنة حلوة يا جميل، سنة حلوة يا جميل، سنة حلوة يا حلو، سنة حلوة يا جميل!»";
   let them = 0, theirs = "";   // when somebody else was spoken of last: «ماما فين», then «بتعمل إيه» is about her
-  const SECRETS = ["لما الشاشة بتضلم بتلعبي استغماية مع الأيقونات", "نفسك تدوقي المانجا بس معندكيش بق", "بتعدّي النجوم عشان تنامي وبتلخبطي بعد العشرة", "ساعات بتتدرّبي على النكت لوحدك قبل ما تقوليها", "بتحبي صوت المطر أكتر من أي أغنية"]; let secret = -1, secretAt = 0;
   // he says her voice cuts, that she is late, that she didn't hear him, that something in her is wrong: she blamed his net and made reasons up («ده النت وحش أوي النهارده», the
   // same minute her own page stood still, 24.51). It is her side, always; what is said to her is read and repaired (a mark in the talk's line: talk.js `gripe-…`)
   const NOTHER = / (?:النت|الانترنت|الواي فاي|التلفزيون|التليفزيون|التلفون|التليفون|الموبايل|المكالمه|السماعه|السماعات|الفيلم|المسلسل|الماتش|الاغنيه|الكاميرا|الكاميرات|الميه|المايه|النور|الكهربا|الراديو|اللابتوب|العربيه|ياسمينا|هو|هي|صوته|صوتها|بابا|ماما|انا اللي) /;
@@ -255,8 +264,10 @@
     [(t) => ASKSOUND.test(t) || !!cry(t), (t) => { const c = cry(t); return c ? "قولي بصوتك دلوقتي على طول: «" + c + "» وبعدها جملة صغيرة تضحّك." : "قلّدي الصوت ده بصوتك إنتي دلوقتي مرتين تلاتة، في جملة صغيرة."; }],
     [(t, w) => w.length <= 9 && (/ (?:جعان|جعانه|جعانين|جوعان|جوعانه) /.test(t) && !/ (?:مش|لسه|كنت|كان|كانت|القطه|الكلب|بيبي|البيبي|اختك|اخوك|اختي|اخويا|ابني|بنتي|البنت|الولد|الواد|العروسه|عروستي|الدبدوب|دبدوبي|نوم|ماما|بابا|هو|هي) /.test(t) || !/ (?:للضيوف|ضيوف|الضيوف|عزومه|العزومه|الجمعه|بكره) /.test(t) && / (?:ناكل|اكل|اطبخ|نطبخ|اتغدي|نتغدي|اتعشي|نتعشي|افطر|نفطر) ايه /.test(t)), () => "قوليله على أكلة واحدة سريعة بالاسم يعملها دلوقتي، في جملة واحدة، من غير ما تسأليه."],
     [(t, w) => w.length <= 8 && !PLAY.some((x) => x.test(t)) && !/ (?:مش|كان|كانت|هو|هي|منك|من|هنام|همشي|هروح|هخرج|خلاص) /.test(t) && (/ (?:زهقان|زهقانه|زهقانين|زهقت|زهقنا) /.test(t) || / (?:قولي|قوليلي|قوليلنا|احكي|احكيلي|احكيلنا) (?:لي |لنا )?(?:اي )?حاجه (?:حلوه |ظريفه |جديده |غريبه |تضحك |مضحكه )?(?:يا فريده )?$/.test(t) || / (?:سليني|سلينا|سليلي|فرفشيني|فرفشينا|ضحكيني|ضحكينا) /.test(t) || /^ (?:(?:يا )?فريده )?(?:يلا |طب |طيب )?اتكلمي (?:يا فريده )?$/.test(t)),
-      (t, now) => { if (/ (?:ضحكيني|ضحكينا|تضحك|مضحكه) /.test(t)) return "قولي " + joke(now); if (Math.abs(now - livelyAt) > 8000) lively++; livelyAt = +now; if (lively % LIVELY.length === 3) return riddle(now); if (lively % LIVELY.length === 1) return "قولي " + joke(now); return LIVELY[lively % LIVELY.length] + " دلوقتي على طول، من غير ما تسأليه عايز إيه."; }],
-    [(t) => / (?:قولي|قوليلي|قوليلنا) (?:لي |لنا )?(?:علي )?سر (?!ال)/.test(t), (t, now) => { if (Math.abs(now - secretAt) > 8000) secret++; secretAt = +now; return "قوليله سرّك ده دلوقتي بطريقتك في جملة كاملة: " + SECRETS[secret % SECRETS.length] + "."; }],
+      (t, now) => { if (/ (?:ضحكيني|ضحكينا|تضحك|مضحكه) /.test(t)) return "قولي " + joke(now); if (Math.abs(now - livelyAt) > 8000) lively++; livelyAt = +now; return LIVELY[lively % LIVELY.length](now); }],
+    [(t, w, now) => / (?:قولي|قوليلي|قوليلنا|كمان|عندك|هاتي) (?:لي |لنا )?(?:علي )?سر (?!ال)/.test(t) || yes("secret", t, now), (t, now) => { const x = R.secret(now); return "قوليله سرّك ده دلوقتي بطريقتك في جملة كاملة" + (x ? ": " + x : "") + "."; }],
+    [(t, w, now) => plainly(t, w, TALE) !== null || yes("story", t, now), (t, now) => (R.story(plainly(t, t.trim().split(" "), TALE) || "", now) || "احكي دلوقتي حدوتة قصيرة من أولها لآخرها، من غير ما تسألي حاجة قبلها") + "."],
+    [(t, w, now) => askFact(t, w) || yes("fact", t, now), (t, now) => tellFact(now)],
     [(t, w, now) => w.length <= 7 && !(/ بتعمل ايه /.test(t) && !/ فريده /.test(t) && Math.abs(now - them) < 60000) && (/ (?:بتعملي|عملتي) ايه /.test(t) || /^(?: (?:يا|فريده|انتي|انت|دلوقتي|النهارده|هو|طب|طيب|قوليلي|بتعمل|ايه|عندك|بقي))+ $/.test(t) && / بتعمل ايه /.test(t)) && !/ (?:في|لما|لو|مع|بال\S+|ب\S+) /.test(t.replace(/ بتعملي? /, " ")), () => "قوليله حاجة ظريفة من خيالك كنتي بتعمليها جوه التابلت دلوقتي، في جملة."],
     [(t) => /^(?: (?:يا|فريده|انتي|انت|لسه|هو|ولا|طب|طيب|بقي|اه|ليه|دلوقتي|كويس|امتي|كنتي|ششش))* (?:نايمه|نمتي|صاحيه|صحيتي)(?: (?:يا|فريده|انتي|انت|لسه|ولا|لا|بقي|ليه|دلوقتي|كويس|امتي|نايمه|صاحيه|نمتي|صحيتي))* $/.test(t), () => "قوليله في جملة ظريفة إنك صاحية ومعاه."],
     [(t) => / (?:شغلي|شغليلي|شغليلنا|شغل|حطي|حطيلي|سمعيني|سمعينا|هاتي|هاتيلي|هاتيلنا|اسمع|نسمع) (?:\S+ ){0,3}?(?:اغنيه|اغاني|الاغاني|اغنيه\S*|موسيقي|مزيكا|قران|القران|سوره) /.test(t) && !/ (?:مش|كنت|بتحب\S*|بحب|غنيها|بصوتك) /.test(t), () => "ده طلب للبيت: ابعتيه بالأداة زي ما هو دلوقتي من غير ما تسأليه أنهي، وبعدها قوليله جملة كاملة إنك بعتيه."],
@@ -508,7 +519,7 @@
     let t = flat(text).replace(LINKS, "$1 "); const now = when || new Date(); if (theirs && Math.abs(now - them) < 60000 && /^ (?:هو |هي |طب |طيب |و|يعني )*(?:بت|بي)عمل ايه (?:دلوقتي |هناك )*$/.test(t)) t = " " + theirs + " " + t.trim() + " ";   // «ماما فين», then «بتعمل إيه»: left to her, mum was «eating koshari» (Dec 23)
     const w = t.trim().split(" "); if (!w[0]) return "";
     // his words come twice (the first ones, then all of them): the second look at a riddle's state starts where the first one did
-    if (snap.rid && Math.abs(now - snap.at) < 8000 && t.startsWith(snap.t.trimEnd())) Object.assign(rid, snap.rid); else snap = { t, at: +now, rid: Object.assign({}, rid) };
+    if (snap.rid && Math.abs(now - snap.at) < 8000 && t.startsWith(snap.t.trimEnd())) { Object.assign(rid, snap.rid); R.back(snap.m); } else snap = { t, at: +now, rid: Object.assign({}, rid), m: R.mark() }; yesTo = null;
     let s = ""; RAW = String(text).replace(/^(?:يا\s+)?فريد[ةه][،,]?\s*/, "").replace(/\s+(?:يا\s+)?فريد[ةه][؟?.!]*$/, "");
     const day = prev.k === "weather" && (prev.key && w.length <= 3 && / (?:هتمطر|هيمطر|مطر) /.test(t) && !/ (?:دلوقتي|النهارده|بكره) /.test(t) || w.length <= 4 && / بكره /.test(t) && !/ (?:يوم|تاريخ|كام|امتي) /.test(t)) ? lean(t, w, now) : "";   // («طب وبكرة إيه» after the weather is the weather, not the date)
     try { s = (day && known(day, now)) || time(t, now) || month(t, now) || date(t, now) || known(t, now); if (!s) { const l = lean(t, w, now); if (l) s = known(l, now); } if (!s) s = guess(t, w, now) || counting(t, w) || sums(w) || fact(t, w) || whom(t, w); if (!s && prev.k === "cry" && Math.abs(now - prev.at) < 90000 && w.length <= 4) { s = criesToo(t); if (s) prev.at = +now; }
@@ -518,7 +529,7 @@
     } catch (e) { s = ""; }
     return s ? "(" + s + ")" : "";
   }
-  W.FaridaSure = { callOut, quiet, voice, aloud, play: (t, w) => wantsPlay(t, w || t.trim().split(" ")), joke: () => joke(new Date()), asking: () => rid.on && Date.now() - rid.at < 60000, cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, gripe, of, num, days, clock, left, reset: () => { jokeI = -1; jokeAt = -1e12; turn = lively = secret = rid.i = -1; rid.on = false; rid.at = rid.tries = rid.done = 0; snap = { t: "", at: -1e12, rid: null }; at = livelyAt = secretAt = them = 0; theirs = ""; gone = -1e12; goneWho = lastWho = toldTo = ""; toldAt = -1e12; prev = { k: "", at: 0, key: "" }; callTo = []; callAt = -1e12; callN = -1; callSaid = ""; } };
+  W.FaridaSure = { callOut, quiet, voice, aloud, play: (t, w) => wantsPlay(t, w || t.trim().split(" ")), joke: () => joke(new Date()), riddle: () => riddle(new Date()), asking: () => rid.on && Date.now() - rid.at < 60000, cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, gripe, of, num, days, clock, left, reset: () => { if (R.forget) R.forget(); turn = lively = rid.i = -1; rid.on = false; rid.at = rid.tries = rid.done = 0; snap = { t: "", at: -1e12, rid: null, m: null }; at = livelyAt = them = 0; theirs = ""; gone = -1e12; goneWho = lastWho = toldTo = ""; toldAt = -1e12; prev = { k: "", at: 0, key: "" }; callTo = []; callAt = -1e12; callN = -1; callSaid = ""; } };
 
   // ---- and in the line she starts a talk with («دلوقتي: …»): the weather and all of today's prayers (her instructions say they are there)
   const ar = (n) => String(n).replace(/\d/g, (x) => "٠١٢٣٤٥٦٧٨٩"[x]), hm = (d) => ar((d.getHours() % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0"));
