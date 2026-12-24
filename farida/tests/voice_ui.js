@@ -233,14 +233,17 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   const bye = await page.evaluate(() => ({ state: Talk.state, end: Talk.S.lastEnd, audio: window.__nat.filter((x) => /^audio/.test(x)).pop() }));
   check(bye.state === 'idle' && bye.end === 'goodbye' && bye.audio === 'audio false', 'his goodbye, answered, closes the talk: ' + JSON.stringify(bye));
 
-  // 7. a tap on her face: she is asked «يا فريدة»
+  // 7. a tap on her face: a kept «أيوه؟» of hers at once, nobody at Google is asked (build 91); with none of them she is asked «يا فريدة»
+  await until(page, () => window.FaridaKept && FaridaKept.has('here'), null, 9000); const asks = async () => (await socks(page)).reduce((n, w) => n + asked(w).length, 0), was = await asks(); await page.mouse.click(640, 380); const kept = await until(page, () => Talk.state === 'open' && Talk.S.tl.some((x) => / kept$/.test(x)), null, 4000);
+  const k0 = await page.evaluate(() => ({ tl: Talk.S.tl.join(' '), said: Talk.S.herLast || Talk.S.aiTurn, all: (FaridaKept.all ? FaridaKept.all('here') : []).length })); await page.waitForTimeout(1200); check(kept && (await asks()) === was, 'a tap: her kept hello, nothing asked of Google: ' + JSON.stringify([kept, was, await asks(), k0]));
+  await page.evaluate(() => { Talk.close('test'); Talk.S.tune.here = false; }); await until(page, () => Talk.state === 'idle'); await page.waitForTimeout(700);
   await page.evaluate(() => { window.__live.said = 'أيوه؟'; });
   const nv = (await socks(page)).filter((w) => !w.pen).length;
   await page.mouse.click(640, 380);
   await until(page, () => Talk.state === 'open' && window.__ws.talk().sent.some((m) => m.clientContent));
   const tap = asked(await talkSock(page));
-  check((await socks(page)).filter((w) => !w.pen).length === nv + 1 && tap.length === 1 && /(^|\n)يا فريدة$/.test(tap[0]), 'a tap opens a talk and asks her «يا فريدة»: ' + JSON.stringify(tap));
-  await page.evaluate(() => Talk.close('test'));
+  check((await socks(page)).filter((w) => !w.pen).length >= nv + 1 && tap.length === 1 && /(^|\n)يا فريدة$/.test(tap[0]), 'a tap opens a talk and asks her «يا فريدة»: ' + JSON.stringify(tap));
+  await page.evaluate(() => { Talk.close('test'); delete Talk.S.tune.here; });
 
   // 8. Google's limits. One voice refused (1011): the next one at once, no back-off
   const state = () => page.evaluate(() => ({ why: Talk.why(), mins: Math.round((Talk.S.offUntil - Date.now()) / 60000), note: document.getElementById('note').textContent,

@@ -23,6 +23,10 @@ it('a turn: our marks, every frame once, the words so far while he speaks and th
 it('a second turn before the first one’s words waits for them, then goes whole', async () => {
   const D = await desk(); D.W.G.penMs = 900; await D.W.run(500); await turn(D, 'اعملي شاي', 900, 300); await turn(D, 'وهاتي سكر', 900, 300); await D.W.run(2600); same(D.done(), ['اعملي شاي', 'وهاتي سكر'], 'both written, in order'); ok(!D.W.G.written.some((x) => x.lost), 'none lost at Google');
 });
+it('a turn that is closed already and isn’t waited for any more: the next one still begins only once its words are here (one begun before them is never written)', async () => {
+  const D = await desk(); D.W.G.hintMs = 2600; await D.W.run(500); D.W.say('فريدة', 700, -30); const j = D.p.begin(D.E.n); await D.W.run(900); j.spoken = true; D.p.end(D.E.n); ok(j.closed && !j.hint, 'closed at once, nothing written of it yet'); D.p.leave(j); ok(D.p.jobs.includes(j) && !D.p.idle, 'it stays in the line');
+  D.W.G.hintMs = 600; D.W.say('الساعة كام', 1000, -30); const k = D.p.begin(D.E.n); await D.W.run(100); ok(!k.began, 'the next one waits'); k.wait = 3500; await D.W.run(1500); D.p.end(D.E.n); await D.W.run(3000); same(D.done(), ['فريدة', 'الساعة كام'], 'both are written');
+});
 it('nobody spoke: over at once and left open at Google, what he says next goes on in it and is written whole', async () => {
   const D = await desk(); await D.W.run(500); await turn(D, 'صباح الخير', 900); await D.W.run(400); const k = D.W.G.sockets.length; await turn(D, '', 700, 900); same(D.done(), ['صباح الخير', '(none)'], 'nothing in it: known at its end'); await D.W.run(300);
   await turn(D, 'الساعة كام', 1000); await D.W.run(500); same(D.done().slice(2), ['الساعة كام'], 'what he says next is written, its final words too'); same(D.W.G.sockets.length, k, 'the same line'); same(D.W.kindsOf(D.ws()).filter((x) => x === 'start').length, 2, 'in the turn left open');
@@ -94,6 +98,25 @@ it('build 87: the words of the turn before it, still on their way when this one 
   const D = await desk(); await D.W.run(500); await turn(D, 'الساعة كام دلوقتي', 1300); await D.W.until(() => D.done().length > 0, 3000); D.W.say('', 900, -30); const j = D.p.begin(D.E.n); await D.W.run(60); ok(j.began, 'its sound goes'); const m = (t) => D.p._got({ serverContent: { interimInputTranscription: { text: t } } });
   m('الساعة كام دلوقتي'); same(j.hint, '', 'not taken'); m('الساعة كام'); same(j.hint, '', 'nor its beginning'); m('طب وبكرة'); same(j.hint, 'طب وبكرة', 'another word is');
   await D.W.run(1500); D.p.end(D.E.n); await D.W.until(() => !D.p.jobs.length, 4000); D.p.said = 'يا فريدة'; await D.W.run(4000); D.W.say('', 900, -30); const k = D.p.begin(D.E.n); await D.W.run(60); m('يا فريدة'); same(k.hint, 'يا فريدة', 'the same words a while after the turn before are said once more (her name, called again)');
+});
+
+it('build 91: her own «أيوه؟ أنا هنا.» coming back through the room is no word of his, what he says over it is', async () => {
+  const D = await desk(); await D.W.run(500); const job = async () => { D.W.say('', 1500, -30); const j = D.p.begin(D.E.n); j.echo = ['ايوه', 'انا', 'هنا']; j.echoTill = D.W.now + 3500; await D.W.run(80); return j; }, m = (t, fin) => D.p._got({ serverContent: { [fin ? 'inputTranscription' : 'interimInputTranscription']: { text: t } } });
+  const j = await job(); let n = 0; const on = D.p.o.onHint; D.p.o.onHint = (x, h) => { if (x === j) n++; on(x, h); };
+  for (const t of ['أيوة،', 'أيوه أنا', 'أيوه، أنا هنا.', 'أنا هنا', 'إيه أنا هنا', 'هنا']) { m(t); same([j.hint, n], ['', 0], t); } m('أيوه، أنا هنا. الساعة كام'); same(j.hint, 'الساعة كام', 'his words behind it'); m('أيوه أنا هنا الساعة كام دلوقتي'); same(j.hint, 'الساعة كام دلوقتي', 'and more of them');
+  m('الساعة أيوه أنا هنا كام'); same(j.hint, 'الساعة كام', 'said together'); m('أنا عايزة ألعب'); same(j.hint, 'أنا عايزة ألعب', '«أنا» of a child is hers'); m('هاتي أغنية أنا هاسمعها'); same(j.hint, 'هاتي أغنية أنا هاسمعها', 'one word of it in the middle too');
+  for (const t of ['هنا عايزة تلعب معاكي', 'إنتي هنا ولا لأ', 'أيوه عايزة حدوتة', 'إنتي مين']) { m(t); same(j.hint, t, 'his, whole: ' + t); }
+  await D.W.run(700); D.p.end(D.E.n); D.W.G.pen = () => null; await D.W.run(100); m('أيوه، أنا هنا. الجو عامل إيه؟', true); same(D.done().slice(-1), ['الجو عامل إيه؟'], 'the final words too');
+});
+it('build 91: nobody spoke but herself: that turn stays open at Google, and the next one, which goes on in it, does not get her words', async () => {
+  const D = await desk(); await D.W.run(500); D.W.say('', 1200, -44, { who: 'her' }); const j = D.p.begin(D.E.n); j.echo = ['ايوه', 'انا', 'هنا']; j.echoTill = D.W.now + 3500; await D.W.run(300); D.p._got({ serverContent: { interimInputTranscription: { text: 'أيوه أنا هنا' } } }); await D.W.run(900); D.p.leave(j); ok(D.p.idle === j, 'left open');
+  D.W.say('', 1300, -30); const k = D.p.begin(D.E.n); await D.W.run(100); ok(k.echo, 'it knows'); D.p._got({ serverContent: { interimInputTranscription: { text: 'أيوه أنا هنا الساعة كام' } } }); same(k.hint, 'الساعة كام', 'his words alone');
+});
+it('build 91: hers are hers only while she is heard and a little after: whatever he says later is his, though it be her very words', async () => {
+  const D = await desk(), m = (t) => D.p._got({ serverContent: { interimInputTranscription: { text: t } } }); await D.W.run(500);
+  const her = async (wrote) => { D.W.say('', 1000, -44, { who: 'her' }); const j = D.p.begin(D.E.n); j.echo = ['ايوه', 'انا', 'هنا']; j.echoTill = D.W.now + 3500; await D.W.run(400); if (wrote) m('أيوه أنا هنا'); await D.W.run(900); D.p.leave(j); await D.W.run(5000); D.W.say('', 1500, -30); const k = D.p.begin(D.E.n); await D.W.run(100); return k; };
+  let k = await her(true); m('أيوه أنا هنا هنا عايزة تلعب معاكي'); same(k.hint, 'هنا عايزة تلعب معاكي', 'the name of a girl that is a word of hers too'); m('أيوه أنا هنا هنا عايزة تلعب معاكي أنا هنا'); same(k.hint, 'هنا عايزة تلعب معاكي أنا هنا', 'and her very words from him'); D.p.leave(k); await D.W.run(3000);
+  k = await her(false); for (const t of ['أنا هنا', 'أيوه أنا عايز أعرف الساعة كام', 'نعم يا فريدة أنا سامع صوت']) { m(t); same(k.hint, t, 'nothing of hers was written: ' + t); }
 });
 
 (async () => {

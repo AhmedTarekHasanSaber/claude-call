@@ -143,7 +143,8 @@
   }
   /** «اتعلمتي إيه النهارده؟»: a question, and her face is the answer (looks.js) */
   const newer = (t) => { const r = dayRules().eyes[0]; return !!(r && r.v.test(t)); };
-  const rules = () => { const d = dayRules(); return d.eyes.concat(R || (R = T.map((x) => made(x))), d.rest); };
+  const MADE = [], one = (i) => MADE[i] || (MADE[i] = T[i] ? made(T[i]) : null);   // build 91: made one at a time before anybody speaks (ready.js): all of them together held his first sentence for 1.4 s
+  const rules = () => { const d = dayRules(); return d.eyes.concat(R || (R = T.map((x, i) => one(i))), d.rest); };
   // build 81: «اعملي حركات بوشك»، «اعملي وشوش»، «وريني الحركات الجديدة»: several, one after another (talk.js moveShow). He asked for it on Dec 23 at 21:08, she
   // said «عملت لك وشوش حلوة أهي» and nothing of it was seen: «هي هي، ما فيش أي حاجة، نفس العينين»
   const SHOW_SAID = { show: "يلا بصوا على وشي، كل شوية حركة جديدة!|استنوا بقى، عندي حركات كتير أوي!", showsorry: "معاكم حق، ماكانتش باينة! بصوا كده دلوقتي!|طيب بصوا على وشي دلوقتي، حركة ورا حركة!", shownew: "النهارده اتعلمت تلات أشكال جديدة، بصوا على وشي!|دي الأشكال الجديدة بتاعة النهارده، بصوا كده!" };
@@ -233,5 +234,5 @@
   /** does she say that her face is doing it? */
   const hersay = (raw) => String(raw || "").split(/(?<=[.!؟?،\n])/).some((x) => { const t = flat(x); return HERS.test(t) && !OFFER.test(t) && !/[؟?]\s*$/.test(x); });
   try { today(); } catch (e) { W.FaridaDiag && W.FaridaDiag.add && W.FaridaDiag.add("daily", e); }
-  W.FaridaMovesSay = { get FACEY() { return dayNames().concat(FACEY); }, FUNNY, today, dayNames, newer, SHOW, NOTHERS, SAME, sorry, hersay, ask, topic, next, line, bare, sayIt, again, pick, any, merry, shown, SAID, words, T, rules, get seen() { return seen; }, clear: () => { seen = {}; keep(); }, BAD, ANY, OWN };
+  W.FaridaMovesSay = { get FACEY() { return dayNames().concat(FACEY); }, FUNNY, today, dayNames, newer, SHOW, NOTHERS, SAME, sorry, hersay, ask, topic, next, line, bare, sayIt, again, pick, any, merry, shown, SAID, words, T, rules, one, get seen() { return seen; }, clear: () => { seen = {}; keep(); }, BAD, ANY, OWN };
 })(typeof window === "undefined" ? globalThis : window);

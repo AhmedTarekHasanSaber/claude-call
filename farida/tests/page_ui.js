@@ -91,6 +91,9 @@ const ONLY = process.argv[2] || '';
   check(await page.evaluate(() => window.__nat.includes('cams')), 'Cameras opens the native camera grid');
   check(await page.evaluate(() => window.__nat.some((x) => x.startsWith('bright '))), 'the brightness is set by the page');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'nothing spills off the screen');
+  // 5b. build 91: her word rules are made ready by themselves in the first quiet seconds after a start (ready.js), every part of them there, and no step of it is felt
+  await page.waitForFunction(() => window.FaridaReady && FaridaReady.S.done, null, { timeout: 60000 }).catch(() => {});
+  const rd = await page.evaluate(() => window.FaridaReady && FaridaReady.S); check(rd && rd.done && !rd.err && rd.of > 150 && rd.top < 90, 'her word rules are ready before anybody speaks: ' + JSON.stringify(rd));
   fails.push(...errs);
   // 6. no NAS: the clock still runs and says it is looking, no errors
   const down = await open(b, { nas: 'down' });
@@ -160,6 +163,7 @@ const ONLY = process.argv[2] || '';
     });
     parts.unshift(...[['meet_ui.js', 300000, CAIRO], ['meet_test.js', 60000]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY)));   // build 85: meeting mode
     parts.unshift(...[['living_ui.js', 400000, CAIRO], ['living_test.js', 90000], ['what_test.js', 60000]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY)));   // build 90: what is drawn on her screen lives
+    parts.unshift(...[['songs_ui.js', 300000, CAIRO], ['songs_test.js', 90000, CAIRO], ['sing_test.js', 60000, CAIRO], ['singtalk_ui.js', 120000, CAIRO]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY)));   // build 91: her songs
     const again = [], q = parts.slice();
     await Promise.all([0, 1, 2].map(async () => { let p; while ((p = q.shift())) if (await one(p)) again.push(p); }));
     for (const p of again) { const bad = await one(p); if (bad) fails.push(p[0] + ': ' + bad); }

@@ -115,7 +115,7 @@ function world(o) {
     /** the words so far */
     hint() {
       this.hintAt = W.now; const got = new Set(this.frames.slice(this.k0)), l = []; let lag = G.hintMs;   // (s.lag: a voice of its own: across the room a word is written 2-2.9 s after it was said, right at her 0.6-1.3 s)
-      for (const s of segs) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } const w = String(s.text).split(" "), n = Math.floor(w.length * k / all + .15); if (n) { l.push(w.slice(0, n).join(" ")); if (s.text) lag = s.lag || G.hintMs; } }
+      for (const s of segs) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } const w = G.split && k < all ? W.wordsIn(s, got) : String(s.text).split(" "), n = G.split && k < all ? w.length : Math.floor(w.length * k / all + .15); if (n) { l.push(w.slice(0, n).join(" ")); if (s.text) lag = s.lag || G.hintMs; } }
       const no = this.no; if (l.length && l.join("") && G.hints !== false) { lag = Math.max(lag, (this.hintTo || 0) - W.now); this.hintTo = W.now + lag; later(() => { if (this.no === no && !this.fin) this.back({ serverContent: { interimInputTranscription: { text: l.join(" ") } } }); }, lag); }
     }
     /** she is asked in writing: his words (or, between brackets, what the app tells her). While she still makes an answer it waits for its end */
@@ -150,7 +150,7 @@ function world(o) {
     }
     hear(k0) {   // what he said, from the frames that came (k0: since that one, the transcription's own turn: the same sound again is written again): a sentence counts when ≥ 60 % of its loud frames were sent
       const got = new Set(k0 == null ? this.frames : this.frames.slice(k0)), out = []; if (k0 != null) this.told = new Set();
-      for (const s of segs) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } if (all && k / all >= .6 && !this.told.has(s)) { out.push(s); this.told.add(s); } }
+      for (const s of segs) { let all = 0, k = 0; for (let t = s.from; t < s.to; t += 20) { all++; if (got.has(W.frameAt(t))) k++; } if (G.split && k && k < all) { const w = W.wordsIn(s, got); if (w.length) out.push(Object.assign({}, s, { text: w.join(" ") })); continue; } if (all && k / all >= .6 && !this.told.has(s)) { out.push(s); this.told.add(s); } }
       return out;
     }
     send(txt) {
@@ -185,6 +185,8 @@ function world(o) {
   Object.assign(WS, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
   const n0At = W.now;
   W.frameAt = (t) => Math.round((t - n0At) / 20) - 1;   // which frame holds that moment
+  /** (G.split = true) a sentence that is cut in two: each half has its own words, the one the cut goes through is in the longer part of it */
+  W.wordsIn = (s, got) => { const w = String(s.text).split(" ").filter(Boolean), d = (s.to - s.from) / Math.max(1, w.length); return w.filter((x, i) => { let a = 0, k = 0; for (let t = s.from + i * d; t < s.from + (i + 1) * d; t += 20) { a++; if (got.has(W.frameAt(t))) k++; } return a && k / a > .5; }); };
   W.unmark = (k) => { const n = Ears.n; let x = k; while (x + 32000 <= n) x += 32000; return x; };
 
   // ---- the NAS

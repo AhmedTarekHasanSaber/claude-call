@@ -37,6 +37,19 @@
   const his = (t) => { const s = String(t || "").replace(NOWORD, " "), i = s.search(OWN); return i < 0 ? s : s.slice(0, i); };
   /** the letters alone, one way of writing each */
   const bare = (t) => String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+  /** her own kept «أيوه؟ أنا هنا.» (kept.js), said while this turn goes to Google, comes back through the room and is written like his words (Dec 23, 14:56: her sentence, and he had «said» it):
+   *  j.echo = its words, j.echoTill = by when the last of them is written. Till then two and more of them in their order are hers, and one of them (or a scrap) when there is nothing else. What was
+   *  hers stays out of that turn at Google for as long as it is open (j.hers: where it stood); whatever he says after that is his own, though it be her very words («أنا هنا يا فريدة») */
+  const SCRAP = /^(?:ا?يوه|ايوا|ايه|اه|ها|هاه|اي|نعم|انا|اهو|هنا|يا)$/;
+  function notHers(j, t) {
+    if (!j.echo || !t) return t; const e = j.echo, l = t.split(" "), w = l.map(bare), near = (a, b) => a === b || (a.length > 3 && b.length > 3 && Math.abs(a.length - b.length) < 2 && (begins(a, b) || begins(b, a)));
+    if (Date.now() < j.echoTill) {
+      j.hers = []; for (let i = 0; i < l.length;) { let m = 0; for (let k = 0; k < e.length; k++) { let x = 0; while (i + x < l.length && k + x < e.length && near(w[i + x], e[k + x])) x++; m = Math.max(m, x); } if (m > 1) j.hers.push([i, w.slice(i, i + m)]); i += Math.max(1, m); }
+      const left = w.filter((x, i) => x && !j.hers.some((r) => i >= r[0] && i < r[0] + r[1].length)); if (left.length === 1 && (j.hers.length ? SCRAP.test(left[0]) : e.some((x) => near(left[0], x)))) j.hers = [[0, w]];
+    }
+    const out = l.slice(); for (const r of j.hers || []) for (let i = 0; i <= Math.min(r[0] + 2, l.length - r[1].length); i++) if (r[1].every((x, k) => out[i + k] != null && near(w[i + k], x))) { out.fill(null, i, i + r[1].length); break; }
+    return out.filter((x) => x != null).join(" ");
+  }
   /** does b begin with a, but for a letter or two? */
   function begins(b, a) {
     if (!a || b.length < a.length - 1) return false; let i = 0, k = 0, bad = 0;
@@ -133,7 +146,7 @@
     /** the newest frame is n: what is new of his turn goes (all that waited, if the line came late). → frames sent now */
     push(n) {
       const j = this.jobs[0]; let k = 0; if (!this.ready || !j || j.closed) return 0;
-      if (!j.began) { if (!this.on) { if (!this._send({ realtimeInput: { activityStart: {} } })) return 0; j.bornAt = Date.now(); } j.began = this.on = true; if (!j.pcm) this.idle = null; }
+      if (!j.began) { if (!this.on) { if (!this._send({ realtimeInput: { activityStart: {} } })) return 0; j.bornAt = Date.now(); } else if (this.idle && this.idle.echo && !j.echo) { j.echo = this.idle.echo; j.echoTill = this.idle.echoTill; j.hers = this.idle.hers; } j.began = this.on = true; if (!j.pcm) this.idle = null; }
       if (j.pcm) { for (let i = 0; i < j.pcm.length; i += 8000) if (!this._sound(j.pcm.subarray(i, i + 8000))) return 0; this._end(j); return 0; }
       const to = j.to == null ? n : Math.min(n, j.to); if (j.sent < this.o.oldest()) j.sent = this.o.oldest();
       while (j.sent < to) {
@@ -172,7 +185,7 @@
     /** that turn is nobody's and the talk goes on without it: it stays open at Google, what he says next goes on in it */
     leave(j) {
       if (this.cur === j) this.cur = null; if (!this.jobs.includes(j)) return; j.to = j.sent; j.allAt = j.allAt || Date.now();
-      if (j.hint || j.text) this._end(j); else if (j.began) this._none(j); else this.jobs = this.jobs.filter((x) => x !== j);
+      if (j.hint || j.text) this._end(j); else if (j.closed) return; else if (j.began) this._none(j); else this.jobs = this.jobs.filter((x) => x !== j);   // (closed: its final words are on their way, and a turn begun before they are here is never written: the next one waits)
     }
     /** nothing of these turns is waited for any more (the talk closed, or the call wasn't for her). The line stays */
     drop() {
@@ -195,8 +208,9 @@
       const j = this.jobs[0]; if (!j) return;
       if (hint && !j.hint && j.bornAt && Date.now() - j.bornAt < 250 && Date.now() - this.saidAt < 3500 && (begins(bare(this.said), bare(hint)) || begins(this.wasHint, bare(hint)))) hint = "";   // the words of the turn before it, on their way when this one began: no word is written that soon (they were asked twice in one sentence)
       if (hint || text) { this.spoke = true; this.wordBad = 0; }
-      if (hint) {
-        const h = clean(j.text + " " + hint); j.hintAt = Date.now(); if (h !== j.hint) { if (!j.hint) j.lagN = j.flowAt ? Math.round((j.hintAt - (j.runAt || j.flowAt)) / 20) : 0; j.hint = h; j.newAt = j.hintAt; j.newN = j.sent; if (!j.dropped && !j.pcm) this.o.onHint(j, h); }   // it comes again and again, also with nothing new in it
+      const h = hint ? notHers(j, clean(j.text + " " + hint)) : "";
+      if (h) {
+        j.hintAt = Date.now(); if (h !== j.hint) { if (!j.hint) j.lagN = j.flowAt ? Math.round((j.hintAt - (j.runAt || j.flowAt)) / 20) : 0; j.hint = h; j.newAt = j.hintAt; j.newN = j.sent; if (!j.dropped && !j.pcm) this.o.onHint(j, h); }   // it comes again and again, also with nothing new in it
         if (j.closed) j.same = this._same(j); else if (j.allAt) this._end(j);   // (they go on coming after its end, till the final ones)
       }
       if (text) {
@@ -211,7 +225,7 @@
       else {
         if (late) { j.text = j.hint || j.text; this.said = j.text; this.tired = true; if (!j.same) this.late++; }   // what comes next would get this one's words too, or none: a new line
         else { this.ms.push(now - j.at); if (this.ms.length > 12) this.ms.shift(); j.text = this._whole(j); this.said = j.text; }
-        if (!j.dropped) this.o.onDone(j, j.text);
+        if (!j.dropped) { j.text = notHers(j, j.text); this.o.onDone(j, j.text); }
       }
       if (!this.jobs.length) return;
       if (this.tired) { this.shut(); this._again(); this.open(); return; }

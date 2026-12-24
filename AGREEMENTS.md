@@ -2138,6 +2138,31 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
         chips, however many there are, and it is the small one while a drawing is on the glass (`mic_ui.js`).
       · Fable read it before it went out (14 points, all mended; the worst: a drawing over half the screen that flies or swims stopped her whole page).
       Heartbeat `liv` = woken . touches . lines given back . renamed . frames a second . a frame's work in tenths of a ms . slow. Tests: `living_test.js`, `living_ui.js` (her real page), `what_test.js`, `touch_ui.js`.
+    24.69 (versionCode 91, Dec 24): SHE SINGS, AND HER NAME ALONE IS ANSWERED AT ONCE.
+      1. THE SONGS. He said (Dec 23): «عايز فريده تابلت تتفاعل اكتر يعني تتعلم تغني مقاطع من اغاني زي if you haby and you know it و حجات كده للاطفال». Thirteen songs, 23 verses, seven in Egyptian and six in English:
+         «لو مبسوطة وفرحانة», «نجمة نجمة إنتي إيه», «عمو سالم عنده غيط», «قومي يلا يا قمر», «بابا جه من الشغل جه», «سنة حلوة يا جميل», «التعلب فات فات»; If you're happy, Twinkle, Old MacDonald, Row your boat, A B C, The itsy bitsy
+         spider. Only traditional / public-domain tunes with their old words, or words of our own («بابا جه», «عمو سالم» …): never a song that somebody owns.
+      · IT IS HER VOICE (the phone's voice he chose, «Farida 1 phone / افضل»), and it really sings: each line sung by it on the bench, then put exactly on its notes at home, with a small band, claps and a second voice under it
+        (`farida/tools/songs/`: `book.py` the songs, `make.py --takes … --out …`; a take that isn't sung, or whose words aren't heard, is refused and named). The sounds are in the app: a song needs no internet, no minutes of Google.
+      · ASKED by anybody in her own words: «غنيلي», a song's name, «واحدة تانية», «تاني», «بتعرفي أغاني إيه», English too; `songs.js` `asked()` decides it on the tablet, before Google is asked (215 sentences that ask, 223 that don't:
+        «بابا غني» is rich, «ماما هتغنيلي» isn't to her, a song «على التلفزيون» is the house's). Google's voice can start one too (`play` / song), and she may call a child to sing with her: only after a yes. She never sings by herself.
+        One she has not sung for the longest comes first. A song she doesn't know («شخبط شخابيط»), a prayer's calm minutes, no sound of it = she sings two lines herself, as before.
+      · SHE SAYS «يلا نغني سوا!» at once, the song follows (its sound is unpacked meanwhile). Her words light up one by one under her eyes, two hands clap / stamp on the beat, each verse has its picture; the screen follows the sound's own clock.
+        Her eyes and her build number stay in sight. Nothing is asked of Google while she sings.
+      · IT STOPS at a finger, at her name (she listens then), at «كفاية» / «بس خلاص» with no name; at once for the silent mode, a meeting, the screen off, an app, the cameras. After a whole one she asks once «نغني واحدة تانية؟» and listens a moment.
+      2. HER NAME ALONE, OR A TOUCH: «أيوه؟ أنا هنا.» AT ONCE. He said: «لما نناديها متردش او تتاخر فالرد». Measured on the tablet that morning: 8.7 s and 10.6 s from her name to «أيوه» with a noise in the room, 5.2 s the middle of Dec 23: Google was
+         asked to say it, after a wait for his words. Now nine little sentences of her own voice live on the tablet (`kept.js`, `kept/`, made by `farida/tools/songs/kept.py`): 0.9 s after the last of her name, when what goes on after it is 5 dB
+         softer than he was (a room that never gets quiet: 1.6 s, a far voice 2.4 s, if it is as it was before he called and nobody has written a word of it), one of them is said and nobody is asked for it. Made-up rooms, the end of her name →
+         her voice: 1.8-3.7 s before, 0.9-1.3 s now.
+      · ONLY A BARE NAME: a word beside it («فريدة غني», «فريدة شكرا», «فريدة اسكتي») is a wish, and never while he goes on speaking: her ears at home AND her pen must have her name and no more (`bareName`, `onlyCalled`).
+      · WHAT HE SAYS UNDER IT ISN'T LOST: her pen hears on through it, however softly he speaks (`hearOn`); her own sentence coming back through the room is taken out of what it writes (`scribe.js` `echo`). His words then go to her with
+        «ناداكي باسمك ورديتي عليه خلاص», so she doesn't greet twice. 81 made-up calls in nine rooms: no word lost.
+      · Found with it, older than today: a turn closed at Google and let go of before its words were here made the NEXT one unwritten (Google writes none that begins too early): `Scribe.leave` keeps its place in the line now.
+      3. THE FIRST SENTENCE AFTER A START WAITS FOR NOTHING. Found in the marks of the real talks: her page stood still for 1.2-1.5 s at the very moment she was asked, and half a second more at the next sentence, 9 times since build 78, always the
+         first ones after her page had started: every rule about his words is a pattern the browser makes at its first use, and the 81 moves have four long ones each. Now they are made one by one in the first quiet seconds after a start (`ready.js`).
+         At a processor held back 7 times: 220-460 ms -> 20-36. Her log says «ready: N word rules in … ms»; rules that still hold her page for more than 0.12 s leave the mark `rules-<ms>` in the talk. A new list of long patterns belongs in ready.js.
+      Fable read 1 and 2 before they went out (8 points, all mended; the worst: «فريدة غني» would have got «أيوه؟» and no song). Heartbeat `sng` = sung to the end . begun . asked by voice; in `house farida talks`: `sing`, `kept`, `end-name`, `no-sing`, and
+      tools with their names (`tool-play.song`). Tests: `songs_test.js`, `sing_test.js`, `songs_ui.js`, `singtalk_ui.js`, `scribe_test.js`, `ready_test.js`, `farida/tools/songs/test_songs.py`.
     24.64 (versionCode 86, the night of Dec 23-24): THE MISTAKES OF YESTERDAY'S REAL TALKS (all 53 of them were read, as he asked: «لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»).
       a) «نادي على … بصوت عالي» (six times at 15:52: refused, or she asked who calls): she calls out, an exact line, in one of three ways; «تاني» / «مجاش» = the same one, another way; «… وقوليله العشا جاهز» has
          the message in it. `sure.js` `callOut`, `talk.js` `beside()` (`u.exact`). Silent = one written line that says how her voice comes back.
