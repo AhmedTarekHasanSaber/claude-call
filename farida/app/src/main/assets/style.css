@@ -242,6 +242,8 @@ body.gaming #note { bottom: 1.4vh; } body.gaming #status { opacity: 0; }
 /* 24.31: his finger's ink on her face (ink.js): over her eyes, under everything else; never takes a touch */
 #ink { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 6; pointer-events: none; }
 #inkfx { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 6; pointer-events: none; }
+/* build 90: the drawing that lives (living.js), between his ink and its glitter */
+#living { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 6; pointer-events: none; display: none; }
 /* 24.32: her answer to his drawing (on it, or beside it), drawn line by line (draw.js animate), a soft glow */
 #inkher { position: fixed; z-index: 6; pointer-events: none; }
 #inkher svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 .9vh rgba(255, 255, 255, .45)); }

@@ -2112,6 +2112,32 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       phone (`_farida_net` in home.json `net`: {mb, day, usual}); out of the house the SIM's bytes (Android's count) and what she used on somebody else's Wi-Fi go on top (`office.js` `netReading`,
       `usedToday`). At home with no number from the NAS it says «— نت», never the Wi-Fi traffic in its place. Above its usual day (the middle one of the last 7: half as much again and 200 MB more) it is amber
       with «أكتر من العادي». Tests: `office_test.js` 7, `build9_ui.js` E, `test_farida2.py` «the routers number».
+    24.68 (versionCode 90, Dec 24): WHAT IS DRAWN ON HER SCREEN COMES ALIVE. He said (05:33): «لما حد يرسملها حاجه عالشاشه تخدها تحركها كانها حيه / مش مجرد تحركها يمين و شمال لا الرسمه نفسها تبقي
+      كان اتطبق عليها قوانين الفيزيرا و بقت حيه مش مجرد block / يعني مثلا ارسم نخله .. تفوم تهز جزعها وورقها / رسمت عربيه / يبقي تخليها تدور و تترجرج و تطلع دخان و تمشي / رسمت حيوان يبقي يتحرك بحركات
+      تناسبه و تبقي قدر الامكان ال physics بتاعتها حقيقيه». THE RULE: his own lines bend, turn and carry one another; a drawing is never slid or shaken as one stiff picture (`living_test.js` measures it: what is left
+      of a move once the turning and the sliding of the whole are taken away must be > 2 % of its size, for each of the 88 kinds).
+      · WHEN: 3 s after the finger has left it stretches and wakes; a finger that draws on in that second has the lines back as he drew them, one that only taps it or rests on it pokes / holds it (no dot is added, she is told
+        once); at 4 s it goes to her talk as before (24.31), and she is told that it woke. It lives 34 s, longer when it is touched or something is drawn beside it (at most 170 s), then it drives / walks / flies away, what stands goes in smoke. Several things in one drawing (a house, a sun, a tree) each live
+        their own life, five at a time.
+      · WHAT IT IS: `what.js`, a recogniser on the tablet itself (92 kinds in 34 ways of life; nothing goes out for it): 84.6 % right on 79,463 drawings it had never seen, the way of life 89.8 %; `farida/tools/draws/`
+        makes it (trained on Google's Quick, Draw! dataset, CC BY 4.0). When it wasn't sure and she names it («دي عصفورة!»), it goes on as what she said (`X.heard`); her everyday words name nothing
+        («يا قمر», «بقت حية», «شكله تعبان», «دي مش قطة، ده كلب» = a dog): `X.named`. She gets the tablet's guess as a guess (her own eyes have the picture), never «شخبطة» for a child's drawing. What is not known lives as jelly.
+      · THE LAWS (`living.js`: gravity 1900 px/s², 120 steps a second, wind in gusts that cross the screen): stems and tails are jointed rods with springs, a body is matter that keeps its volume, wheels roll without slipping on
+        their suspension, a standing foot stays where it stands, a hanging thing swings with the pendulum's own time, what is thrown flies with the finger's speed, falls and bounces. Ways: `living-ways.js`, `living-more.js`.
+      · A FINGER ON IT is the thing's alone (`X.finger`, asked before everybody else who listens to the glass): a poke, a hold (it hangs from there), a throw. Never her «silent» double tap, never the meeting's long press. Beside
+        it everything is as before.
+      · Her lines on his drawing hang on it (`X.add`), her own drawing beside it wakes too (not one with words in it). A heart, a star, a ring in one line: her eyes answer as always, then they live, with no talk about them.
+      · TWO CHILDREN DRAW AT THE SAME TIME, or one draws while the other holds what lives: every finger has its own line (`others` in ink.js; before, the second finger wiped the first one's line). The hand that draws and rests on
+        the glass near its own line draws nothing and breaks nothing (`deaf`). Two or three pats on her head are no drawing (`pats`): the taps after them are taps, and two of them her «silent».
+      · Whatever needs the screen takes it at once: a game, a photo, the clock, the cameras, a meeting, an app, a song, her posters, the lamp, her own shows, her sleep, the screen off (`busy`); her own little shows wait while a
+        drawing lives (`FaridaLiving.busy`). Nothing runs when nothing is drawn, and its sheet is given back. One that breaks goes alone (`lost`), the others live on. No sound of its own (a new one needs his OK).
+      · Found with it, wrong since 24.31: two dots drawn as eyes were taken for her «silent» double tap and left no mark (`Ink.mine`: beside lines being drawn a tap is a dot); a small quick ring opened a talk as a tap (`tapHook`);
+        two pats within 4 s opened a talk about a drawing; a line drawn while the last drawing was still going in smoke was lost; a touch beside his drawing while she answered made hers stay for ever.
+      · Two fingers put down in the same moment are one hand's (spread = «واو», pinched = her squint), never two children; the second one of another child comes a quarter of a second later at least.
+      · Found while testing: since 88 (the net counter always in the corner) the button «المايك مقفول» lay over the top of her build number on the clock and the weather: it now sits right over the column of
+        chips, however many there are, and it is the small one while a drawing is on the glass (`mic_ui.js`).
+      · Fable read it before it went out (14 points, all mended; the worst: a drawing over half the screen that flies or swims stopped her whole page).
+      Heartbeat `liv` = woken . touches . lines given back . renamed . frames a second . a frame's work in tenths of a ms . slow. Tests: `living_test.js`, `living_ui.js` (her real page), `what_test.js`, `touch_ui.js`.
     24.64 (versionCode 86, the night of Dec 23-24): THE MISTAKES OF YESTERDAY'S REAL TALKS (all 53 of them were read, as he asked: «لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»).
       a) «نادي على … بصوت عالي» (six times at 15:52: refused, or she asked who calls): she calls out, an exact line, in one of three ways; «تاني» / «مجاش» = the same one, another way; «… وقوليله العشا جاهز» has
          the message in it. `sure.js` `callOut`, `talk.js` `beside()` (`u.exact`). Silent = one written line that says how her voice comes back.

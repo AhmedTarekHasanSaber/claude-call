@@ -55,7 +55,7 @@
   // ---- who's there, when she was last spoken to / touched
   var lastTouch = now(), lastSeen = 0, nextBored = 0;
   function touched() { lastTouch = now(); nextBored = 0; }
-  try { W.addEventListener("pointerdown", touched, true); } catch (e) { /* fine */ }
+  try { W.addEventListener("pointerdown", touched, true); W.addEventListener("faridatouch", touched); } catch (e) { /* fine */ }
   function someone() {
     var F = W.Faces, S = W.Senses, t = Date.now();
     try { if (F && F.state === "on") return F.here > 0; } catch (e) { /* below */ }
@@ -67,6 +67,7 @@
     if (W.Shush && Shush.silent) return true;
     if (T && T.state && T.state !== "idle") return true;
     if (W.Draw && Draw.busy) return true;
+    if (W.FaridaLiving && FaridaLiving.busy) return true;   // build 90: a child's drawing is alive on her screen: the show is his
     if (W.Lamp && Lamp.busy) return true;
     if (W.FaridaUI && FaridaUI.mode && FaridaUI.mode !== "face") return true;
     try { if (P && P.shown && P.shown()) return true; } catch (e) { /* fine */ }

@@ -2575,9 +2575,11 @@
   function tapHook() {
     const cv = $("face"); if (!cv) return;
     cv.addEventListener("pointerdown", (e) => { tapAt = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+    // build 90: a small quick ring ends where it began: a line he drew (a wheel, an eye), never a tap that opens a talk in the middle of his drawing
+    cv.addEventListener("pointermove", (e) => { if (tapAt && Math.hypot(e.clientX - tapAt.x, e.clientY - tapAt.y) > 25) tapAt.far = true; });
     cv.addEventListener("pointerup", (e) => {
       const d = tapAt; tapAt = null;
-      if (!d || !Face.full || Date.now() - d.t > 500 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 25) return;
+      if (!d || d.far || !Face.full || Date.now() - d.t > 500 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 25) return;
       // a double tap = silent (shush.js): the single tap waits 330 ms to be sure it was only one
       clearTimeout(tapHook.t);
       tapHook.t = setTimeout(() => {

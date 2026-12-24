@@ -36,7 +36,7 @@
     "#micoff.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .42s cubic-bezier(.22,1,.36,1),transform .42s cubic-bezier(.22,1,.36,1)}#micoff:active{background:#3a2b12}",
     "#micoff svg{width:4.2vh;height:4.2vh;fill:#f0aa3c;flex:none}#micoff small{display:block;font:600 2.2vh/1.3 Manrope,system-ui,sans-serif;color:#d9b77c}",
     // her other screens, or a line of hers under her eyes: small, in the free corner over her chips (the clock begins 245 px in, the weather's boxes end over it)
-    "#micoff i{font-style:normal}" + "@{left:12px;bottom:98px;height:50px;box-sizing:border-box;gap:10px;padding:0 16px;font-size:16px;border-width:2px;transform:translateY(3vh)}@.on{transform:none}@ svg{width:22px;height:22px}@ small{font-size:13px}@ i{display:none}".replace(/@([^{]*)/g, (m, x) => "body:not(.face) #micoff" + x + ",#micoff.min" + x),
+    "#micoff i{font-style:normal}" + "@{left:12px;bottom:var(--mo,106px);height:46px;box-sizing:border-box;gap:10px;padding:0 16px;font-size:16px;border-width:2px;transform:translateY(3vh)}@.on{transform:none}@ svg{width:22px;height:22px}@ small{font-size:13px}@ i{display:none}".replace(/@([^{]*)/g, (m, x) => "body:not(.face) #micoff" + x + ",#micoff.min" + x),
     "#ear .v{position:absolute;left:0;top:0;opacity:0;transition:opacity .18s linear}",
     "#ear .w{border-radius:50%;border:solid transparent;border-top-color:currentColor;opacity:0}",
     "#ear.talk .w{animation:earWave 1.05s linear infinite}",
@@ -121,7 +121,8 @@
   /** the button: big under her eyes; small in the corner when a line of hers, a badge, a drawing, a game or a picture is there; none over her cameras (the ear and the chip say it) */
   function button(on) {
     if (!btn) return; const m = (W.FaridaUI && W.FaridaUI.mode) || "face"; on = on && /^(?:face|clock|weather|apps)$/.test(m);
-    if (on && m === "face") btn.classList.toggle("min", ["note", "moSlot", "drawing", "pad", "ttt", "countdown", "peekbig"].some((id) => { const e = D.getElementById(id); return e && (e.classList.contains("on") || (id !== "note" && id !== "moSlot" && W.getComputedStyle(e).display !== "none" && +W.getComputedStyle(e).opacity > .05)); }));
+    if (on && m === "face") btn.classList.toggle("min", !!((W.Ink && W.Ink.busy && W.Ink.busy()) || (W.FaridaLiving && W.FaridaLiving.busy)) || ["note", "moSlot", "drawing", "pad", "ttt", "countdown", "peekbig"].some((id) => { const e = D.getElementById(id); return e && (e.classList.contains("on") || (id !== "note" && id !== "moSlot" && W.getComputedStyle(e).display !== "none" && +W.getComputedStyle(e).opacity > .05)); }));
+    if (on) { const s = D.getElementById("strip"), h = s ? s.offsetHeight : 0; if (h) btn.style.setProperty("--mo", 10 + h + 4 + "px"); }
     btn.classList.toggle("on", !!on);
   }
   /** a touch on her face while her mic is closed: the crossed ear shakes its «no» */

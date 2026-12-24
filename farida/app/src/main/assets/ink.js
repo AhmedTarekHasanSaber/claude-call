@@ -17,6 +17,10 @@
 // words (she says what it is), a drawing of her own beside his (ink_answer reply), or more lines ON his drawing that take
 // it further (ink_answer extend: her SVG in the same coordinates as the picture she got); then all of it goes in smoke.
 // Heartbeat `ink` = strokes.drawings.sent.talks-opened.smokes.extended.replied.
+// Build 90 (he said Dec 24: «لما حد يرسملها حاجه عالشاشه تخدها تحركها كانها حيه … الرسمه نفسها تبقي كان اتطبق عليها قوانين الفيزيا»): the drawing wakes
+// (living.js, living-ways.js, living-more.js, living-hand.js; what.js says what it is). It stretches in the last second of the 4 (a finger that draws on in
+// that second has the lines back), lives by itself while she answers it, and goes when its time is over: it drives / walks / flies away, or goes in smoke.
+// Her lines on it hang on it; her own drawing beside it wakes too. A heart, a star, a circle in one line (her old games) live as well, with no talk about it.
 (function () {
   "use strict";
   const NAT = window.FaridaNative || null;
@@ -24,7 +28,9 @@
   const note = (line) => { const s = new Date().toISOString().slice(11, 19) + " " + line; I.log.push(s); if (I.log.length > 40) I.log.shift(); try { NAT && NAT.log && NAT.log("ink: " + line); } catch (e) {} };
   const liveNow = () => (window.Talk && Talk.S && Talk.S.live && !Talk.S.live.closed ? Talk.S.live : null);
   let cv = null, g = null, W = 0, H = 0, dpr = 1, fx = null, fg = null, parts = [], loopOn = false, her = null, hue = Math.random() * 360;
-  let strokes = [], cur = null, fingers = new Map(), doneT = 0, sm = null, waitT = 0;
+  let strokes = [], cur = null, fingers = new Map(), doneT = 0, sm = null, waitT = 0, riseT = 0, thinkT = 0, woke = null, sent = false;
+  const living = () => (window.FaridaLiving && FaridaLiving.rise && FaridaLiving.settle ? FaridaLiving : null);
+  I.woken = 0;
 
   function el() {
     if (cv) return cv;
@@ -60,47 +66,126 @@
     if (p.length === 1) { seg(p[0], [p[0][0] + .1, p[0][1] + .1], hueAt(s, 0), s.w); return; }
     for (let i = Math.max(1, from || 0); i < p.length; i++) seg(p[i - 1], p[i], hueAt(s, i), s.w);
   }
-  function redraw() { if (!g) return; g.clearRect(0, 0, W, H); for (const s of strokes) line(s); if (cur && cur.shown) line(cur); }
+  function redraw() { if (!g) return; g.clearRect(0, 0, W, H); for (const s of strokes) line(s); if (cur && cur.shown) line(cur); for (const s of others.values()) if (s.shown) line(s); }
   const len = (s) => { let d = 0; for (let i = 1; i < s.pts.length; i++) d += Math.hypot(s.pts[i][0] - s.pts[i - 1][0], s.pts[i][1] - s.pts[i - 1][1]); return d; };
 
   /** may his finger draw now: her full face, nothing of draw.js / a photo / the sky on top, not mid-smoke */
   function canInk() {
-    if (!window.Face || !Face.full || sm) return false;
+    if (!window.Face || !Face.full) return false;
     if (window.Draw && Draw.busy) return false;
     if (window.Photo && Photo.busy) return false;
     if (window.FaridaAsleep) return false;
     return true;
   }
+  const shapesSeen = () => (window.Face && Face.counts && Face.counts.draw || 0);   // the shapes her face knew in his lines (a heart, a star, a circle, a smile, a tick)
+  // ---- build 90: whose finger draws: the one on her face (cur); another child's, while his line is on its way (others: two girls draw side by side); the hand that draws and rests on the glass
+  //      is nobody's (deaf). A finger that only rests or taps stops nothing that waits (her answer, the 4 s): only a line does
+  const others = new Map(), deaf = new Set(), drawing = () => !!cur || others.size > 0;
+  const stroke = (e) => ({ pts: [[e.clientX, e.clientY]], d: [0], h0: hue, c: colour(), w: width(), t: Date.now(), shown: false, n0: shapesSeen() });
+  /** he really draws: what waited waits no more, and what was just waking lies down again as he drew it (not once she has been told of it: then it lives, and this is another drawing) */
+  function begin() {
+    if (sm) { sm = null; g.clearRect(0, 0, W, H); redraw(); }   // the last drawing is still going in smoke: the new one matters more (till build 90 the line drawn then was lost)
+    clearTimeout(doneT); clearTimeout(riseT); clearTimeout(thinkT); if (living()) living().think(null);
+    if (woke && !sent) { let back = null; try { back = living() && living().settle(); } catch (x) {} if (back) { strokes = woke.concat(strokes); redraw(); } } woke = null;
+  }
+  /** a wait that a finger on the glass only puts off */
+  function wait(f, ms) { clearTimeout(waitT); waitT = setTimeout(() => { if (drawing() || fingers.size) wait(f, 300); else f(); }, ms); }
+  /** the last finger is gone: his 4 s begin (again) */
+  function resume() { if (drawing() || fingers.size) return; if (strokes.some((s) => !s.told)) later(); else if (woke && !sent) { clearTimeout(doneT); doneT = setTimeout(done, 400); } }
   function down(e) {
+    if (e.isPrimary && fingers.size && !fingers.has(e.pointerId)) { fingers.clear(); cur = null; }   // (a lift that was lost)
     fingers.set(e.pointerId, 1);
     if (fingers.size > 1) { if (cur) { cur = null; redraw(); } return; }   // two fingers / a palm: her games, no ink
     if (!canInk()) { cur = null; return; }
-    clearTimeout(doneT); clearTimeout(waitT);
-    el();
-    cur = { pts: [[e.clientX, e.clientY]], d: [0], h0: hue, c: colour(), w: width(), t: Date.now(), shown: false };
+    el(); cur = stroke(e);
   }
-  function move(e) {
-    if (!cur || fingers.size > 1) return;
-    const p = cur.pts, a = p[p.length - 1];
-    if (Math.hypot(e.clientX - a[0], e.clientY - a[1]) < 1.5) return;
-    if (p.length < 2000) { cur.d.push(cur.d[cur.d.length - 1] + Math.hypot(e.clientX - a[0], e.clientY - a[1])); p.push([e.clientX, e.clientY]); }
-    if (!cur.shown) { if (len(cur) < 18) return; cur.shown = true; line(cur); burst(p[0][0], p[0][1], hueAt(cur, 0), 10); return; }   // a tap's wobble leaves nothing
-    line(cur, p.length - 1);
-    const h = hueAt(cur, p.length - 1);
+  function move(e) { if (cur && fingers.size < 2) extend(cur, e); }
+  function extend(s, e) {
+    const p = s.pts, a = p[p.length - 1], far = Math.hypot(e.clientX - a[0], e.clientY - a[1]);
+    if (far < 1.5) return;
+    if (p.length < 2000) { s.d.push(s.d[s.d.length - 1] + far); p.push([e.clientX, e.clientY]); }
+    if (!s.shown) { if (len(s) < 18) return; begin(); s.shown = true; line(s); burst(p[0][0], p[0][1], hueAt(s, 0), 10); return; }   // a tap's wobble leaves nothing
+    line(s, p.length - 1);
+    const h = hueAt(s, p.length - 1);
     for (let k = 0; k < 2; k++) spark(e.clientX, e.clientY, h, 1);   // glitter flies off the fingertip
   }
+  // build 90: while a drawing is being made, a finger beside its lines is the pen's alone (living.js asks here first): a dot is drawn (a face's two eyes were
+  // her «silent» double tap, and drew nothing), its round head is no spin, a slow line no long press
+  // (nothing but her games so far, a heart, a star, a spin, a pat: her face goes on answering them; only a tap beside them is a dot of the drawing: everybody
+  // else hears that this touch was cancelled)
+  // (a pat on her head, or two, is no drawing: taps after it are taps, and two of them her «silent»)
+  const own = new Set(), soft = new Map(); let liftAt = 0;
+  const flat = (s) => Math.min(...spans(s.pts)) < 60, way = (s) => { const p = s.pts; let far = p[0], d0 = 0; for (const q of p) { const d = Math.hypot(q[0] - p[0][0], q[1] - p[0][1]); if (d > d0) { d0 = d; far = q; } } return Math.atan2(far[1] - p[0][1], far[0] - p[0][0]); }, middle = (s) => { const b = boxOf(s.pts); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; };
+  /** pats: flat strokes one over the other, all the same way */
+  const pats = (l) => { const a = way(l[0]), m = middle(l[0]), z = size(l[0].pts); return l.every((s) => { const d = Math.abs(Math.sin(way(s) - a)), n = middle(s); return flat(s) && d < .45 && Math.hypot(n[0] - m[0], n[1] - m[1]) < z * .6; }); };
+  /** lines that make something (dots are only its eyes) */
+  const made = (l) => { const q = l.filter((s) => !s.dot); return q.length > 1 ? !pats(q) : q.length === 1 && l.length > 1 && room(q[0].pts, 40) && (q[0].shape || !q[0].game); };
+  const begun = () => { const q = strokes.filter((s) => !s.dot && !s.told); return q.some((s) => s.shape || (!s.game && room(s.pts, 60))) || made(q.filter((s) => !s.game)); };
+  I.mine = (k, e) => {
+    if (k === "pointerdown") {
+      if (e.isPrimary) { others.clear(); deaf.clear(); own.clear(); soft.clear(); if (fingers.size) { fingers.clear(); cur = null; } }   // the first finger of all: whatever is still here was a lift that got lost
+      if (!e.target || e.target.id !== "face") return false;
+      if (cur && fingers.size === 1 && canInk()) {   // a line is on its way: a hand's edge near it is nothing, a finger far from it another child's own line (or it wants what lives there)
+        const p = cur.pts[cur.pts.length - 1], far = Math.hypot(e.clientX - p[0], e.clientY - p[1]), on = cur.shown && len(cur) > 40; if ((on || far > 420) && living() && living().at(e.clientX, e.clientY, 38)) return false;
+        if (on && (far < 150 || others.size > 1)) { deaf.add(e.pointerId); return true; } if (on || (far > 420 && !others.size && Date.now() - cur.t > 250)) { others.set(e.pointerId, stroke(e)); return true; }   // (both at the same moment: one hand's two fingers, her squint)
+      }
+      if (!strokes.length && !woke || Date.now() - liftAt > I.DONE_MS || !canInk() || (fingers.size && !own.size) || (window.Face && Face.touches && Face.touches().fingers)) return false;
+      if (woke ? sent || !(living() && living().waking()) : !begun()) return false;
+      let near = false; for (const s of woke || strokes) { const b = s.box || (s.box = boxOf(s.pts)); if (e.clientX > b[0] - 90 && e.clientX < b[2] + 90 && e.clientY > b[1] - 90 && e.clientY < b[3] + 90) { near = true; break; } } if (!near) return false;
+      if (!woke && !strokes.some((s) => !s.game && room(s.pts, 24))) { soft.clear(); soft.set(e.pointerId, [e.clientX, e.clientY, Date.now()]); return false; }
+      own.add(e.pointerId); down(e); if (!cur) return true; cur.own = true;
+      // it is just waking, and the finger rests on it: it wants to hold it, not to draw on
+      if (woke) { const c = cur; setTimeout(() => { if (cur !== c || c.shown || !woke || !own.has(e.pointerId)) return; const p = c.pts[c.pts.length - 1]; if (!living() || !living().take(e.pointerId, p[0], p[1])) return; own.delete(e.pointerId); fingers.delete(e.pointerId); cur = null; resume(); }, 260); }
+      return true;
+    }
+    if (deaf.has(e.pointerId)) { if (k !== "pointermove") deaf.delete(e.pointerId); return true; }
+    const o = others.get(e.pointerId);
+    if (o) { if (k === "pointermove") extend(o, e); else { others.delete(e.pointerId); if (k === "pointerup" && o.shown && len(o) >= 30) put(o); else { redraw(); resume(); } } return true; }
+    const q = soft.get(e.pointerId);
+    if (q) {
+      if (k === "pointermove") { if (Math.hypot(e.clientX - q[0], e.clientY - q[1]) > 12) soft.delete(e.pointerId); return false; }
+      soft.delete(e.pointerId); if (k !== "pointerup" || Date.now() - q[2] > 450) return false;
+      try { e.target.dispatchEvent(new PointerEvent("pointercancel", { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY, bubbles: true })); } catch (x) {}
+      const s = { pts: [[q[0], q[1]]], d: [0], h0: hue, c: colour(), w: width(), t: Date.now(), shown: true }; begin(); dot(s); put(s); redraw(); return true;
+    }
+    if (!own.has(e.pointerId)) return false;
+    if (k === "pointermove") move(e); else { own.delete(e.pointerId); if (k === "pointerup") up(e); else gone(e); } return true;
+  };
+  const boxOf = (p) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of p) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); } return [a, b, c, d]; };
+  function dot(s) { const [x, y] = s.pts[0], r = Math.max(4, s.w * .62); s.dot = true; s.pts = []; s.d = []; for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI * 2; s.pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); s.d.push(i / 10 * r * 6.28); } s.shown = true; burst(x, y, s.h0, 8); }
+  function gone(e) { fingers.delete(e.pointerId); own.delete(e.pointerId); cur = null; redraw(); resume(); }
   function up(e) {
-    fingers.delete(e.pointerId);
+    fingers.delete(e.pointerId); liftAt = Date.now();
     const s = cur; cur = null;
-    if (!s) { if (!fingers.size && strokes.length) later(); return; }
+    if (!s) { resume(); return; }
+    if (s.own && len(s) < 30) { if (woke) { redraw(); if (living()) living().poke(s.pts[0][0], s.pts[0][1]); resume(); return; } begin(); dot(s); }   // (what is just waking is poked, not dotted)
     // a stroke only when it moved: a tap stays her tap; a palm / two fingers were dropped above
-    if (!s.shown || len(s) < 30 || (window.Face && Face.touches && Face.touches().peek)) { redraw(); if (strokes.length) later(); return; }
-    s.game = (window.Face && Face.gestureAt || 0) >= s.t;   // a spin / a heart she already answered: her game, not a drawing
-    strokes.push(s); I.strokes++; hue = hueAt(s, s.pts.length - 1);   // the next line goes on with the rainbow
+    else if (!s.shown || len(s) < 30 || (window.Face && Face.touches && Face.touches().peek)) { redraw(); resume(); return; }
+    s.game = !s.own && (window.Face && Face.gestureAt || 0) >= s.t;   // a spin / a heart she already answered: her game, not a drawing
+    s.shape = s.game && shapesSeen() > s.n0 && room(s.pts, 40) && size(s.pts) >= 90;   // … but a heart is a heart: it beats, a circle bounces (with no talk about it). Round and round on her face is her dizziness only
+    put(s);
+  }
+  /** a line (or a dot) of the drawing: whatever waited for her answer waits no more, the next «done» takes it all */
+  function put(s) {
+    clearTimeout(waitT); liftAt = Date.now(); strokes.push(s); I.strokes++; hue = hueAt(s, s.pts.length - 1);   // the next line goes on with the rainbow
     if (strokes.length > 200) strokes.shift();
     later();
   }
-  function later() { clearTimeout(doneT); doneT = setTimeout(done, I.DONE_MS); }
+  const spans = (p) => { const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]); return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; }, size = (p) => Math.max(...spans(p)), room = (p, least) => Math.min(...spans(p)) >= least;
+  function later() {
+    clearTimeout(doneT); clearTimeout(riseT); clearTimeout(thinkT); doneT = setTimeout(done, I.DONE_MS); const L = living(); if (!L) return; const at = Math.max(300, I.DONE_MS - L.WAKE * 1000);
+    riseT = setTimeout(rise, at); thinkT = setTimeout(() => { if (drawing() || fingers.size || !canInk()) return; const his = his0(); if (his.length) L.think(his); }, at * .3);   // what is it: found out while the finger rests
+  }
+  const his0 = () => (real() ? strokes : strokes.filter((s) => s.shape));
+  /** it wakes: from here on his lines are living.js's (the pen's canvas is empty again). Nothing of it woke = as it was: it waits for her answer and goes in smoke */
+  function rise() {
+    const L = living(); if (!L || !strokes.length || drawing() || fingers.size || !canInk()) return; woke = null; sent = false;
+    try { if (L.busyWith && L.busyWith()) return; } catch (e) {}   // (her posters, a show of hers … have the screen)
+    const his = his0(); if (!his.length) return;
+    L.spark = spark; if (!L.onErr) L.onErr = (e) => { try { FaridaDiag.add("living", e); } catch (x) {} };
+    let out = []; try { out = L.rise(his); } catch (e) { L.onErr(e); } if (!out.length) return;
+    woke = strokes; strokes = []; I.woken++; redraw(); note("awake: " + out.map((b) => b.id + (b.what ? " " + Math.round(b.what.p * 100) + "%" : "") + " > " + b.way).join(", "));
+  }
 
   // ================= glitter: little four-point stars that fly, fall a bit, twinkle and fade (added light, no sound)
   function spark(x, y, h, speed) {
@@ -137,22 +222,22 @@
       }
       parts = parts.filter((p) => p.life < p.max);
       fg.globalAlpha = 1; fg.globalCompositeOperation = "source-over";
-      if (parts.length || strokes.length || cur || her) requestAnimationFrame(frame);
+      if (parts.length || strokes.length || drawing() || her) requestAnimationFrame(frame);
       else { loopOn = false; fg.clearRect(0, 0, W, H); }
     };
     requestAnimationFrame(frame);
   }
 
   /** the strokes as a small JPEG on her dark (what she sees); I.frame = where that picture is on the screen */
-  function picture() {
+  function picture(his) {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (const s of strokes) for (const p of s.pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+    for (const s of his) for (const p of s.pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
     const m = 30; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W, x1 + m); y1 = Math.min(H, y1 + m);
     const bw = Math.max(1, x1 - x0), bh = Math.max(1, y1 - y0), k = 512 / Math.max(bw, bh);
     const c = document.createElement("canvas"); c.width = Math.max(64, Math.round(bw * k)); c.height = Math.max(64, Math.round(bh * k));
     const q = c.getContext("2d"); q.fillStyle = "#101418"; q.fillRect(0, 0, c.width, c.height);
     q.lineCap = "round"; q.lineJoin = "round";
-    for (const s of strokes) {
+    for (const s of his) {
       q.strokeStyle = "#fff"; q.lineWidth = Math.max(3, s.w * k * .9); q.beginPath();
       s.pts.forEach((p, i) => { const X = (p[0] - x0) * k, Y = (p[1] - y0) * k; if (i) q.lineTo(X, Y); else q.moveTo(X, Y); });
       if (s.pts.length === 1) q.lineTo((s.pts[0][0] - x0) * k + .1, (s.pts[0][1] - y0) * k);
@@ -163,8 +248,13 @@
     return u.slice(u.indexOf(",") + 1);
   }
   // 24.32: she answers in ONE of three ways (she changes between them from one drawing to the next)
-  const ask = () => "(ده اللي رسمه بصباعه على شاشتك دلوقتي، الرسمة خلصت. اتفاعلي معاها بطريقة واحدة من التلاتة دول، ونوّعي من رسمة للتانية: " +
-    "١) قوليله هي إيه وعلّقي عليها بكلمتين حلوين بالمصري وبوشك. " +
+  /** build 90: it is alive in front of him while she talks of it. What the tablet takes it for goes with it only when it is sure (92 times of 100 it is right), and never as a fact: her own
+   *  eyes have the picture. «شخبطة» is no word for a child's drawing */
+  const DUMB = { scribble: 1, line: 1, writing: 1, person: 1, pig: 1, thing: 1 };
+  const awake = () => { if (!woke || !living()) return ""; const w = living().told(); if (!w.length) return ""; const sure = w.every((o) => o.ar && o.p > .82 && o.name > .5 && !DUMB[o.id]);
+    return "، وصحيت: بقت حية على شاشتك وبتتحرك لوحدها قدامه دلوقتي، ويقدر يمسكها بصباعه ويهزها ويرميها" + (sure ? "، والتابلت فاكرها " + w.map((o) => o.ar).join(" و") + " (بصّي إنتي في الصورة وقولي اللي شايفاه)" : ""); };
+  const ask = () => "(ده اللي رسمه بصباعه على شاشتك دلوقتي، الرسمة خلصت" + awake() + ". اتفاعلي معاها بطريقة واحدة من التلاتة دول، ونوّعي من رسمة للتانية: " +
+    "١) قوليله هي إيه وعلّقي عليها" + (awake() ? " وعلى اللي بتعمله" : "") + " بكلمتين حلوين بالمصري وبوشك. " +
     "٢) ارسميله رسمة صغيرة ترد على رسمته: نادي draw بـ where beside وsvg (viewBox 0 0 100 100). " +
     "٣) كمّلي على رسمته نفسها وطوّريها (زوّدي حاجات عليها): نادي draw بـ where over وsvg بالـ viewBox ده بالظبط: 0 0 " +
     (I.frame ? I.frame.cw + " " + I.frame.ch : "512 512") + " (نفس إحداثيات الصورة اللي وصلتك، فخطوطك تقع على رسمته). " +
@@ -176,34 +266,32 @@
     if (!live || !live.sendImage || !live.sendImage(b64, "image/jpeg")) return false;
     try { live.sayWhenFree(ask(), "ink"); } catch (e) {}
     try { Talk.S.lastAct = Date.now(); } catch (e) {}
-    I.sent++; remember(); note("drawing → her (" + Math.round(b64.length / 1024) + " KB, " + strokes.length + " strokes)");
+    I.sent++; remember(); note("drawing → her (" + Math.round(b64.length / 1024) + " KB, " + (woke || strokes).length + " strokes)");
     return true;
   }
   /** a drawing, not her touch games: strokes she didn't already answer, ≥ 250 px of line, and two strokes or one with
    *  some height AND width (a pat back and forth is a flat line) */
-  function real() {
-    const r = strokes.filter((s) => !s.game);
-    if (!r.length) return false;
-    let L = 0; for (const s of r) L += len(s);
-    if (L < 250) return false;
-    if (r.length >= 2) return true;
-    const p = r[0].pts, xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
-    return Math.max(...xs) - Math.min(...xs) >= 60 && Math.max(...ys) - Math.min(...ys) >= 60;
+  function real(his) {
+    const all = his || strokes, r = all.filter((s) => !s.game), q = r.filter((s) => !s.dot), long = (l) => l.reduce((a, s) => a + len(s), 0);
+    if (q.length && long(r) >= 250 && (q.length >= 2 ? !pats(q) : room(q[0].pts, 60))) return true;
+    // build 90: circles that touch each other are a drawing as well (a snowman, a face, a car's two wheels under one line), though her face answered each of them
+    return all.length >= 2 && long(all) >= 250 && !!living() && living().groups(all).some((o) => made(o.strokes));
   }
   I.real = real;
   function done() {
-    if (!strokes.length || cur || fingers.size) return;
+    const his = woke || strokes; if (!his.length || drawing() || fingers.size || (woke ? sent : !his.some((s) => !s.told))) return;
+    if (woke) sent = true; for (const s of his) s.told = true;   // (once: a touch beside it later doesn't send it again)
     // her games (a pat, a spin, a heart she answered at once) leave their line a moment, then it goes; no talk about it
-    if (!real()) { I.last = { at: Date.now(), strokes: strokes.length, how: "game" }; smokeSoon(200); return; }
+    if (!real(his)) { I.last = { at: Date.now(), strokes: his.length, how: woke ? "alive" : "game" }; woke = null; smokeSoon(200); return; }
     I.drawings++;
-    const n = strokes.length, b64 = picture();
+    const n = his.length, b64 = picture(his);
     I.last = { at: Date.now(), strokes: n, kb: Math.round(b64.length / 1024) };
     try { window.Face && Face.set("curious", 1400); } catch (e) {}
     const live = liveNow();
     if (live && live.ready) { I.last.how = "talk"; if (sendTo(live, b64)) { waitAnswer(); return; } }
     // no talk: open one, like a tap (not when silent / asleep / out of minutes: open() says no)
     let asked = false;
-    try { if (window.Talk && Talk.S && Talk.S.state === "idle" && Talk.open) { Talk.open(null, "(رسملك حاجة بصباعه على شاشتك وهتوصلك صورتها حالاً. استني الصورة وبعدين علّقي)", "ink"); asked = true; } } catch (e) {}
+    try { if (window.Talk && Talk.S && Talk.S.state === "idle" && Talk.open) { Talk.open(null, "(رسملك حاجة بصباعه على شاشتك وهتوصلك صورتها حالاً. استني الصورة وبعدين علّقي)", "ink"); asked = true; } else asked = !!(window.Talk && Talk.S && Talk.S.state === "opening"); } catch (e) {}   // (he called her while he was drawing: it goes to that talk)
     if (!asked) { I.last.how = "look"; smokeSoon(2000); return; }
     const t0 = Date.now();
     const tryIt = () => {
@@ -217,18 +305,20 @@
   /** smoke once she has answered: her voice came and went quiet for 1.2 s; at least 2.5 s, at most 15 s */
   let waiting = false;
   function waitAnswer() {
-    waiting = true;
-    const t0 = Date.now(), ai0 = (Talk.S && Talk.S.aiAt) || 0;
+    waiting = true; const T = (window.Talk && Talk.S) || {}, t00 = Date.now(); let t0 = 0, ai0 = 0, last0 = "";
     const chk = () => {
-      if (cur || fingers.size) return;   // he draws more: the next «done» takes it all
-      const ai = (Talk.S && Talk.S.aiAt) || 0, el2 = Date.now() - t0;
-      const drawing = Date.now() < I.herUntil;   // her lines are still being drawn / looked at
-      if ((!drawing && ai > ai0 && Date.now() - ai > 1200 && el2 > 2500) || el2 > (drawing ? 26000 : 15000) || !liveNow()) { smoke(); return; }
-      waitT = setTimeout(chk, 300);
+      const now = Date.now(); if (!liveNow()) { smoke(); return; }
+      // she is still in the middle of something else: she hasn't been asked about it yet (talk.js tellNow)
+      if (!t0) { if (now - t00 < 20000 && (T.tells || []).some((x) => x.key === "ink")) { wait(chk, 300); return; } t0 = now; ai0 = T.aiAt || 0; last0 = T.herLast || ""; }
+      const ai = T.aiAt || 0, el2 = now - t0;
+      if (ai > ai0 && living()) { try { living().heard(T.aiTurn || (T.herLast !== last0 ? T.herLast : "") || ""); } catch (e) {} }   // she names it: what the tablet wasn't sure of lives as what she says
+      const hers = now < I.herUntil;   // her lines are still being drawn / looked at
+      if ((!hers && ai > ai0 && now - ai > 1200 && el2 > 2500) || el2 > (hers ? 26000 : 15000)) { smoke(); return; }
+      wait(chk, 300);
     };
-    waitT = setTimeout(chk, 600);
+    wait(chk, 600);
   }
-  function smokeSoon(ms) { clearTimeout(waitT); waitT = setTimeout(() => { if (!cur && !fingers.size) smoke(); }, ms); }
+  function smokeSoon(ms) { wait(() => smoke(), ms); }
 
   // ================= smoke: grey puffs rise and spread from the lines while the lines fade (no sound)
   function puffsAlong(pts, n) {
@@ -252,9 +342,10 @@
     const snap = document.createElement("canvas"); snap.width = cv.width; snap.height = cv.height; snap.getContext("2d").drawImage(cv, 0, 0);
     const puffs = puffsAlong(pts, Math.min(240, 60 + pts.length / 2)), t0 = performance.now(), DUR = 1600;
     I.smokes++; note("smoke (" + ink.length + " strokes)");
-    sm = { t0 };
+    const mine = sm = { t0 };
     for (let i = 0; i < 40; i++) { const p = pts[Math.floor(Math.random() * pts.length)]; spark(p[0], p[1], Math.random() * 360, .8); }   // a last sparkle as it goes
     const frame = (now) => {
+      if (sm !== mine) return;   // (he draws again)
       const t = now - t0; g.clearRect(0, 0, W, H);
       const fade = Math.max(0, 1 - t / 700);
       if (fade > 0) { g.globalAlpha = fade; g.drawImage(snap, 0, 0, W, H); g.globalAlpha = 1; }
@@ -274,15 +365,15 @@
   I.smoke = smoke;
   /** her own drawing (draw.js) leaves in smoke too */
   I.smokeOver = (node) => { try { const r = node && node.getBoundingClientRect(); if (r && r.width > 4) return smoke([r]); } catch (e) {} return false; };
-  I.clear = () => { clearTimeout(doneT); clearTimeout(waitT); strokes = []; cur = null; redraw(); };
-  I.busy = () => !!(cur || strokes.length || sm);
+  I.clear = () => { clearTimeout(doneT); clearTimeout(waitT); clearTimeout(riseT); clearTimeout(thinkT); strokes = []; others.clear(); cur = woke = null; sent = false; if (living()) living().end("clear", true); redraw(); };
+  I.busy = () => !!(drawing() || strokes.length || sm || (living() && living().holding()));
   I.hb = () => [I.strokes, I.drawings, I.sent, I.opened, I.smokes, I.extended, I.replied].join(".");
 
   // ================= 24.32: her answer drawn on the screen: more lines ON his drawing (extend), or her own beside it (reply)
   function answer(a) {
     a = a || {};
     if (!window.Draw || !Draw.sanitize || !Draw.animate) return { result: "الرسم مش جاهز دلوقتي" };
-    let mode = a.mode === "extend" && I.frame ? "extend" : "reply";
+    let mode = a.mode === "extend" && I.frame ? "extend" : "reply"; const L = living(), lives = L && L.latest().length;
     const s = Draw.sanitize(a.svg);
     if (s.error) return { result: "الرسمة مااترسمتش (" + s.error + "). جرّبي svg أبسط." };
     el();
@@ -293,7 +384,7 @@
       const f = I.frame; x = f.x0; y = f.y0; w = f.cw / f.k; h = f.ch / f.k;
       s.el.setAttribute("viewBox", "0 0 " + f.cw + " " + f.ch); s.el.setAttribute("preserveAspectRatio", "none");
     } else {   // beside his drawing, on the emptier side; no drawing now: the middle
-      const f = strokes.length ? I.frame : null, m = W * .03;
+      const f = strokes.length || lives ? I.frame : null, m = W * .03;
       const roomR = f ? W - (f.x0 + f.bw) - 2 * m : W, roomL = f ? f.x0 - 2 * m : 0, right = roomR >= roomL;
       w = Math.max(160, Math.min(f ? Math.max(roomR, roomL) : W * .42, H * .6, W * .38)); h = w;
       x = f ? (right ? Math.min(W - w - m, f.x0 + f.bw + m) : Math.max(m, f.x0 - w - m)) : (W - w) / 2;
@@ -301,6 +392,11 @@
     }
     Object.assign(box.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
     box.appendChild(s.el); document.body.appendChild(box);
+    // his drawing lives: her lines are drawn on it, wherever it is by now, and go with it
+    if (mode === "extend" && lives) {
+      let ms = 0; try { ms = L.add(L.linesOf(s.el)) * 1000; } catch (e) { L.onErr && L.onErr(e); }
+      if (ms) { box.remove(); I.extended++; I.herUntil = Date.now() + ms + 2500; note("her answer: extend, on the living one (" + s.n + " parts)"); try { window.Face && Face.set("happy", 1500); Talk.S.lastAct = Date.now(); } catch (e) {} return { result: "ok: رسمتك بتترسم فوق رسمته دلوقتي وبتتحرك معاها. قوليله كلمة صغيرة عنها." }; }
+    }
     const t = Draw.animate(s.el);
     her = { box, mode, rect: { left: x, top: y, width: w, height: h } };
     I.herUntil = Date.now() + t + 3500;   // drawn, then a few seconds to look at it
@@ -309,8 +405,12 @@
     try { window.Face && Face.set("happy", 1500); } catch (e) {}
     try { Talk.S.lastAct = Date.now(); } catch (e) {}
     if (!waiting && !strokes.length) smokeSoon(t + 3500);   // his drawing went already: hers goes on its own
+    // drawn: it wakes too (not one with words in it: those stay to be read)
+    const wakes = !!(L && mode === "reply" && !s.texts), still = () => her && her.box === box && canInk() && !(L.busyWith && L.busyWith()), oops = (e) => { if (L.onErr) L.onErr(e); };
+    if (wakes) setTimeout(() => { if (!still()) return; let l = []; try { l = L.linesOf(s.el); } catch (e) { return oops(e); }
+      L.think(l, () => { if (!still()) return; let out = []; try { L.spark = spark; out = L.rise(l, { hers: true }); } catch (e) { oops(e); } if (!out.length) return; box.remove(); her = null; I.herUntil = Date.now() + 1500; note("hers woke: " + out.map((b) => b.id + " > " + b.way).join(", ")); }); }, t + 700);
     loop();
-    return { result: "ok: رسمتك بتترسم " + (mode === "extend" ? "فوق رسمته" : "جنب رسمته") + " دلوقتي. قوليله كلمة صغيرة عنها." };
+    return { result: "ok: رسمتك بتترسم " + (mode === "extend" ? "فوق رسمته" : "جنب رسمته") + " دلوقتي" + (wakes ? "، وأول ما تخلص هتصحى هي كمان وتتحرك" : "") + ". قوليله كلمة صغيرة عنها." };
   }
   I.answer = answer;
   try {
@@ -331,7 +431,7 @@
     face.addEventListener("pointerdown", down);
     face.addEventListener("pointermove", move);
     face.addEventListener("pointerup", up);
-    face.addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); cur = null; redraw(); });
+    face.addEventListener("pointercancel", gone);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hook); else hook();
 })();

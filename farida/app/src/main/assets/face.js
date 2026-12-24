@@ -862,7 +862,7 @@
     if (down.ang != null && rad > 60) { let d = ang - down.ang; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; down.turn += d; down.rMin = Math.min(down.rMin || rad, rad); down.rMax = Math.max(down.rMax || 0, rad); }
     down.ang = ang;
     // round and round at about one distance (a star's points go in and out: that's a drawing, not a spin)
-    if (!down.spun && games() && Math.abs(down.turn) > Math.PI * 3 && down.rMax / Math.max(1, down.rMin) < 1.8) { down.spun = true; down.done = true; clearTimeout(holdT); REACT.spin(); return; }
+    if (!down.spun && games() && Math.abs(down.turn) > Math.PI * 3 && down.rMax / Math.max(1, down.rMin) < 1.8) { down.spun = true; down.done = true; clearTimeout(holdT); gest(); REACT.spin(); return; }   // (gest: her game, not a drawing to send her)
     if (moved > 120 && !down.spun) {   // build 23: a stroke on the top third = her head, on the bottom third = tickles, the middle = pleased
       clearTimeout(holdT); const y = down.y0 / H;
       if (!down.zone || performance.now() - down.zoneAt > 1500) { (y < .33 ? REACT.head : y > .67 ? REACT.tickle : REACT.pet)(); down.zoneAt = performance.now(); down.zone = 1; }

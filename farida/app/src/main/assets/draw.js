@@ -14,7 +14,7 @@
   "use strict";
   const NAT = window.FaridaNative || null;
   const SVGNS = "http://www.w3.org/2000/svg";
-  const D = window.Draw = { count: 0, last: null, log: [], get busy() { return !!(cur || pad || game || peek); } };
+  const D = window.Draw = { count: 0, last: null, log: [], get busy() { return !!(cur || pad || game || peek); }, get taken() { return !!(pad || game || peek); } };
   const note = (line) => { const s = new Date().toISOString().slice(11, 19) + " " + line; D.log.push(s); if (D.log.length > 60) D.log.shift(); try { NAT && NAT.log && NAT.log("draw: " + line); } catch (e) {} };
   const F = () => window.Face || null;
   const fx = (n) => { try { window.Fx && Fx.play(n, { why: "draw" }); } catch (e) {} };

@@ -114,6 +114,9 @@ async function open(b, ctx, query, google) {
   const p9 = await page.evaluate(() => ({ ex: Face.expression, n: Face.counts.pinch, silent: !!(window.Shush && Shush.silent) }));
   await page.evaluate(() => { __pt('pointerup', 41, 600, 400); __pt('pointerup', 42, 680, 400); });
   check(p8 === 'awe' && p9.ex === 'squint' && p9.n === 2 && !p9.silent, '8: spread = awe, pinch = squint: ' + JSON.stringify([p8, p9]));
+  // (24.68: a drawing wakes: living_ui.js. From here on with that switched off: her own answers to a finger, and the way that stays when nothing of a
+  // drawing wakes: still lines, her answer, smoke)
+  await page.evaluate(() => { FaridaLiving.clear(); FaridaLiving.rise = null; });
   // 9. a finger going round her twice = dizzy
   await wait(2000);
   await page.evaluate(() => {
@@ -300,13 +303,14 @@ async function open(b, ctx, query, google) {
     return { still, early, found, slept };
   });
   check(/لسه شايفاك/.test(hs2.still) && hs2.early === null && hs2.found === 'found' && !hs2.slept.hiding && hs2.slept.last === null, '20: hide and seek waits for him to hide; asleep stops it: ' + JSON.stringify(hs2));
-  // 21. cycle 28: his phone's «العبي معاهم»: hide and seek / count start on her screen; never while asleep
+  // 21. cycle 28: his phone's «العبي معاهم»: hide and seek / count start on her screen; never while asleep. (The quiet ones, for when she can't say it: the talking ones are games_ui's)
   const pg = await page.evaluate(async () => {
+    const g0 = FaridaGames.start; FaridaGames.start = () => '';
     const h0 = Rps.hide, c0 = Rps.count, t0 = Rps.tool; let hid = 0, cnt = 0, rp = 0;
     Rps.hide = async () => { hid++; return {}; }; Rps.count = async () => { cnt++; return {}; }; Rps.tool = async () => { rp++; return {}; };
     const a = Talk.doAct('game', 'hide'), b = Talk.doAct('game', 'count'), c = Talk.doAct('game', 'rps'), bad = Talk.doAct('game', 'chess');
     window.FaridaAsleep = true; const z = Talk.doAct('game', 'hide'); window.FaridaAsleep = false;
-    Rps.hide = h0; Rps.count = c0; Rps.tool = t0; return { a, b, c, bad, z, hid, cnt, rp };
+    Rps.hide = h0; Rps.count = c0; Rps.tool = t0; FaridaGames.start = g0; return { a, b, c, bad, z, hid, cnt, rp };
   });
   check(pg.a && pg.b && pg.c && !pg.bad && !pg.z && pg.hid === 1 && pg.cnt === 1 && pg.rp === 1, '21: games from his phone, never while asleep: ' + JSON.stringify(pg));
   // 21b. build 78 (Dec 23, he said «الزراير دي تنور و تطفي اون و اوف … دوست عليه تاني يرجع لشاشه وش فريده»): what a button of his phone puts on stays

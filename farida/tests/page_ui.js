@@ -159,6 +159,7 @@ const ONLY = process.argv[2] || '';
       });
     });
     parts.unshift(...[['meet_ui.js', 300000, CAIRO], ['meet_test.js', 60000]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY)));   // build 85: meeting mode
+    parts.unshift(...[['living_ui.js', 400000, CAIRO], ['living_test.js', 90000], ['what_test.js', 60000]].filter(([f]) => !ONLY || ONLY === 'parts' || f.includes(ONLY)));   // build 90: what is drawn on her screen lives
     const again = [], q = parts.slice();
     await Promise.all([0, 1, 2].map(async () => { let p; while ((p = q.shift())) if (await one(p)) again.push(p); }));
     for (const p of again) { const bad = await one(p); if (bad) fails.push(p[0] + ': ' + bad); }

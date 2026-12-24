@@ -175,7 +175,7 @@
     try { if (P && typeof P.shown === "function" && P.shown()) small = true; } catch (e2) {}
     if (small && !(opts && opts.small)) return "small";
     if (W.Lamp && W.Lamp.busy) return "lamp";
-    if (W.Draw && W.Draw.busy) return "drawing";
+    if ((W.Draw && W.Draw.busy) || (W.FaridaLiving && W.FaridaLiving.busy)) return "drawing";
     var box = d.getElementById("faceBox");
     if (box && W.getComputedStyle) {
       var cs = W.getComputedStyle(box);

@@ -429,7 +429,7 @@
     if (dark()) return "dark";
     if (talkBusy()) return "talk";
     if (uiMode() !== "face" || P.shown()) return "screen";
-    if ((W.Draw && W.Draw.busy) || (W.Lamp && W.Lamp.busy) || (W.Photo && W.Photo.busy)) return "busy";
+    if ((W.Draw && W.Draw.busy) || (W.Lamp && W.Lamp.busy) || (W.Photo && W.Photo.busy) || (W.FaridaLiving && W.FaridaLiving.busy)) return "busy";
     if (timerBoard()) return "timer";
     if (calm()) return "calm";
     try { if (W.Fx && W.Fx.playing && W.Fx.playing.length) return "fx"; } catch (e) { /* fine */ }

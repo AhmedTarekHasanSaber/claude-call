@@ -130,6 +130,7 @@
     more("mov", () => { const T = window.Talk && Talk.S; return T ? [T.movesN || 0, T.topics || 0, T.tales || 0, T.kidShapes || 0].join(".") : null; });   // build 78: her moves (moves.js) asked for . spoken of . in her own stories . by herself in a child's talk (82)
     more("sng", () => window.FaridaSongs && FaridaSongs.hb ? FaridaSongs.hb() : "0.0");   // her songs: sung . asked for (none yet)
     more("snl", () => window.FaridaSeen ? FaridaSeen.liveHb() : null);   // build 78: the last event she showed live: pictures.of.seconds.ms to the first picture
+    more("liv", () => window.FaridaLiving && FaridaLiving.hb ? FaridaLiving.hb() : null);   // build 90: woken.touches.given back.renamed.frames a second.ms.slow
     more("ink", () => window.Ink ? Ink.hb() : null);   // 24.31: his finger's drawings: strokes.drawings.sent.talks-opened.smokes
     more("ph", () => window.Photo && Photo.hb ? Photo.hb() : null);   // Dec 22: her photos: flashes . saved . failed . shown . last failure
     return "&fc=" + encodeURIComponent(hbPairs(fc)) + "&tk=" + encodeURIComponent(hbPairs(tk));
@@ -406,6 +407,7 @@
     box.querySelector(".x").addEventListener("click", close); box.close = close;
     load();
   }
+  addEventListener("faridatouch", () => { lastTouch = Date.now(); });   // build 90: a finger on a living drawing (living.js keeps it for itself)
   const S_stills = window.Stills = { show: () => stills() };
   window.toast = toast;
   let sw = null;
