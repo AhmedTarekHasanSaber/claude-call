@@ -139,6 +139,13 @@ body.face #faceClock { transform: none; }
 body.face #faceWx { transform: none; }
 #faceWx:empty { display: none; }
 #faceWx svg { width: 3.6vh; height: 3.6vh; margin: -.6vh 0; }
+/* build 99 (he said «اعمل ايكون لل naughty board على يمين بره»): the stars board, the uppermost of the column: a star and an X in the board's own colours. It comes down a place for each one under it that isn't there */
+#faceBoard { left: auto; right: 12px; bottom: calc(10px + 19.2vh); transform: translateY(2vh); display: none; align-items: center; gap: .9vh; }
+#faceBoard.on { display: flex; } body.face #faceBoard { transform: none; }
+#faceWx:empty ~ #faceBoard { bottom: calc(10px + 12.6vh); } #faceApps:not(.on) + #faceBoard { bottom: calc(10px + 13.2vh); }
+#faceWx:empty + #faceApps:not(.on) + #faceBoard { bottom: calc(10px + 6.6vh); }
+#faceBoard svg { width: 4.2vh; height: 4.2vh; margin: -.6vh 0; fill: #ffc940; } #faceBoard svg + svg { width: 3.6vh; height: 3.6vh; margin: -.3vh 0; fill: #ff8a7a; }
+#faceBoard.press { background: rgba(48, 44, 30, .9); border-color: #6b5a2a; transition-duration: .12s; }
 
 #toast { position: fixed; left: 50%; top: 4vh; transform: translateX(-50%) translateY(-1vh); opacity: 0; z-index: 7;
   font: 600 2.6vh/1.4 sans-serif; padding: 1.4vh 2.6vh; border-radius: 1.6vh; background: #161616; border: 1px solid #2a2a2a;

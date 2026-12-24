@@ -47,8 +47,8 @@
 </div>
 
 <div id="faceBox"><canvas id="face"></canvas></div>
-<button id="faceClock" class="chip" aria-label="Back to the clock"></button>
-<button id="faceWx" class="chip" aria-label="The weather"></button><button id="faceApps" class="chip" aria-label="Apps"></button>
+<button id="faceClock" class="chip" data-nodbl="1" aria-label="Back to the clock"></button>
+<button id="faceWx" class="chip" data-nodbl="1" aria-label="The weather"></button><button id="faceApps" class="chip" data-nodbl="1" aria-label="Apps"></button><button id="faceBoard" class="chip" data-nodbl="1" aria-label="Stars board"></button>
 <div id="fetchCard" aria-hidden="true"></div>
 <div id="toast" dir="rtl"></div>
 <div id="note" dir="rtl" aria-live="polite"></div>
@@ -271,7 +271,8 @@
 <script>FaridaDiag.need("FaridaApps", "apps.js");</script>
 <script src="meet.js"></script>
 <script>FaridaDiag.need("FaridaMeet", "meet.js");</script>
-<script src="taught.js"></script>
+<script src="taught.js"></script><script src="how.js"></script>
+<script>FaridaDiag.need("FaridaHow", "how.js");</script>
 <!-- build 98: whose voice is it -->
 <script src="voices.js"></script>
 <script>FaridaDiag.need("FaridaVoices", "voices.js");</script>

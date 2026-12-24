@@ -3080,6 +3080,7 @@
     if ((u.toApp = appAsk(u, txt))) return A.line(u.toApp);
     if ((u.toHouse = (A && A.other(nameRight(txt))) || plainAsk(u, txt)) && !(S.loudWas = null)) return "(الطلب ده التابلت بعته للبيت دلوقتي لوحده، والبيت هينفّذه ويرد بعدين: ماتناديش أداة. قوليله في جملة كاملة إنك بعتيه، ومعاها طلبه.)\n\n";
     const g = gameLine(u, txt); if (g) return g; const dr = drawAsked(u, txt); if (dr) return dr;   // build 94
+    const hw = window.FaridaHow && !S.gated ? FaridaHow.line(nameRight(txt)) : null; if (hw) { if (u.how !== hw.k) { u.how = hw.k; tl("how-" + hw.k); } u.exact = hw.say; return exactly(u.exact) + "\n\n"; }   // build 99: how her stars board is used, and how many are on it
     const l = lookAsked(u, txt), asked = l && !/^\(وشك حاسس/.test(l), P = window.FaridaPals; return asked ? l : newsLine(u, txt) || sureLine(txt) || (P && P.line(txt)) || l;   // (a child she is chatting with: pals.js)
   }
   /** build 86 (Dec 23: «اتعلمت حاجات جديدة…» in the middle of an order at 15:52, and to a child at 22:53): what is new in her is told with her answer to a plain hello of a

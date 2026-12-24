@@ -351,7 +351,10 @@
       catch (e) { ok(); }
     });
   }
-  const UI = window.FaridaUI = { show, go, stay: (ms) => { if (mode !== "face") holdUntil = Math.max(holdUntil, Date.now() + (ms || 60000)); }, get mode() { return mode; }, get kept() { return kept; }, lastAnim: null,
+  /** a small icon on her face was touched: its screen comes, once. Children touch twice: until build 99 the second touch sent it back and fetched it again, and two quick ones were her silence, too (data-nodbl) */
+  let chipAt = 0;
+  const chip = (name) => { const now = Date.now(); if (mode !== "face" || now - chipAt < 1500) return Promise.resolve(false); chipAt = now; return show(name); };
+  const UI = window.FaridaUI = { show, chip, go, stay: (ms) => { if (mode !== "face") holdUntil = Math.max(holdUntil, Date.now() + (ms || 60000)); }, get mode() { return mode; }, get kept() { return kept; }, lastAnim: null,
     /** the weather now (fx.js: rain / snow / sun / hot / cold), from the NAS or the tablet's last copy */
     get weather() { return home && home.weather && home.weather.now ? home.weather : null; } };
 
@@ -383,6 +386,17 @@
   $("wBack").addEventListener("click", () => go("clock"));
   $("faceClock").addEventListener("click", () => go("clock"));
   $("faceWx").addEventListener("click", () => go("weather"));
+  // build 99 (Dec 24, he said «اعمل ايكون لل naughty board على يمين بره»; a few minutes before it he had asked her where it was): the stars board had been two swipes away, behind the weather. Now a star and an X
+  // above the other small icons bring it with one touch. Only to look at, as ever: stars and X's are given from his phone (board.js). Not at his work: it carries the child's name and the reasons.
+  const boardHere = () => { const B = window.FaridaBoard, f = $("faceBoard"); if (f) f.classList.toggle("on", !!(B && plugSpec("board")) && !(window.Office && Office.place && Office.place() === "away")); };
+  $("faceBoard").innerHTML = ph("star") + ph("x-mark");
+  $("faceBoard").addEventListener("click", () => {
+    const B = window.FaridaBoard, f = $("faceBoard"), up = () => chip("board"); if (!B) return;
+    f.classList.add("press"); setTimeout(() => f.classList.remove("press"), 260);
+    if (B.v) return void up();
+    Promise.race([Promise.resolve(B.poll && B.poll()), pause(4000)]).then(() => showing).then(() => (mode === "board" ? 0 : B.v ? up() : toast("لوحة النجوم مش واصلة من البيت دلوقتي")));   // (nothing of it here yet: she has just started, or the house is out of reach)
+  });
+  addEventListener("load", boardHere); if (window.FaridaPlug && FaridaPlug.on) FaridaPlug.on("place", boardHere);
   $("camIc").innerHTML = ph("video-camera");
   $("camsBtn").addEventListener("click", () => {
     if (window.Office && !Office.houseOk()) { Office.camsNo(); return; }   // build 9 (office.js): at work, the house's cameras only with his face

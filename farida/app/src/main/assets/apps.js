@@ -89,7 +89,7 @@
     P.screen("apps", { el, from: [.8, .7], hold: 60000, label: "البرامج والتطبيقات اللي على التابلت",
       onShow: () => { read(); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }, onHide: () => el.classList.remove("go") });
     const chip = $("faceApps");
-    if (chip) { chip.innerHTML = ph("squares-four"); chip.addEventListener("click", () => W.FaridaUI && FaridaUI.show("apps")); }
+    if (chip) { chip.innerHTML = ph("squares-four"); chip.addEventListener("click", () => W.FaridaUI && (FaridaUI.chip || FaridaUI.show)("apps")); }
   }
 
   // ---------------- opening one

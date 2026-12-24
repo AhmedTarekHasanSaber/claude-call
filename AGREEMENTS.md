@@ -2198,6 +2198,13 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       a finger that comes beside one that has been resting there = nothing.
       `meet.js`; tests `meet_test.js`, `meet_ui.js` A, C, D.
       HIS FIRST SENTENCE AFTER A START (12:28: he opened her and spoke at once, and his first sentence waited 1.6 s): the rules about his words are made ready while she says hello too, in steps of a few hundredths of a second; before, they waited for the end of the talk (`ready.js`).
+    24.76 (versionCode 99, Dec 24): THE NAUGHTY BOARD HAS ITS ICON. He said (21:05): «اعمل ايكون لل naughty board علي ياسمين بره» (= على اليمين بره); five minutes before he had asked her where it was. Until then it was two swipes away, behind the weather.
+      · On her face's screen, right side, the uppermost of the small icons (clock, weather, apps, board): a gold star and an X like the board's own, the size of the others; it comes down a place for each one under it that isn't there. One touch = her eyes bring the board, not a word is said; her small eyes, or 90 s
+        without a touch, bring her face back. Nothing of the board here yet (she has just started, the house is out of reach) = she says so on the screen and stays. Not shown at his work (it carries a child's name and the reasons). It opens the board and no more: stars and X's are given from his phone only.
+      · TWO QUICK TOUCHES ON A SMALL ICON bring its screen once and are never her silence: until now the second one sent it back and fetched it again, and the two of them were the double tap that silences her (all four icons: `data-nodbl`, `FaridaUI.chip`).
+      · HOW IT IS USED, SAID AS IT IS (20:59: «ازاي أزود نجوم أو إكسات؟», and she made up «بتدوس عليها في المكان اللي أنت عايزه»): `how.js` has the true sentence for how one is given / taken back / earned, how the board is opened, when it empties, and for an order to her («زودي نجمة»: she can't from here), said word for word,
+        a child gets the child's one (dad gives them from his phone; do something nice). «عندي كام نجمة؟»: she counts them on the board itself (counts only, never a name or a reason; not away from home). In a drawing or a game the same words are theirs. Mark in a talk's line: `how-<how|del|get|order|open|week|count>`.
+      `app.js` (`boardHere`, `FaridaUI.chip`), `style.css` `#faceBoard`, `how.js` (`FaridaHow`); tests `boardicon_ui.js`, `how_test.js`, `engine_test.js` «build 99».
     24.75 (versionCode 98, Dec 24): SHE KNOWS WHO TALKS BY THE VOICE, AND NOBODY FOOLS HER. He said (10:07): «عايز فريده باستخدام wishper المحلي او اي اداه تانيه تتعرف علي اصوات اللي بيكلموها و تربطهم بشخصياتهم / ولو العيال حاولوا يضحكوا عليها و يقوللها انهم حد تاني تقولهم لا مش هتعرفوا تضحكوا عليا انت فلان مثلا و انا عارفاك كويس».
       Whisper writes words, it doesn't know whose they are; so another tool does it: ReDimNet2-B3 (Palabra.ai, MIT, 18 MB), beside Whisper in her ears' container on the NAS.
       · WHAT SHE DOES WITH IT: «أنا ماما» in a daughter's voice: she laughs, her face too, and says his sentence with the right name («لا مش هتعرفي تضحكي عليا! إنتي <الاسم> وأنا عارفاكي كويس!»), once; whoever insists gets «ماشي ماشي، هعمل نفسي مصدقة …». «أنا مين؟», «عارفة صوتي؟»: by the voice, though nobody is seen. «حافظة صوت مين؟»: the ones she knows. Who talks from
@@ -2942,7 +2949,7 @@ He said (by voice): «عايزك تعملي لي board على التابلت ب�
   The tablet only READS it (`GET /farida/board.json`, `_farida_gate`: home Wi-Fi + Tailscale); nothing on the tablet changes it: no
   button, no voice tool; the `farida_board*` devices ops refuse `_farida` (her own house tools) and anything not home Wi-Fi / Tailscale
   (the name and the reasons never go through ntfy). Test: `home-agent/tests/test_farida_board.py`.
-- The tablet (`farida/app/src/main/assets/board.js`, plug screen «board»): a swipe left on the weather = the board, a swipe right = the
+- The tablet (`farida/app/src/main/assets/board.js`, plug screen «board»): its icon on the right of her face's screen (build 99, 24.76) or a swipe left on the weather = the board, a swipe right = the
   weather back (app.js keeps clock ↔ weather). Stars (gold) and X (coral), the week's counts; the week's feeling: more stars = a smiling sun,
   warm light, falling star sparkles; more X = a grey cloud with rain, cold light; even = a sun half behind a cloud.
   A tap on a star / an X: the reason shows big and she says it in her voice, kindly, to remind her («… النجمة دي عشان … برافو» / «… الـ X
