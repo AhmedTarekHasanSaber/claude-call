@@ -345,6 +345,10 @@ Rules for whoever changes this project (a person or Claude):
   network («Cloudflare») — a real DNS name now beats a big network's owner. The last 3 days moved once
   (`usage_relabel_1223_once`); older days keep their names. Still unclear: a rented server at Limestone Networks (1.4 GB on
   the Macbook, the router calls it «Web File Transfer»), Netutils (0.7 GB on the Dynabook). Tests `ClearerUsageNames`.
+  Dec 24 he asked again (the month view): the old days' big ones (Heba Dec 18: «Legend Next» 7 GB; Macbook: NovaCloudHosting
+  4 GB, Limestone) are rented servers no device reached by any site name (no DNS, no reverse name, no router guess) = a VPN /
+  proxy app on that device; named «X (سيرفر مأجر، غالباً VPN)» (`HOSTED_VPN`, `usage_vpn_names_1224_once`). The addresses
+  of days before Dec 22 weren't kept, so their «Google (حاجات تانية)» can't be split any more.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم

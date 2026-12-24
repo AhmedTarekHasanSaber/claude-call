@@ -5507,7 +5507,8 @@ def name_new_things():
                           "most likely is, as a short clear name: the brand in English, then 1-3 Arabic words in parentheses saying "
                           "what it is, e.g. \"Netflix (أفلام)\", \"Bitdefender (تحديثات الأنتي فيروس)\", \"Hetzner (سيرفر في ألمانيا)\". "
                           "You may look an address or name up with dig, nslookup or host only (no whois, no curl, nothing else, change nothing). If it can't be told, give "
-                          "the owner's plain name and «(مش واضح)». Answer with ONE line of JSON only: {key: name}.\n"
+                          "the owner's plain name and «(مش واضح)»; a rented-server / hosting network with no site name at all is most likely a VPN or a "
+                          "proxy app on that device: then «<owner> (سيرفر مأجر، غالباً VPN)». Answer with ONE line of JSON only: {key: name}.\n"
                           + json.dumps(ask, ensure_ascii=False))
                 res, _ = run_claude(prompt, mode="report", model="haiku", turns="8")
                 m = re.search(r"\{.*\}", res or "", re.S)
@@ -5519,6 +5520,30 @@ def name_new_things():
                 ntfy.publish("diag", {"probe": "names-learned", "asked": len(ask), "got": {k: learned.get(k) for k in ask}})
         except Exception as e: print("name_new_things:", e, flush=True)
         time.sleep(3600)
+
+# Dec 24 (he asked again «ليه اول اكبر ٤ حجات مش معروف ايه ده»; the usage-old probe): these networks are rented servers
+# (UK / US / Kazakh hosting) reached with no site name by any device in the house (no DNS answer, no reverse name, no
+# router guess): an app tunnelling everything (a VPN / proxy), the NAS can't see inside it. Said so plainly.
+HOSTED_VPN = {"legend next": "Legend Next", "novacloud": "NovaCloudHosting", "limestone": "Limestone Networks", "netutils": "Netutils",
+              "ghostnet": "NovaCloudHosting"}
+def _hosted_vpn_name(v):
+    low = (v or "").lower()
+    for k, n in HOSTED_VPN.items():
+        if k in low and "مش واضح" in (v or ""): return n + " (سيرفر مأجر، غالباً VPN)"
+    return None
+
+def usage_vpn_names_1224_once():
+    """the learned «X (مش واضح)» of those networks become «X (سيرفر مأجر، غالباً VPN)», old days too (the view maps them)."""
+    mark = "/data/usage_vpn_1224"
+    if os.path.exists(mark): return
+    ln = _learned(); ch = {}
+    for k, v in list(ln.items()):
+        if k.startswith("__") or not isinstance(v, str): continue
+        n = _hosted_vpn_name(v)
+        if n: ln[k] = n; ch[k] = n
+    json.dump(ln, open(NAME_LEARNED + ".tmp", "w"), ensure_ascii=False); os.replace(NAME_LEARNED + ".tmp", NAME_LEARNED)
+    open(mark, "w").write(json.dumps(ch, ensure_ascii=False))
+    diag("usage names: rented servers named plainly: " + ", ".join(sorted(set(ch.values()))))
 
 PAUSED = "/data/paused.json"   # {mac: until (0 = until he puts it back)}: a copy of the router's /jffs/ccpause.list
 def _paused():
@@ -13948,6 +13973,7 @@ if __name__ == "__main__":
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
+    threading.Thread(target=usage_vpn_names_1224_once, daemon=True).start()   # Dec 24: rented servers = VPN, said plainly
     threading.Thread(target=usage_old_probe_once, daemon=True).start()   # Dec 24: the old days' unclear names (read-only)
     threading.Thread(target=usage_why_probe_once, daemon=True).start()   # Dec 23: what is behind the unclear names (read-only)
     threading.Thread(target=tv_home_probe_once, daemon=True).start()   # Dec 15: the home screen's cards (Prime)

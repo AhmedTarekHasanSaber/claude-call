@@ -3216,3 +3216,18 @@ class ClearerUsageNames(unittest.TestCase):
             per, _ = agent._flows_record("192.168.3.5 52.112.164.148 9000000\n192.168.3.5 52.96.1.1 1000000\n==dns\n", {"192.168.3.5": "aa"})
         self.assertEqual(per["aa"].get("Microsoft Teams"), 9000000)
         self.assertEqual(per["aa"].get("Microsoft (حاجات تانية)"), 1000000)
+
+
+class RentedServersSaidPlainly(unittest.TestCase):
+    def test_vpn_names(self):
+        self.assertEqual(agent._hosted_vpn_name("Legend Next (مش واضح)"), "Legend Next (سيرفر مأجر، غالباً VPN)")
+        self.assertEqual(agent._hosted_vpn_name("NovaCloudHosting (مش واضح)"), "NovaCloudHosting (سيرفر مأجر، غالباً VPN)")
+        self.assertIsNone(agent._hosted_vpn_name("Netflix (أفلام)"))
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "l.json"); json.dump({"مش معروف (NET-151)": "Legend Next (مش واضح)", "x": "YouTube", "__tries__": {}}, open(p, "w"))
+            with mock.patch.object(agent, "NAME_LEARNED", p), mock.patch("os.path.exists", lambda f: False if "usage_vpn" in f else os.path.isfile(f)), \
+                    mock.patch("builtins.open", wraps=open) as _o, mock.patch.object(agent, "diag", lambda *a: None):
+                try: agent.usage_vpn_names_1224_once()
+                except OSError: pass
+            got = json.load(open(p))
+        self.assertEqual(got["مش معروف (NET-151)"], "Legend Next (سيرفر مأجر، غالباً VPN)"); self.assertEqual(got["x"], "YouTube")
