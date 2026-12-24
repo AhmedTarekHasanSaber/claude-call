@@ -8675,6 +8675,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "cnx",   # Dec 23: how long her lines to Google take to open, ms: her voice's . the writing one's . the longest of the day
                "cus",   # Dec 23: the sound kept ready before she is heard, 1/100 s . holes in her sound since the page started
                "day",   # Dec 23 (build 78): of today: talks in which she answered . her answers . her name: sure . not hers . nobody could tell
+               "liv",   # Dec 24 (living-hand.js): drawings that woke . touches . lines given back . renamed by her . frames a second . 1/10 ms a step . slow
                "gam",   # build 83: her games today: begun . right . wrong . hints . the last one
                "pal", "pas", "mov", "sng",   # Dec 23 (build 78+): children she called . who answered . who didn't . held back; faces that passed; her moves; her songs
                "snl",   # Dec 23: the last event she showed live: cameras with a picture . of how many . seconds up . ms to the first picture
@@ -9251,6 +9252,34 @@ def _farida_apk_sync():
         cam_log("farida: couldn't take her new build: " + str(e)[:120])
         return have
 
+_farida_net_c = {"t": 0.0, "v": None}
+
+def _farida_net(ip="", now=None):
+    """What the tablet used of the internet today, MB: the number «استهلاك النت» shows for it, counted by the router (Dec 24: her own count had the
+    house's traffic in it too: her updates, the cameras, her pages, all from the NAS; he said «ده المفروض استهلاك انترنت مش wifi traffic … عشان اعرف
+    لو التابلت بيسحب نت كتير»). {"mb", "day", "usual": its middle day of the last 7 (0 = too few days yet)}, None = not known. Read again after 4 min."""
+    now = now or time.time(); day = time.strftime("%Y-%m-%d", time.localtime(now)); was = _farida_net_c["v"]
+    if was and was["day"] == day and 0 <= now - _farida_net_c["t"] < 240: return was
+    try:
+        mac = ""
+        if ip and _via_of(ip) == "lan":   # who holds her address now (an old holder of it was seen longer ago)
+            mac = max(((float(d.get("last") or 0), m) for m, d in (_netdev_load().get("devs") or {}).items() if d.get("ip") == ip), default=(0, ""))[1]
+        mac = mac or str(_ftab_load().get("mac") or "").lower()
+        if not mac: return None
+        def of(path):
+            try:
+                with open(path) as fh: return json.load(fh).get("days") or {}
+            except (OSError, ValueError): return {}
+        tot, labs = of(USAGE), of(USAGE_NAMES)
+        if day not in tot and day not in labs: return None   # nothing read from the router today (yet)
+        used = lambda d: max(sum((tot.get(d) or {}).get(mac) or [0, 0]), sum(((labs.get(d) or {}).get(mac) or {}).values())) / 1e6
+        past = sorted(x for x in (used(time.strftime("%Y-%m-%d", time.localtime(now - i * 86400))) for i in range(1, 8)) if x >= 1)
+        v = {"mb": round(used(day), 1), "day": day, "usual": round(past[len(past) // 2]) if len(past) >= 3 else 0}
+        _farida_net_c.update(t=now, v=v)
+        return v
+    except Exception as e:
+        cam_log("farida net: " + str(e)[:80]); return None
+
 def _farida_home(ip, v=0, ts="", fc="", tk="", upd=False):
     """Her clock's data. The first ask waits for the weather once; after that it refreshes in the background.
     From outside the house she asks over her own Tailscale (100.64/10): that address is no tablet on the Wi-Fi, so it
@@ -9271,7 +9300,7 @@ def _farida_home(ip, v=0, ts="", fc="", tk="", upd=False):
     try: app = int(json.load(open(FARIDA_APK_INFO)).get("versionCode") or 0) if os.path.exists(FARIDA_APK) else 0
     except (OSError, ValueError): app = 0
     with _wx_lock: wx, at = _wx["data"], _wx["at"]
-    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app,
+    return {"t": time.time(), "weather": wx, "wx_at": at, "app": app, "net": _farida_net(ip),
             "cams": [{"n": c["name"], "l": c["label"]} for c in _portal_cams()]}
 
 def _farida_paired(key, ip, first=True):
@@ -10565,7 +10594,7 @@ def farida_cmd(what):
     seen, dv = _farida_seen, _farida_diag_view()
     return json.dumps({"paired": bool(d.get("key")), "paired_at": d.get("at", ""),
                        "seen_ago_s": int(time.time() - seen["t"]) if seen["t"] else None, "app_on_tablet": seen["v"],
-                       "app_on_nas": apk.get("versionCode", 0), "think": {k: v for k, v in _flm.items() if k in ("model", "ok", "fail", "rule", "none", "ms")}, "tailscale": _farida_ts["state"],
+                       "app_on_nas": apk.get("versionCode", 0), "net_today": _farida_net(), "think": {k: v for k, v in _flm.items() if k in ("model", "ok", "fail", "rule", "none", "ms")}, "tailscale": _farida_ts["state"],
                        "seen_over_tailscale_ago_s": int(time.time() - _farida_ts["t"]) if _farida_ts["t"] else None, "weather_at": time.strftime("%F %T", time.localtime(_wx["at"])) if _wx["at"] else "",
                        "heartbeat": _farida_hb_view(), "now": _farida_now(), "problems": [f"{'ok' if x['ok'] else 'OPEN'} {x['k']} {time.strftime('%H:%M', time.localtime(x['at']))}: {x['t']}. {x['s']}" for x in _farida_problems()],
                        "page_errors": dv["lines"], "webview": " ".join(x for x in (dv["dev"].get("wvpkg", ""), dv["dev"].get("wv", "")) if x),

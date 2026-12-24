@@ -487,13 +487,21 @@ async function main() {
     eq([O.mbText(0), O.mbText(89128960), O.mbText(2.4 * MB), O.mbText(9.96 * MB), O.mbText(150.4 * MB), O.mbText(1.2 * 1024 * MB)],
       ["٠ ميجا", "٨٥ ميجا", "٢٫٤ ميجا", "١٠ ميجا", "١٥٠ ميجا", "١٫٢ جيجا"], "the words: ٠ / ٨٥ / ٢٫٤ / ١٠ / ١٥٠ ميجا, ١٫٢ جيجا");
     r.feed("cell/ts", { mob: 89128960 });
-    eq([O.dataToday(), O.dataText()], [89128960, "داتا النهارده: ٨٥ ميجا"], "dataToday() = 89128960 → «داتا النهارده: ٨٥ ميجا»");
+    eq([O.dataToday(), O.dataText()], [89128960, "نت النهارده: ٨٥ ميجا"], "dataToday() = 89128960 → «نت النهارده: ٨٥ ميجا»");
     // build 18: on the Wi-Fi the mobile count stays 0; what she used in all (Wi-Fi + mobile) is what shows
     { const r2 = load({ ls: makeLS() }); r2.feed("wifi/lan", { mob: 0, all: 150 * MB });
-      eq([r2.O.dataToday(), r2.O.dataText()], [150 * MB, "داتا النهارده: ١٥٠ ميجا"], "Wi-Fi: all she used counts, not the mobile 0"); }
+      eq([r2.O.dataToday(), r2.O.dataText()], [150 * MB, "نت النهارده: —"], "at home her own count has the house's traffic in it: it never stands for the internet"); }
+    // 24.66 (Dec 24 «السحب ده المفروض استهلاك انترنت مش wifi traffic»): at home the router's number (home.json `net`); out, the SIM's and somebody else's Wi-Fi
+    { const l3 = makeLS(); let q = load({ ls: l3 }); const day = "2026-12-20", home = (mb, usual, d) => q.P.emit("home", { t: 1, net: { mb, day: d || day, usual } });
+      q.feed("wifi/lan", { mob: 0, all: 900 * MB }); home(120.4, 300); eq([q.O.dataText(), q.O.netToday() / MB], ["نت النهارده: ١٢٠ ميجا", 120.4], "at home: the router's number, not the 900 MB of Wi-Fi traffic");
+      home(77, 300, "2026-12-19"); home(-1, 300); q.P.emit("home", { t: 2, net: null }); q.P.emit("home", { t: 3 }); eq(q.O.netToday() / MB, 120.4, "another day's number, or none: nothing changes");
+      q.tick(30 * S); q.feed("cell/ts", { mob: 5 * MB, all: 910 * MB }); q.tick(30 * S); q.feed("cell/ts", { mob: 50 * MB, all: 950 * MB }); ok(q.O.away() && q.O.netToday() === (120.4 + 50) * MB, "out on the SIM: Android's count of it on top: " + q.O.netToday() / MB);
+      q.tick(30 * S); q.feed("wifi/ts", { mob: 50 * MB, all: 960 * MB }); q.tick(30 * S); q.feed("wifi/ts", { mob: 50 * MB, all: 990 * MB }); q.tick(30 * S); q.feed("wifi/ts", { mob: 50 * MB, all: 1000 * MB });
+      const ext = q.O.netToday() / MB - 170.4; ok(ext >= 10 && ext <= 50.01, "somebody else's Wi-Fi: what she used on it: " + ext.toFixed(0));
+      q = load({ ls: l3, t: T0 + 10 * 60000 }); ok(Math.abs(q.O.netToday() / MB - 170.4 - ext) < .1 || q.O.netToday() / MB > 170, "a restart keeps it: " + (q.O.netToday() / MB).toFixed(0)); }
     ok(r.P.contextFacts()[1] === "إنتي في البيت، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)", "one reading: still home");
     r.tick(30 * S); r.feed("cell/ts", { mob: 89128960 + MB });
-    ok(/^إنتي في الشغل على الموبايل داتا، وصرفنا ٨٦ ميجا داتا النهارده، وحواليكي زمايله/.test(r.P.contextFacts()[1]), "her prompt: «إنتي في الشغل على الموبايل داتا» + today's data: " + r.P.contextFacts()[1]);
+    ok(/^إنتي في الشغل على الموبايل داتا، وصرفنا ٨٦ ميجا نت النهارده، وحواليكي زمايله/.test(r.P.contextFacts()[1]), "her prompt: «إنتي في الشغل على الموبايل داتا» + today's data: " + r.P.contextFacts()[1]);
     // the day rolls over: a feed made before midnight (no feed time) is yesterday's; then the native count starts again
     r.at(cairo(2026, 12, 20, 23, 59, 30)); r.feed("cell/ts", { mob: 100 * MB });
     r.at(cairo(2026, 12, 21, 0, 0, 40)); r.feed("cell/ts", { mob: 100 * MB + 5 });
@@ -512,7 +520,7 @@ async function main() {
     eq(O.dataToday(), 60 * MB, "a drop mid-day (the counter began again): 50 + 10");
     // the minute event at midnight with no new reading: today shows ٠
     r.at(cairo(2026, 12, 23, 0, 0, 5)); r.P.emit("minute", { now: new Date(r.clock.t) });
-    eq([O.dataToday(), O.dataText()], [0, "داتا النهارده: ٠ ميجا"], "a new day with no reading yet: ٠");
+    eq([O.dataToday(), O.dataText()], [0, "نت النهارده: ٠ ميجا"], "a new day with no reading yet: ٠");
     // kept on the tablet: a restart gives back today's count and the days
     r.at(cairo(2026, 12, 23, 9, 0)); r.feed("cell/ts", { mob: 3 * MB });
     r.at(cairo(2026, 12, 23, 9, 0, 30)); r.feed("cell/ts", { mob: 3 * MB + 1 });
@@ -536,7 +544,7 @@ async function main() {
     tick(30 * S); feed("wifi/none"); tick(30 * S); feed("wifi/none");
     eq([P.contextFacts()[1], O.hb()], ["إنتي في البيت بس مش واصلة لجهاز البيت دلوقتي، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)", "offline"], "home, the NAS doesn't answer");
     tick(30 * S); feed("cell/none"); tick(30 * S); feed("cell/none");
-    ok(/^إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي، وصرفنا [٠-٩]+ ميجا داتا النهارده، وحواليكي زمايله/.test(P.contextFacts()[1]) && O.hb() === "offline-out", "out, no NAS: " + P.contextFacts()[1]);
+    ok(/^إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي، وصرفنا [٠-٩]+ ميجا نت النهارده، وحواليكي زمايله/.test(P.contextFacts()[1]) && O.hb() === "offline-out", "out, no NAS: " + P.contextFacts()[1]);
     tick(30 * S); feed("wifi/ts"); tick(30 * S); feed("wifi/ts");
     ok(/^إنتي في الشغل على واي فاي هناك، وحواليكي زمايله: خليكي هادية ومؤدبة وردودك قصيرة ومحترمة \(إنتي لابسة الكرافتة\)، من غير هزار تقيل، وحاجات البيت ليه هو بس$/.test(P.contextFacts()[1]) && O.hb() === "away", "the office Wi-Fi: " + P.contextFacts()[1]);
     ok(P.contextLine().indexOf("دي معلومة ليكي مش كلام تقوليه") > 0, "inside plug's context line");

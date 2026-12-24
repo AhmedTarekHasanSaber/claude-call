@@ -2104,6 +2104,11 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       `showData`, `#officeData` under the minutes) was made in build 9 to show only while she is out of the house; since build 22.1 she really knows when she is home, so there it was gone. Now it shows
       wherever she is, once there is a count: all her app pulled and sent since midnight, Wi-Fi and SIM (build 18's `Diag.allToday`), arrows at home, the briefcase at work, hidden only in a meeting. Found with it:
       a tablet whose date was ahead for a while would have shown ٠ till that day came: a day that hasn't come yet is dropped. Tests: `office_test.js` 7, `build9_ui.js` E.
+    24.67 (versionCode 89, the same morning): THAT COUNTER IS INTERNET ONLY. He said «السحب ده المفروض استهلاك انترنت مش wifi traffic / العداد ده عشان اعرف لو التابلت بيسحب نت كتير». Build 18's count was all
+      her app's traffic: 928 MB that morning, with her updates, the cameras and her pages in it, all from the NAS. Now at home it is the router's own number for the tablet, the one «استهلاك النت» shows on his
+      phone (`_farida_net` in home.json `net`: {mb, day, usual}); out of the house the SIM's bytes (Android's count) and what she used on somebody else's Wi-Fi go on top (`office.js` `netReading`,
+      `usedToday`). At home with no number from the NAS it says «— نت», never the Wi-Fi traffic in its place. Above its usual day (the middle one of the last 7: half as much again and 200 MB more) it is amber
+      with «أكتر من العادي». Tests: `office_test.js` 7, `build9_ui.js` E, `test_farida2.py` «the routers number».
     24.64 (versionCode 86, the night of Dec 23-24): THE MISTAKES OF YESTERDAY'S REAL TALKS (all 53 of them were read, as he asked: «لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»).
       a) «نادي على … بصوت عالي» (six times at 15:52: refused, or she asked who calls): she calls out, an exact line, in one of three ways; «تاني» / «مجاش» = the same one, another way; «… وقوليله العشا جاهز» has
          the message in it. `sure.js` `callOut`, `talk.js` `beside()` (`u.exact`). Silent = one written line that says how her voice comes back.

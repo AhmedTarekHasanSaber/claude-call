@@ -120,6 +120,29 @@ class Farida2(unittest.TestCase):
             self.assertEqual(self.req("/farida/conf.json")[0], 200)
             self.assertEqual(self.req("/farida/conf.json", key=OTHER)[0], 403)
 
+    def test_what_she_used_of_the_internet_is_the_routers_number(self):
+        """Dec 24 «عداد استهلاك فريده تابلت للنت»: the tablet shows the number of «استهلاك النت»: the router's, never the house's own traffic."""
+        now = time.time(); day = time.strftime("%Y-%m-%d", time.localtime(now)); d = tempfile.mkdtemp(); f = {k: os.path.join(d, k) for k in ("u", "n", "dev", "tab")}
+        def put(k, o):
+            with open(f[k], "w") as fh: json.dump(o, fh)
+        put("dev", {"devs": {"aa:00:00:00:00:01": {"ip": "10.0.0.40", "last": now - 9e5}, "aa:00:00:00:00:02": {"ip": "10.0.0.40", "last": now - 60}}})
+        put("tab", {"mac": "AA:00:00:00:00:02"})
+        with mock.patch.multiple(agent, USAGE=f["u"], USAGE_NAMES=f["n"], NETDEV=f["dev"], FARIDA_TAB=f["tab"]):
+            def ask(ip, t=now): agent._farida_net_c.update(t=0.0, v=None); return agent._farida_net(ip, t)
+            self.assertIsNone(ask("10.0.0.40"))                                                                # nothing read from the router yet
+            put("u", {"days": {day: {"aa:00:00:00:00:01": [9e9, 0], "aa:00:00:00:00:02": [3e8, 4.2e7]}}})
+            self.assertEqual(ask("10.0.0.40"), {"mb": 342.0, "day": day, "usual": 0})                                      # the one that holds the address now
+            self.assertEqual(ask("100.101.7.9")["mb"], 342.0)                                    # out of the house: what the NAS knows of her
+            put("n", {"days": {day: {"aa:00:00:00:00:02": {"Gemini": 3.5e8, "GitHub": 1e6}}}})
+            self.assertEqual(ask("10.0.0.40")["mb"], 351.0)                                                    # the bigger of the two, as the page does
+            past = {time.strftime("%Y-%m-%d", time.localtime(now - i * 86400)): {"aa:00:00:00:00:02": [m * 1e6, 0]} for i, m in ((1, 200), (2, 900), (3, 0), (5, 300), (9, 5000))}
+            put("u", {"days": dict(past, **{day: {"aa:00:00:00:00:02": [3e8, 4.2e7]}})}); self.assertEqual(ask("10.0.0.40")["usual"], 300)   # its middle day of the last 7
+            put("n", {"days": {}}); self.assertEqual(agent._farida_net("10.0.0.40", now + 100)["mb"], 351.0)   # 4 min from memory
+            self.assertEqual(ask("10.0.0.40", now + 86400 * 2), None)                                          # another day: not yesterday's number
+            put("u", {"days": {day: {"aa:00:00:00:00:01": [9e9, 0]}}}); self.assertEqual(ask("10.0.0.40")["mb"], 0.0)
+            put("dev", {}); put("tab", {}); self.assertIsNone(ask("10.0.0.40"))                                # which one is she? not known
+        agent._farida_net_c.update(t=0.0, v=None)
+
     def test_home_over_tailscale_is_not_where_she_is(self):
         agent._farida_seen.update(t=1.0, ip="10.0.0.40", v=3); agent._farida_ts.update(t=0.0, v=0, state="")
         with mock.patch.object(agent, "_wx_refresh"), mock.patch.object(agent, "_farida_apk_sync", return_value=0), \

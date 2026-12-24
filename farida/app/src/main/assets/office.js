@@ -27,7 +27,7 @@
   var P = W.FaridaPlug && typeof W.FaridaPlug === "object" ? W.FaridaPlug : null;
   var LIVE = !!(P && !P.stub);   // without plug.js (its stand-in) office mode is off: she behaves as at home
   var AR = "٠١٢٣٤٥٦٧٨٩";
-  var KEY_PLACE = "officePlace", KEY_DATA = "officeData", KEY_HI = "officeHi";
+  var KEY_PLACE = "officePlace", KEY_DATA = "officeData", KEY_NET = "officeNet", KEY_HI = "officeHi";
   var CFG = {
     houseMs: 60000,             // the house's tools: his face in front in the last 60 s
     checkFaceMs: 120000,        // a name check: a face in front in the last 2 min (or a voice right at her)
@@ -267,6 +267,36 @@
     return true;
   }
   function dataToday(t) { return data.day && data.day === dayKey(t) ? data.carry + data.last : 0; }
+  // 24.66: her own counter has the house's traffic in it too (her updates, the cameras, her pages, all from the NAS): 900 MB on a morning in which
+  // little of it was internet. He said «السحب ده المفروض استهلاك انترنت مش wifi traffic … عشان اعرف لو التابلت بيسحب نت كتير». What is internet: at home the router's number for this tablet (home.json `net`, the one «استهلاك النت» shows on his
+  // phone), and out of the house the SIM's bytes (Android's own count, all the tablet) and what she used on somebody else's Wi-Fi
+  var net = (function () {
+    var o = load(KEY_NET) || {}, n = function (x, d) { x = num(x); return x != null && x >= 0 ? x : d; };
+    return { day: DAY_RE.test(str(o.day)) ? o.day : "", home: n(o.home, -1), sim: n(o.sim, 0), ext: n(o.ext, 0), all: n(o.all, -1), usual: n(o.usual, 0), savedAt: 0 };
+  })();
+  function netOf(k) { if (net.day !== k) net = { day: k, home: -1, sim: 0, ext: 0, all: -1, usual: net.usual, savedAt: 0 }; return net; }
+  function saveNet(force, t) { if (!force && t - net.savedAt < 60000 && t >= net.savedAt) return; net.savedAt = t; keep(KEY_NET, { day: net.day, home: net.home, sim: net.sim, ext: net.ext, all: net.all, usual: net.usual }); }
+  function netReading(d, t, tf) {   // d = the feed's {rxtx: the SIM's bytes today, all: all hers today}
+    var k = dayKey(t); if (tf ? Math.abs(t - tf) <= 10 * 60000 && dayKey(tf) !== k : t - midnight(t) < 2 * 60000) return;   // made before midnight: yesterday's
+    var n = netOf(k), sim = num(d.rxtx), all = num(d.all);
+    if (sim != null && sim > n.sim) n.sim = sim;
+    if (all != null && all >= 0) { if (n.all >= 0 && all > n.all && away() && st.type === "wifi") n.ext += all - n.all; n.all = all; }
+    saveNet(false, t);
+  }
+  function netHome(h) {   // the NAS's home.json (every ~5 min)
+    var x = h && h.net, t = now(), mb = x && typeof x === "object" ? num(x.mb) : null;
+    if (mb == null || mb < 0 || x.day !== dayKey(t)) return;
+    netOf(x.day).home = mb * 1048576; if (num(x.usual) != null) net.usual = Math.max(0, x.usual) * 1048576; saveNet(true, t); showData();
+  }
+  /** bytes of internet today; -1 = at home and the NAS hasn't said its number today: never her own count of the house's traffic in its place */
+  function usedToday(t) {
+    var same = net.day === dayKey(t), out = same ? net.sim + net.ext : 0;
+    if (same && net.home >= 0) return net.home + out;
+    return out > 0 || away() || t - midnight(t) < 30 * 60000 ? out : -1;
+  }
+  function usedText(t) { var b = usedToday(t); return b < 0 ? "—" : mbText(b); }
+  /** more than this tablet's own usual day (the NAS: its middle day of the last week), by half and by 200 MB at least: amber, with the words */
+  function tooMuch(t) { return net.day === dayKey(t) && net.home >= 0 && net.usual > 0 && usedToday(t) > Math.max(net.usual * 1.5, net.usual + 200 * 1048576); }
   function dec(x) {
     var i = Math.floor(x), f = Math.round((x - i) * 10);
     if (f >= 10) { i++; f = 0; }
@@ -279,7 +309,7 @@
     if (mb >= 10) return digits(Math.round(mb)) + " ميجا";
     return dec(Math.round(mb * 10) / 10) + " ميجا";
   }
-  function dataText(t) { return "داتا النهارده: " + mbText(dataToday(t == null ? now() : t)); }
+  function dataText(t) { return "نت النهارده: " + usedText(t == null ? now() : t); }
 
   // ---------------------------------------------------------------- the counter on the screen (next to #mins)
   // 24.66 (he said Dec 24 «عداد استهلاك فريده تابلت للنت اختفي من تحت شمال»): it showed only while she was out of the house, and since she
@@ -322,7 +352,7 @@
     } catch (e) { report(e, "mins"); }
   }
   function showData() {
-    var d = doc(), out = away(), on = out || !!data.day, kind = out ? "briefcase" : "data";
+    var d = doc(), out = away(), on = out || !!data.day || !!net.day, kind = out ? "briefcase" : "data";
     if (!d || (!dataEl && !on)) return;
     if (!dataEl) {
       css();
@@ -335,8 +365,9 @@
       try { W.addEventListener("resize", function () { if (dataEl && dataEl.classList.contains("on") && !strip) placeData(); }); } catch (e) {}
     }
     if (dataEl.getAttribute("data-k") !== kind) { dataEl.setAttribute("data-k", kind); dataEl.innerHTML = icon(ICON[kind]) + "<span></span>"; }
-    if (on) { dataEl.lastChild.textContent = dataEl.parentNode && dataEl.parentNode.id === "strip" ? mbText(dataToday(now())) + " داتا" : dataText(); if (!(dataEl.parentNode && dataEl.parentNode.id === "strip")) placeData(); }
+    if (on) { dataEl.lastChild.textContent = dataEl.parentNode && dataEl.parentNode.id === "strip" ? usedText(now()) + " نت" + (tooMuch(now()) ? " · أكتر من العادي" : "") : dataText(); if (!(dataEl.parentNode && dataEl.parentNode.id === "strip")) placeData(); }
     if (on) dataEl.classList.add("on"); else dataEl.classList.remove("on");
+    if (tooMuch(now())) dataEl.classList.add("much"); else dataEl.classList.remove("much");
   }
 
   // ---------------------------------------------------------------- build 23: the top-right dot = farida mobile's Conn dot
@@ -359,7 +390,7 @@
   var HOME_NOTE = "، مع صاحب البيت وأهله وممكن العيال: خليكي فرفوشة وهزّري وخفّي دمك، بكلام يناسب الأطفال دايمًا (من غير ألفاظ ولا حاجة تخوّف)";
   function placeFact() {
     if (st.place === "home") return "إنتي في البيت" + HOME_NOTE;
-    var mb = st.type === "cell" ? "، وصرفنا " + mbText(dataToday(now())) + " داتا النهارده" : "";
+    var mb = st.type === "cell" ? "، وصرفنا " + usedText(now()) + " نت النهارده" : "";
     if (st.place === "away") return (st.type === "cell" ? "إنتي في الشغل على الموبايل داتا" : "إنتي في الشغل على واي فاي هناك") + mb + AWAY_NOTE;
     if (away()) return "إنتي برا البيت ومش واصلة لجهاز البيت دلوقتي" + mb + AWAY_NOTE;
     return "إنتي في البيت بس مش واصلة لجهاز البيت دلوقتي" + HOME_NOTE;
@@ -539,7 +570,7 @@
     if (!d || typeof d !== "object") return;
     var t = now(), raw = feedRaw();
     if (d.net) step(classify(d, raw && raw.net), t);
-    if (d.data && (d.data.all != null || d.data.rxtx != null)) dataReading(num(d.data.all != null ? d.data.all : d.data.rxtx), t, raw ? num(raw.t) || 0 : 0);
+    if (d.data && (d.data.all != null || d.data.rxtx != null)) { dataReading(num(d.data.all != null ? d.data.all : d.data.rxtx), t, raw ? num(raw.t) || 0 : 0); netReading(d.data, t, raw ? num(raw.t) || 0 : 0); }
     showData();
   }
   function onMinute() {
@@ -564,9 +595,11 @@
     houseOk: function () { return !away() || ownerAgo(now()) <= CFG.houseMs; },
     /** extra: the «Cameras» button refused at work (a card that says why) */
     camsNo: camsNo,
-    /** extra: data today, bytes (build 18: all she used, Wi-Fi + mobile; mobile only on an older APK); dataText() «داتا النهارده: ٨٥ ميجا»; mbText(bytes); dataDays() {day: bytes} */
+    /** extra: data today, bytes (build 18: all she used, Wi-Fi + mobile; mobile only on an older APK); dataText() «نت النهارده: ٨٥ ميجا»; mbText(bytes); dataDays() {day: bytes} */
     dataToday: function () { return dataToday(now()); },
     dataText: function () { return dataText(); },
+    /** extra (24.66): bytes of internet today, what the chip shows; netHome(home.json) = the router's number came */
+    netToday: function () { return usedToday(now()); }, netHome: netHome,
     mbText: mbText,
     dataDays: function () { var o = {}, k; for (k in data.days) if (data.days.hasOwnProperty(k)) o[k] = data.days[k]; return o; },
     /** extra: her heartbeat word (app.js `more("plc", …)`): home | away | offline | offline-out */
@@ -577,7 +610,7 @@
     feed: function (d, raw, t) {
       t = t == null ? now() : t;
       if (d && d.net) step(classify(d, raw && raw.net), t);
-      if (d && d.data && (d.data.all != null || d.data.rxtx != null)) dataReading(num(d.data.all != null ? d.data.all : d.data.rxtx), t, raw ? num(raw.t) || 0 : 0);
+      if (d && d.data && (d.data.all != null || d.data.rxtx != null)) { dataReading(num(d.data.all != null ? d.data.all : d.data.rxtx), t, raw ? num(raw.t) || 0 : 0); netReading(d.data, t, raw ? num(raw.t) || 0 : 0); }
       showData();
       return st.place;
     },
@@ -602,6 +635,7 @@
       P.policy("namecheck", namecheck);
       P.policy("sounds", sounds);
       P.on("native", onNative);
+      P.on("home", netHome);
       P.on("seen", onSeen);
       P.on("minute", onMinute);
       P.ui(function () { wrapSiren(); showData(); });
