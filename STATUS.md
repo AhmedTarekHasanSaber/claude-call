@@ -129,6 +129,8 @@ How each part of the house works today, what was fixed and how. CLAUDE.md keeps 
   control URLs are found from the SSDP LOCATION (`_lgtv_dlna_urls` → `_dlna_services_from`), not the hardcoded :1521
   that broke casting/volume after a reboot. Tests: `LgTvProbe/LgTvDlna/LgTvDlnaDiscovery/LgTvAct/LgTvPortal/LgTvUdap/LgTvStream`.
   Next: test `/tv2` on the TV with فريدة as eyes (the cloud session can't see the screen), then point `/` at it so it's first-thing.
+- Fixed Dec 24 (power cut): the NAS scanned the album before the HDDs were mounted (0 photos) and slept an hour, so every
+  photo was a 404 on the TV. An empty scan is now tried again after 1, 2, 4 … min (`_photos_wait`).
 - Local photo screensaver on the Haier TV (Dec 18, he asked «التلفزيون يشغل screen saver من الصور اللي ف البوم الصور عال
   NAS عشوائي و مفيش صوره تتكرر غير لما الصور كلها تكون اتعرضت … كله local», no Google Photos). Google TV's screensaver menu
   only lists Google Photos / Art Gallery / Custom AI art, so it's our own `DreamService` in the Claude TV app

@@ -2538,6 +2538,10 @@ class PhotosScreensaver(Base):
         with mock.patch.object(agent.subprocess, "run", return_value=mock.Mock(stdout=listing)):
             agent._photos_scan()
 
+    def test_an_empty_album_after_a_power_cut_is_read_again_soon(self):
+        # Dec 24: the first scan found 0 photos (HDDs not mounted yet) and the next one was an hour away
+        self.assertEqual([agent._photos_wait(n) for n in (0, 1, 2, 3, 7, 50)], [3600, 60, 120, 240, 3600, 3600])
+
     def test_scan_builds_the_list_with_captions_and_hides_paths(self):
         self._scan("\n".join(["/vol/Photos/2013-08-08 My Wedding/IMG_1.jpg",
                               "/vol/Photos/2013-08-08 My Wedding/IMG_2.jpg",

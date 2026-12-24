@@ -12654,11 +12654,17 @@ def farida_tablet_loop():
         except Exception as e: print("farida tablet:", e, flush=True); wait = 600
         time.sleep(wait)
 
+def _photos_wait(empty):
+    """Seconds to the next album scan. An hour, but after `empty` scans in a row that found nothing: 1, 2, 4 … min
+    (Dec 24: after a power cut the scan ran before the HDDs were mounted, and every photo was a 404 on the TV)."""
+    return min(60 * 2 ** min(empty - 1, 6), 3600) if empty else 3600
+
 def photos_loop():
     """Keep the album manifest fresh (new / removed photos). Only a find, so hourly is plenty; the TV re-reads the list
     every half hour and reshuffles only when the version changes."""
     time.sleep(25)
     warmed = ""
+    empty = 0
     while True:
         try: _weather_refresh()
         except Exception: pass
@@ -12671,7 +12677,9 @@ def photos_loop():
                 cam_log(f"photos: sample downscale {('ok ' + str(len(got) // 1024) + ' KB') if got else 'FAILED'} · {n} photos")
                 if got: warmed = v
         except Exception: pass
-        time.sleep(3600)
+        with _photos_lock:
+            empty = 0 if _photos["items"] else empty + 1
+        time.sleep(_photos_wait(empty))
 
 PHOTOS_TV_MARK = "/data/photos_tv.json"   # the album base last pushed to the TV
 PHOTOS_TV_MIN = 10   # the Claude TV versionCode that first carries the PhotoDream screensaver + PhotoActivity
