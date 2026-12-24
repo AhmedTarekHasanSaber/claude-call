@@ -181,6 +181,9 @@ const MEETS = [{ id: 'm1', at: 1766300000, mins: 25, state: 'done', title: 'ال
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ins.png') });
   await p.evaluate(() => document.querySelector('[data-fc=tune]').scrollIntoView({ block: 'start' })); await p.waitForTimeout(300);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'cc-farida-ins2.png') });
+  // build 93: the sounds of her moves, a setting like the others
+  await p.click('.ftune .chips[data-tk=sounds] .chip[data-tv=soft]'); await p.waitForTimeout(1500);
+  { const tn = cmds.map((c) => JSON.parse(c.command)).filter((c) => c.op === 'farida_tune').pop(); if (!tn || tn.tune.sounds !== 'soft') errs.push('sounds: ' + JSON.stringify(tn)); }
   // build 83-85: games, her apps (the open one lit), meetings
   ins = JSON.parse(JSON.stringify(FULL)); await p.click('#finsget'); await p.waitForTimeout(1500);
   if ((await p.$$('.fgames .fact[data-cmd=game]')).length !== 12) errs.push('games: ' + (await p.$$('.fgames .fact')).length);

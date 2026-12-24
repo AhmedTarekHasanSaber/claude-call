@@ -3494,7 +3494,7 @@
     MODES: { calm: ["هادية", { anims: "few", dance: false, mirror: false, touch: false }], usual: ["عادية", { anims: "normal", dance: true, mirror: true, touch: true }],
       play: ["لعّيبة", { anims: "many", dance: true, mirror: true, touch: true, nudge: true }] },
     SAYS: ["الأكل جاهز", "حد يفتح الباب", "يلا ننام", "تصبحوا على خير"],
-    TUNE: { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true, listen: true },
+    TUNE: { sounds: "normal", idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true, listen: true },
     // the NAS answers a wrong value in English: he reads Arabic only
     talks: (d) => { const td = d.today || d; return FI.num(td.real_talks) ? +td.real_talks : FI.num(d.real_talks) ? +d.real_talks : FI.num(td.talks) ? +td.talks : null; },   // Dec 23: real talks, not the times her ear woke
     arErr: (m, ar) => /[\u0600-\u06FF]/.test(m || "") ? m : ar,
@@ -3586,7 +3586,8 @@
     const modes = `<small class="fqh">أوضاع جاهزة</small><div class="chips fmodes">${Object.entries(MODES).map(([k, [l, m]]) => `<button class="chip ${isM(m) ? "on" : ""}" data-mode="${k}">${esc(l)}</button>`).join("")}</div>`;
     const tune = `<div class="ftune">${modes}${rng("idle_s", 8, 60, 1, "الكلام يفضل مفتوح بعد آخر كلمة", "ثانية")}${rng("minutes", 30, 240, 10, "أقصى كلام في اليوم", "دقيقة")}
       <small class="fqh">قد إيه سهل تقاطعها</small>${seg("barge", [["soft", "صعب"], ["normal", "عادي"], ["hard", "سهل"]])}
-      <small class="fqh">حركاتها لوحدها</small>${seg("anims", [["few", "قليلة"], ["normal", "عادي"], ["many", "كتير"]])}</div>
+      <small class="fqh">حركاتها لوحدها</small>${seg("anims", [["few", "قليلة"], ["normal", "عادي"], ["many", "كتير"]])}
+      <small class="fqh">أصوات الحركات</small>${seg("sounds", [["off", "مقفولة"], ["soft", "هادية"], ["normal", "عادية"], ["loud", "عالية"]])}</div>
       <small class="fqh fgrp">صوتها وكلامها</small>${swr("spot", "تصحى على اسمها من التابلت", "أسرع، من غير ما تستنى الـ NAS")}${swr("greet", "تسلّم بصوتها على اللي تعرفهم", "لما تشوف حد تعرفه تقوله أهلاً باسمه")}${swr("nudge", "تفوق لوحدها لو سكتت", "لو قلتلها حاجة ومردتش في ٨ ثواني تفكّرها ترد")}${swr("listen", "تسمع الكلام اللي حواليها وتتعلم منه", "وهي فاضية بتكتبه على التابلت وتحفظه في ذاكرتها على الـ NAS")}
       <small class="fqh fgrp">شكلها ولعبها</small>${swr("sky", "خلفية الجو ورا عينيها", "السما بتتغير مع الجو بره")}${swr("touch", "ألعاب اللمس على وشها", "نكزة العين، الاستغماية، الصباعين، الدوّخة، والرسم")}${swr("dance", "ترقص لما تسمع أغنية", "عينيها تتهز على الإيقاع، من غير صوت")}${swr("mirror", "تقلّدك", "تبص مكان ما بتبص وتميّل راسها مع راسك")}`;
     const sec = (k, title, body) => `<div data-fc="${k}"><div class="sec">${esc(title)}</div><div class="card fcard">${body}</div></div>`;
@@ -3832,7 +3833,7 @@
       document.body.appendChild(m);
       const st = (c, t) => { const e = m.querySelector("#fmst"); e.className = "wrap fhst " + c; e.textContent = t; };
       const draw = (list) => {
-        st("", list.length ? "" : "لسه مفيش اجتماعات. دوسة طويلة على شاشتها أو زرار «اجتماع» تبدأ واحد");
+        st("", list.length ? "" : "لسه مفيش اجتماعات. دوسة طويلة بصباعين على شاشتها أو زرار «اجتماع» تبدأ واحد");
         m.querySelector("#fml").innerHTML = list.map((x) => { const S = FI.MST[x.state] || ["", x.state || ""], when = new Date((+x.at || 0) * 1000).toLocaleString(LOC(), { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
           return `<button class="row fmrow" data-mid="${esc(x.id)}"><div class="ic pro" style="--c1:#6d5ce8;--c2:color-mix(in srgb,#6d5ce8 62%,#000)">${I.people}</div><div class="ri"><b dir="auto" data-noi18n>${esc(x.title || when)}</b>
             <small class="wrap">${esc([x.title ? when : "", N(x.mins) ? Math.round(x.mins) + " دقيقة" : "", N(x.words) ? x.words + " كلمة" : ""].filter(Boolean).join(" · "))}</small><small class="wrap ${S[0]}">${esc(S[1])}</small></div></button>`; }).join("");
