@@ -13,7 +13,7 @@
 //     a Wi-Fi, 40 an hour (8 at once) on mobile data (policy "namecheck"; refusals counted for her heartbeat, `pol`);
 //     the gated-Live fallback only with HIS face in front in the last 20 s, ≤ 2 an hour, so office chatter never opens a
 //     session;
-//  4. today's mobile data (build 8's Diag.mobileToday() through the feed) small next to the talk minutes (#mins), a total
+//  4. all the data she used today (build 18: Wi-Fi + mobile) small under the talk minutes (#mins), at home and away (24.66), a total
 //     per day kept on the tablet; her prompt knows the place (context "place", order 20);
 //  5. no loud mood sound: policy "sounds" says no to siren / police / loud kinds, and Face.siren stays quiet.
 // Privacy: his chosen name comes from plug's "seen" event and lives in memory only (never stored, logged or sent). A new
@@ -52,6 +52,7 @@
   var LOUD = { siren: 1, police: 1, loud: 1 };
   // Phosphor Icons (MIT), fill weight
   var ICON = {
+    data: "M119.39,172.94a8,8,0,0,1-1.73,8.72l-32,32a8,8,0,0,1-11.32,0l-32-32A8,8,0,0,1,48,168H72V48a8,8,0,0,1,16,0V168h24A8,8,0,0,1,119.39,172.94Zm94.27-98.6-32-32a8,8,0,0,0-11.32,0l-32,32A8,8,0,0,0,144,88h24V208a8,8,0,0,0,16,0V88h24a8,8,0,0,0,5.66-13.66Z",
     briefcase: "M152,112a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h32A8,8,0,0,1,152,112Zm80-40V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56H80V48a24,24,0,0,1,24-24h48a24,24,0,0,1,24,24v8h40A16,16,0,0,1,232,72ZM96,56h64V48a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8Zm120,57.61V72H40v41.61A184,184,0,0,0,128,136,184,184,0,0,0,216,113.61Z",
     wave: "M219.31,98.46A88,88,0,1,1,67.08,186.77h0L26.15,115.88a16,16,0,0,1,27.69-16L72.4,132a8,8,0,0,0,13.86-8L47,56A16,16,0,0,1,74.69,40L114,108a8,8,0,1,0,13.85-8l-30-52a16,16,0,0,1,27.71-16L166,102.12A48.25,48.25,0,0,0,152,136a47.59,47.59,0,0,0,9.6,28.8,8,8,0,1,0,12.79-9.61A32,32,0,0,1,181,110.26a8,8,0,0,0,2.17-10.43L171.71,80a16,16,0,0,1,27.71-16l19.89,34.46Zm-29.37-57A43.74,43.74,0,0,1,216.74,62l.33.57a8,8,0,0,0,13.86-8L230.6,54a59.64,59.64,0,0,0-36.54-28,8,8,0,0,0-4.12,15.46ZM79.58,225.72A103.58,103.58,0,0,1,53.93,196a8,8,0,0,0-13.86,8,119.56,119.56,0,0,0,29.6,34.28,8,8,0,0,0,9.91-12.56Z",
     house: "M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z",
@@ -251,6 +252,7 @@
     // no feed time: in the first 2 minutes of a day, a value that didn't drop is still yesterday's (made before midnight)
     if (!tf && data.day && day > data.day && when - midnight(when) < 2 * 60000 && data.last > 0 && b >= data.last &&
       data.day === dayKey(midnight(when) - 1)) day = data.day;
+    if (data.day && data.day > dayKey(t)) { delete data.days[data.day]; data.day = ""; data.last = data.carry = 0; }   // the tablet's clock was ahead for a while: a day that hasn't come yet never holds the count at ٠
     if (!data.day || day > data.day) {
       if (data.day) data.days[data.day] = Math.max(data.days[data.day] || 0, data.carry + data.last);
       data.day = day; data.last = b; data.carry = 0; newDay = true;
@@ -279,7 +281,9 @@
   }
   function dataText(t) { return "داتا النهارده: " + mbText(dataToday(t == null ? now() : t)); }
 
-  // ---------------------------------------------------------------- the counter on the screen (next to #mins, away only)
+  // ---------------------------------------------------------------- the counter on the screen (next to #mins)
+  // 24.66 (he said Dec 24 «عداد استهلاك فريده تابلت للنت اختفي من تحت شمال»): it showed only while she was out of the house, and since she
+  // really knows she is home it was never there. Now always: arrows at home, the briefcase at work
   // build 14: a chip in her bottom-left row (#strip) when there is one, else on its own after #mins
   var CSS = "#officeData{position:fixed;left:64px;bottom:6px;display:none;font:500 12px/16px Manrope,system-ui,sans-serif;color:#fff;" +
     "opacity:.32;pointer-events:none;z-index:7;white-space:nowrap;direction:rtl;transition:opacity .3s}" +   // under #status (8), over the night (6)
@@ -313,12 +317,12 @@
       var d = doc(), m = d && d.getElementById("mins");
       if (!m || typeof W.MutationObserver !== "function") return;
       new W.MutationObserver(function () {
-        if (dataEl && away() && m.textContent.length !== minsLen) placeData();
+        if (dataEl && dataEl.classList.contains("on") && m.textContent.length !== minsLen) placeData();
       }).observe(m, { childList: true, characterData: true, subtree: true });
     } catch (e) { report(e, "mins"); }
   }
   function showData() {
-    var d = doc(), on = away();
+    var d = doc(), out = away(), on = out || !!data.day, kind = out ? "briefcase" : "data";
     if (!d || (!dataEl && !on)) return;
     if (!dataEl) {
       css();
@@ -326,11 +330,11 @@
       dataEl.id = "officeData";
       dataEl.setAttribute("dir", "rtl");
       dataEl.setAttribute("aria-hidden", "true");
-      dataEl.innerHTML = icon(ICON.briefcase) + "<span></span>";
       var strip = d.getElementById("strip");
       if (strip) strip.appendChild(dataEl); else { d.body.appendChild(dataEl); watchMins(); }
-      try { W.addEventListener("resize", function () { if (dataEl && away() && !strip) placeData(); }); } catch (e) {}
+      try { W.addEventListener("resize", function () { if (dataEl && dataEl.classList.contains("on") && !strip) placeData(); }); } catch (e) {}
     }
+    if (dataEl.getAttribute("data-k") !== kind) { dataEl.setAttribute("data-k", kind); dataEl.innerHTML = icon(ICON[kind]) + "<span></span>"; }
     if (on) { dataEl.lastChild.textContent = dataEl.parentNode && dataEl.parentNode.id === "strip" ? mbText(dataToday(now())) + " داتا" : dataText(); if (!(dataEl.parentNode && dataEl.parentNode.id === "strip")) placeData(); }
     if (on) dataEl.classList.add("on"); else dataEl.classList.remove("on");
   }

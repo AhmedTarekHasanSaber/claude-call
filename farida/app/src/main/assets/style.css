@@ -178,8 +178,8 @@ body.asleep .wx * , body.night .wx * { animation-play-state: paused !important; 
 
 /* her build number, small at the bottom left (he asked Dec 19), ALWAYS shown (build 8, Dec 20: «فريدة مفتوحة ومش مكتوب
    version» — her face is her home, so it hid it all the time); above the night layer */
-/* build 14 (he said Dec 20 «حلو كمعلومات بس محتاج يتظبط كشكل»): her build number, today's talk minutes and (at work) the
-   mobile data sit in one column of small quiet chips, one over the other, at the bottom left (#strip; build 16, he said «فوق بعض»), the same size, font and spacing. The build
+/* build 14 (he said Dec 20 «حلو كمعلومات بس محتاج يتظبط كشكل»): her build number, today's talk minutes and all the
+   data she used today (24.66: at home too) sit in one column of small quiet chips, one over the other, at the bottom left (#strip; build 16, he said «فوق بعض»), the same size, font and spacing. The build
    number is ALWAYS shown (build 8). Above the night layer. */
 #strip { position: fixed; left: 12px; bottom: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; direction: ltr; pointer-events: none; z-index: 8; opacity: .55; transition: opacity .3s; }
 body.face #strip { opacity: .42; }

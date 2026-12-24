@@ -523,6 +523,8 @@ async function main() {
     for (let d = 0; d < 20; d++) { r.at(cairo(2027, 1, 1 + d, 10, 0)); r.feed("cell/ts", { mob: (d + 1) * MB }); }
     const days = Object.keys(r.O.dataDays()).sort();
     eq([days.length, days[0], days[13]], [14, "2027-01-07", "2027-01-20"], "the last 14 days are kept");
+    // a clock that was days ahead for a while (a flat battery, a wrong date): the count goes on today, not at ٠ till that day comes
+    { const r3 = load({ ls: makeLS(), t: cairo(2027, 3, 1, 9, 0) }); r3.feed("wifi/lan", { all: 5 * MB }); eq(r3.O.dataToday(), 5 * MB, "the clock ahead: counted"); r3.at(cairo(2026, 12, 24, 9, 0)); r3.feed("wifi/lan", { all: 7 * MB }); eq([r3.O.dataToday(), Object.keys(r3.O.dataDays())], [7 * MB, ["2026-12-24"]], "the clock right again: today's count shows"); }
     const kept = JSON.parse(ls.getItem("officeData"));
     ok(Object.keys(kept).sort().join() === "at,carry,day,days,last", "officeData keeps numbers only: " + Object.keys(kept).join());
   }

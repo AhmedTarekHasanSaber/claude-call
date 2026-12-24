@@ -2100,6 +2100,10 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       loud noise right behind the question 8.2 s before, 3.6 s now; seventeen of ninety such questions got no answer before, none now. NOT solved: a voice only as loud as the noise itself (0 to 4 dB over it) isn't heard over
       her story, she hears it when she stops; and two people talking to each other near her while she tells one still make her stop.
       Fable read it before it went out (8 points; the worst: a far voice whose words are written slowly was answered on half of its question). Tests: `engine_test.js` (rows «build 87»), `scribe_test.js`, `engine_soak.js`.
+    24.66 (versionCode 88, the morning of Dec 24): WHAT SHE USED OF THE INTERNET TODAY IS ALWAYS ON HER SCREEN. He said «عداد استهلاك فريده تابلت للنت اختفي من تحت شمال». The chip (`office.js`
+      `showData`, `#officeData` under the minutes) was made in build 9 to show only while she is out of the house; since build 22.1 she really knows when she is home, so there it was gone. Now it shows
+      wherever she is, once there is a count: all her app pulled and sent since midnight, Wi-Fi and SIM (build 18's `Diag.allToday`), arrows at home, the briefcase at work, hidden only in a meeting. Found with it:
+      a tablet whose date was ahead for a while would have shown ٠ till that day came: a day that hasn't come yet is dropped. Tests: `office_test.js` 7, `build9_ui.js` E.
     24.64 (versionCode 86, the night of Dec 23-24): THE MISTAKES OF YESTERDAY'S REAL TALKS (all 53 of them were read, as he asked: «لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»).
       a) «نادي على … بصوت عالي» (six times at 15:52: refused, or she asked who calls): she calls out, an exact line, in one of three ways; «تاني» / «مجاش» = the same one, another way; «… وقوليله العشا جاهز» has
          the message in it. `sure.js` `callOut`, `talk.js` `beside()` (`u.exact`). Silent = one written line that says how her voice comes back.

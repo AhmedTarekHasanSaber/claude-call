@@ -67,7 +67,7 @@ He said Dec 12: «مهم جدا القواعد اللي اقولها نثبته�
   stay ours unless he says so. White + big red was «مش لايق»: easy on the eye first.
 - فريدة (the tablet, Dec 19, AGREEMENTS «فريدة on the tablet», build 8): her screen is ALWAYS at full brightness, even
   asleep (her sleep is drawn: the lamp's pull cord, also when the room's light goes off / on); her eyes stay in place and
-  never race; her build number always shows; she sees people with the FRONT camera only, never the back one unless
+  never race; her build number and what she used of the internet today always show (24.66); she sees people with the FRONT camera only, never the back one unless
   asked (Dec 21, `senses.js` frontStream, heartbeat `cf`); a tap on her minutes chip closes / opens her mic (`Ears.muted`, Dec 21); any failure of hers reaches the NAS by itself (`house farida state`
   `page_errors`); she works away from home on mobile data (Tailscale, her settings kept on the tablet).
 
