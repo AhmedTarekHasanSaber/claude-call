@@ -40,7 +40,7 @@ def _load(path=None):
         try:
             with open(path, encoding="utf-8") as fh: o = json.load(fh)
             if isinstance(o, dict):
-                for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran"):
+                for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran", "last"):
                     if k in o: S[k] = o[k]
         except (OSError, ValueError): pass
 
@@ -48,7 +48,7 @@ def _load(path=None):
 def save(path=None):
     path = path or PATH
     with LOCK:
-        o = {k: S[k] for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran")}
+        o = {k: S[k] for k in ("on", "done", "faces", "lab", "hide", "groups", "icons", "at", "ran", "last")}
         S["extra"] = None
     tmp = path + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

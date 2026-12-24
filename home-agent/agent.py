@@ -7133,6 +7133,12 @@ def album_loop():
     something the same day)"""
     time.sleep(600)
     first = True
+    try:   # once per start: where it stands (a restart loses the night's lines)
+        album_faces._load(); S = album_faces.S
+        diag(f"album faces: {sum(1 for v in S['done'].values() if v >= 0)} of {len(_album_photos())} photos done, {len(S['faces'])} faces, "
+             f"{len(S['groups'])} people ({sum(1 for g in S['groups'] if g.get('id'))} named, {len(S['icons'])} with a picture)"
+             + (f", last run {time.strftime('%d/%m %H:%M', time.localtime(S['ran']))}: {S.get('last') or '?'}" if S.get("ran") else ""))
+    except Exception as e: diag(f"album faces: {type(e).__name__}: {str(e)[:120]}")
     while True:
         try:
             album_faces._load()
