@@ -2175,6 +2175,27 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       · Java (`Onnx.line`): a thread that hangs in one question for 8 s is left behind, what an older line still had to ask is dropped.
       · Fable read it before it went out (5 points, all mended: the rests fell back by themselves, a load that hangs held every new line, one break counted twice with several questions waiting, a worker with no watchdog, the guard of a crash written for models that run already).
       · To see it: `house farida logs` («models line 1: … (pictures yes, N looks)») and the faces' line («models ok line.1» = made anew once in this run). Test: `line_ui.js` `anew`.
+    24.71 (versionCode 93, Dec 24): HER MOVES AND THE DRAWINGS THAT LIVE HAVE THEIR SOUNDS. He said (09:53): «عايز sound effects كتير مع حركات الوشوش / يعني مثلا اخدت بالي ان في وش طلع رسم ضربات قلب و كان جميل بس من غير صوت /
+      عايزك تحمل مكتبه sound effecrs كامله و ضخمه تساعدك لما تيجي تعمل وشوش او تحرك رسومات / زي صوت ريح مثلا و عربيات و دوشه و خبط اباب و حجات كتير كده و عصافير و صرصور الحقل / حجات كتير تخلي التجربه احلي». That is his OK for
+      sounds of this sort («a new sound needs his OK» stays for the others: words of hers said at once, chimes, alarms).
+      · THE LIBRARY: the branch `farida-sounds` (never on main, it is heavy): 2,792 ready sounds in 177 kinds with their list `BOX.tsv`; and in `farida/tools/sfx/` the index of the 19,873 free recordings they were chosen from. Only CC0 (this project is public):
+        nothing with another licence goes in. In the app: 350 sounds in 240 kinds (`assets/sfx`, 4.8 MB), every one listed in `sounds.tsv` with where it came from. A new one: `find.py <words>`, `find.py --take ID --as NAME --what "…"`; `sfx/book.js` is
+        made by the tools, never by hand; `check.py` hears them all again.
+      · EVERY MOVE HAS A SOUND: `snd: "740 alarm .8, …"` in `FaridaMoves.add`, or its line in `sfx-cues.js` (`sfx_test.js` fails for a move with none). The number is the moment on the drawing, and the BLOW of the sound falls on it. The shapes of the day
+        get theirs from what they are made of. A drawing that lives sounds by itself (`sfx-things.js`): a car's engine while it drives and its horn at a touch, a cat, birds, rain, the wind in a palm.
+      · THEY GIVE WAY TO A VOICE: silent within a tenth of a second when somebody speaks to her, a third while somebody may be speaking, half under her own words. None in silence, a meeting, «ما تعمليش صوت», the prayer's calm, her sleep, under a song or an app; at night (23-6)
+        only in a talk; what she does by herself sounds only with somebody near, never at work; at work half as loud.
+      · THEY DON'T FOOL HER EARS: she knows what she plays to a fiftieth of a second, finds out how much of it comes back into her microphone, and while it sounds a voice has to be that much clearer, 8 dB at most; a speaker so loud that this isn't enough plays them softer,
+        but only when it is surely her (what she hears falls or rises with what she plays): never because of a television or a child who shouts.
+        Measured in made-up rooms: 90 s of an engine and bangs taken for somebody 0-1 times (17-22 before), a soft voice over them heard 10 times of 10.
+      · How loud: his phone's setting `sounds` = off / soft / normal / loud (`conf.tune`; the NAS takes it since this build, the row in the app is the mobile thread's). Heartbeat `sfx` = sounds . moves heard . moves kept quiet and why . too late . how much comes
+        back (−dB, empty = not known yet) . softer by . the speaker's delay in ms.
+      Fable read it twice before it went out. Tests: `sfx_test.js`, `sfx_ui.js` (the real page and the real sounds), six rows «build 93» in `engine_test.js`, `farida/tools/sfx/test_sfx.py`; pictures at the moments of the sounds: `sfx_shots.js`.
+      THE MEETING IS A HOLD OF TWO FINGERS (12:16, his «وضع الاجتماع يبقي hold بصباعين مش صباع واحد»; three had begun by themselves that morning from a finger that rested on her): two that come down together (within 0.6 s) and rest on her face start it (1.2 s when she sees a grown-up she knows and no
+      child, 1.8 s when she can't tell who it is, 4 s with a child seen in the last 20 s, a grown-up beside them or not, or in a game), two anywhere on its screen end it (1.5 s). ONE finger never does either: its hold is her hearts again, whoever it is; in a meeting it only makes the line «دوسة طويلة بصباعين تقفله» stand out. Three fingers, a palm, a pinch, a stroke,
+      a finger that comes beside one that has been resting there = nothing.
+      `meet.js`; tests `meet_test.js`, `meet_ui.js` A, C, D.
+      HIS FIRST SENTENCE AFTER A START (12:28: he opened her and spoke at once, and his first sentence waited 1.6 s): the rules about his words are made ready while she says hello too, in steps of a few hundredths of a second; before, they waited for the end of the talk (`ready.js`).
     24.64 (versionCode 86, the night of Dec 23-24): THE MISTAKES OF YESTERDAY'S REAL TALKS (all 53 of them were read, as he asked: «لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»).
       a) «نادي على … بصوت عالي» (six times at 15:52: refused, or she asked who calls): she calls out, an exact line, in one of three ways; «تاني» / «مجاش» = the same one, another way; «… وقوليله العشا جاهز» has
          the message in it. `sure.js` `callOut`, `talk.js` `beside()` (`u.exact`). Silent = one written line that says how her voice comes back.
@@ -2294,9 +2315,9 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       Drawn once, moved by CSS: nothing is drawn per frame while she catches his words. Tests: `ear_test.js`, `eyes_ui.js` 8, a row in `engine_test.js`.
     24.56 (versionCode 85, Dec 23, his «لما ادوس دوسه طويله عالشاشه تدخل فال meeting mode بدل القلوب / تعرف اني فاجتماع / متعملش اي صوت تحت اي سبب / تشغل wisper و تسجل
       المحادثه بالكامل و تعملي summary بعد م الاجتماع يخلص», and before it «تحضرلي summery بعد اي ميتنج مثلا تسمعه و انا حطك عالميوت»): MEETING MODE.
-      · IN: a long press on her face, a ring fills round his finger («وضع الاجتماع»): 1.2 s when she sees a grown-up she knows, 2.5 s when she can't tell who it is (the dark, a stranger),
-        4 s with only a child of the house in front or a game on (before that a child gets the hearts as always; on a game's picture never). Or «أنا في اجتماع» (not from a child alone with her),
-        or «اجتماع» on his phone. OUT: a press of 2 s, his phone, by itself after 15 min with nobody talking or after 4 h. Under 20 s, or nobody spoke = dropped, no trace.
+      · IN: a long press of TWO fingers on her face since build 93 (24.71; one finger = the hearts), a ring fills round them («وضع الاجتماع»): 1.2 s when she sees a grown-up she knows, 1.8 s when she can't tell who it is (the dark, a stranger),
+        4 s with only a child of the house in front or a game on (on a game's picture never). Or «أنا في اجتماع» (not from a child alone with her),
+        or «اجتماع» on his phone. OUT: two fingers for 1.5 s, his phone, by itself after 15 min with nobody talking or after 4 h. Under 20 s, or nobody spoke = dropped, no trace.
       · NOT A SOUND, WHATEVER HAPPENS: the whole tablet is muted by its owner (she is), on top of it «total silence» and the music's own mute (`Hush.java`); no greeting, call, alarm,
         camera, clip, app, update or note; no ear and no closed-mic sign. How the sounds were is written before anything is touched and comes back exactly, after a crash or a restart too. One that
         ended by itself: people may still sit there, so nothing of hers sounds till somebody touches her or two hours pass.

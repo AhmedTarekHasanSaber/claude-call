@@ -1,6 +1,6 @@
 // node farida/tests/ready_test.js: her word rules are made ready before anybody speaks (ready.js, build 91). Dec 24: on the tablet the first sentence after
 // each start of hers waited 1.2-1.5 s for them, the second half a second. Here: every rule of the moves is made, once, in its own small step; the sentences it uses
-// ask for nothing and mean nothing to any rule; what she keeps in mind stays; it waits while somebody talks with her, and it comes to an end.
+// ask for nothing and mean nothing to any rule; what she keeps in mind stays; it goes on, in small steps, while somebody talks with her, and it comes to an end.
 "use strict"; process.env.TZ = "Africa/Cairo";
 const fs = require("fs"), path = require("path"), vm = require("vm"), A = path.join(__dirname, "..", "app", "src", "main", "assets"), bad = []; let n = 0;
 const ok = (x, t) => { n++; if (!x) bad.push(t); }, src = (f) => fs.readFileSync(path.join(A, f), "utf8");
@@ -32,11 +32,11 @@ const made = new Set(M.T.map((x, i) => M.one(i))), all = M.rules().filter((r) =>
 ok(/^ready: \d+ word rules in \d+ ms, the longest \d+/.test(w.logs.find((x) => /^ready/.test(x)) || ""), "how long it took goes to her log: " + w.logs.join(" / ")); ok(!R.step(), "and nothing is done twice");
 ok(c.FaridaLooks.of("هاتي بوسة", "", false, false).style === "m:kiss" && M.topic(c.FaridaLooks.flat("شفت قطة"), true).style === "m:cat", "she still knows the words");
 
-// ---- by itself, after the start, never while somebody talks with her or makes a sound
-{ const x = world(FILES), T = x.c.FaridaReady.S; x.later.splice(0, x.later.length, ...x.later.filter((y) => y[1] === 2500));   // (the other files' own timers are not this test's)
+// ---- by itself, after the start; more slowly while somebody talks with her or makes a sound (never waiting for that to end: his first sentence came sooner than its end, Dec 24 12:28)
+{ const x = world(FILES), T = x.c.FaridaReady.S; x.later.splice(0, x.later.length, ...x.later.filter((y) => y[0].name === "go" && y[1] === 1500));   // (the other files' own timers are not this test's)
   ok(x.later.length === 1, "it begins by itself, a little after the start"); x.c.Talk = { S: { state: "open" } };
-  const turn = () => { const [f] = x.later.shift(); f(); }; turn(); turn(); ok(T.n === 0 && x.later.length === 1, "somebody talks with her: it waits"); x.c.Talk.S.state = "idle"; x.c.Ears = { speaking: true }; turn(); ok(T.n === 0 && x.later.length === 1, "somebody makes a sound: it waits");
-  x.c.Ears.speaking = false; turn(); ok(T.n === 1, "then it goes on"); let g = 0; while (x.later.length && g++ < 3000) turn(); ok(T.done && !x.later.length, "to its end, and no timer is left: " + JSON.stringify(T)); }
+  const turn = () => { const [f] = x.later.shift(); f(); }; turn(); ok(T.n === 1 && x.later.length === 1 && x.later[0][1] === 60, "somebody talks with her: it goes on, slowly: " + JSON.stringify([T.n, x.later.map((l) => l[1])])); x.c.Talk.S.state = "idle"; x.c.Ears = { speaking: true }; turn(); ok(T.n === 2 && x.later[0][1] === 60, "somebody makes a sound: the same");
+  x.c.Ears.speaking = false; turn(); ok(T.n === 3 && x.later[0][1] === 25, "quiet: faster"); let g = 0; while (x.later.length && g++ < 3000) turn(); ok(T.done && !x.later.length, "to its end, and no timer is left: " + JSON.stringify(T)); }
 // ---- in her page, after everything else
 const html = src("index.html"); ok(html.indexOf('src="ready.js"') > html.indexOf('src="talk.js"') && html.indexOf('src="ready.js"') > html.indexOf('src="moves-say.js"'), "ready.js is loaded after her rules");
 console.log(bad.length ? bad.join("\n") + "\n" + bad.length + " of " + n + " wrong" : n + " checks, no errors"); process.exit(bad.length ? 1 : 0);

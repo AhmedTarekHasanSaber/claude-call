@@ -141,8 +141,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   names she learns never in git or logs (counts only); a new sound needs his OK; each idea of his = a `FaridaPlug` part
   + `WHATS_NEW[versionCode]` + a test + AGREEMENTS. Talking to the tablet = talking to the call's فريدة (same tools).
   His rules of Dec 23: at least 50 different moves of her face on what is said (`moves_test.js` keeps it), and she sings for the children;
-  A LONG PRESS ON HER SCREEN = MEETING MODE (instead of the hearts): not a sound whatever happens, the whole talk is written down at home (never by Google / Gemini),
-  a summary after it (24.56); her name heard = an ear with a hand behind it beside her eyes, till he has said his words (`ear.js`); a closed mic is never a riddle: a crossed
+  A LONG PRESS OF TWO FINGERS ON HER SCREEN = MEETING MODE (Dec 24 «وضع الاجتماع يبقي hold بصباعين مش صباع واحد»; two fingers end it too, one finger = the hearts): not a sound whatever happens,
+  the whole talk is written down at home (never by Google / Gemini), a summary after it (24.56, 24.71); her name heard = an ear with a hand behind it beside her eyes, till he has said his words (`ear.js`); a closed mic is never a riddle: a crossed
   ear and a big button on her screen, on his phone and in «المشاكل» (24.58; «she doesn't hear me» = look at `mut` first); while her app is open the tablet's Wi-Fi is ON: closed by anybody she opens it again,
   closed herself she leaves it (24.59; `targetSdk` stays 28 for it); the phone's quick buttons
   are ON / OFF and light with her real state (one tap brings the clock / the cameras and they stay, the next brings her face back), problems are in plain words behind «المشاكل», solved or not,
@@ -153,6 +153,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   the child answers by voice; three NEW shapes of her eyes every day by themselves (`moves-daily.js`); the tablet's other apps (Plex …) come from their makers' own files, signature checked, she rests under
   them, the home button = her face and the film stops; told «ما تعمليش صوت» she is quiet at once, without a word, till her name; her photo album («وريني الصور»): a photo goes only after her question, one at a time,
   and can come back for 30 days (AGREEMENTS 24.53-24.65). His rule of Dec 24: WHAT IS DRAWN ON HER SCREEN COMES ALIVE by the laws of physics, its own lines bending (a palm its stem and fronds, a car its wheels, springs and
-  smoke, an animal its own gait), never the picture moved about as a block (`living*.js`, 24.68).
+  smoke, an animal its own gait), never the picture moved about as a block (`living*.js`, 24.68). MANY SOUND EFFECTS (Dec 24 «عايز sound effects كتير مع حركات الوشوش … عايزك تحمل مكتبه … كامله و ضخمه»): every move of her
+  face and every living drawing has its sound, in time with it (a new one takes its own from the library: `farida/tools/sfx/find.py`, CC0 only, branch `farida-sounds`); they give way to any voice at once (24.71).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.

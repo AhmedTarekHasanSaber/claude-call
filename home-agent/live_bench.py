@@ -195,7 +195,7 @@ def run_case(case, clips, setups, key, connect=None):
             if fcs:
                 out = []
                 for f in fcs:
-                    r["tools"].append(str(f.get("name")) + json.dumps(f.get("args") or {}, ensure_ascii=False)[:120])
+                    r["tools"].append(str(f.get("name")) + json.dumps(f.get("args") or {}, ensure_ascii=False)[:max(120, min(8000, int(case.get("args") or 0)))])   # (args: a case about what she draws keeps the whole drawing)
                     if r.get("talk"): r["talk"][-1]["tools"].append(r["tools"][-1])
                     r["ev"].append([ms(), "tool " + str(f.get("name"))])
                     a = (case.get("tool") or {}).get(f.get("name"), "ok")

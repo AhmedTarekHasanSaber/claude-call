@@ -1113,6 +1113,40 @@ it("build 87 (Fable): somebody taken for a noise because his words came late cou
   W.G.hintMs = 2100; const q = W.say("طب والقطة راحت فين", 1500, -26, { over: true }); await W.run(1500 + 5000); ok(W.G.turns.some((x) => /القطة راحت فين$/.test(x.text)), "asked: " + JSON.stringify(W.G.turns.map((x) => x.text)) + " " + W.S.tl.slice(-12).join(" ")); same([W.S.falseAt.length, W.S.humAt], [0, 0], "no false stop is remembered");
 }, ["words"]);
 
+// ---- build 93 (Dec 24: «عايز sound effects كتير مع حركات الوشوش»): her sound effects in the room, played by the real sfx.js. None of them is ever somebody's voice, and whoever speaks is heard as if
+//      they weren't there: they are gone the moment he speaks to her
+const din = async (W, X, sec) => { const go = X.play("engine", { loop: true }), t = W.now; for (const id of ["bark", "horn", "bonk", "thunder", "meow", "clap1", "skid"]) { X.play(id, {}); await W.run(sec * 1000 / 7); } go.stop(); await W.run(900); return t; };
+it("build 93: an engine, a dog, bangs of her own in an open talk are nobody: no turn, nothing sent, nothing asked", async () => {
+  const W = await home(), X = W.effects(-46); G0(W); const s = call(W, "فريدة الساعة كام", 1500); await W.run(5200); ok(W.aloud(s.to).n > 0, "a talk is on"); W.S.lastAct = W.now; const q = [over(W).length, W.G.turns.length], n = X.n; await din(W, X, 8);
+  ok(X.n >= n + 8, "they sound: " + (X.n - n)); same([over(W).length, W.G.turns.length], q, "nobody spoke"); ok(!W.S.tl.some((x) => /gripe|not-her/.test(x)), "nothing is held against anybody: " + W.S.tl.join(" "));
+});
+it("build 93: what he says over them is heard whole, and they are gone while he speaks", async () => {
+  const W = await home(), X = W.effects(-44); G0(W); const s0 = call(W, "فريدة إزيك", 1300); await W.run(5200); ok(W.aloud(s0.to).n > 0, "a talk is on"); const go = X.play("engine", { loop: true }); await W.run(1500); const lv = [];
+  const s = W.say("طب احكيلي عن القمر", 1700, -32); await W.run(500); const t0 = W.now; while (W.now < s.to) { await W.run(60); lv.push(go.dead ? -99 : W.T.air()); } ok(lv.filter((x) => x === "his").length >= lv.length - 2, "silent while he speaks: " + lv.join(" ")); await W.run(6000); ok(over(W).some((x) => /احكيلي عن القمر$/.test(x.text)), "all his words: " + JSON.stringify(over(W).map((x) => x.text))); ok(W.aloud(s.to).n > 0 && W.aloud(s.to).first - s.to < 3600, "answered as ever: " + (W.aloud(s.to).first - s.to)); go.stop();
+});
+it("build 93: with nobody talking to her they wake nothing: no talk, next to nothing asked of her ears at home; her name over them opens one", async () => {
+  const W = await home(), X = W.effects(-46); G0(W); W.N.hear = () => ({ text: "", name: false }); const a = () => W.N.asked.filter((x) => /farida\/hear/.test(x.u)).length, a0 = a(); await din(W, X, 12); ok(a() - a0 <= 1 && W.S.state === "idle", "asked " + (a() - a0) + ", " + W.S.state);
+  const go = X.play("engine", { loop: true }); await W.run(1500); const s = call(W, "فريدة تعالي", 1300, -31, { sure: true }); await W.run(5000); ok(W.S.state === "open" || W.aloud(s.to).n > 0, "called over an engine of her own: " + W.S.state); ok(W.aloud(s.to).n > 0 && W.aloud(s.to).first - s.to < 4500, "she answers: " + (W.aloud(s.to).first - s.to)); go.stop();
+});
+it("build 93: over her own voice they are soft and stop nothing", async () => {
+  const W = await home(), X = W.effects(-42); W.G.answer = () => ({ words: "كان يا ما كان قطة صغيرة", ms: 6000, sec: 9 }); const s = call(W, "فريدة احكيلي حكاية", 1500, -30, { sure: true }); await W.until(() => W.aloud(s.to).n > 0, 9000); await W.run(500); const n = W.S.falseAt ? W.S.falseAt.length : 0, b = W.S.tl.filter((x) => /cut-|hum/.test(x)).length; const go = X.play("train", { loop: true }); await W.run(300); ok(W.T.air() === "hers", "under her voice: " + W.T.air()); X.play("trainwhistle", {}); await W.run(3500); ok(W.S.tl.filter((x) => /cut-|hum/.test(x)).length === b, "her story goes on: " + W.S.tl.slice(-8).join(" ")); go.stop();
+});
+it("build 93: a soft or a far voice isn't lost over a car that a child has drawn: her name in the room, and his words in a talk", async () => {
+  for (const [db, v] of [[-60, -43], [-54, -42]]) {   // (how loud a usual one comes back · how loud he is; the room is at -62)
+    const W = await home(), X = W.effects(db); G0(W); const go = X.play("engine", { loop: true }); await W.run(3500); const a0 = W.N.asked.filter((x) => /farida\/hear/.test(x.u)).length; const s = call(W, "فريدة تعالي هنا", 1500, v, { sure: true }); await W.run(6500);
+    ok(W.N.asked.filter((x) => /farida\/hear/.test(x.u)).length > a0, v + " over " + db + ": her ears at home are asked (boost " + W.win.Ears.boost + ")"); ok(W.aloud(s.to).n > 0, v + " over " + db + ": called, she answers: " + W.S.state);
+    const s2 = W.say("احكيلي عن الفيل الصغير", 1700, v); await W.run(7000); ok(over(W).some((x) => /احكيلي عن الفيل الصغير$/.test(x.text)), v + " over " + db + ": his words: " + JSON.stringify(over(W).map((x) => x.text)) + " " + W.S.tl.join(" ")); ok(W.aloud(s2.to).n > 0, "answered"); go.stop();
+  }
+});
+it("build 93: a speaker so loud in her ears that she takes a sound of hers for a voice: she finds it out, learns it and plays them softer; his voice is never taken for one of them", async () => {
+  const back = (db) => db + 22.2, K = (X) => (X.K(0, 0) > -90 ? X.K(0, 0) : X.K(1, 0));   // (a usual one is played at -22.2 dB)
+  for (const db of [-46, -40, -34, -28]) {
+    const W = await home(), X = W.effects(db); G0(W); const s = call(W, "فريدة الساعة كام", 1500); await W.run(5200); ok(W.aloud(s.to).n > 0, "a talk is on"); const b = () => W.S.tl.filter((x) => /^(he|hum)/.test(x)).length; let k = 0, b1 = 0;
+    for (let i = 0; i < 14; i++) { if (i === 8) b1 = b(); const h = X.play("engine", { loop: true, fade: .01 }); await W.run(2600); h.stop(); await W.run(1500); W.S.lastAct = W.now; } ok(b() === b1, db + ": after the first ones nobody «speaks» any more: " + b1 + " then " + b() + ", softer by " + X.trim); ok(Math.abs(K(X) - back(db)) < 5, db + ": she knows how much comes back: " + K(X) + ", right is " + back(db)); ok(db < -36 || X.trim < -9, db + ": softer: " + X.trim);
+  }
+  const W2 = await home(), Y = W2.effects(-46); G0(W2); const s2 = call(W2, "فريدة إزيك", 1300); await W2.run(5200); for (let i = 0; i < 6; i++) { const h = Y.play("engine", { loop: true }); await W2.run(900 + i * 70); W2.say(["قوليلي حاجة عن البحر", "وعن السمك", "طب والقمر", "احكيلي عن القطط", "وبعدين", "وعن الشمس"][i], [1500, 900, 700, 1300, 420, 800][i], -30); await W2.run(6500); h.stop(); await W2.run(400); } ok(Math.abs(K(Y) - back(-46)) < 5, "his words over them are not hers: " + K(Y) + ", right is " + back(-46));
+});
+
 (async () => {
   const t0 = Date.now();
   for (const [t, f, w] of ALL) { way = w; name = "[" + w + "] " + t.split(":")[0]; const k = fails.length; try { await f(); } catch (e) { fails.push(name + ": " + (e && e.stack || e)); } if (process.argv[3] || only) console.log((fails.length === k ? "ok   " : "FAIL ") + "[" + w + "] " + t); }

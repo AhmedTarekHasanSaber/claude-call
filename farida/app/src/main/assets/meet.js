@@ -1,7 +1,7 @@
 // meet.js: meeting mode (build 85). He said, Dec 23 at night: «لما ادوس دوسه طويله عالشاشه تدخل فال meeting mode بدل القلوب / تعرف اني فاجتماع /
 // متعملش اي صوت تحت اي سبب / تشغل wisper و تسجل المحادثه بالكامل و تعملي summary بعد م الاجتماع يخلص»:
-//  - a long press on her full face starts it (a ring fills round his finger: 1.2 s), a long press anywhere on its screen ends it; his words do too
-//    («أنا في اجتماع», talk.js), and his phone (meet_on / meet_off). A child she knows, alone with her, gets the hearts as before (a meeting: 2.5 s);
+//  - a long press of TWO fingers on her full face starts it (a ring fills round them: 1.2 s), two anywhere on its screen end it (build 93, he said «وضع الاجتماع
+//    يبقي hold بصباعين مش صباع واحد»); his words do too («أنا في اجتماع», talk.js), and his phone (meet_on / meet_off). One finger's hold is her hearts, as before;
 //  - all of her rests meanwhile (polyfills.js FaridaScreen.meeting): her mic, her camera and her talk are closed first, and only then the native side
 //    opens its own recorder; style.css (body.meet) leaves her eyes, this screen and her build number, nothing else, whoever asks for it;
 //  - she sits and writes: a notebook under her eyes. Its pen goes on by what was really spoken (the native side says it 4 times a second) and rests when
@@ -12,7 +12,7 @@
   "use strict";
   const W = window, D = document, P = W.FaridaPlug, NAT = W.FaridaNative || null;
   if (W.FaridaMeet) return;
-  const RING_MS = 350, HOLD_MS = 1200, NEW_MS = 2500, END_MS = 2000, KID_RING_MS = 1500, KID_MS = 4000, ALONE_MS = 20000, MIC_MS = 700, LOST_MS = 5000, CALM_MS = 60000, LONG_CALM_MS = 2 * 3600000,
+  const RING_MS = 250, HOLD_MS = 1200, NEW_MS = 1800, END_MS = 1500, KID_RING_MS = 1500, KID_MS = 4000, TOGETHER_MS = 600, ALONE_MS = 20000, MIC_MS = 700, LOST_MS = 5000, CALM_MS = 60000, LONG_CALM_MS = 2 * 3600000,
     CARD_MS = 12 * 3600000, PAGE_MS = 5 * 60000, ASK_MS = 10000, LINE_MS = 6500, KEY = "faridaMeet", ID = /^[0-9a-f]{12}$/;
   const ph = (n) => `<svg viewBox="0 0 256 256">${(W.PH || {})[n] || ""}</svg>`, AR = (n) => String(n).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]);
   const say = (t) => { try { W.toast && W.toast(t); } catch (e) {} };
@@ -105,10 +105,13 @@
     setTimeout(() => { if (!S.ph) D.body.classList.remove("meet"); }, 320);
   }
 
-  // ---------------- the long press
-  // Children press her face, and a finger of theirs mustn't write down an evening of the house. So it goes by whom she saw in the last 20 s: a grown-up she knows = 1.2 s; a
-  // child she knows (the 24.7 list, mind.js) and no such grown-up, or a game on her glass = the hearts, and only 4 s are a meeting; nobody she can tell (the dark, one who
-  // stands over her) = 2.5 s, with the ring filling from the start. In one she sees nobody: 2 s end it, whoever it is
+  // ---------------- the long press of two fingers
+  // Build 93 (Dec 24, he said «وضع الاجتماع يبقي hold بصباعين مش صباع واحد»): two fingers that rest on her together start one, and two on its screen end it. One finger does
+  // neither any more (three had begun by themselves that morning): its hold is her hearts again, whoever it is.
+  // Children press her face, and a hand of theirs mustn't write down an evening of the house. So it goes by whom she saw in the last 20 s: a grown-up she knows = 1.2 s; a
+  // child she knows (the 24.7 list, mind.js), a grown-up beside them or not, or a game on her glass = 4 s; nobody she can tell (the dark, one who stands over her) = 1.8 s, with
+  // the ring filling from the start. In one she sees nobody: 1.5 s end it, whoever it is. The two come down together (TOGETHER_MS): one that has rested there for a while and a second
+  // that comes later are a hand on the glass, or two children (to end one the second may come whenever it likes: the line under her has just asked for it)
   const saw = { kid: 0, grown: 0 }, lately = (t) => Date.now() - t < ALONE_MS, kidOnly = () => lately(saw.kid) && !lately(saw.grown);
   /** … and by voice: said in a chat of hers with a child (pals.js), with no grown-up she knows in front: it is a game, not a meeting */
   const grown = (ms) => Date.now() - saw.grown < (ms || ALONE_MS);   // (talk.js: her news are for them)
@@ -116,7 +119,8 @@
   /** a game is on: little fingers rest on her glass, whoever she sees */
   const playing = () => { try { return !!(W.FaridaGames && FaridaGames.busy); } catch (e) { return false; } };
   const isKid = (pid) => { try { return !!(W.Mind && Mind.kid && Mind.kid(pid)); } catch (e) { return false; } };
-  const ids = new Set(); let press = null, mark = null, ring = null, drewAt = 0;
+  /** the fingers on her glass: where each came down, has it gone from there, is it a palm, is it on her, on the meeting's screen. (One on a drawing that lives is that drawing's: living.js) */
+  const marks = new Map(); let press = null, ring = null, drewAt = 0, askT = 0;
   /** his drawing is still on her glass (ink.js: 4 s after its last line): a finger that rests there is thinking about the next one */
   const drawing = () => { try { return Date.now() - drewAt < 4000 && !!(W.Ink && Ink.busy && Ink.busy()); } catch (e) { return false; } };
   /** her face; and in a game with pictures (style.css, body.gaming: her face is put away) the black round them. A picture itself is the game's, however long a finger stays on it */
@@ -125,27 +129,29 @@
   function drop() { if (!press) return; clearTimeout(press.t1); clearTimeout(press.t2); press = null; if (ring) ring.classList.remove("on"); }
   W.addEventListener("pointerdown", (e) => {
     if (st.calm && !S.ph) { st.calm = 0; keep(); }
-    if (e.isPrimary) ids.clear(); ids.add(e.pointerId); drop(); mark = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false };
-    if (ids.size > 1 || wide(e) || !can()) return;
-    const end = S.ph === "on" && !!el && el.contains(e.target); if (!end && (S.ph || !onHer(e.target) || !W.Face || !Face.full || drawing())) return;
-    const kid = !end && (kidOnly() || playing()), p = press = { id: e.pointerId, x: e.clientX, y: e.clientY, end, kid }, from = kid ? KID_RING_MS : RING_MS, to = end ? END_MS : kid ? KID_MS : lately(saw.grown) ? HOLD_MS : NEW_MS;
+    if (e.isPrimary) marks.clear(); drop(); clearTimeout(askT); marks.set(e.pointerId, { x: e.clientX, y: e.clientY, far: false, palm: wide(e), her: onHer(e.target), in: !!el && el.contains(e.target), t: Date.now() });
+    const l = [...marks.values()], [a, b] = l; if (l.length === 1 && a.in && S.ph === "on") askT = setTimeout(() => { el.classList.add("two"); askT = setTimeout(() => el.classList.remove("two"), 2600); }, 700);   // (one finger that waits for the ring: the line under her says «بصباعين»)
+    if (l.length !== 2 || l.some((m) => m.far || m.palm) || !can()) return;
+    const end = S.ph === "on" && a.in && b.in; if (!end && (S.ph || !a.her || !b.her || b.t - a.t > TOGETHER_MS || !W.Face || !Face.full || drawing())) return;
+    const kid = !end && (lately(saw.kid) || playing()), p = press = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), end, kid }, from = kid ? KID_RING_MS : RING_MS, to = end ? END_MS : kid ? KID_MS : lately(saw.grown) ? HOLD_MS : NEW_MS;
     p.t1 = setTimeout(() => ringOn(p, to - from), from);
     p.t2 = setTimeout(() => { if (press !== p) return; press = null; if (ring) { ring.classList.add("full"); ring.classList.remove("on"); } if (p.end) stop("hold"); else start("hold"); }, to);
   }, true);
   W.addEventListener("pointermove", (e) => {
-    if (!mark || e.pointerId !== mark.id || mark.far) return;
-    if (Math.hypot(e.clientX - mark.x, e.clientY - mark.y) > Math.max(20, W.innerHeight * .035)) { mark.far = true; drop(); } else if (press && wide(e)) drop();   // a stroke, or a palm that was a fingertip a moment ago
+    const m = marks.get(e.pointerId); if (!m || m.far) return;
+    if (Math.hypot(e.clientX - m.x, e.clientY - m.y) > Math.max(20, W.innerHeight * .035)) { m.far = true; drop(); clearTimeout(askT); } else if (press && wide(e)) { m.palm = true; drop(); }   // a stroke, a pinch, or a palm that was a fingertip a moment ago
   }, true);
   for (const k of ["pointerup", "pointercancel"]) W.addEventListener(k, (e) => {
-    ids.delete(e.pointerId); if (press && e.pointerId === press.id) drop();
-    if (mark && e.pointerId === mark.id) { if (mark.far) drewAt = Date.now(); mark = null; }
+    const m = marks.get(e.pointerId); if (!m) return; marks.delete(e.pointerId); drop(); if (el && !el.classList.contains("two")) clearTimeout(askT); if (m.far) drewAt = Date.now();
   }, true);
-  /** the ring round his finger: two halves turned into view one after the other (transforms only), and what it is for over it */
+  // the browser's own count of the fingers on the glass: a lift that another part of the page kept for itself (or that was lost) never leaves one finger counted as two
+  for (const k of ["touchend", "touchcancel"]) W.addEventListener(k, (e) => { if (press && e.touches && e.touches.length < 2) drop(); }, { capture: true, passive: true });
+  /** the ring round his two fingers: two halves turned into view one after the other (transforms only), and what it is for over it */
   function ringOn(p, ms) {
     if (press !== p) return; build();
-    const h = W.innerHeight, w = W.innerWidth, half = h * .19;
+    const h = W.innerHeight, w = W.innerWidth, half = h * .19, d = Math.max(h * .28, Math.min(h * .56, p.d + h * .16)); ring.style.setProperty("--d", d + "px");
     ring.style.setProperty("--ms", ms + "ms"); ring.style.transform = `translate(${p.x}px,${p.y}px)`;
-    ring.classList.toggle("low", p.y < h * (p.end ? .44 : .27));   // (the label under the ring where it would cover the words at the top)
+    ring.classList.toggle("low", p.y - d / 2 < h * (p.end ? .3 : .13));   // (the label under the ring where it would cover the words at the top)
     ring.lastChild.style.marginLeft = Math.max(half - p.x, Math.min(w - half - p.x, 0)) + "px";
     ring.lastChild.lastChild.textContent = p.end ? "قفل الاجتماع" : "وضع الاجتماع";
     ring.classList.remove("full", "on"); void ring.offsetWidth; ring.classList.add("on");
@@ -162,6 +168,7 @@
 #meet .hint { position: absolute; left: 0; right: 0; bottom: 2.6vh; transform: translateY(2vh); font-size: 2.6vh; line-height: 1.4; font-weight: 600; color: #6d7a82; }
 #meet .book { position: absolute; left: 50%; bottom: 7.6vh; width: 100vh; height: 30vh; margin-left: -50vh; transform: translateY(26vh); direction: ltr; }
 #meet.on .top, #meet.on .hint, #meet.on .book { opacity: 1; transform: none; transition: transform .42s ${IN}, opacity .42s ${IN}; }
+#meet.on.two .hint { color: #e6f5f4; transform: scale(1.18); }
 #meet.now .top, #meet.now .hint, #meet.now .book { transition: none; }
 #meet .row { display: flex; align-items: center; justify-content: center; gap: 1.8vh; font-weight: 700; font-size: 4vh; line-height: 1.3; color: #b4c0c6; }
 #meet .tm { font-variant-numeric: tabular-nums; min-width: 11vh; text-align: right; }
@@ -183,16 +190,16 @@
 #meet.done .lines, #meet.done .pen { opacity: .45; }
 #meetRing { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 2147483601; pointer-events: none; opacity: 0; transition: opacity .32s ${OUT}; }
 #meetRing.on { opacity: 1; transition: opacity .12s linear; }
-#meetRing .c { position: absolute; left: -14vh; top: -14vh; width: 28vh; height: 28vh; }
+#meetRing .c { position: absolute; left: calc(var(--d) / -2); top: calc(var(--d) / -2); width: var(--d); height: var(--d); }
 #meetRing.full .c { transform: scale(1.14); transition: transform .32s ${OUT}; }
 #meetRing .trk { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 50%; border: 1.3vh solid rgba(20, 28, 31, .82); box-shadow: 0 0 0 .2vh rgba(120, 140, 148, .22), inset 0 0 0 .2vh rgba(120, 140, 148, .22); }
 #meetRing .hf { position: absolute; top: 0; width: 50%; height: 100%; overflow: hidden; } #meetRing .hf.r { left: calc(50% - .5px); width: calc(50% + .5px); } #meetRing .hf.l { left: 0; width: calc(50% + .5px); }
-#meetRing .hf i { position: absolute; top: 0; width: 28vh; height: 28vh; box-sizing: border-box; border-radius: 50%; border: 1.3vh solid transparent; transform: rotate(-135deg); }
+#meetRing .hf i { position: absolute; top: 0; width: var(--d); height: var(--d); box-sizing: border-box; border-radius: 50%; border: 1.3vh solid transparent; transform: rotate(-135deg); }
 #meetRing .hf.r i { right: 0; border-top-color: #3cf2e6; border-right-color: #3cf2e6; } #meetRing .hf.l i { left: 0; border-bottom-color: #3cf2e6; border-left-color: #3cf2e6; }
 #meetRing.on .hf.r i { animation: meetArc calc(var(--ms) / 2) linear forwards; } #meetRing.on .hf.l i { animation: meetArc calc(var(--ms) / 2) linear calc(var(--ms) / 2) forwards; }
 #meetRing.full .hf i { transform: rotate(45deg); animation: none; }
 @keyframes meetArc { to { transform: rotate(45deg); } }
-#meetRing .lb { position: absolute; left: -19vh; width: 38vh; bottom: 16.6vh; display: flex; justify-content: center; align-items: center; } #meetRing.low .lb { bottom: auto; top: 16.6vh; }
+#meetRing .lb { position: absolute; left: -19vh; width: 38vh; bottom: calc(var(--d) / 2 + 2.6vh); display: flex; justify-content: center; align-items: center; } #meetRing.low .lb { bottom: auto; top: calc(var(--d) / 2 + 2.6vh); }
 #meetRing .lb b { direction: rtl; padding: 1vh 2.8vh 1.2vh; border-radius: 4vh; background: #12181b; border: .2vh solid #29353a; color: #dfe9ec; font: 700 3.2vh/1.35 Manrope, system-ui, sans-serif; white-space: nowrap; }
 #meetCard { position: fixed; left: 50%; bottom: 2vh; z-index: 6; display: none; align-items: center; gap: 1.6vh; height: 8vh; box-sizing: border-box; max-width: 66vw; padding: 0 3vh; border-radius: 4vh; direction: rtl;
   background: #0e1214; border: .2vh solid #20292d; color: #aab6bc; font: 600 2.9vh/1.3 Manrope, system-ui, sans-serif; opacity: 0; transform: translate(-50%, 12vh); transition: transform .32s ${OUT}, opacity .32s ${OUT}; }
@@ -258,7 +265,7 @@ body.sumpage #note { visibility: hidden; } body.sumpage #note.say { visibility: 
     rows = []; for (let i = 0; i < ROWS.length * 2; i++) rows.push(scrawl(i));
     el = D.createElement("div"); el.id = "meet"; el.setAttribute("data-nodbl", "1"); el.setAttribute("aria-label", "Meeting");
     el.innerHTML = `<div class="top"><div class="row"><span class="dot"><i></i><i></i></span><span>وضع الاجتماع</span><span class="tm" dir="ltr"></span></div><div class="sub"></div></div>
-<div class="book">${bookArt()}<div class="lines">${rows.map((x) => x.html).join("")}</div><div class="pen rest">${PEN}</div></div><div class="hint">دوسة طويلة تقفله وتجهّز الملخص</div>`;
+<div class="book">${bookArt()}<div class="lines">${rows.map((x) => x.html).join("")}</div><div class="pen rest">${PEN}</div></div><div class="hint">دوسة طويلة بصباعين تقفله وتجهّز الملخص</div>`;
     const q = (s) => el.querySelector(s); tm = q(".tm"); sub = q(".sub"); halo = q(".dot i"); lines = q(".lines"); nib = q(".pen"); [...lines.children].forEach((n, i) => { rows[i].el = n; rows[i].ink = n.firstChild; });
     for (const k of ["touchstart", "contextmenu"]) el.addEventListener(k, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no long-press menu, no text marked, nothing buzzes
     ring = D.createElement("div"); ring.id = "meetRing"; ring.innerHTML = '<div class="c"><div class="trk"></div><div class="hf r"><i></i></div><div class="hf l"><i></i></div></div><div class="lb"><b></b></div>';
@@ -421,7 +428,7 @@ body.sumpage #note { visibility: hidden; } body.sumpage #note.say { visibility: 
     const m = newest(), s = m && m.state;
     return m ? (s === "done" ? "(ملخص آخر اجتماع بيظهر على شاشتك دلوقتي لوحده: قوليله في جملة واحدة قصيرة إنه قدامه على الشاشة. اللي فيه مش عندك: ماتقوليش منه حاجة وماتخمّنيش، ومن غير أدوات.)\n\n"
       : "(كلام آخر اجتماع لسه بيتكتب ويتلخّص في البيت، وشاشته بتظهر دلوقتي لوحدها: قوليله في جملة واحدة قصيرة إنه لسه شوية وهيلاقيه على الشاشة. اللي فيه مش عندك، ومن غير أدوات.)\n\n")
-      : "(مافيش اجتماع متسجّل عندك لسه: قوليله كده في جملة قصيرة، وإن دوسة طويلة على الشاشة بتبدأ وضع الاجتماع. من غير أدوات.)\n\n";
+      : "(مافيش اجتماع متسجّل عندك لسه: قوليله كده في جملة قصيرة، وإن دوسة طويلة بصباعين على الشاشة بتبدأ وضع الاجتماع. من غير أدوات.)\n\n";
   }
 
   W.onMeet = took;
@@ -430,8 +437,8 @@ body.sumpage #note { visibility: hidden; } body.sumpage #note.say { visibility: 
     get on() { return !!S.ph; }, get state() { return S.now; }, get kept() { return st; },
     /** in one, or it is over for less than a minute, or it ended by itself and nobody touched her yet: she stays calm (nobody greeted or called, no chirp for the touch that ended it) */
     get still() { return !!S.ph || Date.now() - S.endAt < CALM_MS || Date.now() < st.calm; },
-    /** the long press is the hearts' (face.js, at 0.7 s): a child alone with her, or a native side that knows no meetings yet */
-    hearts: () => !can() || (press ? press.kid : kidOnly()),
+    /** one finger's long press is the hearts' again (face.js, at 0.7 s); not in a meeting */
+    hearts: () => !S.ph,
     /** for her heartbeat: in one now . meetings today . minutes today . pieces still on the tablet . how the last one ended */
     hb() {
       if (!can()) return null; today(); let x = S.now || st.last || {};

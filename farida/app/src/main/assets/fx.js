@@ -78,7 +78,7 @@
         for (const p of o.p) { const k = Math.max(0, (t - p.d) / (1 - p.d)); if (!k) continue;
           ctx.fillStyle = `rgba(${CYAN},${bump(k) * .9})`; ctx.fillText("هه", m.x + p.side * m.s * (1.9 + k * .6), m.y - m.s * (.3 + k * 1.1)); } } },
     sneeze: { dur: 1900, start(o) { const f = F(); f.set("squint", 700); f.look(0, -.4, 650);
-        at(700, () => { f.set("surprised", 600); f.shake(); f.chirp && f.chirp([[1100, 260, .16]], .07); o.go = 1; });
+        at(700, () => { f.set("surprised", 600); f.shake(); o.go = 1; });
         o.e = eyes(); o.p = Array.from({ length: 16 }, () => ({ a: R(-.9, .9) + Math.PI / 2, v: R(.5, 1.1), s: R(3, 7) })); },
       draw(o, t, ms) { if (!o.go || ms < 700) return; const k = (ms - 700) / 1200, m = mid(o.e);
         for (const p of o.p) { ctx.fillStyle = `rgba(200,240,255,${(1 - k) * .8})`; ctx.beginPath();
@@ -157,7 +157,7 @@
           ctx.beginPath(); ctx.moveTo(x0 + o.side * d * m.s * .6, y); ctx.lineTo(x - o.side * r, y); ctx.arc(x, y - r, r, Math.PI / 2, Math.PI / 2 + o.side * Math.PI * 1.5, o.side < 0); ctx.stroke(); } } },
     // knock: she leans to the glass and knocks twice from inside (two rings + a soft tick each), «انت فين؟»
     knock: { dur: 2600, start(o) { const f = F(); f.set("curious", 2400); f.shift(0, -.1); o.e = eyes(); o.x = R(.35, .65); o.y = R(.3, .5);
-        for (const ms of [600, 950]) at(ms, () => { f.shake && f.shake(); try { f.chirp && !f.muted && f.chirp([[180, 150, .05]], .12); } catch (e) {} });
+        for (const ms of [600, 950]) at(ms, () => { f.shake && f.shake(); });
         at(2000, () => { f.shift(0, 0); f.look(0, 0, 500); }); },
       draw(o, t, ms) { const x = W * o.x, y = H * o.y;
         for (const k0 of [600, 950]) { const k = (ms - k0) / 900; if (k <= 0 || k >= 1) continue;
@@ -251,7 +251,7 @@
     looping = true; requestAnimationFrame(loop);
   }
   /** a move (moves.js) is over, or another one takes its place: her face back as it was */
-  function over(o) { if (o.def.end && !o.over) { o.over = 1; try { o.def.end(o); } catch (e) { window.FaridaDiag && FaridaDiag.add("fx " + o.name, e); } } }
+  function over(o) { try { window.FaridaSfx && FaridaSfx.end(o); } catch (e) { /* its sounds end with it (build 93) */ } if (o.def.end && !o.over) { o.over = 1; try { o.def.end(o); } catch (e) { window.FaridaDiag && FaridaDiag.add("fx " + o.name, e); } } }
   function kick() { if (!looping) { looping = true; X.loops++; requestAnimationFrame(loop); } }
 
   /** play one by name; opts.tool = Gemini asked for it. false = no such one / not now. */
@@ -266,6 +266,7 @@
     const o = { name: name, def: def, at: Date.now() };
     try { def.start && def.start(o); } catch (e) { window.FaridaDiag && FaridaDiag.add("fx " + name, e); return false; }
     if (def.draw) { X.playing.push(o); cv.classList.add("on"); kick(); }
+    try { window.FaridaSfx && FaridaSfx.move(o, opts); } catch (e) { window.FaridaDiag && FaridaDiag.add("sfx " + name, e); }   // build 93: what it shows is heard too (sfx-cues.js)
     X.count++; X.last = { name: name, at: o.at, why: (opts && opts.why) || (opts && opts.tool ? "tool" : "") };
     note(name + (X.last.why ? " (" + X.last.why + ")" : ""));
     return true;

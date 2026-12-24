@@ -313,6 +313,7 @@
       if (chain) src.connect(chain.input);
       const out = chain ? chain.output : src, rate = ctx.sampleRate;
       restart(rate); pushWin = null; Ears.rawTap = "";
+      try { if (window.FaridaSfx) FaridaSfx.forget(true); } catch (x) { /* fine */ }   // build 93: how much of her own sounds comes back is another microphone's now
       const gen = srcGen, rawName = chain ? "" : "same";
       // the tap must be pulled by the destination (through a silent gain): some WebViews never run a node that leads nowhere
       const mute = ctx.createGain(); mute.gain.value = 0; mute.connect(ctx.destination);

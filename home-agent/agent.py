@@ -8682,6 +8682,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "cus",   # Dec 23: the sound kept ready before she is heard, 1/100 s . holes in her sound since the page started
                "day",   # Dec 23 (build 78): of today: talks in which she answered . her answers . her name: sure . not hers . nobody could tell
                "liv",   # Dec 24 (living-hand.js): drawings that woke . touches . lines given back . renamed by her . frames a second . 1/10 ms a step . slow
+               "sfx",   # Dec 24 (sfx.js): her sound effects: sounds . moves heard . moves kept quiet and why most . too late . their echo in her ears (dB over the room) . her speaker's delay (ms)
                "gam",   # build 83: her games today: begun . right . wrong . hints . the last one
                "pal", "pas", "mov", "sng",   # Dec 23 (build 78+): children she called . who answered . who didn't . held back; faces that passed; her moves; her songs
                "snl",   # Dec 23: the last event she showed live: cameras with a picture . of how many . seconds up . ms to the first picture
@@ -8826,7 +8827,7 @@ def farida_ctl(cmd):
 # says in her heartbeat `act` the last she did) and reads what she does (`farida_insights`, numbers only, no words).
 FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft", "normal", "hard"), "anims": ("few", "normal", "many"),
                "sky": True, "spot": True, "greet": True, "listen": True,   # 24.28: Whisper on her tablet writes down what's said around her
-               "nudge": True, "touch": True, "dance": True, "mirror": True,
+               "nudge": True, "touch": True, "dance": True, "mirror": True, "sounds": ("off", "soft", "normal", "loud"),   # sounds (Dec 24): her sound effects with her moves and the drawings that live
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
 FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app", "meet_on", "meet_off")   # cycle 28: game = hide | count | rps on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": int(time.time()), "done": 0, "lock": threading.Lock()}   # (numbers go on from the clock: she keeps the last one she did, and from 0 the first orders after a NAS restart were skipped)

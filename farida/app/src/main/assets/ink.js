@@ -127,7 +127,7 @@
       if (!e.target || e.target.id !== "face") return false;
       if (cur && fingers.size === 1 && canInk()) {   // a line is on its way: a hand's edge near it is nothing, a finger far from it another child's own line (or it wants what lives there)
         const p = cur.pts[cur.pts.length - 1], far = Math.hypot(e.clientX - p[0], e.clientY - p[1]), on = cur.shown && len(cur) > 40; if ((on || far > 420) && living() && living().at(e.clientX, e.clientY, 38)) return false;
-        if (on && (far < 150 || others.size > 1)) { deaf.add(e.pointerId); return true; } if (on || (far > 420 && !others.size && Date.now() - cur.t > 250)) { others.set(e.pointerId, stroke(e)); return true; }   // (both at the same moment: one hand's two fingers, her squint)
+        if (on && (far < 150 || others.size > 1)) { deaf.add(e.pointerId); return true; } if (on || (far > 420 && !others.size && Date.now() - cur.t > 600)) { others.set(e.pointerId, stroke(e)); return true; }   // (both at about the same moment: his two fingers, for a squint or a meeting)
       }
       if (!strokes.length && !woke || Date.now() - liftAt > I.DONE_MS || !canInk() || (fingers.size && !own.size) || (window.Face && Face.touches && Face.touches().fingers)) return false;
       if (woke ? sent || !(living() && living().waking()) : !begun()) return false;

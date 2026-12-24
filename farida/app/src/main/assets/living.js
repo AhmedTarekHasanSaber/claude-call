@@ -10,7 +10,7 @@
 //   · a finger can push it, hold it, swing it and throw it.
 //   wake(strokes, what) → a being | null      add(lines, by) more lines join a being that lives      touch / drag / drop: the finger
 //   settle() the lines as they were (he draws on)      end(why) all of them go      busy, hb()
-// Nothing here makes a sound, and nothing runs when nothing lives.
+// It makes no sound itself: it says when something hits, starts or beats (X.snd), and sfx-things.js (build 93) makes it heard. Nothing runs when nothing lives.
 (function (W) {
   "use strict";
   const X = W.FaridaLiving = { WAYS: {}, S: { n: 0, frames: 0, ms: 0, slow: 0, ways: {}, last: "", err: "" }, busy: false, spark: null, LIFE: 34, MAX: 5 };
@@ -293,6 +293,8 @@
   const Z = X.world = { w: 1280, h: 800, floor: 726, t: 0, all: [], bits: [], still: [], r: dice(7) };
   /** the wind blows from the left in gusts that travel over the screen (px/s): a leaf on the right feels it later */
   Z.wind = (x, k) => { const u = Z.t - x / 700, s = floor(u / 5.2), f = u / 5.2 - s, h = (Math.imul((s + 11) * 2654435761 | 0, 1597334677) >>> 0) / 4294967296, gust = (h > .25 ? .5 + h : 0) * sin(PI * min(1, f * 1.8)) ** 2; return (k || 1) * (34 + 26 * sin(u * 1.1) + 18 * sin(u * 2.7 + 1.3) + 10 * sin(u * 6.1 + .4) + 210 * gust); };
+  /** «this one has just bounced, that hard»: whoever makes the sounds listens in X.ear */
+  X.snd = (b, k, v) => { if (X.ear && !b.gone) try { X.ear(b, k, v || 0); } catch (e) { if (X.onErr) X.onErr(e); } };
   const bit = X.bit = (o) => { if (Z.bits.length > 170) Z.bits.shift(); o.t = 0; Z.bits.push(o); return o; };
   /** what a thing breathes out: warm, so it rises, slows down in the air, grows and is gone */
   X.puff = (x, y, vx, vy, r, k) => bit({ k: "smoke", x, y, vx, vy, r: r || 9, gr: 26 + Z.r() * 20, up: 70, slow: 1.6, max: 1.2 + Z.r() * .9, a: k || .34, c: "g" });
@@ -407,7 +409,7 @@
   function run() { screen(); if (!cv || on) return; on = true; if (X.S.slow < 3) quality = 2; cv.style.display = "block"; last = performance.now(); frame.was = 0; W.requestAnimationFrame(frame); }
 
   /** it wakes. what = {id, fam} (what.js) */
-  X.wake = (strokes, what, b0) => { if (typeof document !== "undefined") screen(); const b = b0 || born(strokes, what); if (!b) return null; Z.all.push(b); for (let k = 0; k < 9 && Z.all.filter((q) => !q.leave && !q.gone && !q.out).length > X.MAX; k++) { const o = Z.all.find((q) => !q.leave && !q.gone && !q.out); if (X.bye) X.bye(o); else { o.leave = true; o.bye = o.t; } } X.busy = true; X.S.n++; X.S.ways[b.way] = (X.S.ways[b.way] || 0) + 1; X.S.last = b.id + ">" + b.way; if (typeof document !== "undefined") { if (!X.hush) { place(b); draw(g); } run(); } return b; };
+  X.wake = (strokes, what, b0) => { if (typeof document !== "undefined") screen(); const b = b0 || born(strokes, what); if (!b) return null; Z.all.push(b); for (let k = 0; k < 9 && Z.all.filter((q) => !q.leave && !q.gone && !q.out).length > X.MAX; k++) { const o = Z.all.find((q) => !q.leave && !q.gone && !q.out); if (X.bye) X.bye(o); else { o.leave = true; o.bye = o.t; } } X.busy = true; X.S.n++; X.S.ways[b.way] = (X.S.ways[b.way] || 0) + 1; X.S.last = b.id + ">" + b.way; X.snd(b, "wake", 1); if (typeof document !== "undefined") { if (!X.hush) { place(b); draw(g); } run(); } return b; };
   /** which being is under the finger (its nearest line, 34 px) */
   X.at = (x, y, far) => { let best = null, d0 = far || 34; for (const b of Z.all) { if (b.leave || b.out || b.gone) continue; const P = b.P; for (let i = 0; i < P.n; i += 2) { const d = hypot(P.x[i] - x, P.y[i] - y); if (d < d0) { d0 = d; best = { b, i, d }; } } } return best; };
   X.paint = () => { X.busy = Z.all.length > 0; if (g) { g.clearRect(0, 0, Z.w, Z.h); draw(g); } };

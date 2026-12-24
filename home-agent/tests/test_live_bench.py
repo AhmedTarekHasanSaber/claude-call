@@ -1,12 +1,14 @@
 """live_bench.py (Dec 22): the tiny WebSocket client and one measured case against a local stand-in for Google's Live API.
 python3.11 -m unittest home-agent/tests/test_live_bench.py"""
 import io, base64, hashlib, json, os, shutil, socket, ssl, struct, subprocess, sys, tempfile, threading, time, unittest
+from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import live_bench as lb  # noqa: E402
 
 
 class Fake:
     """accepts one client: reads masked frames, answers setup, and after the clip's end (1 s of quiet) sends sound + a tool call"""
+    ARGS = {"style": "funny"}
     def __init__(self, leak=False, refuse="", tls=None, chatty=False, later=False, slow=0, empty=0):
         self.got, self.leak, self.refuse, self.tls, self.chatty, self.later, self.slow, self.empty = [], leak, refuse, tls, chatty, later, slow, empty
         self.l = socket.create_server(("127.0.0.1", 0)); self.port = self.l.getsockname()[1]
@@ -55,7 +57,7 @@ class Fake:
                     if quiet == 5 and not answered:
                         answered = True
                         c.sendall(self.frame({"serverContent": {"inputTranscription": {"text": "يا فريدة"}}}))
-                        if not self.leak: c.sendall(self.frame({"toolCall": {"functionCalls": [{"id": "1", "name": "make_faces", "args": {"style": "funny"}}]}}))
+                        if not self.leak: c.sendall(self.frame({"toolCall": {"functionCalls": [{"id": "1", "name": "make_faces", "args": self.ARGS}]}}))
                         snd = base64.b64encode(b"\1\0" * 40000).decode()   # (> 64 KB: the 8-byte length)
                         c.sendall(self.frame({"serverContent": {"modelTurn": {"parts": [{"inlineData": {"data": snd}}]}, "outputTranscription": {"text": "make_faces{style:funny}" if self.leak else "حاضر"}}}))
                         c.sendall(self.frame({"serverContent": {"turnComplete": True}}))
@@ -82,6 +84,9 @@ class Bench(unittest.TestCase):
         self.assertEqual([x["toolResponse"]["functionResponses"][0]["scheduling"] for x in srv.got if "toolResponse" in x], ["SILENT"])
         srv = Fake(); r = self.case(srv, tool={"make_faces": None}); time.sleep(0.1)
         self.assertEqual(([x for x in srv.got if "toolResponse" in x], len(r["tools"])), ([], 1))
+    def test_a_long_drawing_is_kept_when_asked(self):   # Dec 24: what she draws over a child's drawing, read whole
+        with mock.patch.object(Fake, "ARGS", {"svg": "M 1 1 " * 300}): a, b = self.case(Fake())["tools"][0], self.case(Fake(), args=6000)["tools"][0]
+        self.assertEqual(len(a), len("make_faces") + 120); self.assertEqual(json.loads(b[len("make_faces"):]), {"svg": "M 1 1 " * 300})
     def test_a_call_written_as_words_is_not_a_tool(self):
         r = self.case(Fake(leak=True)); self.assertEqual((r["tools"], r["said"]), ([], "make_faces{style:funny}"))
     def test_a_whole_message_and_her_sound_kept(self):

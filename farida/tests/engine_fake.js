@@ -57,7 +57,7 @@ function world(o) {
     near: () => false, rawDb: () => null, mute() {}, sens() {} };
   const fire = (ev, x) => (H[ev] || []).forEach((f) => { try { f(x); } catch (e) { W.errors.push(ev + ": " + (e.stack || e)); } });
   every(() => {
-    const db = W.level(W.now, Ears.n); lv[Ears.n % CAP] = db; Ears.n++;
+    const db = Ears.db = W.level(W.now, Ears.n); lv[Ears.n % CAP] = db; Ears.n++;
     const hot = db >= Ears.floorDb + 14 + (Ears.boost || 0) && !Ears.muted; hotRun.push(hot); if (hotRun.length > 10) hotRun.shift();
     if (!Ears.speaking) { if (hotRun.filter(Boolean).length >= 7) { Ears.speaking = true; Ears.from = Math.max(0, Ears.n - 14); Ears.quiet = 0; fire("start", { from: Ears.from, at: W.now }); } }
     else if (hot) Ears.quiet = 0;
@@ -234,6 +234,15 @@ function world(o) {
   W.aloud = (from) => { const l = W.heardAloud.filter((s) => s.t0 >= (from || 0) && s.t1 > s.t0); return { n: l.length, first: l.length ? l[0].t0 : null, last: l.length ? l[l.length - 1].t1 : null, ids: Array.from(new Set(l.map((s) => s.tag))), cut: l.some((s) => s.cut) }; };
   /** ms heard of each part of an answer made with `say` (W.keep = true first) */
   W.partsHeard = (from) => { const r = []; for (const s of W.heardAloud) if (s.t0 >= (from || 0) && s.t1 > s.t0 && s.buffer.pcm) { const n = Math.round((s.t1 - s.t0) * 24); for (let i = 0; i < Math.min(n, s.buffer.pcm.length); i += 24) { const v = Math.abs(Math.round(s.buffer.pcm[i] * 32768)); if (v > 500) { const k = Math.round((v - 2000) / 200); r[k] = (r[k] || 0) + 1; } } } return Array.from(r, (x) => x || 0); };
+  /** her sound effects (build 93): the real sfx.js on a speaker that is heard in this room, `db` in her ears for a sound as loud as they usually are (after the echo canceller) */
+  W.effects = (db) => {
+    const A = path.join(__dirname, "../app/src/main/assets/"), P0 = () => ({ value: 1, setValueAtTime(v) { this.value = v; }, linearRampToValueAtTime(v) { this.value = v; }, setTargetAtTime(v) { this.value = v; }, cancelScheduledValues() {} }), BOOK = {};
+    class Fx { constructor() { this.state = "running"; this.baseLatency = .02; this.destination = {}; } get currentTime() { return (W.now - n0At) / 1000; } resume() { this.state = "running"; return Promise.resolve(); } suspend() { this.state = "suspended"; return Promise.resolve(); }
+      createGain() { return { gain: P0(), connect(to) { this.to = to; }, disconnect() {} }; } decodeAudioData(a, yes) { yes({ duration: BOOK[a.name] / 1000, length: BOOK[a.name] * 48, numberOfChannels: 1 }); }
+      createBufferSource() { const src = { playbackRate: P0(), connect(g) { src.g = g; }, start(t, off) { const seg = { text: "", who: "fx", from: n0At + t * 1000, to: src.loop ? n0At + t * 1000 + 120000 : n0At + (t + src.buffer.duration - (off || 0)) * 1000, flat: src.loop, get db() { const k = src.g.gain.value * src.g.to.gain.value / .55; return k > .001 ? db + 20 * Math.log10(k) : -99; } }; src.seg = seg; segs.push(seg); if (!src.loop) src.q = later(() => src.onended && src.onended(), seg.to - W.now); }, stop(t) { if (!src.seg) return; src.seg.to = Math.min(src.seg.to, n0At + t * 1000); stopT(src.q); later(() => src.onended && src.onended(), src.seg.to - W.now); } }; return src; } }
+    win.Face.muted = win.Face.sleeping = false; const net = win.fetch, ac = win.AudioContext; win.fetch = (u, q) => (/^sfx\//.test(String(u)) ? Promise.resolve({ ok: true, status: 200, arrayBuffer: async () => ({ name: String(u).slice(4) }) }) : net(u, q)); win.AudioContext = Fx;
+    for (const f of ["sfx/book.js", "sfx.js", "sfx-cues.js"]) vm.runInContext(fs.readFileSync(A + f, "utf8"), win, { filename: f }); for (const l of Object.values(win.FaridaSfxBook)) for (const e of l) BOOK[e[0]] = e[1] + (e[2] ? 200 : 0); const X = win.FaridaSfx; X.random = () => .4; X.warm(); win.AudioContext = ac; return X;
+  };
   return W;
 }
 module.exports = { world, SRC, CONFIG, flush };

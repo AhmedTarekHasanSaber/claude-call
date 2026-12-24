@@ -303,7 +303,7 @@
   // ---- 24.7 (Dec 21, «عايز تحكمات اكتر اقدر اعملها من farida mobile»): his phone's tune (conf.tune, kept on the
   //      tablet with her conf) and his one-off commands (conf.acts: each done once, the last id kept here and sent back
   //      in the heartbeat `act`). The words of «say» are never logged.
-  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true, namem: false, listen: true };   // 24.28 listen: her Whisper (listen.js)
+  const TUNE0 = { idle_s: 15, barge: "normal", minutes: 90, sky: true, anims: "normal", spot: true, greet: true, nudge: true, touch: true, dance: true, mirror: true, namem: false, listen: true, sounds: "normal" };   // 24.28 listen: her Whisper (listen.js); sounds (build 93): off, soft, normal, loud
   const BARGES = { soft: [8, 300], normal: [12, 450], hard: [18, 700] };
   S.tune = Object.assign({}, TUNE0);
   function applyTune(t) {
@@ -311,6 +311,7 @@
     n.idle_s = Math.max(8, Math.min(60, Math.round(+n.idle_s) || 15)); n.minutes = Math.max(30, Math.min(240, Math.round(+n.minutes) || 90));
     if (!BARGES[n.barge]) n.barge = "normal";
     if (!["few", "normal", "many"].includes(n.anims)) n.anims = "normal";
+    if (!["off", "soft", "normal", "loud"].includes(n.sounds)) n.sounds = "normal"; try { if (window.FaridaSfx) FaridaSfx.tune = n.sounds; } catch (e) {}
     n.sky = n.sky !== false; n.spot = n.spot !== false; n.greet = n.greet !== false; n.nudge = n.nudge !== false; n.touch = n.touch !== false; n.dance = n.dance !== false; n.mirror = n.mirror !== false; n.namem = n.namem === true;
     try { if (window.Face) Face.touchGames = n.touch; } catch (e) {}
     try { if (window.Gaze) { Gaze.on = n.mirror; if (!n.mirror && window.Face && Face.lean) Face.lean(0); } } catch (e) {}   // cycle 27: his phone can stop her copying him (glances, head leans)
@@ -1434,7 +1435,7 @@
     if (n - S.tvN > 50 || n < S.tvN) {   // what talks in the room while nobody talks to her: it goes on for 4 s or more, or it is no TV
       S.tvN = n; if (n - S.herN > 160 && n - S.sendFrom > 160) { const l = Ears.levels(Math.max(n - 300, S.herN + 10, S.sendFrom + 10, Ears.oldest()), n, kind), x = FaridaTurn.level(l.slice(-150)); if (x != null && ((S.tvLv != null && x <= S.tvLv) || (l.length >= 200 && FaridaTurn.steady(l, x)))) S.tvLv = x; }
     }
-    const b = FaridaTurn.onset(Ears.levels(lo, n, kind), { his: S.hisLv, room: S.roomLv, tv: S.tvLv, slack: S.waitAt ? 7 : faceNow() ? 16 : 10 });
+    const b = FaridaTurn.onset(Ears.levels(lo, n, kind), { his: S.hisLv, room: S.roomLv, tv: S.tvLv, slack: S.waitAt ? 7 : faceNow() ? 16 : 10, over: window.FaridaSfx && FaridaSfx.over ? FaridaSfx.over(kind === "raw" ? 1 : 0, S.roomLv) : null });   // (build 93: a sound effect of hers in the room: just over it)
     if (b > 0) { beginTurn(Math.max(lo, n - b - 15)); return; }
     if (S.hisLv == null && S.roomLv == null && Ears.speaking && Ears.burstMs() >= 200) { beginTurn(Math.max(lo, n - Math.ceil(Ears.burstMs() / 20) - 15)); return; }
     if (!Ears.speaking && (n - S.roomN > 50 || n < S.roomN)) { S.roomN = n; const r = FaridaTurn.room(Ears.levels(Math.max(lo, n - 150), n, kind)); if (r != null) S.roomLv = r; }
@@ -1757,9 +1758,14 @@
     giveBack(c);
   }
   function busyRoom() { const f = S.speechFrames; return f.length > 3000 && f.filter(Boolean).length / f.length > .7; }
+  /** build 93: her sound effects (sfx.js) and her ears. While one of them is in the room (and .4 s after it) a voice has to be a little clearer than they are to be somebody's; they give way:
+   *  "his" = somebody speaks to her: not a sound of them · "maybe" = somebody speaks, her pen listens for his words in a noise, or a talk is opening: low · "hers" = under her own voice ·
+   *  "" = the room is theirs */
+  function sfxHear(her) { const x = window.FaridaSfx; if (!x || !x.hear) return 0; const r = Ears.levels ? Ears.levels(Ears.n - 1, Ears.n, "raw") : []; return x.hear([Ears.db, r.length ? r[0] : null], [Ears.floorDb, Ears.rawFloor], her); }
+  function air() { if (S.turn || S.hunch) return "his"; if (S.hum) return "maybe"; if (herVoice()) return "hers"; return (S.state === "opening" && S.openWhy !== "ink") || Ears.speaking ? "maybe" : ""; }   // (a talk that a drawing opens: nobody has spoken, the drawing may be heard waking)
   function onFrame() {
     S.speechFrames.push(Ears.speaking ? 1 : 0); if (S.speechFrames.length > 6000) S.speechFrames.shift();   // 120 s
-    Ears.boost = herVoice() || singing() ? BARGE_DB : 0;   // her own voice in the room: only a clearly louder voice counts (24.6: 18 → 12 dB, 700 → 450 ms)
+    const her = herVoice() || singing(), fx = sfxHear(her); Ears.boost = her ? BARGE_DB : fx;   // her own voice in the room: only a clearly louder voice counts (24.6: 18 → 12 dB, 700 → 450 ms); a sound effect of hers (build 93): as much as it comes back to her
     const at = Date.now(), gap = at - (S.frameAt || at); S.frameAt = at;
     if (S.state === "open" && gap > 400 && gap < 20000) { S.stalls = (S.stalls || 0) + 1; S.stallMax = Math.max(S.stallMax || 0, gap); tl("stall-" + gap); }   // the tablet itself was busy: her hearing comes every 20 ms
     if (S.state === "open") { if (S.turn) pump(); else { if (S.hum) behind(); listen(); } return; }
@@ -3283,7 +3289,7 @@
     if (S.state !== "open" || !S.awake || S.gated || !S.live) return false;
     tell(text, key ? "plug-" + key : ""); S.lastAct = Date.now(); return true;
   };
-  window.Talk = { gameLine, phoneGame, newShapes, moveShow, facesSaid, micMute, micShut, micFor, S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, anyMove, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
+  window.Talk = { air, gameLine, phoneGame, newShapes, moveShow, facesSaid, micMute, micShut, micFor, S, WR, EARS, speakerChain, lineOpts, _wake: (c, w) => wakeByName(c, w), writeTalk, writing, open, close, hush, unhush, tool, failed, loadConf, tabletAsk, localAnswer, makeFaces, anyMove, cartoon, warmUp, warmTick, warmNo, dropWarm, WARM, voices, tell, know, sure, doubtNow, hunchNow, beginTurn, applyTune, runActs, doAct, mood, why, health, pump, dayKey, localDay, nextReset, BACKOFF, nasPost, nasGet, night,
     social, hello, wake, nameIn, eyeMode, minutes, hb, budget, CHECK, BUDGET, gqGet, get CAP() { return CAP; }, sleep, wakeUp, check, checkWait,
     // build 23: the wake pipeline, for tests and her report
     Q, EARS, nearMiss, nearOf, callsHer, nameRight, hearPath, deafNow, googleOk, useChecks, ulaw, trimWin, skipped, applyModels,

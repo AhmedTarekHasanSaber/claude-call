@@ -97,7 +97,7 @@
   const M = W.FaridaMoves = { list: {}, names: [], k,
     add(name, title, def) {
       M.list[name] = { title, dur: def.dur }; if (!M.names.includes(name)) M.names.push(name);
-      Fx.add(name, { dur: def.dur, move: true,
+      Fx.add(name, { dur: def.dur, move: true, snd: def.snd, mix: def.mix,   // (what it sounds like: sfx-cues.js; a day's shape by what it is made of)
         start(o) { body = null; o.q = []; o.on = (ms, fn) => o.q.push([ms, fn]); face(); if (def.start) def.start(o, k); },
         draw(o, t, ms) { for (let i = 0; i < o.q.length; i++) if (ms >= o.q[i][0]) { const fn = o.q[i][1]; o.q.splice(i--, 1); fn(); } face(); if (def.draw) def.draw(o, t, ms, k); },
         end(o) { o.q = []; try { if (def.end) def.end(o, k); } finally { k.body(null); } } });

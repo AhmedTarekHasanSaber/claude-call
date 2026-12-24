@@ -45,11 +45,11 @@
       if (shake > 0) shake -= dt; sway(R, dt, { wind });
       for (const o of fruit) {
         if (!o.free) { const a = R.pa[o.i], c = cos(R.a[a]), s = sin(R.a[a]), dx = o.x0 - R.rx[a], dy = o.y0 - R.ry[a], x = R.x[a] + c * dx - s * dy, y = R.y[a] + s * dx + c * dy; o.vx = (x - o.x) / dt; o.vy = (y - o.y) / dt; o.x = x; o.y = y; o.a = R.a[a]; if (shake > 0 && b.r() < dt * 2.4) { o.free = true; o.w = o.vx / 60; } }
-        else { const fl = max(P.b, S.y1) - o.r; o.vy += G * dt; o.x += o.vx * dt; o.y += o.vy * dt; if (o.y > fl) { o.y = fl; if (o.vy > 60) { o.vy *= -.52; if (abs(o.vy) > 90) X.dust(o.x, fl + o.r, 3, 80); } else o.vy = 0; o.vx *= 1 - 1.1 * dt; o.w = o.vx / o.r; } o.a += o.w * dt; }
+        else { const fl = max(P.b, S.y1) - o.r; o.vy += G * dt; o.x += o.vx * dt; o.y += o.vy * dt; if (o.y > fl) { o.y = fl; if (o.vy > 60) { o.vy *= -.52; if (abs(o.vy) > 90) { X.dust(o.x, fl + o.r, 3, 80); X.snd(b, "fruit", abs(o.vy)); } } else o.vy = 0; o.vx *= 1 - 1.1 * dt; o.w = o.vx / o.r; } o.a += o.w * dt; }
       }
       if (b.leave) b.gone = true;
     };
-    b.shake = (v) => { shake = 1.1; for (let i = 1; i < R.n; i++) R.dp[i] += v / (wood[i] ? Kw : R.long[i] * 2) * (1 + .4 * b.r()); };
+    b.shake = (v) => { shake = 1.1; X.snd(b, "shake", abs(v)); for (let i = 1; i < R.n; i++) R.dp[i] += v / (wood[i] ? Kw : R.long[i] * 2) * (1 + .4 * b.r()); };
     b.skin = () => {
       skin(R, P); const w = abs(Z.wind(P.cx)) / 260;
       for (let i = 0; i < P.n; i++) { const a = R.pa[i]; if (a && !wood[a]) { const q = R.at[a] / R.long[a] * (.7 + 1.5 * w) * min(1, D / 300); P.x[i] += q * sin(b.t * 9 + P.at[i] * .07); P.y[i] += q * 1.2 * sin(b.t * 10.7 + P.at[i] * .055); } }
@@ -96,9 +96,9 @@
     const cy = bot - P.ht * .42, om = TAU * E.hz, rho = max(30, P.wd * .3), wide = max(40, w[w.length - 1].x - w[0].x);
     Object.assign(b, { x: cx, y: 0, a: 0, vx: 0, vy: 0, va: 0, rho }); const q1 = spring(2.5, .1), q2 = spring(5.2, .12), q3 = spring(3.4, .16); let act = "fall", at = 0, vib = 0, acc = 0, puff = 0, goal = 0, laps = 0, honk = 0, kick = 0, rest0 = Z.floor - bot; b.y = 0; const y0 = rest0;   // b.y: how far below where it was drawn; y0 = standing on the floor
     const far = clamp(P.wd * .52 / wide, 1, 4); w.forEach((o) => { o.s = 0; o.vs = 0; o.f = 0; o.dx = o.x - cx; o.lx = o.dx * far; o.dy = o.y - cy; o.on = false; }); const sag = G / (om * om);
-    const say = (a) => { act = a; at = 0; };
+    const say = (a) => { act = a; at = 0; X.snd(b, a, abs(b.vx)); };
     b.step = (dt, t) => {
-      at += dt; honk = max(0, honk - dt);
+      at += dt; honk = max(0, honk - dt); b.loud = E.clean ? min(1, abs(b.vx) / E.v) : min(1, vib * .8);
       if (b.held) { const h = b.held; b.x -= 0; const c = { x: b.x, y: cy + b.y, a: b.a, va: b.va, held: h, rho, vx: 0, vy: 0 }; hang(c, dt); b.x = c.x; b.y = c.y - cy; b.a = c.a; b.va = c.va; b.vx = clamp(c.vx, -900, 900); b.vy = clamp(c.vy, -900, 900); for (const o of w) { o.s += (-sag * 1.1 - o.s) * min(1, dt * 14); o.on = false; o.f += o.w * dt || 0; o.w = (o.w || 0) * (1 - dt); } act = "fall"; at = 0; vib = max(0, vib - dt); acc = 0; }
       else {
         // the engine: it tries twice, catches, runs, goes
@@ -106,13 +106,13 @@
         else if (act === "crank") { const u = at % .62; if (at < 1.24) { vib = u < .34 ? 1.5 : .1; if (u < dt * 1.01) { b.va += dir * -.55; kick = 1; puffs(3); } } else { b.tried = true; vib = 2.3; puffs(9); b.va += dir * -.9; b.vy -= 95; say("idle"); } }
         else if (act === "idle") { vib += (1 - vib) * min(1, dt * 2.2); goal = 0; if (at > (laps ? 1.5 + b.r() * .01 : 1.25)) { say("go"); b.va += dir * -.35; } }
         else if (act === "go") { vib += (.62 - vib) * min(1, dt * 2); goal = E.v * dir; if (b.leave && (b.x < -P.wd || b.x > Z.w + P.wd)) b.gone = true; if (!b.leave && laps && laps % 2 === 0 && !b.stop && (b.x - Z.w * (.5 - dir * .12)) * dir > 0 && (b.x - Z.w * (.5 + dir * .1)) * dir < 0) { b.stop = true; say("brake"); } }
-        else if (act === "brake") { goal = 0; vib = .7; if (abs(b.vx) < 6) { b.vx = 0; honk = .7; b.vy -= 120; say("idle"); } }
+        else if (act === "brake") { goal = 0; vib = .7; if (abs(b.vx) < 6) { b.vx = 0; honk = .7; b.vy -= 120; say("idle"); X.snd(b, "horn", 1); } }
         const grip = w.some((o) => o.on), was = b.vx, A = act === "brake" ? 620 : E.a; if (grip) b.vx += clamp(goal - b.vx, -A * dt, A * dt); acc = (b.vx - was) / dt; b.x += b.vx * dt;
-        if (act === "fall" && !b.leave) { const e = min(P.wd * .47, Z.w * .45); if ((b.x < e && b.vx < 0) || (b.x > Z.w - e && b.vx > 0)) { b.x = clamp(b.x, e, Z.w - e); if (abs(b.vx) > 150) { b.va += sign(b.vx) * -1.6; vib = 1.6; X.dust(b.x + sign(b.vx) * e, Z.floor - 30, 4, 80); } b.vx *= -.45; goal = b.vx; } }
+        if (act === "fall" && !b.leave) { const e = min(P.wd * .47, Z.w * .45); if ((b.x < e && b.vx < 0) || (b.x > Z.w - e && b.vx > 0)) { b.x = clamp(b.x, e, Z.w - e); if (abs(b.vx) > 150) { b.va += sign(b.vx) * -1.6; vib = 1.6; X.dust(b.x + sign(b.vx) * e, Z.floor - 30, 4, 80); X.snd(b, "hit", abs(b.vx)); } b.vx *= -.45; goal = b.vx; } }
         if (b.x > Z.w + P.wd * .75 && b.vx > 0) { b.x = -P.wd * .75; laps++; b.stop = false; if (b.leave) b.gone = true; } if (b.x < -P.wd * .75 && b.vx < 0) { b.x = Z.w + P.wd * .75; laps++; b.stop = false; if (b.leave) b.gone = true; }
         // the body on its springs
         let fy = 0, ta = 0; const n = w.length, c = cos(b.a), s = sin(b.a);
-        for (const o of w) { const ax = b.x + c * o.lx - s * o.dy, ay = cy + b.y + s * o.lx + c * o.dy, ground = Z.floor - road(ax) - o.r, z = ay - ground, s0 = o.s; if (z > -sag) { o.s = min(z, o.r * .9 + 8); o.on = true; } else { o.s += (-sag - o.s) * min(1, dt * 16); o.on = false; }
+        for (const o of w) { const ax = b.x + c * o.lx - s * o.dy, ay = cy + b.y + s * o.lx + c * o.dy, ground = Z.floor - road(ax) - o.r, z = ay - ground, s0 = o.s; if (z > -sag) { if (!o.on && b.vy > 150) X.snd(b, "land", b.vy); o.s = min(z, o.r * .9 + 8); o.on = true; } else { o.s += (-sag - o.s) * min(1, dt * 16); o.on = false; }
           o.vs = (o.s - s0) / dt; if (o.on) { const F = -max(0, G / n + om * om / n * o.s * (o.s > 16 ? 1 + (o.s - 16) * .06 : 1) + 2 * .2 * om / n * clamp(o.vs, -900, 900)); fy += F; ta += F * o.lx; o.w = b.vx / o.r; } else o.w = (o.w || 0) * (1 - .4 * dt); o.f += o.w * dt; }
         b.vy += (G + fy) * dt; b.va += (ta / (rho * rho) - (grip ? acc * P.ht * .5 / (rho * rho) * .55 : 0)) * dt; b.vy = clamp(b.vy, -1500, 1500); b.va = clamp(b.va / (1 + .35 * dt), -9, 9); b.y += b.vy * dt; b.a = clamp(b.a + b.va * dt, -.6, .6); if (b.y > y0 + 34) { b.y = y0 + 34; b.vy = min(0, b.vy); }
         if (grip && !E.clean && vib > .15) { puff -= dt * (act === "go" ? .75 + abs(acc) / 260 : 1) * (E.steam ? abs(b.vx) / 90 + .4 : 1); if (puff < 0) { puff = E.steam ? .5 : .13 + b.r() * .09; puffs(1); } }
@@ -130,7 +130,7 @@
     };
     b.back = (q) => { if (b.y > y0 - 160) X.light(q, b.x, Z.floor + 2, P.wd * .62, .55 * clamp(1 - (y0 - b.y) / 160, 0, 1)); };
     b.front = (q) => { if (honk > 0) { const c = cos(b.a), s = sin(b.a), dx = dir * (P.wd * .5 + 8), dy = P.t + P.ht * .55 - cy, x = b.x + c * dx - s * dy, y = cy + b.y + s * dx + c * dy; q.strokeStyle = "rgba(255,224,110," + min(1, honk * 2) + ")"; q.lineWidth = 3; q.lineCap = "round"; for (let i = 0; i < 3; i++) { const r = 12 + i * 11 + (1 - honk) * 14; q.beginPath(); q.arc(x, y, r, dir > 0 ? -.5 : PI - .5, dir > 0 ? .5 : PI + .5); q.stroke(); } } };
-    b.tap = () => { if (act !== "fall") { b.vy -= 430; b.va += (b.r() - .5) * 2.4; honk = .7; puffs(3); } };
+    b.tap = () => { if (act !== "fall") { b.vy -= 430; b.va += (b.r() - .5) * 2.4; honk = .7; puffs(3); X.snd(b, "horn", 1); } };
     b.grab = (x, y) => { const c = cos(b.a), s = sin(b.a), dx = x - b.x, dy = y - (cy + b.y); return { x, y, tx: x, ty: y, vx: 0, vy: 0, gx: c * dx + s * dy, gy: -s * dx + c * dy }; };
     b.free = (h) => { b.vx = clamp(h.vx, -700, 700); b.vy = clamp(h.vy, -900, 700); act = "fall"; at = 0; };
     return true;
@@ -182,9 +182,9 @@
     legs.forEach((l, i) => { l.dx = l.fx - l.x; l.dy = l.fy - l.y; Object.assign(l.limb, { hx: l.x, hy: l.y, dx: l.dx, dy: l.dy }); const o = face > 0 ? i : n - 1 - i; l.ph = ph[o % ph.length]; l.X = l.fx; l.Y = l.fy; l.rx = l.dx; l.ry = l.dy; l.st = true; l.side = (K.front ? sign(l.fx - cx) || 1 : fore(l) ? 1 : -1) * (K.front ? 1 : face); });
     const foot = S.y1 - cy, step = clamp(K.k * TAU * sqrt(max(18, Lm) / G), .26, 1.5), rch = clamp(.46 * Lm * (K.reach || 1), 7, wd * .2), beta = K.gait === "walk" ? .62 : .54, stride = 2 * rch / beta, V = stride / step, hops = K.hop || (n ? null : [.34, 120, .55]);
     Object.assign(b, { x: cx, fx: cx, y: cy, a: 0, vx: 0, vy: 0, va: 0, m: 1, rho: D * .28, face }); const up = spring(3.1, .34), tilt = spring(1.7, .26), sq = spring(n ? 4.2 : 3.4, n ? .2 : .13), stand = Z.floor - foot; let act = "fall", at = 0, long = 0, cyc = 0, air = true, turn = 0, m0 = 1, nod = 0, wag = 1, steps = 0, go = face, wave = 0;
-    const say = (a, s) => { act = a; at = 0; long = s || 1; steps = 0; }, rest = () => (K.calm || 1) * (.8 + b.r() * 1.5);
-    const land = () => { air = false; up.x = min(0, b.y - stand); up.v = min(b.vy, 1500); if (!n) sq.v += clamp(b.vy * .0042, 0, 3.4); else sq.v += clamp(b.vy * .0011, 0, 1.1); if (b.vy > 160) X.dust(b.x, Z.floor, 5, 150); b.vy = 0; b.jx = 0; for (const l of legs) { l.st = true; l.from = null; l.Y = Z.floor; } };
-    const jump = (v, f) => { if (air) return; air = true; b.vy = -v; b.jx = f || 0; sq.v -= n ? .5 : 1.6; b.va = 0; };
+    const say = (a, s) => { if (a !== act) X.snd(b, a, 0); act = a; at = 0; long = s || 1; steps = 0; }, rest = () => (K.calm || 1) * (.8 + b.r() * 1.5);
+    const land = () => { air = false; up.x = min(0, b.y - stand); up.v = min(b.vy, 1500); if (!n) sq.v += clamp(b.vy * .0042, 0, 3.4); else sq.v += clamp(b.vy * .0011, 0, 1.1); if (b.vy > 160) X.dust(b.x, Z.floor, 5, 150); X.snd(b, "land", b.vy); b.vy = 0; b.jx = 0; for (const l of legs) { l.st = true; l.from = null; l.Y = Z.floor; } };
+    const jump = (v, f) => { if (air) return; air = true; b.vy = -v; b.jx = f || 0; X.snd(b, "jump", v); sq.v -= n ? .5 : 1.6; b.va = 0; };
     b.step = (dt, t) => {
       at += dt; let v = 0; const cs = cos(b.a), sn = sin(b.a);
       if (b.held) {   // held up: it hangs and swings, its legs paddle in the air
@@ -212,7 +212,7 @@
           const hx = b.fx + cs * (l.x - cx) - sn * (l.y - cy), hy = b.y + sn * (l.x - cx) + cs * (l.y - cy), off = l.dx * .72;
           if (air) { const s = clamp(-b.vy / 700, -1, 1), e = s > 0 ? lerp(.66, 1.05, s) : lerp(.66, .98, -s), sw = abs(b.jx || 0) > 20 ? -go * l.dy * .55 * s : -l.dx * .2 * s, k = min(1, dt * 15); l.rx += (off + sw - l.rx) * k; l.ry += (l.dy * e - l.ry) * k; l.X = hx + l.rx; l.Y = min(Z.floor, hy + l.ry); l.st = false; l.from = null; continue; }
           const u = (cyc + l.ph) % 1;
-          if (mv) { if (u < beta) { if (!l.st) { l.st = true; l.Y = Z.floor; if (K.heavy) { X.dust(b.x + (l.X - b.fx) * b.m, Z.floor, 1, 50); up.v += 26 * K.heavy; } } if (abs(l.X - hx - off) > rch * 1.7) l.X = hx + off + sign(l.X - hx - off) * rch * 1.7; } else { if (l.st) { l.st = false; l.from = l.X; } const w = (u - beta) / (1 - beta); l.X = lerp(l.from === null || l.from === undefined ? l.X : l.from, hx + off + go * rch, ease(w)); l.Y = Z.floor - sin(PI * w) * Lm * (K.heavy ? .11 : .17); } }
+          if (mv) { if (u < beta) { if (!l.st) { l.st = true; l.Y = Z.floor; X.snd(b, "step", l.ph); if (K.heavy) { X.dust(b.x + (l.X - b.fx) * b.m, Z.floor, 1, 50); up.v += 26 * K.heavy; } } if (abs(l.X - hx - off) > rch * 1.7) l.X = hx + off + sign(l.X - hx - off) * rch * 1.7; } else { if (l.st) { l.st = false; l.from = l.X; } const w = (u - beta) / (1 - beta); l.X = lerp(l.from === null || l.from === undefined ? l.X : l.from, hx + off + go * rch, ease(w)); l.Y = Z.floor - sin(PI * w) * Lm * (K.heavy ? .11 : .17); } }
           else if (abs(l.X - hx - off) > 5 || !l.st) { const d = hx + off - l.X; l.X += clamp(d, -260 * dt, 260 * dt); l.st = abs(d) < 6; l.Y = Z.floor - (l.st ? 0 : min(9, abs(d) * .35)); } else l.Y = Z.floor;
           l.rx = l.X - hx; l.ry = l.Y - hy; if (l.st) { const e = min(.9, abs(l.X - hx - off) / max(12, l.h)), h = l.h * (1 - sqrt(1 - e * e)); hs += h; hn++; if (fore(l)) fr += h; else hd += h; }
         }
@@ -225,7 +225,7 @@
       if (arms.length) { wave += ((act === "stand" || act === "joy" ? 1 : 0) - wave) * min(1, dt * 5); arms.forEach((o, k) => { const hi = (k === 0 || act === "joy") ? wave : 0, want = o.side > 0 ? -.95 + .38 * sin(t * 9) : PI + .95 - .38 * sin(t * 9), u = wrap(want - o.rest) * hi + (1 - hi) * (abs(v) > 4 ? .42 * sin(cyc * TAU + (o.side > 0 ? 0 : PI)) : .06 * sin(t * 2 + k)); o.l.forEach((i, j) => { R.u[i] = j === 0 ? u * .8 : u * .2 / max(1, o.l.length - 1); R.bend[i] = 1.6; }); }); }
       R.x[0] = b.fx; R.y[0] = n || air ? b.y : b.y + foot * (1 - R.ky); R.a[0] = b.a; sway(R, dt, { wind: (x) => Z.wind(b.x + (x - b.fx) * b.m) * b.m, gy: b.held ? G * .5 : 0, only });
       for (const l of legs) { const h = l.hip, k = cos(R.a[h]), z = sin(R.a[h]), dx = (l.x - R.rx[h]) * R.kx, dy = (l.y - R.ry[h]) * R.ky, hx = R.x[h] + k * dx - z * dy, hy = R.y[h] + z * dx + k * dy; if (air) { l.X = hx + l.rx; l.Y = min(Z.floor, hy + l.ry); } reach(R, l.limb, hx, hy, 0, l.X, l.Y, l.side); }
-      if (K.fire && !b.held && act === "stand" && head && b.r() < dt * 26) { const e = head.tip, x = b.x + (R.x[e] - b.fx) * b.m, d = face * b.m; X.flame(x + d * 14, R.y[e], d * (240 + b.r() * 160), -20 + b.r() * 40, 9 + b.r() * 7); }
+      if (K.fire && !b.held && act === "stand" && head && b.r() < dt * 26) { X.snd(b, "breath", 1); const e = head.tip, x = b.x + (R.x[e] - b.fx) * b.m, d = face * b.m; X.flame(x + d * 14, R.y[e], d * (240 + b.r() * 160), -20 + b.r() * 40, 9 + b.r() * 7); }
     };
     b.skin = () => { skin(R, P); if (b.m !== 1) for (let i = 0; i < P.n; i++) P.x[i] = b.x + (P.x[i] - b.fx) * b.m; else { const d = b.x - b.fx; if (d) for (let i = 0; i < P.n; i++) P.x[i] += d; } };
     b.back = (q) => X.light(q, b.x, Z.floor + 2, wd * .5, .5 * clamp(1 - (stand - b.y) / 220, 0, 1));
@@ -241,12 +241,12 @@
     const P = b.P, N = L.net(P, { soft: .34, whole: .09, rub: .3, damp: .5 }); b.N = N; b.eyes = eyesOf(P, b.S); let next = 1.1, crouch = 0, dir = P.cx < Z.w / 2 ? 1 : -1, still = 0, was = 0;
     b.step = (dt, t) => {
       const h = b.held; next -= dt; still = N.hit > 0 || N.touch ? still + dt : 0;
-      if (!h && crouch > 0) { crouch -= dt; N.sy = 1 - .3 * sin(PI * clamp(1 - crouch / .24, 0, 1)); N.sx = 2 - N.sy; if (crouch <= 0) { N.sx = N.sy = 1; const f = b.leave ? 1.4 : .75 + b.r() * .6; if (N.cx < P.wd * .6 + 40) dir = 1; if (N.cx > Z.w - P.wd * .6 - 40) dir = -1; if (b.leave) dir = N.cx < Z.w / 2 ? -1 : 1; const up = (430 + b.r() * 240) * f, air = 2 * up / G; L.netKick(N, dir * (110 + b.r() * 170) * f, -up, clamp(-wrap(N.a || 0) / air, -9, 9) + dir * (b.r() - .4) * .7); next = 1 + b.r() * 1.5; } }
+      if (!h && crouch > 0) { crouch -= dt; N.sy = 1 - .3 * sin(PI * clamp(1 - crouch / .24, 0, 1)); N.sx = 2 - N.sy; if (crouch <= 0) { N.sx = N.sy = 1; const f = b.leave ? 1.4 : .75 + b.r() * .6; if (N.cx < P.wd * .6 + 40) dir = 1; if (N.cx > Z.w - P.wd * .6 - 40) dir = -1; if (b.leave) dir = N.cx < Z.w / 2 ? -1 : 1; const up = (430 + b.r() * 240) * f, air = 2 * up / G; L.netKick(N, dir * (110 + b.r() * 170) * f, -up, clamp(-wrap(N.a || 0) / air, -9, 9) + dir * (b.r() - .4) * .7); X.snd(b, "jump", up); next = 1 + b.r() * 1.5; } }
       else if (!h && next < 0 && N.low > Z.floor - 6) { crouch = .24; }
       // a snowman, a mushroom: what stands keeps its balance; lying down it turns over in its next hop
       const lean = wrap(N.a || 0), turn = wrap(lean - was) / dt; was = lean; if (!h && (still <= 0 || abs(lean) < 1.15)) L.netKick(N, 0, 0, (still > 0 ? clamp(-(lean * 95 + turn * 11), -90, 90) : clamp(-(lean * 24 + turn * 5), -40, 40)) * dt);
       L.netStep(N, dt, { floor: Z.floor, left: b.leave ? undefined : 4, right: b.leave ? undefined : Z.w - 4, hold: h ? [[h.i, h.tx, h.ty]] : null });
-      let y = -1e9; for (const i of N.edge) y = max(y, N.at(i)[1]); N.low = y; if (N.hit > 330) X.dust(N.cx, Z.floor, 5, 160); if (b.leave && (N.cx < -P.wd || N.cx > Z.w + P.wd || b.t > b.bye + 9)) b.gone = true;
+      let y = -1e9; for (const i of N.edge) y = max(y, N.at(i)[1]); N.low = y; if (N.hit > 330) X.dust(N.cx, Z.floor, 5, 160); if (N.hit > 200) X.snd(b, "land", N.hit); if (b.leave && (N.cx < -P.wd || N.cx > Z.w + P.wd || b.t > b.bye + 9)) b.gone = true;
     };
     b.skin = () => L.netSkin(N, P); b.back = (q) => X.light(q, N.cx || P.cx, Z.floor + 2, P.wd * .5, .5 * clamp(1 - (Z.floor - (N.low || 0)) / 260, 0, 1));
     b.tap = (x) => L.netKick(N, (N.cx - x) * 3 + (b.r() - .5) * 200, -620, (b.r() - .5) * 5); b.grab = (x, y, i) => ({ i, tx: x, ty: y }); b.free = () => { next = .9; }; return true;

@@ -94,7 +94,7 @@
   const glad = (m, ms) => { const now = Date.now(); if (now - (glad.at || 0) < 2200) return; glad.at = now; try { Face.set(m, ms); } catch (e) {} };
   const sparks = (x, y, n) => { for (let i = 0; i < n; i++) X.glint(x, y, i * 41 % 360, 1.3); };
   const told = () => { try { Face.seen(); } catch (x) {} try { W.dispatchEvent(new Event("faridatouch")); } catch (x) {} };   // she sees a finger, whoever has it
-  const grab = (f) => { const b = f.b; if (f.h || b.gone || b.out || b.held) return; clearTimeout(f.t); if (b.t <= X.WAKE) { f.t = setTimeout(() => grab(f), 90); return; } const h = b.grab && b.grab(f.x, f.y, f.i); if (!h) return; h.tx = f.x; h.ty = f.y; f.h = b.held = h; b.eyes.length && (b.shut = 0); };
+  const grab = (f) => { const b = f.b; if (f.h || b.gone || b.out || b.held) return; clearTimeout(f.t); if (b.t <= X.WAKE) { f.t = setTimeout(() => grab(f), 90); return; } const h = b.grab && b.grab(f.x, f.y, f.i); if (!h) return; h.tx = f.x; h.ty = f.y; f.h = b.held = h; X.snd(b, "held", 1); b.eyes.length && (b.shut = 0); };
   /** somebody's finger is on it (or on what is just waking: the hold begins when it has woken) */
   const take = X.take = (id, x, y, q) => {
     q = q || hit(x, y); if (!q) return false; const b = q.b, now = performance.now(), f = { b, i: q.i, x, y, x0: x, y0: y, seen: now, l: [[x, y, now]], h: null };
@@ -115,8 +115,8 @@
   };
   function drop(f, lost) {
     clearTimeout(f.t); const b = f.b, h = f.h; if (b.gone) return;
-    if (!h) { if (!lost && !b.out && b.held === null) { if (b.tap && b.t > X.WAKE) try { b.tap(f.x, f.y, f.i); } catch (e) { if (X.onErr) X.onErr(e); } sparks(f.x, f.y, 9); glad("joy", 900); } return; }
-    if (b.held !== h) return; const a = f.l[0], z = f.l[f.l.length - 1], dt = max(.012, (z[2] - a[2]) / 1000), still = performance.now() - z[2] > 90; h.vx = still ? 0 : clamp((z[0] - a[0]) / dt, -1600, 1600); h.vy = still ? 0 : clamp((z[1] - a[1]) / dt, -1600, 1600); b.held = null; try { if (b.free) b.free(h); } catch (e) { if (X.onErr) X.onErr(e); } if (hypot(h.vx, h.vy) > 700) glad("surprised", 800);
+    if (!h) { if (!lost && !b.out && b.held === null) { if (b.tap && b.t > X.WAKE) try { X.snd(b, "tap", 1); b.tap(f.x, f.y, f.i); } catch (e) { if (X.onErr) X.onErr(e); } sparks(f.x, f.y, 9); glad("joy", 900); } return; }
+    if (b.held !== h) return; const a = f.l[0], z = f.l[f.l.length - 1], dt = max(.012, (z[2] - a[2]) / 1000), still = performance.now() - z[2] > 90; h.vx = still ? 0 : clamp((z[0] - a[0]) / dt, -1600, 1600); h.vy = still ? 0 : clamp((z[1] - a[1]) / dt, -1600, 1600); b.held = null; X.snd(b, "free", hypot(h.vx, h.vy)); try { if (b.free) b.free(h); } catch (e) { if (X.onErr) X.onErr(e); } if (hypot(h.vx, h.vy) > 700) glad("surprised", 800);
   }
 
   // ================================================================ her lines on his drawing

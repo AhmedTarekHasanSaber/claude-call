@@ -3,10 +3,12 @@
 // sentence after it: 9 times since build 78, always the first sentences after her page had started (his «لسه الرد بطئ»). Every rule about his words is a
 // pattern the browser makes into a program at its first use, and once more, a quicker one, at its second: with the 81 moves (four long patterns each)
 // that was a second and a half on this tablet, taken out of his waiting. Now they are used twice each, one at a time, in the first quiet seconds after a start.
+// Build 93: also while a talk is open. It used to wait for the end of one: he opened her at 12:28 on Dec 24, she greeted him at once, and his first sentence, 13 s after the start,
+// waited 1.6 s for rules that had been standing still since she said hello. A step is 5 to 50 ms here: her voice plays on by itself, and what he says is kept meanwhile.
 // The sentences here are nobody's and ask for nothing: no rule may match them, so nothing of what she keeps in mind changes (tests/ready_test.js).
 (function (W) {
   "use strict";
-  const FIRST = 2500, GAP = 60, SAY = [" انا رايح اشتري عيش وراجع ", "النهارده كنت قاعد بره شويه مع واحد من الشغل", "المفروض نخلص الموضوع ده وبعدين نشوف", "i am going out now"];
+  const FIRST = 1500, GAP = 25, SLOW = 60, SAY = [" انا رايح اشتري عيش وراجع ", "النهارده كنت قاعد بره شويه مع واحد من الشغل", "المفروض نخلص الموضوع ده وبعدين نشوف", "i am going out now"];
   const S = { n: 0, of: 0, ms: 0, top: 0, topOf: "", at: 0, done: false, err: 0 }; let steps = null, i = 0;
   const twice = (re, t) => { if (re) { re.test(t); re.test(t); } };
   /** what is still to be made: [name, function], each a few milliseconds */
@@ -24,9 +26,9 @@
     const d = (W.performance ? W.performance.now() : 0) - a; S.n = i; S.ms += d; if (d > S.top) { S.top = d; S.topOf = n; } if (i < steps.length) return true;
     S.done = true; S.at = Date.now(); steps = []; console.log("ready: " + S.of + " word rules in " + Math.round(S.ms) + " ms, the longest " + Math.round(S.top) + " (" + S.topOf + ")" + (S.err ? ", " + S.err + " not there" : "")); return false;
   }
-  /** nobody talks with her, nobody makes a sound */
+  /** nobody talks with her, nobody makes a sound: faster */
   const free = () => { const t = W.Talk && W.Talk.S; return !(t && t.state && t.state !== "idle") && !(W.Ears && W.Ears.speaking); };
-  function go() { let more = true; try { if (free()) more = step(); } catch (e) { more = false; } if (more) W.setTimeout(go, GAP); }
+  function go() { let more = true, ms = SLOW; try { more = step(); if (free()) ms = GAP; } catch (e) { more = false; } if (more) W.setTimeout(go, ms); }
   W.FaridaReady = { S, step, list };
   if (W.document && W.setTimeout) W.setTimeout(go, FIRST);
 })(typeof window === "undefined" ? globalThis : window);

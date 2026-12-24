@@ -839,8 +839,7 @@
     if (ptrs.size >= 2 && !games()) { gest(); clearTimeout(holdT); if (down) down.done = true; return; }
     if (ptrs.size === 2) { gest(); clearTimeout(holdT); if (down) down.done = true; multi.d0 = dist2(); return; }
     down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), ang: null, turn: 0, pts: [[e.clientX, e.clientY]] }; moved = 0; Face.seen();
-    // build 85 (Dec 23, he said «لما ادوس دوسه طويله عالشاشه تدخل فال meeting mode بدل القلوب»): a long press is the meeting's (meet.js: its ring, 1.2 s);
-    // the hearts are a child's, alone with her
+    // one finger that stays = the hearts; two that stay = a meeting (meet.js; build 85, and since build 93 two: «وضع الاجتماع يبقي hold بصباعين مش صباع واحد»)
     holdT = setTimeout(() => { if (down && ptrs.size === 1) { down.done = true; if (!window.FaridaMeet || FaridaMeet.hearts()) REACT.hold(); } }, 700);
   });
   cv.addEventListener("pointermove", (e) => {
