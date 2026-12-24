@@ -134,6 +134,7 @@ def regroup(people=(), cluster=None, log=print):
     if labels is None or len(labels) != len(faces): return None
     by = {}
     for f, l in zip(faces, labels): by.setdefault(l, []).append(f)
+    by = _merge(by)
     groups = []
     with LOCK:
         lab, hide = S["lab"], set(S["hide"])
@@ -163,6 +164,28 @@ def regroup(people=(), cluster=None, log=print):
     log(f"album faces: {len(groups)} people in the album ({sum(1 for g in groups if g['id'])} named, "
         f"{sum(1 for g in groups if g['auto'])} that look like someone Farida knows, {sum(1 for g in groups if g['hidden'])} hidden)")
     return groups
+
+
+MERGE_TH = 0.55   # two groups whose middles are this alike are one person (Dec 24: the first night gave 286 groups)
+
+
+def _merge(by):
+    """groups of the same person, split by the one-pass grouping (a face's look changed with the years), put together:
+    each group's middle against the others', the most alike first, until none is ≥ MERGE_TH"""
+    keys = sorted((k for k, v in by.items() if len(v) >= 2), key=lambda k: -len(by[k]))[:700]   # (pure Python: ≤ 700 middles)
+    mids = {k: _middle([cam_eyes.dq8(f[8]) for f in by[k][:60]]) for k in keys}
+    pairs = sorted(((sum(x * y for x, y in zip(mids[a], mids[b])), a, b) for i, a in enumerate(keys) for b in keys[i + 1:]), reverse=True)
+    root = {k: k for k in by}
+    def top(k):
+        while root[k] != k: k = root[k]
+        return k
+    for c, a, b in pairs:
+        if c < MERGE_TH: break
+        ra, rb = top(a), top(b)
+        if ra != rb: root[rb] = ra
+    out = {}
+    for k, v in by.items(): out.setdefault(top(k), []).extend(v)
+    return out
 
 
 def _middle(es):

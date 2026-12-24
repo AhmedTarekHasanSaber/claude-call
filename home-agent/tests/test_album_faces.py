@@ -78,6 +78,13 @@ class AlbumFaces(unittest.TestCase):
         A.S.update(loaded=False, faces=[], groups=[]); A._load()
         self.assertEqual(len(A.S["faces"]), 8); self.assertFalse(A.S["on"])
 
+    def test_one_person_split_in_two_groups_is_put_together(self):
+        """Dec 24: the first night gave 286 groups: the same person split by the one-pass grouping comes back as one"""
+        A.run(self.photos, lambda p: next(k for k, v in self.photos.items() if v == p).encode(), time.time() + 60, look=self.look, log=lambda s: None)
+        split = lambda es: [(10 + i % 2) if g == 0 else g for i, g in enumerate(groups_by_direction(es))]   # person 0 in two
+        g = A.regroup([], cluster=split, log=lambda s: None)
+        self.assertEqual(sorted(x["n"] for x in g), [3, 4])
+
     def test_the_eyes_down_stops_and_nothing_is_lost(self):
         n = A.run(self.photos, lambda p: b"x", time.time() + 60, look=lambda j: None, log=lambda s: None)
         self.assertEqual(n, 0); self.assertEqual(A.S["done"], {})
