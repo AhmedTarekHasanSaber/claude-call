@@ -346,7 +346,7 @@
       catch (e) { ok(); }
     });
   }
-  const UI = window.FaridaUI = { show, go, get mode() { return mode; }, get kept() { return kept; }, lastAnim: null,
+  const UI = window.FaridaUI = { show, go, stay: (ms) => { if (mode !== "face") holdUntil = Math.max(holdUntil, Date.now() + (ms || 60000)); }, get mode() { return mode; }, get kept() { return kept; }, lastAnim: null,
     /** the weather now (fx.js: rain / snow / sun / hot / cold), from the NAS or the tablet's last copy */
     get weather() { return home && home.weather && home.weather.now ? home.weather : null; } };
 

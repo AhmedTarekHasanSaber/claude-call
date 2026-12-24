@@ -2076,6 +2076,28 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       line by line (`ok`, `no`, `words`), a listener that writes down what was really said (`hear`: Google's own copy drops the
       numbers), one that compares two recordings (`judge`). Google answers the same words the same way for a while: one sentence is
       ONE sample however often it is run; use many sentences.
+    24.64 (versionCode 86, the night of Dec 23-24): THE MISTAKES OF YESTERDAY'S REAL TALKS (all 53 of them were read, as he asked: «لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»).
+      a) «نادي على … بصوت عالي» (six times at 15:52: refused, or she asked who calls): she calls out, an exact line, in one of three ways; «تاني» / «مجاش» = the same one, another way; «… وقوليله العشا جاهز» has
+         the message in it. `sure.js` `callOut`, `talk.js` `beside()` (`u.exact`). Silent = one written line that says how her voice comes back.
+      b) «ما تعمليش صوت عشان بسجل», «اسكتي», «ششش»: she is quiet AT ONCE and says NOTHING about it (she had answered aloud five times): the talk closes, a line under her eyes («حاضر، ساكتة. ناديني لما تعوزني.»)
+         and for ten minutes she starts no talk by herself; her name or a tap brings her back. An order or a question beside it («خلاص اسكتي قوليلي الساعة كام») is answered as before; said to somebody else
+         («يا ماما اسكتي») isn't hers, nor is a story, a condition («لما أنام اسكتي») or «اسكتي مش هتصدقي اللي حصل»: the whole sentence must be the order, with a reason beside it or not («بابا نايم»). In writing too
+         (silent): no answer at all, and nothing begun for ten minutes. Never confuse it with the silent mode of his double tap (orange eyes, till he taps twice again) nor with a meeting (24.56). `sure.js` `quiet`, `talk.js` `hushSaid` / `hushNow`.
+      c) «اعملي أي صوت», «فين صوتك» (four times «لأ»): a merry sound of hers, word for word (`voice`).
+      d) What is new in her build is told by voice ONLY with her answer to a grown-up's plain hello, one line (the FIRST of `WHATS_NEW[build]`: write it short, a sentence she can say), once; never in the middle of an
+         order, never to a child (a grown-up she knows was in front of her in the last minute: a voice from the dark hears none), never in a game. The gift on her screen shows all of it as before (`newsLine`, `FaridaWhatsNew.line/heard`).
+      e) A line she was given to say (what he types on his phone, a game's line, a call) and she «stays quiet» on it: refused once, then she says it.
+      f) HER PHOTO ALBUM. «وريني الصور» / «هاتي الصور وانا امسحها» / «امسحي صورتك دي» at 22:22, and she said «وريتك الصور أهي» with nothing on her screen. `album.js` + `Photos.java`: the photos she took
+         (Pictures/Farida, hers only: another app's pictures are never listed), the newest first; a tap = big, a finger slides; by voice too: «وريني الصور», «وريني الصورة» right after one was taken, «اللي بعدها»,
+         «امسحي الصورة دي», «رجّعيها», «اقفلي الصور». Doors: her words, the square «صورنا» among the apps, the frame of a photo just taken. RULES: a photo goes only after her question and a yes, one at a time,
+         never all of them; a whole copy stays 30 days in the app's own files; the photos never leave the tablet; away from home the album opens only with his face in front, and the small ones go when he goes.
+         What counts (Fable read it before it went out): she asked it ALOUD = «أيوه» does, a moment after the question and not somebody else's in a loud room; the bin asked it (a finger) = a finger or the word
+         «امسحيها»; «تمام» / «ماشي» / «أوكي» never. «امسحيها» alone means a photo only while one is big there, or in the minute after it was taken (else it is a drawing, a reminder). She does what he said as soon as his
+         last word is written; only a deletion waits for her «حاضر», so there is time for «لا». THE WAY BACK, a child had the bin under her finger: «رجّعيها» on the screen goes back one by one, the album's last square says how
+         many wait in the bin, and «رجّعي الصور اللي اتمسحت» brings back all of the last day. «رجّعي القناة» never touches a photo.
+      g) MEASURED, not used yet: one turn in four Google writes nothing for (58 + 27 of 357 yesterday). Her ears at home hear such a turn once more and only the NUMBER of words goes into the talk's line (`ears-4`,
+         `ears-none`) and into her report (`mwd` = turns heard . with words in them). If there were words in many of them, she must ask «قوليها تاني؟» or answer from the ears at home instead of keeping quiet.
+      Tests: `sure_test.js`, `album_test.js` (the words, both sides), `engine_test.js` (rows «build 86»), `album_ui.js`, `apps_ui.js`; the native half was tried on an Android 10 machine.
     24.63 (versionCode 84, Dec 23 at 18:16, for the children): THE TABLET'S OTHER APPS, WITH NO GOOGLE PLAY. «نزل plex علي التابلت عشان لو العيال عايزه تتفرج علي فيلم عليه و شوف
       البرامج المهمه نزلها برضو / بس خلي بالك مفيش google play عشان ده تابلت هواوي / انت نزلها apk و ابعتها و سطبها عالتاب».
       · SHE PUTS THEM ON BY HERSELF, NO TAP (`Apps.java`, she is the tablet's owner): Plex (its maker's own server, 10.28: a film from home plays with no purchase), Shahid (its edition for

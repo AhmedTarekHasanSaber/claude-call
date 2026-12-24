@@ -351,6 +351,12 @@
       "أول ما أسمع اسمي هتلاقوا ودن جنب عيني: يعني سامعاكم، اتكلموا",
       "وزراير الموبايل بقت بتشغّل وتطفّي، وبتنوّر بحالتي"
     ],
+    86: [
+      "بقى عندي ألبوم صور: قولولي وريني الصور",
+      "عايزين تمسحوا صورة؟ قولولي «امسحي الصورة دي» أو دوسوا على السلة: هسألكم الأول، ولو ندمتوا أرجّعها",
+      "قولولي «نادي على ماما» وأنا أنادي عليها بأعلى صوتي",
+      "لما تقولولي «ما تعمليش صوت» بسكت على طول من غير ولا كلمة، وأول ما تنادوني برجع"
+    ],
     85: [
       "دوسة طويلة على وشي لحد ما الحلقة تتملي = وضع الاجتماع: ولا صوت مني، وبكتب كل اللي بيتقال",
       "دوسة طويلة تاني تقفله، وبعدها بشوية يطلع ملخص الاجتماع على شاشتي",
@@ -511,11 +517,24 @@
     p.qx = q ? q.exp : nowMs() + HINT_MS;
     setPending(p);
   }
-  function hintWaiting() {
+  function theHint() {
     var l = [], i;
     try { l = P.peekLater(true) || []; } catch (e) { l = []; }
-    for (i = 0; i < l.length; i++) if (l[i] && l[i].k === "whatsnew") return true;
-    return false;
+    for (i = 0; i < l.length; i++) if (l[i] && l[i].k === "whatsnew") return l[i];
+    return null;
+  }
+  function hintWaiting() { return !!theHint(); }
+  /** build 86: one line of the newest build, for her answer to a plain hello (talk.js newsLine); "" when he has heard it or it is an old story */
+  function sayLine() {
+    var h = theHint(), m = h && /نسخة ([٠-٩0-9]+)/.exec(h.t), v = m ? int(m[1].replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); })) : 0;
+    return v ? linesOf([v])[0] || "" : "";
+  }
+  /** … and he has heard it (the gift still shows: he hasn't seen it) */
+  function heard(why) {
+    var p = pending();
+    try { P.dropLater("whatsnew"); } catch (e) { /* fine */ }
+    if (p && !p.told) { p.told = true; setPending(p); }
+    note("told " + str(why));
   }
 
   // ---------------------------------------------------------------- an update
@@ -906,6 +925,8 @@
     pending: pending,
     seen: seenVer,
     hint: function () { var p = pending(); return p ? hint(p) : ""; },
+    line: sayLine,
+    heard: heard,
     toolText: toolText,
     blocked: blocked,
     busy: function () { return !!run || (P && typeof P.shown === "function" && P.shown() === "whatsnew"); },

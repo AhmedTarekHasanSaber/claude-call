@@ -301,7 +301,7 @@ body.gaming #note { bottom: 1.4vh; } body.gaming #status { opacity: 0; }
 /* Dec 22: the photo she just took, framed, 3 s in the middle (photo.js showShot) */
 #shot { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 101; pointer-events: none; }
 #shot.in, #shot.out { display: flex; }
-#shot .pf { background: #f4f6fa; padding: 1.6vh 1.6vh 5vh; border-radius: 1.2vh; box-shadow: 0 2vh 6vh rgba(0, 0, 0, .55);
+#shot .pf { pointer-events: auto; background: #f4f6fa; padding: 1.6vh 1.6vh 5vh; border-radius: 1.2vh; box-shadow: 0 2vh 6vh rgba(0, 0, 0, .55);
   transform: rotate(-2.5deg) scale(.6); opacity: 0; }
 #shot.in .pf { animation: shotIn .42s cubic-bezier(.22,1,.36,1) forwards; }
 #shot.out .pf { transform: rotate(-2.5deg) scale(1); opacity: 1; animation: shotOut .32s cubic-bezier(.5,0,.75,0) forwards; }

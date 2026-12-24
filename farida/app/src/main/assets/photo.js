@@ -45,6 +45,7 @@
     const el = overlay("shot");
     el.innerHTML = '<div class="pf"><img alt=""></div>';
     el.querySelector("img").src = data;
+    const pf = el.querySelector(".pf"); pf.setAttribute("data-nodbl", "1"); pf.addEventListener("click", () => { if (window.FaridaAlbum && P.last && /^ok/.test(P.last.saved)) FaridaAlbum.go({ last: true }, "tap"); });   // build 86: touched = her album, at it
     el.className = ""; void el.offsetWidth; el.className = "in";
     P.shown = (P.shown || 0) + 1;
     clearTimeout(showShot.t); clearTimeout(showShot.t2);

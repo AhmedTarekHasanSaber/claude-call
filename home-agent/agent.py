@@ -8488,6 +8488,8 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps . minutes it has been closed (build 79)
                "meet",   # build 85: in a meeting (1/0) . meetings today . their minutes . pieces waiting on the tablet . why the last one ended
+               "alb",   # build 86: her photo album: opened . by voice . photos taken away . brought back . how many there are (- = not read yet)
+               "mwd",   # build 86: loud turns Google wrote (next to) nothing for: heard once more by her ears here . with words in them
                "lsn",   # 24.28: her Whisper: model state . queued s . pieces done . dropped . failed . ms per s . lines sent
                "gq",   # 24.22: Google's own limit today: min.open-min.talks.code.daily.HHMM.refusals
                "hng",   # 24.12: talks that hung (no answer 8 s after his words) . the Live model she talks on

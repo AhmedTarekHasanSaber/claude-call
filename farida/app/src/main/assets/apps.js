@@ -40,7 +40,7 @@
   const CSS = `
 #screen-apps { background: #000; direction: rtl; }
 #screen-apps .grid { position: absolute; left: 7vw; right: 7vw; top: 20vh; bottom: 7vh; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 2.6vh 2.4vw; }
-#screen-apps .grid.few { grid-template-columns: repeat(2, 1fr); }
+#screen-apps .grid.few { grid-template-columns: repeat(2, 1fr); } #screen-apps .grid.many { grid-template-columns: repeat(4, 1fr); gap: 2.6vh 1.6vw; }
 .apt { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vh; border-radius: 3.4vh; background: #101112; border: 1px solid #1e2022;
   color: #ededed; font: 700 3.6vh/1.2 Manrope, system-ui, sans-serif; opacity: 0; transform: translateY(3vh) scale(.94); }
 #screen-apps.go .apt { opacity: 1; transform: none; transition: opacity .42s cubic-bezier(.22,1,.36,1), transform .42s cubic-bezier(.22,1,.36,1); transition-delay: calc(var(--i) * 45ms); }
@@ -49,6 +49,7 @@
 .apt .ic img { width: 100%; height: 100%; object-fit: contain; border-radius: 3.6vh; }
 .apt .ic > svg.g { width: 58%; height: 58%; fill: #7f8a92; }
 .apt .ic.yt { background: #fff; border-radius: 3.6vh; } .apt .ic.yt > svg.g { width: 74%; height: 74%; fill: #f03; }
+.apt .ic.al { background: #0f3a38; border-radius: 3.6vh; } .apt .ic.al > svg.g { width: 60%; height: 60%; fill: #3cf2e6; }
 .apt .ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 9; stroke-linecap: round; }
 .apt .ring .b { stroke: #22282b; } .apt .ring .f { stroke: #3cf2e6; stroke-dasharray: 100; transition: stroke-dashoffset .6s linear; }
 .apt small { font: 600 2.3vh/1.2 Manrope, system-ui, sans-serif; color: #9aa4ab; min-height: 2.8vh; }
@@ -71,8 +72,8 @@
     if (!el) return;
     const g = el.querySelector(".grid"), shape = S.apps.map((a) => a.id + ":" + (a.state === "get" || a.state === "inst" ? "busy" : a.state)).join(",");
     if (shape !== drawn) {
-      drawn = shape; g.classList.toggle("few", S.apps.length > 0 && S.apps.length <= 4);
-      g.innerHTML = S.apps.length ? S.apps.map(tile).join("") : `<div class="none">البرامج لسه بتوصل من البيت…</div>`;
+      const al = W.FaridaAlbum ? 1 : 0, n = S.apps.length + al; drawn = shape; g.classList.toggle("few", S.apps.length > 0 && n <= 4); g.classList.toggle("many", n > 6);
+      g.innerHTML = S.apps.length ? S.apps.map(tile).join("") + (al ? `<button class="apt" data-id="album" style="--i:${n - 1}"><span class="ic al">${ph("images").replace("<svg", '<svg class="g"')}</span><b>صورنا</b><small></small></button>` : "") : `<div class="none">البرامج لسه بتوصل من البيت…</div>`;
     }
     S.apps.forEach((a) => {
       const t = g.querySelector(`[data-id="${a.id}"]`); if (!t) return;
@@ -84,7 +85,7 @@
     const st = D.createElement("style"); st.textContent = CSS; (D.head || D.documentElement).appendChild(st);
     el = D.createElement("section"); el.setAttribute("aria-label", "Apps");
     el.innerHTML = '<div class="grid"></div>';   // (her eyes: plug.js puts them top centre)
-    el.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest(".apt"); if (!t) return; t.classList.add("press"); setTimeout(() => t.classList.remove("press"), 160); setTimeout(() => open(t.dataset.id, "tap"), 130); });
+    el.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest(".apt"); if (!t) return; t.classList.add("press"); setTimeout(() => t.classList.remove("press"), 160); setTimeout(() => (t.dataset.id === "album" ? W.FaridaUI && FaridaUI.show("album") : open(t.dataset.id, "tap")), 130); });
     P.screen("apps", { el, from: [.8, .7], hold: 60000, label: "البرامج والتطبيقات اللي على التابلت",
       onShow: () => { read(); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }, onHide: () => el.classList.remove("go") });
     const chip = $("faceApps");

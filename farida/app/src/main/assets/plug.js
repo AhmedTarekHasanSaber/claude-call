@@ -384,6 +384,7 @@
   P.soundOk = function (kind) {
     kind = str(kind);
     if (P.silent()) return false;
+    if (kind !== "alarm" && W.Talk && W.Talk.S && Date.now() < (W.Talk.S.hushTill || 0)) return false;   // build 86: «ما تعمليش صوت» (talk.js hushNow)
     if (P.night() && kind !== "alarm") return false;
     return P.policy("sounds", { kind: kind });
   };
@@ -843,8 +844,8 @@
   };
   /** extra (talk.js open()): the queue as the first turn's hint, without taking it yet: done() takes exactly what the
    *  hint held once the talk is really open (a talk that failed to open loses nothing) */
-  P.laterHint = function () {
-    var q = loadQ();
+  P.laterHint = function (skip) {   // skip: keys that stay where they are (build 86: her build's news waits for a plain hello, talk.js newsLine)
+    var q = loadQ().filter(function (x) { return !(skip && skip.indexOf(x.k) >= 0); });
     return {
       n: q.length,
       text: q.length ? "\n\n(حاجات مستنياكي تقوليهاله، قوليها في أول ردك بخفة لو لسه تنفع، من غير ما تقولي إنها كانت مستنية:)\n" +

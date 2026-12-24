@@ -111,6 +111,7 @@
   // stands over her) = 2.5 s, with the ring filling from the start. In one she sees nobody: 2 s end it, whoever it is
   const saw = { kid: 0, grown: 0 }, lately = (t) => Date.now() - t < ALONE_MS, kidOnly = () => lately(saw.kid) && !lately(saw.grown);
   /** … and by voice: said in a chat of hers with a child (pals.js), with no grown-up she knows in front: it is a game, not a meeting */
+  const grown = (ms) => Date.now() - saw.grown < (ms || ALONE_MS);   // (talk.js: her news are for them)
   const childs = () => { if (lately(saw.grown)) return false; try { return kidOnly() || !!(W.FaridaPals && FaridaPals.friend && FaridaPals.friend()); } catch (e) { return kidOnly(); } };
   /** a game is on: little fingers rest on her glass, whoever she sees */
   const playing = () => { try { return !!(W.FaridaGames && FaridaGames.busy); } catch (e) { return false; } };
@@ -425,7 +426,7 @@ body.sumpage #note { visibility: hidden; } body.sumpage #note.say { visibility: 
 
   W.onMeet = took;
   const API = W.FaridaMeet = {
-    S, page, can, start, stop, took, show, asked, line, conf, long, kidOnly,
+    S, page, can, start, stop, took, show, asked, line, conf, long, kidOnly, grown,
     get on() { return !!S.ph; }, get state() { return S.now; }, get kept() { return st; },
     /** in one, or it is over for less than a minute, or it ended by itself and nobody touched her yet: she stays calm (nobody greeted or called, no chirp for the touch that ended it) */
     get still() { return !!S.ph || Date.now() - S.endAt < CALM_MS || Date.now() < st.calm; },

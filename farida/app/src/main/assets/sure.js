@@ -240,6 +240,8 @@
   /** what he complains of in her: "" | fix | cut | late | deaf */
   const gripe = (text) => { const t = flat(text), w = t.trim().split(" "); if (w.length > 14 || OTHER.test(t)) return ""; const g = GRIPES.find((x) => x[1](t)); return g && (g[0] === "fix" || !NOTHER.test(t)) ? g[0] : ""; };
   const DO = [
+    [(t) => ORDER.test(t) && / (?:و)?(?:قوليله|قوليلها|قوليلهم) \S/.test(t) && !!(callOut(RAW), whomLine(t)), (t) => whomLine(t)],   // «نادي على كريم وقوليله الأكل جاهز» (a call alone: talk.js beside)
+    [(t, w) => w.length <= 6 && ((ORDER.test(t) && / (?:عليه|عليها|عليهم) /.test(t)) || new RegExp(" " + CALLP + " ").test(t)) && !callTo.length && !/ (?:مش|ما|بلاش|ليه|لما|لو) /.test(t), () => "مش عارفة عايزينك تنادي على مين: قوليله في جملة إنه يقولك الاسم وإنتي تنادي عليه حالًا."],
     [(t) => !!gripe(t), (t, now) => { const g = gripe(t); if (Math.abs(now - gripeAt) > 8000) gripeI++; gripeAt = +now; const l = GRIPES.find((x) => x[0] === g)[2]; return "قوليله دلوقتي زي ما هي وبس: «" + l[gripeI % l.length] + "»"; }],
     [(t, w) => w.length <= 10 && / (?:سلمي|سلميلي|سلمي لي|صبحي|مسي) (?:علي|ع) \S+ /.test(t), () => { const m = RAW.match(/(?:سلمي|سلّمي|سلميلي|صبحي|مسي)\s+(?:لي\s+)?(?:على|علي|ع)\s+(.+)$/), x = m ? m[1].replace(/\s+(?:و(?:قول|خل|هات|عرف|ادي)\S*|اللي|عشان)(?:\s.*)?$/, "") : "", h = HIM[flat(x).trim()]; return x ? (h ? h + " اللي بيكلمك" : x) + " " + HERE[sex(x)] + ". ابدئي ردّك بـ«إزيك " + (h ? DEAR[sex(x)] : "يا " + x.replace(/^ال(?=[^\s]{3})/, "")) + "» وكمّلي السلام في جملة." : "سلّمي بصوتك دلوقتي على اللي قالوا عليه، من غير أدوات."; }],
     // scores, prices, the news: she said «(مقدرش أقولك) دلوقتي» to three questions in a row (Dec 23)
@@ -395,6 +397,92 @@
     if (w.length > 10 || NOTHERS.test(t) || ELSE.test(t) || / (?:قلت|قلتله|قلتلها|قالي|قالتلي|قال|قالت|وهو|وهي|بتغني|بتغنى|بتقرا|بتقري|ما شاء|ماشاء) /.test(t)) return 0;
     const d = UP.some((x) => x.test(t)) ? 1 : DOWN.some((x) => x.test(t)) ? -1 : 0; return d && ALL.test(t) ? d * 9 : d;
   }
+  // ---- «نادي على كريم بصوت عالي» (Dec 23, 15:52, he asked for it six times: she has no way to call anybody, what should she tell him, who is calling her?, she
+  //      doesn't see him …). The call is written here and said word for word (talk.js exactly): the name, again and again, as one calls through a house
+  const CALLP = "(?:ناديله|ناديلها|ناديلهم|ناديه|ناديها|ناديهم|اندهله|اندهيله|اندهيلها|اندهيلهم)", CALLV = "(?:نادي|نادى|تنادي|تنادى|ناديلي|ناديلنا|تناديلي|تناديلنا|اندهي|اندهى|تندهي|اندهيلي|اندهيلنا|انده|" + CALLP.slice(3) , CALLW = new RegExp("(^|[\\s،,.!؟?])" + CALLV + "(?=\\s|$|[،,.!؟?])", "g");
+  const CEND = /^(?:بصوت\S*|اسمه|اسمها|يلا|كده|كدا|بق[ىيا]|بقه|تاني|تانيه|كمان|يا|فريده|عشان|علشان|لحد|لغايه|لما|و?قول\S*|و?خلي\S*|و?هاتي\S*|من|فضلك|لو|سمحت\S*|بسرعه|اوي|قوي|جامد|دلوقتي|حالا|كذا|كتير|مره|مرتين|تلات|ييجي|تيجي|ييجوا|يجي|تعالي|في|اللي|هناك|هنا|بره|جوه|زي|ما|انتي|انت|ممكن|ماشي|ها|اه|ايوه|معايا|معلش|شويه|كل|ليه|ازاي|امتي|كويس|انا|احنا|هو|هي|بليز|خلاص|عايز\S*|عاوز\S*|عيز\S*|اسمع|يسمع\S*|تسمع\S*|ياكل|تاكل|ياكلوا|يلعب|تلعب|يلعبوا|وانا|وهو|وهي|بس|طيب|طب|يبقي|تبقي|يعني|اقعدي|حاضر|اوكي)$/;
+  const ORDER = / (?:نادي|تنادي|ناديلي|ناديلنا|تناديلي|تناديلنا|اندهي|تندهي|اندهيلي|اندهيلنا|انده) /, ANYCALL = /(?:^|\s)\S{0,3}(?:نادي|نادى|ندهي|ندهى)(?:لي|لنا)?\s+(?:على|علي|ع)\s+(?!عل)([^\s؟?!.،,]+(?:\s+(?!نادي|نادى|اندهي)[^\s؟?!.،,]+)?)/;
+  const CALLED = { "العيال": "عيال", "عيالي": "عيال", "الولاد": "ولاد", "ولادي": "ولاد", "البنات": "بنات", "بناتي": "بنات", "الناس": "جماعة", "الكل": "جماعة", "كلهم": "جماعة", "الجماعه": "جماعة", "اخواتي": "جماعة", "صحابي": "جماعة" };
+  const WAW = /^(?:وليد|وائل|وايل|وسام|وسيم|ورد|ورده|وعد|وفاء|وفا|وجدي|ولاء|وديع|وحيد|وهيبه|وجيه|وئام|وصال|وداد)$/, KINW = /^(?:ماما|مامتي|بابا|تيته|تيتا|جدو|عمو|خالو|خالتو|طنط|عمتو|اخويا|اخوي|اختي|ابني|بنتي|مراتي|جوزي|امي|ابويا|صاحبي|صاحبتي|الولاد|العيال|البنات|ولادي|عيالي|بناتي|اخواتي|صحابي|كلهم|الكل|الجماعه|حد)$/;
+  // … and the order is hers: before it only words to her, or a short news that brings it («الأكل جاهز نادي على العيال», «كريم مش سامع نادي عليه»). «احكيلي حكاية الولد اللي نادى على الديب»,
+  // «بابا نادى على كريم», «يا كريم نادي على ماما» are a story, somebody else's call, and an order to somebody else
+  const LEADW = /^و?(?:يا|فريده|ممكن|لو|سمحتي|سمحت|من|فضلك|بليز|روحي|قومي|تعالي|عايزك|عايزاكي|عاوزك|عاوزاكي|عايزه?|عاوزه?|عايزين|عاوزين|يلا|طب|طيب|بقي|بقا|بس|لا|لاء|لاا+|انتي|انت|انا|هو|هي|هل|كده|بقولك|بقول|لك|ليكي|ايه|اسمعي|بصي|شوفي|معلش|خلاص|دلوقتي|حالا|تاني|كمان|ايوه|اه|اوكي|ماشي|حبيبتي|قلبي|قمر|شاطره|الو|هاي|ها|مره|تقدري|تعرفي|ينفع|لازم|ياريت|ريت|بصوتك|بصوت|عالي|اعلي|جربي|اعملي|تعملي|حاجه|خدمه|معروف|طلب|يبقي|بالظبط|علطول|علي|طول)$/;
+  const STATEW = /^(?:مش|ما|لسه|هو|هي|سامع\S*|سمع\S*|بيسمع\S*|بتسمع\S*|(?:ما?)?(?:جاش|جتش|جوش)|(?:ما?)?(?:ردش|ردتش)\S*|بيرد\S*|بترد\S*|فين|جه|جت|جم|جاهز\S*|خلص\S*|نزل\S*|وصل\S*|اتاخر\S*|نايم\S*|صحي\S*|بيلعب\S*|بتلعب\S*|اشرب|اكل|انام|العب|عطشان\S*|جعان\S*|محتاج\S*|زهقان\S*|خايف\S*|تعبان\S*|مستعجل\S*|ضروري|هنا|بره|جوه|فوق|تحت|بعيد)$/;
+  const STORY = / (?:اللي|حكاي\S*|حدوت\S*|قصه|قصص|احكي\S*|وبعدين|بعدين|كان|كانت|كنت|كنا|امبارح|لما|لو|ليه|مين|قال\S*|قلت\S*|راح|راحت|رايح\S*|النادي|بلاش|متناديش|ماتناديش) /;
+  const bits = (x) => String(x || "").replace(/[«»"؟?!.،,:؛]/g, " ").trim().split(/\s+/).filter(Boolean);
+  /** the words before the order → may it be hers? */
+  function leads(lead, verb) {
+    const w = bits(lead).map((x) => flat(x).trim()), k = w[w.length - 1]; if (!k) return true;
+    if (/^ت/.test(flat(verb).trim()) && / (?:مش|ما) (?:\S+ )?$/.test(" " + w.join(" ") + " ") && !/ انتي? (?:مش|ما) /.test(" " + w.join(" ") + " ")) return false;   // «مش عايزك تنادي على حد»
+    return w.every((x) => LEADW.test(x)) || (/[،,.!؟?]\s*$/.test(lead) && w.length <= 12) || /(?:نادي|نادى|ندهي) (?:على|علي|ع) \S+(?: \S+)?\s*$/.test(lead) || (STATEW.test(k) && !/^(?:مش|ما|هو|هي)$/.test(k) && !/ى$/.test(verb));
+  }
+  /** «كريم مش سامع، نادي عليه» → [«كريم»] */
+  function leadName(lead) { const w = bits(lead).filter((x) => !LEADW.test(flat(x).trim())), f = w.map((x) => flat(x).trim()), k = f.findIndex((x) => !STATEW.test(x)); return k === 0 && f.length > 1 && f.slice(1).every((x) => STATEW.test(x)) && (KINW.test(f[0]) || !/^ال|^\S$/.test(f[0])) ? [w[0]] : []; }
+  /** said to somebody by name («نادي على ماما يا كريم»), or a story that goes on («… وقاله تعالى»): not hers */
+  const notHers = (tail, names) => { const t = flat(tail).replace(/ (?:و)?(?:قولي|تقولي|قوليله|قوليلها) يا \S+/g, " "), m = / يا (?!(?:فريده|رب|سلام|ريت|حبيبتي|قلبي|قمر|ستي|بنتي|عسل|روحي|شاطره|جميله) )(\S+) /.exec(t); return (!!m && !names.some((x) => flat(x).trim().split(" ").includes(m[1]))) || / و?(?:قاله|قالها|قالهم|قالتله|قالتلها|راحله|راحلها) /.test(t); };
+  // a child tries her with a bad word, or it is a brother of somebody in a story: not called through the house
+  const NOCALL = /^(?:ال)?(?:حمار|حماره|غبي|غبيه|كلب|كلبه|حيوان|حيوانه|عبيط|عبيطه|اهبل|هبله|معفن|معفنه|خنزير|بقره|جاموسه|زباله|مجنون|مجنونه|تخين|تخينه|وسخ|وسخه|زفت|زفته|سخيف|سخيفه|رخم|رخمه|حقير|قليل|الادب|بيبي|كاكا|(?:اخو|ابو|ام|امه?|اخت|صاحب|صاحبت|بابا|مامت|جد|عم|خال|مرات|جوز|ولاد|عيال|بنات)(?:ه|ها|هم))$/;
+  let callTo = [], callAt = -1e12, callN = -1, callSaid = "";
+  /** the names after the verb: [«كريم», «عمو سمير»], [] none, null = this isn't a call («نادي الزمالك», «مش هنادي على حد») */
+  function callNames(rest) {
+    const w = rest.replace(/[«»"؟?!.،,:؛]/g, " ").trim().split(/\s+/).filter(Boolean); let prep = false; while (w.length && /^(?:لي|ليا|لنا|لينا|بق[ىيا]|يلا|كده|بصوت|عالي|اعلي|أعلى)$/.test(w[0])) w.shift();
+    if (w.length && /^(?:على|علي|ع)$/.test(w[0])) { prep = true; w.shift(); } else if (w.length && /^ل(?:ماما|بابا|تيته|جدو|عمو|خالو|طنط)$/.test(flat(w[0]).trim())) { prep = true; w[0] = w[0].slice(1); } else if (w.length && /^عال\S/.test(w[0])) { prep = true; w[0] = w[0].slice(1); }
+    if (prep && w.length > 1 && /^كل$/.test(w[0])) w.shift();   // «كل العيال»
+    if (!w.length || /^(?:عليه|عليها|عليهم|عليا|علينا)$/.test(flat(w[0]).trim())) return [];
+    const f0 = flat(w[0]).trim(); if (!prep && !KINW.test(f0) && (/^ال/.test(f0) || CEND.test(f0) || (w.length > 2 && !/^(?:ييجي|تيجي|يجي|ياكل|تاكل|يلعب|تلعب|هنا|بسرعه|حالا|يلا|بصوت|يا|عشان|علشان)$/.test(flat(w[1]).trim())))) return CEND.test(f0) ? [] : null;
+    const a = []; let cur = []; const push = () => { if (cur.length) a.push(cur.join(" ")); cur = []; };
+    for (const x of w) { const f = flat(x).trim(); if (cur.length && /^و\S{2}/.test(f) && !WAW.test(f)) { const y = flat(x.slice(1)).trim(); if (CEND.test(f) || CEND.test(y)) break; push(); cur.push(x.slice(1)); } else { if (CEND.test(f)) break; cur.push(x); } if (cur.length > 2) break; }
+    push(); if (a.length && /^(?:حد|واحد|اي|البحر|النيل|الكورنيش|الطريق|الصوت|صوت)$/.test(flat(a[0]).trim().split(" ")[0])) return null; return a.slice(0, 3);
+  }
+  /** what she calls out for it, or "": the same words again (his first ones, then all of them) get the same call, another ask the next way to call */
+  function callOut(text, when) {
+    const now = +(when || new Date()), raw = String(text || ""), t = flat(raw), w = t.trim().split(" "); if (!w[0] || w.length > 26) return "";
+    const more = now - callAt < 60000 && callTo.length && w.length <= 6 && w.every((x) => /^و?(?:يا|فريده|لا|لسه|تاني|تانيه|كمان|مره|مرتين|يلا|طب|طيب|بصوت|اعلي|عالي|جامد|بقي|ما|هو|هي|(?:ما?)?(?:جاش|جتش|جوش|ردش|ردتش|ردوش|سمعش|سمعتش|سمعوش)|مش|سامع|سامعه|سامعين|نادي|اندهي|عليه|عليها|عليهم|كده|اوي|قوي)$/.test(x)) && / (?:تاني|كمان|اعلي|(?:ما?)?(?:جاش|جتش|جوش|ردش|ردتش|ردوش|سمعش|سمعتش|سمعوش)|سامع|سامعه|سامعين|نادي|اندهي) /.test(t);
+    let names = more ? callTo : null;
+    if (!more) {
+      const at = []; let m; CALLW.lastIndex = 0; while ((m = CALLW.exec(raw))) at.push([m.index + m[1].length, m.index + m[0].length]); if (!at.length) return "";
+      const lead = raw.slice(0, at[0][0]), verb = raw.slice(at[0][0], at[0][1]), said = / (?:قولي|تقولي|تقعدي تقولي) يا (\S+)(?: |$)/.exec(t);
+      if (STORY.test(flat(lead).replace(/ لو سمحت\S* /, " ").replace(/ (?:انتي|انت) اللي /, " ")) || OTHER.test(flat(lead)) || !(said || leads(lead, verb))) return "";
+      for (let i = at.length - 1; i >= 0 && !(names && names.length); i--) { const l = new RegExp("^" + CALLP + "$").test(raw.slice(at[i][0], at[i][1])) ? [] : callNames(raw.slice(at[i][1], i + 1 < at.length ? at[i + 1][0] : undefined)); if (l === null) { if (!names) return ""; } else names = l; }   // («لا إنتي اللي بتنادي على كريم، نادي عليه»)
+      if (!names.length && said && !/^(?:فريده|رب|سلام)$/.test(said[1])) names = [(raw.match(/يا\s+(\S+)/) || ["", said[1]])[1].replace(/[؟?!.،,]+$/, "")];
+      if (!names.length) { const x = ANYCALL.exec(raw), l = x ? callNames("على " + x[1]) : null; if (l && l.length) names = l; }
+      if (!names.length) names = leadName(lead);
+      if (!names.length) { if (now - callAt < 180000 && callTo.length) names = callTo; else return ""; }   // «نادي عليه»: the one called last
+      if (names.some((x) => flat(x).trim().split(" ").some((y) => NOCALL.test(y))) || notHers(raw.slice(at[at.length - 1][1]), names)) return "";
+      if (/ (?:و)?(?:قوليله|قوليلها|قوليلهم) \S/.test(t)) { callTo = names; callAt = now; return ""; }   // a word to give with it: said her own way (whomLine)
+    }
+    if (!(callSaid && (t.startsWith(callSaid.trimEnd()) || callSaid.startsWith(t.trimEnd())) && now - callAt < 8000)) callN++;   // (his first words, then all of them: one call)
+    callSaid = t; callTo = names; callAt = now;
+    const one = (x) => { const f = flat(x).trim(); return "يا " + (CALLED[f] || (HIM[f] ? DEAR[sex(x)].replace(/^يا /, "") : x.replace(/^ال(?=[^\s]{3})/, ""))); }, l = names.map(one), many = l.length > 1 || names.some((x) => sex(x) === 2), you = many ? "عايزينكم" : "عايزينك", x = l[l.length - 1];
+    if (l.length > 1) return l.join("! ") + "! " + ["يلا هنا، " + you + "!", l.join("! ") + "! " + you + " هنا بسرعة!"][callN % 2];
+    return [x + "! " + x + "! يلا هنا، " + you + "!", x + "! " + x + "! " + x + "! كلنا " + (many ? "مستنيينكم!" : "مستنيينك!"), x + "! " + x + "! " + (many ? "سيبوا كل حاجة وتعالوا هنا!" : you + " هنا بسرعة!")][callN % 3];
+  }
+  // ---- told to be quiet (Dec 23, 22:24: «لو سمحتي ما تعمليش صوت عشان بسجل», and she said aloud that she won't make a sound; then «اعملي أي صوت» four times and four times
+  //      no). Said to her: the television's sound, a child's, her loudness («وطي صوتك»), «شغلي الكاميرات من غير صوت» are other rules'
+  // The whole sentence must be the order: words to her around it («بس بقى يا فريدة …»), and at most why («عشان بسجل», «البيبي نايم»). «اسكتي مش هتصدقي اللي حصل», «اسكتي ده أنا حصلي موقف»,
+  // «اسكتي خليني أتكلم», «من غير كلام كتير الجو عامل إيه» want an answer
+  const HFILL = "(?:و?(?:يا|فريده|حبيبتي|حبيبي|قلبي|روحي|قمر|عسل|ستي|بنتي|بقي|بقا|كده|يلا|دلوقتي|دلوقت|شويه|شويتين|سنه|خالص|نهائي|لو|سمحتي|سمحت|ممكن|بس|خلاص|من|فضلك|معلش|طيب|طب|انتي|انت|كمان|تاني|حالا|اوف|اف|يوه|ايه|ده|دي|الدوشه|الازعاج|الزن|الرغي|ماشي|اوكي|لحظه|دقيقه|ثانيه|ثواني|دقايق|بليز|ارجوكي|ها|لا|لاء|اه|عايزك|عايزاكي|عاوزك|عاوزاكي|لازم|معايا|معانا|عليا|علينا|ليا|طول|مره|الاول|واحده|فاهمه|سامعه|شاطره|كفايه))";
+  const HUSHW = "(?:[هح]?تسكتي|اسكتي|اسكوتي|سكتي|سكوت|هدوء|اخرسي|(?:اقفلي|قفلي) (?:بقك|بوقك)|(?:بطلي|كفايه|بلاش|مش عا[ويئ]?ز\\S*) (?:اي |ولا )?(?:كلام|رغي|دوشه|صوت|اصوات|زن|حس|نفس)|(?:ما ?|م)?ت(?:عمل|طلع)\\S*ش (?:اي |ولا |ايها )?(?:صوت|اصوات|حس|كلام|نفس|دوشه)|(?:ما ?|م)?تت?كلميش|(?:ما ?|م)?تنطقيش|مش عا[ويئ]?ز\\S* (?:تت?كلمي|(?:اسمع|نسمع) (?:اي |ولا )?(?:صوت|صوتك|حس|كلام|نفس|دوشه))|من غير (?:اي |ولا )?(?:صوت|كلام|كلمه|نفس)|ولا (?:صوت|كلمه|حس|همسه|نفس)|(?:خليكي|اقعدي|افضلي|فضلي|تقعدي|تفضلي) (?:ساكته|هاديه)|(?:الزمي |عايز\\S* )?السكوت)";
+  const BUSYW = "(?:نايم\\S*|نام|نامت|ناموا|هينام\\S*|هتنام|هنام|ننام|انام|بنام|تنام|ينام\\S*|مصدع\\S*|صداع|صدعت\\S*|دماغي|راسي|زهقت\\S*|بصلي|بنصلي|بيصلي|بتصلي|هصلي|اصلي|الصلاه|الاذان|القران|بذاكر|بيذاكر|بتذاكر|اذاكر|بسجل|بنسجل|هسجل|هنسجل|بيسجل\\S*|بصور|بنصور|هصور|هنصور|تسجيل|التسجيل|فيديو|الفيديو|بتكلم|بنتكلم|بكلم|بيتكلم|بتتكلم|مكالمه|المكالمه|التليفون|الموبايل|اجتماع|الاجتماع|ميتنج|مشغول\\S*|اركز|بركز|مركز\\S*|بشتغل|اشتغل|الفيلم|الماتش|المسلسل|الدرس|الحصه|المدرس\\S*|ضيوف|الضيوف)";
+  const HUSH = new RegExp("^ (?:(?:(?!(?:لما|لو|كل|لحد|كان|كنت|كانت|قال|قالت|قالي|قالتلي) )\\S+ ){0,3}" + BUSYW + " )?(?:" + HFILL + " )*" + HUSHW + " (?:(?:" + HFILL + "|" + HUSHW + ") )*(?:(?:لحد|لغايه|لغايت|غير|الا|احسن|اصل|(?:عشان|علشان)(?! (?:\\S+ )?(?:اقول|احكي|اسال|اوري|تسمعي|اسمعك))) (?:\\S+ ){1,9}|(?:\\S+ ){0,3}" + BUSYW + " (?:\\S+ ){0,3})?$");
+  const SHHH = /^(?:ا*ش{2,}|هش+|هس+|سس+)$/, ALSO = / (?:ليه|فين|كام|امتي|ازاي|مين|[وف]?(?:(?:شغل|افتح|هات|اعرض|ابعت|صور|قول|احك|غن|كمل|اكتب|شوف|جاوب|احسب|ترجم|دور)ي\S*|وريني|ورينا|حطي|سمعيني|سمعينا|نادي|ناديلي)) /;
+  /** `game`: one is on: a child who whispers «ششش» from her hiding place isn't telling her anything */
+  const quiet = (text, game) => { const t = flat(text), w = t.trim().split(" "); if (!w[0] || w.length > 15) return false; return (HUSH.test(t) && !ALSO.test(t)) || (!game && w.some((x) => SHHH.test(x)) && w.every((x) => SHHH.test(x) || /^(?:بس|يا|فريده)$/.test(x))); };
+  // … and to be heard again: «اعملي أي صوت», «فين صوتك», «عايز أسمع صوتك»: one merry line that is nothing but her voice
+  const REST = "(?: (?:يا|فريده|بقي|كده|يلا|دلوقتي|تاني|كمان|كان|بس|طيب|طب|لو|سمحتي|ممكن|ها|حلو|خلاص|عادي))*", MYVOICE = new RegExp("^" + REST + " (?:(?:اعملي|اعمليلي|اعمليلنا|تعملي|طلعي|طلعيلي|سمعيني|سمعينا|تسمعيني|تسمعينا)(?: لي| لنا)?(?: اي| ايها)? (?:صوت|صوتك)|فين صوتك|صوتك (?:راح )?فين|رجعي صوتك|شغلي صوتك|افتحي صوتك|(?:عا[ويئ]?ز(?:ه|ين)?|نفسي) (?:اسمع|نسمع) صوتك)" + REST + " $");
+  const TALKUP = new RegExp("^" + REST + " (?:اتكلمي|اتكلم|انطقي|ردي|ردي عليا|ردي علينا)" + REST + "(?: (?:معايا|معانا|بصوتك|بصوت))?" + REST + " $");
+  const HEARD = ["أهو صوتي! مياو، مياو!", "لالالا! أهو صوتي شغّال!", "أهو! هاو هاو! كاك كاك!"]; let heardI = -1, heardAt = -1e12;
+  /** «اعملي أي صوت» → what she says for it, "" for anything else (the same words again, his first ones then all of them: the same line) */
+  const voice = (text, when) => { if (!MYVOICE.test(flat(text))) return ""; const now = +(when || new Date()); if (now - heardAt > 8000) heardI++; heardAt = now; return HEARD[heardI % HEARD.length]; };
+  /** she is silent and her voice is asked for */
+  const aloud = (text) => { const t = flat(text); return MYVOICE.test(t) || TALKUP.test(t); };
+
+  /** «نادي على كريم وقوليله الأكل جاهز»: the call, then his words to him her own way */
+  function whomLine(t) {
+    const m = t.match(/ (?:و)?(?:قوليله|قوليلها|قوليلهم) (.+)$/); if (!m || !callTo.length || !ORDER.test(t)) return ""; const x = callTo[callTo.length - 1], f = flat(x).trim(), n = "يا " + (CALLED[f] || (HIM[f] ? DEAR[sex(x)].replace(/^يا /, "") : x.replace(/^ال(?=[^\s]{3})/, "")));
+    return "نادي دلوقتي بصوتك إنتي، زي ما بننادي على حد في الأوضة التانية: ابدئي ردّك بـ«" + n + "! " + n + "!» وقوليله على طول الكلام اللي طلبوه، في جملة، من غير «حاضر» ومن غير أدوات.";
+  }
+
   // ---- a short line that leans on the one before it («والعشا؟» after «المغرب إمتى», «وبعد بكرة؟» after the weather, «والعيد؟» after Ramadan): asked as the
   //      whole question it means. Left to her she worked the prayer out herself and was wrong (Dec 23)
   let prev = { k: "", at: 0, key: "" };
@@ -430,7 +518,7 @@
     } catch (e) { s = ""; }
     return s ? "(" + s + ")" : "";
   }
-  W.FaridaSure = { play: (t, w) => wantsPlay(t, w || t.trim().split(" ")), joke: () => joke(new Date()), asking: () => rid.on && Date.now() - rid.at < 60000, cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, gripe, of, num, days, clock, left, reset: () => { jokeI = -1; jokeAt = -1e12; turn = lively = secret = rid.i = -1; rid.on = false; rid.at = rid.tries = rid.done = 0; snap = { t: "", at: -1e12, rid: null }; at = livelyAt = secretAt = them = 0; theirs = ""; gone = -1e12; goneWho = lastWho = toldTo = ""; toldAt = -1e12; prev = { k: "", at: 0, key: "" }; } };
+  W.FaridaSure = { callOut, quiet, voice, aloud, play: (t, w) => wantsPlay(t, w || t.trim().split(" ")), joke: () => joke(new Date()), asking: () => rid.on && Date.now() - rid.at < 60000, cry, house, item, loud, bed, naps, told: (x) => { const t = flat(x); return TOLD.some((y) => y.test(t)); }, gripe, of, num, days, clock, left, reset: () => { jokeI = -1; jokeAt = -1e12; turn = lively = secret = rid.i = -1; rid.on = false; rid.at = rid.tries = rid.done = 0; snap = { t: "", at: -1e12, rid: null }; at = livelyAt = secretAt = them = 0; theirs = ""; gone = -1e12; goneWho = lastWho = toldTo = ""; toldAt = -1e12; prev = { k: "", at: 0, key: "" }; callTo = []; callAt = -1e12; callN = -1; callSaid = ""; } };
 
   // ---- and in the line she starts a talk with («دلوقتي: …»): the weather and all of today's prayers (her instructions say they are there)
   const ar = (n) => String(n).replace(/\d/g, (x) => "٠١٢٣٤٥٦٧٨٩"[x]), hm = (d) => ar((d.getHours() % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0"));

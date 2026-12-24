@@ -305,6 +305,11 @@ public class MainActivity extends Activity {
                 int q = path.indexOf('?'); if (q >= 0) path = path.substring(0, q);
                 if (path.isEmpty()) path = "index.html";
                 if (path.contains("..")) return none(404);
+                if (path.startsWith("photo/")) {   // build 86: one of the photos she took, for her album (?s=360: a small one)
+                    String s = r.getUrl().getQueryParameter("s"); int px = s != null && s.matches("[0-9]{2,4}") ? Math.min(1280, Integer.parseInt(s)) : 0;
+                    byte[] im = Photos.read(MainActivity.this, path.substring(6).replace(".jpg", ""), px); if (im == null) return none(404);
+                    WebResourceResponse res = new WebResourceResponse("image/jpeg", null, new ByteArrayInputStream(im)); Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-store"); res.setResponseHeaders(h); return res;
+                }
                 if (path.startsWith("app-icon/")) { byte[] ic = Apps.icon(MainActivity.this, path.substring(9).replace(".png", "")); return ic == null ? none(404) : new WebResourceResponse("image/png", null, new ByteArrayInputStream(ic)); }
                 try {
                     InputStream in = getAssets().open(path);
@@ -631,6 +636,11 @@ public class MainActivity extends Activity {
             try { return Photos.save(MainActivity.this, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); }
             catch (Throwable t) { Log.w("Farida", "photo: " + t); return "err " + t.getClass().getSimpleName(); }
         }
+        /** build 86, her album (album.js): the photos she took; one into her trash (30 days there), and back */
+        @JavascriptInterface public String photosList() { try { return Photos.list(MainActivity.this); } catch (Throwable t) { Diag.add("photos: " + t); return "err"; } }
+        @JavascriptInterface public String photosGone() { try { return Photos.gone(MainActivity.this); } catch (Throwable t) { Diag.add("photos gone: " + t); return "[]"; } }
+        @JavascriptInterface public String photoTrash(String id) { try { return Photos.trash(MainActivity.this, id); } catch (Throwable t) { Diag.add("photo trash: " + t); return "err " + t.getClass().getSimpleName(); } }
+        @JavascriptInterface public String photoBack(String name) { try { return Photos.untrash(MainActivity.this, name); } catch (Throwable t) { Diag.add("photo back: " + t); return "err " + t.getClass().getSimpleName(); } }
         /** build 24 p3: her voice with no internet (Speak.java): the tablet's own speech engine */
         /** 24.28: Whisper on the tablet (Hear.java): a piece of speech in, the words out, idle on / off, the model */
         @JavascriptInterface public boolean hearPut(String b64, String who, double at) { return Hear.put(String.valueOf(b64), String.valueOf(who), (long) at); }

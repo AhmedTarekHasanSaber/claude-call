@@ -151,6 +151,7 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   pet name he uses («يا صاحبتي وحشتيني تعالي العبي معايا», the lines are `LINES` in pals.js; pet names live on the NAS only: `house farida nick`, never git);
   games: ALWAYS OTHERS, not X-O (22:26 «دايما غيري الالعاب غير اكس او»): eleven of them (`games.js`), the tablet is the judge, her eyes grow into the two pictures,
   the child answers by voice; three NEW shapes of her eyes every day by themselves (`moves-daily.js`); the tablet's other apps (Plex …) come from their makers' own files, signature checked, she rests under
-  them, the home button = her face and the film stops (AGREEMENTS 24.53-24.63).
+  them, the home button = her face and the film stops; told «ما تعمليش صوت» she is quiet at once, without a word, till her name; her photo album («وريني الصور»): a photo goes only after her question, one at a time,
+  and can come back for 30 days (AGREEMENTS 24.53-24.64).
 - Open items: cameras 2/3 need disable/enable in Surveillance Center after a power cut (needs the NAS password);
   camera 1 needs its local stream turned on in the EZVIZ app.

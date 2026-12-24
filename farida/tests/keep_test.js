@@ -78,6 +78,14 @@ ok(/dark && \(!Owner\.is\(app\) \|\| !Keep\.plugged\(app\)\)/.test(night) && /of
 ok(/!dark && \(MainActivity\.screenOff/.test(fn(up, "static void offer(Context c, int v, final boolean dark)")) && /!dark && \(MainActivity\.screenOff/.test(fn(up, "static void fetchAndInstall")), "her page's own way still waits for the screen");
 ok(/refusedLately\(c, v\)/.test(fn(up, "static void offer(Context c, int v, final boolean dark)")) && /bad_n/.test(fn(up, "static void installerSaid")), "a build the installer refuses isn't downloaded again every ten minutes all night");
 
+// ---- her album (build 86): one of the family's photos is never lost
+const ph = J("Photos"), tr = fn(ph, "static synchronized String trash"), at = (s) => tr.indexOf(s);
+ok(at("NAME.matcher(name).matches()") > 0 && at("getFD().sync()") > at("NAME.matcher") && at("Arrays.equals(b, all(new FileInputStream(w)))") > at("getFD().sync()") && at("renameTo(f)") > 0 && at(".delete(uri(id), null, null)") > at("renameTo(f)") && (ph.match(/getContentResolver\(\)\.delete\(/g) || []).length === 1, "a photo leaves the Gallery only after a whole copy of it is written, read back and compared; one photo at a time, never by a condition");
+ok(/if \(nameOf\(c, id\) != null\) \{ f\.delete\(\); return "err/.test(tr) && (tr.match(/f\.delete\(\)/g) || []).length === 1, "…and the copy goes only while the photo itself is still there");
+ok(/finally \{ if \(w\.exists\(\)\) w\.delete\(\); \}/.test(tr) && at("if (!whole) return \"err not copied\"") > at("renameTo(f)") && at("if (!whole) return") < at(".delete(uri(id), null, null)"), "a full tablet: no half of a copy stays, and the photo isn't touched");
+ok(/"relative_path=\?"/.test(fn(ph, "static String list")) && /"_id=\? AND relative_path=\?"/.test(fn(ph, "private static String nameOf")) && /nameOf\(c, id\) == null\) return null/.test(fn(ph, "static byte[] read")), "only the photos of her own folder are listed, shown or taken away");
+ok(/r\.startsWith\("ok"\)\) \{ f\.delete\(\)/.test(fn(ph, "static synchronized String untrash")) && /30L \* 24 \* 3600_000/.test(ph), "the copy stays 30 days, or till the photo is really back");
+
 // ---- what the black box says: reasons and numbers, never what she was reading
 ok(/brief\(/.test(fn(main, "static Thread.UncaughtExceptionHandler crashTo")) && /JSON\|NumberFormat/.test(fn(box, "static String brief")) && /brief\(/.test(fn(box, "private static void crashes")), "a crash is told without the text it was reading");
 ok(/was\.remove\(0\)/.test(fn(diag, "static void open")) && /putBack\(back\(later\)\)/.test(fn(diag, "static String[] send")), "her last words before an end reach the NAS (the newest lines are kept, none is lost to the size)");
