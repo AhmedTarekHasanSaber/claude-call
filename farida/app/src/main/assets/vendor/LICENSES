@@ -28,6 +28,12 @@ Farida's face recognition (farida/app/src/main/assets/vendor/), all of it runs o
    unchanged; https://github.com/kazuhikoarase/qrcode-generator). MIT License, below. Draws the QR of her Tailscale login
    page (tslogin.js) on the tablet. «QR Code» is a registered trademark of DENSO WAVE INCORPORATED.
 
+6. room-w8.onnx = EfficientViT-Seg-B1 trained on ADE20K (MIT HAN Lab, https://github.com/mit-han-lab/efficientvit, checkpoint efficientvit_seg_b1_ade20k), Apache License 2.0 (the same text as SFace's below).
+   Used only for hide and seek (seek.js): what stands where in the room, looked at on the tablet; no picture leaves it.
+   MODIFIED for Farida (Dec 2026): exported to ONNX for one picture of 512 x 384, with the picture's normalisation inside;
+   its answer is made smaller there (48 x 64: the thing in each cell, how sure, whether a person is there); the weights
+   are stored as 8-bit numbers with one scale per channel and rebuilt in the graph. The network itself is unchanged.
+
 ================================================================================================================
 ONNX Runtime: MIT License
 MIT License

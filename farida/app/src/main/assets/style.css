@@ -225,6 +225,8 @@ body:not(.face) #sky { opacity: 0; transition: opacity .32s cubic-bezier(.5,0,.7
 /* ---- build 83: her games: her eyes grow into two pictures (game-view.js), the game's name and what is found under them ---- */
 #game { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 6; pointer-events: none; display: none; }
 #game.on { display: block; }
+#seek { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 7; pointer-events: none; display: none; }   /* hide and seek: her hands over her eyes, the numbers, her finger (seek-view.js) */
+#seek.on { display: block; }
 .gamewin { position: fixed; z-index: 7; display: none; touch-action: none; }
 .gamewin.on { display: block; }
 body.gaming #face { opacity: 0; pointer-events: none; }

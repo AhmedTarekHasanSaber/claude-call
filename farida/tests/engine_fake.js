@@ -75,7 +75,7 @@ function world(o) {
     createGain() { return { gain: { value: 1 }, connect() {} }; } createAnalyser() { return { fftSize: 256, connect() {}, getFloatTimeDomainData(b) { b.fill(W.aloudNow() ? .1 : 0); }, getByteTimeDomainData(b) { b.fill(W.aloudNow() ? 150 : 128); } }; }
     createBuffer(c, n, r) { return { duration: n / r, tag: 0, copyToChannel(f) { this.tag = Math.round(f[f.length - 1] * 32768); if (W.keep) this.pcm = f; } }; }
     createBufferSource() { const ctx = this, s = { buffer: null, onended: null, connect() {}, start(t) { s.ctx = ctx; s.t0 = Math.max(W.now, (t || 0) * 1000 + ctx.lag); s.t1 = s.t0 + s.buffer.duration * 1000; nodes.add(s); W.heardAloud.push(s); s.tag = s.buffer.tag; s.end = () => { nodes.delete(s); if (s.onended) s.onended(); }; s.timer = later(s.end, s.t1 - W.now); }, stop(t) { if (!nodes.has(s)) return; const at = t == null ? 0 : t * 1000 + s.ctx.lag; if (at > W.now) { if (at < s.t1) { s.t1 = Math.max(s.t0, at); s.cut = true; stopT(s.timer); s.timer = later(s.end, s.t1 - W.now); } return; } s.t1 = Math.min(s.t1, Math.max(s.t0, s.ctx.froze == null ? W.now : s.ctx.froze)); s.cut = true; nodes.delete(s); } }; return s; }
-    createBiquadFilter() { return { frequency: {}, connect() {} }; } resume() { this.state = "running"; this.thaw(); return Promise.resolve(); } close() { this.state = "closed"; return Promise.resolve(); } }
+    createBiquadFilter() { return { frequency: {}, connect() {} }; } resume() { this.state = "running"; this.thaw(); return Promise.resolve(); } close() { this.state = "closed"; for (const s of Array.from(nodes)) if (s.ctx === this) s.stop(); return Promise.resolve(); } }   // (a closed speaker is silent at once, whatever was still to come)
 
   // ---- Google Live
   const G = W.G = { sockets: [], openMs: 250, setupMs: 60, refuse: null, answer: () => ({ words: "أهو يا باشا", ms: 900, sec: 1.2 }), kick: () => ({ words: "أيوه؟", ms: 700, sec: .8 }), toolBack: () => null, turns: [], written: [], pen: null, word: "عملت إيه النهاردة", penMs: 280, hintMs: 600, hints: true, ans: 0 };
@@ -216,7 +216,7 @@ function world(o) {
   win.window = win; win.self = win; W.win = win; W.ls = ls;
   win.Ears = Ears;
   W.face = o.face == null ? 1 : o.face; W.hereCb = [];
-  win.Faces = any({ get here() { return W.face; }, context: () => "", on: (ev, f) => { if (ev === "here") W.hereCb.push(f); }, get list() { return []; } });
+  win.Faces = any({ get here() { return W.face; }, presentIds: () => (W.face ? W.who || [] : []), context: () => "", on: (ev, f) => { if (ev === "here") W.hereCb.push(f); }, get list() { return []; } });
   win.Senses = any({ cam: "on", get seenAt() { return W.face ? win.performance.now() : W.seenAt == null ? -1e9 : W.seenAt; } });
   W.eyesLog = []; win.Face = any({ talk() {}, get mode() { return ""; }, MOODS: ["love", "happy", "wink"], moods: () => ["love", "happy", "wink", "funny"], names: [] });
   W.mind = []; win.Mind = any({ status: () => ({ f: 0, h: 0, s: 0 }), note: () => W.mindNote || "", whoIds: () => ["p1"], place: () => "home", keepHeard: () => false, talked: (x) => { W.mind.push(JSON.parse(JSON.stringify(x))); } });

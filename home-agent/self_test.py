@@ -5,7 +5,8 @@ and what happened when comes back (farida/app/src/main/assets/selftest.js). Ever
 [step,step…] [force]` = run farida/tests/self/<job>.json of that branch now (she reads her orders every ~20 s)
 `selftest net [bare,hers,awake,blob]` = her line instead (Dec 23): how long the same few asks take from the tablet and, in the same minute, from this box: the
 way to the house, to Google, a session, her first sound. Nothing is heard, said or shown: she may be silent and he may be there
-`selftest still` = only how long her page stands still, for 15 s: what makes everything of hers late"""
+`selftest still` = only how long her page stands still, for 15 s: what makes everything of hers late
+`selftest room` = the map of her room for hide and seek (build 97): five looks, how long each takes, the things she knows there"""
 import json, re, socket, threading, time, urllib.parse, urllib.request
 import live_bench
 
@@ -89,6 +90,7 @@ def cmd(what, repo, act, key=""):
     n = re.fullmatch(r"net(?: ((?:bare|hers|awake|blob)(?:,(?:bare|hers|awake|blob))*))?", what)
     if n: return _net(n.group(1).split(",") if n.group(1) else None, act, key)
     if what == "still": return _net({"still": 15}, act, "")
+    if what == "room": return _net({"room": 5}, act, "")
     q = re.fullmatch(r"full(?: ([\w.-]{1,40}))?", what)
     if not what or q:
         with _st["lock"]:

@@ -8667,6 +8667,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "off", "offn", "hc", "hcn", "sp", "spl", "spn", "spd",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps . minutes it has been closed (build 79)
+               "hid",   # build 97: hide and seek: her counts . «لسه!» . rounds in her old voice . looks at the room . ms of one . rounds she saw where they went . places said for sure . why she couldn't look (cam, dark, mem, err)
                "gls", "tap",   # Dec 24 (build 94, «مش عايزه تصحي لما … المس الشاشه»): gls: things that lay on her glass . seconds one lies there now . where . fingers heard in spite of it . touches; tap: touches on her face . talks they opened . times they woke her . did nothing . why
                "meet",   # build 85: in a meeting (1/0) . meetings today . their minutes . pieces waiting on the tablet . why the last one ended
                "alb",   # build 86: her photo album: opened . by voice . photos taken away . brought back . how many there are (- = not read yet)

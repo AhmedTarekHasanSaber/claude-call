@@ -154,9 +154,10 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     await page.waitForFunction(() => Faces.state === 'on' || /^no/.test(Faces.state), null, { timeout: 60000 });
     const r = await page.evaluate(async () => {
       const i = new Image(); await new Promise((ok) => { i.onload = ok; i.src = 'testpics/p1-a.jpg'; });
-      const x = await Faces.look(i); return { st: Faces.state, inPage: Faces.S.inPage, n: x.faces.length, e: !!(x.faces[0] && x.faces[0].emb) };
+      const x = await Faces.look(i), M = window.FacesModels, h = M.handle, ops = []; M.handle = (m, cb) => { ops.push(m.op); return h(m, cb); }; const v = !!Senses.video, room = await Faces.room(); M.handle = h;
+      return { st: Faces.state, inPage: Faces.S.inPage, n: x.faces.length, e: !!(x.faces[0] && x.faces[0].emb), v, room: room === null && !ops.includes('room') };
     });
-    check(r.st === 'on' && r.inPage && r.n === 1 && r.e, 'no worker: the models run in the page: ' + JSON.stringify(r));
+    check(r.v && r.room, 'build 97: no map of the room there, she would stand still for every look of it: ' + JSON.stringify(r)); check(r.st === 'on' && r.inPage && r.n === 1 && r.e, 'no worker: the models run in the page: ' + JSON.stringify(r));
     fails.push(...errs); await b2.close();
   }
 

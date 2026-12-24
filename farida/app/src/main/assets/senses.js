@@ -113,7 +113,7 @@
       }
       if (lum < 8 && !Face.sleeping && now - calmSince > 20000) Face.set("asleep");   // room dark and still: sleep
     }
-    prev = g;
+    prev = g; if (sense.watch) try { sense.watch(g, performance.now(), lum); } catch (e) { sense.watch = null; if (window.FaridaDiag && FaridaDiag.add) FaridaDiag.add("watch", e); }   // build 97: hide and seek (seek.js)
   }
 
   // ---- mic: the loudness against the room's hum. Farida 2: ears.js holds the one mic; its frames come here (every

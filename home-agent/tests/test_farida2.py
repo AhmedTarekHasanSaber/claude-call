@@ -1815,7 +1815,7 @@ class Farida2(unittest.TestCase):
         hb("1.0.-.4.12"); x = self.probs().get("glass"); self.assertTrue(x is None or x["ok"])
         for odd in ("", "x", "1.x.y", "1"): hb(odd); self.assertFalse(any(k == "glass" and not v["ok"] for k, v in self.probs().items()), odd)
         self.report(on="0"); hb("1.900.lw.0.1"); self.assertFalse(any(k == "glass" and not v["ok"] for k, v in self.probs().items()))   # its screen is off: nothing to say
-        self.assertEqual([k for k in ("gls", "tap") if k not in agent._FARIDA_TK], [])
+        self.assertEqual([k for k in ("gls", "tap", "hid") if k not in agent._FARIDA_TK], [])
 
     def test_today_numbers_are_the_right_ones(self):
         agent._farida_hb_in("", "ses:261,dbt:4.2.1,lat:900.-1.2837"); i = self.ins()

@@ -133,6 +133,7 @@
     more("liv", () => window.FaridaLiving && FaridaLiving.hb ? FaridaLiving.hb() : null);   // build 90: woken.touches.given back.renamed.frames a second.ms.slow
     more("sfx", () => window.FaridaSfx && FaridaSfx.hb ? FaridaSfx.hb() : null);   // build 93: her sound effects: sounds . moves heard . moves kept quiet and why . too late . their echo in her ears dB . the speaker's delay ms
     more("gls", () => window.FaridaGlass ? FaridaGlass.hb() : null);   // build 94 (glass.js): things that lay on her glass . seconds one lies there now . where . fingers heard in spite of it . touches
+    more("hid", () => window.FaridaGames && FaridaGames.hidHb ? FaridaGames.hidHb() : null);   // build 97: hide and seek: counts . «لسه!» . by her old voice . looks at the room . ms of one . rounds she saw where they went . places said for sure . why she couldn't look
     more("ink", () => window.Ink ? Ink.hb() : null);   // 24.31: his finger's drawings: strokes.drawings.sent.talks-opened.smokes
     more("ph", () => window.Photo && Photo.hb ? Photo.hb() : null);   // Dec 22: her photos: flashes . saved . failed . shown . last failure
     return "&fc=" + encodeURIComponent(hbPairs(fc)) + "&tk=" + encodeURIComponent(hbPairs(tk));

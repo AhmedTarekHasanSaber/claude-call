@@ -37,7 +37,8 @@ function java(LINE) {
         const h = String(e.data).split('\n'); let o; X.line.push(h[1] + ' ' + h[2] + (h[5] ? ' ' + h[5] : ''));
         try {
           if (LINE === 'broken' || window.__dead) throw new Error('no runtime');
-          if (h[1] === 'load') { await load(h[2]); o = 'ok'; }
+          if (h[1] === 'load') { if (window.__nomem && /^room-/.test(h[2])) throw new Error('err: memory 120'); await load(h[2]); o = 'ok'; }
+          else if (h[1] === 'free') { delete S[h[2]]; o = 'ok'; }
           else {
             const s = atob(h[6]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
             const d = h[5] === 'f32' ? new Float32Array(u.buffer) : Float32Array.from(u, (x) => h[5] === 'u8n' ? x / 255 : x);
@@ -99,6 +100,10 @@ const parts = {
     await page.waitForFunction(() => Faces.S.hand.ready, null, { timeout: 40000 }).catch(() => {});
     const h = await page.evaluate(async () => { const r = await Faces.handsOnce(); return { why: r && r.why, off: Faces.S.hand.off, page: !!window.HandsCore && !window.FacesModels, line: window.__onnx.line.some((x) => /run hand-palm.onnx u8n/.test(x)) }; });
     check(h.why && !h.off && h.page && h.line, 'and his hands: ' + JSON.stringify(h));
+    // build 97: the map of her room goes the same way, loaded for a game and given back after it; with no memory to spare it says so, and her other models don't notice
+    const m = await page.evaluate(async () => { const X = window.__onnx, a = await Faces.room(), b = await Faces.room(); await Faces.roomFree(); const l = X.line.filter((x) => /room-/.test(x)).join('|'), c = await Faces.room(); await Faces.roomFree(); window.__nomem = true; let why = ''; try { await Faces.room(); } catch (e) { why = String(e.message || e); } window.__nomem = false; const k = Faces.S.checks; await new Promise((ok) => setTimeout(ok, 2500));
+      return { n: [a.label.length, a.score.length, a.person.length].join(), load: [a.load, b.load, c.load], l, why, st: Faces.state, ort: Faces.S.ort, lines: Faces.S.line.n, goes: Faces.S.checks > k, off: Faces.S.hand.off }; });
+    check(m.n === '3072,3072,3072' && m.load[1] < 30 && m.load[2] > m.load[1] && /^load room-w8\.onnx\|run room-w8\.onnx u8\|run room-w8\.onnx u8\|free room-w8\.onnx$/.test(m.l), 'the map of her room, loaded once and given back: ' + JSON.stringify(m)); check(/memory 120/.test(m.why) && m.st === 'on' && m.ort === 'line' && m.lines === 0 && m.goes && !m.off, 'no memory for it: said, and the looks at faces go on: ' + JSON.stringify(m));
     fails.push(...errs); await page.close();
   },
   /** build 92 (Dec 24, 10:04 to 10:56: her worker went silent and the page asked the models itself, standing still half a second at every look, till he closed her): a line
@@ -110,9 +115,18 @@ const parts = {
     // one question lost: the worker lives, nothing is made anew
     await page.evaluate(() => { Faces.S.askMs = 2500; window.__w[0].drop = 'check'; }); await page.waitForFunction(() => window.__lost === 1, null, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(6000);
     const a = await now(); check(a.n === 0 && a.workers === 1 && a.asked === 1 && a.st === 'on', 'one question lost: her worker says it is there, and goes on: ' + JSON.stringify(a));
+    // build 97: hide and seek is on: the map of her room was loaded by a worker that is gone in a moment, and Java still holds it
+    const m0 = await page.evaluate(async () => { const r = await Faces.room(); return r && r.label.length; });
     // the worker goes silent
     const t0 = Date.now(); await page.evaluate(() => { window.__still = 0; let l = performance.now(); window.__iv = setInterval(() => { const d = performance.now() - l; l = performance.now(); window.__still = Math.max(window.__still, Math.round(d)); }, 20); window.__w[0].mute = true; });
     const s = await goes('silent: a new worker on a new line, the looks and the hands go on', 1), ms = Date.now() - t0; check(s.workers === 2 && s.asked === 2 && /silent/.test(s.err) && s.says === 'line.1' && ms < 24000, 'within a few seconds (' + ms + ' ms), and her report says so: ' + s.says + ', ' + s.err);
+    const f = await page.evaluate(async () => { await Faces.roomFree(); return window.__onnx.line.filter((x) => /room-/.test(x)).join('|'); }); check(m0 === 3072 && f === 'free room-w8.onnx', 'the map of her room is given back whoever loaded it: ' + f);
+    // … given back while the look's picture is still being made (a slow tablet): the word to give it back waits for that look, so nothing stays loaded; and a round that begins meanwhile keeps the map
+    const g = await page.evaluate(async () => {
+      const real = window.createImageBitmap, X = window.__onnx, rooms = (n) => X.line.filter((x) => /room-/.test(x)).slice(n).join('|'); window.createImageBitmap = (...a) => new Promise((ok, no) => setTimeout(() => real(...a).then(ok, no), 150));
+      const a = Faces.room(), b = Faces.roomFree(), r = await a; await b; const one = rooms(1), n = X.line.filter((x) => /room-/.test(x)).length;
+      const c = Faces.room(), d = Faces.roomFree(), e = Faces.room(); await c; await d; await e; const two = rooms(n); await Faces.roomFree(); window.createImageBitmap = real; return [r.label.length, one, two, rooms(n)];
+    }); check(g[0] === 3072 && /^load \S+\|run \S+ u8\|free \S+$/.test(g[1]), 'given back while it was still loading: ' + g.slice(0, 2)); check(/^load \S+\|run \S+ u8\|run \S+ u8$/.test(g[2]) && g[3] === g[2] + '|free room-w8.onnx', 'another round began meanwhile: it keeps the map till its own end: ' + g.slice(2).join(' … '));
     const e = await page.evaluate(async () => { const e = await FacesSpot(new Float32Array(1280 * 12), true); return e.length + '/' + e.filter(Boolean).length; }); check(e === '12/3', 'the sound of her name too: ' + e);
     // Java can't run them for a while: new lines later and later, never the page
     await page.evaluate(() => { Faces.S.line.rest = [300, 1200, 2500, 2500, 2500]; window.__dead = true; }); await page.waitForFunction(() => Faces.S.line.n >= 4, null, { timeout: 40000 }).catch(() => {});

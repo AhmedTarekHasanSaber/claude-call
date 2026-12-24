@@ -68,6 +68,12 @@
         const n = Math.min(60, job.still) * 1000, F = window.Faces && Faces.S; await sleep(n); Object.assign(out, page()); if (!F) return out;
         F.holdTill = Date.now() + n + 1500; await sleep(1000); const e = meter(); await sleep(n - 1000); out.none = e(); F.holdTill = 0; return out;
       }
+      if (job.room) {   // build 97 (hide and seek): the map of her room: how long one look at it takes here, what the page does meanwhile, and which things she knows in it (their names and how much of the picture they fill; no picture of it goes anywhere)
+        const F = window.Faces, K = (window.FaridaSeek && FaridaSeek.KIND) || {}, o = out.room = { load: -1, ms: [], things: {}, people: 0, err: "" }; let r = null;
+        for (let i = 0; i < Math.min(8, job.room); i++) { const a = now(); try { r = F && F.room ? await F.room() : null; } catch (e) { o.err = String((e && e.message) || e).slice(0, 80); break; } if (!r) { o.err = "no camera"; break; } if (o.load < 0) o.load = Math.round(r.load || 0); o.ms.push([Math.round(r.ms), since(a)]); await sleep(900); }
+        if (r && r.label) for (let i = 0; i < r.label.length; i++) { if (r.person[i] > .5) o.people++; const k = K[r.label[i]]; if (k) o.things[k] = (o.things[k] || 0) + 1; }
+        if (F && F.roomFree) F.roomFree(); return Object.assign(out, page());
+      }
       const ways = async (a, b) => {
         for (let i = 0; i < 8; i++) { a.push(await ms(() => t.nasGet("farida/hb", 8000))); await sleep(150); }
         for (let i = 0; i < 6; i++) { b.push(await ms(() => fetch("https://generativelanguage.googleapis.com/", { method: "HEAD", mode: "no-cors", cache: "no-store" }))); await sleep(150); }

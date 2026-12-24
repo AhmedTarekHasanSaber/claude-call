@@ -53,7 +53,7 @@ function nativeOrt() {
 // build 76 (Dec 23): THE MODELS' OWN LINE: the same Android runtime, asked from THIS worker over a message port Java gave the page (Onnx.java
 // line). Asked by the page itself (nativeOrt), every look held the whole page still till its answer came: her ears, her answers and her voice
 // waited behind each face and hand, twice a second. Pictures go as bytes (what they are), the rest as float32.
-const PACK = { "yunet.onnx": "u8", "sface.onnx": "u8", "hand-palm.onnx": "u8n", "hand-landmark.onnx": "u8n" };
+const PACK = { "yunet.onnx": "u8", "sface.onnx": "u8", "hand-palm.onnx": "u8n", "hand-landmark.onnx": "u8n", "room-w8.onnx": "u8" };
 function b64u(u) { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
 function lineOrt(port) {
   const wait = {}; let seq = 0;
@@ -66,10 +66,10 @@ function lineOrt(port) {
     port.postMessage(id + "\n" + op + "\n" + name + (rest ? "\n" + rest : ""));
   });
   function Tensor(type, data, dims) { this.type = type; this.data = data instanceof Float32Array ? data : new Float32Array(data); this.dims = dims; }
-  return { native: true, line: true, Tensor, env: { wasm: {} },
+  return { native: true, line: true, Tensor, env: { wasm: {} }, drop: (name) => ask("free", name, "", 20000),   // (loaded by a worker that is gone: its name is enough)
     InferenceSession: { create: async (name) => {
       name = String(name); await ask("load", name, "", 60000);
-      return { run: async (feeds) => {
+      return { release: () => ask("free", name, "", 20000), run: async (feeds) => {
         const k = Object.keys(feeds)[0], t = feeds[k], how = PACK[name] || "f32", d = t.data; let b;
         if (how === "f32") b = b64f(d);
         else { const u = new Uint8ClampedArray(d.length), m = how === "u8n" ? 255 : 1; for (let i = 0; i < u.length; i++) u[i] = d[i] * m; b = b64u(u); }
@@ -228,6 +228,18 @@ async function spotFeed(m) {
   return out;
 }
 
+/** build 97 (Dec 24, he said «الكاميرا شغاله و بترصد الاطفال فين استخبوا»): what stands where in the room, while a game of hide and seek is on (seek.js): one frame → 48 x 64 cells, each with the thing
+ *  that is there (ADE20K's number), how sure, and how much of a person. EfficientViT-Seg-B1 (Apache-2.0). Loaded when the game begins and let go after it: 90 MB of a tablet that has 480 to spare */
+let roomNet = null, roomJob = null;
+async function roomLook(m) {
+  const t0 = performance.now(), w = 512, h = 384, n = w * h; if (!roomNet) { roomJob = roomJob || ort.InferenceSession.create(await model(m.base || handBase, "room-w8.onnx"), opts()); try { roomNet = await roomJob; } finally { roomJob = null; } }
+  const load = Math.round(performance.now() - t0), p = m.bm ? pixels(m.bm, w, h) : new Uint8ClampedArray(m.full), x = new Float32Array(3 * n); if (m.bm) try { m.bm.close(); } catch (e) {}
+  for (let i = 0, j = 0; i < n; i++, j += 4) { x[i] = p[j]; x[n + i] = p[j + 1]; x[2 * n + i] = p[j + 2]; }
+  const t1 = performance.now(), r = await roomNet.run({ img: new ort.Tensor("float32", x, [1, 3, h, w]) });
+  return { label: r.label.data, score: r.score.data, person: r.person.data, load, ms: Math.round(performance.now() - t1) };
+}
+async function roomFree() { if (roomJob) try { await roomJob; } catch (e) {} const s = roomNet; roomNet = null; if (s && s.release) await s.release(); else if (self.ort && self.ort.drop) await self.ort.drop("room-w8.onnx"); }
+
 async function handle(m, reply) {
   try {
     if (m.op === "init") { handBase = m.base; const w = await init(m.base, m.ort, m.port); reply({ op: "ready", ort: w, simd: w === "native" || w === "line" ? false : simd(), pics: w === "line" && canPics() }); return; }
@@ -236,6 +248,8 @@ async function handle(m, reply) {
     if (m.op === "hands-init") { await loadHands(m.base || handBase); reply({ op: "result", id: m.id }); return; }
     if (m.op === "spot") { const e = await spotFeed(m); reply({ op: "result", id: m.id, emb: e }); return; }
     if (m.op === "shush") { const r = await shushCheck(m); reply({ op: "result", id: m.id, shush: r }); return; }
+    if (m.op === "room") { const r = await roomLook(m); reply({ op: "result", id: m.id, room: r }); return; }
+    if (m.op === "room-free") { await roomFree(); reply({ op: "result", id: m.id }); return; }
     if (m.op === "check") { const r = await check(m); reply({ op: "result", id: m.id, faces: r.faces, ms: r.ms }); return; }
   } catch (err) { reply({ op: "error", id: m.id, error: String((err && err.message) || err).slice(0, 200) }); }
 }

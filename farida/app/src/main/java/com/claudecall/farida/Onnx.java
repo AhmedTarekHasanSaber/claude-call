@@ -48,6 +48,11 @@ final class Onnx {
             if (!l.tryLock(6, java.util.concurrent.TimeUnit.SECONDS)) return "err: its load hangs"; k = l;
             if (S.containsKey(name)) return ok(S.get(name));
             synchronized (Onnx.class) { if (env == null) env = OrtEnvironment.getEnvironment(); }
+            final boolean guest = name.startsWith("room-");   // build 97: the map of the room is there for a game only (hide and seek)
+            if (guest) {   // 90 MB and more: not when the tablet has none to spare (Android would close what lies behind her, then herself)
+                android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo(); ((android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(mi);
+                long mb = (mi.availMem - mi.threshold) >> 20; if (mi.lowMemory || mb < 250) { Diag.add("onnx " + name + ": not loaded, " + mb + " MB to spare"); return "err: memory " + mb; }
+            }
             byte[] m;
             try (InputStream in = c.getAssets().open("vendor/" + name)) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n;
@@ -58,6 +63,7 @@ final class Onnx {
             so.setIntraOpNumThreads(name.startsWith("oww-") ? 1 : 2);   // her name's two are tiny
             try { so.addConfigEntry("session.intra_op.allow_spinning", "0"); } catch (Throwable ignored) { }   // build 76: they run beside the page now: a waiting thread sleeps
             so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+            if (guest) { so.setCPUArenaAllocator(false); so.setMemoryPatternOptimization(false); }   // what a look needs is given back after it (94 MB, not 120)
             OrtSession s = env.createSession(m, so);
             S.put(name, s);
             return ok(s);
@@ -65,6 +71,13 @@ final class Onnx {
             Diag.add("onnx load " + name + ": " + t);
             return "err: " + t.getClass().getSimpleName() + " " + t.getMessage();
         } finally { if (k != null) k.unlock(); }
+    }
+
+    /** build 97: a guest model goes when its game is over. On the thread that runs it (line: «looks»), so never under a look that is on */
+    static String free(String name) {
+        if (!String.valueOf(name).startsWith("room-")) return "err: name";
+        OrtSession s = S.remove(name); if (s != null) try { s.close(); } catch (Throwable t) { Diag.add("onnx free " + name + ": " + t); }
+        return "ok";
     }
 
     private static String ok(OrtSession s) throws Exception {
@@ -109,7 +122,7 @@ final class Onnx {
                 (k == 1 ? sounds : looks).execute(() -> {
                     if (nth != lines) return;
                     final long t0 = android.os.SystemClock.elapsedRealtime(); since.set(k, t0);
-                    String o; try { o = h[1].equals("load") ? loaded(load(c, h[2])) : run(h); } catch (Throwable x) { o = "err\n" + x.getClass().getSimpleName() + " " + x.getMessage(); }
+                    String o; try { o = h[1].equals("load") ? loaded(load(c, h[2])) : h[1].equals("free") ? loaded(free(h[2])) : run(h); } catch (Throwable x) { o = "err\n" + x.getClass().getSimpleName() + " " + x.getMessage(); }
                     since.compareAndSet(k, t0, 0);
                     final String out = h[0] + "\n" + o;
                     ui.post(() -> { try { port.postMessage(new WebMessage(out)); } catch (Throwable x) { /* the page is gone */ } });

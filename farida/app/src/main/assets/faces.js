@@ -896,9 +896,9 @@
   function ask(msg, transfer) {
     return new Promise((ok, no) => {
       if (!S.worker) return no(new Error("no models"));
-      const id = ++S.seq, lane = msg.op === "spot" ? "snd" : "see"; msg.id = id;
+      const id = ++S.seq, lane = msg.op === "spot" ? "snd" : /^room/.test(msg.op) ? "room" : "see"; msg.id = id;
       // build 76: three in a row that Java didn't answer (what she sees and her name's sound, each on its own) = the line is no good: in the page
-      const bad = (why) => { if (ORT === "line" && (S.late[lane] = (S.late[lane] || 0) + 1) >= 3) lineOff(why); };
+      const bad = (why) => { if (ORT === "line" && lane !== "room" && (S.late[lane] = (S.late[lane] || 0) + 1) >= 3) lineOff(why); };
       const at = performance.now(), took = S.took[lane] || (S.took[lane] = []);   // build 94: how long the ones before took, for the line that says that it stopped
       const t = setTimeout(() => { delete S.wait[id]; no(new Error("worker timeout")); bad("stopped answering " + msg.op + " (before: " + (took.join(" ") || "-") + " ms; " + Object.keys(S.wait).length + " wait)"); alive(); }, S.askMs);
       S.wait[id] = (m) => { clearTimeout(t); if (m.op !== "error") { S.late[lane] = 0; took.push(Math.round(performance.now() - at)); if (took.length > 6) took.shift(); return ok(m); } no(new Error(m.error)); if (/^line /.test(m.error)) bad(m.error); };
@@ -996,6 +996,21 @@
     hctx.drawImage(v, 0, 0, fw, fh); const full = hctx.getImageData(0, 0, fw, fh).data.buffer;
     return ask({ op: "shush", full, fw, fh, faces, base: BASE }, [full]);
   }
+  /** build 97 (seek.js): what stands where in her room now, from her front camera: {label, score, person: 48 x 64 each, ms, load, at: when the picture was taken (performance.now())} or null.
+   *  Nothing of it is kept, and no picture leaves the tablet */
+  const rbig = document.createElement("canvas"); let roomOn = null, roomN = 0;   // the look that is on now, and how many there were
+  function room() { roomN++; const p = roomOn = room1(), off = () => { if (roomOn === p) roomOn = null; }; p.then(off, off); return p; }
+  async function room1() {
+    const v = window.Senses && Senses.video; if (S.inPage) return null;   // (the models are in the page itself: she would stand still for every look. The game goes on by what moves)
+    if (S.state !== "on" || !v || v.readyState < 2 || !v.videoWidth) return null;
+    const at = performance.now(), bm = await frameBm(v); let r;
+    if (bm) r = await ask({ op: "room", bm, base: BASE }, [bm]);
+    else { rbig.width = 512; rbig.height = 384; const c = rbig.getContext("2d", { willReadFrequently: true }); c.drawImage(v, 0, 0, 512, 384); const full = c.getImageData(0, 0, 512, 384).data.buffer; r = await ask({ op: "room", full, base: BASE }, [full]); }
+    return Object.assign(r.room, { at });
+  }
+  /** the map is given back: after the look that is on (its picture is still being made: the word to give it back came to the worker first, and the map was loaded after it and stayed); not when
+   *  another look was asked for meanwhile (another round: it is given back after that one) */
+  async function roomFree() { const n = roomN; if (roomOn) try { await roomOn; } catch (e) {} if (n === roomN && S.state === "on") await ask({ op: "room-free" }).catch(() => {}); }
   /** night 1 (rps.js): one look at his hands now, whatever else is going on → the worker's answer ({rps, thumb, …}) or
    *  null (no camera / no hand models / busy too long). Nothing is kept. */
   async function handsOnce() {
@@ -1198,7 +1213,7 @@
     inject(list) { process(list || [], Date.now()); },
     mergeUnknowns, greetWhen,
     /** tests: one hand check as the tick would do it (a fake worker answer) */
-    shushTick, handsOnce,
+    shushTick, handsOnce, room, roomFree,
     /** tests / checking her on the tablet: a picture (img / canvas) through the real models, without acting on it */
     look(src, embed) { return look(src, src.naturalWidth || src.width, src.naturalHeight || src.height, embed == null ? 4 : embed); },
     get state() { return S.state; }, get people() { return S.people; }, get here() { return S.tracks.length; },
