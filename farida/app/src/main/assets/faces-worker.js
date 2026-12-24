@@ -231,6 +231,7 @@ async function spotFeed(m) {
 async function handle(m, reply) {
   try {
     if (m.op === "init") { handBase = m.base; const w = await init(m.base, m.ort, m.port); reply({ op: "ready", ort: w, simd: w === "native" || w === "line" ? false : simd(), pics: w === "line" && canPics() }); return; }
+    if (m.op === "ping") { reply({ op: "result", id: m.id }); return; }   // build 92: «are you there?»
     if (m.op === "same") { reply({ op: "result", id: m.id, same: same(m) }); return; }
     if (m.op === "hands-init") { await loadHands(m.base || handBase); reply({ op: "result", id: m.id }); return; }
     if (m.op === "spot") { const e = await spotFeed(m); reply({ op: "result", id: m.id, emb: e }); return; }

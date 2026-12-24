@@ -23,6 +23,8 @@ function java(LINE) {
   }
   const X = window.__onnx = { loads: [], runs: 0, asked: 0 }, busy = (ms) => { const t = performance.now(); while (performance.now() - t < ms); };
   const load = async (name) => { const o = await ortWeb(); if (!S[name]) S[name] = await o.InferenceSession.create(new Uint8Array(await (await fetch('vendor/' + name)).arrayBuffer())); X.loads.push(name); };
+  // build 92: every worker of hers can go silent (mute), or lose one question (drop)
+  const W0 = window.Worker; window.__w = []; window.Worker = class extends W0 { constructor(u, o) { super(u, o); if (/faces-worker/.test(u)) window.__w.push(this); } postMessage(m, t) { if (this.mute || (this.drop && this.drop === (m && m.op))) { this.drop = 0; window.__lost = (window.__lost || 0) + 1; return; } return super.postMessage(m, t); } };
   window.FaridaNative = {
     version: () => 76, cams: () => {}, update: () => {}, owner: () => false, brightness: () => {}, log: () => {}, audioMode: () => {},
     nasPost: (id, p, json) => { fetch('nas/' + p, { method: p === 'farida/people' ? 'PUT' : 'POST', body: json }).then(async (r) => window.__nasCb(id, r.status, await r.text())); },
@@ -96,12 +98,35 @@ const parts = {
     await page.waitForFunction(() => Faces.S.hand.ready, null, { timeout: 40000 }).catch(() => {});
     const h = await page.evaluate(async () => { const r = await Faces.handsOnce(); return { why: r && r.why, off: Faces.S.hand.off, page: !!window.HandsCore && !window.FacesModels, line: window.__onnx.line.some((x) => /run hand-palm.onnx u8n/.test(x)) }; });
     check(h.why && !h.off && h.page && h.line, 'and his hands: ' + JSON.stringify(h));
-    // the line stops answering in the middle: in the page, by itself
-    await page.evaluate(() => { window.__dead = true; Faces.S.late = { see: 1 }; const l = Faces.S.wait; window.__left = Object.keys(l).length; });
-    await page.waitForFunction(() => Faces.S.ort === 'native' && Faces.state === 'on', null, { timeout: 40000 }).catch(() => {});
-    check(await page.evaluate(() => /no runtime/.test(Faces.S.lineErr) && !Object.keys(Faces.S.wait).length), 'three in a row that Java could not run, and nothing waits on: ' + await page.evaluate(() => Faces.S.lineErr + ' ' + JSON.stringify(Faces.S.late)));
-    const c1 = await page.evaluate(() => Faces.S.checks); await page.waitForTimeout(2500); check(await page.evaluate((c) => Faces.S.checks > c && !Faces.S.hand.off, c1), 'the looks go on in the page, his hands too');
-    check(await page.evaluate(() => Faces.S.ort === 'native' && Faces.state === 'on' && Faces.status().page === 1), 'the line stopped answering: the models in the page, as before: ' + await page.evaluate(() => Faces.S.lineErr + ' ' + Faces.S.ort + ' ' + Faces.state));
+    fails.push(...errs); await page.close();
+  },
+  /** build 92 (Dec 24, 10:04 to 10:56: her worker went silent and the page asked the models itself, standing still half a second at every look, till he closed her): a line
+   *  that worked and breaks is made anew, by itself, and the page never does its work */
+  async anew(b) {
+    const { page, errs } = await open(b, 'ok'); await on(page); await page.waitForFunction(() => Faces.S.hand.ready && Faces.S.checks > 2, null, { timeout: 60000 }).catch(() => {});
+    const now = () => page.evaluate(() => ({ st: Faces.state, ort: Faces.S.ort, says: Faces.status().ort, inPage: !!Faces.S.inPage, models: !!window.FacesModels, n: Faces.S.line.n, workers: window.__w.length, asked: window.__onnx.asked, checks: Faces.S.checks, err: Faces.S.lineErr, left: Object.keys(Faces.S.wait).length, hands: Faces.S.hand.ready, off: Faces.S.hand.off, pics: Faces.S.pics }));
+    const goes = async (what, n) => { await page.waitForFunction((n) => Faces.state === 'on' && Faces.S.line.n === n && Faces.S.hand.ready, n, { timeout: 40000 }).catch(() => {}); const a = await now(); await page.waitForFunction((c) => Faces.S.checks > c + 2, a.checks, { timeout: 12000 }).catch(() => {}); const z = await now(); check(a.st === 'on' && a.ort === 'line' && !a.inPage && !a.models && a.n === n && z.checks > a.checks && z.hands && !z.off, what + ': ' + JSON.stringify(z)); return z; };
+    // one question lost: the worker lives, nothing is made anew
+    await page.evaluate(() => { Faces.S.askMs = 2500; window.__w[0].drop = 'check'; }); await page.waitForFunction(() => window.__lost === 1, null, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(6000);
+    const a = await now(); check(a.n === 0 && a.workers === 1 && a.asked === 1 && a.st === 'on', 'one question lost: her worker says it is there, and goes on: ' + JSON.stringify(a));
+    // the worker goes silent
+    const t0 = Date.now(); await page.evaluate(() => { window.__still = 0; let l = performance.now(); window.__iv = setInterval(() => { const d = performance.now() - l; l = performance.now(); window.__still = Math.max(window.__still, Math.round(d)); }, 20); window.__w[0].mute = true; });
+    const s = await goes('silent: a new worker on a new line, the looks and the hands go on', 1), ms = Date.now() - t0; check(s.workers === 2 && s.asked === 2 && /silent/.test(s.err) && s.says === 'line.1' && ms < 24000, 'within a few seconds (' + ms + ' ms), and her report says so: ' + s.says + ', ' + s.err);
+    const e = await page.evaluate(async () => { const e = await FacesSpot(new Float32Array(1280 * 12), true); return e.length + '/' + e.filter(Boolean).length; }); check(e === '12/3', 'the sound of her name too: ' + e);
+    // Java can't run them for a while: new lines later and later, never the page
+    await page.evaluate(() => { Faces.S.line.rest = [300, 1200, 2500, 2500, 2500]; window.__dead = true; }); await page.waitForFunction(() => Faces.S.line.n >= 4, null, { timeout: 40000 }).catch(() => {});
+    const d = await now(); check(d.n >= 4 && !d.inPage && !d.models && d.left <= 1 && /no runtime/.test(d.err), 'no runtime for a while: asked again and again, nothing of it in the page: ' + JSON.stringify(d));
+    await page.evaluate(() => { window.__dead = false; }); await page.waitForFunction(() => Faces.state === 'on', null, { timeout: 40000 }).catch(() => {}); const n = await page.evaluate(() => Faces.S.line.n), z = await goes('and back by itself', n); check(z.pics === 'no', 'after the second break no pictures any more (they may be what silences it): ' + z.pics);
+    // four questions waiting when it breaks: one break, one rest, and none of them waits on or counts against the next line
+    const q4 = await page.evaluate(async () => {
+      const L = Faces.S.line, n = L.n; L.rest = [400]; L.row = 0; Faces.S.askMs = 60000; window.__w[window.__w.length - 1].mute = true; const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'testpics/p1-a.jpg'; });
+      const w = [0, 1, 2, 3].map(() => Faces.look(img).then(() => 'answered', (e) => e.message)); await new Promise((k) => setTimeout(k, 300)); const waiting = Object.keys(Faces.S.wait).length; window.__w[window.__w.length - 1].onerror({ message: 'broken' }); const r = await Promise.all(w); Faces.S.askMs = 2500;
+      return { waiting, n: L.n - n, row: L.row, late: JSON.stringify(Faces.S.late), r: Array.from(new Set(r)).join('|') };
+    });
+    check(q4.waiting >= 4 && q4.n === 1 && q4.row === 1 && q4.late === '{}' && q4.r === 'her line is off', 'four questions waiting when it breaks: ' + JSON.stringify(q4)); await goes('and the next line works', await page.evaluate(() => Faces.S.line.n));
+    // nobody can be looked at for a while: nobody is taken for being there
+    const h = await page.evaluate(async () => { Faces.S.line.rest = [60000]; Faces.S.line.row = 0; Faces.S.tracks.push({ id: 991, box: { x: 1, y: 1, w: 50, h: 50 }, first: Date.now(), last: Date.now(), seen: Date.now(), at: Date.now() }); window.__w[window.__w.length - 1].mute = true; await new Promise((k) => setTimeout(k, 21000)); return [Faces.state, Faces.S.tracks.length]; });
+    check(h.join() === 'loading,0', 'no line for long: nobody is taken for being in front of her: ' + h.join());
     fails.push(...errs); await page.close();
   },
   /** what it is for: with models as slow as the tablet's the page asked by the bridge stands still, over the line it doesn't */
@@ -123,6 +148,11 @@ const parts = {
     const { page, errs } = await open(b, 'broken'); await on(page);
     const r = await page.evaluate(() => ({ st: Faces.state, ort: Faces.S.ort, page: Faces.status().page, why: Faces.S.lineErr, guard: localStorage.getItem('ortTry') }));
     check(r.st === 'on' && r.ort === 'native' && r.page === 1 && /no runtime/.test(r.why) && !r.guard, 'a line that fails: in the page at once: ' + JSON.stringify(r));
+    // build 92: seldom then (every look holds the page), hardly in a talk, and a line is asked for again
+    const pace = async (talk) => { await page.evaluate((t) => { window.__keep = Talk.S.state; Talk.S.state = t ? 'open' : 'idle'; Senses.seenAt = performance.now(); window.__seen = setInterval(() => { Senses.seenAt = performance.now(); }, 200); }, talk); await page.waitForTimeout(500); const c = await page.evaluate(() => Faces.S.checks); await page.waitForTimeout(6000); return page.evaluate((c) => { clearInterval(window.__seen); Talk.S.state = window.__keep; return Faces.S.checks - c; }, c); };
+    const p0 = await pace(false), p1 = await pace(true); check(p0 >= 2 && p0 <= 5 && p1 <= 1, 'the looks in the page: ' + p0 + ' in 6 s, in a talk ' + p1);
+    const back = await page.evaluate(async () => { Talk.S.state = 'open'; const no = Faces.S.line.again(); Talk.S.state = 'idle'; const none = Faces.S.line.again(); await new Promise((k) => setTimeout(k, 2500)); return [no, none, Faces.S.ort, !!Faces.S.inPage]; }); await on(page);
+    check(back.join() === 'false,true,native,true', 'a line asked for again (not in a talk), still none: the page goes on: ' + back.join());
     const asked = async (g) => { await page.evaluate((g) => localStorage.setItem('ortTry', JSON.stringify(g)), g); await page.reload(); await on(page); return page.evaluate(() => (window.__onnx.asked ? 'line' : 'page') + ' ' + Faces.S.ort + ' ' + Faces.state); };
     const l = [await asked({ m: 'line', at: Date.now(), n: 1 }), await asked({ m: 'line', at: Date.now(), n: 2 }), await asked({ m: 'line', at: Date.now() - 7 * 3600000, n: 2 })];
     check(l.join() === 'line native on,page native on,line native on', 'closed while it was loading once: tried again; twice: in the page, for 6 h: ' + l.join());

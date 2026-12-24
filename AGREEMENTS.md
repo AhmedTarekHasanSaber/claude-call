@@ -2163,6 +2163,16 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
          At a processor held back 7 times: 220-460 ms -> 20-36. Her log says «ready: N word rules in … ms»; rules that still hold her page for more than 0.12 s leave the mark `rules-<ms>` in the talk. A new list of long patterns belongs in ready.js.
       Fable read 1 and 2 before they went out (8 points, all mended; the worst: «فريدة غني» would have got «أيوه؟» and no song). Heartbeat `sng` = sung to the end . begun . asked by voice; in `house farida talks`: `sing`, `kept`, `end-name`, `no-sing`, and
       tools with their names (`tool-play.song`). Tests: `songs_test.js`, `sing_test.js`, `songs_ui.js`, `singtalk_ui.js`, `scribe_test.js`, `ready_test.js`, `farida/tools/songs/test_songs.py`.
+    24.70 (versionCode 92, Dec 24): A MODELS' LINE THAT GOES SILENT IS MADE ANEW, NEVER RUN IN THE PAGE. His own words for what it does: «فريده تابلت بترد ببطئ», «للرد لسه بطئ». Found in the real talks' marks of that morning: at 10:04:03
+      her worker (`faces-worker.js`: faces, hands, the sound of her name) went silent on 90, and the page, by a rule of build 76, asked the models itself from then on: it stood still 0.4 to 1.1 s about twice a second (`stall-` marks) for 53 minutes, till
+      he tapped her build number and closed her (10:56:49). After the start: not one stop.
+      · A line that has worked once and breaks = a new worker on a new line, by itself: after 0.3 s, then 3 s, 30 s, 2 min, 5 min (breaks in a row; one that worked for ten minutes starts over); from the second one on the camera's frames go as bytes, not as pictures (they may be what
+        silences it). The page never does its work: while there is no line she only doesn't know who is there, and after 12 s nobody is taken for being in front of her.
+      · A question with no answer in 15 s: `ping`; no word in 2.5 s = silent, a new line now (three silences in a row took 45 s and more). A page that was asleep a while finds its worker well.
+      · A line that never came at a start is still replaced by the page itself, but seldom (a look every 1.5 s, 8 s in a talk, no sound of her name) and a line is asked for again every ten minutes that nobody talks.
+      · Java (`Onnx.line`): a thread that hangs in one question for 8 s is left behind, what an older line still had to ask is dropped.
+      · Fable read it before it went out (5 points, all mended: the rests fell back by themselves, a load that hangs held every new line, one break counted twice with several questions waiting, a worker with no watchdog, the guard of a crash written for models that run already).
+      · To see it: `house farida logs` («models line 1: … (pictures yes, N looks)») and the faces' line («models ok line.1» = made anew once in this run). Test: `line_ui.js` `anew`.
     24.64 (versionCode 86, the night of Dec 23-24): THE MISTAKES OF YESTERDAY'S REAL TALKS (all 53 of them were read, as he asked: «لازم تقرا كل محادثه باستمرار … لتحسين رد المودل»).
       a) «نادي على … بصوت عالي» (six times at 15:52: refused, or she asked who calls): she calls out, an exact line, in one of three ways; «تاني» / «مجاش» = the same one, another way; «… وقوليله العشا جاهز» has
          the message in it. `sure.js` `callOut`, `talk.js` `beside()` (`u.exact`). Silent = one written line that says how her voice comes back.

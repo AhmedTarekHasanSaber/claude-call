@@ -32,11 +32,22 @@ final class Onnx {
     private static volatile OrtEnvironment env;
     private static final Map<String, OrtSession> S = new java.util.concurrent.ConcurrentHashMap<>();   // read with no lock: her name's sound never waits for a hand model that loads
 
-    static synchronized String load(Context c, String name) {
+    /** one that is loaded is answered with no lock (build 92: a load that hangs doesn't stop a new line) */
+    static String load(Context c, String name) {
+        OrtSession s = S.get(String.valueOf(name)); if (s == null) return load1(c, name);
+        try { return ok(s); } catch (Throwable t) { return "err: " + t.getClass().getSimpleName() + " " + t.getMessage(); }
+    }
+
+    private static final Map<String, java.util.concurrent.locks.ReentrantLock> L = new java.util.concurrent.ConcurrentHashMap<>();   // one at a time for each model; who waits 6 s behind a load that hangs is told so, and doesn't hang too
+
+    private static String load1(Context c, String name) {
+        java.util.concurrent.locks.ReentrantLock k = null;
         try {
             if (!name.matches("[a-z0-9-]+\\.onnx")) return "err: name";
+            final java.util.concurrent.locks.ReentrantLock l = L.computeIfAbsent(name, x -> new java.util.concurrent.locks.ReentrantLock());
+            if (!l.tryLock(6, java.util.concurrent.TimeUnit.SECONDS)) return "err: its load hangs"; k = l;
             if (S.containsKey(name)) return ok(S.get(name));
-            if (env == null) env = OrtEnvironment.getEnvironment();
+            synchronized (Onnx.class) { if (env == null) env = OrtEnvironment.getEnvironment(); }
             byte[] m;
             try (InputStream in = c.getAssets().open("vendor/" + name)) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n;
@@ -53,7 +64,7 @@ final class Onnx {
         } catch (Throwable t) {
             Diag.add("onnx load " + name + ": " + t);
             return "err: " + t.getClass().getSimpleName() + " " + t.getMessage();
-        }
+        } finally { if (k != null) k.unlock(); }
     }
 
     private static String ok(OrtSession s) throws Exception {
@@ -72,6 +83,10 @@ final class Onnx {
     private static HandlerThread line;
     private static ExecutorService looks, sounds;
     private static WebMessagePort mine;
+    // build 92 (Dec 24): the page asks for a new line when the old one went silent: its questions still waiting are dropped, and a thread that has hung in one for long is left behind
+    private static volatile int lines;
+    private static int left;   // threads left behind: a few at most, then she stays without a line (a thread each five minutes for ever would be a leak)
+    private static final java.util.concurrent.atomic.AtomicLongArray since = new java.util.concurrent.atomic.AtomicLongArray(2);   // looks, sounds: when the one it is at began (0 = free)
 
     private static ExecutorService one(final String name, final int nice) {
         return Executors.newSingleThreadExecutor(r -> new Thread(() -> { try { android.os.Process.setThreadPriority(nice); } catch (Throwable ignored) { } r.run(); }, name));
@@ -80,6 +95,9 @@ final class Onnx {
     /** on Android's own thread: a new line for this page (the old one, if any, closes) */
     static void line(WebView w, String origin) {
         if (line == null) { line = new HandlerThread("models-line"); line.start(); looks = one("models-looks", 4); sounds = one("models-sounds", 0); }
+        final int nth = ++lines; final long t = android.os.SystemClock.elapsedRealtime(), l = since.get(0), q = since.get(1);
+        if (l != 0 && t - l > 8000 && left < 8) { left++; Diag.add("models line " + nth + ": a look hung for " + (t - l) / 1000 + " s, a new thread"); looks.shutdown(); looks = one("models-looks", 4); since.set(0, 0); }
+        if (q != 0 && t - q > 8000 && left < 8) { left++; Diag.add("models line " + nth + ": a sound hung for " + (t - q) / 1000 + " s, a new thread"); sounds.shutdown(); sounds = one("models-sounds", 0); since.set(1, 0); }
         final Context c = w.getContext().getApplicationContext(); final Handler ui = new Handler(Looper.getMainLooper());
         if (mine != null) { try { mine.close(); } catch (Throwable ignored) { } mine = null; }
         WebMessagePort[] p = w.createWebMessageChannel(); mine = p[0];
@@ -87,10 +105,14 @@ final class Onnx {
             @Override public void onMessage(final WebMessagePort port, WebMessage m) {
                 final String s = m == null ? null : m.getData(); if (s == null) return;
                 final String[] h = s.split("\n", 7); if (h.length < 3) return;
-                (h[2].startsWith("oww-") ? sounds : looks).execute(() -> {
-                    String o; try { o = h[1].equals("load") ? loaded(load(c, h[2])) : run(h); } catch (Throwable t) { o = "err\n" + t.getClass().getSimpleName() + " " + t.getMessage(); }
+                final int k = h[2].startsWith("oww-") ? 1 : 0;
+                (k == 1 ? sounds : looks).execute(() -> {
+                    if (nth != lines) return;
+                    final long t0 = android.os.SystemClock.elapsedRealtime(); since.set(k, t0);
+                    String o; try { o = h[1].equals("load") ? loaded(load(c, h[2])) : run(h); } catch (Throwable x) { o = "err\n" + x.getClass().getSimpleName() + " " + x.getMessage(); }
+                    since.compareAndSet(k, t0, 0);
                     final String out = h[0] + "\n" + o;
-                    ui.post(() -> { try { port.postMessage(new WebMessage(out)); } catch (Throwable t) { /* the page is gone */ } });
+                    ui.post(() -> { try { port.postMessage(new WebMessage(out)); } catch (Throwable x) { /* the page is gone */ } });
                 });
             }
         }, new Handler(line.getLooper()));

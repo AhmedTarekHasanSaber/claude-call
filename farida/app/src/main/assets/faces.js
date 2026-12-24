@@ -892,21 +892,29 @@
   const big = document.createElement("canvas"), small = document.createElement("canvas");
   const bctx = big.getContext("2d", { willReadFrequently: true }), sctx = small.getContext("2d", { willReadFrequently: true });
   /** build 24: her name spotter's sound → embeddings (faces-worker.js spotFeed), on her face models' runtime */
-  window.FacesSpot = (a, reset) => S.state === "on" ? ask({ op: "spot", a: a.buffer, reset: !!reset, base: BASE }, [a.buffer]).then((r) => r.emb) : Promise.reject(new Error("models not ready"));
+  window.FacesSpot = (a, reset) => S.state === "on" && !held() ? ask({ op: "spot", a: a.buffer, reset: !!reset, base: BASE }, [a.buffer]).then((r) => r.emb) : Promise.reject(new Error("models not ready"));
   function ask(msg, transfer) {
     return new Promise((ok, no) => {
       if (!S.worker) return no(new Error("no models"));
       const id = ++S.seq, lane = msg.op === "spot" ? "snd" : "see"; msg.id = id;
       // build 76: three in a row that Java didn't answer (what she sees and her name's sound, each on its own) = the line is no good: in the page
       const bad = (why) => { if (ORT === "line" && (S.late[lane] = (S.late[lane] || 0) + 1) >= 3) lineOff(why); };
-      const t = setTimeout(() => { delete S.wait[id]; no(new Error("worker timeout")); bad("stopped answering"); }, 15000);
+      const t = setTimeout(() => { delete S.wait[id]; no(new Error("worker timeout")); bad("stopped answering"); alive(); }, S.askMs);
       S.wait[id] = (m) => { clearTimeout(t); if (m.op !== "error") { S.late[lane] = 0; return ok(m); } no(new Error(m.error)); if (/^line /.test(m.error)) bad(m.error); };
       S.worker.postMessage(msg, transfer || []);
     });
   }
+  /** build 92: a question of hers got no answer: does the worker still live? Not a word in 2.5 s = a new line now, not after two more silences of 15 s
+   *  (a page that was asleep a while finds it well: every answer is there at once) */
+  function alive() {
+    if (ORT !== "line" || !S.worker || S.pinging) return; const w = S.worker, id = ++S.seq; S.pinging = true;
+    const t = setTimeout(() => { S.pinging = false; if (!S.wait[id]) return; delete S.wait[id]; if (S.worker === w) lineOff("her worker is silent"); }, 2500);
+    S.wait[id] = () => { clearTimeout(t); S.pinging = false; }; try { w.postMessage({ op: "ping", id }); } catch (e) {}
+  }
   /** build 76: an answer of hers is on its way: what the tablet has goes to it */
   const answering = () => { const T = window.Talk && Talk.S; return !!(T && T.state === "open" && T.waitAt && Date.now() - T.waitAt < 8000); };
   async function tick() {
+    if (S.state === "loading" && S.tracks.length && Date.now() - S.lastCheck > 12000) process([], Date.now());   // build 92: no line for a while: nobody is taken for being there
     if (S.state !== "on" || S.busy || document.hidden || window.FaridaAsleep || Date.now() < S.holdTill) return;   // 22.5: asleep: no face checks
     const sn = window.Senses, v = sn && sn.video, now = Date.now();
     if (!v || v.readyState < 2 || !v.videoWidth) return;
@@ -917,7 +925,7 @@
       const motion = performance.now() - (sn.seenAt || -1e9) < 4000, someone = S.tracks.length > 0;
       if (!motion && !someone) return;                                                     // nobody there: no checks
       if (sn.lum >= 0 && sn.lum < 10) { if (S.tracks.length) process([], now); return; }  // dark room
-      const gap = night() ? 2000 : !motion ? 1000 : 333;
+      const gap = held() ? talking() ? 8000 : 1500 : night() ? 2000 : !motion ? 1000 : 333;
       if (now - S.lastCheck < gap) return;
     } else if (now - S.lastCheck < 333) return;
     S.lastCheck = now; S.busy = true;
@@ -932,7 +940,7 @@
   // build 76: the camera's frame handed to the worker as a picture: reading its bytes in the page held it still too (two canvases read back, 3 to 6
   // times a second). Checked once on a real frame against the bytes the page reads itself: another picture (a black one) = the old way stays
   // grab: [times, ms, the longest] of reading a frame's bytes, of asking for its picture, of that picture coming · holdTill: no looks until then (selftest.js)
-  S.pics = "no"; S.grab = { read: [0, 0, 0], pic: [0, 0, 0], got: [0, 0, 0], diff: "" }; S.late = {}; S.lineErr = ""; S.holdTill = 0;
+  S.pics = "no"; S.grab = { read: [0, 0, 0], pic: [0, 0, 0], got: [0, 0, 0], diff: "" }; S.late = {}; S.lineErr = ""; S.holdTill = 0; S.askMs = 15000;
   const took = (k, ms) => { const c = S.grab[k]; c[0]++; c[1] = Math.round((c[1] + ms) * 10) / 10; c[2] = Math.max(c[2], Math.round(ms)); };
   async function frameBm(src) {
     if (S.pics !== "yes" || src !== (window.Senses && Senses.video)) return null;
@@ -1006,7 +1014,7 @@
   const now0 = () => Date.now();
   async function shushTick() {
     const H = S.hand, Sh = window.Shush, HC = window.HandsCore;
-    if (S.state !== "on" || H.busy || H.off || document.hidden || now0() < S.holdTill || !Sh || Sh.silent || !Sh.armed || !HC) return;
+    if (S.state !== "on" || H.busy || H.off || document.hidden || now0() < S.holdTill || !Sh || Sh.silent || !Sh.armed || !HC || (held() && (talking() || now0() - H.last < 2500))) return;
     const sn = window.Senses, v = sn && sn.video, now = Date.now();
     if (!v || v.readyState < 2 || !v.videoWidth || (sn.lum >= 0 && sn.lum < 10)) return;
     const fresh = S.tracks.filter((t) => t.lm && now - t.lmAt < 1500).map((t) => ({ lm: t.lm }));
@@ -1048,17 +1056,16 @@
     } catch (e) { log("shush: " + e.message); H.fails = (H.fails || 0) + 1; if (H.fails >= 5) { H.off = true; log("shush: off (models)"); } }
     finally { H.busy = false; }
   }
+  /** the hand models, in this worker (each new one loads them again; one that goes off meanwhile leaves it to the next) */
   function startShush() {
-    if (S.hand.started) return; S.hand.started = true;
-    if (/[?&]noshush\b/.test(Q)) { S.hand.off = true; return; }
-    const init = (again) => ask({ op: "hands-init", base: BASE }).then(() => { S.hand.ready = true; log("hand models ready"); },
-      (e) => { log("hand models: " + e.message); if (again && ORT !== "") setTimeout(() => init(false), 20000); else S.hand.off = true; });   // (the line went off meanwhile: once more, in the page)
-    setTimeout(() => init(true), 15000);
-    setInterval(shushTick, 150);
+    const H = S.hand, first = !H.started; H.started = true; H.ready = false; if (/[?&]noshush\b/.test(Q)) { H.off = true; return; }
+    const w = S.worker, init = (again) => { if (S.worker === w) ask({ op: "hands-init", base: BASE }).then(() => { if (S.worker !== w) return; H.ready = true; H.off = false; log("hand models ready"); },
+      (e) => { log("hand models: " + e.message); if (S.worker !== w) return; if (again && ORT !== "") setTimeout(() => init(false), 20000); else H.off = true; }); };
+    setTimeout(() => init(true), first ? 15000 : 4000); if (first) setInterval(shushTick, 150);
   }
 
   function onModels(m) {
-    if (m.op === "ready") { clearTimeout(lineT); S.pics = m.pics && picTries() < 2 ? "?" : "no"; guardDone(); S.state = "on"; if (S.enroll && !S.enroll.until) { S.enroll.until = Date.now() + 180000; log("enroll: models ready, looking for him now"); } S.ort = m.ort || ""; S.simd = !!m.simd; log("models ready (" + S.ort + ")" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
+    if (m.op === "ready") { clearTimeout(lineT); if (ORT === "line") LN.ok = Date.now(); S.pics = m.pics && picTries() < 2 && LN.n < 2 ? "?" : "no"; guardDone(); S.state = "on"; if (S.enroll && !S.enroll.until) { S.enroll.until = Date.now() + 180000; log("enroll: models ready, looking for him now"); } S.ort = m.ort || ""; if (ORT === "line") LN.good = Date.now(); S.simd = !!m.simd; log("models ready (" + S.ort + ")" + (S.inPage ? " (in the page)" : "")); startShush(); return; }
     if (m.op === "error" && !m.id) {
       S.err = String(m.error || "").slice(0, 120);
       if (!S.inPage) { log("worker: " + m.error + ", trying in the page"); if (ORT === "line") lineOff(m.error); else inPage(); return; }
@@ -1095,28 +1102,47 @@
     const sc = document.createElement("script"); sc.src = "faces-worker.js"; sc.onload = go; sc.onerror = () => { S.state = "no (models)"; };
     document.head.appendChild(sc);
   }
+  // build 92 (Dec 24, 10:04): her worker went silent in the middle of the day, and from then on the page asked the models itself: she stood still half a second at
+  // every look, every hand and every sound like her name, for 53 minutes, till he closed her. A line that has worked once is now made anew instead (a new worker, a
+  // new port, new threads in Java when the old ones hang), and the page never does its work for it: while there is none she only doesn't know who is there.
+  // LN: when a line was last ready (0 = none ever came) · how many were made anew · the breaks in a row (one that worked for ten minutes starts over) · how often the page
+  // itself asked for a line again
+  const LN = S.line = { ok: 0, n: 0, row: 0, good: 0, back: 0, t: 0, heard: false, rest: [300, 3000, 30000, 120000, 300000] };
+  const canLine = () => !!(window.Worker && window.FaridaNative && typeof FaridaNative.modelsLine === "function" && !/[?&]noline\b/.test(Q));
+  /** the page itself runs Android's models (no line ever came): seldom then, hardly in a talk */
+  const held = () => !!S.inPage && ORT === "native" && canLine(), talking = () => { const T = window.Talk && Talk.S; return !!(T && T.state && T.state !== "idle"); };
   let lineT = 0;
   function startLine(nth) {
-    ORT = "line"; guardSet("line", nth); lineT = setTimeout(() => lineOff("no answer"), 45000);
-    addEventListener("message", (e) => {
+    ORT = "line"; guardSet("line", nth); clearTimeout(lineT); lineT = setTimeout(() => lineOff("no answer"), 45000);
+    if (!LN.heard) addEventListener("message", (e) => {
       if (e.data !== "farida-models" || !e.ports || !e.ports[0] || ORT !== "line" || S.worker) return;
       try {
-        const w = S.worker = new Worker("faces-worker.js");
+        const w = S.worker = new Worker("faces-worker.js"); clearTimeout(lineT); lineT = setTimeout(() => lineOff("no answer"), 45000);
         w.onmessage = (x) => { if (S.worker === w) onModels(x.data || {}); };
         w.onerror = (x) => { if (S.worker === w) lineOff(x.message || "error"); };
         w.postMessage({ op: "init", base: BASE, ort: "line", port: e.ports[0] }, [e.ports[0]]);
       } catch (x) { lineOff(x.message); }
     });
-    FaridaNative.modelsLine();
+    LN.heard = true; FaridaNative.modelsLine();
   }
-  /** the line can't be used here: the models asked by the page itself, the way it was until build 75 (slower: she stands still at every look) */
+  /** the line is off. One that worked: a new one, soon, then later and later (never in the page). One that never came: the models asked by the page itself, the way it
+   *  was until build 75 (slower: she stands still at every look), seldom, and a line is asked for again every ten minutes that nobody talks */
   function lineOff(why) {
-    if (ORT !== "line") return; clearTimeout(lineT); ORT = "native"; S.pics = "no"; S.lineErr = String(why).slice(0, 60); log("models line: " + why + ", in the page");
-    try { FaridaDiag.add("faces", "models line: " + String(why).slice(0, 120)); } catch (e) {}
-    try { S.worker && S.worker.terminate(); } catch (e) {} S.worker = null; S.busy = false; S.hand.busy = false;
-    for (const id of Object.keys(S.wait)) { const f = S.wait[id]; delete S.wait[id]; f({ op: "error", error: "line off" }); }   // what waited for it doesn't wait on
-    guardSet("native"); S.state = "loading"; inPage();
+    if (ORT !== "line") return; clearTimeout(lineT); const pics = S.pics, now = Date.now(); S.pics = "no"; S.lineErr = String(why).slice(0, 60);
+    try { S.worker && S.worker.terminate(); } catch (e) {} S.worker = null; S.busy = false; S.hand.busy = S.hand.ready = false; S.state = "loading";
+    for (const id of Object.keys(S.wait)) { const f = S.wait[id]; delete S.wait[id]; if (f) f({ op: "error", error: "her line is off" }); }   // what waited for it doesn't wait on (not «line …»: that is a line's own error, and counts)
+    S.late = {};
+    if (LN.ok) {
+      if (LN.good && now - LN.good > 600000) LN.row = 0; LN.good = 0; LN.row++; LN.n++; const rest = LN.rest[Math.min(LN.row, LN.rest.length) - 1]; guardDone();
+      log("models line: " + why + ", a new one in " + rest + " ms"); try { FaridaDiag.add("faces", "models line " + LN.n + ": " + String(why).slice(0, 90) + " (pictures " + pics + ", " + S.checks + " looks), a new one in " + Math.round(rest / 100) / 10 + " s"); } catch (e) {}
+      clearTimeout(LN.t); LN.t = setTimeout(() => { if (ORT === "line" && !S.worker) startLine(1); }, rest); return;
+    }
+    ORT = "native"; log("models line: " + why + ", in the page"); try { FaridaDiag.add("faces", "models line: " + String(why).slice(0, 100) + ", in the page"); } catch (e) {}
+    if (window.FacesModels) guardDone(); else guardSet("native"); inPage();
   }
+  /** the page runs the models, nobody talks: is there a line now? (none: the page goes on as before) */
+  LN.again = () => { if (!held() || S.state !== "on" || LN.back >= 12 || document.hidden || talking()) return false; LN.back++; log("the page runs the models: a line asked for again"); S.inPage = false; S.worker = null; S.busy = S.hand.busy = false; S.state = "loading"; startLine(1); return true; };
+  setInterval(LN.again, 600000);
   function startWorker() {
     setInterval(tick, 111);
     // build 14: Android's own ONNX Runtime when her app has it (FaridaNative.onnxRun): in the page, no wasm at all
@@ -1180,7 +1206,7 @@
       const sn = window.Senses || {}, now = Date.now();
       const cam = /^on/.test(sn.cam || "") ? "on" : /NotAllowed|Permission|Security/.test(sn.cam || "") ? "denied" : /^no/.test(sn.cam || "") ? "err" : "none";
       const mdl = S.state === "on" ? "ok" : S.state === "loading" ? "loading" : /^no/.test(S.state) ? "err" : S.state;
-      return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: S.ort || "", page: S.inPage ? 1 : 0,
+      return { cam, frames: sn.frames || 0, lum: sn.lum >= 0 ? Math.round(sn.lum) : -1, mdl, ort: (S.ort || "") + (LN.n && S.ort === "line" ? "." + LN.n : ""), page: S.inPage ? 1 : 0,
         checks: S.checks, det: S.lastDet ? Math.round((now - S.lastDet) / 1000) : -1, ppl: S.people.length, own: S.people.some((p) => p.role === "owner") ? 1 : 0,
         here: S.tracks.length, enr: S.enroll ? 1 : 0, own_n: (S.people.find((p) => p.role === "owner") || { emb: [] }).emb.length, own_sc: S.ownScore, sm: window.Smile ? Smile.n : -1, gz: window.Gaze ? Gaze.n + "." + (Gaze.tilts || 0) + "." + (Gaze.follows || 0) : -1, thb: S.hand.thumbs || 0, ic: S.icons || 0, pic: S.people.filter((p) => p.icon).length, snp: S.snaps || 0, gra: S.greetsAloud || 0, sad: S.sads || 0, tch: window.Face && Face.counts ? [Face.counts.head, Face.counts.tickle, Face.counts.knock, Face.counts.eye || 0, Face.counts.peek || 0, Face.counts.pinch || 0, Face.counts.spin || 0, Face.counts.draw || 0].join("/") : "-", unk: S.people.filter((p) => p.unk).length, mrg: S.merged || 0, lrn: (S.learned || 0) + "." + (S.moved || 0), pas: S.passers || 0, lp: S.picsSent + "." + S.picsDropped + "." + S.picQ.length + "." + (S.picsFilled || 0),
         sc: (() => { const a = S.scores.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] + "/" + a[a.length - 1] : "-"; })(), err: S.lineErr || S.err || (S.checkErrs ? "check" : ""), hand: S.hand.off ? "off" : S.hand.ready ? "ok" : "-", cf: window.Senses ? Senses.facing + "." + (Senses.backRefused || 0) : "-", camg: S.hand.cams || 0, camn: (S.hand.camOk || 0) + "/" + (S.hand.camN || 0), camw: String(S.hand.camWhy || "-").replace(/[^a-z0-9 ]/gi, "").slice(0, 24) };
