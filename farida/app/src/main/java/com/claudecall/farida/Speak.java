@@ -36,7 +36,7 @@ final class Speak {
     }
     static String state() { return state + (tts != null && tts.getDefaultEngine() != null ? "@" + tts.getDefaultEngine() : ""); }
     static boolean say(String text) {
-        if (tts == null || lang == null || text == null || text.isEmpty()) return false;
+        if (tts == null || lang == null || text == null || text.isEmpty() || Meet.on()) return false;   // (build 85: not a word in a meeting)
         return tts.speak(text, TextToSpeech.QUEUE_ADD, null, "farida" + System.nanoTime()) == TextToSpeech.SUCCESS;
     }
     static void stop() { try { if (tts != null) tts.stop(); } catch (Throwable t) {} }

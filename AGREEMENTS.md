@@ -2165,6 +2165,25 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
       while the talk is open, a small ear without the hand stays: go on, no need for her name. So ear = she is listening to you now, no ear = call her by name. Silent
       too, in orange (she hears and answers in writing). Not her name after all = it goes away in half a second; a TV that says it all day shows it only once it is sure.
       Drawn once, moved by CSS: nothing is drawn per frame while she catches his words. Tests: `ear_test.js`, `eyes_ui.js` 8, a row in `engine_test.js`.
+    24.56 (versionCode 85, Dec 23, his «لما ادوس دوسه طويله عالشاشه تدخل فال meeting mode بدل القلوب / تعرف اني فاجتماع / متعملش اي صوت تحت اي سبب / تشغل wisper و تسجل
+      المحادثه بالكامل و تعملي summary بعد م الاجتماع يخلص», and before it «تحضرلي summery بعد اي ميتنج مثلا تسمعه و انا حطك عالميوت»): MEETING MODE.
+      · IN: a long press on her face, a ring fills round his finger («وضع الاجتماع»): 1.2 s when she sees a grown-up she knows, 2.5 s when she can't tell who it is (the dark, a stranger),
+        4 s with only a child of the house in front or a game on (before that a child gets the hearts as always; on a game's picture never). Or «أنا في اجتماع» (not from a child alone with her),
+        or «اجتماع» on his phone. OUT: a press of 2 s, his phone, by itself after 15 min with nobody talking or after 4 h. Under 20 s, or nobody spoke = dropped, no trace.
+      · NOT A SOUND, WHATEVER HAPPENS: the whole tablet is muted by its owner (she is), on top of it «total silence» and the music's own mute (`Hush.java`); no greeting, call, alarm,
+        camera, clip, app, update or note; no ear and no closed-mic sign. How the sounds were is written before anything is touched and comes back exactly, after a crash or a restart too. One that
+        ended by itself: people may still sit there, so nothing of hers sounds till somebody touches her or two hours pass.
+      · THE WHOLE TALK: the recorder is a process of its own (`MeetService`), so her page, an update or a fall of hers loses nothing; the power button darkens the screen and the writing goes on.
+        The sound stays on the tablet only, 7 days, then goes. Its pieces go to the NAS over the home Wi-Fi / her Tailscale and wait here when there is no way home.
+      · WRITTEN DOWN AT HOME, NEVER BY GOOGLE / GEMINI OR ANYBODY'S CLOUD: Whisper (large-v3-turbo, int8, MIT) in a container of the NAS (`farida_meet.py`), which has her ears' memory meanwhile;
+        never a sound on the NAS's disks, text at most once a minute, no swap. About 1 word in 5 comes out wrong on clear Egyptian talk, 1 in 3 across a room (her small ears' model: 44 %).
+      · THE SUMMARY by the NAS's own Claude with no tools at all (what is said in the room is only material, never an order), the Dynabook's model when it is away. A silent card on her screen:
+        «ملخص الاجتماع جاهز: المسني», 12 h; «وريني ملخص الاجتماع»; his phone's «الاجتماعات». Titles and words never leave the house by ntfy or by the outside door, never in a log.
+        Deleted on his phone = gone from the NAS, the tablet and its sound.
+      · Wispr Flow itself (his link) can't be hers: Android 13 or newer (the tablet is 10) and always its maker's cloud.
+      · Fable read it before it shipped: 12 points, all done (the last one: whoever stands at the tablet can open the card; phone only, if he says so).
+      Tests: `meet_test.js` (the page), `meet_java_test.js` (the recorder, the way home, every way the sounds may be), `meet_ui.js` (the real page), `test_farida_meet.py`. Heartbeat `meet` = on . meetings
+      today . minutes . pieces still on the tablet . why the last one ended. `house farida meet [try | sum | fetch]`: counts only.
     24.55 (versionCode 78, Dec 23, his «المشاكل اللي تحت دخلها كلها جوا زرار المشاكل / و خليها مفهومه … في زراير المفروض تنور او تطفي لانها ممكن تعكس ال actions زي
       اسكتي / نامي / الكاميرات / الجو» and «كل الحجات اللي تحت النهارده دي احصائيات . خليها تحت زرار واحد»): THE PHONE SHOWS HER AS SHE IS NOW. The tab itself is the
       mobile thread's (`web/app`); the tablet's side: with the events question it asks anyway (every 2.5 s at home) she says what she is doing (`&now=<silent><asleep>
@@ -2621,7 +2640,7 @@ expressions شبه Emo … خد full access علي الجهاز», «المشر�
     exact), then checks what opened (the track's facingMode, else its label); a back camera is closed at once and the
     front one opened by its deviceId; only the back one = no camera (retried in 30 s), never the back. Heartbeat `cf` =
     front / back / ? . back ones refused. Test: build9_ui I12c. No use of the back camera exists; one would need his ask.
-    24.13 (versionCode 42, Dec 21, his phone showed «من غير صورة» on all 5 looks of ليان and 12 of طارق: «الصور مش
+    24.13 (versionCode 42, Dec 21, his phone showed «من غير صورة» on all 5 looks of a child's and 12 of his: «الصور مش
     بتظهر»): looks learned before build 40 never had a picture. Now when she knows someone again (clear, ≥ .5) the
     stored look nearest this face (≥ .6) with no picture gets this one (`picFill`, one per person each 20 s); the keys
     with a picture are kept on the tablet (`faridaPicK`, ≤ 800); the NAS writes each once. Heartbeat `lp` gained a 4th

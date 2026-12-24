@@ -286,10 +286,11 @@
       if (oldKey != null && oldKey !== S.conf.key) skipClear();   // a new key: every model gets its chance again
       applyModels();
       try { localStorage.setItem(CONF_KEY, JSON.stringify(Object.assign({}, S.conf, { enroll: 0, at: Date.now(), tune: c.tune || null }))); } catch (e) {}
-      if (window.Faces) Faces.onConf(S.conf);
+      if (window.Faces) Faces.onConf(Object.assign({}, S.conf, { meet: c.meet && c.meet.name ? c.meet : null }));   // (24.15, «اتعرفي على وشه» on his phone: till build 85 that order was left out here and never reached her eyes)
       applyTune(c.tune); runActs(c.acts);   // 24.7
       try { if (window.FaridaName) FaridaName.conf(c.name, S.tune); } catch (e) {}   // Dec 22: her name's session / model
       try { if (window.FaridaApps) FaridaApps.conf(c.apps); } catch (e) {}   // build 84: the tablet's apps (their list's version)
+      try { if (window.FaridaMeet) FaridaMeet.conf(c); } catch (e) {}   // build 85: is his last meeting's summary ready?
       S.confAt = Date.now(); S.confErr = ""; S.confSrc = "nas";
       if (!!had !== !!S.conf.key) log("conf v" + S.conf.v + ": key " + (S.conf.key ? "set" : "none"));
     } catch (e) {
@@ -336,7 +337,11 @@
     }
   }
   function doAct(cmd, arg) {
-    const Sh = window.Shush, UI = window.FaridaUI, Sc = window.FaridaScreen, Ap = window.FaridaApps;
+    const Sh = window.Shush, UI = window.FaridaUI, Sc = window.FaridaScreen, Ap = window.FaridaApps, M = window.FaridaMeet;
+    // build 85: a meeting from his phone. Never behind a dark screen: who sits there must see that it is on; over another app she comes in front first
+    if (cmd === "meet_on") { if (!M || !M.can() || (Sc && Sc.off) || S.test) return false; return M.on || (Sc && Sc.away ? !!Ap && Ap.back(() => M.start("phone")) : M.start("phone")); }
+    if (cmd === "meet_off") return !!M && (!M.on || M.stop("phone"));
+    if (Sc && Sc.meet && !/^(?:silent_on|mic_on|mic_off)$/.test(cmd)) return false;   // … and nothing else of his phone's that lights, shows or sounds is done in one
     // build 84: another app is in front: what needs her face brings her back first (her silence and her sleep don't)
     if (Sc && Sc.away && Ap && /^(?:app|show|wake|say|game|photo)$/.test(cmd)) { if (Sc.off) return false; return cmd === "app" && arg === Sc.away ? true : Ap.back(() => { if (!(cmd === "show" && arg === "face")) doAct(cmd, arg); }); }
     if (cmd === "app") { if (!Ap || window.FaridaAsleep) return false; if (S.asleep) { try { if (window.Lamp && Lamp.enabled && Lamp.dark) Lamp.wake(); } catch (e) {} wakeUp("phone"); } return Ap.open(arg, "phone") === "ok"; }
@@ -681,7 +686,7 @@
   const hisNow = (live) => { const u = S.cur; return !!(S.turn || S.paused || (live.words && S.waitAt && u && u.parts && u.parts.length && (!u.asked || owed(u)))); };
   /** her sound, once it may be heard: her speaker is ready, her name is sure, the talk isn't the gated one */
   function letOut(live) {
-    if (!live || S.live !== live || S.gated || S.doubt || !live.begun || hisNow(live)) return;
+    if (!live || S.live !== live || S.gated || S.doubt || S.toMeet || !live.begun || hisNow(live)) return;
     const l = S.held.splice(0), u = S.toHear, now = Date.now();
     // the cushion is there for sound that comes late; what waited here for the end of his turn is a cushion already, and so is Google's first message
     // (Dec 23, 16 answers of 16: .96 s of her at once, the rest close behind): she is heard .06 s after it came
@@ -749,7 +754,7 @@
     const u = ask || S.cur; if (u) { if (!u.words) tl("w"); u.words += txt; if (u.nameOnly && moreThanName(u.words)) u.nameOnly = false; }
     if (S.gated) { S.gateText += " " + txt; if (nameIn(S.gateText)) wake("her name (live)"); return; }
     if (S.doubt) { if (u && callsHer(u.words)) sure("google"); return; }
-    photoAsked(txt); if (u && !inWords((S.live || {}).model)) lookAsked(u, u.words);   // (asked in writing, ask() did it already)
+    photoAsked(txt); if (u && !inWords((S.live || {}).model)) { lookAsked(u, u.words); meetSoon(u); }   // (asked in writing, ask() did it already)
     if (BYE.test(norm(txt)) || (window.FaridaSure && FaridaSure.bed && FaridaSure.bed(txt)) || /^\s*سلام[.!؟]?\s*$/.test(norm(txt))) S.heBye = Date.now();
   }
   /** her first sound of an answer: how long he waited since his last loud moment (heartbeat `lat`, third number) */
@@ -779,7 +784,7 @@
       }
       S.waitAt = 0;   // she had nothing more to say about it
     }
-    if (live.words && u && u.asked && d.spoke && !d.skip && !u.tools && !u.told && !u.toHouse && !u.toLoud && !u.exact && !u.toApp && !S.turn && !S.waitAt && !S.toolBusy && !S.doubt && emptyPromise(hisOf(u), said) && !(/صو?ر/.test(bare(u.asked)) && Date.now() - (S.photoAt || 0) < 15000)) {   // said, not done: told to do it, once
+    if (live.words && u && u.asked && d.spoke && !d.skip && !u.tools && !u.told && !u.toHouse && !u.toLoud && !u.exact && !u.toApp && !u.toSum && !S.turn && !S.waitAt && !S.toolBusy && !S.doubt && emptyPromise(hisOf(u), said) && !(/صو?ر/.test(bare(u.asked)) && Date.now() - (S.photoAt || 0) < 15000)) {   // said, not done: told to do it, once
       u.told = true; S.empty = (S.empty || 0) + 1; S.waitAt = Date.now(); live.asked = true; S.msgs0 = live.msgs || 0; tl("empty"); log("she said it was done and called nothing: told to do it");
       return put(live, DOIT + u.asked);
     }
@@ -877,6 +882,8 @@
   function sure(by) {
     if (!S.doubt) return;
     S.doubt = false; dbtUp(by === "trust" ? "trust" : "yes"); S.sureBy = by; if (by === "nas" && S.turn && S.turn.job) S.turn.job.spoken = true; tl("sure-" + by); log("her name is sure (" + by + ")");
+    if (S.cur && meetSaid(S.cur.asked)) return meetNow();   // (asked while she wasn't sure yet: what she was to answer is dropped)
+    if (S.cur && S.live && !S.live.words) meetSoon(S.cur);
     letOut(S.live); eyes();
     if (S.cur && S.cur.words) { photoAsked(S.cur.words); lookAsked(S.cur, S.cur.words); if (BYE.test(norm(S.cur.words))) S.heBye = Date.now(); }
     if (S.hushed) { S.hushed = false; if (!S.turn) nudge(); }   // she had kept quiet on it: it was hers after all
@@ -1135,6 +1142,7 @@
     if (u.own && his && !u.hisOk && !(u.hisOk = hisToo(u, his))) { if (soon || !done) return; u.parts = u.parts.filter((x) => x.own); u.words = ""; stillOwed(u, live); return goOn(live); }
     if (!u.asked && gameOn() && FaridaGames.echo(txt)) { if (!soon && done && !u.pass) { u.pass = true; S.waitAt = 0; tl("echo"); goOn(live); } return; }   // «أسد»، and «أسد» again from her sister: her «برافو» goes on
     if (!u.asked && !forHer(u, txt)) { if (!soon && done && !u.pass) { u.pass = true; if (gameOn()) { S.waitAt = 0; tl("room"); goOn(live); } else quiet("room"); } return; }   // (a game ends by its own clock, not by the grown-ups' talk)
+    if (meetSaid(his)) { if (soon || !done) return; if (!S.doubt) return meetNow(); }   // build 85: only his final words count («… بكرة» may still come)
     if (u.asked && (u.at1 ? true : sameWords(u.asked, txt) || (!soon && done && tooLate(u, txt)))) {   // she is answering it
       if (soon) return;
       if (u.mute && u.mute === u.askN) { u.mute = 0; return blank(live, u) || quiet("nowords"); }   // … with nothing, while he was still in his turn
@@ -1150,6 +1158,14 @@
     if (nt && u.exact && by) know(nt, "kept");   // (a game's line goes alone: what she only has to know waits for the next one)
     put(live, (nt && !(u.exact && by) ? nt + "\n\n" : "") + (hers && !his ? hers : u.exact && by ? back + exactly(u.exact) : !hers && u.sayIt && by ? back + FaridaMovesSay.sayIt(u.sayIt) : hers + by + back + (hers ? his : u.first && S.openWhy === "her name" ? nameRight(txt) : txt)), over);
     u.toHouseOk = done && !soon; if (done && !soon) houseSoon(u);
+  }
+  /** build 85 (Dec 23, he said «تعرف اني فاجتماع»): «أنا في اجتماع» in his words → not a word of hers: the talk closes and she writes the meeting down (meet.js) */
+  const meetSaid = (t) => !S.test && !!window.FaridaMeet && FaridaMeet.asked(t) === "on";
+  function meetNow() { tl("meet"); FaridaMeet.start("voice"); }
+  /** … to a voice that hears by itself: his words come written in pieces («… بكرة» may still come): 0.7 s, and what she says meanwhile waits unheard */
+  function meetSoon(u) {
+    clearTimeout(S.meetT); S.toMeet = meetSaid(u.words) ? u : null; if (!S.toMeet) return;
+    S.meetT = setTimeout(() => { S.toMeet = null; if (S.live && S.cur === u && meetSaid(u.words)) meetNow(); else letOut(S.live); }, 700);
   }
   // ---- whose words are they? (Dec 23, made-up rooms: a TV as loud as he is was answered eleven times in a row in a talk he had opened: «بتتكلم
   //      من غير ماحد ينادي اسمها».) Hers for sure: the call itself, her name, a face in front, an answer to what she asked, a game, an order or
@@ -1421,13 +1437,13 @@
     if (!S.test && live.audioIn > 0) { const q = quieter(), k = S.falseCut || 0; try { if (k > 1) localStorage.setItem(LOUD_KEY, String(Math.min(6, q + 1.5))); else if (!k && q) localStorage.setItem(LOUD_KEY, String(Math.max(0, q - .5))); } catch (e) {} } S.falseCut = 0;
     try { localStorage.setItem(CUSHION_KEY, String(Math.max(.25, Math.min(.8, live.gaps ? live.cushion : live.cushion - .06)))); } catch (e) {} S.gaps = (S.gaps || 0) + (live.gaps || 0);   // a line that cut starts with more next time
     // the talk is over: her eyes close until her name; 24.9 («بتنام كتير»): not while someone is in front (seen ≤ 2 min)
-    if (wasAwake && !back && why0 !== "shush" && !faceNow() && !seenWithin(120000)) { S.asleep = true; S.sleepWhy = "talk over"; }
+    if (wasAwake && !back && why0 !== "shush" && why0 !== "meeting" && !faceNow() && !seenWithin(120000)) { S.asleep = true; S.sleepWhy = "talk over"; }
     if (why0 === "goodbye" && !S.asleep) { S.asleep = true; S.sleepWhy = "talk over"; S.byeFace = faceNow() ? 3 : 0; }   // agreed: a goodbye closes her eyes; the face that said it doesn't open them again
     try { live.stop(); } catch (e) {}
     if (live.audioIn > 0) S.fails = 0;
     try { NAT && NAT.audioMode && NAT.audioMode(false); } catch (e) {}
     if (window.Ears) Ears.boost = 0;
-    log("close (" + why0 + ")" + (live.audioIn ? " audio " + live.audioIn : "") + (wasAwake && why0 !== "shush" ? ", asleep" : ""));
+    log("close (" + why0 + ")" + (live.audioIn ? " audio " + live.audioIn : "") + (wasAwake && S.asleep ? ", asleep" : ""));
     lastMood = null; mood(); minutes();
     if (window.FaridaPlug && !back) FaridaPlug.emit("close", { why: why0, real: S.real, heard: S.answers > (S.answers0 || 0) });   // build 9 (plug.js)
   }
@@ -1444,8 +1460,8 @@
   }
   // 22.5: his power press: the talk ends at once (nothing said, nothing waiting), she hears nothing until the screen is on
   if (window.FaridaScreen) FaridaScreen.on((on) => {
-    if (!on) { S.offN++; S.unsaid.length = 0; S.onWake.length = 0; S.cand = null; dropHunch("screen off"); if (Q.slot) { const w = Q.slot; Q.slot = null; giveBack(w.c); } if (S.live) close("screen off"); }
-    const app = window.FaridaScreen.away; log(on ? "screen on: awake" : app ? "under " + app + ": she rests" : "screen off: asleep"); lastMood = null; mood();
+    if (!on) { S.offN++; S.unsaid.length = 0; S.onWake.length = 0; S.cand = null; dropHunch("screen off"); if (Q.slot) { const w = Q.slot; Q.slot = null; giveBack(w.c); } if (S.live) close(window.FaridaScreen.meet ? "meeting" : "screen off"); }
+    const app = window.FaridaScreen.away; log(on ? "screen on: awake" : app ? "under " + app + ": she rests" : window.FaridaScreen.meet ? "in a meeting: she only writes" : "screen off: asleep"); lastMood = null; mood();
   });
   /** touched again: she listens again, saying nothing about what piled up meanwhile */
   function unhush() { S.unsaid.length = 0; S.cand = null; log("unhush"); }
@@ -2037,7 +2053,9 @@
   }
   async function writeTalk(said, fresh) {
     said = String(said || "").trim();
-    if (window.FaridaAsleep || !S.conf || !S.conf.key) return false;   // 24.3: silent too (in writing)
+    if (window.FaridaAsleep) return false;
+    const mt = window.FaridaMeet && !S.test ? FaridaMeet.asked(said) : ""; if (mt) { log("written: a meeting's " + mt); if (mt === "on") FaridaMeet.start("voice"); else FaridaMeet.show("voice"); return true; }   // build 85: nobody is asked: it begins, or its page is the answer
+    if (!S.conf || !S.conf.key) return false;   // 24.3: silent too (in writing)
     if (fresh && !writing()) WR.turns = [];
     WR.loose = fresh ? 0 : WR.loose + 1;
     if (!WR.rec) WR.rec = { t0: Date.now(), tr: [], tl: [silentNow() ? "0 open-written-silent" : "0 open-written"], who: window.Mind ? Mind.whoIds() : [], quiet: false };
@@ -2061,7 +2079,7 @@
         const calls = parts.filter((p) => p.functionCall), text = parts.map((p) => p.text || "").join("").trim();
         if (text) { WR.last = text; dayTalk(WR.rec); showWritten(text); facesSaid(null, text); wrNote((WR.local ? "house-" : "wrote-") + words(text).length); if (WR.rec && window.MindCore) MindCore.addLine(WR.rec.tr, "she", text, Date.now()); }
         for (const p of calls) wrNote("tool-" + String(p.functionCall.name || "").slice(0, 24));
-        if (text && WR.local && !(window.Shush && Shush.silent)) { try { NAT && NAT.tts && NAT.tts(text.replace(/[*_#`«»]/g, "")) && S.oflSaid++; } catch (e) {} }   // build 24 p3: aloud with the tablet's own voice
+        if (text && WR.local && !window.FaridaAsleep && !(window.Shush && Shush.silent)) { try { NAT && NAT.tts && NAT.tts(text.replace(/[*_#`«»]/g, "")) && S.oflSaid++; } catch (e) {} }   // build 24 p3: aloud with the tablet's own voice
         if (WR.local && calls.length && calls.every((p) => LOCAL_TOOLS.includes(p.functionCall.name))) {   // night 1: a game with no internet
           const said = [];
           for (const p of calls) {
@@ -2690,10 +2708,11 @@
     const mine = c && tabletAsk(c); return mine && mine !== "cartoon" ? "" : c;
   }
   /** sent when her answer begins to be heard (he had the time to go on: «شغلي التلفزيون… على قناة سي بي سي»، «لا خلاص»), a second and a half after his words at the latest */
-  function houseSoon(u) { if (!(u.toHouse && !u.house) && !(u.toLoud && !u.loud) && !(u.toApp && !u.app)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
+  function houseSoon(u) { if (!(u.toHouse && !u.house) && !(u.toLoud && !u.loud) && !(u.toApp && !u.app) && !(u.toSum && !u.sum)) return; clearTimeout(u.houseT); u.houseT = setTimeout(() => { if (S.live && S.state === "open") houseDo(u); }, 1500); }
   function houseDo(u) {
     if (u.toLoud && !u.loud && u.toHouseOk && S.cur === u && !S.turn) { u.loud = loudNow(u.toLoud) || "-"; S.louder = u.loud; try { if (u.nap) localStorage.setItem(NAP_KEY, String(Date.now())); else localStorage.removeItem(NAP_KEY); } catch (e) {} tl("loud"); log("her loudness: " + u.loud); }
     if (u.toApp && !u.app && u.toHouseOk && S.cur === u && !S.turn) { u.app = u.toApp.id; tl("app"); log("an app of the tablet: " + u.app); FaridaApps.go(u.toApp, "voice"); }
+    if (u.toSum && !u.sum && u.toHouseOk && S.cur === u && !S.turn) { u.sum = true; tl("sum"); FaridaMeet.show("voice"); }   // build 85
     const c = u.toHouse; if (!c || u.house || !u.toHouseOk || S.cur !== u || S.turn) return; u.house = c; S.housed = (S.housed || 0) + 1; tl("house"); log("a request to the house, sent by the tablet");
     tool({ name: "send_command", args: { command: c } }).then((r) => { const t = String((r && r.result) || r || ""); if (!/^اتبعت/.test(t) && t !== (window.FaridaVoice || {}).CMD_DUP) tell("(الطلب اللي قلتي إنك بعتيه ماوصلش للبيت: " + t.slice(0, 200) + " قوليله كده في جملة.)", "house"); }).catch(() => {});
   }
@@ -2701,6 +2720,7 @@
   function beside(u, txt) {
     u.sayIt = "";
     const w = nameRight(txt).replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((x) => x && x !== "يا"); if (w.length && w.every(nameIn)) return "(نادوا عليكي باسمك بس: «أيوه، أنا معاك أهو».)\n\n";
+    if ((u.toSum = !S.doubt && !!window.FaridaMeet && FaridaMeet.asked(txt) === "sum")) return FaridaMeet.line();   // build 85: the summary's page comes on her screen; its words stay in the house, she only says that it is there
     if ((u.toLoud = loudAsk(u, txt)) && !u.nap) return loudLine(u.toLoud);
     const A = window.FaridaApps; if (A) A.heard(txt);   // (his «لا» while one is about to open)
     if ((u.toApp = appAsk(u, txt))) return A.line(u.toApp);
@@ -2995,6 +3015,7 @@
       ofl: (S.oflAsk || 0) + "." + S.oflOk + "." + S.oflSaid + "." + (S.oflMine || 0), oby: S.oflBy || "-", tts: (() => { try { return NAT && NAT.ttsState ? String(NAT.ttsState()).slice(0, 24) : "-"; } catch (e) { return "-"; } })(),
       ...((s) => s ? { sp: [s.p, s.n, s.t, s.armed ? 1 : 0, s.yes ? 1 : 0].join("."), spl: [s.line, s.rec, s.ms, s.nt == null ? "-" : s.nt, s.pm == null ? "-" : s.pm].join("/"), spd: s.dw ? [s.dw.pm, s.dw.nt, s.dw.n90].join("/") : "-", spn: [s.hits, S.spot, S.spw, S.spotSaid, s.miss || 0].join(".") } : { sp: "-" })(window.Spot ? Spot.stats() : null),
       nmd: window.FaridaName ? FaridaName.beat() : "-",   // Dec 22: her name model's shadow
+      meet: (window.FaridaMeet && FaridaMeet.hb()) || "-",   // build 85: in a meeting now . meetings today . minutes . pieces still on the tablet . how the last one ended
       app: (window.FaridaApps && FaridaApps.hb()) || "-",   // build 84: apps opened . ready . on the list . opened by voice
       pen: pen ? pen.beat() : "-" };   // his words in writing: sessions.broken.late.ms to the final words
   }

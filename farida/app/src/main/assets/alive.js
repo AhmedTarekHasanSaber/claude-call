@@ -102,6 +102,7 @@
   A.tick = function () {
     try {
       var t = now(), here = someone();
+      if (W.FaridaMeet && W.FaridaMeet.still) { lastSeen = t; touched(); return; }   // build 85: a meeting, or it is just over: they were here all along, no welcome and nothing out of boredom
       if (W.Talk && Talk.state && Talk.state !== "idle") touched();
       if (here && !A.present && lastSeen && t - lastSeen > AWAY_MS && !busy()) welcome("back at the desk", t - lastSeen);
       A.present = here; if (here) lastSeen = t;

@@ -119,6 +119,7 @@ final class Quit {
                 .remove("ask_t").commit();   // no update question waiting for AutoTap either
         try { Keep.closedMark(c).createNewFile(); } catch (Throwable t) { Log.w(TAG, "quit mark: " + t); }   // for ":ts" (it never reads her settings)
         Keep.stop(c); Wifi.stop();   // build 72: her service, her ten minutes' bell; build 80: the Wi-Fi's switch, and airplane mode's, are his again
+        final boolean met = Meet.quit();   // build 85: a meeting that is on ends as one, and the tablet's sounds are his again
         BlackBox.why("closed by him (kill switch)");
         String home = notHome(c), tap = autoTapOff(c);
         cancelRestart(c);
@@ -129,10 +130,11 @@ final class Quit {
         Runnable end = () -> { if (ended.compareAndSet(false, true)) end(a); };
         final int ack = p.getInt("ctl_seq", 0);
         new Thread(() -> {
+            if (met) Meet.closing(1_500);
             try { Diag.send(a, true, lux, upSince, ack); } catch (Throwable ignored) { }   // a command waiting for her is left (she's closing)
             ui.post(end);
         }, "farida-quit").start();
-        ui.postDelayed(end, 1500);   // the NAS out of reach: she doesn't wait for it
+        ui.postDelayed(end, met ? 3000 : 1500);   // the NAS out of reach: she doesn't wait for it
     }
 
     /** she stops being the tablet's home: the device owner's persistent one, and the plain preferred one (the NAS sets
@@ -184,6 +186,7 @@ final class Quit {
     static void end(Activity a) {
         Context c = a.getApplicationContext();
         try { c.stopService(new Intent(c, TsService.class)); } catch (Throwable ignored) { }
+        try { c.stopService(new Intent(c, MeetService.class)); } catch (Throwable ignored) { }
         Keep.stop(c);
         int me = android.os.Process.myPid();
         try {

@@ -26,7 +26,7 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     halo.width = Math.max(1, Math.round(W * hs)); halo.height = Math.max(1, Math.round(H * hs));
   }
-  addEventListener("resize", resize); resize();
+  addEventListener("resize", () => { resize(); stir(); }); resize();
 
   // ---- expressions. Per eye: w/h size, sq squareness (0 round .. 1 square), lid top lid (0 open .. 1 shut), tilt its
   //      slant (+ the inner side lower = angry, - = sad), bend its curve, bot bottom lid, btilt its slant, happy the arch
@@ -88,6 +88,8 @@
     return { L: mk("L"), R: mk("R") };
   }
   const HEARD = target("heard"), HEARD_S = 1.1;   // the heard look lasts 1.1 s (its violet flash ~0.6-0.9 s)
+  // build 85 (meet.js): in a meeting she sits and writes: half closed, looking down at her notebook (no mood of E: nobody can ask for it by name)
+  const MEET = (() => { const p = Object.assign({}, BASE, { lid: .45, bend: -.24, bot: .02, h: .9, w: 1.02, y: -.06, bright: .84 }); return { L: p, R: p }; })(), MEET_GAZE = .42;
 
   // springs: every number eases to its goal with a little overshoot (alive, not mechanical).
   // Dec 20 («عينها بتقعد تجري فالشاشه بسرعه كانها قطار», mostly right after updates): one explicit step of a stiff spring
@@ -126,6 +128,7 @@
     shift: { x: spring(0), y: spring(0) }, shiftGoal: { x: 0, y: 0 }, lastEyes: null, lastDt: 0,
     // build 22 cues (talk.js calls them): perk = she's checking if that was her name; heard = it was; deaf = her ears are off
     perkUntil: 0, heardAt: 0, heardLast: 0, hopped: false, deafOn: false, deafK: 0, sickK: 0, shiverAt: 0, shiverNext: 0, sweatAt: 0, dbg: null,
+    meet: false, meetK: 0, stirTill: 0,   // build 85: she is in a meeting; still moving till then
   };
   let loops = 0;   // only ONE animation loop ever runs (a second start after a resume / an update is refused)
 
@@ -172,8 +175,8 @@
     /** silent (shush.js): the eyes turn orange and STAY orange through blinks, expressions and screens until she's let go;
      *  every sound of hers stops (Face.muted). `quiet`: no animation (the app restarted while she was silent). */
     silent(on, quiet) {
-      Face.muted = !!on; st.lock = on ? ORANGE : null;
-      if (on) { st.colorGoal = ORANGE; if (quiet) st.color = ORANGE.slice(); else { Face.set("shush", 2600); st.zip = performance.now(); } }
+      Face.muted = !!on; st.lock = on ? ORANGE : null; stir();
+      if (on) { st.colorGoal = ORANGE; if (quiet || st.meet) st.color = ORANGE.slice(); else { Face.set("shush", 2600); st.zip = performance.now(); } }
       else { st.zip = 0; st.colorGoal = COLOR[st.expr] || CYAN; }
     },
     get isSilent() { return !!st.lock; },
@@ -240,6 +243,15 @@
       if (!st.exprUntil && !st.doze && !st.sleeping && !st.base) Face.set(restFace());
     },
     get dozing() { return st.doze; },
+    /** build 85 (meet.js): a meeting. Her eyes stay where they are, half closed, looking down at her notebook, a slow blink now and then and nothing else
+     *  of her life; what she was (asleep, silent, a mood) waits untouched underneath and is there again after it */
+    meet(on) {
+      on = !!on; if (on === st.meet) return;
+      st.meet = on; st.nextBlink = performance.now() + 2500; st.blinkAt = 0;
+      if (on) { st.heardAt = st.perkUntil = st.zip = 0; st.leanTo = 0; } else { lastSeen = performance.now(); st.colorGoal = COLOR[st.expr] || CYAN; }
+      stir();
+    },
+    get meeting() { return st.meet; },
     /** her eye colour now [r, g, b] (fx.js draws in it) */
     get color() { return st.color.slice(); },
     /** … and the one she rests in now, without the flash of the moment her name is heard (ear.js) */
@@ -258,8 +270,10 @@
 
   // ---- small sounds (made here, no files): her chirps on touch, on waking, on surprise
   let ac = null;
+  /** silent, or in a meeting (build 85, «متعملش اي صوت تحت اي سبب»): not a sound */
+  const mum = () => Face.muted || st.meet || !!(window.FaridaScreen && FaridaScreen.meet);
   function chirp(notes, vol) {
-    if (Face.muted) return;   // silent: not a sound
+    if (mum()) return;
     if (window.FaridaPlug && !FaridaPlug.policy("sounds", { kind: "chirp" })) return;   // build 9: a part's quiet time (prayer.js's calm minutes)
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -280,7 +294,7 @@
   // the police siren (a stranger in front): two tones, soft (gain .25), at most 4 s; never at night (faces.js decides)
   Face.sirens = 0;
   Face.siren = (sec) => {
-    if (Face.muted) return;
+    if (mum()) return;
     sec = Math.min(4, sec || 3.5); Face.sirens++;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -369,6 +383,12 @@
 
   // ---- idle life: blinks (3-10 s, never longer than 12 s apart), darts, eye contact with short look-aways, moods
   let nextDart = 0, nextMood = performance.now() + 9000;
+  /** in a meeting: her look rests on the notebook; a slow blink every 4-9 s is all */
+  function sit(now) {
+    st.gazeGoal.x = 0; st.gazeGoal.y = MEET_GAZE; st.shiftGoal.x = st.shiftGoal.y = 0;
+    if (now > st.nextBlink) { st.blinkAt = now; st.nextBlink = now + 4000 + Math.random() * 5000; }
+    if (now > st.stirTill - 1800) st.bob = st.shake = st.talk = st.squash = 0;   // (what was moving when it began has come to rest; nobody makes her hop now)
+  }
   function idle(now) {
     if (st.exprUntil && now > st.exprUntil) { st.exprUntil = 0; Face.set(restFace()); }
     if (!st.exprUntil && now > nextMood) {
@@ -600,23 +620,25 @@
     const raw = (now - last) / 1000; last = now;
     const dt = isFinite(raw) ? Math.max(0, Math.min(.05, raw)) : .016;
     st.lastDt = dt;
-    idle(now);
+    if (st.meet) sit(now); else idle(now);
     // build 22 cues: heard (her name: 1.1 s over whatever she shows), perk (checking: 4 s), sick (offline)
-    const shut = now < (st.shutUntil || 0);
+    const shut = !st.meet && now < (st.shutUntil || 0);
+    if (st.meet) st.heardAt = st.perkUntil = 0;
     // the lamp holds her lids (the light isn't on yet): the heard look waits and starts as they open
     if (st.heardAt && shut) st.heardAt = now - st.heardLast < 5000 ? now : 0;
     let hT = st.heardAt && !shut ? (now - st.heardAt) / 1000 : -1;
     if (hT > HEARD_S) { st.heardAt = 0; hT = -1; }
-    const hearing = hT >= 0, dozy = st.sleeping || st.doze, perk = !hearing && now < st.perkUntil && !st.lock;
+    const hearing = hT >= 0, dozy = !st.meet && (st.sleeping || st.doze), perk = !hearing && now < st.perkUntil && !st.lock;
     const keys = Object.keys(BASE);
-    let goal = shut ? (SHUT || (SHUT = target("asleep"))) : hearing ? HEARD : st.goal;
+    let goal = st.meet ? MEET : shut ? (SHUT || (SHUT = target("asleep"))) : hearing ? HEARD : st.goal;
     if (perk && !shut) {   // a copy of the goal, a little changed (springs carry it: nothing jumps)
       goal = { L: Object.assign({}, goal.L), R: Object.assign({}, goal.R) };
       if (dozy) goal.L.lid = Math.min(goal.L.lid, .66);   // asleep: one eye (screen-left) peeks open a little
       else for (const s of ["L", "R"]) { goal[s].w *= 1.09; goal[s].h *= 1.07; }
     }
-    st.sickK += ((st.tint ? 1 : 0) - st.sickK) * (1 - Math.exp(-dt * 2.5));
-    st.deafK += ((st.deafOn ? 1 : 0) - st.deafK) * (1 - Math.exp(-dt * 6));
+    st.sickK += ((st.tint && !st.meet ? 1 : 0) - st.sickK) * (1 - Math.exp(-dt * 2.5));
+    st.deafK += ((st.deafOn && !st.meet ? 1 : 0) - st.deafK) * (1 - Math.exp(-dt * 6));
+    st.meetK += ((st.meet ? 1 : 0) - st.meetK) * (1 - Math.exp(-dt * 6));   // a meeting: the light of her eyes goes down with her look
     for (const s of ["L", "R"]) for (const key of keys) {
       const fast = key === "heart" || key === "spin", r = RANGE[key];
       step(st.cur[s][key], goal[s][key], dt, fast ? 260 : 190, fast ? 1 : .62, r ? r[0] : null, r ? r[1] : null);
@@ -634,10 +656,11 @@
     if (Math.abs(st.gaze.y.v - gy0) > MAXV) { st.gaze.y.v = gy0 + Math.sign(st.gaze.y.v - gy0) * MAXV; st.gaze.y.s *= .5; }
     step(st.shift.x, st.shiftGoal.x, dt, 90, .85, -1.5, 1.5); step(st.shift.y, st.shiftGoal.y, dt, 90, .85, -1, 1);
     const kc = 1 - Math.exp(-dt * 8);
-    if (st.expr === "police") st.colorGoal = Math.floor(now / 330) % 2 ? RED : BLUE;   // the flashing light
+    if (st.meet) st.colorGoal = CYAN;                                                     // a meeting: her own colour, calm (silent's orange stays)
+    else if (st.expr === "police") st.colorGoal = Math.floor(now / 330) % 2 ? RED : BLUE;   // the flashing light
     else if (st.tint) st.colorGoal = st.tint;                                            // offline: grey, whatever she shows
     if (st.lock) st.colorGoal = st.lock;                                                  // silent: orange, whatever she shows
-    const glowGoal = Math.max(st.glowGoal, hearing && hT > .3 ? 1 : 0, perk && !dozy ? .45 : 0);
+    const glowGoal = st.meet ? 0 : Math.max(st.glowGoal, hearing && hT > .3 ? 1 : 0, perk && !dozy ? .45 : 0);
     st.glow += (glowGoal - st.glow) * (1 - Math.exp(-dt * (hearing ? 12 : 5)));
     // her name heard: a violet flash (fast in, eased back out after ~0.9 s); silent's orange always wins
     const flash = hearing && hT > .03 && hT < .9 && !st.lock, cg = flash ? VIOLET : st.colorGoal;
@@ -647,11 +670,11 @@
     st.squash = Math.max(0, st.squash - dt * 1.4);
 
     let bk = [1, 1];
-    const slow = 1 + 1.2 * st.sickK;   // sick: a blink takes ~2.2× as long (heavy lids)
+    const slow = 1 + 1.2 * st.sickK + (st.meet ? .5 : 0);   // sick: a blink takes ~2.2× as long (heavy lids); a meeting's are slow and calm
     if (st.blinkAt && !shut) { const t = (now - st.blinkAt) / 1000; if (t > .46 * slow) st.blinkAt = 0; else bk = blinkAt(t / slow); }
     if (hearing && hT < .4) bk = blinkAt((hT % .2) / .2 * .46);            // heard: a quick double blink first…
     if (hearing && hT >= .36 && !st.hopped) { st.hopped = true; st.bob = 1; }   // …then the eyes jump big and round
-    const breathe = st.sleeping ? Math.sin(now / 1100) * .016 : Math.sin(now / 1900) * .006;
+    const breathe = st.meet ? 0 : st.sleeping ? Math.sin(now / 1100) * .016 : Math.sin(now / 1900) * .006;
     const hop = -Math.sin(st.bob * Math.PI * 3) * st.bob * H * .035 - st.talk * H * .022;   // her voice lifts the eyes
     const jig = Math.sin(now / 28) * st.shake * W * .012;
     const g = geom(), gx = st.gaze.x.v, gy = st.gaze.y.v;
@@ -711,7 +734,7 @@
       const br = e.p.bright;
       if (plainA > .02) {
         // light brightest near where she looks (the hotspot), darker toward the edges
-        const hx = e.x + gx * e.a * .35, hy = e.y + gy * e.b * .3 - e.b * .15;
+        const hx = e.x + gx * e.a * .35, hy = e.y + gy * e.b * .3 - e.b * .15 + st.meetK * e.b * .5;
         const gr = ctx.createRadialGradient(hx, hy, 0, hx, hy, Math.max(e.a, e.b) * 1.35);
         const fk = hearing ? Math.max(0, 1 - Math.abs(hT - .45) / .3) : 0;   // heard: the light flares a moment
         gr.addColorStop(0, rgb(mixW(col, .45 + .35 * fk), br)); gr.addColorStop(.5, rgb(col, br * (1 + .2 * fk))); gr.addColorStop(1, rgb(col, br * .62));
@@ -722,7 +745,7 @@
         ctx.restore();
       }
       // build 15: while she works out who someone is, he shows mirrored inside her eyes (mirror.js)
-      if (window.EyeMirror && (EyeMirror.on || EyeMirror.level > 0) && plainA > .5) { try { EyeMirror.paint(ctx, e, e.path, col); } catch (x) {} }
+      if (window.EyeMirror && !st.meet && (EyeMirror.on || EyeMirror.level > 0) && plainA > .5) { try { EyeMirror.paint(ctx, e, e.path, col); } catch (x) {} }
       if (e.p.heart > .02) {
         const beat = 1 + Math.pow(Math.max(0, Math.sin(now / 160)), 6) * .08;
         const s = Math.max(e.a, e.b) * 1.25 * (.6 + .4 * e.p.heart) * beat;
@@ -751,7 +774,7 @@
     if (st.zip) { const t = (now - st.zip) / 1000; if (t > 2.7) st.zip = 0; else zipper(cx, Math.max(eyes[0].y + eyes[0].b, eyes[1].y + eyes[1].b), g, t); }
 
     // z z z while she sleeps
-    if (st.sleeping && Math.max(st.cur.L.lid.v, st.cur.R.lid.v) > .85) {
+    if (st.sleeping && !st.meet && Math.max(st.cur.L.lid.v, st.cur.R.lid.v) > .85) {
       st.zzz = (st.zzz + dt * .32) % 1;
       for (let i = 0; i < 3; i++) {
         const t = (st.zzz + i / 3) % 1, a = Math.sin(t * Math.PI) * .7;
@@ -760,7 +783,19 @@
         ctx.fillText("z", cx + g.gap * 1.45 + t * W * .06, cy - H * .12 - t * H * .2);
       }
     }
-    requestAnimationFrame(safeFrame);
+    next(now);
+  }
+  /** the next frame: at once, as always; in a meeting only while something moves. Between two blinks her eyes are drawn once and stay (an hour of
+   *  it was 200 000 full frames of the same picture on a slow tablet that has a talk to write down) */
+  let nap = 0;
+  function next(now) {
+    if (!st.meet || st.blinkAt || now < st.stirTill) return void requestAnimationFrame(safeFrame);
+    nap = setTimeout(() => { nap = 0; requestAnimationFrame(safeFrame); }, Math.max(30, Math.min(20000, st.nextBlink - now)));
+  }
+  /** something changed: she moves for the next seconds (and at once, when she was between two blinks) */
+  function stir() {
+    st.stirTill = performance.now() + 2600;
+    if (nap) { clearTimeout(nap); nap = 0; requestAnimationFrame(safeFrame); }
   }
   /** a frame that throws must not stop her eyes for good: the next frame tries again */
   const cost = Face.cost = { n: 0, ms: 0 };   // Dec 23: what her eyes take of the page (selftest.js)
@@ -804,12 +839,14 @@
     if (ptrs.size >= 2 && !games()) { gest(); clearTimeout(holdT); if (down) down.done = true; return; }
     if (ptrs.size === 2) { gest(); clearTimeout(holdT); if (down) down.done = true; multi.d0 = dist2(); return; }
     down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), ang: null, turn: 0, pts: [[e.clientX, e.clientY]] }; moved = 0; Face.seen();
-    holdT = setTimeout(() => { if (down && ptrs.size === 1) { REACT.hold(); down.done = true; } }, 700);
+    // build 85 (Dec 23, he said «لما ادوس دوسه طويله عالشاشه تدخل فال meeting mode بدل القلوب»): a long press is the meeting's (meet.js: its ring, 1.2 s);
+    // the hearts are a child's, alone with her
+    holdT = setTimeout(() => { if (down && ptrs.size === 1) { down.done = true; if (!window.FaridaMeet || FaridaMeet.hearts()) REACT.hold(); } }, 700);
   });
   cv.addEventListener("pointermove", (e) => {
     if (!st.full) return;
     if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (multi.peek) return;
+    if (multi.peek || st.meet) return;
     if (ptrs.size === 2) {
       if (multi.done || !multi.d0) return;
       const r = dist2() / multi.d0;
@@ -838,6 +875,7 @@
     clearTimeout(holdT); ptrs.delete(e.pointerId);
     if (ptrs.size === 0 && (multi.peek || multi.d0)) { multiEnd(); down = null; return; }
     if (ptrs.size) return;
+    if (st.meet) { down = null; return; }   // build 85: this finger began a meeting: its lifting is nothing
     // night 1: one stroke that is a drawing (a heart, a star, a tick, a circle, a smile): she answers the drawing
     if (down && !down.spun && st.full && games() && down.pts.length >= 12 && performance.now() - down.t < 5000 && window.Shapes) {
       let r = null; try { r = Shapes.match(down.pts); } catch (x) { r = null; }
@@ -886,7 +924,8 @@
   }
   Face._tiltFeel = tiltFeel; Object.defineProperty(Face, "tilted", { get: () => TILT.n });
 
-  setTimeout(() => REACT.wake(), 400);   // she wakes up when the page opens
+  if (window.FaridaScreen && FaridaScreen.meet) { st.meet = true; st.meetK = 1; stir(); }   // build 85: the page loaded again in the middle of a meeting: she sits in it from the first frame
+  setTimeout(() => { if (!st.meet) REACT.wake(); }, 400);   // she wakes up when the page opens
   if (!window.__faridaEyesLoop) { window.__faridaEyesLoop = true; loops++; requestAnimationFrame(safeFrame); }
 
   // a demo for checking the faces: ?demo cycles them; ?face=<name> holds one

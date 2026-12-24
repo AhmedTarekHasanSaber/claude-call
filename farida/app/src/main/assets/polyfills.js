@@ -71,26 +71,34 @@
 // she sleeps for real (MainActivity.offNow → onScreen(0 / 1)): her ears, eyes and talk stop until the screen is on again
 // build 84 (Dec 23, «نزل plex علي التابلت»): the same while another app is in front of her (Away.java → onAway("plex"), "" = she is back):
 // not a sound over a film, nothing heard, no eyes. FaridaScreen.off / .away = which of the two; .on(f) = f(awake), .app(f) = f(the app or "")
+// build 85 (Dec 23, «تعرف اني فاجتماع، متعملش اي صوت تحت اي سبب»): and in a meeting (.meet; meet.js says when, by .meeting(true / false)). Who
+// listens to .app hears "meet" then, for it is what is in front of her: the mic and the camera close for real, the way they do under a film
 (function () {
-  var N = window.FaridaNative, off = false, away = "";
+  var N = window.FaridaNative, off = false, away = "", meet = false;
   try { off = !!(N && N.screenOn && !N.screenOn()); } catch (e) {}
   try { away = N && N.away ? String(N.away() || "") : ""; } catch (e) {}
-  var subs = [], apps = [];
-  window.FaridaAsleep = off || !!away;
-  var S = window.FaridaScreen = { on: function (f) { subs.push(f); }, app: function (f) { apps.push(f); }, n: 0, at: 0, off: off, away: away };
+  try { meet = !!(N && N.meetState && (JSON.parse(String(N.meetState() || "{}")) || {}).on); } catch (e) {}   // the page loaded again in the middle of one: nothing of hers opens first
+  var subs = [], apps = [], front = away || (meet ? "meet" : "");
+  window.FaridaAsleep = off || !!away || meet;
+  var S = window.FaridaScreen = { on: function (f) { subs.push(f); }, app: function (f) { apps.push(f); }, n: 0, at: 0, off: off, away: away, meet: meet };
+  function tell(list, v) { for (var i = 0; i < list.length; i++) { try { list[i](v); } catch (e) {} } }
   function gate() {
     var was = window.FaridaAsleep;
-    S.off = off; S.away = away; window.FaridaAsleep = off || !!away;
+    S.off = off; S.away = away; S.meet = meet; window.FaridaAsleep = off || !!away || meet;
     if (was === window.FaridaAsleep) return;
     S.n++; S.at = Date.now();
-    for (var i = 0; i < subs.length; i++) { try { subs[i](!window.FaridaAsleep); } catch (e) {} }
+    tell(subs, !window.FaridaAsleep);
+  }
+  /** what is in front of her: an app, else the meeting. It is told before she sleeps, and after she is awake again */
+  function cover() {
+    var f = away || (meet ? "meet" : ""); S.away = away; S.meet = meet;
+    if (f === front) { gate(); return; }
+    front = f;
+    if (f) tell(apps, f);
+    gate();
+    if (!f) tell(apps, "");
   }
   window.onScreen = function (on) { off = !on; gate(); };
-  window.onAway = function (id) {
-    id = String(id || ""); if (id === away) return;
-    away = id; S.away = away;
-    if (away) for (var i = 0; i < apps.length; i++) { try { apps[i](away); } catch (e) {} }
-    gate();
-    if (!away) for (var j = 0; j < apps.length; j++) { try { apps[j](""); } catch (e) {} }
-  };
+  window.onAway = function (id) { id = String(id || ""); if (id === away) return; away = id; cover(); };
+  S.meeting = function (on) { on = !!on; if (on === meet) return; meet = on; cover(); };
 })();

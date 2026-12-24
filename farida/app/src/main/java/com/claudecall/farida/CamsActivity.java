@@ -134,6 +134,7 @@ public class CamsActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (Meet.on()) { over = true; startAt = 0; finish(); return; }   // build 85: nothing covers a meeting (it began while these were opening)
         live = this;
         startAt = 0;
         String ev = getIntent() != null ? getIntent().getStringExtra("event") : null;

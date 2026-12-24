@@ -250,13 +250,17 @@ final class Nas {
      *  has a Tailscale way, it is sent once that way, within the same time. A read timeout (-1) is never sent again:
      *  the NAS may be working on it. */
     static Res post(Context c, String path, String json, int timeoutMs, String method) {
+        byte[] body;
+        try { body = (json == null ? "{}" : json).getBytes("UTF-8"); } catch (Exception e) { body = new byte[0]; }
+        return bytes(c, path, body, "application/json; charset=utf-8", timeoutMs, method);
+    }
+    /** build 85: the same with a body that isn't JSON (a piece of a meeting's sound, MeetPost) */
+    static Res bytes(Context c, String path, byte[] body, String type, int timeoutMs, String method) {
         String b = base(c);
         long end = System.currentTimeMillis() + Math.max(1000, timeoutMs);   // (after base(): a search of the Wi-Fi can take 20 s)
         Res r;
         if (b.isEmpty()) { r = new Res(); r.err = "no way to the NAS"; saw(r); return r; }
-        byte[] body;
-        try { body = (json == null ? "{}" : json).getBytes("UTF-8"); } catch (Exception e) { body = new byte[0]; }
-        r = send(b, path, body, end, method, key(c));
+        r = send(b, path, body, type, end, method, key(c));
         r.ts = viaTs(b);
         if (r.code <= 0 && r.ts) Ts.forgetForward();
         // only a Wi-Fi address that couldn't be reached counts as failed here (then Tailscale for 10 min); one that took
@@ -266,7 +270,7 @@ final class Nas {
             String t = tsBase(c);
             if (!t.isEmpty() && !t.equals(b) && end - System.currentTimeMillis() > 2000) {
                 String why = r.err;
-                r = send(t, path, body, end, method, key(c));
+                r = send(t, path, body, type, end, method, key(c));
                 r.ts = true;
                 // a slow answer (-1) came through Tailscale: the way works, only the NAS was slow (not a miss of her node)
                 if (r.code <= 0) Ts.forgetForward();
@@ -281,7 +285,7 @@ final class Nas {
     /** One POST to one base, by phases: 0 connecting (nothing sent), 1 sending the body (it may have gone), 2 waiting for
      *  and reading the answer. Android's HttpURLConnection says a connect timeout as SocketTimeoutException too, so the
      *  phase, not the exception's class, tells a read timeout. */
-    private static Res send(String b, String path, byte[] body, long end, String method, String key) {
+    private static Res send(String b, String path, byte[] body, String type, long end, String method, String key) {
         Res r = new Res();
         HttpURLConnection h = null;
         int stage = 0;
@@ -297,7 +301,7 @@ final class Nas {
             CUT.schedule(stop, left);
             h.setConnectTimeout(Math.min(left, 4000)); h.setReadTimeout(left);
             h.setUseCaches(false); h.setDoOutput(true); h.setRequestMethod(method);
-            h.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            h.setRequestProperty("Content-Type", type);
             h.setRequestProperty("X-Farida-Key", key);
             h.setFixedLengthStreamingMode(body.length);
             h.connect();

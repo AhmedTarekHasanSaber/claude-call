@@ -141,8 +141,8 @@ The ntfy channel, the Gemini key, the home secret, and the keystore password.
   names she learns never in git or logs (counts only); a new sound needs his OK; each idea of his = a `FaridaPlug` part
   + `WHATS_NEW[versionCode]` + a test + AGREEMENTS. Talking to the tablet = talking to the call's فريدة (same tools).
   His rules of Dec 23: at least 50 different moves of her face on what is said (`moves_test.js` keeps it), and she sings for the children;
-  A LONG PRESS ON HER SCREEN = MEETING MODE (instead of the hearts): not a sound whatever happens, the whole talk is written down at home,
-  a summary after it; her name heard = an ear with a hand behind it beside her eyes, till he has said his words (`ear.js`); a closed mic is never a riddle: a crossed
+  A LONG PRESS ON HER SCREEN = MEETING MODE (instead of the hearts): not a sound whatever happens, the whole talk is written down at home (never by Google / Gemini),
+  a summary after it (24.56); her name heard = an ear with a hand behind it beside her eyes, till he has said his words (`ear.js`); a closed mic is never a riddle: a crossed
   ear and a big button on her screen, on his phone and in «المشاكل» (24.58; «she doesn't hear me» = look at `mut` first); while her app is open the tablet's Wi-Fi is ON: closed by anybody she opens it again,
   closed herself she leaves it (24.59; `targetSdk` stays 28 for it); the phone's quick buttons
   are ON / OFF and light with her real state (one tap brings the clock / the cameras and they stay, the next brings her face back), problems are in plain words behind «المشاكل», solved or not,

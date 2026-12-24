@@ -62,6 +62,15 @@ final class Updater {
         Diag.add("update: the installer said " + status + " " + (msg == null ? "" : msg));
     }
 
+    /** build 85: a build is being put on right now, her process ends any moment: no meeting begins under it */
+    static boolean installing(Context c) {
+        return (busy && state.startsWith("install ")) || (prefs(c).getInt("ask_v", 0) > mine(c) && System.currentTimeMillis() - prefs(c).getLong("ask_t", 0) < 2 * 60_000);
+    }
+    /** build 85: not in a meeting, for his own tap either: five hours at most, like a film (it installs silently, but it would cut the recording) */
+    private static void meeting() throws InterruptedException {
+        for (int i = 0; Meet.on() && i < 1200; i++) { state = "waits: a meeting is on"; Thread.sleep(15_000); }
+    }
+
     /** The NAS holds build `v`: take it when newer (one try every 20 min at most). */
     /** Dec 22, he said «لما اضغط click علي ال version يروح يدور عال update»: his tap on her build number = install the
      *  NAS's newer build now. "mine" = she has it already, "busy" = one is being taken, "go" = started. */
@@ -77,6 +86,7 @@ final class Updater {
     static void offer(Context c, int v, final boolean dark) {
         if (v <= mine(c) || busy || handedLately(c, v) || refusedLately(c, v) || System.currentTimeMillis() - lastTry < 20 * 60 * 1000) return;
         if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; return; }   // 22.5: installing restarts her: later
+        if (Meet.on()) { state = "waits: a meeting is on"; return; }
         busy = true; lastTry = System.currentTimeMillis();
         final Context app = c.getApplicationContext();
         new Thread(() -> {
@@ -173,11 +183,13 @@ final class Updater {
         if (sha.isEmpty()) sha = headerSha;
         String got = sha256(f);
         if (!sha.isEmpty() && !got.equals(sha)) { f.delete(); throw new Exception("sha256 mismatch for " + v); }
+        meeting();
         // Dec 23 night: installing restarts her, and nothing kept it out of a talk: it waits until nobody has talked with her for a
         // minute and a half (20 min at most; his own tap on her build number doesn't wait), and never lights a dark screen
         for (int i = 0; !hisTap && Away.on() && MainActivity.interactive(c) && i < 1200; i++) { state = "waits: an app is open"; Thread.sleep(15_000); }   // (the children's film: five hours at most)
         long t0 = System.currentTimeMillis();
         while (!hisTap && MainActivity.talkedWithin(90 * 1000) && System.currentTimeMillis() - t0 < 20 * 60 * 1000) { state = "waits: she is talking"; Thread.sleep(3000); }
+        meeting();   // (one that began while it waited for the film or the talk)
         if (!dark && (MainActivity.screenOff || !MainActivity.interactive(c))) { state = "waits: the screen is off"; lastTry = 0; return; }   // the file stays: at the next look it only has to be installed
         state = "install " + v;
         installFile(c, v, f);

@@ -151,7 +151,7 @@
         home = h; homeAt = Date.now(); homeFails = 0;
         if (window.FaridaPlug) FaridaPlug.emit("home", home);   // build 9 (plug.js)
         if (home.weather) { next = 5 * 60000; try { localStorage.setItem("faridaHome", JSON.stringify({ weather: home.weather, at: homeAt })); } catch (e) {} }   // (also her heartbeat: every 5 min)
-        if (NAT && home.app > VER) NAT.update(home.app);   // her new build is on the NAS: take it
+        if (NAT && home.app > VER && !inMeet()) NAT.update(home.app);   // her new build is on the NAS: take it (build 85: never in the middle of a meeting, it would cut it)
       }
     } catch (e) {   // the clock keeps going; the weather shows what it last knew
       homeFails++; next = Math.min(5 * 60000, 60000 * homeFails);
@@ -263,8 +263,9 @@
   // kept: a button of his phone put this screen on, so it stays on until the button (or a hand on her screen) puts it off (Dec 23, he
   // said «الزراير دي تنور و تطفي اون و اوف … دوست عليه تاني يرجع لشاشه وش فريده»: the clock went back to her face by itself after 2 min)
   let mode = "face", lastTouch = Date.now(), holdUntil = 0, kept = "";
+  const inMeet = () => !!(window.FaridaScreen && FaridaScreen.meet);
   function go(m) {
-    if (m === mode) return;
+    if (m === mode || (inMeet() && m !== "face")) return;   // build 85: in a meeting her face is all there is (one she was fetching just then doesn't come either)
     mode = m; kept = "";
     $("clock").classList.toggle("on", m === "clock");
     $("weather").classList.toggle("on", m === "weather");
@@ -296,7 +297,7 @@
     return showing;
   }
   async function fetchIn(name, hold, keep) {
-    lastTouch = Date.now();
+    lastTouch = Date.now(); if (inMeet() && name !== "face") return false;
     if (keep && name === mode && name !== "face") { kept = name; return true; }   // it is up already: it only stays now
     if (name !== "cameras") { const b = $("stills"); if (b && b.close) b.close(); }   // (the live stills away from home, too)
     if (name !== "cameras") { try { if (NAT && NAT.camsClose) NAT.camsClose(); } catch (e) {} }   // cameras on top: close them first (older builds lack it)
@@ -315,7 +316,7 @@
     const [lx, ly] = FROM[name] || plugSpec(name).from;
     UI.lastAnim = { name: name, from: lx < 0 ? "left" : "right" };
     Face.set("curious", 1200); Face.look(lx, ly, 1100);
-    await pause(420);
+    await pause(420); if (inMeet()) return false;
     Face.bounce();
     if (name === "cameras") {
       const card = $("fetchCard");
@@ -582,7 +583,7 @@
   }
   setInterval(light, 4000);
 
-  window.onNativeResume = () => { lastTouch = Date.now(); placeFace(); bright(); if (Date.now() - homeAt > 5 * 60000) loadHome(); $("fetchCard").classList.remove("on"); if (window.FaridaPlug) FaridaPlug.emit("resume"); };
+  window.onNativeResume = () => { lastTouch = Date.now(); placeFace(); bright(); if (Date.now() - homeAt > 5 * 60000) loadHome(); $("fetchCard").classList.remove("on"); if (window.FaridaPlug && !inMeet()) FaridaPlug.emit("resume"); };   // (build 85: a meeting goes on: her parts stay at rest)
   window.onNativePause = () => { if (window.FaridaPlug) FaridaPlug.emit("pause"); };
   // 22.5: his power press: her moments / pop-ups stop as when she is paused, and come back with the screen
   if (window.FaridaScreen) FaridaScreen.on((on) => { if (window.FaridaPlug) FaridaPlug.emit(on ? "resume" : "pause"); if (on) window.onNativeResume(); });

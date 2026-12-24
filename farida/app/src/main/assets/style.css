@@ -30,6 +30,11 @@ body.face #app { opacity: 0; pointer-events: none; }
   pointer-events: none; transition: transform .8s var(--ease); }
 #face { display: block; width: 100%; height: 100%; }
 body.face #face { pointer-events: auto; }
+
+/* ---- build 85 a meeting (meet.js; Dec 23 «تعرف اني فاجتماع»): one rule for all of her, whoever made it and whenever: only her eyes, the meeting's own
+   screen and her build number. Here and not in meet.js, so that a page loaded again in the middle of one never shows anything else first ---- */
+body.meet > *:not(#faceBox):not(#meet):not(#meetRing):not(#strip), body.meet #faceBox > *:not(#face), body.meet #strip > *:not(#ver) {
+  visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
 .eyespot { width: 34vh; height: 11vh; flex: none; }
 
 /* ---- the clock page ---- */

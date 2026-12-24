@@ -1,0 +1,450 @@
+What Meet, MeetService and Hush touch of a tablet with Android 10, for MeetFlow.java: meet_java_test.js cuts this into files and runs the app's own classes on them (Dec 23:
+nobody can try by hand every way the tablet's sounds may be before a meeting, nor kill each process at each moment). The sound rules are those of Android 10's own source
+(AudioService, ZenModeHelper, DevicePolicyManagerService), with their little delays. A process = its own copy of the app's classes, its threads, its main thread; a dead one
+stands still for ever at the next thing it asks of the tablet. The clock runs `speed` times faster.
+=== android/fake/Proc.java
+package android.fake;
+import java.util.*;
+public final class Proc {
+    static final Map<ThreadGroup, Proc> BY = Collections.synchronizedMap(new LinkedHashMap<>()); private static int pids = 100;
+    public final String name; public final int pid; public final ThreadGroup group; public final ClassLoader code; public volatile boolean dead; public android.os.Looper main; public android.content.Context app;
+    Proc(String name, ClassLoader code) { this.name = name; this.code = code; synchronized (Proc.class) { pid = ++pids; } group = new ThreadGroup(name + pid); BY.put(group, this); }
+    /** whose thread this is; a dead process's thread never comes back from here */
+    public static Proc here() {
+        for (ThreadGroup g = Thread.currentThread().getThreadGroup(); g != null; g = g.getParent()) { Proc p = BY.get(g); if (p != null) { p.stand(); return p; } }
+        return null;
+    }
+    void stand() { while (dead) java.util.concurrent.locks.LockSupport.park(); }
+    public Thread thread(Runnable r, String n) { Thread t = new Thread(group, r, n); t.setDaemon(true); t.start(); return t; }
+    static List<Proc> alive() { List<Proc> l = new ArrayList<>(); synchronized (BY) { for (Proc p : BY.values()) if (!p.dead) l.add(p); } return l; }
+}
+=== android/fake/Tablet.java
+package android.fake;
+import android.app.Service; import android.content.*; import android.os.*; import java.io.File; import java.net.*; import java.util.*; import java.util.concurrent.*;
+public final class Tablet {
+    public static final String PKG = "com.claudecall.farida";
+    public static File files; public static URL app; public static volatile boolean owner = true, access, lit = true, away, installing, netted = true; public static volatile int boot = 7;
+    public static final Map<String, Object> prefs = new ConcurrentHashMap<>();
+    public static final List<String> log = Collections.synchronizedList(new ArrayList<>()), page = Collections.synchronizedList(new ArrayList<>());
+    // the clock
+    private static double speed = 20, base = 1_000_000; private static long t0 = System.nanoTime();
+    public static synchronized long now() { return (long) (base + (System.nanoTime() - t0) / 1e6 * speed); }
+    public static synchronized void speed(double s) { base = base + (System.nanoTime() - t0) / 1e6 * speed; t0 = System.nanoTime(); speed = s; }
+    public static synchronized double speed() { return speed; }
+    public static void nap(long ms) { long end = now() + ms; for (long l; (l = end - now()) > 0; ) try { Thread.sleep((long) (l / speed()), (int) (l / speed() % 1 * 999_999)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; } }
+    // the system's own thread: what Android does «in its own time»
+    private static final ThreadGroup ROOT = Thread.currentThread().getThreadGroup();   // (the test's own: a process of hers that dies takes its threads with it, never the system's)
+    private static final ScheduledExecutorService SYS = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(ROOT, r, "system"); t.setDaemon(true); return t; });
+    private static final java.util.concurrent.atomic.AtomicInteger OWES = new java.util.concurrent.atomic.AtomicInteger();
+    public static void later(long ms, Runnable r) { OWES.incrementAndGet(); SYS.schedule(() -> { try { r.run(); } catch (Throwable t) { t.printStackTrace(); } finally { OWES.decrementAndGet(); } }, (long) (ms * 1_000_000 / speed()), TimeUnit.NANOSECONDS); }
+    /** all that Android still had to do is done */
+    public static void still() { for (int i = 0; OWES.get() > 0; i++) { if (i > 5_000) throw new RuntimeException("Android never rests"); nap(20); } }
+    // processes
+    public static Proc start(String name) {
+        ClassLoader l = new URLClassLoader(new URL[] { app }, Tablet.class.getClassLoader()); Proc p = new Proc(name, l);
+        CountDownLatch up = new CountDownLatch(1); p.thread(() -> { p.main = new Looper(p); p.app = new Context(); p.app.proc = p; up.countDown(); p.main.loop(); }, "main");
+        try { up.await(); } catch (InterruptedException e) { throw new RuntimeException(e); }
+        on(p, "App", "onCreate", p.app); return p;
+    }
+    public static Proc find(String name) { for (Proc p : Proc.alive()) if (p.name.equals(name)) return p; return null; }
+    public static void kill(int pid) {
+        for (Proc p : Proc.alive()) if (p.pid == pid) {
+            p.dead = true; EARS.removeIf(e -> e.proc == p); Power.gone(p); NETS.removeIf(n -> n.proc == p); final Served s = SERVED; if (s != null && s.proc == p) { s.proc = null; if (s.sticky) later(1_000, () -> { if (SERVED == s && s.proc == null) s.run(null); }); else SERVED = null; }
+        }
+        Proc me = Proc.here();   // (it was itself: it goes no further)
+    }
+    /** a method of the app's, in that process, on a thread of its own or (its main one) as Android would */
+    public static Object call(Proc p, String cls, String m, Object... a) { return run(p, () -> invoke(p, cls, m, a), false); }
+    static Object on(Proc p, String cls, String m, Object... a) { return run(p, () -> invoke(p, cls, m, a), true); }
+    static Object run(Proc p, Callable<Object> c, boolean main) {
+        FutureTask<Object> f = new FutureTask<>(c); if (main) p.main.post(f, 0); else p.thread(f, "bridge");
+        try { return f.get(30, TimeUnit.SECONDS); } catch (Exception e) { throw new RuntimeException(e.getCause() == null ? e : e.getCause()); }
+    }
+    static Object invoke(Proc p, String cls, String m, Object... a) throws Exception {
+        Class<?> k = Class.forName(PKG + "." + cls, true, p.code);
+        for (java.lang.reflect.Method x : k.getDeclaredMethods()) if (x.getName().equals(m) && x.getParameterCount() == a.length) { x.setAccessible(true); try { return x.invoke(null, a); } catch (java.lang.reflect.InvocationTargetException e) { throw new RuntimeException(cls + "." + m, e.getCause()); } }
+        throw new NoSuchMethodException(cls + "." + m);
+    }
+    // the one service of hers there is here
+    static volatile Served SERVED;
+    static final class Served {
+        final String cls; volatile Proc proc; Service it; boolean sticky; int sid;
+        Served(String cls) { this.cls = cls; }
+        synchronized void run(Intent i) {
+            if (proc == null) { proc = find(PKG + ":meet"); if (proc == null) proc = start(PKG + ":meet"); it = null; }
+            final Proc p = proc;
+            p.main.post(() -> { try {
+                if (it == null) { it = (Service) Class.forName(cls, true, p.code).getDeclaredConstructor().newInstance(); it.proc = p; it.onCreate(); }
+                sticky = it.onStartCommand(i, 0, ++sid) == Service.START_STICKY;
+            } catch (Exception e) { throw new RuntimeException(e); } }, 0);
+        }
+    }
+    public static void startService(Intent i) { later(5, () -> { Served s = SERVED; if (s == null) SERVED = s = new Served(i.cls); s.run(i); }); }
+    public static boolean stopService() { final Served s = SERVED; SERVED = null; if (s != null && s.proc != null && s.it != null) { Service it = s.it; s.proc.main.post(it::onDestroy, 0); } return s != null; }
+    // words between processes
+    static final class Ear { Proc proc; BroadcastReceiver r; IntentFilter f; Handler h; }
+    static final List<Ear> EARS = new CopyOnWriteArrayList<>();
+    public static void hear(BroadcastReceiver r, IntentFilter f, Handler h) { Ear e = new Ear(); e.proc = Proc.here(); e.r = r; e.f = f; e.h = h; EARS.add(e); }
+    public static void deaf(BroadcastReceiver r) { EARS.removeIf(e -> e.r == r); }
+    public static volatile boolean lost;   // what one process of hers says never reaches another (a Huawei in the dark)
+    public static void say(Intent i) { if (!(lost && i.pkg != null)) for (Ear e : EARS) if (e.f.has.contains(i.getAction())) later(2, () -> { if (!e.proc.dead) e.h.post(() -> e.r.onReceive(e.proc.app, i)); }); }
+    // networks
+    public static final class Net { Proc proc; android.net.ConnectivityManager.NetworkCallback c; public boolean is(Object x) { return c == x; } }
+    public static final List<Net> NETS = new CopyOnWriteArrayList<>();
+    public static void net(boolean up) { netted = up; if (up) android.net.Network.joined++; if (up) for (Net n : NETS) later(20, () -> n.c.onAvailable(null)); }
+    public static void watch(android.net.ConnectivityManager.NetworkCallback c) { Net n = new Net(); n.proc = Proc.here(); n.c = c; NETS.add(n); if (netted) later(20, () -> c.onAvailable(null)); }
+    /** the battery went, or he turned it off and on: what Android keeps of the sounds stays, nothing of hers runs */
+    public static void reboot() { SERVED = null; for (Proc p : Proc.alive()) kill(p.pid); boot++; synchronized (Tablet.class) { base = 20_000; t0 = System.nanoTime(); } Sounds.reboot(); }
+    // the house
+    public interface House { Object[] post(String path, byte[] body, String type); }   // {code, text}
+    public static volatile House house;
+}
+=== android/fake/Sounds.java
+package android.fake;
+import android.content.Intent;
+/** what a person in the room hears: Android 10's streams, its ringer, «do not disturb» and the owner's mute */
+public final class Sounds {
+    public static final int CALL = 0, SYSTEM = 1, RING = 2, MUSIC = 3, ALARM = 4, NOTE = 5; static final int NORMAL = 2, VIBRATE = 1, SILENT = 0;
+    static final int[] LEAST = { 1, 0, 0, 0, 1, 0 }, MOST = { 5, 7, 7, 15, 7, 7 };
+    static int[] idx; static boolean[] mute; static int ringer, ext, zen, bits, touched; static Integer prev; static boolean master, wanted, vib, linked, down; public static int slow = 1;   // slow = how many times longer a busy tablet takes
+    /** a tablet as it left the shop: with a vibrator or not, its ring / notices / clicks tied to one loudness or not, the last step down of the ring = «silent» or not */
+    public static synchronized void fresh(boolean vibrator, boolean one, boolean toSilent) {
+        idx = new int[] { 40, 50, 50, 80, 60, 50 }; mute = new boolean[6]; ringer = ext = NORMAL; zen = bits = 0; prev = null; master = wanted = false; vib = vibrator; linked = one; down = toSilent; touched = 1 << RING | 1 << NOTE | 1 << SYSTEM; must = false;
+    }
+    /** nothing may be heard from now on, whoever tries (heard = the moments something could) */
+    public static volatile boolean must; public static volatile int heard;
+    private static void look() { if (must && loud()) heard++; }
+    static boolean loud() { for (int s = 1; s < 6; s++) if (at(s) > 0) return true; return false; }
+    static int at(int s) { return master || mute[s] ? 0 : (idx[s] + 5) / 10; }
+    public static synchronized boolean silent() { return !loud(); }
+    public static synchronized String all() {
+        StringBuilder b = new StringBuilder("zen " + zen + " ringer " + ext + (master ? " MUTE" : ""));
+        for (int s = 1; s < 6; s++) b.append(' ').append(new String[] { "", "system", "ring", "music", "alarm", "note" }[s]).append(' ').append(mute[s] ? "x" : "").append((idx[s] + 5) / 10);
+        return b.toString();
+    }
+    /** what is heard of each and what he sees of the switches: this is «how it was». (An ordinary ringer with nothing to be heard and a «silent» one are the same room) */
+    public static synchronized String room() {
+        StringBuilder b = new StringBuilder("zen " + zen + (master ? " MUTE" : ""));
+        for (int s = 1; s < 6; s++) b.append(' ').append(at(s));
+        return b.toString();
+    }
+    private static int alias(int s) { return linked && (s == NOTE || s == SYSTEM) ? RING : s; }
+    private static int ui() { return alias(SYSTEM); }
+    private static void say(String a) { Tablet.say(new Intent(a)); }
+    private static void index(int s, int v) { v = Math.max(LEAST[s] * 10, Math.min(MOST[s] * 10, v)); boolean c = idx[s] != v; idx[s] = v; if (linked && s == RING) idx[NOTE] = idx[SYSTEM] = v; if (c) say("android.media.VOLUME_CHANGED_ACTION"); }
+    private static void hush(int s, boolean m) { if (mute[s] == m) return; mute[s] = m; say("android.media.STREAM_MUTE_CHANGED_ACTION"); }
+    // AudioService.muteRingerModeStreams
+    private static void ringed() {
+        for (int s = 5; s >= 1; s--) {
+            boolean was = (bits & 1 << s) != 0, now = (zen == 1 && s == SYSTEM) || (ringer != NORMAL && (touched & 1 << s) != 0);
+            if (was == now) continue;
+            if (!now) { if (alias(s) == RING && idx[s] == 0) index(s, 10); hush(s, false); bits &= ~(1 << s); } else { hush(s, true); bits |= 1 << s; }
+        }
+    }
+    private static void affected() {
+        int t = 1 << RING | 1 << NOTE | 1 << SYSTEM; if (zen == 2) t |= 1 << ALARM | 1 << MUSIC;
+        if (t != touched) { touched = t; ringed(); }
+    }
+    private static void inner(int m) { ringer = m; ringed(); }
+    /** AudioService.setRingerMode + ZenModeHelper's word on it */
+    static void ringer(int m, boolean external) {
+        if (m == VIBRATE && !vib) m = SILENT;
+        int was = ringer, wasExt = ext;
+        if (external) {
+            if (ext != m) { ext = m; say("android.media.RINGER_MODE_CHANGED"); }
+            int in = m, z = -1;
+            if (m == SILENT) { if (wasExt != m) { if (zen == 0) z = 1; in = was == VIBRATE ? VIBRATE : SILENT; } else in = was; } else if (zen != 0) z = 0;
+            if (z >= 0) manual(z, false);
+            if (in != was) inner(in);
+        } else {
+            if (m != was) inner(m);
+            if (zen == 0 || zen == 1) prev = m;
+            int out = m;
+            if (m != SILENT) { if (m != was && was == SILENT && (zen == 2 || zen == 3)) manual(0, false); else if (zen != 0) out = SILENT; }
+            if (ext != out) { ext = out; say("android.media.RINGER_MODE_CHANGED"); }
+        }
+    }
+    /** ZenModeHelper.setManualZenMode: in its own time */
+    static void manual(int z, boolean ring) { Tablet.later(8L * slow, () -> { synchronized (Sounds.class) {
+        int was = zen; zen = z; affected(); if (z == 1 || was == 1) ringed();
+        if (ring && was != z) {   // applyZenToRingerMode
+            int in = ringer, to = in;
+            if (z == 2 || z == 3) { if (in != SILENT) { prev = in; to = SILENT; } } else if (z == 0 && in == SILENT) { to = prev == null ? NORMAL : prev; prev = null; }
+            ringer(to, false);
+        }
+        if (was != z) say("android.app.action.INTERRUPTION_FILTER_CHANGED"); look();
+    } }); }
+    /** (a stream's own mute isn't kept over a restart; the ringer, «do not disturb» and the owner's mute are) */
+    static synchronized void reboot() { mute = new boolean[6]; bits = 0; for (int s = 1; s < 6; s++) if (idx[s] == 0) mute[s] = true; ringed(); }
+    // ---- an app's hands
+    private static boolean policy() { return Tablet.owner || Tablet.access; }
+    private static void toggles(int to) { if ((ext == SILENT) != (to == SILENT) && !policy()) throw new SecurityException("Not allowed to change Do Not Disturb state"); }
+    private static int turned(int s, int i) { return s != ui() ? ext : i == 0 ? (vib ? VIBRATE : down ? SILENT : NORMAL) : NORMAL; }
+    private static boolean allowed(int a) { return zen == 0 || (bits & 1 << a) == 0 || a == ui(); }
+    public static synchronized void set(int s, int v) {
+        int a = alias(s); toggles(turned(a, v)); if (!allowed(a)) return;
+        index(a, v * 10); if (a == ui()) ringer(turned(a, v), false); hush(a, idx[a] == 0); look();
+    }
+    public static synchronized void adjust(int s, int dir) {   // -100 mute, 100 unmute, ±1 a step
+        int a = alias(s);
+        if (a == ui() && ringer != NORMAL) { if (dir > 0) { toggles(NORMAL); } return; }   // (volumeUpToExitSilent is off in Android's own panel)
+        if (!allowed(a)) return;
+        if (Math.abs(dir) == 100) { for (int x = 1; x < 6; x++) if (alias(x) == a) hush(x, dir < 0); } else { index(a, idx[a] + 10 * dir); if (dir > 0) hush(a, false); }
+        look();
+    }
+    public static synchronized boolean muted(int s) { return mute[s]; }
+    public static synchronized int volume(int s) { return mute[s] ? 0 : (idx[s] + 5) / 10; }
+    public static synchronized int ringer() { return ext; }
+    public static synchronized void ringer(int m) { toggles(m); ringer(m, true); look(); }
+    public static synchronized int filter() { return new int[] { 1, 2, 3, 4 }[zen]; }
+    public static synchronized boolean may() { return policy(); }
+    public static synchronized void filter(int f) { if (!policy()) throw new SecurityException("policy access"); manual(f - 1, true); }
+    /** his finger on the panel's bell: «silent» with «do not disturb» left alone */
+    public static synchronized void bell() { ringer(SILENT, false); }
+    public static synchronized boolean master() { return master; }
+    public static volatile boolean stubborn; public static volatile int orders;   // it takes no notice of the owner (an EMUI that knows better); how often it was asked
+    public static synchronized void master(boolean on) { orders++; if (stubborn && on) return; if (!Tablet.owner) throw new SecurityException("not the owner"); wanted = on; Tablet.later(15L * slow, () -> { synchronized (Sounds.class) { if (master != wanted) { master = wanted; say("android.media.MASTER_MUTE_CHANGED_ACTION"); } look(); } }); }
+}
+=== android/fake/Power.java
+package android.fake;
+import java.util.*;
+public final class Power {
+    static final Map<Object, Long> HELD = new HashMap<>(); static final Map<Object, Proc> OF = new HashMap<>();
+    public static synchronized void hold(Object l, long ms) { HELD.put(l, Tablet.now() + ms); OF.put(l, Proc.here()); }
+    public static synchronized void let(Object l) { HELD.remove(l); OF.remove(l); }
+    public static synchronized boolean held(Object l) { Long t = HELD.get(l); return t != null && t > Tablet.now(); }
+    static synchronized void gone(Proc p) { HELD.keySet().removeIf(l -> OF.get(l) == p); }
+    /** how many processes keep the processor awake now */
+    public static synchronized int awake() { int n = 0; for (long t : HELD.values()) if (t > Tablet.now()) n++; return n; }
+}
+=== android/fake/Mic.java
+package android.fake;
+/** the tablet's microphone: a talk that goes round and round, at the clock's own speed */
+public final class Mic {
+    public static volatile short[] talk = new short[16_000]; public static volatile String how = "";   // "" | "fails" | "zeros" | "hangs"
+    public static volatile long frozen;                                                                 // her threads stand still so long at the next read: the mic's buffer holds 4 s
+    public static volatile int opened;
+}
+=== android/os/SystemClock.java
+package android.os;
+import android.fake.*;
+public final class SystemClock { public static long elapsedRealtime() { Proc.here(); return Tablet.now(); } public static long uptimeMillis() { return elapsedRealtime(); } public static void sleep(long ms) { Tablet.nap(ms); Proc.here(); } }
+=== android/os/Looper.java
+package android.os;
+import android.fake.*; import java.util.*;
+public class Looper {
+    private static final class M { final long at, k; final Runnable r; M(long at, long k, Runnable r) { this.at = at; this.k = k; this.r = r; } }
+    private final PriorityQueue<M> q = new PriorityQueue<>((a, b) -> a.at != b.at ? Long.compare(a.at, b.at) : Long.compare(a.k, b.k)); private long k; private final Proc p;
+    public Looper(Proc p) { this.p = p; }
+    public static Looper getMainLooper() { return Proc.here().main; }
+    public synchronized void post(Runnable r, long ms) { q.add(new M(Tablet.now() + ms, k++, r)); notifyAll(); }
+    synchronized void remove(Runnable r) { q.removeIf(m -> m.r == r); }
+    public void loop() {
+        while (!p.dead) {
+            M m; synchronized (this) {
+                m = q.peek(); long w = m == null ? 1_000_000 : m.at - Tablet.now();
+                if (m == null || w > 0) { try { wait(Math.max(1, (long) Math.min(200, w / Tablet.speed()))); } catch (InterruptedException e) { return; } continue; }
+                q.poll();
+            }
+            if (!p.dead) try { m.r.run(); } catch (Throwable t) { Tablet.log.add("CRASH " + t + " " + (t.getStackTrace().length > 0 ? t.getStackTrace()[0] : "")); t.printStackTrace(); }
+        }
+    }
+}
+=== android/os/Handler.java
+package android.os;
+public class Handler { private final Looper l; public Handler(Looper l) { this.l = l; } public boolean post(Runnable r) { l.post(r, 0); return true; } public boolean postDelayed(Runnable r, long ms) { l.post(r, ms); return true; } public void removeCallbacks(Runnable r) { l.remove(r); } }
+=== android/os/HandlerThread.java
+package android.os;
+import android.fake.*;
+public class HandlerThread extends Thread { private final Looper l = new Looper(Proc.here()); public HandlerThread(String n) { super(n); setDaemon(true); } @Override public void run() { l.loop(); } public Looper getLooper() { return l; } }
+=== android/os/PowerManager.java
+package android.os;
+import android.fake.*;
+public class PowerManager {
+    public static final int PARTIAL_WAKE_LOCK = 1;
+    public static class WakeLock { public void setReferenceCounted(boolean b) { } public void acquire(long ms) { Proc.here(); Power.hold(this, ms); } public void release() { Power.let(this); } public boolean isHeld() { return Power.held(this); } }
+    public WakeLock newWakeLock(int k, String tag) { if (k != PARTIAL_WAKE_LOCK) throw new RuntimeException("a lock that lights the screen"); return new WakeLock(); }
+    public boolean isInteractive() { return Tablet.lit; }
+}
+=== android/os/Process.java
+package android.os;
+import android.fake.*;
+public final class Process { public static final int THREAD_PRIORITY_URGENT_AUDIO = -19, THREAD_PRIORITY_BACKGROUND = 10; public static void setThreadPriority(int p) { } public static int myPid() { return Proc.here().pid; } public static void killProcess(int pid) { Tablet.kill(pid); } }
+=== android/os/Build.java
+package android.os;
+public final class Build { public static final String HARDWARE = "kirin"; public static final class VERSION { public static final int SDK_INT = Integer.parseInt("29"); } }
+=== android/os/IBinder.java
+package android.os;
+public interface IBinder { }
+=== android/util/Log.java
+package android.util;
+public final class Log { public static int w(String t, String s) { if (System.getProperty("SHOW") != null) System.out.println("    " + android.fake.Tablet.now() + " " + s); return 0; } public static int i(String t, String s) { return w(t, s); } }
+=== android/Manifest.java
+package android;
+public final class Manifest { public static final class permission { public static final String RECORD_AUDIO = "mic"; } }
+=== android/content/Context.java
+package android.content;
+import android.fake.*;
+public class Context {
+    public static final String AUDIO_SERVICE = "audio", NOTIFICATION_SERVICE = "note", DEVICE_POLICY_SERVICE = "dpm", ACTIVITY_SERVICE = "am", POWER_SERVICE = "power", CONNECTIVITY_SERVICE = "net";
+    public Proc proc = Proc.here();
+    public Object getSystemService(String s) {
+        Proc.here();
+        switch (s) { case "audio": return new android.media.AudioManager(); case "note": return new android.app.NotificationManager(); case "dpm": return new android.app.admin.DevicePolicyManager(); case "am": return new android.app.ActivityManager(); case "power": return new android.os.PowerManager(); default: return new android.net.ConnectivityManager(); }
+    }
+    public java.io.File getFilesDir() { Proc.here(); return Tablet.files; }
+    public String getPackageName() { return Tablet.PKG; }
+    public Context getApplicationContext() { return proc.app; }
+    public android.content.pm.PackageManager getPackageManager() { return new android.content.pm.PackageManager(); }
+    public int checkSelfPermission(String p) { return 0; }
+    public Intent registerReceiver(BroadcastReceiver r, IntentFilter f, String p, android.os.Handler h) { Tablet.hear(r, f, h); return null; }
+    public void unregisterReceiver(BroadcastReceiver r) { Tablet.deaf(r); }
+    public void sendBroadcast(Intent i) { Proc.here(); if (!Tablet.PKG.equals(i.pkg)) throw new RuntimeException("every app would hear it"); Tablet.say(i); }
+    public ComponentName startService(Intent i) { Proc.here(); Tablet.startService(i); return null; }
+    public boolean stopService(Intent i) { Proc.here(); return Tablet.stopService(); }
+}
+=== android/content/ComponentName.java
+package android.content;
+public final class ComponentName { public ComponentName(Context c, Class<?> k) { } }
+=== android/content/Intent.java
+package android.content;
+import java.util.*;
+public class Intent {
+    public static final int FLAG_RECEIVER_REGISTERED_ONLY = 1, FLAG_RECEIVER_FOREGROUND = 2; private String a; public String cls, pkg; private final Map<String, Object> x = new HashMap<>();
+    public Intent(String a) { this.a = a; } public Intent(Context c, Class<?> k) { cls = k.getName(); }
+    public String getAction() { return a; } public Intent setPackage(String p) { pkg = p; return this; } public Intent addFlags(int f) { return this; }
+    public Intent putExtra(String k, String v) { x.put(k, v); return this; } public Intent putExtra(String k, long v) { x.put(k, v); return this; } public Intent putExtra(String k, int v) { x.put(k, v); return this; } public Intent putExtra(String k, boolean v) { x.put(k, v); return this; }
+    public boolean hasExtra(String k) { return x.containsKey(k); } public String getStringExtra(String k) { return x.get(k) instanceof String ? (String) x.get(k) : null; }
+    public long getLongExtra(String k, long d) { return x.get(k) instanceof Long ? (Long) x.get(k) : d; } public int getIntExtra(String k, int d) { return x.get(k) instanceof Integer ? (Integer) x.get(k) : d; } public boolean getBooleanExtra(String k, boolean d) { return x.get(k) instanceof Boolean ? (Boolean) x.get(k) : d; }
+}
+=== android/content/IntentFilter.java
+package android.content;
+public class IntentFilter { public final java.util.Set<String> has = new java.util.HashSet<>(); public IntentFilter(String a) { has.add(a); } public void addAction(String a) { has.add(a); } }
+=== android/content/BroadcastReceiver.java
+package android.content;
+public abstract class BroadcastReceiver { public abstract void onReceive(Context c, Intent i); }
+=== android/content/SharedPreferences.java
+package android.content;
+import android.fake.*;
+public class SharedPreferences {
+    public boolean getBoolean(String k, boolean d) { Object o = Tablet.prefs.get(k); return o == null ? d : (Boolean) o; } public Editor edit() { return new Editor(); }
+    public static class Editor { public Editor putBoolean(String k, boolean v) { Tablet.prefs.put(k, v); return this; } public Editor remove(String k) { Tablet.prefs.remove(k); return this; } public boolean commit() { return true; } public void apply() { } }
+}
+=== android/content/pm/PackageManager.java
+package android.content.pm;
+public class PackageManager { public static final int PERMISSION_GRANTED = 0; public static final String FEATURE_MICROPHONE = "mic"; public boolean hasSystemFeature(String f) { return true; } }
+=== android/app/Service.java
+package android.app;
+import android.fake.*;
+public abstract class Service extends android.content.Context {
+    public static final int START_STICKY = 1, START_NOT_STICKY = 2, START_REDELIVER_INTENT = 3;
+    public void onCreate() { } public void onDestroy() { } public abstract int onStartCommand(android.content.Intent i, int f, int s); public abstract android.os.IBinder onBind(android.content.Intent i);
+    public void startForeground(int id, Notification n) { } public void stopForeground(boolean b) { } public void stopSelf() { Tablet.stopService(); }
+}
+=== android/app/Notification.java
+package android.app;
+public class Notification { public static class Builder { public Builder(android.content.Context c) { } public Builder(android.content.Context c, String k) { } public Builder setSmallIcon(int i) { return this; } public Builder setContentTitle(CharSequence s) { return this; } public Builder setContentText(CharSequence s) { return this; }
+    public Builder setContentIntent(PendingIntent p) { return this; } public Builder setOngoing(boolean b) { return this; } public Builder setShowWhen(boolean b) { return this; } public Notification build() { return new Notification(); } } }
+=== android/app/NotificationChannel.java
+package android.app;
+public class NotificationChannel { public NotificationChannel(String id, CharSequence n, int i) { if (i > NotificationManager.IMPORTANCE_LOW) throw new RuntimeException("a notice that sounds"); } }
+=== android/app/NotificationManager.java
+package android.app;
+import android.fake.*;
+public class NotificationManager {
+    public static final int INTERRUPTION_FILTER_ALL = 1, INTERRUPTION_FILTER_PRIORITY = 2, INTERRUPTION_FILTER_NONE = 3, IMPORTANCE_LOW = 2; public static final String ACTION_INTERRUPTION_FILTER_CHANGED = "android.app.action.INTERRUPTION_FILTER_CHANGED";
+    public void createNotificationChannel(NotificationChannel c) { } public boolean isNotificationPolicyAccessGranted() { Proc.here(); return Sounds.may(); } public int getCurrentInterruptionFilter() { Proc.here(); return Sounds.filter(); } public void setInterruptionFilter(int f) { Proc.here(); Sounds.filter(f); }
+}
+=== android/app/PendingIntent.java
+package android.app;
+public class PendingIntent { public static final int FLAG_UPDATE_CURRENT = 1, FLAG_IMMUTABLE = 2; public static PendingIntent getActivity(android.content.Context c, int r, android.content.Intent i, int f) { return null; } }
+=== android/app/ActivityManager.java
+package android.app;
+import android.fake.*; import java.util.*;
+public class ActivityManager { public static class RunningAppProcessInfo { public String processName; public int pid; }
+    public List<RunningAppProcessInfo> getRunningAppProcesses() { Proc.here(); return Procs.list(); } }
+=== android/app/Procs.java
+package android.app;
+import java.util.*;
+final class Procs { static List<ActivityManager.RunningAppProcessInfo> list() { List<ActivityManager.RunningAppProcessInfo> l = new ArrayList<>(); for (String n : new String[] { android.fake.Tablet.PKG, android.fake.Tablet.PKG + ":meet" }) { android.fake.Proc p = android.fake.Tablet.find(n); if (p != null) { ActivityManager.RunningAppProcessInfo i = new ActivityManager.RunningAppProcessInfo(); i.processName = n; i.pid = p.pid; l.add(i); } } return l; } }
+=== android/app/admin/DevicePolicyManager.java
+package android.app.admin;
+import android.fake.*;
+public class DevicePolicyManager { public boolean isMasterVolumeMuted(android.content.ComponentName w) { Proc.here(); return Sounds.master(); } public void setMasterVolumeMuted(android.content.ComponentName w, boolean on) { Proc.here(); Sounds.master(on); } }
+=== android/media/AudioManager.java
+package android.media;
+import android.fake.*;
+public class AudioManager {
+    public static final int STREAM_SYSTEM = 1, STREAM_RING = 2, STREAM_MUSIC = 3, STREAM_ALARM = 4, STREAM_NOTIFICATION = 5, ADJUST_MUTE = -100, ADJUST_UNMUTE = 100, RINGER_MODE_SILENT = 0, RINGER_MODE_VIBRATE = 1, RINGER_MODE_NORMAL = 2; public static final String RINGER_MODE_CHANGED_ACTION = "android.media.RINGER_MODE_CHANGED";
+    public boolean isStreamMute(int s) { Proc.here(); return Sounds.muted(s); } public int getStreamVolume(int s) { Proc.here(); return Sounds.volume(s); } public void setStreamVolume(int s, int v, int f) { Proc.here(); if (f != 0) throw new RuntimeException("it would show or sound"); Sounds.set(s, v); }
+    public void adjustStreamVolume(int s, int d, int f) { Proc.here(); if (f != 0) throw new RuntimeException("it would show or sound"); Sounds.adjust(s, d); } public int getRingerMode() { Proc.here(); return Sounds.ringer(); } public void setRingerMode(int m) { Proc.here(); Sounds.ringer(m); }
+}
+=== android/media/AudioFormat.java
+package android.media;
+public class AudioFormat { public static final int CHANNEL_IN_MONO = 16, ENCODING_PCM_16BIT = 2; }
+=== android/media/MediaRecorder.java
+package android.media;
+public class MediaRecorder { public static final class AudioSource { public static final int MIC = 1, VOICE_RECOGNITION = 6; } }
+=== android/media/AudioRecord.java
+package android.media;
+import android.fake.*;
+public class AudioRecord {
+    public static final int STATE_INITIALIZED = 1, RECORDSTATE_RECORDING = 3; private long t0, given; private volatile boolean on;
+    public AudioRecord(int from, int rate, int ch, int enc, int size) { Proc.here(); if (rate != 16_000 || size < 128_000) throw new RuntimeException("not four seconds of room"); }
+    public static int getMinBufferSize(int r, int c, int e) { return 1_280; } public int getState() { return "fails".equals(Mic.how) ? 0 : 1; } public void startRecording() { t0 = Tablet.now(); on = true; Mic.opened++; } public int getRecordingState() { return 3; } public void stop() { on = false; } public void release() { on = false; }
+    public int read(short[] b, int o, int n) {
+        Proc.here(); if (Mic.frozen > 0) { long f = Mic.frozen; Mic.frozen = 0; Tablet.nap(f); given = Math.max(given, (Tablet.now() - t0 - 4_000) * 16); }
+        while (on && "hangs".equals(Mic.how)) Tablet.nap(100);
+        if (!on || "fails".equals(Mic.how)) return -3;
+        long w = t0 + (given + n) / 16 - Tablet.now(); if (w > 0) Tablet.nap(w); Proc.here(); if (!on) return -3;
+        short[] t = Mic.talk; long at = (t0 * 16 + given) % t.length; boolean z = "zeros".equals(Mic.how);
+        for (int i = 0; i < n; i++) b[o + i] = z ? 0 : t[(int) ((at + i) % t.length)];
+        given += n; return n;
+    }
+}
+=== android/net/Network.java
+package android.net;
+public class Network { public static volatile int joined = 100; private final int n = joined; @Override public String toString() { return "" + n; } }
+=== android/net/ConnectivityManager.java
+package android.net;
+import android.fake.*;
+public class ConnectivityManager { public Network getActiveNetwork() { return Tablet.netted ? new Network() : null; } public static class NetworkCallback { public void onAvailable(Network n) { } } public void registerDefaultNetworkCallback(NetworkCallback c) { Tablet.watch(c); } public void unregisterNetworkCallback(NetworkCallback c) { Tablet.NETS.removeIf(n -> n.is(c)); } }
+=== app/App.java
+package com.claudecall.farida;
+import android.content.Context;
+class App { static boolean hers(Context c) { return android.fake.Proc.here().name.equals(c.getPackageName()); }
+    static void onCreate(Context c) { try { Hush.heal(c); } catch (Throwable t) { Diag.add("" + t); } if (hers(c)) { Meet.open(c); MainActivity.it = new MainActivity(); MainActivity.mute(c, !android.fake.Tablet.lit); } } }
+=== app/Nas.java
+package com.claudecall.farida;
+import android.content.*; import android.fake.*;
+class Nas { static final class Res { int code; String t = ""; String text() { return t; } } static SharedPreferences prefs(Context c) { if (!App.hers(c)) throw new RuntimeException("a helper's process read her settings"); return new SharedPreferences(); }
+    static Res bytes(Context c, String path, byte[] body, String type, int ms, String method) { Proc.here(); Res r = new Res(); if (!Tablet.netted) { Tablet.nap(300); return r; } Object[] a = Tablet.house.post(path, body, type); Tablet.nap(40); Proc.here(); r.code = (Integer) a[0]; r.t = (String) a[1]; return r; } }
+=== app/Keep.java
+package com.claudecall.farida;
+import android.content.*;
+class Keep { static java.io.File closedMark(Context c) { return new java.io.File(c.getFilesDir(), "closed"); } static Intent homeIntent(Context c) { return new Intent("home"); } }
+=== app/Quit.java
+package com.claudecall.farida;
+import android.content.Context;
+class Quit { static int bootN(Context c) { return android.fake.Tablet.boot; } static int build(Context c) { return 85; } }
+=== app/Small.java
+package com.claudecall.farida;
+import android.content.Context; import android.fake.Tablet;
+class Owner { static boolean is(Context c) { return Tablet.owner; } }
+class Admin { }
+class Diag { static void add(String s) { Tablet.log.add(s); android.util.Log.w("", "diag: " + s); } }
+class Updater { static boolean installing(Context c) { return Tablet.installing; } }
+class Away { static boolean on() { return Tablet.away; } }
+class Speak { static void stop() { } }
+class BlackBox { static String brief(String s) { return s; } }
+class CamsActivity { static CamsActivity live; void off() { } }
+class ClipActivity { static ClipActivity live; void finish() { } }
+class R { static class drawable { static int ic_farida = 1; } }
+=== app/MainActivity.java
+package com.claudecall.farida;
+import android.content.Context; import android.media.AudioManager; import android.fake.Tablet;
+class MainActivity extends Context { static MainActivity it; static java.lang.ref.WeakReference<MainActivity> one; void runOnUiThread(Runnable r) { r.run(); }
+    static boolean interactive(Context c) { return Tablet.lit; } static void page(String js) { Tablet.page.add(js); }
+    static void power(boolean off) { Tablet.lit = !off; mute(it, off); }
+    /*MUTE*/
+}

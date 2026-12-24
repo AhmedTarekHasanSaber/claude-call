@@ -23,6 +23,7 @@ import android.os.Looper;
 import android.util.Log;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -59,9 +60,16 @@ public class MainActivity extends Activity {
         try {
             AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE);
             if (am == null) return;
-            if (off && !am.isStreamMute(AudioManager.STREAM_MUSIC)) { Nas.prefs(c).edit().putBoolean("muted_off", true).commit(); am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); }
-            else if (!off && mutedByOff(c)) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); Nas.prefs(c).edit().remove("muted_off").commit(); }
+            boolean meet = Meet.on() || Hush.held();   // build 85: a meeting holds the music mute itself: only his mark moves then, and its end leaves the music as the mark says (Hush)
+            if (off && (meet ? !Hush.his() : !am.isStreamMute(AudioManager.STREAM_MUSIC))) { Nas.prefs(c).edit().putBoolean("muted_off", true).commit(); if (!meet) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); }
+            else if (!off && mutedByOff(c)) { if (!meet) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); Nas.prefs(c).edit().remove("muted_off").commit(); }
         } catch (Throwable t) { Diag.add("screen mute: " + t); }
+    }
+    /** build 85: in a meeting the volume keys do nothing, not even the tablet's own panel */
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (Meet.on() && (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_MUTE)) { Meet.hush(); return true; }
+        return super.dispatchKeyEvent(e);
     }
     final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -407,6 +415,7 @@ public class MainActivity extends Activity {
     /** a talk of hers is open, or ended less than ms ago (the page opens and ends each one with audioMode) */
     static boolean talkedWithin(long ms) { return talking || System.currentTimeMillis() - talkEnd < ms; }
     void audioMode(boolean on) {
+        if (on && Meet.on()) return;   // build 85: no talk opens in a meeting
         if (talking && !on) talkEnd = System.currentTimeMillis();
         talking = on;
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
@@ -438,7 +447,7 @@ public class MainActivity extends Activity {
             int[] all = { AudioManager.STREAM_VOICE_CALL, AudioManager.STREAM_MUSIC };
             int on = am.getMode() == AudioManager.MODE_IN_COMMUNICATION ? all[0] : all[1];
             double was = level(am, on), to = Math.max(.1, Math.min(1, was + step * .2));
-            if (step != 0) for (int s : all) {
+            if (step != 0 && !Meet.on()) for (int s : all) {
                 int hi = am.getStreamMaxVolume(s), v = (int) Math.round(to * hi), now = am.getStreamVolume(s);
                 if (s == on && v == now) v += step > 0 ? 1 : -1;
                 am.setStreamVolume(s, Math.max(1, Math.min(hi, v)), 0);
@@ -453,7 +462,8 @@ public class MainActivity extends Activity {
     // farida/still/ were asked by the page and missing here, so her own app refused them (403) for days and nothing said it:
     // farida/tests/paths_test.js compares these lists with the page and with the NAS. A new path goes in here first.
     static final String[] MINE = { "farida/conf.json", "farida/hb", "farida/out", "farida/people", "farida/mind.json", "farida/events", "farida/event/",
-            "farida/moves.json", "farida/apps.json", "farida/stills.json", "farida/still/", "farida/name", "farida/again", "farida/selftest" };
+            "farida/moves.json", "farida/apps.json", "farida/stills.json", "farida/still/", "farida/name", "farida/again", "farida/selftest", "farida/meet",
+            "farida/meet/" };   // build 85: a meeting's summary, on her own screen (meet.js)
     static final String[] POSTS = { "farida/cmd", "farida/devices", "farida/people", "farida/hear", "farida/talk", "farida/mind", "farida/pic",
             "farida/think", "farida/name", "farida/heard", "farida/selftest" };
     static boolean mine(String path) { for (String m : MINE) if (path.startsWith(m)) return true; return false; }
@@ -643,7 +653,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cams() { openCams(false); }   // the cameras live, natively (libVLC), over the clock
         @JavascriptInterface public void camsOn() { openCams(true); }   // build 78: his phone's button put them on: they stay until it puts them off
         private void openCams(boolean on) {
-            if (screenOff) return;   // 22.5: asleep: nothing turns the screen on
+            if (screenOff || Meet.on()) return;   // 22.5: asleep: nothing turns the screen on; build 85: nor covers a meeting
             runOnUiThread(() -> {
                 CamsActivity c = CamsActivity.live;
                 if (c != null && !c.isFinishing()) { c.on |= on; c.mine(); return; }   // an event has them up already: his now
@@ -656,6 +666,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String camsEvent(String id) {
             if (id == null || !ClipActivity.ID.matcher(id).matches()) return "bad";
             if (screenOff) return "asleep";
+            if (Meet.on()) return "busy";
             CamsActivity up = CamsActivity.live;
             if (up != null && !up.isFinishing()) return "cams";
             if (CamsActivity.busy() || ClipActivity.busy() || !inFront) return "busy";
@@ -689,7 +700,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String clip(String json) {
             if (ClipActivity.parse(json) == null) return "bad";
             if (screenOff) return "asleep";   // 22.5: his power press: nothing turns the screen on
-            if (ClipActivity.busy() || CamsActivity.busy() || !inFront) return "busy";
+            if (Meet.on() || ClipActivity.busy() || CamsActivity.busy() || !inFront) return "busy";
             if (!ClipActivity.home(MainActivity.this, Nas.prefs(MainActivity.this).getString("nas", ""))) return "not home";
             ClipActivity.starting();
             runOnUiThread(() -> {
@@ -705,6 +716,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String appOpen(String id, String find) { return Apps.open(MainActivity.this, String.valueOf(id), find); }
         @JavascriptInterface public String away() { return Away.id; }
         @JavascriptInterface public void comeBack(String why) { Away.home(MainActivity.this, String.valueOf(why)); }
+        /** build 85: meeting mode (Meet.java): «ok» / «on» / «no mic» / «no room» / «busy» / «err: …»; «ok» / «off»; where it is now, the same words
+         *  window.onMeet gets; and the meetings he deleted on his phone (their sound goes from the tablet too) */
+        @JavascriptInterface public String meetStart(String by) { return Meet.start(MainActivity.this, String.valueOf(by)); }
+        @JavascriptInterface public String meetStop(String why) { return Meet.stop(String.valueOf(why)); }
+        @JavascriptInterface public String meetState() { return Meet.state(); }
+        @JavascriptInterface public void meetDel(String ids) { Meet.delete(ids); }
         /** how the last clip player ended ("" until one did): {"ids", "ok", "why", "played", "at"}; the page reads it when
          *  she resumes and shows the still instead when ok is false */
         @JavascriptInterface public String clipResult() { return ClipActivity.lastResult; }

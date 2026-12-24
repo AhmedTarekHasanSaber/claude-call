@@ -411,8 +411,9 @@
   }
   function nextMs() {
     if (lastPoll.status === "404") return CFG.missMs;
-    if (paused || docHidden()) return CFG.idleMs;   // (the cameras' own screen asks the NAS itself while it is up)
-    if (night() && asleepNow()) return CFG.idleMs;
+    var meet = !!(W.FaridaScreen && W.FaridaScreen.meet);   // build 85: a meeting goes on asking at her usual pace: his phone ends it within seconds
+    if ((paused && !meet) || docHidden()) return CFG.idleMs;   // (the cameras' own screen asks the NAS itself while it is up)
+    if (night() && asleepNow() && !meet) return CFG.idleMs;
     var base = isAway() ? CFG.awayMs : knowsLive ? CFG.liveMs : CFG.homeMs;
     if (lastPoll.at && !lastPoll.ok) base = Math.max(base, CFG.errMs);
     return base;
@@ -440,7 +441,8 @@
     var T = W.Talk, S = T && T.S, UI = W.FaridaUI, d = doc(), show;
     if (!S || !UI) return "";
     var Sc = W.FaridaScreen || {}, off = Sc.off === undefined ? !!W.FaridaAsleep : !!Sc.off;
-    if (off) show = "off";
+    if (Sc.meet) show = "meet";   // build 85: a meeting is being written down (meet.js)
+    else if (off) show = "off";
     else if (Sc.away) show = "app";   // another app is in front of her (apps.js)
     else if (paused) show = run && run.phase === "clip" ? "event" : underCams || (run && run.phase === "cams") ? "cameras" : "other";
     else show = d && d.getElementById && d.getElementById("stills") ? "cameras" : str(UI.mode).toLowerCase().replace(/[^a-z]/g, "").slice(0, 12);

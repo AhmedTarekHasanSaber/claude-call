@@ -21,6 +21,7 @@ for (const [g, f] of gets) ok(OPEN.includes(g) || MINE.some((m) => g.startsWith(
 for (const [p, f] of posts) ok(POSTS.includes(p), "POST " + p + " (" + f + ") is refused by her own app. Add it to POSTS");
 for (const m of MINE) ok(nas.includes('"/' + m) || nas.includes("/" + m.replace(/\/$/, "")), "the house knows " + m);
 const took = (nas.match(/if p not in \(("\/farida\/cmd"[^)]*)\)/) || ["", ""])[1].match(/"[^"]+"/g) || []; ok(took.length > 8, "the house's own list of POSTs is read");
-for (const t of took.map((x) => x.slice(2, -1))) ok(t === "farida/diag" || POSTS.includes(t), "the house takes POST " + t + ", her app doesn't let it out");   // (farida/diag goes from Java itself)
+const OWN = ["farida/diag", "farida/meet", "farida/meet/piece"];   // these go from Java itself: her report (Diag), a meeting's sound (Meet, build 85)
+for (const t of took.map((x) => x.slice(2, -1))) ok(OWN.includes(t) || POSTS.includes(t), "the house takes POST " + t + ", her app doesn't let it out");
 if (fails.length) { console.log("FAIL\n- " + fails.join("\n- ")); process.exit(1); }
 console.log("no errors (" + n + " checks)");

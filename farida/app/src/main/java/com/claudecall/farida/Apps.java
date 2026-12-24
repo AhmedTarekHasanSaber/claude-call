@@ -159,7 +159,7 @@ final class Apps {
     /** → "ok", "not yet" (it isn't on the tablet), "asleep" (he turned the screen off), "bad". find: what to look for in it (YouTube only) */
     static String open(Context c0, String id, String find) {
         final Context c = c0.getApplicationContext();
-        if (MainActivity.screenOff || !MainActivity.interactive(c)) return "asleep";
+        if (MainActivity.screenOff || !MainActivity.interactive(c) || Meet.on()) return "asleep";   // (build 85: nothing opens over a meeting)
         Intent i;
         if (WEB.equals(id)) i = new Intent(c, WebActivity.class).putExtra("find", find == null ? "" : find.length() > 120 ? find.substring(0, 120) : find);
         else {
@@ -197,7 +197,7 @@ final class Apps {
     /** the NAS's list says v now (her page reads it with her settings); null = just look. A list that changed is read within a minute, else every 20 min */
     static synchronized void look(Context c0, String v) {
         final Context c = c0.getApplicationContext();
-        if (busy) return;
+        if (busy || Meet.on()) return;
         if (!Owner.is(c)) { if (why.isEmpty()) { why = "she isn't the tablet's owner"; Diag.add("apps: " + why + ": each one would ask on the screen"); } return; }
         boolean other = v != null && !v.isEmpty() && !v.equals(Nas.prefs(c).getString("apps_v", ""));
         long now = SystemClock.elapsedRealtime();
@@ -211,6 +211,7 @@ final class Apps {
 
     /** why nothing is taken now ("" = go on): her talk, a film, and her own update come first; and only the house's Wi-Fi */
     private static String held(Context c) {
+        if (Meet.on()) return "a meeting is on";
         if (MainActivity.talkedWithin(20_000)) return "she is talking";
         if (Away.on()) return "an app is open";
         if (Updater.busy) return "her own update";
@@ -305,7 +306,7 @@ final class Apps {
             if (!part || go > 0) throw new Exception(no);
         }
         long t0 = SystemClock.elapsedRealtime();
-        while (MainActivity.talkedWithin(60_000) && SystemClock.elapsedRealtime() - t0 < 20 * 60_000) { step = "wait"; tell(c, true); Thread.sleep(3000); }   // (installing makes the tablet slow for some seconds)
+        while (Meet.on() || (MainActivity.talkedWithin(60_000) && SystemClock.elapsedRealtime() - t0 < 20 * 60_000)) { step = "wait"; tell(c, true); Thread.sleep(3000); }   // (installing makes the tablet slow for some seconds)
         if (!wanted(c, id)) { f.delete(); throw new Exception("not wanted any more"); }
         hold(c); step = "inst"; tell(c, true);
         boolean keep = false;
@@ -364,7 +365,7 @@ final class Apps {
                         out.write(b, 0, n); have += n;
                         if (have > MOST) { f.delete(); throw new Exception("too big"); }
                         if (all > 0) { int q = (int) (have * 100 / all); if (q != pct) { pct = q; tell(c, false); } }
-                        if (MainActivity.talkedWithin(1000) || Away.on()) break;
+                        if (MainActivity.talkedWithin(1000) || Away.on() || Meet.on()) break;
                         if (SystemClock.elapsedRealtime() - seen > 10_000) { seen = SystemClock.elapsedRealtime(); if (!held(c).isEmpty()) break; }
                     }
                     whole = n <= 0 && (all == 0 || have >= all);

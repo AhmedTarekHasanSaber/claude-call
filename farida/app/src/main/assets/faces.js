@@ -291,7 +291,7 @@
       }
     } finally { S.picBusy = false; }
   }
-  // 24.13 (Dec 21, his phone showed «من غير صورة» on every look of ليان and طارق): the looks learned before build 40 had
+  // 24.13 (Dec 21, his phone showed «من غير صورة» on every look of a child's and of his): the looks learned before build 40 had
   // no picture. When she knows someone again (a sure, clear look), the stored look nearest to this face (≥ .6) that has
   // no picture yet gets this one, one every 20 s per person, until each has its picture. The keys with a picture on the
   // NAS are remembered on the tablet (`faridaPicK`, ≤ 800 keys; the NAS writes each once anyway).

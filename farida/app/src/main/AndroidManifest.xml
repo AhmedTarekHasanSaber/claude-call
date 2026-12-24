@@ -19,6 +19,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />   <!-- Dec 23: while she runs the Wi-Fi is on (Wifi.java) -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />   <!-- build 85: not a sound in a meeting: Android's «total silence» too (Hush.java) -->
     <!-- granted only by the NAS over adb (pm grant): she keeps AutoTap on by herself if the tablet ever drops it -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- «صوريني» before Android 10 (from 10 on the MediaStore needs nothing) -->
@@ -100,6 +101,9 @@
         <!-- build 72 (Dec 23, «شوف بتقفل لوحدها ليه»): she never stays closed (Keep.java) -->
         <service android:name=".KeepService" android:exported="false" android:stopWithTask="false" />
         <receiver android:name=".KeepReceiver" android:exported="false" />
+        <!-- build 85: a meeting's recorder in a process of its own: whatever of hers falls, the meeting goes on (MeetService.java). No
+             foregroundServiceType: Android 10 asks for none of an app made for Android 9 -->
+        <service android:name=".MeetService" android:exported="false" android:process=":meet" android:stopWithTask="false" />
         <!-- Tailscale inside her (tsn.aar) in its own process: a Go crash must never close her -->
         <service android:name=".TsService" android:exported="false" android:process=":ts" />
         <receiver

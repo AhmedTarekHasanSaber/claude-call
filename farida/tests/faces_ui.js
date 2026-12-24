@@ -216,6 +216,9 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
   // an old enroll (or the same one again) does nothing
   await page.evaluate(() => Talk.loadConf()); await page.waitForTimeout(300);
   check(await page.evaluate(() => Faces.S.enroll === null), 'the same enroll once');
+  { const was = nas.conf; nas.conf = Object.assign({}, was, { v: 5, meet: { at: Math.floor(Date.now() / 1000), id: '', name: 'سلمى', who: '', how: '', role: 'guest' } }); await page.evaluate(() => Talk.loadConf()); await page.waitForTimeout(300);   // 24.15: it was left out on its way here till build 85
+    check(await page.evaluate(() => !!(Faces.S.enroll && Faces.S.enroll.meet && Faces.S.enroll.meet.name === 'سلمى')), 'conf.meet: his phone named somebody, and she looks for that face'); await page.evaluate(() => { Faces.S.enroll = null; });
+    nas.conf = Object.assign({}, was, { v: 6, meeting: { id: '0a1b2c3d4e5f', state: 'done', title: 'x', mins: 3, at: Math.floor(Date.now() / 1000) } }); await page.evaluate(() => Talk.loadConf()); await page.waitForTimeout(300); check(await page.evaluate(() => Faces.S.enroll === null), 'a meeting is no face'); nas.conf = was; }
   await page.evaluate(() => Talk.close('test'));
 
   // 2. who is in front goes into her prompt at the start of a talk (and what she had to say meanwhile)

@@ -181,6 +181,7 @@ public class ClipActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (Meet.on()) { over = true; startAt = 0; finish(); return; }   // build 85: nothing covers a meeting (it began while this was opening)
         live = this;
         startAt = 0;
         synchronized (FILES) { me = ++runs; }

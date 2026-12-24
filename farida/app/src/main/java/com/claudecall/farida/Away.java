@@ -168,7 +168,7 @@ final class Away {
             AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE); SharedPreferences p = Nas.prefs(c);
             int s = AudioManager.STREAM_MUSIC, top = am.getStreamMaxVolume(s), hers = p.getInt("vol_hers", -1);
             if (apps) {
-                if (hers >= 0) return;
+                if (hers >= 0 || Meet.on() || Hush.held()) return;   // (in a meeting everything reads «mute»: written down as hers it would keep her silent for good)
                 p.edit().putInt("vol_hers", am.getStreamVolume(s)).commit();
                 am.setStreamVolume(s, Math.max(top / 5, Math.min(top, p.getInt("vol_apps", Math.round(top * .6f)))), 0);
             } else if (hers >= 0) {

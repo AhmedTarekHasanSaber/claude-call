@@ -7,6 +7,8 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="face">
+<!-- build 85: her page loaded again in the middle of a meeting: not one frame of anything but it (style.css body.meet, meet.js) -->
+<script>try { if (JSON.parse(FaridaNative.meetState()).on) document.body.className = "face meet"; } catch (e) {}</script>
 <!-- gradients shared by the weather icons -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -229,6 +231,8 @@
 <script>FaridaDiag.need("FaridaSeen", "seen.js");</script>
 <script src="apps.js"></script>
 <script>FaridaDiag.need("FaridaApps", "apps.js");</script>
+<script src="meet.js"></script>
+<script>FaridaDiag.need("FaridaMeet", "meet.js");</script>
 <script src="talk.js"></script>
 <script src="listen.js"></script>
 <script src="selftest.js"></script>

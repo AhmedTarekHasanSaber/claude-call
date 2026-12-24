@@ -66,7 +66,7 @@
   }
   sense.backRefused = 0; sense.facing = "-";
   sense._front = frontStream; sense._facing = facing;   // for the tests
-  const under = window.FaridaScreen && FaridaScreen.away;   // (her page loaded again under another app: not even opened)
+  const under = window.FaridaScreen && (FaridaScreen.away || FaridaScreen.meet);   // (her page loaded again under another app, or in a meeting: not even opened)
   let looking = 0, resting = !!under, opening = false, againT = 0; if (under) sense.cam = "rest";
   async function startCamera() {
     clearTimeout(againT); if (resting || opening || sense.cam === "on") return;

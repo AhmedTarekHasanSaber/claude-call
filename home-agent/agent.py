@@ -14,6 +14,7 @@ import album_faces   # Dec 22: faces Farida learns from his album (cameras threa
 import farida_name   # Dec 22: her own model for «فريدة», trained on his takes (farida-tablet)
 import self_test   # Dec 22: the tablet tests herself in silence (farida-tablet)
 import farida_apps   # Dec 23: Plex and the other apps her tablet installs by itself (farida-tablet)
+import farida_meet   # Dec 23: meeting mode: what was said is written down in the house, and its summary (farida-tablet)
 import live_bench   # Dec 22: her voice's models / setups measured on Google's side with made-up sentences (farida-tablet)
 
 WORKDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")
@@ -977,7 +978,7 @@ def serve_clips(outside=False):
                     return self._send(404, {"error": "no photo"})
             if not self.path.startswith("/cc/"):
                 return self._send(404, {"error": "no"}) if outside else super().do_GET()
-            try: code, body, ctype = lan_get(self.path)
+            try: code, body, ctype = lan_get(self.path, outside)
             except Exception as e: code, body, ctype = 500, {"error": str(e)[:200]}, None
             if isinstance(body, dict): body["via"] = self._via()
             self._send(code, body, *( [ctype] if ctype else []))
@@ -1006,6 +1007,8 @@ def serve_clips(outside=False):
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
                 l = farida_apps.out(qs.get("url", "")); return self._send(200, l) if l else self._send(503, {"error": "later"})
+            if p.startswith("/farida/meet/"):   # build 85: one meeting: how far it is, its summary, ?text=1 its words (Wi-Fi + Tailscale)
+                return self._send(*(_farida_gate("/farida/meet", ip, self.headers.get("X-Farida-Key", "")) or farida_meet.get(p, qs)))
             if p == "/farida/moves.json":   # build 23: the moves she learned (Wi-Fi + Tailscale)
                 no = _farida_gate(p, ip, self.headers.get("X-Farida-Key", ""))
                 if no: return self._send(*no)
@@ -1123,6 +1126,10 @@ def serve_clips(outside=False):
             ip = self.client_address[0]
             try: n = int(self.headers.get("Content-Length") or 0)
             except ValueError: n = -1
+            if p in ("/farida/meet", "/farida/meet/piece"):   # build 85: a meeting's start / end, and its pieces of sound (to RAM only; Wi-Fi + Tailscale)
+                if n < 0 or n > farida_meet.MAX_PIECE: return self._send(413, {"error": "too big"})
+                raw = self.rfile.read(n) if n else b""
+                return self._send(*(_farida_gate("/farida/meet", ip, self.headers.get("X-Farida-Key", "")) or farida_meet.post(p, dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query)), raw)))
             if p not in ("/farida/cmd", "/farida/devices", "/farida/people", "/farida/diag", "/farida/hear", "/farida/talk", "/farida/mind", "/farida/think", "/farida/pic", "/farida/name", "/farida/heard", "/farida/selftest"): return self._send(404, {"error": "no"})
             if n < 0 or n > (FARIDA_PEOPLE_MAX if p == "/farida/people" else 64 * 1024 if p == "/farida/pic" else FARIDA_DIAG_MAX if p == "/farida/diag" else FARIDA_HEAR_MAX if p in ("/farida/hear", "/farida/name")
                              else 160 * 1024 if p == "/farida/talk" else 64 * 1024 if p in ("/farida/heard", "/farida/selftest") else 16 * 1024): return self._send(413, {"error": "too big"})
@@ -1170,7 +1177,7 @@ def serve_clips(outside=False):
             try:
                 n = int(self.headers.get("Content-Length") or 0)
                 if n > (512 if self.path.startswith("/cc/in/log") else 64) * 1024: return self._send(413, {"error": "too big"})
-                code, body = lan_post(self.path[len("/cc/in/"):].split("?")[0], json.loads(self.rfile.read(n) or b"{}"))
+                code, body = lan_post(self.path[len("/cc/in/"):].split("?")[0], json.loads(self.rfile.read(n) or b"{}"), outside)
             except Exception as e: code, body = 400, {"error": str(e)[:200]}
             if code != 200:   # Dec 15 his taps stopped reaching the NAS with nothing logged: a refused one says why now
                 diag(f"lan {self.path[:24]} from {self.client_address[0].rsplit('.', 1)[-1]}: {code} {str((body or {}).get('error', ''))[:80]}")
@@ -1199,7 +1206,7 @@ def _webapp_files():
     return tuple(dict.fromkeys(list(WEBAPP_FILES) + extra))
 LAN_TOPICS = ("st", "q", "hb", "diag")
 
-def lan_get(path):
+def lan_get(path, outside=False):
     u = urllib.parse.urlsplit(path); qs = dict(urllib.parse.parse_qsl(u.query)); parts = u.path.split("/")[2:]
     if parts == ["ping"]:
         return 200, {"ok": True, "agent": RUNNING[:7], "t": time.time(), "app": os.path.exists(os.path.join(WEBAPP, "app/index.html")), "ts": _ts_url()}, None
@@ -1209,7 +1216,9 @@ def lan_get(path):
         try: since = float(qs.get("since") or 0)
         except ValueError: since = 0
         ntfy.lan_read(parts[1])   # the phone is on the Wi-Fi: what it reads here stays off the internet (ntfy.LOCAL_FIRST)
-        return 200, {"t": time.time(), "items": ntfy.kept(parts[1], since)}, None
+        items = ntfy.kept(parts[1], since)
+        if outside: items = [dict(x, m=p) for x, p in ((x, ntfy.public(x["m"])) for x in items) if p is not None]   # (the door from the internet: what only the house may read stays here too)
+        return 200, {"t": time.time(), "items": items}, None
     if parts and parts[0] in ("app", "manifest.json"):
         rel = "/".join(parts)
         if rel not in _webapp_files() and rel != "app/": return 404, {"error": "no"}, None
@@ -1221,9 +1230,9 @@ def lan_get(path):
         return 200, b, ct
     return 404, {"error": "no"}, None
 
-def lan_post(kind, obj):
+def lan_post(kind, obj, outside=False):
     if kind == "cmd":
-        if isinstance(obj, dict): obj["_lan"] = True   # came over the home Wi-Fi / Tailscale, not ntfy (a camera code only this way)
+        if isinstance(obj, dict): obj["_lan"] = True; obj["_door"] = "out" if outside else "in"   # came over the home Wi-Fi / Tailscale, not ntfy (a camera code only this way); _door: the outside one is plain HTTP over the internet
         if on_cmd(obj) is False: return 403, {"error": "not signed"}
         diag(f"lan cmd {obj.get('kind') or 'text'} {obj.get('id')}"); return 200, {"ok": True}
     if kind == "a":
@@ -8478,6 +8487,7 @@ _FARIDA_TK = ("pen", "wake", "why", "min", "of", "ses", "chk", "call", "drop", "
                "off", "offn", "hc", "hcn", "sp", "spl", "spn", "spd",   # build 24: her own name spotter (spot.js); build 23: the house readings she holds (age s, refreshes); 22.5: the screen is off by his power press (1) and how many times it went off/on
                  # 22.3: why talks opened (n name, t tap, g gated, o other), open minutes in all   # build 22.1: her name heard after today's minutes were used up; an «unsure» name taken (near / face)
                "mut",   # 24.16: her mic closed by his tap (1/0) . taps . minutes it has been closed (build 79)
+               "meet",   # build 85: in a meeting (1/0) . meetings today . their minutes . pieces waiting on the tablet . why the last one ended
                "lsn",   # 24.28: her Whisper: model state . queued s . pieces done . dropped . failed . ms per s . lines sent
                "gq",   # 24.22: Google's own limit today: min.open-min.talks.code.daily.HHMM.refusals
                "hng",   # 24.12: talks that hung (no answer 8 s after his words) . the Live model she talks on
@@ -8553,7 +8563,7 @@ def _farida_hb_view():
 # does it once and acks the seq on her next report.
 FARIDA_DIAG_MAX = 8 * 1024
 _FDIAG_DEV = ("v", "wv", "wvpkg", "sdk", "rel", "model", "net", "bat", "chg", "owner", "home", "lux", "ready", "up", "ts",
-              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf", "apps", "dsk")   # apps: farida_apps.told; dsk: GB free / in all; wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
+              "scr", "bright", "page", "upd", "via", "mob", "all", "on", "vol", "mem", "wf", "apps", "dsk", "meet")   # meet: «on.12m.p24.u22» = in a meeting . minutes . pieces . written down here (.loud = the tablet isn't really mute), «off.3» = still to come home; apps: farida_apps.told; dsk: GB free / in all; wf: the Wi-Fi's switch, how often she opened it again (Wifi.java); on: the screen (0 = he turned it off: she sleeps for real); mem: MB free / in all (Dec 23: what closed her)
 _fdiag = {"t": 0.0, "lines": collections.deque(maxlen=30), "seen": {}, "said": collections.deque(maxlen=12), "dev": {},
           "ctl": {"seq": int(time.time()), "cmd": "", "t": 0.0, "ack": 0, "ack_t": 0.0}, "lock": threading.Lock()}
 # (the count starts from the clock, so a NAS restart never reuses a number she already did)
@@ -8638,7 +8648,7 @@ FARIDA_TUNE = {"idle_s": (8, 60, 15), "minutes": (30, 240, 90), "barge": ("soft"
                "sky": True, "spot": True, "greet": True, "listen": True,   # 24.28: Whisper on her tablet writes down what's said around her
                "nudge": True, "touch": True, "dance": True, "mirror": True,
                "namem": False}   # Dec 22: wake on her own name model (his switch, off until its shadow numbers are good)   # night 1: her nudge after a real hang; her touch games (eye, peekaboo, fingers, spin, drawings)
-FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app")   # cycle 28: game = hide | count | rps on her screen
+FARIDA_ACTS = ("silent_on", "silent_off", "sleep", "wake", "say", "show", "photo", "reload", "restart", "moves_now", "game", "selftest", "mic_on", "mic_off", "app", "meet_on", "meet_off")   # cycle 28: game = hide | count | rps on her screen
 _fact = {"q": collections.deque(maxlen=20), "id": int(time.time()), "done": 0, "lock": threading.Lock()}   # (numbers go on from the clock: she keeps the last one she did, and from 0 the first orders after a NAS restart were skipped)
 
 def _tune_clean(t, base=None):
@@ -8849,7 +8859,7 @@ def _fprob_tick(now=None):
     """the open ones against what is wrong now: a new one opens once it lasted, one that is over moves to the solved"""
     now = now or time.time()
     with _fprob["lock"]:
-        cur, seen, opened = _fprob_now(now), _fprob["seen"], _fprob["open"]
+        cur, seen, opened = farida_meet.problems(_fprob_now(now), _fprob["open"], now), _fprob["seen"], _fprob["open"]   # (build 85: a meeting's own, without what it explains)
         away = "gone" in cur or "closed" in cur   # nothing is heard of her: what was open stays as it was
         for k in [k for k in seen if k not in cur]: seen.pop(k)
         for k, (ic, title, s, need, over, hold) in cur.items():
@@ -8899,6 +8909,7 @@ def farida_insights():
         "screen": None if tk.get("off") is None and not st else ("off" if (st["off"] if st else tk.get("off") == "1") else "on"),
         "silent": st["silent"] if st else None, "asleep": st["asleep"] if st else None, "mode": tk.get("wake") or None,
         "now": st, "apps": farida_apps.view()["apps"],   # Dec 23: the tablet's other apps, and how each stands
+        "meet": farida_meet.insight(),   # build 85: in a meeting? and the last one's summary (never its text; ntfy.py keeps it in the house)
         "problems": _farida_problems(),   # Dec 23: what his buttons light by; her problems in his words (`errors` = her own log's lines stay with `house farida logs`)
         "names": dict(zip(("sure", "not_hers", "unsure"), nms)) if nms[0] is not None else None, "real_talks": day[0], "answers": day[1],
         "talks": num(tk.get("ses")), "of_talks": None, "minutes": num(tk.get("min")), "of_minutes": num(tk.get("of")),   # 24.22: of_talks None: no cap of ours any more
@@ -9697,6 +9708,8 @@ def _farida_conf_out():
     except Exception: pass
     if _farida_voice(): c["talk"] = {"models": FARIDA_VOICES[_farida_voice()]}
     c["apps"] = farida_apps.version()   # Dec 23: changes when the list of the tablet's apps does (Apps.java then asks /farida/apps.json)
+    try: c.update(farida_meet.conf())   # build 85: "meeting" = the newest one (how she hears that its summary is ready), "meet_del" = those he deleted ("meet" is another thing: a face she should learn, 24.15)
+    except Exception: pass
     return c
 
 def _farida_listens():
@@ -10355,6 +10368,7 @@ def farida_cmd(what):
     if what == "wifi try": return f"asked (seq {farida_ctl('wifi')}): she closes the Wi-Fi once and must bring it back by herself; within 3 min: farida state, page_errors «wifi: a test»"   # build 80
     if what in ("mic on", "mic off"): return json.dumps(farida_act("mic_" + what[4:]), ensure_ascii=False)   # Dec 23: opened / closed from here, like the touch on her minutes chip
     if what == "apps" or what.startswith("apps "): return farida_apps.cmd(what[4:])   # Dec 23: Plex and the others on her tablet
+    if what == "meet" or what.startswith("meet "): return farida_meet.cmd(what[4:])   # Dec 23: the meetings, counts only (never a title or a word); try = does the scribe start, and how fast
     if what == "reload":   # her page again (no adb needed: her own channel, on the Wi-Fi or over Tailscale on mobile data)
         seq = farida_ctl("reload")
         return f"reload sent to her (#{seq}); she takes it at her next report (≤ ~2 min) — `house farida state` → ctl"
@@ -10612,6 +10626,8 @@ _ears = {"ok": False, "t": 0.0, "start": 0.0, "starts": 0, "n": 0, "fail": 0, "m
          "hits": [], "soft": {"yes": 0, "no": 0}}
 farida_name.setup(diag=lambda m: diag(m), mem_free=lambda: _mem_free_mb())   # Dec 22 (looked up when called: tests swap diag)
 farida_apps.setup(diag=lambda m: diag(m), report=lambda: (_fdiag["dev"].get("apps", ""), int(time.time() - _fdiag["t"]) if _fdiag["t"] else None), plex=lambda: _farida_plex_pass())
+farida_meet.setup(diag=lambda m: diag(m), mem_free=lambda: _mem_free_mb(), ears=lambda on=None: _ears_rest(on), event=lambda s: house_event("farida", f"ملخص اجتماع ({_ar_span(s)}) جاهز"),
+                  dyna=lambda: _dyna_llm(), report=lambda: (_farida_hbt["tk"].get("meet"), _farida_hbt["t"]), jobs=(JOBS, _JOBS_LOCK), model=AGENT_MODEL)
 _ears_lock = threading.Lock()   # one ears_ensure at a time (its loop, «house farida ears …», a dropped answer): never two docker runs
 
 def _mem_free_mb():
@@ -10643,7 +10659,7 @@ def ears_ensure(force=False):
     with too little RAM free. One that answers with another ears.py is made again once per version (build 23); force
     («house farida ears restart») makes it again now, even while it answers."""
     if not _ears_lock.acquire(blocking=False): return _ears["ok"]   # (another thread is at it)
-    try: return _ears_ensure(force)
+    try: return not farida_meet.holds() and _ears_ensure(force)   # build 85: a meeting is being written down with their RAM: they come back after it (looked at under the lock: _ears_rest waits for it)
     finally: _ears_lock.release()
 
 def _ears_ensure(force):
@@ -10683,6 +10699,13 @@ def _ears_ensure(force):
     except Exception as e:
         _ears["err"] = str(e)[:120]; diag(f"farida ears: start failed: {e}")
     return False
+
+def _ears_rest(on=None):
+    """for farida_meet: True = they rest (nobody is starting them at this moment, nobody will); False = back now, not at the next look; None = the MB they would give back"""
+    if on is None: return EARS_RSS_MB if _ears["ok"] else 0
+    if on:
+        with _ears_lock: _ears.update(ok=False, err="resting: a meeting is being written down")
+    else: _ears.update(start=0.0, down=0.0, err=""); ears_ensure()
 
 def ears_loop():
     time.sleep(60)
@@ -12300,6 +12323,7 @@ def farida_tablet_tick(now=None, asked=False):
 def _farida_tick(now, asked=False):
     d = _ftab_load(); before = json.dumps(d, sort_keys=True)
     have = _farida_apk_sync()
+    if farida_meet.busy(now): return 300   # build 85: she is in a meeting: a build put on the tablet from here would end her app, and the writing with it (her own updates wait for its end too)
     want = have if have and have != d.get("bad_v") else 0   # a build that didn't take isn't tried again (a newer one is)
     try: nv = _net_view()
     except Exception: nv = []
@@ -13236,6 +13260,15 @@ def devices(msg, out=None):
                 out["farida_name"]["on"] = bool(_farida_tune().get("namem"))                          # his switch
                 st({"id": rid, "kind": "devices", **out}); return
             except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
+        if op in ("farida_meets", "farida_meet", "farida_meet_del"):   # build 85: his meetings (what was said: the home Wi-Fi / Tailscale only, never the outside door; ntfy.py never sends it on)
+            if not msg.get("_lan") or msg.get("_door") == "out" or msg.get("_farida"):
+                diag(f"{op} refused: not on the Wi-Fi")
+                st({"id": rid, "kind": "devices", "error": "الاجتماعات بتتفتح على واي فاي البيت بس"}); return
+            try:
+                ans = farida_meet.phone(req)
+                if op == "farida_meet_del": ntfy.forget(str(req.get("mid")))
+                st({"id": rid, "kind": "devices", **ans}); return
+            except ValueError as e: st({"id": rid, "kind": "devices", "error": str(e)}); return
         if op in ("farida_insights", "farida_tune", "farida_act"):   # 24.7: his phone's controls and insights on her (the home Wi-Fi only)
             if not msg.get("_lan") or msg.get("_farida"):
                 diag(f"{op} refused: not on the Wi-Fi")
@@ -13840,6 +13873,7 @@ if __name__ == "__main__":
     threading.Thread(target=photos_watch_loop, daemon=True).start()    # Dec 23: the screensaver shows but gets no photos = heal it now
     threading.Thread(target=photos_tv_loop, daemon=True).start()       # Dec 18: keep our photo screensaver set as the TV's daydream
     threading.Thread(target=ears_loop, daemon=True).start()
+    threading.Thread(target=farida_meet.loop, daemon=True).start()   # build 85: the meetings' pieces to words, their summaries
     threading.Thread(target=album_loop, daemon=True).start()   # Dec 22: faces from his album, at night
     threading.Thread(target=eyes_loop, daemon=True).start()   # Dec 22: the cameras' own person detector (watching only)   # Dec 20: her name heard on the NAS (faster-whisper), no tokens
     threading.Thread(target=gemini_models_loop, daemon=True).start()   # build 23: her Gemini models from Google's list, once a day

@@ -274,9 +274,10 @@
       for (let i = 0; i < ch.length; i++) { this.b[this.n++] = ch[i]; if (this.n === this.b.length) { this.port.postMessage({ a: this.b.slice(0), r: this.r }); this.r = []; this.n = 0; } }
       return true; } }
   registerProcessor('ears-tap', EarsTap);`;
-  let ctx = null, retry = 0, forceScript = false, curStream = null, resting = !!(window.FaridaScreen && FaridaScreen.away), backAt = 0;
+  let ctx = null, retry = 0, forceScript = false, curStream = null, resting = !!(window.FaridaScreen && (FaridaScreen.away || FaridaScreen.meet)), backAt = 0;
   if (resting) Ears.state = "rest"; if (window.FaridaScreen && FaridaScreen.app) FaridaScreen.app((id) => Ears.rest(!!id));
-  /** build 84: another app is in front of her: the mic is closed for real (nothing of a film is heard, and the app can have it), and open again when she is back */
+  /** build 84: another app is in front of her: the mic is closed for real (nothing of a film is heard, and the app can have it), and open again when she is back.
+   *  build 85: in a meeting too, whose own recorder has the mic then (meet.js waits for this one to be closed) */
   Ears.rest = (on) => {
     on = !!on; if (on === resting) return; resting = on;
     if (on) { if (Ears.state !== "starting") shut(); }   // («starting»: start() sees it by itself)

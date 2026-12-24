@@ -21,6 +21,20 @@ def keep(suffix: str, payload: dict):
 def kept(suffix: str, since: float):
     with _olock: return [{"t": t, "m": m} for t, m in OUTBOX[suffix] if t > since]
 
+def public(payload):
+    """what may leave the house of it, by ntfy or by the outside door; None = nothing. What was said in his meetings and their titles never do (build 85): his
+    phone asks again at home; her insights go on without the last meeting's summary"""
+    if not isinstance(payload, dict): return payload
+    if "farida_meet" in payload or "farida_meets" in payload: return None
+    i = payload.get("farida_insights")
+    if isinstance(i, dict) and isinstance(i.get("meet"), dict): payload = dict(payload, farida_insights=dict(i, meet=dict(i["meet"], last=None)))
+    return payload
+
+def forget(word: str):
+    """what he deleted isn't kept for his phone either (build 85: a meeting, by its id)"""
+    with _olock:
+        for k, q in OUTBOX.items(): OUTBOX[k] = collections.deque((x for x in q if word not in json.dumps(x[1], default=str)), maxlen=q.maxlen)
+
 # ntfy.sh lets one address post 250 messages a day without an account (GET /v1/account: limits.messages, basis ip).
 # Dec 12 the NAS passed it at 14:11 (heartbeats, every answer of the app's open pages, -diag) and every post after
 # was refused (429), so his app said «الـ NAS مش بيرد» while the NAS was fine. So: count what went out in the last
@@ -91,6 +105,8 @@ def _post(suffix: str, payload: dict, title: str = ""):
     if not allowed(suffix):
         print("publish held back (ntfy daily limit):", suffix, budget(), flush=True)
         return False
+    payload = public(payload)
+    if payload is None: return False
     if isinstance(payload, dict) and isinstance(payload.get("farida_people"), list):   # build 23: faces never leave the house
         payload = dict(payload, farida_people=[{k: v for k, v in p.items() if k != "icon"} if isinstance(p, dict) else p for p in payload["farida_people"]])
     data = json.dumps(payload, ensure_ascii=False).encode()

@@ -222,6 +222,6 @@
       if (id === "list" || !x || x.state !== "on") { go({ id: "apps" }, "tool"); return { result: id === "list" ? "شاشة البرامج ظهرت: قوليله يختار باللمس، في جملة قصيرة." : (x ? x.name + ": " + how(x) : "البرنامج ده مش على التابلت") + ". شاشة البرامج ظهرت قدامه: قوليله كده في جملة قصيرة." }; }
       soon(id, "tool", id === "youtube" ? String((a && a.find) || "").slice(0, 80) : ""); return { result: x.name + " هيفتح أول ما تخلصي جملتك: قوليها قصيرة (زي «حاضر، بفتحه أهو»)." };
     });
-    if (W.FaridaScreen && FaridaScreen.app) { FaridaScreen.app(rest); if (FaridaScreen.away) rest(FaridaScreen.away); }   // (her page loaded again under an app: resting from the start)
+    if (W.FaridaScreen && FaridaScreen.app) { FaridaScreen.app(rest); if (FaridaScreen.away || FaridaScreen.meet) rest(FaridaScreen.away || "meet"); }   // (her page loaded again under an app, or in a meeting: resting from the start)
   } catch (e) { err(e, "apps start"); }
 })();
