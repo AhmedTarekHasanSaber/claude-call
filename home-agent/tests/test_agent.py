@@ -3220,8 +3220,8 @@ class ClearerUsageNames(unittest.TestCase):
 
 class RentedServersSaidPlainly(unittest.TestCase):
     def test_vpn_names(self):
-        self.assertEqual(agent._hosted_vpn_name("Legend Next (مش واضح)"), "Legend Next (سيرفر مأجر، غالباً VPN)")
-        self.assertEqual(agent._hosted_vpn_name("NovaCloudHosting (مش واضح)"), "NovaCloudHosting (سيرفر مأجر، غالباً VPN)")
+        self.assertEqual(agent._hosted_vpn_name("Legend Next (مش واضح)"), "Legend Next (سيرفر مأجر)")
+        self.assertEqual(agent._hosted_vpn_name("NovaCloudHosting (مش واضح)"), "NovaCloudHosting (سيرفر مأجر)")
         self.assertIsNone(agent._hosted_vpn_name("Netflix (أفلام)"))
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "l.json"); json.dump({"مش معروف (NET-151)": "Legend Next (مش واضح)", "x": "YouTube", "__tries__": {}}, open(p, "w"))
@@ -3230,4 +3230,21 @@ class RentedServersSaidPlainly(unittest.TestCase):
                 try: agent.usage_vpn_names_1224_once()
                 except OSError: pass
             got = json.load(open(p))
-        self.assertEqual(got["مش معروف (NET-151)"], "Legend Next (سيرفر مأجر، غالباً VPN)"); self.assertEqual(got["x"], "YouTube")
+        self.assertEqual(got["مش معروف (NET-151)"], "Legend Next (سيرفر مأجر)"); self.assertEqual(got["x"], "YouTube")
+
+
+class CertificateNames(unittest.TestCase):
+    """Dec 24 «مهم جدا توصل لاسم كل حاجه بتروح فين»: an address with no site name is named by its certificate."""
+    def test_moves_bytes_and_names_the_owner(self):
+        with tempfile.TemporaryDirectory() as d:
+            un, ipn, ln = (os.path.join(d, x) for x in ("un.json", "ipn.json", "ln.json"))
+            json.dump({"days": {"2026-12-23": {"aa": {"مش معروف (NET-151)": 9e8}}}, "gip": {"2026-12-23": {"aa": {"1.2.3.4": 9e8}}}}, open(un, "w"))
+            json.dump({"1.2.3.4": ["", "", "NET-151 Legend Next", 0], "1.2.3.5": ["", "", "NET-151 Legend Next", 0]}, open(ipn, "w"))
+            json.dump({"مش معروف (NET-151)": "Legend Next (سيرفر مأجر)"}, open(ln, "w"))
+            with mock.patch.multiple(agent, USAGE_NAMES=un, IP_NAMES=ipn, NAME_LEARNED=ln, _ipn={}, _CERT_TRIED={}, diag=lambda *a: None), \
+                    mock.patch.object(agent, "_cert_name", lambda ip, timeout=5: "rr1.sn-abc.googlevideo.com"):
+                got = agent.cert_names_once()
+            u = json.load(open(un)); l = json.load(open(ln))
+        self.assertEqual(set(got), {"1.2.3.4", "1.2.3.5"})
+        self.assertEqual(u["days"]["2026-12-23"]["aa"], {"YouTube": 9e8})
+        self.assertEqual(l["مش معروف (NET-151)"], "YouTube (من شهادته)")

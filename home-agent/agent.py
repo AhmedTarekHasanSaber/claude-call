@@ -5508,7 +5508,7 @@ def name_new_things():
                           "what it is, e.g. \"Netflix (أفلام)\", \"Bitdefender (تحديثات الأنتي فيروس)\", \"Hetzner (سيرفر في ألمانيا)\". "
                           "You may look an address or name up with dig, nslookup or host only (no whois, no curl, nothing else, change nothing). If it can't be told, give "
                           "the owner's plain name and «(مش واضح)»; a rented-server / hosting network with no site name at all is most likely a VPN or a "
-                          "proxy app on that device: then «<owner> (سيرفر مأجر، غالباً VPN)». Answer with ONE line of JSON only: {key: name}.\n"
+                          "server someone rents: then «<owner> (سيرفر مأجر)». Answer with ONE line of JSON only: {key: name}.\n"
                           + json.dumps(ask, ensure_ascii=False))
                 res, _ = run_claude(prompt, mode="report", model="haiku", turns="8")
                 m = re.search(r"\{.*\}", res or "", re.S)
@@ -5529,21 +5529,117 @@ HOSTED_VPN = {"legend next": "Legend Next", "novacloud": "NovaCloudHosting", "li
 def _hosted_vpn_name(v):
     low = (v or "").lower()
     for k, n in HOSTED_VPN.items():
-        if k in low and "مش واضح" in (v or ""): return n + " (سيرفر مأجر، غالباً VPN)"
+        if k in low and "مش واضح" in (v or ""): return n + " (سيرفر مأجر)"
     return None
 
 def usage_vpn_names_1224_once():
-    """the learned «X (مش واضح)» of those networks become «X (سيرفر مأجر، غالباً VPN)», old days too (the view maps them)."""
-    mark = "/data/usage_vpn_1224"
+    """the learned «X (مش واضح)» of those networks become «X (سيرفر مأجر)», old days too (the view maps them). b: he said
+    the VPN is on the router only (ProtonVPN UK, every device goes through it), not on the phone / the Macbook: no «VPN» here."""
+    mark = "/data/usage_vpn_1224b"
     if os.path.exists(mark): return
     ln = _learned(); ch = {}
     for k, v in list(ln.items()):
         if k.startswith("__") or not isinstance(v, str): continue
-        n = _hosted_vpn_name(v)
+        n = _hosted_vpn_name(v) or (v.replace(" (سيرفر مأجر، غالباً VPN)", " (سيرفر مأجر)") if "غالباً VPN" in v else None)
         if n: ln[k] = n; ch[k] = n
     json.dump(ln, open(NAME_LEARNED + ".tmp", "w"), ensure_ascii=False); os.replace(NAME_LEARNED + ".tmp", NAME_LEARNED)
     open(mark, "w").write(json.dumps(ch, ensure_ascii=False))
     diag("usage names: rented servers named plainly: " + ", ".join(sorted(set(ch.values()))))
+
+def _cert_name(ip, timeout=5):
+    """Dec 24 (he: «مهم جدا توصل لاسم كل حاجه بتروح فين… خصوصا ال top10»): an address with no site name (the phone and the
+    Macbook ask DNS elsewhere, so the router never sees the name) says who it is in its own TLS certificate: one handshake,
+    nothing sent, the certificate's site names read (not checked: it is only a name). "" when it doesn't answer."""
+    import ssl, tempfile
+    try:
+        ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+        with socket.create_connection((ip, 443), timeout) as raw, ctx.wrap_socket(raw) as t:
+            der = t.getpeercert(binary_form=True)
+        d = "/dev/shm" if os.path.isdir("/dev/shm") else None   # RAM, never the NVMe
+        with tempfile.NamedTemporaryFile("w", suffix=".pem", dir=d, delete=True) as f:
+            f.write(ssl.DER_cert_to_PEM_cert(der)); f.flush()
+            c = ssl._ssl._test_decode_cert(f.name)
+        names = [v for k, v in c.get("subjectAltName", ()) if k == "DNS"]
+        names += [v for rdn in c.get("subject", ()) for k, v in rdn if k == "commonName"]
+        names = [n.lstrip("*.").lower() for n in names if n and "." in n and not re.fullmatch(r"[\d.]+", n)
+                 and not re.search(r"(^|\.)(default\.domain|localhost|localdomain|example\.(com|org)|invalid|local|lan)$|traefik\.default|kubernetes", n.lower())]
+        # the most telling one: a name our rules know, else the first
+        for n in names:
+            if any(r.search(n) for r, _ in NAME_RULES): return n
+        return names[0] if names else ""
+    except Exception:
+        return ""
+
+_CERT_TRIED = {}   # ip -> when (in memory: a restart may try again, it is cheap)
+
+def cert_names_once(limit=40):
+    """The unclear addresses with the most bytes (the kept days, `gip`) and the addresses of the unclear owner names of the
+    month: a name from their certificate; their bytes move to it (kept days), and an owner name whose addresses all say the
+    same thing gets that name in the old days too (NAME_LEARNED)."""
+    global _ipn
+    try: u = json.load(open(USAGE_NAMES))
+    except (OSError, ValueError): return {}
+    if not _ipn:
+        try: _ipn = json.load(open(IP_NAMES))
+        except (OSError, ValueError): _ipn = {}
+    by = {}
+    for day, macs in (u.get("gip") or {}).items():
+        for mac, ips in macs.items():
+            for ip, b in ips.items(): by[ip] = by.get(ip, 0) + b
+    ln = _learned(); now = time.time()
+    unclear_owner = {k for k in ln if k.startswith("مش معروف (") and isinstance(ln[k], str) and ("مش واضح" in ln[k] or "سيرفر مأجر" in ln[k])}
+    for ip, n in _ipn.items():   # the addresses behind the month's unclear owner names, even with no bytes kept
+        if n and not n[0] and n[2] and ("مش معروف (" + n[2].split()[0][:24] + ")") in unclear_owner: by.setdefault(ip, 1)
+    want = [ip for ip, b in sorted(by.items(), key=lambda x: -x[1]) if not (_ipn.get(ip) or [""])[0] and now - _CERT_TRIED.get(ip, 0) > 7 * 86400
+            and (by[ip] >= 5e6 or by[ip] == 1)][:limit]
+    got = {}
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(6) as ex:
+        for ip, nm in zip(want, ex.map(_cert_name, want)):
+            _CERT_TRIED[ip] = now
+            if nm: got[ip] = nm
+    if not got: return {}
+    old = {ip: _label(_ipn.get(ip) or ["", "", "", 0]) for ip in got}
+    for ip, nm in got.items():
+        e = _ipn.get(ip) or ["", "", "", 0]; _ipn[ip] = [nm, e[1], e[2], now]
+    try: json.dump(_ipn, open(IP_NAMES + ".tmp", "w")); os.replace(IP_NAMES + ".tmp", IP_NAMES)
+    except OSError: pass
+    moved = {}
+    for day, macs in (u.get("gip") or {}).items():
+        for mac, ips in macs.items():
+            labs = u.get("days", {}).get(day, {}).get(mac)
+            if not labs: continue
+            for ip in [ip for ip in ips if ip in got]:
+                new = _label(_ipn[ip]); o = old[ip]
+                if new == o or _unclear(new): continue
+                b = min(ips[ip], labs.get(o, 0))
+                if b <= 0: continue
+                labs[o] -= b; labs[new] = labs.get(new, 0) + b; moved[new] = moved.get(new, 0) + b
+                if not _unclear(new): del ips[ip]
+                if labs.get(o, 1) <= 1e5: labs.pop(o, None)
+    if moved:
+        with open(USAGE_NAMES + ".tmp", "w") as f: json.dump(u, f, ensure_ascii=False)
+        os.replace(USAGE_NAMES + ".tmp", USAGE_NAMES)
+    # an unclear owner name whose known addresses all name the same thing: that name, old days too
+    named = {}
+    for ip, n in _ipn.items():
+        if not n or not n[2]: continue
+        k = "مش معروف (" + n[2].split()[0][:24] + ")"
+        if k in unclear_owner: named.setdefault(k, []).append(_label(n) if n[0] else None)
+    for k, labs in named.items():
+        ok = [x for x in labs if x and not _unclear(x)]
+        if ok and len(set(ok)) == 1 and len(ok) * 10 >= len(labs) * 7: ln[k] = ok[0] + " (من شهادته)"
+    json.dump(ln, open(NAME_LEARNED + ".tmp", "w"), ensure_ascii=False); os.replace(NAME_LEARNED + ".tmp", NAME_LEARNED)
+    diag("usage names by certificate: " + ", ".join(f"{ip} {nm}" for ip, nm in list(got.items())[:15])
+         + (" · moved " + ", ".join(f"{k} {v / 1e6:.0f} MB" for k, v in moved.items()) if moved else ""))
+    return got
+
+def cert_names_loop():
+    time.sleep(240)
+    while True:
+        try: cert_names_once()
+        except Exception as e: print("cert_names:", e, flush=True)
+        time.sleep(2 * 3600)
 
 PAUSED = "/data/paused.json"   # {mac: until (0 = until he puts it back)}: a copy of the router's /jffs/ccpause.list
 def _paused():
@@ -13993,6 +14089,7 @@ if __name__ == "__main__":
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
+    threading.Thread(target=cert_names_loop, daemon=True).start()   # Dec 24: unnamed addresses named by their certificate
     threading.Thread(target=vpn_who_probe_once, daemon=True).start()   # Dec 24: the router's VPN servers? (read-only)
     threading.Thread(target=usage_vpn_names_1224_once, daemon=True).start()   # Dec 24: rented servers = VPN, said plainly
     threading.Thread(target=usage_old_probe_once, daemon=True).start()   # Dec 24: the old days' unclear names (read-only)

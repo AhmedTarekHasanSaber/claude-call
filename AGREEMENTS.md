@@ -349,6 +349,13 @@ Rules for whoever changes this project (a person or Claude):
   4 GB, Limestone) are rented servers no device reached by any site name (no DNS, no reverse name, no router guess) = a VPN /
   proxy app on that device; named «X (سيرفر مأجر، غالباً VPN)» (`HOSTED_VPN`, `usage_vpn_names_1224_once`). The addresses
   of days before Dec 22 weren't kept, so their «Google (حاجات تانية)» can't be split any more.
+  Same day he corrected: no VPN on the phone or the Macbook, the VPN is the router's only (ProtonVPN UK, OpenVPN
+  client 1, every device through it; the router's conntrack still shows the real destinations). So they read «X (سيرفر
+  مأجر)». And «مهم جدا توصل لاسم كل حاجه بتروح فين… خصوصا ال top10»: an address with no site name is named by its own TLS
+  certificate (`_cert_name`: one handshake from the NAS, the certificate's names read, placeholders like default.domain
+  dropped; `cert_names_loop` every 2 h, the top unclear addresses of the kept days + those of the month's unclear owners;
+  bytes move on the kept days, an owner whose addresses all say one thing is named that in old days too, «(من شهادته)»).
+  Test `CertificateNames`.
 
 ## The app
 - **He arranges the app his way, and it stays** (Dec 15 «لما ادوس عالايكونات دي hold تتهز زي iphone و اعرف اعدل اماكنهم
