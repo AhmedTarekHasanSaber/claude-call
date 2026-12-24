@@ -1,0 +1,33 @@
+voiceprint.onnx is ReDimNet2-B3 ("b3-vb2+vox2+cnc2_v0-lm", release v1.0.0) by Palabra.ai, https://github.com/PalabraAI/redimnet2,
+taken from its ONNX copy https://huggingface.co/lzrhahahahaha/ReDimNet2-ONNX (fp32/b3-vb2+vox2+cnc2_v0-lm.onnx, MIT).
+Changed here (24 Dec 2026): the first step (waveform -> log-mel) was cut out and is computed in voiceprint.py; seven weighted sums are written as
+products and additions. The weights are the authors' own, compared number by number with their release file
+b3-vb2+vox2+cnc2_v0-lm.pt; the answers are the same (cosine to the original > 0.9999998). They are the first
+half of the output. The second half is the same answer minus a mean, times a 192 x 192 matrix, brought to length 1. That mean and matrix,
+and the numbers FIT in voiceprint.py, were learnt here from the voices of 615 people in open recordings; no recording, no name and no
+single person's numbers are in the files. The recordings, with thanks to those who made them:
+  Samromur Children 21.09, Language and Voice Lab, Reykjavik University (CC BY 4.0)    JIBO Kids (CC BY 4.0)
+  speechocean762, SpeechOcean and others, OpenSLR 101 (CC BY 4.0)                      Abjad-Kids (MIT)
+  ASMDD, Arabic speech mispronunciation detection dataset (CC0 1.0)                    Common Voice 18, Arabic, Mozilla (CC0 1.0)
+
+MIT License
+
+Copyright (c) 2026 Palabra.ai
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
