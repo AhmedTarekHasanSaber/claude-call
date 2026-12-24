@@ -471,7 +471,7 @@ public class MainActivity extends Activity {
             "farida/meet/",   // build 85: a meeting's summary, on her own screen (meet.js)
             "farida/board.json" };   // build 96: the stars board (board.js); 95 asked for it without her key, so the house refused it and her board stayed empty
     static final String[] POSTS = { "farida/cmd", "farida/devices", "farida/people", "farida/hear", "farida/talk", "farida/mind", "farida/pic",
-            "farida/think", "farida/name", "farida/heard", "farida/selftest" };
+            "farida/think", "farida/name", "farida/heard", "farida/selftest", "farida/voice" };   // build 98: whose voice is it
     static boolean mine(String path) { for (String m : MINE) if (path.startsWith(m)) return true; return false; }
     static boolean postable(String path) { for (String m : POSTS) if (m.equals(path)) return true; return false; }
 

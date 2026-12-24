@@ -156,6 +156,8 @@
     try { W.FaridaDiag && W.FaridaDiag.log && W.FaridaDiag.log("pals: called (" + ids.length + ", " + th.k + ")"); } catch (e) {}
     return true;
   }
+  /** build 98: who was in this talk: whom she saw, and whom she was sure to hear (voices.js), seen or not */
+  const inTalk = (s) => { let h = []; try { h = W.FaridaVoices ? W.FaridaVoices.heard() : []; } catch (e) {} return (s.trWho || []).concat(h); };
   /** a talk is over: did the child answer? */
   function closed(e) {
     const s = st(), t = now(), o = s.openO && s.openO.pal, why = (e && e.why) || "";
@@ -164,7 +166,7 @@
       const n = counts(); if (e.real) n.a++; else if (e.heard) n.u++; else n.h++; save(); return;
     }
     if (why === "not her name" || !e || !e.real) return;
-    for (const i of s.trWho || []) if (kidOf(i)) { const k = S.kids[i] || (S.kids[i] = { seen: 0, at: 0 }); k.un = 0; k.called = true; k.at = t; k.next = Math.max(k.next || 0, t + CFG.chat); }   // a child who called her and had a chat
+    for (const i of inTalk(s)) if (kidOf(i)) { const k = S.kids[i] || (S.kids[i] = { seen: 0, at: 0 }); k.un = 0; k.called = true; k.at = t; k.next = Math.max(k.next || 0, t + CFG.chat); }   // a child who called her and had a chat
   }
   /** a face left: how many pass, how many she knew, how many were too short or not clear (heartbeat `pas`: is it she who is slow, or nobody passed?) */
   function passed(e) { const n = counts(); n.all++; if (e.pid) n.known++; else if (!e.n || e.ms < 700) n.brief++; else n.who++; }
@@ -174,7 +176,7 @@
   function friend() {
     const s = st(), t = now(), o = s.openO && s.openO.pal; if (!P || (T().state || "idle") === "idle") return null;
     const l = Object.keys(S.kids).filter((i) => S.kids[i].name && kidOf(i)), near = (i, ms) => t - S.kids[i].seen < ms; let who = l.filter((i) => near(i, MIN));
-    if (!o) { if (t - S.grownAt < MIN || (s.trWho || []).some((i) => !kidOf(i))) return null; who = who.filter((i) => near(i, 8000)); }
+    if (!o) { if (t - S.grownAt < MIN || inTalk(s).some((i) => !kidOf(i))) return null; who = who.filter((i) => near(i, 8000)); }
     else if (t - S.grownAt < 10000) { if (!o.ids.some((i) => l.includes(i) && near(i, 20000))) return null; who = who.filter((i) => o.ids.includes(i) || near(i, 5000)); }
     if (!who.length) return null; const k = who.map((i) => S.kids[i]);
     return { name: k.map((x) => x.name).slice(0, 3).join(" و"), nick: k.length === 1 ? k[0].nick || "" : "", g: k.length > 1 ? 2 : k[0].g === 1 ? 1 : k[0].g === 0 ? 0 : 2, many: k.length > 1 };

@@ -3,12 +3,13 @@
 //  room: `say(text, ms, dB, {who})` = somebody talks for that long; the frames carry their number, so what reached Google
 //        is known frame by frame, and the made-up Google «hears» a sentence only when its sound was really sent
 //  Google: `W.G.answer = (heard, ws, n) => ({ words, ms, sec, tools, silent })` for each turn he ends (activityEnd)
-//  NAS:   `W.N.hear(w)` answers farida/hear; `W.N.again = {name, ms}` answers farida/again
+//  NAS:   `W.N.voice({at, n, body})` answers farida/voice (build 98: whose voice is it; null = 503), `W.N.voiceMs` after;
+//         `W.N.hear(w)` answers farida/hear; `W.N.again = {name, ms}` answers farida/again
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const A = path.join(__dirname, "..", "app", "src", "main", "assets"), WEB = path.join(__dirname, "..", "..", "web", "app");
 const read = (p) => fs.readFileSync(p, "utf8");
-const SRC = { pen: read(path.join(A, "scribe.js")), looks: read(path.join(A, "looks.js")), tail: read(path.join(A, "tail.js")), sure: read(path.join(A, "sure.js")), live: read(path.join(WEB, "live.js")), core: read(path.join(WEB, "voice-core.js")), tab: read(path.join(A, "voice-tablet.js")), turn: read(path.join(A, "turn.js")),
+const SRC = { voices: read(path.join(A, "voices.js")), pen: read(path.join(A, "scribe.js")), looks: read(path.join(A, "looks.js")), tail: read(path.join(A, "tail.js")), sure: read(path.join(A, "sure.js")), live: read(path.join(WEB, "live.js")), core: read(path.join(WEB, "voice-core.js")), tab: read(path.join(A, "voice-tablet.js")), turn: read(path.join(A, "turn.js")),
   talk: fs.readFileSync(process.env.TALK_JS || path.join(A, "talk.js"), "utf8") };
 const CORE = (() => { const c = vm.createContext({}); vm.runInContext(read(path.join(A, "mind.js")), c, { filename: "mind.js" }); return c.MindCore; })();
 const CONFIG = JSON.parse(read(path.join(WEB, "config.json")));
@@ -190,7 +191,7 @@ function world(o) {
   W.unmark = (k) => { const n = Ears.n; let x = k; while (x + 32000 <= n) x += 32000; return x; };
 
   // ---- the NAS
-  const N = W.N = { asked: [], hear: () => ({ text: "", name: false }), hearMs: 500, again: { name: true, ms: 900 }, conf: Object.assign({ v: 1, key: "KEY", voice: "Leda", lang: "ar", call: "باشا" }, o.conf || {}), out: [], posts: [], hid: 0 };
+  const N = W.N = { voice: null, voices: [], voiceMs: 380, asked: [], hear: () => ({ text: "", name: false }), hearMs: 500, again: { name: true, ms: 900 }, conf: Object.assign({ v: 1, key: "KEY", voice: "Leda", lang: "ar", call: "باشا" }, o.conf || {}), out: [], posts: [], hid: 0 };
   const fetchF = (url, q) => new Promise((yes, no) => {
     q = q || {}; const u = String(url), send = (body, ms, status) => later(() => yes({ ok: (status || 200) < 400, status: status || 200, json: async () => JSON.parse(JSON.stringify(body)), text: async () => JSON.stringify(body) }), ms == null ? 15 : ms);
     if (q.signal) { if (q.signal.aborted) return no(Object.assign(new Error("aborted"), { name: "AbortError" })); }
@@ -199,6 +200,7 @@ function world(o) {
     if (/voice\/config\.json/.test(u)) return send(CONFIG);
     if (/farida\/conf\.json/.test(u)) return send(N.conf);
     if (/farida\/hear/.test(u)) { const r = N.hear({ at: W.now, n: N.asked.filter((x) => /farida\/hear/.test(x.u)).length }); if (!r) return send({ error: "ears not up" }, 20, 503); return send(Object.assign({ v: 2, raw: r.text || "", why: "ok" }, r, r.sure === false ? { id: "hit" + (++N.hid) } : {}), N.hearMs); }
+    if (/farida\/voice/.test(u)) { const b = JSON.parse(q.body); N.voices.push(Object.assign({ at: W.now }, b)); const r = N.voice ? N.voice({ at: W.now, n: N.voices.length, body: b }) : null; return r ? send(r, N.voiceMs) : send({ error: "not now" }, 20, 503); }
     if (/farida\/again/.test(u)) { const a = typeof N.again === "function" ? N.again(u) : N.again; if (!a) return send({ error: "no" }, 20, 404); return send({ v: 1, name: a.name }, a.ms); }
     if (/farida\/out/.test(u)) return send(N.out.splice(0));
     if (/farida\/cmd/.test(u) || /farida\/talk/.test(u) || /farida\/devices/.test(u)) { N.posts.push({ u, body: q.body ? JSON.parse(q.body) : null }); return send({ ok: 1 }); }
@@ -224,7 +226,7 @@ function world(o) {
   win.MindCore = CORE;   // mind.js's own (a stand-in here with other names for its fields hid that a broken line forgot the talk, Dec 22)
   if (o.before) o.before(win, W);
   vm.createContext(win);
-  for (const k of ["live", "core", "tab", "tail", "looks", "sure", "pen", "turn", "talk"]) vm.runInContext(SRC[k], win, { filename: k + ".js" });
+  for (const k of ["live", "core", "tab", "tail", "looks", "sure", "pen", "turn", "voices", "talk"]) vm.runInContext(SRC[k], win, { filename: k + ".js" });
   W.T = win.Talk; W.S = W.T && W.T.S;
   /** the session she talks in now, and what was sent on it */
   W.ws = () => { const l = W.S.live; return l ? l.ws : null; };
