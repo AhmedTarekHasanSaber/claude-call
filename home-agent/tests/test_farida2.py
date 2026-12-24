@@ -135,6 +135,8 @@ class Farida2(unittest.TestCase):
             self.assertEqual(ask("100.101.7.9")["mb"], 342.0)                                    # out of the house: what the NAS knows of her
             put("n", {"days": {day: {"aa:00:00:00:00:02": {"Gemini": 3.5e8, "GitHub": 1e6}}}})
             self.assertEqual(ask("10.0.0.40")["mb"], 351.0)                                                    # the bigger of the two, as the page does
+            with mock.patch.dict(agent._farida_seen, {"ip": "10.0.0.40"}):
+                p = json.loads(agent.farida_cmd("net")); self.assertEqual((p["net"]["mb"], p["today"][1][0]), (351.0, ["Gemini", 350.0]))   # `house farida net`: on what
             past = {time.strftime("%Y-%m-%d", time.localtime(now - i * 86400)): {"aa:00:00:00:00:02": [m * 1e6, 0]} for i, m in ((1, 200), (2, 900), (3, 0), (5, 300), (9, 5000))}
             put("u", {"days": dict(past, **{day: {"aa:00:00:00:00:02": [3e8, 4.2e7]}})}); self.assertEqual(ask("10.0.0.40")["usual"], 300)   # its middle day of the last 7
             put("n", {"days": {}}); self.assertEqual(agent._farida_net("10.0.0.40", now + 100)["mb"], 351.0)   # 4 min from memory

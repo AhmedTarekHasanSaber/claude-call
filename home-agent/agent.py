@@ -9254,6 +9254,18 @@ def _farida_apk_sync():
 
 _farida_net_c = {"t": 0.0, "v": None}
 
+def _farida_mac(ip=""):
+    """The tablet's MAC: who holds her address on the Wi-Fi now (an old holder of it was seen longer ago), else what the NAS learned of her."""
+    mac = ""
+    if ip and _via_of(ip) == "lan":
+        mac = max(((float(d.get("last") or 0), m) for m, d in (_netdev_load().get("devs") or {}).items() if d.get("ip") == ip), default=(0, ""))[1]
+    return mac or str(_ftab_load().get("mac") or "").lower()
+
+def _farida_pulled():
+    """`house farida net`: what the tablet pulled from the internet, by the plain names of the usage page (its number, today, yesterday, the last days)"""
+    mac = _farida_mac(_farida_seen["ip"]); e = next((e for e in _usage_view()["devices"] if mac and mac in [e["mac"]] + e.get("macs", [])), {})
+    return json.dumps({"net": _farida_net(_farida_seen["ip"]), **{k: e.get(k) for k in ("today", "yday", "week", "d14")}}, ensure_ascii=False)
+
 def _farida_net(ip="", now=None):
     """What the tablet used of the internet today, MB: the number «استهلاك النت» shows for it, counted by the router (Dec 24: her own count had the
     house's traffic in it too: her updates, the cameras, her pages, all from the NAS; he said «ده المفروض استهلاك انترنت مش wifi traffic … عشان اعرف
@@ -9261,10 +9273,7 @@ def _farida_net(ip="", now=None):
     now = now or time.time(); day = time.strftime("%Y-%m-%d", time.localtime(now)); was = _farida_net_c["v"]
     if was and was["day"] == day and 0 <= now - _farida_net_c["t"] < 240: return was
     try:
-        mac = ""
-        if ip and _via_of(ip) == "lan":   # who holds her address now (an old holder of it was seen longer ago)
-            mac = max(((float(d.get("last") or 0), m) for m, d in (_netdev_load().get("devs") or {}).items() if d.get("ip") == ip), default=(0, ""))[1]
-        mac = mac or str(_ftab_load().get("mac") or "").lower()
+        mac = _farida_mac(ip)
         if not mac: return None
         def of(path):
             try:
@@ -10522,6 +10531,7 @@ def farida_cmd(what):
         elif x in ("try", "try force"): return _farida_live_try(x.endswith("force"))
         elif x: return "events takes off, on or try (nothing = the counts)"
         return json.dumps(_fev_view(), ensure_ascii=False)
+    if what == "net": return _farida_pulled()
     if what.startswith("tablet"):
         x = what[6:].strip().lower()
         if x in ("", "-", "none", "off"): x = ""
