@@ -75,6 +75,11 @@
         from: { type: "STRING", description: "مع schedule: من الساعة كام كل يوم HH:MM ٢٤ ساعة، زي 23:00" },
         minutes: { type: "NUMBER", description: "مع pause: كام دقيقة (ساعة = 60). صفر أو من غيرها = لحد ما يرجّعه هو" },
         until: { type: "STRING", description: "مع pause بدل minutes، أو مع schedule: لحد الساعة كام بصيغة HH:MM ٢٤ ساعة، زي «لحد الصبح» = 07:00" } }, required: ["device", "action"] } },
+    { name: "stars_board", description: "لوحة النجوم اللي على تابلت فريدة (نجمة لما البنت تعمل حاجة صح، X لما تغلط، وبتفضى كل سبت). استخدمها لكلام زي «ادي فلانة نجمة عشان…» «حطي لها إكس عشان…» «شيلي الإكس بتاع…» «امسحي آخر نجمة» «عندها كام نجمة؟». العدد والأسباب منها هي بس، مش من ذاكرة الكلام.",
+      parameters: { type: "OBJECT", properties: {
+        action: { type: "STRING", enum: ["add", "remove", "count"], description: "add = ضيف نجمة أو X، remove = امسح واحدة بعينها، count = كام نجمة وكام X وأسبابهم" },
+        kind: { type: "STRING", enum: ["star", "x"], description: "star = نجمة، x = إكس. مع add لازم، ومع remove لو قال أنهي نوع" },
+        why: { type: "STRING", description: "مع add: السبب بكلامه هو بالمصري (لو ماقالوش سيبها فاضية). مع remove: كلام من سبب اللي عايز يمسحها لو قاله (فاضية = آخر واحدة)" } }, required: ["action"] } },
     { name: "reply_house", description: "رده على سؤال البيت (الـ NAS) اللي قلتهوله في المكالمة دي. استخدمها بدل send_command لما يكون بيرد على سؤال البيت.",
       parameters: { type: "OBJECT", properties: { answer: { type: "STRING", description: "رده بكلامه هو بالظبط، بالمصري" } }, required: ["answer"] } },
     { name: "end_call", description: "اقفل المكالمة لو المستخدم مش عايز حاجة.", parameters: { type: "OBJECT", properties: {} } }
@@ -360,12 +365,58 @@ ${(q.decisions || []).includes("approve_always") ? "لو قال «أيوه وم�
   // end_call before it has spoken or he has (seen 2026-12-10 17:36: the usage report call hung up silently)
   const END_REFUSE = "لسه ماقلتش أي حاجة وهو ماسمعش منك كلمة. قول الكلام اللي معاك الأول بصوتك (التقرير أو السؤال)، وبعدين استنى رده.";
 
+  // Dec 24 (he gave a star in a call and nothing reached the board): the stars board from a call. The NAS's answer is
+  // the only truth: «اتضافت» only after it; the counts from the board itself
+  const BOARD_ASK = "ماقالش السبب. اسأله «عشان إيه؟» مرة واحدة، ولما يرد نادي stars_board تاني بالسبب. لو مارضيش يقول، ضيفها بالسبب «من غير سبب».";
+  const BOARD_ASKED = "من غير سبب";
+  const arN = (n) => String(n).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]);
+  const boardNorm = (t) => String(t || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").trim();
+  const BOARD_STOP = new Set(["عشان", "علشان", "بتاع", "بتاعه", "بتاعت", "النجمه", "نجمه", "الاكس", "اكس", "اخر", "اللي", "علي", "على", "في", "من", "لما", "كانت", "كان"]);
+  const boardWords = (t) => boardNorm(t).split(/\s+/).map((w) => w.replace(/^(و|ف|ب)?ال(?=..)/, "")).filter((w) => w.length > 2 && !BOARD_STOP.has(w));
+  const boardCount = (b) => (b && b.name ? b.name + " " : "") + "عندها " + arN(+b.star || 0) + " نجوم و" + arN(+b.x || 0) + " إكس الأسبوع ده";
+  // what to ask the NAS: {op} | {say} (no request)
+  function boardPlan(b, a, asked) {
+    a = a || {}; const act = a.action, k = a.kind === "x" ? "x" : a.kind === "star" ? "star" : "", why = String(a.why || "").trim().slice(0, 120);
+    if (act === "add") {
+      if (!k) return { say: "قول نجمة ولا إكس؟ اسأله ونادي تاني." };
+      if (!why) return asked ? { op: { op: "farida_board_add", k, why: BOARD_ASKED } } : { say: BOARD_ASK, ask: true };
+      return { op: { op: "farida_board_add", k, why } };
+    }
+    if (act === "remove") {
+      const items = ((b && b.items) || []).filter((x) => !k || x.k === k);
+      if (!items.length) return { say: "مفيش " + (k === "x" ? "إكس" : k === "star" ? "نجوم" : "حاجة") + " على اللوحة دلوقتي تتمسح. قوله كده." };
+      let it = items[items.length - 1];
+      const w = boardWords(why);
+      if (w.length) {   // by its reason: the words that match most (a word's root: «الضرب» finds «ضربت»); a tie = ask which
+        const has = (x, y) => boardWords(x.why).some((z) => z.includes(y.slice(0, 3)) && (z.includes(y) || y.includes(z) || z.slice(0, 3) === y.slice(0, 3)));
+        const sc = items.map((x, i) => [x, w.filter((y) => has(x, y)).length, i]).sort((p, q) => q[1] - p[1] || q[2] - p[2]);
+        if (!sc[0][1]) return { say: "مالقيتش على اللوحة حاجة سببها كده. الموجود: " + items.slice(-5).map((x) => (x.k === "star" ? "نجمة: " : "إكس: ") + x.why).join("، ") + ". اسأله أنهي فيهم." };
+        if (sc[1] && sc[1][1] === sc[0][1]) return { say: "فيه أكتر من واحدة شبه كده: " + sc.filter((x) => x[1] === sc[0][1]).slice(0, 4).map((x) => (x[0].k === "star" ? "نجمة: " : "إكس: ") + x[0].why).join("، ") + ". اسأله أنهي فيهم." };
+        it = sc[0][0];
+      }
+      return { op: { op: "farida_board_del", iid: it.id }, gone: it };
+    }
+    if (!b) return { op: { op: "farida_board" } };
+    const items = b.items || [];
+    return { say: boardCount(b) + (items.length ? ": " + items.slice(-8).map((x) => (x.k === "star" ? "نجمة عشان " : "إكس عشان ") + x.why).join("، ") : "") + ". قوله ده بالظبط." };
+  }
+  function boardResult(plan, b) {
+    if (!b) return "اللوحة ماردتش. قوله إنها ماتعملتش، وماتقولش «اتعملت».";
+    if (plan.op.op === "farida_board_add") return "✓ " + (plan.op.k === "star" ? "النجمة اتضافت" : "الإكس اتضاف") + " على اللوحة. دلوقتي " + boardCount(b) + ". قوله كده في جملة.";
+    if (plan.op.op === "farida_board_del") return "✓ اتمسحت (" + (plan.gone.k === "star" ? "نجمة: " : "إكس: ") + plan.gone.why + "). دلوقتي " + boardCount(b) + ". قوله كده في جملة.";
+    return boardPlan(b, { action: "count" }).say;
+  }
+  // the house not reached vs the board's own refusal («اللوحة مليانة»…): each said as it is
+  const boardError = (e) => { const m = String((e && e.message) || e || "");
+    return /NAS|timeout|Failed to fetch|network|abort/i.test(m) || !m ? "ماتعملتش: البيت ماردش. اللوحة بتتغير من واي فاي البيت أو Tailscale بس. قوله كده بالظبط وماتقولش «اتعملت»."
+      : "ماتعملتش: " + m + ". قوله كده وماتقولش «اتعملت»."; };
+
   window.FaridaVoice = {
     API: 1,
     FEMALE_VOICES, isFemale, aiName, meLine, STYLE_NOTES, ENG, LANG_EN, EGY, setRandom, pick, vibe,
     dialPrompt, reportPrompt, systemPrompt, withLang, CALLBACK_NOTE, resumeNote, resumeKick, classify, BYE,
     TOOLS, DIAL_TOOLS, mbTxt, agoTxt, gbTxt, houseStatusText, HOUSE_SAY,
-    deskArgs, deskResult, deskError, netList, netPick, netResult, nasError,
+    deskArgs, deskResult, deskError, netList, netPick, netResult, nasError, boardPlan, boardResult, boardError, boardCount,
     REPLY_NONE, REPLY_OK, sameRequest, withHisWords, CMD_DUP, CMD_ECHO, CMD_SENT, END_REFUSE,
   };
 })();

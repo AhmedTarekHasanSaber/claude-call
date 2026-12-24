@@ -107,6 +107,12 @@ async function run(b, mode) {
   p.once('dialog', (d) => d.accept());
   await p.click('.fbdel'); await p.waitForTimeout(1500);
   if ((await p.$$('.fbrow')).length !== 2) errs.push(mode + ': delete did not take it away');
+  // Dec 24: «امسح» in words on each one, and «رجّعها» brings back one deleted by mistake
+  if (!/امسح/.test(await p.textContent('.fbdel').catch(() => ''))) errs.push(mode + ': no «امسح» word on the delete');
+  if (await p.$eval('#fbundo', (e) => e.hidden)) errs.push(mode + ': no «رجّعها» after a delete');
+  await p.click('#fbundo button'); await p.waitForTimeout(1500);
+  if ((await p.$$('.fbrow')).length !== 3) errs.push(mode + ': «رجّعها» did not bring it back');
+  if (!/fboardst/.test('fboardst') || !/٢|٣/.test(await p.evaluate(() => localStorage.getItem('fbCount') || ''))) errs.push(mode + ': the count under «لوحة النجوم» did not follow');
   await p.fill('#fbname', 'Kid2'); await p.dispatchEvent('#fbname', 'change'); await p.waitForTimeout(1500);
   if (!cmds.map((c) => JSON.parse(c.command)).some((o) => o.op === 'farida_board_name' && o.name === 'Kid2')) errs.push(mode + ': the name was not sent');
   if (posted.some((x) => /farida_board/.test(x))) errs.push(mode + ': the board went to ntfy');

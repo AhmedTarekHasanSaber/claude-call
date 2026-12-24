@@ -333,6 +333,12 @@ Rules for whoever changes this project (a person or Claude):
   «المايك» lit while open (`now.mic`), a tap `mic_off` / `mic_on` (lit at once, held 4 s), and «افتحه» next to the `shut`
   problem in «المشاكل». «اسكتي» now has the mute icon. Lit buttons are blue (on), not amber (amber = above the usual).
   Test: `farida_ins_ui.js`.
+- The stars board from his phone (Dec 24, 21:31 «عايز اعرف امسح نجوم او اكس بعينها … اضيف نجوم او اكسات من فريده موبايل»):
+  in a call, the tool `stars_board` (add / remove / count, `FV.boardPlan` / `boardResult`): «اتضافت» only after the NAS
+  answered, counts from the board itself, «عشان إيه؟» once (same kind, a minute), remove the last / of a kind / by its
+  reason (a tie = ask which); a call that used it sends no words to -log (name and reasons stay home). The board page: a
+  clear «امسح» on each, «رجّعها» after a delete, the count under «لوحة النجوم» follows any change (`FaridaTab.boardSeen`).
+  Tests `board_voice_ui.js`, `board_ui.js`.
 - Dec 24 (tablet build 93): meeting mode is a two-finger hold now (he said «يبقي hold بصباعين»), the empty meetings page says
   so; her settings have «أصوات الحركات: مقفولة / هادية / عادية / عالية» (`tune.sounds`). Test `farida_ins_ui.js`.
 - Her people on a page of their own (Dec 24, he said «الناس اللي فريده تعرفهم متخليهاش تتفتح فنفس الشاشه لكن كاني بدخل

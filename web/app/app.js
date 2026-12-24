@@ -3281,6 +3281,12 @@
     // build 85 (24.63, meeting mode): her meetings, written at home; the home Wi-Fi / Tailscale only (never ntfy: what was said stays home)
     // Dec 24: the stars board on her tablet (farida_board.py): only this phone changes it; the name and reasons stay in the house (never ntfy)
     async board(o) { const b = await this.lan(Object.assign({ op: "farida_board" }, o || {}), this.PPL_OFF); return [b.result || "", b.farida_board || null]; },
+    // the count he sees under «لوحة النجوم» (no name, no reason), whoever changed it
+    boardSeen(v) {
+      if (!v) return; const AR = (n) => String(+n || 0).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]);
+      const cnt = AR(v.star) + " نجوم و" + AR(v.x) + " X الأسبوع ده", tab = document.getElementById("fboardst");
+      if (tab) tab.textContent = cnt; try { localStorage.setItem("fbCount", cnt); } catch (e) { /* fine */ }
+    },
     async meets() { return (await this.lan({ op: "farida_meets" }, this.PPL_OFF)).farida_meets || []; },
     async meet(mid) { return (await this.lan({ op: "farida_meet", mid }, this.PPL_OFF)).farida_meet || {}; },
     async meetDel(mid) { const b = await this.lan({ op: "farida_meet_del", mid }, this.PPL_OFF); return [b.result || "✓ الاجتماع اتمسح", b.farida_meets || []]; },
@@ -3843,6 +3849,7 @@
         <div class="card fcard"><div class="fbin"><input id="fbwhy" maxlength="120" dir="auto" placeholder="السبب: عملت إيه؟"></div>
           <div class="fbadd"><button class="fbbtn s" id="fbstar"><svg viewBox="0 0 256 256">${BOARD_STAR}</svg>نجمة</button><button class="fbbtn x" id="fbx"><svg viewBox="0 0 256 256">${BOARD_X}</svg>X</button></div>
           <div class="chips" id="fbrecent"></div></div>
+        <div class="fbundo" id="fbundo" hidden><span></span><button class="chip">رجّعها</button></div>
         <div class="sec">الأسبوع ده</div><div class="card fcard" id="fbl"></div>
         <div class="card fcard"><div class="row"><div class="ri"><b>اسمها على اللوحة</b><input id="fbname" maxlength="20" dir="auto" placeholder="الاسم اللي فريدة تعرفها بيه"></div></div></div>
         <div class="fqa"><div class="chips"><button class="chip" id="fbclear">فضّي اللوحة دلوقتي</button></div></div></div></div>`;
@@ -3860,13 +3867,24 @@
         const items = (v.items || []).slice().reverse();
         $("fbl").innerHTML = items.length ? items.map((x) => `<div class="row fbrow"><div class="fbk ${x.k === "star" ? "s" : "x"}"><svg viewBox="0 0 256 256">${x.k === "star" ? BOARD_STAR : BOARD_X}</svg></div>
             <div class="ri"><b dir="auto" data-noi18n>${esc(x.why)}</b><small class="wrap">${esc(new Date(x.at * 1000).toLocaleString(LOC(), { weekday: "long", hour: "numeric", minute: "2-digit" }))}</small></div>
-            <button class="fbdel" data-iid="${esc(x.id)}" aria-label="امسحها">${P.trash}</button></div>`).join("") : `<small class="wrap fhst">لسه مفيش حاجة الأسبوع ده</small>`;
-        m.querySelectorAll(".fbdel").forEach((b) => { b.onclick = () => { if (confirm(tr("تشيلها من اللوحة؟"))) run({ op: "farida_board_del", iid: b.dataset.iid }); }; });
+            <button class="chip fbdel" data-iid="${esc(x.id)}">${P.trash}<span>امسح</span></button></div>`).join("") : `<small class="wrap fhst">لسه مفيش حاجة الأسبوع ده</small>`;
+        // Dec 24 («عايز اوبشن اعرف امسح نجوم او اكس بعينها»): a clear «امسح» on each one, and «رجّعها» after it if it was a mistake
+        m.querySelectorAll(".fbdel").forEach((b) => { b.onclick = async () => {
+          const it = (v.items || []).find((x) => x.id === b.dataset.iid); if (!it) return;
+          const row = b.closest(".fbrow"); if (row) row.classList.add("fbgone");
+          if (await run({ op: "farida_board_del", iid: it.id })) undoShow(it); else if (row) row.classList.remove("fbgone");
+        }; });
         const seen = {}, rec = [];
         try { JSON.parse(localStorage.getItem("fbRecent") || "[]").forEach((r) => { if (!seen[r] && rec.length < 6) { seen[r] = 1; rec.push(r); } }); } catch (e) { /* fine */ }
         $("fbrecent").innerHTML = rec.map((r) => `<button class="chip" data-noi18n>${esc(r)}</button>`).join("");
         m.querySelectorAll("#fbrecent .chip").forEach((c) => { c.onclick = () => { $("fbwhy").value = c.textContent; $("fbwhy").focus(); }; });
-        const cnt = AR(v.star) + " نجوم و" + AR(v.x) + " X الأسبوع ده", tab = document.getElementById("fboardst"); if (tab) tab.textContent = cnt; try { localStorage.setItem("fbCount", cnt); } catch (e) { /* fine */ }
+        FaridaTab.boardSeen(v);
+      };
+      const undoShow = (it) => {
+        const u = $("fbundo"); u.hidden = false;
+        u.querySelector("span").textContent = tr(it.k === "star" ? "النجمة اتمسحت" : "الـ X اتمسح");
+        clearTimeout(undoShow.t); undoShow.t = setTimeout(() => { u.hidden = true; }, 8000);
+        u.querySelector("button").onclick = async () => { if (await run({ op: "farida_board_add", k: it.k, why: it.why })) u.hidden = true; };
       };
       const run = async (o) => {
         if (busy) return; busy = true;
@@ -4008,6 +4026,7 @@
     const sayGo = () => { const i = q("fsaytxt"), v = (i ? i.value : "").trim().slice(0, 200); if (!v) { toast("اكتب اللي تقوله الأول"); return; } runAct("say", v); };
     on("fsaygo", "onclick", sayGo);
     on("fboard", "onclick", () => boardOpen());   // Dec 24: the stars board
+    setTimeout(() => { if (root.isConnected && Conn.mode() === "home") FaridaTab.board({}).then(([, b]) => FaridaTab.boardSeen(b)).catch(() => {}); }, 900);
     { const e = q("fboardst"), c = localStorage.getItem("fbCount"); if (e && c) e.textContent = c; }   // the count he saw last (no name, no reason); the sheet asks the NAS
     { const i = q("fsaytxt"); if (i) i.onkeydown = (e) => { if (e.key === "Enter") sayGo(); }; }
     saysDraw();
@@ -5194,13 +5213,15 @@
     // so the twice-a-day review can see where the voice misheard, asked again or talked too much
     function shareTranscript() {
       try {
-        const lines = [...cap.children].filter((d) => d.textContent.trim() && !d.classList.contains("typing"))
+        // a call that touched the stars board: the child's name and the reasons never leave the house (no words, no «ai text»)
+        const priv = boardUsed;
+        const lines = priv ? [{ who: "note", text: "stars board call: words kept at home" }] : [...cap.children].filter((d) => d.textContent.trim() && !d.classList.contains("typing"))
           .map((d) => ({ who: d.classList.contains("you") ? "owner" : "assistant", text: d.textContent.trim().slice(0, 600) }));
         const st = JSON.parse(native.getState());   // sent even with no lines: a call with nothing on screen is the one to look at
         LogOutbox.send(`${st.server}/${st.channel}-log`, JSON.stringify({
           id: q.id, ts: Date.now(), kind: isDial ? "dial" : isReport ? "report" : "decision", title: q.title, question: String(q.question || "").slice(0, 400),
           seconds: t0 ? Math.round((Date.now() - t0) / 1000) : 0, reconnects, drops, gemErr: (() => { try { const g = JSON.parse(localStorage.getItem("lastGeminiError") || "null"); return g && Date.now() - g.ts < 10 * 60000 ? g : null; } catch (e) { return null; } })(), gemini: !!liveStart || reconnects > 0 || state === "live",
-          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, tl: tl.slice(-80), audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed, helloSec: live.heldSec || 0, helloRms: live.heldRms || 0, helloBad: !!live.heldBad, reprimes: live.reprimes || 0, toolsWhilePrimed: live.toolsWhilePrimed || 0 } : null, words: { n: Words.n, fail: Words.fail, last: Words.last }, lines: lines.slice(-60) }));
+          answer: finalAnswer || "", decision: finalDecision || "", sent: sentCmds, noSound, tl: (priv ? tl.filter((x) => !/^ai text/.test(String(x[1]))) : tl).slice(-80), audio: live ? { gaps: live.gaps || 0, cushion: +(live.cushion || 0).toFixed(2), chunks: live.audioIn || 0, firstMs: live.firstAudioMs || null, ctx: live.ctxState || (live.outCtx && live.outCtx.state) || "", noCtx: live.noCtx || 0, primed: !!live.primed, helloSec: live.heldSec || 0, helloRms: live.heldRms || 0, helloBad: !!live.heldBad, reprimes: live.reprimes || 0, toolsWhilePrimed: live.toolsWhilePrimed || 0 } : null, words: { n: Words.n, fail: Words.fail, last: Words.last }, lines: lines.slice(-60) }));
       } catch (e) {}
     }
     window.__callHang = hangup;
@@ -5320,10 +5341,10 @@
       try { localStorage.setItem("lastGeminiError", JSON.stringify(Object.assign({ ts: Date.now() }, info))); } catch (e) {}
     }
     function closeSegment() { if (liveStart) { Usage.addCall((Date.now() - liveStart) / 1000); liveStart = 0; } }
-    let pre = null, aiSinceUser = "", echoMute = false, echoH, silentNudges = 0, lastNudge = 0, refusedN = 0;
+    let pre = null, aiSinceUser = "", echoMute = false, echoH, silentNudges = 0, lastNudge = 0, refusedN = 0, boardAsked = null;
     const noSound = [], tl = [];   // tl: what happened in the call, in order (seconds from the start), for the log
     const mark = (w) => { try { tl.push([Math.round((Date.now() - (t0 || Date.now())) / 100) / 10, String(w).slice(0, 120)]); } catch (e) {} };
-    const sentCmds = [];
+    const sentCmds = []; let boardUsed = false;
     let greeted = false, turnText = "", ownerSaid = "", heard = false, idleH, lastVoice = Date.now(), toolThisTurn = false, nudged = 0;
     let deskMode = false;   // a desk call: it stays open until he says he's done (he may want it a bit higher, then lower…)
     const BYE = FV.BYE;   // a goodbye was said (English too)
@@ -5388,6 +5409,20 @@
               toolThisTurn = true;
               const quick = (pr, alt) => Promise.race([pr.catch(() => alt()), new Promise((ok) => setTimeout(() => ok(alt()), 3000))]);   // the NAS down must not leave the call silent
               return Promise.all([quick(House.refresh(), House.get), quick(UsageCache.refresh(), UsageCache.get)]).then(([h, u]) => houseStatusText(h, u) + FV.HOUSE_SAY);
+            }
+            if (fc.name === "stars_board") {   // Dec 24: the stars board from the call (her name and the reasons never in the call's log)
+              toolThisTurn = true;
+              const args = fc.args || {}, need = args.action === "remove" || args.action === "count" || !args.action;
+              const go = (b) => {
+                boardUsed = true;   // her name and the reasons: this call's words stay off the -log
+                // «عشان إيه؟» once: for the same kind, in the last minute; anything else starts over
+                const asked = boardAsked && boardAsked.k === args.kind && Date.now() - boardAsked.t < 60000;
+                const pl = FV.boardPlan(b, args, asked);
+                boardAsked = pl.ask ? { k: args.kind, t: Date.now() } : null;
+                if (pl.say) return pl.say;
+                return FaridaTab.board(pl.op).then(([, nb]) => { if (nb) { sentCmds.push("board " + args.action); FaridaTab.boardSeen(nb); } return FV.boardResult(pl, nb); }).catch(FV.boardError);
+              };
+              return need ? FaridaTab.board({}).then(([, b]) => { FaridaTab.boardSeen(b); return go(b); }).catch(FV.boardError) : go(null);
             }
             if (fc.name === "reply_house") {
               toolThisTurn = true;
