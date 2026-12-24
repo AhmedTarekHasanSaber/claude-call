@@ -3314,9 +3314,9 @@
       <div class="sec">قولي حاجة بصوتها</div><div class="card fqcard"><div class="fsay"><input id="fsaytxt" maxlength="200" dir="auto" placeholder="اكتب اللي تقوله بصوتها"><button class="chip" id="fsaygo">قولي</button></div>
         <div class="chips fsays" id="fsays"></div></div>
       <div class="arrbox" id="farr"></div>
-      <div class="sec">الناس اللي فريدة تعرفهم</div><div class="card" id="fppl">
-        <button class="row" id="fpplget"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.people}</div>
-          <div class="ri"><b>الناس اللي فريدة تعرفهم</b><small class="wrap" id="fpplst">دوس عشان تشوفهم</small></div></button></div>
+      <div class="sec">الناس اللي فريدة تعرفهم</div><div class="card">
+        <button class="row" id="fpplopen"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.people}</div>
+          <div class="ri"><b>الناس اللي فريدة تعرفهم</b><small class="wrap" id="fppltab">دوس عشان تشوفهم</small></div></button></div>
       <div class="sec">شخصية فريدة وذاكرتها</div><div class="card" id="fmind">
         <button class="row" id="fmindget"><div class="ic pro" style="--c1:#f39b26;--c2:color-mix(in srgb,#f39b26 62%,#000)">${I.spark}</div>
           <div class="ri"><b>شخصيتها واللي اتعلمته</b><small class="wrap" id="fmindst">دوس تشوف شخصيتها اللي اتكونت من كلامها معاكم واللي تعرفه عن البيت</small></div></button></div>
@@ -3603,7 +3603,7 @@
   }
   function bindFarida(root) {
     if (!root) return;
-    const q = (id) => root.querySelector("#" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
+    const q = (id) => root.querySelector("#" + id) || document.querySelector(".fpplsheet #" + id), on = (id, ev, f) => { const e = q(id); if (e) e[ev] = f; };
     const ftDraw = (l) => { const e = q("ftabst"); if (!e) return; l = l || FaridaTab.line(); e.className = "wrap " + l.cls; e.textContent = l.txt; };
     ftDraw();
     on("fcall", "onchange", () => { localStorage.setItem("faridaCall", q("fcall").value.trim().slice(0, 40)); toast("اتحفظ ✓"); ftDraw(); });
@@ -3764,12 +3764,25 @@
       catch (e) { st.className = "wrap warn"; st.textContent = e.message; toast(e.message); }
       finally { FaridaTab.busy = false; }
     });
-    on("fpplget", "onclick", async () => {
+    const pplTab = (list) => { const e = q("fppltab"); if (e) { e.className = "wrap ok"; e.textContent = list.length ? "فريدة تعرف " + list.length : "فريدة لسه ماتعرفش حد"; } };
+    const pplGet = async () => {
       if (FaridaTab.busy) return; FaridaTab.busy = true;
-      const ps = q("fpplst"); ps.className = "wrap"; ps.textContent = "بجيب القايمة من الـ NAS…";
-      try { pplDraw(await FaridaTab.people()); }
-      catch (e) { ps.className = "wrap warn"; ps.textContent = e.message; toast(e.message); }
+      const ps = q("fpplst"); if (ps) { ps.className = "wrap"; ps.textContent = "بجيب القايمة من الـ NAS…"; }
+      try { const l = await FaridaTab.people(); pplTab(l); if (q("fppl")) pplDraw(l); }
+      catch (e) { if (ps) { ps.className = "wrap warn"; ps.textContent = e.message; } toast(e.message); }
       finally { FaridaTab.busy = false; }
+    };
+    // Dec 24 he asked: her people on a page of their own from the button, not opened in the same screen («رجوع» back to the tab)
+    on("fpplopen", "onclick", () => {
+      if (Arrange.editing && Arrange.editing()) return;
+      document.querySelectorAll(".fpplsheet").forEach((e) => e.parentElement.remove());
+      const m = document.createElement("div");
+      m.innerHTML = `<div class="sheet-bg show"></div><div class="sheet show alwsheet fpplsheet"><div><h3>${esc(tr("الناس اللي فريدة تعرفهم"))}</h3><div class="card" id="fppl">
+        <button class="row" id="fpplget"><div class="ic pro" style="--c1:#2fb3c6;--c2:color-mix(in srgb,#2fb3c6 62%,#000)">${I.repeat}</div>
+          <div class="ri"><b>${esc(tr("حدّث القايمة"))}</b><small class="wrap" id="fpplst">${esc(tr("بجيب القايمة من الـ NAS…"))}</small></div></button></div></div></div>`;
+      document.body.appendChild(m);
+      m.querySelector("#fpplget").onclick = pplGet;
+      pplGet();
     });
     // Dec 21: «فريدة دلوقتي» (her state, today, learning, settings, problems); its own busy flag so her people stay usable.
     // Dec 23: on the surface, loaded by itself (the last answer is kept: a redraw of the home never blanks it), again
@@ -3974,7 +3987,7 @@
       load(true);
     }, 60e3);
     // her people load by themselves too (the button stays for a refresh)
-    setTimeout(() => { const b = q("fpplget"); if (b && root.isConnected && Conn.mode() === "home" && !FaridaTab.busy && !q("fppl").querySelector(".fprow")) b.click(); }, 400);
+    setTimeout(() => { if (root.isConnected && Conn.mode() === "home" && !FaridaTab.busy) pplGet(); }, 400);   // the count on the tab
     on("fname", "onclick", () => { if (!(Arrange.editing && Arrange.editing())) nameSheet(); });
   }
   // Dec 22 «علّمها اسمها» (he approved «ابدأ بتسجيلات اسمها من الموبايل»): 30 takes of «فريدة» (near, far, low, loud, fast,

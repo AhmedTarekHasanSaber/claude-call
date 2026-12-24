@@ -103,7 +103,7 @@ async function run(b, mode) {
     if (await p.evaluate(() => localStorage.getItem('faridaSentAt'))) errs.push(mode + ': marked as sent');
   }
   // phase 2: «عرّفها عليّا» and her people
-  if (!(await p.$('#fenroll')) || !(await p.$('#fpplget'))) errs.push(mode + ': no «عرّفها عليّا» / «الناس اللي فريدة تعرفهم» rows');
+  if (!(await p.$('#fenroll')) || !(await p.$('#fpplopen'))) errs.push(mode + ': no «عرّفها عليّا» / «الناس اللي فريدة تعرفهم» rows');
   else {
     cmds.length = 0; posted.length = 0;
     await p.click('#fenroll'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
@@ -120,7 +120,7 @@ async function run(b, mode) {
       if (!/مش لاقي الـ NAS/.test(est)) errs.push(mode + ': enroll: no clear refusal: ' + est);
     }
     cmds.length = 0;
-    await p.click('#fpplget'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
+    await p.click('#fpplopen'); await p.waitForTimeout(mode !== 'away' ? 2500 : 9000);
     const rows = await p.$$eval('#fppl .fprow', (rs) => rs.map((r) => [r.querySelector('b').textContent, r.querySelector('small').textContent, r.querySelector('b').hasAttribute('data-noi18n')]));
     if (mode !== 'away') {
       if (cmds.filter((c) => JSON.parse(c.command).op === 'farida_people').length !== 1) errs.push(mode + ': farida_people not asked once: ' + cmds.map((c) => c.command).join(', '));
@@ -214,6 +214,8 @@ async function run(b, mode) {
       if (!/مش لاقي الـ NAS/.test(await p.textContent('#fpplst'))) errs.push(mode + ': people: no clear refusal');
     }
     // build 20: «شخصية فريدة وذاكرتها»: how her learning goes, her personality and the house's facts, each removable
+    // Dec 24: her people are a page of their own: «رجوع» back to the tab
+    { if (!(await p.$('.fpplsheet'))) errs.push(mode + ': her people did not open on a page of their own'); await p.click('.sheetback button'); await p.waitForTimeout(700); if (await p.$('.fpplsheet')) errs.push(mode + ': «رجوع» did not close her people'); }
     if (!(await p.$('#fmindget'))) errs.push(mode + ': no «شخصية فريدة وذاكرتها» row');
     else {
       cmds.length = 0;
