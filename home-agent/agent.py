@@ -6545,6 +6545,36 @@ def usage_why_probe_once():
         ntfy.publish("diag", {"agent": RUNNING[:7], "probe": "usage-why", "part": i // 3400, "out": out[i:i + 3400]})
         time.sleep(3)
 
+def usage_old_probe_once():
+    """Dec 24 he asked again «ليه اول اكبر ٤ حجات مش معروف ايه ده»: the month view still has the big unclear names of
+    the days before the addresses were kept (Heba's 10 GB on Dec 18 «Google (حاجات تانية)» + «Legend Next», the Macbook's
+    «NovaCloudHosting» 4 GB). Once, read-only: every address the NAS knows on those networks with the site names other
+    devices reached it by, and the router's own app guesses for those days. house diag usage_old."""
+    mark = "/data/usage_old_1224"
+    if os.path.exists(mark): return
+    time.sleep(150)
+    out = ""
+    try:
+        ipn = json.load(open(IP_NAMES))
+        try: us = json.load(open(USAGE))
+        except (OSError, ValueError): us = {}
+        nm = _usage_names_cached() or {}
+        for pat in ("legend", "nova", "limestone", "m247", "netutils", "netactuate"):
+            hits = [(ip, n) for ip, n in ipn.items() if n and pat in (n[2] or "").lower()]
+            out += f"== {pat}: {len(hits)} addresses\n" + "\n".join(f"{ip} | {n[0]} | {n[1]} | {(n[2] or '')[:40]}" for ip, n in hits[:25]) + "\n"
+        for day in sorted(us.get("apps", {})):
+            for m, d in us["apps"][day].items():
+                t = sum(d.values())
+                if t < 1e9: continue
+                out += f"== router {day} {nm.get(m, m)}: " + ", ".join(f"{k} {v / 1e9:.2f}G" for k, v in sorted(d.items(), key=lambda x: -x[1])[:6]) + "\n"
+        un = json.load(open(USAGE_NAMES))
+        out += "== kept days of addresses: " + ", ".join(sorted(un.get("gip", {}))) + "; of router guesses: " + ", ".join(sorted(us.get("apps", {}))[:3]) + "…\n"
+    except Exception as e: out += f"\n== local: {e}"
+    out = _mask(out)
+    try: open("/data/usage_old_probe.txt", "w").write(out)
+    except OSError: pass
+    open(mark, "w").write(time.ctime())
+
 def ddns_probe_once():
     """Dec 12: he wants the app to reach the NAS from outside without ntfy (ntfy shut the house out after 250 posts),
     through the router's free ASUS DDNS name and one forwarded port. Before changing anything: read-only look at what
@@ -13918,6 +13948,7 @@ if __name__ == "__main__":
     threading.Thread(target=blocks_fix_once, daemon=True).start()
     threading.Thread(target=ddns_probe_once, daemon=True).start()
     threading.Thread(target=unames_probe_once, daemon=True).start()   # Dec 15: why usage names are unclear
+    threading.Thread(target=usage_old_probe_once, daemon=True).start()   # Dec 24: the old days' unclear names (read-only)
     threading.Thread(target=usage_why_probe_once, daemon=True).start()   # Dec 23: what is behind the unclear names (read-only)
     threading.Thread(target=tv_home_probe_once, daemon=True).start()   # Dec 15: the home screen's cards (Prime)
     threading.Thread(target=sound_probe_once, daemon=True).start()   # Dec 16: why the tiles are silent
